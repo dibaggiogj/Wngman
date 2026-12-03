@@ -1,0 +1,444 @@
+import { IDB_STORES, LIMITS } from "@shared/config/constants";
+import { emitAppEvent } from "@shared/lib/events";
+import {
+  formatDateKeyMmDdYy,
+  getStationTimezone,
+  makeId,
+  normalizeStation3,
+  toIcaoStation
+} from "@shared/lib/format";
+import { registerAuthTokenProviders } from "@shared/lib/http";
+import {
+  idbClear,
+  idbDelete,
+  idbGet,
+  idbGetAll,
+  idbPut,
+  idbPutMany
+} from "@shared/storage/idb";
+import {
+  deleteLocalBinary,
+  readLocalBlob,
+  writeLocalBinary
+} from "@shared/storage/opfs";
+
+export type ThemeMode = "dark" | "light";
+export type TempUnit = "F" | "C";
+export type WindUnit = "MPH" | "KT";
+export type WalletCardSide = "front" | "back";
+
+export interface MyFleetsSelection {
+  readonly commercialEnabled: boolean;
+  readonly gaEnabled: boolean;
+  readonly fleets: readonly string[];
+}
+
+export interface ProfilePreferences {
+  readonly key: "singleton";
+  readonly deviceId: string;
+  readonly lastName: string;
+  readonly firstInitial: string;
+  readonly station: string;
+  readonly myFleets: MyFleetsSelection;
+  readonly runTaxiExp: string;
+  readonly hasRunTaxiFront: boolean;
+  readonly hasRunTaxiBack: boolean;
+  readonly theme: ThemeMode;
+  readonly railIconsOnly: boolean;
+  readonly uiScale: number;
+  readonly tempUnit: TempUnit;
+  readonly windUnit: WindUnit;
+  readonly lastSeenWhatsNew: string;
+  readonly crewToken: string;
+  readonly crewSharePayload: string;
+  readonly updatedAt: number;
+}
+
+export interface RunTaxiStatus {
+  readonly state: "none" | "valid" | "expiring" | "expired";
+  readonly daysRemaining: number;
+  readonly label: string;
+}
+
+export interface FavoriteLobbyRecord {
+  readonly roomId: string;
+  readonly station: string;
+  readonly lobbyName: string;
+  readonly starred: boolean;
+  readonly lastReadTs: number;
+  readonly updatedAt: number;
+}
+
+export interface WorkHistoryEntry {
+  readonly id: string;
+  readonly tail: string;
+  readonly station: string;
+  readonly dateKey: string;
+  readonly closedAt: number;
+}
+
+export interface WorkHistoryDateGroup {
+  readonly dateKey: string;
+  readonly latestTs: number;
+  readonly entries: readonly WorkHistoryEntry[];
+}
+
+const RUN_TAXI_PATHS: Readonly<Record<WalletCardSide, string>> = {
+  front: "wngman/run-taxi/front.webp",
+  back: "wngman/run-taxi/back.webp"
+};
+
+function createDefaultProfile(): ProfilePreferences {
+  return {
+    key: "singleton",
+    deviceId: makeId("dev"),
+    lastName: "",
+    firstInitial: "",
+    station: "",
+    myFleets: {
+      commercialEnabled: true,
+      gaEnabled: false,
+      fleets: []
+    },
+    runTaxiExp: "",
+    hasRunTaxiFront: false,
+    hasRunTaxiBack: false,
+    theme: "dark",
+    railIconsOnly: false,
+    uiScale: LIMITS.UI_SCALE_DEFAULT,
+    tempUnit: "F",
+    windUnit: "MPH",
+    lastSeenWhatsNew: "",
+    crewToken: "",
+    crewSharePayload: "",
+    updatedAt: Date.now()
+  };
+}
+
+let cachedProfile: ProfilePreferences = createDefaultProfile();
+const favoritesCache = new Map<string, FavoriteLobbyRecord>();
+let historyCache: WorkHistoryEntry[] = [];
+
+registerAuthTokenProviders({
+  getCrewToken: () => (cachedProfile.crewToken ? cachedProfile.crewToken : null)
+});
+
+export function getProfile(): ProfilePreferences {
+  return cachedProfile;
+}
+
+export function isProfileUnlocked(prof: ProfilePreferences = cachedProfile): boolean {
+  const hasLast = prof.lastName.trim().length > 0;
+  const hasInit = /^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase());
+  const hasSta = normalizeStation3(prof.station).length === 3;
+  const hasFleet = prof.myFleets.fleets.length > 0;
+  return hasLast && hasInit && hasSta && hasFleet;
+}
+
+export function isCrewUnlocked(prof: ProfilePreferences = cachedProfile): boolean {
+  return prof.crewToken.trim().length > 0;
+}
+
+export function getActorStamp(prof: ProfilePreferences = cachedProfile): string {
+  const last = prof.lastName.trim().toUpperCase();
+  const init = prof.firstInitial.trim().toUpperCase().slice(0, 1);
+  if (!last) return "MECH";
+  return init ? `${last} ${init}.` : last;
+}
+
+export function getHomeStation3(prof: ProfilePreferences = cachedProfile): string {
+  return normalizeStation3(prof.station);
+}
+
+export function getHomeStationIcao(prof: ProfilePreferences = cachedProfile): string {
+  return toIcaoStation(prof.station);
+}
+
+export function applyProfileDomPreferences(prof: ProfilePreferences = cachedProfile): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  const body = document.body;
+
+  const clampedScale = Math.min(
+    LIMITS.UI_SCALE_MAX,
+    Math.max(LIMITS.UI_SCALE_MIN, prof.uiScale || LIMITS.UI_SCALE_DEFAULT)
+  );
+
+  root.setAttribute("data-theme", prof.theme);
+  body?.setAttribute("data-theme", prof.theme);
+  root.style.setProperty("--ui-scale", (clampedScale / 100).toFixed(2));
+
+  root.classList.toggle("rail-icons-only", prof.railIconsOnly);
+  body?.classList.toggle("rail-icons-only", prof.railIconsOnly);
+  body?.classList.toggle("profile-locked", !isProfileUnlocked(prof));
+}
+
+export async function initProfileStore(): Promise<ProfilePreferences> {
+  const [stored, favs, hist] = await Promise.all([
+    idbGet<ProfilePreferences>(IDB_STORES.PROFILE_PREFS, "singleton"),
+    idbGetAll<FavoriteLobbyRecord>(IDB_STORES.LOBBY_FAVORITES),
+    idbGetAll<WorkHistoryEntry>(IDB_STORES.WORK_HISTORY)
+  ]);
+
+  if (stored) {
+    cachedProfile = {
+      ...createDefaultProfile(),
+      ...stored,
+      key: "singleton",
+      myFleets: {
+        commercialEnabled: stored.myFleets?.commercialEnabled ?? true,
+        gaEnabled: stored.myFleets?.gaEnabled ?? false,
+        fleets: Array.isArray(stored.myFleets?.fleets) ? stored.myFleets.fleets : []
+      }
+    };
+  } else {
+    cachedProfile = createDefaultProfile();
+    await idbPut(IDB_STORES.PROFILE_PREFS, cachedProfile);
+  }
+
+  favoritesCache.clear();
+  for (const fav of favs) {
+    favoritesCache.set(fav.roomId, fav);
+  }
+
+  historyCache = hist;
+  await pruneWorkHistory30Days();
+
+  applyProfileDomPreferences(cachedProfile);
+  emitAppEvent("profile_changed", {
+    unlocked: isProfileUnlocked(cachedProfile),
+    station: getHomeStation3(cachedProfile)
+  });
+  return cachedProfile;
+}
+
+export async function updateProfile(
+  patch: Partial<Omit<ProfilePreferences, "key" | "deviceId">>
+): Promise<ProfilePreferences> {
+  const cleanLast =
+    patch.lastName !== undefined
+      ? patch.lastName.trim().toUpperCase().slice(0, 32)
+      : cachedProfile.lastName;
+  const cleanInit =
+    patch.firstInitial !== undefined
+      ? patch.firstInitial.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1)
+      : cachedProfile.firstInitial;
+  const cleanSta =
+    patch.station !== undefined
+      ? normalizeStation3(patch.station)
+      : cachedProfile.station;
+
+  const rawScale = patch.uiScale ?? cachedProfile.uiScale;
+  const cleanScale = Math.min(
+    LIMITS.UI_SCALE_MAX,
+    Math.max(LIMITS.UI_SCALE_MIN, Math.round(rawScale / 5) * 5)
+  );
+
+  cachedProfile = {
+    ...cachedProfile,
+    ...patch,
+    key: "singleton",
+    lastName: cleanLast,
+    firstInitial: cleanInit,
+    station: cleanSta,
+    uiScale: cleanScale,
+    updatedAt: Date.now()
+  };
+
+  await idbPut(IDB_STORES.PROFILE_PREFS, cachedProfile);
+  applyProfileDomPreferences(cachedProfile);
+  emitAppEvent("profile_changed", {
+    unlocked: isProfileUnlocked(cachedProfile),
+    station: getHomeStation3(cachedProfile)
+  });
+  return cachedProfile;
+}
+
+export function computeRunTaxiStatus(
+  expDateIso: string,
+  nowMs = Date.now()
+): RunTaxiStatus {
+  const clean = expDateIso.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    return { state: "none", daysRemaining: 0, label: "" };
+  }
+  const expEndMs = Date.parse(`${clean}T23:59:59`);
+  if (!Number.isFinite(expEndMs)) {
+    return { state: "none", daysRemaining: 0, label: "" };
+  }
+  const days = Math.ceil((expEndMs - nowMs) / (24 * 60 * 60 * 1000));
+  if (days < 0) {
+    return { state: "expired", daysRemaining: days, label: `EXPIRED (${clean})` };
+  }
+  if (days <= LIMITS.RUN_TAXI_EXPIRING_DAYS) {
+    return { state: "expiring", daysRemaining: days, label: `EXPIRES IN ${days}D (${clean})` };
+  }
+  return { state: "valid", daysRemaining: days, label: `CURRENT • EXP ${clean}` };
+}
+
+export async function saveRunTaxiWalletImage(
+  side: WalletCardSide,
+  blob: Blob
+): Promise<void> {
+  await writeLocalBinary(RUN_TAXI_PATHS[side], blob);
+  await updateProfile(
+    side === "front" ? { hasRunTaxiFront: true } : { hasRunTaxiBack: true }
+  );
+}
+
+export async function readRunTaxiWalletImage(side: WalletCardSide): Promise<Blob | null> {
+  return readLocalBlob(RUN_TAXI_PATHS[side], "image/webp");
+}
+
+export async function deleteRunTaxiWalletImage(side: WalletCardSide): Promise<void> {
+  await deleteLocalBinary(RUN_TAXI_PATHS[side]);
+  await updateProfile(
+    side === "front" ? { hasRunTaxiFront: false } : { hasRunTaxiBack: false }
+  );
+}
+
+export function getStarredLobbiesForStation(stationIcao: string): FavoriteLobbyRecord[] {
+  const target = stationIcao.trim().toUpperCase();
+  return Array.from(favoritesCache.values())
+    .filter((f) => f.starred && f.station === target)
+    .sort((a, b) => a.lobbyName.localeCompare(b.lobbyName));
+}
+
+export function isLobbyStarred(roomId: string): boolean {
+  return Boolean(favoritesCache.get(roomId)?.starred);
+}
+
+export async function toggleFavoriteLobby(
+  stationIcao: string,
+  lobbyName: string
+): Promise<{ readonly ok: boolean; readonly starred: boolean; readonly error?: string }> {
+  const sta = stationIcao.trim().toUpperCase();
+  const cleanName = lobbyName.trim().toUpperCase().replace(/\s+/g, " ");
+  const roomId = `lobby:${sta}:${cleanName}`;
+  const existing = favoritesCache.get(roomId);
+  const nextStarred = !existing?.starred;
+
+  if (nextStarred) {
+    const currentStarredCount = Array.from(favoritesCache.values()).filter(
+      (f) => f.starred
+    ).length;
+    if (currentStarredCount >= LIMITS.MAX_FAVORITE_LOBBIES) {
+      return {
+        ok: false,
+        starred: false,
+        error: `MAXIMUM ${LIMITS.MAX_FAVORITE_LOBBIES} FAVORITE LOBBIES REACHED`
+      };
+    }
+  }
+
+  const updated: FavoriteLobbyRecord = {
+    roomId,
+    station: sta,
+    lobbyName: cleanName,
+    starred: nextStarred,
+    lastReadTs: existing?.lastReadTs ?? 0,
+    updatedAt: Date.now()
+  };
+  favoritesCache.set(roomId, updated);
+  await idbPut(IDB_STORES.LOBBY_FAVORITES, updated);
+  return { ok: true, starred: nextStarred };
+}
+
+export async function markRoomRead(roomId: string, tsMs = Date.now()): Promise<void> {
+  const existing = favoritesCache.get(roomId);
+  const parts = roomId.split(":");
+  const updated: FavoriteLobbyRecord = {
+    roomId,
+    station: existing?.station ?? (parts[1] ?? ""),
+    lobbyName: existing?.lobbyName ?? (parts.slice(2).join(":") || roomId),
+    starred: existing?.starred ?? false,
+    lastReadTs: Math.max(existing?.lastReadTs ?? 0, tsMs),
+    updatedAt: Date.now()
+  };
+  favoritesCache.set(roomId, updated);
+  await idbPut(IDB_STORES.LOBBY_FAVORITES, updated);
+}
+
+export function getRoomLastReadTs(roomId: string): number {
+  return favoritesCache.get(roomId)?.lastReadTs ?? 0;
+}
+
+export async function pruneWorkHistory30Days(nowMs = Date.now()): Promise<void> {
+  const cutoff = nowMs - LIMITS.WORK_HISTORY_RETENTION_MS;
+  const expired = historyCache.filter((h) => h.closedAt < cutoff);
+  if (expired.length === 0) return;
+  historyCache = historyCache.filter((h) => h.closedAt >= cutoff);
+  await Promise.all(expired.map((h) => idbDelete(IDB_STORES.WORK_HISTORY, h.id)));
+}
+
+export async function addWorkHistoryEntry(
+  tail: string,
+  stationRaw: string,
+  closedAt = Date.now()
+): Promise<WorkHistoryEntry> {
+  await pruneWorkHistory30Days(closedAt);
+  const sta3 = normalizeStation3(stationRaw) || getHomeStation3() || "---";
+  const tz = getStationTimezone(sta3);
+  const entry: WorkHistoryEntry = {
+    id: makeId("hist"),
+    tail: tail.trim().toUpperCase(),
+    station: sta3,
+    dateKey: formatDateKeyMmDdYy(closedAt, tz),
+    closedAt
+  };
+  historyCache = [entry, ...historyCache];
+  await idbPut(IDB_STORES.WORK_HISTORY, entry);
+  return entry;
+}
+
+export function getWorkHistoryGroupedByDate(): WorkHistoryDateGroup[] {
+  const groups = new Map<string, WorkHistoryEntry[]>();
+  for (const item of historyCache) {
+    const list = groups.get(item.dateKey) ?? [];
+    list.push(item);
+    groups.set(item.dateKey, list);
+  }
+  return Array.from(groups.entries())
+    .map(([dateKey, entries]) => {
+      const sorted = [...entries].sort((a, b) => b.closedAt - a.closedAt);
+      return {
+        dateKey,
+        latestTs: sorted[0]?.closedAt ?? 0,
+        entries: sorted
+      };
+    })
+    .sort((a, b) => b.latestTs - a.latestTs);
+}
+
+export async function clearWorkHistory(): Promise<void> {
+  historyCache = [];
+  await idbClear(IDB_STORES.WORK_HISTORY);
+}
+
+export async function importFavoritesAndHistorySnapshot(
+  favorites: readonly FavoriteLobbyRecord[],
+  history: readonly WorkHistoryEntry[]
+): Promise<void> {
+  const cappedFavs = favorites.slice(0, LIMITS.MAX_FAVORITE_LOBBIES * 3);
+  favoritesCache.clear();
+  for (const fav of cappedFavs) {
+    favoritesCache.set(fav.roomId, fav);
+  }
+  await idbClear(IDB_STORES.LOBBY_FAVORITES);
+  await idbPutMany(IDB_STORES.LOBBY_FAVORITES, cappedFavs);
+
+  historyCache = [...history];
+  await idbClear(IDB_STORES.WORK_HISTORY);
+  await idbPutMany(IDB_STORES.WORK_HISTORY, historyCache);
+  await pruneWorkHistory30Days();
+}
+
+export function exportFavoritesAndHistorySnapshot(): {
+  readonly favorites: readonly FavoriteLobbyRecord[];
+  readonly history: readonly WorkHistoryEntry[];
+} {
+  return {
+    favorites: Array.from(favoritesCache.values()),
+    history: [...historyCache]
+  };
+}
