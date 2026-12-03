@@ -198,6 +198,11 @@ async function main() {
   const zipBytes = await loadZipBuffer(args);
   const decoder = new TextDecoder("utf-8");
 
+  const existingPack = join(FAA_OUT_DIR, "commercial-pack.json");
+  if (!zipBytes && !args.includes("--seed") && existsSync(existingPack)) {
+    console.log("MX Wngman FAA pack already present — skipping seed overwrite.");
+    return;
+  }
   let commercialTails = SEED_COMMERCIAL_TAILS;
   let gaShards = SEED_GA_SHARDS;
 
@@ -214,7 +219,7 @@ async function main() {
       decoder.decode(unzipped[refKey]),
       decoder.decode(unzipped[masterKey])
     );
-    commercialTails = parsed.commercialTails;
+    commercialTails = { ...SEED_COMMERCIAL_TAILS, ...parsed.commercialTails };
     gaShards = parsed.gaShards;
   }
 

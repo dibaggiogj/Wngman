@@ -1,0 +1,290 @@
+import {
+  applyCowlDoorCardTap,
+  type AircraftLotoItem,
+  type AircraftSyncedSnapshot,
+  type AircraftTabRecord,
+  type AircraftUndoEntry,
+  type CowlDoorState
+} from "@entities/aircraft/model";
+import {
+  sortChecklistNotes,
+  type ChecklistNoteItem,
+  type LocalPhotoMeta
+} from "@entities/home-workspace/store";
+import { getLotoConfig } from "@entities/loto-config/store";
+import type { TaskTemplateRecord } from "@entities/tasks/store";
+import { LIMITS } from "@shared/config/constants";
+import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
+import { makeId, normalizeStation3 } from "@shared/lib/format";
+import {
+  deleteLocalBinary,
+  deleteLocalPrefix,
+  readLocalBlob,
+  writeLocalBinary
+} from "@shared/storage/opfs";
+
+export interface FlightLookupResponse {
+  readonly tail?: string;
+  readonly flight?: string;
+  readonly arrivalStation?: string;
+  readonly gate?: string;
+  readonly eta?: string;
+  readonly status?: string;
+  readonly fleet?: string;
+}
+
+const AC_PHOTOS_ROOT = "wngman/ac-photos";
+
+export function collectCustomDoorsForFleet(fleetRaw: string): DoorCardDefinition[] {
+  const norm = normalizeFleetCode(fleetRaw);
+  return getLotoConfig().doorDefinitions.filter(
+    (d) => !d.isBuiltIn && (d.allFleets || (norm.length > 0 && d.fleets.includes(norm)))
+  );
+}
+
+export function createInitialAircraftRecord(params: {
+  readonly tail: string;
+  readonly fleet: string;
+  readonly etops: boolean;
+  readonly stationIcao: string;
+  readonly arrivalStation: string;
+  readonly now: number;
+}): AircraftTabRecord {
+  return {
+    id: makeId("ac"),
+    tail: params.tail,
+    stationIcao: params.stationIcao,
+    fleet: params.fleet,
+    etops: params.etops,
+    flight: "",
+    arrivalStation: params.arrivalStation,
+    gate: "",
+    ron: "",
+    eta: "",
+    status: "",
+    loto: [],
+    cowlDoorStates: {},
+    openedHistory: [],
+    syncedDoors: collectCustomDoorsForFleet(params.fleet),
+    notes: [],
+    photos: [],
+    undoStack: [],
+    lookingUp: false,
+    hasUnreadComms: false,
+    createdAt: params.now,
+    updatedAt: params.now
+  };
+}
+
+export function mergeFlightResponseOntoTab(
+  latest: AircraftTabRecord,
+  data: FlightLookupResponse,
+  now: number
+): AircraftTabRecord {
+  const nextFleet = latest.fleet || (data.fleet ? normalizeFleetCode(data.fleet) : "");
+  const nextSta = data.arrivalStation
+    ? normalizeStation3(data.arrivalStation)
+    : latest.arrivalStation;
+  return {
+    ...latest,
+    lookingUp: false,
+    fleet: nextFleet,
+    flight: data.flight ? data.flight.toUpperCase() : latest.flight,
+    arrivalStation: nextSta || latest.arrivalStation,
+    gate: data.gate ? data.gate.toUpperCase() : latest.gate,
+    ron: latest.ron,
+    eta: data.eta ? data.eta.toUpperCase() : latest.eta,
+    status: data.status ? data.status.toUpperCase() : latest.status || "SCHEDULED",
+    syncedDoors: collectCustomDoorsForFleet(nextFleet),
+    updatedAt: now
+  };
+}
+
+export function applyFieldPatchToTab(
+  ac: AircraftTabRecord,
+  patch: Partial<Pick<AircraftTabRecord, "flight" | "gate" | "ron" | "eta">>,
+  now: number
+): AircraftTabRecord {
+  return {
+    ...ac,
+    flight: patch.flight !== undefined ? patch.flight.trim().toUpperCase().slice(0, 16) : ac.flight,
+    gate: patch.gate !== undefined ? patch.gate.trim().toUpperCase().slice(0, 10) : ac.gate,
+    ron: patch.ron !== undefined ? patch.ron.trim().toUpperCase().slice(0, 16) : ac.ron,
+    eta: patch.eta !== undefined ? patch.eta.trim().toUpperCase().slice(0, 12) : ac.eta,
+    updatedAt: now
+  };
+}
+
+export function buildLotoItemRecord(
+  input: {
+    readonly type: string;
+    readonly location: string;
+    readonly description: string;
+    readonly custom?: Readonly<Record<string, string>>;
+  },
+  actor: string,
+  now: number
+): AircraftLotoItem | null {
+  const loc = input.location.trim().toUpperCase().slice(0, 32);
+  const desc = input.description.trim().toUpperCase().slice(0, 80);
+  if (!loc && !desc) return null;
+  const customClean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(input.custom ?? {})) {
+    const val = String(v ?? "").trim().toUpperCase().slice(0, 48);
+    if (val) customClean[k] = val;
+  }
+  return {
+    id: makeId("loto"),
+    type: input.type || "cb",
+    location: loc || "GENERAL",
+    description: desc || loc,
+    custom: customClean,
+    done: false,
+    pulledBy: actor,
+    verifiedBy: "",
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+export function buildTaskAppliedTab(
+  ac: AircraftTabRecord,
+  template: TaskTemplateRecord,
+  actor: string,
+  now: number
+): AircraftTabRecord {
+  const addedLoto: AircraftLotoItem[] = template.lotoSteps.map((s) => ({
+    id: makeId("loto"),
+    type: s.type,
+    location: s.location,
+    description: s.description,
+    custom: { ...s.custom },
+    done: false,
+    pulledBy: actor,
+    verifiedBy: "",
+    createdAt: now,
+    updatedAt: now
+  }));
+
+  let workingStates: Readonly<Record<string, CowlDoorState>> = { ...ac.cowlDoorStates };
+  let workingHistory: readonly string[] = [...ac.openedHistory];
+  for (const cStep of template.cowlSteps) {
+    if ((workingStates[cStep.cardId] ?? "untouched") !== "open") {
+      const stepRes = applyCowlDoorCardTap(
+        {
+          fleet: ac.fleet,
+          syncedDoors: ac.syncedDoors,
+          cowlDoorStates: workingStates,
+          openedHistory: workingHistory
+        },
+        cStep.cardId
+      );
+      if (stepRes.changed) {
+        workingStates = stepRes.nextStates;
+        workingHistory = stepRes.nextOpenedHistory;
+      }
+    }
+  }
+
+  const addedNotes: ChecklistNoteItem[] = template.noteSteps.map((n, idx) => ({
+    id: makeId("acnote"),
+    text: n.text,
+    done: false,
+    by: actor,
+    doneBy: "",
+    createdAt: now + idx,
+    updatedAt: now + idx,
+    doneAt: 0
+  }));
+
+  const undoEntry: AircraftUndoEntry = {
+    id: makeId("undo"),
+    taskTitle: template.title,
+    addedLotoIds: addedLoto.map((l) => l.id),
+    addedNoteIds: addedNotes.map((n) => n.id),
+    previousCowlStates: { ...ac.cowlDoorStates },
+    previousOpenedHistory: [...ac.openedHistory],
+    createdAt: now
+  };
+
+  return {
+    ...ac,
+    loto: [...ac.loto, ...addedLoto],
+    cowlDoorStates: workingStates,
+    openedHistory: workingHistory,
+    notes: sortChecklistNotes([...ac.notes, ...addedNotes]),
+    undoStack: [...ac.undoStack, undoEntry],
+    updatedAt: now
+  };
+}
+
+export function buildTaskUndoneTab(
+  ac: AircraftTabRecord,
+  now: number
+): { readonly nextTab: AircraftTabRecord; readonly taskTitle: string } | null {
+  if (ac.undoStack.length === 0) return null;
+  const top = ac.undoStack[ac.undoStack.length - 1]!;
+  const rmLoto = new Set(top.addedLotoIds);
+  const rmNotes = new Set(top.addedNoteIds);
+  return {
+    taskTitle: top.taskTitle,
+    nextTab: {
+      ...ac,
+      loto: ac.loto.filter((l) => !rmLoto.has(l.id)),
+      notes: ac.notes.filter((n) => !rmNotes.has(n.id)),
+      cowlDoorStates: { ...top.previousCowlStates },
+      openedHistory: [...top.previousOpenedHistory],
+      undoStack: ac.undoStack.slice(0, -1),
+      updatedAt: now
+    }
+  };
+}
+
+export function buildRestoredAircraftTabs(
+  snapshots: readonly AircraftSyncedSnapshot[],
+  now: number
+): AircraftTabRecord[] {
+  return snapshots.slice(0, LIMITS.MAX_OPEN_AIRCRAFT).map((s, idx) => ({
+    ...s,
+    id: makeId("ac"),
+    photos: [],
+    undoStack: [],
+    lookingUp: false,
+    hasUnreadComms: false,
+    createdAt: now + idx,
+    updatedAt: s.updatedAt || now
+  }));
+}
+
+export async function saveAircraftPhotoBinary(
+  acId: string,
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType: string
+): Promise<LocalPhotoMeta> {
+  const photoId = makeId("acp");
+  const ext = mimeType.includes("png") ? "png" : mimeType.includes("jpg") || mimeType.includes("jpeg") ? "jpg" : "webp";
+  const opfsPath = `${AC_PHOTOS_ROOT}/${acId}/${photoId}.${ext}`;
+  await writeLocalBinary(opfsPath, blob);
+  return {
+    id: photoId,
+    opfsPath,
+    mimeType,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
+    createdAt: Date.now()
+  };
+}
+
+export async function readAircraftPhotoBinaryBlob(meta: LocalPhotoMeta): Promise<Blob | null> {
+  return readLocalBlob(meta.opfsPath, meta.mimeType);
+}
+
+export async function removeAircraftPhotoBinary(meta: LocalPhotoMeta): Promise<void> {
+  await deleteLocalBinary(meta.opfsPath);
+}
+
+export async function purgeAircraftPhotosFolder(acId: string): Promise<void> {
+  await deleteLocalPrefix(`${AC_PHOTOS_ROOT}/${acId}`);
+}

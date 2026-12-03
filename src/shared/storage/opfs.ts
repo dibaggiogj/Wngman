@@ -49,13 +49,39 @@ async function toClonedArrayBuffer(
   if (data instanceof ArrayBuffer) {
     return data.slice(0);
   }
-  if (data instanceof Uint8Array) {
+  if (ArrayBuffer.isView(data)) {
     const copy = new Uint8Array(data.byteLength);
-    copy.set(data);
+    copy.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
     return copy.buffer;
   }
-  const blobBuf = await data.arrayBuffer();
-  return blobBuf.slice(0);
+  if (Object.prototype.toString.call(data) === "[object ArrayBuffer]") {
+    const view = new Uint8Array(data as unknown as ArrayBuffer);
+    const copy = new Uint8Array(view.byteLength);
+    copy.set(view);
+    return copy.buffer;
+  }
+  if (typeof data.arrayBuffer === "function") {
+    const blobBuf = await data.arrayBuffer();
+    return blobBuf.slice(0);
+  }
+  return await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      const res = reader.result;
+      if (res && typeof res === "object") {
+        const view = new Uint8Array(res as ArrayBuffer);
+        const copy = new Uint8Array(view.byteLength);
+        copy.set(view);
+        resolve(copy.buffer);
+        return;
+      }
+      reject(new Error("BLOB_READ_EMPTY"));
+    };
+    reader.onerror = (): void => {
+      reject(new Error("BLOB_READ_FAILED"));
+    };
+    reader.readAsArrayBuffer(data);
+  });
 }
 
 function teardownWorker(): void {

@@ -46,8 +46,16 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
 
     // Wait briefly for Service Worker precache installation before going offline
     await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) {
-        await navigator.serviceWorker.ready;
+      if (!("serviceWorker" in navigator)) return;
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener(
+            "controllerchange",
+            () => resolve(),
+            { once: true }
+          );
+        });
       }
     });
 
@@ -79,12 +87,12 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
 
     const lhCoreCard = page
       .locator("#page-cowls .cowl-card")
-      .filter({ hasText: "#1 (LH) ENG" })
-      .filter({ hasText: "FAN / CORE COWLS" });
+      .filter({ has: page.locator(".cowl-card-sub", { hasText: "#1 (LH) ENG" }) })
+      .filter({ has: page.locator(".cowl-card-title", { hasText: /^FAN \/ CORE COWLS$/ }) });
     const lhFanOnlyCard = page
       .locator("#page-cowls .cowl-card")
-      .filter({ hasText: "#1 (LH) ENG" })
-      .filter({ hasText: /^#1 \(LH\) ENGFAN COWLS/ });
+      .filter({ has: page.locator(".cowl-card-sub", { hasText: "#1 (LH) ENG" }) })
+      .filter({ has: page.locator(".cowl-card-title", { hasText: /^FAN COWLS$/ }) });
 
     await lhCoreCard.click();
     await expect(lhCoreCard).toContainText("OPEN / UNLATCHED");
@@ -112,7 +120,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     const warningBanner = page.locator(".closeout-cowl-warning");
     await expect(warningBanner).toBeVisible();
     await expect(warningBanner).toContainText(
-      "WERE OPENED — CONFIRM ALL LATCHES SECURE"
+      /(?:WAS|WERE) OPENED — CONFIRM ALL LATCHES SECURE/
     );
 
     await page

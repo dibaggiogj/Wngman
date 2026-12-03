@@ -292,7 +292,7 @@ export function openDocumentViewerModal(
           });
           const pdfDoc = await loadingTask.promise;
           destroyPdfCallback = (): void => {
-            void pdfDoc.destroy();
+            void loadingTask.destroy();
           };
 
           const renderAllPages = async (scaleVal: number): Promise<void> => {

@@ -74,6 +74,7 @@
 - `src/entities/loto-config/store.ts` — Mechanic-configurable LOTO action types, custom fields, and fleet-scoped Cowl/Door card definitions.
 - `src/entities/home-workspace/store.ts` — Home shift checklist notes and local OPFS photo binaries.
 - `src/entities/aircraft/model.ts` — Pure Aircraft state transitions, coupled `FAN` vs `FAN / CORE` cowl rules, 3-state button calculators, and crew snapshot merger.
+- `src/entities/aircraft/store-helpers.ts` — Pure Aircraft record builders, flight merger, LOTO item factory, and Task apply/undo state helpers.
 - `src/entities/aircraft/store.ts` — Up to 6 open A/C tabs, `RON`-safe flight refresh, LOTO, Cowls/Doors, Task apply/undo, OPFS tail photos, and closeout gate.
 - `src/entities/tasks/store.ts` — Personal Task Builder template store (`LOTO | COWLS / DOORS | NOTE` steps, ATA sorting, and fleet filtering).
 - `src/entities/docs/store.ts` — Local OPFS + IndexedDB PDF/image/card Library store with SHA-256 deduplication and fleet-only Quick Ref filtering.
@@ -94,10 +95,14 @@
 - `src/features/doc-viewer/viewer-modal.ts` — Self-hosted `pdfjs-dist` multi-page `<canvas>` PDF viewer, zoomable image viewer, and Quick Ref card viewer.
 - `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import and `.json` Workspace backup/restore (including `known_tails` ETOPS memory).
 - `src/features/weather-radar/radar-controller.ts` — Interactive Leaflet NEXRAD loop (`RE-CENTER`, `PAUSE`/`PLAY`, `maxNativeZoom: 12`, gesture-paused tile loading).
+- `src/features/crew-comms/sfu-audio-helpers.ts` — Opus SDP hardening, ramp mic capture, TURN fetcher, Wake Lock, and keep-alive audio helpers.
 - `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
 - `src/features/crew-comms/pocket-lock.ts` — CSP-clean `#000000` OLED Pocket Lock overlay with tactile PTT zone and horizontal slide-to-unlock.
+- `src/features/crew-comms/ac-watch-socket.ts` — Passive active-aircraft WebSocket watcher and live crew count tracker.
 - `src/features/crew-comms/ac-sync.ts` — 400ms debounced live aircraft crew sync, passive active-tab WebSocket watcher, and silent remote closeout cleanup.
+- `src/features/crew-comms/comms-hub.ts` — StationHub status poller, unread tracker, and Crew Invite code redeemer.
 - `src/features/crew-comms/comms-client.ts` — Station-isolated Crew Lobbies status poller, `FIND LOBBY` creator, Crew Invite unlock, and active WebSocket room client.
+- `src/features/device-guides/guide-modals.ts` — Split Screen, iPad Voice Isolation, Privacy, and What's New modals.
 - `src/features/device-guides/device-guides.ts` — Modal-first PWA install flow, Split Screen & Voice Isolation guides, polite Mic/Camera precheck, Privacy modal, and What's New.
 
 ---
@@ -110,7 +115,9 @@
 - `src/pages/aircraft/cowls-page.ts` — Fleet-adaptive 1-tap `COWLS / DOORS` page with coupled engine lockouts, `✕` reset, and Verify All Latched.
 - `src/pages/aircraft/loto-page.ts` — `LOTO STATUS` page with Smart MX voice capture, custom fields, instant `✕` delete, and Verify All Restored.
 - `src/pages/aircraft/tasks-quickref-pages.ts` — `TASKS` template loader (with `↩ UNDO` snapshot) and strictly fleet-matched `QUICK REF` document browser.
+- `src/pages/library/doc-editor-modal.ts` — Local PDF/Image/Quick Ref Card editor modal and shared fleet/ATA selectors.
 - `src/pages/library/doc-task-modals.ts` — Local PDF/Image/Card editor modal and 3-step (`LOTO | COWLS / DOORS | NOTE`) Personal Task Builder modal.
+- `src/pages/library/library-rows.ts` — Library Document and Task Builder row builders, ATA grouper, and QR help modal.
 - `src/pages/library/library-page.ts` — `LIBRARY` page with 1-tap `.zip` Export/Import, QR scanner/help, Documents ATA tree, and Task Builder manager.
 - `src/pages/weather/weather-page.ts` — `WEATHER` page with `°F`/`°C` & `MPH`/`KT` toggles, `LAST UPDATED - HH:MM` badge, 12h strip, and NEXRAD radar.
 - `src/pages/comms/lobbies-page.ts` — Station-scoped `CREW LOBBIES` page with Crew QR share/scan, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.

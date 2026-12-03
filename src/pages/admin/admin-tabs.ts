@@ -68,7 +68,7 @@ export async function renderAdminFlightQuotaTab(
     quotaCard.className = "admin-card";
 
     const head = document.createElement("h2");
-    head.textContent = `AERODATABOX MONTHLY QUOTA (${data.usage.month})`;
+    head.textContent = `FLIGHT API MONTHLY QUOTA (${data.usage.month})`;
 
     const cap = Math.max(1, data.settings.monthlyUnitCap || 4800);
     const pct = Math.min(100, Math.round((data.usage.units / cap) * 100));
@@ -187,7 +187,7 @@ export async function renderAdminCostsTab(
 
     const vendorIn = document.createElement("input");
     vendorIn.type = "text";
-    vendorIn.placeholder = "VENDOR (CLOUDFLARE, AERODATABOX...)";
+    vendorIn.placeholder = "VENDOR (CLOUDFLARE, FLIGHT API...)";
 
     const dateIn = document.createElement("input");
     dateIn.type = "date";

@@ -98,7 +98,7 @@ jobs:
 
       - name: Deploy PWA assets to Cloudflare Pages (staging)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: npx wrangler pages deploy dist --project-name=wngman --branch=staging
+        run: npx wrangler pages deploy dist --project-name=wngman --branch=staging --commit-dirty=true
 
       - name: Deploy Worker and Durable Objects (wngman-api-staging)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
@@ -140,7 +140,7 @@ jobs:
 
       - name: Deploy PWA assets to Cloudflare Pages (production)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: npx wrangler pages deploy dist --project-name=wngman --branch=main
+        run: npx wrangler pages deploy dist --project-name=wngman --branch=main --commit-dirty=true
 
       - name: Deploy Worker and Durable Objects (wngman-api)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''

@@ -56,6 +56,7 @@ export default tseslint.config(
     files: ["scripts/**/*.mjs", "eslint.config.mjs"],
     languageOptions: {
       globals: {
+        AbortController: "readonly",
         Buffer: "readonly",
         TextDecoder: "readonly",
         TextEncoder: "readonly",

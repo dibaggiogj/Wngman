@@ -84,7 +84,7 @@ function registerPoliteServiceWorker(): void {
     window.location.reload();
   });
 
-  window.addEventListener("load", () => {
+  const startSwRegistration = (): void => {
     void (async () => {
       try {
         const reg = await navigator.serviceWorker.register("/sw.js", {
@@ -109,7 +109,13 @@ function registerPoliteServiceWorker(): void {
         recordDiagnosticError("SW", "REGISTER_SKIPPED");
       }
     })();
-  });
+  };
+
+  if (document.readyState === "complete") {
+    startSwRegistration();
+  } else {
+    window.addEventListener("load", startSwRegistration, { once: true });
+  }
 }
 
 export async function bootstrapWngmanApp(): Promise<void> {

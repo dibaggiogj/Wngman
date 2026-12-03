@@ -51,7 +51,7 @@ const FORBIDDEN_CLIENT_PATTERNS = [
   { re: /tile\.openstreetmap\.org/i, reason: "Direct OpenStreetMap tile URL is forbidden (use /api/tiles/base)" },
   { re: /mesonet\.agron\.iastate\.edu/i, reason: "Direct Mesonet NEXRAD URL is forbidden (use /api/tiles/nexrad)" },
   { re: /aviationweather\.gov|api\.weather\.gov/i, reason: "Direct weather API URL in client code is forbidden (use /api/weather)" },
-  { re: /aerodatabox|flightaware\.com/i, reason: "Direct flight API URL in client code is forbidden (use /api/flight)" },
+  { re: /(?:https?:\/\/[^\s"'`]*(?:aerodatabox|flightaware|rapidapi|magicapi|api\.market)|aerodatabox\.p\.rapidapi\.com|aeroapi\.flightaware\.com)/i, reason: "Direct flight API URL in client code is forbidden (use /api/flight)" },
   { re: /\.[a-z0-9-]+\.pages\.dev\b|wngman\.pages\.dev\b/i, reason: "Hardcoded *.pages.dev hostname in client code is forbidden" },
   { re: /\.[a-z0-9-]+\.workers\.dev\b/i, reason: "Hardcoded *.workers.dev hostname in client code is forbidden" },
   { re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i, reason: "External <script> or <link> tag is forbidden" }

@@ -17,7 +17,7 @@ const { manifestEntries, count, size, warnings } = await getManifest({
   globPatterns: [
     "**/*.{html,js,mjs,css,json,webmanifest,png,jpg,svg,ico,woff2}"
   ],
-  globIgnores: ["sw.js", "**/*.map"],
+  globIgnores: ["sw.js", "**/*.map", "faa/shards/**"],
   maximumFileSizeToCacheInBytes: 6 * 1024 * 1024
 });
 

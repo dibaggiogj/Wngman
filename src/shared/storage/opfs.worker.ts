@@ -24,22 +24,13 @@ export type OpfsWorkerResponse =
       readonly message: string;
     };
 
-interface SyncAccessHandleLike {
-  truncate(newSize: number): void;
-  write(buffer: BufferSource, options?: { at?: number }): number;
-  flush(): void;
-  close(): void;
-}
-
-interface WritableFileStreamLike {
-  write(data: BufferSource): Promise<void>;
-  close(): Promise<void>;
-}
-
-interface WorkerFileHandle extends FileSystemFileHandle {
-  createSyncAccessHandle?: () => Promise<SyncAccessHandleLike>;
-  createWritable?: () => Promise<WritableFileStreamLike>;
-}
+type WorkerFileHandle = Omit<
+  FileSystemFileHandle,
+  "createSyncAccessHandle" | "createWritable"
+> &
+  Partial<
+    Pick<FileSystemFileHandle, "createSyncAccessHandle" | "createWritable">
+  >;
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 

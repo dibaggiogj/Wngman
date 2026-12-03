@@ -1,0 +1,276 @@
+import type { AircraftSyncedSnapshot } from "@entities/aircraft/model";
+import {
+  applyRemoteAircraftPatch,
+  getActiveAircraft,
+  handleRemoteAircraftCloseout
+} from "@entities/aircraft/store";
+import {
+  getActorStamp,
+  getHomeStationIcao,
+  getProfile,
+  isCrewUnlocked,
+  isProfileUnlocked,
+  updateProfile
+} from "@entities/profile/store";
+import { emitAppEvent } from "@shared/lib/events";
+import { makeId } from "@shared/lib/format";
+
+export interface ActiveRoomInspection {
+  readonly active: boolean;
+  readonly connected: boolean;
+  readonly connecting: boolean;
+  readonly crewCount: number;
+}
+
+interface WatchSocketMessage {
+  readonly type?: string;
+  readonly roster?: readonly { readonly deviceId?: string; readonly clientId?: string }[];
+  readonly message?: {
+    readonly id?: string;
+    readonly sender?: string;
+    readonly deviceId?: string;
+    readonly ts?: number;
+  };
+  readonly messages?: readonly {
+    readonly id?: string;
+    readonly sender?: string;
+    readonly deviceId?: string;
+    readonly ts?: number;
+  }[];
+  readonly aircraft?: AircraftSyncedSnapshot & {
+    readonly closed?: boolean;
+    readonly closedBy?: string;
+  };
+  readonly senderDeviceId?: string;
+}
+
+export const liveCrewCounts = new Map<string, number>();
+export const syncedTails = new Set<string>();
+
+let activeRoomChecker: ((roomId: string) => ActiveRoomInspection) | null = null;
+let onIncomingChatMeta: ((
+  roomId: string,
+  meta: {
+    readonly ts: number;
+    readonly id: string;
+    readonly senderDeviceId: string;
+    readonly senderName: string;
+  }
+) => void) | null = null;
+let onMissingRemoteAircraftCallback: (() => void) | null = null;
+
+let watchWs: WebSocket | null = null;
+let watchRoomId = "";
+let watchTail = "";
+let watchState: "offline" | "connecting" | "live" = "offline";
+let watchPingTimer: ReturnType<typeof setInterval> | null = null;
+let watchReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function makeAircraftRoomId(stationIcao: string, tailRaw: string): string {
+  return `ac:${stationIcao.trim().toUpperCase()}:${tailRaw.trim().toUpperCase()}`;
+}
+
+export function registerCommsRoomBridge(bridge: {
+  readonly inspectActiveRoom: (roomId: string) => ActiveRoomInspection;
+  readonly recordChatSummary: (
+    roomId: string,
+    meta: {
+      readonly ts: number;
+      readonly id: string;
+      readonly senderDeviceId: string;
+      readonly senderName: string;
+    }
+  ) => void;
+}): void {
+  activeRoomChecker = bridge.inspectActiveRoom;
+  onIncomingChatMeta = bridge.recordChatSummary;
+}
+
+export function registerWatchMissingAircraftHook(cb: () => void): void {
+  onMissingRemoteAircraftCallback = cb;
+}
+
+export function inspectActiveCommsRoom(roomId: string): ActiveRoomInspection | undefined {
+  return activeRoomChecker?.(roomId);
+}
+
+export function getWatchSocketSnapshot(): {
+  readonly roomId: string;
+  readonly tail: string;
+  readonly state: "offline" | "connecting" | "live";
+} {
+  return { roomId: watchRoomId, tail: watchTail, state: watchState };
+}
+
+function buildSameOriginWsUrl(roomId: string, stationIcao: string, clientId: string): string {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const prof = getProfile();
+  const qs = new URLSearchParams({
+    roomId,
+    station: stationIcao,
+    clientId,
+    deviceId: prof.deviceId,
+    name: getActorStamp(prof),
+    inView: "0",
+    token: prof.crewToken
+  });
+  return `${proto}//${window.location.host}/api/room/ws?${qs.toString()}`;
+}
+
+export function closeAircraftWatchSocket(): void {
+  if (watchReconnectTimer) {
+    clearTimeout(watchReconnectTimer);
+    watchReconnectTimer = null;
+  }
+  if (watchPingTimer) {
+    clearInterval(watchPingTimer);
+    watchPingTimer = null;
+  }
+  if (watchWs) {
+    try {
+      watchWs.onopen = null;
+      watchWs.onmessage = null;
+      watchWs.onerror = null;
+      watchWs.onclose = null;
+      watchWs.close(1000, "switch");
+    } catch {
+      // Ignore socket close race
+    }
+    watchWs = null;
+  }
+  watchRoomId = "";
+  watchTail = "";
+  watchState = "offline";
+}
+
+export function syncPassiveAircraftWatchSocket(): void {
+  const ac = getActiveAircraft();
+  if (
+    !ac ||
+    typeof window === "undefined" ||
+    typeof WebSocket === "undefined" ||
+    !navigator.onLine ||
+    !isProfileUnlocked() ||
+    !isCrewUnlocked()
+  ) {
+    closeAircraftWatchSocket();
+    return;
+  }
+
+  const station = getHomeStationIcao() || ac.stationIcao;
+  if (!station) {
+    closeAircraftWatchSocket();
+    return;
+  }
+
+  const roomId = makeAircraftRoomId(station, ac.tail);
+  if (activeRoomChecker?.(roomId).active) {
+    closeAircraftWatchSocket();
+    return;
+  }
+
+  if (
+    watchRoomId === roomId &&
+    watchWs &&
+    (watchWs.readyState === WebSocket.OPEN || watchWs.readyState === WebSocket.CONNECTING)
+  ) {
+    return;
+  }
+
+  closeAircraftWatchSocket();
+  watchRoomId = roomId;
+  watchTail = ac.tail;
+  watchState = "connecting";
+  emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_connecting" });
+
+  const clientId = makeId("wcli");
+  const ws = new WebSocket(buildSameOriginWsUrl(roomId, station, clientId));
+  watchWs = ws;
+
+  ws.onopen = (): void => {
+    if (watchWs !== ws) return;
+    watchState = "live";
+    syncedTails.add(ac.tail);
+    emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_live" });
+    watchPingTimer = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+    }, 25_000);
+  };
+
+  ws.onmessage = (ev: MessageEvent): void => {
+    if (typeof ev.data !== "string" || ev.data === "pong") return;
+    let msg: WatchSocketMessage;
+    try {
+      msg = JSON.parse(ev.data) as WatchSocketMessage;
+    } catch {
+      return;
+    }
+    const myDeviceId = getProfile().deviceId;
+
+    if (msg.type === "init") {
+      const count = new Set((msg.roster ?? []).map((r) => r.deviceId || r.clientId || "")).size;
+      liveCrewCounts.set(ac.tail, Math.max(1, count));
+      const lastMsg = msg.messages?.[msg.messages.length - 1];
+      if (lastMsg?.ts) {
+        onIncomingChatMeta?.(roomId, {
+          ts: lastMsg.ts,
+          id: lastMsg.id ?? "",
+          senderDeviceId: lastMsg.deviceId ?? "",
+          senderName: lastMsg.sender ?? ""
+        });
+      }
+      if (msg.aircraft?.closed) void handleRemoteAircraftCloseout(ac.tail, station);
+      else if (msg.aircraft) void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+      else onMissingRemoteAircraftCallback?.();
+      return;
+    }
+
+    if (msg.type === "roster") {
+      const count = new Set((msg.roster ?? []).map((r) => r.deviceId || r.clientId || "")).size;
+      liveCrewCounts.set(ac.tail, Math.max(1, count));
+      emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_roster" });
+      return;
+    }
+
+    if (msg.type === "chat" && msg.message?.ts) {
+      onIncomingChatMeta?.(roomId, {
+        ts: msg.message.ts,
+        id: msg.message.id ?? "",
+        senderDeviceId: msg.message.deviceId ?? "",
+        senderName: msg.message.sender ?? ""
+      });
+      return;
+    }
+
+    if (msg.type === "ac_update" && msg.aircraft && msg.senderDeviceId !== myDeviceId) {
+      void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+      return;
+    }
+
+    if (msg.type === "ac_closed" && msg.senderDeviceId !== myDeviceId) {
+      void handleRemoteAircraftCloseout(ac.tail, station);
+    }
+  };
+
+  ws.onerror = (): void => {
+    if (watchWs === ws) watchState = "offline";
+  };
+
+  ws.onclose = (ev: CloseEvent): void => {
+    if (watchPingTimer) {
+      clearInterval(watchPingTimer);
+      watchPingTimer = null;
+    }
+    if (watchWs !== ws) return;
+    watchWs = null;
+    watchState = "offline";
+    emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_closed" });
+
+    if (ev.code === 4401 || ev.code === 4403) {
+      void updateProfile({ crewToken: "", crewSharePayload: "" });
+      return;
+    }
+    if (ev.code === 1000 || ev.code === 4000 || !isCrewUnlocked()) return;
+    watchReconnectTimer = setTimeout(() => syncPassiveAircraftWatchSocket(), 4_000);
+  };
+}

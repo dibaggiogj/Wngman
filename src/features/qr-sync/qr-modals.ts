@@ -19,11 +19,9 @@ import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 interface BarcodeDetectorResultLike {
   readonly rawValue?: string;
 }
-
 interface BarcodeDetectorLike {
   detect(source: ImageBitmapSource): Promise<readonly BarcodeDetectorResultLike[]>;
 }
-
 interface BarcodeDetectorCtorLike {
   new (options?: { formats: string[] }): BarcodeDetectorLike;
   getSupportedFormats?: () => Promise<readonly string[]>;
@@ -58,8 +56,9 @@ export async function shareJsonFallbackFile(
       .replace(/^-|-$/g, "")
       .slice(0, 48) || "wngman-item";
   const fileName = `${safeBase}.json`;
-  const jsonText = JSON.stringify(payloadObj, null, 2);
-  const file = new File([jsonText], fileName, { type: "application/json" });
+  const file = new File([JSON.stringify(payloadObj, null, 2)], fileName, {
+    type: "application/json"
+  });
 
   if (
     typeof navigator !== "undefined" &&
@@ -72,9 +71,7 @@ export async function shareJsonFallbackFile(
         return;
       }
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
+      if (err instanceof DOMException && err.name === "AbortError") return;
     }
   }
 
@@ -106,7 +103,6 @@ export function openQrShareCodeModal(options: {
     render: (bodyEl, handle) => {
       const canvasWrap = document.createElement("div");
       canvasWrap.className = "qr-canvas-wrap";
-
       const canvas = document.createElement("canvas");
       canvasWrap.appendChild(canvas);
 
@@ -144,10 +140,8 @@ export function openQrShareCodeModal(options: {
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = `${options.title
-              .toLowerCase()
-              .replace(/[^a-z0-9_-]+/g, "-")
-              .slice(0, 40)}-qr.png`;
+            const slug = options.title.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 40);
+            a.download = `${slug}-qr.png`;
             document.body.appendChild(a);
             a.click();
             setTimeout(() => {
@@ -166,7 +160,6 @@ export function openQrShareCodeModal(options: {
       closeBtn.textContent = "DONE";
       closeBtn.addEventListener("click", handle.close);
       actions.appendChild(closeBtn);
-
       bodyEl.appendChild(actions);
     }
   });
@@ -174,9 +167,7 @@ export function openQrShareCodeModal(options: {
   return renderedOk;
 }
 
-export async function shareTaskTemplateViaQrOrFile(
-  task: TaskTemplateRecord
-): Promise<void> {
+export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Promise<void> {
   const qrPayload = encodeTaskQrPayload(task);
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
@@ -190,9 +181,7 @@ export async function shareTaskTemplateViaQrOrFile(
   await shareJsonFallbackFile(task.title, task);
 }
 
-export async function shareQuickRefCardViaQrOrFile(
-  doc: LocalDocumentMeta
-): Promise<void> {
+export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Promise<void> {
   const qrPayload = encodeDocCardQrPayload(doc);
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
@@ -202,15 +191,10 @@ export async function shareQuickRefCardViaQrOrFile(
     });
     if (ok) return;
   }
-  await shareJsonFallbackFile(doc.title, {
-    kind: "wngman_card_v2",
-    doc
-  });
+  await shareJsonFallbackFile(doc.title, { kind: "wngman_card_v2", doc });
 }
 
-export async function shareLotoConfigViaQrOrFile(
-  config: LotoConfigRecord
-): Promise<void> {
+export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Promise<void> {
   const qrPayload = encodeLotoConfigQrPayload(config);
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
@@ -223,26 +207,18 @@ export async function shareLotoConfigViaQrOrFile(
   await shareJsonFallbackFile("wngman-loto-config", config);
 }
 
-export function openCrewInviteQrModal(
-  crewToken: string,
-  stationRaw: string
-): void {
-  const qrPayload = encodeCrewInviteQrPayload(crewToken, stationRaw);
+export function openCrewInviteQrModal(crewToken: string, stationRaw: string): void {
   openQrShareCodeModal({
     title: "CREW ACCESS QR",
-    qrText: qrPayload,
+    qrText: encodeCrewInviteQrPayload(crewToken, stationRaw),
     subtitle: "COWORKERS CAN SCAN THIS QR (OR PRINT FOR READY ROOM) TO UNLOCK CREW COMMS"
   });
 }
 
 async function createNativeBarcodeDetector(): Promise<BarcodeDetectorLike | null> {
-  if (typeof window === "undefined" || !("BarcodeDetector" in window)) {
-    return null;
-  }
+  if (typeof window === "undefined" || !("BarcodeDetector" in window)) return null;
   try {
-    const Ctor = (
-      window as Window & { BarcodeDetector?: BarcodeDetectorCtorLike }
-    ).BarcodeDetector;
+    const Ctor = (window as Window & { BarcodeDetector?: BarcodeDetectorCtorLike }).BarcodeDetector;
     if (!Ctor) return null;
     if (typeof Ctor.getSupportedFormats === "function") {
       const supported = await Ctor.getSupportedFormats();
@@ -254,9 +230,7 @@ async function createNativeBarcodeDetector(): Promise<BarcodeDetectorLike | null
   }
 }
 
-export async function decodeQrTextFromImageData(
-  imageData: ImageData
-): Promise<string | null> {
+export async function decodeQrTextFromImageData(imageData: ImageData): Promise<string | null> {
   const hit = jsQR(imageData.data, imageData.width, imageData.height, {
     inversionAttempts: "attemptBoth"
   });
@@ -266,20 +240,16 @@ export async function decodeQrTextFromImageData(
 async function decodeQrFromPhotoFile(file: File): Promise<string | null> {
   const bitmap = await createImageBitmap(file);
   try {
-    const maxDim = 1200;
-    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height, 1));
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height, 1));
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
-
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return null;
     ctx.drawImage(bitmap, 0, 0, w, h);
-
-    const imgData = ctx.getImageData(0, 0, w, h);
-    return await decodeQrTextFromImageData(imgData);
+    return await decodeQrTextFromImageData(ctx.getImageData(0, 0, w, h));
   } finally {
     bitmap.close();
   }
@@ -320,7 +290,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
     },
     render: (bodyEl, handle) => {
       closeModalRef = handle.close;
-
       const stage = document.createElement("div");
       stage.className = "qr-scan-stage";
 
@@ -333,7 +302,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
 
       const reticle = document.createElement("div");
       reticle.className = "qr-scan-reticle";
-
       stage.append(video, reticle);
 
       const statusEl = document.createElement("div");
@@ -367,10 +335,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           showToast(decoded.error, "error");
           return;
         }
-        if (
-          options.expectedKind === "crew_unlock" &&
-          decoded.kind !== "crew_unlock"
-        ) {
+        if (options.expectedKind === "crew_unlock" && decoded.kind !== "crew_unlock") {
           handlingDecode = false;
           statusEl.textContent = "SCAN A CREW ACCESS QR CODE";
           showToast("NOT A CREW ACCESS QR", "error");
@@ -423,7 +388,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
 
       void (async () => {
         const nativeDetector = await createNativeBarcodeDetector();
-
         if (
           typeof navigator === "undefined" ||
           !navigator.mediaDevices ||
@@ -453,7 +417,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
 
           const tick = async (): Promise<void> => {
             if (stopped || handlingDecode) return;
-
             if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
               try {
                 if (nativeDetector) {
@@ -464,39 +427,30 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
                     return;
                   }
                 }
-
                 if (workCtx) {
-                  const maxScanDim = 640;
-                  const scale = Math.min(
-                    1,
-                    maxScanDim / Math.max(video.videoWidth, video.videoHeight)
-                  );
+                  const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
                   const sw = Math.max(1, Math.round(video.videoWidth * scale));
                   const sh = Math.max(1, Math.round(video.videoHeight * scale));
                   workCanvas.width = sw;
                   workCanvas.height = sh;
                   workCtx.drawImage(video, 0, 0, sw, sh);
                   const frame = workCtx.getImageData(0, 0, sw, sh);
-                  const jsQrHit = jsQR(frame.data, sw, sh, {
-                    inversionAttempts: "attemptBoth"
-                  });
+                  const jsQrHit = jsQR(frame.data, sw, sh, { inversionAttempts: "attemptBoth" });
                   if (jsQrHit?.data) {
                     await applyRawText(jsQrHit.data);
                     return;
                   }
                 }
               } catch {
-                // Transient frame decode error — continue scanning next frame
+                // Continue scanning next frame
               }
             }
-
             if (!stopped) {
               scanTimer = setTimeout(() => {
                 void tick();
               }, 175);
             }
           };
-
           void tick();
         } catch {
           recordDiagnosticError("QR", "CAMERA_PERMISSION_DENIED");
