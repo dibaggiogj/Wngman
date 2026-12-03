@@ -1,4 +1,4 @@
-name: MX Wngman CI & Deploy
+name: "MX Wngman CI and Deploy"
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
     branches:
       - staging
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,7 +20,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, Lint, Audit, Unit/Security & Offline E2E
+    name: "Typecheck, Lint, Audit, Unit and Offline E2E"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,10 +31,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
-      - name: Install clean dependencies
-        run: npm ci
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Audit production dependencies for high/critical CVEs
         run: npm audit --omit=dev --audit-level=high
@@ -41,13 +46,13 @@ jobs:
       - name: Ensure local FAA Registry pack and shards exist
         run: npm run faa:build
 
-      - name: Run TypeScript, ESLint, CI Guards, Vitest, Build & Bundle Budget
+      - name: Run TypeScript, ESLint, CI Guards, Vitest, Build and Bundle Budget
         run: npm run check
 
       - name: Install Playwright Chromium browser
         run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright iPad Touch & Airplane Mode E2E Suite
+      - name: Run Playwright iPad Touch and Airplane Mode E2E Suite
         run: npm run test:e2e
 
       - name: Upload verified production dist artifact
@@ -58,7 +63,7 @@ jobs:
           retention-days: 7
 
   deploy-staging:
-    name: Deploy Staging (staging.wngman.app)
+    name: "Deploy Staging (staging.wngman.app)"
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
@@ -74,11 +79,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install dependencies
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Download verified dist artifact
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
@@ -91,12 +100,12 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npx wrangler pages deploy dist --project-name=wngman --branch=staging
 
-      - name: Deploy Worker & Durable Objects (wngman-api-staging)
+      - name: Deploy Worker and Durable Objects (wngman-api-staging)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npm run deploy:worker:staging
 
   deploy-production:
-    name: Deploy Production (wngman.app)
+    name: "Deploy Production (wngman.app)"
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -112,11 +121,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install dependencies
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Download verified dist artifact
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
@@ -129,6 +142,6 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npx wrangler pages deploy dist --project-name=wngman --branch=main
 
-      - name: Deploy Worker & Durable Objects (wngman-api)
+      - name: Deploy Worker and Durable Objects (wngman-api)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npm run deploy:worker:prod
