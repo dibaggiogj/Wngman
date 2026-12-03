@@ -34,3 +34,4 @@ console.log("ADMIN_TOTP_SECRET=" + totp);
 console.log("JWT_SECRET=" + b64u(crypto.randomBytes(32)));
 console.log("\nGoogle Authenticator Manual Setup Key (Time-based): " + totp + "\n");
 ' "REPLACE_WITH_YOUR_STRONG_PASSWORD"
+
