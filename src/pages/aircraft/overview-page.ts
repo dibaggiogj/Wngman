@@ -186,9 +186,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   splitTop.append(flightField.wrap, staField.wrap, gateField.wrap);
 
   const rightCol = document.createElement("div");
-  rightCol.style.display = "grid";
-  rightCol.style.gridTemplateColumns = "minmax(74px, 0.7fr) minmax(0, 1.6fr)";
-  rightCol.style.gap = "8px";
+  rightCol.className = "ac-info-right-col";
 
   const ronField = makeLabeledInput("RON", "PAD / HGR");
   const etaStatusRow = document.createElement("div");

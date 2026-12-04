@@ -36,6 +36,7 @@ import { mountProfilePage } from "@pages/profile/profile-page";
 import { mountWeatherPage } from "@pages/weather/weather-page";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
+import { initResponsivePlaceholders } from "@shared/ui/responsive-placeholder";
 
 function mountIfPresent(
   elementId: string,
@@ -139,6 +140,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
   }
 
   initDeviceGuidesFeature();
+  initResponsivePlaceholders();
 
   mountIfPresent("page-home", mountHomePage);
   mountIfPresent("page-overview", mountOverviewPage);

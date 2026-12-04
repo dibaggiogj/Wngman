@@ -109,3 +109,11 @@ html[data-theme="light"] .base-map-tiles { filter: none; }
   .tb-action-top { grid-template-columns: 1fr; }
   #radar-map { height: 285px; }
 }
+
+/* MOBILE SEARCH INPUT FULL WIDTH */
+@media (max-width: 600px) {
+  .docs-search-row input {
+    flex: 1 1 100%;
+    order: -1;
+  }
+}

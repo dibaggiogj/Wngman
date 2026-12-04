@@ -219,7 +219,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         }
 
         const addFieldRow = document.createElement("div");
-        addFieldRow.className = "notepad-input-row";
+        addFieldRow.className = "notepad-input-row loto-field-add-row";
         const fieldInput = document.createElement("input");
         fieldInput.type = "text";
         fieldInput.placeholder = "CUSTOM FIELD NAME (E.G., COLLAR #)...";

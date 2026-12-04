@@ -154,3 +154,42 @@
 @media (max-width: 640px) and (orientation: portrait) {
   .cam-controls-rail { top: auto; right: auto; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); flex-direction: row; gap: 22px; }
 }
+
+/* MOBILE INPUT & PLACEHOLDER FIT */
+.nose-launcher-row input::placeholder {
+  letter-spacing: 0.02em;
+}
+
+.ac-info-right-col {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.75fr) minmax(0, 1.6fr);
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .ac-info-right-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .nose-launcher-row,
+  .loto-field-add-row {
+    flex-direction: column;
+  }
+
+  .nose-launcher-row button,
+  .loto-field-add-row button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .notepad-input-row {
+    gap: 6px;
+  }
+
+  .notepad-input-row button {
+    min-width: 58px;
+    padding: 10px 10px;
+  }
+}

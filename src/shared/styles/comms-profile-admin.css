@@ -183,3 +183,32 @@
   .profile-action-pair, .fleet-cat-grid { grid-template-columns: 1fr; }
   .comms-voice-btn-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* MOBILE LOBBY, COMMS & PROFILE INPUT FIT */
+@media (max-width: 600px) {
+  .lobby-search-row {
+    flex-direction: column;
+  }
+
+  .lobby-search-row input {
+    flex: 1 1 auto;
+  }
+
+  .lobby-search-row button {
+    width: 100%;
+  }
+
+  .comms-input-row {
+    gap: 6px;
+  }
+
+  .comms-input-row button {
+    min-width: 62px;
+    padding: 10px 10px;
+  }
+
+  .profile-name-row {
+    grid-template-columns: minmax(0, 1fr) 74px;
+    gap: 8px;
+  }
+}
