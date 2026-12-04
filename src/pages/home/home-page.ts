@@ -150,7 +150,11 @@ export function mountHomePage(container: HTMLElement): void {
 
       const metaSpan = document.createElement("div");
       metaSpan.className = "tail-match-meta";
-      metaSpan.textContent = m.fleet || m.model || m.mfr || "US REGISTRY";
+      const detail = [m.mfr, m.model].filter(Boolean).join(" ").trim();
+      metaSpan.textContent =
+        m.fleet && detail && detail !== m.fleet
+          ? `${m.fleet} • ${detail}`
+          : m.fleet || detail || "US REGISTRY";
       leftCol.append(tailSpan, metaSpan);
 
       const rightCol = document.createElement("div");
