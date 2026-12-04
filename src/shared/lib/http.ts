@@ -174,19 +174,28 @@ async function executeJsonRequest<T>(
 
     const parsed: unknown = await response.json();
 
-    if (response.status !== 200) {
+    if (!response.ok) {
       const errObj =
         parsed && typeof parsed === "object"
-          ? (parsed as { error?: unknown; code?: unknown })
+          ? (parsed as {
+              error?: unknown;
+              code?: unknown;
+              errorDescription?: unknown;
+              errorCode?: unknown;
+            })
           : {};
       const errCode =
         typeof errObj.code === "string"
           ? errObj.code
-          : `HTTP_${response.status}`;
+          : typeof errObj.errorCode === "string"
+            ? errObj.errorCode
+            : `HTTP_${response.status}`;
       const errMsg =
         typeof errObj.error === "string"
           ? errObj.error
-          : `REQUEST FAILED (${response.status})`;
+          : typeof errObj.errorDescription === "string"
+            ? errObj.errorDescription
+            : `REQUEST FAILED (${response.status})`;
 
       recordDiagnosticError(scope, errCode, response.status);
       throw new ApiError(

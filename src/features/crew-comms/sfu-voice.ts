@@ -2,24 +2,53 @@ import {
   acquireWakeAndKeepAlive,
   captureRampMicrophone,
   fetchTurnIceServers,
+  formatVoiceJoinFailure,
   hardenOpusSdp,
-  isWakeLockHeld,
-  mountRemoteTrackAudio,
-  PTT_SPEAKER_TAIL_MS,
+  isWakeLockActive,
+  mountRemoteStreamAudioElement,
+  publishLocalMicTrackToSfu,
+  pullRemoteTracksAndRenegotiate,
   releaseWakeAndKeepAlive,
   setAudioSessionMode,
-  setHardenedLocalOfferOrAnswer,
-  type RemoteVoicePeer,
-  type SfuTrackDescriptor,
-  type SfuTracksResponse,
-  type SubscribedPeerAudio,
-  type VoiceSnapshot
-} from "@features/crew-comms/sfu-audio-helpers";
+  type SfuTracksResponse
+} from "@features/crew-comms/sfu-media";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { showToast } from "@shared/ui/toast-modal";
 
-export { hardenOpusSdp, type RemoteVoicePeer, type VoiceSnapshot };
+export { hardenOpusSdp };
+
+export interface RemoteVoicePeer {
+  readonly clientId: string;
+  readonly name: string;
+  readonly voiceJoined: boolean;
+  readonly talking: boolean;
+  readonly sfuSessionId: string;
+  readonly audioTrackName: string;
+}
+
+export interface VoiceSnapshot {
+  readonly desiredJoined: boolean;
+  readonly joined: boolean;
+  readonly joining: boolean;
+  readonly reconnecting: boolean;
+  readonly talking: boolean;
+  readonly hotMic: boolean;
+  readonly speakerMuted: boolean;
+  readonly micPausedByOs: boolean;
+  readonly needsGestureMicRecovery: boolean;
+  readonly wakeLockActive: boolean;
+  readonly sfuSessionId: string;
+  readonly audioTrackName: string;
+}
+
+interface SubscribedPeerAudio {
+  readonly clientId: string;
+  readonly mid: string;
+  audioEl: HTMLAudioElement | null;
+}
+
+const PTT_SPEAKER_TAIL_MS = 250;
 
 let desiredJoined = false;
 let joined = false;
@@ -50,18 +79,17 @@ const mutedPeers = new Set<string>();
 const stateListeners = new Set<(snap: VoiceSnapshot) => void>();
 
 export function getVoiceSnapshot(): VoiceSnapshot {
-  const isEffectivelyTalking = joined && talking && !micPausedByOs && !needsGestureMicRecovery;
   return {
     desiredJoined,
     joined,
     joining,
     reconnecting,
-    talking: isEffectivelyTalking,
+    talking: joined && talking && !micPausedByOs && !needsGestureMicRecovery,
     hotMic,
     speakerMuted,
     micPausedByOs,
     needsGestureMicRecovery,
-    wakeLockActive: isWakeLockHeld(),
+    wakeLockActive: isWakeLockActive(),
     sfuSessionId: joined ? sfuSessionId : "",
     audioTrackName: joined ? audioTrackName : ""
   };
@@ -85,15 +113,12 @@ export function onVoiceStateChange(listener: (snap: VoiceSnapshot) => void): () 
   };
 }
 
-function enqueueSfuTask(task: () => Promise<void>): Promise<void> {
-  sfuQueue = sfuQueue.then(task).catch(() => recordDiagnosticError("VOICE_SFU", "QUEUE_OP_FAILED"));
-  return sfuQueue;
-}
-
 function applyAudioMuteStates(): void {
   const globalMuted = speakerMuted || pttSpeakerDucked;
   for (const entry of subscribedTracks.values()) {
-    if (entry.audioEl) entry.audioEl.muted = globalMuted || mutedPeers.has(entry.clientId);
+    if (entry.audioEl) {
+      entry.audioEl.muted = globalMuted || mutedPeers.has(entry.clientId);
+    }
   }
 }
 
@@ -148,7 +173,7 @@ function bindMicTrackLifecycle(track: MediaStreamTrack): void {
 
 export async function recoverMicIfNeeded(): Promise<void> {
   if (!desiredJoined || !pc || !localSender || recoveringMic) return;
-  if (localTrack && localTrack.readyState === "live" && !micPausedByOs && !needsGestureMicRecovery) {
+  if (localTrack?.readyState === "live" && !micPausedByOs && !needsGestureMicRecovery) {
     return;
   }
   recoveringMic = true;
@@ -161,7 +186,7 @@ export async function recoverMicIfNeeded(): Promise<void> {
     }
     freshTrack.enabled = hotMic || talking;
     await localSender.replaceTrack(freshTrack);
-    if (localStream) localStream.getTracks().forEach((t) => t.stop());
+    localStream?.getTracks().forEach((t) => t.stop());
     localStream = freshStream;
     localTrack = freshTrack;
     micPausedByOs = false;
@@ -174,6 +199,29 @@ export async function recoverMicIfNeeded(): Promise<void> {
     notifyVoiceListeners();
   } finally {
     recoveringMic = false;
+  }
+}
+
+function attachRemoteTrackAudio(mid: string, stream: MediaStream, track: MediaStreamTrack): void {
+  let matched: SubscribedPeerAudio | undefined;
+  for (const item of subscribedTracks.values()) {
+    if (mid && item.mid === mid) {
+      matched = item;
+      break;
+    }
+  }
+  const peerMuted = matched ? mutedPeers.has(matched.clientId) : false;
+  const audio = mountRemoteStreamAudioElement(
+    stream,
+    track,
+    speakerMuted || pttSpeakerDucked || peerMuted
+  );
+  if (matched && audio) {
+    if (matched.audioEl) {
+      matched.audioEl.srcObject = null;
+      matched.audioEl.remove();
+    }
+    matched.audioEl = audio;
   }
 }
 
@@ -192,10 +240,8 @@ function teardownTransportOnly(): void {
     localTrack.stop();
     localTrack = null;
   }
-  if (localStream) {
-    localStream.getTracks().forEach((t) => t.stop());
-    localStream = null;
-  }
+  localStream?.getTracks().forEach((t) => t.stop());
+  localStream = null;
   if (pc) {
     pc.ontrack = null;
     pc.oniceconnectionstatechange = null;
@@ -221,40 +267,48 @@ export async function joinVoiceChannel(roomTitle: string): Promise<boolean> {
   notifyVoiceListeners();
 
   try {
-    const [micStream, iceServers] = await Promise.all([captureRampMicrophone(), fetchTurnIceServers()]);
+    const micStream = await captureRampMicrophone();
     const track = micStream.getAudioTracks()[0];
     if (!track) {
       micStream.getTracks().forEach((t) => t.stop());
       throw new Error("NO_AUDIO_TRACK");
     }
+
     track.enabled = hotMic;
     talking = hotMic;
     localStream = micStream;
     localTrack = track;
     bindMicTrackLifecycle(track);
 
+    const [iceServers, sessRes] = await Promise.all([
+      fetchTurnIceServers(),
+      apiFetchJson<SfuTracksResponse>("/api/voice/sfu/session", {
+        method: "POST",
+        auth: "crew",
+        diagnosticScope: "VOICE_SFU"
+      })
+    ]);
+
+    if (!desiredJoined) {
+      teardownTransportOnly();
+      return false;
+    }
+    if (!sessRes.sessionId) {
+      throw new ApiError("MISSING SFU SESSION", "MISSING_SESSION_ID", 502);
+    }
+
+    sfuSessionId = sessRes.sessionId;
+    audioTrackName = `mic_${Math.random().toString(36).slice(2, 10)}`;
+
     const peerConn = new RTCPeerConnection({ iceServers, bundlePolicy: "max-bundle" });
     pc = peerConn;
 
     peerConn.ontrack = (ev: RTCTrackEvent): void => {
-      const stream = ev.streams[0] ?? new MediaStream([ev.track]);
-      const mid = ev.transceiver.mid ?? "";
-      let matched: SubscribedPeerAudio | undefined;
-      for (const item of subscribedTracks.values()) {
-        if (mid && item.mid === mid) {
-          matched = item;
-          break;
-        }
-      }
-      const peerMuted = matched ? mutedPeers.has(matched.clientId) : false;
-      const audio = mountRemoteTrackAudio(stream, speakerMuted || pttSpeakerDucked || peerMuted, ev.track);
-      if (matched && audio) {
-        if (matched.audioEl) {
-          matched.audioEl.srcObject = null;
-          matched.audioEl.remove();
-        }
-        matched.audioEl = audio;
-      }
+      attachRemoteTrackAudio(
+        ev.transceiver.mid ?? "",
+        ev.streams[0] ?? new MediaStream([ev.track]),
+        ev.track
+      );
     };
 
     peerConn.oniceconnectionstatechange = (): void => {
@@ -263,7 +317,7 @@ export async function joinVoiceChannel(roomTitle: string): Promise<boolean> {
       if (state === "failed" || state === "disconnected") {
         if (iceRecoveryTimer) clearTimeout(iceRecoveryTimer);
         iceRecoveryTimer = setTimeout(() => {
-          if (desiredJoined && pc === peerConn && state === "failed") {
+          if (desiredJoined && pc === peerConn && peerConn.iceConnectionState === "failed") {
             reconnecting = true;
             notifyVoiceListeners();
             teardownTransportOnly();
@@ -275,35 +329,13 @@ export async function joinVoiceChannel(roomTitle: string): Promise<boolean> {
       }
     };
 
-    const transceiver = peerConn.addTransceiver(track, { direction: "sendonly", streams: [micStream] });
-    localSender = transceiver.sender;
-
-    const offer = await peerConn.createOffer();
-    await setHardenedLocalOfferOrAnswer(peerConn, offer);
-    const sessRes = await apiFetchJson<SfuTracksResponse>("/api/voice/sfu/session", {
-      method: "POST",
-      auth: "crew",
-      body: { sessionDescription: { type: "offer", sdp: peerConn.localDescription?.sdp ?? offer.sdp ?? "" } },
-      diagnosticScope: "VOICE_SFU"
-    });
-    if (!sessRes.sessionId) throw new Error("MISSING_SFU_SESSION_ID");
-    sfuSessionId = sessRes.sessionId;
-    if (sessRes.sessionDescription?.sdp) await peerConn.setRemoteDescription(sessRes.sessionDescription);
-
-    audioTrackName = `mic_${Math.random().toString(36).slice(2, 10)}`;
-    const pushOffer = await peerConn.createOffer();
-    await setHardenedLocalOfferOrAnswer(peerConn, pushOffer);
-    const trackRes = await apiFetchJson<SfuTracksResponse>("/api/voice/sfu/tracks/new", {
-      method: "POST",
-      auth: "crew",
-      body: {
-        sessionId: sfuSessionId,
-        sessionDescription: { type: "offer", sdp: peerConn.localDescription?.sdp ?? pushOffer.sdp ?? "" },
-        tracks: [{ location: "local", mid: transceiver.mid ?? "0", trackName: audioTrackName } satisfies SfuTrackDescriptor]
-      },
-      diagnosticScope: "VOICE_SFU"
-    });
-    if (trackRes.sessionDescription?.sdp) await peerConn.setRemoteDescription(trackRes.sessionDescription);
+    localSender = await publishLocalMicTrackToSfu(
+      peerConn,
+      track,
+      micStream,
+      sfuSessionId,
+      audioTrackName
+    );
 
     await acquireWakeAndKeepAlive(activeRoomTitle);
     joined = true;
@@ -320,19 +352,7 @@ export async function joinVoiceChannel(roomTitle: string): Promise<boolean> {
     talking = false;
     hotMic = false;
     notifyVoiceListeners();
-    const isPerm =
-      err instanceof DOMException &&
-      (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
-    const isUnconfigured =
-      err instanceof ApiError && err.code === "SFU_UNCONFIGURED";
-    showToast(
-      isPerm
-        ? "MICROPHONE BLOCKED — CHECK PROFILE PERMISSIONS GUIDE"
-        : isUnconfigured
-          ? "VOICE SFU KEYS NOT SET ON WORKER"
-          : "VOICE CHANNEL UNAVAILABLE",
-      "error"
-    );
+    showToast(formatVoiceJoinFailure(err), "error");
     return false;
   }
 }
@@ -407,63 +427,42 @@ export function isPeerLocallyMuted(clientId: string): boolean {
   return mutedPeers.has(clientId);
 }
 
-export function syncRemoteVoicePeers(peers: readonly RemoteVoicePeer[], selfClientId: string): void {
+export function syncRemoteVoicePeers(
+  peers: readonly RemoteVoicePeer[],
+  selfClientId: string
+): void {
   if (!joined || !pc || !sfuSessionId) return;
-  void enqueueSfuTask(async () => {
-    if (!joined || !pc || !sfuSessionId) return;
-    const remoteActive = peers.filter(
-      (p) => p.clientId !== selfClientId && p.voiceJoined && Boolean(p.sfuSessionId) && Boolean(p.audioTrackName)
-    );
-    const activeKeySet = new Set(remoteActive.map((p) => `${p.sfuSessionId}:${p.audioTrackName}`));
-    for (const [key, sub] of Array.from(subscribedTracks.entries())) {
-      if (!activeKeySet.has(key)) {
-        if (sub.audioEl) {
-          sub.audioEl.srcObject = null;
-          sub.audioEl.remove();
+  sfuQueue = sfuQueue
+    .then(async () => {
+      if (!joined || !pc || !sfuSessionId) return;
+      const remoteActive = peers.filter(
+        (p) => p.clientId !== selfClientId && p.voiceJoined && p.sfuSessionId && p.audioTrackName
+      );
+      const activeKeySet = new Set(remoteActive.map((p) => `${p.sfuSessionId}:${p.audioTrackName}`));
+      for (const [key, sub] of Array.from(subscribedTracks.entries())) {
+        if (!activeKeySet.has(key)) {
+          if (sub.audioEl) {
+            sub.audioEl.srcObject = null;
+            sub.audioEl.remove();
+          }
+          subscribedTracks.delete(key);
         }
-        subscribedTracks.delete(key);
       }
-    }
-    const toPull = remoteActive.filter((p) => !subscribedTracks.has(`${p.sfuSessionId}:${p.audioTrackName}`));
-    if (toPull.length === 0) return;
-
-    const pullRes = await apiFetchJson<SfuTracksResponse>("/api/voice/sfu/tracks/new", {
-      method: "POST",
-      auth: "crew",
-      body: {
-        sessionId: sfuSessionId,
-        tracks: toPull.map((p): SfuTrackDescriptor => ({
-          location: "remote",
-          sessionId: p.sfuSessionId,
-          trackName: p.audioTrackName
-        }))
-      },
-      diagnosticScope: "VOICE_SFU"
-    });
-    const returnedTracks = pullRes.tracks ?? [];
-    toPull.forEach((peer, idx) => {
-      subscribedTracks.set(`${peer.sfuSessionId}:${peer.audioTrackName}`, {
-        clientId: peer.clientId,
-        mid: String(returnedTracks[idx]?.mid ?? ""),
-        audioEl: null
+      const toPull = remoteActive.filter(
+        (p) => !subscribedTracks.has(`${p.sfuSessionId}:${p.audioTrackName}`)
+      );
+      if (toPull.length === 0) return;
+      await pullRemoteTracksAndRenegotiate(pc, sfuSessionId, toPull, (peer, mid) => {
+        subscribedTracks.set(`${peer.sfuSessionId}:${peer.audioTrackName}`, {
+          clientId: peer.clientId,
+          mid,
+          audioEl: null
+        });
       });
+    })
+    .catch(() => {
+      recordDiagnosticError("VOICE_SFU", "QUEUE_OP_FAILED");
     });
-
-    if (pullRes.sessionDescription?.sdp && pc) {
-      await pc.setRemoteDescription(pullRes.sessionDescription);
-      const answer = await pc.createAnswer();
-      await setHardenedLocalOfferOrAnswer(pc, answer);
-      await apiFetchJson("/api/voice/sfu/renegotiate", {
-        method: "PUT",
-        auth: "crew",
-        body: {
-          sessionId: sfuSessionId,
-          sessionDescription: { type: "answer", sdp: pc.localDescription?.sdp ?? answer.sdp ?? "" }
-        },
-        diagnosticScope: "VOICE_SFU"
-      });
-    }
-  });
 }
 
 if (typeof document !== "undefined") {

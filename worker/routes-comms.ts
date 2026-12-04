@@ -92,6 +92,31 @@ async function fetchRtcUpstream(
   }
 }
 
+async function relaySfuResponse(
+  up: Response | null,
+  request: Request,
+  appEnv?: string
+): Promise<Response> {
+  if (!up) {
+    return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, appEnv);
+  }
+  const payload = (await up.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!up.ok) {
+    const desc =
+      typeof payload.errorDescription === "string"
+        ? payload.errorDescription
+        : typeof payload.error === "string"
+          ? payload.error
+          : `SFU UPSTREAM HTTP ${up.status}`;
+    const code =
+      typeof payload.errorCode === "string"
+        ? payload.errorCode
+        : `SFU_HTTP_${up.status}`;
+    return jsonResponse({ ...payload, error: desc, code }, up.status, request, appEnv);
+  }
+  return jsonResponse(payload, 200, request, appEnv);
+}
+
 export async function handleCrewUnlockRoute(
   request: Request,
   env: WorkerEnv
@@ -326,8 +351,11 @@ export async function handleCommsAndVoiceRoutes(
       return errorJson("VOICE RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
     }
 
+    const turnTokenId = (env.TURN_TOKEN_ID ?? "").trim();
+    const turnApiToken = (env.TURN_API_TOKEN ?? "").trim().replace(/^Bearer\s+/i, "");
+
     if (path === "/api/voice/turn" && request.method === "POST") {
-      if (!env.TURN_TOKEN_ID || !env.TURN_API_TOKEN) {
+      if (!turnTokenId || !turnApiToken) {
         return jsonResponse(
           { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] },
           200,
@@ -336,11 +364,11 @@ export async function handleCommsAndVoiceRoutes(
         );
       }
       const turnRes = await fetchRtcUpstream(
-        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_TOKEN_ID)}/credentials/generate-ice-servers`,
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(turnTokenId)}/credentials/generate-ice-servers`,
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${env.TURN_API_TOKEN}`,
+            Authorization: `Bearer ${turnApiToken}`,
             "Content-Type": "application/json"
           },
           body: JSON.stringify({ ttl: 3600 })
@@ -357,7 +385,12 @@ export async function handleCommsAndVoiceRoutes(
       return jsonResponse(await turnRes.json(), 200, request, env.APP_ENV);
     }
 
-    if (!env.REALTIME_APP_ID || !env.REALTIME_APP_TOKEN) {
+    const realtimeAppId = (env.REALTIME_APP_ID ?? "").trim();
+    const realtimeAppToken = (env.REALTIME_APP_TOKEN ?? "")
+      .trim()
+      .replace(/^Bearer\s+/i, "");
+
+    if (!realtimeAppId || !realtimeAppToken) {
       return errorJson(
         "REALTIME SFU NOT CONFIGURED",
         "SFU_UNCONFIGURED",
@@ -367,9 +400,12 @@ export async function handleCommsAndVoiceRoutes(
       );
     }
 
-    const sfuBase = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(env.REALTIME_APP_ID)}`;
-    const authHeaders = {
-      Authorization: `Bearer ${env.REALTIME_APP_TOKEN}`,
+    const sfuBase = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(realtimeAppId)}`;
+    const authOnlyHeaders = {
+      Authorization: `Bearer ${realtimeAppToken}`
+    };
+    const authJsonHeaders = {
+      ...authOnlyHeaders,
       "Content-Type": "application/json"
     };
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -381,16 +417,15 @@ export async function handleCommsAndVoiceRoutes(
         sd
           ? {
               method: "POST",
-              headers: authHeaders,
+              headers: authJsonHeaders,
               body: JSON.stringify({ sessionDescription: sd })
             }
           : {
               method: "POST",
-              headers: { Authorization: `Bearer ${env.REALTIME_APP_TOKEN}` }
+              headers: authOnlyHeaders
             }
       );
-      if (!up) return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, env.APP_ENV);
-      return jsonResponse(await up.json().catch(() => ({})), up.status, request, env.APP_ENV);
+      return relaySfuResponse(up, request, env.APP_ENV);
     }
 
     const sessionId = sanitizeSfuSessionId(body.sessionId);
@@ -405,15 +440,14 @@ export async function handleCommsAndVoiceRoutes(
         `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/tracks/new`,
         {
           method: "POST",
-          headers: authHeaders,
+          headers: authJsonHeaders,
           body: JSON.stringify({
             tracks,
             ...(sd ? { sessionDescription: sd } : {})
           })
         }
       );
-      if (!up) return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, env.APP_ENV);
-      return jsonResponse(await up.json().catch(() => ({})), up.status, request, env.APP_ENV);
+      return relaySfuResponse(up, request, env.APP_ENV);
     }
 
     if (
@@ -428,12 +462,11 @@ export async function handleCommsAndVoiceRoutes(
         `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/renegotiate`,
         {
           method: "PUT",
-          headers: authHeaders,
+          headers: authJsonHeaders,
           body: JSON.stringify({ sessionDescription: sd })
         }
       );
-      if (!up) return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, env.APP_ENV);
-      return jsonResponse(await up.json().catch(() => ({})), up.status, request, env.APP_ENV);
+      return relaySfuResponse(up, request, env.APP_ENV);
     }
 
     if (
@@ -446,7 +479,7 @@ export async function handleCommsAndVoiceRoutes(
         `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/tracks/close`,
         {
           method: "PUT",
-          headers: authHeaders,
+          headers: authJsonHeaders,
           body: JSON.stringify({
             tracks,
             force: Boolean(body.force),
@@ -454,8 +487,7 @@ export async function handleCommsAndVoiceRoutes(
           })
         }
       );
-      if (!up) return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, env.APP_ENV);
-      return jsonResponse(await up.json().catch(() => ({})), up.status, request, env.APP_ENV);
+      return relaySfuResponse(up, request, env.APP_ENV);
     }
   }
 
