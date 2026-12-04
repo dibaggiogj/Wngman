@@ -26,7 +26,7 @@ for (const warning of warnings) {
 }
 
 const hash = createHash("sha256")
-  .update(JSON.stringify(manifestEntries))
+  .update("v2-clean-redirect:" + JSON.stringify(manifestEntries))
   .digest("hex")
   .slice(0, 12);
 
@@ -50,21 +50,33 @@ function isUnexpectedHtmlForAsset(pathname, contentType) {
   return String(contentType || "").toLowerCase().includes("text/html");
 }
 
+async function sanitizeRedirectedResponse(res) {
+  if (!res.redirected) return res;
+  const body = await res.arrayBuffer();
+  return new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: new Headers(res.headers)
+  });
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PRECACHE_NAME);
       for (const url of PRECACHE_URLS) {
-        const req = new Request(url, { cache: "reload" });
-        const res = await fetch(req);
-        if (!res.ok) {
-          throw new Error("Precache HTTP " + res.status + " for " + url);
+        const fetchTarget = url === "/index.html" ? "/" : url;
+        const req = new Request(fetchTarget, { cache: "reload" });
+        const rawRes = await fetch(req);
+        if (!rawRes.ok) {
+          throw new Error("Precache HTTP " + rawRes.status + " for " + url);
         }
-        const ct = res.headers.get("content-type") || "";
+        const ct = rawRes.headers.get("content-type") || "";
         if (isUnexpectedHtmlForAsset(url, ct)) {
           throw new Error("Captive portal HTML blocked during precache: " + url);
         }
-        await cache.put(url, res);
+        const cleanRes = await sanitizeRedirectedResponse(rawRes);
+        await cache.put(url, cleanRes);
       }
       if (!self.registration.active) {
         await self.skipWaiting();
@@ -148,8 +160,11 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         const cache = await caches.open(PRECACHE_NAME);
         const shell = await cache.match("/index.html");
-        if (shell) return shell;
-        return fetch(request);
+        if (shell) {
+          return sanitizeRedirectedResponse(shell);
+        }
+        const netNav = await fetch(url.pathname);
+        return sanitizeRedirectedResponse(netNav);
       })()
     );
     return;
@@ -159,16 +174,16 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cache = await caches.open(PRECACHE_NAME);
       const exact = await cache.match(request);
-      if (exact) return exact;
+      if (exact) return sanitizeRedirectedResponse(exact);
       const byPath = await cache.match(url.pathname);
-      if (byPath) return byPath;
+      if (byPath) return sanitizeRedirectedResponse(byPath);
 
       const netRes = await fetch(request);
       const ct = netRes.headers.get("content-type") || "";
       if (isUnexpectedHtmlForAsset(url.pathname, ct)) {
         return new Response("", { status: 502, statusText: "Captive Portal Blocked" });
       }
-      return netRes;
+      return sanitizeRedirectedResponse(netRes);
     })()
   );
 });
