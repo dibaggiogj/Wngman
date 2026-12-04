@@ -376,11 +376,19 @@ export async function handleCommsAndVoiceRoutes(
 
     if (path === "/api/voice/sfu/session" && request.method === "POST") {
       const sd = sanitizeSessionDescription(body.sessionDescription);
-      const up = await fetchRtcUpstream(`${sfuBase}/sessions/new`, {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify(sd ? { sessionDescription: sd } : {})
-      });
+      const up = await fetchRtcUpstream(
+        `${sfuBase}/sessions/new`,
+        sd
+          ? {
+              method: "POST",
+              headers: authHeaders,
+              body: JSON.stringify({ sessionDescription: sd })
+            }
+          : {
+              method: "POST",
+              headers: { Authorization: `Bearer ${env.REALTIME_APP_TOKEN}` }
+            }
+      );
       if (!up) return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, env.APP_ENV);
       return jsonResponse(await up.json().catch(() => ({})), up.status, request, env.APP_ENV);
     }

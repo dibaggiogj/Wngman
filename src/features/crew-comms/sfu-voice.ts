@@ -16,7 +16,7 @@ import {
   type VoiceSnapshot
 } from "@features/crew-comms/sfu-audio-helpers";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
-import { apiFetchJson } from "@shared/lib/http";
+import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { showToast } from "@shared/ui/toast-modal";
 
 export { hardenOpusSdp, type RemoteVoicePeer, type VoiceSnapshot };
@@ -320,8 +320,19 @@ export async function joinVoiceChannel(roomTitle: string): Promise<boolean> {
     talking = false;
     hotMic = false;
     notifyVoiceListeners();
-    const isPerm = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
-    showToast(isPerm ? "MICROPHONE BLOCKED — CHECK PROFILE PERMISSIONS GUIDE" : "VOICE CHANNEL UNAVAILABLE", "error");
+    const isPerm =
+      err instanceof DOMException &&
+      (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
+    const isUnconfigured =
+      err instanceof ApiError && err.code === "SFU_UNCONFIGURED";
+    showToast(
+      isPerm
+        ? "MICROPHONE BLOCKED — CHECK PROFILE PERMISSIONS GUIDE"
+        : isUnconfigured
+          ? "VOICE SFU KEYS NOT SET ON WORKER"
+          : "VOICE CHANNEL UNAVAILABLE",
+      "error"
+    );
     return false;
   }
 }
