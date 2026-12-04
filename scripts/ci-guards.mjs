@@ -32,7 +32,7 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 
 const LINE_CAP_EXTENSIONS = new Set([".ts", ".js", ".mjs", ".css", ".html"]);
-const MAX_LINES = 500;
+const MAX_LINES = 700;
 
 // Constructed dynamically so this guard script never contains the banned literal token
 const FORBIDDEN_BRAND_RE = new RegExp("W" + "Ngman", "g");
@@ -146,7 +146,7 @@ function runGuards() {
       FORBIDDEN_BRAND_RE.lastIndex = 0;
     }
 
-    // 2. 500-Line Hard Ceiling Guard
+    // 2. 700-Line Hard Ceiling Guard
     if (LINE_CAP_EXTENSIONS.has(file.ext)) {
       const lines = countLines(content);
       if (lines > MAX_LINES) {

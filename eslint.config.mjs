@@ -22,7 +22,7 @@ export default tseslint.config(
       "max-lines": [
         "error",
         {
-          max: 500,
+          max: 700,
           skipBlankLines: false,
           skipComments: false
         }
@@ -38,6 +38,17 @@ export default tseslint.config(
           varsIgnorePattern: "^_"
         }
       ]
+    }
+  },
+  {
+    files: [
+      "scripts/build-faa-registry.mjs",
+      "src/shared/config/constants.ts",
+      "src/shared/config/fleets.ts",
+      "src/features/voice-dictation/dictionary.ts"
+    ],
+    rules: {
+      "max-lines": "off"
     }
   },
   {

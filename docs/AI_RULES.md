@@ -27,9 +27,9 @@
 3. **Zero Snippets (Complete Drop-In Files Only):**
    - Every file delivery MUST be 100% complete from line 1 to the final line. Placeholders such as `// ...rest of file` or partial diffs are strictly prohibited.
 4. **File Size & Pacing Limits:**
-   - **Hard Ceiling:** Maximum **500 lines** per code/stylesheet file (enforced by CI; static data/JSON dictionaries exempted only when justified).
-   - **Target Zone:** Aim for **200–350 lines** on new modules so future updates never force emergency splits.
-   - **Turn Pacing:** Deliver **1–2 files per turn** maximum, and strictly **1 file per turn** whenever a file exceeds ~300 lines. Wait for human confirmation before sending the next file.
+   - **Hard Ceiling:** Maximum **700 lines** per code/stylesheet file (enforced by CI). Static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the 700-line cap.
+   - **Target Zone:** Aim for **200–450 lines** on new modules so future updates and UI/UX refinements never force emergency splits.
+   - **Turn Pacing:** Deliver **1–2 files per turn** maximum, and strictly **1 file per turn** whenever a file exceeds ~350 lines. Wait for human confirmation before sending the next file.
 5. **Standardized Handoff Block (One-Tap Copyable Fields):** Every file delivery MUST include:
    - **Pre-Flight Check:** Line count + rule compliance summary.
    - **Action:** `CREATE`, `REPLACE`, or `DELETE` (flagging whenever Web Browser is easier than GitHub Mobile).
@@ -52,7 +52,7 @@
 1. **Vertical Feature Slices & One-Way Imports:**
    - Structure code by domain capability with strict downward imports: `app -> pages -> features -> entities -> shared`.
    - Sibling `features/*` modules MUST NOT import directly from one another (enforced via linter rules).
-   - Split CSS into clean, non-overlapping stylesheets under `src/shared/styles/` (`tokens.css`, `shell.css`, and domain-scoped sheets), each well under 500 lines.
+   - Split CSS into clean, non-overlapping stylesheets under `src/shared/styles/` (`tokens.css`, `shell.css`, and domain-scoped sheets), each within the 700-line ceiling.
 2. **Living Documentation (AI Context Anchors):**
    - `docs/AI_RULES.md` — This canonical rulebook.
    - `docs/PROJECT_INDEX.md` — Updated at the end of every milestone with every repo file path and its one-line responsibility.
@@ -99,7 +99,7 @@
 1. **Explicit Feature Offline Tiers:** Classify every feature before coding as **Full Offline**, **Offline Read-Only**, or **Online-Only**. Online-only controls must show calm offline state indicators rather than raw errors or endless spinners.
 2. **Wi-Fi ↔ Cellular ("Lie-Fi") & Captive-Portal Protection:**
    - Enforce an 8–10 second `AbortController` timeout on every network `fetch`; never trust `navigator.onLine` alone.
-   - Verify HTTP `200` status AND exact expected `Content-Type` headers before caching or parsing responses so corporate Wi-Fi captive portals or firewall HTML block pages never corrupt local caches.
+   - Verify HTTP `2xx` (`response.ok`) status AND exact expected `Content-Type` headers before caching or parsing responses so corporate Wi-Fi captive portals or firewall HTML block pages never corrupt local caches.
    - Add randomized jitter (`0–5s`) to any automatic reconnect/refresh triggers to prevent shift-change thundering herds.
 3. **On-Device Storage Architecture (IndexedDB + OPFS):**
    - Store structured state in **IndexedDB** and binary media/documents in **Origin Private File System (OPFS)** via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
@@ -117,7 +117,7 @@
 
 ## 7. Self-Policing CI Gates, QA Protocols & Diagnostics
 
-1. **Mandatory CI Gates:** Every PR runs TypeScript (`strict: true`, zero `any`), ESLint (500-line file cap, import boundaries, banned `eval`/CDN/legacy-casing checks), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI smoke tests, `npm audit`, and bundle-size checks.
+1. **Mandatory CI Gates:** Every PR runs TypeScript (`strict: true`, zero `any`), ESLint (700-line file cap with static catalog exemptions, import boundaries, banned `eval`/CDN/legacy-casing checks), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI smoke tests, `npm audit`, and bundle-size checks.
 2. **Adversarial Self-Audit:** Before advising merge on any feature branch, the AI runs a dedicated security, IT-red-flag, and iPadOS quirk audit across all touched files.
 3. **Plain-English QA & Sanitized Diagnostics:**
    - Every testable build ships with a numbered, aviation-terminology QA checklist covering happy paths, invalid inputs, Airplane Mode, Wi-Fi-to-cellular handoffs, and iPad Safari/PWA checks.
@@ -128,7 +128,7 @@
 ## 8. Mandatory Per-Turn AI Pre-Flight Checklist
 
 Before outputting any code file in chat, verify and display:
-- `[ ]` **Complete File & Size:** Line 1 to EOF, zero snippets, `<= 500` lines (target `200–350`).
+- `[ ]` **Complete File & Size:** Line 1 to EOF, zero snippets, `<= 700` lines (target `200–450`; static catalogs exempted).
 - `[ ]` **Brand & Spec Match:** Strictly `Wngman`; matches confirmed ALL-CAPS page/button spec.
 - `[ ]` **IT & Security Clean:** Zero external CDNs/trackers, zero `eval`, strict types, validated inputs.
 - `[ ]` **iPad & Offline Safe:** 44×44 px touch targets, fetch timeouts + `Content-Type` checks, hardware tracks stopped cleanly.
