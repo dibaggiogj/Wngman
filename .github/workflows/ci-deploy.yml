@@ -96,9 +96,11 @@ jobs:
           name: wngman-dist
           path: dist
 
-      - name: Deploy PWA assets to Cloudflare Pages (staging)
+      - name: Deploy PWA assets to Cloudflare Pages (wngman-staging)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        run: npx wrangler pages deploy dist --project-name=wngman --branch=staging --commit-dirty=true
+        run: |
+          npx wrangler pages project create wngman-staging --production-branch=staging || true
+          npx wrangler pages deploy dist --project-name=wngman-staging --branch=staging --commit-dirty=true
 
       - name: Deploy Worker and Durable Objects (wngman-api-staging)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
