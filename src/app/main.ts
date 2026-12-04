@@ -61,7 +61,9 @@ function registerPoliteServiceWorker(): void {
 
   const bannerEl = document.getElementById("sw-update-banner");
   const refreshBtn = document.getElementById("btn-sw-refresh");
+  const hadInitialController = Boolean(navigator.serviceWorker.controller);
   let waitingWorker: ServiceWorker | null = null;
+  let refreshRequested = false;
   let reloadingForUpdate = false;
 
   const revealUpdateBanner = (worker: ServiceWorker): void => {
@@ -71,6 +73,7 @@ function registerPoliteServiceWorker(): void {
   };
 
   refreshBtn?.addEventListener("click", () => {
+    refreshRequested = true;
     if (waitingWorker) {
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
     } else {
@@ -80,6 +83,7 @@ function registerPoliteServiceWorker(): void {
 
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (reloadingForUpdate) return;
+    if (!hadInitialController && !refreshRequested) return;
     reloadingForUpdate = true;
     window.location.reload();
   });
