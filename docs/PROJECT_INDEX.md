@@ -5,9 +5,12 @@
 
 ---
 
-## 1. Living Documentation (`docs/`) & Workspace Anchors
-- `GEMINI.md` — Google Antigravity workspace rule anchor loading `docs/AI_RULES.md` and local edit/verification overrides.
-- `docs/AI_RULES.md` — Canonical engineering, brand casing, corporate-IT, offline/OPFS, and CI gate rulebook.
+## 1. Living Documentation (`docs/`), Workspace Anchors & Agent Rules (`.agents/rules/`)
+- `GEMINI.md` — Lean `always_on` Google Antigravity workspace rule anchor syncing the Notebook ↔ Gemini AG workflow, doc pointers, and `.agents/rules/*.md`.
+- `.agents/rules/worker-security.md` — Glob-scoped (`worker/**`) guardrails for single-origin CORS, Zod validation, fail-closed auth, rate limits, edge caching, and negative Vitest tests.
+- `.agents/rules/ipad-ui-hardware.md` — Glob-scoped UI/CSS/media guardrails for `44×44 px` touch targets, `16px+` input zoom locks, dark/Samsung themes, `track.stop()`/`torch` teardown, and multi-viewport Playwright checks.
+- `.agents/rules/release-audit.md` — Manual (`@release-audit`) Adversarial Self-Audit rubric and 6-field Notebook Handoff Block template.
+- `docs/AI_RULES.md` — Canonical engineering, Two-Environment Notebook ↔ Gemini AG workflow, brand casing, corporate-IT, offline/OPFS, and CI gate rulebook.
 - `docs/MASTER_SPEC.md` — Locked master UI, security, and backend specification across all 6 vertical slices.
 - `docs/SYSTEM_MAP.md` — Active SPA pages, `/api/*` Worker routes, IndexedDB/OPFS schemas, and feature offline tiers.
 - `docs/PROJECT_INDEX.md` — Complete file-by-file repository map and one-line module responsibilities.
