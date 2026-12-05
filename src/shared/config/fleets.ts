@@ -348,6 +348,47 @@ export const ALL_KNOWN_FLEETS: readonly string[] = ALL_OEM_GROUPS.flatMap(
   (g) => g.fleets
 );
 
+const FLEET_TO_MFR_ID: ReadonlyMap<string, string> = new Map(
+  ALL_OEM_GROUPS.flatMap((group) => group.fleets.map((fl) => [fl, group.id] as const))
+);
+
+const MFR_BY_ID: ReadonlyMap<string, OemFleetGroup> = new Map(
+  ALL_OEM_GROUPS.map((group) => [group.id, group])
+);
+
+export function normalizeManufacturerId(rawInput: string): string {
+  const clean = rawInput.trim().toUpperCase();
+  if (!clean) return "";
+  if (MFR_BY_ID.has(clean)) return clean;
+
+  const byLabel = ALL_OEM_GROUPS.find((g) => g.label.toUpperCase() === clean);
+  if (byLabel) return byLabel.id;
+
+  if (clean.includes("BOEING")) return "BOEING";
+  if (clean.includes("AIRBUS") && clean.includes("HELI")) return "AIRBUS_HELI";
+  if (clean.includes("AIRBUS")) return "AIRBUS";
+  if (clean.includes("EMBRAER") && clean.includes("EXEC")) return "EMBRAER_GA";
+  if (clean.includes("EMBRAER")) return "EMBRAER";
+  if (clean.includes("CRJ") || clean.includes("MHIRJ")) return "CRJ";
+  if (clean.includes("LEARJET") || clean.includes("BOMBARDIER")) return "BOMBARDIER_GA";
+  if (clean === "MD" || clean.includes("DOUGLAS") || clean.includes("MCDONNELL")) return "MD";
+  if (clean.includes("ATR") || clean.includes("HAVILLAND") || clean.includes("DASH") || clean.includes("SAAB")) {
+    return "TURBOPROP_COMM";
+  }
+  return "";
+}
+
+export function getManufacturerLabel(mfrIdRaw: string): string {
+  const id = normalizeManufacturerId(mfrIdRaw);
+  return MFR_BY_ID.get(id)?.label ?? (mfrIdRaw.trim().toUpperCase() || "GENERIC");
+}
+
+export function getFleetManufacturerId(fleetRaw: string): string {
+  const normFleet = normalizeFleetCode(fleetRaw);
+  if (!normFleet) return "";
+  return FLEET_TO_MFR_ID.get(normFleet) ?? "";
+}
+
 const CANONICAL_FLEET_RANK: ReadonlyMap<string, number> = new Map(
   ALL_KNOWN_FLEETS.map((fleet, idx) => [fleet, idx])
 );

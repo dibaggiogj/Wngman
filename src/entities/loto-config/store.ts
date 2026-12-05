@@ -1,8 +1,17 @@
+import {
+  BUILT_IN_LOTO_FORMATS,
+  GENERIC_DEFAULT_LOTO_FORMAT,
+  getBuiltInDefaultFormatForManufacturer,
+  sanitizeCustomLotoFormat,
+  type LotoFormatProfile
+} from "@entities/loto-config/oem-formats";
 import { IDB_STORES } from "@shared/config/constants";
 import {
   DEFAULT_DOOR_DEFINITIONS,
   getFleetEngineSpec,
+  getFleetManufacturerId,
   normalizeFleetCode,
+  normalizeManufacturerId,
   sortFleetCodes,
   type DoorCardDefinition
 } from "@shared/config/fleets";
@@ -32,6 +41,8 @@ export interface LotoConfigRecord {
   readonly lotoTypes: readonly LotoActionTypeDef[];
   readonly customFields: readonly LotoCustomFieldDef[];
   readonly doorDefinitions: readonly DoorCardDefinition[];
+  readonly customFormats: readonly LotoFormatProfile[];
+  readonly activeFormatsByMfr: Readonly<Record<string, string>>;
   readonly updatedAt: number;
 }
 
@@ -48,11 +59,40 @@ export interface ResolvedCowlDoorCard {
 }
 
 export const DEFAULT_LOTO_TYPES: readonly LotoActionTypeDef[] = [
-  { id: "cb", label: "CIRCUIT BREAKER", category: "cb", isBuiltIn: true },
+  { id: "cb", label: "C/B", category: "cb", isBuiltIn: true },
   { id: "pin", label: "SAFETY / LOCK PIN", category: "device", isBuiltIn: true },
   { id: "switch", label: "SWITCH / VALVE", category: "device", isBuiltIn: true },
   { id: "collar", label: "COLLAR / TAG / COVER", category: "device", isBuiltIn: true }
 ];
+
+function normalizeStoredLotoTypes(
+  raw: readonly LotoActionTypeDef[] | undefined
+): LotoActionTypeDef[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [...DEFAULT_LOTO_TYPES];
+  return raw.map((t) =>
+    t.id === "cb" ? { ...t, label: "C/B", category: "cb", isBuiltIn: true } : t
+  );
+}
+
+function sanitizeActiveFormatsMap(
+  raw: unknown,
+  customFormats: readonly LotoFormatProfile[]
+): Record<string, string> {
+  if (!raw || typeof raw !== "object") return {};
+  const validIds = new Set<string>([
+    ...BUILT_IN_LOTO_FORMATS.map((f) => f.id),
+    ...customFormats.map((f) => f.id)
+  ]);
+  const out: Record<string, string> = {};
+  for (const [rawMfr, rawFmtId] of Object.entries(raw as Record<string, unknown>)) {
+    const mfr = normalizeManufacturerId(rawMfr);
+    const fmtId = typeof rawFmtId === "string" ? rawFmtId.trim() : "";
+    if (mfr && fmtId && validIds.has(fmtId)) {
+      out[mfr] = fmtId;
+    }
+  }
+  return out;
+}
 
 function createDefaultLotoConfig(): LotoConfigRecord {
   return {
@@ -61,6 +101,8 @@ function createDefaultLotoConfig(): LotoConfigRecord {
     lotoTypes: [...DEFAULT_LOTO_TYPES],
     customFields: [],
     doorDefinitions: [...DEFAULT_DOOR_DEFINITIONS],
+    customFormats: [],
+    activeFormatsByMfr: {},
     updatedAt: Date.now()
   };
 }
@@ -74,17 +116,24 @@ export function getLotoConfig(): LotoConfigRecord {
 export async function initLotoConfigStore(): Promise<LotoConfigRecord> {
   const stored = await idbGet<LotoConfigRecord>(IDB_STORES.LOTO_CONFIG, "singleton");
   if (stored) {
+    const sanitizedCustomFormats = Array.isArray(stored.customFormats)
+      ? stored.customFormats
+          .map((f) => sanitizeCustomLotoFormat(f))
+          .filter((f): f is LotoFormatProfile => f !== null)
+      : [];
     cachedConfig = {
       id: "singleton",
       displayComponentId: Boolean(stored.displayComponentId),
-      lotoTypes:
-        Array.isArray(stored.lotoTypes) && stored.lotoTypes.length > 0
-          ? stored.lotoTypes
-          : [...DEFAULT_LOTO_TYPES],
+      lotoTypes: normalizeStoredLotoTypes(stored.lotoTypes),
       customFields: Array.isArray(stored.customFields) ? stored.customFields : [],
       doorDefinitions: Array.isArray(stored.doorDefinitions)
         ? stored.doorDefinitions
         : [...DEFAULT_DOOR_DEFINITIONS],
+      customFormats: sanitizedCustomFormats,
+      activeFormatsByMfr: sanitizeActiveFormatsMap(
+        stored.activeFormatsByMfr,
+        sanitizedCustomFormats
+      ),
       updatedAt: stored.updatedAt || Date.now()
     };
   } else {
@@ -233,6 +282,129 @@ export async function resetDoorDefinitionsToDefault(): Promise<LotoConfigRecord>
   });
 }
 
+export function getAllLotoFormats(): LotoFormatProfile[] {
+  return [...BUILT_IN_LOTO_FORMATS, ...cachedConfig.customFormats];
+}
+
+export function getLotoFormatById(formatId: string): LotoFormatProfile | undefined {
+  return getAllLotoFormats().find((f) => f.id === formatId);
+}
+
+export function getFormatsForManufacturer(mfrIdRaw: string): LotoFormatProfile[] {
+  const mfrId = normalizeManufacturerId(mfrIdRaw);
+  const builtInDefault = getBuiltInDefaultFormatForManufacturer(mfrId);
+  const matchingCustom = cachedConfig.customFormats.filter(
+    (f) => f.manufacturers.length === 0 || (mfrId && f.manufacturers.includes(mfrId))
+  );
+  const list: LotoFormatProfile[] = [builtInDefault, ...matchingCustom];
+  if (!list.some((f) => f.id === GENERIC_DEFAULT_LOTO_FORMAT.id)) {
+    list.push(GENERIC_DEFAULT_LOTO_FORMAT);
+  }
+  return list;
+}
+
+export function getActiveFormatForManufacturer(mfrIdRaw: string): LotoFormatProfile {
+  const mfrId = normalizeManufacturerId(mfrIdRaw);
+  if (!mfrId) return GENERIC_DEFAULT_LOTO_FORMAT;
+  const chosenId = cachedConfig.activeFormatsByMfr[mfrId];
+  if (chosenId) {
+    const found = getLotoFormatById(chosenId);
+    if (found) return found;
+  }
+  return getBuiltInDefaultFormatForManufacturer(mfrId);
+}
+
+export function getActiveFormatForFleet(fleetRaw: string): LotoFormatProfile {
+  const mfrId = getFleetManufacturerId(fleetRaw);
+  if (!mfrId) return GENERIC_DEFAULT_LOTO_FORMAT;
+  return getActiveFormatForManufacturer(mfrId);
+}
+
+export async function setActiveFormatForManufacturer(
+  mfrIdRaw: string,
+  formatId: string
+): Promise<LotoConfigRecord> {
+  const mfrId = normalizeManufacturerId(mfrIdRaw);
+  if (!mfrId) return cachedConfig;
+  const nextActive = { ...cachedConfig.activeFormatsByMfr };
+  const builtIn = getBuiltInDefaultFormatForManufacturer(mfrId);
+  if (!formatId || formatId === builtIn.id) {
+    delete nextActive[mfrId];
+  } else if (getLotoFormatById(formatId)) {
+    nextActive[mfrId] = formatId;
+  }
+  return persistConfig({
+    ...cachedConfig,
+    activeFormatsByMfr: nextActive
+  });
+}
+
+export async function saveCustomLotoFormat(
+  draft: Partial<LotoFormatProfile> & { readonly name: string },
+  options: { readonly setActiveForLinkedMfrs?: boolean } = {}
+): Promise<LotoFormatProfile | null> {
+  const clean = sanitizeCustomLotoFormat(draft);
+  if (!clean) return null;
+
+  const existingIdx = cachedConfig.customFormats.findIndex((f) => f.id === clean.id);
+  const nextFormats =
+    existingIdx !== -1
+      ? cachedConfig.customFormats.map((f, i) => (i === existingIdx ? clean : f))
+      : [...cachedConfig.customFormats, clean];
+
+  const nextActive = { ...cachedConfig.activeFormatsByMfr };
+  if (options.setActiveForLinkedMfrs) {
+    for (const mfr of clean.manufacturers) {
+      nextActive[mfr] = clean.id;
+    }
+  } else {
+    // Remove active mapping from manufacturers that were unlinked during edit
+    for (const [mfr, activeId] of Object.entries(nextActive)) {
+      if (activeId === clean.id && !clean.manufacturers.includes(mfr)) {
+        delete nextActive[mfr];
+      }
+    }
+  }
+
+  await persistConfig({
+    ...cachedConfig,
+    customFormats: nextFormats,
+    activeFormatsByMfr: nextActive
+  });
+  return clean;
+}
+
+export async function renameCustomLotoFormat(
+  formatId: string,
+  nextNameRaw: string
+): Promise<LotoFormatProfile | null> {
+  const existing = cachedConfig.customFormats.find((f) => f.id === formatId);
+  const nextName = nextNameRaw.trim().toUpperCase().slice(0, 44);
+  if (!existing || !nextName) return null;
+  return saveCustomLotoFormat({ ...existing, name: nextName, updatedAt: Date.now() });
+}
+
+export async function deleteCustomLotoFormat(formatId: string): Promise<void> {
+  const nextFormats = cachedConfig.customFormats.filter((f) => f.id !== formatId);
+  const nextActive: Record<string, string> = {};
+  for (const [mfr, activeId] of Object.entries(cachedConfig.activeFormatsByMfr)) {
+    if (activeId !== formatId) nextActive[mfr] = activeId;
+  }
+  await persistConfig({
+    ...cachedConfig,
+    customFormats: nextFormats,
+    activeFormatsByMfr: nextActive
+  });
+}
+
+export async function resetLotoFormatsToDefault(): Promise<LotoConfigRecord> {
+  return persistConfig({
+    ...cachedConfig,
+    customFormats: [],
+    activeFormatsByMfr: {}
+  });
+}
+
 export async function resetAllLotoConfigToDefault(): Promise<LotoConfigRecord> {
   return persistConfig(createDefaultLotoConfig());
 }
@@ -243,7 +415,7 @@ export async function mergeImportedLotoConfig(
   const mergedTypes = [...cachedConfig.lotoTypes];
   for (const t of incoming.lotoTypes ?? []) {
     if (!t?.id || !t?.label) continue;
-    const cleanLabel = t.label.trim().toUpperCase().slice(0, 36);
+    const cleanLabel = t.id === "cb" ? "C/B" : t.label.trim().toUpperCase().slice(0, 36);
     if (!mergedTypes.some((m) => m.id === t.id || m.label === cleanLabel)) {
       mergedTypes.push({
         id: t.id,
@@ -288,6 +460,25 @@ export async function mergeImportedLotoConfig(
     }
   }
 
+  const formatMap = new Map<string, LotoFormatProfile>();
+  for (const f of cachedConfig.customFormats) {
+    formatMap.set(f.id, f);
+  }
+  for (const rawFmt of incoming.customFormats ?? []) {
+    const cleanFmt = sanitizeCustomLotoFormat(rawFmt);
+    if (cleanFmt) {
+      formatMap.set(cleanFmt.id, cleanFmt);
+    }
+  }
+  const mergedFormats = Array.from(formatMap.values());
+  const mergedActiveMap = sanitizeActiveFormatsMap(
+    {
+      ...cachedConfig.activeFormatsByMfr,
+      ...(incoming.activeFormatsByMfr ?? {})
+    },
+    mergedFormats
+  );
+
   return persistConfig({
     ...cachedConfig,
     displayComponentId:
@@ -296,7 +487,9 @@ export async function mergeImportedLotoConfig(
         : cachedConfig.displayComponentId,
     lotoTypes: mergedTypes,
     customFields: mergedFields,
-    doorDefinitions: mergedDoors
+    doorDefinitions: mergedDoors,
+    customFormats: mergedFormats,
+    activeFormatsByMfr: mergedActiveMap
   });
 }
 

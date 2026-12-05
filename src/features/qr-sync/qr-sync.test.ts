@@ -6,7 +6,8 @@ import {
   addLotoCustomField,
   getLotoConfig,
   initLotoConfigStore,
-  resetAllLotoConfigToDefault
+  resetAllLotoConfigToDefault,
+  saveCustomLotoFormat
 } from "@entities/loto-config/store";
 import {
   getProfile,
@@ -43,6 +44,7 @@ import {
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
   encodeLotoConfigQrPayload,
+  encodeLotoFormatQrPayload,
   encodeTaskQrPayload,
   getUtf8ByteLength
 } from "@features/qr-sync/qr-payloads";
@@ -383,5 +385,55 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
     expect(normalizeChecklistNoteKey("  mel 21-31   pack valve ")).toBe(
       "MEL 21-31 PACK VALVE"
     );
+  });
+
+  it("optically round-trips WNGFMT1 custom C/B format QRs and redirects HOME scans cleanly", async () => {
+    const customFmt = await saveCustomLotoFormat(
+      {
+        name: "RAMP BOEING + AIRBUS",
+        layoutMode: "inline_table",
+        manufacturers: ["BOEING", "AIRBUS"],
+        columns: [
+          { role: "panel", header: "PNL" },
+          { role: "grid", header: "GRID" },
+          { role: "id", header: "FIN/ID" },
+          { role: "name", header: "NAME" }
+        ]
+      },
+      { setActiveForLinkedMfrs: true }
+    );
+    expect(customFmt).not.toBeNull();
+
+    const fmtQr = encodeLotoFormatQrPayload(customFmt!);
+    expect(fmtQr.startsWith("WNGFMT1:")).toBe(true);
+
+    // Scanning WNGFMT1 on HOME must trigger a clear redirect toast
+    const homeScanAttempt = decodeAssignmentQrText(fmtQr);
+    expect(homeScanAttempt.ok).toBe(false);
+    if (!homeScanAttempt.ok) {
+      expect(homeScanAttempt.redirectToast).toBe(
+        "LOTO FORMAT QR DETECTED — SCAN IN LIBRARY OR LOTO CONFIG"
+      );
+    }
+
+    await resetAllLotoConfigToDefault();
+    expect(getLotoConfig().customFormats).toHaveLength(0);
+
+    const opticallyScanned = await decodeQrTextFromImageData(
+      rasterizeQrMatrixToImageData(fmtQr)
+    );
+    expect(opticallyScanned).toBe(fmtQr);
+
+    const decoded = await decodeAndApplyQrPayload(opticallyScanned!);
+    expect(decoded).toEqual({
+      ok: true,
+      kind: "loto_format",
+      title: "RAMP BOEING + AIRBUS"
+    });
+    expect(getLotoConfig().customFormats).toHaveLength(1);
+    expect(getLotoConfig().customFormats[0]?.manufacturers).toEqual([
+      "BOEING",
+      "AIRBUS"
+    ]);
   });
 });

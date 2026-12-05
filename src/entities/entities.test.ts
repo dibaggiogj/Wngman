@@ -36,11 +36,20 @@ import {
   seedCommercialPackForTests
 } from "@entities/known-tails/store";
 import {
+  resolveStructuredCbFields
+} from "@entities/loto-config/oem-formats";
+import {
   addCustomDoorDefinition,
+  deleteCustomLotoFormat,
+  getActiveFormatForFleet,
+  getActiveFormatForManufacturer,
   getLotoConfig,
   initLotoConfigStore,
   mergeImportedLotoConfig,
+  renameCustomLotoFormat,
   resetLotoItemsConfigToDefault,
+  saveCustomLotoFormat,
+  setActiveFormatForManufacturer,
   setDisplayComponentId
 } from "@entities/loto-config/store";
 import {
@@ -435,5 +444,74 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     await addAircraftNote(acId, "CHECK: SC");
     expect(syncedSnapshots.length).toBeGreaterThanOrEqual(1);
     expect(syncedSnapshots[syncedSnapshots.length - 1]?.notes[0]?.text).toBe("CHECK: SC");
+  });
+
+  it("resolves all 7 built-in OEM C/B formats, legacy structured coordinates, multi-OEM custom formats, and Workspace .json round-trip", async () => {
+    expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
+    expect(getActiveFormatForFleet("A320").name).toBe("AIRBUS DEFAULT");
+    expect(getActiveFormatForFleet("E175").name).toBe("EMBRAER DEFAULT");
+    expect(getActiveFormatForFleet("CRJ-900").name).toBe("CRJ / BOMBARDIER DEFAULT");
+    expect(getActiveFormatForFleet("MD-11").name).toBe("MD / DOUGLAS DEFAULT");
+    expect(getActiveFormatForFleet("ATR 42 / 72").name).toBe("ATR / DE HAVILLAND DEFAULT");
+    expect(getActiveFormatForFleet("CE-172").name).toBe("GENERIC DEFAULT");
+    expect(getActiveFormatForFleet("").name).toBe("GENERIC DEFAULT");
+
+    expect(resolveStructuredCbFields({ location: "P18-2 • B5" })).toEqual({
+      panel: "P18-2",
+      gridRow: "B",
+      gridCol: "5",
+      gridLoc: "B5",
+      canonicalLocation: "P18-2 • B5"
+    });
+    expect(resolveStructuredCbFields({ location: "49VU • D04" })).toEqual({
+      panel: "49VU",
+      gridRow: "D",
+      gridCol: "04",
+      gridLoc: "D04",
+      canonicalLocation: "49VU • D04"
+    });
+    expect(resolveStructuredCbFields({ location: "FLT DECK" })).toEqual({
+      panel: "FLT DECK",
+      gridRow: "",
+      gridCol: "",
+      gridLoc: "",
+      canonicalLocation: "FLT DECK"
+    });
+
+    const created = await saveCustomLotoFormat(
+      {
+        name: "mixed line card",
+        layoutMode: "panel_grouped",
+        manufacturers: ["BOEING", "AIRBUS"],
+        columns: [
+          { role: "row", header: "ROW" },
+          { role: "col", header: "COL" },
+          { role: "id", header: "CB#" },
+          { role: "name", header: "BREAKER" }
+        ]
+      },
+      { setActiveForLinkedMfrs: true }
+    );
+    expect(created).not.toBeNull();
+    expect(getActiveFormatForManufacturer("BOEING").id).toBe(created!.id);
+    expect(getActiveFormatForManufacturer("AIRBUS").id).toBe(created!.id);
+
+    const renamed = await renameCustomLotoFormat(created!.id, "DUAL FLEET CARD");
+    expect(renamed?.name).toBe("DUAL FLEET CARD");
+    expect(getActiveFormatForFleet("737-800").name).toBe("DUAL FLEET CARD");
+    expect(getActiveFormatForFleet("A320").name).toBe("DUAL FLEET CARD");
+
+    // Snapshot LotoConfig before reset & verify mergeImportedLotoConfig restores customFormats + activeFormatsByMfr
+    const exportedLotoSnapshot = getLotoConfig();
+    await deleteCustomLotoFormat(created!.id);
+    expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
+
+    await setActiveFormatForManufacturer("BOEING", "fmt_boeing_default");
+    await mergeImportedLotoConfig(exportedLotoSnapshot);
+    expect(getLotoConfig().customFormats.some((f) => f.name === "DUAL FLEET CARD")).toBe(
+      true
+    );
+    expect(getActiveFormatForFleet("737-800").name).toBe("DUAL FLEET CARD");
+    expect(getActiveFormatForFleet("A320").name).toBe("DUAL FLEET CARD");
   });
 });

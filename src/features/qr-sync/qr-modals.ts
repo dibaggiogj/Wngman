@@ -1,5 +1,6 @@
 import jsQR from "jsqr";
 import type { LocalDocumentMeta } from "@entities/docs/store";
+import type { LotoFormatProfile } from "@entities/loto-config/oem-formats";
 import type { LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
@@ -8,6 +9,7 @@ import {
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
   encodeLotoConfigQrPayload,
+  encodeLotoFormatQrPayload,
   encodeTaskQrPayload,
   getUtf8ByteLength,
   type DecodedQrResult
@@ -211,11 +213,26 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
     const ok = openQrShareCodeModal({
       title: "SHARE LOTO & DOOR CONFIG",
       qrText: qrPayload,
-      subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS & FLEET COWL/DOOR CARDS"
+      subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS, FORMATS & COWL/DOOR CARDS"
     });
     if (ok) return;
   }
   await shareJsonFallbackFile("wngman-loto-config", config);
+}
+
+export async function shareLotoFormatViaQrOrFile(
+  format: LotoFormatProfile
+): Promise<void> {
+  const qrPayload = encodeLotoFormatQrPayload(format);
+  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
+    const ok = openQrShareCodeModal({
+      title: format.name,
+      qrText: qrPayload,
+      subtitle: "SCAN IN LIBRARY OR LOTO CONFIG TO SAVE THIS C/B FORMAT"
+    });
+    if (ok) return;
+  }
+  await shareJsonFallbackFile(`wngman-format-${format.name}`, format);
 }
 
 export function openCrewInviteQrModal(crewToken: string, stationRaw: string): void {

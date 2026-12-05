@@ -228,6 +228,13 @@ export function decodeAssignmentQrText(rawScanned: string): DecodedAssignmentQr 
       redirectToast: "LOTO CONFIG QR DETECTED — SCAN IN LIBRARY"
     };
   }
+  if (trimmed.startsWith("WNGFMT1:")) {
+    return {
+      ok: false,
+      error: "LOTO FORMAT QR DETECTED — SCAN IN LIBRARY OR LOTO CONFIG",
+      redirectToast: "LOTO FORMAT QR DETECTED — SCAN IN LIBRARY OR LOTO CONFIG"
+    };
+  }
   if (trimmed.startsWith("WNGCREW2:")) {
     return {
       ok: false,

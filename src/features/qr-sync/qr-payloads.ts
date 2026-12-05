@@ -3,8 +3,10 @@ import {
   saveTextCardDocument,
   type LocalDocumentMeta
 } from "@entities/docs/store";
+import type { LotoFormatProfile } from "@entities/loto-config/oem-formats";
 import {
   mergeImportedLotoConfig,
+  saveCustomLotoFormat,
   type LotoConfigRecord
 } from "@entities/loto-config/store";
 import { updateProfile } from "@entities/profile/store";
@@ -18,6 +20,7 @@ export type DecodedQrResult =
   | { readonly ok: true; readonly kind: "task"; readonly title: string }
   | { readonly ok: true; readonly kind: "doc"; readonly title: string }
   | { readonly ok: true; readonly kind: "loto_config"; readonly title: string }
+  | { readonly ok: true; readonly kind: "loto_format"; readonly title: string }
   | { readonly ok: true; readonly kind: "crew_unlock"; readonly title: string }
   | { readonly ok: false; readonly error: string };
 
@@ -155,7 +158,22 @@ export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
     displayComponentId: config.displayComponentId,
     lotoTypes: customTypes,
     customFields: config.customFields,
-    doorDefinitions: customDoors
+    doorDefinitions: customDoors,
+    customFormats: config.customFormats,
+    activeFormatsByMfr: config.activeFormatsByMfr
+  });
+}
+
+export function encodeLotoFormatQrPayload(format: LotoFormatProfile): string {
+  return packCompressedJson("WNGFMT1:", {
+    id: format.id,
+    name: format.name,
+    scope: "loto",
+    manufacturers: format.manufacturers,
+    layoutMode: format.layoutMode,
+    panelGroupLabel: format.panelGroupLabel,
+    columns: format.columns,
+    hints: format.hints
   });
 }
 
@@ -274,6 +292,23 @@ export async function decodeAndApplyQrPayload(
       ) as Partial<LotoConfigRecord>;
       await mergeImportedLotoConfig(parsed);
       return { ok: true, kind: "loto_config", title: "LOTO & DOOR CONFIG" };
+    }
+
+    if (trimmed.startsWith("WNGFMT1:")) {
+      const parsed = unpackCompressedJson(
+        trimmed.slice("WNGFMT1:".length)
+      ) as Partial<LotoFormatProfile> & { readonly name?: string };
+      if (!parsed || typeof parsed !== "object" || !parsed.name) {
+        return { ok: false, error: "INVALID LOTO FORMAT QR PAYLOAD" };
+      }
+      const saved = await saveCustomLotoFormat(
+        { ...parsed, name: String(parsed.name) },
+        { setActiveForLinkedMfrs: false }
+      );
+      if (!saved) {
+        return { ok: false, error: "INVALID LOTO FORMAT QR PAYLOAD" };
+      }
+      return { ok: true, kind: "loto_format", title: saved.name };
     }
 
     if (trimmed.startsWith("WNGCREW2:")) {
