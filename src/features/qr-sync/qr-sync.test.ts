@@ -18,7 +18,25 @@ import {
   initTasksStore,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
-import { encodeQrMatrix } from "@features/qr-sync/qr-encoder";
+import {
+  encodeQrMatrix,
+  getQrAlphanumericMaxChars
+} from "@features/qr-sync/qr-encoder";
+import {
+  decodeAssignmentQrText,
+  doesMechanicCellMatchProfile,
+  encodeAssignmentBoardQrs,
+  encodeTailCardQr,
+  normalizeChecklistNoteKey,
+  parseBoardSpreadsheet,
+  parseHangarCardsInput,
+  type AssignmentRow
+} from "@features/qr-sync/assignment-qr";
+import {
+  decodeBase45,
+  encodeBase45,
+  isQrAlphanumeric
+} from "@features/qr-sync/base45";
 import { decodeQrTextFromImageData } from "@features/qr-sync/qr-modals";
 import {
   decodeAndApplyQrPayload,
@@ -207,5 +225,163 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
       ok: false,
       error: "CORRUPTED OR INVALID QR CODE"
     });
+  });
+
+  it("optically encodes and decodes QR Alphanumeric Mode across both V1-V9 and V10-V26 via jsQR", async () => {
+    // 1. V1-V9 Alphanumeric Mode (9-bit character count indicator)
+    const shortAlpha = "WNGTAIL1:HELLO AVIATION MX 12345/67890 $%*+-.:";
+    expect(isQrAlphanumeric(shortAlpha)).toBe(true);
+    const shortMatrix = encodeQrMatrix(shortAlpha);
+    expect(shortMatrix.mode).toBe("alphanumeric");
+    expect(shortMatrix.version).toBeLessThanOrEqual(9);
+    expect(
+      await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(shortAlpha))
+    ).toBe(shortAlpha);
+
+    // 2. V26 Maximum-Density Alphanumeric Mode (11-bit character count indicator, size 121x121)
+    const rawBytes = new Uint8Array(1290);
+    for (let i = 0; i < rawBytes.length; i++) {
+      rawBytes[i] = (i * 73 + 19) & 0xff;
+    }
+    const b45 = encodeBase45(rawBytes);
+    expect(decodeBase45(b45)).toEqual(rawBytes);
+
+    const v26Text = `WNGASSN1:1/1:TEST26:${b45.slice(0, getQrAlphanumericMaxChars(26) - 40)}`;
+    expect(isQrAlphanumeric(v26Text)).toBe(true);
+    const v26Matrix = encodeQrMatrix(v26Text, { maxVersion: 26 });
+    expect(v26Matrix.mode).toBe("alphanumeric");
+    expect(v26Matrix.version).toBe(26);
+
+    const scannedV26 = await decodeQrTextFromImageData(
+      rasterizeQrMatrixToImageData(v26Text)
+    );
+    expect(scannedV26).toBe(v26Text);
+  });
+
+  it("optically round-trips 38-aircraft WNGASSN1 boards, auto-chunks huge boards (1/2 + 2/2), and round-trips WNGTAIL1 cards", async () => {
+    // 1. 38-aircraft Line RON spreadsheet -> single high-density Alphanumeric QR
+    const tsvLines = [
+      "A/C\tCHECK\tGATE\tTIME IN\tMECHANICS\tLOG/MEL/CDL/SPECIAL ITEMS\tREQ"
+    ];
+    for (let i = 1; i <= 38; i++) {
+      const nose = String(8700 + i);
+      const gate = `C${(i % 24) + 1}`;
+      const eta = i % 5 === 0 ? "HERE" : `23${String(i % 60).padStart(2, "0")}`;
+      tsvLines.push(
+        `${nose}\tSC\t${gate}\t${eta}\tROGERS K.BROWN\tMEL 21-31 PACK VALVE; INSPECT TIRES\tRII`
+      );
+    }
+    const parsedBoard = parseBoardSpreadsheet(tsvLines.join("\n"));
+    expect(parsedBoard.rows).toHaveLength(38);
+
+    const singleQrs = encodeAssignmentBoardQrs(parsedBoard.rows, "LINE01");
+    expect(singleQrs).toHaveLength(1);
+    expect(isQrAlphanumeric(singleQrs[0]!)).toBe(true);
+
+    const matrix38 = encodeQrMatrix(singleQrs[0]!);
+    expect(matrix38.mode).toBe("alphanumeric");
+    expect(matrix38.version).toBeLessThanOrEqual(25);
+
+    const scanned38 = await decodeQrTextFromImageData(
+      rasterizeQrMatrixToImageData(singleQrs[0]!)
+    );
+    const decoded38 = decodeAssignmentQrText(scanned38!);
+    expect(decoded38.ok).toBe(true);
+    if (decoded38.ok && decoded38.kind === "board_part") {
+      expect(decoded38.totalParts).toBe(1);
+      expect(decoded38.rows).toHaveLength(38);
+      expect(decoded38.rows[0]?.acRaw).toBe("8701");
+      expect(decoded38.rows[0]?.items).toContain("REQ: RII");
+    }
+
+    // 2. Massive 85-aircraft board with unique descriptions -> automatic 2-part chunking & merge
+    const largeRows: AssignmentRow[] = Array.from({ length: 85 }, (_, idx) => ({
+      acRaw: `N${1000 + idx}A`,
+      check: idx % 2 === 0 ? "PS" : "DAILY",
+      gate: `B${idx + 1}`,
+      ron: `SPOT-${idx + 1}`,
+      eta: `0${idx % 9}:${String((idx * 7) % 60).padStart(2, "0")}`,
+      mechanics: `TECH${idx} CREW${idx * 3}`,
+      items: [
+        `UNIQUE WORK ORDER #${90000 + idx * 137} REPLACE ACTUATOR SN-${idx * 911}`,
+        `PERFORM BORESCOPE STEP ${idx + 101} ON STAGE ${(idx % 9) + 1}`
+      ]
+    }));
+
+    const multiQrs = encodeAssignmentBoardQrs(largeRows, "BIGBRD");
+    expect(multiQrs.length).toBeGreaterThanOrEqual(2);
+    const mergedRows: AssignmentRow[] = [];
+
+    for (let i = 0; i < multiQrs.length; i++) {
+      const partQr = multiQrs[i]!;
+      expect(isQrAlphanumeric(partQr)).toBe(true);
+      const m = encodeQrMatrix(partQr);
+      expect(m.mode).toBe("alphanumeric");
+      expect(m.version).toBeLessThanOrEqual(25);
+
+      const scannedPart = await decodeQrTextFromImageData(
+        rasterizeQrMatrixToImageData(partQr)
+      );
+      const decPart = decodeAssignmentQrText(scannedPart!);
+      expect(decPart.ok).toBe(true);
+      if (decPart.ok && decPart.kind === "board_part") {
+        expect(decPart.partIndex).toBe(i + 1);
+        expect(decPart.totalParts).toBe(multiQrs.length);
+        expect(decPart.batchId).toBe("BIGBRD");
+        mergedRows.push(...decPart.rows);
+      }
+    }
+    expect(mergedRows).toHaveLength(85);
+    expect(mergedRows[84]?.acRaw).toBe("N1084A");
+
+    // 3. WNGTAIL1 Hangar RON Card round-trip & non-assignment redirect guard
+    const hangarCards = parseHangarCardsInput(
+      "N8712L | BAY 3 | GREENE-PUPS\n- LUBRICATE FLAP TRACKS\n- CHECK APU OIL\n---\nN963WN | HGR 2 | FULLER1\n- R&R #2 MAIN TIRE"
+    );
+    expect(hangarCards).toHaveLength(2);
+    const tailQr = encodeTailCardQr(hangarCards[0]!);
+    expect(isQrAlphanumeric(tailQr)).toBe(true);
+    expect(encodeQrMatrix(tailQr).mode).toBe("alphanumeric");
+
+    const scannedTail = await decodeQrTextFromImageData(
+      rasterizeQrMatrixToImageData(tailQr)
+    );
+    const decTail = decodeAssignmentQrText(scannedTail!);
+    expect(decTail).toEqual({
+      ok: true,
+      kind: "tail_card",
+      row: {
+        acRaw: "N8712L",
+        check: "",
+        gate: "",
+        ron: "BAY 3",
+        eta: "",
+        mechanics: "GREENE-PUPS",
+        items: ["LUBRICATE FLAP TRACKS", "CHECK APU OIL"]
+      }
+    });
+
+    const wrongScannerRes = decodeAssignmentQrText("WNGTASK2:Z:ABC");
+    expect(wrongScannerRes.ok).toBe(false);
+    if (!wrongScannerRes.ok) {
+      expect(wrongScannerRes.redirectToast).toBe("TASK QR DETECTED — SCAN IN LIBRARY");
+    }
+  });
+
+  it("matches shift-board mechanic names accurately and normalizes deduplicated notes", () => {
+    expect(doesMechanicCellMatchProfile("FULLER1", "FULLER", "J")).toBe(true);
+    expect(doesMechanicCellMatchProfile("MORENO2", "MORENO", "A")).toBe(true);
+    expect(doesMechanicCellMatchProfile("K.BROWN", "BROWN", "K")).toBe(true);
+    expect(doesMechanicCellMatchProfile("K.BROWN", "BROWN", "M")).toBe(false);
+    expect(doesMechanicCellMatchProfile("ROGERS K.BROWN", "BROWN", "K")).toBe(true);
+    expect(doesMechanicCellMatchProfile("ROGERS K.BROWN", "BROWN", "M")).toBe(false);
+    expect(doesMechanicCellMatchProfile("ROGERS K.BROWN", "ROGERS", "T")).toBe(true);
+    expect(doesMechanicCellMatchProfile("SHEPHERD BAKER", "BAKER", "D")).toBe(true);
+    expect(doesMechanicCellMatchProfile("McGREW", "MCGREW", "S")).toBe(true);
+    expect(doesMechanicCellMatchProfile("GREENE-PUPS", "GREENE", "R")).toBe(true);
+
+    expect(normalizeChecklistNoteKey("  mel 21-31   pack valve ")).toBe(
+      "MEL 21-31 PACK VALVE"
+    );
   });
 });

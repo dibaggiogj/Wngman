@@ -4,6 +4,7 @@ import "@shared/styles/shell.css";
 import "@shared/styles/workspace.css";
 import "@shared/styles/library-weather.css";
 import "@shared/styles/comms-profile-admin.css";
+import "@shared/styles/smart-workflows.css";
 
 import { initRouterAndShell } from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";
@@ -31,6 +32,7 @@ import { mountCommsPage } from "@pages/comms/comms-page";
 import { mountLobbiesPage } from "@pages/comms/lobbies-page";
 import { mountFeedbackPage } from "@pages/feedback/feedback-page";
 import { mountHomePage } from "@pages/home/home-page";
+import { mountBoardQrPage } from "@pages/board-qr/board-qr-page";
 import { mountLibraryPage } from "@pages/library/library-page";
 import { mountProfilePage } from "@pages/profile/profile-page";
 import { mountWeatherPage } from "@pages/weather/weather-page";
@@ -152,6 +154,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
   mountIfPresent("page-lobbies", mountLobbiesPage);
   mountIfPresent("page-comms", mountCommsPage);
   mountIfPresent("page-library", mountLibraryPage);
+  mountIfPresent("page-board-qr", mountBoardQrPage);
   mountIfPresent("page-profile", mountProfilePage);
   mountIfPresent("page-feedback", mountFeedbackPage);
   mountIfPresent("page-admin", mountAdminPage);

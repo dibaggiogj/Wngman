@@ -9,6 +9,7 @@ export type PageId =
   | "lobbies"
   | "comms"
   | "library"
+  | "board-qr"
   | "profile"
   | "feedback"
   | "admin";

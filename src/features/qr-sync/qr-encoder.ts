@@ -1,6 +1,11 @@
+import { toQrAlphanumericValues } from "@features/qr-sync/base45";
+
+export type QrEncodingMode = "alphanumeric" | "byte";
+
 export interface QrMatrix {
   readonly version: number;
   readonly size: number;
+  readonly mode: QrEncodingMode;
   readonly modules: readonly (readonly boolean[])[];
 }
 
@@ -34,7 +39,13 @@ const VERSION_SPECS_L: readonly VersionSpec[] = [
   { ecCodewordsPerBlock: 28, g1Blocks: 1, g1DataCw: 107, g2Blocks: 5, g2DataCw: 108, alignCoords: [6, 30, 54, 78] },
   { ecCodewordsPerBlock: 30, g1Blocks: 5, g1DataCw: 120, g2Blocks: 1, g2DataCw: 121, alignCoords: [6, 30, 56, 82] },
   { ecCodewordsPerBlock: 28, g1Blocks: 3, g1DataCw: 113, g2Blocks: 4, g2DataCw: 114, alignCoords: [6, 30, 58, 86] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 3, g1DataCw: 107, g2Blocks: 5, g2DataCw: 108, alignCoords: [6, 34, 62, 90] }
+  { ecCodewordsPerBlock: 28, g1Blocks: 3, g1DataCw: 107, g2Blocks: 5, g2DataCw: 108, alignCoords: [6, 34, 62, 90] },
+  { ecCodewordsPerBlock: 28, g1Blocks: 4, g1DataCw: 116, g2Blocks: 4, g2DataCw: 117, alignCoords: [6, 28, 50, 72, 94] },
+  { ecCodewordsPerBlock: 28, g1Blocks: 2, g1DataCw: 111, g2Blocks: 7, g2DataCw: 112, alignCoords: [6, 26, 50, 74, 98] },
+  { ecCodewordsPerBlock: 30, g1Blocks: 4, g1DataCw: 121, g2Blocks: 5, g2DataCw: 122, alignCoords: [6, 30, 54, 78, 102] },
+  { ecCodewordsPerBlock: 30, g1Blocks: 6, g1DataCw: 117, g2Blocks: 4, g2DataCw: 118, alignCoords: [6, 28, 54, 80, 106] },
+  { ecCodewordsPerBlock: 26, g1Blocks: 8, g1DataCw: 106, g2Blocks: 4, g2DataCw: 107, alignCoords: [6, 32, 58, 84, 110] },
+  { ecCodewordsPerBlock: 28, g1Blocks: 10, g1DataCw: 114, g2Blocks: 2, g2DataCw: 115, alignCoords: [6, 30, 58, 86, 114] }
 ];
 
 const GF_EXP = new Uint8Array(512);
@@ -93,18 +104,40 @@ function appendBits(out: number[], value: number, bitCount: number): void {
   }
 }
 
-function selectVersion(payloadLen: number): {
+type EncodedPayloadInput =
+  | { readonly mode: "alphanumeric"; readonly values: readonly number[] }
+  | { readonly mode: "byte"; readonly bytes: Uint8Array };
+
+function computeNeededPayloadBits(input: EncodedPayloadInput, version: number): number {
+  if (input.mode === "alphanumeric") {
+    const countBits = version <= 9 ? 9 : 11;
+    const len = input.values.length;
+    const dataBits = Math.floor(len / 2) * 11 + (len % 2 === 1 ? 6 : 0);
+    return 4 + countBits + dataBits;
+  }
+  const countBits = version <= 9 ? 8 : 16;
+  return 4 + countBits + input.bytes.length * 8;
+}
+
+function selectVersion(
+  input: EncodedPayloadInput,
+  maxVersion = VERSION_SPECS_L.length
+): {
   readonly version: number;
   readonly spec: VersionSpec;
   readonly totalDataCw: number;
 } {
-  for (let idx = 0; idx < VERSION_SPECS_L.length; idx++) {
+  const cap = Math.min(VERSION_SPECS_L.length, Math.max(1, maxVersion));
+  for (let idx = 0; idx < cap; idx++) {
     const version = idx + 1;
+    // Skip Version 23: jsQR@1.4.0 has an upstream typo in V23 alignmentPatternCenters
+    // ([6,30,54,74,102] vs ISO 18004 [6,30,54,78,102]); promoting V23 -> V24 keeps 100%
+    // compatibility across both native OS BarcodeDetector and bundled jsQR photo/video fallback.
+    if (version === 23) continue;
     const spec = VERSION_SPECS_L[idx]!;
     const totalDataCw =
       spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw;
-    const countBits = version <= 9 ? 8 : 16;
-    const neededBits = 4 + countBits + payloadLen * 8;
+    const neededBits = computeNeededPayloadBits(input, version);
     if (neededBits <= totalDataCw * 8) {
       return { version, spec, totalDataCw };
     }
@@ -113,16 +146,28 @@ function selectVersion(payloadLen: number): {
 }
 
 function buildInterleavedCodewords(
-  payloadBytes: Uint8Array,
+  input: EncodedPayloadInput,
   version: number,
   spec: VersionSpec,
   totalDataCw: number
 ): Uint8Array {
   const bits: number[] = [];
-  appendBits(bits, 0b0100, 4);
-  appendBits(bits, payloadBytes.length, version <= 9 ? 8 : 16);
-  for (let i = 0; i < payloadBytes.length; i++) {
-    appendBits(bits, payloadBytes[i]!, 8);
+  if (input.mode === "alphanumeric") {
+    const vals = input.values;
+    appendBits(bits, 0b0010, 4);
+    appendBits(bits, vals.length, version <= 9 ? 9 : 11);
+    for (let i = 0; i + 1 < vals.length; i += 2) {
+      appendBits(bits, vals[i]! * 45 + vals[i + 1]!, 11);
+    }
+    if (vals.length % 2 === 1) {
+      appendBits(bits, vals[vals.length - 1]!, 6);
+    }
+  } else {
+    appendBits(bits, 0b0100, 4);
+    appendBits(bits, input.bytes.length, version <= 9 ? 8 : 16);
+    for (let i = 0; i < input.bytes.length; i++) {
+      appendBits(bits, input.bytes[i]!, 8);
+    }
   }
 
   const capacityBits = totalDataCw * 8;
@@ -365,12 +410,34 @@ function scorePenalty(modules: readonly (readonly boolean[])[], size: number): n
   return penalty;
 }
 
-export function encodeQrMatrix(text: string): QrMatrix {
-  const payloadBytes = new TextEncoder().encode(text);
-  const { version, spec, totalDataCw } = selectVersion(payloadBytes.length);
+export function getQrAlphanumericMaxChars(version: number): number {
+  const spec = VERSION_SPECS_L[version - 1];
+  if (!spec) return 0;
+  const totalDataCw = spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw;
+  const countBits = version <= 9 ? 9 : 11;
+  const availBits = totalDataCw * 8 - 4 - countBits;
+  const pairs = Math.floor(availBits / 11);
+  const rem = availBits - pairs * 11;
+  return pairs * 2 + (rem >= 6 ? 1 : 0);
+}
+
+export function encodeQrMatrix(
+  text: string,
+  options: { readonly forceMode?: QrEncodingMode; readonly maxVersion?: number } = {}
+): QrMatrix {
+  const alphaVals =
+    options.forceMode === "byte" ? null : toQrAlphanumericValues(text);
+  if (options.forceMode === "alphanumeric" && !alphaVals) {
+    throw new Error("NON_ALPHANUMERIC_QR_TEXT");
+  }
+  const input: EncodedPayloadInput = alphaVals
+    ? { mode: "alphanumeric", values: alphaVals }
+    : { mode: "byte", bytes: new TextEncoder().encode(text) };
+
+  const { version, spec, totalDataCw } = selectVersion(input, options.maxVersion);
   const size = 17 + version * 4;
   const codewords = buildInterleavedCodewords(
-    payloadBytes,
+    input,
     version,
     spec,
     totalDataCw
@@ -425,18 +492,18 @@ export function encodeQrMatrix(text: string): QrMatrix {
   }
 
   void bestMask;
-  return { version, size, modules: bestModules };
+  return { version, size, mode: input.mode, modules: bestModules };
 }
 
 export function renderQrToCanvas(
   text: string,
   canvas: HTMLCanvasElement,
-  targetSizePx = 300
+  targetSizePx = 320
 ): QrMatrix {
   const matrix = encodeQrMatrix(text);
   const quietZone = 4;
   const totalModules = matrix.size + quietZone * 2;
-  const scale = Math.max(3, Math.floor(targetSizePx / totalModules));
+  const scale = Math.max(4, Math.floor(targetSizePx / totalModules));
   const pixelDim = totalModules * scale;
 
   canvas.width = pixelDim;

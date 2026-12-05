@@ -26,7 +26,13 @@ interface CompactTaskPayloadV2 {
   readonly a?: string;
   readonly g?: 1;
   readonly e?: readonly string[];
-  readonly l?: readonly [string, string, string, Readonly<Record<string, string>>?][];
+  readonly l?: readonly [
+    string,
+    string,
+    string,
+    Readonly<Record<string, string>>?,
+    string?
+  ][];
   readonly c?: readonly [string, string][];
   readonly n?: readonly string[];
 }
@@ -104,11 +110,21 @@ export function encodeTaskQrPayload(task: TaskTemplateRecord): string {
     ...(task.allFleets ? { g: 1 } : { e: task.effectivity }),
     ...(task.lotoSteps.length > 0
       ? {
-          l: task.lotoSteps.map((s) =>
-            Object.keys(s.custom).length > 0
+          l: task.lotoSteps.map((s) => {
+            const hasCustom = Object.keys(s.custom).length > 0;
+            if (s.componentId) {
+              return [
+                s.type,
+                s.location,
+                s.description,
+                hasCustom ? s.custom : {},
+                s.componentId
+              ];
+            }
+            return hasCustom
               ? [s.type, s.location, s.description, s.custom]
-              : [s.type, s.location, s.description]
-          )
+              : [s.type, s.location, s.description];
+          })
         }
       : {}),
     ...(task.cowlSteps.length > 0
@@ -136,6 +152,7 @@ export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
   const customTypes = config.lotoTypes.filter((t) => !t.isBuiltIn);
   const customDoors = config.doorDefinitions.filter((d) => !d.isBuiltIn);
   return packCompressedJson("WNGLOTO2:", {
+    displayComponentId: config.displayComponentId,
     lotoTypes: customTypes,
     customFields: config.customFields,
     doorDefinitions: customDoors
@@ -181,16 +198,20 @@ export async function decodeAndApplyQrPayload(
 
       const lotoSteps = rawLotoRows
         .filter((row): row is unknown[] => Array.isArray(row))
-        .map((row, idx) => ({
-          id: `qr_l_${idx}`,
-          type: String(row[0] ?? "cb"),
-          location: String(row[1] ?? ""),
-          description: String(row[2] ?? ""),
-          custom:
-            row[3] && typeof row[3] === "object"
-              ? (row[3] as Readonly<Record<string, string>>)
-              : {}
-        }));
+        .map((row, idx) => {
+          const compId = typeof row[4] === "string" ? row[4].trim().toUpperCase() : "";
+          return {
+            id: `qr_l_${idx}`,
+            type: String(row[0] ?? "cb"),
+            location: String(row[1] ?? ""),
+            description: String(row[2] ?? ""),
+            ...(compId ? { componentId: compId } : {}),
+            custom:
+              row[3] && typeof row[3] === "object"
+                ? (row[3] as Readonly<Record<string, string>>)
+                : {}
+          };
+        });
 
       const cowlSteps = (Array.isArray(parsed.c) ? parsed.c : [])
         .filter((row): row is unknown[] => Array.isArray(row))
@@ -268,6 +289,10 @@ export async function decodeAndApplyQrPayload(
         crewSharePayload: trimmed
       });
       return { ok: true, kind: "crew_unlock", title: "CREW COMMS UNLOCKED" };
+    }
+
+    if (trimmed.startsWith("WNGASSN1:") || trimmed.startsWith("WNGTAIL1:")) {
+      return { ok: false, error: "ASSIGNMENT QR DETECTED — SCAN ON HOME" };
     }
 
     return { ok: false, error: "UNRECOGNIZED WNGMAN QR CODE" };

@@ -45,9 +45,19 @@ import {
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  // 1. Mandatory 4-Item Unlock Gate Banner
+  // 1. Mandatory 4-Item Unlock Gate Banner (+ Discreet Ready-Room Lead QR Tool Link)
   const gateBanner = document.createElement("div");
   gateBanner.className = "profile-gate-banner";
+  const gateCopySpan = document.createElement("span");
+  const leadBoardLinkBtn = document.createElement("button");
+  leadBoardLinkBtn.type = "button";
+  leadBoardLinkBtn.className = "btn-lead-board-link";
+  leadBoardLinkBtn.id = "btn-profile-lead-qr";
+  leadBoardLinkBtn.textContent = "LEAD BOARD → QR TOOL";
+  leadBoardLinkBtn.addEventListener("click", () => {
+    emitAppEvent("navigate", { page: "board-qr" });
+  });
+  gateBanner.append(gateCopySpan, leadBoardLinkBtn);
 
   // 2. Mechanic Identity & Station Card (Collapsible + 1.5s Padlock)
   const idShell = createCollapsibleProfileCard({
@@ -396,7 +406,7 @@ export function mountProfilePage(container: HTMLElement): void {
       gateBanner.style.borderColor = "var(--green)";
       gateBanner.style.backgroundColor = "var(--green-soft)";
       gateBanner.style.color = "var(--green)";
-      gateBanner.textContent =
+      gateCopySpan.textContent =
         "✓ PROFILE COMPLETE — ALL WORKSPACE TABS UNLOCKED";
     } else {
       const missing: string[] = [];
@@ -408,7 +418,7 @@ export function mountProfilePage(container: HTMLElement): void {
       gateBanner.style.borderColor = "var(--accent)";
       gateBanner.style.backgroundColor = "var(--accent-soft)";
       gateBanner.style.color = "var(--accent)";
-      gateBanner.textContent = `COMPLETE REQUIRED SETUP TO UNLOCK APP: ${missing.join(" • ")}`;
+      gateCopySpan.textContent = `COMPLETE REQUIRED SETUP TO UNLOCK APP: ${missing.join(" • ")}`;
     }
 
     if (document.activeElement !== lastInput) lastInput.value = prof.lastName;

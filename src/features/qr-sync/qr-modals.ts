@@ -28,10 +28,20 @@ interface BarcodeDetectorCtorLike {
   getSupportedFormats?: () => Promise<readonly string[]>;
 }
 
+export interface QrScannerRawControls {
+  readonly setStatus: (message: string) => void;
+  readonly setExtraAction: (label: string | null, onTap?: () => void) => void;
+  readonly closeScanner: () => void;
+}
+
 export interface QrScannerModalOptions {
   readonly title?: string;
   readonly expectedKind?: "crew_unlock" | "any";
   readonly onDecoded?: (result: Extract<DecodedQrResult, { ok: true }>) => void;
+  readonly rawHandler?: (
+    rawValue: string,
+    controls: QrScannerRawControls
+  ) => Promise<boolean> | boolean;
 }
 
 function stopCameraTracks(stream: MediaStream | null): void {
@@ -241,7 +251,7 @@ export async function decodeQrTextFromImageData(imageData: ImageData): Promise<s
 async function decodeQrFromPhotoFile(file: File): Promise<string | null> {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height, 1));
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height, 1));
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");
@@ -328,17 +338,74 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
       closeBtn.textContent = "CLOSE";
       closeBtn.addEventListener("click", handle.close);
 
+      const extraActionBtn = document.createElement("button");
+      extraActionBtn.type = "button";
+      extraActionBtn.className = "btn-primary hidden";
+      let extraActionCb: (() => void) | null = null;
+      extraActionBtn.addEventListener("click", () => {
+        extraActionCb?.();
+      });
+
+      const closeScanner = (): void => {
+        stopAll();
+        handle.close();
+      };
+
+      const rawControls: QrScannerRawControls = {
+        setStatus: (message: string) => {
+          statusEl.textContent = message;
+        },
+        setExtraAction: (label, onTap) => {
+          if (label && onTap) {
+            extraActionBtn.textContent = label;
+            extraActionCb = onTap;
+            extraActionBtn.classList.remove("hidden");
+          } else {
+            extraActionCb = null;
+            extraActionBtn.classList.add("hidden");
+          }
+        },
+        closeScanner
+      };
+
+      let lastRejectedRaw = "";
+      let lastRejectedAt = 0;
+
       const applyRawText = async (rawValue: string): Promise<void> => {
         if (handlingDecode) return;
+        const trimmedVal = rawValue.trim();
+        if (!trimmedVal) return;
+        if (trimmedVal === lastRejectedRaw && Date.now() - lastRejectedAt < 1_800) {
+          return;
+        }
         handlingDecode = true;
-        const decoded = await decodeAndApplyQrPayload(rawValue);
+
+        if (options.rawHandler) {
+          try {
+            const done = await options.rawHandler(trimmedVal, rawControls);
+            if (!done) {
+              lastRejectedRaw = trimmedVal;
+              lastRejectedAt = Date.now();
+              handlingDecode = false;
+            }
+          } catch {
+            handlingDecode = false;
+          }
+          return;
+        }
+
+        const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
+          lastRejectedRaw = trimmedVal;
+          lastRejectedAt = Date.now();
           handlingDecode = false;
           statusEl.textContent = decoded.error;
           showToast(decoded.error, "error");
           return;
         }
         if (options.expectedKind === "crew_unlock" && decoded.kind !== "crew_unlock") {
+          lastRejectedRaw = trimmedVal;
+          lastRejectedAt = Date.now();
           handlingDecode = false;
           statusEl.textContent = "SCAN A CREW ACCESS QR CODE";
           showToast("NOT A CREW ACCESS QR", "error");
@@ -383,7 +450,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         picker.click();
       });
 
-      actions.append(torchCtrl.buttonEl, photoScanBtn, closeBtn);
+      actions.append(torchCtrl.buttonEl, photoScanBtn, extraActionBtn, closeBtn);
       bodyEl.append(stage, statusEl, actions);
 
       const workCanvas = document.createElement("canvas");
@@ -405,8 +472,8 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             audio: false,
             video: {
               facingMode: { ideal: "environment" },
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
             }
           });
           if (stopped || !stage.isConnected) {
@@ -432,7 +499,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
                   }
                 }
                 if (workCtx) {
-                  const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+                  const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
                   const sw = Math.max(1, Math.round(video.videoWidth * scale));
                   const sh = Math.max(1, Math.round(video.videoHeight * scale));
                   workCanvas.width = sw;
