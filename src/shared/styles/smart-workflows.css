@@ -288,6 +288,77 @@
   cursor: pointer;
 }
 
+/* PASTE LOTO Format Switcher & LOTO FORMATS Config Tab */
+.paste-format-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.paste-format-select {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.fmt-mfr-select-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1.35fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.fmt-mfr-select-label {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.fmt-col-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.fmt-col-edit-row input[type="text"] {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.fmt-col-move-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.fmt-mfr-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.fmt-mfr-check-item {
+  font-size: 0.76rem;
+}
+
+@media (max-width: 560px) {
+  .fmt-mfr-select-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
 /* CSP-Clean @media print QR Sheet */
 .board-qr-print-root {
   display: none;

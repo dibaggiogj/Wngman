@@ -137,8 +137,52 @@
 .cowl-reset-x { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; background: transparent; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
 .cowl-reset-x-badge { width: 34px; height: 34px; border-radius: 9px; background-color: rgba(11, 17, 26, 0.44); border: 1.5px solid rgba(255, 255, 255, 0.55); color: #ffffff; font-size: 0.9rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
 
-/* LOTO STATUS Cards (Neutral Open + Red Badge, Left Red X, Green Verified No Strikethrough) */
-.loto-group-title { margin: 6px 0 4px; font-size: 0.86rem; font-weight: 900; color: var(--accent); letter-spacing: 0.06em; }
+/* LOTO STATUS Cards & OEM Task-Card C/B Table (Neutral Open + Red Badge, Left Red X, Green Verified No Strikethrough) */
+.loto-group-title { margin: 6px 0 4px; font-size: 0.96rem; font-weight: 900; color: var(--accent); letter-spacing: 0.06em; }
+.loto-group-title-lg { font-size: 1.12rem; font-weight: 900; letter-spacing: 0.07em; line-height: 1.15; }
+.loto-type-pill { font-size: 0.74rem; font-weight: 900; padding: 3px 8px; letter-spacing: 0.04em; }
+.loto-section-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cb-section-host { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cb-format-pill { font-size: 0.68rem; font-weight: 900; }
+
+.cb-panel-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cb-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: 9px; background-color: var(--surface); border: 1.5px solid var(--accent); }
+.cb-panel-title { font-size: 0.96rem; font-weight: 900; color: var(--accent); letter-spacing: 0.05em; }
+.cb-panel-sub { font-size: 0.68rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em; }
+
+.cb-table-head-wrap { display: flex; align-items: center; gap: 8px; padding: 0 2px; min-width: 0; }
+.cb-head-del-spacer { width: 44px; min-width: 44px; flex-shrink: 0; }
+.cb-table-head-inner { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.cb-table-head-grid { flex: 1; min-width: 0; display: grid; gap: 6px; align-items: center; }
+.cb-head-cell { font-size: 0.66rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-head-state { width: 64px; flex-shrink: 0; text-align: right; }
+
+.cb-panel-rows { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cb-row-wrap { gap: 8px; min-width: 0; }
+.cb-row-btn { padding: 9px 10px; gap: 5px; }
+.cb-row-top-wrap { width: 100%; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cb-row-main-grid { flex: 1; min-width: 0; display: grid; gap: 6px; align-items: center; }
+.cb-cell { min-width: 0; font-size: 0.86rem; font-weight: 900; color: var(--text); text-decoration: none !important; line-height: 1.25; }
+.cb-cell-code { font-size: 0.84rem; color: var(--accent); overflow-wrap: anywhere; }
+.cb-cell-id { font-size: 0.78rem; color: var(--accent); overflow-wrap: anywhere; }
+.cb-cell-name { overflow-wrap: anywhere; word-break: break-word; }
+.cb-cell-muted { color: var(--text-muted); font-weight: 800; }
+
+.cb-state-slot { width: 64px; flex-shrink: 0; display: flex; justify-content: flex-end; }
+.cb-row-footer { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.cb-row-meta { min-width: 0; overflow-wrap: anywhere; }
+.cb-state-mobile { display: none; flex-shrink: 0; }
+
+@media (max-width: 560px) {
+  .cb-table-head-wrap, .cb-row-wrap { gap: 6px; }
+  .cb-table-head-inner { padding: 0 8px; }
+  .cb-row-btn { padding: 8px 8px; }
+  .cb-table-head-grid, .cb-row-main-grid { gap: 4px; }
+  .cb-head-state, .cb-state-desktop { display: none; }
+  .cb-state-mobile { display: inline-block; }
+  .cb-cell { font-size: 0.82rem; }
+  .cb-cell-id { font-size: 0.74rem; }
+}
 .loto-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .loto-custom-fields-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
 
