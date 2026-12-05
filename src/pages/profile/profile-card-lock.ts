@@ -22,7 +22,7 @@ function createPadlockSvgIcon(locked: boolean): SVGSVGElement {
   svg.setAttribute("height", "18");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2.15");
+  svg.setAttribute("stroke-width", "2.2");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
@@ -37,13 +37,13 @@ function createPadlockSvgIcon(locked: boolean): SVGSVGElement {
   const shackle = document.createElementNS(ns, "path");
   shackle.setAttribute(
     "d",
-    locked ? "M8 11V7a4 4 0 0 1 8 0v4" : "M8 11V7a4 4 0 0 1 7.6-1.8"
+    locked ? "M8 11V7a4 4 0 0 1 8 0v4" : "M8 11V6a4 4 0 0 1 8 0v1"
   );
 
   const keyhole = document.createElementNS(ns, "circle");
   keyhole.setAttribute("cx", "12");
   keyhole.setAttribute("cy", "16");
-  keyhole.setAttribute("r", "1.1");
+  keyhole.setAttribute("r", "1.15");
   keyhole.setAttribute("fill", "currentColor");
 
   svg.append(rect, shackle, keyhole);
@@ -135,7 +135,7 @@ export function createCollapsibleProfileCard(options: {
 
   function onWindowMove(ev: PointerEvent): void {
     if (!holding || ev.pointerId !== activePointerId) return;
-    if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 16) {
+    if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 18) {
       movedAway = true;
       detachWindowListeners();
       resetHoldVisual();
@@ -159,6 +159,7 @@ export function createCollapsibleProfileCard(options: {
 
   lockBtn.addEventListener("pointerdown", (ev: PointerEvent) => {
     if (ev.button > 0) return;
+    ev.preventDefault();
     const currentlyLocked = isProfileCardLocked(options.cardId);
 
     if (!currentlyLocked && options.canLock) {
@@ -175,6 +176,12 @@ export function createCollapsibleProfileCard(options: {
     activePointerId = ev.pointerId;
     startX = ev.clientX;
     startY = ev.clientY;
+
+    try {
+      lockBtn.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointer capture
+    }
 
     lockBtn.classList.add("is-holding");
     void holdFill.offsetWidth;
