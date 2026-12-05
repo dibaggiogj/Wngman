@@ -17,6 +17,7 @@ import {
   runExplicitMicCameraPrecheck,
   type DevicePermissionSnapshot
 } from "@features/device-guides/device-guides";
+import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import {
   COMMERCIAL_OEM_GROUPS,
   GA_OEM_GROUPS,
@@ -54,11 +55,14 @@ export function createMyFleetsCard(): {
   readonly refresh: () => void;
 } {
   const expandedOems = new Set<string>(["BOEING"]);
-  const cardEl = document.createElement("div");
-  cardEl.className = "card";
-
-  const head = document.createElement("h2");
-  head.textContent = "MY FLEETS (REQUIRED)";
+  const shell = createCollapsibleProfileCard({
+    cardId: "fleets",
+    title: "MY FLEETS",
+    canLock: () =>
+      getProfile().myFleets.fleets.length > 0
+        ? { ok: true }
+        : { ok: false, error: "SELECT AT LEAST ONE FLEET BEFORE LOCKING" }
+  });
 
   const catGrid = document.createElement("div");
   catGrid.className = "fleet-cat-grid";
@@ -78,7 +82,7 @@ export function createMyFleetsCard(): {
   const accHost = document.createElement("div");
   accHost.className = "oem-accordion-list";
 
-  cardEl.append(head, catGrid, accHost);
+  shell.bodyEl.append(catGrid, accHost);
 
   const toggleFleetCode = (fleet: string): void => {
     const prof = getProfile();
@@ -164,6 +168,8 @@ export function createMyFleetsCard(): {
 
   const refresh = (): void => {
     const mf = getProfile().myFleets;
+    shell.syncState(mf.fleets.length === 0);
+
     commBtn.classList.toggle("active", mf.commercialEnabled);
     gaBtn.classList.toggle("active", mf.gaEnabled);
     const selectedSet = new Set(mf.fleets);
@@ -181,7 +187,7 @@ export function createMyFleetsCard(): {
     }
   };
 
-  return { cardEl, refresh };
+  return { cardEl: shell.cardEl, refresh };
 }
 
 export function createRunTaxiSection(): {
@@ -193,13 +199,15 @@ export function createRunTaxiSection(): {
   wrapEl.className = "field-group";
 
   const lbl = document.createElement("label");
-  lbl.textContent = "RUN / TAXI EXPIRATION & WALLET CARD (OPTIONAL — LOCAL ONLY)";
+  lbl.textContent = "RUN / TAXI EXPIRATION & WALLET CARD";
 
   const inputRow = document.createElement("div");
   inputRow.className = "run-taxi-input-row";
 
   const dateInput = document.createElement("input");
-  dateInput.type = "date";
+  dateInput.type = "text";
+  dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
+  dateInput.autocomplete = "off";
 
   const camBtn = document.createElement("button");
   camBtn.type = "button";
@@ -217,6 +225,41 @@ export function createRunTaxiSection(): {
   thumbsRow.className = "wallet-thumbs-row";
 
   wrapEl.append(lbl, inputRow, badgeEl, thumbsRow);
+
+  const switchToDatePickerMode = (): void => {
+    if (dateInput.type !== "date") {
+      dateInput.type = "date";
+      const cur = getProfile().runTaxiExp;
+      if (cur) dateInput.value = cur;
+    }
+    const withPicker = dateInput as HTMLInputElement & {
+      showPicker?: () => void;
+    };
+    if (typeof withPicker.showPicker === "function") {
+      try {
+        withPicker.showPicker();
+      } catch {
+        // Ignore if browser requires focus-only picker trigger
+      }
+    }
+  };
+
+  dateInput.addEventListener("pointerdown", () => {
+    if (dateInput.type !== "date") {
+      dateInput.type = "date";
+      const cur = getProfile().runTaxiExp;
+      if (cur) dateInput.value = cur;
+    }
+  });
+
+  dateInput.addEventListener("focus", switchToDatePickerMode);
+
+  dateInput.addEventListener("blur", () => {
+    if (!dateInput.value.trim()) {
+      dateInput.type = "text";
+      dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
+    }
+  });
 
   dateInput.addEventListener("change", () => {
     void updateProfile({ runTaxiExp: dateInput.value });
@@ -285,10 +328,16 @@ export function createRunTaxiSection(): {
   const refresh = (): void => {
     const prof = getProfile();
     if (document.activeElement !== dateInput) {
-      dateInput.value = prof.runTaxiExp;
+      if (prof.runTaxiExp) {
+        dateInput.type = "date";
+        dateInput.value = prof.runTaxiExp;
+      } else {
+        dateInput.type = "text";
+        dateInput.value = "";
+        dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
+      }
     }
 
-    // Hide camera icon automatically when both FRONT and BACK are saved
     camBtn.classList.toggle(
       "hidden",
       prof.hasRunTaxiFront && prof.hasRunTaxiBack
@@ -315,12 +364,12 @@ export function createRunTaxiSection(): {
 export function createPermissionsCard(): {
   readonly cardEl: HTMLElement;
   readonly refreshPassive: () => void;
+  readonly syncLockState: () => void;
 } {
-  const cardEl = document.createElement("div");
-  cardEl.className = "card";
-
-  const head = document.createElement("h2");
-  head.textContent = "DEVICE PERMISSIONS";
+  const shell = createCollapsibleProfileCard({
+    cardId: "permissions",
+    title: "DEVICE PERMISSIONS"
+  });
 
   const statusRow = document.createElement("div");
   statusRow.className = "perm-status-row";
@@ -341,26 +390,31 @@ export function createPermissionsCard(): {
   checkBtn.className = "btn-secondary btn-full";
   checkBtn.textContent = "PRE-CHECK MIC & CAMERA";
 
-  const guideInfo = getPermanentPermissionGuideSteps();
   const guideHead = document.createElement("div");
   guideHead.className = "doc-bucket-head";
-  guideHead.textContent = guideInfo.osTitle;
 
   const stepsWrap = document.createElement("div");
   stepsWrap.className = "guide-steps-list";
-  guideInfo.steps.forEach((step, idx) => {
-    const row = document.createElement("div");
-    row.className = "guide-step";
-    const num = document.createElement("span");
-    num.className = "guide-step-num";
-    num.textContent = String(idx + 1);
-    const txt = document.createElement("span");
-    txt.textContent = step;
-    row.append(num, txt);
-    stepsWrap.appendChild(row);
-  });
 
-  cardEl.append(head, statusRow, quotaEl, checkBtn, guideHead, stepsWrap);
+  const populateGuideSteps = (): void => {
+    const guideInfo = getPermanentPermissionGuideSteps();
+    guideHead.textContent = guideInfo.osTitle;
+    stepsWrap.innerHTML = "";
+    guideInfo.steps.forEach((step, idx) => {
+      const row = document.createElement("div");
+      row.className = "guide-step";
+      const num = document.createElement("span");
+      num.className = "guide-step-num";
+      num.textContent = String(idx + 1);
+      const txt = document.createElement("span");
+      txt.textContent = step;
+      row.append(num, txt);
+      stepsWrap.appendChild(row);
+    });
+  };
+  populateGuideSteps();
+
+  shell.bodyEl.append(statusRow, quotaEl, checkBtn, guideHead, stepsWrap);
 
   const applySnap = (snap: DevicePermissionSnapshot): void => {
     micPill.className = `perm-pill perm-${snap.mic}`;
@@ -380,24 +434,31 @@ export function createPermissionsCard(): {
   });
 
   const refreshPassive = (): void => {
+    shell.syncState(false);
+    populateGuideSteps();
     void queryPassiveMediaPermissions().then(applySnap);
   };
 
-  return { cardEl, refreshPassive };
+  return {
+    cardEl: shell.cardEl,
+    refreshPassive,
+    syncLockState: () => shell.syncState(false)
+  };
 }
 
 export function createWorkHistoryCard(): {
   readonly cardEl: HTMLElement;
   readonly refresh: (resetCollapsed?: boolean) => void;
+  readonly syncLockState: () => void;
 } {
   const expandedDates = new Set<string>();
-  const cardEl = document.createElement("div");
-  cardEl.className = "card";
+  const shell = createCollapsibleProfileCard({
+    cardId: "history",
+    title: "LOCAL WORK HISTORY (30-DAY AUTO-PURGE)"
+  });
 
-  const headRow = document.createElement("div");
-  headRow.className = "notepad-header-bar";
-  const head = document.createElement("h2");
-  head.textContent = "LOCAL WORK HISTORY (30-DAY AUTO-PURGE)";
+  const actionsBar = document.createElement("div");
+  actionsBar.className = "history-actions-bar";
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
@@ -419,15 +480,15 @@ export function createWorkHistoryCard(): {
       showToast("WORK HISTORY CLEARED", "info");
     })();
   });
-
-  headRow.append(head, clearBtn);
+  actionsBar.appendChild(clearBtn);
 
   const listEl = document.createElement("div");
   listEl.className = "history-accordion-list";
 
-  cardEl.append(headRow, listEl);
+  shell.bodyEl.append(actionsBar, listEl);
 
   const refresh = (resetCollapsed = false): void => {
+    shell.syncState(false);
     if (resetCollapsed) expandedDates.clear();
     const groups = getWorkHistoryGroupedByDate();
     clearBtn.disabled = groups.length === 0;
@@ -479,5 +540,9 @@ export function createWorkHistoryCard(): {
     }
   };
 
-  return { cardEl, refresh };
+  return {
+    cardEl: shell.cardEl,
+    refresh,
+    syncLockState: () => shell.syncState(false)
+  };
 }

@@ -1,8 +1,8 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import type { AircraftSyncedSnapshot } from "@entities/aircraft/model";
 import {
   exportOpenAircraftSnapshot,
-  importOpenAircraftSnapshot,
-  type AircraftSyncedSnapshot
+  importOpenAircraftSnapshot
 } from "@entities/aircraft/store";
 import {
   findDocumentBySha256,
@@ -78,6 +78,7 @@ interface WorkspaceBackupJson {
       | "uiScale"
       | "tempUnit"
       | "windUnit"
+      | "lockedCards"
     >
   >;
   readonly knownTails: readonly KnownTailRecord[];
@@ -299,7 +300,8 @@ export async function exportWorkspaceJsonBackup(): Promise<void> {
         railIconsOnly: prof.railIconsOnly,
         uiScale: prof.uiScale,
         tempUnit: prof.tempUnit,
-        windUnit: prof.windUnit
+        windUnit: prof.windUnit,
+        lockedCards: prof.lockedCards
       },
       knownTails: getAllKnownTails(),
       openAircraft: exportOpenAircraftSnapshot(),

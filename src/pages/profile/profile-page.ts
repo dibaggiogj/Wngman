@@ -1,6 +1,7 @@
 import {
   getHomeStation3,
   getProfile,
+  isIdentityComplete,
   isProfileUnlocked,
   updateProfile
 } from "@entities/profile/store";
@@ -19,6 +20,7 @@ import {
   isAdminSessionUnlocked,
   openOwnerUnlockModal
 } from "@pages/admin/admin-auth";
+import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import {
   createMyFleetsCard,
   createPermissionsCard,
@@ -47,12 +49,18 @@ export function mountProfilePage(container: HTMLElement): void {
   const gateBanner = document.createElement("div");
   gateBanner.className = "profile-gate-banner";
 
-  // 2. Mechanic Identity & Station Card
-  const idCard = document.createElement("div");
-  idCard.className = "card";
-
-  const idHead = document.createElement("h2");
-  idHead.textContent = "MECHANIC IDENTITY & STATION";
+  // 2. Mechanic Identity & Station Card (Collapsible + 1.5s Padlock)
+  const idShell = createCollapsibleProfileCard({
+    cardId: "identity",
+    title: "MECHANIC IDENTITY & STATION",
+    canLock: () =>
+      isIdentityComplete(getProfile())
+        ? { ok: true }
+        : {
+            ok: false,
+            error: "COMPLETE LAST NAME, INITIAL & STATION BEFORE LOCKING"
+          }
+  });
 
   const nameRow = document.createElement("div");
   nameRow.className = "profile-name-row";
@@ -60,7 +68,8 @@ export function mountProfilePage(container: HTMLElement): void {
   const lastGroup = document.createElement("div");
   lastGroup.className = "field-group";
   const lastLbl = document.createElement("label");
-  lastLbl.textContent = "LAST NAME (REQUIRED)";
+  lastLbl.htmlFor = "prof-last-name";
+  lastLbl.textContent = "LAST NAME";
   const lastInput = document.createElement("input");
   lastInput.type = "text";
   lastInput.id = "prof-last-name";
@@ -72,7 +81,8 @@ export function mountProfilePage(container: HTMLElement): void {
   const initGroup = document.createElement("div");
   initGroup.className = "field-group";
   const initLbl = document.createElement("label");
-  initLbl.textContent = "INITIAL (REQ)";
+  initLbl.htmlFor = "prof-first-initial";
+  initLbl.textContent = "INITIAL";
   const initInput = document.createElement("input");
   initInput.type = "text";
   initInput.id = "prof-first-initial";
@@ -86,7 +96,8 @@ export function mountProfilePage(container: HTMLElement): void {
   const staGroup = document.createElement("div");
   staGroup.className = "field-group";
   const staLbl = document.createElement("label");
-  staLbl.textContent = "HOME STATION — 3-LETTER CODE (REQUIRED)";
+  staLbl.htmlFor = "prof-station";
+  staLbl.textContent = "STATION";
   const staInput = document.createElement("input");
   staInput.type = "text";
   staInput.id = "prof-station";
@@ -105,16 +116,16 @@ export function mountProfilePage(container: HTMLElement): void {
   staGroup.append(staLbl, staInput, datalist);
 
   const runTaxiSection = createRunTaxiSection();
-  idCard.append(idHead, nameRow, staGroup, runTaxiSection.wrapEl);
+  idShell.bodyEl.append(nameRow, staGroup, runTaxiSection.wrapEl);
 
-  // 3. MY FLEETS Card
+  // 3. MY FLEETS Card (Collapsible + Red Border When Empty)
   const myFleetsSection = createMyFleetsCard();
 
-  // 4. Display, App Mode & Support Card
-  const displayCard = document.createElement("div");
-  displayCard.className = "card";
-  const dispHead = document.createElement("h2");
-  dispHead.textContent = "DISPLAY & APP EXPERIENCE";
+  // 4. Display & App Experience Card (Collapsible + 1.5s Padlock)
+  const displayShell = createCollapsibleProfileCard({
+    cardId: "display",
+    title: "DISPLAY & APP EXPERIENCE"
+  });
 
   const modePair = document.createElement("div");
   modePair.className = "profile-action-pair";
@@ -158,7 +169,8 @@ export function mountProfilePage(container: HTMLElement): void {
   const scaleHead = document.createElement("div");
   scaleHead.className = "ui-scale-head";
   const scaleLbl = document.createElement("label");
-  scaleLbl.textContent = "UI SCALE (80% – 115%)";
+  scaleLbl.htmlFor = "prof-ui-scale";
+  scaleLbl.textContent = "UI SCALE";
   const scaleMeta = document.createElement("div");
   scaleMeta.className = "ui-scale-meta";
   const scaleValSpan = document.createElement("span");
@@ -175,6 +187,7 @@ export function mountProfilePage(container: HTMLElement): void {
 
   const scaleSlider = document.createElement("input");
   scaleSlider.type = "range";
+  scaleSlider.id = "prof-ui-scale";
   scaleSlider.min = String(LIMITS.UI_SCALE_MIN);
   scaleSlider.max = String(LIMITS.UI_SCALE_MAX);
   scaleSlider.step = String(LIMITS.UI_SCALE_STEP);
@@ -203,16 +216,16 @@ export function mountProfilePage(container: HTMLElement): void {
   );
 
   supportRow.append(feedbackBtn, openAdminBtn);
-  displayCard.append(dispHead, modePair, themeRailPair, scaleBox, supportRow);
+  displayShell.bodyEl.append(modePair, themeRailPair, scaleBox, supportRow);
 
   // 5. Device Permissions Card
   const permsSection = createPermissionsCard();
 
   // 6. Workspace Backup, Privacy & Diagnostics Card
-  const dataCard = document.createElement("div");
-  dataCard.className = "card";
-  const dataHead = document.createElement("h2");
-  dataHead.textContent = "LOCAL WORKSPACE, PRIVACY & DIAGNOSTICS";
+  const dataShell = createCollapsibleProfileCard({
+    cardId: "workspace",
+    title: "LOCAL WORKSPACE, PRIVACY & DIAGNOSTICS"
+  });
 
   const ioPair = document.createElement("div");
   ioPair.className = "profile-action-pair";
@@ -300,7 +313,7 @@ export function mountProfilePage(container: HTMLElement): void {
     })();
   });
 
-  dataCard.append(dataHead, ioPair, diagPair, wipeBtn);
+  dataShell.bodyEl.append(ioPair, diagPair, wipeBtn);
 
   // 7. 30-Day Collapsed Date-Accordion Work History Card
   const historySection = createWorkHistoryCard();
@@ -334,11 +347,11 @@ export function mountProfilePage(container: HTMLElement): void {
 
   container.append(
     gateBanner,
-    idCard,
+    idShell.cardEl,
     myFleetsSection.cardEl,
-    displayCard,
+    displayShell.cardEl,
     permsSection.cardEl,
-    dataCard,
+    dataShell.cardEl,
     historySection.cardEl,
     versionFooter
   );
@@ -365,6 +378,21 @@ export function mountProfilePage(container: HTMLElement): void {
     const prof = getProfile();
     const unlocked = isProfileUnlocked(prof);
 
+    const lastMissing = !prof.lastName.trim();
+    const initMissing = !/^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase());
+    const staMissing = normalizeStation3(prof.station).length !== 3;
+    const fleetsMissing = prof.myFleets.fleets.length === 0;
+
+    lastInput.classList.toggle("input-req-missing", lastMissing);
+    initInput.classList.toggle("input-req-missing", initMissing);
+    staInput.classList.toggle("input-req-missing", staMissing);
+
+    idShell.syncState(lastMissing || initMissing || staMissing);
+    displayShell.syncState(false);
+    permsSection.syncLockState();
+    dataShell.syncState(false);
+    historySection.syncLockState();
+
     if (unlocked) {
       gateBanner.style.borderColor = "var(--green)";
       gateBanner.style.backgroundColor = "var(--green-soft)";
@@ -373,10 +401,10 @@ export function mountProfilePage(container: HTMLElement): void {
         "✓ PROFILE COMPLETE — ALL WORKSPACE TABS UNLOCKED";
     } else {
       const missing: string[] = [];
-      if (!prof.lastName.trim()) missing.push("LAST NAME");
-      if (!/^[A-Z]$/.test(prof.firstInitial.trim())) missing.push("FIRST INITIAL");
-      if (normalizeStation3(prof.station).length !== 3) missing.push("HOME STATION");
-      if (prof.myFleets.fleets.length === 0) missing.push("MY FLEETS");
+      if (lastMissing) missing.push("LAST NAME");
+      if (initMissing) missing.push("INITIAL");
+      if (staMissing) missing.push("STATION");
+      if (fleetsMissing) missing.push("MY FLEETS");
 
       gateBanner.style.borderColor = "var(--accent)";
       gateBanner.style.backgroundColor = "var(--accent-soft)";
@@ -391,8 +419,8 @@ export function mountProfilePage(container: HTMLElement): void {
     themeBtn.textContent =
       prof.theme === "dark" ? "SWITCH TO LIGHT MODE" : "SWITCH TO DARK MODE";
     railIconsBtn.textContent = prof.railIconsOnly
-      ? "LEFT RAIL: ICONS ONLY (ON)"
-      : "LEFT RAIL: ICONS ONLY (OFF)";
+      ? "LEFT RAIL: TEXT"
+      : "LEFT RAIL: ICONS";
     scaleValSpan.textContent = `${prof.uiScale}%`;
     scaleSlider.value = String(prof.uiScale);
 

@@ -26,6 +26,22 @@ export type ThemeMode = "dark" | "light";
 export type TempUnit = "F" | "C";
 export type WindUnit = "MPH" | "KT";
 export type WalletCardSide = "front" | "back";
+export type ProfileCardId =
+  | "identity"
+  | "fleets"
+  | "display"
+  | "permissions"
+  | "workspace"
+  | "history";
+
+const VALID_PROFILE_CARD_IDS = new Set<ProfileCardId>([
+  "identity",
+  "fleets",
+  "display",
+  "permissions",
+  "workspace",
+  "history"
+]);
 
 export interface MyFleetsSelection {
   readonly commercialEnabled: boolean;
@@ -48,6 +64,7 @@ export interface ProfilePreferences {
   readonly uiScale: number;
   readonly tempUnit: TempUnit;
   readonly windUnit: WindUnit;
+  readonly lockedCards: readonly ProfileCardId[];
   readonly lastSeenWhatsNew: string;
   readonly crewToken: string;
   readonly crewSharePayload: string;
@@ -88,6 +105,24 @@ const RUN_TAXI_PATHS: Readonly<Record<WalletCardSide, string>> = {
   back: "wngman/run-taxi/back.webp"
 };
 
+function sanitizeLockedCards(
+  raw: unknown,
+  identityReady: boolean,
+  fleetsReady: boolean
+): ProfileCardId[] {
+  if (!Array.isArray(raw)) return [];
+  const out = new Set<ProfileCardId>();
+  for (const item of raw) {
+    if (typeof item === "string" && VALID_PROFILE_CARD_IDS.has(item as ProfileCardId)) {
+      const id = item as ProfileCardId;
+      if (id === "identity" && !identityReady) continue;
+      if (id === "fleets" && !fleetsReady) continue;
+      out.add(id);
+    }
+  }
+  return Array.from(out);
+}
+
 function createDefaultProfile(): ProfilePreferences {
   return {
     key: "singleton",
@@ -108,6 +143,7 @@ function createDefaultProfile(): ProfilePreferences {
     uiScale: LIMITS.UI_SCALE_DEFAULT,
     tempUnit: "F",
     windUnit: "MPH",
+    lockedCards: [],
     lastSeenWhatsNew: "",
     crewToken: "",
     crewSharePayload: "",
@@ -127,12 +163,34 @@ export function getProfile(): ProfilePreferences {
   return cachedProfile;
 }
 
-export function isProfileUnlocked(prof: ProfilePreferences = cachedProfile): boolean {
+export function isIdentityComplete(prof: ProfilePreferences = cachedProfile): boolean {
   const hasLast = prof.lastName.trim().length > 0;
   const hasInit = /^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase());
   const hasSta = normalizeStation3(prof.station).length === 3;
-  const hasFleet = prof.myFleets.fleets.length > 0;
-  return hasLast && hasInit && hasSta && hasFleet;
+  return hasLast && hasInit && hasSta;
+}
+
+export function isProfileUnlocked(prof: ProfilePreferences = cachedProfile): boolean {
+  return isIdentityComplete(prof) && prof.myFleets.fleets.length > 0;
+}
+
+export function isProfileCardLocked(
+  cardId: ProfileCardId,
+  prof: ProfilePreferences = cachedProfile
+): boolean {
+  if (cardId === "identity" && !isIdentityComplete(prof)) return false;
+  if (cardId === "fleets" && prof.myFleets.fleets.length === 0) return false;
+  return prof.lockedCards.includes(cardId);
+}
+
+export async function setProfileCardLocked(
+  cardId: ProfileCardId,
+  locked: boolean
+): Promise<ProfilePreferences> {
+  const nextSet = new Set<ProfileCardId>(cachedProfile.lockedCards);
+  if (locked) nextSet.add(cardId);
+  else nextSet.delete(cardId);
+  return updateProfile({ lockedCards: Array.from(nextSet) });
 }
 
 export function isCrewUnlocked(prof: ProfilePreferences = cachedProfile): boolean {
@@ -181,15 +239,24 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
   ]);
 
   if (stored) {
-    cachedProfile = {
+    const mergedFleets: MyFleetsSelection = {
+      commercialEnabled: stored.myFleets?.commercialEnabled ?? true,
+      gaEnabled: stored.myFleets?.gaEnabled ?? false,
+      fleets: Array.isArray(stored.myFleets?.fleets) ? stored.myFleets.fleets : []
+    };
+    const tempProf: ProfilePreferences = {
       ...createDefaultProfile(),
       ...stored,
       key: "singleton",
-      myFleets: {
-        commercialEnabled: stored.myFleets?.commercialEnabled ?? true,
-        gaEnabled: stored.myFleets?.gaEnabled ?? false,
-        fleets: Array.isArray(stored.myFleets?.fleets) ? stored.myFleets.fleets : []
-      }
+      myFleets: mergedFleets
+    };
+    cachedProfile = {
+      ...tempProf,
+      lockedCards: sanitizeLockedCards(
+        stored.lockedCards,
+        isIdentityComplete(tempProf),
+        mergedFleets.fleets.length > 0
+      )
     };
   } else {
     cachedProfile = createDefaultProfile();
@@ -234,6 +301,18 @@ export async function updateProfile(
     Math.max(LIMITS.UI_SCALE_MIN, Math.round(rawScale / 5) * 5)
   );
 
+  const nextFleets = patch.myFleets ?? cachedProfile.myFleets;
+  const idReady =
+    cleanLast.length > 0 &&
+    /^[A-Z]$/.test(cleanInit) &&
+    cleanSta.length === 3;
+  const flReady = nextFleets.fleets.length > 0;
+  const cleanLockedCards = sanitizeLockedCards(
+    patch.lockedCards ?? cachedProfile.lockedCards,
+    idReady,
+    flReady
+  );
+
   cachedProfile = {
     ...cachedProfile,
     ...patch,
@@ -241,7 +320,9 @@ export async function updateProfile(
     lastName: cleanLast,
     firstInitial: cleanInit,
     station: cleanSta,
+    myFleets: nextFleets,
     uiScale: cleanScale,
+    lockedCards: cleanLockedCards,
     updatedAt: Date.now()
   };
 
