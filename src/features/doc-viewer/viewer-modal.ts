@@ -4,18 +4,13 @@ import {
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { formatByteSize } from "@shared/lib/format";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+
+export { formatByteSize };
 
 export interface DocumentViewerCallbacks {
   readonly onShareCardQr?: (doc: LocalDocumentMeta) => Promise<void> | void;
-}
-
-export function formatByteSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export async function shareOrDownloadLocalDocument(

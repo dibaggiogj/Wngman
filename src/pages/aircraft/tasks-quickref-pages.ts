@@ -10,14 +10,10 @@ import {
   getTasksForAircraftFleet,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
-import {
-  formatByteSize,
-  openDocumentViewerModal,
-  shareOrDownloadLocalDocument
-} from "@features/doc-viewer/viewer-modal";
 import { shareQuickRefCardViaQrOrFile } from "@features/qr-sync/qr-modals";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { formatByteSize } from "@shared/lib/format";
 import { showToast } from "@shared/ui/toast-modal";
 
 type SortMode = "ata" | "az";
@@ -243,12 +239,18 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
   infoSpan.textContent = `• ${doc.ataChapter} • ${formatByteSize(doc.fileSize)}`;
   metaLine.append(localSpan, infoSpan);
 
+  const openDoc = (): void => {
+    void import("@features/doc-viewer/viewer-modal").then(
+      ({ openDocumentViewerModal }) => {
+        openDocumentViewerModal(doc, {
+          onShareCardQr: (cardDoc) => shareQuickRefCardViaQrOrFile(cardDoc)
+        });
+      }
+    );
+  };
+
   main.append(titleLine, metaLine);
-  main.addEventListener("click", () => {
-    openDocumentViewerModal(doc, {
-      onShareCardQr: (cardDoc) => shareQuickRefCardViaQrOrFile(cardDoc)
-    });
-  });
+  main.addEventListener("click", openDoc);
 
   const actions = document.createElement("div");
   actions.className = "doc-item-actions";
@@ -257,11 +259,7 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
   openBtn.type = "button";
   openBtn.className = "btn-primary btn-xs";
   openBtn.textContent = "OPEN";
-  openBtn.addEventListener("click", () => {
-    openDocumentViewerModal(doc, {
-      onShareCardQr: (cardDoc) => shareQuickRefCardViaQrOrFile(cardDoc)
-    });
-  });
+  openBtn.addEventListener("click", openDoc);
 
   const shareBtn = document.createElement("button");
   shareBtn.type = "button";
@@ -271,7 +269,9 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
     if (doc.kind === "card") {
       void shareQuickRefCardViaQrOrFile(doc);
     } else {
-      void shareOrDownloadLocalDocument(doc);
+      void import("@features/doc-viewer/viewer-modal").then(
+        ({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc)
+      );
     }
   });
 

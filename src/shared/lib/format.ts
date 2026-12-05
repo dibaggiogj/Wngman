@@ -178,10 +178,21 @@ export function parseTailOrNoseInput(raw: string): ParsedTailInput {
   return { kind: "invalid", normalized: clean };
 }
 
-export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
+export function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
   const buffer = data instanceof ArrayBuffer ? data : new Uint8Array(data).buffer;
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return crypto.subtle
+    .digest("SHA-256", buffer)
+    .then((digest) =>
+      Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
+    );
+}
+
+export function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export function detectDevicePlatform(): DevicePlatformInfo {

@@ -1,20 +1,12 @@
 import { deleteDocument, type LocalDocumentMeta } from "@entities/docs/store";
 import { deleteTaskTemplate, type TaskTemplateRecord } from "@entities/tasks/store";
 import {
-  formatByteSize,
-  openDocumentViewerModal,
-  shareOrDownloadLocalDocument
-} from "@features/doc-viewer/viewer-modal";
-import {
   shareQuickRefCardViaQrOrFile,
   shareTaskTemplateViaQrOrFile
 } from "@features/qr-sync/qr-modals";
-import {
-  openDocumentEditorModal,
-  openTaskTemplateEditorModal
-} from "@pages/library/doc-task-modals";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
+import { formatByteSize } from "@shared/lib/format";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export function groupItemsByAta<T extends { readonly ataChapter: string }>(
@@ -88,10 +80,18 @@ export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
   detailSpan.textContent = `• ${effLabel} • ${formatByteSize(doc.fileSize)}`;
   metaLine.append(storedSpan, detailSpan);
 
+  const openDoc = (): void => {
+    void import("@features/doc-viewer/viewer-modal").then(
+      ({ openDocumentViewerModal }) => {
+        openDocumentViewerModal(doc, {
+          onShareCardQr: (c) => shareQuickRefCardViaQrOrFile(c)
+        });
+      }
+    );
+  };
+
   main.append(titleLine, metaLine);
-  main.addEventListener("click", () => {
-    openDocumentViewerModal(doc, { onShareCardQr: (c) => shareQuickRefCardViaQrOrFile(c) });
-  });
+  main.addEventListener("click", openDoc);
 
   const actions = document.createElement("div");
   actions.className = "doc-item-actions";
@@ -100,24 +100,31 @@ export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
   openBtn.type = "button";
   openBtn.className = "btn-primary btn-xs";
   openBtn.textContent = "OPEN";
-  openBtn.addEventListener("click", () => {
-    openDocumentViewerModal(doc, { onShareCardQr: (c) => shareQuickRefCardViaQrOrFile(c) });
-  });
+  openBtn.addEventListener("click", openDoc);
 
   const shareBtn = document.createElement("button");
   shareBtn.type = "button";
   shareBtn.className = "btn-secondary btn-xs";
   shareBtn.textContent = doc.kind === "card" ? "QR / SHARE" : "SHARE / AIRDROP";
   shareBtn.addEventListener("click", () => {
-    if (doc.kind === "card") void shareQuickRefCardViaQrOrFile(doc);
-    else void shareOrDownloadLocalDocument(doc);
+    if (doc.kind === "card") {
+      void shareQuickRefCardViaQrOrFile(doc);
+    } else {
+      void import("@features/doc-viewer/viewer-modal").then(
+        ({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc)
+      );
+    }
   });
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
   editBtn.className = "btn-secondary btn-xs";
   editBtn.textContent = "EDIT";
-  editBtn.addEventListener("click", () => openDocumentEditorModal(doc));
+  editBtn.addEventListener("click", () => {
+    void import("@pages/library/doc-task-modals").then(
+      ({ openDocumentEditorModal }) => openDocumentEditorModal(doc)
+    );
+  });
 
   const delBtn = document.createElement("button");
   delBtn.type = "button";
@@ -161,8 +168,14 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   parts.push(task.allFleets ? "ALL FLEETS" : sortFleetCodes(task.effectivity).join(" / "));
   metaLine.textContent = parts.join(" • ");
 
+  const openTaskEditor = (): void => {
+    void import("@pages/library/doc-task-modals").then(
+      ({ openTaskTemplateEditorModal }) => openTaskTemplateEditorModal(task)
+    );
+  };
+
   main.append(titleSpan, metaLine);
-  main.addEventListener("click", () => openTaskTemplateEditorModal(task));
+  main.addEventListener("click", openTaskEditor);
 
   const actions = document.createElement("div");
   actions.className = "doc-item-actions";
@@ -177,7 +190,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   editBtn.type = "button";
   editBtn.className = "btn-secondary btn-xs";
   editBtn.textContent = "EDIT";
-  editBtn.addEventListener("click", () => openTaskTemplateEditorModal(task));
+  editBtn.addEventListener("click", openTaskEditor);
 
   const delBtn = document.createElement("button");
   delBtn.type = "button";

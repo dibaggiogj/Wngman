@@ -6,6 +6,8 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     context
   }) => {
     const externalRequests: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
     page.on("request", (req) => {
       const url = req.url();
       if (
@@ -185,6 +187,8 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     context
   }) => {
     const externalRequests: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
     page.on("request", (req) => {
       const url = req.url();
       if (
@@ -237,12 +241,58 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await page.getByRole("button", { name: "SOUTHWEST AIRLINES (WN)" }).click();
     await expect(carrierDropBtn).toContainText("WN");
 
-    // Wait for SW precache and switch to Airplane Mode
+    // Unlock Owner Admin via standard 5-tap UI flow while online (mocking /api/admin/login in test runner)
+    await page.route("**/api/admin/**", async (route) => {
+      const url = route.request().url();
+      if (url.endsWith("/api/admin/login")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            adminToken: "e2e_test_admin_token_v2",
+            email: "owner@wngman.app"
+          })
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          openFeedback: 0,
+          unsubmittedCosts: 0,
+          items: [],
+          summary: { total: 0, openCount: 0, averages: {} }
+        })
+      });
+    });
+    for (let i = 0; i < 5; i++) {
+      await page.click(".profile-version-footer");
+    }
+    await page.fill('.modal-box input[type="email"]', "owner@wngman.app");
+    await page.fill('.modal-box input[type="password"]', "test-password-123");
+    await page.fill('.modal-box input[inputmode="numeric"]', "123456");
+    await page.click('.modal-box button[type="submit"]');
+    await expect(page.locator("#page-admin h1")).toHaveText("OWNER ADMIN PANEL");
+    await page.locator("#page-admin button", { hasText: "← PROFILE" }).click();
+
+    // Wait for SW precache, switch to Airplane Mode, and reload fresh so all lazy chunks must come from SW precache
     await page.evaluate(async () => {
       if (!("serviceWorker" in navigator)) return;
       await navigator.serviceWorker.ready;
     });
     await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator("#page-home")).toBeVisible();
+
+    // Verify OWNER ADMIN PANEL lazy chunk loads cleanly from SW precache in Airplane Mode
+    await page.click("#rail-btn-profile");
+    for (let i = 0; i < 5; i++) {
+      await page.click(".profile-version-footer");
+    }
+    await expect(page.locator("#page-admin h1")).toHaveText("OWNER ADMIN PANEL");
+    await page.locator("#page-admin button", { hasText: "← PROFILE" }).click();
 
     // 3. Check HOME SCAN button (>= 44x44px) & 3-tier Carrier Filter across Mobile Portrait (390x844) & Landscape (844x390)
     await page.click("#rail-btn-home");
@@ -286,32 +336,92 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
 
     await page.fill(
       "#paste-loto-textarea",
-      "P18-2\nB5  ENGINE 1 THRUST REVERSER (C00276)\nCONT"
+      "P18-2\nB5  ENGINE 1 THRUST REVERSER (C00276)\nCONT\nP6-2\nA7  ENG 1 FIRE EXT BOTTLE SQUIB (C01044)\n(2) INSTALL SAFETY PIN SPL-1676 ON ENGINE 1."
     );
-    await expect(page.locator("#btn-confirm-paste-loto")).toContainText("ADD SELECTED (1)");
+    await expect(page.locator(".modal-box .loto-group-title", { hasText: "C/B (2)" })).toBeVisible();
+    await expect(page.locator(".modal-box .loto-group-title", { hasText: "LOTO (1)" })).toBeVisible();
+    await expect(page.locator("#btn-confirm-paste-loto")).toContainText("ADD SELECTED (3)");
     await page.click("#btn-confirm-paste-loto");
 
-    await expect(page.locator("#page-loto .loto-card-title")).toContainText(
-      "P18-2 • B5 — ENGINE 1 THRUST REVERSER CONT"
-    );
-    // Component ID C00276 is hidden by default until DISPLAY COMPONENT ID is checked in LOTO CONFIG
-    await expect(page.locator("#page-loto .loto-card", { hasText: "C00276" })).toHaveCount(0);
+    // Verify enlarged C/B + LOTO headings and panel-grouped P18-2 & P6-2 tables on LOTO STATUS
+    await expect(page.locator("#page-loto .loto-group-title", { hasText: "C/B (2)" })).toBeVisible();
+    await expect(page.locator("#page-loto .loto-group-title", { hasText: "LOTO (1)" })).toBeVisible();
+    await expect(page.locator("#page-loto .cb-panel-title", { hasText: "P18-2" })).toBeVisible();
+    await expect(page.locator("#page-loto .cb-panel-title", { hasText: "P6-2" })).toBeVisible();
+    await expect(page.locator("#page-loto .cb-cell-name", { hasText: "ENGINE 1 THRUST REVERSER CONT" })).toBeVisible();
 
+    // Component ID NUMBER column (C00276) is hidden by default until DISPLAY COMPONENT ID is checked
+    await expect(page.locator("#page-loto .cb-head-cell", { hasText: "NUMBER" })).toHaveCount(0);
+    await expect(page.locator("#page-loto .cb-row-btn", { hasText: "C00276" })).toHaveCount(0);
+
+    // Open lazy-split LOTO CONFIG in Airplane Mode -> check 3 tabs + DISPLAY COMPONENT ID + LOTO FORMATS
     await page.locator("#page-loto button", { hasText: "⚙ CONFIG" }).click();
+    await expect(page.locator("#tab-loto-cfg-items")).toBeVisible();
+    await expect(page.locator("#tab-loto-cfg-doors")).toBeVisible();
+    await expect(page.locator("#tab-loto-cfg-formats")).toBeVisible();
     await page.locator("#chk-loto-display-comp-id").check();
-    await page.locator(".modal-box button", { hasText: "DONE" }).click();
-    await expect(page.locator("#page-loto .loto-card")).toContainText("C00276");
 
-    // Verify UNDO on AIRCRAFT OVERVIEW remains disabled (scoped strictly to TASKS templates)
+    // Switch to LOTO FORMATS tab & verify + NEW FORMAT defaults SET AS ACTIVE DISPLAY FORMAT to checked
+    await page.click("#tab-loto-cfg-formats");
+    await page.click("#btn-new-loto-format");
+    await expect(page.locator("#chk-loto-fmt-set-active")).toBeChecked();
+    await page.fill("#inp-loto-fmt-name", "RAMP DUAL FORMAT");
+    await page.click("#btn-save-loto-format");
+    await expect(page.locator(".modal-box", { hasText: "RAMP DUAL FORMAT" }).first()).toBeVisible();
+    await page.locator(".modal-box button", { hasText: "DONE" }).click();
+
+    await expect(page.locator("#page-loto .cb-format-pill")).toHaveText("RAMP DUAL FORMAT");
+    await expect(page.locator("#page-loto .cb-head-cell", { hasText: "NUMBER" }).first()).toBeVisible();
+    await expect(page.locator("#page-loto .cb-row-btn", { hasText: "C00276" })).toBeVisible();
+
+    // Check mobile portrait (390x844), landscape (844x390), and iPad (834x1194) with DISPLAY COMPONENT ID ON:
+    // zero horizontal overflow & >= 44x44px touch targets on red ✕ and C/B rows
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+      { width: 834, height: 1194 }
+    ]) {
+      await page.setViewportSize(vp);
+      const delBox = await page.locator("#page-loto .cb-row-wrap .loto-del-x").first().boundingBox();
+      expect(delBox).not.toBeNull();
+      expect(delBox!.width).toBeGreaterThanOrEqual(44);
+      expect(delBox!.height).toBeGreaterThanOrEqual(44);
+      const hasLotoOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      );
+      expect(hasLotoOverflow).toBe(false);
+    }
+
+    // Verify tapping C/B row toggles OPEN -> VERIFIED and far-left ✕ removes a C/B row immediately
+    const firstCbRow = page.locator("#page-loto .cb-row-btn").first();
+    await firstCbRow.click();
+    await expect(firstCbRow).toHaveClass(/done/);
+    await page.locator("#page-loto .cb-row-wrap .loto-del-x").first().click();
+    await expect(page.locator("#page-loto .cb-row-btn")).toHaveCount(1);
+
+    // Switch aircraft fleet to A320 on OVERVIEW -> LOTO STATUS switches to AIRBUS DEFAULT inline table (PANEL | DESIGNATION | FIN | LOC)
     await page.locator("#page-loto button", { hasText: "← AIRCRAFT" }).click();
     await expect(page.locator("#page-overview .btn-undo-ac")).toBeDisabled();
+    await page.locator("#page-overview .ac-identity-fleet").click();
+    await page.locator(".modal-box .oem-acc-head", { hasText: "AIRBUS" }).click();
+    await page.getByRole("button", { name: "A320", exact: true }).click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
+    await expect(page.locator("#page-loto .cb-format-pill")).toHaveText("AIRBUS DEFAULT");
+    await expect(page.locator("#page-loto .cb-head-cell", { hasText: "DESIGNATION" })).toBeVisible();
+    await expect(page.locator("#page-loto .cb-head-cell", { hasText: "FIN" })).toBeVisible();
 
-    // Verify LIBRARY -> ASSIGNMENT QR uses ← LIBRARY when Profile is unlocked
+    // Verify LIBRARY -> TASK BUILDER lazy chunk + ASSIGNMENT QR lazy chunk load cleanly in Airplane Mode
     await page.click("#rail-btn-library");
+    await page.locator("#page-library .mode-tab-btn", { hasText: "TASK BUILDER" }).click();
+    await page.locator("#page-library button", { hasText: "+ NEW TEMPLATE" }).click();
+    await expect(page.locator("#btn-task-builder-paste-loto")).toBeVisible();
+    await page.locator(".modal-box button", { hasText: "CANCEL" }).click();
+
     await page.click("#btn-lib-board-qr");
     await expect(page.locator("#page-board-qr")).toBeVisible();
     await expect(page.locator("#btn-board-qr-back")).toHaveText("← LIBRARY");
 
+    expect(pageErrors).toEqual([]);
     expect(externalRequests).toEqual([]);
   });
 });

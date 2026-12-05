@@ -18,6 +18,7 @@ const ALLOWED_LICENSES = new Set([
 
 const BUDGETS_GZIP_KB = {
   coreJsTotal: 120,
+  lazyJsTotal: 95,
   cssTotal: 45,
   vendorMapChunk: 120,
   vendorQrZipChunk: 120,
@@ -30,6 +31,17 @@ function gzipSizeKb(filePath) {
   const raw = readFileSync(filePath);
   const gz = gzipSync(raw, { level: 9 });
   return gz.length / 1024;
+}
+
+function extractEntryAssetFiles(indexHtml) {
+  const entrySet = new Set();
+  const assetRe = /(?:src|href)=["']\/?assets\/([^"'?#]+)["']/gi;
+  let match = assetRe.exec(indexHtml);
+  while (match) {
+    if (match[1]) entrySet.add(match[1]);
+    match = assetRe.exec(indexHtml);
+  }
+  return entrySet;
 }
 
 function verifyPermissiveLicenses(failures) {
@@ -53,16 +65,24 @@ function verifyPermissiveLicenses(failures) {
 }
 
 function verifyDistBudgets(failures) {
-  if (!existsSync(join(DIST_DIR, "index.html"))) {
+  const indexPath = join(DIST_DIR, "index.html");
+  const swPath = join(DIST_DIR, "sw.js");
+  if (!existsSync(indexPath)) {
     failures.push("[BUILD] dist/index.html is missing.");
     return;
   }
-  if (!existsSync(join(DIST_DIR, "sw.js"))) {
+  if (!existsSync(swPath)) {
     failures.push("[BUILD] dist/sw.js is missing.");
     return;
   }
 
+  const indexHtml = readFileSync(indexPath, "utf8");
+  const swSource = readFileSync(swPath, "utf8");
+  const entryAssetFiles = extractEntryAssetFiles(indexHtml);
+
   let coreJsKb = 0;
+  let lazyJsKb = 0;
+  let lazyChunkCount = 0;
   let cssTotalKb = 0;
 
   if (existsSync(ASSETS_DIR)) {
@@ -71,6 +91,15 @@ function verifyDistBudgets(failures) {
       if (!statSync(full).isFile()) continue;
       const ext = extname(file).toLowerCase();
       const kb = gzipSizeKb(full);
+
+      if (ext === ".css" || ext === ".js" || ext === ".mjs") {
+        const expectedPrecacheUrl = `"/assets/${file}"`;
+        if (!swSource.includes(expectedPrecacheUrl)) {
+          failures.push(
+            `[SW PRECACHE] Asset "/assets/${file}" is missing from dist/sw.js PRECACHE_URLS.`
+          );
+        }
+      }
 
       if (ext === ".css") {
         cssTotalKb += kb;
@@ -93,16 +122,27 @@ function verifyDistBudgets(failures) {
               `[BUDGET] ${file} is ${kb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.vendorQrZipChunk} KB).`
             );
           }
-        } else {
+        } else if (entryAssetFiles.has(file) || file.startsWith("opfs.worker")) {
           coreJsKb += kb;
+        } else {
+          lazyJsKb += kb;
+          lazyChunkCount += 1;
         }
       }
     }
   }
 
+  if (coreJsKb === 0) {
+    failures.push("[BUDGET] Could not locate initial Core JS entry chunk in dist/index.html.");
+  }
   if (coreJsKb > BUDGETS_GZIP_KB.coreJsTotal) {
     failures.push(
       `[BUDGET] Core initial JS is ${coreJsKb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.coreJsTotal} KB).`
+    );
+  }
+  if (lazyJsKb > BUDGETS_GZIP_KB.lazyJsTotal) {
+    failures.push(
+      `[BUDGET] Lazy on-demand JS chunks total ${lazyJsKb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.lazyJsTotal} KB).`
     );
   }
   if (cssTotalKb > BUDGETS_GZIP_KB.cssTotal) {
@@ -132,7 +172,7 @@ function verifyDistBudgets(failures) {
   }
 
   console.log(
-    `MX Wngman Bundle Check: Core JS ${coreJsKb.toFixed(1)} KB gz | CSS ${cssTotalKb.toFixed(1)} KB gz`
+    `MX Wngman Bundle Check: Core JS ${coreJsKb.toFixed(1)} KB gz | Lazy JS ${lazyJsKb.toFixed(1)} KB gz (${lazyChunkCount} chunks, all SW-precached) | CSS ${cssTotalKb.toFixed(1)} KB gz`
   );
 }
 

@@ -7,11 +7,6 @@ import {
   pickLocalFile
 } from "@features/backup-io/backup-io";
 import { openQrScannerModal } from "@features/qr-sync/qr-modals";
-import { openLotoConfigModal } from "@pages/aircraft/loto-config-modal";
-import {
-  openDocumentEditorModal,
-  openTaskTemplateEditorModal
-} from "@pages/library/doc-task-modals";
 import {
   buildLibraryDocRow,
   buildLibraryTaskRow,
@@ -126,7 +121,11 @@ export function mountLibraryPage(container: HTMLElement): void {
       addDocBtn.type = "button";
       addDocBtn.className = "btn-primary";
       addDocBtn.textContent = "+ ADD DOCUMENT";
-      addDocBtn.addEventListener("click", () => openDocumentEditorModal());
+      addDocBtn.addEventListener("click", () => {
+        void import("@pages/library/doc-task-modals").then(
+          ({ openDocumentEditorModal }) => openDocumentEditorModal()
+        );
+      });
 
       const searchInput = document.createElement("input");
       searchInput.type = "text";
@@ -237,13 +236,21 @@ export function mountLibraryPage(container: HTMLElement): void {
     newBtn.type = "button";
     newBtn.className = "btn-primary";
     newBtn.textContent = "+ NEW TEMPLATE";
-    newBtn.addEventListener("click", () => openTaskTemplateEditorModal());
+    newBtn.addEventListener("click", () => {
+      void import("@pages/library/doc-task-modals").then(
+        ({ openTaskTemplateEditorModal }) => openTaskTemplateEditorModal()
+      );
+    });
 
     const cfgBtn = document.createElement("button");
     cfgBtn.type = "button";
     cfgBtn.className = "btn-secondary";
     cfgBtn.textContent = "⚙ LOTO CONFIG";
-    cfgBtn.addEventListener("click", () => openLotoConfigModal("items"));
+    cfgBtn.addEventListener("click", () => {
+      void import("@pages/aircraft/loto-config-modal").then(
+        ({ openLotoConfigModal }) => openLotoConfigModal("items")
+      );
+    });
 
     const searchInput = document.createElement("input");
     searchInput.type = "text";

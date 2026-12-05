@@ -9,7 +9,6 @@ import {
   tapAircraftCowlDoorCard,
   verifyAllAircraftCowlsDoors
 } from "@entities/aircraft/store";
-import { openLotoConfigModal } from "@pages/aircraft/loto-config-modal";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
@@ -104,7 +103,11 @@ export function mountCowlsPage(container: HTMLElement): void {
   cfgBtn.type = "button";
   cfgBtn.className = "btn-secondary";
   cfgBtn.textContent = "⚙ CONFIG";
-  cfgBtn.addEventListener("click", () => openLotoConfigModal("doors"));
+  cfgBtn.addEventListener("click", () => {
+    void import("@pages/aircraft/loto-config-modal").then(({ openLotoConfigModal }) =>
+      openLotoConfigModal("doors")
+    );
+  });
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";

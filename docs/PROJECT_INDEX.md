@@ -34,7 +34,7 @@
 - `scripts/ci-guards.mjs` — Static CI guard checking banned legacy spellings/CDNs/hostnames, sibling feature imports, and 700-line caps.
 - `scripts/prepare-static-assets.mjs` — Pre-build copier staging `pdf.worker.min.mjs`, carried-over brand graphics, and `MX WM` placeholder icons.
 - `scripts/build-sw.mjs` — Zero-CDN Workbox manifest Service Worker builder (`dist/sw.js`) with captive-portal HTML shields and `SKIP_WAITING`.
-- `scripts/check-bundle-budget.mjs` — Gzipped bundle-size budget and permissive production dependency license verifier.
+- `scripts/check-bundle-budget.mjs` — Gzipped Core JS / Lazy JS / CSS bundle-size budget, SW precache completeness, and permissive dependency license verifier.
 - `scripts/build-faa-registry.mjs` — FAA `ACFTREF.txt` + `MASTER.txt` normalizer producing `commercial-pack.json` (with Part 121/`TRUST` `reg` codes) and 2-char GA shards.
 - `.github/workflows/ci-deploy.yml` — Automated PR/push verification gates and Cloudflare Pages + Worker staging/production deployments.
 - `.github/workflows/faa-registry.yml` — Scheduled Sunday GitHub Action refreshing the FAA Commercial Jet Pack and GA shards on `staging`.
@@ -54,9 +54,9 @@
 
 ## 4. Shared Core, Storage & Styles (`src/shared/`)
 - `src/shared/config/constants.ts` — App version, IndexedDB store names, limits, 3-letter/ICAO station & timezone maps, ATA chapters, and What's New entries.
-- `src/shared/config/fleets.ts` — Commercial & GA OEM fleet groups, FAA/ICAO model normalizer, fleet engine cowl specs, and 737 E/E door defaults.
+- `src/shared/config/fleets.ts` — Commercial & GA OEM fleet groups, fleet-to-manufacturer resolvers, FAA/ICAO model normalizer, fleet engine cowl specs, and 737 E/E door defaults.
 - `src/shared/config/carriers.ts` — Generic A–Z US Part 121 passenger/cargo/regional carrier catalog and local-only `carrierFilter` sanitizers.
-- `src/shared/lib/format.ts` — Station 3-letter/ICAO converters, tail/nose parser, dual UTC/station 24h clock formatters, SHA-256 helper, and OS/PWA detector.
+- `src/shared/lib/format.ts` — Station 3-letter/ICAO converters, tail/nose parser, dual UTC/station 24h clock & byte-size formatters, SHA-256 helper, and OS/PWA detector.
 - `src/shared/lib/diagnostics.ts` — Sanitized non-PII diagnostics ring buffer and `COPY DIAGNOSTICS` report generator.
 - `src/shared/lib/http.ts` — Single-origin HTTP client enforcing 8-second `AbortController` timeouts, captive-portal HTML rejection, and Crew/Admin headers.
 - `src/shared/lib/events.ts` — Typed cross-slice event bus (`navigate`, `profile_changed`, `aircraft_changed`, `weather_changed`, `library_changed`, etc.).
@@ -67,10 +67,10 @@
 - `src/shared/ui/toast-modal.ts` — Toast notifier and stackable back-button-aware modals (including flashing red `⚠` cowl/door closeout banners).
 - `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, `44×44 px` touch-safe inputs/buttons, modals, and toasts.
 - `src/shared/styles/shell.css` — App shell, Left Rail dual clock/station badge/A/C safety dots, Brand Bar, SW update banner, and What's New styles.
-- `src/shared/styles/workspace.css` — Home nose-match list, Notepad/Photos strip, `100dvh` camera, Overview grid, 1-tap Cowls/Doors, and LOTO styles.
+- `src/shared/styles/workspace.css` — Home nose-match list, Notepad/Photos strip, `100dvh` camera, Overview grid, 1-tap Cowls/Doors, enlarged `C/B`/`LOTO` headings, and OEM task-card `C/B` table styles.
 - `src/shared/styles/library-weather.css` — Library, 3-step Task Builder, canvas PDF/image/QR viewers, and Weather metrics/forecast/NEXRAD radar styles.
 - `src/shared/styles/comms-profile-admin.css` — Crew Lobbies, SFU Comms, CSP-clean OLED Pocket Lock, Profile OEM/wallet scanner, Feedback, and Admin styles.
-- `src/shared/styles/smart-workflows.css` — Home assignment scanner, `#board-qr` Assignment QR Generator, `@media print` QR sheets, and Paste-to-LOTO styles.
+- `src/shared/styles/smart-workflows.css` — Home assignment scanner, `#board-qr` Assignment QR Generator, `@media print` QR sheets, Paste-to-LOTO format switcher, and `LOTO FORMATS` tab styles.
 - `src/shared/test/setup.ts` — Vitest browser setup (`fake-indexeddb/auto`, `matchMedia`, and Blob URL stubs).
 - `src/shared/shared.test.ts` — Unit & security tests for normalizers, captive-portal HTTP shields, OPFS path guards, and diagnostics sanitization.
 
@@ -79,7 +79,8 @@
 ## 5. Domain Entity Stores (`src/entities/`)
 - `src/entities/profile/store.ts` — 4-item Profile unlock gate, optional local `carrierFilter`, UI preferences, Run/Taxi OPFS wallet cards, 15-cap favorite lobbies, and 30-day work history.
 - `src/entities/known-tails/store.ts` — Persistent local `known_tails` ETOPS/fleet memory plus 3-tier carrier-filtered offline FAA Commercial Pack and GA shard search.
-- `src/entities/loto-config/store.ts` — Mechanic-configurable LOTO action types, `displayComponentId` toggle, custom fields, and fleet-scoped Cowl/Door card definitions.
+- `src/entities/loto-config/oem-formats.ts` — Carrier-agnostic built-in OEM `C/B` format catalog (`BOEING`, `AIRBUS`, `EMBRAER`, `CRJ`, `MD`, `ATR/DASH-8`, `GENERIC`), `LotoFormatProfile` schema, and legacy `location` coordinate parser.
+- `src/entities/loto-config/store.ts` — Mechanic-configurable `C/B` & `LOTO` action types, `displayComponentId` toggle, custom fields, custom `LotoFormatProfile` & per-OEM active format map, and Cowl/Door card definitions.
 - `src/entities/home-workspace/store.ts` — Home shift checklist notes and local OPFS photo binaries.
 - `src/entities/aircraft/model.ts` — Pure Aircraft state transitions, coupled `FAN` vs `FAN / CORE` cowl rules, 3-state button calculators, and crew snapshot merger.
 - `src/entities/aircraft/store-helpers.ts` — Pure Aircraft record builders, flight merger, LOTO item factory, and Task apply/undo state helpers.
@@ -98,15 +99,17 @@
 - `src/features/camera-media/photo-viewer.ts` — Local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`) and memory-safe thumbnail strip renderer.
 - `src/features/qr-sync/base45.ts` — Pure-TypeScript RFC 9285 Base45 codec and ISO/IEC 18004 QR Alphanumeric character set helpers.
 - `src/features/qr-sync/qr-encoder.ts` — Pure-TypeScript ISO/IEC 18004 QR Code matrix generator (Versions 1–26, ECC Level L, Alphanumeric & Byte modes) and canvas renderer.
-- `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:` (preserving `componentId`), `WNGDOC2:`, `WNGLOTO2:`, and `WNGCREW2:`.
+- `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, `WNGFMT1:` (custom `C/B` formats), and `WNGCREW2:`.
 - `src/features/qr-sync/assignment-qr.ts` — Base45+deflate codecs for `WNGASSN1:` (with auto V25 chunking/merge) & `WNGTAIL1:`, TSV/CSV board parser, and mechanic name matcher.
-- `src/features/qr-sync/qr-modals.ts` — Offline QR share modal (`SAVE QR PNG` + JSON AirDrop fallback) and `1024px` `BarcodeDetector` + bundled `jsQR` + photo scanner.
-- `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGASSN1:`/`WNGTAIL1:`, and bundled `jsQR` decoding).
-- `src/features/loto-paste/loto-paste-parser.ts` — Offline carrier/OEM-agnostic AMM & task card parser for CB panels (`P18-2 • B5`), `(C00276)` IDs, pins/switches/tags, and coupled cowls.
-- `src/features/loto-paste/paste-loto-modal.ts` — 3-tap iPadOS-friendly `PASTE LOTO` preview modal with duplicate detection and amber closeout/restore step warnings.
+- `src/features/qr-sync/qr-modals.ts` — Offline QR share modal (`SAVE QR PNG` + JSON AirDrop fallback, including `WNGFMT1:` format sharing) and `1024px` `BarcodeDetector` + bundled `jsQR` + photo scanner.
+- `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGASSN1:`/`WNGTAIL1:`, `WNGFMT1:`, and bundled `jsQR` decoding).
+- `src/features/loto-paste/loto-paste-cb.ts` — OEM & custom `LotoFormatProfile` `C/B` row/header matchers (Boeing, Airbus VU, Embraer ECB, CRJ, and custom column orders).
+- `src/features/loto-paste/loto-paste-parser.ts` — Manufacturer-aware offline AMM & task card parser for `C/B` tables, structured grid coordinates, `(C00276)`/`FIN` IDs, pins/switches/tags, and coupled cowls.
+- `src/features/loto-paste/paste-loto-modal.ts` — 3-tap iPadOS-friendly `PASTE LOTO` preview modal with `FORMAT: AUTO (...)` switcher, `⚙ FORMATS` shortcut, duplicate detection, and amber restore warnings.
 - `src/features/loto-paste/loto-paste.test.ts` — Unit tests for stacked CB panels, wrapped breaker names, `componentId` extraction, `WARNING` stripping, and coupled cowls.
 - `src/features/doc-viewer/viewer-modal.ts` — Self-hosted `pdfjs-dist` multi-page `<canvas>` PDF viewer, zoomable image viewer, and Quick Ref card viewer.
-- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import and `.json` Workspace backup/restore (including `known_tails` ETOPS memory).
+- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import and `.json` Workspace backup/restore (including `known_tails` ETOPS memory and custom `C/B` formats).
+- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of custom `C/B` formats and active OEM mappings.
 - `src/features/weather-radar/radar-controller.ts` — Interactive Leaflet NEXRAD loop (`RE-CENTER`, `PAUSE`/`PLAY`, `maxNativeZoom: 12`, gesture-paused tile loading).
 - `src/features/crew-comms/sfu-audio-helpers.ts` — Opus SDP hardening, ramp mic capture, TURN fetcher, Wake Lock, and keep-alive audio helpers.
 - `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
@@ -125,9 +128,12 @@
 - `src/pages/home/assignment-confirm-modal.ts` — Multi-Aircraft Confirm Sheet with mechanic auto-matching, nose resolution, 6-tab cap guard, and Crew-Synced note deduplication.
 - `src/pages/home/home-page.ts` — Home page tail/3–4 digit 3-tier FAA nose launcher, shift assignment `SCAN` trigger, `b737-divider.png`, and shift Notepad/Photos.
 - `src/pages/aircraft/overview-page.ts` — Aircraft Overview (`ETOPS` toggle, `SET FLEET ▾`, flight grid, 5-button safety grid, Notepad/Photos, and Close Out gate).
-- `src/pages/aircraft/loto-config-modal.ts` — Mechanic-accessible two-tab `LOTO CONFIG` modal (`LOTO ITEMS` + `DISPLAY COMPONENT ID` & fleet-scoped `COWLS / DOORS` cards + QR sync).
+- `src/pages/aircraft/loto-cb-table.ts` — Fleet/OEM-adaptive task-card `C/B` table renderer (`panel_grouped` & `inline_table`, native `NUMBER`/`FIN`/`ID` column gating, instant `✕` delete, and `OPEN`/`VERIFIED` toggle).
+- `src/pages/aircraft/loto-format-editor-modal.ts` — Sub-modals for creating, duplicating, editing, renaming, and previewing custom multi-manufacturer `C/B` display formats.
+- `src/pages/aircraft/loto-formats-tab.ts` — `LOTO CONFIG -> LOTO FORMATS` tab managing per-manufacturer active display formats, OEM presets, custom formats list, and `WNGFMT1:` QR sharing.
+- `src/pages/aircraft/loto-config-modal.ts` — Mechanic-accessible three-tab `LOTO CONFIG` modal (`LOTO ITEMS`, `COWLS / DOORS`, and `LOTO FORMATS` + `WNGLOTO2:`/`WNGFMT1:` QR sync).
 - `src/pages/aircraft/cowls-page.ts` — Fleet-adaptive 1-tap `COWLS / DOORS` page with coupled engine lockouts, `✕` reset, and Verify All Latched.
-- `src/pages/aircraft/loto-page.ts` — `LOTO STATUS` page with 3-tap `PASTE LOTO`, Smart MX voice capture, optional `COMPONENT ID`, instant `✕` delete, and Verify All Restored.
+- `src/pages/aircraft/loto-page.ts` — `LOTO STATUS` page with OEM task-card `C/B` display, enlarged `C/B`/`LOTO` sections, 3-tap `PASTE LOTO`, Smart MX voice capture, and Verify All Restored.
 - `src/pages/aircraft/tasks-quickref-pages.ts` — `TASKS` template loader (with `↩ UNDO` snapshot) and strictly fleet-matched `QUICK REF` document browser.
 - `src/pages/library/doc-editor-modal.ts` — Local PDF/Image/Quick Ref Card editor modal and shared fleet/ATA selectors.
 - `src/pages/library/doc-task-modals.ts` — Local PDF/Image/Card editor modal and 3-step (`LOTO | COWLS / DOORS | NOTE`) Personal Task Builder modal with `PASTE LOTO`.
@@ -145,7 +151,7 @@
 - `src/pages/admin/admin-tabs.ts` — Owner Admin sub-tabs for Flight API Quota/Settings, Costs & Reimbursement Ledger, and 1-tap Crew QR Rotation.
 - `src/pages/admin/admin-page.ts` — 3FA-gated `OWNER ADMIN PANEL` shell and Feedback Inbox manager.
 - `src/app/router-shell.ts` — SPA router (`#board-qr` pre-unlock bypass), Left Rail dual UTC/station clock & 3-letter station badge, A/C safety/unread dots, and PWA Back-button exit lock.
-- `src/app/main.ts` — PWA entrypoint bootstrapping offline stores, mounting all 14 pages, and wiring polite Service Worker updates.
+- `src/app/main.ts` — PWA entrypoint bootstrapping offline stores, mounting core pages, lazy-loading secondary routes/modals (precached via Workbox SW), and wiring polite Service Worker updates.
 
 ---
 

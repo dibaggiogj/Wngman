@@ -422,4 +422,8 @@ export function mountAdminPage(container: HTMLElement): void {
       renderAdminView();
     }
   });
+
+  if (!container.classList.contains("hidden")) {
+    renderAdminView();
+  }
 }

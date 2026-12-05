@@ -20,7 +20,6 @@ import { initTasksStore } from "@entities/tasks/store";
 import { initWeatherStore } from "@entities/weather/store";
 import { initCrewCommsFeature } from "@features/crew-comms/comms-client";
 import { initDeviceGuidesFeature } from "@features/device-guides/device-guides";
-import { mountAdminPage } from "@pages/admin/admin-page";
 import { mountCowlsPage } from "@pages/aircraft/cowls-page";
 import { mountLotoPage } from "@pages/aircraft/loto-page";
 import { mountOverviewPage } from "@pages/aircraft/overview-page";
@@ -30,14 +29,12 @@ import {
 } from "@pages/aircraft/tasks-quickref-pages";
 import { mountCommsPage } from "@pages/comms/comms-page";
 import { mountLobbiesPage } from "@pages/comms/lobbies-page";
-import { mountFeedbackPage } from "@pages/feedback/feedback-page";
 import { mountHomePage } from "@pages/home/home-page";
-import { mountBoardQrPage } from "@pages/board-qr/board-qr-page";
 import { mountLibraryPage } from "@pages/library/library-page";
 import { mountProfilePage } from "@pages/profile/profile-page";
 import { mountWeatherPage } from "@pages/weather/weather-page";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
-import { emitAppEvent } from "@shared/lib/events";
+import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { initResponsivePlaceholders } from "@shared/ui/responsive-placeholder";
 
 function mountIfPresent(
@@ -154,10 +151,66 @@ export async function bootstrapWngmanApp(): Promise<void> {
   mountIfPresent("page-lobbies", mountLobbiesPage);
   mountIfPresent("page-comms", mountCommsPage);
   mountIfPresent("page-library", mountLibraryPage);
-  mountIfPresent("page-board-qr", mountBoardQrPage);
   mountIfPresent("page-profile", mountProfilePage);
-  mountIfPresent("page-feedback", mountFeedbackPage);
-  mountIfPresent("page-admin", mountAdminPage);
+
+  let boardQrMountPromise: Promise<void> | null = null;
+  let feedbackMountPromise: Promise<void> | null = null;
+  let adminMountPromise: Promise<void> | null = null;
+
+  const ensureBoardQrMounted = (): Promise<void> => {
+    if (!boardQrMountPromise) {
+      boardQrMountPromise = import("@pages/board-qr/board-qr-page")
+        .then(({ mountBoardQrPage }) => {
+          mountIfPresent("page-board-qr", mountBoardQrPage);
+        })
+        .catch(() => {
+          boardQrMountPromise = null;
+          recordDiagnosticError("LAZY", "BOARD_QR_CHUNK_ERR");
+        });
+    }
+    return boardQrMountPromise;
+  };
+
+  const ensureFeedbackMounted = (): Promise<void> => {
+    if (!feedbackMountPromise) {
+      feedbackMountPromise = import("@pages/feedback/feedback-page")
+        .then(({ mountFeedbackPage }) => {
+          mountIfPresent("page-feedback", mountFeedbackPage);
+        })
+        .catch(() => {
+          feedbackMountPromise = null;
+          recordDiagnosticError("LAZY", "FEEDBACK_CHUNK_ERR");
+        });
+    }
+    return feedbackMountPromise;
+  };
+
+  const ensureAdminMounted = (): Promise<void> => {
+    if (!adminMountPromise) {
+      adminMountPromise = import("@pages/admin/admin-page")
+        .then(({ mountAdminPage }) => {
+          mountIfPresent("page-admin", mountAdminPage);
+        })
+        .catch(() => {
+          adminMountPromise = null;
+          recordDiagnosticError("LAZY", "ADMIN_CHUNK_ERR");
+        });
+    }
+    return adminMountPromise;
+  };
+
+  onAppEvent("navigate", ({ page }) => {
+    if (page === "board-qr") void ensureBoardQrMounted();
+    else if (page === "feedback") void ensureFeedbackMounted();
+    else if (page === "admin") void ensureAdminMounted();
+  });
+
+  if (
+    typeof window !== "undefined" &&
+    window.location.hash.trim().toLowerCase() === "#board-qr"
+  ) {
+    await ensureBoardQrMounted();
+  }
 
   initRouterAndShell();
   initCrewCommsFeature();

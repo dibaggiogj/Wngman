@@ -18,12 +18,8 @@ import {
   getHomeStation3,
   getProfile
 } from "@entities/profile/store";
-import {
-  decodeAssignmentQrText,
-  type AssignmentRow
-} from "@features/qr-sync/assignment-qr";
+import type { AssignmentRow } from "@features/qr-sync/assignment-qr";
 import { openQrScannerModal } from "@features/qr-sync/qr-modals";
-import { openAssignmentConfirmModal } from "@pages/home/assignment-confirm-modal";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
@@ -67,6 +63,11 @@ function openHomeAssignmentScanner(): void {
   openQrScannerModal({
     title: "SCAN SHIFT ASSIGNMENT QR",
     rawHandler: async (rawText, controls) => {
+      const [{ decodeAssignmentQrText }, { openAssignmentConfirmModal }] =
+        await Promise.all([
+          import("@features/qr-sync/assignment-qr"),
+          import("@pages/home/assignment-confirm-modal")
+        ]);
       const decoded = decodeAssignmentQrText(rawText);
       if (!decoded.ok) {
         if (decoded.redirectToast) {

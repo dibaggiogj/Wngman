@@ -7,7 +7,7 @@ import {
 import { getProfile } from "@entities/profile/store";
 import { pickLocalFile } from "@features/backup-io/backup-io";
 import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
-import { formatByteSize } from "@features/doc-viewer/viewer-modal";
+import { formatByteSize } from "@shared/lib/format";
 import { ATA_CHAPTERS, LIMITS } from "@shared/config/constants";
 import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
