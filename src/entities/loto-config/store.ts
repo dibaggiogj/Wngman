@@ -28,6 +28,7 @@ export interface LotoCustomFieldDef {
 
 export interface LotoConfigRecord {
   readonly id: "singleton";
+  readonly displayComponentId: boolean;
   readonly lotoTypes: readonly LotoActionTypeDef[];
   readonly customFields: readonly LotoCustomFieldDef[];
   readonly doorDefinitions: readonly DoorCardDefinition[];
@@ -56,6 +57,7 @@ export const DEFAULT_LOTO_TYPES: readonly LotoActionTypeDef[] = [
 function createDefaultLotoConfig(): LotoConfigRecord {
   return {
     id: "singleton",
+    displayComponentId: false,
     lotoTypes: [...DEFAULT_LOTO_TYPES],
     customFields: [],
     doorDefinitions: [...DEFAULT_DOOR_DEFINITIONS],
@@ -74,6 +76,7 @@ export async function initLotoConfigStore(): Promise<LotoConfigRecord> {
   if (stored) {
     cachedConfig = {
       id: "singleton",
+      displayComponentId: Boolean(stored.displayComponentId),
       lotoTypes:
         Array.isArray(stored.lotoTypes) && stored.lotoTypes.length > 0
           ? stored.lotoTypes
@@ -205,9 +208,19 @@ export async function removeDoorDefinition(doorId: string): Promise<void> {
   });
 }
 
+export async function setDisplayComponentId(
+  enabled: boolean
+): Promise<LotoConfigRecord> {
+  return persistConfig({
+    ...cachedConfig,
+    displayComponentId: Boolean(enabled)
+  });
+}
+
 export async function resetLotoItemsConfigToDefault(): Promise<LotoConfigRecord> {
   return persistConfig({
     ...cachedConfig,
+    displayComponentId: false,
     lotoTypes: [...DEFAULT_LOTO_TYPES],
     customFields: []
   });
@@ -277,6 +290,10 @@ export async function mergeImportedLotoConfig(
 
   return persistConfig({
     ...cachedConfig,
+    displayComponentId:
+      incoming.displayComponentId !== undefined
+        ? Boolean(incoming.displayComponentId)
+        : cachedConfig.displayComponentId,
     lotoTypes: mergedTypes,
     customFields: mergedFields,
     doorDefinitions: mergedDoors

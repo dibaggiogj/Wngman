@@ -15,6 +15,7 @@ export interface TaskLotoStep {
   readonly type: string;
   readonly location: string;
   readonly description: string;
+  readonly componentId?: string;
   readonly custom: Readonly<Record<string, string>>;
 }
 
@@ -67,6 +68,7 @@ function sanitizeTaskRecord(
   for (const s of input.lotoSteps ?? []) {
     const loc = String(s?.location ?? "").trim().toUpperCase().slice(0, 32);
     const desc = String(s?.description ?? "").trim().toUpperCase().slice(0, 80);
+    const compId = String(s?.componentId ?? "").trim().toUpperCase().slice(0, 24);
     if (!loc && !desc) continue;
     const customMap: Record<string, string> = {};
     if (s?.custom && typeof s.custom === "object") {
@@ -80,6 +82,7 @@ function sanitizeTaskRecord(
       type: String(s?.type || "cb"),
       location: loc || "GENERAL",
       description: desc || loc,
+      ...(compId ? { componentId: compId } : {}),
       custom: customMap
     });
   }

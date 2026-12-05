@@ -120,6 +120,7 @@ export function buildLotoItemRecord(
     readonly type: string;
     readonly location: string;
     readonly description: string;
+    readonly componentId?: string;
     readonly custom?: Readonly<Record<string, string>>;
   },
   actor: string,
@@ -127,6 +128,7 @@ export function buildLotoItemRecord(
 ): AircraftLotoItem | null {
   const loc = input.location.trim().toUpperCase().slice(0, 32);
   const desc = input.description.trim().toUpperCase().slice(0, 80);
+  const compId = (input.componentId ?? "").trim().toUpperCase().slice(0, 24);
   if (!loc && !desc) return null;
   const customClean: Record<string, string> = {};
   for (const [k, v] of Object.entries(input.custom ?? {})) {
@@ -138,6 +140,7 @@ export function buildLotoItemRecord(
     type: input.type || "cb",
     location: loc || "GENERAL",
     description: desc || loc,
+    ...(compId ? { componentId: compId } : {}),
     custom: customClean,
     done: false,
     pulledBy: actor,
@@ -158,6 +161,7 @@ export function buildTaskAppliedTab(
     type: s.type,
     location: s.location,
     description: s.description,
+    ...(s.componentId ? { componentId: s.componentId } : {}),
     custom: { ...s.custom },
     done: false,
     pulledBy: actor,

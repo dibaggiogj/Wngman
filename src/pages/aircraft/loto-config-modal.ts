@@ -9,6 +9,7 @@ import {
   removeLotoType,
   resetDoorDefinitionsToDefault,
   resetLotoItemsConfigToDefault,
+  setDisplayComponentId,
   type LotoCategory
 } from "@entities/loto-config/store";
 import { getProfile } from "@entities/profile/store";
@@ -96,6 +97,19 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
       const renderItemsTab = (): void => {
         const cfg = getLotoConfig();
+
+        const compToggleRow = document.createElement("label");
+        compToggleRow.className = "loto-toggle-check-row";
+        const compCheck = document.createElement("input");
+        compCheck.type = "checkbox";
+        compCheck.id = "chk-loto-display-comp-id";
+        compCheck.checked = cfg.displayComponentId;
+        compCheck.addEventListener("change", () => {
+          void setDisplayComponentId(compCheck.checked).then(renderContent);
+        });
+        const compCopy = document.createElement("span");
+        compCopy.textContent = "DISPLAY COMPONENT ID (E.G., C00276)";
+        compToggleRow.append(compCheck, compCopy);
 
         const typesCard = document.createElement("div");
         typesCard.className = "card";
@@ -257,7 +271,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
           })();
         });
 
-        contentWrap.append(typesCard, fieldsCard, resetBtn);
+        contentWrap.append(compToggleRow, typesCard, fieldsCard, resetBtn);
       };
 
       const renderDoorsTab = (): void => {

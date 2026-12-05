@@ -6,6 +6,7 @@ import {
   getResolvedAircraftCowlCards
 } from "@entities/aircraft/model";
 import {
+  addAircraftNote,
   addAircraftPhoto,
   applyTaskTemplateToAircraft,
   closeOutAircraftTab,
@@ -13,12 +14,14 @@ import {
   initAircraftStore,
   openOrFocusAircraftTab,
   readAircraftPhotoBlob,
+  registerAircraftSyncHooks,
   resetAircraftCowlDoorCard,
   tapAircraftCowlDoorCard,
   toggleAircraftEtops,
   undoLastAircraftTask,
   verifyAllAircraftCowlsDoors,
-  verifyAllAircraftLoto
+  verifyAllAircraftLoto,
+  type AircraftSyncedSnapshot
 } from "@entities/aircraft/store";
 import {
   getLibraryDocsFiltered,
@@ -28,12 +31,17 @@ import {
 } from "@entities/docs/store";
 import {
   initKnownTailsStore,
+  saveKnownTailPreferences,
   searchTailsByNosePrefix,
   seedCommercialPackForTests
 } from "@entities/known-tails/store";
 import {
   addCustomDoorDefinition,
-  initLotoConfigStore
+  getLotoConfig,
+  initLotoConfigStore,
+  mergeImportedLotoConfig,
+  resetLotoItemsConfigToDefault,
+  setDisplayComponentId
 } from "@entities/loto-config/store";
 import {
   addWorkHistoryEntry,
@@ -303,5 +311,129 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     expect(quickRef800).toHaveLength(1);
     expect(quickRef800[0]?.title).toBe("737-800 TIRE PRESSURES");
     expect(getQuickRefDocsForFleet("A320")).toHaveLength(0);
+  });
+
+  it("enforces 3-tier FAA Carrier Filtering (known_tails + Carrier -> LEASED / TRUST -> SHOW ALL CARRIERS)", async () => {
+    seedCommercialPackForTests({
+      N963WN: {
+        mfr: "BOEING",
+        model: "737-7H4",
+        fleet: "737-700",
+        cat: "COMMERCIAL",
+        reg: "WN"
+      },
+      N963TR: {
+        mfr: "BOEING",
+        model: "737-800",
+        fleet: "737-800",
+        cat: "COMMERCIAL",
+        reg: "TRUST"
+      },
+      N963AN: {
+        mfr: "BOEING",
+        model: "737-823",
+        fleet: "737-800",
+        cat: "COMMERCIAL",
+        reg: "AA"
+      },
+      N963DL: {
+        mfr: "BOEING",
+        model: "737-932",
+        fleet: "737-900",
+        cat: "COMMERCIAL",
+        reg: "DL"
+      }
+    });
+
+    // Save N963DL locally in known_tails -> must promote to Tier 1 even when filtering for WN!
+    await saveKnownTailPreferences("N963DL", { etops: true });
+
+    let hiddenCount = 0;
+    const filtered = await searchTailsByNosePrefix(
+      "963",
+      ["737-700", "737-800"],
+      false,
+      {
+        carrierFilter: ["WN"],
+        showAllCarriers: false,
+        onHiddenCarrierCount: (cnt) => {
+          hiddenCount = cnt;
+        }
+      }
+    );
+
+    expect(hiddenCount).toBe(1); // N963AN (AA) is hidden in Tier 3
+    expect(filtered.map((m) => [m.tail, m.tier, Boolean(m.isLeasedTrust)])).toEqual([
+      ["N963WN", 1, false],
+      ["N963DL", 1, false],
+      ["N963TR", 2, true]
+    ]);
+
+    // Toggling SHOW ALL CARRIERS reveals Tier 3 matches immediately
+    const allShown = await searchTailsByNosePrefix(
+      "963",
+      ["737-700", "737-800"],
+      false,
+      {
+        carrierFilter: ["WN"],
+        showAllCarriers: true
+      }
+    );
+    expect(allShown.map((m) => m.tail)).toEqual([
+      "N963WN",
+      "N963DL",
+      "N963TR",
+      "N963AN"
+    ]);
+  });
+
+  it("persists DISPLAY COMPONENT ID, preserves hidden componentId metadata, and broadcasts Crew Sync on merged notes", async () => {
+    expect(getLotoConfig().displayComponentId).toBe(false);
+    await setDisplayComponentId(true);
+    expect(getLotoConfig().displayComponentId).toBe(true);
+
+    await resetLotoItemsConfigToDefault();
+    expect(getLotoConfig().displayComponentId).toBe(false);
+
+    await mergeImportedLotoConfig({ displayComponentId: true });
+    expect(getLotoConfig().displayComponentId).toBe(true);
+    await setDisplayComponentId(false);
+
+    // Even with displayComponentId === false, componentId metadata survives Task save + apply!
+    const tpl = await saveTaskTemplate({
+      title: "THRUST REVERSER ISOLATION",
+      ataChapter: "78 EXHAUST / T/R",
+      allFleets: false,
+      effectivity: ["737-800"],
+      lotoSteps: [
+        {
+          id: "l1",
+          type: "cb",
+          location: "P18-2 • B5",
+          description: "ENGINE 1 THRUST REVERSER CONT",
+          componentId: "C00276",
+          custom: {}
+        }
+      ],
+      cowlSteps: [],
+      noteSteps: []
+    });
+    expect(tpl?.lotoSteps[0]?.componentId).toBe("C00276");
+
+    const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
+    const acId = opened.aircraft!.id;
+    await applyTaskTemplateToAircraft(acId, tpl!);
+    expect(getAircraftById(acId)?.loto[0]?.componentId).toBe("C00276");
+
+    // Verify addAircraftNote triggers live Crew Sync hook for merged assignment notes
+    const syncedSnapshots: AircraftSyncedSnapshot[] = [];
+    registerAircraftSyncHooks({
+      onAircraftMutated: (snap) => {
+        syncedSnapshots.push(snap);
+      }
+    });
+    await addAircraftNote(acId, "CHECK: SC");
+    expect(syncedSnapshots.length).toBeGreaterThanOrEqual(1);
+    expect(syncedSnapshots[syncedSnapshots.length - 1]?.notes[0]?.text).toBe("CHECK: SC");
   });
 });

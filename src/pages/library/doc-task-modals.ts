@@ -12,6 +12,7 @@ import {
   type TaskNoteStep,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import { openPasteLotoModal } from "@features/loto-paste/paste-loto-modal";
 import {
   buildAtaSelect,
   openDocumentEditorModal,
@@ -115,12 +116,85 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
         stepBody.innerHTML = "";
 
         if (activeStepTab === "loto") {
+          const cfg = getLotoConfig();
+          const pasteToolbar = document.createElement("div");
+          pasteToolbar.className = "card-head-row";
+          const pasteHint = document.createElement("span");
+          pasteHint.className = "muted";
+          pasteHint.style.fontSize = "0.72rem";
+          pasteHint.style.fontWeight = "800";
+          pasteHint.textContent = "ADD MANUALLY OR PASTE FROM AMM / TASK CARD:";
+
+          const pasteTaskLotoBtn = document.createElement("button");
+          pasteTaskLotoBtn.type = "button";
+          pasteTaskLotoBtn.className = "btn-primary btn-xs";
+          pasteTaskLotoBtn.id = "btn-task-builder-paste-loto";
+          pasteTaskLotoBtn.textContent = "PASTE LOTO";
+          pasteTaskLotoBtn.addEventListener("click", () => {
+            const previewFleet = allFleets
+              ? "737-800"
+              : (sortFleetCodes(selectedFleets)[0] ?? "737-800");
+            openPasteLotoModal({
+              mode: "task_builder",
+              fleet: previewFleet,
+              existingLoto: lotoSteps,
+              onConfirm: ({ lotoItems, cowlItems, noteItems }) => {
+                for (const item of lotoItems) {
+                  lotoSteps = [
+                    ...lotoSteps,
+                    {
+                      id: makeId("tloto"),
+                      type: item.type,
+                      location: item.location,
+                      description: item.description,
+                      ...(item.componentId ? { componentId: item.componentId } : {}),
+                      custom: {}
+                    }
+                  ];
+                }
+                for (const c of cowlItems) {
+                  if (c.cowlRole === "fan_core" && c.engineIndex) {
+                    const peerFanId = `eng_${c.engineIndex}_fan`;
+                    cowlSteps = cowlSteps.filter((ex) => ex.cardId !== peerFanId);
+                  }
+                  if (c.cowlRole === "fan" && c.engineIndex) {
+                    const peerCoreId = `eng_${c.engineIndex}_core`;
+                    if (cowlSteps.some((ex) => ex.cardId === peerCoreId)) continue;
+                  }
+                  if (!cowlSteps.some((ex) => ex.cardId === c.cardId)) {
+                    cowlSteps = [
+                      ...cowlSteps,
+                      { id: makeId("tcowl"), cardId: c.cardId, label: c.label }
+                    ];
+                  }
+                }
+                for (const noteText of noteItems) {
+                  if (!noteSteps.some((n) => n.text === noteText)) {
+                    noteSteps = [...noteSteps, { id: makeId("tnote"), text: noteText }];
+                  }
+                }
+                renderStepPanel();
+              }
+            });
+          });
+          pasteToolbar.append(pasteHint, pasteTaskLotoBtn);
+          stepBody.appendChild(pasteToolbar);
+
           for (const step of lotoSteps) {
             const row = document.createElement("div");
             row.className = "doc-item-row";
             const info = document.createElement("div");
-            info.textContent = `${getLotoTypeById(step.type).label}: ${step.location} — ${step.description}`;
-            info.style.fontWeight = "800";
+            info.className = "doc-item-title-line";
+            const txtSpan = document.createElement("span");
+            txtSpan.textContent = `${getLotoTypeById(step.type).label}: ${step.location} — ${step.description}`;
+            txtSpan.style.fontWeight = "800";
+            info.appendChild(txtSpan);
+            if (cfg.displayComponentId && step.componentId) {
+              const compPill = document.createElement("span");
+              compPill.className = "pill pill-amber";
+              compPill.textContent = step.componentId;
+              info.appendChild(compPill);
+            }
             const rmBtn = document.createElement("button");
             rmBtn.type = "button";
             rmBtn.className = "btn-danger-sm";
@@ -134,7 +208,7 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
           }
 
           const typeSel = document.createElement("select");
-          for (const t of getLotoConfig().lotoTypes) {
+          for (const t of cfg.lotoTypes) {
             const opt = document.createElement("option");
             opt.value = t.id;
             opt.textContent = t.label;
@@ -149,6 +223,12 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
           descIn.type = "text";
           descIn.placeholder = "DESCRIPTION (E.G., GEN 1 CTRL)...";
           descIn.maxLength = 80;
+
+          const compIn = document.createElement("input");
+          compIn.type = "text";
+          compIn.placeholder = "COMPONENT ID (OPTIONAL, E.G., C00276)...";
+          compIn.maxLength = 24;
+          compIn.className = cfg.displayComponentId ? "" : "hidden";
 
           const customHost = document.createElement("div");
           customHost.className = "loto-custom-fields-wrap";
@@ -182,6 +262,9 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
             for (const [k, inp] of customRefs.entries()) {
               if (inp.value.trim()) customObj[k] = inp.value.trim().toUpperCase();
             }
+            const cleanComp = cfg.displayComponentId
+              ? compIn.value.trim().toUpperCase()
+              : "";
             lotoSteps = [
               ...lotoSteps,
               {
@@ -189,14 +272,16 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
                 type: typeSel.value,
                 location: locIn.value.trim().toUpperCase() || "GENERAL",
                 description: (descIn.value.trim() || locIn.value.trim()).toUpperCase(),
+                ...(cleanComp ? { componentId: cleanComp } : {}),
                 custom: customObj
               }
             ];
             locIn.value = "";
             descIn.value = "";
+            compIn.value = "";
             renderStepPanel();
           });
-          stepBody.append(typeSel, locIn, descIn, customHost, addBtn);
+          stepBody.append(typeSel, locIn, descIn, compIn, customHost, addBtn);
           return;
         }
 

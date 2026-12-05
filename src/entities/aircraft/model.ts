@@ -17,6 +17,7 @@ export interface AircraftLotoItem {
   readonly type: string;
   readonly location: string;
   readonly description: string;
+  readonly componentId?: string;
   readonly custom: Readonly<Record<string, string>>;
   readonly done: boolean;
   readonly pulledBy: string;
