@@ -1,3 +1,5 @@
+import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
+import { getLotoTypeById } from "@entities/loto-config/store";
 import { ATA_CHAPTERS, IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
@@ -16,6 +18,10 @@ export interface TaskLotoStep {
   readonly location: string;
   readonly description: string;
   readonly componentId?: string;
+  readonly panel?: string;
+  readonly gridRow?: string;
+  readonly gridCol?: string;
+  readonly gridLoc?: string;
   readonly custom: Readonly<Record<string, string>>;
 }
 
@@ -66,10 +72,24 @@ function sanitizeTaskRecord(
 
   const lotoSteps: TaskLotoStep[] = [];
   for (const s of input.lotoSteps ?? []) {
-    const loc = String(s?.location ?? "").trim().toUpperCase().slice(0, 32);
+    const rawLoc = String(s?.location ?? "").trim().toUpperCase().slice(0, 32);
     const desc = String(s?.description ?? "").trim().toUpperCase().slice(0, 80);
     const compId = String(s?.componentId ?? "").trim().toUpperCase().slice(0, 24);
-    if (!loc && !desc) continue;
+    if (!rawLoc && !desc && !s?.panel && !s?.gridLoc) continue;
+
+    const typeId = String(s?.type || "cb");
+    const isCb = getLotoTypeById(typeId).category === "cb";
+    const cbCoords = isCb
+      ? resolveStructuredCbFields({
+          location: rawLoc,
+          panel: s?.panel,
+          gridRow: s?.gridRow,
+          gridCol: s?.gridCol,
+          gridLoc: s?.gridLoc
+        })
+      : null;
+    const loc = (cbCoords ? cbCoords.canonicalLocation : rawLoc).slice(0, 32) || "GENERAL";
+
     const customMap: Record<string, string> = {};
     if (s?.custom && typeof s.custom === "object") {
       for (const [k, v] of Object.entries(s.custom)) {
@@ -79,10 +99,14 @@ function sanitizeTaskRecord(
     }
     lotoSteps.push({
       id: s?.id || makeId("tloto"),
-      type: String(s?.type || "cb"),
-      location: loc || "GENERAL",
+      type: typeId,
+      location: loc,
       description: desc || loc,
       ...(compId ? { componentId: compId } : {}),
+      ...(cbCoords?.panel ? { panel: cbCoords.panel } : {}),
+      ...(cbCoords?.gridRow ? { gridRow: cbCoords.gridRow } : {}),
+      ...(cbCoords?.gridCol ? { gridCol: cbCoords.gridCol } : {}),
+      ...(cbCoords?.gridLoc ? { gridLoc: cbCoords.gridLoc } : {}),
       custom: customMap
     });
   }

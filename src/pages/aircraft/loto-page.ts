@@ -15,10 +15,9 @@ import {
   getLotoTypeById
 } from "@entities/loto-config/store";
 import { getHomeStation3 } from "@entities/profile/store";
-import { openPasteLotoModal } from "@features/loto-paste/paste-loto-modal";
 import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
-import { openLotoConfigModal } from "@pages/aircraft/loto-config-modal";
+import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -121,25 +120,36 @@ export function mountLotoPage(container: HTMLElement): void {
   pasteBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();
     if (!ac) return;
-    openPasteLotoModal({
-      mode: "loto_status",
-      fleet: ac.fleet,
-      existingLoto: ac.loto,
-      onConfirm: async ({ lotoItems }) => {
-        let added = 0;
-        for (const item of lotoItems) {
-          const res = await addAircraftLotoItem(ac.id, {
-            type: item.type,
-            location: item.location,
-            description: item.description,
-            componentId: item.componentId
-          });
-          if (res) added += 1;
+    void import("@features/loto-paste/paste-loto-modal").then(({ openPasteLotoModal }) => {
+      openPasteLotoModal({
+        mode: "loto_status",
+        fleet: ac.fleet,
+        existingLoto: ac.loto,
+        onOpenFormatsConfig: () => {
+          void import("@pages/aircraft/loto-config-modal").then(
+            ({ openLotoConfigModal }) => openLotoConfigModal("formats")
+          );
+        },
+        onConfirm: async ({ lotoItems }) => {
+          let added = 0;
+          for (const item of lotoItems) {
+            const res = await addAircraftLotoItem(ac.id, {
+              type: item.type,
+              location: item.location,
+              description: item.description,
+              componentId: item.componentId,
+              panel: item.panel,
+              gridRow: item.gridRow,
+              gridCol: item.gridCol,
+              gridLoc: item.gridLoc
+            });
+            if (res) added += 1;
+          }
+          if (added > 0) {
+            showToast(`PASTED ${added} LOTO ITEM(S)`, "success");
+          }
         }
-        if (added > 0) {
-          showToast(`PASTED ${added} LOTO ITEM(S)`, "success");
-        }
-      }
+      });
     });
   });
 
@@ -147,7 +157,11 @@ export function mountLotoPage(container: HTMLElement): void {
   cfgBtn.type = "button";
   cfgBtn.className = "btn-secondary";
   cfgBtn.textContent = "⚙ CONFIG";
-  cfgBtn.addEventListener("click", () => openLotoConfigModal("items"));
+  cfgBtn.addEventListener("click", () => {
+    void import("@pages/aircraft/loto-config-modal").then(({ openLotoConfigModal }) =>
+      openLotoConfigModal("items")
+    );
+  });
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -400,18 +414,12 @@ export function mountLotoPage(container: HTMLElement): void {
       listsHost.appendChild(empty);
     } else {
       if (cbItems.length > 0) {
-        const cbHead = document.createElement("div");
-        cbHead.className = "loto-group-title";
-        cbHead.textContent = "CIRCUIT BREAKERS";
-        listsHost.appendChild(cbHead);
-        for (const item of cbItems) {
-          listsHost.appendChild(buildLotoRowElement(ac.id, item, tz));
-        }
+        listsHost.appendChild(renderTaskCardCbSection(ac, cbItems, tz));
       }
       if (devItems.length > 0) {
         const devHead = document.createElement("div");
-        devHead.className = "loto-group-title";
-        devHead.textContent = "LOCKOUT / TAGOUT DEVICES";
+        devHead.className = "loto-group-title loto-group-title-lg";
+        devHead.textContent = `LOTO (${devItems.length})`;
         listsHost.appendChild(devHead);
         for (const item of devItems) {
           listsHost.appendChild(buildLotoRowElement(ac.id, item, tz));

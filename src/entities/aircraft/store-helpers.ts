@@ -11,7 +11,8 @@ import {
   type ChecklistNoteItem,
   type LocalPhotoMeta
 } from "@entities/home-workspace/store";
-import { getLotoConfig } from "@entities/loto-config/store";
+import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
+import { getLotoConfig, getLotoTypeById } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
@@ -121,15 +122,33 @@ export function buildLotoItemRecord(
     readonly location: string;
     readonly description: string;
     readonly componentId?: string;
+    readonly panel?: string;
+    readonly gridRow?: string;
+    readonly gridCol?: string;
+    readonly gridLoc?: string;
     readonly custom?: Readonly<Record<string, string>>;
   },
   actor: string,
   now: number
 ): AircraftLotoItem | null {
-  const loc = input.location.trim().toUpperCase().slice(0, 32);
+  const rawLoc = input.location.trim().toUpperCase().slice(0, 32);
   const desc = input.description.trim().toUpperCase().slice(0, 80);
   const compId = (input.componentId ?? "").trim().toUpperCase().slice(0, 24);
-  if (!loc && !desc) return null;
+  if (!rawLoc && !desc && !input.panel && !input.gridLoc) return null;
+
+  const typeId = input.type || "cb";
+  const isCb = getLotoTypeById(typeId).category === "cb";
+  const cbCoords = isCb
+    ? resolveStructuredCbFields({
+        location: rawLoc,
+        panel: input.panel,
+        gridRow: input.gridRow,
+        gridCol: input.gridCol,
+        gridLoc: input.gridLoc
+      })
+    : null;
+  const loc = (cbCoords ? cbCoords.canonicalLocation : rawLoc).slice(0, 32) || "GENERAL";
+
   const customClean: Record<string, string> = {};
   for (const [k, v] of Object.entries(input.custom ?? {})) {
     const val = String(v ?? "").trim().toUpperCase().slice(0, 48);
@@ -137,10 +156,14 @@ export function buildLotoItemRecord(
   }
   return {
     id: makeId("loto"),
-    type: input.type || "cb",
-    location: loc || "GENERAL",
+    type: typeId,
+    location: loc,
     description: desc || loc,
     ...(compId ? { componentId: compId } : {}),
+    ...(cbCoords?.panel ? { panel: cbCoords.panel } : {}),
+    ...(cbCoords?.gridRow ? { gridRow: cbCoords.gridRow } : {}),
+    ...(cbCoords?.gridCol ? { gridCol: cbCoords.gridCol } : {}),
+    ...(cbCoords?.gridLoc ? { gridLoc: cbCoords.gridLoc } : {}),
     custom: customClean,
     done: false,
     pulledBy: actor,
@@ -162,6 +185,10 @@ export function buildTaskAppliedTab(
     location: s.location,
     description: s.description,
     ...(s.componentId ? { componentId: s.componentId } : {}),
+    ...(s.panel ? { panel: s.panel } : {}),
+    ...(s.gridRow ? { gridRow: s.gridRow } : {}),
+    ...(s.gridCol ? { gridCol: s.gridCol } : {}),
+    ...(s.gridLoc ? { gridLoc: s.gridLoc } : {}),
     custom: { ...s.custom },
     done: false,
     pulledBy: actor,

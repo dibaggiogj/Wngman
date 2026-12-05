@@ -231,6 +231,10 @@ export async function addAircraftLotoItem(
     readonly location: string;
     readonly description: string;
     readonly componentId?: string;
+    readonly panel?: string;
+    readonly gridRow?: string;
+    readonly gridCol?: string;
+    readonly gridLoc?: string;
     readonly custom?: Readonly<Record<string, string>>;
   }
 ): Promise<AircraftLotoItem | null> {

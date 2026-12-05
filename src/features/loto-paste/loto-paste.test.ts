@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   addCustomDoorDefinition,
   initLotoConfigStore,
-  resetAllLotoConfigToDefault
+  resetAllLotoConfigToDefault,
+  saveCustomLotoFormat
 } from "@entities/loto-config/store";
 import {
   normalizeLotoDuplicateKey,
@@ -20,7 +21,7 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
     await resetAllLotoConfigToDefault();
   });
 
-  it("parses stacked Boeing/Airbus CB panels, wrapped breaker names, and (C00276) componentId metadata", () => {
+  it("parses stacked Boeing/Airbus CB panels, wrapped breaker names, structured coordinates, and (C00276) componentId metadata", () => {
     const sampleCard = `
       WARNING: MAKE SURE HYDRAULIC PRESSURE IS REMOVED BEFORE WORK.
                HIGH PRESSURE FLUID CAN CAUSE SERIOUS INJURY.
@@ -41,6 +42,7 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
 
     const res = parseSmartLotoPaste(sampleCard, { mode: "loto_status", fleet: "737-800" });
     expect(res.hasRestoreWarning).toBe(false);
+    expect(res.matchedFormatName).toBe("BOEING DEFAULT");
 
     const cbs = res.lotoItems.filter((i) => i.category === "cb");
     expect(cbs).toEqual([
@@ -48,6 +50,10 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
         type: "cb",
         category: "cb",
         location: "P18-2 • B5",
+        panel: "P18-2",
+        gridRow: "B",
+        gridCol: "5",
+        gridLoc: "B5",
         description: "ENGINE 1 THRUST REVERSER CONT",
         componentId: "C00276"
       },
@@ -55,6 +61,10 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
         type: "cb",
         category: "cb",
         location: "P6-2 • A7",
+        panel: "P6-2",
+        gridRow: "A",
+        gridCol: "7",
+        gridLoc: "A7",
         description: "ENG 1 FIRE EXT BOTTLE SQUIB",
         componentId: "C01044"
       },
@@ -62,18 +72,25 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
         type: "cb",
         category: "cb",
         location: "P6-4 • A14",
+        panel: "P6-4",
+        gridRow: "A",
+        gridCol: "14",
+        gridLoc: "A14",
         description: "HYD ENG 1 ELEC PUMP CONT"
       },
       {
         type: "cb",
         category: "cb",
         location: "49VU • D04",
+        panel: "49VU",
+        gridRow: "D",
+        gridCol: "04",
+        gridLoc: "D04",
         description: "FWC 1 SPLY",
         componentId: "3WW"
       }
     ]);
 
-    // Also extracts the STD-858 DO NOT OPERATE tag reminder from step (1)
     const devices = res.lotoItems.filter((i) => i.category === "device");
     expect(devices).toContainEqual({
       type: "collar",
@@ -81,6 +98,105 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
       location: "CB PANEL",
       description: "DO NOT OPERATE TAG (STD-858)"
     });
+  });
+
+  it("parses Airbus inline 4-column VU tables, Embraer ID/ECB tables, and custom multi-manufacturer formats in AUTO mode", async () => {
+    const airbusSnippet = `
+      PANEL  DESIGNATION                   FIN     LOC
+      49VU   FWC 1 SPLY                    3WW     D04
+      121VU  HYD GREEN ELEC PUMP CTL       2885GJ  M22
+      2000VU CABIN LIGHTS FWD                      A08
+    `;
+    const airbusRes = parseSmartLotoPaste(airbusSnippet, {
+      mode: "task_builder",
+      fleets: ["A320"]
+    });
+    expect(airbusRes.matchedFormatName).toBe("AIRBUS DEFAULT");
+    expect(airbusRes.lotoItems).toEqual([
+      {
+        type: "cb",
+        category: "cb",
+        location: "49VU • D04",
+        panel: "49VU",
+        gridRow: "D",
+        gridCol: "04",
+        gridLoc: "D04",
+        description: "FWC 1 SPLY",
+        componentId: "3WW"
+      },
+      {
+        type: "cb",
+        category: "cb",
+        location: "121VU • M22",
+        panel: "121VU",
+        gridRow: "M",
+        gridCol: "22",
+        gridLoc: "M22",
+        description: "HYD GREEN ELEC PUMP CTL",
+        componentId: "2885GJ"
+      },
+      {
+        type: "cb",
+        category: "cb",
+        location: "2000VU • A08",
+        panel: "2000VU",
+        gridRow: "A",
+        gridCol: "08",
+        gridLoc: "A08",
+        description: "CABIN LIGHTS FWD"
+      }
+    ]);
+
+    const embraerSnippet = `
+      ICC-1
+      CB102   ECB-14   AVIONICS MASTER
+    `;
+    const embRes = parseSmartLotoPaste(embraerSnippet, {
+      mode: "task_builder",
+      fleets: ["E175"]
+    });
+    expect(embRes.matchedFormatName).toBe("EMBRAER DEFAULT");
+    expect(embRes.lotoItems[0]).toMatchObject({
+      location: "ICC-1 • ECB-14",
+      panel: "ICC-1",
+      gridLoc: "ECB-14",
+      componentId: "CB102",
+      description: "AVIONICS MASTER"
+    });
+
+    // Save a custom format with NAME | PANEL | LOC column order linked to BOEING & AIRBUS
+    await saveCustomLotoFormat(
+      {
+        name: "CUSTOM CARRIER ORDER",
+        layoutMode: "inline_table",
+        manufacturers: ["BOEING", "AIRBUS"],
+        columns: [
+          { role: "name", header: "BREAKER" },
+          { role: "panel", header: "PANEL" },
+          { role: "grid", header: "POS" }
+        ]
+      },
+      { setActiveForLinkedMfrs: false }
+    );
+
+    const customPaste = "BREAKER\tPANEL\tPOS\nFUEL BOOST PUMP 1\tP6-2\tC11";
+    const customRes = parseSmartLotoPaste(customPaste, {
+      mode: "task_builder",
+      fleets: ["737-800"]
+    });
+    expect(customRes.matchedFormatName).toBe("CUSTOM CARRIER ORDER");
+    expect(customRes.lotoItems).toEqual([
+      {
+        type: "cb",
+        category: "cb",
+        location: "P6-2 • C11",
+        panel: "P6-2",
+        gridRow: "C",
+        gridCol: "11",
+        gridLoc: "C11",
+        description: "FUEL BOOST PUMP 1"
+      }
+    ]);
   });
 
   it("extracts switches, safety/downlock pins, strips CAUTION/WARNING blocks, and flags closeout/restore steps", () => {
@@ -137,7 +253,6 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
       119AL  FWD E/E ACCESS DOOR
     `;
 
-    // Before adding APU COWL DOOR to LOTO CONFIG: 315A APU COWL DOOR is offered as NOTE
     const initial = parseSmartLotoPaste(taskCardAccess, {
       mode: "task_builder",
       fleet: "737-800"
@@ -160,7 +275,6 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
     expect(initial.cowlItems.some((c) => c.cardId === "eng_1_fan")).toBe(false);
     expect(initial.noteItems).toEqual(["ACCESS PANEL: 315A APU COWL DOOR"]);
 
-    // Once mechanic adds APU COWL DOOR in LOTO CONFIG -> maps directly to COWLS / DOORS!
     const createdDoor = await addCustomDoorDefinition({
       label: "APU COWL DOOR",
       allFleets: false,

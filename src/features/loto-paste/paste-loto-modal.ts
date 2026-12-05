@@ -1,11 +1,13 @@
 import type { AircraftLotoItem } from "@entities/aircraft/model";
 import { getLotoConfig, getLotoTypeById } from "@entities/loto-config/store";
 import {
+  getCandidateFormatsForPaste,
   normalizeLotoDuplicateKey,
   parseSmartLotoPaste,
   type ParsedPasteCowlItem,
   type ParsedPasteLotoItem
 } from "@features/loto-paste/loto-paste-parser";
+import { onAppEvent } from "@shared/lib/events";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export interface PasteLotoConfirmPayload {
@@ -17,7 +19,9 @@ export interface PasteLotoConfirmPayload {
 export interface OpenPasteLotoModalOptions {
   readonly mode: "loto_status" | "task_builder";
   readonly fleet?: string;
+  readonly fleets?: readonly string[];
   readonly existingLoto?: readonly Pick<AircraftLotoItem, "location" | "description">[];
+  readonly onOpenFormatsConfig?: () => void;
   readonly onConfirm: (selected: PasteLotoConfirmPayload) => Promise<void> | void;
 }
 
@@ -48,6 +52,9 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
   let cowlRows: SelectableCowlRow[] = [];
   let noteRows: SelectableNoteRow[] = [];
   let showRestoreWarn = false;
+  let selectedFormatId = "auto";
+  let matchedFormatLabel = "";
+  let unbindLibrarySub: (() => void) | null = null;
 
   openCustomModal({
     title:
@@ -56,6 +63,10 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
         : "PASTE AMM / TASK CARD → LOTO STATUS",
     size: "lg",
     closeOnBackdrop: true,
+    onClose: () => {
+      unbindLibrarySub?.();
+      unbindLibrarySub = null;
+    },
     render: (bodyEl, handle) => {
       const topRow = document.createElement("div");
       topRow.className = "card-head-row";
@@ -64,7 +75,7 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
       hintEl.className = "muted";
       hintEl.style.fontSize = "0.74rem";
       hintEl.style.fontWeight = "800";
-      hintEl.textContent = "PASTE CIRCUIT BREAKER TABLES OR ISOLATION STEPS BELOW:";
+      hintEl.textContent = "PASTE C/B TABLES OR LOTO ISOLATION STEPS BELOW:";
 
       const clipBtn = document.createElement("button");
       clipBtn.type = "button";
@@ -73,6 +84,28 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
       clipBtn.textContent = "PASTE FROM CLIPBOARD";
 
       topRow.append(hintEl, clipBtn);
+
+      const formatBar = document.createElement("div");
+      formatBar.className = "paste-format-bar";
+
+      const formatSelect = document.createElement("select");
+      formatSelect.id = "sel-paste-loto-format";
+      formatSelect.className = "paste-format-select";
+      formatSelect.setAttribute("aria-label", "C/B TABLE FORMAT");
+
+      formatBar.appendChild(formatSelect);
+
+      if (options.onOpenFormatsConfig) {
+        const gearBtn = document.createElement("button");
+        gearBtn.type = "button";
+        gearBtn.className = "btn-secondary btn-xs";
+        gearBtn.id = "btn-paste-open-formats";
+        gearBtn.textContent = "⚙ FORMATS";
+        gearBtn.addEventListener("click", () => {
+          options.onOpenFormatsConfig?.();
+        });
+        formatBar.appendChild(gearBtn);
+      }
 
       const pasteArea = document.createElement("textarea");
       pasteArea.id = "paste-loto-textarea";
@@ -110,6 +143,44 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
 
       actions.append(cancelBtn, applyBtn);
 
+      const rebuildFormatOptions = (): void => {
+        const candidates = getCandidateFormatsForPaste({
+          fleet: options.fleet,
+          fleets: options.fleets
+        });
+        const autoSuffix = matchedFormatLabel || candidates.defaultAutoLabel;
+        formatSelect.innerHTML = "";
+
+        const autoOpt = document.createElement("option");
+        autoOpt.value = "auto";
+        autoOpt.textContent = `FORMAT: AUTO (${autoSuffix})`;
+        formatSelect.appendChild(autoOpt);
+
+        const linkedIds = new Set(candidates.linkedFormats.map((f) => f.id));
+        for (const fmt of candidates.linkedFormats) {
+          const opt = document.createElement("option");
+          opt.value = fmt.id;
+          opt.textContent = `FORMAT: ${fmt.name}`;
+          formatSelect.appendChild(opt);
+        }
+
+        const otherFormats = candidates.allFormats.filter((f) => !linkedIds.has(f.id));
+        for (const fmt of otherFormats) {
+          const opt = document.createElement("option");
+          opt.value = fmt.id;
+          opt.textContent = `FORMAT: ${fmt.name}`;
+          formatSelect.appendChild(opt);
+        }
+
+        const stillExists =
+          selectedFormatId === "auto" ||
+          candidates.allFormats.some((f) => f.id === selectedFormatId);
+        if (!stillExists) {
+          selectedFormatId = "auto";
+        }
+        formatSelect.value = selectedFormatId;
+      };
+
       const syncApplyButton = (): void => {
         const count =
           lotoRows.filter((r) => r.checked).length +
@@ -132,7 +203,7 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
           const empty = document.createElement("div");
           empty.className = "empty-note";
           empty.textContent = pasteArea.value.trim()
-            ? "NO CIRCUIT BREAKERS OR LOTO ITEMS DETECTED IN PASTED TEXT"
+            ? "NO C/B OR LOTO ITEMS DETECTED IN PASTED TEXT"
             : "PASTE TASK CARD OR AMM TEXT TO PREVIEW ITEMS AUTOMATICALLY";
           previewHost.appendChild(empty);
           syncApplyButton();
@@ -148,7 +219,7 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
         ): void => {
           if (rows.length === 0) return;
           const head = document.createElement("div");
-          head.className = "loto-group-title";
+          head.className = "loto-group-title loto-group-title-lg";
           head.textContent = `${heading} (${rows.length})`;
           previewHost.appendChild(head);
 
@@ -197,7 +268,7 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
               badges.appendChild(dupPill);
             } else {
               const typePill = document.createElement("span");
-              typePill.className = "pill";
+              typePill.className = "pill loto-type-pill";
               typePill.textContent = getLotoTypeById(row.item.type).label;
               badges.appendChild(typePill);
             }
@@ -210,8 +281,8 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
           previewHost.appendChild(stack);
         };
 
-        appendLotoSection("CIRCUIT BREAKERS", cbGroup);
-        appendLotoSection("LOCKOUT / TAGOUT DEVICES", devGroup);
+        appendLotoSection("C/B", cbGroup);
+        appendLotoSection("LOTO", devGroup);
 
         if (options.mode === "task_builder" && cowlRows.length > 0) {
           const cowlHead = document.createElement("div");
@@ -283,9 +354,13 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
       const runInstantParse = (): void => {
         const parsed = parseSmartLotoPaste(pasteArea.value, {
           mode: options.mode,
-          fleet: options.fleet
+          fleet: options.fleet,
+          fleets: options.fleets,
+          formatId: selectedFormatId
         });
         showRestoreWarn = parsed.hasRestoreWarning;
+        matchedFormatLabel = parsed.matchedFormatName ?? "";
+        rebuildFormatOptions();
         lotoRows = parsed.lotoItems.map((item) => {
           const dup = existingKeys.has(
             normalizeLotoDuplicateKey(item.location, item.description)
@@ -301,7 +376,16 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
         renderPreview();
       };
 
+      formatSelect.addEventListener("change", () => {
+        selectedFormatId = formatSelect.value || "auto";
+        runInstantParse();
+      });
+
       pasteArea.addEventListener("input", runInstantParse);
+
+      unbindLibrarySub = onAppEvent("library_changed", () => {
+        runInstantParse();
+      });
 
       clipBtn.addEventListener("click", () => {
         void (async () => {
@@ -345,8 +429,15 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
         });
       });
 
-      bodyEl.append(topRow, pasteArea, restoreWarnBanner, previewHost, actions);
-      renderPreview();
+      bodyEl.append(
+        topRow,
+        formatBar,
+        pasteArea,
+        restoreWarnBanner,
+        previewHost,
+        actions
+      );
+      runInstantParse();
       setTimeout(() => {
         pasteArea.focus();
       }, 30);
