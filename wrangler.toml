@@ -1,0 +1,97 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "wngman-api"
+main = "worker/index.ts"
+compatibility_date = "2025-02-04"
+workers_dev = false
+
+# Encrypted Worker secrets (set via Cloudflare Dashboard or `wrangler secret put` — NEVER place values here):
+# - JWT_SECRET             : HMAC-SHA256 signing key for Crew & Admin tokens
+# - CREW_INVITE_CODE       : Revocable backup Crew Comms invite code
+# - ADMIN_EMAILS           : Comma-separated Owner allowlist
+# - ADMIN_PASSWORD_HASH    : PBKDF2-SHA256 salted hash (`pbkdf2$<iter>$<saltB64>$<hashB64>`)
+# - ADMIN_TOTP_SECRET      : Base32 RFC 6238 secret for Google Authenticator
+# - AERODATABOX_API_KEY    : AeroDataBox upstream key
+# - FLIGHTAWARE_API_KEY    : Optional FlightAware AeroAPI fallback key
+# - REALTIME_APP_ID        : Cloudflare Realtime / Calls SFU App ID
+# - REALTIME_APP_TOKEN     : Cloudflare Realtime / Calls SFU Bearer token
+# - TURN_TOKEN_ID          : Cloudflare TURN key ID
+# - TURN_API_TOKEN         : Cloudflare TURN API token
+
+[vars]
+APP_ENV = "development"
+AERODATABOX_PROVIDER = "apimarket"
+FLIGHT_API_MIN_INTERVAL_MS = "1100"
+
+[[durable_objects.bindings]]
+name = "CREW_ROOMS"
+class_name = "CrewRoomDO"
+
+[[durable_objects.bindings]]
+name = "STATION_HUBS"
+class_name = "StationHubDO"
+
+[[durable_objects.bindings]]
+name = "GLOBAL_ADMIN"
+class_name = "GlobalAdminDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CrewRoomDO", "StationHubDO", "GlobalAdminDO"]
+
+[triggers]
+crons = ["0 8 * * 1"]
+
+# ==========================================================================
+# STAGING ENVIRONMENT (https://staging.wngman.app/api/*)
+# ==========================================================================
+[env.staging]
+name = "wngman-api-staging"
+workers_dev = false
+routes = [
+  { pattern = "staging.wngman.app/api/*", zone_name = "wngman.app" }
+]
+
+[env.staging.vars]
+APP_ENV = "staging"
+AERODATABOX_PROVIDER = "apimarket"
+FLIGHT_API_MIN_INTERVAL_MS = "1100"
+
+[[env.staging.durable_objects.bindings]]
+name = "CREW_ROOMS"
+class_name = "CrewRoomDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "STATION_HUBS"
+class_name = "StationHubDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "GLOBAL_ADMIN"
+class_name = "GlobalAdminDO"
+
+# ==========================================================================
+# PRODUCTION ENVIRONMENT (https://wngman.app/api/*)
+# ==========================================================================
+[env.production]
+name = "wngman-api"
+workers_dev = false
+routes = [
+  { pattern = "wngman.app/api/*", zone_name = "wngman.app" },
+  { pattern = "www.wngman.app/api/*", zone_name = "wngman.app" }
+]
+
+[env.production.vars]
+APP_ENV = "production"
+AERODATABOX_PROVIDER = "apimarket"
+FLIGHT_API_MIN_INTERVAL_MS = "1100"
+
+[[env.production.durable_objects.bindings]]
+name = "CREW_ROOMS"
+class_name = "CrewRoomDO"
+
+[[env.production.durable_objects.bindings]]
+name = "STATION_HUBS"
+class_name = "StationHubDO"
+
+[[env.production.durable_objects.bindings]]
+name = "GLOBAL_ADMIN"
+class_name = "GlobalAdminDO"

@@ -1,0 +1,267 @@
+export type ToastTone = "info" | "success" | "error";
+export type ModalSize = "sm" | "md" | "lg" | "xl" | "fullscreen";
+export type ConfirmTone = "primary" | "danger" | "success";
+
+export interface ModalHandle {
+  readonly id: string;
+  readonly overlayEl: HTMLElement;
+  readonly boxEl: HTMLElement;
+  readonly bodyEl: HTMLElement;
+  readonly close: () => void;
+}
+
+export interface CustomModalOptions {
+  readonly id?: string;
+  readonly title?: string;
+  readonly ariaLabel?: string;
+  readonly size?: ModalSize;
+  readonly hideHeader?: boolean;
+  readonly closeOnBackdrop?: boolean;
+  readonly closeOnEscape?: boolean;
+  readonly render: (bodyEl: HTMLElement, handle: ModalHandle) => void;
+  readonly onClose?: () => void;
+}
+
+export interface ConfirmModalOptions {
+  readonly title?: string;
+  readonly message: string;
+  readonly flashingWarningText?: string;
+  readonly confirmLabel?: string;
+  readonly cancelLabel?: string;
+  readonly tone?: ConfirmTone;
+  readonly closeOnBackdrop?: boolean;
+}
+
+interface ActiveModalEntry {
+  readonly id: string;
+  readonly closeOnEscape: boolean;
+  readonly close: () => void;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let keyListenerBound = false;
+let modalSeq = 0;
+const modalStack: ActiveModalEntry[] = [];
+
+function ensureModalHost(): HTMLElement {
+  let host = document.getElementById("wngman-modal-root");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "wngman-modal-root";
+    host.className = "modal-root";
+    document.body.appendChild(host);
+  }
+  return host;
+}
+
+function bindGlobalEscapeOnce(): void {
+  if (keyListenerBound || typeof window === "undefined") return;
+  keyListenerBound = true;
+  window.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    const top = modalStack[modalStack.length - 1];
+    if (!top || !top.closeOnEscape) return;
+    event.preventDefault();
+    top.close();
+  });
+}
+
+export function showToast(
+  message: string,
+  tone: ToastTone = "info",
+  durationMs = 2_600
+): void {
+  if (typeof document === "undefined") return;
+
+  let toastEl = document.getElementById("wngman-toast");
+  if (!toastEl) {
+    toastEl = document.createElement("div");
+    toastEl.id = "wngman-toast";
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("aria-live", "polite");
+    document.body.appendChild(toastEl);
+  }
+
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+
+  toastEl.className = "toast";
+  toastEl.textContent = message.trim();
+
+  if (tone === "success") {
+    toastEl.classList.add("success");
+  } else if (tone === "error") {
+    toastEl.classList.add("error");
+  }
+  toastEl.classList.add("show");
+
+  toastTimer = setTimeout(() => {
+    toastEl?.classList.remove("show");
+    toastTimer = null;
+  }, durationMs);
+}
+
+export function hasOpenModal(): boolean {
+  return modalStack.length > 0;
+}
+
+export function closeTopModal(): boolean {
+  const top = modalStack[modalStack.length - 1];
+  if (!top) return false;
+  top.close();
+  return true;
+}
+
+export function closeAllModals(): void {
+  while (modalStack.length > 0) {
+    const top = modalStack[modalStack.length - 1];
+    if (!top) break;
+    top.close();
+  }
+}
+
+export function openCustomModal(options: CustomModalOptions): ModalHandle {
+  bindGlobalEscapeOnce();
+  const host = ensureModalHost();
+  modalSeq += 1;
+  const id = options.id ?? `modal_${modalSeq}`;
+  const size = options.size ?? "md";
+  const closeOnBackdrop = options.closeOnBackdrop ?? true;
+  const closeOnEscape = options.closeOnEscape ?? true;
+
+  const overlayEl = document.createElement("div");
+  overlayEl.className =
+    size === "fullscreen" ? "modal-overlay modal-overlay-fs" : "modal-overlay";
+  overlayEl.dataset.modalId = id;
+
+  const boxEl = document.createElement("div");
+  boxEl.className = `modal-box modal-box-${size}`;
+  boxEl.setAttribute("role", "dialog");
+  boxEl.setAttribute("aria-modal", "true");
+  if (options.ariaLabel) {
+    boxEl.setAttribute("aria-label", options.ariaLabel);
+  }
+
+  const bodyEl = document.createElement("div");
+  bodyEl.className = "modal-body";
+
+  let closed = false;
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    const idx = modalStack.findIndex((m) => m.id === id);
+    if (idx !== -1) {
+      modalStack.splice(idx, 1);
+    }
+    overlayEl.remove();
+    options.onClose?.();
+  };
+
+  if (!options.hideHeader && options.title) {
+    const headEl = document.createElement("div");
+    headEl.className = "modal-head";
+
+    const titleEl = document.createElement("h2");
+    titleEl.className = "modal-title";
+    titleEl.textContent = options.title;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "btn-secondary modal-close-x";
+    closeBtn.setAttribute("aria-label", "CLOSE");
+    closeBtn.textContent = "✕";
+    closeBtn.addEventListener("click", close);
+
+    headEl.append(titleEl, closeBtn);
+    boxEl.appendChild(headEl);
+  }
+
+  boxEl.appendChild(bodyEl);
+  overlayEl.appendChild(boxEl);
+
+  if (closeOnBackdrop) {
+    overlayEl.addEventListener("click", (ev: MouseEvent) => {
+      if (ev.target === overlayEl) {
+        close();
+      }
+    });
+  }
+
+  modalStack.push({ id, closeOnEscape, close });
+  host.appendChild(overlayEl);
+
+  const handle: ModalHandle = { id, overlayEl, boxEl, bodyEl, close };
+  options.render(bodyEl, handle);
+  return handle;
+}
+
+export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (accepted: boolean, handle?: ModalHandle): void => {
+      if (settled) return;
+      settled = true;
+      handle?.close();
+      resolve(accepted);
+    };
+
+    openCustomModal({
+      hideHeader: true,
+      ariaLabel: options.title ?? options.confirmLabel ?? "CONFIRMATION",
+      size: "sm",
+      closeOnBackdrop: options.closeOnBackdrop ?? true,
+      onClose: () => finish(false),
+      render: (bodyEl, handle) => {
+        if (options.flashingWarningText) {
+          const warnBanner = document.createElement("div");
+          warnBanner.className = "closeout-cowl-warning";
+
+          const leftTri = document.createElement("span");
+          leftTri.className = "flash-warn-tri";
+          leftTri.textContent = "⚠";
+
+          const warnCopy = document.createElement("span");
+          warnCopy.className = "closeout-cowl-warning-text";
+          warnCopy.textContent = options.flashingWarningText;
+
+          const rightTri = document.createElement("span");
+          rightTri.className = "flash-warn-tri";
+          rightTri.textContent = "⚠";
+
+          warnBanner.append(leftTri, warnCopy, rightTri);
+          bodyEl.appendChild(warnBanner);
+        }
+
+        const msgEl = document.createElement("div");
+        msgEl.className = "modal-message";
+        msgEl.textContent = options.message;
+
+        const actionsEl = document.createElement("div");
+        actionsEl.className = "modal-actions";
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn-secondary";
+        cancelBtn.textContent = options.cancelLabel ?? "CANCEL";
+        cancelBtn.addEventListener("click", () => finish(false, handle));
+
+        const confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        const tone = options.tone ?? "danger";
+        confirmBtn.className =
+          tone === "danger"
+            ? "btn-danger"
+            : tone === "success"
+              ? "btn-success"
+              : "btn-primary";
+        confirmBtn.textContent = options.confirmLabel ?? "CONFIRM";
+        confirmBtn.addEventListener("click", () => finish(true, handle));
+
+        actionsEl.append(cancelBtn, confirmBtn);
+        bodyEl.append(msgEl, actionsEl);
+      }
+    });
+  });
+}

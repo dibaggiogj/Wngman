@@ -1,0 +1,228 @@
+import { NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
+
+export type OsPlatformKind = "ipados" | "ios" | "android" | "desktop";
+
+export interface DevicePlatformInfo {
+  readonly os: OsPlatformKind;
+  readonly isIpad: boolean;
+  readonly isIos: boolean;
+  readonly isAndroid: boolean;
+  readonly isStandalone: boolean;
+}
+
+export type ParsedTailInput =
+  | { readonly kind: "tail"; readonly normalized: string }
+  | { readonly kind: "nose"; readonly normalized: string }
+  | { readonly kind: "invalid"; readonly normalized: string };
+
+const ICAO_TO_IATA3_MAP: Readonly<Record<string, string>> = Object.entries(
+  NON_K_US_ICAO_MAP
+).reduce<Record<string, string>>((acc, [iata3, icao4]) => {
+  acc[icao4] = iata3;
+  return acc;
+}, {});
+
+export function escHtml(value: unknown): string {
+  const str = value === null || value === undefined ? "" : String(value);
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function makeId(prefix = "id"): string {
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, "") || "id";
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${cleanPrefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  }
+  const bytes = new Uint8Array(8);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${cleanPrefix}_${hex}`;
+}
+
+/**
+ * Converts a 3- or 4-letter station code into its 3-letter display form
+ * (e.g., KDAL -> DAL, PANC -> ANC, PHNL -> HNL, TJSJ -> SJU).
+ */
+export function normalizeStation3(raw: string): string {
+  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  if (clean.length < 3) return "";
+  if (clean.length === 3) return clean;
+
+  const trimmed4 = clean.slice(0, 4);
+  const mappedNonK = ICAO_TO_IATA3_MAP[trimmed4];
+  if (mappedNonK) return mappedNonK;
+
+  if ((trimmed4.startsWith("K") || trimmed4.startsWith("C")) && trimmed4.length === 4) {
+    return trimmed4.slice(1);
+  }
+  return trimmed4.slice(-3);
+}
+
+/**
+ * Converts a 3- or 4-letter station input into a 4-letter ICAO code for
+ * flight/weather/room routing (e.g., DAL -> KDAL, ANC -> PANC, HNL -> PHNL).
+ */
+export function toIcaoStation(raw: string): string {
+  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  if (clean.length < 3) return "";
+  if (clean.length >= 4) return clean.slice(0, 4);
+
+  const nonK = NON_K_US_ICAO_MAP[clean];
+  if (nonK) return nonK;
+  return `K${clean}`;
+}
+
+export function getStationTimezone(stationRaw: string): string | undefined {
+  const sta3 = normalizeStation3(stationRaw);
+  if (!sta3) return undefined;
+  return STATION_TIMEZONES[sta3];
+}
+
+export function formatTime24(tsMs: number, timeZone?: string): string {
+  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      ...(timeZone ? { timeZone } : {})
+    }).format(date);
+  } catch {
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+}
+
+export function formatDateTime24(tsMs: number, timeZone?: string): string {
+  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      ...(timeZone ? { timeZone } : {})
+    }).formatToParts(date);
+    const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? "00";
+    const hh = get("hour") === "24" ? "00" : get("hour");
+    return `${get("month")}/${get("day")} ${hh}:${get("minute")}`;
+  } catch {
+    return formatTime24(tsMs);
+  }
+}
+
+export function formatDateKeyMmDdYy(tsMs: number, timeZone?: string): string {
+  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      month: "2-digit",
+      day: "2-digit",
+      year: "2-digit",
+      ...(timeZone ? { timeZone } : {})
+    }).formatToParts(date);
+    const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? "00";
+    return `${get("month")}/${get("day")}/${get("year")}`;
+  } catch {
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    const yy = String(date.getFullYear()).slice(-2);
+    return `${mm}/${dd}/${yy}`;
+  }
+}
+
+export function formatDualClock(
+  nowMs = Date.now(),
+  stationRaw = ""
+): { readonly utcTime: string; readonly localTime: string; readonly stationDisplay: string } {
+  const utcTime = `${formatTime24(nowMs, "UTC")}Z`;
+  const stationDisplay = normalizeStation3(stationRaw) || "---";
+  const tz = getStationTimezone(stationRaw);
+  const localTime = formatTime24(nowMs, tz);
+  return { utcTime, localTime, stationDisplay };
+}
+
+/**
+ * Parses HOME tail input into either:
+ * - "nose": 3-4 digit fleet nose prefix (e.g., "963" -> searches N963* FAA registry)
+ * - "tail": Direct US N-number (e.g., "N8712L" or "8712L" -> "N8712L")
+ * - "invalid": Unrecognized input
+ */
+export function parseTailOrNoseInput(raw: string): ParsedTailInput {
+  const clean = raw.trim().toUpperCase().replace(/[\s-]+/g, "");
+  if (!clean) return { kind: "invalid", normalized: "" };
+
+  if (/^\d{3,4}$/.test(clean)) {
+    return { kind: "nose", normalized: clean };
+  }
+
+  if (/^N[1-9][0-9A-Z]{0,4}$/.test(clean) && clean.length >= 2) {
+    return { kind: "tail", normalized: clean };
+  }
+
+  if (/^[1-9]\d{0,3}[A-Z]{1,2}$/.test(clean) && clean.length <= 5) {
+    return { kind: "tail", normalized: `N${clean}` };
+  }
+
+  return { kind: "invalid", normalized: clean };
+}
+
+export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
+  const buffer = data instanceof ArrayBuffer ? data : new Uint8Array(data).buffer;
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function detectDevicePlatform(): DevicePlatformInfo {
+  if (typeof navigator === "undefined") {
+    return {
+      os: "desktop",
+      isIpad: false,
+      isIos: false,
+      isAndroid: false,
+      isStandalone: false
+    };
+  }
+
+  const ua = navigator.userAgent || "";
+  const maxTouch = navigator.maxTouchPoints || 0;
+  const isIpad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1);
+  const isIphoneOrIpod = /iPhone|iPod/i.test(ua);
+  const isIos = isIpad || isIphoneOrIpod;
+  const isAndroid = !isIos && /Android/i.test(ua);
+
+  const navStandalone =
+    "standalone" in navigator &&
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  const mediaStandalone =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(display-mode: standalone)").matches;
+
+  const os: OsPlatformKind = isIpad
+    ? "ipados"
+    : isIos
+      ? "ios"
+      : isAndroid
+        ? "android"
+        : "desktop";
+
+  return {
+    os,
+    isIpad,
+    isIos,
+    isAndroid,
+    isStandalone: navStandalone || mediaStandalone
+  };
+}

@@ -1,0 +1,244 @@
+import { IDB_STORES } from "@shared/config/constants";
+import { emitAppEvent } from "@shared/lib/events";
+import { makeId } from "@shared/lib/format";
+import { idbGet, idbPut } from "@shared/storage/idb";
+import {
+  deleteLocalBinary,
+  deleteLocalPrefix,
+  readLocalBlob,
+  writeLocalBinary
+} from "@shared/storage/opfs";
+
+export interface ChecklistNoteItem {
+  readonly id: string;
+  readonly text: string;
+  readonly done: boolean;
+  readonly by: string;
+  readonly doneBy: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly doneAt: number;
+}
+
+export interface LocalPhotoMeta {
+  readonly id: string;
+  readonly opfsPath: string;
+  readonly mimeType: string;
+  readonly width: number;
+  readonly height: number;
+  readonly createdAt: number;
+}
+
+export interface HomeWorkspaceRecord {
+  readonly id: "home";
+  readonly notes: readonly ChecklistNoteItem[];
+  readonly photos: readonly LocalPhotoMeta[];
+  readonly updatedAt: number;
+}
+
+const HOME_PHOTOS_DIR = "wngman/home-photos";
+
+function createDefaultHomeWorkspace(): HomeWorkspaceRecord {
+  return {
+    id: "home",
+    notes: [],
+    photos: [],
+    updatedAt: Date.now()
+  };
+}
+
+let cachedHome: HomeWorkspaceRecord = createDefaultHomeWorkspace();
+
+export function sortChecklistNotes(
+  notes: readonly ChecklistNoteItem[]
+): ChecklistNoteItem[] {
+  return [...notes].sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (!a.done) return a.createdAt - b.createdAt;
+    return (b.doneAt || b.updatedAt) - (a.doneAt || a.updatedAt);
+  });
+}
+
+export async function initHomeWorkspaceStore(): Promise<HomeWorkspaceRecord> {
+  const stored = await idbGet<HomeWorkspaceRecord>(
+    IDB_STORES.HOME_WORKSPACE,
+    "home"
+  );
+  if (stored) {
+    cachedHome = {
+      id: "home",
+      notes: Array.isArray(stored.notes) ? stored.notes : [],
+      photos: Array.isArray(stored.photos) ? stored.photos : [],
+      updatedAt: stored.updatedAt || Date.now()
+    };
+  } else {
+    cachedHome = createDefaultHomeWorkspace();
+    await idbPut(IDB_STORES.HOME_WORKSPACE, cachedHome);
+  }
+  return cachedHome;
+}
+
+async function persistHome(
+  next: HomeWorkspaceRecord,
+  reason: string
+): Promise<HomeWorkspaceRecord> {
+  cachedHome = { ...next, id: "home", updatedAt: Date.now() };
+  await idbPut(IDB_STORES.HOME_WORKSPACE, cachedHome);
+  emitAppEvent("home_workspace_changed", { reason });
+  return cachedHome;
+}
+
+export function getHomeWorkspace(): HomeWorkspaceRecord {
+  return cachedHome;
+}
+
+export function getSortedHomeNotes(): ChecklistNoteItem[] {
+  return sortChecklistNotes(cachedHome.notes);
+}
+
+export async function addHomeNote(
+  rawText: string,
+  actorStamp: string
+): Promise<ChecklistNoteItem | null> {
+  const text = rawText.trim().toUpperCase();
+  if (!text) return null;
+
+  const now = Date.now();
+  const note: ChecklistNoteItem = {
+    id: makeId("hnote"),
+    text,
+    done: false,
+    by: actorStamp || "MECH",
+    doneBy: "",
+    createdAt: now,
+    updatedAt: now,
+    doneAt: 0
+  };
+
+  await persistHome(
+    { ...cachedHome, notes: [...cachedHome.notes, note] },
+    "note_added"
+  );
+  return note;
+}
+
+export async function toggleHomeNote(
+  noteId: string,
+  actorStamp: string
+): Promise<void> {
+  const now = Date.now();
+  let changed = false;
+  const updatedNotes = cachedHome.notes.map((item) => {
+    if (item.id !== noteId) return item;
+    changed = true;
+    const nextDone = !item.done;
+    return {
+      ...item,
+      done: nextDone,
+      doneBy: nextDone ? actorStamp || "MECH" : "",
+      updatedAt: now,
+      doneAt: nextDone ? now : 0
+    };
+  });
+
+  if (!changed) return;
+  await persistHome({ ...cachedHome, notes: updatedNotes }, "note_toggled");
+}
+
+export async function addHomePhoto(
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType = "image/webp"
+): Promise<LocalPhotoMeta> {
+  const id = makeId("hphoto");
+  const ext = mimeType.includes("png")
+    ? "png"
+    : mimeType.includes("jpeg") || mimeType.includes("jpg")
+      ? "jpg"
+      : "webp";
+  const opfsPath = `${HOME_PHOTOS_DIR}/${id}.${ext}`;
+
+  await writeLocalBinary(opfsPath, blob);
+
+  const meta: LocalPhotoMeta = {
+    id,
+    opfsPath,
+    mimeType,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
+    createdAt: Date.now()
+  };
+
+  await persistHome(
+    { ...cachedHome, photos: [...cachedHome.photos, meta] },
+    "photo_added"
+  );
+  return meta;
+}
+
+export async function readHomePhotoBlob(photoId: string): Promise<Blob | null> {
+  const target = cachedHome.photos.find((p) => p.id === photoId);
+  if (!target) return null;
+  return readLocalBlob(target.opfsPath, target.mimeType);
+}
+
+export async function deleteHomePhoto(photoId: string): Promise<void> {
+  const target = cachedHome.photos.find((p) => p.id === photoId);
+  if (!target) return;
+
+  await deleteLocalBinary(target.opfsPath);
+  await persistHome(
+    {
+      ...cachedHome,
+      photos: cachedHome.photos.filter((p) => p.id !== photoId)
+    },
+    "photo_deleted"
+  );
+}
+
+export async function clearHomeWorkspace(): Promise<void> {
+  await deleteLocalPrefix(HOME_PHOTOS_DIR);
+  await persistHome(
+    {
+      id: "home",
+      notes: [],
+      photos: [],
+      updatedAt: Date.now()
+    },
+    "cleared"
+  );
+}
+
+export function exportHomeNotesSnapshot(): readonly ChecklistNoteItem[] {
+  return [...cachedHome.notes];
+}
+
+export async function importHomeNotesSnapshot(
+  notes: readonly ChecklistNoteItem[],
+  merge = true
+): Promise<void> {
+  const map = new Map<string, ChecklistNoteItem>();
+  if (merge) {
+    for (const existing of cachedHome.notes) {
+      map.set(existing.id, existing);
+    }
+  }
+  for (const incoming of notes) {
+    if (!incoming?.id || !incoming?.text) continue;
+    map.set(incoming.id, {
+      id: incoming.id,
+      text: String(incoming.text).trim().toUpperCase(),
+      done: Boolean(incoming.done),
+      by: String(incoming.by || "MECH").toUpperCase(),
+      doneBy: String(incoming.doneBy || "").toUpperCase(),
+      createdAt: Number(incoming.createdAt) || Date.now(),
+      updatedAt: Number(incoming.updatedAt) || Date.now(),
+      doneAt: Number(incoming.doneAt) || 0
+    });
+  }
+  await persistHome(
+    { ...cachedHome, notes: Array.from(map.values()) },
+    "notes_imported"
+  );
+}

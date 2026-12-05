@@ -1,0 +1,149 @@
+name: "MX Wngman CI and Deploy"
+
+on:
+  push:
+    branches:
+      - staging
+      - main
+  pull_request:
+    branches:
+      - staging
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wngman-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: "Typecheck, Lint, Audit, Unit and Offline E2E"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Audit production dependencies for high/critical CVEs
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Ensure local FAA Registry pack and shards exist
+        run: npm run faa:build
+
+      - name: Run TypeScript, ESLint, CI Guards, Vitest, Build and Bundle Budget
+        run: npm run check
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install chromium
+
+      - name: Run Playwright iPad Touch and Airplane Mode E2E Suite
+        run: npm run test:e2e || (npx playwright install-deps chromium && npm run test:e2e)
+
+      - name: Upload verified production dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wngman-dist
+          path: dist
+          retention-days: 7
+
+  deploy-staging:
+    name: "Deploy Staging (staging.wngman.app)"
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Download verified dist artifact
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: wngman-dist
+          path: dist
+
+      - name: Deploy PWA assets to Cloudflare Pages (wngman-staging)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          npx wrangler pages project create wngman-staging --production-branch=staging || true
+          npx wrangler pages deploy dist --project-name=wngman-staging --branch=staging --commit-dirty=true
+
+      - name: Deploy Worker and Durable Objects (wngman-api-staging)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npm run deploy:worker:staging
+
+  deploy-production:
+    name: "Deploy Production (wngman.app)"
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Download verified dist artifact
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: wngman-dist
+          path: dist
+
+      - name: Deploy PWA assets to Cloudflare Pages (production)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npx wrangler pages deploy dist --project-name=wngman --branch=main --commit-dirty=true
+
+      - name: Deploy Worker and Durable Objects (wngman-api)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: npm run deploy:worker:prod

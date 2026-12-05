@@ -1,0 +1,455 @@
+import type { AircraftTabRecord } from "@entities/aircraft/store";
+import {
+  getActorStamp,
+  getHomeStation3,
+  getHomeStationIcao,
+  getProfile,
+  isCrewUnlocked,
+  isProfileUnlocked,
+  markRoomRead,
+  updateProfile
+} from "@entities/profile/store";
+import {
+  bindAircraftSyncLifecycle,
+  closeAircraftWatchSocket,
+  flushPendingAircraftPatches,
+  handleRevokedCrewTokenError,
+  joinOrSyncAllOpenAircraft,
+  makeAircraftRoomId,
+  registerCommsRoomBridge,
+  syncPassiveAircraftWatchSocket
+} from "@features/crew-comms/ac-sync";
+import {
+  applyIncomingRoomSocketMessage,
+  broadcastHubRailBadges,
+  getRoomSummaryStatus,
+  getStationActiveLobbies,
+  isHubRoomUnread,
+  makeLobbyRoomId,
+  normalizeLobbyName,
+  pollHubRoomStatuses,
+  recordHubChatSummary,
+  redeemCrewInviteCodeOnHub,
+  type ActiveCommsRoomSnapshot,
+  type CommsChatMessage,
+  type CommsRosterMember,
+  type RoomSummaryStatus
+} from "@features/crew-comms/comms-hub";
+import {
+  exitPocketLock,
+  refreshPocketLockUi,
+  type PocketLockRoomContext
+} from "@features/crew-comms/pocket-lock";
+import {
+  getVoiceSnapshot,
+  leaveVoiceChannel,
+  onVoiceStateChange
+} from "@features/crew-comms/sfu-voice";
+import { LIMITS } from "@shared/config/constants";
+import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
+import { makeId } from "@shared/lib/format";
+import { apiFetchJson } from "@shared/lib/http";
+import { showToast } from "@shared/ui/toast-modal";
+
+export {
+  getRoomSummaryStatus,
+  getStationActiveLobbies,
+  makeLobbyRoomId,
+  normalizeLobbyName,
+  type ActiveCommsRoomSnapshot,
+  type CommsChatMessage,
+  type CommsRosterMember,
+  type RoomSummaryStatus
+};
+
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let pollingEnabled = false;
+let currentPage: PageId = "home";
+let activeWs: WebSocket | null = null;
+let activePingTimer: ReturnType<typeof setInterval> | null = null;
+let activeReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+let roomState: ActiveCommsRoomSnapshot = {
+  roomId: "",
+  roomType: "",
+  stationIcao: "",
+  title: "",
+  lobbyName: "",
+  tail: "",
+  clientId: "",
+  connected: false,
+  connecting: false,
+  roster: [],
+  messages: []
+};
+
+const roomUiListeners = new Set<() => void>();
+
+export function onCommsUiUpdate(listener: () => void): () => void {
+  roomUiListeners.add(listener);
+  return (): void => {
+    roomUiListeners.delete(listener);
+  };
+}
+
+function notifyCommsUiListeners(): void {
+  for (const fn of Array.from(roomUiListeners)) {
+    try {
+      fn();
+    } catch {
+      // Isolate subscriber errors
+    }
+  }
+}
+
+function viewedRoomId(): string {
+  return currentPage === "comms" ? roomState.roomId : "";
+}
+
+export function getActiveCommsRoom(): ActiveCommsRoomSnapshot {
+  return roomState;
+}
+
+export function getPocketLockContext(): PocketLockRoomContext {
+  return {
+    roomTitle: roomState.title || "CREW COMMS",
+    roomConnected: roomState.connected,
+    activeTalkers: roomState.roster.filter((m) => m.voiceJoined && m.talking).map((m) => m.name),
+    voiceCrewCount: roomState.roster.filter((m) => m.voiceJoined).length
+  };
+}
+
+export function isRoomUnread(roomId: string): boolean {
+  return isHubRoomUnread(roomId, viewedRoomId());
+}
+
+export async function redeemCrewInviteCode(rawInviteCode: string): Promise<{
+  readonly ok: boolean;
+  readonly error?: string;
+}> {
+  const res = await redeemCrewInviteCodeOnHub(rawInviteCode, viewedRoomId(), roomState.roomId);
+  notifyCommsUiListeners();
+  return res;
+}
+
+export async function pollStationRoomStatuses(force = false): Promise<void> {
+  await pollHubRoomStatuses(viewedRoomId(), roomState.roomId, force);
+  notifyCommsUiListeners();
+}
+
+function scheduleNextPoll(): void {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+  if (!pollingEnabled || (typeof document !== "undefined" && document.hidden)) return;
+  const delay =
+    currentPage === "lobbies"
+      ? LIMITS.LOBBY_POLL_ACTIVE_MS + Math.floor(Math.random() * 2_000)
+      : LIMITS.LOBBY_POLL_IDLE_MS + Math.floor(Math.random() * LIMITS.LOBBY_POLL_JITTER_MS);
+
+  pollTimer = setTimeout(() => {
+    pollTimer = null;
+    void pollStationRoomStatuses(false).finally(() => scheduleNextPoll());
+  }, delay);
+}
+
+function sendVoiceStateToRoom(): void {
+  if (!activeWs || activeWs.readyState !== WebSocket.OPEN) return;
+  const v = getVoiceSnapshot();
+  activeWs.send(
+    JSON.stringify({
+      type: "voice_state",
+      voiceJoined: v.joined || v.desiredJoined,
+      talking: v.talking,
+      hotMic: v.hotMic && v.joined,
+      sfuSessionId: v.sfuSessionId,
+      audioTrackName: v.audioTrackName
+    })
+  );
+}
+
+function closeActiveRoomSocketOnly(): void {
+  if (activeReconnectTimer) clearTimeout(activeReconnectTimer);
+  if (activePingTimer) clearInterval(activePingTimer);
+  activeReconnectTimer = null;
+  activePingTimer = null;
+  if (activeWs) {
+    try {
+      activeWs.onopen = null;
+      activeWs.onmessage = null;
+      activeWs.onerror = null;
+      activeWs.onclose = null;
+      activeWs.close(1000, "leave");
+    } catch {
+      // Ignore socket close error
+    }
+    activeWs = null;
+  }
+}
+
+function connectActiveCommsRoom(target: {
+  readonly roomId: string;
+  readonly roomType: "lobby" | "ac";
+  readonly stationIcao: string;
+  readonly title: string;
+  readonly lobbyName: string;
+  readonly tail: string;
+}): void {
+  if (
+    roomState.roomId === target.roomId &&
+    activeWs &&
+    (activeWs.readyState === WebSocket.OPEN || activeWs.readyState === WebSocket.CONNECTING)
+  ) {
+    void markRoomRead(target.roomId);
+    broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
+    notifyCommsUiListeners();
+    return;
+  }
+
+  if (roomState.roomId && roomState.roomId !== target.roomId) {
+    const v = getVoiceSnapshot();
+    if (v.joined || v.desiredJoined) void leaveVoiceChannel(true);
+    exitPocketLock(true);
+  }
+
+  closeActiveRoomSocketOnly();
+  if (target.roomType === "ac") closeAircraftWatchSocket();
+
+  const clientId = makeId("ccli");
+  roomState = { ...target, clientId, connected: false, connecting: true, roster: [], messages: [] };
+  emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
+  notifyCommsUiListeners();
+
+  if (typeof window === "undefined" || typeof WebSocket === "undefined") return;
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const prof = getProfile();
+  const qs = new URLSearchParams({
+    roomId: target.roomId,
+    station: target.stationIcao,
+    clientId,
+    deviceId: prof.deviceId,
+    name: getActorStamp(prof),
+    inView: "1",
+    token: prof.crewToken
+  });
+
+  const ws = new WebSocket(`${proto}//${window.location.host}/api/room/ws?${qs.toString()}`);
+  activeWs = ws;
+
+  ws.onopen = (): void => {
+    if (activeWs !== ws) return;
+    roomState = { ...roomState, connected: true, connecting: false };
+    void markRoomRead(target.roomId);
+    sendVoiceStateToRoom();
+    emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: true });
+    refreshPocketLockUi();
+    notifyCommsUiListeners();
+    activePingTimer = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+    }, 25_000);
+  };
+
+  ws.onmessage = (ev: MessageEvent): void => {
+    const updated = applyIncomingRoomSocketMessage({
+      rawData: ev.data,
+      roomState,
+      target,
+      clientId,
+      viewedRoomId: viewedRoomId()
+    });
+    if (updated) {
+      roomState = updated;
+      notifyCommsUiListeners();
+    }
+  };
+
+  ws.onclose = (ev: CloseEvent): void => {
+    if (activePingTimer) clearInterval(activePingTimer);
+    activePingTimer = null;
+    if (activeWs !== ws) return;
+    activeWs = null;
+    roomState = { ...roomState, connected: false, connecting: false };
+    emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
+    refreshPocketLockUi();
+    notifyCommsUiListeners();
+
+    if (ev.code === 4401 || ev.code === 4403) {
+      void updateProfile({ crewToken: "", crewSharePayload: "" });
+      return;
+    }
+    if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId) return;
+    activeReconnectTimer = setTimeout(() => {
+      if (roomState.roomId === target.roomId) connectActiveCommsRoom(target);
+    }, 3_500);
+  };
+}
+
+export async function createOrOpenStationLobby(rawLobbyName: string): Promise<boolean> {
+  if (!isProfileUnlocked()) {
+    showToast("COMPLETE PROFILE UNLOCK FIRST", "error");
+    return false;
+  }
+  if (!isCrewUnlocked()) {
+    showToast("SCAN CREW QR TO UNLOCK CREW LOBBIES", "error");
+    return false;
+  }
+  const cleanName = normalizeLobbyName(rawLobbyName);
+  if (cleanName.length < LIMITS.LOBBY_NAME_MIN_LEN) {
+    showToast("LOBBY NAME MUST BE 2–24 CHARACTERS", "error");
+    return false;
+  }
+  const stationIcao = getHomeStationIcao();
+  const roomId = makeLobbyRoomId(stationIcao, cleanName);
+
+  try {
+    await apiFetchJson("/api/lobbies/create", {
+      method: "POST",
+      auth: "crew",
+      body: { station: stationIcao, lobbyName: cleanName, deviceId: getProfile().deviceId },
+      diagnosticScope: "LOBBY_CREATE"
+    });
+  } catch (err: unknown) {
+    if (await handleRevokedCrewTokenError(err)) return false;
+  }
+
+  connectActiveCommsRoom({
+    roomId,
+    roomType: "lobby",
+    stationIcao,
+    title: `${getHomeStation3()} — ${cleanName}`,
+    lobbyName: cleanName,
+    tail: ""
+  });
+  emitAppEvent("navigate", { page: "comms" });
+  return true;
+}
+
+export function openAircraftCommsRoom(ac: AircraftTabRecord): boolean {
+  if (!isProfileUnlocked()) {
+    showToast("COMPLETE PROFILE UNLOCK FIRST", "error");
+    return false;
+  }
+  if (!isCrewUnlocked()) {
+    emitAppEvent("navigate", { page: "lobbies" });
+    showToast("SCAN CREW QR ON LOBBIES TO UNLOCK CREW COMMS", "info");
+    return false;
+  }
+  const stationIcao = getHomeStationIcao() || ac.stationIcao;
+  connectActiveCommsRoom({
+    roomId: makeAircraftRoomId(stationIcao, ac.tail),
+    roomType: "ac",
+    stationIcao,
+    title: `${ac.tail} — CREW COMMS`,
+    lobbyName: "",
+    tail: ac.tail
+  });
+  emitAppEvent("navigate", { page: "comms" });
+  return true;
+}
+
+export async function leaveActiveCommsRoom(): Promise<void> {
+  closeActiveRoomSocketOnly();
+  exitPocketLock(true);
+  await leaveVoiceChannel(true);
+  roomState = {
+    roomId: "",
+    roomType: "",
+    stationIcao: "",
+    title: "",
+    lobbyName: "",
+    tail: "",
+    clientId: "",
+    connected: false,
+    connecting: false,
+    roster: [],
+    messages: []
+  };
+  emitAppEvent("comms_room_changed", { roomId: null, connected: false });
+  syncPassiveAircraftWatchSocket();
+  broadcastHubRailBadges(viewedRoomId(), "");
+  notifyCommsUiListeners();
+}
+
+export function sendCommsChatMessage(rawText: string): boolean {
+  const clean = rawText.trim().toUpperCase().slice(0, LIMITS.CHAT_MAX_CHARS);
+  if (!clean) return false;
+  if (!activeWs || activeWs.readyState !== WebSocket.OPEN) {
+    showToast("COMMS NOT CONNECTED — WAIT FOR LIVE STATUS", "error");
+    return false;
+  }
+  activeWs.send(JSON.stringify({ type: "chat", text: clean }));
+  return true;
+}
+
+export function initCrewCommsFeature(): void {
+  bindAircraftSyncLifecycle();
+  registerCommsRoomBridge({
+    inspectActiveRoom: (roomId) => ({
+      active: roomState.roomId === roomId,
+      connected: roomState.roomId === roomId && roomState.connected,
+      connecting: roomState.roomId === roomId && roomState.connecting,
+      crewCount: new Set(roomState.roster.map((r) => r.deviceId || r.clientId)).size
+    }),
+    recordChatSummary: (roomId, meta) => {
+      recordHubChatSummary(roomId, viewedRoomId(), roomState.roomId, meta);
+      notifyCommsUiListeners();
+    }
+  });
+
+  onVoiceStateChange(() => {
+    sendVoiceStateToRoom();
+    broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
+    notifyCommsUiListeners();
+  });
+
+  onAppEvent("navigate", ({ page }) => {
+    currentPage = page;
+    void flushPendingAircraftPatches();
+    if (page === "comms" && roomState.roomId) {
+      void markRoomRead(roomState.roomId);
+      broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
+    }
+    if (activeWs && activeWs.readyState === WebSocket.OPEN) {
+      activeWs.send(JSON.stringify({ type: "view_state", inView: page === "comms" }));
+    }
+    scheduleNextPoll();
+  });
+
+  onAppEvent("aircraft_changed", ({ reason }) => {
+    if (reason === "focus" || reason === "added" || reason === "closed_out") {
+      syncPassiveAircraftWatchSocket();
+      broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
+    }
+  });
+
+  onAppEvent("profile_changed", () => {
+    const newSta = getHomeStationIcao();
+    if (roomState.stationIcao && newSta && roomState.stationIcao !== newSta) {
+      void leaveActiveCommsRoom();
+    }
+    void pollStationRoomStatuses(true);
+    void joinOrSyncAllOpenAircraft();
+    syncPassiveAircraftWatchSocket();
+  });
+
+  pollingEnabled = true;
+  scheduleNextPoll();
+  void pollStationRoomStatuses(true);
+  void joinOrSyncAllOpenAircraft();
+  syncPassiveAircraftWatchSocket();
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", () => {
+      void pollStationRoomStatuses(true);
+      void joinOrSyncAllOpenAircraft();
+      syncPassiveAircraftWatchSocket();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        void pollStationRoomStatuses(true);
+        scheduleNextPoll();
+      }
+    });
+  }
+}

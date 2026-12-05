@@ -1,0 +1,439 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  buildCloseoutCowlWarning,
+  getCowlsButtonVisual,
+  getLotoButtonVisual,
+  getResolvedAircraftCowlCards
+} from "@entities/aircraft/model";
+import {
+  addAircraftNote,
+  addAircraftPhoto,
+  applyTaskTemplateToAircraft,
+  closeOutAircraftTab,
+  getAircraftById,
+  initAircraftStore,
+  openOrFocusAircraftTab,
+  readAircraftPhotoBlob,
+  registerAircraftSyncHooks,
+  resetAircraftCowlDoorCard,
+  tapAircraftCowlDoorCard,
+  toggleAircraftEtops,
+  undoLastAircraftTask,
+  verifyAllAircraftCowlsDoors,
+  verifyAllAircraftLoto,
+  type AircraftSyncedSnapshot
+} from "@entities/aircraft/store";
+import {
+  getLibraryDocsFiltered,
+  getQuickRefDocsForFleet,
+  initDocsStore,
+  saveTextCardDocument
+} from "@entities/docs/store";
+import {
+  initKnownTailsStore,
+  saveKnownTailPreferences,
+  searchTailsByNosePrefix,
+  seedCommercialPackForTests
+} from "@entities/known-tails/store";
+import {
+  addCustomDoorDefinition,
+  getLotoConfig,
+  initLotoConfigStore,
+  mergeImportedLotoConfig,
+  resetLotoItemsConfigToDefault,
+  setDisplayComponentId
+} from "@entities/loto-config/store";
+import {
+  addWorkHistoryEntry,
+  computeRunTaxiStatus,
+  getWorkHistoryGroupedByDate,
+  initProfileStore,
+  isProfileUnlocked,
+  toggleFavoriteLobby,
+  updateProfile
+} from "@entities/profile/store";
+import {
+  initTasksStore,
+  saveTaskTemplate
+} from "@entities/tasks/store";
+import { IDB_STORES } from "@shared/config/constants";
+import { idbClear } from "@shared/storage/idb";
+import { resetOpfsClientForTests } from "@shared/storage/opfs";
+
+describe("Milestone 3 entity stores: offline domain & safety rules", () => {
+  beforeEach(async () => {
+    resetOpfsClientForTests();
+    for (const storeName of Object.values(IDB_STORES)) {
+      await idbClear(storeName);
+    }
+    seedCommercialPackForTests({
+      N8712L: {
+        mfr: "BOEING",
+        model: "737-8H4",
+        fleet: "737-800",
+        cat: "COMMERCIAL"
+      },
+      N8805Q: {
+        mfr: "BOEING",
+        model: "737-8",
+        fleet: "737-MAX 8",
+        cat: "COMMERCIAL"
+      },
+      N8719A: {
+        mfr: "AIRBUS",
+        model: "A320-214",
+        fleet: "A320",
+        cat: "COMMERCIAL"
+      }
+    });
+    await initProfileStore();
+    await initKnownTailsStore();
+    await initLotoConfigStore();
+    await initTasksStore();
+    await initDocsStore();
+    await initAircraftStore();
+  });
+
+  it("enforces the 4-item Profile unlock gate, 15-favorite cap, and 30-day history purge", async () => {
+    expect(isProfileUnlocked()).toBe(false);
+
+    await updateProfile({
+      lastName: "smith",
+      firstInitial: "j",
+      station: "KDAL"
+    });
+    // Still locked until at least one fleet is selected in MY FLEETS
+    expect(isProfileUnlocked()).toBe(false);
+
+    const unlocked = await updateProfile({
+      myFleets: {
+        commercialEnabled: true,
+        gaEnabled: false,
+        fleets: ["737-MAX 8", "A320", "737-CLASSIC", "737-800"]
+      },
+      uiScale: 120
+    });
+    expect(unlocked.station).toBe("DAL");
+    expect(unlocked.myFleets.fleets).toEqual([
+      "A320",
+      "737-CLASSIC",
+      "737-800",
+      "737-MAX 8"
+    ]);
+    expect(unlocked.uiScale).toBe(120);
+    expect(document.documentElement.style.getPropertyValue("--ui-scale")).toBe(
+      "1.20"
+    );
+    expect((await updateProfile({ uiScale: 135 })).uiScale).toBe(120);
+    expect((await updateProfile({ uiScale: 70 })).uiScale).toBe(80);
+    await updateProfile({ uiScale: 100 });
+    expect(isProfileUnlocked()).toBe(true);
+
+    // Enforce 15 favorite lobbies per device
+    for (let i = 1; i <= 15; i++) {
+      const res = await toggleFavoriteLobby("KDAL", `BAY ${i}`);
+      expect(res.ok).toBe(true);
+    }
+    const overCap = await toggleFavoriteLobby("KDAL", "BAY 16");
+    expect(overCap.ok).toBe(false);
+    expect(overCap.error).toContain("15");
+
+    // Verify 30-day work history retention & date grouping
+    const now = Date.UTC(2026, 11, 3, 12, 0, 0);
+    await addWorkHistoryEntry("N700OLD", "DAL", now - 31 * 24 * 60 * 60 * 1000);
+    await addWorkHistoryEntry("N8712L", "DAL", now);
+    const groups = getWorkHistoryGroupedByDate();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.entries[0]?.tail).toBe("N8712L");
+
+    // Verify Run/Taxi expiration status
+    expect(computeRunTaxiStatus("2026-12-20", now).state).toBe("expiring");
+    expect(computeRunTaxiStatus("2026-11-01", now).state).toBe("expired");
+    expect(computeRunTaxiStatus("2027-06-01", now).state).toBe("valid");
+  });
+
+  it("prioritizes MY FLEETS in 3-digit nose search and remembers ETOPS across closeouts", async () => {
+    const matches = await searchTailsByNosePrefix("871", ["737-800"], false);
+    expect(matches).toHaveLength(2);
+    expect(matches[0]?.tail).toBe("N8712L");
+    expect(matches[0]?.isMyFleet).toBe(true);
+    expect(matches[1]?.tail).toBe("N8719A");
+    expect(matches[1]?.isMyFleet).toBe(false);
+
+    await updateProfile({
+      lastName: "SMITH",
+      firstInitial: "J",
+      station: "DAL",
+      myFleets: { commercialEnabled: true, gaEnabled: false, fleets: ["737-800"] }
+    });
+
+    const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
+    expect(opened.ok).toBe(true);
+    const acId = opened.aircraft!.id;
+    expect(opened.aircraft?.fleet).toBe("737-800");
+    expect(opened.aircraft?.etops).toBe(false);
+
+    await toggleAircraftEtops(acId);
+    expect(getAircraftById(acId)?.etops).toBe(true);
+
+    // Attach a local OPFS photo and confirm closeout deletes photo binary while keeping ETOPS memory
+    const photo = await addAircraftPhoto(
+      acId,
+      new Blob([new Uint8Array([1, 2, 3, 4])], { type: "image/webp" }),
+      800,
+      600
+    );
+    expect(photo).not.toBeNull();
+
+    const closed = await closeOutAircraftTab(acId);
+    expect(closed.ok).toBe(true);
+    expect(await readAircraftPhotoBlob(acId, photo!.id)).toBeNull();
+
+    // Re-add same tail: ETOPS must auto-recall from local known_tails!
+    const reopened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
+    expect(reopened.aircraft?.etops).toBe(true);
+  });
+
+  it("enforces coupled FAN vs FAN/CORE cowl rules, 737 E/E doors, Task undo, and closeout blocks", async () => {
+    await addCustomDoorDefinition({
+      label: "APU COWL DOOR",
+      allFleets: false,
+      fleets: ["737-800"]
+    });
+
+    const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
+    const acId = opened.aircraft!.id;
+
+    // 737-800 must include 4 engine cowl cards + 2 built-in E/E doors + 1 custom 737-800 door = 7 cards
+    const initialCards = getResolvedAircraftCowlCards(getAircraftById(acId)!);
+    expect(initialCards.map((c) => c.card.title)).toEqual([
+      "FAN COWLS",
+      "FAN COWLS",
+      "FAN / CORE COWLS",
+      "FAN / CORE COWLS",
+      "FWD E/E DOOR",
+      "MAIN E/E DOOR",
+      "APU COWL DOOR"
+    ]);
+    expect(initialCards.map((c) => c.card.groupLabel)).toEqual([
+      "#1 ENG",
+      "#2 ENG",
+      "#1 ENG",
+      "#2 ENG",
+      "",
+      "",
+      ""
+    ]);
+
+    // 1st tap on #1 FAN COWLS -> OPEN; tapping #1 FAN / CORE COWLS upgrades in 1 tap and locks #1 FAN COWLS
+    await tapAircraftCowlDoorCard(acId, "eng_1_fan");
+    expect(getCowlsButtonVisual(getAircraftById(acId)!)).toEqual({
+      state: "open",
+      label: "⚠ COWLS / DOORS: 1 OPEN"
+    });
+
+    await tapAircraftCowlDoorCard(acId, "eng_1_core");
+    const lockedRes = await tapAircraftCowlDoorCard(acId, "eng_1_fan");
+    expect(lockedRes.lockedMessage).toContain("FAN / CORE COWLS");
+
+    // Closeout must be blocked while #1 FAN / CORE COWLS is open
+    const blockedClose = await closeOutAircraftTab(acId);
+    expect(blockedClose.ok).toBe(false);
+
+    // Accidental tap on FWD E/E DOOR reset via X removes it from closeout openedHistory
+    await tapAircraftCowlDoorCard(acId, "door_737_fwd_ee");
+    await resetAircraftCowlDoorCard(acId, "door_737_fwd_ee");
+
+    // Latch all open cowls -> turns GREEN LATCHED and unlocks closeout with warning text
+    await verifyAllAircraftCowlsDoors(acId);
+    const afterLatch = getAircraftById(acId)!;
+    expect(getCowlsButtonVisual(afterLatch)).toEqual({
+      state: "verified",
+      label: "COWLS / DOORS: LATCHED ✓"
+    });
+    expect(buildCloseoutCowlWarning(afterLatch.openedHistory)).toBe(
+      "#1 ENG FAN/CORE COWLS WAS OPENED — CONFIRM ALL LATCHES SECURE"
+    );
+
+    // Apply a 3-part Task (LOTO + COWLS/DOORS + multi-line NOTE) and verify UNDO restores exact prior state
+    const task = await saveTaskTemplate({
+      title: "IDG OIL FILTER CHECK",
+      ataChapter: "24 ELEC",
+      allFleets: false,
+      effectivity: ["737-800"],
+      lotoSteps: [
+        { id: "s1", type: "cb", location: "P6-2", description: "GEN 1 CTRL", custom: {} }
+      ],
+      cowlSteps: [{ id: "c1", cardId: "door_737_main_ee", label: "MAIN E/E DOOR" }],
+      noteSteps: [{ id: "n1", text: "INSPECT IDG FILTER\nCHECK FOR METAL" }]
+    });
+    expect(task).not.toBeNull();
+
+    await applyTaskTemplateToAircraft(acId, task!);
+    const withTask = getAircraftById(acId)!;
+    expect(withTask.loto).toHaveLength(1);
+    expect(withTask.notes).toHaveLength(1);
+    expect(withTask.notes[0]?.text).toContain("\n");
+    expect(getLotoButtonVisual(withTask).state).toBe("open");
+    expect(getCowlsButtonVisual(withTask).state).toBe("open");
+
+    const undoneTitle = await undoLastAircraftTask(acId);
+    expect(undoneTitle).toBe("IDG OIL FILTER CHECK");
+    const afterUndo = getAircraftById(acId)!;
+    expect(afterUndo.loto).toHaveLength(0);
+    expect(afterUndo.notes).toHaveLength(0);
+    expect(getCowlsButtonVisual(afterUndo).state).toBe("verified");
+
+    await verifyAllAircraftLoto(acId);
+    expect((await closeOutAircraftTab(acId)).ok).toBe(true);
+  });
+
+  it("excludes GENERAL documents from QUICK REF while keeping them in LIBRARY", async () => {
+    await saveTextCardDocument({
+      title: "GENERAL TORQUE TABLE",
+      ataChapter: "GENERAL",
+      isGeneral: true,
+      effectivity: [],
+      cardBody: "STANDARD AN BOLT TORQUES"
+    });
+    await saveTextCardDocument({
+      title: "737-800 TIRE PRESSURES",
+      ataChapter: "32 LANDING GEAR",
+      isGeneral: false,
+      effectivity: ["737-800"],
+      cardBody: "MAIN 205 PSI / NOSE 180 PSI"
+    });
+
+    expect(getLibraryDocsFiltered("ALL")).toHaveLength(2);
+    expect(getLibraryDocsFiltered("GENERAL")).toHaveLength(1);
+
+    const quickRef800 = getQuickRefDocsForFleet("737-800");
+    expect(quickRef800).toHaveLength(1);
+    expect(quickRef800[0]?.title).toBe("737-800 TIRE PRESSURES");
+    expect(getQuickRefDocsForFleet("A320")).toHaveLength(0);
+  });
+
+  it("enforces 3-tier FAA Carrier Filtering (known_tails + Carrier -> LEASED / TRUST -> SHOW ALL CARRIERS)", async () => {
+    seedCommercialPackForTests({
+      N963WN: {
+        mfr: "BOEING",
+        model: "737-7H4",
+        fleet: "737-700",
+        cat: "COMMERCIAL",
+        reg: "WN"
+      },
+      N963TR: {
+        mfr: "BOEING",
+        model: "737-800",
+        fleet: "737-800",
+        cat: "COMMERCIAL",
+        reg: "TRUST"
+      },
+      N963AN: {
+        mfr: "BOEING",
+        model: "737-823",
+        fleet: "737-800",
+        cat: "COMMERCIAL",
+        reg: "AA"
+      },
+      N963DL: {
+        mfr: "BOEING",
+        model: "737-932",
+        fleet: "737-900",
+        cat: "COMMERCIAL",
+        reg: "DL"
+      }
+    });
+
+    // Save N963DL locally in known_tails -> must promote to Tier 1 even when filtering for WN!
+    await saveKnownTailPreferences("N963DL", { etops: true });
+
+    let hiddenCount = 0;
+    const filtered = await searchTailsByNosePrefix(
+      "963",
+      ["737-700", "737-800"],
+      false,
+      {
+        carrierFilter: ["WN"],
+        showAllCarriers: false,
+        onHiddenCarrierCount: (cnt) => {
+          hiddenCount = cnt;
+        }
+      }
+    );
+
+    expect(hiddenCount).toBe(1); // N963AN (AA) is hidden in Tier 3
+    expect(filtered.map((m) => [m.tail, m.tier, Boolean(m.isLeasedTrust)])).toEqual([
+      ["N963WN", 1, false],
+      ["N963DL", 1, false],
+      ["N963TR", 2, true]
+    ]);
+
+    // Toggling SHOW ALL CARRIERS reveals Tier 3 matches immediately
+    const allShown = await searchTailsByNosePrefix(
+      "963",
+      ["737-700", "737-800"],
+      false,
+      {
+        carrierFilter: ["WN"],
+        showAllCarriers: true
+      }
+    );
+    expect(allShown.map((m) => m.tail)).toEqual([
+      "N963WN",
+      "N963DL",
+      "N963TR",
+      "N963AN"
+    ]);
+  });
+
+  it("persists DISPLAY COMPONENT ID, preserves hidden componentId metadata, and broadcasts Crew Sync on merged notes", async () => {
+    expect(getLotoConfig().displayComponentId).toBe(false);
+    await setDisplayComponentId(true);
+    expect(getLotoConfig().displayComponentId).toBe(true);
+
+    await resetLotoItemsConfigToDefault();
+    expect(getLotoConfig().displayComponentId).toBe(false);
+
+    await mergeImportedLotoConfig({ displayComponentId: true });
+    expect(getLotoConfig().displayComponentId).toBe(true);
+    await setDisplayComponentId(false);
+
+    // Even with displayComponentId === false, componentId metadata survives Task save + apply!
+    const tpl = await saveTaskTemplate({
+      title: "THRUST REVERSER ISOLATION",
+      ataChapter: "78 EXHAUST / T/R",
+      allFleets: false,
+      effectivity: ["737-800"],
+      lotoSteps: [
+        {
+          id: "l1",
+          type: "cb",
+          location: "P18-2 • B5",
+          description: "ENGINE 1 THRUST REVERSER CONT",
+          componentId: "C00276",
+          custom: {}
+        }
+      ],
+      cowlSteps: [],
+      noteSteps: []
+    });
+    expect(tpl?.lotoSteps[0]?.componentId).toBe("C00276");
+
+    const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
+    const acId = opened.aircraft!.id;
+    await applyTaskTemplateToAircraft(acId, tpl!);
+    expect(getAircraftById(acId)?.loto[0]?.componentId).toBe("C00276");
+
+    // Verify addAircraftNote triggers live Crew Sync hook for merged assignment notes
+    const syncedSnapshots: AircraftSyncedSnapshot[] = [];
+    registerAircraftSyncHooks({
+      onAircraftMutated: (snap) => {
+        syncedSnapshots.push(snap);
+      }
+    });
+    await addAircraftNote(acId, "CHECK: SC");
+    expect(syncedSnapshots.length).toBeGreaterThanOrEqual(1);
+    expect(syncedSnapshots[syncedSnapshots.length - 1]?.notes[0]?.text).toBe("CHECK: SC");
+  });
+});

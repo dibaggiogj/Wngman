@@ -12,50 +12,63 @@
    - Staging: `staging.wngman.app` and `staging.wngman.app/api/*`.
    - Never hardcode or expose `*.pages.dev` or `*.workers.dev` hostnames in client code.
 3. **Design Donor, Not Code Donor:**
-   - Reuse visual tokens from the v1 template (`#0b111a` graveyard-shift dark default, `#eef2f7` light mode with `color-scheme: only light` + `forced-color-adjust: none` Samsung/Android auto-dark locks, `--ui-scale` `80%`–`115%`, safe-area insets, and `mix-blend-mode` logo treatments).
-   - Carry over ONLY three legacy graphic files: `logo-dark.jpg`, `logo-light.jpg`, and `b737-divider.png`. App icons use clean placeholders until final icon artwork is created.
+   - Reuse visual tokens from the v1 template (`#0b111a` graveyard-shift dark default, `#eef2f7` light mode with `color-scheme: only light` + `forced-color-adjust: none` Samsung/Android auto-dark locks, `--ui-scale` `80%`–`120%` with `13.5px` = `100%` baseline, safe-area insets, and `mix-blend-mode` logo treatments).
+   - Carry over ONLY three legacy graphic files: `logo-dark.jpg`, `logo-light.jpg`, and `b737-divider.png`. App icons use clean `MX WM` placeholders until final icon artwork is created.
    - Rebuild all application logic, state management, storage, Service Worker caching, and Cloudflare Worker endpoints from scratch.
 
 ---
 
-## 2. Human-in-the-Loop Workflow & GitHub Handoff
+## 2. Two-Environment Notebook ↔ Gemini AG Workflow
 
-1. **Roles:** The human partner is the aviation maintenance domain expert, product owner, infrastructure operator (GitHub Web/Mobile + Cloudflare), and QA lead—not a line-by-line code reviewer. The AI owns all software engineering rigor, security auditing, and automated test coverage.
-2. **ALL-CAPS Page & Button Sign-Off Before Code:**
-   - Before writing implementation code for any UI slice, review and confirm every **PAGE** and **BUTTON** in **ALL CAPS** (e.g., `HOME` page, `ADD A/C` button), including exact tap behavior, offline/online tier, and edge cases.
+1. **Roles & Two-Environment Split:**
+   - **Human Partner:** Aviation maintenance domain expert, product owner, Cloudflare/GitHub infrastructure operator, and QA lead—not a line-by-line code reviewer. The AI owns all software engineering rigor, security auditing, and automated test coverage.
+   - **Notebook (`AI PWA design`):** Owns architecture brainstorming, spec refinement, automated **4-Lane Build Queue** cohesion, and copyable prompt generation:
+     - `Lane A` — UI / Layout Polish
+     - `Lane B` — App Logic & Features
+     - `Lane C` — Data / Registry / Storage
+     - `Lane D` — Backend / Comms / Infra & Rules
+   - **Gemini AG (`Google Carbon` on `High` thinking):** Owns all direct workspace file edits, automated test execution, and atomic `staging` commits inside a **fresh chat session per Build Queue**.
+   - **Retired Delivery Formats:** Legacy PC Codespaces terminal paste scripts (`cat << 'WNGMAN_EOF'`), Mobile single-file GitHub copy-paste handoff blocks, and Mobile SSH (`Termux` + `tmux`) workflows are permanently retired. One-time external infrastructure setups use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*).
+2. **ALL-CAPS Sign-Off & Implementation Plan Gate:**
+   - Start every Build Queue from a verified clean working tree on branch `staging` (`git branch --show-current` is `staging` and `git status` is clean).
+   - Before editing any files, inspect referenced docs/code and present a concise **ALL-CAPS Implementation Plan** confirming every affected **PAGE**, **MODAL**, and **BUTTON** (or **DOC** / **RULE FILE**), exact tap behavior, offline/online tier, edge cases, and exact file paths—then **wait for explicit human approval**.
    - **Zero Silent Assumptions:** Stop, surface unstated edge cases in plain English, and recommend a pragmatic default before writing code.
-3. **Zero Snippets (Complete Drop-In Files Only):**
-   - Every file delivery MUST be 100% complete from line 1 to the final line. Placeholders such as `// ...rest of file` or partial diffs are strictly prohibited.
-4. **File Size & Pacing Limits:**
-   - **Hard Ceiling:** Maximum **500 lines** per code/stylesheet file (enforced by CI; static data/JSON dictionaries exempted only when justified).
-   - **Target Zone:** Aim for **200–350 lines** on new modules so future updates never force emergency splits.
-   - **Turn Pacing:** Deliver **1–2 files per turn** maximum, and strictly **1 file per turn** whenever a file exceeds ~300 lines. Wait for human confirmation before sending the next file.
-5. **Standardized Handoff Block (One-Tap Copyable Fields):** Every file delivery MUST include:
-   - **Pre-Flight Check:** Line count + rule compliance summary.
-   - **Action:** `CREATE`, `REPLACE`, or `DELETE` (flagging whenever Web Browser is easier than GitHub Mobile).
-   - **Exact File Path:** Placed in its own standalone fenced code block (`text`) for one-tap copying.
-   - **Commit Title:** Placed in its own standalone fenced code block (`text`) for one-tap copying.
-   - **Commit Description:** Placed in its own standalone fenced code block (`text`) for one-tap copying.
-   - **Full Code Block:** Complete copy-pasteable file in its own fenced code block.
-6. **Bottom-Up Branch & Merge Discipline:**
-   - Multi-file changes are committed onto a `staging` or feature branch—creating leaf/dependency files first and wiring entry files last—so single-file GitHub commits never trigger broken mid-feature deploys on `main`.
-   - Never merge a Pull Request unless all GitHub Actions checks are green.
-   - **No Unsolicited Refactors:** Never modify files outside the active feature scope, and never mix refactoring with feature work in the same PR.
-7. **Guided Setup & Browser-Only Tooling:**
-   - GitHub Actions handles `npm install`, typechecking, linting, tests, and Cloudflare deployments automatically.
-   - One-time complex tasks use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*), using browser-based **GitHub Codespaces** if a terminal command is ever required.
+3. **Prompt Contract (`DONE WHEN` & `MUST NEVER`):**
+   - Every queued item (`Q<N>.1`, `Q<N>.2`, ...) MUST carry explicit **`DONE WHEN`** acceptance criteria and **`MUST NEVER`** guardrails. Every clause is verified before committing.
+4. **Complete Direct Edits & File-Size Limits:**
+   - Edit files directly on disk with 100% complete code—zero placeholders (`// ...rest of file`), stubs, or dead code.
+   - **Hard Ceiling:** Maximum **700 lines** per code/stylesheet file (enforced by CI). Static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the 700-line cap.
+   - **Target Zone:** Aim for **200–450 lines** on new modules so future updates and UI/UX refinements never force emergency splits.
+5. **Mandatory Test Coverage Mandate:**
+   - **Logic, Data & Worker Changes (`Lane B` / `Lane C` / `Lane D`):** Add or update **Vitest** unit and security tests (including negative `400`/`403`/`429` route tests for Worker endpoints).
+   - **UI, Layout & Routing Changes (`Lane A` / `Lane B`):** Add or update **Playwright** E2E assertions covering **mobile portrait**, **mobile landscape**, and **iPad** viewports (`>= 44×44 px` touch targets, zero unintended overflow, offline resilience).
+6. **Atomic Commits & Branch Discipline (`staging` Only):**
+   - Work strictly on `staging` (or an explicitly approved feature branch off `staging`)—NEVER commit or push directly to `main`.
+   - Create **atomic commits on `staging`** (one logical commit per queued item, ordered bottom-up so leaf modules land cleanly before entry wiring) once verification passes and commit approval is given. Never merge a Pull Request to `main` unless all GitHub Actions checks are green.
+   - **No Unsolicited Refactors:** Never modify files outside the active Build Queue scope, and never mix unrelated refactoring with feature work.
+7. **Queue Closeout & 6-Field Notebook Handoff Block:**
+   - Close every Build Queue with green `npm run check` (+ Playwright E2E when UI/routing changes), an **Adversarial Self-Audit**, a numbered **Aviation QA Checklist**, and a single standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO AI PWA DESIGN)** containing ONLY these 6 compact fields:
+     1. `QUEUE / BRANCH / GIT STATUS`
+     2. `ITEMS & DEVIATIONS`
+     3. `FILES CHANGED` (`CREATED`, `MODIFIED`, `DELETED`)
+     4. `LIVING DOCS UPDATED`
+     5. `VERIFICATION & AUDIT`
+     6. `FOLLOW-UPS / HARDWARE CHECKS`
 
 ---
 
 ## 3. Codebase Organization & Living Context
 
 1. **Vertical Feature Slices & One-Way Imports:**
-   - Structure code by domain capability with strict downward imports: `app -> pages -> features -> entities -> shared`.
-   - Sibling `features/*` modules MUST NOT import directly from one another (enforced via linter rules).
-   - Split CSS into clean, non-overlapping stylesheets under `src/shared/styles/` (`tokens.css`, `shell.css`, and domain-scoped sheets), each well under 500 lines.
-2. **Living Documentation (AI Context Anchors):**
+   - Structure code by domain capability with strict downward imports: `app -> pages -> features -> entities -> shared` (`worker/*` is 100% isolated from `src/*`).
+   - Sibling `features/*` modules MUST NOT import directly from one another (enforced via ESLint and `scripts/ci-guards.mjs`).
+   - Split CSS into clean, non-overlapping stylesheets under `src/shared/styles/` (`tokens.css`, `shell.css`, and domain-scoped sheets), each within the 700-line ceiling.
+2. **Living Documentation & Agent Rules (AI Context Anchors):**
+   - `GEMINI.md` — Lean `always_on` workspace rule anchor loading `docs/AI_RULES.md` and referencing living docs + `.agents/rules/*.md`.
+   - `.agents/rules/*.md` — Scoped glob and manual Antigravity rule files (`worker-security.md`, `ipad-ui-hardware.md`, `release-audit.md`).
    - `docs/AI_RULES.md` — This canonical rulebook.
-   - `docs/PROJECT_INDEX.md` — Updated at the end of every milestone with every repo file path and its one-line responsibility.
+   - `docs/MASTER_SPEC.md` — Locked master UI, page, modal, button, security, and backend specification.
+   - `docs/PROJECT_INDEX.md` — Updated whenever files are added, moved, or removed with every repo file path and its one-line responsibility.
    - `docs/SYSTEM_MAP.md` — Active pages, Worker routes, local storage schemas, and offline tiers.
    - `docs/RUNBOOKS.md` — Step-by-step operational playbooks (rollback, token rotation, cache reset).
    - `docs/adr/` — Brief Architecture Decision Records explaining the *why* behind major technical choices.
@@ -65,11 +78,11 @@
 ## 4. Corporate IT & InfoSec Compatibility (Top Priority)
 
 1. **Zero Third-Party Browser Requests:**
-   - Self-host 100% of scripts, stylesheets, icons, and libraries (e.g., map/QR utilities) directly on `wngman.app`.
-   - External CDNs (such as unpkg, jsdelivr, Google Fonts, or Google Identity scripts), third-party analytics, ad pixels, and telemetry trackers are strictly banned.
+   - Self-host 100% of scripts, stylesheets, icons, and libraries (e.g., map/QR/PDF utilities) directly on `wngman.app`.
+   - External CDNs (such as unpkg, jsdelivr, cdnjs, Google Fonts, or Google Identity scripts), third-party analytics, ad pixels, and telemetry trackers are strictly banned.
 2. **Zero Credential-Harvesting or Exfiltration Signals:**
    - No user accounts, passwords, OAuth/Google Sign-In, or corporate email collection.
-   - Local profile unlock stores ONLY **Last Name**, **First Initial**, and **Airport Station** on-device. Never transmit personal identity fields to external APIs, and never mimic airline/company login portals.
+   - Local profile unlock stores ONLY **Last Name**, **First Initial**, **Airport Station**, and **My Fleets**—plus any optional local-only carrier/fleet filters—strictly on-device. Never transmit personal identity fields or local-only carrier filters to external APIs, and never mimic airline/company login portals.
    - Workplace photos, audio recordings, and personal reference PDFs/images NEVER upload to cloud storage (no R2, no cloud DB).
 3. **Predictable HTTPS Traffic Only:**
    - Standard HTTPS (port 443) `GET`/`POST` JSON requests to `wngman.app/api/*` triggered by user action or controlled refreshes.
@@ -85,12 +98,12 @@
 
 ## 5. Security, Stateless Edge Proxy & Scale (2,000 Concurrent Users)
 
-1. **Zero Cloud Database Architecture:** User workspaces live locally on each device. Cross-device transfer uses versioned manual **Export / Import** in Settings (`.json` for settings/templates/notes; `.zip` for full library archives).
+1. **Zero Cloud Database Architecture:** User workspaces live locally on each device. Cross-device transfer uses versioned manual **Export / Import** in Settings/Library (`.json` for settings/templates/notes; `.zip` for full library archives).
 2. **Edge-Cached Public API Proxies (`wngman.app/api/*`):**
    - Never call external public APIs or map/radar tile servers directly from the browser.
-   - Route public data fetches through stateless Cloudflare Workers that enforce: strict input validation (shared Zod schemas), CORS locked to `wngman.app`, rate limiting, payload size caps, upstream fetch timeouts, and **Cloudflare Edge Caching** + stale-if-error fallbacks so 2,000 shift-change users share cached upstream responses without hitting public API rate limits.
+   - Route public data fetches through stateless Cloudflare Workers that enforce: strict input validation (shared Zod schemas), CORS locked to `wngman.app` / `staging.wngman.app`, fail-closed auth where gated, rate limiting, payload size caps, upstream fetch timeouts, and **Cloudflare Edge Caching** + stale-if-error fallbacks so 2,000 shift-change users share cached upstream responses without hitting public API rate limits.
 3. **Permissive Dependencies Only:** Every bundled npm package must use a permissive license (`MIT`, `Apache-2.0`, `BSD`, `ISC`), contain zero phone-home telemetry, and fit within our bundle-size budget.
-4. **Strict Secret Hygiene:** Never paste live API tokens or secrets into chat. Use least-privilege scoped Cloudflare tokens stored solely in GitHub Actions / Cloudflare encrypted secrets.
+4. **Strict Secret Hygiene:** Never paste, read, log, or commit live API tokens or secrets. Use least-privilege scoped Cloudflare tokens stored solely in GitHub Actions / Cloudflare encrypted secrets.
 
 ---
 
@@ -99,7 +112,7 @@
 1. **Explicit Feature Offline Tiers:** Classify every feature before coding as **Full Offline**, **Offline Read-Only**, or **Online-Only**. Online-only controls must show calm offline state indicators rather than raw errors or endless spinners.
 2. **Wi-Fi ↔ Cellular ("Lie-Fi") & Captive-Portal Protection:**
    - Enforce an 8–10 second `AbortController` timeout on every network `fetch`; never trust `navigator.onLine` alone.
-   - Verify HTTP `200` status AND exact expected `Content-Type` headers before caching or parsing responses so corporate Wi-Fi captive portals or firewall HTML block pages never corrupt local caches.
+   - Verify HTTP `2xx` (`response.ok`) status AND exact expected `Content-Type` headers before caching or parsing responses so corporate Wi-Fi captive portals or firewall HTML block pages never corrupt local caches.
    - Add randomized jitter (`0–5s`) to any automatic reconnect/refresh triggers to prevent shift-change thundering herds.
 3. **On-Device Storage Architecture (IndexedDB + OPFS):**
    - Store structured state in **IndexedDB** and binary media/documents in **Origin Private File System (OPFS)** via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
@@ -110,25 +123,25 @@
    - Request `navigator.storage.persist()`, warn users against splitting data between isolated Safari-tab and Home-Screen storage containers, and keep **Clear Local Storage** confirmation-protected inside Settings (no shift-end wipe prompts).
 5. **Polite Camera & Microphone Lifecycle:**
    - Single-Page App navigation (zero full-page reloads mid-session).
-   - Request camera/microphone permissions ONLY on explicit user tap/hold, immediately call `track.stop()` when capture ends, and render plain-English iPadOS/OS recovery steps if permissions are denied.
+   - Request camera/microphone permissions ONLY on explicit user tap/hold, immediately call `track.stop()` (and reset `torch` state) when capture ends, and render plain-English iPadOS/OS recovery steps if permissions are denied.
 6. **Non-Disruptive Service Worker Updates:** Tie caches to build hashes via Workbox and surface a calm *"Update ready — Tap to refresh"* prompt—never force-reload an active maintenance screen mid-task.
 
 ---
 
 ## 7. Self-Policing CI Gates, QA Protocols & Diagnostics
 
-1. **Mandatory CI Gates:** Every PR runs TypeScript (`strict: true`, zero `any`), ESLint (500-line file cap, import boundaries, banned `eval`/CDN/legacy-casing checks), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI smoke tests, `npm audit`, and bundle-size checks.
-2. **Adversarial Self-Audit:** Before advising merge on any feature branch, the AI runs a dedicated security, IT-red-flag, and iPadOS quirk audit across all touched files.
+1. **Mandatory CI Gates:** Every PR and Build Queue runs TypeScript (`strict: true`, zero `any`), ESLint + `scripts/ci-guards.mjs` (700-line file cap with static catalog exemptions, import boundaries, banned `eval`/CDN/legacy-casing checks), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI tests across mobile portrait, mobile landscape, and iPad viewports, `npm audit`, and bundle-size checks.
+2. **Adversarial Self-Audit:** Before committing or advising merge on any branch, the AI runs a dedicated security, IT-red-flag, import-boundary, and iPadOS quirk audit across all touched files (see `.agents/rules/release-audit.md`).
 3. **Plain-English QA & Sanitized Diagnostics:**
-   - Every testable build ships with a numbered, aviation-terminology QA checklist covering happy paths, invalid inputs, Airplane Mode, Wi-Fi-to-cellular handoffs, and iPad Safari/PWA checks.
+   - Every testable build ships with a numbered, aviation-terminology QA checklist covering happy paths, invalid inputs, Airplane Mode, Wi-Fi-to-cellular handoffs, and mobile/iPad Safari & PWA checks.
    - Ship a built-in **COPY DIAGNOSTICS** button capturing only build version, active page, Service Worker state, storage quota %, and sanitized error codes (zero IPs, network names, or personal data).
 
 ---
 
-## 8. Mandatory Per-Turn AI Pre-Flight Checklist
+## 8. Mandatory Pre-Commit & Closeout Verification Gate
 
-Before outputting any code file in chat, verify and display:
-- `[ ]` **Complete File & Size:** Line 1 to EOF, zero snippets, `<= 500` lines (target `200–350`).
-- `[ ]` **Brand & Spec Match:** Strictly `Wngman`; matches confirmed ALL-CAPS page/button spec.
-- `[ ]` **IT & Security Clean:** Zero external CDNs/trackers, zero `eval`, strict types, validated inputs.
-- `[ ]` **iPad & Offline Safe:** 44×44 px touch targets, fetch timeouts + `Content-Type` checks, hardware tracks stopped cleanly.
+Before creating atomic `staging` commits or emitting the **Notebook Handoff Block**, verify:
+- `[ ]` **Plan & Clause Match:** Approved ALL-CAPS `PAGE`/`MODAL`/`BUTTON` spec; every `DONE WHEN` satisfied and zero `MUST NEVER` violated; strictly `Wngman` / `MX Wngman`.
+- `[ ]` **Size & Slice Clean:** Complete files, `<= 700` lines (target `200–450`; static catalogs exempted), downward slice imports intact, living docs synced.
+- `[ ]` **IT, Security & iPad Safe:** Zero external CDNs/trackers/`eval`/secrets, local-only identity & optional carrier filters, `>= 44×44 px` touch targets, fetch timeouts + `Content-Type` checks, hardware tracks + `torch` stopped cleanly.
+- `[ ]` **Tests, Commits & Handoff:** `npm run check` (+ multi-viewport Playwright E2E when UI/routing changes) green, Adversarial Self-Audit + Aviation QA Checklist complete, atomic `staging` commits created, and 6-field **NOTEBOOK HANDOFF (COPY BACK TO AI PWA DESIGN)** output.

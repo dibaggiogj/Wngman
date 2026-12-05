@@ -1,0 +1,103 @@
+export type PageId =
+  | "home"
+  | "overview"
+  | "cowls"
+  | "loto"
+  | "routines"
+  | "quickref"
+  | "weather"
+  | "lobbies"
+  | "comms"
+  | "library"
+  | "board-qr"
+  | "profile"
+  | "feedback"
+  | "admin";
+
+export interface AppEventMap {
+  readonly navigate: {
+    readonly page: PageId;
+    readonly pushHistory?: boolean;
+  };
+  readonly profile_changed: {
+    readonly unlocked: boolean;
+    readonly station: string;
+  };
+  readonly aircraft_changed: {
+    readonly activeAircraftId: string | null;
+    readonly reason: string;
+  };
+  readonly home_workspace_changed: {
+    readonly reason: string;
+  };
+  readonly library_changed: {
+    readonly scope: "docs" | "tasks" | "loto_config" | "all";
+  };
+  readonly weather_changed: {
+    readonly station: string;
+    readonly hasAlert: boolean;
+  };
+  readonly lobbies_status_changed: {
+    readonly hasUnread: boolean;
+    readonly totalVoiceCount: number;
+    readonly hotMicActive: boolean;
+  };
+  readonly comms_room_changed: {
+    readonly roomId: string | null;
+    readonly connected: boolean;
+  };
+  readonly sw_update_ready: {
+    readonly buildHash: string;
+  };
+  readonly pwa_install_available: {
+    readonly available: boolean;
+  };
+  readonly admin_session_changed: {
+    readonly unlocked: boolean;
+  };
+}
+
+export type AppEventName = keyof AppEventMap;
+export type AppEventHandler<K extends AppEventName> = (payload: AppEventMap[K]) => void;
+
+const listeners = new Map<AppEventName, Set<(payload: never) => void>>();
+
+export function onAppEvent<K extends AppEventName>(
+  event: K,
+  handler: AppEventHandler<K>
+): () => void {
+  let bucket = listeners.get(event);
+  if (!bucket) {
+    bucket = new Set();
+    listeners.set(event, bucket);
+  }
+  const typedHandler = handler as unknown as (payload: never) => void;
+  bucket.add(typedHandler);
+
+  return (): void => {
+    bucket?.delete(typedHandler);
+    if (bucket && bucket.size === 0) {
+      listeners.delete(event);
+    }
+  };
+}
+
+export function emitAppEvent<K extends AppEventName>(
+  event: K,
+  payload: AppEventMap[K]
+): void {
+  const bucket = listeners.get(event);
+  if (!bucket || bucket.size === 0) return;
+
+  for (const fn of Array.from(bucket)) {
+    try {
+      (fn as unknown as AppEventHandler<K>)(payload);
+    } catch {
+      // Prevent an isolated subscriber exception from breaking sibling UI updates
+    }
+  }
+}
+
+export function clearAllAppEventListeners(): void {
+  listeners.clear();
+}
