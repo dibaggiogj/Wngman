@@ -1,3 +1,4 @@
+import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
@@ -57,6 +58,7 @@ export interface ProfilePreferences {
   readonly firstInitial: string;
   readonly station: string;
   readonly myFleets: MyFleetsSelection;
+  readonly carrierFilter: readonly string[];
   readonly runTaxiExp: string;
   readonly hasRunTaxiFront: boolean;
   readonly hasRunTaxiBack: boolean;
@@ -142,6 +144,7 @@ function createDefaultProfile(): ProfilePreferences {
       gaEnabled: false,
       fleets: []
     },
+    carrierFilter: [],
     runTaxiExp: "",
     hasRunTaxiFront: false,
     hasRunTaxiBack: false,
@@ -258,6 +261,7 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
       ...stored,
       key: "singleton",
       myFleets: mergedFleets,
+      carrierFilter: sanitizeCarrierFilterCodes(stored.carrierFilter),
       uiScale: sanitizeUiScale(stored.uiScale)
     };
     cachedProfile = {
@@ -323,6 +327,9 @@ export async function updateProfile(
     idReady,
     flReady
   );
+  const cleanCarriers = sanitizeCarrierFilterCodes(
+    patch.carrierFilter !== undefined ? patch.carrierFilter : cachedProfile.carrierFilter
+  );
 
   cachedProfile = {
     ...cachedProfile,
@@ -332,6 +339,7 @@ export async function updateProfile(
     firstInitial: cleanInit,
     station: cleanSta,
     myFleets: nextFleets,
+    carrierFilter: cleanCarriers,
     uiScale: cleanScale,
     lockedCards: cleanLockedCards,
     updatedAt: Date.now()

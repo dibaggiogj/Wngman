@@ -19,6 +19,10 @@ import {
 } from "@features/device-guides/device-guides";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import {
+  formatCarrierSummaryLabel,
+  PUBLIC_US_CARRIERS
+} from "@shared/config/carriers";
+import {
   COMMERCIAL_OEM_GROUPS,
   GA_OEM_GROUPS,
   type OemFleetGroup
@@ -55,6 +59,7 @@ export function createMyFleetsCard(): {
   readonly refresh: () => void;
 } {
   const expandedOems = new Set<string>(["BOEING"]);
+  let carrierDropdownOpen = false;
   const shell = createCollapsibleProfileCard({
     cardId: "fleets",
     title: "MY FLEETS",
@@ -82,7 +87,33 @@ export function createMyFleetsCard(): {
   const accHost = document.createElement("div");
   accHost.className = "oem-accordion-list";
 
-  shell.bodyEl.append(catGrid, accHost);
+  const carrierWrap = document.createElement("div");
+  carrierWrap.className = "field-group";
+  const carrierLbl = document.createElement("label");
+  carrierLbl.textContent = "CARRIER FILTER (OPTIONAL)";
+
+  const carrierAcc = document.createElement("div");
+  carrierAcc.className = "oem-accordion";
+  const carrierHeadBtn = document.createElement("button");
+  carrierHeadBtn.type = "button";
+  carrierHeadBtn.className = "oem-acc-head";
+  carrierHeadBtn.id = "btn-carrier-filter-dropdown";
+  const carrierHeadLeft = document.createElement("span");
+  const carrierHeadRight = document.createElement("span");
+  carrierHeadBtn.append(carrierHeadLeft, carrierHeadRight);
+
+  const carrierBody = document.createElement("div");
+  carrierBody.className = "oem-acc-body hidden";
+
+  carrierHeadBtn.addEventListener("click", () => {
+    carrierDropdownOpen = !carrierDropdownOpen;
+    refresh();
+  });
+
+  carrierAcc.append(carrierHeadBtn, carrierBody);
+  carrierWrap.append(carrierLbl, carrierAcc);
+
+  shell.bodyEl.append(catGrid, accHost, carrierWrap);
 
   const toggleFleetCode = (fleet: string): void => {
     const prof = getProfile();
@@ -184,6 +215,40 @@ export function createMyFleetsCard(): {
       for (const grp of GA_OEM_GROUPS) {
         accHost.appendChild(renderGroupAccordion(grp, selectedSet));
       }
+    }
+
+    const activeCarriers = getProfile().carrierFilter;
+    const activeCarrierSet = new Set(activeCarriers);
+    carrierHeadLeft.textContent = formatCarrierSummaryLabel(activeCarriers);
+    carrierHeadLeft.style.color = activeCarriers.length > 0 ? "var(--accent)" : "";
+    carrierHeadRight.textContent = carrierDropdownOpen ? "▴" : "▾";
+    carrierBody.className = carrierDropdownOpen ? "oem-acc-body" : "oem-acc-body hidden";
+    carrierBody.innerHTML = "";
+
+    const allCarriersChip = document.createElement("button");
+    allCarriersChip.type = "button";
+    allCarriersChip.className =
+      activeCarriers.length === 0 ? "fleet-toggle-chip active" : "fleet-toggle-chip";
+    allCarriersChip.textContent = "ALL CARRIERS";
+    allCarriersChip.addEventListener("click", () => {
+      void updateProfile({ carrierFilter: [] });
+    });
+    carrierBody.appendChild(allCarriersChip);
+
+    for (const c of PUBLIC_US_CARRIERS) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = activeCarrierSet.has(c.code)
+        ? "fleet-toggle-chip active"
+        : "fleet-toggle-chip";
+      chip.textContent = c.label;
+      chip.addEventListener("click", () => {
+        const next = new Set(getProfile().carrierFilter);
+        if (next.has(c.code)) next.delete(c.code);
+        else next.add(c.code);
+        void updateProfile({ carrierFilter: Array.from(next) });
+      });
+      carrierBody.appendChild(chip);
     }
   };
 

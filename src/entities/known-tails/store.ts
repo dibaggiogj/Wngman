@@ -16,6 +16,7 @@ export interface FaaRegistryEntry {
   readonly fleet: string;
   readonly cat: FleetCategory;
   readonly hex?: string;
+  readonly reg?: string;
 }
 
 export interface FaaCommercialPack {
@@ -23,6 +24,8 @@ export interface FaaCommercialPack {
   readonly generatedAt: string;
   readonly tails: Readonly<Record<string, FaaRegistryEntry>>;
 }
+
+export type NoseMatchTier = 1 | 2 | 3;
 
 export interface TailLookupMatch {
   readonly tail: string;
@@ -32,6 +35,16 @@ export interface TailLookupMatch {
   readonly category: FleetCategory;
   readonly etopsRemembered: boolean;
   readonly isMyFleet: boolean;
+  readonly reg?: string;
+  readonly isKnownTail?: boolean;
+  readonly isLeasedTrust?: boolean;
+  readonly tier?: NoseMatchTier;
+}
+
+export interface NosePrefixSearchOptions {
+  readonly carrierFilter?: readonly string[];
+  readonly showAllCarriers?: boolean;
+  readonly onHiddenCarrierCount?: (hiddenCount: number) => void;
 }
 
 const MAX_NOSE_MATCH_RESULTS = 30;
@@ -213,51 +226,108 @@ export async function resolveTailMetadata(tailRaw: string): Promise<{
 export async function searchTailsByNosePrefix(
   noseDigitsRaw: string,
   myFleets: readonly string[],
-  includeGa: boolean
+  includeGa: boolean,
+  options: NosePrefixSearchOptions = {}
 ): Promise<TailLookupMatch[]> {
   const digits = noseDigitsRaw.trim().replace(/[^0-9]/g, "");
-  if (digits.length < 3 || digits.length > 4) return [];
+  if (digits.length < 3 || digits.length > 4) {
+    options.onHiddenCarrierCount?.(0);
+    return [];
+  }
 
   const targetPrefix = `N${digits}`;
   const myFleetSet = new Set(myFleets.map((f) => normalizeFleetCode(f)));
+  const selectedCarriers = new Set(
+    (options.carrierFilter ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean)
+  );
+  const filterActive = selectedCarriers.size > 0;
   const commPack = await ensureCommercialPackLoaded();
 
-  const candidateEntries: [string, FaaRegistryEntry][] = [];
+  const candidateEntries = new Map<string, FaaRegistryEntry>();
   for (const [tail, entry] of Object.entries(commPack)) {
     if (tail.startsWith(targetPrefix)) {
-      candidateEntries.push([tail, entry]);
+      candidateEntries.set(tail, entry);
     }
   }
 
   if (includeGa) {
     const gaShard = await fetchGaShard(digits.slice(0, 2));
     for (const [tail, entry] of Object.entries(gaShard)) {
-      if (tail.startsWith(targetPrefix)) {
-        candidateEntries.push([tail, entry]);
+      if (tail.startsWith(targetPrefix) && !candidateEntries.has(tail)) {
+        candidateEntries.set(tail, entry);
       }
     }
   }
 
-  const matches: TailLookupMatch[] = candidateEntries.map(([tail, entry]) => {
-    const localMem = knownTailsMap.get(tail);
-    const fleet = localMem?.fleetOverride || normalizeFleetCode(entry.fleet);
-    return {
-      tail,
-      fleet,
-      mfr: entry.mfr,
-      model: entry.model,
-      category: entry.cat,
-      etopsRemembered: Boolean(localMem?.etops),
-      isMyFleet: myFleetSet.has(fleet)
-    };
-  });
+  // Ensure locally remembered known_tails matching the nose prefix are always included
+  for (const [tail, mem] of knownTailsMap.entries()) {
+    if (tail.startsWith(targetPrefix) && !candidateEntries.has(tail)) {
+      candidateEntries.set(tail, {
+        mfr: "",
+        model: "",
+        fleet: mem.fleetOverride || "",
+        cat: "COMMERCIAL"
+      });
+    }
+  }
 
-  matches.sort((a, b) => {
+  const allMatches: TailLookupMatch[] = Array.from(candidateEntries.entries()).map(
+    ([tail, entry]) => {
+      const localMem = knownTailsMap.get(tail);
+      const isKnownTail = Boolean(localMem);
+      const fleet = localMem?.fleetOverride || normalizeFleetCode(entry.fleet);
+      const isMyFleet = myFleetSet.has(fleet);
+      const reg = entry.reg ? entry.reg.trim().toUpperCase() : "";
+      const isLeasedTrust = reg === "TRUST";
+
+      let tier: NoseMatchTier = 1;
+      if (filterActive) {
+        if (isKnownTail || (reg && selectedCarriers.has(reg))) {
+          tier = 1;
+        } else if (isLeasedTrust && isMyFleet) {
+          tier = 2;
+        } else {
+          tier = 3;
+        }
+      }
+
+      return {
+        tail,
+        fleet,
+        mfr: entry.mfr,
+        model: entry.model,
+        category: entry.cat,
+        etopsRemembered: Boolean(localMem?.etops),
+        isMyFleet,
+        ...(reg ? { reg } : {}),
+        isKnownTail,
+        isLeasedTrust,
+        tier
+      };
+    }
+  );
+
+  allMatches.sort((a, b) => {
+    const tierA = a.tier ?? 1;
+    const tierB = b.tier ?? 1;
+    if (tierA !== tierB) return tierA - tierB;
     if (a.isMyFleet !== b.isMyFleet) return a.isMyFleet ? -1 : 1;
     return a.tail.localeCompare(b.tail);
   });
 
-  return matches.slice(0, MAX_NOSE_MATCH_RESULTS);
+  if (!filterActive) {
+    options.onHiddenCarrierCount?.(0);
+    return allMatches.slice(0, MAX_NOSE_MATCH_RESULTS);
+  }
+
+  const tier3Count = allMatches.filter((m) => m.tier === 3).length;
+  if (options.showAllCarriers) {
+    options.onHiddenCarrierCount?.(0);
+    return allMatches.slice(0, MAX_NOSE_MATCH_RESULTS);
+  }
+
+  options.onHiddenCarrierCount?.(tier3Count);
+  return allMatches.filter((m) => m.tier !== 3).slice(0, MAX_NOSE_MATCH_RESULTS);
 }
 
 export function seedCommercialPackForTests(

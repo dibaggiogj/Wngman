@@ -9,14 +9,14 @@ const SHARDS_DIR = join(FAA_OUT_DIR, "shards");
 const FAA_ZIP_URL = "https://registry.faa.gov/database/ReleasableAircraft.zip";
 
 const SEED_COMMERCIAL_TAILS = {
-  N737SW: { mfr: "BOEING", model: "737-7H4", fleet: "737-700", cat: "COMMERCIAL", hex: "A9E624" },
-  N8712L: { mfr: "BOEING", model: "737-8H4", fleet: "737-800", cat: "COMMERCIAL", hex: "AC0089" },
-  N8805Q: { mfr: "BOEING", model: "737-8", fleet: "737-MAX 8", cat: "COMMERCIAL", hex: "AC2110" },
-  N963WN: { mfr: "BOEING", model: "737-7H4", fleet: "737-700", cat: "COMMERCIAL", hex: "AD6711" },
-  N963AN: { mfr: "BOEING", model: "737-823", fleet: "737-800", cat: "COMMERCIAL", hex: "AD6619" },
-  N320AB: { mfr: "AIRBUS", model: "A320-214", fleet: "A320", cat: "COMMERCIAL", hex: "A36E01" },
-  N321DN: { mfr: "AIRBUS", model: "A321-211", fleet: "A321", cat: "COMMERCIAL", hex: "A372B4" },
-  N175HQ: { mfr: "EMBRAER", model: "ERJ 170-200 LR", fleet: "E175", cat: "COMMERCIAL", hex: "A12D4F" }
+  N737SW: { mfr: "BOEING", model: "737-7H4", fleet: "737-700", cat: "COMMERCIAL", hex: "A9E624", reg: "WN" },
+  N8712L: { mfr: "BOEING", model: "737-8H4", fleet: "737-800", cat: "COMMERCIAL", hex: "AC0089", reg: "WN" },
+  N8805Q: { mfr: "BOEING", model: "737-8", fleet: "737-MAX 8", cat: "COMMERCIAL", hex: "AC2110", reg: "WN" },
+  N963WN: { mfr: "BOEING", model: "737-7H4", fleet: "737-700", cat: "COMMERCIAL", hex: "AD6711", reg: "WN" },
+  N963AN: { mfr: "BOEING", model: "737-823", fleet: "737-800", cat: "COMMERCIAL", hex: "AD6619", reg: "AA" },
+  N320AB: { mfr: "AIRBUS", model: "A320-214", fleet: "A320", cat: "COMMERCIAL", hex: "A36E01", reg: "TRUST" },
+  N321DN: { mfr: "AIRBUS", model: "A321-211", fleet: "A321", cat: "COMMERCIAL", hex: "A372B4", reg: "DL" },
+  N175HQ: { mfr: "EMBRAER", model: "ERJ 170-200 LR", fleet: "E175", cat: "COMMERCIAL", hex: "A12D4F", reg: "YX" }
 };
 
 const SEED_GA_SHARDS = {
@@ -265,12 +265,64 @@ export function normalizeFaaModel(rawMfr, rawModel, meta = {}) {
   return { mfr: mfrUpper.slice(0, 18) || "GA", fleet: "OTHER GA", cat: "GA" };
 }
 
+const REGISTRANT_CARRIER_RULES = [
+  { code: "AA", re: /\bAMERICAN AIRLINES\b/ },
+  { code: "DL", re: /\bDELTA AIR LINES\b|\bDELTA AIRLINES\b/ },
+  { code: "UA", re: /\bUNITED AIR LINES\b|\bUNITED AIRLINES\b/ },
+  { code: "WN", re: /\bSOUTHWEST AIRLINES\b/ },
+  { code: "AS", re: /\bALASKA AIRLINES\b/ },
+  { code: "B6", re: /\bJETBLUE AIRWAYS\b|\bJETBLUE\b/ },
+  { code: "NK", re: /\bSPIRIT AIRLINES\b/ },
+  { code: "F9", re: /\bFRONTIER AIRLINES\b/ },
+  { code: "G4", re: /\bALLEGIANT AIR\b/ },
+  { code: "HA", re: /\bHAWAIIAN AIRLINES\b|\bHAWAIIAN HAL\b/ },
+  { code: "SY", re: /\bSUN COUNTRY\b|\bMN AIRLINES\b/ },
+  { code: "FX", re: /\bFEDERAL EXPRESS\b|\bFEDEX\b/ },
+  { code: "5X", re: /\bUNITED PARCEL SERVICE\b|\bUPS CO\b/ },
+  { code: "OO", re: /\bSKYWEST AIRLINES\b|\bSKYWEST LEASING\b/ },
+  { code: "YX", re: /\bREPUBLIC AIRWAYS\b|\bREPUBLIC AIRLINE\b/ },
+  { code: "9E", re: /\bENDEAVOR AIR\b/ },
+  { code: "MQ", re: /\bENVOY AIR\b|\bAMERICAN EAGLE AIRLINES\b/ },
+  { code: "OH", re: /\bPSA AIRLINES\b/ },
+  { code: "QX", re: /\bHORIZON AIR\b/ },
+  { code: "YV", re: /\bMESA AIRLINES\b/ },
+  { code: "G7", re: /\bGOJET AIRLINES\b/ },
+  { code: "C5", re: /\bCOMMUTEAIR\b|\bCHAMPLAIN ENTERPRISES\b/ },
+  { code: "ZW", re: /\bAIR WISCONSIN\b/ },
+  { code: "5Y", re: /\bATLAS AIR\b/ },
+  { code: "K4", re: /\bKALITTA AIR\b/ },
+  { code: "ABX", re: /\bABX AIR\b/ },
+  { code: "8C", re: /\bAIR TRANSPORT INTERNATIONAL\b/ },
+  { code: "PO", re: /\bPOLAR AIR CARGO\b/ },
+  { code: "M6", re: /\bAMERIJET\b/ },
+  { code: "MX", re: /\bBREEZE AVIATION\b|\bBREEZE AIRWAYS\b/ },
+  { code: "XP", re: /\bAVELO AIRLINES\b|\bTEMPO AVIATION\b/ }
+];
+
+const REGISTRANT_TRUST_RE =
+  /\bBANK OF UTAH\b|\bWILMINGTON TRUST\b|\bUMB BANK\b|\bWELLS FARGO\b|\bTVPX\b|\bU\s*S\s*BANK\b|\bCITIBANK\b|\bDEUTSCHE BANK\b|\bBOKF\b|\bOWNER TRUST\b|\bAIRCRAFT TRUST\b|\bTRUSTEE\b/;
+
+export function normalizeFaaRegistrant(rawName) {
+  const upper = String(rawName || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[.,/&-]+/g, " ")
+    .replace(/\s+/g, " ");
+  if (!upper) return "";
+
+  for (const rule of REGISTRANT_CARRIER_RULES) {
+    if (rule.re.test(upper)) return rule.code;
+  }
+  if (REGISTRANT_TRUST_RE.test(upper)) return "TRUST";
+  return "";
+}
+
 function getShardPrefix(tail) {
   const body = tail.replace(/^N/i, "").toUpperCase();
   return body.slice(0, 2).padEnd(2, "_");
 }
 
-function parseFaaTables(acftRefText, masterText) {
+export function parseFaaTables(acftRefText, masterText) {
   const refMap = new Map();
   for (const line of acftRefText.split(/\r?\n/)) {
     if (!line.trim()) continue;
@@ -291,21 +343,29 @@ function parseFaaTables(acftRefText, masterText) {
 
   const commercialTails = {};
   const gaShards = {};
+  let nameColIdx = 6;
 
   for (const line of masterText.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const cols = splitCsvLine(line);
     const nRaw = (cols[0] ?? "").replace(/^\uFEFF/, "").trim().toUpperCase();
+    if (!nRaw) continue;
+    if (nRaw === "N-NUMBER") {
+      const detectedIdx = cols.findIndex((c) => c.trim().toUpperCase() === "NAME");
+      if (detectedIdx !== -1) nameColIdx = detectedIdx;
+      continue;
+    }
+
     const mfrMdlCode = (cols[2] ?? "").trim();
     const statusCode = (cols[20] ?? "").trim().toUpperCase();
     const hex = (cols[33] ?? "").trim().toUpperCase();
+    if (statusCode === "D") continue;
 
-    if (!nRaw || nRaw === "N-NUMBER" || statusCode === "D") continue;
     const ref = refMap.get(mfrMdlCode);
     if (!ref) continue;
 
     const tail = nRaw.startsWith("N") ? nRaw : `N${nRaw}`;
-    const entry = {
+    const baseEntry = {
       mfr: ref.mfr,
       model: ref.model,
       fleet: ref.fleet,
@@ -314,11 +374,12 @@ function parseFaaTables(acftRefText, masterText) {
     };
 
     if (ref.cat === "COMMERCIAL") {
-      commercialTails[tail] = entry;
+      const reg = normalizeFaaRegistrant(cols[nameColIdx] ?? "");
+      commercialTails[tail] = reg ? { ...baseEntry, reg } : baseEntry;
     } else {
       const shardKey = getShardPrefix(tail);
       if (!gaShards[shardKey]) gaShards[shardKey] = {};
-      gaShards[shardKey][tail] = entry;
+      gaShards[shardKey][tail] = baseEntry;
     }
   }
 

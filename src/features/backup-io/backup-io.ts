@@ -72,6 +72,7 @@ interface WorkspaceBackupJson {
       | "firstInitial"
       | "station"
       | "myFleets"
+      | "carrierFilter"
       | "runTaxiExp"
       | "theme"
       | "railIconsOnly"
@@ -295,6 +296,7 @@ export async function exportWorkspaceJsonBackup(): Promise<void> {
         firstInitial: prof.firstInitial,
         station: prof.station,
         myFleets: prof.myFleets,
+        carrierFilter: prof.carrierFilter,
         runTaxiExp: prof.runTaxiExp,
         theme: prof.theme,
         railIconsOnly: prof.railIconsOnly,
