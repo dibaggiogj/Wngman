@@ -29,8 +29,8 @@
 4. **File Size & Pacing Limits:**
    - **Hard Ceiling:** Maximum **700 lines** per code/stylesheet file (enforced by CI). Static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the 700-line cap.
    - **Target Zone:** Aim for **200–450 lines** on new modules so future updates and UI/UX refinements never force emergency splits.
-   - **Turn Pacing:** For GitHub Web/Mobile handoffs, deliver **1–2 files per turn** maximum (strictly **1 file per turn** whenever a file exceeds ~350 lines) and wait for human confirmation; in **PC Codespaces**, multi-file changes may be applied together in one verified terminal block.
-5. **Standardized Handoff Block (GitHub Web & Mobile):** Every direct GitHub Web/Mobile file delivery MUST include:
+   - **Turn Pacing:** In **PC Codespaces** (the default), multi-file changes are applied together in a single verified terminal paste block. When the user explicitly states they are on mobile, deliver **1–2 files per turn** maximum (strictly **1 file per turn** whenever a file exceeds ~350 lines) and wait for confirmation.
+5. **Standardized Handoff Block (Used ONLY When User States They Are on Mobile):**
    - **Pre-Flight Check:** Line count + rule compliance summary.
    - **Action:** `CREATE`, `REPLACE`, or `DELETE` (flagging whenever Desktop Web Browser is easier than GitHub Mobile).
    - **Exact File Path:** Placed in its own standalone fenced code block (`text`) for one-tap copying.
@@ -41,10 +41,10 @@
    - Multi-file changes are committed onto a `staging` or feature branch—creating leaf/dependency files first and wiring entry files last—so single-file GitHub commits never trigger broken mid-feature deploys on `main`.
    - Never merge a Pull Request unless all GitHub Actions checks are green.
    - **No Unsolicited Refactors:** Never modify files outside the active feature scope, and never mix refactoring with feature work in the same PR.
-7. **PC Codespaces vs. Mobile Browser Operating Modes (No Mobile SSH / Termux):**
-   - Mobile SSH terminals (such as Termux + `tmux`) are retired to prevent mobile clipboard/scrollback truncation.
-   - **At a PC (Browser GitHub Codespaces — Primary for Multi-File & Terminal Tasks):** Sync the target branch (`cd /workspaces/Wngman && git checkout staging && git pull --ff-only origin staging`), write complete line-1-to-EOF files (`cat << 'WNGMAN_EOF' > ...`), run `npm run check` (plus Playwright E2E when UI/routing changes) before pushing, and pause the VM when finished via the bottom-left VS Code status bar (**`Codespaces: ...` -> `Stop Current Codespace`**).
-   - **Away from PC (GitHub Mobile App or Desktop Site on Phone):** Commit 1–2 complete files directly on `staging` using the Standardized Handoff Block above and let **GitHub Actions** run all CI gates and deploy `staging.wngman.app` automatically.
+7. **PC Codespaces Default vs. Mobile Mode (No Mobile SSH / Termux):**
+   - **Default Delivery Format (PC Codespaces):** Always format deployments exclusively as a single-paste PC Codespace `bash` block unless the user explicitly says they are on mobile. Do not output duplicate Mobile/Web handoff blocks alongside PC Codespace blocks.
+   - **PC Codespace Block Structure:** Sync target branch (`cd /workspaces/Wngman && git checkout staging && git pull --ff-only origin staging`), write complete line-1-to-EOF files (`cat << 'WNGMAN_EOF' > ...`), run `npm run check` (plus Playwright E2E when UI/routing changes), commit, and push. Remind to stop the VM via the bottom-left VS Code status bar (**`Codespaces: ...` -> `Stop Current Codespace`**) when wrapping up a session.
+   - **Mobile Mode (Only When Requested):** Switch to the Standardized Handoff Block for GitHub Mobile / Desktop-Site-on-Phone and let **GitHub Actions** run CI gates and deploy `staging.wngman.app`. Mobile SSH terminals (Termux + `tmux`) are retired.
    - One-time infrastructure setups use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*).
 
 ---
