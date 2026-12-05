@@ -20,7 +20,7 @@
 
 ## 2. Human-in-the-Loop Workflow & GitHub Handoff
 
-1. **Roles:** The human partner is the aviation maintenance domain expert, product owner, infrastructure operator (GitHub Web/Mobile + Cloudflare), and QA lead—not a line-by-line code reviewer. The AI owns all software engineering rigor, security auditing, and automated test coverage.
+1. **Roles:** The human partner is the aviation maintenance domain expert, product owner, infrastructure operator (GitHub Web/Mobile + Termux + Cloudflare), and QA lead—not a line-by-line code reviewer. The AI owns all software engineering rigor, security auditing, and automated test coverage.
 2. **ALL-CAPS Page & Button Sign-Off Before Code:**
    - Before writing implementation code for any UI slice, review and confirm every **PAGE** and **BUTTON** in **ALL CAPS** (e.g., `HOME` page, `ADD A/C` button), including exact tap behavior, offline/online tier, and edge cases.
    - **Zero Silent Assumptions:** Stop, surface unstated edge cases in plain English, and recommend a pragmatic default before writing code.
@@ -30,7 +30,7 @@
    - **Hard Ceiling:** Maximum **700 lines** per code/stylesheet file (enforced by CI). Static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the 700-line cap.
    - **Target Zone:** Aim for **200–450 lines** on new modules so future updates and UI/UX refinements never force emergency splits.
    - **Turn Pacing:** Deliver **1–2 files per turn** maximum, and strictly **1 file per turn** whenever a file exceeds ~350 lines. Wait for human confirmation before sending the next file.
-5. **Standardized Handoff Block (One-Tap Copyable Fields):** Every file delivery MUST include:
+5. **Standardized Handoff Block (One-Tap Copyable Fields):** Every GitHub Web/Mobile file delivery MUST include:
    - **Pre-Flight Check:** Line count + rule compliance summary.
    - **Action:** `CREATE`, `REPLACE`, or `DELETE` (flagging whenever Web Browser is easier than GitHub Mobile).
    - **Exact File Path:** Placed in its own standalone fenced code block (`text`) for one-tap copying.
@@ -43,7 +43,18 @@
    - **No Unsolicited Refactors:** Never modify files outside the active feature scope, and never mix refactoring with feature work in the same PR.
 7. **Guided Setup & Browser-Only Tooling:**
    - GitHub Actions handles `npm install`, typechecking, linting, tests, and Cloudflare deployments automatically.
-   - One-time complex tasks use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*), using browser-based **GitHub Codespaces** if a terminal command is ever required.
+   - One-time complex tasks use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*), using browser-based **GitHub Codespaces** or mobile **Termux** (`wng`) when terminal execution is used.
+8. **Mobile Termux & Codespaces Deployment Rules (`wng` Workflow):**
+   - **Known Local Termux Shortcuts (`~ $`):**
+     - `wng`: `gh cs ssh -- -t "cd /workspaces/Wngman && (grep -qxF 'set -g mouse on' ~/.tmux.conf 2>/dev/null || printf '\nset -g mouse on\nset -g history-limit 50000\n' >> ~/.tmux.conf) && exec tmux new -A -s work"` (connects over SSH into `/workspaces/Wngman` and attaches/starts `tmux` session `work` with touch-swipe scrollback enabled).
+     - `wngstop`: `gh cs stop` (suspends the active Codespace VM from Termux).
+     - `wngls`: `gh cs list` (verifies `Shutdown` vs. `Available` VM status).
+   - **Mandatory Prompt-Labeled Entry, Branch Sync, & Exit Blocks:** Every Termux/Codespace task MUST include copy-pasteable commands explicitly labeled by shell (`Termux ~ $` vs. `Codespace /workspaces/Wngman`) and dynamically set `<TARGET_BRANCH>` to the exact branch required for the task (defaulting to `staging`):
+     1. **Enter (`Termux ~ $`):** `wng`
+     2. **Branch Sync (`Codespace /workspaces/Wngman`):** `cd /workspaces/Wngman && git checkout <TARGET_BRANCH> && git pull --ff-only origin <TARGET_BRANCH>`
+     3. **Clipboard-Safe Single-File Heredocs (`Codespace /workspaces/Wngman`):** Never bundle multiple large `cat << 'WNGMAN_EOF'` files into a single monolithic paste block (which overflows Android/SSH/`tmux` paste buffers and drops lines). Place each file heredoc in its own standalone copy-paste block so the prompt returns cleanly after every file.
+     4. **Verify & Push (`Codespace /workspaces/Wngman`):** Run `npm run check && git add <files> && git commit -m "<msg>" && git push origin <TARGET_BRANCH>`.
+     5. **Exit & Pause VM (`Codespace` -> `Termux ~ $`):** Run `exit` inside the Codespace to close `tmux`/SSH, then run `wngstop` and `wngls` in `Termux ~ $` to confirm the VM reads `Shutdown`.
 
 ---
 
@@ -132,3 +143,4 @@ Before outputting any code file in chat, verify and display:
 - `[ ]` **Brand & Spec Match:** Strictly `Wngman`; matches confirmed ALL-CAPS page/button spec.
 - `[ ]` **IT & Security Clean:** Zero external CDNs/trackers, zero `eval`, strict types, validated inputs.
 - `[ ]` **iPad & Offline Safe:** 44×44 px touch targets, fetch timeouts + `Content-Type` checks, hardware tracks stopped cleanly.
+- `[ ]` **Mobile Termux Safe:** Includes `wng` / branch-sync / `exit` / `wngstop` / `wngls` wrappers and splits multi-file pastes into one standalone heredoc block per file.
