@@ -13,6 +13,7 @@ export interface ModalHandle {
 export interface CustomModalOptions {
   readonly id?: string;
   readonly title?: string;
+  readonly ariaLabel?: string;
   readonly size?: ModalSize;
   readonly hideHeader?: boolean;
   readonly closeOnBackdrop?: boolean;
@@ -22,7 +23,7 @@ export interface CustomModalOptions {
 }
 
 export interface ConfirmModalOptions {
-  readonly title: string;
+  readonly title?: string;
   readonly message: string;
   readonly flashingWarningText?: string;
   readonly confirmLabel?: string;
@@ -139,6 +140,9 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   boxEl.className = `modal-box modal-box-${size}`;
   boxEl.setAttribute("role", "dialog");
   boxEl.setAttribute("aria-modal", "true");
+  if (options.ariaLabel) {
+    boxEl.setAttribute("aria-label", options.ariaLabel);
+  }
 
   const bodyEl = document.createElement("div");
   bodyEl.className = "modal-body";
@@ -204,7 +208,8 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
     };
 
     openCustomModal({
-      title: options.title,
+      hideHeader: true,
+      ariaLabel: options.title ?? options.confirmLabel ?? "CONFIRMATION",
       size: "sm",
       closeOnBackdrop: options.closeOnBackdrop ?? true,
       onClose: () => finish(false),

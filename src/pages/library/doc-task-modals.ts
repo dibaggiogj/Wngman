@@ -17,6 +17,7 @@ import {
   openDocumentEditorModal,
   renderFleetSelectorSection
 } from "@pages/library/doc-editor-modal";
+import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
@@ -200,7 +201,9 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
         }
 
         if (activeStepTab === "cowls") {
-          const previewFleet = allFleets ? "737-800" : Array.from(selectedFleets)[0] ?? "737-800";
+          const previewFleet = allFleets
+            ? "737-800"
+            : sortFleetCodes(selectedFleets)[0] ?? "737-800";
           const hint = document.createElement("div");
           hint.className = "muted";
           hint.style.fontSize = "0.74rem";
@@ -307,7 +310,7 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
             title: titleInput.value,
             ataChapter: ataSelect.value,
             allFleets,
-            effectivity: Array.from(selectedFleets),
+            effectivity: sortFleetCodes(selectedFleets),
             lotoSteps,
             cowlSteps,
             noteSteps

@@ -14,6 +14,7 @@ import {
   openTaskTemplateEditorModal
 } from "@pages/library/doc-task-modals";
 import { ATA_CHAPTERS } from "@shared/config/constants";
+import { sortFleetCodes } from "@shared/config/fleets";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export function groupItemsByAta<T extends { readonly ataChapter: string }>(
@@ -82,7 +83,7 @@ export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
   const storedSpan = document.createElement("span");
   storedSpan.className = "doc-cached-ok";
   storedSpan.textContent = "STORED ON THIS DEVICE";
-  const effLabel = doc.isGeneral ? "GENERAL" : doc.effectivity.join(" / ");
+  const effLabel = doc.isGeneral ? "GENERAL" : sortFleetCodes(doc.effectivity).join(" / ");
   const detailSpan = document.createElement("span");
   detailSpan.textContent = `• ${effLabel} • ${formatByteSize(doc.fileSize)}`;
   metaLine.append(storedSpan, detailSpan);
@@ -125,7 +126,6 @@ export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
   delBtn.addEventListener("click", () => {
     void (async () => {
       const ok = await openConfirmModal({
-        title: "DELETE LOCAL DOCUMENT",
         message: `DELETE "${doc.title}" FROM THIS DEVICE?`,
         confirmLabel: "DELETE",
         cancelLabel: "CANCEL",
@@ -158,7 +158,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   if (task.lotoSteps.length > 0) parts.push(`${task.lotoSteps.length} LOTO`);
   if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
   if (task.noteSteps.length > 0) parts.push(`${task.noteSteps.length} NOTE`);
-  parts.push(task.allFleets ? "ALL FLEETS" : task.effectivity.join(" / "));
+  parts.push(task.allFleets ? "ALL FLEETS" : sortFleetCodes(task.effectivity).join(" / "));
   metaLine.textContent = parts.join(" • ");
 
   main.append(titleSpan, metaLine);
@@ -186,7 +186,6 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   delBtn.addEventListener("click", () => {
     void (async () => {
       const ok = await openConfirmModal({
-        title: "DELETE TASK TEMPLATE",
         message: `DELETE "${task.title}"?`,
         confirmLabel: "DELETE",
         cancelLabel: "CANCEL",

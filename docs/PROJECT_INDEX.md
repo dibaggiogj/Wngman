@@ -5,8 +5,10 @@
 
 ---
 
-## 1. Living Documentation (`docs/`)
+## 1. Living Documentation (`docs/`) & Workspace Anchors
+- `GEMINI.md` — Google Antigravity workspace rule anchor loading `docs/AI_RULES.md` and local edit/verification overrides.
 - `docs/AI_RULES.md` — Canonical engineering, brand casing, corporate-IT, offline/OPFS, and CI gate rulebook.
+- `docs/MASTER_SPEC.md` — Locked master UI, security, and backend specification across all 6 vertical slices.
 - `docs/SYSTEM_MAP.md` — Active SPA pages, `/api/*` Worker routes, IndexedDB/OPFS schemas, and feature offline tiers.
 - `docs/PROJECT_INDEX.md` — Complete file-by-file repository map and one-line module responsibilities.
 - `docs/RUNBOOKS.md` — Operational playbooks for Cloudflare secrets, TOTP/PBKDF2 setup, Crew QR rotation, rollback, and cache reset.
@@ -54,6 +56,7 @@
 - `src/shared/lib/diagnostics.ts` — Sanitized non-PII diagnostics ring buffer and `COPY DIAGNOSTICS` report generator.
 - `src/shared/lib/http.ts` — Single-origin HTTP client enforcing 8-second `AbortController` timeouts, captive-portal HTML rejection, and Crew/Admin headers.
 - `src/shared/lib/events.ts` — Typed cross-slice event bus (`navigate`, `profile_changed`, `aircraft_changed`, `weather_changed`, `library_changed`, etc.).
+- `src/shared/lib/torch.ts` — Reusable `MediaStreamTrack` `torch` capability probe and amber `FLASHLIGHT` toggle button controller.
 - `src/shared/storage/idb.ts` — Typed `wngman_db_v2` IndexedDB engine managing all 11 local object stores.
 - `src/shared/storage/opfs.worker.ts` — Dedicated Web Worker executing OPFS binary reads/writes/deletes under `/wngman/` via Safari sync access handles.
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.

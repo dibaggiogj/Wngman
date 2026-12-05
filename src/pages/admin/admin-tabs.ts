@@ -353,7 +353,6 @@ export async function renderAdminCrewSecurityTab(
     rotateBtn.addEventListener("click", () => {
       void (async () => {
         const ok = await openConfirmModal({
-          title: "ROTATE CREW INVITE QR",
           message:
             "INVALIDATE ALL EXISTING CREW DEVICES & OLD WALL QR CODES IMMEDIATELY AND GENERATE A NEW CREW QR?",
           confirmLabel: "ROTATE NOW",

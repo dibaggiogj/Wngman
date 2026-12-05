@@ -300,7 +300,6 @@ export function mountProfilePage(container: HTMLElement): void {
   wipeBtn.addEventListener("click", () => {
     void (async () => {
       const ok = await openConfirmModal({
-        title: "CLEAR ALL LOCAL STORAGE",
         message:
           "DELETE ALL LOCAL PHOTOS, DOCUMENTS, TASKS, ETOPS MEMORY, AND SETTINGS ON THIS DEVICE? EXPORT YOUR WORKSPACE & LIBRARY FIRST IF NEEDED.",
         confirmLabel: "DELETE",

@@ -14,6 +14,7 @@ import {
 } from "@features/qr-sync/qr-payloads";
 import { LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { createTorchToggleController } from "@shared/lib/torch";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 interface BarcodeDetectorResultLike {
@@ -260,6 +261,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
   let scanTimer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   let handlingDecode = false;
+  const torchCtrl = createTorchToggleController("btn-secondary qr-torch-btn");
 
   const stopAll = (): void => {
     stopped = true;
@@ -267,6 +269,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
       clearTimeout(scanTimer);
       scanTimer = null;
     }
+    torchCtrl.reset();
     stopCameraTracks(stream);
     stream = null;
   };
@@ -380,7 +383,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         picker.click();
       });
 
-      actions.append(photoScanBtn, closeBtn);
+      actions.append(torchCtrl.buttonEl, photoScanBtn, closeBtn);
       bodyEl.append(stage, statusEl, actions);
 
       const workCanvas = document.createElement("canvas");
@@ -412,6 +415,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           }
           stream = media;
           video.srcObject = media;
+          torchCtrl.attachStream(media);
           await video.play().catch(() => {});
           statusEl.textContent = "ALIGN QR CODE INSIDE THE AMBER FRAME";
 

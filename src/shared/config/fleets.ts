@@ -23,12 +23,152 @@ export interface DoorCardDefinition {
   readonly isBuiltIn?: boolean;
 }
 
-export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
+interface ModelSortToken {
+  readonly prefix: string;
+  readonly hasNumber: boolean;
+  readonly num: number;
+}
+
+function isOtherLabel(value: string): boolean {
+  return value.trim().toUpperCase().startsWith("OTHER");
+}
+
+function tokenizeFleetModelForSort(raw: string): readonly ModelSortToken[] {
+  let upper = raw.trim().toUpperCase();
+  // Boeing 747-8 is the post-747-400 (-800 class) series
+  if (upper === "747-8") {
+    upper = "747-800";
+  }
+
+  const parts = upper.split(/[\s/-]+/).filter(Boolean);
+  const tokens: ModelSortToken[] = [];
+
+  for (const part of parts) {
+    // 737-CLASSIC precedes numeric 737-700/800/900 NG series
+    if (part === "CLASSIC") {
+      tokens.push({ prefix: "", hasNumber: true, num: -1 });
+      continue;
+    }
+
+    const match = /^([A-Z]*)(\d+)?(.*)$/.exec(part);
+    if (!match) {
+      tokens.push({ prefix: part, hasNumber: false, num: 0 });
+      continue;
+    }
+
+    const prefix = match[1] ?? "";
+    const digits = match[2];
+    const rest = match[3] ?? "";
+
+    tokens.push({
+      prefix,
+      hasNumber: digits !== undefined,
+      num: digits !== undefined ? Number.parseInt(digits, 10) : 0
+    });
+
+    if (rest) {
+      const subMatch = /^([A-Z]+)(\d+)?$/.exec(rest);
+      if (subMatch) {
+        tokens.push({
+          prefix: subMatch[1] ?? rest,
+          hasNumber: subMatch[2] !== undefined,
+          num: subMatch[2] !== undefined ? Number.parseInt(subMatch[2], 10) : 0
+        });
+      } else {
+        tokens.push({ prefix: rest, hasNumber: false, num: 0 });
+      }
+    }
+  }
+
+  return tokens;
+}
+
+export function compareFleetModelNames(aRaw: string, bRaw: string): number {
+  const a = aRaw.trim().toUpperCase();
+  const b = bRaw.trim().toUpperCase();
+  if (a === b) return 0;
+
+  const aOther = isOtherLabel(a);
+  const bOther = isOtherLabel(b);
+  if (aOther !== bOther) return aOther ? 1 : -1;
+
+  const ta = tokenizeFleetModelForSort(a);
+  const tb = tokenizeFleetModelForSort(b);
+  const len = Math.min(ta.length, tb.length);
+
+  for (let i = 0; i < len; i++) {
+    const ka = ta[i]!;
+    const kb = tb[i]!;
+
+    if (ka.prefix !== kb.prefix) {
+      return ka.prefix.localeCompare(kb.prefix);
+    }
+    if (ka.hasNumber !== kb.hasNumber) {
+      return ka.hasNumber ? -1 : 1;
+    }
+    if (ka.hasNumber && ka.num !== kb.num) {
+      return ka.num - kb.num;
+    }
+  }
+
+  if (ta.length !== tb.length) {
+    return ta.length - tb.length;
+  }
+  return a.localeCompare(b);
+}
+
+export function compareOemGroups(
+  a: Pick<OemFleetGroup, "id" | "label">,
+  b: Pick<OemFleetGroup, "id" | "label">
+): number {
+  const aOther = a.id.startsWith("OTHER_") || isOtherLabel(a.label);
+  const bOther = b.id.startsWith("OTHER_") || isOtherLabel(b.label);
+  if (aOther !== bOther) return aOther ? 1 : -1;
+  return a.label.localeCompare(b.label);
+}
+
+function buildSortedOemGroups(
+  groups: readonly OemFleetGroup[]
+): readonly OemFleetGroup[] {
+  return [...groups]
+    .sort(compareOemGroups)
+    .map((group) => ({
+      ...group,
+      fleets: [...group.fleets].sort(compareFleetModelNames)
+    }));
+}
+
+const RAW_COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
+  {
+    id: "AIRBUS",
+    label: "AIRBUS",
+    category: "COMMERCIAL",
+    fleets: [
+      "A220-100",
+      "A220-300",
+      "A300",
+      "A319",
+      "A320",
+      "A321",
+      "A330-200",
+      "A330-300",
+      "A330-900",
+      "A350-900",
+      "A350-1000"
+    ]
+  },
+  {
+    id: "TURBOPROP_COMM",
+    label: "ATR / DE HAVILLAND / SAAB",
+    category: "COMMERCIAL",
+    fleets: ["ATR 42", "ATR 72", "DASH 8", "DASH 8-Q400", "SAAB 340"]
+  },
   {
     id: "BOEING",
     label: "BOEING",
     category: "COMMERCIAL",
     fleets: [
+      "717-200",
       "737-CLASSIC",
       "737-700",
       "737-800",
@@ -37,7 +177,8 @@ export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
       "737-MAX 8",
       "737-MAX 9",
       "737-MAX 10",
-      "717-200",
+      "747-400",
+      "747-8",
       "757-200",
       "757-300",
       "767-200",
@@ -47,34 +188,8 @@ export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
       "777-300",
       "787-8",
       "787-9",
-      "787-10",
-      "747-400",
-      "747-8"
+      "787-10"
     ]
-  },
-  {
-    id: "AIRBUS",
-    label: "AIRBUS",
-    category: "COMMERCIAL",
-    fleets: [
-      "A220-100",
-      "A220-300",
-      "A319",
-      "A320",
-      "A321",
-      "A300",
-      "A330-200",
-      "A330-300",
-      "A330-900",
-      "A350-900",
-      "A350-1000"
-    ]
-  },
-  {
-    id: "EMBRAER",
-    label: "EMBRAER",
-    category: "COMMERCIAL",
-    fleets: ["E145", "E170", "E175", "E190"]
   },
   {
     id: "CRJ",
@@ -83,16 +198,16 @@ export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
     fleets: ["CRJ-200", "CRJ-700", "CRJ-900"]
   },
   {
+    id: "EMBRAER",
+    label: "EMBRAER",
+    category: "COMMERCIAL",
+    fleets: ["E145", "E170", "E175", "E190"]
+  },
+  {
     id: "MD",
     label: "MD / DOUGLAS",
     category: "COMMERCIAL",
-    fleets: ["MD-80", "MD-11", "DC-10"]
-  },
-  {
-    id: "TURBOPROP_COMM",
-    label: "ATR / DE HAVILLAND / SAAB",
-    category: "COMMERCIAL",
-    fleets: ["ATR 42", "ATR 72", "DASH 8", "DASH 8-Q400", "SAAB 340"]
+    fleets: ["DC-10", "MD-11", "MD-80"]
   },
   {
     id: "OTHER_COMMERCIAL",
@@ -102,93 +217,18 @@ export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
   }
 ];
 
-export const GA_OEM_GROUPS: readonly OemFleetGroup[] = [
+const RAW_GA_OEM_GROUPS: readonly OemFleetGroup[] = [
   {
-    id: "CESSNA",
-    label: "CESSNA / TEXTRON",
+    id: "AIRBUS_HELI",
+    label: "AIRBUS HELICOPTERS",
     category: "GA",
-    fleets: [
-      "CESSNA 150/152",
-      "CESSNA 172",
-      "CESSNA 182",
-      "CESSNA 206",
-      "CESSNA SINGLE",
-      "CARAVAN 208",
-      "CESSNA TWIN",
-      "CITATION"
-    ]
-  },
-  {
-    id: "PIPER",
-    label: "PIPER",
-    category: "GA",
-    fleets: ["PIPER PA-28", "PIPER PA-44", "PIPER M-CLASS", "PIPER SINGLE", "PIPER TWIN"]
+    fleets: ["AIRBUS H125", "AIRBUS H130", "AIRBUS H135/H145"]
   },
   {
     id: "BEECHCRAFT",
     label: "BEECHCRAFT / HAWKER",
     category: "GA",
-    fleets: ["BONANZA", "BARON", "KING AIR", "BEECHJET / HAWKER"]
-  },
-  {
-    id: "CIRRUS",
-    label: "CIRRUS",
-    category: "GA",
-    fleets: ["CIRRUS SR20", "CIRRUS SR22", "VISION SF50"]
-  },
-  {
-    id: "PILATUS",
-    label: "PILATUS",
-    category: "GA",
-    fleets: ["PC-12", "PC-24"]
-  },
-  {
-    id: "GULFSTREAM",
-    label: "GULFSTREAM",
-    category: "GA",
-    fleets: ["GULFSTREAM G280", "GULFSTREAM G550", "GULFSTREAM G650", "GULFSTREAM"]
-  },
-  {
-    id: "BOMBARDIER_GA",
-    label: "BOMBARDIER / LEARJET",
-    category: "GA",
-    fleets: ["LEARJET", "CHALLENGER", "GLOBAL"]
-  },
-  {
-    id: "DASSAULT",
-    label: "DASSAULT FALCON",
-    category: "GA",
-    fleets: ["FALCON 900", "FALCON 2000", "FALCON 7X/8X", "FALCON"]
-  },
-  {
-    id: "EMBRAER_GA",
-    label: "EMBRAER EXECUTIVE",
-    category: "GA",
-    fleets: ["PHENOM 100", "PHENOM 300", "PRAETOR"]
-  },
-  {
-    id: "DAHER",
-    label: "DAHER / QUEST",
-    category: "GA",
-    fleets: ["DAHER TBM", "KODIAK 100"]
-  },
-  {
-    id: "DIAMOND",
-    label: "DIAMOND",
-    category: "GA",
-    fleets: ["DIAMOND DA20/DA40", "DIAMOND DA42/DA62"]
-  },
-  {
-    id: "MOONEY",
-    label: "MOONEY",
-    category: "GA",
-    fleets: ["MOONEY M20"]
-  },
-  {
-    id: "VANS",
-    label: "VAN'S",
-    category: "GA",
-    fleets: ["VANS RV"]
+    fleets: ["BARON", "BEECHJET / HAWKER", "BONANZA", "KING AIR"]
   },
   {
     id: "BELL",
@@ -197,31 +237,145 @@ export const GA_OEM_GROUPS: readonly OemFleetGroup[] = [
     fleets: ["BELL 206", "BELL 407", "BELL 412/429", "BELL 505"]
   },
   {
+    id: "BOMBARDIER_GA",
+    label: "BOMBARDIER / LEARJET",
+    category: "GA",
+    fleets: ["CHALLENGER", "GLOBAL", "LEARJET"]
+  },
+  {
+    id: "CESSNA",
+    label: "CESSNA / TEXTRON",
+    category: "GA",
+    fleets: [
+      "CARAVAN 208",
+      "CESSNA 150/152",
+      "CESSNA 172",
+      "CESSNA 182",
+      "CESSNA 206",
+      "CESSNA SINGLE",
+      "CESSNA TWIN",
+      "CITATION"
+    ]
+  },
+  {
+    id: "CIRRUS",
+    label: "CIRRUS",
+    category: "GA",
+    fleets: ["CIRRUS SR20", "CIRRUS SR22", "VISION SF50"]
+  },
+  {
+    id: "DAHER",
+    label: "DAHER / QUEST",
+    category: "GA",
+    fleets: ["DAHER TBM", "KODIAK 100"]
+  },
+  {
+    id: "DASSAULT",
+    label: "DASSAULT FALCON",
+    category: "GA",
+    fleets: ["FALCON", "FALCON 7X/8X", "FALCON 900", "FALCON 2000"]
+  },
+  {
+    id: "DIAMOND",
+    label: "DIAMOND",
+    category: "GA",
+    fleets: ["DIAMOND DA20/DA40", "DIAMOND DA42/DA62"]
+  },
+  {
+    id: "EMBRAER_GA",
+    label: "EMBRAER EXECUTIVE",
+    category: "GA",
+    fleets: ["PHENOM 100", "PHENOM 300", "PRAETOR"]
+  },
+  {
+    id: "GULFSTREAM",
+    label: "GULFSTREAM",
+    category: "GA",
+    fleets: ["GULFSTREAM", "GULFSTREAM G280", "GULFSTREAM G550", "GULFSTREAM G650"]
+  },
+  {
+    id: "MOONEY",
+    label: "MOONEY",
+    category: "GA",
+    fleets: ["MOONEY M20"]
+  },
+  {
+    id: "PILATUS",
+    label: "PILATUS",
+    category: "GA",
+    fleets: ["PC-12", "PC-24"]
+  },
+  {
+    id: "PIPER",
+    label: "PIPER",
+    category: "GA",
+    fleets: ["PIPER M-CLASS", "PIPER PA-28", "PIPER PA-44", "PIPER SINGLE", "PIPER TWIN"]
+  },
+  {
     id: "ROBINSON",
     label: "ROBINSON HELICOPTER",
     category: "GA",
     fleets: ["ROBINSON R22", "ROBINSON R44", "ROBINSON R66"]
   },
   {
-    id: "AIRBUS_HELI",
-    label: "AIRBUS HELICOPTERS",
+    id: "VANS",
+    label: "VAN'S",
     category: "GA",
-    fleets: ["AIRBUS H125", "AIRBUS H130", "AIRBUS H135/H145"]
+    fleets: ["VANS RV"]
   },
   {
     id: "OTHER_GA",
     label: "OTHER GENERAL AVIATION",
     category: "GA",
-    fleets: ["OTHER ROTORCRAFT", "OTHER GA"]
+    fleets: ["OTHER GA", "OTHER ROTORCRAFT"]
   }
 ];
+
+export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = buildSortedOemGroups(
+  RAW_COMMERCIAL_OEM_GROUPS
+);
+
+export const GA_OEM_GROUPS: readonly OemFleetGroup[] = buildSortedOemGroups(
+  RAW_GA_OEM_GROUPS
+);
 
 export const ALL_OEM_GROUPS: readonly OemFleetGroup[] = [
   ...COMMERCIAL_OEM_GROUPS,
   ...GA_OEM_GROUPS
 ];
 
-export const ALL_KNOWN_FLEETS: readonly string[] = ALL_OEM_GROUPS.flatMap((g) => g.fleets);
+export const ALL_KNOWN_FLEETS: readonly string[] = ALL_OEM_GROUPS.flatMap(
+  (g) => g.fleets
+);
+
+const CANONICAL_FLEET_RANK: ReadonlyMap<string, number> = new Map(
+  ALL_KNOWN_FLEETS.map((fleet, idx) => [fleet, idx])
+);
+
+export function compareFleetCodes(aRaw: string, bRaw: string): number {
+  const a = aRaw.trim().toUpperCase();
+  const b = bRaw.trim().toUpperCase();
+  if (a === b) return 0;
+
+  const rankA = CANONICAL_FLEET_RANK.get(a);
+  const rankB = CANONICAL_FLEET_RANK.get(b);
+  if (rankA !== undefined && rankB !== undefined) {
+    return rankA - rankB;
+  }
+  if (rankA !== undefined) return -1;
+  if (rankB !== undefined) return 1;
+
+  return compareFleetModelNames(a, b);
+}
+
+export function sortFleetCodes(fleets: Iterable<string>): string[] {
+  const deduped = new Set<string>();
+  for (const raw of fleets) {
+    const norm = normalizeFleetCode(raw);
+    if (norm) deduped.add(norm);
+  }
+  return Array.from(deduped).sort(compareFleetCodes);
+}
 
 export const BOEING_737_FLEETS: readonly string[] = [
   "737-CLASSIC",
@@ -308,7 +462,7 @@ export function getFleetEngineSpec(fleetRaw: string): FleetEngineSpec {
     return {
       engineCount: 4,
       cowlMode: "TURBOFAN_PAIR",
-      engineLabels: ["#1 (OB LH) ENG", "#2 (IB LH) ENG", "#3 (IB RH) ENG", "#4 (OB RH) ENG"]
+      engineLabels: ["#1 ENG", "#2 ENG", "#3 ENG", "#4 ENG"]
     };
   }
 
@@ -316,7 +470,7 @@ export function getFleetEngineSpec(fleetRaw: string): FleetEngineSpec {
     return {
       engineCount: 3,
       cowlMode: "TURBOFAN_PAIR",
-      engineLabels: ["#1 (LH) ENG", "#2 (CTR) ENG", "#3 (RH) ENG"]
+      engineLabels: ["#1 ENG", "#2 ENG", "#3 ENG"]
     };
   }
 
@@ -340,14 +494,14 @@ export function getFleetEngineSpec(fleetRaw: string): FleetEngineSpec {
     return {
       engineCount: 2,
       cowlMode: "SINGLE_ENGINE_COWL",
-      engineLabels: ["#1 (LH) ENG", "#2 (RH) ENG"]
+      engineLabels: ["#1 ENG", "#2 ENG"]
     };
   }
 
   return {
     engineCount: 2,
     cowlMode: "TURBOFAN_PAIR",
-    engineLabels: ["#1 (LH) ENG", "#2 (RH) ENG"]
+    engineLabels: ["#1 ENG", "#2 ENG"]
   };
 }
 

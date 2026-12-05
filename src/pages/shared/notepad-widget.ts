@@ -169,7 +169,6 @@ export function createNotepadPhotosWidget(
 
     void (async () => {
       const ok = await openConfirmModal({
-        title: "CLEAR NOTEPAD / PHOTOS",
         message: promptMsg,
         confirmLabel: "DELETE",
         cancelLabel: "CANCEL",

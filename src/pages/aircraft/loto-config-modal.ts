@@ -16,7 +16,7 @@ import {
   openQrScannerModal,
   shareLotoConfigViaQrOrFile
 } from "@features/qr-sync/qr-modals";
-import { ALL_KNOWN_FLEETS } from "@shared/config/fleets";
+import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
 import {
   openConfirmModal,
   openCustomModal,
@@ -245,7 +245,6 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         resetBtn.addEventListener("click", () => {
           void (async () => {
             const ok = await openConfirmModal({
-              title: "RESET LOTO ITEMS",
               message: "RESTORE DEFAULT LOTO TYPES AND CLEAR CUSTOM FIELDS?",
               confirmLabel: "RESET",
               cancelLabel: "CANCEL",
@@ -291,7 +290,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             meta.className = "doc-item-meta";
             meta.textContent = d.allFleets
               ? "ALL FLEETS"
-              : d.fleets.join(" / ");
+              : sortFleetCodes(d.fleets).join(" / ");
             info.append(title, meta);
 
             const delBtn = document.createElement("button");
@@ -335,13 +334,11 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         });
         fleetChipsRow.appendChild(allChip);
 
-        const candidateFleets = Array.from(
-          new Set([
-            ...prof.myFleets.fleets,
-            ...(activeAc?.fleet ? [activeAc.fleet] : []),
-            ...selectedDoorFleets
-          ])
-        );
+        const candidateFleets = sortFleetCodes([
+          ...prof.myFleets.fleets,
+          ...(activeAc?.fleet ? [activeAc.fleet] : []),
+          ...selectedDoorFleets
+        ]);
 
         for (const fl of candidateFleets) {
           const chip = document.createElement("button");
@@ -423,7 +420,6 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         resetDoorsBtn.addEventListener("click", () => {
           void (async () => {
             const ok = await openConfirmModal({
-              title: "RESET COWLS / DOORS",
               message: "RESTORE DEFAULT 737 FWD & MAIN E/E DOORS AND REMOVE CUSTOM CARDS?",
               confirmLabel: "RESET",
               cancelLabel: "CANCEL",

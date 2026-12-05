@@ -1,4 +1,5 @@
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { createTorchToggleController } from "@shared/lib/torch";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export interface CapturedPhotoResult {
@@ -232,8 +233,10 @@ function launchCameraViewfinder(params: {
   let activeStream: MediaStream | null = null;
   let videoEl: HTMLVideoElement | null = null;
   let capturing = false;
+  const torchCtrl = createTorchToggleController("cam-torch-btn");
 
   const cleanupHardware = (): void => {
+    torchCtrl.reset();
     stopMediaStream(activeStream);
     activeStream = null;
     if (videoEl) {
@@ -295,19 +298,6 @@ function launchCameraViewfinder(params: {
       shutterBtn.className = "cam-shutter-btn";
       shutterBtn.setAttribute("aria-label", "CAPTURE PHOTO");
 
-      const fileBtn = document.createElement("button");
-      fileBtn.type = "button";
-      fileBtn.className = "cam-close-btn";
-      fileBtn.textContent = "PHOTO";
-      fileBtn.addEventListener("click", () => {
-        handle.close();
-        triggerFallbackFilePicker(
-          params.maxDim,
-          Boolean(params.walletSideLabel),
-          params.onCapture
-        );
-      });
-
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.className = "cam-close-btn";
@@ -337,7 +327,7 @@ function launchCameraViewfinder(params: {
         })();
       });
 
-      controls.append(shutterBtn, fileBtn, closeBtn);
+      controls.append(torchCtrl.buttonEl, shutterBtn, closeBtn);
       stage.appendChild(controls);
       bodyEl.appendChild(stage);
 
@@ -357,6 +347,7 @@ function launchCameraViewfinder(params: {
           }
           activeStream = stream;
           video.srcObject = stream;
+          torchCtrl.attachStream(stream);
           await video.play().catch(() => {});
         } catch {
           recordDiagnosticError("CAMERA", "GET_USER_MEDIA_DENIED");

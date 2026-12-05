@@ -74,6 +74,8 @@
 .qr-scan-stage { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 / 1; margin: 0 auto; border-radius: 12px; overflow: hidden; background-color: #000000; border: 2px solid var(--accent); }
 .qr-scan-video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .qr-scan-reticle { position: absolute; inset: 16%; border: 2.5px solid var(--accent); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.38); pointer-events: none; }
+.qr-torch-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.qr-torch-btn.is-on, .qr-torch-btn.is-on:hover:not(:disabled) { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 /* WEATHER Metrics, Unit Flags, 12-Hour Strip & Interactive NEXRAD Radar */
 .wx-unit-flag { min-height: 44px; padding: 4px; border-radius: 9px; display: inline-flex; align-items: center; gap: 2px; border: 1.5px solid var(--border-strong); background-color: var(--surface); }

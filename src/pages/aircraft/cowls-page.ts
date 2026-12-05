@@ -74,7 +74,10 @@ function createCowlDoorCardNode(
     resetX.className = "cowl-reset-x";
     resetX.title = "RESET ACCIDENTAL TAP";
     resetX.setAttribute("aria-label", `RESET ${view.card.fullLabel}`);
-    resetX.textContent = "✕";
+    const badge = document.createElement("span");
+    badge.className = "cowl-reset-x-badge";
+    badge.textContent = "✕";
+    resetX.appendChild(badge);
     resetX.addEventListener("click", (ev: MouseEvent) => {
       ev.stopPropagation();
       void resetAircraftCowlDoorCard(aircraftId, view.card.id);
@@ -184,7 +187,6 @@ export function mountCowlsPage(container: HTMLElement): void {
     if (!ac) return;
     void (async () => {
       const ok = await openConfirmModal({
-        title: "VERIFY COWLS / DOORS",
         message: "MARK ALL OPEN COWLS & DOORS CLOSED AND LATCHED?",
         confirmLabel: "VERIFY ALL",
         cancelLabel: "CANCEL",

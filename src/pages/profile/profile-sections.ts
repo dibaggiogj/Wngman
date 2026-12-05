@@ -467,7 +467,6 @@ export function createWorkHistoryCard(): {
   clearBtn.addEventListener("click", () => {
     void (async () => {
       const ok = await openConfirmModal({
-        title: "CLEAR WORK HISTORY",
         message: "CLEAR ALL 30-DAY LOCAL WORK HISTORY ON THIS DEVICE?",
         confirmLabel: "DELETE",
         cancelLabel: "CANCEL",

@@ -199,7 +199,6 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
           delBtn.addEventListener("click", () => {
             void (async () => {
               const confirmed = await openConfirmModal({
-                title: "DELETE PHOTO",
                 message: options.confirmDeleteMessage ?? "DELETE PHOTO?",
                 confirmLabel: "DELETE",
                 cancelLabel: "CANCEL",
@@ -274,7 +273,6 @@ export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void 
       ev.stopPropagation();
       void (async () => {
         const confirmed = await openConfirmModal({
-          title: "DELETE PHOTO",
           message: "DELETE PHOTO?",
           confirmLabel: "DELETE",
           cancelLabel: "CANCEL",

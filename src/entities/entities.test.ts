@@ -101,10 +101,24 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       myFleets: {
         commercialEnabled: true,
         gaEnabled: false,
-        fleets: ["737-800", "737-MAX 8"]
-      }
+        fleets: ["737-MAX 8", "A320", "737-CLASSIC", "737-800"]
+      },
+      uiScale: 120
     });
     expect(unlocked.station).toBe("DAL");
+    expect(unlocked.myFleets.fleets).toEqual([
+      "A320",
+      "737-CLASSIC",
+      "737-800",
+      "737-MAX 8"
+    ]);
+    expect(unlocked.uiScale).toBe(120);
+    expect(document.documentElement.style.getPropertyValue("--ui-scale")).toBe(
+      "1.20"
+    );
+    expect((await updateProfile({ uiScale: 135 })).uiScale).toBe(120);
+    expect((await updateProfile({ uiScale: 70 })).uiScale).toBe(80);
+    await updateProfile({ uiScale: 100 });
     expect(isProfileUnlocked()).toBe(true);
 
     // Enforce 15 favorite lobbies per device
@@ -192,6 +206,15 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       "FWD E/E DOOR",
       "MAIN E/E DOOR",
       "APU COWL DOOR"
+    ]);
+    expect(initialCards.map((c) => c.card.groupLabel)).toEqual([
+      "#1 ENG",
+      "#2 ENG",
+      "#1 ENG",
+      "#2 ENG",
+      "",
+      "",
+      ""
     ]);
 
     // 1st tap on #1 FAN COWLS -> OPEN; tapping #1 FAN / CORE COWLS upgrades in 1 tap and locks #1 FAN COWLS

@@ -18,6 +18,7 @@ import {
   groupItemsByAta,
   openQrHelpModal
 } from "@pages/library/library-rows";
+import { sortFleetCodes } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { showToast } from "@shared/ui/toast-modal";
 
@@ -142,7 +143,7 @@ export function mountLibraryPage(container: HTMLElement): void {
       for (const d of getAllDocuments()) {
         for (const fl of d.effectivity) allDocFleets.add(fl);
       }
-      const pills = ["ALL", "GENERAL", ...Array.from(allDocFleets)];
+      const pills = ["ALL", "GENERAL", ...sortFleetCodes(allDocFleets)];
       if (!pills.includes(docFilterPill)) docFilterPill = "ALL";
       for (const pillLabel of pills) {
         const pBtn = document.createElement("button");

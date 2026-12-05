@@ -25,7 +25,7 @@ import { getHomeStation3, getProfile } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
-import { ALL_OEM_GROUPS } from "@shared/config/fleets";
+import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import {
   openConfirmModal,
@@ -38,7 +38,7 @@ function openAircraftFleetPickerModal(
   currentFleet: string
 ): void {
   const prof = getProfile();
-  const myFleets = prof.myFleets.fleets;
+  const myFleets = sortFleetCodes(prof.myFleets.fleets);
   const myFleetSet = new Set(myFleets);
 
   openCustomModal({
@@ -128,10 +128,11 @@ function openAircraftFleetPickerModal(
 function makeLabeledInput(
   label: string,
   placeholder: string,
-  readOnly = false
+  readOnly = false,
+  extraWrapClass = ""
 ): { readonly wrap: HTMLElement; readonly input: HTMLInputElement } {
   const wrap = document.createElement("div");
-  wrap.className = "field-group";
+  wrap.className = extraWrapClass ? `field-group ${extraWrapClass}` : "field-group";
   const lbl = document.createElement("label");
   lbl.textContent = label;
   const input = document.createElement("input");
@@ -178,21 +179,23 @@ export function mountOverviewPage(container: HTMLElement): void {
   const infoGrid = document.createElement("div");
   infoGrid.className = "ac-info-grid";
 
-  const splitTop = document.createElement("div");
-  splitTop.className = "ac-info-split-3";
-  const flightField = makeLabeledInput("FLIGHT #", "---");
-  const staField = makeLabeledInput("STA", "---", true);
-  const gateField = makeLabeledInput("GATE", "---");
-  splitTop.append(flightField.wrap, staField.wrap, gateField.wrap);
+  const rowOneGroup = document.createElement("div");
+  rowOneGroup.className = "ac-flight-row-primary";
+  const flightField = makeLabeledInput("FLIGHT #", "---", false, "ac-field-flight");
+  const staField = makeLabeledInput("STA", "---", true, "ac-field-sta");
+  const gateField = makeLabeledInput("GATE", "---", false, "ac-field-gate");
+  const ronField = makeLabeledInput("RON", "---", false, "ac-field-ron");
+  rowOneGroup.append(
+    flightField.wrap,
+    staField.wrap,
+    gateField.wrap,
+    ronField.wrap
+  );
 
-  const rightCol = document.createElement("div");
-  rightCol.className = "ac-info-right-col";
-
-  const ronField = makeLabeledInput("RON", "PAD / HGR");
-  const etaStatusRow = document.createElement("div");
-  etaStatusRow.className = "ac-eta-status-row";
-  const etaField = makeLabeledInput("ETA", "HH:MM");
-  const statusField = makeLabeledInput("STATUS", "MANUAL", true);
+  const rowTwoGroup = document.createElement("div");
+  rowTwoGroup.className = "ac-flight-row-secondary";
+  const etaField = makeLabeledInput("ETA", "HH:MM", false, "ac-field-eta");
+  const statusField = makeLabeledInput("STATUS", "MANUAL", true, "ac-field-status");
 
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
@@ -201,10 +204,8 @@ export function mountOverviewPage(container: HTMLElement): void {
   refreshBtn.setAttribute("aria-label", "REFRESH FLIGHT DATA");
   refreshBtn.textContent = "↻";
 
-  etaStatusRow.append(etaField.wrap, statusField.wrap, refreshBtn);
-  rightCol.append(ronField.wrap, etaStatusRow);
-
-  infoGrid.append(splitTop, rightCol);
+  rowTwoGroup.append(etaField.wrap, statusField.wrap, refreshBtn);
+  infoGrid.append(rowOneGroup, rowTwoGroup);
   infoCard.append(idBox, infoGrid);
 
   // 2. 737 Section Divider
@@ -460,7 +461,6 @@ export function mountOverviewPage(container: HTMLElement): void {
 
     void (async () => {
       const ok = await openConfirmModal({
-        title: `CLOSE OUT ${ac.tail}`,
         flashingWarningText: cowlWarn || undefined,
         message: `ARCHIVE ${ac.tail} TO 30-DAY LOCAL WORK HISTORY AND CLOSE THIS TAB?${photoNote}`,
         confirmLabel: "CLOSE OUT",

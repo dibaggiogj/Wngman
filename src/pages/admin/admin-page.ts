@@ -311,7 +311,6 @@ export function mountAdminPage(container: HTMLElement): void {
           delBtn.addEventListener("click", () => {
             void (async () => {
               const ok = await openConfirmModal({
-                title: "DELETE FEEDBACK ITEM",
                 message: "PERMANENTLY DELETE THIS SUBMISSION?",
                 confirmLabel: "DELETE",
                 cancelLabel: "CANCEL",

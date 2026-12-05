@@ -303,7 +303,6 @@ export function mountLotoPage(container: HTMLElement): void {
     if (!ac) return;
     void (async () => {
       const ok = await openConfirmModal({
-        title: "VERIFY ALL LOTO RESTORED",
         message: "MARK ALL OPEN LOTO ITEMS RESTORED AND VERIFIED?",
         confirmLabel: "VERIFY ALL",
         cancelLabel: "CANCEL",

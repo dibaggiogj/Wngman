@@ -1,4 +1,5 @@
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
+import { sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import {
   formatDateKeyMmDdYy,
@@ -104,6 +105,12 @@ const RUN_TAXI_PATHS: Readonly<Record<WalletCardSide, string>> = {
   front: "wngman/run-taxi/front.webp",
   back: "wngman/run-taxi/back.webp"
 };
+
+function sanitizeUiScale(raw: unknown): number {
+  const num = typeof raw === "number" && Number.isFinite(raw) ? raw : LIMITS.UI_SCALE_DEFAULT;
+  const snapped = Math.round(num / LIMITS.UI_SCALE_STEP) * LIMITS.UI_SCALE_STEP;
+  return Math.min(LIMITS.UI_SCALE_MAX, Math.max(LIMITS.UI_SCALE_MIN, snapped));
+}
 
 function sanitizeLockedCards(
   raw: unknown,
@@ -242,13 +249,16 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
     const mergedFleets: MyFleetsSelection = {
       commercialEnabled: stored.myFleets?.commercialEnabled ?? true,
       gaEnabled: stored.myFleets?.gaEnabled ?? false,
-      fleets: Array.isArray(stored.myFleets?.fleets) ? stored.myFleets.fleets : []
+      fleets: Array.isArray(stored.myFleets?.fleets)
+        ? sortFleetCodes(stored.myFleets.fleets)
+        : []
     };
     const tempProf: ProfilePreferences = {
       ...createDefaultProfile(),
       ...stored,
       key: "singleton",
-      myFleets: mergedFleets
+      myFleets: mergedFleets,
+      uiScale: sanitizeUiScale(stored.uiScale)
     };
     cachedProfile = {
       ...tempProf,
@@ -295,13 +305,14 @@ export async function updateProfile(
       ? normalizeStation3(patch.station)
       : cachedProfile.station;
 
-  const rawScale = patch.uiScale ?? cachedProfile.uiScale;
-  const cleanScale = Math.min(
-    LIMITS.UI_SCALE_MAX,
-    Math.max(LIMITS.UI_SCALE_MIN, Math.round(rawScale / 5) * 5)
-  );
+  const cleanScale = sanitizeUiScale(patch.uiScale ?? cachedProfile.uiScale);
 
-  const nextFleets = patch.myFleets ?? cachedProfile.myFleets;
+  const rawFleets = patch.myFleets ?? cachedProfile.myFleets;
+  const nextFleets: MyFleetsSelection = {
+    commercialEnabled: Boolean(rawFleets.commercialEnabled),
+    gaEnabled: Boolean(rawFleets.gaEnabled),
+    fleets: sortFleetCodes(rawFleets.fleets ?? [])
+  };
   const idReady =
     cleanLast.length > 0 &&
     /^[A-Z]$/.test(cleanInit) &&

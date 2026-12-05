@@ -3,6 +3,7 @@ import {
   DEFAULT_DOOR_DEFINITIONS,
   getFleetEngineSpec,
   normalizeFleetCode,
+  sortFleetCodes,
   type DoorCardDefinition
 } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
@@ -179,9 +180,7 @@ export async function addCustomDoorDefinition(input: {
   const label = input.label.trim().toUpperCase().slice(0, 36);
   if (!label) return null;
 
-  const normalizedFleets = Array.from(
-    new Set(input.fleets.map((f) => normalizeFleetCode(f)).filter(Boolean))
-  );
+  const normalizedFleets = sortFleetCodes(input.fleets);
   if (!input.allFleets && normalizedFleets.length === 0) return null;
 
   const created: DoorCardDefinition = {
@@ -270,9 +269,7 @@ export async function mergeImportedLotoConfig(
         id: d.id,
         label: cleanLabel,
         allFleets: Boolean(d.allFleets),
-        fleets: Array.isArray(d.fleets)
-          ? d.fleets.map((fl) => normalizeFleetCode(fl)).filter(Boolean)
-          : [],
+        fleets: Array.isArray(d.fleets) ? sortFleetCodes(d.fleets) : [],
         isBuiltIn: Boolean(d.isBuiltIn)
       });
     }
@@ -370,7 +367,7 @@ export function getCowlAndDoorCardsForFleet(
     cards.push({
       id: door.id,
       section: "DOORS",
-      groupLabel: "ACCESS / DOOR",
+      groupLabel: "",
       title: door.label,
       fullLabel: door.label,
       doorDef: door
