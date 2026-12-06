@@ -8,9 +8,10 @@ import {
   convertKnotsToUnit,
   fetchStationWeather,
   formatAltimeterValue,
+  formatSustainedWindValue,
   formatTempValue,
   formatWeatherLastUpdated,
-  formatWindValue,
+  formatWindGustValue,
   getCachedWeather,
   type WeatherStationSnapshot
 } from "@entities/weather/store";
@@ -24,6 +25,7 @@ import {
 } from "@features/weather-radar/radar-controller";
 import { onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 function createWindArrowElement(deg: number | null): HTMLSpanElement | null {
@@ -37,12 +39,17 @@ function createWindArrowElement(deg: number | null): HTMLSpanElement | null {
   return arrow;
 }
 
-function makeMetricCard(labelText: string): {
+function makeMetricCard(
+  labelText: string,
+  extraClass = ""
+): {
   readonly card: HTMLElement;
   readonly valEl: HTMLElement;
 } {
   const card = document.createElement("div");
-  card.className = "wx-metric-card";
+  card.className = extraClass
+    ? `wx-metric-card ${extraClass}`
+    : "wx-metric-card";
   const lbl = document.createElement("div");
   lbl.className = "wx-metric-label";
   lbl.textContent = labelText;
@@ -58,14 +65,12 @@ export function mountWeatherPage(container: HTMLElement): void {
   let isOfflineView = false;
   let fetchingNow = false;
 
-  // 1. Header with 3-letter STATION, LAST UPDATED badge, °F/°C, MPH/KT & ↻ REFRESH
+  // 1. Compact Header (3-letter STATION, LAST UPDATED badge, single-state °F / MPH toggles & ↻)
   const header = document.createElement("div");
-  header.className = "page-header";
+  header.className = "wx-header";
 
   const titleCol = document.createElement("div");
-  titleCol.style.display = "flex";
-  titleCol.style.flexDirection = "column";
-  titleCol.style.gap = "4px";
+  titleCol.className = "wx-header-left";
 
   const titleEl = document.createElement("h1");
   titleEl.textContent = "WEATHER";
@@ -76,36 +81,23 @@ export function mountWeatherPage(container: HTMLElement): void {
   titleCol.append(titleEl, updatedBadge);
 
   const controlsRow = document.createElement("div");
-  controlsRow.className = "page-header-actions";
+  controlsRow.className = "wx-controls-row";
 
-  // Temp toggle (°F | °C)
   const tempBtn = document.createElement("button");
   tempBtn.type = "button";
-  tempBtn.className = "wx-unit-flag";
-  const segF = document.createElement("span");
-  segF.className = "wx-unit-seg";
-  segF.textContent = "°F";
-  const segC = document.createElement("span");
-  segC.className = "wx-unit-seg";
-  segC.textContent = "°C";
-  tempBtn.append(segF, segC);
+  tempBtn.className = "btn-unit-amber";
+  tempBtn.id = "btn-wx-temp-unit";
 
-  // Wind toggle (MPH | KT)
   const windBtn = document.createElement("button");
   windBtn.type = "button";
-  windBtn.className = "wx-unit-flag";
-  const segMph = document.createElement("span");
-  segMph.className = "wx-unit-seg";
-  segMph.textContent = "MPH";
-  const segKt = document.createElement("span");
-  segKt.className = "wx-unit-seg";
-  segKt.textContent = "KT";
-  windBtn.append(segMph, segKt);
+  windBtn.className = "btn-unit-amber";
+  windBtn.id = "btn-wx-wind-unit";
 
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
-  refreshBtn.className = "btn-secondary";
-  refreshBtn.textContent = "↻ REFRESH";
+  refreshBtn.className = "btn-icon-refresh";
+  refreshBtn.id = "btn-wx-refresh";
+  setButtonIcon(refreshBtn, "refresh", "REFRESH WEATHER");
 
   controlsRow.append(tempBtn, windBtn, refreshBtn);
   header.append(titleCol, controlsRow);
@@ -114,17 +106,19 @@ export function mountWeatherPage(container: HTMLElement): void {
   const alertBanner = document.createElement("div");
   alertBanner.className = "wx-alert-banner hidden";
 
-  // 3. 4 Metric Cards
+  // 3. 5 Compact Read-Only Telemetry Cards (TEMPERATURE | HUMIDITY | WIND | GUST | ALTIMETER)
   const metricsGrid = document.createElement("div");
   metricsGrid.className = "wx-metrics-grid";
-  const tempMetric = makeMetricCard("TEMPERATURE");
-  const humMetric = makeMetricCard("HUMIDITY");
-  const windMetric = makeMetricCard("WIND");
-  const altimMetric = makeMetricCard("ALTIMETER");
+  const tempMetric = makeMetricCard("TEMPERATURE", "wx-metric-temp");
+  const humMetric = makeMetricCard("HUMIDITY", "wx-metric-hum");
+  const windMetric = makeMetricCard("WIND", "wx-metric-wind");
+  const gustMetric = makeMetricCard("GUST", "wx-metric-gust");
+  const altimMetric = makeMetricCard("ALTIMETER", "wx-metric-altim");
   metricsGrid.append(
     tempMetric.card,
     humMetric.card,
     windMetric.card,
+    gustMetric.card,
     altimMetric.card
   );
 
@@ -137,7 +131,7 @@ export function mountWeatherPage(container: HTMLElement): void {
   hourlyStrip.className = "wx-hourly-strip";
   forecastCard.append(forecastTitle, hourlyStrip);
 
-  // 5. Interactive NEXRAD Radar Card (RE-CENTER + PAUSE/PLAY)
+  // 5. Interactive NEXRAD Radar Card (Icon-Only RE-CENTER ⌖ + PAUSE/PLAY ⏸/▶)
   const radarCard = document.createElement("div");
   radarCard.className = "card radar-card";
 
@@ -153,14 +147,16 @@ export function mountWeatherPage(container: HTMLElement): void {
 
   const recenterBtn = document.createElement("button");
   recenterBtn.type = "button";
-  recenterBtn.className = "btn-secondary btn-xs";
-  recenterBtn.textContent = "RE-CENTER";
+  recenterBtn.className = "btn-secondary btn-icon-sq";
+  recenterBtn.id = "btn-radar-recenter";
+  setButtonIcon(recenterBtn, "recenter", "RE-CENTER RADAR ON STATION");
   recenterBtn.addEventListener("click", () => recenterWeatherRadar());
 
   const playPauseBtn = document.createElement("button");
   playPauseBtn.type = "button";
-  playPauseBtn.className = "btn-secondary btn-xs";
-  playPauseBtn.textContent = "PAUSE";
+  playPauseBtn.className = "btn-secondary btn-icon-sq";
+  playPauseBtn.id = "btn-radar-play-pause";
+  setButtonIcon(playPauseBtn, "pause", "PAUSE RADAR LOOP");
   playPauseBtn.addEventListener("click", () => {
     toggleWeatherRadarPlayback();
   });
@@ -178,12 +174,23 @@ export function mountWeatherPage(container: HTMLElement): void {
   const renderSnapshot = (snap: WeatherStationSnapshot | null): void => {
     const prof = getProfile();
     const sta3 = getHomeStation3() || "---";
-    titleEl.textContent = `WEATHER — STATION: ${sta3}`;
+    titleEl.textContent = `WEATHER • ${sta3}`;
 
-    segF.classList.toggle("active", prof.tempUnit === "F");
-    segC.classList.toggle("active", prof.tempUnit === "C");
-    segMph.classList.toggle("active", prof.windUnit === "MPH");
-    segKt.classList.toggle("active", prof.windUnit === "KT");
+    const activeTemp = `°${prof.tempUnit}`;
+    const nextTemp = prof.tempUnit === "F" ? "°C" : "°F";
+    tempBtn.textContent = activeTemp;
+    const tempAria = `TEMPERATURE UNIT: ${activeTemp} (TAP FOR ${nextTemp})`;
+    tempBtn.setAttribute("aria-label", tempAria);
+    tempBtn.title = tempAria;
+
+    const activeWind = prof.windUnit;
+    const nextWind = prof.windUnit === "MPH" ? "KT" : "MPH";
+    windBtn.textContent = activeWind;
+    const windAria = `WIND SPEED UNIT: ${activeWind} (TAP FOR ${nextWind})`;
+    windBtn.setAttribute("aria-label", windAria);
+    windBtn.title = windAria;
+
+    refreshBtn.classList.toggle("spinning", fetchingNow);
 
     if (snap?.fetchedAt) {
       updatedBadge.textContent = formatWeatherLastUpdated(snap.fetchedAt, sta3);
@@ -192,7 +199,6 @@ export function mountWeatherPage(container: HTMLElement): void {
       updatedBadge.classList.add("hidden");
     }
 
-    // Alerts
     alertBanner.innerHTML = "";
     if (snap && snap.alerts.length > 0) {
       alertBanner.classList.remove("hidden");
@@ -205,7 +211,7 @@ export function mountWeatherPage(container: HTMLElement): void {
       alertBanner.classList.add("hidden");
     }
 
-    // 4 Metrics
+    // 5 Telemetry Cards
     tempMetric.valEl.textContent = formatTempValue(
       snap?.tempC ?? null,
       prof.tempUnit
@@ -216,15 +222,27 @@ export function mountWeatherPage(container: HTMLElement): void {
         : "--%";
 
     windMetric.valEl.innerHTML = "";
-    const arrowEl = createWindArrowElement(snap?.windDirDeg ?? null);
+    const isVar = Boolean(snap?.windVariable);
+    const hasPosWind = (snap?.windSpeedKt ?? 0) > 0;
+    const arrowEl =
+      !isVar && hasPosWind
+        ? createWindArrowElement(snap?.windDirDeg ?? null)
+        : null;
     if (arrowEl) windMetric.valEl.appendChild(arrowEl);
     const windSpan = document.createElement("span");
-    windSpan.textContent = formatWindValue(
+    windSpan.textContent = formatSustainedWindValue(
       snap?.windSpeedKt ?? null,
-      snap?.windGustKt ?? null,
-      prof.windUnit
+      prof.windUnit,
+      isVar
     );
     windMetric.valEl.appendChild(windSpan);
+
+    gustMetric.valEl.textContent = formatWindGustValue(
+      snap?.windGustKt ?? null,
+      snap?.windSpeedKt ?? null,
+      prof.windUnit,
+      snap !== null
+    );
 
     altimMetric.valEl.textContent = formatAltimeterValue(
       snap?.altimeterInHg ?? null

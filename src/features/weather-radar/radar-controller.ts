@@ -1,6 +1,7 @@
 import * as L from "leaflet";
 import { getDefaultStationCoords } from "@entities/weather/store";
 import { toIcaoStation } from "@shared/lib/format";
+import { setButtonIcon } from "@shared/ui/icons";
 
 export interface NexradFrameDef {
   readonly layer: string;
@@ -66,8 +67,13 @@ function clearLoopTimers(): void {
 }
 
 function updatePlayButtonLabel(): void {
-  if (boundPlayBtnEl) {
-    boundPlayBtnEl.textContent = isPlaying ? "PAUSE" : "PLAY";
+  if (boundPlayBtnEl instanceof HTMLButtonElement) {
+    setButtonIcon(
+      boundPlayBtnEl,
+      isPlaying ? "pause" : "play",
+      isPlaying ? "PAUSE RADAR LOOP" : "PLAY RADAR LOOP",
+      { filled: !isPlaying }
+    );
   }
 }
 

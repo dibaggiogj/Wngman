@@ -96,11 +96,17 @@ function parseAltimeterInHg(metarObj: Record<string, unknown> | null): number | 
   return null;
 }
 
-function parseNwsWindSpeedKt(windSpeedStr: string): number {
-  const match = windSpeedStr.match(/(\d+)/);
+export function parseNwsWindSpeedKt(windSpeedStr: string): number {
+  const clean = windSpeedStr.trim();
+  const match = clean.match(/(\d+(?:\.\d+)?)/);
   if (!match?.[1]) return 0;
-  const mph = Number(match[1]);
-  return Math.round(mph / 1.15078);
+  const val = Number(match[1]);
+  if (!Number.isFinite(val) || val <= 0) return 0;
+  if (/\b(?:kt|kts|knot|knots)\b/i.test(clean)) {
+    return Number(val.toFixed(4));
+  }
+  // Preserve unrounded knots so client MPH <-> KT conversion has zero double-rounding drift
+  return Number((val / 1.15078).toFixed(4));
 }
 
 export async function handleWeatherRoute(
@@ -124,7 +130,7 @@ export async function handleWeatherRoute(
   const force = url.searchParams.get("force") === "1";
   const edgeCache = getEdgeCache();
   const wxCacheReq = new Request(
-    `https://cache.wngman.internal/weather/v2/${station}`
+    `https://cache.wngman.internal/weather/v3/${station}`
   );
 
   if (!force && edgeCache) {
@@ -265,9 +271,15 @@ export async function handleWeatherRoute(
     }
   }
 
+  const rawMetar = String(m0?.rawOb ?? "").toUpperCase();
   const rawWdir = m0?.wdir;
+  const windVariable =
+    String(rawWdir ?? "").trim().toUpperCase() === "VRB" ||
+    /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar);
   const windDirDeg =
-    typeof rawWdir === "number" && Number.isFinite(rawWdir) ? rawWdir : null;
+    !windVariable && typeof rawWdir === "number" && Number.isFinite(rawWdir)
+      ? rawWdir
+      : null;
 
   const snapshot = {
     station,
@@ -277,10 +289,11 @@ export async function handleWeatherRoute(
     tempC: typeof m0?.temp === "number" ? m0.temp : null,
     humidityPct: calcMagnusHumidityPct(m0?.temp, m0?.dewp),
     windDirDeg,
+    windVariable,
     windSpeedKt: typeof m0?.wspd === "number" ? m0.wspd : null,
     windGustKt: typeof m0?.wgst === "number" ? m0.wgst : null,
     altimeterInHg: parseAltimeterInHg(m0),
-    rawMetar: String(m0?.rawOb ?? "").toUpperCase(),
+    rawMetar,
     alerts,
     hourly,
     fetchedAt: Date.now()

@@ -34,6 +34,7 @@ export interface WeatherStationSnapshot {
   readonly tempC: number | null;
   readonly humidityPct: number | null;
   readonly windDirDeg: number | null;
+  readonly windVariable?: boolean;
   readonly windSpeedKt: number | null;
   readonly windGustKt: number | null;
   readonly altimeterInHg: number | null;
@@ -128,23 +129,48 @@ export function convertKnotsToUnit(speedKt: number, unit: WindUnit): number {
   return unit === "MPH" ? Math.round(speedKt * 1.15078) : Math.round(speedKt);
 }
 
-export function formatWindValue(
+export function formatSustainedWindValue(
   speedKt: number | null,
-  gustKt: number | null,
-  unit: WindUnit
+  unit: WindUnit,
+  windVariable = false
 ): string {
   if (speedKt === null || !Number.isFinite(speedKt)) {
-    return `-- ${unit}`;
+    return "--";
   }
   if (speedKt <= 0) {
     return "CALM";
   }
   const main = convertKnotsToUnit(speedKt, unit);
-  if (gustKt !== null && Number.isFinite(gustKt) && gustKt > speedKt) {
-    const gust = convertKnotsToUnit(gustKt, unit);
-    return `${main}G${gust} ${unit}`;
+  return windVariable ? `VRB ${main} ${unit}` : `${main} ${unit}`;
+}
+
+export function formatWindGustValue(
+  gustKt: number | null,
+  speedKt: number | null,
+  unit: WindUnit,
+  isLoaded = true
+): string {
+  if (!isLoaded) {
+    return "--";
   }
-  return `${main} ${unit}`;
+  if (
+    gustKt === null ||
+    !Number.isFinite(gustKt) ||
+    gustKt <= 0 ||
+    (speedKt !== null && Number.isFinite(speedKt) && gustKt <= speedKt)
+  ) {
+    return "NONE";
+  }
+  return `${convertKnotsToUnit(gustKt, unit)} ${unit}`;
+}
+
+export function formatWindValue(
+  speedKt: number | null,
+  _gustKt: number | null,
+  unit: WindUnit,
+  windVariable = false
+): string {
+  return formatSustainedWindValue(speedKt, unit, windVariable);
 }
 
 export function formatAltimeterValue(altimInHg: number | null): string {
@@ -173,6 +199,10 @@ function sanitizeSnapshot(
   const numOrNull = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
 
+  const rawMetar = typeof raw.rawMetar === "string" ? raw.rawMetar.toUpperCase() : "";
+  const windVariable =
+    Boolean(raw.windVariable) || /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar);
+
   return {
     station,
     station3,
@@ -180,11 +210,12 @@ function sanitizeSnapshot(
     lon: typeof raw.lon === "number" && Number.isFinite(raw.lon) ? raw.lon : defLon,
     tempC: numOrNull(raw.tempC),
     humidityPct: numOrNull(raw.humidityPct),
-    windDirDeg: numOrNull(raw.windDirDeg),
+    windDirDeg: windVariable ? null : numOrNull(raw.windDirDeg),
+    windVariable,
     windSpeedKt: numOrNull(raw.windSpeedKt),
     windGustKt: numOrNull(raw.windGustKt),
     altimeterInHg: numOrNull(raw.altimeterInHg),
-    rawMetar: typeof raw.rawMetar === "string" ? raw.rawMetar.toUpperCase() : "",
+    rawMetar,
     alerts: Array.isArray(raw.alerts) ? raw.alerts : [],
     hourly: Array.isArray(raw.hourly) ? raw.hourly.slice(0, 12) : [],
     fetchedAt:

@@ -6,6 +6,7 @@ import {
 } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
+import { parseNwsWindSpeedKt } from "./routes-weather-tiles";
 import {
   TEST_CREW_CODE,
   TEST_JWT_SECRET,
@@ -326,5 +327,124 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       ctx
     );
     expect(rateLimitedRes.status).toBe(429);
+  });
+
+  it("preserves unrounded NWS hourly wind knots (zero MPH->KT->MPH drift) and METAR VRB direction on /api/weather", async () => {
+    const { env } = await createStatefulWorkerEnv();
+    const ctx = createMockExecutionContext();
+
+    for (let mph = 0; mph <= 60; mph++) {
+      const kt = parseNwsWindSpeedKt(`${mph} mph`);
+      expect(Math.round(kt * 1.15078)).toBe(mph);
+    }
+
+    const origFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.includes("aviationweather.gov/api/data/metar")) {
+          return new Response(
+            JSON.stringify([
+              {
+                icaoId: "KDAL",
+                lat: 32.8471,
+                lon: -96.8518,
+                temp: 22,
+                dewp: 12,
+                wdir: "VRB",
+                wspd: 6,
+                wgst: 18,
+                altim: 29.98,
+                rawOb: "KDAL 061853Z VRB06G18KT 10SM CLR 22/12 A2998"
+              }
+            ]),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url.includes("api.weather.gov/alerts")) {
+          return new Response(JSON.stringify({ features: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+        if (url.includes("api.weather.gov/points/")) {
+          return new Response(
+            JSON.stringify({
+              properties: {
+                forecastHourly: "https://api.weather.gov/gridpoints/FWD/85,107/forecast/hourly"
+              }
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (url.includes("/forecast/hourly")) {
+          return new Response(
+            JSON.stringify({
+              properties: {
+                periods: [
+                  {
+                    startTime: "2026-12-06T19:00:00-06:00",
+                    temperature: 72,
+                    temperatureUnit: "F",
+                    windSpeed: "11 mph",
+                    windDirection: "SSW",
+                    probabilityOfPrecipitation: { value: 15 },
+                    shortForecast: "Mostly Clear"
+                  }
+                ]
+              }
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response("{}", {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      };
+
+      const badSta = await workerEntry.fetch(
+        new Request("https://wngman.app/api/weather?station=X"),
+        env,
+        ctx
+      );
+      expect(badSta.status).toBe(400);
+
+      const badOrigin = await workerEntry.fetch(
+        new Request("https://wngman.app/api/weather?station=KDAL", {
+          headers: { Origin: "https://evil.example.com" }
+        }),
+        env,
+        ctx
+      );
+      expect(badOrigin.status).toBe(403);
+
+      const wxRes = await workerEntry.fetch(
+        new Request("https://wngman.app/api/weather?station=KDAL&force=1"),
+        env,
+        ctx
+      );
+      expect(wxRes.status).toBe(200);
+      const payload = (await wxRes.json()) as {
+        windDirDeg: number | null;
+        windVariable: boolean;
+        windSpeedKt: number;
+        windGustKt: number;
+        hourly: { windSpeedKt: number }[];
+      };
+      expect(payload.windVariable).toBe(true);
+      expect(payload.windDirDeg).toBeNull();
+      expect(payload.windSpeedKt).toBe(6);
+      expect(payload.windGustKt).toBe(18);
+      expect(payload.hourly[0]?.windSpeedKt).toBeCloseTo(9.5587, 3);
+      expect(Math.round((payload.hourly[0]?.windSpeedKt ?? 0) * 1.15078)).toBe(11);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });
