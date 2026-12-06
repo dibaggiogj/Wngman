@@ -262,6 +262,8 @@ export function isCrewUnlocked(prof: ProfilePreferences = cachedProfile): boolea
   return prof.crewToken.trim().length > 0;
 }
 
+export const hasCrewAccess = isCrewUnlocked;
+
 export function getActorStamp(prof: ProfilePreferences = cachedProfile): string {
   const last = prof.lastName.trim().toUpperCase();
   const init = prof.firstInitial.trim().toUpperCase().slice(0, 1);

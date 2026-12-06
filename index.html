@@ -126,12 +126,15 @@
           <span class="rail-btn-label">PROFILE</span>
         </button>
 
-        <div
-          class="rail-btn rail-btn-sync has-icon"
-          aria-hidden="true"
-          title="LOCAL OFFLINE-FIRST SYNC"
+        <button
+          type="button"
+          class="rail-btn rail-btn-sync lockable has-icon hidden"
+          id="btn-rail-sync"
+          aria-label="SYNC CREW WORKSPACE"
+          title="SYNC CREW WORKSPACE"
         >
-          <span class="rail-btn-icon">
+          <span class="rail-sync-dot hidden" id="rail-sync-dot"></span>
+          <span class="rail-btn-icon" aria-hidden="true">
             <svg class="rail-svg" viewBox="0 0 24 24">
               <path d="M20 11A8 8 0 0 0 6.3 6.3L4 8.5" />
               <path d="M4 4v4.5h4.5" />
@@ -139,8 +142,16 @@
               <path d="M20 20v-4.5h-4.5" />
             </svg>
           </span>
-          <span class="rail-btn-label">↻ SYNC</span>
-        </div>
+          <span class="rail-btn-label">
+            <svg class="rail-sync-inline-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 11A8 8 0 0 0 6.3 6.3L4 8.5" />
+              <path d="M4 4v4.5h4.5" />
+              <path d="M4 13a8 8 0 0 0 13.7 4.7L20 15.5" />
+              <path d="M20 20v-4.5h-4.5" />
+            </svg>
+            <span>SYNC</span>
+          </span>
+        </button>
 
         <div class="rail-divider">A/C</div>
         <div class="rail-ac-list" id="rail-ac-list"></div>
@@ -152,6 +163,10 @@
           <button type="button" class="btn-primary btn-xs" id="btn-sw-refresh">
             REFRESH APP
           </button>
+        </div>
+
+        <div class="preview-host-banner hidden" id="preview-host-banner" role="status">
+          <span>PREVIEW HOST DETECTED — OPEN STAGING.WNGMAN.APP OR WNGMAN.APP FOR LIVE CREW SYNC &amp; VOICE (LOCAL OFFLINE DATA SAFE)</span>
         </div>
 
         <header class="app-brand-bar">

@@ -20,6 +20,10 @@ import {
   makeAircraftRoomId,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-sync";
+import {
+  isPagesPreviewHostname,
+  resetReconnectGuardState
+} from "@features/crew-comms/reconnect-guard";
 import { refreshPocketLockUi } from "@features/crew-comms/pocket-lock";
 import {
   getVoiceSnapshot,
@@ -240,6 +244,7 @@ export async function pollHubRoomStatuses(
   }
   if (typeof document !== "undefined" && document.hidden && !force) return;
   if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  if (isPagesPreviewHostname()) return;
 
   const station = getHomeStationIcao();
   if (!station) return;
@@ -360,6 +365,7 @@ export async function redeemCrewInviteCodeOnHub(
       crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
       lastDeviceCheckinAt: Date.now()
     });
+    resetReconnectGuardState();
     await pollHubRoomStatuses(viewedRoomId, switched ? "" : activeRoomId, true);
     void joinOrSyncAllOpenAircraft();
     syncPassiveAircraftWatchSocket();

@@ -12,6 +12,13 @@ import {
   isProfileUnlocked,
   updateProfile
 } from "@entities/profile/store";
+import {
+  evaluateWebSocketCloseRetry,
+  isPagesPreviewHostname,
+  isReconnectHaltedByProbe,
+  notifySyncUiStateChanged,
+  recordWebSocketOpened
+} from "@features/crew-comms/reconnect-guard";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
 import { showToast } from "@shared/ui/toast-modal";
@@ -157,10 +164,13 @@ export function syncPassiveAircraftWatchSocket(): void {
     typeof window === "undefined" ||
     typeof WebSocket === "undefined" ||
     !navigator.onLine ||
+    isPagesPreviewHostname() ||
+    isReconnectHaltedByProbe() ||
     !isProfileUnlocked() ||
     !isCrewUnlocked()
   ) {
     closeAircraftWatchSocket();
+    notifySyncUiStateChanged();
     return;
   }
 
@@ -193,11 +203,15 @@ export function syncPassiveAircraftWatchSocket(): void {
   const clientId = makeId("wcli");
   const ws = new WebSocket(buildSameOriginWsUrl(roomId, station, clientId));
   watchWs = ws;
+  let openedOnce = false;
 
   ws.onopen = (): void => {
     if (watchWs !== ws) return;
+    openedOnce = true;
     watchState = "live";
     syncedTails.add(ac.tail);
+    recordWebSocketOpened();
+    notifySyncUiStateChanged();
     emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_live" });
     watchPingTimer = setInterval(() => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
@@ -273,6 +287,7 @@ export function syncPassiveAircraftWatchSocket(): void {
     watchRoomId = "";
     watchTail = "";
     watchState = "offline";
+    notifySyncUiStateChanged();
     emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_closed" });
 
     if (ev.code === 4401 || ev.code === 4403) {
@@ -292,6 +307,12 @@ export function syncPassiveAircraftWatchSocket(): void {
       return;
     }
     if (ev.code === 1000 || ev.code === 4000 || !isCrewUnlocked()) return;
-    watchReconnectTimer = setTimeout(() => syncPassiveAircraftWatchSocket(), 4_000);
+    void evaluateWebSocketCloseRetry(ev.code, openedOnce).then((decision) => {
+      if (!decision.shouldScheduleRetry || !isCrewUnlocked()) return;
+      watchReconnectTimer = setTimeout(
+        () => syncPassiveAircraftWatchSocket(),
+        decision.retryDelayMs
+      );
+    });
   };
 }

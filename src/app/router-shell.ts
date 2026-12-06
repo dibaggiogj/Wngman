@@ -8,10 +8,18 @@ import {
 import {
   getHomeStation3,
   getHomeStationIcao,
+  hasCrewAccess,
   isProfileUnlocked
 } from "@entities/profile/store";
 import { getCachedWeather } from "@entities/weather/store";
-import { getActiveCommsRoom } from "@features/crew-comms/comms-client";
+import {
+  getActiveCommsRoom,
+  isPagesPreviewHostname,
+  isSyncSpinning,
+  onSyncUiStateChange,
+  shouldShowRailSyncIndicatorDot,
+  triggerManualCrewSync
+} from "@features/crew-comms/comms-client";
 import { isPocketLockActive } from "@features/crew-comms/pocket-lock";
 import {
   hasUnseenWhatsNew,
@@ -135,9 +143,31 @@ function updateWhatsNewHeaderState(): void {
   }
 }
 
+function updateLeftRailSyncAndPreviewBanner(): void {
+  const syncBtn = document.getElementById("btn-rail-sync");
+  const syncDot = document.getElementById("rail-sync-dot");
+  const previewBanner = document.getElementById("preview-host-banner");
+
+  const showSync = isProfileUnlocked() && hasCrewAccess();
+  if (syncBtn) {
+    syncBtn.classList.toggle("hidden", !showSync);
+    syncBtn.classList.toggle("is-syncing", showSync && isSyncSpinning());
+  }
+  if (syncDot) {
+    syncDot.classList.toggle(
+      "hidden",
+      !showSync || !shouldShowRailSyncIndicatorDot()
+    );
+  }
+  if (previewBanner) {
+    previewBanner.classList.toggle("hidden", !isPagesPreviewHostname());
+  }
+}
+
 function renderLeftRailActiveStatesAndAircraft(): void {
   const unlocked = isProfileUnlocked();
   document.body.classList.toggle("profile-locked", !unlocked);
+  updateLeftRailSyncAndPreviewBanner();
 
   const navHighlightTarget: PageId | "" = AIRCRAFT_SUBPAGES.has(
     currentActivePage
@@ -269,6 +299,16 @@ export function initRouterAndShell(): void {
     openWhatsNewModal();
     updateWhatsNewHeaderState();
   });
+
+  // Bind Contextual Left Rail SYNC button
+  const railSyncBtn = document.getElementById("btn-rail-sync");
+  railSyncBtn?.addEventListener("click", () => {
+    void triggerManualCrewSync();
+  });
+
+  onSyncUiStateChange(updateLeftRailSyncAndPreviewBanner);
+  onAppEvent("crew_group_switched", updateLeftRailSyncAndPreviewBanner);
+  onAppEvent("comms_room_changed", updateLeftRailSyncAndPreviewBanner);
 
   // Subscribe to cross-slice events
   onAppEvent("navigate", ({ page, pushHistory }) => {

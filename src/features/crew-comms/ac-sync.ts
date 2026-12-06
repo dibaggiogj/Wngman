@@ -31,6 +31,10 @@ import {
   syncedTails,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-watch-socket";
+import {
+  isPagesPreviewHostname,
+  notifySyncUiStateChanged
+} from "@features/crew-comms/reconnect-guard";
 import { LIMITS } from "@shared/config/constants";
 import { normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
@@ -65,6 +69,15 @@ interface PendingPatchEntry {
 }
 
 const pendingWrites = new Map<string, PendingPatchEntry>();
+let onRevokedCommsHook: (() => void) | null = null;
+
+export function registerRevokedCommsHook(cb: () => void): void {
+  onRevokedCommsHook = cb;
+}
+
+export function hasPendingAircraftPatches(): boolean {
+  return pendingWrites.size > 0;
+}
 
 export function resetAircraftSyncLiveBindings(): void {
   for (const entry of pendingWrites.values()) {
@@ -77,6 +90,7 @@ export function resetAircraftSyncLiveBindings(): void {
       void setAircraftUnreadComms(ac.tail, false);
     }
   }
+  notifySyncUiStateChanged();
 }
 
 export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean> {
@@ -88,6 +102,7 @@ export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean
       err.code === "CREW_ACCESS_DENIED" ||
       err.code === "CREW_GROUP_SUSPENDED")
   ) {
+    onRevokedCommsHook?.();
     resetAircraftSyncLiveBindings();
     await updateProfile({
       crewToken: "",
@@ -107,7 +122,13 @@ export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean
 }
 
 async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Promise<void> {
-  if (typeof navigator === "undefined" || !navigator.onLine || !isProfileUnlocked() || !isCrewUnlocked()) {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.onLine ||
+    isPagesPreviewHostname() ||
+    !isProfileUnlocked() ||
+    !isCrewUnlocked()
+  ) {
     return;
   }
   const station = getHomeStationIcao() || snapshot.stationIcao;
@@ -146,15 +167,22 @@ function queueDebouncedAircraftPatch(snapshot: AircraftSyncedSnapshot): void {
   const timer = setTimeout(() => {
     const entry = pendingWrites.get(key);
     pendingWrites.delete(key);
+    notifySyncUiStateChanged();
     if (entry) void sendAircraftPatchImmediate(entry.snapshot);
   }, LIMITS.AC_SYNC_DEBOUNCE_MS);
   pendingWrites.set(key, { snapshot, timer });
+  notifySyncUiStateChanged();
 }
 
 export async function flushPendingAircraftPatches(): Promise<void> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    notifySyncUiStateChanged();
+    return;
+  }
   const entries = Array.from(pendingWrites.values());
   pendingWrites.clear();
   for (const entry of entries) clearTimeout(entry.timer);
+  notifySyncUiStateChanged();
   await Promise.allSettled(entries.map((entry) => sendAircraftPatchImmediate(entry.snapshot)));
 }
 
@@ -168,7 +196,13 @@ async function notifyServerAircraftClosed(tail: string, stationIcao: string): Pr
   liveCrewCounts.delete(tail);
   if (getWatchSocketSnapshot().tail === tail) closeAircraftWatchSocket();
 
-  if (typeof navigator === "undefined" || !navigator.onLine || !isProfileUnlocked() || !isCrewUnlocked()) {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.onLine ||
+    isPagesPreviewHostname() ||
+    !isProfileUnlocked() ||
+    !isCrewUnlocked()
+  ) {
     return;
   }
   const station = getHomeStationIcao() || stationIcao;
@@ -192,7 +226,13 @@ async function notifyServerAircraftClosed(tail: string, stationIcao: string): Pr
 }
 
 export async function joinOrSyncAllOpenAircraft(): Promise<void> {
-  if (typeof navigator === "undefined" || !navigator.onLine || !isProfileUnlocked() || !isCrewUnlocked()) {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.onLine ||
+    isPagesPreviewHostname() ||
+    !isProfileUnlocked() ||
+    !isCrewUnlocked()
+  ) {
     return;
   }
   await flushPendingAircraftPatches();
