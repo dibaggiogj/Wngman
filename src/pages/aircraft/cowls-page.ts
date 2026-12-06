@@ -90,14 +90,23 @@ function createCowlDoorCardNode(
 export function mountCowlsPage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  const header = document.createElement("div");
-  header.className = "page-header";
+  const topBar = document.createElement("div");
+  topBar.className = "subpage-top-bar";
 
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "COWLS / DOORS";
-
-  const actions = document.createElement("div");
-  actions.className = "page-header-actions";
+  const backBtn = document.createElement("button");
+  backBtn.type = "button";
+  backBtn.className = "btn-back-ov";
+  const backArrow = document.createElement("span");
+  backArrow.className = "btn-back-arrow";
+  backArrow.setAttribute("aria-hidden", "true");
+  backArrow.textContent = "←";
+  const backTail = document.createElement("span");
+  backTail.className = "btn-back-tail";
+  backTail.textContent = "AIRCRAFT";
+  backBtn.append(backArrow, backTail);
+  backBtn.addEventListener("click", () =>
+    emitAppEvent("navigate", { page: "overview" })
+  );
 
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
@@ -109,21 +118,7 @@ export function mountCowlsPage(container: HTMLElement): void {
     );
   });
 
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← AIRCRAFT";
-  backBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "overview" })
-  );
-
-  actions.append(cfgBtn, backBtn);
-  header.append(titleEl, actions);
-
-  const fleetHintEl = document.createElement("div");
-  fleetHintEl.className = "muted";
-  fleetHintEl.style.fontSize = "0.76rem";
-  fleetHintEl.style.fontWeight = "800";
+  topBar.append(backBtn, cfgBtn);
 
   const sectionsHost = document.createElement("div");
   sectionsHost.style.display = "flex";
@@ -135,7 +130,7 @@ export function mountCowlsPage(container: HTMLElement): void {
   verifyAllBtn.className = "btn-success btn-full";
   verifyAllBtn.textContent = "VERIFY ALL COWLS / DOORS LATCHED";
 
-  container.append(header, fleetHintEl, sectionsHost, verifyAllBtn);
+  container.append(topBar, sectionsHost, verifyAllBtn);
 
   const renderCowls = (): void => {
     const ac = getActiveAircraft();
@@ -146,10 +141,9 @@ export function mountCowlsPage(container: HTMLElement): void {
       return;
     }
 
-    titleEl.textContent = `COWLS / DOORS — ${ac.tail}`;
-    fleetHintEl.textContent = ac.fleet
-      ? `FLEET: ${ac.fleet} • TAP CARD TO MARK OPEN / LATCHED (✕ RESETS ACCIDENTAL TAP)`
-      : "FLEET NOT SET (DEFAULTING TO TWIN TURBOFAN) — SET FLEET ON OVERVIEW FOR EXACT DOORS";
+    backTail.textContent = ac.tail;
+    backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
+    backBtn.title = `BACK TO ${ac.tail}`;
 
     const cards = getResolvedAircraftCowlCards(ac);
     const engineCards = cards.filter((c) => c.card.section === "ENGINES");

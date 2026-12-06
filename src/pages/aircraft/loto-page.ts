@@ -96,14 +96,23 @@ function buildLotoRowElement(
 export function mountLotoPage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  const header = document.createElement("div");
-  header.className = "page-header";
+  const topBar = document.createElement("div");
+  topBar.className = "subpage-top-bar";
 
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "LOTO STATUS";
-
-  const headerActions = document.createElement("div");
-  headerActions.className = "page-header-actions";
+  const backBtn = document.createElement("button");
+  backBtn.type = "button";
+  backBtn.className = "btn-back-ov";
+  const backArrow = document.createElement("span");
+  backArrow.className = "btn-back-arrow";
+  backArrow.setAttribute("aria-hidden", "true");
+  backArrow.textContent = "←";
+  const backTail = document.createElement("span");
+  backTail.className = "btn-back-tail";
+  backTail.textContent = "AIRCRAFT";
+  backBtn.append(backArrow, backTail);
+  backBtn.addEventListener("click", () =>
+    emitAppEvent("navigate", { page: "overview" })
+  );
 
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
@@ -115,16 +124,7 @@ export function mountLotoPage(container: HTMLElement): void {
     );
   });
 
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← AIRCRAFT";
-  backBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "overview" })
-  );
-
-  headerActions.append(cfgBtn, backBtn);
-  header.append(titleEl, headerActions);
+  topBar.append(backBtn, cfgBtn);
 
   // Entry Form Card
   const formCard = document.createElement("div");
@@ -190,7 +190,7 @@ export function mountLotoPage(container: HTMLElement): void {
   verifyAllBtn.className = "btn-success btn-full";
   verifyAllBtn.textContent = "VERIFY ALL LOTO RESTORED";
 
-  container.append(header, formCard, listsHost, verifyAllBtn);
+  container.append(topBar, formCard, listsHost, verifyAllBtn);
 
   let customInputsMap = new Map<string, HTMLInputElement>();
 
@@ -335,7 +335,9 @@ export function mountLotoPage(container: HTMLElement): void {
       return;
     }
 
-    titleEl.textContent = `LOTO STATUS — ${ac.tail}`;
+    backTail.textContent = ac.tail;
+    backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
+    backBtn.title = `BACK TO ${ac.tail}`;
     const tz = getStationTimezone(ac.arrivalStation || getHomeStation3());
 
     const sorted = [...ac.loto].sort((a, b) => {

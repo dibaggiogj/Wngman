@@ -11,7 +11,6 @@ import {
   type TaskTemplateRecord
 } from "@entities/tasks/store";
 import { shareQuickRefCardViaQrOrFile } from "@features/qr-sync/qr-modals";
-import { requestLibraryTab } from "@pages/library/library-page";
 import {
   createSortModeToggleButton,
   type LibrarySortMode
@@ -19,6 +18,7 @@ import {
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
+import { wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 function groupByAtaOrdered<T extends { readonly ataChapter: string }>(
@@ -82,30 +82,22 @@ export function mountTasksPage(container: HTMLElement): void {
   let sortMode: LibrarySortMode = "ata";
   const expandedAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "GENERAL"]);
 
-  const header = document.createElement("div");
-  header.className = "page-header";
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "TASKS";
-
-  const headerActions = document.createElement("div");
-  headerActions.className = "page-header-actions";
-  const libBtn = document.createElement("button");
-  libBtn.type = "button";
-  libBtn.className = "btn-secondary";
-  libBtn.textContent = "LIBRARY";
-  libBtn.addEventListener("click", () => {
-    requestLibraryTab("tasks");
-    emitAppEvent("navigate", { page: "library" });
-  });
+  const topBar = document.createElement("div");
+  topBar.className = "subpage-top-bar";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← AIRCRAFT";
+  backBtn.className = "btn-back-ov";
+  const backArrow = document.createElement("span");
+  backArrow.className = "btn-back-arrow";
+  backArrow.setAttribute("aria-hidden", "true");
+  backArrow.textContent = "←";
+  const backTail = document.createElement("span");
+  backTail.className = "btn-back-tail";
+  backTail.textContent = "AIRCRAFT";
+  backBtn.append(backArrow, backTail);
   backBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "overview" }));
-
-  headerActions.append(libBtn, backBtn);
-  header.append(titleEl, headerActions);
+  topBar.appendChild(backBtn);
 
   const filterCard = document.createElement("div");
   filterCard.className = "card";
@@ -115,6 +107,7 @@ export function mountTasksPage(container: HTMLElement): void {
   const searchInput = document.createElement("input");
   searchInput.type = "text";
   searchInput.placeholder = "SEARCH TASKS...";
+  const searchClear = wrapInputWithClearButton(searchInput, "CLEAR TASK SEARCH");
 
   const sortToggle = createSortModeToggleButton(
     () => sortMode,
@@ -125,13 +118,13 @@ export function mountTasksPage(container: HTMLElement): void {
   );
   sortToggle.buttonEl.id = "btn-ac-tasks-sort";
 
-  searchRow.append(searchInput, sortToggle.buttonEl);
+  searchRow.append(searchClear.wrapEl, sortToggle.buttonEl);
   filterCard.appendChild(searchRow);
 
   const listHost = document.createElement("div");
   listHost.className = "doc-items-stack";
 
-  container.append(header, filterCard, listHost);
+  container.append(topBar, filterCard, listHost);
 
   const renderTasks = (): void => {
     const ac = getActiveAircraft();
@@ -142,7 +135,9 @@ export function mountTasksPage(container: HTMLElement): void {
       return;
     }
 
-    titleEl.textContent = `TASKS — ${ac.tail}${ac.fleet ? ` (${ac.fleet})` : ""}`;
+    backTail.textContent = ac.tail;
+    backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
+    backBtn.title = `BACK TO ${ac.tail}`;
     sortToggle.syncLabel();
 
     const tasks = getTasksForAircraftFleet(ac.fleet, searchQuery);
@@ -280,27 +275,22 @@ export function mountQuickRefPage(container: HTMLElement): void {
   let sortMode: LibrarySortMode = "ata";
   const expandedAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "29 HYD"]);
 
-  const header = document.createElement("div");
-  header.className = "page-header";
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "QUICK REF";
-
-  const headerActions = document.createElement("div");
-  headerActions.className = "page-header-actions";
-  const libBtn = document.createElement("button");
-  libBtn.type = "button";
-  libBtn.className = "btn-secondary";
-  libBtn.textContent = "LIBRARY";
-  libBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "library" }));
+  const topBar = document.createElement("div");
+  topBar.className = "subpage-top-bar";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← AIRCRAFT";
+  backBtn.className = "btn-back-ov";
+  const backArrow = document.createElement("span");
+  backArrow.className = "btn-back-arrow";
+  backArrow.setAttribute("aria-hidden", "true");
+  backArrow.textContent = "←";
+  const backTail = document.createElement("span");
+  backTail.className = "btn-back-tail";
+  backTail.textContent = "AIRCRAFT";
+  backBtn.append(backArrow, backTail);
   backBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "overview" }));
-
-  headerActions.append(libBtn, backBtn);
-  header.append(titleEl, headerActions);
+  topBar.appendChild(backBtn);
 
   const filterCard = document.createElement("div");
   filterCard.className = "card";
@@ -309,6 +299,10 @@ export function mountQuickRefPage(container: HTMLElement): void {
   const searchInput = document.createElement("input");
   searchInput.type = "text";
   searchInput.placeholder = "SEARCH FLEET QUICK REF DOCS...";
+  const searchClear = wrapInputWithClearButton(
+    searchInput,
+    "CLEAR QUICK REF SEARCH"
+  );
 
   const sortToggle = createSortModeToggleButton(
     () => sortMode,
@@ -319,13 +313,13 @@ export function mountQuickRefPage(container: HTMLElement): void {
   );
   sortToggle.buttonEl.id = "btn-ac-quickref-sort";
 
-  searchRow.append(searchInput, sortToggle.buttonEl);
+  searchRow.append(searchClear.wrapEl, sortToggle.buttonEl);
   filterCard.appendChild(searchRow);
 
   const listHost = document.createElement("div");
   listHost.className = "doc-items-stack";
 
-  container.append(header, filterCard, listHost);
+  container.append(topBar, filterCard, listHost);
 
   const renderQuickRef = (): void => {
     const ac = getActiveAircraft();
@@ -336,7 +330,9 @@ export function mountQuickRefPage(container: HTMLElement): void {
       return;
     }
 
-    titleEl.textContent = `QUICK REF — ${ac.tail}${ac.fleet ? ` (${ac.fleet})` : ""}`;
+    backTail.textContent = ac.tail;
+    backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
+    backBtn.title = `BACK TO ${ac.tail}`;
     sortToggle.syncLabel();
     listHost.innerHTML = "";
 

@@ -137,7 +137,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(lhCoreCard).toContainText("OPEN / UNLATCHED");
     await expect(lhFanOnlyCard).toContainText("LOCKED BY FAN / CORE COWLS");
 
-    await page.locator("#page-cowls button", { hasText: "← AIRCRAFT" }).click();
+    await page.click("#page-cowls .btn-back-ov");
     const closeoutBtn = page.locator("#page-overview .btn-closeout");
     await expect(closeoutBtn).toHaveClass(/blocked/);
     await expect(closeoutBtn).toContainText("CLOSE OUT BLOCKED");
@@ -152,7 +152,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await lhCoreCard.click();
     await expect(lhCoreCard).toContainText("CLOSED & LATCHED ✓");
 
-    await page.locator("#page-cowls button", { hasText: "← AIRCRAFT" }).click();
+    await page.click("#page-cowls .btn-back-ov");
     await expect(closeoutBtn).not.toHaveClass(/blocked/);
     await closeoutBtn.click();
 
@@ -570,7 +570,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     }
 
     // Switch aircraft fleet to A320 on OVERVIEW -> LOTO STATUS switches to AIRBUS DEFAULT (PANEL | DESIGNATION | LOC, zero FIN)
-    await page.locator("#page-loto button", { hasText: "← AIRCRAFT" }).click();
+    await page.click("#page-loto .btn-back-ov");
     await page.locator("#page-overview .ac-identity-fleet").click();
     await page.locator(".modal-box .oem-acc-head", { hasText: "AIRBUS" }).click();
     await page.getByRole("button", { name: "A320", exact: true }).click();
@@ -580,7 +580,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "FIN" })).toHaveCount(0);
 
     // 4. Verify Aircraft TASKS & QUICK REF single amber SORT: ATA <-> SORT: A-Z toggle
-    await page.locator("#page-loto button", { hasText: "← AIRCRAFT" }).click();
+    await page.click("#page-loto .btn-back-ov");
     await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await expect(page.locator("#page-routines")).toBeVisible();
     await expect(page.locator("#page-routines button", { hasText: /TASK BUILDER|ATA TREE/i })).toHaveCount(0);
@@ -588,7 +588,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await page.click("#btn-ac-tasks-sort");
     await expect(page.locator("#btn-ac-tasks-sort")).toHaveText("SORT: A-Z");
 
-    await page.locator("#page-routines button", { hasText: "← AIRCRAFT" }).click();
+    await page.click("#page-routines .btn-back-ov");
     await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
     await expect(page.locator("#page-quickref")).toBeVisible();
     await expect(page.locator("#page-quickref button", { hasText: /ATA TREE/i })).toHaveCount(0);
@@ -644,7 +644,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
 
     // Switch to LIBRARY -> TASKS -> verify + NEW TASK, SORT: ATA <-> SORT: A-Z, and NEW PERSONAL TASK modal
     await page.locator("#page-library .mode-tab-btn", { hasText: "TASKS" }).click();
-    await expect(page.locator("#btn-lib-new-task")).toHaveText("+ NEW TASK");
+    await expect(page.locator("#btn-lib-new-task")).toHaveAttribute("aria-label", "NEW TASK");
     await expect(page.locator("#btn-lib-task-sort")).toHaveText("SORT: ATA");
     await page.click("#btn-lib-task-sort");
     await expect(page.locator("#btn-lib-task-sort")).toHaveText("SORT: A-Z");
