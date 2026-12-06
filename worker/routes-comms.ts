@@ -1,10 +1,22 @@
 import {
   checkEdgeRateLimit,
+  isRateBucketExhausted,
+  recordRateBucketFailure,
   signWngmanToken,
-  timingSafeEqualStrings,
-  verifyCrewRequest
+  verifyCrewRequest,
+  verifyWngmanToken
 } from "./auth";
 import {
+  CrewCheckinBodySchema,
+  CrewUnlockBodySchema,
+  getCachedGroupPolicyMap,
+  shouldThrottleDeviceCheckin,
+  unpackCrewInviteQrToken,
+  type RedeemUnlockResult
+} from "./crew-groups";
+import { handleVoiceProxySubroutes } from "./routes-voice";
+import {
+  buildScopedDoRoomId,
   errorJson,
   getAdminDoStub,
   getCrewRoomStub,
@@ -14,41 +26,12 @@ import {
   type WorkerEnv
 } from "./types";
 
-interface InviteMetaResponse {
-  readonly version: number;
-  readonly rotatedAt: string;
-}
-
-interface SanitizedSdp {
-  readonly type: "offer" | "answer";
-  readonly sdp: string;
-}
+const UNLOCK_FAIL_MAX = 5;
+const UNLOCK_LOCKOUT_MS = 15 * 60 * 1000;
 
 function getEdgeCache(): Cache | null {
   if (typeof caches === "undefined") return null;
   return (caches as unknown as { default?: Cache }).default ?? null;
-}
-
-async function getActiveInviteVersion(env: WorkerEnv): Promise<number> {
-  try {
-    const stub = getAdminDoStub(env);
-    const res = await stub.fetch("https://internal/invite-version");
-    if (!res.ok) return 1;
-    const data = (await res.json()) as Partial<InviteMetaResponse>;
-    return typeof data.version === "number" && data.version >= 1
-      ? data.version
-      : 1;
-  } catch {
-    return 1;
-  }
-}
-
-function isRoomIdOwnedByStation(roomId: string, stationIcao: string): boolean {
-  if (!roomId || stationIcao.length !== 4) return false;
-  return (
-    roomId.startsWith(`lobby:${stationIcao}:`) ||
-    roomId.startsWith(`ac:${stationIcao}:`)
-  );
 }
 
 function sanitizeTailParam(raw: string): string {
@@ -60,71 +43,15 @@ function sanitizeTailParam(raw: string): string {
   return withN;
 }
 
-function sanitizeSessionDescription(raw: unknown): SanitizedSdp | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as { type?: unknown; sdp?: unknown };
-  const t = String(obj.type ?? "").toLowerCase();
-  if (t !== "offer" && t !== "answer") return null;
-  if (typeof obj.sdp !== "string" || obj.sdp.length < 10 || obj.sdp.length > 65_536) {
-    return null;
-  }
-  return { type: t, sdp: obj.sdp };
-}
-
-function sanitizeSfuSessionId(raw: unknown): string {
-  const id = String(raw ?? "").trim();
-  return /^[a-zA-Z0-9_-]{6,128}$/.test(id) ? id : "";
-}
-
-async function fetchRtcUpstream(
-  url: string,
-  init: RequestInit,
-  timeoutMs = 8_000
-): Promise<Response | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function relaySfuResponse(
-  up: Response | null,
-  request: Request,
-  appEnv?: string
-): Promise<Response> {
-  if (!up) {
-    return errorJson("SFU TIMEOUT", "SFU_TIMEOUT", 504, request, appEnv);
-  }
-  const payload = (await up.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!up.ok) {
-    const desc =
-      typeof payload.errorDescription === "string"
-        ? payload.errorDescription
-        : typeof payload.error === "string"
-          ? payload.error
-          : `SFU UPSTREAM HTTP ${up.status}`;
-    const code =
-      typeof payload.errorCode === "string"
-        ? payload.errorCode
-        : `SFU_HTTP_${up.status}`;
-    return jsonResponse({ ...payload, error: desc, code }, up.status, request, appEnv);
-  }
-  return jsonResponse(payload, 200, request, appEnv);
-}
-
 export async function handleCrewUnlockRoute(
   request: Request,
   env: WorkerEnv
 ): Promise<Response> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-  if (!checkEdgeRateLimit(`crew-unlock:${ip}`, 10, 60_000)) {
+  const failBucketKey = `crew-unlock-fail:${ip}`;
+  if (isRateBucketExhausted(failBucketKey, UNLOCK_FAIL_MAX)) {
     return errorJson(
-      "TOO MANY UNLOCK ATTEMPTS — WAIT 1 MINUTE",
+      "TOO MANY UNLOCK ATTEMPTS — WAIT 15 MINUTES",
       "RATE_LIMITED",
       429,
       request,
@@ -132,9 +59,8 @@ export async function handleCrewUnlockRoute(
     );
   }
 
-  const expectedCode = (env.CREW_INVITE_CODE ?? "").trim();
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
-  if (!expectedCode || jwtSecret.length < 16) {
+  if (jwtSecret.length < 16) {
     return errorJson(
       "CREW INVITE NOT CONFIGURED",
       "AUTH_UNCONFIGURED",
@@ -144,34 +70,143 @@ export async function handleCrewUnlockRoute(
     );
   }
 
-  const body = (await request.json().catch(() => ({}))) as {
-    inviteCode?: unknown;
-    deviceId?: unknown;
-  };
-  const submitted = String(body.inviteCode ?? "").trim();
-  if (!submitted || !timingSafeEqualStrings(submitted, expectedCode)) {
-    return errorJson(
-      "INVALID CREW INVITE CODE",
-      "CREW_ACCESS_DENIED",
-      403,
+  const rawBody = await request.json().catch(() => null);
+  const parsed = CrewUnlockBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return errorJson("INVALID UNLOCK PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+  }
+
+  const { inviteCode, qrPayload, deviceId, currentGroupId, confirmSwitch } = parsed.data;
+  const cleanDeviceId = (deviceId ?? "").trim().slice(0, 48);
+  const candidateQr = (qrPayload ?? "").trim() || (inviteCode ?? "").trim();
+  const isQrInput =
+    Boolean(qrPayload?.trim()) ||
+    candidateQr.startsWith("WNGCREW2:") ||
+    candidateQr.startsWith("wng_");
+
+  const adminStub = getAdminDoStub(env);
+  let doPayload: Record<string, unknown>;
+
+  if (isQrInput) {
+    const innerToken = unpackCrewInviteQrToken(candidateQr);
+    const verified = innerToken ? await verifyWngmanToken(innerToken, jwtSecret) : null;
+    if (!verified || verified.role !== "crew") {
+      recordRateBucketFailure(failBucketKey, UNLOCK_LOCKOUT_MS);
+      return errorJson("INVALID CREW INVITE QR", "CREW_TOKEN_INVALID", 403, request, env.APP_ENV);
+    }
+    doPayload = {
+      mode: "qr",
+      ...(verified.g ? { groupId: verified.g } : {}),
+      tokenVersion: verified.v ?? 1,
+      deviceId: cleanDeviceId,
+      ...(currentGroupId ? { currentGroupId } : {}),
+      ...(confirmSwitch !== undefined ? { confirmSwitch } : {})
+    };
+  } else {
+    const submittedCode = (inviteCode ?? "").trim();
+    if (!submittedCode) {
+      return errorJson("ENTER A CREW INVITE CODE", "BAD_REQUEST", 400, request, env.APP_ENV);
+    }
+    doPayload = {
+      mode: "code",
+      backupCode: submittedCode,
+      deviceId: cleanDeviceId,
+      ...(currentGroupId ? { currentGroupId } : {}),
+      ...(confirmSwitch !== undefined ? { confirmSwitch } : {})
+    };
+  }
+
+  const doRes = await adminStub.fetch("https://internal/groups/unlock", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(doPayload)
+  });
+  const result = (await doRes.json()) as RedeemUnlockResult;
+
+  if (!result.ok) {
+    if (
+      result.code === "CREW_ACCESS_DENIED" ||
+      result.code === "CREW_TOKEN_INVALID" ||
+      result.code === "CREW_TOKEN_REVOKED"
+    ) {
+      recordRateBucketFailure(failBucketKey, UNLOCK_LOCKOUT_MS);
+    }
+    return errorJson(result.error, result.code, result.status, request, env.APP_ENV);
+  }
+
+  if (result.requiresSwitchConfirm) {
+    return jsonResponse(
+      { ok: true, requiresSwitchConfirm: true, groupId: result.groupId },
+      200,
       request,
       env.APP_ENV
     );
   }
 
-  const version = await getActiveInviteVersion(env);
-  const deviceId = String(body.deviceId ?? "").trim().slice(0, 48);
+  if (cleanDeviceId) {
+    shouldThrottleDeviceCheckin(result.groupId, cleanDeviceId);
+  }
+
   const crewToken = await signWngmanToken(
     {
       role: "crew",
-      v: version,
-      ...(deviceId ? { deviceId } : {}),
+      g: result.groupId,
+      v: result.version,
+      ...(cleanDeviceId ? { deviceId: cleanDeviceId } : {}),
       iat: Date.now()
     },
     jwtSecret
   );
 
-  return jsonResponse({ ok: true, crewToken }, 200, request, env.APP_ENV);
+  return jsonResponse(
+    {
+      ok: true,
+      crewToken,
+      groupId: result.groupId,
+      version: result.version,
+      isGrace: result.isGrace,
+      graceExpiresAt: result.graceExpiresAt
+    },
+    200,
+    request,
+    env.APP_ENV
+  );
+}
+
+export async function handleCrewCheckinRoute(
+  request: Request,
+  url: URL,
+  env: WorkerEnv
+): Promise<Response> {
+  const policyMap = await getCachedGroupPolicyMap(env);
+  const auth = await verifyCrewRequest(request, url, env, policyMap);
+  if (!auth.ok) {
+    return errorJson(auth.error, auth.code, auth.status, request, env.APP_ENV);
+  }
+
+  const rawBody = await request.json().catch(() => null);
+  const parsed = CrewCheckinBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return errorJson("INVALID CHECKIN PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+  }
+
+  const deviceId = (auth.payload.deviceId || parsed.data.deviceId).trim().slice(0, 48);
+  const actorKey = `${auth.groupId}:${deviceId}`;
+  if (!checkEdgeRateLimit(`crew-checkin:${actorKey}`, 10, 60_000)) {
+    return errorJson("CHECKIN RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+  }
+
+  if (shouldThrottleDeviceCheckin(auth.groupId, deviceId)) {
+    return jsonResponse({ ok: true, throttled: true }, 200, request, env.APP_ENV);
+  }
+
+  const adminStub = getAdminDoStub(env);
+  await adminStub.fetch("https://internal/groups/checkin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ groupId: auth.groupId, deviceId })
+  });
+  return jsonResponse({ ok: true, throttled: false }, 200, request, env.APP_ENV);
 }
 
 export async function handleCommsAndVoiceRoutes(
@@ -180,47 +215,62 @@ export async function handleCommsAndVoiceRoutes(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
-  const inviteVersion = await getActiveInviteVersion(env);
-  const auth = await verifyCrewRequest(request, url, env, inviteVersion);
+  const policyMap = await getCachedGroupPolicyMap(env);
+  const auth = await verifyCrewRequest(request, url, env, policyMap);
   if (!auth.ok) {
     return errorJson(auth.error, auth.code, auth.status, request, env.APP_ENV);
   }
 
+  const actorDevice = (
+    auth.payload.deviceId ||
+    request.headers.get("X-Wngman-Device-Id") ||
+    url.searchParams.get("deviceId") ||
+    `iat_${auth.payload.iat}`
+  )
+    .trim()
+    .slice(0, 48);
+  const actorKey = `${auth.groupId}:${actorDevice}`;
   const path = url.pathname.replace(/\/+$/, "");
 
-  // 1. StationHub Status Polling (3-second edge cache per station + room set)
+  // 1. StationHub Status Polling (3s edge cache keyed by groupId + station + rooms)
   if (path === "/api/room/status" && request.method === "GET") {
-    const station = normalizeWorkerStationIcao(
-      url.searchParams.get("station") ?? ""
-    );
+    if (!checkEdgeRateLimit(`room-status:${actorKey}`, 180, 60_000)) {
+      return errorJson("STATUS RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+    }
+    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
     if (station.length !== 4) {
       return errorJson("INVALID STATION", "INVALID_STATION", 400, request, env.APP_ENV);
     }
 
     const rawRooms = (url.searchParams.get("rooms") ?? "")
       .split(",")
-      .map((r) => r.trim())
-      .filter((r) => isRoomIdOwnedByStation(r, station))
+      .map((r) => buildScopedDoRoomId(auth.groupId, station, r.trim())?.clientRoomId ?? "")
+      .filter(Boolean)
       .slice(0, 30)
       .sort();
 
+    const graceMeta = auth.isGrace
+      ? { isGrace: true, graceExpiresAt: auth.graceExpiresAt }
+      : { isGrace: false, graceExpiresAt: null };
+
     const edgeCache = getEdgeCache();
     const cacheKey = new Request(
-      `https://cache.wngman.internal/hub-status/v2/${station}?r=${encodeURIComponent(rawRooms.join(","))}`
+      `https://cache.wngman.internal/hub-status/v3/${encodeURIComponent(auth.groupId)}/${station}?r=${encodeURIComponent(rawRooms.join(","))}`
     );
 
     if (edgeCache) {
       const hit = await edgeCache.match(cacheKey);
       if (hit) {
-        return jsonResponse(await hit.json(), 200, request, env.APP_ENV);
+        const cachedHub = (await hit.json()) as Record<string, unknown>;
+        return jsonResponse({ ...cachedHub, ...graceMeta }, 200, request, env.APP_ENV);
       }
     }
 
-    const hub = getStationHubStub(env, station);
+    const hub = getStationHubStub(env, auth.groupId, station);
     const hubRes = await hub.fetch(
       `https://internal/status?rooms=${encodeURIComponent(rawRooms.join(","))}`
     );
-    const data: unknown = await hubRes.json();
+    const data = (await hubRes.json()) as Record<string, unknown>;
 
     if (edgeCache && hubRes.ok) {
       ctx.waitUntil(
@@ -235,16 +285,19 @@ export async function handleCommsAndVoiceRoutes(
         )
       );
     }
-    return jsonResponse(data, hubRes.status, request, env.APP_ENV);
+    return jsonResponse(
+      hubRes.ok ? { ...data, ...graceMeta } : data,
+      hubRes.status,
+      request,
+      env.APP_ENV
+    );
   }
 
-  // 2. Station-Scoped Custom Lobby Creation
+  // 2. Group- & Station-Scoped Custom Lobby Creation
   if (path === "/api/lobbies/create" && request.method === "POST") {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-    if (!checkEdgeRateLimit(`lobby-create:${ip}`, 15, 60_000)) {
+    if (!checkEdgeRateLimit(`lobby-create:${actorKey}`, 15, 60_000)) {
       return errorJson("LOBBY RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
     }
-
     const body = (await request.json().catch(() => ({}))) as {
       station?: unknown;
       lobbyName?: unknown;
@@ -254,29 +307,27 @@ export async function handleCommsAndVoiceRoutes(
       return errorJson("INVALID STATION", "INVALID_STATION", 400, request, env.APP_ENV);
     }
 
-    const hub = getStationHubStub(env, station);
+    const hub = getStationHubStub(env, auth.groupId, station);
     const hubRes = await hub.fetch("https://internal/create-lobby", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        station,
-        lobbyName: String(body.lobbyName ?? "")
-      })
+      body: JSON.stringify({ station, lobbyName: String(body.lobbyName ?? "") })
     });
-    const resData: unknown = await hubRes.json();
-    return jsonResponse(resData, hubRes.status, request, env.APP_ENV);
+    return jsonResponse(await hubRes.json(), hubRes.status, request, env.APP_ENV);
   }
 
-  // 3. Station-Isolated WebSocket Upgrade (/api/room/ws)
+  // 3. Group- & Station-Isolated WebSocket Upgrade (/api/room/ws)
   if (path === "/api/room/ws" && request.method === "GET") {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return errorJson("WEBSOCKET UPGRADE REQUIRED", "BAD_UPGRADE", 426, request, env.APP_ENV);
     }
-    const station = normalizeWorkerStationIcao(
-      url.searchParams.get("station") ?? ""
-    );
-    const roomId = (url.searchParams.get("roomId") ?? "").trim();
-    if (!isRoomIdOwnedByStation(roomId, station)) {
+    if (!checkEdgeRateLimit(`ws-upgrade:${actorKey}`, 60, 60_000)) {
+      return errorJson("ROOM RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+    }
+    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
+    const rawRoomId = (url.searchParams.get("roomId") ?? "").trim();
+    const scoped = buildScopedDoRoomId(auth.groupId, station, rawRoomId);
+    if (!scoped) {
       return errorJson(
         "STATION ROOM MISMATCH",
         "CROSS_STATION_FORBIDDEN",
@@ -290,29 +341,28 @@ export async function handleCommsAndVoiceRoutes(
     url.searchParams.forEach((v, k) => {
       if (k !== "token") doUrl.searchParams.set(k, v);
     });
+    doUrl.searchParams.set("groupId", auth.groupId);
+    doUrl.searchParams.set("tokenVersion", String(auth.payload.v ?? 1));
     doUrl.searchParams.set("station", station);
-    doUrl.searchParams.set("roomId", roomId);
+    doUrl.searchParams.set("roomId", scoped.clientRoomId);
 
-    const stub = getCrewRoomStub(env, roomId);
+    const stub = getCrewRoomStub(env, scoped.doRoomId);
     return stub.fetch(
-      new Request(doUrl.toString(), {
-        method: "GET",
-        headers: request.headers
-      })
+      new Request(doUrl.toString(), { method: "GET", headers: request.headers })
     );
   }
 
-  // 4. Shared Aircraft Sync Routes (/api/aircraft/*)
+  // 4. Shared Group-Isolated Aircraft Sync Routes (/api/aircraft/*)
   if (path === "/api/aircraft/sync" && request.method === "GET") {
-    const station = normalizeWorkerStationIcao(
-      url.searchParams.get("station") ?? ""
-    );
+    if (!checkEdgeRateLimit(`ac-sync:${actorKey}`, 120, 60_000)) {
+      return errorJson("AIRCRAFT SYNC RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+    }
+    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
     const tail = sanitizeTailParam(url.searchParams.get("tail") ?? "");
     if (station.length !== 4 || !tail) {
       return errorJson("INVALID AIRCRAFT SYNC PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
-    const roomId = `ac:${station}:${tail}`;
-    const stub = getCrewRoomStub(env, roomId);
+    const stub = getCrewRoomStub(env, `ac:${auth.groupId}:${station}:${tail}`);
     const doRes = await stub.fetch("https://internal/sync");
     return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
   }
@@ -323,172 +373,48 @@ export async function handleCommsAndVoiceRoutes(
       path === "/api/aircraft/close") &&
     request.method === "POST"
   ) {
+    if (!checkEdgeRateLimit(`ac-sync:${actorKey}`, 120, 60_000)) {
+      return errorJson("AIRCRAFT SYNC RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+    }
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const station = normalizeWorkerStationIcao(String(body.station ?? ""));
     const tail = sanitizeTailParam(String(body.tail ?? ""));
     if (station.length !== 4 || !tail) {
       return errorJson("INVALID AIRCRAFT PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
-    const canonicalRoomId = `ac:${station}:${tail}`;
-    if (body.roomId && String(body.roomId) !== canonicalRoomId) {
-      return errorJson("CROSS-STATION SYNC FORBIDDEN", "CROSS_STATION_FORBIDDEN", 403, request, env.APP_ENV);
+    const canonicalClientRoomId = `ac:${station}:${tail}`;
+    if (body.roomId) {
+      const checked = buildScopedDoRoomId(auth.groupId, station, String(body.roomId));
+      if (!checked || checked.clientRoomId !== canonicalClientRoomId) {
+        return errorJson(
+          "CROSS-STATION SYNC FORBIDDEN",
+          "CROSS_STATION_FORBIDDEN",
+          403,
+          request,
+          env.APP_ENV
+        );
+      }
     }
 
     const actionSlug = path.slice("/api/aircraft".length);
-    const stub = getCrewRoomStub(env, canonicalRoomId);
+    const stub = getCrewRoomStub(env, `ac:${auth.groupId}:${station}:${tail}`);
     const doRes = await stub.fetch(`https://internal${actionSlug}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, roomId: canonicalRoomId, station, tail })
+      body: JSON.stringify({
+        ...body,
+        groupId: auth.groupId,
+        roomId: canonicalClientRoomId,
+        station,
+        tail
+      })
     });
     return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
   }
 
   // 5. Cloudflare TURN & Realtime SFU Voice Proxy (/api/voice/*)
   if (path.startsWith("/api/voice/")) {
-    const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-    if (!checkEdgeRateLimit(`voice:${ip}`, 80, 60_000)) {
-      return errorJson("VOICE RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
-    }
-
-    const turnTokenId = (env.TURN_TOKEN_ID ?? "").trim();
-    const turnApiToken = (env.TURN_API_TOKEN ?? "").trim().replace(/^Bearer\s+/i, "");
-
-    if (path === "/api/voice/turn" && request.method === "POST") {
-      if (!turnTokenId || !turnApiToken) {
-        return jsonResponse(
-          { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] },
-          200,
-          request,
-          env.APP_ENV
-        );
-      }
-      const turnRes = await fetchRtcUpstream(
-        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(turnTokenId)}/credentials/generate-ice-servers`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${turnApiToken}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ ttl: 3600 })
-        }
-      );
-      if (!turnRes || !turnRes.ok) {
-        return jsonResponse(
-          { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] },
-          200,
-          request,
-          env.APP_ENV
-        );
-      }
-      return jsonResponse(await turnRes.json(), 200, request, env.APP_ENV);
-    }
-
-    const realtimeAppId = (env.REALTIME_APP_ID ?? "").trim();
-    const realtimeAppToken = (env.REALTIME_APP_TOKEN ?? "")
-      .trim()
-      .replace(/^Bearer\s+/i, "");
-
-    if (!realtimeAppId || !realtimeAppToken) {
-      return errorJson(
-        "REALTIME SFU NOT CONFIGURED",
-        "SFU_UNCONFIGURED",
-        503,
-        request,
-        env.APP_ENV
-      );
-    }
-
-    const sfuBase = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(realtimeAppId)}`;
-    const authOnlyHeaders = {
-      Authorization: `Bearer ${realtimeAppToken}`
-    };
-    const authJsonHeaders = {
-      ...authOnlyHeaders,
-      "Content-Type": "application/json"
-    };
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-
-    if (path === "/api/voice/sfu/session" && request.method === "POST") {
-      const sd = sanitizeSessionDescription(body.sessionDescription);
-      const up = await fetchRtcUpstream(
-        `${sfuBase}/sessions/new`,
-        sd
-          ? {
-              method: "POST",
-              headers: authJsonHeaders,
-              body: JSON.stringify({ sessionDescription: sd })
-            }
-          : {
-              method: "POST",
-              headers: authOnlyHeaders
-            }
-      );
-      return relaySfuResponse(up, request, env.APP_ENV);
-    }
-
-    const sessionId = sanitizeSfuSessionId(body.sessionId);
-    if (!sessionId) {
-      return errorJson("INVALID SFU SESSION ID", "BAD_REQUEST", 400, request, env.APP_ENV);
-    }
-
-    if (path === "/api/voice/sfu/tracks/new" && request.method === "POST") {
-      const sd = sanitizeSessionDescription(body.sessionDescription);
-      const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 32) : [];
-      const up = await fetchRtcUpstream(
-        `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/tracks/new`,
-        {
-          method: "POST",
-          headers: authJsonHeaders,
-          body: JSON.stringify({
-            tracks,
-            ...(sd ? { sessionDescription: sd } : {})
-          })
-        }
-      );
-      return relaySfuResponse(up, request, env.APP_ENV);
-    }
-
-    if (
-      path === "/api/voice/sfu/renegotiate" &&
-      (request.method === "PUT" || request.method === "POST")
-    ) {
-      const sd = sanitizeSessionDescription(body.sessionDescription);
-      if (!sd) {
-        return errorJson("MISSING SDP", "BAD_REQUEST", 400, request, env.APP_ENV);
-      }
-      const up = await fetchRtcUpstream(
-        `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/renegotiate`,
-        {
-          method: "PUT",
-          headers: authJsonHeaders,
-          body: JSON.stringify({ sessionDescription: sd })
-        }
-      );
-      return relaySfuResponse(up, request, env.APP_ENV);
-    }
-
-    if (
-      path === "/api/voice/sfu/tracks/close" &&
-      (request.method === "PUT" || request.method === "POST")
-    ) {
-      const sd = sanitizeSessionDescription(body.sessionDescription);
-      const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 32) : [];
-      const up = await fetchRtcUpstream(
-        `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/tracks/close`,
-        {
-          method: "PUT",
-          headers: authJsonHeaders,
-          body: JSON.stringify({
-            tracks,
-            force: Boolean(body.force),
-            ...(sd ? { sessionDescription: sd } : {})
-          })
-        }
-      );
-      return relaySfuResponse(up, request, env.APP_ENV);
-    }
+    return handleVoiceProxySubroutes(request, path, actorKey, env);
   }
 
   return errorJson("ROUTE NOT FOUND", "NOT_FOUND", 404, request, env.APP_ENV);

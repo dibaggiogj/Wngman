@@ -1,5 +1,8 @@
+import { evaluateGroupTokenAccess } from "./auth";
+import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
   CHAT_RETENTION_MS,
+  CREW_ROOM_POLICY_CHECK_MS,
   STALE_AC_RETENTION_MS,
   errorJson,
   getStationHubStub,
@@ -20,6 +23,8 @@ interface ChatRow extends Record<string, SqlStorageValue> {
 }
 
 interface SocketAttachment {
+  groupId: string;
+  tokenVersion: number;
   roomId: string;
   station: string;
   clientId: string;
@@ -52,6 +57,12 @@ interface StoredAircraftState extends Record<string, unknown> {
   readonly closedBy?: string;
   readonly closedAt?: number;
   readonly updatedAt?: number;
+}
+
+interface RoomMetaRecord {
+  readonly groupId: string;
+  readonly roomId: string;
+  readonly station: string;
 }
 
 export class CrewRoomDO implements DurableObject {
@@ -102,6 +113,66 @@ export class CrewRoomDO implements DurableObject {
       key,
       JSON.stringify(value)
     );
+  }
+
+  private getActiveSockets(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      return Boolean(att && !att.superseded);
+    });
+  }
+
+  private async scheduleRoomAlarm(nowMs = Date.now()): Promise<void> {
+    if (this.getActiveSockets().length > 0) {
+      await this.ctx.storage.setAlarm(nowMs + CREW_ROOM_POLICY_CHECK_MS);
+    } else {
+      await this.ctx.storage.setAlarm(nowMs + STALE_AC_RETENTION_MS);
+    }
+  }
+
+  private async enforceActiveSocketsPolicy(nowMs = Date.now()): Promise<void> {
+    const sockets = this.getActiveSockets();
+    if (sockets.length === 0) return;
+
+    const policyMap = await getCachedGroupPolicyMap(this.env, nowMs);
+    let ejectedAny = false;
+    let lastGroup = "";
+    let lastRoom = "";
+    let lastStation = "";
+
+    for (const ws of sockets) {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (!att || att.superseded) continue;
+      const check = evaluateGroupTokenAccess(
+        policyMap,
+        att.groupId,
+        att.tokenVersion,
+        nowMs
+      );
+      if (!check.ok) {
+        att.superseded = true;
+        ws.serializeAttachment(att);
+        lastGroup = att.groupId;
+        lastRoom = att.roomId;
+        lastStation = att.station;
+        ejectedAny = true;
+        try {
+          ws.close(4403, check.code.toLowerCase());
+        } catch {
+          // Ignore already-closing socket
+        }
+      }
+    }
+
+    if (ejectedAny) {
+      this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
+      const meta = this.getMeta<RoomMetaRecord | null>("room_meta", null);
+      await this.notifyStationHub(
+        lastGroup || meta?.groupId || "DEFAULT",
+        lastRoom || meta?.roomId || "",
+        lastStation || meta?.station || ""
+      );
+    }
   }
 
   private getActiveRoster(): RosterMemberPayload[] {
@@ -174,6 +245,7 @@ export class CrewRoomDO implements DurableObject {
   }
 
   private async notifyStationHub(
+    groupId: string,
     roomId: string,
     station: string,
     msgMeta?: {
@@ -183,13 +255,13 @@ export class CrewRoomDO implements DurableObject {
       readonly lastSenderName: string;
     }
   ): Promise<void> {
-    if (!roomId || !station) return;
+    if (!groupId || !roomId || !station) return;
     const roster = this.getActiveRoster();
     const voiceCount = roster.filter((r) => r.voiceJoined).length;
     const hotMicCount = roster.filter((r) => r.voiceJoined && r.hotMic).length;
     const crewCount = this.countConnectedDevices();
 
-    const hub = getStationHubStub(this.env, station);
+    const hub = getStationHubStub(this.env, groupId, station);
     await hub
       .fetch("https://internal/notify", {
         method: "POST",
@@ -230,8 +302,15 @@ export class CrewRoomDO implements DurableObject {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
-    // 1. WebSocket Upgrade for Lobby & Aircraft Rooms
+    // 1. WebSocket Upgrade for Group-Isolated Lobby & Aircraft Rooms
     if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+      const groupId = (url.searchParams.get("groupId") ?? "DEFAULT")
+        .trim()
+        .toUpperCase();
+      const tokenVersion = Math.max(
+        1,
+        Number(url.searchParams.get("tokenVersion")) || 1
+      );
       const roomId = (url.searchParams.get("roomId") ?? "").trim();
       const station = (url.searchParams.get("station") ?? "").trim().toUpperCase();
       const clientId = (url.searchParams.get("clientId") ?? crypto.randomUUID()).slice(0, 48);
@@ -266,6 +345,8 @@ export class CrewRoomDO implements DurableObject {
 
       this.ctx.acceptWebSocket(serverWs);
       const attachment: SocketAttachment = {
+        groupId,
+        tokenVersion,
         roomId,
         station,
         clientId,
@@ -280,7 +361,7 @@ export class CrewRoomDO implements DurableObject {
         audioTrackName: ""
       };
       serverWs.serializeAttachment(attachment);
-      this.setMeta("room_meta", { roomId, station });
+      this.setMeta("room_meta", { groupId, roomId, station });
 
       const initMsg = {
         type: "init",
@@ -293,8 +374,8 @@ export class CrewRoomDO implements DurableObject {
       };
       serverWs.send(JSON.stringify(initMsg));
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() }, serverWs);
-      this.ctx.waitUntil(this.notifyStationHub(roomId, station));
-      await this.ctx.storage.setAlarm(Date.now() + STALE_AC_RETENTION_MS);
+      this.ctx.waitUntil(this.notifyStationHub(groupId, roomId, station));
+      await this.scheduleRoomAlarm();
 
       return new Response(null, { status: 101, webSocket: clientWs });
     }
@@ -302,6 +383,7 @@ export class CrewRoomDO implements DurableObject {
     // 2. Shared Aircraft Sync HTTP Endpoints
     if (path === "/join" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as {
+        groupId?: string;
         roomId?: string;
         station?: string;
         aircraft?: Record<string, unknown>;
@@ -313,9 +395,13 @@ export class CrewRoomDO implements DurableObject {
           : this.mergeAircraftSnapshot({}, body.aircraft ?? {});
       this.setMeta("ac_state", next);
       if (body.roomId && body.station) {
-        this.setMeta("room_meta", { roomId: body.roomId, station: body.station });
+        this.setMeta("room_meta", {
+          groupId: String(body.groupId ?? "DEFAULT"),
+          roomId: body.roomId,
+          station: body.station
+        });
       }
-      await this.ctx.storage.setAlarm(Date.now() + STALE_AC_RETENTION_MS);
+      await this.scheduleRoomAlarm();
       return jsonResponse({
         aircraft: next,
         crewCount: Math.max(1, this.countConnectedDevices())
@@ -346,7 +432,7 @@ export class CrewRoomDO implements DurableObject {
         aircraft: next,
         senderDeviceId: String(body.deviceId ?? "")
       });
-      await this.ctx.storage.setAlarm(Date.now() + STALE_AC_RETENTION_MS);
+      await this.scheduleRoomAlarm();
       return jsonResponse({ aircraft: next });
     }
 
@@ -368,7 +454,11 @@ export class CrewRoomDO implements DurableObject {
         closedBy: closedState.closedBy,
         senderDeviceId: String(body.deviceId ?? "")
       });
-      await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
+      if (this.getActiveSockets().length === 0) {
+        await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
+      } else {
+        await this.scheduleRoomAlarm();
+      }
       return jsonResponse({ ok: true, aircraft: closedState });
     }
 
@@ -380,6 +470,11 @@ export class CrewRoomDO implements DurableObject {
     rawMessage: string | ArrayBuffer
   ): Promise<void> {
     if (typeof rawMessage !== "string") return;
+    await this.enforceActiveSocketsPolicy();
+
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!att || att.superseded) return;
+
     if (rawMessage === "ping") {
       ws.send("pong");
       return;
@@ -397,14 +492,11 @@ export class CrewRoomDO implements DurableObject {
       return;
     }
 
-    const att = ws.deserializeAttachment() as SocketAttachment | null;
-    if (!att || att.superseded) return;
-
     if (msg.type === "view_state") {
       att.inView = Boolean(msg.inView);
       ws.serializeAttachment(att);
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
-      await this.notifyStationHub(att.roomId, att.station);
+      await this.notifyStationHub(att.groupId, att.roomId, att.station);
       return;
     }
 
@@ -420,7 +512,7 @@ export class CrewRoomDO implements DurableObject {
         : "";
       ws.serializeAttachment(att);
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
-      await this.notifyStationHub(att.roomId, att.station);
+      await this.notifyStationHub(att.groupId, att.roomId, att.station);
       return;
     }
 
@@ -454,7 +546,7 @@ export class CrewRoomDO implements DurableObject {
         ts: now
       };
       this.broadcastJson({ type: "chat", message: chatMsg });
-      await this.notifyStationHub(att.roomId, att.station, {
+      await this.notifyStationHub(att.groupId, att.roomId, att.station, {
         lastMsgTs: now,
         lastMsgId: id,
         lastSenderDeviceId: att.deviceId,
@@ -465,15 +557,20 @@ export class CrewRoomDO implements DurableObject {
 
   public async webSocketClose(ws: WebSocket): Promise<void> {
     const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (att && !att.superseded) {
+      att.superseded = true;
+      ws.serializeAttachment(att);
+      this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
+      await this.notifyStationHub(att.groupId, att.roomId, att.station);
+    } else {
+      this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
+    }
     try {
       ws.close(1000, "closed");
     } catch {
       // Already closed
     }
-    this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
-    if (att && !att.superseded) {
-      await this.notifyStationHub(att.roomId, att.station);
-    }
+    await this.scheduleRoomAlarm();
   }
 
   public async webSocketError(ws: WebSocket): Promise<void> {
@@ -486,14 +583,22 @@ export class CrewRoomDO implements DurableObject {
       "DELETE FROM messages WHERE ts < ?",
       now - CHAT_RETENTION_MS
     );
-    if (this.ctx.getWebSockets().length === 0) {
-      const ac = this.getMeta<StoredAircraftState | null>("ac_state", null);
-      if (
-        ac &&
-        (ac.closed || (ac.updatedAt ?? 0) < now - STALE_AC_RETENTION_MS)
-      ) {
-        this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'ac_state'");
+    if (this.getActiveSockets().length > 0) {
+      await this.enforceActiveSocketsPolicy(now);
+      if (this.getActiveSockets().length > 0) {
+        await this.ctx.storage.setAlarm(now + CREW_ROOM_POLICY_CHECK_MS);
+        return;
       }
+      await this.ctx.storage.setAlarm(now + STALE_AC_RETENTION_MS);
+      return;
+    }
+
+    const ac = this.getMeta<StoredAircraftState | null>("ac_state", null);
+    if (
+      ac &&
+      (ac.closed || (ac.updatedAt ?? 0) < now - STALE_AC_RETENTION_MS)
+    ) {
+      this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'ac_state'");
     }
   }
 }

@@ -1,6 +1,15 @@
 import {
+  AdminCreateGroupSchema,
+  AdminRotateGroupSchema,
+  AdminSendTemplateSchema,
+  AdminUpdateGroupSchema,
+  CrewGroupsRepo,
+   DEFAULT_SEND_TEMPLATE
+} from "./crew-groups";
+import {
   jsonResponse,
   type ApiSettingsRecord,
+  type SendTemplateRecord,
   type WorkerEnv
 } from "./types";
 
@@ -76,9 +85,12 @@ function clampStarScore(val: unknown): number {
 
 export class GlobalAdminDO implements DurableObject {
   private readonly ctx: DurableObjectState;
+  private readonly env: WorkerEnv;
+  private readonly groupsRepo: CrewGroupsRepo;
 
-  public constructor(ctx: DurableObjectState, _env: WorkerEnv) {
+  public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
+    this.env = env;
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS kv_store (
         key TEXT PRIMARY KEY,
@@ -105,6 +117,11 @@ export class GlobalAdminDO implements DurableObject {
         updated_at INTEGER NOT NULL
       );
     `);
+    this.groupsRepo = new CrewGroupsRepo(this.ctx.storage.sql);
+    this.groupsRepo.ensureDefaultGroupSeeded(
+      this.getInviteMeta(),
+      this.env.CREW_INVITE_CODE
+    );
   }
 
   private getKv<T>(key: string, fallback: T): T {
@@ -138,23 +155,188 @@ export class GlobalAdminDO implements DurableObject {
   public async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
+    const defRow = this.groupsRepo.ensureDefaultGroupSeeded(
+      this.getInviteMeta(),
+      this.env.CREW_INVITE_CODE
+    );
 
-    // 1. Crew Invite Version & 1-Tap Rotation
+    // 1. Multi-Group Crew Access, Policy Map, Check-In & Send Template
+    if (path === "/groups/policy-map" && request.method === "GET") {
+      return jsonResponse(this.groupsRepo.getCompactPolicyMap());
+    }
+
+    if (path === "/groups/unlock" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as {
+        mode?: "qr" | "code";
+        groupId?: string;
+        tokenVersion?: number;
+        backupCode?: string;
+        deviceId?: string;
+        currentGroupId?: string;
+        confirmSwitch?: boolean;
+        nowMs?: number;
+      };
+      const res = this.groupsRepo.redeemUnlock({
+        mode: body.mode === "qr" ? "qr" : "code",
+        ...(body.groupId !== undefined ? { groupId: body.groupId } : {}),
+        ...(body.tokenVersion !== undefined ? { tokenVersion: body.tokenVersion } : {}),
+        ...(body.backupCode !== undefined ? { backupCode: body.backupCode } : {}),
+        ...(body.deviceId !== undefined ? { deviceId: body.deviceId } : {}),
+        ...(body.currentGroupId !== undefined ? { currentGroupId: body.currentGroupId } : {}),
+        ...(body.confirmSwitch !== undefined ? { confirmSwitch: body.confirmSwitch } : {}),
+        ...(body.nowMs !== undefined ? { nowMs: body.nowMs } : {})
+      });
+      return jsonResponse(res, res.ok ? 200 : res.status);
+    }
+
+    if (path === "/groups/checkin" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as {
+        groupId?: string;
+        deviceId?: string;
+        nowMs?: number;
+      };
+      this.groupsRepo.recordDeviceCheckin(
+        String(body.groupId ?? defRow.group_id),
+        String(body.deviceId ?? ""),
+        typeof body.nowMs === "number" ? body.nowMs : Date.now()
+      );
+      return jsonResponse({ ok: true });
+    }
+
+    if (path === "/groups" && request.method === "GET") {
+      return jsonResponse({ groups: this.groupsRepo.listAdminGroups() });
+    }
+
+    if (path === "/groups" && request.method === "POST") {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminCreateGroupSchema.safeParse(raw);
+      if (!parsed.success) {
+        return jsonResponse(
+          { error: "INVALID GROUP PAYLOAD", code: "BAD_REQUEST" },
+          400
+        );
+      }
+      const created = this.groupsRepo.createGroup(parsed.data);
+      if (!created.ok) {
+        return jsonResponse({ error: created.error, code: created.code }, 400);
+      }
+      return jsonResponse({ ok: true, group: created.group });
+    }
+
+    const groupMatch = /^\/groups\/([A-Z0-9_-]{2,24})(?:\/(rotate|end-grace))?$/.exec(
+      path
+    );
+    if (groupMatch) {
+      const groupId = groupMatch[1]!;
+      const action = groupMatch[2];
+
+      if (!action && request.method === "PUT") {
+        const raw = await request.json().catch(() => null);
+        const parsed = AdminUpdateGroupSchema.safeParse(raw);
+        if (!parsed.success) {
+          return jsonResponse(
+            { error: "INVALID GROUP SETTINGS", code: "BAD_REQUEST" },
+            400
+          );
+        }
+        const updated = this.groupsRepo.updateGroup(groupId, parsed.data);
+        if (!updated.ok) {
+          return jsonResponse(
+            { error: updated.error, code: updated.code },
+            updated.status
+          );
+        }
+        return jsonResponse({ ok: true, group: updated.group });
+      }
+
+      if (action === "rotate" && request.method === "POST") {
+        const raw = await request.json().catch(() => ({}));
+        const parsed = AdminRotateGroupSchema.safeParse(raw);
+        if (!parsed.success) {
+          return jsonResponse(
+            { error: "INVALID ROTATION OPTIONS", code: "BAD_REQUEST" },
+            400
+          );
+        }
+        const rotated = this.groupsRepo.rotateGroup(
+          groupId,
+          parsed.data.graceDays
+        );
+        if (!rotated) {
+          return jsonResponse(
+            { error: "GROUP NOT FOUND", code: "GROUP_NOT_FOUND" },
+            404
+          );
+        }
+        return jsonResponse({ ok: true, group: rotated });
+      }
+
+      if (action === "end-grace" && request.method === "POST") {
+        const updated = this.groupsRepo.endGraceNow(groupId);
+        if (!updated) {
+          return jsonResponse(
+            { error: "GROUP NOT FOUND", code: "GROUP_NOT_FOUND" },
+            404
+          );
+        }
+        return jsonResponse({ ok: true, group: updated });
+      }
+    }
+
+    if (path === "/send-template" && request.method === "GET") {
+      const tpl = this.getKv<SendTemplateRecord>(
+        "send_template",
+        DEFAULT_SEND_TEMPLATE
+      );
+      return jsonResponse({ template: tpl });
+    }
+
+    if (
+      path === "/send-template" &&
+      (request.method === "PUT" || request.method === "POST")
+    ) {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminSendTemplateSchema.safeParse(raw);
+      if (!parsed.success) {
+        return jsonResponse(
+          { error: "INVALID SEND TEMPLATE", code: "BAD_REQUEST" },
+          400
+        );
+      }
+      const next: SendTemplateRecord = {
+        subject: parsed.data.subject,
+        body: parsed.data.body,
+        updatedAt: Date.now()
+      };
+      this.setKv("send_template", next);
+      return jsonResponse({ ok: true, template: next });
+    }
+
+    // Legacy single-group aliases mapped cleanly to DEFAULT GROUP
     if (path === "/invite-version" && request.method === "GET") {
-      return jsonResponse(this.getInviteMeta());
+      return jsonResponse({
+        groupId: defRow.group_id,
+        version: defRow.active_version,
+        rotatedAt: new Date(defRow.rotated_at).toISOString().slice(0, 16).replace("T", " ") + "Z"
+      });
     }
 
     if (path === "/rotate-invite" && request.method === "POST") {
-      const prev = this.getInviteMeta();
-      const next: InviteVersionMeta = {
-        version: prev.version + 1,
-        rotatedAt: new Date().toISOString().slice(0, 16).replace("T", " ") + "Z"
-      };
-      this.setKv("crew_invite_meta", next);
-      return jsonResponse(next);
+      const rotated = this.groupsRepo.rotateGroup(defRow.group_id, 0)!;
+      const rotatedAt =
+        new Date(rotated.rotatedAt).toISOString().slice(0, 16).replace("T", " ") + "Z";
+      this.setKv("crew_invite_meta", {
+        version: rotated.activeVersion,
+        rotatedAt
+      });
+      return jsonResponse({
+        groupId: rotated.groupId,
+        version: rotated.activeVersion,
+        rotatedAt
+      });
     }
 
-    // 2. Flight API Settings & Monthly Unit Circuit Breaker
+    // 2. Flight API Settings & Monthly Unit Circuit Breaker (5,000,000 Max Clamp)
     if (path === "/api-settings" && request.method === "GET") {
       const month = currentUtcMonthKey();
       const settings = this.getKv<ApiSettingsRecord>(
@@ -184,7 +366,7 @@ export class GlobalAdminDO implements DurableObject {
         provider,
         monthlyUnitCap: Math.max(
           100,
-          Math.min(50_000, Number(body.monthlyUnitCap) || cur.monthlyUnitCap)
+          Math.min(5_000_000, Number(body.monthlyUnitCap) || cur.monthlyUnitCap)
         ),
         fidsCacheMinutes: Math.max(
           1,
@@ -218,11 +400,7 @@ export class GlobalAdminDO implements DurableObject {
       });
       const addUnits = Math.max(0, Number(body.units) || 0);
       if (usage.units + addUnits > settings.monthlyUnitCap) {
-        return jsonResponse({
-          allowed: false,
-          usage,
-          settings
-        });
+        return jsonResponse({ allowed: false, usage, settings });
       }
       usage.units += addUnits;
       if (body.kind === "board") usage.boards += 1;

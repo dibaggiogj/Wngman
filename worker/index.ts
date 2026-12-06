@@ -7,6 +7,7 @@ import {
 } from "./routes-admin-feedback";
 import {
   handleCommsAndVoiceRoutes,
+  handleCrewCheckinRoute,
   handleCrewUnlockRoute
 } from "./routes-comms";
 import { handleFlightLookupRoute } from "./routes-flight";
@@ -115,6 +116,10 @@ export default {
 
       if (path === "/api/crew/unlock" && request.method === "POST") {
         return await handleCrewUnlockRoute(request, env);
+      }
+
+      if (path === "/api/crew/checkin" && request.method === "POST") {
+        return await handleCrewCheckinRoute(request, url, env);
       }
 
       if (path.startsWith("/api/admin/")) {

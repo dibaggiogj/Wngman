@@ -1,4 +1,4 @@
-import { checkEdgeRateLimit } from "./auth";
+import { checkEdgeRateLimit, verifyWngmanToken } from "./auth";
 import {
   WORKER_USER_AGENT,
   errorJson,
@@ -278,6 +278,33 @@ function selectBestLeg(
   return scored[0]?.leg ?? null;
 }
 
+async function resolveNatSafeFlightBucketKey(
+  request: Request,
+  url: URL,
+  env: WorkerEnv
+): Promise<{ readonly key: string; readonly hasDeviceKey: boolean }> {
+  const crewTok = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
+  const secret = (env.JWT_SECRET ?? "").trim();
+  if (crewTok && secret.length >= 16) {
+    const verified = await verifyWngmanToken(crewTok, secret);
+    if (verified?.role === "crew") {
+      const grp = verified.g ?? "DEFAULT";
+      const dev = verified.deviceId ?? `iat_${verified.iat}`;
+      return { key: `flight:crew:${grp}:${dev}`, hasDeviceKey: true };
+    }
+  }
+  const rawDev = (
+    request.headers.get("X-Wngman-Device-Id") ??
+    url.searchParams.get("deviceId") ??
+    ""
+  ).trim();
+  if (/^[a-zA-Z0-9_-]{4,64}$/.test(rawDev)) {
+    return { key: `flight:dev:${rawDev}`, hasDeviceKey: true };
+  }
+  const clientIp = request.headers.get("CF-Connecting-IP") ?? "local";
+  return { key: `flight:ip:${clientIp}`, hasDeviceKey: false };
+}
+
 export async function handleFlightLookupRoute(
   request: Request,
   url: URL,
@@ -285,7 +312,11 @@ export async function handleFlightLookupRoute(
   ctx: ExecutionContext
 ): Promise<Response> {
   const clientIp = request.headers.get("CF-Connecting-IP") ?? "local";
-  if (!checkEdgeRateLimit(`flight:${clientIp}`, 45, 60_000)) {
+  const bucket = await resolveNatSafeFlightBucketKey(request, url, env);
+  if (bucket.hasDeviceKey && !checkEdgeRateLimit(`flight:nat:${clientIp}`, 600, 60_000)) {
+    return errorJson("RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+  }
+  if (!checkEdgeRateLimit(bucket.key, 45, 60_000)) {
     return errorJson("RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
@@ -410,7 +441,6 @@ export async function handleFlightLookupRoute(
       matched = selectBestLeg(hits);
     }
 
-    // Tier 2: Per-tail fallback when not on active station FIDS board
     if (!matched && !capExceeded) {
       if (fetchedBoardUpstream && minIntervalMs > 0) {
         await sleepMs(minIntervalMs);

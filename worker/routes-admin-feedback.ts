@@ -7,17 +7,43 @@ import {
   verifyTotpCode
 } from "./auth";
 import {
+  AdminApiSettingsUpdateSchema,
+  AdminCreateGroupSchema,
+  AdminRotateGroupSchema,
+  AdminSendTemplateSchema,
+  AdminUpdateGroupSchema,
+  invalidateGroupPolicyCache
+} from "./crew-groups";
+import {
   errorJson,
   getAdminDoStub,
   jsonResponse,
+  type AdminCrewGroupRecord,
   type WorkerEnv
 } from "./types";
 
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 interface InviteMetaDto {
+  readonly groupId?: string;
   readonly version: number;
   readonly rotatedAt: string;
+}
+
+async function attachSignedGroupCrewToken(
+  group: AdminCrewGroupRecord,
+  jwtSecret: string
+): Promise<AdminCrewGroupRecord & { readonly crewToken: string }> {
+  const crewToken = await signWngmanToken(
+    {
+      role: "crew",
+      g: group.groupId,
+      v: group.activeVersion,
+      iat: Date.now()
+    },
+    jwtSecret
+  );
+  return { ...group, crewToken };
 }
 
 export async function handlePublicFeedbackRoute(
@@ -146,7 +172,6 @@ export async function handleAdminRoutes(
     const password = String(body.password ?? "");
     const totpCode = String(body.totpCode ?? "").trim();
 
-    // Evaluate all 3 factors before branching to prevent partial-factor timing leaks
     const [emailOk, passwordOk, totpOk] = await Promise.all([
       Promise.resolve(isAllowedAdminEmail(email, env)),
       verifyAdminPasswordPbkdf2(password, passHash),
@@ -214,13 +239,23 @@ export async function handleAdminRoutes(
   }
 
   if (path === "/api/admin/api-settings") {
-    const init: RequestInit = { method: request.method };
-    if (request.method === "PUT" || request.method === "POST") {
-      init.headers = { "Content-Type": "application/json" };
-      init.body = await request.text();
+    if (request.method === "GET") {
+      const r = await stub.fetch("https://internal/api-settings");
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
     }
-    const r = await stub.fetch("https://internal/api-settings", init);
-    return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    if (request.method === "PUT" || request.method === "POST") {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminApiSettingsUpdateSchema.safeParse(raw);
+      if (!parsed.success) {
+        return errorJson("INVALID API SETTINGS", "BAD_REQUEST", 400, request, env.APP_ENV);
+      }
+      const r = await stub.fetch("https://internal/api-settings", {
+        method: request.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data)
+      });
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
   }
 
   if (path === "/api/admin/costs" && request.method === "GET") {
@@ -240,11 +275,185 @@ export async function handleAdminRoutes(
     return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
   }
 
+  // Multi-Group Crew QR & Security Management (3FA Admin Only)
+  if (path === "/api/admin/crew-groups" && request.method === "GET") {
+    const r = await stub.fetch("https://internal/groups");
+    const data = (await r.json()) as { groups?: readonly AdminCrewGroupRecord[] };
+    const withTokens = await Promise.all(
+      (data.groups ?? []).map((g) => attachSignedGroupCrewToken(g, jwtSecret))
+    );
+    return jsonResponse({ groups: withTokens }, 200, request, env.APP_ENV);
+  }
+
+  if (path === "/api/admin/crew-groups" && request.method === "POST") {
+    const raw = await request.json().catch(() => null);
+    const parsed = AdminCreateGroupSchema.safeParse(raw);
+    if (!parsed.success) {
+      return errorJson("INVALID GROUP PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+    }
+    const r = await stub.fetch("https://internal/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(parsed.data)
+    });
+    const resData = (await r.json()) as {
+      ok?: boolean;
+      group?: AdminCrewGroupRecord;
+      error?: string;
+      code?: string;
+    };
+    if (!r.ok || !resData.group) {
+      return errorJson(
+        resData.error ?? "CREATE GROUP FAILED",
+        resData.code ?? "BAD_REQUEST",
+        r.status,
+        request,
+        env.APP_ENV
+      );
+    }
+    await invalidateGroupPolicyCache();
+    return jsonResponse(
+      { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+      200,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  const groupRouteMatch =
+    /^\/api\/admin\/crew-groups\/([A-Za-z0-9_-]{2,24})(?:\/(rotate|end-grace))?$/.exec(
+      path
+    );
+  if (groupRouteMatch) {
+    const groupId = groupRouteMatch[1]!.toUpperCase();
+    const subAction = groupRouteMatch[2];
+
+    if (!subAction && request.method === "PUT") {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminUpdateGroupSchema.safeParse(raw);
+      if (!parsed.success) {
+        return errorJson("INVALID GROUP SETTINGS", "BAD_REQUEST", 400, request, env.APP_ENV);
+      }
+      const r = await stub.fetch(`https://internal/groups/${groupId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data)
+      });
+      const resData = (await r.json()) as {
+        group?: AdminCrewGroupRecord;
+        error?: string;
+        code?: string;
+      };
+      if (!r.ok || !resData.group) {
+        return errorJson(
+          resData.error ?? "UPDATE GROUP FAILED",
+          resData.code ?? "BAD_REQUEST",
+          r.status,
+          request,
+          env.APP_ENV
+        );
+      }
+      await invalidateGroupPolicyCache();
+      return jsonResponse(
+        { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+        200,
+        request,
+        env.APP_ENV
+      );
+    }
+
+    if (subAction === "rotate" && request.method === "POST") {
+      const raw = await request.json().catch(() => ({}));
+      const parsed = AdminRotateGroupSchema.safeParse(raw);
+      if (!parsed.success) {
+        return errorJson("INVALID ROTATE OPTIONS", "BAD_REQUEST", 400, request, env.APP_ENV);
+      }
+      const r = await stub.fetch(`https://internal/groups/${groupId}/rotate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data)
+      });
+      const resData = (await r.json()) as {
+        group?: AdminCrewGroupRecord;
+        error?: string;
+        code?: string;
+      };
+      if (!r.ok || !resData.group) {
+        return errorJson(
+          resData.error ?? "ROTATE FAILED",
+          resData.code ?? "GROUP_NOT_FOUND",
+          r.status,
+          request,
+          env.APP_ENV
+        );
+      }
+      await invalidateGroupPolicyCache();
+      return jsonResponse(
+        { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+        200,
+        request,
+        env.APP_ENV
+      );
+    }
+
+    if (subAction === "end-grace" && request.method === "POST") {
+      const r = await stub.fetch(`https://internal/groups/${groupId}/end-grace`, {
+        method: "POST"
+      });
+      const resData = (await r.json()) as {
+        group?: AdminCrewGroupRecord;
+        error?: string;
+        code?: string;
+      };
+      if (!r.ok || !resData.group) {
+        return errorJson(
+          resData.error ?? "END GRACE FAILED",
+          resData.code ?? "GROUP_NOT_FOUND",
+          r.status,
+          request,
+          env.APP_ENV
+        );
+      }
+      await invalidateGroupPolicyCache();
+      return jsonResponse(
+        { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+        200,
+        request,
+        env.APP_ENV
+      );
+    }
+  }
+
+  if (path === "/api/admin/send-template") {
+    if (request.method === "GET") {
+      const r = await stub.fetch("https://internal/send-template");
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
+    if (request.method === "PUT" || request.method === "POST") {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminSendTemplateSchema.safeParse(raw);
+      if (!parsed.success) {
+        return errorJson("INVALID SEND TEMPLATE", "BAD_REQUEST", 400, request, env.APP_ENV);
+      }
+      const r = await stub.fetch("https://internal/send-template", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data)
+      });
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
+  }
+
   if (path === "/api/admin/crew-qr" && request.method === "GET") {
     const r = await stub.fetch("https://internal/invite-version");
     const meta = (await r.json()) as InviteMetaDto;
     const crewToken = await signWngmanToken(
-      { role: "crew", v: meta.version, iat: Date.now() },
+      {
+        role: "crew",
+        ...(meta.groupId ? { g: meta.groupId } : {}),
+        v: meta.version,
+        iat: Date.now()
+      },
       jwtSecret
     );
     return jsonResponse(
@@ -264,8 +473,14 @@ export async function handleAdminRoutes(
       method: "POST"
     });
     const meta = (await r.json()) as InviteMetaDto;
+    await invalidateGroupPolicyCache();
     const crewToken = await signWngmanToken(
-      { role: "crew", v: meta.version, iat: Date.now() },
+      {
+        role: "crew",
+        ...(meta.groupId ? { g: meta.groupId } : {}),
+        v: meta.version,
+        iat: Date.now()
+      },
       jwtSecret
     );
     return jsonResponse(

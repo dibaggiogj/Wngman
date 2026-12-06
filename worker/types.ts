@@ -22,13 +22,56 @@ export interface WorkerEnv {
   readonly TURN_API_TOKEN?: string;
 }
 
+export type CrewGroupStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+
 export interface SignedTokenPayload {
   readonly role: "crew" | "admin";
+  readonly g?: string;
   readonly v?: number;
   readonly email?: string;
   readonly deviceId?: string;
   readonly iat: number;
   readonly exp?: number;
+}
+
+export interface CompactGroupPolicy {
+  readonly groupId: string;
+  readonly isDefault: boolean;
+  readonly activeVersion: number;
+  readonly graceVersion: number | null;
+  readonly graceExpiresAt: number | null;
+  readonly status: CrewGroupStatus;
+}
+
+export interface CompactPolicyMapDto {
+  readonly defaultGroupId: string;
+  readonly groups: Readonly<Record<string, CompactGroupPolicy>>;
+}
+
+export interface AdminCrewGroupRecord {
+  readonly groupId: string;
+  readonly isDefault: boolean;
+  readonly label: string;
+  readonly notes: string;
+  readonly contacts: readonly string[];
+  readonly activeVersion: number;
+  readonly graceVersion: number | null;
+  readonly graceExpiresAt: number | null;
+  readonly graceDays: number;
+  readonly rotatedAt: number;
+  readonly backupCode: string;
+  readonly headcountLimit: number;
+  readonly blockOverLimit: boolean;
+  readonly activeDevices30d: number;
+  readonly status: CrewGroupStatus;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+export interface SendTemplateRecord {
+  readonly subject: string;
+  readonly body: string;
+  readonly updatedAt: number;
 }
 
 export interface ApiSettingsRecord {
@@ -45,6 +88,10 @@ export const WORKER_USER_AGENT = `MX-Wngman/${WORKER_VERSION} (https://wngman.ap
 export const CHAT_RETENTION_MS = 10 * 60 * 60 * 1000;
 export const STALE_AC_RETENTION_MS = 14 * 60 * 60 * 1000;
 export const LOBBY_IDLE_PRUNE_MS = 30 * 24 * 60 * 60 * 1000;
+export const ACTIVE_DEVICE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+export const GROUP_POLICY_CACHE_TTL_MS = 30 * 1000;
+export const CREW_ROOM_POLICY_CHECK_MS = 30 * 1000;
+export const DEVICE_CHECKIN_THROTTLE_MS = 24 * 60 * 60 * 1000;
 export const MAX_STATION_CUSTOM_LOBBIES = 50;
 
 const NON_K_ICAO_BY_IATA3: Readonly<Record<string, string>> = {
@@ -123,7 +170,7 @@ export function buildCorsHeaders(
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Accept, X-Wngman-Crew-Token, X-Wngman-Admin-Token",
+      "Content-Type, Accept, X-Wngman-Crew-Token, X-Wngman-Admin-Token, X-Wngman-Device-Id",
     "Access-Control-Max-Age": "86400",
     "X-Content-Type-Options": "nosniff",
     Vary: "Origin"
@@ -164,15 +211,48 @@ export function getAdminDoStub(env: WorkerEnv): DurableObjectStub {
 
 export function getStationHubStub(
   env: WorkerEnv,
+  groupId: string,
   stationRaw: string
 ): DurableObjectStub {
+  const cleanGroup = groupId.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
   const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
-  return env.STATION_HUBS.get(env.STATION_HUBS.idFromName(`hub:${icao}`));
+  return env.STATION_HUBS.get(env.STATION_HUBS.idFromName(`hub:${cleanGroup}:${icao}`));
 }
 
 export function getCrewRoomStub(
   env: WorkerEnv,
-  roomId: string
+  doRoomId: string
 ): DurableObjectStub {
-  return env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(roomId));
+  return env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(doRoomId));
+}
+
+export function buildScopedDoRoomId(
+  groupIdRaw: string,
+  stationIcao: string,
+  rawRoomId: string
+): { readonly clientRoomId: string; readonly doRoomId: string } | null {
+  const groupId = groupIdRaw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  if (!groupId || stationIcao.length !== 4 || !rawRoomId) return null;
+
+  for (const kind of ["lobby", "ac"] as const) {
+    const directPrefix = `${kind}:${stationIcao}:`;
+    const scopedPrefix = `${kind}:${groupId}:${stationIcao}:`;
+    if (rawRoomId.startsWith(directPrefix)) {
+      const suffix = rawRoomId.slice(directPrefix.length).trim();
+      if (!suffix || suffix.includes(":")) return null;
+      return {
+        clientRoomId: `${kind}:${stationIcao}:${suffix}`,
+        doRoomId: `${kind}:${groupId}:${stationIcao}:${suffix}`
+      };
+    }
+    if (rawRoomId.startsWith(scopedPrefix)) {
+      const suffix = rawRoomId.slice(scopedPrefix.length).trim();
+      if (!suffix || suffix.includes(":")) return null;
+      return {
+        clientRoomId: `${kind}:${stationIcao}:${suffix}`,
+        doRoomId: `${kind}:${groupId}:${stationIcao}:${suffix}`
+      };
+    }
+  }
+  return null;
 }

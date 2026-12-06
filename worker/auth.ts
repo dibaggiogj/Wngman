@@ -1,4 +1,8 @@
-import type { SignedTokenPayload, WorkerEnv } from "./types";
+import type {
+  CompactPolicyMapDto,
+  SignedTokenPayload,
+  WorkerEnv
+} from "./types";
 
 interface RateBucket {
   count: number;
@@ -126,6 +130,9 @@ export async function verifyWngmanToken(
     }
     return {
       role: parsed.role,
+      ...(typeof parsed.g === "string" && parsed.g.trim()
+        ? { g: parsed.g.trim().toUpperCase() }
+        : {}),
       ...(typeof parsed.v === "number" ? { v: parsed.v } : {}),
       ...(typeof parsed.email === "string" ? { email: parsed.email } : {}),
       ...(typeof parsed.deviceId === "string" ? { deviceId: parsed.deviceId } : {}),
@@ -301,14 +308,102 @@ export function isAllowedAdminEmail(emailRaw: string, env: WorkerEnv): boolean {
   return matched;
 }
 
+export function evaluateGroupTokenAccess(
+  policyMap: CompactPolicyMapDto,
+  tokenGroupId: string | undefined,
+  tokenVersion: number | undefined,
+  nowMs = Date.now()
+):
+  | {
+      readonly ok: true;
+      readonly groupId: string;
+      readonly isGrace: boolean;
+      readonly graceExpiresAt: number | null;
+    }
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly code: string;
+      readonly error: string;
+    } {
+  const resolvedGroupId =
+    tokenGroupId?.trim().toUpperCase() || policyMap.defaultGroupId;
+  const policy = resolvedGroupId ? policyMap.groups[resolvedGroupId] : undefined;
+  if (!policy) {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_TOKEN_INVALID",
+      error: "INVALID CREW ACCESS TOKEN"
+    };
+  }
+  if (policy.status === "SUSPENDED") {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_GROUP_SUSPENDED",
+      error: "CREW ACCESS SUSPENDED"
+    };
+  }
+  if (policy.status !== "ACTIVE") {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_TOKEN_REVOKED",
+      error: "CREW ACCESS REVOKED"
+    };
+  }
+
+  const ver = tokenVersion ?? 1;
+  if (ver === policy.activeVersion) {
+    return {
+      ok: true,
+      groupId: policy.groupId,
+      isGrace: false,
+      graceExpiresAt: null
+    };
+  }
+  if (
+    policy.graceVersion !== null &&
+    ver === policy.graceVersion &&
+    policy.graceExpiresAt !== null &&
+    nowMs < policy.graceExpiresAt
+  ) {
+    return {
+      ok: true,
+      groupId: policy.groupId,
+      isGrace: true,
+      graceExpiresAt: policy.graceExpiresAt
+    };
+  }
+  return {
+    ok: false,
+    status: 403,
+    code: "CREW_TOKEN_REVOKED",
+    error: "CREW QR ROTATED — SCAN UPDATED CREW QR"
+  };
+}
+
 export async function verifyCrewRequest(
   request: Request,
   url: URL,
   env: WorkerEnv,
-  expectedInviteVersion: number
+  policyMap: CompactPolicyMapDto,
+  nowMs = Date.now()
 ): Promise<
-  | { readonly ok: true; readonly payload: SignedTokenPayload }
-  | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string }
+  | {
+      readonly ok: true;
+      readonly payload: SignedTokenPayload;
+      readonly groupId: string;
+      readonly isGrace: boolean;
+      readonly graceExpiresAt: number | null;
+    }
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly code: string;
+      readonly error: string;
+    }
 > {
   const secret = (env.JWT_SECRET ?? "").trim();
   if (secret.length < 16) {
@@ -333,7 +428,7 @@ export async function verifyCrewRequest(
     };
   }
 
-  const verified = await verifyWngmanToken(rawToken, secret);
+  const verified = await verifyWngmanToken(rawToken, secret, nowMs);
   if (!verified || verified.role !== "crew") {
     return {
       ok: false,
@@ -343,16 +438,23 @@ export async function verifyCrewRequest(
     };
   }
 
-  if ((verified.v ?? 1) !== expectedInviteVersion) {
-    return {
-      ok: false,
-      status: 403,
-      code: "CREW_TOKEN_REVOKED",
-      error: "CREW QR ROTATED — SCAN UPDATED CREW QR"
-    };
+  const groupCheck = evaluateGroupTokenAccess(
+    policyMap,
+    verified.g,
+    verified.v,
+    nowMs
+  );
+  if (!groupCheck.ok) {
+    return groupCheck;
   }
 
-  return { ok: true, payload: verified };
+  return {
+    ok: true,
+    payload: verified,
+    groupId: groupCheck.groupId,
+    isGrace: groupCheck.isGrace,
+    graceExpiresAt: groupCheck.graceExpiresAt
+  };
 }
 
 export async function verifyAdminRequest(
@@ -400,17 +502,21 @@ export async function verifyAdminRequest(
   return { ok: true, email: payload.email };
 }
 
+function pruneRateBucketsIfLarge(nowMs: number): void {
+  if (rateBuckets.size > 2_000) {
+    for (const [k, v] of rateBuckets.entries()) {
+      if (nowMs >= v.resetAt) rateBuckets.delete(k);
+    }
+  }
+}
+
 export function checkEdgeRateLimit(
   bucketKey: string,
   maxRequests: number,
   windowMs = 60_000,
   nowMs = Date.now()
 ): boolean {
-  if (rateBuckets.size > 2_000) {
-    for (const [k, v] of rateBuckets.entries()) {
-      if (nowMs >= v.resetAt) rateBuckets.delete(k);
-    }
-  }
+  pruneRateBucketsIfLarge(nowMs);
   const existing = rateBuckets.get(bucketKey);
   if (!existing || nowMs >= existing.resetAt) {
     rateBuckets.set(bucketKey, { count: 1, resetAt: nowMs + windowMs });
@@ -421,6 +527,30 @@ export function checkEdgeRateLimit(
   }
   existing.count += 1;
   return true;
+}
+
+export function isRateBucketExhausted(
+  bucketKey: string,
+  maxFailures: number,
+  nowMs = Date.now()
+): boolean {
+  const existing = rateBuckets.get(bucketKey);
+  if (!existing || nowMs >= existing.resetAt) return false;
+  return existing.count >= maxFailures;
+}
+
+export function recordRateBucketFailure(
+  bucketKey: string,
+  windowMs: number,
+  nowMs = Date.now()
+): void {
+  pruneRateBucketsIfLarge(nowMs);
+  const existing = rateBuckets.get(bucketKey);
+  if (!existing || nowMs >= existing.resetAt) {
+    rateBuckets.set(bucketKey, { count: 1, resetAt: nowMs + windowMs });
+    return;
+  }
+  existing.count += 1;
 }
 
 export function clearEdgeRateLimitsForTests(): void {

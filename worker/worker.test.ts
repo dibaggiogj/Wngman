@@ -2,101 +2,26 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearEdgeRateLimitsForTests,
   computeTotpCode,
-  hashAdminPasswordPbkdf2
+  signWngmanToken
 } from "./auth";
+import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
-import type { WorkerEnv } from "./types";
+import {
+  TEST_CREW_CODE,
+  TEST_JWT_SECRET,
+  TEST_TOTP_BASE32,
+  createMockExecutionContext,
+  createStatefulWorkerEnv
+} from "./test-do-harness";
 
-const TEST_JWT_SECRET = "wngman_unit_test_hmac_secret_key_2026_v2";
-const TEST_TOTP_BASE32 = "JBSWY3DPEHPK3PXP";
-const TEST_CREW_CODE = "RAMP-CREW-737";
-
-function createMockExecutionContext(): ExecutionContext {
-  return {
-    waitUntil: (_p: Promise<unknown>): void => {},
-    passThroughOnException: (): void => {},
-    props: {}
-  } as unknown as ExecutionContext;
-}
-
-async function createMockWorkerEnv(): Promise<WorkerEnv> {
-  let inviteVersion = 1;
-  let rotatedAt = "INITIAL";
-  const passwordHash = await hashAdminPasswordPbkdf2(
-    "StrongLastPass!2026",
-    new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
-    15_000
-  );
-
-  const adminStub = {
-    fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const u = new URL(typeof input === "string" ? input : input.toString());
-      const method =
-        init?.method ?? (input instanceof Request ? input.method : "GET");
-
-      if (u.pathname === "/invite-version" && method === "GET") {
-        return Response.json({ version: inviteVersion, rotatedAt });
-      }
-      if (u.pathname === "/rotate-invite" && method === "POST") {
-        inviteVersion += 1;
-        rotatedAt = "2026-12-03 12:00Z";
-        return Response.json({ version: inviteVersion, rotatedAt });
-      }
-      if (u.pathname === "/feedback" && method === "POST") {
-        return Response.json({ ok: true, id: "fb_test_1" });
-      }
-      if (u.pathname === "/summary" && method === "GET") {
-        return Response.json({ openFeedback: 2, unsubmittedCosts: 1 });
-      }
-      return Response.json({ ok: true });
-    }
-  };
-
-  const hubStub = {
-    fetch: async (input: RequestInfo | URL): Promise<Response> => {
-      const u = new URL(typeof input === "string" ? input : input.toString());
-      if (u.pathname === "/status") {
-        return Response.json({ statuses: {}, stationLobbies: [] });
-      }
-      return Response.json({ ok: true, roomId: "lobby:KDAL:LINE MX", lobbyName: "LINE MX" });
-    }
-  };
-
-  const roomStub = {
-    fetch: async (): Promise<Response> => {
-      return Response.json({
-        aircraft: { tail: "N8712L", stationIcao: "KDAL", closed: false },
-        crewCount: 2
-      });
-    }
-  };
-
-  const makeNs = (stub: { fetch: typeof adminStub.fetch }): DurableObjectNamespace =>
-    ({
-      idFromName: (name: string) => ({ toString: () => name }),
-      get: () => stub
-    }) as unknown as DurableObjectNamespace;
-
-  return {
-    CREW_ROOMS: makeNs(roomStub),
-    STATION_HUBS: makeNs(hubStub),
-    GLOBAL_ADMIN: makeNs(adminStub),
-    APP_ENV: "production",
-    JWT_SECRET: TEST_JWT_SECRET,
-    CREW_INVITE_CODE: TEST_CREW_CODE,
-    ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",
-    ADMIN_PASSWORD_HASH: passwordHash,
-    ADMIN_TOTP_SECRET: TEST_TOTP_BASE32
-  };
-}
-
-describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotation", () => {
+describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout Migration", () => {
   beforeEach(() => {
     clearEdgeRateLimitsForTests();
+    clearCrewGroupCachesForTests();
   });
 
   it("blocks unauthorized Origin headers (403) and oversized POST bodies (413)", async () => {
-    const env = await createMockWorkerEnv();
+    const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
 
     const badOriginRes = await workerEntry.fetch(
@@ -136,8 +61,8 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     });
   });
 
-  it("returns 400 on invalid tail numbers, stations, tile layers/coords, and FAA shards", async () => {
-    const env = await createMockWorkerEnv();
+  it("returns 400 on invalid tail numbers, stations, tile layers/coords, FAA shards, and unlock schemas", async () => {
+    const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
 
     const badFlight = await workerEntry.fetch(
@@ -174,10 +99,21 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
       ctx
     );
     expect(badShard.status).toBe(400);
+
+    const emptyUnlock = await workerEntry.fetch(
+      new Request("https://wngman.app/api/crew/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      }),
+      env,
+      ctx
+    );
+    expect(emptyUnlock.status).toBe(400);
   });
 
-  it("enforces fail-closed Crew auth (401/403) and blocks cross-station room spoofing", async () => {
-    const env = await createMockWorkerEnv();
+  it("enforces fail-closed Crew auth, zero-lockout DEFAULT GROUP migration, glove-friendly codes, and per-IP 5-fail 429 lockout", async () => {
+    const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
 
     const missingTok = await workerEntry.fetch(
@@ -187,46 +123,50 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     );
     expect(missingTok.status).toBe(401);
 
-    const wrongCode = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteCode: "WRONG-CODE" })
+    // Legacy pilot token without a `g` claim maps seamlessly to DEFAULT GROUP
+    const legacyPilotToken = await signWngmanToken(
+      { role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() },
+      TEST_JWT_SECRET
+    );
+    const legacyStatus = await workerEntry.fetch(
+      new Request("https://wngman.app/api/room/status?station=KDAL", {
+        headers: { "X-Wngman-Crew-Token": legacyPilotToken }
       }),
       env,
       ctx
     );
-    expect(wrongCode.status).toBe(403);
+    expect(legacyStatus.status).toBe(200);
 
+    // Glove-friendly normalized backupCode ("rampcrew737" == "RAMP-CREW-737") unlocks cleanly
     const unlockRes = await workerEntry.fetch(
       new Request("https://wngman.app/api/crew/unlock", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteCode: TEST_CREW_CODE, deviceId: "dev_ipad_1" })
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "198.51.100.25"
+        },
+        body: JSON.stringify({ inviteCode: "  ramp crew 737 ", deviceId: "dev_ipad_1" })
       }),
       env,
       ctx
     );
     expect(unlockRes.status).toBe(200);
-    const { crewToken } = (await unlockRes.json()) as { crewToken: string };
-    expect(crewToken.startsWith("wng_")).toBe(true);
+    const unlockJson = (await unlockRes.json()) as {
+      crewToken: string;
+      groupId: string;
+      isGrace: boolean;
+    };
+    expect(unlockJson.crewToken.startsWith("wng_")).toBe(true);
+    expect(unlockJson.groupId).toMatch(/^[A-Z0-9]{8}$/);
+    expect(unlockJson.isGrace).toBe(false);
 
-    const okStatus = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=DAL", {
-        headers: { "X-Wngman-Crew-Token": crewToken }
-      }),
-      env,
-      ctx
-    );
-    expect(okStatus.status).toBe(200);
-
-    // Attempt cross-station aircraft sync spoofing (KDAL station vs KDEN roomId)
+    // Cross-station aircraft sync spoofing (KDAL station vs KDEN roomId) blocked with 403
     const spoofRes = await workerEntry.fetch(
       new Request("https://wngman.app/api/aircraft/update", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": crewToken
+          "X-Wngman-Crew-Token": unlockJson.crewToken
         },
         body: JSON.stringify({
           station: "KDAL",
@@ -242,13 +182,43 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     expect(await spoofRes.json()).toMatchObject({
       code: "CROSS_STATION_FORBIDDEN"
     });
+
+    // 5 failed /api/crew/unlock guesses from one IP trigger 15-minute 429 RATE_LIMITED
+    for (let i = 0; i < 5; i++) {
+      const failRes = await workerEntry.fetch(
+        new Request("https://wngman.app/api/crew/unlock", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "CF-Connecting-IP": "203.0.113.99"
+          },
+          body: JSON.stringify({ inviteCode: `WRONG-GUESS-${i}` })
+        }),
+        env,
+        ctx
+      );
+      expect(failRes.status).toBe(403);
+    }
+    const lockedOutRes = await workerEntry.fetch(
+      new Request("https://wngman.app/api/crew/unlock", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "203.0.113.99"
+        },
+        body: JSON.stringify({ inviteCode: TEST_CREW_CODE })
+      }),
+      env,
+      ctx
+    );
+    expect(lockedOutRes.status).toBe(429);
+    expect(await lockedOutRes.json()).toMatchObject({ code: "RATE_LIMITED" });
   });
 
-  it("verifies 3FA Owner Admin login, rotates Crew QR version, and rate-limits brute force (429)", async () => {
-    const env = await createMockWorkerEnv();
+  it("verifies 3FA Owner Admin login, instant legacy rotate-crew, and admin login brute-force 429", async () => {
+    const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
 
-    // Issue a v1 Crew token first
     const v1CrewRes = await workerEntry.fetch(
       new Request("https://wngman.app/api/crew/unlock", {
         method: "POST",
@@ -258,14 +228,15 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
       env,
       ctx
     );
-    const { crewToken: v1CrewToken } = (await v1CrewRes.json()) as { crewToken: string };
+    const { crewToken: v1CrewToken } = (await v1CrewRes.json()) as {
+      crewToken: string;
+    };
 
     const validTotp = await computeTotpCode(
       TEST_TOTP_BASE32,
       Math.floor(Date.now() / 30_000)
     );
 
-    // Non-owner email fails 3FA even with right password + TOTP
     const intrudeRes = await workerEntry.fetch(
       new Request("https://wngman.app/api/admin/login", {
         method: "POST",
@@ -281,7 +252,6 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     );
     expect(intrudeRes.status).toBe(403);
 
-    // Allowlisted Owner email + PBKDF2 password + 6-digit TOTP succeeds
     const ownerRes = await workerEntry.fetch(
       new Request("https://wngman.app/api/admin/login", {
         method: "POST",
@@ -298,7 +268,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     expect(ownerRes.status).toBe(200);
     const { adminToken } = (await ownerRes.json()) as { adminToken: string };
 
-    // Rotate Crew Invite QR -> bumps version to v2
+    // Instant 0-grace legacy rotate bumps DEFAULT GROUP to v2 and invalidates policy cache
     const rotateRes = await workerEntry.fetch(
       new Request("https://wngman.app/api/admin/rotate-crew", {
         method: "POST",
@@ -314,7 +284,6 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     };
     expect(rotated.inviteVersion).toBe(2);
 
-    // Old v1 Crew token is immediately rejected at the edge
     const oldCrewAttempt = await workerEntry.fetch(
       new Request("https://wngman.app/api/room/status?station=KDAL", {
         headers: { "X-Wngman-Crew-Token": v1CrewToken }
@@ -327,7 +296,6 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
       code: "CREW_TOKEN_REVOKED"
     });
 
-    // Rotated v2 Crew token works immediately
     const newCrewAttempt = await workerEntry.fetch(
       new Request("https://wngman.app/api/room/status?station=KDAL", {
         headers: { "X-Wngman-Crew-Token": rotated.crewToken }
@@ -337,7 +305,6 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Crew QR Rotat
     );
     expect(newCrewAttempt.status).toBe(200);
 
-    // Exhaust remaining admin login bucket (5/min) -> 6th call returns 429
     for (let i = 0; i < 3; i++) {
       await workerEntry.fetch(
         new Request("https://wngman.app/api/admin/login", {
