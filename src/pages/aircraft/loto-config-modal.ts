@@ -95,7 +95,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
           title: "SCAN LOTO CONFIG OR FORMAT QR",
           onDecoded: (decoded) => {
             syncActiveTailCustomDoors();
-            if (decoded.kind === "loto_format") {
+            if (decoded.kind === "loto_format" || decoded.kind === "home_format") {
               activeTab = "formats";
             }
             renderContent();

@@ -24,6 +24,7 @@ function getVisibleColumns(
   showCompId: boolean
 ): LotoFormatColumnDef[] {
   const cols = format.columns.filter((c) => {
+    if (c.role === "action" || c.role === "skip") return false;
     if (c.role === "id" && !showCompId) return false;
     if (c.role === "panel" && format.layoutMode === "panel_grouped") return false;
     return true;
@@ -53,6 +54,7 @@ function buildCbGridTemplate(cols: readonly LotoFormatColumnDef[]): string {
         case "id":
           return "minmax(44px, 0.78fr)";
         case "name":
+        default:
           return "minmax(0, 2.3fr)";
       }
     })
@@ -92,7 +94,8 @@ function resolveCellText(
       if (item.componentId) return { text: item.componentId, muted: false };
       return { text: "—", muted: true };
     }
-    case "name": {
+    case "name":
+    default: {
       return { text: item.description || item.location || "C/B", muted: false };
     }
   }

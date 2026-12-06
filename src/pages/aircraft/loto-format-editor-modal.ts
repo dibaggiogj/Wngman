@@ -39,6 +39,7 @@ const ALL_COLUMN_ROLE_DEFAULTS: readonly {
 
 export function formatColumnsSummary(fmt: LotoFormatProfile): string {
   const cols = fmt.columns
+    .filter((c) => c.role !== "skip")
     .map((c) => (c.role === "id" ? `[${c.header}]` : c.header))
     .join(" | ");
   const prefix =

@@ -4,10 +4,12 @@ import {
   addCustomDoorDefinition,
   addCustomLotoType,
   addLotoCustomField,
+  getAllHomeBoardFormats,
   getLotoConfig,
   initLotoConfigStore,
   resetAllLotoConfigToDefault,
-  saveCustomLotoFormat
+  saveCustomLotoFormat,
+  saveHomeBoardFormat
 } from "@entities/loto-config/store";
 import {
   getProfile,
@@ -43,6 +45,7 @@ import {
   decodeAndApplyQrPayload,
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
+  encodeHomeFormatQrPayload,
   encodeLotoConfigQrPayload,
   encodeLotoFormatQrPayload,
   encodeTaskQrPayload,
@@ -435,5 +438,37 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
       "BOEING",
       "AIRBUS"
     ]);
+
+    // Also verify WNGFMT1: optical round-trip for HOME board format (scope: "home")
+    const savedHome = await saveHomeBoardFormat({
+      name: "HANGAR RON BOARD",
+      scope: "home",
+      columns: [
+        { role: "ac", header: "NOSE", xStart: 0.03, xEnd: 0.15 },
+        { role: "gate", header: "BAY", xStart: 0.2, xEnd: 0.32 },
+        { role: "mechanics", header: "MECHANICS", xStart: 0.45, xEnd: 0.75 },
+        { role: "items", header: "MEL", xStart: 0.78, xEnd: 0.98 }
+      ],
+      headerKeywords: ["NOSE", "BAY", "MECHANICS", "MEL"]
+    });
+    expect(savedHome).not.toBeNull();
+    const homeFmtQr = encodeHomeFormatQrPayload(savedHome!);
+    expect(homeFmtQr.startsWith("WNGFMT1:")).toBe(true);
+
+    await resetAllLotoConfigToDefault();
+    expect(getAllHomeBoardFormats()).toHaveLength(0);
+
+    const scannedHomeQr = await decodeQrTextFromImageData(
+      rasterizeQrMatrixToImageData(homeFmtQr)
+    );
+    expect(scannedHomeQr).toBe(homeFmtQr);
+
+    const decodedHome = await decodeAndApplyQrPayload(scannedHomeQr!);
+    expect(decodedHome).toEqual({
+      ok: true,
+      kind: "home_format",
+      title: "HANGAR RON BOARD"
+    });
+    expect(getAllHomeBoardFormats()).toHaveLength(1);
   });
 });

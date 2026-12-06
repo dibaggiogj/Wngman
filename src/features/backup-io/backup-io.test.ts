@@ -6,10 +6,12 @@ import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import {
   getActiveFormatForFleet,
+  getAllHomeBoardFormats,
   getLotoConfig,
   initLotoConfigStore,
   resetAllLotoConfigToDefault,
-  saveCustomLotoFormat
+  saveCustomLotoFormat,
+  saveHomeBoardFormat
 } from "@entities/loto-config/store";
 import { initProfileStore } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
@@ -51,9 +53,22 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
     );
     expect(fmt).not.toBeNull();
 
+    const homeFmt = await saveHomeBoardFormat({
+      name: "BACKUP HOME BOARD",
+      scope: "home",
+      columns: [
+        { role: "ac", header: "TAIL", xStart: 0.02, xEnd: 0.16 },
+        { role: "gate", header: "GATE", xStart: 0.2, xEnd: 0.32 },
+        { role: "mechanics", header: "CREW", xStart: 0.5, xEnd: 0.8 }
+      ],
+      headerKeywords: ["TAIL", "GATE", "CREW"]
+    });
+    expect(homeFmt).not.toBeNull();
+
     const snapshotConfig = getLotoConfig();
     await resetAllLotoConfigToDefault();
     expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
+    expect(getAllHomeBoardFormats()).toHaveLength(0);
 
     // 1. Workspace .json round-trip
     const jsonBytes = new TextEncoder().encode(
@@ -61,7 +76,8 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
         schema: "wngman_workspace_v2",
         appVersion: APP_VERSION,
         exportedAt: new Date().toISOString(),
-        lotoConfig: snapshotConfig
+        lotoConfig: snapshotConfig,
+        homeBoardFormats: snapshotConfig.homeFormats
       })
     );
     const jsonFile = {
@@ -70,12 +86,15 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
     } as unknown as File;
     await importWorkspaceJsonBackup(jsonFile);
     expect(getLotoConfig().customFormats).toHaveLength(1);
+    expect(getAllHomeBoardFormats()).toHaveLength(1);
+    expect(getAllHomeBoardFormats()[0]?.name).toBe("BACKUP HOME BOARD");
     expect(getActiveFormatForFleet("737-800").name).toBe("BACKUP DUAL FORMAT");
     expect(getActiveFormatForFleet("A320").name).toBe("BACKUP DUAL FORMAT");
 
     // 2. Library .zip round-trip
     await resetAllLotoConfigToDefault();
     expect(getLotoConfig().customFormats).toHaveLength(0);
+    expect(getAllHomeBoardFormats()).toHaveLength(0);
 
     const zipped = zipSync({
       "manifest.json": strToU8(
@@ -98,6 +117,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
     await importLibraryZipArchive(zipFile);
 
     expect(getLotoConfig().customFormats).toHaveLength(1);
+    expect(getAllHomeBoardFormats()).toHaveLength(1);
     expect(getActiveFormatForFleet("737-800").name).toBe("BACKUP DUAL FORMAT");
     expect(getActiveFormatForFleet("A320").name).toBe("BACKUP DUAL FORMAT");
   });

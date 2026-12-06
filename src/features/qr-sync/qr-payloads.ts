@@ -3,10 +3,12 @@ import {
   saveTextCardDocument,
   type LocalDocumentMeta
 } from "@entities/docs/store";
+import type { HomeBoardFormatProfile } from "@entities/loto-config/home-formats";
 import type { LotoFormatProfile } from "@entities/loto-config/oem-formats";
 import {
   mergeImportedLotoConfig,
   saveCustomLotoFormat,
+  saveHomeBoardFormat,
   type LotoConfigRecord
 } from "@entities/loto-config/store";
 import { updateProfile } from "@entities/profile/store";
@@ -21,6 +23,7 @@ export type DecodedQrResult =
   | { readonly ok: true; readonly kind: "doc"; readonly title: string }
   | { readonly ok: true; readonly kind: "loto_config"; readonly title: string }
   | { readonly ok: true; readonly kind: "loto_format"; readonly title: string }
+  | { readonly ok: true; readonly kind: "home_format"; readonly title: string }
   | { readonly ok: true; readonly kind: "crew_unlock"; readonly title: string }
   | { readonly ok: false; readonly error: string };
 
@@ -160,7 +163,10 @@ export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
     customFields: config.customFields,
     doorDefinitions: customDoors,
     customFormats: config.customFormats,
-    activeFormatsByMfr: config.activeFormatsByMfr
+    activeFormatsByMfr: config.activeFormatsByMfr,
+    ...(config.homeFormats && config.homeFormats.length > 0
+      ? { homeFormats: config.homeFormats }
+      : {})
   });
 }
 
@@ -174,6 +180,18 @@ export function encodeLotoFormatQrPayload(format: LotoFormatProfile): string {
     panelGroupLabel: format.panelGroupLabel,
     columns: format.columns,
     hints: format.hints
+  });
+}
+
+export function encodeHomeFormatQrPayload(
+  format: HomeBoardFormatProfile
+): string {
+  return packCompressedJson("WNGFMT1:", {
+    id: format.id,
+    name: format.name,
+    scope: "home",
+    columns: format.columns,
+    headerKeywords: format.headerKeywords
   });
 }
 
@@ -297,12 +315,22 @@ export async function decodeAndApplyQrPayload(
     if (trimmed.startsWith("WNGFMT1:")) {
       const parsed = unpackCompressedJson(
         trimmed.slice("WNGFMT1:".length)
-      ) as Partial<LotoFormatProfile> & { readonly name?: string };
+      ) as Record<string, unknown>;
       if (!parsed || typeof parsed !== "object" || !parsed.name) {
-        return { ok: false, error: "INVALID LOTO FORMAT QR PAYLOAD" };
+        return { ok: false, error: "INVALID FORMAT QR PAYLOAD" };
+      }
+      if (parsed.scope === "home") {
+        const savedHome = await saveHomeBoardFormat({
+          ...(parsed as Partial<HomeBoardFormatProfile>),
+          name: String(parsed.name)
+        });
+        if (!savedHome) {
+          return { ok: false, error: "INVALID HOME BOARD FORMAT QR PAYLOAD" };
+        }
+        return { ok: true, kind: "home_format", title: savedHome.name };
       }
       const saved = await saveCustomLotoFormat(
-        { ...parsed, name: String(parsed.name) },
+        { ...(parsed as Partial<LotoFormatProfile>), name: String(parsed.name) },
         { setActiveForLinkedMfrs: false }
       );
       if (!saved) {

@@ -1,5 +1,6 @@
 import jsQR from "jsqr";
 import type { LocalDocumentMeta } from "@entities/docs/store";
+import type { HomeBoardFormatProfile } from "@entities/loto-config/home-formats";
 import type { LotoFormatProfile } from "@entities/loto-config/oem-formats";
 import type { LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
@@ -8,6 +9,7 @@ import {
   decodeAndApplyQrPayload,
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
+  encodeHomeFormatQrPayload,
   encodeLotoConfigQrPayload,
   encodeLotoFormatQrPayload,
   encodeTaskQrPayload,
@@ -233,6 +235,21 @@ export async function shareLotoFormatViaQrOrFile(
     if (ok) return;
   }
   await shareJsonFallbackFile(`wngman-format-${format.name}`, format);
+}
+
+export async function shareHomeFormatViaQrOrFile(
+  format: HomeBoardFormatProfile
+): Promise<void> {
+  const qrPayload = encodeHomeFormatQrPayload(format);
+  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
+    const ok = openQrShareCodeModal({
+      title: format.name,
+      qrText: qrPayload,
+      subtitle: "SCAN IN LIBRARY OR LOTO CONFIG TO SAVE THIS HOME BOARD FORMAT"
+    });
+    if (ok) return;
+  }
+  await shareJsonFallbackFile(`wngman-home-format-${format.name}`, format);
 }
 
 export function openCrewInviteQrModal(crewToken: string, stationRaw: string): void {

@@ -381,18 +381,19 @@ export function parseSmartLotoPaste(
       const key = normalizeLotoDuplicateKey(location, cbRow.description);
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
+        const resolvedType = cbRow.itemType ?? "cb";
         lotoItems.push({
-          type: "cb",
-          category: "cb",
-          location,
+          type: resolvedType,
+          category: resolvedType === "cb" ? "cb" : "device",
+          location: location || "AIRCRAFT",
           description: cbRow.description,
           ...(cbRow.componentId ? { componentId: cbRow.componentId } : {}),
-          ...(cbRow.panel ? { panel: cbRow.panel } : {}),
-          ...(split.gridRow ? { gridRow: split.gridRow } : {}),
-          ...(split.gridCol ? { gridCol: split.gridCol } : {}),
-          ...(gridLoc ? { gridLoc } : {})
+          ...(resolvedType === "cb" && cbRow.panel ? { panel: cbRow.panel } : {}),
+          ...(resolvedType === "cb" && split.gridRow ? { gridRow: split.gridRow } : {}),
+          ...(resolvedType === "cb" && split.gridCol ? { gridCol: split.gridCol } : {}),
+          ...(resolvedType === "cb" && gridLoc ? { gridLoc } : {})
         });
-        lastCbIndex = lotoItems.length - 1;
+        lastCbIndex = resolvedType === "cb" ? lotoItems.length - 1 : -1;
       }
       continue;
     }

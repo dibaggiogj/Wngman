@@ -12,17 +12,22 @@ export type LotoFormatColumnRole =
   | "col"
   | "grid"
   | "id"
-  | "name";
+  | "name"
+  | "action"
+  | "skip";
 
 export interface LotoFormatColumnDef {
   readonly role: LotoFormatColumnRole;
   readonly header: string;
+  readonly xStart?: number;
+  readonly xEnd?: number;
 }
 
 export interface LotoFormatParserHints {
   readonly panelHeaderStyle: "above_table" | "inline_column" | "either";
   readonly componentIdStyle: "parenthesized" | "column" | "either";
   readonly headerKeywords: readonly string[];
+  readonly deviceKeywords?: readonly string[];
 }
 
 export interface LotoFormatProfile {
@@ -207,7 +212,9 @@ const VALID_COLUMN_ROLES = new Set<LotoFormatColumnRole>([
   "col",
   "grid",
   "id",
-  "name"
+  "name",
+  "action",
+  "skip"
 ]);
 
 export function getBuiltInDefaultFormatForManufacturer(
@@ -324,12 +331,26 @@ export function sanitizeCustomLotoFormat(
   for (const col of raw?.columns ?? []) {
     const role = col?.role as LotoFormatColumnRole;
     if (!VALID_COLUMN_ROLES.has(role)) continue;
-    if (columns.some((c) => c.role === role)) continue;
+    if (role !== "skip" && columns.some((c) => c.role === role)) continue;
     const header = String(col?.header ?? role)
       .trim()
       .toUpperCase()
       .slice(0, 20);
-    columns.push({ role, header: header || role.toUpperCase() });
+    const xStart =
+      typeof col?.xStart === "number" && Number.isFinite(col.xStart)
+        ? Math.max(0, Math.min(1, Math.round(col.xStart * 1000) / 1000))
+        : undefined;
+    const xEnd =
+      typeof col?.xEnd === "number" && Number.isFinite(col.xEnd)
+        ? Math.max(0, Math.min(1, Math.round(col.xEnd * 1000) / 1000))
+        : undefined;
+    columns.push({
+      role,
+      header: header || role.toUpperCase(),
+      ...(xStart !== undefined && xEnd !== undefined && xEnd >= xStart
+        ? { xStart, xEnd }
+        : {})
+    });
   }
 
   if (!columns.some((c) => c.role === "name")) {
@@ -340,6 +361,13 @@ export function sanitizeCustomLotoFormat(
     .trim()
     .toUpperCase()
     .slice(0, 20);
+
+  const deviceKeywords = Array.isArray(raw?.hints?.deviceKeywords)
+    ? raw.hints.deviceKeywords
+        .map((k) => String(k).trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 12)
+    : undefined;
 
   return {
     id,
@@ -366,8 +394,65 @@ export function sanitizeCustomLotoFormat(
             .map((k) => String(k).trim().toUpperCase())
             .filter(Boolean)
             .slice(0, 12)
-        : columns.map((c) => c.header)
+        : columns.filter((c) => c.role !== "skip").map((c) => c.header),
+      ...(deviceKeywords && deviceKeywords.length > 0 ? { deviceKeywords } : {})
     },
     updatedAt: Number.isFinite(raw?.updatedAt) ? Number(raw.updatedAt) : Date.now()
   };
+}
+
+export function formatOcrLinesForLotoFormat(
+  lines: readonly {
+    readonly text: string;
+    readonly tabbedText: string;
+    readonly words: readonly {
+      readonly text: string;
+      readonly box: { readonly x0: number; readonly x1: number };
+    }[];
+  }[],
+  format?: LotoFormatProfile
+): string {
+  if (lines.length === 0) return "";
+  const hasSpatialBands =
+    Boolean(format) &&
+    !format!.builtIn &&
+    format!.columns.length >= 2 &&
+    format!.columns.every((c) => c.xStart !== undefined && c.xEnd !== undefined);
+
+  if (!hasSpatialBands || !format) {
+    return lines.map((l) => l.tabbedText || l.text).join("\n");
+  }
+
+  const colBounds = format.columns.map((col, i) => {
+    const prev = i > 0 ? format.columns[i - 1] : undefined;
+    const next = i < format.columns.length - 1 ? format.columns[i + 1] : undefined;
+    const left = prev ? ((prev.xEnd ?? 0) + (col.xStart ?? 0)) / 2 : 0;
+    const right = next ? ((col.xEnd ?? 1) + (next.xStart ?? 1)) / 2 : 1;
+    return { left, right };
+  });
+
+  return lines
+    .map((ln) => {
+      if (ln.words.length < 2) return ln.tabbedText || ln.text;
+      const buckets = format.columns.map(() => [] as string[]);
+      let assigned = 0;
+      for (const wd of ln.words) {
+        const cx = (wd.box.x0 + wd.box.x1) / 2;
+        let idx = colBounds.findIndex((b) => cx >= b.left && cx <= b.right);
+        if (idx === -1) {
+          idx = cx < 0.5 ? 0 : format.columns.length - 1;
+        }
+        buckets[idx]!.push(wd.text.trim());
+        assigned += 1;
+      }
+      const nonEmptyBuckets = buckets.filter((b) => b.length > 0).length;
+      if (assigned >= 2 && nonEmptyBuckets >= 2) {
+        return buckets
+          .map((b) => b.join(" ").trim())
+          .filter(Boolean)
+          .join("\t");
+      }
+      return ln.tabbedText || ln.text;
+    })
+    .join("\n");
 }

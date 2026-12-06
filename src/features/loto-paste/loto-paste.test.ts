@@ -291,4 +291,55 @@ describe("Smart Paste-to-LOTO Parser (100% Offline, Carrier/OEM-Agnostic)", () =
     );
     expect(withCustomDoor.noteItems).toEqual([]);
   });
+
+  it("supports learned custom LOTO formats with SKIP and SWITCH / PIN / TAG (action) columns", async () => {
+    const learned = await saveCustomLotoFormat(
+      {
+        name: "LEARNED SKIP + ACTION CARD",
+        layoutMode: "panel_grouped",
+        manufacturers: ["BOEING", "AIRBUS"],
+        columns: [
+          { role: "action", header: "ACTION" },
+          { role: "row", header: "ROW" },
+          { role: "col", header: "COL" },
+          { role: "skip", header: "ZONE" },
+          { role: "id", header: "NUMBER" },
+          { role: "name", header: "NAME" }
+        ]
+      },
+      { setActiveForLinkedMfrs: true }
+    );
+    expect(learned).not.toBeNull();
+
+    const raw = [
+      "P18-2",
+      "CB\tB\t5\tZ100\tC00276\tENGINE 1 THRUST REVERSER",
+      "PIN\tA\t1\tZ400\tSPL1676\tT/R DEACTIVATION LOCK PIN",
+      "SWITCH\tC\t2\tZ100\tS00412\tHYD SOV ISOLATION SWITCH"
+    ].join("\n");
+
+    const parsed = parseSmartLotoPaste(raw, {
+      fleet: "737-800",
+      formatId: learned!.id
+    });
+
+    expect(parsed.lotoItems).toHaveLength(3);
+    expect(parsed.lotoItems[0]).toMatchObject({
+      type: "cb",
+      category: "cb",
+      location: "P18-2 • B5",
+      componentId: "C00276",
+      description: "ENGINE 1 THRUST REVERSER"
+    });
+    expect(parsed.lotoItems[1]).toMatchObject({
+      type: "pin",
+      category: "device",
+      description: "T/R DEACTIVATION LOCK PIN"
+    });
+    expect(parsed.lotoItems[2]).toMatchObject({
+      type: "switch",
+      category: "device",
+      description: "HYD SOV ISOLATION SWITCH"
+    });
+  });
 });

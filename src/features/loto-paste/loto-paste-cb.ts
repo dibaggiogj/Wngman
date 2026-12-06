@@ -16,6 +16,7 @@ export interface ParsedCbRowInternal {
   readonly grid: string;
   readonly description: string;
   readonly componentId?: string;
+  readonly itemType?: "cb" | "pin" | "switch" | "collar";
   readonly matchedFormat?: LotoFormatProfile;
 }
 
@@ -236,6 +237,8 @@ function tryParseByFormatColumns(
       let gridPart = "";
       let compId = "";
       let descPart = "";
+      let actionType: "cb" | "pin" | "switch" | "collar" = "cb";
+      let hasActionCol = false;
       let valid = true;
       let anchors = 0;
 
@@ -245,6 +248,24 @@ function tryParseByFormatColumns(
         if (!val) {
           valid = false;
           break;
+        }
+        if (def.role === "skip") {
+          continue;
+        }
+        if (def.role === "action") {
+          const uAct = val.toUpperCase();
+          if (/\b(?:PIN|SLEEVE|DOWNLOCK)\b/.test(uAct)) {
+            actionType = "pin";
+          } else if (/\b(?:SWITCH|SW|VALVE|VLV|LEVER)\b/.test(uAct)) {
+            actionType = "switch";
+          } else if (/\b(?:TAG|COLLAR|STD-\d+|DO\s+NOT)\b/.test(uAct)) {
+            actionType = "collar";
+          } else {
+            actionType = "cb";
+          }
+          hasActionCol = true;
+          anchors += 1;
+          continue;
         }
         if (def.role === "panel") {
           const cleanP = val.replace(/[,:;]$/, "");
@@ -293,7 +314,7 @@ function tryParseByFormatColumns(
       }
 
       if (rowPart && colPart) anchors += 1;
-      if (!valid || !panel || !descPart || anchors === 0) continue;
+      if (!valid || (!panel && !hasActionCol) || !descPart || anchors === 0) continue;
 
       const grid = gridPart || `${rowPart}${colPart}`;
       const extracted = extractComponentId(descPart);
@@ -301,12 +322,13 @@ function tryParseByFormatColumns(
       if (!finalDesc) continue;
 
       return {
-        panel,
+        panel: panel || "AIRCRAFT",
         grid,
         description: finalDesc.slice(0, 80),
         ...(compId || extracted.componentId
           ? { componentId: compId || extracted.componentId }
           : {}),
+        ...(actionType !== "cb" ? { itemType: actionType } : {}),
         matchedFormat: fmt
       };
     }

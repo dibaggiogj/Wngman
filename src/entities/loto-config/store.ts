@@ -1,4 +1,8 @@
 import {
+  sanitizeHomeBoardFormat,
+  type HomeBoardFormatProfile
+} from "@entities/loto-config/home-formats";
+import {
   BUILT_IN_LOTO_FORMATS,
   GENERIC_DEFAULT_LOTO_FORMAT,
   getBuiltInDefaultFormatForManufacturer,
@@ -43,6 +47,7 @@ export interface LotoConfigRecord {
   readonly doorDefinitions: readonly DoorCardDefinition[];
   readonly customFormats: readonly LotoFormatProfile[];
   readonly activeFormatsByMfr: Readonly<Record<string, string>>;
+  readonly homeFormats?: readonly HomeBoardFormatProfile[];
   readonly updatedAt: number;
 }
 
@@ -103,6 +108,7 @@ function createDefaultLotoConfig(): LotoConfigRecord {
     doorDefinitions: [...DEFAULT_DOOR_DEFINITIONS],
     customFormats: [],
     activeFormatsByMfr: {},
+    homeFormats: [],
     updatedAt: Date.now()
   };
 }
@@ -121,6 +127,11 @@ export async function initLotoConfigStore(): Promise<LotoConfigRecord> {
           .map((f) => sanitizeCustomLotoFormat(f))
           .filter((f): f is LotoFormatProfile => f !== null)
       : [];
+    const sanitizedHomeFormats = Array.isArray(stored.homeFormats)
+      ? stored.homeFormats
+          .map((f) => sanitizeHomeBoardFormat(f))
+          .filter((f): f is HomeBoardFormatProfile => f !== null)
+      : [];
     cachedConfig = {
       id: "singleton",
       displayComponentId: Boolean(stored.displayComponentId),
@@ -134,6 +145,7 @@ export async function initLotoConfigStore(): Promise<LotoConfigRecord> {
         stored.activeFormatsByMfr,
         sanitizedCustomFormats
       ),
+      homeFormats: sanitizedHomeFormats,
       updatedAt: stored.updatedAt || Date.now()
     };
   } else {
@@ -405,6 +417,46 @@ export async function resetLotoFormatsToDefault(): Promise<LotoConfigRecord> {
   });
 }
 
+export function getAllHomeBoardFormats(): HomeBoardFormatProfile[] {
+  return [...(cachedConfig.homeFormats ?? [])];
+}
+
+export function getHomeBoardFormatById(
+  formatId: string
+): HomeBoardFormatProfile | undefined {
+  return (cachedConfig.homeFormats ?? []).find((f) => f.id === formatId);
+}
+
+export async function saveHomeBoardFormat(
+  draft: Partial<HomeBoardFormatProfile> & { readonly name: string }
+): Promise<HomeBoardFormatProfile | null> {
+  const clean = sanitizeHomeBoardFormat(draft);
+  if (!clean) return null;
+  const current = cachedConfig.homeFormats ?? [];
+  const existingIdx = current.findIndex((f) => f.id === clean.id);
+  const nextHome =
+    existingIdx !== -1
+      ? current.map((f, i) => (i === existingIdx ? clean : f))
+      : [...current, clean];
+  await persistConfig({ ...cachedConfig, homeFormats: nextHome });
+  return clean;
+}
+
+export async function renameHomeBoardFormat(
+  formatId: string,
+  nextNameRaw: string
+): Promise<HomeBoardFormatProfile | null> {
+  const existing = getHomeBoardFormatById(formatId);
+  const nextName = nextNameRaw.trim().toUpperCase().slice(0, 44);
+  if (!existing || !nextName) return null;
+  return saveHomeBoardFormat({ ...existing, name: nextName, updatedAt: Date.now() });
+}
+
+export async function deleteHomeBoardFormat(formatId: string): Promise<void> {
+  const nextHome = (cachedConfig.homeFormats ?? []).filter((f) => f.id !== formatId);
+  await persistConfig({ ...cachedConfig, homeFormats: nextHome });
+}
+
 export async function resetAllLotoConfigToDefault(): Promise<LotoConfigRecord> {
   return persistConfig(createDefaultLotoConfig());
 }
@@ -479,6 +531,17 @@ export async function mergeImportedLotoConfig(
     mergedFormats
   );
 
+  const homeMap = new Map<string, HomeBoardFormatProfile>();
+  for (const f of cachedConfig.homeFormats ?? []) {
+    homeMap.set(f.id, f);
+  }
+  for (const rawHome of incoming.homeFormats ?? []) {
+    const cleanHome = sanitizeHomeBoardFormat(rawHome);
+    if (cleanHome) {
+      homeMap.set(cleanHome.id, cleanHome);
+    }
+  }
+
   return persistConfig({
     ...cachedConfig,
     displayComponentId:
@@ -489,7 +552,8 @@ export async function mergeImportedLotoConfig(
     customFields: mergedFields,
     doorDefinitions: mergedDoors,
     customFormats: mergedFormats,
-    activeFormatsByMfr: mergedActiveMap
+    activeFormatsByMfr: mergedActiveMap,
+    homeFormats: Array.from(homeMap.values())
   });
 }
 
