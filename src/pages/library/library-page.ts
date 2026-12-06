@@ -20,6 +20,7 @@ import {
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
+import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export type LibraryTab = "docs" | "tasks";
@@ -90,8 +91,9 @@ export function mountLibraryPage(container: HTMLElement): void {
 
   const scanQrBtn = document.createElement("button");
   scanQrBtn.type = "button";
-  scanQrBtn.className = "btn-secondary";
-  scanQrBtn.textContent = "SCAN QR";
+  scanQrBtn.className = "btn-secondary btn-icon-sq";
+  scanQrBtn.id = "btn-lib-scan-qr";
+  setButtonIcon(scanQrBtn, "qrFinder", "SCAN QR");
   scanQrBtn.addEventListener("click", () => openQrScannerModal());
 
   const qrHelpBtn = document.createElement("button");
@@ -135,9 +137,9 @@ export function mountLibraryPage(container: HTMLElement): void {
 
       const addDocBtn = document.createElement("button");
       addDocBtn.type = "button";
-      addDocBtn.className = "btn-primary";
+      addDocBtn.className = "btn-primary btn-icon-sq";
       addDocBtn.id = "btn-lib-add-doc";
-      addDocBtn.textContent = "+ ADD DOCUMENT";
+      setButtonIcon(addDocBtn, "plus", "ADD DOCUMENT");
       addDocBtn.addEventListener("click", () => {
         void import("@pages/library/doc-task-modals").then(
           ({ openDocumentEditorModal }) => openDocumentEditorModal()
@@ -148,6 +150,10 @@ export function mountLibraryPage(container: HTMLElement): void {
       searchInput.type = "text";
       searchInput.placeholder = "SEARCH LOCAL DOCUMENTS...";
       searchInput.value = docSearch;
+      const docSearchClear = wrapInputWithClearButton(
+        searchInput,
+        "CLEAR DOCUMENT SEARCH"
+      );
 
       const docSortCtrl = createSortModeToggleButton(
         () => docSort,
@@ -157,7 +163,7 @@ export function mountLibraryPage(container: HTMLElement): void {
         }
       );
       docSortCtrl.buttonEl.id = "btn-lib-doc-sort";
-      topRow.append(addDocBtn, searchInput, docSortCtrl.buttonEl);
+      topRow.append(addDocBtn, docSearchClear.wrapEl, docSortCtrl.buttonEl);
 
       const filterHost = document.createElement("div");
       filterHost.style.display = "flex";
@@ -275,9 +281,9 @@ export function mountLibraryPage(container: HTMLElement): void {
 
     const newBtn = document.createElement("button");
     newBtn.type = "button";
-    newBtn.className = "btn-primary";
+    newBtn.className = "btn-primary btn-icon-sq";
     newBtn.id = "btn-lib-new-task";
-    newBtn.textContent = "+ NEW TASK";
+    setButtonIcon(newBtn, "plus", "NEW TASK");
     newBtn.addEventListener("click", () => {
       void import("@pages/library/doc-task-modals").then(
         ({ openTaskEditorModal }) => openTaskEditorModal()
@@ -298,6 +304,10 @@ export function mountLibraryPage(container: HTMLElement): void {
     searchInput.type = "text";
     searchInput.placeholder = "SEARCH TASKS...";
     searchInput.value = taskSearch;
+    const taskSearchClear = wrapInputWithClearButton(
+      searchInput,
+      "CLEAR TASK SEARCH"
+    );
 
     const taskSortCtrl = createSortModeToggleButton(
       () => taskSort,
@@ -307,7 +317,7 @@ export function mountLibraryPage(container: HTMLElement): void {
       }
     );
     taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
-    tbTop.append(newBtn, cfgBtn, searchInput, taskSortCtrl.buttonEl);
+    tbTop.append(newBtn, cfgBtn, taskSearchClear.wrapEl, taskSortCtrl.buttonEl);
     tbCard.appendChild(tbTop);
 
     const tasksListHost = document.createElement("div");

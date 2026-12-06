@@ -33,13 +33,14 @@ body.rail-icons-only {
 .rail-clock {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-ctrl);
   padding: 6px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .rail-clock-utc {
@@ -47,6 +48,7 @@ body.rail-icons-only {
   font-weight: 900;
   color: var(--accent);
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .rail-clock-local {
@@ -54,12 +56,13 @@ body.rail-icons-only {
   font-weight: 800;
   color: var(--text);
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .rail-station-badge {
   width: 100%;
   padding: 5px 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-pill);
   background-color: var(--accent-soft);
   border: 1px solid var(--accent);
   color: var(--accent);
@@ -74,7 +77,7 @@ body.rail-icons-only {
   width: 100%;
   min-height: 44px;
   padding: 8px 4px;
-  border-radius: 9px;
+  border-radius: var(--radius-ctrl);
   font-size: 0.68rem;
   font-weight: 900;
   line-height: 1.15;
@@ -89,14 +92,28 @@ body.rail-icons-only {
   justify-content: center;
   gap: 2px;
   word-break: break-word;
+  overflow: hidden;
+  transition: background-color var(--t-med), border-color var(--t-med), color var(--t-fast), transform var(--t-fast);
 }
 
 .rail-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
 
 .rail-btn.active {
-  background-color: var(--accent);
+  background-color: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent-text);
+  color: var(--accent);
+}
+
+.rail-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--accent);
+  pointer-events: none;
 }
 
 .rail-btn.hotmic-flash,
@@ -112,9 +129,40 @@ body.rail-icons-only {
 .rail-btn-sync {
   border-color: var(--border-strong);
   color: var(--accent);
-  opacity: 0.72;
-  pointer-events: none;
-  cursor: default;
+}
+
+.rail-btn-sync .rail-sync-inline-svg {
+  width: 0.86rem;
+  height: 0.86rem;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.rail-btn-sync .rail-btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.rail-btn-sync.is-syncing .rail-svg,
+.rail-btn-sync.is-syncing .rail-sync-inline-svg {
+  animation: wng-spin 0.75s linear infinite;
+}
+
+.rail-sync-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .rail-btn-icon { display: none; align-items: center; justify-content: center; line-height: 0; }
@@ -132,10 +180,9 @@ body.profile-locked .rail-btn.lockable {
   filter: grayscale(1);
 }
 
-.rail-wx-alert { display: inline-block; margin-top: 2px; padding: 1px 4px; border-radius: 4px; font-size: 0.56rem; font-weight: 900; background-color: var(--red); color: #ffffff; }
+.rail-wx-alert { display: inline-block; margin-top: 2px; padding: 1px 4px; border-radius: var(--radius-pill); font-size: 0.56rem; font-weight: 900; background-color: var(--red); color: #ffffff; }
 .rail-unread-dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background-color: var(--blue); box-shadow: 0 0 0 2px var(--surface); }
 .rail-voice-count { font-size: 0.6rem; font-weight: 900; color: var(--green); }
-.rail-btn.active .rail-voice-count { color: var(--accent-text); }
 
 .rail-divider { display: flex; align-items: center; gap: 4px; margin: 4px 0 2px; color: var(--text-muted); font-size: 0.66rem; font-weight: 900; letter-spacing: 0.08em; }
 .rail-divider::before, .rail-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
@@ -147,7 +194,7 @@ body.profile-locked .rail-btn.lockable {
   width: 100%;
   min-height: 44px;
   padding: 0.55rem 0.32rem 0.55rem 1.15rem;
-  border-radius: 9px;
+  border-radius: var(--radius-ctrl);
   background-color: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -159,9 +206,10 @@ body.profile-locked .rail-btn.lockable {
   justify-content: center;
   white-space: nowrap;
   overflow: hidden;
+  transition: background-color var(--t-med), border-color var(--t-med), color var(--t-fast), transform var(--t-fast);
 }
 
-.rail-ac-tail { white-space: nowrap; line-height: 1; letter-spacing: 0.02em; }
+.rail-ac-tail { white-space: nowrap; line-height: 1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .rail-ac-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 .rail-loto-dot { position: absolute; left: 0.42rem; top: 50%; transform: translateY(-50%); width: 0.54rem; height: 0.54rem; border-radius: 50%; flex-shrink: 0; background-color: var(--green); }
@@ -190,7 +238,9 @@ body.profile-locked .rail-btn.lockable {
 
 .page { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 
-.sw-update-banner { max-width: 960px; margin: 0 auto 10px; padding: 9px 12px; border-radius: 10px; background-color: var(--blue-soft); border: 1.5px solid var(--blue); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; font-weight: 900; }
+.sw-update-banner,
+.preview-host-banner { max-width: 960px; margin: 0 auto 10px; padding: 9px 12px; border-radius: var(--radius-card); background-color: var(--blue-soft); border: 1.5px solid var(--blue); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.76rem; font-weight: 900; line-height: 1.35; }
+.preview-host-banner { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
 /* Centered Winged Brand Bar & HOME-only WHAT'S NEW */
 .app-brand-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; max-width: 960px; width: 100%; margin: 0 auto 8px; padding: 2px 0 4px; overflow: hidden; }
@@ -202,16 +252,16 @@ html[data-theme="light"] .brand-logo-light, body[data-theme="light"] .brand-logo
 .app-brand-right { grid-column: 3; display: none; justify-content: flex-end; }
 body:has(#page-home:not(.hidden)) .app-brand-right { display: flex; }
 
-.btn-whats-new { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: 8px; font-size: 0.72rem; font-weight: 900; white-space: nowrap; background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); }
+.btn-whats-new { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: var(--radius-ctrl); font-size: 0.72rem; font-weight: 900; white-space: nowrap; background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); }
 .btn-whats-new:hover:not(:disabled) { background-color: var(--accent); color: var(--accent-text); }
 .whats-new-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--blue); flex-shrink: 0; }
 
 .wn-tabs-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.wn-tab-btn { padding: 10px; border-radius: 9px; font-size: 0.78rem; font-weight: 900; background-color: var(--surface-2); border: 1.5px solid var(--border); }
+.wn-tab-btn { padding: 10px; border-radius: var(--radius-ctrl); font-size: 0.78rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border); }
 .wn-tab-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .wn-body, .wn-highlight-list, .wn-log-list { display: flex; flex-direction: column; gap: 8px; }
-.wn-latest-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background-color: var(--surface-2); border: 1px solid var(--border-strong); font-size: 0.82rem; }
-.wn-highlight-card, .wn-log-entry { background-color: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.wn-latest-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border); font-size: 0.82rem; }
+.wn-highlight-card, .wn-log-entry { background-color: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 10px 12px; }
 .wn-highlight-title { font-size: 0.82rem; font-weight: 900; color: var(--accent); margin-bottom: 4px; }
 .wn-highlight-detail { font-size: 0.78rem; font-weight: 700; color: var(--text); line-height: 1.4; }
 .wn-log-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; margin-bottom: 6px; }

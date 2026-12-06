@@ -2,6 +2,7 @@ const MOBILE_MEDIA_QUERY = "(max-width: 640px)";
 
 const EXACT_COMPACT_MAP: Readonly<Record<string, string>> = {
   "ENTER TAIL (N8712L) OR 3–4 DIGIT NOSE...": "TAIL (N8712L) OR NOSE #",
+  "ENTER TAIL OR NOSE # (E.G., 8918, N8918Q)...": "TAIL OR NOSE # (E.G., 8918)",
   "TYPE A NOTE OR HOLD VOICE TO ADD...": "TYPE SHIFT NOTE...",
   "TYPE CREW MESSAGE...": "CREW MESSAGE...",
   "E.G., DAL, DEN, ANC, HNL...": "3-LETTER STA (E.G., DAL)",

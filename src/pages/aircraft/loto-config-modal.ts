@@ -22,6 +22,7 @@ import {
   renderMultiFleetManufacturerSelector
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
+import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
@@ -92,9 +93,9 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
       const scanQrBtn = document.createElement("button");
       scanQrBtn.type = "button";
-      scanQrBtn.className = "btn-secondary btn-xs";
+      scanQrBtn.className = "btn-secondary btn-icon-sq";
       scanQrBtn.id = "btn-loto-cfg-scan-qr";
-      scanQrBtn.textContent = "SCAN CONFIG QR";
+      setButtonIcon(scanQrBtn, "qrFinder", "SCAN CONFIG QR");
       scanQrBtn.addEventListener("click", () => {
         openQrScannerModal({
           title: "SCAN LOTO CONFIG QR",

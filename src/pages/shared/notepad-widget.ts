@@ -12,6 +12,7 @@ import {
 } from "@features/camera-media/photo-viewer";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export interface NotepadWidgetConfig {
@@ -107,8 +108,8 @@ export function createNotepadPhotosWidget(
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
-  addBtn.className = "btn-primary";
-  addBtn.textContent = "ADD";
+  addBtn.className = "btn-primary btn-icon-sq";
+  setButtonIcon(addBtn, "plus", "ADD NOTE");
 
   inputRow.append(noteInput, addBtn);
 

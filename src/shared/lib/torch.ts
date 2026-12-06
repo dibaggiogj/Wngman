@@ -1,3 +1,5 @@
+import { createUiIcon } from "@shared/ui/icons";
+
 export interface TorchToggleController {
   readonly buttonEl: HTMLButtonElement;
   readonly attachStream: (stream: MediaStream | null) => void;
@@ -6,21 +8,6 @@ export interface TorchToggleController {
 
 interface TorchMediaCapabilities extends MediaTrackCapabilities {
   readonly torch?: boolean;
-}
-
-function createFlashlightIconSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "15");
-  svg.setAttribute("height", "15");
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("aria-hidden", "true");
-
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", "M13 2L4 14h7l-1 8 9-12h-7l1-8z");
-  svg.appendChild(path);
-  return svg;
 }
 
 function trackSupportsTorch(track: MediaStreamTrack | undefined): boolean {
@@ -66,16 +53,16 @@ export function createTorchToggleController(
   buttonEl.className = `${baseClassName} hidden`;
   buttonEl.setAttribute("aria-pressed", "false");
   buttonEl.setAttribute("aria-label", "FLASHLIGHT");
-
-  const iconEl = createFlashlightIconSvg();
-  const labelEl = document.createElement("span");
-  labelEl.textContent = "FLASHLIGHT";
-  buttonEl.append(iconEl, labelEl);
+  buttonEl.title = "FLASHLIGHT";
 
   const syncUi = (): void => {
     buttonEl.classList.toggle("is-on", torchOn);
     buttonEl.setAttribute("aria-pressed", torchOn ? "true" : "false");
+    buttonEl.title = torchOn ? "FLASHLIGHT ON" : "FLASHLIGHT";
+    buttonEl.textContent = "";
+    buttonEl.appendChild(createUiIcon("torch", { filled: torchOn }));
   };
+  syncUi();
 
   const reset = (): void => {
     if (activeTrack && torchOn && activeTrack.readyState === "live") {

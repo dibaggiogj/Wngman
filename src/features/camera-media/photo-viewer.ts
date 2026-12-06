@@ -1,4 +1,5 @@
 import type { LocalPhotoMeta } from "@entities/home-workspace/store";
+import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
@@ -241,8 +242,8 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
 
         const saveBtn = document.createElement("button");
         saveBtn.type = "button";
-        saveBtn.className = "btn-secondary";
-        saveBtn.textContent = "SAVE";
+        saveBtn.className = "btn-secondary btn-icon-sq";
+        setButtonIcon(saveBtn, "save", "SAVE PHOTO");
         saveBtn.addEventListener("click", () => {
           downloadBlobLocally(blob, fileName);
           showToast("SAVED PHOTO TO DEVICE", "success");
@@ -250,16 +251,16 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
 
         const shareBtn = document.createElement("button");
         shareBtn.type = "button";
-        shareBtn.className = "btn-secondary";
-        shareBtn.textContent = "SHARE";
+        shareBtn.className = "btn-secondary btn-icon-sq";
+        setButtonIcon(shareBtn, "share", "SHARE PHOTO");
         shareBtn.addEventListener("click", () => {
           void shareOrDownloadPhoto(blob, fileName);
         });
 
         const fsBtn = document.createElement("button");
         fsBtn.type = "button";
-        fsBtn.className = "btn-secondary";
-        fsBtn.textContent = "FULL SCREEN";
+        fsBtn.className = "btn-secondary btn-icon-sq";
+        setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
         fsBtn.addEventListener("click", () => {
           openFullscreenPhotoPreview(activeUrl);
         });

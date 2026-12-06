@@ -4,6 +4,7 @@ import "@shared/styles/shell.css";
 import "@shared/styles/workspace.css";
 import "@shared/styles/library-weather.css";
 import "@shared/styles/comms-profile-admin.css";
+import "@shared/styles/profile-admin.css";
 import "@shared/styles/smart-workflows.css";
 
 import { initRouterAndShell } from "@app/router-shell";

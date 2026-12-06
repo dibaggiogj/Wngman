@@ -327,7 +327,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
   let scanTimer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   let handlingDecode = false;
-  const torchCtrl = createTorchToggleController("btn-secondary qr-torch-btn");
+  const torchCtrl = createTorchToggleController("btn-secondary btn-icon-sq qr-torch-btn");
 
   const stopAll = (): void => {
     stopped = true;

@@ -27,6 +27,7 @@ import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
@@ -200,9 +201,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
   refreshBtn.className = "btn-icon-refresh";
-  refreshBtn.title = "REFRESH FLIGHT DATA";
-  refreshBtn.setAttribute("aria-label", "REFRESH FLIGHT DATA");
-  refreshBtn.textContent = "↻";
+  setButtonIcon(refreshBtn, "refresh", "REFRESH FLIGHT DATA");
 
   rowTwoGroup.append(etaField.wrap, statusField.wrap, refreshBtn);
   infoGrid.append(rowOneGroup, rowTwoGroup);
