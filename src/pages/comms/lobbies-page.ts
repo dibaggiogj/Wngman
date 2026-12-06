@@ -35,6 +35,8 @@ import {
 } from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
+import { detectDevicePlatform } from "@shared/lib/format";
+import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 function buildLobbyCardNode(params: {
@@ -97,12 +99,13 @@ function buildLobbyCardNode(params: {
   const starBtn = document.createElement("button");
   starBtn.type = "button";
   starBtn.className = starred ? "lobby-star-btn starred" : "lobby-star-btn";
-  starBtn.title = starred ? "REMOVE FROM FAVORITES" : "PIN TO FAVORITES";
-  starBtn.setAttribute(
-    "aria-label",
-    starred ? `UNSTAR ${params.lobbyName}` : `STAR ${params.lobbyName}`
+  setButtonIcon(
+    starBtn,
+    "star",
+    starred ? `UNSTAR ${params.lobbyName}` : `STAR ${params.lobbyName}`,
+    { filled: starred }
   );
-  starBtn.textContent = starred ? "★" : "☆";
+  starBtn.title = starred ? "REMOVE FROM FAVORITES" : "PIN TO FAVORITES";
   starBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
     void (async () => {
@@ -135,7 +138,8 @@ export function mountLobbiesPage(container: HTMLElement): void {
   const noiseFilterBtn = document.createElement("button");
   noiseFilterBtn.type = "button";
   noiseFilterBtn.className = "btn-noise-filter";
-  noiseFilterBtn.textContent = "IPAD NOISE FILTER (VOICE ISOLATION)";
+  noiseFilterBtn.id = "btn-lobbies-noise-filter";
+  noiseFilterBtn.textContent = "NOISE FILTER (VOICE ISOLATION)";
   noiseFilterBtn.addEventListener("click", openIpadNoiseFilterModal);
 
   const shareCrewQrBtn = document.createElement("button");
@@ -157,20 +161,23 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
   const switchQrBtn = document.createElement("button");
   switchQrBtn.type = "button";
-  switchQrBtn.className = "btn-secondary";
+  switchQrBtn.className = "btn-secondary btn-icon-sq";
   switchQrBtn.id = "btn-lobbies-switch-qr";
-  switchQrBtn.textContent = "SCAN / SWITCH QR";
+  setButtonIcon(switchQrBtn, "qrFinder", "SCAN / SWITCH CREW QR");
 
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
-  refreshBtn.className = "btn-secondary";
-  refreshBtn.textContent = "↻";
-  refreshBtn.title = "REFRESH LOBBY STATUS";
+  refreshBtn.className = "btn-icon-refresh";
+  refreshBtn.id = "btn-lobbies-refresh";
+  setButtonIcon(refreshBtn, "refresh", "REFRESH LOBBY STATUS");
   refreshBtn.addEventListener("click", () => {
-    void pollStationRoomStatuses(true);
+    refreshBtn.classList.add("spinning");
+    void pollStationRoomStatuses(true).finally(() => {
+      setTimeout(() => refreshBtn.classList.remove("spinning"), 400);
+    });
   });
 
-  headerActions.append(noiseFilterBtn, shareCrewQrBtn, switchQrBtn, refreshBtn);
+  headerActions.append(shareCrewQrBtn, switchQrBtn, refreshBtn);
   header.append(titleEl, headerActions);
 
   const bodyHost = document.createElement("div");
@@ -186,6 +193,15 @@ export function mountLobbiesPage(container: HTMLElement): void {
     const unlocked = isCrewUnlocked();
     const grace = getCrewGraceState();
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
+
+    const platform = detectDevicePlatform();
+    if (platform.isIos) {
+      if (!noiseFilterBtn.isConnected) {
+        headerActions.prepend(noiseFilterBtn);
+      }
+    } else if (noiseFilterBtn.isConnected) {
+      noiseFilterBtn.remove();
+    }
 
     titleEl.textContent = `CREW LOBBIES — ${sta3}`;
     shareCrewQrBtn.classList.toggle("hidden", !unlocked);
@@ -230,9 +246,9 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
       const scanBtn = document.createElement("button");
       scanBtn.type = "button";
-      scanBtn.className = "btn-primary";
+      scanBtn.className = "btn-primary btn-icon-sq";
       scanBtn.id = "btn-lobbies-scan-crew-qr";
-      scanBtn.textContent = "SCAN CREW QR";
+      setButtonIcon(scanBtn, "qrFinder", "SCAN CREW QR");
       scanBtn.addEventListener("click", () => {
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           offlineStatusNote.classList.remove("hidden");
@@ -315,15 +331,17 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
     const findInput = document.createElement("input");
     findInput.type = "text";
+    findInput.id = "inp-lobbies-find";
     findInput.maxLength = LIMITS.LOBBY_NAME_MAX_LEN;
     findInput.placeholder = `SEARCH OR CREATE ${sta3} LOBBY (E.G., LINE MX, HANGAR 2)...`;
     findInput.value = searchFilter;
+    const findClear = wrapInputWithClearButton(findInput, "CLEAR LOBBY SEARCH");
 
     const createBtn = document.createElement("button");
     createBtn.type = "button";
     createBtn.className = "btn-primary hidden";
 
-    searchRow.append(findInput, createBtn);
+    searchRow.append(findClear.wrapEl, createBtn);
     searchCard.append(searchHead, searchRow);
     bodyHost.appendChild(searchCard);
 

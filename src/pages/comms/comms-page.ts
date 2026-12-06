@@ -34,40 +34,40 @@ export function mountCommsPage(container: HTMLElement): void {
   container.innerHTML = "";
   let lastRenderedMsgKey = "";
 
-  // 1. Header (Room Title, LIVE/CONNECTING/OFFLINE Pill, LEAVE ROOM, ← BACK)
-  const header = document.createElement("div");
-  header.className = "page-header";
+  // 1. Headerless Top Control Row (← [TAIL / LOBBY] / LEAVE ROOM + Status Pill)
+  const topBar = document.createElement("div");
+  topBar.className = "comms-top-bar";
 
-  const titleWrap = document.createElement("div");
-  titleWrap.style.display = "flex";
-  titleWrap.style.alignItems = "center";
-  titleWrap.style.gap = "8px";
-  titleWrap.style.flexWrap = "wrap";
+  const backLeaveBtn = document.createElement("button");
+  backLeaveBtn.type = "button";
+  backLeaveBtn.className = "btn-comms-leave-back";
+  backLeaveBtn.id = "btn-comms-back-leave";
 
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "CREW COMMS";
+  const backArrow = document.createElement("span");
+  backArrow.className = "comms-back-arrow";
+  backArrow.setAttribute("aria-hidden", "true");
+  backArrow.textContent = "←";
+
+  const backStack = document.createElement("span");
+  backStack.className = "comms-back-stack";
+
+  const backPrimary = document.createElement("span");
+  backPrimary.className = "comms-back-primary";
+  backPrimary.textContent = "CREW COMMS";
+
+  const backSub = document.createElement("span");
+  backSub.className = "comms-back-sub";
+  backSub.textContent = "LEAVE ROOM";
+
+  backStack.append(backPrimary, backSub);
+  backLeaveBtn.append(backArrow, backStack);
 
   const connPill = document.createElement("span");
   connPill.className = "comms-conn-pill off";
+  connPill.id = "comms-conn-pill";
   connPill.textContent = "OFFLINE";
 
-  titleWrap.append(titleEl, connPill);
-
-  const headerActions = document.createElement("div");
-  headerActions.className = "page-header-actions";
-
-  const leaveRoomBtn = document.createElement("button");
-  leaveRoomBtn.type = "button";
-  leaveRoomBtn.className = "btn-danger-sm";
-  leaveRoomBtn.textContent = "LEAVE ROOM";
-
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← BACK";
-
-  headerActions.append(leaveRoomBtn, backBtn);
-  header.append(titleWrap, headerActions);
+  topBar.append(backLeaveBtn, connPill);
 
   // Calm non-blocking Grace Countdown Banner (shown only on expiring grace tokens)
   const graceBanner = document.createElement("div");
@@ -168,7 +168,7 @@ export function mountCommsPage(container: HTMLElement): void {
   composer.append(voiceChatBtn, inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
-  container.append(header, graceBanner, voiceCard, rosterCard, chatCard);
+  container.append(topBar, graceBanner, voiceCard, rosterCard, chatCard);
 
   const resolveBackTarget = (): "overview" | "lobbies" => {
     const room = getActiveCommsRoom();
@@ -178,15 +178,20 @@ export function mountCommsPage(container: HTMLElement): void {
     return "lobbies";
   };
 
-  backBtn.addEventListener("click", () => {
-    emitAppEvent("navigate", { page: resolveBackTarget() });
-  });
-
-  leaveRoomBtn.addEventListener("click", () => {
+  let leavingNow = false;
+  backLeaveBtn.addEventListener("click", () => {
+    if (leavingNow) return;
+    leavingNow = true;
+    backLeaveBtn.disabled = true;
     const target = resolveBackTarget();
-    void leaveActiveCommsRoom().then(() => {
-      emitAppEvent("navigate", { page: target, pushHistory: false });
-    });
+    void leaveActiveCommsRoom()
+      .finally(() => {
+        leavingNow = false;
+        backLeaveBtn.disabled = false;
+      })
+      .then(() => {
+        emitAppEvent("navigate", { page: target, pushHistory: false });
+      });
   });
 
   graceScanBtn.addEventListener("click", () => {
@@ -286,11 +291,13 @@ export function mountCommsPage(container: HTMLElement): void {
       graceBanner.classList.add("hidden");
     }
 
-    titleEl.textContent = room.title || "CREW COMMS";
-    backBtn.textContent =
-      room.roomType === "ac" && getActiveAircraft()
-        ? "← AIRCRAFT"
-        : "← LOBBIES";
+    const primaryLabel =
+      room.roomType === "ac"
+        ? room.tail || getActiveAircraft()?.tail || "AIRCRAFT"
+        : room.lobbyName || room.title || "LOBBY";
+    backPrimary.textContent = primaryLabel;
+    backLeaveBtn.setAttribute("aria-label", `${primaryLabel} — LEAVE ROOM`);
+    backLeaveBtn.title = `LEAVE ${primaryLabel}`;
 
     if (room.connected) {
       connPill.className = "comms-conn-pill live";
