@@ -418,33 +418,7 @@ export function sortFleetCodes(fleets: Iterable<string>): string[] {
   return Array.from(deduped).sort(compareFleetCodes);
 }
 
-export const BOEING_737_FLEETS: readonly string[] = [
-  "737-CLASSIC",
-  "737-700",
-  "737-800",
-  "737-900",
-  "737-MAX 7",
-  "737-MAX 8",
-  "737-MAX 9",
-  "737-MAX 10"
-];
-
-export const DEFAULT_DOOR_DEFINITIONS: readonly DoorCardDefinition[] = [
-  {
-    id: "door_737_fwd_ee",
-    label: "FWD E/E DOOR",
-    allFleets: false,
-    fleets: BOEING_737_FLEETS,
-    isBuiltIn: true
-  },
-  {
-    id: "door_737_main_ee",
-    label: "MAIN E/E DOOR",
-    allFleets: false,
-    fleets: BOEING_737_FLEETS,
-    isBuiltIn: true
-  }
-];
+export const DEFAULT_DOOR_DEFINITIONS: readonly DoorCardDefinition[] = [];
 
 const SINGLE_ENGINE_PISTON_TURBOPROP = new Set<string>([
   "CESSNA 150/152",

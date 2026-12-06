@@ -199,7 +199,9 @@ export function extractSmartLotoFromSpeech(rawInput: string): SmartLotoExtractio
     preferredType = "pin";
   } else if (/\b(?:COLLAR|TAG|SLEEVE|COVER|GUARD|RED\s+TAG)\b/.test(normalized)) {
     preferredType = "collar";
-  } else if (/\b(?:SWITCH|VALVE|SOV|SHUTOFF|HANDLE|LEVER|ISOLATION)\b/.test(normalized)) {
+  } else if (/\b(?:VALVE|SOV|SHUTOFF)\b/.test(normalized)) {
+    preferredType = "valve";
+  } else if (/\b(?:SWITCH|HANDLE|LEVER|ISOLATION)\b/.test(normalized)) {
     preferredType = "switch";
   } else if (/\b(?:C\/B|BREAKER|PANEL|P\d|VU\b)/.test(normalized)) {
     preferredType = "cb";

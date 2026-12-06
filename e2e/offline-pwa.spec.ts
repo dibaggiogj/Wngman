@@ -123,16 +123,13 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
       .locator("#page-cowls .cowl-card")
       .filter({ has: page.locator(".cowl-card-sub", { hasText: "#1 ENG" }) })
       .filter({ has: page.locator(".cowl-card-title", { hasText: /^FAN COWLS$/ }) });
-    const fwdEeDoorCard = page
-      .locator("#page-cowls .cowl-card")
-      .filter({ has: page.locator(".cowl-card-title", { hasText: /^FWD E\/E DOOR$/ }) });
 
-    // Confirm 2-column side-by-side layout in mobile portrait and no ACCESS / DOOR sub-label
+    // Confirm 2-column side-by-side layout in mobile portrait and zero default 737 E/E doors
     const lhCoreRect = await lhCoreCard.boundingBox();
     const rhCoreRect = await rhCoreCard.boundingBox();
     expect(Math.abs(lhCoreRect!.y - rhCoreRect!.y)).toBeLessThanOrEqual(2);
     expect(lhCoreRect!.x).toBeLessThan(rhCoreRect!.x);
-    await expect(fwdEeDoorCard.locator(".cowl-card-sub")).toHaveCount(0);
+    await expect(page.locator("#page-cowls .cowl-card-title", { hasText: "FWD E/E DOOR" })).toHaveCount(0);
 
     await page.setViewportSize({ width: 834, height: 1194 });
 
@@ -411,13 +408,40 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "NUMBER" })).toHaveCount(0);
     await expect(page.locator("#page-loto .cb-cell-name", { hasText: "ENGINE 1 THRUST REVERSER CONT" })).toBeVisible();
 
-    // Open lazy-split LOTO CONFIG in Airplane Mode -> verify 2 tabs + C/B DISPLAY FORMAT (OEM vs GENERIC)
+    // Open lazy-split LOTO CONFIG in Airplane Mode -> verify 2 tabs, 5 built-in action types, FIELD NAME placeholder, empty doors, and OEM vs GENERIC
     await page.locator("#page-loto button", { hasText: "⚙ CONFIG" }).click();
     await expect(page.locator("#tab-loto-cfg-items")).toBeVisible();
     await expect(page.locator("#tab-loto-cfg-doors")).toBeVisible();
     await expect(page.locator("#tab-loto-cfg-formats")).toHaveCount(0);
     await expect(page.locator("#chk-loto-display-comp-id")).toHaveCount(0);
 
+    const builtInTypeTitles = await page
+      .locator(".modal-box .doc-item-title")
+      .allTextContents();
+    expect(builtInTypeTitles).toEqual(["C/B", "PIN", "SWITCH", "VALVE", "TAG"]);
+    await expect(page.locator("#inp-loto-custom-field")).toHaveAttribute(
+      "placeholder",
+      "FIELD NAME"
+    );
+
+    // Check COWLS / DOORS tab: starts empty, uses collapsible BOEING manufacturer accordion, zero + ADD ANOTHER FLEET, zero bottom reset button
+    await page.click("#tab-loto-cfg-doors");
+    await expect(
+      page.locator(".modal-box .empty-note", {
+        hasText: "NO DOOR / ACCESS PANEL CARDS CONFIGURED"
+      })
+    ).toBeVisible();
+    await expect(
+      page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })
+    ).toBeVisible();
+    await expect(
+      page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })
+    ).toHaveCount(0);
+    await expect(
+      page.locator(".modal-box button", { hasText: /RESET DOORS/i })
+    ).toHaveCount(0);
+
+    await page.click("#tab-loto-cfg-items");
     await expect(page.locator("#btn-cb-fmt-oem")).toHaveClass(/active/);
     await page.click("#btn-cb-fmt-generic");
     await expect(page.locator("#btn-cb-fmt-generic")).toHaveClass(/active/);

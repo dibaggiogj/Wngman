@@ -56,22 +56,103 @@ export interface ResolvedCowlDoorCard {
 
 export const DEFAULT_LOTO_TYPES: readonly LotoActionTypeDef[] = [
   { id: "cb", label: "C/B", category: "cb", isBuiltIn: true },
-  { id: "pin", label: "SAFETY / LOCK PIN", category: "device", isBuiltIn: true },
-  { id: "switch", label: "SWITCH / VALVE", category: "device", isBuiltIn: true },
-  { id: "collar", label: "COLLAR / TAG / COVER", category: "device", isBuiltIn: true }
+  { id: "pin", label: "PIN", category: "device", isBuiltIn: true },
+  { id: "switch", label: "SWITCH", category: "device", isBuiltIn: true },
+  { id: "valve", label: "VALVE", category: "device", isBuiltIn: true },
+  { id: "collar", label: "TAG", category: "device", isBuiltIn: true }
 ];
+
+const BUILT_IN_TYPE_BY_ID: ReadonlyMap<string, LotoActionTypeDef> = new Map(
+  DEFAULT_LOTO_TYPES.map((t) => [t.id, t])
+);
+
+const LEGACY_DEFAULT_CUSTOM_FIELD_LABELS = new Set<string>([
+  "GRID / ROW-COL",
+  "TAG / LOCK #"
+]);
+
+const LEGACY_BUILTIN_DOOR_IDS = new Set<string>([
+  "door_737_fwd_ee",
+  "door_737_main_ee"
+]);
 
 function sanitizeCbDisplayFormat(raw: unknown): CbDisplayFormatMode {
   return raw === "generic" ? "generic" : "oem";
 }
 
-function normalizeStoredLotoTypes(
+function migrateStoredLotoTypes(
   raw: readonly LotoActionTypeDef[] | undefined
 ): LotoActionTypeDef[] {
-  if (!Array.isArray(raw) || raw.length === 0) return [...DEFAULT_LOTO_TYPES];
-  return raw.map((t) =>
-    t.id === "cb" ? { ...t, label: "C/B", category: "cb", isBuiltIn: true } : t
-  );
+  const migratedBuiltIns: LotoActionTypeDef[] = DEFAULT_LOTO_TYPES.map((def) => ({
+    ...def
+  }));
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return migratedBuiltIns;
+  }
+
+  const customTypes: LotoActionTypeDef[] = [];
+  for (const item of raw) {
+    if (!item?.id || BUILT_IN_TYPE_BY_ID.has(item.id) || item.isBuiltIn) {
+      continue;
+    }
+    const cleanLabel = item.label.trim().toUpperCase().slice(0, 36);
+    if (!cleanLabel) continue;
+    if (customTypes.some((c) => c.id === item.id || c.label === cleanLabel)) {
+      continue;
+    }
+    customTypes.push({
+      id: item.id,
+      label: cleanLabel,
+      category: item.category === "cb" ? "cb" : "device",
+      isBuiltIn: false
+    });
+  }
+
+  return [...migratedBuiltIns, ...customTypes];
+}
+
+function migrateStoredCustomFields(
+  raw: readonly LotoCustomFieldDef[] | undefined
+): LotoCustomFieldDef[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const out: LotoCustomFieldDef[] = [];
+  for (const f of raw) {
+    if (!f?.id || !f?.label) continue;
+    const cleanLabel = f.label.trim().toUpperCase().slice(0, 28);
+    if (!cleanLabel || LEGACY_DEFAULT_CUSTOM_FIELD_LABELS.has(cleanLabel)) {
+      continue;
+    }
+    out.push({
+      id: f.id,
+      label: cleanLabel,
+      placeholder: (f.placeholder ?? cleanLabel).trim().toUpperCase().slice(0, 40),
+      appliesToTypes: Array.isArray(f.appliesToTypes) ? f.appliesToTypes : []
+    });
+  }
+  return out;
+}
+
+function migrateStoredDoors(
+  raw: readonly DoorCardDefinition[] | undefined
+): DoorCardDefinition[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const out: DoorCardDefinition[] = [];
+  for (const d of raw) {
+    if (!d?.id || !d?.label) continue;
+    if (d.isBuiltIn || LEGACY_BUILTIN_DOOR_IDS.has(d.id)) {
+      continue;
+    }
+    const cleanLabel = d.label.trim().toUpperCase().slice(0, 36);
+    if (!cleanLabel) continue;
+    out.push({
+      id: d.id,
+      label: cleanLabel,
+      allFleets: Boolean(d.allFleets),
+      fleets: Array.isArray(d.fleets) ? sortFleetCodes(d.fleets) : [],
+      isBuiltIn: false
+    });
+  }
+  return out;
 }
 
 function createDefaultLotoConfig(): LotoConfigRecord {
@@ -97,16 +178,29 @@ export async function initLotoConfigStore(): Promise<LotoConfigRecord> {
     "singleton"
   );
   if (stored) {
+    const migratedTypes = migrateStoredLotoTypes(stored.lotoTypes);
+    const migratedFields = migrateStoredCustomFields(stored.customFields);
+    const migratedDoors = migrateStoredDoors(stored.doorDefinitions);
+    const cbFmt = sanitizeCbDisplayFormat(stored.cbDisplayFormat);
+
+    const needsMigrationSave =
+      stored.cbDisplayFormat !== cbFmt ||
+      JSON.stringify(stored.lotoTypes ?? []) !== JSON.stringify(migratedTypes) ||
+      JSON.stringify(stored.customFields ?? []) !== JSON.stringify(migratedFields) ||
+      JSON.stringify(stored.doorDefinitions ?? []) !== JSON.stringify(migratedDoors);
+
     cachedConfig = {
       id: "singleton",
-      cbDisplayFormat: sanitizeCbDisplayFormat(stored.cbDisplayFormat),
-      lotoTypes: normalizeStoredLotoTypes(stored.lotoTypes),
-      customFields: Array.isArray(stored.customFields) ? stored.customFields : [],
-      doorDefinitions: Array.isArray(stored.doorDefinitions)
-        ? stored.doorDefinitions
-        : [...DEFAULT_DOOR_DEFINITIONS],
+      cbDisplayFormat: cbFmt,
+      lotoTypes: migratedTypes,
+      customFields: migratedFields,
+      doorDefinitions: migratedDoors,
       updatedAt: stored.updatedAt || Date.now()
     };
+
+    if (needsMigrationSave) {
+      await idbPut(IDB_STORES.LOTO_CONFIG, cachedConfig);
+    }
   } else {
     cachedConfig = createDefaultLotoConfig();
     await idbPut(IDB_STORES.LOTO_CONFIG, cachedConfig);
@@ -123,7 +217,7 @@ async function persistConfig(next: LotoConfigRecord): Promise<LotoConfigRecord> 
 
 export function getLotoTypeById(typeId: string): LotoActionTypeDef {
   const found = cachedConfig.lotoTypes.find((t) => t.id === typeId);
-  return found ?? DEFAULT_LOTO_TYPES[0]!;
+  return found ?? BUILT_IN_TYPE_BY_ID.get(typeId) ?? DEFAULT_LOTO_TYPES[0]!;
 }
 
 export function getCustomFieldsForLotoType(typeId: string): LotoCustomFieldDef[] {
@@ -255,13 +349,6 @@ export async function resetLotoItemsConfigToDefault(): Promise<LotoConfigRecord>
   });
 }
 
-export async function resetDoorDefinitionsToDefault(): Promise<LotoConfigRecord> {
-  return persistConfig({
-    ...cachedConfig,
-    doorDefinitions: [...DEFAULT_DOOR_DEFINITIONS]
-  });
-}
-
 export async function resetAllLotoConfigToDefault(): Promise<LotoConfigRecord> {
   return persistConfig(createDefaultLotoConfig());
 }
@@ -269,24 +356,18 @@ export async function resetAllLotoConfigToDefault(): Promise<LotoConfigRecord> {
 export async function mergeImportedLotoConfig(
   incoming: Partial<LotoConfigRecord>
 ): Promise<LotoConfigRecord> {
-  const mergedTypes = [...cachedConfig.lotoTypes];
-  for (const t of incoming.lotoTypes ?? []) {
-    if (!t?.id || !t?.label) continue;
-    const cleanLabel = t.id === "cb" ? "C/B" : t.label.trim().toUpperCase().slice(0, 36);
-    if (!mergedTypes.some((m) => m.id === t.id || m.label === cleanLabel)) {
-      mergedTypes.push({
-        id: t.id,
-        label: cleanLabel,
-        category: t.category === "cb" ? "cb" : "device",
-        isBuiltIn: Boolean(t.isBuiltIn)
-      });
-    }
-  }
+  const mergedTypes = migrateStoredLotoTypes([
+    ...cachedConfig.lotoTypes,
+    ...(incoming.lotoTypes ?? [])
+  ]);
 
   const mergedFields = [...cachedConfig.customFields];
   for (const f of incoming.customFields ?? []) {
     if (!f?.id || !f?.label) continue;
     const cleanLabel = f.label.trim().toUpperCase().slice(0, 28);
+    if (!cleanLabel || LEGACY_DEFAULT_CUSTOM_FIELD_LABELS.has(cleanLabel)) {
+      continue;
+    }
     if (!mergedFields.some((m) => m.id === f.id || m.label === cleanLabel)) {
       mergedFields.push({
         id: f.id,
@@ -300,6 +381,7 @@ export async function mergeImportedLotoConfig(
   const mergedDoors = [...cachedConfig.doorDefinitions];
   for (const d of incoming.doorDefinitions ?? []) {
     if (!d?.id || !d?.label) continue;
+    if (d.isBuiltIn || LEGACY_BUILTIN_DOOR_IDS.has(d.id)) continue;
     const cleanLabel = d.label.trim().toUpperCase().slice(0, 36);
     const exists = mergedDoors.some(
       (m) =>
@@ -312,7 +394,7 @@ export async function mergeImportedLotoConfig(
         label: cleanLabel,
         allFleets: Boolean(d.allFleets),
         fleets: Array.isArray(d.fleets) ? sortFleetCodes(d.fleets) : [],
-        isBuiltIn: Boolean(d.isBuiltIn)
+        isBuiltIn: false
       });
     }
   }

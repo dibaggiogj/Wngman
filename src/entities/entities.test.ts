@@ -76,7 +76,7 @@ import {
   saveTaskTemplate
 } from "@entities/tasks/store";
 import { IDB_STORES } from "@shared/config/constants";
-import { idbClear } from "@shared/storage/idb";
+import { idbClear, idbPut } from "@shared/storage/idb";
 import { resetOpfsClientForTests } from "@shared/storage/opfs";
 
 describe("Milestone 3 entity stores: offline domain & safety rules", () => {
@@ -214,25 +214,27 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     expect(reopened.aircraft?.etops).toBe(true);
   });
 
-  it("enforces coupled FAN vs FAN/CORE cowl rules, 737 E/E doors, Task undo, and closeout blocks", async () => {
-    await addCustomDoorDefinition({
+  it("enforces coupled FAN vs FAN/CORE cowl rules, custom fleet doors, Task undo, and closeout blocks", async () => {
+    // Default doorDefinitions starts empty [] (zero built-in 737 E/E doors)
+    expect(getLotoConfig().doorDefinitions).toEqual([]);
+
+    const apuDoor = await addCustomDoorDefinition({
       label: "APU COWL DOOR",
       allFleets: false,
       fleets: ["737-800"]
     });
+    expect(apuDoor).not.toBeNull();
 
     const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
     const acId = opened.aircraft!.id;
 
-    // 737-800 must include 4 engine cowl cards + 2 built-in E/E doors + 1 custom 737-800 door = 7 cards
+    // 737-800 must include 4 engine cowl cards + 1 custom 737-800 door = 5 cards
     const initialCards = getResolvedAircraftCowlCards(getAircraftById(acId)!);
     expect(initialCards.map((c) => c.card.title)).toEqual([
       "FAN COWLS",
       "FAN COWLS",
       "FAN / CORE COWLS",
       "FAN / CORE COWLS",
-      "FWD E/E DOOR",
-      "MAIN E/E DOOR",
       "APU COWL DOOR"
     ]);
     expect(initialCards.map((c) => c.card.groupLabel)).toEqual([
@@ -240,8 +242,6 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       "#2 ENG",
       "#1 ENG",
       "#2 ENG",
-      "",
-      "",
       ""
     ]);
 
@@ -260,9 +260,9 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     const blockedClose = await closeOutAircraftTab(acId);
     expect(blockedClose.ok).toBe(false);
 
-    // Accidental tap on FWD E/E DOOR reset via X removes it from closeout openedHistory
-    await tapAircraftCowlDoorCard(acId, "door_737_fwd_ee");
-    await resetAircraftCowlDoorCard(acId, "door_737_fwd_ee");
+    // Accidental tap on custom APU COWL DOOR reset via X removes it from closeout openedHistory
+    await tapAircraftCowlDoorCard(acId, apuDoor!.id);
+    await resetAircraftCowlDoorCard(acId, apuDoor!.id);
 
     // Latch all open cowls -> turns GREEN LATCHED and unlocks closeout with warning text
     await verifyAllAircraftCowlsDoors(acId);
@@ -284,7 +284,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       lotoSteps: [
         { id: "s1", type: "cb", location: "P6-2", description: "GEN 1 CTRL", custom: {} }
       ],
-      cowlSteps: [{ id: "c1", cardId: "door_737_main_ee", label: "MAIN E/E DOOR" }],
+      cowlSteps: [{ id: "c1", cardId: apuDoor!.id, label: "APU COWL DOOR" }],
       noteSteps: [{ id: "n1", text: "INSPECT IDG FILTER\nCHECK FOR METAL" }]
     });
     expect(task).not.toBeNull();
@@ -559,5 +559,53 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     expect(getHomeWorkspace().notes).toHaveLength(1);
     expect(getHomeWorkspace().photos).toHaveLength(1);
     expect(await readHomePhotoBlob(notePhoto2.id)).not.toBeNull();
+  });
+
+  it("migrates legacy staging LOTO configs to 5 clean built-in types and empty defaults while preserving user custom items", async () => {
+    expect(getLotoConfig().lotoTypes.map((t) => [t.id, t.label])).toEqual([
+      ["cb", "C/B"],
+      ["pin", "PIN"],
+      ["switch", "SWITCH"],
+      ["valve", "VALVE"],
+      ["collar", "TAG"]
+    ]);
+    expect(getLotoConfig().customFields).toEqual([]);
+    expect(getLotoConfig().doorDefinitions).toEqual([]);
+
+    // Seed a legacy pre-Q7.3 record in IndexedDB
+    await idbPut(IDB_STORES.LOTO_CONFIG, {
+      id: "singleton",
+      cbDisplayFormat: "oem",
+      lotoTypes: [
+        { id: "cb", label: "C/B", category: "cb", isBuiltIn: true },
+        { id: "pin", label: "SAFETY / LOCK PIN", category: "device", isBuiltIn: true },
+        { id: "switch", label: "SWITCH / VALVE", category: "device", isBuiltIn: true },
+        { id: "collar", label: "COLLAR / TAG / COVER", category: "device", isBuiltIn: true },
+        { id: "ltype_custom_1", label: "HYD CLAMP", category: "device", isBuiltIn: false }
+      ],
+      customFields: [
+        { id: "f_legacy_1", label: "GRID / ROW-COL", placeholder: "GRID / ROW-COL", appliesToTypes: [] },
+        { id: "f_legacy_2", label: "TAG / LOCK #", placeholder: "TAG / LOCK #", appliesToTypes: [] },
+        { id: "f_user_1", label: "SERIAL #", placeholder: "SERIAL #", appliesToTypes: [] }
+      ],
+      doorDefinitions: [
+        { id: "door_737_fwd_ee", label: "FWD E/E DOOR", allFleets: false, fleets: ["737-800"], isBuiltIn: true },
+        { id: "door_737_main_ee", label: "MAIN E/E DOOR", allFleets: false, fleets: ["737-800"], isBuiltIn: true },
+        { id: "door_user_radome", label: "RADOME", allFleets: false, fleets: ["737-800"], isBuiltIn: false }
+      ],
+      updatedAt: 1_700_000_000_000
+    });
+
+    const migrated = await initLotoConfigStore();
+    expect(migrated.lotoTypes.map((t) => [t.id, t.label, Boolean(t.isBuiltIn)])).toEqual([
+      ["cb", "C/B", true],
+      ["pin", "PIN", true],
+      ["switch", "SWITCH", true],
+      ["valve", "VALVE", true],
+      ["collar", "TAG", true],
+      ["ltype_custom_1", "HYD CLAMP", false]
+    ]);
+    expect(migrated.customFields.map((f) => f.label)).toEqual(["SERIAL #"]);
+    expect(migrated.doorDefinitions.map((d) => d.label)).toEqual(["RADOME"]);
   });
 });

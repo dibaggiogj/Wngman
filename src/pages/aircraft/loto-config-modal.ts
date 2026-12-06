@@ -8,7 +8,6 @@ import {
   removeLotoCustomField,
   removeLotoType,
   resetAllLotoConfigToDefault,
-  resetDoorDefinitionsToDefault,
   resetLotoItemsConfigToDefault,
   setCbDisplayFormat,
   type LotoCategory
@@ -18,7 +17,11 @@ import {
   openQrScannerModal,
   shareLotoConfigViaQrOrFile
 } from "@features/qr-sync/qr-modals";
-import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
+import {
+  groupActiveFleetsByManufacturer,
+  renderMultiFleetManufacturerSelector
+} from "@pages/shared/fleet-manufacturer-tabs";
+import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
 import {
   openConfirmModal,
   openCustomModal,
@@ -38,10 +41,20 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
   let activeTab: LotoConfigTab = initialTab;
   let doorAllFleets = false;
   const selectedDoorFleets = new Set<string>();
+  const expandedDoorOems = new Set<string>();
 
   const activeAc = getActiveAircraft();
   if (activeAc?.fleet) {
     selectedDoorFleets.add(activeAc.fleet);
+    const mfr = getFleetManufacturerId(activeAc.fleet);
+    if (mfr) expandedDoorOems.add(mfr);
+  } else {
+    const initialGroups = groupActiveFleetsByManufacturer(
+      getProfile().myFleets.fleets
+    );
+    if (initialGroups.length === 1 && initialGroups[0]) {
+      expandedDoorOems.add(initialGroups[0].id);
+    }
   }
 
   openCustomModal({
@@ -232,29 +245,11 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         addTypeGrid.append(typeInput, catSelect, addTypeBtn);
         typesCard.appendChild(addTypeGrid);
 
-        // Optional Custom Fields (e.g., GRID / ROW-COL, TAG / LOCK # — zero AMM fields)
         const fieldsCard = document.createElement("div");
         fieldsCard.className = "card";
         const fieldsHead = document.createElement("h3");
         fieldsHead.textContent = "OPTIONAL CUSTOM LOTO FIELDS";
         fieldsCard.appendChild(fieldsHead);
-
-        const presetRow = document.createElement("div");
-        presetRow.className = "fleet-pill-row";
-        for (const preset of ["GRID / ROW-COL", "TAG / LOCK #"]) {
-          if (cfg.customFields.some((f) => f.label === preset)) continue;
-          const chip = document.createElement("button");
-          chip.type = "button";
-          chip.className = "btn-secondary btn-xs";
-          chip.textContent = `+ ${preset}`;
-          chip.addEventListener("click", () => {
-            void addLotoCustomField({ label: preset }).then(renderContent);
-          });
-          presetRow.appendChild(chip);
-        }
-        if (presetRow.childElementCount > 0) {
-          fieldsCard.appendChild(presetRow);
-        }
 
         if (cfg.customFields.length > 0) {
           const fStack = document.createElement("div");
@@ -282,7 +277,8 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         addFieldRow.className = "notepad-input-row loto-field-add-row";
         const fieldInput = document.createElement("input");
         fieldInput.type = "text";
-        fieldInput.placeholder = "CUSTOM FIELD NAME (E.G., COLLAR #)...";
+        fieldInput.id = "inp-loto-custom-field";
+        fieldInput.placeholder = "FIELD NAME";
         fieldInput.maxLength = 28;
         const addFieldBtn = document.createElement("button");
         addFieldBtn.type = "button";
@@ -322,7 +318,6 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
       const renderDoorsTab = (): void => {
         const cfg = getLotoConfig();
-        const prof = getProfile();
 
         const listCard = document.createElement("div");
         listCard.className = "card";
@@ -376,66 +371,31 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
         const labelInput = document.createElement("input");
         labelInput.type = "text";
+        labelInput.id = "inp-loto-door-label";
         labelInput.placeholder = "DOOR / PANEL NAME (E.G., APU COWL DOOR, RADOME)...";
         labelInput.maxLength = 36;
 
-        const fleetChipsRow = document.createElement("div");
-        fleetChipsRow.className = "fleet-pill-row";
+        const fleetSelectorHost = document.createElement("div");
+        fleetSelectorHost.style.display = "flex";
+        fleetSelectorHost.style.flexDirection = "column";
+        fleetSelectorHost.style.gap = "8px";
 
-        const allChip = document.createElement("button");
-        allChip.type = "button";
-        allChip.className = doorAllFleets
-          ? "fleet-toggle-chip active"
-          : "fleet-toggle-chip";
-        allChip.textContent = "ALL FLEETS";
-        allChip.addEventListener("click", () => {
-          doorAllFleets = !doorAllFleets;
-          renderContent();
-        });
-        fleetChipsRow.appendChild(allChip);
-
-        const candidateFleets = sortFleetCodes([
-          ...prof.myFleets.fleets,
-          ...(activeAc?.fleet ? [activeAc.fleet] : []),
-          ...selectedDoorFleets
-        ]);
-
-        for (const fl of candidateFleets) {
-          const chip = document.createElement("button");
-          chip.type = "button";
-          const isLit = !doorAllFleets && selectedDoorFleets.has(fl);
-          chip.className = isLit
-            ? "fleet-toggle-chip active"
-            : "fleet-toggle-chip";
-          chip.textContent = fl;
-          chip.disabled = doorAllFleets;
-          chip.addEventListener("click", () => {
-            if (selectedDoorFleets.has(fl)) selectedDoorFleets.delete(fl);
-            else selectedDoorFleets.add(fl);
-            renderContent();
+        const renderDoorFleetsUi = (): void => {
+          renderMultiFleetManufacturerSelector({
+            container: fleetSelectorHost,
+            allLabel: "ALL FLEETS",
+            isAllSelected: doorAllFleets,
+            selectedFleets: selectedDoorFleets,
+            expandedOems: expandedDoorOems,
+            extraFleets: activeAc?.fleet ? [activeAc.fleet] : [],
+            onSetAllSelected: (nextAll) => {
+              doorAllFleets = nextAll;
+              renderDoorFleetsUi();
+            },
+            onRefresh: renderDoorFleetsUi
           });
-          fleetChipsRow.appendChild(chip);
-        }
-
-        const otherSelect = document.createElement("select");
-        otherSelect.disabled = doorAllFleets;
-        const placeholderOpt = document.createElement("option");
-        placeholderOpt.value = "";
-        placeholderOpt.textContent = "+ ADD ANOTHER FLEET TO CARD...";
-        otherSelect.appendChild(placeholderOpt);
-        for (const fl of ALL_KNOWN_FLEETS) {
-          if (candidateFleets.includes(fl)) continue;
-          const opt = document.createElement("option");
-          opt.value = fl;
-          opt.textContent = fl;
-          otherSelect.appendChild(opt);
-        }
-        otherSelect.addEventListener("change", () => {
-          if (otherSelect.value) {
-            selectedDoorFleets.add(otherSelect.value);
-            renderContent();
-          }
-        });
+        };
+        renderDoorFleetsUi();
 
         const addDoorBtn = document.createElement("button");
         addDoorBtn.type = "button";
@@ -468,32 +428,11 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         addDoorCard.append(
           addHead,
           labelInput,
-          fleetChipsRow,
-          otherSelect,
+          fleetSelectorHost,
           addDoorBtn
         );
 
-        const resetDoorsBtn = document.createElement("button");
-        resetDoorsBtn.type = "button";
-        resetDoorsBtn.className = "btn-danger";
-        resetDoorsBtn.textContent = "RESET DOORS TO 737 E/E DEFAULTS";
-        resetDoorsBtn.addEventListener("click", () => {
-          void (async () => {
-            const ok = await openConfirmModal({
-              message: "RESTORE DEFAULT 737 FWD & MAIN E/E DOORS AND REMOVE CUSTOM CARDS?",
-              confirmLabel: "RESET",
-              cancelLabel: "CANCEL",
-              tone: "danger"
-            });
-            if (!ok) return;
-            await resetDoorDefinitionsToDefault();
-            syncActiveTailCustomDoors();
-            showToast("DOOR CARDS RESET TO DEFAULTS", "info");
-            renderContent();
-          })();
-        });
-
-        contentWrap.append(listCard, addDoorCard, resetDoorsBtn);
+        contentWrap.append(listCard, addDoorCard);
       };
 
       const renderContent = (): void => {
