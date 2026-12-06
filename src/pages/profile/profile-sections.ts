@@ -27,6 +27,7 @@ import {
   GA_OEM_GROUPS,
   type OemFleetGroup
 } from "@shared/config/fleets";
+import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 function createCameraSvgIcon(): SVGSVGElement {
@@ -208,7 +209,23 @@ export function createMyFleetsCard(): {
     accHost.innerHTML = "";
     if (mf.commercialEnabled) {
       for (const grp of COMMERCIAL_OEM_GROUPS) {
-        accHost.appendChild(renderGroupAccordion(grp, selectedSet));
+        if (grp.id === "OTHER_COMMERCIAL") {
+          const isOtherActive = selectedSet.has("OTHER COMMERCIAL");
+          const otherBtn = document.createElement("button");
+          otherBtn.type = "button";
+          otherBtn.id = "btn-oem-other-commercial";
+          otherBtn.className = isOtherActive
+            ? "oem-direct-toggle-btn active"
+            : "oem-direct-toggle-btn";
+          otherBtn.setAttribute("aria-pressed", isOtherActive ? "true" : "false");
+          otherBtn.textContent = "OTHER COMMERCIAL";
+          otherBtn.addEventListener("click", () =>
+            toggleFleetCode("OTHER COMMERCIAL")
+          );
+          accHost.appendChild(otherBtn);
+        } else {
+          accHost.appendChild(renderGroupAccordion(grp, selectedSet));
+        }
       }
     }
     if (mf.gaEnabled) {
@@ -222,13 +239,18 @@ export function createMyFleetsCard(): {
     carrierHeadLeft.textContent = formatCarrierSummaryLabel(activeCarriers);
     carrierHeadLeft.style.color = activeCarriers.length > 0 ? "var(--accent)" : "";
     carrierHeadRight.textContent = carrierDropdownOpen ? "▴" : "▾";
-    carrierBody.className = carrierDropdownOpen ? "oem-acc-body" : "oem-acc-body hidden";
+    carrierBody.className = carrierDropdownOpen
+      ? "oem-acc-body carrier-filter-body"
+      : "oem-acc-body carrier-filter-body hidden";
     carrierBody.innerHTML = "";
 
     const allCarriersChip = document.createElement("button");
     allCarriersChip.type = "button";
+    allCarriersChip.id = "btn-carrier-all";
     allCarriersChip.className =
-      activeCarriers.length === 0 ? "fleet-toggle-chip active" : "fleet-toggle-chip";
+      activeCarriers.length === 0
+        ? "fleet-toggle-chip carrier-all-row-chip active"
+        : "fleet-toggle-chip carrier-all-row-chip";
     allCarriersChip.textContent = "ALL CARRIERS";
     allCarriersChip.addEventListener("click", () => {
       void updateProfile({ carrierFilter: [] });
@@ -274,6 +296,15 @@ export function createRunTaxiSection(): {
   dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
   dateInput.autocomplete = "off";
 
+  const inlineStatusEl = document.createElement("span");
+  inlineStatusEl.className = "run-taxi-inline-status hidden";
+  inlineStatusEl.id = "run-taxi-inline-status";
+  inlineStatusEl.setAttribute("role", "status");
+  const flagIcon = createUiIcon("flag", { filled: true });
+  const statusTextSpan = document.createElement("span");
+  statusTextSpan.className = "run-taxi-status-text";
+  inlineStatusEl.append(flagIcon, statusTextSpan);
+
   const camBtn = document.createElement("button");
   camBtn.type = "button";
   camBtn.className = "btn-notepad-cam";
@@ -281,15 +312,12 @@ export function createRunTaxiSection(): {
   camBtn.setAttribute("aria-label", "SCAN RUN / TAXI CARD");
   camBtn.appendChild(createCameraSvgIcon());
 
-  inputRow.append(dateInput, camBtn);
-
-  const badgeEl = document.createElement("div");
-  badgeEl.className = "run-taxi-badge hidden";
+  inputRow.append(dateInput, inlineStatusEl, camBtn);
 
   const thumbsRow = document.createElement("div");
   thumbsRow.className = "wallet-thumbs-row";
 
-  wrapEl.append(lbl, inputRow, badgeEl, thumbsRow);
+  wrapEl.append(lbl, inputRow, thumbsRow);
 
   const switchToDatePickerMode = (): void => {
     if (dateInput.type !== "date") {
@@ -410,11 +438,22 @@ export function createRunTaxiSection(): {
 
     const st = computeRunTaxiStatus(prof.runTaxiExp);
     if (st.state === "none") {
-      badgeEl.className = "run-taxi-badge hidden";
-      badgeEl.textContent = "";
+      inlineStatusEl.className = "run-taxi-inline-status hidden";
+      statusTextSpan.textContent = "";
+      inlineStatusEl.removeAttribute("aria-label");
+      inlineStatusEl.removeAttribute("title");
     } else {
-      badgeEl.className = `run-taxi-badge ${st.state}`;
-      badgeEl.textContent = st.label;
+      const statusWord =
+        st.state === "valid"
+          ? "CURRENT"
+          : st.state === "expiring"
+            ? "EXPIRING"
+            : "EXPIRED";
+      const accessibleLabel = `RUN / TAXI STATUS: ${statusWord}`;
+      inlineStatusEl.className = `run-taxi-inline-status ${st.state}`;
+      statusTextSpan.textContent = statusWord;
+      inlineStatusEl.setAttribute("aria-label", accessibleLabel);
+      inlineStatusEl.title = `${accessibleLabel} (${prof.runTaxiExp})`;
     }
 
     revokeThumbUrls();

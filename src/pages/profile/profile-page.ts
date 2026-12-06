@@ -35,7 +35,7 @@ import {
 } from "@shared/config/constants";
 import { copyDiagnosticsToClipboard } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import { normalizeStation3 } from "@shared/lib/format";
+import { detectDevicePlatform, normalizeStation3 } from "@shared/lib/format";
 import {
   openConfirmModal,
   openCustomModal,
@@ -45,11 +45,17 @@ import {
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  // 1. Mandatory 4-Item Unlock Gate Banner
+  // 1. Mandatory 4-Item Unlock Gate Banner (2-line dash-free on mobile portrait when unlocked)
   const gateBanner = document.createElement("div");
   gateBanner.className = "profile-gate-banner";
-  const gateCopySpan = document.createElement("span");
-  gateBanner.appendChild(gateCopySpan);
+  const gateLine1 = document.createElement("span");
+  gateLine1.className = "profile-gate-line1";
+  const gateSep = document.createElement("span");
+  gateSep.className = "profile-gate-sep hidden";
+  gateSep.textContent = " — ";
+  const gateLine2 = document.createElement("span");
+  gateLine2.className = "profile-gate-line2 hidden";
+  gateBanner.append(gateLine1, gateSep, gateLine2);
 
   // 2. Mechanic Identity & Station Card (Collapsible + 1.5s Padlock)
   const idShell = createCollapsibleProfileCard({
@@ -135,6 +141,7 @@ export function mountProfilePage(container: HTMLElement): void {
   const installBtn = document.createElement("button");
   installBtn.type = "button";
   installBtn.className = "btn-primary";
+  installBtn.id = "btn-prof-install-app";
   installBtn.textContent = "INSTALL FULL SCREEN APP";
   installBtn.addEventListener("click", openInstallAppModal);
 
@@ -399,11 +406,14 @@ export function mountProfilePage(container: HTMLElement): void {
     historySection.syncLockState();
 
     if (unlocked) {
+      gateBanner.className = "profile-gate-banner is-complete";
       gateBanner.style.borderColor = "var(--green)";
       gateBanner.style.backgroundColor = "var(--green-soft)";
       gateBanner.style.color = "var(--green)";
-      gateCopySpan.textContent =
-        "✓ PROFILE COMPLETE — ALL WORKSPACE TABS UNLOCKED";
+      gateLine1.textContent = "✓ PROFILE COMPLETE";
+      gateSep.classList.remove("hidden");
+      gateLine2.textContent = "ALL WORKSPACE TABS UNLOCKED";
+      gateLine2.classList.remove("hidden");
     } else {
       const missing: string[] = [];
       if (lastMissing) missing.push("LAST NAME");
@@ -411,11 +421,19 @@ export function mountProfilePage(container: HTMLElement): void {
       if (staMissing) missing.push("STATION");
       if (fleetsMissing) missing.push("MY FLEETS");
 
+      gateBanner.className = "profile-gate-banner";
       gateBanner.style.borderColor = "var(--accent)";
       gateBanner.style.backgroundColor = "var(--accent-soft)";
       gateBanner.style.color = "var(--accent)";
-      gateCopySpan.textContent = `COMPLETE REQUIRED SETUP TO UNLOCK APP: ${missing.join(" • ")}`;
+      gateLine1.textContent = `COMPLETE REQUIRED SETUP TO UNLOCK APP: ${missing.join(" • ")}`;
+      gateSep.classList.add("hidden");
+      gateLine2.textContent = "";
+      gateLine2.classList.add("hidden");
     }
+
+    const standalone = detectDevicePlatform().isStandalone;
+    installBtn.classList.toggle("hidden", standalone);
+    modePair.classList.toggle("single-col", standalone);
 
     if (document.activeElement !== lastInput) lastInput.value = prof.lastName;
     if (document.activeElement !== initInput) initInput.value = prof.firstInitial;
@@ -436,6 +454,7 @@ export function mountProfilePage(container: HTMLElement): void {
   };
 
   onAppEvent("profile_changed", refreshProfileUi);
+  onAppEvent("pwa_install_available", refreshProfileUi);
   onAppEvent("admin_session_changed", refreshProfileUi);
   onAppEvent("aircraft_changed", ({ reason }) => {
     if (reason === "closed_out" || reason === "remote_closeout" || reason === "imported") {
