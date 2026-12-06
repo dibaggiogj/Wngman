@@ -8,6 +8,34 @@ import {
   type FleetCategory
 } from "@shared/config/fleets";
 
+export type LibrarySortMode = "ata" | "az";
+
+export function formatSortToggleLabel(mode: LibrarySortMode): string {
+  return mode === "ata" ? "SORT: ATA" : "SORT: A-Z";
+}
+
+export function toggleLibrarySortMode(mode: LibrarySortMode): LibrarySortMode {
+  return mode === "ata" ? "az" : "ata";
+}
+
+export function createSortModeToggleButton(
+  getMode: () => LibrarySortMode,
+  onToggle: (nextMode: LibrarySortMode) => void
+): { readonly buttonEl: HTMLButtonElement; readonly syncLabel: () => void } {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-sort-amber";
+  const syncLabel = (): void => {
+    btn.textContent = formatSortToggleLabel(getMode());
+  };
+  syncLabel();
+  btn.addEventListener("click", () => {
+    const next = toggleLibrarySortMode(getMode());
+    onToggle(next);
+  });
+  return { buttonEl: btn, syncLabel };
+}
+
 export interface ActiveManufacturerFleetGroup {
   readonly id: string;
   readonly label: string;

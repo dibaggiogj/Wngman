@@ -178,7 +178,7 @@ export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Pr
     });
     if (ok) return;
   }
-  showToast("LARGE TASK TEMPLATE — SHARING AS .JSON FILE", "info");
+  showToast("LARGE TASK — SHARING AS .JSON FILE", "info");
   await shareJsonFallbackFile(task.title, task);
 }
 

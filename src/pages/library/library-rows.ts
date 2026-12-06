@@ -39,7 +39,7 @@ export function openQrHelpModal(): void {
       const msg = document.createElement("div");
       msg.className = "modal-message";
       msg.textContent =
-        "COMPACT PERSONAL TASK TEMPLATES, QUICK REF CARDS, AND LOTO CONFIGS SHARE DIRECTLY DEVICE-TO-DEVICE VIA OFFLINE QR CODE.\n\nLARGER TEMPLATES OR PDF/IMAGE LIBRARIES AUTOMATICALLY USE AIRDROP / QUICK SHARE OR 1-TAP .ZIP ARCHIVES.";
+        "COMPACT PERSONAL TASKS, QUICK REF CARDS, AND LOTO CONFIGS SHARE DIRECTLY DEVICE-TO-DEVICE VIA OFFLINE QR CODE.\n\nLARGER TASKS OR PDF/IMAGE LIBRARIES AUTOMATICALLY USE AIRDROP / QUICK SHARE OR 1-TAP .ZIP ARCHIVES.";
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const okBtn = document.createElement("button");
@@ -170,7 +170,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
 
   const openTaskEditor = (): void => {
     void import("@pages/library/doc-task-modals").then(
-      ({ openTaskTemplateEditorModal }) => openTaskTemplateEditorModal(task)
+      ({ openTaskEditorModal }) => openTaskEditorModal(task)
     );
   };
 
@@ -206,7 +206,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
       });
       if (!ok) return;
       await deleteTaskTemplate(task.id);
-      showToast("TASK TEMPLATE DELETED", "info");
+      showToast("TASK DELETED", "info");
     })();
   });
 

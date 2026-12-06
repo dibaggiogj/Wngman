@@ -20,21 +20,21 @@
 ---
 
 ## 2. Root Config, Build Scripts & CI/CD (`/`, `scripts/`, `.github/`)
-- `.gitignore` — Ignores `node_modules/`, `dist/`, `public/vendor/`, `public/ocr/`, `.wrangler/`, local secret files, and test reports.
-- `package.json` — Permissive local runtime dependencies (`fflate`, `jsqr`, `leaflet`, `pdfjs-dist`, `tesseract.js`, `@tesseract.js-data/eng`, `zod`) and build/check scripts.
+- `.gitignore` — Ignores `node_modules/`, `dist/`, `public/vendor/`, `.wrangler/`, local secret files, and test reports.
+- `package.json` — Permissive local runtime dependencies (`fflate`, `jsqr`, `leaflet`, `pdfjs-dist`, `zod`) and build/check scripts.
 - `tsconfig.json` — Strict ES2022 browser and Web Worker TypeScript configuration with `@app/*`..`@shared/*` aliases.
 - `tsconfig.worker.json` — Isolated strict TypeScript configuration for Cloudflare Worker and SQLite Durable Objects.
 - `tsconfig.node.json` — Strict Node TypeScript configuration for Vite, Vitest, and Playwright E2E specs.
-- `vite.config.ts` — Single-origin ES2022 build config without sourcemaps, local vendor chunk splitting (including lazy `vendor-ocr`), and dev `/api` proxy.
+- `vite.config.ts` — Single-origin ES2022 build config without sourcemaps, local vendor chunk splitting, and dev `/api` proxy.
 - `vitest.config.ts` — JSDOM unit, optical QR round-trip, and negative Worker route test configuration.
 - `playwright.config.ts` — iPad touch viewport (`834×1194`) and offline PWA E2E runner configuration.
 - `eslint.config.mjs` — ESLint 9 flat config enforcing 700-line ceiling, zero `any`/`eval`, and vertical slice import boundaries.
 - `wrangler.toml` — Cloudflare Worker (`wngman-api`) and SQLite Durable Objects config for `staging.wngman.app` and `wngman.app`.
-- `index.html` — Single-origin CSP-clean PWA shell HTML with Left Rail dual clock, 3-letter station badge, Brand Bar, and 14 page mounts (including `#page-board-qr`).
-- `scripts/ci-guards.mjs` — Static CI guard checking banned legacy spellings/CDNs/hostnames, sibling feature imports, and 700-line caps.
-- `scripts/prepare-static-assets.mjs` — Pre-build copier staging `pdf.worker.min.mjs`, `/ocr/*` local WASM + compact `eng.traineddata.gz`, carried-over brand graphics, and `MX WM` placeholder icons.
-- `scripts/build-sw.mjs` — Zero-CDN Workbox manifest Service Worker builder (`dist/sw.js`) excluding `/ocr/*` from cold-boot precache while serving `/ocr/*` via `wngman-ocr-v1` with captive-portal HTML shields and `SKIP_WAITING`.
-- `scripts/check-bundle-budget.mjs` — Gzipped Core JS / Lazy JS / CSS / `vendor-ocr` bundle-size budget, SW precache & `/ocr/` exclusion check, and permissive dependency license verifier.
+- `index.html` — Single-origin CSP-clean PWA shell HTML with Left Rail dual clock, 3-letter station badge, Brand Bar, and 13 page mounts.
+- `scripts/ci-guards.mjs` — Static CI guard checking banned legacy spellings/CDNs/hostnames/CSP relaxations, sibling feature imports, and 700-line caps.
+- `scripts/prepare-static-assets.mjs` — Pre-build copier staging `pdf.worker.min.mjs`, `leaflet.css`, carried-over brand graphics, and `MX WM` placeholder icons.
+- `scripts/build-sw.mjs` — Zero-CDN Workbox manifest Service Worker builder (`dist/sw.js`) with captive-portal HTML shields and `SKIP_WAITING`.
+- `scripts/check-bundle-budget.mjs` — Gzipped Core JS / Lazy JS / CSS bundle-size budget, SW precache verifier, and permissive dependency license check.
 - `scripts/build-faa-registry.mjs` — FAA `ACFTREF.txt` + `MASTER.txt` normalizer producing `commercial-pack.json` (with Part 121/`TRUST` `reg` codes) and 2-char GA shards.
 - `.github/workflows/ci-deploy.yml` — Automated PR/push verification gates and Cloudflare Pages + Worker staging/production deployments.
 - `.github/workflows/faa-registry.yml` — Scheduled Sunday GitHub Action refreshing the FAA Commercial Jet Pack and GA shards on `staging`.
@@ -43,8 +43,7 @@
 
 ## 3. Public Static Assets (`public/`)
 - `public/manifest.webmanifest` — Standalone PWA manifest with `MX Wngman` / `Wngman` titles and `#0b111a` dark theme tokens.
-- `public/_headers` — Cloudflare Pages CSP (`script-src 'self' 'wasm-unsafe-eval'` isolated WASM pilot on `staging`), `Permissions-Policy`, `nosniff`, `DENY`, and `/ocr/*` cache-control rules.
-- `public/ocr/*` — Staged same-origin `tesseract.js` Web Worker, SIMD/LSTM WASM cores, and compact `eng.traineddata.gz` cached on demand into `wngman-ocr-v1`.
+- `public/_headers` — Cloudflare Pages strict CSP (`script-src 'self'`), `Permissions-Policy`, `nosniff`, `DENY`, and asset cache-control rules.
 - `public/logo-dark.jpg` — Winged header brand artwork for graveyard-shift dark mode.
 - `public/logo-light.jpg` — Winged header brand artwork for daylight light mode.
 - `public/b737-divider.png` — Horizontal aircraft silhouette section divider on Home and Aircraft Overview.
@@ -55,71 +54,57 @@
 
 ## 4. Shared Core, Storage & Styles (`src/shared/`)
 - `src/shared/config/constants.ts` — App version, IndexedDB store names, limits, 3-letter/ICAO station & timezone maps, ATA chapters, and What's New entries.
-- `src/shared/config/fleets.ts` — Commercial & GA OEM fleet groups, fleet-to-manufacturer resolvers, FAA/ICAO model normalizer, fleet engine cowl specs, and 737 E/E door defaults.
+- `src/shared/config/fleets.ts` — Commercial & GA OEM fleet groups, fleet-to-manufacturer resolvers, FAA/ICAO model normalizer, fleet engine cowl specs, and empty default door list.
 - `src/shared/config/carriers.ts` — Generic A–Z US Part 121 passenger/cargo/regional carrier catalog and local-only `carrierFilter` sanitizers.
 - `src/shared/lib/format.ts` — Station 3-letter/ICAO converters, tail/nose parser, dual UTC/station 24h clock & byte-size formatters, SHA-256 helper, and OS/PWA detector.
 - `src/shared/lib/diagnostics.ts` — Sanitized non-PII diagnostics ring buffer and `COPY DIAGNOSTICS` report generator.
 - `src/shared/lib/http.ts` — Single-origin HTTP client enforcing 8-second `AbortController` timeouts, captive-portal HTML rejection, and Crew/Admin headers.
-- `src/shared/lib/events.ts` — Typed cross-slice event bus (`navigate`, `profile_changed`, `aircraft_changed`, `weather_changed`, `library_changed`, `ocr_cache_changed`, etc.).
+- `src/shared/lib/events.ts` — Typed cross-slice event bus (`navigate`, `profile_changed`, `aircraft_changed`, `weather_changed`, `library_changed`, etc.).
 - `src/shared/lib/torch.ts` — Reusable `MediaStreamTrack` `torch` capability probe and amber `FLASHLIGHT` toggle button controller.
 - `src/shared/storage/idb.ts` — Typed `wngman_db_v2` IndexedDB engine managing all 11 local object stores.
 - `src/shared/storage/opfs.worker.ts` — Dedicated Web Worker executing OPFS binary reads/writes/deletes under `/wngman/` via Safari sync access handles.
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.
 - `src/shared/ui/toast-modal.ts` — Toast notifier and stackable back-button-aware modals (including flashing red `⚠` cowl/door closeout banners).
+- `src/shared/ui/responsive-placeholder.ts` — Mobile-safe compact input placeholder observer keeping touch inputs readable on narrow viewports.
 - `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, `44×44 px` touch-safe inputs/buttons, modals, and toasts.
 - `src/shared/styles/shell.css` — App shell, Left Rail dual clock/station badge/A/C safety dots, Brand Bar, SW update banner, and What's New styles.
 - `src/shared/styles/workspace.css` — Home nose-match list, Notepad/Photos strip, `100dvh` camera, Overview grid, 1-tap Cowls/Doors, enlarged `C/B`/`LOTO` headings, and OEM task-card `C/B` table styles.
-- `src/shared/styles/library-weather.css` — Library, 3-step Task Builder, canvas PDF/image/QR viewers, and Weather metrics/forecast/NEXRAD radar styles.
+- `src/shared/styles/library-weather.css` — Library, Personal Tasks, single amber `SORT: ATA` ↔ `SORT: A-Z` toggle, canvas PDF/image/QR viewers, and Weather/NEXRAD styles.
 - `src/shared/styles/comms-profile-admin.css` — Crew Lobbies, SFU Comms, CSP-clean OLED Pocket Lock, Profile OEM/wallet scanner, Feedback, and Admin styles.
-- `src/shared/styles/smart-workflows.css` — Home assignment scanner, `#board-qr` Assignment QR Generator, `@media print` QR sheets, Paste-to-LOTO format switcher, and `LOTO FORMATS` tab styles.
-- `src/shared/styles/smart-ocr.css` — Dedicated stylesheet for `100dvh` Smart Camera mode dropdowns, `DOWNLOAD OFFLINE OCR ENGINE` pre-cache bar, and `LEARN NEW FORMAT` tap-to-tag bounding boxes & role pills.
+- `src/shared/styles/smart-workflows.css` — Collapsible `SHIFT BOARD` multi-photo preview window and 3-tier carrier nose filter styles.
 - `src/shared/test/setup.ts` — Vitest browser setup (`fake-indexeddb/auto`, `matchMedia`, and Blob URL stubs).
-- `src/shared/shared.test.ts` — Unit & security tests for normalizers, captive-portal HTTP shields, OPFS path guards, and diagnostics sanitization.
+- `src/shared/shared.test.ts` — Unit & security tests for strict `script-src 'self'` CSP, normalizers, captive-portal HTTP shields, OPFS path guards, and diagnostics sanitization.
 
 ---
 
 ## 5. Domain Entity Stores (`src/entities/`)
 - `src/entities/profile/store.ts` — 4-item Profile unlock gate, optional local `carrierFilter`, UI preferences, Run/Taxi OPFS wallet cards, 15-cap favorite lobbies, and 30-day work history.
 - `src/entities/known-tails/store.ts` — Persistent local `known_tails` ETOPS/fleet memory plus 3-tier carrier-filtered offline FAA Commercial Pack and GA shard search.
-- `src/entities/loto-config/oem-formats.ts` — Carrier-agnostic built-in OEM `C/B` format catalog, `LotoFormatProfile` schema (including `action`/`skip` roles & spatial column bands), and coordinate/OCR line formatters.
-- `src/entities/loto-config/home-formats.ts` — `HomeBoardFormatProfile` schema, sanitizer, and spatial/generic OCR assignment board parser.
-- `src/entities/loto-config/store.ts` — Mechanic-configurable `C/B` & `LOTO` action types, `displayComponentId` toggle, custom fields, custom `LotoFormatProfile`, `HomeBoardFormatProfile`, per-OEM active format map, and Cowl/Door card definitions.
-- `src/entities/home-workspace/store.ts` — Home shift checklist notes and local OPFS photo binaries.
+- `src/entities/loto-config/oem-formats.ts` — Carrier-agnostic built-in OEM `C/B` format catalog (`BOEING`, `AIRBUS`, `EMBRAER`, `CRJ`, `MD`, `ATR`, `GENERIC`) and pure `C/B` panel/grid splitter.
+- `src/entities/loto-config/store.ts` — 5 built-in `LOTO` action types (`C/B`, `PIN`, `SWITCH`, `VALVE`, `TAG`), `cbDisplayFormat` (`oem` vs `generic`) toggle, custom fields, custom doors, and automatic legacy config migration.
+- `src/entities/home-workspace/store.ts` — Home shift checklist notes, `wngman/home-photos/*` photos, and independent multi-photo `SHIFT BOARD` (`wngman/home-board/*` + persisted collapsed/page state).
 - `src/entities/aircraft/model.ts` — Pure Aircraft state transitions, coupled `FAN` vs `FAN / CORE` cowl rules, 3-state button calculators, and crew snapshot merger.
 - `src/entities/aircraft/store-helpers.ts` — Pure Aircraft record builders, flight merger, LOTO item factory, and Task apply/undo state helpers.
 - `src/entities/aircraft/store.ts` — Up to 6 open A/C tabs, `RON`-safe flight refresh, LOTO, Cowls/Doors, Task apply/undo, OPFS tail photos, and closeout gate.
-- `src/entities/tasks/store.ts` — Personal Task Builder template store (`LOTO | COWLS / DOORS | NOTE` steps, ATA sorting, and fleet filtering).
+- `src/entities/tasks/store.ts` — Personal Tasks store (`LOTO | COWLS / DOORS | NOTE` steps, ATA sorting, and fleet filtering).
 - `src/entities/docs/store.ts` — Local OPFS + IndexedDB PDF/image/card Library store with SHA-256 deduplication and fleet-only Quick Ref filtering.
 - `src/entities/weather/store.ts` — IndexedDB station METAR, alerts, coordinates, and 12-hour forecast cache with `°F`/`°C` and `MPH`/`KT` formatters.
-- `src/entities/entities.test.ts` — Domain tests verifying Profile gate, `known_tails` ETOPS survival across closeouts, coupled cowls, Task undo, and Quick Ref rules.
+- `src/entities/entities.test.ts` — Domain tests verifying Profile gate, `known_tails` ETOPS survival, `SHIFT BOARD` OPFS isolation, `cbDisplayFormat` toggle, 5 built-in LOTO types + legacy migration, coupled cowls, Task undo, and Quick Ref rules.
 
 ---
 
 ## 6. Feature Controllers (`src/features/`)
-- `src/features/voice-dictation/dictionary.ts` — Offline aviation MX phonetic/acronym normalizer and Smart LOTO panel/type extractor.
+- `src/features/voice-dictation/dictionary.ts` — Offline aviation MX phonetic/acronym normalizer and Smart LOTO panel/type extractor (`cb`, `pin`, `switch`, `valve`, `collar`).
 - `src/features/voice-dictation/hold-to-dictate.ts` — Hold-to-speak Web Speech controller with Android duplicate-chunk deduplication and iPadOS touch capture.
-- `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `1.586:1` Run/Taxi wallet-card cropper, WebP compression, and `track.stop()`.
-- `src/features/camera-media/photo-viewer.ts` — Local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`) and memory-safe thumbnail strip renderer.
-- `src/features/qr-sync/base45.ts` — Pure-TypeScript RFC 9285 Base45 codec and ISO/IEC 18004 QR Alphanumeric character set helpers.
+- `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `FLASHLIGHT` torch, `1.586:1` Run/Taxi wallet-card cropper, WebP compression, and `track.stop()`.
+- `src/features/camera-media/photo-viewer.ts` — Zoomable (`−` / `100%` / `+` + `FULL SCREEN`) local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`) and memory-safe thumbnail strip renderer.
 - `src/features/qr-sync/qr-encoder.ts` — Pure-TypeScript ISO/IEC 18004 QR Code matrix generator (Versions 1–26, ECC Level L, Alphanumeric & Byte modes) and canvas renderer.
-- `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, `WNGFMT1:` (both `LOTO` and `HOME` learned formats), and `WNGCREW2:`.
-- `src/features/qr-sync/assignment-qr.ts` — Base45+deflate codecs for `WNGASSN1:` (with auto V25 chunking/merge) & `WNGTAIL1:`, TSV/CSV board parser, and mechanic name matcher.
-- `src/features/qr-sync/qr-modals.ts` — Offline QR share modal (`SAVE QR PNG` + JSON AirDrop fallback, including `WNGFMT1:` `LOTO`/`HOME` format sharing) and `1024px` `BarcodeDetector` + bundled `jsQR` + photo scanner.
-- `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGASSN1:`/`WNGTAIL1:`, `WNGFMT1:` `LOTO` & `HOME`, and bundled `jsQR` decoding).
-- `src/features/loto-paste/loto-paste-cb.ts` — OEM & custom `LotoFormatProfile` `C/B` row/header matchers (including learned `SKIP` and `SWITCH / PIN / TAG` columns).
-- `src/features/loto-paste/loto-paste-parser.ts` — Manufacturer-aware offline AMM & task card parser for `C/B` tables, structured grid coordinates, `(C00276)`/`FIN` IDs, pins/switches/tags, and coupled cowls.
-- `src/features/loto-paste/paste-loto-modal.ts` — 3-tap iPadOS-friendly `PASTE LOTO` preview modal with `FORMAT: AUTO (...)` in-modal OCR/text re-parse switcher, `⚙ FORMATS` shortcut, duplicate detection, and amber restore warnings.
-- `src/features/loto-paste/loto-paste.test.ts` — Unit tests for stacked CB panels, wrapped breaker names, `componentId` extraction, `SKIP`/`SWITCH / PIN / TAG` columns, `WARNING` stripping, and coupled cowls.
-- `src/features/smart-ocr/ocr-cache.ts` — Dedicated `wngman-ocr-v1` Cache Storage manager, WASM policy precheck, and 1-tap `DOWNLOAD OFFLINE OCR ENGINE` Wi-Fi pre-cache widget.
-- `src/features/smart-ocr/ocr-preprocess.ts` — Volatile-RAM image decoder, highlight-resilient luminance/contrast normalizer, and zero-retention canvas disposer.
-- `src/features/smart-ocr/ocr-engine.ts` — Lazy same-origin `/ocr/*` `tesseract.js` wrapper (`cacheMethod: "none"`, `workerBlobURL: false`, 10s timeout, and MDM/WASM fallback).
-- `src/features/smart-ocr/format-learner-logic.ts` — Auto-header/mechanic guesser, column band mapper, 2–3 row Live Test Preview builder, and compact `HOME`/`LOTO` blueprint serializer.
-- `src/features/smart-ocr/learn-format-modal.ts` — Lazy `LEARN NEW FORMAT` tap-to-tag overlay modal (`HOME` & `LOTO` scopes, RAM-only sample handling, manufacturer checkboxes, and default-checked active toggle).
-- `src/features/smart-ocr/smart-camera-modal.ts` — `100dvh` Smart Camera viewfinder with top-center mode dropdown, `FLASHLIGHT` torch, `FROM PHOTO / SCREENSHOT`, and `track.stop()` teardown.
-- `src/features/smart-ocr/smart-ocr.test.ts` — Unit & security tests for highlight preprocessing, MDM/WASM block fallback, `HOME`/`LOTO` format learning, and zero-photo-retention assertions.
+- `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:` (including `cbDisplayFormat`), and `WNGCREW2:`.
+- `src/features/qr-sync/qr-modals.ts` — Offline QR share modal (`SAVE QR PNG` + JSON AirDrop fallback) and `1024px` `BarcodeDetector` + bundled `jsQR` + photo scanner.
+- `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, `WNGCREW2:`, and bundled `jsQR` decoding).
 - `src/features/doc-viewer/viewer-modal.ts` — Self-hosted `pdfjs-dist` multi-page `<canvas>` PDF viewer, zoomable image viewer, and Quick Ref card viewer.
-- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import and `.json` Workspace backup/restore (including `known_tails`, custom `LOTO` formats, and `homeBoardFormats`).
-- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of custom `LOTO` and `HOME` board formats.
+- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import and `.json` Workspace backup/restore (including `known_tails` and `lotoConfig`).
+- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat` and custom LOTO/door configs.
 - `src/features/weather-radar/radar-controller.ts` — Interactive Leaflet NEXRAD loop (`RE-CENTER`, `PAUSE`/`PLAY`, `maxNativeZoom: 12`, gesture-paused tile loading).
 - `src/features/crew-comms/sfu-audio-helpers.ts` — Opus SDP hardening, ramp mic capture, TURN fetcher, Wake Lock, and keep-alive audio helpers.
 - `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
@@ -134,36 +119,32 @@
 ---
 
 ## 7. SPA Pages & App Shell (`src/pages/`, `src/app/`)
-- `src/pages/shared/notepad-widget.ts` — Reusable `NOTEPAD / PHOTOS` checklist and untouched `STANDARD` OPFS camera strip card for Home and Aircraft Overview.
-- `src/pages/shared/loto-smart-scan.ts` — Page-layer coordinator connecting `LOTO SMART CAMERA` (`SCAN LOTO`), offline `/ocr/`, `LEARN NEW FORMAT`, and `PASTE LOTO`.
-- `src/pages/home/assignment-confirm-modal.ts` — Multi-Aircraft Confirm Sheet with in-modal OCR format switcher, mechanic auto-matching, nose resolution, 6-tab cap guard, and Crew-Synced note deduplication.
-- `src/pages/home/home-smart-scanner.ts` — Page-layer coordinator connecting `HOME SMART CAMERA` (`AUTO` / `QR ONLY` / learned `HOME` formats / `+ LEARN NEW FORMAT`), live QR merge, and `ASSIGNMENT CONFIRM SHEET`.
-- `src/pages/home/home-page.ts` — Home page tail/3–4 digit 3-tier FAA nose launcher, `HOME SMART CAMERA` `SCAN` trigger, `b737-divider.png`, and shift Notepad/Photos.
+- `src/pages/shared/notepad-widget.ts` — Reusable `NOTEPAD / PHOTOS` checklist and local OPFS camera strip card for Home and Aircraft Overview.
+- `src/pages/shared/fleet-manufacturer-tabs.ts` — Reusable active-`MY FLEETS` collapsible manufacturer accordion selector (with imported-fleet guardrail) and single amber `SORT: ATA` ↔ `SORT: A-Z` toggle.
+- `src/pages/shared/fleet-manufacturer-tabs.test.ts` — Unit tests for active-`MY FLEETS` OEM grouping, imported-fleet guardrails, and `SORT: ATA` ↔ `SORT: A-Z` toggle state.
+- `src/pages/home/shift-board-widget.ts` — Collapsible camera-only multi-photo `SHIFT BOARD` window (`wngman/home-board/*`, `BOARD 1..N` page pills, zoomable `PHOTO VIEWER`, and independent clear).
+- `src/pages/home/home-page.ts` — Home page hosting `SHIFT BOARD`, tail/3–4 digit 3-tier FAA nose launcher, `b737-divider.png`, and separate shift `NOTEPAD / PHOTOS`.
 - `src/pages/aircraft/overview-page.ts` — Aircraft Overview (`ETOPS` toggle, `SET FLEET ▾`, flight grid, 5-button safety grid, Notepad/Photos, and Close Out gate).
-- `src/pages/aircraft/loto-cb-table.ts` — Fleet/OEM-adaptive task-card `C/B` table renderer (`panel_grouped` & `inline_table`, native `NUMBER`/`FIN`/`ID` column gating, instant `✕` delete, and `OPEN`/`VERIFIED` toggle).
-- `src/pages/aircraft/loto-format-editor-modal.ts` — Sub-modals for creating, duplicating, editing, renaming, and previewing custom multi-manufacturer `C/B` display formats.
-- `src/pages/aircraft/home-formats-section.ts` — Compact `HOME BOARD FORMATS` manager card (`+ LEARN HOME FORMAT`, `RENAME`, `WNGFMT1:` `QR SHARE`, and `DELETE`) inside `LOTO FORMATS`.
-- `src/pages/aircraft/loto-formats-tab.ts` — `LOTO CONFIG -> LOTO FORMATS` tab with `DOWNLOAD OFFLINE OCR ENGINE`, `SCAN LOTO`, `+ LEARN NEW FORMAT`, per-manufacturer active formats, custom `LOTO` formats, and `HOME BOARD FORMATS`.
-- `src/pages/aircraft/loto-config-modal.ts` — Mechanic-accessible three-tab `LOTO CONFIG` modal (`LOTO ITEMS`, `COWLS / DOORS`, and `LOTO FORMATS` + `WNGLOTO2:`/`WNGFMT1:` QR sync).
+- `src/pages/aircraft/loto-cb-table.ts` — Fleet/OEM-adaptive task-card `C/B` table renderer (`panel_grouped` & `inline_table`, zero ID column, instant `✕` delete, and `OPEN`/`VERIFIED` toggle).
+- `src/pages/aircraft/loto-config-modal.ts` — Two-tab `LOTO CONFIG` modal (`LOTO ITEMS` with `OEM FORMATS` | `GENERIC FORMAT` toggle + 5 built-in types, and `COWLS / DOORS` with collapsible `MY FLEETS` manufacturer tabs + `WNGLOTO2:` QR sync).
 - `src/pages/aircraft/cowls-page.ts` — Fleet-adaptive 1-tap `COWLS / DOORS` page with coupled engine lockouts, `✕` reset, and Verify All Latched.
-- `src/pages/aircraft/loto-page.ts` — `LOTO STATUS` page with OEM task-card `C/B` display, enlarged `C/B`/`LOTO` sections, 3-tap `PASTE LOTO` (no `SCAN LOTO` clutter), Smart MX voice capture, and Verify All Restored.
-- `src/pages/aircraft/tasks-quickref-pages.ts` — `TASKS` template loader (with `↩ UNDO` snapshot) and strictly fleet-matched `QUICK REF` document browser.
-- `src/pages/library/doc-editor-modal.ts` — Local PDF/Image/Quick Ref Card editor modal and shared fleet/ATA selectors.
-- `src/pages/library/doc-task-modals.ts` — Local PDF/Image/Card editor modal and 3-step (`LOTO | COWLS / DOORS | NOTE`) Personal Task Builder modal with `SCAN LOTO` and `PASTE LOTO`.
-- `src/pages/library/library-rows.ts` — Library Document and Task Builder row builders, ATA grouper, and QR help modal.
-- `src/pages/library/library-page.ts` — `LIBRARY` page with 1-tap `.zip` Export/Import, `ASSIGNMENT QR` launcher, QR scanner/help, Documents ATA tree, and Task Builder manager.
-- `src/pages/board-qr/board-qr-helpers.ts` — Labeled QR PNG exporter, WebKit-safe `ClipboardItem` PNG copier, and CSP-clean `@media print` QR sheet renderer.
-- `src/pages/board-qr/board-qr-page.ts` — Zero-trace RAM-only `ASSIGNMENT QR GENERATOR` (`#board-qr`) supporting `FULL BOARD (LINE RON)` and `PER-TAIL CARDS (HANGAR RON)`.
+- `src/pages/aircraft/loto-page.ts` — `LOTO STATUS` page with OEM/Generic task-card `C/B` display, auto-splitting 2-field manual entry, Smart MX voice capture, and Verify All Restored.
+- `src/pages/aircraft/tasks-quickref-pages.ts` — Personal `TASKS` loader (with `↩ UNDO` snapshot) and strictly fleet-matched `QUICK REF` document browser using single amber `SORT: ATA` ↔ `SORT: A-Z` toggles.
+- `src/pages/library/doc-editor-modal.ts` — Local PDF/Image/Quick Ref Card editor modal (`737NG PANEL BOOK` placeholder, `ADD PDF / IMAGE`, amber camera icon button, and collapsible `MY FLEETS` manufacturer tabs).
+- `src/pages/library/doc-task-modals.ts` — 3-step (`LOTO | COWLS / DOORS | NOTE`) `NEW / EDIT PERSONAL TASK` modal with collapsible `MY FLEETS` manufacturer tabs.
+- `src/pages/library/library-rows.ts` — Library Document and Personal Task row builders, ATA grouper, and QR help modal.
+- `src/pages/library/library-page.ts` — `LIBRARY` page (`DOCUMENTS` | `TASKS` tabs, 1-tap `.zip` Export/Import, QR scanner/help, single amber `SORT: ATA` ↔ `SORT: A-Z` toggles, and collapsible `MY FLEETS` filter tabs).
 - `src/pages/weather/weather-page.ts` — `WEATHER` page with `°F`/`°C` & `MPH`/`KT` toggles, `LAST UPDATED - HH:MM` badge, 12h strip, and NEXRAD radar.
 - `src/pages/comms/lobbies-page.ts` — Station-scoped `CREW LOBBIES` page with Crew QR share/scan, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.
 - `src/pages/comms/comms-page.ts` — `CREW COMMS` room view with SFU voice controls, pointer-captured PTT, Pocket Lock, tap-to-mute roster, and 10h chat.
+- `src/pages/profile/profile-card-lock.ts` — Reusable collapsible Profile card wrapper with 1.5-second hold-to-lock/unlock padlock.
 - `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)`, `RUN / TAXI` wallet scanner, Permissions, and Work History.
-- `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner (`LEAD BOARD → QR TOOL`), identity/station inputs, display/scale controls, `DOWNLOAD OFFLINE OCR ENGINE` pre-cache control, `.json` backup, and 5-tap Admin trigger.
+- `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner, identity/station inputs, display/scale controls, `.json` backup, and 5-tap Admin trigger.
 - `src/pages/feedback/feedback-page.ts` — 3-tab `FEEDBACK & SUPPORT` page (`FEEDBACK` 5-star ratings, `REPORT BUG` severity + sanitized diagnostics, `FEATURE REQUEST`).
 - `src/pages/admin/admin-auth.ts` — Tab-scoped `sessionStorage` Owner Admin token manager and 3FA (`Email` + `Password` + `6-digit TOTP`) unlock modal.
 - `src/pages/admin/admin-tabs.ts` — Owner Admin sub-tabs for Flight API Quota/Settings, Costs & Reimbursement Ledger, and 1-tap Crew QR Rotation.
 - `src/pages/admin/admin-page.ts` — 3FA-gated `OWNER ADMIN PANEL` shell and Feedback Inbox manager.
-- `src/app/router-shell.ts` — SPA router (`#board-qr` pre-unlock bypass), Left Rail dual UTC/station clock & 3-letter station badge, A/C safety/unread dots, and PWA Back-button exit lock.
+- `src/app/router-shell.ts` — SPA router, Left Rail dual UTC/station clock & 3-letter station badge, A/C safety/unread dots, and PWA Back-button exit lock.
 - `src/app/main.ts` — PWA entrypoint bootstrapping offline stores, mounting core pages, lazy-loading secondary routes/modals (precached via Workbox SW), and wiring polite Service Worker updates.
 
 ---
@@ -180,5 +161,4 @@
 - `worker/routes-admin-feedback.ts` — Sanitized `/api/feedback` ingestion and 3FA-gated `/api/admin/*` endpoints.
 - `worker/index.ts` — Cloudflare Worker entrypoint enforcing Origin checks, `64 KB` body caps, `/api/*` routing, cron dispatch, and DO exports.
 - `worker/worker.test.ts` — Vitest negative security (`400`/`401`/`403`/`413`/`429`), 3FA Owner Admin, cross-station spoofing block, and Crew QR rotation tests.
-- `e2e/offline-pwa.spec.ts` — Playwright iPad touch & Airplane Mode E2E suite verifying single-origin CSP, `44×44 px` touch targets, Cowls/Doors closeout gate, and ETOPS recall.
-- `e2e/smart-ocr-pilot.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying zero-CDN `/ocr/` Airplane Mode execution, `wngman-ocr-v1` Wi-Fi pre-cache, `HOME` & `LOTO` Smart Camera modes, `LEARN NEW FORMAT` zero photo retention, and WASM block fallback.
+- `e2e/offline-pwa.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying strict single-origin CSP, `44×44 px` touch targets, `SHIFT BOARD`, `LOTO CONFIG` 2-tab layout + 5 action types, `LIBRARY` (`DOCUMENTS` | `TASKS`, `SORT: ATA` ↔ `SORT: A-Z`, collapsible manufacturer tabs, `ADD LOCAL DOCUMENT`), Cowls/Doors closeout gate, and ETOPS recall.

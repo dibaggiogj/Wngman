@@ -7,10 +7,39 @@ import {
 import { getProfile } from "@entities/profile/store";
 import { pickLocalFile } from "@features/backup-io/backup-io";
 import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
-import { formatByteSize } from "@shared/lib/format";
+import {
+  groupActiveFleetsByManufacturer,
+  renderMultiFleetManufacturerSelector
+} from "@pages/shared/fleet-manufacturer-tabs";
 import { ATA_CHAPTERS, LIMITS } from "@shared/config/constants";
-import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
+import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
+import { formatByteSize } from "@shared/lib/format";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+
+function createCameraSvg(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute(
+    "d",
+    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
+  );
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "12");
+  circle.setAttribute("cy", "13");
+  circle.setAttribute("r", "3.5");
+  svg.append(path, circle);
+  return svg;
+}
 
 export function buildAtaSelect(initialAta: string): HTMLSelectElement {
   const select = document.createElement("select");
@@ -24,67 +53,23 @@ export function buildAtaSelect(initialAta: string): HTMLSelectElement {
   return select;
 }
 
-export function renderFleetSelectorSection(params: {
-  readonly container: HTMLElement;
-  readonly allLabel: string;
-  readonly isAllSelected: boolean;
-  readonly selectedFleets: Set<string>;
-  readonly onToggleAll: () => void;
-  readonly onRefresh: () => void;
-}): void {
-  const { container, isAllSelected, selectedFleets } = params;
-  container.innerHTML = "";
-
-  const pillRow = document.createElement("div");
-  pillRow.className = "fleet-pill-row";
-
-  const allChip = document.createElement("button");
-  allChip.type = "button";
-  allChip.className = isAllSelected ? "fleet-toggle-chip active" : "fleet-toggle-chip";
-  allChip.textContent = params.allLabel;
-  allChip.addEventListener("click", params.onToggleAll);
-  pillRow.appendChild(allChip);
-
-  const visibleFleets = sortFleetCodes([
-    ...getProfile().myFleets.fleets,
-    ...selectedFleets
-  ]);
-  for (const fl of visibleFleets) {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    const active = !isAllSelected && selectedFleets.has(fl);
-    chip.className = active ? "fleet-toggle-chip active" : "fleet-toggle-chip";
-    chip.disabled = isAllSelected;
-    chip.textContent = fl;
-    chip.addEventListener("click", () => {
-      if (selectedFleets.has(fl)) selectedFleets.delete(fl);
-      else selectedFleets.add(fl);
-      params.onRefresh();
-    });
-    pillRow.appendChild(chip);
+export function computeInitialExpandedOems(
+  selectedFleets: Iterable<string>
+): Set<string> {
+  const expanded = new Set<string>();
+  for (const fl of selectedFleets) {
+    const mfr = getFleetManufacturerId(fl) || "OTHER_COMMERCIAL";
+    expanded.add(mfr);
   }
-
-  const extraSelect = document.createElement("select");
-  extraSelect.disabled = isAllSelected;
-  const promptOpt = document.createElement("option");
-  promptOpt.value = "";
-  promptOpt.textContent = "+ ADD ANOTHER FLEET...";
-  extraSelect.appendChild(promptOpt);
-
-  for (const fl of ALL_KNOWN_FLEETS) {
-    if (visibleFleets.includes(fl)) continue;
-    const opt = document.createElement("option");
-    opt.value = fl;
-    opt.textContent = fl;
-    extraSelect.appendChild(opt);
-  }
-  extraSelect.addEventListener("change", () => {
-    if (extraSelect.value) {
-      selectedFleets.add(extraSelect.value);
-      params.onRefresh();
+  if (expanded.size === 0) {
+    const groups = groupActiveFleetsByManufacturer(
+      getProfile().myFleets.fleets
+    );
+    if (groups.length === 1 && groups[0]) {
+      expanded.add(groups[0].id);
     }
-  });
-  container.append(pillRow, extraSelect);
+  }
+  return expanded;
 }
 
 export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
@@ -102,6 +87,8 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
     if (firstFleet) selectedFleets.add(firstFleet);
     else isGeneral = true;
   }
+
+  const expandedOems = computeInitialExpandedOems(selectedFleets);
 
   openCustomModal({
     title: existing ? "EDIT LOCAL DOCUMENT" : "ADD LOCAL DOCUMENT",
@@ -126,8 +113,9 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       titleLbl.textContent = "DOCUMENT TITLE";
       const titleInput = document.createElement("input");
       titleInput.type = "text";
+      titleInput.id = "inp-doc-title";
       titleInput.maxLength = 80;
-      titleInput.placeholder = "E.G., 737-800 TIRE PRESSURE LIMITS...";
+      titleInput.placeholder = "737NG PANEL BOOK";
       titleInput.value = existing?.title ?? "";
       titleGroup.append(titleLbl, titleInput);
 
@@ -141,7 +129,8 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       const effGroup = document.createElement("div");
       effGroup.className = "field-group";
       const effLbl = document.createElement("label");
-      effLbl.textContent = "FLEET EFFECTIVITY (NOTE: GENERAL DOCS STAY IN LIBRARY ONLY, NOT QUICK REF)";
+      effLbl.textContent =
+        "FLEET EFFECTIVITY (NOTE: GENERAL DOCS STAY IN LIBRARY ONLY, NOT QUICK REF)";
       const effHost = document.createElement("div");
       effHost.style.display = "flex";
       effHost.style.flexDirection = "column";
@@ -156,7 +145,8 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       const cardTextarea = document.createElement("textarea");
       cardTextarea.rows = 6;
       cardTextarea.maxLength = 4_000;
-      cardTextarea.placeholder = "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
+      cardTextarea.placeholder =
+        "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
       cardTextarea.value = existing?.cardBody ?? "";
 
       const fileStatusEl = document.createElement("div");
@@ -174,13 +164,15 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       notesGroup.append(notesLbl, notesInput);
 
       const refreshFleetUi = (): void => {
-        renderFleetSelectorSection({
+        renderMultiFleetManufacturerSelector({
           container: effHost,
           allLabel: "GENERAL (NON-FLEET)",
           isAllSelected: isGeneral,
           selectedFleets,
-          onToggleAll: () => {
-            isGeneral = !isGeneral;
+          expandedOems,
+          extraFleets: existing?.effectivity ?? [],
+          onSetAllSelected: (nextGeneral) => {
+            isGeneral = nextGeneral;
             refreshFleetUi();
           },
           onRefresh: refreshFleetUi
@@ -190,7 +182,7 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       const updateFileStatusText = (): void => {
         fileStatusEl.textContent = pendingFileName
           ? `SELECTED: ${pendingFileName.toUpperCase()} (${formatByteSize(pendingByteSize)}) • STORED ON THIS DEVICE`
-          : "NO FILE SELECTED YET — PICK A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO";
+          : "NO FILE SELECTED YET — ADD A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO";
       };
 
       const refreshModeUi = (): void => {
@@ -204,10 +196,13 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
           const pickBtn = document.createElement("button");
           pickBtn.type = "button";
           pickBtn.className = "btn-secondary";
-          pickBtn.textContent = "PICK PDF / IMAGE";
+          pickBtn.id = "btn-doc-add-file";
+          pickBtn.textContent = "ADD PDF / IMAGE";
           pickBtn.addEventListener("click", () => {
             void (async () => {
-              const file = await pickLocalFile("application/pdf,image/png,image/jpeg,image/webp");
+              const file = await pickLocalFile(
+                "application/pdf,image/png,image/jpeg,image/webp"
+              );
               if (!file) return;
               if (file.size > LIMITS.MAX_DOC_BYTES) {
                 showToast("FILE EXCEEDS 15 MB LOCAL LIMIT", "error");
@@ -218,7 +213,10 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
               pendingMime = file.type || "application/octet-stream";
               pendingByteSize = file.size;
               if (!titleInput.value.trim()) {
-                titleInput.value = file.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 80);
+                titleInput.value = file.name
+                  .replace(/\.[^.]+$/, "")
+                  .toUpperCase()
+                  .slice(0, 80);
               }
               updateFileStatusText();
             })();
@@ -226,8 +224,10 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
 
           const snapBtn = document.createElement("button");
           snapBtn.type = "button";
-          snapBtn.className = "btn-secondary";
-          snapBtn.textContent = "📷 SNAP DIAGRAM PHOTO";
+          snapBtn.className = "btn-notepad-cam";
+          snapBtn.id = "btn-doc-snap-photo";
+          snapBtn.setAttribute("aria-label", "SNAP DIAGRAM PHOTO");
+          snapBtn.appendChild(createCameraSvg());
           snapBtn.addEventListener("click", () => {
             openFullscreenCameraModal({
               onCapture: (photo) => {
@@ -247,7 +247,8 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
           cardLbl.style.fontSize = "0.72rem";
           cardLbl.style.fontWeight = "900";
           cardLbl.className = "muted";
-          cardLbl.textContent = "QUICK REF CARD BODY (COMPACT CARDS SHARE VIA OFFLINE QR)";
+          cardLbl.textContent =
+            "QUICK REF CARD BODY (COMPACT CARDS SHARE VIA OFFLINE QR)";
           dynamicZone.append(cardLbl, cardTextarea);
         }
       };
@@ -292,7 +293,7 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
                 dataToSave = await readDocumentBinary(existing.id);
               }
               if (!dataToSave) {
-                showToast("SELECT A PDF OR IMAGE FILE FIRST", "error");
+                showToast("ADD A PDF OR IMAGE FILE FIRST", "error");
                 return;
               }
               await saveBinaryDocument({
@@ -316,7 +317,15 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       });
 
       actions.append(cancelBtn, saveBtn);
-      bodyEl.append(modeTabs, titleGroup, ataGroup, effGroup, dynamicZone, notesGroup, actions);
+      bodyEl.append(
+        modeTabs,
+        titleGroup,
+        ataGroup,
+        effGroup,
+        dynamicZone,
+        notesGroup,
+        actions
+      );
       refreshFleetUi();
       refreshModeUi();
     }

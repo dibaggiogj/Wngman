@@ -11,12 +11,15 @@ import {
   type TaskTemplateRecord
 } from "@entities/tasks/store";
 import { shareQuickRefCardViaQrOrFile } from "@features/qr-sync/qr-modals";
+import { requestLibraryTab } from "@pages/library/library-page";
+import {
+  createSortModeToggleButton,
+  type LibrarySortMode
+} from "@pages/shared/fleet-manufacturer-tabs";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
 import { showToast } from "@shared/ui/toast-modal";
-
-type SortMode = "ata" | "az";
 
 function groupByAtaOrdered<T extends { readonly ataChapter: string }>(
   items: readonly T[]
@@ -76,7 +79,7 @@ function createTaskCardElement(
 export function mountTasksPage(container: HTMLElement): void {
   container.innerHTML = "";
   let searchQuery = "";
-  let sortMode: SortMode = "ata";
+  let sortMode: LibrarySortMode = "ata";
   const expandedAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "GENERAL"]);
 
   const header = document.createElement("div");
@@ -89,8 +92,11 @@ export function mountTasksPage(container: HTMLElement): void {
   const libBtn = document.createElement("button");
   libBtn.type = "button";
   libBtn.className = "btn-secondary";
-  libBtn.textContent = "TASK BUILDER";
-  libBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "library" }));
+  libBtn.textContent = "LIBRARY";
+  libBtn.addEventListener("click", () => {
+    requestLibraryTab("tasks");
+    emitAppEvent("navigate", { page: "library" });
+  });
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -108,21 +114,18 @@ export function mountTasksPage(container: HTMLElement): void {
 
   const searchInput = document.createElement("input");
   searchInput.type = "text";
-  searchInput.placeholder = "SEARCH PERSONAL TASKS...";
+  searchInput.placeholder = "SEARCH TASKS...";
 
-  const sortWrap = document.createElement("div");
-  sortWrap.className = "docs-sort-toggle";
-  const ataSortBtn = document.createElement("button");
-  ataSortBtn.type = "button";
-  ataSortBtn.className = "btn-secondary active-chip";
-  ataSortBtn.textContent = "ATA TREE";
-  const azSortBtn = document.createElement("button");
-  azSortBtn.type = "button";
-  azSortBtn.className = "btn-secondary";
-  azSortBtn.textContent = "A–Z";
+  const sortToggle = createSortModeToggleButton(
+    () => sortMode,
+    (nextMode) => {
+      sortMode = nextMode;
+      renderTasks();
+    }
+  );
+  sortToggle.buttonEl.id = "btn-ac-tasks-sort";
 
-  sortWrap.append(ataSortBtn, azSortBtn);
-  searchRow.append(searchInput, sortWrap);
+  searchRow.append(searchInput, sortToggle.buttonEl);
   filterCard.appendChild(searchRow);
 
   const listHost = document.createElement("div");
@@ -140,8 +143,7 @@ export function mountTasksPage(container: HTMLElement): void {
     }
 
     titleEl.textContent = `TASKS — ${ac.tail}${ac.fleet ? ` (${ac.fleet})` : ""}`;
-    ataSortBtn.classList.toggle("active-chip", sortMode === "ata");
-    azSortBtn.classList.toggle("active-chip", sortMode === "az");
+    sortToggle.syncLabel();
 
     const tasks = getTasksForAircraftFleet(ac.fleet, searchQuery);
     listHost.innerHTML = "";
@@ -197,14 +199,6 @@ export function mountTasksPage(container: HTMLElement): void {
 
   searchInput.addEventListener("input", () => {
     searchQuery = searchInput.value;
-    renderTasks();
-  });
-  ataSortBtn.addEventListener("click", () => {
-    sortMode = "ata";
-    renderTasks();
-  });
-  azSortBtn.addEventListener("click", () => {
-    sortMode = "az";
     renderTasks();
   });
 
@@ -283,7 +277,7 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
 export function mountQuickRefPage(container: HTMLElement): void {
   container.innerHTML = "";
   let searchQuery = "";
-  let sortMode: SortMode = "ata";
+  let sortMode: LibrarySortMode = "ata";
   const expandedAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "29 HYD"]);
 
   const header = document.createElement("div");
@@ -316,19 +310,16 @@ export function mountQuickRefPage(container: HTMLElement): void {
   searchInput.type = "text";
   searchInput.placeholder = "SEARCH FLEET QUICK REF DOCS...";
 
-  const sortWrap = document.createElement("div");
-  sortWrap.className = "docs-sort-toggle";
-  const ataSortBtn = document.createElement("button");
-  ataSortBtn.type = "button";
-  ataSortBtn.className = "btn-secondary active-chip";
-  ataSortBtn.textContent = "ATA TREE";
-  const azSortBtn = document.createElement("button");
-  azSortBtn.type = "button";
-  azSortBtn.className = "btn-secondary";
-  azSortBtn.textContent = "A–Z";
+  const sortToggle = createSortModeToggleButton(
+    () => sortMode,
+    (nextMode) => {
+      sortMode = nextMode;
+      renderQuickRef();
+    }
+  );
+  sortToggle.buttonEl.id = "btn-ac-quickref-sort";
 
-  sortWrap.append(ataSortBtn, azSortBtn);
-  searchRow.append(searchInput, sortWrap);
+  searchRow.append(searchInput, sortToggle.buttonEl);
   filterCard.appendChild(searchRow);
 
   const listHost = document.createElement("div");
@@ -346,8 +337,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
     }
 
     titleEl.textContent = `QUICK REF — ${ac.tail}${ac.fleet ? ` (${ac.fleet})` : ""}`;
-    ataSortBtn.classList.toggle("active-chip", sortMode === "ata");
-    azSortBtn.classList.toggle("active-chip", sortMode === "az");
+    sortToggle.syncLabel();
     listHost.innerHTML = "";
 
     if (!ac.fleet) {
@@ -409,14 +399,6 @@ export function mountQuickRefPage(container: HTMLElement): void {
 
   searchInput.addEventListener("input", () => {
     searchQuery = searchInput.value;
-    renderQuickRef();
-  });
-  ataSortBtn.addEventListener("click", () => {
-    sortMode = "ata";
-    renderQuickRef();
-  });
-  azSortBtn.addEventListener("click", () => {
-    sortMode = "az";
     renderQuickRef();
   });
 

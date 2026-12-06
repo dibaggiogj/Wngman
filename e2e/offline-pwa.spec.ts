@@ -484,6 +484,87 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "DESIGNATION" })).toBeVisible();
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "FIN" })).toHaveCount(0);
 
+    // 4. Verify Aircraft TASKS & QUICK REF single amber SORT: ATA <-> SORT: A-Z toggle
+    await page.locator("#page-loto button", { hasText: "← AIRCRAFT" }).click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
+    await expect(page.locator("#page-routines")).toBeVisible();
+    await expect(page.locator("#page-routines button", { hasText: /TASK BUILDER|ATA TREE/i })).toHaveCount(0);
+    await expect(page.locator("#btn-ac-tasks-sort")).toHaveText("SORT: ATA");
+    await page.click("#btn-ac-tasks-sort");
+    await expect(page.locator("#btn-ac-tasks-sort")).toHaveText("SORT: A-Z");
+
+    await page.locator("#page-routines button", { hasText: "← AIRCRAFT" }).click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
+    await expect(page.locator("#page-quickref")).toBeVisible();
+    await expect(page.locator("#page-quickref button", { hasText: /ATA TREE/i })).toHaveCount(0);
+    await expect(page.locator("#btn-ac-quickref-sort")).toHaveText("SORT: ATA");
+    await page.click("#btn-ac-quickref-sort");
+    await expect(page.locator("#btn-ac-quickref-sort")).toHaveText("SORT: A-Z");
+
+    // 5. Verify LIBRARY (DOCUMENTS | TASKS, SORT: ATA <-> SORT: A-Z, collapsible MY FLEETS tabs, ADD LOCAL DOCUMENT, NEW PERSONAL TASK) across 3 viewports
+    await page.click("#rail-btn-library");
+    await expect(page.locator("#page-library")).toBeVisible();
+    await expect(page.locator("#btn-lib-board-qr")).toHaveCount(0);
+    await expect(page.locator("#page-library .mode-tab-btn").nth(0)).toHaveText("DOCUMENTS");
+    await expect(page.locator("#page-library .mode-tab-btn").nth(1)).toHaveText("TASKS");
+    await expect(page.locator("#page-library button", { hasText: /TASK BUILDER|TEMPLATE|ATA TREE/i })).toHaveCount(0);
+
+    // Verify LIBRARY -> DOCUMENTS collapsible manufacturer accordion & sort toggle across 3 viewports
+    await expect(page.locator("#btn-lib-doc-sort")).toHaveText("SORT: ATA");
+    await page.click("#btn-lib-doc-sort");
+    await expect(page.locator("#btn-lib-doc-sort")).toHaveText("SORT: A-Z");
+    await expect(page.locator("#page-library .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
+
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+      { width: 834, height: 1194 }
+    ]) {
+      await page.setViewportSize(vp);
+      const sortRect = await page.locator("#btn-lib-doc-sort").boundingBox();
+      expect(sortRect!.width).toBeGreaterThanOrEqual(44);
+      expect(sortRect!.height).toBeGreaterThanOrEqual(44);
+      const libOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      );
+      expect(libOverflow).toBe(false);
+    }
+
+    // Open ADD LOCAL DOCUMENT -> verify 737NG PANEL BOOK placeholder, ADD PDF / IMAGE, amber camera icon button, and collapsible manufacturer tabs
+    await page.click("#btn-lib-add-doc");
+    await expect(page.locator("#inp-doc-title")).toHaveAttribute("placeholder", "737NG PANEL BOOK");
+    await expect(page.locator("#btn-doc-add-file")).toHaveText("ADD PDF / IMAGE");
+    const docSnapBtn = page.locator("#btn-doc-snap-photo");
+    await expect(docSnapBtn).toHaveAttribute("aria-label", "SNAP DIAGRAM PHOTO");
+    await expect(docSnapBtn).toHaveText("");
+    const snapBox = await docSnapBtn.boundingBox();
+    expect(snapBox!.width).toBeGreaterThanOrEqual(44);
+    expect(snapBox!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(".modal-box .empty-note")).toContainText(
+      "NO FILE SELECTED YET — ADD A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO"
+    );
+    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(0);
+    await expect(page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
+    await page.locator(".modal-box button", { hasText: "CANCEL" }).click();
+
+    // Switch to LIBRARY -> TASKS -> verify + NEW TASK, SORT: ATA <-> SORT: A-Z, and NEW PERSONAL TASK modal
+    await page.locator("#page-library .mode-tab-btn", { hasText: "TASKS" }).click();
+    await expect(page.locator("#btn-lib-new-task")).toHaveText("+ NEW TASK");
+    await expect(page.locator("#btn-lib-task-sort")).toHaveText("SORT: ATA");
+    await page.click("#btn-lib-task-sort");
+    await expect(page.locator("#btn-lib-task-sort")).toHaveText("SORT: A-Z");
+    await expect(page.locator("#page-library .empty-note")).toHaveText(
+      "NO PERSONAL TASKS YET — TAP + NEW TASK OR SCAN QR"
+    );
+
+    await page.click("#btn-lib-new-task");
+    await expect(page.locator(".modal-box .modal-title")).toHaveText("NEW PERSONAL TASK");
+    await expect(page.locator(".modal-box label", { hasText: "TASK TITLE" })).toBeVisible();
+    await expect(page.locator(".modal-box button", { hasText: "SAVE TASK" })).toBeVisible();
+    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(0);
+    await expect(page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
+    await page.locator(".modal-box button", { hasText: "CANCEL" }).click();
+
     expect(pageErrors).toEqual([]);
     expect(externalRequests).toEqual([]);
   });

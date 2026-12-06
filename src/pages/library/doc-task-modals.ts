@@ -15,16 +15,17 @@ import {
 } from "@entities/tasks/store";
 import {
   buildAtaSelect,
-  openDocumentEditorModal,
-  renderFleetSelectorSection
+  computeInitialExpandedOems,
+  openDocumentEditorModal
 } from "@pages/library/doc-editor-modal";
+import { renderMultiFleetManufacturerSelector } from "@pages/shared/fleet-manufacturer-tabs";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export { openDocumentEditorModal };
 
-export function openTaskTemplateEditorModal(
+export function openTaskEditorModal(
   existing?: TaskTemplateRecord,
   initialDraft?: Partial<
     Pick<TaskTemplateRecord, "lotoSteps" | "cowlSteps" | "noteSteps">
@@ -38,6 +39,8 @@ export function openTaskTemplateEditorModal(
     else allFleets = true;
   }
 
+  const expandedOems = computeInitialExpandedOems(selectedFleets);
+
   let activeStepTab: "loto" | "cowls" | "note" = "loto";
   let lotoSteps: TaskLotoStep[] = [
     ...(existing?.lotoSteps ?? initialDraft?.lotoSteps ?? [])
@@ -50,14 +53,14 @@ export function openTaskTemplateEditorModal(
   ];
 
   openCustomModal({
-    title: existing ? "EDIT PERSONAL TASK TEMPLATE" : "NEW PERSONAL TASK TEMPLATE",
+    title: existing ? "EDIT PERSONAL TASK" : "NEW PERSONAL TASK",
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const titleGroup = document.createElement("div");
       titleGroup.className = "field-group";
       const titleLbl = document.createElement("label");
-      titleLbl.textContent = "TASK TEMPLATE TITLE";
+      titleLbl.textContent = "TASK TITLE";
       const titleInput = document.createElement("input");
       titleInput.type = "text";
       titleInput.maxLength = 72;
@@ -99,13 +102,15 @@ export function openTaskTemplateEditorModal(
       stepBody.className = "card";
 
       const refreshFleetUi = (): void => {
-        renderFleetSelectorSection({
+        renderMultiFleetManufacturerSelector({
           container: effHost,
           allLabel: "ALL FLEETS",
           isAllSelected: allFleets,
           selectedFleets,
-          onToggleAll: () => {
-            allFleets = !allFleets;
+          expandedOems,
+          extraFleets: existing?.effectivity ?? [],
+          onSetAllSelected: (nextAll) => {
+            allFleets = nextAll;
             refreshFleetUi();
             if (activeStepTab === "cowls") renderStepPanel();
           },
@@ -221,7 +226,7 @@ export function openTaskTemplateEditorModal(
                 description: (descIn.value.trim() || locIn.value.trim()).toUpperCase(),
                 ...(coords?.panel ? { panel: coords.panel } : {}),
                 ...(coords?.gridRow ? { gridRow: coords.gridRow } : {}),
-                ...(coords?.gridCol ? { gridRow: coords.gridCol } : {}),
+                ...(coords?.gridCol ? { gridCol: coords.gridCol } : {}),
                 ...(coords?.gridLoc ? { gridLoc: coords.gridLoc } : {}),
                 custom: customObj
               }
@@ -257,7 +262,10 @@ export function openTaskTemplateEditorModal(
             chip.addEventListener("click", () => {
               cowlSteps = active
                 ? cowlSteps.filter((c) => c.cardId !== card.id)
-                : [...cowlSteps, { id: makeId("tcowl"), cardId: card.id, label: card.fullLabel }];
+                : [
+                    ...cowlSteps,
+                    { id: makeId("tcowl"), cardId: card.id, label: card.fullLabel }
+                  ];
               renderStepPanel();
             });
             chipGrid.appendChild(chip);
@@ -288,7 +296,8 @@ export function openTaskTemplateEditorModal(
         const noteArea = document.createElement("textarea");
         noteArea.rows = 3;
         noteArea.maxLength = 400;
-        noteArea.placeholder = "TYPE CHECKLIST NOTE STEP (MULTI-LINE TEXT STAYS TOGETHER AS ONE CHECKABLE ROW)...";
+        noteArea.placeholder =
+          "TYPE CHECKLIST NOTE STEP (MULTI-LINE TEXT STAYS TOGETHER AS ONE CHECKABLE ROW)...";
 
         const addNoteBtn = document.createElement("button");
         addNoteBtn.type = "button";
@@ -328,13 +337,17 @@ export function openTaskTemplateEditorModal(
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
       saveBtn.className = "btn-primary";
-      saveBtn.textContent = "SAVE TEMPLATE";
+      saveBtn.textContent = "SAVE TASK";
       saveBtn.addEventListener("click", () => {
         if (!titleInput.value.trim()) {
-          showToast("ENTER A TASK TEMPLATE TITLE", "error");
+          showToast("ENTER A TASK TITLE", "error");
           return;
         }
-        if (lotoSteps.length === 0 && cowlSteps.length === 0 && noteSteps.length === 0) {
+        if (
+          lotoSteps.length === 0 &&
+          cowlSteps.length === 0 &&
+          noteSteps.length === 0
+        ) {
           showToast("ADD AT LEAST ONE LOTO, COWL/DOOR, OR NOTE STEP", "error");
           return;
         }
@@ -351,7 +364,7 @@ export function openTaskTemplateEditorModal(
           });
           if (saved) {
             handle.close();
-            showToast(`SAVED TEMPLATE: ${saved.title}`, "success");
+            showToast(`SAVED TASK: ${saved.title}`, "success");
           }
         })();
       });

@@ -1,5 +1,4 @@
 import { getAllDocuments, getLibraryDocsFiltered } from "@entities/docs/store";
-import { getProfile } from "@entities/profile/store";
 import { getAllTaskTemplates } from "@entities/tasks/store";
 import {
   exportLibraryZipArchive,
@@ -13,24 +12,44 @@ import {
   groupItemsByAta,
   openQrHelpModal
 } from "@pages/library/library-rows";
-import { sortFleetCodes } from "@shared/config/fleets";
+import {
+  createSortModeToggleButton,
+  groupActiveFleetsByManufacturer,
+  renderLibraryDocFleetFilterTabs,
+  type LibrarySortMode
+} from "@pages/shared/fleet-manufacturer-tabs";
+import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { showToast } from "@shared/ui/toast-modal";
 
-type LibraryTab = "docs" | "tasks";
-type SortMode = "ata" | "az";
+export type LibraryTab = "docs" | "tasks";
+
+let requestedInitialTab: LibraryTab | null = null;
+
+export function requestLibraryTab(tab: LibraryTab): void {
+  requestedInitialTab = tab;
+}
 
 export function mountLibraryPage(container: HTMLElement): void {
   container.innerHTML = "";
   let activeTab: LibraryTab = "docs";
   let docSearch = "";
-  let docSort: SortMode = "ata";
+  let docSort: LibrarySortMode = "ata";
   let docFilterPill = "ALL";
-  const expandedDocAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "GENERAL"]);
+  const expandedDocFilterOems = new Set<string>();
+  const expandedDocAtas = new Set<string>([
+    "71/72 POWERPLANT / ENG",
+    "24 ELEC",
+    "GENERAL"
+  ]);
 
   let taskSearch = "";
-  let taskSort: SortMode = "ata";
-  const expandedTaskAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "GENERAL"]);
+  let taskSort: LibrarySortMode = "ata";
+  const expandedTaskAtas = new Set<string>([
+    "71/72 POWERPLANT / ENG",
+    "24 ELEC",
+    "GENERAL"
+  ]);
 
   const header = document.createElement("div");
   header.className = "page-header";
@@ -56,9 +75,15 @@ export function mountLibraryPage(container: HTMLElement): void {
       if (!file) return;
       try {
         const res = await importLibraryZipArchive(file);
-        showToast(`IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`, "success");
+        showToast(
+          `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
+          "success"
+        );
       } catch (err: unknown) {
-        showToast(err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED", "error");
+        showToast(
+          err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED",
+          "error"
+        );
       }
     })();
   });
@@ -88,7 +113,7 @@ export function mountLibraryPage(container: HTMLElement): void {
   const tasksTabBtn = document.createElement("button");
   tasksTabBtn.type = "button";
   tasksTabBtn.className = "mode-tab-btn";
-  tasksTabBtn.textContent = "TASK BUILDER";
+  tasksTabBtn.textContent = "TASKS";
   modeTabs.append(docsTabBtn, tasksTabBtn);
 
   const tabContentHost = document.createElement("div");
@@ -111,6 +136,7 @@ export function mountLibraryPage(container: HTMLElement): void {
       const addDocBtn = document.createElement("button");
       addDocBtn.type = "button";
       addDocBtn.className = "btn-primary";
+      addDocBtn.id = "btn-lib-add-doc";
       addDocBtn.textContent = "+ ADD DOCUMENT";
       addDocBtn.addEventListener("click", () => {
         void import("@pages/library/doc-task-modals").then(
@@ -123,40 +149,69 @@ export function mountLibraryPage(container: HTMLElement): void {
       searchInput.placeholder = "SEARCH LOCAL DOCUMENTS...";
       searchInput.value = docSearch;
 
-      const sortGroup = document.createElement("div");
-      sortGroup.className = "docs-sort-toggle";
-      const ataBtn = document.createElement("button");
-      ataBtn.type = "button";
-      ataBtn.className = docSort === "ata" ? "btn-secondary active-chip" : "btn-secondary";
-      ataBtn.textContent = "ATA TREE";
-      const azBtn = document.createElement("button");
-      azBtn.type = "button";
-      azBtn.className = docSort === "az" ? "btn-secondary active-chip" : "btn-secondary";
-      azBtn.textContent = "A–Z";
-      sortGroup.append(ataBtn, azBtn);
-      topRow.append(addDocBtn, searchInput, sortGroup);
-
-      const filterRow = document.createElement("div");
-      filterRow.className = "docs-filter-row";
-      const allDocFleets = new Set<string>(getProfile().myFleets.fleets);
-      for (const d of getAllDocuments()) {
-        for (const fl of d.effectivity) allDocFleets.add(fl);
-      }
-      const pills = ["ALL", "GENERAL", ...sortFleetCodes(allDocFleets)];
-      if (!pills.includes(docFilterPill)) docFilterPill = "ALL";
-      for (const pillLabel of pills) {
-        const pBtn = document.createElement("button");
-        pBtn.type = "button";
-        pBtn.className = docFilterPill === pillLabel ? "doc-filter-pill active" : "doc-filter-pill";
-        pBtn.textContent = pillLabel;
-        pBtn.addEventListener("click", () => {
-          docFilterPill = pillLabel;
+      const docSortCtrl = createSortModeToggleButton(
+        () => docSort,
+        (nextMode) => {
+          docSort = nextMode;
           renderLibrary();
-        });
-        filterRow.appendChild(pBtn);
-      }
+        }
+      );
+      docSortCtrl.buttonEl.id = "btn-lib-doc-sort";
+      topRow.append(addDocBtn, searchInput, docSortCtrl.buttonEl);
 
-      toolbarCard.append(topRow, filterRow);
+      const filterHost = document.createElement("div");
+      filterHost.style.display = "flex";
+      filterHost.style.flexDirection = "column";
+      filterHost.style.gap = "8px";
+
+      const collectExtraDocFleets = (): string[] => {
+        const set = new Set<string>();
+        for (const d of getAllDocuments()) {
+          for (const fl of d.effectivity) set.add(fl);
+        }
+        return Array.from(set);
+      };
+
+      const ensureValidFilterPill = (): void => {
+        if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
+        const groups = groupActiveFleetsByManufacturer(
+          [],
+          collectExtraDocFleets()
+        );
+        const allFleetsInFilter = new Set<string>(
+          groupActiveFleetsByManufacturer(
+            groups.flatMap((g) => g.fleets),
+            []
+          ).flatMap((g) => g.fleets)
+        );
+        const mfr = getFleetManufacturerId(docFilterPill) || "OTHER_COMMERCIAL";
+        if (docFilterPill) {
+          expandedDocFilterOems.add(mfr);
+        }
+        void allFleetsInFilter;
+      };
+      ensureValidFilterPill();
+
+      const refreshDocFilterBar = (): void => {
+        renderLibraryDocFleetFilterTabs({
+          container: filterHost,
+          activePill: docFilterPill,
+          expandedOems: expandedDocFilterOems,
+          extraDocFleets: collectExtraDocFleets(),
+          onSelectPill: (nextPill) => {
+            docFilterPill = nextPill;
+            if (nextPill !== "ALL" && nextPill !== "GENERAL") {
+              const mfr = getFleetManufacturerId(nextPill) || "OTHER_COMMERCIAL";
+              expandedDocFilterOems.add(mfr);
+            }
+            renderLibrary();
+          },
+          onRefresh: refreshDocFilterBar
+        });
+      };
+      refreshDocFilterBar();
+
+      toolbarCard.append(topRow, filterHost);
       const docsListHost = document.createElement("div");
       docsListHost.className = "doc-items-stack";
       tabContentHost.append(toolbarCard, docsListHost);
@@ -167,12 +222,15 @@ export function mountLibraryPage(container: HTMLElement): void {
         if (filtered.length === 0) {
           const empty = document.createElement("div");
           empty.className = "empty-note";
-          empty.textContent = "NO LOCAL DOCUMENTS IN THIS VIEW — TAP + ADD DOCUMENT OR IMPORT LIBRARY";
+          empty.textContent =
+            "NO LOCAL DOCUMENTS IN THIS VIEW — TAP + ADD DOCUMENT OR IMPORT LIBRARY";
           docsListHost.appendChild(empty);
           return;
         }
         if (docSort === "az" || docSearch.trim().length > 0) {
-          for (const d of filtered) docsListHost.appendChild(buildLibraryDocRow(d));
+          for (const d of filtered) {
+            docsListHost.appendChild(buildLibraryDocRow(d));
+          }
           return;
         }
         for (const [ata, bucket] of groupItemsByAta(filtered)) {
@@ -206,14 +264,6 @@ export function mountLibraryPage(container: HTMLElement): void {
         docSearch = searchInput.value;
         populateDocsList();
       });
-      ataBtn.addEventListener("click", () => {
-        docSort = "ata";
-        renderLibrary();
-      });
-      azBtn.addEventListener("click", () => {
-        docSort = "az";
-        renderLibrary();
-      });
       populateDocsList();
       return;
     }
@@ -226,10 +276,11 @@ export function mountLibraryPage(container: HTMLElement): void {
     const newBtn = document.createElement("button");
     newBtn.type = "button";
     newBtn.className = "btn-primary";
-    newBtn.textContent = "+ NEW TEMPLATE";
+    newBtn.id = "btn-lib-new-task";
+    newBtn.textContent = "+ NEW TASK";
     newBtn.addEventListener("click", () => {
       void import("@pages/library/doc-task-modals").then(
-        ({ openTaskTemplateEditorModal }) => openTaskTemplateEditorModal()
+        ({ openTaskEditorModal }) => openTaskEditorModal()
       );
     });
 
@@ -245,21 +296,18 @@ export function mountLibraryPage(container: HTMLElement): void {
 
     const searchInput = document.createElement("input");
     searchInput.type = "text";
-    searchInput.placeholder = "SEARCH TASK TEMPLATES...";
+    searchInput.placeholder = "SEARCH TASKS...";
     searchInput.value = taskSearch;
 
-    const sortGroup = document.createElement("div");
-    sortGroup.className = "docs-sort-toggle";
-    const ataBtn = document.createElement("button");
-    ataBtn.type = "button";
-    ataBtn.className = taskSort === "ata" ? "btn-secondary active-chip" : "btn-secondary";
-    ataBtn.textContent = "ATA TREE";
-    const azBtn = document.createElement("button");
-    azBtn.type = "button";
-    azBtn.className = taskSort === "az" ? "btn-secondary active-chip" : "btn-secondary";
-    azBtn.textContent = "A–Z";
-    sortGroup.append(ataBtn, azBtn);
-    tbTop.append(newBtn, cfgBtn, searchInput, sortGroup);
+    const taskSortCtrl = createSortModeToggleButton(
+      () => taskSort,
+      (nextMode) => {
+        taskSort = nextMode;
+        renderLibrary();
+      }
+    );
+    taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
+    tbTop.append(newBtn, cfgBtn, searchInput, taskSortCtrl.buttonEl);
     tbCard.appendChild(tbTop);
 
     const tasksListHost = document.createElement("div");
@@ -275,7 +323,8 @@ export function mountLibraryPage(container: HTMLElement): void {
       if (filtered.length === 0) {
         const empty = document.createElement("div");
         empty.className = "empty-note";
-        empty.textContent = "NO PERSONAL TASK TEMPLATES YET — TAP + NEW TEMPLATE OR SCAN QR";
+        empty.textContent =
+          "NO PERSONAL TASKS YET — TAP + NEW TASK OR SCAN QR";
         tasksListHost.appendChild(empty);
         return;
       }
@@ -314,14 +363,6 @@ export function mountLibraryPage(container: HTMLElement): void {
       taskSearch = searchInput.value;
       populateTasksList();
     });
-    ataBtn.addEventListener("click", () => {
-      taskSort = "ata";
-      renderLibrary();
-    });
-    azBtn.addEventListener("click", () => {
-      taskSort = "az";
-      renderLibrary();
-    });
     populateTasksList();
   };
 
@@ -332,6 +373,14 @@ export function mountLibraryPage(container: HTMLElement): void {
   tasksTabBtn.addEventListener("click", () => {
     activeTab = "tasks";
     renderLibrary();
+  });
+
+  onAppEvent("navigate", ({ page }) => {
+    if (page === "library" && requestedInitialTab) {
+      activeTab = requestedInitialTab;
+      requestedInitialTab = null;
+      renderLibrary();
+    }
   });
 
   onAppEvent("library_changed", renderLibrary);
