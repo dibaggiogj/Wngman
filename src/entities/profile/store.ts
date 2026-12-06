@@ -70,8 +70,17 @@ export interface ProfilePreferences {
   readonly lockedCards: readonly ProfileCardId[];
   readonly lastSeenWhatsNew: string;
   readonly crewToken: string;
+  readonly crewGroupId: string;
   readonly crewSharePayload: string;
+  readonly crewGraceExpiresAt: number | null;
+  readonly lastDeviceCheckinAt: number;
   readonly updatedAt: number;
+}
+
+export interface CrewGraceState {
+  readonly inGrace: boolean;
+  readonly daysRemaining: number;
+  readonly expiresAt: number | null;
 }
 
 export interface RunTaxiStatus {
@@ -132,6 +141,36 @@ function sanitizeLockedCards(
   return Array.from(out);
 }
 
+export function parseUnsignedCrewTokenClaims(tokenRaw: string): {
+  readonly g?: string;
+  readonly v?: number;
+  readonly deviceId?: string;
+} | null {
+  const tok = tokenRaw.trim();
+  if (!tok.startsWith("wng_")) return null;
+  const body = tok.slice(4);
+  const dotIdx = body.indexOf(".");
+  if (dotIdx <= 0) return null;
+  const b64Url = body.slice(0, dotIdx);
+  try {
+    const padded =
+      b64Url.length % 4 === 0
+        ? b64Url
+        : b64Url + "=".repeat(4 - (b64Url.length % 4));
+    const jsonText = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+    const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+    return {
+      ...(typeof parsed.g === "string" && parsed.g.trim()
+        ? { g: parsed.g.trim().toUpperCase() }
+        : {}),
+      ...(typeof parsed.v === "number" ? { v: parsed.v } : {}),
+      ...(typeof parsed.deviceId === "string" ? { deviceId: parsed.deviceId } : {})
+    };
+  } catch {
+    return null;
+  }
+}
+
 function createDefaultProfile(): ProfilePreferences {
   return {
     key: "singleton",
@@ -156,7 +195,10 @@ function createDefaultProfile(): ProfilePreferences {
     lockedCards: [],
     lastSeenWhatsNew: "",
     crewToken: "",
+    crewGroupId: "",
     crewSharePayload: "",
+    crewGraceExpiresAt: null,
+    lastDeviceCheckinAt: 0,
     updatedAt: Date.now()
   };
 }
@@ -166,11 +208,24 @@ const favoritesCache = new Map<string, FavoriteLobbyRecord>();
 let historyCache: WorkHistoryEntry[] = [];
 
 registerAuthTokenProviders({
-  getCrewToken: () => (cachedProfile.crewToken ? cachedProfile.crewToken : null)
+  getCrewToken: () => (cachedProfile.crewToken ? cachedProfile.crewToken : null),
+  getDeviceId: () => cachedProfile.deviceId
 });
 
 export function getProfile(): ProfilePreferences {
   return cachedProfile;
+}
+
+export function getCrewGraceState(
+  prof: ProfilePreferences = cachedProfile,
+  nowMs = Date.now()
+): CrewGraceState {
+  const exp = prof.crewGraceExpiresAt;
+  if (!prof.crewToken.trim() || typeof exp !== "number" || exp <= nowMs) {
+    return { inGrace: false, daysRemaining: 0, expiresAt: null };
+  }
+  const days = Math.max(1, Math.ceil((exp - nowMs) / 86_400_000));
+  return { inGrace: true, daysRemaining: days, expiresAt: exp };
 }
 
 export function isIdentityComplete(prof: ProfilePreferences = cachedProfile): boolean {
@@ -256,13 +311,28 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
         ? sortFleetCodes(stored.myFleets.fleets)
         : []
     };
+    const fallbackProf = createDefaultProfile();
+    const inferredClaims = stored.crewToken
+      ? parseUnsignedCrewTokenClaims(stored.crewToken)
+      : null;
     const tempProf: ProfilePreferences = {
-      ...createDefaultProfile(),
+      ...fallbackProf,
       ...stored,
       key: "singleton",
+      deviceId: stored.deviceId?.trim() || fallbackProf.deviceId,
       myFleets: mergedFleets,
       carrierFilter: sanitizeCarrierFilterCodes(stored.carrierFilter),
-      uiScale: sanitizeUiScale(stored.uiScale)
+      uiScale: sanitizeUiScale(stored.uiScale),
+      crewGroupId:
+        stored.crewGroupId?.trim().toUpperCase() || inferredClaims?.g || "",
+      crewGraceExpiresAt:
+        typeof stored.crewGraceExpiresAt === "number"
+          ? stored.crewGraceExpiresAt
+          : null,
+      lastDeviceCheckinAt:
+        typeof stored.lastDeviceCheckinAt === "number"
+          ? stored.lastDeviceCheckinAt
+          : 0
     };
     cachedProfile = {
       ...tempProf,
@@ -331,10 +401,23 @@ export async function updateProfile(
     patch.carrierFilter !== undefined ? patch.carrierFilter : cachedProfile.carrierFilter
   );
 
+  const nextToken =
+    patch.crewToken !== undefined ? patch.crewToken : cachedProfile.crewToken;
+  const inferredGroup = nextToken
+    ? parseUnsignedCrewTokenClaims(nextToken)?.g ?? ""
+    : "";
+  const nextGroupId =
+    patch.crewGroupId !== undefined
+      ? patch.crewGroupId.trim().toUpperCase()
+      : nextToken
+        ? cachedProfile.crewGroupId || inferredGroup
+        : "";
+
   cachedProfile = {
     ...cachedProfile,
     ...patch,
     key: "singleton",
+    deviceId: cachedProfile.deviceId,
     lastName: cleanLast,
     firstInitial: cleanInit,
     station: cleanSta,
@@ -342,6 +425,7 @@ export async function updateProfile(
     carrierFilter: cleanCarriers,
     uiScale: cleanScale,
     lockedCards: cleanLockedCards,
+    crewGroupId: nextGroupId,
     updatedAt: Date.now()
   };
 

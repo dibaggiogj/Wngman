@@ -45,6 +45,10 @@ export interface AppEventMap {
     readonly roomId: string | null;
     readonly connected: boolean;
   };
+  readonly crew_group_switched: {
+    readonly previousGroupId: string;
+    readonly nextGroupId: string;
+  };
   readonly sw_update_ready: {
     readonly buildHash: string;
   };

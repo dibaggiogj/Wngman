@@ -7,12 +7,20 @@ import {
   mergeImportedLotoConfig,
   type LotoConfigRecord
 } from "@entities/loto-config/store";
-import { updateProfile } from "@entities/profile/store";
+import {
+  getProfile,
+  isCrewUnlocked,
+  parseUnsignedCrewTokenClaims,
+  updateProfile
+} from "@entities/profile/store";
 import {
   saveTaskTemplate,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import { emitAppEvent } from "@shared/lib/events";
 import { normalizeStation3 } from "@shared/lib/format";
+import { ApiError, apiFetchJson } from "@shared/lib/http";
+import { openConfirmModal } from "@shared/ui/toast-modal";
 
 export type DecodedQrResult =
   | { readonly ok: true; readonly kind: "task"; readonly title: string }
@@ -47,6 +55,7 @@ interface CompactDocPayloadV2 {
 
 interface CompactCrewPayloadV2 {
   readonly k: string;
+  readonly g?: string;
   readonly s?: string;
 }
 
@@ -150,14 +159,48 @@ export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
 
 export function encodeCrewInviteQrPayload(
   crewToken: string,
-  stationRaw = ""
+  stationRaw = "",
+  groupIdRaw = ""
 ): string {
   const sta3 = normalizeStation3(stationRaw);
+  const cleanTok = crewToken.trim();
+  const groupId = (
+    groupIdRaw.trim() ||
+    parseUnsignedCrewTokenClaims(cleanTok)?.g ||
+    ""
+  )
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "");
   const compact: CompactCrewPayloadV2 = {
-    k: crewToken.trim(),
+    k: cleanTok,
+    ...(groupId ? { g: groupId } : {}),
     ...(sta3 ? { s: sta3 } : {})
   };
   return packCompressedJson("WNGCREW2:", compact);
+}
+
+export function extractCrewQrUnlockInfo(rawScannedText: string): {
+  readonly rawPayload: string;
+  readonly inviteToken: string;
+  readonly groupId: string;
+} | null {
+  const trimmed = rawScannedText.trim();
+  if (!trimmed.startsWith("WNGCREW2:")) return null;
+  try {
+    const parsed = unpackCompressedJson(
+      trimmed.slice("WNGCREW2:".length)
+    ) as Partial<CompactCrewPayloadV2>;
+    const inviteToken = typeof parsed.k === "string" ? parsed.k.trim() : "";
+    if (!inviteToken || inviteToken.length < 16) return null;
+    const groupId = (
+      (typeof parsed.g === "string" ? parsed.g.trim() : "") ||
+      parseUnsignedCrewTokenClaims(inviteToken)?.g ||
+      ""
+    ).toUpperCase();
+    return { rawPayload: trimmed, inviteToken, groupId };
+  } catch {
+    return null;
+  }
 }
 
 export function getUtf8ByteLength(text: string): number {
@@ -262,15 +305,13 @@ export async function decodeAndApplyQrPayload(
     }
 
     if (trimmed.startsWith("WNGCREW2:")) {
-      const parsed = unpackCompressedJson(
-        trimmed.slice("WNGCREW2:".length)
-      ) as Partial<CompactCrewPayloadV2>;
-      const token = typeof parsed.k === "string" ? parsed.k.trim() : "";
-      if (!token || token.length < 16) {
+      const crewInfo = extractCrewQrUnlockInfo(trimmed);
+      if (!crewInfo) {
         return { ok: false, error: "INVALID CREW INVITE QR" };
       }
       await updateProfile({
-        crewToken: token,
+        crewToken: crewInfo.inviteToken,
+        crewGroupId: crewInfo.groupId,
         crewSharePayload: trimmed
       });
       return { ok: true, kind: "crew_unlock", title: "CREW COMMS UNLOCKED" };
@@ -279,5 +320,92 @@ export async function decodeAndApplyQrPayload(
     return { ok: false, error: "UNRECOGNIZED WNGMAN QR CODE" };
   } catch {
     return { ok: false, error: "CORRUPTED OR INVALID QR CODE" };
+  }
+}
+
+interface CrewUnlockHttpResponse {
+  readonly ok: boolean;
+  readonly requiresSwitchConfirm?: boolean;
+  readonly crewToken?: string;
+  readonly groupId?: string;
+  readonly isGrace?: boolean;
+  readonly graceExpiresAt?: number | null;
+}
+
+export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
+  | { readonly ok: true; readonly title: string }
+  | { readonly ok: false; readonly cancelled?: boolean; readonly error: string }
+> {
+  const parsedCrew = extractCrewQrUnlockInfo(rawQrText);
+  if (!parsedCrew) return { ok: false, error: "INVALID CREW INVITE QR" };
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return { ok: false, error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS" };
+  }
+
+  const prof = getProfile();
+  const alreadyUnlocked = isCrewUnlocked(prof);
+  const currentGroupId = alreadyUnlocked ? prof.crewGroupId : "";
+
+  const requestUnlock = async (confirmSwitch: boolean): Promise<CrewUnlockHttpResponse> =>
+    apiFetchJson<CrewUnlockHttpResponse>("/api/crew/unlock", {
+      method: "POST",
+      auth: "public",
+      body: {
+        qrPayload: parsedCrew.rawPayload,
+        deviceId: prof.deviceId,
+        ...(currentGroupId ? { currentGroupId } : {}),
+        ...(confirmSwitch ? { confirmSwitch: true } : {})
+      },
+      diagnosticScope: "CREW_QR_UNLOCK"
+    });
+
+  try {
+    let confirmed = false;
+    if (alreadyUnlocked && currentGroupId && parsedCrew.groupId && currentGroupId !== parsedCrew.groupId) {
+      const ok = await openConfirmModal({
+        message: "SWITCH CREW ACCESS GROUP?",
+        confirmLabel: "SWITCH",
+        cancelLabel: "CANCEL",
+        tone: "primary"
+      });
+      if (!ok) return { ok: false, cancelled: true, error: "" };
+      confirmed = true;
+    }
+
+    let res = await requestUnlock(confirmed);
+    if (res.requiresSwitchConfirm) {
+      const ok = await openConfirmModal({
+        message: "SWITCH CREW ACCESS GROUP?",
+        confirmLabel: "SWITCH",
+        cancelLabel: "CANCEL",
+        tone: "primary"
+      });
+      if (!ok) return { ok: false, cancelled: true, error: "" };
+      res = await requestUnlock(true);
+    }
+
+    if (!res.ok || !res.crewToken) return { ok: false, error: "INVALID CREW INVITE QR" };
+
+    const nextGroupId = (res.groupId ?? parsedCrew.groupId ?? "").toUpperCase();
+    if (alreadyUnlocked && currentGroupId && nextGroupId && currentGroupId !== nextGroupId) {
+      emitAppEvent("crew_group_switched", { previousGroupId: currentGroupId, nextGroupId });
+    }
+
+    await updateProfile({
+      crewToken: res.crewToken,
+      crewGroupId: nextGroupId,
+      crewSharePayload: res.isGrace ? "" : parsedCrew.rawPayload,
+      crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
+      lastDeviceCheckinAt: Date.now()
+    });
+    return {
+      ok: true,
+      title: confirmed || res.requiresSwitchConfirm ? "CREW GROUP SWITCHED" : "CREW COMMS UNLOCKED"
+    };
+  } catch (err: unknown) {
+    if (err instanceof ApiError && (err.code === "NETWORK_OFFLINE" || err.code === "FETCH_TIMEOUT")) {
+      return { ok: false, error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS" };
+    }
+    return { ok: false, error: err instanceof Error ? err.message : "CREW UNLOCK FAILED" };
   }
 }

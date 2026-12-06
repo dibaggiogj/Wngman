@@ -23,6 +23,7 @@ export interface ApiRequestOptions<T> {
 export interface AuthTokenProviders {
   readonly getCrewToken?: () => string | null;
   readonly getAdminToken?: () => string | null;
+  readonly getDeviceId?: () => string | null;
 }
 
 let authProviders: AuthTokenProviders = {};
@@ -117,6 +118,13 @@ async function executeJsonRequest<T>(
     Accept: "application/json",
     ...(options.headers ?? {})
   };
+
+  if (safePath.startsWith("/api/")) {
+    const devId = authProviders.getDeviceId?.()?.trim() ?? "";
+    if (devId && !headers["X-Wngman-Device-Id"]) {
+      headers["X-Wngman-Device-Id"] = devId;
+    }
+  }
 
   if (auth === "crew") {
     const token = authProviders.getCrewToken?.() ?? "";

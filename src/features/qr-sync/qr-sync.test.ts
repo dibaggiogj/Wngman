@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAllDocuments, initDocsStore } from "@entities/docs/store";
 import {
   addCustomDoorDefinition,
@@ -12,7 +12,8 @@ import {
 import {
   getProfile,
   initProfileStore,
-  isCrewUnlocked
+  isCrewUnlocked,
+  updateProfile
 } from "@entities/profile/store";
 import {
   getAllTaskTemplates,
@@ -24,17 +25,24 @@ import {
   getQrAlphanumericMaxChars,
   isQrAlphanumeric
 } from "@features/qr-sync/qr-encoder";
-import { decodeQrTextFromImageData } from "@features/qr-sync/qr-modals";
+import {
+  cleanupQrPrintSheet,
+  decodeQrTextFromImageData,
+  openCrewInviteQrModal,
+  redeemScannedCrewQrOnline
+} from "@features/qr-sync/qr-modals";
 import {
   decodeAndApplyQrPayload,
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
   encodeLotoConfigQrPayload,
   encodeTaskQrPayload,
+  extractCrewQrUnlockInfo,
   getUtf8ByteLength
 } from "@features/qr-sync/qr-payloads";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
+import { closeAllModals } from "@shared/ui/toast-modal";
 
 function rasterizeQrMatrixToImageData(payloadText: string): ImageData {
   const matrix = encodeQrMatrix(payloadText);
@@ -71,8 +79,10 @@ function rasterizeQrMatrixToImageData(payloadText: string): ImageData {
   } as ImageData;
 }
 
-describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
+describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate", () => {
   beforeEach(async () => {
+    closeAllModals();
+    cleanupQrPrintSheet();
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
@@ -142,8 +152,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
     );
   });
 
-  it("optically round-trips Quick Ref Cards, LOTO/Door Config (with cbDisplayFormat), and Crew Invite QRs", async () => {
-    // 1. Quick Ref Card QR (WNGDOC2:)
+  it("optically round-trips Quick Ref Cards, LOTO/Door Config, and multi-group WNGCREW2 QRs", async () => {
     const docQr = encodeDocCardQrPayload({
       id: "doc_1",
       kind: "card",
@@ -169,7 +178,6 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
     expect((await decodeAndApplyQrPayload(scannedDoc!)).ok).toBe(true);
     expect(getAllDocuments()[0]?.title).toBe("737 NG OXYGEN DISPATCH TABLE");
 
-    // 2. Custom LOTO, Display Format & Fleet Door Config QR (WNGLOTO2:)
     await setCbDisplayFormat("generic");
     await addCustomLotoType("HYD ISOLATION", "device");
     await addLotoCustomField({ label: "LOCK #" });
@@ -193,12 +201,19 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
       )
     ).toBe(true);
 
-    // 3. Peer-to-Peer / Ready-Room Wall Crew Invite QR (WNGCREW2:)
-    const sampleToken = "wng_eyJjcmV3Ijp0cnVlLCJ2IjoxfQ.signed_hmac_digest_token";
-    const crewQr = encodeCrewInviteQrPayload(sampleToken, "KDAL");
+    // Multi-group WNGCREW2 QR carries opaque 8-char groupId (zero private labels)
+    const sampleToken =
+      "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.signed_hmac_digest";
+    const crewQr = encodeCrewInviteQrPayload(sampleToken, "KDAL", "KR9X2P4M");
     const scannedCrew = await decodeQrTextFromImageData(
       rasterizeQrMatrixToImageData(crewQr)
     );
+    expect(extractCrewQrUnlockInfo(scannedCrew!)).toEqual({
+      rawPayload: crewQr,
+      inviteToken: sampleToken,
+      groupId: "KR9X2P4M"
+    });
+
     const crewRes = await decodeAndApplyQrPayload(scannedCrew!);
     expect(crewRes).toEqual({
       ok: true,
@@ -207,6 +222,71 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
     });
     expect(isCrewUnlocked()).toBe(true);
     expect(getProfile().crewToken).toBe(sampleToken);
+    expect(getProfile().crewGroupId).toBe("KR9X2P4M");
+  });
+
+  it("renders PRINT QR flyer with unchecked-by-default Admin backup code toggle, invokes window.print(), and preserves state offline", async () => {
+    const sampleToken =
+      "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjN9.signed_hmac_digest";
+
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
+      fillStyle: "",
+      fillRect: vi.fn()
+    }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    const printSpy = vi.fn();
+    window.print = printSpy;
+
+    openCrewInviteQrModal(sampleToken, "KDAL", {
+      revNumber: 3,
+      backupCode: "WNG-4829-KILO",
+      groupId: "KR9X2P4M"
+    });
+
+    const chk = document.getElementById(
+      "chk-qr-print-backup-code"
+    ) as HTMLInputElement | null;
+    expect(chk).not.toBeNull();
+    expect(chk!.checked).toBe(false);
+
+    const printBtn = Array.from(document.querySelectorAll(".modal-box button")).find(
+      (b) => b.textContent === "PRINT QR"
+    ) as HTMLButtonElement | undefined;
+    expect(printBtn).toBeDefined();
+
+    // 1. Default print (unchecked) omits Backup Text Code on wall flyer
+    printBtn!.click();
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    const sheetOff = document.getElementById("wngman-qr-print-sheet");
+    expect(sheetOff).not.toBeNull();
+    expect(sheetOff!.textContent).toContain("MX WNGMAN — CREW ACCESS QR");
+    expect(sheetOff!.textContent).toContain("REV #3");
+    expect(sheetOff!.textContent).not.toContain("WNG-4829-KILO");
+
+    // 2. Checked toggle prints Backup Text Code, then afterprint cleans up DOM
+    chk!.checked = true;
+    printBtn!.click();
+    expect(printSpy).toHaveBeenCalledTimes(2);
+    expect(document.getElementById("wngman-qr-print-sheet")!.textContent).toContain(
+      "BACKUP TEXT CODE: WNG-4829-KILO"
+    );
+
+    window.dispatchEvent(new Event("afterprint"));
+    expect(document.getElementById("wngman-qr-print-sheet")).toBeNull();
+    expect(document.body.classList.contains("wngman-printing-qr")).toBe(false);
+
+    // 3. Offline scan preserves existing crewToken and returns calm message
+    await updateProfile({ crewToken: sampleToken, crewGroupId: "KR9X2P4M" });
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const offlineAttempt = await redeemScannedCrewQrOnline(
+      encodeCrewInviteQrPayload(sampleToken, "KDAL", "KR9X2P4M")
+    );
+    expect(offlineAttempt).toEqual({
+      ok: false,
+      error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS"
+    });
+    expect(getProfile().crewToken).toBe(sampleToken);
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   });
 
   it("rejects unrecognized or corrupted QR strings cleanly", async () => {

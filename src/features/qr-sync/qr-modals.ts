@@ -10,12 +10,32 @@ import {
   encodeLotoConfigQrPayload,
   encodeTaskQrPayload,
   getUtf8ByteLength,
+  redeemScannedCrewQrOnline,
   type DecodedQrResult
 } from "@features/qr-sync/qr-payloads";
+import {
+  canCopyQrImageToClipboard,
+  cleanupQrPrintSheet,
+  copyQrCanvasImage,
+  downloadQrCanvasPng,
+  mountAndTriggerQrPrint,
+  qrCanvasToPngFile,
+  type QrPrintMeta
+} from "@features/qr-sync/qr-print";
 import { LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { createTorchToggleController } from "@shared/lib/torch";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+
+export {
+  canCopyQrImageToClipboard,
+  cleanupQrPrintSheet,
+  copyQrCanvasImage,
+  downloadQrCanvasPng,
+  qrCanvasToPngFile,
+  redeemScannedCrewQrOnline,
+  type QrPrintMeta
+};
 
 interface BarcodeDetectorResultLike {
   readonly rawValue?: string;
@@ -94,13 +114,19 @@ export function openQrShareCodeModal(options: {
   readonly qrText: string;
   readonly subtitle?: string;
   readonly allowSavePng?: boolean;
+  readonly printMeta?: QrPrintMeta;
 }): boolean {
   let renderedOk = true;
+  let activePrintCleanup: (() => void) | null = null;
 
   openCustomModal({
     title: options.title,
     size: "sm",
     closeOnBackdrop: true,
+    onClose: () => {
+      activePrintCleanup?.();
+      cleanupQrPrintSheet();
+    },
     render: (bodyEl, handle) => {
       const canvasWrap = document.createElement("div");
       canvasWrap.className = "qr-canvas-wrap";
@@ -127,8 +153,48 @@ export function openQrShareCodeModal(options: {
         bodyEl.appendChild(subEl);
       }
 
+      let includeBackupChk: HTMLInputElement | null = null;
+      if (options.printMeta?.backupCode) {
+        const chkRow = document.createElement("label");
+        chkRow.className = "qr-print-code-toggle";
+        includeBackupChk = document.createElement("input");
+        includeBackupChk.type = "checkbox";
+        includeBackupChk.checked = false;
+        includeBackupChk.id = "chk-qr-print-backup-code";
+        const chkSpan = document.createElement("span");
+        chkSpan.textContent = "INCLUDE BACKUP TEXT CODE ON PRINTOUT";
+        chkRow.append(includeBackupChk, chkSpan);
+        bodyEl.appendChild(chkRow);
+      }
+
       const actions = document.createElement("div");
-      actions.className = "modal-actions";
+      actions.className = "modal-actions qr-modal-actions";
+
+      const printBtn = document.createElement("button");
+      printBtn.type = "button";
+      printBtn.className = "btn-secondary";
+      printBtn.textContent = "PRINT QR";
+      printBtn.addEventListener("click", () => {
+        activePrintCleanup = mountAndTriggerQrPrint({
+          qrText: options.qrText,
+          title: options.title,
+          ...(options.subtitle ? { subtitle: options.subtitle } : {}),
+          ...(options.printMeta ? { printMeta: options.printMeta } : {}),
+          includeBackupCode: Boolean(includeBackupChk?.checked)
+        });
+      });
+      actions.appendChild(printBtn);
+
+      if (canCopyQrImageToClipboard()) {
+        const copyImgBtn = document.createElement("button");
+        copyImgBtn.type = "button";
+        copyImgBtn.className = "btn-secondary";
+        copyImgBtn.textContent = "COPY QR IMAGE";
+        copyImgBtn.addEventListener("click", () => {
+          void copyQrCanvasImage(canvas);
+        });
+        actions.appendChild(copyImgBtn);
+      }
 
       if (options.allowSavePng !== false) {
         const savePngBtn = document.createElement("button");
@@ -136,21 +202,7 @@ export function openQrShareCodeModal(options: {
         savePngBtn.className = "btn-secondary";
         savePngBtn.textContent = "SAVE QR PNG";
         savePngBtn.addEventListener("click", () => {
-          canvas.toBlob((blob) => {
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            const slug = options.title.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 40);
-            a.download = `${slug}-qr.png`;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-              a.remove();
-              URL.revokeObjectURL(url);
-            }, 1_200);
-            showToast("SAVED QR PNG FOR PRINTING / SHARING", "success");
-          }, "image/png");
+          downloadQrCanvasPng(canvas, options.title);
         });
         actions.appendChild(savePngBtn);
       }
@@ -208,11 +260,25 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
   await shareJsonFallbackFile("wngman-loto-config", config);
 }
 
-export function openCrewInviteQrModal(crewToken: string, stationRaw: string): void {
+export function openCrewInviteQrModal(
+  crewToken: string,
+  stationRaw: string,
+  adminMeta?: {
+    readonly revNumber?: number;
+    readonly backupCode?: string;
+    readonly groupId?: string;
+  }
+): void {
   openQrShareCodeModal({
     title: "CREW ACCESS QR",
-    qrText: encodeCrewInviteQrPayload(crewToken, stationRaw),
-    subtitle: "COWORKERS CAN SCAN THIS QR (OR PRINT FOR READY ROOM) TO UNLOCK CREW COMMS"
+    qrText: encodeCrewInviteQrPayload(crewToken, stationRaw, adminMeta?.groupId),
+    subtitle: "COWORKERS CAN SCAN THIS QR (OR PRINT FOR READY ROOM) TO UNLOCK CREW COMMS",
+    printMeta: {
+      headerTitle: "MX WNGMAN — CREW ACCESS QR",
+      isCrewAccessQr: true,
+      ...(adminMeta?.revNumber !== undefined ? { revNumber: adminMeta.revNumber } : {}),
+      ...(adminMeta?.backupCode ? { backupCode: adminMeta.backupCode } : {})
+    }
   });
 }
 
@@ -339,6 +405,29 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           return;
         }
         handlingDecode = true;
+
+        if (trimmedVal.startsWith("WNGCREW2:")) {
+          const onlineRes = await redeemScannedCrewQrOnline(trimmedVal);
+          if (!onlineRes.ok) {
+            lastRejectedRaw = trimmedVal;
+            lastRejectedAt = Date.now();
+            handlingDecode = false;
+            if (!onlineRes.cancelled && onlineRes.error) {
+              statusEl.textContent = onlineRes.error;
+              showToast(onlineRes.error, "error");
+            }
+            return;
+          }
+          stopAll();
+          handle.close();
+          showToast(onlineRes.title, "success");
+          options.onDecoded?.({
+            ok: true,
+            kind: "crew_unlock",
+            title: onlineRes.title
+          });
+          return;
+        }
 
         const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
