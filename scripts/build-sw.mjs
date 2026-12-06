@@ -17,7 +17,7 @@ const { manifestEntries, count, size, warnings } = await getManifest({
   globPatterns: [
     "**/*.{html,js,mjs,css,json,webmanifest,png,jpg,svg,ico,woff2}"
   ],
-  globIgnores: ["sw.js", "**/*.map", "faa/shards/**"],
+  globIgnores: ["sw.js", "**/*.map", "faa/shards/**", "ocr/**"],
   maximumFileSizeToCacheInBytes: 6 * 1024 * 1024
 });
 
@@ -43,6 +43,7 @@ const swSource = `/* MX Wngman — Generated Single-Origin Offline Service Worke
 
 const PRECACHE_NAME = "wngman-precache-v2-${hash}";
 const FAA_SHARD_CACHE = "wngman-faa-shards-v2";
+const OCR_CACHE = "wngman-ocr-v1";
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
 function isUnexpectedHtmlForAsset(pathname, contentType) {
@@ -91,7 +92,12 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key !== PRECACHE_NAME && key !== FAA_SHARD_CACHE)
+          .filter(
+            (key) =>
+              key !== PRECACHE_NAME &&
+              key !== FAA_SHARD_CACHE &&
+              key !== OCR_CACHE
+          )
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
@@ -152,6 +158,39 @@ self.addEventListener("fetch", (event) => {
     if (url.pathname.startsWith("/api/faa-shard/")) {
       event.respondWith(handleFaaShardFetch(request));
     }
+    return;
+  }
+
+  if (url.pathname.startsWith("/ocr/")) {
+    event.respondWith(
+      (async () => {
+        const ocrCache = await caches.open(OCR_CACHE);
+        const exact = await ocrCache.match(request);
+        if (exact) return sanitizeRedirectedResponse(exact);
+        const byPath = await ocrCache.match(url.pathname);
+        if (byPath) return sanitizeRedirectedResponse(byPath);
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const netRes = await fetch(request, { signal: controller.signal });
+          const ct = netRes.headers.get("content-type") || "";
+          if (netRes.status === 200 && !isUnexpectedHtmlForAsset(url.pathname, ct)) {
+            const cleanRes = await sanitizeRedirectedResponse(netRes);
+            await ocrCache.put(url.pathname, cleanRes.clone());
+            return cleanRes;
+          }
+          if (isUnexpectedHtmlForAsset(url.pathname, ct)) {
+            return new Response("", { status: 502, statusText: "Captive Portal Blocked" });
+          }
+          return sanitizeRedirectedResponse(netRes);
+        } catch {
+          return new Response("", { status: 503, statusText: "OFFLINE_OCR_UNAVAILABLE" });
+        } finally {
+          clearTimeout(timer);
+        }
+      })()
+    );
     return;
   }
 

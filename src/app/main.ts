@@ -5,6 +5,7 @@ import "@shared/styles/workspace.css";
 import "@shared/styles/library-weather.css";
 import "@shared/styles/comms-profile-admin.css";
 import "@shared/styles/smart-workflows.css";
+import "@shared/styles/smart-ocr.css";
 
 import { initRouterAndShell } from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";

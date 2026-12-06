@@ -55,6 +55,10 @@ export interface AppEventMap {
   readonly admin_session_changed: {
     readonly unlocked: boolean;
   };
+  readonly ocr_cache_changed: {
+    readonly cached: boolean;
+    readonly totalBytes: number;
+  };
 }
 
 export type AppEventName = keyof AppEventMap;

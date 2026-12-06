@@ -16,6 +16,7 @@ import {
   openSplitScreenGuideModal,
   purgeAllLocalDeviceStorage
 } from "@features/device-guides/device-guides";
+import { createOcrPrecacheWidget } from "@features/smart-ocr/ocr-cache";
 import {
   isAdminSessionUnlocked,
   openOwnerUnlockModal
@@ -322,7 +323,16 @@ export function mountProfilePage(container: HTMLElement): void {
     })();
   });
 
-  dataShell.bodyEl.append(ioPair, diagPair, wipeBtn);
+  const profileOcrWidget = createOcrPrecacheWidget({
+    buttonId: "btn-profile-download-ocr"
+  });
+
+  dataShell.bodyEl.append(
+    profileOcrWidget.element,
+    ioPair,
+    diagPair,
+    wipeBtn
+  );
 
   // 7. 30-Day Collapsed Date-Accordion Work History Card
   const historySection = createWorkHistoryCard();
@@ -449,6 +459,7 @@ export function mountProfilePage(container: HTMLElement): void {
   onAppEvent("navigate", ({ page }) => {
     if (page === "profile") {
       refreshProfileUi();
+      profileOcrWidget.refresh();
       permsSection.refreshPassive();
       historySection.refresh(true);
     }

@@ -23,6 +23,7 @@ const BUDGETS_GZIP_KB = {
   vendorMapChunk: 120,
   vendorQrZipChunk: 120,
   vendorPdfChunk: 220,
+  vendorOcrChunk: 60,
   pdfWorker: 450,
   faaCommercialPack: 350
 };
@@ -80,6 +81,11 @@ function verifyDistBudgets(failures) {
   const swSource = readFileSync(swPath, "utf8");
   const entryAssetFiles = extractEntryAssetFiles(indexHtml);
 
+  const precacheMatch = /const PRECACHE_URLS = (\[[\s\S]*?\]);/.exec(swSource);
+  if (precacheMatch && precacheMatch[1] && precacheMatch[1].includes('"/ocr/')) {
+    failures.push('[SW PRECACHE] "/ocr/*" assets must NOT be included in cold-boot PRECACHE_URLS.');
+  }
+
   let coreJsKb = 0;
   let lazyJsKb = 0;
   let lazyChunkCount = 0;
@@ -120,6 +126,12 @@ function verifyDistBudgets(failures) {
           if (kb > BUDGETS_GZIP_KB.vendorQrZipChunk) {
             failures.push(
               `[BUDGET] ${file} is ${kb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.vendorQrZipChunk} KB).`
+            );
+          }
+        } else if (file.startsWith("vendor-ocr")) {
+          if (kb > BUDGETS_GZIP_KB.vendorOcrChunk) {
+            failures.push(
+              `[BUDGET] ${file} is ${kb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.vendorOcrChunk} KB).`
             );
           }
         } else if (entryAssetFiles.has(file) || file.startsWith("opfs.worker")) {

@@ -11,6 +11,7 @@ export default tseslint.config(
       "playwright-report/**",
       "test-results/**",
       "public/vendor/**",
+      "public/ocr/**",
       "public/faa/**"
     ]
   },

@@ -4,6 +4,7 @@ node_modules/
 # Production & Service Worker build outputs
 dist/
 public/vendor/
+public/ocr/
 
 # Cloudflare Wrangler local state & local secrets (NEVER commit secrets)
 .wrangler/

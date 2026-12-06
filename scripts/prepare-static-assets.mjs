@@ -6,6 +6,7 @@ import { deflateSync } from "node:zlib";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
 const VENDOR_DIR = join(PUBLIC_DIR, "vendor");
+const OCR_DIR = join(PUBLIC_DIR, "ocr");
 const FAA_DIR = join(PUBLIC_DIR, "faa");
 
 const LEGACY_GRAPHICS = ["logo-dark.jpg", "logo-light.jpg", "b737-divider.png"];
@@ -190,6 +191,49 @@ function stageVendorRuntime() {
   }
 }
 
+function stageOcrRuntime() {
+  const ocrCopies = [
+    {
+      src: join(ROOT, "node_modules/tesseract.js/dist/worker.min.js"),
+      dest: join(OCR_DIR, "worker.min.js")
+    },
+    {
+      src: join(ROOT, "node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js"),
+      dest: join(OCR_DIR, "tesseract-core-relaxedsimd-lstm.wasm.js")
+    },
+    {
+      src: join(ROOT, "node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm"),
+      dest: join(OCR_DIR, "tesseract-core-relaxedsimd-lstm.wasm")
+    },
+    {
+      src: join(ROOT, "node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js"),
+      dest: join(OCR_DIR, "tesseract-core-simd-lstm.wasm.js")
+    },
+    {
+      src: join(ROOT, "node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm"),
+      dest: join(OCR_DIR, "tesseract-core-simd-lstm.wasm")
+    },
+    {
+      src: join(ROOT, "node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js"),
+      dest: join(OCR_DIR, "tesseract-core-lstm.wasm.js")
+    },
+    {
+      src: join(ROOT, "node_modules/tesseract.js-core/tesseract-core-lstm.wasm"),
+      dest: join(OCR_DIR, "tesseract-core-lstm.wasm")
+    },
+    {
+      src: join(ROOT, "node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"),
+      dest: join(OCR_DIR, "eng.traineddata.gz")
+    }
+  ];
+
+  for (const item of ocrCopies) {
+    if (existsSync(item.src)) {
+      copyFileSync(item.src, item.dest);
+    }
+  }
+}
+
 function ensureBootstrapFaaPack() {
   const packPath = join(FAA_DIR, "commercial-pack.json");
   if (!existsSync(packPath)) {
@@ -211,9 +255,11 @@ function ensureBootstrapFaaPack() {
 
 mkdirSync(PUBLIC_DIR, { recursive: true });
 mkdirSync(VENDOR_DIR, { recursive: true });
+mkdirSync(OCR_DIR, { recursive: true });
 mkdirSync(FAA_DIR, { recursive: true });
 
 stageRootGraphics();
 ensureAppIcons();
 stageVendorRuntime();
+stageOcrRuntime();
 ensureBootstrapFaaPack();

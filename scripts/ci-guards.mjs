@@ -76,7 +76,7 @@ function walkFiles(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     const rel = toPosix(relative(ROOT, full));
-    if (rel === "public/vendor" || rel === "public/faa") continue;
+    if (rel === "public/vendor" || rel === "public/ocr" || rel === "public/faa") continue;
     const st = statSync(full);
     if (st.isDirectory()) {
       if (!IGNORED_DIRS.has(entry)) walkFiles(full, out);
