@@ -7,7 +7,8 @@ import {
   applyRemoteAircraftPatch,
   getOpenAircraftTabs,
   handleRemoteAircraftCloseout,
-  registerAircraftSyncHooks
+  registerAircraftSyncHooks,
+  setAircraftUnreadComms
 } from "@entities/aircraft/store";
 import {
   getActorStamp,
@@ -26,6 +27,7 @@ import {
   makeAircraftRoomId,
   registerCommsRoomBridge,
   registerWatchMissingAircraftHook,
+  resetAircraftWatchGroupState,
   syncedTails,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-watch-socket";
@@ -64,17 +66,41 @@ interface PendingPatchEntry {
 
 const pendingWrites = new Map<string, PendingPatchEntry>();
 
+export function resetAircraftSyncLiveBindings(): void {
+  for (const entry of pendingWrites.values()) {
+    clearTimeout(entry.timer);
+  }
+  pendingWrites.clear();
+  resetAircraftWatchGroupState();
+  for (const ac of getOpenAircraftTabs()) {
+    if (ac.hasUnreadComms) {
+      void setAircraftUnreadComms(ac.tail, false);
+    }
+  }
+}
+
 export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean> {
   if (
     err instanceof ApiError &&
     (err.status === 401 || err.status === 403) &&
     (err.code === "CREW_TOKEN_INVALID" ||
       err.code === "CREW_TOKEN_REVOKED" ||
-      err.code === "CREW_ACCESS_DENIED")
+      err.code === "CREW_ACCESS_DENIED" ||
+      err.code === "CREW_GROUP_SUSPENDED")
   ) {
-    closeAircraftWatchSocket();
-    await updateProfile({ crewToken: "", crewSharePayload: "" });
-    showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
+    resetAircraftSyncLiveBindings();
+    await updateProfile({
+      crewToken: "",
+      crewGroupId: "",
+      crewSharePayload: "",
+      crewGraceExpiresAt: null
+    });
+    showToast(
+      err.code === "CREW_GROUP_SUSPENDED"
+        ? "CREW ACCESS SUSPENDED — SCAN ACTIVE CREW QR"
+        : "CREW ACCESS ROTATED — SCAN UPDATED CREW QR",
+      "error"
+    );
     return true;
   }
   return false;

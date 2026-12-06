@@ -1,5 +1,9 @@
 import { getActiveAircraft } from "@entities/aircraft/store";
-import { getHomeStation3, getProfile } from "@entities/profile/store";
+import {
+  getCrewGraceState,
+  getHomeStation3,
+  getProfile
+} from "@entities/profile/store";
 import {
   getActiveCommsRoom,
   getPocketLockContext,
@@ -20,6 +24,7 @@ import {
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
+import { openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
@@ -63,6 +68,16 @@ export function mountCommsPage(container: HTMLElement): void {
 
   headerActions.append(leaveRoomBtn, backBtn);
   header.append(titleWrap, headerActions);
+
+  // Calm non-blocking Grace Countdown Banner (shown only on expiring grace tokens)
+  const graceBanner = document.createElement("div");
+  graceBanner.className = "crew-grace-banner hidden";
+  const graceCopySpan = document.createElement("span");
+  const graceScanBtn = document.createElement("button");
+  graceScanBtn.type = "button";
+  graceScanBtn.className = "btn-primary btn-xs";
+  graceScanBtn.textContent = "SCAN NEW QR";
+  graceBanner.append(graceCopySpan, graceScanBtn);
 
   // 2. SFU Voice & PTT Card
   const voiceCard = document.createElement("div");
@@ -153,7 +168,7 @@ export function mountCommsPage(container: HTMLElement): void {
   composer.append(voiceChatBtn, inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
-  container.append(header, voiceCard, rosterCard, chatCard);
+  container.append(header, graceBanner, voiceCard, rosterCard, chatCard);
 
   const resolveBackTarget = (): "overview" | "lobbies" => {
     const room = getActiveCommsRoom();
@@ -172,6 +187,10 @@ export function mountCommsPage(container: HTMLElement): void {
     void leaveActiveCommsRoom().then(() => {
       emitAppEvent("navigate", { page: target, pushHistory: false });
     });
+  });
+
+  graceScanBtn.addEventListener("click", () => {
+    openCrewAccessSwitchModal(() => renderComms());
   });
 
   joinVoiceBtn.addEventListener("click", () => {
@@ -258,6 +277,15 @@ export function mountCommsPage(container: HTMLElement): void {
       return;
     }
 
+    const grace = getCrewGraceState();
+    if (grace.inGrace) {
+      const dayWord = grace.daysRemaining === 1 ? "DAY" : "DAYS";
+      graceCopySpan.textContent = `CREW QR UPDATED — SCAN NEW CODE WITHIN ${grace.daysRemaining} ${dayWord}`;
+      graceBanner.classList.remove("hidden");
+    } else {
+      graceBanner.classList.add("hidden");
+    }
+
     titleEl.textContent = room.title || "CREW COMMS";
     backBtn.textContent =
       room.roomType === "ac" && getActiveAircraft()
@@ -330,7 +358,6 @@ export function mountCommsPage(container: HTMLElement): void {
         : "HOLD TO TALK (PTT)";
     }
 
-    // Roster Chips (Tap remote crew chip to mute locally)
     const myDeviceId = getProfile().deviceId;
     rosterHead.textContent = `CREW ROSTER (${room.roster.length}) — TAP REMOTE CHIP TO MUTE`;
     rosterList.innerHTML = "";
@@ -385,7 +412,6 @@ export function mountCommsPage(container: HTMLElement): void {
       }
     }
 
-    // Chat Messages
     const tz = getStationTimezone(getHomeStation3() || room.stationIcao);
     const latestMsg = room.messages[room.messages.length - 1];
     const msgKey = `${room.roomId}:${room.messages.length}:${latestMsg?.id ?? ""}`;
@@ -428,6 +454,7 @@ export function mountCommsPage(container: HTMLElement): void {
 
   onCommsUiUpdate(renderComms);
   onVoiceStateChange(renderComms);
+  onAppEvent("profile_changed", renderComms);
   onAppEvent("comms_room_changed", renderComms);
   onAppEvent("navigate", ({ page }) => {
     if (page === "comms") {

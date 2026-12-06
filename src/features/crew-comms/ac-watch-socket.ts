@@ -14,6 +14,7 @@ import {
 } from "@entities/profile/store";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
+import { showToast } from "@shared/ui/toast-modal";
 
 export interface ActiveRoomInspection {
   readonly active: boolean;
@@ -143,6 +144,12 @@ export function closeAircraftWatchSocket(): void {
   watchState = "offline";
 }
 
+export function resetAircraftWatchGroupState(): void {
+  closeAircraftWatchSocket();
+  syncedTails.clear();
+  liveCrewCounts.clear();
+}
+
 export function syncPassiveAircraftWatchSocket(): void {
   const ac = getActiveAircraft();
   if (
@@ -263,11 +270,25 @@ export function syncPassiveAircraftWatchSocket(): void {
     }
     if (watchWs !== ws) return;
     watchWs = null;
+    watchRoomId = "";
+    watchTail = "";
     watchState = "offline";
     emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_closed" });
 
     if (ev.code === 4401 || ev.code === 4403) {
-      void updateProfile({ crewToken: "", crewSharePayload: "" });
+      if (watchReconnectTimer) {
+        clearTimeout(watchReconnectTimer);
+        watchReconnectTimer = null;
+      }
+      syncedTails.clear();
+      liveCrewCounts.clear();
+      void updateProfile({
+        crewToken: "",
+        crewGroupId: "",
+        crewSharePayload: "",
+        crewGraceExpiresAt: null
+      });
+      showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
       return;
     }
     if (ev.code === 1000 || ev.code === 4000 || !isCrewUnlocked()) return;

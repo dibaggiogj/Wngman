@@ -17,11 +17,13 @@ import {
   joinOrSyncAllOpenAircraft,
   makeAircraftRoomId,
   registerCommsRoomBridge,
+  resetAircraftSyncLiveBindings,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-sync";
 import {
   applyIncomingRoomSocketMessage,
   broadcastHubRailBadges,
+  clearCachedHubGroupState,
   getRoomSummaryStatus,
   getStationActiveLobbies,
   isHubRoomUnread,
@@ -69,19 +71,23 @@ let activeWs: WebSocket | null = null;
 let activePingTimer: ReturnType<typeof setInterval> | null = null;
 let activeReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-let roomState: ActiveCommsRoomSnapshot = {
-  roomId: "",
-  roomType: "",
-  stationIcao: "",
-  title: "",
-  lobbyName: "",
-  tail: "",
-  clientId: "",
-  connected: false,
-  connecting: false,
-  roster: [],
-  messages: []
-};
+function createEmptyRoomState(): ActiveCommsRoomSnapshot {
+  return {
+    roomId: "",
+    roomType: "",
+    stationIcao: "",
+    title: "",
+    lobbyName: "",
+    tail: "",
+    clientId: "",
+    connected: false,
+    connecting: false,
+    roster: [],
+    messages: []
+  };
+}
+
+let roomState: ActiveCommsRoomSnapshot = createEmptyRoomState();
 
 const roomUiListeners = new Set<() => void>();
 
@@ -125,6 +131,8 @@ export function isRoomUnread(roomId: string): boolean {
 
 export async function redeemCrewInviteCode(rawInviteCode: string): Promise<{
   readonly ok: boolean;
+  readonly cancelled?: boolean;
+  readonly switched?: boolean;
   readonly error?: string;
 }> {
   const res = await redeemCrewInviteCodeOnHub(rawInviteCode, viewedRoomId(), roomState.roomId);
@@ -186,6 +194,17 @@ function closeActiveRoomSocketOnly(): void {
     }
     activeWs = null;
   }
+}
+
+function teardownAllLiveCommsForRevokeOrSwitch(): void {
+  closeActiveRoomSocketOnly();
+  exitPocketLock(true);
+  void leaveVoiceChannel(true);
+  roomState = createEmptyRoomState();
+  resetAircraftSyncLiveBindings();
+  clearCachedHubGroupState("", "");
+  emitAppEvent("comms_room_changed", { roomId: null, connected: false });
+  notifyCommsUiListeners();
 }
 
 function connectActiveCommsRoom(target: {
@@ -269,18 +288,29 @@ function connectActiveCommsRoom(target: {
     activePingTimer = null;
     if (activeWs !== ws) return;
     activeWs = null;
+
+    if (ev.code === 4401 || ev.code === 4403) {
+      teardownAllLiveCommsForRevokeOrSwitch();
+      void updateProfile({
+        crewToken: "",
+        crewGroupId: "",
+        crewSharePayload: "",
+        crewGraceExpiresAt: null
+      });
+      showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
+      return;
+    }
+
     roomState = { ...roomState, connected: false, connecting: false };
     emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
     refreshPocketLockUi();
     notifyCommsUiListeners();
 
-    if (ev.code === 4401 || ev.code === 4403) {
-      void updateProfile({ crewToken: "", crewSharePayload: "" });
-      return;
-    }
-    if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId) return;
+    if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId || !isCrewUnlocked()) return;
     activeReconnectTimer = setTimeout(() => {
-      if (roomState.roomId === target.roomId) connectActiveCommsRoom(target);
+      if (roomState.roomId === target.roomId && isCrewUnlocked()) {
+        connectActiveCommsRoom(target);
+      }
     }, 3_500);
   };
 }
@@ -352,19 +382,7 @@ export async function leaveActiveCommsRoom(): Promise<void> {
   closeActiveRoomSocketOnly();
   exitPocketLock(true);
   await leaveVoiceChannel(true);
-  roomState = {
-    roomId: "",
-    roomType: "",
-    stationIcao: "",
-    title: "",
-    lobbyName: "",
-    tail: "",
-    clientId: "",
-    connected: false,
-    connecting: false,
-    roster: [],
-    messages: []
-  };
+  roomState = createEmptyRoomState();
   emitAppEvent("comms_room_changed", { roomId: null, connected: false });
   syncPassiveAircraftWatchSocket();
   broadcastHubRailBadges(viewedRoomId(), "");
@@ -403,6 +421,10 @@ export function initCrewCommsFeature(): void {
     notifyCommsUiListeners();
   });
 
+  onAppEvent("crew_group_switched", () => {
+    teardownAllLiveCommsForRevokeOrSwitch();
+  });
+
   onAppEvent("navigate", ({ page }) => {
     currentPage = page;
     void flushPendingAircraftPatches();
@@ -427,6 +449,10 @@ export function initCrewCommsFeature(): void {
     const newSta = getHomeStationIcao();
     if (roomState.stationIcao && newSta && roomState.stationIcao !== newSta) {
       void leaveActiveCommsRoom();
+    }
+    if (!isCrewUnlocked() && roomState.roomId) {
+      teardownAllLiveCommsForRevokeOrSwitch();
+      return;
     }
     void pollStationRoomStatuses(true);
     void joinOrSyncAllOpenAircraft();

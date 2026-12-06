@@ -99,9 +99,10 @@
 - `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `FLASHLIGHT` torch, `1.586:1` Run/Taxi wallet-card cropper, WebP compression, and `track.stop()`.
 - `src/features/camera-media/photo-viewer.ts` — Zoomable (`−` / `100%` / `+` + `FULL SCREEN`) local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`) and memory-safe thumbnail strip renderer.
 - `src/features/qr-sync/qr-encoder.ts` — Pure-TypeScript ISO/IEC 18004 QR Code matrix generator (Versions 1–26, ECC Level L, Alphanumeric & Byte modes) and canvas renderer.
-- `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:` (including `cbDisplayFormat`), and `WNGCREW2:`.
-- `src/features/qr-sync/qr-modals.ts` — Offline QR share modal (`SAVE QR PNG` + JSON AirDrop fallback) and `1024px` `BarcodeDetector` + bundled `jsQR` + photo scanner.
-- `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, `WNGCREW2:`, and bundled `jsQR` decoding).
+- `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:` (including `cbDisplayFormat`), and multi-group `WNGCREW2:`.
+- `src/features/qr-sync/qr-print.ts` — CSP-safe black-on-white `@media print` QR flyer builder (`afterprint` cleanup), `COPY QR IMAGE` clipboard helper, and PNG downloader.
+- `src/features/qr-sync/qr-modals.ts` — Expanded QR share/print modal (`PRINT QR`, `COPY QR IMAGE`, `SAVE QR PNG`, `DONE` + Admin backup-code print toggle), online `WNGCREW2:` group-switch/unlock verifier, and `1024px` `BarcodeDetector` + bundled `jsQR` scanner.
+- `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, multi-group `WNGCREW2:`, and PC print sheet verification).
 - `src/features/doc-viewer/viewer-modal.ts` — Self-hosted `pdfjs-dist` multi-page `<canvas>` PDF viewer, zoomable image viewer, and Quick Ref card viewer.
 - `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import and `.json` Workspace backup/restore (including `known_tails` and `lotoConfig`).
 - `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat` and custom LOTO/door configs.
@@ -135,30 +136,40 @@
 - `src/pages/library/library-rows.ts` — Library Document and Personal Task row builders, ATA grouper, and QR help modal.
 - `src/pages/library/library-page.ts` — `LIBRARY` page (`DOCUMENTS` | `TASKS` tabs, 1-tap `.zip` Export/Import, QR scanner/help, single amber `SORT: ATA` ↔ `SORT: A-Z` toggles, and collapsible `MY FLEETS` filter tabs).
 - `src/pages/weather/weather-page.ts` — `WEATHER` page with `°F`/`°C` & `MPH`/`KT` toggles, `LAST UPDATED - HH:MM` badge, 12h strip, and NEXRAD radar.
-- `src/pages/comms/lobbies-page.ts` — Station-scoped `CREW LOBBIES` page with Crew QR share/scan, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.
-- `src/pages/comms/comms-page.ts` — `CREW COMMS` room view with SFU voice controls, pointer-captured PTT, Pocket Lock, tap-to-mute roster, and 10h chat.
+- `src/pages/comms/crew-access-modal.ts` — Crew QR / Backup Text Code switch modal (with headerless `SWITCH CREW ACCESS GROUP?` confirm) and reusable amber grace countdown banner.
+- `src/pages/comms/lobbies-page.ts` — Group- & station-scoped `CREW LOBBIES` page with Crew QR share/scan, `SCAN NEW QR TO SHARE` grace lock, `SCAN / SWITCH QR`, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.
+- `src/pages/comms/comms-page.ts` — `CREW COMMS` room view with non-blocking grace banner, SFU voice controls, pointer-captured PTT, Pocket Lock, tap-to-mute roster, and 10h chat.
 - `src/pages/profile/profile-card-lock.ts` — Reusable collapsible Profile card wrapper with 1.5-second hold-to-lock/unlock padlock.
 - `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)`, `RUN / TAXI` wallet scanner, Permissions, and Work History.
 - `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner, identity/station inputs, display/scale controls, `.json` backup, and 5-tap Admin trigger.
 - `src/pages/feedback/feedback-page.ts` — 3-tab `FEEDBACK & SUPPORT` page (`FEEDBACK` 5-star ratings, `REPORT BUG` severity + sanitized diagnostics, `FEATURE REQUEST`).
 - `src/pages/admin/admin-auth.ts` — Tab-scoped `sessionStorage` Owner Admin token manager and 3FA (`Email` + `Password` + `6-digit TOTP`) unlock modal.
-- `src/pages/admin/admin-tabs.ts` — Owner Admin sub-tabs for Flight API Quota/Settings, Costs & Reimbursement Ledger, and 1-tap Crew QR Rotation.
-- `src/pages/admin/admin-page.ts` — 3FA-gated `OWNER ADMIN PANEL` shell and Feedback Inbox manager.
+- `src/pages/admin/admin-send-template.ts` — Carrier-neutral `SEND TEMPLATE` sub-tab editor, token substitution engine (`{{REV}}`, `{{BACKUP_CODE}}`, `{{GRACE_DAYS}}`, `{{GRACE_DEADLINE}}`, `{{APP_URL}}`), and `SEND TO CONTACTS` modal.
+- `src/pages/admin/admin-crew-group-detail.ts` — Expandable Admin Group Detail Page (QR thumbnail print/expand, `END GRACE NOW`, private contacts/notes, soft/hard headcount cap, `ROTATE CODE`, and `SEND TO CONTACTS`).
+- `src/pages/admin/admin-crew-groups.ts` — `CREW GROUPS` overview list (`+ NEW GROUP`, `SHOW ARCHIVED`, rolling 30D active device counts, and grace/status badges).
+- `src/pages/admin/admin-crew-groups.test.ts` — Unit tests for `SEND TEMPLATE` token substitution, permanent `deviceId` stability across rotations, grace countdowns, and revocation offline-data safety.
+- `src/pages/admin/admin-tabs.ts` — Owner Admin sub-tabs for Flight API Quota/Settings (`5,000,000` ceiling), Costs Ledger, and `CREW GROUPS` | `SEND TEMPLATE` sub-tab host.
+- `src/pages/admin/admin-page.ts` — 3FA-gated `OWNER ADMIN PANEL` shell (2×2 mobile-portrait / 1×4 landscape & iPad tab grid) and Feedback Inbox manager.
 - `src/app/router-shell.ts` — SPA router, Left Rail dual UTC/station clock & 3-letter station badge, A/C safety/unread dots, and PWA Back-button exit lock.
 - `src/app/main.ts` — PWA entrypoint bootstrapping offline stores, mounting core pages, lazy-loading secondary routes/modals (precached via Workbox SW), and wiring polite Service Worker updates.
 
 ---
 
 ## 8. Cloudflare Worker, Durable Objects & E2E (`worker/`, `e2e/`)
-- `worker/types.ts` — Worker bindings, encrypted secret interfaces, `wngman.app` CORS/Origin guards, and 3-to-4 letter ICAO station helpers.
-- `worker/auth.ts` — Web Crypto HMAC-SHA256 Crew/Admin tokens, salted PBKDF2-SHA256 password verification, RFC 6238 TOTP, and edge rate limiter.
-- `worker/do-admin.ts` — SQLite `GlobalAdminDO` storing Feedback Inbox, AeroDataBox 4,800-unit monthly circuit breaker, Costs Ledger, and Crew QR version.
-- `worker/do-station-hub.ts` — SQLite `StationHubDO` (`hub:<ICAO>`) managing 50-cap custom station lobbies, 30-day idle prune, and zero-fanout room status.
-- `worker/do-crew-room.ts` — SQLite `CrewRoomDO` with WebSocket Hibernation, 10h chat auto-wipe, voice/Hot Mic roster, and shared aircraft state sync.
-- `worker/routes-flight.ts` — `/api/flight` proxy with 15m airport FIDS board, 5m tail cache, `1100ms` pacing, monthly unit cap check, and FlightAware fallback.
+- `worker/types.ts` — Worker bindings, multi-group/policy DTOs, `wngman.app` CORS/Origin guards, and group-scoped DO/ICAO station helpers.
+- `worker/auth.ts` — Web Crypto HMAC-SHA256 Crew/Admin tokens, group-grace token verifier, PBKDF2-SHA256 password verification, RFC 6238 TOTP, and NAT-safe/per-IP rate limiters.
+- `worker/crew-group-policy.ts` — Zod validation schemas, normalized `WNG-XXXX-WORD` backup-code helpers, 30-second group-policy cache + invalidator, and 24-hour check-in throttle.
+- `worker/crew-groups.ts` — SQLite `CrewGroupsRepo` managing multi-group access, zero-lockout `DEFAULT GROUP` seeding, 7-day grace rotation, `blockOverLimit`, and rolling 30D active devices.
+- `worker/do-admin.ts` — SQLite `GlobalAdminDO` storing Feedback Inbox, AeroDataBox monthly circuit breaker (default `4,800`, max `5,000,000`), Costs Ledger, `crew_groups` / `crew_group_devices`, and `send_template`.
+- `worker/do-station-hub.ts` — SQLite `StationHubDO` (`hub:<GROUP_ID>:<ICAO>`) managing 50-cap custom station lobbies, 30-day idle prune, and zero-fanout room status.
+- `worker/do-crew-room.ts` — SQLite `CrewRoomDO` (`lobby:<GROUP_ID>:<ICAO>:<NAME>` / `ac:<GROUP_ID>:<ICAO>:<TAIL>`) with WebSocket Hibernation, 30s active-socket policy re-check + `4403` live ejection, 10h chat auto-wipe, and aircraft sync.
+- `worker/routes-flight.ts` — `/api/flight` proxy with NAT-safe `deviceId` rate limits, 15m airport FIDS board, 5m tail cache, `1100ms` pacing, monthly unit cap check, and FlightAware fallback.
 - `worker/routes-weather-tiles.ts` — `/api/weather`, `/api/tiles/base/*`, `/api/tiles/nexrad/*`, `/api/faa-shard/:prefix` edge proxies, and Monday NWS cron.
-- `worker/routes-comms.ts` — Crew-gated `/api/crew/unlock`, `/api/room/status`, `/api/lobbies/create`, `/api/room/ws`, `/api/aircraft/*`, and `/api/voice/*` SFU/TURN routes.
-- `worker/routes-admin-feedback.ts` — Sanitized `/api/feedback` ingestion and 3FA-gated `/api/admin/*` endpoints.
+- `worker/routes-voice.ts` — Crew-gated `/api/voice/*` Cloudflare Realtime SFU and TURN credential proxy with `deviceId`-keyed rate limiting and SDP sanitization.
+- `worker/routes-comms.ts` — `/api/crew/unlock` (QR + normalized `backupCode` + 5-fail 15m IP lockout), `/api/crew/checkin`, `(groupId, station)` 3s-cached `/api/room/status`, `/api/lobbies/create`, `/api/room/ws`, and `/api/aircraft/*`.
+- `worker/routes-admin-feedback.ts` — Sanitized `/api/feedback` ingestion and 3FA-gated `/api/admin/*` endpoints (including `/api/admin/crew-groups*` and `/api/admin/send-template`).
 - `worker/index.ts` — Cloudflare Worker entrypoint enforcing Origin checks, `64 KB` body caps, `/api/*` routing, cron dispatch, and DO exports.
-- `worker/worker.test.ts` — Vitest negative security (`400`/`401`/`403`/`413`/`429`), 3FA Owner Admin, cross-station spoofing block, and Crew QR rotation tests.
-- `e2e/offline-pwa.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying strict single-origin CSP, `44×44 px` touch targets, `SHIFT BOARD`, `LOTO CONFIG` 2-tab layout + 5 action types, `LIBRARY` (`DOCUMENTS` | `TASKS`, `SORT: ATA` ↔ `SORT: A-Z`, collapsible manufacturer tabs, `ADD LOCAL DOCUMENT`), Cowls/Doors closeout gate, and ETOPS recall.
+- `worker/test-do-harness.ts` — Stateful in-memory SQLite Durable Object & Hibernating WebSocket test harness for Worker unit/security suites.
+- `worker/worker.test.ts` — Vitest negative security (`400`/`401`/`403`/`413`/`429`), 3FA Owner Admin, zero-lockout `DEFAULT GROUP` migration, and brute-force lockout tests.
+- `worker/crew-groups.test.ts` — Vitest multi-group DO isolation, dual grace rotation (`WNGCREW2:` vs immediate old `backupCode` cutoff), `4403` 30s alarm ejection, `blockOverLimit`, 30s policy cache invalidation, `5,000,000` cap, and NAT-safe rate-limit tests.
+- `e2e/offline-pwa.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying strict single-origin CSP, `44×44 px` touch targets, 2×2 portrait / 1×4 landscape & iPad Admin tabs, `CREW GROUPS` + `PRINT QR` flyer controls, offline Crew unlock safety, `SHIFT BOARD`, `LOTO CONFIG`, `LIBRARY`, and Cowls/Doors closeout gate.

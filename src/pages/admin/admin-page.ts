@@ -93,6 +93,7 @@ export function mountAdminPage(container: HTMLElement): void {
 
   const fbTabBtn = document.createElement("button");
   fbTabBtn.type = "button";
+  fbTabBtn.id = "admin-tab-feedback";
   fbTabBtn.className = "admin-tab-btn active";
   const fbTabLbl = document.createElement("span");
   fbTabLbl.textContent = "FEEDBACK INBOX";
@@ -102,11 +103,13 @@ export function mountAdminPage(container: HTMLElement): void {
 
   const flightTabBtn = document.createElement("button");
   flightTabBtn.type = "button";
+  flightTabBtn.id = "admin-tab-flight";
   flightTabBtn.className = "admin-tab-btn";
   flightTabBtn.textContent = "FLIGHT API & QUOTA";
 
   const costsTabBtn = document.createElement("button");
   costsTabBtn.type = "button";
+  costsTabBtn.id = "admin-tab-costs";
   costsTabBtn.className = "admin-tab-btn";
   const costsTabLbl = document.createElement("span");
   costsTabLbl.textContent = "COSTS LEDGER";
@@ -116,6 +119,7 @@ export function mountAdminPage(container: HTMLElement): void {
 
   const crewTabBtn = document.createElement("button");
   crewTabBtn.type = "button";
+  crewTabBtn.id = "admin-tab-crew";
   crewTabBtn.className = "admin-tab-btn";
   crewTabBtn.textContent = "CREW QR & SECURITY";
 

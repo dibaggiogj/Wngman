@@ -232,6 +232,48 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
         });
         return;
       }
+      if (url.endsWith("/api/admin/crew-groups")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            groups: [
+              {
+                groupId: "KR9X2P4M",
+                isDefault: true,
+                label: "DEFAULT GROUP",
+                notes: "E2E GROUP",
+                contacts: ["lead@example.com"],
+                activeVersion: 2,
+                graceVersion: 1,
+                graceExpiresAt: Date.now() + 5 * 86_400_000,
+                graceDays: 7,
+                rotatedAt: Date.now() - 86_400_000,
+                backupCode: "WNG-4829-KILO",
+                headcountLimit: 250,
+                blockOverLimit: false,
+                activeDevices30d: 14,
+                status: "ACTIVE",
+                crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig"
+              }
+            ]
+          })
+        });
+        return;
+      }
+      if (url.endsWith("/api/admin/send-template")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            template: {
+              subject: "MX WNGMAN — REV {{REV}}",
+              body: "BACKUP: {{BACKUP_CODE}} ({{GRACE_DAYS}}D)"
+            }
+          })
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -251,6 +293,59 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await page.fill('.modal-box input[inputmode="numeric"]', "123456");
     await page.click('.modal-box button[type="submit"]');
     await expect(page.locator("#page-admin h1")).toHaveText("OWNER ADMIN PANEL");
+
+    // Verify 2x2 Admin Tab Grid at 390x844 portrait and 1x4 row at 844x390 & 834x1194 (>= 44x44px, zero clipping)
+    for (const vp of [
+      { width: 390, height: 844, isPortraitGrid: true },
+      { width: 844, height: 390, isPortraitGrid: false },
+      { width: 834, height: 1194, isPortraitGrid: false }
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      const b1 = await page.locator("#admin-tab-feedback").boundingBox();
+      const b2 = await page.locator("#admin-tab-flight").boundingBox();
+      const b3 = await page.locator("#admin-tab-costs").boundingBox();
+      const b4 = await page.locator("#admin-tab-crew").boundingBox();
+      for (const b of [b1, b2, b3, b4]) {
+        expect(b!.width).toBeGreaterThanOrEqual(44);
+        expect(b!.height).toBeGreaterThanOrEqual(44);
+      }
+      if (vp.isPortraitGrid) {
+        expect(Math.abs(b1!.y - b2!.y)).toBeLessThanOrEqual(2);
+        expect(Math.abs(b3!.y - b4!.y)).toBeLessThanOrEqual(2);
+        expect(b3!.y).toBeGreaterThan(b1!.y + 30);
+      } else {
+        expect(Math.abs(b1!.y - b4!.y)).toBeLessThanOrEqual(2);
+        expect(b1!.x).toBeLessThan(b2!.x);
+        expect(b2!.x).toBeLessThan(b3!.x);
+        expect(b3!.x).toBeLessThan(b4!.x);
+      }
+      const adminClip = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".admin-tab-btn")).some(
+          (el) => el.scrollWidth > el.clientWidth + 1
+        )
+      );
+      expect(adminClip).toBe(false);
+    }
+
+    // Verify CREW GROUPS | SEND TEMPLATE sub-tabs, expandable Group Detail Page, and PRINT QR controls
+    await page.click("#admin-tab-crew");
+    await expect(page.locator("#btn-admin-subtab-groups")).toHaveText("CREW GROUPS");
+    await expect(page.locator("#btn-admin-subtab-template")).toHaveText("SEND TEMPLATE");
+    await page.locator(".admin-group-row-btn", { hasText: "DEFAULT GROUP" }).click();
+    await expect(page.locator("#page-admin button", { hasText: "← ALL GROUPS" })).toBeVisible();
+    await expect(page.locator("#page-admin button", { hasText: "END GRACE NOW" })).toBeVisible();
+    await page.evaluate(() => {
+      window.print = (): void => {};
+    });
+    await page.click(".admin-qr-thumb-btn");
+    const backupPrintChk = page.locator("#chk-qr-print-backup-code");
+    await expect(backupPrintChk).not.toBeChecked();
+    await page.locator(".modal-box button", { hasText: "PRINT QR" }).click();
+    await expect(page.locator("#wngman-qr-print-sheet")).toContainText("MX WNGMAN — CREW ACCESS QR");
+    await expect(page.locator("#wngman-qr-print-sheet")).not.toContainText("WNG-4829-KILO");
+    await page.locator(".modal-box button", { hasText: "DONE" }).click();
+    await expect(page.locator("#wngman-qr-print-sheet")).toHaveCount(0);
+
     await page.locator("#page-admin button", { hasText: "← PROFILE" }).click();
 
     // Wait for SW precache, switch to Airplane Mode, and reload fresh
@@ -564,6 +659,15 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(0);
     await expect(page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
     await page.locator(".modal-box button", { hasText: "CANCEL" }).click();
+
+    // Verify offline Crew Comms unlock displays calm message without clearing local state
+    await page.click("#rail-btn-lobbies");
+    await expect(page.locator("#lobbies-offline-unlock-note")).toContainText(
+      "CONNECT TO INTERNET TO UNLOCK CREW COMMS"
+    );
+    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.click("#btn-lobbies-unlock-code");
+    await expect(page.locator("#lobbies-offline-unlock-note")).toBeVisible();
 
     expect(pageErrors).toEqual([]);
     expect(externalRequests).toEqual([]);

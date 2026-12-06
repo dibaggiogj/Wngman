@@ -1,5 +1,6 @@
 import { getOpenAircraftTabs } from "@entities/aircraft/store";
 import {
+  getCrewGraceState,
   getHomeStation3,
   getHomeStationIcao,
   getProfile,
@@ -28,6 +29,10 @@ import {
   openCrewInviteQrModal,
   openQrScannerModal
 } from "@features/qr-sync/qr-modals";
+import {
+  buildCrewGraceBanner,
+  openCrewAccessSwitchModal
+} from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
 import { showToast } from "@shared/ui/toast-modal";
@@ -95,18 +100,13 @@ function buildLobbyCardNode(params: {
   starBtn.title = starred ? "REMOVE FROM FAVORITES" : "PIN TO FAVORITES";
   starBtn.setAttribute(
     "aria-label",
-    starred
-      ? `UNSTAR ${params.lobbyName}`
-      : `STAR ${params.lobbyName}`
+    starred ? `UNSTAR ${params.lobbyName}` : `STAR ${params.lobbyName}`
   );
   starBtn.textContent = starred ? "★" : "☆";
   starBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
     void (async () => {
-      const res = await toggleFavoriteLobby(
-        params.stationIcao,
-        params.lobbyName
-      );
+      const res = await toggleFavoriteLobby(params.stationIcao, params.lobbyName);
       if (!res.ok) {
         showToast(res.error ?? "FAVORITE LIMIT REACHED", "error");
         return;
@@ -141,12 +141,25 @@ export function mountLobbiesPage(container: HTMLElement): void {
   const shareCrewQrBtn = document.createElement("button");
   shareCrewQrBtn.type = "button";
   shareCrewQrBtn.className = "btn-secondary";
+  shareCrewQrBtn.id = "btn-lobbies-share-crew-qr";
   shareCrewQrBtn.textContent = "SHARE CREW QR";
   shareCrewQrBtn.addEventListener("click", () => {
     const prof = getProfile();
     if (!prof.crewToken) return;
-    openCrewInviteQrModal(prof.crewToken, prof.station);
+    if (getCrewGraceState(prof).inGrace) {
+      showToast("SCAN NEW QR TO SHARE", "error");
+      return;
+    }
+    openCrewInviteQrModal(prof.crewToken, prof.station, {
+      groupId: prof.crewGroupId
+    });
   });
+
+  const switchQrBtn = document.createElement("button");
+  switchQrBtn.type = "button";
+  switchQrBtn.className = "btn-secondary";
+  switchQrBtn.id = "btn-lobbies-switch-qr";
+  switchQrBtn.textContent = "SCAN / SWITCH QR";
 
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
@@ -157,7 +170,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
     void pollStationRoomStatuses(true);
   });
 
-  headerActions.append(noiseFilterBtn, shareCrewQrBtn, refreshBtn);
+  headerActions.append(noiseFilterBtn, shareCrewQrBtn, switchQrBtn, refreshBtn);
   header.append(titleEl, headerActions);
 
   const bodyHost = document.createElement("div");
@@ -171,12 +184,20 @@ export function mountLobbiesPage(container: HTMLElement): void {
     const sta3 = getHomeStation3() || "---";
     const stationIcao = getHomeStationIcao();
     const unlocked = isCrewUnlocked();
-    const offline =
-      typeof navigator !== "undefined" && !navigator.onLine;
+    const grace = getCrewGraceState();
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
 
     titleEl.textContent = `CREW LOBBIES — ${sta3}`;
     shareCrewQrBtn.classList.toggle("hidden", !unlocked);
+    switchQrBtn.classList.toggle("hidden", !unlocked);
     refreshBtn.classList.toggle("hidden", !unlocked);
+
+    shareCrewQrBtn.textContent = grace.inGrace
+      ? "SCAN NEW QR TO SHARE"
+      : "SHARE CREW QR";
+    shareCrewQrBtn.classList.toggle("is-locked", grace.inGrace);
+    shareCrewQrBtn.setAttribute("aria-disabled", grace.inGrace ? "true" : "false");
+
     bodyHost.innerHTML = "";
 
     if (!unlocked) {
@@ -201,11 +222,23 @@ export function mountLobbiesPage(container: HTMLElement): void {
         "SCAN A COWORKER'S CREW QR (OR READY-ROOM WALL QR) TO UNLOCK STATION LOBBIES AND SHARED AIRCRAFT NOTEPADS. ALL OFFLINE TOOLS WORK WITHOUT UNLOCKING.";
       copy.append(head, sub);
 
+      const offlineStatusNote = document.createElement("div");
+      offlineStatusNote.className = offline ? "empty-note" : "empty-note hidden";
+      offlineStatusNote.id = "lobbies-offline-unlock-note";
+      offlineStatusNote.textContent =
+        "CONNECT TO INTERNET TO UNLOCK CREW COMMS";
+
       const scanBtn = document.createElement("button");
       scanBtn.type = "button";
       scanBtn.className = "btn-primary";
+      scanBtn.id = "btn-lobbies-scan-crew-qr";
       scanBtn.textContent = "SCAN CREW QR";
       scanBtn.addEventListener("click", () => {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          offlineStatusNote.classList.remove("hidden");
+          showToast("CONNECT TO INTERNET TO UNLOCK CREW COMMS", "error");
+          return;
+        }
         openQrScannerModal({
           title: "SCAN CREW ACCESS QR",
           expectedKind: "crew_unlock",
@@ -222,18 +255,25 @@ export function mountLobbiesPage(container: HTMLElement): void {
       codeRow.className = "lobby-search-row";
       const codeInput = document.createElement("input");
       codeInput.type = "password";
-      codeInput.placeholder = "OR ENTER CREW INVITE CODE...";
+      codeInput.id = "inp-lobbies-backup-code";
+      codeInput.placeholder = "OR ENTER CREW BACKUP CODE...";
       codeInput.autocomplete = "off";
 
       const unlockBtn = document.createElement("button");
       unlockBtn.type = "button";
       unlockBtn.className = "btn-secondary";
+      unlockBtn.id = "btn-lobbies-unlock-code";
       unlockBtn.textContent = "UNLOCK";
       unlockBtn.addEventListener("click", () => {
         void (async () => {
           const res = await redeemCrewInviteCode(codeInput.value);
           if (!res.ok) {
-            showToast(res.error ?? "INVALID CREW INVITE CODE", "error");
+            if (res.error === "CONNECT TO INTERNET TO UNLOCK CREW COMMS") {
+              offlineStatusNote.classList.remove("hidden");
+            }
+            if (!res.cancelled) {
+              showToast(res.error ?? "INVALID CREW INVITE CODE", "error");
+            }
             return;
           }
           codeInput.value = "";
@@ -243,9 +283,17 @@ export function mountLobbiesPage(container: HTMLElement): void {
       });
 
       codeRow.append(codeInput, unlockBtn);
-      gateCard.append(banner, codeRow);
+      gateCard.append(banner, codeRow, offlineStatusNote);
       bodyHost.appendChild(gateCard);
       return;
+    }
+
+    const graceBanner = buildCrewGraceBanner({
+      includeScanButton: true,
+      onUpdated: renderDirectory
+    });
+    if (graceBanner) {
+      bodyHost.appendChild(graceBanner);
     }
 
     if (offline) {
@@ -469,6 +517,10 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
     populateSections();
   };
+
+  switchQrBtn.addEventListener("click", () => {
+    openCrewAccessSwitchModal(renderDirectory);
+  });
 
   onCommsUiUpdate(renderDirectory);
   onAppEvent("profile_changed", renderDirectory);

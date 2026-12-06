@@ -28,7 +28,8 @@ import {
 } from "@features/crew-comms/sfu-voice";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
-import { apiFetchJson } from "@shared/lib/http";
+import { ApiError, apiFetchJson } from "@shared/lib/http";
+import { openConfirmModal } from "@shared/ui/toast-modal";
 
 export interface RoomSummaryStatus {
   readonly roomId: string;
@@ -72,12 +73,21 @@ export interface ActiveCommsRoomSnapshot {
 interface RoomStatusApiResponse {
   readonly statuses?: Readonly<Record<string, RoomSummaryStatus>>;
   readonly stationLobbies?: readonly RoomSummaryStatus[];
+  readonly isGrace?: boolean;
+  readonly graceExpiresAt?: number | null;
 }
 
 interface CrewUnlockApiResponse {
   readonly ok: boolean;
-  readonly crewToken: string;
+  readonly requiresSwitchConfirm?: boolean;
+  readonly crewToken?: string;
+  readonly groupId?: string;
+  readonly isGrace?: boolean;
+  readonly graceExpiresAt?: number | null;
 }
+
+const CHECKIN_INTERVAL_MS = 24 * 60 * 60 * 1000;
+let checkinInFlight = false;
 
 const statusMap = new Map<string, RoomSummaryStatus>();
 let stationDirectoryLobbies: RoomSummaryStatus[] = [];
@@ -114,6 +124,20 @@ export function getRoomSummaryStatus(roomId: string): RoomSummaryStatus {
 
 export function getStationActiveLobbies(): readonly RoomSummaryStatus[] {
   return stationDirectoryLobbies;
+}
+
+export function clearCachedHubGroupState(
+  viewedRoomId: string,
+  activeRoomId: string
+): void {
+  statusMap.clear();
+  stationDirectoryLobbies = [];
+  for (const ac of getOpenAircraftTabs()) {
+    if (ac.hasUnreadComms) {
+      void setAircraftUnreadComms(ac.tail, false);
+    }
+  }
+  broadcastHubRailBadges(viewedRoomId, activeRoomId);
 }
 
 export function isHubRoomUnread(roomId: string, viewedRoomId: string): boolean {
@@ -179,6 +203,30 @@ export function recordHubChatSummary(
   broadcastHubRailBadges(viewedRoomId, activeRoomId);
 }
 
+function maybeSendDailyDeviceCheckin(): void {
+  if (checkinInFlight) return;
+  const prof = getProfile();
+  if (!prof.crewToken || !prof.deviceId) return;
+  if (Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
+
+  checkinInFlight = true;
+  void apiFetchJson("/api/crew/checkin", {
+    method: "POST",
+    auth: "crew",
+    body: { deviceId: prof.deviceId },
+    diagnosticScope: "CREW_CHECKIN"
+  })
+    .then(async () => {
+      await updateProfile({ lastDeviceCheckinAt: Date.now() });
+    })
+    .catch(() => {
+      // Non-blocking heartbeat; retry on future poll
+    })
+    .finally(() => {
+      checkinInFlight = false;
+    });
+}
+
 export async function pollHubRoomStatuses(
   viewedRoomId: string,
   activeRoomId: string,
@@ -208,6 +256,19 @@ export async function pollHubRoomStatuses(
       auth: "crew",
       diagnosticScope: "HUB_STATUS"
     });
+
+    const prof = getProfile();
+    const nextGraceExp =
+      res.isGrace && typeof res.graceExpiresAt === "number"
+        ? res.graceExpiresAt
+        : null;
+    if (prof.crewGraceExpiresAt !== nextGraceExp) {
+      await updateProfile({
+        crewGraceExpiresAt: nextGraceExp,
+        ...(nextGraceExp ? { crewSharePayload: "" } : {})
+      });
+    }
+
     const cutoff = Date.now() - LIMITS.CHAT_RETENTION_MS;
     if (res.statuses && typeof res.statuses === "object") {
       for (const [roomId, info] of Object.entries(res.statuses)) {
@@ -222,6 +283,7 @@ export async function pollHubRoomStatuses(
       });
     }
     broadcastHubRailBadges(viewedRoomId, activeRoomId);
+    maybeSendDailyDeviceCheckin();
   } catch (err: unknown) {
     await handleRevokedCrewTokenError(err);
   }
@@ -231,24 +293,88 @@ export async function redeemCrewInviteCodeOnHub(
   rawInviteCode: string,
   viewedRoomId: string,
   activeRoomId: string
-): Promise<{ readonly ok: boolean; readonly error?: string }> {
+): Promise<{
+  readonly ok: boolean;
+  readonly cancelled?: boolean;
+  readonly switched?: boolean;
+  readonly error?: string;
+}> {
   const code = rawInviteCode.trim();
   if (!code) return { ok: false, error: "ENTER A CREW INVITE CODE" };
-  try {
-    const res = await apiFetchJson<CrewUnlockApiResponse>("/api/crew/unlock", {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return { ok: false, error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS" };
+  }
+
+  const prof = getProfile();
+  const alreadyUnlocked = isCrewUnlocked(prof);
+  const currentGroupId = alreadyUnlocked ? prof.crewGroupId : "";
+
+  const requestCodeUnlock = async (confirmSwitch: boolean): Promise<CrewUnlockApiResponse> =>
+    apiFetchJson<CrewUnlockApiResponse>("/api/crew/unlock", {
       method: "POST",
       auth: "public",
-      body: { inviteCode: code, deviceId: getProfile().deviceId },
+      body: {
+        inviteCode: code,
+        deviceId: prof.deviceId,
+        ...(currentGroupId ? { currentGroupId } : {}),
+        ...(confirmSwitch ? { confirmSwitch: true } : {})
+      },
       diagnosticScope: "CREW_UNLOCK"
     });
-    if (!res.ok || !res.crewToken) return { ok: false, error: "INVALID CREW INVITE CODE" };
-    await updateProfile({ crewToken: res.crewToken });
-    await pollHubRoomStatuses(viewedRoomId, activeRoomId, true);
+
+  try {
+    let res = await requestCodeUnlock(false);
+    let switched = false;
+
+    if (res.requiresSwitchConfirm) {
+      const confirmed = await openConfirmModal({
+        message: "SWITCH CREW ACCESS GROUP?",
+        confirmLabel: "SWITCH",
+        cancelLabel: "CANCEL",
+        tone: "primary"
+      });
+      if (!confirmed) {
+        return { ok: false, cancelled: true };
+      }
+      switched = true;
+      res = await requestCodeUnlock(true);
+    }
+
+    if (!res.ok || !res.crewToken) {
+      return { ok: false, error: "INVALID CREW INVITE CODE" };
+    }
+
+    const nextGroupId = (res.groupId ?? "").toUpperCase();
+    if (alreadyUnlocked && currentGroupId && nextGroupId && currentGroupId !== nextGroupId) {
+      switched = true;
+      emitAppEvent("crew_group_switched", {
+        previousGroupId: currentGroupId,
+        nextGroupId
+      });
+    }
+
+    await updateProfile({
+      crewToken: res.crewToken,
+      crewGroupId: nextGroupId,
+      crewSharePayload: "",
+      crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
+      lastDeviceCheckinAt: Date.now()
+    });
+    await pollHubRoomStatuses(viewedRoomId, switched ? "" : activeRoomId, true);
     void joinOrSyncAllOpenAircraft();
     syncPassiveAircraftWatchSocket();
-    return { ok: true };
+    return { ok: true, switched };
   } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : "CREW UNLOCK FAILED" };
+    if (
+      err instanceof ApiError &&
+      (err.code === "NETWORK_OFFLINE" || err.code === "FETCH_TIMEOUT")
+    ) {
+      return { ok: false, error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS" };
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "CREW UNLOCK FAILED"
+    };
   }
 }
 

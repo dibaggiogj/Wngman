@@ -1,8 +1,8 @@
-import { getHomeStation3, updateProfile } from "@entities/profile/store";
-import { openCrewInviteQrModal } from "@features/qr-sync/qr-modals";
 import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
+import { renderAdminCrewGroupsSubTab } from "@pages/admin/admin-crew-groups";
+import { renderAdminSendTemplateSubTab } from "@pages/admin/admin-send-template";
 import { apiFetchJson } from "@shared/lib/http";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 
 interface AdminApiSettingsPayload {
   readonly settings: {
@@ -32,12 +32,6 @@ interface CostLedgerEntry {
 
 interface AdminCostsPayload {
   readonly entries: readonly CostLedgerEntry[];
-}
-
-interface CrewQrAdminPayload {
-  readonly inviteVersion: number;
-  readonly crewToken: string;
-  readonly rotatedAt: string;
 }
 
 function makeStatBox(label: string, value: string): HTMLElement {
@@ -114,6 +108,8 @@ export async function renderAdminFlightQuotaTab(
 
     const capInput = document.createElement("input");
     capInput.type = "number";
+    capInput.min = "100";
+    capInput.max = "5000000";
     capInput.value = String(cap);
     capInput.placeholder = "MONTHLY UNIT CAP (4800)";
 
@@ -141,7 +137,10 @@ export async function renderAdminFlightQuotaTab(
             auth: "admin",
             body: {
               provider: provSelect.value,
-              monthlyUnitCap: Number(capInput.value) || 4800,
+              monthlyUnitCap: Math.max(
+                100,
+                Math.min(5_000_000, Number(capInput.value) || 4800)
+              ),
               fidsCacheMinutes: Number(fidsInput.value) || 15,
               tailCacheMinutes: Number(tailInput.value) || 5
             },
@@ -308,74 +307,54 @@ export async function renderAdminCostsTab(
 export async function renderAdminCrewSecurityTab(
   host: HTMLElement
 ): Promise<void> {
-  host.innerHTML = `<div class="empty-note">LOADING CREW ACCESS STATE...</div>`;
-  try {
-    const info = await apiFetchJson<CrewQrAdminPayload>("/api/admin/crew-qr", {
-      auth: "admin",
-      diagnosticScope: "ADMIN_CREW_QR"
-    });
-    host.innerHTML = "";
+  host.innerHTML = "";
+  let activeSubTab: "groups" | "template" = "groups";
 
-    const card = document.createElement("div");
-    card.className = "admin-card";
+  const subTabBar = document.createElement("div");
+  subTabBar.className = "admin-subtab-bar";
 
-    const head = document.createElement("h2");
-    head.textContent = "CREW INVITE QR & LEAK RECOVERY";
+  const groupsBtn = document.createElement("button");
+  groupsBtn.type = "button";
+  groupsBtn.className = "mode-tab-btn active";
+  groupsBtn.id = "btn-admin-subtab-groups";
+  groupsBtn.textContent = "CREW GROUPS";
 
-    const stats = document.createElement("div");
-    stats.className = "admin-stat-grid";
-    stats.append(
-      makeStatBox("ACTIVE INVITE VERSION", `V${info.inviteVersion}`),
-      makeStatBox("LAST ROTATED", info.rotatedAt || "INITIAL")
-    );
+  const templateBtn = document.createElement("button");
+  templateBtn.type = "button";
+  templateBtn.className = "mode-tab-btn";
+  templateBtn.id = "btn-admin-subtab-template";
+  templateBtn.textContent = "SEND TEMPLATE";
 
-    const callout = document.createElement("div");
-    callout.className = "admin-helper-callout";
-    callout.textContent =
-      "CREW QR TOKENS REMAIN VALID INDEFINITELY SO MECHANICS NEVER HAVE TO RE-SCAN MONTHLY. ROTATING INCREMENTS THE REQUIRED VERSION AT THE CLOUDFLARE EDGE, IMMEDIATELY REVOKING ALL PREVIOUSLY SCANNED DEVICES AND OLD PRINTED WALL STICKERS.";
+  subTabBar.append(groupsBtn, templateBtn);
 
-    const btnRow = document.createElement("div");
-    btnRow.className = "admin-btn-row";
+  const subHost = document.createElement("div");
+  subHost.style.display = "flex";
+  subHost.style.flexDirection = "column";
+  subHost.style.gap = "12px";
 
-    const showQrBtn = document.createElement("button");
-    showQrBtn.type = "button";
-    showQrBtn.className = "btn-primary";
-    showQrBtn.textContent = "SHOW / SAVE PRINTABLE CREW QR";
-    showQrBtn.addEventListener("click", () => {
-      void updateProfile({ crewToken: info.crewToken });
-      openCrewInviteQrModal(info.crewToken, getHomeStation3());
-    });
+  host.append(subTabBar, subHost);
 
-    const rotateBtn = document.createElement("button");
-    rotateBtn.type = "button";
-    rotateBtn.className = "btn-danger";
-    rotateBtn.textContent = "ROTATE CREW INVITE QR";
-    rotateBtn.addEventListener("click", () => {
-      void (async () => {
-        const ok = await openConfirmModal({
-          message:
-            "INVALIDATE ALL EXISTING CREW DEVICES & OLD WALL QR CODES IMMEDIATELY AND GENERATE A NEW CREW QR?",
-          confirmLabel: "ROTATE NOW",
-          cancelLabel: "CANCEL",
-          tone: "danger"
-        });
-        if (!ok) return;
-        const rotated = await apiFetchJson<CrewQrAdminPayload>(
-          "/api/admin/rotate-crew",
-          { method: "POST", auth: "admin", diagnosticScope: "ADMIN_CREW_QR" }
-        );
-        await updateProfile({ crewToken: rotated.crewToken });
-        showToast(`ROTATED TO CREW QR V${rotated.inviteVersion}`, "success");
-        openCrewInviteQrModal(rotated.crewToken, getHomeStation3());
-        void renderAdminCrewSecurityTab(host);
-      })();
-    });
+  const syncSubTab = (): void => {
+    groupsBtn.classList.toggle("active", activeSubTab === "groups");
+    templateBtn.classList.toggle("active", activeSubTab === "template");
+    if (activeSubTab === "groups") {
+      void renderAdminCrewGroupsSubTab(subHost);
+    } else {
+      void renderAdminSendTemplateSubTab(subHost);
+    }
+  };
 
-    btnRow.append(showQrBtn, rotateBtn);
-    card.append(head, stats, callout, btnRow);
-    host.appendChild(card);
-  } catch (err: unknown) {
-    if (handleAdminAuthFailure(err)) return;
-    host.innerHTML = `<div class="admin-error">UNABLE TO LOAD CREW QR SECURITY SETTINGS</div>`;
-  }
+  groupsBtn.addEventListener("click", () => {
+    if (activeSubTab === "groups") return;
+    activeSubTab = "groups";
+    syncSubTab();
+  });
+
+  templateBtn.addEventListener("click", () => {
+    if (activeSubTab === "template") return;
+    activeSubTab = "template";
+    syncSubTab();
+  });
+
+  syncSubTab();
 }
