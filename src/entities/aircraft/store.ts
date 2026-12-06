@@ -128,8 +128,18 @@ export async function openOrFocusAircraftTab(
   tailRaw: string,
   options: { readonly autoFetchFlight?: boolean } = {}
 ): Promise<{ readonly ok: boolean; readonly aircraft?: AircraftTabRecord; readonly error?: string }> {
-  const cleanTail = tailRaw.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const normalizedTail = cleanTail.startsWith("N") ? cleanTail : `N${cleanTail}`;
+  const cleanTail = tailRaw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!cleanTail) return { ok: false, error: "ENTER A VALID TAIL NUMBER" };
+  const normalizedTail = /^[0-9]/.test(cleanTail)
+    ? `N${cleanTail.replace(/-/g, "")}`
+    : cleanTail.startsWith("N")
+      ? cleanTail.replace(/-/g, "")
+      : cleanTail;
   if (normalizedTail.length < 2) return { ok: false, error: "ENTER A VALID TAIL NUMBER" };
 
   const existing = tabsCache.find((t) => t.tail === normalizedTail);

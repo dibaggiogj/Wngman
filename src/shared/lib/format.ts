@@ -160,22 +160,36 @@ export function formatDualClock(
  * - "invalid": Unrecognized input
  */
 export function parseTailOrNoseInput(raw: string): ParsedTailInput {
-  const clean = raw.trim().toUpperCase().replace(/[\s-]+/g, "");
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
   if (!clean) return { kind: "invalid", normalized: "" };
 
   if (/^\d{3,4}$/.test(clean)) {
     return { kind: "nose", normalized: clean };
   }
 
-  if (/^N[1-9][0-9A-Z]{0,4}$/.test(clean) && clean.length >= 2) {
+  const noHyphen = clean.replace(/-/g, "");
+  if (/^N[1-9][0-9A-Z]{0,4}$/.test(noHyphen) && noHyphen.length >= 2) {
+    return { kind: "tail", normalized: noHyphen };
+  }
+
+  if (/^[1-9]\d{0,3}[A-Z]{1,2}$/.test(noHyphen) && noHyphen.length <= 5) {
+    return { kind: "tail", normalized: `N${noHyphen}` };
+  }
+
+  // Foreign / international registrations (e.g., C-FGDT, G-XWBA, JA808A, 9V-SMA)
+  if (/^[A-Z0-9]{1,3}-[A-Z0-9]{1,5}$/.test(clean) && !clean.startsWith("N-")) {
+    return { kind: "tail", normalized: clean };
+  }
+  if (/^[A-MO-Z][A-Z0-9]{2,6}$/.test(clean)) {
     return { kind: "tail", normalized: clean };
   }
 
-  if (/^[1-9]\d{0,3}[A-Z]{1,2}$/.test(clean) && clean.length <= 5) {
-    return { kind: "tail", normalized: `N${clean}` };
-  }
-
-  return { kind: "invalid", normalized: clean };
+  return { kind: "invalid", normalized: noHyphen };
 }
 
 export function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {

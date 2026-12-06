@@ -55,9 +55,16 @@ let commercialPackPromise: Promise<Readonly<Record<string, FaaRegistryEntry>>> |
 const gaShardMemCache = new Map<string, Readonly<Record<string, FaaRegistryEntry>>>();
 
 function cleanTailKey(rawTail: string): string {
-  const clean = rawTail.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const clean = rawTail
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
   if (!clean) return "";
-  return clean.startsWith("N") ? clean : `N${clean}`;
+  if (/^[0-9]/.test(clean)) return `N${clean.replace(/-/g, "")}`;
+  if (clean.startsWith("N")) return clean.replace(/-/g, "");
+  return clean;
 }
 
 function getGaShardPrefix(tail: string): string {
@@ -223,43 +230,108 @@ export async function resolveTailMetadata(tailRaw: string): Promise<{
   };
 }
 
-export async function searchTailsByNosePrefix(
-  noseDigitsRaw: string,
+export interface UnifiedTailLookupPrefix {
+  readonly targetPrefix: string;
+  readonly gaShardPrefix: string;
+  readonly isUsRegistryPrefix: boolean;
+}
+
+export function normalizeUnifiedTailLookupPrefix(
+  rawQuery: string
+): UnifiedTailLookupPrefix | null {
+  const rawClean = rawQuery
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!rawClean) return null;
+
+  if (rawClean.includes("-") && !rawClean.startsWith("N-")) {
+    if (rawClean.length < 3) return null;
+    return {
+      targetPrefix: rawClean,
+      gaShardPrefix: "",
+      isUsRegistryPrefix: false
+    };
+  }
+
+  const alnum = rawClean.replace(/[^A-Z0-9]/g, "");
+  if (!alnum) return null;
+
+  if (alnum.startsWith("N")) {
+    const body = alnum.slice(1);
+    if (body.length < 3 || body.length > 5 || !/^[0-9][0-9A-Z]*$/.test(body)) {
+      return null;
+    }
+    return {
+      targetPrefix: `N${body}`,
+      gaShardPrefix: body.slice(0, 2),
+      isUsRegistryPrefix: true
+    };
+  }
+
+  if (
+    /^\d{3,4}$/.test(alnum) ||
+    (/^[1-9][0-9A-Z]{2,4}$/.test(alnum) && alnum.length <= 5)
+  ) {
+    return {
+      targetPrefix: `N${alnum}`,
+      gaShardPrefix: alnum.slice(0, 2),
+      isUsRegistryPrefix: true
+    };
+  }
+
+  if (/^[A-MO-Z][A-Z0-9]{2,6}$/.test(alnum)) {
+    return {
+      targetPrefix: alnum,
+      gaShardPrefix: "",
+      isUsRegistryPrefix: false
+    };
+  }
+
+  return null;
+}
+
+export async function searchTailsUnified(
+  rawQuery: string,
   myFleets: readonly string[],
   includeGa: boolean,
   options: NosePrefixSearchOptions = {}
 ): Promise<TailLookupMatch[]> {
-  const digits = noseDigitsRaw.trim().replace(/[^0-9]/g, "");
-  if (digits.length < 3 || digits.length > 4) {
+  const parsedPrefix = normalizeUnifiedTailLookupPrefix(rawQuery);
+  if (!parsedPrefix) {
     options.onHiddenCarrierCount?.(0);
     return [];
   }
 
-  const targetPrefix = `N${digits}`;
+  const { targetPrefix, gaShardPrefix, isUsRegistryPrefix } = parsedPrefix;
   const myFleetSet = new Set(myFleets.map((f) => normalizeFleetCode(f)));
   const selectedCarriers = new Set(
     (options.carrierFilter ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean)
   );
   const filterActive = selectedCarriers.size > 0;
-  const commPack = await ensureCommercialPackLoaded();
 
   const candidateEntries = new Map<string, FaaRegistryEntry>();
-  for (const [tail, entry] of Object.entries(commPack)) {
-    if (tail.startsWith(targetPrefix)) {
-      candidateEntries.set(tail, entry);
-    }
-  }
-
-  if (includeGa) {
-    const gaShard = await fetchGaShard(digits.slice(0, 2));
-    for (const [tail, entry] of Object.entries(gaShard)) {
-      if (tail.startsWith(targetPrefix) && !candidateEntries.has(tail)) {
+  if (isUsRegistryPrefix) {
+    const commPack = await ensureCommercialPackLoaded();
+    for (const [tail, entry] of Object.entries(commPack)) {
+      if (tail.startsWith(targetPrefix)) {
         candidateEntries.set(tail, entry);
+      }
+    }
+
+    if (includeGa && gaShardPrefix.length === 2) {
+      const gaShard = await fetchGaShard(gaShardPrefix);
+      for (const [tail, entry] of Object.entries(gaShard)) {
+        if (tail.startsWith(targetPrefix) && !candidateEntries.has(tail)) {
+          candidateEntries.set(tail, entry);
+        }
       }
     }
   }
 
-  // Ensure locally remembered known_tails matching the nose prefix are always included
+  // Ensure locally remembered known_tails matching the prefix are always included
   for (const [tail, mem] of knownTailsMap.entries()) {
     if (tail.startsWith(targetPrefix) && !candidateEntries.has(tail)) {
       candidateEntries.set(tail, {
@@ -311,6 +383,9 @@ export async function searchTailsByNosePrefix(
     const tierA = a.tier ?? 1;
     const tierB = b.tier ?? 1;
     if (tierA !== tierB) return tierA - tierB;
+    const exactA = a.tail === targetPrefix;
+    const exactB = b.tail === targetPrefix;
+    if (exactA !== exactB) return exactA ? -1 : 1;
     if (a.isMyFleet !== b.isMyFleet) return a.isMyFleet ? -1 : 1;
     return a.tail.localeCompare(b.tail);
   });
@@ -328,6 +403,20 @@ export async function searchTailsByNosePrefix(
 
   options.onHiddenCarrierCount?.(tier3Count);
   return allMatches.filter((m) => m.tier !== 3).slice(0, MAX_NOSE_MATCH_RESULTS);
+}
+
+export async function searchTailsByNosePrefix(
+  noseDigitsRaw: string,
+  myFleets: readonly string[],
+  includeGa: boolean,
+  options: NosePrefixSearchOptions = {}
+): Promise<TailLookupMatch[]> {
+  const digits = noseDigitsRaw.trim().replace(/[^0-9]/g, "");
+  if (digits.length < 3 || digits.length > 4) {
+    options.onHiddenCarrierCount?.(0);
+    return [];
+  }
+  return searchTailsUnified(digits, myFleets, includeGa, options);
 }
 
 export function seedCommercialPackForTests(

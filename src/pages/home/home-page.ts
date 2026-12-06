@@ -10,7 +10,8 @@ import {
   toggleHomeNote
 } from "@entities/home-workspace/store";
 import {
-  searchTailsByNosePrefix,
+  normalizeUnifiedTailLookupPrefix,
+  searchTailsUnified,
   type TailLookupMatch
 } from "@entities/known-tails/store";
 import {
@@ -22,6 +23,7 @@ import { createShiftBoardWidget } from "@pages/home/shift-board-widget";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
+import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export function mountHomePage(container: HTMLElement): void {
@@ -30,12 +32,12 @@ export function mountHomePage(container: HTMLElement): void {
   // 0. Collapsible Multi-Photo SHIFT BOARD Card (Top of HOME)
   const shiftBoardWidget = createShiftBoardWidget();
 
-  // 1. Aircraft Tail / 3-4 Digit Nose Prefix Launcher Card
+  // 1. Unified Aircraft Tail / Nose # Live Lookup Card
   const launcherCard = document.createElement("div");
   launcherCard.className = "card";
 
   const launcherTitle = document.createElement("h2");
-  launcherTitle.textContent = "ADD AIRCRAFT BY TAIL NUMBER";
+  launcherTitle.textContent = "ADD AIRCRAFT (TAIL OR NOSE #)";
 
   const launcherRow = document.createElement("div");
   launcherRow.className = "nose-launcher-row";
@@ -43,17 +45,21 @@ export function mountHomePage(container: HTMLElement): void {
   const tailInput = document.createElement("input");
   tailInput.type = "text";
   tailInput.id = "home-tail-input";
-  tailInput.placeholder = "ENTER TAIL (N8712L) OR 3–4 DIGIT NOSE...";
+  tailInput.placeholder = "ENTER TAIL OR NOSE # (E.G., 8918, N8918Q)...";
   tailInput.autocomplete = "off";
   tailInput.maxLength = 10;
+  const tailInputClear = wrapInputWithClearButton(
+    tailInput,
+    "CLEAR TAIL OR NOSE INPUT"
+  );
 
   const addAcBtn = document.createElement("button");
   addAcBtn.type = "button";
-  addAcBtn.className = "btn-primary";
+  addAcBtn.className = "btn-primary btn-icon-sq";
   addAcBtn.id = "btn-home-add-ac";
-  addAcBtn.textContent = "ADD A/C";
+  setButtonIcon(addAcBtn, "plus", "ADD AIRCRAFT");
 
-  launcherRow.append(tailInput, addAcBtn);
+  launcherRow.append(tailInputClear.wrapEl, addAcBtn);
 
   const matchHeadRow = document.createElement("div");
   matchHeadRow.className = "tail-match-head-row hidden";
@@ -149,7 +155,10 @@ export function mountHomePage(container: HTMLElement): void {
     emitAppEvent("navigate", { page: "overview" });
   };
 
-  const renderMatches = (noseDigits: string, matches: readonly TailLookupMatch[]): void => {
+  const renderMatches = (
+    targetPrefix: string,
+    matches: readonly TailLookupMatch[]
+  ): void => {
     matchListEl.innerHTML = "";
     const filterActive = getProfile().carrierFilter.length > 0;
     const canToggleCarriers = filterActive && (hiddenCarrierCount > 0 || showAllCarriers);
@@ -164,14 +173,14 @@ export function mountHomePage(container: HTMLElement): void {
     if (matches.length === 0) {
       matchStatusEl.textContent =
         filterActive && hiddenCarrierCount > 0
-          ? `0 MATCHES IN SELECTED CARRIER(S) FOR N${noseDigits}*`
-          : `NO US REGISTRY MATCHES FOR N${noseDigits}* — ENTER FULL TAIL NUMBER`;
+          ? `0 MATCHES IN SELECTED CARRIER(S) FOR ${targetPrefix}*`
+          : `NO US REGISTRY MATCHES FOR ${targetPrefix}* — PRESS + TO ADD UNLISTED TAIL`;
       matchHeadRow.classList.remove("hidden");
       matchListEl.classList.add("hidden");
       return;
     }
 
-    matchStatusEl.textContent = `SELECT MATCHING AIRCRAFT FOR NOSE ${noseDigits}:`;
+    matchStatusEl.textContent = `SELECT MATCHING AIRCRAFT (${targetPrefix}*):`;
     matchHeadRow.classList.remove("hidden");
     matchListEl.classList.remove("hidden");
 
@@ -225,8 +234,8 @@ export function mountHomePage(container: HTMLElement): void {
   };
 
   const runLiveInputLookup = (preserveShowAll = false): void => {
-    const parsed = parseTailOrNoseInput(tailInput.value);
-    if (parsed.kind !== "nose") {
+    const unified = normalizeUnifiedTailLookupPrefix(tailInput.value);
+    if (!unified) {
       searchSeq += 1;
       lastSearchedNose = "";
       showAllCarriers = false;
@@ -234,10 +243,10 @@ export function mountHomePage(container: HTMLElement): void {
       return;
     }
 
-    if (!preserveShowAll && parsed.normalized !== lastSearchedNose) {
+    if (!preserveShowAll && unified.targetPrefix !== lastSearchedNose) {
       showAllCarriers = false;
     }
-    lastSearchedNose = parsed.normalized;
+    lastSearchedNose = unified.targetPrefix;
 
     searchSeq += 1;
     const reqId = searchSeq;
@@ -245,8 +254,8 @@ export function mountHomePage(container: HTMLElement): void {
 
     void (async () => {
       let latestHidden = 0;
-      const matches = await searchTailsByNosePrefix(
-        parsed.normalized,
+      const matches = await searchTailsUnified(
+        tailInput.value,
         prof.myFleets.fleets,
         prof.myFleets.gaEnabled,
         {
@@ -260,7 +269,7 @@ export function mountHomePage(container: HTMLElement): void {
       if (reqId !== searchSeq) return;
       hiddenCarrierCount = latestHidden;
       currentMatches = matches;
-      renderMatches(parsed.normalized, matches);
+      renderMatches(unified.targetPrefix, matches);
     })();
   };
 
