@@ -1,0 +1,285 @@
+import {
+  addShiftBoardPhoto,
+  clearShiftBoardPhotos,
+  deleteShiftBoardPhoto,
+  getHomeWorkspace,
+  readShiftBoardPhotoBlob,
+  setShiftBoardActivePhoto,
+  setShiftBoardExpanded
+} from "@entities/home-workspace/store";
+import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
+import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
+import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+
+export interface ShiftBoardWidgetHandle {
+  readonly cardEl: HTMLElement;
+  readonly refresh: () => void;
+  readonly destroy: () => void;
+}
+
+function createCameraSvg(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute(
+    "d",
+    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
+  );
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "12");
+  circle.setAttribute("cy", "13");
+  circle.setAttribute("r", "3.5");
+  svg.append(path, circle);
+  return svg;
+}
+
+export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
+  let activePreviewUrl = "";
+  let renderSeq = 0;
+
+  const revokePreviewUrl = (): void => {
+    if (activePreviewUrl) {
+      try {
+        URL.revokeObjectURL(activePreviewUrl);
+      } catch {
+        // Ignore already-revoked URL errors
+      }
+      activePreviewUrl = "";
+    }
+  };
+
+  const cardEl = document.createElement("div");
+  cardEl.className = "card shift-board-card is-slim";
+  cardEl.id = "shift-board-card";
+
+  const headerBar = document.createElement("div");
+  headerBar.className = "shift-board-header";
+
+  const toggleBtn = document.createElement("button");
+  toggleBtn.type = "button";
+  toggleBtn.className = "shift-board-toggle-btn";
+  toggleBtn.id = "btn-shift-board-toggle";
+
+  const titleSpan = document.createElement("span");
+  titleSpan.className = "shift-board-title";
+  titleSpan.textContent = "SHIFT BOARD";
+
+  const chevronSpan = document.createElement("span");
+  chevronSpan.className = "shift-board-chevron hidden";
+
+  toggleBtn.append(titleSpan, chevronSpan);
+
+  const actionsRight = document.createElement("div");
+  actionsRight.className = "shift-board-actions";
+
+  const camBtn = document.createElement("button");
+  camBtn.type = "button";
+  camBtn.className = "btn-notepad-cam";
+  camBtn.id = "btn-shift-board-cam";
+  camBtn.title = "CAPTURE SHIFT BOARD PHOTO";
+  camBtn.setAttribute("aria-label", "CAPTURE SHIFT BOARD PHOTO");
+  camBtn.appendChild(createCameraSvg());
+
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "btn-danger-sm hidden";
+  clearBtn.id = "btn-shift-board-clear";
+  clearBtn.textContent = "CLEAR";
+
+  actionsRight.append(camBtn, clearBtn);
+  headerBar.append(toggleBtn, actionsRight);
+
+  const bodyEl = document.createElement("div");
+  bodyEl.className = "shift-board-body hidden";
+  bodyEl.id = "shift-board-body";
+
+  const pagesBar = document.createElement("div");
+  pagesBar.className = "shift-board-pages-bar";
+
+  const pagesGroup = document.createElement("div");
+  pagesGroup.className = "shift-board-pages-group";
+
+  const metaRight = document.createElement("div");
+  metaRight.className = "shift-board-meta-right";
+
+  const localBadge = document.createElement("span");
+  localBadge.className = "doc-cached-ok shift-board-local-badge";
+  localBadge.textContent = "STORED ON THIS DEVICE";
+
+  const deleteSingleBtn = document.createElement("button");
+  deleteSingleBtn.type = "button";
+  deleteSingleBtn.className = "loto-del-x shift-board-del-x";
+  deleteSingleBtn.id = "btn-shift-board-del-photo";
+  deleteSingleBtn.title = "DELETE ACTIVE SHIFT BOARD PHOTO";
+  deleteSingleBtn.setAttribute("aria-label", "DELETE SHIFT BOARD PHOTO");
+  deleteSingleBtn.textContent = "✕";
+
+  metaRight.append(localBadge, deleteSingleBtn);
+  pagesBar.append(pagesGroup, metaRight);
+
+  const previewBtn = document.createElement("button");
+  previewBtn.type = "button";
+  previewBtn.className = "shift-board-preview-btn";
+  previewBtn.id = "btn-shift-board-preview";
+  previewBtn.setAttribute("aria-label", "OPEN SHIFT BOARD PHOTO FULL SCREEN");
+
+  const previewImg = document.createElement("img");
+  previewImg.className = "shift-board-preview-img";
+  previewImg.alt = "SHIFT BOARD PHOTO";
+  previewBtn.appendChild(previewImg);
+
+  bodyEl.append(pagesBar, previewBtn);
+  cardEl.append(headerBar, bodyEl);
+
+  const launchShiftBoardCamera = (): void => {
+    openFullscreenCameraModal({
+      onCapture: async (captured) => {
+        await addShiftBoardPhoto(
+          captured.blob,
+          captured.width,
+          captured.height,
+          captured.mimeType
+        );
+        showToast("SHIFT BOARD PHOTO SAVED ON THIS DEVICE", "success");
+      }
+    });
+  };
+
+  toggleBtn.addEventListener("click", () => {
+    const ws = getHomeWorkspace();
+    if (ws.boardPhotos.length === 0) return;
+    void setShiftBoardExpanded(!ws.boardExpanded);
+  });
+
+  camBtn.addEventListener("click", launchShiftBoardCamera);
+
+  clearBtn.addEventListener("click", () => {
+    const ws = getHomeWorkspace();
+    if (ws.boardPhotos.length === 0) return;
+    void (async () => {
+      const ok = await openConfirmModal({
+        message: "CLEAR ALL SHIFT BOARD PHOTOS?",
+        confirmLabel: "DELETE",
+        cancelLabel: "CANCEL",
+        tone: "danger"
+      });
+      if (!ok) return;
+      await clearShiftBoardPhotos();
+      showToast("SHIFT BOARD CLEARED", "info");
+    })();
+  });
+
+  deleteSingleBtn.addEventListener("click", () => {
+    const ws = getHomeWorkspace();
+    const active =
+      ws.boardPhotos.find((p) => p.id === ws.boardActivePhotoId) ??
+      ws.boardPhotos[0];
+    if (!active) return;
+    void deleteShiftBoardPhoto(active.id).then(() => {
+      showToast("SHIFT BOARD PHOTO DELETED", "info");
+    });
+  });
+
+  previewBtn.addEventListener("click", () => {
+    const ws = getHomeWorkspace();
+    const idx = Math.max(
+      0,
+      ws.boardPhotos.findIndex((p) => p.id === ws.boardActivePhotoId)
+    );
+    const active = ws.boardPhotos[idx];
+    if (!active) return;
+    const pageNum = idx + 1;
+    openPhotoViewerModal({
+      title: `SHIFT BOARD • BOARD ${pageNum}`,
+      fileBaseName: `shift-board-${pageNum}`,
+      confirmDeleteMessage: "DELETE SHIFT BOARD PHOTO?",
+      loadBlob: () => readShiftBoardPhotoBlob(active.id),
+      onDelete: async () => {
+        await deleteShiftBoardPhoto(active.id);
+      }
+    });
+  });
+
+  const refresh = (): void => {
+    renderSeq += 1;
+    const seq = renderSeq;
+    revokePreviewUrl();
+
+    const ws = getHomeWorkspace();
+    const count = ws.boardPhotos.length;
+    const isEmpty = count === 0;
+    const isExpanded = !isEmpty && ws.boardExpanded;
+
+    cardEl.classList.toggle("is-slim", !isExpanded);
+    clearBtn.classList.toggle("hidden", isEmpty);
+    chevronSpan.classList.toggle("hidden", isEmpty);
+    bodyEl.classList.toggle("hidden", !isExpanded);
+
+    toggleBtn.classList.toggle("is-interactive", !isEmpty);
+    toggleBtn.setAttribute(
+      "aria-expanded",
+      isEmpty ? "false" : String(isExpanded)
+    );
+
+    if (isEmpty) {
+      titleSpan.textContent = "SHIFT BOARD";
+      chevronSpan.textContent = "";
+      pagesGroup.innerHTML = "";
+      previewImg.removeAttribute("src");
+      return;
+    }
+
+    titleSpan.textContent = `SHIFT BOARD (${count})`;
+    chevronSpan.textContent = isExpanded ? "▴" : "▾";
+
+    if (!isExpanded) {
+      pagesGroup.innerHTML = "";
+      previewImg.removeAttribute("src");
+      return;
+    }
+
+    const activeIdx = Math.max(
+      0,
+      ws.boardPhotos.findIndex((p) => p.id === ws.boardActivePhotoId)
+    );
+    const activePhoto = ws.boardPhotos[activeIdx]!;
+
+    pagesGroup.innerHTML = "";
+    ws.boardPhotos.forEach((photo, idx) => {
+      const pageBtn = document.createElement("button");
+      pageBtn.type = "button";
+      pageBtn.className =
+        idx === activeIdx
+          ? "shift-board-page-pill active"
+          : "shift-board-page-pill";
+      pageBtn.textContent = `BOARD ${idx + 1}`;
+      pageBtn.addEventListener("click", () => {
+        void setShiftBoardActivePhoto(photo.id);
+      });
+      pagesGroup.appendChild(pageBtn);
+    });
+
+    previewImg.alt = `SHIFT BOARD ${activeIdx + 1}`;
+    void readShiftBoardPhotoBlob(activePhoto.id).then((blob) => {
+      if (seq !== renderSeq || !blob || !previewImg.isConnected) return;
+      activePreviewUrl = URL.createObjectURL(blob);
+      previewImg.src = activePreviewUrl;
+    });
+  };
+
+  const destroy = (): void => {
+    renderSeq += 1;
+    revokePreviewUrl();
+  };
+
+  return { cardEl, refresh, destroy };
+}

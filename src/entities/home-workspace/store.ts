@@ -33,16 +33,23 @@ export interface HomeWorkspaceRecord {
   readonly id: "home";
   readonly notes: readonly ChecklistNoteItem[];
   readonly photos: readonly LocalPhotoMeta[];
+  readonly boardPhotos: readonly LocalPhotoMeta[];
+  readonly boardExpanded: boolean;
+  readonly boardActivePhotoId: string;
   readonly updatedAt: number;
 }
 
 const HOME_PHOTOS_DIR = "wngman/home-photos";
+const HOME_BOARD_DIR = "wngman/home-board";
 
 function createDefaultHomeWorkspace(): HomeWorkspaceRecord {
   return {
     id: "home",
     notes: [],
     photos: [],
+    boardPhotos: [],
+    boardExpanded: false,
+    boardActivePhotoId: "",
     updatedAt: Date.now()
   };
 }
@@ -59,16 +66,41 @@ export function sortChecklistNotes(
   });
 }
 
+function resolveValidActiveBoardId(
+  boardPhotos: readonly LocalPhotoMeta[],
+  preferredId: string
+): string {
+  if (boardPhotos.length === 0) return "";
+  if (preferredId && boardPhotos.some((p) => p.id === preferredId)) {
+    return preferredId;
+  }
+  return boardPhotos[0]!.id;
+}
+
 export async function initHomeWorkspaceStore(): Promise<HomeWorkspaceRecord> {
-  const stored = await idbGet<HomeWorkspaceRecord>(
+  const stored = await idbGet<Partial<HomeWorkspaceRecord>>(
     IDB_STORES.HOME_WORKSPACE,
     "home"
   );
   if (stored) {
+    const boardPhotos = Array.isArray(stored.boardPhotos)
+      ? stored.boardPhotos
+      : [];
     cachedHome = {
       id: "home",
       notes: Array.isArray(stored.notes) ? stored.notes : [],
       photos: Array.isArray(stored.photos) ? stored.photos : [],
+      boardPhotos,
+      boardExpanded:
+        boardPhotos.length > 0 && typeof stored.boardExpanded === "boolean"
+          ? stored.boardExpanded
+          : false,
+      boardActivePhotoId: resolveValidActiveBoardId(
+        boardPhotos,
+        typeof stored.boardActivePhotoId === "string"
+          ? stored.boardActivePhotoId
+          : ""
+      ),
       updatedAt: stored.updatedAt || Date.now()
     };
   } else {
@@ -145,6 +177,12 @@ export async function toggleHomeNote(
   await persistHome({ ...cachedHome, notes: updatedNotes }, "note_toggled");
 }
 
+function resolvePhotoExt(mimeType: string): string {
+  if (mimeType.includes("png")) return "png";
+  if (mimeType.includes("jpeg") || mimeType.includes("jpg")) return "jpg";
+  return "webp";
+}
+
 export async function addHomePhoto(
   blob: Blob,
   width: number,
@@ -152,11 +190,7 @@ export async function addHomePhoto(
   mimeType = "image/webp"
 ): Promise<LocalPhotoMeta> {
   const id = makeId("hphoto");
-  const ext = mimeType.includes("png")
-    ? "png"
-    : mimeType.includes("jpeg") || mimeType.includes("jpg")
-      ? "jpg"
-      : "webp";
+  const ext = resolvePhotoExt(mimeType);
   const opfsPath = `${HOME_PHOTOS_DIR}/${id}.${ext}`;
 
   await writeLocalBinary(opfsPath, blob);
@@ -201,12 +235,112 @@ export async function clearHomeWorkspace(): Promise<void> {
   await deleteLocalPrefix(HOME_PHOTOS_DIR);
   await persistHome(
     {
-      id: "home",
+      ...cachedHome,
       notes: [],
-      photos: [],
-      updatedAt: Date.now()
+      photos: []
     },
     "cleared"
+  );
+}
+
+export async function addShiftBoardPhoto(
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType = "image/webp"
+): Promise<LocalPhotoMeta> {
+  const id = makeId("hboard");
+  const ext = resolvePhotoExt(mimeType);
+  const opfsPath = `${HOME_BOARD_DIR}/${id}.${ext}`;
+
+  await writeLocalBinary(opfsPath, blob);
+
+  const meta: LocalPhotoMeta = {
+    id,
+    opfsPath,
+    mimeType,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
+    createdAt: Date.now()
+  };
+
+  const nextBoardPhotos = [...cachedHome.boardPhotos, meta];
+  await persistHome(
+    {
+      ...cachedHome,
+      boardPhotos: nextBoardPhotos,
+      boardExpanded: true,
+      boardActivePhotoId: meta.id
+    },
+    "board_photo_added"
+  );
+  return meta;
+}
+
+export async function readShiftBoardPhotoBlob(
+  photoId: string
+): Promise<Blob | null> {
+  const target = cachedHome.boardPhotos.find((p) => p.id === photoId);
+  if (!target) return null;
+  return readLocalBlob(target.opfsPath, target.mimeType);
+}
+
+export async function setShiftBoardExpanded(expanded: boolean): Promise<void> {
+  const nextExpanded =
+    cachedHome.boardPhotos.length > 0 ? Boolean(expanded) : false;
+  if (cachedHome.boardExpanded === nextExpanded) return;
+  await persistHome(
+    { ...cachedHome, boardExpanded: nextExpanded },
+    "board_expanded_changed"
+  );
+}
+
+export async function setShiftBoardActivePhoto(photoId: string): Promise<void> {
+  if (!cachedHome.boardPhotos.some((p) => p.id === photoId)) return;
+  if (cachedHome.boardActivePhotoId === photoId) return;
+  await persistHome(
+    { ...cachedHome, boardActivePhotoId: photoId },
+    "board_page_changed"
+  );
+}
+
+export async function deleteShiftBoardPhoto(photoId: string): Promise<void> {
+  const idx = cachedHome.boardPhotos.findIndex((p) => p.id === photoId);
+  if (idx === -1) return;
+  const target = cachedHome.boardPhotos[idx]!;
+
+  await deleteLocalBinary(target.opfsPath);
+
+  const remaining = cachedHome.boardPhotos.filter((p) => p.id !== photoId);
+  let nextActiveId = cachedHome.boardActivePhotoId;
+  if (remaining.length === 0) {
+    nextActiveId = "";
+  } else if (nextActiveId === photoId || !remaining.some((p) => p.id === nextActiveId)) {
+    const neighborIdx = Math.min(idx, remaining.length - 1);
+    nextActiveId = remaining[neighborIdx]!.id;
+  }
+
+  await persistHome(
+    {
+      ...cachedHome,
+      boardPhotos: remaining,
+      boardExpanded: remaining.length > 0 ? cachedHome.boardExpanded : false,
+      boardActivePhotoId: nextActiveId
+    },
+    "board_photo_deleted"
+  );
+}
+
+export async function clearShiftBoardPhotos(): Promise<void> {
+  await deleteLocalPrefix(HOME_BOARD_DIR);
+  await persistHome(
+    {
+      ...cachedHome,
+      boardPhotos: [],
+      boardExpanded: false,
+      boardActivePhotoId: ""
+    },
+    "board_cleared"
   );
 }
 

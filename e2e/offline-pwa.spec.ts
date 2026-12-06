@@ -274,16 +274,29 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-admin h1")).toHaveText("OWNER ADMIN PANEL");
     await page.locator("#page-admin button", { hasText: "← PROFILE" }).click();
 
-    // 2. Check HOME ADD A/C button (>= 44x44px) & 3-tier Carrier Filter across 3 viewports
+    // 2. Check SHIFT BOARD slim empty state at top of HOME + ADD A/C button & 3-tier Carrier Filter across 3 viewports
     await page.click("#rail-btn-home");
+    const shiftBoardCard = page.locator("#shift-board-card");
+    await expect(shiftBoardCard).toBeVisible();
+    await expect(page.locator("#btn-shift-board-clear")).toBeHidden();
+    await expect(page.locator("#shift-board-body")).toBeHidden();
+    await expect(shiftBoardCard.locator("button", { hasText: /FROM PHOTO/i })).toHaveCount(0);
+
     for (const vp of [
       { width: 390, height: 844 },
       { width: 844, height: 390 },
       { width: 834, height: 1194 }
     ]) {
       await page.setViewportSize(vp);
+      const sbRect = await shiftBoardCard.boundingBox();
+      const tailInputRect = await page.locator("#home-tail-input").boundingBox();
+      const sbCamRect = await page.locator("#btn-shift-board-cam").boundingBox();
       const addRect = await page.locator("#btn-home-add-ac").boundingBox();
-      expect(addRect).not.toBeNull();
+      expect(sbRect).not.toBeNull();
+      expect(tailInputRect).not.toBeNull();
+      expect(sbRect!.y).toBeLessThan(tailInputRect!.y);
+      expect(sbCamRect!.width).toBeGreaterThanOrEqual(44);
+      expect(sbCamRect!.height).toBeGreaterThanOrEqual(44);
       expect(addRect!.width).toBeGreaterThanOrEqual(44);
       expect(addRect!.height).toBeGreaterThanOrEqual(44);
       const hasOverflow = await page.evaluate(
@@ -291,6 +304,82 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
       );
       expect(hasOverflow).toBe(false);
     }
+
+    // Install synthetic canvas camera stream with track.stop() counter to verify camera-only multi-photo SHIFT BOARD
+    await page.evaluate(() => {
+      (window as unknown as { __stoppedTracks: number }).__stoppedTracks = 0;
+      const makeMockStream = (label: string): MediaStream => {
+        const c = document.createElement("canvas");
+        c.width = 320;
+        c.height = 200;
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(0, 0, 320, 200);
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText(label, 20, 100);
+        const stream = c.captureStream(15);
+        for (const tr of stream.getTracks()) {
+          const origStop = tr.stop.bind(tr);
+          tr.stop = (): void => {
+            (window as unknown as { __stoppedTracks: number }).__stoppedTracks += 1;
+            origStop();
+          };
+        }
+        return stream;
+      };
+      let shot = 0;
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: {
+          getUserMedia: async () => {
+            shot += 1;
+            return makeMockStream(`BOARD ${shot}`);
+          }
+        }
+      });
+    });
+
+    // Add a NOTEPAD item first to prove SHIFT BOARD clear/delete never touches NOTEPAD / PHOTOS
+    await page.fill('#page-home .notepad-input-row input', "CHECK TIRE GAUGE");
+    await page.click('#page-home .notepad-input-row button');
+    await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
+
+    // Snap Board 1 while empty -> auto-expands, reveals CLEAR, stops camera track immediately
+    await page.click("#btn-shift-board-cam");
+    await page.click(".cam-shutter-btn");
+    await expect(page.locator("#shift-board-body")).toBeVisible();
+    await expect(page.locator("#btn-shift-board-clear")).toBeVisible();
+    await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 1" })).toHaveClass(/active/);
+    expect(
+      await page.evaluate(() => (window as unknown as { __stoppedTracks: number }).__stoppedTracks)
+    ).toBeGreaterThanOrEqual(1);
+
+    // Collapse header -> snap Board 2 while collapsed -> auto-expands and selects BOARD 2
+    await page.click("#btn-shift-board-toggle");
+    await expect(page.locator("#shift-board-body")).toBeHidden();
+    await page.click("#btn-shift-board-cam");
+    await page.click(".cam-shutter-btn");
+    await expect(page.locator("#shift-board-body")).toBeVisible();
+    await expect(page.locator(".shift-board-page-pill")).toHaveCount(2);
+    await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 2" })).toHaveClass(/active/);
+
+    // Tap inline board photo -> opens zoomable PHOTO VIEWER; tap DELETE inside PHOTO VIEWER -> deletes BOARD 2 cleanly
+    await page.click("#btn-shift-board-preview");
+    await expect(page.locator(".photo-viewer-stage")).toBeVisible();
+    await page.locator(".photo-viewer-actions button", { hasText: "DELETE" }).click();
+    await page.locator(".modal-box button", { hasText: "DELETE" }).last().click();
+    await expect(page.locator(".shift-board-page-pill")).toHaveCount(1);
+    await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
+
+    // Clear SHIFT BOARD via headerless confirm -> returns to slim bar with CLEAR hidden, NOTEPAD untouched
+    await page.click("#btn-shift-board-clear");
+    await expect(page.locator(".modal-box .modal-head")).toHaveCount(0);
+    await expect(page.locator(".modal-box")).toContainText("CLEAR ALL SHIFT BOARD PHOTOS?");
+    await page.locator(".modal-box button", { hasText: "DELETE" }).click();
+    await expect(page.locator("#shift-board-body")).toBeHidden();
+    await expect(page.locator("#btn-shift-board-clear")).toBeHidden();
+    await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
 
     // Type "963" -> WN tail N963WN appears while AA tail N963AN is hidden until SHOW ALL CARRIERS is tapped
     await page.fill("#home-tail-input", "963");

@@ -1,6 +1,148 @@
 /* ==========================================================================
-   MX Wngman — Carrier Nose Filter & Decluttered Workspace Controls
+   MX Wngman — Shift Board Window & Carrier Nose Filter Controls
    ========================================================================== */
+
+.shift-board-card {
+  gap: 10px;
+}
+
+.shift-board-card.is-slim {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  gap: 0;
+}
+
+.shift-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shift-board-toggle-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: default;
+}
+
+.shift-board-toggle-btn.is-interactive {
+  cursor: pointer;
+}
+
+.shift-board-toggle-btn.is-interactive:hover {
+  color: var(--accent);
+}
+
+.shift-board-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shift-board-chevron {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.shift-board-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.shift-board-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.shift-board-pages-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shift-board-pages-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.shift-board-page-pill {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text);
+}
+
+.shift-board-page-pill.active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.shift-board-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.shift-board-local-badge {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.shift-board-preview-btn {
+  width: 100%;
+  min-height: 160px;
+  max-height: 54dvh;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #000000;
+  border: 1.5px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shift-board-preview-btn:hover {
+  border-color: var(--accent);
+}
+
+.shift-board-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 54dvh;
+  object-fit: contain;
+}
 
 .tail-match-head-row {
   display: flex;

@@ -18,6 +18,7 @@ import {
   getHomeStation3,
   getProfile
 } from "@entities/profile/store";
+import { createShiftBoardWidget } from "@pages/home/shift-board-widget";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
@@ -25,6 +26,9 @@ import { showToast } from "@shared/ui/toast-modal";
 
 export function mountHomePage(container: HTMLElement): void {
   container.innerHTML = "";
+
+  // 0. Collapsible Multi-Photo SHIFT BOARD Card (Top of HOME)
+  const shiftBoardWidget = createShiftBoardWidget();
 
   // 1. Aircraft Tail / 3-4 Digit Nose Prefix Launcher Card
   const launcherCard = document.createElement("div");
@@ -111,7 +115,12 @@ export function mountHomePage(container: HTMLElement): void {
     }
   });
 
-  container.append(launcherCard, dividerEl, notepadWidget.cardEl);
+  container.append(
+    shiftBoardWidget.cardEl,
+    launcherCard,
+    dividerEl,
+    notepadWidget.cardEl
+  );
 
   let currentMatches: TailLookupMatch[] = [];
   let searchSeq = 0;
@@ -291,6 +300,7 @@ export function mountHomePage(container: HTMLElement): void {
   addAcBtn.addEventListener("click", handleSubmitTailInput);
 
   onAppEvent("home_workspace_changed", () => {
+    shiftBoardWidget.refresh();
     notepadWidget.refresh();
   });
 
@@ -301,5 +311,6 @@ export function mountHomePage(container: HTMLElement): void {
     }
   });
 
+  shiftBoardWidget.refresh();
   notepadWidget.refresh();
 }

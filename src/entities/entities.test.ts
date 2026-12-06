@@ -30,6 +30,20 @@ import {
   saveTextCardDocument
 } from "@entities/docs/store";
 import {
+  addHomeNote,
+  addHomePhoto,
+  addShiftBoardPhoto,
+  clearHomeWorkspace,
+  clearShiftBoardPhotos,
+  deleteShiftBoardPhoto,
+  getHomeWorkspace,
+  initHomeWorkspaceStore,
+  readHomePhotoBlob,
+  readShiftBoardPhotoBlob,
+  setShiftBoardActivePhoto,
+  setShiftBoardExpanded
+} from "@entities/home-workspace/store";
+import {
   initKnownTailsStore,
   saveKnownTailPreferences,
   searchTailsByNosePrefix,
@@ -94,6 +108,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     await initProfileStore();
     await initKnownTailsStore();
     await initLotoConfigStore();
+    await initHomeWorkspaceStore();
     await initTasksStore();
     await initDocsStore();
     await initAircraftStore();
@@ -473,5 +488,76 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       gridLoc: "",
       canonicalLocation: "FLT DECK"
     });
+  });
+
+  it("persists multi-photo SHIFT BOARD under wngman/home-board/*, auto-expands on capture, and clears independently of NOTEPAD / PHOTOS", async () => {
+    expect(getHomeWorkspace().boardPhotos).toHaveLength(0);
+    expect(getHomeWorkspace().boardExpanded).toBe(false);
+
+    // Seed NOTEPAD / PHOTOS first to prove mutual independence
+    await addHomeNote("CHECK RAMP STANDS", "SMITH J.");
+    const notePhoto = await addHomePhoto(
+      new Blob([new Uint8Array([9, 8, 7])], { type: "image/webp" }),
+      640,
+      480
+    );
+
+    // 1. Capture Board Photo 1 while empty -> auto-expands and writes under wngman/home-board/*
+    const b1 = await addShiftBoardPhoto(
+      new Blob([new Uint8Array([1, 2, 3, 4])], { type: "image/webp" }),
+      1280,
+      720
+    );
+    expect(b1.opfsPath.startsWith("wngman/home-board/")).toBe(true);
+    expect(getHomeWorkspace().boardExpanded).toBe(true);
+    expect(getHomeWorkspace().boardActivePhotoId).toBe(b1.id);
+
+    // 2. Collapse SHIFT BOARD, reload store from IndexedDB -> stays collapsed
+    await setShiftBoardExpanded(false);
+    await initHomeWorkspaceStore();
+    expect(getHomeWorkspace().boardExpanded).toBe(false);
+    expect(getHomeWorkspace().boardPhotos).toHaveLength(1);
+
+    // 3. Snap Board Photo 2 while collapsed -> MUST auto-expand and select Board 2
+    const b2 = await addShiftBoardPhoto(
+      new Blob([new Uint8Array([5, 6, 7, 8])], { type: "image/webp" }),
+      1280,
+      720
+    );
+    expect(getHomeWorkspace().boardExpanded).toBe(true);
+    expect(getHomeWorkspace().boardActivePhotoId).toBe(b2.id);
+    expect(getHomeWorkspace().boardPhotos).toHaveLength(2);
+
+    // 4. Switch active page back to Board 1, then delete Board 1 (simulating PHOTO VIEWER / ✕ delete)
+    await setShiftBoardActivePhoto(b1.id);
+    expect(getHomeWorkspace().boardActivePhotoId).toBe(b1.id);
+    await deleteShiftBoardPhoto(b1.id);
+    expect(await readShiftBoardPhotoBlob(b1.id)).toBeNull();
+    expect(getHomeWorkspace().boardPhotos).toHaveLength(1);
+    expect(getHomeWorkspace().boardActivePhotoId).toBe(b2.id);
+    expect(await readShiftBoardPhotoBlob(b2.id)).not.toBeNull();
+
+    // 5. Clearing NOTEPAD / PHOTOS must NOT touch SHIFT BOARD
+    await clearHomeWorkspace();
+    expect(getHomeWorkspace().notes).toHaveLength(0);
+    expect(getHomeWorkspace().photos).toHaveLength(0);
+    expect(await readHomePhotoBlob(notePhoto.id)).toBeNull();
+    expect(getHomeWorkspace().boardPhotos).toHaveLength(1);
+    expect(await readShiftBoardPhotoBlob(b2.id)).not.toBeNull();
+
+    // 6. Add another note/photo and clear SHIFT BOARD -> purges wngman/home-board/* without touching NOTEPAD / PHOTOS
+    await addHomeNote("KEEP THIS SHIFT NOTE", "SMITH J.");
+    const notePhoto2 = await addHomePhoto(
+      new Blob([new Uint8Array([11, 22])], { type: "image/webp" }),
+      640,
+      480
+    );
+    await clearShiftBoardPhotos();
+    expect(getHomeWorkspace().boardPhotos).toHaveLength(0);
+    expect(getHomeWorkspace().boardExpanded).toBe(false);
+    expect(await readShiftBoardPhotoBlob(b2.id)).toBeNull();
+    expect(getHomeWorkspace().notes).toHaveLength(1);
+    expect(getHomeWorkspace().photos).toHaveLength(1);
+    expect(await readHomePhotoBlob(notePhoto2.id)).not.toBeNull();
   });
 });

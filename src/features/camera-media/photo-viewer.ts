@@ -80,6 +80,7 @@ async function shareOrDownloadPhoto(blob: Blob, fileName: string): Promise<void>
 }
 
 function openFullscreenPhotoPreview(imageUrl: string): void {
+  let zoomPct = 100;
   openCustomModal({
     size: "fullscreen",
     hideHeader: true,
@@ -87,6 +88,7 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
     render: (bodyEl, handle) => {
       const stage = document.createElement("div");
       stage.className = "cam-stage";
+      stage.style.overflow = "auto";
       stage.addEventListener("click", (ev: MouseEvent) => {
         if (ev.target === stage) handle.close();
       });
@@ -98,15 +100,51 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
       img.style.maxHeight = "100dvh";
       img.style.objectFit = "contain";
 
+      const applyFsZoom = (nextPct: number): void => {
+        zoomPct = Math.min(300, Math.max(100, nextPct));
+        zoomResetBtn.textContent = `${zoomPct}%`;
+        if (zoomPct === 100) {
+          img.style.maxWidth = "100%";
+          img.style.maxHeight = "100dvh";
+          img.style.width = "";
+        } else {
+          img.style.maxWidth = "none";
+          img.style.maxHeight = "none";
+          img.style.width = `${zoomPct}%`;
+        }
+      };
+
       const controls = document.createElement("div");
       controls.className = "cam-controls-rail";
+
+      const zoomInBtn = document.createElement("button");
+      zoomInBtn.type = "button";
+      zoomInBtn.className = "cam-torch-btn";
+      zoomInBtn.textContent = "+";
+      zoomInBtn.setAttribute("aria-label", "ZOOM IN");
+      zoomInBtn.addEventListener("click", () => applyFsZoom(zoomPct + 50));
+
+      const zoomResetBtn = document.createElement("button");
+      zoomResetBtn.type = "button";
+      zoomResetBtn.className = "cam-torch-btn";
+      zoomResetBtn.textContent = "100%";
+      zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
+      zoomResetBtn.addEventListener("click", () => applyFsZoom(100));
+
+      const zoomOutBtn = document.createElement("button");
+      zoomOutBtn.type = "button";
+      zoomOutBtn.className = "cam-torch-btn";
+      zoomOutBtn.textContent = "−";
+      zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
+      zoomOutBtn.addEventListener("click", () => applyFsZoom(zoomPct - 50));
+
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.className = "cam-close-btn";
       closeBtn.textContent = "CLOSE";
       closeBtn.addEventListener("click", handle.close);
 
-      controls.appendChild(closeBtn);
+      controls.append(zoomInBtn, zoomResetBtn, zoomOutBtn, closeBtn);
       stage.append(img, controls);
       bodyEl.appendChild(stage);
     }
@@ -152,6 +190,7 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
           .replace(/[^a-z0-9_-]+/g, "-");
         const fileName = `${base}.${ext}`;
 
+        let zoomPct = 100;
         const stage = document.createElement("div");
         stage.className = "photo-viewer-stage";
 
@@ -160,6 +199,42 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
         img.src = activeUrl;
         img.alt = options.title ?? "LOCAL PHOTO";
         stage.appendChild(img);
+
+        const zoomOutBtn = document.createElement("button");
+        zoomOutBtn.type = "button";
+        zoomOutBtn.className = "btn-secondary";
+        zoomOutBtn.textContent = "−";
+        zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
+
+        const zoomResetBtn = document.createElement("button");
+        zoomResetBtn.type = "button";
+        zoomResetBtn.className = "btn-secondary";
+        zoomResetBtn.textContent = "100%";
+        zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
+
+        const zoomInBtn = document.createElement("button");
+        zoomInBtn.type = "button";
+        zoomInBtn.className = "btn-secondary";
+        zoomInBtn.textContent = "+";
+        zoomInBtn.setAttribute("aria-label", "ZOOM IN");
+
+        const applyStageZoom = (nextPct: number): void => {
+          zoomPct = Math.min(300, Math.max(100, nextPct));
+          zoomResetBtn.textContent = `${zoomPct}%`;
+          if (zoomPct === 100) {
+            img.style.maxWidth = "100%";
+            img.style.maxHeight = "68dvh";
+            img.style.width = "";
+          } else {
+            img.style.maxWidth = "none";
+            img.style.maxHeight = "none";
+            img.style.width = `${zoomPct}%`;
+          }
+        };
+
+        zoomOutBtn.addEventListener("click", () => applyStageZoom(zoomPct - 50));
+        zoomResetBtn.addEventListener("click", () => applyStageZoom(100));
+        zoomInBtn.addEventListener("click", () => applyStageZoom(zoomPct + 50));
 
         const actions = document.createElement("div");
         actions.className = "photo-viewer-actions";
@@ -189,7 +264,14 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
           openFullscreenPhotoPreview(activeUrl);
         });
 
-        actions.append(saveBtn, shareBtn, fsBtn);
+        actions.append(
+          zoomOutBtn,
+          zoomResetBtn,
+          zoomInBtn,
+          saveBtn,
+          shareBtn,
+          fsBtn
+        );
 
         if (options.onDelete) {
           const delBtn = document.createElement("button");
