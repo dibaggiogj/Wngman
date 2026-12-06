@@ -54,7 +54,8 @@ const FORBIDDEN_CLIENT_PATTERNS = [
   { re: /(?:https?:\/\/[^\s"'`]*(?:aerodatabox|flightaware|rapidapi|magicapi|api\.market)|aerodatabox\.p\.rapidapi\.com|aeroapi\.flightaware\.com)/i, reason: "Direct flight API URL in client code is forbidden (use /api/flight)" },
   { re: /\.[a-z0-9-]+\.pages\.dev\b|wngman\.pages\.dev\b/i, reason: "Hardcoded *.pages.dev hostname in client code is forbidden" },
   { re: /\.[a-z0-9-]+\.workers\.dev\b/i, reason: "Hardcoded *.workers.dev hostname in client code is forbidden" },
-  { re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i, reason: "External <script> or <link> tag is forbidden" }
+  { re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i, reason: "External <script> or <link> tag is forbidden" },
+  { re: /wasm-unsafe-eval/i, reason: "CSP 'wasm-unsafe-eval' is forbidden (enforce strict script-src 'self')" }
 ];
 
 function toPosix(filePath) {
@@ -76,7 +77,7 @@ function walkFiles(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     const rel = toPosix(relative(ROOT, full));
-    if (rel === "public/vendor" || rel === "public/ocr" || rel === "public/faa") continue;
+    if (rel === "public/vendor" || rel === "public/faa") continue;
     const st = statSync(full);
     if (st.isDirectory()) {
       if (!IGNORED_DIRS.has(entry)) walkFiles(full, out);

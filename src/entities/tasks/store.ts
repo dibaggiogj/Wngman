@@ -17,7 +17,6 @@ export interface TaskLotoStep {
   readonly type: string;
   readonly location: string;
   readonly description: string;
-  readonly componentId?: string;
   readonly panel?: string;
   readonly gridRow?: string;
   readonly gridCol?: string;
@@ -74,7 +73,6 @@ function sanitizeTaskRecord(
   for (const s of input.lotoSteps ?? []) {
     const rawLoc = String(s?.location ?? "").trim().toUpperCase().slice(0, 32);
     const desc = String(s?.description ?? "").trim().toUpperCase().slice(0, 80);
-    const compId = String(s?.componentId ?? "").trim().toUpperCase().slice(0, 24);
     if (!rawLoc && !desc && !s?.panel && !s?.gridLoc) continue;
 
     const typeId = String(s?.type || "cb");
@@ -102,7 +100,6 @@ function sanitizeTaskRecord(
       type: typeId,
       location: loc,
       description: desc || loc,
-      ...(compId ? { componentId: compId } : {}),
       ...(cbCoords?.panel ? { panel: cbCoords.panel } : {}),
       ...(cbCoords?.gridRow ? { gridRow: cbCoords.gridRow } : {}),
       ...(cbCoords?.gridCol ? { gridCol: cbCoords.gridCol } : {}),

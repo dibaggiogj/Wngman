@@ -121,7 +121,6 @@ export function buildLotoItemRecord(
     readonly type: string;
     readonly location: string;
     readonly description: string;
-    readonly componentId?: string;
     readonly panel?: string;
     readonly gridRow?: string;
     readonly gridCol?: string;
@@ -133,7 +132,6 @@ export function buildLotoItemRecord(
 ): AircraftLotoItem | null {
   const rawLoc = input.location.trim().toUpperCase().slice(0, 32);
   const desc = input.description.trim().toUpperCase().slice(0, 80);
-  const compId = (input.componentId ?? "").trim().toUpperCase().slice(0, 24);
   if (!rawLoc && !desc && !input.panel && !input.gridLoc) return null;
 
   const typeId = input.type || "cb";
@@ -159,7 +157,6 @@ export function buildLotoItemRecord(
     type: typeId,
     location: loc,
     description: desc || loc,
-    ...(compId ? { componentId: compId } : {}),
     ...(cbCoords?.panel ? { panel: cbCoords.panel } : {}),
     ...(cbCoords?.gridRow ? { gridRow: cbCoords.gridRow } : {}),
     ...(cbCoords?.gridCol ? { gridCol: cbCoords.gridCol } : {}),
@@ -184,7 +181,6 @@ export function buildTaskAppliedTab(
     type: s.type,
     location: s.location,
     description: s.description,
-    ...(s.componentId ? { componentId: s.componentId } : {}),
     ...(s.panel ? { panel: s.panel } : {}),
     ...(s.gridRow ? { gridRow: s.gridRow } : {}),
     ...(s.gridCol ? { gridCol: s.gridCol } : {}),

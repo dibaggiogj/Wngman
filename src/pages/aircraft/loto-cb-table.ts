@@ -14,18 +14,14 @@ import {
 } from "@entities/loto-config/oem-formats";
 import {
   getActiveFormatForFleet,
-  getLotoConfig,
   getLotoTypeById
 } from "@entities/loto-config/store";
 import { formatTime24 } from "@shared/lib/format";
 
 function getVisibleColumns(
-  format: LotoFormatProfile,
-  showCompId: boolean
+  format: LotoFormatProfile
 ): LotoFormatColumnDef[] {
   const cols = format.columns.filter((c) => {
-    if (c.role === "action" || c.role === "skip") return false;
-    if (c.role === "id" && !showCompId) return false;
     if (c.role === "panel" && format.layoutMode === "panel_grouped") return false;
     return true;
   });
@@ -50,9 +46,7 @@ function buildCbGridTemplate(cols: readonly LotoFormatColumnDef[]): string {
         case "grid":
           return "minmax(32px, 0.54fr)";
         case "panel":
-          return "minmax(38px, 0.68fr)";
-        case "id":
-          return "minmax(44px, 0.78fr)";
+          return "minmax(38px, 0.72fr)";
         case "name":
         default:
           return "minmax(0, 2.3fr)";
@@ -65,11 +59,14 @@ function resolveCellText(
   col: LotoFormatColumnDef,
   item: AircraftLotoItem,
   coords: ResolvedCbCoordinates,
-  hasBothRowAndColCols: boolean
+  hasBothRowAndColCols: boolean,
+  hasSeparateGridCol: boolean
 ): { readonly text: string; readonly muted: boolean } {
   switch (col.role) {
     case "panel": {
-      const val = coords.panel || item.location || "GENERAL";
+      const val = hasSeparateGridCol
+        ? coords.panel || item.location || "GENERAL"
+        : coords.canonicalLocation || item.location || "GENERAL";
       return { text: val, muted: false };
     }
     case "row": {
@@ -88,10 +85,6 @@ function resolveCellText(
     }
     case "grid": {
       if (coords.gridLoc) return { text: coords.gridLoc, muted: false };
-      return { text: "—", muted: true };
-    }
-    case "id": {
-      if (item.componentId) return { text: item.componentId, muted: false };
       return { text: "—", muted: true };
     }
     case "name":
@@ -171,13 +164,21 @@ function buildCbDataRow(
 
   const hasBothRowAndColCols =
     cols.some((c) => c.role === "row") && cols.some((c) => c.role === "col");
+  const hasSeparateGridCol = cols.some(
+    (c) => c.role === "grid" || c.role === "row" || c.role === "col"
+  );
 
   for (const col of cols) {
     const cell = document.createElement("span");
-    const resolved = resolveCellText(col, item, coords, hasBothRowAndColCols);
+    const resolved = resolveCellText(
+      col,
+      item,
+      coords,
+      hasBothRowAndColCols,
+      hasSeparateGridCol
+    );
     const classes = ["cb-cell"];
     if (col.role === "name") classes.push("cb-cell-name");
-    else if (col.role === "id") classes.push("cb-cell-id");
     else classes.push("cb-cell-code");
     if (resolved.muted) classes.push("cb-cell-muted");
     cell.className = classes.join(" ");
@@ -246,9 +247,8 @@ export function renderTaskCardCbSection(
   const section = document.createElement("div");
   section.className = "cb-section-host";
 
-  const cfg = getLotoConfig();
   const activeFormat = getActiveFormatForFleet(ac.fleet);
-  const visibleCols = getVisibleColumns(activeFormat, cfg.displayComponentId);
+  const visibleCols = getVisibleColumns(activeFormat);
   const gridTemplate = buildCbGridTemplate(visibleCols);
 
   const headRow = document.createElement("div");

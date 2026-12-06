@@ -14,7 +14,7 @@ import {
   openQrHelpModal
 } from "@pages/library/library-rows";
 import { sortFleetCodes } from "@shared/config/fleets";
-import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { onAppEvent } from "@shared/lib/events";
 import { showToast } from "@shared/ui/toast-modal";
 
 type LibraryTab = "docs" | "tasks";
@@ -63,15 +63,6 @@ export function mountLibraryPage(container: HTMLElement): void {
     })();
   });
 
-  const boardQrBtn = document.createElement("button");
-  boardQrBtn.type = "button";
-  boardQrBtn.className = "btn-secondary";
-  boardQrBtn.id = "btn-lib-board-qr";
-  boardQrBtn.textContent = "ASSIGNMENT QR";
-  boardQrBtn.addEventListener("click", () => {
-    emitAppEvent("navigate", { page: "board-qr" });
-  });
-
   const scanQrBtn = document.createElement("button");
   scanQrBtn.type = "button";
   scanQrBtn.className = "btn-secondary";
@@ -85,7 +76,7 @@ export function mountLibraryPage(container: HTMLElement): void {
   qrHelpBtn.title = "QR SHARING HELP";
   qrHelpBtn.addEventListener("click", openQrHelpModal);
 
-  ioBar.append(exportZipBtn, importZipBtn, boardQrBtn, scanQrBtn, qrHelpBtn);
+  ioBar.append(exportZipBtn, importZipBtn, scanQrBtn, qrHelpBtn);
   header.append(h1, ioBar);
 
   const modeTabs = document.createElement("div");

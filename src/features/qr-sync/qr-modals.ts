@@ -1,7 +1,5 @@
 import jsQR from "jsqr";
 import type { LocalDocumentMeta } from "@entities/docs/store";
-import type { HomeBoardFormatProfile } from "@entities/loto-config/home-formats";
-import type { LotoFormatProfile } from "@entities/loto-config/oem-formats";
 import type { LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
@@ -9,9 +7,7 @@ import {
   decodeAndApplyQrPayload,
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
-  encodeHomeFormatQrPayload,
   encodeLotoConfigQrPayload,
-  encodeLotoFormatQrPayload,
   encodeTaskQrPayload,
   getUtf8ByteLength,
   type DecodedQrResult
@@ -32,20 +28,10 @@ interface BarcodeDetectorCtorLike {
   getSupportedFormats?: () => Promise<readonly string[]>;
 }
 
-export interface QrScannerRawControls {
-  readonly setStatus: (message: string) => void;
-  readonly setExtraAction: (label: string | null, onTap?: () => void) => void;
-  readonly closeScanner: () => void;
-}
-
 export interface QrScannerModalOptions {
   readonly title?: string;
   readonly expectedKind?: "crew_unlock" | "any";
   readonly onDecoded?: (result: Extract<DecodedQrResult, { ok: true }>) => void;
-  readonly rawHandler?: (
-    rawValue: string,
-    controls: QrScannerRawControls
-  ) => Promise<boolean> | boolean;
 }
 
 function stopCameraTracks(stream: MediaStream | null): void {
@@ -215,41 +201,11 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
     const ok = openQrShareCodeModal({
       title: "SHARE LOTO & DOOR CONFIG",
       qrText: qrPayload,
-      subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS, FORMATS & COWL/DOOR CARDS"
+      subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS, DISPLAY FORMAT & COWL/DOOR CARDS"
     });
     if (ok) return;
   }
   await shareJsonFallbackFile("wngman-loto-config", config);
-}
-
-export async function shareLotoFormatViaQrOrFile(
-  format: LotoFormatProfile
-): Promise<void> {
-  const qrPayload = encodeLotoFormatQrPayload(format);
-  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
-    const ok = openQrShareCodeModal({
-      title: format.name,
-      qrText: qrPayload,
-      subtitle: "SCAN IN LIBRARY OR LOTO CONFIG TO SAVE THIS C/B FORMAT"
-    });
-    if (ok) return;
-  }
-  await shareJsonFallbackFile(`wngman-format-${format.name}`, format);
-}
-
-export async function shareHomeFormatViaQrOrFile(
-  format: HomeBoardFormatProfile
-): Promise<void> {
-  const qrPayload = encodeHomeFormatQrPayload(format);
-  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
-    const ok = openQrShareCodeModal({
-      title: format.name,
-      qrText: qrPayload,
-      subtitle: "SCAN IN LIBRARY OR LOTO CONFIG TO SAVE THIS HOME BOARD FORMAT"
-    });
-    if (ok) return;
-  }
-  await shareJsonFallbackFile(`wngman-home-format-${format.name}`, format);
 }
 
 export function openCrewInviteQrModal(crewToken: string, stationRaw: string): void {
@@ -372,36 +328,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
       closeBtn.textContent = "CLOSE";
       closeBtn.addEventListener("click", handle.close);
 
-      const extraActionBtn = document.createElement("button");
-      extraActionBtn.type = "button";
-      extraActionBtn.className = "btn-primary hidden";
-      let extraActionCb: (() => void) | null = null;
-      extraActionBtn.addEventListener("click", () => {
-        extraActionCb?.();
-      });
-
-      const closeScanner = (): void => {
-        stopAll();
-        handle.close();
-      };
-
-      const rawControls: QrScannerRawControls = {
-        setStatus: (message: string) => {
-          statusEl.textContent = message;
-        },
-        setExtraAction: (label, onTap) => {
-          if (label && onTap) {
-            extraActionBtn.textContent = label;
-            extraActionCb = onTap;
-            extraActionBtn.classList.remove("hidden");
-          } else {
-            extraActionCb = null;
-            extraActionBtn.classList.add("hidden");
-          }
-        },
-        closeScanner
-      };
-
       let lastRejectedRaw = "";
       let lastRejectedAt = 0;
 
@@ -413,20 +339,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           return;
         }
         handlingDecode = true;
-
-        if (options.rawHandler) {
-          try {
-            const done = await options.rawHandler(trimmedVal, rawControls);
-            if (!done) {
-              lastRejectedRaw = trimmedVal;
-              lastRejectedAt = Date.now();
-              handlingDecode = false;
-            }
-          } catch {
-            handlingDecode = false;
-          }
-          return;
-        }
 
         const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
@@ -484,7 +396,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         picker.click();
       });
 
-      actions.append(torchCtrl.buttonEl, photoScanBtn, extraActionBtn, closeBtn);
+      actions.append(torchCtrl.buttonEl, photoScanBtn, closeBtn);
       bodyEl.append(stage, statusEl, actions);
 
       const workCanvas = document.createElement("canvas");

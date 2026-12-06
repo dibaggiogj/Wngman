@@ -5,7 +5,6 @@ import "@shared/styles/workspace.css";
 import "@shared/styles/library-weather.css";
 import "@shared/styles/comms-profile-admin.css";
 import "@shared/styles/smart-workflows.css";
-import "@shared/styles/smart-ocr.css";
 
 import { initRouterAndShell } from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";
@@ -154,23 +153,8 @@ export async function bootstrapWngmanApp(): Promise<void> {
   mountIfPresent("page-library", mountLibraryPage);
   mountIfPresent("page-profile", mountProfilePage);
 
-  let boardQrMountPromise: Promise<void> | null = null;
   let feedbackMountPromise: Promise<void> | null = null;
   let adminMountPromise: Promise<void> | null = null;
-
-  const ensureBoardQrMounted = (): Promise<void> => {
-    if (!boardQrMountPromise) {
-      boardQrMountPromise = import("@pages/board-qr/board-qr-page")
-        .then(({ mountBoardQrPage }) => {
-          mountIfPresent("page-board-qr", mountBoardQrPage);
-        })
-        .catch(() => {
-          boardQrMountPromise = null;
-          recordDiagnosticError("LAZY", "BOARD_QR_CHUNK_ERR");
-        });
-    }
-    return boardQrMountPromise;
-  };
 
   const ensureFeedbackMounted = (): Promise<void> => {
     if (!feedbackMountPromise) {
@@ -201,17 +185,9 @@ export async function bootstrapWngmanApp(): Promise<void> {
   };
 
   onAppEvent("navigate", ({ page }) => {
-    if (page === "board-qr") void ensureBoardQrMounted();
-    else if (page === "feedback") void ensureFeedbackMounted();
+    if (page === "feedback") void ensureFeedbackMounted();
     else if (page === "admin") void ensureAdminMounted();
   });
-
-  if (
-    typeof window !== "undefined" &&
-    window.location.hash.trim().toLowerCase() === "#board-qr"
-  ) {
-    await ensureBoardQrMounted();
-  }
 
   initRouterAndShell();
   initCrewCommsFeature();

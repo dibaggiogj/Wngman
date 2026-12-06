@@ -128,134 +128,6 @@ export function openTaskTemplateEditorModal(
 
         if (activeStepTab === "loto") {
           const cfg = getLotoConfig();
-          const pasteToolbar = document.createElement("div");
-          pasteToolbar.className = "card-head-row";
-          const pasteHint = document.createElement("span");
-          pasteHint.className = "muted";
-          pasteHint.style.fontSize = "0.72rem";
-          pasteHint.style.fontWeight = "800";
-          pasteHint.textContent = "ADD MANUALLY, PASTE, OR SCAN AMM / TASK CARD:";
-
-          const applyImportedSteps = ({
-            lotoItems,
-            cowlItems,
-            noteItems
-          }: {
-            readonly lotoItems: readonly {
-              readonly type: string;
-              readonly location: string;
-              readonly description: string;
-              readonly componentId?: string;
-              readonly panel?: string;
-              readonly gridRow?: string;
-              readonly gridCol?: string;
-              readonly gridLoc?: string;
-            }[];
-            readonly cowlItems: readonly {
-              readonly cardId: string;
-              readonly label: string;
-              readonly engineIndex?: number;
-              readonly cowlRole?: "fan" | "fan_core" | "single";
-            }[];
-            readonly noteItems: readonly string[];
-          }): void => {
-            for (const item of lotoItems) {
-              lotoSteps = [
-                ...lotoSteps,
-                {
-                  id: makeId("tloto"),
-                  type: item.type,
-                  location: item.location,
-                  description: item.description,
-                  ...(item.componentId ? { componentId: item.componentId } : {}),
-                  ...(item.panel ? { panel: item.panel } : {}),
-                  ...(item.gridRow ? { gridRow: item.gridRow } : {}),
-                  ...(item.gridCol ? { gridCol: item.gridCol } : {}),
-                  ...(item.gridLoc ? { gridLoc: item.gridLoc } : {}),
-                  custom: {}
-                }
-              ];
-            }
-            for (const c of cowlItems) {
-              if (c.cowlRole === "fan_core" && c.engineIndex) {
-                const peerFanId = `eng_${c.engineIndex}_fan`;
-                cowlSteps = cowlSteps.filter((ex) => ex.cardId !== peerFanId);
-              }
-              if (c.cowlRole === "fan" && c.engineIndex) {
-                const peerCoreId = `eng_${c.engineIndex}_core`;
-                if (cowlSteps.some((ex) => ex.cardId === peerCoreId)) continue;
-              }
-              if (!cowlSteps.some((ex) => ex.cardId === c.cardId)) {
-                cowlSteps = [
-                  ...cowlSteps,
-                  { id: makeId("tcowl"), cardId: c.cardId, label: c.label }
-                ];
-              }
-            }
-            for (const noteText of noteItems) {
-              if (!noteSteps.some((n) => n.text === noteText)) {
-                noteSteps = [...noteSteps, { id: makeId("tnote"), text: noteText }];
-              }
-            }
-            renderStepPanel();
-          };
-
-          const openFormatsShortcut = (): void => {
-            void import("@pages/aircraft/loto-config-modal").then(
-              ({ openLotoConfigModal }) => openLotoConfigModal("formats")
-            );
-          };
-
-          const smartBtnsWrap = document.createElement("div");
-          smartBtnsWrap.className = "loto-smart-btn-pair";
-
-          const scanTaskLotoBtn = document.createElement("button");
-          scanTaskLotoBtn.type = "button";
-          scanTaskLotoBtn.className = "btn-secondary btn-xs";
-          scanTaskLotoBtn.id = "btn-task-builder-scan-loto";
-          scanTaskLotoBtn.textContent = "SCAN LOTO";
-          scanTaskLotoBtn.addEventListener("click", () => {
-            const orderedFleets = allFleets ? [] : sortFleetCodes(selectedFleets);
-            const previewFleet = orderedFleets[0] ?? "737-800";
-            void import("@pages/shared/loto-smart-scan").then(
-              ({ openLotoSmartScanner }) => {
-                openLotoSmartScanner({
-                  mode: "task_builder",
-                  fleet: allFleets ? undefined : previewFleet,
-                  fleets: orderedFleets,
-                  existingLoto: lotoSteps,
-                  onOpenFormatsConfig: openFormatsShortcut,
-                  onConfirm: applyImportedSteps
-                });
-              }
-            );
-          });
-
-          const pasteTaskLotoBtn = document.createElement("button");
-          pasteTaskLotoBtn.type = "button";
-          pasteTaskLotoBtn.className = "btn-primary btn-xs";
-          pasteTaskLotoBtn.id = "btn-task-builder-paste-loto";
-          pasteTaskLotoBtn.textContent = "PASTE LOTO";
-          pasteTaskLotoBtn.addEventListener("click", () => {
-            const orderedFleets = allFleets ? [] : sortFleetCodes(selectedFleets);
-            const previewFleet = orderedFleets[0] ?? "737-800";
-            void import("@features/loto-paste/paste-loto-modal").then(
-              ({ openPasteLotoModal }) => {
-                openPasteLotoModal({
-                  mode: "task_builder",
-                  fleet: allFleets ? undefined : previewFleet,
-                  fleets: orderedFleets,
-                  existingLoto: lotoSteps,
-                  onOpenFormatsConfig: openFormatsShortcut,
-                  onConfirm: applyImportedSteps
-                });
-              }
-            );
-          });
-
-          smartBtnsWrap.append(scanTaskLotoBtn, pasteTaskLotoBtn);
-          pasteToolbar.append(pasteHint, smartBtnsWrap);
-          stepBody.appendChild(pasteToolbar);
 
           for (const step of lotoSteps) {
             const row = document.createElement("div");
@@ -269,12 +141,6 @@ export function openTaskTemplateEditorModal(
             txtSpan.textContent = `${step.location} — ${step.description}`;
             txtSpan.style.fontWeight = "800";
             info.append(typeBadge, txtSpan);
-            if (cfg.displayComponentId && step.componentId) {
-              const compPill = document.createElement("span");
-              compPill.className = "pill pill-amber";
-              compPill.textContent = step.componentId;
-              info.appendChild(compPill);
-            }
             const rmBtn = document.createElement("button");
             rmBtn.type = "button";
             rmBtn.className = "btn-danger-sm";
@@ -296,7 +162,7 @@ export function openTaskTemplateEditorModal(
           }
           const locIn = document.createElement("input");
           locIn.type = "text";
-          locIn.placeholder = "PANEL / LOCATION (E.G., P6-2)...";
+          locIn.placeholder = "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)...";
           locIn.maxLength = 32;
 
           const descIn = document.createElement("input");
@@ -304,17 +170,15 @@ export function openTaskTemplateEditorModal(
           descIn.placeholder = "DESCRIPTION (E.G., GEN 1 CTRL)...";
           descIn.maxLength = 80;
 
-          const compIn = document.createElement("input");
-          compIn.type = "text";
-          compIn.placeholder = "COMPONENT ID (OPTIONAL, E.G., C00276)...";
-          compIn.maxLength = 24;
-          compIn.className = cfg.displayComponentId ? "" : "hidden";
-
           const customHost = document.createElement("div");
           customHost.className = "loto-custom-fields-wrap";
           const customRefs = new Map<string, HTMLInputElement>();
 
           const syncCustomInputs = (): void => {
+            const isCb = getLotoTypeById(typeSel.value).category === "cb";
+            locIn.placeholder = isCb
+              ? "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)..."
+              : "PANEL / LOCATION (E.G., FLT DECK, LH ENG)...";
             customHost.innerHTML = "";
             customRefs.clear();
             for (const f of getCustomFieldsForLotoType(typeSel.value)) {
@@ -342,9 +206,6 @@ export function openTaskTemplateEditorModal(
             for (const [k, inp] of customRefs.entries()) {
               if (inp.value.trim()) customObj[k] = inp.value.trim().toUpperCase();
             }
-            const cleanComp = cfg.displayComponentId
-              ? compIn.value.trim().toUpperCase()
-              : "";
             const cleanLoc = locIn.value.trim().toUpperCase() || "GENERAL";
             const typeDef = getLotoTypeById(typeSel.value);
             const coords =
@@ -358,20 +219,18 @@ export function openTaskTemplateEditorModal(
                 type: typeSel.value,
                 location: coords ? coords.canonicalLocation : cleanLoc,
                 description: (descIn.value.trim() || locIn.value.trim()).toUpperCase(),
-                ...(cleanComp ? { componentId: cleanComp } : {}),
                 ...(coords?.panel ? { panel: coords.panel } : {}),
                 ...(coords?.gridRow ? { gridRow: coords.gridRow } : {}),
-                ...(coords?.gridCol ? { gridCol: coords.gridCol } : {}),
+                ...(coords?.gridCol ? { gridRow: coords.gridCol } : {}),
                 ...(coords?.gridLoc ? { gridLoc: coords.gridLoc } : {}),
                 custom: customObj
               }
             ];
             locIn.value = "";
             descIn.value = "";
-            compIn.value = "";
             renderStepPanel();
           });
-          stepBody.append(typeSel, locIn, descIn, compIn, customHost, addBtn);
+          stepBody.append(typeSel, locIn, descIn, customHost, addBtn);
           return;
         }
 

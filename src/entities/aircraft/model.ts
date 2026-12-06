@@ -17,7 +17,6 @@ export interface AircraftLotoItem {
   readonly type: string;
   readonly location: string;
   readonly description: string;
-  readonly componentId?: string;
   readonly panel?: string;
   readonly gridRow?: string;
   readonly gridCol?: string;

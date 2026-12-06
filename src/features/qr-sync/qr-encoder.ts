@@ -1,4 +1,30 @@
-import { toQrAlphanumericValues } from "@features/qr-sync/base45";
+// ISO/IEC 18004 QR Alphanumeric Alphabet (45 chars)
+export const QR_ALPHANUMERIC_CHARSET =
+  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+
+const ALPHA_CHAR_TO_VAL = new Map<string, number>();
+for (let i = 0; i < QR_ALPHANUMERIC_CHARSET.length; i++) {
+  ALPHA_CHAR_TO_VAL.set(QR_ALPHANUMERIC_CHARSET[i]!, i);
+}
+
+export function isQrAlphanumeric(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    if (!ALPHA_CHAR_TO_VAL.has(text[i]!)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function toQrAlphanumericValues(text: string): number[] | null {
+  const out = new Array<number>(text.length);
+  for (let i = 0; i < text.length; i++) {
+    const val = ALPHA_CHAR_TO_VAL.get(text[i]!);
+    if (val === undefined) return null;
+    out[i] = val;
+  }
+  return out;
+}
 
 export type QrEncodingMode = "alphanumeric" | "byte";
 

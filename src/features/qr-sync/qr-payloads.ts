@@ -3,12 +3,8 @@ import {
   saveTextCardDocument,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import type { HomeBoardFormatProfile } from "@entities/loto-config/home-formats";
-import type { LotoFormatProfile } from "@entities/loto-config/oem-formats";
 import {
   mergeImportedLotoConfig,
-  saveCustomLotoFormat,
-  saveHomeBoardFormat,
   type LotoConfigRecord
 } from "@entities/loto-config/store";
 import { updateProfile } from "@entities/profile/store";
@@ -22,8 +18,6 @@ export type DecodedQrResult =
   | { readonly ok: true; readonly kind: "task"; readonly title: string }
   | { readonly ok: true; readonly kind: "doc"; readonly title: string }
   | { readonly ok: true; readonly kind: "loto_config"; readonly title: string }
-  | { readonly ok: true; readonly kind: "loto_format"; readonly title: string }
-  | { readonly ok: true; readonly kind: "home_format"; readonly title: string }
   | { readonly ok: true; readonly kind: "crew_unlock"; readonly title: string }
   | { readonly ok: false; readonly error: string };
 
@@ -36,8 +30,7 @@ interface CompactTaskPayloadV2 {
     string,
     string,
     string,
-    Readonly<Record<string, string>>?,
-    string?
+    Readonly<Record<string, string>>?
   ][];
   readonly c?: readonly [string, string][];
   readonly n?: readonly string[];
@@ -97,7 +90,6 @@ function unpackCompressedJson(body: string): unknown {
     const inflated = inflateSync(compressed, {
       out: new Uint8Array(MAX_INFLATED_QR_BYTES)
     });
-    // inflateSync with preallocated buffer returns exact slice in fflate >=0.8 or trimmed view
     let end = inflated.length;
     while (end > 0 && inflated[end - 1] === 0) {
       end -= 1;
@@ -118,15 +110,6 @@ export function encodeTaskQrPayload(task: TaskTemplateRecord): string {
       ? {
           l: task.lotoSteps.map((s) => {
             const hasCustom = Object.keys(s.custom).length > 0;
-            if (s.componentId) {
-              return [
-                s.type,
-                s.location,
-                s.description,
-                hasCustom ? s.custom : {},
-                s.componentId
-              ];
-            }
             return hasCustom
               ? [s.type, s.location, s.description, s.custom]
               : [s.type, s.location, s.description];
@@ -158,40 +141,10 @@ export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
   const customTypes = config.lotoTypes.filter((t) => !t.isBuiltIn);
   const customDoors = config.doorDefinitions.filter((d) => !d.isBuiltIn);
   return packCompressedJson("WNGLOTO2:", {
-    displayComponentId: config.displayComponentId,
+    cbDisplayFormat: config.cbDisplayFormat,
     lotoTypes: customTypes,
     customFields: config.customFields,
-    doorDefinitions: customDoors,
-    customFormats: config.customFormats,
-    activeFormatsByMfr: config.activeFormatsByMfr,
-    ...(config.homeFormats && config.homeFormats.length > 0
-      ? { homeFormats: config.homeFormats }
-      : {})
-  });
-}
-
-export function encodeLotoFormatQrPayload(format: LotoFormatProfile): string {
-  return packCompressedJson("WNGFMT1:", {
-    id: format.id,
-    name: format.name,
-    scope: "loto",
-    manufacturers: format.manufacturers,
-    layoutMode: format.layoutMode,
-    panelGroupLabel: format.panelGroupLabel,
-    columns: format.columns,
-    hints: format.hints
-  });
-}
-
-export function encodeHomeFormatQrPayload(
-  format: HomeBoardFormatProfile
-): string {
-  return packCompressedJson("WNGFMT1:", {
-    id: format.id,
-    name: format.name,
-    scope: "home",
-    columns: format.columns,
-    headerKeywords: format.headerKeywords
+    doorDefinitions: customDoors
   });
 }
 
@@ -234,20 +187,16 @@ export async function decodeAndApplyQrPayload(
 
       const lotoSteps = rawLotoRows
         .filter((row): row is unknown[] => Array.isArray(row))
-        .map((row, idx) => {
-          const compId = typeof row[4] === "string" ? row[4].trim().toUpperCase() : "";
-          return {
-            id: `qr_l_${idx}`,
-            type: String(row[0] ?? "cb"),
-            location: String(row[1] ?? ""),
-            description: String(row[2] ?? ""),
-            ...(compId ? { componentId: compId } : {}),
-            custom:
-              row[3] && typeof row[3] === "object"
-                ? (row[3] as Readonly<Record<string, string>>)
-                : {}
-          };
-        });
+        .map((row, idx) => ({
+          id: `qr_l_${idx}`,
+          type: String(row[0] ?? "cb"),
+          location: String(row[1] ?? ""),
+          description: String(row[2] ?? ""),
+          custom:
+            row[3] && typeof row[3] === "object"
+              ? (row[3] as Readonly<Record<string, string>>)
+              : {}
+        }));
 
       const cowlSteps = (Array.isArray(parsed.c) ? parsed.c : [])
         .filter((row): row is unknown[] => Array.isArray(row))
@@ -312,33 +261,6 @@ export async function decodeAndApplyQrPayload(
       return { ok: true, kind: "loto_config", title: "LOTO & DOOR CONFIG" };
     }
 
-    if (trimmed.startsWith("WNGFMT1:")) {
-      const parsed = unpackCompressedJson(
-        trimmed.slice("WNGFMT1:".length)
-      ) as Record<string, unknown>;
-      if (!parsed || typeof parsed !== "object" || !parsed.name) {
-        return { ok: false, error: "INVALID FORMAT QR PAYLOAD" };
-      }
-      if (parsed.scope === "home") {
-        const savedHome = await saveHomeBoardFormat({
-          ...(parsed as Partial<HomeBoardFormatProfile>),
-          name: String(parsed.name)
-        });
-        if (!savedHome) {
-          return { ok: false, error: "INVALID HOME BOARD FORMAT QR PAYLOAD" };
-        }
-        return { ok: true, kind: "home_format", title: savedHome.name };
-      }
-      const saved = await saveCustomLotoFormat(
-        { ...(parsed as Partial<LotoFormatProfile>), name: String(parsed.name) },
-        { setActiveForLinkedMfrs: false }
-      );
-      if (!saved) {
-        return { ok: false, error: "INVALID LOTO FORMAT QR PAYLOAD" };
-      }
-      return { ok: true, kind: "loto_format", title: saved.name };
-    }
-
     if (trimmed.startsWith("WNGCREW2:")) {
       const parsed = unpackCompressedJson(
         trimmed.slice("WNGCREW2:".length)
@@ -352,10 +274,6 @@ export async function decodeAndApplyQrPayload(
         crewSharePayload: trimmed
       });
       return { ok: true, kind: "crew_unlock", title: "CREW COMMS UNLOCKED" };
-    }
-
-    if (trimmed.startsWith("WNGASSN1:") || trimmed.startsWith("WNGTAIL1:")) {
-      return { ok: false, error: "ASSIGNMENT QR DETECTED — SCAN ON HOME" };
     }
 
     return { ok: false, error: "UNRECOGNIZED WNGMAN QR CODE" };

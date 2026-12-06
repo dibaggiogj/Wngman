@@ -43,17 +43,6 @@ export default defineConfig({
           if (id.includes("node_modules/jsqr") || id.includes("node_modules/fflate")) {
             return "vendor-qr-zip";
           }
-          if (
-            id.includes("node_modules/tesseract.js") ||
-            id.includes("node_modules/bmp-js") ||
-            id.includes("node_modules/zlibjs") ||
-            id.includes("node_modules/wasm-feature-detect") ||
-            id.includes("node_modules/idb-keyval") ||
-            id.includes("node_modules/regenerator-runtime") ||
-            id.includes("node_modules/is-url")
-          ) {
-            return "vendor-ocr";
-          }
           return undefined;
         }
       }

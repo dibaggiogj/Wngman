@@ -16,7 +16,6 @@ import {
   openSplitScreenGuideModal,
   purgeAllLocalDeviceStorage
 } from "@features/device-guides/device-guides";
-import { createOcrPrecacheWidget } from "@features/smart-ocr/ocr-cache";
 import {
   isAdminSessionUnlocked,
   openOwnerUnlockModal
@@ -46,19 +45,11 @@ import {
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  // 1. Mandatory 4-Item Unlock Gate Banner (+ Discreet Ready-Room Lead QR Tool Link)
+  // 1. Mandatory 4-Item Unlock Gate Banner
   const gateBanner = document.createElement("div");
   gateBanner.className = "profile-gate-banner";
   const gateCopySpan = document.createElement("span");
-  const leadBoardLinkBtn = document.createElement("button");
-  leadBoardLinkBtn.type = "button";
-  leadBoardLinkBtn.className = "btn-lead-board-link";
-  leadBoardLinkBtn.id = "btn-profile-lead-qr";
-  leadBoardLinkBtn.textContent = "LEAD BOARD → QR TOOL";
-  leadBoardLinkBtn.addEventListener("click", () => {
-    emitAppEvent("navigate", { page: "board-qr" });
-  });
-  gateBanner.append(gateCopySpan, leadBoardLinkBtn);
+  gateBanner.appendChild(gateCopySpan);
 
   // 2. Mechanic Identity & Station Card (Collapsible + 1.5s Padlock)
   const idShell = createCollapsibleProfileCard({
@@ -323,12 +314,7 @@ export function mountProfilePage(container: HTMLElement): void {
     })();
   });
 
-  const profileOcrWidget = createOcrPrecacheWidget({
-    buttonId: "btn-profile-download-ocr"
-  });
-
   dataShell.bodyEl.append(
-    profileOcrWidget.element,
     ioPair,
     diagPair,
     wipeBtn
@@ -459,7 +445,6 @@ export function mountProfilePage(container: HTMLElement): void {
   onAppEvent("navigate", ({ page }) => {
     if (page === "profile") {
       refreshProfileUi();
-      profileOcrWidget.refresh();
       permsSection.refreshPassive();
       historySection.refresh(true);
     }

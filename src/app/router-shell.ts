@@ -34,7 +34,6 @@ const ALL_PAGES: readonly PageId[] = [
   "lobbies",
   "comms",
   "library",
-  "board-qr",
   "profile",
   "feedback",
   "admin"
@@ -57,9 +56,6 @@ export function getActivePageId(): PageId {
 }
 
 export function computeBackTargetPage(fromPage: PageId): PageId {
-  if (fromPage === "board-qr") {
-    return isProfileUnlocked() ? "library" : "profile";
-  }
   if (!isProfileUnlocked()) return "profile";
 
   if (
@@ -91,8 +87,7 @@ function resolveRequestedPage(requested: PageId): PageId {
     !isProfileUnlocked() &&
     requested !== "profile" &&
     requested !== "feedback" &&
-    requested !== "admin" &&
-    requested !== "board-qr"
+    requested !== "admin"
   ) {
     return "profile";
   }
@@ -152,13 +147,9 @@ function renderLeftRailActiveStatesAndAircraft(): void {
       ? getActiveCommsRoom().roomType === "ac"
         ? ""
         : "lobbies"
-      : currentActivePage === "board-qr"
-        ? unlocked
-          ? "library"
-          : "profile"
-        : currentActivePage === "feedback" || currentActivePage === "admin"
-          ? "profile"
-          : currentActivePage;
+      : currentActivePage === "feedback" || currentActivePage === "admin"
+        ? "profile"
+        : currentActivePage;
 
   const railButtons = document.querySelectorAll<HTMLButtonElement>(
     ".left-rail .rail-btn[data-nav]"
@@ -239,17 +230,12 @@ export function navigateToPage(
     updateWhatsNewHeaderState();
 
     if (typeof window !== "undefined" && window.history?.pushState) {
-      const targetUrl =
-        target === "board-qr"
-          ? `${window.location.pathname}#board-qr`
-          : window.location.pathname;
       if (pushHistory) {
-        window.history.pushState({ wngmanPage: target }, "", targetUrl);
-      } else if (
-        (target === "board-qr" && window.location.hash.toLowerCase() !== "#board-qr") ||
-        (target !== "board-qr" && window.location.hash.toLowerCase() === "#board-qr")
-      ) {
-        window.history.replaceState({ wngmanPage: target }, "", targetUrl);
+        window.history.pushState(
+          { wngmanPage: target },
+          "",
+          window.location.pathname
+        );
       }
     }
 
@@ -294,11 +280,7 @@ export function initRouterAndShell(): void {
   onAppEvent("profile_changed", () => {
     updateRailClockAndStation();
     updateWhatsNewHeaderState();
-    if (
-      !isProfileUnlocked() &&
-      currentActivePage !== "profile" &&
-      currentActivePage !== "board-qr"
-    ) {
+    if (!isProfileUnlocked() && currentActivePage !== "profile") {
       navigateToPage("profile", false);
     } else {
       renderLeftRailActiveStatesAndAircraft();
@@ -330,44 +312,19 @@ export function initRouterAndShell(): void {
     lobbiesBtn?.classList.toggle("hotmic-flash", hotMicActive);
   });
 
-  const isBoardQrHash = (): boolean =>
-    typeof window !== "undefined" &&
-    window.location.hash.trim().toLowerCase() === "#board-qr";
-
   // Seed 2-level history sentinel so Back never exits standalone PWA mode
-  const bootPage: PageId = isBoardQrHash()
-    ? "board-qr"
-    : isProfileUnlocked()
-      ? "home"
-      : "profile";
+  const bootPage: PageId = isProfileUnlocked() ? "home" : "profile";
   if (typeof window !== "undefined" && window.history?.replaceState) {
-    const bootUrl =
-      bootPage === "board-qr"
-        ? `${window.location.pathname}#board-qr`
-        : window.location.pathname;
+    const bootUrl = window.location.pathname;
     window.history.replaceState({ wngmanRoot: true }, "", bootUrl);
     window.history.pushState({ wngmanPage: bootPage }, "", bootUrl);
 
-    window.addEventListener("hashchange", () => {
-      if (isBoardQrHash() && currentActivePage !== "board-qr") {
-        navigateToPage("board-qr", false);
-      }
-    });
-
     window.addEventListener("popstate", () => {
-      if (isBoardQrHash() && currentActivePage !== "board-qr") {
-        navigateToPage("board-qr", false);
-        return;
-      }
       // Immediately replenish sentinel entry so repeated Back taps stay inside PWA
-      const curUrl =
-        currentActivePage === "board-qr"
-          ? `${window.location.pathname}#board-qr`
-          : window.location.pathname;
       window.history.pushState(
         { wngmanPage: currentActivePage },
         "",
-        curUrl
+        window.location.pathname
       );
 
       if (isPocketLockActive()) {

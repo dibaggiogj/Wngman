@@ -36,21 +36,17 @@ import {
   seedCommercialPackForTests
 } from "@entities/known-tails/store";
 import {
+  BUILT_IN_LOTO_FORMATS,
   resolveStructuredCbFields
 } from "@entities/loto-config/oem-formats";
 import {
   addCustomDoorDefinition,
-  deleteCustomLotoFormat,
   getActiveFormatForFleet,
-  getActiveFormatForManufacturer,
   getLotoConfig,
   initLotoConfigStore,
   mergeImportedLotoConfig,
-  renameCustomLotoFormat,
   resetLotoItemsConfigToDefault,
-  saveCustomLotoFormat,
-  setActiveFormatForManufacturer,
-  setDisplayComponentId
+  setCbDisplayFormat
 } from "@entities/loto-config/store";
 import {
   addWorkHistoryEntry,
@@ -396,45 +392,28 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     ]);
   });
 
-  it("persists DISPLAY COMPONENT ID, preserves hidden componentId metadata, and broadcasts Crew Sync on merged notes", async () => {
-    expect(getLotoConfig().displayComponentId).toBe(false);
-    await setDisplayComponentId(true);
-    expect(getLotoConfig().displayComponentId).toBe(true);
+  it("persists C/B DISPLAY FORMAT (OEM vs GENERIC), omits ID columns, and broadcasts Crew Sync on notes", async () => {
+    expect(getLotoConfig().cbDisplayFormat).toBe("oem");
+    for (const fmt of BUILT_IN_LOTO_FORMATS) {
+      expect(fmt.columns.map((c) => c.role)).not.toContain("id");
+    }
+
+    await setCbDisplayFormat("generic");
+    expect(getLotoConfig().cbDisplayFormat).toBe("generic");
+    expect(getActiveFormatForFleet("737-800").name).toBe("GENERIC DEFAULT");
+    expect(getActiveFormatForFleet("A320").name).toBe("GENERIC DEFAULT");
 
     await resetLotoItemsConfigToDefault();
-    expect(getLotoConfig().displayComponentId).toBe(false);
+    expect(getLotoConfig().cbDisplayFormat).toBe("oem");
+    expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
 
-    await mergeImportedLotoConfig({ displayComponentId: true });
-    expect(getLotoConfig().displayComponentId).toBe(true);
-    await setDisplayComponentId(false);
-
-    // Even with displayComponentId === false, componentId metadata survives Task save + apply!
-    const tpl = await saveTaskTemplate({
-      title: "THRUST REVERSER ISOLATION",
-      ataChapter: "78 EXHAUST / T/R",
-      allFleets: false,
-      effectivity: ["737-800"],
-      lotoSteps: [
-        {
-          id: "l1",
-          type: "cb",
-          location: "P18-2 • B5",
-          description: "ENGINE 1 THRUST REVERSER CONT",
-          componentId: "C00276",
-          custom: {}
-        }
-      ],
-      cowlSteps: [],
-      noteSteps: []
-    });
-    expect(tpl?.lotoSteps[0]?.componentId).toBe("C00276");
+    await mergeImportedLotoConfig({ cbDisplayFormat: "generic" });
+    expect(getLotoConfig().cbDisplayFormat).toBe("generic");
+    await setCbDisplayFormat("oem");
 
     const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
     const acId = opened.aircraft!.id;
-    await applyTaskTemplateToAircraft(acId, tpl!);
-    expect(getAircraftById(acId)?.loto[0]?.componentId).toBe("C00276");
 
-    // Verify addAircraftNote triggers live Crew Sync hook for merged assignment notes
     const syncedSnapshots: AircraftSyncedSnapshot[] = [];
     registerAircraftSyncHooks({
       onAircraftMutated: (snap) => {
@@ -446,9 +425,19 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     expect(syncedSnapshots[syncedSnapshots.length - 1]?.notes[0]?.text).toBe("CHECK: SC");
   });
 
-  it("resolves all 7 built-in OEM C/B formats, legacy structured coordinates, multi-OEM custom formats, and Workspace .json round-trip", async () => {
+  it("resolves all 7 built-in OEM C/B formats and splits space-separated or bulleted C/B panel coordinates cleanly", async () => {
     expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
+    expect(getActiveFormatForFleet("737-800").columns.map((c) => c.header)).toEqual([
+      "ROW",
+      "COL",
+      "NAME"
+    ]);
     expect(getActiveFormatForFleet("A320").name).toBe("AIRBUS DEFAULT");
+    expect(getActiveFormatForFleet("A320").columns.map((c) => c.header)).toEqual([
+      "PANEL",
+      "DESIGNATION",
+      "LOC"
+    ]);
     expect(getActiveFormatForFleet("E175").name).toBe("EMBRAER DEFAULT");
     expect(getActiveFormatForFleet("CRJ-900").name).toBe("CRJ / BOMBARDIER DEFAULT");
     expect(getActiveFormatForFleet("MD-11").name).toBe("MD / DOUGLAS DEFAULT");
@@ -456,19 +445,26 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     expect(getActiveFormatForFleet("CE-172").name).toBe("GENERIC DEFAULT");
     expect(getActiveFormatForFleet("").name).toBe("GENERIC DEFAULT");
 
-    expect(resolveStructuredCbFields({ location: "P18-2 • B5" })).toEqual({
+    expect(resolveStructuredCbFields({ location: "P18-2 B5" })).toEqual({
       panel: "P18-2",
       gridRow: "B",
       gridCol: "5",
       gridLoc: "B5",
       canonicalLocation: "P18-2 • B5"
     });
-    expect(resolveStructuredCbFields({ location: "49VU • D04" })).toEqual({
+    expect(resolveStructuredCbFields({ location: "49VU A03" })).toEqual({
       panel: "49VU",
-      gridRow: "D",
-      gridCol: "04",
-      gridLoc: "D04",
-      canonicalLocation: "49VU • D04"
+      gridRow: "A",
+      gridCol: "03",
+      gridLoc: "A03",
+      canonicalLocation: "49VU • A03"
+    });
+    expect(resolveStructuredCbFields({ location: "P18-2 • B5" })).toEqual({
+      panel: "P18-2",
+      gridRow: "B",
+      gridCol: "5",
+      gridLoc: "B5",
+      canonicalLocation: "P18-2 • B5"
     });
     expect(resolveStructuredCbFields({ location: "FLT DECK" })).toEqual({
       panel: "FLT DECK",
@@ -477,41 +473,5 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       gridLoc: "",
       canonicalLocation: "FLT DECK"
     });
-
-    const created = await saveCustomLotoFormat(
-      {
-        name: "mixed line card",
-        layoutMode: "panel_grouped",
-        manufacturers: ["BOEING", "AIRBUS"],
-        columns: [
-          { role: "row", header: "ROW" },
-          { role: "col", header: "COL" },
-          { role: "id", header: "CB#" },
-          { role: "name", header: "BREAKER" }
-        ]
-      },
-      { setActiveForLinkedMfrs: true }
-    );
-    expect(created).not.toBeNull();
-    expect(getActiveFormatForManufacturer("BOEING").id).toBe(created!.id);
-    expect(getActiveFormatForManufacturer("AIRBUS").id).toBe(created!.id);
-
-    const renamed = await renameCustomLotoFormat(created!.id, "DUAL FLEET CARD");
-    expect(renamed?.name).toBe("DUAL FLEET CARD");
-    expect(getActiveFormatForFleet("737-800").name).toBe("DUAL FLEET CARD");
-    expect(getActiveFormatForFleet("A320").name).toBe("DUAL FLEET CARD");
-
-    // Snapshot LotoConfig before reset & verify mergeImportedLotoConfig restores customFormats + activeFormatsByMfr
-    const exportedLotoSnapshot = getLotoConfig();
-    await deleteCustomLotoFormat(created!.id);
-    expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
-
-    await setActiveFormatForManufacturer("BOEING", "fmt_boeing_default");
-    await mergeImportedLotoConfig(exportedLotoSnapshot);
-    expect(getLotoConfig().customFormats.some((f) => f.name === "DUAL FLEET CARD")).toBe(
-      true
-    );
-    expect(getActiveFormatForFleet("737-800").name).toBe("DUAL FLEET CARD");
-    expect(getActiveFormatForFleet("A320").name).toBe("DUAL FLEET CARD");
   });
 });

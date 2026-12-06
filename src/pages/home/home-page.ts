@@ -23,44 +23,6 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
 import { showToast } from "@shared/ui/toast-modal";
 
-function createQrScanSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "18");
-  svg.setAttribute("height", "18");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-
-  const paths = [
-    "M3 7V5a2 2 0 0 1 2-2h2",
-    "M17 3h2a2 2 0 0 1 2 2v2",
-    "M21 17v2a2 2 0 0 1-2 2h-2",
-    "M7 21H5a2 2 0 0 1-2-2v-2",
-    "M7 7h3v3H7z",
-    "M14 7h3v3h-3z",
-    "M7 14h3v3H7z",
-    "M14 14h3v3h-3z"
-  ];
-  for (const d of paths) {
-    const p = document.createElementNS(ns, "path");
-    p.setAttribute("d", d);
-    svg.appendChild(p);
-  }
-  return svg;
-}
-
-function openHomeAssignmentScanner(): void {
-  void import("@pages/home/home-smart-scanner").then(
-    ({ openHomeSmartScanner }) => {
-      openHomeSmartScanner();
-    }
-  );
-}
-
 export function mountHomePage(container: HTMLElement): void {
   container.innerHTML = "";
 
@@ -68,24 +30,8 @@ export function mountHomePage(container: HTMLElement): void {
   const launcherCard = document.createElement("div");
   launcherCard.className = "card";
 
-  const launcherHead = document.createElement("div");
-  launcherHead.className = "home-launcher-head";
-
   const launcherTitle = document.createElement("h2");
   launcherTitle.textContent = "ADD AIRCRAFT BY TAIL NUMBER";
-
-  const scanBoardBtn = document.createElement("button");
-  scanBoardBtn.type = "button";
-  scanBoardBtn.className = "btn-home-scan";
-  scanBoardBtn.id = "btn-home-scan-qr";
-  scanBoardBtn.title = "SCAN SHIFT ASSIGNMENT OR AIRCRAFT QR";
-  scanBoardBtn.setAttribute("aria-label", "SCAN ASSIGNMENT QR");
-  const scanLbl = document.createElement("span");
-  scanLbl.textContent = "SCAN";
-  scanBoardBtn.append(createQrScanSvg(), scanLbl);
-  scanBoardBtn.addEventListener("click", openHomeAssignmentScanner);
-
-  launcherHead.append(launcherTitle, scanBoardBtn);
 
   const launcherRow = document.createElement("div");
   launcherRow.className = "nose-launcher-row";
@@ -123,7 +69,7 @@ export function mountHomePage(container: HTMLElement): void {
   const matchListEl = document.createElement("div");
   matchListEl.className = "tail-match-list hidden";
 
-  launcherCard.append(launcherHead, launcherRow, matchHeadRow, matchListEl);
+  launcherCard.append(launcherTitle, launcherRow, matchHeadRow, matchListEl);
 
   // 2. 737 Section Divider
   const dividerEl = document.createElement("div");

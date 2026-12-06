@@ -5,13 +5,13 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import {
+  addCustomDoorDefinition,
+  addCustomLotoType,
   getActiveFormatForFleet,
-  getAllHomeBoardFormats,
   getLotoConfig,
   initLotoConfigStore,
   resetAllLotoConfigToDefault,
-  saveCustomLotoFormat,
-  saveHomeBoardFormat
+  setCbDisplayFormat
 } from "@entities/loto-config/store";
 import { initProfileStore } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
@@ -22,7 +22,7 @@ import {
 import { APP_VERSION, IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
 
-describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)", () => {
+describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format & LOTO Config)", () => {
   beforeEach(async () => {
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
@@ -36,39 +36,20 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
     await initAircraftStore();
   });
 
-  it("preserves customFormats and activeFormatsByMfr across both Workspace .json and Library .zip imports", async () => {
-    const fmt = await saveCustomLotoFormat(
-      {
-        name: "BACKUP DUAL FORMAT",
-        layoutMode: "panel_grouped",
-        manufacturers: ["BOEING", "AIRBUS"],
-        columns: [
-          { role: "row", header: "ROW" },
-          { role: "col", header: "COL" },
-          { role: "id", header: "FIN/ID" },
-          { role: "name", header: "BREAKER" }
-        ]
-      },
-      { setActiveForLinkedMfrs: true }
-    );
-    expect(fmt).not.toBeNull();
-
-    const homeFmt = await saveHomeBoardFormat({
-      name: "BACKUP HOME BOARD",
-      scope: "home",
-      columns: [
-        { role: "ac", header: "TAIL", xStart: 0.02, xEnd: 0.16 },
-        { role: "gate", header: "GATE", xStart: 0.2, xEnd: 0.32 },
-        { role: "mechanics", header: "CREW", xStart: 0.5, xEnd: 0.8 }
-      ],
-      headerKeywords: ["TAIL", "GATE", "CREW"]
+  it("preserves cbDisplayFormat, custom LOTO types, and custom doors across Workspace .json and Library .zip imports", async () => {
+    await setCbDisplayFormat("generic");
+    await addCustomLotoType("BLEED LOCKOUT", "device");
+    await addCustomDoorDefinition({
+      label: "APU ACCESS DOOR",
+      allFleets: false,
+      fleets: ["737-800"]
     });
-    expect(homeFmt).not.toBeNull();
+    expect(getActiveFormatForFleet("737-800").name).toBe("GENERIC DEFAULT");
 
     const snapshotConfig = getLotoConfig();
     await resetAllLotoConfigToDefault();
+    expect(getLotoConfig().cbDisplayFormat).toBe("oem");
     expect(getActiveFormatForFleet("737-800").name).toBe("BOEING DEFAULT");
-    expect(getAllHomeBoardFormats()).toHaveLength(0);
 
     // 1. Workspace .json round-trip
     const jsonBytes = new TextEncoder().encode(
@@ -76,8 +57,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
         schema: "wngman_workspace_v2",
         appVersion: APP_VERSION,
         exportedAt: new Date().toISOString(),
-        lotoConfig: snapshotConfig,
-        homeBoardFormats: snapshotConfig.homeFormats
+        lotoConfig: snapshotConfig
       })
     );
     const jsonFile = {
@@ -85,16 +65,18 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
       text: async () => new TextDecoder().decode(jsonBytes)
     } as unknown as File;
     await importWorkspaceJsonBackup(jsonFile);
-    expect(getLotoConfig().customFormats).toHaveLength(1);
-    expect(getAllHomeBoardFormats()).toHaveLength(1);
-    expect(getAllHomeBoardFormats()[0]?.name).toBe("BACKUP HOME BOARD");
-    expect(getActiveFormatForFleet("737-800").name).toBe("BACKUP DUAL FORMAT");
-    expect(getActiveFormatForFleet("A320").name).toBe("BACKUP DUAL FORMAT");
+    expect(getLotoConfig().cbDisplayFormat).toBe("generic");
+    expect(getActiveFormatForFleet("737-800").name).toBe("GENERIC DEFAULT");
+    expect(
+      getLotoConfig().lotoTypes.some((t) => t.label === "BLEED LOCKOUT")
+    ).toBe(true);
+    expect(
+      getLotoConfig().doorDefinitions.some((d) => d.label === "APU ACCESS DOOR")
+    ).toBe(true);
 
     // 2. Library .zip round-trip
     await resetAllLotoConfigToDefault();
-    expect(getLotoConfig().customFormats).toHaveLength(0);
-    expect(getAllHomeBoardFormats()).toHaveLength(0);
+    expect(getLotoConfig().cbDisplayFormat).toBe("oem");
 
     const zipped = zipSync({
       "manifest.json": strToU8(
@@ -116,9 +98,13 @@ describe("Workspace .json & Library .zip Backup Round-Trip (Custom C/B Formats)"
     } as unknown as File;
     await importLibraryZipArchive(zipFile);
 
-    expect(getLotoConfig().customFormats).toHaveLength(1);
-    expect(getAllHomeBoardFormats()).toHaveLength(1);
-    expect(getActiveFormatForFleet("737-800").name).toBe("BACKUP DUAL FORMAT");
-    expect(getActiveFormatForFleet("A320").name).toBe("BACKUP DUAL FORMAT");
+    expect(getLotoConfig().cbDisplayFormat).toBe("generic");
+    expect(getActiveFormatForFleet("737-800").name).toBe("GENERIC DEFAULT");
+    expect(
+      getLotoConfig().lotoTypes.some((t) => t.label === "BLEED LOCKOUT")
+    ).toBe(true);
+    expect(
+      getLotoConfig().doorDefinitions.some((d) => d.label === "APU ACCESS DOOR")
+    ).toBe(true);
   });
 });

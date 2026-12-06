@@ -4,12 +4,10 @@ import {
   addCustomDoorDefinition,
   addCustomLotoType,
   addLotoCustomField,
-  getAllHomeBoardFormats,
   getLotoConfig,
   initLotoConfigStore,
   resetAllLotoConfigToDefault,
-  saveCustomLotoFormat,
-  saveHomeBoardFormat
+  setCbDisplayFormat
 } from "@entities/loto-config/store";
 import {
   getProfile,
@@ -23,31 +21,15 @@ import {
 } from "@entities/tasks/store";
 import {
   encodeQrMatrix,
-  getQrAlphanumericMaxChars
-} from "@features/qr-sync/qr-encoder";
-import {
-  decodeAssignmentQrText,
-  doesMechanicCellMatchProfile,
-  encodeAssignmentBoardQrs,
-  encodeTailCardQr,
-  normalizeChecklistNoteKey,
-  parseBoardSpreadsheet,
-  parseHangarCardsInput,
-  type AssignmentRow
-} from "@features/qr-sync/assignment-qr";
-import {
-  decodeBase45,
-  encodeBase45,
+  getQrAlphanumericMaxChars,
   isQrAlphanumeric
-} from "@features/qr-sync/base45";
+} from "@features/qr-sync/qr-encoder";
 import { decodeQrTextFromImageData } from "@features/qr-sync/qr-modals";
 import {
   decodeAndApplyQrPayload,
   encodeCrewInviteQrPayload,
   encodeDocCardQrPayload,
-  encodeHomeFormatQrPayload,
   encodeLotoConfigQrPayload,
-  encodeLotoFormatQrPayload,
   encodeTaskQrPayload,
   getUtf8ByteLength
 } from "@features/qr-sync/qr-payloads";
@@ -111,9 +93,9 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
         {
           id: "l1",
           type: "cb",
-          location: "P6-2",
+          location: "P6-2 • B4",
           description: "GEN 1 CONTROL",
-          custom: { GRID: "B4" }
+          custom: { LOCK: "12" }
         }
       ],
       cowlSteps: [
@@ -150,15 +132,18 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
 
     const saved = getAllTaskTemplates();
     expect(saved).toHaveLength(1);
-    expect(saved[0]?.lotoSteps[0]?.custom).toEqual({ GRID: "B4" });
+    expect(saved[0]?.lotoSteps[0]?.panel).toBe("P6-2");
+    expect(saved[0]?.lotoSteps[0]?.gridRow).toBe("B");
+    expect(saved[0]?.lotoSteps[0]?.gridCol).toBe("4");
+    expect(saved[0]?.lotoSteps[0]?.custom).toEqual({ LOCK: "12" });
     expect(saved[0]?.cowlSteps[0]?.cardId).toBe("eng_1_core");
     expect(saved[0]?.noteSteps[0]?.text).toBe(
       "CHECK SCAVENGE FILTER\nRECORD DIFFERENTIAL INDICATOR"
     );
   });
 
-  it("optically round-trips Quick Ref Cards, LOTO/Door Config, and Crew Invite QRs", async () => {
-    // 1. Quick Ref Card QR
+  it("optically round-trips Quick Ref Cards, LOTO/Door Config (with cbDisplayFormat), and Crew Invite QRs", async () => {
+    // 1. Quick Ref Card QR (WNGDOC2:)
     const docQr = encodeDocCardQrPayload({
       id: "doc_1",
       kind: "card",
@@ -184,8 +169,9 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
     expect((await decodeAndApplyQrPayload(scannedDoc!)).ok).toBe(true);
     expect(getAllDocuments()[0]?.title).toBe("737 NG OXYGEN DISPATCH TABLE");
 
-    // 2. Custom LOTO & Fleet Door Config QR
-    await addCustomLotoType("HYD ISOLATION VALVE", "device");
+    // 2. Custom LOTO, Display Format & Fleet Door Config QR (WNGLOTO2:)
+    await setCbDisplayFormat("generic");
+    await addCustomLotoType("HYD ISOLATION", "device");
     await addLotoCustomField({ label: "LOCK #" });
     await addCustomDoorDefinition({
       label: "AFT CARGO SERVICE DOOR",
@@ -194,18 +180,20 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
     });
     const lotoQr = encodeLotoConfigQrPayload(getLotoConfig());
     await resetAllLotoConfigToDefault();
+    expect(getLotoConfig().cbDisplayFormat).toBe("oem");
 
     const scannedLoto = await decodeQrTextFromImageData(
       rasterizeQrMatrixToImageData(lotoQr)
     );
     expect((await decodeAndApplyQrPayload(scannedLoto!)).ok).toBe(true);
+    expect(getLotoConfig().cbDisplayFormat).toBe("generic");
     expect(
       getLotoConfig().doorDefinitions.some(
         (d) => d.label === "AFT CARGO SERVICE DOOR"
       )
     ).toBe(true);
 
-    // 3. Peer-to-Peer / Ready-Room Wall Crew Invite QR
+    // 3. Peer-to-Peer / Ready-Room Wall Crew Invite QR (WNGCREW2:)
     const sampleToken = "wng_eyJjcmV3Ijp0cnVlLCJ2IjoxfQ.signed_hmac_digest_token";
     const crewQr = encodeCrewInviteQrPayload(sampleToken, "KDAL");
     const scannedCrew = await decodeQrTextFromImageData(
@@ -233,8 +221,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
   });
 
   it("optically encodes and decodes QR Alphanumeric Mode across both V1-V9 and V10-V26 via jsQR", async () => {
-    // 1. V1-V9 Alphanumeric Mode (9-bit character count indicator)
-    const shortAlpha = "WNGTAIL1:HELLO AVIATION MX 12345/67890 $%*+-.:";
+    const shortAlpha = "MX WNGMAN OFFLINE QR CHECK 12345/67890 $%*+-.:";
     expect(isQrAlphanumeric(shortAlpha)).toBe(true);
     const shortMatrix = encodeQrMatrix(shortAlpha);
     expect(shortMatrix.mode).toBe("alphanumeric");
@@ -243,15 +230,9 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
       await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(shortAlpha))
     ).toBe(shortAlpha);
 
-    // 2. V26 Maximum-Density Alphanumeric Mode (11-bit character count indicator, size 121x121)
-    const rawBytes = new Uint8Array(1290);
-    for (let i = 0; i < rawBytes.length; i++) {
-      rawBytes[i] = (i * 73 + 19) & 0xff;
-    }
-    const b45 = encodeBase45(rawBytes);
-    expect(decodeBase45(b45)).toEqual(rawBytes);
-
-    const v26Text = `WNGASSN1:1/1:TEST26:${b45.slice(0, getQrAlphanumericMaxChars(26) - 40)}`;
+    const maxChars26 = getQrAlphanumericMaxChars(26);
+    const repeated = "BOEING 737 NG A320 LOTO CHECK 1234567890 ".repeat(50);
+    const v26Text = repeated.slice(0, maxChars26 - 24);
     expect(isQrAlphanumeric(v26Text)).toBe(true);
     const v26Matrix = encodeQrMatrix(v26Text, { maxVersion: 26 });
     expect(v26Matrix.mode).toBe("alphanumeric");
@@ -261,214 +242,5 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip Gate", () => {
       rasterizeQrMatrixToImageData(v26Text)
     );
     expect(scannedV26).toBe(v26Text);
-  });
-
-  it("optically round-trips 38-aircraft WNGASSN1 boards, auto-chunks huge boards (1/2 + 2/2), and round-trips WNGTAIL1 cards", async () => {
-    // 1. 38-aircraft Line RON spreadsheet -> single high-density Alphanumeric QR
-    const tsvLines = [
-      "A/C\tCHECK\tGATE\tTIME IN\tMECHANICS\tLOG/MEL/CDL/SPECIAL ITEMS\tREQ"
-    ];
-    for (let i = 1; i <= 38; i++) {
-      const nose = String(8700 + i);
-      const gate = `C${(i % 24) + 1}`;
-      const eta = i % 5 === 0 ? "HERE" : `23${String(i % 60).padStart(2, "0")}`;
-      tsvLines.push(
-        `${nose}\tSC\t${gate}\t${eta}\tROGERS K.BROWN\tMEL 21-31 PACK VALVE; INSPECT TIRES\tRII`
-      );
-    }
-    const parsedBoard = parseBoardSpreadsheet(tsvLines.join("\n"));
-    expect(parsedBoard.rows).toHaveLength(38);
-
-    const singleQrs = encodeAssignmentBoardQrs(parsedBoard.rows, "LINE01");
-    expect(singleQrs).toHaveLength(1);
-    expect(isQrAlphanumeric(singleQrs[0]!)).toBe(true);
-
-    const matrix38 = encodeQrMatrix(singleQrs[0]!);
-    expect(matrix38.mode).toBe("alphanumeric");
-    expect(matrix38.version).toBeLessThanOrEqual(25);
-
-    const scanned38 = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(singleQrs[0]!)
-    );
-    const decoded38 = decodeAssignmentQrText(scanned38!);
-    expect(decoded38.ok).toBe(true);
-    if (decoded38.ok && decoded38.kind === "board_part") {
-      expect(decoded38.totalParts).toBe(1);
-      expect(decoded38.rows).toHaveLength(38);
-      expect(decoded38.rows[0]?.acRaw).toBe("8701");
-      expect(decoded38.rows[0]?.items).toContain("REQ: RII");
-    }
-
-    // 2. Massive 85-aircraft board with unique descriptions -> automatic 2-part chunking & merge
-    const largeRows: AssignmentRow[] = Array.from({ length: 85 }, (_, idx) => ({
-      acRaw: `N${1000 + idx}A`,
-      check: idx % 2 === 0 ? "PS" : "DAILY",
-      gate: `B${idx + 1}`,
-      ron: `SPOT-${idx + 1}`,
-      eta: `0${idx % 9}:${String((idx * 7) % 60).padStart(2, "0")}`,
-      mechanics: `TECH${idx} CREW${idx * 3}`,
-      items: [
-        `UNIQUE WORK ORDER #${90000 + idx * 137} REPLACE ACTUATOR SN-${idx * 911}`,
-        `PERFORM BORESCOPE STEP ${idx + 101} ON STAGE ${(idx % 9) + 1}`
-      ]
-    }));
-
-    const multiQrs = encodeAssignmentBoardQrs(largeRows, "BIGBRD");
-    expect(multiQrs.length).toBeGreaterThanOrEqual(2);
-    const mergedRows: AssignmentRow[] = [];
-
-    for (let i = 0; i < multiQrs.length; i++) {
-      const partQr = multiQrs[i]!;
-      expect(isQrAlphanumeric(partQr)).toBe(true);
-      const m = encodeQrMatrix(partQr);
-      expect(m.mode).toBe("alphanumeric");
-      expect(m.version).toBeLessThanOrEqual(25);
-
-      const scannedPart = await decodeQrTextFromImageData(
-        rasterizeQrMatrixToImageData(partQr)
-      );
-      const decPart = decodeAssignmentQrText(scannedPart!);
-      expect(decPart.ok).toBe(true);
-      if (decPart.ok && decPart.kind === "board_part") {
-        expect(decPart.partIndex).toBe(i + 1);
-        expect(decPart.totalParts).toBe(multiQrs.length);
-        expect(decPart.batchId).toBe("BIGBRD");
-        mergedRows.push(...decPart.rows);
-      }
-    }
-    expect(mergedRows).toHaveLength(85);
-    expect(mergedRows[84]?.acRaw).toBe("N1084A");
-
-    // 3. WNGTAIL1 Hangar RON Card round-trip & non-assignment redirect guard
-    const hangarCards = parseHangarCardsInput(
-      "N8712L | BAY 3 | GREENE-PUPS\n- LUBRICATE FLAP TRACKS\n- CHECK APU OIL\n---\nN963WN | HGR 2 | FULLER1\n- R&R #2 MAIN TIRE"
-    );
-    expect(hangarCards).toHaveLength(2);
-    const tailQr = encodeTailCardQr(hangarCards[0]!);
-    expect(isQrAlphanumeric(tailQr)).toBe(true);
-    expect(encodeQrMatrix(tailQr).mode).toBe("alphanumeric");
-
-    const scannedTail = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(tailQr)
-    );
-    const decTail = decodeAssignmentQrText(scannedTail!);
-    expect(decTail).toEqual({
-      ok: true,
-      kind: "tail_card",
-      row: {
-        acRaw: "N8712L",
-        check: "",
-        gate: "",
-        ron: "BAY 3",
-        eta: "",
-        mechanics: "GREENE-PUPS",
-        items: ["LUBRICATE FLAP TRACKS", "CHECK APU OIL"]
-      }
-    });
-
-    const wrongScannerRes = decodeAssignmentQrText("WNGTASK2:Z:ABC");
-    expect(wrongScannerRes.ok).toBe(false);
-    if (!wrongScannerRes.ok) {
-      expect(wrongScannerRes.redirectToast).toBe("TASK QR DETECTED — SCAN IN LIBRARY");
-    }
-  });
-
-  it("matches shift-board mechanic names accurately and normalizes deduplicated notes", () => {
-    expect(doesMechanicCellMatchProfile("FULLER1", "FULLER", "J")).toBe(true);
-    expect(doesMechanicCellMatchProfile("MORENO2", "MORENO", "A")).toBe(true);
-    expect(doesMechanicCellMatchProfile("K.BROWN", "BROWN", "K")).toBe(true);
-    expect(doesMechanicCellMatchProfile("K.BROWN", "BROWN", "M")).toBe(false);
-    expect(doesMechanicCellMatchProfile("ROGERS K.BROWN", "BROWN", "K")).toBe(true);
-    expect(doesMechanicCellMatchProfile("ROGERS K.BROWN", "BROWN", "M")).toBe(false);
-    expect(doesMechanicCellMatchProfile("ROGERS K.BROWN", "ROGERS", "T")).toBe(true);
-    expect(doesMechanicCellMatchProfile("SHEPHERD BAKER", "BAKER", "D")).toBe(true);
-    expect(doesMechanicCellMatchProfile("McGREW", "MCGREW", "S")).toBe(true);
-    expect(doesMechanicCellMatchProfile("GREENE-PUPS", "GREENE", "R")).toBe(true);
-
-    expect(normalizeChecklistNoteKey("  mel 21-31   pack valve ")).toBe(
-      "MEL 21-31 PACK VALVE"
-    );
-  });
-
-  it("optically round-trips WNGFMT1 custom C/B format QRs and redirects HOME scans cleanly", async () => {
-    const customFmt = await saveCustomLotoFormat(
-      {
-        name: "RAMP BOEING + AIRBUS",
-        layoutMode: "inline_table",
-        manufacturers: ["BOEING", "AIRBUS"],
-        columns: [
-          { role: "panel", header: "PNL" },
-          { role: "grid", header: "GRID" },
-          { role: "id", header: "FIN/ID" },
-          { role: "name", header: "NAME" }
-        ]
-      },
-      { setActiveForLinkedMfrs: true }
-    );
-    expect(customFmt).not.toBeNull();
-
-    const fmtQr = encodeLotoFormatQrPayload(customFmt!);
-    expect(fmtQr.startsWith("WNGFMT1:")).toBe(true);
-
-    // Scanning WNGFMT1 on HOME must trigger a clear redirect toast
-    const homeScanAttempt = decodeAssignmentQrText(fmtQr);
-    expect(homeScanAttempt.ok).toBe(false);
-    if (!homeScanAttempt.ok) {
-      expect(homeScanAttempt.redirectToast).toBe(
-        "LOTO FORMAT QR DETECTED — SCAN IN LIBRARY OR LOTO CONFIG"
-      );
-    }
-
-    await resetAllLotoConfigToDefault();
-    expect(getLotoConfig().customFormats).toHaveLength(0);
-
-    const opticallyScanned = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(fmtQr)
-    );
-    expect(opticallyScanned).toBe(fmtQr);
-
-    const decoded = await decodeAndApplyQrPayload(opticallyScanned!);
-    expect(decoded).toEqual({
-      ok: true,
-      kind: "loto_format",
-      title: "RAMP BOEING + AIRBUS"
-    });
-    expect(getLotoConfig().customFormats).toHaveLength(1);
-    expect(getLotoConfig().customFormats[0]?.manufacturers).toEqual([
-      "BOEING",
-      "AIRBUS"
-    ]);
-
-    // Also verify WNGFMT1: optical round-trip for HOME board format (scope: "home")
-    const savedHome = await saveHomeBoardFormat({
-      name: "HANGAR RON BOARD",
-      scope: "home",
-      columns: [
-        { role: "ac", header: "NOSE", xStart: 0.03, xEnd: 0.15 },
-        { role: "gate", header: "BAY", xStart: 0.2, xEnd: 0.32 },
-        { role: "mechanics", header: "MECHANICS", xStart: 0.45, xEnd: 0.75 },
-        { role: "items", header: "MEL", xStart: 0.78, xEnd: 0.98 }
-      ],
-      headerKeywords: ["NOSE", "BAY", "MECHANICS", "MEL"]
-    });
-    expect(savedHome).not.toBeNull();
-    const homeFmtQr = encodeHomeFormatQrPayload(savedHome!);
-    expect(homeFmtQr.startsWith("WNGFMT1:")).toBe(true);
-
-    await resetAllLotoConfigToDefault();
-    expect(getAllHomeBoardFormats()).toHaveLength(0);
-
-    const scannedHomeQr = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(homeFmtQr)
-    );
-    expect(scannedHomeQr).toBe(homeFmtQr);
-
-    const decodedHome = await decodeAndApplyQrPayload(scannedHomeQr!);
-    expect(decodedHome).toEqual({
-      ok: true,
-      kind: "home_format",
-      title: "HANGAR RON BOARD"
-    });
-    expect(getAllHomeBoardFormats()).toHaveLength(1);
   });
 });

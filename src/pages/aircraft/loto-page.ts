@@ -62,17 +62,10 @@ function buildLotoRowElement(
   topLine.append(titleSpan, stateBadge);
   cardBtn.appendChild(topLine);
 
-  const showCompId = getLotoConfig().displayComponentId && Boolean(item.componentId);
   const customEntries = Object.entries(item.custom).filter(([, val]) => Boolean(val));
-  if (showCompId || customEntries.length > 0) {
+  if (customEntries.length > 0) {
     const tagsRow = document.createElement("div");
     tagsRow.className = "loto-custom-tags";
-    if (showCompId && item.componentId) {
-      const compTag = document.createElement("span");
-      compTag.className = "pill pill-amber";
-      compTag.textContent = item.componentId;
-      tagsRow.appendChild(compTag);
-    }
     for (const [label, val] of customEntries) {
       const tag = document.createElement("span");
       tag.className = "loto-custom-tag";
@@ -112,47 +105,6 @@ export function mountLotoPage(container: HTMLElement): void {
   const headerActions = document.createElement("div");
   headerActions.className = "page-header-actions";
 
-  const pasteBtn = document.createElement("button");
-  pasteBtn.type = "button";
-  pasteBtn.className = "btn-primary";
-  pasteBtn.id = "btn-loto-paste";
-  pasteBtn.textContent = "PASTE LOTO";
-  pasteBtn.addEventListener("click", () => {
-    const ac = getActiveAircraft();
-    if (!ac) return;
-    void import("@features/loto-paste/paste-loto-modal").then(({ openPasteLotoModal }) => {
-      openPasteLotoModal({
-        mode: "loto_status",
-        fleet: ac.fleet,
-        existingLoto: ac.loto,
-        onOpenFormatsConfig: () => {
-          void import("@pages/aircraft/loto-config-modal").then(
-            ({ openLotoConfigModal }) => openLotoConfigModal("formats")
-          );
-        },
-        onConfirm: async ({ lotoItems }) => {
-          let added = 0;
-          for (const item of lotoItems) {
-            const res = await addAircraftLotoItem(ac.id, {
-              type: item.type,
-              location: item.location,
-              description: item.description,
-              componentId: item.componentId,
-              panel: item.panel,
-              gridRow: item.gridRow,
-              gridCol: item.gridCol,
-              gridLoc: item.gridLoc
-            });
-            if (res) added += 1;
-          }
-          if (added > 0) {
-            showToast(`PASTED ${added} LOTO ITEM(S)`, "success");
-          }
-        }
-      });
-    });
-  });
-
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
   cfgBtn.className = "btn-secondary";
@@ -171,7 +123,7 @@ export function mountLotoPage(container: HTMLElement): void {
     emitAppEvent("navigate", { page: "overview" })
   );
 
-  headerActions.append(pasteBtn, cfgBtn, backBtn);
+  headerActions.append(cfgBtn, backBtn);
   header.append(titleEl, headerActions);
 
   // Entry Form Card
@@ -199,7 +151,8 @@ export function mountLotoPage(container: HTMLElement): void {
   locLabel.textContent = "PANEL / LOCATION";
   const locInput = document.createElement("input");
   locInput.type = "text";
-  locInput.placeholder = "E.G., P6-2, FLT DECK, LH ENG...";
+  locInput.id = "loto-location-input";
+  locInput.placeholder = "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)...";
   locInput.maxLength = 32;
   locGroup.append(locLabel, locInput);
 
@@ -209,22 +162,12 @@ export function mountLotoPage(container: HTMLElement): void {
   descLabel.textContent = "DESCRIPTION";
   const descInput = document.createElement("input");
   descInput.type = "text";
+  descInput.id = "loto-desc-input";
   descInput.placeholder = "BREAKER / VALVE / LOCKOUT ITEM...";
   descInput.maxLength = 80;
   descGroup.append(descLabel, descInput);
 
-  const compIdGroup = document.createElement("div");
-  compIdGroup.className = "field-group hidden";
-  const compIdLabel = document.createElement("label");
-  compIdLabel.textContent = "COMPONENT ID";
-  const compIdInput = document.createElement("input");
-  compIdInput.type = "text";
-  compIdInput.id = "loto-comp-id-input";
-  compIdInput.placeholder = "OPTIONAL (E.G., C00276)...";
-  compIdInput.maxLength = 24;
-  compIdGroup.append(compIdLabel, compIdInput);
-
-  formGrid.append(typeGroup, locGroup, descGroup, compIdGroup);
+  formGrid.append(typeGroup, locGroup, descGroup);
 
   const customFieldsWrap = document.createElement("div");
   customFieldsWrap.className = "loto-custom-fields-wrap hidden";
@@ -253,6 +196,11 @@ export function mountLotoPage(container: HTMLElement): void {
 
   const renderCustomFieldInputs = (): void => {
     const selectedType = typeSelect.value || "cb";
+    const isCb = getLotoTypeById(selectedType).category === "cb";
+    locInput.placeholder = isCb
+      ? "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)..."
+      : "PANEL / LOCATION (E.G., FLT DECK, LH ENG)...";
+
     const fields = getCustomFieldsForLotoType(selectedType);
     customFieldsWrap.innerHTML = "";
     customInputsMap = new Map();
@@ -291,7 +239,6 @@ export function mountLotoPage(container: HTMLElement): void {
     if (prev && cfg.lotoTypes.some((t) => t.id === prev)) {
       typeSelect.value = prev;
     }
-    compIdGroup.classList.toggle("hidden", !cfg.displayComponentId);
     renderCustomFieldInputs();
   };
 
@@ -315,14 +262,12 @@ export function mountLotoPage(container: HTMLElement): void {
       type: typeSelect.value || "cb",
       location: locInput.value,
       description: descInput.value,
-      componentId: getLotoConfig().displayComponentId ? compIdInput.value : undefined,
       custom: customVals
     });
 
     if (created) {
       locInput.value = "";
       descInput.value = "";
-      compIdInput.value = "";
       for (const inp of customInputsMap.values()) inp.value = "";
       showToast("ADDED TO LOTO", "success");
     }

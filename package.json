@@ -23,12 +23,10 @@
     "deploy:worker:prod": "wrangler deploy --env production"
   },
   "dependencies": {
-    "@tesseract.js-data/eng": "^1.0.0",
     "fflate": "^0.8.2",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "pdfjs-dist": "^6.2.108",
-    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

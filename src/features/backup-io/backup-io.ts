@@ -22,12 +22,9 @@ import {
   importKnownTailsSnapshot,
   type KnownTailRecord
 } from "@entities/known-tails/store";
-import type { HomeBoardFormatProfile } from "@entities/loto-config/home-formats";
 import {
-  getAllHomeBoardFormats,
   getLotoConfig,
   mergeImportedLotoConfig,
-  saveHomeBoardFormat,
   type LotoConfigRecord
 } from "@entities/loto-config/store";
 import {
@@ -90,7 +87,6 @@ interface WorkspaceBackupJson {
   readonly homeNotes: readonly ChecklistNoteItem[];
   readonly tasks: readonly TaskTemplateRecord[];
   readonly lotoConfig: LotoConfigRecord;
-  readonly homeBoardFormats?: readonly HomeBoardFormatProfile[];
   readonly favorites: readonly FavoriteLobbyRecord[];
   readonly workHistory: readonly WorkHistoryEntry[];
 }
@@ -314,7 +310,6 @@ export async function exportWorkspaceJsonBackup(): Promise<void> {
       homeNotes: exportHomeNotesSnapshot(),
       tasks: exportTaskTemplatesSnapshot(),
       lotoConfig: getLotoConfig(),
-      homeBoardFormats: getAllHomeBoardFormats(),
       favorites,
       workHistory: history
     };
@@ -354,13 +349,6 @@ export async function importWorkspaceJsonBackup(file: File): Promise<void> {
   }
   if (parsed.lotoConfig && typeof parsed.lotoConfig === "object") {
     await mergeImportedLotoConfig(parsed.lotoConfig);
-  }
-  if (Array.isArray(parsed.homeBoardFormats)) {
-    for (const fmt of parsed.homeBoardFormats) {
-      if (fmt && typeof fmt === "object" && typeof fmt.name === "string") {
-        await saveHomeBoardFormat(fmt);
-      }
-    }
   }
   if (Array.isArray(parsed.tasks)) {
     await importTaskTemplatesSnapshot(parsed.tasks, true);

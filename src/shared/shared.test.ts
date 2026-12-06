@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import pkgJson from "../../package.json";
+import publicHeadersRaw from "../../public/_headers?raw";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import {
   COMMERCIAL_OEM_GROUPS,
@@ -308,5 +310,15 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     recordDiagnosticError("weather fetch", "bad token: secret@gmail.com", 403);
     const report = await buildDiagnosticsReport();
     expect(report).toContain("WEATHER_FETCH:BAD_TOKEN:_SECRET_GMAIL_COM(403)");
+  });
+
+  it("enforces strict script-src 'self' CSP in public/_headers and zero OCR runtime dependencies", () => {
+    expect(publicHeadersRaw).toContain("script-src 'self';");
+    expect(publicHeadersRaw).not.toContain("wasm-unsafe-eval");
+    expect(publicHeadersRaw).not.toContain("/ocr/*");
+
+    const deps = Object.keys(pkgJson.dependencies ?? {});
+    expect(deps).not.toContain("tesseract.js");
+    expect(deps).not.toContain("@tesseract.js-data/eng");
   });
 });

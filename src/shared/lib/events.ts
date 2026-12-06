@@ -9,7 +9,6 @@ export type PageId =
   | "lobbies"
   | "comms"
   | "library"
-  | "board-qr"
   | "profile"
   | "feedback"
   | "admin";
@@ -54,10 +53,6 @@ export interface AppEventMap {
   };
   readonly admin_session_changed: {
     readonly unlocked: boolean;
-  };
-  readonly ocr_cache_changed: {
-    readonly cached: boolean;
-    readonly totalBytes: number;
   };
 }
 
