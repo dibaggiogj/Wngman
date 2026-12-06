@@ -24,7 +24,12 @@ import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export { openDocumentEditorModal };
 
-export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void {
+export function openTaskTemplateEditorModal(
+  existing?: TaskTemplateRecord,
+  initialDraft?: Partial<
+    Pick<TaskTemplateRecord, "lotoSteps" | "cowlSteps" | "noteSteps">
+  >
+): void {
   let allFleets = existing ? existing.allFleets : false;
   const selectedFleets = new Set<string>(existing?.effectivity ?? []);
   if (!existing && selectedFleets.size === 0) {
@@ -34,9 +39,15 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
   }
 
   let activeStepTab: "loto" | "cowls" | "note" = "loto";
-  let lotoSteps: TaskLotoStep[] = [...(existing?.lotoSteps ?? [])];
-  let cowlSteps: TaskCowlDoorStep[] = [...(existing?.cowlSteps ?? [])];
-  let noteSteps: TaskNoteStep[] = [...(existing?.noteSteps ?? [])];
+  let lotoSteps: TaskLotoStep[] = [
+    ...(existing?.lotoSteps ?? initialDraft?.lotoSteps ?? [])
+  ];
+  let cowlSteps: TaskCowlDoorStep[] = [
+    ...(existing?.cowlSteps ?? initialDraft?.cowlSteps ?? [])
+  ];
+  let noteSteps: TaskNoteStep[] = [
+    ...(existing?.noteSteps ?? initialDraft?.noteSteps ?? [])
+  ];
 
   openCustomModal({
     title: existing ? "EDIT PERSONAL TASK TEMPLATE" : "NEW PERSONAL TASK TEMPLATE",
@@ -123,7 +134,102 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
           pasteHint.className = "muted";
           pasteHint.style.fontSize = "0.72rem";
           pasteHint.style.fontWeight = "800";
-          pasteHint.textContent = "ADD MANUALLY OR PASTE FROM AMM / TASK CARD:";
+          pasteHint.textContent = "ADD MANUALLY, PASTE, OR SCAN AMM / TASK CARD:";
+
+          const applyImportedSteps = ({
+            lotoItems,
+            cowlItems,
+            noteItems
+          }: {
+            readonly lotoItems: readonly {
+              readonly type: string;
+              readonly location: string;
+              readonly description: string;
+              readonly componentId?: string;
+              readonly panel?: string;
+              readonly gridRow?: string;
+              readonly gridCol?: string;
+              readonly gridLoc?: string;
+            }[];
+            readonly cowlItems: readonly {
+              readonly cardId: string;
+              readonly label: string;
+              readonly engineIndex?: number;
+              readonly cowlRole?: "fan" | "fan_core" | "single";
+            }[];
+            readonly noteItems: readonly string[];
+          }): void => {
+            for (const item of lotoItems) {
+              lotoSteps = [
+                ...lotoSteps,
+                {
+                  id: makeId("tloto"),
+                  type: item.type,
+                  location: item.location,
+                  description: item.description,
+                  ...(item.componentId ? { componentId: item.componentId } : {}),
+                  ...(item.panel ? { panel: item.panel } : {}),
+                  ...(item.gridRow ? { gridRow: item.gridRow } : {}),
+                  ...(item.gridCol ? { gridCol: item.gridCol } : {}),
+                  ...(item.gridLoc ? { gridLoc: item.gridLoc } : {}),
+                  custom: {}
+                }
+              ];
+            }
+            for (const c of cowlItems) {
+              if (c.cowlRole === "fan_core" && c.engineIndex) {
+                const peerFanId = `eng_${c.engineIndex}_fan`;
+                cowlSteps = cowlSteps.filter((ex) => ex.cardId !== peerFanId);
+              }
+              if (c.cowlRole === "fan" && c.engineIndex) {
+                const peerCoreId = `eng_${c.engineIndex}_core`;
+                if (cowlSteps.some((ex) => ex.cardId === peerCoreId)) continue;
+              }
+              if (!cowlSteps.some((ex) => ex.cardId === c.cardId)) {
+                cowlSteps = [
+                  ...cowlSteps,
+                  { id: makeId("tcowl"), cardId: c.cardId, label: c.label }
+                ];
+              }
+            }
+            for (const noteText of noteItems) {
+              if (!noteSteps.some((n) => n.text === noteText)) {
+                noteSteps = [...noteSteps, { id: makeId("tnote"), text: noteText }];
+              }
+            }
+            renderStepPanel();
+          };
+
+          const openFormatsShortcut = (): void => {
+            void import("@pages/aircraft/loto-config-modal").then(
+              ({ openLotoConfigModal }) => openLotoConfigModal("formats")
+            );
+          };
+
+          const smartBtnsWrap = document.createElement("div");
+          smartBtnsWrap.className = "loto-smart-btn-pair";
+
+          const scanTaskLotoBtn = document.createElement("button");
+          scanTaskLotoBtn.type = "button";
+          scanTaskLotoBtn.className = "btn-secondary btn-xs";
+          scanTaskLotoBtn.id = "btn-task-builder-scan-loto";
+          scanTaskLotoBtn.textContent = "SCAN LOTO";
+          scanTaskLotoBtn.addEventListener("click", () => {
+            const orderedFleets = allFleets ? [] : sortFleetCodes(selectedFleets);
+            const previewFleet = orderedFleets[0] ?? "737-800";
+            void import("@pages/shared/loto-smart-scan").then(
+              ({ openLotoSmartScanner }) => {
+                openLotoSmartScanner({
+                  mode: "task_builder",
+                  fleet: allFleets ? undefined : previewFleet,
+                  fleets: orderedFleets,
+                  existingLoto: lotoSteps,
+                  onOpenFormatsConfig: openFormatsShortcut,
+                  onConfirm: applyImportedSteps
+                });
+              }
+            );
+          });
 
           const pasteTaskLotoBtn = document.createElement("button");
           pasteTaskLotoBtn.type = "button";
@@ -140,57 +246,15 @@ export function openTaskTemplateEditorModal(existing?: TaskTemplateRecord): void
                   fleet: allFleets ? undefined : previewFleet,
                   fleets: orderedFleets,
                   existingLoto: lotoSteps,
-                  onOpenFormatsConfig: () => {
-                    void import("@pages/aircraft/loto-config-modal").then(
-                      ({ openLotoConfigModal }) => openLotoConfigModal("formats")
-                    );
-                  },
-                  onConfirm: ({ lotoItems, cowlItems, noteItems }) => {
-                    for (const item of lotoItems) {
-                      lotoSteps = [
-                        ...lotoSteps,
-                        {
-                          id: makeId("tloto"),
-                          type: item.type,
-                          location: item.location,
-                          description: item.description,
-                          ...(item.componentId ? { componentId: item.componentId } : {}),
-                          ...(item.panel ? { panel: item.panel } : {}),
-                          ...(item.gridRow ? { gridRow: item.gridRow } : {}),
-                          ...(item.gridCol ? { gridCol: item.gridCol } : {}),
-                          ...(item.gridLoc ? { gridLoc: item.gridLoc } : {}),
-                          custom: {}
-                        }
-                      ];
-                    }
-                    for (const c of cowlItems) {
-                      if (c.cowlRole === "fan_core" && c.engineIndex) {
-                        const peerFanId = `eng_${c.engineIndex}_fan`;
-                        cowlSteps = cowlSteps.filter((ex) => ex.cardId !== peerFanId);
-                      }
-                      if (c.cowlRole === "fan" && c.engineIndex) {
-                        const peerCoreId = `eng_${c.engineIndex}_core`;
-                        if (cowlSteps.some((ex) => ex.cardId === peerCoreId)) continue;
-                      }
-                      if (!cowlSteps.some((ex) => ex.cardId === c.cardId)) {
-                        cowlSteps = [
-                          ...cowlSteps,
-                          { id: makeId("tcowl"), cardId: c.cardId, label: c.label }
-                        ];
-                      }
-                    }
-                    for (const noteText of noteItems) {
-                      if (!noteSteps.some((n) => n.text === noteText)) {
-                        noteSteps = [...noteSteps, { id: makeId("tnote"), text: noteText }];
-                      }
-                    }
-                    renderStepPanel();
-                  }
+                  onOpenFormatsConfig: openFormatsShortcut,
+                  onConfirm: applyImportedSteps
                 });
               }
             );
           });
-          pasteToolbar.append(pasteHint, pasteTaskLotoBtn);
+
+          smartBtnsWrap.append(scanTaskLotoBtn, pasteTaskLotoBtn);
+          pasteToolbar.append(pasteHint, smartBtnsWrap);
           stepBody.appendChild(pasteToolbar);
 
           for (const step of lotoSteps) {

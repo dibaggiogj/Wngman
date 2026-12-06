@@ -9,6 +9,11 @@ import {
   searchTailsByNosePrefix,
   type TailLookupMatch
 } from "@entities/known-tails/store";
+import {
+  parseOcrHomeBoard,
+  type OcrLineLike
+} from "@entities/loto-config/home-formats";
+import { getAllHomeBoardFormats } from "@entities/loto-config/store";
 import { getProfile } from "@entities/profile/store";
 import {
   buildAssignmentNoteLines,
@@ -98,21 +103,49 @@ async function buildResolvedEntries(
   return entries;
 }
 
+export interface AssignmentOcrSession {
+  readonly ocrResult: {
+    readonly lines: readonly OcrLineLike[];
+    readonly structuredText: string;
+  };
+  readonly initialFormatId: string;
+}
+
 export async function openAssignmentConfirmModal(
   rows: readonly AssignmentRow[],
-  sourceLabel: string
+  sourceLabel: string,
+  ocrSession?: AssignmentOcrSession
 ): Promise<void> {
-  if (rows.length === 0) return;
-  const entries = await buildResolvedEntries(rows);
-  const matchedEntries = entries.filter((e) => e.matchedMechanic);
-  const otherEntries = entries.filter((e) => !e.matchedMechanic);
+  if (rows.length === 0 && !ocrSession) return;
+  let entries = await buildResolvedEntries(rows);
+  let matchedEntries = entries.filter((e) => e.matchedMechanic);
+  let otherEntries = entries.filter((e) => !e.matchedMechanic);
   let showAllBoard = matchedEntries.length === 0;
+  let selectedFormatId = ocrSession?.initialFormatId || "auto";
+  let matchedFormatName = "";
 
   openCustomModal({
     title: sourceLabel,
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
+      const ocrFormatBar = document.createElement("div");
+      ocrFormatBar.className = ocrSession
+        ? "paste-format-bar"
+        : "paste-format-bar hidden";
+
+      const ocrFormatSelect = document.createElement("select");
+      ocrFormatSelect.id = "sel-assign-ocr-format";
+      ocrFormatSelect.className = "paste-format-select";
+      ocrFormatSelect.setAttribute("aria-label", "ASSIGNMENT BOARD FORMAT");
+      ocrFormatBar.appendChild(ocrFormatSelect);
+
+      const emptyOcrNote = document.createElement("div");
+      emptyOcrNote.className = "empty-note hidden";
+      emptyOcrNote.id = "assign-ocr-empty-note";
+      emptyOcrNote.textContent =
+        "NO AIRCRAFT ROWS MATCHED SELECTED FORMAT — SWITCH FORMAT ABOVE";
+
       const capBanner = document.createElement("div");
       capBanner.className = "amber-warn-banner hidden";
 
@@ -300,9 +333,45 @@ export async function openAssignmentConfirmModal(
         return card;
       };
 
+      const rebuildOcrFormatOptions = (): void => {
+        if (!ocrSession) return;
+        const savedFormats = getAllHomeBoardFormats();
+        ocrFormatSelect.innerHTML = "";
+
+        const autoOpt = document.createElement("option");
+        autoOpt.value = "auto";
+        autoOpt.textContent = matchedFormatName
+          ? `FORMAT: AUTO (${matchedFormatName})`
+          : "FORMAT: AUTO";
+        ocrFormatSelect.appendChild(autoOpt);
+
+        const genOpt = document.createElement("option");
+        genOpt.value = "generic";
+        genOpt.textContent = "FORMAT: GENERIC BOARD";
+        ocrFormatSelect.appendChild(genOpt);
+
+        for (const fmt of savedFormats) {
+          const opt = document.createElement("option");
+          opt.value = fmt.id;
+          opt.textContent = `FORMAT: ${fmt.name}`;
+          ocrFormatSelect.appendChild(opt);
+        }
+
+        const valid =
+          selectedFormatId === "auto" ||
+          selectedFormatId === "generic" ||
+          savedFormats.some((f) => f.id === selectedFormatId);
+        if (!valid) selectedFormatId = "auto";
+        ocrFormatSelect.value = selectedFormatId;
+      };
+
       const renderSections = (): void => {
         matchedHost.innerHTML = "";
         othersHost.innerHTML = "";
+        emptyOcrNote.classList.toggle(
+          "hidden",
+          entries.length > 0 || !ocrSession
+        );
 
         for (const e of matchedEntries) {
           matchedHost.appendChild(buildEntryCard(e));
@@ -326,6 +395,30 @@ export async function openAssignmentConfirmModal(
 
         syncFooterAndCapBanner();
       };
+
+      ocrFormatSelect.addEventListener("change", () => {
+        if (!ocrSession) return;
+        selectedFormatId = ocrFormatSelect.value || "auto";
+        const reparsed = parseOcrHomeBoard(
+          {
+            lines: ocrSession.ocrResult.lines,
+            rawText: ocrSession.ocrResult.structuredText
+          },
+          {
+            formatId: selectedFormatId,
+            savedFormats: getAllHomeBoardFormats()
+          }
+        );
+        matchedFormatName = reparsed.matchedFormatName;
+        rebuildOcrFormatOptions();
+        void buildResolvedEntries(reparsed.rows).then((nextEntries) => {
+          entries = nextEntries;
+          matchedEntries = entries.filter((e) => e.matchedMechanic);
+          otherEntries = entries.filter((e) => !e.matchedMechanic);
+          showAllBoard = matchedEntries.length === 0;
+          renderSections();
+        });
+      });
 
       expandBtn.addEventListener("click", () => {
         showAllBoard = !showAllBoard;
@@ -399,7 +492,16 @@ export async function openAssignmentConfirmModal(
         })();
       });
 
-      bodyEl.append(capBanner, matchedHost, expandBtn, othersHost, actions);
+      bodyEl.append(
+        ocrFormatBar,
+        emptyOcrNote,
+        capBanner,
+        matchedHost,
+        expandBtn,
+        othersHost,
+        actions
+      );
+      rebuildOcrFormatOptions();
       renderSections();
     }
   });

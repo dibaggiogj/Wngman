@@ -18,8 +18,6 @@ import {
   getHomeStation3,
   getProfile
 } from "@entities/profile/store";
-import type { AssignmentRow } from "@features/qr-sync/assignment-qr";
-import { openQrScannerModal } from "@features/qr-sync/qr-modals";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
@@ -56,84 +54,11 @@ function createQrScanSvg(): SVGSVGElement {
 }
 
 function openHomeAssignmentScanner(): void {
-  let pendingBatchId = "";
-  let pendingTotalParts = 0;
-  const collectedParts = new Map<number, readonly AssignmentRow[]>();
-
-  openQrScannerModal({
-    title: "SCAN SHIFT ASSIGNMENT QR",
-    rawHandler: async (rawText, controls) => {
-      const [{ decodeAssignmentQrText }, { openAssignmentConfirmModal }] =
-        await Promise.all([
-          import("@features/qr-sync/assignment-qr"),
-          import("@pages/home/assignment-confirm-modal")
-        ]);
-      const decoded = decodeAssignmentQrText(rawText);
-      if (!decoded.ok) {
-        if (decoded.redirectToast) {
-          controls.closeScanner();
-          showToast(decoded.redirectToast, "info");
-          return true;
-        }
-        controls.setStatus(decoded.error);
-        showToast(decoded.error, "error");
-        return false;
-      }
-
-      if (decoded.kind === "tail_card") {
-        controls.closeScanner();
-        await openAssignmentConfirmModal([decoded.row], "HANGAR RON CARD");
-        return true;
-      }
-
-      if (decoded.totalParts === 1) {
-        controls.closeScanner();
-        await openAssignmentConfirmModal(decoded.rows, "SHIFT ASSIGNMENT BOARD");
-        return true;
-      }
-
-      if (pendingBatchId !== decoded.batchId || pendingTotalParts !== decoded.totalParts) {
-        pendingBatchId = decoded.batchId;
-        pendingTotalParts = decoded.totalParts;
-        collectedParts.clear();
-      }
-      collectedParts.set(decoded.partIndex, decoded.rows);
-
-      if (collectedParts.size >= decoded.totalParts) {
-        const merged: AssignmentRow[] = [];
-        for (let p = 1; p <= decoded.totalParts; p++) {
-          const partRows = collectedParts.get(p);
-          if (partRows) merged.push(...partRows);
-        }
-        controls.closeScanner();
-        await openAssignmentConfirmModal(
-          merged,
-          `SHIFT ASSIGNMENT BOARD (${merged.length} A/C)`
-        );
-        return true;
-      }
-
-      const missingParts: number[] = [];
-      for (let p = 1; p <= decoded.totalParts; p++) {
-        if (!collectedParts.has(p)) missingParts.push(p);
-      }
-      const nextPart = missingParts[0] ?? 2;
-      controls.setStatus(
-        `✓ PART ${decoded.partIndex} OF ${decoded.totalParts} SCANNED — NOW SCAN PART ${nextPart} OF ${decoded.totalParts}`
-      );
-      controls.setExtraAction(`LOAD PART ${decoded.partIndex} ONLY`, () => {
-        const partialRows: AssignmentRow[] = [];
-        for (const rows of collectedParts.values()) partialRows.push(...rows);
-        controls.closeScanner();
-        void openAssignmentConfirmModal(partialRows, "PARTIAL ASSIGNMENT BOARD");
-      });
-      showToast(
-        `PART ${decoded.partIndex}/${decoded.totalParts} CAPTURED — ALIGN PART ${nextPart}`,
-        "info"
-      );
-      return false;
+  void import("@pages/home/home-smart-scanner").then(
+    ({ openHomeSmartScanner }) => {
+      openHomeSmartScanner();
     }
-  });
+  );
 }
 
 export function mountHomePage(container: HTMLElement): void {

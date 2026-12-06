@@ -1,4 +1,8 @@
 import {
+  addAircraftLotoItem,
+  getActiveAircraft
+} from "@entities/aircraft/store";
+import {
   deleteCustomLotoFormat,
   getActiveFormatForManufacturer,
   getAllLotoFormats,
@@ -7,7 +11,10 @@ import {
   resetLotoFormatsToDefault,
   setActiveFormatForManufacturer
 } from "@entities/loto-config/store";
+import { getProfile } from "@entities/profile/store";
 import { shareLotoFormatViaQrOrFile } from "@features/qr-sync/qr-modals";
+import { createOcrPrecacheWidget } from "@features/smart-ocr/ocr-cache";
+import { buildHomeFormatsSectionCard } from "@pages/aircraft/home-formats-section";
 import {
   formatColumnsSummary,
   openFormatEditorModal,
@@ -15,7 +22,12 @@ import {
   openRenameFormatModal,
   resolveDefaultMfrIds
 } from "@pages/aircraft/loto-format-editor-modal";
-import { ALL_OEM_GROUPS, getManufacturerLabel } from "@shared/config/fleets";
+import {
+  ALL_OEM_GROUPS,
+  getFleetManufacturerId,
+  getManufacturerLabel
+} from "@shared/config/fleets";
+import { makeId } from "@shared/lib/format";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export function renderLotoFormatsTab(
@@ -23,6 +35,121 @@ export function renderLotoFormatsTab(
   state: { showAllManufacturers: boolean },
   onRerender: () => void
 ): void {
+  const smartOcrCard = document.createElement("div");
+  smartOcrCard.className = "card";
+
+  const smartHeadRow = document.createElement("div");
+  smartHeadRow.className = "card-head-row";
+  const smartHead = document.createElement("h3");
+  smartHead.textContent = "SMART CAMERA OCR & FORMAT LEARNER";
+
+  const smartBtnPair = document.createElement("div");
+  smartBtnPair.className = "loto-smart-btn-pair";
+
+  const scanLotoBtn = document.createElement("button");
+  scanLotoBtn.type = "button";
+  scanLotoBtn.className = "btn-primary btn-xs";
+  scanLotoBtn.id = "btn-loto-cfg-scan-loto";
+  scanLotoBtn.textContent = "SCAN LOTO";
+  scanLotoBtn.addEventListener("click", () => {
+    const activeAc = getActiveAircraft();
+    void import("@pages/shared/loto-smart-scan").then(
+      ({ openLotoSmartScanner }) => {
+        if (activeAc) {
+          openLotoSmartScanner({
+            mode: "loto_status",
+            fleet: activeAc.fleet,
+            existingLoto: activeAc.loto,
+            onConfirm: async ({ lotoItems }) => {
+              let added = 0;
+              for (const item of lotoItems) {
+                const created = await addAircraftLotoItem(activeAc.id, {
+                  type: item.type,
+                  location: item.location,
+                  description: item.description,
+                  componentId: item.componentId,
+                  panel: item.panel,
+                  gridRow: item.gridRow,
+                  gridCol: item.gridCol,
+                  gridLoc: item.gridLoc
+                });
+                if (created) added += 1;
+              }
+              if (added > 0) {
+                showToast(`SCANNED ${added} LOTO ITEM(S) TO ${activeAc.tail}`, "success");
+              }
+            }
+          });
+          return;
+        }
+
+        const myFleets = getProfile().myFleets.fleets;
+        openLotoSmartScanner({
+          mode: "task_builder",
+          fleets: myFleets,
+          fleet: myFleets[0],
+          onConfirm: ({ lotoItems, cowlItems, noteItems }) => {
+            void import("@pages/library/doc-task-modals").then(
+              ({ openTaskTemplateEditorModal }) => {
+                openTaskTemplateEditorModal(undefined, {
+                  lotoSteps: lotoItems.map((item) => ({
+                    id: makeId("tloto"),
+                    type: item.type,
+                    location: item.location,
+                    description: item.description,
+                    ...(item.componentId ? { componentId: item.componentId } : {}),
+                    ...(item.panel ? { panel: item.panel } : {}),
+                    ...(item.gridRow ? { gridRow: item.gridRow } : {}),
+                    ...(item.gridCol ? { gridCol: item.gridCol } : {}),
+                    ...(item.gridLoc ? { gridLoc: item.gridLoc } : {}),
+                    custom: {}
+                  })),
+                  cowlSteps: cowlItems.map((c) => ({
+                    id: makeId("tcowl"),
+                    cardId: c.cardId,
+                    label: c.label
+                  })),
+                  noteSteps: noteItems.map((text) => ({
+                    id: makeId("tnote"),
+                    text
+                  }))
+                });
+              }
+            );
+          }
+        });
+      }
+    );
+  });
+
+  const learnLotoBtn = document.createElement("button");
+  learnLotoBtn.type = "button";
+  learnLotoBtn.className = "btn-secondary btn-xs";
+  learnLotoBtn.id = "btn-loto-cfg-learn-format";
+  learnLotoBtn.textContent = "+ LEARN NEW FORMAT";
+  learnLotoBtn.addEventListener("click", () => {
+    const activeAc = getActiveAircraft();
+    const activeMfr = activeAc?.fleet ? getFleetManufacturerId(activeAc.fleet) : "";
+    const defaultMfrs = activeMfr ? [activeMfr] : resolveDefaultMfrIds().slice(0, 1);
+    void import("@features/smart-ocr/learn-format-modal").then(
+      ({ openLearnFormatModal }) => {
+        openLearnFormatModal({
+          scope: "loto",
+          defaultMfrIds: defaultMfrs,
+          onSaved: () => onRerender()
+        });
+      }
+    );
+  });
+
+  smartBtnPair.append(scanLotoBtn, learnLotoBtn);
+  smartHeadRow.append(smartHead, smartBtnPair);
+
+  const ocrPrecacheWidget = createOcrPrecacheWidget({
+    buttonId: "btn-loto-cfg-download-ocr"
+  });
+  smartOcrCard.append(smartHeadRow, ocrPrecacheWidget.element);
+
   const activeMfrCard = document.createElement("div");
   activeMfrCard.className = "card";
 
@@ -256,5 +383,13 @@ export function renderLotoFormatsTab(
     })();
   });
 
-  container.append(activeMfrCard, savedCard, resetBtn);
+  const homeFormatsCard = buildHomeFormatsSectionCard(onRerender);
+
+  container.append(
+    smartOcrCard,
+    activeMfrCard,
+    savedCard,
+    homeFormatsCard,
+    resetBtn
+  );
 }

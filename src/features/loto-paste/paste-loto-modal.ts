@@ -1,5 +1,10 @@
 import type { AircraftLotoItem } from "@entities/aircraft/model";
-import { getLotoConfig, getLotoTypeById } from "@entities/loto-config/store";
+import { formatOcrLinesForLotoFormat } from "@entities/loto-config/oem-formats";
+import {
+  getLotoConfig,
+  getLotoFormatById,
+  getLotoTypeById
+} from "@entities/loto-config/store";
 import {
   getCandidateFormatsForPaste,
   normalizeLotoDuplicateKey,
@@ -21,6 +26,16 @@ export interface OpenPasteLotoModalOptions {
   readonly fleet?: string;
   readonly fleets?: readonly string[];
   readonly existingLoto?: readonly Pick<AircraftLotoItem, "location" | "description">[];
+  readonly initialText?: string;
+  readonly initialFormatId?: string;
+  readonly ocrLines?: readonly {
+    readonly text: string;
+    readonly tabbedText: string;
+    readonly words: readonly {
+      readonly text: string;
+      readonly box: { readonly x0: number; readonly x1: number };
+    }[];
+  }[];
   readonly onOpenFormatsConfig?: () => void;
   readonly onConfirm: (selected: PasteLotoConfirmPayload) => Promise<void> | void;
 }
@@ -52,8 +67,9 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
   let cowlRows: SelectableCowlRow[] = [];
   let noteRows: SelectableNoteRow[] = [];
   let showRestoreWarn = false;
-  let selectedFormatId = "auto";
+  let selectedFormatId = options.initialFormatId || "auto";
   let matchedFormatLabel = "";
+  let userEditedText = false;
   let unbindLibrarySub: (() => void) | null = null;
 
   openCustomModal({
@@ -113,6 +129,9 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
       pasteArea.placeholder =
         "P18-2\nB5  ENGINE 1 THRUST REVERSER (C00276)\nCONT\n(2) INSTALL SAFETY PIN SPL-1676...";
       pasteArea.autocomplete = "off";
+      if (options.initialText) {
+        pasteArea.value = options.initialText;
+      }
 
       const restoreWarnBanner = document.createElement("div");
       restoreWarnBanner.className = "amber-warn-banner hidden";
@@ -378,10 +397,26 @@ export function openPasteLotoModal(options: OpenPasteLotoModalOptions): void {
 
       formatSelect.addEventListener("change", () => {
         selectedFormatId = formatSelect.value || "auto";
+        if (options.ocrLines && !userEditedText) {
+          const chosenFmt =
+            selectedFormatId !== "auto"
+              ? getLotoFormatById(selectedFormatId)
+              : undefined;
+          const reformatted = formatOcrLinesForLotoFormat(
+            options.ocrLines,
+            chosenFmt
+          );
+          if (reformatted) {
+            pasteArea.value = reformatted;
+          }
+        }
         runInstantParse();
       });
 
-      pasteArea.addEventListener("input", runInstantParse);
+      pasteArea.addEventListener("input", () => {
+        userEditedText = true;
+        runInstantParse();
+      });
 
       unbindLibrarySub = onAppEvent("library_changed", () => {
         runInstantParse();
