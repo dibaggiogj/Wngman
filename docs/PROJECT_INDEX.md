@@ -64,13 +64,15 @@
 - `src/shared/storage/idb.ts` — Typed `wngman_db_v2` IndexedDB engine managing all 11 local object stores.
 - `src/shared/storage/opfs.worker.ts` — Dedicated Web Worker executing OPFS binary reads/writes/deletes under `/wngman/` via Safari sync access handles.
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.
-- `src/shared/ui/toast-modal.ts` — Toast notifier and stackable back-button-aware modals (including flashing red `⚠` cowl/door closeout banners).
+- `src/shared/ui/toast-modal.ts` — Bottom-center safe-area toast notifier and stackable back-button-aware modals (including flashing red `⚠` cowl/door closeout banners).
+- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`) and `44×44 px` inline input `✕` clear wrapper.
 - `src/shared/ui/responsive-placeholder.ts` — Mobile-safe compact input placeholder observer keeping touch inputs readable on narrow viewports.
-- `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, `44×44 px` touch-safe inputs/buttons, modals, and toasts.
-- `src/shared/styles/shell.css` — App shell, Left Rail dual clock/station badge/A/C safety dots, Brand Bar, SW update banner, and What's New styles.
-- `src/shared/styles/workspace.css` — Home nose-match list, Notepad/Photos strip, `100dvh` camera, Overview grid, 1-tap Cowls/Doors, enlarged `C/B`/`LOTO` headings, and OEM task-card `C/B` table styles.
-- `src/shared/styles/library-weather.css` — Library, Personal Tasks, single amber `SORT: ATA` ↔ `SORT: A-Z` toggle, canvas PDF/image/QR viewers, and Weather/NEXRAD styles.
-- `src/shared/styles/comms-profile-admin.css` — Crew Lobbies, SFU Comms, CSP-clean OLED Pocket Lock, Profile OEM/wallet scanner, Feedback, and Admin styles.
+- `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, 3-tier corner radii, tactile `:active` & reduced-motion rules, `44×44 px` controls/clear buttons, modals, and bottom-center toasts.
+- `src/shared/styles/shell.css` — App shell, Left Rail `tabular-nums` dual clock, `3px` amber active edge bar, contextual `SYNC` button/dot, preview-host banner, Brand Bar, and What's New styles.
+- `src/shared/styles/workspace.css` — Home unified nose/tail launcher, headerless A/C sub-page `← [TAIL]` bars, Notepad/Photos strip, `100dvh` camera, Overview grid, Cowls/Doors, and OEM `C/B` table styles.
+- `src/shared/styles/library-weather.css` — Library, Personal Tasks, `SORT: ATA` ↔ `SORT: A-Z` toggle, canvas PDF/image/QR viewers, and 5-card Weather/NEXRAD styles.
+- `src/shared/styles/comms-profile-admin.css` — Crew Lobbies, headerless SFU Crew Comms (`← [TAIL / LOBBY]` + `LEAVE ROOM` + `LIVE` pill), roster, 10h chat, and OLED Pocket Lock styles.
+- `src/shared/styles/profile-admin.css` — Profile 2-line portrait gate banner, collapsible padlock cards, OEM/`OTHER COMMERCIAL`/`CARRIER FILTER` rows, inline `RUN / TAXI` status/flag, Feedback, and Owner Admin styles.
 - `src/shared/styles/smart-workflows.css` — Collapsible `SHIFT BOARD` multi-photo preview window and 3-tier carrier nose filter styles.
 - `src/shared/test/setup.ts` — Vitest browser setup (`fake-indexeddb/auto`, `matchMedia`, and Blob URL stubs).
 - `src/shared/shared.test.ts` — Unit & security tests for strict `script-src 'self'` CSP, normalizers, captive-portal HTTP shields, OPFS path guards, and diagnostics sanitization.
@@ -88,8 +90,9 @@
 - `src/entities/aircraft/store.ts` — Up to 6 open A/C tabs, `RON`-safe flight refresh, LOTO, Cowls/Doors, Task apply/undo, OPFS tail photos, and closeout gate.
 - `src/entities/tasks/store.ts` — Personal Tasks store (`LOTO | COWLS / DOORS | NOTE` steps, ATA sorting, and fleet filtering).
 - `src/entities/docs/store.ts` — Local OPFS + IndexedDB PDF/image/card Library store with SHA-256 deduplication and fleet-only Quick Ref filtering.
-- `src/entities/weather/store.ts` — IndexedDB station METAR, alerts, coordinates, and 12-hour forecast cache with `°F`/`°C` and `MPH`/`KT` formatters.
+- `src/entities/weather/store.ts` — IndexedDB station METAR, alerts, coordinates, and 12-hour forecast cache with `°F`/`°C`, sustained `WIND` (`VRB`/`CALM`), and `GUST` (`NONE`/`--`) formatters.
 - `src/entities/entities.test.ts` — Domain tests verifying Profile gate, `known_tails` ETOPS survival, `SHIFT BOARD` OPFS isolation, `cbDisplayFormat` toggle, 5 built-in LOTO types + legacy migration, coupled cowls, Task undo, and Quick Ref rules.
+- `src/entities/queue6-lookup-weather.test.ts` — Unit tests for unified `HOME` tail/nose lookup (`891`/`N891`/`8918`/`N8918`/`8918Q`/`N8918Q`), foreign tail launch, sustained `WIND` vs. `GUST` formatting, and `RUN / TAXI` status states.
 
 ---
 
@@ -110,10 +113,12 @@
 - `src/features/crew-comms/sfu-audio-helpers.ts` — Opus SDP hardening, ramp mic capture, TURN fetcher, Wake Lock, and keep-alive audio helpers.
 - `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
 - `src/features/crew-comms/pocket-lock.ts` — CSP-clean `#000000` OLED Pocket Lock overlay with tactile PTT zone and horizontal slide-to-unlock.
+- `src/features/crew-comms/reconnect-guard.ts` — Contextual 1-tap Crew `SYNC` controller (3s cooldown, zero Flight/Weather fetches), consecutive `1006` WS HTTP auth/captive-portal probe, and `*.pages.dev` preview guard.
 - `src/features/crew-comms/ac-watch-socket.ts` — Passive active-aircraft WebSocket watcher and live crew count tracker.
 - `src/features/crew-comms/ac-sync.ts` — 400ms debounced live aircraft crew sync, passive active-tab WebSocket watcher, and silent remote closeout cleanup.
 - `src/features/crew-comms/comms-hub.ts` — StationHub status poller, unread tracker, and Crew Invite code redeemer.
 - `src/features/crew-comms/comms-client.ts` — Station-isolated Crew Lobbies status poller, `FIND LOBBY` creator, Crew Invite unlock, and active WebSocket room client.
+- `src/features/crew-comms/sync-guardrails.test.ts` — Unit tests for contextual Crew `SYNC` gating/cooldown, offline safety, `1006` HTTP probe token teardown, and `*.pages.dev` preview detection.
 - `src/features/device-guides/guide-modals.ts` — Split Screen, iPad Voice Isolation, Privacy, and What's New modals.
 - `src/features/device-guides/device-guides.ts` — Modal-first PWA install flow, Split Screen & Voice Isolation guides, polite Mic/Camera precheck, Privacy modal, and What's New.
 
@@ -173,3 +178,4 @@
 - `worker/worker.test.ts` — Vitest negative security (`400`/`401`/`403`/`413`/`429`), 3FA Owner Admin, zero-lockout `DEFAULT GROUP` migration, and brute-force lockout tests.
 - `worker/crew-groups.test.ts` — Vitest multi-group DO isolation, dual grace rotation (`WNGCREW2:` vs immediate old `backupCode` cutoff), `4403` 30s alarm ejection, `blockOverLimit`, 30s policy cache invalidation, `5,000,000` cap, and NAT-safe rate-limit tests.
 - `e2e/offline-pwa.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying strict single-origin CSP, `44×44 px` touch targets, 2×2 portrait / 1×4 landscape & iPad Admin tabs, `CREW GROUPS` + `PRINT QR` flyer controls, offline Crew unlock safety, `SHIFT BOARD`, `LOTO CONFIG`, `LIBRARY`, and Cowls/Doors closeout gate.
+- `e2e/queue6-ui-polish.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) dark & light Playwright E2E suite verifying contextual `SYNC`, unified `HOME` lookup, headerless A/C sub-pages, headerless `CREW COMMS`, Apple-only Voice Isolation, 5-card `WEATHER` `WIND`/`GUST` split, and `PROFILE` layout/standalone polish.
