@@ -137,16 +137,24 @@ export function buildLotoItemRecord(
 
   const typeId = input.type || "cb";
   const isCb = getLotoTypeById(typeId).category === "cb";
-  const cbCoords = isCb
-    ? resolveStructuredCbFields({
-        location: rawLoc,
-        panel: input.panel,
-        gridRow: input.gridRow,
-        gridCol: input.gridCol,
-        gridLoc: input.gridLoc
-      })
-    : null;
-  const loc = (cbCoords ? cbCoords.canonicalLocation : rawLoc).slice(0, 32) || "GENERAL";
+  const hasAnyCbLoc = Boolean(
+    rawLoc ||
+      (input.panel ?? "").trim() ||
+      (input.gridLoc ?? "").trim() ||
+      (input.gridRow ?? "").trim() ||
+      (input.gridCol ?? "").trim()
+  );
+  const cbCoords =
+    isCb && hasAnyCbLoc
+      ? resolveStructuredCbFields({
+          location: rawLoc,
+          panel: input.panel,
+          gridRow: input.gridRow,
+          gridCol: input.gridCol,
+          gridLoc: input.gridLoc
+        })
+      : null;
+  const loc = (cbCoords ? cbCoords.canonicalLocation : rawLoc).slice(0, 32);
 
   const customClean: Record<string, string> = {};
   for (const [k, v] of Object.entries(input.custom ?? {})) {

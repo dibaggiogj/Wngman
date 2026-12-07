@@ -42,7 +42,12 @@ function buildLotoRowElement(
   delBtn.type = "button";
   delBtn.className = "loto-del-x";
   delBtn.title = "DELETE MISTAKEN LOTO ITEM";
-  delBtn.setAttribute("aria-label", `DELETE ${item.location} ${item.description}`);
+  delBtn.setAttribute(
+    "aria-label",
+    item.location
+      ? `DELETE ${item.location} ${item.description}`
+      : `DELETE ${item.description}`
+  );
   delBtn.textContent = "✕";
   delBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
@@ -59,7 +64,11 @@ function buildLotoRowElement(
   const titleSpan = document.createElement("span");
   titleSpan.className = "loto-card-title";
   const typeDef = getLotoTypeById(item.type);
-  setTwoDisplayHeading(titleSpan, item.location, item.description, " — ");
+  if (item.location) {
+    setTwoDisplayHeading(titleSpan, item.location, item.description, " — ");
+  } else {
+    setNonDanglingText(titleSpan, item.description);
+  }
 
   const stateBadge = document.createElement("span");
   stateBadge.className = item.done
@@ -303,7 +312,7 @@ export function mountLotoPage(container: HTMLElement): void {
     onFinalTranscript: (finalText) => {
       const ac = getActiveAircraft();
       if (!ac) return;
-      const smart = extractSmartLotoFromSpeech(finalText);
+      const smart = extractSmartLotoFromSpeech(finalText, { fleet: ac.fleet });
       if (!smart.location && !smart.description) return;
       void addAircraftLotoItem(ac.id, {
         type: smart.type,
