@@ -10,7 +10,10 @@ import {
   clearPhotoThumbnailUrls,
   renderPhotoThumbnailStrip
 } from "@features/camera-media/photo-viewer";
-import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
+import {
+  bindHoldToDictate,
+  createVoiceInterimStrip
+} from "@features/voice-dictation/hold-to-dictate";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -116,6 +119,8 @@ export function createNotepadPhotosWidget(
   voiceBtn.className = "voice-hold-btn";
   voiceBtn.textContent = "HOLD: VOICE → NOTEPAD";
 
+  const interimStripEl = createVoiceInterimStrip();
+
   const inputRow = document.createElement("div");
   inputRow.className = "notepad-input-row";
 
@@ -137,7 +142,14 @@ export function createNotepadPhotosWidget(
   const thumbStripEl = document.createElement("div");
   thumbStripEl.className = "photo-thumb-strip";
 
-  cardEl.append(headerBar, voiceBtn, inputRow, checklistEl, thumbStripEl);
+  cardEl.append(
+    headerBar,
+    voiceBtn,
+    interimStripEl,
+    inputRow,
+    checklistEl,
+    thumbStripEl
+  );
 
   const submitCurrentInput = (): void => {
     const val = noteInput.value.trim();
@@ -154,12 +166,7 @@ export function createNotepadPhotosWidget(
     }
   });
 
-  const handlePartialTranscript = (partial: string): void => {
-    noteInput.value = partial;
-  };
-
   const handleFinalTranscript = (finalText: string): void => {
-    noteInput.value = "";
     void config.onAddNote(finalText);
   };
 
@@ -167,7 +174,7 @@ export function createNotepadPhotosWidget(
     button: voiceBtn,
     idleLabel: "HOLD: VOICE → NOTEPAD",
     context: "notepad",
-    onPartialTranscript: handlePartialTranscript,
+    interimStripEl,
     onFinalTranscript: handleFinalTranscript
   });
 
@@ -176,7 +183,7 @@ export function createNotepadPhotosWidget(
     idleLabel: "HOLD: VOICE TO NOTEPAD",
     iconOnly: true,
     context: "notepad",
-    onPartialTranscript: handlePartialTranscript,
+    interimStripEl,
     onFinalTranscript: handleFinalTranscript
   });
 

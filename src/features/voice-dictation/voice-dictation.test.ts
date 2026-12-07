@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindHoldToDictate,
+  createVoiceInterimStrip,
   resetVoiceDictationStateForTests,
   SPEECH_FINALIZE_FALLBACK_MS,
   SPEECH_SHORT_TAP_GUARD_MS,
+  SPEECH_SLIDE_CANCEL_PX,
   SPEECH_STARTUP_WATCHDOG_MS,
   type SpeechRecognitionLike
 } from "@features/voice-dictation/hold-to-dictate";
@@ -304,6 +306,157 @@ describe("Q12.1 Voice-to-Text Capture Reliability, iPadOS Watchdog & Local Mode"
     dispatchPointer(btn, "pointerup");
     expect(finals).toEqual([]);
 
+    unbind();
+  });
+});
+
+describe("Q12.2 Live Interim Amber Strip & Reversible >= 60px Slide-to-Cancel", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    MockSpeechRecognition.instances = [];
+    MockSpeechRecognition.exposeProcessLocally = true;
+    MockSpeechRecognition.hangOnStart = false;
+    resetVoiceDictationStateForTests();
+    document.body.innerHTML = "";
+    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
+      MockSpeechRecognition;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (window as Window & { webkitSpeechRecognition?: unknown })
+      .webkitSpeechRecognition;
+  });
+
+  it("updates full-width interim strip live, flips to red 'RELEASE TO CANCEL' at >= 60px drag, discards on release, and blocks adjacent ghost clicks", () => {
+    const strip = createVoiceInterimStrip();
+    const btn = document.createElement("button");
+    const adjacentSendBtn = document.createElement("button");
+    let adjacentClicks = 0;
+    adjacentSendBtn.addEventListener("click", () => {
+      adjacentClicks += 1;
+    });
+
+    vi.spyOn(btn, "getBoundingClientRect").mockReturnValue({
+      x: 200,
+      y: 100,
+      left: 200,
+      right: 244,
+      top: 100,
+      bottom: 144,
+      width: 44,
+      height: 44,
+      toJSON: () => ({})
+    });
+
+    document.body.append(strip, btn, adjacentSendBtn);
+    const finals: string[] = [];
+    let cancelled = 0;
+
+    const unbind = bindHoldToDictate({
+      button: btn,
+      idleLabel: "HOLD: VOICE → CHAT",
+      iconOnly: true,
+      context: "chat",
+      interimStripEl: strip,
+      onCancelTranscript: () => {
+        cancelled += 1;
+      },
+      onFinalTranscript: (f) => finals.push(f)
+    });
+
+    expect(strip.classList.contains("hidden")).toBe(true);
+
+    dispatchPointer(btn, "pointerdown", { clientX: 222, clientY: 122 });
+    expect(strip.classList.contains("hidden")).toBe(false);
+    expect(strip.classList.contains("is-cancel-armed")).toBe(false);
+
+    const rec = MockSpeechRecognition.instances[0]!;
+    rec.emitTranscript("ready for pushback");
+    expect(strip.textContent).toBe("READY FOR PUSHBACK");
+
+    // Drag 40px (< 60px dead zone) -> stays in normal amber dictation
+    dispatchPointer(btn, "pointermove", { clientX: 182, clientY: 122 });
+    expect(strip.classList.contains("is-cancel-armed")).toBe(false);
+    expect(strip.textContent).toBe("READY FOR PUSHBACK");
+
+    // Drag >= 60px away -> flips to high-contrast red RELEASE TO CANCEL
+    dispatchPointer(btn, "pointermove", {
+      clientX: 222 - SPEECH_SLIDE_CANCEL_PX - 5,
+      clientY: 122
+    });
+    expect(strip.classList.contains("is-cancel-armed")).toBe(true);
+    expect(btn.classList.contains("is-cancel-armed")).toBe(true);
+    expect(strip.textContent).toBe("RELEASE TO CANCEL");
+    expect(btn.getAttribute("aria-label")).toBe("RELEASE TO CANCEL");
+
+    vi.advanceTimersByTime(500);
+    dispatchPointer(btn, "pointerup", {
+      clientX: 222 - SPEECH_SLIDE_CANCEL_PX - 5,
+      clientY: 122
+    });
+
+    // Trailing ghost click over adjacent SEND/+ button is suppressed
+    adjacentSendBtn.click();
+    expect(adjacentClicks).toBe(0);
+
+    expect(rec.aborted).toBe(true);
+    expect(cancelled).toBe(1);
+    expect(finals).toEqual([]);
+    expect(strip.classList.contains("hidden")).toBe(true);
+
+    vi.advanceTimersByTime(400);
+    unbind();
+  });
+
+  it("reverses 'RELEASE TO CANCEL' cleanly when thumb slides back onto the button before release", () => {
+    const strip = createVoiceInterimStrip();
+    const btn = document.createElement("button");
+    vi.spyOn(btn, "getBoundingClientRect").mockReturnValue({
+      x: 100,
+      y: 100,
+      left: 100,
+      right: 260,
+      top: 100,
+      bottom: 144,
+      width: 160,
+      height: 44,
+      toJSON: () => ({})
+    });
+    document.body.append(strip, btn);
+    const finals: string[] = [];
+
+    const unbind = bindHoldToDictate({
+      button: btn,
+      idleLabel: "HOLD: VOICE → NOTE",
+      context: "notepad",
+      interimStripEl: strip,
+      onFinalTranscript: (f) => finals.push(f)
+    });
+
+    dispatchPointer(btn, "pointerdown", { clientX: 240, clientY: 122 });
+    const rec = MockSpeechRecognition.instances[0]!;
+    rec.emitTranscript("inspect radome latches");
+    expect(strip.textContent).toBe("INSPECT RADOME LATCHES");
+
+    // Drag outside >= 60px -> cancel armed
+    dispatchPointer(btn, "pointermove", { clientX: 60, clientY: 122 });
+    expect(strip.classList.contains("is-cancel-armed")).toBe(true);
+    expect(strip.textContent).toBe("RELEASE TO CANCEL");
+    expect(btn.textContent).toBe("RELEASE TO CANCEL");
+
+    // Slide back onto the left side of the button (x=120 inside [100..260]) -> reverses cleanly
+    dispatchPointer(btn, "pointermove", { clientX: 120, clientY: 122 });
+    expect(strip.classList.contains("is-cancel-armed")).toBe(false);
+    expect(btn.classList.contains("is-cancel-armed")).toBe(false);
+    expect(strip.textContent).toBe("INSPECT RADOME LATCHES");
+
+    vi.advanceTimersByTime(500);
+    dispatchPointer(btn, "pointerup", { clientX: 120, clientY: 122 });
+    rec.emitEnd();
+
+    expect(finals).toEqual(["INSPECT RADOME LATCHES"]);
+    expect(strip.classList.contains("hidden")).toBe(true);
     unbind();
   });
 });

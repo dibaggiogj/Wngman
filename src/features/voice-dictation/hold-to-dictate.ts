@@ -10,6 +10,9 @@ import { showToast } from "@shared/ui/toast-modal";
 export const SPEECH_SHORT_TAP_GUARD_MS = 350;
 export const SPEECH_FINALIZE_FALLBACK_MS = 900;
 export const SPEECH_STARTUP_WATCHDOG_MS = 2_500;
+export const SPEECH_SLIDE_CANCEL_PX = 60;
+const CANCEL_PROMPT_TEXT = "RELEASE TO CANCEL";
+const LISTENING_STRIP_PROMPT = "LISTENING — SPEAK NOW...";
 
 interface SpeechRecognitionAlternativeLike {
   readonly transcript: string;
@@ -60,7 +63,9 @@ export interface HoldToDictateOptions {
   readonly recordingLabel?: string;
   readonly iconOnly?: boolean;
   readonly context: VoiceDictationContext;
+  readonly interimStripEl?: HTMLElement;
   readonly onPartialTranscript?: (normalizedText: string) => void;
+  readonly onCancelTranscript?: () => void;
   readonly onFinalTranscript: (normalizedText: string) => void;
 }
 
@@ -68,6 +73,14 @@ let localSpeechRejectedOnline = false;
 
 export function resetVoiceDictationStateForTests(): void {
   localSpeechRejectedOnline = false;
+}
+
+export function createVoiceInterimStrip(): HTMLDivElement {
+  const strip = document.createElement("div");
+  strip.className = "voice-interim-strip hidden";
+  strip.setAttribute("role", "status");
+  strip.setAttribute("aria-live", "polite");
+  return strip;
 }
 
 function getSpeechRecognitionConstructor(): SpeechRecognitionCtor | null {
@@ -114,8 +127,21 @@ export function mergeSpeechSegments(
   return deduped.join(" ");
 }
 
+function armGhostClickShield(): void {
+  if (typeof window === "undefined") return;
+  const blocker = (ev: MouseEvent): void => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+  };
+  window.addEventListener("click", blocker, true);
+  setTimeout(() => {
+    window.removeEventListener("click", blocker, true);
+  }, 350);
+}
+
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
-  const { button, idleLabel, context } = options;
+  const { button, idleLabel, context, interimStripEl } = options;
   const recordingLabel =
     options.recordingLabel ?? "LISTENING — RELEASE TO APPLY...";
   const platform = detectDevicePlatform();
@@ -124,9 +150,15 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   let activePointerId: number | null = null;
   let isHolding = false;
   let isFinalizing = false;
+  let isSlideCancelArmed = false;
+  let armedWhileOutside = false;
   let audioPausedForSession = false;
   let pressStartedAt = 0;
+  let startX = 0;
+  let startY = 0;
+  let maxDragDist = 0;
   let latestRawTranscript = "";
+  let latestPreviewText = "";
   let finalizedCommitted = false;
   let startupWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
   let finalizeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -151,7 +183,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     if (typeof document !== "undefined") {
       const allAudio = document.querySelectorAll("audio");
       allAudio.forEach((el) => {
-        // CREW COMMS sink audio is managed directly by sfu-voice via voice_dictation_active
         if (el.closest("#comms-audio-sink")) return;
         if (!el.paused && !el.ended && !el.muted) {
           el.pause();
@@ -176,14 +207,43 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     emitAppEvent("voice_dictation_active", { active: false });
   };
 
-  const resetButtonVisual = (): void => {
-    button.classList.remove("recording");
+  const setButtonLabel = (label: string): void => {
     if (options.iconOnly) {
-      button.setAttribute("aria-label", idleLabel);
-      button.title = idleLabel;
+      button.setAttribute("aria-label", label);
+      button.title = label;
     } else {
-      button.textContent = idleLabel;
+      button.textContent = label;
     }
+  };
+
+  const syncLiveStripAndButtonVisual = (): void => {
+    if (!isHolding && !isFinalizing) return;
+    button.classList.add("recording");
+    button.classList.toggle("is-cancel-armed", isSlideCancelArmed);
+    setButtonLabel(isSlideCancelArmed ? CANCEL_PROMPT_TEXT : recordingLabel);
+
+    if (interimStripEl) {
+      interimStripEl.classList.remove("hidden");
+      interimStripEl.classList.toggle("is-cancel-armed", isSlideCancelArmed);
+      interimStripEl.textContent = isSlideCancelArmed
+        ? CANCEL_PROMPT_TEXT
+        : latestPreviewText || LISTENING_STRIP_PROMPT;
+    }
+  };
+
+  const resetButtonAndStripVisual = (): void => {
+    button.classList.remove("recording", "is-cancel-armed");
+    setButtonLabel(idleLabel);
+    if (interimStripEl) {
+      interimStripEl.classList.add("hidden");
+      interimStripEl.classList.remove("is-cancel-armed");
+      interimStripEl.textContent = "";
+    }
+  };
+
+  const detachWindowDragListeners = (): void => {
+    if (typeof window === "undefined") return;
+    window.removeEventListener("pointermove", onPointerMove);
   };
 
   const detachActiveRecognizer = (abortHard: boolean): void => {
@@ -217,35 +277,91 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const abortSessionCleanly = (): void => {
+  const abortSessionCleanly = (notifyCancel = false): void => {
     clearSessionTimers();
+    detachWindowDragListeners();
     isHolding = false;
     isFinalizing = false;
+    isSlideCancelArmed = false;
+    armedWhileOutside = false;
     activePointerId = null;
     finalizedCommitted = true;
     detachActiveRecognizer(true);
-    resetButtonVisual();
+    resetButtonAndStripVisual();
     resumeNonCriticalLocalAudio();
+    if (notifyCancel) {
+      options.onCancelTranscript?.();
+    }
   };
 
   const completeFinalizingSession = (fromTimeoutFallback: boolean): void => {
     clearSessionTimers();
+    detachWindowDragListeners();
     isHolding = false;
     isFinalizing = false;
+    isSlideCancelArmed = false;
+    armedWhileOutside = false;
     activePointerId = null;
-    if (fromTimeoutFallback) {
-      detachActiveRecognizer(true);
-    } else {
-      detachActiveRecognizer(false);
-    }
-    resetButtonVisual();
+    detachActiveRecognizer(fromTimeoutFallback);
+    resetButtonAndStripVisual();
     resumeNonCriticalLocalAudio();
     commitIfAny();
   };
 
-  const startSession = (pointerId?: number): void => {
+  function onPointerMove(ev: PointerEvent): void {
+    if (!isHolding) return;
+    if (
+      activePointerId !== null &&
+      ev.pointerId !== undefined &&
+      ev.pointerId !== activePointerId
+    ) {
+      return;
+    }
+
+    const dragDist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+    if (dragDist > maxDragDist) {
+      maxDragDist = dragDist;
+    }
+
+    const rect = button.getBoundingClientRect();
+    const hasRect = rect.width > 0 && rect.height > 0;
+    const isInsideButton = hasRect
+      ? ev.clientX >= rect.left &&
+        ev.clientX <= rect.right &&
+        ev.clientY >= rect.top &&
+        ev.clientY <= rect.bottom
+      : dragDist < SPEECH_SLIDE_CANCEL_PX;
+
+    if (!isSlideCancelArmed && dragDist >= SPEECH_SLIDE_CANCEL_PX) {
+      isSlideCancelArmed = true;
+      armedWhileOutside = hasRect ? !isInsideButton : true;
+      syncLiveStripAndButtonVisual();
+      return;
+    }
+
+    if (isSlideCancelArmed) {
+      if (hasRect && !isInsideButton) {
+        armedWhileOutside = true;
+      }
+      const returnedOntoButton = hasRect
+        ? armedWhileOutside
+          ? isInsideButton
+          : dragDist < SPEECH_SLIDE_CANCEL_PX
+        : dragDist < SPEECH_SLIDE_CANCEL_PX;
+
+      if (returnedOntoButton) {
+        isSlideCancelArmed = false;
+        armedWhileOutside = false;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        syncLiveStripAndButtonVisual();
+      }
+    }
+  }
+
+  const startSession = (ev: PointerEvent): void => {
     if (isHolding || isFinalizing) {
-      abortSessionCleanly();
+      abortSessionCleanly(false);
     }
     const Ctor = getSpeechRecognitionConstructor();
     if (!Ctor) {
@@ -255,17 +371,27 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
 
     isHolding = true;
     isFinalizing = false;
-    activePointerId = pointerId ?? null;
+    isSlideCancelArmed = false;
+    armedWhileOutside = false;
+    activePointerId = ev.pointerId ?? null;
     pressStartedAt = Date.now();
+    startX = ev.clientX ?? 0;
+    startY = ev.clientY ?? 0;
+    maxDragDist = 0;
     latestRawTranscript = "";
+    latestPreviewText = "";
     finalizedCommitted = false;
 
-    if (pointerId !== undefined && typeof button.setPointerCapture === "function") {
+    if (ev.pointerId !== undefined && typeof button.setPointerCapture === "function") {
       try {
-        button.setPointerCapture(pointerId);
+        button.setPointerCapture(ev.pointerId);
       } catch {
         // Synthetic test or touch fallback without active pointer
       }
+    }
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
     }
 
     const rec = new Ctor();
@@ -309,6 +435,10 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       latestRawTranscript = mergeSpeechSegments(parts, platform.isAndroid);
       const preview = normalizeMxTranscript(latestRawTranscript, context);
       if (preview) {
+        latestPreviewText = preview;
+        if (!isSlideCancelArmed && interimStripEl) {
+          interimStripEl.textContent = preview;
+        }
         options.onPartialTranscript?.(preview);
       }
     };
@@ -347,35 +477,28 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       } else if (errCode !== "NO-SPEECH" && errCode !== "ABORTED") {
         recordDiagnosticError("SPEECH", errCode);
       }
-      abortSessionCleanly();
+      abortSessionCleanly(true);
     };
 
     rec.onend = (): void => {
       if (activeRec !== rec) return;
-      if (!isHolding) {
-        completeFinalizingSession(false);
-      } else {
-        // Recognizer ended while thumb is still held (e.g. Android single-utterance end)
-        completeFinalizingSession(false);
+      if (isSlideCancelArmed) {
+        abortSessionCleanly(true);
+        return;
       }
+      completeFinalizingSession(false);
     };
 
     pauseNonCriticalLocalAudio();
 
     try {
       activeRec = rec;
-      button.classList.add("recording");
-      if (options.iconOnly) {
-        button.setAttribute("aria-label", recordingLabel);
-        button.title = recordingLabel;
-      } else {
-        button.textContent = recordingLabel;
-      }
+      syncLiveStripAndButtonVisual();
 
       startupWatchdogTimer = setTimeout(() => {
         if (activeRec !== rec) return;
         recordDiagnosticError("SPEECH", "STARTUP_TIMEOUT");
-        abortSessionCleanly();
+        abortSessionCleanly(true);
         showToast(
           "VOICE CAPTURE TIMED OUT — RELEASE AND TRY AGAIN",
           "info"
@@ -385,28 +508,45 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       rec.start();
     } catch {
       recordDiagnosticError("SPEECH", "START_FAILED");
-      abortSessionCleanly();
+      abortSessionCleanly(true);
     }
   };
 
   const onPointerDown = (ev: PointerEvent): void => {
     if (button.disabled || ev.button > 0) return;
     ev.preventDefault();
-    startSession(ev.pointerId);
+    startSession(ev);
   };
 
   const onPointerRelease = (ev: PointerEvent): void => {
     if (!isHolding) return;
-    if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+    if (
+      activePointerId !== null &&
+      ev.pointerId !== undefined &&
+      ev.pointerId !== activePointerId
+    ) {
+      return;
+    }
+
+    detachWindowDragListeners();
+
+    if (maxDragDist >= 10 || isSlideCancelArmed) {
+      armGhostClickShield();
+    }
 
     if (!button.isConnected) {
-      abortSessionCleanly();
+      abortSessionCleanly(true);
+      return;
+    }
+
+    if (isSlideCancelArmed) {
+      abortSessionCleanly(true);
       return;
     }
 
     const heldMs = Date.now() - pressStartedAt;
     if (heldMs < SPEECH_SHORT_TAP_GUARD_MS) {
-      abortSessionCleanly();
+      abortSessionCleanly(true);
       showToast("HOLD BUTTON DOWN WHILE SPEAKING", "info");
       return;
     }
@@ -447,7 +587,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     ) {
       return;
     }
-    abortSessionCleanly();
+    abortSessionCleanly(true);
   };
 
   const onVisibilityChange = (): void => {
@@ -455,21 +595,25 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       document.visibilityState === "hidden" &&
       (isHolding || isFinalizing || activeRec)
     ) {
-      abortSessionCleanly();
+      abortSessionCleanly(true);
     }
   };
 
   const unbindNav = onAppEvent("navigate", () => {
     if (isHolding || isFinalizing || activeRec) {
-      abortSessionCleanly();
+      abortSessionCleanly(true);
     }
   });
 
   let disconnectObserver: MutationObserver | null = null;
-  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.body) {
+  if (
+    typeof MutationObserver !== "undefined" &&
+    typeof document !== "undefined" &&
+    document.body
+  ) {
     disconnectObserver = new MutationObserver(() => {
       if ((isHolding || isFinalizing || activeRec) && !button.isConnected) {
-        abortSessionCleanly();
+        abortSessionCleanly(true);
       }
     });
     disconnectObserver.observe(document.body, { childList: true, subtree: true });
@@ -484,10 +628,10 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   button.addEventListener("lostpointercapture", onPointerRelease);
   document.addEventListener("visibilitychange", onVisibilityChange);
 
-  resetButtonVisual();
+  resetButtonAndStripVisual();
 
   return (): void => {
-    abortSessionCleanly();
+    abortSessionCleanly(false);
     unbindNav();
     disconnectObserver?.disconnect();
     disconnectObserver = null;

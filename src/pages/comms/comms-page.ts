@@ -23,7 +23,10 @@ import {
   togglePeerLocalMute,
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
-import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
+import {
+  bindHoldToDictate,
+  createVoiceInterimStrip
+} from "@features/voice-dictation/hold-to-dictate";
 import { openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -162,6 +165,8 @@ export function mountCommsPage(container: HTMLElement): void {
   voiceChatBtn.className = "voice-hold-btn";
   voiceChatBtn.textContent = "HOLD: VOICE → TEXT";
 
+  const interimStripEl = createVoiceInterimStrip();
+
   const inputRow = document.createElement("div");
   inputRow.className = "comms-input-row";
 
@@ -177,7 +182,7 @@ export function mountCommsPage(container: HTMLElement): void {
   sendBtn.textContent = "SEND";
 
   inputRow.append(chatInput, sendBtn);
-  composer.append(voiceChatBtn, inputRow);
+  composer.append(voiceChatBtn, interimStripEl, inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
   container.append(topBar, graceBanner, voiceCard, rosterCard, chatCard);
@@ -276,11 +281,12 @@ export function mountCommsPage(container: HTMLElement): void {
     button: voiceChatBtn,
     idleLabel: "HOLD: VOICE → TEXT",
     context: "chat",
-    onPartialTranscript: (partial) => {
-      chatInput.value = partial;
-    },
+    interimStripEl,
     onFinalTranscript: (finalText) => {
-      chatInput.value = finalText;
+      const existing = chatInput.value.trim();
+      chatInput.value = existing
+        ? `${existing} ${finalText}`.slice(0, LIMITS.CHAT_MAX_CHARS)
+        : finalText;
       chatInput.focus();
     }
   });
