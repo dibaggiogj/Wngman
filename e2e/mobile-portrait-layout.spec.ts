@@ -143,7 +143,13 @@ async function assertCleanPortraitGeometry(
       document.querySelectorAll("[data-single-row='true']")
     )) {
       if (!isVisible(row)) continue;
-      const children = Array.from(row.children).filter(isVisible);
+      const children = Array.from(row.children)
+        .flatMap((c) =>
+          getComputedStyle(c).display === "contents"
+            ? Array.from(c.children)
+            : [c]
+        )
+        .filter(isVisible);
       if (children.length <= 1) continue;
       const firstMid = (() => {
         const r = children[0]!.getBoundingClientRect();
@@ -395,17 +401,20 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     await page.setViewportSize({ width: 360, height: 800 });
     await page.click("#rail-btn-home");
 
-    // Q9.3(4): PAD header, amber mic left of camera, full-width voice bar hidden
-    await expect(page.locator("#page-home .notepad-title")).toHaveText("PAD");
-    await expect(page.locator("#page-home .notepad-card > .voice-hold-btn")).toBeHidden();
-    const homeMicBtn = page.locator("#page-home .btn-notepad-mic");
+    // Q12.5 (supersedes Q9.3(4)): Headerless NOTEPAD, far-left Row 1 CAMERA + hidden empty CLEAR, Row 2 [INPUT] [MIC] [+]
+    await expect(page.locator("#page-home .notepad-title")).toHaveCount(0);
+    await expect(page.locator("#page-home .notepad-clear-btn")).toBeHidden();
+    await expect(page.locator("#page-home .notepad-voice-inline-btn")).toBeHidden();
     const homeCamBtn = page.locator("#page-home .notepad-header-bar .btn-notepad-cam");
-    await expectTouch44(homeMicBtn);
+    const homeMicBtn = page.locator("#page-home .btn-notepad-mic");
+    const homeAddNoteBtn = page.locator("#page-home .notepad-add-btn");
     await expectTouch44(homeCamBtn);
+    await expectTouch44(homeMicBtn);
+    await expectTouch44(homeAddNoteBtn);
     const micBox = await homeMicBtn.boundingBox();
-    const camBox = await homeCamBtn.boundingBox();
-    expect(micBox!.x + micBox!.width).toBeLessThanOrEqual(camBox!.x + 1);
-    expect(Math.abs(micBox!.y - camBox!.y)).toBeLessThanOrEqual(2);
+    const addNoteBox = await homeAddNoteBtn.boundingBox();
+    expect(micBox!.x + micBox!.width).toBeLessThanOrEqual(addNoteBox!.x + 1);
+    expect(Math.abs(micBox!.y - addNoteBox!.y)).toBeLessThanOrEqual(2);
 
     // Q9.3(5): Capture BOARD 1 & BOARD 2 -> STORED ON THIS DEVICE hidden in portrait, 1-row pills + red X
     await page.click("#btn-shift-board-cam");
@@ -431,14 +440,12 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     );
     await assertCleanPortraitGeometry(page, "HOME@360x800");
 
-    // Verify Wide Display (834x1194) restores NOTEPAD / PHOTOS, STORED ON THIS DEVICE & inline top SHOW ALL CARRIERS
+    // Verify Wide Display (834x1194) renders headerless Row 2 HOLD: VOICE → NOTE left of +, STORED ON THIS DEVICE & inline top SHOW ALL CARRIERS
     await page.setViewportSize({ width: 834, height: 1194 });
-    await expect(page.locator("#page-home .notepad-title")).toHaveText(
-      "NOTEPAD / PHOTOS"
-    );
-    await expect(
-      page.locator("#page-home .notepad-card > .voice-hold-btn")
-    ).toBeVisible();
+    await expect(page.locator("#page-home .notepad-title")).toHaveCount(0);
+    const homeVoiceInline = page.locator("#page-home .notepad-voice-inline-btn");
+    await expectTouch44(homeVoiceInline);
+    await expect(homeVoiceInline).toHaveText("HOLD: VOICE → NOTE");
     await expect(page.locator("#page-home .btn-notepad-mic")).toBeHidden();
     await expect(page.locator(".shift-board-local-badge")).toBeVisible();
     const listBoxW = await matchList.boundingBox();
@@ -448,7 +455,8 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     // Open N963WN and audit AIRCRAFT OVERVIEW, sub-pages, Q9.2 SVG centering & Q9.4 atomic closeout warning
     await page.setViewportSize({ width: 360, height: 800 });
     await page.locator(".tail-match-btn", { hasText: "N963WN" }).click();
-    await expect(page.locator("#page-overview .notepad-title")).toHaveText("PAD");
+    await expect(page.locator("#page-overview .notepad-title")).toHaveCount(0);
+    await expect(page.locator("#page-overview .notepad-clear-btn")).toBeHidden();
     await expectTouch44(page.locator("#page-overview .btn-notepad-mic"));
     await assertCleanPortraitGeometry(page, "OVERVIEW@360x800");
 

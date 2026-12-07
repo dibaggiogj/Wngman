@@ -70,33 +70,10 @@ export function createNotepadPhotosWidget(
   const cardEl = document.createElement("div");
   cardEl.className = "card notepad-card";
 
+  // Row 1: Far-left CAMERA icon button + conditional far-right CLEAR button (headerless)
   const headerBar = document.createElement("div");
   headerBar.className = "notepad-header-bar";
   headerBar.dataset.singleRow = "true";
-
-  const headerLeft = document.createElement("div");
-  headerLeft.className = "notepad-header-left";
-
-  const titleEl = document.createElement("h2");
-  titleEl.className = "notepad-title";
-
-  const portraitMql =
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(max-width: 480px)")
-      : null;
-
-  const syncTitleForDisplay = (): void => {
-    titleEl.textContent = portraitMql?.matches ? "PAD" : "NOTEPAD / PHOTOS";
-  };
-  syncTitleForDisplay();
-  portraitMql?.addEventListener("change", syncTitleForDisplay);
-
-  const micBtn = document.createElement("button");
-  micBtn.type = "button";
-  micBtn.className = "btn-notepad-mic";
-  micBtn.title = "HOLD: VOICE TO NOTEPAD";
-  micBtn.setAttribute("aria-label", "HOLD: VOICE TO NOTEPAD");
-  micBtn.appendChild(createUiIcon("mic"));
 
   const camBtn = document.createElement("button");
   camBtn.type = "button";
@@ -105,21 +82,22 @@ export function createNotepadPhotosWidget(
   camBtn.setAttribute("aria-label", "OPEN CAMERA");
   camBtn.appendChild(createCameraSvg());
 
-  headerLeft.append(titleEl, micBtn, camBtn);
-
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
-  clearBtn.className = "btn-danger-sm notepad-clear-btn";
+  clearBtn.className = "btn-danger-sm notepad-clear-btn hidden";
   clearBtn.textContent = "CLEAR";
 
-  headerBar.append(headerLeft, clearBtn);
+  headerBar.append(camBtn, clearBtn);
 
-  const voiceBtn = document.createElement("button");
-  voiceBtn.type = "button";
-  voiceBtn.className = "voice-hold-btn";
-  voiceBtn.textContent = "HOLD: VOICE → NOTEPAD";
-
+  // Full-width live interim amber transcript strip directly above Row 2
   const interimStripEl = createVoiceInterimStrip();
+
+  // Row 2: [TEXT INPUT] [MIC (<=480px) | HOLD: VOICE → NOTE (>480px)] [+]
+  // Preserves `.notepad-input-row` wrapper around input + addBtn via `display: contents`
+  // so existing strict selectors `#page-home .notepad-input-row button` match `+` uniquely.
+  const composerRow = document.createElement("div");
+  composerRow.className = "notepad-composer-row";
+  composerRow.dataset.singleRow = "true";
 
   const inputRow = document.createElement("div");
   inputRow.className = "notepad-input-row";
@@ -131,10 +109,24 @@ export function createNotepadPhotosWidget(
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
-  addBtn.className = "btn-primary btn-icon-sq";
+  addBtn.className = "btn-primary btn-icon-sq notepad-add-btn";
   setButtonIcon(addBtn, "plus", "ADD NOTE");
 
   inputRow.append(noteInput, addBtn);
+
+  const micBtn = document.createElement("button");
+  micBtn.type = "button";
+  micBtn.className = "btn-notepad-mic";
+  micBtn.title = "HOLD: VOICE → NOTE";
+  micBtn.setAttribute("aria-label", "HOLD: VOICE → NOTE");
+  micBtn.appendChild(createUiIcon("mic"));
+
+  const voiceBtn = document.createElement("button");
+  voiceBtn.type = "button";
+  voiceBtn.className = "voice-hold-btn notepad-voice-inline-btn";
+  voiceBtn.textContent = "HOLD: VOICE → NOTE";
+
+  composerRow.append(inputRow, micBtn, voiceBtn);
 
   const checklistEl = document.createElement("ul");
   checklistEl.className = "checklist";
@@ -144,9 +136,8 @@ export function createNotepadPhotosWidget(
 
   cardEl.append(
     headerBar,
-    voiceBtn,
     interimStripEl,
-    inputRow,
+    composerRow,
     checklistEl,
     thumbStripEl
   );
@@ -172,7 +163,8 @@ export function createNotepadPhotosWidget(
 
   const unbindVoice = bindHoldToDictate({
     button: voiceBtn,
-    idleLabel: "HOLD: VOICE → NOTEPAD",
+    idleLabel: "HOLD: VOICE → NOTE",
+    recordingLabel: "LISTENING...",
     context: "notepad",
     interimStripEl,
     onFinalTranscript: handleFinalTranscript
@@ -180,7 +172,7 @@ export function createNotepadPhotosWidget(
 
   const unbindMicVoice = bindHoldToDictate({
     button: micBtn,
-    idleLabel: "HOLD: VOICE TO NOTEPAD",
+    idleLabel: "HOLD: VOICE → NOTE",
     iconOnly: true,
     context: "notepad",
     interimStripEl,
@@ -223,8 +215,10 @@ export function createNotepadPhotosWidget(
     const notes = config.getNotes();
     const photos = config.getPhotos();
     const tz = getStationTimezone(config.stationForClock());
+    const isEmpty = notes.length === 0 && photos.length === 0;
 
-    clearBtn.disabled = notes.length === 0 && photos.length === 0;
+    clearBtn.classList.toggle("hidden", isEmpty);
+    clearBtn.disabled = isEmpty;
     checklistEl.innerHTML = "";
 
     for (const item of notes) {
@@ -272,7 +266,6 @@ export function createNotepadPhotosWidget(
   };
 
   const destroy = (): void => {
-    portraitMql?.removeEventListener("change", syncTitleForDisplay);
     unbindVoice();
     unbindMicVoice();
     clearPhotoThumbnailUrls(thumbStripEl);
