@@ -31,6 +31,14 @@ interface WakeLockSentinelLike {
   release(): Promise<void>;
 }
 
+interface AudioContextLike {
+  readonly state: string;
+  resume(): Promise<void>;
+  close(): Promise<void>;
+}
+
+type AudioContextCtor = new () => AudioContextLike;
+
 interface NavigatorMediaExtensions {
   readonly audioSession?: { type: string };
   readonly wakeLock?: {
@@ -42,7 +50,7 @@ interface RampAudioConstraints extends MediaTrackConstraints {
   readonly voiceIsolation?: boolean;
 }
 
-const PLAYBACK_HEADROOM_VOL = 0.85;
+export const REMOTE_PLAYBACK_VOLUME = 1.0;
 const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.cloudflare.com:3478" }
 ];
@@ -50,9 +58,66 @@ const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
 let wakeLockSentinel: WakeLockSentinelLike | null = null;
 let keepAliveAudio: HTMLAudioElement | null = null;
 let keepAliveBlobUrl = "";
+let keepAlivePausedForDictation = false;
+let voiceAudioCtx: AudioContextLike | null = null;
 
 export function isWakeLockActive(): boolean {
   return Boolean(wakeLockSentinel && !wakeLockSentinel.released);
+}
+
+function getAudioContextConstructor(): AudioContextCtor | null {
+  if (typeof window === "undefined") return null;
+  const win = window as Window & {
+    AudioContext?: AudioContextCtor;
+    webkitAudioContext?: AudioContextCtor;
+  };
+  return win.AudioContext ?? win.webkitAudioContext ?? null;
+}
+
+export async function resumeVoiceAudioContextOnGesture(): Promise<void> {
+  const Ctor = getAudioContextConstructor();
+  if (!voiceAudioCtx && Ctor) {
+    try {
+      voiceAudioCtx = new Ctor();
+    } catch {
+      voiceAudioCtx = null;
+    }
+  }
+  if (!voiceAudioCtx) return;
+  if (voiceAudioCtx.state === "closed") {
+    voiceAudioCtx = null;
+    if (Ctor) {
+      try {
+        voiceAudioCtx = new Ctor();
+      } catch {
+        voiceAudioCtx = null;
+      }
+    }
+  }
+  if (voiceAudioCtx && voiceAudioCtx.state !== "running") {
+    try {
+      await voiceAudioCtx.resume();
+    } catch {
+      // Browser may block resume outside direct user gesture
+    }
+  }
+}
+
+export async function teardownVoiceAudioContext(): Promise<void> {
+  const ctx = voiceAudioCtx;
+  voiceAudioCtx = null;
+  if (!ctx) return;
+  try {
+    if (ctx.state !== "closed") {
+      await ctx.close();
+    }
+  } catch {
+    // Ignore already-closed AudioContext errors
+  }
+}
+
+export function getActiveVoiceAudioContextForTests(): AudioContextLike | null {
+  return voiceAudioCtx;
 }
 
 export function hardenOpusSdp(sdp: string): string {
@@ -150,11 +215,30 @@ export async function acquireWakeAndKeepAlive(roomTitle: string): Promise<void> 
     audio.volume = 0.01;
     audio.setAttribute("playsinline", "true");
     keepAliveAudio = audio;
+    keepAlivePausedForDictation = false;
     void audio.play().catch(() => {});
   }
 }
 
+export function pauseKeepAliveForDictation(): void {
+  if (keepAliveAudio && !keepAliveAudio.paused && !keepAliveAudio.ended) {
+    keepAlivePausedForDictation = true;
+    keepAliveAudio.pause();
+  } else {
+    keepAlivePausedForDictation = false;
+  }
+}
+
+export function resumeKeepAliveAfterDictation(allowPlay: boolean): void {
+  const wasPausedByDictation = keepAlivePausedForDictation;
+  keepAlivePausedForDictation = false;
+  if (wasPausedByDictation && allowPlay && keepAliveAudio && !keepAliveAudio.muted) {
+    void keepAliveAudio.play().catch(() => {});
+  }
+}
+
 export async function releaseWakeAndKeepAlive(): Promise<void> {
+  keepAlivePausedForDictation = false;
   if (wakeLockSentinel) {
     try {
       await wakeLockSentinel.release();
@@ -177,11 +261,12 @@ export async function releaseWakeAndKeepAlive(): Promise<void> {
 export async function captureRampMicrophone(): Promise<MediaStream> {
   setAudioSessionMode("auto");
   setAudioSessionMode("play-and-record");
+  await resumeVoiceAudioContextOnGesture();
 
   const primaryAudio: RampAudioConstraints = {
     echoCancellation: true,
     noiseSuppression: true,
-    autoGainControl: false,
+    autoGainControl: true,
     channelCount: 1,
     voiceIsolation: true
   };
@@ -200,7 +285,7 @@ export async function captureRampMicrophone(): Promise<MediaStream> {
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: false
+          autoGainControl: true
         },
         video: false
       });
@@ -362,6 +447,52 @@ export async function pullRemoteTracksAndRenegotiate<
   }
 }
 
+export function teardownRemoteAudioElement(
+  audioEl: HTMLAudioElement | null,
+  track?: MediaStreamTrack | null
+): void {
+  if (track) {
+    track.onended = null;
+    try {
+      track.stop();
+    } catch {
+      // Ignore already-stopped remote track
+    }
+  }
+  if (!audioEl) return;
+  try {
+    const src = audioEl.srcObject;
+    if (src && "getTracks" in src && typeof src.getTracks === "function") {
+      for (const tr of src.getTracks()) {
+        tr.onended = null;
+        try {
+          tr.stop();
+        } catch {
+          // Ignore track stop failure
+        }
+      }
+    }
+    audioEl.pause();
+    audioEl.srcObject = null;
+    audioEl.remove();
+  } catch {
+    // Ignore detached DOM audio teardown errors
+  }
+}
+
+export function sweepOrphanRemoteAudioElements(
+  activeElements: ReadonlySet<HTMLAudioElement>
+): void {
+  if (typeof document === "undefined") return;
+  const sink = document.getElementById("comms-audio-sink");
+  if (!sink) return;
+  for (const child of Array.from(sink.querySelectorAll("audio"))) {
+    if (!activeElements.has(child)) {
+      teardownRemoteAudioElement(child, null);
+    }
+  }
+}
+
 export function mountRemoteStreamAudioElement(
   stream: MediaStream,
   track: MediaStreamTrack,
@@ -379,15 +510,14 @@ export function mountRemoteStreamAudioElement(
   const audio = document.createElement("audio");
   audio.autoplay = true;
   audio.setAttribute("playsinline", "true");
-  audio.volume = PLAYBACK_HEADROOM_VOL;
-  audio.srcObject = stream;
+  audio.volume = REMOTE_PLAYBACK_VOLUME;
   audio.muted = muted;
+  audio.srcObject = stream;
   sink.appendChild(audio);
   void audio.play().catch(() => {});
 
   track.onended = (): void => {
-    audio.srcObject = null;
-    audio.remove();
+    teardownRemoteAudioElement(audio, track);
   };
   return audio;
 }

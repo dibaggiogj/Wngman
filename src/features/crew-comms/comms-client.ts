@@ -347,6 +347,13 @@ function connectActiveCommsRoom(target: {
     }
 
     roomState = { ...roomState, connected: false, connecting: false };
+    if (typeof document !== "undefined" && document.hidden) {
+      const v = getVoiceSnapshot();
+      if (v.joined || v.desiredJoined) {
+        void leaveVoiceChannel(true);
+      }
+      exitPocketLock(true);
+    }
     emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
     refreshPocketLockUi();
     notifySyncUiStateChanged();
