@@ -16,6 +16,7 @@ export interface FullscreenCameraOptions {
 
 export interface WalletScannerOptions {
   readonly sideLabel: "FRONT" | "BACK";
+  readonly cardLabel?: string;
   readonly onCapture: (photo: CapturedPhotoResult) => Promise<void> | void;
 }
 
@@ -215,6 +216,7 @@ function captureVideoFrame(
 function launchCameraViewfinder(params: {
   readonly maxDim: number;
   readonly walletSideLabel?: "FRONT" | "BACK";
+  readonly walletCardLabel?: string;
   readonly onCapture: (photo: CapturedPhotoResult) => Promise<void> | void;
 }): void {
   if (
@@ -285,7 +287,8 @@ function launchCameraViewfinder(params: {
         guideEl.className = "wallet-scan-guide";
         const tag = document.createElement("span");
         tag.className = "wallet-scan-guide-tag";
-        tag.textContent = `ALIGN RUN / TAXI CARD — ${params.walletSideLabel}`;
+        const cardTitle = (params.walletCardLabel || "RUN / TAXI").trim().toUpperCase();
+        tag.textContent = `ALIGN ${cardTitle} CARD — ${params.walletSideLabel}`;
         guideEl.appendChild(tag);
         stage.appendChild(guideEl);
       }
@@ -379,6 +382,7 @@ export function openWalletCardScannerModal(
   launchCameraViewfinder({
     maxDim: 1280,
     walletSideLabel: options.sideLabel,
+    ...(options.cardLabel ? { walletCardLabel: options.cardLabel } : {}),
     onCapture: options.onCapture
   });
 }

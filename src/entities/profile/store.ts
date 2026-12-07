@@ -1,3 +1,11 @@
+import {
+  bindCertificationStoreHost,
+  BUILT_IN_RUN_TAXI_CARD_ID,
+  createDefaultCertificationCards,
+  normalizeCertificationCards,
+  sanitizeCertificationExpDate,
+  type CertificationCardRecord
+} from "@entities/profile/certifications";
 import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
@@ -10,26 +18,16 @@ import {
   toIcaoStation
 } from "@shared/lib/format";
 import { registerAuthTokenProviders } from "@shared/lib/http";
-import {
-  idbClear,
-  idbDelete,
-  idbGet,
-  idbGetAll,
-  idbPut,
-  idbPutMany
-} from "@shared/storage/idb";
-import {
-  deleteLocalBinary,
-  readLocalBlob,
-  writeLocalBinary
-} from "@shared/storage/opfs";
+import { idbClear, idbDelete, idbGet, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
+
+export * from "@entities/profile/certifications";
 
 export type ThemeMode = "dark" | "light" | "red";
 export type TempUnit = "F" | "C";
 export type WindUnit = "MPH" | "KT";
-export type WalletCardSide = "front" | "back";
 export type ProfileCardId =
   | "identity"
+  | "certifications"
   | "fleets"
   | "display"
   | "permissions"
@@ -38,6 +36,7 @@ export type ProfileCardId =
 
 const VALID_PROFILE_CARD_IDS = new Set<ProfileCardId>([
   "identity",
+  "certifications",
   "fleets",
   "display",
   "permissions",
@@ -59,6 +58,7 @@ export interface ProfilePreferences {
   readonly station: string;
   readonly myFleets: MyFleetsSelection;
   readonly carrierFilter: readonly string[];
+  readonly certifications: readonly CertificationCardRecord[];
   readonly runTaxiExp: string;
   readonly hasRunTaxiFront: boolean;
   readonly hasRunTaxiBack: boolean;
@@ -81,12 +81,6 @@ export interface CrewGraceState {
   readonly inGrace: boolean;
   readonly daysRemaining: number;
   readonly expiresAt: number | null;
-}
-
-export interface RunTaxiStatus {
-  readonly state: "none" | "valid" | "expiring" | "expired";
-  readonly daysRemaining: number;
-  readonly label: string;
 }
 
 export interface FavoriteLobbyRecord {
@@ -112,22 +106,15 @@ export interface WorkHistoryDateGroup {
   readonly entries: readonly WorkHistoryEntry[];
 }
 
-const RUN_TAXI_PATHS: Readonly<Record<WalletCardSide, string>> = {
-  front: "wngman/run-taxi/front.webp",
-  back: "wngman/run-taxi/back.webp"
-};
-
 const THEME_STORAGE_KEY = "wngman_theme_v2";
 
 export function sanitizeThemeMode(raw: unknown): ThemeMode {
-  if (raw === "light" || raw === "red" || raw === "dark") {
-    return raw;
-  }
-  return "dark";
+  return raw === "light" || raw === "red" || raw === "dark" ? raw : "dark";
 }
 
 function sanitizeUiScale(raw: unknown): number {
-  const num = typeof raw === "number" && Number.isFinite(raw) ? raw : LIMITS.UI_SCALE_DEFAULT;
+  const num =
+    typeof raw === "number" && Number.isFinite(raw) ? raw : LIMITS.UI_SCALE_DEFAULT;
   const snapped = Math.round(num / LIMITS.UI_SCALE_STEP) * LIMITS.UI_SCALE_STEP;
   return Math.min(LIMITS.UI_SCALE_MAX, Math.max(LIMITS.UI_SCALE_MIN, snapped));
 }
@@ -163,9 +150,7 @@ export function parseUnsignedCrewTokenClaims(tokenRaw: string): {
   const b64Url = body.slice(0, dotIdx);
   try {
     const padded =
-      b64Url.length % 4 === 0
-        ? b64Url
-        : b64Url + "=".repeat(4 - (b64Url.length % 4));
+      b64Url.length % 4 === 0 ? b64Url : b64Url + "=".repeat(4 - (b64Url.length % 4));
     const jsonText = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
     const parsed = JSON.parse(jsonText) as Record<string, unknown>;
     return {
@@ -187,12 +172,9 @@ function createDefaultProfile(): ProfilePreferences {
     lastName: "",
     firstInitial: "",
     station: "",
-    myFleets: {
-      commercialEnabled: true,
-      gaEnabled: false,
-      fleets: []
-    },
+    myFleets: { commercialEnabled: true, gaEnabled: false, fleets: [] },
     carrierFilter: [],
+    certifications: createDefaultCertificationCards(),
     runTaxiExp: "",
     hasRunTaxiFront: false,
     hasRunTaxiBack: false,
@@ -221,8 +203,21 @@ registerAuthTokenProviders({
   getDeviceId: () => cachedProfile.deviceId
 });
 
+bindCertificationStoreHost({
+  getCards: () => cachedProfile.certifications,
+  saveCards: async (cards) => {
+    await updateProfile({ certifications: cards });
+  }
+});
+
 export function getProfile(): ProfilePreferences {
   return cachedProfile;
+}
+
+export function getCertificationCards(
+  prof: ProfilePreferences = cachedProfile
+): readonly CertificationCardRecord[] {
+  return prof.certifications;
 }
 
 export function getCrewGraceState(
@@ -233,15 +228,19 @@ export function getCrewGraceState(
   if (!prof.crewToken.trim() || typeof exp !== "number" || exp <= nowMs) {
     return { inGrace: false, daysRemaining: 0, expiresAt: null };
   }
-  const days = Math.max(1, Math.ceil((exp - nowMs) / 86_400_000));
-  return { inGrace: true, daysRemaining: days, expiresAt: exp };
+  return {
+    inGrace: true,
+    daysRemaining: Math.max(1, Math.ceil((exp - nowMs) / 86_400_000)),
+    expiresAt: exp
+  };
 }
 
 export function isIdentityComplete(prof: ProfilePreferences = cachedProfile): boolean {
-  const hasLast = prof.lastName.trim().length > 0;
-  const hasInit = /^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase());
-  const hasSta = normalizeStation3(prof.station).length === 3;
-  return hasLast && hasInit && hasSta;
+  return (
+    prof.lastName.trim().length > 0 &&
+    /^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase()) &&
+    normalizeStation3(prof.station).length === 3
+  );
 }
 
 export function isProfileUnlocked(prof: ProfilePreferences = cachedProfile): boolean {
@@ -288,17 +287,18 @@ export function getHomeStationIcao(prof: ProfilePreferences = cachedProfile): st
   return toIcaoStation(prof.station);
 }
 
-export function applyProfileDomPreferences(prof: ProfilePreferences = cachedProfile): void {
+export function applyProfileDomPreferences(
+  prof: ProfilePreferences = cachedProfile
+): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const body = document.body;
-
   const clampedScale = Math.min(
     LIMITS.UI_SCALE_MAX,
     Math.max(LIMITS.UI_SCALE_MIN, prof.uiScale || LIMITS.UI_SCALE_DEFAULT)
   );
-
   const cleanTheme = sanitizeThemeMode(prof.theme);
+
   root.setAttribute("data-theme", cleanTheme);
   body?.setAttribute("data-theme", cleanTheme);
   root.style.setProperty("--ui-scale", (clampedScale / 100).toFixed(2));
@@ -307,11 +307,7 @@ export function applyProfileDomPreferences(prof: ProfilePreferences = cachedProf
   if (themeMeta) {
     themeMeta.setAttribute(
       "content",
-      cleanTheme === "light"
-        ? "#eef2f7"
-        : cleanTheme === "red"
-          ? "#000000"
-          : "#0b111a"
+      cleanTheme === "light" ? "#eef2f7" : cleanTheme === "red" ? "#000000" : "#0b111a"
     );
   }
   if (typeof localStorage !== "undefined") {
@@ -346,6 +342,12 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
     const inferredClaims = stored.crewToken
       ? parseUnsignedCrewTokenClaims(stored.crewToken)
       : null;
+    const certs = normalizeCertificationCards(stored.certifications, {
+      runTaxiExp: stored.runTaxiExp,
+      hasRunTaxiFront: stored.hasRunTaxiFront,
+      hasRunTaxiBack: stored.hasRunTaxiBack
+    });
+    const runTaxiCard = certs[0]!;
     const tempProf: ProfilePreferences = {
       ...fallbackProf,
       ...stored,
@@ -353,6 +355,10 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
       deviceId: stored.deviceId?.trim() || fallbackProf.deviceId,
       myFleets: mergedFleets,
       carrierFilter: sanitizeCarrierFilterCodes(stored.carrierFilter),
+      certifications: certs,
+      runTaxiExp: runTaxiCard.expDate,
+      hasRunTaxiFront: runTaxiCard.hasFront,
+      hasRunTaxiBack: runTaxiCard.hasBack,
       theme: sanitizeThemeMode(stored.theme),
       uiScale: sanitizeUiScale(stored.uiScale),
       crewGroupId:
@@ -380,10 +386,7 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
   }
 
   favoritesCache.clear();
-  for (const fav of favs) {
-    favoritesCache.set(fav.roomId, fav);
-  }
-
+  for (const fav of favs) favoritesCache.set(fav.roomId, fav);
   historyCache = hist;
   await pruneWorkHistory30Days();
 
@@ -421,18 +424,39 @@ export async function updateProfile(
     fleets: sortFleetCodes(rawFleets.fleets ?? [])
   };
   const idReady =
-    cleanLast.length > 0 &&
-    /^[A-Z]$/.test(cleanInit) &&
-    cleanSta.length === 3;
-  const flReady = nextFleets.fleets.length > 0;
+    cleanLast.length > 0 && /^[A-Z]$/.test(cleanInit) && cleanSta.length === 3;
   const cleanLockedCards = sanitizeLockedCards(
     patch.lockedCards ?? cachedProfile.lockedCards,
     idReady,
-    flReady
+    nextFleets.fleets.length > 0
   );
   const cleanCarriers = sanitizeCarrierFilterCodes(
     patch.carrierFilter !== undefined ? patch.carrierFilter : cachedProfile.carrierFilter
   );
+
+  const nextCerts: CertificationCardRecord[] =
+    patch.certifications !== undefined
+      ? normalizeCertificationCards(patch.certifications)
+      : cachedProfile.certifications.map((c) =>
+          c.id !== BUILT_IN_RUN_TAXI_CARD_ID
+            ? c
+            : {
+                ...c,
+                expDate:
+                  patch.runTaxiExp !== undefined
+                    ? sanitizeCertificationExpDate(patch.runTaxiExp)
+                    : c.expDate,
+                hasFront:
+                  patch.hasRunTaxiFront !== undefined
+                    ? Boolean(patch.hasRunTaxiFront)
+                    : c.hasFront,
+                hasBack:
+                  patch.hasRunTaxiBack !== undefined
+                    ? Boolean(patch.hasRunTaxiBack)
+                    : c.hasBack
+              }
+        );
+  const runTaxiCard = nextCerts[0]!;
 
   const nextToken =
     patch.crewToken !== undefined ? patch.crewToken : cachedProfile.crewToken;
@@ -456,6 +480,10 @@ export async function updateProfile(
     station: cleanSta,
     myFleets: nextFleets,
     carrierFilter: cleanCarriers,
+    certifications: nextCerts,
+    runTaxiExp: runTaxiCard.expDate,
+    hasRunTaxiFront: runTaxiCard.hasFront,
+    hasRunTaxiBack: runTaxiCard.hasBack,
     theme: cleanTheme,
     uiScale: cleanScale,
     lockedCards: cleanLockedCards,
@@ -470,49 +498,6 @@ export async function updateProfile(
     station: getHomeStation3(cachedProfile)
   });
   return cachedProfile;
-}
-
-export function computeRunTaxiStatus(
-  expDateIso: string,
-  nowMs = Date.now()
-): RunTaxiStatus {
-  const clean = expDateIso.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    return { state: "none", daysRemaining: 0, label: "" };
-  }
-  const expEndMs = Date.parse(`${clean}T23:59:59`);
-  if (!Number.isFinite(expEndMs)) {
-    return { state: "none", daysRemaining: 0, label: "" };
-  }
-  const days = Math.ceil((expEndMs - nowMs) / (24 * 60 * 60 * 1000));
-  if (days < 0) {
-    return { state: "expired", daysRemaining: days, label: `EXPIRED (${clean})` };
-  }
-  if (days <= LIMITS.RUN_TAXI_EXPIRING_DAYS) {
-    return { state: "expiring", daysRemaining: days, label: `EXPIRES IN ${days}D (${clean})` };
-  }
-  return { state: "valid", daysRemaining: days, label: `CURRENT • EXP ${clean}` };
-}
-
-export async function saveRunTaxiWalletImage(
-  side: WalletCardSide,
-  blob: Blob
-): Promise<void> {
-  await writeLocalBinary(RUN_TAXI_PATHS[side], blob);
-  await updateProfile(
-    side === "front" ? { hasRunTaxiFront: true } : { hasRunTaxiBack: true }
-  );
-}
-
-export async function readRunTaxiWalletImage(side: WalletCardSide): Promise<Blob | null> {
-  return readLocalBlob(RUN_TAXI_PATHS[side], "image/webp");
-}
-
-export async function deleteRunTaxiWalletImage(side: WalletCardSide): Promise<void> {
-  await deleteLocalBinary(RUN_TAXI_PATHS[side]);
-  await updateProfile(
-    side === "front" ? { hasRunTaxiFront: false } : { hasRunTaxiBack: false }
-  );
 }
 
 export function getStarredLobbiesForStation(stationIcao: string): FavoriteLobbyRecord[] {
@@ -537,10 +522,8 @@ export async function toggleFavoriteLobby(
   const nextStarred = !existing?.starred;
 
   if (nextStarred) {
-    const currentStarredCount = Array.from(favoritesCache.values()).filter(
-      (f) => f.starred
-    ).length;
-    if (currentStarredCount >= LIMITS.MAX_FAVORITE_LOBBIES) {
+    const count = Array.from(favoritesCache.values()).filter((f) => f.starred).length;
+    if (count >= LIMITS.MAX_FAVORITE_LOBBIES) {
       return {
         ok: false,
         starred: false,
@@ -619,11 +602,7 @@ export function getWorkHistoryGroupedByDate(): WorkHistoryDateGroup[] {
   return Array.from(groups.entries())
     .map(([dateKey, entries]) => {
       const sorted = [...entries].sort((a, b) => b.closedAt - a.closedAt);
-      return {
-        dateKey,
-        latestTs: sorted[0]?.closedAt ?? 0,
-        entries: sorted
-      };
+      return { dateKey, latestTs: sorted[0]?.closedAt ?? 0, entries: sorted };
     })
     .sort((a, b) => b.latestTs - a.latestTs);
 }
@@ -639,9 +618,7 @@ export async function importFavoritesAndHistorySnapshot(
 ): Promise<void> {
   const cappedFavs = favorites.slice(0, LIMITS.MAX_FAVORITE_LOBBIES * 3);
   favoritesCache.clear();
-  for (const fav of cappedFavs) {
-    favoritesCache.set(fav.roomId, fav);
-  }
+  for (const fav of cappedFavs) favoritesCache.set(fav.roomId, fav);
   await idbClear(IDB_STORES.LOBBY_FAVORITES);
   await idbPutMany(IDB_STORES.LOBBY_FAVORITES, cappedFavs);
 

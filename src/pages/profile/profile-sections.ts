@@ -1,10 +1,16 @@
 import {
-  computeRunTaxiStatus,
-  deleteRunTaxiWalletImage,
+  BUILT_IN_RUN_TAXI_CARD_ID,
+  computeCertificationStatus,
+  deleteCertificationWalletImage,
+  deleteCustomCertificationCard,
+  getCertificationCards,
   getProfile,
-  readRunTaxiWalletImage,
-  saveRunTaxiWalletImage,
+  MAX_CERTIFICATION_CARDS,
+  readCertificationWalletImage,
+  saveCertificationWalletImage,
+  updateCertificationCardMeta,
   updateProfile,
+  type CertificationCardRecord,
   type WalletCardSide
 } from "@entities/profile/store";
 import { openWalletCardScannerModal } from "@features/camera-media/camera-modal";
@@ -19,12 +25,10 @@ import {
   GA_OEM_GROUPS,
   type OemFleetGroup
 } from "@shared/config/fleets";
-import { createUiIcon } from "@shared/ui/icons";
-import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
+import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function createCameraSvgIcon(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
@@ -275,16 +279,43 @@ export function createMyFleetsCard(): {
   return { cardEl: shell.cardEl, refresh };
 }
 
-export function createRunTaxiSection(): {
-  readonly wrapEl: HTMLElement;
+export function createCertificationsCard(): {
+  readonly cardEl: HTMLElement;
   readonly refresh: () => void;
+  readonly syncLockState: () => void;
 } {
   let activeThumbUrls: string[] = [];
-  const wrapEl = document.createElement("div");
-  wrapEl.className = "field-group";
+  let additionalExpanded = false;
+  let renderSeq = 0;
 
-  const lbl = document.createElement("label");
-  setTwoDisplayHeading(lbl, "RUN / TAXI EXPIRATION", "WALLET CARD", " & ");
+  const shell = createCollapsibleProfileCard({
+    cardId: "certifications",
+    title: "CERTIFICATIONS"
+  });
+
+  const topBar = document.createElement("div");
+  topBar.className = "cert-wallet-top-bar";
+  topBar.dataset.singleRow = "true";
+
+  const countLabel = document.createElement("span");
+  countLabel.className = "cert-wallet-count tabular-nums";
+
+  const addCardBtn = document.createElement("button");
+  addCardBtn.type = "button";
+  addCardBtn.id = "btn-cert-add-card";
+  addCardBtn.className = "btn-secondary cert-add-card-btn";
+  addCardBtn.textContent = "+ ADD CARD";
+
+  topBar.append(countLabel, addCardBtn);
+
+  // Built-in default RUN / TAXI sub-card (always visible, non-deletable)
+  const runTaxiBox = document.createElement("div");
+  runTaxiBox.className = "cert-wallet-subcard is-built-in";
+  runTaxiBox.dataset.certId = BUILT_IN_RUN_TAXI_CARD_ID;
+
+  const rtLbl = document.createElement("label");
+  rtLbl.className = "cert-subcard-label";
+  rtLbl.textContent = "RUN / TAXI";
 
   const inputRow = document.createElement("div");
   inputRow.className = "run-taxi-input-row";
@@ -303,20 +334,63 @@ export function createRunTaxiSection(): {
   statusTextSpan.className = "run-taxi-status-text";
   inlineStatusEl.append(flagIcon, statusTextSpan);
 
-  const camBtn = document.createElement("button");
-  camBtn.type = "button";
-  camBtn.className = "btn-notepad-cam";
-  camBtn.title = "SCAN RUN / TAXI WALLET CARD";
-  camBtn.setAttribute("aria-label", "SCAN RUN / TAXI CARD");
-  camBtn.appendChild(createCameraSvgIcon());
+  const rtCamBtn = document.createElement("button");
+  rtCamBtn.type = "button";
+  rtCamBtn.className = "btn-notepad-cam";
+  rtCamBtn.title = "SCAN RUN / TAXI WALLET CARD";
+  rtCamBtn.setAttribute("aria-label", "SCAN RUN / TAXI CARD");
+  rtCamBtn.appendChild(createCameraSvgIcon());
 
-  inputRow.append(dateInput, inlineStatusEl, camBtn);
+  inputRow.append(dateInput, inlineStatusEl, rtCamBtn);
 
-  const thumbsRow = document.createElement("div");
-  thumbsRow.className = "wallet-thumbs-row";
-  thumbsRow.dataset.singleRow = "true";
+  const rtThumbsRow = document.createElement("div");
+  rtThumbsRow.className = "wallet-thumbs-row";
+  rtThumbsRow.dataset.singleRow = "true";
 
-  wrapEl.append(lbl, inputRow, thumbsRow);
+  runTaxiBox.append(rtLbl, inputRow, rtThumbsRow);
+
+  // Collapsible ADDITIONAL CARDS (N) ▾ toggle + list
+  const additionalToggleBtn = document.createElement("button");
+  additionalToggleBtn.type = "button";
+  additionalToggleBtn.id = "btn-cert-additional-toggle";
+  additionalToggleBtn.className = "oem-acc-head cert-additional-toggle-btn hidden";
+  const additionalToggleLeft = document.createElement("span");
+  const additionalToggleChev = document.createElement("span");
+  additionalToggleBtn.append(additionalToggleLeft, additionalToggleChev);
+
+  const additionalListEl = document.createElement("div");
+  additionalListEl.className = "cert-additional-list hidden";
+  additionalListEl.id = "cert-additional-list";
+
+  shell.bodyEl.append(topBar, runTaxiBox, additionalToggleBtn, additionalListEl);
+
+  const launchLazyCertModal = (existingCard?: CertificationCardRecord): void => {
+    void import("@pages/profile/certifications-modal")
+      .then(({ openCertificationCardModal }) => {
+        openCertificationCardModal({ existingCard });
+      })
+      .catch(() => {
+        recordDiagnosticError("LAZY", "CERT_MODAL_CHUNK_ERR");
+        showToast("CERTIFICATION EDITOR UNAVAILABLE", "error");
+      });
+  };
+
+  addCardBtn.addEventListener("click", () => {
+    const cards = getCertificationCards();
+    if (cards.length >= MAX_CERTIFICATION_CARDS) {
+      showToast(
+        `MAXIMUM ${MAX_CERTIFICATION_CARDS} CERTIFICATION CARDS REACHED`,
+        "info"
+      );
+      return;
+    }
+    launchLazyCertModal();
+  });
+
+  additionalToggleBtn.addEventListener("click", () => {
+    additionalExpanded = !additionalExpanded;
+    refresh();
+  });
 
   const switchToDatePickerMode = (): void => {
     if (dateInput.type !== "date") {
@@ -324,9 +398,7 @@ export function createRunTaxiSection(): {
       const cur = getProfile().runTaxiExp;
       if (cur) dateInput.value = cur;
     }
-    const withPicker = dateInput as HTMLInputElement & {
-      showPicker?: () => void;
-    };
+    const withPicker = dateInput as HTMLInputElement & { showPicker?: () => void };
     if (typeof withPicker.showPicker === "function") {
       try {
         withPicker.showPicker();
@@ -343,86 +415,233 @@ export function createRunTaxiSection(): {
       if (cur) dateInput.value = cur;
     }
   });
-
   dateInput.addEventListener("focus", switchToDatePickerMode);
-
   dateInput.addEventListener("blur", () => {
     if (!dateInput.value.trim()) {
       dateInput.type = "text";
       dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
     }
   });
-
   dateInput.addEventListener("change", () => {
-    void updateProfile({ runTaxiExp: dateInput.value });
+    void updateCertificationCardMeta(BUILT_IN_RUN_TAXI_CARD_ID, {
+      expDate: dateInput.value
+    });
   });
 
-  camBtn.addEventListener("click", () => {
-    const prof = getProfile();
-    const targetSide: WalletCardSide = !prof.hasRunTaxiFront ? "front" : "back";
+  const openScannerForCard = (card: CertificationCardRecord): void => {
+    const targetSide: WalletCardSide = !card.hasFront ? "front" : "back";
     const sideLabel = targetSide === "front" ? "FRONT" : "BACK";
     openWalletCardScannerModal({
       sideLabel,
+      cardLabel: card.label,
       onCapture: async (captured) => {
-        await saveRunTaxiWalletImage(targetSide, captured.blob);
-        showToast(`SAVED RUN / TAXI ${sideLabel} ON THIS DEVICE`, "success");
+        await saveCertificationWalletImage(card.id, targetSide, captured.blob);
+        showToast(`SAVED ${card.label} ${sideLabel} ON THIS DEVICE`, "success");
       }
     });
+  };
+
+  rtCamBtn.addEventListener("click", () => {
+    const rtCard = getCertificationCards()[0];
+    if (rtCard) openScannerForCard(rtCard);
   });
 
   const revokeThumbUrls = (): void => {
     for (const u of activeThumbUrls) {
-      URL.revokeObjectURL(u);
+      try {
+        URL.revokeObjectURL(u);
+      } catch {
+        // Ignore already-revoked URL
+      }
     }
     activeThumbUrls = [];
   };
 
-  const appendSideThumb = (side: WalletCardSide, labelText: string): void => {
-    const card = document.createElement("div");
-    card.className = "wallet-thumb-card";
+  const appendSideThumb = (
+    hostRow: HTMLElement,
+    card: CertificationCardRecord,
+    side: WalletCardSide,
+    labelText: string,
+    seq: number
+  ): void => {
+    const thumbCard = document.createElement("div");
+    thumbCard.className = "wallet-thumb-card";
 
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "wallet-thumb-btn";
-    btn.setAttribute("aria-label", `VIEW RUN / TAXI ${labelText}`);
+    btn.setAttribute("aria-label", `VIEW ${card.label} ${labelText}`);
 
     const img = document.createElement("img");
-    img.alt = `RUN / TAXI ${labelText}`;
+    img.alt = `${card.label} ${labelText}`;
     btn.appendChild(img);
 
     const sideLbl = document.createElement("div");
     sideLbl.className = "wallet-thumb-label";
     sideLbl.textContent = labelText;
 
+    const slug = card.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     btn.addEventListener("click", () => {
       openPhotoViewerModal({
-        title: `RUN / TAXI CARD — ${labelText}`,
-        fileBaseName: `run-taxi-${side}`,
-        confirmDeleteMessage: `DELETE RUN / TAXI ${labelText} CARD IMAGE?`,
-        loadBlob: () => readRunTaxiWalletImage(side),
+        title: `${card.label} CARD — ${labelText}`,
+        fileBaseName: `${slug || "cert"}-${side}`,
+        confirmDeleteMessage: `DELETE ${card.label} ${labelText} CARD IMAGE?`,
+        loadBlob: () => readCertificationWalletImage(card.id, side),
         onDelete: async () => {
-          await deleteRunTaxiWalletImage(side);
+          await deleteCertificationWalletImage(card.id, side);
         }
       });
     });
 
-    card.append(btn, sideLbl);
-    thumbsRow.appendChild(card);
+    thumbCard.append(btn, sideLbl);
+    hostRow.appendChild(thumbCard);
 
-    void readRunTaxiWalletImage(side).then((blob) => {
-      if (!blob || !img.isConnected) return;
+    void readCertificationWalletImage(card.id, side).then((blob) => {
+      if (seq !== renderSeq || !blob || !img.isConnected) return;
       const objUrl = URL.createObjectURL(blob);
       activeThumbUrls.push(objUrl);
       img.src = objUrl;
     });
   };
 
+  const applyExpiryStatusBadge = (
+    badgeEl: HTMLElement,
+    textSpan: HTMLElement,
+    cardLabel: string,
+    expDate: string
+  ): void => {
+    const st = computeCertificationStatus(expDate);
+    if (st.state === "none") {
+      badgeEl.className = "run-taxi-inline-status hidden";
+      textSpan.textContent = "";
+      badgeEl.removeAttribute("aria-label");
+      badgeEl.removeAttribute("title");
+      return;
+    }
+    const statusWord =
+      st.state === "valid"
+        ? "CURRENT"
+        : st.state === "expiring"
+          ? "EXPIRING"
+          : "EXPIRED";
+    const accessibleLabel = `${cardLabel} STATUS: ${statusWord}`;
+    badgeEl.className = `run-taxi-inline-status ${st.state}`;
+    textSpan.textContent = statusWord;
+    badgeEl.setAttribute("aria-label", accessibleLabel);
+    badgeEl.title = `${accessibleLabel} (${expDate})`;
+  };
+
+  const renderCustomCard = (
+    card: CertificationCardRecord,
+    seq: number
+  ): HTMLElement => {
+    const sub = document.createElement("div");
+    sub.className = "cert-wallet-subcard";
+    sub.dataset.certId = card.id;
+
+    const head = document.createElement("div");
+    head.className = "cert-subcard-head";
+    head.dataset.singleRow = "true";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "cert-subcard-title-wrap";
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "cert-subcard-title";
+    titleSpan.textContent = card.label;
+
+    const statusBadge = document.createElement("span");
+    statusBadge.className = "run-taxi-inline-status hidden";
+    statusBadge.setAttribute("role", "status");
+    const statusFlag = createUiIcon("flag", { filled: true });
+    const statusWord = document.createElement("span");
+    statusWord.className = "run-taxi-status-text";
+    statusBadge.append(statusFlag, statusWord);
+    applyExpiryStatusBadge(statusBadge, statusWord, card.label, card.expDate);
+
+    titleWrap.append(titleSpan, statusBadge);
+
+    const actions = document.createElement("div");
+    actions.className = "cert-subcard-actions";
+
+    if (!(card.hasFront && card.hasBack)) {
+      const camBtn = document.createElement("button");
+      camBtn.type = "button";
+      camBtn.className = "btn-notepad-cam";
+      camBtn.title = `SCAN ${card.label} CARD`;
+      camBtn.setAttribute("aria-label", `SCAN ${card.label} CARD`);
+      camBtn.appendChild(createCameraSvgIcon());
+      camBtn.addEventListener("click", () => openScannerForCard(card));
+      actions.appendChild(camBtn);
+    }
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn-secondary btn-icon-sq cert-edit-btn";
+    setButtonIcon(editBtn, "pen", `EDIT ${card.label} CARD`);
+    editBtn.addEventListener("click", () => launchLazyCertModal(card));
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "loto-del-x cert-del-btn";
+    delBtn.textContent = "✕";
+    delBtn.title = `DELETE ${card.label} CARD`;
+    delBtn.setAttribute("aria-label", `DELETE ${card.label} CARD`);
+    delBtn.addEventListener("click", () => {
+      void (async () => {
+        const ok = await openConfirmModal({
+          message: `DELETE ${card.label} CARD AND ANY SAVED BADGE PHOTOS ON THIS DEVICE?`,
+          confirmLabel: "DELETE",
+          cancelLabel: "CANCEL",
+          tone: "danger"
+        });
+        if (!ok) return;
+        const res = await deleteCustomCertificationCard(card.id);
+        if (res.ok) {
+          showToast(`${card.label} CARD DELETED`, "info");
+        }
+      })();
+    });
+
+    actions.append(editBtn, delBtn);
+    head.append(titleWrap, actions);
+    sub.appendChild(head);
+
+    if (card.expDate) {
+      const expMeta = document.createElement("div");
+      expMeta.className = "cert-subcard-exp tabular-nums";
+      expMeta.textContent = `EXP ${card.expDate}`;
+      sub.appendChild(expMeta);
+    }
+
+    const thumbs = document.createElement("div");
+    thumbs.className = "wallet-thumbs-row";
+    thumbs.dataset.singleRow = "true";
+    if (card.hasFront) appendSideThumb(thumbs, card, "front", "FRONT", seq);
+    if (card.hasBack) appendSideThumb(thumbs, card, "back", "BACK", seq);
+    sub.appendChild(thumbs);
+
+    return sub;
+  };
+
   const refresh = (): void => {
-    const prof = getProfile();
+    renderSeq += 1;
+    const seq = renderSeq;
+    shell.syncState(false);
+
+    const cards = getCertificationCards();
+    const rtCard = cards[0]!;
+    const extraCards = cards.slice(1);
+    const atCap = cards.length >= MAX_CERTIFICATION_CARDS;
+
+    countLabel.textContent = `${cards.length} / ${MAX_CERTIFICATION_CARDS} CARDS`;
+    addCardBtn.disabled = atCap;
+    addCardBtn.textContent = atCap ? "MAX 8 CARDS" : "+ ADD CARD";
+
     if (document.activeElement !== dateInput) {
-      if (prof.runTaxiExp) {
+      if (rtCard.expDate) {
         dateInput.type = "date";
-        dateInput.value = prof.runTaxiExp;
+        dateInput.value = rtCard.expDate;
       } else {
         dateInput.type = "text";
         dateInput.value = "";
@@ -430,36 +649,44 @@ export function createRunTaxiSection(): {
       }
     }
 
-    camBtn.classList.toggle(
-      "hidden",
-      prof.hasRunTaxiFront && prof.hasRunTaxiBack
+    rtCamBtn.classList.toggle("hidden", rtCard.hasFront && rtCard.hasBack);
+    applyExpiryStatusBadge(
+      inlineStatusEl,
+      statusTextSpan,
+      "RUN / TAXI",
+      rtCard.expDate
     );
 
-    const st = computeRunTaxiStatus(prof.runTaxiExp);
-    if (st.state === "none") {
-      inlineStatusEl.className = "run-taxi-inline-status hidden";
-      statusTextSpan.textContent = "";
-      inlineStatusEl.removeAttribute("aria-label");
-      inlineStatusEl.removeAttribute("title");
-    } else {
-      const statusWord =
-        st.state === "valid"
-          ? "CURRENT"
-          : st.state === "expiring"
-            ? "EXPIRING"
-            : "EXPIRED";
-      const accessibleLabel = `RUN / TAXI STATUS: ${statusWord}`;
-      inlineStatusEl.className = `run-taxi-inline-status ${st.state}`;
-      statusTextSpan.textContent = statusWord;
-      inlineStatusEl.setAttribute("aria-label", accessibleLabel);
-      inlineStatusEl.title = `${accessibleLabel} (${prof.runTaxiExp})`;
+    revokeThumbUrls();
+    rtThumbsRow.innerHTML = "";
+    if (rtCard.hasFront) appendSideThumb(rtThumbsRow, rtCard, "front", "FRONT", seq);
+    if (rtCard.hasBack) appendSideThumb(rtThumbsRow, rtCard, "back", "BACK", seq);
+
+    if (extraCards.length === 0) {
+      additionalExpanded = false;
+      additionalToggleBtn.classList.add("hidden");
+      additionalListEl.classList.add("hidden");
+      additionalListEl.innerHTML = "";
+      return;
     }
 
-    revokeThumbUrls();
-    thumbsRow.innerHTML = "";
-    if (prof.hasRunTaxiFront) appendSideThumb("front", "FRONT");
-    if (prof.hasRunTaxiBack) appendSideThumb("back", "BACK");
+    additionalToggleBtn.classList.remove("hidden");
+    additionalToggleBtn.setAttribute("aria-expanded", String(additionalExpanded));
+    additionalToggleLeft.textContent = `ADDITIONAL CARDS (${extraCards.length})`;
+    additionalToggleChev.textContent = additionalExpanded ? "▴" : "▾";
+
+    additionalListEl.classList.toggle("hidden", !additionalExpanded);
+    additionalListEl.innerHTML = "";
+    if (additionalExpanded) {
+      for (const extra of extraCards) {
+        additionalListEl.appendChild(renderCustomCard(extra, seq));
+      }
+    }
   };
 
-  return { wrapEl, refresh };
+  return {
+    cardEl: shell.cardEl,
+    refresh,
+    syncLockState: () => shell.syncState(false)
+  };
 }

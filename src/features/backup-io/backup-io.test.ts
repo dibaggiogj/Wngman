@@ -21,7 +21,16 @@ import {
   resetAllLotoConfigToDefault,
   setCbDisplayFormat
 } from "@entities/loto-config/store";
-import { initProfileStore } from "@entities/profile/store";
+import {
+  addCustomCertificationCard,
+  BUILT_IN_RUN_TAXI_CARD_ID,
+  getCertificationCards,
+  getProfile,
+  initProfileStore,
+  saveCertificationWalletImage,
+  updateCertificationCardMeta,
+  updateProfile
+} from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import {
   getToolLayout,
@@ -286,5 +295,70 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       bagIds: ["units"],
       hiddenIds: ["density-alt"]
     });
+  });
+
+  it("Q13.2 & Q13.3: round-trips RED theme and CERTIFICATIONS labels/dates via Workspace .json with zero badge photos serialized", async () => {
+    await updateProfile({ theme: "red" });
+    await updateCertificationCardMeta(BUILT_IN_RUN_TAXI_CARD_ID, {
+      expDate: "2027-09-30"
+    });
+    const etops = await addCustomCertificationCard({
+      label: "ETOPS",
+      expDate: "2027-05-15"
+    });
+    const ap = await addCustomCertificationCard({
+      label: "A&P LICENSE",
+      expDate: ""
+    });
+    await saveCertificationWalletImage(
+      BUILT_IN_RUN_TAXI_CARD_ID,
+      "front",
+      new Blob([new Uint8Array([9, 9, 9])], { type: "image/webp" })
+    );
+
+    const exported = buildWorkspaceBackupPayload();
+    const rawJson = JSON.stringify(exported);
+    expect(exported.profile.theme).toBe("red");
+    expect(rawJson).not.toContain("hasFront");
+    expect(rawJson).not.toContain("hasBack");
+
+    await deleteLocalPrefix("wngman");
+    await idbClear(IDB_STORES.PROFILE_PREFS);
+    await initProfileStore();
+    expect(getProfile().theme).toBe("dark");
+    expect(getCertificationCards()).toHaveLength(1);
+
+    await importWorkspaceJsonBackup({
+      size: rawJson.length,
+      text: async () => rawJson
+    } as unknown as File);
+
+    expect(getProfile().theme).toBe("red");
+    expect(getCertificationCards()).toEqual([
+      {
+        id: BUILT_IN_RUN_TAXI_CARD_ID,
+        label: "RUN / TAXI",
+        expDate: "2027-09-30",
+        isBuiltIn: true,
+        hasFront: false,
+        hasBack: false
+      },
+      {
+        id: etops.card!.id,
+        label: "ETOPS",
+        expDate: "2027-05-15",
+        isBuiltIn: false,
+        hasFront: false,
+        hasBack: false
+      },
+      {
+        id: ap.card!.id,
+        label: "A&P LICENSE",
+        expDate: "",
+        isBuiltIn: false,
+        hasFront: false,
+        hasBack: false
+      }
+    ]);
   });
 });

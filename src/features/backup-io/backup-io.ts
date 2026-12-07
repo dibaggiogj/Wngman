@@ -34,8 +34,11 @@ import {
 import {
   exportFavoritesAndHistorySnapshot,
   getProfile,
+  importCertificationsFromBackup,
   importFavoritesAndHistorySnapshot,
+  toPortableCertificationCards,
   updateProfile,
+  type CertificationCardPortable,
   type FavoriteLobbyRecord,
   type ProfilePreferences,
   type WorkHistoryEntry
@@ -91,7 +94,9 @@ interface WorkspaceBackupJson {
       | "windUnit"
       | "lockedCards"
     >
-  >;
+  > & {
+    readonly certifications?: readonly CertificationCardPortable[];
+  };
   readonly knownTails: readonly KnownTailRecord[];
   readonly openAircraft: readonly AircraftSyncedSnapshot[];
   readonly homeNotes: readonly ChecklistNoteItem[];
@@ -331,6 +336,7 @@ export function buildWorkspaceBackupPayload(): WorkspaceBackupJson {
       myFleets: prof.myFleets,
       carrierFilter: prof.carrierFilter,
       runTaxiExp: prof.runTaxiExp,
+      certifications: toPortableCertificationCards(prof.certifications),
       theme: prof.theme,
       railIconsOnly: prof.railIconsOnly,
       uiScale: prof.uiScale,
@@ -381,7 +387,11 @@ export async function importWorkspaceJsonBackup(file: File): Promise<void> {
   }
 
   if (parsed.profile && typeof parsed.profile === "object") {
-    await updateProfile(parsed.profile);
+    const { certifications: incomingCerts, ...restProfile } = parsed.profile;
+    await updateProfile(restProfile);
+    if (incomingCerts !== undefined || restProfile.runTaxiExp !== undefined) {
+      await importCertificationsFromBackup(incomingCerts, restProfile.runTaxiExp);
+    }
   }
   if (Array.isArray(parsed.knownTails)) {
     await importKnownTailsSnapshot(parsed.knownTails, true);

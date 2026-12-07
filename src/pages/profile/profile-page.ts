@@ -26,8 +26,8 @@ import {
   createWorkHistoryCard
 } from "@pages/profile/profile-device-history";
 import {
-  createMyFleetsCard,
-  createRunTaxiSection
+  createCertificationsCard,
+  createMyFleetsCard
 } from "@pages/profile/profile-sections";
 import {
   APP_BUILD_DATE,
@@ -133,8 +133,10 @@ export function mountProfilePage(container: HTMLElement): void {
   }
   staGroup.append(staLbl, staInput, datalist);
 
-  const runTaxiSection = createRunTaxiSection();
-  idShell.bodyEl.append(nameRow, staGroup, runTaxiSection.wrapEl);
+  idShell.bodyEl.append(nameRow, staGroup);
+
+  // 2b. Expandable CERTIFICATIONS Wallet Card (Default RUN / TAXI + up to 7 additional cards)
+  const certificationsSection = createCertificationsCard();
 
   // 3. MY FLEETS Card (Collapsible + Red Border When Empty)
   const myFleetsSection = createMyFleetsCard();
@@ -418,6 +420,7 @@ export function mountProfilePage(container: HTMLElement): void {
   container.append(
     gateBanner,
     idShell.cardEl,
+    certificationsSection.cardEl,
     myFleetsSection.cardEl,
     displayShell.cardEl,
     permsSection.cardEl,
@@ -458,6 +461,7 @@ export function mountProfilePage(container: HTMLElement): void {
     staInput.classList.toggle("input-req-missing", staMissing);
 
     idShell.syncState(lastMissing || initMissing || staMissing);
+    certificationsSection.syncLockState();
     displayShell.syncState(false);
     permsSection.syncLockState();
     dataShell.syncState(false);
@@ -519,7 +523,7 @@ export function mountProfilePage(container: HTMLElement): void {
 
     openAdminBtn.classList.toggle("hidden", !isAdminSessionUnlocked());
 
-    runTaxiSection.refresh();
+    certificationsSection.refresh();
     myFleetsSection.refresh();
   };
 
