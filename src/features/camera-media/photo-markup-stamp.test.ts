@@ -19,7 +19,11 @@ import {
 } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
-import { initProfileStore } from "@entities/profile/store";
+import {
+  initProfileStore,
+  isPhotoStampEnabled,
+  setPhotoStampEnabled
+} from "@entities/profile/store";
 import {
   appendMarkupStroke,
   clampNormalizedPoint,
@@ -28,6 +32,10 @@ import {
   undoLastMarkupStroke,
   type MarkupStroke
 } from "@features/camera-media/photo-markup";
+import {
+  formatPhotoUtcWatermark,
+  renderWatermarkedPhotoCopy
+} from "@features/camera-media/photo-stamp";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
 import { readLocalBinary, resetOpfsClientForTests } from "@shared/storage/opfs";
@@ -248,5 +256,121 @@ describe("Q13.1 — In-App Photo Markup engine, canvas flattening & OPFS update"
     expect(getAircraftById(acId)?.photos).toHaveLength(1);
     const acRead = await readAircraftPhotoBlob(acId, acPhoto!.id);
     expect(await readBlobBytes(acRead!)).toEqual(Array.from(markedBytes));
+    // capturedAt must be preserved untouched across Q13.1 markup saves
+    expect(getAircraftById(acId)?.photos[0]?.capturedAt).toBe(
+      acPhoto!.capturedAt
+    );
+  });
+
+  it("Q13.4: formats A/C & HOME UTC watermarks without dangling separators, handles 00:00Z rollover & legacy fallback, and composites non-destructively", async () => {
+    const captureUtc = Date.UTC(2026, 11, 7, 4, 15, 39); // 2026-12-07 04:15Z
+    const midnightUtc = Date.UTC(2027, 0, 1, 0, 0, 0); // 2027-01-01 00:00Z
+
+    // 1. Aircraft photo -> "[TAIL] • [ICAO] • YYYY-MM-DD HH:MMZ"
+    expect(
+      formatPhotoUtcWatermark({
+        tail: "n8712wn",
+        stationRaw: "dal",
+        capturedAtMs: captureUtc
+      })
+    ).toBe("N8712WN • KDAL • 2026-12-07 04:15Z");
+
+    // 2. HOME NOTEPAD / SHIFT BOARD photo (no tail) -> "[ICAO] • YYYY-MM-DD HH:MMZ"
+    expect(
+      formatPhotoUtcWatermark({
+        stationRaw: "ANC",
+        capturedAtMs: midnightUtc
+      })
+    ).toBe("PANC • 2027-01-01 00:00Z");
+
+    // 3. Legacy pre-Q13.4 photo missing capturedAtMs -> falls back cleanly to createdAtMs
+    expect(
+      formatPhotoUtcWatermark({
+        tail: "N963WN",
+        stationRaw: "PHNL",
+        createdAtMs: captureUtc
+      })
+    ).toBe("N963WN • PHNL • 2026-12-07 04:15Z");
+
+    // 4. Empty tail & empty/unset station -> zero dangling " • " separator
+    expect(
+      formatPhotoUtcWatermark({
+        tail: "   ",
+        stationRaw: "---",
+        capturedAtMs: captureUtc
+      })
+    ).toBe("2026-12-07 04:15Z");
+
+    // 5. STAMP toggle preference persists in profile_prefs and resets on IDB clear
+    expect(isPhotoStampEnabled()).toBe(false);
+    await setPhotoStampEnabled(true);
+    await initProfileStore();
+    expect(isPhotoStampEnabled()).toBe(true);
+    await idbClear(IDB_STORES.PROFILE_PREFS);
+    await initProfileStore();
+    expect(isPhotoStampEnabled()).toBe(false);
+
+    // 6. Non-destructive watermark export composites onto an exported copy without mutating OPFS
+    const origBytes = new Uint8Array([10, 20, 30, 40]);
+    const stampedBytes = new Uint8Array([91, 92, 93, 94, 95, 96]);
+    const homePhoto = await addHomePhoto(
+      new Blob([origBytes], { type: "image/webp" }),
+      1000,
+      750
+    );
+    expect(typeof homePhoto.capturedAt).toBe("number");
+
+    const drawnTexts: string[] = [];
+    const mockCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      drawImage: vi.fn(),
+      measureText: vi.fn((t: string) => ({ width: t.length * 10 })),
+      fillText: vi.fn((t: string) => {
+        drawnTexts.push(t);
+      }),
+      font: "",
+      textBaseline: "middle",
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1
+    } as unknown as CanvasRenderingContext2D;
+
+    const closeBmp = vi.fn();
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 1000, height: 750, close: closeBmp }))
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      mockCtx as unknown as RenderingContext
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (
+      cb: BlobCallback
+    ) {
+      cb(new Blob([stampedBytes], { type: "image/webp" }));
+    });
+
+    const storedBefore = await readHomePhotoBlob(homePhoto.id);
+    const exportedCopy = await renderWatermarkedPhotoCopy(storedBefore!, {
+      stationRaw: "DAL",
+      capturedAtMs: captureUtc
+    });
+
+    expect(drawnTexts).toEqual(["KDAL • 2026-12-07 04:15Z"]);
+    expect(await readBlobBytes(exportedCopy)).toEqual(Array.from(stampedBytes));
+    expect(closeBmp).toHaveBeenCalledTimes(1);
+
+    // Stored OPFS original remains 100% un-watermarked!
+    const storedAfter = await readHomePhotoBlob(homePhoto.id);
+    expect(await readBlobBytes(storedAfter!)).toEqual(Array.from(origBytes));
+
+    vi.unstubAllGlobals();
   });
 });

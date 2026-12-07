@@ -18,6 +18,7 @@ import {
 import {
   getActorStamp,
   getHomeStation3,
+  getHomeStationIcao,
   getProfile
 } from "@entities/profile/store";
 import { createShiftBoardWidget } from "@pages/home/shift-board-widget";
@@ -123,6 +124,11 @@ export function mountHomePage(container: HTMLElement): void {
         updated.mimeType
       );
     },
+    getPhotoStampContext: (photo) => ({
+      stationRaw: getHomeStationIcao() || getHomeStation3(),
+      capturedAtMs: photo.capturedAt,
+      createdAtMs: photo.createdAt
+    }),
     onDeletePhoto: async (photoId) => {
       await deleteHomePhoto(photoId);
     },

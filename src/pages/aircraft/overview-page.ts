@@ -22,7 +22,11 @@ import {
   updateAircraftFields,
   updateAircraftPhotoBlob
 } from "@entities/aircraft/store";
-import { getHomeStation3, getProfile } from "@entities/profile/store";
+import {
+  getHomeStation3,
+  getHomeStationIcao,
+  getProfile
+} from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import { createAircraftOverviewToolbar } from "@pages/aircraft/overview-toolbar";
@@ -347,6 +351,16 @@ export function mountOverviewPage(container: HTMLElement): void {
           updated.mimeType
         );
       }
+    },
+    getPhotoStampContext: (photo) => {
+      const ac = getActiveAircraft();
+      return {
+        tail: ac?.tail,
+        stationRaw:
+          ac?.arrivalStation || ac?.stationIcao || getHomeStationIcao(),
+        capturedAtMs: photo.capturedAt,
+        createdAtMs: photo.createdAt
+      };
     },
     onDeletePhoto: async (photoId) => {
       const ac = getActiveAircraft();

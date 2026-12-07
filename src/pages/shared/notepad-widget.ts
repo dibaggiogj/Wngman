@@ -9,6 +9,7 @@ import {
 import {
   clearPhotoThumbnailUrls,
   renderPhotoThumbnailStrip,
+  type PhotoStampContext,
   type UpdatedPhotoPayload
 } from "@features/camera-media/photo-viewer";
 import {
@@ -33,6 +34,7 @@ export interface NotepadWidgetConfig {
     photoId: string,
     updated: UpdatedPhotoPayload
   ) => Promise<void>;
+  readonly getPhotoStampContext?: (photo: LocalPhotoMeta) => PhotoStampContext;
   readonly onDeletePhoto: (photoId: string) => Promise<void>;
   readonly onClearAll: () => Promise<void>;
 }
@@ -268,6 +270,9 @@ export function createNotepadPhotosWidget(
       loadBlob: config.onLoadPhotoBlob,
       ...(config.onUpdatePhotoBlob
         ? { onUpdatePhoto: config.onUpdatePhotoBlob }
+        : {}),
+      ...(config.getPhotoStampContext
+        ? { getStampContext: config.getPhotoStampContext }
         : {}),
       onDeletePhoto: config.onDeletePhoto
     });

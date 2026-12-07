@@ -9,11 +9,19 @@ export interface UpdatedPhotoPayload {
   readonly mimeType: string;
 }
 
+export interface PhotoStampContext {
+  readonly tail?: string;
+  readonly stationRaw?: string;
+  readonly capturedAtMs?: number;
+  readonly createdAtMs?: number;
+}
+
 export interface PhotoViewerOptions {
   readonly title?: string;
   readonly fileBaseName?: string;
   readonly loadBlob: () => Promise<Blob | null>;
   readonly onUpdateBlob?: (updated: UpdatedPhotoPayload) => Promise<void> | void;
+  readonly stampContext?: PhotoStampContext;
   readonly onDelete?: () => Promise<void> | void;
   readonly confirmDeleteMessage?: string;
 }
@@ -26,6 +34,7 @@ export interface ThumbnailStripOptions {
     photoId: string,
     updated: UpdatedPhotoPayload
   ) => Promise<void> | void;
+  readonly getStampContext?: (photo: LocalPhotoMeta) => PhotoStampContext;
   readonly onDeletePhoto: (photoId: string) => Promise<void> | void;
   readonly titlePrefix?: string;
 }
@@ -95,6 +104,9 @@ export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void 
               onUpdateBlob: (updated) =>
                 options.onUpdatePhoto?.(photo.id, updated)
             }
+          : {}),
+        ...(options.getStampContext
+          ? { stampContext: options.getStampContext(photo) }
           : {}),
         onDelete: () => options.onDeletePhoto(photo.id)
       });

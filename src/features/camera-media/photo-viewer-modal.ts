@@ -1,3 +1,7 @@
+import {
+  isPhotoStampEnabled,
+  setPhotoStampEnabled
+} from "@entities/profile/store";
 import type { PhotoViewerOptions } from "@features/camera-media/photo-viewer";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { detectDevicePlatform } from "@shared/lib/format";
@@ -183,12 +187,15 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         }
 
         let currentBlob: Blob = loadedBlob;
+        let stampOn = Boolean(options.stampContext) && isPhotoStampEnabled();
+        let exporting = false;
         activeUrl = URL.createObjectURL(currentBlob);
+
         const base = (options.fileBaseName ?? "wngman-photo")
           .toLowerCase()
           .replace(/[^a-z0-9_-]+/g, "-");
-        const getFileName = (): string =>
-          `${base}.${extensionForMime(currentBlob.type)}`;
+        const getFileName = (blobForExt: Blob = currentBlob): string =>
+          `${base}.${extensionForMime(blobForExt.type)}`;
 
         let zoomPct = 100;
         const stage = document.createElement("div");
@@ -202,7 +209,29 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         img.src = activeUrl;
         img.alt = options.title ?? "LOCAL PHOTO";
         frame.appendChild(img);
+
+        const stampPreviewEl = document.createElement("div");
+        stampPreviewEl.className = "photo-viewer-stamp-preview tabular-nums hidden";
+        stampPreviewEl.id = "photo-viewer-stamp-preview";
+        frame.appendChild(stampPreviewEl);
         stage.appendChild(frame);
+
+        const syncStampPreview = (): void => {
+          const ctx = options.stampContext;
+          if (!ctx || !stampOn || Boolean(destroyMarkup)) {
+            stampPreviewEl.classList.add("hidden");
+            return;
+          }
+          void import("./photo-stamp")
+            .then(({ formatPhotoUtcWatermark }) => {
+              if (!frame.isConnected || !stampOn || Boolean(destroyMarkup)) return;
+              stampPreviewEl.textContent = formatPhotoUtcWatermark(ctx);
+              stampPreviewEl.classList.remove("hidden");
+            })
+            .catch(() => {
+              recordDiagnosticError("LAZY", "PHOTO_STAMP_CHUNK_ERR");
+            });
+        };
 
         const modalZoomClass = getZoomBtnClasses("btn-secondary");
 
@@ -263,6 +292,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
               .then(({ mountPhotoMarkupEditor }) => {
                 if (!bodyEl.isConnected || destroyMarkup) return;
                 actions.classList.add("hidden");
+                stampPreviewEl.classList.add("hidden");
                 markupHost.classList.remove("hidden");
 
                 const exitMarkupMode = (): void => {
@@ -270,6 +300,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
                   destroyMarkup = null;
                   markupHost.classList.add("hidden");
                   actions.classList.remove("hidden");
+                  syncStampPreview();
                 };
 
                 const editor = mountPhotoMarkupEditor({
@@ -299,13 +330,52 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           actions.appendChild(markupBtn);
         }
 
+        if (options.stampContext) {
+          const stampBtn = document.createElement("button");
+          stampBtn.type = "button";
+          stampBtn.id = "btn-photo-viewer-stamp";
+          stampBtn.className = stampOn
+            ? "btn-secondary photo-stamp-toggle-btn active"
+            : "btn-secondary photo-stamp-toggle-btn";
+          stampBtn.textContent = "STAMP";
+          stampBtn.title = "TOGGLE TAIL / UTC EXPORT WATERMARK";
+          stampBtn.setAttribute("aria-label", "TOGGLE EXPORT WATERMARK STAMP");
+          stampBtn.setAttribute("aria-pressed", String(stampOn));
+          stampBtn.addEventListener("click", () => {
+            stampOn = !stampOn;
+            stampBtn.classList.toggle("active", stampOn);
+            stampBtn.setAttribute("aria-pressed", String(stampOn));
+            void setPhotoStampEnabled(stampOn);
+            syncStampPreview();
+          });
+          actions.appendChild(stampBtn);
+        }
+
+        const resolveExportBlob = async (): Promise<Blob> => {
+          if (!options.stampContext || !stampOn) return currentBlob;
+          const { renderWatermarkedPhotoCopy } = await import("./photo-stamp");
+          return renderWatermarkedPhotoCopy(currentBlob, options.stampContext);
+        };
+
         const saveBtn = document.createElement("button");
         saveBtn.type = "button";
         saveBtn.className = "btn-secondary btn-icon-sq";
         setButtonIcon(saveBtn, "save", "SAVE PHOTO");
         saveBtn.addEventListener("click", () => {
-          downloadPhotoBlobLocally(currentBlob, getFileName());
-          showToast("SAVED PHOTO TO DEVICE", "success");
+          if (exporting) return;
+          exporting = true;
+          void (async () => {
+            try {
+              const outBlob = await resolveExportBlob();
+              downloadPhotoBlobLocally(outBlob, getFileName(outBlob));
+              showToast("SAVED PHOTO TO DEVICE", "success");
+            } catch {
+              recordDiagnosticError("STAMP", "SAVE_EXPORT_ERR");
+              showToast("COULD NOT EXPORT PHOTO", "error");
+            } finally {
+              exporting = false;
+            }
+          })();
         });
 
         const shareBtn = document.createElement("button");
@@ -313,7 +383,19 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         shareBtn.className = "btn-secondary btn-icon-sq";
         setButtonIcon(shareBtn, "share", "SHARE PHOTO");
         shareBtn.addEventListener("click", () => {
-          void shareOrDownloadPhotoBlob(currentBlob, getFileName());
+          if (exporting) return;
+          exporting = true;
+          void (async () => {
+            try {
+              const outBlob = await resolveExportBlob();
+              await shareOrDownloadPhotoBlob(outBlob, getFileName(outBlob));
+            } catch {
+              recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
+              showToast("COULD NOT SHARE PHOTO", "error");
+            } finally {
+              exporting = false;
+            }
+          })();
         });
 
         const fsBtn = document.createElement("button");
@@ -349,6 +431,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         }
 
         bodyEl.append(stage, actions, markupHost);
+        syncStampPreview();
       })();
     }
   });

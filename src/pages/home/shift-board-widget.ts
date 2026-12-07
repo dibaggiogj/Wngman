@@ -8,6 +8,10 @@ import {
   setShiftBoardExpanded,
   updateShiftBoardPhotoBlob
 } from "@entities/home-workspace/store";
+import {
+  getHomeStation3,
+  getHomeStationIcao
+} from "@entities/profile/store";
 import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -213,6 +217,11 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
           updated.height,
           updated.mimeType
         );
+      },
+      stampContext: {
+        stationRaw: getHomeStationIcao() || getHomeStation3(),
+        capturedAtMs: active.capturedAt,
+        createdAtMs: active.createdAt
       },
       onDelete: async () => {
         await deleteShiftBoardPhoto(active.id);

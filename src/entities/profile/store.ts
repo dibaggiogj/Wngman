@@ -62,6 +62,7 @@ export interface ProfilePreferences {
   readonly runTaxiExp: string;
   readonly hasRunTaxiFront: boolean;
   readonly hasRunTaxiBack: boolean;
+  readonly photoStampEnabled: boolean;
   readonly theme: ThemeMode;
   readonly railIconsOnly: boolean;
   readonly uiScale: number;
@@ -178,6 +179,7 @@ function createDefaultProfile(): ProfilePreferences {
     runTaxiExp: "",
     hasRunTaxiFront: false,
     hasRunTaxiBack: false,
+    photoStampEnabled: false,
     theme: "dark",
     railIconsOnly: false,
     uiScale: LIMITS.UI_SCALE_DEFAULT,
@@ -218,6 +220,16 @@ export function getCertificationCards(
   prof: ProfilePreferences = cachedProfile
 ): readonly CertificationCardRecord[] {
   return prof.certifications;
+}
+
+export function isPhotoStampEnabled(
+  prof: ProfilePreferences = cachedProfile
+): boolean {
+  return Boolean(prof.photoStampEnabled);
+}
+
+export async function setPhotoStampEnabled(enabled: boolean): Promise<void> {
+  await updateProfile({ photoStampEnabled: Boolean(enabled) });
 }
 
 export function getCrewGraceState(
@@ -359,6 +371,7 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
       runTaxiExp: runTaxiCard.expDate,
       hasRunTaxiFront: runTaxiCard.hasFront,
       hasRunTaxiBack: runTaxiCard.hasBack,
+      photoStampEnabled: Boolean(stored.photoStampEnabled),
       theme: sanitizeThemeMode(stored.theme),
       uiScale: sanitizeUiScale(stored.uiScale),
       crewGroupId:
@@ -484,6 +497,10 @@ export async function updateProfile(
     runTaxiExp: runTaxiCard.expDate,
     hasRunTaxiFront: runTaxiCard.hasFront,
     hasRunTaxiBack: runTaxiCard.hasBack,
+    photoStampEnabled:
+      patch.photoStampEnabled !== undefined
+        ? Boolean(patch.photoStampEnabled)
+        : cachedProfile.photoStampEnabled,
     theme: cleanTheme,
     uiScale: cleanScale,
     lockedCards: cleanLockedCards,

@@ -307,13 +307,15 @@ export async function saveAircraftPhotoBinary(
   const ext = mimeType.includes("png") ? "png" : mimeType.includes("jpg") || mimeType.includes("jpeg") ? "jpg" : "webp";
   const opfsPath = `${AC_PHOTOS_ROOT}/${acId}/${photoId}.${ext}`;
   await writeLocalBinary(opfsPath, blob);
+  const now = Date.now();
   return {
     id: photoId,
     opfsPath,
     mimeType,
     width: Math.max(1, Math.round(width)),
     height: Math.max(1, Math.round(height)),
-    createdAt: Date.now()
+    createdAt: now,
+    capturedAt: now
   };
 }
 

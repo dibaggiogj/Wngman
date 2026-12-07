@@ -27,6 +27,7 @@ export interface LocalPhotoMeta {
   readonly width: number;
   readonly height: number;
   readonly createdAt: number;
+  readonly capturedAt?: number;
 }
 
 export interface HomeWorkspaceRecord {
@@ -195,13 +196,15 @@ export async function addHomePhoto(
 
   await writeLocalBinary(opfsPath, blob);
 
+  const capturedNow = Date.now();
   const meta: LocalPhotoMeta = {
     id,
     opfsPath,
     mimeType,
     width: Math.max(1, Math.round(width)),
     height: Math.max(1, Math.round(height)),
-    createdAt: Date.now()
+    createdAt: capturedNow,
+    capturedAt: capturedNow
   };
 
   await persistHome(
@@ -290,13 +293,15 @@ export async function addShiftBoardPhoto(
 
   await writeLocalBinary(opfsPath, blob);
 
+  const capturedNow = Date.now();
   const meta: LocalPhotoMeta = {
     id,
     opfsPath,
     mimeType,
     width: Math.max(1, Math.round(width)),
     height: Math.max(1, Math.round(height)),
-    createdAt: Date.now()
+    createdAt: capturedNow,
+    capturedAt: capturedNow
   };
 
   const nextBoardPhotos = [...cachedHome.boardPhotos, meta];
