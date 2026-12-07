@@ -4,7 +4,7 @@ export const APP_VERSION = "2.0.0";
 export const APP_BUILD_DATE = "2026-12-03";
 
 export const IDB_NAME = "wngman_db_v2";
-export const IDB_VERSION = 1;
+export const IDB_VERSION = 2;
 
 export const IDB_STORES = {
   PROFILE_PREFS: "profile_prefs",
@@ -12,6 +12,7 @@ export const IDB_STORES = {
   AIRCRAFT_TABS: "aircraft_tabs",
   HOME_WORKSPACE: "home_workspace",
   DOCS_META: "docs_meta",
+  DOC_FOLDERS: "doc_folders",
   TASK_TEMPLATES: "task_templates",
   LOTO_CONFIG: "loto_config",
   WEATHER_CACHE: "weather_cache",

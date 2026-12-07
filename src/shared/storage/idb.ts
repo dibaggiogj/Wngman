@@ -12,6 +12,7 @@ const STORE_KEY_PATHS: Readonly<Record<IdbStoreName, string>> = {
   [IDB_STORES.AIRCRAFT_TABS]: "id",
   [IDB_STORES.HOME_WORKSPACE]: "id",
   [IDB_STORES.DOCS_META]: "id",
+  [IDB_STORES.DOC_FOLDERS]: "id",
   [IDB_STORES.TASK_TEMPLATES]: "id",
   [IDB_STORES.LOTO_CONFIG]: "id",
   [IDB_STORES.WEATHER_CACHE]: "station",

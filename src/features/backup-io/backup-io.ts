@@ -6,10 +6,14 @@ import {
 } from "@entities/aircraft/store";
 import {
   findDocumentBySha256,
+  getAllDocFolders,
   getAllDocuments,
+  mergeImportedFolders,
+  moveDocumentToFolder,
   readDocumentBinary,
   saveBinaryDocument,
   saveTextCardDocument,
+  type LocalDocFolder,
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
@@ -53,9 +57,10 @@ interface LibraryZipManifestDoc {
 }
 
 interface LibraryZipManifest {
-  readonly schema: "wngman_library_zip_v2";
+  readonly schema: "wngman_library_zip_v2" | "wngman_library_zip_v1";
   readonly appVersion: string;
   readonly exportedAt: string;
+  readonly folders?: readonly LocalDocFolder[];
   readonly documents: readonly LibraryZipManifestDoc[];
   readonly tasks: readonly TaskTemplateRecord[];
   readonly lotoConfig: LotoConfigRecord;
@@ -152,48 +157,53 @@ export function pickLocalFile(accept: string): Promise<File | null> {
   });
 }
 
+export async function buildLibraryZipBytes(): Promise<Uint8Array> {
+  const docs = getAllDocuments();
+  const folders = getAllDocFolders();
+  const tasks = exportTaskTemplatesSnapshot();
+  const lotoConfig = getLotoConfig();
+
+  const zipEntries: Record<string, Uint8Array> = {};
+  const manifestDocs: LibraryZipManifestDoc[] = [];
+
+  for (const doc of docs) {
+    if (doc.kind === "card") {
+      manifestDocs.push({ meta: doc, zipEntryPath: "" });
+      continue;
+    }
+    const buf = await readDocumentBinary(doc.id);
+    if (!buf) continue;
+
+    const ext =
+      doc.kind === "pdf"
+        ? "pdf"
+        : doc.mimeType.includes("png")
+          ? "png"
+          : doc.mimeType.includes("webp")
+            ? "webp"
+            : "jpg";
+    const entryPath = `files/${doc.id}.${ext}`;
+    zipEntries[entryPath] = new Uint8Array(buf);
+    manifestDocs.push({ meta: doc, zipEntryPath: entryPath });
+  }
+
+  const manifest: LibraryZipManifest = {
+    schema: "wngman_library_zip_v2",
+    appVersion: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    folders,
+    documents: manifestDocs,
+    tasks,
+    lotoConfig
+  };
+
+  zipEntries["manifest.json"] = strToU8(JSON.stringify(manifest, null, 2));
+  return zipSync(zipEntries, { level: 6 });
+}
+
 export async function exportLibraryZipArchive(): Promise<void> {
   try {
-    const docs = getAllDocuments();
-    const tasks = exportTaskTemplatesSnapshot();
-    const lotoConfig = getLotoConfig();
-
-    const zipEntries: Record<string, Uint8Array> = {};
-    const manifestDocs: LibraryZipManifestDoc[] = [];
-
-    for (const doc of docs) {
-      if (doc.kind === "card") {
-        manifestDocs.push({ meta: doc, zipEntryPath: "" });
-        continue;
-      }
-      const buf = await readDocumentBinary(doc.id);
-      if (!buf) continue;
-
-      const ext =
-        doc.kind === "pdf"
-          ? "pdf"
-          : doc.mimeType.includes("png")
-            ? "png"
-            : doc.mimeType.includes("webp")
-              ? "webp"
-              : "jpg";
-      const entryPath = `files/${doc.id}.${ext}`;
-      zipEntries[entryPath] = new Uint8Array(buf);
-      manifestDocs.push({ meta: doc, zipEntryPath: entryPath });
-    }
-
-    const manifest: LibraryZipManifest = {
-      schema: "wngman_library_zip_v2",
-      appVersion: APP_VERSION,
-      exportedAt: new Date().toISOString(),
-      documents: manifestDocs,
-      tasks,
-      lotoConfig
-    };
-
-    zipEntries["manifest.json"] = strToU8(JSON.stringify(manifest, null, 2));
-
-    const zipped = zipSync(zipEntries, { level: 6 });
+    const zipped = await buildLibraryZipBytes();
     const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
     const fileName = `wngman-library-${dateStamp}.zip`;
     const copyBuf = new Uint8Array(zipped.byteLength);
@@ -227,16 +237,30 @@ export async function importLibraryZipArchive(file: File): Promise<{
   }
 
   const manifest = JSON.parse(strFromU8(manifestBytes)) as Partial<LibraryZipManifest>;
-  if (manifest.schema !== "wngman_library_zip_v2") {
+  if (
+    manifest.schema !== "wngman_library_zip_v2" &&
+    manifest.schema !== "wngman_library_zip_v1"
+  ) {
     throw new Error("UNSUPPORTED LIBRARY ARCHIVE VERSION");
   }
+
+  const folderRemap = await mergeImportedFolders(manifest.folders);
 
   let docsImported = 0;
   for (const entry of manifest.documents ?? []) {
     const meta = entry?.meta;
     if (!meta?.title) continue;
 
-    if (meta.sha256 && findDocumentBySha256(meta.sha256)) {
+    const mappedFolderId =
+      typeof meta.folderId === "string" && meta.folderId
+        ? folderRemap.get(meta.folderId) ?? null
+        : null;
+
+    const existingBySha = meta.sha256 ? findDocumentBySha256(meta.sha256) : undefined;
+    if (existingBySha) {
+      if (existingBySha.folderId === null && mappedFolderId !== null) {
+        await moveDocumentToFolder(existingBySha.id, mappedFolderId);
+      }
       continue;
     }
 
@@ -244,8 +268,10 @@ export async function importLibraryZipArchive(file: File): Promise<{
       await saveTextCardDocument({
         title: meta.title,
         ataChapter: meta.ataChapter,
-        isGeneral: meta.isGeneral,
-        effectivity: meta.effectivity,
+        isGeneral: Boolean(meta.isGeneral),
+        effectivity: Array.isArray(meta.effectivity) ? meta.effectivity : [],
+        folderId: mappedFolderId,
+        pinned: Boolean(meta.pinned),
         notes: meta.notes,
         cardBody: meta.cardBody
       });
@@ -260,8 +286,10 @@ export async function importLibraryZipArchive(file: File): Promise<{
     await saveBinaryDocument({
       title: meta.title,
       ataChapter: meta.ataChapter,
-      isGeneral: meta.isGeneral,
-      effectivity: meta.effectivity,
+      isGeneral: Boolean(meta.isGeneral),
+      effectivity: Array.isArray(meta.effectivity) ? meta.effectivity : [],
+      folderId: mappedFolderId,
+      pinned: Boolean(meta.pinned),
       notes: meta.notes,
       fileName: meta.fileName || `${meta.id}.pdf`,
       mimeType: meta.mimeType,
