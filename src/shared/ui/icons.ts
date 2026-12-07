@@ -14,7 +14,9 @@ export type UiIconName =
   | "play"
   | "pause"
   | "recenter"
-  | "flag";
+  | "flag"
+  | "folder"
+  | "moreHorizontal";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -205,6 +207,23 @@ export function createUiIcon(
           "M5.5 4.5h11.5l-2.3 3.8 2.3 3.7H5.5Z",
           options.filled ? "currentColor" : "none"
         )
+      );
+      break;
+    }
+    case "folder": {
+      svg.appendChild(
+        makePath(
+          "M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2.1 2.2h8.6A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-12Z",
+          options.filled ? "currentColor" : "none"
+        )
+      );
+      break;
+    }
+    case "moreHorizontal": {
+      svg.append(
+        makeCircle("6", "12", "1.45", "currentColor"),
+        makeCircle("12", "12", "1.45", "currentColor"),
+        makeCircle("18", "12", "1.45", "currentColor")
       );
       break;
     }

@@ -10,6 +10,7 @@ import {
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export type LibrarySortMode = "ata" | "az";
+export type LibraryDocViewMode = "folders" | "ata" | "az";
 
 export function formatSortToggleLabel(mode: LibrarySortMode): string {
   return mode === "ata" ? "SORT: ATA" : "SORT: A-Z";
@@ -17,6 +18,38 @@ export function formatSortToggleLabel(mode: LibrarySortMode): string {
 
 export function toggleLibrarySortMode(mode: LibrarySortMode): LibrarySortMode {
   return mode === "ata" ? "az" : "ata";
+}
+
+export function formatDocViewToggleLabel(mode: LibraryDocViewMode): string {
+  if (mode === "folders") return "VIEW: FOLDERS";
+  if (mode === "ata") return "VIEW: ATA";
+  return "VIEW: A–Z";
+}
+
+export function cycleLibraryDocViewMode(
+  mode: LibraryDocViewMode
+): LibraryDocViewMode {
+  if (mode === "folders") return "ata";
+  if (mode === "ata") return "az";
+  return "folders";
+}
+
+export function createDocViewModeToggleButton(
+  getMode: () => LibraryDocViewMode,
+  onCycle: (nextMode: LibraryDocViewMode) => void
+): { readonly buttonEl: HTMLButtonElement; readonly syncLabel: () => void } {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-sort-amber";
+  const syncLabel = (): void => {
+    btn.textContent = formatDocViewToggleLabel(getMode());
+  };
+  syncLabel();
+  btn.addEventListener("click", () => {
+    const next = cycleLibraryDocViewMode(getMode());
+    onCycle(next);
+  });
+  return { buttonEl: btn, syncLabel };
 }
 
 export function createSortModeToggleButton(

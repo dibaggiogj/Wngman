@@ -574,10 +574,7 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     await page.click("#btn-doc-snap-photo");
     await page.click(".cam-shutter-btn");
     await page.locator(".modal-box button", { hasText: "SAVE ON DEVICE" }).click();
-    await page
-      .locator("#page-library .doc-item-row button", { hasText: "OPEN" })
-      .first()
-      .click();
+    await page.locator("#page-library .doc-item-main").first().click();
     const viewerBtns = page.locator(".doc-viewer-zoom-row > button");
     await expect(viewerBtns).toHaveCount(6);
     for (let i = 0; i < 6; i++) {

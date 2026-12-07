@@ -14,12 +14,16 @@ import { initProfileStore, updateProfile } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import { openLotoConfigModal } from "@pages/aircraft/loto-config-modal";
 import {
+  createDocViewModeToggleButton,
   createSortModeToggleButton,
+  cycleLibraryDocViewMode,
+  formatDocViewToggleLabel,
   formatSortToggleLabel,
   groupActiveFleetsByManufacturer,
   renderLibraryDocFleetFilterTabs,
   renderMultiFleetManufacturerSelector,
   toggleLibrarySortMode,
+  type LibraryDocViewMode,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { IDB_STORES } from "@shared/config/constants";
@@ -185,5 +189,31 @@ describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Tog
     ctrl.buttonEl.click();
     expect(mode).toBe("ata");
     expect(ctrl.buttonEl.textContent).toBe("SORT: ATA");
+  });
+
+  it("cycles DOCUMENTS amber view toggle cleanly through VIEW: FOLDERS -> VIEW: ATA -> VIEW: A–Z", () => {
+    let viewMode: LibraryDocViewMode = "folders";
+    expect(formatDocViewToggleLabel(viewMode)).toBe("VIEW: FOLDERS");
+    expect(cycleLibraryDocViewMode("folders")).toBe("ata");
+    expect(cycleLibraryDocViewMode("ata")).toBe("az");
+    expect(cycleLibraryDocViewMode("az")).toBe("folders");
+
+    const ctrl = createDocViewModeToggleButton(
+      () => viewMode,
+      (next) => {
+        viewMode = next;
+        ctrl.syncLabel();
+      }
+    );
+    expect(ctrl.buttonEl.textContent).toBe("VIEW: FOLDERS");
+    ctrl.buttonEl.click();
+    expect(viewMode).toBe("ata");
+    expect(ctrl.buttonEl.textContent).toBe("VIEW: ATA");
+    ctrl.buttonEl.click();
+    expect(viewMode).toBe("az");
+    expect(ctrl.buttonEl.textContent).toBe("VIEW: A–Z");
+    ctrl.buttonEl.click();
+    expect(viewMode).toBe("folders");
+    expect(ctrl.buttonEl.textContent).toBe("VIEW: FOLDERS");
   });
 });

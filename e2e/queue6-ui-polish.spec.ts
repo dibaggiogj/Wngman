@@ -179,6 +179,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
 
     // Q6.12: LIBRARY keeps EXPORT/IMPORT text labels & uses >=44x44 QR-finder and "+" icon buttons
     await page.click("#rail-btn-library");
+    await page.click("#btn-lib-backup-toggle");
     await expect(page.locator("#page-library button", { hasText: "EXPORT LIBRARY" })).toBeVisible();
     await expect(page.locator("#page-library button", { hasText: "IMPORT LIBRARY" })).toBeVisible();
     await expectTouchTarget44(page.locator("#btn-lib-scan-qr"));

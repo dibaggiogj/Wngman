@@ -605,9 +605,9 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-library button", { hasText: /TASK BUILDER|TEMPLATE|ATA TREE/i })).toHaveCount(0);
 
     // Verify LIBRARY -> DOCUMENTS collapsible manufacturer accordion & sort toggle across 3 viewports
-    await expect(page.locator("#btn-lib-doc-sort")).toHaveText("SORT: ATA");
+    await expect(page.locator("#btn-lib-doc-sort")).toHaveText("VIEW: FOLDERS");
     await page.click("#btn-lib-doc-sort");
-    await expect(page.locator("#btn-lib-doc-sort")).toHaveText("SORT: A-Z");
+    await expect(page.locator("#btn-lib-doc-sort")).toHaveText("VIEW: ATA");
     await expect(page.locator("#page-library .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
 
     for (const vp of [

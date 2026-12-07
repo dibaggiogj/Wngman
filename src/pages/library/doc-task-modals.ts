@@ -16,7 +16,8 @@ import {
 import {
   buildAtaSelect,
   computeInitialExpandedOems,
-  openDocumentEditorModal
+  openDocumentEditorModal,
+  type DocumentEditorModalOptions
 } from "@pages/library/doc-editor-modal";
 import { renderMultiFleetManufacturerSelector } from "@pages/shared/fleet-manufacturer-tabs";
 import { sortFleetCodes } from "@shared/config/fleets";
@@ -27,7 +28,7 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export { openDocumentEditorModal };
+export { openDocumentEditorModal, type DocumentEditorModalOptions };
 
 export function openTaskEditorModal(
   existing?: TaskTemplateRecord,

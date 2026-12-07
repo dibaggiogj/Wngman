@@ -1,27 +1,39 @@
-import { getLibraryDocsFiltered } from "@entities/docs/store";
+import {
+  canCreateSubfolder,
+  getChildDocFolders,
+  getDocFolderById,
+  getFolderBreadcrumb,
+  getLibraryDocsFiltered
+} from "@entities/docs/store";
 import { getProfile } from "@entities/profile/store";
-import { getAllTaskTemplates } from "@entities/tasks/store";
 import {
   exportLibraryZipArchive,
   importLibraryZipArchive,
   pickLocalFile
 } from "@features/backup-io/backup-io";
 import { openQrScannerModal } from "@features/qr-sync/qr-modals";
+import { openFolderNameModal } from "@pages/library/library-folder-modals";
 import {
   buildLibraryDocRow,
-  buildLibraryTaskRow,
+  buildLibraryFolderTile,
   groupItemsByAta,
-  openQrHelpModal
+  openQrHelpModal,
+  renderLibraryTasksPane
 } from "@pages/library/library-rows";
 import {
-  createSortModeToggleButton,
+  createDocViewModeToggleButton,
   groupActiveFleetsByManufacturer,
   renderLibraryDocFleetFilterTabs,
+  type LibraryDocViewMode,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
-import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
+import {
+  createUiIcon,
+  setButtonIcon,
+  wrapInputWithClearButton
+} from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -30,17 +42,44 @@ import {
 
 export type LibraryTab = "docs" | "tasks";
 
+const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
+
 let requestedInitialTab: LibraryTab | null = null;
 
 export function requestLibraryTab(tab: LibraryTab): void {
   requestedInitialTab = tab;
 }
 
+function readPersistedDocViewMode(): LibraryDocViewMode {
+  try {
+    const raw =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem(DOC_VIEW_STORAGE_KEY)
+        : null;
+    if (raw === "folders" || raw === "ata" || raw === "az") return raw;
+  } catch {
+    // Ignore storage read errors
+  }
+  return "folders";
+}
+
+function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(DOC_VIEW_STORAGE_KEY, mode);
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
 export function mountLibraryPage(container: HTMLElement): void {
   container.innerHTML = "";
   let activeTab: LibraryTab = "docs";
+  let backupExpanded = false;
   let docSearch = "";
-  let docSort: LibrarySortMode = "ata";
+  let docViewMode: LibraryDocViewMode = readPersistedDocViewMode();
+  let currentFolderId: string | null = null;
   let docFilterPill = "ALL";
   const expandedDocFilterOems = new Set<string>();
   const expandedDocAtas = new Set<string>([
@@ -57,13 +96,51 @@ export function mountLibraryPage(container: HTMLElement): void {
     "GENERAL"
   ]);
 
+  // 1. Single-Row Top Header: LIBRARY + SCAN QR + ?
   const header = document.createElement("div");
-  header.className = "page-header";
+  header.className = "page-header lib-top-header";
+  header.dataset.singleRow = "true";
+
   const h1 = document.createElement("h1");
   h1.textContent = "LIBRARY";
 
-  const ioBar = document.createElement("div");
-  ioBar.className = "lib-io-bar";
+  const headerActions = document.createElement("div");
+  headerActions.className = "page-header-actions lib-header-icons";
+
+  const scanQrBtn = document.createElement("button");
+  scanQrBtn.type = "button";
+  scanQrBtn.className = "btn-secondary btn-icon-sq";
+  scanQrBtn.id = "btn-lib-scan-qr";
+  setButtonIcon(scanQrBtn, "qrFinder", "SCAN QR");
+  scanQrBtn.addEventListener("click", () => openQrScannerModal());
+
+  const qrHelpBtn = document.createElement("button");
+  qrHelpBtn.type = "button";
+  qrHelpBtn.className = "btn-help-q";
+  qrHelpBtn.id = "btn-lib-guide";
+  qrHelpBtn.textContent = "?";
+  qrHelpBtn.title = "LIBRARY GUIDE";
+  qrHelpBtn.setAttribute("aria-label", "LIBRARY GUIDE");
+  qrHelpBtn.addEventListener("click", openQrHelpModal);
+
+  headerActions.append(scanQrBtn, qrHelpBtn);
+  header.append(h1, headerActions);
+
+  // 2. Collapsible LIBRARY .ZIP BACKUP Section (default collapsed; outside sticky bar)
+  const backupSection = document.createElement("div");
+  backupSection.className = "lib-backup-disclosure";
+
+  const backupToggleBtn = document.createElement("button");
+  backupToggleBtn.type = "button";
+  backupToggleBtn.className = "lib-backup-toggle-btn";
+  backupToggleBtn.id = "btn-lib-backup-toggle";
+  const backupLabelSpan = document.createElement("span");
+  backupLabelSpan.textContent = "LIBRARY .ZIP BACKUP";
+  const backupChevronSpan = document.createElement("span");
+  backupToggleBtn.append(backupLabelSpan, backupChevronSpan);
+
+  const backupDrawer = document.createElement("div");
+  backupDrawer.className = "lib-backup-drawer hidden";
 
   const exportZipBtn = document.createElement("button");
   exportZipBtn.type = "button";
@@ -94,23 +171,21 @@ export function mountLibraryPage(container: HTMLElement): void {
     })();
   });
 
-  const scanQrBtn = document.createElement("button");
-  scanQrBtn.type = "button";
-  scanQrBtn.className = "btn-secondary btn-icon-sq";
-  scanQrBtn.id = "btn-lib-scan-qr";
-  setButtonIcon(scanQrBtn, "qrFinder", "SCAN QR");
-  scanQrBtn.addEventListener("click", () => openQrScannerModal());
+  backupDrawer.append(exportZipBtn, importZipBtn);
+  backupSection.append(backupToggleBtn, backupDrawer);
 
-  const qrHelpBtn = document.createElement("button");
-  qrHelpBtn.type = "button";
-  qrHelpBtn.className = "btn-help-q";
-  qrHelpBtn.textContent = "?";
-  qrHelpBtn.title = "QR SHARING HELP";
-  qrHelpBtn.addEventListener("click", openQrHelpModal);
+  const syncBackupDisclosure = (): void => {
+    backupToggleBtn.setAttribute("aria-expanded", String(backupExpanded));
+    backupChevronSpan.textContent = backupExpanded ? "▴" : "▾";
+    backupDrawer.classList.toggle("hidden", !backupExpanded);
+  };
+  backupToggleBtn.addEventListener("click", () => {
+    backupExpanded = !backupExpanded;
+    syncBackupDisclosure();
+  });
+  syncBackupDisclosure();
 
-  ioBar.append(exportZipBtn, importZipBtn, scanQrBtn, qrHelpBtn);
-  header.append(h1, ioBar);
-
+  // 3. Mode Tabs: DOCUMENTS | TASKS
   const modeTabs = document.createElement("div");
   modeTabs.className = "mode-tabs";
   const docsTabBtn = document.createElement("button");
@@ -124,56 +199,29 @@ export function mountLibraryPage(container: HTMLElement): void {
   modeTabs.append(docsTabBtn, tasksTabBtn);
 
   const tabContentHost = document.createElement("div");
-  tabContentHost.style.display = "flex";
-  tabContentHost.style.flexDirection = "column";
-  tabContentHost.style.gap = "12px";
-  container.append(header, modeTabs, tabContentHost);
+  tabContentHost.className = "lib-tab-content-host";
+  container.append(header, backupSection, modeTabs, tabContentHost);
+
+  const openDocEditor = (initialFolderId: string | null): void => {
+    void import("@pages/library/doc-task-modals").then(
+      ({ openDocumentEditorModal }) =>
+        openDocumentEditorModal(undefined, { initialFolderId })
+    );
+  };
 
   const renderLibrary = (): void => {
+    if (currentFolderId && !getDocFolderById(currentFolderId)) {
+      currentFolderId = null;
+    }
+
     docsTabBtn.classList.toggle("active", activeTab === "docs");
     tasksTabBtn.classList.toggle("active", activeTab === "tasks");
     tabContentHost.innerHTML = "";
 
     if (activeTab === "docs") {
-      const toolbarCard = document.createElement("div");
-      toolbarCard.className = "card";
-      const topRow = document.createElement("div");
-      topRow.className = "docs-search-row";
-
-      const addDocBtn = document.createElement("button");
-      addDocBtn.type = "button";
-      addDocBtn.className = "btn-primary btn-icon-sq";
-      addDocBtn.id = "btn-lib-add-doc";
-      setButtonIcon(addDocBtn, "plus", "ADD DOCUMENT");
-      addDocBtn.addEventListener("click", () => {
-        void import("@pages/library/doc-task-modals").then(
-          ({ openDocumentEditorModal }) => openDocumentEditorModal()
-        );
-      });
-
-      const searchInput = document.createElement("input");
-      searchInput.type = "text";
-      searchInput.placeholder = "SEARCH LOCAL DOCUMENTS...";
-      searchInput.value = docSearch;
-      const docSearchClear = wrapInputWithClearButton(
-        searchInput,
-        "CLEAR DOCUMENT SEARCH"
-      );
-
-      const docSortCtrl = createSortModeToggleButton(
-        () => docSort,
-        (nextMode) => {
-          docSort = nextMode;
-          renderLibrary();
-        }
-      );
-      docSortCtrl.buttonEl.id = "btn-lib-doc-sort";
-      topRow.append(addDocBtn, docSearchClear.wrapEl, docSortCtrl.buttonEl);
-
-      const filterHost = document.createElement("div");
-      filterHost.style.display = "flex";
-      filterHost.style.flexDirection = "column";
-      filterHost.style.gap = "8px";
+      // A. Fleet Filter Card (outside sticky wrapper so portrait/landscape scroll stays roomy)
+      const filterCard = document.createElement("div");
+      filterCard.className = "card lib-docs-filter-card";
 
       const ensureValidFilterPill = (): void => {
         if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
@@ -192,7 +240,7 @@ export function mountLibraryPage(container: HTMLElement): void {
 
       const refreshDocFilterBar = (): void => {
         renderLibraryDocFleetFilterTabs({
-          container: filterHost,
+          container: filterCard,
           activePill: docFilterPill,
           expandedOems: expandedDocFilterOems,
           onSelectPill: (nextPill) => {
@@ -208,15 +256,248 @@ export function mountLibraryPage(container: HTMLElement): void {
       };
       refreshDocFilterBar();
 
-      toolbarCard.append(topRow, filterHost);
+      // B. Compact Sticky Search + View + Breadcrumb/Folder Control Card
+      const stickyCard = document.createElement("div");
+      stickyCard.className = "card lib-docs-sticky-bar";
+
+      const topRow = document.createElement("div");
+      topRow.className = "docs-search-row";
+
+      const addDocBtn = document.createElement("button");
+      addDocBtn.type = "button";
+      addDocBtn.className = "btn-primary btn-icon-sq";
+      addDocBtn.id = "btn-lib-add-doc";
+      setButtonIcon(addDocBtn, "plus", "ADD DOCUMENT");
+      addDocBtn.addEventListener("click", () => {
+        openDocEditor(docViewMode === "folders" ? currentFolderId : null);
+      });
+
+      const searchInput = document.createElement("input");
+      searchInput.type = "text";
+      searchInput.id = "inp-lib-doc-search";
+      searchInput.placeholder = "SEARCH LOCAL DOCUMENTS...";
+      searchInput.value = docSearch;
+      const docSearchClear = wrapInputWithClearButton(
+        searchInput,
+        "CLEAR DOCUMENT SEARCH"
+      );
+
+      const docViewCtrl = createDocViewModeToggleButton(
+        () => docViewMode,
+        (nextMode) => {
+          docViewMode = nextMode;
+          writePersistedDocViewMode(nextMode);
+          renderLibrary();
+        }
+      );
+      docViewCtrl.buttonEl.id = "btn-lib-doc-sort";
+      topRow.append(addDocBtn, docSearchClear.wrapEl, docViewCtrl.buttonEl);
+
+      const folderBarHost = document.createElement("div");
+      folderBarHost.className = "lib-folder-bar-host";
+      stickyCard.append(topRow, folderBarHost);
+
       const docsListHost = document.createElement("div");
       docsListHost.className = "doc-items-stack";
-      tabContentHost.append(toolbarCard, docsListHost);
+      tabContentHost.append(filterCard, stickyCard, docsListHost);
+
+      const syncFolderBar = (): void => {
+        folderBarHost.innerHTML = "";
+        const isSearching = docSearch.trim().length > 0;
+
+        if (isSearching) {
+          folderBarHost.classList.remove("hidden");
+          const scopeNote = document.createElement("div");
+          scopeNote.className = "lib-search-scope-note";
+          scopeNote.textContent = "SEARCHING ALL FOLDERS";
+          folderBarHost.appendChild(scopeNote);
+          return;
+        }
+
+        if (docViewMode !== "folders") {
+          folderBarHost.classList.add("hidden");
+          return;
+        }
+
+        folderBarHost.classList.remove("hidden");
+
+        if (currentFolderId === null) {
+          const rootRow = document.createElement("div");
+          rootRow.className = "lib-folder-root-bar";
+          const rootLbl = document.createElement("span");
+          rootLbl.className = "lib-folder-root-label";
+          rootLbl.textContent = "FOLDERS";
+
+          const newFolderBtn = document.createElement("button");
+          newFolderBtn.type = "button";
+          newFolderBtn.className = "btn-secondary lib-new-folder-btn";
+          newFolderBtn.id = "btn-lib-new-folder";
+          newFolderBtn.textContent = "+ NEW FOLDER";
+          newFolderBtn.addEventListener("click", () => {
+            openFolderNameModal({ mode: "create", parentId: null });
+          });
+
+          rootRow.append(rootLbl, newFolderBtn);
+          folderBarHost.appendChild(rootRow);
+          return;
+        }
+
+        const trail = getFolderBreadcrumb(currentFolderId);
+        const bcBar = document.createElement("nav");
+        bcBar.className = "lib-breadcrumb-bar";
+        bcBar.setAttribute("aria-label", "FOLDER BREADCRUMB");
+
+        const rootBtn = document.createElement("button");
+        rootBtn.type = "button";
+        rootBtn.className = "btn-secondary lib-bc-btn";
+        rootBtn.id = "btn-lib-bc-root";
+        const arrowWrap = document.createElement("span");
+        arrowWrap.className = "lib-bc-arrow";
+        arrowWrap.appendChild(createUiIcon("arrowLeft"));
+        const rootText = document.createElement("span");
+        rootText.textContent = "DOCUMENTS";
+        rootBtn.append(arrowWrap, rootText);
+        rootBtn.addEventListener("click", () => {
+          currentFolderId = null;
+          syncFolderBar();
+          populateDocsList();
+        });
+        bcBar.appendChild(rootBtn);
+
+        trail.forEach((crumb, idx) => {
+          const sep = document.createElement("span");
+          sep.className = "lib-bc-sep";
+          sep.setAttribute("aria-hidden", "true");
+          sep.textContent = "/";
+          bcBar.appendChild(sep);
+
+          if (idx < trail.length - 1) {
+            const parentBtn = document.createElement("button");
+            parentBtn.type = "button";
+            parentBtn.className = "btn-secondary lib-bc-btn";
+            parentBtn.textContent = crumb.name;
+            parentBtn.addEventListener("click", () => {
+              currentFolderId = crumb.id;
+              syncFolderBar();
+              populateDocsList();
+            });
+            bcBar.appendChild(parentBtn);
+          } else {
+            const activeCrumb = document.createElement("span");
+            activeCrumb.className = "lib-bc-current";
+            activeCrumb.textContent = crumb.name;
+            bcBar.appendChild(activeCrumb);
+          }
+        });
+
+        const ctxActions = document.createElement("div");
+        ctxActions.className = "lib-folder-ctx-actions";
+
+        const addHereBtn = document.createElement("button");
+        addHereBtn.type = "button";
+        addHereBtn.className = "btn-primary";
+        addHereBtn.id = "btn-lib-add-here";
+        addHereBtn.textContent = "+ ADD HERE";
+        addHereBtn.addEventListener("click", () => {
+          openDocEditor(currentFolderId);
+        });
+        ctxActions.appendChild(addHereBtn);
+
+        if (canCreateSubfolder(currentFolderId)) {
+          const newSubBtn = document.createElement("button");
+          newSubBtn.type = "button";
+          newSubBtn.className = "btn-secondary";
+          newSubBtn.id = "btn-lib-new-folder";
+          newSubBtn.textContent = "+ NEW FOLDER";
+          newSubBtn.addEventListener("click", () => {
+            openFolderNameModal({ mode: "create", parentId: currentFolderId });
+          });
+          ctxActions.appendChild(newSubBtn);
+        }
+
+        folderBarHost.append(bcBar, ctxActions);
+      };
 
       const populateDocsList = (): void => {
         docsListHost.innerHTML = "";
-        const filtered = getLibraryDocsFiltered(docFilterPill, docSearch);
-        if (filtered.length === 0) {
+        const isSearching = docSearch.trim().length > 0;
+
+        if (isSearching) {
+          const matches = getLibraryDocsFiltered(docFilterPill, docSearch);
+          if (matches.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty-note";
+            empty.textContent = "NO MATCHING LOCAL DOCUMENTS FOUND";
+            docsListHost.appendChild(empty);
+            return;
+          }
+          for (const d of matches) {
+            docsListHost.appendChild(
+              buildLibraryDocRow(d, { showFolderChip: true })
+            );
+          }
+          return;
+        }
+
+        if (docViewMode === "folders") {
+          const childFolders = getChildDocFolders(currentFolderId);
+          const folderDocs = getLibraryDocsFiltered(
+            docFilterPill,
+            "",
+            currentFolderId
+          );
+
+          if (childFolders.length === 0 && folderDocs.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "empty-note";
+            if (currentFolderId === null) {
+              setTwoDisplayHeading(
+                empty,
+                "NO LOCAL DOCUMENTS IN THIS VIEW",
+                "TAP + ADD DOCUMENT, + NEW FOLDER, OR IMPORT LIBRARY",
+                " — "
+              );
+            } else {
+              setTwoDisplayHeading(
+                empty,
+                "THIS FOLDER IS EMPTY",
+                canCreateSubfolder(currentFolderId)
+                  ? "TAP + ADD HERE OR + NEW FOLDER"
+                  : "TAP + ADD HERE TO STORE A DOCUMENT",
+                " — "
+              );
+            }
+            docsListHost.appendChild(empty);
+            return;
+          }
+
+          for (const fld of childFolders) {
+            docsListHost.appendChild(
+              buildLibraryFolderTile(fld, docFilterPill, {
+                onOpenFolder: (nextId) => {
+                  currentFolderId = nextId;
+                  syncFolderBar();
+                  populateDocsList();
+                },
+                onFolderDeleted: (fallbackId) => {
+                  if (currentFolderId === fld.id) {
+                    currentFolderId = fallbackId;
+                  }
+                }
+              })
+            );
+          }
+
+          for (const d of folderDocs) {
+            docsListHost.appendChild(
+              buildLibraryDocRow(d, { showFolderChip: false })
+            );
+          }
+          return;
+        }
+
+        const filteredFlat = getLibraryDocsFiltered(docFilterPill, "");
+        if (filteredFlat.length === 0) {
           const empty = document.createElement("div");
           empty.className = "empty-note";
           setTwoDisplayHeading(
@@ -228,13 +509,17 @@ export function mountLibraryPage(container: HTMLElement): void {
           docsListHost.appendChild(empty);
           return;
         }
-        if (docSort === "az" || docSearch.trim().length > 0) {
-          for (const d of filtered) {
-            docsListHost.appendChild(buildLibraryDocRow(d));
+
+        if (docViewMode === "az") {
+          for (const d of filteredFlat) {
+            docsListHost.appendChild(
+              buildLibraryDocRow(d, { showFolderChip: true })
+            );
           }
           return;
         }
-        for (const [ata, bucket] of groupItemsByAta(filtered)) {
+
+        for (const [ata, bucket] of groupItemsByAta(filteredFlat)) {
           const folder = document.createElement("div");
           folder.className = "doc-folder";
           const isOpen = expandedDocAtas.has(ata);
@@ -250,7 +535,9 @@ export function mountLibraryPage(container: HTMLElement): void {
 
           const body = document.createElement("div");
           body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
-          for (const d of bucket) body.appendChild(buildLibraryDocRow(d));
+          for (const d of bucket) {
+            body.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
+          }
           toggle.addEventListener("click", () => {
             if (expandedDocAtas.has(ata)) expandedDocAtas.delete(ata);
             else expandedDocAtas.add(ata);
@@ -263,116 +550,27 @@ export function mountLibraryPage(container: HTMLElement): void {
 
       searchInput.addEventListener("input", () => {
         docSearch = searchInput.value;
+        syncFolderBar();
         populateDocsList();
       });
+
+      syncFolderBar();
       populateDocsList();
       return;
     }
 
-    const tbCard = document.createElement("div");
-    tbCard.className = "card";
-    const tbTop = document.createElement("div");
-    tbTop.className = "docs-search-row lib-tasks-toolbar-row";
-
-    const newBtn = document.createElement("button");
-    newBtn.type = "button";
-    newBtn.className = "btn-primary btn-icon-sq";
-    newBtn.id = "btn-lib-new-task";
-    setButtonIcon(newBtn, "plus", "NEW TASK");
-    newBtn.addEventListener("click", () => {
-      void import("@pages/library/doc-task-modals").then(
-        ({ openTaskEditorModal }) => openTaskEditorModal()
-      );
+    renderLibraryTasksPane({
+      hostEl: tabContentHost,
+      getSearch: () => taskSearch,
+      setSearch: (next) => {
+        taskSearch = next;
+      },
+      getSort: () => taskSort,
+      setSort: (next) => {
+        taskSort = next;
+      },
+      expandedAtas: expandedTaskAtas
     });
-
-    const cfgBtn = document.createElement("button");
-    cfgBtn.type = "button";
-    cfgBtn.className = "btn-secondary lib-tasks-cfg-btn";
-    cfgBtn.textContent = "⚙ LOTO CONFIG";
-    cfgBtn.addEventListener("click", () => {
-      void import("@pages/aircraft/loto-config-modal").then(
-        ({ openLotoConfigModal }) => openLotoConfigModal("items")
-      );
-    });
-
-    const searchInput = document.createElement("input");
-    searchInput.type = "text";
-    searchInput.placeholder = "SEARCH TASKS...";
-    searchInput.value = taskSearch;
-    const taskSearchClear = wrapInputWithClearButton(
-      searchInput,
-      "CLEAR TASK SEARCH"
-    );
-
-    const taskSortCtrl = createSortModeToggleButton(
-      () => taskSort,
-      (nextMode) => {
-        taskSort = nextMode;
-        renderLibrary();
-      }
-    );
-    taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
-    tbTop.append(newBtn, cfgBtn, taskSearchClear.wrapEl, taskSortCtrl.buttonEl);
-    tbCard.appendChild(tbTop);
-
-    const tasksListHost = document.createElement("div");
-    tasksListHost.className = "doc-items-stack";
-    tabContentHost.append(tbCard, tasksListHost);
-
-    const populateTasksList = (): void => {
-      tasksListHost.innerHTML = "";
-      const q = taskSearch.trim().toUpperCase();
-      const filtered = getAllTaskTemplates().filter(
-        (t) => !q || t.title.includes(q) || t.ataChapter.includes(q)
-      );
-      if (filtered.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "empty-note";
-        setTwoDisplayHeading(
-          empty,
-          "NO PERSONAL TASKS YET",
-          "TAP + NEW TASK OR SCAN QR",
-          " — "
-        );
-        tasksListHost.appendChild(empty);
-        return;
-      }
-      if (taskSort === "az" || q.length > 0) {
-        for (const t of filtered) tasksListHost.appendChild(buildLibraryTaskRow(t));
-        return;
-      }
-      for (const [ata, bucket] of groupItemsByAta(filtered)) {
-        const folder = document.createElement("div");
-        folder.className = "doc-folder";
-        const isOpen = expandedTaskAtas.has(ata);
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "doc-folder-toggle";
-        const s1 = document.createElement("span");
-        s1.textContent = `${isOpen ? "▾" : "▸"} ${ata}`;
-        const s2 = document.createElement("span");
-        s2.className = "pill";
-        s2.textContent = String(bucket.length);
-        toggle.append(s1, s2);
-
-        const body = document.createElement("div");
-        body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
-        for (const t of bucket) body.appendChild(buildLibraryTaskRow(t));
-        toggle.addEventListener("click", () => {
-          if (expandedTaskAtas.has(ata)) expandedTaskAtas.delete(ata);
-          else expandedTaskAtas.add(ata);
-          populateTasksList();
-        });
-        folder.append(toggle, body);
-        tasksListHost.appendChild(folder);
-      }
-    };
-
-    searchInput.addEventListener("input", () => {
-      taskSearch = searchInput.value;
-      populateTasksList();
-    });
-    populateTasksList();
   };
 
   docsTabBtn.addEventListener("click", () => {

@@ -1,14 +1,41 @@
-import { deleteDocument, type LocalDocumentMeta } from "@entities/docs/store";
-import { deleteTaskTemplate, type TaskTemplateRecord } from "@entities/tasks/store";
+import {
+  formatFolderPathLabel,
+  getFolderSubtreeCounts,
+  type LocalDocFolder,
+  type LocalDocumentMeta
+} from "@entities/docs/store";
+import {
+  deleteTaskTemplate,
+  getAllTaskTemplates,
+  type TaskTemplateRecord
+} from "@entities/tasks/store";
 import {
   shareQuickRefCardViaQrOrFile,
   shareTaskTemplateViaQrOrFile
 } from "@features/qr-sync/qr-modals";
+import {
+  formatDocKindBadgeText,
+  getDocKindBadgeClass,
+  openDocRowActionsSheet,
+  openFolderActionsSheet
+} from "@pages/library/library-folder-modals";
+import {
+  createSortModeToggleButton,
+  type LibrarySortMode
+} from "@pages/shared/fleet-manufacturer-tabs";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
+import {
+  createUiIcon,
+  setButtonIcon,
+  wrapInputWithClearButton
+} from "@shared/ui/icons";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export function groupItemsByAta<T extends { readonly ataChapter: string }>(
   items: readonly T[]
@@ -43,7 +70,7 @@ export function openQrHelpModal(): void {
       const msg = document.createElement("div");
       msg.className = "modal-message";
       msg.textContent =
-        "COMPACT PERSONAL TASKS, QUICK REF CARDS, AND LOTO CONFIGS SHARE DIRECTLY DEVICE-TO-DEVICE VIA OFFLINE QR CODE.\n\nLARGER TASKS OR PDF/IMAGE LIBRARIES AUTOMATICALLY USE AIRDROP / QUICK SHARE OR 1-TAP .ZIP ARCHIVES.";
+        "COMPACT PERSONAL TASKS, QUICK REF CARDS, AND LOTO CONFIGS SHARE DIRECTLY DEVICE-TO-DEVICE VIA OFFLINE QR CODE.";
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const okBtn = document.createElement("button");
@@ -57,32 +84,123 @@ export function openQrHelpModal(): void {
   });
 }
 
-export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
+export function buildLibraryFolderTile(
+  folder: LocalDocFolder,
+  filterPill: string,
+  callbacks: {
+    readonly onOpenFolder: (folderId: string) => void;
+    readonly onFolderDeleted?: (fallbackParentId: string | null) => void;
+  }
+): HTMLElement {
+  const tile = document.createElement("div");
+  tile.className = "lib-folder-tile";
+  tile.dataset.folderId = folder.id;
+
+  const mainBtn = document.createElement("button");
+  mainBtn.type = "button";
+  mainBtn.className = "lib-folder-tile-main";
+  mainBtn.setAttribute("aria-label", `OPEN FOLDER ${folder.name}`);
+
+  const iconWrap = document.createElement("span");
+  iconWrap.className = "lib-folder-tile-icon";
+  iconWrap.appendChild(createUiIcon("folder"));
+
+  const textCol = document.createElement("span");
+  textCol.className = "lib-folder-tile-text";
+
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "lib-folder-tile-name";
+  nameSpan.textContent = folder.name;
+
+  const counts = getFolderSubtreeCounts(folder.id, filterPill);
+  const metaSpan = document.createElement("span");
+  metaSpan.className = "lib-folder-tile-meta";
+  const docCountStr = `${counts.totalDocs} ${counts.totalDocs === 1 ? "DOC" : "DOCS"}`;
+  metaSpan.textContent =
+    counts.subfolderCount > 0
+      ? `${counts.subfolderCount} ${counts.subfolderCount === 1 ? "SUBFOLDER" : "SUBFOLDERS"} • ${docCountStr}`
+      : docCountStr;
+
+  textCol.append(nameSpan, metaSpan);
+  mainBtn.append(iconWrap, textCol);
+  mainBtn.addEventListener("click", () => callbacks.onOpenFolder(folder.id));
+
+  const moreBtn = document.createElement("button");
+  moreBtn.type = "button";
+  moreBtn.className = "btn-secondary btn-icon-sq lib-folder-more-btn";
+  setButtonIcon(
+    moreBtn,
+    "moreHorizontal",
+    `FOLDER ACTIONS FOR ${folder.name}`
+  );
+  moreBtn.addEventListener("click", () => {
+    openFolderActionsSheet(folder, callbacks);
+  });
+
+  tile.append(mainBtn, moreBtn);
+  return tile;
+}
+
+export interface LibraryDocRowOptions {
+  readonly showFolderChip?: boolean;
+}
+
+export function buildLibraryDocRow(
+  doc: LocalDocumentMeta,
+  options: LibraryDocRowOptions = {}
+): HTMLElement {
   const row = document.createElement("div");
-  row.className = "doc-item-row";
+  row.className = "doc-item-row doc-item-row-compact";
+  row.dataset.docId = doc.id;
 
   const main = document.createElement("div");
   main.className = "doc-item-main";
+  main.setAttribute("role", "button");
+  main.tabIndex = 0;
+  main.setAttribute("aria-label", `OPEN ${doc.title}`);
 
   const titleLine = document.createElement("div");
   titleLine.className = "doc-item-title-line";
+
   const kindPill = document.createElement("span");
-  kindPill.className = "pill pill-amber";
-  kindPill.textContent = doc.kind.toUpperCase();
+  kindPill.className = getDocKindBadgeClass(doc.kind);
+  kindPill.textContent = formatDocKindBadgeText(doc.kind);
+  titleLine.appendChild(kindPill);
+
+  if (doc.pinned) {
+    const pinStar = document.createElement("span");
+    pinStar.className = "doc-pin-star";
+    pinStar.setAttribute("aria-label", "PINNED");
+    pinStar.title = "PINNED";
+    pinStar.textContent = "★";
+    titleLine.appendChild(pinStar);
+  }
+
   const titleSpan = document.createElement("span");
   titleSpan.className = "doc-item-title";
   titleSpan.textContent = doc.title;
-  titleLine.append(kindPill, titleSpan);
+  titleLine.appendChild(titleSpan);
 
   const metaLine = document.createElement("div");
   metaLine.className = "doc-item-meta";
-  const storedSpan = document.createElement("span");
-  storedSpan.className = "doc-cached-ok";
-  storedSpan.textContent = "STORED ON THIS DEVICE";
-  const effLabel = doc.isGeneral ? "GENERAL" : sortFleetCodes(doc.effectivity).join(" / ");
+
+  if (options.showFolderChip && doc.folderId) {
+    const folderPath = formatFolderPathLabel(doc.folderId, " › ");
+    if (folderPath) {
+      const folderChip = document.createElement("span");
+      folderChip.className = "doc-folder-chip";
+      folderChip.textContent = folderPath;
+      metaLine.appendChild(folderChip);
+    }
+  }
+
+  const effLabel = doc.isGeneral
+    ? "GENERAL"
+    : sortFleetCodes(doc.effectivity).join(" / ");
   const detailSpan = document.createElement("span");
-  detailSpan.textContent = `• ${effLabel} • ${formatByteSize(doc.fileSize)}`;
-  metaLine.append(storedSpan, detailSpan);
+  detailSpan.className = "doc-meta-summary";
+  detailSpan.textContent = `${doc.ataChapter} • ${effLabel} • ${formatByteSize(doc.fileSize)}`;
+  metaLine.appendChild(detailSpan);
 
   const openDoc = (): void => {
     void import("@features/doc-viewer/viewer-modal").then(
@@ -96,63 +214,23 @@ export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
 
   main.append(titleLine, metaLine);
   main.addEventListener("click", openDoc);
-
-  const actions = document.createElement("div");
-  actions.className = "doc-item-actions";
-
-  const openBtn = document.createElement("button");
-  openBtn.type = "button";
-  openBtn.className = "btn-primary btn-xs";
-  openBtn.textContent = "OPEN";
-  openBtn.addEventListener("click", openDoc);
-
-  const shareBtn = document.createElement("button");
-  shareBtn.type = "button";
-  shareBtn.className = "btn-secondary btn-xs";
-  setNonDanglingText(
-    shareBtn,
-    doc.kind === "card" ? "QR / SHARE" : "SHARE / AIRDROP"
-  );
-  shareBtn.addEventListener("click", () => {
-    if (doc.kind === "card") {
-      void shareQuickRefCardViaQrOrFile(doc);
-    } else {
-      void import("@features/doc-viewer/viewer-modal").then(
-        ({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc)
-      );
+  main.addEventListener("keydown", (ev: KeyboardEvent) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      openDoc();
     }
   });
 
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "btn-secondary btn-xs";
-  editBtn.textContent = "EDIT";
-  editBtn.addEventListener("click", () => {
-    void import("@pages/library/doc-task-modals").then(
-      ({ openDocumentEditorModal }) => openDocumentEditorModal(doc)
-    );
+  const moreBtn = document.createElement("button");
+  moreBtn.type = "button";
+  moreBtn.className = "btn-secondary btn-icon-sq doc-row-more-btn";
+  setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${doc.title}`);
+  moreBtn.addEventListener("click", (ev: MouseEvent) => {
+    ev.stopPropagation();
+    openDocRowActionsSheet(doc);
   });
 
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "btn-danger-sm";
-  delBtn.textContent = "DELETE";
-  delBtn.addEventListener("click", () => {
-    void (async () => {
-      const ok = await openConfirmModal({
-        message: `DELETE "${doc.title}" FROM THIS DEVICE?`,
-        confirmLabel: "DELETE",
-        cancelLabel: "CANCEL",
-        tone: "danger"
-      });
-      if (!ok) return;
-      await deleteDocument(doc.id);
-      showToast("DOCUMENT DELETED", "info");
-    })();
-  });
-
-  actions.append(openBtn, shareBtn, editBtn, delBtn);
-  row.append(main, actions);
+  row.append(main, moreBtn);
   return row;
 }
 
@@ -220,4 +298,127 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   actions.append(qrBtn, editBtn, delBtn);
   row.append(main, actions);
   return row;
+}
+
+export interface RenderLibraryTasksPaneOptions {
+  readonly hostEl: HTMLElement;
+  readonly getSearch: () => string;
+  readonly setSearch: (next: string) => void;
+  readonly getSort: () => LibrarySortMode;
+  readonly setSort: (next: LibrarySortMode) => void;
+  readonly expandedAtas: Set<string>;
+}
+
+export function renderLibraryTasksPane(
+  options: RenderLibraryTasksPaneOptions
+): void {
+  const { hostEl, expandedAtas } = options;
+
+  const tbCard = document.createElement("div");
+  tbCard.className = "card";
+  const tbTop = document.createElement("div");
+  tbTop.className = "docs-search-row lib-tasks-toolbar-row";
+
+  const newBtn = document.createElement("button");
+  newBtn.type = "button";
+  newBtn.className = "btn-primary btn-icon-sq";
+  newBtn.id = "btn-lib-new-task";
+  setButtonIcon(newBtn, "plus", "NEW TASK");
+  newBtn.addEventListener("click", () => {
+    void import("@pages/library/doc-task-modals").then(
+      ({ openTaskEditorModal }) => openTaskEditorModal()
+    );
+  });
+
+  const cfgBtn = document.createElement("button");
+  cfgBtn.type = "button";
+  cfgBtn.className = "btn-secondary lib-tasks-cfg-btn";
+  cfgBtn.textContent = "⚙ LOTO CONFIG";
+  cfgBtn.addEventListener("click", () => {
+    void import("@pages/aircraft/loto-config-modal").then(
+      ({ openLotoConfigModal }) => openLotoConfigModal("items")
+    );
+  });
+
+  const searchInput = document.createElement("input");
+  searchInput.type = "text";
+  searchInput.placeholder = "SEARCH TASKS...";
+  searchInput.value = options.getSearch();
+  const taskSearchClear = wrapInputWithClearButton(
+    searchInput,
+    "CLEAR TASK SEARCH"
+  );
+
+  const tasksListHost = document.createElement("div");
+  tasksListHost.className = "doc-items-stack";
+
+  const populateTasksList = (): void => {
+    tasksListHost.innerHTML = "";
+    const q = options.getSearch().trim().toUpperCase();
+    const filtered = getAllTaskTemplates().filter(
+      (t) => !q || t.title.includes(q) || t.ataChapter.includes(q)
+    );
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-note";
+      setTwoDisplayHeading(
+        empty,
+        "NO PERSONAL TASKS YET",
+        "TAP + NEW TASK OR SCAN QR",
+        " — "
+      );
+      tasksListHost.appendChild(empty);
+      return;
+    }
+    if (options.getSort() === "az" || q.length > 0) {
+      for (const t of filtered) {
+        tasksListHost.appendChild(buildLibraryTaskRow(t));
+      }
+      return;
+    }
+    for (const [ata, bucket] of groupItemsByAta(filtered)) {
+      const folder = document.createElement("div");
+      folder.className = "doc-folder";
+      const isOpen = expandedAtas.has(ata);
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "doc-folder-toggle";
+      const s1 = document.createElement("span");
+      setNonDanglingText(s1, `${isOpen ? "▾" : "▸"} ${ata}`);
+      const s2 = document.createElement("span");
+      s2.className = "pill";
+      s2.textContent = String(bucket.length);
+      toggle.append(s1, s2);
+
+      const body = document.createElement("div");
+      body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
+      for (const t of bucket) body.appendChild(buildLibraryTaskRow(t));
+      toggle.addEventListener("click", () => {
+        if (expandedAtas.has(ata)) expandedAtas.delete(ata);
+        else expandedAtas.add(ata);
+        populateTasksList();
+      });
+      folder.append(toggle, body);
+      tasksListHost.appendChild(folder);
+    }
+  };
+
+  const taskSortCtrl = createSortModeToggleButton(
+    options.getSort,
+    (nextMode) => {
+      options.setSort(nextMode);
+      taskSortCtrl.syncLabel();
+      populateTasksList();
+    }
+  );
+  taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
+  tbTop.append(newBtn, cfgBtn, taskSearchClear.wrapEl, taskSortCtrl.buttonEl);
+  tbCard.appendChild(tbTop);
+  hostEl.append(tbCard, tasksListHost);
+
+  searchInput.addEventListener("input", () => {
+    options.setSearch(searchInput.value);
+    populateTasksList();
+  });
+  populateTasksList();
 }

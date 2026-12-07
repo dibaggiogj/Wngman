@@ -11,9 +11,34 @@
 .step-pill-btn { min-height: 44px; padding: 8px 6px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border); }
 .step-pill-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
-/* LIBRARY Documents, Filters, ATA Folders & Task Cards */
+/* LIBRARY Documents, Collapsible .ZIP Backup, Sticky Search/Folders, Filters & Task Cards */
+.lib-top-header { flex-wrap: nowrap; }
+.lib-header-icons { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+.lib-tab-content-host { display: flex; flex-direction: column; gap: 10px; }
+
+.lib-backup-disclosure { border: 1px solid var(--border); border-radius: var(--radius-card); background-color: var(--surface); overflow: hidden; }
+.lib-backup-toggle-btn { width: 100%; min-height: 44px; padding: 10px 12px; border: none; border-radius: 0; background-color: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lib-backup-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+.lib-backup-drawer { padding: 8px 10px 10px; border-top: 1px solid var(--border); background-color: var(--surface-2); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lib-backup-drawer > button { min-width: 0; width: 100%; min-height: 44px; padding: 8px 8px; font-size: 0.76rem; }
+
 .lib-backup-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 13px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--text); font-size: 0.78rem; font-weight: 800; }
 .lib-io-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.lib-docs-sticky-bar { position: sticky; top: 0; z-index: 12; box-shadow: var(--shadow); padding: 10px 12px; gap: 8px; }
+.lib-folder-bar-host { display: flex; flex-direction: column; gap: 8px; }
+.lib-search-scope-note { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.05em; color: var(--accent); }
+.lib-folder-root-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lib-folder-root-label { font-size: 0.74rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
+.lib-new-folder-btn { min-height: 44px; padding: 8px 11px; font-size: 0.74rem; font-weight: 900; }
+
+.lib-breadcrumb-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lib-bc-btn { min-height: 44px; padding: 7px 10px; font-size: 0.74rem; font-weight: 900; display: inline-flex; align-items: center; gap: 5px; }
+.lib-bc-arrow .ui-svg-icon { width: 1rem; height: 1rem; }
+.lib-bc-sep { color: var(--text-muted); font-size: 0.84rem; font-weight: 900; user-select: none; }
+.lib-bc-current { font-size: 0.8rem; font-weight: 900; color: var(--accent); padding: 4px 8px; border-radius: var(--radius-pill); background-color: var(--accent-soft); border: 1px solid var(--accent); word-break: break-word; }
+.lib-folder-ctx-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.lib-folder-ctx-actions > button { min-width: 0; width: 100%; min-height: 44px; padding: 8px 8px; font-size: 0.75rem; }
 
 .docs-search-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .docs-search-row > input,
@@ -39,12 +64,36 @@
 
 .doc-items-stack { display: flex; flex-direction: column; gap: 8px; }
 .doc-item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border); }
+.doc-item-row-compact { flex-wrap: nowrap; padding: 9px 10px 9px 12px; gap: 8px; }
+.doc-item-row-compact:hover { border-color: var(--border-strong); background-color: var(--surface-hover); }
 .doc-item-main { flex: 1 1 210px; min-width: 0; cursor: pointer; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
-.doc-item-title-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.doc-item-title { font-size: 0.88rem; font-weight: 900; word-break: break-word; }
-.doc-item-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-size: 0.72rem; font-weight: 800; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.doc-item-title-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.doc-kind-badge { flex-shrink: 0; letter-spacing: 0.04em; }
+.doc-pin-star { color: var(--accent); font-size: 0.92rem; line-height: 1; flex-shrink: 0; }
+.doc-item-title { font-size: 0.86rem; font-weight: 900; word-break: break-word; min-width: 0; }
+.doc-item-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; font-size: 0.72rem; font-weight: 800; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.doc-folder-chip { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--accent); font-size: 0.67rem; font-weight: 900; letter-spacing: 0.03em; max-width: 100%; word-break: break-word; }
+.doc-meta-summary { min-width: 0; word-break: break-word; }
 .doc-cached-ok { color: var(--green); font-weight: 900; }
 .doc-item-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.lib-folder-tile { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px 6px 6px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border-strong); }
+.lib-folder-tile-main { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 6px 8px; border: none; border-radius: var(--radius-ctrl); background-color: transparent; color: var(--text); display: flex; align-items: center; gap: 10px; text-align: left; }
+.lib-folder-tile-main:hover:not(:disabled) { background-color: var(--surface-hover); }
+.lib-folder-tile-icon { color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.lib-folder-tile-icon .ui-svg-icon { width: 1.35rem; height: 1.35rem; }
+.lib-folder-tile-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lib-folder-tile-name { font-size: 0.86rem; font-weight: 900; color: var(--text); word-break: break-word; }
+.lib-folder-tile-meta { font-size: 0.69rem; font-weight: 800; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.lib-sheet-item-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); font-size: 0.8rem; font-weight: 900; word-break: break-word; }
+.lib-action-sheet-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.lib-action-sheet-list > button { min-height: 46px; width: 100%; }
+.lib-picker-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.lib-picker-btn.active { border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent); }
+
+.wn-tabs-bar.wn-tabs-bar-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.wn-tabs-bar.wn-tabs-bar-4 .wn-tab-btn { min-width: 44px; min-height: 44px; padding: 10px 6px; font-size: 0.76rem; white-space: nowrap; }
 
 /* TASKS Loader & Action Rows */
 .tb-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -85,6 +134,12 @@
 .qr-scan-reticle { position: absolute; inset: 16%; border: 2.5px solid var(--accent); border-radius: var(--radius-card); box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.38); pointer-events: none; }
 .qr-torch-btn { display: inline-flex; align-items: center; justify-content: center; }
 .qr-torch-btn.is-on, .qr-torch-btn.is-on:hover:not(:disabled) { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+.qr-zip-confirm-details { display: flex; flex-direction: column; gap: 8px; }
+.qr-zip-meta-box { padding: 9px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); display: flex; flex-direction: column; gap: 3px; }
+.qr-zip-meta-label { font-size: 0.68rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
+.qr-zip-meta-value { font-size: 0.86rem; font-weight: 900; color: var(--accent); text-transform: none; word-break: break-all; font-variant-numeric: tabular-nums; }
+.qr-zip-instructions { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--text); font-size: 0.8rem; font-weight: 900; text-align: center; line-height: 1.4; }
 
 /* WEATHER Compact 5-Card Telemetry, Single-State Amber Toggles, 12h Strip & Radar */
 .wx-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
@@ -132,6 +187,15 @@ html[data-theme="light"] .base-map-tiles { filter: none; }
 }
 
 @media (max-width: 480px) {
+  .lib-docs-sticky-bar { padding: 8px 10px; gap: 6px; }
+  .lib-backup-drawer { gap: 6px; padding: 8px; }
+  .lib-backup-drawer > button { font-size: 0.71rem; padding: 8px 5px; letter-spacing: 0.02em; }
+  .lib-folder-ctx-actions { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+  .lib-folder-ctx-actions > button { font-size: 0.71rem; padding: 8px 6px; letter-spacing: 0.02em; }
+  .doc-item-row-compact { padding: 8px 8px 8px 10px; gap: 6px; }
+  .lib-folder-tile { padding: 5px 8px 5px 6px; gap: 6px; }
+  .wn-tabs-bar.wn-tabs-bar-4 { gap: 5px; }
+  .wn-tabs-bar.wn-tabs-bar-4 .wn-tab-btn { padding: 10px 4px; font-size: 0.71rem; letter-spacing: 0.02em; }
   .loto-cfg-io-bar { flex-wrap: nowrap; gap: 6px; }
   .loto-cfg-io-bar > button:not(.btn-icon-sq) { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 8px 7px; font-size: 0.72rem; white-space: nowrap; }
   .lib-tasks-toolbar-row { gap: 5px; }

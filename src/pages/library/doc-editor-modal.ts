@@ -7,6 +7,7 @@ import {
 import { getProfile } from "@entities/profile/store";
 import { pickLocalFile } from "@features/backup-io/backup-io";
 import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
+import { buildOrderedFolderSelectOptions } from "@pages/library/library-folder-modals";
 import {
   groupActiveFleetsByManufacturer,
   renderMultiFleetManufacturerSelector
@@ -75,10 +76,20 @@ export function computeInitialExpandedOems(
   return expanded;
 }
 
-export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
+export interface DocumentEditorModalOptions {
+  readonly initialFolderId?: string | null;
+}
+
+export function openDocumentEditorModal(
+  existing?: LocalDocumentMeta,
+  options: DocumentEditorModalOptions = {}
+): void {
   let docMode: "file" | "card" = existing?.kind === "card" ? "card" : "file";
   let isGeneral = existing ? existing.isGeneral : false;
   const selectedFleets = new Set<string>(existing?.effectivity ?? []);
+  const initialFolderId = existing
+    ? (existing.folderId ?? null)
+    : (options.initialFolderId ?? null);
 
   let pendingBytes: ArrayBuffer | Blob | null = null;
   let pendingFileName = existing?.fileName ?? "";
@@ -128,6 +139,29 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       ataLbl.textContent = "ATA CHAPTER";
       const ataSelect = buildAtaSelect(existing?.ataChapter ?? "GENERAL");
       ataGroup.append(ataLbl, ataSelect);
+
+      const folderGroup = document.createElement("div");
+      folderGroup.className = "field-group";
+      const folderLbl = document.createElement("label");
+      folderLbl.htmlFor = "sel-doc-folder";
+      folderLbl.textContent = "LIBRARY FOLDER";
+      const folderSelect = document.createElement("select");
+      folderSelect.id = "sel-doc-folder";
+      for (const fOpt of buildOrderedFolderSelectOptions()) {
+        const optEl = document.createElement("option");
+        optEl.value = fOpt.id;
+        optEl.textContent = fOpt.label;
+        folderSelect.appendChild(optEl);
+      }
+      if (initialFolderId) {
+        const hasMatch = Array.from(folderSelect.options).some(
+          (o) => o.value === initialFolderId
+        );
+        folderSelect.value = hasMatch ? initialFolderId : "";
+      } else {
+        folderSelect.value = "";
+      }
+      folderGroup.append(folderLbl, folderSelect);
 
       const effGroup = document.createElement("div");
       effGroup.className = "field-group";
@@ -297,6 +331,7 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       saveBtn.addEventListener("click", () => {
         void (async () => {
           try {
+            const chosenFolderId = folderSelect.value.trim() || null;
             if (docMode === "card") {
               await saveTextCardDocument({
                 id: existing?.id,
@@ -304,6 +339,8 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
                 ataChapter: ataSelect.value,
                 isGeneral,
                 effectivity: sortFleetCodes(selectedFleets),
+                folderId: chosenFolderId,
+                pinned: existing?.pinned,
                 notes: notesInput.value,
                 cardBody: cardTextarea.value
               });
@@ -322,6 +359,8 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
                 ataChapter: ataSelect.value,
                 isGeneral,
                 effectivity: sortFleetCodes(selectedFleets),
+                folderId: chosenFolderId,
+                pinned: existing?.pinned,
                 notes: notesInput.value,
                 fileName: pendingFileName || "document.pdf",
                 mimeType: pendingMime || "application/pdf",
@@ -341,6 +380,7 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
         modeTabs,
         titleGroup,
         ataGroup,
+        folderGroup,
         effGroup,
         dynamicZone,
         notesGroup,
