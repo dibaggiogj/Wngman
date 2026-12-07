@@ -109,16 +109,18 @@ function resolveRequestedPage(requested: PageId): PageId {
 }
 
 function updateRailClockAndStation(): void {
+  const dateEl = document.getElementById("rail-clock-date");
   const utcEl = document.getElementById("rail-clock-utc");
   const localEl = document.getElementById("rail-clock-local");
   const staEl = document.getElementById("rail-station-badge");
 
   const sta3 = getHomeStation3();
-  const { utcTime, localTime, stationDisplay } = formatDualClock(
+  const { utcDate, utcTime, localTime, stationDisplay } = formatDualClock(
     Date.now(),
     sta3
   );
 
+  if (dateEl) dateEl.textContent = utcDate;
   if (utcEl) utcEl.textContent = utcTime;
   if (localEl) localEl.textContent = localTime;
   if (staEl) staEl.textContent = stationDisplay;

@@ -30,7 +30,7 @@
 - `playwright.config.ts` — iPad touch viewport (`834×1194`) and offline PWA E2E runner configuration.
 - `eslint.config.mjs` — ESLint 9 flat config enforcing 700-line ceiling, zero `any`/`eval`, and vertical slice import boundaries.
 - `wrangler.toml` — Cloudflare Worker (`wngman-api`) and SQLite Durable Objects config for `staging.wngman.app` and `wngman.app`.
-- `index.html` — Single-origin CSP-clean PWA shell HTML with Left Rail dual clock, 3-letter station badge, Brand Bar, and 13 page mounts.
+- `index.html` — Single-origin CSP-clean PWA shell HTML with external `/theme-init.js` pre-paint theme hook, Left Rail `MM/DD` UTC date + dual clock, 3-letter station badge, Brand Bar, and 13 page mounts.
 - `scripts/ci-guards.mjs` — Static CI guard checking banned legacy spellings/CDNs/hostnames/CSP relaxations, sibling feature imports, and 700-line caps.
 - `scripts/prepare-static-assets.mjs` — Pre-build copier staging `pdf.worker.min.mjs`, `leaflet.css`, carried-over brand graphics, and `MX WM` placeholder icons.
 - `scripts/build-sw.mjs` — Zero-CDN Workbox manifest Service Worker builder (`dist/sw.js`) with captive-portal HTML shields and `SKIP_WAITING`.
@@ -44,6 +44,7 @@
 ## 3. Public Static Assets (`public/`)
 - `public/manifest.webmanifest` — Standalone PWA manifest with `MX Wngman` / `Wngman` titles and `#0b111a` dark theme tokens.
 - `public/_headers` — Cloudflare Pages strict CSP (`script-src 'self'`), `Permissions-Policy`, `nosniff`, `DENY`, and asset cache-control rules.
+- `public/theme-init.js` — Workbox-precached pre-paint theme script (`dark` | `light` | `red`) preventing white/wrong-theme boot flash under strict `script-src 'self'` CSP.
 - `public/logo-dark.jpg` — Winged header brand artwork for graveyard-shift dark mode.
 - `public/logo-light.jpg` — Winged header brand artwork for daylight light mode.
 - `public/b737-divider.png` — Horizontal aircraft silhouette section divider on Home and Aircraft Overview.
@@ -56,7 +57,7 @@
 - `src/shared/config/constants.ts` — App version, IndexedDB store names, global `HOLD_CONFIRM_MS = 700`, limits, 3-letter/ICAO station & timezone maps, ATA chapters, and What's New entries.
 - `src/shared/config/fleets.ts` — Commercial & GA OEM fleet groups, fleet-to-manufacturer resolvers, FAA/ICAO model normalizer, fleet engine cowl specs, and empty default door list.
 - `src/shared/config/carriers.ts` — Generic A–Z US Part 121 passenger/cargo/regional carrier catalog and local-only `carrierFilter` sanitizers.
-- `src/shared/lib/format.ts` — Station 3-letter/ICAO converters, tail/nose parser, dual UTC/station 24h clock & byte-size formatters, SHA-256 helper, and OS/PWA detector.
+- `src/shared/lib/format.ts` — Station 3-letter/ICAO converters, tail/nose parser, `MM/DD` UTC date + dual UTC/station 24h clock & byte-size formatters, SHA-256 helper, and OS/PWA detector.
 - `src/shared/lib/diagnostics.ts` — Sanitized non-PII diagnostics ring buffer and `COPY DIAGNOSTICS` report generator.
 - `src/shared/lib/http.ts` — Single-origin HTTP client enforcing 8-second `AbortController` timeouts, captive-portal HTML rejection, and Crew/Admin headers.
 - `src/shared/lib/events.ts` — Typed cross-slice event bus (`navigate`, `profile_changed`, `aircraft_changed`, `weather_changed`, `library_changed`, etc.).
@@ -66,12 +67,12 @@
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.
 - `src/shared/ui/toast-modal.ts` — Bottom-center safe-area toast notifier and stackable back-button-aware modals (with Two-Display titles, atomic comma-list support, and flashing red `⚠` cowl/door closeout banners).
 - `src/shared/ui/two-display-text.ts` — Pure-DOM Two-Display typography helpers (`setTwoDisplayHeading`, `setNonDanglingText`, `appendAtomicCommaList`) eliminating mobile-portrait dangling connectors and split modal items.
-- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `speakerOn`, `speakerMuted`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`, `folder`, `moreHorizontal`, `arrowToTop`, `search`, `toolBag`, `gear`, and 9 aviation tool icons) and `44×44 px` inline input `✕` clear wrapper.
+- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `speakerOn`, `speakerMuted`, `pen`, `undo`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`, `folder`, `moreHorizontal`, `arrowToTop`, `search`, `toolBag`, `gear`, and 9 aviation tool icons) and `44×44 px` inline input `✕` clear wrapper.
 - `src/shared/ui/hold-action.ts` — Reusable press-and-hold confirmation helper (`bindHoldAction`, `HOLD_CONFIRM_MS = 700`, `12px` drag/brush-cancel guard, live fill progress, and pointer/visibility teardown).
 - `src/shared/ui/hold-action.test.ts` — Unit tests for `bindHoldAction()` (`< 700ms` short-tap cue, `> 12px` drag cancel, `pointercancel`/`visibilitychange` teardown, and steady `700ms` confirmation).
 - `src/shared/ui/responsive-placeholder.ts` — Mobile-safe compact input placeholder observer keeping touch inputs readable on narrow viewports.
-- `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, 3-tier corner radii, tactile `:active` & reduced-motion rules, `44×44 px` controls/clear buttons, modals, and bottom-center toasts.
-- `src/shared/styles/shell.css` — App shell, Left Rail `tabular-nums` dual clock, `3px` amber active edge bar, contextual `SYNC` button/dot, preview-host banner, Brand Bar, and What's New styles.
+- `src/shared/styles/tokens.css` — Dark, Samsung-locked light, and `#000000` OLED Night Flight-Deck Red theme tokens, 3-tier corner radii, tactile `:active` & reduced-motion rules, `44×44 px` controls/clear buttons, modals, and bottom-center toasts.
+- `src/shared/styles/shell.css` — App shell, Left Rail `tabular-nums` `MM/DD` UTC date + dual clock, `3px` amber active edge bar, contextual `SYNC` button/dot, preview-host banner, Brand Bar, and What's New styles.
 - `src/shared/styles/workspace.css` — Home unified nose/tail launcher, headerless A/C sub-page `← [TAIL]` bars, Notepad/Photos strip, `100dvh` camera, Overview grid, Cowls/Doors, and OEM `C/B` table styles.
 - `src/shared/styles/library-weather.css` — Library collapsible `.zip` backup bar, compact sticky `DOCUMENTS` search/breadcrumb bar, 2-level folder tiles, decluttered 2-line rows, 4-tab `LIBRARY GUIDE`, Personal Tasks, canvas PDF/image/QR viewers, and 5-card Weather/NEXRAD styles.
 - `src/shared/styles/comms-profile-admin.css` — Crew Lobbies, headerless SFU Crew Comms (`← [TAIL / LOBBY]` + `LEAVE ROOM` + `LIVE` pill), roster, 10h chat, and OLED Pocket Lock styles.
@@ -84,7 +85,9 @@
 ---
 
 ## 5. Domain Entity Stores (`src/entities/`)
-- `src/entities/profile/store.ts` — 4-item Profile unlock gate, optional local `carrierFilter`, UI preferences, Run/Taxi OPFS wallet cards, 15-cap favorite lobbies, and 30-day work history.
+- `src/entities/profile/certifications.ts` — Expandable `CERTIFICATIONS` wallet schema (default `RUN / TAXI` + up to 7 custom cards, 8 max), blank-safe expiry calculator, OPFS `wngman/wallet/<cardId>/*` + legacy `wngman/run-taxi/*` helpers, and `.json` label/date projectors.
+- `src/entities/profile/certifications.test.ts` — Unit tests for legacy `RUN / TAXI` OPFS & IDB migration, 8-card cap, blank-date expiry omission, custom-card OPFS purge, and portable projection.
+- `src/entities/profile/store.ts` — 4-item Profile unlock gate, optional local `carrierFilter`, `dark`/`light`/`red` UI theme & `photoStampEnabled` preferences, `CERTIFICATIONS` host binding, 15-cap favorite lobbies, and 30-day work history.
 - `src/entities/known-tails/store.ts` — Persistent local `known_tails` ETOPS/fleet memory plus 3-tier carrier-filtered offline FAA Commercial Pack and GA shard search.
 - `src/entities/loto-config/oem-formats.ts` — Carrier-agnostic built-in OEM `C/B` format catalog (`BOEING`, `AIRBUS`, `EMBRAER`, `CRJ`, `MD`, `ATR`, `GENERIC`) and all-OEM `C/B` panel/grid splitter (including CRJ 3-part sub-grids like `CBP-2 5E5`).
 - `src/entities/loto-config/store.ts` — 5 built-in `LOTO` action types (`C/B`, `PIN`, `SWITCH`, `VALVE`, `TAG`), `cbDisplayFormat` (`oem` vs `generic`) toggle, custom fields, custom doors, and automatic legacy config migration.
@@ -109,8 +112,12 @@
 - `src/features/voice-dictation/hold-to-dictate.ts` — Hold-to-speak Web Speech controller (`onend` + `900ms` fallback commit, `< 350ms` short-tap guard, `2.5s` iPadOS startup watchdog, `processLocally` local mode, safe audio pause/resume, full-width live interim amber strip, and reversible `>= 60px` slide-to-cancel).
 - `src/features/voice-dictation/voice-dictation.test.ts` — Unit tests for `bindHoldToDictate` timers, `2.5s` iPadOS watchdog, `< 350ms` short-tap guard, `processLocally`, safe audio resume, and reversible `>= 60px` slide-to-cancel.
 - `src/features/voice-dictation/loto-speech-parser.test.ts` — Unit tests for Boeing, Airbus, CRJ, and Embraer/Dash 8 dash-less spoken breaker parsing, scoped post-panel homophones, zero `"FLT DECK"` trap, and restored v1 MX dictionary guards.
-- `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `FLASHLIGHT` torch, `1.586:1` Run/Taxi wallet-card cropper, WebP compression, and `track.stop()`.
-- `src/features/camera-media/photo-viewer.ts` — Local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`, with desktop fine-pointer `−` / `100%` / `+` zoom buttons automatically hidden on touch phones/iPads) and memory-safe thumbnail strip renderer.
+- `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `FLASHLIGHT` torch, `1.586:1` wallet-card cropper (dynamic card label), WebP compression, and `track.stop()`.
+- `src/features/camera-media/photo-viewer.ts` — Lightweight local thumbnail strip renderer and lazy launcher for `PHOTO VIEWER`.
+- `src/features/camera-media/photo-viewer-modal.ts` — Lazy-loaded `PHOTO VIEWER` modal (`MARKUP`, persistent `STAMP` toggle + live UTC corner preview, `SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`, and desktop fine-pointer zoom buttons hidden on touch devices).
+- `src/features/camera-media/photo-markup.ts` — Lazy-loaded `<canvas>` photo markup overlay (Red/Amber `ARROW`, `CIRCLE`, `DRAW` freehand, `UNDO`, `CANCEL`, offscreen `<canvas>` flattening to OPFS, and strict `URL.revokeObjectURL` cleanup).
+- `src/features/camera-media/photo-stamp.ts` — Lazy-loaded UTC watermark formatter (`[TAIL] • [ICAO] • YYYY-MM-DD HH:MMZ` / `[ICAO] • YYYY-MM-DD HH:MMZ` with empty-segment filtering) and non-destructive export `<canvas>` composer.
+- `src/features/camera-media/photo-markup-stamp.test.ts` — Unit tests for normalized markup strokes/undo, canvas flattening, OPFS overwrite across `HOME`/`SHIFT BOARD`/`AIRCRAFT`, UTC stamp formatting/rollover/fallback, and non-destructive export.
 - `src/features/qr-sync/qr-encoder.ts` — Pure-TypeScript ISO/IEC 18004 QR Code matrix generator (Versions 1–26, ECC Level L, Alphanumeric & Byte modes) and canvas renderer.
 - `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:` (including `cbDisplayFormat`), and multi-group `WNGCREW2:`.
 - `src/features/qr-sync/qr-print.ts` — CSP-safe black-on-white `@media print` QR flyer builder (`afterprint` cleanup), `COPY QR IMAGE` clipboard helper, and PNG downloader.
@@ -181,8 +188,9 @@
 - `src/pages/comms/comms-page.ts` — `CREW COMMS` room view (identical across Station & A/C lobbies) with grace banner, SFU voice controls, voice-gated Pocket Lock, single-row `CREW ROSTER (N)` & `SHIFT CHAT (CLEARS IN 10H)` headers, and single-row `[CHAT MESSAGE...] [SEND] [MIC / HOLD: VOICE → CHAT]` composer.
 - `src/pages/profile/profile-card-lock.ts` — Reusable collapsible Profile card wrapper with Two-Display headings and 1.5-second hold-to-lock/unlock padlock.
 - `src/pages/profile/profile-device-history.ts` — Profile cards for `DEVICE PERMISSIONS` (with Two-Display OS recovery headings) and 30-day collapsed date-accordion `LOCAL WORK HISTORY`.
-- `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)` and `RUN / TAXI` 2-column portrait wallet scanner.
-- `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner, identity/station inputs, Wide-Display `UI SCALE` (`13.5px` mobile-portrait lock), `.json` backup, and 5-tap Admin trigger.
+- `src/pages/profile/certifications-modal.ts` — Lazy-loaded `ADD / EDIT CERTIFICATION CARD` modal with carrier-agnostic quick preset chips (`A&P LICENSE`, `SIDA BADGE`, `ETOPS`, `RII`, `BORESCOPE`, `ENGINE RUN`) and optional blank-safe expiration date.
+- `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)` and expandable `CERTIFICATIONS` wallet (`RUN / TAXI` + collapsed `ADDITIONAL CARDS (N) ▾` + `1.586:1` 2-column scanner).
+- `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner, identity/station inputs, `CERTIFICATIONS` card, single-row `DARK | LIGHT | RED` theme switcher, Wide-Display `UI SCALE` (`13.5px` mobile-portrait lock), `.json` backup, and 5-tap Admin trigger.
 - `src/pages/feedback/feedback-page.ts` — 3-tab `FEEDBACK & SUPPORT` page (`FEEDBACK` 5-star ratings, `REPORT BUG` severity + sanitized diagnostics, `FEATURE REQUEST`).
 - `src/pages/admin/admin-auth.ts` — Tab-scoped `sessionStorage` Owner Admin token manager and 3FA (`Email` + `Password` + `6-digit TOTP`) unlock modal.
 - `src/pages/admin/admin-send-template.ts` — Carrier-neutral `SEND TEMPLATE` sub-tab editor, token substitution engine (`{{REV}}`, `{{BACKUP_CODE}}`, `{{GRACE_DAYS}}`, `{{GRACE_DEADLINE}}`, `{{APP_URL}}`), and `SEND TO CONTACTS` modal.
@@ -191,7 +199,7 @@
 - `src/pages/admin/admin-crew-groups.test.ts` — Unit tests for `SEND TEMPLATE` token substitution, permanent `deviceId` stability across rotations, grace countdowns, and revocation offline-data safety.
 - `src/pages/admin/admin-tabs.ts` — Owner Admin sub-tabs for Flight API Quota/Settings (`5,000,000` ceiling), Costs Ledger, and `CREW GROUPS` | `SEND TEMPLATE` sub-tab host.
 - `src/pages/admin/admin-page.ts` — 3FA-gated `OWNER ADMIN PANEL` shell (2×2 mobile-portrait / 1×4 landscape & iPad tab grid) and Feedback Inbox manager.
-- `src/app/router-shell.ts` — SPA router, Left Rail dual UTC/station clock & 3-letter station badge, A/C safety/unread dots, and PWA Back-button exit lock.
+- `src/app/router-shell.ts` — SPA router, Left Rail `MM/DD` UTC date + dual UTC/station clock & 3-letter station badge, A/C safety/unread dots, and PWA Back-button exit lock.
 - `src/app/main.ts` — PWA entrypoint bootstrapping offline stores, mounting core pages, lazy-loading secondary routes/modals (precached via Workbox SW), and wiring polite Service Worker updates.
 
 ---
@@ -220,3 +228,4 @@
 - `e2e/queue10-library-folders.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying 2-level folders, decluttered `DOCUMENTS` rows, 3-state `VIEW` cycle, compact sticky bar, idempotent `.zip` round-trip, IT-safe `https://.../*.zip` QR handoff + camera/torch stop, and 4-tab `LIBRARY GUIDE`.
 - `e2e/queue11-pdf-toolbox.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying PDF `PG X / N` page jump, `⤒` Return-to-Top, amber text search + zero-text notice, `lastPage` resume, 3-tab `LIBRARY` `TOOL BOX` `CONFIG`, fixed `AIRCRAFT OVERVIEW` `TOOL BAR` / `TOOL BAG` overflow, `.json` round-trip, and Airplane Mode lazy-chunk tool launch.
 - `e2e/queue12-voice-comms.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying Voice Engine Phase 1 (`< 350ms` short-tap guard, full-width interim amber strip, reversible `>= 60px` slide-to-cancel, dash-less OEM `VOICE → LOTO`), compact headerless `NOTEPAD` parity, and `CREW COMMS` single-row composer/headers + voice-gated OLED `POCKET LOCK` `700ms` hold-to-mute `SPEAKER` across both Station and A/C lobbies.
+- `e2e/queue13-offline-ramp-polish.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying lazy `PHOTO VIEWER` `MARKUP` `<canvas>` drawing/OPFS persistence, `DARK | LIGHT | RED` theme switcher + `/theme-init.js` zero-flash offline boot + red-filtered `WEATHER` tiles, expandable `CERTIFICATIONS` wallet (`RUN / TAXI` + blank-date `A&P LICENSE` + `ADDITIONAL CARDS (N) ▾` + zero Left Rail expiry dot), non-destructive Tail/Station/UTC `STAMP` export, and Left Rail `MM/DD` UTC date compactness with 6 active A/C tabs + `SYNC`.

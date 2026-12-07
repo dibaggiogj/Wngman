@@ -17,6 +17,8 @@ import {
   recordDiagnosticError
 } from "@shared/lib/diagnostics";
 import {
+  formatDualClock,
+  formatUtcDateMmDd,
   normalizeStation3,
   parseTailOrNoseInput,
   toIcaoStation
@@ -52,6 +54,36 @@ describe("shared station, tail, and fleet normalizers", () => {
     expect(toIcaoStation("ANC")).toBe("PANC");
     expect(toIcaoStation("HNL")).toBe("PHNL");
     expect(toIcaoStation("SJU")).toBe("TJSJ");
+  });
+
+  it("Q13.5: computes RAIL CLOCK MM/DD strictly in UTC and rolls over cleanly at 00:00Z independent of local station date", () => {
+    // 2026-12-07 23:59:59Z -> still 12/07 UTC (17:59 CST in DAL)
+    const beforeMidnightZ = Date.UTC(2026, 11, 7, 23, 59, 59);
+    expect(formatUtcDateMmDd(beforeMidnightZ)).toBe("12/07");
+    expect(formatDualClock(beforeMidnightZ, "DAL")).toEqual({
+      utcDate: "12/07",
+      utcTime: "23:59Z",
+      localTime: "17:59",
+      stationDisplay: "DAL"
+    });
+
+    // 2026-12-08 00:00:00Z -> rolls over immediately to 12/08 UTC even though DAL local time is still 18:00 on 12/07!
+    const atMidnightZ = Date.UTC(2026, 11, 8, 0, 0, 0);
+    expect(formatUtcDateMmDd(atMidnightZ)).toBe("12/08");
+    expect(formatDualClock(atMidnightZ, "DAL")).toEqual({
+      utcDate: "12/08",
+      utcTime: "00:00Z",
+      localTime: "18:00",
+      stationDisplay: "DAL"
+    });
+
+    // Year rollover: 2026-12-31 23:59Z -> 2027-01-01 00:00Z
+    expect(formatDualClock(Date.UTC(2026, 11, 31, 23, 59, 0), "ANC").utcDate).toBe("12/31");
+    expect(formatDualClock(Date.UTC(2027, 0, 1, 0, 0, 0), "ANC")).toMatchObject({
+      utcDate: "01/01",
+      utcTime: "00:00Z",
+      stationDisplay: "ANC"
+    });
   });
 
   it("distinguishes 3-4 digit nose prefixes from full N-numbers and invalid strings", () => {

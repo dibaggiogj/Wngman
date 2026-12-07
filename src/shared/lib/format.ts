@@ -142,15 +142,28 @@ export function formatDateKeyMmDdYy(tsMs: number, timeZone?: string): string {
   }
 }
 
+export function formatUtcDateMmDd(tsMs: number): string {
+  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${mm}/${dd}`;
+}
+
 export function formatDualClock(
   nowMs = Date.now(),
   stationRaw = ""
-): { readonly utcTime: string; readonly localTime: string; readonly stationDisplay: string } {
+): {
+  readonly utcDate: string;
+  readonly utcTime: string;
+  readonly localTime: string;
+  readonly stationDisplay: string;
+} {
+  const utcDate = formatUtcDateMmDd(nowMs);
   const utcTime = `${formatTime24(nowMs, "UTC")}Z`;
   const stationDisplay = normalizeStation3(stationRaw) || "---";
   const tz = getStationTimezone(stationRaw);
   const localTime = formatTime24(nowMs, tz);
-  return { utcTime, localTime, stationDisplay };
+  return { utcDate, utcTime, localTime, stationDisplay };
 }
 
 /**

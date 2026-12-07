@@ -34,12 +34,22 @@ body.rail-icons-only {
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-ctrl);
-  padding: 6px 4px;
+  padding: 5px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.rail-clock-date {
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: var(--text-muted);
+  line-height: 1.05;
+  letter-spacing: 0.05em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -71,11 +81,13 @@ body.rail-icons-only {
   text-align: center;
   letter-spacing: 0.08em;
   user-select: none;
+  flex-shrink: 0;
 }
 
 .rail-btn {
   width: 100%;
   min-height: 44px;
+  flex-shrink: 0;
   padding: 8px 4px;
   border-radius: var(--radius-ctrl);
   font-size: 0.68rem;
@@ -184,15 +196,17 @@ body.profile-locked .rail-btn.lockable {
 .rail-unread-dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background-color: var(--blue); box-shadow: 0 0 0 2px var(--surface); }
 .rail-voice-count { font-size: 0.6rem; font-weight: 900; color: var(--green); }
 
-.rail-divider { display: flex; align-items: center; gap: 4px; margin: 4px 0 2px; color: var(--text-muted); font-size: 0.66rem; font-weight: 900; letter-spacing: 0.08em; }
+.rail-divider { display: flex; align-items: center; gap: 4px; margin: 3px 0 1px; color: var(--text-muted); font-size: 0.66rem; font-weight: 900; letter-spacing: 0.08em; flex-shrink: 0; }
+.rail-divider:has(+ .rail-ac-list:empty) { display: none; }
 .rail-divider::before, .rail-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
 
-.rail-ac-list { display: flex; flex-direction: column; gap: 6px; }
+.rail-ac-list { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 
 .rail-ac-btn {
   position: relative;
   width: 100%;
   min-height: 44px;
+  flex-shrink: 0;
   padding: 0.55rem 0.32rem 0.55rem 1.15rem;
   border-radius: var(--radius-ctrl);
   background-color: var(--surface);
@@ -296,6 +310,29 @@ html[data-theme="red"] .ac-plane-divider-img { filter: sepia(1) hue-rotate(-40de
   .wn-latest-banner:has(> .td-head-s) {
     flex-direction: column;
     align-items: flex-start;
+    gap: 3px;
+  }
+}
+
+@media (max-height: 440px) {
+  .left-rail {
+    gap: 3px;
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .rail-clock {
+    padding: 3px 3px;
+    gap: 1px;
+  }
+  .rail-station-badge {
+    padding: 2px 4px;
+    font-size: 0.66rem;
+    line-height: 1.1;
+  }
+  .rail-divider {
+    margin: 1px 0;
+  }
+  .rail-ac-list {
     gap: 3px;
   }
 }
