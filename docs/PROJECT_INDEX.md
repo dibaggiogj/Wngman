@@ -66,7 +66,7 @@
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.
 - `src/shared/ui/toast-modal.ts` — Bottom-center safe-area toast notifier and stackable back-button-aware modals (with Two-Display titles, atomic comma-list support, and flashing red `⚠` cowl/door closeout banners).
 - `src/shared/ui/two-display-text.ts` — Pure-DOM Two-Display typography helpers (`setTwoDisplayHeading`, `setNonDanglingText`, `appendAtomicCommaList`) eliminating mobile-portrait dangling connectors and split modal items.
-- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`, `folder`, `moreHorizontal`) and `44×44 px` inline input `✕` clear wrapper.
+- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`, `folder`, `moreHorizontal`, `arrowToTop`, `search`, `toolBag`, `gear`, and 9 aviation tool icons) and `44×44 px` inline input `✕` clear wrapper.
 - `src/shared/ui/responsive-placeholder.ts` — Mobile-safe compact input placeholder observer keeping touch inputs readable on narrow viewports.
 - `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, 3-tier corner radii, tactile `:active` & reduced-motion rules, `44×44 px` controls/clear buttons, modals, and bottom-center toasts.
 - `src/shared/styles/shell.css` — App shell, Left Rail `tabular-nums` dual clock, `3px` amber active edge bar, contextual `SYNC` button/dot, preview-host banner, Brand Bar, and What's New styles.
@@ -75,6 +75,7 @@
 - `src/shared/styles/comms-profile-admin.css` — Crew Lobbies, headerless SFU Crew Comms (`← [TAIL / LOBBY]` + `LEAVE ROOM` + `LIVE` pill), roster, 10h chat, and OLED Pocket Lock styles.
 - `src/shared/styles/profile-admin.css` — Profile 2-line portrait gate banner, collapsible padlock cards, OEM/`OTHER COMMERCIAL`/`CARRIER FILTER` rows, inline `RUN / TAXI` status/flag, Feedback, and Owner Admin styles.
 - `src/shared/styles/smart-workflows.css` — Collapsible `SHIFT BOARD` multi-photo preview window and 3-tier carrier nose filter styles.
+- `src/shared/styles/toolkit.css` — `LIBRARY` 3-tab `TOOL BOX` & `CONFIG` controls, `AIRCRAFT OVERVIEW` fixed `TOOL BAR` & 3-column `TOOL BAG` grid, and 4-part self-explanatory tool modal styles.
 - `src/shared/test/setup.ts` — Vitest browser setup (`fake-indexeddb/auto`, `matchMedia`, and Blob URL stubs).
 - `src/shared/shared.test.ts` — Unit & security tests for strict `script-src 'self'` CSP, normalizers, captive-portal HTTP shields, OPFS path guards, and diagnostics sanitization.
 
@@ -90,8 +91,9 @@
 - `src/entities/aircraft/store-helpers.ts` — Pure Aircraft record builders, flight merger, LOTO item factory, and Task apply/undo state helpers.
 - `src/entities/aircraft/store.ts` — Up to 6 open A/C tabs, `RON`-safe flight refresh, LOTO, Cowls/Doors, Task apply/undo, OPFS tail photos, and closeout gate.
 - `src/entities/tasks/store.ts` — Personal Tasks store (`LOTO | COWLS / DOORS | NOTE` steps, ATA sorting, and fleet filtering).
+- `src/entities/toolkit/store.ts` — Extensible built-in tool layout store (`tool_layout_v1` in `profile_prefs`: `barIds`, `bagIds`, `hiddenIds`, default blank) and viewport overflow partitioner.
 - `src/entities/docs/folders.ts` — 2-level scope-agnostic `LIBRARY` custom folder store (`doc_folders`), depth-2 validators, breadcrumb/path formatters, and idempotent `.zip` folder tree merger.
-- `src/entities/docs/store.ts` — Local OPFS + IndexedDB PDF/image/card Library store with `folderId`/`pinned` support, collision-safe folder deletion/OPFS cleanup, SHA-256 deduplication, and fleet-only Quick Ref filtering.
+- `src/entities/docs/store.ts` — Local OPFS + IndexedDB PDF/image/card Library store with `folderId`/`pinned`/PDF `lastPage` support, collision-safe folder deletion/OPFS cleanup, SHA-256 deduplication, and fleet-only Quick Ref filtering.
 - `src/entities/docs/folders.test.ts` — Unit tests for IDB v1→v2 upgrade safety, strict 2-level folder cap, collision-safe `DELETE FOLDER ONLY`, OPFS-clean `DELETE FOLDER & DOCS`, and `QUICK REF` fleet invariance.
 - `src/entities/weather/store.ts` — IndexedDB station METAR, alerts, coordinates, and 12-hour forecast cache with `°F`/`°C`, sustained `WIND` (`VRB`/`CALM`), and `GUST` (`NONE`/`--`) formatters.
 - `src/entities/entities.test.ts` — Domain tests verifying Profile gate, `known_tails` ETOPS survival, `SHIFT BOARD` OPFS isolation, `cbDisplayFormat` toggle, 5 built-in LOTO types + legacy migration, coupled cowls, Task undo, and Quick Ref rules.
@@ -111,9 +113,24 @@
 - `src/features/qr-sync/qr-modals.ts` — Expanded QR share/print modal (`PRINT QR`, `COPY QR IMAGE`, `SAVE QR PNG`, `DONE` + Admin backup-code print toggle), online `WNGCREW2:` group-switch/unlock verifier, and `1024px` `BarcodeDetector` + bundled `jsQR` scanner (with `.zip` URL camera/torch teardown).
 - `src/features/qr-sync/qr-sync.test.ts` — Automated optical QR round-trip CI gate (V1–26 Alphanumeric & Byte modes, `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, multi-group `WNGCREW2:`, and PC print sheet verification).
 - `src/features/qr-sync/qr-zip-url.test.ts` — Unit & security tests for `https://.../*.zip` QR parsing, non-`https:` scheme rejection, camera/torch teardown, Crew QR isolation, and zero-`fetch()` `noopener,noreferrer` handoff.
-- `src/features/doc-viewer/viewer-modal.ts` — Self-hosted `pdfjs-dist` multi-page `<canvas>` PDF viewer, zoomable image viewer, and Quick Ref card viewer.
-- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import (including 2-level `folders[]`, idempotent folder merging, and legacy v1 `.zip` root fallback) and `.json` Workspace backup/restore.
-- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat`, custom LOTO/door configs, and 2-level folder merging.
+- `src/features/doc-viewer/pdf-search-engine.ts` — Pure `pdfjs-dist` `getTextContent()` session indexer, case-insensitive single/multi-span matcher, percentage highlight box projector, and `1..N` page/match clamping helpers.
+- `src/features/doc-viewer/pdf-viewer-pane.ts` — PDF toolbar (`PG X / N` inline jump, `⤒` Return-to-Top, `🔍` search strip + `"X / Y"` / zero-text notice), percentage-aligned amber highlight overlays, and debounced/on-close `lastPage` resume.
+- `src/features/doc-viewer/viewer-modal.ts` — Self-hosted `pdfjs-dist` multi-page `<canvas>` PDF viewer host, zoomable image viewer, and Quick Ref card viewer.
+- `src/features/doc-viewer/pdf-search-engine.test.ts` — Unit tests for PDF search match indexing/navigation, zero-text PDF detection, page clamping, and `DOCS_META` `lastPage` persistence.
+- `src/features/toolkit/registry.ts` — Lightweight (~1 KB) metadata-only `TOOL_REGISTRY` mapping all 9 built-in tools to their per-tool lazy `import()` chunks and modal launcher.
+- `src/features/toolkit/tool-shell.ts` — Shared lazy-only 4-part self-explanatory tool layout builder (purpose banner, labeled inputs, `tabular-nums` primary output card, and disclosed live formula box).
+- `src/features/toolkit/tools/torque.ts` — Lazy-loaded `TORQUE` crowfoot/extension wrench calculator (FAA AC 43.13-1B forward `Tw` & reverse `Ta`, inline SVG `L`/`E`/`θ` diagram, and `180°` `L <= E` safety guard).
+- `src/features/toolkit/tools/units.ts` — Lazy-loaded `UNITS` aviation converter (`FROM → TO` across Torque, Pressure, Temp, Length, Weight, and Volume with inline factors).
+- `src/features/toolkit/tools/drill-frac.ts` — Lazy-loaded `DRILL / FRAC` US fractional (`1/64"`–`1"`), decimal, mm, Number (`#1`–`#60`), and Letter (`A`–`Z`) drill matcher and chart.
+- `src/features/toolkit/tools/mix-ratio.ts` — Lazy-loaded `MIX RATIO` two-part sealant/paint/potting weight calculator (`TARGET TOTAL WEIGHT` & `GIVEN PART A → ADD PART B`).
+- `src/features/toolkit/tools/leak-rate.ts` — Lazy-loaded `LEAK RATE` pneumatic/hydraulic/cabin decay calculator (`ΔPSI`, `PSI/MIN`, `PSI/HR` from `MM:SS` with `0` time & rise guards).
+- `src/features/toolkit/tools/electrical.ts` — Lazy-loaded `ELECTRICAL` 3-mode calculator (2-of-4 Ohm's Law `28V`/`115V`, Parallel Resistors, and pure-resistance 2-way DC copper wire drop).
+- `src/features/toolkit/tools/hardware.ts` — Lazy-loaded `HARDWARE` `AN3`–`AN16` standard bolt diameter, hex wrench, UNF thread pitch, and `1/8"` length dash decoder.
+- `src/features/toolkit/tools/sheet-metal.ts` — Lazy-loaded `SHEET METAL` Bend Allowance (`K = 0.446` AC 43.13-1B ref), Setback, flat pattern, and shop-practice rivet proportions (`1.5D`, `0.5D`, `2D`, `4D–6D`).
+- `src/features/toolkit/tools/density-alt.ts` — Lazy-loaded `DENSITY ALT` Pressure Altitude, ISA temp/deviation, and Density Altitude calculator.
+- `src/features/toolkit/toolkit.test.ts` — Unit tests covering all 9 tool formulas/guards, 4-part modal rendering, `TOOL_REGISTRY`, and `BAR` / `BAG` / `HIDE` layout & overflow partitioning.
+- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import (including 2-level `folders[]`, idempotent folder merging, and legacy v1 `.zip` root fallback) and `.json` Workspace backup/restore (including `toolLayout`).
+- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat`, `toolLayout`, custom LOTO/door configs, and 2-level folder merging.
 - `src/features/weather-radar/radar-controller.ts` — Interactive Leaflet NEXRAD loop (`RE-CENTER`, `PAUSE`/`PLAY`, `maxNativeZoom: 12`, gesture-paused tile loading).
 - `src/features/crew-comms/sfu-audio-helpers.ts` — Opus SDP hardening, ramp mic capture, TURN fetcher, Wake Lock, and keep-alive audio helpers.
 - `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
@@ -135,7 +152,8 @@
 - `src/pages/shared/fleet-manufacturer-tabs.test.ts` — Unit tests for strict `MY FLEETS` OEM grouping (zero unselected-fleet leaks), 3-state `VIEW` cycle, and `SORT: ATA` ↔ `SORT: A-Z` toggle state.
 - `src/pages/home/shift-board-widget.ts` — Collapsible camera-only multi-photo `SHIFT BOARD` window (`wngman/home-board/*`, single-row mobile-portrait `BOARD 1..N` pills + `✕`, zoomable `PHOTO VIEWER`, and independent clear).
 - `src/pages/home/home-page.ts` — Home page hosting `SHIFT BOARD`, tail/3–4 digit 3-tier FAA nose launcher (zero inline `✕` clear; bottom `SHOW ALL CARRIERS` in mobile portrait), `b737-divider.png`, and separate shift `NOTEPAD / PHOTOS`.
-- `src/pages/aircraft/overview-page.ts` — Aircraft Overview (`ETOPS` toggle, `SET FLEET ▾`, flight grid, 5-button safety grid, Notepad/Photos, and Close Out gate).
+- `src/pages/aircraft/overview-toolbar.ts` — Unlabeled fixed `AIRCRAFT OVERVIEW` `TOOL BAR` card (`[data-slot="timers-anchor"]`, `#1`–`#3` portrait / `ResizeObserver` wide-display `BAR` icons, and `TOOL BAG` 3-column overflow + `BAG` modal).
+- `src/pages/aircraft/overview-page.ts` — Aircraft Overview (`ETOPS` toggle, `SET FLEET ▾`, flight grid, 5-button safety grid, fixed `TOOL BAR` / `TOOL BAG`, Notepad/Photos, and Close Out gate).
 - `src/pages/aircraft/loto-cb-table.ts` — Fleet/OEM-adaptive task-card `C/B` table renderer (`panel_grouped` & `inline_table`, zero ID column, instant `✕` delete, and `OPEN`/`VERIFIED` toggle).
 - `src/pages/aircraft/loto-cb-table.test.ts` — Unit tests verifying CRJ 3-part sub-grid (`CBP-2 5E5`) and all-OEM `C/B` coordinate parsing plus OEM/Generic table DOM rendering.
 - `src/pages/aircraft/loto-config-modal.ts` — Two-tab `LOTO CONFIG` modal (`LOTO ITEMS` with `OEM FORMATS` | `GENERIC FORMAT` toggle + 5 built-in types, and `COWLS / DOORS` with collapsible `MY FLEETS` manufacturer tabs + `WNGLOTO2:` QR sync).
@@ -147,7 +165,9 @@
 - `src/pages/library/library-folder-modals.ts` — Folder create/rename/move modals, `MOVE TO FOLDER` picker, 3-button `DELETE NON-EMPTY FOLDER` modal, and `•••` document/folder action sheets.
 - `src/pages/library/library-guide-modal.ts` — 4-tab `LIBRARY GUIDE` (`size: "lg"`: `CREATE` | `IMPORT` | `EXPORT` | `SHARE`) carrier-agnostic aviation help modal.
 - `src/pages/library/library-rows.ts` — Compact folder tile builder, decluttered 2-line tap-to-open Document rows (`PDF` / `IMG` / `CARD` badges + `•••` trigger), Personal Task rows, and ATA grouper.
-- `src/pages/library/library-page.ts` — `LIBRARY` page (`DOCUMENTS` | `TASKS` tabs, collapsible `.zip` Export/Import, QR scanner, `?` `LIBRARY GUIDE`, compact sticky `DOCUMENTS` search/breadcrumb bar, 3-state `VIEW` toggle, and collapsible `MY FLEETS` filter tabs).
+- `src/pages/library/toolbox-config.ts` — `LIBRARY -> TOOL BOX` `CONFIG` mode renderer (`TOOL BAR ORDER` `#1..#N` + `MOBILE BAR` badge, `◀`/`▶` reorder, `RESET DEFAULTS`, and `BAR | BAG | BOX | HIDE` segmented pills).
+- `src/pages/library/toolbox-tab.ts` — Lazy-loaded `LIBRARY -> TOOL BOX` tab renderer (active tool cards, `CONFIG` / `DONE` toggle, and collapsed `HIDDEN TOOLS (N) ▾` drawer).
+- `src/pages/library/library-page.ts` — `LIBRARY` page (`DOCUMENTS` | `TASKS` | `TOOL BOX` tabs, collapsible `.zip` Export/Import, QR scanner, `?` `LIBRARY GUIDE`, compact sticky `DOCUMENTS` search/breadcrumb bar, 3-state `VIEW` toggle, and collapsible `MY FLEETS` filter tabs).
 - `src/pages/weather/weather-page.ts` — `WEATHER` page with `°F`/`°C` & `MPH`/`KT` toggles, `LAST UPDATED - HH:MM` badge, 12h strip, and NEXRAD radar.
 - `src/pages/comms/crew-access-modal.ts` — Crew QR / Backup Text Code switch modal (with headerless `SWITCH CREW ACCESS GROUP?` confirm) and reusable amber grace countdown banner.
 - `src/pages/comms/lobbies-page.ts` — Group- & station-scoped `CREW LOBBIES` page with Crew QR share/scan, `SCAN NEW QR TO SHARE` grace lock, `SCAN / SWITCH QR`, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.
@@ -191,3 +211,4 @@
 - `e2e/mobile-portrait-layout.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying `turnId` closeout/re-add safety, optically centered bold SVG back arrows, `PAD` header mic scroll guard, `13.5px` portrait `UI SCALE` lock, touch vs fine-pointer `PHOTO VIEWER` zoom, and `Range.getClientRects()` dangling-wrap & single-row guardrails.
 - `e2e/queue9-loto-fleets.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying CRJ `CBP-2 5E5` `C/B` grid parsing and strict `PROFILE -> MY FLEETS` manufacturer tab scoping across `LOTO CONFIG` and `LIBRARY`.
 - `e2e/queue10-library-folders.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying 2-level folders, decluttered `DOCUMENTS` rows, 3-state `VIEW` cycle, compact sticky bar, idempotent `.zip` round-trip, IT-safe `https://.../*.zip` QR handoff + camera/torch stop, and 4-tab `LIBRARY GUIDE`.
+- `e2e/queue11-pdf-toolbox.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying PDF `PG X / N` page jump, `⤒` Return-to-Top, amber text search + zero-text notice, `lastPage` resume, 3-tab `LIBRARY` `TOOL BOX` `CONFIG`, fixed `AIRCRAFT OVERVIEW` `TOOL BAR` / `TOOL BAG` overflow, `.json` round-trip, and Airplane Mode lazy-chunk tool launch.
