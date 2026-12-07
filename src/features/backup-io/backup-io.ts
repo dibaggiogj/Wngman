@@ -45,6 +45,11 @@ import {
   importTaskTemplatesSnapshot,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import {
+  exportToolLayoutSnapshot,
+  importToolLayoutSnapshot,
+  type ToolLayoutSnapshot
+} from "@entities/toolkit/store";
 import { APP_VERSION, LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
@@ -92,6 +97,7 @@ interface WorkspaceBackupJson {
   readonly homeNotes: readonly ChecklistNoteItem[];
   readonly tasks: readonly TaskTemplateRecord[];
   readonly lotoConfig: LotoConfigRecord;
+  readonly toolLayout?: ToolLayoutSnapshot;
   readonly favorites: readonly FavoriteLobbyRecord[];
   readonly workHistory: readonly WorkHistoryEntry[];
 }
@@ -310,37 +316,42 @@ export async function importLibraryZipArchive(file: File): Promise<{
   return { docsImported, tasksImported };
 }
 
+export function buildWorkspaceBackupPayload(): WorkspaceBackupJson {
+  const prof = getProfile();
+  const { favorites, history } = exportFavoritesAndHistorySnapshot();
+
+  return {
+    schema: "wngman_workspace_v2",
+    appVersion: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    profile: {
+      lastName: prof.lastName,
+      firstInitial: prof.firstInitial,
+      station: prof.station,
+      myFleets: prof.myFleets,
+      carrierFilter: prof.carrierFilter,
+      runTaxiExp: prof.runTaxiExp,
+      theme: prof.theme,
+      railIconsOnly: prof.railIconsOnly,
+      uiScale: prof.uiScale,
+      tempUnit: prof.tempUnit,
+      windUnit: prof.windUnit,
+      lockedCards: prof.lockedCards
+    },
+    knownTails: getAllKnownTails(),
+    openAircraft: exportOpenAircraftSnapshot(),
+    homeNotes: exportHomeNotesSnapshot(),
+    tasks: exportTaskTemplatesSnapshot(),
+    lotoConfig: getLotoConfig(),
+    toolLayout: exportToolLayoutSnapshot(),
+    favorites,
+    workHistory: history
+  };
+}
+
 export async function exportWorkspaceJsonBackup(): Promise<void> {
   try {
-    const prof = getProfile();
-    const { favorites, history } = exportFavoritesAndHistorySnapshot();
-
-    const payload: WorkspaceBackupJson = {
-      schema: "wngman_workspace_v2",
-      appVersion: APP_VERSION,
-      exportedAt: new Date().toISOString(),
-      profile: {
-        lastName: prof.lastName,
-        firstInitial: prof.firstInitial,
-        station: prof.station,
-        myFleets: prof.myFleets,
-        carrierFilter: prof.carrierFilter,
-        runTaxiExp: prof.runTaxiExp,
-        theme: prof.theme,
-        railIconsOnly: prof.railIconsOnly,
-        uiScale: prof.uiScale,
-        tempUnit: prof.tempUnit,
-        windUnit: prof.windUnit,
-        lockedCards: prof.lockedCards
-      },
-      knownTails: getAllKnownTails(),
-      openAircraft: exportOpenAircraftSnapshot(),
-      homeNotes: exportHomeNotesSnapshot(),
-      tasks: exportTaskTemplatesSnapshot(),
-      lotoConfig: getLotoConfig(),
-      favorites,
-      workHistory: history
-    };
+    const payload = buildWorkspaceBackupPayload();
 
     const json = JSON.stringify(payload, null, 2);
     const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
@@ -377,6 +388,9 @@ export async function importWorkspaceJsonBackup(file: File): Promise<void> {
   }
   if (parsed.lotoConfig && typeof parsed.lotoConfig === "object") {
     await mergeImportedLotoConfig(parsed.lotoConfig);
+  }
+  if (parsed.toolLayout && typeof parsed.toolLayout === "object") {
+    await importToolLayoutSnapshot(parsed.toolLayout);
   }
   if (Array.isArray(parsed.tasks)) {
     await importTaskTemplatesSnapshot(parsed.tasks, true);

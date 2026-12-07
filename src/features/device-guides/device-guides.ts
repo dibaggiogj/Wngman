@@ -9,6 +9,7 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
+import { initToolLayoutStore } from "@entities/toolkit/store";
 import {
   APP_NAME,
   APP_VERSION,
@@ -619,6 +620,7 @@ export async function purgeAllLocalDeviceStorage(): Promise<void> {
     initLotoConfigStore(),
     initHomeWorkspaceStore(),
     initTasksStore(),
+    initToolLayoutStore(),
     initDocsStore(),
     initAircraftStore()
   ]);

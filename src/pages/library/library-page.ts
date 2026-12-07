@@ -20,6 +20,7 @@ import {
   openQrHelpModal,
   renderLibraryTasksPane
 } from "@pages/library/library-rows";
+import type { renderLibraryToolboxPane as RenderToolboxFn } from "@pages/library/toolbox-tab";
 import {
   createDocViewModeToggleButton,
   groupActiveFleetsByManufacturer,
@@ -40,14 +41,20 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export type LibraryTab = "docs" | "tasks";
+export type LibraryTab = "docs" | "tasks" | "toolbox";
 
 const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
 
 let requestedInitialTab: LibraryTab | null = null;
+let requestedToolboxConfig: boolean | null = null;
 
-export function requestLibraryTab(tab: LibraryTab): void {
+export function requestLibraryTab(
+  tab: LibraryTab,
+  options?: { readonly toolboxConfig?: boolean }
+): void {
   requestedInitialTab = tab;
+  requestedToolboxConfig =
+    options?.toolboxConfig !== undefined ? options.toolboxConfig : null;
 }
 
 function readPersistedDocViewMode(): LibraryDocViewMode {
@@ -95,6 +102,9 @@ export function mountLibraryPage(container: HTMLElement): void {
     "24 ELEC",
     "GENERAL"
   ]);
+  let toolboxConfigMode = false;
+  let toolboxHiddenOpen = false;
+  let cachedRenderToolbox: typeof RenderToolboxFn | null = null;
 
   // 1. Single-Row Top Header: LIBRARY + SCAN QR + ?
   const header = document.createElement("div");
@@ -185,18 +195,26 @@ export function mountLibraryPage(container: HTMLElement): void {
   });
   syncBackupDisclosure();
 
-  // 3. Mode Tabs: DOCUMENTS | TASKS
+  // 3. Mode Tabs: DOCUMENTS | TASKS | TOOL BOX
   const modeTabs = document.createElement("div");
-  modeTabs.className = "mode-tabs";
+  modeTabs.className = "mode-tabs mode-tabs-3";
+  modeTabs.dataset.singleRow = "true";
   const docsTabBtn = document.createElement("button");
   docsTabBtn.type = "button";
+  docsTabBtn.id = "btn-lib-tab-docs";
   docsTabBtn.className = "mode-tab-btn active";
   docsTabBtn.textContent = "DOCUMENTS";
   const tasksTabBtn = document.createElement("button");
   tasksTabBtn.type = "button";
+  tasksTabBtn.id = "btn-lib-tab-tasks";
   tasksTabBtn.className = "mode-tab-btn";
   tasksTabBtn.textContent = "TASKS";
-  modeTabs.append(docsTabBtn, tasksTabBtn);
+  const toolboxTabBtn = document.createElement("button");
+  toolboxTabBtn.type = "button";
+  toolboxTabBtn.id = "btn-lib-tab-toolbox";
+  toolboxTabBtn.className = "mode-tab-btn";
+  toolboxTabBtn.textContent = "TOOL BOX";
+  modeTabs.append(docsTabBtn, tasksTabBtn, toolboxTabBtn);
 
   const tabContentHost = document.createElement("div");
   tabContentHost.className = "lib-tab-content-host";
@@ -216,6 +234,7 @@ export function mountLibraryPage(container: HTMLElement): void {
 
     docsTabBtn.classList.toggle("active", activeTab === "docs");
     tasksTabBtn.classList.toggle("active", activeTab === "tasks");
+    toolboxTabBtn.classList.toggle("active", activeTab === "toolbox");
     tabContentHost.innerHTML = "";
 
     if (activeTab === "docs") {
@@ -559,6 +578,36 @@ export function mountLibraryPage(container: HTMLElement): void {
       return;
     }
 
+    if (activeTab === "toolbox") {
+      const mountToolbox = (fn: typeof RenderToolboxFn): void => {
+        if (activeTab !== "toolbox") return;
+        tabContentHost.innerHTML = "";
+        fn({
+          hostEl: tabContentHost,
+          isConfigMode: toolboxConfigMode,
+          isHiddenDrawerOpen: toolboxHiddenOpen,
+          onToggleConfigMode: () => {
+            toolboxConfigMode = !toolboxConfigMode;
+            renderLibrary();
+          },
+          onToggleHiddenDrawer: () => {
+            toolboxHiddenOpen = !toolboxHiddenOpen;
+            renderLibrary();
+          }
+        });
+      };
+
+      if (cachedRenderToolbox) {
+        mountToolbox(cachedRenderToolbox);
+      } else {
+        void import("@pages/library/toolbox-tab").then((mod) => {
+          cachedRenderToolbox = mod.renderLibraryToolboxPane;
+          mountToolbox(mod.renderLibraryToolboxPane);
+        });
+      }
+      return;
+    }
+
     renderLibraryTasksPane({
       hostEl: tabContentHost,
       getSearch: () => taskSearch,
@@ -581,11 +630,19 @@ export function mountLibraryPage(container: HTMLElement): void {
     activeTab = "tasks";
     renderLibrary();
   });
+  toolboxTabBtn.addEventListener("click", () => {
+    activeTab = "toolbox";
+    renderLibrary();
+  });
 
   onAppEvent("navigate", ({ page }) => {
     if (page === "library" && requestedInitialTab) {
       activeTab = requestedInitialTab;
       requestedInitialTab = null;
+      if (requestedToolboxConfig !== null) {
+        toolboxConfigMode = requestedToolboxConfig;
+        requestedToolboxConfig = null;
+      }
       renderLibrary();
     }
   });

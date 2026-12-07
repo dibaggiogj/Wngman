@@ -24,7 +24,14 @@ import {
 import { initProfileStore } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import {
+  getToolLayout,
+  initToolLayoutStore,
+  resetToolLayoutToDefaults,
+  setToolPlacement
+} from "@entities/toolkit/store";
+import {
   buildLibraryZipBytes,
+  buildWorkspaceBackupPayload,
   importLibraryZipArchive,
   importWorkspaceJsonBackup
 } from "@features/backup-io/backup-io";
@@ -43,6 +50,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     await initLotoConfigStore();
     await initHomeWorkspaceStore();
     await initTasksStore();
+    await initToolLayoutStore();
     await initDocsStore();
     await initAircraftStore();
   });
@@ -222,5 +230,61 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       (d) => d.title === "LEGACY V1 ROOT CARD"
     );
     expect(legacyImported?.folderId).toBeNull();
+  });
+
+  it("Q11.2: round-trips toolLayout across Workspace .json backup/restore, strips unknown tool IDs, and keeps backward compatibility with older .json backups", async () => {
+    expect(getToolLayout()).toEqual({ barIds: [], bagIds: [], hiddenIds: [] });
+
+    await setToolPlacement("torque", "bar");
+    await setToolPlacement("mix-ratio", "bar");
+    await setToolPlacement("units", "bag");
+    await setToolPlacement("density-alt", "hide");
+
+    const exported = buildWorkspaceBackupPayload();
+    expect(exported.toolLayout).toEqual({
+      barIds: ["torque", "mix-ratio"],
+      bagIds: ["units"],
+      hiddenIds: ["density-alt"]
+    });
+
+    await resetToolLayoutToDefaults();
+    expect(getToolLayout()).toEqual({ barIds: [], bagIds: [], hiddenIds: [] });
+
+    const jsonText = JSON.stringify({
+      ...exported,
+      toolLayout: {
+        barIds: ["torque", "unknown-future-tool", "mix-ratio"],
+        bagIds: ["units", "torque"],
+        hiddenIds: ["density-alt", "retired-tool"]
+      }
+    });
+    const jsonBytes = new TextEncoder().encode(jsonText);
+    await importWorkspaceJsonBackup({
+      size: jsonBytes.byteLength,
+      text: async () => jsonText
+    } as unknown as File);
+
+    expect(getToolLayout()).toEqual({
+      barIds: ["torque", "mix-ratio"],
+      bagIds: ["units"],
+      hiddenIds: ["density-alt"]
+    });
+
+    // Importing an older Workspace .json without toolLayout succeeds without wiping current layout
+    const olderJsonText = JSON.stringify({
+      schema: "wngman_workspace_v2",
+      appVersion: "2.0.0",
+      exportedAt: new Date().toISOString()
+    });
+    await importWorkspaceJsonBackup({
+      size: olderJsonText.length,
+      text: async () => olderJsonText
+    } as unknown as File);
+
+    expect(getToolLayout()).toEqual({
+      barIds: ["torque", "mix-ratio"],
+      bagIds: ["units"],
+      hiddenIds: ["density-alt"]
+    });
   });
 });

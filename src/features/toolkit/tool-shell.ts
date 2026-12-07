@@ -1,0 +1,188 @@
+import { setNonDanglingText } from "@shared/ui/two-display-text";
+
+export interface ToolKeyValueReadout {
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface FourPartToolShell {
+  readonly rootEl: HTMLDivElement;
+  readonly purposeEl: HTMLDivElement;
+  readonly inputsEl: HTMLDivElement;
+  readonly outputCardEl: HTMLDivElement;
+  readonly outputLabelEl: HTMLDivElement;
+  readonly outputPrimaryEl: HTMLDivElement;
+  readonly outputSubgridEl: HTMLDivElement;
+  readonly formulaBoxEl: HTMLDivElement;
+  readonly formulaEqEl: HTMLDivElement;
+  readonly formulaSubEl: HTMLDivElement;
+  readonly setOutput: (params: {
+    readonly label: string;
+    readonly primary: string;
+    readonly warning?: boolean;
+    readonly secondary?: readonly ToolKeyValueReadout[];
+  }) => void;
+  readonly setFormula: (equation: string, substituted: string) => void;
+}
+
+export function createFourPartToolShell(
+  bodyEl: HTMLElement,
+  purposeText: string,
+  noticeBannerText?: string
+): FourPartToolShell {
+  const rootEl = document.createElement("div");
+  rootEl.className = "tool-modal-stack";
+
+  // (a) 1-line plain-English purpose header
+  const purposeEl = document.createElement("div");
+  purposeEl.className = "tool-purpose-banner";
+  setNonDanglingText(purposeEl, purposeText);
+  rootEl.appendChild(purposeEl);
+
+  if (noticeBannerText) {
+    const noticeEl = document.createElement("div");
+    noticeEl.className = "tool-notice-banner";
+    setNonDanglingText(noticeEl, noticeBannerText);
+    rootEl.appendChild(noticeEl);
+  }
+
+  // (b) Explicit labeled inputs, units & presets section
+  const inputsEl = document.createElement("div");
+  inputsEl.className = "tool-inputs-section";
+  rootEl.appendChild(inputsEl);
+
+  // (c) High-contrast tabular-nums primary output card
+  const outputCardEl = document.createElement("div");
+  outputCardEl.className = "tool-output-card tabular-nums";
+
+  const outputLabelEl = document.createElement("div");
+  outputLabelEl.className = "tool-output-label";
+
+  const outputPrimaryEl = document.createElement("div");
+  outputPrimaryEl.className = "tool-output-primary tabular-nums";
+
+  const outputSubgridEl = document.createElement("div");
+  outputSubgridEl.className = "tool-output-subgrid hidden";
+
+  outputCardEl.append(outputLabelEl, outputPrimaryEl, outputSubgridEl);
+  rootEl.appendChild(outputCardEl);
+
+  // (d) Inline disclosed formula, constants & live substituted math
+  const formulaBoxEl = document.createElement("div");
+  formulaBoxEl.className = "tool-formula-box tabular-nums";
+
+  const formulaHeadEl = document.createElement("div");
+  formulaHeadEl.className = "tool-formula-head";
+  formulaHeadEl.textContent = "DISCLOSED FORMULA & LIVE SUBSTITUTED MATH";
+
+  const formulaEqEl = document.createElement("div");
+  formulaEqEl.className = "tool-formula-eq";
+
+  const formulaSubEl = document.createElement("div");
+  formulaSubEl.className = "tool-formula-sub tabular-nums";
+
+  formulaBoxEl.append(formulaHeadEl, formulaEqEl, formulaSubEl);
+  rootEl.appendChild(formulaBoxEl);
+
+  bodyEl.appendChild(rootEl);
+
+  return {
+    rootEl,
+    purposeEl,
+    inputsEl,
+    outputCardEl,
+    outputLabelEl,
+    outputPrimaryEl,
+    outputSubgridEl,
+    formulaBoxEl,
+    formulaEqEl,
+    formulaSubEl,
+    setOutput: ({ label, primary, warning = false, secondary = [] }) => {
+      outputCardEl.classList.toggle("is-warning", warning);
+      outputLabelEl.textContent = label;
+      outputPrimaryEl.textContent = primary;
+
+      outputSubgridEl.innerHTML = "";
+      if (secondary.length === 0) {
+        outputSubgridEl.classList.add("hidden");
+        return;
+      }
+      outputSubgridEl.classList.remove("hidden");
+      for (const kv of secondary) {
+        const cell = document.createElement("div");
+        cell.className = "tool-output-kv";
+        const kEl = document.createElement("span");
+        kEl.className = "tool-output-kv-k";
+        kEl.textContent = kv.label;
+        const vEl = document.createElement("span");
+        vEl.className = "tool-output-kv-v tabular-nums";
+        vEl.textContent = kv.value;
+        cell.append(kEl, vEl);
+        outputSubgridEl.appendChild(cell);
+      }
+    },
+    setFormula: (equation: string, substituted: string) => {
+      formulaEqEl.textContent = equation;
+      formulaSubEl.textContent = substituted;
+    }
+  };
+}
+
+export function createLabeledNumberField(params: {
+  readonly id: string;
+  readonly label: string;
+  readonly initialValue: string;
+  readonly placeholder?: string;
+  readonly step?: string;
+  readonly min?: string;
+}): { readonly wrapEl: HTMLDivElement; readonly inputEl: HTMLInputElement } {
+  const wrapEl = document.createElement("div");
+  wrapEl.className = "field-group";
+
+  const lbl = document.createElement("label");
+  lbl.htmlFor = params.id;
+  lbl.textContent = params.label;
+
+  const inputEl = document.createElement("input");
+  inputEl.type = "number";
+  inputEl.id = params.id;
+  inputEl.inputMode = "decimal";
+  inputEl.step = params.step ?? "any";
+  if (params.min !== undefined) {
+    inputEl.min = params.min;
+  }
+  inputEl.value = params.initialValue;
+  if (params.placeholder) {
+    inputEl.placeholder = params.placeholder;
+  }
+
+  wrapEl.append(lbl, inputEl);
+  return { wrapEl, inputEl };
+}
+
+export function createLabeledSelectField<T extends string>(params: {
+  readonly id: string;
+  readonly label: string;
+  readonly options: readonly { readonly value: T; readonly label: string }[];
+  readonly initialValue: T;
+}): { readonly wrapEl: HTMLDivElement; readonly selectEl: HTMLSelectElement } {
+  const wrapEl = document.createElement("div");
+  wrapEl.className = "field-group";
+
+  const lbl = document.createElement("label");
+  lbl.htmlFor = params.id;
+  lbl.textContent = params.label;
+
+  const selectEl = document.createElement("select");
+  selectEl.id = params.id;
+  for (const opt of params.options) {
+    const o = document.createElement("option");
+    o.value = opt.value;
+    o.textContent = opt.label;
+    selectEl.appendChild(o);
+  }
+  selectEl.value = params.initialValue;
+
+  wrapEl.append(lbl, selectEl);
+  return { wrapEl, selectEl };
+}

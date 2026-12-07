@@ -1,0 +1,117 @@
+/* ==========================================================================
+   MX Wngman — Queue #11: Library 3-Tab Tool Box, Overview Tool Bar/Bag & Tools
+   ========================================================================== */
+
+/* LIBRARY 3-Tab Single-Row Bar (DOCUMENTS | TASKS | TOOL BOX) */
+.mode-tabs.mode-tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mode-tabs.mode-tabs-3 .mode-tab-btn { min-width: 44px; min-height: 46px; padding: 10px 8px; white-space: nowrap; }
+
+/* LIBRARY -> TOOL BOX Browse & Config Mode */
+.toolbox-header-card { padding: 10px 12px; gap: 8px; }
+.toolbox-header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.toolbox-header-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.toolbox-header-title { font-size: 0.86rem; font-weight: 900; letter-spacing: 0.05em; color: var(--accent); }
+.toolbox-header-sub { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
+
+.toolbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.toolbox-tool-card { width: 100%; min-height: 62px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border-strong); display: flex; align-items: flex-start; gap: 10px; text-align: left; }
+.toolbox-tool-card:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+.toolbox-tool-icon { width: 38px; min-width: 38px; height: 38px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.toolbox-tool-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.toolbox-tool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.toolbox-tool-name { font-size: 0.88rem; font-weight: 900; color: var(--text); letter-spacing: 0.04em; }
+.toolbox-tool-purpose { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); line-height: 1.3; text-transform: uppercase; }
+
+/* Collapsed HIDDEN TOOLS (N) ▾ Drawer */
+.toolbox-hidden-disclosure { border: 1px solid var(--border); border-radius: var(--radius-card); background-color: var(--surface); overflow: hidden; }
+.toolbox-hidden-toggle { width: 100%; min-height: 46px; padding: 10px 12px; border: none; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.toolbox-hidden-toggle:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+.toolbox-hidden-body { padding: 10px; border-top: 1px solid var(--border); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+.toolbox-hidden-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border); }
+.toolbox-hidden-actions { display: inline-flex; align-items: center; gap: 6px; }
+
+/* CONFIG Mode: TOOL BAR ORDER Strip & BAR | BAG | BOX | HIDE 4-Option Pill */
+.toolbox-order-card { padding: 12px; gap: 10px; border-color: var(--accent); }
+.toolbox-order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.toolbox-order-list { display: flex; flex-direction: column; gap: 6px; }
+.toolbox-order-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); }
+.toolbox-order-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.toolbox-rank-num { font-size: 0.78rem; font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; }
+.toolbox-mobile-badge { font-size: 0.62rem; padding: 2px 6px; }
+.toolbox-order-arrows { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+.toolbox-cfg-list { display: flex; flex-direction: column; gap: 8px; }
+.toolbox-cfg-row { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.toolbox-cfg-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.toolbox-seg-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.toolbox-seg-btn { min-width: 44px; min-height: 44px; padding: 8px 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
+.toolbox-seg-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* AIRCRAFT OVERVIEW Unlabeled Fixed (Non-Scrolling) TOOL BAR Card */
+.ac-toolbar-card { padding: 8px 10px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
+.ac-toolbar-timers-slot { display: inline-flex; align-items: center; flex-shrink: 0; }
+.ac-toolbar-timers-slot:empty { display: none; }
+.ac-toolbar-bar-slots { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+.ac-toolbar-tool-btn { width: 46px; min-width: 44px; height: 46px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ac-toolbar-tool-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--accent-soft); }
+.ac-toolbar-bag-btn { min-width: 46px; min-height: 46px; height: 46px; padding: 0 10px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.ac-toolbar-bag-btn:hover:not(:disabled) { background-color: var(--accent); color: var(--accent-text); }
+.ac-toolbar-bag-count { font-size: 0.75rem; font-weight: 900; line-height: 1; }
+
+/* TOOL BAG Modal (3-Column Grid + Corner ⚙ + Empty State) */
+.tool-bag-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tool-bag-top-hint { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
+.tool-bag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tool-bag-tile { min-width: 44px; min-height: 82px; padding: 10px 6px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.tool-bag-tile:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+.tool-bag-tile-icon { color: var(--accent); display: inline-flex; align-items: center; justify-content: center; }
+.tool-bag-tile-label { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.02em; line-height: 1.2; word-break: break-word; }
+.tool-bag-overflow-tag { font-size: 0.6rem; padding: 1px 5px; font-variant-numeric: tabular-nums; }
+.tool-bag-empty-box { padding: 16px 12px; border-radius: var(--radius-card); border: 1px dashed var(--border-strong); background-color: var(--surface-2); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.tool-bag-empty-title { font-size: 0.86rem; font-weight: 900; color: var(--text); }
+.tool-bag-empty-sub { font-size: 0.75rem; font-weight: 800; color: var(--text-muted); line-height: 1.4; }
+
+/* 4-Part Self-Explanatory Tool Modal Layout */
+.tool-modal-stack { display: flex; flex-direction: column; gap: 10px; }
+.tool-purpose-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border-left: 3px solid var(--accent); font-size: 0.76rem; font-weight: 800; color: var(--text); line-height: 1.35; }
+.tool-notice-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); font-size: 0.74rem; font-weight: 900; text-align: center; letter-spacing: 0.04em; }
+.tool-inputs-section { display: flex; flex-direction: column; gap: 8px; }
+.tool-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tool-chip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tool-chip-btn { min-height: 44px; min-width: 44px; padding: 8px 11px; border-radius: var(--radius-ctrl); font-size: 0.74rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); font-variant-numeric: tabular-nums; }
+.tool-chip-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.tool-svg-diagram { padding: 8px 10px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1px solid var(--border); display: flex; justify-content: center; }
+.tool-svg-diagram svg { display: block; width: 100%; max-width: 420px; height: auto; }
+.tool-output-card { padding: 12px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1.5px solid var(--accent); display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+.tool-output-card.is-warning { border-color: var(--red); background-color: var(--red-soft); }
+.tool-output-label { font-size: 0.7rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
+.tool-output-primary { font-size: 1.24rem; font-weight: 900; color: var(--accent); line-height: 1.2; word-break: break-word; }
+.tool-output-card.is-warning .tool-output-primary { color: var(--red); font-size: 0.92rem; }
+.tool-output-subgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.tool-output-kv { display: flex; flex-direction: column; gap: 2px; }
+.tool-output-kv-k { font-size: 0.65rem; font-weight: 900; color: var(--text-muted); }
+.tool-output-kv-v { font-size: 0.86rem; font-weight: 900; color: var(--text); }
+.tool-formula-box { padding: 9px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+.tool-formula-head { font-size: 0.66rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
+.tool-formula-eq { font-size: 0.75rem; font-weight: 900; color: var(--accent); text-transform: none; word-break: break-word; }
+.tool-formula-sub { font-size: 0.74rem; font-weight: 800; color: var(--text); text-transform: none; word-break: break-word; line-height: 1.35; }
+.tool-ref-table-wrap { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); }
+.tool-ref-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; padding: 7px 9px; border-bottom: 1px solid var(--border); font-size: 0.74rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tool-ref-row:last-child { border-bottom: none; }
+.tool-ref-row.is-match { background-color: var(--accent-soft); color: var(--accent); }
+
+@media (max-width: 480px) {
+  .mode-tabs.mode-tabs-3 { gap: 5px; }
+  .mode-tabs.mode-tabs-3 .mode-tab-btn { padding: 8px 4px; font-size: 0.71rem; letter-spacing: 0.01em; }
+  .toolbox-grid { grid-template-columns: 1fr; }
+  .toolbox-seg-4 { gap: 5px; }
+  .toolbox-seg-btn { padding: 8px 2px; font-size: 0.71rem; letter-spacing: 0.01em; }
+  .ac-toolbar-card { padding: 7px 8px; gap: 6px; }
+  .ac-toolbar-bar-slots { gap: 5px; }
+  .ac-toolbar-tool-btn { width: 44px; height: 44px; }
+  .ac-toolbar-bag-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 8px; }
+  .tool-bag-grid { gap: 6px; }
+  .tool-bag-tile { padding: 8px 4px; min-height: 76px; }
+  .tool-bag-tile-label { font-size: 0.67rem; }
+  .tool-grid-2 { grid-template-columns: 1fr; }
+}

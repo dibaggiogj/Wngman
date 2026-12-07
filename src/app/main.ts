@@ -6,6 +6,7 @@ import "@shared/styles/library-weather.css";
 import "@shared/styles/comms-profile-admin.css";
 import "@shared/styles/profile-admin.css";
 import "@shared/styles/smart-workflows.css";
+import "@shared/styles/toolkit.css";
 
 import { initRouterAndShell } from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";
@@ -18,6 +19,7 @@ import {
   initProfileStore
 } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
+import { initToolLayoutStore } from "@entities/toolkit/store";
 import { initWeatherStore } from "@entities/weather/store";
 import { initCrewCommsFeature } from "@features/crew-comms/comms-client";
 import { initDeviceGuidesFeature } from "@features/device-guides/device-guides";
@@ -131,6 +133,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
       initLotoConfigStore(),
       initHomeWorkspaceStore(),
       initTasksStore(),
+      initToolLayoutStore(),
       initDocsStore()
     ]);
     await initAircraftStore();

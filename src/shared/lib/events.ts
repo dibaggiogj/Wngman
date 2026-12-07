@@ -30,7 +30,7 @@ export interface AppEventMap {
     readonly reason: string;
   };
   readonly library_changed: {
-    readonly scope: "docs" | "tasks" | "loto_config" | "all";
+    readonly scope: "docs" | "tasks" | "loto_config" | "toolkit" | "all";
   };
   readonly weather_changed: {
     readonly station: string;

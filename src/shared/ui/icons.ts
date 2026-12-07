@@ -18,7 +18,18 @@ export type UiIconName =
   | "folder"
   | "moreHorizontal"
   | "arrowToTop"
-  | "search";
+  | "search"
+  | "toolBag"
+  | "gear"
+  | "torqueWrench"
+  | "unitSwap"
+  | "drillBit"
+  | "mixScale"
+  | "pressureGauge"
+  | "boltZap"
+  | "hexBolt"
+  | "sheetBend"
+  | "densityAlt";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -241,6 +252,94 @@ export function createUiIcon(
       svg.append(
         makeCircle("10.8", "10.8", "6.3"),
         makePath("m15.5 15.5 4.5 4.5", "none", "2.2")
+      );
+      break;
+    }
+    case "toolBag": {
+      svg.append(
+        makePath("M8.5 7V5.4A1.9 1.9 0 0 1 10.4 3.5h3.2A1.9 1.9 0 0 1 15.5 5.4V7"),
+        makePath("M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-10Z"),
+        makePath("M4 12.2h16"),
+        makePath("M12 10.6v3.2", "none", "2.2")
+      );
+      break;
+    }
+    case "gear": {
+      svg.append(
+        makeCircle("12", "12", "3.2"),
+        makePath("M12 2.8v2.1M12 19.1v2.1M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2.8 12h2.1M19.1 12h2.1M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5", "none", "2.1"),
+        makeCircle("12", "12", "6.8")
+      );
+      break;
+    }
+    case "torqueWrench": {
+      svg.append(
+        makePath("M14.7 6.3a4.5 4.5 0 0 0-5.9 5.9l-5 5a1.6 1.6 0 0 0 2.3 2.3l5-5a4.5 4.5 0 0 0 5.9-5.9l-2.4 2.4-2.3-2.3 2.4-2.4Z")
+      );
+      break;
+    }
+    case "unitSwap": {
+      svg.append(
+        makePath("M4 8h15"),
+        makePath("m15 4 4 4-4 4"),
+        makePath("M20 16H5"),
+        makePath("m9 12-4 4 4 4")
+      );
+      break;
+    }
+    case "drillBit": {
+      svg.append(
+        makePath("M12 3 9.2 6.5v13a1 1 0 0 0 1 1h3.6a1 1 0 0 0 1-1v-13L12 3Z"),
+        makePath("m9.2 9.5 5.6 2.5"),
+        makePath("m9.2 13.5 5.6 2.5")
+      );
+      break;
+    }
+    case "mixScale": {
+      svg.append(
+        makePath("M6 4h12l-1.6 14.5a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6 4Z"),
+        makePath("M6.9 12h10.2"),
+        makePath("M7.4 16h9.2")
+      );
+      break;
+    }
+    case "pressureGauge": {
+      svg.append(
+        makeCircle("12", "13", "7.5"),
+        makePath("m12 13 3.6-3.6", "none", "2.2"),
+        makeCircle("12", "13", "1.3", "currentColor"),
+        makePath("M9.5 3h5")
+      );
+      break;
+    }
+    case "boltZap": {
+      svg.appendChild(
+        makePath(
+          "M13.2 2.8 5.5 13.2h5.7l-1 8 8.3-10.4h-5.8l.5-8Z",
+          options.filled ? "currentColor" : "none"
+        )
+      );
+      break;
+    }
+    case "hexBolt": {
+      svg.append(
+        makePath("M12 3 19.5 7.3v9.4L12 21l-7.5-4.3V7.3L12 3Z"),
+        makeCircle("12", "12", "3.4")
+      );
+      break;
+    }
+    case "sheetBend": {
+      svg.append(
+        makePath("M4 19h8.5a3 3 0 0 0 2.6-1.5L19.5 9", "none", "2.3"),
+        makePath("M8.5 19a5.5 5.5 0 0 0 4.6-2.5")
+      );
+      break;
+    }
+    case "densityAlt": {
+      svg.append(
+        makePath("m3 19 6.2-10.5 4.1 6.5 2.7-4.2L21 19H3Z"),
+        makePath("M15.5 4.5h5v5"),
+        makePath("m15 10 5.5-5.5")
       );
       break;
     }

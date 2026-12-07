@@ -24,6 +24,7 @@ import {
 import { getHomeStation3, getProfile } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
+import { createAircraftOverviewToolbar } from "@pages/aircraft/overview-toolbar";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -296,6 +297,9 @@ export function mountOverviewPage(container: HTMLElement): void {
 
   actionGrid.append(cowlsBtn, quickRefBtn, lotoBtn, tasksUndoCell, commsBtn);
 
+  // 3b. Unlabeled Fixed (Non-Scrolling) TOOL BAR & TOOL BAG Card (between CREW COMMS and NOTEPAD / PHOTOS)
+  const overviewToolbar = createAircraftOverviewToolbar();
+
   // 4. Tail-Scoped NOTEPAD / PHOTOS Widget
   const notepadWidget = createNotepadPhotosWidget({
     titlePrefix: "AIRCRAFT",
@@ -350,6 +354,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     infoCard,
     dividerEl,
     actionGrid,
+    overviewToolbar.cardEl,
     notepadWidget.cardEl,
     closeoutBtn
   );
@@ -417,6 +422,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     setOverviewButtonLabel(closeoutBtn, buildCloseoutBlockedLabel(ac));
 
     renderedAircraftId = ac.id;
+    overviewToolbar.refresh();
     notepadWidget.refresh();
   };
 
