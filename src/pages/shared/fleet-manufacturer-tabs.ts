@@ -45,15 +45,10 @@ export interface ActiveManufacturerFleetGroup {
 }
 
 export function groupActiveFleetsByManufacturer(
-  myFleets: Iterable<string>,
-  extraReferencedFleets: Iterable<string> = []
+  myFleets: Iterable<string>
 ): ActiveManufacturerFleetGroup[] {
   const combined = new Set<string>();
   for (const raw of myFleets) {
-    const norm = normalizeFleetCode(raw);
-    if (norm) combined.add(norm);
-  }
-  for (const raw of extraReferencedFleets) {
     const norm = normalizeFleetCode(raw);
     if (norm) combined.add(norm);
   }
@@ -88,7 +83,6 @@ export interface MultiFleetManufacturerSelectorOptions {
   readonly isAllSelected: boolean;
   readonly selectedFleets: Set<string>;
   readonly expandedOems: Set<string>;
-  readonly extraFleets?: Iterable<string>;
   readonly onSetAllSelected: (nextAll: boolean) => void;
   readonly onRefresh: () => void;
 }
@@ -114,15 +108,7 @@ export function renderMultiFleetManufacturerSelector(
   topRow.appendChild(allChip);
   container.appendChild(topRow);
 
-  const extra = new Set<string>(selectedFleets);
-  if (options.extraFleets) {
-    for (const fl of options.extraFleets) extra.add(fl);
-  }
-
-  const groups = groupActiveFleetsByManufacturer(
-    getProfile().myFleets.fleets,
-    extra
-  );
+  const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
 
   if (groups.length === 0) {
     const empty = document.createElement("div");
@@ -200,7 +186,6 @@ export interface LibraryDocFleetFilterOptions {
   readonly container: HTMLElement;
   readonly activePill: string;
   readonly expandedOems: Set<string>;
-  readonly extraDocFleets: Iterable<string>;
   readonly onSelectPill: (nextPill: string) => void;
   readonly onRefresh: () => void;
 }
@@ -211,10 +196,7 @@ export function renderLibraryDocFleetFilterTabs(
   const { container, activePill, expandedOems } = options;
   container.innerHTML = "";
 
-  const groups = groupActiveFleetsByManufacturer(
-    getProfile().myFleets.fleets,
-    options.extraDocFleets
-  );
+  const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
 
   const validFleetSet = new Set<string>(groups.flatMap((g) => g.fleets));
   const resolvedPill =

@@ -64,8 +64,9 @@
 - `src/shared/storage/idb.ts` — Typed `wngman_db_v2` IndexedDB engine managing all 11 local object stores.
 - `src/shared/storage/opfs.worker.ts` — Dedicated Web Worker executing OPFS binary reads/writes/deletes under `/wngman/` via Safari sync access handles.
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.
-- `src/shared/ui/toast-modal.ts` — Bottom-center safe-area toast notifier and stackable back-button-aware modals (including flashing red `⚠` cowl/door closeout banners).
-- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`) and `44×44 px` inline input `✕` clear wrapper.
+- `src/shared/ui/toast-modal.ts` — Bottom-center safe-area toast notifier and stackable back-button-aware modals (with Two-Display titles, atomic comma-list support, and flashing red `⚠` cowl/door closeout banners).
+- `src/shared/ui/two-display-text.ts` — Pure-DOM Two-Display typography helpers (`setTwoDisplayHeading`, `setNonDanglingText`, `appendAtomicCommaList`) eliminating mobile-portrait dangling connectors and split modal items.
+- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`) and `44×44 px` inline input `✕` clear wrapper.
 - `src/shared/ui/responsive-placeholder.ts` — Mobile-safe compact input placeholder observer keeping touch inputs readable on narrow viewports.
 - `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, 3-tier corner radii, tactile `:active` & reduced-motion rules, `44×44 px` controls/clear buttons, modals, and bottom-center toasts.
 - `src/shared/styles/shell.css` — App shell, Left Rail `tabular-nums` dual clock, `3px` amber active edge bar, contextual `SYNC` button/dot, preview-host banner, Brand Bar, and What's New styles.
@@ -82,7 +83,7 @@
 ## 5. Domain Entity Stores (`src/entities/`)
 - `src/entities/profile/store.ts` — 4-item Profile unlock gate, optional local `carrierFilter`, UI preferences, Run/Taxi OPFS wallet cards, 15-cap favorite lobbies, and 30-day work history.
 - `src/entities/known-tails/store.ts` — Persistent local `known_tails` ETOPS/fleet memory plus 3-tier carrier-filtered offline FAA Commercial Pack and GA shard search.
-- `src/entities/loto-config/oem-formats.ts` — Carrier-agnostic built-in OEM `C/B` format catalog (`BOEING`, `AIRBUS`, `EMBRAER`, `CRJ`, `MD`, `ATR`, `GENERIC`) and pure `C/B` panel/grid splitter.
+- `src/entities/loto-config/oem-formats.ts` — Carrier-agnostic built-in OEM `C/B` format catalog (`BOEING`, `AIRBUS`, `EMBRAER`, `CRJ`, `MD`, `ATR`, `GENERIC`) and all-OEM `C/B` panel/grid splitter (including CRJ 3-part sub-grids like `CBP-2 5E5`).
 - `src/entities/loto-config/store.ts` — 5 built-in `LOTO` action types (`C/B`, `PIN`, `SWITCH`, `VALVE`, `TAG`), `cbDisplayFormat` (`oem` vs `generic`) toggle, custom fields, custom doors, and automatic legacy config migration.
 - `src/entities/home-workspace/store.ts` — Home shift checklist notes, `wngman/home-photos/*` photos, and independent multi-photo `SHIFT BOARD` (`wngman/home-board/*` + persisted collapsed/page state).
 - `src/entities/aircraft/model.ts` — Pure Aircraft state transitions, coupled `FAN` vs `FAN / CORE` cowl rules, 3-state button calculators, and crew snapshot merger.
@@ -98,9 +99,9 @@
 
 ## 6. Feature Controllers (`src/features/`)
 - `src/features/voice-dictation/dictionary.ts` — Offline aviation MX phonetic/acronym normalizer and Smart LOTO panel/type extractor (`cb`, `pin`, `switch`, `valve`, `collar`).
-- `src/features/voice-dictation/hold-to-dictate.ts` — Hold-to-speak Web Speech controller with Android duplicate-chunk deduplication and iPadOS touch capture.
+- `src/features/voice-dictation/hold-to-dictate.ts` — Hold-to-speak Web Speech controller (supporting full-width bars and `iconOnly` header mic buttons) with Android duplicate-chunk deduplication and iPadOS touch capture.
 - `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `FLASHLIGHT` torch, `1.586:1` Run/Taxi wallet-card cropper, WebP compression, and `track.stop()`.
-- `src/features/camera-media/photo-viewer.ts` — Zoomable (`−` / `100%` / `+` + `FULL SCREEN`) local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`) and memory-safe thumbnail strip renderer.
+- `src/features/camera-media/photo-viewer.ts` — Local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`, with desktop fine-pointer `−` / `100%` / `+` zoom buttons automatically hidden on touch phones/iPads) and memory-safe thumbnail strip renderer.
 - `src/features/qr-sync/qr-encoder.ts` — Pure-TypeScript ISO/IEC 18004 QR Code matrix generator (Versions 1–26, ECC Level L, Alphanumeric & Byte modes) and canvas renderer.
 - `src/features/qr-sync/qr-payloads.ts` — Deflate-compressed URL-safe Base64 codecs for `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:` (including `cbDisplayFormat`), and multi-group `WNGCREW2:`.
 - `src/features/qr-sync/qr-print.ts` — CSP-safe black-on-white `@media print` QR flyer builder (`afterprint` cleanup), `COPY QR IMAGE` clipboard helper, and PNG downloader.
@@ -114,8 +115,8 @@
 - `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
 - `src/features/crew-comms/pocket-lock.ts` — CSP-clean `#000000` OLED Pocket Lock overlay with tactile PTT zone and horizontal slide-to-unlock.
 - `src/features/crew-comms/reconnect-guard.ts` — Contextual 1-tap Crew `SYNC` controller (3s cooldown, zero Flight/Weather fetches), consecutive `1006` WS HTTP auth/captive-portal probe, and `*.pages.dev` preview guard.
-- `src/features/crew-comms/ac-watch-socket.ts` — Passive active-aircraft WebSocket watcher and live crew count tracker.
-- `src/features/crew-comms/ac-sync.ts` — 400ms debounced live aircraft crew sync, passive active-tab WebSocket watcher, and silent remote closeout cleanup.
+- `src/features/crew-comms/ac-watch-socket.ts` — Turn-scoped (`turnId`) passive active-aircraft WebSocket watcher and live crew count tracker.
+- `src/features/crew-comms/ac-sync.ts` — Serialized `turnId`-scoped `/api/aircraft/join` + 400ms debounced live crew sync, passive active-tab WebSocket watcher, and silent remote closeout cleanup.
 - `src/features/crew-comms/comms-hub.ts` — StationHub status poller, unread tracker, and Crew Invite code redeemer.
 - `src/features/crew-comms/comms-client.ts` — Station-isolated Crew Lobbies status poller, `FIND LOBBY` creator, Crew Invite unlock, and active WebSocket room client.
 - `src/features/crew-comms/sync-guardrails.test.ts` — Unit tests for contextual Crew `SYNC` gating/cooldown, offline safety, `1006` HTTP probe token teardown, and `*.pages.dev` preview detection.
@@ -125,13 +126,14 @@
 ---
 
 ## 7. SPA Pages & App Shell (`src/pages/`, `src/app/`)
-- `src/pages/shared/notepad-widget.ts` — Reusable `NOTEPAD / PHOTOS` checklist and local OPFS camera strip card for Home and Aircraft Overview.
-- `src/pages/shared/fleet-manufacturer-tabs.ts` — Reusable active-`MY FLEETS` collapsible manufacturer accordion selector (with imported-fleet guardrail) and single amber `SORT: ATA` ↔ `SORT: A-Z` toggle.
-- `src/pages/shared/fleet-manufacturer-tabs.test.ts` — Unit tests for active-`MY FLEETS` OEM grouping, imported-fleet guardrails, and `SORT: ATA` ↔ `SORT: A-Z` toggle state.
-- `src/pages/home/shift-board-widget.ts` — Collapsible camera-only multi-photo `SHIFT BOARD` window (`wngman/home-board/*`, `BOARD 1..N` page pills, zoomable `PHOTO VIEWER`, and independent clear).
-- `src/pages/home/home-page.ts` — Home page hosting `SHIFT BOARD`, tail/3–4 digit 3-tier FAA nose launcher, `b737-divider.png`, and separate shift `NOTEPAD / PHOTOS`.
+- `src/pages/shared/notepad-widget.ts` — Reusable `NOTEPAD / PHOTOS` checklist and local OPFS camera strip card (renaming to `PAD` with an amber header mic button in mobile portrait `<= 480px`) for Home and Aircraft Overview.
+- `src/pages/shared/fleet-manufacturer-tabs.ts` — Reusable collapsible manufacturer accordion selector strictly scoped to `PROFILE -> MY FLEETS` and single amber `SORT: ATA` ↔ `SORT: A-Z` toggle.
+- `src/pages/shared/fleet-manufacturer-tabs.test.ts` — Unit tests for strict `MY FLEETS` OEM grouping (zero unselected-fleet leaks) and `SORT: ATA` ↔ `SORT: A-Z` toggle state.
+- `src/pages/home/shift-board-widget.ts` — Collapsible camera-only multi-photo `SHIFT BOARD` window (`wngman/home-board/*`, single-row mobile-portrait `BOARD 1..N` pills + `✕`, zoomable `PHOTO VIEWER`, and independent clear).
+- `src/pages/home/home-page.ts` — Home page hosting `SHIFT BOARD`, tail/3–4 digit 3-tier FAA nose launcher (zero inline `✕` clear; bottom `SHOW ALL CARRIERS` in mobile portrait), `b737-divider.png`, and separate shift `NOTEPAD / PHOTOS`.
 - `src/pages/aircraft/overview-page.ts` — Aircraft Overview (`ETOPS` toggle, `SET FLEET ▾`, flight grid, 5-button safety grid, Notepad/Photos, and Close Out gate).
 - `src/pages/aircraft/loto-cb-table.ts` — Fleet/OEM-adaptive task-card `C/B` table renderer (`panel_grouped` & `inline_table`, zero ID column, instant `✕` delete, and `OPEN`/`VERIFIED` toggle).
+- `src/pages/aircraft/loto-cb-table.test.ts` — Unit tests verifying CRJ 3-part sub-grid (`CBP-2 5E5`) and all-OEM `C/B` coordinate parsing plus OEM/Generic table DOM rendering.
 - `src/pages/aircraft/loto-config-modal.ts` — Two-tab `LOTO CONFIG` modal (`LOTO ITEMS` with `OEM FORMATS` | `GENERIC FORMAT` toggle + 5 built-in types, and `COWLS / DOORS` with collapsible `MY FLEETS` manufacturer tabs + `WNGLOTO2:` QR sync).
 - `src/pages/aircraft/cowls-page.ts` — Fleet-adaptive 1-tap `COWLS / DOORS` page with coupled engine lockouts, `✕` reset, and Verify All Latched.
 - `src/pages/aircraft/loto-page.ts` — `LOTO STATUS` page with OEM/Generic task-card `C/B` display, auto-splitting 2-field manual entry, Smart MX voice capture, and Verify All Restored.
@@ -144,9 +146,10 @@
 - `src/pages/comms/crew-access-modal.ts` — Crew QR / Backup Text Code switch modal (with headerless `SWITCH CREW ACCESS GROUP?` confirm) and reusable amber grace countdown banner.
 - `src/pages/comms/lobbies-page.ts` — Group- & station-scoped `CREW LOBBIES` page with Crew QR share/scan, `SCAN NEW QR TO SHARE` grace lock, `SCAN / SWITCH QR`, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.
 - `src/pages/comms/comms-page.ts` — `CREW COMMS` room view with non-blocking grace banner, SFU voice controls, pointer-captured PTT, Pocket Lock, tap-to-mute roster, and 10h chat.
-- `src/pages/profile/profile-card-lock.ts` — Reusable collapsible Profile card wrapper with 1.5-second hold-to-lock/unlock padlock.
-- `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)`, `RUN / TAXI` wallet scanner, Permissions, and Work History.
-- `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner, identity/station inputs, display/scale controls, `.json` backup, and 5-tap Admin trigger.
+- `src/pages/profile/profile-card-lock.ts` — Reusable collapsible Profile card wrapper with Two-Display headings and 1.5-second hold-to-lock/unlock padlock.
+- `src/pages/profile/profile-device-history.ts` — Profile cards for `DEVICE PERMISSIONS` (with Two-Display OS recovery headings) and 30-day collapsed date-accordion `LOCAL WORK HISTORY`.
+- `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)` and `RUN / TAXI` 2-column portrait wallet scanner.
+- `src/pages/profile/profile-page.ts` — `PROFILE` page with 4-item unlock banner, identity/station inputs, Wide-Display `UI SCALE` (`13.5px` mobile-portrait lock), `.json` backup, and 5-tap Admin trigger.
 - `src/pages/feedback/feedback-page.ts` — 3-tab `FEEDBACK & SUPPORT` page (`FEEDBACK` 5-star ratings, `REPORT BUG` severity + sanitized diagnostics, `FEATURE REQUEST`).
 - `src/pages/admin/admin-auth.ts` — Tab-scoped `sessionStorage` Owner Admin token manager and 3FA (`Email` + `Password` + `6-digit TOTP`) unlock modal.
 - `src/pages/admin/admin-send-template.ts` — Carrier-neutral `SEND TEMPLATE` sub-tab editor, token substitution engine (`{{REV}}`, `{{BACKUP_CODE}}`, `{{GRACE_DAYS}}`, `{{GRACE_DEADLINE}}`, `{{APP_URL}}`), and `SEND TO CONTACTS` modal.
@@ -179,3 +182,5 @@
 - `worker/crew-groups.test.ts` — Vitest multi-group DO isolation, dual grace rotation (`WNGCREW2:` vs immediate old `backupCode` cutoff), `4403` 30s alarm ejection, `blockOverLimit`, 30s policy cache invalidation, `5,000,000` cap, and NAT-safe rate-limit tests.
 - `e2e/offline-pwa.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying strict single-origin CSP, `44×44 px` touch targets, 2×2 portrait / 1×4 landscape & iPad Admin tabs, `CREW GROUPS` + `PRINT QR` flyer controls, offline Crew unlock safety, `SHIFT BOARD`, `LOTO CONFIG`, `LIBRARY`, and Cowls/Doors closeout gate.
 - `e2e/queue6-ui-polish.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) dark & light Playwright E2E suite verifying contextual `SYNC`, unified `HOME` lookup, headerless A/C sub-pages, headerless `CREW COMMS`, Apple-only Voice Isolation, 5-card `WEATHER` `WIND`/`GUST` split, and `PROFILE` layout/standalone polish.
+- `e2e/mobile-portrait-layout.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying `turnId` closeout/re-add safety, optically centered bold SVG back arrows, `PAD` header mic scroll guard, `13.5px` portrait `UI SCALE` lock, touch vs fine-pointer `PHOTO VIEWER` zoom, and `Range.getClientRects()` dangling-wrap & single-row guardrails.
+- `e2e/queue9-loto-fleets.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying CRJ `CBP-2 5E5` `C/B` grid parsing and strict `PROFILE -> MY FLEETS` manufacturer tab scoping across `LOTO CONFIG` and `LIBRARY`.

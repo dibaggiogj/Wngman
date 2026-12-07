@@ -1,29 +1,54 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import {
+  initAircraftStore,
+  openOrFocusAircraftTab,
+  setAircraftFleet
+} from "@entities/aircraft/store";
+import { initDocsStore, saveTextCardDocument } from "@entities/docs/store";
+import {
+  addCustomDoorDefinition,
+  getLotoConfig,
+  initLotoConfigStore
+} from "@entities/loto-config/store";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
+import { initTasksStore } from "@entities/tasks/store";
+import { openLotoConfigModal } from "@pages/aircraft/loto-config-modal";
 import {
   createSortModeToggleButton,
   formatSortToggleLabel,
   groupActiveFleetsByManufacturer,
+  renderLibraryDocFleetFilterTabs,
   renderMultiFleetManufacturerSelector,
   toggleLibrarySortMode,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
+import { closeAllModals } from "@shared/ui/toast-modal";
 
-describe("Q7.4 Active-MY FLEETS Manufacturer Grouping & Single Amber Sort Toggle", () => {
+describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Toggle", () => {
   beforeEach(async () => {
+    closeAllModals();
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
-    await initProfileStore();
+    await Promise.all([
+      initProfileStore(),
+      initLotoConfigStore(),
+      initDocsStore(),
+      initTasksStore(),
+      initAircraftStore()
+    ]);
   });
 
-  it("groups active MY FLEETS by OEM A-Z in canonical model order and surfaces extra imported fleets safely", () => {
-    const grouped = groupActiveFleetsByManufacturer(
-      ["737-MAX 8", "737-700", "737-CLASSIC"],
-      ["A321", "E175"]
-    );
+  it("groups strictly MY FLEETS by OEM A-Z in canonical model order", () => {
+    const grouped = groupActiveFleetsByManufacturer([
+      "737-MAX 8",
+      "A321",
+      "737-700",
+      "737-CLASSIC",
+      "E175"
+    ]);
 
     expect(grouped.map((g) => [g.id, g.label, g.fleets])).toEqual([
       ["AIRBUS", "AIRBUS", ["A321"]],
@@ -31,15 +56,17 @@ describe("Q7.4 Active-MY FLEETS Manufacturer Grouping & Single Amber Sort Toggle
       ["EMBRAER", "EMBRAER", ["E175"]]
     ]);
 
-    // Unknown custom imported fleet string falls back safely under OTHER COMMERCIAL (never hidden)
-    const withUnknown = groupActiveFleetsByManufacturer(["737-800"], ["CUSTOM-JET"]);
-    expect(withUnknown.map((g) => [g.id, g.fleets])).toEqual([
+    const withOther = groupActiveFleetsByManufacturer([
+      "737-800",
+      "OTHER COMMERCIAL"
+    ]);
+    expect(withOther.map((g) => [g.id, g.fleets])).toEqual([
       ["BOEING", ["737-800"]],
-      ["OTHER_COMMERCIAL", ["CUSTOM-JET"]]
+      ["OTHER_COMMERCIAL", ["OTHER COMMERCIAL"]]
     ]);
   });
 
-  it("renders collapsible manufacturer accordions and clears ALL FLEETS when a specific fleet chip is tapped", async () => {
+  it("Q9.6: never leaks an unselected active aircraft fleet (CRJ-200) or imported doc fleet into MY FLEETS tabs when MY FLEETS has only CRJ-700", async () => {
     await updateProfile({
       lastName: "SMITH",
       firstInitial: "J",
@@ -47,23 +74,76 @@ describe("Q7.4 Active-MY FLEETS Manufacturer Grouping & Single Amber Sort Toggle
       myFleets: {
         commercialEnabled: true,
         gaEnabled: false,
-        fleets: ["737-800", "737-MAX 8"]
+        fleets: ["CRJ-700"]
       }
     });
 
-    const host = document.createElement("div");
-    let isAll = true;
-    const selected = new Set<string>();
-    const expanded = new Set<string>(["BOEING"]);
+    // Preserve existing saved CRJ-200 door definition and CRJ-200 doc without leaking CRJ-200 into MY FLEETS tabs
+    await addCustomDoorDefinition({
+      label: "AVIONICS BAY",
+      allFleets: false,
+      fleets: ["CRJ-200"]
+    });
+    await saveTextCardDocument({
+      title: "CRJ-200 HYD CARD",
+      ataChapter: "29 HYD",
+      isGeneral: false,
+      effectivity: ["CRJ-200"],
+      notes: "",
+      cardBody: "3000 PSI"
+    });
 
+    // Open an active aircraft tab manually set to CRJ-200 (not in MY FLEETS)
+    const opened = await openOrFocusAircraftTab("N200RJ");
+    expect(opened.ok).toBe(true);
+    await setAircraftFleet(opened.aircraft!.id, "CRJ-200");
+
+    // 1. Open LOTO CONFIG -> COWLS / DOORS
+    openLotoConfigModal("doors");
+    const modal = document.querySelector(".modal-box") as HTMLElement;
+    expect(modal).not.toBeNull();
+
+    // Existing saved CRJ-200 custom door remains preserved in the configured door list
+    expect(getLotoConfig().doorDefinitions.map((d) => [d.label, d.fleets])).toEqual([
+      ["AVIONICS BAY", ["CRJ-200"]]
+    ]);
+
+    // Manufacturer accordion shows ONLY CRJ-700 (zero CRJ-200 chip, zero false (1)/(2) active count)
+    const accHead = modal.querySelector(".oem-acc-head span")?.textContent?.trim();
+    expect(accHead).toBe("CRJ / BOMBARDIER REGIONAL");
+    const doorChips = Array.from(modal.querySelectorAll(".fleet-toggle-chip")).map(
+      (el) => el.textContent?.trim()
+    );
+    expect(doorChips).toEqual(["ALL FLEETS", "CRJ-700"]);
+    expect(doorChips).not.toContain("CRJ-200");
+    closeAllModals();
+
+    // 2. LIBRARY -> DOCUMENTS fleet filter tabs also strictly show MY FLEETS (CRJ-700 only)
+    const libFilterHost = document.createElement("div");
+    const expanded = new Set<string>(["CRJ"]);
+    renderLibraryDocFleetFilterTabs({
+      container: libFilterHost,
+      activePill: "ALL",
+      expandedOems: expanded,
+      onSelectPill: () => {},
+      onRefresh: () => {}
+    });
+    const filterChips = Array.from(
+      libFilterHost.querySelectorAll(".fleet-toggle-chip")
+    ).map((el) => el.textContent?.trim());
+    expect(filterChips).toEqual(["CRJ-700"]);
+
+    // 3. Tapping CRJ-700 while ALL FLEETS is active clears ALL FLEETS and selects CRJ-700
+    const selectorHost = document.createElement("div");
+    let isAll = true;
+    const selected = new Set<string>(["CRJ-200"]);
     const rerender = (): void => {
       renderMultiFleetManufacturerSelector({
-        container: host,
+        container: selectorHost,
         allLabel: "ALL FLEETS",
         isAllSelected: isAll,
         selectedFleets: selected,
         expandedOems: expanded,
-        extraFleets: ["CRJ-900"],
         onSetAllSelected: (nextAll) => {
           isAll = nextAll;
           rerender();
@@ -73,20 +153,17 @@ describe("Q7.4 Active-MY FLEETS Manufacturer Grouping & Single Amber Sort Toggle
     };
     rerender();
 
-    // Both BOEING (from MY FLEETS) and CRJ / BOMBARDIER REGIONAL (from extraFleets guardrail) appear
-    const accHeaders = Array.from(host.querySelectorAll(".oem-acc-head")).map((b) =>
-      b.textContent?.trim()
-    );
-    expect(accHeaders.some((t) => t?.startsWith("BOEING"))).toBe(true);
-    expect(accHeaders.some((t) => t?.startsWith("CRJ / BOMBARDIER REGIONAL"))).toBe(true);
+    const selectorChips = Array.from(
+      selectorHost.querySelectorAll(".fleet-toggle-chip")
+    ).map((b) => b.textContent?.trim());
+    expect(selectorChips).toEqual(["ALL FLEETS", "CRJ-700"]);
 
-    // Tapping 737-800 while ALL FLEETS is active automatically clears ALL FLEETS and selects 737-800
-    const b738Btn = Array.from(host.querySelectorAll(".fleet-toggle-chip")).find(
-      (b) => b.textContent === "737-800"
-    ) as HTMLButtonElement;
-    b738Btn.click();
+    const crj700Btn = Array.from(
+      selectorHost.querySelectorAll(".fleet-toggle-chip")
+    ).find((b) => b.textContent === "CRJ-700") as HTMLButtonElement;
+    crj700Btn.click();
     expect(isAll).toBe(false);
-    expect(Array.from(selected)).toEqual(["737-800"]);
+    expect(Array.from(selected)).toEqual(["CRJ-700"]);
   });
 
   it("toggles single amber sort button between SORT: ATA and SORT: A-Z", () => {

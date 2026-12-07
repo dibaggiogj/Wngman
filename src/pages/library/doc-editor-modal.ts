@@ -60,18 +60,17 @@ export function buildAtaSelect(initialAta: string): HTMLSelectElement {
 export function computeInitialExpandedOems(
   selectedFleets: Iterable<string>
 ): Set<string> {
+  const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
+  const myGroupIds = new Set<string>(groups.map((g) => g.id));
   const expanded = new Set<string>();
   for (const fl of selectedFleets) {
     const mfr = getFleetManufacturerId(fl) || "OTHER_COMMERCIAL";
-    expanded.add(mfr);
-  }
-  if (expanded.size === 0) {
-    const groups = groupActiveFleetsByManufacturer(
-      getProfile().myFleets.fleets
-    );
-    if (groups.length === 1 && groups[0]) {
-      expanded.add(groups[0].id);
+    if (myGroupIds.has(mfr)) {
+      expanded.add(mfr);
     }
+  }
+  if (expanded.size === 0 && groups.length === 1 && groups[0]) {
+    expanded.add(groups[0].id);
   }
   return expanded;
 }
@@ -178,7 +177,6 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
           isAllSelected: isGeneral,
           selectedFleets,
           expandedOems,
-          extraFleets: existing?.effectivity ?? [],
           onSetAllSelected: (nextGeneral) => {
             isGeneral = nextGeneral;
             refreshFleetUi();

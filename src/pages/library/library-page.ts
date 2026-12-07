@@ -1,4 +1,5 @@
-import { getAllDocuments, getLibraryDocsFiltered } from "@entities/docs/store";
+import { getLibraryDocsFiltered } from "@entities/docs/store";
+import { getProfile } from "@entities/profile/store";
 import { getAllTaskTemplates } from "@entities/tasks/store";
 import {
   exportLibraryZipArchive,
@@ -174,31 +175,18 @@ export function mountLibraryPage(container: HTMLElement): void {
       filterHost.style.flexDirection = "column";
       filterHost.style.gap = "8px";
 
-      const collectExtraDocFleets = (): string[] => {
-        const set = new Set<string>();
-        for (const d of getAllDocuments()) {
-          for (const fl of d.effectivity) set.add(fl);
-        }
-        return Array.from(set);
-      };
-
       const ensureValidFilterPill = (): void => {
         if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
         const groups = groupActiveFleetsByManufacturer(
-          [],
-          collectExtraDocFleets()
+          getProfile().myFleets.fleets
         );
-        const allFleetsInFilter = new Set<string>(
-          groupActiveFleetsByManufacturer(
-            groups.flatMap((g) => g.fleets),
-            []
-          ).flatMap((g) => g.fleets)
-        );
-        const mfr = getFleetManufacturerId(docFilterPill) || "OTHER_COMMERCIAL";
-        if (docFilterPill) {
-          expandedDocFilterOems.add(mfr);
+        const validFleets = new Set<string>(groups.flatMap((g) => g.fleets));
+        if (!validFleets.has(docFilterPill)) {
+          docFilterPill = "ALL";
+          return;
         }
-        void allFleetsInFilter;
+        const mfr = getFleetManufacturerId(docFilterPill) || "OTHER_COMMERCIAL";
+        expandedDocFilterOems.add(mfr);
       };
       ensureValidFilterPill();
 
@@ -207,7 +195,6 @@ export function mountLibraryPage(container: HTMLElement): void {
           container: filterHost,
           activePill: docFilterPill,
           expandedOems: expandedDocFilterOems,
-          extraDocFleets: collectExtraDocFleets(),
           onSelectPill: (nextPill) => {
             docFilterPill = nextPill;
             if (nextPill !== "ALL" && nextPill !== "GENERAL") {

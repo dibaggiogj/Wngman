@@ -340,6 +340,7 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     const rtCamBtn = page.locator("#page-profile .run-taxi-input-row .btn-notepad-cam");
     await rtCamBtn.click();
     await page.click(".cam-shutter-btn");
+    await expect(page.locator("#page-profile .wallet-thumb-card")).toHaveCount(1);
     await rtCamBtn.click();
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#page-profile .wallet-thumb-card")).toHaveCount(2);
@@ -409,8 +410,10 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     // Q9.3(5): Capture BOARD 1 & BOARD 2 -> STORED ON THIS DEVICE hidden in portrait, 1-row pills + red X
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
+    await expect(page.locator(".shift-board-page-pill")).toHaveCount(1);
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
+    await expect(page.locator(".shift-board-page-pill")).toHaveCount(2);
     await expect(page.locator(".shift-board-local-badge")).toBeHidden();
     await expectTouch44(page.locator("#btn-shift-board-del-photo"));
 

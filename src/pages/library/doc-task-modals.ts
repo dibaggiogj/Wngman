@@ -112,7 +112,6 @@ export function openTaskEditorModal(
           isAllSelected: allFleets,
           selectedFleets,
           expandedOems,
-          extraFleets: existing?.effectivity ?? [],
           onSetAllSelected: (nextAll) => {
             allFleets = nextAll;
             refreshFleetUi();

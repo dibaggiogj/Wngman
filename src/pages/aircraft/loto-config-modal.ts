@@ -21,7 +21,11 @@ import {
   groupActiveFleetsByManufacturer,
   renderMultiFleetManufacturerSelector
 } from "@pages/shared/fleet-manufacturer-tabs";
-import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
+import {
+  getFleetManufacturerId,
+  normalizeFleetCode,
+  sortFleetCodes
+} from "@shared/config/fleets";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -50,15 +54,19 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
   const selectedDoorFleets = new Set<string>();
   const expandedDoorOems = new Set<string>();
 
+  const myFleetsNorm = getProfile()
+    .myFleets.fleets.map(normalizeFleetCode)
+    .filter(Boolean);
+  const myFleetSet = new Set<string>(myFleetsNorm);
+
   const activeAc = getActiveAircraft();
-  if (activeAc?.fleet) {
-    selectedDoorFleets.add(activeAc.fleet);
-    const mfr = getFleetManufacturerId(activeAc.fleet);
+  const activeFleetNorm = activeAc?.fleet ? normalizeFleetCode(activeAc.fleet) : "";
+  if (activeFleetNorm && myFleetSet.has(activeFleetNorm)) {
+    selectedDoorFleets.add(activeFleetNorm);
+    const mfr = getFleetManufacturerId(activeFleetNorm);
     if (mfr) expandedDoorOems.add(mfr);
   } else {
-    const initialGroups = groupActiveFleetsByManufacturer(
-      getProfile().myFleets.fleets
-    );
+    const initialGroups = groupActiveFleetsByManufacturer(myFleetsNorm);
     if (initialGroups.length === 1 && initialGroups[0]) {
       expandedDoorOems.add(initialGroups[0].id);
     }
@@ -417,7 +425,6 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             isAllSelected: doorAllFleets,
             selectedFleets: selectedDoorFleets,
             expandedOems: expandedDoorOems,
-            extraFleets: activeAc?.fleet ? [activeAc.fleet] : [],
             onSetAllSelected: (nextAll) => {
               doorAllFleets = nextAll;
               renderDoorFleetsUi();
