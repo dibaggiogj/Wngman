@@ -3,8 +3,13 @@ import {
   type VoiceDictationContext
 } from "@features/voice-dictation/dictionary";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { showToast } from "@shared/ui/toast-modal";
+
+export const SPEECH_SHORT_TAP_GUARD_MS = 350;
+export const SPEECH_FINALIZE_FALLBACK_MS = 900;
+export const SPEECH_STARTUP_WATCHDOG_MS = 2_500;
 
 interface SpeechRecognitionAlternativeLike {
   readonly transcript: string;
@@ -30,11 +35,15 @@ interface SpeechRecognitionErrorEventLike extends Event {
   readonly error: string;
 }
 
-interface SpeechRecognitionLike extends EventTarget {
+export interface SpeechRecognitionLike extends EventTarget {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
+  processLocally?: boolean;
+  onstart?: (() => void) | null;
+  onaudiostart?: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
   onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -53,6 +62,12 @@ export interface HoldToDictateOptions {
   readonly context: VoiceDictationContext;
   readonly onPartialTranscript?: (normalizedText: string) => void;
   readonly onFinalTranscript: (normalizedText: string) => void;
+}
+
+let localSpeechRejectedOnline = false;
+
+export function resetVoiceDictationStateForTests(): void {
+  localSpeechRejectedOnline = false;
 }
 
 function getSpeechRecognitionConstructor(): SpeechRecognitionCtor | null {
@@ -101,13 +116,65 @@ export function mergeSpeechSegments(
 
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   const { button, idleLabel, context } = options;
-  const recordingLabel = options.recordingLabel ?? "LISTENING — RELEASE TO APPLY...";
+  const recordingLabel =
+    options.recordingLabel ?? "LISTENING — RELEASE TO APPLY...";
   const platform = detectDevicePlatform();
 
   let activeRec: SpeechRecognitionLike | null = null;
+  let activePointerId: number | null = null;
   let isHolding = false;
+  let isFinalizing = false;
+  let audioPausedForSession = false;
+  let pressStartedAt = 0;
   let latestRawTranscript = "";
   let finalizedCommitted = false;
+  let startupWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+  let finalizeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let pausedDomAudioEls: HTMLAudioElement[] = [];
+
+  const clearSessionTimers = (): void => {
+    if (startupWatchdogTimer !== null) {
+      clearTimeout(startupWatchdogTimer);
+      startupWatchdogTimer = null;
+    }
+    if (finalizeFallbackTimer !== null) {
+      clearTimeout(finalizeFallbackTimer);
+      finalizeFallbackTimer = null;
+    }
+  };
+
+  const pauseNonCriticalLocalAudio = (): void => {
+    if (audioPausedForSession) return;
+    audioPausedForSession = true;
+    pausedDomAudioEls = [];
+
+    if (typeof document !== "undefined") {
+      const allAudio = document.querySelectorAll("audio");
+      allAudio.forEach((el) => {
+        // CREW COMMS sink audio is managed directly by sfu-voice via voice_dictation_active
+        if (el.closest("#comms-audio-sink")) return;
+        if (!el.paused && !el.ended && !el.muted) {
+          el.pause();
+          pausedDomAudioEls.push(el);
+        }
+      });
+    }
+    emitAppEvent("voice_dictation_active", { active: true });
+  };
+
+  const resumeNonCriticalLocalAudio = (): void => {
+    if (!audioPausedForSession) return;
+    audioPausedForSession = false;
+
+    const toResume = pausedDomAudioEls;
+    pausedDomAudioEls = [];
+    for (const el of toResume) {
+      if (el.isConnected && !el.muted) {
+        void el.play().catch(() => {});
+      }
+    }
+    emitAppEvent("voice_dictation_active", { active: false });
+  };
 
   const resetButtonVisual = (): void => {
     button.classList.remove("recording");
@@ -119,21 +186,16 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const commitIfAny = (): void => {
-    if (finalizedCommitted) return;
-    finalizedCommitted = true;
-    const normalized = normalizeMxTranscript(latestRawTranscript, context);
-    if (normalized) {
-      options.onFinalTranscript(normalized);
-    }
-  };
-
-  const stopSession = (abortHard: boolean): void => {
-    isHolding = false;
-    resetButtonVisual();
+  const detachActiveRecognizer = (abortHard: boolean): void => {
     const rec = activeRec;
     activeRec = null;
     if (!rec) return;
+    rec.onstart = null;
+    rec.onaudiostart = null;
+    rec.onspeechstart = null;
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
     try {
       if (abortHard) {
         rec.abort();
@@ -141,12 +203,50 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         rec.stop();
       }
     } catch {
-      // Ignore already-stopped state errors
+      // Ignore already-stopped recognizer errors
     }
   };
 
+  const commitIfAny = (): void => {
+    if (finalizedCommitted) return;
+    finalizedCommitted = true;
+    if (!button.isConnected) return;
+    const normalized = normalizeMxTranscript(latestRawTranscript, context);
+    if (normalized) {
+      options.onFinalTranscript(normalized);
+    }
+  };
+
+  const abortSessionCleanly = (): void => {
+    clearSessionTimers();
+    isHolding = false;
+    isFinalizing = false;
+    activePointerId = null;
+    finalizedCommitted = true;
+    detachActiveRecognizer(true);
+    resetButtonVisual();
+    resumeNonCriticalLocalAudio();
+  };
+
+  const completeFinalizingSession = (fromTimeoutFallback: boolean): void => {
+    clearSessionTimers();
+    isHolding = false;
+    isFinalizing = false;
+    activePointerId = null;
+    if (fromTimeoutFallback) {
+      detachActiveRecognizer(true);
+    } else {
+      detachActiveRecognizer(false);
+    }
+    resetButtonVisual();
+    resumeNonCriticalLocalAudio();
+    commitIfAny();
+  };
+
   const startSession = (pointerId?: number): void => {
-    if (isHolding) return;
+    if (isHolding || isFinalizing) {
+      abortSessionCleanly();
+    }
     const Ctor = getSpeechRecognitionConstructor();
     if (!Ctor) {
       showToast("VOICE DICTATION NOT SUPPORTED IN THIS BROWSER", "error");
@@ -154,6 +254,9 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
 
     isHolding = true;
+    isFinalizing = false;
+    activePointerId = pointerId ?? null;
+    pressStartedAt = Date.now();
     latestRawTranscript = "";
     finalizedCommitted = false;
 
@@ -171,7 +274,30 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
+    let usedLocalMode = false;
+    if (!localSpeechRejectedOnline && "processLocally" in rec) {
+      try {
+        rec.processLocally = true;
+        usedLocalMode = rec.processLocally === true;
+      } catch {
+        usedLocalMode = false;
+      }
+    }
+
+    const clearStartupWatchdog = (): void => {
+      if (startupWatchdogTimer !== null) {
+        clearTimeout(startupWatchdogTimer);
+        startupWatchdogTimer = null;
+      }
+    };
+
+    rec.onstart = clearStartupWatchdog;
+    rec.onaudiostart = clearStartupWatchdog;
+    rec.onspeechstart = clearStartupWatchdog;
+
     rec.onresult = (event: SpeechRecognitionEventLike): void => {
+      if (activeRec !== rec) return;
+      clearStartupWatchdog();
       const parts: string[] = [];
       for (let i = 0; i < event.results.length; i++) {
         const res = event.results[i];
@@ -188,26 +314,53 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     };
 
     rec.onerror = (event: SpeechRecognitionErrorEventLike): void => {
+      if (activeRec !== rec) return;
       const errCode = String(event.error || "UNKNOWN").toUpperCase();
+
       if (errCode === "NOT-ALLOWED" || errCode === "SERVICE-NOT-ALLOWED") {
         recordDiagnosticError("SPEECH", "PERMISSION_DENIED");
         showToast(
           "MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE",
           "error"
         );
+      } else if (
+        usedLocalMode &&
+        (errCode === "LANGUAGE-NOT-SUPPORTED" || errCode === "SERVICE-NOT-AVAILABLE") &&
+        (typeof navigator === "undefined" || navigator.onLine !== false)
+      ) {
+        localSpeechRejectedOnline = true;
+        recordDiagnosticError("SPEECH", "LOCAL_PACK_FALLBACK");
+        showToast(
+          "ON-DEVICE VOICE PACK UNAVAILABLE — HOLD AGAIN TO DICTATE",
+          "info"
+        );
+      } else if (
+        errCode === "NETWORK" ||
+        errCode === "SERVICE-NOT-AVAILABLE" ||
+        errCode === "LANGUAGE-NOT-SUPPORTED"
+      ) {
+        recordDiagnosticError("SPEECH", errCode);
+        showToast(
+          "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL",
+          "info"
+        );
       } else if (errCode !== "NO-SPEECH" && errCode !== "ABORTED") {
         recordDiagnosticError("SPEECH", errCode);
       }
-      stopSession(true);
+      abortSessionCleanly();
     };
 
     rec.onend = (): void => {
-      resetButtonVisual();
-      activeRec = null;
+      if (activeRec !== rec) return;
       if (!isHolding) {
-        commitIfAny();
+        completeFinalizingSession(false);
+      } else {
+        // Recognizer ended while thumb is still held (e.g. Android single-utterance end)
+        completeFinalizingSession(false);
       }
     };
+
+    pauseNonCriticalLocalAudio();
 
     try {
       activeRec = rec;
@@ -218,10 +371,21 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       } else {
         button.textContent = recordingLabel;
       }
+
+      startupWatchdogTimer = setTimeout(() => {
+        if (activeRec !== rec) return;
+        recordDiagnosticError("SPEECH", "STARTUP_TIMEOUT");
+        abortSessionCleanly();
+        showToast(
+          "VOICE CAPTURE TIMED OUT — RELEASE AND TRY AGAIN",
+          "info"
+        );
+      }, SPEECH_STARTUP_WATCHDOG_MS);
+
       rec.start();
     } catch {
       recordDiagnosticError("SPEECH", "START_FAILED");
-      stopSession(true);
+      abortSessionCleanly();
     }
   };
 
@@ -231,31 +395,105 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     startSession(ev.pointerId);
   };
 
-  const onPointerRelease = (): void => {
+  const onPointerRelease = (ev: PointerEvent): void => {
     if (!isHolding) return;
-    stopSession(false);
-    setTimeout(() => commitIfAny(), 220);
-  };
+    if (activePointerId !== null && ev.pointerId !== activePointerId) return;
 
-  const onVisibilityChange = (): void => {
-    if (document.visibilityState === "hidden" && (isHolding || activeRec)) {
-      stopSession(true);
+    if (!button.isConnected) {
+      abortSessionCleanly();
+      return;
+    }
+
+    const heldMs = Date.now() - pressStartedAt;
+    if (heldMs < SPEECH_SHORT_TAP_GUARD_MS) {
+      abortSessionCleanly();
+      showToast("HOLD BUTTON DOWN WHILE SPEAKING", "info");
+      return;
+    }
+
+    isHolding = false;
+    isFinalizing = true;
+    activePointerId = null;
+
+    if (startupWatchdogTimer !== null) {
+      clearTimeout(startupWatchdogTimer);
+      startupWatchdogTimer = null;
+    }
+
+    if (!activeRec) {
+      completeFinalizingSession(false);
+      return;
+    }
+
+    finalizeFallbackTimer = setTimeout(() => {
+      if (isFinalizing) {
+        completeFinalizingSession(true);
+      }
+    }, SPEECH_FINALIZE_FALLBACK_MS);
+
+    try {
+      activeRec.stop();
+    } catch {
+      completeFinalizingSession(true);
     }
   };
 
+  const onPointerCancel = (ev: PointerEvent): void => {
+    if (!isHolding && !isFinalizing) return;
+    if (
+      activePointerId !== null &&
+      ev.pointerId !== undefined &&
+      ev.pointerId !== activePointerId
+    ) {
+      return;
+    }
+    abortSessionCleanly();
+  };
+
+  const onVisibilityChange = (): void => {
+    if (
+      document.visibilityState === "hidden" &&
+      (isHolding || isFinalizing || activeRec)
+    ) {
+      abortSessionCleanly();
+    }
+  };
+
+  const unbindNav = onAppEvent("navigate", () => {
+    if (isHolding || isFinalizing || activeRec) {
+      abortSessionCleanly();
+    }
+  });
+
+  let disconnectObserver: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.body) {
+    disconnectObserver = new MutationObserver(() => {
+      if ((isHolding || isFinalizing || activeRec) && !button.isConnected) {
+        abortSessionCleanly();
+      }
+    });
+    disconnectObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  button.addEventListener("contextmenu", (ev: Event) => {
+    ev.preventDefault();
+  });
   button.addEventListener("pointerdown", onPointerDown);
   button.addEventListener("pointerup", onPointerRelease);
-  button.addEventListener("pointercancel", onPointerRelease);
+  button.addEventListener("pointercancel", onPointerCancel);
   button.addEventListener("lostpointercapture", onPointerRelease);
   document.addEventListener("visibilitychange", onVisibilityChange);
 
   resetButtonVisual();
 
   return (): void => {
-    stopSession(true);
+    abortSessionCleanly();
+    unbindNav();
+    disconnectObserver?.disconnect();
+    disconnectObserver = null;
     button.removeEventListener("pointerdown", onPointerDown);
     button.removeEventListener("pointerup", onPointerRelease);
-    button.removeEventListener("pointercancel", onPointerRelease);
+    button.removeEventListener("pointercancel", onPointerCancel);
     button.removeEventListener("lostpointercapture", onPointerRelease);
     document.removeEventListener("visibilitychange", onVisibilityChange);
   };

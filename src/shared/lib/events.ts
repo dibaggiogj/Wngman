@@ -58,6 +58,9 @@ export interface AppEventMap {
   readonly admin_session_changed: {
     readonly unlocked: boolean;
   };
+  readonly voice_dictation_active: {
+    readonly active: boolean;
+  };
 }
 
 export type AppEventName = keyof AppEventMap;
