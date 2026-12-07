@@ -38,11 +38,67 @@
 
 .notepad-voice-inline-btn { width: auto; min-height: 44px; height: 44px; padding: 0 12px; font-size: 0.8rem; letter-spacing: 0.04em; white-space: nowrap; flex-shrink: 0; order: 2; display: inline-flex; align-items: center; justify-content: center; }
 
-.voice-interim-strip { width: 100%; min-height: 40px; padding: 8px 12px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); font-size: 0.84rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.3; display: flex; align-items: center; word-break: break-word; }
-.voice-interim-strip.is-cancel-armed,
+.voice-hold-btn:active:not(:disabled),
+.btn-notepad-mic:active:not(:disabled),
+.btn-comms-mic:active:not(:disabled) { transform: none; }
 .voice-hold-btn.recording.is-cancel-armed,
 .btn-notepad-mic.recording.is-cancel-armed,
 .btn-comms-mic.recording.is-cancel-armed { background-color: var(--red) !important; border-color: var(--red) !important; color: #ffffff !important; }
+
+/* Zero-Shift Two-Stage Floating Dictation HUD (Clears Left Rail & Thumb Across All Themes) */
+.dictation-hud { position: fixed; inset: 0; z-index: 2400; display: flex; justify-content: center; align-items: flex-start; padding: calc(12px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(var(--rail-width) + env(safe-area-inset-left, 0px) + 12px); }
+.dictation-hud.is-stage1 { background: transparent; pointer-events: none; opacity: 1; visibility: visible; transition: opacity var(--t-fast); }
+.dictation-hud.is-stage1.is-reveal-pending { opacity: 0; visibility: hidden; }
+.dictation-hud.is-stage2 { background-color: rgba(5, 9, 16, 0.58); pointer-events: auto; }
+html[data-theme="light"] .dictation-hud.is-stage2 { background-color: rgba(15, 23, 42, 0.42); }
+
+.dictation-hud-card { width: 100%; max-width: 520px; max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; background-color: var(--surface); border: 2px solid var(--accent); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+.dictation-hud.is-stage1 .dictation-hud-card { pointer-events: none; }
+.dictation-hud.is-stage2 .dictation-hud-card { pointer-events: auto; }
+.dictation-hud.is-cancel-armed .dictation-hud-card { border-color: var(--red); box-shadow: 0 0 0 2px var(--red-soft), var(--shadow); }
+html[data-theme="red"] .dictation-hud.is-cancel-armed .dictation-hud-card { background-color: #26070d; border-color: #ff99a3; box-shadow: 0 0 0 2px rgba(255, 153, 163, 0.35), var(--shadow); }
+
+.dictation-hud-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dictation-hud-dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--accent); box-shadow: 0 0 8px var(--accent); flex-shrink: 0; }
+.dictation-hud.is-cancel-armed .dictation-hud-dot { background-color: var(--red); box-shadow: 0 0 8px var(--red); }
+.dictation-hud-status { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.06em; color: var(--accent); }
+.dictation-hud.is-cancel-armed .dictation-hud-status { color: var(--red); }
+html[data-theme="red"] .dictation-hud.is-cancel-armed .dictation-hud-status { color: #ffe8e5; }
+
+.dictation-hud-live-text { min-height: 44px; padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); font-size: 0.94rem; font-weight: 800; line-height: 1.38; word-break: break-word; white-space: pre-wrap; }
+.dictation-hud-live-text.is-placeholder { color: var(--text-muted); font-weight: 700; }
+.dictation-hud.is-cancel-armed .dictation-hud-live-text { border-color: var(--red); opacity: 0.84; }
+.dictation-hud-cue { font-size: 0.7rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text-muted); text-align: right; }
+.dictation-hud.is-cancel-armed .dictation-hud-cue { color: var(--red); }
+html[data-theme="red"] .dictation-hud.is-cancel-armed .dictation-hud-cue { color: #ffb4a6; }
+
+.dictation-hud-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dictation-hud-textarea { min-height: 82px; max-height: 170px; font-size: max(1rem, 16px); font-weight: 800; }
+.dictation-hud-input { min-height: 44px; font-size: max(1rem, 16px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.dictation-hud-loto-coords { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 8px; min-width: 0; }
+
+.dictation-hud-offline-banner { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--red-soft); border: 1.5px solid var(--red); text-align: center; }
+.dictation-hud-offline-primary { font-size: 0.78rem; font-weight: 900; letter-spacing: 0.05em; color: var(--red); }
+.dictation-hud-offline-sub { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.03em; color: var(--text); }
+html[data-theme="red"] .dictation-hud-offline-primary { color: #ffe8e5; }
+
+.dictation-hud-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.dictation-hud-btn { width: 100%; min-height: 46px; min-width: 44px; padding: 10px 8px; font-size: 0.82rem; font-weight: 900; white-space: nowrap; }
+
+@media (max-height: 440px) {
+  .dictation-hud { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .dictation-hud-card { padding: 10px 12px; gap: 7px; max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .dictation-hud-body { gap: 6px; }
+  .dictation-hud-textarea { min-height: 62px; max-height: 110px; }
+}
+
+@media (max-width: 480px) {
+  .dictation-hud { padding: calc(10px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--rail-width) + env(safe-area-inset-left, 0px) + 8px); }
+  .dictation-hud-card { padding: 12px; gap: 8px; }
+  .dictation-hud-loto-coords { grid-template-columns: 1fr; gap: 8px; }
+  .dictation-hud-actions { gap: 8px; }
+  .dictation-hud-btn { font-size: 0.78rem; padding: 10px 6px; }
+}
 
 .notepad-composer-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .notepad-composer-row > .notepad-input-row { display: contents; }

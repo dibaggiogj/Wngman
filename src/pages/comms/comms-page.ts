@@ -23,10 +23,7 @@ import {
   togglePeerLocalMute,
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
-import {
-  bindHoldToDictate,
-  createVoiceInterimStrip
-} from "@features/voice-dictation/hold-to-dictate";
+import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -198,8 +195,6 @@ export function mountCommsPage(container: HTMLElement): void {
   const composer = document.createElement("div");
   composer.className = "comms-composer";
 
-  const interimStripEl = createVoiceInterimStrip();
-
   const inputRow = document.createElement("div");
   inputRow.className = "comms-input-row";
   inputRow.dataset.singleRow = "true";
@@ -228,7 +223,7 @@ export function mountCommsPage(container: HTMLElement): void {
   micChatBtn.appendChild(createUiIcon("mic"));
 
   inputRow.append(chatInput, sendBtn, voiceChatBtn, micChatBtn);
-  composer.append(interimStripEl, inputRow);
+  composer.append(inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
   container.append(topBar, graceBanner, voiceCard, rosterCard, chatCard);
@@ -324,12 +319,13 @@ export function mountCommsPage(container: HTMLElement): void {
     }
   });
 
-  const applyDictatedChatText = (finalText: string): void => {
-    const existing = chatInput.value.trim();
-    chatInput.value = existing
-      ? `${existing} ${finalText}`.slice(0, LIMITS.CHAT_MAX_CHARS)
-      : finalText;
-    chatInput.focus();
+  const chatReviewConfig = {
+    mode: "chat" as const,
+    maxChars: LIMITS.CHAT_MAX_CHARS,
+    isOnline: (): boolean => getActiveCommsRoom().connected,
+    subscribeOnlineChange: onCommsUiUpdate,
+    onSendChat: (editedText: string): boolean =>
+      sendCommsChatMessage(editedText)
   };
 
   bindHoldToDictate({
@@ -337,8 +333,7 @@ export function mountCommsPage(container: HTMLElement): void {
     idleLabel: "HOLD: VOICE → CHAT",
     recordingLabel: "LISTENING...",
     context: "chat",
-    interimStripEl,
-    onFinalTranscript: applyDictatedChatText
+    reviewConfig: chatReviewConfig
   });
 
   bindHoldToDictate({
@@ -346,8 +341,7 @@ export function mountCommsPage(container: HTMLElement): void {
     idleLabel: "HOLD: VOICE → CHAT",
     iconOnly: true,
     context: "chat",
-    interimStripEl,
-    onFinalTranscript: applyDictatedChatText
+    reviewConfig: chatReviewConfig
   });
 
   const renderComms = (): void => {

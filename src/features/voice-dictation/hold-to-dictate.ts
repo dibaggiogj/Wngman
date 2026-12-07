@@ -2,17 +2,34 @@ import {
   normalizeMxTranscript,
   type VoiceDictationContext
 } from "@features/voice-dictation/dictionary";
+import {
+  closeActiveDictationHud,
+  DICTATION_HUD_ROOT_ID,
+  openStage1FloatingHud,
+  SPEECH_STAGE1_REVEAL_DELAY_MS,
+  type DictationHudReviewConfig,
+  type DictationLotoDraft,
+  type Stage1HudSessionHandle
+} from "@features/voice-dictation/dictation-hud-stage1";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { showToast } from "@shared/ui/toast-modal";
 
+export {
+  closeActiveDictationHud,
+  DICTATION_HUD_ROOT_ID,
+  SPEECH_STAGE1_REVEAL_DELAY_MS,
+  type DictationHudReviewConfig,
+  type DictationLotoDraft
+};
+
 export const SPEECH_SHORT_TAP_GUARD_MS = 350;
 export const SPEECH_FINALIZE_FALLBACK_MS = 900;
 export const SPEECH_STARTUP_WATCHDOG_MS = 2_500;
 export const SPEECH_SLIDE_CANCEL_PX = 60;
+
 const CANCEL_PROMPT_TEXT = "RELEASE TO CANCEL";
-const LISTENING_STRIP_PROMPT = "LISTENING — SPEAK NOW...";
 
 interface SpeechRecognitionAlternativeLike {
   readonly transcript: string;
@@ -62,22 +79,14 @@ export interface HoldToDictateOptions {
   readonly recordingLabel?: string;
   readonly iconOnly?: boolean;
   readonly context: VoiceDictationContext;
-  readonly interimStripEl?: HTMLElement;
+  readonly reviewConfig?: DictationHudReviewConfig;
   readonly onPartialTranscript?: (normalizedText: string) => void;
   readonly onCancelTranscript?: () => void;
-  readonly onFinalTranscript: (normalizedText: string) => void;
+  readonly onFinalTranscript?: (normalizedText: string) => void;
 }
 
 export function resetVoiceDictationStateForTests(): void {
-  // Reserved test reset hook (expanded in Q12.8 for HUD teardown)
-}
-
-export function createVoiceInterimStrip(): HTMLDivElement {
-  const strip = document.createElement("div");
-  strip.className = "voice-interim-strip hidden";
-  strip.setAttribute("role", "status");
-  strip.setAttribute("aria-live", "polite");
-  return strip;
+  closeActiveDictationHud();
 }
 
 function getSpeechRecognitionConstructor(): SpeechRecognitionCtor | null {
@@ -139,13 +148,14 @@ function armGhostClickShield(): void {
 }
 
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
-  const { button, idleLabel, context, interimStripEl } = options;
+  const { button, idleLabel, context } = options;
   const recordingLabel =
-    options.recordingLabel ?? "LISTENING — RELEASE TO APPLY...";
+    options.recordingLabel ?? "LISTENING — RELEASE TO REVIEW...";
   const platform = detectDevicePlatform();
 
   let activeRec: SpeechRecognitionLike | null = null;
   let activePointerId: number | null = null;
+  let hudHandle: Stage1HudSessionHandle | null = null;
   let isHolding = false;
   let isFinalizing = false;
   let isSlideCancelArmed = false;
@@ -214,28 +224,18 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const syncLiveStripAndButtonVisual = (): void => {
+  const resetButtonVisual = (): void => {
+    button.classList.remove("recording", "is-cancel-armed");
+    setButtonLabel(idleLabel);
+  };
+
+  const syncStage1AndButtonVisual = (): void => {
     if (!isHolding && !isFinalizing) return;
     button.classList.add("recording");
     button.classList.toggle("is-cancel-armed", isSlideCancelArmed);
     setButtonLabel(isSlideCancelArmed ? CANCEL_PROMPT_TEXT : recordingLabel);
-
-    if (interimStripEl) {
-      interimStripEl.classList.remove("hidden");
-      interimStripEl.classList.toggle("is-cancel-armed", isSlideCancelArmed);
-      interimStripEl.textContent = isSlideCancelArmed
-        ? CANCEL_PROMPT_TEXT
-        : latestPreviewText || LISTENING_STRIP_PROMPT;
-    }
-  };
-
-  const resetButtonAndStripVisual = (): void => {
-    button.classList.remove("recording", "is-cancel-armed");
-    setButtonLabel(idleLabel);
-    if (interimStripEl) {
-      interimStripEl.classList.add("hidden");
-      interimStripEl.classList.remove("is-cancel-armed");
-      interimStripEl.textContent = "";
+    if (isHolding) {
+      hudHandle?.updateLiveState(latestPreviewText, isSlideCancelArmed);
     }
   };
 
@@ -265,16 +265,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const commitIfAny = (): void => {
-    if (finalizedCommitted) return;
-    finalizedCommitted = true;
-    if (!button.isConnected) return;
-    const normalized = normalizeMxTranscript(latestRawTranscript, context);
-    if (normalized) {
-      options.onFinalTranscript(normalized);
-    }
-  };
-
   const abortSessionCleanly = (notifyCancel = false): void => {
     clearSessionTimers();
     detachWindowDragListeners();
@@ -285,7 +275,9 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     activePointerId = null;
     finalizedCommitted = true;
     detachActiveRecognizer(true);
-    resetButtonAndStripVisual();
+    resetButtonVisual();
+    hudHandle?.teardownIfOwned();
+    hudHandle = null;
     resumeNonCriticalLocalAudio();
     if (notifyCancel) {
       options.onCancelTranscript?.();
@@ -301,9 +293,33 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     armedWhileOutside = false;
     activePointerId = null;
     detachActiveRecognizer(fromTimeoutFallback);
-    resetButtonAndStripVisual();
+    resetButtonVisual();
     resumeNonCriticalLocalAudio();
-    commitIfAny();
+
+    if (finalizedCommitted) return;
+    finalizedCommitted = true;
+
+    const currentHud = hudHandle;
+    if (!button.isConnected) {
+      currentHud?.teardownIfOwned();
+      hudHandle = null;
+      return;
+    }
+
+    const normalized = normalizeMxTranscript(latestRawTranscript, context);
+    if (!options.reviewConfig) {
+      currentHud?.teardownIfOwned();
+      hudHandle = null;
+      if (normalized) {
+        options.onFinalTranscript?.(normalized);
+      }
+      return;
+    }
+
+    if (normalized) {
+      options.onFinalTranscript?.(normalized);
+    }
+    currentHud?.transitionToStage2(normalized, options.onCancelTranscript);
   };
 
   function onPointerMove(ev: PointerEvent): void {
@@ -333,7 +349,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     if (!isSlideCancelArmed && dragDist >= SPEECH_SLIDE_CANCEL_PX) {
       isSlideCancelArmed = true;
       armedWhileOutside = hasRect ? !isInsideButton : true;
-      syncLiveStripAndButtonVisual();
+      syncStage1AndButtonVisual();
       return;
     }
 
@@ -352,7 +368,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         armedWhileOutside = false;
         startX = ev.clientX;
         startY = ev.clientY;
-        syncLiveStripAndButtonVisual();
+        syncStage1AndButtonVisual();
       }
     }
   }
@@ -380,7 +396,10 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     latestPreviewText = "";
     finalizedCommitted = false;
 
-    if (ev.pointerId !== undefined && typeof button.setPointerCapture === "function") {
+    if (
+      ev.pointerId !== undefined &&
+      typeof button.setPointerCapture === "function"
+    ) {
       try {
         button.setPointerCapture(ev.pointerId);
       } catch {
@@ -392,6 +411,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
     }
 
+    // Never touch or set rec.processLocally (Q12.7 Bug #14 Samsung Blink SODA crash fix)
     const rec = new Ctor();
     rec.lang = "en-US";
     rec.continuous = !platform.isAndroid;
@@ -424,9 +444,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       const preview = normalizeMxTranscript(latestRawTranscript, context);
       if (preview) {
         latestPreviewText = preview;
-        if (!isSlideCancelArmed && interimStripEl) {
-          interimStripEl.textContent = preview;
-        }
+        hudHandle?.updateLiveState(latestPreviewText, isSlideCancelArmed);
         options.onPartialTranscript?.(preview);
       }
     };
@@ -451,7 +469,15 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
           "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL",
           "info"
         );
-      } else if (errCode !== "NO-SPEECH" && errCode !== "ABORTED") {
+      } else if (errCode === "NO-SPEECH") {
+        if (
+          options.reviewConfig &&
+          (isFinalizing ||
+            Date.now() - pressStartedAt >= SPEECH_SHORT_TAP_GUARD_MS)
+        ) {
+          showToast("NO SPEECH DETECTED", "info");
+        }
+      } else if (errCode !== "ABORTED") {
         recordDiagnosticError("SPEECH", errCode);
       }
       abortSessionCleanly(true);
@@ -470,7 +496,8 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
 
     try {
       activeRec = rec;
-      syncLiveStripAndButtonVisual();
+      hudHandle = openStage1FloatingHud(options.reviewConfig);
+      syncStage1AndButtonVisual();
 
       startupWatchdogTimer = setTimeout(() => {
         if (activeRec !== rec) return;
@@ -511,12 +538,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       armGhostClickShield();
     }
 
-    if (!button.isConnected) {
-      abortSessionCleanly(true);
-      return;
-    }
-
-    if (isSlideCancelArmed) {
+    if (!button.isConnected || isSlideCancelArmed) {
       abortSessionCleanly(true);
       return;
     }
@@ -536,6 +558,10 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       clearTimeout(startupWatchdogTimer);
       startupWatchdogTimer = null;
     }
+
+    hudHandle?.enterFinalizing(latestPreviewText, () => {
+      abortSessionCleanly(true);
+    });
 
     if (!activeRec) {
       completeFinalizingSession(false);
@@ -593,7 +619,10 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         abortSessionCleanly(true);
       }
     });
-    disconnectObserver.observe(document.body, { childList: true, subtree: true });
+    disconnectObserver.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
   }
 
   button.addEventListener("contextmenu", (ev: Event) => {
@@ -605,10 +634,12 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   button.addEventListener("lostpointercapture", onPointerRelease);
   document.addEventListener("visibilitychange", onVisibilityChange);
 
-  resetButtonAndStripVisual();
+  resetButtonVisual();
 
   return (): void => {
     abortSessionCleanly(false);
+    hudHandle?.teardownIfOwned();
+    hudHandle = null;
     unbindNav();
     disconnectObserver?.disconnect();
     disconnectObserver = null;

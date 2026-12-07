@@ -133,6 +133,24 @@ export function closeAllModals(): void {
   }
 }
 
+export function registerDismissibleOverlay(
+  id: string,
+  onDismiss: () => void
+): () => void {
+  bindGlobalEscapeOnce();
+  const existingIdx = modalStack.findIndex((m) => m.id === id);
+  if (existingIdx !== -1) {
+    modalStack.splice(existingIdx, 1);
+  }
+  modalStack.push({ id, closeOnEscape: true, close: onDismiss });
+  return (): void => {
+    const idx = modalStack.findIndex((m) => m.id === id);
+    if (idx !== -1) {
+      modalStack.splice(idx, 1);
+    }
+  };
+}
+
 export function openCustomModal(options: CustomModalOptions): ModalHandle {
   bindGlobalEscapeOnce();
   const host = ensureModalHost();

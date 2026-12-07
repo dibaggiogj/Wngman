@@ -15,11 +15,7 @@ import {
   getLotoTypeById
 } from "@entities/loto-config/store";
 import { getHomeStation3 } from "@entities/profile/store";
-import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
-import {
-  bindHoldToDictate,
-  createVoiceInterimStrip
-} from "@features/voice-dictation/hold-to-dictate";
+import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
@@ -153,8 +149,6 @@ export function mountLotoPage(container: HTMLElement): void {
   voiceBtn.className = "voice-hold-btn";
   voiceBtn.textContent = "HOLD: VOICE → LOTO";
 
-  const interimStripEl = createVoiceInterimStrip();
-
   const formGrid = document.createElement("div");
   formGrid.className = "loto-form-grid";
 
@@ -197,7 +191,7 @@ export function mountLotoPage(container: HTMLElement): void {
   addLotoBtn.className = "btn-primary btn-full";
   addLotoBtn.textContent = "ADD TO LOTO";
 
-  formCard.append(voiceBtn, interimStripEl, formGrid, customFieldsWrap, addLotoBtn);
+  formCard.append(voiceBtn, formGrid, customFieldsWrap, addLotoBtn);
 
   // Grouped LOTO Lists Host
   const listsHost = document.createElement("div");
@@ -307,27 +301,38 @@ export function mountLotoPage(container: HTMLElement): void {
   bindHoldToDictate({
     button: voiceBtn,
     idleLabel: "HOLD: VOICE → LOTO",
+    recordingLabel: "LISTENING...",
     context: "loto",
-    interimStripEl,
-    onFinalTranscript: (finalText) => {
-      const ac = getActiveAircraft();
-      if (!ac) return;
-      const smart = extractSmartLotoFromSpeech(finalText, { fleet: ac.fleet });
-      if (!smart.location && !smart.description) return;
-      void addAircraftLotoItem(ac.id, {
-        type: smart.type,
-        location: smart.location,
-        description: smart.description
-      }).then((added) => {
-        if (added) {
-          showToast(
-            added.location
-              ? `VOICE LOTO ADDED: ${added.location}`
-              : "VOICE LOTO ADDED",
-            "success"
-          );
-        }
-      });
+    reviewConfig: {
+      mode: "loto",
+      getFleet: () => getActiveAircraft()?.fleet ?? "",
+      onConfirmLoto: (draft) => {
+        const ac = getActiveAircraft();
+        if (!ac) return;
+        const combinedLoc = [draft.panel, draft.gridLoc]
+          .filter(Boolean)
+          .join(" ");
+        if (!combinedLoc && !draft.description) return;
+        void addAircraftLotoItem(ac.id, {
+          type: draft.type,
+          location: combinedLoc,
+          ...(draft.panel && draft.gridLoc
+            ? { panel: draft.panel, gridLoc: draft.gridLoc }
+            : draft.gridLoc
+              ? { gridLoc: draft.gridLoc }
+              : {}),
+          description: draft.description
+        }).then((added) => {
+          if (added) {
+            showToast(
+              added.location
+                ? `VOICE LOTO ADDED: ${added.location}`
+                : "VOICE LOTO ADDED",
+              "success"
+            );
+          }
+        });
+      }
     }
   });
 

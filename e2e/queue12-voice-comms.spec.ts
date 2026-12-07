@@ -65,13 +65,18 @@ async function installMockSpeechAndHardware(page: Page): Promise<void> {
       continuous = true;
       interimResults = true;
       maxAlternatives = 1;
-      processLocally = false;
       onstart: (() => void) | null = null;
       onaudiostart: (() => void) | null = null;
       onspeechstart: (() => void) | null = null;
       onresult: ((ev: unknown) => void) | null = null;
       onerror: ((ev: unknown) => void) | null = null;
       onend: (() => void) | null = null;
+      get processLocally(): boolean {
+        return false;
+      }
+      set processLocally(_v: boolean) {
+        throw new Error("Q12_7_SAMSUNG_BLINK_SODA_CRASH");
+      }
       constructor() {
         super();
         win.__lastSpeechRec = this;
@@ -341,10 +346,10 @@ async function verifyCommsRoomAllParts(
     );
   }
 
-  // Q12.2 full-width interim amber strip & >= 60px slide-to-cancel at 360x800 without hitting SEND
+  // Q12.8 floating Stage 1 dictation HUD & >= 60px slide-to-cancel at 360x800 without shifting or hitting SEND
   await page.setViewportSize({ width: 360, height: 800 });
   const micBtn = page.locator("#page-comms .btn-comms-mic");
-  const commsStrip = page.locator("#page-comms .voice-interim-strip");
+  const hud = page.locator("#wngman-dictation-hud");
   await micBtn.scrollIntoViewIfNeeded();
   const micBox = (await micBtn.boundingBox())!;
   const startX = micBox.x + micBox.width / 2;
@@ -352,20 +357,19 @@ async function verifyCommsRoomAllParts(
 
   await page.mouse.move(startX, startY);
   await page.mouse.down();
-  await expect(commsStrip).toBeVisible();
-  expect((await commsStrip.boundingBox())!.width).toBeGreaterThan(micBox.width * 3.5);
+  await expect(hud).toBeVisible();
 
   await page.evaluate(() => {
     (window as unknown as TestWindowHooks).__lastSpeechRec?.pushText("ready on headset");
   });
-  await expect(commsStrip).toHaveText("READY ON HEADSET");
+  await expect(hud.locator(".dictation-hud-live-text")).toHaveText("READY ON HEADSET");
 
   await page.mouse.move(startX - 72, startY);
-  await expect(commsStrip).toHaveClass(/is-cancel-armed/);
-  await expect(commsStrip).toHaveText("RELEASE TO CANCEL");
+  await expect(hud).toHaveClass(/is-cancel-armed/);
+  await expect(hud.locator(".dictation-hud-status")).toHaveText("RELEASE TO CANCEL");
   await page.waitForTimeout(380);
   await page.mouse.up();
-  await expect(commsStrip).toBeHidden();
+  await expect(hud).toHaveCount(0);
   await expect(chatInput).toHaveValue("");
   await expect(page.locator("#page-comms .chat-msg")).toHaveCount(0);
   await page.waitForTimeout(80);
@@ -531,7 +535,7 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
 
     await page.setViewportSize({ width: 360, height: 800 });
     const homeMic = page.locator("#page-home .btn-notepad-mic");
-    const homeStrip = page.locator("#page-home .voice-interim-strip");
+    const hud = page.locator("#wngman-dictation-hud");
     await homeMic.scrollIntoViewIfNeeded();
     const micBox = (await homeMic.boundingBox())!;
     const mx = micBox.x + micBox.width / 2;
@@ -542,32 +546,30 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
     await page.waitForTimeout(120);
     await page.mouse.up();
     await expect(page.locator("#wngman-toast")).toContainText("HOLD BUTTON DOWN WHILE SPEAKING");
+    await expect(hud).toHaveCount(0);
     await expect(page.locator("#page-home .note-row")).toHaveCount(0);
 
     await page.mouse.move(mx, my);
     await page.mouse.down();
-    await expect(homeStrip).toBeVisible();
-    expect((await homeStrip.boundingBox())!.width).toBeGreaterThan(micBox.width * 3.5);
+    await expect(hud).toBeVisible();
 
     await page.evaluate(() => {
       (window as unknown as TestWindowHooks).__lastSpeechRec?.pushText("inspect after cargo door");
     });
-    await expect(homeStrip).toHaveText("INSPECT AFT CARGO DOOR");
+    await expect(hud.locator(".dictation-hud-live-text")).toHaveText("INSPECT AFT CARGO DOOR");
 
     await page.mouse.move(mx - 70, my);
-    await expect(homeStrip).toHaveClass(/is-cancel-armed/);
-    await expect(homeStrip).toHaveText("RELEASE TO CANCEL");
+    await expect(hud).toHaveClass(/is-cancel-armed/);
+    await expect(hud.locator(".dictation-hud-status")).toHaveText("RELEASE TO CANCEL");
 
-    const shiftedBox = (await homeMic.boundingBox())!;
-    await page.mouse.move(
-      shiftedBox.x + shiftedBox.width / 2,
-      shiftedBox.y + shiftedBox.height / 2
-    );
-    await expect(homeStrip).not.toHaveClass(/is-cancel-armed/);
-    await expect(homeStrip).toHaveText("INSPECT AFT CARGO DOOR");
+    await page.mouse.move(mx, my);
+    await expect(hud).not.toHaveClass(/is-cancel-armed/);
+    await expect(hud.locator(".dictation-hud-live-text")).toHaveText("INSPECT AFT CARGO DOOR");
 
     await page.waitForTimeout(420);
     await page.mouse.up();
+    await expect(page.locator("#dictation-hud-textarea")).toHaveValue("INSPECT AFT CARGO DOOR");
+    await page.click("#btn-dictation-hud-confirm");
     await expect(page.locator("#page-home .note-text", { hasText: "INSPECT AFT CARGO DOOR" })).toBeVisible();
 
     const homeClear = page.locator("#page-home .notepad-clear-btn");
@@ -606,6 +608,10 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
     });
     await page.waitForTimeout(420);
     await page.mouse.up();
+    await expect(page.locator("#dictation-hud-loto-panel")).toHaveValue("P18-2");
+    await expect(page.locator("#dictation-hud-loto-grid")).toHaveValue("B5");
+    await expect(page.locator("#dictation-hud-loto-desc")).toHaveValue("WEATHER RADAR");
+    await page.click("#btn-dictation-hud-confirm");
 
     await expect(page.locator("#page-loto .cb-panel-title")).toHaveText("P18-2");
     await expect(page.locator("#page-loto .cb-cell-name")).toHaveText("WEATHER RADAR");

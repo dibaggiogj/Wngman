@@ -12,10 +12,7 @@ import {
   type PhotoStampContext,
   type UpdatedPhotoPayload
 } from "@features/camera-media/photo-viewer";
-import {
-  bindHoldToDictate,
-  createVoiceInterimStrip
-} from "@features/voice-dictation/hold-to-dictate";
+import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -96,9 +93,6 @@ export function createNotepadPhotosWidget(
 
   headerBar.append(camBtn, clearBtn);
 
-  // Full-width live interim amber transcript strip directly above Row 2
-  const interimStripEl = createVoiceInterimStrip();
-
   // Row 2: [TEXT INPUT] [MIC (<=480px) | HOLD: VOICE → NOTE (>480px)] [+]
   // Preserves `.notepad-input-row` wrapper around input + addBtn via `display: contents`
   // so existing strict selectors `#page-home .notepad-input-row button` match `+` uniquely.
@@ -143,7 +137,6 @@ export function createNotepadPhotosWidget(
 
   cardEl.append(
     headerBar,
-    interimStripEl,
     composerRow,
     checklistEl,
     thumbStripEl
@@ -164,8 +157,11 @@ export function createNotepadPhotosWidget(
     }
   });
 
-  const handleFinalTranscript = (finalText: string): void => {
-    void config.onAddNote(finalText);
+  const noteReviewConfig = {
+    mode: "notepad" as const,
+    onConfirmNote: (editedText: string): void => {
+      void config.onAddNote(editedText);
+    }
   };
 
   const unbindVoice = bindHoldToDictate({
@@ -173,8 +169,7 @@ export function createNotepadPhotosWidget(
     idleLabel: "HOLD: VOICE → NOTE",
     recordingLabel: "LISTENING...",
     context: "notepad",
-    interimStripEl,
-    onFinalTranscript: handleFinalTranscript
+    reviewConfig: noteReviewConfig
   });
 
   const unbindMicVoice = bindHoldToDictate({
@@ -182,8 +177,7 @@ export function createNotepadPhotosWidget(
     idleLabel: "HOLD: VOICE → NOTE",
     iconOnly: true,
     context: "notepad",
-    interimStripEl,
-    onFinalTranscript: handleFinalTranscript
+    reviewConfig: noteReviewConfig
   });
 
   camBtn.addEventListener("click", () => {
