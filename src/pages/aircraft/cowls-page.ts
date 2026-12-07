@@ -10,6 +10,7 @@ import {
   verifyAllAircraftCowlsDoors
 } from "@entities/aircraft/store";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 function createCowlDoorCardNode(
@@ -99,7 +100,7 @@ export function mountCowlsPage(container: HTMLElement): void {
   const backArrow = document.createElement("span");
   backArrow.className = "btn-back-arrow";
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.textContent = "←";
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
   const backTail = document.createElement("span");
   backTail.className = "btn-back-tail";
   backTail.textContent = "AIRCRAFT";

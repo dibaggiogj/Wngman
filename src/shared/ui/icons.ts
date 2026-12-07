@@ -1,6 +1,7 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export type UiIconName =
+  | "arrowLeft"
   | "qrFinder"
   | "plus"
   | "refresh"
@@ -65,6 +66,14 @@ export function createUiIcon(
   svg.setAttribute("stroke-linejoin", "round");
 
   switch (name) {
+    case "arrowLeft": {
+      svg.setAttribute("stroke-width", "2.7");
+      svg.append(
+        makePath("M19 12H5", "none", "2.7"),
+        makePath("m11.5 5.5-6.5 6.5 6.5 6.5", "none", "2.7")
+      );
+      break;
+    }
     case "qrFinder": {
       svg.append(
         makePath("M3 8V5a2 2 0 0 1 2-2h3"),

@@ -28,6 +28,7 @@ import { openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export function mountCommsPage(container: HTMLElement): void {
@@ -46,7 +47,7 @@ export function mountCommsPage(container: HTMLElement): void {
   const backArrow = document.createElement("span");
   backArrow.className = "comms-back-arrow";
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.textContent = "←";
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
 
   const backStack = document.createElement("span");
   backStack.className = "comms-back-stack";

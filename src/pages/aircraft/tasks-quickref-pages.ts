@@ -18,7 +18,7 @@ import {
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
-import { wrapInputWithClearButton } from "@shared/ui/icons";
+import { createUiIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 function groupByAtaOrdered<T extends { readonly ataChapter: string }>(
@@ -91,7 +91,7 @@ export function mountTasksPage(container: HTMLElement): void {
   const backArrow = document.createElement("span");
   backArrow.className = "btn-back-arrow";
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.textContent = "←";
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
   const backTail = document.createElement("span");
   backTail.className = "btn-back-tail";
   backTail.textContent = "AIRCRAFT";
@@ -284,7 +284,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
   const backArrow = document.createElement("span");
   backArrow.className = "btn-back-arrow";
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.textContent = "←";
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
   const backTail = document.createElement("span");
   backTail.className = "btn-back-tail";
   backTail.textContent = "AIRCRAFT";

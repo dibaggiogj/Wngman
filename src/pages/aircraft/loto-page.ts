@@ -20,6 +20,7 @@ import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 function buildLotoRowElement(
@@ -105,7 +106,7 @@ export function mountLotoPage(container: HTMLElement): void {
   const backArrow = document.createElement("span");
   backArrow.className = "btn-back-arrow";
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.textContent = "←";
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
   const backTail = document.createElement("span");
   backTail.className = "btn-back-tail";
   backTail.textContent = "AIRCRAFT";

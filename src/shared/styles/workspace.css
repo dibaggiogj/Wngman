@@ -18,7 +18,8 @@
 .subpage-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .btn-back-ov { min-height: 46px; min-width: 44px; padding: 8px 14px 8px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.04rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .btn-back-ov:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
-.btn-back-arrow { display: inline-flex; align-items: center; justify-content: center; font-size: 1.12rem; line-height: 1; color: var(--accent); }
+.btn-back-arrow { display: inline-flex; align-items: center; justify-content: center; line-height: 0; color: var(--accent); flex-shrink: 0; }
+.btn-back-arrow .back-arrow-svg { width: 1.12em; height: 1.12em; stroke-width: 2.7; display: block; }
 .btn-back-tail { display: inline-flex; align-items: center; line-height: 1; color: var(--accent); }
 
 /* Unified NOTEPAD / PHOTOS Card */

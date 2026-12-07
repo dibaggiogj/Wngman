@@ -228,14 +228,18 @@
   background-color: var(--surface-hover);
 }
 .comms-back-arrow {
-  font-size: 1.15rem;
-  font-weight: 900;
-  line-height: 1;
+  line-height: 0;
   color: var(--accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+.comms-back-arrow .back-arrow-svg {
+  width: 1.24rem;
+  height: 1.24rem;
+  stroke-width: 2.7;
+  display: block;
 }
 .comms-back-stack {
   display: flex;
