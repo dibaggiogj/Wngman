@@ -65,6 +65,7 @@ export interface LocalDocumentMeta {
   readonly effectivity: readonly string[];
   readonly folderId?: string | null;
   readonly pinned?: boolean;
+  readonly lastPage?: number;
   readonly notes: string;
   readonly cardBody: string;
   readonly fileName: string;
@@ -171,12 +172,13 @@ async function toArrayBuffer(
   data: ArrayBuffer | Uint8Array | Blob
 ): Promise<ArrayBuffer> {
   if (data instanceof ArrayBuffer) return data;
-  if (data instanceof Uint8Array) {
-    const copy = new Uint8Array(data.byteLength);
-    copy.set(data);
+  if (ArrayBuffer.isView(data)) {
+    const view = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const copy = new Uint8Array(view.byteLength);
+    copy.set(view);
     return copy.buffer;
   }
-  return data.arrayBuffer();
+  return (data as Blob).arrayBuffer();
 }
 
 export async function initDocsStore(): Promise<readonly LocalDocumentMeta[]> {
@@ -184,11 +186,22 @@ export async function initDocsStore(): Promise<readonly LocalDocumentMeta[]> {
   const stored = await idbGetAll<Partial<LocalDocumentMeta>>(IDB_STORES.DOCS_META);
   docsCache = stored
     .filter((d): d is LocalDocumentMeta => Boolean(d?.id && d?.title))
-    .map((d) => ({
-      ...d,
-      folderId: resolveValidFolderId(d.folderId),
-      pinned: Boolean(d.pinned)
-    }))
+    .map((d) => {
+      const validLastPage =
+        d.kind === "pdf" &&
+        typeof d.lastPage === "number" &&
+        Number.isFinite(d.lastPage) &&
+        d.lastPage >= 1
+          ? Math.floor(d.lastPage)
+          : undefined;
+      const { lastPage: _rawLastPage, ...rest } = d;
+      return {
+        ...rest,
+        folderId: resolveValidFolderId(d.folderId),
+        pinned: Boolean(d.pinned),
+        ...(validLastPage !== undefined ? { lastPage: validLastPage } : {})
+      };
+    })
     .sort(compareLibraryDocs);
   return docsCache;
 }
@@ -343,6 +356,15 @@ export async function saveBinaryDocument(
   const resolvedPinned =
     input.pinned !== undefined ? Boolean(input.pinned) : Boolean(existing?.pinned);
 
+  const preservedLastPage =
+    kind === "pdf" &&
+    existing?.kind === "pdf" &&
+    existing.sha256 === digest &&
+    typeof existing.lastPage === "number" &&
+    existing.lastPage >= 1
+      ? existing.lastPage
+      : undefined;
+
   const record: LocalDocumentMeta = {
     id,
     kind,
@@ -352,6 +374,7 @@ export async function saveBinaryDocument(
     effectivity,
     folderId: resolvedFolderId,
     pinned: resolvedPinned,
+    ...(preservedLastPage !== undefined ? { lastPage: preservedLastPage } : {}),
     notes: (input.notes ?? "").trim().toUpperCase().slice(0, 240),
     cardBody: "",
     fileName: safeFileName,
@@ -578,6 +601,30 @@ export async function readDocumentBlob(docId: string): Promise<Blob | null> {
   }
   if (!doc.opfsPath) return null;
   return readLocalBlob(doc.opfsPath, doc.mimeType);
+}
+
+export async function saveDocumentLastPage(
+  docId: string,
+  pageNum: number
+): Promise<LocalDocumentMeta | null> {
+  const existing = docsCache.find((d) => d.id === docId);
+  if (!existing || existing.kind !== "pdf") return null;
+
+  const normalized =
+    Number.isFinite(pageNum) && pageNum >= 1 ? Math.floor(pageNum) : 1;
+  if ((existing.lastPage ?? 1) === normalized) {
+    return existing;
+  }
+
+  const updated: LocalDocumentMeta = {
+    ...existing,
+    lastPage: normalized
+  };
+  docsCache = [...docsCache.filter((d) => d.id !== docId), updated].sort(
+    compareLibraryDocs
+  );
+  await idbPut(IDB_STORES.DOCS_META, updated);
+  return updated;
 }
 
 export async function deleteDocument(docId: string): Promise<void> {

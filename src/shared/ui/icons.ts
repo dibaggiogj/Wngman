@@ -16,7 +16,9 @@ export type UiIconName =
   | "recenter"
   | "flag"
   | "folder"
-  | "moreHorizontal";
+  | "moreHorizontal"
+  | "arrowToTop"
+  | "search";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -224,6 +226,21 @@ export function createUiIcon(
         makeCircle("6", "12", "1.45", "currentColor"),
         makeCircle("12", "12", "1.45", "currentColor"),
         makeCircle("18", "12", "1.45", "currentColor")
+      );
+      break;
+    }
+    case "arrowToTop": {
+      svg.append(
+        makePath("M5 4.5h14", "none", "2.2"),
+        makePath("M12 20V8.2", "none", "2.2"),
+        makePath("m7.2 12.8 4.8-4.8 4.8 4.8", "none", "2.2")
+      );
+      break;
+    }
+    case "search": {
+      svg.append(
+        makeCircle("10.8", "10.8", "6.3"),
+        makePath("m15.5 15.5 4.5 4.5", "none", "2.2")
       );
       break;
     }

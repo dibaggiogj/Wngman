@@ -1,8 +1,12 @@
 import {
-  readDocumentBinary,
+  getDocumentById,
   readDocumentBlob,
   type LocalDocumentMeta
 } from "@entities/docs/store";
+import {
+  mountPdfViewerPane,
+  type MountedPdfViewerHandle
+} from "@features/doc-viewer/pdf-viewer-pane";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatByteSize } from "@shared/lib/format";
 import { setButtonIcon } from "@shared/ui/icons";
@@ -131,11 +135,12 @@ function openDocumentFullscreenOverlay(
 }
 
 export function openDocumentViewerModal(
-  doc: LocalDocumentMeta,
+  docParam: LocalDocumentMeta,
   callbacks: DocumentViewerCallbacks = {}
 ): void {
+  const doc = getDocumentById(docParam.id) ?? docParam;
   let activeObjectUrl = "";
-  let destroyPdfCallback: (() => void) | null = null;
+  let pdfHandle: MountedPdfViewerHandle | null = null;
   let closed = false;
 
   openCustomModal({
@@ -148,8 +153,8 @@ export function openDocumentViewerModal(
         URL.revokeObjectURL(activeObjectUrl);
         activeObjectUrl = "";
       }
-      destroyPdfCallback?.();
-      destroyPdfCallback = null;
+      pdfHandle?.destroy();
+      pdfHandle = null;
     },
     render: (bodyEl) => {
       const effLabel = doc.isGeneral ? "GENERAL" : doc.effectivity.join(" / ");
@@ -343,134 +348,32 @@ export function openDocumentViewerModal(
         return;
       }
 
-      let pdfScale = 1.25;
-      const zoomOutBtn = document.createElement("button");
-      zoomOutBtn.type = "button";
-      zoomOutBtn.className = "btn-secondary btn-xs";
-      zoomOutBtn.textContent = "−";
-      zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-
-      const zoomLabelBtn = document.createElement("button");
-      zoomLabelBtn.type = "button";
-      zoomLabelBtn.className = "btn-secondary btn-xs";
-      zoomLabelBtn.textContent = "125%";
-      zoomLabelBtn.setAttribute("aria-label", "RESET ZOOM");
-
-      const zoomInBtn = document.createElement("button");
-      zoomInBtn.type = "button";
-      zoomInBtn.className = "btn-secondary btn-xs";
-      zoomInBtn.textContent = "+";
-      zoomInBtn.setAttribute("aria-label", "ZOOM IN");
-
-      rightControls.append(
-        zoomOutBtn,
-        zoomLabelBtn,
-        zoomInBtn,
+      pdfHandle = mountPdfViewerPane({
+        doc,
+        toolbarEl: toolbar,
+        rightControlsEl: rightControls,
+        contentHostEl: contentHost,
         saveBtn,
         shareBtn,
-        fsBtn
-      );
-
-      const scrollWrap = document.createElement("div");
-      scrollWrap.className = "pdf-canvas-scroll";
-      contentHost.appendChild(scrollWrap);
-
-      fsBtn.addEventListener("click", () => {
-        openDocumentFullscreenOverlay(doc.title, (stage) => {
-          stage.style.flexDirection = "column";
-          stage.style.justifyContent = "flex-start";
-          stage.style.gap = "14px";
-          const canvases = scrollWrap.querySelectorAll("canvas");
-          canvases.forEach((srcCanvas) => {
-            const clone = document.createElement("canvas");
-            clone.width = srcCanvas.width;
-            clone.height = srcCanvas.height;
-            clone.className = "pdf-page-canvas";
-            const ctx = clone.getContext("2d");
-            ctx?.drawImage(srcCanvas, 0, 0);
-            stage.appendChild(clone);
+        fsBtn,
+        onOpenFullscreen: (scrollWrap) => {
+          openDocumentFullscreenOverlay(doc.title, (stage) => {
+            stage.style.flexDirection = "column";
+            stage.style.justifyContent = "flex-start";
+            stage.style.gap = "14px";
+            const canvases = scrollWrap.querySelectorAll("canvas");
+            canvases.forEach((srcCanvas) => {
+              const clone = document.createElement("canvas");
+              clone.width = srcCanvas.width;
+              clone.height = srcCanvas.height;
+              clone.className = "pdf-page-canvas";
+              const ctx = clone.getContext("2d");
+              ctx?.drawImage(srcCanvas, 0, 0);
+              stage.appendChild(clone);
+            });
           });
-        });
-      });
-
-      if (doc.notes) {
-        const noteBox = document.createElement("div");
-        noteBox.className = "doc-viewer-notes";
-        noteBox.textContent = `NOTES: ${doc.notes}`;
-        contentHost.appendChild(noteBox);
-      }
-
-      let renderGeneration = 0;
-      void (async () => {
-        scrollWrap.innerHTML = `<div class="empty-note">RENDERING LOCAL PDF...</div>`;
-        try {
-          const [buffer, pdfjs] = await Promise.all([
-            readDocumentBinary(doc.id),
-            import("pdfjs-dist")
-          ]);
-          if (closed || !scrollWrap.isConnected) return;
-          if (!buffer) {
-            scrollWrap.innerHTML = `<div class="empty-note">LOCAL PDF NOT FOUND</div>`;
-            return;
-          }
-
-          pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
-          const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
-          const pdfDoc = await loadingTask.promise;
-          destroyPdfCallback = (): void => {
-            void loadingTask.destroy();
-          };
-
-          const renderAllPages = async (scaleVal: number): Promise<void> => {
-            renderGeneration += 1;
-            const currentGen = renderGeneration;
-            scrollWrap.innerHTML = "";
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-              if (closed || currentGen !== renderGeneration) return;
-              const page = await pdfDoc.getPage(pageNum);
-              const viewport = page.getViewport({ scale: scaleVal });
-              const pageWrap = document.createElement("div");
-              pageWrap.className = "pdf-page-wrap";
-
-              const canvas = document.createElement("canvas");
-              canvas.className = "pdf-page-canvas";
-              canvas.width = Math.floor(viewport.width * dpr);
-              canvas.height = Math.floor(viewport.height * dpr);
-              canvas.style.width = `${Math.floor(viewport.width)}px`;
-              canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-              const label = document.createElement("div");
-              label.className = "pdf-page-label";
-              label.textContent = `PAGE ${pageNum} OF ${pdfDoc.numPages}`;
-              pageWrap.append(canvas, label);
-              scrollWrap.appendChild(pageWrap);
-
-              const ctx = canvas.getContext("2d");
-              if (ctx) {
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-              }
-            }
-          };
-
-          const updatePdfScale = (nextScale: number): void => {
-            pdfScale = Math.min(2.5, Math.max(0.75, nextScale));
-            zoomLabelBtn.textContent = `${Math.round(pdfScale * 100)}%`;
-            void renderAllPages(pdfScale);
-          };
-          zoomOutBtn.addEventListener("click", () => updatePdfScale(pdfScale - 0.25));
-          zoomInBtn.addEventListener("click", () => updatePdfScale(pdfScale + 0.25));
-          zoomLabelBtn.addEventListener("click", () => updatePdfScale(1.25));
-          await renderAllPages(pdfScale);
-        } catch {
-          recordDiagnosticError("PDF_VIEWER", "RENDER_FAILED");
-          if (scrollWrap.isConnected) {
-            scrollWrap.innerHTML = `<div class="empty-note">COULD NOT RENDER PDF — USE SHARE TO OPEN NATIVELY</div>`;
-          }
         }
-      })();
+      });
     }
   });
 }
