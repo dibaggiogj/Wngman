@@ -2,6 +2,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 export type UiIconName =
   | "arrowLeft"
+  | "mic"
   | "qrFinder"
   | "plus"
   | "refresh"
@@ -71,6 +72,18 @@ export function createUiIcon(
       svg.append(
         makePath("M19 12H5", "none", "2.7"),
         makePath("m11.5 5.5-6.5 6.5 6.5 6.5", "none", "2.7")
+      );
+      break;
+    }
+    case "mic": {
+      svg.append(
+        makePath(
+          "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z",
+          options.filled ? "currentColor" : "none"
+        ),
+        makePath("M19 11a7 7 0 0 1-14 0"),
+        makePath("M12 18v3"),
+        makePath("M8.5 21h7")
       );
       break;
     }

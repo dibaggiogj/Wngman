@@ -49,6 +49,7 @@ export interface HoldToDictateOptions {
   readonly button: HTMLButtonElement;
   readonly idleLabel: string;
   readonly recordingLabel?: string;
+  readonly iconOnly?: boolean;
   readonly context: VoiceDictationContext;
   readonly onPartialTranscript?: (normalizedText: string) => void;
   readonly onFinalTranscript: (normalizedText: string) => void;
@@ -110,7 +111,12 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
 
   const resetButtonVisual = (): void => {
     button.classList.remove("recording");
-    button.textContent = idleLabel;
+    if (options.iconOnly) {
+      button.setAttribute("aria-label", idleLabel);
+      button.title = idleLabel;
+    } else {
+      button.textContent = idleLabel;
+    }
   };
 
   const commitIfAny = (): void => {
@@ -206,7 +212,12 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     try {
       activeRec = rec;
       button.classList.add("recording");
-      button.textContent = recordingLabel;
+      if (options.iconOnly) {
+        button.setAttribute("aria-label", recordingLabel);
+        button.title = recordingLabel;
+      } else {
+        button.textContent = recordingLabel;
+      }
       rec.start();
     } catch {
       recordDiagnosticError("SPEECH", "START_FAILED");

@@ -104,6 +104,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
   const pagesBar = document.createElement("div");
   pagesBar.className = "shift-board-pages-bar";
+  pagesBar.dataset.singleRow = "true";
 
   const pagesGroup = document.createElement("div");
   pagesGroup.className = "shift-board-pages-group";

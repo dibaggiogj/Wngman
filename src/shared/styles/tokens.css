@@ -368,6 +368,12 @@ textarea::placeholder {
   }
 }
 
+@media (max-width: 480px) {
+  html {
+    font-size: 13.5px !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

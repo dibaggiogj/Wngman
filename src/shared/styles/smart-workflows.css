@@ -159,3 +159,54 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+@media (max-width: 480px) {
+  .tail-launcher-card > .tail-match-head-row:not(.hidden) {
+    display: contents;
+  }
+
+  .tail-launcher-card > .tail-match-head-row > .tail-match-status {
+    order: 1;
+  }
+
+  .tail-launcher-card > .tail-match-list {
+    order: 2;
+  }
+
+  .tail-launcher-card > .tail-match-head-row > #btn-home-show-all-carriers {
+    order: 3;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .shift-board-local-badge {
+    display: none !important;
+  }
+
+  .shift-board-pages-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .shift-board-pages-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .shift-board-pages-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .shift-board-page-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 8px 10px;
+  }
+
+  .shift-board-meta-right {
+    flex-shrink: 0;
+  }
+}

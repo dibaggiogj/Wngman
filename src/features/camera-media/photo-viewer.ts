@@ -1,4 +1,5 @@
 import type { LocalPhotoMeta } from "@entities/home-workspace/store";
+import { detectDevicePlatform } from "@shared/lib/format";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -80,6 +81,15 @@ async function shareOrDownloadPhoto(blob: Blob, fileName: string): Promise<void>
   showToast("SAVED PHOTO TO DEVICE", "success");
 }
 
+function getZoomBtnClasses(baseClass: string): string {
+  const platform = detectDevicePlatform();
+  const mobilePlatform =
+    platform.isIpad || platform.isIos || platform.isAndroid;
+  return mobilePlatform
+    ? `${baseClass} photo-viewer-zoom-btn is-mobile-platform`
+    : `${baseClass} photo-viewer-zoom-btn`;
+}
+
 function openFullscreenPhotoPreview(imageUrl: string): void {
   let zoomPct = 100;
   openCustomModal({
@@ -118,23 +128,25 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
       const controls = document.createElement("div");
       controls.className = "cam-controls-rail";
 
+      const zoomBtnClass = getZoomBtnClasses("cam-torch-btn");
+
       const zoomInBtn = document.createElement("button");
       zoomInBtn.type = "button";
-      zoomInBtn.className = "cam-torch-btn";
+      zoomInBtn.className = zoomBtnClass;
       zoomInBtn.textContent = "+";
       zoomInBtn.setAttribute("aria-label", "ZOOM IN");
       zoomInBtn.addEventListener("click", () => applyFsZoom(zoomPct + 50));
 
       const zoomResetBtn = document.createElement("button");
       zoomResetBtn.type = "button";
-      zoomResetBtn.className = "cam-torch-btn";
+      zoomResetBtn.className = zoomBtnClass;
       zoomResetBtn.textContent = "100%";
       zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
       zoomResetBtn.addEventListener("click", () => applyFsZoom(100));
 
       const zoomOutBtn = document.createElement("button");
       zoomOutBtn.type = "button";
-      zoomOutBtn.className = "cam-torch-btn";
+      zoomOutBtn.className = zoomBtnClass;
       zoomOutBtn.textContent = "−";
       zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
       zoomOutBtn.addEventListener("click", () => applyFsZoom(zoomPct - 50));
@@ -201,21 +213,23 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
         img.alt = options.title ?? "LOCAL PHOTO";
         stage.appendChild(img);
 
+        const modalZoomClass = getZoomBtnClasses("btn-secondary");
+
         const zoomOutBtn = document.createElement("button");
         zoomOutBtn.type = "button";
-        zoomOutBtn.className = "btn-secondary";
+        zoomOutBtn.className = modalZoomClass;
         zoomOutBtn.textContent = "−";
         zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
 
         const zoomResetBtn = document.createElement("button");
         zoomResetBtn.type = "button";
-        zoomResetBtn.className = "btn-secondary";
+        zoomResetBtn.className = modalZoomClass;
         zoomResetBtn.textContent = "100%";
         zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
 
         const zoomInBtn = document.createElement("button");
         zoomInBtn.type = "button";
-        zoomInBtn.className = "btn-secondary";
+        zoomInBtn.className = modalZoomClass;
         zoomInBtn.textContent = "+";
         zoomInBtn.setAttribute("aria-label", "ZOOM IN");
 

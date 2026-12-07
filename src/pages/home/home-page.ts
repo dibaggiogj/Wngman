@@ -23,7 +23,7 @@ import { createShiftBoardWidget } from "@pages/home/shift-board-widget";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
-import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
+import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export function mountHomePage(container: HTMLElement): void {
@@ -34,7 +34,7 @@ export function mountHomePage(container: HTMLElement): void {
 
   // 1. Unified Aircraft Tail / Nose # Live Lookup Card
   const launcherCard = document.createElement("div");
-  launcherCard.className = "card";
+  launcherCard.className = "card tail-launcher-card";
 
   const launcherTitle = document.createElement("h2");
   launcherTitle.textContent = "ADD AIRCRAFT (TAIL OR NOSE #)";
@@ -48,10 +48,6 @@ export function mountHomePage(container: HTMLElement): void {
   tailInput.placeholder = "ENTER TAIL OR NOSE # (E.G., 8918, N8918Q)...";
   tailInput.autocomplete = "off";
   tailInput.maxLength = 10;
-  const tailInputClear = wrapInputWithClearButton(
-    tailInput,
-    "CLEAR TAIL OR NOSE INPUT"
-  );
 
   const addAcBtn = document.createElement("button");
   addAcBtn.type = "button";
@@ -59,13 +55,13 @@ export function mountHomePage(container: HTMLElement): void {
   addAcBtn.id = "btn-home-add-ac";
   setButtonIcon(addAcBtn, "plus", "ADD AIRCRAFT");
 
-  launcherRow.append(tailInputClear.wrapEl, addAcBtn);
+  launcherRow.append(tailInput, addAcBtn);
 
   const matchHeadRow = document.createElement("div");
   matchHeadRow.className = "tail-match-head-row hidden";
 
   const matchStatusEl = document.createElement("div");
-  matchStatusEl.className = "muted";
+  matchStatusEl.className = "muted tail-match-status";
   matchStatusEl.style.fontSize = "0.74rem";
   matchStatusEl.style.fontWeight = "800";
 

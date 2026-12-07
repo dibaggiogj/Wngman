@@ -12,7 +12,7 @@ import {
 } from "@features/camera-media/photo-viewer";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
-import { setButtonIcon } from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export interface NotepadWidgetConfig {
@@ -69,13 +69,31 @@ export function createNotepadPhotosWidget(
 
   const headerBar = document.createElement("div");
   headerBar.className = "notepad-header-bar";
+  headerBar.dataset.singleRow = "true";
 
   const headerLeft = document.createElement("div");
   headerLeft.className = "notepad-header-left";
 
   const titleEl = document.createElement("h2");
   titleEl.className = "notepad-title";
-  titleEl.textContent = "NOTEPAD / PHOTOS";
+
+  const portraitMql =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 480px)")
+      : null;
+
+  const syncTitleForDisplay = (): void => {
+    titleEl.textContent = portraitMql?.matches ? "PAD" : "NOTEPAD / PHOTOS";
+  };
+  syncTitleForDisplay();
+  portraitMql?.addEventListener("change", syncTitleForDisplay);
+
+  const micBtn = document.createElement("button");
+  micBtn.type = "button";
+  micBtn.className = "btn-notepad-mic";
+  micBtn.title = "HOLD: VOICE TO NOTEPAD";
+  micBtn.setAttribute("aria-label", "HOLD: VOICE TO NOTEPAD");
+  micBtn.appendChild(createUiIcon("mic"));
 
   const camBtn = document.createElement("button");
   camBtn.type = "button";
@@ -84,7 +102,7 @@ export function createNotepadPhotosWidget(
   camBtn.setAttribute("aria-label", "OPEN CAMERA");
   camBtn.appendChild(createCameraSvg());
 
-  headerLeft.append(titleEl, camBtn);
+  headerLeft.append(titleEl, micBtn, camBtn);
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
@@ -136,17 +154,30 @@ export function createNotepadPhotosWidget(
     }
   });
 
+  const handlePartialTranscript = (partial: string): void => {
+    noteInput.value = partial;
+  };
+
+  const handleFinalTranscript = (finalText: string): void => {
+    noteInput.value = "";
+    void config.onAddNote(finalText);
+  };
+
   const unbindVoice = bindHoldToDictate({
     button: voiceBtn,
     idleLabel: "HOLD: VOICE → NOTEPAD",
     context: "notepad",
-    onPartialTranscript: (partial) => {
-      noteInput.value = partial;
-    },
-    onFinalTranscript: (finalText) => {
-      noteInput.value = "";
-      void config.onAddNote(finalText);
-    }
+    onPartialTranscript: handlePartialTranscript,
+    onFinalTranscript: handleFinalTranscript
+  });
+
+  const unbindMicVoice = bindHoldToDictate({
+    button: micBtn,
+    idleLabel: "HOLD: VOICE TO NOTEPAD",
+    iconOnly: true,
+    context: "notepad",
+    onPartialTranscript: handlePartialTranscript,
+    onFinalTranscript: handleFinalTranscript
   });
 
   camBtn.addEventListener("click", () => {
@@ -234,7 +265,9 @@ export function createNotepadPhotosWidget(
   };
 
   const destroy = (): void => {
+    portraitMql?.removeEventListener("change", syncTitleForDisplay);
     unbindVoice();
+    unbindMicVoice();
     clearPhotoThumbnailUrls(thumbStripEl);
   };
 

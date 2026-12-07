@@ -117,7 +117,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
     });
     await context.setOffline(true);
 
-    // Q6.4 & Q6.12: Unified HOME lookup (891, N891, 8712, N8712), "+" icon button & inline "✕" clear
+    // Q6.4, Q6.12 & Q9.3(7): Unified HOME lookup (871, N871, 8712, N8712), "+" icon button & zero inline "✕" clear
     await page.click("#rail-btn-home");
     await expect(page.locator("#page-home h2").first()).toHaveText(
       "ADD AIRCRAFT (TAIL OR NOSE #)"
@@ -125,17 +125,15 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
     const homeAddBtn = page.locator("#btn-home-add-ac");
     const homeClearBtn = page.locator("#page-home .nose-launcher-row .input-clear-x");
     await expectTouchTarget44(homeAddBtn);
-    await expect(homeClearBtn).toBeHidden();
+    await expect(homeClearBtn).toHaveCount(0);
 
     for (const q of ["871", "N871", "8712", "N8712"]) {
       await page.fill("#home-tail-input", q);
-      await expect(homeClearBtn).toBeVisible();
-      await expectTouchTarget44(homeClearBtn);
+      await expect(homeClearBtn).toHaveCount(0);
       await expect(page.locator(".tail-match-btn", { hasText: "N8712L" })).toBeVisible();
     }
-    await homeClearBtn.click();
+    await page.fill("#home-tail-input", "");
     await expect(page.locator("#home-tail-input")).toHaveValue("");
-    await expect(homeClearBtn).toBeHidden();
 
     // Launch foreign tail directly via "+" icon button
     await page.fill("#home-tail-input", "C-FGDT");

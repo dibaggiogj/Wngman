@@ -158,10 +158,14 @@ button.is-locked { opacity: 0.62; border-style: dashed; }
 }
 
 @media (max-width: 480px) {
+  .ui-scale-box { display: none !important; }
   .profile-gate-banner.is-complete { flex-direction: column; align-items: flex-start; gap: 2px; }
   .profile-gate-banner.is-complete .profile-gate-sep { display: none; }
   .run-taxi-input-row { gap: 6px; }
   .run-taxi-inline-status { width: 34px; height: 34px; min-height: 34px; padding: 0; }
   .run-taxi-inline-status .ui-svg-icon { display: block; }
   .run-taxi-inline-status .run-taxi-status-text { display: none; }
+  .wallet-thumbs-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .wallet-thumb-card { width: 100%; min-width: 0; }
+  .wallet-thumb-btn { width: 100%; min-width: 44px; height: auto; min-height: 44px; aspect-ratio: 1.586 / 1; }
 }

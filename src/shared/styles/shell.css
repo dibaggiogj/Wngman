@@ -284,3 +284,10 @@ html[data-theme="light"] .ac-plane-divider-img { filter: brightness(0) saturate(
   .brand-logo-img { height: calc(40px * var(--ui-scale, 1)); max-width: 100%; }
   .ac-plane-divider-img { height: 28px; max-width: 112px; }
 }
+
+@media (max-width: 480px) {
+  .brand-logo-img {
+    height: 40px;
+    max-width: 100%;
+  }
+}

@@ -316,6 +316,7 @@ export function createRunTaxiSection(): {
 
   const thumbsRow = document.createElement("div");
   thumbsRow.className = "wallet-thumbs-row";
+  thumbsRow.dataset.singleRow = "true";
 
   wrapEl.append(lbl, inputRow, thumbsRow);
 
