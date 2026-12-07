@@ -48,8 +48,13 @@ export type { FlightLookupResponse } from "@entities/aircraft/store-helpers";
 export type { AircraftLotoItem, AircraftSyncedSnapshot, AircraftTabRecord } from "@entities/aircraft/model";
 
 export interface AircraftSyncHooks {
+  readonly onAircraftAdded?: (snapshot: AircraftSyncedSnapshot) => void;
   readonly onAircraftMutated?: (snapshot: AircraftSyncedSnapshot) => void;
-  readonly onAircraftClosedOut?: (tail: string, stationIcao: string) => void;
+  readonly onAircraftClosedOut?: (
+    tail: string,
+    stationIcao: string,
+    turnId: string
+  ) => void;
 }
 
 const ACTIVE_AC_STORAGE_KEY = "wngman_active_ac_id_v2";
@@ -163,7 +168,8 @@ export async function openOrFocusAircraftTab(
   });
 
   saveActiveIdToLocal(created.id);
-  await persistTab(created, "added", true);
+  await persistTab(created, "added", false);
+  syncHooks.onAircraftAdded?.(toSyncedAircraftSnapshot(created));
   if (options.autoFetchFlight !== false) void refreshAircraftFlightData(created.id, false);
   return { ok: true, aircraft: created };
 }
@@ -410,14 +416,51 @@ export async function closeOutAircraftTab(
     return { ok: false, error: "CLOSE OUT BLOCKED — RESOLVE OPEN LOTO OR COWLS / DOORS FIRST" };
   }
   await archiveAndRemoveTab(ac, "closed_out");
-  syncHooks.onAircraftClosedOut?.(ac.tail, ac.stationIcao);
+  syncHooks.onAircraftClosedOut?.(ac.tail, ac.stationIcao, ac.turnId ?? "");
   return { ok: true };
 }
 
-export async function handleRemoteAircraftCloseout(tailRaw: string, stationIcao: string): Promise<void> {
+export interface RemoteCloseoutMatchOptions {
+  readonly closedTurnId?: string;
+  readonly closedAt?: number;
+  readonly isLiveEvent?: boolean;
+  readonly wasSyncedToRoom?: boolean;
+}
+
+export async function handleRemoteAircraftCloseout(
+  tailRaw: string,
+  stationIcao: string,
+  options: RemoteCloseoutMatchOptions = {}
+): Promise<boolean> {
   const tail = tailRaw.trim().toUpperCase();
-  const target = tabsCache.find((t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao));
-  if (target) await archiveAndRemoveTab(target, "remote_closeout");
+  const target = tabsCache.find(
+    (t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao)
+  );
+  if (!target) return false;
+
+  const localTurn = (target.turnId ?? "").trim();
+  const remoteTurn = (options.closedTurnId ?? "").trim();
+
+  if (localTurn && remoteTurn) {
+    if (localTurn !== remoteTurn) {
+      return false;
+    }
+  } else if (localTurn && !remoteTurn) {
+    // Legacy pre-Q9.1 server tombstone without turnId: never close a freshly added local turn
+    if (!options.isLiveEvent || !options.wasSyncedToRoom) {
+      return false;
+    }
+    if (
+      typeof options.closedAt === "number" &&
+      options.closedAt > 0 &&
+      target.createdAt > options.closedAt
+    ) {
+      return false;
+    }
+  }
+
+  await archiveAndRemoveTab(target, "remote_closeout");
+  return true;
 }
 
 export async function applyRemoteAircraftPatch(

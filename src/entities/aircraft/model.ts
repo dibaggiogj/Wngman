@@ -40,6 +40,7 @@ export interface AircraftUndoEntry {
 }
 
 export interface AircraftSyncedSnapshot {
+  readonly turnId?: string;
   readonly tail: string;
   readonly stationIcao: string;
   readonly fleet: string;
@@ -293,6 +294,7 @@ export function buildCloseoutCowlWarning(openedHistory: readonly string[]): stri
 
 export function toSyncedAircraftSnapshot(ac: AircraftTabRecord): AircraftSyncedSnapshot {
   return {
+    ...(ac.turnId ? { turnId: ac.turnId } : {}),
     tail: ac.tail,
     stationIcao: ac.stationIcao,
     fleet: ac.fleet,
@@ -326,8 +328,14 @@ export function mergeRemoteAircraftSnapshot(
     if (d?.id && d?.label) doorMap.set(d.id, d);
   }
 
+  const resolvedTurnId =
+    typeof remote.turnId === "string" && remote.turnId.trim().length > 0
+      ? remote.turnId.trim()
+      : local.turnId;
+
   return {
     ...local,
+    ...(resolvedTurnId ? { turnId: resolvedTurnId } : {}),
     fleet: remote.fleet !== undefined ? normalizeFleetCode(remote.fleet) : local.fleet,
     etops: remote.etops !== undefined ? Boolean(remote.etops) : local.etops,
     flight: remote.flight !== undefined ? String(remote.flight).toUpperCase() : local.flight,

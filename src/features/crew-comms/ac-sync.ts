@@ -58,6 +58,7 @@ interface AircraftSyncResponse {
   readonly aircraft?: (AircraftSyncedSnapshot & {
     readonly closed?: boolean;
     readonly closedBy?: string;
+    readonly closedAt?: number;
   }) | null;
   readonly crewCount?: number;
   readonly closed?: boolean;
@@ -69,6 +70,8 @@ interface PendingPatchEntry {
 }
 
 const pendingWrites = new Map<string, PendingPatchEntry>();
+const inFlightCloseByTail = new Map<string, Promise<void>>();
+const inFlightJoinByTail = new Map<string, Promise<void>>();
 let onRevokedCommsHook: (() => void) | null = null;
 
 export function registerRevokedCommsHook(cb: () => void): void {
@@ -121,7 +124,82 @@ export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean
   return false;
 }
 
+async function joinSingleAircraftTurn(
+  snapshot: AircraftSyncedSnapshot
+): Promise<void> {
+  const tail = snapshot.tail.trim().toUpperCase();
+  const runJoin = async (): Promise<void> => {
+    const closing = inFlightCloseByTail.get(tail);
+    if (closing) {
+      await closing.catch(() => {});
+    }
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.onLine ||
+      isPagesPreviewHostname() ||
+      !isProfileUnlocked() ||
+      !isCrewUnlocked()
+    ) {
+      return;
+    }
+    const currentLocal = getOpenAircraftTabs().find((t) => t.tail === tail);
+    if (!currentLocal) return;
+    if (
+      snapshot.turnId &&
+      currentLocal.turnId &&
+      currentLocal.turnId !== snapshot.turnId
+    ) {
+      return;
+    }
+
+    const station = getHomeStationIcao() || currentLocal.stationIcao;
+    const roomId = makeAircraftRoomId(station, tail);
+    const prof = getProfile();
+    const latestSnap = toSyncedAircraftSnapshot(currentLocal);
+
+    try {
+      const joinRes = await apiFetchJson<AircraftSyncResponse>(
+        "/api/aircraft/join",
+        {
+          method: "POST",
+          auth: "crew",
+          body: {
+            roomId,
+            station,
+            tail,
+            actorName: getActorStamp(prof),
+            deviceId: prof.deviceId,
+            aircraft: { ...latestSnap, stationIcao: station }
+          },
+          diagnosticScope: "AC_JOIN"
+        }
+      );
+      syncedTails.add(tail);
+      liveCrewCounts.set(tail, Math.max(1, joinRes.crewCount ?? 1));
+      if (joinRes.aircraft && !joinRes.aircraft.closed) {
+        await applyRemoteAircraftPatch(tail, station, joinRes.aircraft, false);
+      }
+    } catch (err: unknown) {
+      await handleRevokedCrewTokenError(err);
+    }
+  };
+
+  const task = runJoin().finally(() => {
+    if (inFlightJoinByTail.get(tail) === task) {
+      inFlightJoinByTail.delete(tail);
+    }
+  });
+  inFlightJoinByTail.set(tail, task);
+  await task;
+}
+
 async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Promise<void> {
+  const tail = snapshot.tail.trim().toUpperCase();
+  const closing = inFlightCloseByTail.get(tail);
+  if (closing) await closing.catch(() => {});
+  const joining = inFlightJoinByTail.get(tail);
+  if (joining) await joining.catch(() => {});
+
   if (
     typeof navigator === "undefined" ||
     !navigator.onLine ||
@@ -131,9 +209,20 @@ async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Pro
   ) {
     return;
   }
+  const currentLocal = getOpenAircraftTabs().find((t) => t.tail === tail);
+  if (!currentLocal) return;
+  if (
+    snapshot.turnId &&
+    currentLocal.turnId &&
+    currentLocal.turnId !== snapshot.turnId
+  ) {
+    return;
+  }
+
   const station = getHomeStationIcao() || snapshot.stationIcao;
-  const roomId = makeAircraftRoomId(station, snapshot.tail);
+  const roomId = makeAircraftRoomId(station, tail);
   const prof = getProfile();
+  const latestSnap = toSyncedAircraftSnapshot(currentLocal);
 
   try {
     const res = await apiFetchJson<AircraftSyncResponse>("/api/aircraft/update", {
@@ -142,18 +231,30 @@ async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Pro
       body: {
         roomId,
         station,
-        tail: snapshot.tail,
+        tail,
         actorName: getActorStamp(prof),
         deviceId: prof.deviceId,
-        patch: { ...snapshot, stationIcao: station }
+        patch: { ...latestSnap, stationIcao: station }
       },
       diagnosticScope: "AC_SYNC"
     });
     if (res.closed || res.aircraft?.closed) {
-      await handleRemoteAircraftCloseout(snapshot.tail, station);
+      const didClose = await handleRemoteAircraftCloseout(tail, station, {
+        ...(res.aircraft?.turnId ? { closedTurnId: res.aircraft.turnId } : {}),
+        ...(typeof res.aircraft?.closedAt === "number"
+          ? { closedAt: res.aircraft.closedAt }
+          : {}),
+        wasSyncedToRoom: syncedTails.has(tail)
+      });
+      if (!didClose) {
+        await joinSingleAircraftTurn(latestSnap);
+      }
       return;
     }
-    syncedTails.add(snapshot.tail);
+    syncedTails.add(tail);
+    if (res.aircraft) {
+      await applyRemoteAircraftPatch(tail, station, res.aircraft, false);
+    }
   } catch (err: unknown) {
     await handleRevokedCrewTokenError(err);
   }
@@ -186,7 +287,12 @@ export async function flushPendingAircraftPatches(): Promise<void> {
   await Promise.allSettled(entries.map((entry) => sendAircraftPatchImmediate(entry.snapshot)));
 }
 
-async function notifyServerAircraftClosed(tail: string, stationIcao: string): Promise<void> {
+async function notifyServerAircraftClosed(
+  tailRaw: string,
+  stationIcao: string,
+  turnId: string
+): Promise<void> {
+  const tail = tailRaw.trim().toUpperCase();
   const pending = pendingWrites.get(tail);
   if (pending) {
     clearTimeout(pending.timer);
@@ -196,33 +302,47 @@ async function notifyServerAircraftClosed(tail: string, stationIcao: string): Pr
   liveCrewCounts.delete(tail);
   if (getWatchSocketSnapshot().tail === tail) closeAircraftWatchSocket();
 
-  if (
-    typeof navigator === "undefined" ||
-    !navigator.onLine ||
-    isPagesPreviewHostname() ||
-    !isProfileUnlocked() ||
-    !isCrewUnlocked()
-  ) {
-    return;
-  }
-  const station = getHomeStationIcao() || stationIcao;
-  const prof = getProfile();
-  try {
-    await apiFetchJson("/api/aircraft/close", {
-      method: "POST",
-      auth: "crew",
-      body: {
-        roomId: makeAircraftRoomId(station, tail),
-        station,
-        tail,
-        actorName: getActorStamp(prof),
-        deviceId: prof.deviceId
-      },
-      diagnosticScope: "AC_CLOSE"
-    });
-  } catch (err: unknown) {
-    await handleRevokedCrewTokenError(err);
-  }
+  const runClose = async (): Promise<void> => {
+    const joining = inFlightJoinByTail.get(tail);
+    if (joining) await joining.catch(() => {});
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.onLine ||
+      isPagesPreviewHostname() ||
+      !isProfileUnlocked() ||
+      !isCrewUnlocked()
+    ) {
+      return;
+    }
+    const station = getHomeStationIcao() || stationIcao;
+    const prof = getProfile();
+    try {
+      await apiFetchJson("/api/aircraft/close", {
+        method: "POST",
+        auth: "crew",
+        body: {
+          roomId: makeAircraftRoomId(station, tail),
+          station,
+          tail,
+          ...(turnId ? { turnId } : {}),
+          actorName: getActorStamp(prof),
+          deviceId: prof.deviceId
+        },
+        diagnosticScope: "AC_CLOSE"
+      });
+    } catch (err: unknown) {
+      await handleRevokedCrewTokenError(err);
+    }
+  };
+
+  const task = runClose().finally(() => {
+    if (inFlightCloseByTail.get(tail) === task) {
+      inFlightCloseByTail.delete(tail);
+    }
+  });
+  inFlightCloseByTail.set(tail, task);
+  await task;
 }
 
 export async function joinOrSyncAllOpenAircraft(): Promise<void> {
@@ -242,40 +362,45 @@ export async function joinOrSyncAllOpenAircraft(): Promise<void> {
 
   await Promise.allSettled(
     getOpenAircraftTabs().map(async (ac) => {
-      const roomId = makeAircraftRoomId(station, ac.tail);
+      const closing = inFlightCloseByTail.get(ac.tail);
+      if (closing) await closing.catch(() => {});
+      const joining = inFlightJoinByTail.get(ac.tail);
+      if (joining) {
+        await joining.catch(() => {});
+        return;
+      }
+
       try {
         const res = await apiFetchJson<AircraftSyncResponse>(
           `/api/aircraft/sync?station=${encodeURIComponent(station)}&tail=${encodeURIComponent(ac.tail)}`,
           { auth: "crew", diagnosticScope: "AC_SYNC" }
         );
         if (res.aircraft?.closed) {
-          await handleRemoteAircraftCloseout(ac.tail, station);
-          return;
-        }
-        if (res.aircraft) {
+          const didClose = await handleRemoteAircraftCloseout(ac.tail, station, {
+            ...(res.aircraft.turnId ? { closedTurnId: res.aircraft.turnId } : {}),
+            ...(typeof res.aircraft.closedAt === "number"
+              ? { closedAt: res.aircraft.closedAt }
+              : {}),
+            wasSyncedToRoom: syncedTails.has(ac.tail)
+          });
+          if (didClose) {
+            return;
+          }
+        } else if (res.aircraft) {
           syncedTails.add(ac.tail);
           liveCrewCounts.set(ac.tail, Math.max(1, res.crewCount ?? 1));
           await applyRemoteAircraftPatch(ac.tail, station, res.aircraft, false);
-        } else {
-          const joinRes = await apiFetchJson<AircraftSyncResponse>("/api/aircraft/join", {
-            method: "POST",
-            auth: "crew",
-            body: {
-              roomId,
-              station,
-              tail: ac.tail,
-              actorName: getActorStamp(prof),
-              deviceId: prof.deviceId,
-              aircraft: { ...toSyncedAircraftSnapshot(ac), stationIcao: station }
-            },
-            diagnosticScope: "AC_JOIN"
-          });
-          syncedTails.add(ac.tail);
-          liveCrewCounts.set(ac.tail, Math.max(1, joinRes.crewCount ?? 1));
-          if (joinRes.aircraft && !joinRes.aircraft.closed) {
-            await applyRemoteAircraftPatch(ac.tail, station, joinRes.aircraft, false);
-          }
+          return;
         }
+
+        const latest = getOpenAircraftTabs().find((t) => t.id === ac.id);
+        if (latest) {
+          await joinSingleAircraftTurn({
+            ...toSyncedAircraftSnapshot(latest),
+            stationIcao: station
+          });
+        }
+        void prof;
       } catch (err: unknown) {
         await handleRevokedCrewTokenError(err);
       }
@@ -334,7 +459,9 @@ export function bindAircraftSyncLifecycle(): void {
     void joinOrSyncAllOpenAircraft();
   });
   registerAircraftSyncHooks({
+    onAircraftAdded: (snapshot) => void joinSingleAircraftTurn(snapshot),
     onAircraftMutated: (snapshot) => queueDebouncedAircraftPatch(snapshot),
-    onAircraftClosedOut: (tail, stationIcao) => void notifyServerAircraftClosed(tail, stationIcao)
+    onAircraftClosedOut: (tail, stationIcao, turnId) =>
+      void notifyServerAircraftClosed(tail, stationIcao, turnId)
   });
 }

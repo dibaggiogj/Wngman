@@ -20,6 +20,7 @@ import {
   makeAircraftRoomId,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-sync";
+import { syncedTails } from "@features/crew-comms/ac-watch-socket";
 import {
   isPagesPreviewHostname,
   resetReconnectGuardState
@@ -423,9 +424,25 @@ export function applyIncomingRoomSocketMessage(params: {
       });
     }
     if (target.roomType === "ac" && msg.aircraft && typeof msg.aircraft === "object") {
-      const acObj = msg.aircraft as { closed?: boolean };
-      if (acObj.closed) void handleRemoteAircraftCloseout(target.tail, target.stationIcao);
-      else void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
+      const acObj = msg.aircraft as {
+        closed?: boolean;
+        turnId?: string;
+        closedAt?: number;
+      };
+      if (acObj.closed) {
+        void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
+          ...(acObj.turnId ? { closedTurnId: acObj.turnId } : {}),
+          ...(typeof acObj.closedAt === "number" ? { closedAt: acObj.closedAt } : {}),
+          wasSyncedToRoom: syncedTails.has(target.tail)
+        }).then((didClose) => {
+          if (!didClose) {
+            void joinOrSyncAllOpenAircraft();
+          }
+        });
+      } else {
+        syncedTails.add(target.tail);
+        void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
+      }
     }
     refreshPocketLockUi();
     return nextState;
@@ -463,7 +480,12 @@ export function applyIncomingRoomSocketMessage(params: {
   }
 
   if (target.roomType === "ac" && msg.type === "ac_closed") {
-    void handleRemoteAircraftCloseout(target.tail, target.stationIcao);
+    void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
+      ...(typeof msg.turnId === "string" && msg.turnId ? { closedTurnId: msg.turnId } : {}),
+      ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
+      isLiveEvent: true,
+      wasSyncedToRoom: syncedTails.has(target.tail)
+    });
   }
   return null;
 }

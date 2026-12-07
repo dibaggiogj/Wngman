@@ -48,7 +48,10 @@ interface WatchSocketMessage {
   readonly aircraft?: AircraftSyncedSnapshot & {
     readonly closed?: boolean;
     readonly closedBy?: string;
+    readonly closedAt?: number;
   };
+  readonly turnId?: string;
+  readonly closedAt?: number;
   readonly senderDeviceId?: string;
 }
 
@@ -209,7 +212,6 @@ export function syncPassiveAircraftWatchSocket(): void {
     if (watchWs !== ws) return;
     openedOnce = true;
     watchState = "live";
-    syncedTails.add(ac.tail);
     recordWebSocketOpened();
     notifySyncUiStateChanged();
     emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_live" });
@@ -240,9 +242,25 @@ export function syncPassiveAircraftWatchSocket(): void {
           senderName: lastMsg.sender ?? ""
         });
       }
-      if (msg.aircraft?.closed) void handleRemoteAircraftCloseout(ac.tail, station);
-      else if (msg.aircraft) void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
-      else onMissingRemoteAircraftCallback?.();
+      if (msg.aircraft?.closed) {
+        const wasSynced = syncedTails.has(ac.tail);
+        void handleRemoteAircraftCloseout(ac.tail, station, {
+          ...(msg.aircraft.turnId ? { closedTurnId: msg.aircraft.turnId } : {}),
+          ...(typeof msg.aircraft.closedAt === "number"
+            ? { closedAt: msg.aircraft.closedAt }
+            : {}),
+          wasSyncedToRoom: wasSynced
+        }).then((didClose) => {
+          if (!didClose) {
+            onMissingRemoteAircraftCallback?.();
+          }
+        });
+      } else if (msg.aircraft) {
+        syncedTails.add(ac.tail);
+        void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+      } else {
+        onMissingRemoteAircraftCallback?.();
+      }
       return;
     }
 
@@ -263,13 +281,22 @@ export function syncPassiveAircraftWatchSocket(): void {
       return;
     }
 
-    if (msg.type === "ac_update" && msg.aircraft && msg.senderDeviceId !== myDeviceId) {
-      void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+    if (msg.type === "ac_update" && msg.aircraft) {
+      syncedTails.add(ac.tail);
+      if (msg.senderDeviceId !== myDeviceId) {
+        void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+      }
       return;
     }
 
     if (msg.type === "ac_closed" && msg.senderDeviceId !== myDeviceId) {
-      void handleRemoteAircraftCloseout(ac.tail, station);
+      const wasSynced = syncedTails.has(ac.tail);
+      void handleRemoteAircraftCloseout(ac.tail, station, {
+        ...(msg.turnId ? { closedTurnId: msg.turnId } : {}),
+        ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
+        isLiveEvent: true,
+        wasSyncedToRoom: wasSynced
+      });
     }
   };
 

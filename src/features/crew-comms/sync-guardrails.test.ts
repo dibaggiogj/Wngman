@@ -1,16 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addAircraftNote,
+  addAircraftPhoto,
+  closeOutAircraftTab,
   getOpenAircraftTabs,
+  handleRemoteAircraftCloseout,
   initAircraftStore,
-  openOrFocusAircraftTab
+  openOrFocusAircraftTab,
+  toggleAircraftEtops
 } from "@entities/aircraft/store";
+import { initKnownTailsStore } from "@entities/known-tails/store";
 import {
   getProfile,
+  getWorkHistoryGroupedByDate,
   hasCrewAccess,
   initProfileStore,
   updateProfile
 } from "@entities/profile/store";
+import {
+  bindAircraftSyncLifecycle,
+  flushPendingAircraftPatches,
+  joinOrSyncAllOpenAircraft,
+  resetAircraftSyncLiveBindings
+} from "@features/crew-comms/ac-sync";
+import { IDB_STORES } from "@shared/config/constants";
+import { idbClear, idbPut } from "@shared/storage/idb";
 import {
   evaluateWebSocketCloseRetry,
   getConsecutive1006Count,
@@ -29,6 +43,10 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
   let onlineFlag = true;
 
   beforeEach(async () => {
+    for (const storeName of Object.values(IDB_STORES)) {
+      await idbClear(storeName);
+    }
+    resetAircraftSyncLiveBindings();
     resetManualSyncStateForTests();
     onlineFlag = true;
     Object.defineProperty(navigator, "onLine", {
@@ -36,6 +54,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
       get: () => onlineFlag
     });
     await initProfileStore();
+    await initKnownTailsStore();
     await updateProfile({
       lastName: "SMITH",
       firstInitial: "J",
@@ -225,5 +244,190 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     setHostnameOverrideForTests("branch.wngman.pages.dev");
     const previewDecision = await evaluateWebSocketCloseRetry(1006, false);
     expect(previewDecision.shouldScheduleRetry).toBe(false);
+  });
+
+  it("Q9.1: closing out and immediately re-adding the same tail keeps tab open, preserves work history & ETOPS memory, leaks zero photos, and handles legacy missing-turnId peer closeouts", async () => {
+    bindAircraftSyncLifecycle();
+    await updateProfile({
+      crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+      crewGroupId: "KR9X2P4M"
+    });
+
+    // Simulate CrewRoomDO server state across closeout -> immediate re-add
+    const serverBox: { state: Record<string, unknown> | null } = { state: null };
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      const bodyObj =
+        typeof init?.body === "string"
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : {};
+
+      if (url.includes("/api/aircraft/join")) {
+        if (!serverBox.state || serverBox.state.closed) {
+          serverBox.state = {
+            ...(bodyObj.aircraft as Record<string, unknown>),
+            closed: false,
+            updatedAt: Date.now()
+          };
+        }
+        return new Response(
+          JSON.stringify({ aircraft: serverBox.state, crewCount: 1 }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.includes("/api/aircraft/sync")) {
+        return new Response(
+          JSON.stringify({ aircraft: serverBox.state, crewCount: 1 }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (url.includes("/api/aircraft/update")) {
+        const patch = (bodyObj.patch ?? {}) as Record<string, unknown>;
+        if (
+          serverBox.state?.closed &&
+          (!patch.turnId || patch.turnId === serverBox.state.turnId)
+        ) {
+          return new Response(
+            JSON.stringify({ aircraft: serverBox.state, closed: true }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        serverBox.state = {
+          ...(serverBox.state?.closed ? {} : serverBox.state),
+          ...patch,
+          closed: false,
+          updatedAt: Date.now()
+        };
+        return new Response(JSON.stringify({ aircraft: serverBox.state }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
+      if (url.includes("/api/aircraft/close")) {
+        serverBox.state = {
+          ...(serverBox.state ?? {}),
+          turnId:
+            (serverBox.state?.turnId as string | undefined) ||
+            (bodyObj.turnId as string | undefined) ||
+            "",
+          closed: true,
+          closedBy: "SMITH J.",
+          closedAt: Date.now()
+        };
+        return new Response(
+          JSON.stringify({ ok: true, aircraft: serverBox.state }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }) as typeof fetch;
+
+    // 1. Open N737SW, toggle ETOPS on, attach a local photo, and close out
+    const opened1 = await openOrFocusAircraftTab("N737SW", {
+      autoFetchFlight: false
+    });
+    expect(opened1.ok).toBe(true);
+    const turn1 = opened1.aircraft!;
+    expect(turn1.turnId).toBeTruthy();
+
+    await toggleAircraftEtops(turn1.id);
+    await addAircraftPhoto(
+      turn1.id,
+      new Blob(["turn-1-photo"], { type: "image/webp" }),
+      100,
+      100
+    );
+    await flushPendingAircraftPatches();
+    expect(serverBox.state?.closed).toBe(false);
+    expect(serverBox.state?.turnId).toBe(turn1.turnId);
+
+    const closedRes = await closeOutAircraftTab(turn1.id);
+    expect(closedRes.ok).toBe(true);
+    expect(getOpenAircraftTabs()).toHaveLength(0);
+
+    // 2. Immediately re-add N737SW while stale closed tombstone from turn1 is on server
+    const opened2 = await openOrFocusAircraftTab("N737SW", {
+      autoFetchFlight: false
+    });
+    expect(opened2.ok).toBe(true);
+    const turn2 = opened2.aircraft!;
+    expect(turn2.turnId).toBeTruthy();
+    expect(turn2.turnId).not.toBe(turn1.turnId);
+    expect(turn2.etops).toBe(true);
+    expect(turn2.photos).toEqual([]);
+
+    // Stale closeout notification for turn1 (or legacy tombstone lacking turnId) MUST NOT close turn2
+    const staleByTurn = await handleRemoteAircraftCloseout("N737SW", "KDAL", {
+      closedTurnId: turn1.turnId,
+      isLiveEvent: false,
+      wasSyncedToRoom: false
+    });
+    expect(staleByTurn).toBe(false);
+
+    const staleLegacyTombstone = await handleRemoteAircraftCloseout(
+      "N737SW",
+      "KDAL",
+      {
+        closedAt: Date.now() - 1000,
+        isLiveEvent: false,
+        wasSyncedToRoom: false
+      }
+    );
+    expect(staleLegacyTombstone).toBe(false);
+
+    // Full sync cycle + patch flush keeps turn2 open and flips server state back to closed: false
+    await joinOrSyncAllOpenAircraft();
+    await addAircraftNote(turn2.id, "FRESH TURN NOTE");
+    await flushPendingAircraftPatches();
+
+    expect(getOpenAircraftTabs()).toHaveLength(1);
+    expect(getOpenAircraftTabs()[0]?.turnId).toBe(turn2.turnId);
+    expect(getOpenAircraftTabs()[0]?.photos).toEqual([]);
+    expect(serverBox.state?.closed).toBe(false);
+    expect(serverBox.state?.turnId).toBe(turn2.turnId);
+
+    // Prior closeout entry remains preserved in 30-day LOCAL WORK HISTORY
+    const historyGroups = getWorkHistoryGroupedByDate();
+    expect(historyGroups[0]?.entries.some((e) => e.tail === "N737SW")).toBe(
+      true
+    );
+
+    // Active peer closeout matching turn2.turnId DOES close turn2 cleanly
+    const peerCloseTurn2 = await handleRemoteAircraftCloseout("N737SW", "KDAL", {
+      closedTurnId: turn2.turnId,
+      isLiveEvent: true,
+      wasSyncedToRoom: true
+    });
+    expect(peerCloseTurn2).toBe(true);
+    expect(getOpenAircraftTabs()).toHaveLength(0);
+
+    // 3. Guardrail #1: Legacy pre-Q9.1 stored tab lacking turnId adopts server turnId and closes on peer closeout
+    await idbPut(IDB_STORES.AIRCRAFT_TABS, {
+      ...turn1,
+      id: "ac_legacy_1",
+      turnId: undefined,
+      tail: "N8712L"
+    });
+    await initAircraftStore();
+    expect(getOpenAircraftTabs()[0]?.tail).toBe("N8712L");
+
+    const legacyClosed = await handleRemoteAircraftCloseout("N8712L", "KDAL", {
+      isLiveEvent: true,
+      wasSyncedToRoom: true
+    });
+    expect(legacyClosed).toBe(true);
+    expect(getOpenAircraftTabs()).toHaveLength(0);
   });
 });

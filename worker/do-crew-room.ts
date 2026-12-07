@@ -51,6 +51,7 @@ interface RosterMemberPayload {
 }
 
 interface StoredAircraftState extends Record<string, unknown> {
+  readonly turnId?: string;
   readonly tail?: string;
   readonly stationIcao?: string;
   readonly closed?: boolean;
@@ -277,6 +278,21 @@ export class CrewRoomDO implements DurableObject {
       .catch(() => {});
   }
 
+  private ensureOpenTurnState(
+    state: StoredAircraftState | null
+  ): StoredAircraftState | null {
+    if (!state || !state.tail || state.closed) return state;
+    const existingTurn =
+      typeof state.turnId === "string" ? state.turnId.trim() : "";
+    if (existingTurn) return state;
+    const upgraded: StoredAircraftState = {
+      ...state,
+      turnId: `turn_leg_${state.tail}_${state.updatedAt || Date.now()}`
+    };
+    this.setMeta("ac_state", upgraded);
+    return upgraded;
+  }
+
   private mergeAircraftSnapshot(
     current: StoredAircraftState,
     patch: Record<string, unknown>
@@ -289,9 +305,21 @@ export class CrewRoomDO implements DurableObject {
       ? String(current.status ?? "")
       : rawStatus;
 
+    const patchTurn =
+      typeof patch.turnId === "string" ? patch.turnId.trim().slice(0, 64) : "";
+    const curTurn =
+      typeof current.turnId === "string"
+        ? current.turnId.trim().slice(0, 64)
+        : "";
+    const resolvedTurnId =
+      patchTurn ||
+      curTurn ||
+      `turn_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
+
     return {
       ...current,
       ...patch,
+      turnId: resolvedTurnId,
       status: cleanStatus,
       closed: false,
       updatedAt: Date.now()
@@ -369,7 +397,9 @@ export class CrewRoomDO implements DurableObject {
         roster: this.getActiveRoster(),
         messages: this.getRecentMessages(),
         aircraft: roomId.startsWith("ac:")
-          ? this.getMeta<StoredAircraftState | null>("ac_state", null)
+          ? this.ensureOpenTurnState(
+              this.getMeta<StoredAircraftState | null>("ac_state", null)
+            )
           : null
       };
       serverWs.send(JSON.stringify(initMsg));
@@ -386,19 +416,27 @@ export class CrewRoomDO implements DurableObject {
         groupId?: string;
         roomId?: string;
         station?: string;
+        deviceId?: string;
         aircraft?: Record<string, unknown>;
       };
       const cur = this.getMeta<StoredAircraftState>("ac_state", {});
-      const next =
-        cur.tail && !cur.closed
-          ? cur
-          : this.mergeAircraftSnapshot({}, body.aircraft ?? {});
+      const reopenedOrCreated = !cur.tail || Boolean(cur.closed);
+      const next = !reopenedOrCreated
+        ? (this.ensureOpenTurnState(cur) ?? cur)
+        : this.mergeAircraftSnapshot({}, body.aircraft ?? {});
       this.setMeta("ac_state", next);
       if (body.roomId && body.station) {
         this.setMeta("room_meta", {
           groupId: String(body.groupId ?? "DEFAULT"),
           roomId: body.roomId,
           station: body.station
+        });
+      }
+      if (reopenedOrCreated) {
+        this.broadcastJson({
+          type: "ac_update",
+          aircraft: next,
+          senderDeviceId: String(body.deviceId ?? "")
         });
       }
       await this.scheduleRoomAlarm();
@@ -409,7 +447,9 @@ export class CrewRoomDO implements DurableObject {
     }
 
     if (path === "/sync" && request.method === "GET") {
-      const ac = this.getMeta<StoredAircraftState | null>("ac_state", null);
+      const ac = this.ensureOpenTurnState(
+        this.getMeta<StoredAircraftState | null>("ac_state", null)
+      );
       return jsonResponse({
         aircraft: ac,
         crewCount: Math.max(1, this.countConnectedDevices())
@@ -423,9 +463,20 @@ export class CrewRoomDO implements DurableObject {
       };
       const cur = this.getMeta<StoredAircraftState>("ac_state", {});
       if (cur.closed) {
-        return jsonResponse({ aircraft: cur, closed: true });
+        const patchTurn =
+          typeof body.patch?.turnId === "string"
+            ? body.patch.turnId.trim()
+            : "";
+        const curTurn =
+          typeof cur.turnId === "string" ? cur.turnId.trim() : "";
+        if (!patchTurn || (curTurn && patchTurn === curTurn)) {
+          return jsonResponse({ aircraft: cur, closed: true });
+        }
       }
-      const next = this.mergeAircraftSnapshot(cur, body.patch ?? {});
+      const baseState = cur.closed
+        ? {}
+        : (this.ensureOpenTurnState(cur) ?? cur);
+      const next = this.mergeAircraftSnapshot(baseState, body.patch ?? {});
       this.setMeta("ac_state", next);
       this.broadcastJson({
         type: "ac_update",
@@ -440,10 +491,24 @@ export class CrewRoomDO implements DurableObject {
       const body = (await request.json().catch(() => ({}))) as {
         actorName?: string;
         deviceId?: string;
+        turnId?: string;
       };
       const cur = this.getMeta<StoredAircraftState>("ac_state", {});
+      const reqTurn =
+        typeof body.turnId === "string" ? body.turnId.trim().slice(0, 64) : "";
+      const curTurn =
+        typeof cur.turnId === "string" ? cur.turnId.trim().slice(0, 64) : "";
+      if (!cur.closed && reqTurn && curTurn && reqTurn !== curTurn) {
+        return jsonResponse({
+          ok: true,
+          ignoredStaleTurn: true,
+          aircraft: cur
+        });
+      }
+
       const closedState: StoredAircraftState = {
         ...cur,
+        ...(curTurn ? { turnId: curTurn } : reqTurn ? { turnId: reqTurn } : {}),
         closed: true,
         closedBy: String(body.actorName ?? "CREW").toUpperCase().slice(0, 32),
         closedAt: Date.now()
@@ -451,6 +516,8 @@ export class CrewRoomDO implements DurableObject {
       this.setMeta("ac_state", closedState);
       this.broadcastJson({
         type: "ac_closed",
+        turnId: closedState.turnId ?? "",
+        closedAt: closedState.closedAt,
         closedBy: closedState.closedBy,
         senderDeviceId: String(body.deviceId ?? "")
       });

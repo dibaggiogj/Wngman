@@ -53,6 +53,7 @@ export function createInitialAircraftRecord(params: {
 }): AircraftTabRecord {
   return {
     id: makeId("ac"),
+    turnId: makeId("turn"),
     tail: params.tail,
     stationIcao: params.stationIcao,
     fleet: params.fleet,
@@ -274,6 +275,10 @@ export function buildRestoredAircraftTabs(
   return snapshots.slice(0, LIMITS.MAX_OPEN_AIRCRAFT).map((s, idx) => ({
     ...s,
     id: makeId("ac"),
+    turnId:
+      typeof s.turnId === "string" && s.turnId.trim().length > 0
+        ? s.turnId.trim()
+        : makeId("turn"),
     photos: [],
     undoStack: [],
     lookingUp: false,
