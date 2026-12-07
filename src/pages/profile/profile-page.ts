@@ -166,25 +166,47 @@ export function mountProfilePage(container: HTMLElement): void {
 
   modePair.append(installBtn, splitBtn);
 
-  const themeRailPair = document.createElement("div");
-  themeRailPair.className = "profile-action-pair";
+  const themeSwitcherRow = document.createElement("div");
+  themeSwitcherRow.className = "step-pill-3 theme-switcher-row";
+  themeSwitcherRow.dataset.singleRow = "true";
+  themeSwitcherRow.setAttribute("role", "group");
+  themeSwitcherRow.setAttribute("aria-label", "APP COLOR THEME");
 
-  const themeBtn = document.createElement("button");
-  themeBtn.type = "button";
-  themeBtn.className = "btn-secondary";
-  themeBtn.addEventListener("click", () => {
-    const next = getProfile().theme === "dark" ? "light" : "dark";
-    void updateProfile({ theme: next });
+  const darkThemeBtn = document.createElement("button");
+  darkThemeBtn.type = "button";
+  darkThemeBtn.id = "btn-theme-dark";
+  darkThemeBtn.className = "step-pill-btn";
+  darkThemeBtn.textContent = "DARK";
+  darkThemeBtn.addEventListener("click", () => {
+    void updateProfile({ theme: "dark" });
   });
+
+  const lightThemeBtn = document.createElement("button");
+  lightThemeBtn.type = "button";
+  lightThemeBtn.id = "btn-theme-light";
+  lightThemeBtn.className = "step-pill-btn";
+  lightThemeBtn.textContent = "LIGHT";
+  lightThemeBtn.addEventListener("click", () => {
+    void updateProfile({ theme: "light" });
+  });
+
+  const redThemeBtn = document.createElement("button");
+  redThemeBtn.type = "button";
+  redThemeBtn.id = "btn-theme-red";
+  redThemeBtn.className = "step-pill-btn";
+  redThemeBtn.textContent = "RED";
+  redThemeBtn.addEventListener("click", () => {
+    void updateProfile({ theme: "red" });
+  });
+
+  themeSwitcherRow.append(darkThemeBtn, lightThemeBtn, redThemeBtn);
 
   const railIconsBtn = document.createElement("button");
   railIconsBtn.type = "button";
-  railIconsBtn.className = "btn-secondary";
+  railIconsBtn.className = "btn-secondary btn-full";
   railIconsBtn.addEventListener("click", () => {
     void updateProfile({ railIconsOnly: !getProfile().railIconsOnly });
   });
-
-  themeRailPair.append(themeBtn, railIconsBtn);
 
   const scaleBox = document.createElement("div");
   scaleBox.className = "ui-scale-box";
@@ -238,7 +260,13 @@ export function mountProfilePage(container: HTMLElement): void {
   );
 
   supportRow.append(feedbackBtn, openAdminBtn);
-  displayShell.bodyEl.append(modePair, themeRailPair, scaleBox, supportRow);
+  displayShell.bodyEl.append(
+    modePair,
+    themeSwitcherRow,
+    railIconsBtn,
+    scaleBox,
+    supportRow
+  );
 
   // 5. Device Permissions Card
   const permsSection = createPermissionsCard();
@@ -474,8 +502,15 @@ export function mountProfilePage(container: HTMLElement): void {
     if (document.activeElement !== initInput) initInput.value = prof.firstInitial;
     if (document.activeElement !== staInput) staInput.value = getHomeStation3(prof);
 
-    themeBtn.textContent =
-      prof.theme === "dark" ? "SWITCH TO LIGHT MODE" : "SWITCH TO DARK MODE";
+    for (const [btn, mode] of [
+      [darkThemeBtn, "dark"],
+      [lightThemeBtn, "light"],
+      [redThemeBtn, "red"]
+    ] as const) {
+      const isActive = prof.theme === mode;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", String(isActive));
+    }
     railIconsBtn.textContent = prof.railIconsOnly
       ? "LEFT RAIL: TEXT"
       : "LEFT RAIL: ICONS";

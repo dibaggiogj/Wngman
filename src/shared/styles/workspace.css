@@ -151,6 +151,13 @@
 .ac-action-btn.status-verified { background-color: var(--green); border-color: var(--green); color: #ffffff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); }
 .ac-action-btn.status-verified:hover:not(:disabled) { background-color: var(--green); border-color: var(--green); filter: brightness(1.06); }
 
+html[data-theme="red"] .ac-action-btn.status-open,
+html[data-theme="red"] .cowl-card.state-open,
+html[data-theme="red"] .loto-state-badge.open { background-color: #c81e32; border-color: #ff99a3; color: #ffe8e5; box-shadow: 0 0 0 1px rgba(255, 153, 163, 0.35); }
+html[data-theme="red"] .ac-action-btn.status-verified,
+html[data-theme="red"] .cowl-card.state-latched,
+html[data-theme="red"] .loto-state-badge.verified { background-color: #14532d; border-color: #4ade80; color: #dcfce7; }
+
 .ac-tasks-undo-cell { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 6px; min-width: 0; }
 .ac-tasks-btn { padding: 10px 6px; font-size: 0.86rem; }
 .ac-action-btn.btn-undo-ac { padding: 10px 4px; font-size: 0.72rem; letter-spacing: 0.02em; border-color: var(--border-strong); color: var(--accent); }

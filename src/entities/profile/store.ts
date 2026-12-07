@@ -24,7 +24,7 @@ import {
   writeLocalBinary
 } from "@shared/storage/opfs";
 
-export type ThemeMode = "dark" | "light";
+export type ThemeMode = "dark" | "light" | "red";
 export type TempUnit = "F" | "C";
 export type WindUnit = "MPH" | "KT";
 export type WalletCardSide = "front" | "back";
@@ -116,6 +116,15 @@ const RUN_TAXI_PATHS: Readonly<Record<WalletCardSide, string>> = {
   front: "wngman/run-taxi/front.webp",
   back: "wngman/run-taxi/back.webp"
 };
+
+const THEME_STORAGE_KEY = "wngman_theme_v2";
+
+export function sanitizeThemeMode(raw: unknown): ThemeMode {
+  if (raw === "light" || raw === "red" || raw === "dark") {
+    return raw;
+  }
+  return "dark";
+}
 
 function sanitizeUiScale(raw: unknown): number {
   const num = typeof raw === "number" && Number.isFinite(raw) ? raw : LIMITS.UI_SCALE_DEFAULT;
@@ -289,9 +298,29 @@ export function applyProfileDomPreferences(prof: ProfilePreferences = cachedProf
     Math.max(LIMITS.UI_SCALE_MIN, prof.uiScale || LIMITS.UI_SCALE_DEFAULT)
   );
 
-  root.setAttribute("data-theme", prof.theme);
-  body?.setAttribute("data-theme", prof.theme);
+  const cleanTheme = sanitizeThemeMode(prof.theme);
+  root.setAttribute("data-theme", cleanTheme);
+  body?.setAttribute("data-theme", cleanTheme);
   root.style.setProperty("--ui-scale", (clampedScale / 100).toFixed(2));
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute(
+      "content",
+      cleanTheme === "light"
+        ? "#eef2f7"
+        : cleanTheme === "red"
+          ? "#000000"
+          : "#0b111a"
+    );
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, cleanTheme);
+    } catch {
+      // Ignore storage quota / private mode restrictions
+    }
+  }
 
   root.classList.toggle("rail-icons-only", prof.railIconsOnly);
   body?.classList.toggle("rail-icons-only", prof.railIconsOnly);
@@ -324,6 +353,7 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
       deviceId: stored.deviceId?.trim() || fallbackProf.deviceId,
       myFleets: mergedFleets,
       carrierFilter: sanitizeCarrierFilterCodes(stored.carrierFilter),
+      theme: sanitizeThemeMode(stored.theme),
       uiScale: sanitizeUiScale(stored.uiScale),
       crewGroupId:
         stored.crewGroupId?.trim().toUpperCase() || inferredClaims?.g || "",
@@ -382,6 +412,7 @@ export async function updateProfile(
       : cachedProfile.station;
 
   const cleanScale = sanitizeUiScale(patch.uiScale ?? cachedProfile.uiScale);
+  const cleanTheme = sanitizeThemeMode(patch.theme ?? cachedProfile.theme);
 
   const rawFleets = patch.myFleets ?? cachedProfile.myFleets;
   const nextFleets: MyFleetsSelection = {
@@ -425,6 +456,7 @@ export async function updateProfile(
     station: cleanSta,
     myFleets: nextFleets,
     carrierFilter: cleanCarriers,
+    theme: cleanTheme,
     uiScale: cleanScale,
     lockedCards: cleanLockedCards,
     crewGroupId: nextGroupId,

@@ -186,6 +186,9 @@
 
 html[data-theme="dark"] .base-map-tiles { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(92%); }
 html[data-theme="light"] .base-map-tiles { filter: none; }
+html[data-theme="red"] #radar-map { background-color: #000000; }
+html[data-theme="red"] .base-map-tiles { filter: invert(100%) sepia(100%) saturate(380%) hue-rotate(312deg) brightness(56%) contrast(108%); }
+html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hue-rotate(312deg) brightness(86%) contrast(116%); }
 
 @media (max-width: 720px) {
   .wx-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

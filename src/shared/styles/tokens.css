@@ -81,6 +81,35 @@ html[data-theme="light"] button {
   forced-color-adjust: none !important;
 }
 
+html[data-theme="red"],
+body[data-theme="red"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-elev: #080203;
+  --surface: #120507;
+  --surface-2: #1c080b;
+  --surface-hover: #290c11;
+  --border: #3d1218;
+  --border-strong: #681e29;
+  --text: #ffb4a6;
+  --text-muted: #c96b63;
+  --accent: #ff6b35;
+  --accent-hover: #ff8559;
+  --accent-text: #000000;
+  --accent-soft: rgba(255, 107, 53, 0.18);
+  --green: #22c55e;
+  --green-soft: rgba(34, 197, 94, 0.18);
+  --red: #ff2e43;
+  --red-soft: rgba(255, 46, 67, 0.22);
+  --blue: #fb923c;
+  --blue-soft: rgba(251, 146, 60, 0.18);
+  --purple: #f43f5e;
+  --purple-soft: rgba(244, 63, 94, 0.18);
+  --neutral-flag-bg: #1c080b;
+  --neutral-flag-text: #e08a80;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+}
+
 *,
 *::before,
 *::after {

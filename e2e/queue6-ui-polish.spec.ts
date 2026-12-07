@@ -190,7 +190,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
       await page.click("#rail-btn-profile");
       const currentTheme = await page.locator("html").getAttribute("data-theme");
       if (currentTheme !== theme) {
-        await page.locator("#page-profile button", { hasText: /SWITCH TO (LIGHT|DARK) MODE/ }).click();
+        await page.click(`#btn-theme-${theme}`);
       }
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
 

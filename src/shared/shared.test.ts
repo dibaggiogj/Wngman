@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import pkgJson from "../../package.json";
+import indexHtmlRaw from "../../index.html?raw";
 import publicHeadersRaw from "../../public/_headers?raw";
+import themeInitRaw from "../../public/theme-init.js?raw";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import {
   COMMERCIAL_OEM_GROUPS,
@@ -320,5 +322,11 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     const deps = Object.keys(pkgJson.dependencies ?? {});
     expect(deps).not.toContain("tesseract.js");
     expect(deps).not.toContain("@tesseract.js-data/eng");
+
+    // Pre-paint theme initializer uses external /theme-init.js with zero inline <script>
+    expect(indexHtmlRaw).toContain('<script src="/theme-init.js"></script>');
+    expect(indexHtmlRaw.match(/<script\b/gi)).toHaveLength(2);
+    expect(themeInitRaw).toContain('"red"');
+    expect(themeInitRaw).toContain("#000000");
   });
 });

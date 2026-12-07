@@ -85,7 +85,8 @@ function createNexradTileLayer(frameIndex: number, visible: boolean): L.TileLaye
     maxZoom: 16,
     updateWhenIdle: true,
     keepBuffer: 1,
-    zIndex: 20 + frameIndex
+    zIndex: 20 + frameIndex,
+    className: "nexrad-map-tiles"
   });
 }
 

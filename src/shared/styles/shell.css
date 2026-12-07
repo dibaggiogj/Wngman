@@ -247,6 +247,7 @@ body.profile-locked .rail-btn.lockable {
 .app-brand-logo { grid-column: 2; justify-self: center; display: inline-flex; align-items: center; justify-content: center; min-width: 0; background: transparent; user-select: none; }
 .brand-logo-img { display: none; height: calc(50px * var(--ui-scale, 1)); width: auto; max-width: min(100%, calc(280px * var(--ui-scale, 1))); object-fit: contain; pointer-events: none; }
 html[data-theme="dark"] .brand-logo-dark, body[data-theme="dark"] .brand-logo-dark { display: block; mix-blend-mode: lighten; }
+html[data-theme="red"] .brand-logo-dark, body[data-theme="red"] .brand-logo-dark { display: block; mix-blend-mode: lighten; filter: sepia(1) hue-rotate(-38deg) saturate(2.5) brightness(0.92); }
 html[data-theme="light"] .brand-logo-light, body[data-theme="light"] .brand-logo-light { display: block; mix-blend-mode: multiply; }
 
 .app-brand-right { grid-column: 3; display: none; justify-content: flex-end; }
@@ -273,9 +274,10 @@ body:has(#page-home:not(.hidden)) .app-brand-right { display: flex; }
 html[data-theme="light"] .ac-plane-divider::before, html[data-theme="light"] .ac-plane-divider::after { background-color: var(--border-strong); }
 .ac-plane-divider-img { display: block; height: 34px; width: auto; max-width: 144px; object-fit: contain; opacity: 0.86; flex-shrink: 0; }
 html[data-theme="light"] .ac-plane-divider-img { filter: brightness(0) saturate(100%) contrast(1.2); opacity: 0.78; }
+html[data-theme="red"] .ac-plane-divider-img { filter: sepia(1) hue-rotate(-40deg) saturate(3) brightness(0.76); opacity: 0.82; }
 
 @media (max-width: 720px) {
-  :root, html[data-theme="dark"], html[data-theme="light"] { --rail-width: 5.9rem; }
+  :root, html[data-theme="dark"], html[data-theme="light"], html[data-theme="red"] { --rail-width: 5.9rem; }
   html.rail-icons-only, body.rail-icons-only { --rail-width: 5.9rem; }
   .main-content { padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) 10px; }
   .app-brand-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
