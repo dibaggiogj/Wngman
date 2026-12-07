@@ -19,6 +19,7 @@ import {
   openDocRowActionsSheet,
   openFolderActionsSheet
 } from "@pages/library/library-folder-modals";
+import { openLibraryGuideModal } from "@pages/library/library-guide-modal";
 import {
   createSortModeToggleButton,
   type LibrarySortMode
@@ -31,7 +32,7 @@ import {
   setButtonIcon,
   wrapInputWithClearButton
 } from "@shared/ui/icons";
-import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
@@ -59,29 +60,7 @@ export function groupItemsByAta<T extends { readonly ataChapter: string }>(
 }
 
 export function openQrHelpModal(): void {
-  openCustomModal({
-    title: "OFFLINE QR & LIBRARY SHARING",
-    titlePrimary: "OFFLINE QR",
-    titleSecondary: "LIBRARY SHARING",
-    titleConnector: " & ",
-    size: "sm",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      const msg = document.createElement("div");
-      msg.className = "modal-message";
-      msg.textContent =
-        "COMPACT PERSONAL TASKS, QUICK REF CARDS, AND LOTO CONFIGS SHARE DIRECTLY DEVICE-TO-DEVICE VIA OFFLINE QR CODE.";
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const okBtn = document.createElement("button");
-      okBtn.type = "button";
-      okBtn.className = "btn-primary";
-      okBtn.textContent = "GOT IT";
-      okBtn.addEventListener("click", handle.close);
-      actions.appendChild(okBtn);
-      bodyEl.append(msg, actions);
-    }
-  });
+  openLibraryGuideModal("create");
 }
 
 export function buildLibraryFolderTile(
