@@ -217,6 +217,41 @@ export async function readHomePhotoBlob(photoId: string): Promise<Blob | null> {
   return readLocalBlob(target.opfsPath, target.mimeType);
 }
 
+export async function updateHomePhotoBlob(
+  photoId: string,
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType = "image/webp"
+): Promise<LocalPhotoMeta | null> {
+  const target = cachedHome.photos.find((p) => p.id === photoId);
+  if (!target) return null;
+
+  const ext = resolvePhotoExt(mimeType);
+  const nextOpfsPath = `${HOME_PHOTOS_DIR}/${target.id}.${ext}`;
+  if (nextOpfsPath !== target.opfsPath) {
+    await deleteLocalBinary(target.opfsPath);
+  }
+  await writeLocalBinary(nextOpfsPath, blob);
+
+  const updated: LocalPhotoMeta = {
+    ...target,
+    opfsPath: nextOpfsPath,
+    mimeType,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height))
+  };
+
+  await persistHome(
+    {
+      ...cachedHome,
+      photos: cachedHome.photos.map((p) => (p.id === photoId ? updated : p))
+    },
+    "photo_updated"
+  );
+  return updated;
+}
+
 export async function deleteHomePhoto(photoId: string): Promise<void> {
   const target = cachedHome.photos.find((p) => p.id === photoId);
   if (!target) return;
@@ -283,6 +318,43 @@ export async function readShiftBoardPhotoBlob(
   const target = cachedHome.boardPhotos.find((p) => p.id === photoId);
   if (!target) return null;
   return readLocalBlob(target.opfsPath, target.mimeType);
+}
+
+export async function updateShiftBoardPhotoBlob(
+  photoId: string,
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType = "image/webp"
+): Promise<LocalPhotoMeta | null> {
+  const target = cachedHome.boardPhotos.find((p) => p.id === photoId);
+  if (!target) return null;
+
+  const ext = resolvePhotoExt(mimeType);
+  const nextOpfsPath = `${HOME_BOARD_DIR}/${target.id}.${ext}`;
+  if (nextOpfsPath !== target.opfsPath) {
+    await deleteLocalBinary(target.opfsPath);
+  }
+  await writeLocalBinary(nextOpfsPath, blob);
+
+  const updated: LocalPhotoMeta = {
+    ...target,
+    opfsPath: nextOpfsPath,
+    mimeType,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height))
+  };
+
+  await persistHome(
+    {
+      ...cachedHome,
+      boardPhotos: cachedHome.boardPhotos.map((p) =>
+        p.id === photoId ? updated : p
+      )
+    },
+    "board_photo_updated"
+  );
+  return updated;
 }
 
 export async function setShiftBoardExpanded(expanded: boolean): Promise<void> {

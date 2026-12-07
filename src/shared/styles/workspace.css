@@ -84,11 +84,24 @@
 .cam-torch-btn { width: 48px; padding: 0; }
 .cam-torch-btn.is-on { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 14px rgba(245, 158, 11, 0.55); }
 
-/* In-App Photo Viewer Modal */
+/* In-App Photo Viewer Modal, Markup Overlay & Optional Stamp Preview */
 .photo-viewer-stage { background-color: #000000; border-radius: var(--radius-card); overflow: auto; max-height: 68dvh; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+.photo-viewer-img-frame { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; line-height: 0; }
 .photo-viewer-img { display: block; max-width: 100%; max-height: 68dvh; object-fit: contain; }
-.photo-viewer-actions { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.photo-viewer-actions { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .photo-viewer-zoom-btn.is-mobile-platform { display: none !important; }
+
+.photo-markup-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; z-index: 3; }
+.photo-markup-host { width: 100%; }
+.photo-markup-toolbar { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.photo-markup-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; width: 100%; }
+.photo-markup-row > button { min-width: 44px; min-height: 44px; width: 100%; padding: 8px 6px; font-size: 0.76rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.photo-markup-tool-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.photo-markup-color-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; border: 1.5px solid rgba(255, 255, 255, 0.75); }
+.photo-markup-color-btn.is-red { border-color: var(--red); color: var(--red); }
+.photo-markup-color-btn.is-red .photo-markup-color-dot { background-color: #ef4444; }
+.photo-markup-color-btn.is-amber { border-color: var(--accent); color: var(--accent); }
+.photo-markup-color-btn.is-amber .photo-markup-color-dot { background-color: #f59e0b; }
 
 @media (hover: none) and (pointer: coarse) {
   .photo-viewer-zoom-btn {
@@ -266,6 +279,10 @@
   .notepad-header-bar { flex-wrap: nowrap; }
   .btn-notepad-mic { display: inline-flex; }
   .notepad-voice-inline-btn { display: none !important; }
+  .photo-viewer-actions { gap: 5px; }
+  .photo-viewer-del-btn { padding: 8px 10px; font-size: 0.75rem; min-width: 44px; }
+  .photo-markup-row { gap: 5px; }
+  .photo-markup-row > button { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.02em; }
   .ac-action-btn { font-size: 0.78rem; letter-spacing: 0.03em; padding: 8px 6px; }
   .ac-action-btn:has(> .td-head-s) { flex-direction: column; gap: 2px; }
   .ac-tasks-btn { font-size: 0.78rem; padding: 8px 5px; }

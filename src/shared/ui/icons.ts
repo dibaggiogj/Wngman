@@ -31,7 +31,9 @@ export type UiIconName =
   | "sheetBend"
   | "densityAlt"
   | "speakerOn"
-  | "speakerMuted";
+  | "speakerMuted"
+  | "pen"
+  | "undo";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -366,6 +368,20 @@ export function createUiIcon(
         makePath("M17.5 6.8a7.8 7.8 0 0 1 0 10.4"),
         makeCircle("12", "12", "9.6"),
         makePath("m5.2 5.2 13.6 13.6", "none", "2.15")
+      );
+      break;
+    }
+    case "pen": {
+      svg.append(
+        makePath("M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"),
+        makePath("m14.5 5.5 3 3")
+      );
+      break;
+    }
+    case "undo": {
+      svg.append(
+        makePath("M9 14 4 9l5-5"),
+        makePath("M4 9h10.5a5.5 5.5 0 0 1 0 11H11")
       );
       break;
     }

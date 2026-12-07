@@ -321,6 +321,33 @@ export async function readAircraftPhotoBinaryBlob(meta: LocalPhotoMeta): Promise
   return readLocalBlob(meta.opfsPath, meta.mimeType);
 }
 
+export async function overwriteAircraftPhotoBinary(
+  acId: string,
+  existingMeta: LocalPhotoMeta,
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType: string
+): Promise<LocalPhotoMeta> {
+  const ext = mimeType.includes("png")
+    ? "png"
+    : mimeType.includes("jpg") || mimeType.includes("jpeg")
+      ? "jpg"
+      : "webp";
+  const nextOpfsPath = `${AC_PHOTOS_ROOT}/${acId}/${existingMeta.id}.${ext}`;
+  if (nextOpfsPath !== existingMeta.opfsPath) {
+    await deleteLocalBinary(existingMeta.opfsPath);
+  }
+  await writeLocalBinary(nextOpfsPath, blob);
+  return {
+    ...existingMeta,
+    opfsPath: nextOpfsPath,
+    mimeType,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height))
+  };
+}
+
 export async function removeAircraftPhotoBinary(meta: LocalPhotoMeta): Promise<void> {
   await deleteLocalBinary(meta.opfsPath);
 }

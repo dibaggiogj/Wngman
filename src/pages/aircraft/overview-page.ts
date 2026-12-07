@@ -19,7 +19,8 @@ import {
   toggleAircraftEtops,
   toggleAircraftNote,
   undoLastAircraftTask,
-  updateAircraftFields
+  updateAircraftFields,
+  updateAircraftPhotoBlob
 } from "@entities/aircraft/store";
 import { getHomeStation3, getProfile } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
@@ -333,6 +334,19 @@ export function mountOverviewPage(container: HTMLElement): void {
     onLoadPhotoBlob: (photoId) => {
       const ac = getActiveAircraft();
       return ac ? readAircraftPhotoBlob(ac.id, photoId) : Promise.resolve(null);
+    },
+    onUpdatePhotoBlob: async (photoId, updated) => {
+      const ac = getActiveAircraft();
+      if (ac) {
+        await updateAircraftPhotoBlob(
+          ac.id,
+          photoId,
+          updated.blob,
+          updated.width,
+          updated.height,
+          updated.mimeType
+        );
+      }
     },
     onDeletePhoto: async (photoId) => {
       const ac = getActiveAircraft();

@@ -7,7 +7,8 @@ import {
   getHomeWorkspace,
   getSortedHomeNotes,
   readHomePhotoBlob,
-  toggleHomeNote
+  toggleHomeNote,
+  updateHomePhotoBlob
 } from "@entities/home-workspace/store";
 import {
   normalizeUnifiedTailLookupPrefix,
@@ -113,6 +114,15 @@ export function mountHomePage(container: HTMLElement): void {
       );
     },
     onLoadPhotoBlob: (photoId) => readHomePhotoBlob(photoId),
+    onUpdatePhotoBlob: async (photoId, updated) => {
+      await updateHomePhotoBlob(
+        photoId,
+        updated.blob,
+        updated.width,
+        updated.height,
+        updated.mimeType
+      );
+    },
     onDeletePhoto: async (photoId) => {
       await deleteHomePhoto(photoId);
     },

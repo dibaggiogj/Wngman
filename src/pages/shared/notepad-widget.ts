@@ -8,7 +8,8 @@ import {
 } from "@features/camera-media/camera-modal";
 import {
   clearPhotoThumbnailUrls,
-  renderPhotoThumbnailStrip
+  renderPhotoThumbnailStrip,
+  type UpdatedPhotoPayload
 } from "@features/camera-media/photo-viewer";
 import {
   bindHoldToDictate,
@@ -28,6 +29,10 @@ export interface NotepadWidgetConfig {
   readonly onToggleNote: (noteId: string) => Promise<void>;
   readonly onCapturePhoto: (photo: CapturedPhotoResult) => Promise<void>;
   readonly onLoadPhotoBlob: (photoId: string) => Promise<Blob | null>;
+  readonly onUpdatePhotoBlob?: (
+    photoId: string,
+    updated: UpdatedPhotoPayload
+  ) => Promise<void>;
   readonly onDeletePhoto: (photoId: string) => Promise<void>;
   readonly onClearAll: () => Promise<void>;
 }
@@ -261,6 +266,9 @@ export function createNotepadPhotosWidget(
       photos,
       titlePrefix: config.titlePrefix,
       loadBlob: config.onLoadPhotoBlob,
+      ...(config.onUpdatePhotoBlob
+        ? { onUpdatePhoto: config.onUpdatePhotoBlob }
+        : {}),
       onDeletePhoto: config.onDeletePhoto
     });
   };

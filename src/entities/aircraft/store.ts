@@ -18,6 +18,7 @@ import {
   collectCustomDoorsForFleet,
   createInitialAircraftRecord,
   mergeFlightResponseOntoTab,
+  overwriteAircraftPhotoBinary,
   purgeAircraftPhotosFolder,
   readAircraftPhotoBinaryBlob,
   removeAircraftPhotoBinary,
@@ -381,6 +382,37 @@ export async function addAircraftPhoto(
 export async function readAircraftPhotoBlob(aircraftId: string, photoId: string): Promise<Blob | null> {
   const meta = getAircraftById(aircraftId)?.photos.find((p) => p.id === photoId);
   return meta ? readAircraftPhotoBinaryBlob(meta) : null;
+}
+
+export async function updateAircraftPhotoBlob(
+  aircraftId: string,
+  photoId: string,
+  blob: Blob,
+  width: number,
+  height: number,
+  mimeType = "image/webp"
+): Promise<LocalPhotoMeta | null> {
+  const ac = getAircraftById(aircraftId);
+  const existing = ac?.photos.find((p) => p.id === photoId);
+  if (!ac || !existing) return null;
+  const updated = await overwriteAircraftPhotoBinary(
+    ac.id,
+    existing,
+    blob,
+    width,
+    height,
+    mimeType
+  );
+  await persistTab(
+    {
+      ...ac,
+      photos: ac.photos.map((p) => (p.id === photoId ? updated : p)),
+      updatedAt: Date.now()
+    },
+    "ac_photo_updated",
+    false
+  );
+  return updated;
 }
 
 export async function deleteAircraftPhoto(aircraftId: string, photoId: string): Promise<void> {

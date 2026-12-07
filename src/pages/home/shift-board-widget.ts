@@ -5,7 +5,8 @@ import {
   getHomeWorkspace,
   readShiftBoardPhotoBlob,
   setShiftBoardActivePhoto,
-  setShiftBoardExpanded
+  setShiftBoardExpanded,
+  updateShiftBoardPhotoBlob
 } from "@entities/home-workspace/store";
 import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
@@ -204,6 +205,15 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
       fileBaseName: `shift-board-${pageNum}`,
       confirmDeleteMessage: "DELETE SHIFT BOARD PHOTO?",
       loadBlob: () => readShiftBoardPhotoBlob(active.id),
+      onUpdateBlob: async (updated) => {
+        await updateShiftBoardPhotoBlob(
+          active.id,
+          updated.blob,
+          updated.width,
+          updated.height,
+          updated.mimeType
+        );
+      },
       onDelete: async () => {
         await deleteShiftBoardPhoto(active.id);
       }
