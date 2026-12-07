@@ -63,6 +63,7 @@ import {
 } from "@features/crew-comms/reconnect-guard";
 import {
   getVoiceSnapshot,
+  isPeerLocallyMuted,
   leaveVoiceChannel,
   onVoiceStateChange
 } from "@features/crew-comms/sfu-voice";
@@ -141,11 +142,22 @@ export function getActiveCommsRoom(): ActiveCommsRoomSnapshot {
 }
 
 export function getPocketLockContext(): PocketLockRoomContext {
+  const myDeviceId = getProfile().deviceId;
   return {
+    roomId: roomState.roomId,
     roomTitle: roomState.title || "CREW COMMS",
     roomConnected: roomState.connected,
-    activeTalkers: roomState.roster.filter((m) => m.voiceJoined && m.talking).map((m) => m.name),
-    voiceCrewCount: roomState.roster.filter((m) => m.voiceJoined).length
+    roomConnecting: roomState.connecting,
+    activeTalkers: roomState.roster
+      .filter(
+        (m) =>
+          m.clientId !== roomState.clientId &&
+          (!myDeviceId || m.deviceId !== myDeviceId) &&
+          m.voiceJoined &&
+          m.talking &&
+          !isPeerLocallyMuted(m.clientId)
+      )
+      .map((m) => m.name)
   };
 }
 
@@ -324,6 +336,7 @@ function connectActiveCommsRoom(target: {
     });
     if (updated) {
       roomState = updated;
+      refreshPocketLockUi();
       notifyCommsUiListeners();
     }
   };

@@ -2,38 +2,84 @@ import {
   getVoiceSnapshot,
   onVoiceStateChange,
   recoverMicIfNeeded,
-  setPttTransmit
+  setPttTransmit,
+  toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { bindHoldAction } from "@shared/ui/hold-action";
+import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export interface PocketLockRoomContext {
+  readonly roomId?: string;
   readonly roomTitle: string;
   readonly roomConnected: boolean;
+  readonly roomConnecting?: boolean;
   readonly activeTalkers: readonly string[];
-  readonly voiceCrewCount: number;
 }
 
 interface PocketLockElements {
   readonly overlay: HTMLElement;
+  readonly connFlag: HTMLElement;
   readonly roomLabel: HTMLElement;
-  readonly modeLabel: HTMLElement;
-  readonly talkerLabel: HTMLElement;
+  readonly speakerBtn: HTMLButtonElement;
+  readonly speakerHoldFill: HTMLElement;
+  readonly speakerIconHost: HTMLElement;
+  readonly speakerCue: HTMLElement;
+  readonly talkerReadout: HTMLElement;
   readonly pttZone: HTMLButtonElement;
   readonly unlockBtn: HTMLButtonElement;
   readonly unlockFill: HTMLElement;
 }
 
 const SLIDE_UNLOCK_THRESHOLD_PCT = 68;
+const SPEAKER_CUE_VISIBLE_MS = 1_600;
 
 let active = false;
 let domRefs: PocketLockElements | null = null;
 let roomContextGetter: (() => PocketLockRoomContext) | null = null;
 let unsubscribeVoice: (() => void) | null = null;
+let unbindSpeakerHold: (() => void) | null = null;
+let speakerCueTimer: ReturnType<typeof setTimeout> | null = null;
+let renderedSpeakerMuted: boolean | null = null;
+
+function clearSpeakerCueTimer(): void {
+  if (speakerCueTimer !== null) {
+    clearTimeout(speakerCueTimer);
+    speakerCueTimer = null;
+  }
+}
+
+function hideSpeakerCue(): void {
+  clearSpeakerCueTimer();
+  if (domRefs) {
+    domRefs.speakerCue.classList.add("hidden");
+    domRefs.speakerCue.textContent = "";
+  }
+}
+
+function showSpeakerCue(text: string): void {
+  clearSpeakerCueTimer();
+  if (!domRefs || !active) return;
+  domRefs.speakerCue.textContent = text;
+  domRefs.speakerCue.classList.remove("hidden");
+  speakerCueTimer = setTimeout(() => {
+    speakerCueTimer = null;
+    if (domRefs) {
+      domRefs.speakerCue.classList.add("hidden");
+      domRefs.speakerCue.textContent = "";
+    }
+  }, SPEAKER_CUE_VISIBLE_MS);
+}
 
 function ensurePocketLockDom(): PocketLockElements {
   if (domRefs && domRefs.overlay.isConnected) {
     return domRefs;
   }
+
+  unbindSpeakerHold?.();
+  unbindSpeakerHold = null;
+  renderedSpeakerMuted = null;
 
   const overlay = document.createElement("div");
   overlay.id = "wngman-pocket-lock";
@@ -45,19 +91,53 @@ function ensurePocketLockDom(): PocketLockElements {
   const topStatus = document.createElement("div");
   topStatus.className = "pl-top-status";
 
+  const topBar = document.createElement("div");
+  topBar.className = "pl-top-bar";
+  topBar.dataset.singleRow = "true";
+
+  // Text-free colored connection flag (LIVE = Green, CONNECTING = Blue, OFFLINE = Red)
+  const connFlag = document.createElement("span");
+  connFlag.id = "pl-conn-flag";
+  connFlag.className = "pl-conn-flag is-live";
+  connFlag.setAttribute("role", "img");
+  connFlag.setAttribute("aria-label", "CONNECTION: LIVE");
+  connFlag.appendChild(
+    createUiIcon("flag", { filled: true, className: "pl-conn-flag-svg" })
+  );
+
   const roomLabel = document.createElement("div");
   roomLabel.className = "pl-room-label";
   roomLabel.textContent = "CREW COMMS";
 
-  const modeLabel = document.createElement("div");
-  modeLabel.className = "pl-talker-label";
-  modeLabel.textContent = "POCKET LOCK ACTIVE";
+  // Top-right >= 44x44 px press-and-hold (700ms) SPEAKER mute toggle
+  const speakerBtn = document.createElement("button");
+  speakerBtn.type = "button";
+  speakerBtn.id = "btn-pl-speaker-mute";
+  speakerBtn.className = "pl-speaker-btn";
+  speakerBtn.setAttribute("aria-label", "HOLD TO MUTE SPEAKER");
+  speakerBtn.setAttribute("aria-pressed", "false");
 
-  const talkerLabel = document.createElement("div");
-  talkerLabel.className = "pl-talker-label";
-  talkerLabel.textContent = "LISTENING — CHANNEL QUIET";
+  const speakerHoldFill = document.createElement("span");
+  speakerHoldFill.className = "pl-speaker-hold-fill";
 
-  topStatus.append(roomLabel, modeLabel, talkerLabel);
+  const speakerIconHost = document.createElement("span");
+  speakerIconHost.className = "pl-speaker-icon";
+  speakerIconHost.appendChild(createUiIcon("speakerOn"));
+
+  speakerBtn.append(speakerHoldFill, speakerIconHost);
+  topBar.append(connFlag, roomLabel, speakerBtn);
+
+  const speakerCue = document.createElement("div");
+  speakerCue.id = "pl-speaker-cue";
+  speakerCue.className = "pl-speaker-cue hidden";
+  speakerCue.setAttribute("aria-live", "polite");
+
+  const talkerReadout = document.createElement("div");
+  talkerReadout.id = "pl-talker-readout";
+  talkerReadout.className = "pl-talker-readout";
+  talkerReadout.textContent = "LISTENING - CHANNEL QUIET";
+
+  topStatus.append(topBar, speakerCue, talkerReadout);
 
   const pttZone = document.createElement("button");
   pttZone.type = "button";
@@ -79,6 +159,25 @@ function ensurePocketLockDom(): PocketLockElements {
   unlockBtn.append(unlockFill, unlockText);
   overlay.append(topStatus, pttZone, unlockBtn);
   document.body.appendChild(overlay);
+
+  unbindSpeakerHold = bindHoldAction({
+    button: speakerBtn,
+    holdMs: HOLD_CONFIRM_MS,
+    fillEl: speakerHoldFill,
+    canStart: () => active && getVoiceSnapshot().joined,
+    onHoldStart: () => {
+      hideSpeakerCue();
+    },
+    onShortRelease: () => {
+      const muted = getVoiceSnapshot().speakerMuted;
+      showSpeakerCue(muted ? "HOLD TO UNMUTE" : "HOLD TO MUTE");
+    },
+    onComplete: () => {
+      hideSpeakerCue();
+      toggleSpeakerMute();
+      refreshPocketLockUi();
+    }
+  });
 
   // Bind tactile center PTT hold zone
   const releasePtt = (): void => {
@@ -143,9 +242,13 @@ function ensurePocketLockDom(): PocketLockElements {
 
   domRefs = {
     overlay,
+    connFlag,
     roomLabel,
-    modeLabel,
-    talkerLabel,
+    speakerBtn,
+    speakerHoldFill,
+    speakerIconHost,
+    speakerCue,
+    talkerReadout,
     pttZone,
     unlockBtn,
     unlockFill
@@ -168,51 +271,75 @@ export function refreshPocketLockUi(): void {
   if (!active || !domRefs) return;
 
   const voice = getVoiceSnapshot();
+  if (!voice.joined && !voice.reconnecting) {
+    exitPocketLock(true);
+    return;
+  }
+
   const ctx: PocketLockRoomContext = roomContextGetter
     ? roomContextGetter()
     : {
         roomTitle: "CREW COMMS",
         roomConnected: true,
-        activeTalkers: [],
-        voiceCrewCount: 1
+        roomConnecting: false,
+        activeTalkers: []
       };
+
+  if (ctx.roomId !== undefined && !ctx.roomId) {
+    exitPocketLock(true);
+    return;
+  }
 
   domRefs.roomLabel.textContent = ctx.roomTitle || "CREW COMMS";
 
-  const connPart = !ctx.roomConnected
-    ? "RECONNECTING..."
-    : voice.wakeLockActive
-      ? "LIVE • SCREEN AWAKE"
-      : "LIVE • VOICE READY";
-  const modePart = voice.needsGestureMicRecovery
-    ? "MIC PAUSED — SLIDE TO RESUME"
-    : voice.hotMic
-      ? "HOT MIC LIVE"
-      : voice.joined
-        ? "PTT STANDBY"
-        : "CHAT / LISTEN ONLY";
-  const spkPart = voice.speakerMuted ? "SPEAKER MUTED" : "SPEAKER ON";
-
-  domRefs.modeLabel.textContent = `${connPart} • ${modePart} • ${ctx.voiceCrewCount} IN VOICE (${spkPart})`;
-
-  if (ctx.activeTalkers.length > 0) {
-    domRefs.talkerLabel.textContent = `TRANSMITTING: ${ctx.activeTalkers.join(", ")}`;
+  // 1. Text-free colored connection flag (LIVE = Green, CONNECTING = Blue, OFFLINE = Red)
+  if (ctx.roomConnecting || voice.reconnecting || voice.joining) {
+    domRefs.connFlag.className = "pl-conn-flag is-connecting";
+    domRefs.connFlag.setAttribute("aria-label", "CONNECTION: CONNECTING");
+  } else if (ctx.roomConnected) {
+    domRefs.connFlag.className = "pl-conn-flag is-live";
+    domRefs.connFlag.setAttribute("aria-label", "CONNECTION: LIVE");
   } else {
-    domRefs.talkerLabel.textContent = "LISTENING — CHANNEL QUIET";
+    domRefs.connFlag.className = "pl-conn-flag is-offline";
+    domRefs.connFlag.setAttribute("aria-label", "CONNECTION: OFFLINE");
   }
 
+  // 2. Synced top-right SPEAKER mute icon & state
+  const spkLabel = voice.speakerMuted
+    ? "SPEAKER MUTED — HOLD TO UNMUTE"
+    : "SPEAKER ON — HOLD TO MUTE";
+  domRefs.speakerBtn.classList.toggle("is-muted", voice.speakerMuted);
+  domRefs.speakerBtn.setAttribute("aria-label", spkLabel);
+  domRefs.speakerBtn.setAttribute("aria-pressed", String(voice.speakerMuted));
+  domRefs.speakerBtn.title = spkLabel;
+
+  if (renderedSpeakerMuted !== voice.speakerMuted) {
+    renderedSpeakerMuted = voice.speakerMuted;
+    domRefs.speakerIconHost.innerHTML = "";
+    domRefs.speakerIconHost.appendChild(
+      createUiIcon(voice.speakerMuted ? "speakerMuted" : "speakerOn")
+    );
+  }
+
+  // 3. Prominent Green Channel & Remote Talker Readout
+  if (ctx.activeTalkers.length === 1) {
+    domRefs.talkerReadout.textContent = ctx.activeTalkers[0]!;
+  } else if (ctx.activeTalkers.length > 1) {
+    domRefs.talkerReadout.textContent = `${ctx.activeTalkers[0]!} +${ctx.activeTalkers.length - 1}`;
+  } else {
+    domRefs.talkerReadout.textContent = "LISTENING - CHANNEL QUIET";
+  }
+
+  // 4. Local Transmit Feedback on Tactile PTT Zone
   if (voice.hotMic && voice.joined) {
     domRefs.pttZone.classList.add("talking");
     domRefs.pttZone.textContent = "HOT MIC TRANSMITTING — HANDS-FREE";
   } else if (voice.talking && voice.joined) {
     domRefs.pttZone.classList.add("talking");
     domRefs.pttZone.textContent = "TRANSMITTING — RELEASE TO LISTEN";
-  } else if (voice.joined) {
-    domRefs.pttZone.classList.remove("talking");
-    domRefs.pttZone.textContent = "HOLD ANYWHERE HERE TO TALK (PTT)";
   } else {
     domRefs.pttZone.classList.remove("talking");
-    domRefs.pttZone.textContent = "TOUCH LOCKED — VOICE NOT JOINED";
+    domRefs.pttZone.textContent = "HOLD ANYWHERE HERE TO TALK (PTT)";
   }
 }
 
@@ -220,10 +347,15 @@ export function enterPocketLock(
   contextProvider: () => PocketLockRoomContext
 ): void {
   if (typeof document === "undefined") return;
+  const voice = getVoiceSnapshot();
+  if (!voice.joined) return;
+
   const els = ensurePocketLockDom();
   roomContextGetter = contextProvider;
   active = true;
+  hideSpeakerCue();
   els.unlockFill.style.width = "0%";
+  els.speakerHoldFill.style.width = "0%";
   els.overlay.classList.remove("hidden");
   refreshPocketLockUi();
 }
@@ -231,12 +363,14 @@ export function enterPocketLock(
 export function exitPocketLock(silent = false): void {
   if (!active) return;
   active = false;
+  hideSpeakerCue();
   setPttTransmit(false);
   if (domRefs) {
     domRefs.unlockFill.style.width = "0%";
+    domRefs.speakerHoldFill.style.width = "0%";
     domRefs.overlay.classList.add("hidden");
   }
-  void recoverMicIfNeeded();
+  void recoverMicIfNeeded(false);
   if (!silent) {
     showToast("POCKET LOCK OFF", "info");
   }

@@ -53,7 +53,7 @@
 ---
 
 ## 4. Shared Core, Storage & Styles (`src/shared/`)
-- `src/shared/config/constants.ts` — App version, IndexedDB store names, limits, 3-letter/ICAO station & timezone maps, ATA chapters, and What's New entries.
+- `src/shared/config/constants.ts` — App version, IndexedDB store names, global `HOLD_CONFIRM_MS = 700`, limits, 3-letter/ICAO station & timezone maps, ATA chapters, and What's New entries.
 - `src/shared/config/fleets.ts` — Commercial & GA OEM fleet groups, fleet-to-manufacturer resolvers, FAA/ICAO model normalizer, fleet engine cowl specs, and empty default door list.
 - `src/shared/config/carriers.ts` — Generic A–Z US Part 121 passenger/cargo/regional carrier catalog and local-only `carrierFilter` sanitizers.
 - `src/shared/lib/format.ts` — Station 3-letter/ICAO converters, tail/nose parser, dual UTC/station 24h clock & byte-size formatters, SHA-256 helper, and OS/PWA detector.
@@ -66,7 +66,9 @@
 - `src/shared/storage/opfs.ts` — Main-thread OPFS worker client with path-traversal protection and IndexedDB `ArrayBuffer` fallback.
 - `src/shared/ui/toast-modal.ts` — Bottom-center safe-area toast notifier and stackable back-button-aware modals (with Two-Display titles, atomic comma-list support, and flashing red `⚠` cowl/door closeout banners).
 - `src/shared/ui/two-display-text.ts` — Pure-DOM Two-Display typography helpers (`setTwoDisplayHeading`, `setNonDanglingText`, `appendAtomicCommaList`) eliminating mobile-portrait dangling connectors and split modal items.
-- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`, `folder`, `moreHorizontal`, `arrowToTop`, `search`, `toolBag`, `gear`, and 9 aviation tool icons) and `44×44 px` inline input `✕` clear wrapper.
+- `src/shared/ui/icons.ts` — Standardized `.rail-svg`-matched inline SVG icon helper (`arrowLeft`, `mic`, `speakerOn`, `speakerMuted`, `qrFinder`, `plus`, `refresh`, `torch`, `share`, `save`, `fullscreen`, `star`, `play`, `pause`, `recenter`, `flag`, `folder`, `moreHorizontal`, `arrowToTop`, `search`, `toolBag`, `gear`, and 9 aviation tool icons) and `44×44 px` inline input `✕` clear wrapper.
+- `src/shared/ui/hold-action.ts` — Reusable press-and-hold confirmation helper (`bindHoldAction`, `HOLD_CONFIRM_MS = 700`, `12px` drag/brush-cancel guard, live fill progress, and pointer/visibility teardown).
+- `src/shared/ui/hold-action.test.ts` — Unit tests for `bindHoldAction()` (`< 700ms` short-tap cue, `> 12px` drag cancel, `pointercancel`/`visibilitychange` teardown, and steady `700ms` confirmation).
 - `src/shared/ui/responsive-placeholder.ts` — Mobile-safe compact input placeholder observer keeping touch inputs readable on narrow viewports.
 - `src/shared/styles/tokens.css` — Dark and Samsung-locked light theme tokens, 3-tier corner radii, tactile `:active` & reduced-motion rules, `44×44 px` controls/clear buttons, modals, and bottom-center toasts.
 - `src/shared/styles/shell.css` — App shell, Left Rail `tabular-nums` dual clock, `3px` amber active edge bar, contextual `SYNC` button/dot, preview-host banner, Brand Bar, and What's New styles.
@@ -102,8 +104,11 @@
 ---
 
 ## 6. Feature Controllers (`src/features/`)
-- `src/features/voice-dictation/dictionary.ts` — Offline aviation MX phonetic/acronym normalizer and Smart LOTO panel/type extractor (`cb`, `pin`, `switch`, `valve`, `collar`).
-- `src/features/voice-dictation/hold-to-dictate.ts` — Hold-to-speak Web Speech controller (supporting full-width bars and `iconOnly` header mic buttons) with Android duplicate-chunk deduplication and iPadOS touch capture.
+- `src/features/voice-dictation/dictionary.ts` — Offline aviation MX phonetic/acronym normalizer with restored v1 guards (`LOTO`, fuller `RADOME`, `T/R`, `BORESCOPE`, `#5`–`#12`, context-safe `AFT`, and `WORN` protection list).
+- `src/features/voice-dictation/loto-speech-parser.ts` — 3-stage dash-less OEM `VOICE → LOTO` circuit-breaker & zone parser (`Panel -> Post-Panel Grid Window -> Description`, scoped grid homophones, and zero `"FLT DECK"` default trap).
+- `src/features/voice-dictation/hold-to-dictate.ts` — Hold-to-speak Web Speech controller (`onend` + `900ms` fallback commit, `< 350ms` short-tap guard, `2.5s` iPadOS startup watchdog, `processLocally` local mode, safe audio pause/resume, full-width live interim amber strip, and reversible `>= 60px` slide-to-cancel).
+- `src/features/voice-dictation/voice-dictation.test.ts` — Unit tests for `bindHoldToDictate` timers, `2.5s` iPadOS watchdog, `< 350ms` short-tap guard, `processLocally`, safe audio resume, and reversible `>= 60px` slide-to-cancel.
+- `src/features/voice-dictation/loto-speech-parser.test.ts` — Unit tests for Boeing, Airbus, CRJ, and Embraer/Dash 8 dash-less spoken breaker parsing, scoped post-panel homophones, zero `"FLT DECK"` trap, and restored v1 MX dictionary guards.
 - `src/features/camera-media/camera-modal.ts` — `100dvh` rear camera with thumb-edge shutter, `FLASHLIGHT` torch, `1.586:1` Run/Taxi wallet-card cropper, WebP compression, and `track.stop()`.
 - `src/features/camera-media/photo-viewer.ts` — Local Photo Viewer modal (`SAVE`, `SHARE`, `FULL SCREEN`, `DELETE`, with desktop fine-pointer `−` / `100%` / `+` zoom buttons automatically hidden on touch phones/iPads) and memory-safe thumbnail strip renderer.
 - `src/features/qr-sync/qr-encoder.ts` — Pure-TypeScript ISO/IEC 18004 QR Code matrix generator (Versions 1–26, ECC Level L, Alphanumeric & Byte modes) and canvas renderer.
@@ -132,9 +137,11 @@
 - `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import (including 2-level `folders[]`, idempotent folder merging, and legacy v1 `.zip` root fallback) and `.json` Workspace backup/restore (including `toolLayout`).
 - `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat`, `toolLayout`, custom LOTO/door configs, and 2-level folder merging.
 - `src/features/weather-radar/radar-controller.ts` — Interactive Leaflet NEXRAD loop (`RE-CENTER`, `PAUSE`/`PLAY`, `maxNativeZoom: 12`, gesture-paused tile loading).
-- `src/features/crew-comms/sfu-audio-helpers.ts` — Opus SDP hardening, ramp mic capture, TURN fetcher, Wake Lock, and keep-alive audio helpers.
-- `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with Opus FEC/DTX hardening, ramp mic constraints, and 250ms PTT ducking.
-- `src/features/crew-comms/pocket-lock.ts` — CSP-clean `#000000` OLED Pocket Lock overlay with tactile PTT zone and horizontal slide-to-unlock.
+- `src/features/crew-comms/sfu-audio-helpers.ts` — Remote SFU peer `<audio>` lifecycle (`volume = 1.0`, abrupt-drop track teardown, `#comms-audio-sink` orphan sweep, per-peer mute chip reconciliation, and safe dictation audio pause/resume).
+- `src/features/crew-comms/sfu-media.ts` — Opus SDP hardening, clean ramp mic capture (`autoGainControl: true`), WebAudio `AudioContext` gesture resume/teardown, TURN fetcher, Wake Lock, and keep-alive audio helpers.
+- `src/features/crew-comms/sfu-voice.ts` — Cloudflare Realtime SFU + TURN WebRTC voice engine with pre-rejoin background mic `track.stop()` recovery, Opus FEC/DTX hardening, and 250ms PTT ducking.
+- `src/features/crew-comms/pocket-lock.ts` — Voice-gated auto-dismissing `#000000` OLED Pocket Lock overlay with text-free colored connection flag, bold green talker readout, top-right `700ms` hold-to-mute `SPEAKER` button, tactile PTT zone, and slide-to-unlock.
+- `src/features/crew-comms/sfu-voice-q12.test.ts` — Unit tests for Hot Mic background-drop -> rejoin `track.stop()`/`AudioContext` lifecycle, abrupt remote peer `<audio>` replacement (`volume = 1.0`), and safe dictation audio resume.
 - `src/features/crew-comms/reconnect-guard.ts` — Contextual 1-tap Crew `SYNC` controller (3s cooldown, zero Flight/Weather fetches), consecutive `1006` WS HTTP auth/captive-portal probe, and `*.pages.dev` preview guard.
 - `src/features/crew-comms/ac-watch-socket.ts` — Turn-scoped (`turnId`) passive active-aircraft WebSocket watcher and live crew count tracker.
 - `src/features/crew-comms/ac-sync.ts` — Serialized `turnId`-scoped `/api/aircraft/join` + 400ms debounced live crew sync, passive active-tab WebSocket watcher, and silent remote closeout cleanup.
@@ -147,7 +154,7 @@
 ---
 
 ## 7. SPA Pages & App Shell (`src/pages/`, `src/app/`)
-- `src/pages/shared/notepad-widget.ts` — Reusable `NOTEPAD / PHOTOS` checklist and local OPFS camera strip card (renaming to `PAD` with an amber header mic button in mobile portrait `<= 480px`) for Home and Aircraft Overview.
+- `src/pages/shared/notepad-widget.ts` — Reusable compact headerless `NOTEPAD` checklist and local OPFS camera strip card (Row 1 far-left `CAMERA` + conditional `CLEAR`, full-width interim amber strip, single-row Row 2 `[INPUT] [MIC / HOLD: VOICE → NOTE] [+]`) for Home and Aircraft Overview.
 - `src/pages/shared/fleet-manufacturer-tabs.ts` — Reusable collapsible manufacturer accordion selector strictly scoped to `PROFILE -> MY FLEETS`, 3-state `DOCUMENTS` `VIEW` toggle (`FOLDERS` → `ATA` → `A–Z`), and `SORT: ATA` ↔ `SORT: A-Z` toggle.
 - `src/pages/shared/fleet-manufacturer-tabs.test.ts` — Unit tests for strict `MY FLEETS` OEM grouping (zero unselected-fleet leaks), 3-state `VIEW` cycle, and `SORT: ATA` ↔ `SORT: A-Z` toggle state.
 - `src/pages/home/shift-board-widget.ts` — Collapsible camera-only multi-photo `SHIFT BOARD` window (`wngman/home-board/*`, single-row mobile-portrait `BOARD 1..N` pills + `✕`, zoomable `PHOTO VIEWER`, and independent clear).
@@ -171,7 +178,7 @@
 - `src/pages/weather/weather-page.ts` — `WEATHER` page with `°F`/`°C` & `MPH`/`KT` toggles, `LAST UPDATED - HH:MM` badge, 12h strip, and NEXRAD radar.
 - `src/pages/comms/crew-access-modal.ts` — Crew QR / Backup Text Code switch modal (with headerless `SWITCH CREW ACCESS GROUP?` confirm) and reusable amber grace countdown banner.
 - `src/pages/comms/lobbies-page.ts` — Group- & station-scoped `CREW LOBBIES` page with Crew QR share/scan, `SCAN NEW QR TO SHARE` grace lock, `SCAN / SWITCH QR`, Voice Isolation guide, `FIND LOBBY`, and `★` Favorites.
-- `src/pages/comms/comms-page.ts` — `CREW COMMS` room view with non-blocking grace banner, SFU voice controls, pointer-captured PTT, Pocket Lock, tap-to-mute roster, and 10h chat.
+- `src/pages/comms/comms-page.ts` — `CREW COMMS` room view (identical across Station & A/C lobbies) with grace banner, SFU voice controls, voice-gated Pocket Lock, single-row `CREW ROSTER (N)` & `SHIFT CHAT (CLEARS IN 10H)` headers, and single-row `[CHAT MESSAGE...] [SEND] [MIC / HOLD: VOICE → CHAT]` composer.
 - `src/pages/profile/profile-card-lock.ts` — Reusable collapsible Profile card wrapper with Two-Display headings and 1.5-second hold-to-lock/unlock padlock.
 - `src/pages/profile/profile-device-history.ts` — Profile cards for `DEVICE PERMISSIONS` (with Two-Display OS recovery headings) and 30-day collapsed date-accordion `LOCAL WORK HISTORY`.
 - `src/pages/profile/profile-sections.ts` — Profile cards for `MY FLEETS` OEM accordions + collapsible `CARRIER FILTER (OPTIONAL)` and `RUN / TAXI` 2-column portrait wallet scanner.
@@ -212,3 +219,4 @@
 - `e2e/queue9-loto-fleets.spec.ts` — Multi-viewport (`390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying CRJ `CBP-2 5E5` `C/B` grid parsing and strict `PROFILE -> MY FLEETS` manufacturer tab scoping across `LOTO CONFIG` and `LIBRARY`.
 - `e2e/queue10-library-folders.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying 2-level folders, decluttered `DOCUMENTS` rows, 3-state `VIEW` cycle, compact sticky bar, idempotent `.zip` round-trip, IT-safe `https://.../*.zip` QR handoff + camera/torch stop, and 4-tab `LIBRARY GUIDE`.
 - `e2e/queue11-pdf-toolbox.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying PDF `PG X / N` page jump, `⤒` Return-to-Top, amber text search + zero-text notice, `lastPage` resume, 3-tab `LIBRARY` `TOOL BOX` `CONFIG`, fixed `AIRCRAFT OVERVIEW` `TOOL BAR` / `TOOL BAG` overflow, `.json` round-trip, and Airplane Mode lazy-chunk tool launch.
+- `e2e/queue12-voice-comms.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying Voice Engine Phase 1 (`< 350ms` short-tap guard, full-width interim amber strip, reversible `>= 60px` slide-to-cancel, dash-less OEM `VOICE → LOTO`), compact headerless `NOTEPAD` parity, and `CREW COMMS` single-row composer/headers + voice-gated OLED `POCKET LOCK` `700ms` hold-to-mute `SPEAKER` across both Station and A/C lobbies.

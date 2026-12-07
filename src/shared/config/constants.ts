@@ -5,6 +5,7 @@ export const APP_BUILD_DATE = "2026-12-03";
 
 export const IDB_NAME = "wngman_db_v2";
 export const IDB_VERSION = 2;
+export const HOLD_CONFIRM_MS = 700;
 
 export const IDB_STORES = {
   PROFILE_PREFS: "profile_prefs",

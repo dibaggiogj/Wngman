@@ -5,6 +5,7 @@ import {
   initLotoConfigStore,
   setCbDisplayFormat
 } from "@entities/loto-config/store";
+import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
 import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
@@ -170,5 +171,45 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
       c.textContent?.trim()
     );
     expect(genCells).toEqual(["CBP-2 • 5E5", "L FUEL BOOST PUMP"]);
+  });
+
+  it("hands off Q12.3 dash-less Boeing, Airbus, and CRJ spoken breakers cleanly into OEM C/B table DOM", () => {
+    const boeingSpeech = extractSmartLotoFromSpeech(
+      "P18 2 bravo 5 weather radar",
+      { fleet: "737-800" }
+    );
+    const boeingDom = renderTaskCardCbSection(
+      { id: "ac_b738", fleet: "737-800" },
+      [makeCbItem(boeingSpeech.location, boeingSpeech.description)]
+    );
+    expect(boeingDom.querySelector(".cb-panel-title")?.textContent).toBe("P18-2");
+    expect(
+      Array.from(boeingDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
+    ).toEqual(["B", "5", "WEATHER RADAR"]);
+
+    const airbusSpeech = extractSmartLotoFromSpeech(
+      "121 view alpha oh 3 flap sys 1",
+      { fleet: "A321" }
+    );
+    const airbusDom = renderTaskCardCbSection(
+      { id: "ac_a321", fleet: "A321" },
+      [makeCbItem(airbusSpeech.location, airbusSpeech.description)]
+    );
+    expect(
+      Array.from(airbusDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
+    ).toEqual(["121VU", "FLAP SYS 1", "A03"]);
+
+    const crjSpeech = extractSmartLotoFromSpeech(
+      "CBP 2 5 echo 5 left fuel boost pump",
+      { fleet: "CRJ-700" }
+    );
+    const crjDom = renderTaskCardCbSection(
+      { id: "ac_crj7", fleet: "CRJ-700" },
+      [makeCbItem(crjSpeech.location, crjSpeech.description)]
+    );
+    expect(crjDom.querySelector(".cb-panel-title")?.textContent).toBe("CBP-2");
+    expect(
+      Array.from(crjDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
+    ).toEqual(["5E5", "LEFT FUEL BOOST PUMP"]);
   });
 });

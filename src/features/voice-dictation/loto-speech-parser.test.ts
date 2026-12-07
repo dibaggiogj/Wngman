@@ -6,7 +6,6 @@ import {
   extractSmartLotoFromSpeech,
   normalizeMxTranscript
 } from "@features/voice-dictation/dictionary";
-import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
 
@@ -69,7 +68,7 @@ describe("Q12.3 Dash-Less OEM VOICE -> LOTO & Restored v1 Aviation Guards", () =
     expect(p110.panel).toBe("P110");
     expect(p110.gridLoc).toBe("A2");
 
-    // Verify clean handoff into Boeing OEM C/B table
+    // Verify clean handoff into Boeing OEM structured C/B record
     const item = buildLotoItemRecord(
       {
         type: p18.type,
@@ -79,12 +78,11 @@ describe("Q12.3 Dash-Less OEM VOICE -> LOTO & Restored v1 Aviation Guards", () =
       "SMITH J.",
       1_700_000_000_000
     )!;
-    const dom = renderTaskCardCbSection({ id: "ac1", fleet: "737-800" }, [item]);
-    expect(dom.querySelector(".cb-panel-title")?.textContent).toBe("P18-2");
-    const cells = Array.from(dom.querySelectorAll(".cb-cell")).map((c) =>
-      c.textContent?.trim()
-    );
-    expect(cells).toEqual(["B", "5", "WEATHER RADAR"]);
+    expect(item.panel).toBe("P18-2");
+    expect(item.gridRow).toBe("B");
+    expect(item.gridCol).toBe("5");
+    expect(item.location).toBe("P18-2 • B5");
+    expect(item.description).toBe("WEATHER RADAR");
   });
 
   it("parses Airbus VU panels ('49 V U D 7', '121 view alpha oh 3'), CRJ 3-part CBP panels ('CBP 2 5 echo 5'), and Embraer/Dash 8 named bus panels", () => {
@@ -128,16 +126,10 @@ describe("Q12.3 Dash-Less OEM VOICE -> LOTO & Restored v1 Aviation Guards", () =
       "SMITH J.",
       1_700_000_000_000
     )!;
-    const crjDom = renderTaskCardCbSection(
-      { id: "ac_crj", fleet: "CRJ-700" },
-      [crjRecord]
-    );
-    expect(crjDom.querySelector(".cb-panel-title")?.textContent).toBe("CBP-2");
-    expect(
-      Array.from(crjDom.querySelectorAll(".cb-cell")).map((c) =>
-        c.textContent?.trim()
-      )
-    ).toEqual(["5E5", "LEFT FUEL BOOST PUMP"]);
+    expect(crjRecord.panel).toBe("CBP-2");
+    expect(crjRecord.gridLoc).toBe("5E5");
+    expect(crjRecord.location).toBe("CBP-2 • 5E5");
+    expect(crjRecord.description).toBe("LEFT FUEL BOOST PUMP");
 
     // Embraer / Dash 8 / Named Bus panels
     const leftDc = extractSmartLotoFromSpeech("left DC bravo 4 beacon light", {

@@ -108,51 +108,89 @@ export function mountCommsPage(container: HTMLElement): void {
   const joinVoiceBtn = document.createElement("button");
   joinVoiceBtn.type = "button";
   joinVoiceBtn.className = "btn-primary comms-voice-btn";
+  joinVoiceBtn.id = "btn-comms-join-voice";
   joinVoiceBtn.textContent = "JOIN VOICE";
 
   const hotMicBtn = document.createElement("button");
   hotMicBtn.type = "button";
   hotMicBtn.className = "btn-secondary comms-voice-btn";
+  hotMicBtn.id = "btn-comms-hot-mic";
   hotMicBtn.textContent = "HOT MIC: OFF";
+  hotMicBtn.disabled = true;
 
   const speakerBtn = document.createElement("button");
   speakerBtn.type = "button";
   speakerBtn.className = "btn-secondary comms-voice-btn";
+  speakerBtn.id = "btn-comms-speaker";
   speakerBtn.textContent = "SPEAKER: ON";
+  speakerBtn.disabled = true;
 
   const pocketBtn = document.createElement("button");
   pocketBtn.type = "button";
   pocketBtn.className = "btn-secondary comms-voice-btn";
+  pocketBtn.id = "btn-comms-pocket-lock";
   pocketBtn.textContent = "POCKET LOCK";
+  pocketBtn.disabled = true;
 
   voiceBtnRow.append(joinVoiceBtn, hotMicBtn, speakerBtn, pocketBtn);
 
   const pttBtn = document.createElement("button");
   pttBtn.type = "button";
   pttBtn.className = "comms-ptt-btn";
+  pttBtn.id = "btn-comms-ptt";
   pttBtn.textContent = "JOIN VOICE ABOVE TO ENABLE PUSH-TO-TALK";
   pttBtn.disabled = true;
 
   voiceCard.append(talkerBanner, voiceBtnRow, pttBtn);
 
-  // 3. Crew Roster Card
+  // 3. Crew Roster Card (Single-Row Header in Mobile Portrait & Wide Display)
   const rosterCard = document.createElement("div");
   rosterCard.className = "card";
 
   const rosterHead = document.createElement("h2");
-  rosterHead.textContent = "CREW ROSTER";
+  rosterHead.className = "comms-roster-head";
+  rosterHead.dataset.singleRow = "true";
+
+  const rosterCountSpan = document.createElement("span");
+  rosterCountSpan.className = "comms-roster-count";
+  rosterCountSpan.textContent = "CREW ROSTER (0)";
+
+  const rosterWideSub = document.createElement("span");
+  rosterWideSub.className = "comms-roster-wide-sub";
+  const dashTapSpan = document.createElement("span");
+  dashTapSpan.className = "u-nowrap";
+  dashTapSpan.textContent = " — TAP";
+  const toMuteSpan = document.createElement("span");
+  toMuteSpan.className = "u-nowrap";
+  toMuteSpan.textContent = "TO MUTE";
+  rosterWideSub.append(
+    dashTapSpan,
+    document.createTextNode(" REMOTE CHIP "),
+    toMuteSpan
+  );
+
+  const rosterPortraitSub = document.createElement("span");
+  rosterPortraitSub.className = "comms-roster-portrait-sub";
+  rosterPortraitSub.textContent = "TAP TO MUTE";
+
+  rosterHead.append(rosterCountSpan, rosterWideSub, rosterPortraitSub);
 
   const rosterList = document.createElement("div");
   rosterList.className = "roster-list";
 
   rosterCard.append(rosterHead, rosterList);
 
-  // 4. Ephemeral Shift Chat Card (10-Hour Auto-Clear)
+  // 4. Ephemeral Shift Chat Card — Single-Row "SHIFT CHAT (CLEARS IN 10H)"
   const chatCard = document.createElement("div");
   chatCard.className = "card";
 
   const chatHead = document.createElement("h2");
-  setTwoDisplayHeading(chatHead, "SHIFT CHAT", "(10-HOUR AUTO-CLEAR)", " ");
+  chatHead.className = "comms-chat-head";
+  chatHead.dataset.singleRow = "true";
+  const chatHeadText = document.createElement("span");
+  chatHeadText.className = "comms-chat-head-text";
+  chatHeadText.textContent = "SHIFT CHAT (CLEARS IN 10H)";
+  chatHead.appendChild(chatHeadText);
 
   const messagesEl = document.createElement("div");
   messagesEl.className = "comms-messages";
@@ -160,29 +198,37 @@ export function mountCommsPage(container: HTMLElement): void {
   const composer = document.createElement("div");
   composer.className = "comms-composer";
 
-  const voiceChatBtn = document.createElement("button");
-  voiceChatBtn.type = "button";
-  voiceChatBtn.className = "voice-hold-btn";
-  voiceChatBtn.textContent = "HOLD: VOICE → TEXT";
-
   const interimStripEl = createVoiceInterimStrip();
 
   const inputRow = document.createElement("div");
   inputRow.className = "comms-input-row";
+  inputRow.dataset.singleRow = "true";
 
   const chatInput = document.createElement("input");
   chatInput.type = "text";
   chatInput.maxLength = LIMITS.CHAT_MAX_CHARS;
-  chatInput.placeholder = "TYPE CREW MESSAGE...";
+  chatInput.placeholder = "CHAT MESSAGE...";
   chatInput.autocomplete = "off";
 
   const sendBtn = document.createElement("button");
   sendBtn.type = "button";
-  sendBtn.className = "btn-primary";
+  sendBtn.className = "btn-primary comms-send-btn";
   sendBtn.textContent = "SEND";
 
-  inputRow.append(chatInput, sendBtn);
-  composer.append(voiceChatBtn, interimStripEl, inputRow);
+  const voiceChatBtn = document.createElement("button");
+  voiceChatBtn.type = "button";
+  voiceChatBtn.className = "voice-hold-btn comms-voice-inline-btn";
+  voiceChatBtn.textContent = "HOLD: VOICE → CHAT";
+
+  const micChatBtn = document.createElement("button");
+  micChatBtn.type = "button";
+  micChatBtn.className = "btn-comms-mic";
+  micChatBtn.title = "HOLD: VOICE → CHAT";
+  micChatBtn.setAttribute("aria-label", "HOLD: VOICE → CHAT");
+  micChatBtn.appendChild(createUiIcon("mic"));
+
+  inputRow.append(chatInput, sendBtn, voiceChatBtn, micChatBtn);
+  composer.append(interimStripEl, inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
   container.append(topBar, graceBanner, voiceCard, rosterCard, chatCard);
@@ -234,6 +280,7 @@ export function mountCommsPage(container: HTMLElement): void {
   });
 
   pocketBtn.addEventListener("click", () => {
+    if (!getVoiceSnapshot().joined) return;
     enterPocketLock(getPocketLockContext);
   });
 
@@ -277,18 +324,30 @@ export function mountCommsPage(container: HTMLElement): void {
     }
   });
 
+  const applyDictatedChatText = (finalText: string): void => {
+    const existing = chatInput.value.trim();
+    chatInput.value = existing
+      ? `${existing} ${finalText}`.slice(0, LIMITS.CHAT_MAX_CHARS)
+      : finalText;
+    chatInput.focus();
+  };
+
   bindHoldToDictate({
     button: voiceChatBtn,
-    idleLabel: "HOLD: VOICE → TEXT",
+    idleLabel: "HOLD: VOICE → CHAT",
+    recordingLabel: "LISTENING...",
     context: "chat",
     interimStripEl,
-    onFinalTranscript: (finalText) => {
-      const existing = chatInput.value.trim();
-      chatInput.value = existing
-        ? `${existing} ${finalText}`.slice(0, LIMITS.CHAT_MAX_CHARS)
-        : finalText;
-      chatInput.focus();
-    }
+    onFinalTranscript: applyDictatedChatText
+  });
+
+  bindHoldToDictate({
+    button: micChatBtn,
+    idleLabel: "HOLD: VOICE → CHAT",
+    iconOnly: true,
+    context: "chat",
+    interimStripEl,
+    onFinalTranscript: applyDictatedChatText
   });
 
   const renderComms = (): void => {
@@ -332,6 +391,12 @@ export function mountCommsPage(container: HTMLElement): void {
       connPill.className = "comms-conn-pill off";
       connPill.textContent = "OFFLINE";
     }
+
+    const wsDisconnected = !room.connected;
+    chatInput.disabled = wsDisconnected;
+    sendBtn.disabled = wsDisconnected;
+    voiceChatBtn.disabled = wsDisconnected;
+    micChatBtn.disabled = wsDisconnected;
 
     const voice = getVoiceSnapshot();
     const activeTalkers = room.roster
@@ -392,7 +457,10 @@ export function mountCommsPage(container: HTMLElement): void {
       : "btn-secondary comms-voice-btn";
     hotMicBtn.textContent = voice.hotMic ? "HOT MIC: ON" : "HOT MIC: OFF";
 
+    speakerBtn.disabled = !voice.joined;
     speakerBtn.textContent = voice.speakerMuted ? "SPEAKER: OFF" : "SPEAKER: ON";
+
+    pocketBtn.disabled = !voice.joined;
 
     if (!voice.joined) {
       pttBtn.disabled = true;
@@ -423,12 +491,7 @@ export function mountCommsPage(container: HTMLElement): void {
     }
 
     const myDeviceId = getProfile().deviceId;
-    setTwoDisplayHeading(
-      rosterHead,
-      `CREW ROSTER (${room.roster.length})`,
-      "TAP REMOTE CHIP TO MUTE",
-      " — "
-    );
+    rosterCountSpan.textContent = `CREW ROSTER (${room.roster.length})`;
     rosterList.innerHTML = "";
 
     if (room.roster.length === 0) {
@@ -492,12 +555,7 @@ export function mountCommsPage(container: HTMLElement): void {
       if (room.messages.length === 0) {
         const emptyChat = document.createElement("div");
         emptyChat.className = "empty-note";
-        setTwoDisplayHeading(
-          emptyChat,
-          "NO MESSAGES IN THE LAST 10 HOURS",
-          "START SHIFT CHAT BELOW",
-          " — "
-        );
+        setNonDanglingText(emptyChat, "NO MESSAGES IN THE LAST 10 HOURS");
         messagesEl.appendChild(emptyChat);
       } else {
         for (const msg of room.messages) {

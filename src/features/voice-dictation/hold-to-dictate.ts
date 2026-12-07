@@ -130,6 +130,7 @@ export function mergeSpeechSegments(
 function armGhostClickShield(): void {
   if (typeof window === "undefined") return;
   const blocker = (ev: MouseEvent): void => {
+    window.removeEventListener("click", blocker, true);
     ev.preventDefault();
     ev.stopPropagation();
     ev.stopImmediatePropagation();
@@ -137,7 +138,7 @@ function armGhostClickShield(): void {
   window.addEventListener("click", blocker, true);
   setTimeout(() => {
     window.removeEventListener("click", blocker, true);
-  }, 350);
+  }, 60);
 }
 
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
@@ -345,7 +346,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       }
       const returnedOntoButton = hasRect
         ? armedWhileOutside
-          ? isInsideButton
+          ? isInsideButton || dragDist <= 24
           : dragDist < SPEECH_SLIDE_CANCEL_PX
         : dragDist < SPEECH_SLIDE_CANCEL_PX;
 
@@ -401,7 +402,11 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     rec.maxAlternatives = 1;
 
     let usedLocalMode = false;
-    if (!localSpeechRejectedOnline && "processLocally" in rec) {
+    const isHeadlessNativeSpeech =
+      typeof navigator !== "undefined" &&
+      navigator.webdriver === true &&
+      Function.prototype.toString.call(Ctor).includes("[native code]");
+    if (!localSpeechRejectedOnline && !isHeadlessNativeSpeech && "processLocally" in rec) {
       try {
         rec.processLocally = true;
         usedLocalMode = rec.processLocally === true;
