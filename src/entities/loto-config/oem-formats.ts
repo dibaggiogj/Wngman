@@ -152,6 +152,19 @@ export function getBuiltInDefaultFormatForManufacturer(
   );
 }
 
+export function isCbGridCoordinateToken(tokRaw: string): boolean {
+  const tok = tokRaw.trim().toUpperCase();
+  if (!tok || /^\d+$/.test(tok) || /^\d+VU$/.test(tok)) {
+    return false;
+  }
+  return (
+    /^[A-Z]{1,2}-?\d{1,3}[A-Z]?$/.test(tok) ||
+    /^\d{1,2}-?[A-Z]{1,2}-?\d{1,3}[A-Z]?$/.test(tok) ||
+    /^\d{1,2}-?[A-Z]$/.test(tok) ||
+    /^(?:ECB|SSPC)-?\d{1,3}[A-Z]?$/.test(tok)
+  );
+}
+
 export function splitGridRowAndCol(gridRaw: string): {
   readonly gridRow: string;
   readonly gridCol: string;
@@ -159,12 +172,23 @@ export function splitGridRowAndCol(gridRaw: string): {
 } {
   const clean = gridRaw.trim().toUpperCase();
   if (!clean) return { gridRow: "", gridCol: "", gridLoc: "" };
+  if (/^(?:ECB|SSPC)-?\d{1,3}[A-Z]?$/.test(clean)) {
+    return { gridRow: "", gridCol: "", gridLoc: clean };
+  }
   const alphaNum = /^([A-Z]{1,2})-?(\d{1,3}[A-Z]?)$/.exec(clean);
-  if (alphaNum && !clean.startsWith("ECB")) {
+  if (alphaNum) {
     return {
       gridRow: alphaNum[1]!,
       gridCol: alphaNum[2]!,
       gridLoc: `${alphaNum[1]!}${alphaNum[2]!}`
+    };
+  }
+  const numAlpha = /^(\d{1,2})-?([A-Z])$/.exec(clean);
+  if (numAlpha) {
+    return {
+      gridRow: numAlpha[1]!,
+      gridCol: numAlpha[2]!,
+      gridLoc: `${numAlpha[1]!}${numAlpha[2]!}`
     };
   }
   return { gridRow: "", gridCol: "", gridLoc: clean };
@@ -191,12 +215,19 @@ export function resolveStructuredCbFields(input: {
     } else {
       const spaceTokens = rawLoc.split(/\s+/).filter(Boolean);
       const lastTok = spaceTokens[spaceTokens.length - 1] ?? "";
-      if (
-        spaceTokens.length >= 2 &&
-        (/^[A-Z]{1,2}-?\d{1,3}[A-Z]?$/.test(lastTok) || /^ECB-?\d{1,3}$/.test(lastTok))
-      ) {
+      if (spaceTokens.length >= 2 && isCbGridCoordinateToken(lastTok)) {
         panel = spaceTokens.slice(0, -1).join(" ");
         gridLoc = lastTok;
+      } else if (spaceTokens.length === 1 && rawLoc.includes("/")) {
+        const lastSlash = rawLoc.lastIndexOf("/");
+        const leftPart = rawLoc.slice(0, lastSlash).trim();
+        const rightPart = rawLoc.slice(lastSlash + 1).trim();
+        if (leftPart && isCbGridCoordinateToken(rightPart)) {
+          panel = leftPart;
+          gridLoc = rightPart;
+        } else {
+          panel = rawLoc;
+        }
       } else {
         panel = rawLoc;
       }
