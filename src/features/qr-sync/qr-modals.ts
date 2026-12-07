@@ -22,6 +22,10 @@ import {
   qrCanvasToPngFile,
   type QrPrintMeta
 } from "@features/qr-sync/qr-print";
+import {
+  openExternalZipUrlConfirmModal,
+  parseSafeLibraryZipUrl
+} from "@features/qr-sync/qr-zip-url";
 import { LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { createTorchToggleController } from "@shared/lib/torch";
@@ -444,6 +448,24 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           return;
         }
 
+        if (options.expectedKind !== "crew_unlock") {
+          const zipUrlCheck = parseSafeLibraryZipUrl(trimmedVal);
+          if (zipUrlCheck.kind === "valid_zip_url") {
+            stopAll();
+            handle.close();
+            openExternalZipUrlConfirmModal(zipUrlCheck);
+            return;
+          }
+          if (zipUrlCheck.kind === "rejected_url") {
+            lastRejectedRaw = trimmedVal;
+            lastRejectedAt = Date.now();
+            handlingDecode = false;
+            statusEl.textContent = zipUrlCheck.error;
+            showToast(zipUrlCheck.error, "error");
+            return;
+          }
+        }
+
         const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
           lastRejectedRaw = trimmedVal;
@@ -540,15 +562,16 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             if (stopped || handlingDecode) return;
             if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
               try {
+                let frameDetected = false;
                 if (nativeDetector) {
                   const codes = await nativeDetector.detect(video);
                   const val = codes[0]?.rawValue?.trim();
                   if (val) {
+                    frameDetected = true;
                     await applyRawText(val);
-                    return;
                   }
                 }
-                if (workCtx) {
+                if (!frameDetected && !stopped && workCtx) {
                   const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
                   const sw = Math.max(1, Math.round(video.videoWidth * scale));
                   const sh = Math.max(1, Math.round(video.videoHeight * scale));
@@ -559,7 +582,6 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
                   const jsQrHit = jsQR(frame.data, sw, sh, { inversionAttempts: "attemptBoth" });
                   if (jsQrHit?.data) {
                     await applyRawText(jsQrHit.data);
-                    return;
                   }
                 }
               } catch {
