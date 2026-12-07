@@ -28,6 +28,12 @@ import {
   openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
+import {
+  appendAtomicCommaList,
+  appendNonDanglingText,
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export type LotoConfigTab = "items" | "doors";
 
@@ -60,6 +66,9 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
   openCustomModal({
     title: "LOTO & COWLS / DOORS CONFIG",
+    titlePrimary: "LOTO",
+    titleSecondary: "COWLS / DOORS CONFIG",
+    titleConnector: " & ",
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
@@ -81,12 +90,13 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
       topTabs.append(itemsTabBtn, doorsTabBtn);
 
       const ioRow = document.createElement("div");
-      ioRow.className = "lib-io-bar";
+      ioRow.className = "lib-io-bar loto-cfg-io-bar";
+      ioRow.dataset.singleRow = "true";
 
       const shareQrBtn = document.createElement("button");
       shareQrBtn.type = "button";
       shareQrBtn.className = "btn-secondary btn-xs";
-      shareQrBtn.textContent = "QR / SHARE CONFIG";
+      setNonDanglingText(shareQrBtn, "QR / SHARE CONFIG");
       shareQrBtn.addEventListener("click", () => {
         void shareLotoConfigViaQrOrFile(getLotoConfig());
       });
@@ -116,6 +126,15 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
           const ok = await openConfirmModal({
             message:
               "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
+            renderMessage: (msgEl) => {
+              msgEl.appendChild(document.createTextNode("RESET "));
+              appendAtomicCommaList(msgEl, [
+                "ALL LOTO ITEMS",
+                "DISPLAY FORMAT",
+                "AND CUSTOM DOORS"
+              ]);
+              appendNonDanglingText(msgEl, " TO DEFAULTS?");
+            },
             confirmLabel: "RESET ALL",
             cancelLabel: "CANCEL",
             tone: "danger"
@@ -323,7 +342,12 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const listCard = document.createElement("div");
         listCard.className = "card";
         const listHead = document.createElement("h3");
-        listHead.textContent = "ACTIVE FLEET DOOR & ACCESS PANEL CARDS";
+        setTwoDisplayHeading(
+          listHead,
+          "ACTIVE FLEET DOOR",
+          "ACCESS PANEL CARDS",
+          " & "
+        );
         listCard.appendChild(listHead);
 
         const doorStack = document.createElement("div");
@@ -368,7 +392,12 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const addDoorCard = document.createElement("div");
         addDoorCard.className = "card";
         const addHead = document.createElement("h3");
-        addHead.textContent = "ADD FLEET-SCOPED DOOR / PANEL CARD";
+        setTwoDisplayHeading(
+          addHead,
+          "ADD FLEET-SCOPED",
+          "DOOR / PANEL CARD",
+          " "
+        );
 
         const labelInput = document.createElement("input");
         labelInput.type = "text";
@@ -401,7 +430,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const addDoorBtn = document.createElement("button");
         addDoorBtn.type = "button";
         addDoorBtn.className = "btn-primary";
-        addDoorBtn.textContent = "+ ADD COWL / DOOR CARD";
+        setNonDanglingText(addDoorBtn, "+ ADD COWL / DOOR CARD");
         addDoorBtn.addEventListener("click", () => {
           const lbl = labelInput.value.trim();
           if (!lbl) {

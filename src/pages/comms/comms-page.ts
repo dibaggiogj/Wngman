@@ -30,6 +30,11 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  appendAtomicCommaList,
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export function mountCommsPage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -38,6 +43,7 @@ export function mountCommsPage(container: HTMLElement): void {
   // 1. Headerless Top Control Row (← [TAIL / LOBBY] / LEAVE ROOM + Status Pill)
   const topBar = document.createElement("div");
   topBar.className = "comms-top-bar";
+  topBar.dataset.singleRow = "true";
 
   const backLeaveBtn = document.createElement("button");
   backLeaveBtn.type = "button";
@@ -86,7 +92,12 @@ export function mountCommsPage(container: HTMLElement): void {
 
   const talkerBanner = document.createElement("div");
   talkerBanner.className = "comms-talker-banner";
-  talkerBanner.textContent = "VOICE STANDBY — TAP JOIN VOICE FOR LIVE AUDIO";
+  setTwoDisplayHeading(
+    talkerBanner,
+    "VOICE STANDBY",
+    "TAP JOIN VOICE FOR LIVE AUDIO",
+    " — "
+  );
 
   const voiceBtnRow = document.createElement("div");
   voiceBtnRow.className = "comms-voice-btn-row";
@@ -138,7 +149,7 @@ export function mountCommsPage(container: HTMLElement): void {
   chatCard.className = "card";
 
   const chatHead = document.createElement("h2");
-  chatHead.textContent = "SHIFT CHAT (10-HOUR AUTO-CLEAR)";
+  setTwoDisplayHeading(chatHead, "SHIFT CHAT", "(10-HOUR AUTO-CLEAR)", " ");
 
   const messagesEl = document.createElement("div");
   messagesEl.className = "comms-messages";
@@ -286,7 +297,12 @@ export function mountCommsPage(container: HTMLElement): void {
     const grace = getCrewGraceState();
     if (grace.inGrace) {
       const dayWord = grace.daysRemaining === 1 ? "DAY" : "DAYS";
-      graceCopySpan.textContent = `CREW QR UPDATED — SCAN NEW CODE WITHIN ${grace.daysRemaining} ${dayWord}`;
+      setTwoDisplayHeading(
+        graceCopySpan,
+        "CREW QR UPDATED",
+        `SCAN NEW CODE WITHIN ${grace.daysRemaining} ${dayWord}`,
+        " — "
+      );
       graceBanner.classList.remove("hidden");
     } else {
       graceBanner.classList.add("hidden");
@@ -319,15 +335,37 @@ export function mountCommsPage(container: HTMLElement): void {
     if (voice.joining || voice.reconnecting) {
       talkerBanner.textContent = "CONNECTING ENCRYPTED SFU VOICE...";
     } else if (!voice.joined) {
-      talkerBanner.textContent = "VOICE STANDBY — TAP JOIN VOICE FOR LIVE AUDIO";
+      setTwoDisplayHeading(
+        talkerBanner,
+        "VOICE STANDBY",
+        "TAP JOIN VOICE FOR LIVE AUDIO",
+        " — "
+      );
     } else if (voice.needsGestureMicRecovery || voice.micPausedByOs) {
-      talkerBanner.textContent = "MIC PAUSED BY DEVICE — HOLD PTT TO RESUME";
+      setTwoDisplayHeading(
+        talkerBanner,
+        "MIC PAUSED BY DEVICE",
+        "HOLD PTT TO RESUME",
+        " — "
+      );
     } else if (activeTalkers.length > 0) {
-      talkerBanner.textContent = `TRANSMITTING: ${activeTalkers.join(", ")}`;
+      talkerBanner.textContent = "";
+      talkerBanner.appendChild(document.createTextNode("TRANSMITTING: "));
+      appendAtomicCommaList(talkerBanner, activeTalkers);
     } else if (voice.hotMic) {
-      talkerBanner.textContent = "HOT MIC LIVE — HANDS-FREE TRANSMITTING";
+      setTwoDisplayHeading(
+        talkerBanner,
+        "HOT MIC LIVE",
+        "HANDS-FREE TRANSMITTING",
+        " — "
+      );
     } else {
-      talkerBanner.textContent = "CHANNEL QUIET — HOLD PTT TO TALK";
+      setTwoDisplayHeading(
+        talkerBanner,
+        "CHANNEL QUIET",
+        "HOLD PTT TO TALK",
+        " — "
+      );
     }
 
     joinVoiceBtn.disabled = voice.joining || !room.connected;
@@ -353,21 +391,38 @@ export function mountCommsPage(container: HTMLElement): void {
     if (!voice.joined) {
       pttBtn.disabled = true;
       pttBtn.classList.remove("talking");
-      pttBtn.textContent = "JOIN VOICE ABOVE TO ENABLE PUSH-TO-TALK";
+      setNonDanglingText(pttBtn, "JOIN VOICE ABOVE TO ENABLE PUSH-TO-TALK");
     } else if (voice.hotMic) {
       pttBtn.disabled = true;
       pttBtn.classList.add("talking");
-      pttBtn.textContent = "HOT MIC TRANSMITTING — HANDS-FREE";
+      setTwoDisplayHeading(
+        pttBtn,
+        "HOT MIC TRANSMITTING",
+        "HANDS-FREE",
+        " — "
+      );
     } else {
       pttBtn.disabled = false;
       pttBtn.classList.toggle("talking", voice.talking);
-      pttBtn.textContent = voice.talking
-        ? "TRANSMITTING — RELEASE TO LISTEN"
-        : "HOLD TO TALK (PTT)";
+      if (voice.talking) {
+        setTwoDisplayHeading(
+          pttBtn,
+          "TRANSMITTING",
+          "RELEASE TO LISTEN",
+          " — "
+        );
+      } else {
+        setTwoDisplayHeading(pttBtn, "HOLD TO TALK", "(PTT)", " ");
+      }
     }
 
     const myDeviceId = getProfile().deviceId;
-    rosterHead.textContent = `CREW ROSTER (${room.roster.length}) — TAP REMOTE CHIP TO MUTE`;
+    setTwoDisplayHeading(
+      rosterHead,
+      `CREW ROSTER (${room.roster.length})`,
+      "TAP REMOTE CHIP TO MUTE",
+      " — "
+    );
     rosterList.innerHTML = "";
 
     if (room.roster.length === 0) {
@@ -431,8 +486,12 @@ export function mountCommsPage(container: HTMLElement): void {
       if (room.messages.length === 0) {
         const emptyChat = document.createElement("div");
         emptyChat.className = "empty-note";
-        emptyChat.textContent =
-          "NO MESSAGES IN THE LAST 10 HOURS — START SHIFT CHAT BELOW";
+        setTwoDisplayHeading(
+          emptyChat,
+          "NO MESSAGES IN THE LAST 10 HOURS",
+          "START SHIFT CHAT BELOW",
+          " — "
+        );
         messagesEl.appendChild(emptyChat);
       } else {
         for (const msg of room.messages) {

@@ -22,5 +22,8 @@ Apply these rules whenever editing stylesheets, SPA pages, or camera/QR/voice fe
 5. **Safari Browser Tab vs. Home-Screen PWA Parity:**
    - Maintain 100% feature parity in both standard Safari tabs (corporate MDM fallback) and standalone Home-Screen PWA mode, including SPA-only navigation, root Back-button sentinel protection, and isolated-storage container guidance.
    - Never use `<iframe>` for PDFs on iPadOS (always render locally via `<canvas>`).
-6. **Multi-Viewport Playwright E2E Mandate:**
-   - Any UI, stylesheet, layout, or routing change MUST add or update Playwright assertions verifying **mobile portrait**, **mobile landscape**, and **iPad** viewports.
+6. **Two-Display Typography & Mobile-Portrait Wrapping Guardrails:**
+   - **Wide Display (`> 480px` — iPad portrait/landscape, phone landscape, PC):** Honors `--ui-scale` (`80%`–`120%`) and full inline headings, labels, and `STORED ON THIS DEVICE` card badges.
+   - **Mobile Portrait Display (`<= 480px` — iPhone/Android portrait):** Locks root font-size to `13.5px` (`100%`), hides `UI SCALE`, keeps `[data-single-row]` action strips on one horizontal band (`>= 44×44 px` targets, zero overflow at `390×844` and `360×800`), uses two-part semantic headings (hiding `&`, `,`, `—`, or `:` connectors when stacking), and wraps dynamic comma-joined modal items in atomic non-breaking spans so no non-final line ever ends with a dangling connector or split identifier.
+7. **Multi-Viewport Playwright E2E Mandate:**
+   - Any UI, stylesheet, layout, or routing change MUST add or update Playwright assertions verifying **mobile portrait** (`390×844` and `360×800`), **mobile landscape** (`844×390`), and **iPad** (`834×1194`) viewports.

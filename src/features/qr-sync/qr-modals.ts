@@ -26,6 +26,7 @@ import { LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { createTorchToggleController } from "@shared/lib/torch";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export {
   canCopyQrImageToClipboard,
@@ -111,6 +112,9 @@ export async function shareJsonFallbackFile(
 
 export function openQrShareCodeModal(options: {
   readonly title: string;
+  readonly titlePrimary?: string;
+  readonly titleSecondary?: string;
+  readonly titleConnector?: string;
   readonly qrText: string;
   readonly subtitle?: string;
   readonly allowSavePng?: boolean;
@@ -121,6 +125,13 @@ export function openQrShareCodeModal(options: {
 
   openCustomModal({
     title: options.title,
+    ...(options.titlePrimary && options.titleSecondary
+      ? {
+          titlePrimary: options.titlePrimary,
+          titleSecondary: options.titleSecondary,
+          ...(options.titleConnector ? { titleConnector: options.titleConnector } : {})
+        }
+      : {}),
     size: "sm",
     closeOnBackdrop: true,
     onClose: () => {
@@ -252,6 +263,9 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
       title: "SHARE LOTO & DOOR CONFIG",
+      titlePrimary: "SHARE LOTO",
+      titleSecondary: "DOOR CONFIG",
+      titleConnector: " & ",
       qrText: qrPayload,
       subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS, DISPLAY FORMAT & COWL/DOOR CARDS"
     });
@@ -381,7 +395,8 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
       statusEl.textContent = "STARTING REAR CAMERA...";
 
       const actions = document.createElement("div");
-      actions.className = "modal-actions";
+      actions.className = "modal-actions qr-scanner-actions";
+      actions.dataset.singleRow = "true";
 
       const photoScanBtn = document.createElement("button");
       photoScanBtn.type = "button";
@@ -560,8 +575,10 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           void tick();
         } catch {
           recordDiagnosticError("QR", "CAMERA_PERMISSION_DENIED");
-          statusEl.textContent =
-            "CAMERA ACCESS BLOCKED — TAP SCAN FROM PHOTO OR CHECK PERMISSIONS ON PROFILE";
+          setNonDanglingText(
+            statusEl,
+            "CAMERA ACCESS BLOCKED — TAP SCAN FROM PHOTO OR CHECK PERMISSIONS ON PROFILE"
+          );
         }
       })();
     }

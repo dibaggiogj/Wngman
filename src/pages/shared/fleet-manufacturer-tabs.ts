@@ -7,6 +7,7 @@ import {
   normalizeFleetCode,
   type FleetCategory
 } from "@shared/config/fleets";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export type LibrarySortMode = "ata" | "az";
 
@@ -149,8 +150,10 @@ export function renderMultiFleetManufacturerSelector(
     headBtn.type = "button";
     headBtn.className = "oem-acc-head";
     const leftSpan = document.createElement("span");
-    leftSpan.textContent =
-      activeCount > 0 ? `${grp.label} (${activeCount})` : grp.label;
+    setNonDanglingText(
+      leftSpan,
+      activeCount > 0 ? `${grp.label} (${activeCount})` : grp.label
+    );
     if (activeCount > 0) leftSpan.style.color = "var(--accent)";
 
     const rightSpan = document.createElement("span");
@@ -251,9 +254,10 @@ export function renderLibraryDocFleetFilterTabs(
     headBtn.type = "button";
     headBtn.className = "oem-acc-head";
     const leftSpan = document.createElement("span");
-    leftSpan.textContent = activeInGroup
-      ? `${grp.label} (${activeInGroup})`
-      : grp.label;
+    setNonDanglingText(
+      leftSpan,
+      activeInGroup ? `${grp.label} (${activeInGroup})` : grp.label
+    );
     if (activeInGroup) leftSpan.style.color = "var(--accent)";
 
     const rightSpan = document.createElement("span");

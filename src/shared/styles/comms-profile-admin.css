@@ -536,3 +536,26 @@
     padding: 10px 10px;
   }
 }
+
+@media (max-width: 480px) {
+  .comms-top-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .btn-comms-leave-back {
+    flex: 0 1 auto;
+    min-width: 44px;
+    max-width: calc(100% - 92px);
+  }
+  .btn-noise-filter:has(> .td-head-s) {
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .comms-ptt-btn {
+    font-size: 0.9rem;
+    padding: 12px 10px;
+  }
+}

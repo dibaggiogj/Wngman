@@ -290,4 +290,10 @@ html[data-theme="light"] .ac-plane-divider-img { filter: brightness(0) saturate(
     height: 40px;
     max-width: 100%;
   }
+
+  .wn-latest-banner:has(> .td-head-s) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
 }

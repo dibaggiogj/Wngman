@@ -7,6 +7,10 @@ import { buildDiagnosticsReport } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { apiFetchJson } from "@shared/lib/http";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 type FeedbackTabKind = "FEEDBACK" | "BUG" | "FEATURE";
 type BugSeverity = "LOW" | "MEDIUM" | "HIGH";
@@ -34,7 +38,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   header.className = "page-header";
 
   const titleEl = document.createElement("h1");
-  titleEl.textContent = "FEEDBACK & SUPPORT";
+  setTwoDisplayHeading(titleEl, "FEEDBACK", "SUPPORT", " & ");
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -49,8 +53,12 @@ export function mountFeedbackPage(container: HTMLElement): void {
   // Calm Offline Notice
   const offlineBanner = document.createElement("div");
   offlineBanner.className = "wx-offline-badge hidden";
-  offlineBanner.textContent =
-    "DEVICE OFFLINE — RECONNECT TO WI-FI OR CELLULAR BEFORE TAPPING SUBMIT";
+  setTwoDisplayHeading(
+    offlineBanner,
+    "DEVICE OFFLINE",
+    "RECONNECT TO WI-FI OR CELLULAR BEFORE TAPPING SUBMIT",
+    " — "
+  );
 
   // 3-Tab Selector Bar
   const tabsBar = document.createElement("div");
@@ -137,7 +145,12 @@ export function mountFeedbackPage(container: HTMLElement): void {
     if (activeTab === "FEEDBACK") {
       subjectGroup.classList.add("hidden");
       diagBtn.classList.add("hidden");
-      msgLbl.textContent = "COMMENTS / SUGGESTIONS (OPTIONAL IF RATING STARS)";
+      setTwoDisplayHeading(
+        msgLbl,
+        "COMMENTS / SUGGESTIONS",
+        "(OPTIONAL IF RATING STARS)",
+        " "
+      );
       msgTextarea.placeholder =
         "SHARE HOW MX WNGMAN PERFORMS ON THE LINE OR IN THE HANGAR...";
 
@@ -147,10 +160,11 @@ export function mountFeedbackPage(container: HTMLElement): void {
 
         const lbl = document.createElement("span");
         lbl.className = "star-row-label";
-        lbl.textContent = cat.label;
+        setNonDanglingText(lbl, cat.label);
 
         const starsWrap = document.createElement("div");
         starsWrap.className = "star-buttons";
+        starsWrap.dataset.singleRow = "true";
         const currentScore = ratings[cat.id] ?? 0;
 
         for (let star = 1; star <= 5; star++) {

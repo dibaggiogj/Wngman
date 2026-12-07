@@ -116,9 +116,11 @@
    - Add randomized jitter (`0–5s`) to any automatic reconnect/refresh triggers to prevent shift-change thundering herds.
 3. **On-Device Storage Architecture (IndexedDB + OPFS):**
    - Store structured state in **IndexedDB** and binary media/documents in **Origin Private File System (OPFS)** via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
-   - Compress captured photos/audio on-device, monitor `navigator.storage.estimate()`, catch `QuotaExceededError` gracefully, delete linked OPFS files immediately when parent items are deleted (zero orphan files), badge local media as **STORED ON THIS DEVICE**, and provide one-tap native **Export / Share**.
-4. **1:1 Issued iPad & MDM Resilience:**
-   - Primary target: 1:1 company-issued iPads (landscape & portrait, minimum 44×44 px touch targets), scaling cleanly to smartphones and Windows PCs.
+   - Compress captured photos/audio on-device, monitor `navigator.storage.estimate()`, catch `QuotaExceededError` gracefully, delete linked OPFS files immediately when parent items are deleted (zero orphan files), badge local media as **STORED ON THIS DEVICE** (on Wide Display `> 480px`, inside `PHOTO VIEWER` / `DOCUMENT VIEWER` modals, and in **Privacy & How It Works**—omitting redundant card-level badge text on compact Mobile Portrait `<= 480px` surfaces), and provide one-tap native **Export / Share**.
+4. **1:1 Issued iPad, Two-Display Typography & MDM Resilience:**
+   - Primary target: 1:1 company-issued iPads (landscape & portrait, minimum 44×44 px touch targets), scaling cleanly across two intentional display modes:
+     - **Wide Display (`> 480px` — iPad portrait/landscape, phone landscape, PC/desktop):** Honors user-selected `--ui-scale` (`80%`–`120%`, `13.5px` = `100%`) and full inline headings/toolbars.
+     - **Mobile Portrait Display (`<= 480px` — iPhone/Android portrait):** Locks root typography to `100%` (`13.5px`), hides `UI SCALE`, uses compact two-part semantic headings (hiding `&` / `,` / `—` connectors when stacking) and atomic item spans so no visual line ever ends with a dangling connector, delimiter, or split identifier.
    - Maintain 100% feature parity inside a standard Safari browser tab (in case corporate MDM disables Home Screen installation) as well as installed standalone PWA mode.
    - Request `navigator.storage.persist()`, warn users against splitting data between isolated Safari-tab and Home-Screen storage containers, and keep **Clear Local Storage** confirmation-protected inside Settings (no shift-end wipe prompts).
 5. **Polite Camera & Microphone Lifecycle:**

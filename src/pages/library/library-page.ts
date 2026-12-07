@@ -22,6 +22,10 @@ import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export type LibraryTab = "docs" | "tasks";
 
@@ -228,8 +232,12 @@ export function mountLibraryPage(container: HTMLElement): void {
         if (filtered.length === 0) {
           const empty = document.createElement("div");
           empty.className = "empty-note";
-          empty.textContent =
-            "NO LOCAL DOCUMENTS IN THIS VIEW — TAP + ADD DOCUMENT OR IMPORT LIBRARY";
+          setTwoDisplayHeading(
+            empty,
+            "NO LOCAL DOCUMENTS IN THIS VIEW",
+            "TAP + ADD DOCUMENT OR IMPORT LIBRARY",
+            " — "
+          );
           docsListHost.appendChild(empty);
           return;
         }
@@ -247,7 +255,7 @@ export function mountLibraryPage(container: HTMLElement): void {
           toggle.type = "button";
           toggle.className = "doc-folder-toggle";
           const s1 = document.createElement("span");
-          s1.textContent = `${isOpen ? "▾" : "▸"} ${ata}`;
+          setNonDanglingText(s1, `${isOpen ? "▾" : "▸"} ${ata}`);
           const s2 = document.createElement("span");
           s2.className = "pill";
           s2.textContent = String(bucket.length);
@@ -277,7 +285,7 @@ export function mountLibraryPage(container: HTMLElement): void {
     const tbCard = document.createElement("div");
     tbCard.className = "card";
     const tbTop = document.createElement("div");
-    tbTop.className = "docs-search-row";
+    tbTop.className = "docs-search-row lib-tasks-toolbar-row";
 
     const newBtn = document.createElement("button");
     newBtn.type = "button";
@@ -292,7 +300,7 @@ export function mountLibraryPage(container: HTMLElement): void {
 
     const cfgBtn = document.createElement("button");
     cfgBtn.type = "button";
-    cfgBtn.className = "btn-secondary";
+    cfgBtn.className = "btn-secondary lib-tasks-cfg-btn";
     cfgBtn.textContent = "⚙ LOTO CONFIG";
     cfgBtn.addEventListener("click", () => {
       void import("@pages/aircraft/loto-config-modal").then(
@@ -333,8 +341,12 @@ export function mountLibraryPage(container: HTMLElement): void {
       if (filtered.length === 0) {
         const empty = document.createElement("div");
         empty.className = "empty-note";
-        empty.textContent =
-          "NO PERSONAL TASKS YET — TAP + NEW TASK OR SCAN QR";
+        setTwoDisplayHeading(
+          empty,
+          "NO PERSONAL TASKS YET",
+          "TAP + NEW TASK OR SCAN QR",
+          " — "
+        );
         tasksListHost.appendChild(empty);
         return;
       }

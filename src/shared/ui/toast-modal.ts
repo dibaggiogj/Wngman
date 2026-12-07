@@ -1,3 +1,9 @@
+import {
+  appendAtomicCommaList,
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
+
 export type ToastTone = "info" | "success" | "error";
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "fullscreen";
 export type ConfirmTone = "primary" | "danger" | "success";
@@ -13,6 +19,9 @@ export interface ModalHandle {
 export interface CustomModalOptions {
   readonly id?: string;
   readonly title?: string;
+  readonly titlePrimary?: string;
+  readonly titleSecondary?: string;
+  readonly titleConnector?: string;
   readonly ariaLabel?: string;
   readonly size?: ModalSize;
   readonly hideHeader?: boolean;
@@ -25,7 +34,9 @@ export interface CustomModalOptions {
 export interface ConfirmModalOptions {
   readonly title?: string;
   readonly message: string;
+  readonly renderMessage?: (msgEl: HTMLElement) => void;
   readonly flashingWarningText?: string;
+  readonly flashingWarningItems?: readonly string[];
   readonly confirmLabel?: string;
   readonly cancelLabel?: string;
   readonly tone?: ConfirmTone;
@@ -165,7 +176,16 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
 
     const titleEl = document.createElement("h2");
     titleEl.className = "modal-title";
-    titleEl.textContent = options.title;
+    if (options.titlePrimary && options.titleSecondary) {
+      setTwoDisplayHeading(
+        titleEl,
+        options.titlePrimary,
+        options.titleSecondary,
+        options.titleConnector ?? " "
+      );
+    } else {
+      setNonDanglingText(titleEl, options.title);
+    }
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
@@ -214,7 +234,15 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
       closeOnBackdrop: options.closeOnBackdrop ?? true,
       onClose: () => finish(false),
       render: (bodyEl, handle) => {
-        if (options.flashingWarningText) {
+        const atomicWarnItems = options.flashingWarningItems
+          ? Array.from(
+              new Set(
+                options.flashingWarningItems.map((s) => s.trim()).filter(Boolean)
+              )
+            )
+          : [];
+
+        if (atomicWarnItems.length > 0 || options.flashingWarningText) {
           const warnBanner = document.createElement("div");
           warnBanner.className = "closeout-cowl-warning";
 
@@ -224,7 +252,23 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
 
           const warnCopy = document.createElement("span");
           warnCopy.className = "closeout-cowl-warning-text";
-          warnCopy.textContent = options.flashingWarningText;
+          if (atomicWarnItems.length > 0) {
+            appendAtomicCommaList(warnCopy, atomicWarnItems);
+            warnCopy.appendChild(document.createTextNode(" "));
+            const verbSpan = document.createElement("span");
+            verbSpan.className = "atomic-modal-item";
+            verbSpan.textContent =
+              atomicWarnItems.length === 1 ? "WAS OPENED" : "WERE OPENED";
+            const sepSpan = document.createElement("span");
+            sepSpan.className = "td-head-sep";
+            sepSpan.textContent = " — ";
+            const secSpan = document.createElement("span");
+            secSpan.className = "td-head-s";
+            secSpan.textContent = "CONFIRM ALL LATCHES SECURE";
+            warnCopy.append(verbSpan, sepSpan, secSpan);
+          } else if (options.flashingWarningText) {
+            setNonDanglingText(warnCopy, options.flashingWarningText);
+          }
 
           const rightTri = document.createElement("span");
           rightTri.className = "flash-warn-tri";
@@ -236,7 +280,11 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
 
         const msgEl = document.createElement("div");
         msgEl.className = "modal-message";
-        msgEl.textContent = options.message;
+        if (options.renderMessage) {
+          options.renderMessage(msgEl);
+        } else {
+          setNonDanglingText(msgEl, options.message);
+        }
 
         const actionsEl = document.createElement("div");
         actionsEl.className = "modal-actions";

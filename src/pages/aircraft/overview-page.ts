@@ -33,6 +33,44 @@ import {
   openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
+
+function setOverviewButtonLabel(btn: HTMLButtonElement, label: string): void {
+  const dashIdx = label.indexOf(" — ");
+  if (dashIdx !== -1) {
+    setTwoDisplayHeading(
+      btn,
+      label.slice(0, dashIdx),
+      label.slice(dashIdx + 3),
+      " — "
+    );
+    return;
+  }
+  const ampIdx = label.indexOf(" & ");
+  if (ampIdx !== -1) {
+    setTwoDisplayHeading(
+      btn,
+      label.slice(0, ampIdx),
+      label.slice(ampIdx + 3),
+      " & "
+    );
+    return;
+  }
+  const colonIdx = label.indexOf(": ");
+  if (colonIdx !== -1) {
+    setTwoDisplayHeading(
+      btn,
+      label.slice(0, colonIdx),
+      label.slice(colonIdx + 2),
+      ": "
+    );
+    return;
+  }
+  setNonDanglingText(btn, label);
+}
 
 function openAircraftFleetPickerModal(
   aircraftId: string,
@@ -92,7 +130,7 @@ function openAircraftFleetPickerModal(
         headBtn.type = "button";
         headBtn.className = "oem-acc-head";
         const labelSpan = document.createElement("span");
-        labelSpan.textContent = group.label;
+        setNonDanglingText(labelSpan, group.label);
         const chevSpan = document.createElement("span");
         chevSpan.textContent = "▾";
         headBtn.append(labelSpan, chevSpan);
@@ -351,7 +389,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     refreshBtn.disabled = ac.lookingUp;
 
     const cowlVis = getCowlsButtonVisual(ac);
-    cowlsBtn.textContent = cowlVis.label;
+    setOverviewButtonLabel(cowlsBtn, cowlVis.label);
     cowlsBtn.className =
       cowlVis.state === "open"
         ? "ac-action-btn status-open"
@@ -360,7 +398,7 @@ export function mountOverviewPage(container: HTMLElement): void {
           : "ac-action-btn";
 
     const lotoVis = getLotoButtonVisual(ac);
-    lotoBtn.textContent = lotoVis.label;
+    setOverviewButtonLabel(lotoBtn, lotoVis.label);
     lotoBtn.className =
       lotoVis.state === "open"
         ? "ac-action-btn status-open"
@@ -372,11 +410,11 @@ export function mountOverviewPage(container: HTMLElement): void {
 
     const commsVis = getAircraftCommsVisualState(ac);
     commsBtn.className = `ac-action-btn btn-comms-ac ${commsVis.tone}`;
-    commsBtn.textContent = commsVis.label;
+    setOverviewButtonLabel(commsBtn, commsVis.label);
 
     const safety = computeAircraftSafetyCounts(ac);
     closeoutBtn.classList.toggle("blocked", safety.hasOpenSafetyItem);
-    closeoutBtn.textContent = buildCloseoutBlockedLabel(ac);
+    setOverviewButtonLabel(closeoutBtn, buildCloseoutBlockedLabel(ac));
 
     renderedAircraftId = ac.id;
     notepadWidget.refresh();
@@ -461,6 +499,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     void (async () => {
       const ok = await openConfirmModal({
         flashingWarningText: cowlWarn || undefined,
+        flashingWarningItems: ac.openedHistory,
         message: `ARCHIVE ${ac.tail} TO 30-DAY LOCAL WORK HISTORY AND CLOSE THIS TAB?${photoNote}`,
         confirmLabel: "CLOSE OUT",
         cancelLabel: "CANCEL",

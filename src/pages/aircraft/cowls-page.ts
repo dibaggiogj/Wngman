@@ -12,6 +12,7 @@ import {
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function createCowlDoorCardNode(
   aircraftId: string,
@@ -35,22 +36,22 @@ function createCowlDoorCardNode(
   if (view.card.groupLabel) {
     const sub = document.createElement("span");
     sub.className = "cowl-card-sub";
-    sub.textContent = view.card.groupLabel;
+    setNonDanglingText(sub, view.card.groupLabel);
     cardBtn.appendChild(sub);
   }
 
   const title = document.createElement("span");
   title.className = "cowl-card-title";
-  title.textContent = view.card.title;
+  setNonDanglingText(title, view.card.title);
 
   const stateSpan = document.createElement("span");
   stateSpan.className = "cowl-card-state";
   if (view.lockedByCore) {
-    stateSpan.textContent = "LOCKED BY FAN / CORE COWLS";
+    setNonDanglingText(stateSpan, "LOCKED BY FAN / CORE COWLS");
   } else if (view.state === "open") {
-    stateSpan.textContent = "OPEN / UNLATCHED";
+    setNonDanglingText(stateSpan, "OPEN / UNLATCHED");
   } else if (view.state === "latched") {
-    stateSpan.textContent = "CLOSED & LATCHED ✓";
+    setNonDanglingText(stateSpan, "CLOSED & LATCHED ✓");
   } else {
     stateSpan.textContent = "CLOSED";
   }
@@ -93,6 +94,7 @@ export function mountCowlsPage(container: HTMLElement): void {
 
   const topBar = document.createElement("div");
   topBar.className = "subpage-top-bar";
+  topBar.dataset.singleRow = "true";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -129,7 +131,7 @@ export function mountCowlsPage(container: HTMLElement): void {
   const verifyAllBtn = document.createElement("button");
   verifyAllBtn.type = "button";
   verifyAllBtn.className = "btn-success btn-full";
-  verifyAllBtn.textContent = "VERIFY ALL COWLS / DOORS LATCHED";
+  setNonDanglingText(verifyAllBtn, "VERIFY ALL COWLS / DOORS LATCHED");
 
   container.append(topBar, sectionsHost, verifyAllBtn);
 
@@ -167,7 +169,7 @@ export function mountCowlsPage(container: HTMLElement): void {
     if (doorCards.length > 0) {
       const doorLbl = document.createElement("div");
       doorLbl.className = "cowl-section-label";
-      doorLbl.textContent = "DOORS & ACCESS PANELS";
+      setNonDanglingText(doorLbl, "DOORS & ACCESS PANELS");
       const doorGrid = document.createElement("div");
       doorGrid.className = "cowl-grid";
       for (const view of doorCards) {

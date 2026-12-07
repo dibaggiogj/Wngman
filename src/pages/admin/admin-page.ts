@@ -15,6 +15,10 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatDateTime24 } from "@shared/lib/format";
 import { apiFetchJson } from "@shared/lib/http";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 type AdminTabId = "feedback" | "flight" | "costs" | "crew";
 
@@ -105,7 +109,7 @@ export function mountAdminPage(container: HTMLElement): void {
   flightTabBtn.type = "button";
   flightTabBtn.id = "admin-tab-flight";
   flightTabBtn.className = "admin-tab-btn";
-  flightTabBtn.textContent = "FLIGHT API & QUOTA";
+  setTwoDisplayHeading(flightTabBtn, "FLIGHT API", "QUOTA", " & ");
 
   const costsTabBtn = document.createElement("button");
   costsTabBtn.type = "button";
@@ -121,7 +125,7 @@ export function mountAdminPage(container: HTMLElement): void {
   crewTabBtn.type = "button";
   crewTabBtn.id = "admin-tab-crew";
   crewTabBtn.className = "admin-tab-btn";
-  crewTabBtn.textContent = "CREW QR & SECURITY";
+  setTwoDisplayHeading(crewTabBtn, "CREW QR", "SECURITY", " & ");
 
   tabBar.append(fbTabBtn, flightTabBtn, costsTabBtn, crewTabBtn);
 
@@ -178,7 +182,7 @@ export function mountAdminPage(container: HTMLElement): void {
         box.className = "admin-stat-box";
         const l = document.createElement("div");
         l.className = "admin-stat-label";
-        l.textContent = cat.label;
+        setNonDanglingText(l, cat.label);
         const v = document.createElement("div");
         v.className = "admin-stat-val";
         v.textContent = avg > 0 ? `${avg.toFixed(1)} ★` : "--";
@@ -356,9 +360,16 @@ export function mountAdminPage(container: HTMLElement): void {
     const unlocked = isAdminSessionUnlocked();
     lockBtn.classList.toggle("hidden", !unlocked);
     tabBar.classList.toggle("hidden", !unlocked);
-    emailSub.textContent = unlocked
-      ? `AUTHENTICATED OWNER: ${getAdminSessionEmail().toUpperCase()}`
-      : "LOCKED — 3-FACTOR VERIFICATION REQUIRED";
+    if (unlocked) {
+      emailSub.textContent = `AUTHENTICATED OWNER: ${getAdminSessionEmail().toUpperCase()}`;
+    } else {
+      setTwoDisplayHeading(
+        emailSub,
+        "LOCKED",
+        "3-FACTOR VERIFICATION REQUIRED",
+        " — "
+      );
+    }
 
     if (!unlocked) {
       bodyHost.innerHTML = "";

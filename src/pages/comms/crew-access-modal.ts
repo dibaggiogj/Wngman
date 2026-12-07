@@ -5,6 +5,7 @@ import {
 } from "@features/crew-comms/comms-client";
 import { openQrScannerModal } from "@features/qr-sync/qr-modals";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
   openCustomModal({
@@ -105,7 +106,12 @@ export function buildCrewGraceBanner(params: {
 
   const copy = document.createElement("span");
   const dayWord = grace.daysRemaining === 1 ? "DAY" : "DAYS";
-  copy.textContent = `CREW QR UPDATED — SCAN NEW CODE WITHIN ${grace.daysRemaining} ${dayWord}`;
+  setTwoDisplayHeading(
+    copy,
+    "CREW QR UPDATED",
+    `SCAN NEW CODE WITHIN ${grace.daysRemaining} ${dayWord}`,
+    " — "
+  );
   banner.appendChild(copy);
 
   if (params.includeScanButton) {

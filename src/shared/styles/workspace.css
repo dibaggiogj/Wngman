@@ -254,4 +254,9 @@
   .notepad-header-bar { flex-wrap: nowrap; }
   .btn-notepad-mic { display: inline-flex; }
   .notepad-card > .voice-hold-btn { display: none !important; }
+  .ac-action-btn { font-size: 0.78rem; letter-spacing: 0.03em; padding: 8px 6px; }
+  .ac-action-btn:has(> .td-head-s) { flex-direction: column; gap: 2px; }
+  .ac-tasks-btn { font-size: 0.78rem; padding: 8px 5px; }
+  .ac-action-btn.btn-undo-ac { font-size: 0.68rem; padding: 8px 3px; }
+  .btn-closeout { font-size: 0.84rem; padding: 10px 10px; }
 }

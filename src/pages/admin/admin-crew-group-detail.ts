@@ -10,6 +10,7 @@ import {
 } from "@pages/admin/admin-send-template";
 import { apiFetchJson } from "@shared/lib/http";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 interface AdminGroupMutationResponse {
   readonly ok: boolean;
@@ -85,7 +86,7 @@ export function renderAdminGroupDetailView(params: {
   statsCol.style.flex = "1 1 240px";
 
   const groupTitle = document.createElement("h2");
-  groupTitle.textContent = `${group.label} (${group.status})`;
+  setTwoDisplayHeading(groupTitle, group.label, `(${group.status})`, " ");
 
   const metaGrid = document.createElement("div");
   metaGrid.className = "admin-stat-grid";
@@ -143,7 +144,12 @@ export function renderAdminGroupDetailView(params: {
     const graceBar = document.createElement("div");
     graceBar.className = "crew-grace-banner";
     const gCopy = document.createElement("span");
-    gCopy.textContent = `REV ${group.graceVersion} GRACE ACTIVE — EXPIRES IN ${formatGraceRemaining(group.graceExpiresAt!, now)}`;
+    setTwoDisplayHeading(
+      gCopy,
+      `REV ${group.graceVersion} GRACE ACTIVE`,
+      `EXPIRES IN ${formatGraceRemaining(group.graceExpiresAt!, now)}`,
+      " — "
+    );
     const endGraceBtn = document.createElement("button");
     endGraceBtn.type = "button";
     endGraceBtn.className = "btn-danger-sm";
@@ -176,7 +182,7 @@ export function renderAdminGroupDetailView(params: {
   const formCard = document.createElement("div");
   formCard.className = "admin-card";
   const formHead = document.createElement("h2");
-  formHead.textContent = "GROUP SETTINGS & ACCESS POLICY";
+  setTwoDisplayHeading(formHead, "GROUP SETTINGS", "ACCESS POLICY", " & ");
 
   const formGrid = document.createElement("div");
   formGrid.className = "admin-form-grid";
@@ -423,7 +429,7 @@ export function renderAdminGroupDetailView(params: {
   const actionsCard = document.createElement("div");
   actionsCard.className = "admin-card";
   const actHead = document.createElement("h2");
-  actHead.textContent = "ROTATION & CONTACT DISTRIBUTION";
+  setTwoDisplayHeading(actHead, "ROTATION", "CONTACT DISTRIBUTION", " & ");
 
   const actRow = document.createElement("div");
   actRow.className = "admin-btn-row";

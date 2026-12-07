@@ -20,6 +20,10 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
 import { createUiIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 function groupByAtaOrdered<T extends { readonly ataChapter: string }>(
   items: readonly T[]
@@ -84,6 +88,7 @@ export function mountTasksPage(container: HTMLElement): void {
 
   const topBar = document.createElement("div");
   topBar.className = "subpage-top-bar";
+  topBar.dataset.singleRow = "true";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -146,9 +151,16 @@ export function mountTasksPage(container: HTMLElement): void {
     if (tasks.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-note";
-      empty.textContent = searchQuery
-        ? "NO MATCHING PERSONAL TASKS FOUND"
-        : "NO PERSONAL TASKS FOR THIS FLEET YET — BUILD OR SCAN ONE IN LIBRARY";
+      if (searchQuery) {
+        empty.textContent = "NO MATCHING PERSONAL TASKS FOUND";
+      } else {
+        setTwoDisplayHeading(
+          empty,
+          "NO PERSONAL TASKS FOR THIS FLEET YET",
+          "BUILD OR SCAN ONE IN LIBRARY",
+          " — "
+        );
+      }
       listHost.appendChild(empty);
       return;
     }
@@ -169,7 +181,7 @@ export function mountTasksPage(container: HTMLElement): void {
       toggleBtn.type = "button";
       toggleBtn.className = "doc-folder-toggle";
       const nameSpan = document.createElement("span");
-      nameSpan.textContent = `${isOpen ? "▾" : "▸"} ${ata}`;
+      setNonDanglingText(nameSpan, `${isOpen ? "▾" : "▸"} ${ata}`);
       const countSpan = document.createElement("span");
       countSpan.className = "pill";
       countSpan.textContent = String(bucket.length);
@@ -277,6 +289,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
 
   const topBar = document.createElement("div");
   topBar.className = "subpage-top-bar";
+  topBar.dataset.singleRow = "true";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -349,7 +362,12 @@ export function mountQuickRefPage(container: HTMLElement): void {
     if (docs.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-note";
-      empty.textContent = `NO LOCAL DOCUMENTS TAGGED TO ${ac.fleet} ON THIS DEVICE — ADD DOCS IN LIBRARY`;
+      setTwoDisplayHeading(
+        empty,
+        `NO LOCAL DOCUMENTS TAGGED TO ${ac.fleet} ON THIS DEVICE`,
+        "ADD DOCS IN LIBRARY",
+        " — "
+      );
       listHost.appendChild(empty);
       return;
     }
@@ -370,7 +388,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
       toggleBtn.type = "button";
       toggleBtn.className = "doc-folder-toggle";
       const nameSpan = document.createElement("span");
-      nameSpan.textContent = `${isOpen ? "▾" : "▸"} ${ata}`;
+      setNonDanglingText(nameSpan, `${isOpen ? "▾" : "▸"} ${ata}`);
       const countSpan = document.createElement("span");
       countSpan.className = "pill";
       countSpan.textContent = String(bucket.length);

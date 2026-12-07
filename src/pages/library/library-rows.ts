@@ -8,6 +8,7 @@ import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export function groupItemsByAta<T extends { readonly ataChapter: string }>(
   items: readonly T[]
@@ -33,6 +34,9 @@ export function groupItemsByAta<T extends { readonly ataChapter: string }>(
 export function openQrHelpModal(): void {
   openCustomModal({
     title: "OFFLINE QR & LIBRARY SHARING",
+    titlePrimary: "OFFLINE QR",
+    titleSecondary: "LIBRARY SHARING",
+    titleConnector: " & ",
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
@@ -105,7 +109,10 @@ export function buildLibraryDocRow(doc: LocalDocumentMeta): HTMLElement {
   const shareBtn = document.createElement("button");
   shareBtn.type = "button";
   shareBtn.className = "btn-secondary btn-xs";
-  shareBtn.textContent = doc.kind === "card" ? "QR / SHARE" : "SHARE / AIRDROP";
+  setNonDanglingText(
+    shareBtn,
+    doc.kind === "card" ? "QR / SHARE" : "SHARE / AIRDROP"
+  );
   shareBtn.addEventListener("click", () => {
     if (doc.kind === "card") {
       void shareQuickRefCardViaQrOrFile(doc);
@@ -183,7 +190,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   const qrBtn = document.createElement("button");
   qrBtn.type = "button";
   qrBtn.className = "btn-primary btn-xs";
-  qrBtn.textContent = "QR / SHARE";
+  setNonDanglingText(qrBtn, "QR / SHARE");
   qrBtn.addEventListener("click", () => void shareTaskTemplateViaQrOrFile(task));
 
   const editBtn = document.createElement("button");

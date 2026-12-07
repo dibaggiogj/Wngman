@@ -22,10 +22,12 @@ import {
 } from "@pages/admin/admin-auth";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import {
-  createMyFleetsCard,
   createPermissionsCard,
-  createRunTaxiSection,
   createWorkHistoryCard
+} from "@pages/profile/profile-device-history";
+import {
+  createMyFleetsCard,
+  createRunTaxiSection
 } from "@pages/profile/profile-sections";
 import {
   APP_BUILD_DATE,
@@ -41,6 +43,11 @@ import {
   openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
+import {
+  appendAtomicCommaList,
+  appendNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -61,6 +68,9 @@ export function mountProfilePage(container: HTMLElement): void {
   const idShell = createCollapsibleProfileCard({
     cardId: "identity",
     title: "MECHANIC IDENTITY & STATION",
+    titlePrimary: "MECHANIC IDENTITY",
+    titleSecondary: "STATION",
+    titleConnector: " & ",
     canLock: () =>
       isIdentityComplete(getProfile())
         ? { ok: true }
@@ -132,7 +142,10 @@ export function mountProfilePage(container: HTMLElement): void {
   // 4. Display & App Experience Card (Collapsible + 1.5s Padlock)
   const displayShell = createCollapsibleProfileCard({
     cardId: "display",
-    title: "DISPLAY & APP EXPERIENCE"
+    title: "DISPLAY & APP EXPERIENCE",
+    titlePrimary: "DISPLAY",
+    titleSecondary: "APP EXPERIENCE",
+    titleConnector: " & "
   });
 
   const modePair = document.createElement("div");
@@ -233,7 +246,10 @@ export function mountProfilePage(container: HTMLElement): void {
   // 6. Workspace Backup, Privacy & Diagnostics Card
   const dataShell = createCollapsibleProfileCard({
     cardId: "workspace",
-    title: "LOCAL WORKSPACE, PRIVACY & DIAGNOSTICS"
+    title: "LOCAL WORKSPACE, PRIVACY & DIAGNOSTICS",
+    titlePrimary: "LOCAL WORKSPACE",
+    titleSecondary: "PRIVACY & DIAGNOSTICS",
+    titleConnector: ", "
   });
 
   const ioPair = document.createElement("div");
@@ -311,6 +327,20 @@ export function mountProfilePage(container: HTMLElement): void {
       const ok = await openConfirmModal({
         message:
           "DELETE ALL LOCAL PHOTOS, DOCUMENTS, TASKS, ETOPS MEMORY, AND SETTINGS ON THIS DEVICE? EXPORT YOUR WORKSPACE & LIBRARY FIRST IF NEEDED.",
+        renderMessage: (msgEl) => {
+          msgEl.appendChild(document.createTextNode("DELETE "));
+          appendAtomicCommaList(msgEl, [
+            "ALL LOCAL PHOTOS",
+            "DOCUMENTS",
+            "TASKS",
+            "ETOPS MEMORY",
+            "AND SETTINGS"
+          ]);
+          appendNonDanglingText(
+            msgEl,
+            " ON THIS DEVICE? EXPORT YOUR WORKSPACE & LIBRARY FIRST IF NEEDED."
+          );
+        },
         confirmLabel: "DELETE",
         cancelLabel: "CANCEL",
         tone: "danger"
@@ -425,7 +455,12 @@ export function mountProfilePage(container: HTMLElement): void {
       gateBanner.style.borderColor = "var(--accent)";
       gateBanner.style.backgroundColor = "var(--accent-soft)";
       gateBanner.style.color = "var(--accent)";
-      gateLine1.textContent = `COMPLETE REQUIRED SETUP TO UNLOCK APP: ${missing.join(" • ")}`;
+      setTwoDisplayHeading(
+        gateLine1,
+        "COMPLETE REQUIRED SETUP TO UNLOCK APP",
+        missing.join(" • "),
+        ": "
+      );
       gateSep.classList.add("hidden");
       gateLine2.textContent = "";
       gateLine2.classList.add("hidden");

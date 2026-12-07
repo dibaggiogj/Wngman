@@ -15,6 +15,10 @@ import { ATA_CHAPTERS, LIMITS } from "@shared/config/constants";
 import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 function createCameraSvg(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
@@ -100,7 +104,7 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       const fileTabBtn = document.createElement("button");
       fileTabBtn.type = "button";
       fileTabBtn.className = "mode-tab-btn";
-      fileTabBtn.textContent = "PDF / IMAGE FILE";
+      setNonDanglingText(fileTabBtn, "PDF / IMAGE FILE");
       const cardTabBtn = document.createElement("button");
       cardTabBtn.type = "button";
       cardTabBtn.className = "mode-tab-btn";
@@ -129,8 +133,12 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       const effGroup = document.createElement("div");
       effGroup.className = "field-group";
       const effLbl = document.createElement("label");
-      effLbl.textContent =
-        "FLEET EFFECTIVITY (NOTE: GENERAL DOCS STAY IN LIBRARY ONLY, NOT QUICK REF)";
+      setTwoDisplayHeading(
+        effLbl,
+        "FLEET EFFECTIVITY",
+        "(NOTE: GENERAL DOCS STAY IN LIBRARY ONLY, NOT QUICK REF)",
+        " "
+      );
       const effHost = document.createElement("div");
       effHost.style.display = "flex";
       effHost.style.flexDirection = "column";
@@ -180,9 +188,19 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
       };
 
       const updateFileStatusText = (): void => {
-        fileStatusEl.textContent = pendingFileName
-          ? `SELECTED: ${pendingFileName.toUpperCase()} (${formatByteSize(pendingByteSize)}) • STORED ON THIS DEVICE`
-          : "NO FILE SELECTED YET — ADD A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO";
+        if (pendingFileName) {
+          setNonDanglingText(
+            fileStatusEl,
+            `SELECTED: ${pendingFileName.toUpperCase()} (${formatByteSize(pendingByteSize)}) • STORED ON THIS DEVICE`
+          );
+        } else {
+          setTwoDisplayHeading(
+            fileStatusEl,
+            "NO FILE SELECTED YET",
+            "ADD A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO",
+            " — "
+          );
+        }
       };
 
       const refreshModeUi = (): void => {
@@ -197,7 +215,7 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
           pickBtn.type = "button";
           pickBtn.className = "btn-secondary";
           pickBtn.id = "btn-doc-add-file";
-          pickBtn.textContent = "ADD PDF / IMAGE";
+          setNonDanglingText(pickBtn, "ADD PDF / IMAGE");
           pickBtn.addEventListener("click", () => {
             void (async () => {
               const file = await pickLocalFile(
@@ -247,8 +265,12 @@ export function openDocumentEditorModal(existing?: LocalDocumentMeta): void {
           cardLbl.style.fontSize = "0.72rem";
           cardLbl.style.fontWeight = "900";
           cardLbl.className = "muted";
-          cardLbl.textContent =
-            "QUICK REF CARD BODY (COMPACT CARDS SHARE VIA OFFLINE QR)";
+          setTwoDisplayHeading(
+            cardLbl,
+            "QUICK REF CARD BODY",
+            "(COMPACT CARDS SHARE VIA OFFLINE QR)",
+            " "
+          );
           dynamicZone.append(cardLbl, cardTextarea);
         }
       };

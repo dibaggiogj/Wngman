@@ -25,6 +25,10 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
 import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export function mountHomePage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -37,7 +41,7 @@ export function mountHomePage(container: HTMLElement): void {
   launcherCard.className = "card tail-launcher-card";
 
   const launcherTitle = document.createElement("h2");
-  launcherTitle.textContent = "ADD AIRCRAFT (TAIL OR NOSE #)";
+  setTwoDisplayHeading(launcherTitle, "ADD AIRCRAFT", "(TAIL OR NOSE #)", " ");
 
   const launcherRow = document.createElement("div");
   launcherRow.className = "nose-launcher-row";
@@ -167,16 +171,25 @@ export function mountHomePage(container: HTMLElement): void {
     }
 
     if (matches.length === 0) {
-      matchStatusEl.textContent =
-        filterActive && hiddenCarrierCount > 0
-          ? `0 MATCHES IN SELECTED CARRIER(S) FOR ${targetPrefix}*`
-          : `NO US REGISTRY MATCHES FOR ${targetPrefix}* — PRESS + TO ADD UNLISTED TAIL`;
+      if (filterActive && hiddenCarrierCount > 0) {
+        setNonDanglingText(
+          matchStatusEl,
+          `0 MATCHES IN SELECTED CARRIER(S) FOR ${targetPrefix}*`
+        );
+      } else {
+        setTwoDisplayHeading(
+          matchStatusEl,
+          `NO US REGISTRY MATCHES FOR ${targetPrefix}*`,
+          "PRESS + TO ADD UNLISTED TAIL",
+          " — "
+        );
+      }
       matchHeadRow.classList.remove("hidden");
       matchListEl.classList.add("hidden");
       return;
     }
 
-    matchStatusEl.textContent = `SELECT MATCHING AIRCRAFT (${targetPrefix}*):`;
+    matchStatusEl.textContent = `SELECT MATCHING AIRCRAFT (${targetPrefix}*)`;
     matchHeadRow.classList.remove("hidden");
     matchListEl.classList.remove("hidden");
 

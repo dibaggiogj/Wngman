@@ -38,6 +38,10 @@ import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 function buildLobbyCardNode(params: {
   readonly stationIcao: string;
@@ -139,7 +143,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
   noiseFilterBtn.type = "button";
   noiseFilterBtn.className = "btn-noise-filter";
   noiseFilterBtn.id = "btn-lobbies-noise-filter";
-  noiseFilterBtn.textContent = "NOISE FILTER (VOICE ISOLATION)";
+  setTwoDisplayHeading(
+    noiseFilterBtn,
+    "NOISE FILTER",
+    "(VOICE ISOLATION)",
+    " "
+  );
   noiseFilterBtn.addEventListener("click", openIpadNoiseFilterModal);
 
   const shareCrewQrBtn = document.createElement("button");
@@ -203,7 +212,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
       noiseFilterBtn.remove();
     }
 
-    titleEl.textContent = `CREW LOBBIES — ${sta3}`;
+    setNonDanglingText(titleEl, `CREW LOBBIES — ${sta3}`);
     shareCrewQrBtn.classList.toggle("hidden", !unlocked);
     switchQrBtn.classList.toggle("hidden", !unlocked);
     refreshBtn.classList.toggle("hidden", !unlocked);
@@ -228,7 +237,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
       const head = document.createElement("div");
       head.style.fontWeight = "900";
       head.style.fontSize = "0.88rem";
-      head.textContent = "CREW ACCESS REQUIRED FOR LIVE VOICE & CHAT";
+      setTwoDisplayHeading(
+        head,
+        "CREW ACCESS REQUIRED",
+        "FOR LIVE VOICE & CHAT",
+        " "
+      );
       const sub = document.createElement("div");
       sub.className = "muted";
       sub.style.fontSize = "0.76rem";
@@ -315,8 +329,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
     if (offline) {
       const offNote = document.createElement("div");
       offNote.className = "empty-note";
-      offNote.textContent =
-        "DEVICE OFFLINE — CREW VOICE & CHAT RECONNECT AUTOMATICALLY WHEN SIGNAL RETURNS";
+      setTwoDisplayHeading(
+        offNote,
+        "DEVICE OFFLINE",
+        "CREW VOICE & CHAT RECONNECT AUTOMATICALLY WHEN SIGNAL RETURNS",
+        " — "
+      );
       bodyHost.appendChild(offNote);
     }
 
@@ -324,7 +342,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
     const searchCard = document.createElement("div");
     searchCard.className = "card";
     const searchHead = document.createElement("h2");
-    searchHead.textContent = `FIND LOBBY (${sta3} ONLY)`;
+    setTwoDisplayHeading(searchHead, "FIND LOBBY", `(${sta3} ONLY)`, " ");
 
     const searchRow = document.createElement("div");
     searchRow.className = "lobby-search-row";
@@ -387,15 +405,23 @@ export function mountLobbiesPage(container: HTMLElement): void {
       const favCard = document.createElement("div");
       favCard.className = "card";
       const favTitle = document.createElement("h2");
-      favTitle.textContent = `★ FAVORITE LOBBIES (${favorites.length}/${LIMITS.MAX_FAVORITE_LOBBIES})`;
+      setNonDanglingText(
+        favTitle,
+        `★ FAVORITE LOBBIES (${favorites.length}/${LIMITS.MAX_FAVORITE_LOBBIES})`
+      );
       favCard.appendChild(favTitle);
 
       if (filteredFavs.length === 0) {
         const emptyFav = document.createElement("div");
         emptyFav.className = "empty-note";
-        emptyFav.textContent = normQuery
-          ? "NO STARRED LOBBIES MATCH SEARCH"
-          : "STAR (☆) ANY LOBBY BELOW TO PIN IT HERE FOR UNREAD & VOICE ALERTS";
+        if (normQuery) {
+          emptyFav.textContent = "NO STARRED LOBBIES MATCH SEARCH";
+        } else {
+          setNonDanglingText(
+            emptyFav,
+            "STAR (☆) ANY LOBBY BELOW TO PIN IT HERE FOR UNREAD & VOICE ALERTS"
+          );
+        }
         favCard.appendChild(emptyFav);
       } else {
         const grid = document.createElement("div");
@@ -427,8 +453,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
       if (filteredActive.length === 0) {
         const emptyAct = document.createElement("div");
         emptyAct.className = "empty-note";
-        emptyAct.textContent =
-          "NO OTHER ACTIVE CUSTOM LOBBIES — TYPE A NAME ABOVE IN FIND LOBBY TO CREATE ONE";
+        setTwoDisplayHeading(
+          emptyAct,
+          "NO OTHER ACTIVE CUSTOM LOBBIES",
+          "TYPE A NAME ABOVE IN FIND LOBBY TO CREATE ONE",
+          " — "
+        );
         actCard.appendChild(emptyAct);
       } else {
         const grid = document.createElement("div");

@@ -27,6 +27,7 @@ import { onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function createWindArrowElement(deg: number | null): HTMLSpanElement | null {
   const rot = computeWindArrowRotation(deg);
@@ -82,6 +83,7 @@ export function mountWeatherPage(container: HTMLElement): void {
 
   const controlsRow = document.createElement("div");
   controlsRow.className = "wx-controls-row";
+  controlsRow.dataset.singleRow = "true";
 
   const tempBtn = document.createElement("button");
   tempBtn.type = "button";
@@ -137,6 +139,7 @@ export function mountWeatherPage(container: HTMLElement): void {
 
   const radarControls = document.createElement("div");
   radarControls.className = "radar-controls";
+  radarControls.dataset.singleRow = "true";
 
   const radarTimeLabel = document.createElement("div");
   radarTimeLabel.className = "radar-time-label";
@@ -193,7 +196,10 @@ export function mountWeatherPage(container: HTMLElement): void {
     refreshBtn.classList.toggle("spinning", fetchingNow);
 
     if (snap?.fetchedAt) {
-      updatedBadge.textContent = formatWeatherLastUpdated(snap.fetchedAt, sta3);
+      setNonDanglingText(
+        updatedBadge,
+        formatWeatherLastUpdated(snap.fetchedAt, sta3)
+      );
       updatedBadge.classList.remove("hidden");
     } else {
       updatedBadge.classList.add("hidden");

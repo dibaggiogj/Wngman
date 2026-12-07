@@ -4,6 +4,10 @@ import {
   type ProfileCardId
 } from "@entities/profile/store";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 const PADLOCK_HOLD_MS = 1500;
 let lastHoldHintToastAt = 0;
@@ -53,6 +57,9 @@ function createPadlockSvgIcon(locked: boolean): SVGSVGElement {
 export function createCollapsibleProfileCard(options: {
   readonly cardId: ProfileCardId;
   readonly title: string;
+  readonly titlePrimary?: string;
+  readonly titleSecondary?: string;
+  readonly titleConnector?: string;
   readonly canLock?: () => { readonly ok: boolean; readonly error?: string };
 }): CollapsibleProfileCardHandle {
   const cardEl = document.createElement("div");
@@ -62,7 +69,16 @@ export function createCollapsibleProfileCard(options: {
   headRow.className = "profile-card-head";
 
   const titleEl = document.createElement("h2");
-  titleEl.textContent = options.title;
+  if (options.titlePrimary && options.titleSecondary) {
+    setTwoDisplayHeading(
+      titleEl,
+      options.titlePrimary,
+      options.titleSecondary,
+      options.titleConnector ?? " "
+    );
+  } else {
+    setNonDanglingText(titleEl, options.title);
+  }
 
   const lockBtn = document.createElement("button");
   lockBtn.type = "button";

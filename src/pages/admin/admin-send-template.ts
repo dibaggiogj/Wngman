@@ -9,6 +9,10 @@ import { encodeCrewInviteQrPayload } from "@features/qr-sync/qr-payloads";
 import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
 import { apiFetchJson } from "@shared/lib/http";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import {
+  appendAtomicCommaList,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export type AdminCrewGroupStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
@@ -244,6 +248,9 @@ export async function openSendGroupToContactsModal(
 
   openCustomModal({
     title: `SEND TO CONTACTS — REV #${group.activeVersion}`,
+    titlePrimary: "SEND TO CONTACTS",
+    titleSecondary: `REV #${group.activeVersion}`,
+    titleConnector: " — ",
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
@@ -255,10 +262,19 @@ export async function openSendGroupToContactsModal(
 
       const recipsNote = document.createElement("div");
       recipsNote.className = "admin-helper-callout";
-      recipsNote.textContent =
-        group.contacts.length > 0
-          ? `RECIPIENTS (${group.contacts.length}): ${group.contacts.join(", ")}`
-          : "NO SAVED CONTACTS ON THIS GROUP — EMAIL OPENS UNADDRESSED DRAFT";
+      if (group.contacts.length > 0) {
+        recipsNote.appendChild(
+          document.createTextNode(`RECIPIENTS (${group.contacts.length}): `)
+        );
+        appendAtomicCommaList(recipsNote, group.contacts);
+      } else {
+        setTwoDisplayHeading(
+          recipsNote,
+          "NO SAVED CONTACTS ON THIS GROUP",
+          "EMAIL OPENS UNADDRESSED DRAFT",
+          " — "
+        );
+      }
 
       const msgPreview = document.createElement("pre");
       msgPreview.className = "doc-card-pre";
@@ -293,7 +309,7 @@ export async function openSendGroupToContactsModal(
       const shareNativeBtn = document.createElement("button");
       shareNativeBtn.type = "button";
       shareNativeBtn.className = "btn-secondary";
-      shareNativeBtn.textContent = "SHARE QR & CODE";
+      setTwoDisplayHeading(shareNativeBtn, "SHARE QR", "CODE", " & ");
       shareNativeBtn.addEventListener("click", () => {
         void (async () => {
           const pngFile = await qrCanvasToPngFile(

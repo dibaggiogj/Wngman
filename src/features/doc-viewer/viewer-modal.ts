@@ -7,6 +7,7 @@ import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatByteSize } from "@shared/lib/format";
 import { setButtonIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export { formatByteSize };
 
@@ -159,10 +160,14 @@ export function openDocumentViewerModal(
       metaSpan.className = "muted";
       metaSpan.style.fontSize = "0.74rem";
       metaSpan.style.fontWeight = "800";
-      metaSpan.textContent = `STORED ON THIS DEVICE • ${doc.ataChapter} • ${effLabel} • ${formatByteSize(doc.fileSize)}`;
+      setNonDanglingText(
+        metaSpan,
+        `STORED ON THIS DEVICE • ${doc.ataChapter} • ${effLabel} • ${formatByteSize(doc.fileSize)}`
+      );
 
       const rightControls = document.createElement("div");
       rightControls.className = "doc-viewer-zoom-row";
+      rightControls.dataset.singleRow = "true";
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";

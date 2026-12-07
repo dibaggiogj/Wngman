@@ -17,6 +17,7 @@ import {
   getLotoTypeById
 } from "@entities/loto-config/store";
 import { formatTime24 } from "@shared/lib/format";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function getVisibleColumns(
   format: LotoFormatProfile
@@ -309,7 +310,10 @@ export function renderTaskCardCbSection(
 
       const panelMeta = document.createElement("span");
       panelMeta.className = "cb-panel-sub";
-      panelMeta.textContent = `${activeFormat.panelGroupLabel || "PANEL"} • ${group.rows.length}`;
+      setNonDanglingText(
+        panelMeta,
+        `${activeFormat.panelGroupLabel || "PANEL"} • ${group.rows.length}`
+      );
 
       panelHdr.append(panelTitle, panelMeta);
       panelBlock.appendChild(panelHdr);

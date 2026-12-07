@@ -22,6 +22,10 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 function buildLotoRowElement(
   aircraftId: string,
@@ -52,7 +56,7 @@ function buildLotoRowElement(
   const titleSpan = document.createElement("span");
   titleSpan.className = "loto-card-title";
   const typeDef = getLotoTypeById(item.type);
-  titleSpan.textContent = `${item.location} — ${item.description}`;
+  setTwoDisplayHeading(titleSpan, item.location, item.description, " — ");
 
   const stateBadge = document.createElement("span");
   stateBadge.className = item.done
@@ -99,6 +103,7 @@ export function mountLotoPage(container: HTMLElement): void {
 
   const topBar = document.createElement("div");
   topBar.className = "subpage-top-bar";
+  topBar.dataset.singleRow = "true";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
@@ -149,7 +154,7 @@ export function mountLotoPage(container: HTMLElement): void {
   const locGroup = document.createElement("div");
   locGroup.className = "field-group";
   const locLabel = document.createElement("label");
-  locLabel.textContent = "PANEL / LOCATION";
+  setNonDanglingText(locLabel, "PANEL / LOCATION");
   const locInput = document.createElement("input");
   locInput.type = "text";
   locInput.id = "loto-location-input";

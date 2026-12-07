@@ -20,6 +20,7 @@ import { detectDevicePlatform } from "@shared/lib/format";
 import { idbClear } from "@shared/storage/idb";
 import { deleteLocalPrefix } from "@shared/storage/opfs";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export type MediaPermissionLevel = "granted" | "denied" | "prompt";
 
@@ -125,85 +126,82 @@ export function hasDeferredInstallPrompt(): boolean {
 
 export function getPermanentPermissionGuideSteps(): {
   readonly osTitle: string;
+  readonly osPrimary: string;
+  readonly osSecondary: string;
   readonly steps: readonly string[];
 } {
   const platform = detectDevicePlatform();
   const browser = detectBrowserFamily();
+  const osSecondary = "PERMANENT CAMERA & MIC ACCESS";
+
+  const makeResult = (
+    osPrimary: string,
+    steps: readonly string[]
+  ): {
+    readonly osTitle: string;
+    readonly osPrimary: string;
+    readonly osSecondary: string;
+    readonly steps: readonly string[];
+  } => ({
+    osTitle: `${osPrimary} ${osSecondary}`,
+    osPrimary,
+    osSecondary,
+    steps
+  });
 
   if (platform.isIpad || platform.isIos) {
-    return {
-      osTitle: "IPADOS / IOS SAFARI PERMANENT CAMERA & MIC ACCESS",
-      steps: [
-        "TAP THE PAGE MENU OR 'AA' ICON IN THE SAFARI ADDRESS BAR.",
-        "SELECT 'WEBSITE SETTINGS' FROM THE MENU.",
-        "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' (INSTEAD OF 'ASK') SO YOUR DEVICE DOES NOT RE-PROMPT MID-SHIFT."
-      ]
-    };
+    return makeResult("IPADOS / IOS SAFARI", [
+      "TAP THE PAGE MENU OR 'AA' ICON IN THE SAFARI ADDRESS BAR.",
+      "SELECT 'WEBSITE SETTINGS' FROM THE MENU.",
+      "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' (INSTEAD OF 'ASK') SO YOUR DEVICE DOES NOT RE-PROMPT MID-SHIFT."
+    ]);
   }
 
   if (browser === "samsung") {
-    return {
-      osTitle: "SAMSUNG INTERNET PERMANENT CAMERA & MIC ACCESS",
-      steps: [
-        "TAP THE MENU ICON (≡) IN SAMSUNG INTERNET -> 'SETTINGS' -> 'SITES AND DOWNLOADS' -> 'SITE PERMISSIONS'.",
-        "OPEN BOTH 'CAMERA' AND 'MICROPHONE', TURN THEM ON, AND ENSURE WNGMAN.APP IS ALLOWED (OR TAP THE LOCK ICON IN THE ADDRESS BAR -> 'PERMISSIONS').",
-        "IF BLOCKED BY YOUR PHONE, OPEN SAMSUNG 'SETTINGS' -> 'APPS' -> 'SAMSUNG INTERNET' -> 'PERMISSIONS' AND SET 'CAMERA' & 'MICROPHONE' TO 'ALLOW ONLY WHILE USING THE APP'."
-      ]
-    };
+    return makeResult("SAMSUNG INTERNET", [
+      "TAP THE MENU ICON (≡) IN SAMSUNG INTERNET -> 'SETTINGS' -> 'SITES AND DOWNLOADS' -> 'SITE PERMISSIONS'.",
+      "OPEN BOTH 'CAMERA' AND 'MICROPHONE', TURN THEM ON, AND ENSURE WNGMAN.APP IS ALLOWED (OR TAP THE LOCK ICON IN THE ADDRESS BAR -> 'PERMISSIONS').",
+      "IF BLOCKED BY YOUR PHONE, OPEN SAMSUNG 'SETTINGS' -> 'APPS' -> 'SAMSUNG INTERNET' -> 'PERMISSIONS' AND SET 'CAMERA' & 'MICROPHONE' TO 'ALLOW ONLY WHILE USING THE APP'."
+    ]);
   }
 
   if (platform.isAndroid) {
     if (browser === "firefox") {
-      return {
-        osTitle: "ANDROID FIREFOX PERMANENT CAMERA & MIC ACCESS",
-        steps: [
-          "TAP THE LOCK ICON NEXT TO WNGMAN.APP IN THE FIREFOX ADDRESS BAR (OR MENU ⋮ -> 'SETTINGS' -> 'SITE PERMISSIONS').",
-          "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' AND CHECK 'REMEMBER DECISION FOR THIS SITE' WHEN PROMPTED.",
-          "IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> 'FIREFOX' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
-        ]
-      };
+      return makeResult("ANDROID FIREFOX", [
+        "TAP THE LOCK ICON NEXT TO WNGMAN.APP IN THE FIREFOX ADDRESS BAR (OR MENU ⋮ -> 'SETTINGS' -> 'SITE PERMISSIONS').",
+        "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' AND CHECK 'REMEMBER DECISION FOR THIS SITE' WHEN PROMPTED.",
+        "IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> 'FIREFOX' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
+      ]);
     }
 
     if (browser === "edge" || browser === "brave" || browser === "chrome") {
       const appName =
         browser === "edge" ? "EDGE" : browser === "brave" ? "BRAVE" : "CHROME";
-      return {
-        osTitle: `ANDROID ${appName} PERMANENT CAMERA & MIC ACCESS`,
-        steps: [
-          `TAP THE TUNE / LOCK ICON TO THE LEFT OF WNGMAN.APP IN THE ${appName} ADDRESS BAR -> 'PERMISSIONS'.`,
-          "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW'.",
-          `IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> '${appName}' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'.`
-        ]
-      };
+      return makeResult(`ANDROID ${appName}`, [
+        `TAP THE TUNE / LOCK ICON TO THE LEFT OF WNGMAN.APP IN THE ${appName} ADDRESS BAR -> 'PERMISSIONS'.`,
+        "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW'.",
+        `IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> '${appName}' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'.`
+      ]);
     }
 
-    return {
-      osTitle: "ANDROID BROWSER PERMANENT CAMERA & MIC ACCESS",
-      steps: [
-        "TAP THE LOCK / SITE ICON IN YOUR BROWSER ADDRESS BAR (OR BROWSER MENU -> 'SETTINGS' -> 'SITE PERMISSIONS').",
-        "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' FOR WNGMAN.APP.",
-        "IN ANDROID 'SETTINGS' -> 'APPS' -> SELECT YOUR BROWSER -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
-      ]
-    };
+    return makeResult("ANDROID BROWSER", [
+      "TAP THE LOCK / SITE ICON IN YOUR BROWSER ADDRESS BAR (OR BROWSER MENU -> 'SETTINGS' -> 'SITE PERMISSIONS').",
+      "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' FOR WNGMAN.APP.",
+      "IN ANDROID 'SETTINGS' -> 'APPS' -> SELECT YOUR BROWSER -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
+    ]);
   }
 
   if (browser === "safari") {
-    return {
-      osTitle: "MACOS SAFARI PERMANENT CAMERA & MIC ACCESS",
-      steps: [
-        "OPEN 'SAFARI' -> 'SETTINGS FOR WNGMAN.APP...' (OR RIGHT-CLICK THE ADDRESS BAR).",
-        "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' SO SAFARI DOES NOT RE-PROMPT."
-      ]
-    };
+    return makeResult("MACOS SAFARI", [
+      "OPEN 'SAFARI' -> 'SETTINGS FOR WNGMAN.APP...' (OR RIGHT-CLICK THE ADDRESS BAR).",
+      "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' SO SAFARI DOES NOT RE-PROMPT."
+    ]);
   }
 
-  return {
-    osTitle: "DESKTOP BROWSER PERMANENT CAMERA & MIC ACCESS",
-    steps: [
-      "CLICK THE TUNE / LOCK ICON NEXT TO WNGMAN.APP IN THE ADDRESS BAR.",
-      "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW', THEN REFRESH ONCE IF PREVIOUSLY BLOCKED."
-    ]
-  };
+  return makeResult("DESKTOP BROWSER", [
+    "CLICK THE TUNE / LOCK ICON NEXT TO WNGMAN.APP IN THE ADDRESS BAR.",
+    "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW', THEN REFRESH ONCE IF PREVIOUSLY BLOCKED."
+  ]);
 }
 
 async function formatLocalQuotaSummary(): Promise<string> {
@@ -433,6 +431,9 @@ export function openSplitScreenGuideModal(): void {
 export function openIpadNoiseFilterModal(): void {
   openCustomModal({
     title: "IPAD NOISE FILTER (VOICE ISOLATION)",
+    titlePrimary: "IPAD NOISE FILTER",
+    titleSecondary: "(VOICE ISOLATION)",
+    titleConnector: " ",
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
@@ -534,7 +535,12 @@ export function openWhatsNewModal(): void {
         if (activeTab === "highlights" && latest) {
           const banner = document.createElement("div");
           banner.className = "wn-latest-banner";
-          banner.textContent = `V${latest.version} (${latest.date}) — ${latest.summary}`;
+          setTwoDisplayHeading(
+            banner,
+            `V${latest.version} (${latest.date})`,
+            latest.summary,
+            " — "
+          );
           content.appendChild(banner);
 
           const list = document.createElement("div");

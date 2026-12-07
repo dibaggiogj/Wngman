@@ -131,6 +131,27 @@ html[data-theme="light"] .base-map-tiles { filter: none; }
   .btn-unit-amber { padding: 8px 8px; font-size: 0.74rem; }
 }
 
+@media (max-width: 480px) {
+  .loto-cfg-io-bar { flex-wrap: nowrap; gap: 6px; }
+  .loto-cfg-io-bar > button:not(.btn-icon-sq) { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 8px 7px; font-size: 0.72rem; white-space: nowrap; }
+  .lib-tasks-toolbar-row { gap: 5px; }
+  .lib-tasks-toolbar-row > .input-clear-wrap { margin-bottom: 3px; }
+  .lib-tasks-toolbar-row > .lib-tasks-cfg-btn { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 8px 6px; font-size: 0.7rem; letter-spacing: 0.02em; white-space: nowrap; }
+  .lib-tasks-toolbar-row > .btn-sort-amber { min-width: 44px; min-height: 44px; padding: 8px 7px; font-size: 0.7rem; letter-spacing: 0.02em; }
+  .step-pill-3 { gap: 5px; }
+  .step-pill-btn { font-size: 0.68rem; padding: 6px 4px; letter-spacing: 0.01em; }
+  .doc-viewer-toolbar { padding: 6px; }
+  .doc-viewer-zoom-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: nowrap; }
+  .doc-viewer-zoom-row > button { min-width: 44px; min-height: 44px; padding-left: 6px; padding-right: 6px; }
+  .qr-scanner-actions { flex-wrap: nowrap; gap: 6px; }
+  .qr-scanner-actions > button:not(.btn-icon-sq) { min-width: 44px; min-height: 44px; flex: 1 1 auto; padding: 10px 8px; font-size: 0.76rem; white-space: nowrap; }
+  .wx-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; }
+  .wx-header-left { display: contents; }
+  .wx-header-left > h1 { grid-column: 1; grid-row: 1; }
+  .wx-controls-row { grid-column: 2; grid-row: 1; }
+  .wx-header-left > .wx-offline-badge { grid-column: 1 / -1; grid-row: 2; white-space: nowrap; }
+}
+
 /* CSP-Safe Black-on-White Ready-Room QR Print Flyer */
 @media print {
   @page { margin: 14mm; }

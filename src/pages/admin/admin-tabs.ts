@@ -3,6 +3,10 @@ import { renderAdminCrewGroupsSubTab } from "@pages/admin/admin-crew-groups";
 import { renderAdminSendTemplateSubTab } from "@pages/admin/admin-send-template";
 import { apiFetchJson } from "@shared/lib/http";
 import { showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 interface AdminApiSettingsPayload {
   readonly settings: {
@@ -62,7 +66,12 @@ export async function renderAdminFlightQuotaTab(
     quotaCard.className = "admin-card";
 
     const head = document.createElement("h2");
-    head.textContent = `FLIGHT API MONTHLY QUOTA (${data.usage.month})`;
+    setTwoDisplayHeading(
+      head,
+      "FLIGHT API MONTHLY QUOTA",
+      `(${data.usage.month})`,
+      " "
+    );
 
     const cap = Math.max(1, data.settings.monthlyUnitCap || 4800);
     const pct = Math.min(100, Math.round((data.usage.units / cap) * 100));
@@ -92,7 +101,12 @@ export async function renderAdminFlightQuotaTab(
     const cfgCard = document.createElement("div");
     cfgCard.className = "admin-card";
     const cfgHead = document.createElement("h2");
-    cfgHead.textContent = "UPSTREAM PROVIDER & EDGE CACHE TUNING";
+    setTwoDisplayHeading(
+      cfgHead,
+      "UPSTREAM PROVIDER",
+      "EDGE CACHE TUNING",
+      " & "
+    );
 
     const formGrid = document.createElement("div");
     formGrid.className = "admin-form-grid";
@@ -179,7 +193,7 @@ export async function renderAdminCostsTab(
     const addCard = document.createElement("div");
     addCard.className = "admin-card";
     const addHead = document.createElement("h2");
-    addHead.textContent = "LOG INFRASTRUCTURE INVOICE / EXPENSE";
+    setNonDanglingText(addHead, "LOG INFRASTRUCTURE INVOICE / EXPENSE");
 
     const formGrid = document.createElement("div");
     formGrid.className = "admin-form-grid";
@@ -251,7 +265,12 @@ export async function renderAdminCostsTab(
       top.className = "admin-item-head";
       const title = document.createElement("span");
       title.className = "admin-item-title";
-      title.textContent = `${entry.vendor} — $${Number(entry.amount).toFixed(2)}`;
+      setTwoDisplayHeading(
+        title,
+        entry.vendor,
+        `$${Number(entry.amount).toFixed(2)}`,
+        " — "
+      );
       const dateSpan = document.createElement("span");
       dateSpan.className = "muted";
       dateSpan.textContent = `${entry.billing_date} ${entry.invoice_ref ? `• ${entry.invoice_ref}` : ""}`;

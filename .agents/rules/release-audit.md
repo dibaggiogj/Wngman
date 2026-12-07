@@ -20,7 +20,10 @@ Run this audit across `git status` and `git diff` before creating atomic `stagin
    - Strict downward imports (`app -> pages -> features -> entities -> shared`; zero sibling `features/*` imports; `worker/*` isolated).
    - Complete files with zero snippets/placeholders and `<= 700` lines per code/CSS file (static catalogs exempted).
    - Living docs (`docs/PROJECT_INDEX.md`, `docs/SYSTEM_MAP.md`, `docs/MASTER_SPEC.md`) updated for any added/changed files, routes, or UI behavior.
-4. **Verification & Atomic `staging` Discipline:**
+4. **Two-Display Typography & Mobile-Portrait Wrapping Gate:**
+   - Every new or modified heading/label containing `&`, `,`, `—`, `:`, or `(...)` uses Two-Display two-part semantic spans (`setTwoDisplayHeading`) or non-dangling spans (`setNonDanglingText`) so connectors never dangle at the end of a mobile-portrait line (`390×844` and `360×800`).
+   - Every dynamic comma-joined modal warning or confirmation list wraps items in `.atomic-modal-item` spans so individual items never split mid-name across lines, and every `[data-single-row]` control strip stays on a single horizontal row (`>= 44×44 px` targets, zero horizontal overflow).
+5. **Verification & Atomic `staging` Discipline:**
    - Branch is `staging`, every `DONE WHEN` / `MUST NEVER` clause is met, `npm run check` (+ multi-viewport Playwright E2E if UI/routing changed) exited `0`, and changes split cleanly into one atomic commit per queued item.
 
 ## 2. Exact 6-Field Notebook Handoff Block Template

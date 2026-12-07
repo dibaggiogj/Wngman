@@ -22,6 +22,10 @@ import { renderMultiFleetManufacturerSelector } from "@pages/shared/fleet-manufa
 import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export { openDocumentEditorModal };
 
@@ -123,7 +127,7 @@ export function openTaskEditorModal(
 
       const renderStepPanel = (): void => {
         lotoTabBtn.textContent = `LOTO (${lotoSteps.length})`;
-        cowlTabBtn.textContent = `COWLS / DOORS (${cowlSteps.length})`;
+        setNonDanglingText(cowlTabBtn, `COWLS / DOORS (${cowlSteps.length})`);
         noteTabBtn.textContent = `NOTE (${noteSteps.length})`;
 
         lotoTabBtn.classList.toggle("active", activeStepTab === "loto");
@@ -143,7 +147,7 @@ export function openTaskEditorModal(
             typeBadge.className = "pill loto-type-pill";
             typeBadge.textContent = getLotoTypeById(step.type).label;
             const txtSpan = document.createElement("span");
-            txtSpan.textContent = `${step.location} — ${step.description}`;
+            setTwoDisplayHeading(txtSpan, step.location, step.description, " — ");
             txtSpan.style.fontWeight = "800";
             info.append(typeBadge, txtSpan);
             const rmBtn = document.createElement("button");
@@ -258,7 +262,7 @@ export function openTaskEditorModal(
             const chip = document.createElement("button");
             chip.type = "button";
             chip.className = active ? "fleet-toggle-chip active" : "fleet-toggle-chip";
-            chip.textContent = card.fullLabel;
+            setNonDanglingText(chip, card.fullLabel);
             chip.addEventListener("click", () => {
               cowlSteps = active
                 ? cowlSteps.filter((c) => c.cardId !== card.id)
