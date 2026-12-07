@@ -113,7 +113,7 @@ describe("Q12.1 Voice-to-Text Capture Reliability, iPadOS Watchdog & Local Mode"
       .webkitSpeechRecognition;
   });
 
-  it("commits on onend after release without clipping tail words and enables processLocally when supported", () => {
+  it("commits on onend after release without clipping tail words while leaving processLocally untouched", () => {
     const btn = document.createElement("button");
     document.body.appendChild(btn);
     const partials: string[] = [];
@@ -130,7 +130,7 @@ describe("Q12.1 Voice-to-Text Capture Reliability, iPadOS Watchdog & Local Mode"
     dispatchPointer(btn, "pointerdown");
     const rec = MockSpeechRecognition.instances[0]!;
     expect(rec.started).toBe(true);
-    expect(rec.processLocally).toBe(true);
+    expect(rec.processLocally).toBe(false);
 
     rec.emitTranscript("check left");
     vi.advanceTimersByTime(500);
@@ -307,6 +307,111 @@ describe("Q12.1 Voice-to-Text Capture Reliability, iPadOS Watchdog & Local Mode"
     expect(finals).toEqual([]);
 
     unbind();
+  });
+
+  it("Q12.7 Bug #14: never sets or mutates processLocally on Samsung Internet / Android PWA engines without SODA runtime", () => {
+    const origUa = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      value:
+        "Mozilla/5.0 (Linux; Android 15; SM-S948U) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/130.0.0.0 Mobile Safari/537.36",
+      configurable: true
+    });
+
+    let processLocallyMutated = false;
+    class SamsungBlinkSpeechRecognition
+      extends EventTarget
+      implements SpeechRecognitionLike
+    {
+      static last: SamsungBlinkSpeechRecognition | null = null;
+      lang = "en-US";
+      continuous = true;
+      interimResults = true;
+      maxAlternatives = 1;
+      onstart: (() => void) | null = null;
+      onaudiostart: (() => void) | null = null;
+      onspeechstart: (() => void) | null = null;
+      onresult: SpeechRecognitionLike["onresult"] = null;
+      onerror: SpeechRecognitionLike["onerror"] = null;
+      onend: (() => void) | null = null;
+
+      constructor() {
+        super();
+        SamsungBlinkSpeechRecognition.last = this;
+      }
+
+      get processLocally(): boolean {
+        return false;
+      }
+
+      set processLocally(_val: boolean) {
+        processLocallyMutated = true;
+        throw new Error("BLINK_SODA_NATIVE_RENDERER_CRASH");
+      }
+
+      start(): void {
+        if (processLocallyMutated) {
+          throw new Error("TAB_HAS_CRASHED");
+        }
+        this.onstart?.();
+      }
+
+      stop(): void {
+        this.onend?.();
+      }
+
+      abort(): void {}
+    }
+
+    (window as Window & { SpeechRecognition?: unknown }).SpeechRecognition =
+      SamsungBlinkSpeechRecognition;
+
+    try {
+      const btn = document.createElement("button");
+      document.body.appendChild(btn);
+      const finals: string[] = [];
+
+      const unbind = bindHoldToDictate({
+        button: btn,
+        idleLabel: "HOLD: VOICE → NOTE",
+        iconOnly: true,
+        context: "notepad",
+        onFinalTranscript: (f) => finals.push(f)
+      });
+
+      dispatchPointer(btn, "pointerdown");
+      const rec = SamsungBlinkSpeechRecognition.last!;
+      expect(rec).not.toBeNull();
+      expect(processLocallyMutated).toBe(false);
+      expect("processLocally" in rec).toBe(true);
+      expect(rec.processLocally).toBe(false);
+      expect(rec.continuous).toBe(false);
+
+      // Simulate cumulative Android chunks
+      rec.onresult?.(
+        Object.assign(new Event("result"), {
+          resultIndex: 0,
+          results: {
+            length: 3,
+            0: { isFinal: true, length: 1, 0: { transcript: "check" } },
+            1: { isFinal: true, length: 1, 0: { transcript: "check nose" } },
+            2: { isFinal: true, length: 1, 0: { transcript: "check nose tire" } }
+          }
+        })
+      );
+
+      vi.advanceTimersByTime(450);
+      dispatchPointer(btn, "pointerup");
+
+      expect(processLocallyMutated).toBe(false);
+      expect(finals).toEqual(["CHECK NOSE TIRE"]);
+      unbind();
+    } finally {
+      delete (window as Window & { SpeechRecognition?: unknown }).SpeechRecognition;
+      Object.defineProperty(navigator, "userAgent", {
+        value: origUa,
+        configurable: true
+      });
+    }
   });
 });
 

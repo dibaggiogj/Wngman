@@ -43,7 +43,6 @@ export interface SpeechRecognitionLike extends EventTarget {
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
-  processLocally?: boolean;
   onstart?: (() => void) | null;
   onaudiostart?: (() => void) | null;
   onspeechstart?: (() => void) | null;
@@ -69,10 +68,8 @@ export interface HoldToDictateOptions {
   readonly onFinalTranscript: (normalizedText: string) => void;
 }
 
-let localSpeechRejectedOnline = false;
-
 export function resetVoiceDictationStateForTests(): void {
-  localSpeechRejectedOnline = false;
+  // Reserved test reset hook (expanded in Q12.8 for HUD teardown)
 }
 
 export function createVoiceInterimStrip(): HTMLDivElement {
@@ -401,20 +398,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
-    let usedLocalMode = false;
-    const isHeadlessNativeSpeech =
-      typeof navigator !== "undefined" &&
-      navigator.webdriver === true &&
-      Function.prototype.toString.call(Ctor).includes("[native code]");
-    if (!localSpeechRejectedOnline && !isHeadlessNativeSpeech && "processLocally" in rec) {
-      try {
-        rec.processLocally = true;
-        usedLocalMode = rec.processLocally === true;
-      } catch {
-        usedLocalMode = false;
-      }
-    }
-
     const clearStartupWatchdog = (): void => {
       if (startupWatchdogTimer !== null) {
         clearTimeout(startupWatchdogTimer);
@@ -457,17 +440,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         showToast(
           "MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE",
           "error"
-        );
-      } else if (
-        usedLocalMode &&
-        (errCode === "LANGUAGE-NOT-SUPPORTED" || errCode === "SERVICE-NOT-AVAILABLE") &&
-        (typeof navigator === "undefined" || navigator.onLine !== false)
-      ) {
-        localSpeechRejectedOnline = true;
-        recordDiagnosticError("SPEECH", "LOCAL_PACK_FALLBACK");
-        showToast(
-          "ON-DEVICE VOICE PACK UNAVAILABLE — HOLD AGAIN TO DICTATE",
-          "info"
         );
       } else if (
         errCode === "NETWORK" ||
