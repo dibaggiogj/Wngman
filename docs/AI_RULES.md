@@ -39,21 +39,19 @@
    - Edit files directly on disk with 100% complete code—zero placeholders (`// ...rest of file`), stubs, or dead code.
    - **Hard Ceiling:** Maximum **700 lines** per code/stylesheet file (enforced by CI). Static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the 700-line cap.
    - **Target Zone:** Aim for **200–450 lines** on new modules so future updates and UI/UX refinements never force emergency splits.
-5. **Mandatory Test Coverage Mandate:**
+5. **Mandatory Test Coverage & Closeout Verification Mandate:**
    - **Logic, Data & Worker Changes (`Lane B` / `Lane C` / `Lane D`):** Add or update **Vitest** unit and security tests (including negative `400`/`403`/`429` route tests for Worker endpoints).
-   - **UI, Layout & Routing Changes (`Lane A` / `Lane B`):** Add or update **Playwright** E2E assertions covering **mobile portrait**, **mobile landscape**, and **iPad** viewports (`>= 44×44 px` touch targets, zero unintended overflow, offline resilience).
-6. **Atomic Commits & Branch Discipline (`staging` Only):**
-   - Work strictly on `staging` (or an explicitly approved feature branch off `staging`)—NEVER commit or push directly to `main`.
-   - Create **atomic commits on `staging`** (one logical commit per queued item, ordered bottom-up so leaf modules land cleanly before entry wiring) once verification passes and commit approval is given. Never merge a Pull Request to `main` unless all GitHub Actions checks are green.
-   - **No Unsolicited Refactors:** Never modify files outside the active Build Queue scope, and never mix unrelated refactoring with feature work.
-7. **Queue Closeout & 6-Field Notebook Handoff Block:**
-   - Close every Build Queue with green `npm run check` (+ Playwright E2E when UI/routing changes), an **Adversarial Self-Audit**, a numbered **Aviation QA Checklist**, and a single standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO AI PWA DESIGN)** containing ONLY these 6 compact fields:
+   - **UI, Layout & Routing Changes (`Lane A` / `Lane B`):** Add or update **Playwright** E2E assertions covering **mobile portrait** (`360×800`, `390×844`), **mobile landscape** (`844×390`), and **iPad** (`834×1194`) viewports (`>= 44×44 px` touch targets, zero unintended overflow, offline resilience).
+   - **Atomic Commits & Branch Discipline (`staging` Only):** Work strictly on `staging` (or an explicitly approved feature branch off `staging`)—NEVER commit or push directly to `main`. Create **atomic commits on `staging`** (one logical commit per queued item, ordered bottom-up so leaf modules land cleanly before entry wiring) once verification passes and commit approval is given. Never merge a Pull Request to `main` unless all GitHub Actions checks are green, and never modify files outside the active Build Queue scope.
+6. **Queue Closeout & 7-Field Notebook Handoff Block:**
+   - Close every Build Queue with green `npm run check` (+ `CI=1 npm run test:e2e` when UI/routing changes + `npm audit --omit=dev`), an **Adversarial Self-Audit**, and a single standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO WNGMAN)** containing ONLY these 7 compact fields (with **zero duplicate checklist** outside the block):
      1. `QUEUE / BRANCH / GIT STATUS`
      2. `ITEMS & DEVIATIONS`
      3. `FILES CHANGED` (`CREATED`, `MODIFIED`, `DELETED`)
      4. `LIVING DOCS UPDATED`
      5. `VERIFICATION & AUDIT`
      6. `FOLLOW-UPS / HARDWARE CHECKS`
+     7. `FIELD QA CHECKLIST (staging.wngman.app)`
 
 ---
 
@@ -142,8 +140,12 @@
 
 ## 8. Mandatory Pre-Commit & Closeout Verification Gate
 
-Before creating atomic `staging` commits or emitting the **Notebook Handoff Block**, verify:
+### 8.A Pre-Commit Verification Checklist
+Before creating atomic `staging` commits, verify:
 - `[ ]` **Plan & Clause Match:** Approved ALL-CAPS `PAGE`/`MODAL`/`BUTTON` spec; every `DONE WHEN` satisfied and zero `MUST NEVER` violated; strictly `Wngman` / `MX Wngman`.
 - `[ ]` **Size & Slice Clean:** Complete files, `<= 700` lines (target `200–450`; static catalogs exempted), downward slice imports intact, living docs synced.
 - `[ ]` **IT, Security & iPad Safe:** Zero external CDNs/trackers/`eval`/secrets, local-only identity & optional carrier filters, `>= 44×44 px` touch targets, fetch timeouts + `Content-Type` checks, hardware tracks + `torch` stopped cleanly.
-- `[ ]` **Tests, Commits & Handoff:** `npm run check` (+ multi-viewport Playwright E2E when UI/routing changes) green, Adversarial Self-Audit + Aviation QA Checklist complete, atomic `staging` commits created, and 6-field **NOTEBOOK HANDOFF (COPY BACK TO AI PWA DESIGN)** output.
+- `[ ]` **Tests & Audit Green:** `npm run check` (+ multi-viewport `CI=1 npm run test:e2e` when UI/routing changes + `npm audit --omit=dev`) green, Adversarial Self-Audit complete, and atomic `staging` commits created.
+
+### 8.B Standalone 7-Field Notebook Handoff Output
+End every Build Queue response with a **SINGLE** standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO WNGMAN)** containing ONLY Fields `1`–`7` (`QUEUE / BRANCH / GIT STATUS`, `ITEMS & DEVIATIONS`, `FILES CHANGED`, `LIVING DOCS UPDATED`, `VERIFICATION & AUDIT`, `FOLLOW-UPS / HARDWARE CHECKS`, and `FIELD QA CHECKLIST (staging.wngman.app)`)—with **no duplicate QA checklist outside the block**.

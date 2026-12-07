@@ -1,6 +1,6 @@
 ---
 trigger: manual
-description: "On-demand Adversarial Self-Audit rubric and 6-field Notebook Handoff Block template for closing MX Wngman Build Queues."
+description: "On-demand Adversarial Self-Audit rubric and 7-field Notebook Handoff Block template for closing MX Wngman Build Queues."
 ---
 
 # MX Wngman — Adversarial Release Audit & Notebook Handoff (`@release-audit`)
@@ -26,15 +26,17 @@ Run this audit across `git status` and `git diff` before creating atomic `stagin
 5. **Verification & Atomic `staging` Discipline:**
    - Branch is `staging`, every `DONE WHEN` / `MUST NEVER` clause is met, `npm run check` (+ multi-viewport Playwright E2E if UI/routing changed) exited `0`, and changes split cleanly into one atomic commit per queued item.
 
-## 2. Exact 6-Field Notebook Handoff Block Template
-End every Build Queue response with an Aviation QA Checklist followed by this exact standalone `text` block (ONLY these 6 fields):
+## 2. Exact 7-Field Notebook Handoff Block Template
+End every Build Queue response with this exact standalone `text` block (ONLY these 7 fields — do NOT duplicate the Field QA Checklist outside the block):
 
 ```text
-NOTEBOOK HANDOFF (COPY BACK TO AI PWA DESIGN)
+NOTEBOOK HANDOFF (COPY BACK TO WNGMAN)
 1. QUEUE / BRANCH / GIT STATUS: Build Queue #<N> (<Lane>) | branch: staging | <clean / pushed commit SHAs>
 2. ITEMS & DEVIATIONS: <Q<N>.1..Q<N>.k status; "Zero deviations" or concise approved edge-case resolution>
 3. FILES CHANGED: CREATED: [<paths or none>] | MODIFIED: [<paths or none>] | DELETED: [<paths or none>]
 4. LIVING DOCS UPDATED: <exact docs updated or "None required">
-5. VERIFICATION & AUDIT: <npm run check / Vitest / Playwright results + Adversarial Self-Audit pass summary>
+5. VERIFICATION & AUDIT: <npm run check / Vitest / Playwright / npm audit / bundle sizes + Adversarial Self-Audit pass summary>
 6. FOLLOW-UPS / HARDWARE CHECKS: <on-device iPad/mobile/Cloudflare checks or "None">
+7. FIELD QA CHECKLIST (staging.wngman.app):
+   1. <Compact numbered plain-English aviation QA steps using ALL-CAPS PAGE / MODAL / BUTTON names>
 ```
