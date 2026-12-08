@@ -16,8 +16,10 @@ export interface ChecklistNoteItem {
   readonly by: string;
   readonly doneBy: string;
   readonly createdAt: number;
-  readonly updatedAt: number;
+  readonly updatedAt?: number;
   readonly doneAt: number;
+  readonly updatedBy?: string;
+  readonly openedBy?: string;
 }
 
 export interface LocalPhotoMeta {
@@ -67,7 +69,7 @@ export function sortChecklistNotes(
   return [...notes].sort((a, b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
     if (!a.done) return a.createdAt - b.createdAt;
-    return (b.doneAt || b.updatedAt) - (a.doneAt || a.updatedAt);
+    return (b.doneAt || b.updatedAt || 0) - (a.doneAt || a.updatedAt || 0);
   });
 }
 
@@ -453,6 +455,15 @@ export async function importHomeNotesSnapshot(
   }
   for (const incoming of notes) {
     if (!incoming?.id || !incoming?.text) continue;
+    const rawUpdatedAt = Number(incoming.updatedAt);
+    const cleanUpdatedBy =
+      typeof incoming.updatedBy === "string"
+        ? incoming.updatedBy.trim().toUpperCase()
+        : "";
+    const cleanOpenedBy =
+      typeof incoming.openedBy === "string"
+        ? incoming.openedBy.trim().toUpperCase()
+        : "";
     map.set(incoming.id, {
       id: incoming.id,
       text: String(incoming.text).trim().toUpperCase(),
@@ -460,7 +471,11 @@ export async function importHomeNotesSnapshot(
       by: String(incoming.by || "MECH").toUpperCase(),
       doneBy: String(incoming.doneBy || "").toUpperCase(),
       createdAt: Number(incoming.createdAt) || Date.now(),
-      updatedAt: Number(incoming.updatedAt) || Date.now(),
+      ...(Number.isFinite(rawUpdatedAt) && rawUpdatedAt > 0
+        ? { updatedAt: rawUpdatedAt }
+        : {}),
+      ...(cleanUpdatedBy ? { updatedBy: cleanUpdatedBy } : {}),
+      ...(cleanOpenedBy ? { openedBy: cleanOpenedBy } : {}),
       doneAt: Number(incoming.doneAt) || 0
     });
   }

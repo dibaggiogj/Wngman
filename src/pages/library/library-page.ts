@@ -12,7 +12,6 @@ import {
   pickLocalFile
 } from "@features/backup-io/backup-io";
 import { openQrScannerModal } from "@features/qr-sync/qr-modals";
-import { openFolderNameModal } from "@pages/library/library-folder-modals";
 import {
   buildLibraryDocRow,
   buildLibraryFolderTile,
@@ -353,7 +352,10 @@ export function mountLibraryPage(container: HTMLElement): void {
           newFolderBtn.id = "btn-lib-new-folder";
           newFolderBtn.textContent = "+ NEW FOLDER";
           newFolderBtn.addEventListener("click", () => {
-            openFolderNameModal({ mode: "create", parentId: null });
+            void import("@pages/library/library-folder-modals").then(
+              ({ openFolderNameModal }) =>
+                openFolderNameModal({ mode: "create", parentId: null })
+            );
           });
 
           rootRow.append(rootLbl, newFolderBtn);
@@ -429,7 +431,10 @@ export function mountLibraryPage(container: HTMLElement): void {
           newSubBtn.id = "btn-lib-new-folder";
           newSubBtn.textContent = "+ NEW FOLDER";
           newSubBtn.addEventListener("click", () => {
-            openFolderNameModal({ mode: "create", parentId: currentFolderId });
+            void import("@pages/library/library-folder-modals").then(
+              ({ openFolderNameModal }) =>
+                openFolderNameModal({ mode: "create", parentId: currentFolderId })
+            );
           });
           ctxActions.appendChild(newSubBtn);
         }

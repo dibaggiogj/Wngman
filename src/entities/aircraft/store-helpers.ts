@@ -1,13 +1,18 @@
 import {
   applyCowlDoorCardTap,
+  cleanMechanicCallsign,
   normalizeAircraftArea,
   normalizeAircraftBoardStatus,
   sanitizeAircraftStatusReason,
+  sanitizeAircraftTimers,
+  sanitizeCowlDoorMetaMap,
   type AircraftLotoItem,
   type AircraftSyncedSnapshot,
   type AircraftTabRecord,
+  type AircraftTimer,
   type AircraftUndoEntry,
-  type CowlDoorState
+  type CowlDoorState,
+  type SyncedItemAttribution
 } from "@entities/aircraft/model";
 import {
   sortChecklistNotes,
@@ -20,6 +25,7 @@ import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { makeId, normalizeStation3 } from "@shared/lib/format";
+import { ApiError } from "@shared/lib/http";
 import {
   deleteLocalBinary,
   deleteLocalPrefix,
@@ -38,6 +44,109 @@ export interface FlightLookupResponse {
 }
 
 const AC_PHOTOS_ROOT = "wngman/ac-photos";
+
+export function isCrewFlightAuthRejectedError(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    (err.status === 401 || err.status === 403) &&
+    (err.code === "CREW_TOKEN_REVOKED" ||
+      err.code === "CREW_ACCESS_REQUIRED" ||
+      err.code === "CREW_TOKEN_INVALID" ||
+      err.code === "CREW_GROUP_SUSPENDED" ||
+      err.code === "CREW_ACCESS_DENIED" ||
+      err.code === "CREW_TOKEN_MISSING")
+  );
+}
+
+export function normalizeAircraftLaunchTail(tailRaw: string): string {
+  const cleanTail = tailRaw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!cleanTail) return "";
+  const normalized = /^[0-9]/.test(cleanTail)
+    ? `N${cleanTail.replace(/-/g, "")}`
+    : cleanTail.startsWith("N")
+      ? cleanTail.replace(/-/g, "")
+      : cleanTail;
+  return normalized.length >= 2 ? normalized : "";
+}
+
+export function buildAddedNoteRecord(
+  text: string,
+  actorRaw: string,
+  now: number
+): ChecklistNoteItem {
+  const cleanActor = cleanMechanicCallsign(actorRaw);
+  return {
+    id: makeId("acnote"),
+    text,
+    done: false,
+    by: actorRaw,
+    doneBy: "",
+    ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
+    createdAt: now,
+    updatedAt: now,
+    doneAt: 0
+  };
+}
+
+export function buildToggledNotesList(
+  notes: readonly ChecklistNoteItem[],
+  noteId: string,
+  actorRaw: string,
+  now: number
+): ChecklistNoteItem[] {
+  const cleanActor = cleanMechanicCallsign(actorRaw);
+  return sortChecklistNotes(
+    notes.map((n) => {
+      if (n.id !== noteId) return n;
+      const nextDone = !n.done;
+      const preservedOpener = n.openedBy || cleanMechanicCallsign(n.by) || "";
+      const nextOpenedBy = nextDone ? preservedOpener : cleanActor || preservedOpener;
+      return {
+        ...n,
+        done: nextDone,
+        doneBy: nextDone ? actorRaw : "",
+        ...(nextOpenedBy ? { openedBy: nextOpenedBy } : {}),
+        ...(cleanActor ? { updatedBy: cleanActor } : {}),
+        updatedAt: now,
+        doneAt: nextDone ? now : 0
+      };
+    })
+  );
+}
+
+export interface RemoteCloseoutMatchOptions {
+  readonly closedTurnId?: string;
+  readonly closedAt?: number;
+  readonly isLiveEvent?: boolean;
+  readonly wasSyncedToRoom?: boolean;
+}
+
+export function shouldAcceptRemoteAircraftCloseout(
+  target: Pick<AircraftTabRecord, "turnId" | "createdAt">,
+  options: RemoteCloseoutMatchOptions
+): boolean {
+  const localTurn = (target.turnId ?? "").trim();
+  const remoteTurn = (options.closedTurnId ?? "").trim();
+  if (localTurn && remoteTurn) {
+    return localTurn === remoteTurn;
+  }
+  if (localTurn && !remoteTurn) {
+    if (!options.isLiveEvent || !options.wasSyncedToRoom) return false;
+    if (
+      typeof options.closedAt === "number" &&
+      options.closedAt > 0 &&
+      target.createdAt > options.closedAt
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 export function collectCustomDoorsForFleet(fleetRaw: string): DoorCardDefinition[] {
   const norm = normalizeFleetCode(fleetRaw);
@@ -72,8 +181,10 @@ export function createInitialAircraftRecord(params: {
     ron: "",
     eta: "",
     status: "",
+    timers: [],
     loto: [],
     cowlDoorStates: {},
+    cowlDoorMeta: {},
     openedHistory: [],
     syncedDoors: collectCustomDoorsForFleet(params.fleet),
     notes: [],
@@ -172,6 +283,7 @@ export function buildLotoItemRecord(
     const val = String(v ?? "").trim().toUpperCase().slice(0, 48);
     if (val) customClean[k] = val;
   }
+  const cleanActor = cleanMechanicCallsign(actor);
   return {
     id: makeId("loto"),
     type: typeId,
@@ -185,8 +297,69 @@ export function buildLotoItemRecord(
     done: false,
     pulledBy: actor,
     verifiedBy: "",
+    ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
     createdAt: now,
     updatedAt: now
+  };
+}
+
+export function buildToggledLotoList(
+  list: readonly AircraftLotoItem[],
+  lotoId: string,
+  actorRaw: string,
+  now: number
+): AircraftLotoItem[] {
+  const cleanActor = cleanMechanicCallsign(actorRaw);
+  return list.map((item) => {
+    if (item.id !== lotoId) return item;
+    const nextDone = !item.done;
+    const preservedOpener =
+      item.openedBy || cleanMechanicCallsign(item.pulledBy) || "";
+    const nextOpenedBy = nextDone ? preservedOpener : cleanActor || preservedOpener;
+    return {
+      ...item,
+      done: nextDone,
+      verifiedBy: nextDone ? actorRaw : "",
+      ...(nextOpenedBy ? { openedBy: nextOpenedBy } : {}),
+      ...(cleanActor ? { updatedBy: cleanActor } : {}),
+      updatedAt: now
+    };
+  });
+}
+
+export function buildVerifiedAllLotoList(
+  list: readonly AircraftLotoItem[],
+  actorRaw: string,
+  now: number
+): AircraftLotoItem[] {
+  const cleanActor = cleanMechanicCallsign(actorRaw);
+  return list.map((item) => {
+    if (item.done) return item;
+    const preservedOpener =
+      item.openedBy || cleanMechanicCallsign(item.pulledBy) || "";
+    return {
+      ...item,
+      done: true,
+      verifiedBy: actorRaw,
+      ...(preservedOpener ? { openedBy: preservedOpener } : {}),
+      ...(cleanActor ? { updatedBy: cleanActor } : {}),
+      updatedAt: now
+    };
+  });
+}
+
+export function buildAddedTimerRecord(
+  label: string,
+  durationSec: number,
+  actorRaw: string,
+  now: number
+): AircraftTimer {
+  return {
+    id: makeId("tmr"),
+    label,
+    endsAt: now + durationSec * 1_000,
+    durationSec,
+    createdBy: cleanMechanicCallsign(actorRaw) || "MECH"
   };
 }
 
@@ -196,6 +369,7 @@ export function buildTaskAppliedTab(
   actor: string,
   now: number
 ): AircraftTabRecord {
+  const cleanActor = cleanMechanicCallsign(actor);
   const addedLoto: AircraftLotoItem[] = template.lotoSteps.map((s) => ({
     id: makeId("loto"),
     type: s.type,
@@ -209,11 +383,13 @@ export function buildTaskAppliedTab(
     done: false,
     pulledBy: actor,
     verifiedBy: "",
+    ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
     createdAt: now,
     updatedAt: now
   }));
 
   let workingStates: Readonly<Record<string, CowlDoorState>> = { ...ac.cowlDoorStates };
+  let workingMeta: Readonly<Record<string, SyncedItemAttribution>> = { ...ac.cowlDoorMeta };
   let workingHistory: readonly string[] = [...ac.openedHistory];
   for (const cStep of template.cowlSteps) {
     if ((workingStates[cStep.cardId] ?? "untouched") !== "open") {
@@ -222,12 +398,16 @@ export function buildTaskAppliedTab(
           fleet: ac.fleet,
           syncedDoors: ac.syncedDoors,
           cowlDoorStates: workingStates,
+          cowlDoorMeta: workingMeta,
           openedHistory: workingHistory
         },
-        cStep.cardId
+        cStep.cardId,
+        actor,
+        now
       );
       if (stepRes.changed) {
         workingStates = stepRes.nextStates;
+        workingMeta = stepRes.nextMeta;
         workingHistory = stepRes.nextOpenedHistory;
       }
     }
@@ -239,6 +419,7 @@ export function buildTaskAppliedTab(
     done: false,
     by: actor,
     doneBy: "",
+    ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
     createdAt: now + idx,
     updatedAt: now + idx,
     doneAt: 0
@@ -250,6 +431,7 @@ export function buildTaskAppliedTab(
     addedLotoIds: addedLoto.map((l) => l.id),
     addedNoteIds: addedNotes.map((n) => n.id),
     previousCowlStates: { ...ac.cowlDoorStates },
+    previousCowlMeta: { ...ac.cowlDoorMeta },
     previousOpenedHistory: [...ac.openedHistory],
     createdAt: now
   };
@@ -258,6 +440,7 @@ export function buildTaskAppliedTab(
     ...ac,
     loto: [...ac.loto, ...addedLoto],
     cowlDoorStates: workingStates,
+    cowlDoorMeta: workingMeta,
     openedHistory: workingHistory,
     notes: sortChecklistNotes([...ac.notes, ...addedNotes]),
     undoStack: [...ac.undoStack, undoEntry],
@@ -281,6 +464,7 @@ export function buildTaskUndoneTab(
       loto: ac.loto.filter((l) => !rmLoto.has(l.id)),
       notes: ac.notes.filter((n) => !rmNotes.has(n.id)),
       cowlDoorStates: { ...top.previousCowlStates },
+      cowlDoorMeta: top.previousCowlMeta ? { ...top.previousCowlMeta } : {},
       openedHistory: [...top.previousOpenedHistory],
       undoStack: ac.undoStack.slice(0, -1),
       lastActionAt: now,
@@ -300,6 +484,8 @@ export function buildRestoredAircraftTabs(
       area: normalizeAircraftArea(s.area),
       boardStatus,
       statusReason: sanitizeAircraftStatusReason(s.statusReason, boardStatus),
+      timers: sanitizeAircraftTimers(s.timers),
+      cowlDoorMeta: sanitizeCowlDoorMetaMap(s.cowlDoorMeta),
       id: makeId("ac"),
       turnId:
         typeof s.turnId === "string" && s.turnId.trim().length > 0

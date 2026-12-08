@@ -1,4 +1,24 @@
 import {
+  cleanMechanicCallsign,
+  formatPassiveAttribution,
+  formatTimerDisplay,
+  formatUtcHhMmZ,
+  getSuppressedTimerIdsForTail,
+  hasOverdueAircraftTimer,
+  nextSequentialTimerLabel,
+  resolveLeftRailAlertTier,
+  sanitizeAircraftTimers,
+  sanitizeCowlDoorMetaMap,
+  sortAircraftTimers,
+  summarizeOpenPeerAttribution,
+  validateAndParseTimerInput,
+  type AircraftTimer,
+  type LeftRailAlertTier,
+  type OpenPeerAttributionSummary,
+  type PeerAttributionCandidate,
+  type SyncedItemAttribution
+} from "@entities/aircraft/timers-attribution";
+import {
   sortChecklistNotes,
   type ChecklistNoteItem,
   type LocalPhotoMeta
@@ -19,11 +39,28 @@ import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/flee
 
 export {
   BOARD_STATUS_PRESET_REASONS,
+  cleanMechanicCallsign,
+  formatPassiveAttribution,
+  formatTimerDisplay,
+  formatUtcHhMmZ,
+  hasOverdueAircraftTimer,
+  nextSequentialTimerLabel,
   normalizeAircraftArea,
   normalizeAircraftBoardStatus,
+  resolveLeftRailAlertTier,
   sanitizeAircraftStatusReason,
+  sanitizeAircraftTimers,
+  sanitizeCowlDoorMetaMap,
+  sortAircraftTimers,
+  summarizeOpenPeerAttribution,
+  validateAndParseTimerInput,
   type AircraftArea,
-  type AircraftBoardStatus
+  type AircraftBoardStatus,
+  type AircraftTimer,
+  type LeftRailAlertTier,
+  type OpenPeerAttributionSummary,
+  type PeerAttributionCandidate,
+  type SyncedItemAttribution
 };
 
 export type CowlDoorState = "untouched" | "open" | "latched";
@@ -43,7 +80,9 @@ export interface AircraftLotoItem {
   readonly pulledBy: string;
   readonly verifiedBy: string;
   readonly createdAt: number;
-  readonly updatedAt: number;
+  readonly updatedAt?: number;
+  readonly updatedBy?: string;
+  readonly openedBy?: string;
 }
 
 export interface AircraftUndoEntry {
@@ -52,6 +91,7 @@ export interface AircraftUndoEntry {
   readonly addedLotoIds: readonly string[];
   readonly addedNoteIds: readonly string[];
   readonly previousCowlStates: Readonly<Record<string, CowlDoorState>>;
+  readonly previousCowlMeta?: Readonly<Record<string, SyncedItemAttribution>>;
   readonly previousOpenedHistory: readonly string[];
   readonly createdAt: number;
 }
@@ -73,8 +113,10 @@ export interface AircraftSyncedSnapshot {
   readonly ron: string;
   readonly eta: string;
   readonly status: string;
+  readonly timers?: readonly AircraftTimer[];
   readonly loto: readonly AircraftLotoItem[];
   readonly cowlDoorStates: Readonly<Record<string, CowlDoorState>>;
+  readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
   readonly openedHistory: readonly string[];
   readonly syncedDoors: readonly DoorCardDefinition[];
   readonly notes: readonly ChecklistNoteItem[];
@@ -84,6 +126,8 @@ export interface AircraftSyncedSnapshot {
 
 export interface AircraftTabRecord extends AircraftSyncedSnapshot {
   readonly id: string;
+  readonly timers: readonly AircraftTimer[];
+  readonly cowlDoorMeta: Readonly<Record<string, SyncedItemAttribution>>;
   readonly photos: readonly LocalPhotoMeta[];
   readonly undoStack: readonly AircraftUndoEntry[];
   readonly lookingUp: boolean;
@@ -95,10 +139,13 @@ export interface EffectiveCowlCardView {
   readonly card: ResolvedCowlDoorCard;
   readonly state: CowlDoorState;
   readonly lockedByCore: boolean;
+  readonly attribution?: SyncedItemAttribution;
 }
 
 export function getResolvedAircraftCowlCards(
-  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates">
+  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates"> & {
+    readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
+  }
 ): EffectiveCowlCardView[] {
   const rawCards = getCowlAndDoorCardsForFleet(ac.fleet, ac.syncedDoors);
   return rawCards.map((card) => {
@@ -107,30 +154,43 @@ export function getResolvedAircraftCowlCards(
       ? (ac.cowlDoorStates[card.coupledPeerId] ?? "untouched")
       : "untouched";
     const lockedByCore = card.cowlRole === "fan" && peerState === "open";
+    const effectiveState: CowlDoorState = lockedByCore ? "untouched" : rawState;
+    const meta = effectiveState !== "untouched" ? ac.cowlDoorMeta?.[card.id] : undefined;
     return {
       card,
-      state: lockedByCore ? "untouched" : rawState,
-      lockedByCore
+      state: effectiveState,
+      lockedByCore,
+      ...(meta ? { attribution: meta } : {})
     };
   });
 }
 
 export function applyCowlDoorCardTap(
-  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory">,
-  cardId: string
+  ac: Pick<
+    AircraftTabRecord,
+    "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory"
+  > & {
+    readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
+  },
+  cardId: string,
+  actorRaw = "",
+  nowMs = 0
 ): {
   readonly changed: boolean;
   readonly nextStates: Readonly<Record<string, CowlDoorState>>;
+  readonly nextMeta: Readonly<Record<string, SyncedItemAttribution>>;
   readonly nextOpenedHistory: readonly string[];
   readonly lockedMessage?: string;
   readonly upgradedFromFan?: boolean;
 } {
+  const baseMeta = ac.cowlDoorMeta ?? {};
   const views = getResolvedAircraftCowlCards(ac);
   const target = views.find((v) => v.card.id === cardId);
   if (!target) {
     return {
       changed: false,
       nextStates: ac.cowlDoorStates,
+      nextMeta: baseMeta,
       nextOpenedHistory: ac.openedHistory
     };
   }
@@ -139,14 +199,36 @@ export function applyCowlDoorCardTap(
     return {
       changed: false,
       nextStates: ac.cowlDoorStates,
+      nextMeta: baseMeta,
       nextOpenedHistory: ac.openedHistory,
       lockedMessage: "FAN COWLS TRACKED UNDER OPEN FAN / CORE COWLS"
     };
   }
 
   const nextStates: Record<string, CowlDoorState> = { ...ac.cowlDoorStates };
+  const nextMeta: Record<string, SyncedItemAttribution> = { ...baseMeta };
   let history = [...ac.openedHistory];
   let upgradedFromFan = false;
+  const actor = cleanMechanicCallsign(actorRaw);
+
+  const stampOpened = (id: string): void => {
+    if (nowMs <= 0) return;
+    nextMeta[id] = {
+      ...(actor ? { openedBy: actor, updatedBy: actor } : {}),
+      updatedAt: nowMs
+    };
+  };
+
+  const stampLatched = (id: string): void => {
+    if (nowMs <= 0) return;
+    const prev = nextMeta[id];
+    const resolvedUpdatedBy = actor || prev?.updatedBy || "";
+    nextMeta[id] = {
+      ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
+      ...(resolvedUpdatedBy ? { updatedBy: resolvedUpdatedBy } : {}),
+      updatedAt: nowMs
+    };
+  };
 
   if (target.card.cowlRole === "fan_core" && target.card.coupledPeerId) {
     const fanPeerView = views.find((v) => v.card.id === target.card.coupledPeerId);
@@ -156,17 +238,20 @@ export function applyCowlDoorCardTap(
       if (fanState === "open" || fanState === "latched") {
         upgradedFromFan = fanState === "open";
         nextStates[target.card.coupledPeerId] = "untouched";
+        delete nextMeta[target.card.coupledPeerId];
         if (fanPeerView && fanState === "open") {
           history = history.filter((lbl) => lbl !== fanPeerView.card.fullLabel);
         }
       }
       nextStates[cardId] = "open";
+      stampOpened(cardId);
       if (!history.includes(target.card.fullLabel)) {
         history.push(target.card.fullLabel);
       }
       return {
         changed: true,
         nextStates,
+        nextMeta,
         nextOpenedHistory: history,
         upgradedFromFan
       };
@@ -174,16 +259,18 @@ export function applyCowlDoorCardTap(
 
     if (target.state === "open") {
       nextStates[cardId] = "latched";
-      return { changed: true, nextStates, nextOpenedHistory: history };
+      stampLatched(cardId);
+      return { changed: true, nextStates, nextMeta, nextOpenedHistory: history };
     }
 
-    // Re-opening latched FAN / CORE COWLS also locks any active FAN COWLS card
     nextStates[target.card.coupledPeerId] = "untouched";
+    delete nextMeta[target.card.coupledPeerId];
     nextStates[cardId] = "open";
+    stampOpened(cardId);
     if (!history.includes(target.card.fullLabel)) {
       history.push(target.card.fullLabel);
     }
-    return { changed: true, nextStates, nextOpenedHistory: history };
+    return { changed: true, nextStates, nextMeta, nextOpenedHistory: history };
   }
 
   const nextState: CowlDoorState =
@@ -194,34 +281,50 @@ export function applyCowlDoorCardTap(
         : "open";
 
   nextStates[cardId] = nextState;
-  if (nextState === "open" && !history.includes(target.card.fullLabel)) {
-    history.push(target.card.fullLabel);
+  if (nextState === "open") {
+    stampOpened(cardId);
+    if (!history.includes(target.card.fullLabel)) {
+      history.push(target.card.fullLabel);
+    }
+  } else {
+    stampLatched(cardId);
   }
 
   return {
     changed: true,
     nextStates,
+    nextMeta,
     nextOpenedHistory: history
   };
 }
 
 export function applyCowlDoorCardReset(
-  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory">,
+  ac: Pick<
+    AircraftTabRecord,
+    "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory"
+  > & {
+    readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
+  },
   cardId: string
 ): {
   readonly nextStates: Readonly<Record<string, CowlDoorState>>;
+  readonly nextMeta: Readonly<Record<string, SyncedItemAttribution>>;
   readonly nextOpenedHistory: readonly string[];
 } {
   const views = getResolvedAircraftCowlCards(ac);
   const target = views.find((v) => v.card.id === cardId);
   const nextStates: Record<string, CowlDoorState> = { ...ac.cowlDoorStates };
+  const nextMeta: Record<string, SyncedItemAttribution> = {
+    ...(ac.cowlDoorMeta ?? {})
+  };
   delete nextStates[cardId];
+  delete nextMeta[cardId];
 
   const nextOpenedHistory = target
     ? ac.openedHistory.filter((lbl) => lbl !== target.card.fullLabel)
     : [...ac.openedHistory];
 
-  return { nextStates, nextOpenedHistory };
+  return { nextStates, nextMeta, nextOpenedHistory };
 }
 
 export function applyVerifyAllCowlsDoors(
@@ -235,6 +338,56 @@ export function applyVerifyAllCowlsDoors(
     }
   }
   return nextStates;
+}
+
+export function applyVerifyAllCowlsDoorsWithMeta(
+  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates"> & {
+    readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
+  },
+  actorRaw: string,
+  nowMs: number
+): {
+  readonly nextStates: Readonly<Record<string, CowlDoorState>>;
+  readonly nextMeta: Readonly<Record<string, SyncedItemAttribution>>;
+} {
+  const views = getResolvedAircraftCowlCards(ac);
+  const nextStates: Record<string, CowlDoorState> = { ...ac.cowlDoorStates };
+  const nextMeta: Record<string, SyncedItemAttribution> = {
+    ...(ac.cowlDoorMeta ?? {})
+  };
+  const actor = cleanMechanicCallsign(actorRaw);
+
+  for (const view of views) {
+    if (view.state === "open") {
+      nextStates[view.card.id] = "latched";
+      if (nowMs > 0) {
+        const prev = nextMeta[view.card.id];
+        const resolvedUpdatedBy = actor || prev?.updatedBy || "";
+        nextMeta[view.card.id] = {
+          ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
+          ...(resolvedUpdatedBy ? { updatedBy: resolvedUpdatedBy } : {}),
+          updatedAt: nowMs
+        };
+      }
+    }
+  }
+  return { nextStates, nextMeta };
+}
+
+export function summarizeAircraftOpenCowlPeers(
+  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates"> & {
+    readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
+  },
+  currentMechanicName: string
+): OpenPeerAttributionSummary {
+  const views = getResolvedAircraftCowlCards(ac);
+  return summarizeOpenPeerAttribution(
+    views.map((v) => ({
+      isOpen: v.state === "open",
+      openedBy: ac.cowlDoorMeta?.[v.card.id]?.openedBy
+    })),
+    currentMechanicName
+  );
 }
 
 export function computeAircraftSafetyCounts(
@@ -264,6 +417,26 @@ export function computeAircraftSafetyCounts(
     latchedCowlCount,
     hasOpenSafetyItem: openLotoCount > 0 || openCowlCount > 0
   };
+}
+
+export function computeLeftRailTabAlertTier(
+  ac: Pick<
+    AircraftTabRecord,
+    "fleet" | "syncedDoors" | "cowlDoorStates" | "loto" | "hasUnreadComms"
+  > & {
+    readonly timers?: readonly AircraftTimer[];
+  },
+  nowMs = Date.now()
+): LeftRailAlertTier {
+  const safety = computeAircraftSafetyCounts(ac);
+  return resolveLeftRailAlertTier(
+    {
+      hasOpenSafetyItem: safety.hasOpenSafetyItem,
+      timers: ac.timers,
+      hasUnreadComms: ac.hasUnreadComms
+    },
+    nowMs
+  );
 }
 
 export function getLotoButtonVisual(
@@ -334,8 +507,10 @@ export function toSyncedAircraftSnapshot(ac: AircraftTabRecord): AircraftSyncedS
     ron: ac.ron,
     eta: ac.eta,
     status: ac.status,
+    timers: sanitizeAircraftTimers(ac.timers),
     loto: ac.loto,
     cowlDoorStates: ac.cowlDoorStates,
+    cowlDoorMeta: sanitizeCowlDoorMetaMap(ac.cowlDoorMeta),
     openedHistory: ac.openedHistory,
     syncedDoors: ac.syncedDoors,
     notes: ac.notes,
@@ -381,6 +556,8 @@ export function mergeRemoteAircraftSnapshot(
       Number(remote.lastActionAt) || 0
     ) || local.updatedAt;
 
+  const suppressedTimers = getSuppressedTimerIdsForTail(local.tail);
+
   return {
     ...local,
     ...(resolvedTurnId ? { turnId: resolvedTurnId } : {}),
@@ -406,11 +583,18 @@ export function mergeRemoteAircraftSnapshot(
     ron: remote.ron !== undefined ? String(remote.ron).toUpperCase() : local.ron,
     eta: remote.eta !== undefined ? String(remote.eta).toUpperCase() : local.eta,
     status: remote.status !== undefined ? String(remote.status).toUpperCase() : local.status,
+    timers: Array.isArray(remote.timers)
+      ? sanitizeAircraftTimers(remote.timers, suppressedTimers)
+      : sanitizeAircraftTimers(local.timers, suppressedTimers),
     loto: Array.isArray(remote.loto) ? remote.loto : local.loto,
     cowlDoorStates:
       remote.cowlDoorStates && typeof remote.cowlDoorStates === "object"
         ? remote.cowlDoorStates
         : local.cowlDoorStates,
+    cowlDoorMeta:
+      remote.cowlDoorMeta && typeof remote.cowlDoorMeta === "object"
+        ? sanitizeCowlDoorMetaMap(remote.cowlDoorMeta)
+        : sanitizeCowlDoorMetaMap(local.cowlDoorMeta),
     openedHistory: mergedOpened,
     syncedDoors: Array.from(doorMap.values()),
     notes: Array.isArray(remote.notes) ? sortChecklistNotes(remote.notes) : local.notes,

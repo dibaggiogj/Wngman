@@ -226,20 +226,59 @@ body.profile-locked .rail-btn.lockable {
 .rail-ac-tail { white-space: nowrap; line-height: 1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .rail-ac-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
-.rail-loto-dot { position: absolute; left: 0.42rem; top: 50%; transform: translateY(-50%); width: 0.54rem; height: 0.54rem; border-radius: 50%; flex-shrink: 0; background-color: var(--green); }
-.rail-ac-btn.active .rail-loto-dot { box-shadow: 0 0 0 1.5px rgba(11, 17, 26, 0.55); }
-.rail-loto-dot.open { background-color: var(--red); }
-.rail-loto-dot.has-unread { animation: wng-ac-dot-green-blue 1s infinite; }
-.rail-loto-dot.open.has-unread { animation: wng-ac-dot-red-blue 1s infinite; }
+.rail-loto-dot { position: absolute; left: 0.42rem; top: 50%; transform: translateY(-50%); width: 0.54rem; height: 0.54rem; border-radius: 50%; flex-shrink: 0; background-color: var(--border-strong); }
+.rail-ac-btn.active .rail-loto-dot { background-color: rgba(11, 17, 26, 0.42); box-shadow: 0 0 0 1.5px rgba(11, 17, 26, 0.55); }
+html[data-theme="light"] .rail-ac-btn.active .rail-loto-dot { background-color: rgba(255, 255, 255, 0.58); box-shadow: 0 0 0 1.5px rgba(15, 23, 42, 0.45); }
 
-@keyframes wng-ac-dot-red-blue {
-  0%, 49% { background-color: var(--red); box-shadow: 0 0 5px var(--red); }
-  50%, 100% { background-color: var(--blue); box-shadow: 0 0 6px var(--blue); }
+/* Strict 4-Tier Dark Cockpit Precedence: 1. RED Open Safety > 2. AMBER Overdue Timer Pulse > 3. BLUE Unread Comms > 4. Unlit Nominal */
+.rail-loto-dot.open,
+.rail-ac-btn.active .rail-loto-dot.open { background-color: var(--red); box-shadow: 0 0 0 1.5px var(--surface); }
+.rail-ac-btn.active .rail-loto-dot.open { box-shadow: 0 0 0 1.5px rgba(11, 17, 26, 0.78); }
+
+.rail-ac-btn.has-overdue-timer:not(.has-open-safety):not(.active) {
+  border-color: var(--accent);
+  animation: wng-rail-overdue-tab 1.25s ease-in-out infinite;
+}
+.rail-loto-dot.timer-overdue {
+  background-color: var(--accent);
+  animation: wng-rail-overdue-dot 1.25s ease-in-out infinite;
+}
+.rail-ac-btn.active.has-overdue-timer:not(.has-open-safety) {
+  animation: wng-rail-overdue-active-tab 1.25s ease-in-out infinite;
+}
+.rail-ac-btn.active .rail-loto-dot.timer-overdue {
+  background-color: var(--bg);
+  border: 2px solid #ffffff;
+  animation: wng-rail-overdue-active-dot 1.25s ease-in-out infinite;
+}
+html[data-theme="red"] .rail-ac-btn.active .rail-loto-dot.timer-overdue {
+  background-color: #000000;
+  border-color: #ffe8e5;
 }
 
-@keyframes wng-ac-dot-green-blue {
-  0%, 49% { background-color: var(--green); box-shadow: 0 0 5px var(--green); }
-  50%, 100% { background-color: var(--blue); box-shadow: 0 0 6px var(--blue); }
+.rail-loto-dot.has-unread,
+.rail-ac-btn.active .rail-loto-dot.has-unread {
+  background-color: var(--blue);
+}
+
+@keyframes wng-rail-overdue-tab {
+  0%, 100% { background-color: var(--surface); border-color: var(--border-strong); }
+  50% { background-color: var(--accent-soft); border-color: var(--accent); }
+}
+
+@keyframes wng-rail-overdue-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--accent-soft); }
+  50% { opacity: 0.42; box-shadow: 0 0 6px 2px var(--accent); }
+}
+
+@keyframes wng-rail-overdue-active-tab {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 2px var(--accent-hover); }
+}
+
+@keyframes wng-rail-overdue-active-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.38; }
 }
 
 .main-content {

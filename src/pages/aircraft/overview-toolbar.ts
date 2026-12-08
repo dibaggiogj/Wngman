@@ -1,4 +1,11 @@
 import {
+  formatTimerDisplay,
+  hasOverdueAircraftTimer,
+  sortAircraftTimers
+} from "@entities/aircraft/model";
+import { getActiveAircraft } from "@entities/aircraft/store";
+import { subscribeAircraftTimerTicks } from "@entities/aircraft/timers-attribution";
+import {
   computeToolbarPartition,
   getToolLayout,
   type ToolbarPartitionResult
@@ -7,11 +14,13 @@ import {
   getToolRegistryEntry,
   openToolModal
 } from "@features/toolkit/registry";
-import { requestLibraryTab } from "@pages/library/library-page";
-import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import type {
+  openAircraftTimersModal as OpenTimersModalFn,
+  openAircraftToolBagModal as OpenToolBagModalFn
+} from "@pages/aircraft/timers-modal";
+import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { onAppEvent } from "@shared/lib/events";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
-import { openCustomModal } from "@shared/ui/toast-modal";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export interface AircraftOverviewToolbarHandle {
   readonly cardEl: HTMLDivElement;
@@ -19,10 +28,34 @@ export interface AircraftOverviewToolbarHandle {
   readonly destroy: () => void;
 }
 
+interface TimersModalModule {
+  readonly openAircraftTimersModal: typeof OpenTimersModalFn;
+  readonly openAircraftToolBagModal: typeof OpenToolBagModalFn;
+}
+
 let activeToolbarCleanup: (() => void) | null = null;
+let cachedTimersModalMod: TimersModalModule | null = null;
+let timersModalLoadPromise: Promise<TimersModalModule | null> | null = null;
+
+function warmTimersModalChunk(): Promise<TimersModalModule | null> {
+  if (cachedTimersModalMod) {
+    return Promise.resolve(cachedTimersModalMod);
+  }
+  if (!timersModalLoadPromise) {
+    timersModalLoadPromise = import("@pages/aircraft/timers-modal")
+      .then((mod) => {
+        cachedTimersModalMod = mod;
+        return mod;
+      })
+      .catch(() => {
+        timersModalLoadPromise = null;
+        return null;
+      });
+  }
+  return timersModalLoadPromise;
+}
 
 export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
-  // Clean up any prior instance so ResizeObserver and window listeners never leak
   activeToolbarCleanup?.();
   activeToolbarCleanup = null;
 
@@ -31,10 +64,35 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
   cardEl.className = "card ac-toolbar-card";
   cardEl.dataset.singleRow = "true";
 
-  // 1. Far-Left Reserved Anchor Slot for Queue #15 (Q15.1 Quick Ramp & Cure Timers)
+  // 1. Far-Left Reserved Anchor Slot for Q15.1 Quick Ramp & Cure Timers
   const timersAnchorEl = document.createElement("div");
   timersAnchorEl.className = "ac-toolbar-timers-slot";
   timersAnchorEl.dataset.slot = "timers-anchor";
+
+  const timersBtn = document.createElement("button");
+  timersBtn.type = "button";
+  timersBtn.id = "btn-ac-timers";
+  timersBtn.className = "ac-toolbar-timers-btn is-idle";
+  timersBtn.title = "TIMERS";
+  timersBtn.setAttribute("aria-label", "OPEN TIMERS");
+
+  const timersChipTop = document.createElement("span");
+  timersChipTop.className = "ac-timers-chip-top";
+
+  const stopwatchSvg = createUiIcon("stopwatch", {
+    className: "ac-timers-top-icon"
+  });
+
+  const extraPillEl = document.createElement("span");
+  extraPillEl.className = "ac-timers-extra-pill slashed-nums hidden";
+
+  timersChipTop.append(stopwatchSvg, extraPillEl);
+
+  const timersChipTime = document.createElement("span");
+  timersChipTime.className = "ac-timers-chip-time slashed-nums hidden";
+
+  timersBtn.append(timersChipTop, timersChipTime);
+  timersAnchorEl.appendChild(timersBtn);
 
   // 2. Middle Ranked BAR Icon Buttons (strictly non-scrolling, non-wrapping)
   const barSlotsEl = document.createElement("div");
@@ -50,6 +108,9 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
 
   cardEl.append(timersAnchorEl, barSlotsEl, bagBtn);
 
+  let lastChipShapeKey = "";
+  let lastRenderedSignature = "";
+
   const measureCurrentPartition = (): ToolbarPartitionResult => {
     const winW = typeof window !== "undefined" ? window.innerWidth : 834;
     const isMobilePortrait = winW <= 480;
@@ -57,13 +118,13 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     let availableMiddleWidthPx = 0;
     if (!isMobilePortrait) {
       const cardWidth = cardEl.clientWidth;
-      const timersW =
-        timersAnchorEl.childElementCount > 0 ? timersAnchorEl.offsetWidth + 8 : 0;
-      // Reserve stable 64px for TOOL BAG button + count badge to prevent threshold oscillation
+      const measuredTimersW = timersAnchorEl.offsetWidth;
+      const fallbackTimersW = timersBtn.classList.contains("is-active") ? 132 : 46;
+      const timersW = (measuredTimersW > 0 ? measuredTimersW : fallbackTimersW) + 8;
       if (cardWidth > 0) {
         availableMiddleWidthPx = Math.max(0, cardWidth - 20 - timersW - 8 - 64);
       } else {
-        availableMiddleWidthPx = Math.max(180, winW - 210);
+        availableMiddleWidthPx = Math.max(180, winW - 210 - timersW);
       }
     }
 
@@ -75,12 +136,10 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     });
   };
 
-  let lastRenderedSignature = "";
-
-  const refresh = (): void => {
+  const renderBarAndBag = (): void => {
     const partition = measureCurrentPartition();
     const bagCount = partition.bagModalEntries.length;
-    const nextSignature = `${partition.visibleBarIds.join(",")}|bag:${bagCount}`;
+    const nextSignature = `${partition.visibleBarIds.join(",")}|bag:${bagCount}|chip:${lastChipShapeKey}`;
     if (nextSignature === lastRenderedSignature) {
       return;
     }
@@ -117,120 +176,87 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     }
   };
 
-  const openToolBagModal = (): void => {
-    const partition = measureCurrentPartition();
+  const syncTimersChip = (nowMs = Date.now()): boolean => {
+    const timers = sortAircraftTimers(getActiveAircraft()?.timers ?? []);
+    if (timers.length === 0) {
+      timersBtn.className = "ac-toolbar-timers-btn is-idle";
+      timersChipTime.classList.add("hidden");
+      timersChipTime.textContent = "";
+      extraPillEl.classList.add("hidden");
+      extraPillEl.textContent = "";
+      timersBtn.setAttribute("aria-label", "OPEN TIMERS");
+      timersBtn.title = "TIMERS";
+      const changed = lastChipShapeKey !== "idle";
+      lastChipShapeKey = "idle";
+      return changed;
+    }
 
-    openCustomModal({
-      id: "modal_ac_tool_bag",
-      title: "TOOL BAG",
-      size: "md",
-      closeOnBackdrop: true,
-      render: (bodyEl, handle) => {
-        // Subtle corner ⚙ shortcut jumping straight to LIBRARY -> TOOL BOX in CONFIG mode
-        const topRow = document.createElement("div");
-        topRow.className = "tool-bag-top-bar";
-        topRow.dataset.singleRow = "true";
+    const lead = timers[0]!;
+    const disp = formatTimerDisplay(lead.endsAt, nowMs);
+    const anyOverdue = hasOverdueAircraftTimer(timers, nowMs);
+    timersBtn.className = anyOverdue
+      ? "ac-toolbar-timers-btn is-active is-overdue"
+      : "ac-toolbar-timers-btn is-active";
 
-        const hintSpan = document.createElement("span");
-        hintSpan.className = "tool-bag-top-hint";
-        setNonDanglingText(
-          hintSpan,
-          partition.overflowBarIds.length > 0
-            ? "INCLUDES OVERFLOW BAR TOOLS FOR THIS SCREEN WIDTH"
-            : "QUICK-ACCESS BAG & OVERFLOW BAR TOOLS"
-        );
+    if (timersChipTime.textContent !== disp.text) {
+      timersChipTime.textContent = disp.text;
+    }
+    timersChipTime.classList.remove("hidden");
 
-        const cfgShortcutBtn = document.createElement("button");
-        cfgShortcutBtn.type = "button";
-        cfgShortcutBtn.id = "btn-tool-bag-config";
-        cfgShortcutBtn.className = "btn-secondary btn-icon-sq";
-        setButtonIcon(cfgShortcutBtn, "gear", "CONFIGURE TOOL BOX");
-        cfgShortcutBtn.addEventListener("click", () => {
-          handle.close();
-          requestLibraryTab("toolbox", { toolboxConfig: true });
-          emitAppEvent("navigate", { page: "library" });
-        });
-
-        topRow.append(hintSpan, cfgShortcutBtn);
-        bodyEl.appendChild(topRow);
-
-        if (partition.bagModalEntries.length === 0) {
-          const emptyBox = document.createElement("div");
-          emptyBox.className = "tool-bag-empty-box";
-
-          const emptyTitle = document.createElement("div");
-          emptyTitle.className = "tool-bag-empty-title";
-          setNonDanglingText(emptyTitle, "NO TOOLS IN YOUR BAG YET");
-
-          const emptySub = document.createElement("div");
-          emptySub.className = "tool-bag-empty-sub";
-          setNonDanglingText(
-            emptySub,
-            "CONFIGURE YOUR TOOL BAR & TOOL BAG IN LIBRARY → TOOL BOX"
-          );
-
-          const openBoxBtn = document.createElement("button");
-          openBoxBtn.type = "button";
-          openBoxBtn.id = "btn-tool-bag-open-toolbox";
-          openBoxBtn.className = "btn-primary";
-          openBoxBtn.textContent = "OPEN TOOL BOX";
-          openBoxBtn.addEventListener("click", () => {
-            handle.close();
-            requestLibraryTab("toolbox", { toolboxConfig: false });
-            emitAppEvent("navigate", { page: "library" });
-          });
-
-          emptyBox.append(emptyTitle, emptySub, openBoxBtn);
-          bodyEl.appendChild(emptyBox);
-          return;
-        }
-
-        const grid = document.createElement("div");
-        grid.className = "tool-bag-grid";
-
-        for (const item of partition.bagModalEntries) {
-          const entry = getToolRegistryEntry(item.id);
-          if (!entry) continue;
-
-          const tile = document.createElement("button");
-          tile.type = "button";
-          tile.className = "tool-bag-tile";
-          tile.dataset.toolId = entry.id;
-          tile.dataset.toolSource = item.source;
-          tile.setAttribute("aria-label", `OPEN ${entry.label}`);
-
-          const iconSpan = document.createElement("span");
-          iconSpan.className = "tool-bag-tile-icon";
-          iconSpan.appendChild(createUiIcon(entry.icon));
-          tile.appendChild(iconSpan);
-
-          const labelSpan = document.createElement("span");
-          labelSpan.className = "tool-bag-tile-label";
-          labelSpan.textContent = entry.label;
-          tile.appendChild(labelSpan);
-
-          if (item.source === "bar-overflow" && item.barRank !== undefined) {
-            const badge = document.createElement("span");
-            badge.className = "pill pill-amber tool-bag-overflow-tag";
-            badge.textContent = `BAR #${item.barRank}`;
-            tile.appendChild(badge);
-          }
-
-          tile.addEventListener("click", () => {
-            // Close TOOL BAG first so Device Back / ✕ returns directly to AIRCRAFT OVERVIEW
-            handle.close();
-            void openToolModal(entry.id);
-          });
-
-          grid.appendChild(tile);
-        }
-
-        bodyEl.appendChild(grid);
+    const extraCount = timers.length - 1;
+    if (extraCount >= 1) {
+      const pillText = `+${extraCount}`;
+      if (extraPillEl.textContent !== pillText) {
+        extraPillEl.textContent = pillText;
       }
-    });
+      extraPillEl.classList.remove("hidden");
+    } else {
+      extraPillEl.classList.add("hidden");
+      extraPillEl.textContent = "";
+    }
+
+    const extraLabel = extraCount >= 1 ? ` (+${extraCount} MORE)` : "";
+    timersBtn.setAttribute(
+      "aria-label",
+      `TIMERS: ${lead.label} ${disp.text}${extraLabel}`
+    );
+    timersBtn.title = `${lead.label}: ${disp.text}${extraLabel}`;
+
+    const nextShape = `${anyOverdue ? "over" : "act"}:${extraCount}`;
+    const changed = nextShape !== lastChipShapeKey;
+    lastChipShapeKey = nextShape;
+    return changed;
   };
 
-  bagBtn.addEventListener("click", openToolBagModal);
+  const refresh = (): void => {
+    syncTimersChip(Date.now());
+    renderBarAndBag();
+  };
+
+  timersBtn.addEventListener("click", () => {
+    const ac = getActiveAircraft();
+    if (!ac) return;
+    if (cachedTimersModalMod) {
+      cachedTimersModalMod.openAircraftTimersModal(ac.id);
+      return;
+    }
+    void warmTimersModalChunk().then((mod) => {
+      if (mod) mod.openAircraftTimersModal(ac.id);
+      else recordDiagnosticError("LAZY", "AC_TIMERS_MODAL_CHUNK_ERR");
+    });
+  });
+
+  bagBtn.addEventListener("click", () => {
+    const partition = measureCurrentPartition();
+    if (cachedTimersModalMod) {
+      cachedTimersModalMod.openAircraftToolBagModal(partition);
+      return;
+    }
+    void warmTimersModalChunk().then((mod) => {
+      if (mod) mod.openAircraftToolBagModal(partition);
+      else recordDiagnosticError("LAZY", "AC_TOOL_BAG_MODAL_CHUNK_ERR");
+    });
+  });
 
   let resizeObserver: ResizeObserver | null = null;
   const onViewportResize = (): void => {
@@ -238,6 +264,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
       destroy();
       return;
     }
+    lastRenderedSignature = "";
     refresh();
   };
 
@@ -246,6 +273,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
       onViewportResize();
     });
     resizeObserver.observe(cardEl);
+    resizeObserver.observe(timersAnchorEl);
   }
   if (typeof window !== "undefined") {
     window.addEventListener("resize", onViewportResize);
@@ -260,7 +288,16 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
 
   const unsubNav = onAppEvent("navigate", ({ page }) => {
     if (page === "overview") {
+      void warmTimersModalChunk();
       refresh();
+    }
+  });
+
+  const unsubTick = subscribeAircraftTimerTicks((nowMs) => {
+    const shapeChanged = syncTimersChip(nowMs);
+    if (shapeChanged) {
+      lastRenderedSignature = "";
+      renderBarAndBag();
     }
   });
 
@@ -275,6 +312,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     }
     unsubLib();
     unsubNav();
+    unsubTick();
     if (activeToolbarCleanup === destroy) {
       activeToolbarCleanup = null;
     }

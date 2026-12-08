@@ -6,6 +6,7 @@ export const APP_BUILD_DATE = "2026-12-03";
 export const IDB_NAME = "wngman_db_v2";
 export const IDB_VERSION = 2;
 export const HOLD_CONFIRM_MS = 700;
+export const UNDO_TOAST_MS = 5_000;
 
 export const IDB_STORES = {
   PROFILE_PREFS: "profile_prefs",
@@ -26,6 +27,7 @@ export type IdbStoreName = (typeof IDB_STORES)[keyof typeof IDB_STORES];
 
 export const LIMITS = {
   MAX_OPEN_AIRCRAFT: 6,
+  MAX_AIRCRAFT_TIMERS: 5,
   MAX_FAVORITE_LOBBIES: 15,
   MAX_STATION_LOBBIES: 50,
   LOBBY_NAME_MIN_LEN: 2,

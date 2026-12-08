@@ -33,7 +33,8 @@ export type UiIconName =
   | "speakerOn"
   | "speakerMuted"
   | "pen"
-  | "undo";
+  | "undo"
+  | "stopwatch";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -382,6 +383,16 @@ export function createUiIcon(
       svg.append(
         makePath("M9 14 4 9l5-5"),
         makePath("M4 9h10.5a5.5 5.5 0 0 1 0 11H11")
+      );
+      break;
+    }
+    case "stopwatch": {
+      svg.append(
+        makePath("M9.8 2.5h4.4", "none", "2.1"),
+        makePath("M12 2.5v2.3", "none", "2.1"),
+        makePath("m17.5 5.6 1.4-1.4", "none", "2"),
+        makeCircle("12", "13.3", "7.7"),
+        makePath("M12 9.3v4.1l2.6 1.7", "none", "2.1")
       );
       break;
     }

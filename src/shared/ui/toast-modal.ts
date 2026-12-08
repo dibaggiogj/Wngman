@@ -114,6 +114,16 @@ export function showToast(
   }, durationMs);
 }
 
+export function dismissToast(): void {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (typeof document !== "undefined") {
+    document.getElementById("wngman-toast")?.classList.remove("show");
+  }
+}
+
 export function hasOpenModal(): boolean {
   return modalStack.length > 0;
 }

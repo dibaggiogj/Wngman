@@ -2,6 +2,7 @@ import {
   formatFolderPathLabel,
   getFolderSubtreeCounts,
   type LocalDocFolder,
+  type LocalDocKind,
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
@@ -13,13 +14,6 @@ import {
   shareQuickRefCardViaQrOrFile,
   shareTaskTemplateViaQrOrFile
 } from "@features/qr-sync/qr-modals";
-import {
-  formatDocKindBadgeText,
-  getDocKindBadgeClass,
-  openDocRowActionsSheet,
-  openFolderActionsSheet
-} from "@pages/library/library-folder-modals";
-import { openLibraryGuideModal } from "@pages/library/library-guide-modal";
 import {
   createSortModeToggleButton,
   type LibrarySortMode
@@ -59,8 +53,24 @@ export function groupItemsByAta<T extends { readonly ataChapter: string }>(
   return sortedKeys.map((k) => [k, map.get(k) ?? []]);
 }
 
+function formatDocKindBadgeText(kind: LocalDocKind): string {
+  if (kind === "pdf") return "PDF";
+  if (kind === "image") return "IMG";
+  return "CARD";
+}
+
+function getDocKindBadgeClass(kind: LocalDocKind): string {
+  if (kind === "pdf") return "pill pill-red doc-kind-badge";
+  if (kind === "image") return "pill pill-blue doc-kind-badge";
+  return "pill pill-amber doc-kind-badge";
+}
+
 export function openQrHelpModal(): void {
-  openLibraryGuideModal("create");
+  void import("@pages/library/library-guide-modal").then(
+    ({ openLibraryGuideModal }) => {
+      openLibraryGuideModal("create");
+    }
+  );
 }
 
 export function buildLibraryFolderTile(
@@ -113,7 +123,11 @@ export function buildLibraryFolderTile(
     `FOLDER ACTIONS FOR ${folder.name}`
   );
   moreBtn.addEventListener("click", () => {
-    openFolderActionsSheet(folder, callbacks);
+    void import("@pages/library/library-folder-modals").then(
+      ({ openFolderActionsSheet }) => {
+        openFolderActionsSheet(folder, callbacks);
+      }
+    );
   });
 
   tile.append(mainBtn, moreBtn);
@@ -206,7 +220,11 @@ export function buildLibraryDocRow(
   setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${doc.title}`);
   moreBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
-    openDocRowActionsSheet(doc);
+    void import("@pages/library/library-folder-modals").then(
+      ({ openDocRowActionsSheet }) => {
+        openDocRowActionsSheet(doc);
+      }
+    );
   });
 
   row.append(main, moreBtn);

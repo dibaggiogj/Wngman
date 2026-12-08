@@ -58,6 +58,227 @@
 .ac-toolbar-bag-btn:hover:not(:disabled) { background-color: var(--accent); color: var(--accent-text); }
 .ac-toolbar-bag-count { font-size: 0.75rem; font-weight: 900; line-height: 1; }
 
+/* Q15.1 Far-Left TOOL BAR Stopwatch Anchor (Quiet Dark-Neutral Idle -> Active Countdown -> Pulsing Red Overdue) */
+.ac-toolbar-timers-btn {
+  min-width: 46px;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: var(--radius-ctrl);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-variant-numeric: slashed-zero tabular-nums;
+}
+.ac-toolbar-timers-btn.is-idle {
+  width: 46px;
+  padding: 0;
+}
+.ac-toolbar-timers-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.ac-toolbar-timers-btn.is-active {
+  border-color: var(--accent);
+  background-color: var(--bg-elev);
+  color: var(--text);
+}
+.ac-toolbar-timers-btn.is-active .ac-timers-top-icon {
+  color: var(--accent);
+}
+.ac-toolbar-timers-btn.is-overdue {
+  background-color: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red);
+  animation: wng-timer-overdue-pulse 1.15s ease-in-out infinite;
+}
+.ac-toolbar-timers-btn.is-overdue .ac-timers-top-icon {
+  color: currentColor;
+}
+html[data-theme="red"] .ac-toolbar-timers-btn.is-overdue {
+  background-color: #c81e32;
+  border-color: #ff99a3;
+  color: #ffe8e5;
+}
+.ac-timers-chip-top {
+  display: contents;
+}
+.ac-timers-top-icon { order: 1; }
+.ac-timers-chip-time {
+  order: 2;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  font-variant-numeric: slashed-zero tabular-nums;
+  white-space: nowrap;
+}
+.ac-timers-extra-pill {
+  order: 3;
+  padding: 1px 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 0.64rem;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: slashed-zero tabular-nums;
+  white-space: nowrap;
+}
+.ac-toolbar-timers-btn.is-overdue .ac-timers-extra-pill {
+  background-color: rgba(239, 68, 68, 0.22);
+  border-color: currentColor;
+  color: currentColor;
+}
+
+/* Lazy TIMERS MODAL (Compact Single Add Row + Dynamic Connector Active Timer Rows) */
+.timers-modal-stack { display: flex; flex-direction: column; gap: 10px; }
+.timer-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.timer-add-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.timer-add-btn.is-at-cap {
+  opacity: 0.48;
+  background-color: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+.timer-hm-input {
+  width: 54px !important;
+  min-width: 48px;
+  height: 44px;
+  min-height: 44px;
+  padding: 6px 4px !important;
+  text-align: center;
+  font-size: max(1rem, 16px) !important;
+  font-variant-numeric: slashed-zero tabular-nums;
+  flex-shrink: 0;
+}
+.timer-hm-sep {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  user-select: none;
+}
+.timer-desc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  font-size: max(1rem, 16px) !important;
+}
+.timers-active-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.timer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--radius-card);
+  background-color: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  min-width: 0;
+}
+.timer-row.is-overdue {
+  background-color: var(--red-soft);
+  border-color: var(--red);
+}
+html[data-theme="red"] .timer-row.is-overdue {
+  background-color: #2a070d;
+  border-color: #ff99a3;
+}
+.timer-row-label {
+  max-width: 52%;
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: var(--text);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.timer-row-connector {
+  flex: 1 1 14px;
+  min-width: 12px;
+  height: 1.5px;
+  background-color: var(--border-strong);
+}
+.timer-row.is-overdue .timer-row-connector {
+  background-color: var(--red);
+  opacity: 0.68;
+}
+.timer-row-time {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+  font-variant-numeric: slashed-zero tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.timer-row.is-overdue .timer-row-time {
+  color: var(--red);
+  animation: wng-timer-overdue-text 1.15s ease-in-out infinite;
+}
+html[data-theme="red"] .timer-row.is-overdue .timer-row-time {
+  color: #ffe8e5;
+}
+.timer-del-x {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-ctrl);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 900;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.timer-del-x:hover:not(:disabled) {
+  background-color: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+@keyframes wng-timer-overdue-pulse {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--red-soft); }
+  50% { filter: brightness(1.1); box-shadow: 0 0 0 2.5px var(--red-soft); }
+}
+
+@keyframes wng-timer-overdue-text {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.46; }
+}
+
 /* TOOL BAG Modal (3-Column Grid + Corner ⚙ + Empty State) */
 .tool-bag-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tool-bag-top-hint { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
@@ -106,10 +327,55 @@
   .toolbox-grid { grid-template-columns: 1fr; }
   .toolbox-seg-4 { gap: 5px; }
   .toolbox-seg-btn { padding: 8px 2px; font-size: 0.71rem; letter-spacing: 0.01em; }
-  .ac-toolbar-card { padding: 7px 8px; gap: 6px; }
-  .ac-toolbar-bar-slots { gap: 5px; }
-  .ac-toolbar-tool-btn { width: 44px; height: 44px; }
-  .ac-toolbar-bag-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 8px; }
+  .ac-toolbar-card { padding: 6px 5px; gap: 3px; }
+  .ac-toolbar-bar-slots { gap: 3px; }
+  .ac-toolbar-tool-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  .ac-toolbar-bag-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 5px; gap: 2px; }
+  .ac-toolbar-bag-btn .ui-svg-icon { width: 1.05rem; height: 1.05rem; }
+  .ac-toolbar-bag-count { font-size: 0.68rem; }
+
+  .ac-toolbar-timers-btn {
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 2px 3px;
+  }
+  .ac-toolbar-timers-btn.is-idle {
+    width: 44px;
+    padding: 0;
+  }
+  .ac-toolbar-timers-btn.is-active {
+    max-width: 60px;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ac-toolbar-timers-btn.is-active .ac-timers-top-icon {
+    width: 13px;
+    height: 13px;
+  }
+  .ac-timers-chip-top {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    line-height: 1;
+  }
+  .ac-timers-extra-pill {
+    padding: 0 3px;
+    font-size: 0.56rem;
+    line-height: 1.1;
+  }
+  .ac-timers-chip-time {
+    font-size: 0.65rem;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+
+  .timer-add-row { gap: 4px; }
+  .timer-hm-input { width: 46px !important; min-width: 44px; padding: 6px 2px !important; }
+  .timer-row { gap: 6px; padding-left: 10px; }
+  .timer-row-label { max-width: 44%; font-size: 0.76rem; }
+  .timer-row-time { font-size: 0.82rem; }
   .tool-bag-grid { gap: 6px; }
   .tool-bag-tile { padding: 8px 4px; min-height: 76px; }
   .tool-bag-tile-label { font-size: 0.67rem; }
