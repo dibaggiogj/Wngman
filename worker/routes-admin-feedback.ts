@@ -14,6 +14,7 @@ import {
   AdminUpdateGroupSchema,
   invalidateGroupPolicyCache
 } from "./crew-groups";
+import { invalidateApiSettingsCache } from "./flight-settings-cache";
 import {
   errorJson,
   getAdminDoStub,
@@ -254,6 +255,9 @@ export async function handleAdminRoutes(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data)
       });
+      if (r.ok) {
+        await invalidateApiSettingsCache();
+      }
       return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
     }
   }

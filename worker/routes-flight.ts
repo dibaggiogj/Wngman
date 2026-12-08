@@ -1,4 +1,13 @@
-import { checkEdgeRateLimit, verifyWngmanToken } from "./auth";
+import {
+  checkEdgeRateLimit,
+  verifyCrewRequest,
+  verifyWngmanToken
+} from "./auth";
+import { getCachedGroupPolicyMap } from "./crew-groups";
+import {
+  FlightLookupQuerySchema,
+  getCachedApiSettings
+} from "./flight-settings-cache";
 import {
   WORKER_USER_AGENT,
   errorJson,
@@ -6,7 +15,6 @@ import {
   jsonResponse,
   normalizeWorkerStationIcao,
   toWorkerStation3,
-  type ApiSettingsRecord,
   type WorkerEnv
 } from "./types";
 
@@ -278,55 +286,88 @@ function selectBestLeg(
   return scored[0]?.leg ?? null;
 }
 
-async function resolveNatSafeFlightBucketKey(
-  request: Request,
-  url: URL,
-  env: WorkerEnv
-): Promise<{ readonly key: string; readonly hasDeviceKey: boolean }> {
-  const crewTok = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
-  const secret = (env.JWT_SECRET ?? "").trim();
-  if (crewTok && secret.length >= 16) {
-    const verified = await verifyWngmanToken(crewTok, secret);
-    if (verified?.role === "crew") {
-      const grp = verified.g ?? "DEFAULT";
-      const dev = verified.deviceId ?? `iat_${verified.iat}`;
-      return { key: `flight:crew:${grp}:${dev}`, hasDeviceKey: true };
-    }
-  }
-  const rawDev = (
-    request.headers.get("X-Wngman-Device-Id") ??
-    url.searchParams.get("deviceId") ??
-    ""
-  ).trim();
-  if (/^[a-zA-Z0-9_-]{4,64}$/.test(rawDev)) {
-    return { key: `flight:dev:${rawDev}`, hasDeviceKey: true };
-  }
-  const clientIp = request.headers.get("CF-Connecting-IP") ?? "local";
-  return { key: `flight:ip:${clientIp}`, hasDeviceKey: false };
-}
-
 export async function handleFlightLookupRoute(
   request: Request,
   url: URL,
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
-  const clientIp = request.headers.get("CF-Connecting-IP") ?? "local";
-  const bucket = await resolveNatSafeFlightBucketKey(request, url, env);
-  if (bucket.hasDeviceKey && !checkEdgeRateLimit(`flight:nat:${clientIp}`, 600, 60_000)) {
-    return errorJson("RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
-  }
-  if (!checkEdgeRateLimit(bucket.key, 45, 60_000)) {
-    return errorJson("RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+  // 1. Fail-closed Crew QR Edge Gate BEFORE flight cache, GlobalAdminDO, or upstream APIs
+  const jwtSecret = (env.JWT_SECRET ?? "").trim();
+  if (jwtSecret.length < 16) {
+    return errorJson(
+      "CREW AUTHENTICATION NOT CONFIGURED",
+      "AUTH_UNCONFIGURED",
+      503,
+      request,
+      env.APP_ENV
+    );
   }
 
-  const rawTail = (url.searchParams.get("tail") ?? "")
+  const rawToken =
+    request.headers.get("X-Wngman-Crew-Token")?.trim() ||
+    url.searchParams.get("token")?.trim() ||
+    "";
+  if (!rawToken) {
+    return errorJson(
+      "CREW QR REQUIRED FOR LIVE FLIGHT DATA",
+      "CREW_ACCESS_REQUIRED",
+      401,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  const verifiedSig = await verifyWngmanToken(rawToken, jwtSecret);
+  if (!verifiedSig || verifiedSig.role !== "crew") {
+    return errorJson(
+      "INVALID CREW ACCESS TOKEN",
+      "CREW_ACCESS_REQUIRED",
+      401,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  const policyMap = await getCachedGroupPolicyMap(env);
+  const crewAuth = await verifyCrewRequest(request, url, env, policyMap);
+  if (!crewAuth.ok) {
+    return errorJson(
+      crewAuth.error,
+      "CREW_TOKEN_REVOKED",
+      403,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  // 2. Strict NAT-safe rate limiting keyed ONLY by groupId:deviceId (never shared airport IP)
+  const actorDevice = (
+    crewAuth.payload.deviceId ||
+    request.headers.get("X-Wngman-Device-Id") ||
+    url.searchParams.get("deviceId") ||
+    `iat_${crewAuth.payload.iat}`
+  )
     .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-  const tail = rawTail.startsWith("N") ? rawTail : rawTail ? `N${rawTail}` : "";
+    .slice(0, 48);
+  const rateKey = `flight:crew:${crewAuth.groupId}:${actorDevice}`;
+  if (!checkEdgeRateLimit(rateKey, 45, 60_000)) {
+    return errorJson(
+      "RATE LIMIT EXCEEDED",
+      "RATE_LIMITED",
+      429,
+      request,
+      env.APP_ENV
+    );
+  }
 
-  if (!/^N[1-9][0-9A-Z]{0,4}$/.test(tail) || tail.length < 2) {
+  // 3. Shared Zod input validation on query string parameters
+  const parsedQuery = FlightLookupQuerySchema.safeParse({
+    tail: url.searchParams.get("tail") ?? "",
+    station: url.searchParams.get("station") ?? undefined,
+    force: url.searchParams.get("force") ?? undefined
+  });
+  if (!parsedQuery.success) {
     return errorJson(
       "INVALID US TAIL NUMBER",
       "INVALID_TAIL",
@@ -336,9 +377,10 @@ export async function handleFlightLookupRoute(
     );
   }
 
+  const tail = parsedQuery.data.tail;
   const stationIcao =
-    normalizeWorkerStationIcao(url.searchParams.get("station") ?? "") || "KDAL";
-  const force = url.searchParams.get("force") === "1";
+    normalizeWorkerStationIcao(parsedQuery.data.station ?? "") || "KDAL";
+  const force = parsedQuery.data.force === "1";
 
   const edgeCache = getEdgeCache();
   const tailCacheReq = new Request(
@@ -358,19 +400,9 @@ export async function handleFlightLookupRoute(
     }
   }
 
+  // 4. 60-second isolate + Edge Cache api-settings shield ahead of GlobalAdminDO
+  const settings = await getCachedApiSettings(env);
   const adminStub = getAdminDoStub(env);
-  const settingsRes = await adminStub
-    .fetch("https://internal/api-settings")
-    .then((r) => (r.ok ? (r.json() as Promise<{ settings: ApiSettingsRecord }>) : null))
-    .catch(() => null);
-
-  const settings: ApiSettingsRecord = settingsRes?.settings ?? {
-    provider: "APIMARKET",
-    monthlyUnitCap: 4800,
-    fidsCacheMinutes: 15,
-    tailCacheMinutes: 5,
-    updatedAt: ""
-  };
 
   let matched: NormalizedFlightCandidate | null = null;
   let capExceeded = false;

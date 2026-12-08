@@ -26,7 +26,8 @@ import {
 } from "@entities/aircraft/store";
 import {
   getHomeStation3,
-  getHomeStationIcao
+  getHomeStationIcao,
+  isCrewUnlocked
 } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
@@ -205,7 +206,18 @@ export function mountOverviewPage(container: HTMLElement): void {
 
   rowTwoGroup.append(etaField.wrap, statusField.wrap, refreshBtn);
   infoGrid.append(rowOneGroup, rowTwoGroup);
-  infoCard.append(idBox, infoGrid);
+
+  const flightCrewHintEl = document.createElement("div");
+  flightCrewHintEl.className = "ac-flight-crew-hint hidden";
+  flightCrewHintEl.id = "ac-flight-crew-hint";
+  setTwoDisplayHeading(
+    flightCrewHintEl,
+    "LIVE FLIGHT FEED",
+    "UNLOCK WITH CREW QR",
+    " — "
+  );
+
+  infoCard.append(idBox, infoGrid, flightCrewHintEl);
 
   // 2. 737 Section Divider
   const dividerEl = document.createElement("div");
@@ -400,6 +412,9 @@ export function mountOverviewPage(container: HTMLElement): void {
     );
     boardStatusBtn.title = `STATUS: ${statusDesc} — HOLD TO CHANGE`;
 
+    const crewUnlocked = isCrewUnlocked();
+    flightCrewHintEl.classList.toggle("hidden", crewUnlocked);
+
     syncInputValueSafely(flightField.input, ac.flight);
     staField.input.value = ac.arrivalStation || getHomeStation3() || "---";
     syncInputValueSafely(gateField.input, ac.gate);
@@ -407,7 +422,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     syncInputValueSafely(etaField.input, ac.eta);
     statusField.input.value = ac.lookingUp
       ? "LOOKING UP..."
-      : ac.status || "READY";
+      : ac.status || (crewUnlocked ? "READY" : "MANUAL");
 
     refreshBtn.classList.toggle("spinning", ac.lookingUp);
     refreshBtn.disabled = ac.lookingUp;
@@ -504,10 +519,18 @@ export function mountOverviewPage(container: HTMLElement): void {
   refreshBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();
     if (!ac) return;
+    if (!isCrewUnlocked()) {
+      showToast("CREW QR REQUIRED FOR LIVE FLIGHT DATA", "info");
+      return;
+    }
     void (async () => {
       const res = await refreshAircraftFlightData(ac.id, true);
       if (res.ok) {
         showToast("FLIGHT DATA UPDATED", "success");
+      } else if (res.crewLocked) {
+        showToast("CREW QR REQUIRED FOR LIVE FLIGHT DATA", "info");
+      } else if (res.revoked) {
+        showToast("CREW ACCESS ROTATED — USING MANUAL FLIGHT ENTRY", "error");
       } else {
         showToast("FLIGHT LOOKUP OFFLINE — USING MANUAL / CACHED FIELDS", "info");
       }

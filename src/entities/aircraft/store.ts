@@ -40,14 +40,16 @@ import {
   addWorkHistoryEntry,
   getActorStamp,
   getHomeStation3,
-  getHomeStationIcao
+  getHomeStationIcao,
+  isCrewUnlocked,
+  updateProfile
 } from "@entities/profile/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId, normalizeStation3 } from "@shared/lib/format";
-import { apiFetchJson } from "@shared/lib/http";
+import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { idbClear, idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
 
 export type { FlightLookupResponse } from "@entities/aircraft/store-helpers";
@@ -192,14 +194,28 @@ export async function openOrFocusAircraftTab(
   saveActiveIdToLocal(created.id);
   await persistTab(created, "added", false);
   syncHooks.onAircraftAdded?.(toSyncedAircraftSnapshot(created));
-  if (options.autoFetchFlight !== false) void refreshAircraftFlightData(created.id, false);
+  if (options.autoFetchFlight !== false && isCrewUnlocked()) {
+    void refreshAircraftFlightData(created.id, false);
+  }
   return { ok: true, aircraft: created };
 }
 
 export async function refreshAircraftFlightData(
   aircraftId: string,
   force = true
-): Promise<{ readonly ok: boolean; readonly error?: string }> {
+): Promise<{
+  readonly ok: boolean;
+  readonly crewLocked?: boolean;
+  readonly revoked?: boolean;
+  readonly error?: string;
+}> {
+  if (!isCrewUnlocked()) {
+    return {
+      ok: false,
+      crewLocked: true,
+      error: "CREW QR REQUIRED FOR LIVE FLIGHT DATA"
+    };
+  }
   const target = getAircraftById(aircraftId);
   if (!target) return { ok: false, error: "AIRCRAFT NOT FOUND" };
   await persistTab({ ...target, lookingUp: true }, "flight_lookup_start", false);
@@ -211,7 +227,7 @@ export async function refreshAircraftFlightData(
       ...(force ? { force: "1" } : {})
     });
     const data = await apiFetchJson<FlightLookupResponse>(`/api/flight?${qs.toString()}`, {
-      auth: "public",
+      auth: "crew",
       diagnosticScope: "FLIGHT"
     });
     const latest = getAircraftById(aircraftId);
@@ -219,13 +235,45 @@ export async function refreshAircraftFlightData(
     await persistTab(mergeFlightResponseOntoTab(latest, data, Date.now()), "flight_lookup_ok", true);
     return { ok: true };
   } catch (err: unknown) {
+    const isCrewAuthRejected =
+      err instanceof ApiError &&
+      (err.status === 401 || err.status === 403) &&
+      (err.code === "CREW_TOKEN_REVOKED" ||
+        err.code === "CREW_ACCESS_REQUIRED" ||
+        err.code === "CREW_TOKEN_INVALID" ||
+        err.code === "CREW_GROUP_SUSPENDED" ||
+        err.code === "CREW_ACCESS_DENIED" ||
+        err.code === "CREW_TOKEN_MISSING");
+
+    if (isCrewAuthRejected) {
+      await updateProfile({
+        crewToken: "",
+        crewGroupId: "",
+        crewSharePayload: "",
+        crewGraceExpiresAt: null
+      });
+    }
+
     const latest = getAircraftById(aircraftId);
     if (latest) {
       await persistTab(
-        { ...latest, lookingUp: false, status: latest.status || "OFFLINE / MANUAL" },
+        {
+          ...latest,
+          lookingUp: false,
+          status:
+            latest.status ||
+            (isCrewAuthRejected ? "MANUAL" : "OFFLINE / MANUAL")
+        },
         "flight_lookup_offline",
         false
       );
+    }
+    if (isCrewAuthRejected) {
+      return {
+        ok: false,
+        revoked: true,
+        error: "CREW ACCESS ROTATED — USING MANUAL FLIGHT ENTRY"
+      };
     }
     return { ok: false, error: err instanceof Error ? err.message : "FLIGHT DATA UNAVAILABLE" };
   }

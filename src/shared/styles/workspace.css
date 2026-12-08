@@ -245,6 +245,8 @@ html[data-theme="red"] .ac-status-choice-btn.is-ots.active { background-color: #
 .btn-icon-refresh.spinning .ui-svg-icon,
 .btn-icon-refresh.spinning { animation: wng-spin 0.8s linear infinite; }
 
+.ac-flight-crew-hint { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; color: var(--text-muted); padding: 4px 8px; border-radius: var(--radius-pill); background-color: var(--bg-elev); border: 1px dashed var(--border); text-align: center; }
+
 @keyframes wng-spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }

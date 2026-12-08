@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addAircraftLotoItem,
+  addAircraftNote,
+  getOpenAircraftTabs,
   initAircraftStore,
   openOrFocusAircraftTab,
+  refreshAircraftFlightData,
   setAircraftBoardStatus,
+  tapAircraftCowlDoorCard,
   toggleAircraftArea
 } from "@entities/aircraft/store";
 import {
@@ -23,6 +28,7 @@ import {
 } from "@entities/live-board/model";
 import {
   initProfileStore,
+  isCrewUnlocked,
   isProfileCardLocked,
   updateProfile
 } from "@entities/profile/store";
@@ -311,5 +317,70 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
       (await loadCachedLiveBoardSnapshot("GRP_BRAVO", "KDAL"))?.aircraft[0]?.tail
     ).toBe("N999BB");
     expect(getHomeWorkspace().notes[0]?.text).toBe("KEEP SHIFT NOTE SAFE");
+  });
+
+  it("Q14.3: skips /api/flight when Crew-locked (0 network calls) and preserves all local aircraft data on 403 CREW_TOKEN_REVOKED", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    // 1. Unauthenticated (!isCrewUnlocked): zero /api/flight requests on aircraft add or manual refresh call
+    expect(isCrewUnlocked()).toBe(false);
+    const added = await openOrFocusAircraftTab("N8712L");
+    expect(added.ok).toBe(true);
+    const flightCallsWhileLocked = fetchSpy.mock.calls.filter((c) =>
+      String(c[0]).includes("/api/flight")
+    );
+    expect(flightCallsWhileLocked).toHaveLength(0);
+
+    const lockedRefresh = await refreshAircraftFlightData(
+      added.aircraft!.id,
+      true
+    );
+    expect(lockedRefresh.ok).toBe(false);
+    expect(lockedRefresh.crewLocked).toBe(true);
+
+    // 2. Add local LOTO, open cowl, and note, then simulate mid-shift 403 CREW_TOKEN_REVOKED on /api/flight
+    const acId = added.aircraft!.id;
+    await addAircraftLotoItem(acId, {
+      type: "cb",
+      location: "P6-1 A4",
+      description: "FUEL BOOST PUMP"
+    });
+    await tapAircraftCowlDoorCard(acId, "eng_1_fan");
+    await addAircraftNote(acId, "CHECK IDG OIL LEVEL");
+
+    await updateProfile({
+      crewToken: "wng_revoked_test_token.sig",
+      crewGroupId: "GRP_REV"
+    });
+    expect(isCrewUnlocked()).toBe(true);
+
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
+      const u = String(input);
+      if (u.includes("/api/flight")) {
+        return new Response(
+          JSON.stringify({
+            error: "CREW QR ROTATED",
+            code: "CREW_TOKEN_REVOKED"
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    });
+
+    const revokedRes = await refreshAircraftFlightData(acId, true);
+    expect(revokedRes.ok).toBe(false);
+    expect(revokedRes.revoked).toBe(true);
+    expect(isCrewUnlocked()).toBe(false);
+
+    // Local aircraft tab, LOTO item, open cowl state, and checklist note MUST remain 100% intact
+    const tabsAfter = getOpenAircraftTabs();
+    expect(tabsAfter).toHaveLength(1);
+    expect(tabsAfter[0]?.loto).toHaveLength(1);
+    expect(tabsAfter[0]?.cowlDoorStates["eng_1_fan"]).toBe("open");
+    expect(tabsAfter[0]?.notes[0]?.text).toBe("CHECK IDG OIL LEVEL");
   });
 });

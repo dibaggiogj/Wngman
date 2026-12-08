@@ -66,8 +66,24 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
 
-    const badFlight = await workerEntry.fetch(
+    const unauthFlight = await workerEntry.fetch(
       new Request("https://wngman.app/api/flight?tail=INVALID999999"),
+      env,
+      ctx
+    );
+    expect(unauthFlight.status).toBe(401);
+    expect(await unauthFlight.json()).toMatchObject({
+      code: "CREW_ACCESS_REQUIRED"
+    });
+
+    const crewTokForValidation = await signWngmanToken(
+      { role: "crew", v: 1, deviceId: "dev_val_1", iat: Date.now() },
+      TEST_JWT_SECRET
+    );
+    const badFlight = await workerEntry.fetch(
+      new Request("https://wngman.app/api/flight?tail=INVALID999999", {
+        headers: { "X-Wngman-Crew-Token": crewTokForValidation }
+      }),
       env,
       ctx
     );
