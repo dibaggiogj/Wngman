@@ -1,3 +1,4 @@
+import { formatPassiveAttribution } from "@entities/aircraft/model";
 import type {
   ChecklistNoteItem,
   LocalPhotoMeta
@@ -13,7 +14,6 @@ import {
   type UpdatedPhotoPayload
 } from "@features/camera-media/photo-viewer";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
-import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
@@ -23,6 +23,7 @@ export interface NotepadWidgetConfig {
   readonly getNotes: () => readonly ChecklistNoteItem[];
   readonly getPhotos: () => readonly LocalPhotoMeta[];
   readonly isSharedCrewNotes?: () => boolean;
+  readonly allowCrewAttribution?: () => boolean;
   readonly onAddNote: (text: string) => Promise<void>;
   readonly onToggleNote: (noteId: string) => Promise<void>;
   readonly onCapturePhoto: (photo: CapturedPhotoResult) => Promise<void>;
@@ -215,7 +216,7 @@ export function createNotepadPhotosWidget(
   const refresh = (): void => {
     const notes = config.getNotes();
     const photos = config.getPhotos();
-    const tz = getStationTimezone(config.stationForClock());
+    const allowCrewName = Boolean(config.allowCrewAttribution?.());
     const isEmpty = notes.length === 0 && photos.length === 0;
 
     clearBtn.classList.toggle("hidden", isEmpty);
@@ -236,18 +237,17 @@ export function createNotepadPhotosWidget(
       const textSpan = document.createElement("div");
       textSpan.className = "note-text";
       textSpan.textContent = item.text;
+      body.appendChild(textSpan);
 
-      const metaSpan = document.createElement("div");
-      metaSpan.className = "note-meta";
-      if (item.done) {
-        const doneTime = formatTime24(item.doneAt || item.updatedAt, tz);
-        metaSpan.textContent = `COMPLETED BY ${item.doneBy || item.by} • ${doneTime}`;
-      } else {
-        const createdTime = formatTime24(item.createdAt, tz);
-        metaSpan.textContent = `${item.by} • ${createdTime}`;
+      const stamp = formatPassiveAttribution(item, { allowCrewName });
+      if (stamp) {
+        const metaSpan = document.createElement("div");
+        metaSpan.className = "item-passive-stamp note-meta slashed-nums";
+        metaSpan.textContent = stamp;
+        metaSpan.title = stamp;
+        body.appendChild(metaSpan);
       }
 
-      body.append(textSpan, metaSpan);
       li.append(check, body);
 
       li.addEventListener("click", () => {

@@ -120,7 +120,20 @@ html[data-theme="red"] .dictation-hud-offline-primary { color: #ffe8e5; }
 .note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .note-text { font-size: 0.92rem; font-weight: 800; word-break: break-word; white-space: pre-wrap; }
 .note-row.done .note-text { text-decoration: line-through; opacity: 0.82; }
-.note-meta { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.note-meta { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; }
+.item-passive-stamp {
+  display: block;
+  max-width: 100%;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  font-variant-numeric: slashed-zero tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* Compact Left-to-Right Photo Thumbnails (44x44px Upper-Right Delete Hit Zone) */
 .photo-thumb-strip { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 2px; }
@@ -287,15 +300,29 @@ html[data-theme="red"] .loto-state-badge.verified { background-color: #14532d; b
 .cowl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cowl-card-wrap { position: relative; display: flex; min-width: 0; }
 
-.cowl-card { width: 100%; min-height: 86px; padding: 12px 46px; border-radius: var(--radius-card); border: 1.5px solid var(--border-strong); background-color: var(--surface); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.cowl-card { width: 100%; min-width: 0; overflow: hidden; min-height: 86px; padding: 12px 46px; border-radius: var(--radius-card); border: 1.5px solid var(--border-strong); background-color: var(--surface); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .cowl-card-sub { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
 .cowl-card-title { font-size: 0.9rem; font-weight: 900; }
 .cowl-card-state { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); }
+.cowl-card-stamp {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  font-variant-numeric: slashed-zero tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .cowl-card.state-open { background-color: var(--red); border-color: var(--red); color: #ffffff; }
 .cowl-card.state-latched { background-color: var(--green); border-color: var(--green); color: #ffffff; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); }
-.cowl-card.state-open .cowl-card-sub, .cowl-card.state-open .cowl-card-state,
-.cowl-card.state-latched .cowl-card-sub, .cowl-card.state-latched .cowl-card-state { color: #ffffff; opacity: 0.95; }
+.cowl-card.state-open .cowl-card-sub, .cowl-card.state-open .cowl-card-state, .cowl-card.state-open .cowl-card-stamp,
+.cowl-card.state-latched .cowl-card-sub, .cowl-card.state-latched .cowl-card-state, .cowl-card.state-latched .cowl-card-stamp { color: #ffffff; opacity: 0.92; }
 .cowl-card.state-locked { opacity: 0.5; background-color: var(--bg-elev); border-style: dashed; }
 
 .cowl-reset-x { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; background: transparent; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
@@ -334,7 +361,11 @@ html[data-theme="red"] .loto-state-badge.verified { background-color: #14532d; b
 
 .cb-state-slot { width: 64px; flex-shrink: 0; display: flex; justify-content: flex-end; }
 .cb-row-footer { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-.cb-row-meta { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 561px) {
+  .cb-row-footer.is-stamp-empty { display: none; }
+}
+.cb-row-meta { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loto-card-badges { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .cb-state-mobile { display: none; flex-shrink: 0; }
 
 @media (max-width: 560px) {

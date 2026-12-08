@@ -1,6 +1,7 @@
-import type {
-  AircraftLotoItem,
-  AircraftTabRecord
+import {
+  formatPassiveAttribution,
+  type AircraftLotoItem,
+  type AircraftTabRecord
 } from "@entities/aircraft/model";
 import {
   deleteAircraftLotoItem,
@@ -12,11 +13,8 @@ import {
   type LotoFormatProfile,
   type ResolvedCbCoordinates
 } from "@entities/loto-config/oem-formats";
-import {
-  getActiveFormatForFleet,
-  getLotoTypeById
-} from "@entities/loto-config/store";
-import { formatTime24 } from "@shared/lib/format";
+import { getActiveFormatForFleet } from "@entities/loto-config/store";
+import { isCrewUnlocked } from "@entities/profile/store";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function getVisibleColumns(
@@ -136,7 +134,7 @@ function buildCbDataRow(
   coords: ResolvedCbCoordinates,
   cols: readonly LotoFormatColumnDef[],
   gridTemplate: string,
-  tz?: string
+  crewUnlocked: boolean
 ): HTMLElement {
   const rowWrap = document.createElement("div");
   rowWrap.className = "loto-row-wrap cb-row-wrap";
@@ -212,16 +210,16 @@ function buildCbDataRow(
     rowBtn.appendChild(tagsRow);
   }
 
+  const stamp = formatPassiveAttribution(item, { allowCrewName: crewUnlocked });
   const footerRow = document.createElement("div");
-  footerRow.className = "cb-row-footer";
+  footerRow.className = stamp ? "cb-row-footer" : "cb-row-footer is-stamp-empty";
 
   const metaLine = document.createElement("span");
-  metaLine.className = "note-meta cb-row-meta";
-  const typeDef = getLotoTypeById(item.type);
-  const timeStamp = formatTime24(item.updatedAt || item.createdAt, tz);
-  metaLine.textContent = item.done
-    ? `${typeDef.label} • VERIFIED BY ${item.verifiedBy || item.pulledBy} • ${timeStamp}`
-    : `${typeDef.label} • PULLED BY ${item.pulledBy} • ${timeStamp}`;
+  metaLine.className = "item-passive-stamp cb-row-meta slashed-nums";
+  metaLine.textContent = stamp;
+  if (stamp) {
+    metaLine.title = stamp;
+  }
 
   const stateBadgeMobile = document.createElement("span");
   stateBadgeMobile.className = item.done
@@ -243,8 +241,9 @@ function buildCbDataRow(
 export function renderTaskCardCbSection(
   ac: Pick<AircraftTabRecord, "id" | "fleet">,
   cbItems: readonly AircraftLotoItem[],
-  tz?: string
+  _tz?: string
 ): HTMLElement {
+  const crewUnlocked = isCrewUnlocked();
   const section = document.createElement("div");
   section.className = "cb-section-host";
 
@@ -334,7 +333,7 @@ export function renderTaskCardCbSection(
             entry.coords,
             visibleCols,
             gridTemplate,
-            tz
+            crewUnlocked
           )
         );
       }
@@ -364,7 +363,7 @@ export function renderTaskCardCbSection(
         entry.coords,
         visibleCols,
         gridTemplate,
-        tz
+        crewUnlocked
       )
     );
   }

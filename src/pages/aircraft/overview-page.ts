@@ -46,6 +46,7 @@ import {
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
+import { flushPendingGlobalUndo } from "@shared/ui/undo-toast";
 
 function setOverviewButtonLabel(btn: HTMLButtonElement, label: string): void {
   const dashIdx = label.indexOf(" — ");
@@ -283,6 +284,7 @@ export function mountOverviewPage(container: HTMLElement): void {
       const ac = getActiveAircraft();
       return ac ? getAircraftCommsVisualState(ac).tone === "sync-live" : false;
     },
+    allowCrewAttribution: () => isCrewUnlocked(),
     onAddNote: async (text) => {
       const ac = getActiveAircraft();
       if (ac) await addAircraftNote(ac.id, text);
@@ -574,6 +576,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     const cowlWarn = buildCloseoutCowlWarning(ac.openedHistory);
 
     void (async () => {
+      await flushPendingGlobalUndo();
       const ok = await openConfirmModal({
         flashingWarningText: cowlWarn || undefined,
         flashingWarningItems: ac.openedHistory,

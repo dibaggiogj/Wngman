@@ -1,5 +1,6 @@
 import {
   computeAircraftSafetyCounts,
+  formatPassiveAttribution,
   type AircraftLotoItem
 } from "@entities/aircraft/model";
 import {
@@ -14,11 +15,10 @@ import {
   getLotoConfig,
   getLotoTypeById
 } from "@entities/loto-config/store";
-import { getHomeStation3 } from "@entities/profile/store";
+import { isCrewUnlocked } from "@entities/profile/store";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
@@ -29,7 +29,7 @@ import {
 function buildLotoRowElement(
   aircraftId: string,
   item: AircraftLotoItem,
-  tz?: string
+  crewUnlocked: boolean
 ): HTMLElement {
   const rowWrap = document.createElement("div");
   rowWrap.className = "loto-row-wrap";
@@ -66,13 +66,21 @@ function buildLotoRowElement(
     setNonDanglingText(titleSpan, item.description);
   }
 
+  const badgesWrap = document.createElement("span");
+  badgesWrap.className = "loto-card-badges";
+
+  const typePill = document.createElement("span");
+  typePill.className = "pill loto-type-pill";
+  typePill.textContent = typeDef.label;
+
   const stateBadge = document.createElement("span");
   stateBadge.className = item.done
     ? "loto-state-badge verified"
     : "loto-state-badge open";
   stateBadge.textContent = item.done ? "VERIFIED" : "OPEN";
 
-  topLine.append(titleSpan, stateBadge);
+  badgesWrap.append(typePill, stateBadge);
+  topLine.append(titleSpan, badgesWrap);
   cardBtn.appendChild(topLine);
 
   const customEntries = Object.entries(item.custom).filter(([, val]) => Boolean(val));
@@ -88,15 +96,14 @@ function buildLotoRowElement(
     cardBtn.appendChild(tagsRow);
   }
 
-  const metaLine = document.createElement("div");
-  metaLine.className = "note-meta";
-  const timeStamp = formatTime24(item.updatedAt || item.createdAt, tz);
-  if (item.done) {
-    metaLine.textContent = `${typeDef.label} • VERIFIED BY ${item.verifiedBy || item.pulledBy} • ${timeStamp}`;
-  } else {
-    metaLine.textContent = `${typeDef.label} • PULLED BY ${item.pulledBy} • ${timeStamp}`;
+  const stamp = formatPassiveAttribution(item, { allowCrewName: crewUnlocked });
+  if (stamp) {
+    const metaLine = document.createElement("div");
+    metaLine.className = "item-passive-stamp slashed-nums";
+    metaLine.textContent = stamp;
+    metaLine.title = stamp;
+    cardBtn.appendChild(metaLine);
   }
-  cardBtn.appendChild(metaLine);
 
   cardBtn.addEventListener("click", () => {
     void toggleAircraftLotoItem(aircraftId, item.id);
@@ -365,7 +372,7 @@ export function mountLotoPage(container: HTMLElement): void {
     backTail.textContent = ac.tail;
     backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
     backBtn.title = `BACK TO ${ac.tail}`;
-    const tz = getStationTimezone(ac.arrivalStation || getHomeStation3());
+    const crewUnlocked = isCrewUnlocked();
 
     const sorted = [...ac.loto].sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
@@ -388,7 +395,7 @@ export function mountLotoPage(container: HTMLElement): void {
       listsHost.appendChild(empty);
     } else {
       if (cbItems.length > 0) {
-        listsHost.appendChild(renderTaskCardCbSection(ac, cbItems, tz));
+        listsHost.appendChild(renderTaskCardCbSection(ac, cbItems));
       }
       if (devItems.length > 0) {
         const devHead = document.createElement("div");
@@ -396,7 +403,7 @@ export function mountLotoPage(container: HTMLElement): void {
         devHead.textContent = `LOTO (${devItems.length})`;
         listsHost.appendChild(devHead);
         for (const item of devItems) {
-          listsHost.appendChild(buildLotoRowElement(ac.id, item, tz));
+          listsHost.appendChild(buildLotoRowElement(ac.id, item, crewUnlocked));
         }
       }
     }
@@ -406,6 +413,8 @@ export function mountLotoPage(container: HTMLElement): void {
   };
 
   onAppEvent("aircraft_changed", renderLotoLists);
+  onAppEvent("profile_changed", renderLotoLists);
+  onAppEvent("crew_group_switched", renderLotoLists);
   onAppEvent("library_changed", () => {
     syncTypeOptions();
     renderLotoLists();
