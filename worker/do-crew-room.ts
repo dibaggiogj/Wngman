@@ -1,12 +1,20 @@
 import { evaluateGroupTokenAccess } from "./auth";
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
+  buildLiveBoardRollupFromState,
+  handleCrewRoomAircraftHttp,
+  upgradeOpenTurnState,
+  upsertCrewContributors,
+  type ActiveSocketActor,
+  type RoomMetaRecord,
+  type StoredAircraftState
+} from "./do-crew-room-helpers";
+import {
   CHAT_RETENTION_MS,
   CREW_ROOM_POLICY_CHECK_MS,
   STALE_AC_RETENTION_MS,
   errorJson,
   getStationHubStub,
-  jsonResponse,
   type WorkerEnv
 } from "./types";
 
@@ -48,22 +56,6 @@ interface RosterMemberPayload {
   readonly hotMic: boolean;
   readonly sfuSessionId: string;
   readonly audioTrackName: string;
-}
-
-interface StoredAircraftState extends Record<string, unknown> {
-  readonly turnId?: string;
-  readonly tail?: string;
-  readonly stationIcao?: string;
-  readonly closed?: boolean;
-  readonly closedBy?: string;
-  readonly closedAt?: number;
-  readonly updatedAt?: number;
-}
-
-interface RoomMetaRecord {
-  readonly groupId: string;
-  readonly roomId: string;
-  readonly station: string;
 }
 
 export class CrewRoomDO implements DurableObject {
@@ -123,12 +115,66 @@ export class CrewRoomDO implements DurableObject {
     });
   }
 
+  private getSocketActors(): ActiveSocketActor[] {
+    const out: ActiveSocketActor[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (!att || att.superseded) continue;
+      out.push({
+        deviceId: att.deviceId || att.clientId,
+        name: att.name || "MECH"
+      });
+    }
+    return out;
+  }
+
   private async scheduleRoomAlarm(nowMs = Date.now()): Promise<void> {
     if (this.getActiveSockets().length > 0) {
       await this.ctx.storage.setAlarm(nowMs + CREW_ROOM_POLICY_CHECK_MS);
     } else {
       await this.ctx.storage.setAlarm(nowMs + STALE_AC_RETENTION_MS);
     }
+  }
+
+  private async syncStationHubLiveBoard(
+    groupId: string,
+    station: string,
+    acState: StoredAircraftState | null,
+    nowMs = Date.now()
+  ): Promise<void> {
+    if (!groupId || !station) return;
+    const rollup = buildLiveBoardRollupFromState(
+      acState,
+      station,
+      this.getSocketActors(),
+      nowMs
+    );
+    if (!rollup) return;
+    const hub = getStationHubStub(this.env, groupId, station);
+    await hub
+      .fetch("https://internal/aircraft-upsert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(rollup)
+      })
+      .catch(() => {});
+  }
+
+  private async removeStationHubLiveBoard(
+    groupId: string,
+    station: string,
+    tail: string,
+    turnId: string
+  ): Promise<void> {
+    if (!groupId || !station || !tail) return;
+    const hub = getStationHubStub(this.env, groupId, station);
+    await hub
+      .fetch("https://internal/aircraft-remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tail, turnId })
+      })
+      .catch(() => {});
   }
 
   private async enforceActiveSocketsPolicy(nowMs = Date.now()): Promise<void> {
@@ -281,49 +327,11 @@ export class CrewRoomDO implements DurableObject {
   private ensureOpenTurnState(
     state: StoredAircraftState | null
   ): StoredAircraftState | null {
-    if (!state || !state.tail || state.closed) return state;
-    const existingTurn =
-      typeof state.turnId === "string" ? state.turnId.trim() : "";
-    if (existingTurn) return state;
-    const upgraded: StoredAircraftState = {
-      ...state,
-      turnId: `turn_leg_${state.tail}_${state.updatedAt || Date.now()}`
-    };
-    this.setMeta("ac_state", upgraded);
-    return upgraded;
-  }
-
-  private mergeAircraftSnapshot(
-    current: StoredAircraftState,
-    patch: Record<string, unknown>
-  ): StoredAircraftState {
-    const rawStatus =
-      patch.status !== undefined
-        ? String(patch.status ?? "")
-        : String(current.status ?? "");
-    const cleanStatus = rawStatus.toUpperCase().includes("LOOKING UP")
-      ? String(current.status ?? "")
-      : rawStatus;
-
-    const patchTurn =
-      typeof patch.turnId === "string" ? patch.turnId.trim().slice(0, 64) : "";
-    const curTurn =
-      typeof current.turnId === "string"
-        ? current.turnId.trim().slice(0, 64)
-        : "";
-    const resolvedTurnId =
-      patchTurn ||
-      curTurn ||
-      `turn_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
-
-    return {
-      ...current,
-      ...patch,
-      turnId: resolvedTurnId,
-      status: cleanStatus,
-      closed: false,
-      updatedAt: Date.now()
-    };
+    const res = upgradeOpenTurnState(state);
+    if (res.upgraded && res.state) {
+      this.setMeta("ac_state", res.state);
+    }
+    return res.state;
   }
 
   public async fetch(request: Request): Promise<Response> {
@@ -391,142 +399,53 @@ export class CrewRoomDO implements DurableObject {
       serverWs.serializeAttachment(attachment);
       this.setMeta("room_meta", { groupId, roomId, station });
 
+      const currentAc = roomId.startsWith("ac:")
+        ? this.ensureOpenTurnState(
+            this.getMeta<StoredAircraftState | null>("ac_state", null)
+          )
+        : null;
+
       const initMsg = {
         type: "init",
         roomId,
         roster: this.getActiveRoster(),
         messages: this.getRecentMessages(),
-        aircraft: roomId.startsWith("ac:")
-          ? this.ensureOpenTurnState(
-              this.getMeta<StoredAircraftState | null>("ac_state", null)
-            )
-          : null
+        aircraft: currentAc
       };
       serverWs.send(JSON.stringify(initMsg));
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() }, serverWs);
       this.ctx.waitUntil(this.notifyStationHub(groupId, roomId, station));
+      if (currentAc && !currentAc.closed) {
+        this.ctx.waitUntil(
+          this.syncStationHubLiveBoard(groupId, station, currentAc)
+        );
+      }
       await this.scheduleRoomAlarm();
 
       return new Response(null, { status: 101, webSocket: clientWs });
     }
 
     // 2. Shared Aircraft Sync HTTP Endpoints
-    if (path === "/join" && request.method === "POST") {
-      const body = (await request.json().catch(() => ({}))) as {
-        groupId?: string;
-        roomId?: string;
-        station?: string;
-        deviceId?: string;
-        aircraft?: Record<string, unknown>;
-      };
-      const cur = this.getMeta<StoredAircraftState>("ac_state", {});
-      const reopenedOrCreated = !cur.tail || Boolean(cur.closed);
-      const next = !reopenedOrCreated
-        ? (this.ensureOpenTurnState(cur) ?? cur)
-        : this.mergeAircraftSnapshot({}, body.aircraft ?? {});
-      this.setMeta("ac_state", next);
-      if (body.roomId && body.station) {
-        this.setMeta("room_meta", {
-          groupId: String(body.groupId ?? "DEFAULT"),
-          roomId: body.roomId,
-          station: body.station
-        });
-      }
-      if (reopenedOrCreated) {
-        this.broadcastJson({
-          type: "ac_update",
-          aircraft: next,
-          senderDeviceId: String(body.deviceId ?? "")
-        });
-      }
-      await this.scheduleRoomAlarm();
-      return jsonResponse({
-        aircraft: next,
-        crewCount: Math.max(1, this.countConnectedDevices())
-      });
-    }
-
-    if (path === "/sync" && request.method === "GET") {
-      const ac = this.ensureOpenTurnState(
-        this.getMeta<StoredAircraftState | null>("ac_state", null)
-      );
-      return jsonResponse({
-        aircraft: ac,
-        crewCount: Math.max(1, this.countConnectedDevices())
-      });
-    }
-
-    if (path === "/update" && request.method === "POST") {
-      const body = (await request.json().catch(() => ({}))) as {
-        deviceId?: string;
-        patch?: Record<string, unknown>;
-      };
-      const cur = this.getMeta<StoredAircraftState>("ac_state", {});
-      if (cur.closed) {
-        const patchTurn =
-          typeof body.patch?.turnId === "string"
-            ? body.patch.turnId.trim()
-            : "";
-        const curTurn =
-          typeof cur.turnId === "string" ? cur.turnId.trim() : "";
-        if (!patchTurn || (curTurn && patchTurn === curTurn)) {
-          return jsonResponse({ aircraft: cur, closed: true });
-        }
-      }
-      const baseState = cur.closed
-        ? {}
-        : (this.ensureOpenTurnState(cur) ?? cur);
-      const next = this.mergeAircraftSnapshot(baseState, body.patch ?? {});
-      this.setMeta("ac_state", next);
-      this.broadcastJson({
-        type: "ac_update",
-        aircraft: next,
-        senderDeviceId: String(body.deviceId ?? "")
-      });
-      await this.scheduleRoomAlarm();
-      return jsonResponse({ aircraft: next });
-    }
-
-    if (path === "/close" && request.method === "POST") {
-      const body = (await request.json().catch(() => ({}))) as {
-        actorName?: string;
-        deviceId?: string;
-        turnId?: string;
-      };
-      const cur = this.getMeta<StoredAircraftState>("ac_state", {});
-      const reqTurn =
-        typeof body.turnId === "string" ? body.turnId.trim().slice(0, 64) : "";
-      const curTurn =
-        typeof cur.turnId === "string" ? cur.turnId.trim().slice(0, 64) : "";
-      if (!cur.closed && reqTurn && curTurn && reqTurn !== curTurn) {
-        return jsonResponse({
-          ok: true,
-          ignoredStaleTurn: true,
-          aircraft: cur
-        });
-      }
-
-      const closedState: StoredAircraftState = {
-        ...cur,
-        ...(curTurn ? { turnId: curTurn } : reqTurn ? { turnId: reqTurn } : {}),
-        closed: true,
-        closedBy: String(body.actorName ?? "CREW").toUpperCase().slice(0, 32),
-        closedAt: Date.now()
-      };
-      this.setMeta("ac_state", closedState);
-      this.broadcastJson({
-        type: "ac_closed",
-        turnId: closedState.turnId ?? "",
-        closedAt: closedState.closedAt,
-        closedBy: closedState.closedBy,
-        senderDeviceId: String(body.deviceId ?? "")
-      });
-      if (this.getActiveSockets().length === 0) {
-        await this.ctx.storage.setAlarm(Date.now() + 10 * 60 * 1000);
-      } else {
-        await this.scheduleRoomAlarm();
-      }
-      return jsonResponse({ ok: true, aircraft: closedState });
+    const acHttpRes = await handleCrewRoomAircraftHttp(path, request, {
+      getAcState: () => this.getMeta<StoredAircraftState>("ac_state", {}),
+      getAcStateOrNull: () =>
+        this.getMeta<StoredAircraftState | null>("ac_state", null),
+      setAcState: (state) => this.setMeta("ac_state", state),
+      getRoomMeta: () => this.getMeta<RoomMetaRecord | null>("room_meta", null),
+      setRoomMeta: (meta) => this.setMeta("room_meta", meta),
+      ensureOpenTurnState: (state) => this.ensureOpenTurnState(state),
+      countConnectedDevices: () => this.countConnectedDevices(),
+      activeSocketCount: () => this.getActiveSockets().length,
+      broadcastJson: (payload) => this.broadcastJson(payload),
+      syncLiveBoard: (g, s, ac, nowMs) =>
+        this.syncStationHubLiveBoard(g, s, ac, nowMs),
+      removeLiveBoard: (g, s, t, turn) =>
+        this.removeStationHubLiveBoard(g, s, t, turn),
+      scheduleRoomAlarm: (nowMs) => this.scheduleRoomAlarm(nowMs),
+      setCloseAlarm: (whenMs) => this.ctx.storage.setAlarm(whenMs)
+    });
+    if (acHttpRes) {
+      return acHttpRes;
     }
 
     return errorJson("NOT_FOUND", "NOT_FOUND", 404);
@@ -619,6 +538,31 @@ export class CrewRoomDO implements DurableObject {
         lastSenderDeviceId: att.deviceId,
         lastSenderName: att.name
       });
+
+      // Aircraft room chat is a real mechanic action that refreshes 6h LIVE BOARD freshness
+      if (att.roomId.startsWith("ac:")) {
+        const curAc = this.getMeta<StoredAircraftState | null>("ac_state", null);
+        if (curAc && curAc.tail && !curAc.closed) {
+          const bumpedAc: StoredAircraftState = {
+            ...curAc,
+            lastActionAt: now,
+            updatedAt: now,
+            crewContributors: upsertCrewContributors(
+              curAc.crewContributors,
+              att.deviceId,
+              att.name,
+              now
+            )
+          };
+          this.setMeta("ac_state", bumpedAc);
+          await this.syncStationHubLiveBoard(
+            att.groupId,
+            att.station,
+            bumpedAc,
+            now
+          );
+        }
+      }
     }
   }
 
@@ -629,6 +573,12 @@ export class CrewRoomDO implements DurableObject {
       ws.serializeAttachment(att);
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
       await this.notifyStationHub(att.groupId, att.roomId, att.station);
+      if (att.roomId.startsWith("ac:")) {
+        const curAc = this.getMeta<StoredAircraftState | null>("ac_state", null);
+        if (curAc && curAc.tail && !curAc.closed) {
+          await this.syncStationHubLiveBoard(att.groupId, att.station, curAc);
+        }
+      }
     } else {
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
     }

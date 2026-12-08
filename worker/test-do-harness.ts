@@ -16,6 +16,7 @@ class InMemorySqlStorage {
   private readonly groups = new Map<string, RowObj>();
   private readonly devices = new Map<string, RowObj>();
   private readonly roomSummary = new Map<string, RowObj>();
+  private readonly aircraftBoard = new Map<string, RowObj>();
   private readonly messages = new Map<string, RowObj>();
   private readonly feedback = new Map<string, RowObj>();
   private readonly costs = new Map<string, RowObj>();
@@ -310,6 +311,50 @@ class InMemorySqlStorage {
       return [];
     }
 
+    // aircraft_board (StationHubDO LIVE BOARD)
+    if (q.startsWith("DELETE FROM aircraft_board WHERE last_action_at < ?")) {
+      const cutoff = Number(b[0]);
+      for (const [k, r] of this.aircraftBoard.entries()) {
+        if (Number(r.last_action_at) < cutoff) {
+          this.aircraftBoard.delete(k);
+        }
+      }
+      return [];
+    }
+    if (q.startsWith("DELETE FROM aircraft_board WHERE tail = ?")) {
+      this.aircraftBoard.delete(String(b[0]));
+      return [];
+    }
+    if (q.startsWith("SELECT * FROM aircraft_board WHERE tail = ?")) {
+      const r = this.aircraftBoard.get(String(b[0]));
+      return r ? [{ ...r }] : [];
+    }
+    if (q === "SELECT * FROM aircraft_board") {
+      return Array.from(this.aircraftBoard.values()).map((r) => ({ ...r }));
+    }
+    if (q.startsWith("INSERT OR REPLACE INTO aircraft_board")) {
+      const row: RowObj = {
+        tail: b[0]!,
+        turn_id: b[1]!,
+        station_icao: b[2]!,
+        fleet: b[3]!,
+        area: b[4]!,
+        board_status: b[5]!,
+        status_reason: b[6]!,
+        status_updated_by: b[7]!,
+        status_updated_at: b[8]!,
+        flight: b[9]!,
+        gate: b[10]!,
+        ron: b[11]!,
+        eta: b[12]!,
+        crew_names_json: b[13]!,
+        crew_count: b[14]!,
+        last_action_at: b[15]!
+      };
+      this.aircraftBoard.set(String(row.tail), row);
+      return [];
+    }
+
     // messages (CrewRoomDO)
     if (q.startsWith("DELETE FROM messages WHERE ts < ?")) {
       const cutoff = Number(b[0]);
@@ -426,11 +471,106 @@ export function createMockExecutionContext(): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
+export interface MockEdgeCacheHandle {
+  readonly entries: Map<
+    string,
+    {
+      readonly body: string;
+      readonly headers: Record<string, string>;
+      readonly status: number;
+      readonly expiresAt: number;
+    }
+  >;
+  readonly restore: () => void;
+}
+
+export function installMockCloudflareEdgeCache(
+  getNowMs: () => number = () => Date.now()
+): MockEdgeCacheHandle {
+  const prevCaches = (globalThis as { caches?: unknown }).caches;
+  const entries = new Map<
+    string,
+    {
+      readonly body: string;
+      readonly headers: Record<string, string>;
+      readonly status: number;
+      readonly expiresAt: number;
+    }
+  >();
+
+  const toKey = (req: RequestInfo | URL): string =>
+    typeof req === "string"
+      ? req
+      : req instanceof URL
+        ? req.toString()
+        : req.url;
+
+  const mockDefaultCache = {
+    match: async (req: RequestInfo | URL): Promise<Response | undefined> => {
+      const key = toKey(req);
+      const hit = entries.get(key);
+      if (!hit) return undefined;
+      if (getNowMs() >= hit.expiresAt) {
+        entries.delete(key);
+        return undefined;
+      }
+      return new Response(hit.body, {
+        status: hit.status,
+        headers: hit.headers
+      });
+    },
+    put: async (req: RequestInfo | URL, res: Response): Promise<void> => {
+      const key = toKey(req);
+      const cc = res.headers.get("Cache-Control") ?? "";
+      const maxAgeMatch = /max-age=(\d+)/i.exec(cc);
+      const ttlMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 60_000;
+      const headers: Record<string, string> = {};
+      res.headers.forEach((v, k) => {
+        headers[k] = v;
+      });
+      entries.set(key, {
+        body: await res.clone().text(),
+        headers,
+        status: res.status,
+        expiresAt: getNowMs() + ttlMs
+      });
+    },
+    delete: async (req: RequestInfo | URL): Promise<boolean> => {
+      return entries.delete(toKey(req));
+    }
+  };
+
+  Object.defineProperty(globalThis, "caches", {
+    configurable: true,
+    value: { default: mockDefaultCache }
+  });
+
+  return {
+    entries,
+    restore: (): void => {
+      if (prevCaches === undefined) {
+        delete (globalThis as { caches?: unknown }).caches;
+      } else {
+        Object.defineProperty(globalThis, "caches", {
+          configurable: true,
+          value: prevCaches
+        });
+      }
+    }
+  };
+}
+
 export async function createStatefulWorkerEnv(options?: {
   readonly crewInviteCode?: string;
+  readonly aeroDataBoxApiKey?: string;
 }): Promise<{
   readonly env: WorkerEnv;
-  readonly stats: { policyMapFetches: number };
+  readonly stats: {
+    policyMapFetches: number;
+    adminDoRequests: number;
+    apiSettingsReads: number;
+    hubLiveBoardReads: number;
+  };
   readonly hubsByName: Map<string, StationHubDO>;
   readonly roomsByName: Map<string, { do: CrewRoomDO; inspect: InspectableDoState }>;
 }> {
@@ -440,7 +580,12 @@ export async function createStatefulWorkerEnv(options?: {
     15_000
   );
 
-  const stats = { policyMapFetches: 0 };
+  const stats = {
+    policyMapFetches: 0,
+    adminDoRequests: 0,
+    apiSettingsReads: 0,
+    hubLiveBoardReads: 0
+  };
   const hubsByName = new Map<string, StationHubDO>();
   const roomsByName = new Map<
     string,
@@ -457,8 +602,13 @@ export async function createStatefulWorkerEnv(options?: {
           adminDoInstance = new GlobalAdminDO(createMockDoState().state, envHolder.current!);
         }
         const req = input instanceof Request ? input : new Request(input.toString(), init);
-        if (new URL(req.url).pathname === "/groups/policy-map") {
+        const p = new URL(req.url).pathname;
+        stats.adminDoRequests += 1;
+        if (p === "/groups/policy-map") {
           stats.policyMapFetches += 1;
+        }
+        if (p === "/api-settings" && req.method === "GET") {
+          stats.apiSettingsReads += 1;
         }
         return adminDoInstance.fetch(req);
       }
@@ -476,6 +626,9 @@ export async function createStatefulWorkerEnv(options?: {
           hubsByName.set(key, hub);
         }
         const req = input instanceof Request ? input : new Request(input.toString(), init);
+        if (new URL(req.url).pathname === "/live-board") {
+          stats.hubLiveBoardReads += 1;
+        }
         return hub.fetch(req);
       }
     })
@@ -507,7 +660,10 @@ export async function createStatefulWorkerEnv(options?: {
     CREW_INVITE_CODE: options?.crewInviteCode ?? TEST_CREW_CODE,
     ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",
     ADMIN_PASSWORD_HASH: passwordHash,
-    ADMIN_TOTP_SECRET: TEST_TOTP_BASE32
+    ADMIN_TOTP_SECRET: TEST_TOTP_BASE32,
+    ...(options?.aeroDataBoxApiKey
+      ? { AERODATABOX_API_KEY: options.aeroDataBoxApiKey }
+      : {})
   };
   envHolder.current = env;
 

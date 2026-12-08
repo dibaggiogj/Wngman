@@ -16,6 +16,7 @@ import {
 } from "./crew-groups";
 import { handleVoiceProxySubroutes } from "./routes-voice";
 import {
+  buildLiveBoardEdgeCacheUrl,
   buildScopedDoRoomId,
   errorJson,
   getAdminDoStub,
@@ -35,12 +36,28 @@ function getEdgeCache(): Cache | null {
 }
 
 function sanitizeTailParam(raw: string): string {
-  const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const withN = clean.startsWith("N") ? clean : clean ? `N${clean}` : "";
-  if (!/^N[1-9][0-9A-Z]{0,4}$/.test(withN) || withN.length < 2) {
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!clean) return "";
+  const normalized = /^[0-9]/.test(clean)
+    ? `N${clean.replace(/-/g, "")}`
+    : clean.startsWith("N")
+      ? clean.replace(/-/g, "")
+      : clean;
+  if (normalized.length < 2 || normalized.length > 10) {
     return "";
   }
-  return withN;
+  if (normalized.startsWith("N") && !/^N[1-9][0-9A-Z]{1,8}$/.test(normalized)) {
+    return "";
+  }
+  if (!/^[A-Z0-9-]+$/.test(normalized)) {
+    return "";
+  }
+  return normalized;
 }
 
 export async function handleCrewUnlockRoute(
@@ -352,7 +369,80 @@ export async function handleCommsAndVoiceRoutes(
     );
   }
 
-  // 4. Shared Group-Isolated Aircraft Sync Routes (/api/aircraft/*)
+  // 4. Shared Group-Isolated Aircraft Sync & LIVE BOARD Routes (/api/aircraft/*)
+  if (path === "/api/aircraft/board" && request.method === "GET") {
+    if (!checkEdgeRateLimit(`live-board:${actorKey}`, 180, 60_000)) {
+      return errorJson(
+        "LIVE BOARD RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
+    }
+    const station = normalizeWorkerStationIcao(
+      url.searchParams.get("station") ?? ""
+    );
+    if (station.length !== 4) {
+      return errorJson(
+        "INVALID STATION",
+        "INVALID_STATION",
+        400,
+        request,
+        env.APP_ENV
+      );
+    }
+
+    const graceMeta = auth.isGrace
+      ? { isGrace: true, graceExpiresAt: auth.graceExpiresAt }
+      : { isGrace: false, graceExpiresAt: null };
+
+    const edgeCache = getEdgeCache();
+    const cacheKey = new Request(
+      buildLiveBoardEdgeCacheUrl(auth.groupId, station)
+    );
+
+    if (edgeCache) {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        const cachedBoard = (await hit.json()) as Record<string, unknown>;
+        return jsonResponse(
+          { ...cachedBoard, ...graceMeta, cached: true },
+          200,
+          request,
+          env.APP_ENV,
+          { "Cache-Control": "private, no-store" }
+        );
+      }
+    }
+
+    const hub = getStationHubStub(env, auth.groupId, station);
+    const hubRes = await hub.fetch("https://internal/live-board");
+    const data = (await hubRes.json()) as Record<string, unknown>;
+
+    if (edgeCache && hubRes.ok) {
+      ctx.waitUntil(
+        edgeCache.put(
+          cacheKey,
+          new Response(JSON.stringify(data), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=3"
+            }
+          })
+        )
+      );
+    }
+
+    return jsonResponse(
+      hubRes.ok ? { ...data, ...graceMeta, cached: false } : data,
+      hubRes.status,
+      request,
+      env.APP_ENV,
+      { "Cache-Control": "private, no-store" }
+    );
+  }
+
   if (path === "/api/aircraft/sync" && request.method === "GET") {
     if (!checkEdgeRateLimit(`ac-sync:${actorKey}`, 120, 60_000)) {
       return errorJson("AIRCRAFT SYNC RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
@@ -409,6 +499,14 @@ export async function handleCommsAndVoiceRoutes(
         tail
       })
     });
+    const edgeCache = getEdgeCache();
+    if (edgeCache && doRes.ok) {
+      ctx.waitUntil(
+        edgeCache
+          .delete(new Request(buildLiveBoardEdgeCacheUrl(auth.groupId, station)))
+          .catch(() => {})
+      );
+    }
     return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
   }
 

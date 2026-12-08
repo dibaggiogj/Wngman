@@ -82,14 +82,38 @@ export interface ApiSettingsRecord {
   readonly updatedAt: string;
 }
 
+export type WorkerAircraftArea = "LINE" | "HGR";
+export type WorkerAircraftBoardStatus = "GREEN" | "HELP" | "OTS";
+
+export interface LiveBoardAircraftRecord {
+  readonly tail: string;
+  readonly turnId: string;
+  readonly stationIcao: string;
+  readonly fleet: string;
+  readonly area: WorkerAircraftArea;
+  readonly status: WorkerAircraftBoardStatus;
+  readonly statusReason: string;
+  readonly statusUpdatedBy: string;
+  readonly statusUpdatedAt: number;
+  readonly flight: string;
+  readonly gate: string;
+  readonly ron: string;
+  readonly eta: string;
+  readonly crewNames: readonly string[];
+  readonly crewCount: number;
+  readonly lastActionAt: number;
+}
+
 export const WORKER_VERSION = "2.0.0";
 export const WORKER_USER_AGENT = `MX-Wngman/${WORKER_VERSION} (https://wngman.app)`;
 
 export const CHAT_RETENTION_MS = 10 * 60 * 60 * 1000;
+export const LIVE_BOARD_INACTIVITY_MS = 6 * 60 * 60 * 1000;
 export const STALE_AC_RETENTION_MS = 14 * 60 * 60 * 1000;
 export const LOBBY_IDLE_PRUNE_MS = 30 * 24 * 60 * 60 * 1000;
 export const ACTIVE_DEVICE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const GROUP_POLICY_CACHE_TTL_MS = 30 * 1000;
+export const API_SETTINGS_CACHE_TTL_MS = 60 * 1000;
 export const CREW_ROOM_POLICY_CHECK_MS = 30 * 1000;
 export const DEVICE_CHECKIN_THROTTLE_MS = 24 * 60 * 60 * 1000;
 export const MAX_STATION_CUSTOM_LOBBIES = 50;
@@ -217,6 +241,16 @@ export function getStationHubStub(
   const cleanGroup = groupId.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
   const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
   return env.STATION_HUBS.get(env.STATION_HUBS.idFromName(`hub:${cleanGroup}:${icao}`));
+}
+
+export function buildLiveBoardEdgeCacheUrl(
+  groupIdRaw: string,
+  stationRaw: string
+): string {
+  const cleanGroup =
+    groupIdRaw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
+  const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
+  return `https://cache.wngman.internal/live-board/v1/${encodeURIComponent(cleanGroup)}/${icao}`;
 }
 
 export function getCrewRoomStub(
