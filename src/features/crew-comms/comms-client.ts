@@ -2,6 +2,7 @@ import {
   getActiveAircraft,
   type AircraftTabRecord
 } from "@entities/aircraft/store";
+import { purgeCachedLiveBoards } from "@entities/live-board/model";
 import {
   getActorStamp,
   getHomeStation3,
@@ -178,6 +179,9 @@ export async function redeemCrewInviteCode(rawInviteCode: string): Promise<{
 
 export async function pollStationRoomStatuses(force = false): Promise<void> {
   await pollHubRoomStatuses(viewedRoomId(), roomState.roomId, force);
+  if (force) {
+    emitAppEvent("live_board_changed", { reason: "manual_sync" });
+  }
   notifyCommsUiListeners();
 }
 
@@ -524,7 +528,8 @@ export function initCrewCommsFeature(): void {
     notifyCommsUiListeners();
   });
 
-  onAppEvent("crew_group_switched", () => {
+  onAppEvent("crew_group_switched", ({ nextGroupId }) => {
+    void purgeCachedLiveBoards(nextGroupId);
     teardownAllLiveCommsForRevokeOrSwitch();
   });
 
@@ -554,6 +559,7 @@ export function initCrewCommsFeature(): void {
       void leaveActiveCommsRoom();
     }
     if (!isCrewUnlocked()) {
+      void purgeCachedLiveBoards();
       if (roomState.roomId) teardownAllLiveCommsForRevokeOrSwitch();
       notifySyncUiStateChanged();
       return;

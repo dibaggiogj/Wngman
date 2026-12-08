@@ -1,5 +1,8 @@
 import {
   applyCowlDoorCardTap,
+  normalizeAircraftArea,
+  normalizeAircraftBoardStatus,
+  sanitizeAircraftStatusReason,
   type AircraftLotoItem,
   type AircraftSyncedSnapshot,
   type AircraftTabRecord,
@@ -58,6 +61,11 @@ export function createInitialAircraftRecord(params: {
     stationIcao: params.stationIcao,
     fleet: params.fleet,
     etops: params.etops,
+    area: "LINE",
+    boardStatus: "GREEN",
+    statusReason: "",
+    statusUpdatedBy: "",
+    statusUpdatedAt: 0,
     flight: "",
     arrivalStation: params.arrivalStation,
     gate: "",
@@ -74,6 +82,7 @@ export function createInitialAircraftRecord(params: {
     lookingUp: false,
     hasUnreadComms: false,
     createdAt: params.now,
+    lastActionAt: params.now,
     updatedAt: params.now
   };
 }
@@ -98,6 +107,7 @@ export function mergeFlightResponseOntoTab(
     eta: data.eta ? data.eta.toUpperCase() : latest.eta,
     status: data.status ? data.status.toUpperCase() : latest.status || "SCHEDULED",
     syncedDoors: collectCustomDoorsForFleet(nextFleet),
+    lastActionAt: now,
     updatedAt: now
   };
 }
@@ -113,6 +123,7 @@ export function applyFieldPatchToTab(
     gate: patch.gate !== undefined ? patch.gate.trim().toUpperCase().slice(0, 10) : ac.gate,
     ron: patch.ron !== undefined ? patch.ron.trim().toUpperCase().slice(0, 16) : ac.ron,
     eta: patch.eta !== undefined ? patch.eta.trim().toUpperCase().slice(0, 12) : ac.eta,
+    lastActionAt: now,
     updatedAt: now
   };
 }
@@ -250,6 +261,7 @@ export function buildTaskAppliedTab(
     openedHistory: workingHistory,
     notes: sortChecklistNotes([...ac.notes, ...addedNotes]),
     undoStack: [...ac.undoStack, undoEntry],
+    lastActionAt: now,
     updatedAt: now
   };
 }
@@ -271,6 +283,7 @@ export function buildTaskUndoneTab(
       cowlDoorStates: { ...top.previousCowlStates },
       openedHistory: [...top.previousOpenedHistory],
       undoStack: ac.undoStack.slice(0, -1),
+      lastActionAt: now,
       updatedAt: now
     }
   };
@@ -280,20 +293,27 @@ export function buildRestoredAircraftTabs(
   snapshots: readonly AircraftSyncedSnapshot[],
   now: number
 ): AircraftTabRecord[] {
-  return snapshots.slice(0, LIMITS.MAX_OPEN_AIRCRAFT).map((s, idx) => ({
-    ...s,
-    id: makeId("ac"),
-    turnId:
-      typeof s.turnId === "string" && s.turnId.trim().length > 0
-        ? s.turnId.trim()
-        : makeId("turn"),
-    photos: [],
-    undoStack: [],
-    lookingUp: false,
-    hasUnreadComms: false,
-    createdAt: now + idx,
-    updatedAt: s.updatedAt || now
-  }));
+  return snapshots.slice(0, LIMITS.MAX_OPEN_AIRCRAFT).map((s, idx) => {
+    const boardStatus = normalizeAircraftBoardStatus(s.boardStatus);
+    return {
+      ...s,
+      area: normalizeAircraftArea(s.area),
+      boardStatus,
+      statusReason: sanitizeAircraftStatusReason(s.statusReason, boardStatus),
+      id: makeId("ac"),
+      turnId:
+        typeof s.turnId === "string" && s.turnId.trim().length > 0
+          ? s.turnId.trim()
+          : makeId("turn"),
+      photos: [],
+      undoStack: [],
+      lookingUp: false,
+      hasUnreadComms: false,
+      createdAt: now + idx,
+      lastActionAt: Number(s.lastActionAt) || Number(s.updatedAt) || now,
+      updatedAt: s.updatedAt || now
+    };
+  });
 }
 
 export async function saveAircraftPhotoBinary(

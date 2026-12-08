@@ -30,12 +30,15 @@ export interface LocalPhotoMeta {
   readonly capturedAt?: number;
 }
 
+export type ShiftBoardTabId = "live" | "photo";
+
 export interface HomeWorkspaceRecord {
   readonly id: "home";
   readonly notes: readonly ChecklistNoteItem[];
   readonly photos: readonly LocalPhotoMeta[];
   readonly boardPhotos: readonly LocalPhotoMeta[];
   readonly boardExpanded: boolean;
+  readonly boardActiveTab: ShiftBoardTabId;
   readonly boardActivePhotoId: string;
   readonly updatedAt: number;
 }
@@ -50,6 +53,7 @@ function createDefaultHomeWorkspace(): HomeWorkspaceRecord {
     photos: [],
     boardPhotos: [],
     boardExpanded: false,
+    boardActiveTab: "live",
     boardActivePhotoId: "",
     updatedAt: Date.now()
   };
@@ -93,9 +97,10 @@ export async function initHomeWorkspaceStore(): Promise<HomeWorkspaceRecord> {
       photos: Array.isArray(stored.photos) ? stored.photos : [],
       boardPhotos,
       boardExpanded:
-        boardPhotos.length > 0 && typeof stored.boardExpanded === "boolean"
+        typeof stored.boardExpanded === "boolean"
           ? stored.boardExpanded
           : false,
+      boardActiveTab: stored.boardActiveTab === "photo" ? "photo" : "live",
       boardActivePhotoId: resolveValidActiveBoardId(
         boardPhotos,
         typeof stored.boardActivePhotoId === "string"
@@ -310,6 +315,7 @@ export async function addShiftBoardPhoto(
       ...cachedHome,
       boardPhotos: nextBoardPhotos,
       boardExpanded: true,
+      boardActiveTab: "photo",
       boardActivePhotoId: meta.id
     },
     "board_photo_added"
@@ -363,12 +369,22 @@ export async function updateShiftBoardPhotoBlob(
 }
 
 export async function setShiftBoardExpanded(expanded: boolean): Promise<void> {
-  const nextExpanded =
-    cachedHome.boardPhotos.length > 0 ? Boolean(expanded) : false;
+  const nextExpanded = Boolean(expanded);
   if (cachedHome.boardExpanded === nextExpanded) return;
   await persistHome(
     { ...cachedHome, boardExpanded: nextExpanded },
     "board_expanded_changed"
+  );
+}
+
+export async function setShiftBoardActiveTab(
+  tab: ShiftBoardTabId
+): Promise<void> {
+  const nextTab: ShiftBoardTabId = tab === "photo" ? "photo" : "live";
+  if (cachedHome.boardActiveTab === nextTab) return;
+  await persistHome(
+    { ...cachedHome, boardActiveTab: nextTab },
+    "board_tab_changed"
   );
 }
 

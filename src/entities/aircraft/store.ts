@@ -4,7 +4,12 @@ import {
   applyVerifyAllCowlsDoors,
   computeAircraftSafetyCounts,
   mergeRemoteAircraftSnapshot,
+  normalizeAircraftArea,
+  normalizeAircraftBoardStatus,
+  sanitizeAircraftStatusReason,
   toSyncedAircraftSnapshot,
+  type AircraftArea,
+  type AircraftBoardStatus,
   type AircraftLotoItem,
   type AircraftSyncedSnapshot,
   type AircraftTabRecord
@@ -46,7 +51,13 @@ import { apiFetchJson } from "@shared/lib/http";
 import { idbClear, idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
 
 export type { FlightLookupResponse } from "@entities/aircraft/store-helpers";
-export type { AircraftLotoItem, AircraftSyncedSnapshot, AircraftTabRecord } from "@entities/aircraft/model";
+export type {
+  AircraftArea,
+  AircraftBoardStatus,
+  AircraftLotoItem,
+  AircraftSyncedSnapshot,
+  AircraftTabRecord
+} from "@entities/aircraft/model";
 
 export interface AircraftSyncHooks {
   readonly onAircraftAdded?: (snapshot: AircraftSyncedSnapshot) => void;
@@ -93,7 +104,17 @@ export async function initAircraftStore(): Promise<readonly AircraftTabRecord[]>
   tabsCache = stored
     .filter((t) => Boolean(t?.id && t?.tail))
     .sort((a, b) => a.createdAt - b.createdAt)
-    .map((t) => ({ ...t, lookingUp: false }));
+    .map((t) => {
+      const boardStatus = normalizeAircraftBoardStatus(t.boardStatus);
+      return {
+        ...t,
+        area: normalizeAircraftArea(t.area),
+        boardStatus,
+        statusReason: sanitizeAircraftStatusReason(t.statusReason, boardStatus),
+        lastActionAt: Number(t.lastActionAt) || Number(t.updatedAt) || t.createdAt,
+        lookingUp: false
+      };
+    });
   const savedActive = typeof localStorage !== "undefined" ? localStorage.getItem(ACTIVE_AC_STORAGE_KEY) : null;
   if (savedActive && tabsCache.some((t) => t.id === savedActive)) activeAircraftId = savedActive;
   else saveActiveIdToLocal(tabsCache[0]?.id ?? null);
@@ -213,21 +234,75 @@ export async function refreshAircraftFlightData(
 export async function toggleAircraftEtops(aircraftId: string): Promise<void> {
   const ac = getAircraftById(aircraftId);
   if (!ac) return;
+  const now = Date.now();
   const nextEtops = !ac.etops;
   await saveKnownTailPreferences(ac.tail, { etops: nextEtops });
-  await persistTab({ ...ac, etops: nextEtops, updatedAt: Date.now() }, "etops_toggled", true);
+  await persistTab(
+    { ...ac, etops: nextEtops, lastActionAt: now, updatedAt: now },
+    "etops_toggled",
+    true
+  );
+}
+
+export async function toggleAircraftArea(
+  aircraftId: string
+): Promise<AircraftArea | null> {
+  const ac = getAircraftById(aircraftId);
+  if (!ac) return null;
+  const now = Date.now();
+  const nextArea: AircraftArea =
+    normalizeAircraftArea(ac.area) === "HGR" ? "LINE" : "HGR";
+  await persistTab(
+    { ...ac, area: nextArea, lastActionAt: now, updatedAt: now },
+    "area_toggled",
+    true
+  );
+  return nextArea;
+}
+
+export async function setAircraftBoardStatus(
+  aircraftId: string,
+  statusRaw: AircraftBoardStatus,
+  reasonRaw = ""
+): Promise<void> {
+  const ac = getAircraftById(aircraftId);
+  if (!ac) return;
+  const now = Date.now();
+  const boardStatus = normalizeAircraftBoardStatus(statusRaw);
+  const statusReason = sanitizeAircraftStatusReason(reasonRaw, boardStatus);
+  const actor = getActorStamp().replace(/\.+$/g, "").trim();
+  await persistTab(
+    {
+      ...ac,
+      boardStatus,
+      statusReason,
+      statusUpdatedBy: actor,
+      statusUpdatedAt: now,
+      lastActionAt: now,
+      updatedAt: now
+    },
+    "board_status_updated",
+    true
+  );
 }
 
 export async function setAircraftFleet(aircraftId: string, fleetRaw: string): Promise<void> {
   const ac = getAircraftById(aircraftId);
   if (!ac) return;
+  const now = Date.now();
   const fleet = normalizeFleetCode(fleetRaw);
   await saveKnownTailPreferences(ac.tail, { fleetOverride: fleet });
   const mergedDoors = new Map<string, DoorCardDefinition>();
   for (const d of ac.syncedDoors) mergedDoors.set(d.id, d);
   for (const d of collectCustomDoorsForFleet(fleet)) mergedDoors.set(d.id, d);
   await persistTab(
-    { ...ac, fleet, syncedDoors: Array.from(mergedDoors.values()), updatedAt: Date.now() },
+    {
+      ...ac,
+      fleet,
+      syncedDoors: Array.from(mergedDoors.values()),
+      lastActionAt: now,
+      updatedAt: now
+    },
     "fleet_changed",
     true
   );
@@ -260,7 +335,7 @@ export async function addAircraftLotoItem(
   const now = Date.now();
   const item = buildLotoItemRecord(input, getActorStamp(), now);
   if (!item) return null;
-  await persistTab({ ...ac, loto: [...ac.loto, item], updatedAt: now }, "loto_added", true);
+  await persistTab({ ...ac, loto: [...ac.loto, item], lastActionAt: now, updatedAt: now }, "loto_added", true);
   return item;
 }
 
@@ -272,13 +347,14 @@ export async function toggleAircraftLotoItem(aircraftId: string, lotoId: string)
   const nextLoto = ac.loto.map((item) =>
     item.id !== lotoId ? item : { ...item, done: !item.done, verifiedBy: !item.done ? actor : "", updatedAt: now }
   );
-  await persistTab({ ...ac, loto: nextLoto, updatedAt: now }, "loto_toggled", true);
+  await persistTab({ ...ac, loto: nextLoto, lastActionAt: now, updatedAt: now }, "loto_toggled", true);
 }
 
 export async function deleteAircraftLotoItem(aircraftId: string, lotoId: string): Promise<void> {
   const ac = getAircraftById(aircraftId);
   if (!ac) return;
-  await persistTab({ ...ac, loto: ac.loto.filter((i) => i.id !== lotoId), updatedAt: Date.now() }, "loto_deleted", true);
+  const now = Date.now();
+  await persistTab({ ...ac, loto: ac.loto.filter((i) => i.id !== lotoId), lastActionAt: now, updatedAt: now }, "loto_deleted", true);
 }
 
 export async function verifyAllAircraftLoto(aircraftId: string): Promise<void> {
@@ -287,7 +363,7 @@ export async function verifyAllAircraftLoto(aircraftId: string): Promise<void> {
   const now = Date.now();
   const actor = getActorStamp();
   const nextLoto = ac.loto.map((i) => (i.done ? i : { ...i, done: true, verifiedBy: actor, updatedAt: now }));
-  await persistTab({ ...ac, loto: nextLoto, updatedAt: now }, "loto_verified_all", true);
+  await persistTab({ ...ac, loto: nextLoto, lastActionAt: now, updatedAt: now }, "loto_verified_all", true);
 }
 
 export async function tapAircraftCowlDoorCard(
@@ -298,8 +374,9 @@ export async function tapAircraftCowlDoorCard(
   if (!ac) return {};
   const res = applyCowlDoorCardTap(ac, cardId);
   if (!res.changed) return res.lockedMessage ? { lockedMessage: res.lockedMessage } : {};
+  const now = Date.now();
   await persistTab(
-    { ...ac, cowlDoorStates: res.nextStates, openedHistory: res.nextOpenedHistory, updatedAt: Date.now() },
+    { ...ac, cowlDoorStates: res.nextStates, openedHistory: res.nextOpenedHistory, lastActionAt: now, updatedAt: now },
     "cowl_tapped",
     true
   );
@@ -309,9 +386,10 @@ export async function tapAircraftCowlDoorCard(
 export async function resetAircraftCowlDoorCard(aircraftId: string, cardId: string): Promise<void> {
   const ac = getAircraftById(aircraftId);
   if (!ac) return;
+  const now = Date.now();
   const { nextStates, nextOpenedHistory } = applyCowlDoorCardReset(ac, cardId);
   await persistTab(
-    { ...ac, cowlDoorStates: nextStates, openedHistory: nextOpenedHistory, updatedAt: Date.now() },
+    { ...ac, cowlDoorStates: nextStates, openedHistory: nextOpenedHistory, lastActionAt: now, updatedAt: now },
     "cowl_reset",
     true
   );
@@ -319,7 +397,9 @@ export async function resetAircraftCowlDoorCard(aircraftId: string, cardId: stri
 
 export async function verifyAllAircraftCowlsDoors(aircraftId: string): Promise<void> {
   const ac = getAircraftById(aircraftId);
-  if (ac) await persistTab({ ...ac, cowlDoorStates: applyVerifyAllCowlsDoors(ac), updatedAt: Date.now() }, "cowl_verified_all", true);
+  if (!ac) return;
+  const now = Date.now();
+  await persistTab({ ...ac, cowlDoorStates: applyVerifyAllCowlsDoors(ac), lastActionAt: now, updatedAt: now }, "cowl_verified_all", true);
 }
 
 export async function applyTaskTemplateToAircraft(aircraftId: string, template: TaskTemplateRecord): Promise<void> {
@@ -350,7 +430,7 @@ export async function addAircraftNote(aircraftId: string, rawText: string): Prom
     updatedAt: now,
     doneAt: 0
   };
-  await persistTab({ ...ac, notes: sortChecklistNotes([...ac.notes, note]), updatedAt: now }, "ac_note_added", true);
+  await persistTab({ ...ac, notes: sortChecklistNotes([...ac.notes, note]), lastActionAt: now, updatedAt: now }, "ac_note_added", true);
   return note;
 }
 
@@ -362,7 +442,7 @@ export async function toggleAircraftNote(aircraftId: string, noteId: string): Pr
   const nextNotes = ac.notes.map((n) =>
     n.id !== noteId ? n : { ...n, done: !n.done, doneBy: !n.done ? actor : "", updatedAt: now, doneAt: !n.done ? now : 0 }
   );
-  await persistTab({ ...ac, notes: sortChecklistNotes(nextNotes), updatedAt: now }, "ac_note_toggled", true);
+  await persistTab({ ...ac, notes: sortChecklistNotes(nextNotes), lastActionAt: now, updatedAt: now }, "ac_note_toggled", true);
 }
 
 export async function addAircraftPhoto(
@@ -426,8 +506,9 @@ export async function deleteAircraftPhoto(aircraftId: string, photoId: string): 
 export async function clearAircraftNotepadAndPhotos(aircraftId: string): Promise<void> {
   const ac = getAircraftById(aircraftId);
   if (!ac) return;
+  const now = Date.now();
   await purgeAircraftPhotosFolder(ac.id);
-  await persistTab({ ...ac, notes: [], photos: [], updatedAt: Date.now() }, "ac_notepad_cleared", true);
+  await persistTab({ ...ac, notes: [], photos: [], lastActionAt: now, updatedAt: now }, "ac_notepad_cleared", true);
 }
 
 async function archiveAndRemoveTab(target: AircraftTabRecord, reason: string): Promise<void> {

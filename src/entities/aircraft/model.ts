@@ -4,10 +4,27 @@ import {
   type LocalPhotoMeta
 } from "@entities/home-workspace/store";
 import {
+  BOARD_STATUS_PRESET_REASONS,
+  normalizeAircraftArea,
+  normalizeAircraftBoardStatus,
+  sanitizeAircraftStatusReason,
+  type AircraftArea,
+  type AircraftBoardStatus
+} from "@entities/live-board/model";
+import {
   getCowlAndDoorCardsForFleet,
   type ResolvedCowlDoorCard
 } from "@entities/loto-config/store";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
+
+export {
+  BOARD_STATUS_PRESET_REASONS,
+  normalizeAircraftArea,
+  normalizeAircraftBoardStatus,
+  sanitizeAircraftStatusReason,
+  type AircraftArea,
+  type AircraftBoardStatus
+};
 
 export type CowlDoorState = "untouched" | "open" | "latched";
 export type OverviewSafetyVisualState = "untouched" | "open" | "verified";
@@ -45,6 +62,11 @@ export interface AircraftSyncedSnapshot {
   readonly stationIcao: string;
   readonly fleet: string;
   readonly etops: boolean;
+  readonly area?: AircraftArea;
+  readonly boardStatus?: AircraftBoardStatus;
+  readonly statusReason?: string;
+  readonly statusUpdatedBy?: string;
+  readonly statusUpdatedAt?: number;
   readonly flight: string;
   readonly arrivalStation: string;
   readonly gate: string;
@@ -56,6 +78,7 @@ export interface AircraftSyncedSnapshot {
   readonly openedHistory: readonly string[];
   readonly syncedDoors: readonly DoorCardDefinition[];
   readonly notes: readonly ChecklistNoteItem[];
+  readonly lastActionAt?: number;
   readonly updatedAt: number;
 }
 
@@ -293,12 +316,18 @@ export function buildCloseoutCowlWarning(openedHistory: readonly string[]): stri
 }
 
 export function toSyncedAircraftSnapshot(ac: AircraftTabRecord): AircraftSyncedSnapshot {
+  const boardStatus = normalizeAircraftBoardStatus(ac.boardStatus);
   return {
     ...(ac.turnId ? { turnId: ac.turnId } : {}),
     tail: ac.tail,
     stationIcao: ac.stationIcao,
     fleet: ac.fleet,
     etops: ac.etops,
+    area: normalizeAircraftArea(ac.area),
+    boardStatus,
+    statusReason: sanitizeAircraftStatusReason(ac.statusReason, boardStatus),
+    ...(ac.statusUpdatedBy ? { statusUpdatedBy: ac.statusUpdatedBy } : {}),
+    ...(ac.statusUpdatedAt ? { statusUpdatedAt: ac.statusUpdatedAt } : {}),
     flight: ac.flight,
     arrivalStation: ac.arrivalStation,
     gate: ac.gate,
@@ -310,6 +339,7 @@ export function toSyncedAircraftSnapshot(ac: AircraftTabRecord): AircraftSyncedS
     openedHistory: ac.openedHistory,
     syncedDoors: ac.syncedDoors,
     notes: ac.notes,
+    ...(ac.lastActionAt ? { lastActionAt: ac.lastActionAt } : {}),
     updatedAt: ac.updatedAt
   };
 }
@@ -333,11 +363,40 @@ export function mergeRemoteAircraftSnapshot(
       ? remote.turnId.trim()
       : local.turnId;
 
+  const resolvedArea =
+    remote.area !== undefined
+      ? normalizeAircraftArea(remote.area)
+      : normalizeAircraftArea(local.area);
+  const resolvedBoardStatus =
+    remote.boardStatus !== undefined
+      ? normalizeAircraftBoardStatus(remote.boardStatus)
+      : normalizeAircraftBoardStatus(local.boardStatus);
+  const resolvedStatusReason = sanitizeAircraftStatusReason(
+    remote.statusReason !== undefined ? remote.statusReason : local.statusReason,
+    resolvedBoardStatus
+  );
+  const resolvedLastActionAt =
+    Math.max(
+      Number(local.lastActionAt) || 0,
+      Number(remote.lastActionAt) || 0
+    ) || local.updatedAt;
+
   return {
     ...local,
     ...(resolvedTurnId ? { turnId: resolvedTurnId } : {}),
     fleet: remote.fleet !== undefined ? normalizeFleetCode(remote.fleet) : local.fleet,
     etops: remote.etops !== undefined ? Boolean(remote.etops) : local.etops,
+    area: resolvedArea,
+    boardStatus: resolvedBoardStatus,
+    statusReason: resolvedStatusReason,
+    statusUpdatedBy:
+      remote.statusUpdatedBy !== undefined
+        ? String(remote.statusUpdatedBy).toUpperCase()
+        : local.statusUpdatedBy ?? "",
+    statusUpdatedAt:
+      remote.statusUpdatedAt !== undefined
+        ? Number(remote.statusUpdatedAt) || 0
+        : local.statusUpdatedAt ?? 0,
     flight: remote.flight !== undefined ? String(remote.flight).toUpperCase() : local.flight,
     arrivalStation:
       remote.arrivalStation !== undefined
@@ -355,6 +414,7 @@ export function mergeRemoteAircraftSnapshot(
     openedHistory: mergedOpened,
     syncedDoors: Array.from(doorMap.values()),
     notes: Array.isArray(remote.notes) ? sortChecklistNotes(remote.notes) : local.notes,
+    lastActionAt: resolvedLastActionAt,
     updatedAt: Math.max(local.updatedAt, Number(remote.updatedAt) || Date.now())
   };
 }

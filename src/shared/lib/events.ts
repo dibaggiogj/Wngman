@@ -61,6 +61,9 @@ export interface AppEventMap {
   readonly voice_dictation_active: {
     readonly active: boolean;
   };
+  readonly live_board_changed: {
+    readonly reason: string;
+  };
 }
 
 export type AppEventName = keyof AppEventMap;

@@ -3,13 +3,15 @@ import {
   setProfileCardLocked,
   type ProfileCardId
 } from "@entities/profile/store";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { bindHoldAction } from "@shared/ui/hold-action";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-const PADLOCK_HOLD_MS = 1500;
+export const PROFILE_PADLOCK_HOLD_MS = HOLD_CONFIRM_MS;
 let lastHoldHintToastAt = 0;
 
 export interface CollapsibleProfileCardHandle {
@@ -99,24 +101,6 @@ export function createCollapsibleProfileCard(options: {
   cardEl.append(headRow, bodyEl);
 
   let renderedLocked: boolean | null = null;
-  let holdTimer: ReturnType<typeof setTimeout> | null = null;
-  let activePointerId: number | null = null;
-  let startX = 0;
-  let startY = 0;
-  let holding = false;
-  let movedAway = false;
-
-  const resetHoldVisual = (): void => {
-    if (holdTimer) {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    }
-    holding = false;
-    activePointerId = null;
-    lockBtn.classList.remove("is-holding");
-    holdFill.style.transition = "none";
-    holdFill.style.width = "0%";
-  };
 
   const syncState = (forceIncompleteRed = false): void => {
     const locked = forceIncompleteRed
@@ -133,8 +117,8 @@ export function createCollapsibleProfileCard(options: {
       lockBtn.classList.toggle("unlocked", !locked);
       lockBtn.setAttribute("aria-expanded", String(!locked));
       const actionLabel = locked
-        ? `LOCKED — HOLD 1.5S TO UNLOCK & EXPAND ${options.title}`
-        : `UNLOCKED — HOLD 1.5S TO LOCK & COLLAPSE ${options.title}`;
+        ? `LOCKED — HOLD TO UNLOCK & EXPAND ${options.title}`
+        : `UNLOCKED — HOLD TO LOCK & COLLAPSE ${options.title}`;
       lockBtn.title = actionLabel;
       lockBtn.setAttribute("aria-label", actionLabel);
       iconHost.innerHTML = "";
@@ -142,102 +126,37 @@ export function createCollapsibleProfileCard(options: {
     }
   };
 
-  function detachWindowListeners(): void {
-    if (typeof window === "undefined") return;
-    window.removeEventListener("pointermove", onWindowMove);
-    window.removeEventListener("pointerup", onWindowEnd);
-    window.removeEventListener("pointercancel", onWindowEnd);
-  }
-
-  function onWindowMove(ev: PointerEvent): void {
-    if (!holding || ev.pointerId !== activePointerId) return;
-    if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 18) {
-      movedAway = true;
-      detachWindowListeners();
-      resetHoldVisual();
-    }
-  }
-
-  function onWindowEnd(ev: PointerEvent): void {
-    if (!holding || ev.pointerId !== activePointerId) return;
-    const wasTap = ev.type === "pointerup" && !movedAway;
-    detachWindowListeners();
-    resetHoldVisual();
-    if (wasTap && Date.now() - lastHoldHintToastAt > 2400) {
-      lastHoldHintToastAt = Date.now();
-      showToast("HOLD PADLOCK 1.5S TO LOCK / UNLOCK", "info");
-    }
-  }
-
-  lockBtn.addEventListener("contextmenu", (ev: Event) => {
-    ev.preventDefault();
-  });
-
-  lockBtn.addEventListener("pointerdown", (ev: PointerEvent) => {
-    if (ev.button > 0) return;
-    ev.preventDefault();
-    const currentlyLocked = isProfileCardLocked(options.cardId);
-
-    if (!currentlyLocked && options.canLock) {
-      const check = options.canLock();
-      if (!check.ok) {
-        showToast(check.error ?? "COMPLETE REQUIRED FIELDS FIRST", "error");
-        return;
-      }
-    }
-
-    resetHoldVisual();
-    holding = true;
-    movedAway = false;
-    activePointerId = ev.pointerId;
-    startX = ev.clientX;
-    startY = ev.clientY;
-
-    try {
-      lockBtn.setPointerCapture(ev.pointerId);
-    } catch {
-      // Ignore synthetic events without active pointer capture
-    }
-
-    lockBtn.classList.add("is-holding");
-    void holdFill.offsetWidth;
-    holdFill.style.transition = `width ${PADLOCK_HOLD_MS}ms linear`;
-    holdFill.style.width = "100%";
-
-    if (typeof window !== "undefined") {
-      window.addEventListener("pointermove", onWindowMove, { passive: true });
-      window.addEventListener("pointerup", onWindowEnd);
-      window.addEventListener("pointercancel", onWindowEnd);
-    }
-
-    holdTimer = setTimeout(() => {
-      detachWindowListeners();
-      resetHoldVisual();
-      const nextLocked = !isProfileCardLocked(options.cardId);
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        try {
-          navigator.vibrate(25);
-        } catch {
-          // Ignore vibration restriction
+  bindHoldAction({
+    button: lockBtn,
+    holdMs: PROFILE_PADLOCK_HOLD_MS,
+    fillEl: holdFill,
+    canStart: () => {
+      const currentlyLocked = isProfileCardLocked(options.cardId);
+      if (!currentlyLocked && options.canLock) {
+        const check = options.canLock();
+        if (!check.ok) {
+          showToast(check.error ?? "COMPLETE REQUIRED FIELDS FIRST", "error");
+          return false;
         }
       }
+      return true;
+    },
+    onShortRelease: () => {
+      if (Date.now() - lastHoldHintToastAt > 2400) {
+        lastHoldHintToastAt = Date.now();
+        showToast("HOLD PADLOCK TO LOCK / UNLOCK", "info");
+      }
+    },
+    onComplete: () => {
+      const nextLocked = !isProfileCardLocked(options.cardId);
       void setProfileCardLocked(options.cardId, nextLocked).then(() => {
         showToast(
           nextLocked ? `${options.title} LOCKED` : `${options.title} UNLOCKED`,
           nextLocked ? "info" : "success"
         );
       });
-    }, PADLOCK_HOLD_MS);
+    }
   });
-
-  if (typeof document !== "undefined") {
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden" && holding) {
-        detachWindowListeners();
-        resetHoldVisual();
-      }
-    });
-  }
 
   syncState(false);
   return { cardEl, bodyEl, syncState };

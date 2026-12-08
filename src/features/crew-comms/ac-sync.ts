@@ -10,6 +10,7 @@ import {
   registerAircraftSyncHooks,
   setAircraftUnreadComms
 } from "@entities/aircraft/store";
+import { purgeCachedLiveBoards } from "@entities/live-board/model";
 import {
   getActorStamp,
   getHomeStation3,
@@ -36,6 +37,7 @@ import {
   notifySyncUiStateChanged
 } from "@features/crew-comms/reconnect-guard";
 import { LIMITS } from "@shared/config/constants";
+import { emitAppEvent } from "@shared/lib/events";
 import { normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { showToast } from "@shared/ui/toast-modal";
@@ -107,6 +109,7 @@ export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean
   ) {
     onRevokedCommsHook?.();
     resetAircraftSyncLiveBindings();
+    void purgeCachedLiveBoards();
     await updateProfile({
       crewToken: "",
       crewGroupId: "",
@@ -179,6 +182,7 @@ async function joinSingleAircraftTurn(
       if (joinRes.aircraft && !joinRes.aircraft.closed) {
         await applyRemoteAircraftPatch(tail, station, joinRes.aircraft, false);
       }
+      emitAppEvent("live_board_changed", { reason: "ac_joined" });
     } catch (err: unknown) {
       await handleRevokedCrewTokenError(err);
     }
@@ -234,6 +238,7 @@ async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Pro
         tail,
         actorName: getActorStamp(prof),
         deviceId: prof.deviceId,
+        bumpAction: true,
         patch: { ...latestSnap, stationIcao: station }
       },
       diagnosticScope: "AC_SYNC"
@@ -255,6 +260,7 @@ async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Pro
     if (res.aircraft) {
       await applyRemoteAircraftPatch(tail, station, res.aircraft, false);
     }
+    emitAppEvent("live_board_changed", { reason: "ac_updated" });
   } catch (err: unknown) {
     await handleRevokedCrewTokenError(err);
   }
@@ -331,6 +337,7 @@ async function notifyServerAircraftClosed(
         },
         diagnosticScope: "AC_CLOSE"
       });
+      emitAppEvent("live_board_changed", { reason: "ac_closed" });
     } catch (err: unknown) {
       await handleRevokedCrewTokenError(err);
     }
