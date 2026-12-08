@@ -3,7 +3,9 @@ import {
   buildCloseoutCowlWarning,
   computeAircraftSafetyCounts,
   getCowlsButtonVisual,
-  getLotoButtonVisual
+  getLotoButtonVisual,
+  normalizeAircraftArea,
+  normalizeAircraftBoardStatus
 } from "@entities/aircraft/model";
 import {
   addAircraftNote,
@@ -15,7 +17,7 @@ import {
   getOpenAircraftTabs,
   readAircraftPhotoBlob,
   refreshAircraftFlightData,
-  setAircraftFleet,
+  toggleAircraftArea,
   toggleAircraftEtops,
   toggleAircraftNote,
   undoLastAircraftTask,
@@ -24,19 +26,19 @@ import {
 } from "@entities/aircraft/store";
 import {
   getHomeStation3,
-  getHomeStationIcao,
-  getProfile
+  getHomeStationIcao
 } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import { createAircraftOverviewToolbar } from "@pages/aircraft/overview-toolbar";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
-import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { bindHoldAction } from "@shared/ui/hold-action";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
-  openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
 import {
@@ -78,96 +80,24 @@ function setOverviewButtonLabel(btn: HTMLButtonElement, label: string): void {
   setNonDanglingText(btn, label);
 }
 
-function openAircraftFleetPickerModal(
-  aircraftId: string,
-  currentFleet: string
-): void {
-  const prof = getProfile();
-  const myFleets = sortFleetCodes(prof.myFleets.fleets);
-  const myFleetSet = new Set(myFleets);
+function launchLazyFleetPicker(aircraftId: string, currentFleet: string): void {
+  void import("@pages/aircraft/aircraft-status-modal")
+    .then(({ openAircraftFleetPickerModal }) => {
+      openAircraftFleetPickerModal(aircraftId, currentFleet);
+    })
+    .catch(() => {
+      recordDiagnosticError("LAZY", "AC_FLEET_MODAL_CHUNK_ERR");
+    });
+}
 
-  openCustomModal({
-    title: "SELECT AIRCRAFT FLEET",
-    size: "md",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      if (myFleets.length > 0) {
-        const myHead = document.createElement("div");
-        myHead.className = "doc-bucket-head";
-        myHead.textContent = "MY FLEETS";
-        bodyEl.appendChild(myHead);
-
-        const myRow = document.createElement("div");
-        myRow.className = "fleet-pill-row";
-        for (const fleet of myFleets) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className =
-            fleet === currentFleet ? "fleet-pill-btn active" : "fleet-pill-btn";
-          btn.textContent = fleet;
-          btn.addEventListener("click", () => {
-            void setAircraftFleet(aircraftId, fleet);
-            handle.close();
-          });
-          myRow.appendChild(btn);
-        }
-        bodyEl.appendChild(myRow);
-      }
-
-      const otherHead = document.createElement("div");
-      otherHead.className = "doc-bucket-head";
-      otherHead.textContent = "ALL OTHER FLEETS";
-      bodyEl.appendChild(otherHead);
-
-      const accList = document.createElement("div");
-      accList.className = "oem-accordion-list";
-
-      for (const group of ALL_OEM_GROUPS) {
-        if (group.category === "GA" && !prof.myFleets.gaEnabled) {
-          continue;
-        }
-        const remaining = group.fleets.filter((f) => !myFleetSet.has(f));
-        if (remaining.length === 0) continue;
-
-        const acc = document.createElement("div");
-        acc.className = "oem-accordion";
-
-        const headBtn = document.createElement("button");
-        headBtn.type = "button";
-        headBtn.className = "oem-acc-head";
-        const labelSpan = document.createElement("span");
-        setNonDanglingText(labelSpan, group.label);
-        const chevSpan = document.createElement("span");
-        chevSpan.textContent = "▾";
-        headBtn.append(labelSpan, chevSpan);
-
-        const body = document.createElement("div");
-        body.className = "oem-acc-body hidden";
-
-        for (const fleet of remaining) {
-          const chip = document.createElement("button");
-          chip.type = "button";
-          chip.className =
-            fleet === currentFleet ? "fleet-toggle-chip active" : "fleet-toggle-chip";
-          chip.textContent = fleet;
-          chip.addEventListener("click", () => {
-            void setAircraftFleet(aircraftId, fleet);
-            handle.close();
-          });
-          body.appendChild(chip);
-        }
-
-        headBtn.addEventListener("click", () => {
-          body.classList.toggle("hidden");
-        });
-
-        acc.append(headBtn, body);
-        accList.appendChild(acc);
-      }
-
-      bodyEl.appendChild(accList);
-    }
-  });
+function launchLazyAircraftStatusModal(aircraftId: string): void {
+  void import("@pages/aircraft/aircraft-status-modal")
+    .then(({ openAircraftStatusModal }) => {
+      openAircraftStatusModal(aircraftId);
+    })
+    .catch(() => {
+      recordDiagnosticError("LAZY", "AC_STATUS_MODAL_CHUNK_ERR");
+    });
 }
 
 function makeLabeledInput(
@@ -199,27 +129,53 @@ export function mountOverviewPage(container: HTMLElement): void {
   const idBox = document.createElement("div");
   idBox.className = "ac-identity-box";
 
+  const primaryGroup = document.createElement("div");
+  primaryGroup.className = "ac-identity-primary";
+
   const tailEl = document.createElement("span");
   tailEl.className = "ac-identity-tail";
   tailEl.textContent = "---";
 
+  const fleetBtn = document.createElement("button");
+  fleetBtn.type = "button";
+  fleetBtn.className = "ac-identity-fleet is-unset";
+  fleetBtn.id = "btn-ac-identity-fleet";
+  fleetBtn.textContent = "SET FLEET ▾";
+  fleetBtn.setAttribute("aria-label", "SET AIRCRAFT FLEET");
+
+  primaryGroup.append(tailEl, fleetBtn);
+
   const rightFlags = document.createElement("div");
-  rightFlags.style.display = "inline-flex";
-  rightFlags.style.gap = "6px";
-  rightFlags.style.alignItems = "center";
+  rightFlags.className = "ac-identity-flags";
+  rightFlags.dataset.singleRow = "true";
 
   const etopsBtn = document.createElement("button");
   etopsBtn.type = "button";
   etopsBtn.className = "etops-flag";
   etopsBtn.textContent = "NON-ETOPS";
 
-  const fleetBtn = document.createElement("button");
-  fleetBtn.type = "button";
-  fleetBtn.className = "ac-identity-fleet";
-  fleetBtn.textContent = "SET FLEET ▾";
+  const areaBtn = document.createElement("button");
+  areaBtn.type = "button";
+  areaBtn.className = "ac-area-flag";
+  areaBtn.id = "btn-ac-area-flag";
+  areaBtn.textContent = "LINE";
+  areaBtn.setAttribute("aria-label", "AIRCRAFT AREA: LINE — TAP TO TOGGLE HGR");
 
-  rightFlags.append(etopsBtn, fleetBtn);
-  idBox.append(tailEl, rightFlags);
+  const boardStatusBtn = document.createElement("button");
+  boardStatusBtn.type = "button";
+  boardStatusBtn.className = "ac-board-status-btn is-green";
+  boardStatusBtn.id = "btn-ac-board-status";
+
+  const statusHoldFill = document.createElement("span");
+  statusHoldFill.className = "ac-status-hold-fill";
+
+  const statusBtnLabel = document.createElement("span");
+  statusBtnLabel.className = "ac-status-btn-label";
+  statusBtnLabel.textContent = "GREEN";
+
+  boardStatusBtn.append(statusHoldFill, statusBtnLabel);
+  rightFlags.append(etopsBtn, areaBtn, boardStatusBtn);
+  idBox.append(primaryGroup, rightFlags);
 
   const infoGrid = document.createElement("div");
   infoGrid.className = "ac-info-grid";
@@ -407,7 +363,42 @@ export function mountOverviewPage(container: HTMLElement): void {
     tailEl.textContent = ac.tail;
     etopsBtn.textContent = ac.etops ? "ETOPS" : "NON-ETOPS";
     etopsBtn.classList.toggle("is-etops", ac.etops);
-    fleetBtn.textContent = ac.fleet ? `${ac.fleet} ▾` : "SET FLEET ▾";
+
+    const hasMatchedFleet = Boolean(ac.fleet && ac.fleet.trim().length > 0);
+    fleetBtn.textContent = hasMatchedFleet ? ac.fleet : "SET FLEET ▾";
+    fleetBtn.classList.toggle("is-matched", hasMatchedFleet);
+    fleetBtn.classList.toggle("is-unset", !hasMatchedFleet);
+    fleetBtn.setAttribute(
+      "aria-label",
+      hasMatchedFleet
+        ? `AIRCRAFT FLEET ${ac.fleet} — TAP TO CHANGE`
+        : "SET AIRCRAFT FLEET"
+    );
+    fleetBtn.title = hasMatchedFleet
+      ? `FLEET: ${ac.fleet} — TAP TO CHANGE`
+      : "SET AIRCRAFT FLEET";
+
+    const resolvedArea = normalizeAircraftArea(ac.area);
+    areaBtn.textContent = resolvedArea;
+    areaBtn.classList.toggle("is-hgr", resolvedArea === "HGR");
+    areaBtn.setAttribute(
+      "aria-label",
+      `AIRCRAFT AREA: ${resolvedArea} — TAP TO SWITCH TO ${resolvedArea === "HGR" ? "LINE" : "HGR"}`
+    );
+
+    const resolvedBoardStatus = normalizeAircraftBoardStatus(ac.boardStatus);
+    statusBtnLabel.textContent = resolvedBoardStatus;
+    boardStatusBtn.classList.toggle("is-green", resolvedBoardStatus === "GREEN");
+    boardStatusBtn.classList.toggle("is-help", resolvedBoardStatus === "HELP");
+    boardStatusBtn.classList.toggle("is-ots", resolvedBoardStatus === "OTS");
+    const statusDesc = ac.statusReason
+      ? `${resolvedBoardStatus} (${ac.statusReason})`
+      : resolvedBoardStatus;
+    boardStatusBtn.setAttribute(
+      "aria-label",
+      `AIRCRAFT STATUS ${statusDesc} — HOLD TO CHANGE`
+    );
+    boardStatusBtn.title = `STATUS: ${statusDesc} — HOLD TO CHANGE`;
 
     syncInputValueSafely(flightField.input, ac.flight);
     staField.input.value = ac.arrivalStation || getHomeStation3() || "---";
@@ -454,14 +445,43 @@ export function mountOverviewPage(container: HTMLElement): void {
     notepadWidget.refresh();
   };
 
+  let lastStatusHoldHintAt = 0;
+
   etopsBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();
     if (ac) void toggleAircraftEtops(ac.id);
   });
 
+  areaBtn.addEventListener("click", () => {
+    const ac = getActiveAircraft();
+    if (!ac) return;
+    void toggleAircraftArea(ac.id).then((nextArea) => {
+      if (nextArea) {
+        showToast(`${ac.tail} MOVED TO ${nextArea}`, "info");
+      }
+    });
+  });
+
+  bindHoldAction({
+    button: boardStatusBtn,
+    holdMs: HOLD_CONFIRM_MS,
+    fillEl: statusHoldFill,
+    canStart: () => Boolean(getActiveAircraft()),
+    onShortRelease: () => {
+      if (Date.now() - lastStatusHoldHintAt > 1800) {
+        lastStatusHoldHintAt = Date.now();
+        showToast("HOLD TO CHANGE STATUS", "info");
+      }
+    },
+    onComplete: () => {
+      const ac = getActiveAircraft();
+      if (ac) launchLazyAircraftStatusModal(ac.id);
+    }
+  });
+
   fleetBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();
-    if (ac) openAircraftFleetPickerModal(ac.id, ac.fleet);
+    if (ac) launchLazyFleetPicker(ac.id, ac.fleet);
   });
 
   flightField.input.addEventListener("input", () => {

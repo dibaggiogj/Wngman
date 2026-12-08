@@ -32,7 +32,7 @@ test.describe("MX Wngman Build Queue #9 — Q9.5 CRJ C/B Grid Parser & Q9.6 Stri
       .locator(".modal-box .fleet-toggle-chip", { hasText: "CRJ-200" })
       .click();
     await expect(page.locator("#page-overview .ac-identity-fleet")).toHaveText(
-      "CRJ-200 ▾"
+      "CRJ-200"
     );
 
     // Q9.5: Enter CRJ C/B "CBP-2 5E5" -> splits cleanly into CBP-2 panel header + 5E5 GRID cell (never "—")
