@@ -1,4 +1,12 @@
 import {
+  sanitizeWorkerAircraftTimers,
+  sanitizeWorkerCowlDoorMeta,
+  sanitizeWorkerLotoList,
+  sanitizeWorkerNotesList,
+  type StoredAircraftTimer,
+  type StoredItemAttribution
+} from "./do-crew-room-sanitizers";
+import {
   LIVE_BOARD_INACTIVITY_MS,
   jsonResponse,
   normalizeWorkerStationIcao,
@@ -34,6 +42,8 @@ export interface StoredAircraftState extends Record<string, unknown> {
   readonly ron?: string;
   readonly eta?: string;
   readonly status?: string;
+  readonly timers?: readonly StoredAircraftTimer[];
+  readonly cowlDoorMeta?: Readonly<Record<string, StoredItemAttribution>>;
   readonly closed?: boolean;
   readonly closedBy?: string;
   readonly closedAt?: number;
@@ -240,9 +250,36 @@ export function mergeStoredAircraftSnapshot(params: {
     now
   );
 
+  const sanitizedTimers =
+    patch.timers !== undefined
+      ? sanitizeWorkerAircraftTimers(patch.timers, now)
+      : params.isInitialCreate || isNewTurn
+        ? []
+        : sanitizeWorkerAircraftTimers(current.timers, now);
+
+  const sanitizedCowlDoorMeta =
+    patch.cowlDoorMeta !== undefined
+      ? sanitizeWorkerCowlDoorMeta(patch.cowlDoorMeta, now)
+      : params.isInitialCreate || isNewTurn
+        ? {}
+        : sanitizeWorkerCowlDoorMeta(current.cowlDoorMeta, now);
+
+  const sanitizedLotoPatch =
+    patch.loto !== undefined
+      ? { loto: sanitizeWorkerLotoList(patch.loto, now) }
+      : {};
+  const sanitizedNotesPatch =
+    patch.notes !== undefined
+      ? { notes: sanitizeWorkerNotesList(patch.notes, now) }
+      : {};
+
   return {
     ...current,
     ...patch,
+    ...sanitizedLotoPatch,
+    ...sanitizedNotesPatch,
+    timers: sanitizedTimers,
+    cowlDoorMeta: sanitizedCowlDoorMeta,
     turnId: resolvedTurnId,
     area,
     boardStatus,
@@ -505,6 +542,7 @@ export async function handleCrewRoomAircraftHttp(
     const closedState: StoredAircraftState = {
       ...cur,
       ...(resolvedTurn ? { turnId: resolvedTurn } : {}),
+      timers: [],
       closed: true,
       closedBy: String(body.actorName ?? "CREW").toUpperCase().slice(0, 32),
       closedAt: Date.now()
