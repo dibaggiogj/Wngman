@@ -354,8 +354,13 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(report).toContain("WEATHER_FETCH:BAD_TOKEN:_SECRET_GMAIL_COM(403)");
   });
 
-  it("enforces strict script-src 'self' CSP in public/_headers and zero OCR runtime dependencies", () => {
+  it("enforces strict script-src 'self' CSP and dual-origin WebSocket connect-src in public/_headers with zero OCR runtime dependencies", () => {
     expect(publicHeadersRaw).toContain("script-src 'self';");
+    expect(publicHeadersRaw).toContain(
+      "connect-src 'self' wss://downlockhud.app wss://staging.downlockhud.app wss://wngman.app wss://staging.wngman.app;"
+    );
+    expect(publicHeadersRaw).not.toContain("pages.dev");
+    expect(publicHeadersRaw).not.toContain("workers.dev");
     expect(publicHeadersRaw).not.toContain("wasm-unsafe-eval");
     expect(publicHeadersRaw).not.toContain("/ocr/*");
 

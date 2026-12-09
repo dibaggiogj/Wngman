@@ -4,7 +4,7 @@ globs: "**/src/**/*.css, **/src/features/camera-media/**, **/src/features/qr-syn
 description: "iPadOS & mobile touch targets, input zoom prevention, theme locks, camera/mic/torch teardown, PWA/Safari parity, and Playwright viewport checks."
 ---
 
-# MX Wngman — iPadOS UI, Stylesheet & Hardware Guardrails
+# DownLock HUD — iPadOS UI, Stylesheet & Hardware Guardrails
 
 Apply these rules whenever editing stylesheets, SPA pages, or camera/QR/voice feature controllers:
 

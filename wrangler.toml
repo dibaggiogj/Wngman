@@ -42,13 +42,17 @@ new_sqlite_classes = ["CrewRoomDO", "StationHubDO", "GlobalAdminDO"]
 crons = ["0 8 * * 1"]
 
 # ==========================================================================
-# STAGING ENVIRONMENT (https://staging.wngman.app/api/*)
+# STAGING ENVIRONMENT (https://staging.downlockhud.app/api/* + transition https://staging.wngman.app/api/*)
+# Keep existing Worker name (`wngman-api-staging`) so SQLite Durable Objects & secrets remain bound.
+# Attach `staging.downlockhud.app/api/*` (zone `downlockhud.app`) in Cloudflare Dashboard -> Worker Triggers -> Routes
+# (and uncomment the `downlockhud.app` route below once `downlockhud.app` is added to CLOUDFLARE_API_TOKEN zone scope).
 # ==========================================================================
 [env.staging]
 name = "wngman-api-staging"
 workers_dev = false
 routes = [
   { pattern = "staging.wngman.app/api/*", zone_name = "wngman.app" }
+  # { pattern = "staging.downlockhud.app/api/*", zone_name = "downlockhud.app" }
 ]
 
 [env.staging.vars]
@@ -69,7 +73,10 @@ name = "GLOBAL_ADMIN"
 class_name = "GlobalAdminDO"
 
 # ==========================================================================
-# PRODUCTION ENVIRONMENT (https://wngman.app/api/*)
+# PRODUCTION ENVIRONMENT (https://downlockhud.app/api/* + transition https://wngman.app/api/*)
+# Keep existing Worker name (`wngman-api`) so SQLite Durable Objects & secrets remain bound.
+# Attach `downlockhud.app/api/*` & `www.downlockhud.app/api/*` (zone `downlockhud.app`) in Cloudflare Dashboard
+# (and uncomment the `downlockhud.app` routes below once `downlockhud.app` is added to CLOUDFLARE_API_TOKEN zone scope).
 # ==========================================================================
 [env.production]
 name = "wngman-api"
@@ -77,6 +84,8 @@ workers_dev = false
 routes = [
   { pattern = "wngman.app/api/*", zone_name = "wngman.app" },
   { pattern = "www.wngman.app/api/*", zone_name = "wngman.app" }
+  # { pattern = "downlockhud.app/api/*", zone_name = "downlockhud.app" },
+  # { pattern = "www.downlockhud.app/api/*", zone_name = "downlockhud.app" }
 ]
 
 [env.production.vars]

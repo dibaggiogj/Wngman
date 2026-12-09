@@ -85,7 +85,7 @@ export default {
         return jsonResponse(
           {
             ok: true,
-            service: "wngman-api",
+            service: "downlock-hud-api",
             version: WORKER_VERSION
           },
           200,

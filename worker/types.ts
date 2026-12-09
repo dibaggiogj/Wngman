@@ -105,7 +105,7 @@ export interface LiveBoardAircraftRecord {
 }
 
 export const WORKER_VERSION = "2.0.0";
-export const WORKER_USER_AGENT = `MX-Wngman/${WORKER_VERSION} (https://wngman.app)`;
+export const WORKER_USER_AGENT = `DownLock-HUD/${WORKER_VERSION} (https://downlockhud.app)`;
 
 export const CHAT_RETENTION_MS = 10 * 60 * 60 * 1000;
 export const LIVE_BOARD_INACTIVITY_MS = 6 * 60 * 60 * 1000;
@@ -159,16 +159,22 @@ export function toWorkerStation3(raw: string): string {
   return trimmed4.slice(-3);
 }
 
+const ALLOWED_HTTPS_APP_HOSTS = new Set<string>([
+  "downlockhud.app",
+  "www.downlockhud.app",
+  "staging.downlockhud.app",
+  // Transition allowlist: keep existing staging/prod hosts online during Cloudflare domain cutover
+  "wngman.app",
+  "www.wngman.app",
+  "staging.wngman.app"
+]);
+
 export function isAllowedOrigin(originHeader: string | null, appEnv?: string): boolean {
   if (!originHeader) return true;
   try {
     const parsed = new URL(originHeader);
     const host = parsed.hostname.toLowerCase();
-    if (
-      host === "wngman.app" ||
-      host === "www.wngman.app" ||
-      host === "staging.wngman.app"
-    ) {
+    if (ALLOWED_HTTPS_APP_HOSTS.has(host)) {
       return parsed.protocol === "https:";
     }
     if (appEnv !== "production" && (host === "localhost" || host === "127.0.0.1")) {
@@ -188,7 +194,7 @@ export function buildCorsHeaders(
   const allowOrigin =
     reqOrigin && isAllowedOrigin(reqOrigin, appEnv)
       ? reqOrigin
-      : "https://wngman.app";
+      : "https://downlockhud.app";
 
   return {
     "Access-Control-Allow-Origin": allowOrigin,

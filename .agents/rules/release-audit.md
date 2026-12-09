@@ -1,22 +1,22 @@
 ---
 trigger: manual
-description: "On-demand Adversarial Self-Audit rubric and 7-field Notebook Handoff Block template for closing MX Wngman Build Queues."
+description: "On-demand Adversarial Self-Audit rubric and 7-field Notebook Handoff Block template for closing DownLock HUD Build Queues."
 ---
 
-# MX Wngman — Adversarial Release Audit & Notebook Handoff (`@release-audit`)
+# DownLock HUD — Adversarial Release Audit & Notebook Handoff (`@release-audit`)
 
 Run this audit across `git status` and `git diff` before creating atomic `staging` commits at the close of every Build Queue:
 
 ## 1. Adversarial Self-Audit Rubric
 1. **Corporate IT & InfoSec Red Flags:**
-   - Zero external CDNs, third-party fonts, OAuth/SSO scripts, analytics, or telemetry URLs; 100% single-origin `wngman.app` / `staging.wngman.app` routing (zero Cloudflare Pages/Workers preview domains).
+   - Zero external CDNs, third-party fonts, OAuth/SSO scripts, analytics, or telemetry URLs; 100% single-origin `downlockhud.app` / `staging.downlockhud.app` routing (plus transition `wngman.app` / `staging.wngman.app`; zero Cloudflare Pages/Workers preview domains).
    - Zero `eval()`, `new Function()`, string timers, or inline `<script>` blocks (`script-src 'self'` intact).
    - Zero hardcoded secrets, tokens, passwords, or TOTP seeds; profile identity fields and optional carrier/fleet filters remain strictly local on-device and are never transmitted.
 2. **Offline, Lie-Fi & Hardware Safety:**
    - Network fetches enforce `8–10s` `AbortController` timeouts and verify both HTTP `2xx` (`response.ok`) and expected `Content-Type` headers so captive-portal HTML never poisons IndexedDB/Workbox caches.
    - OPFS files are cleaned up on parent delete (zero orphans), and camera/mic flows reset `torch` and call `track.stop()` on every exit path.
 3. **Architecture, Casing & File-Size Invariants:**
-   - Brand casing is strictly `Wngman` / `MX Wngman` (zero legacy uppercase-N violations).
+   - Brand casing is strictly `DownLock HUD` / `DownLock` (zero mistyped lowercase-L or mixed-case variants, zero user-facing legacy spellings, and zero premature `©` / `®` symbols; documented internal `wngman*` / `WNG*` storage and QR identifiers preserved for zero data loss).
    - Strict downward imports (`app -> pages -> features -> entities -> shared`; zero sibling `features/*` imports; `worker/*` isolated).
    - Complete files with zero snippets/placeholders and `<= 700` lines per code/CSS file (static catalogs exempted).
    - Living docs (`docs/PROJECT_INDEX.md`, `docs/SYSTEM_MAP.md`, `docs/MASTER_SPEC.md`) updated for any added/changed files, routes, or UI behavior.
@@ -30,13 +30,13 @@ Run this audit across `git status` and `git diff` before creating atomic `stagin
 End every Build Queue response with this exact standalone `text` block (ONLY these 7 fields — do NOT duplicate the Field QA Checklist outside the block):
 
 ```text
-NOTEBOOK HANDOFF (COPY BACK TO WNGMAN)
+NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)
 1. QUEUE / BRANCH / GIT STATUS: Build Queue #<N> (<Lane>) | branch: staging | <clean / pushed commit SHAs>
 2. ITEMS & DEVIATIONS: <Q<N>.1..Q<N>.k status; "Zero deviations" or concise approved edge-case resolution>
 3. FILES CHANGED: CREATED: [<paths or none>] | MODIFIED: [<paths or none>] | DELETED: [<paths or none>]
 4. LIVING DOCS UPDATED: <exact docs updated or "None required">
 5. VERIFICATION & AUDIT: <npm run check / Vitest / Playwright / npm audit / bundle sizes + Adversarial Self-Audit pass summary>
 6. FOLLOW-UPS / HARDWARE CHECKS: <on-device iPad/mobile/Cloudflare checks or "None">
-7. FIELD QA CHECKLIST (staging.wngman.app):
+7. FIELD QA CHECKLIST (staging):
    1. <Compact numbered plain-English aviation QA steps using ALL-CAPS PAGE / MODAL / BUTTON names>
 ```

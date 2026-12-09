@@ -21,7 +21,7 @@ const POLICY_CACHE_URL = "https://cache.wngman.internal/crew-policy-map/v1";
 const MAX_QR_INFLATED_BYTES = 8_192;
 
 export const DEFAULT_SEND_TEMPLATE: SendTemplateRecord = {
-  subject: "MX WNGMAN — CREW ACCESS QR UPDATE (REV {{REV}})",
+  subject: "DOWNLOCK HUD — CREW ACCESS QR UPDATE (REV {{REV}})",
   body: [
     "CREW ACCESS HAS BEEN UPDATED TO REV {{REV}}.",
     "",

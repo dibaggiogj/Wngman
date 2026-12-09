@@ -14,8 +14,8 @@ Line and hangar aviation mechanics operate across dead-zone metal hangars, noisy
 
 ## Key Architectural Decisions
 
-### 1. Strict Single-Origin Routing (`wngman.app` + `/api/*`) & Zero External CDNs
-- **Decision:** Bundle 100% of runtime code, stylesheets, fonts, and permissive libraries (`pdfjs-dist`, `leaflet`, `jsqr`, `fflate`, `zod`) directly onto `wngman.app`, and proxy all public weather, radar tile, and flight lookups through same-origin `/api/*` Cloudflare Worker routes.
+### 1. Strict Single-Origin Routing (`downlockhud.app` + `/api/*`) & Zero External CDNs
+- **Decision:** Bundle 100% of runtime code, stylesheets, fonts, and permissive libraries (`pdfjs-dist`, `leaflet`, `jsqr`, `fflate`, `zod`) directly onto `downlockhud.app` (f/k/a `wngman.app`), and proxy all public weather, radar tile, and flight lookups through same-origin `/api/*` Cloudflare Worker routes.
 - **Why:** Eliminates corporate firewall blocks, prevents OpenStreetMap/NOAA shared-NAT rate-limiting when 2,000 mechanics open radar at shift change, and enables a strict Content Security Policy (`default-src 'self'; script-src 'self'`) with zero `unsafe-inline` scripts.
 
 ### 2. Split On-Device Storage (`IndexedDB` Metadata + Dedicated-Worker `OPFS` Binaries)

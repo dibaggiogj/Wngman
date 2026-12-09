@@ -1,13 +1,13 @@
-# MX Wngman — System Architecture & Storage Map
+# DownLock HUD — System Architecture & Storage Map
 
-> **Living Context Anchor:** Authoritative map of **MX Wngman** (`wngman.app`) pages, offline tiers, on-device storage stores, and single-origin Cloudflare Worker routes. Updated alongside architectural changes per `docs/AI_RULES.md`.
+> **Living Context Anchor:** Authoritative map of **DownLock HUD** (`downlockhud.app`, f/k/a `MX Wngman`) pages, offline tiers, on-device storage stores, and single-origin Cloudflare Worker routes. Updated alongside architectural changes per `docs/AI_RULES.md`.
 
 ---
 
 ## 1. Domain & Single-Origin Routing Contract
 
-- **Production Origin:** `https://wngman.app` (static PWA shell + precached assets) and `https://wngman.app/api/*` (Cloudflare Worker API, tile proxies, WebSocket rooms, and SFU voice signaling).
-- **Staging Origin:** `https://staging.wngman.app` and `https://staging.wngman.app/api/*`.
+- **Production Origin:** `https://downlockhud.app` (static PWA shell + precached assets) and `https://downlockhud.app/api/*` (Cloudflare Worker API, tile proxies, WebSocket rooms, and SFU voice signaling), with `downlockhud.com` `301`-redirecting to `https://downlockhud.app` (and `https://wngman.app` temporarily accepted in Worker CORS/CSP during zero-outage domain cutover).
+- **Staging Origin:** `https://staging.downlockhud.app` and `https://staging.downlockhud.app/api/*` (plus `https://staging.wngman.app` accepted in Worker CORS/CSP during domain cutover).
 - **Zero Third-Party Browser Calls:** Every script, stylesheet, icon, PDF canvas worker, QR codec, and Leaflet map asset is self-hosted on the app origin over HTTPS port 443 under strict `script-src 'self'` CSP (zero `'unsafe-eval'`, zero `'wasm-unsafe-eval'`, zero inline `<script>`). Direct browser requests to external CDNs, OAuth providers, public weather/flight APIs, or external map tile hosts are strictly prohibited.
 
 ---
@@ -60,7 +60,7 @@ Frontend modules enforce strict downward-only imports (`app -> pages -> features
 
 ## 4. On-Device Storage Architecture (100% Local — Zero Cloud Storage)
 
-### 4.1 IndexedDB (`wngman_db_v2`)
+### 4.1 IndexedDB (`wngman_db_v2` — Preserved for Zero-Data-Loss Compatibility)
 
 | Object Store | Key Path | Contents & Lifecycle |
 | :--- | :--- | :--- |
@@ -76,7 +76,7 @@ Frontend modules enforce strict downward-only imports (`app -> pages -> features
 | `lobby_favorites` | `roomId` | Up to 15 starred (`★`) station lobbies plus per-room `lastReadTs` markers. |
 | `work_history` | `id` | Closed-out tail summaries (`tail`, `station`, `dateKey` `MM/DD/YY`, `closedAt`); auto-purges entries older than 30 days on boot and closeout. |
 
-### 4.2 Origin Private File System (`OPFS` via Dedicated Web Worker, IDB ArrayBuffer Fallback)
+### 4.2 Origin Private File System (`OPFS` `/wngman/*` — Preserved for Zero-Data-Loss Compatibility)
 
 - `/wngman/home-board/<photoId>.<ext>` — Compressed `SHIFT BOARD` multi-photo images; deleted immediately on per-photo `✕` / `PHOTO VIEWER` `DELETE` or `SHIFT BOARD` `CLEAR` (completely independent of `home-photos`).
 - `/wngman/home-photos/<photoId>.<ext>` — Compressed `HOME` `NOTEPAD / PHOTOS` images; deleted on thumbnail `✕` or `NOTEPAD / PHOTOS` `CLEAR`.
@@ -86,7 +86,7 @@ Frontend modules enforce strict downward-only imports (`app -> pages -> features
 
 ---
 
-## 5. Single-Origin Worker Routes (`wngman.app/api/*`) & Durable Objects
+## 5. Single-Origin Worker Routes (`downlockhud.app/api/*`) & Durable Objects
 
 | Route | Auth Gate | Backing Service / Cache Strategy |
 | :--- | :--- | :--- |

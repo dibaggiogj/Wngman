@@ -21,30 +21,62 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     clearCrewGroupCachesForTests();
   });
 
-  it("blocks unauthorized Origin headers (403) and oversized POST bodies (413)", async () => {
+  it("blocks unauthorized Origin headers (403), accepts dual DownLock HUD + legacy transition origins, and blocks oversized POST bodies (413)", async () => {
     const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
 
-    const badOriginRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/health", {
-        headers: { Origin: "https://evil.example.com" }
-      }),
-      env,
-      ctx
-    );
-    expect(badOriginRes.status).toBe(403);
-    expect(await badOriginRes.json()).toMatchObject({
-      code: "FORBIDDEN_ORIGIN"
-    });
+    for (const forbiddenOrigin of [
+      "https://evil.example.com",
+      "http://downlockhud.app",
+      "https://downlockhud.com",
+      "https://preview.downlock-hud.pages.dev",
+      "https://wngman.workers.dev"
+    ]) {
+      const badOriginRes = await workerEntry.fetch(
+        new Request("https://downlockhud.app/api/health", {
+          headers: { Origin: forbiddenOrigin }
+        }),
+        env,
+        ctx
+      );
+      expect(badOriginRes.status).toBe(403);
+      expect(await badOriginRes.json()).toMatchObject({
+        code: "FORBIDDEN_ORIGIN"
+      });
+    }
 
-    const allowedOriginRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/health", {
-        headers: { Origin: "https://wngman.app" }
-      }),
-      env,
-      ctx
-    );
-    expect(allowedOriginRes.status).toBe(200);
+    for (const allowedOrigin of [
+      "https://downlockhud.app",
+      "https://www.downlockhud.app",
+      "https://staging.downlockhud.app",
+      "https://wngman.app",
+      "https://staging.wngman.app"
+    ]) {
+      const allowedOriginRes = await workerEntry.fetch(
+        new Request("https://downlockhud.app/api/health", {
+          headers: { Origin: allowedOrigin }
+        }),
+        env,
+        ctx
+      );
+      expect(allowedOriginRes.status).toBe(200);
+      expect(allowedOriginRes.headers.get("Access-Control-Allow-Origin")).toBe(
+        allowedOrigin
+      );
+
+      const preflightRes = await workerEntry.fetch(
+        new Request("https://downlockhud.app/api/health", {
+          method: "OPTIONS",
+          headers: { Origin: allowedOrigin }
+        }),
+        env,
+        ctx
+      );
+      expect(preflightRes.status).toBe(204);
+      expect(preflightRes.headers.get("Access-Control-Allow-Origin")).toBe(
+        allowedOrigin
+      );
+    }
 
     const hugeBody = JSON.stringify({ message: "A".repeat(70_000) });
     const hugeRes = await workerEntry.fetch(

@@ -4,13 +4,13 @@ globs: "**/worker/**"
 description: "Cloudflare Worker single-origin CORS, Zod validation, fail-closed auth, rate limits, edge caching, and negative Vitest security guards."
 ---
 
-# MX Wngman — Worker & Edge Security Guardrails (`worker/**`)
+# DownLock HUD — Worker & Edge Security Guardrails (`worker/**`)
 
 Apply these rules whenever inspecting, adding, or modifying Cloudflare Worker routes, Durable Objects, or Worker tests:
 
 1. **Single-Origin Routing & Strict CORS:**
-   - Lock `Origin` and `Access-Control-Allow-Origin` strictly to `https://wngman.app` and `https://staging.wngman.app` (plus explicit local dev origin only when configured).
-   - Reject disallowed or cross-site origins with `403` and never expose Cloudflare Pages or Workers preview domains.
+   - Lock `Origin` and `Access-Control-Allow-Origin` strictly to `https://downlockhud.app` and `https://staging.downlockhud.app` (plus transition `https://wngman.app` and `https://staging.wngman.app` during domain cutover, and explicit local dev origin only when configured).
+   - Reject disallowed or cross-site origins (including redirect-only `downlockhud.com` and Cloudflare `*.pages.dev` / `*.workers.dev` preview domains) with `403`.
 2. **Shared Zod Input Validation & Module Isolation:**
    - Validate 100% of path params, query strings, headers, and JSON payloads with strict Zod schemas before touching Durable Objects, caches, or upstream APIs.
    - Keep `worker/**` 100% isolated from browser-only `src/**` modules.

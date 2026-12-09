@@ -1,19 +1,24 @@
-# Wngman — AI Engineering & Operating Rules
+# DownLock HUD — AI Engineering & Operating Rules
 
-> **Canonical Rulebook:** Every AI coding session, pull request, and automated CI check for **Wngman** (`wngman.app`) MUST obey this document. If a shortcut conflicts with this file, this file wins.
+> **Canonical Rulebook:** Every AI coding session, pull request, and automated CI check for **DownLock HUD** (`downlockhud.app`, f/k/a `MX Wngman`) MUST obey this document. If a shortcut conflicts with this file, this file wins.
 
 ---
 
 ## 1. Brand, Domain & Visual Template Rules
 
-1. **Exact Casing (`Wngman`):** The application is ALWAYS written and referred to as **Wngman** (or **MX Wngman** where the MX prefix is explicitly approved). The legacy uppercase-N spelling (`WNgman`) is strictly forbidden across UI text, titles, `manifest.json`, code comments, filenames, and commit messages. Automated CI checks fail if that spelling appears outside this rulebook and the linter script itself.
+1. **Exact Casing (`DownLock HUD` / `DownLock`) & Legal Marking:**
+   - The application is ALWAYS written and referred to as **DownLock HUD** (display title) or **DownLock** (8-character PWA `short_name` for untruncated iOS/iPadOS & Android Home Screen labels).
+   - Mistyped variants (`Downlock`, `DownLOck`, `downLock`, `DownLock Hud`, or prose `DOWNLOCK HUD` outside ALL-CAPS UI/print/template strings) and legacy user-facing spellings (`WNgman`, `MX Wngman`, `Wngman` in titles/manifests) are strictly forbidden and enforced by `scripts/ci-guards.mjs`.
+   - **Pre-Pilot Legal Marking:** Do NOT add `©` or `®` symbols anywhere before LLC formation and USPTO registration; `DownLock HUD™` may appear in brand/privacy headers where appropriate.
+   - **Zero-Data-Loss Internal Storage & Protocol Compatibility:** Internal on-device storage and wire identifiers (`wngman_db_v2`, `/wngman/*` OPFS directories, `wngman_theme_v2` / `wngman_*` Web Storage keys, `wngman-precache-v2-*` / `wngman-faa-shards-v2` CacheStorage buckets, `X-Wngman-*` headers, `WNGCREW2:` / `WNGTASK2:` / `WNGDOC2:` / `WNGLOTO2:` QR prefixes, and dual legacy `wngman_*` + new `downlock_*` backup schemas) are intentionally preserved so existing testers retain 100% of local data across updates.
 2. **Domains & Single-Origin Routing (HTTPS Port 443):**
-   - Production: `wngman.app` (PWA static assets) and `wngman.app/api/*` (Cloudflare Worker routes).
-   - Staging: `staging.wngman.app` and `staging.wngman.app/api/*`.
+   - Production: `downlockhud.app` (PWA static assets) and `downlockhud.app/api/*` (Cloudflare Worker routes); defensive redirect `downlockhud.com` -> `https://downlockhud.app` (future sub-origins reserved: `pay.downlockhud.app`, `portal.downlockhud.app`).
+   - Staging: `staging.downlockhud.app` and `staging.downlockhud.app/api/*`.
+   - Transition Allowlist: Worker CORS/Origin checks and CSP `connect-src` temporarily accept `staging.wngman.app` and `wngman.app` alongside `staging.downlockhud.app` and `downlockhud.app` for zero-outage domain cutover.
    - Never hardcode or expose `*.pages.dev` or `*.workers.dev` hostnames in client code.
 3. **Design Donor, Not Code Donor:**
    - Reuse visual tokens from the v1 template (`#0b111a` graveyard-shift dark default, `#eef2f7` light mode with `color-scheme: only light` + `forced-color-adjust: none` Samsung/Android auto-dark locks, `--ui-scale` `80%`–`120%` with `13.5px` = `100%` baseline, safe-area insets, and `mix-blend-mode` logo treatments).
-   - Carry over ONLY three legacy graphic files: `logo-dark.jpg`, `logo-light.jpg`, and `b737-divider.png`. App icons use clean `MX WM` placeholders until final icon artwork is created.
+   - Carry over ONLY three legacy graphic files: `logo-dark.jpg`, `logo-light.jpg`, and `b737-divider.png`. App icons use clean monochrome `DL` placeholders until post-clearance icon artwork is created.
    - Rebuild all application logic, state management, storage, Service Worker caching, and Cloudflare Worker endpoints from scratch.
 
 ---
@@ -44,14 +49,14 @@
    - **UI, Layout & Routing Changes (`Lane A` / `Lane B`):** Add or update **Playwright** E2E assertions covering **mobile portrait** (`360×800`, `390×844`), **mobile landscape** (`844×390`), and **iPad** (`834×1194`) viewports (`>= 44×44 px` touch targets, zero unintended overflow, offline resilience).
    - **Atomic Commits & Branch Discipline (`staging` Only):** Work strictly on `staging` (or an explicitly approved feature branch off `staging`)—NEVER commit or push directly to `main`. Create **atomic commits on `staging`** (one logical commit per queued item, ordered bottom-up so leaf modules land cleanly before entry wiring) once verification passes and commit approval is given. Never merge a Pull Request to `main` unless all GitHub Actions checks are green, and never modify files outside the active Build Queue scope.
 6. **Queue Closeout & 7-Field Notebook Handoff Block:**
-   - Close every Build Queue with green `npm run check` (+ `CI=1 npm run test:e2e` when UI/routing changes + `npm audit --omit=dev`), an **Adversarial Self-Audit**, and a single standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO WNGMAN)** containing ONLY these 7 compact fields (with **zero duplicate checklist** outside the block):
+   - Close every Build Queue with green `npm run check` (+ `CI=1 npm run test:e2e` when UI/routing changes + `npm audit --omit=dev`), an **Adversarial Self-Audit**, and a single standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)** containing ONLY these 7 compact fields (with **zero duplicate checklist** outside the block):
      1. `QUEUE / BRANCH / GIT STATUS`
      2. `ITEMS & DEVIATIONS`
      3. `FILES CHANGED` (`CREATED`, `MODIFIED`, `DELETED`)
      4. `LIVING DOCS UPDATED`
      5. `VERIFICATION & AUDIT`
      6. `FOLLOW-UPS / HARDWARE CHECKS`
-     7. `FIELD QA CHECKLIST (staging.wngman.app)`
+     7. `FIELD QA CHECKLIST (staging)`
 
 ---
 
@@ -76,14 +81,14 @@
 ## 4. Corporate IT & InfoSec Compatibility (Top Priority)
 
 1. **Zero Third-Party Browser Requests:**
-   - Self-host 100% of scripts, stylesheets, icons, and libraries (e.g., map/QR/PDF utilities) directly on `wngman.app`.
+   - Self-host 100% of scripts, stylesheets, icons, and libraries (e.g., map/QR/PDF utilities) directly on `downlockhud.app`.
    - External CDNs (such as unpkg, jsdelivr, cdnjs, Google Fonts, or Google Identity scripts), third-party analytics, ad pixels, and telemetry trackers are strictly banned.
 2. **Zero Credential-Harvesting or Exfiltration Signals:**
    - No user accounts, passwords, OAuth/Google Sign-In, or corporate email collection.
    - Local profile unlock stores ONLY **Last Name**, **First Initial**, **Airport Station**, and **My Fleets**—plus any optional local-only carrier/fleet filters—strictly on-device. Never transmit personal identity fields or local-only carrier filters to external APIs, and never mimic airline/company login portals.
    - Workplace photos, audio recordings, and personal reference PDFs/images NEVER upload to cloud storage (no R2, no cloud DB).
 3. **Predictable HTTPS Traffic Only:**
-   - Standard HTTPS (port 443) `GET`/`POST` JSON requests to `wngman.app/api/*` triggered by user action or controlled refreshes.
+   - Standard HTTPS (port 443) `GET`/`POST` JSON requests to `downlockhud.app/api/*` triggered by user action or controlled refreshes.
    - Ban malware-like silent background polling loops and local network probing (`localhost`, `192.168.x.x`, `10.x.x.x`). Any optional real-time protocol (WebSockets/WebRTC) requires explicit upfront IT-risk review and human sign-off before implementation.
 4. **Code Execution Rules & Progressive Enhancement:**
    - Strictly ban `eval()`, `new Function()`, string-based `setTimeout`/`setInterval`, and code obfuscation.
@@ -96,10 +101,10 @@
 
 ## 5. Security, Stateless Edge Proxy & Scale (2,000 Concurrent Users)
 
-1. **Zero Cloud Database Architecture:** User workspaces live locally on each device. Cross-device transfer uses versioned manual **Export / Import** in Settings/Library (`.json` for settings/templates/notes; `.zip` for full library archives).
-2. **Edge-Cached Public API Proxies (`wngman.app/api/*`):**
+1. **Zero Cloud Database Architecture:** User workspaces live locally on each device. Cross-device transfer uses versioned manual **Export / Import** in Settings/Library (`.json` for settings/templates/notes; `.zip` for full library archives, accepting both `downlock_*` and legacy `wngman_*` schemas).
+2. **Edge-Cached Public API Proxies (`downlockhud.app/api/*`):**
    - Never call external public APIs or map/radar tile servers directly from the browser.
-   - Route public data fetches through stateless Cloudflare Workers that enforce: strict input validation (shared Zod schemas), CORS locked to `wngman.app` / `staging.wngman.app`, fail-closed auth where gated, rate limiting, payload size caps, upstream fetch timeouts, and **Cloudflare Edge Caching** + stale-if-error fallbacks so 2,000 shift-change users share cached upstream responses without hitting public API rate limits.
+   - Route public data fetches through stateless Cloudflare Workers that enforce: strict input validation (shared Zod schemas), CORS locked to `downlockhud.app` / `staging.downlockhud.app` (plus transition `wngman.app` / `staging.wngman.app`), fail-closed auth where gated, rate limiting, payload size caps, upstream fetch timeouts, and **Cloudflare Edge Caching** + stale-if-error fallbacks so 2,000 shift-change users share cached upstream responses without hitting public API rate limits.
 3. **Permissive Dependencies Only:** Every bundled npm package must use a permissive license (`MIT`, `Apache-2.0`, `BSD`, `ISC`), contain zero phone-home telemetry, and fit within our bundle-size budget.
 4. **Strict Secret Hygiene:** Never paste, read, log, or commit live API tokens or secrets. Use least-privilege scoped Cloudflare tokens stored solely in GitHub Actions / Cloudflare encrypted secrets.
 
@@ -113,7 +118,7 @@
    - Verify HTTP `2xx` (`response.ok`) status AND exact expected `Content-Type` headers before caching or parsing responses so corporate Wi-Fi captive portals or firewall HTML block pages never corrupt local caches.
    - Add randomized jitter (`0–5s`) to any automatic reconnect/refresh triggers to prevent shift-change thundering herds.
 3. **On-Device Storage Architecture (IndexedDB + OPFS):**
-   - Store structured state in **IndexedDB** and binary media/documents in **Origin Private File System (OPFS)** via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
+   - Store structured state in **IndexedDB** (`wngman_db_v2`) and binary media/documents in **Origin Private File System (OPFS)** (`/wngman/*`) via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
    - Compress captured photos/audio on-device, monitor `navigator.storage.estimate()`, catch `QuotaExceededError` gracefully, delete linked OPFS files immediately when parent items are deleted (zero orphan files), badge local media as **STORED ON THIS DEVICE** (on Wide Display `> 480px`, inside `PHOTO VIEWER` / `DOCUMENT VIEWER` modals, and in **Privacy & How It Works**—omitting redundant card-level badge text on compact Mobile Portrait `<= 480px` surfaces), and provide one-tap native **Export / Share**.
 4. **1:1 Issued iPad, Two-Display Typography & MDM Resilience:**
    - Primary target: 1:1 company-issued iPads (landscape & portrait, minimum 44×44 px touch targets), scaling cleanly across two intentional display modes:
@@ -130,7 +135,7 @@
 
 ## 7. Self-Policing CI Gates, QA Protocols & Diagnostics
 
-1. **Mandatory CI Gates:** Every PR and Build Queue runs TypeScript (`strict: true`, zero `any`), ESLint + `scripts/ci-guards.mjs` (700-line file cap with static catalog exemptions, import boundaries, banned `eval`/CDN/legacy-casing checks), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI tests across mobile portrait, mobile landscape, and iPad viewports, `npm audit`, and bundle-size checks.
+1. **Mandatory CI Gates:** Every PR and Build Queue runs TypeScript (`strict: true`, zero `any`), ESLint + `scripts/ci-guards.mjs` (700-line file cap with static catalog exemptions, import boundaries, banned `eval`/CDN/brand-casing/legal-symbol checks), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI tests across mobile portrait, mobile landscape, and iPad viewports, `npm audit`, and bundle-size checks.
 2. **Adversarial Self-Audit:** Before committing or advising merge on any branch, the AI runs a dedicated security, IT-red-flag, import-boundary, and iPadOS quirk audit across all touched files (see `.agents/rules/release-audit.md`).
 3. **Plain-English QA & Sanitized Diagnostics:**
    - Every testable build ships with a numbered, aviation-terminology QA checklist covering happy paths, invalid inputs, Airplane Mode, Wi-Fi-to-cellular handoffs, and mobile/iPad Safari & PWA checks.
@@ -142,10 +147,10 @@
 
 ### 8.A Pre-Commit Verification Checklist
 Before creating atomic `staging` commits, verify:
-- `[ ]` **Plan & Clause Match:** Approved ALL-CAPS `PAGE`/`MODAL`/`BUTTON` spec; every `DONE WHEN` satisfied and zero `MUST NEVER` violated; strictly `Wngman` / `MX Wngman`.
+- `[ ]` **Plan & Clause Match:** Approved ALL-CAPS `PAGE`/`MODAL`/`BUTTON` spec; every `DONE WHEN` satisfied and zero `MUST NEVER` violated; strictly `DownLock HUD` / `DownLock` (zero `©`/`®`).
 - `[ ]` **Size & Slice Clean:** Complete files, `<= 700` lines (target `200–450`; static catalogs exempted), downward slice imports intact, living docs synced.
 - `[ ]` **IT, Security & iPad Safe:** Zero external CDNs/trackers/`eval`/secrets, local-only identity & optional carrier filters, `>= 44×44 px` touch targets, fetch timeouts + `Content-Type` checks, hardware tracks + `torch` stopped cleanly.
 - `[ ]` **Tests & Audit Green:** `npm run check` (+ multi-viewport `CI=1 npm run test:e2e` when UI/routing changes + `npm audit --omit=dev`) green, Adversarial Self-Audit complete, and atomic `staging` commits created.
 
 ### 8.B Standalone 7-Field Notebook Handoff Output
-End every Build Queue response with a **SINGLE** standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO WNGMAN)** containing ONLY Fields `1`–`7` (`QUEUE / BRANCH / GIT STATUS`, `ITEMS & DEVIATIONS`, `FILES CHANGED`, `LIVING DOCS UPDATED`, `VERIFICATION & AUDIT`, `FOLLOW-UPS / HARDWARE CHECKS`, and `FIELD QA CHECKLIST (staging.wngman.app)`)—with **no duplicate QA checklist outside the block**.
+End every Build Queue response with a **SINGLE** standalone fenced `text` code block labeled **NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)** containing ONLY Fields `1`–`7` (`QUEUE / BRANCH / GIT STATUS`, `ITEMS & DEVIATIONS`, `FILES CHANGED`, `LIVING DOCS UPDATED`, `VERIFICATION & AUDIT`, `FOLLOW-UPS / HARDWARE CHECKS`, and `FIELD QA CHECKLIST (staging)`)—with **no duplicate QA checklist outside the block**.

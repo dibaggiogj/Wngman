@@ -1,4 +1,4 @@
-# MX Wngman — Project File Index (v2.0.0)
+# DownLock HUD — Project File Index (v2.0.0)
 
 > **Living Context Anchor:** Every repository file path and its single-line responsibility. Keep updated at the close of each milestone.
 > **Import Direction Rule:** `src/app -> src/pages -> src/features -> src/entities -> src/shared` (zero sibling `features/*` imports; `worker/*` is 100% isolated from `src/*`).
@@ -29,10 +29,10 @@
 - `vitest.config.ts` — JSDOM unit, optical QR round-trip, and negative Worker route test configuration.
 - `playwright.config.ts` — iPad touch viewport (`834×1194`) and offline PWA E2E runner configuration.
 - `eslint.config.mjs` — ESLint 9 flat config enforcing 700-line ceiling, zero `any`/`eval`, and vertical slice import boundaries.
-- `wrangler.toml` — Cloudflare Worker (`wngman-api`) and SQLite Durable Objects config for `staging.wngman.app` and `wngman.app`.
-- `index.html` — Single-origin CSP-clean PWA shell HTML with external `/theme-init.js` pre-paint theme hook, Left Rail `MM/DD` UTC date + dual clock, 3-letter station badge, Brand Bar, and 13 page mounts.
-- `scripts/ci-guards.mjs` — Static CI guard checking banned legacy spellings/CDNs/hostnames/CSP relaxations, sibling feature imports, and 700-line caps.
-- `scripts/prepare-static-assets.mjs` — Pre-build copier staging `pdf.worker.min.mjs`, `leaflet.css`, carried-over brand graphics, and `MX WM` placeholder icons.
+- `wrangler.toml` — Cloudflare Worker (`wngman-api` / `wngman-api-staging` DO-bound services) and SQLite Durable Objects config for `staging.downlockhud.app` / `downlockhud.app` (plus transition `staging.wngman.app` / `wngman.app`).
+- `index.html` — Single-origin CSP-clean `DownLock HUD` PWA shell HTML with external `/theme-init.js` pre-paint theme hook, Left Rail `MM/DD` UTC date + dual clock, 3-letter station badge, Brand Bar, and 13 page mounts.
+- `scripts/ci-guards.mjs` — Static CI guard checking `DownLock` / `DownLock HUD` brand casing, banned legacy spellings/legal symbols/CDNs/hostnames/CSP relaxations, sibling feature imports, and 700-line caps.
+- `scripts/prepare-static-assets.mjs` — Pre-build copier staging `pdf.worker.min.mjs`, `leaflet.css`, carried-over brand graphics, and monochrome `DL` placeholder icons.
 - `scripts/build-sw.mjs` — Zero-CDN Workbox manifest Service Worker builder (`dist/sw.js`) with captive-portal HTML shields and `SKIP_WAITING`.
 - `scripts/check-bundle-budget.mjs` — Gzipped Core JS / Lazy JS / CSS bundle-size budget, SW precache verifier, and permissive dependency license check.
 - `scripts/build-faa-registry.mjs` — FAA `ACFTREF.txt` + `MASTER.txt` normalizer producing `commercial-pack.json` (with Part 121/`TRUST` `reg` codes) and 2-char GA shards.
@@ -42,8 +42,8 @@
 ---
 
 ## 3. Public Static Assets (`public/`)
-- `public/manifest.webmanifest` — Standalone PWA manifest with `MX Wngman` / `Wngman` titles and `#0b111a` dark theme tokens.
-- `public/_headers` — Cloudflare Pages strict CSP (`script-src 'self'`), `Permissions-Policy`, `nosniff`, `DENY`, and asset cache-control rules.
+- `public/manifest.webmanifest` — Standalone PWA manifest with `DownLock HUD` / `DownLock` titles, monochrome `DL` icons, and `#0b111a` dark theme tokens.
+- `public/_headers` — Cloudflare Pages strict CSP (`script-src 'self'`, dual-origin `wss://downlockhud.app` + transition `wss://wngman.app`), `Permissions-Policy`, `nosniff`, `DENY`, and asset cache-control rules.
 - `public/theme-init.js` — Workbox-precached pre-paint theme script (`dark` | `light` | `red`) preventing white/wrong-theme boot flash under strict `script-src 'self'` CSP.
 - `public/logo-dark.jpg` — Winged header brand artwork for graveyard-shift dark mode.
 - `public/logo-light.jpg` — Winged header brand artwork for daylight light mode.
@@ -148,8 +148,8 @@
 - `src/features/toolkit/tools/sheet-metal.ts` — Lazy-loaded `SHEET METAL` Bend Allowance (`K = 0.446` AC 43.13-1B ref), Setback, flat pattern, and shop-practice rivet proportions (`1.5D`, `0.5D`, `2D`, `4D–6D`).
 - `src/features/toolkit/tools/density-alt.ts` — Lazy-loaded `DENSITY ALT` Pressure Altitude, ISA temp/deviation, and Density Altitude calculator.
 - `src/features/toolkit/toolkit.test.ts` — Unit tests covering all 9 tool formulas/guards, 4-part modal rendering, `TOOL_REGISTRY`, and `BAR` / `BAG` / `HIDE` layout & overflow partitioning.
-- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import (including 2-level `folders[]`, idempotent folder merging, and legacy v1 `.zip` root fallback) and `.json` Workspace backup/restore (including `toolLayout`).
-- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat`, `toolLayout`, custom LOTO/door configs, and 2-level folder merging.
+- `src/features/backup-io/backup-io.ts` — Offline `fflate` `.zip` Library export/import (`downlock_library_zip_v2` + legacy `wngman_library_zip_v1`/`v2`, 2-level `folders[]`, idempotent folder merging) and `.json` Workspace backup/restore (`downlock_workspace_v2` + legacy `wngman_workspace_v2`, including `toolLayout`).
+- `src/features/backup-io/backup-io.test.ts` — Unit tests verifying dual `downlock_*` + legacy `wngman_*` `.json` Workspace and `.zip` Library round-trip preservation of `cbDisplayFormat`, `toolLayout`, custom LOTO/door configs, and 2-level folder merging.
 - `src/features/weather-radar/radar-controller.ts` — Interactive Leaflet NEXRAD loop (`RE-CENTER`, `PAUSE`/`PLAY`, `maxNativeZoom: 12`, gesture-paused tile loading).
 - `src/features/crew-comms/sfu-audio-helpers.ts` — Remote SFU peer `<audio>` lifecycle (`volume = 1.0`, abrupt-drop track teardown, `#comms-audio-sink` orphan sweep, per-peer mute chip reconciliation, and safe dictation audio pause/resume).
 - `src/features/crew-comms/sfu-media.ts` — Opus SDP hardening, clean ramp mic capture (`autoGainControl: true`), WebAudio `AudioContext` gesture resume/teardown, TURN fetcher, Wake Lock, and keep-alive audio helpers.
@@ -217,7 +217,7 @@
 ---
 
 ## 8. Cloudflare Worker, Durable Objects & E2E (`worker/`, `e2e/`)
-- `worker/types.ts` — Worker bindings, multi-group/policy DTOs, `wngman.app` CORS/Origin guards, and group-scoped DO/ICAO station helpers.
+- `worker/types.ts` — Worker bindings, multi-group/policy DTOs, dual `downlockhud.app` + transition `wngman.app` CORS/Origin guards, and group-scoped DO/ICAO station helpers.
 - `worker/auth.ts` — Web Crypto HMAC-SHA256 Crew/Admin tokens, group-grace token verifier, PBKDF2-SHA256 password verification, RFC 6238 TOTP, and NAT-safe/per-IP rate limiters.
 - `worker/crew-group-policy.ts` — Zod validation schemas, normalized `WNG-XXXX-WORD` backup-code helpers, 30-second group-policy cache + invalidator, and 24-hour check-in throttle.
 - `worker/crew-groups.ts` — SQLite `CrewGroupsRepo` managing multi-group access, zero-lockout `DEFAULT GROUP` seeding, 7-day grace rotation, `blockOverLimit`, and rolling 30D active devices.
@@ -250,3 +250,4 @@
 - `e2e/queue13-offline-ramp-polish.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying lazy `PHOTO VIEWER` `MARKUP` `<canvas>` drawing/OPFS persistence, `DARK | LIGHT | RED` theme switcher + `/theme-init.js` zero-flash offline boot + red-filtered `WEATHER` tiles, expandable `CERTIFICATIONS` wallet (`RUN / TAXI` + blank-date `A&P LICENSE` + `ADDITIONAL CARDS (N) ▾` + zero Left Rail expiry dot), non-destructive Tail/Station/UTC `STAMP` export, and Left Rail `MM/DD` UTC date compactness with 6 active A/C tabs + `SYNC`.
 - `e2e/queue14-liveboard-flightgate.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying `700ms` `PROFILE` padlock hold unification, Two-Display `AIRCRAFT OVERVIEW` Primary/Flags Identity Bar across `DARK`/`LIGHT`/`RED`, Airplane Mode `LINE`/`HGR` & lazy `AIRCRAFT STATUS MODAL`, self-assembling `HOME -> SHIFT BOARD` (`LIVE BOARD` | `BOARD PHOTO`) + `<= 480px` lazy `STATUS DETAIL MODAL` + IndexedDB offline cache, and Crew-locked zero-401 manual `/api/flight` fallback.
 - `e2e/queue15-timers-attribution.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright E2E suite verifying Airplane Mode lazy `TIMERS` modal, `360×800` `TOOL BAR` fit with 3 `BAR` tools + overdue `+00:02:15`/`+1` chip, right-of-rail Global 5s `↩ UNDO` toast + Flush-on-Proceed, 4-tier `LEFT RAIL` precedence across `DARK`/`LIGHT`/`RED`, and solo UTC-only vs. Crew single-line ellipsis attribution.
+- `e2e/queue26-brand-cutover.spec.ts` — Multi-viewport (`360×800`, `390×844`, `844×390`, `834×1194`) Playwright Airplane Mode E2E suite verifying `DownLock HUD` / `DownLock` shell & manifest titles, Workbox-precached monochrome `DL` placeholder icons, preserved `wngman_db_v2` storage, `PROFILE` version footer & guides/privacy copy across `DARK`/`LIGHT`/`RED`, zero `©`/`®`, and `>= 44×44 px` touch targets.

@@ -1,4 +1,4 @@
-name: "MX Wngman CI and Deploy"
+name: "DownLock HUD CI and Deploy"
 
 on:
   push:
@@ -63,7 +63,7 @@ jobs:
           retention-days: 7
 
   deploy-staging:
-    name: "Deploy Staging (staging.wngman.app)"
+    name: "Deploy Staging (staging.downlockhud.app / staging.wngman.app)"
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
@@ -107,7 +107,7 @@ jobs:
         run: npm run deploy:worker:staging
 
   deploy-production:
-    name: "Deploy Production (wngman.app)"
+    name: "Deploy Production (downlockhud.app / wngman.app)"
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
