@@ -317,7 +317,7 @@ export async function decodeAndApplyQrPayload(
       return { ok: true, kind: "crew_unlock", title: "CREW COMMS UNLOCKED" };
     }
 
-    return { ok: false, error: "UNRECOGNIZED WNGMAN QR CODE" };
+    return { ok: false, error: "UNRECOGNIZED DOWNLOCK HUD QR CODE" };
   } catch {
     return { ok: false, error: "CORRUPTED OR INVALID QR CODE" };
   }

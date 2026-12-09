@@ -152,7 +152,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
         " "
       );
       msgTextarea.placeholder =
-        "SHARE HOW MX WNGMAN PERFORMS ON THE LINE OR IN THE HANGAR...";
+        "SHARE HOW DOWNLOCK HUD PERFORMS ON THE LINE OR IN THE HANGAR...";
 
       for (const cat of FEEDBACK_RATING_CATEGORIES) {
         const row = document.createElement("div");

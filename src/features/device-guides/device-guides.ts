@@ -79,7 +79,7 @@ export function initDeviceGuidesFeature(): void {
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
     emitAppEvent("pwa_install_available", { available: false });
-    showToast("MX WNGMAN INSTALLED", "success");
+    showToast("DOWNLOCK HUD INSTALLED", "success");
   });
 
   window.addEventListener(
@@ -131,7 +131,7 @@ export function getPermanentPermissionGuideSteps(): {
   if (browser === "samsung") {
     return makeResult("SAMSUNG INTERNET", [
       "TAP THE MENU ICON (≡) IN SAMSUNG INTERNET -> 'SETTINGS' -> 'SITES AND DOWNLOADS' -> 'SITE PERMISSIONS'.",
-      "OPEN BOTH 'CAMERA' AND 'MICROPHONE', TURN THEM ON, AND ENSURE WNGMAN.APP IS ALLOWED (OR TAP THE LOCK ICON IN THE ADDRESS BAR -> 'PERMISSIONS').",
+      "OPEN BOTH 'CAMERA' AND 'MICROPHONE', TURN THEM ON, AND ENSURE DOWNLOCKHUD.APP IS ALLOWED (OR TAP THE LOCK ICON IN THE ADDRESS BAR -> 'PERMISSIONS').",
       "IF BLOCKED BY YOUR PHONE, OPEN SAMSUNG 'SETTINGS' -> 'APPS' -> 'SAMSUNG INTERNET' -> 'PERMISSIONS' AND SET 'CAMERA' & 'MICROPHONE' TO 'ALLOW ONLY WHILE USING THE APP'."
     ]);
   }
@@ -139,7 +139,7 @@ export function getPermanentPermissionGuideSteps(): {
   if (platform.isAndroid) {
     if (browser === "firefox") {
       return makeResult("ANDROID FIREFOX", [
-        "TAP THE LOCK ICON NEXT TO WNGMAN.APP IN THE FIREFOX ADDRESS BAR (OR MENU ⋮ -> 'SETTINGS' -> 'SITE PERMISSIONS').",
+        "TAP THE LOCK ICON NEXT TO DOWNLOCKHUD.APP IN THE FIREFOX ADDRESS BAR (OR MENU ⋮ -> 'SETTINGS' -> 'SITE PERMISSIONS').",
         "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' AND CHECK 'REMEMBER DECISION FOR THIS SITE' WHEN PROMPTED.",
         "IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> 'FIREFOX' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
       ]);
@@ -149,7 +149,7 @@ export function getPermanentPermissionGuideSteps(): {
       const appName =
         browser === "edge" ? "EDGE" : browser === "brave" ? "BRAVE" : "CHROME";
       return makeResult(`ANDROID ${appName}`, [
-        `TAP THE TUNE / LOCK ICON TO THE LEFT OF WNGMAN.APP IN THE ${appName} ADDRESS BAR -> 'PERMISSIONS'.`,
+        `TAP THE TUNE / LOCK ICON TO THE LEFT OF DOWNLOCKHUD.APP IN THE ${appName} ADDRESS BAR -> 'PERMISSIONS'.`,
         "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW'.",
         `IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> '${appName}' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'.`
       ]);
@@ -157,20 +157,20 @@ export function getPermanentPermissionGuideSteps(): {
 
     return makeResult("ANDROID BROWSER", [
       "TAP THE LOCK / SITE ICON IN YOUR BROWSER ADDRESS BAR (OR BROWSER MENU -> 'SETTINGS' -> 'SITE PERMISSIONS').",
-      "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' FOR WNGMAN.APP.",
+      "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' FOR DOWNLOCKHUD.APP.",
       "IN ANDROID 'SETTINGS' -> 'APPS' -> SELECT YOUR BROWSER -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
     ]);
   }
 
   if (browser === "safari") {
     return makeResult("MACOS SAFARI", [
-      "OPEN 'SAFARI' -> 'SETTINGS FOR WNGMAN.APP...' (OR RIGHT-CLICK THE ADDRESS BAR).",
+      "OPEN 'SAFARI' -> 'SETTINGS FOR DOWNLOCKHUD.APP...' (OR RIGHT-CLICK THE ADDRESS BAR).",
       "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' SO SAFARI DOES NOT RE-PROMPT."
     ]);
   }
 
   return makeResult("DESKTOP BROWSER", [
-    "CLICK THE TUNE / LOCK ICON NEXT TO WNGMAN.APP IN THE ADDRESS BAR.",
+    "CLICK THE TUNE / LOCK ICON NEXT TO DOWNLOCKHUD.APP IN THE ADDRESS BAR.",
     "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW', THEN REFRESH ONCE IF PREVIOUSLY BLOCKED."
   ]);
 }

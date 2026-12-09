@@ -42,7 +42,7 @@ export interface AdminSendTemplateDto {
 }
 
 const FALLBACK_TEMPLATE: AdminSendTemplateDto = {
-  subject: "MX WNGMAN — CREW ACCESS QR UPDATE (REV {{REV}})",
+  subject: "DOWNLOCK HUD — CREW ACCESS QR UPDATE (REV {{REV}})",
   body: [
     "CREW ACCESS HAS BEEN UPDATED TO REV {{REV}}.",
     "",
@@ -55,10 +55,14 @@ const FALLBACK_TEMPLATE: AdminSendTemplateDto = {
 export function resolveCurrentAppOrigin(): string {
   if (typeof window !== "undefined") {
     const host = window.location.hostname.toLowerCase();
+    if (host === "staging.downlockhud.app") return "https://staging.downlockhud.app";
+    if (host === "downlockhud.app" || host === "www.downlockhud.app") {
+      return "https://downlockhud.app";
+    }
     if (host === "staging.wngman.app") return "https://staging.wngman.app";
     if (host === "wngman.app" || host === "www.wngman.app") return "https://wngman.app";
   }
-  return "https://wngman.app";
+  return "https://downlockhud.app";
 }
 
 export function formatUtcTimestampCompact(epochMs: number): string {
@@ -314,7 +318,7 @@ export async function openSendGroupToContactsModal(
         void (async () => {
           const pngFile = await qrCanvasToPngFile(
             canvas,
-            `wngman-crew-rev-${group.activeVersion}`
+            `downlock-crew-rev-${group.activeVersion}`
           );
           if (
             pngFile &&
@@ -339,7 +343,7 @@ export async function openSendGroupToContactsModal(
               if (err instanceof DOMException && err.name === "AbortError") return;
             }
           }
-          downloadQrCanvasPng(canvas, `wngman-crew-rev-${group.activeVersion}`);
+          downloadQrCanvasPng(canvas, `downlock-crew-rev-${group.activeVersion}`);
         })();
       });
 
@@ -361,7 +365,7 @@ export async function openSendGroupToContactsModal(
       savePngBtn.className = "btn-secondary";
       savePngBtn.textContent = "SAVE QR PNG";
       savePngBtn.addEventListener("click", () => {
-        downloadQrCanvasPng(canvas, `wngman-crew-rev-${group.activeVersion}`);
+        downloadQrCanvasPng(canvas, `downlock-crew-rev-${group.activeVersion}`);
       });
 
       const doneBtn = document.createElement("button");

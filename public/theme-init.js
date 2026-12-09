@@ -1,5 +1,5 @@
 /* global document, localStorage */
-/* MX Wngman — Pre-Paint Theme Initializer (Strict CSP script-src 'self') */
+/* DownLock HUD — Pre-Paint Theme Initializer (Strict CSP script-src 'self') */
 "use strict";
 (function () {
   var theme = "dark";

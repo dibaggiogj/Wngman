@@ -259,7 +259,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     expect(printSpy).toHaveBeenCalledTimes(1);
     const sheetOff = document.getElementById("wngman-qr-print-sheet");
     expect(sheetOff).not.toBeNull();
-    expect(sheetOff!.textContent).toContain("MX WNGMAN — CREW ACCESS QR");
+    expect(sheetOff!.textContent).toContain("DOWNLOCK HUD — CREW ACCESS QR");
     expect(sheetOff!.textContent).toContain("REV #3");
     expect(sheetOff!.textContent).not.toContain("WNG-4829-KILO");
 
@@ -292,7 +292,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
   it("rejects unrecognized or corrupted QR strings cleanly", async () => {
     expect(await decodeAndApplyQrPayload("HTTPS://EXAMPLE.COM")).toEqual({
       ok: false,
-      error: "UNRECOGNIZED WNGMAN QR CODE"
+      error: "UNRECOGNIZED DOWNLOCK HUD QR CODE"
     });
     expect(await decodeAndApplyQrPayload("WNGTASK2:Z:!!!NOT_BASE64!!!")).toEqual({
       ok: false,
@@ -301,7 +301,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
   });
 
   it("optically encodes and decodes QR Alphanumeric Mode across both V1-V9 and V10-V26 via jsQR", async () => {
-    const shortAlpha = "MX WNGMAN OFFLINE QR CHECK 12345/67890 $%*+-.:";
+    const shortAlpha = "DOWNLOCK HUD OFFLINE QR CHECK 12345/67890 $%*+-.:";
     expect(isQrAlphanumeric(shortAlpha)).toBe(true);
     const shortMatrix = encodeQrMatrix(shortAlpha);
     expect(shortMatrix.mode).toBe("alphanumeric");

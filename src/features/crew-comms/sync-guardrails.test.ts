@@ -73,12 +73,14 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     vi.restoreAllMocks();
   });
 
-  it("detects *.pages.dev preview hostnames without blocking wngman.app or staging.wngman.app", () => {
+  it("detects *.pages.dev preview hostnames without blocking downlockhud.app, staging.downlockhud.app, wngman.app, or staging.wngman.app", () => {
+    expect(isPagesPreviewHostname("downlockhud.app")).toBe(false);
+    expect(isPagesPreviewHostname("staging.downlockhud.app")).toBe(false);
     expect(isPagesPreviewHostname("wngman.app")).toBe(false);
     expect(isPagesPreviewHostname("staging.wngman.app")).toBe(false);
     expect(isPagesPreviewHostname("localhost")).toBe(false);
     expect(isPagesPreviewHostname("127.0.0.1")).toBe(false);
-    expect(isPagesPreviewHostname("preview-branch.wngman-pwa.pages.dev")).toBe(true);
+    expect(isPagesPreviewHostname("preview-branch.downlock-hud.pages.dev")).toBe(true);
     expect(isPagesPreviewHostname("wngman.pages.dev")).toBe(true);
   });
 

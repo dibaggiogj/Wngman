@@ -65,7 +65,11 @@ interface LibraryZipManifestDoc {
 }
 
 interface LibraryZipManifest {
-  readonly schema: "wngman_library_zip_v2" | "wngman_library_zip_v1";
+  readonly schema:
+    | "downlock_library_zip_v2"
+    | "downlock_library_zip_v1"
+    | "wngman_library_zip_v2"
+    | "wngman_library_zip_v1";
   readonly appVersion: string;
   readonly exportedAt: string;
   readonly folders?: readonly LocalDocFolder[];
@@ -75,7 +79,7 @@ interface LibraryZipManifest {
 }
 
 interface WorkspaceBackupJson {
-  readonly schema: "wngman_workspace_v2";
+  readonly schema: "downlock_workspace_v2" | "wngman_workspace_v2";
   readonly appVersion: string;
   readonly exportedAt: string;
   readonly profile: Partial<
@@ -199,7 +203,7 @@ export async function buildLibraryZipBytes(): Promise<Uint8Array> {
   }
 
   const manifest: LibraryZipManifest = {
-    schema: "wngman_library_zip_v2",
+    schema: "downlock_library_zip_v2",
     appVersion: APP_VERSION,
     exportedAt: new Date().toISOString(),
     folders,
@@ -216,14 +220,14 @@ export async function exportLibraryZipArchive(): Promise<void> {
   try {
     const zipped = await buildLibraryZipBytes();
     const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
-    const fileName = `wngman-library-${dateStamp}.zip`;
+    const fileName = `downlock-hud-library-${dateStamp}.zip`;
     const copyBuf = new Uint8Array(zipped.byteLength);
     copyBuf.set(zipped);
 
     await shareOrDownloadGeneratedFile(
       new Blob([copyBuf.buffer], { type: "application/zip" }),
       fileName,
-      "MX WNGMAN LIBRARY BACKUP"
+      "DOWNLOCK HUD LIBRARY BACKUP"
     );
     showToast("LIBRARY .ZIP READY", "success");
   } catch {
@@ -244,11 +248,13 @@ export async function importLibraryZipArchive(file: File): Promise<{
   const unzipped = unzipSync(new Uint8Array(ab));
   const manifestBytes = unzipped["manifest.json"];
   if (!manifestBytes) {
-    throw new Error("INVALID WNGMAN LIBRARY .ZIP — MISSING MANIFEST");
+    throw new Error("INVALID DOWNLOCK HUD LIBRARY .ZIP — MISSING MANIFEST");
   }
 
   const manifest = JSON.parse(strFromU8(manifestBytes)) as Partial<LibraryZipManifest>;
   if (
+    manifest.schema !== "downlock_library_zip_v2" &&
+    manifest.schema !== "downlock_library_zip_v1" &&
     manifest.schema !== "wngman_library_zip_v2" &&
     manifest.schema !== "wngman_library_zip_v1"
   ) {
@@ -326,7 +332,7 @@ export function buildWorkspaceBackupPayload(): WorkspaceBackupJson {
   const { favorites, history } = exportFavoritesAndHistorySnapshot();
 
   return {
-    schema: "wngman_workspace_v2",
+    schema: "downlock_workspace_v2",
     appVersion: APP_VERSION,
     exportedAt: new Date().toISOString(),
     profile: {
@@ -361,12 +367,12 @@ export async function exportWorkspaceJsonBackup(): Promise<void> {
 
     const json = JSON.stringify(payload, null, 2);
     const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
-    const fileName = `wngman-workspace-${dateStamp}.json`;
+    const fileName = `downlock-hud-workspace-${dateStamp}.json`;
 
     await shareOrDownloadGeneratedFile(
       new Blob([json], { type: "application/json" }),
       fileName,
-      "MX WNGMAN WORKSPACE BACKUP"
+      "DOWNLOCK HUD WORKSPACE BACKUP"
     );
     showToast("WORKSPACE .JSON READY", "success");
   } catch {
@@ -382,8 +388,11 @@ export async function importWorkspaceJsonBackup(file: File): Promise<void> {
 
   const rawText = await file.text();
   const parsed = JSON.parse(rawText) as Partial<WorkspaceBackupJson>;
-  if (parsed.schema !== "wngman_workspace_v2") {
-    throw new Error("INVALID WNGMAN WORKSPACE .JSON FILE");
+  if (
+    parsed.schema !== "downlock_workspace_v2" &&
+    parsed.schema !== "wngman_workspace_v2"
+  ) {
+    throw new Error("INVALID DOWNLOCK HUD WORKSPACE .JSON FILE");
   }
 
   if (parsed.profile && typeof parsed.profile === "object") {

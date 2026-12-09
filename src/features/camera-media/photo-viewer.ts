@@ -97,7 +97,7 @@ export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void 
         title: options.titlePrefix
           ? `${options.titlePrefix} • PHOTO ${idx + 1}`
           : `PHOTO ${idx + 1}`,
-        fileBaseName: `${options.titlePrefix ?? "wngman"}-${idx + 1}`,
+        fileBaseName: `${options.titlePrefix ?? "downlock"}-${idx + 1}`,
         loadBlob: () => options.loadBlob(photo.id),
         ...(options.onUpdatePhoto
           ? {

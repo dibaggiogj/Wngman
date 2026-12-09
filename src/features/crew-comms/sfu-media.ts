@@ -533,7 +533,7 @@ export function formatVoiceJoinFailure(err: unknown): string {
   }
   if (err instanceof ApiError) {
     if (err.code === "SFU_UNCONFIGURED") {
-      return "VOICE SFU KEYS NOT SET ON WNGMAN-API-STAGING";
+      return "VOICE SFU KEYS NOT SET ON STAGING WORKER";
     }
     if (err.status === 401 || err.status === 403) {
       return `VOICE AUTH REJECTED (${err.code}) — CHECK REALTIME_APP_TOKEN`;

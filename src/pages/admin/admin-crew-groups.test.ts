@@ -40,7 +40,7 @@ describe("Admin Send Template Substitution, Stable deviceId & Revocation Offline
 
     const rendered = substituteSendTemplateTokens(
       {
-        subject: "MX WNGMAN — REV {{REV}} ACCESS UPDATE",
+        subject: "DOWNLOCK HUD — REV {{REV}} ACCESS UPDATE",
         body: "OPEN {{APP_URL}} | CODE: {{BACKUP_CODE}} | GRACE: {{GRACE_DAYS}}D UNTIL {{GRACE_DEADLINE}}"
       },
       {
@@ -48,13 +48,13 @@ describe("Admin Send Template Substitution, Stable deviceId & Revocation Offline
         backupCode: "WNG-4829-KILO",
         graceDays: 7,
         graceDeadline: deadline,
-        appUrl: "https://wngman.app"
+        appUrl: "https://downlockhud.app"
       }
     );
 
     expect(rendered).toEqual({
-      subject: "MX WNGMAN — REV 4 ACCESS UPDATE",
-      body: "OPEN https://wngman.app | CODE: WNG-4829-KILO | GRACE: 7D UNTIL 2026-12-13 14:30 UTC"
+      subject: "DOWNLOCK HUD — REV 4 ACCESS UPDATE",
+      body: "OPEN https://downlockhud.app | CODE: WNG-4829-KILO | GRACE: 7D UNTIL 2026-12-13 14:30 UTC"
     });
   });
 

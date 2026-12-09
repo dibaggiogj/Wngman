@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
+test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
   test("enforces single-origin CSP, 4-item Profile gate, 44px touch targets, and Airplane Mode turn workflow", async ({
     page,
     context
@@ -267,7 +267,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
           contentType: "application/json",
           body: JSON.stringify({
             template: {
-              subject: "MX WNGMAN — REV {{REV}}",
+              subject: "DOWNLOCK HUD — REV {{REV}}",
               body: "BACKUP: {{BACKUP_CODE}} ({{GRACE_DAYS}}D)"
             }
           })
@@ -341,7 +341,7 @@ test.describe("MX Wngman Offline-First iPad PWA Smoke Suite", () => {
     const backupPrintChk = page.locator("#chk-qr-print-backup-code");
     await expect(backupPrintChk).not.toBeChecked();
     await page.locator(".modal-box button", { hasText: "PRINT QR" }).click();
-    await expect(page.locator("#wngman-qr-print-sheet")).toContainText("MX WNGMAN — CREW ACCESS QR");
+    await expect(page.locator("#wngman-qr-print-sheet")).toContainText("DOWNLOCK HUD — CREW ACCESS QR");
     await expect(page.locator("#wngman-qr-print-sheet")).not.toContainText("WNG-4829-KILO");
     await page.locator(".modal-box button", { hasText: "DONE" }).click();
     await expect(page.locator("#wngman-qr-print-sheet")).toHaveCount(0);

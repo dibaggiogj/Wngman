@@ -1,8 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const THIS_FILE = import.meta.url.startsWith("file:")
+  ? fileURLToPath(import.meta.url)
+  : "";
+const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 
 const IGNORED_DIRS = new Set([
   ".git",
@@ -34,12 +37,21 @@ const TEXT_EXTENSIONS = new Set([
 const LINE_CAP_EXTENSIONS = new Set([".ts", ".js", ".mjs", ".css", ".html"]);
 const MAX_LINES = 700;
 
-// Constructed dynamically so this guard script never contains the banned literal token
-const FORBIDDEN_BRAND_RE = new RegExp("W" + "Ngman", "g");
+// Constructed dynamically so this guard script never contains banned literal tokens
+const FORBIDDEN_LEGACY_BRAND_RE = new RegExp("W" + "Ngman", "g");
+const DOWNLOCK_TOKEN_RE = /\b(downlock)(hud)?\b/gi;
+const FORBIDDEN_LEGAL_SYMBOLS_RE = /[\u00A9\u00AE]/;
+
 const BRAND_EXEMPT_PATHS = new Set([
   "docs/AI_RULES.md",
   "scripts/ci-guards.mjs",
   "package-lock.json"
+]);
+
+// User-facing root shell/manifest files where legacy "wngman" must never re-enter
+const STRICT_ZERO_LEGACY_BRAND_PATHS = new Set([
+  "index.html",
+  "public/manifest.webmanifest"
 ]);
 
 const FORBIDDEN_CLIENT_PATTERNS = [
@@ -52,7 +64,7 @@ const FORBIDDEN_CLIENT_PATTERNS = [
   { re: /mesonet\.agron\.iastate\.edu/i, reason: "Direct Mesonet NEXRAD URL is forbidden (use /api/tiles/nexrad)" },
   { re: /aviationweather\.gov|api\.weather\.gov/i, reason: "Direct weather API URL in client code is forbidden (use /api/weather)" },
   { re: /(?:https?:\/\/[^\s"'`]*(?:aerodatabox|flightaware|rapidapi|magicapi|api\.market)|aerodatabox\.p\.rapidapi\.com|aeroapi\.flightaware\.com)/i, reason: "Direct flight API URL in client code is forbidden (use /api/flight)" },
-  { re: /\.[a-z0-9-]+\.pages\.dev\b|wngman\.pages\.dev\b/i, reason: "Hardcoded *.pages.dev hostname in client code is forbidden" },
+  { re: /\.[a-z0-9-]+\.pages\.dev\b|(?:downlock(?:hud)?|wngman)\.pages\.dev\b/i, reason: "Hardcoded *.pages.dev hostname in client code is forbidden" },
   { re: /\.[a-z0-9-]+\.workers\.dev\b/i, reason: "Hardcoded *.workers.dev hostname in client code is forbidden" },
   { re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i, reason: "External <script> or <link> tag is forbidden" },
   { re: /wasm-unsafe-eval/i, reason: "CSP 'wasm-unsafe-eval' is forbidden (enforce strict script-src 'self')" }
@@ -86,6 +98,127 @@ function walkFiles(dir, out = []) {
     }
   }
   return out;
+}
+
+function stripEscapesAndInterpolations(raw, quoteChar) {
+  const noInterp = quoteChar === "`" ? raw.replace(/\$\{[^}]*\}/g, "") : raw;
+  return noInterp.replace(/\\(?:u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)/g, "");
+}
+
+function isAllowedAllCapsDownLockLine(file, line) {
+  if (file.rel === "public/manifest.webmanifest" || file.rel === "index.html") {
+    return false;
+  }
+  if (line.includes("NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)")) {
+    return true;
+  }
+  if (file.ext === ".md") {
+    // In Markdown docs, allow ALL-CAPS DOWNLOCK only inside inline code spans (`...`)
+    // or pure ALL-CAPS headings; forbid in mixed-case prose.
+    const strippedBackticks = line.replace(/`[^`]*`/g, "");
+    if (!/\bDOWNLOCK\b/.test(strippedBackticks)) return true;
+    return !/[a-z]/.test(strippedBackticks);
+  }
+  // Allow uppercase token inside RegExp literals (e.g. /\b(?:PIN|DOWNLOCK)\b/)
+  const regexRe = /\/((?:\\.|[^/\r\n])+)\/[gimsuy]*/g;
+  let rm;
+  while ((rm = regexRe.exec(line)) !== null) {
+    const patternBody = rm[1] || "";
+    if (!/\bDOWNLOCK\b/.test(patternBody)) continue;
+    const strippedRegex = stripEscapesAndInterpolations(patternBody, "/");
+    if (!/[a-z]/.test(strippedRegex)) {
+      return true;
+    }
+  }
+  // In TS/JS/MJS/TOML/YML, extract quoted/template string literals containing DOWNLOCK
+  // and ensure the literal's static text (outside ${...} and \n escapes) has zero lowercase prose.
+  const literalRe = /(["'`])((?:\\.|(?!\1).)*)\1/g;
+  let matchedLiteral = false;
+  let m;
+  while ((m = literalRe.exec(line)) !== null) {
+    const body = m[2] || "";
+    if (!/\bDOWNLOCK\b/.test(body)) continue;
+    matchedLiteral = true;
+    const staticText = stripEscapesAndInterpolations(body, m[1]);
+    if (/[a-z]/.test(staticText)) {
+      return false;
+    }
+  }
+  if (matchedLiteral) return true;
+  return !/[a-z]/.test(line);
+}
+
+export function validateDownLockBrandLine(file, line, lineNum, violations) {
+  DOWNLOCK_TOKEN_RE.lastIndex = 0;
+  let match;
+  while ((match = DOWNLOCK_TOKEN_RE.exec(line)) !== null) {
+    const base = match[1] || "";
+    const hud = match[2] || "";
+    const full = match[0];
+
+    // 1. Joined domain/hostname token (downlockhud / DOWNLOCKHUD)
+    if (hud) {
+      if (full !== "downlockhud" && full !== "DOWNLOCKHUD") {
+        violations.push(
+          `[BRAND CASING] ${file.rel}:${lineNum}: invalid joined casing "${full}" (use downlockhud.app or ALL-CAPS DOWNLOCKHUD.APP).`
+        );
+      }
+      continue;
+    }
+
+    // 2. Exact "DownLock" display brand casing
+    if (base === "DownLock") {
+      const after = line.slice(match.index + full.length);
+      const hudMatch = /^[ \t]+(hud)\b/i.exec(after);
+      if (hudMatch && hudMatch[1] !== "HUD") {
+        violations.push(
+          `[BRAND CASING] ${file.rel}:${lineNum}: invalid HUD suffix "DownLock ${hudMatch[1]}" (use exact "DownLock HUD").`
+        );
+      }
+      continue;
+    }
+
+    // 3. Lowercase internal identifier / filename slug or spoken landing-gear hardware noun ("gear downlock pin")
+    if (base === "downlock") {
+      const beforeSlice = line.slice(0, match.index);
+      const beforeChar = match.index > 0 ? line[match.index - 1] : "";
+      const afterSlice = line.slice(match.index + full.length);
+      const afterChar = afterSlice[0] || "";
+      const isSlugOrKey =
+        beforeChar === "-" ||
+        beforeChar === "_" ||
+        beforeChar === "/" ||
+        beforeChar === "." ||
+        afterChar === "-" ||
+        afterChar === "_" ||
+        afterChar === "." ||
+        (beforeChar === '"' && afterChar === '"');
+      const isLandingGearHardwareNoun =
+        /\bgear[ \t]+$/i.test(beforeSlice) ||
+        /^[ \t]+(?:pin|pins|spring|actuator|bungee)\b/i.test(afterSlice);
+      if ((!isSlugOrKey && !isLandingGearHardwareNoun) || /^[ \t]+(?:hud|app)\b/i.test(afterSlice)) {
+        violations.push(
+          `[BRAND CASING] ${file.rel}:${lineNum}: lowercase "${full}" is only allowed in internal storage/backup keys, file slugs, or landing-gear hardware nouns (use "DownLock" or "DownLock HUD").`
+        );
+      }
+      continue;
+    }
+
+    // 4. ALL-CAPS UI / print / diagnostics / handoff literal ("DOWNLOCK" / "DOWNLOCK HUD")
+    if (base === "DOWNLOCK") {
+      if (!isAllowedAllCapsDownLockLine(file, line)) {
+        violations.push(
+          `[BRAND CASING] ${file.rel}:${lineNum}: ALL-CAPS "DOWNLOCK" is forbidden in titles, manifests, and mixed-case prose (use "DownLock" or "DownLock HUD").`
+        );
+      }
+      continue;
+    }
+
+    // 5. Any other mixed-case typo ("Downlock", "DownLOck", "downLock", etc.)
+    violations.push(
+      `[BRAND CASING] ${file.rel}:${lineNum}: mistyped brand casing "${full}" (use exact "DownLock" or "DownLock HUD").`
+    );
+  }
 }
 
 function checkSiblingFeatureImports(file, content, violations) {
@@ -129,22 +262,45 @@ function runGuards() {
   const violations = [];
 
   for (const file of files) {
-    if (FORBIDDEN_BRAND_RE.test(file.rel)) {
+    if (FORBIDDEN_LEGACY_BRAND_RE.test(file.rel)) {
       violations.push(`[BRAND CASING] ${file.rel}: filename contains forbidden legacy casing.`);
     }
-    FORBIDDEN_BRAND_RE.lastIndex = 0;
+    FORBIDDEN_LEGACY_BRAND_RE.lastIndex = 0;
 
     if (!TEXT_EXTENSIONS.has(file.ext)) continue;
     const content = readFileSync(file.full, "utf8");
 
-    // 1. Brand Casing Guard
+    // 1. Brand Casing & Pre-Pilot Legal Marking Guard
     if (!BRAND_EXEMPT_PATHS.has(file.rel)) {
-      if (FORBIDDEN_BRAND_RE.test(content)) {
+      if (FORBIDDEN_LEGACY_BRAND_RE.test(content)) {
         violations.push(
-          `[BRAND CASING] ${file.rel}: contains forbidden legacy uppercase-N spelling (use Wngman or MX Wngman).`
+          `[BRAND CASING] ${file.rel}: contains forbidden legacy uppercase-N spelling (use DownLock or DownLock HUD).`
         );
       }
-      FORBIDDEN_BRAND_RE.lastIndex = 0;
+      FORBIDDEN_LEGACY_BRAND_RE.lastIndex = 0;
+
+      if (STRICT_ZERO_LEGACY_BRAND_PATHS.has(file.rel) && /wngman/i.test(content)) {
+        violations.push(
+          `[BRAND CUTOVER] ${file.rel}: contains legacy brand reference in user-facing shell/manifest (use DownLock HUD / DownLock).`
+        );
+      }
+
+      const linesArr = content.split(/\r?\n/);
+      for (let i = 0; i < linesArr.length; i++) {
+        validateDownLockBrandLine(file, linesArr[i] || "", i + 1, violations);
+      }
+    }
+
+    const isAppOrWorkerSource =
+      file.rel === "index.html" ||
+      file.rel.startsWith("public/") ||
+      (file.rel.startsWith("src/") && !file.rel.endsWith(".test.ts")) ||
+      (file.rel.startsWith("worker/") && !file.rel.endsWith(".test.ts"));
+
+    if (isAppOrWorkerSource && FORBIDDEN_LEGAL_SYMBOLS_RE.test(content)) {
+      violations.push(
+        `[LEGAL MARKING] ${file.rel}: contains forbidden pre-pilot © or ® symbol (use plain DownLock HUD or DownLock HUD™ only).`
+      );
     }
 
     // 2. 700-Line Hard Ceiling Guard
@@ -174,14 +330,16 @@ function runGuards() {
   }
 
   if (violations.length > 0) {
-    console.error(`\nMX Wngman CI Guards FAILED (${violations.length} violation(s)):\n`);
+    console.error(`\nDownLock HUD CI Guards FAILED (${violations.length} violation(s)):\n`);
     for (const v of violations) {
       console.error(`  - ${v}`);
     }
     process.exit(1);
   }
 
-  console.log(`MX Wngman CI Guards PASSED (${files.length} files verified).`);
+  console.log(`DownLock HUD CI Guards PASSED (${files.length} files verified).`);
 }
 
-runGuards();
+if (THIS_FILE && process.argv[1] && resolve(process.argv[1]) === THIS_FILE) {
+  runGuards();
+}

@@ -191,7 +191,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         let exporting = false;
         activeUrl = URL.createObjectURL(currentBlob);
 
-        const base = (options.fileBaseName ?? "wngman-photo")
+        const base = (options.fileBaseName ?? "downlock-photo")
           .toLowerCase()
           .replace(/[^a-z0-9_-]+/g, "-");
         const getFileName = (blobForExt: Blob = currentBlob): string =>

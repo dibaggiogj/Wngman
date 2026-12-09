@@ -80,7 +80,7 @@ export async function shareJsonFallbackFile(
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 48) || "wngman-item";
+      .slice(0, 48) || "downlock-item";
   const fileName = `${safeBase}.json`;
   const file = new File([JSON.stringify(payloadObj, null, 2)], fileName, {
     type: "application/json"
@@ -241,7 +241,7 @@ export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Pr
     const ok = openQrShareCodeModal({
       title: task.title,
       qrText: qrPayload,
-      subtitle: "SCAN WITH ANOTHER MX WNGMAN DEVICE TO IMPORT THIS TASK"
+      subtitle: "SCAN WITH ANOTHER DOWNLOCK HUD DEVICE TO IMPORT THIS TASK"
     });
     if (ok) return;
   }
@@ -255,7 +255,7 @@ export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Prom
     const ok = openQrShareCodeModal({
       title: doc.title,
       qrText: qrPayload,
-      subtitle: "SCAN WITH ANOTHER MX WNGMAN DEVICE TO SAVE THIS QUICK REF CARD"
+      subtitle: "SCAN WITH ANOTHER DOWNLOCK HUD DEVICE TO SAVE THIS QUICK REF CARD"
     });
     if (ok) return;
   }
@@ -275,7 +275,7 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
     });
     if (ok) return;
   }
-  await shareJsonFallbackFile("wngman-loto-config", config);
+  await shareJsonFallbackFile("downlock-loto-config", config);
 }
 
 export function openCrewInviteQrModal(
@@ -292,7 +292,7 @@ export function openCrewInviteQrModal(
     qrText: encodeCrewInviteQrPayload(crewToken, stationRaw, adminMeta?.groupId),
     subtitle: "COWORKERS CAN SCAN THIS QR (OR PRINT FOR READY ROOM) TO UNLOCK CREW COMMS",
     printMeta: {
-      headerTitle: "MX WNGMAN — CREW ACCESS QR",
+      headerTitle: "DOWNLOCK HUD — CREW ACCESS QR",
       isCrewAccessQr: true,
       ...(adminMeta?.revNumber !== undefined ? { revNumber: adminMeta.revNumber } : {}),
       ...(adminMeta?.backupCode ? { backupCode: adminMeta.backupCode } : {})
@@ -368,7 +368,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
   document.addEventListener("visibilitychange", onVisChange);
 
   openCustomModal({
-    title: options.title ?? "SCAN WNGMAN QR CODE",
+    title: options.title ?? "SCAN DOWNLOCK HUD QR CODE",
     size: "md",
     closeOnBackdrop: true,
     onClose: () => {

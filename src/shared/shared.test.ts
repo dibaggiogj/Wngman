@@ -1,9 +1,17 @@
+import { inflateSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import pkgJson from "../../package.json";
 import indexHtmlRaw from "../../index.html?raw";
+import manifestRaw from "../../public/manifest.webmanifest?raw";
 import publicHeadersRaw from "../../public/_headers?raw";
 import themeInitRaw from "../../public/theme-init.js?raw";
-import { IDB_STORES, LIMITS } from "@shared/config/constants";
+import {
+  APP_NAME,
+  APP_SHORT_NAME,
+  IDB_NAME,
+  IDB_STORES,
+  LIMITS
+} from "@shared/config/constants";
 import {
   COMMERCIAL_OEM_GROUPS,
   GA_OEM_GROUPS,
@@ -360,5 +368,116 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(indexHtmlRaw.match(/<script\b/gi)).toHaveLength(2);
     expect(themeInitRaw).toContain('"red"');
     expect(themeInitRaw).toContain("#000000");
+  });
+
+  it("Q26.1: enforces DownLock HUD brand cutover, manifest metadata, monochrome DL icons, zero-data-loss keys, and CI brand casing guard", async () => {
+    expect(APP_NAME).toBe("DownLock HUD");
+    expect(APP_SHORT_NAME).toBe("DownLock");
+    expect(IDB_NAME).toBe("wngman_db_v2");
+    expect(themeInitRaw).toContain('localStorage.getItem("wngman_theme_v2")');
+
+    const manifest = JSON.parse(manifestRaw) as {
+      name: string;
+      short_name: string;
+      description: string;
+    };
+    expect(manifest.name).toBe("DownLock HUD");
+    expect(manifest.short_name).toBe("DownLock");
+    expect(manifest.short_name.length).toBe(8);
+    expect(manifest.description).toContain("DownLock HUD");
+
+    expect(indexHtmlRaw).toContain("<title>DownLock HUD</title>");
+    expect(indexHtmlRaw).toContain(
+      '<meta name="apple-mobile-web-app-title" content="DownLock" />'
+    );
+    expect(indexHtmlRaw).not.toMatch(/[\u00A9\u00AE]/);
+
+    const diagReport = await buildDiagnosticsReport();
+    expect(diagReport.startsWith("DOWNLOCK HUD DIAGNOSTICS\n")).toBe(true);
+
+    // Verify monochrome 192x192 DL placeholder PNG has valid PNG header/IHDR, zero amber pixels, and renders D + L strokes
+    const prepModPath = "../../scripts/prepare-static-assets.mjs";
+    const { buildMonogramPng } = (await import(
+      /* @vite-ignore */ prepModPath
+    )) as { buildMonogramPng: (size: number) => Uint8Array };
+
+    const png192 = new Uint8Array(buildMonogramPng(192));
+    const view = new DataView(
+      png192.buffer,
+      png192.byteOffset,
+      png192.byteLength
+    );
+    expect(Array.from(png192.subarray(0, 8))).toEqual([
+      137, 80, 78, 71, 13, 10, 26, 10
+    ]);
+    expect(view.getUint32(16, false)).toBe(192);
+    expect(view.getUint32(20, false)).toBe(192);
+
+    const idatOff = 8 + 4 + 4 + 13 + 4;
+    const idatLen = view.getUint32(idatOff, false);
+    // Strip 2-byte zlib header + 4-byte Adler32 trailer for raw DEFLATE inflateSync
+    const rawScanlines = inflateSync(
+      png192.subarray(idatOff + 8 + 2, idatOff + 8 + idatLen - 4)
+    );
+    const stride = 1 + 192 * 3;
+    let leftBrightPixels = 0;
+    let rightBrightPixels = 0;
+    for (let y = 0; y < 192; y++) {
+      const rowOff = y * stride + 1;
+      for (let x = 0; x < 192; x++) {
+        const px = rowOff + x * 3;
+        const r = rawScanlines[px]!;
+        const g = rawScanlines[px + 1]!;
+        const b = rawScanlines[px + 2]!;
+        // Strictly cool monochrome slate-to-white ramp (never warm amber r > b)
+        expect(r).toBeLessThanOrEqual(g);
+        expect(g).toBeLessThanOrEqual(b);
+        if (r >= 220 && g >= 220 && b >= 220) {
+          if (x < 104) leftBrightPixels += 1;
+          else rightBrightPixels += 1;
+        }
+      }
+    }
+    expect(leftBrightPixels).toBeGreaterThan(400);
+    expect(rightBrightPixels).toBeGreaterThan(250);
+
+    // Verify CI Brand Casing Guard rejects mistyped variants and prose ALL-CAPS while allowing valid forms
+    const guardModPath = "../../scripts/ci-guards.mjs";
+    const { validateDownLockBrandLine } = (await import(
+      /* @vite-ignore */ guardModPath
+    )) as {
+      validateDownLockBrandLine: (
+        file: { readonly rel: string; readonly ext: string },
+        line: string,
+        lineNum: number,
+        violations: string[]
+      ) => void;
+    };
+    const badSamples = [
+      { rel: "src/sample.ts", ext: ".ts", line: 'const a = "' + "Down" + 'lock";' },
+      { rel: "src/sample.ts", ext: ".ts", line: 'const b = "' + "Down" + 'LOck HUD";' },
+      { rel: "src/sample.ts", ext: ".ts", line: 'const c = "DownLock ' + "Hud" + '";' },
+      { rel: "docs/sample.md", ext: ".md", line: "Welcome to " + "DOWNLOCK" + " HUD docs." },
+      { rel: "public/manifest.webmanifest", ext: ".webmanifest", line: '"name": "' + "DOWNLOCK" + ' HUD"' }
+    ];
+    for (const s of badSamples) {
+      const errs: string[] = [];
+      validateDownLockBrandLine({ rel: s.rel, ext: s.ext }, s.line, 1, errs);
+      expect(errs.length).toBeGreaterThan(0);
+    }
+
+    const goodSamples = [
+      { rel: "src/sample.ts", ext: ".ts", line: 'export const APP_NAME = "DownLock HUD";' },
+      { rel: "src/sample.ts", ext: ".ts", line: 'export const SHORT = "DownLock";' },
+      { rel: "src/sample.ts", ext: ".ts", line: 'const hdr = "' + "DOWNLOCK" + ' HUD — CREW ACCESS QR";' },
+      { rel: "src/sample.ts", ext: ".ts", line: 'const schema = "downlock_workspace_v2";' },
+      { rel: "worker/types.ts", ext: ".ts", line: 'const url = "https://downlockhud.app";' },
+      { rel: "docs/sample.md", ext: ".md", line: "NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)" }
+    ];
+    for (const s of goodSamples) {
+      const errs: string[] = [];
+      validateDownLockBrandLine({ rel: s.rel, ext: s.ext }, s.line, 1, errs);
+      expect(errs).toEqual([]);
+    }
   });
 });

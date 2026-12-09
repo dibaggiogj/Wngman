@@ -250,6 +250,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     await setToolPlacement("density-alt", "hide");
 
     const exported = buildWorkspaceBackupPayload();
+    expect(exported.schema).toBe("downlock_workspace_v2");
     expect(exported.toolLayout).toEqual({
       barIds: ["torque", "mix-ratio"],
       bagIds: ["units"],
@@ -360,5 +361,84 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
         hasBack: false
       }
     ]);
+  });
+
+  it("Q26.1: exports new downlock_* schemas and accepts both legacy wngman_* and new downlock_* Workspace .json and Library .zip backups cleanly", async () => {
+    const zipBytes = await buildLibraryZipBytes();
+    const makeZipFile = (bytes: Uint8Array): File => {
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      return {
+        size: copy.byteLength,
+        arrayBuffer: async () => copy.buffer
+      } as unknown as File;
+    };
+
+    // New DownLock Library .zip v2 & v1 imports cleanly
+    const resNewV2 = await importLibraryZipArchive(makeZipFile(zipBytes));
+    expect(resNewV2.docsImported).toBe(0);
+
+    const downlockV1Zip = zipSync({
+      "manifest.json": strToU8(
+        JSON.stringify({
+          schema: "downlock_library_zip_v1",
+          appVersion: APP_VERSION,
+          exportedAt: new Date().toISOString(),
+          documents: [
+            {
+              meta: {
+                id: "dl_v1_card",
+                kind: "card",
+                title: "DOWNLOCK V1 CARD",
+                ataChapter: "GENERAL",
+                isGeneral: true,
+                effectivity: [],
+                notes: "",
+                cardBody: "CHECK PIN",
+                fileName: "",
+                mimeType: "text/plain",
+                fileSize: 9,
+                sha256: "dl_v1_unique_sha",
+                opfsPath: "",
+                createdAt: 1,
+                updatedAt: 1
+              },
+              zipEntryPath: ""
+            }
+          ],
+          tasks: [],
+          lotoConfig: getLotoConfig()
+        })
+      )
+    });
+    const resNewV1 = await importLibraryZipArchive(makeZipFile(downlockV1Zip));
+    expect(resNewV1.docsImported).toBe(1);
+
+    // Legacy wngman_workspace_v2 and new downlock_workspace_v2 both restore cleanly
+    for (const [schema, station] of [
+      ["wngman_workspace_v2", "DEN"],
+      ["downlock_workspace_v2", "DAL"]
+    ] as const) {
+      const raw = JSON.stringify({
+        schema,
+        appVersion: APP_VERSION,
+        exportedAt: new Date().toISOString(),
+        profile: { station }
+      });
+      await importWorkspaceJsonBackup({
+        size: raw.length,
+        text: async () => raw
+      } as unknown as File);
+      expect(getProfile().station).toBe(station);
+    }
+
+    // Unknown schema still fails closed with DownLock HUD validation message
+    const badRaw = JSON.stringify({ schema: "unknown_schema_v99" });
+    await expect(
+      importWorkspaceJsonBackup({
+        size: badRaw.length,
+        text: async () => badRaw
+      } as unknown as File)
+    ).rejects.toThrow("INVALID DOWNLOCK HUD WORKSPACE .JSON FILE");
   });
 });

@@ -1,9 +1,18 @@
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const THIS_FILE = import.meta.url.startsWith("file:")
+  ? fileURLToPath(import.meta.url)
+  : "";
+const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 const PUBLIC_DIR = join(ROOT, "public");
 const VENDOR_DIR = join(PUBLIC_DIR, "vendor");
 const FAA_DIR = join(PUBLIC_DIR, "faa");
@@ -15,7 +24,7 @@ const CRC_TABLE = (() => {
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[n] = c >>> 0;
   }
@@ -50,35 +59,64 @@ function distToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - cx, py - cy);
 }
 
+function distToDlGlyph(px, py, size) {
+  const dSegments = [
+    // "D" left stem + top/bottom horizontal connectors
+    [0.25, 0.32, 0.25, 0.68],
+    [0.25, 0.32, 0.31, 0.32],
+    [0.25, 0.68, 0.31, 0.68],
+    // "L" vertical stem + horizontal foot
+    [0.60, 0.32, 0.60, 0.68],
+    [0.60, 0.68, 0.76, 0.68]
+  ];
+
+  let minDist = Infinity;
+  for (const [ax, ay, bx, by] of dSegments) {
+    const d = distToSegment(px, py, ax * size, ay * size, bx * size, by * size);
+    if (d < minDist) minDist = d;
+  }
+
+  // "D" right semicircle centered at (0.31, 0.50) with radius 0.18
+  const arcCx = 0.31 * size;
+  const arcCy = 0.50 * size;
+  const arcRadius = 0.18 * size;
+  if (px >= arcCx) {
+    const arcDist = Math.abs(Math.hypot(px - arcCx, py - arcCy) - arcRadius);
+    if (arcDist < minDist) minDist = arcDist;
+  } else {
+    const topJoin = Math.hypot(px - arcCx, py - (arcCy - arcRadius));
+    const botJoin = Math.hypot(px - arcCx, py - (arcCy + arcRadius));
+    minDist = Math.min(minDist, topJoin, botJoin);
+  }
+
+  return minDist;
+}
+
 /**
- * Generates a crisp dark (#0b111a) + amber (#f59e0b) Wngman "W" monogram PNG
- * inside the 80% maskable safe zone with zero external native dependencies.
+ * Generates a crisp monochrome dark (#0b111a / #151f2e) + light (#eef2f7)
+ * DownLock "DL" monogram PNG inside the 80% maskable safe zone with zero
+ * external native dependencies or colored/paid artwork.
  */
-function buildMonogramPng(size) {
+export function buildMonogramPng(size) {
   const stride = 1 + size * 3;
   const raw = Buffer.alloc(size * stride);
-
-  const wPts = [
-    [0.24, 0.33, 0.36, 0.69],
-    [0.36, 0.69, 0.50, 0.45],
-    [0.50, 0.45, 0.64, 0.69],
-    [0.64, 0.69, 0.76, 0.33]
-  ];
-  const strokeHalf = size * 0.042;
-  const wingHalf = size * 0.018;
+  const strokeHalf = size * 0.038;
+  const aaWidth = 0.75;
 
   for (let y = 0; y < size; y++) {
     const rowOff = y * stride;
     raw[rowOff] = 0;
-    const ny = (y + 0.5) / size;
+    const py = y + 0.5;
+    const ny = py / size;
 
     for (let x = 0; x < size; x++) {
-      const nx = (x + 0.5) / size;
+      const px = x + 0.5;
+      const nx = px / size;
       let r = 11;
       let g = 17;
       let b = 26;
 
-      // Subtle inner badge frame (#151f2e fill, #2a3a52 border)
+      // Subtle monochrome inner badge frame (#151f2e fill, #2e3b4e border)
       const inBox = nx >= 0.12 && nx <= 0.88 && ny >= 0.12 && ny <= 0.88;
       const onBorder =
         inBox && (nx < 0.14 || nx > 0.86 || ny < 0.14 || ny > 0.86);
@@ -89,28 +127,21 @@ function buildMonogramPng(size) {
         b = 46;
       }
       if (onBorder) {
-        r = 42;
-        g = 58;
-        b = 82;
+        r = 46;
+        g = 59;
+        b = 78;
       }
 
-      // Top amber horizon bar
-      const dBar = distToSegment(x, y, size * 0.28, size * 0.24, size * 0.72, size * 0.24);
-      if (dBar <= wingHalf) {
-        r = 245;
-        g = 158;
-        b = 11;
-      }
-
-      // Bold amber "W" monogram
-      for (const [ax, ay, bx, by] of wPts) {
-        const d = distToSegment(x, y, ax * size, ay * size, bx * size, by * size);
-        if (d <= strokeHalf) {
-          r = 245;
-          g = 158;
-          b = 11;
-          break;
-        }
+      // Bold monochrome (#eef2f7) "DL" monogram with smooth 1px edge feathering
+      const dGlyph = distToDlGlyph(px, py, size);
+      if (dGlyph <= strokeHalf + aaWidth) {
+        const cov =
+          dGlyph <= strokeHalf - aaWidth
+            ? 1
+            : (strokeHalf + aaWidth - dGlyph) / (2 * aaWidth);
+        r = Math.round(r + (238 - r) * cov);
+        g = Math.round(g + (242 - g) * cov);
+        b = Math.round(b + (247 - b) * cov);
       }
 
       const pxOff = rowOff + 1 + x * 3;
@@ -155,7 +186,7 @@ function stageRootGraphics() {
   }
 }
 
-function ensureAppIcons() {
+export function ensureAppIcons() {
   const targets = [
     { file: "apple-touch-icon.png", size: 180 },
     { file: "icon-192.png", size: 192 },
@@ -164,9 +195,12 @@ function ensureAppIcons() {
   ];
   for (const t of targets) {
     const dest = join(PUBLIC_DIR, t.file);
-    if (!existsSync(dest)) {
-      writeFileSync(dest, buildMonogramPng(t.size));
-      console.log(`Generated placeholder icon -> public/${t.file}`);
+    const nextBuf = buildMonogramPng(t.size);
+    const needsWrite =
+      !existsSync(dest) || !readFileSync(dest).equals(nextBuf);
+    if (needsWrite) {
+      writeFileSync(dest, nextBuf);
+      console.log(`Generated monochrome DL placeholder icon -> public/${t.file}`);
     }
   }
 }
@@ -209,11 +243,17 @@ function ensureBootstrapFaaPack() {
   }
 }
 
-mkdirSync(PUBLIC_DIR, { recursive: true });
-mkdirSync(VENDOR_DIR, { recursive: true });
-mkdirSync(FAA_DIR, { recursive: true });
+export function runPrepareStaticAssets() {
+  mkdirSync(PUBLIC_DIR, { recursive: true });
+  mkdirSync(VENDOR_DIR, { recursive: true });
+  mkdirSync(FAA_DIR, { recursive: true });
 
-stageRootGraphics();
-ensureAppIcons();
-stageVendorRuntime();
-ensureBootstrapFaaPack();
+  stageRootGraphics();
+  ensureAppIcons();
+  stageVendorRuntime();
+  ensureBootstrapFaaPack();
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === THIS_FILE) {
+  runPrepareStaticAssets();
+}

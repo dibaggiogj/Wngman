@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "MX Wngman",
-  "short_name": "Wngman",
-  "description": "MX Wngman — Offline-First Aviation Maintenance Workspace",
+  "name": "DownLock HUD",
+  "short_name": "DownLock",
+  "description": "DownLock HUD — Offline-First Aviation Maintenance Workspace",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

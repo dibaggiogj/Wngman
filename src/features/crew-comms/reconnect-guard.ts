@@ -231,7 +231,7 @@ export async function triggerManualCrewSync(options: {
   lastSyncTapMs = now;
 
   if (isPagesPreviewHostname()) {
-    showToast("OPEN STAGING.WNGMAN.APP OR WNGMAN.APP FOR LIVE SYNC", "info");
+    showToast("OPEN STAGING.DOWNLOCKHUD.APP OR DOWNLOCKHUD.APP FOR LIVE SYNC", "info");
     notifySyncUiStateChanged();
     return { executed: false, reason: "preview_host" };
   }

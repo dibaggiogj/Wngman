@@ -394,7 +394,7 @@ export function mountProfilePage(container: HTMLElement): void {
   const versionFooter = document.createElement("button");
   versionFooter.type = "button";
   versionFooter.className = "profile-version-footer";
-  versionFooter.textContent = `MX WNGMAN V${APP_VERSION} • BUILD ${APP_BUILD_DATE}`;
+  versionFooter.textContent = `DOWNLOCK HUD™ V${APP_VERSION} • BUILD ${APP_BUILD_DATE}`;
 
   let tapCount = 0;
   let tapResetTimer: ReturnType<typeof setTimeout> | null = null;

@@ -39,7 +39,7 @@ export async function qrCanvasToPngFile(
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 40) || "wngman-crew";
+      .slice(0, 40) || "downlock-crew";
   return new File([blob], `${slug}-qr.png`, { type: "image/png" });
 }
 
@@ -79,7 +79,7 @@ export function downloadQrCanvasPng(
         .toLowerCase()
         .replace(/[^a-z0-9_-]+/g, "-")
         .replace(/^-|-$/g, "")
-        .slice(0, 40) || "wngman";
+        .slice(0, 40) || "downlock";
     a.download = `${slug}-qr.png`;
     document.body.appendChild(a);
     a.click();
@@ -118,8 +118,8 @@ export function mountAndTriggerQrPrint(params: {
   heading.textContent =
     params.printMeta?.headerTitle ??
     (params.printMeta?.isCrewAccessQr
-      ? "MX WNGMAN — CREW ACCESS QR"
-      : `MX WNGMAN — ${params.title.trim().toUpperCase()}`);
+      ? "DOWNLOCK HUD — CREW ACCESS QR"
+      : `DOWNLOCK HUD — ${params.title.trim().toUpperCase()}`);
   sheet.appendChild(heading);
 
   if (typeof params.printMeta?.revNumber === "number") {
@@ -140,7 +140,7 @@ export function mountAndTriggerQrPrint(params: {
     const stepsWrap = document.createElement("div");
     stepsWrap.className = "qr-print-steps";
     for (const stepText of [
-      "1. OPEN WNGMAN.APP → CREW LOBBIES",
+      "1. OPEN DOWNLOCKHUD.APP → CREW LOBBIES",
       "2. TAP SCAN CREW QR",
       "3. SCAN CODE TO UNLOCK"
     ]) {

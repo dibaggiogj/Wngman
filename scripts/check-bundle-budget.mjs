@@ -172,7 +172,7 @@ function verifyDistBudgets(failures) {
   }
 
   console.log(
-    `MX Wngman Bundle Check: Core JS ${coreJsKb.toFixed(1)} KB gz | Lazy JS ${lazyJsKb.toFixed(1)} KB gz (${lazyChunkCount} chunks, all SW-precached) | CSS ${cssTotalKb.toFixed(1)} KB gz`
+    `DownLock HUD Bundle Check: Core JS ${coreJsKb.toFixed(1)} KB gz | Lazy JS ${lazyJsKb.toFixed(1)} KB gz (${lazyChunkCount} chunks, all SW-precached) | CSS ${cssTotalKb.toFixed(1)} KB gz`
   );
 }
 
@@ -181,11 +181,11 @@ verifyPermissiveLicenses(failures);
 verifyDistBudgets(failures);
 
 if (failures.length > 0) {
-  console.error(`\nMX Wngman Bundle & License Check FAILED (${failures.length} issue(s)):\n`);
+  console.error(`\nDownLock HUD Bundle & License Check FAILED (${failures.length} issue(s)):\n`);
   for (const f of failures) {
     console.error(`  - ${f}`);
   }
   process.exit(1);
 }
 
-console.log("MX Wngman Bundle & License Check PASSED.");
+console.log("DownLock HUD Bundle & License Check PASSED.");
