@@ -244,6 +244,7 @@ function closeActiveRoomSocketOnly(): void {
 
 function teardownAllLiveCommsForRevokeOrSwitch(): void {
   closeActiveRoomSocketOnly();
+  closeAircraftWatchSocket();
   exitPocketLock(true);
   void leaveVoiceChannel(true);
   roomState = createEmptyRoomState();
@@ -530,6 +531,11 @@ export function initCrewCommsFeature(): void {
 
   onAppEvent("crew_group_switched", ({ nextGroupId }) => {
     void purgeCachedLiveBoards(nextGroupId);
+    teardownAllLiveCommsForRevokeOrSwitch();
+  });
+
+  onAppEvent("storage_reset_pre_teardown", () => {
+    void purgeCachedLiveBoards();
     teardownAllLiveCommsForRevokeOrSwitch();
   });
 

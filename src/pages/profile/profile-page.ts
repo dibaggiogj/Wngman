@@ -13,22 +13,24 @@ import {
 import {
   openInstallAppModal,
   openPrivacyAndArchitectureModal,
-  openSplitScreenGuideModal,
-  purgeAllLocalDeviceStorage
+  openSplitScreenGuideModal
 } from "@features/device-guides/device-guides";
 import {
   isAdminSessionUnlocked,
   openOwnerUnlockModal
 } from "@pages/admin/admin-auth";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
+import { createCertificationsCard } from "@pages/profile/profile-certifications-card";
 import {
   createPermissionsCard,
   createWorkHistoryCard
 } from "@pages/profile/profile-device-history";
+import { createMyFleetsCard } from "@pages/profile/profile-sections";
 import {
-  createCertificationsCard,
-  createMyFleetsCard
-} from "@pages/profile/profile-sections";
+  createHardenedClearStorageButton,
+  createInstallSoftGateCard,
+  createStorageHealthIndicatorEl
+} from "@pages/profile/profile-storage-ui";
 import {
   APP_BUILD_DATE,
   APP_VERSION,
@@ -38,16 +40,8 @@ import {
 import { copyDiagnosticsToClipboard } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform, normalizeStation3 } from "@shared/lib/format";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
-import {
-  appendAtomicCommaList,
-  appendNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -282,6 +276,17 @@ export function mountProfilePage(container: HTMLElement): void {
     titleConnector: ", "
   });
 
+  const softGateSection = createInstallSoftGateCard({
+    onFocusFirstInput: () => {
+      if (idShell.bodyEl.classList.contains("hidden")) {
+        idShell.cardEl.querySelector<HTMLButtonElement>(".profile-card-head")?.click();
+      }
+      lastInput.focus();
+    }
+  });
+
+  const storageHealthLine = createStorageHealthIndicatorEl();
+
   const ioPair = document.createElement("div");
   ioPair.className = "profile-action-pair";
 
@@ -348,40 +353,14 @@ export function mountProfilePage(container: HTMLElement): void {
   });
   diagPair.append(privBtn, diagBtn);
 
-  const wipeBtn = document.createElement("button");
-  wipeBtn.type = "button";
-  wipeBtn.className = "btn-danger btn-full";
-  wipeBtn.textContent = "CLEAR LOCAL STORAGE";
-  wipeBtn.addEventListener("click", () => {
-    void (async () => {
-      const ok = await openConfirmModal({
-        message:
-          "DELETE ALL LOCAL PHOTOS, DOCUMENTS, TASKS, ETOPS MEMORY, AND SETTINGS ON THIS DEVICE? EXPORT YOUR WORKSPACE & LIBRARY FIRST IF NEEDED.",
-        renderMessage: (msgEl) => {
-          msgEl.appendChild(document.createTextNode("DELETE "));
-          appendAtomicCommaList(msgEl, [
-            "ALL LOCAL PHOTOS",
-            "DOCUMENTS",
-            "TASKS",
-            "ETOPS MEMORY",
-            "AND SETTINGS"
-          ]);
-          appendNonDanglingText(
-            msgEl,
-            " ON THIS DEVICE? EXPORT YOUR WORKSPACE & LIBRARY FIRST IF NEEDED."
-          );
-        },
-        confirmLabel: "DELETE",
-        cancelLabel: "CANCEL",
-        tone: "danger"
-      });
-      if (!ok) return;
-      await purgeAllLocalDeviceStorage();
-      showToast("LOCAL STORAGE RESET COMPLETE", "info");
-    })();
+  const wipeBtn = createHardenedClearStorageButton({
+    onExportBackupFirst: async () => {
+      await exportWorkspaceJsonBackup();
+    }
   });
 
   dataShell.bodyEl.append(
+    storageHealthLine.lineEl,
     ioPair,
     diagPair,
     wipeBtn
@@ -419,6 +398,7 @@ export function mountProfilePage(container: HTMLElement): void {
 
   container.append(
     gateBanner,
+    softGateSection.rootEl,
     idShell.cardEl,
     certificationsSection.cardEl,
     myFleetsSection.cardEl,
@@ -523,11 +503,15 @@ export function mountProfilePage(container: HTMLElement): void {
 
     openAdminBtn.classList.toggle("hidden", !isAdminSessionUnlocked());
 
+    softGateSection.refresh();
+    storageHealthLine.refresh(false);
     certificationsSection.refresh();
     myFleetsSection.refresh();
   };
 
   onAppEvent("profile_changed", refreshProfileUi);
+  onAppEvent("storage_health_changed", refreshProfileUi);
+  onAppEvent("library_changed", () => storageHealthLine.refresh(true));
   onAppEvent("pwa_install_available", refreshProfileUi);
   onAppEvent("admin_session_changed", refreshProfileUi);
   onAppEvent("aircraft_changed", ({ reason }) => {
@@ -538,12 +522,14 @@ export function mountProfilePage(container: HTMLElement): void {
   onAppEvent("navigate", ({ page }) => {
     if (page === "profile") {
       refreshProfileUi();
+      storageHealthLine.refresh(true);
       permsSection.refreshPassive();
       historySection.refresh(true);
     }
   });
 
   refreshProfileUi();
+  storageHealthLine.refresh(true);
   permsSection.refreshPassive();
   historySection.refresh(true);
 }

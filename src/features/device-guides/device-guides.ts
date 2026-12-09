@@ -4,16 +4,26 @@ import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
 import {
+  initStorageHealthStore,
+  requestSilentPersistentStorage,
+  runWithUnsavedTrackingSuspended
+} from "@entities/profile/storage-health";
+import {
   getProfile,
   initProfileStore,
   updateProfile
 } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
-import { APP_VERSION, IDB_STORES } from "@shared/config/constants";
+import { clearWeatherMemoryCache } from "@entities/weather/store";
+import {
+  APP_VERSION,
+  FAA_SHARDS_CACHE_NAME,
+  IDB_STORES
+} from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
-import { detectDevicePlatform } from "@shared/lib/format";
+import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
 import { idbClear } from "@shared/storage/idb";
 import { deleteLocalPrefix } from "@shared/storage/opfs";
 import { showToast } from "@shared/ui/toast-modal";
@@ -31,40 +41,15 @@ interface BeforeInstallPromptEventLike extends Event {
   readonly userChoice: Promise<{ readonly outcome: "accepted" | "dismissed" }>;
 }
 
-type DetectedBrowserFamily =
-  | "samsung"
-  | "firefox"
-  | "edge"
-  | "brave"
-  | "chrome"
-  | "safari"
-  | "generic";
-
 let deferredInstallPrompt: BeforeInstallPromptEventLike | null = null;
 let lastKnownMicPerm: MediaPermissionLevel = "prompt";
 let lastKnownCamPerm: MediaPermissionLevel = "prompt";
 let persistenceRequested = false;
 
-function detectBrowserFamily(): DetectedBrowserFamily {
-  if (typeof navigator === "undefined") return "generic";
-  const ua = navigator.userAgent || "";
-  const navWithBrave = navigator as Navigator & { brave?: unknown };
-
-  if (/SamsungBrowser/i.test(ua)) return "samsung";
-  if (/Firefox|FxiOS/i.test(ua)) return "firefox";
-  if (/EdgA|EdgiOS|Edg\//i.test(ua)) return "edge";
-  if (Boolean(navWithBrave.brave) || /Brave/i.test(ua)) return "brave";
-  if (/Chrome|Chromium|CriOS/i.test(ua)) return "chrome";
-  if (/Safari/i.test(ua)) return "safari";
-  return "generic";
-}
-
 export function requestPersistentStorageOnce(): void {
   if (persistenceRequested || typeof navigator === "undefined") return;
   persistenceRequested = true;
-  if (navigator.storage && typeof navigator.storage.persist === "function") {
-    void navigator.storage.persist().catch(() => {});
-  }
+  void requestSilentPersistentStorage();
 }
 
 export function initDeviceGuidesFeature(): void {
@@ -340,21 +325,43 @@ export function openWhatsNewModal(): void {
 }
 
 export async function purgeAllLocalDeviceStorage(): Promise<void> {
-  await deleteLocalPrefix("wngman");
-  for (const storeName of Object.values(IDB_STORES)) {
-    await idbClear(storeName);
-  }
-  if (typeof localStorage !== "undefined") localStorage.clear();
-  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+  emitAppEvent("storage_reset_pre_teardown", {});
+  clearWeatherMemoryCache();
 
-  await Promise.all([
-    initProfileStore(),
-    initKnownTailsStore(),
-    initLotoConfigStore(),
-    initHomeWorkspaceStore(),
-    initTasksStore(),
-    initToolLayoutStore(),
-    initDocsStore(),
-    initAircraftStore()
-  ]);
+  if (typeof caches !== "undefined" && typeof caches.delete === "function") {
+    try {
+      await caches.delete(FAA_SHARDS_CACHE_NAME);
+    } catch {
+      // Ignore CacheStorage errors in restricted browser contexts
+    }
+  }
+
+  await runWithUnsavedTrackingSuspended(async () => {
+    await deleteLocalPrefix("wngman");
+    for (const storeName of Object.values(IDB_STORES)) {
+      await idbClear(storeName);
+    }
+    try {
+      if (typeof localStorage !== "undefined") localStorage.clear();
+    } catch {
+      // Ignore Web Storage access errors in private/restricted modes
+    }
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+    } catch {
+      // Ignore sessionStorage access errors
+    }
+
+    await initProfileStore();
+    await Promise.all([
+      initStorageHealthStore(),
+      initKnownTailsStore(),
+      initLotoConfigStore(),
+      initHomeWorkspaceStore(),
+      initTasksStore(),
+      initToolLayoutStore(),
+      initDocsStore(),
+      initAircraftStore()
+    ]);
+  });
 }

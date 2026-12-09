@@ -5,6 +5,7 @@ export const APP_BUILD_DATE = "2026-12-03";
 
 export const IDB_NAME = "wngman_db_v2";
 export const IDB_VERSION = 2;
+export const FAA_SHARDS_CACHE_NAME = "wngman-faa-shards-v2" as const;
 export const HOLD_CONFIRM_MS = 700;
 export const UNDO_TOAST_MS = 5_000;
 

@@ -2,6 +2,15 @@ import { NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
 
 export type OsPlatformKind = "ipados" | "ios" | "android" | "desktop";
 
+export type DetectedBrowserFamily =
+  | "samsung"
+  | "firefox"
+  | "edge"
+  | "brave"
+  | "chrome"
+  | "safari"
+  | "generic";
+
 export interface DevicePlatformInfo {
   readonly os: OsPlatformKind;
   readonly isIpad: boolean;
@@ -234,8 +243,12 @@ export function detectDevicePlatform(): DevicePlatformInfo {
   }
 
   const ua = navigator.userAgent || "";
+  const navPlatform =
+    typeof navigator.platform === "string" ? navigator.platform : "";
   const maxTouch = navigator.maxTouchPoints || 0;
-  const isIpad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1);
+  const isIpad =
+    /iPad/i.test(ua) ||
+    ((/Macintosh/i.test(ua) || navPlatform === "MacIntel") && maxTouch > 1);
   const isIphoneOrIpod = /iPhone|iPod/i.test(ua);
   const isIos = isIpad || isIphoneOrIpod;
   const isAndroid = !isIos && /Android/i.test(ua);
@@ -263,4 +276,18 @@ export function detectDevicePlatform(): DevicePlatformInfo {
     isAndroid,
     isStandalone: navStandalone || mediaStandalone
   };
+}
+
+export function detectBrowserFamily(): DetectedBrowserFamily {
+  if (typeof navigator === "undefined") return "generic";
+  const ua = navigator.userAgent || "";
+  const navWithBrave = navigator as Navigator & { brave?: unknown };
+
+  if (/SamsungBrowser/i.test(ua)) return "samsung";
+  if (/Firefox|FxiOS/i.test(ua)) return "firefox";
+  if (/EdgA|EdgiOS|Edg\//i.test(ua)) return "edge";
+  if (Boolean(navWithBrave.brave) || /Brave/i.test(ua)) return "brave";
+  if (/Chrome|Chromium|CriOS/i.test(ua)) return "chrome";
+  if (/Safari/i.test(ua)) return "safari";
+  return "generic";
 }

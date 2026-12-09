@@ -1,0 +1,329 @@
+import { getAllDocuments } from "@entities/docs/store";
+import {
+  computeStorageHealthIndicator,
+  formatLastBackupDaysAgo,
+  getCachedStorageEnvironment,
+  getStorageHealthRecord,
+  probeStorageEnvironment,
+  setSoftGateBypassed,
+  shouldShowInstallSoftGate
+} from "@entities/profile/storage-health";
+import {
+  getCertificationCards,
+  isCrewUnlocked,
+  isProfileUnlocked
+} from "@entities/profile/store";
+import { getAllTaskTemplates } from "@entities/tasks/store";
+import {
+  openInstallAppModal,
+  purgeAllLocalDeviceStorage
+} from "@features/device-guides/device-guides";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { bindHoldAction } from "@shared/ui/hold-action";
+import { createUiIcon } from "@shared/ui/icons";
+import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import {
+  appendAtomicCommaList,
+  appendNonDanglingText,
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
+
+export function createInstallSoftGateCard(options: {
+  readonly onFocusFirstInput?: () => void;
+}): {
+  readonly rootEl: HTMLElement;
+  readonly refresh: () => void;
+} {
+  const rootEl = document.createElement("div");
+  rootEl.id = "profile-install-soft-gate";
+  rootEl.className = "card profile-soft-gate-card hidden";
+
+  const privateWarnEl = document.createElement("div");
+  privateWarnEl.id = "profile-private-session-warning";
+  privateWarnEl.className = "profile-private-session-banner hidden";
+  privateWarnEl.setAttribute("role", "alert");
+  setNonDanglingText(
+    privateWarnEl,
+    "TEMPORARY / PRIVATE SESSION — PRIVATE TABS WIPE LOCAL PHOTOS, PDFS, AND SETTINGS WHEN CLOSED. SWITCH TO A NORMAL WINDOW OR INSTALL BEFORE SETUP."
+  );
+
+  const gateBox = document.createElement("div");
+  gateBox.className = "profile-soft-gate-body";
+
+  const headRow = document.createElement("div");
+  headRow.className = "profile-soft-gate-head";
+  const headIcon = createUiIcon("save");
+  const titleEl = document.createElement("h2");
+  setTwoDisplayHeading(
+    titleEl,
+    "INSTALL FULL SCREEN APP FIRST",
+    "DOWNLOCK HUD",
+    " — "
+  );
+  headRow.append(headIcon, titleEl);
+
+  const copyEl = document.createElement("div");
+  copyEl.id = "profile-soft-gate-copy";
+  copyEl.className = "profile-soft-gate-copy";
+
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "profile-soft-gate-actions";
+
+  const installBtn = document.createElement("button");
+  installBtn.type = "button";
+  installBtn.id = "btn-soft-gate-install";
+  installBtn.className = "btn-primary btn-full";
+  installBtn.textContent = "INSTALL FULL SCREEN APP";
+  installBtn.addEventListener("click", openInstallAppModal);
+
+  const bypassBtn = document.createElement("button");
+  bypassBtn.type = "button";
+  bypassBtn.id = "btn-soft-gate-bypass";
+  bypassBtn.className = "btn-secondary btn-full";
+  setNonDanglingText(
+    bypassBtn,
+    "COMPANY IPAD BLOCKS INSTALL? CONTINUE IN BROWSER TAB"
+  );
+  bypassBtn.addEventListener("click", () => {
+    void setSoftGateBypassed(true).then(() => {
+      options.onFocusFirstInput?.();
+    });
+  });
+
+  actionsEl.append(installBtn, bypassBtn);
+  gateBox.append(headRow, copyEl, actionsEl);
+  rootEl.append(privateWarnEl, gateBox);
+
+  const refresh = (): void => {
+    const env = getCachedStorageEnvironment();
+    const showSoftGate = shouldShowInstallSoftGate(env);
+    const showPrivateOnSetup = env.isLikelyPrivateMode && !isProfileUnlocked();
+
+    privateWarnEl.classList.toggle("hidden", !showPrivateOnSetup);
+    gateBox.classList.toggle("hidden", !showSoftGate);
+    rootEl.classList.toggle("hidden", !showSoftGate && !showPrivateOnSetup);
+
+    if (!showSoftGate) return;
+
+    const isApple = env.platform.isIos || env.platform.isIpad;
+    if (isApple && env.browser !== "safari") {
+      setNonDanglingText(
+        copyEl,
+        "OPEN IN SAFARI TO INSTALL — APPLE WIPES UNINSTALLED BROWSER TABS AFTER 7 DAYS IDLE. OPEN DOWNLOCKHUD.APP IN SAFARI AND TAP SHARE -> ADD TO HOME SCREEN FIRST."
+      );
+    } else if (isApple) {
+      setNonDanglingText(
+        copyEl,
+        "APPLE SAFARI WIPES UNINSTALLED BROWSER TABS AFTER 7 DAYS OF INACTIVITY. ADD DOWNLOCK HUD TO YOUR HOME SCREEN FIRST FOR PROTECTED OFFLINE STORAGE."
+      );
+    } else if (env.browser === "samsung") {
+      setNonDanglingText(
+        copyEl,
+        "INSTALL DOWNLOCK HUD FROM SAMSUNG INTERNET (MENU -> ADD PAGE TO -> HOME SCREEN) FOR A SINGLE APP ICON AND PROTECTED OFFLINE STORAGE."
+      );
+    } else {
+      setNonDanglingText(
+        copyEl,
+        "INSTALL DOWNLOCK HUD TO YOUR HOME SCREEN FOR A SINGLE FULL-SCREEN APP ICON AND PROTECTED OFFLINE STORAGE."
+      );
+    }
+  };
+
+  return { rootEl, refresh };
+}
+
+export function createStorageHealthIndicatorEl(): {
+  readonly lineEl: HTMLElement;
+  readonly refresh: (probeAsync?: boolean) => void;
+} {
+  const lineEl = document.createElement("div");
+  lineEl.id = "profile-storage-health-line";
+  lineEl.className = "storage-health-line tone-neutral";
+  lineEl.setAttribute("role", "status");
+
+  const leadWrap = document.createElement("div");
+  leadWrap.className = "storage-health-lead";
+  const iconEl = createUiIcon("save");
+  const labelEl = document.createElement("span");
+  labelEl.className = "storage-health-status";
+  leadWrap.append(iconEl, labelEl);
+
+  const metaEl = document.createElement("span");
+  metaEl.className = "storage-health-meta slashed-nums";
+
+  lineEl.append(leadWrap, metaEl);
+
+  const applySnapshot = (): void => {
+    const env = getCachedStorageEnvironment();
+    const rec = getStorageHealthRecord();
+    const ind = computeStorageHealthIndicator(env, rec);
+
+    lineEl.className = `storage-health-line tone-${ind.tone}`;
+    lineEl.dataset.healthTone = ind.tone;
+    setNonDanglingText(labelEl, ind.label);
+
+    const parts: string[] = [];
+    if (env.usedMb !== "UNKNOWN") {
+      parts.push(`${env.usedMb} MB`);
+    }
+    const backupDays = formatLastBackupDaysAgo(rec.lastBackupAt);
+    parts.push(
+      backupDays === "NEVER"
+        ? "NO BACKUP YET"
+        : backupDays === "0"
+          ? "BACKUP TODAY"
+          : `BACKUP ${backupDays}D AGO`
+    );
+    metaEl.textContent = parts.join(" • ");
+    lineEl.title = ind.detail;
+  };
+
+  const refresh = (probeAsync = false): void => {
+    applySnapshot();
+    if (probeAsync) {
+      void probeStorageEnvironment().then(() => {
+        if (lineEl.isConnected) applySnapshot();
+      });
+    }
+  };
+
+  return { lineEl, refresh };
+}
+
+function countConfiguredCertCards(): number {
+  return getCertificationCards().filter(
+    (c) => !c.isBuiltIn || Boolean(c.expDate || c.hasFront || c.hasBack)
+  ).length;
+}
+
+export function openClearLocalStorageConfirmModal(options: {
+  readonly onExportBackupFirst: () => Promise<void> | void;
+}): void {
+  const docsCount = getAllDocuments().length;
+  const tasksCount = getAllTaskTemplates().length;
+  const certCardsCount = countConfiguredCertCards();
+  const crewActive = isCrewUnlocked();
+
+  openCustomModal({
+    id: "clear-local-storage-modal",
+    title: "CLEAR LOCAL STORAGE",
+    size: "sm",
+    closeOnBackdrop: false,
+    render: (bodyEl, handle) => {
+      const msgEl = document.createElement("div");
+      msgEl.className = "modal-message";
+      msgEl.appendChild(document.createTextNode("ERASE "));
+      appendAtomicCommaList(msgEl, [
+        "ALL LOCAL PHOTOS",
+        "DOCUMENTS",
+        "TASKS",
+        "CERT CARDS",
+        "ETOPS MEMORY",
+        "AND SETTINGS"
+      ]);
+      appendNonDanglingText(msgEl, " ON THIS DEVICE?");
+
+      const countsGrid = document.createElement("div");
+      countsGrid.className = "clear-storage-counts-grid slashed-nums";
+
+      const items: readonly [string, string][] = [
+        ["DOCS", String(docsCount)],
+        ["TASKS", String(tasksCount)],
+        ["CERT CARDS", String(certCardsCount)],
+        ["CREW ACCESS", crewActive ? "ACTIVE" : "NONE"]
+      ];
+      for (const [lbl, val] of items) {
+        const cell = document.createElement("div");
+        cell.className = "clear-storage-count-box";
+        const valSpan = document.createElement("span");
+        valSpan.className = "clear-storage-count-val";
+        valSpan.textContent = val;
+        const lblSpan = document.createElement("span");
+        lblSpan.className = "clear-storage-count-lbl";
+        lblSpan.textContent = lbl;
+        cell.append(valSpan, lblSpan);
+        countsGrid.appendChild(cell);
+      }
+
+      const exportFirstBtn = document.createElement("button");
+      exportFirstBtn.type = "button";
+      exportFirstBtn.id = "btn-clear-modal-export-first";
+      exportFirstBtn.className = "btn-secondary btn-full";
+      exportFirstBtn.textContent = "EXPORT FULL BACKUP FIRST";
+      exportFirstBtn.addEventListener("click", () => {
+        void options.onExportBackupFirst();
+      });
+
+      const actionsEl = document.createElement("div");
+      actionsEl.className = "modal-actions";
+
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.id = "btn-clear-modal-cancel";
+      cancelBtn.className = "btn-secondary";
+      cancelBtn.textContent = "CANCEL";
+      cancelBtn.addEventListener("click", handle.close);
+
+      const eraseBtn = document.createElement("button");
+      eraseBtn.type = "button";
+      eraseBtn.id = "btn-clear-modal-erase";
+      eraseBtn.className = "btn-danger";
+      eraseBtn.textContent = "ERASE LOCAL STORAGE";
+      let erasing = false;
+      eraseBtn.addEventListener("click", () => {
+        if (erasing) return;
+        erasing = true;
+        eraseBtn.disabled = true;
+        cancelBtn.disabled = true;
+        exportFirstBtn.disabled = true;
+        void (async () => {
+          try {
+            await purgeAllLocalDeviceStorage();
+            handle.close();
+            showToast("LOCAL STORAGE RESET COMPLETE", "info");
+          } finally {
+            erasing = false;
+          }
+        })();
+      });
+
+      actionsEl.append(cancelBtn, eraseBtn);
+      bodyEl.append(msgEl, countsGrid, exportFirstBtn, actionsEl);
+    }
+  });
+}
+
+export function createHardenedClearStorageButton(options: {
+  readonly onExportBackupFirst: () => Promise<void> | void;
+}): HTMLButtonElement {
+  const wipeBtn = document.createElement("button");
+  wipeBtn.type = "button";
+  wipeBtn.id = "btn-clear-storage";
+  wipeBtn.className = "btn-danger btn-full clear-storage-hold-btn";
+  wipeBtn.setAttribute("aria-label", "PRESS & HOLD TO CLEAR LOCAL STORAGE");
+
+  const fillEl = document.createElement("span");
+  fillEl.className = "clear-storage-hold-fill";
+  fillEl.setAttribute("aria-hidden", "true");
+
+  const labelEl = document.createElement("span");
+  labelEl.className = "clear-storage-hold-label";
+  labelEl.textContent = "PRESS & HOLD TO CLEAR STORAGE";
+
+  wipeBtn.append(fillEl, labelEl);
+
+  bindHoldAction({
+    button: wipeBtn,
+    holdMs: HOLD_CONFIRM_MS,
+    fillEl,
+    onShortRelease: () => {
+      showToast("HOLD 0.7S TO OPEN CLEAR STORAGE CONFIRMATION", "info");
+    },
+    onComplete: () => {
+      openClearLocalStorageConfirmModal(options);
+    }
+  });
+
+  return wipeBtn;
+}

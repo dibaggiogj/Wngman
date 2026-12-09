@@ -64,6 +64,17 @@ export interface AppEventMap {
   readonly live_board_changed: {
     readonly reason: string;
   };
+  readonly storage_health_changed: {
+    readonly storagePersisted: boolean;
+    readonly unsavedChanges: number;
+    readonly lastBackupAt: number;
+  };
+  readonly storage_reset_pre_teardown: Record<string, never>;
+  readonly sterile_cockpit_changed: {
+    readonly active: boolean;
+  };
+  readonly idb_version_change: Record<string, never>;
+  readonly open_crew_access_handoff: Record<string, never>;
 }
 
 export type AppEventName = keyof AppEventMap;

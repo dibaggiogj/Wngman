@@ -39,11 +39,17 @@ export function openInstallAppModalBody(options: {
           "DOWNLOCK HUD IS ALREADY RUNNING IN FULL-SCREEN STANDALONE APP MODE ON THIS DEVICE.";
         bodyEl.appendChild(note);
       } else if (platform.isIpad || platform.isIos) {
+        const containerWarn = document.createElement("div");
+        containerWarn.className = "install-container-warning";
+        containerWarn.textContent =
+          "ALREADY SET UP DOWNLOCK HUD IN SAFARI? EXPORT A BACKUP FIRST — THE HOME SCREEN ICON STARTS WITH SEPARATE STORAGE.";
+        bodyEl.appendChild(containerWarn);
+
         appendGuideSteps(bodyEl, [
           "OPEN DOWNLOCKHUD.APP IN SAFARI AND TAP THE SHARE BUTTON (SQUARE WITH UP ARROW) IN THE TOP BAR.",
           "SCROLL DOWN AND TAP 'ADD TO HOME SCREEN' (ENSURE 'OPEN AS WEB APP' IS ENABLED).",
           "TAP 'ADD' — LAUNCH DOWNLOCK HUD FROM YOUR HOME SCREEN ICON FOR FULL-SCREEN OFFLINE PROTECTION.",
-          "IMPORTANT: SAFARI TABS AND HOME SCREEN APPS USE SEPARATE ON-DEVICE STORAGE. EXPORT YOUR WORKSPACE OR LIBRARY BEFORE SWITCHING."
+          "AFTER LAUNCHING FROM YOUR HOME SCREEN ICON, TAP 'RESTORE FROM BACKUP' ON PROFILE TO BRING OVER ANY SAFARI SETUP."
         ]);
       } else if (options.canTriggerNativeInstall) {
         appendGuideSteps(bodyEl, [

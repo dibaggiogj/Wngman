@@ -110,6 +110,11 @@ const DEFAULT_STATION_COORDS: Readonly<Record<string, readonly [number, number]>
 
 const memWeather = new Map<string, WeatherStationSnapshot>();
 
+export function clearWeatherMemoryCache(): void {
+  memWeather.clear();
+  emitAppEvent("weather_changed", { station: "", hasAlert: false });
+}
+
 export function getDefaultStationCoords(
   stationRaw: string
 ): readonly [number, number] {
@@ -293,7 +298,11 @@ export async function fetchStationWeather(
       icao
     );
     memWeather.set(icao, clean);
-    await idbPut(IDB_STORES.WEATHER_CACHE, clean);
+    try {
+      await idbPut(IDB_STORES.WEATHER_CACHE, clean);
+    } catch {
+      // Keep fresh HTTP 200 weather snapshot in memory if IDB quota is exhausted
+    }
     emitAppEvent("weather_changed", {
       station: clean.station3,
       hasAlert: clean.alerts.length > 0

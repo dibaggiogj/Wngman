@@ -14,6 +14,7 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
+import { initStorageHealthStore } from "@entities/profile/storage-health";
 import {
   getHomeStationIcao,
   initProfileStore
@@ -129,6 +130,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
   try {
     await initProfileStore();
     await Promise.all([
+      initStorageHealthStore(),
       initKnownTailsStore(),
       initLotoConfigStore(),
       initHomeWorkspaceStore(),
