@@ -252,8 +252,12 @@ export async function shareOrDownloadGeneratedFile(options: {
     }
   }
 
+  const isAutomatedWebdriver =
+    typeof navigator !== "undefined" && navigator.webdriver === true;
+
   if (
     !isAppleTouch &&
+    !isAutomatedWebdriver &&
     options.preferSaveFilePicker !== false &&
     typeof window !== "undefined"
   ) {

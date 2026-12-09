@@ -8,8 +8,9 @@ import {
   onVoiceStateChange
 } from "@features/crew-comms/sfu-voice";
 import { onAppEvent } from "@shared/lib/events";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon } from "@shared/ui/icons";
-import { hasOpenModal } from "@shared/ui/toast-modal";
+import { hasOpenModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 let voiceDictationActive = false;
@@ -70,13 +71,18 @@ export function createRiskBasedBackupStrip(
     saving = true;
     saveBtn.disabled = true;
     const gestureStartedAtMs = Date.now();
-    void import("@features/backup-io/backup-io")
+    void loadLazyChunk("BACKUP_STRIP_EXPORT", () =>
+      import("@features/backup-io/backup-io")
+    )
       .then((m) =>
         m.exportUnifiedFullBackupZip({
           includeCertPhotos: false,
           gestureStartedAtMs
         })
       )
+      .catch(() => {
+        showToast("BACKUP EXPORT UNAVAILABLE", "error");
+      })
       .finally(() => {
         saving = false;
         saveBtn.disabled = false;
@@ -98,13 +104,27 @@ export function createRiskBasedBackupStrip(
   stripEl.append(lead, actions);
 
   const refresh = (): void => {
-    if (isSterileCockpitInhibited()) {
+    const env = getCachedStorageEnvironment();
+    const eligible = shouldShowRiskBasedBackupStrip(Date.now(), env);
+    if (!eligible) {
       stripEl.classList.add("hidden");
+      stripEl.classList.remove("is-sterile-inhibited");
+      stripEl.removeAttribute("aria-hidden");
       return;
     }
-    const env = getCachedStorageEnvironment();
-    const visible = shouldShowRiskBasedBackupStrip(Date.now(), env);
-    stripEl.classList.toggle("hidden", !visible);
+    if (isSterileCockpitInhibited()) {
+      // Never newly surface (`hidden -> visible`) during Sterile Cockpit inhibition.
+      // If already mounted in page flow, mute visually in-place so holding a
+      // dictation button or opening an overlay causes 0.0px Y-shift!
+      if (!stripEl.classList.contains("hidden")) {
+        stripEl.classList.add("is-sterile-inhibited");
+        stripEl.setAttribute("aria-hidden", "true");
+      }
+      return;
+    }
+    stripEl.classList.remove("is-sterile-inhibited");
+    stripEl.removeAttribute("aria-hidden");
+    stripEl.classList.remove("hidden");
   };
 
   onAppEvent("storage_health_changed", refresh);

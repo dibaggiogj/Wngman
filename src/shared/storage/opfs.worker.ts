@@ -30,9 +30,12 @@ type WorkerFileHandle = Omit<
 > &
   Partial<
     Pick<FileSystemFileHandle, "createSyncAccessHandle" | "createWritable">
-  >;
+  > & {
+    move?: (newEntryName: string) => Promise<void>;
+  };
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
+const pathQueues = new Map<string, Promise<void>>();
 
 function normalizeWngmanSegments(rawPath: string): string[] {
   const cleaned = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
@@ -49,6 +52,38 @@ function normalizeWngmanSegments(rawPath: string): string[] {
     return ["wngman", ...parts];
   }
   return parts;
+}
+
+function enqueuePathOperation<T>(
+  lockKey: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const previous = pathQueues.get(lockKey) ?? Promise.resolve();
+  const nextResult = previous.then(fn, fn);
+  const tail = nextResult.then(
+    () => undefined,
+    () => undefined
+  );
+  pathQueues.set(lockKey, tail);
+  void tail.finally(() => {
+    if (pathQueues.get(lockKey) === tail) {
+      pathQueues.delete(lockKey);
+    }
+  });
+  return nextResult;
+}
+
+async function awaitMatchingPrefixQueues(prefixKey: string): Promise<void> {
+  const childPrefix = `${prefixKey}/`;
+  const matching: Promise<void>[] = [];
+  for (const [key, queue] of pathQueues.entries()) {
+    if (key === prefixKey || key.startsWith(childPrefix)) {
+      matching.push(queue);
+    }
+  }
+  if (matching.length > 0) {
+    await Promise.allSettled(matching);
+  }
 }
 
 async function getRootDir(): Promise<FileSystemDirectoryHandle> {
@@ -75,16 +110,15 @@ async function resolveParentDirectory(
   return { dir: current, leafName };
 }
 
-async function writeBinaryFile(rawPath: string, buffer: ArrayBuffer): Promise<void> {
-  const segments = normalizeWngmanSegments(rawPath);
-  const { dir, leafName } = await resolveParentDirectory(segments, true);
-  const fileHandle = (await dir.getFileHandle(leafName, { create: true })) as WorkerFileHandle;
-
+async function writeHandleContents(
+  fileHandle: WorkerFileHandle,
+  bytes: Uint8Array
+): Promise<void> {
   if (typeof fileHandle.createSyncAccessHandle === "function") {
     const syncHandle = await fileHandle.createSyncAccessHandle();
     try {
       syncHandle.truncate(0);
-      syncHandle.write(new Uint8Array(buffer), { at: 0 });
+      syncHandle.write(bytes, { at: 0 });
       syncHandle.flush();
     } finally {
       syncHandle.close();
@@ -94,16 +128,53 @@ async function writeBinaryFile(rawPath: string, buffer: ArrayBuffer): Promise<vo
 
   if (typeof fileHandle.createWritable === "function") {
     const writable = await fileHandle.createWritable();
-    await writable.write(buffer);
-    await writable.close();
+    try {
+      await writable.write(bytes);
+      await writable.close();
+    } catch (err: unknown) {
+      await writable.abort().catch(() => {});
+      throw err;
+    }
     return;
   }
 
   throw new Error("OPFS_WRITE_HANDLE_UNSUPPORTED");
 }
 
-async function readBinaryFile(rawPath: string): Promise<ArrayBuffer | null> {
-  const segments = normalizeWngmanSegments(rawPath);
+async function writeBinaryFileAtomic(
+  segments: readonly string[],
+  buffer: ArrayBuffer,
+  opId: string
+): Promise<void> {
+  const { dir, leafName } = await resolveParentDirectory(segments, true);
+  const suffix = opId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-10) || "tmp";
+  const tempLeafName = `${leafName}.tmp_${suffix}`;
+  const bytes = new Uint8Array(buffer);
+
+  const tempHandle = (await dir.getFileHandle(tempLeafName, {
+    create: true
+  })) as WorkerFileHandle;
+
+  try {
+    await writeHandleContents(tempHandle, bytes);
+
+    if (typeof tempHandle.move === "function") {
+      await tempHandle.move(leafName);
+      return;
+    }
+
+    const destHandle = (await dir.getFileHandle(leafName, {
+      create: true
+    })) as WorkerFileHandle;
+    await writeHandleContents(destHandle, bytes);
+    await dir.removeEntry(tempLeafName).catch(() => {});
+  } catch (err: unknown) {
+    await dir.removeEntry(tempLeafName).catch(() => {});
+    throw err;
+  }
+}
+
+async function readBinaryFile(segments: readonly string[]): Promise<ArrayBuffer | null> {
   try {
     const { dir, leafName } = await resolveParentDirectory(segments, false);
     const fileHandle = await dir.getFileHandle(leafName, { create: false });
@@ -117,8 +188,10 @@ async function readBinaryFile(rawPath: string): Promise<ArrayBuffer | null> {
   }
 }
 
-async function deleteEntry(rawPath: string, recursive: boolean): Promise<void> {
-  const segments = normalizeWngmanSegments(rawPath);
+async function deleteEntry(
+  segments: readonly string[],
+  recursive: boolean
+): Promise<void> {
   try {
     const { dir, leafName } = await resolveParentDirectory(segments, false);
     await dir.removeEntry(leafName, { recursive });
@@ -128,6 +201,23 @@ async function deleteEntry(rawPath: string, recursive: boolean): Promise<void> {
     }
     throw err;
   }
+}
+
+function classifyOpfsWorkerErrorCode(err: unknown): string {
+  if (err instanceof DOMException && err.name === "QuotaExceededError") {
+    return "QUOTA_EXCEEDED";
+  }
+  if (
+    err &&
+    typeof err === "object" &&
+    (err as { readonly name?: unknown }).name === "QuotaExceededError"
+  ) {
+    return "QUOTA_EXCEEDED";
+  }
+  if (err instanceof Error && /^[A-Z0-9_]+$/.test(err.message)) {
+    return err.message;
+  }
+  return "OPFS_WORKER_ERROR";
 }
 
 async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
@@ -140,13 +230,19 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
         return;
       }
       case "write": {
-        await writeBinaryFile(msg.path, msg.buffer);
+        const segments = normalizeWngmanSegments(msg.path);
+        const key = segments.join("/");
+        await enqueuePathOperation(key, () =>
+          writeBinaryFileAtomic(segments, msg.buffer, msg.id)
+        );
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
         workerScope.postMessage(res);
         return;
       }
       case "read": {
-        const buf = await readBinaryFile(msg.path);
+        const segments = normalizeWngmanSegments(msg.path);
+        const key = segments.join("/");
+        const buf = await enqueuePathOperation(key, () => readBinaryFile(segments));
         if (!buf) {
           const res: OpfsWorkerResponse = { id: msg.id, ok: true, exists: false };
           workerScope.postMessage(res);
@@ -162,23 +258,25 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
         return;
       }
       case "delete": {
-        await deleteEntry(msg.path, false);
+        const segments = normalizeWngmanSegments(msg.path);
+        const key = segments.join("/");
+        await enqueuePathOperation(key, () => deleteEntry(segments, false));
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
         workerScope.postMessage(res);
         return;
       }
       case "deletePrefix": {
-        await deleteEntry(msg.prefix, true);
+        const segments = normalizeWngmanSegments(msg.prefix);
+        const key = segments.join("/");
+        await awaitMatchingPrefixQueues(key);
+        await enqueuePathOperation(key, () => deleteEntry(segments, true));
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
         workerScope.postMessage(res);
         return;
       }
     }
   } catch (err: unknown) {
-    const code =
-      err instanceof Error && /^[A-Z0-9_]+$/.test(err.message)
-        ? err.message
-        : "OPFS_WORKER_ERROR";
+    const code = classifyOpfsWorkerErrorCode(err);
     const res: OpfsWorkerResponse = {
       id: msg.id,
       ok: false,

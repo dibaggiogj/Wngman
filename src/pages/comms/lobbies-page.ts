@@ -26,16 +26,13 @@ import {
 import { getVoiceSnapshot } from "@features/crew-comms/sfu-voice";
 import { openIpadNoiseFilterModal } from "@features/device-guides/device-guides";
 import {
-  openCrewInviteQrModal,
-  openQrScannerModal
-} from "@features/qr-sync/qr-modals";
-import {
   buildCrewGraceBanner,
   openCrewAccessSwitchModal
 } from "@pages/comms/crew-access-modal";
 import { LIMITS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
@@ -163,9 +160,17 @@ export function mountLobbiesPage(container: HTMLElement): void {
       showToast("SCAN NEW QR TO SHARE", "error");
       return;
     }
-    openCrewInviteQrModal(prof.crewToken, prof.station, {
-      groupId: prof.crewGroupId
-    });
+    void loadLazyChunk("QR_MODALS_INVITE", () =>
+      import("@features/qr-sync/qr-modals")
+    )
+      .then(({ openCrewInviteQrModal }) => {
+        openCrewInviteQrModal(prof.crewToken, prof.station, {
+          groupId: prof.crewGroupId
+        });
+      })
+      .catch(() => {
+        showToast("QR MODULE UNAVAILABLE", "error");
+      });
   });
 
   const switchQrBtn = document.createElement("button");
@@ -269,14 +274,22 @@ export function mountLobbiesPage(container: HTMLElement): void {
           showToast("CONNECT TO INTERNET TO UNLOCK CREW COMMS", "error");
           return;
         }
-        openQrScannerModal({
-          title: "SCAN CREW ACCESS QR",
-          expectedKind: "crew_unlock",
-          onDecoded: () => {
-            void pollStationRoomStatuses(true);
-            renderDirectory();
-          }
-        });
+        void loadLazyChunk("QR_MODALS_SCAN", () =>
+          import("@features/qr-sync/qr-modals")
+        )
+          .then(({ openQrScannerModal }) => {
+            openQrScannerModal({
+              title: "SCAN CREW ACCESS QR",
+              expectedKind: "crew_unlock",
+              onDecoded: () => {
+                void pollStationRoomStatuses(true);
+                renderDirectory();
+              }
+            });
+          })
+          .catch(() => {
+            showToast("QR SCANNER UNAVAILABLE", "error");
+          });
       });
 
       banner.append(copy, scanBtn);

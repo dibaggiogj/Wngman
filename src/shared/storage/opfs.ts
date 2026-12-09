@@ -1,7 +1,12 @@
 import { IDB_STORES } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { makeId } from "@shared/lib/format";
-import { idbDelete, idbGet, idbGetAll, idbPut } from "@shared/storage/idb";
+import {
+  idbDelete,
+  idbDeletePrefixByKeyRange,
+  idbGet,
+  idbPut
+} from "@shared/storage/idb";
 import type {
   OpfsWorkerRequest,
   OpfsWorkerResponse
@@ -28,6 +33,18 @@ let initPromise: Promise<BackendMode> | null = null;
 let opfsWorker: Worker | null = null;
 const pendingOps = new Map<string, PendingOp>();
 
+export function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const obj = err as { readonly name?: unknown; readonly code?: unknown; readonly message?: unknown };
+  if (obj.name === "QuotaExceededError" || obj.code === "QUOTA_EXCEEDED") {
+    return true;
+  }
+  return (
+    typeof obj.message === "string" &&
+    /quotaexceeded|quota_exceeded|storage quota/i.test(obj.message)
+  );
+}
+
 export function canonicalizeOpfsPath(rawPath: string): string {
   const cleaned = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   if (!cleaned) {
@@ -43,7 +60,7 @@ export function canonicalizeOpfsPath(rawPath: string): string {
   return withRoot.join("/");
 }
 
-async function toClonedArrayBuffer(
+async function toOwnedArrayBuffer(
   data: ArrayBuffer | Uint8Array | Blob
 ): Promise<ArrayBuffer> {
   if (data instanceof ArrayBuffer) {
@@ -61,8 +78,7 @@ async function toClonedArrayBuffer(
     return copy.buffer;
   }
   if (typeof data.arrayBuffer === "function") {
-    const blobBuf = await data.arrayBuffer();
-    return blobBuf.slice(0);
+    return await data.arrayBuffer();
   }
   return await new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
@@ -124,6 +140,45 @@ function sendWorkerRequest(
   });
 }
 
+async function trySpawnAndPingOpfsWorker(): Promise<boolean> {
+  try {
+    const worker = new Worker(
+      new URL("./opfs.worker.ts", import.meta.url),
+      { type: "module" }
+    );
+
+    worker.onmessage = (event: MessageEvent<OpfsWorkerResponse>): void => {
+      const msg = event.data;
+      if (!msg || typeof msg.id !== "string") return;
+      const pending = pendingOps.get(msg.id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingOps.delete(msg.id);
+      pending.resolve(msg);
+    };
+
+    worker.onerror = (): void => {
+      recordDiagnosticError("OPFS", "WORKER_RUNTIME_ERR");
+      teardownWorker();
+      backendMode = "idb_fallback";
+    };
+
+    opfsWorker = worker;
+    const pingRes = await sendWorkerRequest(
+      { id: makeId("opfs"), op: "ping" },
+      [],
+      2_500
+    );
+    if (pingRes.ok) {
+      return true;
+    }
+  } catch {
+    // Caller retries once before latching fallback
+  }
+  teardownWorker();
+  return false;
+}
+
 async function ensureBackendMode(): Promise<BackendMode> {
   if (backendMode !== "uninitialized") return backendMode;
   if (initPromise) return initPromise;
@@ -139,44 +194,15 @@ async function ensureBackendMode(): Promise<BackendMode> {
       return backendMode;
     }
 
-    try {
-      const worker = new Worker(
-        new URL("./opfs.worker.ts", import.meta.url),
-        { type: "module" }
-      );
-
-      worker.onmessage = (event: MessageEvent<OpfsWorkerResponse>): void => {
-        const msg = event.data;
-        if (!msg || typeof msg.id !== "string") return;
-        const pending = pendingOps.get(msg.id);
-        if (!pending) return;
-        clearTimeout(pending.timer);
-        pendingOps.delete(msg.id);
-        pending.resolve(msg);
-      };
-
-      worker.onerror = (): void => {
-        recordDiagnosticError("OPFS", "WORKER_RUNTIME_ERR");
-        teardownWorker();
-        backendMode = "idb_fallback";
-      };
-
-      opfsWorker = worker;
-      const pingRes = await sendWorkerRequest(
-        { id: makeId("opfs"), op: "ping" },
-        [],
-        2_500
-      );
-
-      if (pingRes.ok) {
+    // Retry cold-boot OPFS worker ping once before latching idb_fallback
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (await trySpawnAndPingOpfsWorker()) {
         backendMode = "opfs";
         return backendMode;
       }
-    } catch {
-      recordDiagnosticError("OPFS", "INIT_FALLBACK_IDB");
     }
 
-    teardownWorker();
+    recordDiagnosticError("OPFS", "INIT_FALLBACK_IDB");
     backendMode = "idb_fallback";
     return backendMode;
   })();
@@ -198,26 +224,39 @@ export async function writeLocalBinary(
   data: ArrayBuffer | Uint8Array | Blob
 ): Promise<void> {
   const path = canonicalizeOpfsPath(rawPath);
-  const buffer = await toClonedArrayBuffer(data);
   const mode = await ensureBackendMode();
 
   if (mode === "opfs") {
+    const transferBuf = await toOwnedArrayBuffer(data);
     try {
-      const workerBuf = buffer.slice(0);
       const res = await sendWorkerRequest(
-        { id: makeId("opfs"), op: "write", path, buffer: workerBuf },
-        [workerBuf]
+        { id: makeId("opfs"), op: "write", path, buffer: transferBuf },
+        [transferBuf]
       );
-      if (res.ok) return;
+      if (res.ok) {
+        // Clear any stale IDB fallback counterpart so reads never return old bytes
+        await idbDelete(IDB_STORES.OPFS_FALLBACK, path).catch(() => {});
+        return;
+      }
       recordDiagnosticError("OPFS", res.code);
-    } catch {
+      if (res.code === "QUOTA_EXCEEDED") {
+        throw new DOMException(
+          "Device storage quota exceeded",
+          "QuotaExceededError"
+        );
+      }
+    } catch (err: unknown) {
+      if (isQuotaExceededError(err)) {
+        throw err;
+      }
       recordDiagnosticError("OPFS", "WRITE_FALLBACK_IDB");
     }
   }
 
+  const fallbackBuf = await toOwnedArrayBuffer(data);
   const record: FallbackBlobRecord = {
     path,
-    bytes: new Uint8Array(buffer),
+    bytes: new Uint8Array(fallbackBuf),
     updatedAt: Date.now()
   };
   await idbPut(IDB_STORES.OPFS_FALLBACK, record);
@@ -263,7 +302,13 @@ export async function deleteLocalBinary(rawPath: string): Promise<void> {
 
   if (mode === "opfs") {
     try {
-      await sendWorkerRequest({ id: makeId("opfs"), op: "delete", path });
+      const first = await sendWorkerRequest({ id: makeId("opfs"), op: "delete", path });
+      if (!first.ok) {
+        const retry = await sendWorkerRequest({ id: makeId("opfs"), op: "delete", path });
+        if (!retry.ok) {
+          recordDiagnosticError("OPFS", retry.code);
+        }
+      }
     } catch {
       recordDiagnosticError("OPFS", "DELETE_ERR");
     }
@@ -278,19 +323,27 @@ export async function deleteLocalPrefix(rawPrefix: string): Promise<void> {
 
   if (mode === "opfs") {
     try {
-      await sendWorkerRequest({ id: makeId("opfs"), op: "deletePrefix", prefix });
+      const first = await sendWorkerRequest({
+        id: makeId("opfs"),
+        op: "deletePrefix",
+        prefix
+      });
+      if (!first.ok) {
+        const retry = await sendWorkerRequest({
+          id: makeId("opfs"),
+          op: "deletePrefix",
+          prefix
+        });
+        if (!retry.ok) {
+          recordDiagnosticError("OPFS", retry.code);
+        }
+      }
     } catch {
       recordDiagnosticError("OPFS", "DELETE_PREFIX_ERR");
     }
   }
 
-  const allFallback = await idbGetAll<FallbackBlobRecord>(IDB_STORES.OPFS_FALLBACK);
-  const childPrefix = `${prefix}/`;
-  await Promise.all(
-    allFallback
-      .filter((rec) => rec.path === prefix || rec.path.startsWith(childPrefix))
-      .map((rec) => idbDelete(IDB_STORES.OPFS_FALLBACK, rec.path))
-  );
+  await idbDeletePrefixByKeyRange(IDB_STORES.OPFS_FALLBACK, prefix);
 }
 
 export function resetOpfsClientForTests(): void {

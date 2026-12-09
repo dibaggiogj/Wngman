@@ -1,3 +1,4 @@
+import "leaflet/dist/leaflet.css";
 import * as L from "leaflet";
 import { getDefaultStationCoords } from "@entities/weather/store";
 import { toIcaoStation } from "@shared/lib/format";

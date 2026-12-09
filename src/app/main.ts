@@ -1,4 +1,3 @@
-import "leaflet/dist/leaflet.css";
 import "@shared/styles/tokens.css";
 import "@shared/styles/shell.css";
 import "@shared/styles/workspace.css";
@@ -8,7 +7,7 @@ import "@shared/styles/profile-admin.css";
 import "@shared/styles/smart-workflows.css";
 import "@shared/styles/toolkit.css";
 
-import { initRouterAndShell } from "@app/router-shell";
+import { getActivePageId, initRouterAndShell } from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";
 import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
@@ -20,7 +19,8 @@ import {
 } from "@entities/profile/storage-health";
 import {
   getHomeStationIcao,
-  initProfileStore
+  initProfileStore,
+  isProfileUnlocked
 } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
@@ -34,19 +34,22 @@ import {
   mountQuickRefPage,
   mountTasksPage
 } from "@pages/aircraft/tasks-quickref-pages";
-import { mountCommsPage } from "@pages/comms/comms-page";
 import { mountLobbiesPage } from "@pages/comms/lobbies-page";
 import { mountHomePage } from "@pages/home/home-page";
-import { mountLibraryPage } from "@pages/library/library-page";
 import { mountProfilePage } from "@pages/profile/profile-page";
-import { mountWeatherPage } from "@pages/weather/weather-page";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
-import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
+import {
+  bindVitePreloadErrorHandler,
+  loadLazyChunk,
+  registerSwRegistrationForLazyChunks
+} from "@shared/lib/lazy-chunk";
 import {
   initMultiTabSyncChannel,
   registerTabSyncRehydrator
 } from "@shared/lib/tab-sync";
 import { initResponsivePlaceholders } from "@shared/ui/responsive-placeholder";
+import { openCustomModal } from "@shared/ui/toast-modal";
 
 function mountIfPresent(
   elementId: string,
@@ -56,6 +59,60 @@ function mountIfPresent(
   if (el) {
     mountFn(el);
   }
+}
+
+async function safeInitStore(
+  code: string,
+  fn: () => Promise<unknown>
+): Promise<void> {
+  try {
+    await fn();
+  } catch {
+    recordDiagnosticError("BOOT", code);
+  }
+}
+
+let versionChangePromptOpen = false;
+function bindGlobalDatabaseAndRejectionHooks(): void {
+  if (typeof window !== "undefined") {
+    window.addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
+      const reason = ev.reason;
+      const errCode =
+        reason instanceof Error && reason.name
+          ? reason.name.replace(/[^A-Za-z0-9_]/g, "_").toUpperCase().slice(0, 24)
+          : "UNHANDLED_REJECTION";
+      recordDiagnosticError("PROMISE", errCode || "UNHANDLED_REJECTION");
+    });
+  }
+
+  onAppEvent("idb_version_change", () => {
+    if (versionChangePromptOpen || typeof document === "undefined") return;
+    versionChangePromptOpen = true;
+    openCustomModal({
+      id: "modal_idb_version_reload",
+      title: "DATABASE UPDATED — RELOAD TO CONTINUE",
+      size: "sm",
+      closeOnBackdrop: false,
+      render: (bodyEl) => {
+        const msg = document.createElement("div");
+        msg.className = "confirm-modal-msg";
+        msg.textContent =
+          "ANOTHER DOWNLOCK HUD TAB UPDATED ON-DEVICE DATABASE SCHEMA. RELOAD THIS WINDOW TO KEEP OPEN AIRCRAFT AND LOTO DATA IN SYNC.";
+
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        const reloadBtn = document.createElement("button");
+        reloadBtn.type = "button";
+        reloadBtn.className = "btn-primary btn-full";
+        reloadBtn.textContent = "RELOAD APP";
+        reloadBtn.addEventListener("click", () => {
+          window.location.reload();
+        });
+        actions.appendChild(reloadBtn);
+        bodyEl.append(msg, actions);
+      }
+    });
+  });
 }
 
 function registerPoliteServiceWorker(): void {
@@ -76,9 +133,10 @@ function registerPoliteServiceWorker(): void {
   let waitingWorker: ServiceWorker | null = null;
   let refreshRequested = false;
   let reloadingForUpdate = false;
+  let lastSwUpdateCheckAt = 0;
 
-  const revealUpdateBanner = (worker: ServiceWorker): void => {
-    waitingWorker = worker;
+  const revealUpdateBanner = (worker: ServiceWorker | null): void => {
+    if (worker) waitingWorker = worker;
     bannerEl?.classList.remove("hidden");
     emitAppEvent("sw_update_ready", { buildHash: "next" });
   };
@@ -88,13 +146,20 @@ function registerPoliteServiceWorker(): void {
     if (waitingWorker) {
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
     } else {
+      reloadingForUpdate = true;
       window.location.reload();
     }
   });
 
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (reloadingForUpdate) return;
-    if (!hadInitialController && !refreshRequested) return;
+    if (!refreshRequested) {
+      // Background / Split-View tabs must NEVER force-reload an active maintenance screen
+      if (hadInitialController) {
+        revealUpdateBanner(null);
+      }
+      return;
+    }
     reloadingForUpdate = true;
     window.location.reload();
   });
@@ -105,6 +170,27 @@ function registerPoliteServiceWorker(): void {
         const reg = await navigator.serviceWorker.register("/sw.js", {
           scope: "/"
         });
+        registerSwRegistrationForLazyChunks(reg);
+
+        const triggerThrottledUpdateCheck = (): void => {
+          const now = Date.now();
+          if (now - lastSwUpdateCheckAt < 60_000) return;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            return;
+          }
+          lastSwUpdateCheckAt = now;
+          void reg.update().catch(() => {
+            // Ignore offline SW update poll failure
+          });
+        };
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            triggerThrottledUpdateCheck();
+          }
+        });
+        window.addEventListener("online", triggerThrottledUpdateCheck);
+
         if (reg.waiting && navigator.serviceWorker.controller) {
           revealUpdateBanner(reg.waiting);
         }
@@ -134,22 +220,23 @@ function registerPoliteServiceWorker(): void {
 }
 
 export async function bootstrapWngmanApp(): Promise<void> {
-  try {
-    await initProfileStore();
-    await Promise.all([
-      initStorageHealthStore(),
-      initKnownTailsStore(),
-      initLotoConfigStore(),
-      initHomeWorkspaceStore(),
-      initTasksStore(),
-      initToolLayoutStore(),
-      initDocsStore()
-    ]);
-    await initAircraftStore();
-    await initWeatherStore(getHomeStationIcao());
-  } catch {
-    recordDiagnosticError("BOOT", "STORE_INIT_PARTIAL");
-  }
+  bindVitePreloadErrorHandler();
+  bindGlobalDatabaseAndRejectionHooks();
+
+  await safeInitStore("PROFILE_INIT_ERR", () => initProfileStore());
+  await Promise.all([
+    safeInitStore("STORAGE_HEALTH_INIT_ERR", () => initStorageHealthStore()),
+    safeInitStore("KNOWN_TAILS_INIT_ERR", () => initKnownTailsStore()),
+    safeInitStore("LOTO_CFG_INIT_ERR", () => initLotoConfigStore()),
+    safeInitStore("HOME_WS_INIT_ERR", () => initHomeWorkspaceStore()),
+    safeInitStore("TASKS_INIT_ERR", () => initTasksStore()),
+    safeInitStore("TOOLKIT_INIT_ERR", () => initToolLayoutStore()),
+    safeInitStore("DOCS_INIT_ERR", () => initDocsStore())
+  ]);
+  await safeInitStore("AIRCRAFT_INIT_ERR", () => initAircraftStore());
+  await safeInitStore("WEATHER_INIT_ERR", () =>
+    initWeatherStore(getHomeStationIcao())
+  );
 
   initDeviceGuidesFeature();
   initResponsivePlaceholders();
@@ -160,49 +247,109 @@ export async function bootstrapWngmanApp(): Promise<void> {
   mountIfPresent("page-loto", mountLotoPage);
   mountIfPresent("page-routines", mountTasksPage);
   mountIfPresent("page-quickref", mountQuickRefPage);
-  mountIfPresent("page-weather", mountWeatherPage);
   mountIfPresent("page-lobbies", mountLobbiesPage);
-  mountIfPresent("page-comms", mountCommsPage);
-  mountIfPresent("page-library", mountLibraryPage);
   mountIfPresent("page-profile", mountProfilePage);
 
-  let feedbackMountPromise: Promise<void> | null = null;
-  let adminMountPromise: Promise<void> | null = null;
-
-  const ensureFeedbackMounted = (): Promise<void> => {
-    if (!feedbackMountPromise) {
-      feedbackMountPromise = import("@pages/feedback/feedback-page")
-        .then(({ mountFeedbackPage }) => {
-          mountIfPresent("page-feedback", mountFeedbackPage);
-        })
-        .catch(() => {
-          feedbackMountPromise = null;
-          recordDiagnosticError("LAZY", "FEEDBACK_CHUNK_ERR");
-        });
-    }
-    return feedbackMountPromise;
+  let cachedMountWeatherPage: ((el: HTMLElement) => void) | null = null;
+  let weatherPrewarmPromise: Promise<{
+    readonly mountWeatherPage: (el: HTMLElement) => void;
+  }> | null = null;
+  const prewarmWeatherModuleAfterUnlock = (): void => {
+    if (weatherPrewarmPromise || !isProfileUnlocked()) return;
+    weatherPrewarmPromise = loadLazyChunk("WEATHER_CHUNK_ERR", () =>
+      import("@pages/weather/weather-page")
+    )
+      .then((mod) => {
+        cachedMountWeatherPage = mod.mountWeatherPage;
+        return mod;
+      })
+      .catch((err: unknown) => {
+        weatherPrewarmPromise = null;
+        throw err;
+      });
   };
 
-  const ensureAdminMounted = (): Promise<void> => {
-    if (!adminMountPromise) {
-      adminMountPromise = import("@pages/admin/admin-page")
-        .then(({ mountAdminPage }) => {
+  const lazyPageMounts = new Map<PageId, Promise<void>>();
+  const ensureLazyPageMounted = (page: PageId): void => {
+    if (lazyPageMounts.has(page)) return;
+    let loader: (() => Promise<void>) | null = null;
+    if (page === "weather") {
+      if (cachedMountWeatherPage) {
+        mountIfPresent("page-weather", cachedMountWeatherPage);
+        lazyPageMounts.set(page, Promise.resolve());
+        return;
+      }
+      loader = () => {
+        const p =
+          weatherPrewarmPromise ??
+          loadLazyChunk("WEATHER_CHUNK_ERR", () =>
+            import("@pages/weather/weather-page")
+          );
+        return p.then(({ mountWeatherPage }) => {
+          cachedMountWeatherPage = mountWeatherPage;
+          mountIfPresent("page-weather", mountWeatherPage);
+        });
+      };
+    } else if (page === "library") {
+      loader = () =>
+        loadLazyChunk("LIBRARY_CHUNK_ERR", () =>
+          import("@pages/library/library-page")
+        ).then(({ mountLibraryPage }) => {
+          mountIfPresent("page-library", mountLibraryPage);
+        });
+    } else if (page === "comms") {
+      loader = () =>
+        loadLazyChunk("COMMS_CHUNK_ERR", () =>
+          import("@pages/comms/comms-page")
+        ).then(({ mountCommsPage }) => {
+          mountIfPresent("page-comms", mountCommsPage);
+        });
+    } else if (page === "feedback") {
+      loader = () =>
+        loadLazyChunk("FEEDBACK_CHUNK_ERR", () =>
+          import("@pages/feedback/feedback-page")
+        ).then(({ mountFeedbackPage }) => {
+          mountIfPresent("page-feedback", mountFeedbackPage);
+        });
+    } else if (page === "admin") {
+      loader = () =>
+        loadLazyChunk("ADMIN_CHUNK_ERR", () =>
+          import("@pages/admin/admin-page")
+        ).then(({ mountAdminPage }) => {
           mountIfPresent("page-admin", mountAdminPage);
-        })
-        .catch(() => {
-          adminMountPromise = null;
-          recordDiagnosticError("LAZY", "ADMIN_CHUNK_ERR");
         });
     }
-    return adminMountPromise;
+    if (!loader) return;
+    const p = loader().catch(() => {
+      lazyPageMounts.delete(page);
+    });
+    lazyPageMounts.set(page, p);
   };
 
   onAppEvent("navigate", ({ page }) => {
-    if (page === "feedback") void ensureFeedbackMounted();
-    else if (page === "admin") void ensureAdminMounted();
+    ensureLazyPageMounted(page);
   });
 
+  // Pre-warm lazy rail pages on finger/cursor contact (`pointerdown` / `pointerenter` / `focus`)
+  // so cold boot stays < 120 KB gz while first tap mounts with zero async flicker.
+  document
+    .querySelectorAll<HTMLButtonElement>(".left-rail .rail-btn[data-nav]")
+    .forEach((btn) => {
+      const prewarm = (): void => {
+        const target = btn.dataset.nav as PageId | undefined;
+        if (target) ensureLazyPageMounted(target);
+      };
+      btn.addEventListener("pointerenter", prewarm, { passive: true });
+      btn.addEventListener("pointerdown", prewarm, { passive: true });
+      btn.addEventListener("focus", prewarm, { passive: true });
+    });
+
   initRouterAndShell();
+  ensureLazyPageMounted(getActivePageId());
+  prewarmWeatherModuleAfterUnlock();
+  onAppEvent("profile_changed", () => {
+    prewarmWeatherModuleAfterUnlock();
+  });
   initCrewCommsFeature();
 
   registerTabSyncRehydrator("profile", () =>

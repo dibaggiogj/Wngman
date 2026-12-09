@@ -344,33 +344,41 @@ export async function updateAircraftFields(
   if (ac) await persistTab(applyFieldPatchToTab(ac, patch, Date.now()), "fields_updated", true);
 }
 
+let timerMutationChain: Promise<void> = Promise.resolve();
+function runSerializedTimerOp<T>(fn: () => Promise<T>): Promise<T> {
+  const next = timerMutationChain.then(fn, fn);
+  timerMutationChain = next.then(() => undefined, () => undefined);
+  return next;
+}
+
 export async function addAircraftTimer(
   aircraftId: string,
   input: { readonly hhRaw: string; readonly mmRaw: string; readonly descRaw: string }
 ): Promise<{ readonly ok: true; readonly timer: AircraftTimer } | { readonly ok: false; readonly error: string }> {
-  const ac = getAircraftById(aircraftId);
-  if (!ac) return { ok: false, error: "AIRCRAFT NOT FOUND" };
-  const parsed = validateAndParseTimerInput(input.hhRaw, input.mmRaw, input.descRaw, ac.timers);
-  if (!parsed.ok) return parsed;
-
-  const now = Date.now();
-  const timer = buildAddedTimerRecord(parsed.label, parsed.durationSec, getActorStamp(), now);
-  const nextTimers = sortAircraftTimers([...ac.timers, timer]);
-  await persistTab({ ...ac, timers: nextTimers, lastActionAt: now, updatedAt: now }, "timer_added", true);
-  return { ok: true, timer };
+  return runSerializedTimerOp(async () => {
+    const ac = getAircraftById(aircraftId);
+    if (!ac) return { ok: false, error: "AIRCRAFT NOT FOUND" };
+    const parsed = validateAndParseTimerInput(input.hhRaw, input.mmRaw, input.descRaw, ac.timers);
+    if (!parsed.ok) return parsed;
+    const now = Date.now();
+    const timer = buildAddedTimerRecord(parsed.label, parsed.durationSec, getActorStamp(), now);
+    await persistTab({ ...ac, timers: sortAircraftTimers([...ac.timers, timer]), lastActionAt: now, updatedAt: now }, "timer_added", true);
+    return { ok: true, timer };
+  });
 }
 
 export async function stageAircraftTimerDelete(
   aircraftId: string,
   timerId: string
 ): Promise<{ readonly timer: AircraftTimer; readonly tail: string; readonly turnId: string } | null> {
-  const ac = getAircraftById(aircraftId);
-  const target = ac?.timers.find((t) => t.id === timerId);
-  if (!ac || !target) return null;
-  stageSuppressedTimerId(ac.tail, timerId);
-  const nextTimers = ac.timers.filter((t) => t.id !== timerId);
-  await persistTab({ ...ac, timers: nextTimers }, "timer_delete_staged", false);
-  return { timer: target, tail: ac.tail, turnId: ac.turnId ?? "" };
+  return runSerializedTimerOp(async () => {
+    const ac = getAircraftById(aircraftId);
+    const target = ac?.timers.find((t) => t.id === timerId);
+    if (!ac || !target) return null;
+    stageSuppressedTimerId(ac.tail, timerId);
+    await persistTab({ ...ac, timers: ac.timers.filter((t) => t.id !== timerId) }, "timer_delete_staged", false);
+    return { timer: target, tail: ac.tail, turnId: ac.turnId ?? "" };
+  });
 }
 
 export async function restoreStagedAircraftTimer(
@@ -379,15 +387,15 @@ export async function restoreStagedAircraftTimer(
   tailRaw: string,
   timer: AircraftTimer
 ): Promise<boolean> {
-  unstageSuppressedTimerId(tailRaw, timer.id);
-  const ac = getAircraftById(aircraftId);
-  if (!ac) return false;
-  if (expectedTurnId && ac.turnId && ac.turnId !== expectedTurnId) return false;
-  if (ac.timers.some((t) => t.id === timer.id)) return true;
-  if (ac.timers.length >= LIMITS.MAX_AIRCRAFT_TIMERS) return false;
-  const nextTimers = sortAircraftTimers([...ac.timers, timer]);
-  await persistTab({ ...ac, timers: nextTimers }, "timer_delete_undone", false);
-  return true;
+  return runSerializedTimerOp(async () => {
+    unstageSuppressedTimerId(tailRaw, timer.id);
+    const ac = getAircraftById(aircraftId);
+    if (!ac || (expectedTurnId && ac.turnId && ac.turnId !== expectedTurnId)) return false;
+    if (ac.timers.some((t) => t.id === timer.id)) return true;
+    if (ac.timers.length >= LIMITS.MAX_AIRCRAFT_TIMERS) return false;
+    await persistTab({ ...ac, timers: sortAircraftTimers([...ac.timers, timer]) }, "timer_delete_undone", false);
+    return true;
+  });
 }
 
 export async function commitStagedAircraftTimerDelete(
@@ -396,13 +404,13 @@ export async function commitStagedAircraftTimerDelete(
   tailRaw: string,
   timerId: string
 ): Promise<void> {
-  unstageSuppressedTimerId(tailRaw, timerId);
-  const ac = getAircraftById(aircraftId);
-  if (!ac) return;
-  if (expectedTurnId && ac.turnId && ac.turnId !== expectedTurnId) return;
-  const now = Date.now();
-  const nextTimers = ac.timers.filter((t) => t.id !== timerId);
-  await persistTab({ ...ac, timers: nextTimers, lastActionAt: now, updatedAt: now }, "timer_deleted", true);
+  return runSerializedTimerOp(async () => {
+    unstageSuppressedTimerId(tailRaw, timerId);
+    const ac = getAircraftById(aircraftId);
+    if (!ac || (expectedTurnId && ac.turnId && ac.turnId !== expectedTurnId)) return;
+    const now = Date.now();
+    await persistTab({ ...ac, timers: ac.timers.filter((t) => t.id !== timerId), lastActionAt: now, updatedAt: now }, "timer_deleted", true);
+  });
 }
 
 export async function addAircraftLotoItem(
@@ -460,18 +468,7 @@ export async function tapAircraftCowlDoorCard(
   const now = Date.now();
   const res = applyCowlDoorCardTap(ac, cardId, getActorStamp(), now);
   if (!res.changed) return res.lockedMessage ? { lockedMessage: res.lockedMessage } : {};
-  await persistTab(
-    {
-      ...ac,
-      cowlDoorStates: res.nextStates,
-      cowlDoorMeta: res.nextMeta,
-      openedHistory: res.nextOpenedHistory,
-      lastActionAt: now,
-      updatedAt: now
-    },
-    "cowl_tapped",
-    true
-  );
+  await persistTab({ ...ac, cowlDoorStates: res.nextStates, cowlDoorMeta: res.nextMeta, openedHistory: res.nextOpenedHistory, lastActionAt: now, updatedAt: now }, "cowl_tapped", true);
   return {};
 }
 
@@ -480,18 +477,7 @@ export async function resetAircraftCowlDoorCard(aircraftId: string, cardId: stri
   if (!ac) return;
   const now = Date.now();
   const { nextStates, nextMeta, nextOpenedHistory } = applyCowlDoorCardReset(ac, cardId);
-  await persistTab(
-    {
-      ...ac,
-      cowlDoorStates: nextStates,
-      cowlDoorMeta: nextMeta,
-      openedHistory: nextOpenedHistory,
-      lastActionAt: now,
-      updatedAt: now
-    },
-    "cowl_reset",
-    true
-  );
+  await persistTab({ ...ac, cowlDoorStates: nextStates, cowlDoorMeta: nextMeta, openedHistory: nextOpenedHistory, lastActionAt: now, updatedAt: now }, "cowl_reset", true);
 }
 
 export async function verifyAllAircraftCowlsDoors(aircraftId: string): Promise<void> {
@@ -547,7 +533,12 @@ export async function addAircraftPhoto(
   const ac = getAircraftById(aircraftId);
   if (!ac) return null;
   const meta = await saveAircraftPhotoBinary(ac.id, blob, width, height, mimeType);
-  await persistTab({ ...ac, photos: [...ac.photos, meta], updatedAt: Date.now() }, "ac_photo_added", false);
+  try {
+    await persistTab({ ...ac, photos: [...ac.photos, meta], updatedAt: Date.now() }, "ac_photo_added", false);
+  } catch (err: unknown) {
+    await removeAircraftPhotoBinary(meta).catch(() => {});
+    throw err;
+  }
   return meta;
 }
 
@@ -568,11 +559,21 @@ export async function updateAircraftPhotoBlob(
   const existing = ac?.photos.find((p) => p.id === photoId);
   if (!ac || !existing) return null;
   const updated = await overwriteAircraftPhotoBinary(ac.id, existing, blob, width, height, mimeType);
-  await persistTab(
-    { ...ac, photos: ac.photos.map((p) => (p.id === photoId ? updated : p)), updatedAt: Date.now() },
-    "ac_photo_updated",
-    false
-  );
+  try {
+    await persistTab(
+      { ...ac, photos: ac.photos.map((p) => (p.id === photoId ? updated : p)), updatedAt: Date.now() },
+      "ac_photo_updated",
+      false
+    );
+  } catch (err: unknown) {
+    if (updated.opfsPath !== existing.opfsPath) {
+      await removeAircraftPhotoBinary(updated).catch(() => {});
+    }
+    throw err;
+  }
+  if (updated.opfsPath !== existing.opfsPath) {
+    await removeAircraftPhotoBinary(existing).catch(() => {});
+  }
   return updated;
 }
 

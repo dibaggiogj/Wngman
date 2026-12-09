@@ -13,10 +13,9 @@ import {
   getHomeStation3,
   getHomeStationIcao
 } from "@entities/profile/store";
-import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import type { LiveBoardPanelHandle } from "@pages/home/live-board-widget";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -195,7 +194,9 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   const ensureLiveBoardMounted = (): Promise<LiveBoardPanelHandle | null> => {
     if (liveBoardHandle) return Promise.resolve(liveBoardHandle);
     if (!liveBoardPromise) {
-      liveBoardPromise = import("@pages/home/live-board-widget")
+      liveBoardPromise = loadLazyChunk("LIVE_BOARD_CHUNK_ERR", () =>
+        import("@pages/home/live-board-widget")
+      )
         .then(({ createLiveBoardPanel }) => {
           liveBoardHandle = createLiveBoardPanel();
           livePane.innerHTML = "";
@@ -208,7 +209,6 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
         })
         .catch(() => {
           liveBoardPromise = null;
-          recordDiagnosticError("LAZY", "LIVE_BOARD_CHUNK_ERR");
           return null;
         });
     }
@@ -216,17 +216,25 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   };
 
   const launchShiftBoardCamera = (): void => {
-    openFullscreenCameraModal({
-      onCapture: async (captured) => {
-        await addShiftBoardPhoto(
-          captured.blob,
-          captured.width,
-          captured.height,
-          captured.mimeType
-        );
-        showToast("SHIFT BOARD PHOTO SAVED ON THIS DEVICE", "success");
-      }
-    });
+    void loadLazyChunk("CAMERA_MODAL_BOARD", () =>
+      import("@features/camera-media/camera-modal")
+    )
+      .then(({ openFullscreenCameraModal }) => {
+        openFullscreenCameraModal({
+          onCapture: async (captured) => {
+            await addShiftBoardPhoto(
+              captured.blob,
+              captured.width,
+              captured.height,
+              captured.mimeType
+            );
+            showToast("SHIFT BOARD PHOTO SAVED ON THIS DEVICE", "success");
+          }
+        });
+      })
+      .catch(() => {
+        showToast("CAMERA MODULE UNAVAILABLE", "error");
+      });
   };
 
   toggleBtn.addEventListener("click", () => {
@@ -339,7 +347,10 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
     if (isExpanded && activeTab === "live") {
       void ensureLiveBoardMounted().then((handle) => {
-        handle?.setActive(true);
+        const latest = getHomeWorkspace();
+        handle?.setActive(
+          latest.boardExpanded && latest.boardActiveTab === "live"
+        );
       });
     } else if (liveBoardHandle) {
       liveBoardHandle.setActive(false);

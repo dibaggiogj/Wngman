@@ -64,19 +64,33 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PRECACHE_NAME);
-      for (const url of PRECACHE_URLS) {
+      const BATCH_SIZE = 5;
+      const FETCH_TIMEOUT_MS = 10000;
+
+      async function fetchAndCacheSingleUrl(url) {
         const fetchTarget = url === "/index.html" ? "/" : url;
         const req = new Request(fetchTarget, { cache: "reload" });
-        const rawRes = await fetch(req);
-        if (!rawRes.ok) {
-          throw new Error("Precache HTTP " + rawRes.status + " for " + url);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        try {
+          const rawRes = await fetch(req, { signal: controller.signal });
+          if (!rawRes.ok) {
+            throw new Error("Precache HTTP " + rawRes.status + " for " + url);
+          }
+          const ct = rawRes.headers.get("content-type") || "";
+          if (isUnexpectedHtmlForAsset(url, ct)) {
+            throw new Error("Captive portal HTML blocked during precache: " + url);
+          }
+          const cleanRes = await sanitizeRedirectedResponse(rawRes);
+          await cache.put(url, cleanRes);
+        } finally {
+          clearTimeout(timer);
         }
-        const ct = rawRes.headers.get("content-type") || "";
-        if (isUnexpectedHtmlForAsset(url, ct)) {
-          throw new Error("Captive portal HTML blocked during precache: " + url);
-        }
-        const cleanRes = await sanitizeRedirectedResponse(rawRes);
-        await cache.put(url, cleanRes);
+      }
+
+      for (let i = 0; i < PRECACHE_URLS.length; i += BATCH_SIZE) {
+        const slice = PRECACHE_URLS.slice(i, i + BATCH_SIZE);
+        await Promise.all(slice.map((url) => fetchAndCacheSingleUrl(url)));
       }
       if (!self.registration.active) {
         await self.skipWaiting();

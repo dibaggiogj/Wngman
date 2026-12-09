@@ -529,10 +529,13 @@ export function normalizeFleetCode(rawInput: string): string {
   if (/B39M|MAX[\s-]*9|^737-9$/.test(s)) return "737-MAX 9";
   if (/B37M|MAX[\s-]*7|^737-7$/.test(s)) return "737-MAX 7";
   if (/B3XM|MAX[\s-]*10|^737-10$/.test(s)) return "737-MAX 10";
-  if (/B737|B73G|^737-7|^737-6/.test(s)) return "737-700";
-  if (/B738|^737-8[A-Z0-9]/.test(s)) return "737-800";
-  if (/B739|^737-9[A-Z0-9]/.test(s)) return "737-900";
-  if (/B732|B733|B734|B735|^737-[1-5]/.test(s)) return "737-CLASSIC";
+  if (/B738|(?:^|[^A-Z0-9])737-8[A-Z0-9]/.test(s)) return "737-800";
+  if (/B739|(?:^|[^A-Z0-9])737-9[A-Z0-9]/.test(s)) return "737-900";
+  if (/B732|B733|B734|B735|(?:^|[^A-Z0-9])737-[1-5]/.test(s)) return "737-CLASSIC";
+  if (/(?:^|[^A-Z0-9])B737(?:$|[^A-Z0-9])|B73G|^737-7|^737-6/.test(s)) return "737-700";
+  if (/(?:^|[^A-Z0-9])MD[\s-]*11(?:F|ER|C)?(?:$|[^A-Z0-9])/.test(s)) return "MD-11";
+  if (/(?:^|[^A-Z0-9])DC[\s-]*10(?:F)?(?:$|[^A-Z0-9])/.test(s)) return "DC-10";
+  if (/(?:^|[^A-Z0-9])MD[\s-]*(?:8\d|90)(?:F)?(?:$|[^A-Z0-9])/.test(s)) return "MD-80";
   if (/B712|^717-2/.test(s)) return "717-200";
   if (/B752|^757-2/.test(s)) return "757-200";
   if (/B753|^757-3/.test(s)) return "757-300";

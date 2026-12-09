@@ -1,3 +1,4 @@
+import { emitAppEvent } from "@shared/lib/events";
 import {
   appendAtomicCommaList,
   setNonDanglingText,
@@ -124,6 +125,29 @@ export function dismissToast(): void {
   }
 }
 
+let lastEmittedModalActive = false;
+function notifyModalStackTransition(): void {
+  const active = modalStack.length > 0;
+  if (active !== lastEmittedModalActive) {
+    lastEmittedModalActive = active;
+    emitAppEvent("sterile_cockpit_changed", { active });
+  }
+}
+
+function closeExistingModalsWithId(targetId: string): void {
+  const matches = modalStack.filter((m) => m.id === targetId);
+  for (const existing of matches) {
+    try {
+      existing.close();
+    } finally {
+      const idx = modalStack.indexOf(existing);
+      if (idx !== -1) {
+        modalStack.splice(idx, 1);
+      }
+    }
+  }
+}
+
 export function hasOpenModal(): boolean {
   return modalStack.length > 0;
 }
@@ -131,16 +155,32 @@ export function hasOpenModal(): boolean {
 export function closeTopModal(): boolean {
   const top = modalStack[modalStack.length - 1];
   if (!top) return false;
-  top.close();
+  try {
+    top.close();
+  } finally {
+    const idx = modalStack.indexOf(top);
+    if (idx !== -1) {
+      modalStack.splice(idx, 1);
+    }
+    notifyModalStackTransition();
+  }
   return true;
 }
 
 export function closeAllModals(): void {
-  while (modalStack.length > 0) {
-    const top = modalStack[modalStack.length - 1];
-    if (!top) break;
-    top.close();
+  const snapshot = [...modalStack].reverse();
+  for (const entry of snapshot) {
+    try {
+      entry.close();
+    } finally {
+      const idx = modalStack.indexOf(entry);
+      if (idx !== -1) {
+        modalStack.splice(idx, 1);
+      }
+    }
   }
+  modalStack.length = 0;
+  notifyModalStackTransition();
 }
 
 export function registerDismissibleOverlay(
@@ -148,15 +188,31 @@ export function registerDismissibleOverlay(
   onDismiss: () => void
 ): () => void {
   bindGlobalEscapeOnce();
-  const existingIdx = modalStack.findIndex((m) => m.id === id);
-  if (existingIdx !== -1) {
-    modalStack.splice(existingIdx, 1);
-  }
-  modalStack.push({ id, closeOnEscape: true, close: onDismiss });
+  closeExistingModalsWithId(id);
+
+  let dismissed = false;
+  const entry: ActiveModalEntry = {
+    id,
+    closeOnEscape: true,
+    close: () => {
+      if (dismissed) return;
+      dismissed = true;
+      const idx = modalStack.indexOf(entry);
+      if (idx !== -1) {
+        modalStack.splice(idx, 1);
+      }
+      notifyModalStackTransition();
+      onDismiss();
+    }
+  };
+  modalStack.push(entry);
+  notifyModalStackTransition();
+
   return (): void => {
-    const idx = modalStack.findIndex((m) => m.id === id);
+    const idx = modalStack.indexOf(entry);
     if (idx !== -1) {
       modalStack.splice(idx, 1);
+      notifyModalStackTransition();
     }
   };
 }
@@ -169,6 +225,10 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   const size = options.size ?? "md";
   const closeOnBackdrop = options.closeOnBackdrop ?? true;
   const closeOnEscape = options.closeOnEscape ?? true;
+
+  if (options.id !== undefined) {
+    closeExistingModalsWithId(id);
+  }
 
   const overlayEl = document.createElement("div");
   overlayEl.className =
@@ -187,14 +247,18 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   bodyEl.className = "modal-body";
 
   let closed = false;
+  let entryRef: ActiveModalEntry | null = null;
   const close = (): void => {
     if (closed) return;
     closed = true;
-    const idx = modalStack.findIndex((m) => m.id === id);
-    if (idx !== -1) {
-      modalStack.splice(idx, 1);
+    if (entryRef) {
+      const idx = modalStack.indexOf(entryRef);
+      if (idx !== -1) {
+        modalStack.splice(idx, 1);
+      }
     }
     overlayEl.remove();
+    notifyModalStackTransition();
     options.onClose?.();
   };
 
@@ -237,8 +301,10 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     });
   }
 
-  modalStack.push({ id, closeOnEscape, close });
+  entryRef = { id, closeOnEscape, close };
+  modalStack.push(entryRef);
   host.appendChild(overlayEl);
+  notifyModalStackTransition();
 
   const handle: ModalHandle = { id, overlayEl, boxEl, bodyEl, close };
   options.render(bodyEl, handle);

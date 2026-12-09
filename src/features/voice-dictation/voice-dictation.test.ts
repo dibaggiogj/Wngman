@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindHoldToDictate,
   DICTATION_HUD_ROOT_ID,
+  mergeSpeechSegments,
   resetVoiceDictationStateForTests,
   SPEECH_FINALIZE_FALLBACK_MS,
   SPEECH_STARTUP_WATCHDOG_MS,
@@ -421,6 +422,65 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     } finally {
       delete (window as Window & { SpeechRecognition?: unknown })
         .SpeechRecognition;
+      Object.defineProperty(navigator, "userAgent", {
+        value: origUa,
+        configurable: true
+      });
+    }
+  });
+
+  it("Q20.3: replaces revised Android interim prefixes in mergeSpeechSegments and guards Android rec.onend while button is still held", () => {
+    expect(
+      mergeSpeechSegments(
+        ["check", "check left", "check right main tire"],
+        true
+      )
+    ).toBe("check right main tire");
+    expect(
+      mergeSpeechSegments(["inspect", "inspecting nose gear"], true)
+    ).toBe("inspecting nose gear");
+
+    const origUa = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      value:
+        "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      configurable: true
+    });
+
+    try {
+      const btn = document.createElement("button");
+      document.body.appendChild(btn);
+      const finals: string[] = [];
+
+      const unbind = bindHoldToDictate({
+        button: btn,
+        idleLabel: "HOLD: VOICE → NOTE",
+        context: "notepad",
+        onFinalTranscript: (f) => finals.push(f)
+      });
+
+      dispatchPointer(btn, "pointerdown");
+      const firstRec = MockSpeechRecognition.instances[0]!;
+      expect(firstRec.continuous).toBe(false);
+
+      firstRec.emitTranscript("check left brake", true);
+      vi.advanceTimersByTime(450);
+
+      // Android pauses mid-hold and fires onend BEFORE thumb release -> must NOT finalize early!
+      firstRec.emitEnd();
+      expect(finals).toEqual([]);
+      expect(btn.classList.contains("recording")).toBe(true);
+
+      const secondRec = MockSpeechRecognition.instances[1]!;
+      expect(secondRec).toBeDefined();
+      secondRec.emitTranscript("replace wear pin", true);
+
+      dispatchPointer(btn, "pointerup");
+      secondRec.emitEnd();
+
+      expect(finals).toEqual(["CHECK LEFT BRAKE REPLACE WEAR PIN"]);
+      unbind();
+    } finally {
       Object.defineProperty(navigator, "userAgent", {
         value: origUa,
         configurable: true

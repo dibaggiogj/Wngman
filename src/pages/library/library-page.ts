@@ -7,11 +7,10 @@ import {
 } from "@entities/docs/store";
 import { getProfile } from "@entities/profile/store";
 import {
-  exportLibraryZipArchive,
-  importLibraryZipArchive,
-  pickLocalFile
-} from "@features/backup-io/backup-io";
-import { openQrScannerModal } from "@features/qr-sync/qr-modals";
+  consumeRequestedLibraryTab,
+  requestLibraryTab,
+  type LibraryTab
+} from "@entities/toolkit/store";
 import {
   buildLibraryDocRow,
   buildLibraryFolderTile,
@@ -30,6 +29,8 @@ import {
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { pickLocalFile } from "@shared/ui/file-share";
 import {
   createUiIcon,
   setButtonIcon,
@@ -41,21 +42,9 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export type LibraryTab = "docs" | "tasks" | "toolbox";
+export { requestLibraryTab, type LibraryTab };
 
 const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
-
-let requestedInitialTab: LibraryTab | null = null;
-let requestedToolboxConfig: boolean | null = null;
-
-export function requestLibraryTab(
-  tab: LibraryTab,
-  options?: { readonly toolboxConfig?: boolean }
-): void {
-  requestedInitialTab = tab;
-  requestedToolboxConfig =
-    options?.toolboxConfig !== undefined ? options.toolboxConfig : null;
-}
 
 function readPersistedDocViewMode(): LibraryDocViewMode {
   try {
@@ -122,7 +111,13 @@ export function mountLibraryPage(container: HTMLElement): void {
   scanQrBtn.className = "btn-secondary btn-icon-sq";
   scanQrBtn.id = "btn-lib-scan-qr";
   setButtonIcon(scanQrBtn, "qrFinder", "SCAN QR");
-  scanQrBtn.addEventListener("click", () => openQrScannerModal());
+  scanQrBtn.addEventListener("click", () => {
+    void loadLazyChunk("QR_MODALS_LIB_SCAN", () =>
+      import("@features/qr-sync/qr-modals")
+    )
+      .then(({ openQrScannerModal }) => openQrScannerModal())
+      .catch(() => showToast("QR SCANNER UNAVAILABLE", "error"));
+  });
 
   const qrHelpBtn = document.createElement("button");
   qrHelpBtn.type = "button";
@@ -156,7 +151,13 @@ export function mountLibraryPage(container: HTMLElement): void {
   exportZipBtn.type = "button";
   exportZipBtn.className = "btn-secondary";
   exportZipBtn.textContent = "EXPORT LIBRARY";
-  exportZipBtn.addEventListener("click", () => void exportLibraryZipArchive());
+  exportZipBtn.addEventListener("click", () => {
+    void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
+      import("@features/backup-io/backup-io")
+    )
+      .then((m) => m.exportLibraryZipArchive())
+      .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
+  });
 
   const importZipBtn = document.createElement("button");
   importZipBtn.type = "button";
@@ -167,8 +168,15 @@ export function mountLibraryPage(container: HTMLElement): void {
       const file = await pickLocalFile(".zip,.json,application/zip,application/json");
       if (!file) return;
       try {
-        const modals = await import("@features/backup-io/backup-modals");
-        const res = await importLibraryZipArchive(
+        const [ioMod, modals] = await Promise.all([
+          loadLazyChunk("BACKUP_IMPORT_LIB", () =>
+            import("@features/backup-io/backup-io")
+          ),
+          loadLazyChunk("BACKUP_MODALS_LIB", () =>
+            import("@features/backup-io/backup-modals")
+          )
+        ]);
+        const res = await ioMod.importLibraryZipArchive(
           file,
           modals.createInteractiveBackupRestoreOptions()
         );
@@ -226,10 +234,13 @@ export function mountLibraryPage(container: HTMLElement): void {
   container.append(backupStrip.stripEl, header, backupSection, modeTabs, tabContentHost);
 
   const openDocEditor = (initialFolderId: string | null): void => {
-    void import("@pages/library/doc-task-modals").then(
-      ({ openDocumentEditorModal }) =>
+    void loadLazyChunk("DOC_TASK_MODALS", () =>
+      import("@pages/library/doc-task-modals")
+    )
+      .then(({ openDocumentEditorModal }) =>
         openDocumentEditorModal(undefined, { initialFolderId })
-    );
+      )
+      .catch(() => showToast("DOCUMENT EDITOR UNAVAILABLE", "error"));
   };
 
   const renderLibrary = (): void => {
@@ -611,10 +622,14 @@ export function mountLibraryPage(container: HTMLElement): void {
       if (cachedRenderToolbox) {
         mountToolbox(cachedRenderToolbox);
       } else {
-        void import("@pages/library/toolbox-tab").then((mod) => {
-          cachedRenderToolbox = mod.renderLibraryToolboxPane;
-          mountToolbox(mod.renderLibraryToolboxPane);
-        });
+        void loadLazyChunk("TOOLBOX_TAB", () =>
+          import("@pages/library/toolbox-tab")
+        )
+          .then((mod) => {
+            cachedRenderToolbox = mod.renderLibraryToolboxPane;
+            mountToolbox(mod.renderLibraryToolboxPane);
+          })
+          .catch(() => showToast("TOOL BOX UNAVAILABLE", "error"));
       }
       return;
     }
@@ -646,19 +661,24 @@ export function mountLibraryPage(container: HTMLElement): void {
     renderLibrary();
   });
 
+  const applyRequestedTabIfAny = (): boolean => {
+    const req = consumeRequestedLibraryTab();
+    if (!req) return false;
+    activeTab = req.tab;
+    if (req.toolboxConfig !== null) {
+      toolboxConfigMode = req.toolboxConfig;
+    }
+    return true;
+  };
+
   onAppEvent("navigate", ({ page }) => {
-    if (page === "library" && requestedInitialTab) {
-      activeTab = requestedInitialTab;
-      requestedInitialTab = null;
-      if (requestedToolboxConfig !== null) {
-        toolboxConfigMode = requestedToolboxConfig;
-        requestedToolboxConfig = null;
-      }
+    if (page === "library" && applyRequestedTabIfAny()) {
       renderLibrary();
     }
   });
 
   onAppEvent("library_changed", renderLibrary);
   onAppEvent("profile_changed", renderLibrary);
+  applyRequestedTabIfAny();
   renderLibrary();
 }

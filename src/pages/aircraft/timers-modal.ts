@@ -11,12 +11,14 @@ import {
   stageAircraftTimerDelete
 } from "@entities/aircraft/store";
 import { subscribeAircraftTimerTicks } from "@entities/aircraft/timers-attribution";
-import type { ToolbarPartitionResult } from "@entities/toolkit/store";
+import {
+  requestLibraryTab,
+  type ToolbarPartitionResult
+} from "@entities/toolkit/store";
 import {
   getToolRegistryEntry,
   openToolModal
 } from "@features/toolkit/registry";
-import { requestLibraryTab } from "@pages/library/library-page";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
@@ -236,11 +238,15 @@ export function openAircraftTimersModal(aircraftId: string): void {
       stack.append(addRow, listEl, actionsEl);
       bodyEl.appendChild(stack);
 
-      const boundRowRefs: {
-        readonly endsAt: number;
-        readonly rowEl: HTMLDivElement;
-        readonly timeEl: HTMLSpanElement;
-      }[] = [];
+      const boundRowMap = new Map<
+        string,
+        {
+          endsAt: number;
+          readonly rowEl: HTMLDivElement;
+          readonly labelEl: HTMLSpanElement;
+          readonly timeEl: HTMLSpanElement;
+        }
+      >();
 
       const syncCapButtonVisual = (count: number): void => {
         const atCap = count >= LIMITS.MAX_AIRCRAFT_TIMERS;
@@ -256,10 +262,10 @@ export function openAircraftTimersModal(aircraftId: string): void {
 
         const sorted = sortAircraftTimers(ac.timers);
         syncCapButtonVisual(sorted.length);
-        listEl.innerHTML = "";
-        boundRowRefs.length = 0;
 
         if (sorted.length === 0) {
+          boundRowMap.clear();
+          listEl.innerHTML = "";
           const empty = document.createElement("div");
           empty.className = "empty-note";
           setNonDanglingText(empty, `NO ACTIVE TIMERS FOR ${ac.tail}`);
@@ -267,8 +273,31 @@ export function openAircraftTimersModal(aircraftId: string): void {
           return;
         }
 
+        listEl.querySelector(".empty-note")?.remove();
+        const activeIds = new Set(sorted.map((t) => t.id));
+        for (const [id, ref] of boundRowMap.entries()) {
+          if (!activeIds.has(id)) {
+            ref.rowEl.remove();
+            boundRowMap.delete(id);
+          }
+        }
+
         for (const timer of sorted) {
           const disp = formatTimerDisplay(timer.endsAt, nowMs);
+          const existing = boundRowMap.get(timer.id);
+          if (existing) {
+            existing.endsAt = timer.endsAt;
+            if (existing.labelEl.textContent !== timer.label) {
+              existing.labelEl.textContent = timer.label;
+              existing.labelEl.title = timer.label;
+            }
+            if (existing.timeEl.textContent !== disp.text) {
+              existing.timeEl.textContent = disp.text;
+            }
+            existing.rowEl.classList.toggle("is-overdue", disp.isOverdue);
+            listEl.appendChild(existing.rowEl);
+            continue;
+          }
 
           const rowEl = document.createElement("div");
           rowEl.className = disp.isOverdue ? "timer-row is-overdue" : "timer-row";
@@ -323,12 +352,12 @@ export function openAircraftTimersModal(aircraftId: string): void {
 
           rowEl.append(labelEl, connectorEl, timeEl, delBtn);
           listEl.appendChild(rowEl);
-          boundRowRefs.push({ endsAt: timer.endsAt, rowEl, timeEl });
+          boundRowMap.set(timer.id, { endsAt: timer.endsAt, rowEl, labelEl, timeEl });
         }
       };
 
       const updateRowTimesInPlace = (nowMs: number): void => {
-        for (const ref of boundRowRefs) {
+        for (const ref of boundRowMap.values()) {
           const disp = formatTimerDisplay(ref.endsAt, nowMs);
           if (ref.timeEl.textContent !== disp.text) {
             ref.timeEl.textContent = disp.text;

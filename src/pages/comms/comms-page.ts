@@ -586,4 +586,5 @@ export function mountCommsPage(container: HTMLElement): void {
       renderComms();
     }
   });
+  renderComms();
 }

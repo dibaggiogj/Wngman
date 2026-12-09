@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -206,22 +207,16 @@ export function ensureAppIcons() {
 }
 
 function stageVendorRuntime() {
-  const vendorCopies = [
-    {
-      src: join(ROOT, "node_modules/pdfjs-dist/build/pdf.worker.min.mjs"),
-      dest: join(VENDOR_DIR, "pdf.worker.min.mjs")
-    },
-    {
-      src: join(ROOT, "node_modules/leaflet/dist/leaflet.css"),
-      dest: join(VENDOR_DIR, "leaflet.css")
-    }
-  ];
+  rmSync(join(VENDOR_DIR, "leaflet.css"), { force: true });
 
-  for (const item of vendorCopies) {
-    if (existsSync(item.src)) {
-      copyFileSync(item.src, item.dest);
-    }
+  const pdfWorkerSrc = join(ROOT, "node_modules/pdfjs-dist/build/pdf.worker.min.mjs");
+  const pdfWorkerDest = join(VENDOR_DIR, "pdf.worker.min.mjs");
+  if (!existsSync(pdfWorkerSrc)) {
+    throw new Error(
+      `DownLock HUD build failed: required pdf.js worker missing at ${pdfWorkerSrc}`
+    );
   }
+  copyFileSync(pdfWorkerSrc, pdfWorkerDest);
 }
 
 function ensureBootstrapFaaPack() {

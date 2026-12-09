@@ -26,6 +26,10 @@ import { ATA_CHAPTERS, IDB_STORES, LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId, sha256Hex } from "@shared/lib/format";
+import {
+  sniffBinaryMediaFormat,
+  truncateFileNamePreservingExt
+} from "@shared/lib/media-file";
 import { idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
 import {
   deleteLocalBinary,
@@ -151,25 +155,6 @@ function matchesFleetPill(doc: LocalDocumentMeta, pillUpper: string): boolean {
   return true;
 }
 
-function inferExtensionAndMime(
-  fileName: string,
-  mimeRaw: string
-): { readonly kind: "pdf" | "image"; readonly ext: string; readonly mimeType: string } {
-  const lowerName = fileName.trim().toLowerCase();
-  const lowerMime = mimeRaw.trim().toLowerCase();
-
-  if (lowerMime.includes("pdf") || lowerName.endsWith(".pdf")) {
-    return { kind: "pdf", ext: "pdf", mimeType: "application/pdf" };
-  }
-  if (lowerMime.includes("png") || lowerName.endsWith(".png")) {
-    return { kind: "image", ext: "png", mimeType: "image/png" };
-  }
-  if (lowerMime.includes("webp") || lowerName.endsWith(".webp")) {
-    return { kind: "image", ext: "webp", mimeType: "image/webp" };
-  }
-  return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
-}
-
 async function toArrayBuffer(
   data: ArrayBuffer | Uint8Array | Blob
 ): Promise<ArrayBuffer> {
@@ -180,7 +165,24 @@ async function toArrayBuffer(
     copy.set(view);
     return copy.buffer;
   }
-  return (data as Blob).arrayBuffer();
+  const blobLike = data as Blob;
+  if (typeof blobLike.arrayBuffer === "function") {
+    return blobLike.arrayBuffer();
+  }
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      resolve(
+        reader.result instanceof ArrayBuffer
+          ? reader.result
+          : new ArrayBuffer(0)
+      );
+    };
+    reader.onerror = (): void => {
+      reject(reader.error ?? new Error("DOCUMENT_READ_FAILED"));
+    };
+    reader.readAsArrayBuffer(blobLike);
+  });
 }
 
 export async function initDocsStore(): Promise<readonly LocalDocumentMeta[]> {
@@ -333,7 +335,8 @@ export async function saveBinaryDocument(
   }
 
   const digest = await sha256Hex(buffer);
-  const { kind, ext, mimeType } = inferExtensionAndMime(
+  const { kind, ext, mimeType } = sniffBinaryMediaFormat(
+    buffer,
     input.fileName,
     input.mimeType
   );
@@ -342,14 +345,13 @@ export async function saveBinaryDocument(
   const opfsPath = `${LIB_DOCS_DIR}/${id}.${ext}`;
 
   await writeLocalBinary(opfsPath, buffer);
-  if (existing?.opfsPath && existing.opfsPath !== opfsPath) {
-    await deleteLocalBinary(existing.opfsPath);
-  }
 
   const now = Date.now();
-  const safeFileName =
-    input.fileName.trim().replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 64) ||
-    `${id}.${ext}`;
+  const safeFileName = truncateFileNamePreservingExt(
+    input.fileName.trim() || `${id}.${ext}`,
+    ext,
+    64
+  );
 
   const resolvedFolderId =
     input.folderId !== undefined
@@ -388,10 +390,20 @@ export async function saveBinaryDocument(
     updatedAt: now
   };
 
+  try {
+    await idbPut(IDB_STORES.DOCS_META, record);
+  } catch (err: unknown) {
+    if (existing?.opfsPath !== opfsPath) {
+      await deleteLocalBinary(opfsPath).catch(() => {});
+    }
+    throw err;
+  }
+  if (existing?.opfsPath && existing.opfsPath !== opfsPath) {
+    await deleteLocalBinary(existing.opfsPath).catch(() => {});
+  }
   docsCache = [...docsCache.filter((d) => d.id !== id), record].sort(
     compareLibraryDocs
   );
-  await idbPut(IDB_STORES.DOCS_META, record);
   emitAppEvent("library_changed", { scope: "docs" });
   return record;
 }
@@ -416,9 +428,6 @@ export async function saveTextCardDocument(
 
   const id = input.id || makeId("doc");
   const existing = docsCache.find((d) => d.id === id);
-  if (existing?.opfsPath) {
-    await deleteLocalBinary(existing.opfsPath);
-  }
 
   const bodyBytes = new TextEncoder().encode(cardBody);
   const digest = await sha256Hex(bodyBytes);
@@ -451,10 +460,13 @@ export async function saveTextCardDocument(
     updatedAt: now
   };
 
+  await idbPut(IDB_STORES.DOCS_META, record);
+  if (existing?.opfsPath) {
+    await deleteLocalBinary(existing.opfsPath).catch(() => {});
+  }
   docsCache = [...docsCache.filter((d) => d.id !== id), record].sort(
     compareLibraryDocs
   );
-  await idbPut(IDB_STORES.DOCS_META, record);
   emitAppEvent("library_changed", { scope: "docs" });
   return record;
 }
@@ -622,10 +634,14 @@ export async function saveDocumentLastPage(
     ...existing,
     lastPage: normalized
   };
+  try {
+    await idbPut(IDB_STORES.DOCS_META, updated);
+  } catch {
+    return existing;
+  }
   docsCache = [...docsCache.filter((d) => d.id !== docId), updated].sort(
     compareLibraryDocs
   );
-  await idbPut(IDB_STORES.DOCS_META, updated);
   return updated;
 }
 

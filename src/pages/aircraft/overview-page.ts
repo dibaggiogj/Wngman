@@ -34,8 +34,8 @@ import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import { createAircraftOverviewToolbar } from "@pages/aircraft/overview-toolbar";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
@@ -82,23 +82,35 @@ function setOverviewButtonLabel(btn: HTMLButtonElement, label: string): void {
   setNonDanglingText(btn, label);
 }
 
+let fleetPickerInFlight = false;
 function launchLazyFleetPicker(aircraftId: string, currentFleet: string): void {
-  void import("@pages/aircraft/aircraft-status-modal")
+  if (fleetPickerInFlight) return;
+  fleetPickerInFlight = true;
+  void loadLazyChunk("AC_FLEET_MODAL_CHUNK_ERR", () =>
+    import("@pages/aircraft/aircraft-status-modal")
+  )
     .then(({ openAircraftFleetPickerModal }) => {
       openAircraftFleetPickerModal(aircraftId, currentFleet);
     })
-    .catch(() => {
-      recordDiagnosticError("LAZY", "AC_FLEET_MODAL_CHUNK_ERR");
+    .catch(() => {})
+    .finally(() => {
+      fleetPickerInFlight = false;
     });
 }
 
+let statusModalInFlight = false;
 function launchLazyAircraftStatusModal(aircraftId: string): void {
-  void import("@pages/aircraft/aircraft-status-modal")
+  if (statusModalInFlight) return;
+  statusModalInFlight = true;
+  void loadLazyChunk("AC_STATUS_MODAL_CHUNK_ERR", () =>
+    import("@pages/aircraft/aircraft-status-modal")
+  )
     .then(({ openAircraftStatusModal }) => {
       openAircraftStatusModal(aircraftId);
     })
-    .catch(() => {
-      recordDiagnosticError("LAZY", "AC_STATUS_MODAL_CHUNK_ERR");
+    .catch(() => {})
+    .finally(() => {
+      statusModalInFlight = false;
     });
 }
 

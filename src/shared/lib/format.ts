@@ -1,4 +1,8 @@
-import { NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
+import {
+  COMMON_STATIONS_3,
+  NON_K_US_ICAO_MAP,
+  STATION_TIMEZONES
+} from "@shared/config/constants";
 
 export type OsPlatformKind = "ipados" | "ios" | "android" | "desktop";
 
@@ -30,6 +34,27 @@ const ICAO_TO_IATA3_MAP: Readonly<Record<string, string>> = Object.entries(
   acc[icao4] = iata3;
   return acc;
 }, {});
+
+const US_K_STATION_SET = new Set<string>(COMMON_STATIONS_3);
+const US_Y_STATIONS = new Set<string>(["YKM", "YUM", "YNG", "YIP", "YKN"]);
+const learnedNonKIcaoBySta3 = new Map<string, string>();
+
+function rememberLearnedNonKIcao(sta3: string, icao4: string): void {
+  if (
+    sta3.length !== 3 ||
+    icao4.length !== 4 ||
+    icao4.startsWith("K") ||
+    US_K_STATION_SET.has(sta3) ||
+    NON_K_US_ICAO_MAP[sta3]
+  ) {
+    return;
+  }
+  if (learnedNonKIcaoBySta3.size >= 64 && !learnedNonKIcaoBySta3.has(sta3)) {
+    const oldest = learnedNonKIcaoBySta3.keys().next().value;
+    if (oldest) learnedNonKIcaoBySta3.delete(oldest);
+  }
+  learnedNonKIcaoBySta3.set(sta3, icao4);
+}
 
 export function escHtml(value: unknown): string {
   const str = value === null || value === undefined ? "" : String(value);
@@ -71,15 +96,22 @@ export function normalizeStation3(raw: string): string {
   const mappedNonK = ICAO_TO_IATA3_MAP[trimmed4];
   if (mappedNonK) return mappedNonK;
 
-  if ((trimmed4.startsWith("K") || trimmed4.startsWith("C")) && trimmed4.length === 4) {
+  if (trimmed4.startsWith("K") && trimmed4.length === 4) {
     return trimmed4.slice(1);
   }
-  return trimmed4.slice(-3);
+  if (trimmed4.startsWith("C") && trimmed4.length === 4) {
+    const sta3 = trimmed4.slice(1);
+    rememberLearnedNonKIcao(sta3, trimmed4);
+    return sta3;
+  }
+  const fallback3 = trimmed4.slice(-3);
+  rememberLearnedNonKIcao(fallback3, trimmed4);
+  return fallback3;
 }
 
 /**
  * Converts a 3- or 4-letter station input into a 4-letter ICAO code for
- * flight/weather/room routing (e.g., DAL -> KDAL, ANC -> PANC, HNL -> PHNL).
+ * flight/weather/room routing (e.g., DAL -> KDAL, ANC -> PANC, CYYZ -> CYYZ, EGLL -> EGLL).
  */
 export function toIcaoStation(raw: string): string {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
@@ -88,6 +120,13 @@ export function toIcaoStation(raw: string): string {
 
   const nonK = NON_K_US_ICAO_MAP[clean];
   if (nonK) return nonK;
+
+  const learned = learnedNonKIcaoBySta3.get(clean);
+  if (learned) return learned;
+
+  if (clean.startsWith("Y") && !US_Y_STATIONS.has(clean)) {
+    return `C${clean}`;
+  }
   return `K${clean}`;
 }
 

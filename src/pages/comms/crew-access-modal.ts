@@ -3,7 +3,7 @@ import {
   pollStationRoomStatuses,
   redeemCrewInviteCode
 } from "@features/crew-comms/comms-client";
-import { openQrScannerModal } from "@features/qr-sync/qr-modals";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -30,14 +30,22 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
           return;
         }
         handle.close();
-        openQrScannerModal({
-          title: "SCAN CREW ACCESS QR",
-          expectedKind: "crew_unlock",
-          onDecoded: () => {
-            void pollStationRoomStatuses(true);
-            onUpdated?.();
-          }
-        });
+        void loadLazyChunk("QR_MODALS_CREW_SWITCH", () =>
+          import("@features/qr-sync/qr-modals")
+        )
+          .then(({ openQrScannerModal }) => {
+            openQrScannerModal({
+              title: "SCAN CREW ACCESS QR",
+              expectedKind: "crew_unlock",
+              onDecoded: () => {
+                void pollStationRoomStatuses(true);
+                onUpdated?.();
+              }
+            });
+          })
+          .catch(() => {
+            showToast("QR SCANNER UNAVAILABLE", "error");
+          });
       });
 
       const codeRow = document.createElement("div");

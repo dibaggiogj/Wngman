@@ -17,7 +17,7 @@ import {
   type LocalDocKind,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import { shareQuickRefCardViaQrOrFile } from "@features/qr-sync/qr-modals";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import {
   openConfirmModal,
   openCustomModal,
@@ -489,11 +489,21 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
       shareBtn.addEventListener("click", () => {
         handle.close();
         if (doc.kind === "card") {
-          void shareQuickRefCardViaQrOrFile(doc);
+          void loadLazyChunk("QR_SHARE_CARD", () =>
+            import("@features/qr-sync/qr-modals")
+          )
+            .then(({ shareQuickRefCardViaQrOrFile }) =>
+              shareQuickRefCardViaQrOrFile(doc)
+            )
+            .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
         } else {
-          void import("@features/doc-viewer/viewer-modal").then(
-            ({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc)
-          );
+          void loadLazyChunk("DOC_VIEWER_SHARE", () =>
+            import("@features/doc-viewer/viewer-modal")
+          )
+            .then(({ shareOrDownloadLocalDocument }) =>
+              shareOrDownloadLocalDocument(doc)
+            )
+            .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
         }
       });
 

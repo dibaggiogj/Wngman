@@ -12,10 +12,9 @@ import {
   type CertificationCardRecord,
   type WalletCardSide
 } from "@entities/profile/store";
-import { openWalletCardScannerModal } from "@features/camera-media/camera-modal";
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
@@ -128,12 +127,13 @@ export function createCertificationsCard(): {
   shell.bodyEl.append(topBar, runTaxiBox, additionalToggleBtn, additionalListEl);
 
   const launchLazyCertModal = (existingCard?: CertificationCardRecord): void => {
-    void import("@pages/profile/certifications-modal")
+    void loadLazyChunk("CERT_MODAL_CHUNK_ERR", () =>
+      import("@pages/profile/certifications-modal")
+    )
       .then(({ openCertificationCardModal }) => {
         openCertificationCardModal({ existingCard });
       })
       .catch(() => {
-        recordDiagnosticError("LAZY", "CERT_MODAL_CHUNK_ERR");
         showToast("CERTIFICATION EDITOR UNAVAILABLE", "error");
       });
   };
@@ -194,14 +194,22 @@ export function createCertificationsCard(): {
   const openScannerForCard = (card: CertificationCardRecord): void => {
     const targetSide: WalletCardSide = !card.hasFront ? "front" : "back";
     const sideLabel = targetSide === "front" ? "FRONT" : "BACK";
-    openWalletCardScannerModal({
-      sideLabel,
-      cardLabel: card.label,
-      onCapture: async (captured) => {
-        await saveCertificationWalletImage(card.id, targetSide, captured.blob);
-        showToast(`SAVED ${card.label} ${sideLabel} ON THIS DEVICE`, "success");
-      }
-    });
+    void loadLazyChunk("CAMERA_MODAL_CERT", () =>
+      import("@features/camera-media/camera-modal")
+    )
+      .then(({ openWalletCardScannerModal }) => {
+        openWalletCardScannerModal({
+          sideLabel,
+          cardLabel: card.label,
+          onCapture: async (captured) => {
+            await saveCertificationWalletImage(card.id, targetSide, captured.blob);
+            showToast(`SAVED ${card.label} ${sideLabel} ON THIS DEVICE`, "success");
+          }
+        });
+      })
+      .catch(() => {
+        showToast("CAMERA MODULE UNAVAILABLE", "error");
+      });
   };
 
   rtCamBtn.addEventListener("click", () => {

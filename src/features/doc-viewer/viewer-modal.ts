@@ -95,19 +95,24 @@ export async function shareOrDownloadLocalDocument(
 
 function openDocumentFullscreenOverlay(
   title: string,
-  mountContent: (stageEl: HTMLElement) => void
+  mountContent: (stageEl: HTMLElement) => (() => void) | void
 ): void {
+  let onCleanup: (() => void) | void;
   openCustomModal({
     size: "fullscreen",
     hideHeader: true,
     ariaLabel: `${title} FULL SCREEN`,
     closeOnBackdrop: true,
+    onClose: () => {
+      onCleanup?.();
+      onCleanup = undefined;
+    },
     render: (bodyEl, handle) => {
       const stage = document.createElement("div");
       stage.className = "cam-stage";
       stage.style.overflow = "auto";
       stage.style.padding = "16px";
-      mountContent(stage);
+      onCleanup = mountContent(stage);
 
       const controls = document.createElement("div");
       controls.className = "cam-controls-rail";
@@ -347,20 +352,33 @@ export function openDocumentViewerModal(
         shareBtn,
         fsBtn,
         onOpenFullscreen: (scrollWrap) => {
+          const originalParent = scrollWrap.parentNode;
+          const originalNextSibling = scrollWrap.nextSibling;
+          const prevMaxHeight = scrollWrap.style.maxHeight;
+          const prevHeight = scrollWrap.style.height;
+          const prevWidth = scrollWrap.style.width;
+          const savedScrollTop = scrollWrap.scrollTop;
+
           openDocumentFullscreenOverlay(doc.title, (stage) => {
             stage.style.flexDirection = "column";
             stage.style.justifyContent = "flex-start";
-            stage.style.gap = "14px";
-            const canvases = scrollWrap.querySelectorAll("canvas");
-            canvases.forEach((srcCanvas) => {
-              const clone = document.createElement("canvas");
-              clone.width = srcCanvas.width;
-              clone.height = srcCanvas.height;
-              clone.className = "pdf-page-canvas";
-              const ctx = clone.getContext("2d");
-              ctx?.drawImage(srcCanvas, 0, 0);
-              stage.appendChild(clone);
-            });
+            stage.style.overflow = "hidden";
+            scrollWrap.style.maxHeight = "calc(100dvh - 84px)";
+            scrollWrap.style.height = "calc(100dvh - 84px)";
+            scrollWrap.style.width = "100%";
+            stage.appendChild(scrollWrap);
+            scrollWrap.scrollTop = savedScrollTop;
+
+            return () => {
+              const fsScrollTop = scrollWrap.scrollTop;
+              scrollWrap.style.maxHeight = prevMaxHeight;
+              scrollWrap.style.height = prevHeight;
+              scrollWrap.style.width = prevWidth;
+              if (originalParent && !closed) {
+                originalParent.insertBefore(scrollWrap, originalNextSibling);
+                scrollWrap.scrollTop = fsScrollTop;
+              }
+            };
           });
         }
       });

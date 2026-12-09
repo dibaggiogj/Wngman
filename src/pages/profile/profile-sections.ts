@@ -159,6 +159,23 @@ export function createMyFleetsCard(): {
     return acc;
   };
 
+  const commGroupsHost = document.createElement("div");
+  commGroupsHost.style.display = "contents";
+
+  const otherCommBtn = document.createElement("button");
+  otherCommBtn.type = "button";
+  otherCommBtn.id = "btn-oem-other-commercial";
+  otherCommBtn.className = "oem-direct-toggle-btn";
+  otherCommBtn.textContent = "OTHER COMMERCIAL";
+  otherCommBtn.addEventListener("click", () =>
+    toggleFleetCode("OTHER COMMERCIAL")
+  );
+
+  const gaGroupsHost = document.createElement("div");
+  gaGroupsHost.style.display = "contents";
+
+  accHost.append(commGroupsHost, otherCommBtn, gaGroupsHost);
+
   const refresh = (): void => {
     const mf = getProfile().myFleets;
     shell.syncState(mf.fleets.length === 0);
@@ -167,31 +184,26 @@ export function createMyFleetsCard(): {
     gaBtn.classList.toggle("active", mf.gaEnabled);
     const selectedSet = new Set(mf.fleets);
 
-    accHost.innerHTML = "";
+    commGroupsHost.innerHTML = "";
     if (mf.commercialEnabled) {
       for (const grp of COMMERCIAL_OEM_GROUPS) {
-        if (grp.id === "OTHER_COMMERCIAL") {
-          const isOtherActive = selectedSet.has("OTHER COMMERCIAL");
-          const otherBtn = document.createElement("button");
-          otherBtn.type = "button";
-          otherBtn.id = "btn-oem-other-commercial";
-          otherBtn.className = isOtherActive
-            ? "oem-direct-toggle-btn active"
-            : "oem-direct-toggle-btn";
-          otherBtn.setAttribute("aria-pressed", isOtherActive ? "true" : "false");
-          otherBtn.textContent = "OTHER COMMERCIAL";
-          otherBtn.addEventListener("click", () =>
-            toggleFleetCode("OTHER COMMERCIAL")
-          );
-          accHost.appendChild(otherBtn);
-        } else {
-          accHost.appendChild(renderGroupAccordion(grp, selectedSet));
+        if (grp.id !== "OTHER_COMMERCIAL") {
+          commGroupsHost.appendChild(renderGroupAccordion(grp, selectedSet));
         }
       }
+      const isOtherActive = selectedSet.has("OTHER COMMERCIAL");
+      otherCommBtn.className = isOtherActive
+        ? "oem-direct-toggle-btn active"
+        : "oem-direct-toggle-btn";
+      otherCommBtn.setAttribute("aria-pressed", isOtherActive ? "true" : "false");
+    } else {
+      otherCommBtn.className = "oem-direct-toggle-btn hidden";
     }
+
+    gaGroupsHost.innerHTML = "";
     if (mf.gaEnabled) {
       for (const grp of GA_OEM_GROUPS) {
-        accHost.appendChild(renderGroupAccordion(grp, selectedSet));
+        gaGroupsHost.appendChild(renderGroupAccordion(grp, selectedSet));
       }
     }
 

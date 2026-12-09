@@ -122,8 +122,13 @@ async function persistHome(
   next: HomeWorkspaceRecord,
   reason: string
 ): Promise<HomeWorkspaceRecord> {
-  cachedHome = { ...next, id: "home", updatedAt: Date.now() };
-  await idbPut(IDB_STORES.HOME_WORKSPACE, cachedHome);
+  const nextRecord: HomeWorkspaceRecord = {
+    ...next,
+    id: "home",
+    updatedAt: Date.now()
+  };
+  await idbPut(IDB_STORES.HOME_WORKSPACE, nextRecord);
+  cachedHome = nextRecord;
   emitAppEvent("home_workspace_changed", { reason });
   return cachedHome;
 }
@@ -214,10 +219,15 @@ export async function addHomePhoto(
     capturedAt: capturedNow
   };
 
-  await persistHome(
-    { ...cachedHome, photos: [...cachedHome.photos, meta] },
-    "photo_added"
-  );
+  try {
+    await persistHome(
+      { ...cachedHome, photos: [...cachedHome.photos, meta] },
+      "photo_added"
+    );
+  } catch (err: unknown) {
+    await deleteLocalBinary(opfsPath).catch(() => {});
+    throw err;
+  }
   return meta;
 }
 
@@ -239,9 +249,6 @@ export async function updateHomePhotoBlob(
 
   const ext = resolvePhotoExt(mimeType);
   const nextOpfsPath = `${HOME_PHOTOS_DIR}/${target.id}.${ext}`;
-  if (nextOpfsPath !== target.opfsPath) {
-    await deleteLocalBinary(target.opfsPath);
-  }
   await writeLocalBinary(nextOpfsPath, blob);
 
   const updated: LocalPhotoMeta = {
@@ -252,13 +259,23 @@ export async function updateHomePhotoBlob(
     height: Math.max(1, Math.round(height))
   };
 
-  await persistHome(
-    {
-      ...cachedHome,
-      photos: cachedHome.photos.map((p) => (p.id === photoId ? updated : p))
-    },
-    "photo_updated"
-  );
+  try {
+    await persistHome(
+      {
+        ...cachedHome,
+        photos: cachedHome.photos.map((p) => (p.id === photoId ? updated : p))
+      },
+      "photo_updated"
+    );
+  } catch (err: unknown) {
+    if (nextOpfsPath !== target.opfsPath) {
+      await deleteLocalBinary(nextOpfsPath).catch(() => {});
+    }
+    throw err;
+  }
+  if (nextOpfsPath !== target.opfsPath) {
+    await deleteLocalBinary(target.opfsPath).catch(() => {});
+  }
   return updated;
 }
 
@@ -312,16 +329,21 @@ export async function addShiftBoardPhoto(
   };
 
   const nextBoardPhotos = [...cachedHome.boardPhotos, meta];
-  await persistHome(
-    {
-      ...cachedHome,
-      boardPhotos: nextBoardPhotos,
-      boardExpanded: true,
-      boardActiveTab: "photo",
-      boardActivePhotoId: meta.id
-    },
-    "board_photo_added"
-  );
+  try {
+    await persistHome(
+      {
+        ...cachedHome,
+        boardPhotos: nextBoardPhotos,
+        boardExpanded: true,
+        boardActiveTab: "photo",
+        boardActivePhotoId: meta.id
+      },
+      "board_photo_added"
+    );
+  } catch (err: unknown) {
+    await deleteLocalBinary(opfsPath).catch(() => {});
+    throw err;
+  }
   return meta;
 }
 
@@ -345,9 +367,6 @@ export async function updateShiftBoardPhotoBlob(
 
   const ext = resolvePhotoExt(mimeType);
   const nextOpfsPath = `${HOME_BOARD_DIR}/${target.id}.${ext}`;
-  if (nextOpfsPath !== target.opfsPath) {
-    await deleteLocalBinary(target.opfsPath);
-  }
   await writeLocalBinary(nextOpfsPath, blob);
 
   const updated: LocalPhotoMeta = {
@@ -358,15 +377,25 @@ export async function updateShiftBoardPhotoBlob(
     height: Math.max(1, Math.round(height))
   };
 
-  await persistHome(
-    {
-      ...cachedHome,
-      boardPhotos: cachedHome.boardPhotos.map((p) =>
-        p.id === photoId ? updated : p
-      )
-    },
-    "board_photo_updated"
-  );
+  try {
+    await persistHome(
+      {
+        ...cachedHome,
+        boardPhotos: cachedHome.boardPhotos.map((p) =>
+          p.id === photoId ? updated : p
+        )
+      },
+      "board_photo_updated"
+    );
+  } catch (err: unknown) {
+    if (nextOpfsPath !== target.opfsPath) {
+      await deleteLocalBinary(nextOpfsPath).catch(() => {});
+    }
+    throw err;
+  }
+  if (nextOpfsPath !== target.opfsPath) {
+    await deleteLocalBinary(target.opfsPath).catch(() => {});
+  }
   return updated;
 }
 

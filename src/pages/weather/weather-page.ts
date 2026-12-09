@@ -65,6 +65,8 @@ export function mountWeatherPage(container: HTMLElement): void {
   container.innerHTML = "";
   let isOfflineView = false;
   let fetchingNow = false;
+  let fetchRequestSeq = 0;
+  let activeFetchStation = "";
 
   // 1. Compact Header (3-letter STATION, LAST UPDATED badge, single-state °F / MPH toggles & ↻)
   const header = document.createElement("div");
@@ -328,12 +330,19 @@ export function mountWeatherPage(container: HTMLElement): void {
 
   const triggerFetch = async (force: boolean): Promise<void> => {
     const icao = getHomeStationIcao();
-    if (!icao || fetchingNow) return;
+    if (!icao) return;
+    if (fetchingNow && activeFetchStation === icao && !force) return;
+    fetchRequestSeq += 1;
+    const seq = fetchRequestSeq;
+    activeFetchStation = icao;
     fetchingNow = true;
     refreshBtn.disabled = true;
     renderSnapshot(getCachedWeather(icao));
 
     const res = await fetchStationWeather(icao, force);
+    if (seq !== fetchRequestSeq || getHomeStationIcao() !== icao) {
+      return;
+    }
     fetchingNow = false;
     refreshBtn.disabled = false;
     isOfflineView = res.fromOfflineCache;
@@ -387,5 +396,11 @@ export function mountWeatherPage(container: HTMLElement): void {
     }
   });
 
-  renderSnapshot(getCachedWeather(getHomeStationIcao()));
+  const initialCached = getCachedWeather(getHomeStationIcao());
+  renderSnapshot(initialCached);
+  if (!container.classList.contains("hidden")) {
+    syncRadarIfVisible(initialCached);
+    resumeWeatherRadarLoop();
+    void triggerFetch(false);
+  }
 }

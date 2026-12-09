@@ -36,6 +36,12 @@ const TEXT_EXTENSIONS = new Set([
 
 const LINE_CAP_EXTENSIONS = new Set([".ts", ".js", ".mjs", ".css", ".html"]);
 const MAX_LINES = 700;
+const LINE_CAP_EXEMPT_PATHS = new Set([
+  "scripts/build-faa-registry.mjs",
+  "src/shared/config/constants.ts",
+  "src/shared/config/fleets.ts",
+  "src/features/voice-dictation/dictionary.ts"
+]);
 
 // Constructed dynamically so this guard script never contains banned literal tokens
 const FORBIDDEN_LEGACY_BRAND_RE = new RegExp("W" + "Ngman", "g");
@@ -303,8 +309,8 @@ function runGuards() {
       );
     }
 
-    // 2. 700-Line Hard Ceiling Guard
-    if (LINE_CAP_EXTENSIONS.has(file.ext)) {
+    // 2. 700-Line Hard Ceiling Guard (static catalog files exempted per AI_RULES §2.4 & eslint.config.mjs)
+    if (LINE_CAP_EXTENSIONS.has(file.ext) && !LINE_CAP_EXEMPT_PATHS.has(file.rel)) {
       const lines = countLines(content);
       if (lines > MAX_LINES) {
         violations.push(`[FILE SIZE] ${file.rel}: ${lines} lines exceeds ${MAX_LINES}-line hard ceiling.`);

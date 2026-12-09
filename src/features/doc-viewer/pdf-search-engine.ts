@@ -15,11 +15,13 @@ export interface PdfViewportLike {
 export interface PdfPageLike {
   getViewport(params: { readonly scale: number }): PdfViewportLike;
   getTextContent(): Promise<{ readonly items: readonly PdfTextLikeItem[] }>;
+  cleanup?: () => void;
 }
 
 export interface PdfDocumentLike {
   readonly numPages: number;
   getPage(pageNumber: number): Promise<PdfPageLike>;
+  destroy?: () => Promise<void> | void;
 }
 
 export interface PdfNormalizedRect {
@@ -37,11 +39,11 @@ export interface IndexedPdfSpan {
   readonly ty: number;
   readonly pdfWidth: number;
   readonly pdfHeight: number;
-  readonly viewport: PdfViewportLike;
 }
 
 export interface IndexedPdfPage {
   readonly pageNum: number;
+  readonly viewport: PdfViewportLike;
   readonly fullText: string;
   readonly fullTextLower: string;
   readonly spans: readonly IndexedPdfSpan[];
@@ -73,8 +75,7 @@ export function stepPdfMatchIndex(
   delta: 1 | -1
 ): number {
   if (totalMatches <= 0) return -1;
-  const normalized = ((currentIndex + delta) % totalMatches + totalMatches) % totalMatches;
-  return normalized;
+  return (((currentIndex + delta) % totalMatches) + totalMatches) % totalMatches;
 }
 
 function clamp01(val: number): number {
@@ -84,6 +85,7 @@ function clamp01(val: number): number {
 
 export function computeSpanSliceRect(
   span: IndexedPdfSpan,
+  viewport: PdfViewportLike,
   sliceStartInSpan: number,
   sliceEndInSpan: number
 ): PdfNormalizedRect {
@@ -97,10 +99,10 @@ export function computeSpanSliceRect(
   const y2 = span.ty + span.pdfHeight * 0.92;
 
   const corners = [
-    span.viewport.convertToViewportPoint(x1, y1),
-    span.viewport.convertToViewportPoint(x2, y1),
-    span.viewport.convertToViewportPoint(x1, y2),
-    span.viewport.convertToViewportPoint(x2, y2)
+    viewport.convertToViewportPoint(x1, y1),
+    viewport.convertToViewportPoint(x2, y1),
+    viewport.convertToViewportPoint(x1, y2),
+    viewport.convertToViewportPoint(x2, y2)
   ];
 
   let minX = Number.POSITIVE_INFINITY;
@@ -117,8 +119,8 @@ export function computeSpanSliceRect(
     if (py > maxY) maxY = py;
   }
 
-  const vw = Math.max(1, span.viewport.width);
-  const vh = Math.max(1, span.viewport.height);
+  const vw = Math.max(1, viewport.width);
+  const vh = Math.max(1, viewport.height);
 
   const leftPct = clamp01(minX / vw);
   const topPct = clamp01(minY / vh);
@@ -147,11 +149,7 @@ export function buildIndexedPdfPage(
     }
 
     const str = raw.str;
-    if (
-      fullText.length > 0 &&
-      !/\s$/.test(fullText) &&
-      !/^\s/.test(str)
-    ) {
+    if (fullText.length > 0 && !/\s$/.test(fullText) && !/^\s/.test(str)) {
       fullText += " ";
     }
 
@@ -176,8 +174,7 @@ export function buildIndexedPdfPage(
       tx,
       ty,
       pdfWidth,
-      pdfHeight,
-      viewport
+      pdfHeight
     });
 
     if (Boolean(raw.hasEOL) && !/\s$/.test(fullText)) {
@@ -187,6 +184,7 @@ export function buildIndexedPdfPage(
 
   return {
     pageNum,
+    viewport,
     fullText,
     fullTextLower: fullText.toLowerCase(),
     spans
@@ -203,18 +201,26 @@ export async function extractPdfDocumentSearchIndex(
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
     if (isCancelled()) return null;
     const page = await pdfDoc.getPage(pageNum);
-    if (isCancelled()) return null;
-    const viewport = page.getViewport({ scale: 1 });
-    const textContent = await page.getTextContent();
-    if (isCancelled()) return null;
+    try {
+      if (isCancelled()) return null;
+      const viewport = page.getViewport({ scale: 1 });
+      const textContent = await page.getTextContent();
+      if (isCancelled()) return null;
 
-    const indexedPage = buildIndexedPdfPage(
-      pageNum,
-      textContent.items,
-      viewport
-    );
-    nonWhitespaceChars += indexedPage.fullText.replace(/\s+/g, "").length;
-    pages.push(indexedPage);
+      const indexedPage = buildIndexedPdfPage(
+        pageNum,
+        textContent.items,
+        viewport
+      );
+      nonWhitespaceChars += indexedPage.fullText.replace(/\s+/g, "").length;
+      pages.push(indexedPage);
+    } finally {
+      try {
+        page.cleanup?.();
+      } catch {
+        // Ignore cleanup errors on already-released page proxies
+      }
+    }
   }
 
   return {
@@ -260,7 +266,9 @@ export function findPdfSearchMatches(
         const overlapStart = Math.max(hitStart, span.charStart) - span.charStart;
         const overlapEnd = Math.min(hitEnd, span.charEnd) - span.charStart;
         if (overlapEnd > overlapStart) {
-          rects.push(computeSpanSliceRect(span, overlapStart, overlapEnd));
+          rects.push(
+            computeSpanSliceRect(span, page.viewport, overlapStart, overlapEnd)
+          );
         }
       }
 

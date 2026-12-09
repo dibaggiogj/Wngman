@@ -13,6 +13,7 @@ import {
   MAX_CERTIFICATION_CARDS,
   readCertificationWalletImage,
   readRunTaxiWalletImage,
+  sanitizeCertificationExpDate,
   toPortableCertificationCards,
   updateCertificationCardMeta
 } from "@entities/profile/store";
@@ -169,5 +170,44 @@ describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
 
     await importCertificationsFromBackup(portable);
     expect(getCertificationCards()).toHaveLength(7);
+  });
+
+  it("Q20.3: compares whole local calendar days (day-before, EXPIRES TODAY, immediate 00:00 EXPIRED) and rejects rollover dates like 2026-02-31", () => {
+    expect(sanitizeCertificationExpDate("2026-02-31")).toBe("");
+    expect(sanitizeCertificationExpDate("2026-02-29")).toBe("");
+    expect(sanitizeCertificationExpDate("2026-04-31")).toBe("");
+    expect(sanitizeCertificationExpDate("2028-02-29")).toBe("2028-02-29");
+    expect(computeCertificationStatus("2026-02-31").state).toBe("none");
+
+    const expDate = "2026-12-10";
+    // Day before (local 23:45 on Dec 9) -> 1 day remaining
+    const dayBeforeLate = new Date(2026, 11, 9, 23, 45, 0, 0).getTime();
+    expect(computeCertificationStatus(expDate, dayBeforeLate)).toEqual({
+      state: "expiring",
+      daysRemaining: 1,
+      label: "EXPIRES IN 1D (2026-12-10)"
+    });
+
+    // Day OF expiry (both 00:05 and 23:55 local on Dec 10) -> EXPIRES TODAY (0D)
+    const dayOfEarly = new Date(2026, 11, 10, 0, 5, 0, 0).getTime();
+    const dayOfLate = new Date(2026, 11, 10, 23, 55, 0, 0).getTime();
+    expect(computeCertificationStatus(expDate, dayOfEarly)).toEqual({
+      state: "expiring",
+      daysRemaining: 0,
+      label: "EXPIRES TODAY (2026-12-10)"
+    });
+    expect(computeCertificationStatus(expDate, dayOfLate)).toEqual({
+      state: "expiring",
+      daysRemaining: 0,
+      label: "EXPIRES TODAY (2026-12-10)"
+    });
+
+    // Day AFTER expiry immediately at 00:00:01 local on Dec 11 -> flips immediately to EXPIRED (never lingers as "EXPIRES IN 0D")
+    const dayAfterMidnight = new Date(2026, 11, 11, 0, 0, 1, 0).getTime();
+    expect(computeCertificationStatus(expDate, dayAfterMidnight)).toEqual({
+      state: "expired",
+      daysRemaining: -1,
+      label: "EXPIRED (2026-12-10)"
+    });
   });
 });

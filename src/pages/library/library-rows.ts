@@ -11,16 +11,13 @@ import {
   type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
-  shareQuickRefCardViaQrOrFile,
-  shareTaskTemplateViaQrOrFile
-} from "@features/qr-sync/qr-modals";
-import {
   createSortModeToggleButton,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import {
   createUiIcon,
   setButtonIcon,
@@ -196,13 +193,23 @@ export function buildLibraryDocRow(
   metaLine.appendChild(detailSpan);
 
   const openDoc = (): void => {
-    void import("@features/doc-viewer/viewer-modal").then(
-      ({ openDocumentViewerModal }) => {
+    void loadLazyChunk("DOC_VIEWER_MODAL", () =>
+      import("@features/doc-viewer/viewer-modal")
+    )
+      .then(({ openDocumentViewerModal }) => {
         openDocumentViewerModal(doc, {
-          onShareCardQr: (c) => shareQuickRefCardViaQrOrFile(c)
+          onShareCardQr: (c) => {
+            void loadLazyChunk("QR_SHARE_CARD", () =>
+              import("@features/qr-sync/qr-modals")
+            )
+              .then(({ shareQuickRefCardViaQrOrFile }) =>
+                shareQuickRefCardViaQrOrFile(c)
+              )
+              .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
+          }
         });
-      }
-    );
+      })
+      .catch(() => showToast("DOCUMENT VIEWER UNAVAILABLE", "error"));
   };
 
   main.append(titleLine, metaLine);
@@ -220,11 +227,13 @@ export function buildLibraryDocRow(
   setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${doc.title}`);
   moreBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
-    void import("@pages/library/library-folder-modals").then(
-      ({ openDocRowActionsSheet }) => {
+    void loadLazyChunk("LIB_FOLDER_MODALS", () =>
+      import("@pages/library/library-folder-modals")
+    )
+      .then(({ openDocRowActionsSheet }) => {
         openDocRowActionsSheet(doc);
-      }
-    );
+      })
+      .catch(() => showToast("ACTIONS MENU UNAVAILABLE", "error"));
   });
 
   row.append(main, moreBtn);
@@ -251,9 +260,11 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   metaLine.textContent = parts.join(" • ");
 
   const openTaskEditor = (): void => {
-    void import("@pages/library/doc-task-modals").then(
-      ({ openTaskEditorModal }) => openTaskEditorModal(task)
-    );
+    void loadLazyChunk("DOC_TASK_MODALS", () =>
+      import("@pages/library/doc-task-modals")
+    )
+      .then(({ openTaskEditorModal }) => openTaskEditorModal(task))
+      .catch(() => showToast("TASK EDITOR UNAVAILABLE", "error"));
   };
 
   main.append(titleSpan, metaLine);
@@ -266,7 +277,15 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   qrBtn.type = "button";
   qrBtn.className = "btn-primary btn-xs";
   setNonDanglingText(qrBtn, "QR / SHARE");
-  qrBtn.addEventListener("click", () => void shareTaskTemplateViaQrOrFile(task));
+  qrBtn.addEventListener("click", () => {
+    void loadLazyChunk("QR_SHARE_TASK", () =>
+      import("@features/qr-sync/qr-modals")
+    )
+      .then(({ shareTaskTemplateViaQrOrFile }) =>
+        shareTaskTemplateViaQrOrFile(task)
+      )
+      .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
+  });
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
@@ -322,9 +341,11 @@ export function renderLibraryTasksPane(
   newBtn.id = "btn-lib-new-task";
   setButtonIcon(newBtn, "plus", "NEW TASK");
   newBtn.addEventListener("click", () => {
-    void import("@pages/library/doc-task-modals").then(
-      ({ openTaskEditorModal }) => openTaskEditorModal()
-    );
+    void loadLazyChunk("DOC_TASK_MODALS", () =>
+      import("@pages/library/doc-task-modals")
+    )
+      .then(({ openTaskEditorModal }) => openTaskEditorModal())
+      .catch(() => showToast("TASK EDITOR UNAVAILABLE", "error"));
   });
 
   const cfgBtn = document.createElement("button");
@@ -332,9 +353,11 @@ export function renderLibraryTasksPane(
   cfgBtn.className = "btn-secondary lib-tasks-cfg-btn";
   cfgBtn.textContent = "⚙ LOTO CONFIG";
   cfgBtn.addEventListener("click", () => {
-    void import("@pages/aircraft/loto-config-modal").then(
-      ({ openLotoConfigModal }) => openLotoConfigModal("items")
-    );
+    void loadLazyChunk("LOTO_CONFIG_MODAL", () =>
+      import("@pages/aircraft/loto-config-modal")
+    )
+      .then(({ openLotoConfigModal }) => openLotoConfigModal("items"))
+      .catch(() => showToast("LOTO CONFIG UNAVAILABLE", "error"));
   });
 
   const searchInput = document.createElement("input");

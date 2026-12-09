@@ -23,6 +23,7 @@ import { isPagesPreviewHostname } from "@features/crew-comms/reconnect-guard";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { apiFetchJson } from "@shared/lib/http";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
@@ -54,6 +55,10 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
 
   let isPanelActive = false;
   let fetchInFlight = false;
+  let fetchRequestSeq = 0;
+  let inFlightContextKey = "";
+  let activeAbortController: AbortController | null = null;
+  let statusDetailLoading = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   let currentEntries: readonly LiveBoardEntry[] = [];
   let currentFetchedAt = 0;
@@ -86,12 +91,17 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
   };
 
   const openStatusDetailLazy = (entry: LiveBoardEntry): void => {
-    void import("@pages/home/status-detail-modal")
+    if (statusDetailLoading) return;
+    statusDetailLoading = true;
+    void loadLazyChunk("STATUS_DETAIL_CHUNK_ERR", () =>
+      import("@pages/home/status-detail-modal")
+    )
       .then(({ openLiveBoardStatusDetailModal }) => {
         openLiveBoardStatusDetailModal(entry, openTailIntoLeftRail);
       })
-      .catch(() => {
-        recordDiagnosticError("LAZY", "STATUS_DETAIL_CHUNK_ERR");
+      .catch(() => {})
+      .finally(() => {
+        statusDetailLoading = false;
       });
   };
 
@@ -379,12 +389,24 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
       }
       return;
     }
-    if (fetchInFlight) return;
-
     const stationIcao = getHomeStationIcao() || "KDAL";
     const prof = getProfile();
     const groupId = prof.crewGroupId || "DEFAULT";
+    const contextKey = `${groupId}:${stationIcao}`;
 
+    if (fetchInFlight && inFlightContextKey === contextKey && !manualTap) {
+      return;
+    }
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+
+    fetchRequestSeq += 1;
+    const seq = fetchRequestSeq;
+    const controller = new AbortController();
+    activeAbortController = controller;
+    inFlightContextKey = contextKey;
     fetchInFlight = true;
     renderDom();
 
@@ -393,9 +415,18 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
         `/api/aircraft/board?station=${encodeURIComponent(stationIcao)}`,
         {
           auth: "crew",
+          signal: controller.signal,
           diagnosticScope: "LIVE_BOARD"
         }
       );
+
+      if (
+        seq !== fetchRequestSeq ||
+        (getProfile().crewGroupId || "DEFAULT") !== groupId ||
+        (getHomeStationIcao() || "KDAL") !== stationIcao
+      ) {
+        return;
+      }
 
       const nextGraceExp =
         res.isGrace && typeof res.graceExpiresAt === "number"
@@ -415,14 +446,21 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
       currentEntries = normalized;
       currentFetchedAt = nowTs;
       usingOfflineCache = false;
-      hydratedKey = `${groupId}:${stationIcao}`;
-      await saveCachedLiveBoardSnapshot({
-        groupId,
-        stationIcao,
-        aircraft: normalized,
-        fetchedAt: nowTs
-      });
+      hydratedKey = contextKey;
+      try {
+        await saveCachedLiveBoardSnapshot({
+          groupId,
+          stationIcao,
+          aircraft: normalized,
+          fetchedAt: nowTs
+        });
+      } catch {
+        recordDiagnosticError("LIVE_BOARD", "IDB_CACHE_WRITE_ERR");
+      }
     } catch (err: unknown) {
+      if (seq !== fetchRequestSeq || controller.signal.aborted) {
+        return;
+      }
       const wasRevoked = await handleRevokedCrewTokenError(err);
       if (wasRevoked) {
         currentEntries = [];
@@ -435,8 +473,14 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
         }
       }
     } finally {
-      fetchInFlight = false;
-      renderDom();
+      if (seq === fetchRequestSeq) {
+        if (activeAbortController === controller) {
+          activeAbortController = null;
+        }
+        fetchInFlight = false;
+        inFlightContextKey = "";
+        renderDom();
+      }
     }
   };
 
@@ -474,6 +518,11 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
       refresh(isPanelActive);
     }),
     onAppEvent("crew_group_switched", () => {
+      activeAbortController?.abort();
+      activeAbortController = null;
+      fetchRequestSeq += 1;
+      fetchInFlight = false;
+      inFlightContextKey = "";
       currentEntries = [];
       currentFetchedAt = 0;
       hydratedKey = "";
@@ -536,6 +585,8 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
     refresh,
     destroy: (): void => {
       stopPollTimer();
+      activeAbortController?.abort();
+      activeAbortController = null;
       for (const fn of unsubs) fn();
       unsubs.length = 0;
     }

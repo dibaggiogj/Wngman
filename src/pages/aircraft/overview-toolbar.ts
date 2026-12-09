@@ -18,8 +18,8 @@ import type {
   openAircraftTimersModal as OpenTimersModalFn,
   openAircraftToolBagModal as OpenToolBagModalFn
 } from "@pages/aircraft/timers-modal";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { onAppEvent } from "@shared/lib/events";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 
 export interface AircraftOverviewToolbarHandle {
@@ -42,7 +42,9 @@ function warmTimersModalChunk(): Promise<TimersModalModule | null> {
     return Promise.resolve(cachedTimersModalMod);
   }
   if (!timersModalLoadPromise) {
-    timersModalLoadPromise = import("@pages/aircraft/timers-modal")
+    timersModalLoadPromise = loadLazyChunk("AC_TIMERS_MODAL_CHUNK_ERR", () =>
+      import("@pages/aircraft/timers-modal")
+    )
       .then((mod) => {
         cachedTimersModalMod = mod;
         return mod;
@@ -233,29 +235,40 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     renderBarAndBag();
   };
 
+  let openingTimersModal = false;
   timersBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();
-    if (!ac) return;
+    if (!ac || openingTimersModal) return;
     if (cachedTimersModalMod) {
       cachedTimersModalMod.openAircraftTimersModal(ac.id);
       return;
     }
-    void warmTimersModalChunk().then((mod) => {
-      if (mod) mod.openAircraftTimersModal(ac.id);
-      else recordDiagnosticError("LAZY", "AC_TIMERS_MODAL_CHUNK_ERR");
-    });
+    openingTimersModal = true;
+    void warmTimersModalChunk()
+      .then((mod) => {
+        if (mod) mod.openAircraftTimersModal(ac.id);
+      })
+      .finally(() => {
+        openingTimersModal = false;
+      });
   });
 
+  let openingBagModal = false;
   bagBtn.addEventListener("click", () => {
+    if (openingBagModal) return;
     const partition = measureCurrentPartition();
     if (cachedTimersModalMod) {
       cachedTimersModalMod.openAircraftToolBagModal(partition);
       return;
     }
-    void warmTimersModalChunk().then((mod) => {
-      if (mod) mod.openAircraftToolBagModal(partition);
-      else recordDiagnosticError("LAZY", "AC_TOOL_BAG_MODAL_CHUNK_ERR");
-    });
+    openingBagModal = true;
+    void warmTimersModalChunk()
+      .then((mod) => {
+        if (mod) mod.openAircraftToolBagModal(partition);
+      })
+      .finally(() => {
+        openingBagModal = false;
+      });
   });
 
   let resizeObserver: ResizeObserver | null = null;

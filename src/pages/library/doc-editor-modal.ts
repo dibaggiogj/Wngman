@@ -5,8 +5,6 @@ import {
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import { getProfile } from "@entities/profile/store";
-import { pickLocalFile } from "@features/backup-io/backup-io";
-import { openFullscreenCameraModal } from "@features/camera-media/camera-modal";
 import { buildOrderedFolderSelectOptions } from "@pages/library/library-folder-modals";
 import {
   groupActiveFleetsByManufacturer,
@@ -15,6 +13,14 @@ import {
 import { ATA_CHAPTERS, LIMITS } from "@shared/config/constants";
 import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import {
+  encodeCanvasToImageBlob,
+  releaseOffscreenCanvas,
+  sniffBinaryMediaFormat,
+  truncateFileNamePreservingExt
+} from "@shared/lib/media-file";
+import { pickLocalFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -251,17 +257,75 @@ export function openDocumentEditorModal(
           pickBtn.addEventListener("click", () => {
             void (async () => {
               const file = await pickLocalFile(
-                "application/pdf,image/png,image/jpeg,image/webp"
+                "application/pdf,image/*,.heic,.heif"
               );
               if (!file) return;
-              if (file.size > LIMITS.MAX_DOC_BYTES) {
+
+              let chosenBlob: Blob = file;
+              let chosenName = file.name || "document";
+              let chosenMime = file.type || "application/octet-stream";
+
+              const lowerName = chosenName.toLowerCase();
+              const isHeicLike =
+                lowerName.endsWith(".heic") ||
+                lowerName.endsWith(".heif") ||
+                chosenMime.toLowerCase().includes("heic") ||
+                chosenMime.toLowerCase().includes("heif");
+
+              if (isHeicLike) {
+                const canvas = document.createElement("canvas");
+                let tempUrl = "";
+                try {
+                  const bitmap =
+                    typeof createImageBitmap === "function"
+                      ? await createImageBitmap(file)
+                      : await new Promise<HTMLImageElement>((resolve, reject) => {
+                          tempUrl = URL.createObjectURL(file);
+                          const img = new Image();
+                          img.onload = (): void => resolve(img);
+                          img.onerror = (): void =>
+                            reject(new Error("HEIC_DECODE_UNSUPPORTED"));
+                          img.src = tempUrl;
+                        });
+                  const scale = Math.min(
+                    1,
+                    2048 / Math.max(bitmap.width, bitmap.height, 1)
+                  );
+                  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                  const ctx = canvas.getContext("2d");
+                  if (!ctx) throw new Error("CANVAS_2D_UNAVAILABLE");
+                  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                  if ("close" in bitmap && typeof bitmap.close === "function") {
+                    bitmap.close();
+                  }
+                  const encoded = await encodeCanvasToImageBlob(canvas);
+                  chosenBlob = encoded.blob;
+                  chosenMime = encoded.mimeType;
+                  const outExt = chosenMime.includes("webp") ? "webp" : "jpg";
+                  chosenName = truncateFileNamePreservingExt(chosenName, outExt, 64);
+                } catch {
+                  showToast("UNSUPPORTED IMAGE FORMAT ON THIS BROWSER", "error");
+                  return;
+                } finally {
+                  if (tempUrl) URL.revokeObjectURL(tempUrl);
+                  releaseOffscreenCanvas(canvas);
+                }
+              } else {
+                const headSlice = await file.slice(0, 16).arrayBuffer().catch(() => new ArrayBuffer(0));
+                const sniffed = sniffBinaryMediaFormat(headSlice, chosenName, chosenMime);
+                chosenMime = sniffed.mimeType;
+                chosenName = truncateFileNamePreservingExt(chosenName, sniffed.ext, 64);
+              }
+
+              if (chosenBlob.size > LIMITS.MAX_DOC_BYTES) {
                 showToast("FILE EXCEEDS 15 MB LOCAL LIMIT", "error");
                 return;
               }
-              pendingBytes = file;
-              pendingFileName = file.name;
-              pendingMime = file.type || "application/octet-stream";
-              pendingByteSize = file.size;
+              pendingBytes = chosenBlob;
+              pendingFileName = chosenName;
+              pendingMime = chosenMime;
+              pendingByteSize = chosenBlob.size;
               if (!titleInput.value.trim()) {
                 titleInput.value = file.name
                   .replace(/\.[^.]+$/, "")
@@ -279,15 +343,26 @@ export function openDocumentEditorModal(
           snapBtn.setAttribute("aria-label", "SNAP DIAGRAM PHOTO");
           snapBtn.appendChild(createCameraSvg());
           snapBtn.addEventListener("click", () => {
-            openFullscreenCameraModal({
-              onCapture: (photo) => {
-                pendingBytes = photo.blob;
-                pendingMime = photo.mimeType;
-                pendingByteSize = photo.blob.size;
-                pendingFileName = `diagram-${Date.now()}.webp`;
-                updateFileStatusText();
-              }
-            });
+            void loadLazyChunk("CAMERA_MODAL_DOC", () =>
+              import("@features/camera-media/camera-modal")
+            )
+              .then(({ openFullscreenCameraModal }) => {
+                openFullscreenCameraModal({
+                  onCapture: (photo) => {
+                    pendingBytes = photo.blob;
+                    pendingMime = photo.mimeType;
+                    pendingByteSize = photo.blob.size;
+                    const ext = photo.mimeType.includes("png")
+                      ? "png"
+                      : photo.mimeType.includes("webp")
+                        ? "webp"
+                        : "jpg";
+                    pendingFileName = `diagram-${Date.now()}.${ext}`;
+                    updateFileStatusText();
+                  }
+                });
+              })
+              .catch(() => showToast("CAMERA MODULE UNAVAILABLE", "error"));
           });
           btnRow.append(pickBtn, snapBtn);
           updateFileStatusText();

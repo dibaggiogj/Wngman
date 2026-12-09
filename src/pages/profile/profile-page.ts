@@ -6,11 +6,6 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import {
-  exportWorkspaceJsonBackup,
-  importWorkspaceJsonBackup,
-  pickLocalFile
-} from "@features/backup-io/backup-io";
-import {
   openInstallAppModal,
   openPrivacyAndArchitectureModal,
   openSplitScreenGuideModal
@@ -42,6 +37,8 @@ import {
 import { copyDiagnosticsToClipboard } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform, normalizeStation3 } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { pickLocalFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -299,7 +296,13 @@ export function mountProfilePage(container: HTMLElement): void {
   expBtn.className = "btn-secondary";
   expBtn.textContent = "EXPORT WORKSPACE";
   expBtn.addEventListener("click", () => {
-    void exportWorkspaceJsonBackup();
+    void loadLazyChunk("BACKUP_EXPORT_JSON", () =>
+      import("@features/backup-io/backup-io")
+    )
+      .then((m) => m.exportWorkspaceJsonBackup())
+      .catch(() => {
+        showToast("BACKUP MODULE UNAVAILABLE", "error");
+      });
   });
 
   const impBtn = document.createElement("button");
@@ -311,8 +314,15 @@ export function mountProfilePage(container: HTMLElement): void {
       const file = await pickLocalFile(".json,application/json");
       if (!file) return;
       try {
-        const modals = await import("@features/backup-io/backup-modals");
-        await importWorkspaceJsonBackup(
+        const [ioMod, modals] = await Promise.all([
+          loadLazyChunk("BACKUP_IMPORT_JSON", () =>
+            import("@features/backup-io/backup-io")
+          ),
+          loadLazyChunk("BACKUP_MODALS", () =>
+            import("@features/backup-io/backup-modals")
+          )
+        ]);
+        await ioMod.importWorkspaceJsonBackup(
           file,
           modals.createInteractiveBackupRestoreOptions()
         );
@@ -364,7 +374,9 @@ export function mountProfilePage(container: HTMLElement): void {
   const wipeBtn = createHardenedClearStorageButton({
     onExportBackupFirst: async () => {
       const gestureStartedAtMs = Date.now();
-      const mod = await import("@features/backup-io/backup-io");
+      const mod = await loadLazyChunk("BACKUP_EXPORT_ZIP", () =>
+        import("@features/backup-io/backup-io")
+      );
       await mod.exportUnifiedFullBackupZip({
         includeCertPhotos: true,
         gestureStartedAtMs
@@ -526,7 +538,10 @@ export function mountProfilePage(container: HTMLElement): void {
   };
 
   onAppEvent("profile_changed", refreshProfileUi);
-  onAppEvent("storage_health_changed", refreshProfileUi);
+  onAppEvent("storage_health_changed", () => {
+    softGateSection.refresh();
+    storageHealthLine.refresh(false);
+  });
   onAppEvent("library_changed", () => {
     storageHealthLine.refresh(true);
     unifiedBackupControls.refreshEstimate();

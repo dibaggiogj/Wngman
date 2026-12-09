@@ -59,6 +59,10 @@ export function normalizeAircraftLaunchTail(tailRaw: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
   if (!cleanTail) return "";
+  // Preserve hyphenated foreign registrations (including digit-leading 9V-SMA, 9H-QAA, 4X-ECA)
+  if (cleanTail.includes("-") && !cleanTail.startsWith("N-")) {
+    return cleanTail.slice(0, 12);
+  }
   const normalized = /^[0-9]/.test(cleanTail)
     ? `N${cleanTail.replace(/-/g, "")}`
     : cleanTail.startsWith("N")
@@ -523,9 +527,6 @@ export async function overwriteAircraftPhotoBinary(
       ? "jpg"
       : "webp";
   const nextOpfsPath = `${AC_PHOTOS_ROOT}/${acId}/${existingMeta.id}.${ext}`;
-  if (nextOpfsPath !== existingMeta.opfsPath) {
-    await deleteLocalBinary(existingMeta.opfsPath);
-  }
   await writeLocalBinary(nextOpfsPath, blob);
   return {
     ...existingMeta,

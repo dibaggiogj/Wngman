@@ -1,5 +1,9 @@
 import type { PhotoStampContext } from "@features/camera-media/photo-viewer";
 import { toIcaoStation } from "@shared/lib/format";
+import {
+  encodeCanvasToImageBlob,
+  releaseOffscreenCanvas
+} from "@shared/lib/media-file";
 
 export function resolvePhotoCaptureUtcMs(
   context: Pick<PhotoStampContext, "capturedAtMs" | "createdAtMs">,
@@ -153,46 +157,16 @@ async function decodeSourceBlob(blob: Blob): Promise<{
   });
 }
 
-async function encodeExportCanvas(
-  canvas: HTMLCanvasElement,
-  preferredMime: string,
-  quality = 0.88
-): Promise<Blob> {
-  const tryMime = (mime: string): Promise<Blob | null> =>
-    new Promise((resolve) => {
-      canvas.toBlob((b) => resolve(b), mime, quality);
-    });
-
-  const primaryMime =
-    preferredMime.includes("png")
-      ? "image/png"
-      : preferredMime.includes("jpeg") || preferredMime.includes("jpg")
-        ? "image/jpeg"
-        : "image/webp";
-
-  const primary = await tryMime(primaryMime);
-  if (primary && primary.size > 0) return primary;
-
-  const fallback = await tryMime("image/jpeg");
-  if (fallback && fallback.size > 0) return fallback;
-
-  throw new Error("STAMP_ENCODE_FAILED");
-}
-
-/**
- * Non-destructively composites the Tail/Station/UTC corner strip onto an
- * offscreen <canvas> copy for SAVE / SHARE without mutating the stored OPFS blob.
- */
 export async function renderWatermarkedPhotoCopy(
   sourceBlob: Blob,
   context: PhotoStampContext
 ): Promise<Blob> {
   const stampText = formatPhotoUtcWatermark(context);
   const decoded = await decodeSourceBlob(sourceBlob);
+  const canvas = document.createElement("canvas");
   try {
     const outW = Math.max(1, Math.round(decoded.width));
     const outH = Math.max(1, Math.round(decoded.height));
-    const canvas = document.createElement("canvas");
     canvas.width = outW;
     canvas.height = outH;
     const ctx = canvas.getContext("2d");
@@ -201,8 +175,14 @@ export async function renderWatermarkedPhotoCopy(
     }
     ctx.drawImage(decoded.source, 0, 0, outW, outH);
     drawWatermarkStripOnContext(ctx, outW, outH, stampText);
-    return await encodeExportCanvas(canvas, sourceBlob.type || "image/webp");
+    const encoded = await encodeCanvasToImageBlob(
+      canvas,
+      sourceBlob.type || "image/webp",
+      0.88
+    );
+    return encoded.blob;
   } finally {
     decoded.dispose();
+    releaseOffscreenCanvas(canvas);
   }
 }

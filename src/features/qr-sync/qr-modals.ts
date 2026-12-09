@@ -29,8 +29,12 @@ import {
 } from "@features/qr-sync/qr-zip-url";
 import { APP_VERSION, LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { onAppEvent } from "@shared/lib/events";
 import { createTorchToggleController } from "@shared/lib/torch";
-import { shareOrDownloadGeneratedFile } from "@shared/ui/file-share";
+import {
+  pickLocalFile,
+  shareOrDownloadGeneratedFile
+} from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -385,25 +389,52 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
   let handlingDecode = false;
   const torchCtrl = createTorchToggleController("btn-secondary btn-icon-sq qr-torch-btn");
 
-  const stopAll = (): void => {
+  let workCanvasRef: HTMLCanvasElement | null = null;
+  const stopAllAsync = async (): Promise<void> => {
     stopped = true;
     if (scanTimer) {
       clearTimeout(scanTimer);
       scanTimer = null;
     }
-    torchCtrl.reset();
-    stopCameraTracks(stream);
+    if (workCanvasRef) {
+      workCanvasRef.width = 0;
+      workCanvasRef.height = 0;
+    }
+    const currentStream = stream;
     stream = null;
+    await torchCtrl.reset();
+    stopCameraTracks(currentStream);
+  };
+
+  const stopAllSyncOrSettle = (): void => {
+    stopped = true;
+    if (scanTimer) {
+      clearTimeout(scanTimer);
+      scanTimer = null;
+    }
+    if (workCanvasRef) {
+      workCanvasRef.width = 0;
+      workCanvasRef.height = 0;
+    }
+    const currentStream = stream;
+    stream = null;
+    void torchCtrl.reset().finally(() => {
+      stopCameraTracks(currentStream);
+    });
   };
 
   let closeModalRef: (() => void) | null = null;
   const onVisChange = (): void => {
     if (document.visibilityState === "hidden") {
-      stopAll();
+      stopAllSyncOrSettle();
       closeModalRef?.();
     }
   };
   document.addEventListener("visibilitychange", onVisChange);
+  const unsubNav = onAppEvent("navigate", () => {
+    stopAllSyncOrSettle();
+    closeModalRef?.();
+  });
 
   openCustomModal({
     title: options.title ?? "SCAN DOWNLOCK HUD QR CODE",
@@ -411,7 +442,8 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
     closeOnBackdrop: true,
     onClose: () => {
       document.removeEventListener("visibilitychange", onVisChange);
-      stopAll();
+      unsubNav();
+      stopAllSyncOrSettle();
     },
     render: (bodyEl, handle) => {
       closeModalRef = handle.close;
@@ -488,7 +520,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             }
             return;
           }
-          stopAll();
+          await stopAllAsync();
           handle.close();
           showToast(onlineRes.title, "success");
           options.onDecoded?.({
@@ -502,7 +534,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         if (options.expectedKind !== "crew_unlock") {
           const zipUrlCheck = parseSafeLibraryZipUrl(trimmedVal);
           if (zipUrlCheck.kind === "valid_zip_url") {
-            stopAll();
+            await stopAllAsync();
             handle.close();
             openExternalZipUrlConfirmModal(zipUrlCheck);
             return;
@@ -534,49 +566,39 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           showToast("NOT A CREW ACCESS QR", "error");
           return;
         }
-        stopAll();
+        await stopAllAsync();
         handle.close();
         showToast(`IMPORTED: ${decoded.title}`, "success");
         options.onDecoded?.(decoded);
       };
 
       photoScanBtn.addEventListener("click", () => {
-        const picker = document.createElement("input");
-        picker.type = "file";
-        picker.accept = "image/*";
-        picker.className = "hidden";
-        document.body.appendChild(picker);
-        picker.addEventListener(
-          "change",
-          () => {
-            const file = picker.files?.[0];
-            picker.remove();
-            if (!file) return;
-            void (async () => {
-              statusEl.textContent = "ANALYZING PHOTO FOR QR...";
-              try {
-                const raw = await decodeQrFromPhotoFile(file);
-                if (!raw) {
-                  statusEl.textContent = "NO QR CODE DETECTED IN PHOTO";
-                  showToast("NO QR CODE FOUND IN PHOTO", "error");
-                  return;
-                }
-                await applyRawText(raw);
-              } catch {
-                recordDiagnosticError("QR", "PHOTO_DECODE_FAILED");
-                showToast("COULD NOT READ PHOTO", "error");
-              }
-            })();
-          },
-          { once: true }
-        );
-        picker.click();
+        void (async () => {
+          const file = await pickLocalFile("image/*");
+          if (!file || stopped) return;
+          statusEl.textContent = "ANALYZING PHOTO FOR QR...";
+          try {
+            const raw = await decodeQrFromPhotoFile(file);
+            if (stopped) return;
+            if (!raw) {
+              statusEl.textContent = "NO QR CODE DETECTED IN PHOTO";
+              showToast("NO QR CODE FOUND IN PHOTO", "error");
+              return;
+            }
+            await applyRawText(raw);
+          } catch {
+            if (stopped) return;
+            recordDiagnosticError("QR", "PHOTO_DECODE_FAILED");
+            showToast("COULD NOT READ PHOTO", "error");
+          }
+        })();
       });
 
       actions.append(torchCtrl.buttonEl, photoScanBtn, closeBtn);
       bodyEl.append(stage, statusEl, actions);
 
       const workCanvas = document.createElement("canvas");
+      workCanvasRef = workCanvas;
       const workCtx = workCanvas.getContext("2d", { willReadFrequently: true });
 
       void (async () => {
@@ -610,33 +632,47 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           statusEl.textContent = "ALIGN QR CODE INSIDE THE AMBER FRAME";
 
           const tick = async (): Promise<void> => {
-            if (stopped || handlingDecode) return;
-            if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
-              try {
-                let frameDetected = false;
-                if (nativeDetector) {
+            if (stopped) return;
+            if (
+              !handlingDecode &&
+              video.readyState >= 2 &&
+              video.videoWidth > 0 &&
+              video.videoHeight > 0
+            ) {
+              let frameDetected = false;
+              if (nativeDetector) {
+                try {
                   const codes = await nativeDetector.detect(video);
                   const val = codes[0]?.rawValue?.trim();
                   if (val) {
                     frameDetected = true;
                     await applyRawText(val);
                   }
+                } catch {
+                  // Fall back to jsQR below if native BarcodeDetector.detect throws
                 }
-                if (!frameDetected && !stopped && workCtx) {
-                  const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
+              }
+              if (!frameDetected && !stopped && !handlingDecode && workCtx) {
+                try {
+                  const scale = Math.min(
+                    1,
+                    1024 / Math.max(video.videoWidth, video.videoHeight)
+                  );
                   const sw = Math.max(1, Math.round(video.videoWidth * scale));
                   const sh = Math.max(1, Math.round(video.videoHeight * scale));
                   workCanvas.width = sw;
                   workCanvas.height = sh;
                   workCtx.drawImage(video, 0, 0, sw, sh);
                   const frame = workCtx.getImageData(0, 0, sw, sh);
-                  const jsQrHit = jsQR(frame.data, sw, sh, { inversionAttempts: "attemptBoth" });
+                  const jsQrHit = jsQR(frame.data, sw, sh, {
+                    inversionAttempts: "attemptBoth"
+                  });
                   if (jsQrHit?.data) {
                     await applyRawText(jsQrHit.data);
                   }
+                } catch {
+                  // Continue scanning next frame
                 }
-              } catch {
-                // Continue scanning next frame
               }
             }
             if (!stopped) {

@@ -10,7 +10,6 @@ import {
   getTasksForAircraftFleet,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
-import { shareQuickRefCardViaQrOrFile } from "@features/qr-sync/qr-modals";
 import {
   createSortModeToggleButton,
   type LibrarySortMode
@@ -18,6 +17,7 @@ import {
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
@@ -240,14 +240,30 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
   infoSpan.textContent = `• ${doc.ataChapter} • ${formatByteSize(doc.fileSize)}`;
   metaLine.append(localSpan, infoSpan);
 
+  const shareCardLazy = (cardDoc: LocalDocumentMeta): void => {
+    void loadLazyChunk("QR_SHARE_CARD", () =>
+      import("@features/qr-sync/qr-modals")
+    )
+      .then(({ shareQuickRefCardViaQrOrFile }) =>
+        shareQuickRefCardViaQrOrFile(cardDoc)
+      )
+      .catch(() => {
+        showToast("SHARE MODULE UNAVAILABLE", "error");
+      });
+  };
+
   const openDoc = (): void => {
-    void import("@features/doc-viewer/viewer-modal").then(
-      ({ openDocumentViewerModal }) => {
+    void loadLazyChunk("DOC_VIEWER_MODAL", () =>
+      import("@features/doc-viewer/viewer-modal")
+    )
+      .then(({ openDocumentViewerModal }) => {
         openDocumentViewerModal(doc, {
-          onShareCardQr: (cardDoc) => shareQuickRefCardViaQrOrFile(cardDoc)
+          onShareCardQr: (cardDoc) => shareCardLazy(cardDoc)
         });
-      }
-    );
+      })
+      .catch(() => {
+        showToast("DOCUMENT VIEWER UNAVAILABLE", "error");
+      });
   };
 
   main.append(titleLine, metaLine);
@@ -268,11 +284,17 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
   shareBtn.textContent = doc.kind === "card" ? "QR / SHARE" : "SHARE / AIRDROP";
   shareBtn.addEventListener("click", () => {
     if (doc.kind === "card") {
-      void shareQuickRefCardViaQrOrFile(doc);
+      shareCardLazy(doc);
     } else {
-      void import("@features/doc-viewer/viewer-modal").then(
-        ({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc)
-      );
+      void loadLazyChunk("DOC_VIEWER_SHARE", () =>
+        import("@features/doc-viewer/viewer-modal")
+      )
+        .then(({ shareOrDownloadLocalDocument }) =>
+          shareOrDownloadLocalDocument(doc)
+        )
+        .catch(() => {
+          showToast("SHARE MODULE UNAVAILABLE", "error");
+        });
     }
   });
 

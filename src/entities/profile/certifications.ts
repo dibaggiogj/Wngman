@@ -75,11 +75,47 @@ export function sanitizeCertificationLabel(rawLabel: unknown): string {
     : "";
 }
 
-export function sanitizeCertificationExpDate(rawDate: unknown): string {
-  if (typeof rawDate !== "string") return "";
+interface ParsedIsoLocalDateParts {
+  readonly clean: string;
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+}
+
+function parseValidIsoLocalDateParts(
+  rawDate: unknown
+): ParsedIsoLocalDateParts | null {
+  if (typeof rawDate !== "string") return null;
   const clean = rawDate.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return "";
-  return Number.isFinite(Date.parse(`${clean}T23:59:59`)) ? clean : "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
+  const probe = new Date(year, month - 1, day);
+  if (
+    probe.getFullYear() !== year ||
+    probe.getMonth() !== month - 1 ||
+    probe.getDate() !== day
+  ) {
+    return null;
+  }
+  return { clean, year, month, day };
+}
+
+export function sanitizeCertificationExpDate(rawDate: unknown): string {
+  return parseValidIsoLocalDateParts(rawDate)?.clean ?? "";
 }
 
 export function getWalletCardOpfsPath(
@@ -94,22 +130,45 @@ export function computeCertificationStatus(
   expDateIso: string,
   nowMs = Date.now()
 ): RunTaxiStatus {
-  const clean = sanitizeCertificationExpDate(expDateIso);
-  if (!clean) return { state: "none", daysRemaining: 0, label: "" };
-  const expEndMs = Date.parse(`${clean}T23:59:59`);
-  if (!Number.isFinite(expEndMs)) return { state: "none", daysRemaining: 0, label: "" };
-  const days = Math.ceil((expEndMs - nowMs) / (24 * 60 * 60 * 1000));
+  const parts = parseValidIsoLocalDateParts(expDateIso);
+  if (!parts) return { state: "none", daysRemaining: 0, label: "" };
+
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const nowLocal = new Date(safeNowMs);
+  const todayDayUtc = Date.UTC(
+    nowLocal.getFullYear(),
+    nowLocal.getMonth(),
+    nowLocal.getDate()
+  );
+  const expDayUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
+  const days = Math.round((expDayUtc - todayDayUtc) / 86_400_000);
+
   if (days < 0) {
-    return { state: "expired", daysRemaining: days, label: `EXPIRED (${clean})` };
+    return {
+      state: "expired",
+      daysRemaining: days,
+      label: `EXPIRED (${parts.clean})`
+    };
+  }
+  if (days === 0) {
+    return {
+      state: "expiring",
+      daysRemaining: 0,
+      label: `EXPIRES TODAY (${parts.clean})`
+    };
   }
   if (days <= LIMITS.RUN_TAXI_EXPIRING_DAYS) {
     return {
       state: "expiring",
       daysRemaining: days,
-      label: `EXPIRES IN ${days}D (${clean})`
+      label: `EXPIRES IN ${days}D (${parts.clean})`
     };
   }
-  return { state: "valid", daysRemaining: days, label: `CURRENT • EXP ${clean}` };
+  return {
+    state: "valid",
+    daysRemaining: days,
+    label: `CURRENT • EXP ${parts.clean}`
+  };
 }
 
 export const computeRunTaxiStatus = computeCertificationStatus;

@@ -1,4 +1,8 @@
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import {
+  encodeCanvasToImageBlob,
+  releaseOffscreenCanvas
+} from "@shared/lib/media-file";
 import { showToast } from "@shared/ui/toast-modal";
 
 export type MarkupTool = "arrow" | "circle" | "freehand";
@@ -188,34 +192,6 @@ export function renderMarkupStrokesOnContext(
   }
 }
 
-async function encodeCanvasBlob(
-  canvas: HTMLCanvasElement,
-  preferredMime: string,
-  quality = 0.86
-): Promise<{ readonly blob: Blob; readonly mimeType: string }> {
-  const tryMime = (mime: string): Promise<Blob | null> =>
-    new Promise((resolve) => {
-      canvas.toBlob((b) => resolve(b), mime, quality);
-    });
-
-  const firstMime = preferredMime.includes("jpeg") || preferredMime.includes("jpg")
-    ? "image/jpeg"
-    : "image/webp";
-
-  const primary = await tryMime(firstMime);
-  if (primary && primary.size > 0) {
-    return { blob: primary, mimeType: primary.type || firstMime };
-  }
-
-  const fallbackMime = firstMime === "image/webp" ? "image/jpeg" : "image/webp";
-  const fallback = await tryMime(fallbackMime);
-  if (fallback && fallback.size > 0) {
-    return { blob: fallback, mimeType: fallback.type || fallbackMime };
-  }
-
-  throw new Error("MARKUP_ENCODE_FAILED");
-}
-
 async function decodeBlobDrawable(blob: Blob): Promise<{
   readonly source: CanvasImageSource;
   readonly width: number;
@@ -259,10 +235,10 @@ export async function flattenPhotoWithMarkup(
   strokes: readonly MarkupStroke[]
 ): Promise<FlattenedMarkupResult> {
   const decoded = await decodeBlobDrawable(sourceBlob);
+  const canvas = document.createElement("canvas");
   try {
     const outW = Math.max(1, Math.round(decoded.width));
     const outH = Math.max(1, Math.round(decoded.height));
-    const canvas = document.createElement("canvas");
     canvas.width = outW;
     canvas.height = outH;
     const ctx = canvas.getContext("2d");
@@ -271,7 +247,11 @@ export async function flattenPhotoWithMarkup(
     }
     ctx.drawImage(decoded.source, 0, 0, outW, outH);
     renderMarkupStrokesOnContext(ctx, outW, outH, strokes);
-    const encoded = await encodeCanvasBlob(canvas, sourceBlob.type || "image/webp");
+    const encoded = await encodeCanvasToImageBlob(
+      canvas,
+      sourceBlob.type || "image/webp",
+      0.86
+    );
     return {
       blob: encoded.blob,
       width: outW,
@@ -280,6 +260,7 @@ export async function flattenPhotoWithMarkup(
     };
   } finally {
     decoded.dispose();
+    releaseOffscreenCanvas(canvas);
   }
 }
 
@@ -517,6 +498,7 @@ export function mountPhotoMarkupEditor(
   return {
     destroy: (): void => {
       resizeObs?.disconnect();
+      releaseOffscreenCanvas(canvas);
       canvas.remove();
       options.toolbarHostEl.innerHTML = "";
     }

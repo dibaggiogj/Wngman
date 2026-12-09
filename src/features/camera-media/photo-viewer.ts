@@ -1,5 +1,5 @@
 import type { LocalPhotoMeta } from "@entities/home-workspace/store";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export interface UpdatedPhotoPayload {
@@ -40,6 +40,13 @@ export interface ThumbnailStripOptions {
 }
 
 const stripObjectUrls = new WeakMap<HTMLElement, string[]>();
+const stripSignatures = new WeakMap<HTMLElement, string>();
+
+function computePhotoStripSignature(photos: readonly LocalPhotoMeta[]): string {
+  return photos
+    .map((p) => `${p.id}:${p.opfsPath}:${p.width}x${p.height}`)
+    .join("|");
+}
 
 function revokeUrlList(urls: readonly string[] | undefined): void {
   if (!urls) return;
@@ -53,12 +60,13 @@ function revokeUrlList(urls: readonly string[] | undefined): void {
 }
 
 export function openPhotoViewerModal(options: PhotoViewerOptions): void {
-  void import("./photo-viewer-modal")
+  void loadLazyChunk("PHOTO_VIEWER_CHUNK_ERR", () =>
+    import("./photo-viewer-modal")
+  )
     .then(({ openPhotoViewerModalImpl }) => {
       openPhotoViewerModalImpl(options);
     })
     .catch(() => {
-      recordDiagnosticError("LAZY", "PHOTO_VIEWER_CHUNK_ERR");
       showToast("PHOTO VIEWER UNAVAILABLE", "error");
     });
 }
@@ -66,12 +74,22 @@ export function openPhotoViewerModal(options: PhotoViewerOptions): void {
 export function clearPhotoThumbnailUrls(container: HTMLElement): void {
   revokeUrlList(stripObjectUrls.get(container));
   stripObjectUrls.delete(container);
+  stripSignatures.delete(container);
 }
 
 export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void {
   const { container, photos } = options;
+  const nextSignature = computePhotoStripSignature(photos);
+  if (
+    photos.length > 0 &&
+    container.childElementCount === photos.length &&
+    stripSignatures.get(container) === nextSignature
+  ) {
+    return;
+  }
   clearPhotoThumbnailUrls(container);
   container.innerHTML = "";
+  stripSignatures.set(container, nextSignature);
 
   if (photos.length === 0) return;
 

@@ -3,10 +3,7 @@ import type {
   ChecklistNoteItem,
   LocalPhotoMeta
 } from "@entities/home-workspace/store";
-import {
-  openFullscreenCameraModal,
-  type CapturedPhotoResult
-} from "@features/camera-media/camera-modal";
+import type { CapturedPhotoResult } from "@features/camera-media/camera-modal";
 import {
   clearPhotoThumbnailUrls,
   renderPhotoThumbnailStrip,
@@ -14,6 +11,7 @@ import {
   type UpdatedPhotoPayload
 } from "@features/camera-media/photo-viewer";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
@@ -182,12 +180,20 @@ export function createNotepadPhotosWidget(
   });
 
   camBtn.addEventListener("click", () => {
-    openFullscreenCameraModal({
-      onCapture: async (captured) => {
-        await config.onCapturePhoto(captured);
-        showToast("PHOTO SAVED ON THIS DEVICE", "success");
-      }
-    });
+    void loadLazyChunk("CAMERA_MODAL_NOTEPAD", () =>
+      import("@features/camera-media/camera-modal")
+    )
+      .then(({ openFullscreenCameraModal }) => {
+        openFullscreenCameraModal({
+          onCapture: async (captured) => {
+            await config.onCapturePhoto(captured);
+            showToast("PHOTO SAVED ON THIS DEVICE", "success");
+          }
+        });
+      })
+      .catch(() => {
+        showToast("CAMERA MODULE UNAVAILABLE", "error");
+      });
   });
 
   clearBtn.addEventListener("click", () => {

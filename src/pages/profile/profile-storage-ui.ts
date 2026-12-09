@@ -10,8 +10,10 @@ import {
 } from "@entities/profile/storage-health";
 import {
   getCertificationCards,
+  getProfile,
   isCrewUnlocked,
-  isProfileUnlocked
+  isProfileUnlocked,
+  readCertificationWalletImage
 } from "@entities/profile/store";
 import { getAllTaskTemplates } from "@entities/tasks/store";
 import {
@@ -20,6 +22,7 @@ import {
 } from "@features/device-guides/device-guides";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { formatByteSize } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
@@ -335,9 +338,13 @@ export function createBlankProfileQuickRestoreCard(): {
   restoreBtn.className = "btn-primary btn-full";
   restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP / .JSON)";
   restoreBtn.addEventListener("click", () => {
-    void import("@features/backup-io/backup-modals").then((m) =>
-      m.openGuidedBackupRestoreFlow()
-    );
+    void loadLazyChunk("BACKUP_RESTORE_FLOW", () =>
+      import("@features/backup-io/backup-modals")
+    )
+      .then((m) => m.openGuidedBackupRestoreFlow())
+      .catch(() => {
+        showToast("BACKUP RESTORE UNAVAILABLE", "error");
+      });
   });
 
   cardEl.append(head, stepsEl, restoreBtn);
@@ -392,9 +399,13 @@ export function createUnifiedWorkspaceBackupControls(): {
   restoreBtn.className = "btn-secondary btn-full";
   restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP / .JSON)";
   restoreBtn.addEventListener("click", () => {
-    void import("@features/backup-io/backup-modals").then((m) =>
-      m.openGuidedBackupRestoreFlow()
-    );
+    void loadLazyChunk("BACKUP_RESTORE_FLOW", () =>
+      import("@features/backup-io/backup-modals")
+    )
+      .then((m) => m.openGuidedBackupRestoreFlow())
+      .catch(() => {
+        showToast("BACKUP RESTORE UNAVAILABLE", "error");
+      });
   });
 
   let estSeq = 0;
@@ -402,15 +413,29 @@ export function createUnifiedWorkspaceBackupControls(): {
     estSeq += 1;
     const seq = estSeq;
     const includeCertPhotos = certChk.checked;
-    void import("@features/backup-io/backup-io")
-      .then((m) => m.estimateUnifiedBackupSizeBytes({ includeCertPhotos }))
-      .then((bytes) => {
-        if (seq !== estSeq || !saveZipBtn.isConnected) return;
-        saveZipBtn.textContent = `SAVE BACKUP (.ZIP • ${formatByteSize(bytes)})`;
-      })
-      .catch(() => {
-        if (seq === estSeq) saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
-      });
+    void (async () => {
+      let total = 16_384;
+      for (const doc of getAllDocuments()) {
+        total +=
+          doc.kind === "card"
+            ? doc.cardBody.length * 2 + 512
+            : Math.max(0, doc.fileSize || 0);
+      }
+      if (includeCertPhotos) {
+        for (const card of getProfile().certifications) {
+          for (const side of ["front", "back"] as const) {
+            const hasSide = side === "front" ? card.hasFront : card.hasBack;
+            if (!hasSide) continue;
+            const blob = await readCertificationWalletImage(card.id, side);
+            if (blob) total += blob.size;
+          }
+        }
+      }
+      if (seq !== estSeq || !saveZipBtn.isConnected) return;
+      saveZipBtn.textContent = `SAVE BACKUP (.ZIP • ${formatByteSize(total)})`;
+    })().catch(() => {
+      if (seq === estSeq) saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
+    });
   };
 
   certChk.addEventListener("change", refreshEstimate);
@@ -421,13 +446,18 @@ export function createUnifiedWorkspaceBackupControls(): {
     exporting = true;
     saveZipBtn.disabled = true;
     const gestureStartedAtMs = Date.now();
-    void import("@features/backup-io/backup-io")
+    void loadLazyChunk("BACKUP_EXPORT_ZIP", () =>
+      import("@features/backup-io/backup-io")
+    )
       .then((m) =>
         m.exportUnifiedFullBackupZip({
           includeCertPhotos: certChk.checked,
           gestureStartedAtMs
         })
       )
+      .catch(() => {
+        showToast("BACKUP EXPORT UNAVAILABLE", "error");
+      })
       .finally(() => {
         exporting = false;
         saveZipBtn.disabled = false;

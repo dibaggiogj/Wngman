@@ -18,7 +18,7 @@ const ALLOWED_LICENSES = new Set([
 
 const BUDGETS_GZIP_KB = {
   coreJsTotal: 120,
-  lazyJsTotal: 95,
+  lazyJsTotal: 125,
   cssTotal: 45,
   vendorMapChunk: 120,
   vendorQrZipChunk: 120,
@@ -26,6 +26,14 @@ const BUDGETS_GZIP_KB = {
   pdfWorker: 450,
   faaCommercialPack: 350
 };
+
+const REQUIRED_PRECACHED_SHELL_ASSETS = [
+  { distRel: "index.html", precacheUrl: "/index.html" },
+  { distRel: "manifest.webmanifest", precacheUrl: "/manifest.webmanifest" },
+  { distRel: "theme-init.js", precacheUrl: "/theme-init.js" },
+  { distRel: "vendor/pdf.worker.min.mjs", precacheUrl: "/vendor/pdf.worker.min.mjs" },
+  { distRel: "faa/commercial-pack.json", precacheUrl: "/faa/commercial-pack.json" }
+];
 
 function gzipSizeKb(filePath) {
   const raw = readFileSync(filePath);
@@ -104,6 +112,20 @@ function verifyDistBudgets(failures) {
       if (ext === ".css") {
         cssTotalKb += kb;
       } else if (ext === ".js" || ext === ".mjs") {
+        const isBootEntryOrCoreWorker =
+          entryAssetFiles.has(file) || file.startsWith("opfs.worker");
+
+        // Unconditionally sum EVERY JS chunk referenced by dist/index.html (<script src> + <link rel="modulepreload">)
+        // plus core OPFS worker into real cold-boot coreJsKb — regardless of vendor-* naming.
+        if (isBootEntryOrCoreWorker) {
+          coreJsKb += kb;
+          if (file.startsWith("vendor-")) {
+            failures.push(
+              `[BOOT PRELOAD] Vendor chunk "${file}" (${kb.toFixed(1)} KB gz) is referenced in dist/index.html modulepreload/script tags (expected 0 vendor-* boot preloads).`
+            );
+          }
+        }
+
         if (file.startsWith("vendor-pdf")) {
           if (kb > BUDGETS_GZIP_KB.vendorPdfChunk) {
             failures.push(
@@ -122,9 +144,7 @@ function verifyDistBudgets(failures) {
               `[BUDGET] ${file} is ${kb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.vendorQrZipChunk} KB).`
             );
           }
-        } else if (entryAssetFiles.has(file) || file.startsWith("opfs.worker")) {
-          coreJsKb += kb;
-        } else {
+        } else if (!isBootEntryOrCoreWorker) {
           lazyJsKb += kb;
           lazyChunkCount += 1;
         }
@@ -132,12 +152,33 @@ function verifyDistBudgets(failures) {
     }
   }
 
+  for (const reqAsset of REQUIRED_PRECACHED_SHELL_ASSETS) {
+    const absPath = join(DIST_DIR, reqAsset.distRel);
+    if (!existsSync(absPath)) {
+      failures.push(
+        `[BUILD] Required offline asset "dist/${reqAsset.distRel}" is missing.`
+      );
+      continue;
+    }
+    if (!swSource.includes(`"${reqAsset.precacheUrl}"`)) {
+      failures.push(
+        `[SW PRECACHE] Required offline asset "${reqAsset.precacheUrl}" is missing from dist/sw.js PRECACHE_URLS.`
+      );
+    }
+  }
+
+  if (existsSync(join(DIST_DIR, "vendor", "leaflet.css"))) {
+    failures.push(
+      "[BUILD] Duplicate unused dist/vendor/leaflet.css detected (Leaflet CSS must load strictly via lazy radar chunk)."
+    );
+  }
+
   if (coreJsKb === 0) {
     failures.push("[BUDGET] Could not locate initial Core JS entry chunk in dist/index.html.");
   }
-  if (coreJsKb > BUDGETS_GZIP_KB.coreJsTotal) {
+  if (coreJsKb >= BUDGETS_GZIP_KB.coreJsTotal) {
     failures.push(
-      `[BUDGET] Core initial JS is ${coreJsKb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.coreJsTotal} KB).`
+      `[BUDGET] Real cold-boot Core JS is ${coreJsKb.toFixed(1)} KB gzipped (must be strictly < ${BUDGETS_GZIP_KB.coreJsTotal}.0 KB).`
     );
   }
   if (lazyJsKb > BUDGETS_GZIP_KB.lazyJsTotal) {

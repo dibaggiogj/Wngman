@@ -64,6 +64,7 @@ function cleanTailKey(rawTail: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
   if (!clean) return "";
+  if (clean.includes("-") && !clean.startsWith("N-")) return clean.slice(0, 12);
   if (/^[0-9]/.test(clean)) return `N${clean.replace(/-/g, "")}`;
   if (clean.startsWith("N")) return clean.replace(/-/g, "");
   return clean;
@@ -194,10 +195,10 @@ async function ensureCommercialPackLoaded(): Promise<
         return commercialPackCache;
       }
     } catch {
-      // Offline cold-boot before SW precache or test environment without static server
+      // Offline cold-boot before SW precache or test environment without static server:
+      // leave commercialPackCache = null so future calls retry cleanly instead of latching {}.
     }
-    commercialPackCache = {};
-    return commercialPackCache;
+    return {};
   })();
 
   try {
@@ -247,7 +248,7 @@ export async function resolveTailMetadata(tailRaw: string): Promise<{
   const commPack = await ensureCommercialPackLoaded();
   let faaEntry = commPack[tail];
 
-  if (!faaEntry && tail.length >= 3) {
+  if (!faaEntry && tail.startsWith("N") && tail.length >= 3) {
     const shard = await fetchGaShard(getGaShardPrefix(tail));
     faaEntry = shard[tail];
   }
@@ -454,7 +455,7 @@ export async function searchTailsByNosePrefix(
 }
 
 export function seedCommercialPackForTests(
-  tails: Readonly<Record<string, FaaRegistryEntry>>
+  tails: Readonly<Record<string, FaaRegistryEntry>> | null
 ): void {
   commercialPackCache = tails;
 }

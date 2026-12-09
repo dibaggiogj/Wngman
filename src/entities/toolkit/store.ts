@@ -18,6 +18,32 @@ export type ToolId = (typeof BUILT_IN_TOOL_IDS)[number];
 
 export type ToolPlacement = "bar" | "bag" | "box" | "hide";
 
+export type LibraryTab = "docs" | "tasks" | "toolbox";
+
+export interface RequestedLibraryNavigation {
+  readonly tab: LibraryTab;
+  readonly toolboxConfig: boolean | null;
+}
+
+let requestedLibraryTabState: RequestedLibraryNavigation | null = null;
+
+export function requestLibraryTab(
+  tab: LibraryTab,
+  options?: { readonly toolboxConfig?: boolean }
+): void {
+  requestedLibraryTabState = {
+    tab,
+    toolboxConfig:
+      options?.toolboxConfig !== undefined ? options.toolboxConfig : null
+  };
+}
+
+export function consumeRequestedLibraryTab(): RequestedLibraryNavigation | null {
+  const next = requestedLibraryTabState;
+  requestedLibraryTabState = null;
+  return next;
+}
+
 export interface ToolLayoutSnapshot {
   readonly barIds: readonly ToolId[];
   readonly bagIds: readonly ToolId[];
@@ -93,7 +119,6 @@ export function sanitizeToolLayout(raw: unknown): ToolLayoutSnapshot {
 
 async function persistToolLayout(next: ToolLayoutSnapshot): Promise<ToolLayoutSnapshot> {
   const clean = sanitizeToolLayout(next);
-  cachedLayout = clean;
   const record: StoredToolLayoutRecord = {
     key: TOOL_LAYOUT_IDB_KEY,
     barIds: clean.barIds,
@@ -102,6 +127,7 @@ async function persistToolLayout(next: ToolLayoutSnapshot): Promise<ToolLayoutSn
     updatedAt: Date.now()
   };
   await idbPut(IDB_STORES.PROFILE_PREFS, record);
+  cachedLayout = clean;
   emitAppEvent("library_changed", { scope: "toolkit" });
   return clean;
 }

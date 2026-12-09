@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   initAircraftStore,
   openOrFocusAircraftTab
 } from "@entities/aircraft/store";
 import {
+  getKnownTail,
   initKnownTailsStore,
+  resolveTailMetadata,
   saveKnownTailPreferences,
   searchTailsUnified,
   seedCommercialPackForTests
@@ -138,6 +140,67 @@ describe("Queue #6 — Unified Tail/Nose Lookup, Weather Wind/Gust Split & Run/T
     });
     expect(foreignTab.ok).toBe(true);
     expect(foreignTab.aircraft?.tail).toBe("C-FGDT");
+
+    // Q20.3: digit-leading hyphenated foreign registrations (9V-SMA, 9H-QAA, 4X-ECA) never gain a bogus leading N
+    for (const reg of ["9v-sma", "9H-QAA", "4x-eca"]) {
+      const expected = reg.toUpperCase();
+      expect(parseTailOrNoseInput(reg)).toEqual({
+        kind: "tail",
+        normalized: expected
+      });
+      await saveKnownTailPreferences(reg, { etops: true });
+      expect(getKnownTail(reg)?.tail).toBe(expected);
+      const tab = await openOrFocusAircraftTab(reg, { autoFetchFlight: false });
+      expect(tab.ok).toBe(true);
+      expect(tab.aircraft?.tail).toBe(expected);
+    }
+  });
+
+  it("Q20.3: does not latch commercialPackCache to {} when initial offline load fails", async () => {
+    seedCommercialPackForTests(null);
+    let isOffline = true;
+    let packCalls = 0;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes("commercial-pack.json")) {
+          packCalls += 1;
+        }
+        if (isOffline) {
+          throw new Error("OFFLINE_BOOT_ERR");
+        }
+        return new Response(
+          JSON.stringify({
+            version: 1,
+            generatedAt: "2026-12-01T00:00:00Z",
+            tails: {
+              N777UA: {
+                mfr: "BOEING",
+                model: "777-222",
+                fleet: "777-200",
+                cat: "COMMERCIAL"
+              }
+            }
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          }
+        );
+      });
+
+    try {
+      const offlineMeta = await resolveTailMetadata("N777UA");
+      expect(offlineMeta.fleet).toBe("");
+
+      isOffline = false;
+      const recoveredMeta = await resolveTailMetadata("N777UA");
+      expect(recoveredMeta.fleet).toBe("777-200");
+      expect(packCalls).toBe(2);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it("Q6.5: formats sustained WIND vs. GUST without G-shorthand and preserves KT, Math.round MPH, CALM, VRB, NONE, and --", () => {

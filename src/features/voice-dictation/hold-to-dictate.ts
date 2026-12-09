@@ -11,6 +11,7 @@ import {
   type DictationLotoDraft,
   type Stage1HudSessionHandle
 } from "@features/voice-dictation/dictation-hud-stage1";
+import { mergeSpeechSegments } from "@features/voice-dictation/speech-segments";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
@@ -19,6 +20,7 @@ import { showToast } from "@shared/ui/toast-modal";
 export {
   closeActiveDictationHud,
   DICTATION_HUD_ROOT_ID,
+  mergeSpeechSegments,
   SPEECH_STAGE1_REVEAL_DELAY_MS,
   type DictationHudReviewConfig,
   type DictationLotoDraft
@@ -98,41 +100,6 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionCtor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
-/**
- * Deduplicates cumulative single-shot chunks emitted by Android OEM keyboards
- * (e.g., ["CHECK", "CHECK LEFT", "CHECK LEFT TIRE"] -> "CHECK LEFT TIRE").
- */
-export function mergeSpeechSegments(
-  segments: readonly string[],
-  isAndroid: boolean
-): string {
-  const cleaned = segments.map((s) => s.trim()).filter(Boolean);
-  if (cleaned.length === 0) return "";
-  if (!isAndroid) {
-    return cleaned.join(" ");
-  }
-
-  const deduped: string[] = [];
-  for (const current of cleaned) {
-    const prev = deduped[deduped.length - 1];
-    if (!prev) {
-      deduped.push(current);
-      continue;
-    }
-    const curUp = current.toUpperCase();
-    const prevUp = prev.toUpperCase();
-    if (curUp === prevUp || prevUp.startsWith(curUp)) {
-      continue;
-    }
-    if (curUp.startsWith(prevUp)) {
-      deduped[deduped.length - 1] = current;
-      continue;
-    }
-    deduped.push(current);
-  }
-  return deduped.join(" ");
-}
-
 function armGhostClickShield(): void {
   if (typeof window === "undefined") return;
   const blocker = (ev: MouseEvent): void => {
@@ -166,6 +133,8 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   let startY = 0;
   let maxDragDist = 0;
   let latestRawTranscript = "";
+  let currentPassRawTranscript = "";
+  let committedHoldChunks: string[] = [];
   let latestPreviewText = "";
   let finalizedCommitted = false;
   let startupWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
@@ -393,6 +362,8 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     startY = ev.clientY ?? 0;
     maxDragDist = 0;
     latestRawTranscript = "";
+    currentPassRawTranscript = "";
+    committedHoldChunks = [];
     latestPreviewText = "";
     finalizedCommitted = false;
 
@@ -411,13 +382,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
     }
 
-    // Never touch or set rec.processLocally (Q12.7 Bug #14 Samsung Blink SODA crash fix)
-    const rec = new Ctor();
-    rec.lang = "en-US";
-    rec.continuous = !platform.isAndroid;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-
     const clearStartupWatchdog = (): void => {
       if (startupWatchdogTimer !== null) {
         clearTimeout(startupWatchdogTimer);
@@ -425,92 +389,131 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       }
     };
 
-    rec.onstart = clearStartupWatchdog;
-    rec.onaudiostart = clearStartupWatchdog;
-    rec.onspeechstart = clearStartupWatchdog;
+    const spawnRecognizerPass = (isInitialPass: boolean): boolean => {
+      // Never touch or set rec.processLocally (Q12.7 Bug #14 Samsung Blink SODA crash fix)
+      const rec = new Ctor();
+      rec.lang = "en-US";
+      rec.continuous = !platform.isAndroid;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
 
-    rec.onresult = (event: SpeechRecognitionEventLike): void => {
-      if (activeRec !== rec) return;
-      clearStartupWatchdog();
-      const parts: string[] = [];
-      for (let i = 0; i < event.results.length; i++) {
-        const res = event.results[i];
-        const alt = res?.[0];
-        if (alt?.transcript) {
-          parts.push(alt.transcript);
+      rec.onstart = clearStartupWatchdog;
+      rec.onaudiostart = clearStartupWatchdog;
+      rec.onspeechstart = clearStartupWatchdog;
+
+      rec.onresult = (event: SpeechRecognitionEventLike): void => {
+        if (activeRec !== rec) return;
+        clearStartupWatchdog();
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i++) {
+          const res = event.results[i];
+          const alt = res?.[0];
+          if (alt?.transcript) {
+            parts.push(alt.transcript);
+          }
         }
-      }
-      latestRawTranscript = mergeSpeechSegments(parts, platform.isAndroid);
-      const preview = normalizeMxTranscript(latestRawTranscript, context);
-      if (preview) {
-        latestPreviewText = preview;
-        hudHandle?.updateLiveState(latestPreviewText, isSlideCancelArmed);
-        options.onPartialTranscript?.(preview);
-      }
-    };
+        currentPassRawTranscript = mergeSpeechSegments(parts, platform.isAndroid);
+        latestRawTranscript = [...committedHoldChunks, currentPassRawTranscript]
+          .filter(Boolean)
+          .join(" ");
+        const preview = normalizeMxTranscript(latestRawTranscript, context);
+        if (preview) {
+          latestPreviewText = preview;
+          hudHandle?.updateLiveState(latestPreviewText, isSlideCancelArmed);
+          options.onPartialTranscript?.(preview);
+        }
+      };
 
-    rec.onerror = (event: SpeechRecognitionErrorEventLike): void => {
-      if (activeRec !== rec) return;
-      const errCode = String(event.error || "UNKNOWN").toUpperCase();
+      rec.onerror = (event: SpeechRecognitionErrorEventLike): void => {
+        if (activeRec !== rec) return;
+        const errCode = String(event.error || "UNKNOWN").toUpperCase();
 
-      if (errCode === "NOT-ALLOWED" || errCode === "SERVICE-NOT-ALLOWED") {
-        recordDiagnosticError("SPEECH", "PERMISSION_DENIED");
-        showToast(
-          "MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE",
-          "error"
-        );
-      } else if (
-        errCode === "NETWORK" ||
-        errCode === "SERVICE-NOT-AVAILABLE" ||
-        errCode === "LANGUAGE-NOT-SUPPORTED"
-      ) {
-        recordDiagnosticError("SPEECH", errCode);
-        showToast(
-          "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL",
-          "info"
-        );
-      } else if (errCode === "NO-SPEECH") {
-        if (
-          options.reviewConfig &&
-          (isFinalizing ||
-            Date.now() - pressStartedAt >= SPEECH_SHORT_TAP_GUARD_MS)
+        // On Android mid-hold pause ("NO-SPEECH"), keep holding session alive until thumb release
+        if (errCode === "NO-SPEECH" && isHolding && !isFinalizing) {
+          return;
+        }
+
+        if (errCode === "NOT-ALLOWED" || errCode === "SERVICE-NOT-ALLOWED") {
+          recordDiagnosticError("SPEECH", "PERMISSION_DENIED");
+          showToast(
+            "MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE",
+            "error"
+          );
+        } else if (
+          errCode === "NETWORK" ||
+          errCode === "SERVICE-NOT-AVAILABLE" ||
+          errCode === "LANGUAGE-NOT-SUPPORTED"
         ) {
-          showToast("NO SPEECH DETECTED", "info");
+          recordDiagnosticError("SPEECH", errCode);
+          showToast(
+            "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL",
+            "info"
+          );
+        } else if (errCode === "NO-SPEECH") {
+          if (
+            options.reviewConfig &&
+            (isFinalizing ||
+              Date.now() - pressStartedAt >= SPEECH_SHORT_TAP_GUARD_MS)
+          ) {
+            showToast("NO SPEECH DETECTED", "info");
+          }
+        } else if (errCode !== "ABORTED") {
+          recordDiagnosticError("SPEECH", errCode);
         }
-      } else if (errCode !== "ABORTED") {
-        recordDiagnosticError("SPEECH", errCode);
-      }
-      abortSessionCleanly(true);
-    };
-
-    rec.onend = (): void => {
-      if (activeRec !== rec) return;
-      if (isSlideCancelArmed) {
         abortSessionCleanly(true);
-        return;
+      };
+
+      rec.onend = (): void => {
+        if (activeRec !== rec) return;
+        if (isSlideCancelArmed) {
+          abortSessionCleanly(true);
+          return;
+        }
+        // Guard Android non-continuous onend while user is still holding button down:
+        // carry committed transcript and restart (or wait for thumb release) instead of opening Stage 2 mid-hold.
+        if (isHolding && !isFinalizing) {
+          if (currentPassRawTranscript.trim()) {
+            committedHoldChunks.push(currentPassRawTranscript.trim());
+            currentPassRawTranscript = "";
+            latestRawTranscript = committedHoldChunks.join(" ");
+          }
+          activeRec = null;
+          if (button.isConnected) {
+            spawnRecognizerPass(false);
+          }
+          return;
+        }
+        completeFinalizingSession(false);
+      };
+
+      try {
+        activeRec = rec;
+        if (isInitialPass) {
+          hudHandle = openStage1FloatingHud(options.reviewConfig);
+          syncStage1AndButtonVisual();
+          startupWatchdogTimer = setTimeout(() => {
+            if (activeRec !== rec) return;
+            recordDiagnosticError("SPEECH", "STARTUP_TIMEOUT");
+            abortSessionCleanly(true);
+            showToast(
+              "VOICE CAPTURE TIMED OUT — RELEASE AND TRY AGAIN",
+              "info"
+            );
+          }, SPEECH_STARTUP_WATCHDOG_MS);
+        }
+        rec.start();
+        return true;
+      } catch {
+        if (activeRec === rec) {
+          activeRec = null;
+        }
+        return false;
       }
-      completeFinalizingSession(false);
     };
 
     pauseNonCriticalLocalAudio();
 
-    try {
-      activeRec = rec;
-      hudHandle = openStage1FloatingHud(options.reviewConfig);
-      syncStage1AndButtonVisual();
-
-      startupWatchdogTimer = setTimeout(() => {
-        if (activeRec !== rec) return;
-        recordDiagnosticError("SPEECH", "STARTUP_TIMEOUT");
-        abortSessionCleanly(true);
-        showToast(
-          "VOICE CAPTURE TIMED OUT — RELEASE AND TRY AGAIN",
-          "info"
-        );
-      }, SPEECH_STARTUP_WATCHDOG_MS);
-
-      rec.start();
-    } catch {
+    if (!spawnRecognizerPass(true)) {
       recordDiagnosticError("SPEECH", "START_FAILED");
       abortSessionCleanly(true);
     }

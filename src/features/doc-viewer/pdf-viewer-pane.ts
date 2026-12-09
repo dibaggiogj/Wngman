@@ -4,16 +4,20 @@ import {
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
+  createPdfWindowedCanvasPool,
+  type PdfCanvasPoolController,
+  type RenderablePdfDocument
+} from "@features/doc-viewer/pdf-canvas-pool";
+import {
   clampPdfPage,
   extractPdfDocumentSearchIndex,
   findPdfSearchMatches,
   stepPdfMatchIndex,
-  type PdfDocumentLike,
-  type PdfPageLike,
   type PdfSearchIndex,
   type PdfSearchMatch
 } from "@features/doc-viewer/pdf-search-engine";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setButtonIcon } from "@shared/ui/icons";
 
 export const NO_SEARCHABLE_PDF_TEXT_MSG = "NO SEARCHABLE TEXT IN THIS PDF";
@@ -36,26 +40,20 @@ export interface MountedPdfViewerHandle {
 function computeMostVisiblePage(scrollEl: HTMLElement): number {
   const wraps = scrollEl.querySelectorAll<HTMLElement>(".pdf-page-wrap[data-page-num]");
   if (wraps.length === 0) return 1;
-
   const containerRect = scrollEl.getBoundingClientRect();
   const focusY = containerRect.top + Math.min(140, containerRect.height * 0.35);
-
   let bestPage = 1;
   let bestDist = Number.POSITIVE_INFINITY;
-
   for (const wrap of Array.from(wraps)) {
     const pageNum = Number(wrap.dataset.pageNum ?? 1);
     const r = wrap.getBoundingClientRect();
-    if (r.top <= focusY && r.bottom >= focusY) {
-      return pageNum;
-    }
+    if (r.top <= focusY && r.bottom >= focusY) return pageNum;
     const dist = Math.min(Math.abs(r.top - focusY), Math.abs(r.bottom - focusY));
     if (dist < bestDist) {
       bestDist = dist;
       bestPage = pageNum;
     }
   }
-
   return bestPage;
 }
 
@@ -90,23 +88,14 @@ export function mountPdfViewerPane(
   let numPages = 1;
   let currentPage = Math.max(1, Math.floor(opts.doc.lastPage ?? 1));
   let pdfLoaded = false;
-  let isRenderingPages = false;
-  let renderGeneration = 0;
+  let isApplyingScale = false;
   let suppressScrollTrackUntil = 0;
 
   let scrollDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let destroyLoadingTask: (() => void) | null = null;
-  let activePdfDoc: (PdfDocumentLike & {
-    getPage(n: number): Promise<
-      PdfPageLike & {
-        render(params: {
-          canvas: HTMLCanvasElement;
-          canvasContext: CanvasRenderingContext2D;
-          viewport: unknown;
-        }): { readonly promise: Promise<void> };
-      }
-    >;
-  }) | null = null;
+  let activePdfDoc: RenderablePdfDocument | null = null;
+  let canvasPool: PdfCanvasPoolController | null = null;
 
   let searchOpen = false;
   let searchIndexPromise: Promise<PdfSearchIndex | null> | null = null;
@@ -114,10 +103,14 @@ export function mountPdfViewerPane(
   let activeMatches: readonly PdfSearchMatch[] = [];
   let activeMatchIdx = -1;
 
-  const cancelPendingLastPageDebounce = (): void => {
+  const cancelPendingTimers = (): void => {
     if (scrollDebounceTimer !== null) {
       clearTimeout(scrollDebounceTimer);
       scrollDebounceTimer = null;
+    }
+    if (searchDebounceTimer !== null) {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
     }
   };
 
@@ -202,7 +195,7 @@ export function mountPdfViewerPane(
   );
   opts.toolbarEl.insertBefore(navRow, opts.rightControlsEl);
 
-  // 3. Slim Slide-Open PDF Search Strip directly beneath .doc-viewer-toolbar
+  // 3. Slim Slide-Open PDF Search Strip
   const searchStrip = document.createElement("div");
   searchStrip.id = "pdf-search-strip";
   searchStrip.className = "pdf-search-strip hidden";
@@ -211,7 +204,7 @@ export function mountPdfViewerPane(
   searchInput.type = "text";
   searchInput.id = "inp-pdf-search";
   searchInput.className = "pdf-search-input";
-  searchInput.placeholder = "SEARCH PDF...";
+  searchInput.placeholder = "SEARCH PDF (2+ CHARS)...";
   searchInput.autocomplete = "off";
   searchInput.setAttribute("aria-label", "SEARCH PDF");
 
@@ -284,15 +277,99 @@ export function mountPdfViewerPane(
     pagePillBtn.classList.remove("hidden");
   };
 
-  const commitPageJump = (rawTarget: number, behavior: ScrollBehavior = "auto"): void => {
+  const clearHighlightOverlays = (): void => {
+    const layers = scrollWrap.querySelectorAll<HTMLElement>(".pdf-highlight-layer");
+    layers.forEach((layer) => {
+      layer.innerHTML = "";
+    });
+  };
+
+  const renderVisiblePageHighlights = (): HTMLElement | null => {
+    clearHighlightOverlays();
+    if (!searchOpen || activeMatches.length === 0) return null;
+
+    const restrictToWindow = activeMatches.length > 64;
+    const mountedSet = restrictToWindow
+      ? new Set<number>(canvasPool?.getMountedPageNumbers() ?? [currentPage])
+      : null;
+    let activeHighlightEl: HTMLElement | null = null;
+
+    for (const match of activeMatches) {
+      if (mountedSet && !mountedSet.has(match.pageNum)) continue;
+      const layer = scrollWrap.querySelector<HTMLElement>(
+        `.pdf-page-wrap[data-page-num="${match.pageNum}"] .pdf-highlight-layer`
+      );
+      if (!layer) continue;
+      const isCurrent = match.matchIndex === activeMatchIdx;
+
+      for (const rect of match.rects) {
+        const mark = document.createElement("div");
+        mark.className = isCurrent
+          ? "pdf-search-highlight is-active"
+          : "pdf-search-highlight";
+        mark.style.left = `${(rect.leftPct * 100).toFixed(3)}%`;
+        mark.style.top = `${(rect.topPct * 100).toFixed(3)}%`;
+        mark.style.width = `${(rect.widthPct * 100).toFixed(3)}%`;
+        mark.style.height = `${(rect.heightPct * 100).toFixed(3)}%`;
+        layer.appendChild(mark);
+        if (isCurrent && !activeHighlightEl) {
+          activeHighlightEl = mark;
+        }
+      }
+    }
+    return activeHighlightEl;
+  };
+
+  const focusActiveSearchMatch = async (scrollToActive: boolean): Promise<void> => {
+    if (!searchOpen || activeMatches.length === 0) {
+      clearHighlightOverlays();
+      return;
+    }
+    if (scrollToActive && activeMatchIdx >= 0 && activeMatches[activeMatchIdx]) {
+      const activeMatch = activeMatches[activeMatchIdx]!;
+      currentPage = clampPdfPage(activeMatch.pageNum, numPages);
+      syncPagePillText();
+      await canvasPool?.syncVisibleWindow(currentPage);
+      void saveDocumentLastPage(opts.doc.id, currentPage);
+    }
+
+    const activeHighlightEl = renderVisiblePageHighlights();
+    if (scrollToActive) {
+      suppressScrollTrackUntil = Date.now() + 360;
+      if (activeHighlightEl) {
+        const containerRect = scrollWrap.getBoundingClientRect();
+        const markRect = activeHighlightEl.getBoundingClientRect();
+        const targetTop = Math.max(
+          0,
+          scrollWrap.scrollTop +
+            (markRect.top - containerRect.top) -
+            containerRect.height * 0.35
+        );
+        scrollWrap.scrollTo({ top: targetTop, behavior: "auto" });
+      } else {
+        scrollPageIntoContainer(scrollWrap, currentPage, "auto");
+      }
+    }
+  };
+
+  const commitPageJump = (
+    rawTarget: number,
+    behavior: ScrollBehavior = "auto"
+  ): void => {
     if (!pdfLoaded) return;
     const targetPage = clampPdfPage(rawTarget, numPages);
-    cancelPendingLastPageDebounce();
+    if (scrollDebounceTimer !== null) {
+      clearTimeout(scrollDebounceTimer);
+      scrollDebounceTimer = null;
+    }
     currentPage = targetPage;
     syncPagePillText();
     closeJumpInline();
     suppressScrollTrackUntil = Date.now() + 360;
     scrollPageIntoContainer(scrollWrap, targetPage, behavior);
+    void canvasPool?.syncVisibleWindow(targetPage).then(() => {
+      renderVisiblePageHighlights();
+    });
     void saveDocumentLastPage(opts.doc.id, targetPage);
   };
 
@@ -306,9 +383,7 @@ export function mountPdfViewerPane(
     jumpInput.select();
   });
 
-  jumpGoBtn.addEventListener("pointerdown", (ev) => {
-    ev.preventDefault();
-  });
+  jumpGoBtn.addEventListener("pointerdown", (ev) => ev.preventDefault());
   jumpGoBtn.addEventListener("click", () => {
     const parsed = Number.parseInt(jumpInput.value, 10);
     commitPageJump(Number.isFinite(parsed) ? parsed : currentPage);
@@ -337,67 +412,6 @@ export function mountPdfViewerPane(
     commitPageJump(1, "auto");
   });
 
-  // 5. Amber Highlight Overlay Renderer
-  const clearHighlightOverlays = (): void => {
-    const layers = scrollWrap.querySelectorAll<HTMLElement>(".pdf-highlight-layer");
-    layers.forEach((layer) => {
-      layer.innerHTML = "";
-    });
-  };
-
-  const renderHighlightOverlays = (scrollToActive: boolean): void => {
-    clearHighlightOverlays();
-    if (!searchOpen || activeMatches.length === 0) return;
-
-    let activeHighlightEl: HTMLElement | null = null;
-    for (const match of activeMatches) {
-      const layer = scrollWrap.querySelector<HTMLElement>(
-        `.pdf-page-wrap[data-page-num="${match.pageNum}"] .pdf-highlight-layer`
-      );
-      if (!layer) continue;
-      const isCurrent = match.matchIndex === activeMatchIdx;
-
-      for (const rect of match.rects) {
-        const mark = document.createElement("div");
-        mark.className = isCurrent
-          ? "pdf-search-highlight is-active"
-          : "pdf-search-highlight";
-        mark.style.left = `${(rect.leftPct * 100).toFixed(3)}%`;
-        mark.style.top = `${(rect.topPct * 100).toFixed(3)}%`;
-        mark.style.width = `${(rect.widthPct * 100).toFixed(3)}%`;
-        mark.style.height = `${(rect.heightPct * 100).toFixed(3)}%`;
-        layer.appendChild(mark);
-        if (isCurrent && !activeHighlightEl) {
-          activeHighlightEl = mark;
-        }
-      }
-    }
-
-    if (scrollToActive && activeMatchIdx >= 0 && activeMatches[activeMatchIdx]) {
-      const activeMatch = activeMatches[activeMatchIdx]!;
-      currentPage = clampPdfPage(activeMatch.pageNum, numPages);
-      syncPagePillText();
-      cancelPendingLastPageDebounce();
-      void saveDocumentLastPage(opts.doc.id, currentPage);
-
-      if (activeHighlightEl) {
-        const containerRect = scrollWrap.getBoundingClientRect();
-        const markRect = activeHighlightEl.getBoundingClientRect();
-        const targetTop = Math.max(
-          0,
-          scrollWrap.scrollTop +
-            (markRect.top - containerRect.top) -
-            containerRect.height * 0.35
-        );
-        suppressScrollTrackUntil = Date.now() + 360;
-        scrollWrap.scrollTo({ top: targetTop, behavior: "auto" });
-      } else {
-        suppressScrollTrackUntil = Date.now() + 360;
-        scrollPageIntoContainer(scrollWrap, currentPage, "auto");
-      }
-    }
-  };
-
   const ensureSearchIndex = async (): Promise<PdfSearchIndex | null> => {
     if (cachedSearchIndex) return cachedSearchIndex;
     if (!activePdfDoc) return null;
@@ -406,7 +420,7 @@ export function mountPdfViewerPane(
         activePdfDoc,
         () => disposed
       ).then((idx) => {
-        cachedSearchIndex = idx;
+        if (!disposed) cachedSearchIndex = idx;
         return idx;
       });
     }
@@ -429,12 +443,12 @@ export function mountPdfViewerPane(
     }
 
     const q = searchInput.value.trim();
-    if (!q) {
+    if (q.length < 2) {
       activeMatches = [];
       activeMatchIdx = -1;
       prevMatchBtn.disabled = true;
       nextMatchBtn.disabled = true;
-      searchStatusEl.textContent = "0 / 0";
+      searchStatusEl.textContent = q.length === 1 ? "TYPE 2+ CHARS" : "0 / 0";
       clearHighlightOverlays();
       return;
     }
@@ -455,10 +469,14 @@ export function mountPdfViewerPane(
     prevMatchBtn.disabled = false;
     nextMatchBtn.disabled = false;
     searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-    renderHighlightOverlays(scrollToActive);
+    await focusActiveSearchMatch(scrollToActive);
   };
 
   const closeSearchStrip = (): void => {
+    if (searchDebounceTimer !== null) {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
+    }
     searchOpen = false;
     searchToggleBtn.classList.remove("active-chip");
     searchStrip.classList.add("hidden");
@@ -487,8 +505,14 @@ export function mountPdfViewerPane(
   closeSearchBtn.addEventListener("click", closeSearchStrip);
 
   searchInput.addEventListener("input", () => {
-    activeMatchIdx = 0;
-    void runSearchQuery(true);
+    if (searchDebounceTimer !== null) {
+      clearTimeout(searchDebounceTimer);
+    }
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = null;
+      activeMatchIdx = 0;
+      void runSearchQuery(true);
+    }, 150);
   });
 
   searchInput.addEventListener("keydown", (ev) => {
@@ -501,7 +525,7 @@ export function mountPdfViewerPane(
           ev.shiftKey ? -1 : 1
         );
         searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-        renderHighlightOverlays(true);
+        void focusActiveSearchMatch(true);
       }
     } else if (ev.key === "Escape") {
       ev.preventDefault();
@@ -514,44 +538,47 @@ export function mountPdfViewerPane(
     if (activeMatches.length === 0) return;
     activeMatchIdx = stepPdfMatchIndex(activeMatchIdx, activeMatches.length, -1);
     searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-    renderHighlightOverlays(true);
+    void focusActiveSearchMatch(true);
   });
 
   nextMatchBtn.addEventListener("click", () => {
     if (activeMatches.length === 0) return;
     activeMatchIdx = stepPdfMatchIndex(activeMatchIdx, activeMatches.length, 1);
     searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-    renderHighlightOverlays(true);
+    void focusActiveSearchMatch(true);
   });
 
-  // 6. Live Scroll Page Tracking & 250ms Debounced lastPage Persistence
   const onScroll = (): void => {
-    if (disposed || !pdfLoaded || isRenderingPages) return;
+    if (disposed || !pdfLoaded || isApplyingScale) return;
     if (Date.now() < suppressScrollTrackUntil) return;
 
     const visiblePage = clampPdfPage(computeMostVisiblePage(scrollWrap), numPages);
     if (visiblePage !== currentPage) {
       currentPage = visiblePage;
       syncPagePillText();
+      void canvasPool?.syncVisibleWindow(currentPage).then(() => {
+        renderVisiblePageHighlights();
+      });
     }
 
-    cancelPendingLastPageDebounce();
+    if (scrollDebounceTimer !== null) {
+      clearTimeout(scrollDebounceTimer);
+    }
     scrollDebounceTimer = setTimeout(() => {
       scrollDebounceTimer = null;
-      if (!disposed && pdfLoaded && !isRenderingPages) {
+      if (!disposed && pdfLoaded && !isApplyingScale) {
         void saveDocumentLastPage(opts.doc.id, currentPage);
       }
     }, 250);
   };
   scrollWrap.addEventListener("scroll", onScroll, { passive: true });
 
-  // 7. PDF Loading, Canvas Rendering, Zoom & Automatic Resume
   void (async () => {
     scrollWrap.innerHTML = `<div class="empty-note">RENDERING LOCAL PDF...</div>`;
     try {
       const [buffer, pdfjs] = await Promise.all([
         readDocumentBinary(opts.doc.id),
-        import("pdfjs-dist")
+        loadLazyChunk("PDFJS_DIST", () => import("pdfjs-dist"))
       ]);
       if (disposed || !scrollWrap.isConnected) return;
       if (!buffer) {
@@ -565,9 +592,13 @@ export function mountPdfViewerPane(
         void loadingTask.destroy();
       };
       const pdfDoc = await loadingTask.promise;
-      if (disposed || !scrollWrap.isConnected) return;
+      if (disposed || !scrollWrap.isConnected) {
+        void (pdfDoc as unknown as RenderablePdfDocument).destroy?.();
+        destroyLoadingTask();
+        return;
+      }
 
-      activePdfDoc = pdfDoc as unknown as typeof activePdfDoc;
+      activePdfDoc = pdfDoc as unknown as RenderablePdfDocument;
       numPages = Math.max(1, pdfDoc.numPages);
       currentPage = clampPdfPage(opts.doc.lastPage, numPages);
       pdfLoaded = true;
@@ -576,81 +607,53 @@ export function mountPdfViewerPane(
       searchToggleBtn.disabled = false;
       syncPagePillText();
 
-      const renderAllPages = async (
-        scaleVal: number,
-        targetResumePage: number
-      ): Promise<void> => {
-        renderGeneration += 1;
-        const currentGen = renderGeneration;
-        isRenderingPages = true;
-        scrollWrap.innerHTML = "";
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
-          if (disposed || currentGen !== renderGeneration) return;
-          const page = await pdfDoc.getPage(pageNum);
-          if (disposed || currentGen !== renderGeneration) return;
-          const viewport = page.getViewport({ scale: scaleVal });
-
-          const pageWrap = document.createElement("div");
-          pageWrap.className = "pdf-page-wrap";
-          pageWrap.dataset.pageNum = String(pageNum);
-
-          const stage = document.createElement("div");
-          stage.className = "pdf-page-stage";
-
-          const canvas = document.createElement("canvas");
-          canvas.className = "pdf-page-canvas";
-          canvas.width = Math.floor(viewport.width * dpr);
-          canvas.height = Math.floor(viewport.height * dpr);
-          canvas.style.width = `${Math.floor(viewport.width)}px`;
-          canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-          const highlightLayer = document.createElement("div");
-          highlightLayer.className = "pdf-highlight-layer";
-
-          stage.append(canvas, highlightLayer);
-
-          const label = document.createElement("div");
-          label.className = "pdf-page-label";
-          label.textContent = `PAGE ${pageNum} OF ${pdfDoc.numPages}`;
-
-          pageWrap.append(stage, label);
-          scrollWrap.appendChild(pageWrap);
-
-          const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      canvasPool = await createPdfWindowedCanvasPool({
+        pdfDoc: activePdfDoc,
+        scrollWrap,
+        initialScale: pdfScale,
+        onPageRendered: () => {
+          if (searchOpen && activeMatches.length > 0) {
+            renderVisiblePageHighlights();
+          }
+        },
+        onFatalCanvasError: () => {
+          recordDiagnosticError("PDF_VIEWER", "CANVAS_2D_NULL");
+          if (scrollWrap.isConnected) {
+            scrollWrap.innerHTML = `<div class="empty-note">CANVAS GRAPHICS MEMORY UNAVAILABLE — USE SHARE TO OPEN PDF NATIVELY</div>`;
           }
         }
+      });
 
-        if (disposed || currentGen !== renderGeneration) return;
-
-        // Re-mount percentage-aligned amber highlight overlays on zoom without re-extracting
-        if (searchOpen && activeMatches.length > 0) {
-          renderHighlightOverlays(false);
-        }
-
-        if (targetResumePage > 1) {
-          suppressScrollTrackUntil = Date.now() + 360;
-          scrollPageIntoContainer(scrollWrap, targetResumePage, "auto");
-        }
-        currentPage = clampPdfPage(targetResumePage, numPages);
-        syncPagePillText();
-        isRenderingPages = false;
-      };
+      await canvasPool.syncVisibleWindow(currentPage);
+      if (currentPage > 1) {
+        suppressScrollTrackUntil = Date.now() + 360;
+        scrollPageIntoContainer(scrollWrap, currentPage, "auto");
+      }
 
       const updatePdfScale = (nextScale: number): void => {
+        if (!canvasPool || isApplyingScale) return;
         pdfScale = Math.min(2.5, Math.max(0.75, nextScale));
         zoomLabelBtn.textContent = `${Math.round(pdfScale * 100)}%`;
-        void renderAllPages(pdfScale, currentPage);
+        isApplyingScale = true;
+        const targetPage = currentPage;
+        void canvasPool
+          .rebuildForScale(pdfScale, targetPage)
+          .then(() => {
+            if (disposed) return;
+            if (targetPage > 1) {
+              suppressScrollTrackUntil = Date.now() + 360;
+              scrollPageIntoContainer(scrollWrap, targetPage, "auto");
+            }
+            renderVisiblePageHighlights();
+          })
+          .finally(() => {
+            isApplyingScale = false;
+          });
       };
+
       zoomOutBtn.addEventListener("click", () => updatePdfScale(pdfScale - 0.25));
       zoomInBtn.addEventListener("click", () => updatePdfScale(pdfScale + 0.25));
       zoomLabelBtn.addEventListener("click", () => updatePdfScale(1.25));
-
-      await renderAllPages(pdfScale, currentPage);
     } catch {
       recordDiagnosticError("PDF_VIEWER", "RENDER_FAILED");
       if (scrollWrap.isConnected) {
@@ -663,14 +666,27 @@ export function mountPdfViewerPane(
     destroy: () => {
       if (disposed) return;
       disposed = true;
-      cancelPendingLastPageDebounce();
+      cancelPendingTimers();
       scrollWrap.removeEventListener("scroll", onScroll);
       if (pdfLoaded && numPages >= 1) {
-        void saveDocumentLastPage(opts.doc.id, clampPdfPage(currentPage, numPages));
+        void saveDocumentLastPage(
+          opts.doc.id,
+          clampPdfPage(currentPage, numPages)
+        );
+      }
+      canvasPool?.destroy();
+      canvasPool = null;
+      cachedSearchIndex = null;
+      searchIndexPromise = null;
+      const docToDestroy = activePdfDoc;
+      activePdfDoc = null;
+      try {
+        void docToDestroy?.destroy?.();
+      } catch {
+        // Ignore pdfDoc destroy errors
       }
       destroyLoadingTask?.();
       destroyLoadingTask = null;
-      activePdfDoc = null;
     }
   };
 }
