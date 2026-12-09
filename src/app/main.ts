@@ -14,7 +14,10 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
-import { initStorageHealthStore } from "@entities/profile/storage-health";
+import {
+  initStorageHealthStore,
+  runWithUnsavedTrackingSuspended
+} from "@entities/profile/storage-health";
 import {
   getHomeStationIcao,
   initProfileStore
@@ -39,6 +42,10 @@ import { mountProfilePage } from "@pages/profile/profile-page";
 import { mountWeatherPage } from "@pages/weather/weather-page";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import {
+  initMultiTabSyncChannel,
+  registerTabSyncRehydrator
+} from "@shared/lib/tab-sync";
 import { initResponsivePlaceholders } from "@shared/ui/responsive-placeholder";
 
 function mountIfPresent(
@@ -197,6 +204,54 @@ export async function bootstrapWngmanApp(): Promise<void> {
 
   initRouterAndShell();
   initCrewCommsFeature();
+
+  registerTabSyncRehydrator("profile", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initProfileStore();
+      await initStorageHealthStore();
+    })
+  );
+  registerTabSyncRehydrator("aircraft", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initAircraftStore();
+    })
+  );
+  registerTabSyncRehydrator("docs", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initDocsStore();
+      emitAppEvent("library_changed", { scope: "docs" });
+    })
+  );
+  registerTabSyncRehydrator("tasks", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initTasksStore();
+      emitAppEvent("library_changed", { scope: "tasks" });
+    })
+  );
+  registerTabSyncRehydrator("loto_config", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initLotoConfigStore();
+      emitAppEvent("library_changed", { scope: "loto_config" });
+    })
+  );
+  registerTabSyncRehydrator("known_tails", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initKnownTailsStore();
+    })
+  );
+  registerTabSyncRehydrator("home_workspace", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initHomeWorkspaceStore();
+    })
+  );
+  registerTabSyncRehydrator("toolkit", () =>
+    runWithUnsavedTrackingSuspended(async () => {
+      await initToolLayoutStore();
+      emitAppEvent("library_changed", { scope: "toolkit" });
+    })
+  );
+  initMultiTabSyncChannel();
+
   registerPoliteServiceWorker();
 }
 

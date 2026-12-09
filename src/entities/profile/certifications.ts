@@ -366,17 +366,46 @@ export async function deleteCertificationWalletImage(
   );
 }
 
+export function collectDroppedCustomCertCardIds(
+  previousCards: readonly CertificationCardRecord[],
+  nextCards: readonly CertificationCardRecord[]
+): string[] {
+  const surviving = new Set(nextCards.map((c) => c.id));
+  return previousCards
+    .filter(
+      (c) =>
+        !c.isBuiltIn &&
+        c.id !== BUILT_IN_RUN_TAXI_CARD_ID &&
+        !surviving.has(c.id)
+    )
+    .map((c) => c.id);
+}
+
+export async function purgeDroppedCustomCertWalletFolders(
+  droppedIds: readonly string[]
+): Promise<void> {
+  for (const rawId of droppedIds) {
+    const cleanId = sanitizeCertificationCardId(rawId);
+    if (!cleanId || cleanId === BUILT_IN_RUN_TAXI_CARD_ID) continue;
+    await deleteLocalPrefix(`wngman/wallet/${cleanId}`);
+  }
+}
+
 export async function importCertificationsFromBackup(
   importedCards: unknown,
   importedLegacyRunTaxiExp?: unknown
 ): Promise<void> {
-  await storeHost.saveCards(
-    mergeImportedCertificationCards(
-      storeHost.getCards(),
-      importedCards,
-      importedLegacyRunTaxiExp
-    )
+  const prev = storeHost.getCards();
+  const next = mergeImportedCertificationCards(
+    prev,
+    importedCards,
+    importedLegacyRunTaxiExp
   );
+  const dropped = collectDroppedCustomCertCardIds(prev, next);
+  await storeHost.saveCards(next);
+  if (dropped.length > 0) {
+    await purgeDroppedCustomCertWalletFolders(dropped);
+  }
 }
 
 export async function saveRunTaxiWalletImage(

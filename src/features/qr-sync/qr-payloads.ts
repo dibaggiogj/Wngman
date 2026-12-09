@@ -207,6 +207,104 @@ export function getUtf8ByteLength(text: string): number {
   return new TextEncoder().encode(text).byteLength;
 }
 
+function sanitizeCustomKeyMap(raw: unknown): Readonly<Record<string, string>> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length > 16) {
+    throw new Error("TOO_MANY_CUSTOM_KEYS");
+  }
+  const out: Record<string, string> = {};
+  for (const [k, v] of entries) {
+    if (typeof v !== "string") {
+      throw new Error("NON_STRING_CUSTOM_VAL");
+    }
+    const cleanK = k.trim().toUpperCase().slice(0, 32);
+    const cleanV = v.trim().toUpperCase().slice(0, 48);
+    if (!cleanK || k.trim().length > 32 || v.trim().length > 48) {
+      throw new Error("INVALID_CUSTOM_FIELD_BOUNDS");
+    }
+    if (cleanV) out[cleanK] = cleanV;
+  }
+  return out;
+}
+
+const ALLOWED_TASK_QR_KEYS = new Set([
+  "t",
+  "title",
+  "a",
+  "ataChapter",
+  "g",
+  "e",
+  "l",
+  "s",
+  "c",
+  "n"
+]);
+
+const ALLOWED_LOTO_QR_KEYS = new Set([
+  "id",
+  "cbDisplayFormat",
+  "lotoTypes",
+  "customFields",
+  "doorDefinitions",
+  "updatedAt"
+]);
+
+function validateDecodedLotoConfigPayload(raw: unknown): Partial<LotoConfigRecord> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (!ALLOWED_LOTO_QR_KEYS.has(key)) return null;
+  }
+  if (
+    obj.cbDisplayFormat !== undefined &&
+    obj.cbDisplayFormat !== "oem" &&
+    obj.cbDisplayFormat !== "generic"
+  ) {
+    return null;
+  }
+  if (obj.lotoTypes !== undefined) {
+    if (!Array.isArray(obj.lotoTypes) || obj.lotoTypes.length > 64) return null;
+    for (const item of obj.lotoTypes) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const t = item as Record<string, unknown>;
+      if (typeof t.id !== "string" || !t.id.trim() || t.id.length > 48) return null;
+      if (typeof t.label !== "string" || !t.label.trim() || t.label.length > 48) {
+        return null;
+      }
+      if (t.category !== "cb" && t.category !== "device") return null;
+    }
+  }
+  if (obj.customFields !== undefined) {
+    if (!Array.isArray(obj.customFields) || obj.customFields.length > 32) return null;
+    for (const item of obj.customFields) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const f = item as Record<string, unknown>;
+      if (typeof f.id !== "string" || !f.id.trim() || f.id.length > 48) return null;
+      if (typeof f.label !== "string" || !f.label.trim() || f.label.length > 48) {
+        return null;
+      }
+    }
+  }
+  if (obj.doorDefinitions !== undefined) {
+    if (!Array.isArray(obj.doorDefinitions) || obj.doorDefinitions.length > 64) {
+      return null;
+    }
+    for (const item of obj.doorDefinitions) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const d = item as Record<string, unknown>;
+      if (typeof d.id !== "string" || !d.id.trim() || d.id.length > 48) return null;
+      if (typeof d.label !== "string" || !d.label.trim() || d.label.length > 48) {
+        return null;
+      }
+      if (d.fleets !== undefined && (!Array.isArray(d.fleets) || d.fleets.length > 128)) {
+        return null;
+      }
+    }
+  }
+  return obj as Partial<LotoConfigRecord>;
+}
+
 export async function decodeAndApplyQrPayload(
   rawScannedText: string
 ): Promise<DecodedQrResult> {
@@ -220,50 +318,98 @@ export async function decodeAndApplyQrPayload(
       const body = trimmed.startsWith("WNGTASK2:")
         ? trimmed.slice("WNGTASK2:".length)
         : trimmed.slice("WNGMAN1:".length);
-      const parsed = unpackCompressedJson(body) as Record<string, unknown>;
+      const parsedRaw = unpackCompressedJson(body);
+      if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
+        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      }
+      const parsed = parsedRaw as Record<string, unknown>;
+      for (const k of Object.keys(parsed)) {
+        if (!ALLOWED_TASK_QR_KEYS.has(k)) {
+          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+        }
+      }
+
+      const rawTitle = parsed.t ?? parsed.title;
+      if (typeof rawTitle !== "string" || !rawTitle.trim()) {
+        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      }
 
       const rawLotoRows = Array.isArray(parsed.l)
         ? parsed.l
         : Array.isArray(parsed.s)
           ? parsed.s
           : [];
+      if (rawLotoRows.length > 120) {
+        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      }
 
-      const lotoSteps = rawLotoRows
-        .filter((row): row is unknown[] => Array.isArray(row))
-        .map((row, idx) => ({
+      const lotoSteps = [];
+      for (let idx = 0; idx < rawLotoRows.length; idx++) {
+        const row = rawLotoRows[idx];
+        if (!Array.isArray(row) || typeof row[0] !== "string") {
+          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+        }
+        lotoSteps.push({
           id: `qr_l_${idx}`,
-          type: String(row[0] ?? "cb"),
-          location: String(row[1] ?? ""),
-          description: String(row[2] ?? ""),
-          custom:
-            row[3] && typeof row[3] === "object"
-              ? (row[3] as Readonly<Record<string, string>>)
-              : {}
-        }));
+          type: row[0].trim() || "cb",
+          location: typeof row[1] === "string" ? row[1] : "",
+          description: typeof row[2] === "string" ? row[2] : "",
+          custom: row[3] !== undefined ? sanitizeCustomKeyMap(row[3]) : {}
+        });
+      }
 
-      const cowlSteps = (Array.isArray(parsed.c) ? parsed.c : [])
-        .filter((row): row is unknown[] => Array.isArray(row))
-        .map((row, idx) => ({
+      const rawCowlRows = parsed.c !== undefined ? parsed.c : [];
+      if (!Array.isArray(rawCowlRows) || rawCowlRows.length > 64) {
+        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      }
+      const cowlSteps = [];
+      for (let idx = 0; idx < rawCowlRows.length; idx++) {
+        const row = rawCowlRows[idx];
+        if (
+          !Array.isArray(row) ||
+          typeof row[0] !== "string" ||
+          !row[0].trim() ||
+          typeof row[1] !== "string" ||
+          !row[1].trim()
+        ) {
+          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+        }
+        cowlSteps.push({
           id: `qr_c_${idx}`,
-          cardId: String(row[0] ?? ""),
-          label: String(row[1] ?? "")
-        }));
+          cardId: row[0].trim(),
+          label: row[1].trim()
+        });
+      }
 
-      const noteSteps = (Array.isArray(parsed.n) ? parsed.n : [])
-        .filter((txt): txt is string => typeof txt === "string")
-        .map((txt, idx) => ({
+      const rawNotes = parsed.n !== undefined ? parsed.n : [];
+      if (!Array.isArray(rawNotes) || rawNotes.length > 120) {
+        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      }
+      const noteSteps = [];
+      for (let idx = 0; idx < rawNotes.length; idx++) {
+        const txt = rawNotes[idx];
+        if (typeof txt !== "string" || !txt.trim()) {
+          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+        }
+        noteSteps.push({
           id: `qr_n_${idx}`,
           text: txt
-        }));
+        });
+      }
 
       const effectivity = Array.isArray(parsed.e)
-        ? parsed.e.map((x) => String(x))
+        ? parsed.e
+            .filter((x): x is string => typeof x === "string")
+            .slice(0, 128)
         : [];
       const allFleets = parsed.g === 1 || effectivity.length === 0;
 
       const saved = await saveTaskTemplate({
-        title: String(parsed.t ?? parsed.title ?? "IMPORTED TASK"),
-        ataChapter: String(parsed.a ?? parsed.ataChapter ?? "GENERAL"),
+        title: rawTitle.trim(),
+        ataChapter:
+          typeof (parsed.a ?? parsed.ataChapter) === "string"
+            ? String(parsed.a ?? parsed.ataChapter)
+            : "GENERAL",
         allFleets,
         effectivity,
         lotoSteps,
@@ -281,13 +427,26 @@ export async function decodeAndApplyQrPayload(
       const body = trimmed.startsWith("WNGDOC2:")
         ? trimmed.slice("WNGDOC2:".length)
         : trimmed.slice("WNGDOC1:".length);
-      const parsed = unpackCompressedJson(body) as Record<string, unknown>;
-      const eff = Array.isArray(parsed.e) ? parsed.e.map((x) => String(x)) : [];
+      const parsedRaw = unpackCompressedJson(body);
+      if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
+        return { ok: false, error: "INVALID QUICK REF QR PAYLOAD" };
+      }
+      const parsed = parsedRaw as Record<string, unknown>;
+      const rawTitle = parsed.t ?? parsed.title;
+      if (typeof rawTitle !== "string" || !rawTitle.trim()) {
+        return { ok: false, error: "INVALID QUICK REF QR PAYLOAD" };
+      }
+      const eff = Array.isArray(parsed.e)
+        ? parsed.e.filter((x): x is string => typeof x === "string").slice(0, 128)
+        : [];
       const isGeneral = parsed.g === 1 || Boolean(parsed.isGeneral);
 
       const savedDoc = await saveTextCardDocument({
-        title: String(parsed.t ?? parsed.title ?? "QUICK REF CARD"),
-        ataChapter: String(parsed.a ?? parsed.ataChapter ?? "GENERAL"),
+        title: rawTitle.trim(),
+        ataChapter:
+          typeof (parsed.a ?? parsed.ataChapter) === "string"
+            ? String(parsed.a ?? parsed.ataChapter)
+            : "GENERAL",
         isGeneral: isGeneral || eff.length === 0,
         effectivity: eff,
         cardBody: String(parsed.b ?? parsed.cardBody ?? ""),
@@ -297,10 +456,12 @@ export async function decodeAndApplyQrPayload(
     }
 
     if (trimmed.startsWith("WNGLOTO2:")) {
-      const parsed = unpackCompressedJson(
-        trimmed.slice("WNGLOTO2:".length)
-      ) as Partial<LotoConfigRecord>;
-      await mergeImportedLotoConfig(parsed);
+      const rawLoto = unpackCompressedJson(trimmed.slice("WNGLOTO2:".length));
+      const validated = validateDecodedLotoConfigPayload(rawLoto);
+      if (!validated) {
+        return { ok: false, error: "INVALID LOTO CONFIG QR PAYLOAD" };
+      }
+      await mergeImportedLotoConfig(validated);
       return { ok: true, kind: "loto_config", title: "LOTO & DOOR CONFIG" };
     }
 
@@ -309,12 +470,10 @@ export async function decodeAndApplyQrPayload(
       if (!crewInfo) {
         return { ok: false, error: "INVALID CREW INVITE QR" };
       }
-      await updateProfile({
-        crewToken: crewInfo.inviteToken,
-        crewGroupId: crewInfo.groupId,
-        crewSharePayload: trimmed
-      });
-      return { ok: true, kind: "crew_unlock", title: "CREW COMMS UNLOCKED" };
+      return {
+        ok: false,
+        error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS"
+      };
     }
 
     return { ok: false, error: "UNRECOGNIZED DOWNLOCK HUD QR CODE" };

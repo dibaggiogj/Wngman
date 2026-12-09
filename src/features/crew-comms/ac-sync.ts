@@ -40,6 +40,7 @@ import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
 import { normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
+import { recordOutgoingTabAircraftOp } from "@shared/lib/tab-sync";
 import { showToast } from "@shared/ui/toast-modal";
 
 export {
@@ -161,6 +162,11 @@ async function joinSingleAircraftTurn(
     const latestSnap = toSyncedAircraftSnapshot(currentLocal);
 
     try {
+      recordOutgoingTabAircraftOp({
+        tail,
+        stationIcao: station,
+        kind: "update"
+      });
       const joinRes = await apiFetchJson<AircraftSyncResponse>(
         "/api/aircraft/join",
         {
@@ -229,6 +235,11 @@ async function sendAircraftPatchImmediate(snapshot: AircraftSyncedSnapshot): Pro
   const latestSnap = toSyncedAircraftSnapshot(currentLocal);
 
   try {
+    recordOutgoingTabAircraftOp({
+      tail,
+      stationIcao: station,
+      kind: "update"
+    });
     const res = await apiFetchJson<AircraftSyncResponse>("/api/aircraft/update", {
       method: "POST",
       auth: "crew",
@@ -324,6 +335,11 @@ async function notifyServerAircraftClosed(
     const station = getHomeStationIcao() || stationIcao;
     const prof = getProfile();
     try {
+      recordOutgoingTabAircraftOp({
+        tail,
+        stationIcao: station,
+        kind: "close"
+      });
       await apiFetchJson("/api/aircraft/close", {
         method: "POST",
         auth: "crew",

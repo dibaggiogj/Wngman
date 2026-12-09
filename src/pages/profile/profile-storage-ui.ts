@@ -19,6 +19,7 @@ import {
   purgeAllLocalDeviceStorage
 } from "@features/device-guides/device-guides";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { formatByteSize } from "@shared/lib/format";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
@@ -292,6 +293,149 @@ export function openClearLocalStorageConfirmModal(options: {
       bodyEl.append(msgEl, countsGrid, exportFirstBtn, actionsEl);
     }
   });
+}
+
+export function createBlankProfileQuickRestoreCard(): {
+  readonly cardEl: HTMLElement;
+  readonly refresh: () => void;
+} {
+  const cardEl = document.createElement("div");
+  cardEl.id = "profile-quick-restore-card";
+  cardEl.className = "card profile-quick-restore-card hidden";
+
+  const head = document.createElement("h2");
+  setTwoDisplayHeading(
+    head,
+    "ALREADY HAVE A BACKUP?",
+    "1-TAP RESTORE",
+    " — "
+  );
+
+  const stepsEl = document.createElement("div");
+  stepsEl.className = "guide-steps-list";
+  for (const [idx, stepText] of [
+    [1, "TAP RESTORE FROM BACKUP BELOW"],
+    [2, "PICK DOWNLOCK-BACKUP.ZIP FROM FILES"],
+    [3, "EVERYTHING LOADS AUTOMATICALLY"]
+  ] as const) {
+    const row = document.createElement("div");
+    row.className = "guide-step";
+    const num = document.createElement("span");
+    num.className = "guide-step-num slashed-nums";
+    num.textContent = String(idx);
+    const copy = document.createElement("span");
+    setNonDanglingText(copy, stepText);
+    row.append(num, copy);
+    stepsEl.appendChild(row);
+  }
+
+  const restoreBtn = document.createElement("button");
+  restoreBtn.type = "button";
+  restoreBtn.id = "btn-blank-profile-restore";
+  restoreBtn.className = "btn-primary btn-full";
+  restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP / .JSON)";
+  restoreBtn.addEventListener("click", () => {
+    void import("@features/backup-io/backup-modals").then((m) =>
+      m.openGuidedBackupRestoreFlow()
+    );
+  });
+
+  cardEl.append(head, stepsEl, restoreBtn);
+
+  const refresh = (): void => {
+    cardEl.classList.toggle("hidden", isProfileUnlocked());
+  };
+
+  return { cardEl, refresh };
+}
+
+export function createUnifiedWorkspaceBackupControls(): {
+  readonly wrapEl: HTMLElement;
+  readonly refreshEstimate: () => void;
+} {
+  const wrapEl = document.createElement("div");
+  wrapEl.className = "unified-backup-box";
+
+  const headRow = document.createElement("div");
+  headRow.className = "unified-backup-head";
+  const headLbl = document.createElement("span");
+  headLbl.className = "unified-backup-title";
+  headLbl.textContent = "FULL BACKUP (.ZIP)";
+  headRow.appendChild(headLbl);
+
+  const certToggleRow = document.createElement("label");
+  certToggleRow.className = "backup-cert-toggle-row";
+  const certChk = document.createElement("input");
+  certChk.type = "checkbox";
+  certChk.id = "chk-backup-include-cert-photos";
+  certChk.checked = false;
+  const certTxt = document.createElement("span");
+  certTxt.textContent = "INCLUDE CERT WALLET PHOTOS";
+  certToggleRow.append(certChk, certTxt);
+
+  const saveZipBtn = document.createElement("button");
+  saveZipBtn.type = "button";
+  saveZipBtn.id = "btn-save-full-backup-zip";
+  saveZipBtn.className = "btn-primary btn-full slashed-nums";
+  saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
+
+  const tipEl = document.createElement("div");
+  tipEl.className = "unified-backup-tip";
+  setNonDanglingText(
+    tipEl,
+    "SAVE TO THE SAME FOLDER AND TAP REPLACE TO KEEP JUST ONE COPY."
+  );
+
+  const restoreBtn = document.createElement("button");
+  restoreBtn.type = "button";
+  restoreBtn.id = "btn-workspace-restore-backup";
+  restoreBtn.className = "btn-secondary btn-full";
+  restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP / .JSON)";
+  restoreBtn.addEventListener("click", () => {
+    void import("@features/backup-io/backup-modals").then((m) =>
+      m.openGuidedBackupRestoreFlow()
+    );
+  });
+
+  let estSeq = 0;
+  const refreshEstimate = (): void => {
+    estSeq += 1;
+    const seq = estSeq;
+    const includeCertPhotos = certChk.checked;
+    void import("@features/backup-io/backup-io")
+      .then((m) => m.estimateUnifiedBackupSizeBytes({ includeCertPhotos }))
+      .then((bytes) => {
+        if (seq !== estSeq || !saveZipBtn.isConnected) return;
+        saveZipBtn.textContent = `SAVE BACKUP (.ZIP • ${formatByteSize(bytes)})`;
+      })
+      .catch(() => {
+        if (seq === estSeq) saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
+      });
+  };
+
+  certChk.addEventListener("change", refreshEstimate);
+
+  let exporting = false;
+  saveZipBtn.addEventListener("click", () => {
+    if (exporting) return;
+    exporting = true;
+    saveZipBtn.disabled = true;
+    const gestureStartedAtMs = Date.now();
+    void import("@features/backup-io/backup-io")
+      .then((m) =>
+        m.exportUnifiedFullBackupZip({
+          includeCertPhotos: certChk.checked,
+          gestureStartedAtMs
+        })
+      )
+      .finally(() => {
+        exporting = false;
+        saveZipBtn.disabled = false;
+      });
+  });
+
+  wrapEl.append(headRow, certToggleRow, saveZipBtn, tipEl, restoreBtn);
+  return { wrapEl, refreshEstimate };
 }
 
 export function createHardenedClearStorageButton(options: {

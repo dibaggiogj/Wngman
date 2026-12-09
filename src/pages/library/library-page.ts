@@ -20,6 +20,7 @@ import {
   renderLibraryTasksPane
 } from "@pages/library/library-rows";
 import type { renderLibraryToolboxPane as RenderToolboxFn } from "@pages/library/toolbox-tab";
+import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import {
   createDocViewModeToggleButton,
   groupActiveFleetsByManufacturer,
@@ -163,10 +164,14 @@ export function mountLibraryPage(container: HTMLElement): void {
   importZipBtn.textContent = "IMPORT LIBRARY";
   importZipBtn.addEventListener("click", () => {
     void (async () => {
-      const file = await pickLocalFile(".zip,application/zip");
+      const file = await pickLocalFile(".zip,.json,application/zip,application/json");
       if (!file) return;
       try {
-        const res = await importLibraryZipArchive(file);
+        const modals = await import("@features/backup-io/backup-modals");
+        const res = await importLibraryZipArchive(
+          file,
+          modals.createInteractiveBackupRestoreOptions()
+        );
         showToast(
           `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
           "success"
@@ -215,9 +220,10 @@ export function mountLibraryPage(container: HTMLElement): void {
   toolboxTabBtn.textContent = "TOOL BOX";
   modeTabs.append(docsTabBtn, tasksTabBtn, toolboxTabBtn);
 
+  const backupStrip = createRiskBasedBackupStrip("library");
   const tabContentHost = document.createElement("div");
   tabContentHost.className = "lib-tab-content-host";
-  container.append(header, backupSection, modeTabs, tabContentHost);
+  container.append(backupStrip.stripEl, header, backupSection, modeTabs, tabContentHost);
 
   const openDocEditor = (initialFolderId: string | null): void => {
     void import("@pages/library/doc-task-modals").then(

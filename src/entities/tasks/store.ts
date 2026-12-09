@@ -4,12 +4,12 @@ import { ATA_CHAPTERS, IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
+import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import {
-  idbClear,
   idbDelete,
   idbGetAll,
   idbPut,
-  idbPutMany
+  idbRunReadwriteTransaction
 } from "@shared/storage/idb";
 
 export interface TaskLotoStep {
@@ -199,57 +199,143 @@ export async function saveTaskTemplate(
   });
   if (!record) return null;
 
+  await idbPut(IDB_STORES.TASK_TEMPLATES, record);
   const existingIdx = tasksCache.findIndex((t) => t.id === record.id);
   if (existingIdx !== -1) {
     tasksCache = tasksCache.map((t, idx) => (idx === existingIdx ? record : t));
   } else {
     tasksCache = [...tasksCache, record];
   }
-
-  await idbPut(IDB_STORES.TASK_TEMPLATES, record);
   emitAppEvent("library_changed", { scope: "tasks" });
+  broadcastTabStoreMutation("tasks");
   return record;
 }
 
 export async function deleteTaskTemplate(taskId: string): Promise<void> {
-  tasksCache = tasksCache.filter((t) => t.id !== taskId);
   await idbDelete(IDB_STORES.TASK_TEMPLATES, taskId);
+  tasksCache = tasksCache.filter((t) => t.id !== taskId);
   emitAppEvent("library_changed", { scope: "tasks" });
+  broadcastTabStoreMutation("tasks");
 }
 
 export function exportTaskTemplatesSnapshot(): readonly TaskTemplateRecord[] {
   return [...tasksCache];
 }
 
-export async function importTaskTemplatesSnapshot(
+export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): string {
+  return JSON.stringify({
+    title: task.title,
+    ataChapter: task.ataChapter,
+    allFleets: task.allFleets,
+    effectivity: [...task.effectivity].sort(),
+    lotoSteps: task.lotoSteps.map((s) => ({
+      type: s.type,
+      location: s.location,
+      description: s.description,
+      panel: s.panel ?? "",
+      gridRow: s.gridRow ?? "",
+      gridCol: s.gridCol ?? "",
+      gridLoc: s.gridLoc ?? "",
+      custom: Object.keys(s.custom)
+        .sort()
+        .map((k) => [k, s.custom[k]])
+    })),
+    cowlSteps: task.cowlSteps.map((c) => [c.cardId, c.label]),
+    noteSteps: task.noteSteps.map((n) => n.text)
+  });
+}
+
+export type TaskConflictResolution = "keep_both" | "overwrite";
+
+export interface PlannedTasksRestore {
+  readonly nextTasks: readonly TaskTemplateRecord[];
+  readonly importedCount: number;
+  readonly autoMergedIdenticalCount: number;
+  readonly conflictingTitles: readonly string[];
+}
+
+export function planTaskTemplatesRestore(
   incoming: readonly Partial<TaskTemplateRecord>[],
-  merge = true
-): Promise<number> {
-  const map = new Map<string, TaskTemplateRecord>();
-  if (merge) {
-    for (const t of tasksCache) {
-      map.set(t.id, t);
-    }
-  } else {
-    await idbClear(IDB_STORES.TASK_TEMPLATES);
+  existing: readonly TaskTemplateRecord[],
+  resolution: TaskConflictResolution = "keep_both"
+): PlannedTasksRestore {
+  const byId = new Map<string, TaskTemplateRecord>();
+  const byTitle = new Map<string, TaskTemplateRecord>();
+  for (const loc of existing) {
+    byId.set(loc.id, loc);
+    if (!byTitle.has(loc.title)) byTitle.set(loc.title, loc);
   }
 
   let importedCount = 0;
+  let autoMergedIdenticalCount = 0;
+  const conflictingTitles: string[] = [];
+
   for (const raw of incoming) {
-    if (!raw?.title) continue;
+    if (!raw || typeof raw.title !== "string" || !raw.title.trim()) continue;
     const clean = sanitizeTaskRecord({
       ...raw,
       title: raw.title
     });
     if (!clean) continue;
-    map.set(clean.id, clean);
-    importedCount += 1;
+
+    const localMatch = byId.get(clean.id) ?? byTitle.get(clean.title);
+    if (!localMatch) {
+      byId.set(clean.id, clean);
+      byTitle.set(clean.title, clean);
+      importedCount += 1;
+      continue;
+    }
+
+    const sameContent =
+      computeCanonicalTaskFingerprint(localMatch) ===
+      computeCanonicalTaskFingerprint(clean);
+    if (sameContent) {
+      autoMergedIdenticalCount += 1;
+      continue;
+    }
+
+    conflictingTitles.push(localMatch.title);
+    if (resolution === "overwrite") {
+      const overwritten: TaskTemplateRecord = { ...clean, id: localMatch.id };
+      byId.set(localMatch.id, overwritten);
+      byTitle.set(overwritten.title, overwritten);
+      importedCount += 1;
+    } else {
+      let freshId = makeId("task");
+      while (byId.has(freshId)) freshId = makeId("task");
+      const preservedCopy: TaskTemplateRecord = { ...clean, id: freshId };
+      byId.set(freshId, preservedCopy);
+      importedCount += 1;
+    }
   }
 
-  tasksCache = Array.from(map.values()).sort((a, b) =>
+  const nextTasks = Array.from(byId.values()).sort((a, b) =>
     a.title.localeCompare(b.title)
   );
-  await idbPutMany(IDB_STORES.TASK_TEMPLATES, tasksCache);
+  return {
+    nextTasks,
+    importedCount,
+    autoMergedIdenticalCount,
+    conflictingTitles: Array.from(new Set(conflictingTitles))
+  };
+}
+
+export async function importTaskTemplatesSnapshot(
+  incoming: readonly Partial<TaskTemplateRecord>[],
+  merge = true,
+  resolution: TaskConflictResolution = "keep_both"
+): Promise<number> {
+  const base = merge ? tasksCache : [];
+  const planned = planTaskTemplatesRestore(incoming, base, resolution);
+  await idbRunReadwriteTransaction([IDB_STORES.TASK_TEMPLATES], (tx) => {
+    const store = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
+    store.clear();
+    for (const item of planned.nextTasks) {
+      store.put(item);
+    }
+  });
+  tasksCache = [...planned.nextTasks];
   emitAppEvent("library_changed", { scope: "tasks" });
-  return importedCount;
+  broadcastTabStoreMutation("tasks");
+  return planned.importedCount;
 }

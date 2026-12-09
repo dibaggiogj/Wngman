@@ -34,6 +34,7 @@ import {
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
+import { shouldSuppressOwnTabAircraftEcho } from "@shared/lib/tab-sync";
 import { openConfirmModal } from "@shared/ui/toast-modal";
 
 export interface RoomSummaryStatus {
@@ -473,19 +474,45 @@ export function applyIncomingRoomSocketMessage(params: {
   }
 
   if (target.roomType === "ac" && msg.type === "ac_update" && msg.aircraft) {
-    if (msg.senderDeviceId !== getProfile().deviceId) {
+    const suppressed = shouldSuppressOwnTabAircraftEcho({
+      senderDeviceId:
+        typeof msg.senderDeviceId === "string" ? msg.senderDeviceId : "",
+      myDeviceId: getProfile().deviceId,
+      ...(typeof msg.senderClientId === "string"
+        ? { senderClientId: msg.senderClientId }
+        : {}),
+      ...(typeof msg.opId === "string" ? { opId: msg.opId } : {}),
+      tail: target.tail,
+      stationIcao: target.stationIcao,
+      kind: "update"
+    });
+    if (!suppressed) {
       void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
     }
     return null;
   }
 
   if (target.roomType === "ac" && msg.type === "ac_closed") {
-    void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
-      ...(typeof msg.turnId === "string" && msg.turnId ? { closedTurnId: msg.turnId } : {}),
-      ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
-      isLiveEvent: true,
-      wasSyncedToRoom: syncedTails.has(target.tail)
+    const suppressed = shouldSuppressOwnTabAircraftEcho({
+      senderDeviceId:
+        typeof msg.senderDeviceId === "string" ? msg.senderDeviceId : "",
+      myDeviceId: getProfile().deviceId,
+      ...(typeof msg.senderClientId === "string"
+        ? { senderClientId: msg.senderClientId }
+        : {}),
+      ...(typeof msg.opId === "string" ? { opId: msg.opId } : {}),
+      tail: target.tail,
+      stationIcao: target.stationIcao,
+      kind: "close"
     });
+    if (!suppressed) {
+      void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
+        ...(typeof msg.turnId === "string" && msg.turnId ? { closedTurnId: msg.turnId } : {}),
+        ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
+        isLiveEvent: true,
+        wasSyncedToRoom: syncedTails.has(target.tail)
+      });
+    }
   }
   return null;
 }

@@ -27,9 +27,11 @@ import {
 } from "@pages/profile/profile-device-history";
 import { createMyFleetsCard } from "@pages/profile/profile-sections";
 import {
+  createBlankProfileQuickRestoreCard,
   createHardenedClearStorageButton,
   createInstallSoftGateCard,
-  createStorageHealthIndicatorEl
+  createStorageHealthIndicatorEl,
+  createUnifiedWorkspaceBackupControls
 } from "@pages/profile/profile-storage-ui";
 import {
   APP_BUILD_DATE,
@@ -285,7 +287,9 @@ export function mountProfilePage(container: HTMLElement): void {
     }
   });
 
+  const quickRestoreCard = createBlankProfileQuickRestoreCard();
   const storageHealthLine = createStorageHealthIndicatorEl();
+  const unifiedBackupControls = createUnifiedWorkspaceBackupControls();
 
   const ioPair = document.createElement("div");
   ioPair.className = "profile-action-pair";
@@ -307,7 +311,11 @@ export function mountProfilePage(container: HTMLElement): void {
       const file = await pickLocalFile(".json,application/json");
       if (!file) return;
       try {
-        await importWorkspaceJsonBackup(file);
+        const modals = await import("@features/backup-io/backup-modals");
+        await importWorkspaceJsonBackup(
+          file,
+          modals.createInteractiveBackupRestoreOptions()
+        );
         showToast("WORKSPACE RESTORED ON THIS DEVICE", "success");
       } catch (err: unknown) {
         showToast(
@@ -355,12 +363,18 @@ export function mountProfilePage(container: HTMLElement): void {
 
   const wipeBtn = createHardenedClearStorageButton({
     onExportBackupFirst: async () => {
-      await exportWorkspaceJsonBackup();
+      const gestureStartedAtMs = Date.now();
+      const mod = await import("@features/backup-io/backup-io");
+      await mod.exportUnifiedFullBackupZip({
+        includeCertPhotos: true,
+        gestureStartedAtMs
+      });
     }
   });
 
   dataShell.bodyEl.append(
     storageHealthLine.lineEl,
+    unifiedBackupControls.wrapEl,
     ioPair,
     diagPair,
     wipeBtn
@@ -402,6 +416,7 @@ export function mountProfilePage(container: HTMLElement): void {
     idShell.cardEl,
     certificationsSection.cardEl,
     myFleetsSection.cardEl,
+    quickRestoreCard.cardEl,
     displayShell.cardEl,
     permsSection.cardEl,
     dataShell.cardEl,
@@ -504,6 +519,7 @@ export function mountProfilePage(container: HTMLElement): void {
     openAdminBtn.classList.toggle("hidden", !isAdminSessionUnlocked());
 
     softGateSection.refresh();
+    quickRestoreCard.refresh();
     storageHealthLine.refresh(false);
     certificationsSection.refresh();
     myFleetsSection.refresh();
@@ -511,7 +527,10 @@ export function mountProfilePage(container: HTMLElement): void {
 
   onAppEvent("profile_changed", refreshProfileUi);
   onAppEvent("storage_health_changed", refreshProfileUi);
-  onAppEvent("library_changed", () => storageHealthLine.refresh(true));
+  onAppEvent("library_changed", () => {
+    storageHealthLine.refresh(true);
+    unifiedBackupControls.refreshEstimate();
+  });
   onAppEvent("pwa_install_available", refreshProfileUi);
   onAppEvent("admin_session_changed", refreshProfileUi);
   onAppEvent("aircraft_changed", ({ reason }) => {
@@ -523,6 +542,7 @@ export function mountProfilePage(container: HTMLElement): void {
     if (page === "profile") {
       refreshProfileUi();
       storageHealthLine.refresh(true);
+      unifiedBackupControls.refreshEstimate();
       permsSection.refreshPassive();
       historySection.refresh(true);
     }
@@ -530,6 +550,7 @@ export function mountProfilePage(container: HTMLElement): void {
 
   refreshProfileUi();
   storageHealthLine.refresh(true);
+  unifiedBackupControls.refreshEstimate();
   permsSection.refreshPassive();
   historySection.refresh(true);
 }

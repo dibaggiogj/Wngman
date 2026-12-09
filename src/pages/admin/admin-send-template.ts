@@ -8,6 +8,7 @@ import {
 import { encodeCrewInviteQrPayload } from "@features/qr-sync/qr-payloads";
 import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
 import { apiFetchJson } from "@shared/lib/http";
+import { shareOrDownloadGeneratedFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   appendAtomicCommaList,
@@ -304,8 +305,12 @@ export async function openSendGroupToContactsModal(
       copyMsgBtn.className = "btn-secondary";
       copyMsgBtn.textContent = "COPY MESSAGE";
       copyMsgBtn.addEventListener("click", () => {
+        if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+          showToast("CLIPBOARD COPY UNAVAILABLE", "error");
+          return;
+        }
         void navigator.clipboard
-          ?.writeText(`${substituted.subject}\n\n${substituted.body}`)
+          .writeText(`${substituted.subject}\n\n${substituted.body}`)
           .then(() => showToast("COPIED MESSAGE TO CLIPBOARD", "success"))
           .catch(() => showToast("CLIPBOARD COPY UNAVAILABLE", "error"));
       });
@@ -315,33 +320,22 @@ export async function openSendGroupToContactsModal(
       shareNativeBtn.className = "btn-secondary";
       setTwoDisplayHeading(shareNativeBtn, "SHARE QR", "CODE", " & ");
       shareNativeBtn.addEventListener("click", () => {
+        const gestureStartedAtMs = Date.now();
         void (async () => {
           const pngFile = await qrCanvasToPngFile(
             canvas,
             `downlock-crew-rev-${group.activeVersion}`
           );
-          if (
-            pngFile &&
-            typeof navigator !== "undefined" &&
-            typeof navigator.share === "function"
-          ) {
-            try {
-              const canFiles =
-                typeof navigator.canShare === "function" &&
-                navigator.canShare({ files: [pngFile] });
-              await navigator.share(
-                canFiles
-                  ? {
-                      title: substituted.subject,
-                      text: substituted.body,
-                      files: [pngFile]
-                    }
-                  : { title: substituted.subject, text: substituted.body }
-              );
-              return;
-            } catch (err: unknown) {
-              if (err instanceof DOMException && err.name === "AbortError") return;
-            }
+          if (pngFile) {
+            await shareOrDownloadGeneratedFile({
+              blob: pngFile,
+              fileName: pngFile.name,
+              shareTitle: substituted.subject,
+              shareText: substituted.body,
+              gestureStartedAtMs,
+              preferSaveFilePicker: false
+            });
+            return;
           }
           downloadQrCanvasPng(canvas, `downlock-crew-rev-${group.activeVersion}`);
         })();

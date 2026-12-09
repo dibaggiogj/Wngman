@@ -21,11 +21,14 @@ import {
   type AircraftTimer
 } from "@entities/aircraft/model";
 import {
+  planAircraftTabsRestore,
+  type AircraftConflictResolution
+} from "@entities/aircraft/aircraft-restore";
+import {
   applyFieldPatchToTab,
   buildAddedNoteRecord,
   buildAddedTimerRecord,
   buildLotoItemRecord,
-  buildRestoredAircraftTabs,
   buildTaskAppliedTab,
   buildTaskUndoneTab,
   buildToggledLotoList,
@@ -33,6 +36,7 @@ import {
   buildVerifiedAllLotoList,
   collectCustomDoorsForFleet,
   createInitialAircraftRecord,
+  executeAircraftFlightFetch,
   isCrewFlightAuthRejectedError,
   mergeFlightResponseOntoTab,
   normalizeAircraftLaunchTail,
@@ -42,7 +46,6 @@ import {
   removeAircraftPhotoBinary,
   saveAircraftPhotoBinary,
   shouldAcceptRemoteAircraftCloseout,
-  type FlightLookupResponse,
   type RemoteCloseoutMatchOptions
 } from "@entities/aircraft/store-helpers";
 import {
@@ -71,8 +74,9 @@ import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { normalizeStation3 } from "@shared/lib/format";
-import { apiFetchJson } from "@shared/lib/http";
-import { idbClear, idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
+import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
+import { idbDelete, idbGetAll, idbPut, idbRunReadwriteTransaction } from "@shared/storage/idb";
+import { deleteLocalPrefix } from "@shared/storage/opfs";
 import { dismissGlobalUndoWithoutCommit } from "@shared/ui/undo-toast";
 
 export type {
@@ -111,11 +115,23 @@ export function registerAircraftSyncHooks(hooks: AircraftSyncHooks): void {
   syncHooks = { ...syncHooks, ...hooks };
 }
 
+function readSavedActiveIdFromLocal(): string | null {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(ACTIVE_AC_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
 function saveActiveIdToLocal(id: string | null): void {
   activeAircraftId = id;
-  if (typeof localStorage !== "undefined") {
-    if (id) localStorage.setItem(ACTIVE_AC_STORAGE_KEY, id);
-    else localStorage.removeItem(ACTIVE_AC_STORAGE_KEY);
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (id) localStorage.setItem(ACTIVE_AC_STORAGE_KEY, id);
+      else localStorage.removeItem(ACTIVE_AC_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore Web Storage restrictions
   }
 }
 
@@ -124,11 +140,14 @@ async function persistTab(
   reason: string,
   broadcastSync = true
 ): Promise<AircraftTabRecord> {
+  await idbPut(IDB_STORES.AIRCRAFT_TABS, updated);
   const idx = tabsCache.findIndex((t) => t.id === updated.id);
   tabsCache = idx !== -1 ? tabsCache.map((t, i) => (i === idx ? updated : t)) : [...tabsCache, updated];
   syncAircraftTimerTickLoop();
-  await idbPut(IDB_STORES.AIRCRAFT_TABS, updated);
   emitAppEvent("aircraft_changed", { activeAircraftId, reason });
+  if (reason !== "remote_patch" && reason !== "init") {
+    broadcastTabStoreMutation("aircraft");
+  }
   if (broadcastSync) syncHooks.onAircraftMutated?.(toSyncedAircraftSnapshot(updated));
   return updated;
 }
@@ -151,7 +170,7 @@ export async function initAircraftStore(): Promise<readonly AircraftTabRecord[]>
         lookingUp: false
       };
     });
-  const savedActive = typeof localStorage !== "undefined" ? localStorage.getItem(ACTIVE_AC_STORAGE_KEY) : null;
+  const savedActive = readSavedActiveIdFromLocal();
   if (savedActive && tabsCache.some((t) => t.id === savedActive)) activeAircraftId = savedActive;
   else saveActiveIdToLocal(tabsCache[0]?.id ?? null);
   syncAircraftTimerTickLoop();
@@ -227,58 +246,32 @@ export async function openOrFocusAircraftTab(
 export async function refreshAircraftFlightData(
   aircraftId: string,
   force = true
-): Promise<{
-  readonly ok: boolean;
-  readonly crewLocked?: boolean;
-  readonly revoked?: boolean;
-  readonly error?: string;
-}> {
-  if (!isCrewUnlocked()) {
-    return { ok: false, crewLocked: true, error: "CREW QR REQUIRED FOR LIVE FLIGHT DATA" };
-  }
+): Promise<{ readonly ok: boolean; readonly crewLocked?: boolean; readonly revoked?: boolean; readonly error?: string }> {
+  if (!isCrewUnlocked()) return { ok: false, crewLocked: true, error: "CREW QR REQUIRED FOR LIVE FLIGHT DATA" };
   const target = getAircraftById(aircraftId);
   if (!target) return { ok: false, error: "AIRCRAFT NOT FOUND" };
   await persistTab({ ...target, lookingUp: true }, "flight_lookup_start", false);
 
   try {
-    const qs = new URLSearchParams({
-      tail: target.tail,
-      station: target.stationIcao || getHomeStationIcao(),
-      ...(force ? { force: "1" } : {})
-    });
-    const data = await apiFetchJson<FlightLookupResponse>(`/api/flight?${qs.toString()}`, {
-      auth: "crew",
-      diagnosticScope: "FLIGHT"
-    });
+    const data = await executeAircraftFlightFetch(target, getHomeStationIcao(), force);
     const latest = getAircraftById(aircraftId);
     if (!latest) return { ok: false };
     await persistTab(mergeFlightResponseOntoTab(latest, data, Date.now()), "flight_lookup_ok", true);
     return { ok: true };
   } catch (err: unknown) {
-    const isCrewAuthRejected = isCrewFlightAuthRejectedError(err);
-    if (isCrewAuthRejected) {
-      await updateProfile({
-        crewToken: "",
-        crewGroupId: "",
-        crewSharePayload: "",
-        crewGraceExpiresAt: null
-      });
+    const rejected = isCrewFlightAuthRejectedError(err);
+    if (rejected) {
+      await updateProfile({ crewToken: "", crewGroupId: "", crewSharePayload: "", crewGraceExpiresAt: null });
     }
     const latest = getAircraftById(aircraftId);
     if (latest) {
       await persistTab(
-        {
-          ...latest,
-          lookingUp: false,
-          status: latest.status || (isCrewAuthRejected ? "MANUAL" : "OFFLINE / MANUAL")
-        },
+        { ...latest, lookingUp: false, status: latest.status || (rejected ? "MANUAL" : "OFFLINE / MANUAL") },
         "flight_lookup_offline",
         false
       );
     }
-    if (isCrewAuthRejected) {
-      return { ok: false, revoked: true, error: "CREW ACCESS ROTATED — USING MANUAL FLIGHT ENTRY" };
-    }
+    if (rejected) return { ok: false, revoked: true, error: "CREW ACCESS ROTATED — USING MANUAL FLIGHT ENTRY" };
     return { ok: false, error: err instanceof Error ? err.message : "FLIGHT DATA UNAVAILABLE" };
   }
 }
@@ -603,12 +596,13 @@ async function archiveAndRemoveTab(target: AircraftTabRecord, reason: string): P
   clearSuppressedTimersForTail(target.tail);
   dismissGlobalUndoWithoutCommit(target.id);
   await addWorkHistoryEntry(target.tail, target.arrivalStation || getHomeStation3() || target.stationIcao);
-  await purgeAircraftPhotosFolder(target.id);
   await idbDelete(IDB_STORES.AIRCRAFT_TABS, target.id);
+  await purgeAircraftPhotosFolder(target.id);
   tabsCache = tabsCache.filter((t) => t.id !== target.id);
   if (activeAircraftId === target.id) saveActiveIdToLocal(tabsCache[0]?.id ?? null);
   syncAircraftTimerTickLoop();
   emitAppEvent("aircraft_changed", { activeAircraftId, reason });
+  broadcastTabStoreMutation("aircraft");
 }
 
 export async function closeOutAircraftTab(
@@ -664,11 +658,22 @@ export function exportOpenAircraftSnapshot(): readonly AircraftSyncedSnapshot[] 
   return tabsCache.map((ac) => toSyncedAircraftSnapshot(ac));
 }
 
-export async function importOpenAircraftSnapshot(snapshots: readonly AircraftSyncedSnapshot[]): Promise<void> {
-  await idbClear(IDB_STORES.AIRCRAFT_TABS);
-  tabsCache = buildRestoredAircraftTabs(snapshots, Date.now());
-  await idbPutMany(IDB_STORES.AIRCRAFT_TABS, tabsCache);
-  saveActiveIdToLocal(tabsCache[0]?.id ?? null);
+export async function importOpenAircraftSnapshot(
+  snapshots: readonly AircraftSyncedSnapshot[],
+  resolution: AircraftConflictResolution = "replace_tabs"
+): Promise<void> {
+  const planned = planAircraftTabsRestore(snapshots, tabsCache, resolution, Date.now());
+  await idbRunReadwriteTransaction([IDB_STORES.AIRCRAFT_TABS], (tx) => {
+    const store = tx.objectStore(IDB_STORES.AIRCRAFT_TABS);
+    store.clear();
+    for (const tab of planned.nextTabs) store.put(tab);
+  });
+  if (planned.shouldPurgeAcPhotos) await deleteLocalPrefix("wngman/ac-photos");
+  tabsCache = [...planned.nextTabs];
+  if (!activeAircraftId || !tabsCache.some((t) => t.id === activeAircraftId)) {
+    saveActiveIdToLocal(tabsCache[0]?.id ?? null);
+  }
   syncAircraftTimerTickLoop();
   emitAppEvent("aircraft_changed", { activeAircraftId, reason: "imported" });
+  broadcastTabStoreMutation("aircraft");
 }

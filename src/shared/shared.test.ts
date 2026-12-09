@@ -37,6 +37,12 @@ import {
   registerAuthTokenProviders
 } from "@shared/lib/http";
 import { idbClear, idbGet, idbPut } from "@shared/storage/idb";
+import {
+  clearOutgoingTabAircraftOpsForTests,
+  recordOutgoingTabAircraftOp,
+  shouldSuppressOwnTabAircraftEcho,
+  TAB_CLIENT_ID
+} from "@shared/lib/tab-sync";
 import { createTorchToggleController } from "@shared/lib/torch";
 import {
   closeAllModals,
@@ -484,5 +490,66 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
       validateDownLockBrandLine({ rel: s.rel, ext: s.ext }, s.line, 1, errs);
       expect(errs).toEqual([]);
     }
+  });
+
+  it("Q20.2: suppresses own-tab outgoing aircraft socket echoes while allowing Split-View sibling tabs sharing deviceId to apply server broadcasts", () => {
+    clearOutgoingTabAircraftOpsForTests();
+    const sharedDeviceId = "dev_ipad_split_view";
+
+    // Tab 2 (which did NOT record an outgoing op) MUST NOT suppress a broadcast carrying sharedDeviceId
+    expect(
+      shouldSuppressOwnTabAircraftEcho({
+        senderDeviceId: sharedDeviceId,
+        myDeviceId: sharedDeviceId,
+        tail: "N8712L",
+        stationIcao: "KDAL",
+        kind: "update"
+      })
+    ).toBe(false);
+
+    // Tab 1 records an outgoing update op -> suppresses its own single echo once, then allows subsequent updates
+    recordOutgoingTabAircraftOp({
+      tail: "N8712L",
+      stationIcao: "KDAL",
+      kind: "update"
+    });
+    expect(
+      shouldSuppressOwnTabAircraftEcho({
+        senderDeviceId: sharedDeviceId,
+        myDeviceId: sharedDeviceId,
+        tail: "N8712L",
+        stationIcao: "KDAL",
+        kind: "update"
+      })
+    ).toBe(true);
+    expect(
+      shouldSuppressOwnTabAircraftEcho({
+        senderDeviceId: sharedDeviceId,
+        myDeviceId: sharedDeviceId,
+        tail: "N8712L",
+        stationIcao: "KDAL",
+        kind: "update"
+      })
+    ).toBe(false);
+
+    // Explicit per-tab clientId matching suppresses own TAB_CLIENT_ID and passes sibling tab IDs
+    expect(
+      shouldSuppressOwnTabAircraftEcho({
+        myDeviceId: sharedDeviceId,
+        senderClientId: TAB_CLIENT_ID,
+        tail: "N8712L",
+        stationIcao: "KDAL",
+        kind: "update"
+      })
+    ).toBe(true);
+    expect(
+      shouldSuppressOwnTabAircraftEcho({
+        myDeviceId: sharedDeviceId,
+        senderClientId: "tab_sibling_split_2",
+        tail: "N8712L",
+        stationIcao: "KDAL",
+        kind: "update"
+      })
+    ).toBe(false);
   });
 });

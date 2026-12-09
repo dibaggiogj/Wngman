@@ -40,7 +40,11 @@ export default defineConfig({
         manualChunks(id): string | undefined {
           if (id.includes("node_modules/pdfjs-dist")) return "vendor-pdf";
           if (id.includes("node_modules/leaflet")) return "vendor-map";
-          if (id.includes("node_modules/jsqr") || id.includes("node_modules/fflate")) {
+          if (
+            id.includes("node_modules/jsqr") ||
+            id.includes("node_modules/fflate") ||
+            id.includes("node_modules/zod")
+          ) {
             return "vendor-qr-zip";
           }
           return undefined;

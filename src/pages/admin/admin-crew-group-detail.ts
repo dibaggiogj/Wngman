@@ -127,8 +127,12 @@ export function renderAdminGroupDetailView(params: {
   copyCodeBtn.className = "btn-secondary btn-xs";
   copyCodeBtn.textContent = "COPY";
   copyCodeBtn.addEventListener("click", () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      showToast("CLIPBOARD UNAVAILABLE", "error");
+      return;
+    }
     void navigator.clipboard
-      ?.writeText(group.backupCode)
+      .writeText(group.backupCode)
       .then(() => showToast("COPIED BACKUP TEXT CODE", "success"))
       .catch(() => showToast("CLIPBOARD UNAVAILABLE", "error"));
   });

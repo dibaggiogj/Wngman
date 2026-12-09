@@ -573,6 +573,9 @@ export function mountLobbiesPage(container: HTMLElement): void {
   onCommsUiUpdate(renderDirectory);
   onAppEvent("profile_changed", renderDirectory);
   onAppEvent("aircraft_changed", renderDirectory);
+  onAppEvent("open_crew_access_handoff", () => {
+    openCrewAccessSwitchModal(renderDirectory);
+  });
   onAppEvent("navigate", ({ page }) => {
     if (page === "lobbies") {
       void pollStationRoomStatuses(true);

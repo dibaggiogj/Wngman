@@ -21,6 +21,7 @@ import {
 } from "@features/crew-comms/reconnect-guard";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
+import { shouldSuppressOwnTabAircraftEcho } from "@shared/lib/tab-sync";
 import { showToast } from "@shared/ui/toast-modal";
 
 export interface ActiveRoomInspection {
@@ -53,6 +54,8 @@ interface WatchSocketMessage {
   readonly turnId?: string;
   readonly closedAt?: number;
   readonly senderDeviceId?: string;
+  readonly senderClientId?: string;
+  readonly opId?: string;
 }
 
 export const liveCrewCounts = new Map<string, number>();
@@ -283,20 +286,40 @@ export function syncPassiveAircraftWatchSocket(): void {
 
     if (msg.type === "ac_update" && msg.aircraft) {
       syncedTails.add(ac.tail);
-      if (msg.senderDeviceId !== myDeviceId) {
+      const suppressed = shouldSuppressOwnTabAircraftEcho({
+        senderDeviceId: msg.senderDeviceId ?? "",
+        myDeviceId,
+        ...(msg.senderClientId ? { senderClientId: msg.senderClientId } : {}),
+        ...(msg.opId ? { opId: msg.opId } : {}),
+        tail: ac.tail,
+        stationIcao: station,
+        kind: "update"
+      });
+      if (!suppressed) {
         void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
       }
       return;
     }
 
-    if (msg.type === "ac_closed" && msg.senderDeviceId !== myDeviceId) {
-      const wasSynced = syncedTails.has(ac.tail);
-      void handleRemoteAircraftCloseout(ac.tail, station, {
-        ...(msg.turnId ? { closedTurnId: msg.turnId } : {}),
-        ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
-        isLiveEvent: true,
-        wasSyncedToRoom: wasSynced
+    if (msg.type === "ac_closed") {
+      const suppressed = shouldSuppressOwnTabAircraftEcho({
+        senderDeviceId: msg.senderDeviceId ?? "",
+        myDeviceId,
+        ...(msg.senderClientId ? { senderClientId: msg.senderClientId } : {}),
+        ...(msg.opId ? { opId: msg.opId } : {}),
+        tail: ac.tail,
+        stationIcao: station,
+        kind: "close"
       });
+      if (!suppressed) {
+        const wasSynced = syncedTails.has(ac.tail);
+        void handleRemoteAircraftCloseout(ac.tail, station, {
+          ...(msg.turnId ? { closedTurnId: msg.turnId } : {}),
+          ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
+          isLiveEvent: true,
+          wasSyncedToRoom: wasSynced
+        });
+      }
     }
   };
 

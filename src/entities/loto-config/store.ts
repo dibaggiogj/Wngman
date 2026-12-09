@@ -353,62 +353,90 @@ export async function resetAllLotoConfigToDefault(): Promise<LotoConfigRecord> {
   return persistConfig(createDefaultLotoConfig());
 }
 
-export async function mergeImportedLotoConfig(
-  incoming: Partial<LotoConfigRecord>
-): Promise<LotoConfigRecord> {
+export function planMergedLotoConfig(
+  baseConfig: LotoConfigRecord,
+  incoming: Partial<LotoConfigRecord>,
+  nowMs = Date.now()
+): LotoConfigRecord {
   const mergedTypes = migrateStoredLotoTypes([
-    ...cachedConfig.lotoTypes,
+    ...baseConfig.lotoTypes,
     ...(incoming.lotoTypes ?? [])
   ]);
 
-  const mergedFields = [...cachedConfig.customFields];
+  const mergedFields = [...baseConfig.customFields];
   for (const f of incoming.customFields ?? []) {
-    if (!f?.id || !f?.label) continue;
+    if (mergedFields.length >= 32) break;
+    if (!f || typeof f.id !== "string" || typeof f.label !== "string") continue;
+    const cleanId = f.id.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
     const cleanLabel = f.label.trim().toUpperCase().slice(0, 28);
-    if (!cleanLabel || LEGACY_DEFAULT_CUSTOM_FIELD_LABELS.has(cleanLabel)) {
+    if (!cleanId || !cleanLabel || LEGACY_DEFAULT_CUSTOM_FIELD_LABELS.has(cleanLabel)) {
       continue;
     }
-    if (!mergedFields.some((m) => m.id === f.id || m.label === cleanLabel)) {
+    if (!mergedFields.some((m) => m.id === cleanId || m.label === cleanLabel)) {
       mergedFields.push({
-        id: f.id,
+        id: cleanId,
         label: cleanLabel,
-        placeholder: (f.placeholder ?? cleanLabel).trim().toUpperCase().slice(0, 40),
-        appliesToTypes: Array.isArray(f.appliesToTypes) ? f.appliesToTypes : []
+        placeholder: String(f.placeholder ?? cleanLabel)
+          .trim()
+          .toUpperCase()
+          .slice(0, 40),
+        appliesToTypes: Array.isArray(f.appliesToTypes)
+          ? f.appliesToTypes
+              .filter((t): t is string => typeof t === "string")
+              .map((t) => t.trim().slice(0, 48))
+              .filter(Boolean)
+              .slice(0, 32)
+          : []
       });
     }
   }
 
-  const mergedDoors = [...cachedConfig.doorDefinitions];
+  const mergedDoors = [...baseConfig.doorDefinitions];
   for (const d of incoming.doorDefinitions ?? []) {
-    if (!d?.id || !d?.label) continue;
-    if (d.isBuiltIn || LEGACY_BUILTIN_DOOR_IDS.has(d.id)) continue;
+    if (mergedDoors.length >= 64) break;
+    if (!d || typeof d.id !== "string" || typeof d.label !== "string") continue;
+    const cleanId = d.id.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
+    if (!cleanId || d.isBuiltIn || LEGACY_BUILTIN_DOOR_IDS.has(cleanId)) continue;
     const cleanLabel = d.label.trim().toUpperCase().slice(0, 36);
+    if (!cleanLabel) continue;
+    const allFleets = Boolean(d.allFleets);
+    const fleets = Array.isArray(d.fleets)
+      ? sortFleetCodes(d.fleets.filter((fl): fl is string => typeof fl === "string"))
+      : [];
+    if (!allFleets && fleets.length === 0) continue;
     const exists = mergedDoors.some(
       (m) =>
-        m.id === d.id ||
-        (m.label === cleanLabel && m.allFleets === Boolean(d.allFleets))
+        m.id === cleanId ||
+        (m.label === cleanLabel && m.allFleets === allFleets)
     );
     if (!exists) {
       mergedDoors.push({
-        id: d.id,
+        id: cleanId,
         label: cleanLabel,
-        allFleets: Boolean(d.allFleets),
-        fleets: Array.isArray(d.fleets) ? sortFleetCodes(d.fleets) : [],
+        allFleets,
+        fleets: allFleets ? [] : fleets,
         isBuiltIn: false
       });
     }
   }
 
-  return persistConfig({
-    ...cachedConfig,
+  return {
+    id: "singleton",
     cbDisplayFormat:
       incoming.cbDisplayFormat !== undefined
         ? sanitizeCbDisplayFormat(incoming.cbDisplayFormat)
-        : cachedConfig.cbDisplayFormat,
+        : baseConfig.cbDisplayFormat,
     lotoTypes: mergedTypes,
     customFields: mergedFields,
-    doorDefinitions: mergedDoors
-  });
+    doorDefinitions: mergedDoors,
+    updatedAt: nowMs
+  };
+}
+
+export async function mergeImportedLotoConfig(
+  incoming: Partial<LotoConfigRecord>
+): Promise<LotoConfigRecord> {
+  return persistConfig(planMergedLotoConfig(cachedConfig, incoming, Date.now()));
 }
 
 export function getCowlAndDoorCardsForFleet(

@@ -9,6 +9,10 @@ import {
 } from "@features/doc-viewer/pdf-viewer-pane";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatByteSize } from "@shared/lib/format";
+import {
+  downloadBlobWithTtl,
+  shareOrDownloadGeneratedFile
+} from "@shared/ui/file-share";
 import { setButtonIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -44,16 +48,7 @@ export async function saveLocalDocumentToDevice(
       return;
     }
     const fileName = buildDocumentFileName(doc);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      link.remove();
-      URL.revokeObjectURL(url);
-    }, 1_200);
+    downloadBlobWithTtl(blob, fileName);
     showToast(`SAVED ${fileName.toUpperCase()}`, "success");
   } catch {
     recordDiagnosticError("DOC_EXPORT", "SAVE_FAILED");
@@ -62,7 +57,8 @@ export async function saveLocalDocumentToDevice(
 }
 
 export async function shareOrDownloadLocalDocument(
-  doc: LocalDocumentMeta
+  doc: LocalDocumentMeta,
+  gestureStartedAtMs = Date.now()
 ): Promise<void> {
   try {
     const blob =
@@ -75,28 +71,22 @@ export async function shareOrDownloadLocalDocument(
     }
 
     const fileName = buildDocumentFileName(doc);
-    const file = new File([blob], fileName, {
-      type: doc.mimeType || blob.type || "application/octet-stream"
+    const typedBlob =
+      blob.type === (doc.mimeType || blob.type)
+        ? blob
+        : new Blob([blob], {
+            type: doc.mimeType || blob.type || "application/octet-stream"
+          });
+    const res = await shareOrDownloadGeneratedFile({
+      blob: typedBlob,
+      fileName,
+      shareTitle: doc.title,
+      gestureStartedAtMs,
+      preferSaveFilePicker: false
     });
-
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function"
-    ) {
-      try {
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: doc.title, files: [file] });
-          return;
-        }
-      } catch (err: unknown) {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          return;
-        }
-      }
+    if (res.outcome === "downloaded") {
+      showToast(`SAVED ${fileName.toUpperCase()}`, "success");
     }
-
-    await saveLocalDocumentToDevice(doc);
   } catch {
     recordDiagnosticError("DOC_EXPORT", "SHARE_FAILED");
     showToast("DOCUMENT EXPORT FAILED", "error");
@@ -196,7 +186,7 @@ export function openDocumentViewerModal(
         if (doc.kind === "card" && callbacks.onShareCardQr) {
           void callbacks.onShareCardQr(doc);
         } else {
-          void shareOrDownloadLocalDocument(doc);
+          void shareOrDownloadLocalDocument(doc, Date.now());
         }
       });
 

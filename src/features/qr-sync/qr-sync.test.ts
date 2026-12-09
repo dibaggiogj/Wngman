@@ -29,6 +29,7 @@ import {
   cleanupQrPrintSheet,
   decodeQrTextFromImageData,
   openCrewInviteQrModal,
+  openQrScannerModal,
   redeemScannedCrewQrOnline
 } from "@features/qr-sync/qr-modals";
 import {
@@ -216,13 +217,83 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
 
     const crewRes = await decodeAndApplyQrPayload(scannedCrew!);
     expect(crewRes).toEqual({
-      ok: true,
-      kind: "crew_unlock",
-      title: "CREW COMMS UNLOCKED"
+      ok: false,
+      error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS"
     });
-    expect(isCrewUnlocked()).toBe(true);
-    expect(getProfile().crewToken).toBe(sampleToken);
-    expect(getProfile().crewGroupId).toBe("KR9X2P4M");
+    // Unverified offline decodeAndApplyQrPayload MUST NEVER write crewToken to Profile
+    expect(isCrewUnlocked()).toBe(false);
+    expect(getProfile().crewToken).toBe("");
+  });
+
+  it("Q20.2: blocks non-WNGCREW2 payloads from mutating IDB inside SCAN CREW QR, validates WNGLOTO2/WNGTASK2 fields, and encodes 15-step Tasks within QR_CARD_MAX_BYTES (850B)", async () => {
+    const taskQr = encodeTaskQrPayload({
+      id: "task_15_steps",
+      title: "B737 15-STEP ENGINE CHANGE LOTO",
+      ataChapter: "71/72 POWERPLANT / ENG",
+      allFleets: false,
+      effectivity: ["737-800"],
+      lotoSteps: Array.from({ length: 12 }, (_, idx) => ({
+        id: `s_${idx}`,
+        type: "cb",
+        location: `P6-2 • A${idx + 1}`,
+        description: `ENG 1 SYS ${idx + 1}`,
+        custom: {}
+      })),
+      cowlSteps: [{ id: "c1", cardId: "eng_1_core", label: "#1 ENG FAN/CORE COWLS" }],
+      noteSteps: [
+        { id: "n1", text: "INSTALL START VALVE LOCKOUT PIN" },
+        { id: "n2", text: "TAG THROTTLE LEVER IN CUTOFF" }
+      ],
+      updatedAt: 1_700_000_000_000
+    });
+    expect(getUtf8ByteLength(taskQr)).toBeLessThanOrEqual(LIMITS.QR_CARD_MAX_BYTES);
+
+    // Simulate SCAN CREW QR receiving a WNGTASK2 QR frame via BarcodeDetector
+    const winWithDetector = window as Window & { BarcodeDetector?: unknown };
+    winWithDetector.BarcodeDetector = class {
+      static async getSupportedFormats(): Promise<string[]> {
+        return ["qr_code"];
+      }
+      async detect(): Promise<{ rawValue: string }[]> {
+        return [{ rawValue: taskQr }];
+      }
+    };
+    const stopSpy = vi.fn();
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: stopSpy, getCapabilities: () => ({}) }],
+          getVideoTracks: () => [{ stop: stopSpy, getCapabilities: () => ({}) }]
+        })
+      }
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+
+    openQrScannerModal({ expectedKind: "crew_unlock" });
+    await vi.waitFor(() => {
+      const videoEl = document.querySelector(".qr-scan-video") as HTMLVideoElement | null;
+      expect(videoEl).not.toBeNull();
+      Object.defineProperty(videoEl!, "readyState", { value: 4, configurable: true });
+      Object.defineProperty(videoEl!, "videoWidth", { value: 640, configurable: true });
+      Object.defineProperty(videoEl!, "videoHeight", { value: 480, configurable: true });
+    });
+    await new Promise((r) => setTimeout(r, 240));
+
+    // ZERO tasks written to IDB!
+    expect(getAllTaskTemplates()).toHaveLength(0);
+    closeAllModals();
+    delete winWithDetector.BarcodeDetector;
+
+    // Invalid WNGLOTO2 payload (non-string id / blank door label) rejected before persisting
+    const badLotoB64 = btoa(
+      JSON.stringify({
+        doorDefinitions: [{ id: 12345, label: "   ", allFleets: true, fleets: [] }]
+      })
+    );
+    const badLotoRes = await decodeAndApplyQrPayload(`WNGLOTO2:J:${badLotoB64}`);
+    expect(badLotoRes.ok).toBe(false);
   });
 
   it("renders PRINT QR flyer with unchecked-by-default Admin backup code toggle, invokes window.print(), and preserves state offline", async () => {

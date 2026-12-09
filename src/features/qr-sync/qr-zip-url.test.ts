@@ -64,6 +64,17 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
       "https://localhost/pack.zip",
       "https://192.168.1.25/pack.zip",
       "https://10.0.0.5/pack.zip",
+      "https://100.64.0.10/pack.zip",
+      "https://100.127.255.1/pack.zip",
+      "https://[::1]/pack.zip",
+      "https://[::]/pack.zip",
+      "https://[::ffff:192.168.1.1]/pack.zip",
+      "https://[fe80::1]/pack.zip",
+      "https://[fd00::1234]/pack.zip",
+      "https://intranet/pack.zip",
+      "https://mx.local/pack.zip",
+      "https://files.example.com:8443/pack.zip",
+      "https://files.example.com:8080/pack.zip",
       "https://files.example.com/manuals/diagram.pdf",
       "https://files.example.com/download?file=pack.zip",
       "https://files.example.com/.zip",
@@ -79,6 +90,15 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
     expect(parseSafeLibraryZipUrl("WNGTASK2:Z:abc").kind).toBe("not_url");
     expect(parseSafeLibraryZipUrl("WNGCREW2:Z:abc").kind).toBe("not_url");
     expect(parseSafeLibraryZipUrl("PLAIN TEXT NOT A URL").kind).toBe("not_url");
+
+    // Bidi override & zero-width characters are stripped from displayed filenames
+    const bidiUrl = parseSafeLibraryZipUrl(
+      "https://files.example.com/packs/safe%E2%80%AE%E2%80%8Bpack.zip"
+    );
+    expect(bidiUrl.kind).toBe("valid_zip_url");
+    if (bidiUrl.kind === "valid_zip_url") {
+      expect(bidiUrl.fileName).toBe("safepack.zip");
+    }
   });
 
   it("renders hostname, filename, and browser download instructions, opening noopener,noreferrer ONLY on explicit OPEN LINK tap with zero fetch()", () => {

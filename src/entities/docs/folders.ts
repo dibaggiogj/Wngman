@@ -338,12 +338,18 @@ export async function removeFolderRecordRaw(folderId: string): Promise<void> {
  * case-insensitive trimmed name under the same `parentId` so repeated `.zip`
  * imports never create duplicate folders. Returns `importedFolderId -> localFolderId`.
  */
-export async function mergeImportedFolders(
-  importedRaw: readonly Partial<LocalDocFolder>[] | undefined
-): Promise<ReadonlyMap<string, string>> {
+export function planImportedFoldersMerge(
+  existingFolders: readonly LocalDocFolder[],
+  importedRaw: readonly Partial<LocalDocFolder>[] | undefined,
+  nowMs = Date.now()
+): {
+  readonly remap: ReadonlyMap<string, string>;
+  readonly newlyCreated: readonly LocalDocFolder[];
+  readonly nextFolders: readonly LocalDocFolder[];
+} {
   const remap = new Map<string, string>();
   if (!Array.isArray(importedRaw) || importedRaw.length === 0) {
-    return remap;
+    return { remap, newlyCreated: [], nextFolders: sortFoldersByName(existingFolders) };
   }
 
   interface CleanedImpFolder {
@@ -373,7 +379,6 @@ export async function mergeImportedFolders(
     const parent = byImpId.get(f.rawParentId);
     if (!parent) return null;
     if (!parent.rawParentId) return parent.id;
-    // Clamp any malformed depth-3+ archive entry to its top-level depth-1 ancestor
     let cursor: CleanedImpFolder | undefined = parent;
     const seen = new Set<string>([f.id]);
     while (cursor && cursor.rawParentId && !seen.has(cursor.id)) {
@@ -397,11 +402,19 @@ export async function mergeImportedFolders(
     }
   }
 
+  const working: LocalDocFolder[] = [...existingFolders];
   const newlyCreated: LocalDocFolder[] = [];
-  const now = Date.now();
+
+  const findInWorking = (
+    parentId: string | null,
+    nameKey: string
+  ): LocalDocFolder | undefined =>
+    working.find(
+      (f) => f.parentId === parentId && normalizeFolderKey(f.name) === nameKey
+    );
 
   for (const imp of depth1Imports) {
-    const existing = findSiblingFolderByName(null, imp.name);
+    const existing = findInWorking(null, normalizeFolderKey(imp.name));
     if (existing) {
       remap.set(imp.id, existing.id);
       continue;
@@ -410,17 +423,17 @@ export async function mergeImportedFolders(
       id: makeId("fld"),
       name: imp.name,
       parentId: null,
-      createdAt: now,
-      updatedAt: now
+      createdAt: nowMs,
+      updatedAt: nowMs
     };
-    foldersCache = sortFoldersByName([...foldersCache, created]);
+    working.push(created);
     newlyCreated.push(created);
     remap.set(imp.id, created.id);
   }
 
   for (const { folder: imp, impParentId } of depth2Imports) {
     const localParentId = remap.get(impParentId) ?? null;
-    const existing = findSiblingFolderByName(localParentId, imp.name);
+    const existing = findInWorking(localParentId, normalizeFolderKey(imp.name));
     if (existing) {
       remap.set(imp.id, existing.id);
       continue;
@@ -429,17 +442,28 @@ export async function mergeImportedFolders(
       id: makeId("fld"),
       name: imp.name,
       parentId: localParentId,
-      createdAt: now,
-      updatedAt: now
+      createdAt: nowMs,
+      updatedAt: nowMs
     };
-    foldersCache = sortFoldersByName([...foldersCache, created]);
+    working.push(created);
     newlyCreated.push(created);
     remap.set(imp.id, created.id);
   }
 
-  if (newlyCreated.length > 0) {
-    await idbPutMany(IDB_STORES.DOC_FOLDERS, newlyCreated);
-  }
+  return {
+    remap,
+    newlyCreated,
+    nextFolders: sortFoldersByName(working)
+  };
+}
 
-  return remap;
+export async function mergeImportedFolders(
+  importedRaw: readonly Partial<LocalDocFolder>[] | undefined
+): Promise<ReadonlyMap<string, string>> {
+  const planned = planImportedFoldersMerge(foldersCache, importedRaw, Date.now());
+  if (planned.newlyCreated.length > 0) {
+    await idbPutMany(IDB_STORES.DOC_FOLDERS, planned.newlyCreated);
+    foldersCache = [...planned.nextFolders];
+  }
+  return planned.remap;
 }

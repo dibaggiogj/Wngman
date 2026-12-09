@@ -195,5 +195,40 @@ export async function idbClear(storeName: IdbStoreName): Promise<void> {
       recordDiagnosticError("IDB", "CLEAR_FAILED");
       reject(tx.error ?? new Error(`IndexedDB clear failed on ${storeName}`));
     };
+    tx.onabort = (): void => {
+      recordDiagnosticError("IDB", "CLEAR_ABORTED");
+      reject(tx.error ?? new Error(`IndexedDB clear aborted on ${storeName}`));
+    };
+  });
+}
+
+export async function idbRunReadwriteTransaction(
+  storeNames: readonly IdbStoreName[],
+  mutate: (tx: IDBTransaction) => void
+): Promise<void> {
+  const uniqueStores = Array.from(new Set(storeNames));
+  if (uniqueStores.length === 0) return;
+  const db = await openWngmanDb();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(uniqueStores, "readwrite");
+    tx.oncomplete = (): void => resolve();
+    tx.onerror = (): void => {
+      recordDiagnosticError("IDB", "MULTI_TX_FAILED");
+      reject(tx.error ?? new Error("IndexedDB multi-store transaction failed"));
+    };
+    tx.onabort = (): void => {
+      recordDiagnosticError("IDB", "MULTI_TX_ABORTED");
+      reject(tx.error ?? new Error("IndexedDB multi-store transaction aborted"));
+    };
+    try {
+      mutate(tx);
+    } catch (err: unknown) {
+      try {
+        tx.abort();
+      } catch {
+        // Ignore abort error if tx already inactive
+      }
+      reject(err instanceof Error ? err : new Error("IndexedDB transaction callback failed"));
+    }
   });
 }

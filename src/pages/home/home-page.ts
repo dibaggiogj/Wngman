@@ -22,6 +22,7 @@ import {
   getProfile
 } from "@entities/profile/store";
 import { createShiftBoardWidget } from "@pages/home/shift-board-widget";
+import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
@@ -137,7 +138,10 @@ export function mountHomePage(container: HTMLElement): void {
     }
   });
 
+  const backupStrip = createRiskBasedBackupStrip("home");
+
   container.append(
+    backupStrip.stripEl,
     shiftBoardWidget.cardEl,
     launcherCard,
     dividerEl,

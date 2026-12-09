@@ -1,13 +1,7 @@
 import {
   applyCowlDoorCardTap,
   cleanMechanicCallsign,
-  normalizeAircraftArea,
-  normalizeAircraftBoardStatus,
-  sanitizeAircraftStatusReason,
-  sanitizeAircraftTimers,
-  sanitizeCowlDoorMetaMap,
   type AircraftLotoItem,
-  type AircraftSyncedSnapshot,
   type AircraftTabRecord,
   type AircraftTimer,
   type AircraftUndoEntry,
@@ -22,10 +16,9 @@ import {
 import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
 import { getLotoConfig, getLotoTypeById } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
-import { LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { makeId, normalizeStation3 } from "@shared/lib/format";
-import { ApiError } from "@shared/lib/http";
+import { ApiError, apiFetchJson } from "@shared/lib/http";
 import {
   deleteLocalBinary,
   deleteLocalPrefix,
@@ -473,32 +466,19 @@ export function buildTaskUndoneTab(
   };
 }
 
-export function buildRestoredAircraftTabs(
-  snapshots: readonly AircraftSyncedSnapshot[],
-  now: number
-): AircraftTabRecord[] {
-  return snapshots.slice(0, LIMITS.MAX_OPEN_AIRCRAFT).map((s, idx) => {
-    const boardStatus = normalizeAircraftBoardStatus(s.boardStatus);
-    return {
-      ...s,
-      area: normalizeAircraftArea(s.area),
-      boardStatus,
-      statusReason: sanitizeAircraftStatusReason(s.statusReason, boardStatus),
-      timers: sanitizeAircraftTimers(s.timers),
-      cowlDoorMeta: sanitizeCowlDoorMetaMap(s.cowlDoorMeta),
-      id: makeId("ac"),
-      turnId:
-        typeof s.turnId === "string" && s.turnId.trim().length > 0
-          ? s.turnId.trim()
-          : makeId("turn"),
-      photos: [],
-      undoStack: [],
-      lookingUp: false,
-      hasUnreadComms: false,
-      createdAt: now + idx,
-      lastActionAt: Number(s.lastActionAt) || Number(s.updatedAt) || now,
-      updatedAt: s.updatedAt || now
-    };
+export async function executeAircraftFlightFetch(
+  target: AircraftTabRecord,
+  stationIcaoFallback: string,
+  force: boolean
+): Promise<FlightLookupResponse> {
+  const qs = new URLSearchParams({
+    tail: target.tail,
+    station: target.stationIcao || stationIcaoFallback,
+    ...(force ? { force: "1" } : {})
+  });
+  return apiFetchJson<FlightLookupResponse>(`/api/flight?${qs.toString()}`, {
+    auth: "crew",
+    diagnosticScope: "FLIGHT"
   });
 }
 

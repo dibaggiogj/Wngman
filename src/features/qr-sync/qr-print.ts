@@ -1,4 +1,5 @@
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
+import { downloadBlobWithTtl } from "@shared/ui/file-share";
 import { showToast } from "@shared/ui/toast-modal";
 
 export interface QrPrintMeta {
@@ -51,10 +52,13 @@ export async function copyQrCanvasImage(
     return false;
   }
   try {
-    const blob = await qrCanvasToPngBlob(canvas);
-    if (!blob) throw new Error("PNG_BLOB_EMPTY");
+    // Pass Promise<Blob> synchronously into ClipboardItem so Safari preserves user activation
+    const pngPromise = qrCanvasToPngBlob(canvas).then((blob) => {
+      if (!blob) throw new Error("PNG_BLOB_EMPTY");
+      return blob;
+    });
     await navigator.clipboard.write([
-      new ClipboardItem({ "image/png": blob })
+      new ClipboardItem({ "image/png": pngPromise })
     ]);
     showToast("COPIED QR IMAGE TO CLIPBOARD", "success");
     return true;
@@ -70,9 +74,6 @@ export function downloadQrCanvasPng(
 ): void {
   canvas.toBlob((blob) => {
     if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
     const slug =
       titleRaw
         .trim()
@@ -80,13 +81,7 @@ export function downloadQrCanvasPng(
         .replace(/[^a-z0-9_-]+/g, "-")
         .replace(/^-|-$/g, "")
         .slice(0, 40) || "downlock";
-    a.download = `${slug}-qr.png`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      a.remove();
-      URL.revokeObjectURL(url);
-    }, 1_200);
+    downloadBlobWithTtl(blob, `${slug}-qr.png`);
     showToast("SAVED QR PNG FOR PRINTING / SHARING", "success");
   }, "image/png");
 }

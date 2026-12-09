@@ -1,6 +1,7 @@
+import { strToU8, zipSync } from "fflate";
 import jsQR from "jsqr";
 import type { LocalDocumentMeta } from "@entities/docs/store";
-import type { LotoConfigRecord } from "@entities/loto-config/store";
+import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
 import {
@@ -26,9 +27,10 @@ import {
   openExternalZipUrlConfirmModal,
   parseSafeLibraryZipUrl
 } from "@features/qr-sync/qr-zip-url";
-import { LIMITS } from "@shared/config/constants";
+import { APP_VERSION, LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { createTorchToggleController } from "@shared/lib/torch";
+import { shareOrDownloadGeneratedFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -70,48 +72,68 @@ function stopCameraTracks(stream: MediaStream | null): void {
   }
 }
 
-export async function shareJsonFallbackFile(
-  fileBaseName: string,
-  payloadObj: unknown
-): Promise<void> {
-  const safeBase =
+function makeSafeSlug(fileBaseName: string): string {
+  return (
     fileBaseName
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9_-]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 48) || "downlock-item";
-  const fileName = `${safeBase}.json`;
-  const file = new File([JSON.stringify(payloadObj, null, 2)], fileName, {
-    type: "application/json"
+      .slice(0, 48) || "downlock-item"
+  );
+}
+
+export async function shareSingleItemLibraryZipFallback(
+  fileBaseName: string,
+  item:
+    | { readonly kind: "task"; readonly task: TaskTemplateRecord }
+    | { readonly kind: "card"; readonly doc: LocalDocumentMeta }
+    | { readonly kind: "loto_config"; readonly lotoConfig: LotoConfigRecord },
+  gestureStartedAtMs = Date.now()
+): Promise<void> {
+  const safeBase = makeSafeSlug(fileBaseName);
+  const fileName = `${safeBase}.zip`;
+  const manifest = {
+    schema: "downlock_library_zip_v2" as const,
+    appVersion: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    folders: [],
+    documents: item.kind === "card" ? [{ meta: item.doc, zipEntryPath: "" }] : [],
+    tasks: item.kind === "task" ? [item.task] : [],
+    lotoConfig: item.kind === "loto_config" ? item.lotoConfig : getLotoConfig()
+  };
+  const zipped = zipSync({
+    "manifest.json": [strToU8(JSON.stringify(manifest, null, 2)), { level: 6 }]
   });
-
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function" &&
-    typeof navigator.canShare === "function"
-  ) {
-    try {
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: fileBaseName, files: [file] });
-        return;
-      }
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-    }
+  const res = await shareOrDownloadGeneratedFile({
+    blob: new Blob([zipped as BlobPart], { type: "application/zip" }),
+    fileName,
+    shareTitle: `DOWNLOCK HUD — ${fileBaseName.toUpperCase()}`,
+    gestureStartedAtMs,
+    preferSaveFilePicker: false
+  });
+  if (res.outcome === "downloaded") {
+    showToast(`EXPORTED ${fileName.toUpperCase()} (IMPORT IN LIBRARY)`, "success");
   }
+}
 
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(() => {
-    link.remove();
-    URL.revokeObjectURL(url);
-  }, 1_200);
-  showToast(`EXPORTED ${fileName.toUpperCase()}`, "success");
+export async function shareJsonFallbackFile(
+  fileBaseName: string,
+  payloadObj: unknown
+): Promise<void> {
+  const safeBase = makeSafeSlug(fileBaseName);
+  const fileName = `${safeBase}.json`;
+  const res = await shareOrDownloadGeneratedFile({
+    blob: new Blob([JSON.stringify(payloadObj, null, 2)], {
+      type: "application/json"
+    }),
+    fileName,
+    shareTitle: fileBaseName,
+    preferSaveFilePicker: false
+  });
+  if (res.outcome === "downloaded") {
+    showToast(`EXPORTED ${fileName.toUpperCase()}`, "success");
+  }
 }
 
 export function openQrShareCodeModal(options: {
@@ -236,6 +258,7 @@ export function openQrShareCodeModal(options: {
 }
 
 export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Promise<void> {
+  const gestureStartedAtMs = Date.now();
   const qrPayload = encodeTaskQrPayload(task);
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
@@ -245,11 +268,16 @@ export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Pr
     });
     if (ok) return;
   }
-  showToast("LARGE TASK — SHARING AS .JSON FILE", "info");
-  await shareJsonFallbackFile(task.title, task);
+  showToast("LARGE TASK — SHARING AS 1-ITEM LIBRARY .ZIP", "info");
+  await shareSingleItemLibraryZipFallback(
+    task.title,
+    { kind: "task", task },
+    gestureStartedAtMs
+  );
 }
 
 export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Promise<void> {
+  const gestureStartedAtMs = Date.now();
   const qrPayload = encodeDocCardQrPayload(doc);
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
@@ -259,10 +287,16 @@ export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Prom
     });
     if (ok) return;
   }
-  await shareJsonFallbackFile(doc.title, { kind: "wngman_card_v2", doc });
+  showToast("LARGE QUICK REF CARD — SHARING AS 1-ITEM LIBRARY .ZIP", "info");
+  await shareSingleItemLibraryZipFallback(
+    doc.title,
+    { kind: "card", doc },
+    gestureStartedAtMs
+  );
 }
 
 export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Promise<void> {
+  const gestureStartedAtMs = Date.now();
   const qrPayload = encodeLotoConfigQrPayload(config);
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
@@ -275,7 +309,11 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
     });
     if (ok) return;
   }
-  await shareJsonFallbackFile("downlock-loto-config", config);
+  await shareSingleItemLibraryZipFallback(
+    "downlock-loto-config",
+    { kind: "loto_config", lotoConfig: config },
+    gestureStartedAtMs
+  );
 }
 
 export function openCrewInviteQrModal(
@@ -423,6 +461,19 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         if (trimmedVal === lastRejectedRaw && Date.now() - lastRejectedAt < 1_800) {
           return;
         }
+
+        // Pre-decode prefix gate: NEVER write non-WNGCREW2 payloads to IDB inside SCAN CREW QR
+        if (
+          options.expectedKind === "crew_unlock" &&
+          !trimmedVal.startsWith("WNGCREW2:")
+        ) {
+          lastRejectedRaw = trimmedVal;
+          lastRejectedAt = Date.now();
+          statusEl.textContent = "SCAN A CREW ACCESS QR CODE";
+          showToast("NOT A CREW ACCESS QR", "error");
+          return;
+        }
+
         handlingDecode = true;
 
         if (trimmedVal.startsWith("WNGCREW2:")) {

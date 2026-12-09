@@ -5,6 +5,10 @@ import {
 import type { PhotoViewerOptions } from "@features/camera-media/photo-viewer";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { detectDevicePlatform } from "@shared/lib/format";
+import {
+  downloadBlobWithTtl,
+  shareOrDownloadGeneratedFile
+} from "@shared/ui/file-share";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -19,45 +23,24 @@ function extensionForMime(mimeType: string): string {
 }
 
 export function downloadPhotoBlobLocally(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(() => {
-    link.remove();
-    URL.revokeObjectURL(url);
-  }, 1_200);
+  downloadBlobWithTtl(blob, fileName);
 }
 
 export async function shareOrDownloadPhotoBlob(
   blob: Blob,
-  fileName: string
+  fileName: string,
+  gestureStartedAtMs = Date.now()
 ): Promise<void> {
-  const file = new File([blob], fileName, {
-    type: blob.type || "image/webp"
+  const res = await shareOrDownloadGeneratedFile({
+    blob,
+    fileName,
+    shareTitle: fileName,
+    gestureStartedAtMs,
+    preferSaveFilePicker: false
   });
-
-  if (
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function" &&
-    typeof navigator.canShare === "function"
-  ) {
-    try {
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share({ title: fileName, files: [file] });
-        return;
-      }
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
-    }
+  if (res.outcome === "downloaded") {
+    showToast("SAVED PHOTO TO DEVICE", "success");
   }
-
-  downloadPhotoBlobLocally(blob, fileName);
-  showToast("SAVED PHOTO TO DEVICE", "success");
 }
 
 function getZoomBtnClasses(baseClass: string): string {
@@ -311,6 +294,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
                   onCancel: exitMarkupMode,
                   onSave: async (flattened) => {
                     await options.onUpdateBlob?.(flattened);
+                    if (!bodyEl.isConnected) return;
                     currentBlob = flattened.blob;
                     const nextUrl = URL.createObjectURL(currentBlob);
                     revokeActiveUrl();
@@ -385,10 +369,15 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         shareBtn.addEventListener("click", () => {
           if (exporting) return;
           exporting = true;
+          const gestureStartedAtMs = Date.now();
           void (async () => {
             try {
               const outBlob = await resolveExportBlob();
-              await shareOrDownloadPhotoBlob(outBlob, getFileName(outBlob));
+              await shareOrDownloadPhotoBlob(
+                outBlob,
+                getFileName(outBlob),
+                gestureStartedAtMs
+              );
             } catch {
               recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
               showToast("COULD NOT SHARE PHOTO", "error");

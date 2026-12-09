@@ -15,47 +15,77 @@ export type LibraryZipUrlParseResult =
 
 const WNGMAN_QR_PREFIX_RE = /^WNG(?:TASK2|MAN1|DOC2|DOC1|LOTO2|CREW2):/;
 const URI_SCHEME_PREFIX_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
+const BIDI_AND_ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 
-function isDisallowedLocalOrPrivateHost(hostnameLower: string): boolean {
-  const host = hostnameLower.replace(/^\[|\]$/g, "");
+function isDisallowedHostOrIp(hostnameLower: string): boolean {
+  const raw = hostnameLower.trim();
+  if (!raw) return true;
+
+  // Block all IPv6 literals ([::1], [::], [::ffff:*], [fe80::*], [fd00::*], etc.)
+  if (raw.startsWith("[") || raw.endsWith("]") || raw.includes(":")) {
+    return true;
+  }
+
   if (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host === "::1" ||
-    host === "0.0.0.0"
+    raw === "localhost" ||
+    raw.endsWith(".localhost") ||
+    raw.endsWith(".local") ||
+    raw.endsWith(".internal") ||
+    raw.endsWith(".intranet") ||
+    raw.endsWith(".corp") ||
+    raw.endsWith(".home") ||
+    raw.endsWith(".lan")
   ) {
     return true;
   }
 
-  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!ipv4Match) return false;
-  const a = Number(ipv4Match[1]);
-  const b = Number(ipv4Match[2]);
-  if (a === 10 || a === 127 || a === 0) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
+  // Block single-label intranet hostnames without a dot or malformed dots
+  if (!raw.includes(".") || raw.startsWith(".") || raw.endsWith(".") || raw.includes("..")) {
+    return true;
+  }
+
+  // Block IPv4 literals (private, loopback, link-local, CGNAT 100.64.0.0/10, multicast, or public raw IPv4)
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
+  if (ipv4Match) {
+    const octets = [
+      Number(ipv4Match[1]),
+      Number(ipv4Match[2]),
+      Number(ipv4Match[3]),
+      Number(ipv4Match[4])
+    ];
+    if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return true;
+    }
+    const [a, b] = [octets[0]!, octets[1]!];
+    if (a === 10 || a === 127 || a === 0 || a >= 224) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  }
+
+  // Reject all-numeric final TLD segments (e.g., octal/decimal IPv4 aliases like 0x7f.1 or 127.1)
+  const labels = raw.split(".");
+  const tld = labels[labels.length - 1] ?? "";
+  if (/^\d+$/.test(tld) && !ipv4Match) {
+    return true;
+  }
+
   return false;
 }
 
-function stripAsciiControlChars(input: string): string {
+function stripUnsafeFilenameChars(input: string): string {
+  const withoutBidi = input.replace(BIDI_AND_ZERO_WIDTH_RE, "");
   let out = "";
-  for (let i = 0; i < input.length; i++) {
-    const code = input.charCodeAt(i);
-    if (code >= 0x20 && code !== 0x7f) {
-      out += input[i];
+  for (let i = 0; i < withoutBidi.length; i++) {
+    const code = withoutBidi.charCodeAt(i);
+    if (code >= 0x20 && code !== 0x7f && !(code >= 0x80 && code <= 0x9f)) {
+      out += withoutBidi[i];
     }
   }
   return out;
 }
 
-/**
- * Validates whether a scanned QR string is an IT-safe external `https://` URL
- * whose pathname ends with `.zip` (case-insensitive, query parameters allowed).
- * Non-`https:` schemes (`http:`, `javascript:`, `data:`, `file:`, `blob:`, etc.),
- * credential-bearing URLs, local-network hosts, and non-`.zip` URLs are rejected.
- */
 export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResult {
   const trimmed = rawText.trim();
   if (!trimmed) {
@@ -85,6 +115,17 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
     };
   }
 
+  // Block explicit non-443 ports (including explicit :8443, :8080, etc.; allow default or :443)
+  const authorityMatch = /^https:\/\/([^/?#]+)/i.exec(trimmed);
+  const rawAuthority = authorityMatch?.[1] ?? "";
+  const explicitPortMatch = /:(\d+)$/.exec(rawAuthority);
+  if (explicitPortMatch && explicitPortMatch[1] !== "443") {
+    return {
+      kind: "rejected_url",
+      error: "NON-STANDARD HTTPS PORT BLOCKED — PORT 443 ONLY"
+    };
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -102,6 +143,13 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
     };
   }
 
+  if (parsed.port !== "" && parsed.port !== "443") {
+    return {
+      kind: "rejected_url",
+      error: "NON-STANDARD HTTPS PORT BLOCKED — PORT 443 ONLY"
+    };
+  }
+
   if (parsed.username || parsed.password) {
     return {
       kind: "rejected_url",
@@ -110,10 +158,10 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   }
 
   const hostnameLower = parsed.hostname.toLowerCase();
-  if (isDisallowedLocalOrPrivateHost(hostnameLower)) {
+  if (isDisallowedHostOrIp(hostnameLower)) {
     return {
       kind: "rejected_url",
-      error: "LOCAL NETWORK URLS ARE NOT ALLOWED"
+      error: "LOCAL OR PRIVATE NETWORK URLS ARE NOT ALLOWED"
     };
   }
 
@@ -141,13 +189,14 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   }
 
   const cleanFileName =
-    stripAsciiControlChars(decodedSegment)
+    stripUnsafeFilenameChars(decodedSegment)
       .split(/[\\/]/)
       .pop()
-      ?.trim() ?? rawSegment;
+      ?.trim() ?? "";
 
   if (
     cleanFileName.length <= 4 ||
+    cleanFileName.length > 160 ||
     !cleanFileName.toLowerCase().endsWith(".zip")
   ) {
     return {
@@ -159,7 +208,7 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   return {
     kind: "valid_zip_url",
     href: parsed.toString(),
-    hostname: hostnameLower,
+    hostname: parsed.host.toLowerCase(),
     fileName: cleanFileName
   };
 }

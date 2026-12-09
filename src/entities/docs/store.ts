@@ -16,6 +16,7 @@ import {
   moveDocFolder,
   normalizeFolderKey,
   normalizeFolderName,
+  planImportedFoldersMerge,
   removeFolderRecordRaw,
   renameDocFolder,
   reparentFolderRecordRaw,
@@ -50,6 +51,7 @@ export {
   moveDocFolder,
   normalizeFolderKey,
   normalizeFolderName,
+  planImportedFoldersMerge,
   renameDocFolder,
   type LocalDocFolder
 };

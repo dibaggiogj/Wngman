@@ -1,6 +1,8 @@
+import { markDurableUnsavedChange } from "@entities/profile/storage-health";
 import { IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode, type FleetCategory } from "@shared/config/fleets";
 import { apiFetchJson, fetchSameOriginJson } from "@shared/lib/http";
+import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbClear, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
 
 export interface KnownTailRecord {
@@ -109,9 +111,41 @@ export async function saveKnownTailPreferences(
     updatedAt: Date.now()
   };
 
-  knownTailsMap.set(tail, nextRecord);
   await idbPut(IDB_STORES.KNOWN_TAILS, nextRecord);
+  knownTailsMap.set(tail, nextRecord);
+  void markDurableUnsavedChange(1);
+  broadcastTabStoreMutation("known_tails");
   return nextRecord;
+}
+
+export function sanitizeKnownTailsForRestore(
+  records: readonly Partial<KnownTailRecord>[],
+  existingRecords: readonly KnownTailRecord[],
+  merge = true
+): KnownTailRecord[] {
+  const map = new Map<string, KnownTailRecord>();
+  if (merge) {
+    for (const ex of existingRecords) {
+      map.set(ex.tail, ex);
+    }
+  }
+  for (const item of records) {
+    const tail = cleanTailKey(String(item?.tail ?? ""));
+    if (!tail) continue;
+    const incomingTs =
+      typeof item.updatedAt === "number" && Number.isFinite(item.updatedAt)
+        ? Math.floor(item.updatedAt)
+        : Date.now();
+    const current = map.get(tail);
+    if (current && current.updatedAt > incomingTs) continue;
+    map.set(tail, {
+      tail,
+      etops: Boolean(item.etops),
+      fleetOverride: normalizeFleetCode(String(item.fleetOverride ?? "")),
+      updatedAt: incomingTs
+    });
+  }
+  return Array.from(map.values());
 }
 
 export async function importKnownTailsSnapshot(
