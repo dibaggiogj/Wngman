@@ -566,9 +566,11 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
       editBtn.textContent = "EDIT";
       editBtn.addEventListener("click", () => {
         handle.close();
-        void import("@pages/library/doc-task-modals").then(
-          ({ openDocumentEditorModal }) => openDocumentEditorModal(doc)
-        );
+        void loadLazyChunk("DOC_EDITOR_MODAL", () =>
+          import("@pages/library/doc-task-modals")
+        )
+          .then(({ openDocumentEditorModal }) => openDocumentEditorModal(doc))
+          .catch(() => showToast("EDITOR MODULE UNAVAILABLE", "error"));
       });
 
       const delBtn = document.createElement("button");

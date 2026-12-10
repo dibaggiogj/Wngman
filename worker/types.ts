@@ -223,7 +223,10 @@ export function buildCorsHeaders(
     "Access-Control-Allow-Headers":
       "Content-Type, Accept, X-Wngman-Crew-Token, X-Wngman-Admin-Token, X-Wngman-Device-Id",
     "Access-Control-Max-Age": "86400",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
     Vary: "Origin"
   };
 }
@@ -239,7 +242,7 @@ export function jsonResponse(
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
+      "Cache-Control": "private, no-store",
       ...buildCorsHeaders(request, appEnv),
       ...extraHeaders
     }

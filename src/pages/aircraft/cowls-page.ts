@@ -13,6 +13,7 @@ import {
 } from "@entities/aircraft/store";
 import { getActorStamp, isCrewUnlocked } from "@entities/profile/store";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -133,9 +134,11 @@ export function mountCowlsPage(container: HTMLElement): void {
   cfgBtn.className = "btn-secondary btn-with-icon";
   cfgBtn.append(createUiIcon("gear"), document.createTextNode("CONFIG"));
   cfgBtn.addEventListener("click", () => {
-    void import("@pages/aircraft/loto-config-modal").then(({ openLotoConfigModal }) =>
-      openLotoConfigModal("doors")
-    );
+    void loadLazyChunk("COWLS_CONFIG_MODAL", () =>
+      import("@pages/aircraft/loto-config-modal")
+    )
+      .then(({ openLotoConfigModal }) => openLotoConfigModal("doors"))
+      .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
   });
 
   topBar.append(backBtn, cfgBtn);
@@ -169,8 +172,23 @@ export function mountCowlsPage(container: HTMLElement): void {
     const cards = getResolvedAircraftCowlCards(ac);
     const engineCards = cards.filter((c) => c.card.section === "ENGINES");
     const doorCards = cards.filter((c) => c.card.section === "DOORS");
+    const unlistedCards = cards.filter((c) => c.card.section === "UNLISTED");
 
     sectionsHost.innerHTML = "";
+
+    if (unlistedCards.length > 0) {
+      const unlistedLbl = document.createElement("div");
+      unlistedLbl.className = "cowl-section-label";
+      setNonDanglingText(unlistedLbl, "UNLISTED / PREVIOUS FLEET");
+      const unlistedGrid = document.createElement("div");
+      unlistedGrid.className = "cowl-grid";
+      for (const view of unlistedCards) {
+        unlistedGrid.appendChild(
+          createCowlDoorCardNode(ac.id, view, crewUnlocked)
+        );
+      }
+      sectionsHost.append(unlistedLbl, unlistedGrid);
+    }
 
     if (engineCards.length > 0) {
       const engLbl = document.createElement("div");

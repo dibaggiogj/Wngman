@@ -80,7 +80,14 @@ export function sanitizeCowlDoorMetaMap(
   for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
     if (count >= 64) break;
     const cleanKey = key.trim().slice(0, 48);
-    if (!cleanKey) continue;
+    if (
+      !cleanKey ||
+      cleanKey === "__proto__" ||
+      cleanKey === "constructor" ||
+      cleanKey === "prototype"
+    ) {
+      continue;
+    }
     const attr = sanitizeItemAttribution(val);
     if (attr) {
       out[cleanKey] = attr;

@@ -3,7 +3,6 @@ import {
   formatPassiveAttribution,
   formatTimerDisplay,
   formatUtcHhMmZ,
-  getSuppressedTimerIdsForTail,
   hasOverdueAircraftTimer,
   nextSequentialTimerLabel,
   resolveLeftRailAlertTier,
@@ -19,8 +18,11 @@ import {
   type SyncedItemAttribution
 } from "@entities/aircraft/timers-attribution";
 import {
-  sortChecklistNotes,
-  type ChecklistNoteItem,
+  mergeClientSnapshotWithCautionBias,
+  synthesizeOrphanedCowlTitle
+} from "@entities/aircraft/outbox-merge";
+import {
+   type ChecklistNoteItem,
   type LocalPhotoMeta
 } from "@entities/home-workspace/store";
 import {
@@ -35,7 +37,7 @@ import {
   getCowlAndDoorCardsForFleet,
   type ResolvedCowlDoorCard
 } from "@entities/loto-config/store";
-import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
+import type { DoorCardDefinition } from "@shared/config/fleets";
 
 export {
   BOARD_STATUS_PRESET_REASONS,
@@ -90,6 +92,7 @@ export interface AircraftUndoEntry {
   readonly taskTitle: string;
   readonly addedLotoIds: readonly string[];
   readonly addedNoteIds: readonly string[];
+  readonly modifiedCowlIds?: readonly string[];
   readonly previousCowlStates: Readonly<Record<string, CowlDoorState>>;
   readonly previousCowlMeta?: Readonly<Record<string, SyncedItemAttribution>>;
   readonly previousOpenedHistory: readonly string[];
@@ -133,6 +136,8 @@ export interface AircraftTabRecord extends AircraftSyncedSnapshot {
   readonly lookingUp: boolean;
   readonly flightFetchedAt?: number;
   readonly hasUnreadComms: boolean;
+  readonly dirtySync?: boolean;
+  readonly remoteClosedBy?: string;
   readonly createdAt: number;
 }
 
@@ -149,7 +154,8 @@ export function getResolvedAircraftCowlCards(
   }
 ): EffectiveCowlCardView[] {
   const rawCards = getCowlAndDoorCardsForFleet(ac.fleet, ac.syncedDoors);
-  return rawCards.map((card) => {
+  const knownIds = new Set(rawCards.map((c) => c.id));
+  const views: EffectiveCowlCardView[] = rawCards.map((card) => {
     const rawState = ac.cowlDoorStates[card.id] ?? "untouched";
     const peerState = card.coupledPeerId
       ? (ac.cowlDoorStates[card.coupledPeerId] ?? "untouched")
@@ -164,6 +170,27 @@ export function getResolvedAircraftCowlCards(
       ...(meta ? { attribution: meta } : {})
     };
   });
+
+  for (const [cardId, rawState] of Object.entries(ac.cowlDoorStates)) {
+    if (knownIds.has(cardId)) continue;
+    if (rawState !== "open" && rawState !== "latched") continue;
+    const title = synthesizeOrphanedCowlTitle(cardId, ac.syncedDoors);
+    const meta = ac.cowlDoorMeta?.[cardId];
+    views.push({
+      card: {
+        id: cardId,
+        section: "UNLISTED",
+        groupLabel: "UNLISTED / PREVIOUS FLEET",
+        title,
+        fullLabel: title
+      },
+      state: rawState,
+      lockedByCore: false,
+      ...(meta ? { attribution: meta } : {})
+    });
+  }
+
+  return views;
 }
 
 export function applyCowlDoorCardTap(
@@ -524,82 +551,5 @@ export function mergeRemoteAircraftSnapshot(
   local: AircraftTabRecord,
   remote: Partial<AircraftSyncedSnapshot>
 ): AircraftTabRecord {
-  const mergedOpened = Array.from(
-    new Set([...local.openedHistory, ...(remote.openedHistory ?? [])])
-  );
-
-  const doorMap = new Map<string, DoorCardDefinition>();
-  for (const d of local.syncedDoors) doorMap.set(d.id, d);
-  for (const d of remote.syncedDoors ?? []) {
-    if (d?.id && d?.label) doorMap.set(d.id, d);
-  }
-
-  const resolvedTurnId =
-    typeof remote.turnId === "string" && remote.turnId.trim().length > 0
-      ? remote.turnId.trim()
-      : local.turnId;
-
-  const resolvedArea =
-    remote.area !== undefined
-      ? normalizeAircraftArea(remote.area)
-      : normalizeAircraftArea(local.area);
-  const resolvedBoardStatus =
-    remote.boardStatus !== undefined
-      ? normalizeAircraftBoardStatus(remote.boardStatus)
-      : normalizeAircraftBoardStatus(local.boardStatus);
-  const resolvedStatusReason = sanitizeAircraftStatusReason(
-    remote.statusReason !== undefined ? remote.statusReason : local.statusReason,
-    resolvedBoardStatus
-  );
-  const resolvedLastActionAt =
-    Math.max(
-      Number(local.lastActionAt) || 0,
-      Number(remote.lastActionAt) || 0
-    ) || local.updatedAt;
-
-  const suppressedTimers = getSuppressedTimerIdsForTail(local.tail);
-
-  return {
-    ...local,
-    ...(resolvedTurnId ? { turnId: resolvedTurnId } : {}),
-    fleet: remote.fleet !== undefined ? normalizeFleetCode(remote.fleet) : local.fleet,
-    etops: remote.etops !== undefined ? Boolean(remote.etops) : local.etops,
-    area: resolvedArea,
-    boardStatus: resolvedBoardStatus,
-    statusReason: resolvedStatusReason,
-    statusUpdatedBy:
-      remote.statusUpdatedBy !== undefined
-        ? String(remote.statusUpdatedBy).toUpperCase()
-        : local.statusUpdatedBy ?? "",
-    statusUpdatedAt:
-      remote.statusUpdatedAt !== undefined
-        ? Number(remote.statusUpdatedAt) || 0
-        : local.statusUpdatedAt ?? 0,
-    flight: remote.flight !== undefined ? String(remote.flight).toUpperCase() : local.flight,
-    arrivalStation:
-      remote.arrivalStation !== undefined
-        ? String(remote.arrivalStation).toUpperCase()
-        : local.arrivalStation,
-    gate: remote.gate !== undefined ? String(remote.gate).toUpperCase() : local.gate,
-    ron: remote.ron !== undefined ? String(remote.ron).toUpperCase() : local.ron,
-    eta: remote.eta !== undefined ? String(remote.eta).toUpperCase() : local.eta,
-    status: remote.status !== undefined ? String(remote.status).toUpperCase() : local.status,
-    timers: Array.isArray(remote.timers)
-      ? sanitizeAircraftTimers(remote.timers, suppressedTimers)
-      : sanitizeAircraftTimers(local.timers, suppressedTimers),
-    loto: Array.isArray(remote.loto) ? remote.loto : local.loto,
-    cowlDoorStates:
-      remote.cowlDoorStates && typeof remote.cowlDoorStates === "object"
-        ? remote.cowlDoorStates
-        : local.cowlDoorStates,
-    cowlDoorMeta:
-      remote.cowlDoorMeta && typeof remote.cowlDoorMeta === "object"
-        ? sanitizeCowlDoorMetaMap(remote.cowlDoorMeta)
-        : sanitizeCowlDoorMetaMap(local.cowlDoorMeta),
-    openedHistory: mergedOpened,
-    syncedDoors: Array.from(doorMap.values()),
-    notes: Array.isArray(remote.notes) ? sortChecklistNotes(remote.notes) : local.notes,
-    lastActionAt: resolvedLastActionAt,
-    updatedAt: Math.max(local.updatedAt, Number(remote.updatedAt) || Date.now())
-  };
+  return mergeClientSnapshotWithCautionBias(local, remote);
 }

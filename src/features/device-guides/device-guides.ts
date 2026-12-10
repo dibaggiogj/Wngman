@@ -25,6 +25,7 @@ import {
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
 import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { idbClear } from "@shared/storage/idb";
 import { deleteLocalPrefix } from "@shared/storage/opfs";
 import { showToast } from "@shared/ui/toast-modal";
@@ -266,7 +267,7 @@ export async function runExplicitMicCameraPrecheck(): Promise<DevicePermissionSn
 
 export function openInstallAppModal(): void {
   const browser = detectBrowserFamily();
-  void import("./guide-modals")
+  void loadLazyChunk("INSTALL_MODAL_CHUNK_ERR", () => import("./guide-modals"))
     .then((m) =>
       m.openInstallAppModalBody({
         isSamsung: browser === "samsung",
@@ -287,7 +288,7 @@ export function openInstallAppModal(): void {
 }
 
 export function openSplitScreenGuideModal(): void {
-  void import("./guide-modals")
+  void loadLazyChunk("GUIDE_MODAL_CHUNK_ERR", () => import("./guide-modals"))
     .then((m) => m.openSplitScreenGuideModal())
     .catch(() => {
       recordDiagnosticError("LAZY", "GUIDE_MODAL_CHUNK_ERR");
@@ -295,7 +296,7 @@ export function openSplitScreenGuideModal(): void {
 }
 
 export function openIpadNoiseFilterModal(): void {
-  void import("./guide-modals")
+  void loadLazyChunk("GUIDE_MODAL_CHUNK_ERR", () => import("./guide-modals"))
     .then((m) => m.openIpadNoiseFilterModal())
     .catch(() => {
       recordDiagnosticError("LAZY", "GUIDE_MODAL_CHUNK_ERR");
@@ -303,7 +304,7 @@ export function openIpadNoiseFilterModal(): void {
 }
 
 export function openPrivacyAndArchitectureModal(): void {
-  void import("./guide-modals")
+  void loadLazyChunk("GUIDE_MODAL_CHUNK_ERR", () => import("./guide-modals"))
     .then((m) => m.openPrivacyAndArchitectureModal())
     .catch(() => {
       recordDiagnosticError("LAZY", "GUIDE_MODAL_CHUNK_ERR");
@@ -318,7 +319,9 @@ export function openWhatsNewModal(): void {
   if (hasUnseenWhatsNew()) {
     void updateProfile({ lastSeenWhatsNew: APP_VERSION });
   }
-  void import("./guide-modals")
+  void loadLazyChunk("WHATS_NEW_MODAL_CHUNK_ERR", () =>
+    import("./guide-modals")
+  )
     .then((m) => m.openWhatsNewModalBody())
     .catch(() => {
       recordDiagnosticError("LAZY", "WHATS_NEW_MODAL_CHUNK_ERR");

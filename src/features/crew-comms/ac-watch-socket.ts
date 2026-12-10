@@ -1,4 +1,5 @@
 import type { AircraftSyncedSnapshot } from "@entities/aircraft/model";
+import { hasDirtyOutboxForTail } from "@entities/aircraft/outbox-merge";
 import {
   applyRemoteAircraftPatch,
   getActiveAircraft,
@@ -180,7 +181,7 @@ export function syncPassiveAircraftWatchSocket(): void {
     return;
   }
 
-  const station = getHomeStationIcao() || ac.stationIcao;
+  const station = ac.stationIcao || getHomeStationIcao();
   if (!station) {
     closeAircraftWatchSocket();
     return;
@@ -260,7 +261,11 @@ export function syncPassiveAircraftWatchSocket(): void {
         });
       } else if (msg.aircraft) {
         syncedTails.add(ac.tail);
-        void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+        if (hasDirtyOutboxForTail(ac.tail)) {
+          onMissingRemoteAircraftCallback?.();
+        } else {
+          void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
+        }
       } else {
         onMissingRemoteAircraftCallback?.();
       }

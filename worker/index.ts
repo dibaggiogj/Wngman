@@ -122,6 +122,17 @@ export default {
     }
 
     const url = new URL(request.url);
+    const reqHost = url.hostname.toLowerCase();
+    if (reqHost === "downlockhud.com" || reqHost === "www.downlockhud.com") {
+      return new Response(null, {
+        status: 308,
+        headers: {
+          Location: `https://downlockhud.app${url.pathname}${url.search}`,
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+          "X-Content-Type-Options": "nosniff"
+        }
+      });
+    }
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
     try {

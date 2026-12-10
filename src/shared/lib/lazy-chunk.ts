@@ -1,5 +1,6 @@
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
+import { isSterileCockpitActive } from "@shared/lib/sterile-cockpit";
 
 let boundSwRegistration: ServiceWorkerRegistration | null = null;
 let preloadListenerBound = false;
@@ -29,7 +30,7 @@ export function surfaceStaleChunkUpdatePrompt(scope: string): void {
       // Ignore offline SW update poll failure
     });
   }
-  if (typeof document !== "undefined") {
+  if (typeof document !== "undefined" && !isSterileCockpitActive()) {
     const bannerEl = document.getElementById("sw-update-banner");
     bannerEl?.classList.remove("hidden");
   }

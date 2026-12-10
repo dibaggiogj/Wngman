@@ -105,7 +105,16 @@ export function sanitizeWorkerCowlDoorMeta(
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (count >= 64) break;
     const cleanKey = k.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 48);
-    if (!cleanKey || !v || typeof v !== "object") continue;
+    if (
+      !cleanKey ||
+      cleanKey === "__proto__" ||
+      cleanKey === "constructor" ||
+      cleanKey === "prototype" ||
+      !v ||
+      typeof v !== "object"
+    ) {
+      continue;
+    }
     const attr = sanitizeWorkerAttributionFields(
       v as Record<string, unknown>,
       nowMs
@@ -140,7 +149,13 @@ export function sanitizeWorkerLotoList(
         if (cCount >= 16) break;
         const cleanK = ck.trim().toUpperCase().slice(0, 32);
         const cleanV = String(cv ?? "").trim().toUpperCase().slice(0, 48);
-        if (cleanK && cleanV) {
+        if (
+          cleanK &&
+          cleanV &&
+          cleanK !== "__PROTO__" &&
+          cleanK !== "CONSTRUCTOR" &&
+          cleanK !== "PROTOTYPE"
+        ) {
           customOut[cleanK] = cleanV;
           cCount += 1;
         }

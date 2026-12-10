@@ -250,8 +250,28 @@ export class StationHubDO implements DurableObject {
         .trim()
         .toUpperCase()
         .slice(0, 12);
-      if (!tail) {
+      if (!tail || !/^[A-Z0-9-]{2,12}$/.test(tail)) {
         return errorJson("MISSING_TAIL", "BAD_REQUEST", 400);
+      }
+      const expectedTail = (
+        request.headers.get("X-Internal-Expected-Tail") ?? ""
+      )
+        .trim()
+        .toUpperCase();
+      if (expectedTail && expectedTail !== tail) {
+        return errorJson("TAIL_MISMATCH", "TAIL_MISMATCH", 400);
+      }
+      const stationIcao = String(body.stationIcao ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 4);
+      const expectedStation = (
+        request.headers.get("X-Internal-Expected-Station") ?? ""
+      )
+        .trim()
+        .toUpperCase();
+      if (expectedStation && stationIcao && expectedStation !== stationIcao) {
+        return errorJson("STATION_MISMATCH", "STATION_MISMATCH", 400);
       }
 
       const lastActionAt = Number(body.lastActionAt) || 0;

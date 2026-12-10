@@ -162,7 +162,11 @@ export class CrewRoomDO implements DurableObject {
     await hub
       .fetch("https://internal/aircraft-upsert", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Internal-Expected-Tail": rollup.tail,
+          "X-Internal-Expected-Station": rollup.stationIcao
+        },
         body: JSON.stringify(rollup)
       })
       .catch(() => {});

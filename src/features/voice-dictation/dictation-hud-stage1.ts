@@ -5,6 +5,7 @@ import type {
 } from "@features/voice-dictation/dictation-hud";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { onAppEvent } from "@shared/lib/events";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { registerDismissibleOverlay, showToast } from "@shared/ui/toast-modal";
 
 export type { DictationHudReviewConfig, DictationLotoDraft };
@@ -155,7 +156,9 @@ export function openStage1FloatingHud(
 
   const hudModulePromise: Promise<DictationHudStage2Chunk | null> | null =
     reviewConfig
-      ? import("@features/voice-dictation/dictation-hud").catch(() => null)
+      ? loadLazyChunk("DICTATION_HUD_STAGE2", () =>
+          import("@features/voice-dictation/dictation-hud")
+        ).catch(() => null)
       : null;
 
   const teardownIfOwned = (): void => {
@@ -265,7 +268,9 @@ export function openStage1FloatingHud(
 
       const chunkPromise =
         hudModulePromise ??
-        import("@features/voice-dictation/dictation-hud").catch(() => null);
+        loadLazyChunk("DICTATION_HUD_STAGE2", () =>
+          import("@features/voice-dictation/dictation-hud")
+        ).catch(() => null);
 
       void chunkPromise.then((mod) => {
         if (

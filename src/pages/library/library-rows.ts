@@ -178,9 +178,9 @@ export function renderLibraryFolderBar(options: {
     newFolderBtn.id = "btn-lib-new-folder";
     newFolderBtn.textContent = "+ NEW FOLDER";
     newFolderBtn.addEventListener("click", () => {
-      void import("@pages/library/library-folder-modals").then(({ openFolderNameModal }) =>
-        openFolderNameModal({ mode: "create", parentId: null })
-      );
+      void loadLazyChunk("LIB_FOLDER_MODAL", () => import("@pages/library/library-folder-modals"))
+        .then(({ openFolderNameModal }) => openFolderNameModal({ mode: "create", parentId: null }))
+        .catch(() => showToast("FOLDER MODULE UNAVAILABLE", "error"));
     });
 
     rootRow.append(rootLbl, newFolderBtn);
@@ -246,9 +246,9 @@ export function renderLibraryFolderBar(options: {
     newSubBtn.id = "btn-lib-new-folder";
     newSubBtn.textContent = "+ NEW FOLDER";
     newSubBtn.addEventListener("click", () => {
-      void import("@pages/library/library-folder-modals").then(({ openFolderNameModal }) =>
-        openFolderNameModal({ mode: "create", parentId: currentFolderId })
-      );
+      void loadLazyChunk("LIB_FOLDER_MODAL", () => import("@pages/library/library-folder-modals"))
+        .then(({ openFolderNameModal }) => openFolderNameModal({ mode: "create", parentId: currentFolderId }))
+        .catch(() => showToast("FOLDER MODULE UNAVAILABLE", "error"));
     });
     ctxActions.appendChild(newSubBtn);
   }
@@ -288,11 +288,9 @@ function getDocKindBadgeClass(_kind: LocalDocKind): string {
 }
 
 export function openQrHelpModal(): void {
-  void import("@pages/library/library-guide-modal").then(
-    ({ openLibraryGuideModal }) => {
-      openLibraryGuideModal("create");
-    }
-  );
+  void loadLazyChunk("LIB_GUIDE_MODAL", () => import("@pages/library/library-guide-modal"))
+    .then(({ openLibraryGuideModal }) => openLibraryGuideModal("create"))
+    .catch(() => showToast("GUIDE MODULE UNAVAILABLE", "error"));
 }
 
 export function buildLibraryFolderTile(
@@ -345,11 +343,9 @@ export function buildLibraryFolderTile(
     `FOLDER ACTIONS FOR ${folder.name}`
   );
   moreBtn.addEventListener("click", () => {
-    void import("@pages/library/library-folder-modals").then(
-      ({ openFolderActionsSheet }) => {
-        openFolderActionsSheet(folder, callbacks);
-      }
-    );
+    void loadLazyChunk("LIB_FOLDER_ACTIONS", () => import("@pages/library/library-folder-modals"))
+      .then(({ openFolderActionsSheet }) => openFolderActionsSheet(folder, callbacks))
+      .catch(() => showToast("FOLDER MODULE UNAVAILABLE", "error"));
   });
 
   tile.append(mainBtn, moreBtn);

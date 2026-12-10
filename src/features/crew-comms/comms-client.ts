@@ -456,7 +456,7 @@ export function openAircraftCommsRoom(ac: AircraftTabRecord): boolean {
     showToast("SCAN CREW QR ON LOBBIES TO UNLOCK CREW COMMS", "info");
     return false;
   }
-  const stationIcao = getHomeStationIcao() || ac.stationIcao;
+  const stationIcao = ac.stationIcao || getHomeStationIcao();
   connectActiveCommsRoom({
     roomId: makeAircraftRoomId(stationIcao, ac.tail),
     roomType: "ac",
@@ -615,9 +615,36 @@ export function initCrewCommsFeature(): void {
     }
   });
 
+  const snapshotCommsProfileState = (): {
+    readonly stationIcao: string;
+    readonly crewToken: string;
+    readonly crewGroupId: string;
+  } => {
+    const p = getProfile();
+    return {
+      stationIcao: getHomeStationIcao(p),
+      crewToken: p.crewToken,
+      crewGroupId: p.crewGroupId
+    };
+  };
+  let lastCommsProfile = snapshotCommsProfileState();
+
   onAppEvent("profile_changed", () => {
-    const newSta = getHomeStationIcao();
-    if (roomState.stationIcao && newSta && roomState.stationIcao !== newSta) {
+    const next = snapshotCommsProfileState();
+    const changed =
+      next.stationIcao !== lastCommsProfile.stationIcao ||
+      next.crewToken !== lastCommsProfile.crewToken ||
+      next.crewGroupId !== lastCommsProfile.crewGroupId;
+    if (!changed) {
+      return;
+    }
+    lastCommsProfile = next;
+    if (
+      roomState.roomType === "lobby" &&
+      roomState.stationIcao &&
+      next.stationIcao &&
+      roomState.stationIcao !== next.stationIcao
+    ) {
       void leaveActiveCommsRoom();
     }
     if (!isCrewUnlocked()) {

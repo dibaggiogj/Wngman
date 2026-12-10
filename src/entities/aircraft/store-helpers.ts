@@ -202,12 +202,16 @@ export function createInitialAircraftRecord(params: {
 export function mergeFlightResponseOntoTab(
   latest: AircraftTabRecord,
   data: FlightLookupResponse,
-  now: number
+  now: number,
+  bumpAction = true
 ): AircraftTabRecord {
   const nextFleet = latest.fleet || (data.fleet ? normalizeFleetCode(data.fleet) : "");
   const nextSta = data.arrivalStation
     ? normalizeStation3(data.arrivalStation)
     : latest.arrivalStation;
+  const mergedDoors = new Map<string, DoorCardDefinition>();
+  for (const d of latest.syncedDoors) mergedDoors.set(d.id, d);
+  for (const d of collectCustomDoorsForFleet(nextFleet)) mergedDoors.set(d.id, d);
   return {
     ...latest,
     lookingUp: false,
@@ -218,9 +222,9 @@ export function mergeFlightResponseOntoTab(
     ron: latest.ron,
     eta: data.eta ? data.eta.toUpperCase() : latest.eta,
     status: data.status ? data.status.toUpperCase() : latest.status || "SCHEDULED",
-    syncedDoors: collectCustomDoorsForFleet(nextFleet),
+    syncedDoors: Array.from(mergedDoors.values()),
     flightFetchedAt: now,
-    lastActionAt: now,
+    lastActionAt: bumpAction ? now : (latest.lastActionAt ?? now),
     updatedAt: now
   };
 }
@@ -429,6 +433,7 @@ export function buildTaskAppliedTab(
   let workingStates: Readonly<Record<string, CowlDoorState>> = { ...ac.cowlDoorStates };
   let workingMeta: Readonly<Record<string, SyncedItemAttribution>> = { ...ac.cowlDoorMeta };
   let workingHistory: readonly string[] = [...ac.openedHistory];
+  const modifiedCowlIds: string[] = [];
   for (const targetCardId of mappedCardIds) {
     if ((workingStates[targetCardId] ?? "untouched") !== "open") {
       const stepRes = applyCowlDoorCardTap(
@@ -444,6 +449,7 @@ export function buildTaskAppliedTab(
         now
       );
       if (stepRes.changed) {
+        modifiedCowlIds.push(targetCardId);
         workingStates = stepRes.nextStates;
         workingMeta = stepRes.nextMeta;
         workingHistory = stepRes.nextOpenedHistory;
@@ -468,6 +474,7 @@ export function buildTaskAppliedTab(
     taskTitle: template.title,
     addedLotoIds: addedLoto.map((l) => l.id),
     addedNoteIds: addedNotes.map((n) => n.id),
+    modifiedCowlIds,
     previousCowlStates: { ...ac.cowlDoorStates },
     previousCowlMeta: { ...ac.cowlDoorMeta },
     previousOpenedHistory: [...ac.openedHistory],
@@ -490,20 +497,65 @@ export function buildTaskAppliedTab(
 export function buildTaskUndoneTab(
   ac: AircraftTabRecord,
   now: number
-): { readonly nextTab: AircraftTabRecord; readonly taskTitle: string } | null {
+): {
+  readonly nextTab: AircraftTabRecord;
+  readonly taskTitle: string;
+  readonly revertedCowlIds: readonly string[];
+} | null {
   if (ac.undoStack.length === 0) return null;
   const top = ac.undoStack[ac.undoStack.length - 1]!;
   const rmLoto = new Set(top.addedLotoIds);
   const rmNotes = new Set(top.addedNoteIds);
+
+  const candidateCowlIds =
+    top.modifiedCowlIds ??
+    Object.keys(ac.cowlDoorStates).filter(
+      (id) => (top.previousCowlStates[id] ?? "untouched") !== ac.cowlDoorStates[id]
+    );
+
+  const nextCowlStates: Record<string, CowlDoorState> = { ...ac.cowlDoorStates };
+  const nextCowlMeta: Record<string, SyncedItemAttribution> = {
+    ...ac.cowlDoorMeta
+  };
+  const revertedLabels = new Set<string>();
+  const revertedCowlIds: string[] = [];
+  const cardById = new Map(
+    getCowlAndDoorCardsForFleet(ac.fleet, ac.syncedDoors).map((c) => [c.id, c])
+  );
+
+  for (const cardId of candidateCowlIds) {
+    // Only revert cowls/doors that are STILL task-opened ("open") — never overwrite unrelated or already-latched cards
+    if (nextCowlStates[cardId] !== "open") continue;
+    const prevState = top.previousCowlStates[cardId] ?? "untouched";
+    if (prevState === "untouched") {
+      delete nextCowlStates[cardId];
+      delete nextCowlMeta[cardId];
+      revertedCowlIds.push(cardId);
+      const card = cardById.get(cardId);
+      if (card && !top.previousOpenedHistory.includes(card.fullLabel)) {
+        revertedLabels.add(card.fullLabel);
+      }
+    } else {
+      nextCowlStates[cardId] = prevState;
+      const prevMeta = top.previousCowlMeta?.[cardId];
+      if (prevMeta) nextCowlMeta[cardId] = prevMeta;
+      else delete nextCowlMeta[cardId];
+    }
+  }
+
   return {
     taskTitle: top.taskTitle,
+    revertedCowlIds,
     nextTab: {
       ...ac,
       loto: ac.loto.filter((l) => !rmLoto.has(l.id)),
       notes: ac.notes.filter((n) => !rmNotes.has(n.id)),
-      cowlDoorStates: { ...top.previousCowlStates },
-      cowlDoorMeta: top.previousCowlMeta ? { ...top.previousCowlMeta } : {},
-      openedHistory: [...top.previousOpenedHistory],
+      cowlDoorStates: nextCowlStates,
+      cowlDoorMeta: nextCowlMeta,
+      openedHistory:
+        revertedLabels.size > 0
+          ? ac.openedHistory.filter((lbl) => !revertedLabels.has(lbl))
+          : [...ac.openedHistory],
       undoStack: ac.undoStack.slice(0, -1),
       lastActionAt: now,
       updatedAt: now

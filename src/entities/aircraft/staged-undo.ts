@@ -9,6 +9,7 @@ import {
   type CowlDoorState,
   type SyncedItemAttribution
 } from "@entities/aircraft/model";
+import { recordDurableOutboxDeletedIds } from "@entities/aircraft/outbox-merge";
 import {
   buildTaskAppliedTab,
   removeAircraftPhotoBinary
@@ -384,6 +385,9 @@ export async function commitStagedAircraftTimerDelete(
     removeFromTailBucket(stagedTimersByTail, tailRaw, timerId);
     const ac = getSameTurnTab(aircraftId, expectedTurnId);
     if (!ac) return;
+    recordDurableOutboxDeletedIds(ac.tail, ac.stationIcao, ac.turnId ?? "", {
+      timers: [timerId]
+    });
     await persistTab(
       stampTab({ ...ac, timers: ac.timers.filter((t) => t.id !== timerId) }),
       "timer_deleted",
@@ -427,6 +431,12 @@ export async function stageAircraftLotoDeleteWithUndo(
       removeFromTailBucket(stagedLotoByTail, tail, item.id);
       const latest = getSameTurnTab(aircraftId, expectedTurnId);
       if (!latest) return;
+      recordDurableOutboxDeletedIds(
+        latest.tail,
+        latest.stationIcao,
+        latest.turnId ?? "",
+        { loto: [item.id] }
+      );
       await persistTab(
         stampTab({ ...latest, loto: latest.loto.filter((i) => i.id !== item.id) }),
         "loto_deleted",
@@ -495,6 +505,13 @@ export async function stageAircraftCowlResetWithUndo(
       removeFromTailBucket(stagedCowlsByTail, tail, cardId);
       const latest = getSameTurnTab(aircraftId, expectedTurnId);
       if (!latest) return;
+      const now = Date.now();
+      recordDurableOutboxDeletedIds(
+        latest.tail,
+        latest.stationIcao,
+        latest.turnId ?? "",
+        { cowls: { [cardId]: now } }
+      );
       const r = applyCowlDoorCardReset(latest, cardId);
       await persistTab(
         stampTab({

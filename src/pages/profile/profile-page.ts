@@ -244,9 +244,26 @@ export function mountProfilePage(container: HTMLElement): void {
   scaleSlider.min = String(LIMITS.UI_SCALE_MIN);
   scaleSlider.max = String(LIMITS.UI_SCALE_MAX);
   scaleSlider.step = String(LIMITS.UI_SCALE_STEP);
+  let scaleDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  const flushPendingScale = (): void => {
+    if (scaleDebounceTimer !== null) {
+      clearTimeout(scaleDebounceTimer);
+      scaleDebounceTimer = null;
+      void updateProfile({ uiScale: Number(scaleSlider.value) });
+    }
+  };
   scaleSlider.addEventListener("input", () => {
-    void updateProfile({ uiScale: Number(scaleSlider.value) });
+    const val = Number(scaleSlider.value);
+    scaleValSpan.textContent = `${val}%`;
+    document.documentElement.style.setProperty("--ui-scale", `${val}%`);
+    if (scaleDebounceTimer !== null) clearTimeout(scaleDebounceTimer);
+    scaleDebounceTimer = setTimeout(() => {
+      scaleDebounceTimer = null;
+      void updateProfile({ uiScale: val });
+    }, 150);
   });
+  scaleSlider.addEventListener("change", flushPendingScale);
+  scaleSlider.addEventListener("blur", flushPendingScale);
   scaleBox.append(scaleHead, scaleSlider);
 
   // Standard #5: WORK SCREEN TIPS: SHOW | HIDE Segmented Pill (0 edits to profile/store.ts)
@@ -486,21 +503,60 @@ export function mountProfilePage(container: HTMLElement): void {
     versionFooter
   );
 
+  let identityDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingIdentityPatch: {
+    lastName?: string;
+    firstInitial?: string;
+    station?: string;
+  } | null = null;
+
+  const flushPendingIdentity = (): void => {
+    if (identityDebounceTimer !== null) {
+      clearTimeout(identityDebounceTimer);
+      identityDebounceTimer = null;
+    }
+    if (pendingIdentityPatch) {
+      const patch = pendingIdentityPatch;
+      pendingIdentityPatch = null;
+      void updateProfile(patch);
+    }
+  };
+
+  const queueIdentityPatch = (patch: {
+    lastName?: string;
+    firstInitial?: string;
+    station?: string;
+  }): void => {
+    pendingIdentityPatch = { ...(pendingIdentityPatch ?? {}), ...patch };
+    if (identityDebounceTimer !== null) clearTimeout(identityDebounceTimer);
+    identityDebounceTimer = setTimeout(() => {
+      flushPendingIdentity();
+    }, 140);
+  };
+
   lastInput.addEventListener("input", () => {
-    void updateProfile({ lastName: lastInput.value });
+    queueIdentityPatch({ lastName: lastInput.value });
   });
+  lastInput.addEventListener("blur", flushPendingIdentity);
+  lastInput.addEventListener("change", flushPendingIdentity);
+
   initInput.addEventListener("input", () => {
-    void updateProfile({ firstInitial: initInput.value });
+    queueIdentityPatch({ firstInitial: initInput.value });
   });
+  initInput.addEventListener("blur", flushPendingIdentity);
+  initInput.addEventListener("change", flushPendingIdentity);
+
   staInput.addEventListener("input", () => {
     const clean = staInput.value.trim().toUpperCase().replace(/[^A-Z]/g, "");
     if (clean.length >= 3) {
-      void updateProfile({ station: clean });
+      queueIdentityPatch({ station: clean });
     } else if (clean.length === 0) {
-      void updateProfile({ station: "" });
+      queueIdentityPatch({ station: "" });
     }
   });
+  staInput.addEventListener("change", flushPendingIdentity);
   staInput.addEventListener("blur", () => {
+    flushPendingIdentity();
     staInput.value = getHomeStation3();
   });
 
@@ -613,6 +669,8 @@ export function mountProfilePage(container: HTMLElement): void {
     }
   });
   onAppEvent("navigate", ({ page }) => {
+    flushPendingIdentity();
+    flushPendingScale();
     if (page === "profile") {
       refreshProfileUi();
       storageHealthLine.refresh(true);

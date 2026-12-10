@@ -44,7 +44,7 @@ export interface LotoConfigRecord {
 
 export interface ResolvedCowlDoorCard {
   readonly id: string;
-  readonly section: "ENGINES" | "DOORS";
+  readonly section: "ENGINES" | "DOORS" | "UNLISTED";
   readonly groupLabel: string;
   readonly title: string;
   readonly fullLabel: string;

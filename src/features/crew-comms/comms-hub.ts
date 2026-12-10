@@ -1,3 +1,4 @@
+import { hasDirtyOutboxForTail } from "@entities/aircraft/outbox-merge";
 import {
   applyRemoteAircraftPatch,
   getOpenAircraftTabs,
@@ -15,6 +16,7 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import {
+  flushTailOutboxBeforePull,
   handleRevokedCrewTokenError,
   joinOrSyncAllOpenAircraft,
   makeAircraftRoomId,
@@ -182,7 +184,7 @@ export function broadcastHubRailBadges(viewedRoomId: string, activeRoomId: strin
   }
 
   for (const ac of getOpenAircraftTabs()) {
-    const acRoomId = makeAircraftRoomId(station || ac.stationIcao, ac.tail);
+    const acRoomId = makeAircraftRoomId(ac.stationIcao || station, ac.tail);
     void setAircraftUnreadComms(ac.tail, isHubRoomUnread(acRoomId, viewedRoomId));
     totalVoiceCount += getRoomSummaryStatus(acRoomId).voiceCount;
   }
@@ -284,7 +286,12 @@ export async function pollHubRoomStatuses(
 
   const monitoredIds = new Set<string>();
   for (const fav of getStarredLobbiesForStation(station)) monitoredIds.add(fav.roomId);
-  for (const ac of getOpenAircraftTabs()) monitoredIds.add(makeAircraftRoomId(station, ac.tail));
+  for (const ac of getOpenAircraftTabs()) {
+    const acSta = ac.stationIcao || station;
+    if (acSta === station) {
+      monitoredIds.add(makeAircraftRoomId(acSta, ac.tail));
+    }
+  }
   if (activeRoomId) monitoredIds.add(activeRoomId);
 
   const roomsCsv = Array.from(monitoredIds).slice(0, 25).join(",");
@@ -473,7 +480,11 @@ export function applyIncomingRoomSocketMessage(params: {
         });
       } else {
         syncedTails.add(target.tail);
-        void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
+        if (hasDirtyOutboxForTail(target.tail)) {
+          void flushTailOutboxBeforePull(target.tail);
+        } else {
+          void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
+        }
       }
     }
     refreshPocketLockUi();

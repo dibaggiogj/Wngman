@@ -7,6 +7,7 @@ import type { MarkupEditorHandle } from "@features/camera-media/photo-markup";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { detectDevicePlatform } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
 import {
   downloadBlobWithTtl,
@@ -218,7 +219,9 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             stampPreviewEl.classList.add("hidden");
             return;
           }
-          void import("./photo-stamp")
+          void loadLazyChunk("PHOTO_STAMP_CHUNK_ERR", () =>
+            import("./photo-stamp")
+          )
             .then(({ formatPhotoUtcWatermark }) => {
               if (!frame.isConnected || !stampOn || Boolean(activeMarkupEditor)) return;
               stampPreviewEl.textContent = formatPhotoUtcWatermark(ctx);
@@ -253,7 +256,9 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           markupBtn.addEventListener("click", () => {
             if (activeMarkupEditor) return;
             applyStageZoom(100);
-            void import("./photo-markup")
+            void loadLazyChunk("PHOTO_MARKUP_CHUNK_ERR", () =>
+              import("./photo-markup")
+            )
               .then(({ mountPhotoMarkupEditor }) => {
                 if (!bodyEl.isConnected || activeMarkupEditor) return;
                 actions.classList.add("hidden");
@@ -362,7 +367,10 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
 
         const resolveExportBlob = async (): Promise<Blob> => {
           if (!options.stampContext || !stampOn) return currentBlob;
-          const { renderWatermarkedPhotoCopy } = await import("./photo-stamp");
+          const { renderWatermarkedPhotoCopy } = await loadLazyChunk(
+            "PHOTO_STAMP_EXPORT_ERR",
+            () => import("./photo-stamp")
+          );
           return renderWatermarkedPhotoCopy(currentBlob, options.stampContext);
         };
 
