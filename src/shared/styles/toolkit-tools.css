@@ -1,0 +1,111 @@
+/* ==========================================================================
+   DownLock HUD — Queue #19: 7 Lazy-Loaded Offline Ramp & Everyday iPad Tools
+   (100% tokens.css variables; zero hardcoded hex/RGB; >= 44x44px touch targets)
+   ========================================================================== */
+
+.q19-num,
+.tool-output-card,
+.tool-output-primary,
+.tool-output-kv-v,
+.tool-formula-box,
+.tool-formula-sub { font-variant-numeric: slashed-zero tabular-nums; }
+
+/* 2-Tab Single-Row Switcher inside Tool Modals */
+.q19-tabs-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.q19-tab-btn { min-width: 44px; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-ctrl); border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text-muted); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; }
+.q19-tab-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* Dark Cockpit Quiet Neutral vs Conditional Amber Notice Banners */
+.q19-neutral-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted); font-size: 0.73rem; font-weight: 800; letter-spacing: 0.03em; line-height: 1.35; text-align: center; }
+.q19-amber-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent); font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.35; text-align: center; }
+.q19-success-banner { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--green-soft); border: 1.5px solid var(--green); color: var(--green); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; font-weight: 900; }
+
+/* Q19.1 — CALC (4-Column Gloved Keypad, Readout & Tap-to-Reuse History Tape) */
+.calc-readout-box { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1.5px solid var(--border-strong); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-height: 68px; }
+.calc-expr-line { width: 100%; min-height: 1.15rem; text-align: right; font-size: 0.78rem; font-weight: 800; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; word-break: break-all; }
+.calc-main-line { width: 100%; text-align: right; font-size: 1.48rem; font-weight: 900; color: var(--accent); line-height: 1.15; font-variant-numeric: slashed-zero tabular-nums; word-break: break-all; }
+.calc-readout-box.is-error { border-color: var(--red); background-color: var(--red-soft); }
+.calc-readout-box.is-error .calc-main-line { color: var(--red); font-size: 0.98rem; }
+
+.calc-keypad-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.calc-key-btn { min-width: 44px; min-height: 48px; padding: 8px 4px; border-radius: var(--radius-ctrl); border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); font-size: 1.02rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; display: inline-flex; align-items: center; justify-content: center; }
+.calc-key-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+.calc-key-btn.is-op { color: var(--accent); background-color: var(--bg-elev); }
+.calc-key-btn.is-clear { color: var(--red); border-color: var(--red); background-color: var(--red-soft); }
+.calc-key-btn.is-eq { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+.calc-tape-wrap { display: flex; flex-direction: column; gap: 6px; }
+.calc-tape-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.calc-tape-title { font-size: 0.68rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text-muted); }
+.calc-tape-list { max-height: 152px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.calc-tape-item { width: 100%; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font-size: 0.78rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
+.calc-tape-item:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+.calc-tape-res { color: var(--accent); font-weight: 900; white-space: nowrap; }
+
+/* FRAC MATH Tab */
+.frac-term-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.frac-term-card { padding: 8px; border-radius: var(--radius-card); border: 1.5px solid var(--border); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.frac-term-card.is-selected { border-color: var(--accent); background-color: var(--bg-elev); }
+.frac-term-card.is-muted { opacity: 0.52; }
+.frac-term-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.frac-select-btn { min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex: 1; }
+.frac-select-btn.active { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.frac-ops-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.frac-keys-6 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.frac-tri-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.frac-tri-cell { padding: 9px 8px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 3px; }
+.frac-tri-k { font-size: 0.64rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; }
+.frac-tri-v { font-size: 0.96rem; font-weight: 900; color: var(--accent); font-variant-numeric: slashed-zero tabular-nums; word-break: break-word; }
+
+/* Q19.1 — INTERPOLATOR & Q19.2 — SPREAD / AVG Tables */
+.interp-add-row, .spread-ctrl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.interp-pct-input { flex: 1 1 130px; min-width: 110px; }
+.interp-span-table, .spread-rows-stack { display: flex; flex-direction: column; gap: 6px; }
+.interp-span-row { display: grid; grid-template-columns: 0.8fr 1.1fr 1.1fr 44px; align-items: center; gap: 6px; min-height: 44px; padding: 6px 8px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); font-size: 0.77rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
+.interp-span-row.is-head { min-height: 32px; background-color: var(--bg-elev); color: var(--text-muted); font-size: 0.67rem; font-weight: 900; }
+
+.spread-reading-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 44px; align-items: center; gap: 6px; }
+.spread-idx-pill { min-width: 34px; text-align: center; font-size: 0.72rem; font-weight: 900; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; }
+.spread-delta-tag { min-width: 68px; text-align: right; font-size: 0.75rem; font-weight: 900; color: var(--accent); font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; }
+
+/* Q19.2 — TIMER / STOPWATCH */
+.tsw-big-clock { padding: 14px 12px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1.5px solid var(--accent); text-align: center; font-size: 1.95rem; font-weight: 900; letter-spacing: 0.04em; color: var(--accent); line-height: 1.15; font-variant-numeric: slashed-zero tabular-nums; }
+.tsw-big-clock.is-expired { border-color: var(--green); color: var(--green); background-color: var(--green-soft); }
+.tsw-hms-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tsw-hms-grid input { text-align: center; font-variant-numeric: slashed-zero tabular-nums; }
+.tsw-actions-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tsw-actions-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tsw-splits-list { max-height: 176px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); }
+.tsw-split-row { display: grid; grid-template-columns: 0.7fr 1.15fr 1.15fr; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.76rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
+.tsw-split-row:last-child { border-bottom: none; }
+
+/* Q19.3 — MAGNIFIER (1x-8x Rear Camera Loupe + Torch + Night RED-Safe Contrast/Invert + Freeze) */
+.mag-viewport { position: relative; width: 100%; height: 270px; border-radius: var(--radius-card); border: 1.5px solid var(--border-strong); background-color: var(--bg-elev); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.mag-video, .mag-freeze-canvas { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; display: block; }
+.mag-viewport.is-invert .mag-video, .mag-viewport.is-invert .mag-freeze-canvas { filter: grayscale(1) invert(1) contrast(1.85); }
+html[data-theme="red"] .mag-viewport.is-invert .mag-video,
+html[data-theme="red"] .mag-viewport.is-invert .mag-freeze-canvas { filter: grayscale(1) invert(1) contrast(1.75) sepia(1) saturate(4.5) hue-rotate(-38deg) brightness(0.78); }
+.mag-badge-overlay { position: absolute; top: 8px; left: 8px; padding: 4px 8px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--accent); color: var(--accent); font-size: 0.72rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; pointer-events: none; }
+.mag-fallback-box { padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.mag-zoom-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
+.mag-controls-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mag-controls-row > button { flex: 1 1 118px; }
+.mag-torch-btn { flex: 0 0 auto !important; min-width: 46px; min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mag-torch-btn.is-on { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* Q19.3 — RULER (Raw CSS-Pixel <canvas> & ISO/IEC 7810 ID-1 Calibration) */
+.ruler-canvas-shell { width: 100%; border-radius: 9px; border: 1.5px solid var(--border-strong); background-color: var(--bg-elev); overflow: hidden; }
+.ruler-canvas { display: block; width: 100%; height: 136px; }
+.ruler-cal-panel { padding: 10px; border-radius: var(--radius-card); border: 1.5px solid var(--accent); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 10px; }
+.ruler-cal-stage { width: 100%; max-width: 100%; overflow-x: auto; padding: 8px; border-radius: 9px; border: 1px solid var(--border); background-color: var(--bg-elev); display: flex; justify-content: flex-start; align-items: flex-start; }
+.ruler-id-card-guide { box-sizing: border-box; border: 2px dashed var(--accent); border-radius: 10px; background-color: var(--accent-soft); color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; text-align: center; flex-shrink: 0; font-size: 12px; font-weight: 900; line-height: 1.3; font-variant-numeric: slashed-zero tabular-nums; }
+.ruler-nudge-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
+
+@media (max-width: 480px) {
+  .frac-term-grid, .frac-tri-grid { grid-template-columns: 1fr; }
+  .frac-ops-5 { gap: 4px; }
+  .frac-ops-5 > button { padding: 8px 2px; font-size: 0.72rem; letter-spacing: 0.01em; }
+  .tsw-actions-3 > button { padding: 8px 4px; font-size: 0.74rem; }
+  .interp-span-row { grid-template-columns: 0.75fr 1fr 1fr 44px; padding: 6px; font-size: 0.72rem; }
+  .ruler-cal-stage { justify-content: center; overflow-x: hidden; }
+}

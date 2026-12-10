@@ -47,7 +47,12 @@ export type UiIconName =
   | "bolt"
   | "wave"
   | "plane"
-  | "layers";
+  | "layers"
+  | "calculator"
+  | "interpolator"
+  | "spreadAvg"
+  | "tapThread"
+  | "magnifier";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -517,6 +522,37 @@ export function createUiIcon(
         makePath("m12 4 8.5 4.5L12 13 3.5 8.5 12 4Z", "none", "2"),
         makePath("m3.5 12.5 8.5 4.5 8.5-4.5", "none", "2"),
         makePath("m3.5 16.5 8.5 4.5 8.5-4.5", "none", "2")
+      );
+      break;
+    }
+    case "calculator": {
+      svg.append(
+        makePath("M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z"),
+        makePath("M7 7.5h10"),
+        makePath("M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01", "none", "2.4")
+      );
+      break;
+    }
+    case "interpolator": {
+      svg.append(
+        makePath("M4 19V5M4 19h16m-13-4 10-8"),
+        makeCircle("7", "15", "1.7"),
+        makeCircle("17", "7", "1.7")
+      );
+      break;
+    }
+    case "spreadAvg": {
+      svg.appendChild(makePath("M4 12h16M8 6v12M6 6h4M6 18h4m6-9.5v7m-2-7h4m-4 7h4"));
+      break;
+    }
+    case "tapThread": {
+      svg.appendChild(makePath("M5 5h14M12 5v15M9 10l6 2M9 14l6 2m-.5 2 5 1.5"));
+      break;
+    }
+    case "magnifier": {
+      svg.append(
+        makeCircle("10.5", "10.5", "6.5"),
+        makePath("m15.3 15.3 5.2 5.2M10.5 8v5M8 10.5h5")
       );
       break;
     }

@@ -6,6 +6,7 @@ import "@shared/styles/comms-profile-admin.css";
 import "@shared/styles/profile-admin.css";
 import "@shared/styles/smart-workflows.css";
 import "@shared/styles/toolkit.css";
+import "@shared/styles/toolkit-tools.css";
 
 import { getActivePageId, initRouterAndShell } from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";
