@@ -10,6 +10,11 @@ import {
   type StoredAircraftState
 } from "./do-crew-room-helpers";
 import {
+  checkRoomMessageRateLimit,
+  sanitizeWorkerQuickPingPayload,
+  type WorkerQuickPingColor
+} from "./do-crew-room-sanitizers";
+import {
   CHAT_RETENTION_MS,
   CREW_ROOM_POLICY_CHECK_MS,
   STALE_AC_RETENTION_MS,
@@ -28,6 +33,11 @@ interface ChatRow extends Record<string, SqlStorageValue> {
   device_id: string;
   text: string;
   ts: number;
+}
+
+interface PingRow extends Record<string, SqlStorageValue> {
+  id: string;
+  color: string;
 }
 
 interface SocketAttachment {
@@ -61,6 +71,7 @@ interface RosterMemberPayload {
 export class CrewRoomDO implements DurableObject {
   private readonly ctx: DurableObjectState;
   private readonly env: WorkerEnv;
+  private readonly msgRateBuckets = new Map<string, number[]>();
 
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
@@ -82,6 +93,11 @@ export class CrewRoomDO implements DurableObject {
         sender TEXT NOT NULL,
         device_id TEXT NOT NULL,
         text TEXT NOT NULL,
+        ts INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS message_pings (
+        id TEXT PRIMARY KEY,
+        color TEXT NOT NULL,
         ts INTEGER NOT NULL
       );
     `);
@@ -273,22 +289,33 @@ export class CrewRoomDO implements DurableObject {
     readonly deviceId: string;
     readonly text: string;
     readonly ts: number;
+    readonly kind?: "quick_ping";
+    readonly color?: WorkerQuickPingColor;
   }[] {
     const cutoff = nowMs - CHAT_RETENTION_MS;
     this.ctx.storage.sql.exec("DELETE FROM messages WHERE ts < ?", cutoff);
+    this.ctx.storage.sql.exec("DELETE FROM message_pings WHERE ts < ?", cutoff);
     const rows = this.ctx.storage.sql
-      .exec<ChatRow>(
-        "SELECT id, sender, device_id, text, ts FROM messages ORDER BY ts ASC LIMIT 120"
-      )
+      .exec<ChatRow>("SELECT id, sender, device_id, text, ts FROM messages ORDER BY ts ASC LIMIT 120")
       .toArray();
-
-    return rows.map((r) => ({
-      id: r.id,
-      sender: r.sender,
-      deviceId: r.device_id,
-      text: r.text,
-      ts: r.ts
-    }));
+    const pingRows = this.ctx.storage.sql.exec<PingRow>("SELECT id, color FROM message_pings").toArray();
+    const pingMap = new Map<string, WorkerQuickPingColor>();
+    for (const p of pingRows) {
+      if (p.color === "neutral" || p.color === "green" || p.color === "amber" || p.color === "red") {
+        pingMap.set(p.id, p.color);
+      }
+    }
+    return rows.map((r) => {
+      const color = pingMap.get(r.id);
+      return {
+        id: r.id,
+        sender: r.sender,
+        deviceId: r.device_id,
+        text: r.text,
+        ts: r.ts,
+        ...(color ? { kind: "quick_ping" as const, color } : {})
+      };
+    });
   }
 
   private async notifyStationHub(
@@ -502,34 +529,51 @@ export class CrewRoomDO implements DurableObject {
       return;
     }
 
-    if (msg.type === "chat") {
-      const cleanText = String(msg.text ?? "")
-        .trim()
-        .toUpperCase()
-        .slice(0, 800);
-      if (!cleanText) return;
-
+    if (msg.type === "chat" || msg.type === "quick_ping") {
       const now = Date.now();
+      const actorRateKey = `${att.groupId}:${att.deviceId || att.clientId}`;
+      if (!checkRoomMessageRateLimit(this.msgRateBuckets, actorRateKey, now)) {
+        try { ws.send(JSON.stringify({ type: "error", code: "RATE_LIMITED" })); } catch { /* closed */ }
+        return;
+      }
+      const isQuickPing = msg.type === "quick_ping" || msg.kind === "quick_ping";
+      let cleanText = "";
+      let pingColor: WorkerQuickPingColor | null = null;
+      if (isQuickPing) {
+        const validated = sanitizeWorkerQuickPingPayload(msg);
+        if (!validated.ok) {
+          try { ws.send(JSON.stringify({ type: "error", code: validated.code })); } catch { /* closed */ }
+          return;
+        }
+        cleanText = validated.text;
+        pingColor = validated.color;
+      } else {
+        cleanText = String(msg.text ?? "").trim().toUpperCase().slice(0, 800);
+        if (!cleanText) return;
+      }
+
       const id = `msg_${now}_${crypto.randomUUID().slice(0, 6)}`;
-      this.ctx.storage.sql.exec(
-        "DELETE FROM messages WHERE ts < ?",
-        now - CHAT_RETENTION_MS
-      );
+      const retentionCutoff = now - CHAT_RETENTION_MS;
+      this.ctx.storage.sql.exec("DELETE FROM messages WHERE ts < ?", retentionCutoff);
+      this.ctx.storage.sql.exec("DELETE FROM message_pings WHERE ts < ?", retentionCutoff);
       this.ctx.storage.sql.exec(
         "INSERT INTO messages (id, sender, device_id, text, ts) VALUES (?, ?, ?, ?, ?)",
-        id,
-        att.name,
-        att.deviceId,
-        cleanText,
-        now
+        id, att.name, att.deviceId, cleanText, now
       );
+      if (pingColor) {
+        this.ctx.storage.sql.exec(
+          "INSERT OR REPLACE INTO message_pings (id, color, ts) VALUES (?, ?, ?)",
+          id, pingColor, now
+        );
+      }
 
       const chatMsg = {
         id,
         sender: att.name,
         deviceId: att.deviceId,
         text: cleanText,
-        ts: now
+        ts: now,
+        ...(pingColor ? { kind: "quick_ping" as const, color: pingColor } : {})
       };
       this.broadcastJson({ type: "chat", message: chatMsg });
       await this.notifyStationHub(att.groupId, att.roomId, att.station, {
@@ -596,10 +640,9 @@ export class CrewRoomDO implements DurableObject {
 
   public async alarm(): Promise<void> {
     const now = Date.now();
-    this.ctx.storage.sql.exec(
-      "DELETE FROM messages WHERE ts < ?",
-      now - CHAT_RETENTION_MS
-    );
+    const cutoff = now - CHAT_RETENTION_MS;
+    this.ctx.storage.sql.exec("DELETE FROM messages WHERE ts < ?", cutoff);
+    this.ctx.storage.sql.exec("DELETE FROM message_pings WHERE ts < ?", cutoff);
     if (this.getActiveSockets().length > 0) {
       await this.enforceActiveSocketsPolicy(now);
       if (this.getActiveSockets().length > 0) {

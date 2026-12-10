@@ -18,6 +18,7 @@ class InMemorySqlStorage {
   private readonly roomSummary = new Map<string, RowObj>();
   private readonly aircraftBoard = new Map<string, RowObj>();
   private readonly messages = new Map<string, RowObj>();
+  private readonly messagePings = new Map<string, RowObj>();
   private readonly feedback = new Map<string, RowObj>();
   private readonly costs = new Map<string, RowObj>();
 
@@ -377,6 +378,20 @@ class InMemorySqlStorage {
         text: b[3]!,
         ts: b[4]!
       });
+      return [];
+    }
+    if (q.startsWith("DELETE FROM message_pings WHERE ts < ?")) {
+      const cutoff = Number(b[0]);
+      for (const [k, r] of this.messagePings.entries()) {
+        if (Number(r.ts) < cutoff) this.messagePings.delete(k);
+      }
+      return [];
+    }
+    if (q.startsWith("SELECT id, color FROM message_pings")) {
+      return Array.from(this.messagePings.values()).map((r) => ({ ...r }));
+    }
+    if (q.startsWith("INSERT OR REPLACE INTO message_pings")) {
+      this.messagePings.set(String(b[0]), { id: b[0]!, color: b[1]!, ts: b[2]! });
       return [];
     }
 

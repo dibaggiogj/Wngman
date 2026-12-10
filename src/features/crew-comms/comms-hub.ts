@@ -54,12 +54,16 @@ export interface CommsRosterMember extends RemoteVoicePeer {
   readonly hotMic?: boolean;
 }
 
+export type CommsQuickPingColor = "neutral" | "green" | "amber" | "red";
+
 export interface CommsChatMessage {
   readonly id: string;
   readonly sender: string;
   readonly deviceId: string;
   readonly text: string;
   readonly ts: number;
+  readonly kind?: "chat" | "quick_ping";
+  readonly color?: CommsQuickPingColor;
 }
 
 export interface ActiveCommsRoomSnapshot {

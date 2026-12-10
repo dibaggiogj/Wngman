@@ -10,6 +10,11 @@ import type {
   WindUnit,
   WorkHistoryEntry
 } from "@entities/profile/store";
+import {
+  QUICK_PING_COLORS,
+  QUICK_PING_MAX_CHARS,
+  MAX_QUICK_PINGS
+} from "@entities/profile/quick-pings";
 import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
 import { LIMITS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
@@ -228,6 +233,12 @@ const ToolLayoutSchema = z.object({
   hiddenIds: z.array(z.string().max(32)).max(32).optional().default([])
 });
 
+export const QuickPingChipSchema = z.object({
+  id: z.string().min(1).max(48),
+  label: z.string().min(1).max(QUICK_PING_MAX_CHARS),
+  color: z.enum(QUICK_PING_COLORS)
+});
+
 const FavoriteLobbySchema = z.object({
   roomId: z.string().min(3).max(120),
   station: z.string().min(3).max(8),
@@ -263,6 +274,7 @@ export const WorkspaceBackupJsonSchema = z.object({
   tasks: z.array(TaskTemplateSchema).max(500).optional(),
   lotoConfig: LotoConfigSchema.optional(),
   toolLayout: ToolLayoutSchema.optional(),
+  quickPings: z.array(QuickPingChipSchema).max(MAX_QUICK_PINGS).optional(),
   customCalcs: BoundedCustomCalcsSchema.optional(),
   favorites: z.array(FavoriteLobbySchema).max(50).optional(),
   workHistory: z.array(WorkHistorySchema).max(500).optional()

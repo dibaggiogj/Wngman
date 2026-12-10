@@ -26,6 +26,11 @@ import {
   type CertificationCardPortable,
   type WalletCardSide
 } from "@entities/profile/certifications";
+import {
+  exportQuickPingsSnapshot,
+  initQuickPingsStore,
+  type QuickPingChip
+} from "@entities/profile/quick-pings";
 import { recordCompletedFullBackup } from "@entities/profile/storage-health";
 import {
   exportFavoritesAndHistorySnapshot,
@@ -97,6 +102,7 @@ export interface WorkspaceBackupJson {
   readonly tasks: readonly TaskTemplateRecord[];
   readonly lotoConfig: LotoConfigRecord;
   readonly toolLayout?: ToolLayoutSnapshot;
+  readonly quickPings?: readonly QuickPingChip[];
   readonly customCalcs?: readonly Record<string, unknown>[];
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
@@ -245,6 +251,7 @@ export function buildWorkspaceBackupPayload(options?: {
     tasks: exportTaskTemplatesSnapshot(),
     lotoConfig: getLotoConfig(),
     toolLayout: exportToolLayoutSnapshot(),
+    quickPings: exportQuickPingsSnapshot(),
     ...(options?.customCalcs && options.customCalcs.length > 0
       ? { customCalcs: options.customCalcs }
       : {}),
@@ -257,7 +264,10 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
   readonly includeCertPhotos?: boolean;
 }): Promise<Uint8Array> {
   const includeCertPhotos = Boolean(options?.includeCertPhotos);
-  const customCalcs = await readStoredCustomCalcs();
+  const [customCalcs] = await Promise.all([
+    readStoredCustomCalcs(),
+    initQuickPingsStore()
+  ]);
   const workspacePayload = buildWorkspaceBackupPayload({
     excludeWorkHistory: true,
     ...(customCalcs ? { customCalcs } : {})
@@ -389,7 +399,10 @@ export async function exportWorkspaceJsonBackup(
   gestureStartedAtMs = Date.now()
 ): Promise<FileShareResult> {
   try {
-    const customCalcs = await readStoredCustomCalcs();
+    const [customCalcs] = await Promise.all([
+      readStoredCustomCalcs(),
+      initQuickPingsStore()
+    ]);
     const payload = buildWorkspaceBackupPayload(
       customCalcs ? { customCalcs } : undefined
     );

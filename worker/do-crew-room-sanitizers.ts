@@ -212,3 +212,76 @@ export function sanitizeWorkerNotesList(
   }
   return out;
 }
+
+export const WORKER_QUICK_PING_COLORS = [
+  "neutral",
+  "green",
+  "amber",
+  "red"
+] as const;
+export type WorkerQuickPingColor = (typeof WORKER_QUICK_PING_COLORS)[number];
+export const MAX_WORKER_QUICK_PING_CHARS = 18;
+
+const VALID_WORKER_PING_COLORS = new Set<string>(WORKER_QUICK_PING_COLORS);
+const WORKER_BIDI_AND_CTRL_RE = /[\p{Cc}\p{Cf}]/gu;
+
+export type SanitizedWorkerQuickPingResult =
+  | {
+      readonly ok: true;
+      readonly text: string;
+      readonly color: WorkerQuickPingColor;
+    }
+  | {
+      readonly ok: false;
+      readonly code: "INVALID_PING_COLOR" | "INVALID_PING_LENGTH";
+    };
+
+export function sanitizeWorkerQuickPingPayload(
+  msg: Record<string, unknown>
+): SanitizedWorkerQuickPingResult {
+  const rawColor = msg.color;
+  if (typeof rawColor !== "string" || !VALID_WORKER_PING_COLORS.has(rawColor)) {
+    return { ok: false, code: "INVALID_PING_COLOR" };
+  }
+
+  const rawText = msg.text ?? msg.label;
+  if (typeof rawText !== "string") {
+    return { ok: false, code: "INVALID_PING_LENGTH" };
+  }
+
+  const cleaned = rawText
+    .replace(WORKER_BIDI_AND_CTRL_RE, "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9 /+&#.-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (cleaned.length < 1 || cleaned.length > MAX_WORKER_QUICK_PING_CHARS) {
+    return { ok: false, code: "INVALID_PING_LENGTH" };
+  }
+
+  return {
+    ok: true,
+    text: cleaned,
+    color: rawColor as WorkerQuickPingColor
+  };
+}
+
+export function checkRoomMessageRateLimit(
+  buckets: Map<string, number[]>,
+  actorKey: string,
+  nowMs: number,
+  maxPerWindow = 20,
+  windowMs = 10_000
+): boolean {
+  const cutoff = nowMs - windowMs;
+  const recent = (buckets.get(actorKey) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= maxPerWindow) {
+    buckets.set(actorKey, recent);
+    return false;
+  }
+  recent.push(nowMs);
+  buckets.set(actorKey, recent);
+  return true;
+}

@@ -25,6 +25,10 @@ import {
 } from "@features/crew-comms/sfu-voice";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
+import {
+  createQuickPingsDrawerController,
+  createQuickPingTacticalStripEl
+} from "@pages/comms/quick-pings-drawer";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
@@ -74,7 +78,9 @@ export function mountCommsPage(container: HTMLElement): void {
   connPill.id = "comms-conn-pill";
   connPill.textContent = "OFFLINE";
 
-  topBar.append(backLeaveBtn, connPill);
+  const quickPingsCtrl = createQuickPingsDrawerController();
+
+  topBar.append(backLeaveBtn, connPill, quickPingsCtrl.toggleBtnEl);
 
   // Calm non-blocking Grace Countdown Banner (shown only on expiring grace tokens)
   const graceBanner = document.createElement("div");
@@ -226,7 +232,14 @@ export function mountCommsPage(container: HTMLElement): void {
   composer.append(inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
-  container.append(topBar, graceBanner, voiceCard, rosterCard, chatCard);
+  container.append(
+    topBar,
+    graceBanner,
+    quickPingsCtrl.drawerEl,
+    voiceCard,
+    rosterCard,
+    chatCard
+  );
 
   const resolveBackTarget = (): "overview" | "lobbies" => {
     const room = getActiveCommsRoom();
@@ -387,6 +400,7 @@ export function mountCommsPage(container: HTMLElement): void {
     }
 
     const wsDisconnected = !room.connected;
+    quickPingsCtrl.syncOnlineState(room.connected);
     chatInput.disabled = wsDisconnected;
     sendBtn.disabled = wsDisconnected;
     voiceChatBtn.disabled = wsDisconnected;
@@ -553,9 +567,13 @@ export function mountCommsPage(container: HTMLElement): void {
         messagesEl.appendChild(emptyChat);
       } else {
         for (const msg of room.messages) {
+          const isMine = msg.deviceId === myDeviceId;
+          if (msg.kind === "quick_ping") {
+            messagesEl.appendChild(createQuickPingTacticalStripEl(msg, isMine));
+            continue;
+          }
           const item = document.createElement("div");
-          item.className =
-            msg.deviceId === myDeviceId ? "chat-msg mine" : "chat-msg";
+          item.className = isMine ? "chat-msg mine" : "chat-msg";
 
           const meta = document.createElement("div");
           meta.className = "chat-meta";

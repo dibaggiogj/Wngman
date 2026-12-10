@@ -7,6 +7,7 @@ import {
   getAllDocFolders,
   getAllDocuments,
   initDocsStore,
+  normalizeQuickRefCardBody,
   planImportedFoldersMerge,
   type LocalDocumentMeta
 } from "@entities/docs/store";
@@ -35,6 +36,12 @@ import {
   type CertificationCardRecord,
   type WalletCardSide
 } from "@entities/profile/certifications";
+import {
+  initQuickPingsStore,
+  QUICK_PINGS_IDB_KEY,
+  sanitizeQuickPingList,
+  type StoredQuickPingsRecord
+} from "@entities/profile/quick-pings";
 import {
   recordCompletedFullBackup,
   runWithUnsavedTrackingSuspended
@@ -161,7 +168,7 @@ function sanitizeCardOrBinaryDocMeta(params: {
     notes: String(params.rawMeta.notes ?? "").trim().toUpperCase().slice(0, 2_000),
     cardBody:
       params.kind === "card"
-        ? String(params.rawMeta.cardBody ?? "").trim().toUpperCase().slice(0, 20_000)
+        ? normalizeQuickRefCardBody(String(params.rawMeta.cardBody ?? ""), 20_000)
         : "",
     fileName: params.fileName,
     mimeType: params.mimeType,
@@ -370,6 +377,8 @@ export async function applyInspectedBackup(
         )
       : null;
     const nextToolLayout = ws?.toolLayout !== undefined ? sanitizeToolLayout(ws.toolLayout) : null;
+    const nextQuickPings =
+      ws?.quickPings !== undefined ? sanitizeQuickPingList(ws.quickPings, true) : null;
 
     let nextHomeRecord: HomeWorkspaceRecord | null = null;
     if (ws?.homeNotes !== undefined) {
@@ -415,7 +424,12 @@ export async function applyInspectedBackup(
       : null;
 
     const storesToMutate: IdbStoreName[] = [];
-    if (nextProfileSingleton || nextToolLayout || ws?.customCalcs !== undefined) {
+    if (
+      nextProfileSingleton ||
+      nextToolLayout ||
+      nextQuickPings ||
+      ws?.customCalcs !== undefined
+    ) {
       storesToMutate.push(IDB_STORES.PROFILE_PREFS);
     }
     if (nextKnownTails) storesToMutate.push(IDB_STORES.KNOWN_TAILS);
@@ -430,11 +444,23 @@ export async function applyInspectedBackup(
 
     try {
       await idbRunReadwriteTransaction(storesToMutate, (tx) => {
-        if (nextProfileSingleton || nextToolLayout || ws?.customCalcs !== undefined) {
+        if (
+          nextProfileSingleton ||
+          nextToolLayout ||
+          nextQuickPings ||
+          ws?.customCalcs !== undefined
+        ) {
           const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
           if (nextProfileSingleton) profStore.put(nextProfileSingleton);
           if (nextToolLayout) {
             profStore.put({ key: "tool_layout_v1", ...nextToolLayout, updatedAt: nowMs });
+          }
+          if (nextQuickPings) {
+            profStore.put({
+              key: QUICK_PINGS_IDB_KEY,
+              chips: nextQuickPings,
+              updatedAt: nowMs
+            } satisfies StoredQuickPingsRecord);
           }
           if (ws?.customCalcs !== undefined) {
             profStore.put({
@@ -500,6 +526,7 @@ export async function applyInspectedBackup(
       initHomeWorkspaceStore(),
       initTasksStore(),
       initToolLayoutStore(),
+      initQuickPingsStore(),
       initDocsStore(),
       initAircraftStore()
     ]);

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import {
   bindHoldAction,
-  HOLD_MOVE_CANCEL_PX
+  HOLD_MOVE_CANCEL_PX,
+  resetHoldPointerTracking
 } from "@shared/ui/hold-action";
 
 function firePointer(
@@ -21,6 +22,7 @@ function firePointer(
 describe("Q12.6 Shared bindHoldAction() & HOLD_CONFIRM_MS = 700 Helper", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    resetHoldPointerTracking();
     document.body.innerHTML = "";
     Object.defineProperty(document, "visibilityState", {
       value: "visible",
@@ -187,6 +189,54 @@ describe("Q12.6 Shared bindHoldAction() & HOLD_CONFIRM_MS = 700 Helper", () => {
     firePointer(btn, "pointerup", { clientX: 50, clientY: 50 });
     expect(shortCues).toBe(0);
     expect(completed).toBe(1);
+
+    unbind();
+  });
+
+  it("cancels immediately on multi-touch / palm contact (activePointers > 1) both mid-hold and pre-hold", () => {
+    const btn = document.createElement("button");
+    const fill = document.createElement("span");
+    document.body.append(btn, fill);
+
+    let completed = 0;
+    let cancels = 0;
+
+    const unbind = bindHoldAction({
+      button: btn,
+      fillEl: fill,
+      onCancel: () => {
+        cancels += 1;
+      },
+      onComplete: () => {
+        completed += 1;
+      }
+    });
+
+    // 1. Mid-hold palm touch (second pointerId touches down while holding)
+    firePointer(btn, "pointerdown", { pointerId: 1, clientX: 50, clientY: 50 });
+    expect(btn.classList.contains("is-holding")).toBe(true);
+    vi.advanceTimersByTime(300);
+
+    firePointer(document.body, "pointerdown", { pointerId: 2, clientX: 200, clientY: 200 });
+    expect(btn.classList.contains("is-holding")).toBe(false);
+    expect(fill.style.width).toBe("0%");
+    expect(cancels).toBe(1);
+
+    vi.advanceTimersByTime(500);
+    expect(completed).toBe(0);
+    firePointer(btn, "pointerup", { pointerId: 1 });
+    firePointer(document.body, "pointerup", { pointerId: 2 });
+
+    // 2. Resting palm already touching screen before finger touches hold button
+    firePointer(document.body, "pointerdown", { pointerId: 10, clientX: 10, clientY: 10 });
+    firePointer(btn, "pointerdown", { pointerId: 11, clientX: 50, clientY: 50 });
+    expect(btn.classList.contains("is-holding")).toBe(false);
+    expect(cancels).toBe(2);
+
+    vi.advanceTimersByTime(HOLD_CONFIRM_MS + 100);
+    expect(completed).toBe(0);
+    firePointer(document.body, "pointerup", { pointerId: 10 });
+    firePointer(btn, "pointerup", { pointerId: 11 });
 
     unbind();
   });

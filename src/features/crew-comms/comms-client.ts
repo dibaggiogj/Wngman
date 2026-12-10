@@ -41,6 +41,7 @@ import {
   redeemCrewInviteCodeOnHub,
   type ActiveCommsRoomSnapshot,
   type CommsChatMessage,
+  type CommsQuickPingColor,
   type CommsRosterMember,
   type RoomSummaryStatus
 } from "@features/crew-comms/comms-hub";
@@ -86,6 +87,7 @@ export {
   triggerManualCrewSync,
   type ActiveCommsRoomSnapshot,
   type CommsChatMessage,
+  type CommsQuickPingColor,
   type CommsRosterMember,
   type RoomSummaryStatus
 };
@@ -473,6 +475,46 @@ export function sendCommsChatMessage(rawText: string): boolean {
     return false;
   }
   activeWs.send(JSON.stringify({ type: "chat", text: clean }));
+  return true;
+}
+
+const VALID_CLIENT_PING_COLORS = new Set<CommsQuickPingColor>([
+  "neutral",
+  "green",
+  "amber",
+  "red"
+]);
+
+/**
+ * Strictly `ONLINE-ONLY`: transmits a tactical Quick-Ping immediately over an
+ * open `LIVE` room WebSocket and NEVER queues offline so time-critical signals
+ * (`CLEAR`, `STOP / ABORT`) cannot fire late on reconnect.
+ */
+export function sendCommsQuickPing(
+  rawLabel: string,
+  color: CommsQuickPingColor
+): boolean {
+  if (!roomState.connected || !activeWs || activeWs.readyState !== WebSocket.OPEN) {
+    showToast("OFFLINE — REQUIRES SIGNAL", "info");
+    return false;
+  }
+  if (!VALID_CLIENT_PING_COLORS.has(color)) return false;
+  const clean = rawLabel
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9 /+&#.-]/g, "")
+    .replace(/\s+/g, " ")
+    .slice(0, 18)
+    .trim();
+  if (!clean) return false;
+  activeWs.send(
+    JSON.stringify({
+      type: "chat",
+      kind: "quick_ping",
+      text: clean,
+      color
+    })
+  );
   return true;
 }
 
