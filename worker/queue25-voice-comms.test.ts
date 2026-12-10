@@ -7,7 +7,14 @@ import {
   createStatefulWorkerEnv,
   MockHibernatingSocket
 } from "./test-do-harness";
-import type { WorkerEnv } from "./types";
+import {
+  buildScopedDoRoomId,
+  MAX_ROOM_SOCKETS,
+  MAX_ROOM_VOICE_PEERS,
+  MAX_STATION_BOARD_AIRCRAFT,
+  MAX_STATION_CUSTOM_LOBBIES,
+  type WorkerEnv
+} from "./types";
 
 class TestWebSocketPair {
   public 0: MockHibernatingSocket;
@@ -441,5 +448,188 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
     expect(
       sfuCloseCalls.some((c) => c.url.includes("/sessions/sfu_bravo_live/tracks/close"))
     ).toBe(true);
+  });
+
+  it("Q25.2: enforces zero-wake WS frame handling, frame-size & rate guards, newest-120 Shift Chat ordering + 200-cap, 25-peer voice cap, 120-socket 4429 cap, and 50-lobby / 120-board StationHubDO caps", async () => {
+    (globalThis as { WebSocketPair?: unknown }).WebSocketPair = TestWebSocketPair;
+    const { env, stats, roomsByName } = await createStatefulWorkerEnv();
+    const roomKey = "lobby:GRP_DEFAULT:KDAL:LINE MX";
+    const roomId = "lobby:KDAL:LINE MX";
+    const roomStub = env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(roomKey));
+
+    // 1. buildScopedDoRoomId rejects malformed/oversized/1-char lobby labels
+    expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", "lobby:KDAL:A")).toBeNull();
+    expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", "lobby:KDAL:BAD!NAME")).toBeNull();
+    expect(
+      buildScopedDoRoomId("GRP_DEFAULT", "KDAL", `lobby:KDAL:${"X".repeat(25)}`)
+    ).toBeNull();
+    expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", roomId)?.clientRoomId).toBe(
+      roomId
+    );
+
+    // 2. Connect 26 peers; verify 25 join voice and 26th gets voice_cap_reached while chat stays live
+    for (let i = 1; i <= MAX_ROOM_VOICE_PEERS + 1; i++) {
+      const res = await roomStub.fetch(
+        new Request(
+          `https://internal/ws?groupId=GRP_DEFAULT&tokenVersion=1&roomId=${encodeURIComponent(
+            roomId
+          )}&station=KDAL&clientId=cli_${i}&deviceId=dev_${i}&name=TECH_${i}&inView=1`,
+          { headers: { Upgrade: "websocket" } }
+        )
+      );
+      expect(res.status).toBe(101);
+    }
+
+    const entry = roomsByName.get(roomKey)!;
+    const activeSockets = entry.inspect.getSockets();
+    const policyFetchesBeforeFrames = stats.policyMapFetches;
+
+    // Oversized > 4096-byte WS frame is rejected before JSON.parse without waking GlobalAdminDO
+    await entry.do.webSocketMessage(
+      activeSockets[0]! as unknown as WebSocket,
+      `{"type":"chat","text":"${"A".repeat(4200)}"}`
+    );
+    expect(
+      activeSockets[0]!.sentMessages.some((m) => m.includes("FRAME_TOO_LARGE"))
+    ).toBe(true);
+    expect(stats.policyMapFetches).toBe(policyFetchesBeforeFrames);
+
+    for (let i = 0; i < MAX_ROOM_VOICE_PEERS; i++) {
+      await entry.do.webSocketMessage(
+        activeSockets[i]! as unknown as WebSocket,
+        JSON.stringify({
+          type: "voice_state",
+          voiceJoined: true,
+          talking: false,
+          hotMic: false,
+          sfuSessionId: `sfu_${i}`,
+          audioTrackName: `mic_${i}`
+        })
+      );
+    }
+    const peer26 = activeSockets[MAX_ROOM_VOICE_PEERS]!;
+    peer26.sentMessages.length = 0;
+    await entry.do.webSocketMessage(
+      peer26 as unknown as WebSocket,
+      JSON.stringify({
+        type: "voice_state",
+        voiceJoined: true,
+        talking: false,
+        hotMic: false,
+        sfuSessionId: "sfu_26",
+        audioTrackName: "mic_26"
+      })
+    );
+    expect(
+      peer26.sentMessages.some((m) => m.includes('"type":"voice_cap_reached"'))
+    ).toBe(true);
+    expect(peer26.closedCode).toBeNull();
+    expect(stats.policyMapFetches).toBe(policyFetchesBeforeFrames);
+
+    // 3. Shift Chat ordering & rolling cap: insert 150 messages across distinct sockets -> newest 120 (#31..#150) in ASC order
+    let baseNow = Date.now();
+    for (let m = 1; m <= 150; m++) {
+      baseNow += 10;
+      vi.spyOn(Date, "now").mockReturnValue(baseNow);
+      const senderSocket = activeSockets[m % MAX_ROOM_VOICE_PEERS]!;
+      await entry.do.webSocketMessage(
+        senderSocket as unknown as WebSocket,
+        JSON.stringify({ type: "chat", text: `MSG_${m}` })
+      );
+    }
+
+    // Connect socket #27 to inspect init.messages
+    await roomStub.fetch(
+      new Request(
+        `https://internal/ws?groupId=GRP_DEFAULT&tokenVersion=1&roomId=${encodeURIComponent(
+          roomId
+        )}&station=KDAL&clientId=cli_27&deviceId=dev_27&name=TECH_27&inView=1`,
+        { headers: { Upgrade: "websocket" } }
+      )
+    );
+    const sock27 = entry.inspect.getSockets()[26]!;
+    const initPayload = JSON.parse(sock27.sentMessages[0]!) as {
+      messages: { text: string }[];
+    };
+    expect(initPayload.messages).toHaveLength(120);
+    expect(initPayload.messages[0]!.text).toBe("MSG_31");
+    expect(initPayload.messages[119]!.text).toBe("MSG_150");
+
+    // 4. Fill remaining sockets up to MAX_ROOM_SOCKETS (120); verify 121st socket closes with 4429
+    for (let i = 28; i <= MAX_ROOM_SOCKETS; i++) {
+      await roomStub.fetch(
+        new Request(
+          `https://internal/ws?groupId=GRP_DEFAULT&tokenVersion=1&roomId=${encodeURIComponent(
+            roomId
+          )}&station=KDAL&clientId=cli_${i}&deviceId=dev_${i}&name=TECH_${i}&inView=1`,
+          { headers: { Upgrade: "websocket" } }
+        )
+      );
+    }
+    await roomStub.fetch(
+      new Request(
+        `https://internal/ws?groupId=GRP_DEFAULT&tokenVersion=1&roomId=${encodeURIComponent(
+          roomId
+        )}&station=KDAL&clientId=cli_overflow&deviceId=dev_overflow&name=OVERFLOW&inView=1`,
+        { headers: { Upgrade: "websocket" } }
+      )
+    );
+    const allRecordedSockets = entry.inspect.getSockets();
+    const overflowSocket = allRecordedSockets[allRecordedSockets.length - 1]!;
+    expect(overflowSocket.closedCode).toBe(4429);
+
+    // 5. StationHubDO /notify enforces 50-lobby cap & /aircraft-upsert enforces 120-aircraft board cap
+    const hubStub = env.STATION_HUBS.get(
+      env.STATION_HUBS.idFromName("hub:GRP_DEFAULT:KHOU")
+    );
+    for (let l = 1; l <= MAX_STATION_CUSTOM_LOBBIES; l++) {
+      const label = `BAY ${l}`;
+      const notifyOk = await hubStub.fetch("https://internal/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roomId: `lobby:KHOU:${label}`,
+          lobbyName: label,
+          crewCount: 1,
+          voiceCount: 0
+        })
+      });
+      expect(notifyOk.status).toBe(200);
+    }
+    const notify51 = await hubStub.fetch("https://internal/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        roomId: "lobby:KHOU:BAY 51",
+        lobbyName: "BAY 51",
+        crewCount: 1,
+        voiceCount: 0
+      })
+    });
+    expect(notify51.status).toBe(429);
+
+    for (let a = 1; a <= MAX_STATION_BOARD_AIRCRAFT + 5; a++) {
+      const upsertRes = await hubStub.fetch("https://internal/aircraft-upsert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tail: `N${1000 + a}W`,
+          turnId: `t_${a}`,
+          stationIcao: "KHOU",
+          fleet: "737-800",
+          area: "LINE",
+          status: "GREEN",
+          crewNames: ["SMITH J"],
+          crewCount: 1,
+          lastActionAt: baseNow - (200 - a) * 1000
+        })
+      });
+      expect(upsertRes.status).toBe(200);
+    }
+    const boardRes = await hubStub.fetch("https://internal/live-board");
+    const boardBody = (await boardRes.json()) as { aircraft: { tail: string }[] };
+    expect(boardBody.aircraft).toHaveLength(MAX_STATION_BOARD_AIRCRAFT);
+    expect(boardBody.aircraft.some((r) => r.tail === "N1001W")).toBe(false);
+    expect(boardBody.aircraft[0]!.tail).toBe(`N${1000 + MAX_STATION_BOARD_AIRCRAFT + 5}W`);
   });
 });

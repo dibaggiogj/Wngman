@@ -117,6 +117,22 @@ export const API_SETTINGS_CACHE_TTL_MS = 60 * 1000;
 export const CREW_ROOM_POLICY_CHECK_MS = 30 * 1000;
 export const DEVICE_CHECKIN_THROTTLE_MS = 24 * 60 * 60 * 1000;
 export const MAX_STATION_CUSTOM_LOBBIES = 50;
+export const MAX_STATION_BOARD_AIRCRAFT = 120;
+export const MAX_ROOM_VOICE_PEERS = 25;
+export const MAX_ROOM_SOCKETS = 120;
+export const MAX_ROOM_STORED_MESSAGES = 200;
+export const MAX_WS_FRAME_BYTES = 4_096;
+
+export function cleanLobbyLabel(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9 -]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/-+/g, "-")
+    .slice(0, 24)
+    .trim();
+}
 
 const NON_K_ICAO_BY_IATA3: Readonly<Record<string, string>> = {
   ANC: "PANC",
@@ -272,27 +288,41 @@ export function buildScopedDoRoomId(
   rawRoomId: string
 ): { readonly clientRoomId: string; readonly doRoomId: string } | null {
   const groupId = groupIdRaw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-  if (!groupId || stationIcao.length !== 4 || !rawRoomId) return null;
+  if (!groupId || stationIcao.length !== 4 || !rawRoomId || rawRoomId.length > 96) {
+    return null;
+  }
 
   for (const kind of ["lobby", "ac"] as const) {
     const directPrefix = `${kind}:${stationIcao}:`;
     const scopedPrefix = `${kind}:${groupId}:${stationIcao}:`;
+    let rawSuffix = "";
     if (rawRoomId.startsWith(directPrefix)) {
-      const suffix = rawRoomId.slice(directPrefix.length).trim();
-      if (!suffix || suffix.includes(":")) return null;
+      rawSuffix = rawRoomId.slice(directPrefix.length).trim();
+    } else if (rawRoomId.startsWith(scopedPrefix)) {
+      rawSuffix = rawRoomId.slice(scopedPrefix.length).trim();
+    } else {
+      continue;
+    }
+    if (!rawSuffix || rawSuffix.includes(":")) return null;
+
+    if (kind === "lobby") {
+      const normalizedUpper = rawSuffix.toUpperCase().replace(/\s+/g, " ").trim();
+      const clean = cleanLobbyLabel(rawSuffix);
+      if (clean.length < 2 || clean.length > 24 || clean !== normalizedUpper) {
+        return null;
+      }
       return {
-        clientRoomId: `${kind}:${stationIcao}:${suffix}`,
-        doRoomId: `${kind}:${groupId}:${stationIcao}:${suffix}`
+        clientRoomId: `lobby:${stationIcao}:${clean}`,
+        doRoomId: `lobby:${groupId}:${stationIcao}:${clean}`
       };
     }
-    if (rawRoomId.startsWith(scopedPrefix)) {
-      const suffix = rawRoomId.slice(scopedPrefix.length).trim();
-      if (!suffix || suffix.includes(":")) return null;
-      return {
-        clientRoomId: `${kind}:${stationIcao}:${suffix}`,
-        doRoomId: `${kind}:${groupId}:${stationIcao}:${suffix}`
-      };
-    }
+
+    const cleanTail = rawSuffix.toUpperCase();
+    if (!/^[A-Z0-9-]{2,10}$/.test(cleanTail)) return null;
+    return {
+      clientRoomId: `ac:${stationIcao}:${cleanTail}`,
+      doRoomId: `ac:${groupId}:${stationIcao}:${cleanTail}`
+    };
   }
   return null;
 }

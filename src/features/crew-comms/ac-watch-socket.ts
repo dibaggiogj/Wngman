@@ -219,7 +219,7 @@ export function syncPassiveAircraftWatchSocket(): void {
     notifySyncUiStateChanged();
     emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_live" });
     watchPingTimer = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+      if (ws.readyState === WebSocket.OPEN) ws.send("ping");
     }, 25_000);
   };
 
@@ -356,7 +356,7 @@ export function syncPassiveAircraftWatchSocket(): void {
       showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
       return;
     }
-    if (ev.code === 1000 || ev.code === 4000 || !isCrewUnlocked()) return;
+    if (ev.code === 1000 || ev.code === 4000 || ev.code === 4429 || !isCrewUnlocked()) return;
     void evaluateWebSocketCloseRetry(ev.code, openedOnce).then((decision) => {
       if (!decision.shouldScheduleRetry || !isCrewUnlocked()) return;
       watchReconnectTimer = setTimeout(

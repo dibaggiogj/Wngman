@@ -2,425 +2,13 @@ import { hashAdminPasswordPbkdf2 } from "./auth";
 import { GlobalAdminDO } from "./do-admin";
 import { CrewRoomDO } from "./do-crew-room";
 import { StationHubDO } from "./do-station-hub";
+import { InMemorySqlStorage } from "./test-sql-storage";
 import type { WorkerEnv } from "./types";
 
 export const TEST_JWT_SECRET = "wngman_unit_test_hmac_secret_key_2026_v2";
+export const TEST_ADMIN_JWT_SECRET = "downlock_admin_unit_test_hmac_secret_2026_v2";
 export const TEST_TOTP_BASE32 = "JBSWY3DPEHPK3PXP";
 export const TEST_CREW_CODE = "RAMP-CREW-737";
-
-type RowObj = Record<string, SqlStorageValue>;
-
-class InMemorySqlStorage {
-  private readonly kv = new Map<string, string>();
-  private readonly meta = new Map<string, string>();
-  private readonly groups = new Map<string, RowObj>();
-  private readonly devices = new Map<string, RowObj>();
-  private readonly roomSummary = new Map<string, RowObj>();
-  private readonly aircraftBoard = new Map<string, RowObj>();
-  private readonly messages = new Map<string, RowObj>();
-  private readonly messagePings = new Map<string, RowObj>();
-  private readonly feedback = new Map<string, RowObj>();
-  private readonly costs = new Map<string, RowObj>();
-
-  public exec<T extends Record<string, SqlStorageValue>>(
-    queryRaw: string,
-    ...bindings: SqlStorageValue[]
-  ): { toArray: () => T[] } {
-    const q = queryRaw.replace(/\s+/g, " ").trim();
-    const out = this.runQuery(q, bindings) as T[];
-    return { toArray: () => out };
-  }
-
-  private runQuery(q: string, b: SqlStorageValue[]): RowObj[] {
-    if (q.startsWith("CREATE TABLE")) return [];
-
-    // kv_store & meta
-    if (q.startsWith("SELECT val FROM kv_store WHERE key = ?")) {
-      const val = this.kv.get(String(b[0]));
-      return val !== undefined ? [{ val }] : [];
-    }
-    if (q.startsWith("INSERT OR REPLACE INTO kv_store")) {
-      this.kv.set(String(b[0]), String(b[1]));
-      return [];
-    }
-    if (q.startsWith("SELECT val FROM meta WHERE key = ?")) {
-      const val = this.meta.get(String(b[0]));
-      return val !== undefined ? [{ val }] : [];
-    }
-    if (q.startsWith("INSERT OR REPLACE INTO meta")) {
-      this.meta.set(String(b[0]), String(b[1]));
-      return [];
-    }
-    if (q.startsWith("DELETE FROM meta WHERE key = 'ac_state'")) {
-      this.meta.delete("ac_state");
-      return [];
-    }
-
-    // crew_groups
-    if (q.startsWith("SELECT * FROM crew_groups WHERE is_default = 1")) {
-      for (const r of this.groups.values()) {
-        if (r.is_default === 1) return [{ ...r }];
-      }
-      return [];
-    }
-    if (q.startsWith("SELECT * FROM crew_groups ORDER BY created_at ASC LIMIT 1")) {
-      const sorted = Array.from(this.groups.values()).sort(
-        (x, y) => Number(x.created_at) - Number(y.created_at)
-      );
-      return sorted[0] ? [{ ...sorted[0] }] : [];
-    }
-    if (q.startsWith("SELECT * FROM crew_groups ORDER BY is_default DESC")) {
-      return Array.from(this.groups.values())
-        .sort(
-          (x, y) =>
-            Number(y.is_default) - Number(x.is_default) ||
-            Number(x.created_at) - Number(y.created_at)
-        )
-        .map((r) => ({ ...r }));
-    }
-    if (q.startsWith("SELECT * FROM crew_groups WHERE group_id = ?")) {
-      const r = this.groups.get(String(b[0]));
-      return r ? [{ ...r }] : [];
-    }
-    if (q === "SELECT * FROM crew_groups") {
-      return Array.from(this.groups.values()).map((r) => ({ ...r }));
-    }
-    if (q.startsWith("SELECT COUNT(*) as c FROM crew_groups WHERE group_id = ?")) {
-      return [{ c: this.groups.has(String(b[0])) ? 1 : 0 }];
-    }
-    if (
-      q.startsWith(
-        "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_norm = ? AND group_id != ?"
-      )
-    ) {
-      const norm = String(b[0]);
-      const excludeId = String(b[1]);
-      let c = 0;
-      for (const r of this.groups.values()) {
-        if (r.backup_code_norm === norm && r.group_id !== excludeId) c += 1;
-      }
-      return [{ c }];
-    }
-    if (q.startsWith("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_norm = ?")) {
-      const norm = String(b[0]);
-      let c = 0;
-      for (const r of this.groups.values()) {
-        if (r.backup_code_norm === norm) c += 1;
-      }
-      return [{ c }];
-    }
-    if (q.startsWith("INSERT INTO crew_groups")) {
-      const isDefault = q.includes("VALUES (?, 1,") ? 1 : 0;
-      if (isDefault === 1) {
-        const row: RowObj = {
-          group_id: b[0]!,
-          is_default: 1,
-          label: "DEFAULT GROUP",
-          notes: "",
-          contacts_json: "[]",
-          active_version: b[1]!,
-          grace_version: null,
-          grace_expires_at: null,
-          grace_days: 7,
-          rotated_at: b[2]!,
-          backup_code: b[3]!,
-          backup_code_norm: b[4]!,
-          headcount_limit: 0,
-          block_over_limit: 0,
-          status: "ACTIVE",
-          created_at: b[5]!,
-          updated_at: b[6]!
-        };
-        this.groups.set(String(row.group_id), row);
-      } else {
-        const row: RowObj = {
-          group_id: b[0]!,
-          is_default: 0,
-          label: b[1]!,
-          notes: b[2]!,
-          contacts_json: b[3]!,
-          active_version: 1,
-          grace_version: null,
-          grace_expires_at: null,
-          grace_days: b[4]!,
-          rotated_at: b[5]!,
-          backup_code: b[6]!,
-          backup_code_norm: b[7]!,
-          headcount_limit: b[8]!,
-          block_over_limit: b[9]!,
-          status: "ACTIVE",
-          created_at: b[10]!,
-          updated_at: b[11]!
-        };
-        this.groups.set(String(row.group_id), row);
-      }
-      return [];
-    }
-    if (q.startsWith("UPDATE crew_groups SET is_default = 1 WHERE group_id = ?")) {
-      const r = this.groups.get(String(b[0]));
-      if (r) r.is_default = 1;
-      return [];
-    }
-    if (q.startsWith("UPDATE crew_groups SET label = ?")) {
-      const r = this.groups.get(String(b[10]));
-      if (r) {
-        r.label = b[0]!;
-        r.notes = b[1]!;
-        r.contacts_json = b[2]!;
-        r.grace_days = b[3]!;
-        r.backup_code = b[4]!;
-        r.backup_code_norm = b[5]!;
-        r.headcount_limit = b[6]!;
-        r.block_over_limit = b[7]!;
-        r.status = b[8]!;
-        r.updated_at = b[9]!;
-      }
-      return [];
-    }
-    if (q.startsWith("UPDATE crew_groups SET active_version = ?")) {
-      const r = this.groups.get(String(b[8]));
-      if (r) {
-        r.active_version = b[0]!;
-        r.grace_version = b[1] ?? null;
-        r.grace_expires_at = b[2] ?? null;
-        r.grace_days = b[3]!;
-        r.rotated_at = b[4]!;
-        r.backup_code = b[5]!;
-        r.backup_code_norm = b[6]!;
-        r.updated_at = b[7]!;
-      }
-      return [];
-    }
-    if (q.startsWith("UPDATE crew_groups SET grace_version = NULL")) {
-      const r = this.groups.get(String(b[1]));
-      if (r) {
-        r.grace_version = null;
-        r.grace_expires_at = null;
-        r.updated_at = b[0]!;
-      }
-      return [];
-    }
-
-    // crew_group_devices
-    if (q.startsWith("DELETE FROM crew_group_devices WHERE last_seen_at < ?")) {
-      const cutoff = Number(b[0]);
-      for (const [k, r] of this.devices.entries()) {
-        if (Number(r.last_seen_at) < cutoff) this.devices.delete(k);
-      }
-      return [];
-    }
-    if (q.startsWith("SELECT group_id, COUNT(*) as c FROM crew_group_devices GROUP BY group_id")) {
-      const counts = new Map<string, number>();
-      for (const r of this.devices.values()) {
-        const gid = String(r.group_id);
-        counts.set(gid, (counts.get(gid) ?? 0) + 1);
-      }
-      return Array.from(counts.entries()).map(([group_id, c]) => ({ group_id, c }));
-    }
-    if (
-      q.startsWith(
-        "SELECT COUNT(*) as c FROM crew_group_devices WHERE group_id = ? AND device_id = ?"
-      )
-    ) {
-      const key = `${String(b[0])}:${String(b[1])}`;
-      return [{ c: this.devices.has(key) ? 1 : 0 }];
-    }
-    if (q.startsWith("SELECT COUNT(*) as c FROM crew_group_devices WHERE group_id = ?")) {
-      const gid = String(b[0]);
-      let c = 0;
-      for (const r of this.devices.values()) {
-        if (r.group_id === gid) c += 1;
-      }
-      return [{ c }];
-    }
-    if (q.startsWith("INSERT OR REPLACE INTO crew_group_devices")) {
-      const gid = String(b[0]);
-      const did = String(b[1]);
-      this.devices.set(`${gid}:${did}`, {
-        group_id: gid,
-        device_id: did,
-        last_seen_at: b[2]!
-      });
-      return [];
-    }
-
-    // room_summary (StationHubDO)
-    if (q.startsWith("DELETE FROM room_summary WHERE room_id LIKE")) {
-      const prefix = q.includes("'ac:%'") ? "ac:" : "lobby:";
-      const cutoff = Number(b[0]);
-      for (const [k, r] of this.roomSummary.entries()) {
-        if (
-          k.startsWith(prefix) &&
-          Number(r.crew_count) <= 0 &&
-          Number(r.voice_count) <= 0 &&
-          Number(r.updated_at) < cutoff
-        ) {
-          this.roomSummary.delete(k);
-        }
-      }
-      return [];
-    }
-    if (q.startsWith("SELECT * FROM room_summary WHERE room_id = ?")) {
-      const r = this.roomSummary.get(String(b[0]));
-      return r ? [{ ...r }] : [];
-    }
-    if (q.startsWith("SELECT room_id FROM room_summary WHERE room_id LIKE 'lobby:%'")) {
-      return Array.from(this.roomSummary.values())
-        .filter((r) => String(r.room_id).startsWith("lobby:"))
-        .map((r) => ({ room_id: r.room_id! }));
-    }
-    if (q === "SELECT * FROM room_summary") {
-      return Array.from(this.roomSummary.values()).map((r) => ({ ...r }));
-    }
-    if (q.startsWith("INSERT OR REPLACE INTO room_summary")) {
-      const row: RowObj = {
-        room_id: b[0]!,
-        lobby_name: b[1]!,
-        is_custom_lobby: b[2]!,
-        last_msg_ts: b[3]!,
-        last_msg_id: b[4]!,
-        last_sender_device: b[5]!,
-        last_sender_name: b[6]!,
-        voice_count: b[7]!,
-        crew_count: b[8]!,
-        hot_mic_count: b[9]!,
-        updated_at: b[10]!
-      };
-      this.roomSummary.set(String(row.room_id), row);
-      return [];
-    }
-    if (q.startsWith("INSERT INTO room_summary")) {
-      const row: RowObj = {
-        room_id: b[0]!,
-        lobby_name: b[1]!,
-        is_custom_lobby: 1,
-        last_msg_ts: 0,
-        last_msg_id: "",
-        last_sender_device: "",
-        last_sender_name: "",
-        voice_count: 0,
-        crew_count: 0,
-        hot_mic_count: 0,
-        updated_at: b[2]!
-      };
-      this.roomSummary.set(String(row.room_id), row);
-      return [];
-    }
-    if (q.startsWith("UPDATE room_summary SET updated_at = ? WHERE room_id = ?")) {
-      const r = this.roomSummary.get(String(b[1]));
-      if (r) r.updated_at = b[0]!;
-      return [];
-    }
-
-    // aircraft_board (StationHubDO LIVE BOARD)
-    if (q.startsWith("DELETE FROM aircraft_board WHERE last_action_at < ?")) {
-      const cutoff = Number(b[0]);
-      for (const [k, r] of this.aircraftBoard.entries()) {
-        if (Number(r.last_action_at) < cutoff) {
-          this.aircraftBoard.delete(k);
-        }
-      }
-      return [];
-    }
-    if (q.startsWith("DELETE FROM aircraft_board WHERE tail = ?")) {
-      this.aircraftBoard.delete(String(b[0]));
-      return [];
-    }
-    if (q.startsWith("SELECT * FROM aircraft_board WHERE tail = ?")) {
-      const r = this.aircraftBoard.get(String(b[0]));
-      return r ? [{ ...r }] : [];
-    }
-    if (q === "SELECT * FROM aircraft_board") {
-      return Array.from(this.aircraftBoard.values()).map((r) => ({ ...r }));
-    }
-    if (q.startsWith("INSERT OR REPLACE INTO aircraft_board")) {
-      const row: RowObj = {
-        tail: b[0]!,
-        turn_id: b[1]!,
-        station_icao: b[2]!,
-        fleet: b[3]!,
-        area: b[4]!,
-        board_status: b[5]!,
-        status_reason: b[6]!,
-        status_updated_by: b[7]!,
-        status_updated_at: b[8]!,
-        flight: b[9]!,
-        gate: b[10]!,
-        ron: b[11]!,
-        eta: b[12]!,
-        crew_names_json: b[13]!,
-        crew_count: b[14]!,
-        last_action_at: b[15]!
-      };
-      this.aircraftBoard.set(String(row.tail), row);
-      return [];
-    }
-
-    // messages (CrewRoomDO)
-    if (q.startsWith("DELETE FROM messages WHERE ts < ?")) {
-      const cutoff = Number(b[0]);
-      for (const [k, r] of this.messages.entries()) {
-        if (Number(r.ts) < cutoff) this.messages.delete(k);
-      }
-      return [];
-    }
-    if (q.startsWith("SELECT id, sender, device_id, text, ts FROM messages")) {
-      return Array.from(this.messages.values())
-        .sort((x, y) => Number(x.ts) - Number(y.ts))
-        .slice(0, 120)
-        .map((r) => ({ ...r }));
-    }
-    if (q.startsWith("INSERT INTO messages")) {
-      this.messages.set(String(b[0]), {
-        id: b[0]!,
-        sender: b[1]!,
-        device_id: b[2]!,
-        text: b[3]!,
-        ts: b[4]!
-      });
-      return [];
-    }
-    if (q.startsWith("DELETE FROM message_pings WHERE ts < ?")) {
-      const cutoff = Number(b[0]);
-      for (const [k, r] of this.messagePings.entries()) {
-        if (Number(r.ts) < cutoff) this.messagePings.delete(k);
-      }
-      return [];
-    }
-    if (q.startsWith("SELECT id, color FROM message_pings")) {
-      return Array.from(this.messagePings.values()).map((r) => ({ ...r }));
-    }
-    if (q.startsWith("INSERT OR REPLACE INTO message_pings")) {
-      this.messagePings.set(String(b[0]), { id: b[0]!, color: b[1]!, ts: b[2]! });
-      return [];
-    }
-
-    // feedback_items & cost_entries
-    if (q.startsWith("INSERT INTO feedback_items")) {
-      this.feedback.set(String(b[0]), {
-        id: b[0]!,
-        category: b[1]!,
-        status: b[2]!,
-        payload_json: b[3]!,
-        created_at: b[4]!,
-        updated_at: b[5]!
-      });
-      return [];
-    }
-    if (q.startsWith("SELECT COUNT(*) as c FROM feedback_items WHERE status = 'OPEN'")) {
-      let c = 0;
-      for (const r of this.feedback.values()) if (r.status === "OPEN") c += 1;
-      return [{ c }];
-    }
-    if (q.startsWith("SELECT COUNT(*) as c FROM cost_entries WHERE status = 'UNSUBMITTED'")) {
-      let c = 0;
-      for (const r of this.costs.values()) if (r.status === "UNSUBMITTED") c += 1;
-      return [{ c }];
-    }
-
-    return [];
-  }
-}
 
 export class MockHibernatingSocket {
   public attachment: unknown = null;
@@ -447,12 +35,14 @@ export interface InspectableDoState {
   readonly state: DurableObjectState;
   readonly getAlarm: () => number | null;
   readonly getSockets: () => MockHibernatingSocket[];
+  readonly flushWaitUntil: () => Promise<void>;
 }
 
 export function createMockDoState(): InspectableDoState {
   const sql = new InMemorySqlStorage();
   let scheduledAlarm: number | null = null;
   const sockets: MockHibernatingSocket[] = [];
+  const waitPromises: Promise<unknown>[] = [];
 
   const state = {
     storage: {
@@ -468,22 +58,43 @@ export function createMockDoState(): InspectableDoState {
     getWebSockets: (): WebSocket[] =>
       sockets.filter((s) => s.closedCode === null) as unknown as WebSocket[],
     setWebSocketAutoResponse: (): void => {},
-    waitUntil: (_p: Promise<unknown>): void => {}
+    waitUntil: (p: Promise<unknown>): void => {
+      waitPromises.push(Promise.resolve(p).catch(() => {}));
+    }
   } as unknown as DurableObjectState;
 
   return {
     state,
     getAlarm: () => scheduledAlarm,
-    getSockets: () => sockets
+    getSockets: () => sockets,
+    flushWaitUntil: async (): Promise<void> => {
+      while (waitPromises.length > 0) {
+        const batch = waitPromises.splice(0, waitPromises.length);
+        await Promise.all(batch);
+      }
+    }
   };
 }
 
-export function createMockExecutionContext(): ExecutionContext {
+export interface InspectableExecutionContext extends ExecutionContext {
+  readonly flushWaitUntil: () => Promise<void>;
+}
+
+export function createMockExecutionContext(): InspectableExecutionContext {
+  const waitPromises: Promise<unknown>[] = [];
   return {
-    waitUntil: (_p: Promise<unknown>): void => {},
+    waitUntil: (p: Promise<unknown>): void => {
+      waitPromises.push(Promise.resolve(p).catch(() => {}));
+    },
     passThroughOnException: (): void => {},
-    props: {}
-  } as unknown as ExecutionContext;
+    props: {},
+    flushWaitUntil: async (): Promise<void> => {
+      while (waitPromises.length > 0) {
+        const batch = waitPromises.splice(0, waitPromises.length);
+        await Promise.all(batch);
+      }
+    }
+  } as unknown as InspectableExecutionContext;
 }
 
 export interface MockEdgeCacheHandle {
@@ -578,6 +189,7 @@ export function installMockCloudflareEdgeCache(
 export async function createStatefulWorkerEnv(options?: {
   readonly crewInviteCode?: string;
   readonly aeroDataBoxApiKey?: string;
+  readonly appEnv?: string;
 }): Promise<{
   readonly env: WorkerEnv;
   readonly stats: {
@@ -670,7 +282,7 @@ export async function createStatefulWorkerEnv(options?: {
     CREW_ROOMS: roomNs,
     STATION_HUBS: hubNs,
     GLOBAL_ADMIN: adminNs,
-    APP_ENV: "production",
+    APP_ENV: options?.appEnv ?? "production",
     JWT_SECRET: TEST_JWT_SECRET,
     CREW_INVITE_CODE: options?.crewInviteCode ?? TEST_CREW_CODE,
     ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",

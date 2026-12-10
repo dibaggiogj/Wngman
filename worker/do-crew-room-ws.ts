@@ -1,4 +1,10 @@
-import { errorJson, jsonResponse, type WorkerEnv } from "./types";
+import {
+  MAX_ROOM_VOICE_PEERS,
+  MAX_WS_FRAME_BYTES,
+  errorJson,
+  jsonResponse,
+  type WorkerEnv
+} from "./types";
 
 export interface SocketAttachment {
   groupId: string;
@@ -36,6 +42,107 @@ interface VerifyVoiceTrackPair {
 }
 
 const MAX_REVOKE_CLOSE_MIDS = 25;
+const WS_CONTROL_WINDOW_MS = 10_000;
+const WS_CONTROL_MAX_FRAMES = 60;
+const WS_CONTROL_MAX_BUCKETS = 512;
+
+export function checkWsFrameGuard(
+  buckets: Map<string, number[]>,
+  socketKey: string,
+  rawMessage: string,
+  nowMs: number
+): { readonly ok: true } | { readonly ok: false; readonly code: "FRAME_TOO_LARGE" | "RATE_LIMITED" } {
+  if (
+    rawMessage.length > MAX_WS_FRAME_BYTES ||
+    new TextEncoder().encode(rawMessage).byteLength > MAX_WS_FRAME_BYTES
+  ) {
+    return { ok: false, code: "FRAME_TOO_LARGE" };
+  }
+  const cutoff = nowMs - WS_CONTROL_WINDOW_MS;
+  const existing = (buckets.get(socketKey) ?? []).filter((ts) => ts > cutoff);
+  if (existing.length >= WS_CONTROL_MAX_FRAMES) {
+    buckets.set(socketKey, existing);
+    return { ok: false, code: "RATE_LIMITED" };
+  }
+  if (!buckets.has(socketKey) && buckets.size >= WS_CONTROL_MAX_BUCKETS) {
+    const firstKey = buckets.keys().next().value;
+    if (firstKey) buckets.delete(firstKey);
+  }
+  existing.push(nowMs);
+  buckets.set(socketKey, existing);
+  return { ok: true };
+}
+
+export function buildRosterFromSockets(sockets: readonly WebSocket[]): RosterMemberPayload[] {
+  const list: RosterMemberPayload[] = [];
+  for (const ws of sockets) {
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!att || !att.clientId || att.superseded) continue;
+    if (!att.inView && !att.voiceJoined) continue;
+    list.push({
+      clientId: att.clientId,
+      ...(att.memberId ? { memberId: att.memberId } : { deviceId: att.deviceId || att.clientId }),
+      name: att.name || "MECH",
+      voiceJoined: Boolean(att.voiceJoined),
+      talking: Boolean(att.talking && att.voiceJoined),
+      hotMic: Boolean(att.hotMic && att.voiceJoined),
+      sfuSessionId: att.voiceJoined ? att.sfuSessionId : "",
+      audioTrackName: att.voiceJoined ? att.audioTrackName : ""
+    });
+  }
+  return list;
+}
+
+export function countUniqueSocketDevices(sockets: readonly WebSocket[]): number {
+  const devices = new Set<string>();
+  for (const ws of sockets) {
+    const att = ws.deserializeAttachment() as SocketAttachment | null;
+    if (!att || att.superseded) continue;
+    devices.add(att.deviceId || att.clientId);
+  }
+  return devices.size;
+}
+
+export function applySocketVoiceStateTransition(
+  ws: WebSocket,
+  att: SocketAttachment,
+  msg: Record<string, unknown>,
+  activeSockets: readonly WebSocket[]
+): "applied" | "capped" {
+  const wantsVoice = Boolean(msg.voiceJoined);
+  if (wantsVoice && !att.voiceJoined) {
+    const activeVoiceActors = new Set<string>();
+    for (const peerWs of activeSockets) {
+      if (peerWs === ws) continue;
+      const peerAtt = peerWs.deserializeAttachment() as SocketAttachment | null;
+      if (peerAtt && !peerAtt.superseded && peerAtt.voiceJoined) {
+        activeVoiceActors.add(peerAtt.deviceId || peerAtt.clientId);
+      }
+    }
+    const selfActor = att.deviceId || att.clientId;
+    if (!activeVoiceActors.has(selfActor) && activeVoiceActors.size >= MAX_ROOM_VOICE_PEERS) {
+      att.voiceJoined = false;
+      att.talking = false;
+      att.hotMic = false;
+      att.sfuSessionId = "";
+      att.audioTrackName = "";
+      ws.serializeAttachment(att);
+      try {
+        ws.send(JSON.stringify({ type: "voice_cap_reached", maxVoice: MAX_ROOM_VOICE_PEERS }));
+      } catch {
+        // Ignore closed socket
+      }
+      return "capped";
+    }
+  }
+  att.voiceJoined = wantsVoice;
+  att.talking = Boolean(msg.talking && att.voiceJoined);
+  att.hotMic = Boolean(msg.hotMic && att.voiceJoined);
+  att.sfuSessionId = att.voiceJoined ? String(msg.sfuSessionId ?? "").slice(0, 96) : "";
+  att.audioTrackName = att.voiceJoined ? String(msg.audioTrackName ?? "").slice(0, 64) : "";
+  ws.serializeAttachment(att);
+  return "applied";
+}
 
 export function buildWebSocketUpgradeResponse(clientWs: WebSocket): Response {
   try {

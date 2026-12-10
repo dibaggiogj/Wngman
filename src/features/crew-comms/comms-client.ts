@@ -75,7 +75,7 @@ import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
 import { apiFetchJson } from "@shared/lib/http";
-import { showToast } from "@shared/ui/toast-modal";
+import { TOAST_NOTICE_MS, showToast } from "@shared/ui/toast-modal";
 
 export {
   getRoomSummaryStatus,
@@ -333,7 +333,7 @@ function connectActiveCommsRoom(target: {
     refreshPocketLockUi();
     notifyCommsUiListeners();
     activePingTimer = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+      if (ws.readyState === WebSocket.OPEN) ws.send("ping");
     }, 25_000);
   };
 
@@ -367,6 +367,22 @@ function connectActiveCommsRoom(target: {
         crewGraceExpiresAt: null
       });
       showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
+      return;
+    }
+
+    if (ev.code === 4429) {
+      roomState = { ...roomState, connected: false, connecting: false };
+      exitPocketLock(true);
+      void leaveVoiceChannel(true);
+      emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
+      refreshPocketLockUi();
+      notifySyncUiStateChanged();
+      notifyCommsUiListeners();
+      showToast(
+        "ROOM AT CAPACITY (120 MAX) — TRY AGAIN SHORTLY",
+        "info",
+        TOAST_NOTICE_MS
+      );
       return;
     }
 

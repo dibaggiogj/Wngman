@@ -28,6 +28,7 @@ import {
 import { refreshPocketLockUi } from "@features/crew-comms/pocket-lock";
 import {
   getVoiceSnapshot,
+  leaveVoiceChannel,
   syncRemoteVoicePeers,
   type RemoteVoicePeer
 } from "@features/crew-comms/sfu-voice";
@@ -35,7 +36,11 @@ import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { shouldSuppressOwnTabAircraftEcho } from "@shared/lib/tab-sync";
-import { openConfirmModal } from "@shared/ui/toast-modal";
+import {
+  TOAST_NOTICE_MS,
+  openConfirmModal,
+  showToast
+} from "@shared/ui/toast-modal";
 
 export interface RoomSummaryStatus {
   readonly roomId: string;
@@ -451,6 +456,17 @@ export function applyIncomingRoomSocketMessage(params: {
     }
     refreshPocketLockUi();
     return nextState;
+  }
+
+  if (msg.type === "voice_cap_reached") {
+    const maxVoice = Math.max(1, Number(msg.maxVoice) || 25);
+    void leaveVoiceChannel(true);
+    showToast(
+      `VOICE CHANNEL FULL (${maxVoice} MAX) — SHIFT CHAT STILL LIVE`,
+      "info",
+      TOAST_NOTICE_MS
+    );
+    return null;
   }
 
   if (msg.type === "roster" && Array.isArray(msg.roster)) {

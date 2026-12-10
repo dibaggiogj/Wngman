@@ -7,8 +7,10 @@ import {
   CHAT_RETENTION_MS,
   LIVE_BOARD_INACTIVITY_MS,
   LOBBY_IDLE_PRUNE_MS,
+  MAX_STATION_BOARD_AIRCRAFT,
   MAX_STATION_CUSTOM_LOBBIES,
   STALE_AC_RETENTION_MS,
+  cleanLobbyLabel,
   errorJson,
   jsonResponse,
   type LiveBoardAircraftRecord,
@@ -75,17 +77,6 @@ interface FormattedRoomSummary {
   readonly voiceCount: number;
   readonly crewCount: number;
   readonly hotMicCount: number;
-}
-
-function cleanLobbyLabel(raw: string): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9 -]/g, "")
-    .replace(/\s+/g, " ")
-    .replace(/-+/g, "-")
-    .slice(0, 24)
-    .trim();
 }
 
 function formatSummaryRow(
@@ -167,6 +158,7 @@ export class StationHubDO implements DurableObject {
         hot_mic_count INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_room_summary_updated ON room_summary(updated_at);
       CREATE TABLE IF NOT EXISTS aircraft_board (
         tail TEXT PRIMARY KEY,
         turn_id TEXT NOT NULL DEFAULT '',
@@ -185,6 +177,7 @@ export class StationHubDO implements DurableObject {
         crew_count INTEGER NOT NULL DEFAULT 1,
         last_action_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_aircraft_board_action ON aircraft_board(last_action_at);
     `);
   }
 
@@ -282,6 +275,10 @@ export class StationHubDO implements DurableObject {
         crewCount,
         Math.min(now, Math.floor(lastActionAt))
       );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM aircraft_board WHERE tail NOT IN (SELECT tail FROM aircraft_board ORDER BY last_action_at DESC LIMIT ?)",
+        MAX_STATION_BOARD_AIRCRAFT
+      );
 
       await this.ctx.storage.setAlarm(now + LIVE_BOARD_INACTIVITY_MS);
       return jsonResponse({ ok: true });
@@ -323,7 +320,9 @@ export class StationHubDO implements DurableObject {
     if (path === "/live-board" && request.method === "GET") {
       this.pruneExpiredAircraftBoard(now);
       const rows = this.ctx.storage.sql
-        .exec<AircraftBoardRow>("SELECT * FROM aircraft_board")
+        .exec<AircraftBoardRow>(
+          "SELECT * FROM aircraft_board ORDER BY last_action_at DESC LIMIT 120"
+        )
         .toArray();
       const aircraft = rows.map((row) => formatAircraftBoardRow(row));
       return jsonResponse({ aircraft, serverNow: now });
@@ -380,6 +379,24 @@ export class StationHubDO implements DurableObject {
               roomId.split(":").slice(2).join(":")
           )
         : "";
+      if (isLobby && lobbyName.length < 2) {
+        return errorJson("INVALID_LOBBY_NAME", "INVALID_LOBBY_NAME", 400);
+      }
+      if (isLobby && !existing) {
+        this.pruneExpiredRooms(now);
+        const lobbyRows = this.ctx.storage.sql
+          .exec<RoomSummaryRow>(
+            "SELECT room_id FROM room_summary WHERE room_id LIKE 'lobby:%'"
+          )
+          .toArray();
+        if (lobbyRows.length >= MAX_STATION_CUSTOM_LOBBIES) {
+          return errorJson(
+            `MAXIMUM ${MAX_STATION_CUSTOM_LOBBIES} ACTIVE LOBBIES REACHED`,
+            "STATION_LOBBY_CAP",
+            429
+          );
+        }
+      }
 
       this.ctx.storage.sql.exec(
         `INSERT OR REPLACE INTO room_summary
@@ -471,7 +488,9 @@ export class StationHubDO implements DurableObject {
       );
 
       const allRows = this.ctx.storage.sql
-        .exec<RoomSummaryRow>("SELECT * FROM room_summary")
+        .exec<RoomSummaryRow>(
+          "SELECT * FROM room_summary ORDER BY updated_at DESC LIMIT 200"
+        )
         .toArray();
 
       const chatCutoff = now - CHAT_RETENTION_MS;

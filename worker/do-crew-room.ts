@@ -15,7 +15,11 @@ import {
   type WorkerQuickPingColor
 } from "./do-crew-room-sanitizers";
 import {
+  applySocketVoiceStateTransition,
+  buildRosterFromSockets,
   buildWebSocketUpgradeResponse,
+  checkWsFrameGuard,
+  countUniqueSocketDevices,
   handleVerifyVoiceTracksRequest,
   teardownRevokedSfuSession,
   type RosterMemberPayload,
@@ -24,6 +28,8 @@ import {
 import {
   CHAT_RETENTION_MS,
   CREW_ROOM_POLICY_CHECK_MS,
+  MAX_ROOM_SOCKETS,
+  MAX_ROOM_STORED_MESSAGES,
   STALE_AC_RETENTION_MS,
   errorJson,
   getStationHubStub,
@@ -51,6 +57,7 @@ export class CrewRoomDO implements DurableObject {
   private readonly ctx: DurableObjectState;
   private readonly env: WorkerEnv;
   private readonly msgRateBuckets = new Map<string, number[]>();
+  private readonly wsFrameBuckets = new Map<string, number[]>();
 
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
@@ -74,11 +81,13 @@ export class CrewRoomDO implements DurableObject {
         text TEXT NOT NULL,
         ts INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts);
       CREATE TABLE IF NOT EXISTS message_pings (
         id TEXT PRIMARY KEY,
         color TEXT NOT NULL,
         ts INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_message_pings_ts ON message_pings(ts);
     `);
   }
 
@@ -125,7 +134,8 @@ export class CrewRoomDO implements DurableObject {
 
   private async scheduleRoomAlarm(nowMs = Date.now()): Promise<void> {
     if (this.getActiveSockets().length > 0) {
-      await this.ctx.storage.setAlarm(nowMs + CREW_ROOM_POLICY_CHECK_MS);
+      const jitterMs = Math.floor(Math.random() * 1_500);
+      await this.ctx.storage.setAlarm(nowMs + CREW_ROOM_POLICY_CHECK_MS + jitterMs);
     } else {
       await this.ctx.storage.setAlarm(nowMs + STALE_AC_RETENTION_MS);
     }
@@ -229,34 +239,11 @@ export class CrewRoomDO implements DurableObject {
   }
 
   private getActiveRoster(): RosterMemberPayload[] {
-    const list: RosterMemberPayload[] = [];
-    for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
-      if (!att || !att.clientId || att.superseded) continue;
-      if (!att.inView && !att.voiceJoined) continue;
-
-      list.push({
-        clientId: att.clientId,
-        deviceId: att.deviceId || att.clientId,
-        name: att.name || "MECH",
-        voiceJoined: Boolean(att.voiceJoined),
-        talking: Boolean(att.talking && att.voiceJoined),
-        hotMic: Boolean(att.hotMic && att.voiceJoined),
-        sfuSessionId: att.voiceJoined ? att.sfuSessionId : "",
-        audioTrackName: att.voiceJoined ? att.audioTrackName : ""
-      });
-    }
-    return list;
+    return buildRosterFromSockets(this.ctx.getWebSockets());
   }
 
   private countConnectedDevices(): number {
-    const devices = new Set<string>();
-    for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as SocketAttachment | null;
-      if (!att || att.superseded) continue;
-      devices.add(att.deviceId || att.clientId);
-    }
-    return devices.size;
+    return countUniqueSocketDevices(this.ctx.getWebSockets());
   }
 
   private broadcastJson(payload: unknown, excludeWs?: WebSocket): void {
@@ -286,8 +273,11 @@ export class CrewRoomDO implements DurableObject {
     this.ctx.storage.sql.exec("DELETE FROM messages WHERE ts < ?", cutoff);
     this.ctx.storage.sql.exec("DELETE FROM message_pings WHERE ts < ?", cutoff);
     const rows = this.ctx.storage.sql
-      .exec<ChatRow>("SELECT id, sender, device_id, text, ts FROM messages ORDER BY ts ASC LIMIT 120")
-      .toArray();
+      .exec<ChatRow>(
+        "SELECT id, sender, device_id, text, ts FROM messages ORDER BY ts DESC LIMIT 120"
+      )
+      .toArray()
+      .reverse();
     const pingRows = this.ctx.storage.sql.exec<PingRow>("SELECT id, color FROM message_pings").toArray();
     const pingMap = new Map<string, WorkerQuickPingColor>();
     for (const p of pingRows) {
@@ -392,6 +382,19 @@ export class CrewRoomDO implements DurableObject {
         }
       }
 
+      if (this.getActiveSockets().length >= MAX_ROOM_SOCKETS) {
+        const capPair = new WebSocketPair();
+        const capClientWs = capPair[0];
+        const capServerWs = capPair[1];
+        this.ctx.acceptWebSocket(capServerWs);
+        try {
+          capServerWs.close(4429, "room_at_capacity");
+        } catch {
+          // Ignore close race
+        }
+        return buildWebSocketUpgradeResponse(capClientWs);
+      }
+
       const pair = new WebSocketPair();
       const clientWs = pair[0];
       const serverWs = pair[1];
@@ -480,13 +483,27 @@ export class CrewRoomDO implements DurableObject {
     rawMessage: string | ArrayBuffer
   ): Promise<void> {
     if (typeof rawMessage !== "string") return;
-    await this.enforceActiveSocketsPolicy();
+
+    if (rawMessage === "ping") {
+      ws.send("pong");
+      return;
+    }
 
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (!att || att.superseded) return;
 
-    if (rawMessage === "ping") {
-      ws.send("pong");
+    const frameCheck = checkWsFrameGuard(
+      this.wsFrameBuckets,
+      `${att.groupId}:${att.deviceId || att.clientId}:${att.clientId}`,
+      rawMessage,
+      Date.now()
+    );
+    if (!frameCheck.ok) {
+      try {
+        ws.send(JSON.stringify({ type: "error", code: frameCheck.code }));
+      } catch {
+        // Ignore closed socket
+      }
       return;
     }
 
@@ -511,16 +528,13 @@ export class CrewRoomDO implements DurableObject {
     }
 
     if (msg.type === "voice_state") {
-      att.voiceJoined = Boolean(msg.voiceJoined);
-      att.talking = Boolean(msg.talking && att.voiceJoined);
-      att.hotMic = Boolean(msg.hotMic && att.voiceJoined);
-      att.sfuSessionId = att.voiceJoined
-        ? String(msg.sfuSessionId ?? "").slice(0, 96)
-        : "";
-      att.audioTrackName = att.voiceJoined
-        ? String(msg.audioTrackName ?? "").slice(0, 64)
-        : "";
-      ws.serializeAttachment(att);
+      const outcome = applySocketVoiceStateTransition(
+        ws,
+        att,
+        msg,
+        this.getActiveSockets()
+      );
+      if (outcome === "capped") return;
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() });
       await this.notifyStationHub(att.groupId, att.roomId, att.station);
       return;
@@ -563,6 +577,13 @@ export class CrewRoomDO implements DurableObject {
           id, pingColor, now
         );
       }
+      this.ctx.storage.sql.exec(
+        "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY ts DESC LIMIT ?)",
+        MAX_ROOM_STORED_MESSAGES
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM message_pings WHERE id NOT IN (SELECT id FROM messages)"
+      );
 
       const chatMsg = {
         id,
@@ -643,7 +664,8 @@ export class CrewRoomDO implements DurableObject {
     if (this.getActiveSockets().length > 0) {
       await this.enforceActiveSocketsPolicy(now);
       if (this.getActiveSockets().length > 0) {
-        await this.ctx.storage.setAlarm(now + CREW_ROOM_POLICY_CHECK_MS);
+        const jitterMs = Math.floor(Math.random() * 1_500);
+        await this.ctx.storage.setAlarm(now + CREW_ROOM_POLICY_CHECK_MS + jitterMs);
         return;
       }
       await this.ctx.storage.setAlarm(now + STALE_AC_RETENTION_MS);

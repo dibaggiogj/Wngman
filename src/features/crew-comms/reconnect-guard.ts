@@ -201,7 +201,7 @@ export async function evaluateWebSocketCloseRetry(
     notifySyncUiStateChanged();
     return { shouldScheduleRetry: false, retryDelayMs: 0 };
   }
-  if (haltedByProbe) {
+  if (haltedByProbe || closeCode === 4429) {
     return { shouldScheduleRetry: false, retryDelayMs: 0 };
   }
 
