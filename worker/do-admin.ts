@@ -73,8 +73,19 @@ const RATING_KEYS = [
 ] as const;
 
 function currentUtcMonthKey(): string {
-  const d = new Date();
+  const d = new Date(Date.now());
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function currentUtcDayKey(): string {
+  return new Date(Date.now()).toISOString().slice(0, 10);
+}
+
+function computeGroupDailyUnitBudget(monthlyUnitCap: number): number {
+  return Math.min(
+    monthlyUnitCap,
+    Math.max(200, Math.ceil(monthlyUnitCap * 0.25))
+  );
 }
 
 function clampStarScore(val: unknown): number {
@@ -382,12 +393,22 @@ export class GlobalAdminDO implements DurableObject {
       return jsonResponse({ ok: true, settings: next });
     }
 
-    if (path === "/api-usage/consume" && request.method === "POST") {
+    if (
+      (path === "/api-usage/check" || path === "/api-usage/consume") &&
+      request.method === "POST"
+    ) {
       const body = (await request.json().catch(() => ({}))) as {
         units?: number;
         kind?: "board" | "tail";
+        groupId?: string;
       };
       const month = currentUtcMonthKey();
+      const day = currentUtcDayKey();
+      const cleanGroup =
+        String(body.groupId ?? defRow.group_id)
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]/g, "") || defRow.group_id;
       const settings = this.getKv<ApiSettingsRecord>(
         "api_settings",
         DEFAULT_API_SETTINGS
@@ -398,15 +419,39 @@ export class GlobalAdminDO implements DurableObject {
         lookups: 0,
         boards: 0
       });
+      const groupDayKey = `api_usage_grp_${day}_${cleanGroup}`;
+      const groupDayUsage = this.getKv<{ units: number }>(groupDayKey, {
+        units: 0
+      });
       const addUnits = Math.max(0, Number(body.units) || 0);
+      const dailyBudget = computeGroupDailyUnitBudget(settings.monthlyUnitCap);
+
       if (usage.units + addUnits > settings.monthlyUnitCap) {
-        return jsonResponse({ allowed: false, usage, settings });
+        return jsonResponse({
+          allowed: false,
+          reason: "monthly_cap",
+          usage,
+          settings
+        });
       }
+      if (groupDayUsage.units + addUnits > dailyBudget) {
+        return jsonResponse({
+          allowed: false,
+          reason: "group_daily_cap",
+          usage,
+          settings
+        });
+      }
+      if (path === "/api-usage/check") {
+        return jsonResponse({ allowed: true, usage, settings });
+      }
+
       usage.units += addUnits;
       if (body.kind === "board") usage.boards += 1;
       else usage.lookups += 1;
-      usage.updatedAt = new Date().toISOString();
+      usage.updatedAt = new Date(Date.now()).toISOString();
       this.setKv(`api_usage_${month}`, usage);
+      this.setKv(groupDayKey, { units: groupDayUsage.units + addUnits });
       return jsonResponse({ allowed: true, usage, settings });
     }
 

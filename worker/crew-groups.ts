@@ -69,8 +69,12 @@ export type RedeemUnlockResult =
       readonly error: string;
     };
 
+const DEVICE_PRUNE_THROTTLE_MS = 10 * 60 * 1000;
+
 export class CrewGroupsRepo {
   private readonly sql: SqlStorage;
+  private memoizedDefaultRow: CrewGroupSqlRow | null = null;
+  private lastPrunedDevicesAt = 0;
 
   public constructor(sql: SqlStorage) {
     this.sql = sql;
@@ -100,6 +104,7 @@ export class CrewGroupsRepo {
         last_seen_at INTEGER NOT NULL,
         PRIMARY KEY (group_id, device_id)
       );
+      CREATE INDEX IF NOT EXISTS idx_crew_devices_seen ON crew_group_devices(last_seen_at);
     `);
   }
 
@@ -108,17 +113,25 @@ export class CrewGroupsRepo {
     legacyEnvCode?: string,
     nowMs = Date.now()
   ): CrewGroupSqlRow {
+    if (this.memoizedDefaultRow) {
+      return this.memoizedDefaultRow;
+    }
     const existingDefault = this.sql
       .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups WHERE is_default = 1 LIMIT 1")
       .toArray()[0];
-    if (existingDefault) return existingDefault;
+    if (existingDefault) {
+      this.memoizedDefaultRow = existingDefault;
+      return existingDefault;
+    }
 
     const anyExisting = this.sql
       .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups ORDER BY created_at ASC LIMIT 1")
       .toArray()[0];
     if (anyExisting) {
       this.sql.exec("UPDATE crew_groups SET is_default = 1 WHERE group_id = ?", anyExisting.group_id);
-      return { ...anyExisting, is_default: 1 };
+      const promoted = { ...anyExisting, is_default: 1 };
+      this.memoizedDefaultRow = promoted;
+      return promoted;
     }
 
     const groupId = this.generateUniqueGroupId();
@@ -145,7 +158,9 @@ export class CrewGroupsRepo {
       nowMs,
       nowMs
     );
-    return this.getGroupRow(groupId)!;
+    const created = this.getGroupRow(groupId)!;
+    this.memoizedDefaultRow = created;
+    return created;
   }
 
   private generateUniqueGroupId(): string {
@@ -171,7 +186,15 @@ export class CrewGroupsRepo {
     return `${generateReadableBackupCode()}-${Math.floor(10 + Math.random() * 89)}`;
   }
 
-  public pruneExpiredDevices(nowMs = Date.now()): void {
+  public pruneExpiredDevices(nowMs = Date.now(), force = false): void {
+    if (
+      !force &&
+      this.lastPrunedDevicesAt > 0 &&
+      Math.abs(nowMs - this.lastPrunedDevicesAt) < DEVICE_PRUNE_THROTTLE_MS
+    ) {
+      return;
+    }
+    this.lastPrunedDevicesAt = nowMs;
     this.sql.exec(
       "DELETE FROM crew_group_devices WHERE last_seen_at < ?",
       nowMs - ACTIVE_DEVICE_WINDOW_MS
@@ -387,6 +410,9 @@ export class CrewGroupsRepo {
       nowMs,
       groupId
     );
+    if (this.memoizedDefaultRow?.group_id === groupId) {
+      this.memoizedDefaultRow = this.getGroupRow(groupId) ?? null;
+    }
     return { ok: true, group: this.getAdminGroup(groupId, nowMs)! };
   }
 
@@ -421,6 +447,9 @@ export class CrewGroupsRepo {
       nowMs,
       groupId
     );
+    if (this.memoizedDefaultRow?.group_id === groupId) {
+      this.memoizedDefaultRow = this.getGroupRow(groupId) ?? null;
+    }
     return this.getAdminGroup(groupId, nowMs);
   }
 
@@ -432,6 +461,9 @@ export class CrewGroupsRepo {
       nowMs,
       groupId
     );
+    if (this.memoizedDefaultRow?.group_id === groupId) {
+      this.memoizedDefaultRow = this.getGroupRow(groupId) ?? null;
+    }
     return this.getAdminGroup(groupId, nowMs);
   }
 

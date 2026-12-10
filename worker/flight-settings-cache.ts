@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
   API_SETTINGS_CACHE_TTL_MS,
+  buildEnvCacheUrl,
   getAdminDoStub,
+  normalizeAppEnv,
   type ApiSettingsRecord,
   type WorkerEnv
 } from "./types";
@@ -12,8 +14,6 @@ export interface CompactApiSettingsDto {
   readonly fidsCacheMinutes: number;
   readonly tailCacheMinutes: number;
 }
-
-const API_SETTINGS_CACHE_URL = "https://cache.wngman.internal/api-settings/v1";
 
 const DEFAULT_COMPACT_API_SETTINGS: CompactApiSettingsDto = {
   provider: "APIMARKET",
@@ -37,10 +37,14 @@ export const FlightLookupQuerySchema = z.object({
   force: z.string().max(4).optional()
 });
 
-let isolateApiSettingsCache: {
-  readonly data: CompactApiSettingsDto;
-  readonly expiresAt: number;
-} | null = null;
+const isolateApiSettingsByEnv = new Map<
+  string,
+  {
+    readonly data: CompactApiSettingsDto;
+    readonly expiresAt: number;
+  }
+>();
+const inflightSettingsByEnv = new Map<string, Promise<CompactApiSettingsDto>>();
 
 function getEdgeCache(): Cache | null {
   if (typeof caches === "undefined") return null;
@@ -75,73 +79,116 @@ export async function getCachedApiSettings(
   env: WorkerEnv,
   nowMs = Date.now()
 ): Promise<CompactApiSettingsDto> {
-  if (isolateApiSettingsCache && nowMs < isolateApiSettingsCache.expiresAt) {
-    return isolateApiSettingsCache.data;
+  const envKey = normalizeAppEnv(env.APP_ENV);
+  const memHit = isolateApiSettingsByEnv.get(envKey);
+  if (memHit && nowMs < memHit.expiresAt) {
+    return memHit.data;
   }
 
-  const edgeCache = getEdgeCache();
-  const cacheReq = new Request(API_SETTINGS_CACHE_URL);
-  if (edgeCache) {
-    const hit = await edgeCache.match(cacheReq);
-    if (hit) {
-      const parsed = (await hit.json().catch(() => null)) as
-        | Partial<ApiSettingsRecord>
-        | null;
-      if (parsed && typeof parsed === "object") {
-        const normalized = normalizeCompactSettings(parsed);
-        isolateApiSettingsCache = {
-          data: normalized,
-          expiresAt: nowMs + API_SETTINGS_CACHE_TTL_MS
-        };
-        return normalized;
+  const inflight = inflightSettingsByEnv.get(envKey);
+  if (inflight) {
+    return inflight;
+  }
+
+  const fetchPromise = (async (): Promise<CompactApiSettingsDto> => {
+    const edgeCache = getEdgeCache();
+    const cacheReq = new Request(
+      buildEnvCacheUrl(env.APP_ENV, "api-settings/v2")
+    );
+    if (edgeCache) {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        const parsed = (await hit.json().catch(() => null)) as
+          | (Partial<ApiSettingsRecord> & { readonly cachedAt?: number })
+          | null;
+        if (parsed && typeof parsed === "object") {
+          const normalized = normalizeCompactSettings(parsed);
+          const cachedAt =
+            typeof parsed.cachedAt === "number" && parsed.cachedAt > 0
+              ? parsed.cachedAt
+              : nowMs;
+          const remainingMs = Math.max(
+            1_000,
+            Math.min(
+              API_SETTINGS_CACHE_TTL_MS,
+              cachedAt + API_SETTINGS_CACHE_TTL_MS - nowMs
+            )
+          );
+          isolateApiSettingsByEnv.set(envKey, {
+            data: normalized,
+            expiresAt: nowMs + remainingMs
+          });
+          return normalized;
+        }
       }
     }
-  }
 
-  const adminStub = getAdminDoStub(env);
-  const settingsRes = await adminStub
-    .fetch("https://internal/api-settings")
-    .then((r) =>
-      r.ok ? (r.json() as Promise<{ settings?: ApiSettingsRecord }>) : null
-    )
-    .catch(() => null);
-
-  if (!settingsRes?.settings) {
-    return DEFAULT_COMPACT_API_SETTINGS;
-  }
-
-  const normalized = normalizeCompactSettings(settingsRes.settings);
-  isolateApiSettingsCache = {
-    data: normalized,
-    expiresAt: nowMs + API_SETTINGS_CACHE_TTL_MS
-  };
-
-  if (edgeCache) {
-    const maxAgeSec = Math.floor(API_SETTINGS_CACHE_TTL_MS / 1000);
-    await edgeCache
-      .put(
-        cacheReq,
-        new Response(JSON.stringify(normalized), {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": `public, max-age=${maxAgeSec}`
-          }
-        })
+    const adminStub = getAdminDoStub(env);
+    const settingsRes = await adminStub
+      .fetch("https://internal/api-settings")
+      .then((r) =>
+        r.ok ? (r.json() as Promise<{ settings?: ApiSettingsRecord }>) : null
       )
-      .catch(() => {});
-  }
+      .catch(() => null);
 
-  return normalized;
+    if (!settingsRes?.settings) {
+      return DEFAULT_COMPACT_API_SETTINGS;
+    }
+
+    const normalized = normalizeCompactSettings(settingsRes.settings);
+    isolateApiSettingsByEnv.set(envKey, {
+      data: normalized,
+      expiresAt: nowMs + API_SETTINGS_CACHE_TTL_MS
+    });
+
+    if (edgeCache) {
+      const maxAgeSec = Math.floor(API_SETTINGS_CACHE_TTL_MS / 1000);
+      await edgeCache
+        .put(
+          cacheReq,
+          new Response(JSON.stringify({ ...normalized, cachedAt: nowMs }), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": `public, max-age=${maxAgeSec}`
+            }
+          })
+        )
+        .catch(() => {});
+    }
+
+    return normalized;
+  })();
+
+  inflightSettingsByEnv.set(envKey, fetchPromise);
+  try {
+    return await fetchPromise;
+  } finally {
+    if (inflightSettingsByEnv.get(envKey) === fetchPromise) {
+      inflightSettingsByEnv.delete(envKey);
+    }
+  }
 }
 
-export async function invalidateApiSettingsCache(): Promise<void> {
-  isolateApiSettingsCache = null;
+export async function invalidateApiSettingsCache(appEnv?: string): Promise<void> {
+  if (appEnv !== undefined) {
+    isolateApiSettingsByEnv.delete(normalizeAppEnv(appEnv));
+  } else {
+    isolateApiSettingsByEnv.clear();
+  }
   const edgeCache = getEdgeCache();
   if (edgeCache) {
-    await edgeCache.delete(new Request(API_SETTINGS_CACHE_URL)).catch(() => {});
+    const envs = appEnv !== undefined ? [appEnv] : ["production", "staging", "dev"];
+    await Promise.all(
+      envs.map((e) =>
+        edgeCache
+          .delete(new Request(buildEnvCacheUrl(e, "api-settings/v2")))
+          .catch(() => {})
+      )
+    );
   }
 }
 
 export function clearApiSettingsCacheForTests(): void {
-  isolateApiSettingsCache = null;
+  isolateApiSettingsByEnv.clear();
+  inflightSettingsByEnv.clear();
 }

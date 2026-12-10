@@ -119,7 +119,7 @@ export default {
       }
 
       if (path === "/api/crew/checkin" && request.method === "POST") {
-        return await handleCrewCheckinRoute(request, url, env);
+        return await handleCrewCheckinRoute(request, url, env, ctx);
       }
 
       if (path.startsWith("/api/admin/")) {

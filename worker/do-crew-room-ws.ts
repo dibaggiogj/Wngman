@@ -1,7 +1,10 @@
 import {
+  CREW_ROOM_POLICY_CHECK_MS,
   MAX_ROOM_VOICE_PEERS,
   MAX_WS_FRAME_BYTES,
+  STALE_AC_RETENTION_MS,
   errorJson,
+  getStationHubStub,
   jsonResponse,
   type WorkerEnv
 } from "./types";
@@ -142,6 +145,129 @@ export function applySocketVoiceStateTransition(
   att.audioTrackName = att.voiceJoined ? String(msg.audioTrackName ?? "").slice(0, 64) : "";
   ws.serializeAttachment(att);
   return "applied";
+}
+
+export async function ensureCrewRoomAlarmScheduled(
+  storage: DurableObjectStorage,
+  activeSocketCount: number,
+  nowMs = Date.now()
+): Promise<void> {
+  const existing = await storage.getAlarm();
+  if (activeSocketCount > 0) {
+    if (
+      existing !== null &&
+      existing > nowMs &&
+      existing <= nowMs + CREW_ROOM_POLICY_CHECK_MS + 2_000
+    ) {
+      return;
+    }
+    const jitterMs = Math.floor(Math.random() * 1_500);
+    await storage.setAlarm(nowMs + CREW_ROOM_POLICY_CHECK_MS + jitterMs);
+    return;
+  }
+  const idleTarget = nowMs + STALE_AC_RETENTION_MS;
+  if (
+    existing !== null &&
+    existing > nowMs + CREW_ROOM_POLICY_CHECK_MS + 5_000 &&
+    Math.abs(existing - idleTarget) < 60_000
+  ) {
+    return;
+  }
+  await storage.setAlarm(idleTarget);
+}
+
+export interface HubChatMessageMeta {
+  readonly lastMsgTs: number;
+  readonly lastMsgId: string;
+  readonly lastSenderDeviceId: string;
+  readonly lastSenderName: string;
+}
+
+export class StationHubNotifyCoalescer {
+  private lastSig = "";
+  private lastAt = 0;
+  private pending = false;
+
+  private async postNow(
+    env: WorkerEnv,
+    groupId: string,
+    roomId: string,
+    station: string,
+    voiceCount: number,
+    crewCount: number,
+    hotMicCount: number,
+    msgMeta?: HubChatMessageMeta
+  ): Promise<void> {
+    this.lastSig = `${groupId}:${roomId}:${station}:${voiceCount}:${crewCount}:${hotMicCount}`;
+    this.lastAt = Date.now();
+    const hub = getStationHubStub(env, groupId, station);
+    await hub
+      .fetch("https://internal/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roomId,
+          voiceCount,
+          crewCount,
+          hotMicCount,
+          ...(msgMeta ?? {})
+        })
+      })
+      .catch(() => {});
+  }
+
+  public async notify(params: {
+    readonly ctx: DurableObjectState;
+    readonly env: WorkerEnv;
+    readonly groupId: string;
+    readonly roomId: string;
+    readonly station: string;
+    readonly getCounts: () => {
+      readonly voiceCount: number;
+      readonly crewCount: number;
+      readonly hotMicCount: number;
+    };
+    readonly msgMeta?: HubChatMessageMeta;
+  }): Promise<void> {
+    const { ctx, env, groupId, roomId, station, getCounts, msgMeta } = params;
+    if (!groupId || !roomId || !station) return;
+    const { voiceCount, crewCount, hotMicCount } = getCounts();
+    const sig = `${groupId}:${roomId}:${station}:${voiceCount}:${crewCount}:${hotMicCount}`;
+
+    if (msgMeta) {
+      await this.postNow(env, groupId, roomId, station, voiceCount, crewCount, hotMicCount, msgMeta);
+      return;
+    }
+    if (sig === this.lastSig) return;
+
+    const elapsed = Date.now() - this.lastAt;
+    if (elapsed >= 250 && !this.pending) {
+      await this.postNow(env, groupId, roomId, station, voiceCount, crewCount, hotMicCount);
+      return;
+    }
+    if (!this.pending) {
+      this.pending = true;
+      const waitMs = Math.max(40, 250 - elapsed);
+      ctx.waitUntil(
+        new Promise<void>((resolve) => setTimeout(resolve, waitMs)).then(async () => {
+          this.pending = false;
+          const next = getCounts();
+          const nextSig = `${groupId}:${roomId}:${station}:${next.voiceCount}:${next.crewCount}:${next.hotMicCount}`;
+          if (nextSig !== this.lastSig) {
+            await this.postNow(
+              env,
+              groupId,
+              roomId,
+              station,
+              next.voiceCount,
+              next.crewCount,
+              next.hotMicCount
+            );
+          }
+        })
+      );
+    }
+  }
 }
 
 export function buildWebSocketUpgradeResponse(clientWs: WebSocket): Response {

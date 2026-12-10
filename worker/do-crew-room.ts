@@ -15,13 +15,16 @@ import {
   type WorkerQuickPingColor
 } from "./do-crew-room-sanitizers";
 import {
+  StationHubNotifyCoalescer,
   applySocketVoiceStateTransition,
   buildRosterFromSockets,
   buildWebSocketUpgradeResponse,
   checkWsFrameGuard,
   countUniqueSocketDevices,
+  ensureCrewRoomAlarmScheduled,
   handleVerifyVoiceTracksRequest,
   teardownRevokedSfuSession,
+  type HubChatMessageMeta,
   type RosterMemberPayload,
   type SocketAttachment
 } from "./do-crew-room-ws";
@@ -58,6 +61,7 @@ export class CrewRoomDO implements DurableObject {
   private readonly env: WorkerEnv;
   private readonly msgRateBuckets = new Map<string, number[]>();
   private readonly wsFrameBuckets = new Map<string, number[]>();
+  private readonly hubNotifier = new StationHubNotifyCoalescer();
 
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
@@ -133,12 +137,11 @@ export class CrewRoomDO implements DurableObject {
   }
 
   private async scheduleRoomAlarm(nowMs = Date.now()): Promise<void> {
-    if (this.getActiveSockets().length > 0) {
-      const jitterMs = Math.floor(Math.random() * 1_500);
-      await this.ctx.storage.setAlarm(nowMs + CREW_ROOM_POLICY_CHECK_MS + jitterMs);
-    } else {
-      await this.ctx.storage.setAlarm(nowMs + STALE_AC_RETENTION_MS);
-    }
+    await ensureCrewRoomAlarmScheduled(
+      this.ctx.storage,
+      this.getActiveSockets().length,
+      nowMs
+    );
   }
 
   private async syncStationHubLiveBoard(
@@ -302,33 +305,24 @@ export class CrewRoomDO implements DurableObject {
     groupId: string,
     roomId: string,
     station: string,
-    msgMeta?: {
-      readonly lastMsgTs: number;
-      readonly lastMsgId: string;
-      readonly lastSenderDeviceId: string;
-      readonly lastSenderName: string;
-    }
+    msgMeta?: HubChatMessageMeta
   ): Promise<void> {
-    if (!groupId || !roomId || !station) return;
-    const roster = this.getActiveRoster();
-    const voiceCount = roster.filter((r) => r.voiceJoined).length;
-    const hotMicCount = roster.filter((r) => r.voiceJoined && r.hotMic).length;
-    const crewCount = this.countConnectedDevices();
-
-    const hub = getStationHubStub(this.env, groupId, station);
-    await hub
-      .fetch("https://internal/notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          roomId,
-          voiceCount,
-          crewCount,
-          hotMicCount,
-          ...(msgMeta ?? {})
-        })
-      })
-      .catch(() => {});
+    await this.hubNotifier.notify({
+      ctx: this.ctx,
+      env: this.env,
+      groupId,
+      roomId,
+      station,
+      getCounts: () => {
+        const roster = this.getActiveRoster();
+        return {
+          voiceCount: roster.filter((r) => r.voiceJoined).length,
+          hotMicCount: roster.filter((r) => r.voiceJoined && r.hotMic).length,
+          crewCount: this.countConnectedDevices()
+        };
+      },
+      ...(msgMeta ? { msgMeta } : {})
+    });
   }
 
   private ensureOpenTurnState(

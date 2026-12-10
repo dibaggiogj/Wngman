@@ -1,3 +1,8 @@
+import {
+  WORKER_IATA3_BY_NON_K_ICAO,
+  WORKER_NON_K_ICAO_BY_IATA3
+} from "./station-fleet-catalog";
+
 export interface WorkerEnv {
   readonly CREW_ROOMS: DurableObjectNamespace;
   readonly STATION_HUBS: DurableObjectNamespace;
@@ -134,33 +139,28 @@ export function cleanLobbyLabel(raw: string): string {
     .trim();
 }
 
-const NON_K_ICAO_BY_IATA3: Readonly<Record<string, string>> = {
-  ANC: "PANC",
-  FAI: "PAFA",
-  JNU: "PAJN",
-  HNL: "PHNL",
-  OGG: "PHOG",
-  KOA: "PHKO",
-  LIH: "PHLI",
-  ITO: "PHTO",
-  SJU: "TJSJ",
-  STT: "TIST",
-  STX: "TISX",
-  GUM: "PGUM"
-};
+export function normalizeAppEnv(rawEnv?: string): string {
+  const clean = (rawEnv ?? "production")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+  return clean || "production";
+}
 
-const IATA3_BY_NON_K_ICAO: Readonly<Record<string, string>> = Object.entries(
-  NON_K_ICAO_BY_IATA3
-).reduce<Record<string, string>>((acc, [iata, icao]) => {
-  acc[icao] = iata;
-  return acc;
-}, {});
+export function buildEnvCacheUrl(
+  appEnv: string | undefined,
+  subPath: string
+): string {
+  const envSlug = normalizeAppEnv(appEnv);
+  const cleanSub = subPath.replace(/^\/+/, "");
+  return `https://cache.downlockhud.internal/${envSlug}/${cleanSub}`;
+}
 
 export function normalizeWorkerStationIcao(raw: string): string {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
   if (clean.length < 3) return "";
   if (clean.length >= 4) return clean.slice(0, 4);
-  return NON_K_ICAO_BY_IATA3[clean] ?? `K${clean}`;
+  return WORKER_NON_K_ICAO_BY_IATA3[clean] ?? `K${clean}`;
 }
 
 export function toWorkerStation3(raw: string): string {
@@ -168,7 +168,9 @@ export function toWorkerStation3(raw: string): string {
   if (clean.length < 3) return "";
   if (clean.length === 3) return clean;
   const trimmed4 = clean.slice(0, 4);
-  if (IATA3_BY_NON_K_ICAO[trimmed4]) return IATA3_BY_NON_K_ICAO[trimmed4]!;
+  if (WORKER_IATA3_BY_NON_K_ICAO[trimmed4]) {
+    return WORKER_IATA3_BY_NON_K_ICAO[trimmed4]!;
+  }
   if ((trimmed4.startsWith("K") || trimmed4.startsWith("C")) && trimmed4.length === 4) {
     return trimmed4.slice(1);
   }
@@ -267,12 +269,16 @@ export function getStationHubStub(
 
 export function buildLiveBoardEdgeCacheUrl(
   groupIdRaw: string,
-  stationRaw: string
+  stationRaw: string,
+  appEnv?: string
 ): string {
   const cleanGroup =
     groupIdRaw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
   const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
-  return `https://cache.wngman.internal/live-board/v1/${encodeURIComponent(cleanGroup)}/${icao}`;
+  return buildEnvCacheUrl(
+    appEnv,
+    `live-board/v2/${encodeURIComponent(cleanGroup)}/${icao}`
+  );
 }
 
 export function getCrewRoomStub(

@@ -6,13 +6,21 @@ import {
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
   FlightLookupQuerySchema,
-  getCachedApiSettings
+  getCachedApiSettings,
+  type CompactApiSettingsDto
 } from "./flight-settings-cache";
 import {
+  formatEtaInStationTz,
+  isAllowedFlightLookupStationIcao,
+  mapApiModelToFleet
+} from "./station-fleet-catalog";
+import {
   WORKER_USER_AGENT,
+  buildEnvCacheUrl,
   errorJson,
   getAdminDoStub,
   jsonResponse,
+  normalizeAppEnv,
   normalizeWorkerStationIcao,
   toWorkerStation3,
   type WorkerEnv
@@ -37,58 +45,30 @@ interface NormalizedFlightCandidate {
   readonly arrivesAtStation: boolean;
 }
 
-const STATION_TZ_BY_IATA3: Readonly<Record<string, string>> = {
-  ANC: "America/Anchorage",
-  HNL: "Pacific/Honolulu",
-  OGG: "Pacific/Honolulu",
-  SJU: "America/Puerto_Rico",
-  PHX: "America/Phoenix",
-  SEA: "America/Los_Angeles",
-  PDX: "America/Los_Angeles",
-  SFO: "America/Los_Angeles",
-  OAK: "America/Los_Angeles",
-  SJC: "America/Los_Angeles",
-  SMF: "America/Los_Angeles",
-  LAX: "America/Los_Angeles",
-  BUR: "America/Los_Angeles",
-  LGB: "America/Los_Angeles",
-  ONT: "America/Los_Angeles",
-  SNA: "America/Los_Angeles",
-  SAN: "America/Los_Angeles",
-  LAS: "America/Los_Angeles",
-  DEN: "America/Denver",
-  SLC: "America/Denver",
-  ABQ: "America/Denver",
-  ELP: "America/Denver",
-  DAL: "America/Chicago",
-  DFW: "America/Chicago",
-  HOU: "America/Chicago",
-  IAH: "America/Chicago",
-  AUS: "America/Chicago",
-  SAT: "America/Chicago",
-  MCI: "America/Chicago",
-  STL: "America/Chicago",
-  MSP: "America/Chicago",
-  ORD: "America/Chicago",
-  MDW: "America/Chicago",
-  BNA: "America/Chicago",
-  MSY: "America/Chicago",
-  ATL: "America/New_York",
-  CLT: "America/New_York",
-  MCO: "America/New_York",
-  TPA: "America/New_York",
-  FLL: "America/New_York",
-  MIA: "America/New_York",
-  DTW: "America/Detroit",
-  PHL: "America/New_York",
-  BWI: "America/New_York",
-  DCA: "America/New_York",
-  IAD: "America/New_York",
-  EWR: "America/New_York",
-  JFK: "America/New_York",
-  LGA: "America/New_York",
-  BOS: "America/New_York"
-};
+interface FlightLookupOutcome {
+  readonly matched: NormalizedFlightCandidate | null;
+  readonly capExceeded: boolean;
+}
+
+const FLIGHT_FORCE_COOLDOWN_MS = 30_000;
+const MAX_COOLDOWN_ENTRIES = 2_048;
+
+const inflightFidsBoardFetches = new Map<
+  string,
+  Promise<{
+    readonly flights: Record<string, unknown>[] | null;
+    readonly capExceeded: boolean;
+    readonly fetchedUpstream: boolean;
+  }>
+>();
+const inflightTailLookups = new Map<string, Promise<FlightLookupOutcome>>();
+const tailForceCooldownMap = new Map<string, number>();
+
+export function clearFlightRouteCachesForTests(): void {
+  inflightFidsBoardFetches.clear();
+  inflightTailLookups.clear();
+  tailForceCooldownMap.clear();
+}
 
 function getEdgeCache(): Cache | null {
   if (typeof caches === "undefined") return null;
@@ -97,6 +77,14 @@ function getEdgeCache(): Cache | null {
 
 function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function recordForceCooldown(key: string, nowMs: number): void {
+  if (!tailForceCooldownMap.has(key) && tailForceCooldownMap.size >= MAX_COOLDOWN_ENTRIES) {
+    const oldest = tailForceCooldownMap.keys().next().value;
+    if (oldest) tailForceCooldownMap.delete(oldest);
+  }
+  tailForceCooldownMap.set(key, nowMs);
 }
 
 async function fetchTimedJson(
@@ -121,45 +109,6 @@ async function fetchTimedJson(
   } finally {
     clearTimeout(timer);
   }
-}
-
-function formatEtaInStationTz(isoRaw: string, stationIcao: string): string {
-  if (!isoRaw) return "";
-  const date = new Date(isoRaw);
-  if (Number.isNaN(date.getTime())) return "";
-  const sta3 = toWorkerStation3(stationIcao);
-  const tz = STATION_TZ_BY_IATA3[sta3];
-  try {
-    return new Intl.DateTimeFormat("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      ...(tz ? { timeZone: tz } : { timeZone: "UTC" })
-    }).format(date);
-  } catch {
-    return `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}Z`;
-  }
-}
-
-function mapApiModelToFleet(rawModel: string): string {
-  const s = rawModel.trim().toUpperCase();
-  if (!s) return "";
-  if (/B38M|MAX[\s-]*8|^737-8$/.test(s)) return "737-MAX 8";
-  if (/B39M|MAX[\s-]*9|^737-9$/.test(s)) return "737-MAX 9";
-  if (/B37M|MAX[\s-]*7|^737-7$/.test(s)) return "737-MAX 7";
-  if (/B738|737-800|737-8[A-Z0-9]/.test(s)) return "737-800";
-  if (/B737|737-700|737-7[A-Z0-9]/.test(s)) return "737-700";
-  if (/B739|737-900/.test(s)) return "737-900";
-  if (/A319|A19N/.test(s)) return "A319";
-  if (/A320|A20N/.test(s)) return "A320";
-  if (/A321|A21N/.test(s)) return "A321";
-  if (/E75|E175|170-200/.test(s)) return "E175";
-  if (/B752|757-2/.test(s)) return "757-200";
-  if (/B763|767-3/.test(s)) return "767-300";
-  if (/B772|B77W|777/.test(s)) return "777-200";
-  if (/B788|787-8/.test(s)) return "787-8";
-  if (/B789|787-9/.test(s)) return "787-9";
-  return "";
 }
 
 function resolveAeroDataBoxConfig(
@@ -257,7 +206,7 @@ function normalizeAdbLeg(
       .toUpperCase(),
     arrivalStation: toWorkerStation3(arrIcao || targetStationIcao),
     gate: rawGate,
-    eta: formatEtaInStationTz(etaIso, targetStationIcao),
+    eta: formatEtaInStationTz(etaIso, targetStationIcao, toWorkerStation3),
     etaIso,
     status: String(raw.status ?? "SCHEDULED").toUpperCase(),
     fleet: mapApiModelToFleet(String(aircraft.model ?? "")),
@@ -286,13 +235,129 @@ function selectBestLeg(
   return scored[0]?.leg ?? null;
 }
 
+async function checkQuotaBeforeFetch(
+  adminStub: DurableObjectStub,
+  units: number,
+  groupId: string
+): Promise<boolean> {
+  const res = await adminStub
+    .fetch("https://internal/api-usage/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ units, groupId })
+    })
+    .then((r) => r.json() as Promise<{ allowed?: boolean }>)
+    .catch(() => ({ allowed: false }));
+  return Boolean(res.allowed);
+}
+
+async function deductQuotaAfter2xx(
+  adminStub: DurableObjectStub,
+  units: number,
+  kind: "board" | "tail",
+  groupId: string
+): Promise<void> {
+  await adminStub
+    .fetch("https://internal/api-usage/consume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ units, kind, groupId })
+    })
+    .catch(() => {});
+}
+
+async function getOrFetchCoalescedFidsBoard(params: {
+  readonly env: WorkerEnv;
+  readonly ctx: ExecutionContext;
+  readonly adminStub: DurableObjectStub;
+  readonly adbCfg: AeroDataBoxConfig;
+  readonly settings: CompactApiSettingsDto;
+  readonly stationIcao: string;
+  readonly groupId: string;
+  readonly force: boolean;
+}): Promise<{
+  readonly flights: Record<string, unknown>[] | null;
+  readonly capExceeded: boolean;
+  readonly fetchedUpstream: boolean;
+}> {
+  const { env, ctx, adminStub, adbCfg, settings, stationIcao, groupId, force } = params;
+  const edgeCache = getEdgeCache();
+  const boardCacheReq = new Request(
+    buildEnvCacheUrl(env.APP_ENV, `fids-board/v3/${stationIcao}`)
+  );
+
+  if (!force && edgeCache) {
+    const cachedBoard = await edgeCache.match(boardCacheReq);
+    if (cachedBoard) {
+      const parsed = (await cachedBoard.json().catch(() => null)) as unknown;
+      if (Array.isArray(parsed)) {
+        return {
+          flights: parsed as Record<string, unknown>[],
+          capExceeded: false,
+          fetchedUpstream: false
+        };
+      }
+    }
+  }
+
+  const coalesceKey = `${normalizeAppEnv(env.APP_ENV)}:${adbCfg.provider}:${stationIcao}`;
+  const existing = inflightFidsBoardFetches.get(coalesceKey);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = (async () => {
+    const allowed = await checkQuotaBeforeFetch(adminStub, 2, groupId);
+    if (!allowed) {
+      return { flights: null, capExceeded: true, fetchedUpstream: false };
+    }
+    const boardUrl = `${adbCfg.baseUrl}/flights/airports/icao/${stationIcao}?offsetMinutes=-120&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=false&withPrivate=false`;
+    const up = await fetchTimedJson(boardUrl, adbCfg.headers);
+    if (!up.ok || !up.data || typeof up.data !== "object") {
+      return { flights: null, capExceeded: false, fetchedUpstream: true };
+    }
+    await deductQuotaAfter2xx(adminStub, 2, "board", groupId);
+    const obj = up.data as { arrivals?: unknown[]; departures?: unknown[] };
+    const boardFlights = [
+      ...(Array.isArray(obj.arrivals) ? obj.arrivals : []),
+      ...(Array.isArray(obj.departures) ? obj.departures : [])
+    ] as Record<string, unknown>[];
+
+    if (edgeCache) {
+      const ttl = Math.max(300, settings.fidsCacheMinutes * 60);
+      ctx.waitUntil(
+        edgeCache
+          .put(
+            boardCacheReq,
+            new Response(JSON.stringify(boardFlights), {
+              headers: {
+                "Content-Type": "application/json",
+                "Cache-Control": `public, max-age=${ttl}`
+              }
+            })
+          )
+          .catch(() => {})
+      );
+    }
+    return { flights: boardFlights, capExceeded: false, fetchedUpstream: true };
+  })();
+
+  inflightFidsBoardFetches.set(coalesceKey, promise);
+  try {
+    return await promise;
+  } finally {
+    if (inflightFidsBoardFetches.get(coalesceKey) === promise) {
+      inflightFidsBoardFetches.delete(coalesceKey);
+    }
+  }
+}
+
 export async function handleFlightLookupRoute(
   request: Request,
   url: URL,
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
-  // 1. Fail-closed Crew QR Edge Gate BEFORE flight cache, GlobalAdminDO, or upstream APIs
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
   if (jwtSecret.length < 16) {
     return errorJson(
@@ -341,7 +406,6 @@ export async function handleFlightLookupRoute(
     );
   }
 
-  // 2. Strict NAT-safe rate limiting keyed ONLY by groupId:deviceId (never shared airport IP)
   const actorDevice = (
     crewAuth.payload.deviceId ||
     request.headers.get("X-Wngman-Device-Id") ||
@@ -361,7 +425,6 @@ export async function handleFlightLookupRoute(
     );
   }
 
-  // 3. Shared Zod input validation on query string parameters
   const parsedQuery = FlightLookupQuerySchema.safeParse({
     tail: url.searchParams.get("tail") ?? "",
     station: url.searchParams.get("station") ?? undefined,
@@ -378,180 +441,209 @@ export async function handleFlightLookupRoute(
   }
 
   const tail = parsedQuery.data.tail;
-  const stationIcao =
-    normalizeWorkerStationIcao(parsedQuery.data.station ?? "") || "KDAL";
+  const rawStation = (parsedQuery.data.station ?? "").trim();
+  const stationIcao = rawStation ? normalizeWorkerStationIcao(rawStation) : "KDAL";
+  if (!stationIcao || !isAllowedFlightLookupStationIcao(stationIcao)) {
+    return errorJson(
+      "UNRECOGNIZED AIRPORT STATION ICAO",
+      "INVALID_STATION",
+      400,
+      request,
+      env.APP_ENV
+    );
+  }
   const force = parsedQuery.data.force === "1";
+  const nowMs = Date.now();
+  const envKey = normalizeAppEnv(env.APP_ENV);
 
+  // Warm / read 60s api-settings cache ahead of cooldown/cache checks
+  const settings = await getCachedApiSettings(env, nowMs);
   const edgeCache = getEdgeCache();
   const tailCacheReq = new Request(
-    `https://cache.wngman.internal/flight/v2/${stationIcao}/${tail}`
+    buildEnvCacheUrl(
+      env.APP_ENV,
+      `flight/v3/${settings.provider}/${stationIcao}/${tail}`
+    )
   );
+  const forceKey = `${envKey}:${settings.provider}:${stationIcao}:${tail}`;
+  const lastForcedAt = tailForceCooldownMap.get(forceKey) ?? 0;
+  const withinForceCooldown =
+    force && lastForcedAt > 0 && nowMs - lastForcedAt < FLIGHT_FORCE_COOLDOWN_MS;
 
-  if (!force && edgeCache) {
+  if ((!force || withinForceCooldown) && edgeCache) {
     const hit = await edgeCache.match(tailCacheReq);
     if (hit) {
-      const cachedPayload = (await hit.json()) as Record<string, unknown>;
-      return jsonResponse(
-        { ...cachedPayload, cached: true },
-        200,
-        request,
-        env.APP_ENV
-      );
+      const cachedPayload = (await hit.json().catch(() => null)) as
+        | Record<string, unknown>
+        | null;
+      if (cachedPayload && typeof cachedPayload === "object") {
+        return jsonResponse(
+          { ...cachedPayload, cached: true },
+          200,
+          request,
+          env.APP_ENV
+        );
+      }
     }
   }
 
-  // 4. 60-second isolate + Edge Cache api-settings shield ahead of GlobalAdminDO
-  const settings = await getCachedApiSettings(env);
-  const adminStub = getAdminDoStub(env);
+  const tailCoalesceKey = `${envKey}:${settings.provider}:${stationIcao}:${tail}`;
+  let lookupPromise = inflightTailLookups.get(tailCoalesceKey);
+  if (!lookupPromise) {
+    lookupPromise = (async (): Promise<FlightLookupOutcome> => {
+      const adminStub = getAdminDoStub(env);
+      let matched: NormalizedFlightCandidate | null = null;
+      let capExceeded = false;
+      const adbCfg = resolveAeroDataBoxConfig(env, settings.provider);
+      const minIntervalMs = Math.max(
+        0,
+        Math.min(3_000, Number(env.FLIGHT_API_MIN_INTERVAL_MS) || 1_100)
+      );
 
-  let matched: NormalizedFlightCandidate | null = null;
-  let capExceeded = false;
-  const adbCfg = resolveAeroDataBoxConfig(env, settings.provider);
-  const minIntervalMs = Math.max(
-    0,
-    Math.min(3_000, Number(env.FLIGHT_API_MIN_INTERVAL_MS) || 1_100)
-  );
+      if (adbCfg) {
+        const boardRes = await getOrFetchCoalescedFidsBoard({
+          env,
+          ctx,
+          adminStub,
+          adbCfg,
+          settings,
+          stationIcao,
+          groupId: crewAuth.groupId,
+          force: force && !withinForceCooldown
+        });
+        capExceeded = boardRes.capExceeded;
 
-  if (adbCfg) {
-    let fetchedBoardUpstream = false;
-    const boardCacheReq = new Request(
-      `https://cache.wngman.internal/fids-board/v2/${stationIcao}`
-    );
-    let boardFlights: Record<string, unknown>[] | null = null;
+        if (boardRes.flights) {
+          const hits = boardRes.flights
+            .map((f) => normalizeAdbLeg(f, stationIcao))
+            .filter((f) => f.registration === tail);
+          matched = selectBestLeg(hits);
+        }
 
-    if (edgeCache) {
-      const cachedBoard = await edgeCache.match(boardCacheReq);
-      if (cachedBoard) {
-        boardFlights = (await cachedBoard.json()) as Record<string, unknown>[];
-      }
-    }
-
-    if (!boardFlights) {
-      const quotaRes = await adminStub
-        .fetch("https://internal/api-usage/consume", {
-          method: "POST",
-          body: JSON.stringify({ units: 2, kind: "board" })
-        })
-        .then((r) => r.json() as Promise<{ allowed: boolean }>)
-        .catch(() => ({ allowed: false }));
-
-      if (!quotaRes.allowed) {
-        capExceeded = true;
-      } else {
-        fetchedBoardUpstream = true;
-        const boardUrl = `${adbCfg.baseUrl}/flights/airports/icao/${stationIcao}?offsetMinutes=-120&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=false&withPrivate=false`;
-        const up = await fetchTimedJson(boardUrl, adbCfg.headers);
-        if (up.ok && up.data && typeof up.data === "object") {
-          const obj = up.data as { arrivals?: unknown[]; departures?: unknown[] };
-          boardFlights = [
-            ...(Array.isArray(obj.arrivals) ? obj.arrivals : []),
-            ...(Array.isArray(obj.departures) ? obj.departures : [])
-          ] as Record<string, unknown>[];
-
-          if (edgeCache) {
-            const ttl = Math.max(300, settings.fidsCacheMinutes * 60);
-            ctx.waitUntil(
-              edgeCache.put(
-                boardCacheReq,
-                new Response(JSON.stringify(boardFlights), {
-                  headers: {
-                    "Content-Type": "application/json",
-                    "Cache-Control": `public, max-age=${ttl}`
-                  }
-                })
-              )
-            );
+        if (!matched && !capExceeded) {
+          if (boardRes.fetchedUpstream && minIntervalMs > 0) {
+            await sleepMs(minIntervalMs);
+          }
+          const allowedTail = await checkQuotaBeforeFetch(
+            adminStub,
+            2,
+            crewAuth.groupId
+          );
+          if (!allowedTail) {
+            capExceeded = true;
+          } else {
+            const regUrl = `${adbCfg.baseUrl}/flights/reg/${encodeURIComponent(
+              tail
+            )}?withAircraftImage=false&withLocation=false`;
+            const upTail = await fetchTimedJson(regUrl, adbCfg.headers);
+            if (upTail.ok && Array.isArray(upTail.data)) {
+              await deductQuotaAfter2xx(
+                adminStub,
+                2,
+                "tail",
+                crewAuth.groupId
+              );
+              const legs = (upTail.data as Record<string, unknown>[]).map((f) =>
+                normalizeAdbLeg(f, stationIcao)
+              );
+              matched = selectBestLeg(legs);
+            }
+          }
+        }
+      } else if (env.FLIGHTAWARE_API_KEY) {
+        const allowedFa = await checkQuotaBeforeFetch(
+          adminStub,
+          2,
+          crewAuth.groupId
+        );
+        if (!allowedFa) {
+          capExceeded = true;
+        } else {
+          const faUrl = `https://aeroapi.flightaware.com/aeroapi/flights/${encodeURIComponent(
+            tail
+          )}?ident_type=registration`;
+          const faRes = await fetchTimedJson(faUrl, {
+            "x-apikey": env.FLIGHTAWARE_API_KEY.trim(),
+            Accept: "application/json",
+            "User-Agent": WORKER_USER_AGENT
+          });
+          if (faRes.ok && faRes.data && typeof faRes.data === "object") {
+            await deductQuotaAfter2xx(adminStub, 2, "tail", crewAuth.groupId);
+            const flights =
+              (faRes.data as { flights?: Record<string, unknown>[] }).flights ??
+              [];
+            const first = flights[0];
+            if (first) {
+              const dest =
+                (first.destination as { code_icao?: string } | undefined)
+                  ?.code_icao ?? "";
+              const etaIso = String(
+                first.estimated_in ?? first.scheduled_in ?? ""
+              );
+              matched = {
+                flight: String(
+                  first.ident_iata ?? first.ident ?? ""
+                ).toUpperCase(),
+                arrivalStation: toWorkerStation3(dest || stationIcao),
+                gate: String(first.gate_destination ?? "").toUpperCase(),
+                eta: formatEtaInStationTz(etaIso, stationIcao, toWorkerStation3),
+                etaIso,
+                status: String(first.status ?? "SCHEDULED").toUpperCase(),
+                fleet: mapApiModelToFleet(String(first.aircraft_type ?? "")),
+                registration: tail,
+                touchesStation: true,
+                arrivesAtStation: true
+              };
+            }
           }
         }
       }
-    }
 
-    if (boardFlights) {
-      const hits = boardFlights
-        .map((f) => normalizeAdbLeg(f, stationIcao))
-        .filter((f) => f.registration === tail);
-      matched = selectBestLeg(hits);
-    }
+      return { matched, capExceeded };
+    })();
 
-    if (!matched && !capExceeded) {
-      if (fetchedBoardUpstream && minIntervalMs > 0) {
-        await sleepMs(minIntervalMs);
-      }
-      const quotaTail = await adminStub
-        .fetch("https://internal/api-usage/consume", {
-          method: "POST",
-          body: JSON.stringify({ units: 2, kind: "tail" })
-        })
-        .then((r) => r.json() as Promise<{ allowed: boolean }>)
-        .catch(() => ({ allowed: false }));
+    inflightTailLookups.set(tailCoalesceKey, lookupPromise);
+  }
 
-      if (!quotaTail.allowed) {
-        capExceeded = true;
-      } else {
-        const regUrl = `${adbCfg.baseUrl}/flights/reg/${encodeURIComponent(tail)}?withAircraftImage=false&withLocation=false`;
-        const upTail = await fetchTimedJson(regUrl, adbCfg.headers);
-        if (upTail.ok && Array.isArray(upTail.data)) {
-          const legs = (upTail.data as Record<string, unknown>[]).map((f) =>
-            normalizeAdbLeg(f, stationIcao)
-          );
-          matched = selectBestLeg(legs);
-        }
-      }
-    }
-  } else if (env.FLIGHTAWARE_API_KEY) {
-    const faUrl = `https://aeroapi.flightaware.com/aeroapi/flights/${encodeURIComponent(tail)}?ident_type=registration`;
-    const faRes = await fetchTimedJson(faUrl, {
-      "x-apikey": env.FLIGHTAWARE_API_KEY.trim(),
-      Accept: "application/json",
-      "User-Agent": WORKER_USER_AGENT
-    });
-    if (faRes.ok && faRes.data && typeof faRes.data === "object") {
-      const flights = (faRes.data as { flights?: Record<string, unknown>[] }).flights ?? [];
-      const first = flights[0];
-      if (first) {
-        const dest = (first.destination as { code_icao?: string } | undefined)?.code_icao ?? "";
-        const etaIso = String(first.estimated_in ?? first.scheduled_in ?? "");
-        matched = {
-          flight: String(first.ident_iata ?? first.ident ?? "").toUpperCase(),
-          arrivalStation: toWorkerStation3(dest || stationIcao),
-          gate: String(first.gate_destination ?? "").toUpperCase(),
-          eta: formatEtaInStationTz(etaIso, stationIcao),
-          etaIso,
-          status: String(first.status ?? "SCHEDULED").toUpperCase(),
-          fleet: mapApiModelToFleet(String(first.aircraft_type ?? "")),
-          registration: tail,
-          touchesStation: true,
-          arrivesAtStation: true
-        };
-      }
+  let outcome: FlightLookupOutcome;
+  try {
+    outcome = await lookupPromise;
+  } finally {
+    if (inflightTailLookups.get(tailCoalesceKey) === lookupPromise) {
+      inflightTailLookups.delete(tailCoalesceKey);
     }
   }
 
   const responsePayload = {
     tail,
-    flight: matched?.flight ?? "",
-    arrivalStation: matched?.arrivalStation || toWorkerStation3(stationIcao),
-    gate: matched?.gate ?? "",
-    eta: matched?.eta ?? "",
+    flight: outcome.matched?.flight ?? "",
+    arrivalStation:
+      outcome.matched?.arrivalStation || toWorkerStation3(stationIcao),
+    gate: outcome.matched?.gate ?? "",
+    eta: outcome.matched?.eta ?? "",
     status:
-      matched?.status ||
-      (capExceeded ? "MONTHLY QUOTA REACHED" : "PARKED / MANUAL"),
-    fleet: matched?.fleet ?? "",
+      outcome.matched?.status ||
+      (outcome.capExceeded ? "MONTHLY QUOTA REACHED" : "PARKED / MANUAL"),
+    fleet: outcome.matched?.fleet ?? "",
     cached: false
   };
 
-  if (edgeCache) {
+  // NEVER cache upstream 429/5xx/504 errors, MONTHLY QUOTA REACHED, or PARKED / MANUAL fallbacks
+  if (edgeCache && outcome.matched !== null) {
+    recordForceCooldown(forceKey, nowMs);
     const ttl = Math.max(60, settings.tailCacheMinutes * 60);
     ctx.waitUntil(
-      edgeCache.put(
-        tailCacheReq,
-        new Response(JSON.stringify(responsePayload), {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": `public, max-age=${ttl}`
-          }
-        })
-      )
+      edgeCache
+        .put(
+          tailCacheReq,
+          new Response(JSON.stringify(responsePayload), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": `public, max-age=${ttl}`
+            }
+          })
+        )
+        .catch(() => {})
     );
   }
 

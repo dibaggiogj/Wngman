@@ -16,6 +16,7 @@ import {
 } from "./crew-groups";
 import { handleVoiceProxySubroutes } from "./routes-voice";
 import {
+  buildEnvCacheUrl,
   buildLiveBoardEdgeCacheUrl,
   buildScopedDoRoomId,
   errorJson,
@@ -161,7 +162,12 @@ export async function handleCrewUnlockRoute(
   }
 
   if (cleanDeviceId) {
-    shouldThrottleDeviceCheckin(result.groupId, cleanDeviceId);
+    await shouldThrottleDeviceCheckin(
+      result.groupId,
+      cleanDeviceId,
+      Date.now(),
+      env.APP_ENV
+    );
   }
 
   const crewToken = await signWngmanToken(
@@ -193,7 +199,8 @@ export async function handleCrewUnlockRoute(
 export async function handleCrewCheckinRoute(
   request: Request,
   url: URL,
-  env: WorkerEnv
+  env: WorkerEnv,
+  ctx?: ExecutionContext
 ): Promise<Response> {
   const policyMap = await getCachedGroupPolicyMap(env);
   const auth = await verifyCrewRequest(request, url, env, policyMap);
@@ -213,16 +220,31 @@ export async function handleCrewCheckinRoute(
     return errorJson("CHECKIN RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
-  if (shouldThrottleDeviceCheckin(auth.groupId, deviceId)) {
+  if (
+    await shouldThrottleDeviceCheckin(
+      auth.groupId,
+      deviceId,
+      Date.now(),
+      env.APP_ENV,
+      ctx
+    )
+  ) {
     return jsonResponse({ ok: true, throttled: true }, 200, request, env.APP_ENV);
   }
 
   const adminStub = getAdminDoStub(env);
-  await adminStub.fetch("https://internal/groups/checkin", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ groupId: auth.groupId, deviceId })
-  });
+  const checkinWrite = adminStub
+    .fetch("https://internal/groups/checkin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ groupId: auth.groupId, deviceId })
+    })
+    .catch(() => {});
+  if (ctx) {
+    ctx.waitUntil(checkinWrite);
+  } else {
+    await checkinWrite;
+  }
   return jsonResponse({ ok: true, throttled: false }, 200, request, env.APP_ENV);
 }
 
@@ -272,21 +294,49 @@ export async function handleCommsAndVoiceRoutes(
 
     const edgeCache = getEdgeCache();
     const cacheKey = new Request(
-      `https://cache.wngman.internal/hub-status/v3/${encodeURIComponent(auth.groupId)}/${station}?r=${encodeURIComponent(rawRooms.join(","))}`
+      buildEnvCacheUrl(
+        env.APP_ENV,
+        `hub-status/v4/${encodeURIComponent(auth.groupId)}/${station}`
+      )
     );
+
+    const filterStationHubPayload = (
+      hubData: Record<string, unknown>
+    ): Record<string, unknown> => {
+      const allMap = (hubData.allRooms ?? hubData.statuses ?? {}) as Record<
+        string,
+        unknown
+      >;
+      const statuses: Record<string, unknown> = {};
+      for (const roomId of rawRooms) {
+        if (allMap[roomId] !== undefined) {
+          statuses[roomId] = allMap[roomId];
+        }
+      }
+      return {
+        statuses,
+        stationLobbies: Array.isArray(hubData.stationLobbies)
+          ? hubData.stationLobbies
+          : [],
+        ...graceMeta
+      };
+    };
 
     if (edgeCache) {
       const hit = await edgeCache.match(cacheKey);
       if (hit) {
         const cachedHub = (await hit.json()) as Record<string, unknown>;
-        return jsonResponse({ ...cachedHub, ...graceMeta }, 200, request, env.APP_ENV);
+        return jsonResponse(
+          filterStationHubPayload(cachedHub),
+          200,
+          request,
+          env.APP_ENV
+        );
       }
     }
 
     const hub = getStationHubStub(env, auth.groupId, station);
-    const hubRes = await hub.fetch(
-      `https://internal/status?rooms=${encodeURIComponent(rawRooms.join(","))}`
-    );
+    const hubRes = await hub.fetch("https://internal/status");
     const data = (await hubRes.json()) as Record<string, unknown>;
 
     if (edgeCache && hubRes.ok) {
@@ -303,7 +353,7 @@ export async function handleCommsAndVoiceRoutes(
       );
     }
     return jsonResponse(
-      hubRes.ok ? { ...data, ...graceMeta } : data,
+      hubRes.ok ? filterStationHubPayload(data) : data,
       hubRes.status,
       request,
       env.APP_ENV
@@ -330,6 +380,21 @@ export async function handleCommsAndVoiceRoutes(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ station, lobbyName: String(body.lobbyName ?? "") })
     });
+    const edgeCache = getEdgeCache();
+    if (edgeCache && hubRes.ok) {
+      ctx.waitUntil(
+        edgeCache
+          .delete(
+            new Request(
+              buildEnvCacheUrl(
+                env.APP_ENV,
+                `hub-status/v4/${encodeURIComponent(auth.groupId)}/${station}`
+              )
+            )
+          )
+          .catch(() => {})
+      );
+    }
     return jsonResponse(await hubRes.json(), hubRes.status, request, env.APP_ENV);
   }
 
@@ -399,7 +464,7 @@ export async function handleCommsAndVoiceRoutes(
 
     const edgeCache = getEdgeCache();
     const cacheKey = new Request(
-      buildLiveBoardEdgeCacheUrl(auth.groupId, station)
+      buildLiveBoardEdgeCacheUrl(auth.groupId, station, env.APP_ENV)
     );
 
     if (edgeCache) {
@@ -503,7 +568,11 @@ export async function handleCommsAndVoiceRoutes(
     if (edgeCache && doRes.ok) {
       ctx.waitUntil(
         edgeCache
-          .delete(new Request(buildLiveBoardEdgeCacheUrl(auth.groupId, station)))
+          .delete(
+            new Request(
+              buildLiveBoardEdgeCacheUrl(auth.groupId, station, env.APP_ENV)
+            )
+          )
           .catch(() => {})
       );
     }

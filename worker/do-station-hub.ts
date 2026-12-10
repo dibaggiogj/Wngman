@@ -181,6 +181,29 @@ export class StationHubDO implements DurableObject {
     `);
   }
 
+  private async ensureHubAlarmScheduled(nowMs: number): Promise<void> {
+    const target = nowMs + LIVE_BOARD_INACTIVITY_MS;
+    const existing = await this.ctx.storage.getAlarm();
+    if (existing !== null && existing > nowMs && existing <= target) {
+      return;
+    }
+    await this.ctx.storage.setAlarm(target);
+  }
+
+  private isExpiredIdleRoomRow(row: RoomSummaryRow, nowMs: number): boolean {
+    if (Number(row.crew_count) > 0 || Number(row.voice_count) > 0) {
+      return false;
+    }
+    const updatedAt = Number(row.updated_at) || 0;
+    if (row.room_id.startsWith("ac:")) {
+      return updatedAt < nowMs - STALE_AC_RETENTION_MS;
+    }
+    if (row.room_id.startsWith("lobby:")) {
+      return updatedAt < nowMs - LOBBY_IDLE_PRUNE_MS;
+    }
+    return false;
+  }
+
   private pruneExpiredAircraftBoard(nowMs = Date.now()): void {
     const boardCutoff = nowMs - LIVE_BOARD_INACTIVITY_MS;
     this.ctx.storage.sql.exec(
@@ -280,7 +303,7 @@ export class StationHubDO implements DurableObject {
         MAX_STATION_BOARD_AIRCRAFT
       );
 
-      await this.ctx.storage.setAlarm(now + LIVE_BOARD_INACTIVITY_MS);
+      await this.ensureHubAlarmScheduled(now);
       return jsonResponse({ ok: true });
     }
 
@@ -318,12 +341,13 @@ export class StationHubDO implements DurableObject {
     }
 
     if (path === "/live-board" && request.method === "GET") {
-      this.pruneExpiredAircraftBoard(now);
+      const boardCutoff = now - LIVE_BOARD_INACTIVITY_MS;
       const rows = this.ctx.storage.sql
         .exec<AircraftBoardRow>(
           "SELECT * FROM aircraft_board ORDER BY last_action_at DESC LIMIT 120"
         )
-        .toArray();
+        .toArray()
+        .filter((row) => (Number(row.last_action_at) || 0) >= boardCutoff);
       const aircraft = rows.map((row) => formatAircraftBoardRow(row));
       return jsonResponse({ aircraft, serverNow: now });
     }
@@ -415,7 +439,7 @@ export class StationHubDO implements DurableObject {
         now
       );
 
-      await this.ctx.storage.setAlarm(now + LIVE_BOARD_INACTIVITY_MS);
+      await this.ensureHubAlarmScheduled(now);
       return jsonResponse({ ok: true });
     }
 
@@ -477,7 +501,6 @@ export class StationHubDO implements DurableObject {
     }
 
     if (path === "/status" && request.method === "GET") {
-      this.pruneExpiredRooms(now);
       const roomsCsv = url.searchParams.get("rooms") ?? "";
       const requestedSet = new Set(
         roomsCsv
@@ -495,10 +518,13 @@ export class StationHubDO implements DurableObject {
 
       const chatCutoff = now - CHAT_RETENTION_MS;
       const statuses: Record<string, FormattedRoomSummary> = {};
+      const allRooms: Record<string, FormattedRoomSummary> = {};
       const stationLobbies: FormattedRoomSummary[] = [];
 
       for (const row of allRows) {
+        if (this.isExpiredIdleRoomRow(row, now)) continue;
         const formatted = formatSummaryRow(row, chatCutoff);
+        allRooms[row.room_id] = formatted;
         if (requestedSet.has(row.room_id)) {
           statuses[row.room_id] = formatted;
         }
@@ -507,13 +533,24 @@ export class StationHubDO implements DurableObject {
         }
       }
 
-      return jsonResponse({ statuses, stationLobbies });
+      return jsonResponse({ statuses, allRooms, stationLobbies });
     }
 
     return errorJson("NOT_FOUND", "NOT_FOUND", 404);
   }
 
   public async alarm(): Promise<void> {
-    this.pruneExpiredRooms(Date.now());
+    const now = Date.now();
+    this.pruneExpiredRooms(now);
+    const hasRemaining =
+      this.ctx.storage.sql
+        .exec<RoomSummaryRow>("SELECT * FROM room_summary LIMIT 1")
+        .toArray().length > 0 ||
+      this.ctx.storage.sql
+        .exec<AircraftBoardRow>("SELECT * FROM aircraft_board LIMIT 1")
+        .toArray().length > 0;
+    if (hasRemaining) {
+      await this.ensureHubAlarmScheduled(now);
+    }
   }
 }

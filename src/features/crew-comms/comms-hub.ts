@@ -102,7 +102,10 @@ interface CrewUnlockApiResponse {
 }
 
 const CHECKIN_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const CHECKIN_STARTUP_JITTER_MAX_MS = 5_000;
 let checkinInFlight = false;
+let checkinJitterTimer: ReturnType<typeof setTimeout> | null = null;
+let initialCheckinJitterUsed = false;
 
 const statusMap = new Map<string, RoomSummaryStatus>();
 let stationDirectoryLobbies: RoomSummaryStatus[] = [];
@@ -218,7 +221,7 @@ export function recordHubChatSummary(
   broadcastHubRailBadges(viewedRoomId, activeRoomId);
 }
 
-function maybeSendDailyDeviceCheckin(): void {
+function dispatchDeviceCheckinNow(): void {
   if (checkinInFlight) return;
   const prof = getProfile();
   if (!prof.crewToken || !prof.deviceId) return;
@@ -240,6 +243,25 @@ function maybeSendDailyDeviceCheckin(): void {
     .finally(() => {
       checkinInFlight = false;
     });
+}
+
+function maybeSendDailyDeviceCheckin(): void {
+  if (checkinInFlight || checkinJitterTimer !== null) return;
+  const prof = getProfile();
+  if (!prof.crewToken || !prof.deviceId) return;
+  if (Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
+
+  // Apply 0–5s random startup jitter on initial boot check-in to prevent shift-change herds
+  if (!initialCheckinJitterUsed) {
+    initialCheckinJitterUsed = true;
+    const jitterMs = Math.floor(Math.random() * CHECKIN_STARTUP_JITTER_MAX_MS);
+    checkinJitterTimer = setTimeout(() => {
+      checkinJitterTimer = null;
+      dispatchDeviceCheckinNow();
+    }, jitterMs);
+    return;
+  }
+  dispatchDeviceCheckinNow();
 }
 
 export async function pollHubRoomStatuses(

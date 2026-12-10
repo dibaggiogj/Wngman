@@ -4,7 +4,9 @@ import { base64UrlDecode } from "./auth";
 import {
   DEVICE_CHECKIN_THROTTLE_MS,
   GROUP_POLICY_CACHE_TTL_MS,
+  buildEnvCacheUrl,
   getAdminDoStub,
+  normalizeAppEnv,
   type CompactPolicyMapDto,
   type SendTemplateRecord,
   type WorkerEnv
@@ -17,7 +19,6 @@ const BACKUP_WORDS = [
   "XRAY", "YANKEE", "ZULU", "RAMP", "WING", "APRON", "GATE", "NOSE"
 ] as const;
 
-const POLICY_CACHE_URL = "https://cache.wngman.internal/crew-policy-map/v1";
 const MAX_QR_INFLATED_BYTES = 8_192;
 
 export const DEFAULT_SEND_TEMPLATE: SendTemplateRecord = {
@@ -81,10 +82,14 @@ export const AdminApiSettingsUpdateSchema = z.object({
   tailCacheMinutes: z.number().min(1).max(60).optional()
 });
 
-let isolatePolicyCache: {
-  readonly data: CompactPolicyMapDto;
-  readonly expiresAt: number;
-} | null = null;
+const isolatePolicyCacheByEnv = new Map<
+  string,
+  {
+    readonly data: CompactPolicyMapDto;
+    readonly expiresAt: number;
+  }
+>();
+const inflightPolicyFetchByEnv = new Map<string, Promise<CompactPolicyMapDto>>();
 
 const deviceCheckinThrottleMap = new Map<string, number>();
 
@@ -160,71 +165,124 @@ export async function getCachedGroupPolicyMap(
   env: WorkerEnv,
   nowMs = Date.now()
 ): Promise<CompactPolicyMapDto> {
-  if (isolatePolicyCache && nowMs < isolatePolicyCache.expiresAt) {
-    return isolatePolicyCache.data;
+  const envKey = normalizeAppEnv(env.APP_ENV);
+  const memHit = isolatePolicyCacheByEnv.get(envKey);
+  if (memHit && nowMs < memHit.expiresAt) {
+    return memHit.data;
   }
 
-  const edgeCache = getEdgeCache();
-  const cacheReq = new Request(POLICY_CACHE_URL);
-  if (edgeCache) {
-    const hit = await edgeCache.match(cacheReq);
-    if (hit) {
-      const parsed = (await hit.json()) as CompactPolicyMapDto;
-      if (parsed && parsed.groups) {
-        isolatePolicyCache = {
-          data: parsed,
-          expiresAt: nowMs + GROUP_POLICY_CACHE_TTL_MS
-        };
-        return parsed;
+  const inflight = inflightPolicyFetchByEnv.get(envKey);
+  if (inflight) {
+    return inflight;
+  }
+
+  const fetchPromise = (async (): Promise<CompactPolicyMapDto> => {
+    const edgeCache = getEdgeCache();
+    const cacheReq = new Request(
+      buildEnvCacheUrl(env.APP_ENV, "crew-policy-map/v2")
+    );
+    if (edgeCache) {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        const parsed = (await hit.json().catch(() => null)) as
+          | (CompactPolicyMapDto & { readonly cachedAt?: number })
+          | null;
+        if (parsed && parsed.groups && Object.keys(parsed.groups).length > 0) {
+          const cachedAt =
+            typeof parsed.cachedAt === "number" && parsed.cachedAt > 0
+              ? parsed.cachedAt
+              : nowMs;
+          const remainingMs = Math.max(
+            1_000,
+            Math.min(
+              GROUP_POLICY_CACHE_TTL_MS,
+              cachedAt + GROUP_POLICY_CACHE_TTL_MS - nowMs
+            )
+          );
+          const cleanMap: CompactPolicyMapDto = {
+            defaultGroupId: parsed.defaultGroupId,
+            groups: parsed.groups
+          };
+          isolatePolicyCacheByEnv.set(envKey, {
+            data: cleanMap,
+            expiresAt: nowMs + remainingMs
+          });
+          return cleanMap;
+        }
       }
     }
-  }
 
-  const stub = getAdminDoStub(env);
-  const res = await stub.fetch("https://internal/groups/policy-map");
-  if (!res.ok) {
-    return { defaultGroupId: "DEFAULT", groups: {} };
-  }
-  const data = (await res.json()) as Partial<CompactPolicyMapDto>;
-  const normalized: CompactPolicyMapDto = {
-    defaultGroupId: data.defaultGroupId ?? "DEFAULT",
-    groups: data.groups ?? {}
-  };
+    const stub = getAdminDoStub(env);
+    const res = await stub.fetch("https://internal/groups/policy-map");
+    if (!res.ok) {
+      return { defaultGroupId: "DEFAULT", groups: {} };
+    }
+    const data = (await res.json()) as Partial<CompactPolicyMapDto>;
+    const normalized: CompactPolicyMapDto = {
+      defaultGroupId: data.defaultGroupId ?? "DEFAULT",
+      groups: data.groups ?? {}
+    };
 
-  isolatePolicyCache = {
-    data: normalized,
-    expiresAt: nowMs + GROUP_POLICY_CACHE_TTL_MS
-  };
+    isolatePolicyCacheByEnv.set(envKey, {
+      data: normalized,
+      expiresAt: nowMs + GROUP_POLICY_CACHE_TTL_MS
+    });
 
-  if (edgeCache) {
-    await edgeCache
-      .put(
-        cacheReq,
-        new Response(JSON.stringify(normalized), {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": `public, max-age=${Math.floor(GROUP_POLICY_CACHE_TTL_MS / 1000)}`
-          }
-        })
-      )
-      .catch(() => {});
+    if (edgeCache && Object.keys(normalized.groups).length > 0) {
+      await edgeCache
+        .put(
+          cacheReq,
+          new Response(JSON.stringify({ ...normalized, cachedAt: nowMs }), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": `public, max-age=${Math.floor(
+                GROUP_POLICY_CACHE_TTL_MS / 1000
+              )}`
+            }
+          })
+        )
+        .catch(() => {});
+    }
+    return normalized;
+  })();
+
+  inflightPolicyFetchByEnv.set(envKey, fetchPromise);
+  try {
+    return await fetchPromise;
+  } finally {
+    if (inflightPolicyFetchByEnv.get(envKey) === fetchPromise) {
+      inflightPolicyFetchByEnv.delete(envKey);
+    }
   }
-  return normalized;
 }
 
-export async function invalidateGroupPolicyCache(): Promise<void> {
-  isolatePolicyCache = null;
+export async function invalidateGroupPolicyCache(appEnv?: string): Promise<void> {
+  if (appEnv !== undefined) {
+    isolatePolicyCacheByEnv.delete(normalizeAppEnv(appEnv));
+  } else {
+    isolatePolicyCacheByEnv.clear();
+  }
   const edgeCache = getEdgeCache();
   if (edgeCache) {
-    await edgeCache.delete(new Request(POLICY_CACHE_URL)).catch(() => {});
+    const envs = appEnv !== undefined ? [appEnv] : ["production", "staging", "dev"];
+    await Promise.all(
+      envs.map((e) =>
+        edgeCache
+          .delete(new Request(buildEnvCacheUrl(e, "crew-policy-map/v2")))
+          .catch(() => {})
+      )
+    );
   }
 }
 
-export function shouldThrottleDeviceCheckin(
+export async function shouldThrottleDeviceCheckin(
   groupId: string,
   deviceId: string,
-  nowMs = Date.now()
-): boolean {
+  nowMs = Date.now(),
+  appEnv?: string,
+  ctx?: ExecutionContext
+): Promise<boolean> {
+  const envKey = normalizeAppEnv(appEnv);
   if (deviceCheckinThrottleMap.size > 5_000) {
     for (const [k, ts] of deviceCheckinThrottleMap.entries()) {
       if (nowMs - ts >= DEVICE_CHECKIN_THROTTLE_MS) {
@@ -232,16 +290,50 @@ export function shouldThrottleDeviceCheckin(
       }
     }
   }
-  const key = `${groupId}:${deviceId}`;
+  const key = `${envKey}:${groupId}:${deviceId}`;
   const prev = deviceCheckinThrottleMap.get(key);
   if (prev !== undefined && nowMs - prev < DEVICE_CHECKIN_THROTTLE_MS) {
     return true;
   }
+
+  const edgeCache = getEdgeCache();
+  const cacheReq = new Request(
+    buildEnvCacheUrl(
+      appEnv,
+      `device-checkin/v1/${encodeURIComponent(groupId)}/${encodeURIComponent(deviceId)}`
+    )
+  );
+  if (edgeCache) {
+    const hit = await edgeCache.match(cacheReq);
+    if (hit) {
+      deviceCheckinThrottleMap.set(key, nowMs);
+      return true;
+    }
+  }
+
   deviceCheckinThrottleMap.set(key, nowMs);
+  if (edgeCache) {
+    const putPromise = edgeCache
+      .put(
+        cacheReq,
+        new Response(JSON.stringify({ ok: true, ts: nowMs }), {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": `public, max-age=${Math.floor(
+              DEVICE_CHECKIN_THROTTLE_MS / 1000
+            )}`
+          }
+        })
+      )
+      .catch(() => {});
+    if (ctx) ctx.waitUntil(putPromise);
+    else await putPromise;
+  }
   return false;
 }
 
 export function clearCrewGroupCachesForTests(): void {
-  isolatePolicyCache = null;
+  isolatePolicyCacheByEnv.clear();
+  inflightPolicyFetchByEnv.clear();
   deviceCheckinThrottleMap.clear();
 }
