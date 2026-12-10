@@ -12,7 +12,14 @@ export const BUILT_IN_TOOL_IDS = [
   "hardware",
   "sheet-metal",
   "density-alt",
-  "custom-calc"
+  "custom-calc",
+  "calc",
+  "interpolator",
+  "spread-avg",
+  "tap-clear",
+  "timer-stopwatch",
+  "magnifier",
+  "ruler"
 ] as const;
 
 export type ToolId = (typeof BUILT_IN_TOOL_IDS)[number];

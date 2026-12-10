@@ -42,9 +42,9 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     await initToolLayoutStore();
   });
 
-  it("registers the 10 approved offline tools (9 direct 4-part calculators + nested CUSTOM CALC) and mounts each modal cleanly", async () => {
+  it("registers the 17 approved offline tools and mounts each modal cleanly", async () => {
     expect(TOOL_REGISTRY.map((t) => t.id)).toEqual([...BUILT_IN_TOOL_IDS]);
-    expect(TOOL_REGISTRY).toHaveLength(10);
+    expect(TOOL_REGISTRY).toHaveLength(17);
 
     for (const entry of TOOL_REGISTRY) {
       await openToolModal(entry.id);
@@ -54,6 +54,20 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
         expect(modal!.querySelector("#btn-cc-new")).not.toBeNull();
         expect(modal!.querySelector("#btn-cc-scan-qr")).not.toBeNull();
         expect(modal!.querySelector("#cc-empty-state")).not.toBeNull();
+      } else if (entry.id === "calc") {
+        expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
+        expect(modal!.querySelector(".calc-keypad-4")).not.toBeNull();
+        expect(modal!.querySelector(".tool-formula-box")).not.toBeNull();
+      } else if (entry.id === "timer-stopwatch") {
+        expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
+        expect(modal!.querySelector("#tmr-clock-readout")).not.toBeNull();
+        expect(modal!.querySelector("#sw-clock-readout")).not.toBeNull();
+      } else if (entry.id === "magnifier") {
+        expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
+        expect(modal!.querySelector("#mag-viewport")).not.toBeNull();
+      } else if (entry.id === "ruler") {
+        expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
+        expect(modal!.querySelector("#ruler-canvas")).not.toBeNull();
       } else {
         expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
         expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();

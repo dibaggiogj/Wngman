@@ -5,12 +5,14 @@ import type { UiIconName } from "@shared/ui/icons";
 import {
   openCustomModal,
   showToast,
-  type ModalHandle
+  type ModalHandle,
+  type ModalSize
 } from "@shared/ui/toast-modal";
 
 export interface LazyToolModule {
   readonly hideDefaultHeader?: boolean;
-  readonly renderTool: (bodyEl: HTMLElement, handle: ModalHandle) => void;
+  readonly modalSize?: ModalSize;
+  readonly renderTool: (bodyEl: HTMLElement, handle: ModalHandle) => void | (() => void);
 }
 
 export interface ToolRegistryEntry {
@@ -96,6 +98,55 @@ export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = [
     purpose: "SAVED USER EQUATIONS & DUAL-MODE FORMULA SOLVER (FULL OFFLINE)",
     icon: "fx",
     load: () => import("./tools/custom-calc")
+  },
+  {
+    id: "calc",
+    label: "CALC",
+    purpose: "KEYPAD SCRATCHPAD CALCULATOR & IMPERIAL FRACTION / MM MATH",
+    icon: "calculator",
+    load: () => import("./tools/calc")
+  },
+  {
+    id: "interpolator",
+    label: "INTERPOLATOR",
+    purpose: "2-POINT LINEAR X \u2194 Y INTERPOLATOR & SPAN PERCENTAGE TABLE",
+    icon: "interpolator",
+    load: () => import("./tools/interpolator")
+  },
+  {
+    id: "spread-avg",
+    label: "SPREAD / AVG",
+    purpose: "2\u201312 READING AVERAGE, MIN, MAX, SPREAD & SIGNED \u0394 FROM AVG",
+    icon: "spreadAvg",
+    load: () => import("./tools/spread-avg")
+  },
+  {
+    id: "tap-clear",
+    label: "TAP & CLEAR",
+    purpose: "UNC / UNF (#4\u20131\") & METRIC (M3\u2013M16) TAP & CLEARANCE DRILL GUIDE",
+    icon: "tapThread",
+    load: () => import("./tools/tap-clear")
+  },
+  {
+    id: "timer-stopwatch",
+    label: "TIMER / STOPWATCH",
+    purpose: "PERSONAL BENCH COUNTDOWN TIMER & UTC DRIFT-FREE SPLIT STOPWATCH",
+    icon: "stopwatch",
+    load: () => import("./tools/timer-stopwatch")
+  },
+  {
+    id: "magnifier",
+    label: "MAGNIFIER",
+    purpose: "1\u00d7\u20138\u00d7 REAR-CAMERA DATA-PLATE LOUPE WITH FLASHLIGHT & FREEZE",
+    icon: "magnifier",
+    load: () => import("./tools/magnifier")
+  },
+  {
+    id: "ruler",
+    label: "RULER",
+    purpose: "ID-CARD-CALIBRATED ON-SCREEN INCH (1/16\" / 1/32\") & MM RULER",
+    icon: "ruler",
+    load: () => import("./tools/ruler")
   }
 ];
 
@@ -118,15 +169,19 @@ export async function openToolModal(toolId: ToolId): Promise<void> {
       `TOOL_${entry.id.toUpperCase()}`,
       entry.load
     );
+    let teardownFn: (() => void) | void;
     openCustomModal({
       id: `modal_tool_${entry.id}`,
       title: entry.label,
       ariaLabel: entry.label,
       hideHeader: Boolean(mod.hideDefaultHeader),
-      size: "md",
+      size: mod.modalSize ?? "md",
       closeOnBackdrop: true,
+      onClose: () => {
+        teardownFn?.();
+      },
       render: (bodyEl, handle) => {
-        mod.renderTool(bodyEl, handle);
+        teardownFn = mod.renderTool(bodyEl, handle);
       }
     });
   } catch {

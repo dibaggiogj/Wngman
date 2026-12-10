@@ -344,10 +344,10 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
       "electrical"
     ]);
 
-    // Exit CONFIG -> verify Browse mode shows 9 active tools + collapsed HIDDEN TOOLS (1) ▾ drawer
+    // Exit CONFIG -> verify Browse mode shows 16 active tools + collapsed HIDDEN TOOLS (1) ▾ drawer
     await page.click("#btn-toolbox-config-toggle");
     await expect(page.locator("#btn-toolbox-config-toggle")).toHaveText("CONFIG");
-    await expect(page.locator(".toolbox-tool-card")).toHaveCount(9);
+    await expect(page.locator(".toolbox-tool-card")).toHaveCount(16);
     await expect(page.locator("#btn-toolbox-hidden-toggle")).toContainText(
       "HIDDEN TOOLS (1)"
     );
