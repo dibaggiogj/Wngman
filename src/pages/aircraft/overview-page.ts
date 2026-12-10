@@ -20,10 +20,10 @@ import {
   toggleAircraftArea,
   toggleAircraftEtops,
   toggleAircraftNote,
-  undoLastAircraftTask,
   updateAircraftFields,
   updateAircraftPhotoBlob
 } from "@entities/aircraft/store";
+import { formatUtcHhMmZ } from "@entities/live-board/model";
 import {
   getHomeStation3,
   getHomeStationIcao,
@@ -37,7 +37,11 @@ import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
-import { setButtonIcon } from "@shared/ui/icons";
+import {
+  createStatusSilhouette,
+  createUiIcon,
+  setButtonIcon
+} from "@shared/ui/icons";
 import {
   openConfirmModal,
   showToast
@@ -154,7 +158,6 @@ export function mountOverviewPage(container: HTMLElement): void {
   fleetBtn.type = "button";
   fleetBtn.className = "ac-identity-fleet is-unset";
   fleetBtn.id = "btn-ac-identity-fleet";
-  fleetBtn.textContent = "SET FLEET ▾";
   fleetBtn.setAttribute("aria-label", "SET AIRCRAFT FLEET");
 
   primaryGroup.append(tailEl, fleetBtn);
@@ -230,7 +233,11 @@ export function mountOverviewPage(container: HTMLElement): void {
     " — "
   );
 
-  infoCard.append(idBox, infoGrid, flightCrewHintEl);
+  const flightFreshnessEl = document.createElement("div");
+  flightFreshnessEl.className = "ac-flight-freshness hidden";
+  flightFreshnessEl.id = "ac-flight-freshness";
+
+  infoCard.append(idBox, infoGrid, flightCrewHintEl, flightFreshnessEl);
 
   // 2. 737 Section Divider
   const dividerEl = document.createElement("div");
@@ -242,7 +249,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   dividerImg.className = "ac-plane-divider-img";
   dividerEl.appendChild(dividerImg);
 
-  // 3. 5-Button Action Grid
+  // 3. Symmetric 2x2 Action Grid Above Full-Width CREW COMMS
   const actionGrid = document.createElement("div");
   actionGrid.className = "ac-action-grid";
 
@@ -261,27 +268,17 @@ export function mountOverviewPage(container: HTMLElement): void {
   lotoBtn.className = "ac-action-btn";
   lotoBtn.textContent = "LOTO: CLEAR";
 
-  const tasksUndoCell = document.createElement("div");
-  tasksUndoCell.className = "ac-tasks-undo-cell";
-
   const tasksBtn = document.createElement("button");
   tasksBtn.type = "button";
   tasksBtn.className = "ac-action-btn ac-tasks-btn";
   tasksBtn.textContent = "TASKS";
-
-  const undoBtn = document.createElement("button");
-  undoBtn.type = "button";
-  undoBtn.className = "ac-action-btn btn-undo-ac";
-  undoBtn.textContent = "↩ UNDO";
-
-  tasksUndoCell.append(tasksBtn, undoBtn);
 
   const commsBtn = document.createElement("button");
   commsBtn.type = "button";
   commsBtn.className = "ac-action-btn btn-comms-ac sync-offline";
   commsBtn.textContent = "CREW COMMS";
 
-  actionGrid.append(cowlsBtn, quickRefBtn, lotoBtn, tasksUndoCell, commsBtn);
+  actionGrid.append(cowlsBtn, quickRefBtn, lotoBtn, tasksBtn, commsBtn);
 
   // 3b. Unlabeled Fixed (Non-Scrolling) TOOL BAR & TOOL BAG Card (between CREW COMMS and NOTEPAD / PHOTOS)
   const overviewToolbar = createAircraftOverviewToolbar();
@@ -391,7 +388,15 @@ export function mountOverviewPage(container: HTMLElement): void {
     etopsBtn.classList.toggle("is-etops", ac.etops);
 
     const hasMatchedFleet = Boolean(ac.fleet && ac.fleet.trim().length > 0);
-    fleetBtn.textContent = hasMatchedFleet ? ac.fleet : "SET FLEET ▾";
+    fleetBtn.innerHTML = "";
+    if (hasMatchedFleet) {
+      fleetBtn.textContent = ac.fleet;
+    } else {
+      fleetBtn.append(
+        document.createTextNode("SET FLEET"),
+        createUiIcon("chevronDown", { className: "ui-disclosure-chevron" })
+      );
+    }
     fleetBtn.classList.toggle("is-matched", hasMatchedFleet);
     fleetBtn.classList.toggle("is-unset", !hasMatchedFleet);
     fleetBtn.setAttribute(
@@ -413,7 +418,18 @@ export function mountOverviewPage(container: HTMLElement): void {
     );
 
     const resolvedBoardStatus = normalizeAircraftBoardStatus(ac.boardStatus);
-    statusBtnLabel.textContent = resolvedBoardStatus;
+    statusBtnLabel.innerHTML = "";
+    if (resolvedBoardStatus === "OTS") {
+      statusBtnLabel.appendChild(createStatusSilhouette("warning"));
+    } else if (resolvedBoardStatus === "HELP") {
+      statusBtnLabel.appendChild(createStatusSilhouette("caution"));
+    } else {
+      const greenDot = document.createElement("span");
+      greenDot.className = "ac-status-green-dot";
+      greenDot.setAttribute("aria-hidden", "true");
+      statusBtnLabel.appendChild(greenDot);
+    }
+    statusBtnLabel.appendChild(document.createTextNode(resolvedBoardStatus));
     boardStatusBtn.classList.toggle("is-green", resolvedBoardStatus === "GREEN");
     boardStatusBtn.classList.toggle("is-help", resolvedBoardStatus === "HELP");
     boardStatusBtn.classList.toggle("is-ots", resolvedBoardStatus === "OTS");
@@ -429,6 +445,17 @@ export function mountOverviewPage(container: HTMLElement): void {
     const crewUnlocked = isCrewUnlocked();
     flightCrewHintEl.classList.toggle("hidden", crewUnlocked);
 
+    if (ac.flightFetchedAt && ac.flightFetchedAt > 0) {
+      const isFlightStale = Date.now() - ac.flightFetchedAt > 60 * 60_000;
+      flightFreshnessEl.textContent = `FLIGHT UPDATED ${formatUtcHhMmZ(ac.flightFetchedAt)}`;
+      flightFreshnessEl.classList.toggle("is-stale", isFlightStale);
+      flightFreshnessEl.classList.remove("hidden");
+    } else {
+      flightFreshnessEl.textContent = "";
+      flightFreshnessEl.classList.remove("is-stale");
+      flightFreshnessEl.classList.add("hidden");
+    }
+
     syncInputValueSafely(flightField.input, ac.flight);
     staField.input.value = ac.arrivalStation || getHomeStation3() || "---";
     syncInputValueSafely(gateField.input, ac.gate);
@@ -443,6 +470,9 @@ export function mountOverviewPage(container: HTMLElement): void {
 
     const cowlVis = getCowlsButtonVisual(ac);
     setOverviewButtonLabel(cowlsBtn, cowlVis.label);
+    if (cowlVis.state === "open") {
+      cowlsBtn.prepend(createStatusSilhouette("warning"));
+    }
     cowlsBtn.className =
       cowlVis.state === "open"
         ? "ac-action-btn status-open"
@@ -452,14 +482,15 @@ export function mountOverviewPage(container: HTMLElement): void {
 
     const lotoVis = getLotoButtonVisual(ac);
     setOverviewButtonLabel(lotoBtn, lotoVis.label);
+    if (lotoVis.state === "open") {
+      lotoBtn.prepend(createStatusSilhouette("warning"));
+    }
     lotoBtn.className =
       lotoVis.state === "open"
         ? "ac-action-btn status-open"
         : lotoVis.state === "verified"
           ? "ac-action-btn status-verified"
           : "ac-action-btn";
-
-    undoBtn.disabled = ac.undoStack.length === 0;
 
     const commsVis = getAircraftCommsVisualState(ac);
     commsBtn.className = `ac-action-btn btn-comms-ac ${commsVis.tone}`;
@@ -499,7 +530,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     onShortRelease: () => {
       if (Date.now() - lastStatusHoldHintAt > 1800) {
         lastStatusHoldHintAt = Date.now();
-        showToast("HOLD TO CHANGE STATUS", "info");
+        showToast("PRESS & HOLD TO CHANGE STATUS", "info");
       }
     },
     onComplete: () => {
@@ -551,21 +582,18 @@ export function mountOverviewPage(container: HTMLElement): void {
     })();
   });
 
-  cowlsBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "cowls" }));
-  quickRefBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "quickref" }));
-  lotoBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "loto" }));
-  tasksBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "routines" }));
-
-  undoBtn.addEventListener("click", () => {
-    const ac = getActiveAircraft();
-    if (!ac) return;
-    void (async () => {
-      const title = await undoLastAircraftTask(ac.id);
-      if (title) {
-        showToast(`UNDID TASK: ${title}`, "info");
-      }
-    })();
+  cowlsBtn.addEventListener("click", () => {
+    void flushPendingGlobalUndo().finally(() => {
+      emitAppEvent("navigate", { page: "cowls" });
+    });
   });
+  quickRefBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "quickref" }));
+  lotoBtn.addEventListener("click", () => {
+    void flushPendingGlobalUndo().finally(() => {
+      emitAppEvent("navigate", { page: "loto" });
+    });
+  });
+  tasksBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "routines" }));
 
   commsBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();

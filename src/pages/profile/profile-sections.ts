@@ -12,6 +12,7 @@ import {
   GA_OEM_GROUPS,
   type OemFleetGroup
 } from "@shared/config/fleets";
+import { setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export function createMyFleetsCard(): {
@@ -130,9 +131,9 @@ export function createMyFleetsCard(): {
       leftSpan,
       activeCount > 0 ? `${group.label} (${activeCount})` : group.label
     );
-    if (activeCount > 0) leftSpan.style.color = "var(--accent)";
+    if (activeCount > 0) leftSpan.style.color = "var(--accent-ink)";
     const rightSpan = document.createElement("span");
-    rightSpan.textContent = isOpen ? "▴" : "▾";
+    setDisclosureChevron(rightSpan, isOpen);
     headBtn.append(leftSpan, rightSpan);
 
     const body = document.createElement("div");
@@ -210,8 +211,8 @@ export function createMyFleetsCard(): {
     const activeCarriers = getProfile().carrierFilter;
     const activeCarrierSet = new Set(activeCarriers);
     setNonDanglingText(carrierHeadLeft, formatCarrierSummaryLabel(activeCarriers));
-    carrierHeadLeft.style.color = activeCarriers.length > 0 ? "var(--accent)" : "";
-    carrierHeadRight.textContent = carrierDropdownOpen ? "▴" : "▾";
+    carrierHeadLeft.style.color = activeCarriers.length > 0 ? "var(--accent-ink)" : "";
+    setDisclosureChevron(carrierHeadRight, carrierDropdownOpen);
     carrierBody.className = carrierDropdownOpen
       ? "oem-acc-body carrier-filter-body"
       : "oem-acc-body carrier-filter-body hidden";

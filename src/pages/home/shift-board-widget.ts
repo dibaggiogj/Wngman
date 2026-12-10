@@ -16,6 +16,7 @@ import {
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import type { LiveBoardPanelHandle } from "@pages/home/live-board-widget";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -88,7 +89,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
   const chevronSpan = document.createElement("span");
   chevronSpan.className = "shift-board-chevron";
-  chevronSpan.textContent = "▾";
+  setDisclosureChevron(chevronSpan, false);
 
   toggleBtn.append(titleSpan, chevronSpan);
 
@@ -328,7 +329,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     bodyEl.classList.toggle("hidden", !isExpanded);
     toggleBtn.setAttribute("aria-expanded", String(isExpanded));
     titleSpan.textContent = count > 0 ? `SHIFT BOARD (${count})` : "SHIFT BOARD";
-    chevronSpan.textContent = isExpanded ? "▴" : "▾";
+    setDisclosureChevron(chevronSpan, isExpanded);
 
     const showClear = isExpanded && activeTab === "photo" && !isEmptyPhotos;
     clearBtn.classList.toggle("hidden", !showClear);

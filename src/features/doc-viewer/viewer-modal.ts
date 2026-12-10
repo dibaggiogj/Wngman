@@ -110,9 +110,7 @@ function openDocumentFullscreenOverlay(
     },
     render: (bodyEl, handle) => {
       const stage = document.createElement("div");
-      stage.className = "cam-stage";
-      stage.style.overflow = "auto";
-      stage.style.padding = "16px";
+      stage.className = "cam-stage doc-fs-stage";
       onCleanup = mountContent(stage);
 
       const controls = document.createElement("div");
@@ -364,8 +362,10 @@ export function openDocumentViewerModal(
             stage.style.flexDirection = "column";
             stage.style.justifyContent = "flex-start";
             stage.style.overflow = "hidden";
-            scrollWrap.style.maxHeight = "calc(100dvh - 84px)";
-            scrollWrap.style.height = "calc(100dvh - 84px)";
+            const fsH =
+              "calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
+            scrollWrap.style.maxHeight = fsH;
+            scrollWrap.style.height = fsH;
             scrollWrap.style.width = "100%";
             stage.appendChild(scrollWrap);
             scrollWrap.scrollTop = savedScrollTop;

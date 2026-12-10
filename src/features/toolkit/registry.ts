@@ -32,119 +32,119 @@ export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = [
   {
     id: "torque",
     label: "TORQUE",
-    purpose: "CROWFOOT & TORQUE-WRENCH EXTENSION SETTING (FAA AC 43.13-1B)",
+    purpose: "Crowfoot & torque-wrench extension setting (FAA AC 43.13-1B)",
     icon: "torqueWrench",
     load: () => import("./tools/torque")
   },
   {
     id: "units",
     label: "UNITS",
-    purpose: "TORQUE, PRESSURE, TEMP, LENGTH, WEIGHT & VOLUME CONVERTER",
+    purpose: "Torque, pressure, temp, length, weight & volume converter",
     icon: "unitSwap",
     load: () => import("./tools/units")
   },
   {
     id: "drill-frac",
     label: "DRILL / FRAC",
-    purpose: "FRACTION, DECIMAL INCH, MM, NUMBER (#1–#60) & LETTER (A–Z) CHART",
+    purpose: "Fraction, decimal inch, MM, number (#1–#60) & letter (A–Z) chart",
     icon: "drillBit",
     load: () => import("./tools/drill-frac")
   },
   {
     id: "mix-ratio",
     label: "MIX RATIO",
-    purpose: "SEALANT, PAINT & POTTING TWO-PART WEIGHT MIX CALCULATOR",
+    purpose: "Sealant, paint & potting two-part weight mix calculator",
     icon: "mixScale",
     load: () => import("./tools/mix-ratio")
   },
   {
     id: "leak-rate",
     label: "LEAK RATE",
-    purpose: "PNEUMATIC, HYDRAULIC & CABIN PRESSURE DROP (ΔPSI, PSI/MIN, PSI/HR)",
+    purpose: "Pneumatic, hydraulic & cabin pressure drop (ΔPSI, PSI/MIN, PSI/HR)",
     icon: "pressureGauge",
     load: () => import("./tools/leak-rate")
   },
   {
     id: "electrical",
     label: "ELECTRICAL",
-    purpose: "OHM'S LAW (28V / 115V), PARALLEL RESISTORS & 2-WAY DC WIRE DROP",
+    purpose: "Ohm's law (28V / 115V), parallel resistors & 2-way DC wire drop",
     icon: "boltZap",
     load: () => import("./tools/electrical")
   },
   {
     id: "hardware",
     label: "HARDWARE",
-    purpose: "AN3–AN16 STANDARD BOLT SHANK, HEX WRENCH, UNF PITCH & GRIP REF",
+    purpose: "AN3–AN16 standard bolt shank, hex wrench, UNF pitch & grip ref",
     icon: "hexBolt",
     load: () => import("./tools/hardware")
   },
   {
     id: "sheet-metal",
     label: "SHEET METAL",
-    purpose: "BEND ALLOWANCE, SETBACK, FLAT PATTERN & RIVET SHOP PROPORTIONS",
+    purpose: "Bend allowance, setback, flat pattern & rivet shop proportions",
     icon: "sheetBend",
     load: () => import("./tools/sheet-metal")
   },
   {
     id: "density-alt",
     label: "DENSITY ALT",
-    purpose: "PRESSURE ALTITUDE, ISA DEVIATION & DENSITY ALTITUDE CALCULATOR",
+    purpose: "Pressure altitude, ISA deviation & density altitude calculator",
     icon: "densityAlt",
     load: () => import("./tools/density-alt")
   },
   {
     id: "custom-calc",
     label: "CUSTOM CALC",
-    purpose: "SAVED USER EQUATIONS & DUAL-MODE FORMULA SOLVER (FULL OFFLINE)",
+    purpose: "Saved user equations & dual-mode formula solver (full offline)",
     icon: "fx",
     load: () => import("./tools/custom-calc")
   },
   {
     id: "calc",
     label: "CALC",
-    purpose: "KEYPAD SCRATCHPAD CALCULATOR & IMPERIAL FRACTION / MM MATH",
+    purpose: "Keypad scratchpad calculator & imperial fraction / MM math",
     icon: "calculator",
     load: () => import("./tools/calc")
   },
   {
     id: "interpolator",
     label: "INTERPOLATOR",
-    purpose: "2-POINT LINEAR X \u2194 Y INTERPOLATOR & SPAN PERCENTAGE TABLE",
+    purpose: "2-point linear X \u2194 Y interpolator & span percentage table",
     icon: "interpolator",
     load: () => import("./tools/interpolator")
   },
   {
     id: "spread-avg",
     label: "SPREAD / AVG",
-    purpose: "2\u201312 READING AVERAGE, MIN, MAX, SPREAD & SIGNED \u0394 FROM AVG",
+    purpose: "2\u201312 reading average, min, max, spread & signed \u0394 from avg",
     icon: "spreadAvg",
     load: () => import("./tools/spread-avg")
   },
   {
     id: "tap-clear",
     label: "TAP & CLEAR",
-    purpose: "UNC / UNF (#4\u20131\") & METRIC (M3\u2013M16) TAP & CLEARANCE DRILL GUIDE",
+    purpose: "UNC / UNF (#4\u20131\") & metric (M3\u2013M16) tap & clearance drill guide",
     icon: "tapThread",
     load: () => import("./tools/tap-clear")
   },
   {
     id: "timer-stopwatch",
     label: "TIMER / STOPWATCH",
-    purpose: "PERSONAL BENCH COUNTDOWN TIMER & UTC DRIFT-FREE SPLIT STOPWATCH",
+    purpose: "Personal bench countdown timer & UTC drift-free split stopwatch",
     icon: "stopwatch",
     load: () => import("./tools/timer-stopwatch")
   },
   {
     id: "magnifier",
     label: "MAGNIFIER",
-    purpose: "1\u00d7\u20138\u00d7 REAR-CAMERA DATA-PLATE LOUPE WITH FLASHLIGHT & FREEZE",
+    purpose: "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze",
     icon: "magnifier",
     load: () => import("./tools/magnifier")
   },
   {
     id: "ruler",
     label: "RULER",
-    purpose: "ID-CARD-CALIBRATED ON-SCREEN INCH (1/16\" / 1/32\") & MM RULER",
+    purpose: "ID-card-calibrated on-screen inch (1/16\" / 1/32\") & MM ruler",
     icon: "ruler",
     load: () => import("./tools/ruler")
   }

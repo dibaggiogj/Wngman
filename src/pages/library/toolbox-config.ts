@@ -12,7 +12,7 @@ import {
   getToolRegistryEntry,
   TOOL_REGISTRY
 } from "@features/toolkit/registry";
-import { createUiIcon } from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -121,35 +121,47 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
       arrows.className = "toolbox-order-arrows";
       arrows.dataset.singleRow = "true";
 
-      const leftBtn = document.createElement("button");
-      leftBtn.type = "button";
-      leftBtn.className = "btn-secondary btn-icon-sq";
-      leftBtn.textContent = "◀";
-      leftBtn.disabled = idx === 0;
-      leftBtn.title = `MOVE ${entry.label} HIGHER IN TOOL BAR`;
-      leftBtn.setAttribute(
-        "aria-label",
+      const upBtn = document.createElement("button");
+      upBtn.type = "button";
+      upBtn.className =
+        idx === 0
+          ? "btn-secondary btn-icon-sq is-boundary-hidden"
+          : "btn-secondary btn-icon-sq";
+      setButtonIcon(
+        upBtn,
+        "chevronUp",
         `MOVE ${entry.label} HIGHER IN TOOL BAR`
       );
-      leftBtn.addEventListener("click", () => {
+      if (idx === 0) {
+        upBtn.disabled = true;
+        upBtn.tabIndex = -1;
+        upBtn.setAttribute("aria-hidden", "true");
+      }
+      upBtn.addEventListener("click", () => {
         void moveToolInBarOrder(entry.id, -1);
       });
 
-      const rightBtn = document.createElement("button");
-      rightBtn.type = "button";
-      rightBtn.className = "btn-secondary btn-icon-sq";
-      rightBtn.textContent = "▶";
-      rightBtn.disabled = idx === layout.barIds.length - 1;
-      rightBtn.title = `MOVE ${entry.label} LOWER IN TOOL BAR`;
-      rightBtn.setAttribute(
-        "aria-label",
+      const isLast = idx === layout.barIds.length - 1;
+      const downBtn = document.createElement("button");
+      downBtn.type = "button";
+      downBtn.className = isLast
+        ? "btn-secondary btn-icon-sq is-boundary-hidden"
+        : "btn-secondary btn-icon-sq";
+      setButtonIcon(
+        downBtn,
+        "chevronDown",
         `MOVE ${entry.label} LOWER IN TOOL BAR`
       );
-      rightBtn.addEventListener("click", () => {
+      if (isLast) {
+        downBtn.disabled = true;
+        downBtn.tabIndex = -1;
+        downBtn.setAttribute("aria-hidden", "true");
+      }
+      downBtn.addEventListener("click", () => {
         void moveToolInBarOrder(entry.id, 1);
       });
 
-      arrows.append(leftBtn, rightBtn);
+      arrows.append(upBtn, downBtn);
       row.append(left, arrows);
       orderList.appendChild(row);
     });

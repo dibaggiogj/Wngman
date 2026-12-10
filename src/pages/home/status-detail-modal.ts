@@ -2,6 +2,7 @@ import {
   formatUtcHhMmZ,
   type LiveBoardEntry
 } from "@entities/live-board/model";
+import { createStatusSilhouette } from "@shared/ui/icons";
 import { openCustomModal } from "@shared/ui/toast-modal";
 
 export function openLiveBoardStatusDetailModal(
@@ -41,7 +42,12 @@ export function openLiveBoardStatusDetailModal(
 
       const statusBadge = document.createElement("span");
       statusBadge.className = `live-board-status-pill is-${entry.status.toLowerCase()}`;
-      statusBadge.textContent = entry.status;
+      if (entry.status === "OTS") {
+        statusBadge.appendChild(createStatusSilhouette("warning"));
+      } else if (entry.status === "HELP") {
+        statusBadge.appendChild(createStatusSilhouette("caution"));
+      }
+      statusBadge.appendChild(document.createTextNode(entry.status));
 
       topRow.append(tailMeta, statusBadge);
 

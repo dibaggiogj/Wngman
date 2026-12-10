@@ -131,6 +131,7 @@ export interface AircraftTabRecord extends AircraftSyncedSnapshot {
   readonly photos: readonly LocalPhotoMeta[];
   readonly undoStack: readonly AircraftUndoEntry[];
   readonly lookingUp: boolean;
+  readonly flightFetchedAt?: number;
   readonly hasUnreadComms: boolean;
   readonly createdAt: number;
 }
@@ -444,7 +445,7 @@ export function getLotoButtonVisual(
 ): { readonly state: OverviewSafetyVisualState; readonly label: string } {
   const { openLotoCount, verifiedLotoCount } = computeAircraftSafetyCounts(ac);
   if (openLotoCount > 0) {
-    return { state: "open", label: `⚠ LOTO: ${openLotoCount} OPEN` };
+    return { state: "open", label: `LOTO: ${openLotoCount} OPEN` };
   }
   if (verifiedLotoCount > 0) {
     return { state: "verified", label: "LOTO: VERIFIED ✓" };
@@ -457,7 +458,7 @@ export function getCowlsButtonVisual(
 ): { readonly state: OverviewSafetyVisualState; readonly label: string } {
   const { openCowlCount, latchedCowlCount } = computeAircraftSafetyCounts(ac);
   if (openCowlCount > 0) {
-    return { state: "open", label: `⚠ COWLS / DOORS: ${openCowlCount} OPEN` };
+    return { state: "open", label: `COWLS / DOORS: ${openCowlCount} OPEN` };
   }
   if (latchedCowlCount > 0) {
     return { state: "verified", label: "COWLS / DOORS: LATCHED ✓" };

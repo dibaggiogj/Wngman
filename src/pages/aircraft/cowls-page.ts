@@ -129,8 +129,8 @@ export function mountCowlsPage(container: HTMLElement): void {
 
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
-  cfgBtn.className = "btn-secondary";
-  cfgBtn.textContent = "⚙ CONFIG";
+  cfgBtn.className = "btn-secondary btn-with-icon";
+  cfgBtn.append(createUiIcon("gear"), document.createTextNode("CONFIG"));
   cfgBtn.addEventListener("click", () => {
     void import("@pages/aircraft/loto-config-modal").then(({ openLotoConfigModal }) =>
       openLotoConfigModal("doors")

@@ -473,7 +473,15 @@ export function mountLibraryPage(container: HTMLElement): void {
           toggle.type = "button";
           toggle.className = "doc-folder-toggle";
           const s1 = document.createElement("span");
-          setNonDanglingText(s1, `${isOpen ? "▾" : "▸"} ${ata}`);
+          s1.className = "doc-folder-head-lead";
+          const ataTxt = document.createElement("span");
+          setNonDanglingText(ataTxt, ata);
+          s1.append(
+            createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+              className: "ui-disclosure-chevron"
+            }),
+            ataTxt
+          );
           const s2 = document.createElement("span");
           s2.className = "pill";
           s2.textContent = String(bucket.length);

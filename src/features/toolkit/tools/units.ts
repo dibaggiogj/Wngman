@@ -1,3 +1,5 @@
+import { createUiIcon } from "@shared/ui/icons";
+
 import {
   createFourPartToolShell,
   createLabeledNumberField,
@@ -234,8 +236,11 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const swapBtn = document.createElement("button");
   swapBtn.type = "button";
-  swapBtn.className = "btn-secondary";
-  swapBtn.textContent = "⇄ SWAP FROM / TO";
+  swapBtn.className = "btn-secondary btn-with-icon";
+  swapBtn.append(
+    createUiIcon("swapHoriz"),
+    document.createTextNode("SWAP FROM / TO")
+  );
 
   shell.inputsEl.append(catChips, valField.wrapEl, fromToRow, swapBtn);
 

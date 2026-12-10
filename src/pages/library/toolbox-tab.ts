@@ -8,7 +8,7 @@ import {
   TOOL_REGISTRY
 } from "@features/toolkit/registry";
 import { renderToolboxConfigPane } from "@pages/library/toolbox-config";
-import { createUiIcon } from "@shared/ui/icons";
+import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export interface RenderToolboxTabOptions {
@@ -139,7 +139,7 @@ export function renderLibraryToolboxPane(
     opts.hostEl.appendChild(grid);
   }
 
-  // 3. Bottom Collapsed HIDDEN TOOLS (N) ▾ Drawer
+  // 3. Bottom Collapsed HIDDEN TOOLS (N) Drawer
   if (hiddenEntries.length > 0) {
     const disclosure = document.createElement("div");
     disclosure.className = "toolbox-hidden-disclosure";
@@ -154,7 +154,7 @@ export function renderLibraryToolboxPane(
     labelSpan.textContent = `HIDDEN TOOLS (${hiddenEntries.length})`;
 
     const chevSpan = document.createElement("span");
-    chevSpan.textContent = opts.isHiddenDrawerOpen ? "▴" : "▾";
+    setDisclosureChevron(chevSpan, opts.isHiddenDrawerOpen);
 
     toggleBtn.append(labelSpan, chevSpan);
     toggleBtn.addEventListener("click", opts.onToggleHiddenDrawer);

@@ -15,7 +15,11 @@ import {
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
+import {
+  createStatusSilhouette,
+  setButtonIcon,
+  setDisclosureChevron
+} from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 function createCameraSvgIcon(): SVGSVGElement {
@@ -92,10 +96,11 @@ export function createCertificationsCard(): {
   inlineStatusEl.className = "run-taxi-inline-status hidden";
   inlineStatusEl.id = "run-taxi-inline-status";
   inlineStatusEl.setAttribute("role", "status");
-  const flagIcon = createUiIcon("flag", { filled: true });
+  const flagIconHost = document.createElement("span");
+  flagIconHost.className = "cert-status-silhouette";
   const statusTextSpan = document.createElement("span");
   statusTextSpan.className = "run-taxi-status-text";
-  inlineStatusEl.append(flagIcon, statusTextSpan);
+  inlineStatusEl.append(flagIconHost, statusTextSpan);
 
   const rtCamBtn = document.createElement("button");
   rtCamBtn.type = "button";
@@ -280,17 +285,28 @@ export function createCertificationsCard(): {
 
   const applyExpiryStatusBadge = (
     badgeEl: HTMLElement,
+    iconHost: HTMLElement,
     textSpan: HTMLElement,
     cardLabel: string,
     expDate: string
   ): void => {
     const st = computeCertificationStatus(expDate);
+    iconHost.innerHTML = "";
     if (st.state === "none") {
       badgeEl.className = "run-taxi-inline-status hidden";
       textSpan.textContent = "";
       badgeEl.removeAttribute("aria-label");
       badgeEl.removeAttribute("title");
       return;
+    }
+    if (st.state === "expired") {
+      iconHost.appendChild(
+        createStatusSilhouette("warning", { cutoutBang: true })
+      );
+    } else if (st.state === "expiring") {
+      iconHost.appendChild(createStatusSilhouette("caution"));
+    } else {
+      iconHost.appendChild(createStatusSilhouette("verified"));
     }
     const statusWord =
       st.state === "valid"
@@ -327,11 +343,18 @@ export function createCertificationsCard(): {
     const statusBadge = document.createElement("span");
     statusBadge.className = "run-taxi-inline-status hidden";
     statusBadge.setAttribute("role", "status");
-    const statusFlag = createUiIcon("flag", { filled: true });
+    const statusIconHost = document.createElement("span");
+    statusIconHost.className = "cert-status-silhouette";
     const statusWord = document.createElement("span");
     statusWord.className = "run-taxi-status-text";
-    statusBadge.append(statusFlag, statusWord);
-    applyExpiryStatusBadge(statusBadge, statusWord, card.label, card.expDate);
+    statusBadge.append(statusIconHost, statusWord);
+    applyExpiryStatusBadge(
+      statusBadge,
+      statusIconHost,
+      statusWord,
+      card.label,
+      card.expDate
+    );
 
     titleWrap.append(titleSpan, statusBadge);
 
@@ -427,6 +450,7 @@ export function createCertificationsCard(): {
     rtCamBtn.classList.toggle("hidden", rtCard.hasFront && rtCard.hasBack);
     applyExpiryStatusBadge(
       inlineStatusEl,
+      flagIconHost,
       statusTextSpan,
       "RUN / TAXI",
       rtCard.expDate
@@ -448,7 +472,7 @@ export function createCertificationsCard(): {
     additionalToggleBtn.classList.remove("hidden");
     additionalToggleBtn.setAttribute("aria-expanded", String(additionalExpanded));
     additionalToggleLeft.textContent = `ADDITIONAL CARDS (${extraCards.length})`;
-    additionalToggleChev.textContent = additionalExpanded ? "▴" : "▾";
+    setDisclosureChevron(additionalToggleChev, additionalExpanded);
 
     additionalListEl.classList.toggle("hidden", !additionalExpanded);
     additionalListEl.innerHTML = "";

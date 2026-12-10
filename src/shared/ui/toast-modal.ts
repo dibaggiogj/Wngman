@@ -1,4 +1,5 @@
 import { emitAppEvent } from "@shared/lib/events";
+import { createUiIcon } from "@shared/ui/icons";
 import {
   appendAtomicCommaList,
   setNonDanglingText,
@@ -342,7 +343,7 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
 
           const leftTri = document.createElement("span");
           leftTri.className = "flash-warn-tri";
-          leftTri.textContent = "⚠";
+          leftTri.appendChild(createUiIcon("warningOutline"));
 
           const warnCopy = document.createElement("span");
           warnCopy.className = "closeout-cowl-warning-text";
@@ -366,7 +367,7 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
 
           const rightTri = document.createElement("span");
           rightTri.className = "flash-warn-tri";
-          rightTri.textContent = "⚠";
+          rightTri.appendChild(createUiIcon("warningOutline"));
 
           warnBanner.append(leftTri, warnCopy, rightTri);
           bodyEl.appendChild(warnBanner);

@@ -25,6 +25,7 @@ import { pickLocalFile } from "@shared/ui/file-share";
 import {
   createUiIcon,
   setButtonIcon,
+  setDisclosureChevron,
   wrapInputWithClearButton
 } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -126,7 +127,7 @@ export function createLibraryBackupDisclosureSection(): HTMLElement {
 
   const syncBackupDisclosure = (): void => {
     backupToggleBtn.setAttribute("aria-expanded", String(backupExpanded));
-    backupChevronSpan.textContent = backupExpanded ? "▴" : "▾";
+    setDisclosureChevron(backupChevronSpan, backupExpanded);
     backupDrawer.classList.toggle("hidden", !backupExpanded);
   };
   backupToggleBtn.addEventListener("click", () => {
@@ -282,10 +283,8 @@ function formatDocKindBadgeText(kind: LocalDocKind): string {
   return "CARD";
 }
 
-function getDocKindBadgeClass(kind: LocalDocKind): string {
-  if (kind === "pdf") return "pill pill-red doc-kind-badge";
-  if (kind === "image") return "pill pill-blue doc-kind-badge";
-  return "pill pill-amber doc-kind-badge";
+function getDocKindBadgeClass(_kind: LocalDocKind): string {
+  return "pill doc-kind-badge";
 }
 
 export function openQrHelpModal(): void {
@@ -388,7 +387,7 @@ export function buildLibraryDocRow(
     pinStar.className = "doc-pin-star";
     pinStar.setAttribute("aria-label", "PINNED");
     pinStar.title = "PINNED";
-    pinStar.textContent = "★";
+    pinStar.appendChild(createUiIcon("star", { filled: true }));
     titleLine.appendChild(pinStar);
   }
 
@@ -576,8 +575,8 @@ export function renderLibraryTasksPane(
 
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
-  cfgBtn.className = "btn-secondary lib-tasks-cfg-btn";
-  cfgBtn.textContent = "⚙ LOTO CONFIG";
+  cfgBtn.className = "btn-secondary lib-tasks-cfg-btn btn-with-icon";
+  cfgBtn.append(createUiIcon("gear"), document.createTextNode("LOTO CONFIG"));
   cfgBtn.addEventListener("click", () => {
     void loadLazyChunk("LOTO_CONFIG_MODAL", () =>
       import("@pages/aircraft/loto-config-modal")
@@ -630,7 +629,15 @@ export function renderLibraryTasksPane(
       toggle.type = "button";
       toggle.className = "doc-folder-toggle";
       const s1 = document.createElement("span");
-      setNonDanglingText(s1, `${isOpen ? "▾" : "▸"} ${ata}`);
+      s1.className = "doc-folder-head-lead";
+      const ataTxt = document.createElement("span");
+      setNonDanglingText(ataTxt, ata);
+      s1.append(
+        createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+          className: "ui-disclosure-chevron"
+        }),
+        ataTxt
+      );
       const s2 = document.createElement("span");
       s2.className = "pill";
       s2.textContent = String(bucket.length);

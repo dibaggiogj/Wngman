@@ -18,6 +18,7 @@ import {
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
@@ -518,15 +519,18 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
 
       const pinBtn = document.createElement("button");
       pinBtn.type = "button";
-      pinBtn.className = "btn-secondary btn-full";
-      pinBtn.textContent = doc.pinned ? "UNPIN ★" : "PIN ★";
+      pinBtn.className = "btn-secondary btn-full btn-with-icon";
+      pinBtn.append(
+        createUiIcon("star", { filled: !doc.pinned }),
+        document.createTextNode(doc.pinned ? "UNPIN" : "PIN")
+      );
       pinBtn.addEventListener("click", () => {
         handle.close();
         void (async () => {
           const updated = await toggleDocumentPinned(doc.id);
           if (updated) {
             showToast(
-              updated.pinned ? "PINNED TO TOP ★" : "DOCUMENT UNPINNED",
+              updated.pinned ? "PINNED TO TOP" : "DOCUMENT UNPINNED",
               "info"
             );
           }

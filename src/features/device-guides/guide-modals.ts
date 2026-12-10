@@ -46,28 +46,28 @@ export function openInstallAppModalBody(options: {
         bodyEl.appendChild(containerWarn);
 
         appendGuideSteps(bodyEl, [
-          "OPEN DOWNLOCKHUD.APP IN SAFARI AND TAP THE SHARE BUTTON (SQUARE WITH UP ARROW) IN THE TOP BAR.",
-          "SCROLL DOWN AND TAP 'ADD TO HOME SCREEN' (ENSURE 'OPEN AS WEB APP' IS ENABLED).",
-          "TAP 'ADD' — LAUNCH DOWNLOCK HUD FROM YOUR HOME SCREEN ICON FOR FULL-SCREEN OFFLINE PROTECTION.",
-          "AFTER LAUNCHING FROM YOUR HOME SCREEN ICON, TAP 'RESTORE FROM BACKUP' ON PROFILE TO BRING OVER ANY SAFARI SETUP."
+          "Open downlockhud.app in Safari and tap the Share button (square with up arrow) in the top bar.",
+          "Scroll down and tap 'Add to Home Screen' (ensure 'Open as Web App' is enabled).",
+          "Tap 'Add' — launch DownLock HUD from your Home Screen icon for full-screen offline protection.",
+          "After launching from your Home Screen icon, tap 'RESTORE FROM BACKUP' on PROFILE to bring over any Safari setup."
         ]);
       } else if (options.canTriggerNativeInstall) {
         appendGuideSteps(bodyEl, [
-          "INSTALLING ADDS DOWNLOCK HUD TO YOUR HOME SCREEN / TASKBAR IN FULL-SCREEN STANDALONE MODE.",
-          "ALL OFFLINE CACHES, LOCAL PHOTOS, AND PDF DOCUMENTS STAY STORED ON THIS DEVICE.",
-          "TAP 'INSTALL' BELOW TO LAUNCH YOUR DEVICE'S NATIVE INSTALL PROMPT."
+          "Installing adds DownLock HUD to your Home Screen or taskbar in full-screen standalone mode.",
+          "All offline caches, local photos, and PDF documents stay stored on this device.",
+          "Tap 'INSTALL' below to launch your device's native install prompt."
         ]);
       } else if (options.isSamsung) {
         appendGuideSteps(bodyEl, [
-          "TAP THE MENU ICON (≡) IN SAMSUNG INTERNET (OR TAP THE '+' INSTALL ICON IN THE ADDRESS BAR).",
-          "SELECT 'ADD PAGE TO' -> 'HOME SCREEN'.",
-          "CONFIRM 'INSTALL' TO LAUNCH DOWNLOCK HUD IN FULL-SCREEN STANDALONE MODE."
+          "Tap the menu icon (≡) in Samsung Internet (or tap the '+' install icon in the address bar).",
+          "Select 'Add page to' -> 'Home screen'.",
+          "Confirm 'Install' to launch DownLock HUD in full-screen standalone mode."
         ]);
       } else {
         appendGuideSteps(bodyEl, [
-          "TAP YOUR BROWSER MENU (⋮ OR ⋯) IN THE CORNER OF THE SCREEN.",
-          "SELECT 'INSTALL APP' OR 'ADD TO HOME SCREEN'.",
-          "CONFIRM TO LAUNCH DOWNLOCK HUD IN FULL-SCREEN STANDALONE MODE."
+          "Tap your browser menu (⋮ or ⋯) in the corner of the screen.",
+          "Select 'Install app' or 'Add to Home Screen'.",
+          "Confirm to launch DownLock HUD in full-screen standalone mode."
         ]);
       }
 
@@ -95,7 +95,7 @@ export function openInstallAppModalBody(options: {
         const doneBtn = document.createElement("button");
         doneBtn.type = "button";
         doneBtn.className = "btn-primary";
-        doneBtn.textContent = "DONE";
+        doneBtn.textContent = "CLOSE";
         doneBtn.addEventListener("click", handle.close);
         actions.appendChild(doneBtn);
       }
@@ -115,20 +115,20 @@ export function openSplitScreenGuideModal(): void {
     render: (bodyEl, handle) => {
       if (platform.isIpad) {
         appendGuideSteps(bodyEl, [
-          "TAP THE THREE MULTITASKING DOTS (•••) AT THE VERY TOP CENTER OF YOUR IPAD SCREEN.",
-          "CHOOSE 'SPLIT VIEW' OR 'SLIDE OVER' TO DOCK DOWNLOCK HUD TO ONE SIDE.",
-          "SELECT YOUR MANUAL VIEWER OR LOGBOOK APP ON THE OTHER HALF FOR SIDE-BY-SIDE LOTO & WALKAROUND TRACKING."
+          "Tap the three multitasking dots (•••) at the very top center of your iPad screen.",
+          "Choose 'Split View' or 'Slide Over' to dock DownLock HUD to one side.",
+          "Select your manual viewer or logbook app on the other half for side-by-side LOTO & walkaround tracking."
         ]);
       } else if (platform.isAndroid) {
         appendGuideSteps(bodyEl, [
-          "OPEN YOUR ANDROID RECENTS / APP SWITCHER VIEW.",
-          "TAP THE APP ICON AT THE TOP OF THE CARD AND SELECT 'OPEN IN SPLIT SCREEN VIEW'.",
-          "CHOOSE YOUR SECOND APP FOR SIDE-BY-SIDE REFERENCE."
+          "Open your Android Recents / app switcher view.",
+          "Tap the app icon at the top of the card and select 'Open in split screen view'.",
+          "Choose your second app for side-by-side reference."
         ]);
       } else {
         appendGuideSteps(bodyEl, [
-          "ON WINDOWS: PRESS WIN + LEFT ARROW (OR RIGHT ARROW) TO SNAP DOWNLOCK HUD TO HALF YOUR DISPLAY.",
-          "ON MACOS / MOBILE: USE WINDOW TILING OR TABLET SPLIT VIEW TO KEEP LOTO & NOTEPAD VISIBLE BESIDE MANUALS."
+          "On Windows: press Win + Left Arrow (or Right Arrow) to snap DownLock HUD to half your display.",
+          "On macOS / mobile: use window tiling or tablet Split View to keep LOTO & NOTEPAD visible beside manuals."
         ]);
       }
 
@@ -137,7 +137,7 @@ export function openSplitScreenGuideModal(): void {
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "btn-primary";
-      doneBtn.textContent = "DONE";
+      doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);
       bodyEl.appendChild(actions);
@@ -164,9 +164,9 @@ export function openIpadNoiseFilterModal(): void {
       bodyEl.appendChild(livePill);
 
       appendGuideSteps(bodyEl, [
-        "TAP 'JOIN VOICE' INSIDE A CREW COMMS ROOM FIRST SO YOUR IPAD MICROPHONE IS ACTIVE.",
-        "SWIPE DOWN FROM THE TOP-RIGHT CORNER OF YOUR IPAD TO OPEN CONTROL CENTER AND TAP 'MIC MODE' AT THE TOP.",
-        "SELECT 'VOICE ISOLATION' TO BLOCK APU, JET, AND HANGAR ROAR — IPADOS REMEMBERS THIS AUTOMATICALLY."
+        "Tap 'JOIN VOICE' inside a CREW COMMS room first so your iPad microphone is active.",
+        "Swipe down from the top-right corner of your iPad to open Control Center and tap 'Mic Mode' at the top.",
+        "Select 'Voice Isolation' to block APU, jet, and hangar roar — iPadOS remembers this automatically."
       ]);
 
       const actions = document.createElement("div");
@@ -174,7 +174,7 @@ export function openIpadNoiseFilterModal(): void {
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "btn-primary";
-      doneBtn.textContent = "DONE";
+      doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);
       bodyEl.appendChild(actions);
@@ -189,10 +189,10 @@ export function openPrivacyAndArchitectureModal(): void {
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       appendGuideSteps(bodyEl, [
-        `${APP_NAME.toUpperCase()}™ RUNS ON A SINGLE ORIGIN (DOWNLOCKHUD.APP) WITH ZERO THIRD-PARTY CDNS, ZERO ANALYTICS TRACKERS, AND ZERO AIRLINE / GOOGLE LOGINS.`,
-        "ALL PHOTOS, RUN/TAXI CARD SCANS, LOCAL LIBRARY PDFS/CARDS, AND ETOPS TAIL MEMORY STAY STORED ON THIS DEVICE (OPFS + INDEXEDDB).",
-        "PUBLIC FAA REGISTRY, NWS/NOAA WEATHER, AND FLIGHT ARRIVAL DATA ROUTE THROUGH STATELESS EDGE CACHING WITHOUT STORING PERSONAL DATA.",
-        "CREW COMMS ROOMS ARE STATION-ISOLATED AND CREW-QR GATED: AUDIO USES ENCRYPTED WEBRTC OVER PORT 443 AND TEXT CHAT AUTO-WIPES AFTER 10 HOURS."
+        `${APP_NAME}™ runs on a single origin (downlockhud.app) with zero third-party CDNs, zero analytics trackers, and zero airline or Google logins.`,
+        "All photos, certification card scans, local LIBRARY PDFs/cards, and ETOPS tail memory stay stored on this device (OPFS + IndexedDB).",
+        "Public FAA Registry, NWS/NOAA weather, and flight arrival data route through stateless edge caching without storing personal data.",
+        "CREW COMMS rooms are station-isolated and Crew-QR gated: audio uses encrypted WebRTC over port 443 and text chat auto-wipes after 10 hours."
       ]);
 
       const actions = document.createElement("div");
@@ -304,7 +304,7 @@ export function openWhatsNewModalBody(): void {
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.className = "btn-primary";
-      closeBtn.textContent = "GOT IT";
+      closeBtn.textContent = "CLOSE";
       closeBtn.addEventListener("click", handle.close);
       actions.appendChild(closeBtn);
 

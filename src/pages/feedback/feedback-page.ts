@@ -6,6 +6,7 @@ import {
 import { buildDiagnosticsReport } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { apiFetchJson } from "@shared/lib/http";
+import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -168,10 +169,11 @@ export function mountFeedbackPage(container: HTMLElement): void {
         const currentScore = ratings[cat.id] ?? 0;
 
         for (let star = 1; star <= 5; star++) {
+          const isLit = star <= currentScore;
           const sBtn = document.createElement("button");
           sBtn.type = "button";
-          sBtn.className = star <= currentScore ? "star-btn lit" : "star-btn";
-          sBtn.textContent = star <= currentScore ? "★" : "☆";
+          sBtn.className = isLit ? "star-btn lit" : "star-btn";
+          sBtn.appendChild(createUiIcon("star", { filled: isLit }));
           sBtn.setAttribute("aria-label", `${cat.label} ${star} STARS`);
           sBtn.addEventListener("click", () => {
             ratings[cat.id] = ratings[cat.id] === star ? 0 : star;

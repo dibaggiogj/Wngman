@@ -34,6 +34,7 @@ import {
 } from "@features/crew-comms/ac-watch-socket";
 import {
   isPagesPreviewHostname,
+  isReconnectHaltedByProbe,
   notifySyncUiStateChanged
 } from "@features/crew-comms/reconnect-guard";
 import { LIMITS } from "@shared/config/constants";
@@ -50,7 +51,11 @@ export {
   syncPassiveAircraftWatchSocket
 };
 
-export type AircraftCommsTone = "sync-offline" | "sync-connecting" | "sync-live";
+export type AircraftCommsTone =
+  | "sync-offline"
+  | "sync-connecting"
+  | "sync-live"
+  | "sync-dropped";
 
 export interface AircraftCommsVisual {
   readonly tone: AircraftCommsTone;
@@ -436,13 +441,18 @@ export function getAircraftCommsVisualState(ac: AircraftTabRecord): AircraftComm
   if (!isCrewUnlocked()) {
     return { tone: "sync-offline", label: "CREW COMMS — SCAN CREW QR TO UNLOCK" };
   }
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    return { tone: "sync-offline", label: `CREW COMMS • ${sta3} • OFFLINE` };
-  }
-
   const station = getHomeStationIcao() || ac.stationIcao;
   const roomId = makeAircraftRoomId(station, ac.tail);
   const activeInspect = inspectActiveCommsRoom(roomId);
+  const hadLiveSession = syncedTails.has(ac.tail) || Boolean(activeInspect?.active);
+
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return {
+      tone: hadLiveSession ? "sync-dropped" : "sync-offline",
+      label: `CREW COMMS • ${sta3} • OFFLINE`
+    };
+  }
+
   if (activeInspect?.active) {
     if (activeInspect.connected) {
       return {
@@ -453,6 +463,7 @@ export function getAircraftCommsVisualState(ac: AircraftTabRecord): AircraftComm
     if (activeInspect.connecting) {
       return { tone: "sync-connecting", label: `CREW COMMS • ${sta3} • CONNECTING...` };
     }
+    return { tone: "sync-dropped", label: `CREW COMMS • ${sta3} • DISCONNECTED` };
   }
 
   const watchSnap = getWatchSocketSnapshot();
@@ -465,6 +476,9 @@ export function getAircraftCommsVisualState(ac: AircraftTabRecord): AircraftComm
     }
     if (watchSnap.state === "connecting") {
       return { tone: "sync-connecting", label: `CREW COMMS • ${sta3} • CONNECTING...` };
+    }
+    if (hadLiveSession && isReconnectHaltedByProbe()) {
+      return { tone: "sync-dropped", label: `CREW COMMS • ${sta3} • DISCONNECTED` };
     }
   }
 

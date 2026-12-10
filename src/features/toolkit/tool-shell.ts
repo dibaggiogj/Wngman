@@ -1,5 +1,39 @@
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
+const PRESERVED_AVIATION_TOKENS: Readonly<Record<string, string>> = {
+  faa: "FAA",
+  ac: "AC",
+  mm: "MM",
+  awg: "AWG",
+  dc: "DC",
+  unf: "UNF",
+  unc: "UNC",
+  isa: "ISA",
+  utc: "UTC",
+  id: "ID",
+  psi: "PSI",
+  "Δpsi": "ΔPSI",
+  "psi/min": "PSI/MIN",
+  "psi/hr": "PSI/HR",
+  "28v": "28V",
+  "115v": "115V",
+  "43.13-1b": "43.13-1B",
+  "a–z": "A–Z",
+  "a-z": "A-Z",
+  "m3–m16": "M3–M16"
+};
+
+export function toAviationSentenceCase(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || /[a-z]/.test(trimmed)) return trimmed;
+  const lowered = trimmed.toLowerCase();
+  const capped = lowered.replace(/^([^a-z]*)([a-z])/, (_m, pre: string, ch: string) => `${pre}${ch.toUpperCase()}`);
+  return capped.replace(
+    /(Δpsi|psi\/min|psi\/hr|43\.13-1b|m3–m16|a[–-]z|an\d+(?:[–-]an\d+)?|\b(?:faa|ac|mm|awg|dc|unf|unc|isa|utc|id|psi|28v|115v)\b)/gi,
+    (tok) => PRESERVED_AVIATION_TOKENS[tok.toLowerCase()] ?? tok.toUpperCase()
+  );
+}
+
 export interface ToolKeyValueReadout {
   readonly label: string;
   readonly value: string;
@@ -33,10 +67,10 @@ export function createFourPartToolShell(
   const rootEl = document.createElement("div");
   rootEl.className = "tool-modal-stack";
 
-  // (a) 1-line plain-English purpose header
+  // (a) 1-line plain-English Sentence-case purpose header
   const purposeEl = document.createElement("div");
   purposeEl.className = "tool-purpose-banner";
-  setNonDanglingText(purposeEl, purposeText);
+  setNonDanglingText(purposeEl, toAviationSentenceCase(purposeText));
   rootEl.appendChild(purposeEl);
 
   if (noticeBannerText) {

@@ -14,6 +14,7 @@ import { FEEDBACK_RATING_CATEGORIES } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatDateTime24 } from "@shared/lib/format";
 import { apiFetchJson } from "@shared/lib/http";
+import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -185,7 +186,14 @@ export function mountAdminPage(container: HTMLElement): void {
         setNonDanglingText(l, cat.label);
         const v = document.createElement("div");
         v.className = "admin-stat-val";
-        v.textContent = avg > 0 ? `${avg.toFixed(1)} ★` : "--";
+        if (avg > 0) {
+          v.append(
+            document.createTextNode(avg.toFixed(1)),
+            createUiIcon("star", { filled: true })
+          );
+        } else {
+          v.textContent = "--";
+        }
         box.append(l, v);
         sumGrid.appendChild(box);
       }
@@ -268,7 +276,7 @@ export function mountAdminPage(container: HTMLElement): void {
             starsLine.className = "admin-item-stars";
             starsLine.textContent = Object.entries(item.ratings)
               .filter(([, v]) => v > 0)
-              .map(([k, v]) => `${k.toUpperCase()}: ${v}★`)
+              .map(([k, v]) => `${k.toUpperCase()}: ${v}/5`)
               .join(" | ");
             card.appendChild(starsLine);
           }

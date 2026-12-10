@@ -476,9 +476,7 @@ export function mountProfilePage(container: HTMLElement): void {
 
     if (unlocked) {
       gateBanner.className = "profile-gate-banner is-complete";
-      gateBanner.style.borderColor = "var(--green)";
-      gateBanner.style.backgroundColor = "var(--green-soft)";
-      gateBanner.style.color = "var(--green)";
+      gateBanner.removeAttribute("style");
       gateLine1.textContent = "✓ PROFILE COMPLETE";
       gateSep.classList.remove("hidden");
       gateLine2.textContent = "ALL WORKSPACE TABS UNLOCKED";
@@ -491,9 +489,7 @@ export function mountProfilePage(container: HTMLElement): void {
       if (fleetsMissing) missing.push("MY FLEETS");
 
       gateBanner.className = "profile-gate-banner";
-      gateBanner.style.borderColor = "var(--accent)";
-      gateBanner.style.backgroundColor = "var(--accent-soft)";
-      gateBanner.style.color = "var(--accent)";
+      gateBanner.removeAttribute("style");
       setTwoDisplayHeading(
         gateLine1,
         "COMPLETE REQUIRED SETUP TO UNLOCK APP",

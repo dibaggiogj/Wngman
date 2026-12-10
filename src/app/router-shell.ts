@@ -34,6 +34,7 @@ import { isAdminSessionUnlocked } from "@pages/admin/admin-auth";
 import { setDiagnosticsActivePage } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { formatDualClock } from "@shared/lib/format";
+import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
 import { closeTopModal, hasOpenModal, showToast } from "@shared/ui/toast-modal";
 
 const ALL_PAGES: readonly PageId[] = [
@@ -180,12 +181,16 @@ function applyLeftRailTabAlertTier(
   btn.classList.toggle("has-open-safety", tier === "red");
   btn.classList.toggle("has-overdue-timer", tier === "amber");
 
+  dot.innerHTML = "";
   if (tier === "red") {
     dot.className = "rail-loto-dot open";
+    dot.appendChild(createStatusSilhouette("warning"));
   } else if (tier === "amber") {
     dot.className = "rail-loto-dot timer-overdue";
+    dot.appendChild(createStatusSilhouette("caution"));
   } else if (tier === "blue") {
     dot.className = "rail-loto-dot has-unread";
+    dot.appendChild(createStatusSilhouette("comms"));
   } else {
     dot.className = "rail-loto-dot";
   }
@@ -391,7 +396,13 @@ export function initRouterAndShell(): void {
 
     dotEl?.classList.toggle("hidden", !hasUnread);
     if (voiceEl) {
-      voiceEl.textContent = totalVoiceCount > 0 ? `🔊 ${totalVoiceCount}` : "";
+      voiceEl.innerHTML = "";
+      if (totalVoiceCount > 0) {
+        voiceEl.append(
+          createUiIcon("speakerOn"),
+          document.createTextNode(String(totalVoiceCount))
+        );
+      }
       voiceEl.classList.toggle("hidden", totalVoiceCount <= 0);
     }
     lobbiesBtn?.classList.toggle("hotmic-flash", hotMicActive);

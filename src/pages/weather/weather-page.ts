@@ -25,9 +25,11 @@ import {
 } from "@features/weather-radar/radar-controller";
 import { onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
-import { setButtonIcon } from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
+
+const WEATHER_STALE_MS = 60 * 60_000;
 
 function createWindArrowElement(deg: number | null): HTMLSpanElement | null {
   const rot = computeWindArrowRotation(deg);
@@ -68,7 +70,7 @@ export function mountWeatherPage(container: HTMLElement): void {
   let fetchRequestSeq = 0;
   let activeFetchStation = "";
 
-  // 1. Compact Header (3-letter STATION, LAST UPDATED badge, single-state °F / MPH toggles & ↻)
+  // 1. Compact Header (3-letter STATION, LAST UPDATED badge, subdued °F / MPH toggles & refresh)
   const header = document.createElement("div");
   header.className = "wx-header";
 
@@ -135,7 +137,7 @@ export function mountWeatherPage(container: HTMLElement): void {
   hourlyStrip.className = "wx-hourly-strip";
   forecastCard.append(forecastTitle, hourlyStrip);
 
-  // 5. Interactive NEXRAD Radar Card (Icon-Only RE-CENTER ⌖ + PAUSE/PLAY ⏸/▶)
+  // 5. Interactive NEXRAD Radar Card (Icon-Only RE-CENTER + PAUSE/PLAY)
   const radarCard = document.createElement("div");
   radarCard.className = "card radar-card";
 
@@ -198,12 +200,16 @@ export function mountWeatherPage(container: HTMLElement): void {
     refreshBtn.classList.toggle("spinning", fetchingNow);
 
     if (snap?.fetchedAt) {
+      const isStale = Date.now() - snap.fetchedAt > WEATHER_STALE_MS;
       setNonDanglingText(
         updatedBadge,
         formatWeatherLastUpdated(snap.fetchedAt, sta3)
       );
+      updatedBadge.classList.toggle("is-stale", isStale);
+      updatedBadge.classList.toggle("is-offline", isOfflineView);
       updatedBadge.classList.remove("hidden");
     } else {
+      updatedBadge.classList.remove("is-stale", "is-offline");
       updatedBadge.classList.add("hidden");
     }
 
@@ -212,7 +218,11 @@ export function mountWeatherPage(container: HTMLElement): void {
       alertBanner.classList.remove("hidden");
       for (const a of snap.alerts) {
         const line = document.createElement("div");
-        line.textContent = `⚠ ${a.event || a.headline}`;
+        line.className = "wx-alert-line";
+        line.append(
+          createUiIcon("warningOutline"),
+          document.createTextNode(a.event || a.headline)
+        );
         alertBanner.appendChild(line);
       }
     } else {
@@ -298,9 +308,11 @@ export function mountWeatherPage(container: HTMLElement): void {
         windDiv.appendChild(wTxt);
 
         const popDiv = document.createElement("div");
-        popDiv.className = "wx-hour-meta";
-        popDiv.style.color = "var(--blue)";
-        popDiv.textContent = `💧 ${Math.round(h.popPct)}%`;
+        popDiv.className = "wx-hour-meta wx-hour-pop";
+        popDiv.append(
+          createUiIcon("waterDrop"),
+          document.createTextNode(`${Math.round(h.popPct)}%`)
+        );
 
         const condDiv = document.createElement("div");
         condDiv.className = "wx-hour-meta";

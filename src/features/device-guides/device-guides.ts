@@ -108,56 +108,56 @@ export function getPermanentPermissionGuideSteps(): {
 
   if (platform.isIpad || platform.isIos) {
     return makeResult("IPADOS / IOS SAFARI", [
-      "TAP THE PAGE MENU OR 'AA' ICON IN THE SAFARI ADDRESS BAR.",
-      "SELECT 'WEBSITE SETTINGS' FROM THE MENU.",
-      "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' (INSTEAD OF 'ASK') SO YOUR DEVICE DOES NOT RE-PROMPT MID-SHIFT."
+      "Tap the Page Menu or 'aA' icon in the Safari address bar.",
+      "Select 'Website Settings' from the menu.",
+      "Set both 'Camera' and 'Microphone' to 'Allow' (instead of 'Ask') so your device does not re-prompt mid-shift."
     ]);
   }
 
   if (browser === "samsung") {
     return makeResult("SAMSUNG INTERNET", [
-      "TAP THE MENU ICON (≡) IN SAMSUNG INTERNET -> 'SETTINGS' -> 'SITES AND DOWNLOADS' -> 'SITE PERMISSIONS'.",
-      "OPEN BOTH 'CAMERA' AND 'MICROPHONE', TURN THEM ON, AND ENSURE DOWNLOCKHUD.APP IS ALLOWED (OR TAP THE LOCK ICON IN THE ADDRESS BAR -> 'PERMISSIONS').",
-      "IF BLOCKED BY YOUR PHONE, OPEN SAMSUNG 'SETTINGS' -> 'APPS' -> 'SAMSUNG INTERNET' -> 'PERMISSIONS' AND SET 'CAMERA' & 'MICROPHONE' TO 'ALLOW ONLY WHILE USING THE APP'."
+      "Tap the menu icon (≡) in Samsung Internet -> 'Settings' -> 'Sites and downloads' -> 'Site permissions'.",
+      "Open both 'Camera' and 'Microphone', turn them on, and ensure downlockhud.app is allowed (or tap the lock icon in the address bar -> 'Permissions').",
+      "If blocked by your phone, open Samsung 'Settings' -> 'Apps' -> 'Samsung Internet' -> 'Permissions' and set 'Camera' & 'Microphone' to 'Allow only while using the app'."
     ]);
   }
 
   if (platform.isAndroid) {
     if (browser === "firefox") {
       return makeResult("ANDROID FIREFOX", [
-        "TAP THE LOCK ICON NEXT TO DOWNLOCKHUD.APP IN THE FIREFOX ADDRESS BAR (OR MENU ⋮ -> 'SETTINGS' -> 'SITE PERMISSIONS').",
-        "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' AND CHECK 'REMEMBER DECISION FOR THIS SITE' WHEN PROMPTED.",
-        "IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> 'FIREFOX' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
+        "Tap the lock icon next to downlockhud.app in the Firefox address bar (or menu ⋮ -> 'Settings' -> 'Site permissions').",
+        "Allow both 'Camera' and 'Microphone' and check 'Remember decision for this site' when prompted.",
+        "If blocked by Android, open 'Settings' -> 'Apps' -> 'Firefox' -> 'Permissions' -> allow 'Camera' & 'Microphone'."
       ]);
     }
 
     if (browser === "edge" || browser === "brave" || browser === "chrome") {
       const appName =
-        browser === "edge" ? "EDGE" : browser === "brave" ? "BRAVE" : "CHROME";
-      return makeResult(`ANDROID ${appName}`, [
-        `TAP THE TUNE / LOCK ICON TO THE LEFT OF DOWNLOCKHUD.APP IN THE ${appName} ADDRESS BAR -> 'PERMISSIONS'.`,
-        "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW'.",
-        `IF BLOCKED BY ANDROID, OPEN 'SETTINGS' -> 'APPS' -> '${appName}' -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'.`
+        browser === "edge" ? "Edge" : browser === "brave" ? "Brave" : "Chrome";
+      return makeResult(`ANDROID ${appName.toUpperCase()}`, [
+        `Tap the tune / lock icon to the left of downlockhud.app in the ${appName} address bar -> 'Permissions'.`,
+        "Set both 'Camera' and 'Microphone' to 'Allow'.",
+        `If blocked by Android, open 'Settings' -> 'Apps' -> '${appName}' -> 'Permissions' -> allow 'Camera' & 'Microphone'.`
       ]);
     }
 
     return makeResult("ANDROID BROWSER", [
-      "TAP THE LOCK / SITE ICON IN YOUR BROWSER ADDRESS BAR (OR BROWSER MENU -> 'SETTINGS' -> 'SITE PERMISSIONS').",
-      "ALLOW BOTH 'CAMERA' AND 'MICROPHONE' FOR DOWNLOCKHUD.APP.",
-      "IN ANDROID 'SETTINGS' -> 'APPS' -> SELECT YOUR BROWSER -> 'PERMISSIONS' -> ALLOW 'CAMERA' & 'MICROPHONE'."
+      "Tap the lock / site icon in your browser address bar (or browser menu -> 'Settings' -> 'Site permissions').",
+      "Allow both 'Camera' and 'Microphone' for downlockhud.app.",
+      "In Android 'Settings' -> 'Apps' -> select your browser -> 'Permissions' -> allow 'Camera' & 'Microphone'."
     ]);
   }
 
   if (browser === "safari") {
     return makeResult("MACOS SAFARI", [
-      "OPEN 'SAFARI' -> 'SETTINGS FOR DOWNLOCKHUD.APP...' (OR RIGHT-CLICK THE ADDRESS BAR).",
-      "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW' SO SAFARI DOES NOT RE-PROMPT."
+      "Open 'Safari' -> 'Settings for downlockhud.app...' (or right-click the address bar).",
+      "Set both 'Camera' and 'Microphone' to 'Allow' so Safari does not re-prompt."
     ]);
   }
 
   return makeResult("DESKTOP BROWSER", [
-    "CLICK THE TUNE / LOCK ICON NEXT TO DOWNLOCKHUD.APP IN THE ADDRESS BAR.",
-    "SET BOTH 'CAMERA' AND 'MICROPHONE' TO 'ALLOW', THEN REFRESH ONCE IF PREVIOUSLY BLOCKED."
+    "Click the tune / lock icon next to downlockhud.app in the address bar.",
+    "Set both 'Camera' and 'Microphone' to 'Allow', then refresh once if previously blocked."
   ]);
 }
 

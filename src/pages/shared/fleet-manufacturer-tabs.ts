@@ -7,6 +7,7 @@ import {
   normalizeFleetCode,
   type FleetCategory
 } from "@shared/config/fleets";
+import { setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export type LibrarySortMode = "ata" | "az";
@@ -173,10 +174,10 @@ export function renderMultiFleetManufacturerSelector(
       leftSpan,
       activeCount > 0 ? `${grp.label} (${activeCount})` : grp.label
     );
-    if (activeCount > 0) leftSpan.style.color = "var(--accent)";
+    if (activeCount > 0) leftSpan.style.color = "var(--accent-ink)";
 
     const rightSpan = document.createElement("span");
-    rightSpan.textContent = isOpen ? "▴" : "▾";
+    setDisclosureChevron(rightSpan, isOpen);
     headBtn.append(leftSpan, rightSpan);
 
     const body = document.createElement("div");
@@ -273,10 +274,10 @@ export function renderLibraryDocFleetFilterTabs(
       leftSpan,
       activeInGroup ? `${grp.label} (${activeInGroup})` : grp.label
     );
-    if (activeInGroup) leftSpan.style.color = "var(--accent)";
+    if (activeInGroup) leftSpan.style.color = "var(--accent-ink)";
 
     const rightSpan = document.createElement("span");
-    rightSpan.textContent = isOpen ? "▴" : "▾";
+    setDisclosureChevron(rightSpan, isOpen);
     headBtn.append(leftSpan, rightSpan);
 
     const body = document.createElement("div");

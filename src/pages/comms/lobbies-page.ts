@@ -33,7 +33,11 @@ import { LIMITS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
+import {
+  createUiIcon,
+  setButtonIcon,
+  wrapInputWithClearButton
+} from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -411,17 +415,20 @@ export function mountLobbiesPage(container: HTMLElement): void {
         createBtn.classList.add("hidden");
       }
 
-      // ★ FAVORITE LOBBIES
+      // FAVORITE LOBBIES
       const filteredFavs = favorites.filter(
         (f) => !normQuery || f.lobbyName.includes(normQuery)
       );
       const favCard = document.createElement("div");
       favCard.className = "card";
       const favTitle = document.createElement("h2");
+      favTitle.className = "lobby-fav-heading";
+      const favTxt = document.createElement("span");
       setNonDanglingText(
-        favTitle,
-        `★ FAVORITE LOBBIES (${favorites.length}/${LIMITS.MAX_FAVORITE_LOBBIES})`
+        favTxt,
+        `FAVORITE LOBBIES (${favorites.length}/${LIMITS.MAX_FAVORITE_LOBBIES})`
       );
+      favTitle.append(createUiIcon("star", { filled: true }), favTxt);
       favCard.appendChild(favTitle);
 
       if (filteredFavs.length === 0) {
@@ -432,7 +439,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
         } else {
           setNonDanglingText(
             emptyFav,
-            "STAR (☆) ANY LOBBY BELOW TO PIN IT HERE FOR UNREAD & VOICE ALERTS"
+            "TAP THE STAR ON ANY LOBBY BELOW TO PIN IT HERE FOR UNREAD & VOICE ALERTS"
           );
         }
         favCard.appendChild(emptyFav);

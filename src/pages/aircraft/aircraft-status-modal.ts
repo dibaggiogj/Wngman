@@ -11,6 +11,10 @@ import {
 } from "@entities/aircraft/store";
 import { getProfile } from "@entities/profile/store";
 import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
+import {
+  createStatusSilhouette,
+  setDisclosureChevron
+} from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -56,6 +60,13 @@ export function openAircraftStatusModal(aircraftId: string): void {
         btn.className = `ac-status-choice-btn ${def.cls}`;
         btn.dataset.statusChoice = def.status;
         setNonDanglingText(btn, def.label);
+        if (def.status === "OTS") {
+          btn.prepend(createStatusSilhouette("warning"));
+        } else if (def.status === "HELP") {
+          btn.prepend(createStatusSilhouette("caution"));
+        } else {
+          btn.prepend(createStatusSilhouette("verified"));
+        }
         statusButtons.set(def.status, btn);
         choicesGrid.appendChild(btn);
       }
@@ -112,7 +123,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
       saveBtn.type = "button";
       saveBtn.className = "btn-primary";
       saveBtn.id = "btn-ac-status-save";
-      saveBtn.textContent = "SAVE";
+      saveBtn.textContent = "SAVE STATUS";
 
       actionsRow.append(cancelBtn, saveBtn);
       bodyEl.append(choicesGrid, reasonSection, actionsRow);
@@ -277,7 +288,7 @@ export function openAircraftFleetPickerModal(
         const labelSpan = document.createElement("span");
         setNonDanglingText(labelSpan, group.label);
         const chevSpan = document.createElement("span");
-        chevSpan.textContent = "▾";
+        setDisclosureChevron(chevSpan, false);
         headBtn.append(labelSpan, chevSpan);
 
         const body = document.createElement("div");
@@ -299,7 +310,8 @@ export function openAircraftFleetPickerModal(
         }
 
         headBtn.addEventListener("click", () => {
-          body.classList.toggle("hidden");
+          const nextOpen = body.classList.toggle("hidden") === false;
+          setDisclosureChevron(chevSpan, nextOpen);
         });
 
         acc.append(headBtn, body);

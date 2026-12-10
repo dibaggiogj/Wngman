@@ -14,37 +14,37 @@ const LIBRARY_GUIDE_TABS: readonly LibraryGuideTabDef[] = [
     id: "create",
     label: "CREATE",
     steps: [
-      "CONFIGURE ⚙ LOTO CONFIG FIRST (OEM OR GENERIC C/B DISPLAY FORMAT, OPTIONAL CUSTOM LOTO FIELDS, AND FLEET COWLS / DOORS CARDS) SO PERSONAL TASKS MATCH YOUR WORKFLOW.",
-      "ORGANIZE DOCUMENTS WITH UP TO 2 FOLDER LEVELS (ROOT › FOLDER › SUBFOLDER) USING + NEW FOLDER AND + ADD HERE. FOLDERS STAY SCOPE-AGNOSTIC WHILE FLEET TAGS STAY ON DOCUMENTS FOR AIRCRAFT QUICK REF.",
-      "TAP + IN DOCUMENTS TO STORE LOCAL PDF DIAGRAMS, IMG SCHEMATICS OR CAMERA SNAPS, AND TEXT QUICK REF CARDS STRICTLY ON THIS DEVICE.",
-      "SWITCH TO TASKS AND TAP + TO BUILD REUSABLE PERSONAL LOTO, COWLS / DOORS, AND MULTI-LINE NOTE CHECKLISTS."
+      "Configure LOTO CONFIG first (OEM or GENERIC C/B display format, optional custom LOTO fields, and fleet COWLS / DOORS cards) so personal tasks match your workflow.",
+      "Organize documents with up to 2 folder levels (ROOT › FOLDER › SUBFOLDER) using + NEW FOLDER and + ADD HERE. Folders stay scope-agnostic while fleet tags stay on documents for aircraft QUICK REF.",
+      "Tap + in DOCUMENTS to store local PDF diagrams, IMG schematics or camera snaps, and text Quick Ref cards strictly on this device.",
+      "Switch to TASKS and tap + to build reusable personal LOTO, COWLS / DOORS, and multi-line NOTE checklists."
     ]
   },
   {
     id: "import",
     label: "IMPORT",
     steps: [
-      "TAP SCAN QR IN LIBRARY TO OPTICALLY IMPORT COMPACT PERSONAL TASKS, QUICK REF CARDS, OR LOTO CONFIGS DIRECTLY OFFLINE FROM ANOTHER SCREEN OR PRINTED SHEET.",
-      "SCAN AN HTTPS .ZIP PACK QR CODE TO VERIFY THE SOURCE HOST AND FILENAME, THEN FOLLOW: DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY.",
-      "EXPAND LIBRARY .ZIP BACKUP AND TAP IMPORT LIBRARY TO LOAD A .ZIP PACK. MATCHING FOLDER NAMES UNDER THE SAME PARENT MERGE AUTOMATICALLY WITH ZERO DUPLICATE FOLDERS."
+      "Tap SCAN QR in LIBRARY to optically import compact personal tasks, Quick Ref cards, or LOTO configs directly offline from another screen or printed sheet.",
+      "Scan an HTTPS .zip pack QR code to verify the source host and filename, then download in your browser and tap IMPORT LIBRARY.",
+      "Expand LIBRARY .ZIP BACKUP and tap IMPORT LIBRARY to load a .zip pack. Matching folder names under the same parent merge automatically with zero duplicate folders."
     ]
   },
   {
     id: "export",
     label: "EXPORT",
     steps: [
-      "EXPAND LIBRARY .ZIP BACKUP AND TAP EXPORT LIBRARY TO BUNDLE ALL LOCAL DOCUMENTS, 2-LEVEL FOLDERS, PERSONAL TASKS, AND LOTO CONFIG INTO ONE VERSIONED .ZIP REVISION PACK.",
-      "TAP ••• › SHARE ON ANY COMPACT QUICK REF CARD (OR QR / SHARE ON ANY TASK) TO GENERATE AN OFFLINE QR CODE WITH PRINT QR, COPY QR IMAGE, AND SAVE QR PNG OPTIONS.",
-      "LARGE PDF AND IMG DOCUMENTS EXPORT NATIVELY THROUGH YOUR DEVICE SHARE SHEET, AIRDROP, QUICK SHARE, OR .ZIP LIBRARY PACKS."
+      "Expand LIBRARY .ZIP BACKUP and tap EXPORT LIBRARY to bundle all local documents, 2-level folders, personal tasks, and LOTO config into one versioned .zip revision pack.",
+      "Tap ••• › SHARE on any compact Quick Ref card (or QR / SHARE on any task) to generate an offline QR code with PRINT QR, COPY QR IMAGE, and SAVE QR PNG options.",
+      "Large PDF and IMG documents export natively through your device Share Sheet, AirDrop, Quick Share, or .zip library packs."
     ]
   },
   {
     id: "share",
     label: "SHARE",
     steps: [
-      "POST BLACK-ON-WHITE PRINT QR FLYERS IN THE BREAKROOM OR READY ROOM FOR FAST CREW ACCESS TO COMMON PERSONAL TASKS, LOTO CONFIGS, OR HOSTED HTTPS .ZIP PACK LINKS.",
-      "SHARE COMPACT TASKS AND QUICK REF CARDS PEER-TO-PEER INSIDE DEAD-ZONE HANGARS OR ON THE RAMP WITH ZERO WI-FI OR CELLULAR CONNECTION REQUIRED.",
-      "DISTRIBUTE UPDATED STATION .ZIP PACKS ANYTIME — MECHANICS CAN RE-IMPORT REVISED PACKS CLEANLY WITHOUT CREATING DUPLICATE FOLDERS OR OVERWRITING LOCAL WORK."
+      "Post black-on-white PRINT QR flyers in the breakroom or ready room for fast crew access to common personal tasks, LOTO configs, or hosted HTTPS .zip pack links.",
+      "Share compact tasks and Quick Ref cards peer-to-peer inside dead-zone hangars or on the ramp with zero Wi-Fi or cellular connection required.",
+      "Distribute updated station .zip packs anytime — mechanics can re-import revised packs cleanly without creating duplicate folders or overwriting local work."
     ]
   }
 ];
@@ -128,7 +128,7 @@ export function openLibraryGuideModal(
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "btn-primary";
-      doneBtn.textContent = "GOT IT";
+      doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);
 

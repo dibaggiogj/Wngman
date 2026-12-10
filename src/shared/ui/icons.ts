@@ -1,6 +1,21 @@
+import {
+  appendExtendedUiIconPaths,
+  createStatusSilhouette,
+  type ExtendedUiIconName,
+  type StatusSilhouetteKind,
+  type StatusSilhouetteOptions
+} from "@shared/ui/status-icons";
+
+export {
+  createStatusSilhouette,
+  type StatusSilhouetteKind,
+  type StatusSilhouetteOptions
+};
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export type UiIconName =
+  | ExtendedUiIconName
   | "arrowLeft"
   | "mic"
   | "qrFinder"
@@ -556,9 +571,25 @@ export function createUiIcon(
       );
       break;
     }
+    default: {
+      appendExtendedUiIconPaths(svg, name);
+      break;
+    }
   }
 
   return svg;
+}
+
+export function setDisclosureChevron(
+  hostEl: HTMLElement,
+  expanded: boolean,
+  className = "ui-disclosure-chevron"
+): void {
+  hostEl.textContent = "";
+  hostEl.setAttribute("aria-hidden", "true");
+  hostEl.appendChild(
+    createUiIcon(expanded ? "chevronUp" : "chevronDown", { className })
+  );
 }
 
 export function setButtonIcon(

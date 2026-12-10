@@ -114,7 +114,7 @@ export function mountPdfViewerPane(
     }
   };
 
-  // 1. PDF Navigation Row (PG X / N pill + Inline Jump + Return-to-Top ⤒ + Search 🔍)
+  // 1. PDF Navigation Row (PG X / N pill + Inline Jump + Return-to-Top + Search)
   const navRow = document.createElement("div");
   navRow.className = "pdf-nav-row";
   navRow.dataset.singleRow = "true";
@@ -144,7 +144,7 @@ export function mountPdfViewerPane(
   jumpGoBtn.type = "button";
   jumpGoBtn.id = "btn-pdf-page-go";
   jumpGoBtn.className = "btn-primary pdf-jump-go-btn";
-  jumpGoBtn.textContent = "GO";
+  jumpGoBtn.textContent = "GO TO PAGE";
   jumpGoBtn.title = "GO TO PAGE";
   jumpGoBtn.setAttribute("aria-label", "GO TO PAGE");
 
@@ -221,18 +221,14 @@ export function mountPdfViewerPane(
   prevMatchBtn.type = "button";
   prevMatchBtn.id = "btn-pdf-search-prev";
   prevMatchBtn.className = "btn-secondary btn-icon-sq";
-  prevMatchBtn.textContent = "▲";
-  prevMatchBtn.title = "PREVIOUS MATCH";
-  prevMatchBtn.setAttribute("aria-label", "PREVIOUS MATCH");
+  setButtonIcon(prevMatchBtn, "chevronUp", "PREVIOUS MATCH");
   prevMatchBtn.disabled = true;
 
   const nextMatchBtn = document.createElement("button");
   nextMatchBtn.type = "button";
   nextMatchBtn.id = "btn-pdf-search-next";
   nextMatchBtn.className = "btn-secondary btn-icon-sq";
-  nextMatchBtn.textContent = "▼";
-  nextMatchBtn.title = "NEXT MATCH";
-  nextMatchBtn.setAttribute("aria-label", "NEXT MATCH");
+  setButtonIcon(nextMatchBtn, "chevronDown", "NEXT MATCH");
   nextMatchBtn.disabled = true;
 
   const closeSearchBtn = document.createElement("button");

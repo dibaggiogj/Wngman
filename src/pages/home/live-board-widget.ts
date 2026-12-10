@@ -24,7 +24,7 @@ import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { apiFetchJson } from "@shared/lib/http";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { setButtonIcon } from "@shared/ui/icons";
+import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -47,6 +47,7 @@ export interface LiveBoardPanelHandle {
 
 const LIVE_BOARD_REFRESH_BASE_MS = 15_000;
 const LIVE_BOARD_REFRESH_JITTER_MS = 5_000;
+const LIVE_BOARD_STALE_MS = 15 * 60_000;
 
 export function createLiveBoardPanel(): LiveBoardPanelHandle {
   const rootEl = document.createElement("div");
@@ -128,40 +129,50 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
       row.dataset.tail = entry.tail;
       row.dataset.status = entry.status;
 
-      const statusBtn = document.createElement("button");
-      statusBtn.type = "button";
-      statusBtn.className = `live-board-status-btn is-${entry.status.toLowerCase()}`;
-      statusBtn.setAttribute(
-        "aria-label",
-        entry.statusReason
-          ? `${entry.tail} STATUS ${entry.status} — ${entry.statusReason}`
-          : `${entry.tail} STATUS ${entry.status}`
-      );
+      const isException = entry.status === "OTS" || entry.status === "HELP";
+      let statusBtn: HTMLButtonElement | null = null;
+      if (isException) {
+        statusBtn = document.createElement("button");
+        statusBtn.type = "button";
+        statusBtn.className = `live-board-status-btn is-${entry.status.toLowerCase()}`;
+        statusBtn.setAttribute(
+          "aria-label",
+          entry.statusReason
+            ? `${entry.tail} STATUS ${entry.status} — ${entry.statusReason}`
+            : `${entry.tail} STATUS ${entry.status}`
+        );
 
-      const codeSpan = document.createElement("span");
-      codeSpan.className = "live-board-status-code";
-      codeSpan.textContent = entry.status;
-      statusBtn.appendChild(codeSpan);
+        statusBtn.appendChild(
+          entry.status === "OTS"
+            ? createStatusSilhouette("warning", { cutoutBang: narrow })
+            : createStatusSilhouette("caution")
+        );
 
-      if (entry.statusReason) {
-        const inlineReason = document.createElement("span");
-        inlineReason.className = "live-board-inline-reason";
-        inlineReason.textContent = `• ${entry.statusReason}`;
+        const codeSpan = document.createElement("span");
+        codeSpan.className = "live-board-status-code";
+        codeSpan.textContent = entry.status;
+        statusBtn.appendChild(codeSpan);
 
-        const dotSpan = document.createElement("span");
-        dotSpan.className = "live-board-reason-dot";
-        dotSpan.setAttribute("aria-hidden", "true");
-        statusBtn.append(inlineReason, dotSpan);
-      }
+        if (entry.statusReason) {
+          const inlineReason = document.createElement("span");
+          inlineReason.className = "live-board-inline-reason";
+          inlineReason.textContent = `• ${entry.statusReason}`;
 
-      statusBtn.addEventListener("click", (ev: MouseEvent) => {
-        ev.stopPropagation();
-        if (isNarrowDisplay()) {
-          openStatusDetailLazy(entry);
-        } else {
-          openTailIntoLeftRail(entry.tail);
+          const dotSpan = document.createElement("span");
+          dotSpan.className = "live-board-reason-dot";
+          dotSpan.setAttribute("aria-hidden", "true");
+          statusBtn.append(inlineReason, dotSpan);
         }
-      });
+
+        statusBtn.addEventListener("click", (ev: MouseEvent) => {
+          ev.stopPropagation();
+          if (isNarrowDisplay()) {
+            openStatusDetailLazy(entry);
+          } else {
+            openTailIntoLeftRail(entry.tail);
+          }
+        });
+      }
 
       const openBtn = document.createElement("button");
       openBtn.type = "button";
@@ -205,7 +216,11 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
         openTailIntoLeftRail(entry.tail);
       });
 
-      row.append(statusBtn, openBtn);
+      if (statusBtn) {
+        row.append(statusBtn, openBtn);
+      } else {
+        row.appendChild(openBtn);
+      }
       list.appendChild(row);
     }
 
@@ -252,8 +267,14 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
     topBar.className = "live-board-topbar";
 
     const statusBadge = document.createElement("div");
+    const isOfflineStale =
+      offlineNow &&
+      currentFetchedAt > 0 &&
+      Date.now() - currentFetchedAt > LIVE_BOARD_STALE_MS;
     statusBadge.className = offlineNow
-      ? "live-board-sync-badge is-offline"
+      ? isOfflineStale
+        ? "live-board-sync-badge is-offline is-stale"
+        : "live-board-sync-badge is-offline"
       : "live-board-sync-badge is-live";
     statusBadge.id = "live-board-sync-badge";
 

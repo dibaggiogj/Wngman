@@ -181,7 +181,15 @@ export function mountTasksPage(container: HTMLElement): void {
       toggleBtn.type = "button";
       toggleBtn.className = "doc-folder-toggle";
       const nameSpan = document.createElement("span");
-      setNonDanglingText(nameSpan, `${isOpen ? "▾" : "▸"} ${ata}`);
+      nameSpan.className = "doc-folder-head-lead";
+      const ataTxt = document.createElement("span");
+      setNonDanglingText(ataTxt, ata);
+      nameSpan.append(
+        createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+          className: "ui-disclosure-chevron"
+        }),
+        ataTxt
+      );
       const countSpan = document.createElement("span");
       countSpan.className = "pill";
       countSpan.textContent = String(bucket.length);
@@ -224,7 +232,7 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
   const titleLine = document.createElement("div");
   titleLine.className = "doc-item-title-line";
   const kindPill = document.createElement("span");
-  kindPill.className = "pill pill-amber";
+  kindPill.className = "pill doc-kind-badge";
   kindPill.textContent = doc.kind.toUpperCase();
   const titleSpan = document.createElement("span");
   titleSpan.className = "doc-item-title";
@@ -410,7 +418,15 @@ export function mountQuickRefPage(container: HTMLElement): void {
       toggleBtn.type = "button";
       toggleBtn.className = "doc-folder-toggle";
       const nameSpan = document.createElement("span");
-      setNonDanglingText(nameSpan, `${isOpen ? "▾" : "▸"} ${ata}`);
+      nameSpan.className = "doc-folder-head-lead";
+      const ataTxt = document.createElement("span");
+      setNonDanglingText(ataTxt, ata);
+      nameSpan.append(
+        createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+          className: "ui-disclosure-chevron"
+        }),
+        ataTxt
+      );
       const countSpan = document.createElement("span");
       countSpan.className = "pill";
       countSpan.textContent = String(bucket.length);

@@ -1,6 +1,6 @@
 const CONNECTOR_TOKENS = new Set(["/", "&", "•", "-", "—"]);
-const PREFIX_SYMBOLS = new Set(["▾", "▸", "⚠", "★", "+"]);
-const SUFFIX_SYMBOLS = new Set(["✓", "▾"]);
+const PREFIX_SYMBOLS = new Set(["+", "↩", "←"]);
+const SUFFIX_SYMBOLS = new Set(["✓"]);
 const MAX_INLINE_PAIR_LEN = 20;
 
 function groupInlineNonDanglingTokens(line: string): string[] {

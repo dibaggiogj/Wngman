@@ -19,7 +19,7 @@ import { isCrewUnlocked } from "@entities/profile/store";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import { createUiIcon } from "@shared/ui/icons";
+import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -137,8 +137,8 @@ export function mountLotoPage(container: HTMLElement): void {
 
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
-  cfgBtn.className = "btn-secondary";
-  cfgBtn.textContent = "⚙ CONFIG";
+  cfgBtn.className = "btn-secondary btn-with-icon";
+  cfgBtn.append(createUiIcon("gear"), document.createTextNode("CONFIG"));
   cfgBtn.addEventListener("click", () => {
     void import("@pages/aircraft/loto-config-modal").then(({ openLotoConfigModal }) =>
       openLotoConfigModal("items")
@@ -147,14 +147,39 @@ export function mountLotoPage(container: HTMLElement): void {
 
   topBar.append(backBtn, cfgBtn);
 
-  // Entry Form Card
+  // Collapsible Single-Row [ ADD TO LOTO ] + Right-Aligned [ MIC ] Card
   const formCard = document.createElement("div");
-  formCard.className = "card";
+  formCard.className = "card loto-entry-card is-collapsed";
+
+  const entryTopBar = document.createElement("div");
+  entryTopBar.className = "loto-entry-topbar";
+  entryTopBar.dataset.singleRow = "true";
+
+  const toggleFormBtn = document.createElement("button");
+  toggleFormBtn.type = "button";
+  toggleFormBtn.id = "btn-loto-form-toggle";
+  toggleFormBtn.className = "btn-loto-form-toggle";
+  toggleFormBtn.setAttribute("aria-expanded", "false");
+  toggleFormBtn.setAttribute("aria-controls", "loto-entry-drawer");
+  const toggleFormLabel = document.createElement("span");
+  toggleFormLabel.textContent = "ADD TO LOTO";
+  const toggleFormChevron = document.createElement("span");
+  setDisclosureChevron(toggleFormChevron, false);
+  toggleFormBtn.append(toggleFormLabel, toggleFormChevron);
 
   const voiceBtn = document.createElement("button");
   voiceBtn.type = "button";
-  voiceBtn.className = "voice-hold-btn";
-  voiceBtn.textContent = "HOLD: VOICE → LOTO";
+  voiceBtn.id = "btn-loto-voice";
+  voiceBtn.className = "btn-loto-mic";
+  voiceBtn.title = "HOLD: VOICE TO LOTO";
+  voiceBtn.setAttribute("aria-label", "HOLD: VOICE TO LOTO");
+  voiceBtn.appendChild(createUiIcon("mic"));
+
+  entryTopBar.append(toggleFormBtn, voiceBtn);
+
+  const entryDrawer = document.createElement("div");
+  entryDrawer.id = "loto-entry-drawer";
+  entryDrawer.className = "loto-entry-drawer hidden";
 
   const formGrid = document.createElement("div");
   formGrid.className = "loto-form-grid";
@@ -175,6 +200,10 @@ export function mountLotoPage(container: HTMLElement): void {
   locInput.id = "loto-location-input";
   locInput.placeholder = "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)...";
   locInput.maxLength = 32;
+  locInput.autocomplete = "off";
+  locInput.setAttribute("autocorrect", "off");
+  locInput.setAttribute("autocapitalize", "characters");
+  locInput.setAttribute("enterkeyhint", "done");
   locGroup.append(locLabel, locInput);
 
   const descGroup = document.createElement("div");
@@ -186,6 +215,9 @@ export function mountLotoPage(container: HTMLElement): void {
   descInput.id = "loto-desc-input";
   descInput.placeholder = "BREAKER / VALVE / LOCKOUT ITEM...";
   descInput.maxLength = 80;
+  descInput.autocomplete = "off";
+  descInput.setAttribute("autocapitalize", "characters");
+  descInput.setAttribute("enterkeyhint", "done");
   descGroup.append(descLabel, descInput);
 
   formGrid.append(typeGroup, locGroup, descGroup);
@@ -195,10 +227,27 @@ export function mountLotoPage(container: HTMLElement): void {
 
   const addLotoBtn = document.createElement("button");
   addLotoBtn.type = "button";
+  addLotoBtn.id = "btn-loto-save";
   addLotoBtn.className = "btn-primary btn-full";
-  addLotoBtn.textContent = "ADD TO LOTO";
+  addLotoBtn.textContent = "SAVE TO LOTO";
 
-  formCard.append(voiceBtn, formGrid, customFieldsWrap, addLotoBtn);
+  entryDrawer.append(formGrid, customFieldsWrap, addLotoBtn);
+  formCard.append(entryTopBar, entryDrawer);
+
+  let isFormExpanded = false;
+  let lastRenderedAcId = "";
+  const setFormExpanded = (expanded: boolean): void => {
+    isFormExpanded = expanded;
+    formCard.classList.toggle("is-collapsed", !expanded);
+    entryDrawer.classList.toggle("hidden", !expanded);
+    toggleFormBtn.setAttribute("aria-expanded", String(expanded));
+    setDisclosureChevron(toggleFormChevron, expanded);
+  };
+
+  // Zero auto-focus on expand so touch soft keyboard never pops over LOTO TYPE
+  toggleFormBtn.addEventListener("click", () => {
+    setFormExpanded(!isFormExpanded);
+  });
 
   // Grouped LOTO Lists Host
   const listsHost = document.createElement("div");
@@ -265,7 +314,9 @@ export function mountLotoPage(container: HTMLElement): void {
 
   typeSelect.addEventListener("change", renderCustomFieldInputs);
 
+  let isSubmittingLoto = false;
   const handleAddLoto = async (): Promise<void> => {
+    if (isSubmittingLoto) return;
     const ac = getActiveAircraft();
     if (!ac) return;
     if (!locInput.value.trim() && !descInput.value.trim()) {
@@ -273,24 +324,30 @@ export function mountLotoPage(container: HTMLElement): void {
       return;
     }
 
-    const customVals: Record<string, string> = {};
-    for (const [lbl, inp] of customInputsMap.entries()) {
-      const val = inp.value.trim();
-      if (val) customVals[lbl] = val;
-    }
+    isSubmittingLoto = true;
+    try {
+      const customVals: Record<string, string> = {};
+      for (const [lbl, inp] of customInputsMap.entries()) {
+        const val = inp.value.trim();
+        if (val) customVals[lbl] = val;
+      }
 
-    const created = await addAircraftLotoItem(ac.id, {
-      type: typeSelect.value || "cb",
-      location: locInput.value,
-      description: descInput.value,
-      custom: customVals
-    });
+      const created = await addAircraftLotoItem(ac.id, {
+        type: typeSelect.value || "cb",
+        location: locInput.value,
+        description: descInput.value,
+        custom: customVals
+      });
 
-    if (created) {
-      locInput.value = "";
-      descInput.value = "";
-      for (const inp of customInputsMap.values()) inp.value = "";
-      showToast("ADDED TO LOTO", "success");
+      if (created) {
+        locInput.value = "";
+        descInput.value = "";
+        for (const inp of customInputsMap.values()) inp.value = "";
+        setFormExpanded(false);
+        showToast("ADDED TO LOTO", "success");
+      }
+    } finally {
+      isSubmittingLoto = false;
     }
   };
 
@@ -298,17 +355,20 @@ export function mountLotoPage(container: HTMLElement): void {
     void handleAddLoto();
   });
 
-  descInput.addEventListener("keydown", (ev: KeyboardEvent) => {
+  const onManualEnterSubmit = (ev: KeyboardEvent): void => {
     if (ev.key === "Enter") {
       ev.preventDefault();
       void handleAddLoto();
     }
-  });
+  };
+  locInput.addEventListener("keydown", onManualEnterSubmit);
+  descInput.addEventListener("keydown", onManualEnterSubmit);
 
   bindHoldToDictate({
     button: voiceBtn,
-    idleLabel: "HOLD: VOICE → LOTO",
+    idleLabel: "HOLD: VOICE TO LOTO",
     recordingLabel: "LISTENING...",
+    iconOnly: true,
     context: "loto",
     reviewConfig: {
       mode: "loto",
@@ -369,6 +429,10 @@ export function mountLotoPage(container: HTMLElement): void {
       return;
     }
 
+    if (ac.id !== lastRenderedAcId) {
+      lastRenderedAcId = ac.id;
+      setFormExpanded(false);
+    }
     backTail.textContent = ac.tail;
     backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
     backBtn.title = `BACK TO ${ac.tail}`;
@@ -412,6 +476,11 @@ export function mountLotoPage(container: HTMLElement): void {
     verifyAllBtn.disabled = openLotoCount === 0;
   };
 
+  onAppEvent("navigate", ({ page }) => {
+    if (page === "loto") {
+      setFormExpanded(false);
+    }
+  });
   onAppEvent("aircraft_changed", renderLotoLists);
   onAppEvent("profile_changed", renderLotoLists);
   onAppEvent("crew_group_switched", renderLotoLists);
