@@ -298,3 +298,32 @@ export function mapApiModelToFleet(rawModel: string): string {
 
   return "";
 }
+
+export function normalizeWorkerAircraftTail(raw: string): string {
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "")
+    .replace(/[^A-Z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!clean) return "";
+
+  if (/^[A-Z0-9]{1,3}-[A-Z0-9]{1,5}$/.test(clean) && !clean.startsWith("N-")) {
+    return clean;
+  }
+  const noHyphen = clean.replace(/-/g, "");
+  if (/^N[1-9][0-9A-Z]{0,7}$/.test(noHyphen) && noHyphen.length >= 2) {
+    return noHyphen;
+  }
+  if (/^[1-9]\d{0,3}[A-Z]{1,2}$/.test(noHyphen) && noHyphen.length <= 6) {
+    return `N${noHyphen}`;
+  }
+  if (/^[1-9]\d{1,3}$/.test(noHyphen)) {
+    return `N${noHyphen}`;
+  }
+  if (/^[A-MO-Z][A-Z0-9]{2,6}$/.test(clean)) {
+    return clean;
+  }
+  return "";
+}

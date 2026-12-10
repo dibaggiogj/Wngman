@@ -498,25 +498,67 @@ export class GlobalAdminDO implements DurableObject {
     }
 
     if (path === "/feedback" && request.method === "GET") {
-      const rows = this.ctx.storage.sql
-        .exec<FeedbackSqlRow>(
-          "SELECT * FROM feedback_items ORDER BY created_at DESC LIMIT 300"
+      const validStatuses = new Set(["OPEN", "REVIEWING", "PLANNED", "RESOLVED", "ARCHIVED"]);
+      const validCategories = new Set(["FEEDBACK", "BUG", "FEATURE"]);
+      const rawStatus = (url.searchParams.get("status") ?? "").trim().toUpperCase();
+      const rawCategory = (url.searchParams.get("category") ?? "").trim().toUpperCase();
+      const statusFilter = validStatuses.has(rawStatus) ? rawStatus : "";
+      const categoryFilter = validCategories.has(rawCategory) ? rawCategory : "";
+      const rawCursor = Number(url.searchParams.get("cursor") ?? "0");
+      const cursorTs = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const limit = Math.max(1, Math.min(100, Math.floor(Number(url.searchParams.get("limit")) || 50)));
+
+      const statusRows = this.ctx.storage.sql
+        .exec<{ status: string; c: number }>(
+          "SELECT status, COUNT(*) as c FROM feedback_items GROUP BY status"
         )
         .toArray();
-
+      let totalCount = 0;
       let openCount = 0;
+      for (const sr of statusRows) {
+        const cnt = Number(sr.c) || 0;
+        totalCount += cnt;
+        if (String(sr.status) === "OPEN") openCount += cnt;
+      }
+
+      const whereClauses: string[] = [];
+      const bindings: SqlStorageValue[] = [];
+      if (statusFilter) {
+        whereClauses.push("status = ?");
+        bindings.push(statusFilter);
+      }
+      if (categoryFilter) {
+        whereClauses.push("category = ?");
+        bindings.push(categoryFilter);
+      }
+      if (cursorTs > 0) {
+        whereClauses.push("created_at < ?");
+        bindings.push(cursorTs);
+      }
+      const whereSql = whereClauses.length > 0 ? ` WHERE ${whereClauses.join(" AND ")}` : "";
+      bindings.push(limit + 1);
+
+      const fetchedRows = this.ctx.storage.sql
+        .exec<FeedbackSqlRow>(
+          `SELECT * FROM feedback_items${whereSql} ORDER BY created_at DESC LIMIT ?`,
+          ...bindings
+        )
+        .toArray();
+      const hasMore = fetchedRows.length > limit;
+      const rows = hasMore ? fetchedRows.slice(0, limit) : fetchedRows;
+      const nextCursor =
+        hasMore && rows.length > 0 ? String(rows[rows.length - 1]!.created_at) : null;
+
       const sums: Record<string, number> = {};
       const counts: Record<string, number> = {};
 
       const items = rows.map((r) => {
-        if (r.status === "OPEN") openCount += 1;
         let parsedPayload: Record<string, unknown> = {};
         try {
           parsedPayload = JSON.parse(r.payload_json) as Record<string, unknown>;
         } catch {
           parsedPayload = {};
         }
-
         const ratings = parsedPayload.ratings as Record<string, unknown> | undefined;
         if (ratings && typeof ratings === "object") {
           for (const k of RATING_KEYS) {
@@ -527,7 +569,6 @@ export class GlobalAdminDO implements DurableObject {
             }
           }
         }
-
         return {
           ...parsedPayload,
           id: r.id,
@@ -546,8 +587,9 @@ export class GlobalAdminDO implements DurableObject {
 
       return jsonResponse({
         items,
+        nextCursor,
         summary: {
-          total: items.length,
+          total: totalCount,
           openCount,
           averages
         }

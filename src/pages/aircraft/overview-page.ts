@@ -244,7 +244,14 @@ export function mountOverviewPage(container: HTMLElement): void {
   flightFreshnessEl.className = "ac-flight-freshness hidden";
   flightFreshnessEl.id = "ac-flight-freshness";
 
-  infoCard.append(idBox, infoGrid, flightCrewHintEl, flightFreshnessEl);
+  const remoteClosedBannerEl = document.createElement("div");
+  remoteClosedBannerEl.className = "ac-remote-closed-banner hidden";
+  remoteClosedBannerEl.id = "ac-remote-closed-banner";
+  remoteClosedBannerEl.setAttribute("role", "status");
+  const remoteClosedTextEl = document.createElement("span");
+  remoteClosedBannerEl.append(createStatusSilhouette("caution"), remoteClosedTextEl);
+
+  infoCard.append(idBox, infoGrid, flightCrewHintEl, flightFreshnessEl, remoteClosedBannerEl);
 
   // 2. 737 Section Divider
   const dividerEl = document.createElement("div");
@@ -467,6 +474,14 @@ export function mountOverviewPage(container: HTMLElement): void {
       flightFreshnessEl.textContent = "";
       flightFreshnessEl.classList.remove("is-stale");
       flightFreshnessEl.classList.add("hidden");
+    }
+
+    if (ac.remoteClosedBy) {
+      setTwoDisplayHeading(remoteClosedTextEl, `CLOSED BY ${ac.remoteClosedBy}`, "YOU HAVE OPEN ITEMS", " — ");
+      remoteClosedBannerEl.classList.remove("hidden");
+    } else {
+      remoteClosedTextEl.textContent = "";
+      remoteClosedBannerEl.classList.add("hidden");
     }
 
     syncInputValueSafely(flightField.input, ac.flight);

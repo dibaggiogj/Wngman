@@ -579,9 +579,29 @@ export async function handleCrewRoomAircraftHttp(
     };
     const cur = host.getAcState();
     const reqTurn = typeof body.turnId === "string" ? body.turnId.trim().slice(0, 64) : "";
-    const curTurn = typeof cur.turnId === "string" ? cur.turnId.trim().slice(0, 64) : "";
-    if (!cur.closed && reqTurn && curTurn && reqTurn !== curTurn) {
-      return jsonResponse({ ok: true, ignoredStaleTurn: true, aircraft: cur });
+    if (!reqTurn) {
+      return errorJson("TURN ID REQUIRED TO CLOSE AIRCRAFT", "MISSING_TURN_ID", 400);
+    }
+    const ensuredOpen = !cur.closed && cur.tail ? (host.ensureOpenTurnState(cur) ?? cur) : cur;
+    const curTurn = typeof ensuredOpen.turnId === "string" ? ensuredOpen.turnId.trim().slice(0, 64) : "";
+    if (!ensuredOpen.closed && curTurn && reqTurn !== curTurn) {
+      return jsonResponse({ ok: true, ignoredStaleTurn: true, aircraft: ensuredOpen });
+    }
+    if (!ensuredOpen.closed && ensuredOpen.tail) {
+      const openLoto = Array.isArray(ensuredOpen.loto)
+        ? ensuredOpen.loto.some((item) => item && typeof item === "object" && !item.done)
+        : false;
+      const openCowls =
+        ensuredOpen.cowlDoorStates && typeof ensuredOpen.cowlDoorStates === "object"
+          ? Object.values(ensuredOpen.cowlDoorStates).some((st) => st === "open")
+          : false;
+      if (openLoto || openCowls) {
+        return errorJson(
+          "CLOSE OUT BLOCKED — RESOLVE OPEN LOTO OR COWLS / DOORS FIRST",
+          "CLOSEOUT_SAFETY_BLOCKED",
+          409
+        );
+      }
     }
 
     const resolvedTurn = curTurn || reqTurn;

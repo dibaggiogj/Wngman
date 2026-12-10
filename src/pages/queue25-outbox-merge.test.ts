@@ -16,9 +16,11 @@ import {
 import {
   addAircraftLotoItem,
   addAircraftPhoto,
+  applyRemoteAircraftPatch,
   closeOutAircraftTab,
   getAircraftById,
   getOpenAircraftTabs,
+  handleRemoteAircraftCloseout,
   initAircraftStore,
   openOrFocusAircraftTab,
   setAircraftFleet,
@@ -55,6 +57,8 @@ describe("Build Queue #25 — Q25.5 Durable Outbox, Caution-Bias Merge, Orphaned
       lastName: "SMITH",
       firstInitial: "J",
       station: "KDAL",
+      crewToken: "test.crew.session",
+      crewGroupId: "GRP_TEST",
       myFleets: {
         commercialEnabled: true,
         gaEnabled: false,
@@ -237,9 +241,26 @@ describe("Build Queue #25 — Q25.5 Durable Outbox, Caution-Bias Merge, Orphaned
     const acId = opened.aircraft!.id;
     await setAircraftFleet(acId, "747-400");
 
-    // Open Engine #3 cowl on 747-400, then switch to 2-engine 737-800 (simulating legacy/remote orphaned cowl key)
+    // Open Engine #3 cowl on 747-400: local setAircraftFleet MUST block while openCowlCount > 0 (Q25.6.1)!
     await tapAircraftCowlDoorCard(acId, "eng_3_core");
-    await setAircraftFleet(acId, "737-800");
+    const blockedSwitch = await setAircraftFleet(acId, "737-800");
+    expect(blockedSwitch.ok).toBe(false);
+    expect(blockedSwitch.blockedByOpenCowls).toBe(true);
+    expect(getAircraftById(acId)?.fleet).toBe("747-400");
+
+    // Remote closeout while open safety items exist MUST refuse auto-archive & preserve tab with remoteClosedBy!
+    const didRemoteClose = await handleRemoteAircraftCloseout("N747PA", "KDAL", {
+      closedTurnId: opened.aircraft!.turnId,
+      closedBy: "JONES M."
+    });
+    expect(didRemoteClose).toBe(false);
+    expect(getAircraftById(acId)?.remoteClosedBy).toBe("JONES M");
+
+    // Remote fleet update to 2-engine 737-800 synthesizes UNLISTED / PREVIOUS FLEET orphaned card!
+    await applyRemoteAircraftPatch("N747PA", "KDAL", {
+      turnId: opened.aircraft!.turnId,
+      fleet: "737-800"
+    });
 
     const afterSwitch = getAircraftById(acId)!;
     const safety = computeAircraftSafetyCounts(afterSwitch);

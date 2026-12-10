@@ -37,7 +37,7 @@ type WorkerFileHandle = Omit<
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 const pathQueues = new Map<string, Promise<void>>();
 
-function normalizeWngmanSegments(rawPath: string): string[] {
+export function normalizeWngmanSegments(rawPath: string): string[] {
   const cleaned = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   if (!cleaned) {
     throw new Error("EMPTY_OPFS_PATH");
@@ -203,7 +203,7 @@ async function deleteEntry(
   }
 }
 
-function classifyOpfsWorkerErrorCode(err: unknown): string {
+export function classifyOpfsWorkerErrorCode(err: unknown): string {
   if (err instanceof DOMException && err.name === "QuotaExceededError") {
     return "QUOTA_EXCEEDED";
   }
@@ -220,13 +220,20 @@ function classifyOpfsWorkerErrorCode(err: unknown): string {
   return "OPFS_WORKER_ERROR";
 }
 
-async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
+export async function handleRequest(
+  msg: OpfsWorkerRequest,
+  postReply: (
+    res: OpfsWorkerResponse,
+    transfer?: Transferable[]
+  ) => void = (res, transfer) =>
+    transfer ? workerScope.postMessage(res, transfer) : workerScope.postMessage(res)
+): Promise<void> {
   try {
     switch (msg.op) {
       case "ping": {
         await getRootDir();
         const res: OpfsWorkerResponse = { id: msg.id, ok: true, exists: true };
-        workerScope.postMessage(res);
+        postReply(res);
         return;
       }
       case "write": {
@@ -236,7 +243,7 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
           writeBinaryFileAtomic(segments, msg.buffer, msg.id)
         );
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
-        workerScope.postMessage(res);
+        postReply(res);
         return;
       }
       case "read": {
@@ -245,7 +252,7 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
         const buf = await enqueuePathOperation(key, () => readBinaryFile(segments));
         if (!buf) {
           const res: OpfsWorkerResponse = { id: msg.id, ok: true, exists: false };
-          workerScope.postMessage(res);
+          postReply(res);
           return;
         }
         const res: OpfsWorkerResponse = {
@@ -254,7 +261,7 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
           exists: true,
           buffer: buf
         };
-        workerScope.postMessage(res, [buf]);
+        postReply(res, [buf]);
         return;
       }
       case "delete": {
@@ -262,7 +269,7 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
         const key = segments.join("/");
         await enqueuePathOperation(key, () => deleteEntry(segments, false));
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
-        workerScope.postMessage(res);
+        postReply(res);
         return;
       }
       case "deletePrefix": {
@@ -271,7 +278,7 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
         await awaitMatchingPrefixQueues(key);
         await enqueuePathOperation(key, () => deleteEntry(segments, true));
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
-        workerScope.postMessage(res);
+        postReply(res);
         return;
       }
     }
@@ -283,7 +290,7 @@ async function handleRequest(msg: OpfsWorkerRequest): Promise<void> {
       code,
       message: err instanceof Error ? err.message : "OPFS worker failure"
     };
-    workerScope.postMessage(res);
+    postReply(res);
   }
 }
 

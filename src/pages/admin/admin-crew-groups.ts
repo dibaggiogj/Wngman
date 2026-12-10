@@ -111,23 +111,30 @@ function openCreateGroupModal(
   });
 }
 
+let groupsLoadSeq = 0;
+
 export async function renderAdminCrewGroupsSubTab(
-  host: HTMLElement
+  host: HTMLElement,
+  isStillActive: () => boolean = () => true
 ): Promise<void> {
   let groups: AdminCrewGroupItem[] = [];
   let selectedGroupId: string | null = null;
   let showArchived = false;
 
   const loadAllGroups = async (): Promise<boolean> => {
+    groupsLoadSeq += 1;
+    const seq = groupsLoadSeq;
     host.innerHTML = `<div class="empty-note">LOADING CREW GROUPS...</div>`;
     try {
       const res = await apiFetchJson<AdminGroupsResponse>(
         "/api/admin/crew-groups",
         { auth: "admin", diagnosticScope: "ADMIN_GROUPS" }
       );
+      if (seq !== groupsLoadSeq || !isStillActive()) return false;
       groups = [...(res.groups ?? [])];
       return true;
     } catch (err: unknown) {
+      if (seq !== groupsLoadSeq || !isStillActive()) return false;
       if (!handleAdminAuthFailure(err)) {
         host.innerHTML = `<div class="admin-error">UNABLE TO LOAD CREW GROUPS</div>`;
       }

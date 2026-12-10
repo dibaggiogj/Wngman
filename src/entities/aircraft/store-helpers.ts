@@ -123,6 +123,7 @@ export function buildToggledNotesList(
 export interface RemoteCloseoutMatchOptions {
   readonly closedTurnId?: string;
   readonly closedAt?: number;
+  readonly closedBy?: string;
   readonly isLiveEvent?: boolean;
   readonly wasSyncedToRoom?: boolean;
 }

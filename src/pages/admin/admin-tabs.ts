@@ -51,15 +51,21 @@ function makeStatBox(label: string, value: string): HTMLElement {
   return box;
 }
 
+let adminSubViewSeq = 0;
+
 export async function renderAdminFlightQuotaTab(
-  host: HTMLElement
+  host: HTMLElement,
+  isParentActive: () => boolean = () => true
 ): Promise<void> {
+  adminSubViewSeq += 1;
+  const seq = adminSubViewSeq;
   host.innerHTML = `<div class="empty-note">LOADING FLIGHT API QUOTA...</div>`;
   try {
     const data = await apiFetchJson<AdminApiSettingsPayload>(
       "/api/admin/api-settings",
       { auth: "admin", diagnosticScope: "ADMIN_QUOTA" }
     );
+    if (seq !== adminSubViewSeq || !isParentActive()) return;
     host.innerHTML = "";
 
     const quotaCard = document.createElement("div");
@@ -161,7 +167,7 @@ export async function renderAdminFlightQuotaTab(
             diagnosticScope: "ADMIN_QUOTA"
           });
           showToast("FLIGHT API SETTINGS UPDATED", "success");
-          void renderAdminFlightQuotaTab(host);
+          void renderAdminFlightQuotaTab(host, isParentActive);
         } catch (err: unknown) {
           if (!handleAdminAuthFailure(err)) {
             showToast("FAILED TO SAVE SETTINGS", "error");
@@ -173,6 +179,7 @@ export async function renderAdminFlightQuotaTab(
     cfgCard.append(cfgHead, formGrid, saveBtn);
     host.append(quotaCard, cfgCard);
   } catch (err: unknown) {
+    if (seq !== adminSubViewSeq || !isParentActive()) return;
     if (handleAdminAuthFailure(err)) return;
     host.innerHTML = `<div class="admin-error">UNABLE TO LOAD FLIGHT API QUOTA</div>`;
   }
@@ -180,14 +187,18 @@ export async function renderAdminFlightQuotaTab(
 
 export async function renderAdminCostsTab(
   host: HTMLElement,
-  onSummaryChanged: () => void
+  onSummaryChanged: () => void,
+  isParentActive: () => boolean = () => true
 ): Promise<void> {
+  adminSubViewSeq += 1;
+  const seq = adminSubViewSeq;
   host.innerHTML = `<div class="empty-note">LOADING COSTS LEDGER...</div>`;
   try {
     const data = await apiFetchJson<AdminCostsPayload>("/api/admin/costs", {
       auth: "admin",
       diagnosticScope: "ADMIN_COSTS"
     });
+    if (seq !== adminSubViewSeq || !isParentActive()) return;
     host.innerHTML = "";
 
     const addCard = document.createElement("div");
@@ -244,7 +255,7 @@ export async function renderAdminCostsTab(
           });
           showToast("EXPENSE LOGGED", "success");
           onSummaryChanged();
-          void renderAdminCostsTab(host, onSummaryChanged);
+          void renderAdminCostsTab(host, onSummaryChanged, isParentActive);
         } catch (err: unknown) {
           if (!handleAdminAuthFailure(err)) showToast("SAVE FAILED", "error");
         }
@@ -294,7 +305,13 @@ export async function renderAdminCostsTab(
           auth: "admin",
           body: { ...entry, status: stSelect.value },
           diagnosticScope: "ADMIN_COSTS"
-        }).then(() => onSummaryChanged());
+        })
+          .then(() => onSummaryChanged())
+          .catch((err: unknown) => {
+            if (!handleAdminAuthFailure(err)) {
+              showToast("STATUS UPDATE FAILED", "error");
+            }
+          });
       });
 
       const delBtn = document.createElement("button");
@@ -305,10 +322,16 @@ export async function renderAdminCostsTab(
         void apiFetchJson(
           `/api/admin/costs/entry?id=${encodeURIComponent(entry.id)}`,
           { method: "DELETE", auth: "admin", diagnosticScope: "ADMIN_COSTS" }
-        ).then(() => {
-          onSummaryChanged();
-          void renderAdminCostsTab(host, onSummaryChanged);
-        });
+        )
+          .then(() => {
+            onSummaryChanged();
+            void renderAdminCostsTab(host, onSummaryChanged, isParentActive);
+          })
+          .catch((err: unknown) => {
+            if (!handleAdminAuthFailure(err)) {
+              showToast("DELETE FAILED", "error");
+            }
+          });
       });
 
       actions.append(stSelect, delBtn);
@@ -318,16 +341,20 @@ export async function renderAdminCostsTab(
 
     host.appendChild(listWrap);
   } catch (err: unknown) {
+    if (seq !== adminSubViewSeq || !isParentActive()) return;
     if (handleAdminAuthFailure(err)) return;
     host.innerHTML = `<div class="admin-error">UNABLE TO LOAD COSTS LEDGER</div>`;
   }
 }
 
 export async function renderAdminCrewSecurityTab(
-  host: HTMLElement
+  host: HTMLElement,
+  isParentActive: () => boolean = () => true
 ): Promise<void> {
+  if (!isParentActive()) return;
   host.innerHTML = "";
   let activeSubTab: "groups" | "template" = "groups";
+  let subSeq = 0;
 
   const subTabBar = document.createElement("div");
   subTabBar.className = "admin-subtab-bar";
@@ -354,10 +381,13 @@ export async function renderAdminCrewSecurityTab(
   host.append(subTabBar, subHost);
 
   const syncSubTab = (): void => {
+    subSeq += 1;
+    const expectedSub = subSeq;
+    const isActiveSub = (): boolean => isParentActive() && expectedSub === subSeq;
     groupsBtn.classList.toggle("active", activeSubTab === "groups");
     templateBtn.classList.toggle("active", activeSubTab === "template");
     if (activeSubTab === "groups") {
-      void renderAdminCrewGroupsSubTab(subHost);
+      void renderAdminCrewGroupsSubTab(subHost, isActiveSub);
     } else {
       void renderAdminSendTemplateSubTab(subHost);
     }

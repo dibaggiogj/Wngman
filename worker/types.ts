@@ -1,7 +1,10 @@
 import {
   WORKER_IATA3_BY_NON_K_ICAO,
-  WORKER_NON_K_ICAO_BY_IATA3
+  WORKER_NON_K_ICAO_BY_IATA3,
+  normalizeWorkerAircraftTail
 } from "./station-fleet-catalog";
+
+export { normalizeWorkerAircraftTail };
 
 export interface WorkerEnv {
   readonly CREW_ROOMS: DurableObjectNamespace;
@@ -329,8 +332,8 @@ export function buildScopedDoRoomId(
       };
     }
 
-    const cleanTail = rawSuffix.toUpperCase();
-    if (!/^[A-Z0-9-]{2,10}$/.test(cleanTail)) return null;
+    const cleanTail = normalizeWorkerAircraftTail(rawSuffix);
+    if (!cleanTail) return null;
     return {
       clientRoomId: `ac:${stationIcao}:${cleanTail}`,
       doRoomId: `ac:${groupId}:${stationIcao}:${cleanTail}`

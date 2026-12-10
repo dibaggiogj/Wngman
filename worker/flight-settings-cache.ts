@@ -4,6 +4,7 @@ import {
   buildEnvCacheUrl,
   getAdminDoStub,
   normalizeAppEnv,
+  normalizeWorkerAircraftTail,
   type ApiSettingsRecord,
   type WorkerEnv
 } from "./types";
@@ -26,12 +27,9 @@ export const FlightLookupQuerySchema = z.object({
   tail: z
     .string()
     .trim()
-    .transform((raw) => {
-      const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      return clean.startsWith("N") ? clean : clean ? `N${clean}` : "";
-    })
-    .refine((val) => /^N[1-9][0-9A-Z]{0,4}$/.test(val) && val.length >= 2, {
-      message: "INVALID US TAIL NUMBER"
+    .transform((raw) => normalizeWorkerAircraftTail(raw))
+    .refine((val) => val.length >= 2, {
+      message: "INVALID AIRCRAFT TAIL NUMBER"
     }),
   station: z.string().max(12).optional(),
   force: z.string().max(4).optional()

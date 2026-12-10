@@ -268,8 +268,13 @@ export function openAircraftFleetPickerModal(
             fleet === currentFleet ? "fleet-pill-btn active" : "fleet-pill-btn";
           btn.textContent = fleet;
           btn.addEventListener("click", () => {
-            void setAircraftFleet(aircraftId, fleet);
-            handle.close();
+            void setAircraftFleet(aircraftId, fleet).then((res) => {
+              if (!res.ok) {
+                showToast(res.error ?? "CANNOT CHANGE FLEET", "error");
+                return;
+              }
+              handle.close();
+            });
           });
           myRow.appendChild(btn);
         }
@@ -315,8 +320,13 @@ export function openAircraftFleetPickerModal(
               : "fleet-toggle-chip";
           chip.textContent = fleet;
           chip.addEventListener("click", () => {
-            void setAircraftFleet(aircraftId, fleet);
-            handle.close();
+            void setAircraftFleet(aircraftId, fleet).then((res) => {
+              if (!res.ok) {
+                showToast(res.error ?? "CANNOT CHANGE FLEET", "error");
+                return;
+              }
+              handle.close();
+            });
           });
           body.appendChild(chip);
         }

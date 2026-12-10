@@ -14,9 +14,10 @@ Apply these rules whenever inspecting, adding, or modifying Cloudflare Worker ro
 2. **Shared Zod Input Validation & Module Isolation:**
    - Validate 100% of path params, query strings, headers, and JSON payloads with strict Zod schemas before touching Durable Objects, caches, or upstream APIs.
    - Keep `worker/**` 100% isolated from browser-only `src/**` modules.
-3. **Fail-Closed Authentication (`JWT_SECRET` & 3FA Owner Admin):**
-   - Verify HMAC-SHA256 tokens using `JWT_SECRET` via Web Crypto constant-time checks; reject immediately (`401` / `403` / `503`) if required secrets are unset or Crew QR key version is rotated.
-   - Gate all `/api/admin/*` routes behind full 3FA (`Email` + salted PBKDF2-SHA256 `Password` + RFC 6238 `TOTP`) and isolate station-scoped Crew Room / Hub routes against cross-station spoofing.
+3. **Fail-Closed Authentication (`JWT_SECRET`, `ADMIN_JWT_SECRET` & Tenant Isolation Boundary):**
+   - Verify Crew HMAC-SHA256 tokens using environment-isolated `JWT_SECRET` (`typ: "crew_session"` with server-pinned `deviceId` on operational routes; `typ: "crew_invite"` accepted only on `POST /api/crew/unlock`), and verify Owner Admin tokens exclusively with a distinct `ADMIN_JWT_SECRET` (`!== JWT_SECRET`, numeric `exp`, DO-backed `sessionVersion` + single-use `last_totp_step`); reject immediately (`401` / `403` / `503`) if required secrets are unset or Crew QR key version is rotated.
+   - Gate all `/api/admin/*` routes behind full 3FA (`Email` + salted PBKDF2-SHA256 `Password` [`<= 100,000` iterations] + RFC 6238 `TOTP`) and isolate station-scoped Crew Room / Hub routes against cross-station room-ID mismatch.
+   - **Tenant Isolation Boundary (`groupId` vs. Mechanic-Selectable `stationIcao`):** `groupId` is the hard security/tenant isolation boundary across `CrewRoomDO`, `StationHubDO`, Edge Cache keys, and SFU roster track pulls. Within an authorized `groupId`, `stationIcao` is intentionally mechanic-selectable in `PROFILE` so traveling/TDY line & AOG crews can switch stations seamlessly; airlines or MROs requiring hard station-level isolation provision separate Crew Groups per station.
 4. **Payload Caps & Edge Rate Limiting:**
    - Enforce the `64 KB` (`65,536`-byte) request body ceiling (`413` on oversize bodies) at entry before JSON parsing.
    - Enforce per-IP / per-station edge rate limits (`429`) on auth/unlock, lobby creation, feedback ingestion, and upstream proxy routes.

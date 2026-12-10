@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearEdgeRateLimitsForTests } from "./auth";
+import { clearEdgeRateLimitsForTests, computeTotpCode } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
   TEST_CREW_CODE,
+  TEST_TOTP_BASE32,
   createMockExecutionContext,
   createStatefulWorkerEnv
 } from "./test-do-harness";
@@ -292,5 +293,235 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
     expect(((await hijackAttempt.json()) as { code: string }).code).toBe(
       "STALE_TURN_CONFLICT"
     );
+  });
+
+  it("Q25.6: enforces /api/aircraft/close turnId + zero-open-safety interlock, rebases ±5m clock-skewed timer endsAt, enforces /api/room/ws Origin, and paginates /api/admin/feedback + /api/admin/costs with true SQL GROUP BY totals", async () => {
+    const fakeNow = 1_786_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => fakeNow);
+    const { env } = await createStatefulWorkerEnv();
+    const ctx = createMockExecutionContext();
+    const crewToken = await unlockToken(env, "dev_q256_1");
+    const crewHeaders = {
+      Origin: "https://downlockhud.app",
+      "Content-Type": "application/json",
+      "X-Wngman-Crew-Token": crewToken
+    };
+
+    // 1. /api/room/ws without valid Origin header is rejected with 403 FORBIDDEN_ORIGIN
+    const wsNoOrigin = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/room/ws?station=KDAL&roomId=ac:KDAL:N737SW", {
+        headers: { Upgrade: "websocket", "X-Wngman-Crew-Token": crewToken }
+      }),
+      env,
+      ctx
+    );
+    expect(wsNoOrigin.status).toBe(403);
+
+    // 2. Clock-skewed iPad (-5 minutes behind server) creates a 10-minute timer -> CrewRoomDO rebases endsAt to serverNow + 10m!
+    const skewedClientNow = fakeNow - 5 * 60_000;
+    const joinRes = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/aircraft/join", {
+        method: "POST",
+        headers: crewHeaders,
+        body: JSON.stringify({
+          station: "KDAL",
+          tail: "9V-SMA",
+          actorName: "SMITH J.",
+          aircraft: {
+            turnId: "turn_skew_1",
+            clientNowMs: skewedClientNow,
+            timers: [
+              {
+                id: "tmr_skew",
+                label: "SEALANT CURE",
+                endsAt: skewedClientNow + 10 * 60_000,
+                durationSec: 600,
+                createdBy: "SMITH J"
+              }
+            ],
+            cowlDoorStates: { eng_1_core: "open" }
+          }
+        })
+      }),
+      env,
+      ctx
+    );
+    expect(joinRes.status).toBe(200);
+    const joinData = (await joinRes.json()) as {
+      aircraft: { tail: string; timers: { endsAt: number }[] };
+    };
+    expect(joinData.aircraft.tail).toBe("9V-SMA");
+    expect(joinData.aircraft.timers[0]?.endsAt).toBe(fakeNow + 10 * 60_000);
+
+    // 3. /api/aircraft/close requires turnId (400) and blocks while open cowls/LOTO remain (409)
+    const closeNoTurn = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/aircraft/close", {
+        method: "POST",
+        headers: crewHeaders,
+        body: JSON.stringify({ station: "KDAL", tail: "9V-SMA" })
+      }),
+      env,
+      ctx
+    );
+    expect(closeNoTurn.status).toBe(400);
+
+    const closeOpenCowl = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/aircraft/close", {
+        method: "POST",
+        headers: crewHeaders,
+        body: JSON.stringify({
+          station: "KDAL",
+          tail: "9V-SMA",
+          turnId: "turn_skew_1"
+        })
+      }),
+      env,
+      ctx
+    );
+    expect(closeOpenCowl.status).toBe(409);
+
+    // 4. Admin 3FA login -> /api/admin/feedback cursor pagination + SQL GROUP BY totals matching /api/admin/summary + PUT/DELETE + /api/admin/costs CRUD
+    for (let i = 0; i < 4; i += 1) {
+      await workerEntry.fetch(
+        new Request("https://downlockhud.app/api/feedback", {
+          method: "POST",
+          headers: {
+            Origin: "https://downlockhud.app",
+            "Content-Type": "application/json",
+            "CF-Connecting-IP": `198.51.100.${10 + i}`
+          },
+          body: JSON.stringify({
+            category: i % 2 === 0 ? "BUG" : "FEATURE",
+            title: `ITEM ${i}`,
+            message: `MESSAGE ${i}`,
+            deviceId: `dev_fb_${i}`
+          })
+        }),
+        env,
+        ctx
+      );
+      vi.spyOn(Date, "now").mockImplementation(() => fakeNow + (i + 1) * 1_000);
+    }
+
+    const totp = await computeTotpCode(
+      TEST_TOTP_BASE32,
+      Math.floor((fakeNow + 3_000) / 30_000)
+    );
+    const loginRes = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/admin/login", {
+        method: "POST",
+        headers: {
+          Origin: "https://downlockhud.app",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: "swamechwn@gmail.com",
+          password: "StrongLastPass!2026",
+          totpCode: totp
+        })
+      }),
+      env,
+      ctx
+    );
+    expect(loginRes.status).toBe(200);
+    const { adminToken } = (await loginRes.json()) as { adminToken: string };
+    const adminHeaders = {
+      Origin: "https://downlockhud.app",
+      "Content-Type": "application/json",
+      "X-Wngman-Admin-Token": adminToken
+    };
+
+    const page1Res = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/admin/feedback?limit=2", {
+        headers: adminHeaders
+      }),
+      env,
+      ctx
+    );
+    expect(page1Res.status).toBe(200);
+    const page1 = (await page1Res.json()) as {
+      items: { id: string }[];
+      nextCursor: string | null;
+      summary: { total: number; openCount: number };
+    };
+    expect(page1.items).toHaveLength(2);
+    expect(page1.nextCursor).toBeTruthy();
+    expect(page1.summary.total).toBe(4);
+    expect(page1.summary.openCount).toBe(4);
+
+    // Update 1 item to RESOLVED -> summary.openCount matches /api/admin/summary (3)
+    const putFb = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/admin/feedback", {
+        method: "PUT",
+        headers: adminHeaders,
+        body: JSON.stringify({ id: page1.items[0]!.id, status: "RESOLVED" })
+      }),
+      env,
+      ctx
+    );
+    expect(putFb.status).toBe(200);
+
+    const sumRes = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/admin/summary", {
+        headers: adminHeaders
+      }),
+      env,
+      ctx
+    );
+    const sumData = (await sumRes.json()) as {
+      openFeedback: number;
+      unsubmittedCosts: number;
+    };
+    expect(sumData.openFeedback).toBe(3);
+
+    // Delete 1 feedback item
+    const delFb = await workerEntry.fetch(
+      new Request(
+        `https://downlockhud.app/api/admin/feedback?id=${encodeURIComponent(page1.items[1]!.id)}`,
+        { method: "DELETE", headers: adminHeaders }
+      ),
+      env,
+      ctx
+    );
+    expect(delFb.status).toBe(200);
+
+    // /api/admin/costs POST + GET + DELETE
+    const postCost = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/admin/costs/entry", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          billing_month: "2026-12",
+          vendor: "CLOUDFLARE",
+          billing_date: "2026-12-10",
+          amount: 25.5,
+          status: "UNSUBMITTED"
+        })
+      }),
+      env,
+      ctx
+    );
+    expect(postCost.status).toBe(200);
+    const { id: costId } = (await postCost.json()) as { id: string };
+
+    const getCosts = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/admin/costs", {
+        headers: adminHeaders
+      }),
+      env,
+      ctx
+    );
+    const costsData = (await getCosts.json()) as { entries: { id: string }[] };
+    expect(costsData.entries.map((e) => e.id)).toContain(costId);
+
+    const delCost = await workerEntry.fetch(
+      new Request(
+        `https://downlockhud.app/api/admin/costs/entry?id=${encodeURIComponent(costId)}`,
+        { method: "DELETE", headers: adminHeaders }
+      ),
+      env,
+      ctx
+    );
+    expect(delCost.status).toBe(200);
   });
 });

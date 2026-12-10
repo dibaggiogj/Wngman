@@ -614,6 +614,10 @@ export class InMemorySqlStorage {
       }
       return [];
     }
+    if (q.startsWith("DELETE FROM feedback_items WHERE id = ?")) {
+      this.feedback.delete(String(b[0]));
+      return [];
+    }
     if (q.startsWith("SELECT COUNT(*) as c FROM cost_entries WHERE status = 'UNSUBMITTED'")) {
       let c = 0;
       for (const r of this.costs.values()) if (r.status === "UNSUBMITTED") c += 1;
@@ -621,21 +625,27 @@ export class InMemorySqlStorage {
     }
     if (q.startsWith("SELECT * FROM cost_entries")) {
       return Array.from(this.costs.values())
-        .sort((x, y) => Number(y.created_at) - Number(x.created_at))
-        .slice(0, 500)
+        .sort(
+          (x, y) =>
+            String(y.billing_month ?? "").localeCompare(String(x.billing_month ?? "")) ||
+            String(y.billing_date ?? "").localeCompare(String(x.billing_date ?? "")) ||
+            Number(y.updated_at ?? 0) - Number(x.updated_at ?? 0)
+        )
+        .slice(0, 200)
         .map((r) => ({ ...r }));
     }
-    if (q.startsWith("INSERT INTO cost_entries")) {
+    if (q.startsWith("INSERT OR REPLACE INTO cost_entries") || q.startsWith("INSERT INTO cost_entries")) {
       this.costs.set(String(b[0]), {
         id: b[0]!,
-        date_iso: b[1]!,
+        billing_month: b[1]!,
         vendor: b[2]!,
-        category: b[3]!,
-        description: b[4]!,
-        amount_cents: b[5]!,
+        billing_date: b[3]!,
+        invoice_ref: b[4]!,
+        amount: b[5]!,
         status: b[6]!,
-        created_at: b[7]!,
-        updated_at: b[8]!
+        notes: b[7]!,
+        created_by: b[8]!,
+        updated_at: b[9]!
       });
       return [];
     }

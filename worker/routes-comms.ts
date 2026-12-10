@@ -26,6 +26,7 @@ import {
   isAllowedOrigin,
   jsonResponse,
   normalizeAppEnv,
+  normalizeWorkerAircraftTail,
   normalizeWorkerStationIcao,
   type WorkerEnv
 } from "./types";
@@ -40,28 +41,7 @@ function getEdgeCache(): Cache | null {
 }
 
 function sanitizeTailParam(raw: string): string {
-  const clean = raw
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  if (!clean) return "";
-  const normalized = /^[0-9]/.test(clean)
-    ? `N${clean.replace(/-/g, "")}`
-    : clean.startsWith("N")
-      ? clean.replace(/-/g, "")
-      : clean;
-  if (normalized.length < 2 || normalized.length > 10) {
-    return "";
-  }
-  if (normalized.startsWith("N") && !/^N[1-9][0-9A-Z]{1,8}$/.test(normalized)) {
-    return "";
-  }
-  if (!/^[A-Z0-9-]+$/.test(normalized)) {
-    return "";
-  }
-  return normalized;
+  return normalizeWorkerAircraftTail(raw);
 }
 
 export async function handleCrewUnlockRoute(

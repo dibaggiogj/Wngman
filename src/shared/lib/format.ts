@@ -234,11 +234,11 @@ export function parseTailOrNoseInput(raw: string): ParsedTailInput {
   }
 
   const noHyphen = clean.replace(/-/g, "");
-  if (/^N[1-9][0-9A-Z]{0,4}$/.test(noHyphen) && noHyphen.length >= 2) {
+  if (/^N[1-9][0-9A-Z]{0,7}$/.test(noHyphen) && noHyphen.length >= 2) {
     return { kind: "tail", normalized: noHyphen };
   }
 
-  if (/^[1-9]\d{0,3}[A-Z]{1,2}$/.test(noHyphen) && noHyphen.length <= 5) {
+  if (/^[1-9]\d{0,3}[A-Z]{1,2}$/.test(noHyphen) && noHyphen.length <= 6) {
     return { kind: "tail", normalized: `N${noHyphen}` };
   }
 

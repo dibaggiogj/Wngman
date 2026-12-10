@@ -44,6 +44,7 @@ interface AdminFeedbackItem {
 
 interface AdminFeedbackResponse {
   readonly items: readonly AdminFeedbackItem[];
+  readonly nextCursor?: string | null;
   readonly summary: {
     readonly total: number;
     readonly openCount: number;
@@ -56,6 +57,8 @@ export function mountAdminPage(container: HTMLElement): void {
   let activeTab: AdminTabId = "feedback";
   let fbCategoryFilter = "ALL";
   let fbStatusFilter = "ALL";
+  let viewRenderSeq = 0;
+  let summarySeq = 0;
 
   const header = document.createElement("div");
   header.className = "page-header";
@@ -140,11 +143,14 @@ export function mountAdminPage(container: HTMLElement): void {
 
   const refreshSummaryBadges = (): void => {
     if (!isAdminSessionUnlocked()) return;
+    summarySeq += 1;
+    const reqSeq = summarySeq;
     void apiFetchJson<AdminSummaryResponse>("/api/admin/summary", {
       auth: "admin",
       diagnosticScope: "ADMIN_SUMMARY"
     })
       .then((sum) => {
+        if (reqSeq !== summarySeq) return;
         fbBadge.textContent = String(sum.openFeedback);
         fbBadge.classList.toggle("hidden", !(sum.openFeedback > 0));
         costsBadge.textContent = String(sum.unsubmittedCosts);
@@ -155,14 +161,25 @@ export function mountAdminPage(container: HTMLElement): void {
       });
   };
 
-  const renderFeedbackInbox = async (): Promise<void> => {
+  const buildFeedbackQueryPath = (cursor?: string | null): string => {
+    const qs = new URLSearchParams({ limit: "50" });
+    if (fbStatusFilter !== "ALL") qs.set("status", fbStatusFilter);
+    if (fbCategoryFilter !== "ALL") qs.set("category", fbCategoryFilter);
+    if (cursor) qs.set("cursor", cursor);
+    return `/api/admin/feedback?${qs.toString()}`;
+  };
+
+  const renderFeedbackInbox = async (expectedSeq: number): Promise<void> => {
     bodyHost.innerHTML = `<div class="empty-note">LOADING FEEDBACK INBOX...</div>`;
     try {
       const data = await apiFetchJson<AdminFeedbackResponse>(
-        "/api/admin/feedback",
+        buildFeedbackQueryPath(),
         { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
       );
+      if (expectedSeq !== viewRenderSeq || activeTab !== "feedback") return;
       bodyHost.innerHTML = "";
+      let loadedItems: AdminFeedbackItem[] = [...data.items];
+      let nextCursor: string | null = data.nextCursor ?? null;
 
       const summaryCard = document.createElement("div");
       summaryCard.className = "admin-card";
@@ -230,7 +247,7 @@ export function mountAdminPage(container: HTMLElement): void {
 
       const renderFilteredItems = (): void => {
         listWrap.innerHTML = "";
-        const filtered = data.items.filter((it) => {
+        const filtered = loadedItems.filter((it) => {
           const catOk =
             fbCategoryFilter === "ALL" ||
             it.category.toUpperCase() === fbCategoryFilter;
@@ -315,10 +332,16 @@ export function mountAdminPage(container: HTMLElement): void {
               auth: "admin",
               body: { id: item.id, status: statusSel.value },
               diagnosticScope: "ADMIN_FEEDBACK"
-            }).then(() => {
-              showToast("STATUS UPDATED", "info");
-              refreshSummaryBadges();
-            });
+            })
+              .then(() => {
+                showToast("STATUS UPDATED", "info");
+                refreshSummaryBadges();
+              })
+              .catch((err: unknown) => {
+                if (!handleAdminAuthFailure(err)) {
+                  showToast("STATUS UPDATE FAILED", "error");
+                }
+              });
           });
 
           const delBtn = document.createElement("button");
@@ -334,12 +357,19 @@ export function mountAdminPage(container: HTMLElement): void {
                 tone: "danger"
               });
               if (!ok) return;
-              await apiFetchJson(
-                `/api/admin/feedback?id=${encodeURIComponent(item.id)}`,
-                { method: "DELETE", auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
-              );
-              refreshSummaryBadges();
-              void renderFeedbackInbox();
+              try {
+                await apiFetchJson(
+                  `/api/admin/feedback?id=${encodeURIComponent(item.id)}`,
+                  { method: "DELETE", auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
+                );
+                refreshSummaryBadges();
+                viewRenderSeq += 1;
+                void renderFeedbackInbox(viewRenderSeq);
+              } catch (err: unknown) {
+                if (!handleAdminAuthFailure(err)) {
+                  showToast("DELETE FAILED", "error");
+                }
+              }
             })();
           });
 
@@ -347,19 +377,55 @@ export function mountAdminPage(container: HTMLElement): void {
           card.appendChild(actions);
           listWrap.appendChild(card);
         }
+
+        if (nextCursor) {
+          const moreBtn = document.createElement("button");
+          moreBtn.type = "button";
+          moreBtn.className = "btn-secondary btn-full";
+          moreBtn.id = "btn-admin-feedback-more";
+          moreBtn.textContent = "LOAD MORE SUBMISSIONS";
+          moreBtn.addEventListener("click", () => {
+            if (!nextCursor) return;
+            moreBtn.disabled = true;
+            void apiFetchJson<AdminFeedbackResponse>(
+              buildFeedbackQueryPath(nextCursor),
+              { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
+            )
+              .then((page) => {
+                if (expectedSeq !== viewRenderSeq || activeTab !== "feedback") return;
+                const seen = new Set(loadedItems.map((i) => i.id));
+                loadedItems = [
+                  ...loadedItems,
+                  ...page.items.filter((i) => !seen.has(i.id))
+                ];
+                nextCursor = page.nextCursor ?? null;
+                renderFilteredItems();
+              })
+              .catch((err: unknown) => {
+                moreBtn.disabled = false;
+                if (!handleAdminAuthFailure(err)) {
+                  showToast("UNABLE TO LOAD MORE", "error");
+                }
+              });
+          });
+          listWrap.appendChild(moreBtn);
+        }
       };
 
       catSelect.addEventListener("change", () => {
         fbCategoryFilter = catSelect.value;
-        renderFilteredItems();
+        viewRenderSeq += 1;
+        void renderFeedbackInbox(viewRenderSeq);
       });
       stSelect.addEventListener("change", () => {
         fbStatusFilter = stSelect.value;
-        renderFilteredItems();
+        viewRenderSeq += 1;
+        void renderFeedbackInbox(viewRenderSeq);
       });
 
       renderFilteredItems();
     } catch (err: unknown) {
+      if (expectedSeq !== viewRenderSeq || activeTab !== "feedback") return;
       if (handleAdminAuthFailure(err)) return;
       bodyHost.innerHTML = `<div class="admin-error">UNABLE TO LOAD FEEDBACK INBOX</div>`;
     }
@@ -406,15 +472,18 @@ export function mountAdminPage(container: HTMLElement): void {
     crewTabBtn.classList.toggle("active", activeTab === "crew");
 
     refreshSummaryBadges();
+    viewRenderSeq += 1;
+    const seq = viewRenderSeq;
+    const isStillActive = (): boolean => seq === viewRenderSeq;
 
     if (activeTab === "feedback") {
-      void renderFeedbackInbox();
+      void renderFeedbackInbox(seq);
     } else if (activeTab === "flight") {
-      void renderAdminFlightQuotaTab(bodyHost);
+      void renderAdminFlightQuotaTab(bodyHost, isStillActive);
     } else if (activeTab === "costs") {
-      void renderAdminCostsTab(bodyHost, refreshSummaryBadges);
+      void renderAdminCostsTab(bodyHost, refreshSummaryBadges, isStillActive);
     } else {
-      void renderAdminCrewSecurityTab(bodyHost);
+      void renderAdminCrewSecurityTab(bodyHost, isStillActive);
     }
   };
 

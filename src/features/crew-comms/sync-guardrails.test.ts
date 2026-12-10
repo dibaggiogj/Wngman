@@ -23,6 +23,7 @@ import {
   joinOrSyncAllOpenAircraft,
   resetAircraftSyncLiveBindings
 } from "@features/crew-comms/ac-sync";
+import { initCrewCommsFeature } from "@features/crew-comms/comms-client";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear, idbPut } from "@shared/storage/idb";
 import {
@@ -431,5 +432,38 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     });
     expect(legacyClosed).toBe(true);
     expect(getOpenAircraftTabs()).toHaveLength(0);
+  });
+
+  it("Q25.6.5: wires real initCrewCommsFeature() manual sync & durable outbox flush callbacks end-to-end", async () => {
+    const calledPaths: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      calledPaths.push(url);
+      return new Response(
+        JSON.stringify({ ok: true, statuses: {}, stationLobbies: [], aircraft: null }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }) as typeof fetch;
+
+    await updateProfile({
+      crewToken: "tok_real_wiring",
+      crewGroupId: "GRP_DEFAULT"
+    });
+    initCrewCommsFeature();
+
+    const opened = await openOrFocusAircraftTab("N737SW", {
+      autoFetchFlight: false
+    });
+    await addAircraftNote(opened.aircraft!.id, "CHECK APU OIL");
+
+    const manual = await triggerManualCrewSync();
+    expect(manual.executed).toBe(true);
+    expect(calledPaths.some((u) => u.includes("/api/room/status"))).toBe(true);
+    expect(calledPaths.some((u) => u.includes("/api/aircraft/update"))).toBe(true);
   });
 });

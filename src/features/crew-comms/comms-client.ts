@@ -272,7 +272,7 @@ function connectActiveCommsRoom(target: {
     activeWs &&
     (activeWs.readyState === WebSocket.OPEN || activeWs.readyState === WebSocket.CONNECTING)
   ) {
-    void markRoomRead(target.roomId);
+    void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
     broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
     notifyCommsUiListeners();
     return;
@@ -327,7 +327,7 @@ function connectActiveCommsRoom(target: {
     roomState = { ...roomState, connected: true, connecting: false };
     recordWebSocketOpened();
     notifySyncUiStateChanged();
-    void markRoomRead(target.roomId);
+    void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
     sendVoiceStateToRoom();
     emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: true });
     refreshPocketLockUi();
@@ -599,7 +599,11 @@ export function initCrewCommsFeature(): void {
     currentPage = page;
     void flushPendingAircraftPatches();
     if (page === "comms" && roomState.roomId) {
-      void markRoomRead(roomState.roomId);
+      const serverTs =
+        roomState.messages[roomState.messages.length - 1]?.ts ||
+        getRoomSummaryStatus(roomState.roomId).lastMsgTs ||
+        undefined;
+      void markRoomRead(roomState.roomId, serverTs);
       broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
     }
     if (activeWs && activeWs.readyState === WebSocket.OPEN) {

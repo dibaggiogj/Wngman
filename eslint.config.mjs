@@ -28,6 +28,7 @@ export default tseslint.config(
         }
       ],
       "no-eval": "error",
+      "no-implied-eval": "error",
       "no-new-func": "error",
       "no-script-url": "error",
       "@typescript-eslint/no-explicit-any": "error",
@@ -49,6 +50,12 @@ export default tseslint.config(
     ],
     rules: {
       "max-lines": "off"
+    }
+  },
+  {
+    files: ["src/**/*.ts", "worker/**/*.ts"],
+    rules: {
+      "no-console": "error"
     }
   },
   {

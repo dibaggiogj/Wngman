@@ -123,7 +123,12 @@ export default {
 
     const url = new URL(request.url);
     const reqHost = url.hostname.toLowerCase();
-    if (reqHost === "downlockhud.com" || reqHost === "www.downlockhud.com") {
+    if (
+      reqHost === "downlockhud.com" ||
+      reqHost === "www.downlockhud.com" ||
+      reqHost === "www.downlockhud.app" ||
+      reqHost === "www.wngman.app"
+    ) {
       return new Response(null, {
         status: 308,
         headers: {

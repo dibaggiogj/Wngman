@@ -160,13 +160,18 @@ export function clearCachedHubGroupState(
   broadcastHubRailBadges(viewedRoomId, activeRoomId);
 }
 
+const MAX_FUTURE_READ_SKEW_MS = 120_000;
+
 export function isHubRoomUnread(roomId: string, viewedRoomId: string): boolean {
   if (!roomId || viewedRoomId === roomId) return false;
   const st = statusMap.get(roomId);
   if (!st || !st.lastMsgTs || st.lastMsgTs < Date.now() - LIMITS.CHAT_RETENTION_MS) return false;
   const prof = getProfile();
   if (st.lastSenderDeviceId && st.lastSenderDeviceId === prof.deviceId) return false;
-  return st.lastMsgTs > getRoomLastReadTs(roomId);
+  const rawLastRead = getRoomLastReadTs(roomId);
+  const ceiling = Math.max(Date.now(), st.lastMsgTs) + MAX_FUTURE_READ_SKEW_MS;
+  const effectiveLastRead = rawLastRead > ceiling ? 0 : rawLastRead;
+  return st.lastMsgTs > effectiveLastRead;
 }
 
 export function broadcastHubRailBadges(viewedRoomId: string, activeRoomId: string): void {
@@ -467,14 +472,16 @@ export function applyIncomingRoomSocketMessage(params: {
         closed?: boolean;
         turnId?: string;
         closedAt?: number;
+        closedBy?: string;
       };
       if (acObj.closed) {
         void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
           ...(acObj.turnId ? { closedTurnId: acObj.turnId } : {}),
           ...(typeof acObj.closedAt === "number" ? { closedAt: acObj.closedAt } : {}),
+          ...(acObj.closedBy ? { closedBy: acObj.closedBy } : {}),
           wasSyncedToRoom: syncedTails.has(target.tail)
         }).then((didClose) => {
-          if (!didClose) {
+          if (!didClose && !hasDirtyOutboxForTail(target.tail)) {
             void joinOrSyncAllOpenAircraft();
           }
         });
@@ -562,6 +569,7 @@ export function applyIncomingRoomSocketMessage(params: {
       void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
         ...(typeof msg.turnId === "string" && msg.turnId ? { closedTurnId: msg.turnId } : {}),
         ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
+        ...(typeof msg.closedBy === "string" && msg.closedBy ? { closedBy: msg.closedBy } : {}),
         isLiveEvent: true,
         wasSyncedToRoom: syncedTails.has(target.tail)
       });

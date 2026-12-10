@@ -70,8 +70,7 @@ const FORBIDDEN_CLIENT_PATTERNS = [
   { re: /mesonet\.agron\.iastate\.edu/i, reason: "Direct Mesonet NEXRAD URL is forbidden (use /api/tiles/nexrad)" },
   { re: /aviationweather\.gov|api\.weather\.gov/i, reason: "Direct weather API URL in client code is forbidden (use /api/weather)" },
   { re: /(?:https?:\/\/[^\s"'`]*(?:aerodatabox|flightaware|rapidapi|magicapi|api\.market)|aerodatabox\.p\.rapidapi\.com|aeroapi\.flightaware\.com)/i, reason: "Direct flight API URL in client code is forbidden (use /api/flight)" },
-  { re: /\.[a-z0-9-]+\.pages\.dev\b|(?:downlock(?:hud)?|wngman)\.pages\.dev\b/i, reason: "Hardcoded *.pages.dev hostname in client code is forbidden" },
-  { re: /\.[a-z0-9-]+\.workers\.dev\b/i, reason: "Hardcoded *.workers.dev hostname in client code is forbidden" },
+  { re: /\b[a-z0-9-]+\.(?:pages|workers)\.dev\b/i, reason: "Hardcoded *.pages.dev or *.workers.dev hostname in client code is forbidden" },
   { re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i, reason: "External <script> or <link> tag is forbidden" },
   { re: /wasm-unsafe-eval/i, reason: "CSP 'wasm-unsafe-eval' is forbidden (enforce strict script-src 'self')" }
 ];
@@ -227,39 +226,154 @@ export function validateDownLockBrandLine(file, line, lineNum, violations) {
   }
 }
 
-function checkSiblingFeatureImports(file, content, violations) {
-  if (!file.rel.startsWith("src/features/") || file.ext !== ".ts") return;
-  const parts = file.rel.split("/");
-  const currentSlice = parts[2];
-  if (!currentSlice) return;
+const SLICE_RANK = {
+  shared: 0,
+  entities: 1,
+  features: 2,
+  pages: 3,
+  app: 4
+};
 
-  const importRe = /(?:import|export)\s+(?:[^"']*?\s+from\s+)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
+function resolveImportTargetLayer(file, rawSpec) {
+  const spec = rawSpec.replace(/\$\{[^}]*\}/g, "__dyn__");
+  if (spec.startsWith("@shared/")) return { domain: "src", layer: "shared" };
+  if (spec.startsWith("@entities/")) return { domain: "src", layer: "entities" };
+  if (spec.startsWith("@features/")) {
+    return {
+      domain: "src",
+      layer: "features",
+      featureSlice: spec.slice("@features/".length).split("/")[0] || ""
+    };
+  }
+  if (spec.startsWith("@pages/")) return { domain: "src", layer: "pages" };
+  if (spec.startsWith("@app/")) return { domain: "src", layer: "app" };
+  if (spec.startsWith(".")) {
+    const resolved = toPosix(relative(ROOT, resolve(join(file.full, ".."), spec)));
+    if (resolved.startsWith("worker/") || resolved === "worker") {
+      return { domain: "worker", layer: "worker" };
+    }
+    if (resolved.startsWith("src/")) {
+      const parts = resolved.split("/");
+      const layer = parts[1] || "";
+      return {
+        domain: "src",
+        layer,
+        featureSlice: layer === "features" ? parts[2] || "" : ""
+      };
+    }
+  }
+  if (/(?:^|\/)worker(?:\/|$)/.test(spec)) {
+    return { domain: "worker", layer: "worker" };
+  }
+  if (/(?:^|\/)src\/(shared|entities|features|pages|app)(?:\/|$)/.test(spec)) {
+    const m = /(?:^|\/)src\/(shared|entities|features|pages|app)(?:\/([^/]+))?/.exec(spec);
+    return {
+      domain: "src",
+      layer: m ? m[1] : "",
+      featureSlice: m && m[1] === "features" ? m[2] || "" : ""
+    };
+  }
+  return null;
+}
+
+function checkDownwardSliceAndWorkerIsolation(file, content, violations) {
+  if (file.ext !== ".ts") return;
+  const isSrc = file.rel.startsWith("src/");
+  const isWorker = file.rel.startsWith("worker/");
+  if (!isSrc && !isWorker) return;
+
+  const currentLayer = isSrc ? file.rel.split("/")[1] || "" : "worker";
+  const currentFeatureSlice =
+    isSrc && currentLayer === "features" ? file.rel.split("/")[2] || "" : "";
+
+  const importRe =
+    /(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?(["'`])((?:\\.|(?!\1).)*)\1|\bimport\s*\(\s*(["'`])((?:\\.|(?!\3).)*)\3\s*\)/g;
   let match;
   while ((match = importRe.exec(content)) !== null) {
-    const spec = match[1] || match[2] || "";
+    const spec = (match[2] || match[4] || "").trim();
     if (!spec) continue;
+    const target = resolveImportTargetLayer(file, spec);
+    if (!target) continue;
 
-    if (spec.startsWith("@features/")) {
-      const targetSlice = spec.slice("@features/".length).split("/")[0];
-      if (targetSlice && targetSlice !== currentSlice) {
-        violations.push(
-          `[SLICE ISOLATION] ${file.rel}: feature "${currentSlice}" cannot import sibling feature "${targetSlice}" (${spec}).`
-        );
-      }
+    if (
+      isSrc &&
+      target.domain === "worker" &&
+      file.rel !== "src/shared/queue25-contract-parity.test.ts"
+    ) {
+      violations.push(
+        `[WORKER ISOLATION] ${file.rel}: client module cannot import worker module (${spec}).`
+      );
       continue;
     }
-
-    if (spec.startsWith(".")) {
-      const resolved = toPosix(relative(ROOT, resolve(join(file.full, ".."), spec)));
-      if (resolved.startsWith("src/features/")) {
-        const targetSlice = resolved.split("/")[2];
-        if (targetSlice && targetSlice !== currentSlice) {
-          violations.push(
-            `[SLICE ISOLATION] ${file.rel}: feature "${currentSlice}" cannot relatively import sibling feature "${targetSlice}" (${spec}).`
-          );
-        }
+    if (isWorker && target.domain === "src") {
+      violations.push(
+        `[WORKER ISOLATION] ${file.rel}: worker module cannot import browser src module (${spec}).`
+      );
+      continue;
+    }
+    if (isSrc && target.domain === "src") {
+      const fromRank = SLICE_RANK[currentLayer];
+      const toRank = SLICE_RANK[target.layer];
+      if (fromRank !== undefined && toRank !== undefined && toRank > fromRank) {
+        violations.push(
+          `[DOWNWARD IMPORTS] ${file.rel}: layer "${currentLayer}" cannot import upward layer "${target.layer}" (${spec}).`
+        );
+      }
+      if (
+        currentLayer === "features" &&
+        target.layer === "features" &&
+        currentFeatureSlice &&
+        target.featureSlice &&
+        target.featureSlice !== currentFeatureSlice
+      ) {
+        violations.push(
+          `[SLICE ISOLATION] ${file.rel}: feature "${currentFeatureSlice}" cannot import sibling feature "${target.featureSlice}" (${spec}).`
+        );
       }
     }
+  }
+}
+
+function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
+  if (
+    !file.rel.startsWith("src/") ||
+    file.ext !== ".ts" ||
+    file.rel.endsWith(".test.ts")
+  ) {
+    return;
+  }
+  const stripped = content
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/[^\r\n]*/g, "");
+
+  if (file.rel !== "src/shared/lib/http.ts") {
+    const rawFetchRe = /(?:^|[^.\w$])(?:globalThis\.|window\.)?fetch\s*\(/g;
+    if (rawFetchRe.test(stripped)) {
+      violations.push(
+        `[HTTP WRAPPER GUARD] ${file.rel}: raw fetch() is forbidden outside src/shared/lib/http.ts (use apiFetchJson / apiFetchRaw).`
+      );
+    }
+  }
+
+  const innerHtmlTemplateRe = /\.innerHTML\s*\+?=\s*`(?:\\.|[^`])*?\$\{/g;
+  if (innerHtmlTemplateRe.test(stripped)) {
+    violations.push(
+      `[XSS INNERHTML GUARD] ${file.rel}: template interpolation (\${...}) inside .innerHTML is forbidden (use DOM APIs and textContent).`
+    );
+  }
+}
+
+function checkPublicHeadersSecurityBaseline(file, content, violations) {
+  if (file.rel !== "public/_headers") return;
+  if (!/Strict-Transport-Security\s*:/i.test(content)) {
+    violations.push(
+      "[EDGE HEADERS GUARD] public/_headers: missing mandatory Strict-Transport-Security header."
+    );
+  }
+  if (!/Referrer-Policy\s*:/i.test(content)) {
+    violations.push(
+      "[EDGE HEADERS GUARD] public/_headers: missing mandatory Referrer-Policy header."
+    );
   }
 }
 
@@ -389,8 +503,12 @@ function runGuards() {
       }
     }
 
-    // 4. Sibling Feature Slice Import Guard
-    checkSiblingFeatureImports(file, content, violations);
+    // 4. Downward Slice, Sibling Feature & Worker Isolation (Static + Dynamic Imports)
+    checkDownwardSliceAndWorkerIsolation(file, content, violations);
+
+    // 4b. Client HTTP Wrapper, XSS innerHTML & Edge Security Headers Guards
+    checkClientFetchAndInnerHtmlGuards(file, content, violations);
+    checkPublicHeadersSecurityBaseline(file, content, violations);
 
     // 5. Standard #8 Zero Hardcoded Hex/RGB/HSL Colors in Component CSS
     checkComponentCssZeroHardcodedColors(file, content, violations);

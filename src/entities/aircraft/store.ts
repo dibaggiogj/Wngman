@@ -1,88 +1,42 @@
 import {
-  applyCowlDoorCardReset,
-  applyCowlDoorCardTap,
-  applyVerifyAllCowlsDoorsWithMeta,
-  cleanMechanicCallsign,
-  computeAircraftSafetyCounts,
-  getResolvedAircraftCowlCards,
-  mergeRemoteAircraftSnapshot,
-  normalizeAircraftArea,
-  normalizeAircraftBoardStatus,
-  sanitizeAircraftStatusReason,
-  sanitizeAircraftTimers,
-  sanitizeCowlDoorMetaMap,
-  sortAircraftTimers,
-  toSyncedAircraftSnapshot,
-  validateAndParseTimerInput,
-  type AircraftArea,
-  type AircraftBoardStatus,
-  type AircraftLotoItem,
-  type AircraftSyncedSnapshot,
-  type AircraftTabRecord,
-  type AircraftTimer
+  applyCowlDoorCardReset, applyCowlDoorCardTap, applyVerifyAllCowlsDoorsWithMeta,
+  cleanMechanicCallsign, computeAircraftSafetyCounts, getResolvedAircraftCowlCards,
+  mergeRemoteAircraftSnapshot, normalizeAircraftArea, normalizeAircraftBoardStatus,
+  sanitizeAircraftStatusReason, sanitizeAircraftTimers, sanitizeCowlDoorMetaMap,
+  sortAircraftTimers, toSyncedAircraftSnapshot, validateAndParseTimerInput,
+  type AircraftArea, type AircraftBoardStatus, type AircraftLotoItem,
+  type AircraftSyncedSnapshot, type AircraftTabRecord, type AircraftTimer
 } from "@entities/aircraft/model";
 import { planAircraftTabsRestore, type AircraftConflictResolution } from "@entities/aircraft/aircraft-restore";
 import {
-  clearDurableOutboxForTailTurn,
-  hasDirtyOutboxForTail,
-  loadDurableAircraftOutbox,
-  recordDurableOutboxCloseout,
-  recordDurableOutboxDeletedIds,
-  recordDurableOutboxPatch
+  clearDurableOutboxForTailTurn, hasDirtyOutboxForTail, loadDurableAircraftOutbox,
+  recordDurableOutboxCloseout, recordDurableOutboxDeletedIds, recordDurableOutboxPatch
 } from "@entities/aircraft/outbox-merge";
 import {
-  applyFieldPatchToTab,
-  buildAddedNoteRecord,
-  buildAddedTimerRecord,
-  buildLotoItemRecord,
-  buildTaskAppliedTab,
-  buildTaskUndoneTab,
-  buildToggledLotoList,
-  buildToggledNotesList,
-  buildVerifiedAllLotoList,
-  collectCustomDoorsForFleet,
-  createInitialAircraftRecord,
-  executeAircraftFlightFetch,
-  inspectTaskCowlLayoutCompatibility,
-  isCrewFlightAuthRejectedError,
-  mergeFlightResponseOntoTab,
-  normalizeAircraftLaunchTail,
-  purgeAircraftPhotosFolder,
-  shouldAcceptRemoteAircraftCloseout,
-  type RemoteCloseoutMatchOptions
+  applyFieldPatchToTab, buildAddedNoteRecord, buildAddedTimerRecord, buildLotoItemRecord,
+  buildTaskAppliedTab, buildTaskUndoneTab, buildToggledLotoList, buildToggledNotesList,
+  buildVerifiedAllLotoList, collectCustomDoorsForFleet, createInitialAircraftRecord,
+  executeAircraftFlightFetch, inspectTaskCowlLayoutCompatibility, isCrewFlightAuthRejectedError,
+  mergeFlightResponseOntoTab, normalizeAircraftLaunchTail, purgeAircraftPhotosFolder,
+  shouldAcceptRemoteAircraftCloseout, type RemoteCloseoutMatchOptions
 } from "@entities/aircraft/store-helpers";
 import {
-  addAircraftPhoto,
-  bindAircraftMediaStoreAdapter,
-  clearAircraftNotepadAndPhotos,
-  deleteAircraftPhoto,
-  readAircraftPhotoBlob,
-  updateAircraftPhotoBlob
+  addAircraftPhoto, bindAircraftMediaStoreAdapter, clearAircraftNotepadAndPhotos,
+  deleteAircraftPhoto, readAircraftPhotoBlob, updateAircraftPhotoBlob
 } from "@entities/aircraft/store-media";
 import {
-  bindStagedUndoStoreAdapter,
-  clearAllStagedSuppressionsForTail,
-  commitStagedAircraftTimerDelete,
-  filterRemotePatchAgainstStagedSuppressions,
-  restoreStagedAircraftTimer,
-  retainStagedItemsInOutboundSnapshot,
-  stageAircraftCowlResetWithUndo,
-  stageAircraftLotoDeleteWithUndo,
-  stageAircraftPhotoDeleteWithUndo,
-  stageAircraftTimerDelete,
-  stageDeferredAircraftTaskLoad
+  bindStagedUndoStoreAdapter, clearAllStagedSuppressionsForTail, commitStagedAircraftTimerDelete,
+  filterRemotePatchAgainstStagedSuppressions, restoreStagedAircraftTimer,
+  retainStagedItemsInOutboundSnapshot, stageAircraftCowlResetWithUndo,
+  stageAircraftLotoDeleteWithUndo, stageAircraftPhotoDeleteWithUndo,
+  stageAircraftTimerDelete, stageDeferredAircraftTaskLoad
 } from "@entities/aircraft/staged-undo";
 import { registerActiveTimerCountProvider, syncAircraftTimerTickLoop } from "@entities/aircraft/timers-attribution";
 import { sortChecklistNotes, type ChecklistNoteItem } from "@entities/home-workspace/store";
 import { resolveTailMetadata, saveKnownTailPreferences } from "@entities/known-tails/store";
 import { recordAircraftShiftRecap } from "@entities/profile/shift-recaps";
 import {
-  addWorkHistoryEntry,
-  getActorStamp,
-  getHomeStation3,
-  getHomeStationIcao,
-  isCrewUnlocked,
-  updateProfile
+  addWorkHistoryEntry, getActorStamp, getHomeStation3, getHomeStationIcao, isCrewUnlocked, updateProfile
 } from "@entities/profile/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { IDB_STORES, LIMITS } from "@shared/config/constants";
@@ -95,28 +49,15 @@ import { deleteLocalPrefix } from "@shared/storage/opfs";
 import { dismissGlobalUndoWithoutCommit } from "@shared/ui/undo-toast";
 
 export {
-  addAircraftPhoto,
-  clearAircraftNotepadAndPhotos,
-  commitStagedAircraftTimerDelete,
-  deleteAircraftPhoto,
-  inspectTaskCowlLayoutCompatibility,
-  readAircraftPhotoBlob,
-  restoreStagedAircraftTimer,
-  stageAircraftCowlResetWithUndo,
-  stageAircraftLotoDeleteWithUndo,
-  stageAircraftPhotoDeleteWithUndo,
-  stageAircraftTimerDelete,
-  stageDeferredAircraftTaskLoad,
+  addAircraftPhoto, clearAircraftNotepadAndPhotos, commitStagedAircraftTimerDelete,
+  deleteAircraftPhoto, inspectTaskCowlLayoutCompatibility, readAircraftPhotoBlob,
+  restoreStagedAircraftTimer, stageAircraftCowlResetWithUndo, stageAircraftLotoDeleteWithUndo,
+  stageAircraftPhotoDeleteWithUndo, stageAircraftTimerDelete, stageDeferredAircraftTaskLoad,
   updateAircraftPhotoBlob
 };
 export type { FlightLookupResponse, RemoteCloseoutMatchOptions } from "@entities/aircraft/store-helpers";
 export type {
-  AircraftArea,
-  AircraftBoardStatus,
-  AircraftLotoItem,
-  AircraftSyncedSnapshot,
-  AircraftTabRecord,
-  AircraftTimer
+  AircraftArea, AircraftBoardStatus, AircraftLotoItem, AircraftSyncedSnapshot, AircraftTabRecord, AircraftTimer
 } from "@entities/aircraft/model";
 
 export interface AircraftSyncHooks {
@@ -165,8 +106,9 @@ async function persistTab(
   broadcastSync = true
 ): Promise<AircraftTabRecord> {
   if (removedTabIds.has(updated.id)) throw new Error("AIRCRAFT_TAB_CLOSED");
+  const crewUnlocked = isCrewUnlocked();
   const toSave: AircraftTabRecord =
-    broadcastSync && !updated.dirtySync ? { ...updated, dirtySync: true } : updated;
+    broadcastSync && crewUnlocked && !updated.dirtySync ? { ...updated, dirtySync: true } : updated;
   await idbPut(IDB_STORES.AIRCRAFT_TABS, toSave);
   if (removedTabIds.has(toSave.id)) {
     await idbDelete(IDB_STORES.AIRCRAFT_TABS, toSave.id).catch(() => {});
@@ -181,7 +123,9 @@ async function persistTab(
   }
   if (broadcastSync) {
     const outbound = retainStagedItemsInOutboundSnapshot(toSave, toSyncedAircraftSnapshot(toSave));
-    recordDurableOutboxPatch(outbound);
+    if (crewUnlocked) {
+      recordDurableOutboxPatch(outbound);
+    }
     syncHooks.onAircraftMutated?.(outbound);
   }
   return toSave;
@@ -373,13 +317,30 @@ export async function setAircraftBoardStatus(
   );
 }
 
-export async function setAircraftFleet(aircraftId: string, fleetRaw: string): Promise<void> {
+export async function setAircraftFleet(
+  aircraftId: string,
+  fleetRaw: string
+): Promise<{ readonly ok: boolean; readonly blockedByOpenCowls?: boolean; readonly error?: string }> {
   const ac = getAircraftById(aircraftId);
-  if (!ac) return;
+  if (!ac) return { ok: false, error: "AIRCRAFT NOT FOUND" };
   const fleet = normalizeFleetCode(fleetRaw);
+  if (ac.fleet !== fleet && computeAircraftSafetyCounts(ac).openCowlCount > 0) {
+    return {
+      ok: false,
+      blockedByOpenCowls: true,
+      error: "LATCH OR RESET OPEN COWLS / DOORS BEFORE CHANGING FLEET"
+    };
+  }
   await saveKnownTailPreferences(ac.tail, { fleetOverride: fleet });
   const latest = getAircraftById(aircraftId);
-  if (!latest) return;
+  if (!latest) return { ok: false, error: "AIRCRAFT NOT FOUND" };
+  if (latest.fleet !== fleet && computeAircraftSafetyCounts(latest).openCowlCount > 0) {
+    return {
+      ok: false,
+      blockedByOpenCowls: true,
+      error: "LATCH OR RESET OPEN COWLS / DOORS BEFORE CHANGING FLEET"
+    };
+  }
   const now = Date.now();
   const mergedDoors = new Map<string, DoorCardDefinition>();
   for (const d of latest.syncedDoors) mergedDoors.set(d.id, d);
@@ -389,6 +350,7 @@ export async function setAircraftFleet(aircraftId: string, fleetRaw: string): Pr
     "fleet_changed",
     true
   );
+  return { ok: true };
 }
 
 export async function updateAircraftFields(
@@ -595,13 +557,15 @@ export async function closeOutAircraftTab(
     return { ok: false, error: "CLOSE OUT BLOCKED — RESOLVE OPEN LOTO OR COWLS / DOORS FIRST" };
   }
   const closedAt = Date.now();
-  recordDurableOutboxCloseout({
-    tail: ac.tail,
-    stationIcao: ac.stationIcao,
-    turnId: ac.turnId ?? "",
-    actorName: getActorStamp(),
-    closedAt
-  });
+  if (isCrewUnlocked()) {
+    recordDurableOutboxCloseout({
+      tail: ac.tail,
+      stationIcao: ac.stationIcao,
+      turnId: ac.turnId ?? "",
+      actorName: getActorStamp(),
+      closedAt
+    });
+  }
   await archiveAndRemoveTab(ac, "closed_out", closedAt);
   syncHooks.onAircraftClosedOut?.(ac.tail, ac.stationIcao, ac.turnId ?? "");
   return { ok: true };
@@ -617,6 +581,15 @@ export async function handleRemoteAircraftCloseout(
     (t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao)
   );
   if (!target || !shouldAcceptRemoteAircraftCloseout(target, options)) return false;
+  if (
+    computeAircraftSafetyCounts(target).hasOpenSafetyItem ||
+    Boolean(target.dirtySync) ||
+    hasDirtyOutboxForTail(tail)
+  ) {
+    const actor = cleanMechanicCallsign(options.closedBy) || "CREW";
+    await persistTab({ ...target, remoteClosedBy: actor }, "remote_closeout_blocked", false).catch(() => {});
+    return false;
+  }
   clearDurableOutboxForTailTurn(target.tail, target.turnId);
   await archiveAndRemoveTab(target, "remote_closeout", options.closedAt);
   return true;

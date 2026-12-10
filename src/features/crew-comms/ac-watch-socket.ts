@@ -54,6 +54,7 @@ interface WatchSocketMessage {
   };
   readonly turnId?: string;
   readonly closedAt?: number;
+  readonly closedBy?: string;
   readonly senderDeviceId?: string;
   readonly senderClientId?: string;
   readonly opId?: string;
@@ -253,9 +254,10 @@ export function syncPassiveAircraftWatchSocket(): void {
           ...(typeof msg.aircraft.closedAt === "number"
             ? { closedAt: msg.aircraft.closedAt }
             : {}),
+          ...(msg.aircraft.closedBy ? { closedBy: msg.aircraft.closedBy } : {}),
           wasSyncedToRoom: wasSynced
         }).then((didClose) => {
-          if (!didClose) {
+          if (!didClose && !hasDirtyOutboxForTail(ac.tail)) {
             onMissingRemoteAircraftCallback?.();
           }
         });
@@ -321,6 +323,7 @@ export function syncPassiveAircraftWatchSocket(): void {
         void handleRemoteAircraftCloseout(ac.tail, station, {
           ...(msg.turnId ? { closedTurnId: msg.turnId } : {}),
           ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
+          ...(msg.closedBy ? { closedBy: msg.closedBy } : {}),
           isLiveEvent: true,
           wasSyncedToRoom: wasSynced
         });

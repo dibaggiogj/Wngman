@@ -232,6 +232,12 @@ describe("Build Queue #15 — CrewRoomDO Timers, Passive Attribution Sanitizatio
         patch: {
           turnId: "turn_q15_1",
           timers: joinedData.aircraft.timers.slice(1),
+          loto: joinedData.aircraft.loto.map((item) => ({
+            ...item,
+            done: true,
+            verifiedBy: "JONES M.",
+            updatedAt: fakeNow
+          })),
           cowlDoorStates: { eng1_fan_core: "latched" },
           cowlDoorMeta: {
             eng1_fan_core: {
