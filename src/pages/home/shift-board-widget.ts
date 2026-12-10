@@ -7,6 +7,7 @@ import {
   setShiftBoardActivePhoto,
   setShiftBoardActiveTab,
   setShiftBoardExpanded,
+  stageShiftBoardPhotoDeleteWithUndo,
   updateShiftBoardPhotoBlob
 } from "@entities/home-workspace/store";
 import {
@@ -275,9 +276,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
       ws.boardPhotos.find((p) => p.id === ws.boardActivePhotoId) ??
       ws.boardPhotos[0];
     if (!active) return;
-    void deleteShiftBoardPhoto(active.id).then(() => {
-      showToast("SHIFT BOARD PHOTO DELETED", "info");
-    });
+    void stageShiftBoardPhotoDeleteWithUndo(active.id);
   });
 
   previewBtn.addEventListener("click", () => {
@@ -307,6 +306,9 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
         stationRaw: getHomeStationIcao() || getHomeStation3(),
         capturedAtMs: active.capturedAt,
         createdAtMs: active.createdAt
+      },
+      onStageUndoDelete: async () => {
+        await stageShiftBoardPhotoDeleteWithUndo(active.id);
       },
       onDelete: async () => {
         await deleteShiftBoardPhoto(active.id);

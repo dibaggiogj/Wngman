@@ -47,6 +47,11 @@ import {
   type WorkHistoryEntry
 } from "@entities/profile/store";
 import {
+  getWorkScreenTipsMode,
+  initWorkScreenTipsStore,
+  type WorkScreenTipsMode
+} from "@entities/profile/work-tips";
+import {
   exportTaskTemplatesSnapshot,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
@@ -111,6 +116,7 @@ export interface WorkspaceBackupJson {
   readonly tasks: readonly TaskTemplateRecord[];
   readonly lotoConfig: LotoConfigRecord;
   readonly toolLayout?: ToolLayoutSnapshot;
+  readonly workScreenTips?: WorkScreenTipsMode;
   readonly quickPings?: readonly QuickPingChip[];
   readonly customCalcs?: readonly CustomCalcRecord[];
   readonly phoneBook?: readonly PhoneContactRecord[];
@@ -262,6 +268,7 @@ export function buildWorkspaceBackupPayload(options?: {
     tasks: exportTaskTemplatesSnapshot(),
     lotoConfig: getLotoConfig(),
     toolLayout: exportToolLayoutSnapshot(),
+    workScreenTips: getWorkScreenTipsMode(),
     quickPings: exportQuickPingsSnapshot(),
     ...(options?.customCalcs && options.customCalcs.length > 0
       ? { customCalcs: options.customCalcs }
@@ -279,6 +286,7 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
   const includeCertPhotos = Boolean(options?.includeCertPhotos);
   const [customCalcs] = await Promise.all([
     readStoredCustomCalcs(),
+    initWorkScreenTipsStore(),
     initQuickPingsStore(),
     ensurePhoneBookLoaded(),
     ensureQuickLinksLoaded()

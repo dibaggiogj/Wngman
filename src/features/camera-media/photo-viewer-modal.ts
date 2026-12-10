@@ -3,16 +3,21 @@ import {
   setPhotoStampEnabled
 } from "@entities/profile/store";
 import type { PhotoViewerOptions } from "@features/camera-media/photo-viewer";
+import type { MarkupEditorHandle } from "@features/camera-media/photo-markup";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { detectDevicePlatform } from "@shared/lib/format";
+import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
 import {
   downloadBlobWithTtl,
   shareOrDownloadGeneratedFile
 } from "@shared/ui/file-share";
+import { bindHoldAction } from "@shared/ui/hold-action";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
+  registerDismissibleOverlay,
   showToast
 } from "@shared/ui/toast-modal";
 
@@ -52,8 +57,42 @@ function getZoomBtnClasses(baseClass: string): string {
     : `${baseClass} photo-viewer-zoom-btn`;
 }
 
-function openFullscreenPhotoPreview(imageUrl: string): void {
+function createZoomControls(
+  btnClass: string,
+  maxHAt100: string,
+  img: HTMLImageElement
+): {
+  readonly zoomOutBtn: HTMLButtonElement;
+  readonly zoomResetBtn: HTMLButtonElement;
+  readonly zoomInBtn: HTMLButtonElement;
+  readonly applyZoom: (nextPct: number) => void;
+} {
   let zoomPct = 100;
+  const mk = (txt: string, aria: string): HTMLButtonElement => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = btnClass;
+    b.textContent = txt;
+    b.setAttribute("aria-label", aria);
+    return b;
+  };
+  const zoomOutBtn = mk("−", "ZOOM OUT");
+  const zoomResetBtn = mk("100%", "RESET ZOOM");
+  const zoomInBtn = mk("+", "ZOOM IN");
+  const applyZoom = (nextPct: number): void => {
+    zoomPct = Math.min(300, Math.max(100, nextPct));
+    zoomResetBtn.textContent = `${zoomPct}%`;
+    img.style.maxWidth = zoomPct === 100 ? "100%" : "none";
+    img.style.maxHeight = zoomPct === 100 ? maxHAt100 : "none";
+    img.style.width = zoomPct === 100 ? "" : `${zoomPct}%`;
+  };
+  zoomOutBtn.addEventListener("click", () => applyZoom(zoomPct - 50));
+  zoomResetBtn.addEventListener("click", () => applyZoom(100));
+  zoomInBtn.addEventListener("click", () => applyZoom(zoomPct + 50));
+  return { zoomOutBtn, zoomResetBtn, zoomInBtn, applyZoom };
+}
+
+function openFullscreenPhotoPreview(imageUrl: string): void {
   openCustomModal({
     size: "fullscreen",
     hideHeader: true,
@@ -73,43 +112,11 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
       img.style.maxHeight = "100dvh";
       img.style.objectFit = "contain";
 
-      const zoomBtnClass = getZoomBtnClasses("cam-torch-btn");
-
-      const zoomInBtn = document.createElement("button");
-      zoomInBtn.type = "button";
-      zoomInBtn.className = zoomBtnClass;
-      zoomInBtn.textContent = "+";
-      zoomInBtn.setAttribute("aria-label", "ZOOM IN");
-
-      const zoomResetBtn = document.createElement("button");
-      zoomResetBtn.type = "button";
-      zoomResetBtn.className = zoomBtnClass;
-      zoomResetBtn.textContent = "100%";
-      zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
-
-      const zoomOutBtn = document.createElement("button");
-      zoomOutBtn.type = "button";
-      zoomOutBtn.className = zoomBtnClass;
-      zoomOutBtn.textContent = "−";
-      zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-
-      const applyFsZoom = (nextPct: number): void => {
-        zoomPct = Math.min(300, Math.max(100, nextPct));
-        zoomResetBtn.textContent = `${zoomPct}%`;
-        if (zoomPct === 100) {
-          img.style.maxWidth = "100%";
-          img.style.maxHeight = "100dvh";
-          img.style.width = "";
-        } else {
-          img.style.maxWidth = "none";
-          img.style.maxHeight = "none";
-          img.style.width = `${zoomPct}%`;
-        }
-      };
-
-      zoomInBtn.addEventListener("click", () => applyFsZoom(zoomPct + 50));
-      zoomResetBtn.addEventListener("click", () => applyFsZoom(100));
-      zoomOutBtn.addEventListener("click", () => applyFsZoom(zoomPct - 50));
+      const { zoomOutBtn, zoomResetBtn, zoomInBtn } = createZoomControls(
+        getZoomBtnClasses("cam-torch-btn"),
+        "100dvh",
+        img
+      );
 
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
@@ -128,7 +135,9 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
 
 export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
   let activeUrl = "";
-  let destroyMarkup: (() => void) | null = null;
+  let activeMarkupEditor: MarkupEditorHandle | null = null;
+  let unregisterMarkupLayer: (() => void) | null = null;
+  let unbindDelHold: (() => void) | null = null;
 
   const revokeActiveUrl = (): void => {
     if (activeUrl) {
@@ -146,8 +155,13 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
     size: "lg",
     closeOnBackdrop: true,
     onClose: () => {
-      destroyMarkup?.();
-      destroyMarkup = null;
+      unbindDelHold?.();
+      unbindDelHold = null;
+      unregisterMarkupLayer?.();
+      unregisterMarkupLayer = null;
+      activeMarkupEditor?.destroy();
+      activeMarkupEditor = null;
+      setSterileOverlayActive("photo-markup", false);
       revokeActiveUrl();
     },
     render: (bodyEl, handle) => {
@@ -180,7 +194,6 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         const getFileName = (blobForExt: Blob = currentBlob): string =>
           `${base}.${extensionForMime(blobForExt.type)}`;
 
-        let zoomPct = 100;
         const stage = document.createElement("div");
         stage.className = "photo-viewer-stage";
 
@@ -201,13 +214,13 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
 
         const syncStampPreview = (): void => {
           const ctx = options.stampContext;
-          if (!ctx || !stampOn || Boolean(destroyMarkup)) {
+          if (!ctx || !stampOn || Boolean(activeMarkupEditor)) {
             stampPreviewEl.classList.add("hidden");
             return;
           }
           void import("./photo-stamp")
             .then(({ formatPhotoUtcWatermark }) => {
-              if (!frame.isConnected || !stampOn || Boolean(destroyMarkup)) return;
+              if (!frame.isConnected || !stampOn || Boolean(activeMarkupEditor)) return;
               stampPreviewEl.textContent = formatPhotoUtcWatermark(ctx);
               stampPreviewEl.classList.remove("hidden");
             })
@@ -216,43 +229,12 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             });
         };
 
-        const modalZoomClass = getZoomBtnClasses("btn-secondary");
-
-        const zoomOutBtn = document.createElement("button");
-        zoomOutBtn.type = "button";
-        zoomOutBtn.className = modalZoomClass;
-        zoomOutBtn.textContent = "−";
-        zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-
-        const zoomResetBtn = document.createElement("button");
-        zoomResetBtn.type = "button";
-        zoomResetBtn.className = modalZoomClass;
-        zoomResetBtn.textContent = "100%";
-        zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
-
-        const zoomInBtn = document.createElement("button");
-        zoomInBtn.type = "button";
-        zoomInBtn.className = modalZoomClass;
-        zoomInBtn.textContent = "+";
-        zoomInBtn.setAttribute("aria-label", "ZOOM IN");
-
-        const applyStageZoom = (nextPct: number): void => {
-          zoomPct = Math.min(300, Math.max(100, nextPct));
-          zoomResetBtn.textContent = `${zoomPct}%`;
-          if (zoomPct === 100) {
-            img.style.maxWidth = "100%";
-            img.style.maxHeight = "68dvh";
-            img.style.width = "";
-          } else {
-            img.style.maxWidth = "none";
-            img.style.maxHeight = "none";
-            img.style.width = `${zoomPct}%`;
-          }
-        };
-
-        zoomOutBtn.addEventListener("click", () => applyStageZoom(zoomPct - 50));
-        zoomResetBtn.addEventListener("click", () => applyStageZoom(100));
-        zoomInBtn.addEventListener("click", () => applyStageZoom(zoomPct + 50));
+        const {
+          zoomOutBtn,
+          zoomResetBtn,
+          zoomInBtn,
+          applyZoom: applyStageZoom
+        } = createZoomControls(getZoomBtnClasses("btn-secondary"), "68dvh", img);
 
         const actions = document.createElement("div");
         actions.className = "photo-viewer-actions";
@@ -269,29 +251,72 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           markupBtn.className = "btn-secondary btn-icon-sq";
           setButtonIcon(markupBtn, "pen", "MARKUP PHOTO");
           markupBtn.addEventListener("click", () => {
-            if (destroyMarkup) return;
+            if (activeMarkupEditor) return;
             applyStageZoom(100);
             void import("./photo-markup")
               .then(({ mountPhotoMarkupEditor }) => {
-                if (!bodyEl.isConnected || destroyMarkup) return;
+                if (!bodyEl.isConnected || activeMarkupEditor) return;
                 actions.classList.add("hidden");
                 stampPreviewEl.classList.add("hidden");
                 markupHost.classList.remove("hidden");
+                setSterileOverlayActive("photo-markup", true);
 
+                let discardPromptOpen = false;
                 const exitMarkupMode = (): void => {
-                  destroyMarkup?.();
-                  destroyMarkup = null;
+                  unregisterMarkupLayer?.();
+                  unregisterMarkupLayer = null;
+                  activeMarkupEditor?.destroy();
+                  activeMarkupEditor = null;
+                  setSterileOverlayActive("photo-markup", false);
                   markupHost.classList.add("hidden");
                   actions.classList.remove("hidden");
                   syncStampPreview();
                 };
 
-                const editor = mountPhotoMarkupEditor({
+                const armSingleStepMarkupBack = (): void => {
+                  unregisterMarkupLayer?.();
+                  unregisterMarkupLayer = registerDismissibleOverlay(
+                    "photo_viewer_markup_layer",
+                    () => {
+                      if (!activeMarkupEditor) return;
+                      if (activeMarkupEditor.hasUnsavedStrokes()) {
+                        armSingleStepMarkupBack();
+                      }
+                      requestCancelMarkup();
+                    },
+                    { boxEl: handle.boxEl }
+                  );
+                };
+
+                const requestCancelMarkup = (): void => {
+                  if (!activeMarkupEditor) return;
+                  if (!activeMarkupEditor.hasUnsavedStrokes()) {
+                    exitMarkupMode();
+                    return;
+                  }
+                  if (discardPromptOpen) return;
+                  discardPromptOpen = true;
+                  void openConfirmModal({
+                    title: "DISCARD UNSAVED CHANGES",
+                    message: "DISCARD UNSAVED CHANGES?",
+                    cancelLabel: "KEEP EDITING",
+                    confirmLabel: "DISCARD",
+                    tone: "danger",
+                    closeOnBackdrop: false
+                  }).then((discard) => {
+                    discardPromptOpen = false;
+                    if (discard) {
+                      exitMarkupMode();
+                    }
+                  });
+                };
+
+                activeMarkupEditor = mountPhotoMarkupEditor({
                   frameEl: frame,
                   imgEl: img,
                   toolbarHostEl: markupHost,
                   getSourceBlob: () => currentBlob,
-                  onCancel: exitMarkupMode,
+                  onCancel: requestCancelMarkup,
                   onSave: async (flattened) => {
                     await options.onUpdateBlob?.(flattened);
                     if (!bodyEl.isConnected) return;
@@ -304,7 +329,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
                     showToast("PHOTO MARKUP SAVED ON THIS DEVICE", "success");
                   }
                 });
-                destroyMarkup = editor.destroy;
+                armSingleStepMarkupBack();
               })
               .catch(() => {
                 recordDiagnosticError("LAZY", "PHOTO_MARKUP_CHUNK_ERR");
@@ -397,25 +422,49 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
 
         actions.append(saveBtn, shareBtn, fsBtn);
 
-        if (options.onDelete) {
+        if (options.onDelete || options.onStageUndoDelete) {
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "btn-danger photo-viewer-del-btn";
-          delBtn.textContent = "DELETE";
-          delBtn.addEventListener("click", () => {
-            void (async () => {
-              const confirmed = await openConfirmModal({
-                message: options.confirmDeleteMessage ?? "DELETE PHOTO?",
-                confirmLabel: "DELETE",
-                cancelLabel: "CANCEL",
-                tone: "danger"
-              });
-              if (!confirmed) return;
-              await options.onDelete?.();
-              handle.close();
-              showToast("PHOTO DELETED", "info");
-            })();
-          });
+
+          if (options.onStageUndoDelete && !options.requireConfirmDelete) {
+            const delHoldFill = document.createElement("span");
+            delHoldFill.className = "photo-del-hold-fill";
+            delHoldFill.setAttribute("aria-hidden", "true");
+            const delLabel = document.createElement("span");
+            delLabel.className = "photo-del-hold-label";
+            delLabel.textContent = "DELETE";
+            delBtn.append(delHoldFill, delLabel);
+
+            unbindDelHold = bindHoldAction({
+              button: delBtn,
+              holdMs: HOLD_CONFIRM_MS,
+              fillEl: delHoldFill,
+              onShortRelease: () => {
+                showToast("PRESS & HOLD TO DELETE", "info");
+              },
+              onComplete: () => {
+                handle.close();
+                void options.onStageUndoDelete?.();
+              }
+            });
+          } else {
+            delBtn.textContent = "DELETE";
+            delBtn.addEventListener("click", () => {
+              void (async () => {
+                const confirmed = await openConfirmModal({
+                  message: options.confirmDeleteMessage ?? "DELETE PHOTO?",
+                  confirmLabel: "DELETE",
+                  cancelLabel: "CANCEL",
+                  tone: "danger"
+                });
+                if (!confirmed) return;
+                await options.onDelete?.();
+                handle.close();
+                showToast("PHOTO DELETED", "info");
+              })();
+            });
+          }
           actions.appendChild(delBtn);
         }
 

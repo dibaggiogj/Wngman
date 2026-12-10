@@ -311,23 +311,40 @@ export function mountLobbiesPage(container: HTMLElement): void {
       unlockBtn.className = "btn-secondary";
       unlockBtn.id = "btn-lobbies-unlock-code";
       unlockBtn.textContent = "UNLOCK";
-      unlockBtn.addEventListener("click", () => {
+      let unlockingCode = false;
+      const submitBackupCode = (): void => {
+        if (unlockingCode) return;
+        unlockingCode = true;
+        unlockBtn.disabled = true;
         void (async () => {
-          const res = await redeemCrewInviteCode(codeInput.value);
-          if (!res.ok) {
-            if (res.error === "CONNECT TO INTERNET TO UNLOCK CREW COMMS") {
-              offlineStatusNote.classList.remove("hidden");
+          try {
+            const res = await redeemCrewInviteCode(codeInput.value);
+            if (!res.ok) {
+              if (res.error === "CONNECT TO INTERNET TO UNLOCK CREW COMMS") {
+                offlineStatusNote.classList.remove("hidden");
+              }
+              if (!res.cancelled) {
+                showToast(res.error ?? "INVALID CREW INVITE CODE", "error");
+              }
+              return;
             }
-            if (!res.cancelled) {
-              showToast(res.error ?? "INVALID CREW INVITE CODE", "error");
-            }
-            return;
+            codeInput.value = "";
+            showToast("CREW COMMS UNLOCKED", "success");
+            renderDirectory();
+          } finally {
+            unlockingCode = false;
+            unlockBtn.disabled = false;
           }
-          codeInput.value = "";
-          showToast("CREW COMMS UNLOCKED", "success");
-          renderDirectory();
         })();
+      };
+      codeInput.setAttribute("enterkeyhint", "go");
+      codeInput.addEventListener("keydown", (ev: KeyboardEvent) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          submitBackupCode();
+        }
       });
+      unlockBtn.addEventListener("click", submitBackupCode);
 
       codeRow.append(codeInput, unlockBtn);
       gateCard.append(banner, codeRow, offlineStatusNote);

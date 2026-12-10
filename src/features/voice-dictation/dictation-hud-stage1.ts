@@ -4,6 +4,7 @@ import type {
   MountDictationHudStage2Params
 } from "@features/voice-dictation/dictation-hud";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { onAppEvent } from "@shared/lib/events";
 import { registerDismissibleOverlay, showToast } from "@shared/ui/toast-modal";
 
 export type { DictationHudReviewConfig, DictationLotoDraft };
@@ -129,6 +130,16 @@ export function openStage1FloatingHud(
   }, SPEECH_STAGE1_REVEAL_DELAY_MS);
 
   let unregisterFinalizingOverlay: (() => void) | null = null;
+  let unsubFinalizingNav: (() => void) | null = null;
+  let navigatedDuringHandoff = false;
+
+  const clearFinalizingGuards = (): void => {
+    unregisterFinalizingOverlay?.();
+    unregisterFinalizingOverlay = null;
+    unsubFinalizingNav?.();
+    unsubFinalizingNav = null;
+  };
+
   const clearRevealTimer = (): void => {
     if (revealTimer !== null) {
       clearTimeout(revealTimer);
@@ -138,8 +149,7 @@ export function openStage1FloatingHud(
 
   activeHudCleanup = (): void => {
     clearRevealTimer();
-    unregisterFinalizingOverlay?.();
-    unregisterFinalizingOverlay = null;
+    clearFinalizingGuards();
     hudEl.remove();
   };
 
@@ -158,6 +168,14 @@ export function openStage1FloatingHud(
     sessionId,
     updateLiveState(previewText: string, isCancelArmed: boolean): void {
       if (activeHudSessionSeq !== sessionId) return;
+      // Never flip FINALIZING... back to LISTENING... if late recognizer results arrive post-release
+      if (hudEl.classList.contains("is-finalizing")) {
+        if (previewText) {
+          liveTextEl.textContent = previewText;
+          liveTextEl.classList.remove("is-placeholder");
+        }
+        return;
+      }
       hudEl.classList.toggle("is-cancel-armed", isCancelArmed);
       statusEl.textContent = isCancelArmed
         ? CANCEL_PROMPT_TEXT
@@ -197,11 +215,16 @@ export function openStage1FloatingHud(
       actionsEl.append(cancelBtn, confirmBtn);
       cardEl.appendChild(actionsEl);
 
-      unregisterFinalizingOverlay?.();
+      clearFinalizingGuards();
       unregisterFinalizingOverlay = registerDismissibleOverlay(
         DICTATION_HUD_ROOT_ID,
-        onUserCancel
+        onUserCancel,
+        { boxEl: cardEl }
       );
+      unsubFinalizingNav = onAppEvent("navigate", () => {
+        navigatedDuringHandoff = true;
+        onUserCancel();
+      });
     },
     transitionToStage2(
       normalizedText: string,
@@ -211,29 +234,57 @@ export function openStage1FloatingHud(
         teardownIfOwned();
         return;
       }
-      unregisterFinalizingOverlay?.();
-      unregisterFinalizingOverlay = null;
 
       if (!normalizedText) {
+        clearFinalizingGuards();
         teardownIfOwned();
         showToast("NO SPEECH DETECTED", "info");
         return;
       }
 
-      if (activeHudSessionSeq !== sessionId) return;
+      if (activeHudSessionSeq !== sessionId || navigatedDuringHandoff) {
+        clearFinalizingGuards();
+        teardownIfOwned();
+        return;
+      }
+
+      // Keep modalStack & navigate ownership active continuously across async chunkPromise!
+      const abortPendingStage2 = (): void => {
+        navigatedDuringHandoff = true;
+        clearFinalizingGuards();
+        teardownIfOwned();
+        onCancelTranscript?.();
+      };
+      clearFinalizingGuards();
+      unregisterFinalizingOverlay = registerDismissibleOverlay(
+        DICTATION_HUD_ROOT_ID,
+        abortPendingStage2,
+        { boxEl: cardEl }
+      );
+      unsubFinalizingNav = onAppEvent("navigate", abortPendingStage2);
 
       const chunkPromise =
         hudModulePromise ??
         import("@features/voice-dictation/dictation-hud").catch(() => null);
 
       void chunkPromise.then((mod) => {
-        if (activeHudSessionSeq !== sessionId || !hudEl.isConnected) return;
+        if (
+          navigatedDuringHandoff ||
+          activeHudSessionSeq !== sessionId ||
+          !hudEl.isConnected
+        ) {
+          clearFinalizingGuards();
+          return;
+        }
         if (!mod) {
+          clearFinalizingGuards();
           recordDiagnosticError("LAZY", "DICTATION_HUD_CHUNK_ERR");
           teardownIfOwned();
           showToast("DICTATION REVIEW UNAVAILABLE", "error");
           return;
         }
+        // Unregister finalizing guards synchronously immediately before Stage 2 registers its own
+        clearFinalizingGuards();
         const disposeStage2 = mod.mountDictationHudStage2({
           hudId: DICTATION_HUD_ROOT_ID,
           hudEl,

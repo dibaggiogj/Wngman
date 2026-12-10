@@ -4,7 +4,7 @@ import {
   type AircraftTabRecord
 } from "@entities/aircraft/model";
 import {
-  deleteAircraftLotoItem,
+  stageAircraftLotoDeleteWithUndo,
   toggleAircraftLotoItem
 } from "@entities/aircraft/store";
 import {
@@ -147,7 +147,7 @@ function buildCbDataRow(
   delBtn.textContent = "✕";
   delBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
-    void deleteAircraftLotoItem(aircraftId, item.id);
+    void stageAircraftLotoDeleteWithUndo(aircraftId, item.id);
   });
 
   const rowBtn = document.createElement("button");

@@ -7,6 +7,7 @@ import {
   getHomeWorkspace,
   getSortedHomeNotes,
   readHomePhotoBlob,
+  stageHomePhotoDeleteWithUndo,
   toggleHomeNote,
   updateHomePhotoBlob
 } from "@entities/home-workspace/store";
@@ -54,6 +55,9 @@ export function mountHomePage(container: HTMLElement): void {
   tailInput.id = "home-tail-input";
   tailInput.placeholder = "ENTER TAIL OR NOSE # (E.G., 8918, N8918Q)...";
   tailInput.autocomplete = "off";
+  tailInput.setAttribute("autocorrect", "off");
+  tailInput.setAttribute("autocapitalize", "characters");
+  tailInput.setAttribute("enterkeyhint", "go");
   tailInput.maxLength = 10;
 
   const addAcBtn = document.createElement("button");
@@ -133,6 +137,9 @@ export function mountHomePage(container: HTMLElement): void {
     onDeletePhoto: async (photoId) => {
       await deleteHomePhoto(photoId);
     },
+    onStageUndoDeletePhoto: async (photoId) => {
+      await stageHomePhotoDeleteWithUndo(photoId);
+    },
     onClearAll: async () => {
       await clearHomeWorkspace();
     }
@@ -164,15 +171,22 @@ export function mountHomePage(container: HTMLElement): void {
     matchListEl.innerHTML = "";
   };
 
+  let isLaunchingTail = false;
   const launchAircraftTail = async (tail: string): Promise<void> => {
-    const res = await openOrFocusAircraftTab(tail);
-    if (!res.ok) {
-      showToast(res.error ?? "COULD NOT ADD AIRCRAFT", "error");
-      return;
+    if (isLaunchingTail) return;
+    isLaunchingTail = true;
+    try {
+      const res = await openOrFocusAircraftTab(tail);
+      if (!res.ok) {
+        showToast(res.error ?? "COULD NOT ADD AIRCRAFT", "error");
+        return;
+      }
+      tailInput.value = "";
+      clearMatches();
+      emitAppEvent("navigate", { page: "overview" });
+    } finally {
+      isLaunchingTail = false;
     }
-    tailInput.value = "";
-    clearMatches();
-    emitAppEvent("navigate", { page: "overview" });
   };
 
   const renderMatches = (

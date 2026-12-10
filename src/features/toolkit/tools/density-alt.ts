@@ -1,11 +1,17 @@
 import {
   createFourPartToolShell,
   createLabeledNumberField,
-  createLabeledSelectField
+  createLabeledSelectField,
+  parseStrictToolDecimal
 } from "../tool-shell";
 
 export type AltimeterUnit = "INHG" | "HPA";
 export type OatUnit = "C" | "F";
+
+export const MIN_ALTIMETER_INHG = 25.0;
+export const MAX_ALTIMETER_INHG = 32.5;
+export const MIN_ALTIMETER_HPA = 850;
+export const MAX_ALTIMETER_HPA = 1100;
 
 export interface DensityAltInput {
   readonly fieldElevationFt: number;
@@ -55,6 +61,54 @@ export function computeDensityAltitude(
     };
   }
 
+  if (
+    altimeterUnit === "INHG" &&
+    (altimeter < MIN_ALTIMETER_INHG || altimeter > MAX_ALTIMETER_INHG)
+  ) {
+    const looksLikeHpa =
+      altimeter >= MIN_ALTIMETER_HPA && altimeter <= MAX_ALTIMETER_HPA;
+    return {
+      ok: false,
+      error: looksLikeHpa
+        ? "ALTIMETER OUT OF INHG RANGE (25.00–32.50 INHG) — SWITCH UNIT TO HPA?"
+        : "ALTIMETER OUT OF RANGE — ENTER 25.00 TO 32.50 INHG",
+      altimeterInHg: 0,
+      oatC: 0,
+      pressureAltitudeFt: 0,
+      isaTempC: 0,
+      isaDeviationC: 0,
+      densityAltitudeFt: 0,
+      equation: eq,
+      substituted: looksLikeHpa
+        ? `${altimeter.toFixed(2)} LOOKS LIKE HPA/MB — SWITCH ALTIMETER UNIT TO HPA`
+        : `${altimeter.toFixed(2)} INHG OUTSIDE PLAUSIBLE 25.00–32.50 INHG BOUNDS`
+    };
+  }
+
+  if (
+    altimeterUnit === "HPA" &&
+    (altimeter < MIN_ALTIMETER_HPA || altimeter > MAX_ALTIMETER_HPA)
+  ) {
+    const looksLikeInHg =
+      altimeter >= MIN_ALTIMETER_INHG && altimeter <= MAX_ALTIMETER_INHG;
+    return {
+      ok: false,
+      error: looksLikeInHg
+        ? "ALTIMETER OUT OF HPA RANGE (850–1100 HPA) — SWITCH UNIT TO INHG?"
+        : "ALTIMETER OUT OF RANGE — ENTER 850 TO 1100 HPA",
+      altimeterInHg: 0,
+      oatC: 0,
+      pressureAltitudeFt: 0,
+      isaTempC: 0,
+      isaDeviationC: 0,
+      densityAltitudeFt: 0,
+      equation: eq,
+      substituted: looksLikeInHg
+        ? `${altimeter.toFixed(2)} LOOKS LIKE INHG — SWITCH ALTIMETER UNIT TO INHG`
+        : `${altimeter.toFixed(1)} HPA OUTSIDE PLAUSIBLE 850–1100 HPA BOUNDS`
+    };
+  }
+
   const altimeterInHg =
     altimeterUnit === "HPA" ? altimeter / 33.86389 : altimeter;
   const oatC = oatUnit === "F" ? ((oat - 32) * 5) / 9 : oat;
@@ -88,7 +142,8 @@ export function renderTool(bodyEl: HTMLElement): void {
   const elevField = createLabeledNumberField({
     id: "inp-tool-da-elev",
     label: "FIELD ELEVATION (FEET MSL)",
-    initialValue: "5434"
+    initialValue: "5434",
+    textInputMode: true
   });
 
   const altRow = document.createElement("div");
@@ -96,7 +151,8 @@ export function renderTool(bodyEl: HTMLElement): void {
   const altField = createLabeledNumberField({
     id: "inp-tool-da-altim",
     label: "ALTIMETER SETTING",
-    initialValue: "29.82"
+    initialValue: "29.82",
+    textInputMode: true
   });
   const altUnitField = createLabeledSelectField<AltimeterUnit>({
     id: "sel-tool-da-altim-unit",
@@ -114,7 +170,8 @@ export function renderTool(bodyEl: HTMLElement): void {
   const oatField = createLabeledNumberField({
     id: "inp-tool-da-oat",
     label: "OUTSIDE AIR TEMPERATURE (OAT)",
-    initialValue: "32"
+    initialValue: "32",
+    textInputMode: true
   });
   const oatUnitField = createLabeledSelectField<OatUnit>({
     id: "sel-tool-da-oat-unit",
@@ -131,10 +188,10 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const recalc = (): void => {
     const res = computeDensityAltitude({
-      fieldElevationFt: Number.parseFloat(elevField.inputEl.value),
-      altimeter: Number.parseFloat(altField.inputEl.value),
+      fieldElevationFt: parseStrictToolDecimal(elevField.inputEl.value),
+      altimeter: parseStrictToolDecimal(altField.inputEl.value),
       altimeterUnit: altUnitField.selectEl.value as AltimeterUnit,
-      oat: Number.parseFloat(oatField.inputEl.value),
+      oat: parseStrictToolDecimal(oatField.inputEl.value),
       oatUnit: oatUnitField.selectEl.value as OatUnit
     });
 
@@ -169,7 +226,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   };
 
   altUnitField.selectEl.addEventListener("change", () => {
-    const cur = Number.parseFloat(altField.inputEl.value);
+    const cur = parseStrictToolDecimal(altField.inputEl.value);
     if (Number.isFinite(cur) && cur > 0) {
       if (altUnitField.selectEl.value === "HPA" && cur < 100) {
         altField.inputEl.value = (cur * 33.86389).toFixed(1);

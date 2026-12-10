@@ -89,7 +89,11 @@ export function makeCcInput(
   inp.type = "text";
   if (max) inp.maxLength = max;
   if (ph) inp.placeholder = ph;
-  if (decimal) inp.inputMode = "decimal";
+  if (decimal) {
+    inp.inputMode = "text";
+    inp.autocapitalize = "off";
+    inp.setAttribute("autocorrect", "off");
+  }
   if (aria) inp.setAttribute("aria-label", aria);
   inp.autocomplete = "off";
   inp.spellcheck = false;
@@ -165,7 +169,9 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
         ev.stopImmediatePropagation();
         requestClose();
       }, true);
-      handle.overlayEl.addEventListener("click", (ev) => { if (ev.target === handle.overlayEl) requestClose(); });
+      handle.overlayEl.addEventListener("click", (ev) => {
+        if (ev.target === handle.overlayEl && sig() === baseSig) closeNow();
+      });
       window.addEventListener("keydown", onKey, true);
 
       const stack = makeCcDiv("cc-es");

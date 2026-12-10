@@ -249,7 +249,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     await tapAircraftCowlDoorCard(acId, "eng_1_fan");
     expect(getCowlsButtonVisual(getAircraftById(acId)!)).toEqual({
       state: "open",
-      label: "⚠ COWLS / DOORS: 1 OPEN"
+      label: "COWLS / DOORS: 1 OPEN"
     });
 
     await tapAircraftCowlDoorCard(acId, "eng_1_core");

@@ -34,8 +34,17 @@ import { isAdminSessionUnlocked } from "@pages/admin/admin-auth";
 import { setDiagnosticsActivePage } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { formatDualClock } from "@shared/lib/format";
+import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
 import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
-import { closeTopModal, hasOpenModal, showToast } from "@shared/ui/toast-modal";
+import {
+  resolveInitialScrollForNavigation,
+  syncReturnToTopVisibility
+} from "@shared/ui/return-to-top";
+import {
+  closePageScopedModals,
+  requestBackDismissTopModal,
+  showToast
+} from "@shared/ui/toast-modal";
 
 const ALL_PAGES: readonly PageId[] = [
   "home",
@@ -273,6 +282,9 @@ function renderLeftRailActiveStatesAndAircraft(): void {
       if (!isProfileUnlocked()) return;
       setActiveAircraft(ac.id);
       navigateToPage("overview", true);
+      const mainScroll = document.getElementById("main-scroll");
+      if (mainScroll) mainScroll.scrollTop = 0;
+      syncReturnToTopVisibility("overview");
     });
 
     acListEl.appendChild(btn);
@@ -287,9 +299,16 @@ export function navigateToPage(
   handlingNavigation = true;
 
   try {
+    const prevPage = currentActivePage;
     const target = resolveRequestedPage(requestedPage);
     currentActivePage = target;
     setDiagnosticsActivePage(`page-${target}`);
+    syncSterileActivePage(target);
+
+    const mainScroll = document.getElementById("main-scroll");
+    const nextScrollTop = mainScroll
+      ? resolveInitialScrollForNavigation(prevPage, target, mainScroll.scrollTop)
+      : 0;
 
     for (const pageId of ALL_PAGES) {
       const el = document.getElementById(`page-${pageId}`);
@@ -298,10 +317,10 @@ export function navigateToPage(
       }
     }
 
-    const mainScroll = document.getElementById("main-scroll");
     if (mainScroll) {
-      mainScroll.scrollTop = 0;
+      mainScroll.scrollTop = nextScrollTop;
     }
+    syncReturnToTopVisibility(target);
 
     renderLeftRailActiveStatesAndAircraft();
     updateWhatsNewHeaderState();
@@ -371,14 +390,19 @@ export function initRouterAndShell(): void {
     updateRailClockAndStation();
     updateWhatsNewHeaderState();
     if (!isProfileUnlocked() && currentActivePage !== "profile") {
+      closePageScopedModals();
       navigateToPage("profile", false);
     } else {
       renderLeftRailActiveStatesAndAircraft();
     }
   });
 
-  onAppEvent("aircraft_changed", () => {
+  onAppEvent("aircraft_changed", ({ reason }) => {
+    if (reason === "remote_closeout") {
+      closePageScopedModals();
+    }
     if (AIRCRAFT_SUBPAGES.has(currentActivePage) && !getActiveAircraft()) {
+      closePageScopedModals();
       navigateToPage(isProfileUnlocked() ? "home" : "profile", false);
       return;
     }
@@ -416,18 +440,20 @@ export function initRouterAndShell(): void {
     window.history.pushState({ wngmanPage: bootPage }, "", bootUrl);
 
     window.addEventListener("popstate", () => {
-      // Immediately replenish sentinel entry so repeated Back taps stay inside PWA
-      window.history.pushState(
-        { wngmanPage: currentActivePage },
-        "",
-        window.location.pathname
-      );
-
       if (isPocketLockActive()) {
+        window.history.pushState(
+          { wngmanPage: currentActivePage },
+          "",
+          window.location.pathname
+        );
         return;
       }
-      if (hasOpenModal()) {
-        closeTopModal();
+      if (requestBackDismissTopModal()) {
+        window.history.pushState(
+          { wngmanPage: currentActivePage },
+          "",
+          window.location.pathname
+        );
         return;
       }
 
@@ -435,6 +461,12 @@ export function initRouterAndShell(): void {
       if (backTarget !== currentActivePage) {
         navigateToPage(backTarget, false);
       }
+      // Replenish sentinel entry with resolved active page so repeated Back taps stay inside PWA
+      window.history.pushState(
+        { wngmanPage: currentActivePage },
+        "",
+        window.location.pathname
+      );
     });
   }
 

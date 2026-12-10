@@ -28,6 +28,7 @@ interface ActiveUndoEntry {
 let undoSeq = 0;
 let activeEntry: ActiveUndoEntry | null = null;
 let lifecycleListenersBound = false;
+let serializedOpChain: Promise<void> = Promise.resolve();
 
 let hostEl: HTMLDivElement | null = null;
 let pillEl: HTMLDivElement | null = null;
@@ -35,6 +36,18 @@ let statusLineEl: HTMLDivElement | null = null;
 let titleLineEl: HTMLDivElement | null = null;
 let undoBtnEl: HTMLButtonElement | null = null;
 let barFillEl: HTMLDivElement | null = null;
+
+function enqueueSerializedOp(fn: () => void | Promise<void>): Promise<void> {
+  const run = async (): Promise<void> => {
+    await fn();
+  };
+  const next = serializedOpChain.then(run, run);
+  serializedOpChain = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 function ensureUndoToastDom(): void {
   if (typeof document === "undefined") return;
@@ -157,16 +170,33 @@ export function getActiveGlobalUndoOriginId(): string {
   return activeEntry?.originTailId ?? "";
 }
 
-export async function flushPendingGlobalUndo(): Promise<void> {
-  const cur = teardownActiveEntryDomAndTimers();
-  if (!cur) return;
-  await cur.onCommit();
+/**
+ * Flushes any active 5s undo action immediately in strict FIFO order.
+ * When `matchOriginTailId` is provided (e.g. closeout on a specific tail),
+ * flushes strictly if `activeEntry.originTailId === matchOriginTailId`
+ * while awaiting any already-in-flight commit in the serialized queue.
+ */
+export async function flushPendingGlobalUndo(
+  matchOriginTailId?: string
+): Promise<void> {
+  if (
+    activeEntry &&
+    (matchOriginTailId === undefined ||
+      activeEntry.originTailId === matchOriginTailId)
+  ) {
+    const cur = teardownActiveEntryDomAndTimers();
+    if (cur) {
+      await enqueueSerializedOp(cur.onCommit);
+      return;
+    }
+  }
+  await serializedOpChain;
 }
 
 export async function triggerGlobalUndoRestore(): Promise<boolean> {
   const cur = teardownActiveEntryDomAndTimers();
   if (!cur) return false;
-  await cur.onUndo();
+  await enqueueSerializedOp(cur.onUndo);
   return true;
 }
 
@@ -181,15 +211,16 @@ export function dismissGlobalUndoWithoutCommit(matchOriginTailId?: string): void
 export function showGlobalUndoToast(request: GlobalUndoToastRequest): void {
   bindUndoLifecycleOnce();
 
-  // Single-level queue: flush any prior pending undo immediately to its origin before replacing
+  // Single-level serialized queue: flush any prior pending undo to its origin BEFORE new commits/undos run
   if (activeEntry) {
     const prior = teardownActiveEntryDomAndTimers();
     if (prior) {
-      void prior.onCommit();
+      void enqueueSerializedOp(prior.onCommit);
     }
   }
 
-  // Ensure standard transient bottom toast never overlaps the Global Undo Toast
+  // Clear any stale standard bottom toast before displaying Global Undo pill;
+  // any subsequent transient toast auto-lifts above #wngman-undo-toast-host via tokens.css :has()
   dismissToast();
   ensureUndoToastDom();
 

@@ -56,6 +56,7 @@ const MULTI_WORD_PHRASES: readonly [RegExp, string][] = [
     /\b(?:T[\s-]+R|TEE\s+AR)\b(?=\s+(?:COWLS?|SLEEVES?|LATCH(?:ES)?|ACTUATORS?|BLOCKERS?|STOW(?:ED)?|DEPLOY(?:ED)?|LOCKS?|PINS?|VALVES?|DEACTIVATION)\b)/g,
     "T/R"
   ],
+  [/\bCHARLIE\s+BRAVO\s+PAPA\b/g, "CBP"],
   [/\bCIRCUIT\s+BREAKERS?\b|\bCHARLIE\s+BRAVO\b/g, "C/B"],
   [/\bPART\s+NUMBERS?\b/g, "P/N"],
   [/\bSERIAL\s+NUMBERS?\b/g, "S/N"],

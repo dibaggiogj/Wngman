@@ -11,7 +11,9 @@ import {
   type UpdatedPhotoPayload
 } from "@features/camera-media/photo-viewer";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
@@ -32,6 +34,7 @@ export interface NotepadWidgetConfig {
   ) => Promise<void>;
   readonly getPhotoStampContext?: (photo: LocalPhotoMeta) => PhotoStampContext;
   readonly onDeletePhoto: (photoId: string) => Promise<void>;
+  readonly onStageUndoDeletePhoto?: (photoId: string) => Promise<void>;
   readonly onClearAll: () => Promise<void>;
 }
 
@@ -88,7 +91,13 @@ export function createNotepadPhotosWidget(
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
   clearBtn.className = "btn-danger-sm notepad-clear-btn hidden";
-  clearBtn.textContent = "CLEAR";
+  const clearHoldFill = document.createElement("span");
+  clearHoldFill.className = "notepad-clear-hold-fill";
+  clearHoldFill.setAttribute("aria-hidden", "true");
+  const clearLabel = document.createElement("span");
+  clearLabel.className = "notepad-clear-label";
+  clearLabel.textContent = "CLEAR";
+  clearBtn.append(clearHoldFill, clearLabel);
 
   headerBar.append(camBtn, clearBtn);
 
@@ -106,6 +115,8 @@ export function createNotepadPhotosWidget(
   noteInput.type = "text";
   noteInput.placeholder = "TYPE A NOTE OR HOLD VOICE TO ADD...";
   noteInput.autocomplete = "off";
+  noteInput.setAttribute("autocapitalize", "characters");
+  noteInput.setAttribute("enterkeyhint", "done");
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
@@ -196,7 +207,7 @@ export function createNotepadPhotosWidget(
       });
   });
 
-  clearBtn.addEventListener("click", () => {
+  const openClearConfirmModal = (): void => {
     const notes = config.getNotes();
     const photos = config.getPhotos();
     if (notes.length === 0 && photos.length === 0) return;
@@ -217,6 +228,18 @@ export function createNotepadPhotosWidget(
       await config.onClearAll();
       showToast("NOTEPAD & PHOTOS CLEARED", "info");
     })();
+  };
+
+  const unbindClearHold = bindHoldAction({
+    button: clearBtn,
+    holdMs: HOLD_CONFIRM_MS,
+    fillEl: clearHoldFill,
+    canStart: () =>
+      config.getNotes().length > 0 || config.getPhotos().length > 0,
+    onShortRelease: () => {
+      showToast("PRESS & HOLD TO CLEAR", "info");
+    },
+    onComplete: openClearConfirmModal
   });
 
   const refresh = (): void => {
@@ -274,11 +297,15 @@ export function createNotepadPhotosWidget(
       ...(config.getPhotoStampContext
         ? { getStampContext: config.getPhotoStampContext }
         : {}),
+      ...(config.onStageUndoDeletePhoto
+        ? { onStageUndoDeletePhoto: config.onStageUndoDeletePhoto }
+        : {}),
       onDeletePhoto: config.onDeletePhoto
     });
   };
 
   const destroy = (): void => {
+    unbindClearHold();
     unbindVoice();
     unbindMicVoice();
     clearPhotoThumbnailUrls(thumbStripEl);

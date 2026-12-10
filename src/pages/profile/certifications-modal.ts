@@ -4,6 +4,7 @@ import {
   updateCertificationCardMeta,
   type CertificationCardRecord
 } from "@entities/profile/store";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export interface OpenCertificationModalOptions {
@@ -19,7 +20,9 @@ export function openCertificationCardModal(
   openCustomModal({
     title: editing ? "EDIT CERTIFICATION CARD" : "ADD CERTIFICATION CARD",
     size: "md",
-    closeOnBackdrop: true,
+    closeOnBackdrop: false,
+    closeOnEscape: false,
+    closeOnBack: false,
     render: (bodyEl, handle) => {
       const labelGroup = document.createElement("div");
       labelGroup.className = "field-group";
@@ -144,11 +147,20 @@ export function openCertificationCardModal(
       const actions = document.createElement("div");
       actions.className = "modal-actions";
 
+      const baselineLabel = (editing?.label ?? "").trim();
+      const baselineExp = (editing?.expDate ?? "").trim();
+      const guard = attachClass2BDirtyGuard(
+        handle,
+        () =>
+          labelInput.value.trim() !== baselineLabel ||
+          expInput.value.trim() !== baselineExp
+      );
+
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";
       cancelBtn.className = "btn-secondary";
       cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
+      cancelBtn.addEventListener("click", guard.requestClose);
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
@@ -175,7 +187,7 @@ export function openCertificationCardModal(
               showToast(res.error ?? "COULD NOT UPDATE CARD", "error");
               return;
             }
-            handle.close();
+            guard.closeCleanly();
             options.onSaved?.();
             showToast("CERTIFICATION CARD UPDATED", "success");
           } else {
@@ -187,7 +199,7 @@ export function openCertificationCardModal(
               showToast(res.error ?? "COULD NOT ADD CARD", "error");
               return;
             }
-            handle.close();
+            guard.closeCleanly();
             options.onSaved?.();
             showToast(`ADDED ${res.card?.label ?? "CARD"}`, "success");
           }

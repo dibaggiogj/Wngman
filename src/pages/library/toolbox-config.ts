@@ -1,6 +1,8 @@
 import {
+  exportToolLayoutSnapshot,
   getToolLayout,
   getToolPlacement,
+  importToolLayoutSnapshot,
   isToolLayoutDefault,
   MOBILE_PORTRAIT_MAX_BAR_SLOTS,
   moveToolInBarOrder,
@@ -8,13 +10,17 @@ import {
   setToolPlacement,
   type ToolPlacement
 } from "@entities/toolkit/store";
+import { tagOptionalWorkTipBlock } from "@entities/profile/work-tips";
 import {
   getToolRegistryEntry,
   TOOL_REGISTRY
 } from "@features/toolkit/registry";
+import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
+import { showGlobalUndoToast } from "@shared/ui/undo-toast";
 
 const PLACEMENT_OPTIONS: readonly {
   readonly value: ToolPlacement;
@@ -49,29 +55,48 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
     orderSub,
     "#1–#3 SHOW ON MOBILE PORTRAIT • WIDE SCREENS FIT MORE & OVERFLOW TO TOOL BAG"
   );
+  tagOptionalWorkTipBlock(orderSub);
   orderTitleWrap.append(orderTitle, orderSub);
 
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
   resetBtn.id = "btn-toolbox-reset-defaults";
-  resetBtn.className = "btn-danger-sm";
-  resetBtn.textContent = "RESET DEFAULTS";
-  resetBtn.addEventListener("click", () => {
-    void (async () => {
+  resetBtn.className = "btn-danger-sm toolbox-reset-hold-btn";
+  const resetHoldFill = document.createElement("span");
+  resetHoldFill.className = "toolbox-reset-hold-fill";
+  resetHoldFill.setAttribute("aria-hidden", "true");
+  const resetHoldLabel = document.createElement("span");
+  resetHoldLabel.className = "toolbox-reset-hold-label";
+  resetHoldLabel.textContent = "RESET DEFAULTS";
+  resetBtn.append(resetHoldFill, resetHoldLabel);
+
+  bindHoldAction({
+    button: resetBtn,
+    holdMs: HOLD_CONFIRM_MS,
+    fillEl: resetHoldFill,
+    canStart: () => {
       if (isToolLayoutDefault(getToolLayout())) {
         showToast("TOOL BOX ALREADY AT DEFAULT LAYOUT", "info");
-        return;
+        return false;
       }
-      const confirmed = await openConfirmModal({
-        message: "RESET TOOL BAR, TOOL BAG & HIDDEN TOOLS TO DEFAULT?",
-        confirmLabel: "RESET",
-        cancelLabel: "CANCEL",
-        tone: "danger"
+      return true;
+    },
+    onShortRelease: () => {
+      showToast("PRESS & HOLD TO RESET", "info");
+    },
+    onComplete: () => {
+      const previousSnapshot = exportToolLayoutSnapshot();
+      void resetToolLayoutToDefaults().then(() => {
+        showGlobalUndoToast({
+          actionLabel: "RESETTING",
+          itemTitle: "TOOL BOX LAYOUT",
+          onCommit: () => {},
+          onUndo: async () => {
+            await importToolLayoutSnapshot(previousSnapshot);
+          }
+        });
       });
-      if (!confirmed) return;
-      await resetToolLayoutToDefaults();
-      showToast("TOOL BOX LAYOUT RESET TO DEFAULTS", "success");
-    })();
+    }
   });
 
   orderHead.append(orderTitleWrap, resetBtn);

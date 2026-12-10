@@ -492,7 +492,7 @@ export function createHardenedClearStorageButton(options: {
     holdMs: HOLD_CONFIRM_MS,
     fillEl,
     onShortRelease: () => {
-      showToast("HOLD 0.7S TO OPEN CLEAR STORAGE CONFIRMATION", "info");
+      showToast("PRESS & HOLD TO CLEAR STORAGE", "info");
     },
     onComplete: () => {
       openClearLocalStorageConfirmModal(options);

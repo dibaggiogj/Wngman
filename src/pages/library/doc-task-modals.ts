@@ -22,6 +22,7 @@ import {
 import { renderMultiFleetManufacturerSelector } from "@pages/shared/fleet-manufacturer-tabs";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -60,7 +61,9 @@ export function openTaskEditorModal(
   openCustomModal({
     title: existing ? "EDIT PERSONAL TASK" : "NEW PERSONAL TASK",
     size: "lg",
-    closeOnBackdrop: true,
+    closeOnBackdrop: false,
+    closeOnEscape: false,
+    closeOnBack: false,
     render: (bodyEl, handle) => {
       const titleGroup = document.createElement("div");
       titleGroup.className = "field-group";
@@ -330,18 +333,38 @@ export function openTaskEditorModal(
         renderStepPanel();
       });
 
+      const computeTaskSig = (): string =>
+        JSON.stringify({
+          title: titleInput.value.trim(),
+          ata: ataSelect.value,
+          allFleets,
+          fleets: sortFleetCodes(selectedFleets),
+          lotoSteps,
+          cowlSteps,
+          noteSteps
+        });
+
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";
       cancelBtn.className = "btn-secondary";
       cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
       saveBtn.className = "btn-primary";
       saveBtn.textContent = "SAVE TASK";
+
+      refreshFleetUi();
+      renderStepPanel();
+      const baselineSig = computeTaskSig();
+      const guard = attachClass2BDirtyGuard(
+        handle,
+        () => computeTaskSig() !== baselineSig
+      );
+      cancelBtn.addEventListener("click", guard.requestClose);
+
       saveBtn.addEventListener("click", () => {
         if (!titleInput.value.trim()) {
           showToast("ENTER A TASK TITLE", "error");
@@ -367,7 +390,7 @@ export function openTaskEditorModal(
             noteSteps
           });
           if (saved) {
-            handle.close();
+            guard.closeCleanly();
             showToast(`SAVED TASK: ${saved.title}`, "success");
           }
         })();
@@ -375,8 +398,6 @@ export function openTaskEditorModal(
 
       actions.append(cancelBtn, saveBtn);
       bodyEl.append(titleGroup, ataGroup, effGroup, stepPillBar, stepBody, actions);
-      refreshFleetUi();
-      renderStepPanel();
     }
   });
 }

@@ -3,34 +3,16 @@ import {
   getCachedStorageEnvironment,
   shouldShowRiskBasedBackupStrip
 } from "@entities/profile/storage-health";
-import {
-  getVoiceSnapshot,
-  onVoiceStateChange
-} from "@features/crew-comms/sfu-voice";
+import { onVoiceStateChange } from "@features/crew-comms/sfu-voice";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { isSterileCockpitActive } from "@shared/lib/sterile-cockpit";
 import { createUiIcon } from "@shared/ui/icons";
-import { hasOpenModal, showToast } from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-let voiceDictationActive = false;
-
-onAppEvent("voice_dictation_active", ({ active }) => {
-  voiceDictationActive = active;
-});
-
 export function isSterileCockpitInhibited(): boolean {
-  if (hasOpenModal()) return true;
-  if (voiceDictationActive) return true;
-  if (
-    typeof document !== "undefined" &&
-    Boolean(document.querySelector("#wngman-dictation-hud:not(.hidden)"))
-  ) {
-    return true;
-  }
-  const voice = getVoiceSnapshot();
-  if (voice.joined || voice.desiredJoined) return true;
-  return false;
+  return isSterileCockpitActive();
 }
 
 export function createRiskBasedBackupStrip(

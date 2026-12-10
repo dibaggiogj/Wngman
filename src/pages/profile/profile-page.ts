@@ -6,6 +6,11 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import {
+  getWorkScreenTipsMode,
+  onWorkScreenTipsChange,
+  setWorkScreenTipsMode
+} from "@entities/profile/work-tips";
+import {
   openInstallAppModal,
   openPrivacyAndArchitectureModal,
   openSplitScreenGuideModal
@@ -87,6 +92,9 @@ export function mountProfilePage(container: HTMLElement): void {
   lastInput.placeholder = "E.G., SMITH";
   lastInput.maxLength = 32;
   lastInput.autocomplete = "off";
+  lastInput.setAttribute("autocorrect", "off");
+  lastInput.setAttribute("autocapitalize", "characters");
+  lastInput.setAttribute("enterkeyhint", "next");
   lastGroup.append(lastLbl, lastInput);
 
   const initGroup = document.createElement("div");
@@ -100,6 +108,9 @@ export function mountProfilePage(container: HTMLElement): void {
   initInput.placeholder = "J";
   initInput.maxLength = 1;
   initInput.autocomplete = "off";
+  initInput.setAttribute("autocorrect", "off");
+  initInput.setAttribute("autocapitalize", "characters");
+  initInput.setAttribute("enterkeyhint", "next");
   initGroup.append(initLbl, initInput);
 
   nameRow.append(lastGroup, initGroup);
@@ -116,6 +127,9 @@ export function mountProfilePage(container: HTMLElement): void {
   staInput.placeholder = "E.G., DAL, DEN, ANC, HNL...";
   staInput.maxLength = 4;
   staInput.autocomplete = "off";
+  staInput.setAttribute("autocorrect", "off");
+  staInput.setAttribute("autocapitalize", "characters");
+  staInput.setAttribute("enterkeyhint", "done");
 
   const datalist = document.createElement("datalist");
   datalist.id = "wngman-stations-datalist";
@@ -235,6 +249,41 @@ export function mountProfilePage(container: HTMLElement): void {
   });
   scaleBox.append(scaleHead, scaleSlider);
 
+  // Standard #5: WORK SCREEN TIPS: SHOW | HIDE Segmented Pill (0 edits to profile/store.ts)
+  const workTipsBox = document.createElement("div");
+  workTipsBox.className = "work-tips-box";
+  workTipsBox.id = "profile-work-tips-box";
+  const workTipsLbl = document.createElement("div");
+  workTipsLbl.className = "work-tips-label";
+  workTipsLbl.textContent = "WORK SCREEN TIPS";
+
+  const workTipsSeg = document.createElement("div");
+  workTipsSeg.className = "mode-tabs";
+  workTipsSeg.dataset.singleRow = "true";
+  workTipsSeg.setAttribute("role", "group");
+  workTipsSeg.setAttribute("aria-label", "WORK SCREEN TIPS");
+
+  const tipsShowBtn = document.createElement("button");
+  tipsShowBtn.type = "button";
+  tipsShowBtn.id = "btn-work-tips-show";
+  tipsShowBtn.className = "mode-tab-btn";
+  tipsShowBtn.textContent = "SHOW";
+  tipsShowBtn.addEventListener("click", () => {
+    void setWorkScreenTipsMode("show");
+  });
+
+  const tipsHideBtn = document.createElement("button");
+  tipsHideBtn.type = "button";
+  tipsHideBtn.id = "btn-work-tips-hide";
+  tipsHideBtn.className = "mode-tab-btn";
+  tipsHideBtn.textContent = "HIDE";
+  tipsHideBtn.addEventListener("click", () => {
+    void setWorkScreenTipsMode("hide");
+  });
+
+  workTipsSeg.append(tipsShowBtn, tipsHideBtn);
+  workTipsBox.append(workTipsLbl, workTipsSeg);
+
   const supportRow = document.createElement("div");
   supportRow.className = "profile-stack-pair";
 
@@ -260,6 +309,7 @@ export function mountProfilePage(container: HTMLElement): void {
     themeSwitcherRow,
     railIconsBtn,
     scaleBox,
+    workTipsBox,
     supportRow
   );
 
@@ -524,6 +574,12 @@ export function mountProfilePage(container: HTMLElement): void {
     scaleValSpan.textContent = `${prof.uiScale}%`;
     scaleSlider.value = String(prof.uiScale);
 
+    const tipsMode = getWorkScreenTipsMode();
+    tipsShowBtn.classList.toggle("active", tipsMode === "show");
+    tipsShowBtn.setAttribute("aria-pressed", String(tipsMode === "show"));
+    tipsHideBtn.classList.toggle("active", tipsMode === "hide");
+    tipsHideBtn.setAttribute("aria-pressed", String(tipsMode === "hide"));
+
     openAdminBtn.classList.toggle("hidden", !isAdminSessionUnlocked());
 
     softGateSection.refresh();
@@ -533,6 +589,13 @@ export function mountProfilePage(container: HTMLElement): void {
     myFleetsSection.refresh();
   };
 
+  onWorkScreenTipsChange(() => {
+    const tipsMode = getWorkScreenTipsMode();
+    tipsShowBtn.classList.toggle("active", tipsMode === "show");
+    tipsShowBtn.setAttribute("aria-pressed", String(tipsMode === "show"));
+    tipsHideBtn.classList.toggle("active", tipsMode === "hide");
+    tipsHideBtn.setAttribute("aria-pressed", String(tipsMode === "hide"));
+  });
   onAppEvent("profile_changed", refreshProfileUi);
   onAppEvent("storage_health_changed", () => {
     softGateSection.refresh();

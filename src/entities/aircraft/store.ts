@@ -37,6 +37,7 @@ import {
   collectCustomDoorsForFleet,
   createInitialAircraftRecord,
   executeAircraftFlightFetch,
+  inspectTaskCowlLayoutCompatibility,
   isCrewFlightAuthRejectedError,
   mergeFlightResponseOntoTab,
   normalizeAircraftLaunchTail,
@@ -49,11 +50,21 @@ import {
   type RemoteCloseoutMatchOptions
 } from "@entities/aircraft/store-helpers";
 import {
-  clearSuppressedTimersForTail,
+  bindStagedUndoStoreAdapter,
+  clearAllStagedSuppressionsForTail,
+  commitStagedAircraftTimerDelete,
+  filterRemotePatchAgainstStagedSuppressions,
+  restoreStagedAircraftTimer,
+  retainStagedItemsInOutboundSnapshot,
+  stageAircraftCowlResetWithUndo,
+  stageAircraftLotoDeleteWithUndo,
+  stageAircraftPhotoDeleteWithUndo,
+  stageAircraftTimerDelete,
+  stageDeferredAircraftTaskLoad
+} from "@entities/aircraft/staged-undo";
+import {
   registerActiveTimerCountProvider,
-  stageSuppressedTimerId,
-  syncAircraftTimerTickLoop,
-  unstageSuppressedTimerId
+  syncAircraftTimerTickLoop
 } from "@entities/aircraft/timers-attribution";
 import {
   sortChecklistNotes,
@@ -80,6 +91,16 @@ import { idbDelete, idbGetAll, idbPut, idbRunReadwriteTransaction } from "@share
 import { deleteLocalPrefix } from "@shared/storage/opfs";
 import { dismissGlobalUndoWithoutCommit } from "@shared/ui/undo-toast";
 
+export {
+  commitStagedAircraftTimerDelete,
+  inspectTaskCowlLayoutCompatibility,
+  restoreStagedAircraftTimer,
+  stageAircraftCowlResetWithUndo,
+  stageAircraftLotoDeleteWithUndo,
+  stageAircraftPhotoDeleteWithUndo,
+  stageAircraftTimerDelete,
+  stageDeferredAircraftTaskLoad
+};
 export type {
   FlightLookupResponse,
   RemoteCloseoutMatchOptions
@@ -149,9 +170,15 @@ async function persistTab(
   if (reason !== "remote_patch" && reason !== "init") {
     broadcastTabStoreMutation("aircraft");
   }
-  if (broadcastSync) syncHooks.onAircraftMutated?.(toSyncedAircraftSnapshot(updated));
+  if (broadcastSync) {
+    syncHooks.onAircraftMutated?.(
+      retainStagedItemsInOutboundSnapshot(updated, toSyncedAircraftSnapshot(updated))
+    );
+  }
   return updated;
 }
+
+bindStagedUndoStoreAdapter({ getById: getAircraftById, persistTab });
 
 export async function initAircraftStore(): Promise<readonly AircraftTabRecord[]> {
   const stored = await idbGetAll<AircraftTabRecord>(IDB_STORES.AIRCRAFT_TABS);
@@ -345,18 +372,12 @@ export async function updateAircraftFields(
   if (ac) await persistTab(applyFieldPatchToTab(ac, patch, Date.now()), "fields_updated", true);
 }
 
-let timerMutationChain: Promise<void> = Promise.resolve();
-function runSerializedTimerOp<T>(fn: () => Promise<T>): Promise<T> {
-  const next = timerMutationChain.then(fn, fn);
-  timerMutationChain = next.then(() => undefined, () => undefined);
-  return next;
-}
-
+let timerAddChain: Promise<void> = Promise.resolve();
 export async function addAircraftTimer(
   aircraftId: string,
   input: { readonly hhRaw: string; readonly mmRaw: string; readonly descRaw: string }
 ): Promise<{ readonly ok: true; readonly timer: AircraftTimer } | { readonly ok: false; readonly error: string }> {
-  return runSerializedTimerOp(async () => {
+  const run = async (): Promise<{ readonly ok: true; readonly timer: AircraftTimer } | { readonly ok: false; readonly error: string }> => {
     const ac = getAircraftById(aircraftId);
     if (!ac) return { ok: false, error: "AIRCRAFT NOT FOUND" };
     const parsed = validateAndParseTimerInput(input.hhRaw, input.mmRaw, input.descRaw, ac.timers);
@@ -365,53 +386,10 @@ export async function addAircraftTimer(
     const timer = buildAddedTimerRecord(parsed.label, parsed.durationSec, getActorStamp(), now);
     await persistTab({ ...ac, timers: sortAircraftTimers([...ac.timers, timer]), lastActionAt: now, updatedAt: now }, "timer_added", true);
     return { ok: true, timer };
-  });
-}
-
-export async function stageAircraftTimerDelete(
-  aircraftId: string,
-  timerId: string
-): Promise<{ readonly timer: AircraftTimer; readonly tail: string; readonly turnId: string } | null> {
-  return runSerializedTimerOp(async () => {
-    const ac = getAircraftById(aircraftId);
-    const target = ac?.timers.find((t) => t.id === timerId);
-    if (!ac || !target) return null;
-    stageSuppressedTimerId(ac.tail, timerId);
-    await persistTab({ ...ac, timers: ac.timers.filter((t) => t.id !== timerId) }, "timer_delete_staged", false);
-    return { timer: target, tail: ac.tail, turnId: ac.turnId ?? "" };
-  });
-}
-
-export async function restoreStagedAircraftTimer(
-  aircraftId: string,
-  expectedTurnId: string,
-  tailRaw: string,
-  timer: AircraftTimer
-): Promise<boolean> {
-  return runSerializedTimerOp(async () => {
-    unstageSuppressedTimerId(tailRaw, timer.id);
-    const ac = getAircraftById(aircraftId);
-    if (!ac || (expectedTurnId && ac.turnId && ac.turnId !== expectedTurnId)) return false;
-    if (ac.timers.some((t) => t.id === timer.id)) return true;
-    if (ac.timers.length >= LIMITS.MAX_AIRCRAFT_TIMERS) return false;
-    await persistTab({ ...ac, timers: sortAircraftTimers([...ac.timers, timer]) }, "timer_delete_undone", false);
-    return true;
-  });
-}
-
-export async function commitStagedAircraftTimerDelete(
-  aircraftId: string,
-  expectedTurnId: string,
-  tailRaw: string,
-  timerId: string
-): Promise<void> {
-  return runSerializedTimerOp(async () => {
-    unstageSuppressedTimerId(tailRaw, timerId);
-    const ac = getAircraftById(aircraftId);
-    if (!ac || (expectedTurnId && ac.turnId && ac.turnId !== expectedTurnId)) return;
-    const now = Date.now();
-    await persistTab({ ...ac, timers: ac.timers.filter((t) => t.id !== timerId), lastActionAt: now, updatedAt: now }, "timer_deleted", true);
-  });
+  };
+  const next = timerAddChain.then(run, run);
+  timerAddChain = next.then(() => undefined, () => undefined);
+  return next;
 }
 
 export async function addAircraftLotoItem(
@@ -599,7 +577,7 @@ async function archiveAndRemoveTab(
   reason: string,
   closedAtOverride?: number
 ): Promise<void> {
-  clearSuppressedTimersForTail(target.tail);
+  clearAllStagedSuppressionsForTail(target.tail);
   dismissGlobalUndoWithoutCommit(target.id);
   const closedAt =
     typeof closedAtOverride === "number" && Number.isFinite(closedAtOverride) && closedAtOverride > 0
@@ -656,7 +634,8 @@ export async function applyRemoteAircraftPatch(
   const tail = tailRaw.trim().toUpperCase();
   const target = tabsCache.find((t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao));
   if (!target) return;
-  const merged = mergeRemoteAircraftSnapshot(target, remotePatch);
+  const filteredRemote = filterRemotePatchAgainstStagedSuppressions(tail, remotePatch);
+  const merged = mergeRemoteAircraftSnapshot(target, filteredRemote);
   const hasUnreadComms = markUnread && activeAircraftId !== target.id ? true : target.hasUnreadComms;
   await persistTab({ ...merged, hasUnreadComms }, "remote_patch", false);
 }
@@ -670,7 +649,9 @@ export async function setAircraftUnreadComms(tailRaw: string, hasUnread: boolean
 }
 
 export function exportOpenAircraftSnapshot(): readonly AircraftSyncedSnapshot[] {
-  return tabsCache.map((ac) => toSyncedAircraftSnapshot(ac));
+  return tabsCache.map((ac) =>
+    retainStagedItemsInOutboundSnapshot(ac, toSyncedAircraftSnapshot(ac))
+  );
 }
 
 export async function importOpenAircraftSnapshot(

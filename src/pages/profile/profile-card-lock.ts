@@ -142,9 +142,14 @@ export function createCollapsibleProfileCard(options: {
       return true;
     },
     onShortRelease: () => {
-      if (Date.now() - lastHoldHintToastAt > 2400) {
+      if (Date.now() - lastHoldHintToastAt > 1800) {
         lastHoldHintToastAt = Date.now();
-        showToast("HOLD PADLOCK TO LOCK / UNLOCK", "info");
+        showToast(
+          isProfileCardLocked(options.cardId)
+            ? "PRESS & HOLD TO UNLOCK"
+            : "PRESS & HOLD TO LOCK",
+          "info"
+        );
       }
     },
     onComplete: () => {

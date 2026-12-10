@@ -256,7 +256,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(targetMode.ok).toBe(true);
     expect(targetMode.partAWeight).toBeCloseTo(50, 4);
     expect(targetMode.partBWeight).toBeCloseTo(5, 4);
-    expect(targetMode.actionReadout).toBe("WEIGH 50.0g PART A + 5.0g PART B");
+    expect(targetMode.actionReadout).toBe("WEIGH 50.0g PART A + 5.00g PART B");
 
     const givenAMode = computeMixRatioWeights({
       mode: "given_part_a",

@@ -175,8 +175,10 @@ export function getTasksForAircraftFleet(
 
   return tasksCache
     .filter((t) => {
-      const fleetMatch =
-        t.allFleets || !fleet || t.effectivity.includes(fleet);
+      // When aircraft fleet is unset, restrict 1-tap TASKS strictly to allFleets templates
+      const fleetMatch = fleet
+        ? t.allFleets || t.effectivity.includes(fleet)
+        : t.allFleets;
       if (!fleetMatch) return false;
       if (!q) return true;
       return (
@@ -188,6 +190,23 @@ export function getTasksForAircraftFleet(
       );
     })
     .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+export function countFleetSpecificTasksHiddenWhenUnset(
+  searchQuery = ""
+): number {
+  const q = searchQuery.trim().toUpperCase();
+  return tasksCache.filter((t) => {
+    if (t.allFleets) return false;
+    if (!q) return true;
+    return (
+      t.title.includes(q) ||
+      t.ataChapter.includes(q) ||
+      t.lotoSteps.some((s) => s.location.includes(q) || s.description.includes(q)) ||
+      t.cowlSteps.some((c) => c.label.includes(q)) ||
+      t.noteSteps.some((n) => n.text.includes(q))
+    );
+  }).length;
 }
 
 export async function saveTaskTemplate(

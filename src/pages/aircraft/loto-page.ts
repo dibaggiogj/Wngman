@@ -1,12 +1,13 @@
 import {
   computeAircraftSafetyCounts,
   formatPassiveAttribution,
+  summarizeOpenPeerAttribution,
   type AircraftLotoItem
 } from "@entities/aircraft/model";
 import {
   addAircraftLotoItem,
-  deleteAircraftLotoItem,
   getActiveAircraft,
+  stageAircraftLotoDeleteWithUndo,
   toggleAircraftLotoItem,
   verifyAllAircraftLoto
 } from "@entities/aircraft/store";
@@ -15,7 +16,7 @@ import {
   getLotoConfig,
   getLotoTypeById
 } from "@entities/loto-config/store";
-import { isCrewUnlocked } from "@entities/profile/store";
+import { getActorStamp, isCrewUnlocked } from "@entities/profile/store";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -47,7 +48,7 @@ function buildLotoRowElement(
   delBtn.textContent = "✕";
   delBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
-    void deleteAircraftLotoItem(aircraftId, item.id);
+    void stageAircraftLotoDeleteWithUndo(aircraftId, item.id);
   });
 
   const cardBtn = document.createElement("button");
@@ -407,8 +408,25 @@ export function mountLotoPage(container: HTMLElement): void {
     const ac = getActiveAircraft();
     if (!ac) return;
     void (async () => {
+      const peerSummary = summarizeOpenPeerAttribution(
+        ac.loto.map((i) => ({
+          done: i.done,
+          openedBy: i.openedBy || i.pulledBy
+        })),
+        getActorStamp()
+      );
+      if (peerSummary.openCount <= 0) return;
+      const noun = peerSummary.openCount === 1 ? "ITEM" : "ITEMS";
+      const peerLine =
+        peerSummary.peerOpenCount > 0
+          ? `\n(${peerSummary.peerOpenCount} OPENED BY ${
+              peerSummary.peerNames.length === 1
+                ? peerSummary.peerNames[0]!
+                : "CREW"
+            })`
+          : "";
       const ok = await openConfirmModal({
-        message: "MARK ALL OPEN LOTO ITEMS RESTORED AND VERIFIED?",
+        message: `VERIFY ALL ${peerSummary.openCount} OPEN LOTO ${noun} RESTORED?${peerLine}`,
         confirmLabel: "VERIFY ALL",
         cancelLabel: "CANCEL",
         tone: "success"

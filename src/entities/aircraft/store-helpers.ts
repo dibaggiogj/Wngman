@@ -14,8 +14,12 @@ import {
   type LocalPhotoMeta
 } from "@entities/home-workspace/store";
 import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
-import { getLotoConfig, getLotoTypeById } from "@entities/loto-config/store";
-import type { TaskTemplateRecord } from "@entities/tasks/store";
+import {
+  getCowlAndDoorCardsForFleet,
+  getLotoConfig,
+  getLotoTypeById
+} from "@entities/loto-config/store";
+import type { TaskCowlDoorStep, TaskTemplateRecord } from "@entities/tasks/store";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { makeId, normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
@@ -215,6 +219,7 @@ export function mergeFlightResponseOntoTab(
     eta: data.eta ? data.eta.toUpperCase() : latest.eta,
     status: data.status ? data.status.toUpperCase() : latest.status || "SCHEDULED",
     syncedDoors: collectCustomDoorsForFleet(nextFleet),
+    flightFetchedAt: now,
     lastActionAt: now,
     updatedAt: now
   };
@@ -360,6 +365,41 @@ export function buildAddedTimerRecord(
   };
 }
 
+export function inspectTaskCowlLayoutCompatibility(
+  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors">,
+  template: Pick<TaskTemplateRecord, "cowlSteps">
+): {
+  readonly mappedCardIds: readonly string[];
+  readonly unmappedSteps: readonly TaskCowlDoorStep[];
+} {
+  const availableIds = new Set(
+    getCowlAndDoorCardsForFleet(ac.fleet, ac.syncedDoors).map((c) => c.id)
+  );
+  const mappedCardIds: string[] = [];
+  const unmappedSteps: TaskCowlDoorStep[] = [];
+
+  for (const step of template.cowlSteps) {
+    if (availableIds.has(step.cardId)) {
+      if (!mappedCardIds.includes(step.cardId)) mappedCardIds.push(step.cardId);
+      continue;
+    }
+    const engMatch = /^eng_(\d+)_(fan|core|single)$/.exec(step.cardId);
+    if (engMatch) {
+      const engNum = engMatch[1]!;
+      const role = engMatch[2]!;
+      const fallbackId =
+        role === "single" ? `eng_${engNum}_core` : `eng_${engNum}_single`;
+      if (availableIds.has(fallbackId)) {
+        if (!mappedCardIds.includes(fallbackId)) mappedCardIds.push(fallbackId);
+        continue;
+      }
+    }
+    unmappedSteps.push(step);
+  }
+
+  return { mappedCardIds, unmappedSteps };
+}
+
 export function buildTaskAppliedTab(
   ac: AircraftTabRecord,
   template: TaskTemplateRecord,
@@ -385,11 +425,12 @@ export function buildTaskAppliedTab(
     updatedAt: now
   }));
 
+  const { mappedCardIds } = inspectTaskCowlLayoutCompatibility(ac, template);
   let workingStates: Readonly<Record<string, CowlDoorState>> = { ...ac.cowlDoorStates };
   let workingMeta: Readonly<Record<string, SyncedItemAttribution>> = { ...ac.cowlDoorMeta };
   let workingHistory: readonly string[] = [...ac.openedHistory];
-  for (const cStep of template.cowlSteps) {
-    if ((workingStates[cStep.cardId] ?? "untouched") !== "open") {
+  for (const targetCardId of mappedCardIds) {
+    if ((workingStates[targetCardId] ?? "untouched") !== "open") {
       const stepRes = applyCowlDoorCardTap(
         {
           fleet: ac.fleet,
@@ -398,7 +439,7 @@ export function buildTaskAppliedTab(
           cowlDoorMeta: workingMeta,
           openedHistory: workingHistory
         },
-        cStep.cardId,
+        targetCardId,
         actor,
         now
       );

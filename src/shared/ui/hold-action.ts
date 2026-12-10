@@ -1,6 +1,8 @@
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 
 export const HOLD_MOVE_CANCEL_PX = 12;
+const GHOST_CLICK_POST_UP_MS = 120;
+const GHOST_CLICK_CEILING_MS = 2_500;
 
 export interface HoldActionOptions {
   readonly button: HTMLButtonElement;
@@ -16,6 +18,7 @@ export interface HoldActionOptions {
 }
 
 const activeWindowPointers = new Set<number>();
+const activeShieldTeardowns = new Set<() => void>();
 let globalPointerTrackerBound = false;
 
 function ensureGlobalPointerTracker(): void {
@@ -48,20 +51,80 @@ function ensureGlobalPointerTracker(): void {
 
 export function resetHoldPointerTracking(): void {
   activeWindowPointers.clear();
+  for (const teardown of Array.from(activeShieldTeardowns)) {
+    teardown();
+  }
+  activeShieldTeardowns.clear();
 }
 
-function armHoldGhostClickShield(): void {
+/**
+ * Arms a capture-phase ghost-click shield that stays active across `onComplete()`
+ * (even when the mechanic holds their finger down > 700ms before lifting) until
+ * `matching pointerup + 120ms`, bounded by a `2,500ms` safety ceiling.
+ */
+export function armHoldGhostClickShield(
+  awaitPointerUpId: number | null = null
+): void {
   if (typeof window === "undefined") return;
-  const blocker = (ev: MouseEvent): void => {
+
+  let postUpTimer: ReturnType<typeof setTimeout> | null = null;
+  let ceilingTimer: ReturnType<typeof setTimeout> | null = null;
+  let cleaned = false;
+
+  const cleanup = (): void => {
+    if (cleaned) return;
+    cleaned = true;
+    activeShieldTeardowns.delete(cleanup);
+    if (postUpTimer !== null) {
+      clearTimeout(postUpTimer);
+      postUpTimer = null;
+    }
+    if (ceilingTimer !== null) {
+      clearTimeout(ceilingTimer);
+      ceilingTimer = null;
+    }
     window.removeEventListener("click", blocker, true);
+    window.removeEventListener("pointerup", onRelease, true);
+    window.removeEventListener("pointercancel", onRelease, true);
+  };
+
+  const startPostUpCountdown = (): void => {
+    if (cleaned || postUpTimer !== null) return;
+    window.removeEventListener("pointerup", onRelease, true);
+    window.removeEventListener("pointercancel", onRelease, true);
+    postUpTimer = setTimeout(cleanup, GHOST_CLICK_POST_UP_MS);
+  };
+
+  function blocker(ev: MouseEvent): void {
+    // Only swallow pointer-synthesized clicks (ev.detail > 0 or untrusted/post-hold click);
+    // once swallowed, tear down the shield immediately so subsequent taps work normally.
+    cleanup();
     ev.preventDefault();
     ev.stopPropagation();
     ev.stopImmediatePropagation();
-  };
+  }
+
+  function onRelease(ev: PointerEvent): void {
+    if (
+      awaitPointerUpId !== null &&
+      ev.pointerId !== undefined &&
+      ev.pointerId !== awaitPointerUpId
+    ) {
+      return;
+    }
+    startPostUpCountdown();
+  }
+
+  activeShieldTeardowns.add(cleanup);
   window.addEventListener("click", blocker, true);
-  setTimeout(() => {
-    window.removeEventListener("click", blocker, true);
-  }, 60);
+
+  if (awaitPointerUpId !== null) {
+    window.addEventListener("pointerup", onRelease, true);
+    window.addEventListener("pointercancel", onRelease, true);
+    ceilingTimer = setTimeout(cleanup, GHOST_CLICK_CEILING_MS);
+  } else {
+    startPostUpCountdown();
+  }
 }
 
 /**
@@ -104,21 +167,24 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     window.removeEventListener("pointercancel", onWindowCancel);
   }
 
-  function cancelActiveHold(reason: "short" | "drag" | "cancel"): void {
+  function cancelActiveHold(
+    reason: "short" | "drag" | "cancel",
+    pointerAlreadyReleased = false
+  ): void {
     if (!holding) return;
     const prevPtr = activePointerId;
     detachWindowListeners();
     resetVisualAndTimer();
-    if (reason === "drag" && prevPtr !== null) {
+    if (prevPtr !== null) {
       activeWindowPointers.delete(prevPtr);
     }
     if (reason === "drag") {
-      armHoldGhostClickShield();
+      armHoldGhostClickShield(pointerAlreadyReleased ? null : prevPtr);
       options.onDragCancel?.();
     } else if (reason === "short") {
       options.onShortRelease?.();
     } else {
-      armHoldGhostClickShield();
+      armHoldGhostClickShield(pointerAlreadyReleased ? null : prevPtr);
       options.onCancel?.();
     }
   }
@@ -131,14 +197,14 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
       activeWindowPointers.size > 1 ||
       (activePointerId !== null && ptrId !== activePointerId)
     ) {
-      cancelActiveHold("cancel");
+      cancelActiveHold("cancel", false);
     }
   }
 
   function onWindowMove(ev: PointerEvent): void {
     if (!holding) return;
     if (activeWindowPointers.size > 1) {
-      cancelActiveHold("cancel");
+      cancelActiveHold("cancel", false);
       return;
     }
     if (
@@ -150,7 +216,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     }
     const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
     if (dist > moveCancelPx) {
-      cancelActiveHold("drag");
+      cancelActiveHold("drag", false);
     }
   }
 
@@ -164,7 +230,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     ) {
       return;
     }
-    cancelActiveHold("short");
+    cancelActiveHold("short", true);
   }
 
   function onWindowCancel(ev: PointerEvent): void {
@@ -177,7 +243,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     ) {
       return;
     }
-    cancelActiveHold("cancel");
+    cancelActiveHold("cancel", true);
   }
 
   const onContextMenu = (ev: Event): void => {
@@ -190,10 +256,13 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     activeWindowPointers.add(ptrId);
 
     // Multi-touch / resting-palm guard (`activePointers > 1`)
-    if (activeWindowPointers.size > 1) {
+    if (activeWindowPointers.size > 1 || holding) {
       ev.preventDefault();
-      cancelActiveHold("cancel");
-      options.onCancel?.();
+      if (holding) {
+        cancelActiveHold("cancel", false);
+      } else {
+        options.onCancel?.();
+      }
       return;
     }
 
@@ -240,7 +309,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     holdTimer = setTimeout(() => {
       if (!holding) return;
       if (activeWindowPointers.size > 1) {
-        cancelActiveHold("cancel");
+        cancelActiveHold("cancel", false);
         return;
       }
       const finishedPtr = activePointerId;
@@ -249,7 +318,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
       if (finishedPtr !== null) {
         activeWindowPointers.delete(finishedPtr);
       }
-      armHoldGhostClickShield();
+      armHoldGhostClickShield(finishedPtr);
       if (!button.disabled && button.isConnected) {
         if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
           try {
@@ -273,13 +342,13 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
       return;
     }
     if (!button.isConnected) {
-      cancelActiveHold("cancel");
+      cancelActiveHold("cancel", true);
     }
   };
 
   const onVisibilityChange = (): void => {
     if (document.visibilityState === "hidden" && holding) {
-      cancelActiveHold("cancel");
+      cancelActiveHold("cancel", true);
     }
   };
 

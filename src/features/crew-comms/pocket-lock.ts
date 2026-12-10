@@ -6,6 +6,7 @@ import {
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
@@ -42,6 +43,34 @@ let unsubscribeVoice: (() => void) | null = null;
 let unbindSpeakerHold: (() => void) | null = null;
 let speakerCueTimer: ReturnType<typeof setTimeout> | null = null;
 let renderedSpeakerMuted: boolean | null = null;
+let previousActiveElement: HTMLElement | null = null;
+let focusTrapBound = false;
+
+function ensurePocketLockFocusTrap(): void {
+  if (focusTrapBound || typeof window === "undefined") return;
+  focusTrapBound = true;
+  window.addEventListener("keydown", (ev: KeyboardEvent) => {
+    if (!active || ev.key !== "Tab" || !domRefs) return;
+    const focusables: HTMLElement[] = [
+      domRefs.speakerBtn,
+      domRefs.pttZone,
+      domRefs.unlockBtn
+    ].filter((el) => !el.disabled && el.isConnected);
+    if (focusables.length === 0) return;
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const cur = typeof document !== "undefined" ? document.activeElement : null;
+    if (ev.shiftKey) {
+      if (cur === first || !domRefs.overlay.contains(cur)) {
+        ev.preventDefault();
+        last.focus({ preventScroll: true });
+      }
+    } else if (cur === last || !domRefs.overlay.contains(cur)) {
+      ev.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  });
+}
 
 function clearSpeakerCueTimer(): void {
   if (speakerCueTimer !== null) {
@@ -87,6 +116,7 @@ function ensurePocketLockDom(): PocketLockElements {
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "POCKET LOCK ACTIVE");
+  overlay.tabIndex = -1;
 
   const topStatus = document.createElement("div");
   topStatus.className = "pl-top-status";
@@ -170,7 +200,7 @@ function ensurePocketLockDom(): PocketLockElements {
     },
     onShortRelease: () => {
       const muted = getVoiceSnapshot().speakerMuted;
-      showSpeakerCue(muted ? "HOLD TO UNMUTE" : "HOLD TO MUTE");
+      showSpeakerCue(muted ? "PRESS & HOLD TO UNMUTE" : "PRESS & HOLD TO MUTE");
     },
     onComplete: () => {
       hideSpeakerCue();
@@ -350,25 +380,47 @@ export function enterPocketLock(
   const voice = getVoiceSnapshot();
   if (!voice.joined) return;
 
+  ensurePocketLockFocusTrap();
+  previousActiveElement =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+
   const els = ensurePocketLockDom();
   roomContextGetter = contextProvider;
   active = true;
+  setSterileOverlayActive("pocket-lock", true);
   hideSpeakerCue();
   els.unlockFill.style.width = "0%";
   els.speakerHoldFill.style.width = "0%";
   els.overlay.classList.remove("hidden");
   refreshPocketLockUi();
+  try {
+    els.overlay.focus({ preventScroll: true });
+  } catch {
+    // Ignore focus error in synthetic DOM
+  }
 }
 
 export function exitPocketLock(silent = false): void {
   if (!active) return;
   active = false;
+  setSterileOverlayActive("pocket-lock", false);
   hideSpeakerCue();
   setPttTransmit(false);
   if (domRefs) {
     domRefs.unlockFill.style.width = "0%";
     domRefs.speakerHoldFill.style.width = "0%";
     domRefs.overlay.classList.add("hidden");
+  }
+  const toRestore = previousActiveElement;
+  previousActiveElement = null;
+  if (toRestore && toRestore.isConnected) {
+    try {
+      toRestore.focus({ preventScroll: true });
+    } catch {
+      // Ignore detached focus target
+    }
   }
   void recoverMicIfNeeded(false);
   if (!silent) {

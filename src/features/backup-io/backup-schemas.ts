@@ -301,6 +301,7 @@ export const WorkspaceBackupJsonSchema = z.object({
   tasks: z.array(TaskTemplateSchema).max(500).optional(),
   lotoConfig: LotoConfigSchema.optional(),
   toolLayout: ToolLayoutSchema.optional(),
+  workScreenTips: z.enum(["show", "hide"]).optional(),
   quickPings: z.array(QuickPingChipSchema).max(MAX_QUICK_PINGS).optional(),
   customCalcs: BoundedCustomCalcsSchema.optional(),
   phoneBook: z.array(PhoneBookBackupEntrySchema).max(MAX_PHONE_CONTACTS).optional(),

@@ -11,6 +11,7 @@ import {
   getWorkHistoryGroupedByDate,
   type WorkHistoryEntry
 } from "@entities/profile/store";
+import { tagOptionalWorkTipBlock } from "@entities/profile/work-tips";
 import {
   getPermanentPermissionGuideSteps,
   queryPassiveMediaPermissions,
@@ -55,11 +56,20 @@ export function createPermissionsCard(): {
   checkBtn.className = "btn-secondary btn-full";
   checkBtn.textContent = "PRE-CHECK MIC & CAMERA";
 
+  const permGuideWrap = document.createElement("div");
+  permGuideWrap.className = "perm-guide-tip-wrap";
+  permGuideWrap.style.display = "flex";
+  permGuideWrap.style.flexDirection = "column";
+  permGuideWrap.style.gap = "8px";
+
   const guideHead = document.createElement("div");
   guideHead.className = "doc-bucket-head";
 
   const stepsWrap = document.createElement("div");
   stepsWrap.className = "guide-steps-list";
+
+  permGuideWrap.append(guideHead, stepsWrap);
+  tagOptionalWorkTipBlock(permGuideWrap, { appendFooter: true });
 
   const populateGuideSteps = (): void => {
     const guideInfo = getPermanentPermissionGuideSteps();
@@ -84,7 +94,7 @@ export function createPermissionsCard(): {
   };
   populateGuideSteps();
 
-  shell.bodyEl.append(statusRow, quotaEl, checkBtn, guideHead, stepsWrap);
+  shell.bodyEl.append(statusRow, quotaEl, checkBtn, permGuideWrap);
 
   const applySnap = (snap: DevicePermissionSnapshot): void => {
     micPill.className = `perm-pill perm-${snap.mic}`;

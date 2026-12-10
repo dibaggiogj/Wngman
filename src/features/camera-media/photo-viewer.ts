@@ -23,6 +23,8 @@ export interface PhotoViewerOptions {
   readonly onUpdateBlob?: (updated: UpdatedPhotoPayload) => Promise<void> | void;
   readonly stampContext?: PhotoStampContext;
   readonly onDelete?: () => Promise<void> | void;
+  readonly onStageUndoDelete?: () => Promise<void> | void;
+  readonly requireConfirmDelete?: boolean;
   readonly confirmDeleteMessage?: string;
 }
 
@@ -36,6 +38,7 @@ export interface ThumbnailStripOptions {
   ) => Promise<void> | void;
   readonly getStampContext?: (photo: LocalPhotoMeta) => PhotoStampContext;
   readonly onDeletePhoto: (photoId: string) => Promise<void> | void;
+  readonly onStageUndoDeletePhoto?: (photoId: string) => Promise<void> | void;
   readonly titlePrefix?: string;
 }
 
@@ -125,6 +128,11 @@ export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void 
           : {}),
         ...(options.getStampContext
           ? { stampContext: options.getStampContext(photo) }
+          : {}),
+        ...(options.onStageUndoDeletePhoto
+          ? {
+              onStageUndoDelete: () => options.onStageUndoDeletePhoto?.(photo.id)
+            }
           : {}),
         onDelete: () => options.onDeletePhoto(photo.id)
       });

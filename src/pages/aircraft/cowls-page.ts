@@ -2,15 +2,16 @@ import {
   computeAircraftSafetyCounts,
   formatPassiveAttribution,
   getResolvedAircraftCowlCards,
+  summarizeAircraftOpenCowlPeers,
   type EffectiveCowlCardView
 } from "@entities/aircraft/model";
 import {
   getActiveAircraft,
-  resetAircraftCowlDoorCard,
+  stageAircraftCowlResetWithUndo,
   tapAircraftCowlDoorCard,
   verifyAllAircraftCowlsDoors
 } from "@entities/aircraft/store";
-import { isCrewUnlocked } from "@entities/profile/store";
+import { getActorStamp, isCrewUnlocked } from "@entities/profile/store";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -97,7 +98,7 @@ function createCowlDoorCardNode(
     resetX.appendChild(badge);
     resetX.addEventListener("click", (ev: MouseEvent) => {
       ev.stopPropagation();
-      void resetAircraftCowlDoorCard(aircraftId, view.card.id);
+      void stageAircraftCowlResetWithUndo(aircraftId, view.card.id);
     });
     wrap.appendChild(resetX);
   }
@@ -203,8 +204,20 @@ export function mountCowlsPage(container: HTMLElement): void {
     const ac = getActiveAircraft();
     if (!ac) return;
     void (async () => {
+      const peerSummary = summarizeAircraftOpenCowlPeers(ac, getActorStamp());
+      if (peerSummary.openCount <= 0) return;
+      const noun =
+        peerSummary.openCount === 1 ? "COWL / DOOR" : "COWLS & DOORS";
+      const peerLine =
+        peerSummary.peerOpenCount > 0
+          ? `\n(${peerSummary.peerOpenCount} OPENED BY ${
+              peerSummary.peerNames.length === 1
+                ? peerSummary.peerNames[0]!
+                : "CREW"
+            })`
+          : "";
       const ok = await openConfirmModal({
-        message: "MARK ALL OPEN COWLS & DOORS CLOSED AND LATCHED?",
+        message: `VERIFY ALL ${peerSummary.openCount} OPEN ${noun} LATCHED?${peerLine}`,
         confirmLabel: "VERIFY ALL",
         cancelLabel: "CANCEL",
         tone: "success"

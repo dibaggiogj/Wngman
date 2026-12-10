@@ -21,6 +21,7 @@ import {
   truncateFileNamePreservingExt
 } from "@shared/lib/media-file";
 import { pickLocalFile } from "@shared/ui/file-share";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -113,7 +114,9 @@ export function openDocumentEditorModal(
   openCustomModal({
     title: existing ? "EDIT LOCAL DOCUMENT" : "ADD LOCAL DOCUMENT",
     size: "lg",
-    closeOnBackdrop: true,
+    closeOnBackdrop: false,
+    closeOnEscape: false,
+    closeOnBack: false,
     render: (bodyEl, handle) => {
       const modeTabs = document.createElement("div");
       modeTabs.className = "mode-tabs";
@@ -391,18 +394,40 @@ export function openDocumentEditorModal(
         refreshModeUi();
       });
 
+      const computeFormSig = (): string =>
+        JSON.stringify({
+          docMode,
+          title: titleInput.value.trim(),
+          ata: ataSelect.value,
+          folder: folderSelect.value,
+          isGeneral,
+          fleets: sortFleetCodes(selectedFleets),
+          notes: notesInput.value.trim(),
+          card: cardTextarea.value.trim(),
+          hasPendingFile: pendingBytes !== null
+        });
+
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";
       cancelBtn.className = "btn-secondary";
       cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
       saveBtn.className = "btn-primary";
       saveBtn.textContent = "SAVE ON DEVICE";
+
+      refreshFleetUi();
+      refreshModeUi();
+      const baselineSig = computeFormSig();
+      const guard = attachClass2BDirtyGuard(
+        handle,
+        () => computeFormSig() !== baselineSig
+      );
+      cancelBtn.addEventListener("click", guard.requestClose);
+
       saveBtn.addEventListener("click", () => {
         void (async () => {
           try {
@@ -442,7 +467,7 @@ export function openDocumentEditorModal(
                 data: dataToSave
               });
             }
-            handle.close();
+            guard.closeCleanly();
             showToast("DOCUMENT SAVED ON THIS DEVICE", "success");
           } catch (err: unknown) {
             showToast(err instanceof Error ? err.message : "SAVE FAILED", "error");
@@ -461,8 +486,6 @@ export function openDocumentEditorModal(
         notesGroup,
         actions
       );
-      refreshFleetUi();
-      refreshModeUi();
     }
   });
 }

@@ -8,6 +8,7 @@ import {
   readLocalBlob,
   writeLocalBinary
 } from "@shared/storage/opfs";
+import { showGlobalUndoToast } from "@shared/ui/undo-toast";
 
 export interface ChecklistNoteItem {
   readonly id: string;
@@ -279,6 +280,41 @@ export async function updateHomePhotoBlob(
   return updated;
 }
 
+export async function stageHomePhotoDeleteWithUndo(
+  photoId: string
+): Promise<boolean> {
+  const idx = cachedHome.photos.findIndex((p) => p.id === photoId);
+  if (idx === -1) return false;
+  const target = cachedHome.photos[idx]!;
+
+  await persistHome(
+    {
+      ...cachedHome,
+      photos: cachedHome.photos.filter((p) => p.id !== photoId)
+    },
+    "photo_delete_staged"
+  );
+
+  showGlobalUndoToast({
+    actionLabel: "REMOVING",
+    itemTitle: "RAMP PHOTO",
+    onCommit: async () => {
+      await deleteLocalBinary(target.opfsPath).catch(() => {});
+    },
+    onUndo: async () => {
+      if (cachedHome.photos.some((p) => p.id === target.id)) return;
+      const restored = [...cachedHome.photos];
+      const insertAt = Math.min(Math.max(0, idx), restored.length);
+      restored.splice(insertAt, 0, target);
+      await persistHome(
+        { ...cachedHome, photos: restored },
+        "photo_delete_undone"
+      );
+    }
+  });
+  return true;
+}
+
 export async function deleteHomePhoto(photoId: string): Promise<void> {
   const target = cachedHome.photos.find((p) => p.id === photoId);
   if (!target) return;
@@ -426,6 +462,61 @@ export async function setShiftBoardActivePhoto(photoId: string): Promise<void> {
     { ...cachedHome, boardActivePhotoId: photoId },
     "board_page_changed"
   );
+}
+
+export async function stageShiftBoardPhotoDeleteWithUndo(
+  photoId: string
+): Promise<boolean> {
+  const idx = cachedHome.boardPhotos.findIndex((p) => p.id === photoId);
+  if (idx === -1) return false;
+  const target = cachedHome.boardPhotos[idx]!;
+  const prevExpanded = cachedHome.boardExpanded;
+
+  const remaining = cachedHome.boardPhotos.filter((p) => p.id !== photoId);
+  let nextActiveId = cachedHome.boardActivePhotoId;
+  if (remaining.length === 0) {
+    nextActiveId = "";
+  } else if (
+    nextActiveId === photoId ||
+    !remaining.some((p) => p.id === nextActiveId)
+  ) {
+    const neighborIdx = Math.min(idx, remaining.length - 1);
+    nextActiveId = remaining[neighborIdx]!.id;
+  }
+
+  await persistHome(
+    {
+      ...cachedHome,
+      boardPhotos: remaining,
+      boardExpanded: remaining.length > 0 ? cachedHome.boardExpanded : false,
+      boardActivePhotoId: nextActiveId
+    },
+    "board_photo_delete_staged"
+  );
+
+  showGlobalUndoToast({
+    actionLabel: "REMOVING",
+    itemTitle: "SHIFT BOARD PHOTO",
+    onCommit: async () => {
+      await deleteLocalBinary(target.opfsPath).catch(() => {});
+    },
+    onUndo: async () => {
+      if (cachedHome.boardPhotos.some((p) => p.id === target.id)) return;
+      const restored = [...cachedHome.boardPhotos];
+      const insertAt = Math.min(Math.max(0, idx), restored.length);
+      restored.splice(insertAt, 0, target);
+      await persistHome(
+        {
+          ...cachedHome,
+          boardPhotos: restored,
+          boardExpanded: prevExpanded || cachedHome.boardExpanded,
+          boardActivePhotoId: target.id
+        },
+        "board_photo_delete_undone"
+      );
+    }
+  });
+  return true;
 }
 
 export async function deleteShiftBoardPhoto(photoId: string): Promise<void> {

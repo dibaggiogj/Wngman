@@ -3,7 +3,8 @@ import { createUiIcon } from "@shared/ui/icons";
 import {
   createFourPartToolShell,
   createLabeledNumberField,
-  createLabeledSelectField
+  createLabeledSelectField,
+  parseStrictToolDecimal
 } from "../tool-shell";
 
 export type UnitCategory =
@@ -214,7 +215,8 @@ export function renderTool(bodyEl: HTMLElement): void {
   const valField = createLabeledNumberField({
     id: "inp-tool-units-val",
     label: "INPUT VALUE",
-    initialValue: "120"
+    initialValue: "120",
+    textInputMode: true
   });
 
   const fromToRow = document.createElement("div");
@@ -264,7 +266,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   };
 
   const recalc = (): void => {
-    const val = Number.parseFloat(valField.inputEl.value);
+    const val = parseStrictToolDecimal(valField.inputEl.value);
     const fromCode = fromSelect.selectEl.value;
     const toCode = toSelect.selectEl.value;
     const res = convertAviationUnits(activeCat, val, fromCode, toCode);

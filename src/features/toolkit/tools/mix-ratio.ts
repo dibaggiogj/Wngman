@@ -1,7 +1,8 @@
 import {
   createFourPartToolShell,
   createLabeledNumberField,
-  createLabeledSelectField
+  createLabeledSelectField,
+  parseStrictToolDecimal
 } from "../tool-shell";
 
 export type MixCalcMode = "target_total" | "given_part_a";
@@ -39,6 +40,12 @@ export const COMMON_MIX_PRESETS: readonly {
   { label: "4:1", a: 4, b: 1 },
   { label: "10:1", a: 10, b: 1 }
 ];
+
+function formatActionPartWeight(weight: number, unit: MixWeightUnit): string {
+  if (weight < 0.5) return weight.toFixed(3);
+  if (unit === "oz" || weight < 10) return weight.toFixed(2);
+  return weight.toFixed(1);
+}
 
 export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
   const { mode, ratioA, ratioB, inputWeight, unit } = input;
@@ -90,15 +97,21 @@ export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
     totalWeight = inputWeight;
     partAWeight = (totalWeight * ratioA) / sum;
     partBWeight = (totalWeight * ratioB) / sum;
-    substituted = `W_A = ${totalWeight.toFixed(1)}${unit} × ${ratioA} / (${ratioA} + ${ratioB}) = ${partAWeight.toFixed(2)}${unit}   |   W_B = ${totalWeight.toFixed(1)}${unit} × ${ratioB} / ${sum} = ${partBWeight.toFixed(2)}${unit}`;
+    const fmtIn = formatActionPartWeight(totalWeight, unit);
+    const fmtA = formatActionPartWeight(partAWeight, unit);
+    const fmtB = formatActionPartWeight(partBWeight, unit);
+    substituted = `W_A = ${fmtIn}${unit} × ${ratioA} / (${ratioA} + ${ratioB}) = ${fmtA}${unit}   |   W_B = ${fmtIn}${unit} × ${ratioB} / ${sum} = ${fmtB}${unit}`;
   } else {
     partAWeight = inputWeight;
     partBWeight = partAWeight * (ratioB / ratioA);
     totalWeight = partAWeight + partBWeight;
-    substituted = `W_B = ${partAWeight.toFixed(1)}${unit} × (${ratioB} / ${ratioA}) = ${partBWeight.toFixed(2)}${unit}   |   W_total = ${partAWeight.toFixed(2)}${unit} + ${partBWeight.toFixed(2)}${unit} = ${totalWeight.toFixed(2)}${unit}`;
+    const fmtA = formatActionPartWeight(partAWeight, unit);
+    const fmtB = formatActionPartWeight(partBWeight, unit);
+    const fmtTot = formatActionPartWeight(totalWeight, unit);
+    substituted = `W_B = ${fmtA}${unit} × (${ratioB} / ${ratioA}) = ${fmtB}${unit}   |   W_total = ${fmtA}${unit} + ${fmtB}${unit} = ${fmtTot}${unit}`;
   }
 
-  const actionReadout = `WEIGH ${partAWeight.toFixed(1)}${unit} PART A + ${partBWeight.toFixed(1)}${unit} PART B`;
+  const actionReadout = `WEIGH ${formatActionPartWeight(partAWeight, unit)}${unit} PART A + ${formatActionPartWeight(partBWeight, unit)}${unit} PART B`;
 
   return {
     ok: true,
@@ -193,9 +206,9 @@ export function renderTool(bodyEl: HTMLElement): void {
   shell.inputsEl.append(modeTabs, presetChips, ratioRow, weightRow);
 
   const recalc = (): void => {
-    const rA = Number.parseFloat(ratioAField.inputEl.value);
-    const rB = Number.parseFloat(ratioBField.inputEl.value);
-    const w = Number.parseFloat(weightField.inputEl.value);
+    const rA = parseStrictToolDecimal(ratioAField.inputEl.value);
+    const rB = parseStrictToolDecimal(ratioBField.inputEl.value);
+    const w = parseStrictToolDecimal(weightField.inputEl.value);
     const u = unitField.selectEl.value as MixWeightUnit;
 
     COMMON_MIX_PRESETS.forEach((p, idx) => {
@@ -228,11 +241,17 @@ export function renderTool(bodyEl: HTMLElement): void {
       label: `MIX RATIO ${rA}:${rB} BY WEIGHT`,
       primary: res.actionReadout,
       secondary: [
-        { label: "PART A (BASE)", value: `${res.partAWeight.toFixed(2)} ${u}` },
-        { label: "PART B (ADD)", value: `${res.partBWeight.toFixed(2)} ${u}` },
+        {
+          label: "PART A (BASE)",
+          value: `${formatActionPartWeight(res.partAWeight, u)} ${u}`
+        },
+        {
+          label: "PART B (ADD)",
+          value: `${formatActionPartWeight(res.partBWeight, u)} ${u}`
+        },
         {
           label: "CUMULATIVE SCALE (A+B)",
-          value: `${res.totalWeight.toFixed(2)} ${u}`
+          value: `${formatActionPartWeight(res.totalWeight, u)} ${u}`
         }
       ]
     });

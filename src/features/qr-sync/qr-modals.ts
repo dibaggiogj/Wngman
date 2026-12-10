@@ -585,7 +585,8 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         })();
       });
 
-      actions.append(torchCtrl.buttonEl, photoScanBtn, closeBtn);
+      // Blind-Reach Spatial Polarity: Safe CLOSE on Left, camera actions on Right
+      actions.append(closeBtn, torchCtrl.buttonEl, photoScanBtn);
       bodyEl.append(stage, statusEl, actions);
 
       const workCanvas = document.createElement("canvas");

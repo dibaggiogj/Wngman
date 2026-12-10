@@ -1,12 +1,14 @@
 import {
-  applyTaskTemplateToAircraft,
-  getActiveAircraft
+  getActiveAircraft,
+  inspectTaskCowlLayoutCompatibility,
+  stageDeferredAircraftTaskLoad
 } from "@entities/aircraft/store";
 import {
   getQuickRefDocsForFleet,
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
+  countFleetSpecificTasksHiddenWhenUnset,
   getTasksForAircraftFleet,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
@@ -19,7 +21,7 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, wrapInputWithClearButton } from "@shared/ui/icons";
-import { showToast } from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
@@ -48,6 +50,8 @@ function groupByAtaOrdered<T extends { readonly ataChapter: string }>(
   return orderedKeys.map((k) => [k, buckets.get(k) ?? []]);
 }
 
+let taskStageInFlight = false;
+
 function createTaskCardElement(
   aircraftId: string,
   task: TaskTemplateRecord
@@ -71,10 +75,28 @@ function createTaskCardElement(
 
   btn.append(titleEl, metaEl);
   btn.addEventListener("click", () => {
+    if (taskStageInFlight) return;
+    const ac = getActiveAircraft();
+    if (!ac || ac.id !== aircraftId) return;
+    taskStageInFlight = true;
     void (async () => {
-      await applyTaskTemplateToAircraft(aircraftId, task);
-      showToast(`LOADED TASK: ${task.title}`, "success");
-      emitAppEvent("navigate", { page: "overview" });
+      try {
+        const compat = inspectTaskCowlLayoutCompatibility(ac, task);
+        if (compat.unmappedSteps.length > 0) {
+          const labels = compat.unmappedSteps.map((s) => s.label).join(", ");
+          const ok = await openConfirmModal({
+            message: `TASK "${task.title}" INCLUDES COWL / DOOR STEP(S) NOT ON ${ac.tail} (${labels}). LOAD REMAINING STEPS ANYWAY?`,
+            cancelLabel: "CANCEL",
+            confirmLabel: "LOAD TASK",
+            tone: "primary"
+          });
+          if (!ok) return;
+        }
+        emitAppEvent("navigate", { page: "overview" });
+        stageDeferredAircraftTaskLoad(aircraftId, task);
+      } finally {
+        taskStageInFlight = false;
+      }
     })();
   });
   return btn;
@@ -147,6 +169,35 @@ export function mountTasksPage(container: HTMLElement): void {
 
     const tasks = getTasksForAircraftFleet(ac.fleet, searchQuery);
     listHost.innerHTML = "";
+
+    if (!ac.fleet.trim()) {
+      const hiddenFleetCount = countFleetSpecificTasksHiddenWhenUnset(searchQuery);
+      const unsetBox = document.createElement("div");
+      unsetBox.className = "card";
+      unsetBox.id = "tasks-unset-fleet-banner";
+      const unsetNote = document.createElement("div");
+      unsetNote.className = "empty-note";
+      setNonDanglingText(
+        unsetNote,
+        hiddenFleetCount > 0
+          ? `FLEET NOT SET FOR ${ac.tail} — SHOWING ALL-FLEETS TASKS ONLY (${hiddenFleetCount} FLEET TASK(S) HIDDEN)`
+          : `FLEET NOT SET FOR ${ac.tail} — SHOWING ALL-FLEETS TASKS ONLY`
+      );
+      const setFleetBtn = document.createElement("button");
+      setFleetBtn.type = "button";
+      setFleetBtn.id = "btn-tasks-set-fleet";
+      setFleetBtn.className = "btn-primary btn-full";
+      setFleetBtn.textContent = "SET AIRCRAFT FLEET";
+      setFleetBtn.addEventListener("click", () => {
+        void loadLazyChunk("AC_FLEET_MODAL_TASKS", () =>
+          import("@pages/aircraft/aircraft-status-modal")
+        ).then(({ openAircraftFleetPickerModal }) => {
+          openAircraftFleetPickerModal(ac.id, ac.fleet);
+        });
+      });
+      unsetBox.append(unsetNote, setFleetBtn);
+      listHost.appendChild(unsetBox);
+    }
 
     if (tasks.length === 0) {
       const empty = document.createElement("div");

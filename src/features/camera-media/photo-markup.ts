@@ -49,6 +49,7 @@ export interface MountMarkupEditorOptions {
 }
 
 export interface MarkupEditorHandle {
+  readonly hasUnsavedStrokes: () => boolean;
   readonly destroy: () => void;
 }
 
@@ -339,9 +340,10 @@ export function mountPhotoMarkupEditor(
   saveBtn.type = "button";
   saveBtn.id = "btn-markup-save";
   saveBtn.className = "btn-primary";
-  saveBtn.textContent = "SAVE";
+  saveBtn.textContent = "SAVE MARKUP";
 
-  actionsRow.append(undoBtn, cancelBtn, saveBtn);
+  // Blind-Reach Spatial Polarity: [CANCEL, UNDO, SAVE MARKUP]
+  actionsRow.append(cancelBtn, undoBtn, saveBtn);
   toolbar.append(toolsRow, actionsRow);
   options.toolbarHostEl.innerHTML = "";
   options.toolbarHostEl.appendChild(toolbar);
@@ -496,6 +498,7 @@ export function mountPhotoMarkupEditor(
   syncControlStates();
 
   return {
+    hasUnsavedStrokes: () => strokes.length > 0 || draftStroke !== null,
     destroy: (): void => {
       resizeObs?.disconnect();
       releaseOffscreenCanvas(canvas);

@@ -264,6 +264,7 @@ export function createCertificationsCard(): {
       openPhotoViewerModal({
         title: `${card.label} CARD — ${labelText}`,
         fileBaseName: `${slug || "cert"}-${side}`,
+        requireConfirmDelete: true,
         confirmDeleteMessage: `DELETE ${card.label} ${labelText} CARD IMAGE?`,
         loadBlob: () => readCertificationWalletImage(card.id, side),
         onDelete: async () => {

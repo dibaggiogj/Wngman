@@ -17,6 +17,7 @@ import {
   getOpenAircraftTabs,
   readAircraftPhotoBlob,
   refreshAircraftFlightData,
+  stageAircraftPhotoDeleteWithUndo,
   toggleAircraftArea,
   toggleAircraftEtops,
   toggleAircraftNote,
@@ -132,6 +133,11 @@ function makeLabeledInput(
   input.type = "text";
   input.placeholder = placeholder;
   input.autocomplete = "off";
+  if (!readOnly) {
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("autocapitalize", "characters");
+    input.setAttribute("enterkeyhint", "done");
+  }
   input.readOnly = readOnly;
   wrap.append(lbl, input);
   return { wrap, input };
@@ -226,6 +232,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   const flightCrewHintEl = document.createElement("div");
   flightCrewHintEl.className = "ac-flight-crew-hint hidden";
   flightCrewHintEl.id = "ac-flight-crew-hint";
+  flightCrewHintEl.dataset.workTip = "true";
   setTwoDisplayHeading(
     flightCrewHintEl,
     "LIVE FLIGHT FEED",
@@ -295,10 +302,12 @@ export function mountOverviewPage(container: HTMLElement): void {
     },
     allowCrewAttribution: () => isCrewUnlocked(),
     onAddNote: async (text) => {
+      await flushPendingGlobalUndo();
       const ac = getActiveAircraft();
       if (ac) await addAircraftNote(ac.id, text);
     },
     onToggleNote: async (noteId) => {
+      await flushPendingGlobalUndo();
       const ac = getActiveAircraft();
       if (ac) await toggleAircraftNote(ac.id, noteId);
     },
@@ -344,6 +353,10 @@ export function mountOverviewPage(container: HTMLElement): void {
     onDeletePhoto: async (photoId) => {
       const ac = getActiveAircraft();
       if (ac) await deleteAircraftPhoto(ac.id, photoId);
+    },
+    onStageUndoDeletePhoto: async (photoId) => {
+      const ac = getActiveAircraft();
+      if (ac) await stageAircraftPhotoDeleteWithUndo(ac.id, photoId);
     },
     onClearAll: async () => {
       const ac = getActiveAircraft();
@@ -609,24 +622,29 @@ export function mountOverviewPage(container: HTMLElement): void {
       return;
     }
 
-    const photoNote =
-      ac.photos.length > 0
-        ? `\n\nNOTE: ${ac.photos.length} LOCAL PHOTO(S) ATTACHED TO THIS AIRCRAFT WILL BE DELETED.`
-        : "";
-    const cowlWarn = buildCloseoutCowlWarning(ac.openedHistory);
-
     void (async () => {
-      await flushPendingGlobalUndo();
+      await flushPendingGlobalUndo(ac.id);
+      const latest = getActiveAircraft();
+      if (!latest || latest.id !== ac.id) return;
+      if (computeAircraftSafetyCounts(latest).hasOpenSafetyItem) {
+        showToast(buildCloseoutBlockedLabel(latest), "error");
+        return;
+      }
+      const latestPhotoNote =
+        latest.photos.length > 0
+          ? `\n\nNOTE: ${latest.photos.length} LOCAL PHOTO(S) ATTACHED TO THIS AIRCRAFT WILL BE DELETED.`
+          : "";
+      const latestCowlWarn = buildCloseoutCowlWarning(latest.openedHistory);
       const ok = await openConfirmModal({
-        flashingWarningText: cowlWarn || undefined,
-        flashingWarningItems: ac.openedHistory,
-        message: `ARCHIVE ${ac.tail} TO 30-DAY LOCAL WORK HISTORY AND CLOSE THIS TAB?${photoNote}`,
+        flashingWarningText: latestCowlWarn || undefined,
+        flashingWarningItems: latest.openedHistory,
+        message: `ARCHIVE ${latest.tail} TO 30-DAY LOCAL WORK HISTORY AND CLOSE THIS TAB?${latestPhotoNote}`,
         confirmLabel: "CLOSE OUT",
         cancelLabel: "CANCEL",
         tone: "success"
       });
       if (!ok) return;
-      const res = await closeOutAircraftTab(ac.id);
+      const res = await closeOutAircraftTab(latest.id);
       if (!res.ok) {
         showToast(res.error ?? "CLOSE OUT BLOCKED", "error");
         return;

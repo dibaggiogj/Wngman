@@ -133,9 +133,14 @@ export function mountDictationHudStage2(
     }
   };
 
-  const unregisterOverlay = registerDismissibleOverlay(hudId, () => {
-    dispose(true);
-  });
+  cardEl.tabIndex = -1;
+  const unregisterOverlay = registerDismissibleOverlay(
+    hudId,
+    () => {
+      dispose(true);
+    },
+    { boxEl: cardEl }
+  );
 
   const unsubNav = onAppEvent("navigate", () => {
     dispose(true);

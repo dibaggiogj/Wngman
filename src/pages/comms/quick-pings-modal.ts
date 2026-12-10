@@ -85,8 +85,9 @@ export function openEditQuickPingsModal(): void {
       }
 
       handle.overlayEl.addEventListener("click", (ev: MouseEvent) => {
-        if (ev.target === handle.overlayEl) {
-          requestGuardedClose();
+        if (ev.target === handle.overlayEl && !isDirty()) {
+          allowDirectClose = true;
+          cleanupAndClose();
         }
       });
 

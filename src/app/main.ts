@@ -24,19 +24,19 @@ import {
   initProfileStore,
   isProfileUnlocked
 } from "@entities/profile/store";
+import { initWorkScreenTipsStore } from "@entities/profile/work-tips";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
 import { initWeatherStore } from "@entities/weather/store";
 import { initCrewCommsFeature } from "@features/crew-comms/comms-client";
+import {
+  getVoiceSnapshot,
+  onVoiceStateChange
+} from "@features/crew-comms/sfu-voice";
 import { initDeviceGuidesFeature } from "@features/device-guides/device-guides";
 import { mountCowlsPage } from "@pages/aircraft/cowls-page";
 import { mountLotoPage } from "@pages/aircraft/loto-page";
 import { mountOverviewPage } from "@pages/aircraft/overview-page";
-import {
-  mountQuickRefPage,
-  mountTasksPage
-} from "@pages/aircraft/tasks-quickref-pages";
-import { mountLobbiesPage } from "@pages/comms/lobbies-page";
 import { mountHomePage } from "@pages/home/home-page";
 import { mountProfilePage } from "@pages/profile/profile-page";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
@@ -50,7 +50,13 @@ import {
   initMultiTabSyncChannel,
   registerTabSyncRehydrator
 } from "@shared/lib/tab-sync";
+import {
+  isSterileCockpitActive,
+  notifySterileVoiceStateMayHaveChanged,
+  registerSterileVoiceStateProvider
+} from "@shared/lib/sterile-cockpit";
 import { initResponsivePlaceholders } from "@shared/ui/responsive-placeholder";
+import { initReturnToTopControl } from "@shared/ui/return-to-top";
 import { openCustomModal } from "@shared/ui/toast-modal";
 
 function mountIfPresent(
@@ -95,6 +101,7 @@ function bindGlobalDatabaseAndRejectionHooks(): void {
       title: "DATABASE UPDATED — RELOAD TO CONTINUE",
       size: "sm",
       closeOnBackdrop: false,
+      pageScoped: false,
       render: (bodyEl) => {
         const msg = document.createElement("div");
         msg.className = "confirm-modal-msg";
@@ -136,10 +143,29 @@ function registerPoliteServiceWorker(): void {
   let refreshRequested = false;
   let reloadingForUpdate = false;
   let lastSwUpdateCheckAt = 0;
+  let swUpdateReadyPending = false;
+
+  const syncSwBannerSterileState = (): void => {
+    if (!swUpdateReadyPending || !bannerEl) return;
+    if (isSterileCockpitActive()) {
+      if (!bannerEl.classList.contains("hidden")) {
+        bannerEl.classList.add("is-sterile-inhibited");
+        bannerEl.setAttribute("aria-hidden", "true");
+      }
+      return;
+    }
+    bannerEl.classList.remove("is-sterile-inhibited");
+    bannerEl.removeAttribute("aria-hidden");
+    bannerEl.classList.remove("hidden");
+  };
+
+  onAppEvent("sterile_cockpit_changed", syncSwBannerSterileState);
+  onAppEvent("navigate", syncSwBannerSterileState);
 
   const revealUpdateBanner = (worker: ServiceWorker | null): void => {
     if (worker) waitingWorker = worker;
-    bannerEl?.classList.remove("hidden");
+    swUpdateReadyPending = true;
+    syncSwBannerSterileState();
     emitAppEvent("sw_update_ready", { buildHash: "next" });
   };
 
@@ -229,6 +255,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
   await Promise.all([
     safeInitStore("STORAGE_HEALTH_INIT_ERR", () => initStorageHealthStore()),
     safeInitStore("SHIFT_RECAPS_INIT_ERR", () => initShiftRecapsStore()),
+    safeInitStore("WORK_TIPS_INIT_ERR", () => initWorkScreenTipsStore()),
     safeInitStore("KNOWN_TAILS_INIT_ERR", () => initKnownTailsStore()),
     safeInitStore("LOTO_CFG_INIT_ERR", () => initLotoConfigStore()),
     safeInitStore("HOME_WS_INIT_ERR", () => initHomeWorkspaceStore()),
@@ -248,9 +275,6 @@ export async function bootstrapWngmanApp(): Promise<void> {
   mountIfPresent("page-overview", mountOverviewPage);
   mountIfPresent("page-cowls", mountCowlsPage);
   mountIfPresent("page-loto", mountLotoPage);
-  mountIfPresent("page-routines", mountTasksPage);
-  mountIfPresent("page-quickref", mountQuickRefPage);
-  mountIfPresent("page-lobbies", mountLobbiesPage);
   mountIfPresent("page-profile", mountProfilePage);
 
   let cachedMountWeatherPage: ((el: HTMLElement) => void) | null = null;
@@ -293,6 +317,22 @@ export async function bootstrapWngmanApp(): Promise<void> {
           mountIfPresent("page-weather", mountWeatherPage);
         });
       };
+    } else if (page === "routines" || page === "quickref" || page === "overview") {
+      if (lazyPageMounts.has("routines")) return;
+      loader = () =>
+        loadLazyChunk("TASKS_QUICKREF_CHUNK_ERR", () =>
+          import("@pages/aircraft/tasks-quickref-pages")
+        ).then(({ mountTasksPage, mountQuickRefPage }) => {
+          mountIfPresent("page-routines", mountTasksPage);
+          mountIfPresent("page-quickref", mountQuickRefPage);
+        });
+      const p = loader().catch(() => {
+        lazyPageMounts.delete("routines");
+        lazyPageMounts.delete("quickref");
+      });
+      lazyPageMounts.set("routines", p);
+      lazyPageMounts.set("quickref", p);
+      return;
     } else if (page === "library") {
       loader = () =>
         loadLazyChunk("LIBRARY_CHUNK_ERR", () =>
@@ -300,10 +340,17 @@ export async function bootstrapWngmanApp(): Promise<void> {
         ).then(({ mountLibraryPage }) => {
           mountIfPresent("page-library", mountLibraryPage);
         });
+    } else if (page === "lobbies") {
+      loader = () =>
+        loadLazyChunk("LOBBIES_CHUNK_ERR", () =>
+          import("@pages/comms/comms-lazy-entry")
+        ).then(({ mountLobbiesPage }) => {
+          mountIfPresent("page-lobbies", mountLobbiesPage);
+        });
     } else if (page === "comms") {
       loader = () =>
         loadLazyChunk("COMMS_CHUNK_ERR", () =>
-          import("@pages/comms/comms-page")
+          import("@pages/comms/comms-lazy-entry")
         ).then(({ mountCommsPage }) => {
           mountIfPresent("page-comms", mountCommsPage);
         });
@@ -347,7 +394,14 @@ export async function bootstrapWngmanApp(): Promise<void> {
       btn.addEventListener("focus", prewarm, { passive: true });
     });
 
+  registerSterileVoiceStateProvider(() => {
+    const voice = getVoiceSnapshot();
+    return voice.joined || voice.desiredJoined;
+  });
+  onVoiceStateChange(notifySterileVoiceStateMayHaveChanged);
+
   initRouterAndShell();
+  initReturnToTopControl();
   ensureLazyPageMounted(getActivePageId());
   prewarmWeatherModuleAfterUnlock();
   onAppEvent("profile_changed", () => {
@@ -366,6 +420,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
   registerTabSyncRehydrator("profile", () =>
     runWithUnsavedTrackingSuspended(async () => {
       await initProfileStore();
+      await initWorkScreenTipsStore();
       await initStorageHealthStore();
       await initShiftRecapsStore();
     })

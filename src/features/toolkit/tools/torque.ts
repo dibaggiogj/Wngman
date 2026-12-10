@@ -21,6 +21,8 @@ export interface TorqueCalcInput {
 export interface TorqueCalcResult {
   readonly ok: boolean;
   readonly error?: string;
+  readonly warning?: boolean;
+  readonly extremeRatioWarning?: string;
   readonly outputTorque: number;
   readonly effectiveLength: number;
   readonly cosTheta: number;
@@ -137,6 +139,10 @@ export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult
     mode === "set_wrench" ? L / effectiveLength : effectiveLength / L;
   const outputTorque = torqueValue * ratioFactor;
   const ftLbs = convertTorqueToFtLbs(outputTorque, torqueUnit);
+  const isExtremeRatio = ratioFactor > 2 || ratioFactor < 0.5;
+  const extremeRatioWarning = isExtremeRatio
+    ? `EXTREME LEVER RATIO (${ratioFactor.toFixed(2)}×) — VERIFY WRENCH RANGE & ADAPTER GEOMETRY`
+    : undefined;
 
   const substituted =
     mode === "set_wrench"
@@ -145,6 +151,9 @@ export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult
 
   return {
     ok: true,
+    ...(isExtremeRatio
+      ? { warning: true, extremeRatioWarning }
+      : {}),
     outputTorque,
     effectiveLength,
     cosTheta,
@@ -328,18 +337,20 @@ export function renderTool(bodyEl: HTMLElement): void {
     }
 
     shell.setOutput({
-      label:
-        mode === "set_wrench"
+      label: res.extremeRatioWarning
+        ? `${mode === "set_wrench" ? "SET WRENCH TO" : "APPLIED FASTENER TORQUE (Ta)"} • ${res.extremeRatioWarning}`
+        : mode === "set_wrench"
           ? "SET WRENCH TO"
           : "APPLIED FASTENER TORQUE (Ta)",
       primary: `${res.outputTorque.toFixed(2)} ${tUnit}`,
+      warning: Boolean(res.warning),
       secondary: [
         { label: "IN-LBS", value: `${res.equivalents.inLbs.toFixed(1)} IN-LBS` },
         { label: "FT-LBS", value: `${res.equivalents.ftLbs.toFixed(2)} FT-LBS` },
         { label: "N·M", value: `${res.equivalents.nm.toFixed(2)} N·M` },
         {
           label: "EFFECTIVE LEVER",
-          value: `${res.effectiveLength.toFixed(2)} ${lUnit}`
+          value: `${res.effectiveLength.toFixed(2)} ${lUnit} (${res.ratioFactor.toFixed(2)}×)`
         }
       ]
     });

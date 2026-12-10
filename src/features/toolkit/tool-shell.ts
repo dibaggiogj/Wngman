@@ -162,6 +162,24 @@ export function createFourPartToolShell(
   };
 }
 
+const STRICT_TOOL_DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+export function parseStrictToolDecimal(raw: string): number {
+  const cleaned = raw.trim().replace(/\u2212/g, "-");
+  if (!cleaned || !STRICT_TOOL_DECIMAL_RE.test(cleaned)) {
+    return Number.NaN;
+  }
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : Number.NaN;
+}
+
+export function ensureLeadingZeroText(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^([+-]?)\.(\d)/, "$10.$2")
+    .replace(/^-0(?:\.0+)?$/, "0");
+}
+
 export function createLabeledNumberField(params: {
   readonly id: string;
   readonly label: string;
@@ -169,6 +187,7 @@ export function createLabeledNumberField(params: {
   readonly placeholder?: string;
   readonly step?: string;
   readonly min?: string;
+  readonly textInputMode?: boolean;
 }): { readonly wrapEl: HTMLDivElement; readonly inputEl: HTMLInputElement } {
   const wrapEl = document.createElement("div");
   wrapEl.className = "field-group";
@@ -178,12 +197,21 @@ export function createLabeledNumberField(params: {
   lbl.textContent = params.label;
 
   const inputEl = document.createElement("input");
-  inputEl.type = "number";
   inputEl.id = params.id;
-  inputEl.inputMode = "decimal";
-  inputEl.step = params.step ?? "any";
-  if (params.min !== undefined) {
-    inputEl.min = params.min;
+  if (params.textInputMode) {
+    inputEl.type = "text";
+    inputEl.inputMode = "text";
+    inputEl.autocomplete = "off";
+    inputEl.autocapitalize = "characters";
+    inputEl.setAttribute("autocorrect", "off");
+    inputEl.spellcheck = false;
+  } else {
+    inputEl.type = "number";
+    inputEl.inputMode = "decimal";
+    inputEl.step = params.step ?? "any";
+    if (params.min !== undefined) {
+      inputEl.min = params.min;
+    }
   }
   inputEl.value = params.initialValue;
   if (params.placeholder) {

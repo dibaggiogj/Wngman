@@ -1,4 +1,7 @@
-import { createFourPartToolShell } from "../tool-shell";
+import {
+  createFourPartToolShell,
+  ensureLeadingZeroText
+} from "../tool-shell";
 
 export interface DrillChartEntry {
   readonly label: string;
@@ -16,6 +19,11 @@ export interface DrillLookupResult {
   readonly nearestDrill: DrillChartEntry;
   readonly deltaIn: number;
   readonly deltaMm: number;
+}
+
+export interface DrillQueryInspection {
+  readonly result: DrillLookupResult | null;
+  readonly error?: string;
 }
 
 // ASME B94.11M Wire Gauge Number Drills #1 (0.2280") through #60 (0.0400")
@@ -106,93 +114,126 @@ function findNearest(
   return best;
 }
 
-export function lookupDrillOrFraction(rawQuery: string): DrillLookupResult | null {
-  const q = rawQuery.trim().toUpperCase();
-  if (!q) return null;
+export function inspectDrillOrFractionQuery(
+  rawQuery: string
+): DrillQueryInspection {
+  const q = rawQuery.trim().toUpperCase().replace(/\s+/g, " ");
+  if (!q) return { result: null };
 
-  // 1. Wire gauge #1..#60 (e.g., "#30", "#40", "NO 30", "DRILL 30")
-  const numDrillMatch = /^(?:#|NO\.?\s*|DRILL\s*)(\d{1,2})$/.exec(q);
-  if (numDrillMatch) {
-    const n = Number.parseInt(numDrillMatch[1]!, 10);
-    if (n >= 1 && n <= 60) {
-      const exact = DRILL_FRAC_CHART.find(
-        (e) => e.kind === "number" && e.label === `#${n}`
-      )!;
-      const frac = findNearest(
-        DRILL_FRAC_CHART.filter((e) => e.kind === "fraction"),
-        exact.decimalIn
-      );
-      return {
-        queryNormalized: `#${n}`,
-        targetIn: exact.decimalIn,
-        exactMatch: exact,
-        nearestOverall: exact,
-        nearestFraction: frac,
-        nearestDrill: exact,
-        deltaIn: 0,
-        deltaMm: 0
-      };
-    }
-  }
-
-  // 2. Letter drill A..Z (e.g., "F", "LETTER F")
-  const letterMatch = /^(?:LETTER\s+)?([A-Z])$/.exec(q);
-  if (letterMatch) {
-    const letter = letterMatch[1]!;
-    const exact = DRILL_FRAC_CHART.find(
-      (e) => e.kind === "letter" && e.label === `LETTER ${letter}`
-    )!;
-    const frac = findNearest(
-      DRILL_FRAC_CHART.filter((e) => e.kind === "fraction"),
-      exact.decimalIn
-    );
-    return {
-      queryNormalized: `LETTER ${letter}`,
+  // 1. Wire gauge #1..#60 & 2. Letter drill A..Z
+  const exactResult = (queryNormalized: string, exact: DrillChartEntry): DrillQueryInspection => ({
+    result: {
+      queryNormalized,
       targetIn: exact.decimalIn,
       exactMatch: exact,
       nearestOverall: exact,
-      nearestFraction: frac,
+      nearestFraction: findNearest(
+        DRILL_FRAC_CHART.filter((e) => e.kind === "fraction"),
+        exact.decimalIn
+      ),
       nearestDrill: exact,
       deltaIn: 0,
       deltaMm: 0
+    }
+  });
+
+  const numDrillMatch = /^(?:#|NO\.?\s*|DRILL\s*)(\d{1,2})$/.exec(q);
+  if (numDrillMatch) {
+    const n = Number(numDrillMatch[1]!);
+    if (n >= 1 && n <= 60) {
+      return exactResult(
+        `#${n}`,
+        DRILL_FRAC_CHART.find((e) => e.kind === "number" && e.label === `#${n}`)!
+      );
+    }
+    return { result: null, error: "WIRE GAUGE DRILL NUMBER MUST BE #1 THROUGH #60" };
+  }
+
+  const letterMatch = /^(?:LETTER\s+)?([A-Z])$/.exec(q);
+  if (letterMatch) {
+    const label = `LETTER ${letterMatch[1]!}`;
+    return exactResult(
+      label,
+      DRILL_FRAC_CHART.find((e) => e.kind === "letter" && e.label === label)!
+    );
+  }
+
+  // 3. Mixed fraction check ("1 1/4", "1-1/4", "1 1/4 IN")
+  const mixedFracMatch = /^(\d+)(?:\s+|-)(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.exec(q);
+  if (mixedFracMatch) {
+    return {
+      result: null,
+      error:
+        "MIXED FRACTIONS (> 1\") EXCEED DRILL CHART RANGE (1/64\"–1\") — ENTER SIZE ≤ 1\""
     };
   }
 
-  // 3. Fraction (e.g. "3/16", "3/16\"")
-  const fracMatch = /^(\d+)\s*\/\s*(\d+)\s*"?$/.exec(q);
+  // 4. Proper fraction with optional IN / " suffix ("3/16", "3/16\"", "3/16 IN")
+  const fracMatch = /^(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.exec(q);
   let targetIn = Number.NaN;
   let queryNorm = q;
 
   if (fracMatch) {
-    const num = Number.parseInt(fracMatch[1]!, 10);
-    const den = Number.parseInt(fracMatch[2]!, 10);
-    if (den > 0 && num > 0) {
-      targetIn = num / den;
-      queryNorm = `${num}/${den}"`;
+    const num = Number(fracMatch[1]!);
+    const den = Number(fracMatch[2]!);
+    if (den <= 0 || num <= 0) {
+      return { result: null, error: "FRACTION NUMERATOR & DENOMINATOR MUST BE > 0" };
     }
-  } else if (q.endsWith("MM")) {
-    const mmVal = Number.parseFloat(q.slice(0, -2).trim());
-    if (Number.isFinite(mmVal) && mmVal > 0) {
-      targetIn = mmVal / 25.4;
-      queryNorm = `${mmVal} MM`;
+    if (num / den > 1.0001) {
+      return {
+        result: null,
+        error: "FRACTION EXCEEDS 1\" DRILL CHART CEILING (1/64\"–1\")"
+      };
     }
+    targetIn = num / den;
+    queryNorm = `${num}/${den}"`;
   } else {
-    const cleaned = q.replace(/(?:IN|")$/i, "").trim();
-    const dec = Number.parseFloat(cleaned);
-    if (Number.isFinite(dec) && dec > 0) {
-      // Treat values > 1.5 without unit suffix as millimeters for mechanic convenience
-      if (dec > 1.5 && !q.includes("IN") && !q.includes('"')) {
-        targetIn = dec / 25.4;
-        queryNorm = `${dec} MM`;
-      } else {
-        targetIn = dec;
-        queryNorm = `${dec}"`;
+    const mmMatch = /^(\d+(?:\.\d+)?|\.\d+)\s*MM$/.exec(q);
+    const inMatch = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:IN|")$/.exec(q);
+    const bareDecMatch = /^(\d+(?:\.\d+)?|\.\d+)$/.exec(q);
+
+    if (mmMatch) {
+      const mmVal = Number(mmMatch[1]!);
+      if (Number.isFinite(mmVal) && mmVal > 0) {
+        targetIn = mmVal / 25.4;
+        queryNorm = `${ensureLeadingZeroText(mmMatch[1]!)} MM`;
       }
+    } else if (inMatch) {
+      const dec = Number(inMatch[1]!);
+      if (Number.isFinite(dec) && dec > 0) {
+        targetIn = dec;
+        queryNorm = `${ensureLeadingZeroText(inMatch[1]!)}"`;
+      }
+    } else if (bareDecMatch) {
+      const dec = Number(bareDecMatch[1]!);
+      if (Number.isFinite(dec) && dec > 0) {
+        const isAmbiguousZone =
+          (dec > 1.0 && dec <= 1.5) ||
+          (dec === 1.0 && bareDecMatch[1]!.includes("."));
+        if (isAmbiguousZone) {
+          return {
+            result: null,
+            error: `AMBIGUOUS 1.0–1.5 VALUE — APPEND IN (${ensureLeadingZeroText(bareDecMatch[1]!)} IN) OR MM (${ensureLeadingZeroText(bareDecMatch[1]!)} MM)`
+          };
+        }
+        if (dec > 1.5) {
+          targetIn = dec / 25.4;
+          queryNorm = `${ensureLeadingZeroText(bareDecMatch[1]!)} MM`;
+        } else {
+          targetIn = dec;
+          queryNorm = `${ensureLeadingZeroText(bareDecMatch[1]!)}"`;
+        }
+      }
+    } else {
+      return {
+        result: null,
+        error: "ENTER FRACTION (3/16), DECIMAL (0.1285), MM (4.8MM), #1–#60 OR A–Z"
+      };
     }
   }
 
   if (!Number.isFinite(targetIn) || targetIn <= 0) {
-    return null;
+    return { result: null };
   }
 
   const nearestOverall = findNearest(DRILL_FRAC_CHART, targetIn);
@@ -205,19 +246,24 @@ export function lookupDrillOrFraction(rawQuery: string): DrillLookupResult | nul
     targetIn
   );
   const deltaIn = nearestOverall.decimalIn - targetIn;
-  const exactMatch =
-    Math.abs(deltaIn) < 0.00005 ? nearestOverall : null;
+  const exactMatch = Math.abs(deltaIn) < 0.00005 ? nearestOverall : null;
 
   return {
-    queryNormalized: queryNorm,
-    targetIn,
-    exactMatch,
-    nearestOverall,
-    nearestFraction,
-    nearestDrill,
-    deltaIn,
-    deltaMm: deltaIn * 25.4
+    result: {
+      queryNormalized: queryNorm,
+      targetIn,
+      exactMatch,
+      nearestOverall,
+      nearestFraction,
+      nearestDrill,
+      deltaIn,
+      deltaMm: deltaIn * 25.4
+    }
   };
+}
+
+export function lookupDrillOrFraction(rawQuery: string): DrillLookupResult | null {
+  return inspectDrillOrFractionQuery(rawQuery).result;
 }
 
 export function renderTool(bodyEl: HTMLElement): void {
@@ -231,13 +277,17 @@ export function renderTool(bodyEl: HTMLElement): void {
   const lbl = document.createElement("label");
   lbl.htmlFor = "inp-tool-drill-query";
   lbl.textContent =
-    "ENTER FRACTION (3/16), DECIMAL (.1285), MM (4.8MM), # DRILL (#30) OR LETTER (F)";
+    "ENTER FRACTION (3/16), DECIMAL (0.1285), MM (4.8MM), # DRILL (#30) OR LETTER (F)";
   const input = document.createElement("input");
   input.type = "text";
+  input.inputMode = "text";
   input.id = "inp-tool-drill-query";
   input.value = "#30";
   input.placeholder = "E.G., #30, #40, 3/16, 0.125, 3.2MM, F";
   input.autocomplete = "off";
+  input.autocapitalize = "characters";
+  input.setAttribute("autocorrect", "off");
+  input.spellcheck = false;
   searchGroup.append(lbl, input);
 
   const chips = document.createElement("div");
@@ -278,16 +328,19 @@ export function renderTool(bodyEl: HTMLElement): void {
   };
 
   const recalc = (): void => {
-    const res = lookupDrillOrFraction(input.value);
+    const inspected = inspectDrillOrFractionQuery(input.value);
+    const res = inspected.result;
     if (!res) {
       shell.setOutput({
         label: "DRILL / FRACTION MATCH",
-        primary: "ENTER FRACTION, DECIMAL, MM, #1–#60 OR A–Z",
+        primary:
+          inspected.error ??
+          "ENTER FRACTION, DECIMAL, MM, #1–#60 OR A–Z",
         warning: true
       });
       shell.setFormula(
         "MM = IN × 25.4   |   64TH = ROUND(IN × 64) / 64",
-        "AWAITING VALID DRILL OR SIZE QUERY"
+        inspected.error ?? "AWAITING VALID DRILL OR SIZE QUERY"
       );
       renderTable(null);
       return;

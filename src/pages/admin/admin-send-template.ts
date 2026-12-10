@@ -362,14 +362,19 @@ export async function openSendGroupToContactsModal(
         downloadQrCanvasPng(canvas, `downlock-crew-rev-${group.activeVersion}`);
       });
 
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "btn-secondary";
-      doneBtn.textContent = "DONE";
-      doneBtn.addEventListener("click", handle.close);
+      btnGrid.appendChild(savePngBtn);
 
-      btnGrid.append(savePngBtn, doneBtn);
-      bodyEl.append(canvasWrap, recipsNote, msgPreview, btnGrid);
+      const closeFooter = document.createElement("div");
+      closeFooter.className = "modal-actions";
+      closeFooter.style.justifyContent = "flex-start";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "btn-secondary";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      closeFooter.appendChild(closeBtn);
+
+      bodyEl.append(canvasWrap, recipsNote, msgPreview, btnGrid, closeFooter);
     }
   });
 }

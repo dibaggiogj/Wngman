@@ -11,6 +11,7 @@ import {
 } from "@entities/aircraft/store";
 import { getProfile } from "@entities/profile/store";
 import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import {
   createStatusSilhouette,
   setDisclosureChevron
@@ -30,6 +31,9 @@ export function openAircraftStatusModal(aircraftId: string): void {
     selectedStatus
   );
 
+  const baselineStatus = selectedStatus;
+  const baselineReason = draftReason;
+
   openCustomModal({
     id: "modal-aircraft-status",
     title: `AIRCRAFT STATUS — ${ac.tail}`,
@@ -37,9 +41,17 @@ export function openAircraftStatusModal(aircraftId: string): void {
     titleSecondary: ac.tail,
     titleConnector: " — ",
     size: "sm",
-    closeOnBackdrop: true,
-    closeOnEscape: true,
+    closeOnBackdrop: false,
+    closeOnEscape: false,
+    closeOnBack: false,
     render: (bodyEl, handle) => {
+      const guard = attachClass2BDirtyGuard(
+        handle,
+        () =>
+          selectedStatus !== baselineStatus ||
+          sanitizeAircraftStatusReason(draftReason, selectedStatus) !==
+            baselineReason
+      );
       const choicesGrid = document.createElement("div");
       choicesGrid.className = "ac-status-modal-choices";
 
@@ -197,7 +209,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
       });
 
       cancelBtn.addEventListener("click", () => {
-        handle.close();
+        guard.requestClose();
       });
 
       saveBtn.addEventListener("click", () => {
@@ -219,7 +231,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
                 ? "info"
                 : "success"
           );
-          handle.close();
+          guard.closeCleanly();
         });
       });
 

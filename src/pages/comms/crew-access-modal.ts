@@ -54,6 +54,9 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
       codeInput.type = "text";
       codeInput.placeholder = "BACKUP TEXT CODE (E.G., WNG-4829-KILO)...";
       codeInput.autocomplete = "off";
+      codeInput.setAttribute("autocorrect", "off");
+      codeInput.setAttribute("autocapitalize", "characters");
+      codeInput.setAttribute("enterkeyhint", "go");
 
       const unlockBtn = document.createElement("button");
       unlockBtn.type = "button";
@@ -63,28 +66,43 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
       const errNote = document.createElement("div");
       errNote.className = "admin-error hidden";
 
-      unlockBtn.addEventListener("click", () => {
+      let redeeming = false;
+      const submitCode = (): void => {
+        if (redeeming) return;
+        redeeming = true;
         void (async () => {
           errNote.classList.add("hidden");
           unlockBtn.disabled = true;
-          const res = await redeemCrewInviteCode(codeInput.value);
-          unlockBtn.disabled = false;
-          if (!res.ok) {
-            if (!res.cancelled && res.error) {
-              errNote.textContent = res.error;
-              errNote.classList.remove("hidden");
-              showToast(res.error, "error");
+          try {
+            const res = await redeemCrewInviteCode(codeInput.value);
+            if (!res.ok) {
+              if (!res.cancelled && res.error) {
+                errNote.textContent = res.error;
+                errNote.classList.remove("hidden");
+                showToast(res.error, "error");
+              }
+              return;
             }
-            return;
+            handle.close();
+            showToast(
+              res.switched ? "CREW GROUP SWITCHED" : "CREW COMMS UNLOCKED",
+              "success"
+            );
+            onUpdated?.();
+          } finally {
+            redeeming = false;
+            unlockBtn.disabled = false;
           }
-          handle.close();
-          showToast(
-            res.switched ? "CREW GROUP SWITCHED" : "CREW COMMS UNLOCKED",
-            "success"
-          );
-          onUpdated?.();
         })();
+      };
+
+      codeInput.addEventListener("keydown", (ev: KeyboardEvent) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          submitCode();
+        }
       });
+      unlockBtn.addEventListener("click", submitCode);
 
       codeRow.append(codeInput, unlockBtn);
 

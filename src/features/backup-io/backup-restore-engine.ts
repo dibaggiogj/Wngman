@@ -63,6 +63,12 @@ import {
   type ProfilePreferences
 } from "@entities/profile/store";
 import {
+  initWorkScreenTipsStore,
+  sanitizeWorkScreenTipsMode,
+  WORK_TIPS_IDB_KEY,
+  type StoredWorkScreenTipsRecord
+} from "@entities/profile/work-tips";
+import {
   getAllTaskTemplates,
   initTasksStore,
   planTaskTemplatesRestore,
@@ -390,6 +396,10 @@ export async function applyInspectedBackup(
         )
       : null;
     const nextToolLayout = ws?.toolLayout !== undefined ? sanitizeToolLayout(ws.toolLayout) : null;
+    const nextWorkScreenTips =
+      ws?.workScreenTips !== undefined
+        ? sanitizeWorkScreenTipsMode(ws.workScreenTips)
+        : null;
     const nextQuickPings =
       ws?.quickPings !== undefined ? sanitizeQuickPingList(ws.quickPings, true) : null;
     const nextCustomCalcs =
@@ -445,6 +455,7 @@ export async function applyInspectedBackup(
     const hasProfilePrefsWrites =
       Boolean(nextProfileSingleton) ||
       Boolean(nextToolLayout) ||
+      nextWorkScreenTips !== null ||
       Boolean(nextQuickPings) ||
       nextCustomCalcs !== null ||
       nextPhoneBook !== null ||
@@ -471,6 +482,13 @@ export async function applyInspectedBackup(
           if (nextProfileSingleton) profStore.put(nextProfileSingleton);
           if (nextToolLayout) {
             profStore.put({ key: "tool_layout_v1", ...nextToolLayout, updatedAt: nowMs });
+          }
+          if (nextWorkScreenTips !== null) {
+            profStore.put({
+              key: WORK_TIPS_IDB_KEY,
+              mode: nextWorkScreenTips,
+              updatedAt: nowMs
+            } satisfies StoredWorkScreenTipsRecord);
           }
           if (nextQuickPings) {
             profStore.put({
@@ -552,6 +570,7 @@ export async function applyInspectedBackup(
       });
     }
     await Promise.all([
+      initWorkScreenTipsStore(),
       initKnownTailsStore(),
       initLotoConfigStore(),
       initHomeWorkspaceStore(),

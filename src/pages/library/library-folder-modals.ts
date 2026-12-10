@@ -18,6 +18,7 @@ import {
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -97,7 +98,9 @@ export function openFolderNameModal(options: {
   openCustomModal({
     title: modalTitle,
     size: "sm",
-    closeOnBackdrop: true,
+    closeOnBackdrop: false,
+    closeOnEscape: false,
+    closeOnBack: false,
     render: (bodyEl, handle) => {
       const locNote = document.createElement("div");
       locNote.className = "muted";
@@ -123,7 +126,16 @@ export function openFolderNameModal(options: {
       nameInput.value = options.folder?.name ?? "";
       nameGroup.append(nameLbl, nameInput);
 
+      const baselineName = (options.folder?.name ?? "").trim();
+      const guard = attachClass2BDirtyGuard(
+        handle,
+        () => nameInput.value.trim() !== baselineName
+      );
+
+      let submitting = false;
       const submitFolder = (): void => {
+        if (submitting) return;
+        submitting = true;
         void (async () => {
           try {
             const saved =
@@ -133,7 +145,7 @@ export function openFolderNameModal(options: {
                     name: nameInput.value,
                     parentId
                   });
-            handle.close();
+            guard.closeCleanly();
             options.onSaved?.(saved);
             showToast(
               options.mode === "rename" ? "FOLDER RENAMED" : "FOLDER CREATED",
@@ -144,6 +156,8 @@ export function openFolderNameModal(options: {
               err instanceof Error ? err.message : "COULD NOT SAVE FOLDER",
               "error"
             );
+          } finally {
+            submitting = false;
           }
         })();
       };
@@ -161,7 +175,7 @@ export function openFolderNameModal(options: {
       cancelBtn.type = "button";
       cancelBtn.className = "btn-secondary";
       cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
+      cancelBtn.addEventListener("click", guard.requestClose);
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
@@ -319,7 +333,7 @@ export function openDeleteNonEmptyFolderModal(
     hideHeader: true,
     ariaLabel: "DELETE FOLDER CONFIRMATION",
     size: "sm",
-    closeOnBackdrop: true,
+    closeOnBackdrop: false,
     render: (bodyEl, handle) => {
       const msg = document.createElement("div");
       msg.className = "modal-message";
@@ -332,8 +346,8 @@ export function openDeleteNonEmptyFolderModal(
         `FOLDER "${folder.name}" CONTAINS ${contentsSummary}. CHOOSE HOW TO DELETE:`
       );
 
-      const btnStack = document.createElement("div");
-      btnStack.className = "lib-action-sheet-list";
+      const destructiveStack = document.createElement("div");
+      destructiveStack.className = "lib-action-sheet-list";
 
       const folderOnlyBtn = document.createElement("button");
       folderOnlyBtn.type = "button";
@@ -363,14 +377,23 @@ export function openDeleteNonEmptyFolderModal(
         })();
       });
 
+      destructiveStack.append(folderOnlyBtn, folderAndDocsBtn);
+
+      // Separated Safe CANCEL Row (Left-Aligned Away From Destructive Actions)
+      const safeCancelRow = document.createElement("div");
+      safeCancelRow.className = "modal-actions";
+      safeCancelRow.style.justifyContent = "flex-start";
+      safeCancelRow.style.paddingTop = "6px";
+      safeCancelRow.style.borderTop = "1px solid var(--border)";
+
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary btn-full";
+      cancelBtn.className = "btn-secondary";
       cancelBtn.textContent = "CANCEL";
       cancelBtn.addEventListener("click", handle.close);
+      safeCancelRow.appendChild(cancelBtn);
 
-      btnStack.append(folderOnlyBtn, folderAndDocsBtn, cancelBtn);
-      bodyEl.append(msg, btnStack);
+      bodyEl.append(msg, destructiveStack, safeCancelRow);
     }
   });
 }
