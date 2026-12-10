@@ -168,7 +168,10 @@ export function encodeCrewInviteQrPayload(
   groupIdRaw = ""
 ): string {
   const sta3 = normalizeStation3(stationRaw);
-  const cleanTok = crewToken.trim();
+  const rawTok = crewToken.trim();
+  const cleanTok = rawTok.startsWith("WNGCREW2:")
+    ? (extractCrewQrUnlockInfo(rawTok)?.inviteToken ?? rawTok)
+    : rawTok;
   const groupId = (
     groupIdRaw.trim() ||
     parseUnsignedCrewTokenClaims(cleanTok)?.g ||
@@ -491,6 +494,7 @@ interface CrewUnlockHttpResponse {
   readonly ok: boolean;
   readonly requiresSwitchConfirm?: boolean;
   readonly crewToken?: string;
+  readonly inviteToken?: string;
   readonly groupId?: string;
   readonly isGrace?: boolean;
   readonly graceExpiresAt?: number | null;
@@ -558,7 +562,7 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
     await updateProfile({
       crewToken: res.crewToken,
       crewGroupId: nextGroupId,
-      crewSharePayload: res.isGrace ? "" : parsedCrew.rawPayload,
+      crewSharePayload: res.isGrace ? "" : (res.inviteToken || parsedCrew.rawPayload),
       crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
       lastDeviceCheckinAt: Date.now()
     });

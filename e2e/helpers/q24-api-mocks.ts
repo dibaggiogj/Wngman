@@ -175,10 +175,22 @@ export async function installTypedWorkerApiMocks(
       body: JSON.stringify({
         ok: true,
         crewToken,
+        inviteToken: "wng_q24_mock_invite.sig",
         groupId,
         version: 1,
         isGrace: false,
         graceExpiresAt: null
+      })
+    });
+  });
+
+  await page.route("**/api/room/ws-ticket", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        ticket: `${groupId}.0123456789abcdef0123456789abcdef`
       })
     });
   });

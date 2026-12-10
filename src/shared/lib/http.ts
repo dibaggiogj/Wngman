@@ -53,7 +53,12 @@ export class ApiError extends Error {
 
 function assertSameOriginPath(path: string, requireApiPrefix: boolean): string {
   const trimmed = path.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || /^[a-zA-Z]+:/.test(trimmed)) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /^[a-zA-Z]+:/.test(trimmed)
+  ) {
     throw new ApiError(
       "EXTERNAL_REQUEST_BLOCKED",
       "EXTERNAL_URL_FORBIDDEN",
@@ -61,7 +66,35 @@ function assertSameOriginPath(path: string, requireApiPrefix: boolean): string {
       false
     );
   }
-  if (requireApiPrefix && !trimmed.startsWith("/api/")) {
+  const baseOrigin =
+    typeof window !== "undefined" &&
+    window.location?.origin &&
+    window.location.origin !== "null"
+      ? window.location.origin
+      : "https://downlockhud.app";
+  let resolved: URL;
+  try {
+    resolved = new URL(trimmed, baseOrigin);
+  } catch {
+    throw new ApiError(
+      "EXTERNAL_REQUEST_BLOCKED",
+      "EXTERNAL_URL_FORBIDDEN",
+      0,
+      false
+    );
+  }
+  if (resolved.origin !== baseOrigin) {
+    throw new ApiError(
+      "EXTERNAL_REQUEST_BLOCKED",
+      "EXTERNAL_URL_FORBIDDEN",
+      0,
+      false
+    );
+  }
+  if (
+    requireApiPrefix &&
+    (!trimmed.startsWith("/api/") || !resolved.pathname.startsWith("/api/"))
+  ) {
     throw new ApiError(
       "INVALID_API_ROUTE",
       "NON_API_PATH_FORBIDDEN",
@@ -180,7 +213,18 @@ async function executeJsonRequest<T>(
       );
     }
 
-    const parsed: unknown = await response.json();
+    let parsed: unknown;
+    try {
+      parsed = await response.json();
+    } catch {
+      recordDiagnosticError(scope, "INVALID_JSON_RESPONSE", response.status);
+      throw new ApiError(
+        "MALFORMED SERVER JSON RESPONSE",
+        "INVALID_JSON_RESPONSE",
+        response.status,
+        response.status >= 500
+      );
+    }
 
     if (!response.ok) {
       const errObj =

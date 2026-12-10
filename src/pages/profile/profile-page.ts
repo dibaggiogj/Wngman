@@ -255,7 +255,10 @@ export function mountProfilePage(container: HTMLElement): void {
   scaleSlider.addEventListener("input", () => {
     const val = Number(scaleSlider.value);
     scaleValSpan.textContent = `${val}%`;
-    document.documentElement.style.setProperty("--ui-scale", `${val}%`);
+    document.documentElement.style.setProperty(
+      "--ui-scale",
+      (val / 100).toFixed(2)
+    );
     if (scaleDebounceTimer !== null) clearTimeout(scaleDebounceTimer);
     scaleDebounceTimer = setTimeout(() => {
       scaleDebounceTimer = null;

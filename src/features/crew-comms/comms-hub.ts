@@ -27,7 +27,7 @@ import {
   isPagesPreviewHostname,
   resetReconnectGuardState
 } from "@features/crew-comms/reconnect-guard";
-import { refreshPocketLockUi } from "@features/crew-comms/pocket-lock";
+import { refreshPocketLockUi } from "@features/crew-comms/pocket-lock-bridge";
 import {
   getVoiceSnapshot,
   leaveVoiceChannel,
@@ -57,7 +57,8 @@ export interface RoomSummaryStatus {
 }
 
 export interface CommsRosterMember extends RemoteVoicePeer {
-  readonly deviceId: string;
+  readonly deviceId?: string;
+  readonly memberId?: string;
   readonly hotMic?: boolean;
 }
 
@@ -81,6 +82,7 @@ export interface ActiveCommsRoomSnapshot {
   readonly lobbyName: string;
   readonly tail: string;
   readonly clientId: string;
+  readonly selfMemberId?: string;
   readonly connected: boolean;
   readonly connecting: boolean;
   readonly roster: readonly CommsRosterMember[];
@@ -98,6 +100,7 @@ interface CrewUnlockApiResponse {
   readonly ok: boolean;
   readonly requiresSwitchConfirm?: boolean;
   readonly crewToken?: string;
+  readonly inviteToken?: string;
   readonly groupId?: string;
   readonly isGrace?: boolean;
   readonly graceExpiresAt?: number | null;
@@ -406,7 +409,7 @@ export async function redeemCrewInviteCodeOnHub(
     await updateProfile({
       crewToken: res.crewToken,
       crewGroupId: nextGroupId,
-      crewSharePayload: "",
+      crewSharePayload: res.isGrace ? "" : (res.inviteToken ?? ""),
       crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
       lastDeviceCheckinAt: Date.now()
     });
@@ -456,7 +459,16 @@ export function applyIncomingRoomSocketMessage(params: {
     const messages = (Array.isArray(msg.messages) ? (msg.messages as CommsChatMessage[]) : []).filter(
       (m) => m.ts >= cutoff
     );
-    const nextState: ActiveCommsRoomSnapshot = { ...params.roomState, roster, messages };
+    const selfMemberId =
+      typeof msg.selfMemberId === "string" && msg.selfMemberId
+        ? msg.selfMemberId
+        : params.roomState.selfMemberId;
+    const nextState: ActiveCommsRoomSnapshot = {
+      ...params.roomState,
+      ...(selfMemberId ? { selfMemberId } : {}),
+      roster,
+      messages
+    };
     syncRemoteVoicePeers(roster, clientId);
     const last = messages[messages.length - 1];
     if (last) {

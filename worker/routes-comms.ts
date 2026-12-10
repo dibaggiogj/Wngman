@@ -78,8 +78,8 @@ export async function handleCrewUnlockRoute(
   }
 
   const { inviteCode, qrPayload, deviceId, currentGroupId, confirmSwitch } = parsed.data;
-  const cleanDeviceId = (deviceId ?? "").trim().slice(0, 48);
-  const failBucketKey = `crew-unlock-fail:${ip}:${cleanDeviceId || "anon"}`;
+  const cleanDeviceId = deviceId.trim().slice(0, 48);
+  const failBucketKey = `crew-unlock-fail:${ip}:${cleanDeviceId}`;
   if (isRateBucketExhausted(failBucketKey, UNLOCK_FAIL_MAX)) {
     return errorJson(
       "TOO MANY UNLOCK ATTEMPTS — WAIT 15 MINUTES",
@@ -112,6 +112,15 @@ export async function handleCrewUnlockRoute(
       recordRateBucketFailure(failBucketKey, UNLOCK_LOCKOUT_MS);
       recordRateBucketFailure(coarseIpBucketKey, UNLOCK_LOCKOUT_MS);
       return errorJson("INVALID CREW INVITE QR", "CREW_TOKEN_INVALID", 403, request, env.APP_ENV);
+    }
+    if (verified.typ === "crew_session" || (!verified.typ && Boolean(verified.deviceId))) {
+      return errorJson(
+        "SESSION TOKEN CANNOT BE USED AS AN INVITE QR",
+        "CREW_SESSION_NOT_INVITE",
+        403,
+        request,
+        env.APP_ENV
+      );
     }
     validSignedQr = true;
     doPayload = {
@@ -163,31 +172,43 @@ export async function handleCrewUnlockRoute(
     );
   }
 
-  if (cleanDeviceId) {
-    await shouldThrottleDeviceCheckin(
-      result.groupId,
-      cleanDeviceId,
-      Date.now(),
-      env.APP_ENV
-    );
-  }
+  const now = Date.now();
+  const safeEnv = normalizeAppEnv(env.APP_ENV);
+  await shouldThrottleDeviceCheckin(result.groupId, cleanDeviceId, now, env.APP_ENV);
 
+  const CREW_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   const crewToken = await signWngmanToken(
     {
       role: "crew",
-      env: normalizeAppEnv(env.APP_ENV),
+      typ: "crew_session",
+      env: safeEnv,
       g: result.groupId,
       v: result.version,
-      ...(cleanDeviceId ? { deviceId: cleanDeviceId } : {}),
-      iat: Date.now()
+      deviceId: cleanDeviceId,
+      iat: now,
+      exp: now + CREW_SESSION_TTL_MS
     },
     jwtSecret
   );
+  const inviteToken = result.isGrace
+    ? undefined
+    : await signWngmanToken(
+        {
+          role: "crew",
+          typ: "crew_invite",
+          env: safeEnv,
+          g: result.groupId,
+          v: result.version,
+          iat: now
+        },
+        jwtSecret
+      );
 
   return jsonResponse(
     {
       ok: true,
       crewToken,
+      ...(inviteToken ? { inviteToken } : {}),
       groupId: result.groupId,
       version: result.version,
       isGrace: result.isGrace,
@@ -217,7 +238,7 @@ export async function handleCrewCheckinRoute(
     return errorJson("INVALID CHECKIN PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
   }
 
-  const deviceId = (auth.payload.deviceId || parsed.data.deviceId).trim().slice(0, 48);
+  const deviceId = auth.payload.deviceId!.trim().slice(0, 48);
   const actorKey = `${auth.groupId}:${deviceId}`;
   if (!checkEdgeRateLimit(`crew-checkin:${actorKey}`, 10, 60_000)) {
     return errorJson("CHECKIN RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
@@ -257,8 +278,10 @@ export async function handleCommsAndVoiceRoutes(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
-  const prePath = url.pathname.replace(/\/+$/, "");
-  if (prePath === "/api/room/ws") {
+  const path = url.pathname.replace(/\/+$/, "");
+
+  // Group- & Station-Isolated WebSocket Upgrade via 30s Single-Use WS Ticket (/api/room/ws)
+  if (path === "/api/room/ws" && request.method === "GET") {
     const wsOrigin = request.headers.get("Origin");
     if (!wsOrigin || !isAllowedOrigin(wsOrigin, env.APP_ENV)) {
       return errorJson(
@@ -269,23 +292,67 @@ export async function handleCommsAndVoiceRoutes(
         env.APP_ENV
       );
     }
+    if (url.searchParams.has("token")) {
+      return errorJson(
+        "QUERY TOKEN FORBIDDEN — USE WS TICKET",
+        "CREW_QUERY_TOKEN_FORBIDDEN",
+        401,
+        request,
+        env.APP_ENV
+      );
+    }
+    const ticket = (url.searchParams.get("ticket") ?? "").trim();
+    if (!ticket) {
+      return errorJson(
+        "SINGLE-USE WS TICKET REQUIRED",
+        "WS_TICKET_REQUIRED",
+        401,
+        request,
+        env.APP_ENV
+      );
+    }
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return errorJson("WEBSOCKET UPGRADE REQUIRED", "BAD_UPGRADE", 426, request, env.APP_ENV);
+    }
+    const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+    if (!checkEdgeRateLimit(`ws-upgrade-ip:${ip}`, 60, 60_000)) {
+      return errorJson("ROOM RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+    }
+    const ticketMatch = /^([A-Z0-9_-]{2,24})\.([0-9a-f]{32})$/i.exec(ticket);
+    if (!ticketMatch) {
+      return errorJson("INVALID WS TICKET", "INVALID_WS_TICKET", 403, request, env.APP_ENV);
+    }
+    const ticketGroupId = ticketMatch[1]!.toUpperCase();
+    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
+    const rawRoomId = (url.searchParams.get("roomId") ?? "").trim();
+    const scoped = buildScopedDoRoomId(ticketGroupId, station, rawRoomId);
+    if (!scoped) {
+      return errorJson(
+        "STATION ROOM MISMATCH",
+        "CROSS_STATION_FORBIDDEN",
+        403,
+        request,
+        env.APP_ENV
+      );
+    }
+    const doUrl = new URL("https://internal/ws");
+    doUrl.searchParams.set("ticket", ticket);
+    doUrl.searchParams.set("station", station);
+    doUrl.searchParams.set("roomId", scoped.clientRoomId);
+    const stub = getCrewRoomStub(env, scoped.doRoomId);
+    return stub.fetch(
+      new Request(doUrl.toString(), { method: "GET", headers: request.headers })
+    );
   }
+
   const policyMap = await getCachedGroupPolicyMap(env);
   const auth = await verifyCrewRequest(request, url, env, policyMap);
   if (!auth.ok) {
     return errorJson(auth.error, auth.code, auth.status, request, env.APP_ENV);
   }
 
-  const actorDevice = (
-    auth.payload.deviceId ||
-    request.headers.get("X-Wngman-Device-Id") ||
-    url.searchParams.get("deviceId") ||
-    `iat_${auth.payload.iat}`
-  )
-    .trim()
-    .slice(0, 48);
+  const actorDevice = auth.payload.deviceId!.trim().slice(0, 48);
   const actorKey = `${auth.groupId}:${actorDevice}`;
-  const path = url.pathname.replace(/\/+$/, "");
 
   // 1. StationHub Status Polling (3s edge cache keyed by groupId + station + rooms)
   if (path === "/api/room/status" && request.method === "GET") {
@@ -414,16 +481,18 @@ export async function handleCommsAndVoiceRoutes(
     return jsonResponse(await hubRes.json(), hubRes.status, request, env.APP_ENV);
   }
 
-  // 3. Group- & Station-Isolated WebSocket Upgrade (/api/room/ws)
-  if (path === "/api/room/ws" && request.method === "GET") {
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-      return errorJson("WEBSOCKET UPGRADE REQUIRED", "BAD_UPGRADE", 426, request, env.APP_ENV);
-    }
-    if (!checkEdgeRateLimit(`ws-upgrade:${actorKey}`, 60, 60_000)) {
+  // 3. Header-Authenticated 30s Single-Use WS Ticket Minting (/api/room/ws-ticket)
+  if (path === "/api/room/ws-ticket" && request.method === "POST") {
+    if (!checkEdgeRateLimit(`ws-ticket:${actorKey}`, 60, 60_000)) {
       return errorJson("ROOM RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
     }
-    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
-    const rawRoomId = (url.searchParams.get("roomId") ?? "").trim();
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const station = normalizeWorkerStationIcao(String(body.station ?? ""));
+    const rawRoomId = String(body.roomId ?? "").trim();
+    const clientId = String(body.clientId ?? "").trim();
+    if (clientId.length < 2) {
+      return errorJson("CLIENT ID REQUIRED", "MISSING_CLIENT_ID", 400, request, env.APP_ENV);
+    }
     const scoped = buildScopedDoRoomId(auth.groupId, station, rawRoomId);
     if (!scoped) {
       return errorJson(
@@ -434,20 +503,22 @@ export async function handleCommsAndVoiceRoutes(
         env.APP_ENV
       );
     }
-
-    const doUrl = new URL("https://internal/ws");
-    url.searchParams.forEach((v, k) => {
-      if (k !== "token") doUrl.searchParams.set(k, v);
-    });
-    doUrl.searchParams.set("groupId", auth.groupId);
-    doUrl.searchParams.set("tokenVersion", String(auth.payload.v ?? 1));
-    doUrl.searchParams.set("station", station);
-    doUrl.searchParams.set("roomId", scoped.clientRoomId);
-
     const stub = getCrewRoomStub(env, scoped.doRoomId);
-    return stub.fetch(
-      new Request(doUrl.toString(), { method: "GET", headers: request.headers })
-    );
+    const doRes = await stub.fetch("https://internal/issue-ws-ticket", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        groupId: auth.groupId,
+        tokenVersion: auth.payload.v ?? 1,
+        roomId: scoped.clientRoomId,
+        station,
+        clientId,
+        deviceId: actorDevice,
+        name: String(body.name ?? "MECH").trim().toUpperCase().slice(0, 32) || "MECH",
+        inView: body.inView !== false
+      })
+    });
+    return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
   }
 
   // 4. Shared Group-Isolated Aircraft Sync & LIVE BOARD Routes (/api/aircraft/*)
@@ -575,6 +646,7 @@ export async function handleCommsAndVoiceRoutes(
       body: JSON.stringify({
         ...body,
         groupId: auth.groupId,
+        deviceId: actorDevice,
         roomId: canonicalClientRoomId,
         station,
         tail

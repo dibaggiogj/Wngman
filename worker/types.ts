@@ -34,6 +34,7 @@ export type CrewGroupStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
 export interface SignedTokenPayload {
   readonly role: "crew" | "admin";
+  readonly typ?: "crew_invite" | "crew_session" | "admin_session";
   readonly env?: string;
   readonly sv?: number;
   readonly g?: string;

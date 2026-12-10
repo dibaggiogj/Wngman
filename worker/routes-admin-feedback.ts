@@ -50,6 +50,7 @@ async function attachSignedGroupCrewToken(
   const crewToken = await signWngmanToken(
     {
       role: "crew",
+      typ: "crew_invite",
       env: normalizeAppEnv(appEnv),
       g: group.groupId,
       v: group.activeVersion,
@@ -243,6 +244,7 @@ export async function handleAdminRoutes(
     const adminToken = await signWngmanToken(
       {
         role: "admin",
+        typ: "admin_session",
         env: normalizeAppEnv(env.APP_ENV),
         sv: sessionVersion,
         email,
@@ -412,6 +414,7 @@ export async function handleAdminRoutes(
         crewToken: await signWngmanTokenWithKey(
           {
             role: "crew",
+            typ: "crew_invite",
             env: safeEnv,
             g: g.groupId,
             v: g.activeVersion,
@@ -602,6 +605,7 @@ export async function handleAdminRoutes(
     const crewToken = await signWngmanToken(
       {
         role: "crew",
+        typ: "crew_invite",
         env: normalizeAppEnv(env.APP_ENV),
         ...(meta.groupId ? { g: meta.groupId } : {}),
         v: meta.version,
@@ -630,6 +634,7 @@ export async function handleAdminRoutes(
     const crewToken = await signWngmanToken(
       {
         role: "crew",
+        typ: "crew_invite",
         env: normalizeAppEnv(env.APP_ENV),
         ...(meta.groupId ? { g: meta.groupId } : {}),
         v: meta.version,

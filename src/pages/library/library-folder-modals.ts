@@ -17,6 +17,7 @@ import {
   type LocalDocKind,
   type LocalDocumentMeta
 } from "@entities/docs/store";
+import { openDocumentEditorModal } from "@pages/library/doc-task-modals";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createUiIcon } from "@shared/ui/icons";
@@ -566,11 +567,7 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
       editBtn.textContent = "EDIT";
       editBtn.addEventListener("click", () => {
         handle.close();
-        void loadLazyChunk("DOC_EDITOR_MODAL", () =>
-          import("@pages/library/doc-task-modals")
-        )
-          .then(({ openDocumentEditorModal }) => openDocumentEditorModal(doc))
-          .catch(() => showToast("EDITOR MODULE UNAVAILABLE", "error"));
+        openDocumentEditorModal(doc);
       });
 
       const delBtn = document.createElement("button");

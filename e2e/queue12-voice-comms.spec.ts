@@ -257,9 +257,16 @@ async function mockCrewAndVoiceApis(page: Page): Promise<void> {
       return json({
         ok: true,
         crewToken: "wng_q12_token.sig",
+        inviteToken: "wng_q12_invite.sig",
         groupId: "GRP_Q12",
         isGrace: false,
         graceExpiresAt: null
+      });
+    }
+    if (url.includes("/api/room/ws-ticket")) {
+      return json({
+        ok: true,
+        ticket: "GRP_Q12.0123456789abcdef0123456789abcdef"
       });
     }
     if (url.includes("/api/voice/turn")) {

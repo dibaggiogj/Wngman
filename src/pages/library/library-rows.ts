@@ -12,6 +12,13 @@ import {
   getAllTaskTemplates,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import { openTaskEditorModal } from "@pages/library/doc-task-modals";
+import {
+  openDocRowActionsSheet,
+  openFolderActionsSheet,
+  openFolderNameModal
+} from "@pages/library/library-folder-modals";
+import { openLibraryGuideModal } from "@pages/library/library-guide-modal";
 import {
   createSortModeToggleButton,
   type LibraryDocViewMode,
@@ -178,9 +185,7 @@ export function renderLibraryFolderBar(options: {
     newFolderBtn.id = "btn-lib-new-folder";
     newFolderBtn.textContent = "+ NEW FOLDER";
     newFolderBtn.addEventListener("click", () => {
-      void loadLazyChunk("LIB_FOLDER_MODAL", () => import("@pages/library/library-folder-modals"))
-        .then(({ openFolderNameModal }) => openFolderNameModal({ mode: "create", parentId: null }))
-        .catch(() => showToast("FOLDER MODULE UNAVAILABLE", "error"));
+      openFolderNameModal({ mode: "create", parentId: null });
     });
 
     rootRow.append(rootLbl, newFolderBtn);
@@ -246,9 +251,7 @@ export function renderLibraryFolderBar(options: {
     newSubBtn.id = "btn-lib-new-folder";
     newSubBtn.textContent = "+ NEW FOLDER";
     newSubBtn.addEventListener("click", () => {
-      void loadLazyChunk("LIB_FOLDER_MODAL", () => import("@pages/library/library-folder-modals"))
-        .then(({ openFolderNameModal }) => openFolderNameModal({ mode: "create", parentId: currentFolderId }))
-        .catch(() => showToast("FOLDER MODULE UNAVAILABLE", "error"));
+      openFolderNameModal({ mode: "create", parentId: currentFolderId });
     });
     ctxActions.appendChild(newSubBtn);
   }
@@ -288,9 +291,7 @@ function getDocKindBadgeClass(_kind: LocalDocKind): string {
 }
 
 export function openQrHelpModal(): void {
-  void loadLazyChunk("LIB_GUIDE_MODAL", () => import("@pages/library/library-guide-modal"))
-    .then(({ openLibraryGuideModal }) => openLibraryGuideModal("create"))
-    .catch(() => showToast("GUIDE MODULE UNAVAILABLE", "error"));
+  openLibraryGuideModal("create");
 }
 
 export function buildLibraryFolderTile(
@@ -343,9 +344,7 @@ export function buildLibraryFolderTile(
     `FOLDER ACTIONS FOR ${folder.name}`
   );
   moreBtn.addEventListener("click", () => {
-    void loadLazyChunk("LIB_FOLDER_ACTIONS", () => import("@pages/library/library-folder-modals"))
-      .then(({ openFolderActionsSheet }) => openFolderActionsSheet(folder, callbacks))
-      .catch(() => showToast("FOLDER MODULE UNAVAILABLE", "error"));
+    openFolderActionsSheet(folder, callbacks);
   });
 
   tile.append(mainBtn, moreBtn);
@@ -448,13 +447,7 @@ export function buildLibraryDocRow(
   setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${doc.title}`);
   moreBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
-    void loadLazyChunk("LIB_FOLDER_MODALS", () =>
-      import("@pages/library/library-folder-modals")
-    )
-      .then(({ openDocRowActionsSheet }) => {
-        openDocRowActionsSheet(doc);
-      })
-      .catch(() => showToast("ACTIONS MENU UNAVAILABLE", "error"));
+    openDocRowActionsSheet(doc);
   });
 
   row.append(main, moreBtn);
@@ -481,11 +474,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   metaLine.textContent = parts.join(" • ");
 
   const openTaskEditor = (): void => {
-    void loadLazyChunk("DOC_TASK_MODALS", () =>
-      import("@pages/library/doc-task-modals")
-    )
-      .then(({ openTaskEditorModal }) => openTaskEditorModal(task))
-      .catch(() => showToast("TASK EDITOR UNAVAILABLE", "error"));
+    openTaskEditorModal(task);
   };
 
   main.append(titleSpan, metaLine);
@@ -562,11 +551,7 @@ export function renderLibraryTasksPane(
   newBtn.id = "btn-lib-new-task";
   setButtonIcon(newBtn, "plus", "NEW TASK");
   newBtn.addEventListener("click", () => {
-    void loadLazyChunk("DOC_TASK_MODALS", () =>
-      import("@pages/library/doc-task-modals")
-    )
-      .then(({ openTaskEditorModal }) => openTaskEditorModal())
-      .catch(() => showToast("TASK EDITOR UNAVAILABLE", "error"));
+    openTaskEditorModal();
   });
 
   const cfgBtn = document.createElement("button");

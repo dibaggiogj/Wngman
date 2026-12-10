@@ -288,10 +288,10 @@ describe("Worker Q17.1 — CrewRoomDO Tactical Quick-Pings Validation, Rate Limi
     );
     const { crewToken } = (await unlockRes.json()) as { crewToken: string };
 
-    // 3. Cross-station room mismatch -> 403
-    const crossStaRes = await workerEntry.fetch(
+    // 3. ?token= query parameter on /api/room/ws is strictly rejected (401 CREW_QUERY_TOKEN_FORBIDDEN)
+    const queryTokRes = await workerEntry.fetch(
       new Request(
-        `https://downlockhud.app/api/room/ws?station=KDAL&roomId=lobby:KDEN:LINE&token=${encodeURIComponent(crewToken)}`,
+        `https://downlockhud.app/api/room/ws?station=KDAL&roomId=lobby:KDAL:LINE&token=${encodeURIComponent(crewToken)}`,
         {
           headers: { Origin: "https://downlockhud.app", Upgrade: "websocket" }
         }
@@ -299,14 +299,34 @@ describe("Worker Q17.1 — CrewRoomDO Tactical Quick-Pings Validation, Rate Limi
       env,
       createMockExecutionContext()
     );
+    expect(queryTokRes.status).toBe(401);
+
+    // 4. Cross-station room mismatch on POST /api/room/ws-ticket -> 403
+    const crossStaRes = await workerEntry.fetch(
+      new Request("https://downlockhud.app/api/room/ws-ticket", {
+        method: "POST",
+        headers: {
+          Origin: "https://downlockhud.app",
+          "Content-Type": "application/json",
+          "X-Wngman-Crew-Token": crewToken
+        },
+        body: JSON.stringify({
+          station: "KDAL",
+          roomId: "lobby:KDEN:LINE",
+          clientId: "cli_ws_guard"
+        })
+      }),
+      env,
+      createMockExecutionContext()
+    );
     expect(crossStaRes.status).toBe(403);
 
-    // 4. Per-device WebSocket upgrade rate limit -> 429
+    // 5. WebSocket upgrade rate limit -> 429
     let saw429 = false;
     for (let i = 0; i < 65; i++) {
       const r = await workerEntry.fetch(
         new Request(
-          `https://downlockhud.app/api/room/ws?station=KDAL&roomId=lobby:KDEN:LINE&token=${encodeURIComponent(crewToken)}`,
+          "https://downlockhud.app/api/room/ws?station=KDAL&roomId=lobby:KDEN:LINE&ticket=DEFAULT.00000000000000000000000000000000",
           {
             headers: { Origin: "https://downlockhud.app", Upgrade: "websocket" }
           }

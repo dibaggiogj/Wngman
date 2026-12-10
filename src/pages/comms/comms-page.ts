@@ -526,6 +526,7 @@ export function mountCommsPage(container: HTMLElement): void {
       for (const member of room.roster) {
         const isSelf =
           member.clientId === room.clientId ||
+          (Boolean(room.selfMemberId) && member.memberId === room.selfMemberId) ||
           (Boolean(myDeviceId) && member.deviceId === myDeviceId);
         const muteKey = resolvePeerMuteKey(member);
         const muted = !isSelf && isPeerLocallyMuted(muteKey);

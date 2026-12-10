@@ -1,3 +1,6 @@
+import { evaluateGroupTokenAccess } from "./auth";
+import { sha256HexSync } from "./crew-group-policy";
+import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
   CREW_ROOM_POLICY_CHECK_MS,
   MAX_ROOM_VOICE_PEERS,
@@ -29,14 +32,234 @@ export interface SocketAttachment {
 
 export interface RosterMemberPayload {
   readonly clientId: string;
-  readonly deviceId?: string;
-  readonly memberId?: string;
+  readonly memberId: string;
   readonly name: string;
   readonly voiceJoined: boolean;
   readonly talking: boolean;
   readonly hotMic: boolean;
   readonly sfuSessionId: string;
   readonly audioTrackName: string;
+}
+
+export interface WsTicketRecord {
+  readonly groupId: string;
+  readonly tokenVersion: number;
+  readonly roomId: string;
+  readonly station: string;
+  readonly clientId: string;
+  readonly deviceId: string;
+  readonly name: string;
+  readonly inView: boolean;
+  readonly expiresAt: number;
+}
+
+const WS_TICKET_TTL_MS = 30_000;
+const MAX_PENDING_WS_TICKETS = 256;
+
+export function computeOpaqueRoomMemberId(
+  jwtSecret: string,
+  groupId: string,
+  roomId: string,
+  deviceId: string
+): string {
+  return `mbr_${sha256HexSync(
+    `room-member:v1:${jwtSecret}:${groupId}:${roomId}:${deviceId}`
+  ).slice(0, 16)}`;
+}
+
+export class WsTicketStore {
+  private readonly pending = new Map<string, WsTicketRecord>();
+
+  public issueTicket(
+    params: Omit<WsTicketRecord, "expiresAt">,
+    nowMs = Date.now()
+  ): string | null {
+    const cleanClientId = params.clientId.trim().slice(0, 48);
+    const cleanDeviceId = params.deviceId.trim().slice(0, 48);
+    if (cleanClientId.length < 2 || cleanDeviceId.length < 3) return null;
+
+    if (this.pending.size >= MAX_PENDING_WS_TICKETS) {
+      for (const [k, v] of this.pending.entries()) {
+        if (nowMs > v.expiresAt) this.pending.delete(k);
+      }
+      while (this.pending.size >= MAX_PENDING_WS_TICKETS) {
+        const oldest = this.pending.keys().next().value;
+        if (!oldest) break;
+        this.pending.delete(oldest);
+      }
+    }
+
+    const rand = crypto.getRandomValues(new Uint8Array(16));
+    let hex = "";
+    for (let i = 0; i < rand.length; i += 1) {
+      hex += rand[i]!.toString(16).padStart(2, "0");
+    }
+    const ticket = `${params.groupId}.${hex}`;
+    this.pending.set(ticket, {
+      ...params,
+      clientId: cleanClientId,
+      deviceId: cleanDeviceId,
+      name: (params.name || "MECH").trim().toUpperCase().slice(0, 32) || "MECH",
+      expiresAt: nowMs + WS_TICKET_TTL_MS
+    });
+    return ticket;
+  }
+
+  public redeemTicket(
+    ticket: string,
+    expectedRoomId: string,
+    expectedStation: string,
+    nowMs = Date.now()
+  ): WsTicketRecord | null {
+    const clean = ticket.trim();
+    const entry = this.pending.get(clean);
+    if (!entry) return null;
+    this.pending.delete(clean);
+    if (
+      nowMs > entry.expiresAt ||
+      entry.roomId !== expectedRoomId ||
+      entry.station !== expectedStation
+    ) {
+      return null;
+    }
+    return entry;
+  }
+}
+
+export async function handleIssueWsTicketRequest(
+  request: Request,
+  ticketStore: WsTicketStore,
+  nowMs = Date.now()
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405);
+  }
+  const body = (await request.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  const groupId = String(body?.groupId ?? "").trim().toUpperCase();
+  const tokenVersion = Math.max(1, Number(body?.tokenVersion) || 1);
+  const roomId = String(body?.roomId ?? "").trim();
+  const station = String(body?.station ?? "").trim().toUpperCase();
+  const clientId = String(body?.clientId ?? "").trim();
+  const deviceId = String(body?.deviceId ?? "").trim();
+  const name = String(body?.name ?? "MECH").trim().toUpperCase();
+  const inView = body?.inView !== false;
+
+  if (clientId.length < 2) {
+    return errorJson("CLIENT ID REQUIRED", "MISSING_CLIENT_ID", 400);
+  }
+  if (!groupId || !roomId || station.length !== 4 || deviceId.length < 3) {
+    return errorJson("INVALID WS TICKET PARAMS", "BAD_REQUEST", 400);
+  }
+  const ticket = ticketStore.issueTicket(
+    { groupId, tokenVersion, roomId, station, clientId, deviceId, name, inView },
+    nowMs
+  );
+  if (!ticket) {
+    return errorJson("TICKET ISSUE FAILED", "BAD_REQUEST", 400);
+  }
+  return jsonResponse({ ok: true, ticket, expiresInMs: WS_TICKET_TTL_MS });
+}
+
+export async function resolveCrewRoomWsUpgradeIdentity(
+  url: URL,
+  ticketStore: WsTicketStore,
+  env: WorkerEnv,
+  nowMs = Date.now()
+): Promise<
+  | {
+      readonly ok: true;
+      readonly identity: Omit<WsTicketRecord, "expiresAt"> & {
+        readonly memberId: string;
+      };
+    }
+  | { readonly ok: false; readonly response: Response }
+> {
+  const roomId = (url.searchParams.get("roomId") ?? "").trim();
+  const station = (url.searchParams.get("station") ?? "").trim().toUpperCase();
+  if (url.searchParams.has("ticket")) {
+    const ticket = (url.searchParams.get("ticket") ?? "").trim();
+    const redeemed = ticketStore.redeemTicket(ticket, roomId, station, nowMs);
+    if (!redeemed) {
+      return {
+        ok: false,
+        response: errorJson(
+          "INVALID OR EXPIRED WS TICKET",
+          "INVALID_WS_TICKET",
+          403
+        )
+      };
+    }
+    const policyMap = await getCachedGroupPolicyMap(env, nowMs);
+    const access = evaluateGroupTokenAccess(
+      policyMap,
+      redeemed.groupId,
+      redeemed.tokenVersion,
+      nowMs
+    );
+    if (!access.ok) {
+      return {
+        ok: false,
+        response: errorJson(access.error, access.code, access.status)
+      };
+    }
+    return {
+      ok: true,
+      identity: {
+        ...redeemed,
+        memberId: computeOpaqueRoomMemberId(
+          env.JWT_SECRET ?? "",
+          redeemed.groupId,
+          redeemed.roomId,
+          redeemed.deviceId
+        )
+      }
+    };
+  }
+
+  const clientId = (url.searchParams.get("clientId") ?? "").trim().slice(0, 48);
+  if (clientId.length < 2) {
+    return {
+      ok: false,
+      response: errorJson("CLIENT ID REQUIRED", "MISSING_CLIENT_ID", 400)
+    };
+  }
+  const groupId = (url.searchParams.get("groupId") ?? "DEFAULT")
+    .trim()
+    .toUpperCase();
+  const tokenVersion = Math.max(
+    1,
+    Number(url.searchParams.get("tokenVersion")) || 1
+  );
+  const deviceId =
+    (url.searchParams.get("deviceId") ?? "").trim().slice(0, 48) || clientId;
+  const name =
+    (url.searchParams.get("name") ?? "MECH")
+      .trim()
+      .toUpperCase()
+      .slice(0, 32) || "MECH";
+  const inView = url.searchParams.get("inView") !== "0";
+  return {
+    ok: true,
+    identity: {
+      groupId,
+      tokenVersion,
+      roomId,
+      station,
+      clientId,
+      deviceId,
+      name,
+      inView,
+      memberId: computeOpaqueRoomMemberId(
+        env.JWT_SECRET ?? "",
+        groupId,
+        roomId,
+        deviceId
+      )
+    }
+  };
 }
 
 interface VerifyVoiceTrackPair {
@@ -84,7 +307,7 @@ export function buildRosterFromSockets(sockets: readonly WebSocket[]): RosterMem
     if (!att.inView && !att.voiceJoined) continue;
     list.push({
       clientId: att.clientId,
-      ...(att.memberId ? { memberId: att.memberId } : { deviceId: att.deviceId || att.clientId }),
+      memberId: att.memberId || "mbr_anon",
       name: att.name || "MECH",
       voiceJoined: Boolean(att.voiceJoined),
       talking: Boolean(att.talking && att.voiceJoined),

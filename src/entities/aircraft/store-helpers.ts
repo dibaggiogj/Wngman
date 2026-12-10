@@ -47,6 +47,7 @@ export function isCrewFlightAuthRejectedError(err: unknown): boolean {
     err instanceof ApiError &&
     (err.status === 401 || err.status === 403) &&
     (err.code === "CREW_TOKEN_REVOKED" ||
+      err.code === "CREW_INVITE_NOT_SESSION" ||
       err.code === "CREW_ACCESS_REQUIRED" ||
       err.code === "CREW_TOKEN_INVALID" ||
       err.code === "CREW_GROUP_SUSPENDED" ||

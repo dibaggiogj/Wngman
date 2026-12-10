@@ -157,9 +157,20 @@ async function installQ12bMocks(page: Page): Promise<void> {
         body: JSON.stringify({
           ok: true,
           crewToken: "wng_q12b_token.sig",
+          inviteToken: "wng_q12b_invite.sig",
           groupId: "GRP_Q12B",
           isGrace: false,
           graceExpiresAt: null
+        })
+      });
+    }
+    if (url.includes("/api/room/ws-ticket")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          ticket: "GRP_Q12B.0123456789abcdef0123456789abcdef"
         })
       });
     }

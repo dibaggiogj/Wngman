@@ -341,11 +341,11 @@ describe("Build Queue #15 — CrewRoomDO Timers, Passive Attribution Sanitizatio
     expect(crossStation.status).toBe(403);
 
     // 429 NAT-safe deviceId rate limit (120 req/min on ac-sync bucket)
+    const floodToken = await unlockCrewDevice(env, "dev_flood_15");
     let hit429 = false;
     for (let i = 0; i < 125; i += 1) {
       const res = await callWorker(env, "/api/aircraft/sync?station=KDAL&tail=N737SW", {
-        crewToken: token,
-        deviceId: "dev_flood_15"
+        crewToken: floodToken
       });
       if (res.status === 429) {
         hit429 = true;

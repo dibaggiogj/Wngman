@@ -1,4 +1,8 @@
 import {
+  registerPocketLockHooks,
+  type PocketLockRoomContext
+} from "@features/crew-comms/pocket-lock-bridge";
+import {
   getVoiceSnapshot,
   onVoiceStateChange,
   recoverMicIfNeeded,
@@ -11,13 +15,7 @@ import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
-export interface PocketLockRoomContext {
-  readonly roomId?: string;
-  readonly roomTitle: string;
-  readonly roomConnected: boolean;
-  readonly roomConnecting?: boolean;
-  readonly activeTalkers: readonly string[];
-}
+export type { PocketLockRoomContext };
 
 interface PocketLockElements {
   readonly overlay: HTMLElement;
@@ -449,3 +447,9 @@ export function exitPocketLock(silent = false): void {
     showToast("POCKET LOCK OFF", "info");
   }
 }
+
+registerPocketLockHooks({
+  isActive: () => active,
+  refresh: () => refreshPocketLockUi(),
+  exit: (silent) => exitPocketLock(silent)
+});

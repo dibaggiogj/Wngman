@@ -238,9 +238,21 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
           body: JSON.stringify({
             ok: true,
             crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+            inviteToken: "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
             groupId: "KR9X2P4M",
             isGrace: false,
             graceExpiresAt: null
+          })
+        });
+        return;
+      }
+      if (url.includes("/api/room/ws-ticket")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            ticket: "KR9X2P4M.0123456789abcdef0123456789abcdef"
           })
         });
         return;

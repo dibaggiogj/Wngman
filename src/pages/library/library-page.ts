@@ -1,3 +1,4 @@
+import { openDocumentEditorModal } from "@pages/library/doc-task-modals";
 import {
   canCreateSubfolder,
   getChildDocFolders,
@@ -247,13 +248,7 @@ export function mountLibraryPage(container: HTMLElement): void {
   linksLauncherBtn.addEventListener("click", () => openQuickSubView("links"));
 
   const openDocEditor = (initialFolderId: string | null): void => {
-    void loadLazyChunk("DOC_TASK_MODALS", () =>
-      import("@pages/library/doc-task-modals")
-    )
-      .then(({ openDocumentEditorModal }) =>
-        openDocumentEditorModal(undefined, { initialFolderId })
-      )
-      .catch(() => showToast("DOCUMENT EDITOR UNAVAILABLE", "error"));
+    openDocumentEditorModal(undefined, { initialFolderId });
   };
 
   const renderLibrary = (): void => {

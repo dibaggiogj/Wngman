@@ -1,4 +1,10 @@
 import {
+  registerSfuAudioHelpersHooks,
+  resolvePeerMuteKey,
+  type RemoteMuteContext,
+  type RemoteVoicePeer
+} from "@features/crew-comms/pocket-lock-bridge";
+import {
   mountRemoteStreamAudioElement,
   pauseKeepAliveForDictation,
   pullRemoteTracksAndRenegotiate,
@@ -10,16 +16,14 @@ import {
 } from "@features/crew-comms/sfu-media";
 import { apiFetchJson } from "@shared/lib/http";
 
-export interface RemoteVoicePeer {
-  readonly clientId: string;
-  readonly deviceId?: string;
-  readonly memberId?: string;
-  readonly name: string;
-  readonly voiceJoined: boolean;
-  readonly talking: boolean;
-  readonly sfuSessionId: string;
-  readonly audioTrackName: string;
-}
+export { resolvePeerMuteKey, type RemoteMuteContext, type RemoteVoicePeer };
+export {
+  acquireWakeAndKeepAlive, captureRampMicrophone, fetchTurnIceServers,
+  formatVoiceJoinFailure, isWakeLockActive, publishLocalMicTrackToSfu,
+  releaseWakeAndKeepAlive, resumeVoiceAudioContextOnGesture,
+  setAudioSessionMode, teardownVoiceAudioContext,
+  type SfuTracksResponse, type VoiceRoomBindingContext
+} from "@features/crew-comms/sfu-media";
 
 interface SubscribedPeerAudio {
   readonly clientId: string;
@@ -41,19 +45,6 @@ const pendingTracksByMid = new Map<string, PendingRemoteTrack>();
 const mutedPeers = new Set<string>();
 const dictationPausedPeerEls = new Set<HTMLAudioElement>();
 let dictationPauseActive = false;
-
-export interface RemoteMuteContext {
-  readonly speakerMuted: boolean;
-  readonly activePttDuck: boolean;
-}
-
-export function resolvePeerMuteKey(peer: {
-  readonly memberId?: string;
-  readonly deviceId?: string;
-  readonly clientId: string;
-}): string {
-  return (peer.memberId || peer.deviceId || peer.clientId).trim();
-}
 
 function shouldMuteEntry(
   entry: { readonly muteKey: string; readonly clientId: string },
@@ -358,3 +349,17 @@ export function resetRemotePeerAudioStateForTests(): void {
   mutedPeers.clear();
   teardownAllRemotePeerAudio();
 }
+
+registerSfuAudioHelpersHooks({
+  applyRemotePeerMuteStates,
+  attachIncomingRemoteTrack,
+  clearRetainedPeerMutes,
+  closeUpstreamSfuSessionBestEffort,
+  detachAndClosePeerConnection,
+  handleDictationAudioCoordination,
+  isRemotePeerMuted,
+  reconcileRemotePeerSubscriptions,
+  resetRemotePeerAudioStateForTests,
+  teardownAllRemotePeerAudio,
+  toggleRemotePeerMuteChip
+});

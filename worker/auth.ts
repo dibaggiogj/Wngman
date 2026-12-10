@@ -143,8 +143,15 @@ export async function verifyWngmanToken(
     if (typeof parsed.exp === "number" && nowMs > parsed.exp) {
       return null;
     }
+    const validTyp =
+      parsed.typ === "crew_invite" ||
+      parsed.typ === "crew_session" ||
+      parsed.typ === "admin_session"
+        ? parsed.typ
+        : undefined;
     return {
       role: parsed.role,
+      ...(validTyp ? { typ: validTyp } : {}),
       ...(typeof parsed.env === "string" && parsed.env.trim()
         ? { env: normalizeAppEnv(parsed.env) }
         : {}),
@@ -450,9 +457,16 @@ export async function verifyCrewRequest(
     };
   }
 
-  const headerTok = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
-  const queryTok = url.searchParams.get("token")?.trim() ?? "";
-  const rawToken = headerTok || queryTok;
+  if (url.searchParams.has("token")) {
+    return {
+      ok: false,
+      status: 401,
+      code: "CREW_QUERY_TOKEN_FORBIDDEN",
+      error: "QUERY TOKEN FORBIDDEN — USE HEADER AUTH"
+    };
+  }
+
+  const rawToken = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
 
   if (!rawToken) {
     return {
@@ -480,6 +494,30 @@ export async function verifyCrewRequest(
       status: 403,
       code: "CREW_TOKEN_INVALID",
       error: "CROSS-ENVIRONMENT CREW TOKEN REJECTED"
+    };
+  }
+
+  if (verified.typ !== "crew_session") {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_INVITE_NOT_SESSION",
+      error: "CREW SESSION UPGRADE REQUIRED — RE-SCAN CREW QR"
+    };
+  }
+
+  const pinnedDeviceId =
+    typeof verified.deviceId === "string" ? verified.deviceId.trim() : "";
+  if (
+    pinnedDeviceId.length < 3 ||
+    typeof verified.exp !== "number" ||
+    nowMs > verified.exp
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_TOKEN_INVALID",
+      error: "INVALID OR EXPIRED CREW SESSION"
     };
   }
 

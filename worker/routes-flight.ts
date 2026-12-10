@@ -369,10 +369,17 @@ export async function handleFlightLookupRoute(
     );
   }
 
-  const rawToken =
-    request.headers.get("X-Wngman-Crew-Token")?.trim() ||
-    url.searchParams.get("token")?.trim() ||
-    "";
+  if (url.searchParams.has("token")) {
+    return errorJson(
+      "QUERY TOKEN FORBIDDEN — USE HEADER AUTH",
+      "CREW_QUERY_TOKEN_FORBIDDEN",
+      401,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  const rawToken = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
   if (!rawToken) {
     return errorJson(
       "CREW QR REQUIRED FOR LIVE FLIGHT DATA",
@@ -397,23 +404,20 @@ export async function handleFlightLookupRoute(
   const policyMap = await getCachedGroupPolicyMap(env);
   const crewAuth = await verifyCrewRequest(request, url, env, policyMap);
   if (!crewAuth.ok) {
+    const code =
+      crewAuth.status === 503 || crewAuth.code === "CREW_INVITE_NOT_SESSION"
+        ? crewAuth.code
+        : "CREW_TOKEN_REVOKED";
     return errorJson(
       crewAuth.error,
-      crewAuth.status === 503 ? crewAuth.code : "CREW_TOKEN_REVOKED",
+      code,
       crewAuth.status,
       request,
       env.APP_ENV
     );
   }
 
-  const actorDevice = (
-    crewAuth.payload.deviceId ||
-    request.headers.get("X-Wngman-Device-Id") ||
-    url.searchParams.get("deviceId") ||
-    `iat_${crewAuth.payload.iat}`
-  )
-    .trim()
-    .slice(0, 48);
+  const actorDevice = crewAuth.payload.deviceId!.trim().slice(0, 48);
   const rateKey = `flight:crew:${crewAuth.groupId}:${actorDevice}`;
   if (!checkEdgeRateLimit(rateKey, 45, 60_000)) {
     return errorJson(

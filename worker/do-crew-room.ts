@@ -1,42 +1,22 @@
 import { evaluateGroupTokenAccess } from "./auth";
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
-  buildLiveBoardRollupFromState,
-  handleCrewRoomAircraftHttp,
-  upgradeOpenTurnState,
-  upsertCrewContributors,
-  type ActiveSocketActor,
-  type RoomMetaRecord,
-  type StoredAircraftState
+  buildLiveBoardRollupFromState, handleCrewRoomAircraftHttp, upgradeOpenTurnState,
+  upsertCrewContributors, type ActiveSocketActor, type RoomMetaRecord, type StoredAircraftState
 } from "./do-crew-room-helpers";
 import {
-  checkRoomMessageRateLimit,
-  sanitizeWorkerQuickPingPayload,
-  type WorkerQuickPingColor
+  checkRoomMessageRateLimit, sanitizeWorkerQuickPingPayload, type WorkerQuickPingColor
 } from "./do-crew-room-sanitizers";
 import {
-  StationHubNotifyCoalescer,
-  applySocketVoiceStateTransition,
-  buildRosterFromSockets,
-  buildWebSocketUpgradeResponse,
-  checkWsFrameGuard,
-  countUniqueSocketDevices,
-  ensureCrewRoomAlarmScheduled,
-  handleVerifyVoiceTracksRequest,
-  teardownRevokedSfuSession,
-  type HubChatMessageMeta,
-  type RosterMemberPayload,
-  type SocketAttachment
+  StationHubNotifyCoalescer, WsTicketStore, applySocketVoiceStateTransition,
+  buildRosterFromSockets, buildWebSocketUpgradeResponse, checkWsFrameGuard,
+  countUniqueSocketDevices, ensureCrewRoomAlarmScheduled, handleIssueWsTicketRequest,
+  handleVerifyVoiceTracksRequest, resolveCrewRoomWsUpgradeIdentity, teardownRevokedSfuSession,
+  type HubChatMessageMeta, type RosterMemberPayload, type SocketAttachment
 } from "./do-crew-room-ws";
 import {
-  CHAT_RETENTION_MS,
-  CREW_ROOM_POLICY_CHECK_MS,
-  MAX_ROOM_SOCKETS,
-  MAX_ROOM_STORED_MESSAGES,
-  STALE_AC_RETENTION_MS,
-  errorJson,
-  getStationHubStub,
-  type WorkerEnv
+  CHAT_RETENTION_MS, CREW_ROOM_POLICY_CHECK_MS, MAX_ROOM_SOCKETS, MAX_ROOM_STORED_MESSAGES,
+  STALE_AC_RETENTION_MS, errorJson, getStationHubStub, type WorkerEnv
 } from "./types";
 
 interface MetaRow extends Record<string, SqlStorageValue> {
@@ -61,6 +41,7 @@ export class CrewRoomDO implements DurableObject {
   private readonly env: WorkerEnv;
   private readonly msgRateBuckets = new Map<string, number[]>();
   private readonly wsFrameBuckets = new Map<string, number[]>();
+  private readonly wsTickets = new WsTicketStore();
   private readonly hubNotifier = new StationHubNotifyCoalescer();
 
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
@@ -346,22 +327,23 @@ export class CrewRoomDO implements DurableObject {
 
     // 1. WebSocket Upgrade for Group-Isolated Lobby & Aircraft Rooms
     if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
-      const groupId = (url.searchParams.get("groupId") ?? "DEFAULT")
-        .trim()
-        .toUpperCase();
-      const tokenVersion = Math.max(
-        1,
-        Number(url.searchParams.get("tokenVersion")) || 1
+      const resolved = await resolveCrewRoomWsUpgradeIdentity(
+        url,
+        this.wsTickets,
+        this.env
       );
-      const roomId = (url.searchParams.get("roomId") ?? "").trim();
-      const station = (url.searchParams.get("station") ?? "").trim().toUpperCase();
-      const clientId = (url.searchParams.get("clientId") ?? crypto.randomUUID()).slice(0, 48);
-      const deviceId = (url.searchParams.get("deviceId") ?? clientId).slice(0, 48);
-      const name = (url.searchParams.get("name") ?? "MECH")
-        .trim()
-        .toUpperCase()
-        .slice(0, 32);
-      const inView = url.searchParams.get("inView") !== "0";
+      if (!resolved.ok) return resolved.response;
+      const {
+        groupId,
+        tokenVersion,
+        roomId,
+        station,
+        clientId,
+        deviceId,
+        memberId,
+        name,
+        inView
+      } = resolved.identity;
 
       for (const existing of this.ctx.getWebSockets()) {
         const prev = existing.deserializeAttachment() as SocketAttachment | null;
@@ -406,6 +388,7 @@ export class CrewRoomDO implements DurableObject {
         station,
         clientId,
         deviceId,
+        memberId,
         name,
         inView,
         superseded: false,
@@ -427,6 +410,7 @@ export class CrewRoomDO implements DurableObject {
       const initMsg = {
         type: "init",
         roomId,
+        selfMemberId: memberId,
         roster: this.getActiveRoster(),
         messages: this.getRecentMessages(),
         aircraft: currentAc
@@ -442,6 +426,10 @@ export class CrewRoomDO implements DurableObject {
       await this.scheduleRoomAlarm();
 
       return buildWebSocketUpgradeResponse(clientWs);
+    }
+
+    if (path === "/issue-ws-ticket") {
+      return handleIssueWsTicketRequest(request, this.wsTickets);
     }
 
     if (path === "/verify-voice-tracks") {

@@ -95,6 +95,18 @@ async function loginOwnerAdmin(env: WorkerEnv): Promise<string> {
   return ((await res.json()) as { adminToken: string }).adminToken;
 }
 
+async function unlockSessionToken(
+  env: WorkerEnv,
+  qrPayload: string,
+  deviceId: string
+): Promise<string> {
+  const res = await callWorker(env, "/api/crew/unlock", {
+    method: "POST",
+    body: { qrPayload, deviceId }
+  });
+  return ((await res.json()) as { crewToken: string }).crewToken;
+}
+
 describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h Edit-Only Prune", () => {
   let edgeCacheMock: MockEdgeCacheHandle | null = null;
 
@@ -154,8 +166,11 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
       }
     ).group;
 
-    const tokAV1 = groupA.crewToken;
-    const tokBV1 = groupB.crewToken;
+    const tokAV1 = await unlockSessionToken(env, groupA.crewToken, "dev_grace_a");
+    const tokAV1Second = await unlockSessionToken(env, groupA.crewToken, "dev_a2");
+    const tokBV1 = await unlockSessionToken(env, groupB.crewToken, "dev_b1");
+    const tokBSpam1 = await unlockSessionToken(env, groupB.crewToken, "dev_spam_1");
+    const tokBClean2 = await unlockSessionToken(env, groupB.crewToken, "dev_clean_2");
 
     const badStation = await callWorker(env, "/api/aircraft/board?station=X", {
       crewToken: tokAV1
@@ -189,7 +204,7 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
 
     await callWorker(env, "/api/aircraft/join", {
       method: "POST",
-      crewToken: tokAV1,
+      crewToken: tokAV1Second,
       body: {
         station: "KDAL",
         tail: "N1004WN",
@@ -221,11 +236,12 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
+    const tokAV2 = await unlockSessionToken(env, groupAV2.crewToken, "dev_a1");
 
     // 2. Read LIVE BOARD with active v2 token -> hits StationHubDO once & populates 3s synthetic cache
     stats.hubLiveBoardReads = 0;
     const boardA1 = await callWorker(env, "/api/aircraft/board?station=KDAL", {
-      crewToken: groupAV2.crewToken,
+      crewToken: tokAV2,
       deviceId: "dev_a1"
     });
     expect(boardA1.status).toBe(200);
@@ -281,7 +297,7 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
     // 5. After >3s, Group A cache expires and re-reads StationHubDO (2 Group A reads + 1 Group B read = 3 total)
     fakeNow += 2_000;
     await callWorker(env, "/api/aircraft/board?station=KDAL", {
-      crewToken: groupAV2.crewToken,
+      crewToken: tokAV2,
       deviceId: "dev_a1"
     });
     expect(stats.hubLiveBoardReads).toBe(3);
@@ -302,7 +318,7 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
     let hit429 = false;
     for (let i = 0; i < 185; i++) {
       const r = await callWorker(env, "/api/aircraft/board?station=KDAL", {
-        crewToken: tokBV1,
+        crewToken: tokBSpam1,
         deviceId: "dev_spam_1",
         ip: "198.51.100.50"
       });
@@ -317,7 +333,7 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
       env,
       "/api/aircraft/board?station=KDAL",
       {
-        crewToken: tokBV1,
+        crewToken: tokBClean2,
         deviceId: "dev_clean_2",
         ip: "198.51.100.50"
       }
@@ -367,9 +383,17 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
       crewToken,
       deviceId: "dev_mech_1"
     });
+    const unlockPeer2Res = await callWorker(env, "/api/crew/unlock", {
+      method: "POST",
+      body: { inviteCode: TEST_CREW_CODE, deviceId: "dev_mech_2" }
+    });
+    const { crewToken: crewToken2 } = (await unlockPeer2Res.json()) as {
+      crewToken: string;
+    };
+
     const joinPeerRes = await callWorker(env, "/api/aircraft/join", {
       method: "POST",
-      crewToken,
+      crewToken: crewToken2,
       body: {
         station: "KDAL",
         tail: "N8712L",

@@ -73,6 +73,18 @@ async function loginOwnerAdmin(env: WorkerEnv): Promise<string> {
   return ((await res.json()) as { adminToken: string }).adminToken;
 }
 
+async function unlockSessionToken(
+  env: WorkerEnv,
+  qrPayload: string,
+  deviceId: string
+): Promise<string> {
+  const res = await callWorker(env, "/api/crew/unlock", {
+    method: "POST",
+    body: { qrPayload, deviceId }
+  });
+  return ((await res.json()) as { crewToken: string }).crewToken;
+}
+
 describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-settings Cache & NAT-Safe Limits", () => {
   let edgeCacheMock: MockEdgeCacheHandle | null = null;
 
@@ -108,7 +120,11 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
-    const tokV1 = grpV1.crewToken;
+    const tokV1 = await unlockSessionToken(
+      env,
+      grpV1.crewToken,
+      "dev_grace_flight"
+    );
 
     const rot1Res = await callWorker(
       env,
@@ -120,7 +136,21 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
-    const tokV2 = grpV2.crewToken;
+    const tokV2 = await unlockSessionToken(
+      env,
+      grpV2.crewToken,
+      "dev_flight_1"
+    );
+    const tokNoisy = await unlockSessionToken(
+      env,
+      grpV2.crewToken,
+      "dev_noisy_ipad"
+    );
+    const tokQuiet = await unlockSessionToken(
+      env,
+      grpV2.crewToken,
+      "dev_quiet_ipad"
+    );
 
     const gSuspRes = await callWorker(env, "/api/admin/crew-groups", {
       method: "POST",
@@ -132,6 +162,11 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
+    const tokSusp = await unlockSessionToken(
+      env,
+      grpSusp.crewToken,
+      "dev_susp_1"
+    );
     await callWorker(env, `/api/admin/crew-groups/${grpSusp.groupId}`, {
       method: "PUT",
       adminToken,
@@ -232,7 +267,7 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       const suspendedRes = await callWorker(
         env,
         "/api/flight?tail=N8712L&station=KDAL",
-        { crewToken: grpSusp.crewToken }
+        { crewToken: tokSusp }
       );
       expect(suspendedRes.status).toBe(403);
       expect(await suspendedRes.json()).toMatchObject({
@@ -320,7 +355,7 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
           env,
           "/api/flight?tail=N8712L&station=KDAL",
           {
-            crewToken: tokV2,
+            crewToken: tokNoisy,
             deviceId: "dev_noisy_ipad",
             ip: "198.51.100.75"
           }
@@ -336,7 +371,7 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         env,
         "/api/flight?tail=N8712L&station=KDAL",
         {
-          crewToken: tokV2,
+          crewToken: tokQuiet,
           deviceId: "dev_quiet_ipad",
           ip: "198.51.100.75"
         }

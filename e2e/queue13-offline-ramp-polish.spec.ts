@@ -96,6 +96,7 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
         body: JSON.stringify({
           ok: true,
           crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+          inviteToken: "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
           groupId: "KR9X2P4M",
           isGrace: false,
           graceExpiresAt: null
@@ -105,6 +106,17 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
     await page.route("**/api/**", async (route) => {
       if (route.request().url().includes("/api/crew/unlock")) {
         await route.fallback();
+        return;
+      }
+      if (route.request().url().includes("/api/room/ws-ticket")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            ticket: "KR9X2P4M.0123456789abcdef0123456789abcdef"
+          })
+        });
         return;
       }
       await route.fulfill({

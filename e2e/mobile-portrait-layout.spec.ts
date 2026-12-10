@@ -212,6 +212,17 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
       });
     });
 
+    await page.route("**/api/room/ws-ticket", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          ticket: "GRP_Q91.0123456789abcdef0123456789abcdef"
+        })
+      });
+    });
+
     await page.route("**/api/aircraft/**", async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname.endsWith("/join")) {

@@ -164,11 +164,16 @@ export function mountLobbiesPage(container: HTMLElement): void {
       showToast("SCAN NEW QR TO SHARE", "error");
       return;
     }
+    const shareInvite = (prof.crewSharePayload ?? "").trim();
+    if (!shareInvite) {
+      showToast("RE-SCAN CREW QR ONCE TO ENABLE SHARING", "info");
+      return;
+    }
     void loadLazyChunk("QR_MODALS_INVITE", () =>
       import("@features/qr-sync/qr-modals")
     )
       .then(({ openCrewInviteQrModal }) => {
-        openCrewInviteQrModal(prof.crewToken, prof.station, {
+        openCrewInviteQrModal(shareInvite, prof.station, {
           groupId: prof.crewGroupId
         });
       })

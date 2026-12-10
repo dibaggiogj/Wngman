@@ -1,18 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  clearEdgeRateLimitsForTests,
-  computeTotpCode,
-  signWngmanToken
-} from "./auth";
+import { clearEdgeRateLimitsForTests, computeTotpCode, signWngmanToken } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import { parseNwsWindSpeedKt } from "./routes-weather-tiles";
 import {
-  TEST_CREW_CODE,
-  TEST_JWT_SECRET,
-  TEST_TOTP_BASE32,
-  createMockExecutionContext,
-  createStatefulWorkerEnv
+  TEST_CREW_CODE, TEST_JWT_SECRET, TEST_TOTP_BASE32,
+  createMockExecutionContext, createStatefulWorkerEnv
 } from "./test-do-harness";
 
 describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout Migration", () => {
@@ -109,7 +102,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     });
 
     const crewTokForValidation = await signWngmanToken(
-      { role: "crew", v: 1, deviceId: "dev_val_1", iat: Date.now() },
+      { role: "crew", typ: "crew_session", v: 1, deviceId: "dev_val_1", iat: Date.now(), exp: Date.now() + 86_400_000 },
       TEST_JWT_SECRET
     );
     const badFlight = await workerEntry.fetch(
@@ -172,17 +165,19 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     );
     expect(missingTok.status).toBe(401);
 
-    // Legacy pilot token without a `g` claim maps seamlessly to DEFAULT GROUP
+    // Pre-Q25 token without typ: "crew_session" -> 403 CREW_INVITE_NOT_SESSION; session token without g -> DEFAULT
+    const preQ25Tok = await signWngmanToken({ role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() }, TEST_JWT_SECRET);
+    const preQ25Res = await workerEntry.fetch(
+      new Request("https://wngman.app/api/room/status?station=KDAL", { headers: { "X-Wngman-Crew-Token": preQ25Tok } }), env, ctx
+    );
+    expect(preQ25Res.status).toBe(403);
     const legacyPilotToken = await signWngmanToken(
-      { role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() },
+      { role: "crew", typ: "crew_session", v: 1, deviceId: "legacy_ipad", iat: Date.now(), exp: Date.now() + 86_400_000 },
       TEST_JWT_SECRET
     );
     const legacyStatus = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=KDAL", {
-        headers: { "X-Wngman-Crew-Token": legacyPilotToken }
-      }),
-      env,
-      ctx
+      new Request("https://wngman.app/api/room/status?station=KDAL", { headers: { "X-Wngman-Crew-Token": legacyPilotToken } }),
+      env, ctx
     );
     expect(legacyStatus.status).toBe(200);
 
@@ -241,7 +236,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
             "Content-Type": "application/json",
             "CF-Connecting-IP": "203.0.113.99"
           },
-          body: JSON.stringify({ inviteCode: `WRONG-GUESS-${i}` })
+          body: JSON.stringify({ inviteCode: `WRONG-GUESS-${i}`, deviceId: "dev_brute_1" })
         }),
         env,
         ctx
@@ -255,7 +250,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
           "Content-Type": "application/json",
           "CF-Connecting-IP": "203.0.113.99"
         },
-        body: JSON.stringify({ inviteCode: TEST_CREW_CODE })
+        body: JSON.stringify({ inviteCode: TEST_CREW_CODE, deviceId: "dev_brute_1" })
       }),
       env,
       ctx
@@ -272,7 +267,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       new Request("https://wngman.app/api/crew/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteCode: TEST_CREW_CODE })
+        body: JSON.stringify({ inviteCode: TEST_CREW_CODE, deviceId: "dev_v1_mech" })
       }),
       env,
       ctx
@@ -345,12 +340,20 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       code: "CREW_TOKEN_REVOKED"
     });
 
+    const v2UnlockRes = await workerEntry.fetch(
+      new Request("https://wngman.app/api/crew/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ qrPayload: rotated.crewToken, deviceId: "dev_v2_mech" })
+      }),
+      env, ctx
+    );
+    const { crewToken: v2SessionToken } = (await v2UnlockRes.json()) as { crewToken: string };
     const newCrewAttempt = await workerEntry.fetch(
       new Request("https://wngman.app/api/room/status?station=KDAL", {
-        headers: { "X-Wngman-Crew-Token": rotated.crewToken }
+        headers: { "X-Wngman-Crew-Token": v2SessionToken }
       }),
-      env,
-      ctx
+      env, ctx
     );
     expect(newCrewAttempt.status).toBe(200);
 

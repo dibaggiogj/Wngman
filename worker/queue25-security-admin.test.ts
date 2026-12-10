@@ -95,6 +95,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
     const validProdTok = await signWngmanToken(
       {
         role: "crew",
+        typ: "crew_session",
         env: "production",
         g: "GRP_ANY",
         v: 1,

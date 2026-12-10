@@ -1,76 +1,37 @@
-import {
-  getActiveAircraft,
-  type AircraftTabRecord
-} from "@entities/aircraft/store";
+import { getActiveAircraft, type AircraftTabRecord } from "@entities/aircraft/store";
 import { purgeCachedLiveBoards } from "@entities/live-board/model";
 import {
-  getActorStamp,
-  getHomeStation3,
-  getHomeStationIcao,
-  getProfile,
-  isCrewUnlocked,
-  isProfileUnlocked,
-  markRoomRead,
-  updateProfile
+  getActorStamp, getHomeStation3, getHomeStationIcao, getProfile,
+  isCrewUnlocked, isProfileUnlocked, markRoomRead, updateProfile
 } from "@entities/profile/store";
 import {
-  bindAircraftSyncLifecycle,
-  closeAircraftWatchSocket,
-  flushPendingAircraftPatches,
-  handleRevokedCrewTokenError,
-  hasPendingAircraftPatches,
-  joinOrSyncAllOpenAircraft,
-  makeAircraftRoomId,
-  registerCommsRoomBridge,
-  registerRevokedCommsHook,
-  resetAircraftSyncLiveBindings,
-  syncPassiveAircraftWatchSocket
+  bindAircraftSyncLifecycle, closeAircraftWatchSocket, flushPendingAircraftPatches,
+  handleRevokedCrewTokenError, hasPendingAircraftPatches, joinOrSyncAllOpenAircraft,
+  makeAircraftRoomId, registerCommsRoomBridge, registerRevokedCommsHook,
+  resetAircraftSyncLiveBindings, syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-sync";
 import { getWatchSocketSnapshot } from "@features/crew-comms/ac-watch-socket";
 import {
-  applyIncomingRoomSocketMessage,
-  broadcastHubRailBadges,
-  clearCachedHubGroupState,
-  getRoomSummaryStatus,
-  getStationActiveLobbies,
-  isHubRoomUnread,
-  makeLobbyRoomId,
-  normalizeLobbyName,
-  pollHubRoomStatuses,
-  recordHubChatSummary,
-  redeemCrewInviteCodeOnHub,
-  type ActiveCommsRoomSnapshot,
-  type CommsChatMessage,
-  type CommsQuickPingColor,
-  type CommsRosterMember,
-  type RoomSummaryStatus
+  applyIncomingRoomSocketMessage, broadcastHubRailBadges, clearCachedHubGroupState,
+  getRoomSummaryStatus, getStationActiveLobbies, isHubRoomUnread, makeLobbyRoomId,
+  normalizeLobbyName, pollHubRoomStatuses, recordHubChatSummary, redeemCrewInviteCodeOnHub,
+  type ActiveCommsRoomSnapshot, type CommsChatMessage, type CommsQuickPingColor,
+  type CommsRosterMember, type RoomSummaryStatus
 } from "@features/crew-comms/comms-hub";
 import {
-  exitPocketLock,
-  refreshPocketLockUi,
-  type PocketLockRoomContext
-} from "@features/crew-comms/pocket-lock";
+  exitPocketLock, refreshPocketLockUi, type PocketLockRoomContext
+} from "@features/crew-comms/pocket-lock-bridge";
 import {
-  evaluateWebSocketCloseRetry,
-  isPagesPreviewHostname,
-  isReconnectHaltedByProbe,
-  isSyncSpinning,
-  notifySyncUiStateChanged,
-  onSyncUiStateChange,
-  recordWebSocketOpened,
-  registerManualSyncCallbacks,
-  resetReconnectGuardState,
-  shouldShowRailSyncIndicatorDot,
+  evaluateWebSocketCloseRetry, isPagesPreviewHostname, isReconnectHaltedByProbe,
+  isSyncSpinning, notifySyncUiStateChanged, onSyncUiStateChange, recordWebSocketOpened,
+  registerManualSyncCallbacks, resetReconnectGuardState, shouldShowRailSyncIndicatorDot,
   triggerManualCrewSync
 } from "@features/crew-comms/reconnect-guard";
 import {
-  getVoiceSnapshot,
-  isPeerLocallyMuted,
-  leaveVoiceChannel,
-  onVoiceStateChange,
-  resolvePeerMuteKey,
-  setVoiceRoomContext
+  getVoiceSnapshot, isPeerLocallyMuted, leaveVoiceChannel, onVoiceStateChange,
+  resolvePeerMuteKey, setVoiceRoomContext
 } from "@features/crew-comms/sfu-voice";
+import { requestSingleUseRoomWsUrl } from "@features/crew-comms/ws-ticket";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
@@ -78,20 +39,10 @@ import { apiFetchJson } from "@shared/lib/http";
 import { TOAST_NOTICE_MS, showToast } from "@shared/ui/toast-modal";
 
 export {
-  getRoomSummaryStatus,
-  getStationActiveLobbies,
-  isPagesPreviewHostname,
-  isSyncSpinning,
-  makeLobbyRoomId,
-  normalizeLobbyName,
-  onSyncUiStateChange,
-  shouldShowRailSyncIndicatorDot,
-  triggerManualCrewSync,
-  type ActiveCommsRoomSnapshot,
-  type CommsChatMessage,
-  type CommsQuickPingColor,
-  type CommsRosterMember,
-  type RoomSummaryStatus
+  getRoomSummaryStatus, getStationActiveLobbies, isPagesPreviewHostname, isSyncSpinning,
+  makeLobbyRoomId, normalizeLobbyName, onSyncUiStateChange, shouldShowRailSyncIndicatorDot,
+  triggerManualCrewSync, type ActiveCommsRoomSnapshot, type CommsChatMessage,
+  type CommsQuickPingColor, type CommsRosterMember, type RoomSummaryStatus
 };
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -157,6 +108,7 @@ export function getPocketLockContext(): PocketLockRoomContext {
       .filter(
         (m) =>
           m.clientId !== roomState.clientId &&
+          (!roomState.selfMemberId || m.memberId !== roomState.selfMemberId) &&
           (!myDeviceId || m.deviceId !== myDeviceId) &&
           m.voiceJoined &&
           m.talking &&
@@ -269,8 +221,8 @@ function connectActiveCommsRoom(target: {
 }): void {
   if (
     roomState.roomId === target.roomId &&
-    activeWs &&
-    (activeWs.readyState === WebSocket.OPEN || activeWs.readyState === WebSocket.CONNECTING)
+    ((activeWs && (activeWs.readyState === WebSocket.OPEN || activeWs.readyState === WebSocket.CONNECTING)) ||
+      roomState.connecting)
   ) {
     void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
     broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
@@ -305,105 +257,111 @@ function connectActiveCommsRoom(target: {
     notifyCommsUiListeners();
     return;
   }
-  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   const prof = getProfile();
-  const qs = new URLSearchParams({
+  void requestSingleUseRoomWsUrl({
     roomId: target.roomId,
-    station: target.stationIcao,
+    stationIcao: target.stationIcao,
     clientId,
-    deviceId: prof.deviceId,
     name: getActorStamp(prof),
-    inView: "1",
-    token: prof.crewToken
-  });
-
-  const ws = new WebSocket(`${proto}//${window.location.host}/api/room/ws?${qs.toString()}`);
-  activeWs = ws;
-  let openedOnce = false;
-
-  ws.onopen = (): void => {
-    if (activeWs !== ws) return;
-    openedOnce = true;
-    roomState = { ...roomState, connected: true, connecting: false };
-    recordWebSocketOpened();
-    notifySyncUiStateChanged();
-    void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
-    sendVoiceStateToRoom();
-    emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: true });
-    refreshPocketLockUi();
-    notifyCommsUiListeners();
-    activePingTimer = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) ws.send("ping");
-    }, 25_000);
-  };
-
-  ws.onmessage = (ev: MessageEvent): void => {
-    const updated = applyIncomingRoomSocketMessage({
-      rawData: ev.data,
-      roomState,
-      target,
-      clientId,
-      viewedRoomId: viewedRoomId()
-    });
-    if (updated) {
-      roomState = updated;
-      refreshPocketLockUi();
-      notifyCommsUiListeners();
+    inView: true
+  }).then((ticketRes) => {
+    if (roomState.clientId !== clientId || roomState.roomId !== target.roomId || !isCrewUnlocked()) {
+      return;
     }
-  };
-
-  ws.onclose = (ev: CloseEvent): void => {
-    if (activePingTimer) clearInterval(activePingTimer);
-    activePingTimer = null;
-    if (activeWs !== ws) return;
-    activeWs = null;
-
-    if (ev.code === 4401 || ev.code === 4403) {
-      teardownAllLiveCommsForRevokeOrSwitch();
-      void updateProfile({
-        crewToken: "",
-        crewGroupId: "",
-        crewSharePayload: "",
-        crewGraceExpiresAt: null
-      });
-      showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
+    if (!ticketRes.ok) {
+      roomState = { ...roomState, connected: false, connecting: false };
+      notifySyncUiStateChanged();
+      notifyCommsUiListeners();
+      if (ticketRes.shouldScheduleRetry) {
+        activeReconnectTimer = setTimeout(() => {
+          if (roomState.roomId === target.roomId && isCrewUnlocked()) {
+            connectActiveCommsRoom(target);
+          }
+        }, ticketRes.retryDelayMs);
+      }
       return;
     }
 
-    if (ev.code === 4429) {
+    const ws = new WebSocket(ticketRes.wsUrl);
+    activeWs = ws;
+    let openedOnce = false;
+
+    ws.onopen = (): void => {
+      if (activeWs !== ws) return;
+      openedOnce = true;
+      roomState = { ...roomState, connected: true, connecting: false };
+      recordWebSocketOpened();
+      notifySyncUiStateChanged();
+      void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
+      sendVoiceStateToRoom();
+      emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: true });
+      refreshPocketLockUi();
+      notifyCommsUiListeners();
+      activePingTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send("ping");
+      }, 25_000);
+    };
+
+    ws.onmessage = (ev: MessageEvent): void => {
+      const updated = applyIncomingRoomSocketMessage({
+        rawData: ev.data,
+        roomState,
+        target,
+        clientId,
+        viewedRoomId: viewedRoomId()
+      });
+      if (updated) {
+        roomState = updated;
+        refreshPocketLockUi();
+        notifyCommsUiListeners();
+      }
+    };
+
+    ws.onclose = (ev: CloseEvent): void => {
+      if (activePingTimer) clearInterval(activePingTimer);
+      activePingTimer = null;
+      if (activeWs !== ws) return;
+      activeWs = null;
+
+      if (ev.code === 4401 || ev.code === 4403) {
+        teardownAllLiveCommsForRevokeOrSwitch();
+        void updateProfile({
+          crewToken: "",
+          crewGroupId: "",
+          crewSharePayload: "",
+          crewGraceExpiresAt: null
+        });
+        showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
+        return;
+      }
+
+      if (ev.code === 4429) {
+        roomState = { ...roomState, connected: false, connecting: false };
+        exitPocketLock(true);
+        void leaveVoiceChannel(true);
+        emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
+        refreshPocketLockUi();
+        notifySyncUiStateChanged();
+        notifyCommsUiListeners();
+        showToast("ROOM AT CAPACITY (120 MAX) — TRY AGAIN SHORTLY", "info", TOAST_NOTICE_MS);
+        return;
+      }
+
       roomState = { ...roomState, connected: false, connecting: false };
-      exitPocketLock(true);
-      void leaveVoiceChannel(true);
       emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
       refreshPocketLockUi();
       notifySyncUiStateChanged();
       notifyCommsUiListeners();
-      showToast(
-        "ROOM AT CAPACITY (120 MAX) — TRY AGAIN SHORTLY",
-        "info",
-        TOAST_NOTICE_MS
-      );
-      return;
-    }
 
-    roomState = { ...roomState, connected: false, connecting: false };
-    emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
-    refreshPocketLockUi();
-    notifySyncUiStateChanged();
-    notifyCommsUiListeners();
-
-    if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId || !isCrewUnlocked()) return;
-    void evaluateWebSocketCloseRetry(ev.code, openedOnce).then((decision) => {
-      if (!decision.shouldScheduleRetry || roomState.roomId !== target.roomId || !isCrewUnlocked()) {
-        return;
-      }
-      activeReconnectTimer = setTimeout(() => {
-        if (roomState.roomId === target.roomId && isCrewUnlocked()) {
-          connectActiveCommsRoom(target);
-        }
-      }, decision.retryDelayMs);
-    });
-  };
+      if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId || !isCrewUnlocked()) return;
+      void evaluateWebSocketCloseRetry(ev.code, openedOnce).then((decision) => {
+        if (!decision.shouldScheduleRetry || roomState.roomId !== target.roomId || !isCrewUnlocked()) return;
+        activeReconnectTimer = setTimeout(() => {
+          if (roomState.roomId === target.roomId && isCrewUnlocked()) connectActiveCommsRoom(target);
+        }, decision.retryDelayMs);
+      });
+    };
+  });
 }
 
 export async function createOrOpenStationLobby(rawLobbyName: string): Promise<boolean> {

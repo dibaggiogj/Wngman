@@ -123,13 +123,13 @@ export const DEFAULT_SEND_TEMPLATE: SendTemplateRecord = {
 export const CrewUnlockBodySchema = z.object({
   inviteCode: z.string().max(4096).optional(),
   qrPayload: z.string().max(4096).optional(),
-  deviceId: z.string().max(64).optional(),
+  deviceId: z.string().trim().min(3).max(64),
   currentGroupId: z.string().max(24).optional(),
   confirmSwitch: z.boolean().optional()
 });
 
 export const CrewCheckinBodySchema = z.object({
-  deviceId: z.string().trim().min(3).max(64)
+  deviceId: z.string().trim().max(64).optional()
 });
 
 export const AdminCreateGroupSchema = z.object({

@@ -172,9 +172,16 @@ async function mockCrewApis(page: Page): Promise<void> {
       return fulfillJson({
         ok: true,
         crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJHUFBfUTE3IiwidjoxfQ.sig",
+        inviteToken: "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IkdSUF9RMTciLCJ2IjoxfQ.sig",
         groupId: "GRP_Q17",
         isGrace: false,
         graceExpiresAt: null
+      });
+    }
+    if (url.includes("/api/room/ws-ticket")) {
+      return fulfillJson({
+        ok: true,
+        ticket: "GRP_Q17.0123456789abcdef0123456789abcdef"
       });
     }
     return fulfillJson({ ok: true, statuses: {}, stationLobbies: [] });

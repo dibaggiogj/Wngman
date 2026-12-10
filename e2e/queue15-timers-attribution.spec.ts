@@ -67,6 +67,17 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
       });
     });
 
+    await page.route("**/api/room/ws-ticket", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          ticket: "GRP_Q15.0123456789abcdef0123456789abcdef"
+        })
+      });
+    });
+
     await page.route("**/api/aircraft/board**", async (route) => {
       await route.fulfill({
         status: 200,
@@ -466,6 +477,17 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({ statuses: {}, stationLobbies: [] })
+      });
+    });
+
+    await page.route("**/api/room/ws-ticket", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          ticket: "GRP_Q15_2.0123456789abcdef0123456789abcdef"
+        })
       });
     });
 

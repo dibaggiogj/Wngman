@@ -10,8 +10,8 @@ import {
   sendCommsQuickPing,
   type CommsChatMessage
 } from "@features/crew-comms/comms-client";
+import { openEditQuickPingsModal } from "@pages/comms/quick-pings-modal";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
-import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
@@ -137,15 +137,7 @@ export function createQuickPingsDrawerController(): QuickPingsDrawerController {
   editBtn.appendChild(editText);
 
   editBtn.addEventListener("click", () => {
-    void loadLazyChunk("QUICK_PINGS_MODAL", () =>
-      import("@pages/comms/quick-pings-modal")
-    )
-      .then(({ openEditQuickPingsModal }) => {
-        openEditQuickPingsModal();
-      })
-      .catch(() => {
-        showToast("QUICK-PING EDITOR UNAVAILABLE", "error");
-      });
+    openEditQuickPingsModal();
   });
 
   drawerHead.append(headCopy, editBtn);

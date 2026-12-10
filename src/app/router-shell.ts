@@ -25,7 +25,7 @@ import {
   shouldShowRailSyncIndicatorDot,
   triggerManualCrewSync
 } from "@features/crew-comms/comms-client";
-import { isPocketLockActive } from "@features/crew-comms/pocket-lock";
+import { isPocketLockActive } from "@features/crew-comms/pocket-lock-bridge";
 import {
   hasUnseenWhatsNew,
   openWhatsNewModal
