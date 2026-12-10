@@ -7,13 +7,13 @@ export interface WorkerEnv {
   readonly CREW_ROOMS: DurableObjectNamespace;
   readonly STATION_HUBS: DurableObjectNamespace;
   readonly GLOBAL_ADMIN: DurableObjectNamespace;
-  readonly MASTER_LIBRARY?: KVNamespace;
 
   readonly APP_ENV?: string;
   readonly AERODATABOX_PROVIDER?: string;
   readonly FLIGHT_API_MIN_INTERVAL_MS?: string;
 
   readonly JWT_SECRET?: string;
+  readonly ADMIN_JWT_SECRET?: string;
   readonly CREW_INVITE_CODE?: string;
   readonly ADMIN_EMAILS?: string;
   readonly ADMIN_PASSWORD_HASH?: string;
@@ -31,6 +31,8 @@ export type CrewGroupStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
 export interface SignedTokenPayload {
   readonly role: "crew" | "admin";
+  readonly env?: string;
+  readonly sv?: number;
   readonly g?: string;
   readonly v?: number;
   readonly email?: string;
@@ -51,6 +53,7 @@ export interface CompactGroupPolicy {
 export interface CompactPolicyMapDto {
   readonly defaultGroupId: string;
   readonly groups: Readonly<Record<string, CompactGroupPolicy>>;
+  readonly unavailable?: boolean;
 }
 
 export interface AdminCrewGroupRecord {

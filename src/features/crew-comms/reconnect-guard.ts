@@ -11,6 +11,14 @@ export const MANUAL_SYNC_COOLDOWN_MS = 3_000;
 const MIN_SPIN_FEEDBACK_MS = 500;
 const MAX_1006_BEFORE_HTTP_PROBE = 2;
 
+export const REVOKED_CREW_ERROR_CODES: ReadonlySet<string> = new Set<string>([
+  "CREW_TOKEN_INVALID",
+  "CREW_TOKEN_REVOKED",
+  "CREW_ACCESS_DENIED",
+  "CREW_GROUP_SUSPENDED",
+  "CREW_INVITE_NOT_SESSION"
+]);
+
 export interface ManualSyncCallbacks {
   readonly flushPatches: () => Promise<void>;
   readonly syncOpenAircraft: () => Promise<void>;
@@ -152,7 +160,11 @@ async function runSingleHttpConnectivityProbe(): Promise<{
       notifySyncUiStateChanged();
       return { shouldScheduleRetry: true, retryDelayMs: 8_000 };
     } catch (err: unknown) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      if (
+        err instanceof ApiError &&
+        (err.status === 401 || err.status === 403) &&
+        REVOKED_CREW_ERROR_CODES.has(err.code)
+      ) {
         haltedByProbe = true;
         callbacks?.onRevokedTeardown();
         await updateProfile({

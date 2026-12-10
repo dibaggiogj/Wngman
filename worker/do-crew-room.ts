@@ -190,6 +190,7 @@ export class CrewRoomDO implements DurableObject {
     if (sockets.length === 0) return;
 
     const policyMap = await getCachedGroupPolicyMap(this.env, nowMs);
+    if (policyMap.unavailable) return;
     let ejectedAny = false;
     let lastGroup = "";
     let lastRoom = "";

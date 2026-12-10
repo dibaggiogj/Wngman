@@ -1,8 +1,11 @@
+import { checkEdgeRateLimit } from "./auth";
 import {
   WORKER_USER_AGENT,
   buildCorsHeaders,
+  buildEnvCacheUrl,
   errorJson,
   jsonResponse,
+  normalizeAppEnv,
   normalizeWorkerStationIcao,
   toWorkerStation3,
   type WorkerEnv
@@ -14,6 +17,9 @@ interface GridpointCacheEntry {
   readonly forecastHourly: string;
   readonly updatedAt: string;
 }
+
+const WX_FORCE_COOLDOWN_MS = 60_000;
+const wxForceCooldownMap = new Map<string, number>();
 
 const ALLOWED_NEXRAD_LAYERS = new Set<string>([
   "nexrad-n0q-900913-m50m",
@@ -47,6 +53,10 @@ const COMPASS_TO_DEG: Readonly<Record<string, number>> = {
   NW: 315,
   NNW: 337.5
 };
+
+export function clearWeatherRouteCachesForTests(): void {
+  wxForceCooldownMap.clear();
+}
 
 function getEdgeCache(): Cache | null {
   if (typeof caches === "undefined") return null;
@@ -105,7 +115,6 @@ export function parseNwsWindSpeedKt(windSpeedStr: string): number {
   if (/\b(?:kt|kts|knot|knots)\b/i.test(clean)) {
     return Number(val.toFixed(4));
   }
-  // Preserve unrounded knots so client MPH <-> KT conversion has zero double-rounding drift
   return Number((val / 1.15078).toFixed(4));
 }
 
@@ -115,6 +124,20 @@ export async function handleWeatherRoute(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+  if (
+    !checkEdgeRateLimit(`wx-ip:${ip}`, 60, 60_000) ||
+    !checkEdgeRateLimit(`wx-global:${normalizeAppEnv(env.APP_ENV)}`, 600, 60_000)
+  ) {
+    return errorJson(
+      "WEATHER RATE LIMIT EXCEEDED",
+      "RATE_LIMITED",
+      429,
+      request,
+      env.APP_ENV
+    );
+  }
+
   const rawSta = url.searchParams.get("station") ?? "";
   const station = normalizeWorkerStationIcao(rawSta);
   if (station.length !== 4) {
@@ -127,18 +150,29 @@ export async function handleWeatherRoute(
     );
   }
 
-  const force = url.searchParams.get("force") === "1";
+  const nowMs = Date.now();
+  const envKey = normalizeAppEnv(env.APP_ENV);
+  const requestedForce = url.searchParams.get("force") === "1";
+  const forceKey = `${envKey}:${station}`;
+  const lastForcedAt = wxForceCooldownMap.get(forceKey) ?? 0;
+  const allowForceBypass =
+    requestedForce && (lastForcedAt === 0 || nowMs - lastForcedAt >= WX_FORCE_COOLDOWN_MS);
+
   const edgeCache = getEdgeCache();
-  const wxCacheReq = new Request(
-    `https://cache.wngman.internal/weather/v3/${station}`
+  const wxCacheReq = new Request(buildEnvCacheUrl(env.APP_ENV, `weather/v4/${station}`));
+  const wxStaleReq = new Request(
+    buildEnvCacheUrl(env.APP_ENV, `weather-stale/v4/${station}`)
+  );
+  const gridCacheReq = new Request(
+    buildEnvCacheUrl(env.APP_ENV, `nws-gridpoint/v2/${station}`)
   );
 
-  if (!force && edgeCache) {
+  if (!allowForceBypass && edgeCache) {
     const cached = await edgeCache.match(wxCacheReq);
     if (cached) {
       const data: unknown = await cached.json();
       return jsonResponse(data, 200, request, env.APP_ENV, {
-        "Cache-Control": "public, max-age=300"
+        "Cache-Control": "public, max-age=300, stale-if-error=21600"
       });
     }
   }
@@ -148,23 +182,21 @@ export async function handleWeatherRoute(
     Accept: "application/json"
   };
 
-  const [metarRes, gridMapRaw] = await Promise.all([
+  const [metarRes, cachedGridHit] = await Promise.all([
     fetchTimed(
       `https://aviationweather.gov/api/data/metar?ids=${encodeURIComponent(station)}&format=json`,
       upstreamHeaders
     ),
-    env.MASTER_LIBRARY
-      ? env.MASTER_LIBRARY.get("nws_gridpoints_v1", "json").catch(() => null)
-      : Promise.resolve(null)
+    edgeCache ? edgeCache.match(gridCacheReq).catch(() => undefined) : Promise.resolve(undefined)
   ]);
 
-  const gridMap =
-    gridMapRaw && typeof gridMapRaw === "object"
-      ? (gridMapRaw as Record<string, GridpointCacheEntry>)
-      : {};
+  const cachedGrid = cachedGridHit
+    ? ((await cachedGridHit.json().catch(() => null)) as GridpointCacheEntry | null)
+    : null;
 
+  const metarCt = (metarRes?.headers.get("content-type") ?? "").toLowerCase();
   const metarArr =
-    metarRes && metarRes.ok
+    metarRes && metarRes.ok && metarCt.includes("application/json")
       ? ((await metarRes.json().catch(() => [])) as unknown[])
       : [];
   const m0 =
@@ -173,9 +205,17 @@ export async function handleWeatherRoute(
       : null;
 
   const lat =
-    typeof m0?.lat === "number" ? m0.lat : gridMap[station]?.lat ?? null;
+    typeof m0?.lat === "number"
+      ? m0.lat
+      : typeof cachedGrid?.lat === "number"
+        ? cachedGrid.lat
+        : null;
   const lon =
-    typeof m0?.lon === "number" ? m0.lon : gridMap[station]?.lon ?? null;
+    typeof m0?.lon === "number"
+      ? m0.lon
+      : typeof cachedGrid?.lon === "number"
+        ? cachedGrid.lon
+        : null;
 
   let alerts: {
     readonly id: string;
@@ -183,6 +223,7 @@ export async function handleWeatherRoute(
     readonly headline: string;
     readonly severity: string;
   }[] = [];
+  let alertsUnavailable = false;
 
   let hourly: {
     readonly timeIso: string;
@@ -194,7 +235,7 @@ export async function handleWeatherRoute(
   }[] = [];
 
   if (typeof lat === "number" && typeof lon === "number") {
-    let hourlyUrl = gridMap[station]?.forecastHourly ?? "";
+    let hourlyUrl = cachedGrid?.forecastHourly ?? "";
     const [alertsRes, pointsRes] = await Promise.all([
       fetchTimed(
         `https://api.weather.gov/alerts/active?point=${lat.toFixed(4)},${lon.toFixed(4)}`,
@@ -208,19 +249,26 @@ export async function handleWeatherRoute(
           )
     ]);
 
-    if (alertsRes && alertsRes.ok) {
-      const aJson = (await alertsRes.json().catch(() => ({}))) as {
+    const alertsCt = (alertsRes?.headers.get("content-type") ?? "").toLowerCase();
+    if (alertsRes && alertsRes.ok && (alertsCt.includes("json") || alertsCt === "")) {
+      const aJson = (await alertsRes.json().catch(() => null)) as {
         features?: Record<string, unknown>[];
-      };
-      alerts = (aJson.features ?? []).slice(0, 6).map((f, idx) => {
-        const props = (f.properties as Record<string, unknown> | undefined) ?? {};
-        return {
-          id: String(f.id ?? `alert_${idx}`),
-          event: String(props.event ?? "").toUpperCase(),
-          headline: String(props.headline ?? "").toUpperCase(),
-          severity: String(props.severity ?? "MODERATE").toUpperCase()
-        };
-      });
+      } | null;
+      if (aJson && typeof aJson === "object") {
+        alerts = (aJson.features ?? []).slice(0, 6).map((f, idx) => {
+          const props = (f.properties as Record<string, unknown> | undefined) ?? {};
+          return {
+            id: String(f.id ?? `alert_${idx}`),
+            event: String(props.event ?? "").toUpperCase(),
+            headline: String(props.headline ?? "").toUpperCase(),
+            severity: String(props.severity ?? "MODERATE").toUpperCase()
+          };
+        });
+      } else {
+        alertsUnavailable = true;
+      }
+    } else {
+      alertsUnavailable = true;
     }
 
     if (!hourlyUrl && pointsRes && pointsRes.ok) {
@@ -228,18 +276,25 @@ export async function handleWeatherRoute(
         properties?: { forecastHourly?: string };
       };
       hourlyUrl = pJson.properties?.forecastHourly ?? "";
-      if (hourlyUrl && env.MASTER_LIBRARY) {
-        const updatedMap: Record<string, GridpointCacheEntry> = {
-          ...gridMap,
-          [station]: {
-            lat,
-            lon,
-            forecastHourly: hourlyUrl,
-            updatedAt: new Date().toISOString()
-          }
+      if (hourlyUrl && edgeCache) {
+        const entry: GridpointCacheEntry = {
+          lat,
+          lon,
+          forecastHourly: hourlyUrl,
+          updatedAt: new Date(nowMs).toISOString()
         };
         ctx.waitUntil(
-          env.MASTER_LIBRARY.put("nws_gridpoints_v1", JSON.stringify(updatedMap))
+          edgeCache
+            .put(
+              gridCacheReq,
+              new Response(JSON.stringify(entry), {
+                headers: {
+                  "Content-Type": "application/json",
+                  "Cache-Control": "public, max-age=604800"
+                }
+              })
+            )
+            .catch(() => {})
         );
       }
     }
@@ -271,6 +326,37 @@ export async function handleWeatherRoute(
     }
   }
 
+  // Cold + upstream down: serve stale-if-error backup if available, else 502 so client IDB weather survives!
+  if (!m0 && hourly.length === 0) {
+    if (edgeCache) {
+      const staleHit = await edgeCache.match(wxStaleReq);
+      if (staleHit) {
+        const staleData = (await staleHit.json()) as Record<string, unknown>;
+        return jsonResponse(
+          { ...staleData, staleFallback: true },
+          200,
+          request,
+          env.APP_ENV
+        );
+      }
+    }
+    return errorJson(
+      "WEATHER UPSTREAM UNAVAILABLE",
+      "WEATHER_UPSTREAM_ERR",
+      502,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  if (allowForceBypass) {
+    if (wxForceCooldownMap.size >= 1_024) {
+      const oldest = wxForceCooldownMap.keys().next().value;
+      if (oldest) wxForceCooldownMap.delete(oldest);
+    }
+    wxForceCooldownMap.set(forceKey, nowMs);
+  }
+
   const rawMetar = String(m0?.rawOb ?? "").toUpperCase();
   const rawWdir = m0?.wdir;
   const windVariable =
@@ -296,20 +382,34 @@ export async function handleWeatherRoute(
     rawMetar,
     alerts,
     hourly,
-    fetchedAt: Date.now()
+    ...(alertsUnavailable ? { degraded: true, alertsUnavailable: true } : {}),
+    fetchedAt: nowMs
   };
 
-  if (edgeCache && (m0 || hourly.length > 0)) {
+  // Never cache partial alerts: [] when NWS alerts failed alongside 200 METAR
+  if (edgeCache && !alertsUnavailable) {
+    const serialized = JSON.stringify(snapshot);
     ctx.waitUntil(
-      edgeCache.put(
-        wxCacheReq,
-        new Response(JSON.stringify(snapshot), {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "public, max-age=600"
-          }
-        })
-      )
+      Promise.all([
+        edgeCache.put(
+          wxCacheReq,
+          new Response(serialized, {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=600"
+            }
+          })
+        ),
+        edgeCache.put(
+          wxStaleReq,
+          new Response(serialized, {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=21600"
+            }
+          })
+        )
+      ]).catch(() => {})
     );
   }
 
@@ -322,6 +422,20 @@ export async function handleTileProxyRoute(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+  if (
+    !checkEdgeRateLimit(`tile-ip:${ip}`, 360, 60_000) ||
+    !checkEdgeRateLimit(`tile-global:${normalizeAppEnv(env.APP_ENV)}`, 3_000, 60_000)
+  ) {
+    return errorJson(
+      "TILE RATE LIMIT EXCEEDED",
+      "RATE_LIMITED",
+      429,
+      request,
+      env.APP_ENV
+    );
+  }
+
   const baseMatch = url.pathname.match(
     /^\/api\/tiles\/base\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/
   );
@@ -337,11 +451,18 @@ export async function handleTileProxyRoute(
     const x = Number(baseMatch[2]);
     const y = Number(baseMatch[3]);
     const maxTile = 1 << z;
-    if (z < 0 || z > 16 || x >= maxTile || y >= maxTile) {
-      return errorJson("INVALID TILE COORDS", "INVALID_TILE_PARAMS", 400, request, env.APP_ENV);
+    // Clamp base map tiles strictly to z <= 12 to prevent OSM tile scraping
+    if (z < 0 || z > 12 || x >= maxTile || y >= maxTile) {
+      return errorJson(
+        "INVALID TILE COORDS",
+        "INVALID_TILE_PARAMS",
+        400,
+        request,
+        env.APP_ENV
+      );
     }
     upstreamUrl = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-    ttlSec = 604_800; // 7-day edge cache prevents shared corporate NAT 429s
+    ttlSec = 604_800;
   } else if (nexradMatch) {
     const layer = nexradMatch[1]!;
     const z = Number(nexradMatch[2]);
@@ -349,7 +470,13 @@ export async function handleTileProxyRoute(
     const y = Number(nexradMatch[4]);
     const maxTile = 1 << z;
     if (!ALLOWED_NEXRAD_LAYERS.has(layer) || z < 0 || z > 12 || x >= maxTile || y >= maxTile) {
-      return errorJson("INVALID RADAR TILE", "INVALID_TILE_PARAMS", 400, request, env.APP_ENV);
+      return errorJson(
+        "INVALID RADAR TILE",
+        "INVALID_TILE_PARAMS",
+        400,
+        request,
+        env.APP_ENV
+      );
     }
     upstreamUrl = `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/${layer}/${z}/${x}/${y}.png`;
     ttlSec = layer === "nexrad-n0q-900913" ? 90 : 300;
@@ -357,8 +484,13 @@ export async function handleTileProxyRoute(
     return errorJson("INVALID TILE PATH", "INVALID_TILE_PARAMS", 400, request, env.APP_ENV);
   }
 
+  const staleTtlSec = Math.max(ttlSec * 4, 86_400);
   const edgeCache = getEdgeCache();
-  const cacheKeyReq = new Request(`https://cache.wngman.internal${url.pathname}`);
+  const cacheKeyReq = new Request(buildEnvCacheUrl(env.APP_ENV, `tiles/v2${url.pathname}`));
+  const staleKeyReq = new Request(
+    buildEnvCacheUrl(env.APP_ENV, `tiles-stale/v2${url.pathname}`)
+  );
+
   if (edgeCache) {
     const cachedTile = await edgeCache.match(cacheKeyReq);
     if (cachedTile) {
@@ -366,7 +498,7 @@ export async function handleTileProxyRoute(
         status: 200,
         headers: {
           "Content-Type": "image/png",
-          "Cache-Control": `public, max-age=${ttlSec}`,
+          "Cache-Control": `public, max-age=${ttlSec}, stale-if-error=${staleTtlSec}`,
           ...buildCorsHeaders(request, env.APP_ENV)
         }
       });
@@ -380,21 +512,45 @@ export async function handleTileProxyRoute(
 
   const ct = (upRes?.headers.get("content-type") ?? "").toLowerCase();
   if (!upRes || !upRes.ok || !ct.startsWith("image/")) {
+    if (edgeCache) {
+      const staleTile = await edgeCache.match(staleKeyReq);
+      if (staleTile) {
+        return new Response(staleTile.body, {
+          status: 200,
+          headers: {
+            "Content-Type": "image/png",
+            "Cache-Control": "public, max-age=30",
+            ...buildCorsHeaders(request, env.APP_ENV)
+          }
+        });
+      }
+    }
     return errorJson("UPSTREAM TILE UNAVAILABLE", "TILE_UPSTREAM_ERR", 502, request, env.APP_ENV);
   }
 
   const pngBytes = await upRes.arrayBuffer();
   if (edgeCache) {
     ctx.waitUntil(
-      edgeCache.put(
-        cacheKeyReq,
-        new Response(pngBytes, {
-          headers: {
-            "Content-Type": "image/png",
-            "Cache-Control": `public, max-age=${ttlSec}`
-          }
-        })
-      )
+      Promise.all([
+        edgeCache.put(
+          cacheKeyReq,
+          new Response(pngBytes.slice(0), {
+            headers: {
+              "Content-Type": "image/png",
+              "Cache-Control": `public, max-age=${ttlSec}`
+            }
+          })
+        ),
+        edgeCache.put(
+          staleKeyReq,
+          new Response(pngBytes.slice(0), {
+            headers: {
+              "Content-Type": "image/png",
+              "Cache-Control": `public, max-age=${staleTtlSec}`
+            }
+          })
+        )
+      ]).catch(() => {})
     );
   }
 
@@ -402,7 +558,7 @@ export async function handleTileProxyRoute(
     status: 200,
     headers: {
       "Content-Type": "image/png",
-      "Cache-Control": `public, max-age=${ttlSec}`,
+      "Cache-Control": `public, max-age=${ttlSec}, stale-if-error=${staleTtlSec}`,
       ...buildCorsHeaders(request, env.APP_ENV)
     }
   });
@@ -414,14 +570,34 @@ export async function handleFaaShardRoute(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+  if (
+    !checkEdgeRateLimit(`shard-ip:${ip}`, 60, 60_000) ||
+    !checkEdgeRateLimit(`shard-global:${normalizeAppEnv(env.APP_ENV)}`, 600, 60_000)
+  ) {
+    return errorJson(
+      "FAA SHARD RATE LIMIT EXCEEDED",
+      "RATE_LIMITED",
+      429,
+      request,
+      env.APP_ENV
+    );
+  }
+
   const match = url.pathname.match(/^\/api\/faa-shard\/([A-Za-z0-9_]{2})$/);
   if (!match?.[1]) {
-    return errorJson("INVALID FAA SHARD PREFIX", "INVALID_SHARD_PREFIX", 400, request, env.APP_ENV);
+    return errorJson(
+      "INVALID FAA SHARD PREFIX",
+      "INVALID_SHARD_PREFIX",
+      400,
+      request,
+      env.APP_ENV
+    );
   }
 
   const prefix = match[1].toUpperCase();
   const edgeCache = getEdgeCache();
-  const cacheReq = new Request(`https://cache.wngman.internal/faa-shard/v2/${prefix}`);
+  const cacheReq = new Request(buildEnvCacheUrl(env.APP_ENV, `faa-shard/v3/${prefix}`));
 
   if (edgeCache) {
     const hit = await edgeCache.match(cacheReq);
@@ -436,22 +612,41 @@ export async function handleFaaShardRoute(
   const assetRes = await fetchTimed(assetUrl, { Accept: "application/json" }, 5_000);
   const ct = (assetRes?.headers.get("content-type") ?? "").toLowerCase();
 
-  const payload: unknown =
-    assetRes && assetRes.ok && ct.includes("application/json")
-      ? await assetRes.json().catch(() => ({}))
-      : {};
+  if (!assetRes || !assetRes.ok || !ct.includes("application/json")) {
+    const status = assetRes?.status === 404 ? 404 : 502;
+    return errorJson(
+      "FAA SHARD UNAVAILABLE",
+      "FAA_SHARD_UNAVAILABLE",
+      status,
+      request,
+      env.APP_ENV
+    );
+  }
+
+  const payload = (await assetRes.json().catch(() => null)) as unknown;
+  if (!payload || typeof payload !== "object") {
+    return errorJson(
+      "INVALID FAA SHARD JSON",
+      "FAA_SHARD_UNAVAILABLE",
+      502,
+      request,
+      env.APP_ENV
+    );
+  }
 
   if (edgeCache) {
     ctx.waitUntil(
-      edgeCache.put(
-        cacheReq,
-        new Response(JSON.stringify(payload), {
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "public, max-age=86400"
-          }
-        })
-      )
+      edgeCache
+        .put(
+          cacheReq,
+          new Response(JSON.stringify(payload), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": "public, max-age=86400"
+            }
+          })
+        )
+        .catch(() => {})
     );
   }
 
@@ -460,38 +655,6 @@ export async function handleFaaShardRoute(
   });
 }
 
-export async function runScheduledGridpointRefresh(env: WorkerEnv): Promise<void> {
-  if (!env.MASTER_LIBRARY) return;
-  const raw = await env.MASTER_LIBRARY.get("nws_gridpoints_v1", "json").catch(
-    () => null
-  );
-  if (!raw || typeof raw !== "object") return;
-
-  const gridMap = raw as Record<string, GridpointCacheEntry>;
-  const headers = { "User-Agent": WORKER_USER_AGENT, Accept: "application/json" };
-  let updated = false;
-
-  for (const [sta, entry] of Object.entries(gridMap)) {
-    if (typeof entry?.lat !== "number" || typeof entry?.lon !== "number") continue;
-    const res = await fetchTimed(
-      `https://api.weather.gov/points/${entry.lat.toFixed(4)},${entry.lon.toFixed(4)}`,
-      headers
-    );
-    if (!res || !res.ok) continue;
-    const j = (await res.json().catch(() => ({}))) as {
-      properties?: { forecastHourly?: string };
-    };
-    if (j.properties?.forecastHourly) {
-      gridMap[sta] = {
-        ...entry,
-        forecastHourly: j.properties.forecastHourly,
-        updatedAt: new Date().toISOString()
-      };
-      updated = true;
-    }
-  }
-
-  if (updated) {
-    await env.MASTER_LIBRARY.put("nws_gridpoints_v1", JSON.stringify(gridMap));
-  }
+export async function runScheduledGridpointRefresh(_env: WorkerEnv): Promise<void> {
+  // NWS gridpoints are cached on-demand in 7-day env-namespaced Edge Cache (zero KV dependency)
 }

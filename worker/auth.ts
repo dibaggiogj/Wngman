@@ -1,7 +1,9 @@
-import type {
-  CompactPolicyMapDto,
-  SignedTokenPayload,
-  WorkerEnv
+import {
+  getAdminDoStub,
+  normalizeAppEnv,
+  type CompactPolicyMapDto,
+  type SignedTokenPayload,
+  type WorkerEnv
 } from "./types";
 
 interface RateBucket {
@@ -9,6 +11,8 @@ interface RateBucket {
   resetAt: number;
 }
 
+const MAX_RATE_BUCKETS = 4_096;
+const MAX_WORKERS_PBKDF2_ITERATIONS = 100_000;
 const rateBuckets = new Map<string, RateBucket>();
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -59,21 +63,24 @@ function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
-export async function signWngmanToken(
-  payload: SignedTokenPayload,
-  jwtSecret: string
-): Promise<string> {
+export async function importHmacSigningKey(jwtSecret: string): Promise<CryptoKey> {
   const secret = jwtSecret.trim();
   if (secret.length < 16) {
     throw new Error("JWT_SECRET_NOT_CONFIGURED");
   }
-  const key = await crypto.subtle.importKey(
+  return crypto.subtle.importKey(
     "raw",
     toArrayBuffer(new TextEncoder().encode(secret)),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"]
   );
+}
+
+export async function signWngmanTokenWithKey(
+  payload: SignedTokenPayload,
+  key: CryptoKey
+): Promise<string> {
   const payloadB64 = base64UrlEncode(
     new TextEncoder().encode(JSON.stringify(payload))
   );
@@ -83,6 +90,14 @@ export async function signWngmanToken(
     toArrayBuffer(new TextEncoder().encode(payloadB64))
   );
   return `wng_${payloadB64}.${base64UrlEncode(new Uint8Array(sigBuf))}`;
+}
+
+export async function signWngmanToken(
+  payload: SignedTokenPayload,
+  jwtSecret: string
+): Promise<string> {
+  const key = await importHmacSigningKey(jwtSecret);
+  return signWngmanTokenWithKey(payload, key);
 }
 
 export async function verifyWngmanToken(
@@ -130,6 +145,10 @@ export async function verifyWngmanToken(
     }
     return {
       role: parsed.role,
+      ...(typeof parsed.env === "string" && parsed.env.trim()
+        ? { env: normalizeAppEnv(parsed.env) }
+        : {}),
+      ...(typeof parsed.sv === "number" ? { sv: parsed.sv } : {}),
       ...(typeof parsed.g === "string" && parsed.g.trim()
         ? { g: parsed.g.trim().toUpperCase() }
         : {}),
@@ -144,11 +163,29 @@ export async function verifyWngmanToken(
   }
 }
 
+export function isPbkdf2HashMisconfigured(storedHashSpec: string): boolean {
+  const parts = storedHashSpec.trim().split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return true;
+  const iterations = Number(parts[1]);
+  return (
+    !Number.isInteger(iterations) ||
+    iterations < 10_000 ||
+    iterations > MAX_WORKERS_PBKDF2_ITERATIONS
+  );
+}
+
 export async function hashAdminPasswordPbkdf2(
   password: string,
   saltBytes?: Uint8Array,
-  iterations = 100_000
+  iterations = MAX_WORKERS_PBKDF2_ITERATIONS
 ): Promise<string> {
+  if (
+    !Number.isInteger(iterations) ||
+    iterations < 10_000 ||
+    iterations > MAX_WORKERS_PBKDF2_ITERATIONS
+  ) {
+    throw new Error("PBKDF2_ITERATIONS_OUT_OF_RANGE");
+  }
   const salt = saltBytes ?? crypto.getRandomValues(new Uint8Array(16));
   const baseKey = await crypto.subtle.importKey(
     "raw",
@@ -174,13 +211,9 @@ export async function verifyAdminPasswordPbkdf2(
   password: string,
   storedHashSpec: string
 ): Promise<boolean> {
+  if (isPbkdf2HashMisconfigured(storedHashSpec)) return false;
   const parts = storedHashSpec.trim().split("$");
-  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
-
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 10_000 || iterations > 600_000) {
-    return false;
-  }
 
   try {
     const salt = base64UrlDecode(parts[2]!);
@@ -266,27 +299,41 @@ export async function computeTotpCode(
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
+export async function verifyTotpCodeReturningStep(
+  submittedCode: string,
+  base32Secret: string,
+  nowMs = Date.now()
+): Promise<number | null> {
+  const code = submittedCode.trim();
+  if (!/^\d{6}$/.test(code) || !base32Secret.trim()) {
+    return null;
+  }
+  const currentStep = Math.floor(nowMs / 30_000);
+  for (const offset of [-1, 0, 1]) {
+    try {
+      const step = currentStep + offset;
+      const candidate = await computeTotpCode(base32Secret, step);
+      if (timingSafeEqualStrings(code, candidate)) {
+        return step;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export async function verifyTotpCode(
   submittedCode: string,
   base32Secret: string,
   nowMs = Date.now()
 ): Promise<boolean> {
-  const code = submittedCode.trim();
-  if (!/^\d{6}$/.test(code) || !base32Secret.trim()) {
-    return false;
-  }
-  const currentStep = Math.floor(nowMs / 30_000);
-  for (const offset of [-1, 0, 1]) {
-    try {
-      const candidate = await computeTotpCode(base32Secret, currentStep + offset);
-      if (timingSafeEqualStrings(code, candidate)) {
-        return true;
-      }
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  const step = await verifyTotpCodeReturningStep(
+    submittedCode,
+    base32Secret,
+    nowMs
+  );
+  return step !== null;
 }
 
 export function isAllowedAdminEmail(emailRaw: string, env: WorkerEnv): boolean {
@@ -308,6 +355,28 @@ export function isAllowedAdminEmail(emailRaw: string, env: WorkerEnv): boolean {
   return matched;
 }
 
+export function resolveDedicatedAdminJwtSecret(env: WorkerEnv):
+  | { readonly ok: true; readonly secret: string }
+  | { readonly ok: false; readonly code: string; readonly error: string } {
+  const adminSecret = (env.ADMIN_JWT_SECRET ?? "").trim();
+  const crewSecret = (env.JWT_SECRET ?? "").trim();
+  if (adminSecret.length < 16) {
+    return {
+      ok: false,
+      code: "ADMIN_SECRET_UNCONFIGURED",
+      error: "DEDICATED ADMIN_JWT_SECRET NOT CONFIGURED"
+    };
+  }
+  if (crewSecret && timingSafeEqualStrings(adminSecret, crewSecret)) {
+    return {
+      ok: false,
+      code: "ADMIN_SECRET_UNCONFIGURED",
+      error: "ADMIN_JWT_SECRET MUST BE DISTINCT FROM JWT_SECRET"
+    };
+  }
+  return { ok: true, secret: adminSecret };
+}
+
 export function evaluateGroupTokenAccess(
   policyMap: CompactPolicyMapDto,
   tokenGroupId: string | undefined,
@@ -326,62 +395,28 @@ export function evaluateGroupTokenAccess(
       readonly code: string;
       readonly error: string;
     } {
-  const resolvedGroupId =
-    tokenGroupId?.trim().toUpperCase() || policyMap.defaultGroupId;
+  if (policyMap.unavailable) {
+    return { ok: false, status: 503, code: "AUTH_UNAVAILABLE", error: "CREW POLICY TEMPORARILY UNAVAILABLE" };
+  }
+  const resolvedGroupId = tokenGroupId?.trim().toUpperCase() || policyMap.defaultGroupId;
   const policy = resolvedGroupId ? policyMap.groups[resolvedGroupId] : undefined;
   if (!policy) {
-    return {
-      ok: false,
-      status: 403,
-      code: "CREW_TOKEN_INVALID",
-      error: "INVALID CREW ACCESS TOKEN"
-    };
+    return { ok: false, status: 403, code: "CREW_TOKEN_INVALID", error: "INVALID CREW ACCESS TOKEN" };
   }
   if (policy.status === "SUSPENDED") {
-    return {
-      ok: false,
-      status: 403,
-      code: "CREW_GROUP_SUSPENDED",
-      error: "CREW ACCESS SUSPENDED"
-    };
+    return { ok: false, status: 403, code: "CREW_GROUP_SUSPENDED", error: "CREW ACCESS SUSPENDED" };
   }
   if (policy.status !== "ACTIVE") {
-    return {
-      ok: false,
-      status: 403,
-      code: "CREW_TOKEN_REVOKED",
-      error: "CREW ACCESS REVOKED"
-    };
+    return { ok: false, status: 403, code: "CREW_TOKEN_REVOKED", error: "CREW ACCESS REVOKED" };
   }
-
   const ver = tokenVersion ?? 1;
   if (ver === policy.activeVersion) {
-    return {
-      ok: true,
-      groupId: policy.groupId,
-      isGrace: false,
-      graceExpiresAt: null
-    };
+    return { ok: true, groupId: policy.groupId, isGrace: false, graceExpiresAt: null };
   }
-  if (
-    policy.graceVersion !== null &&
-    ver === policy.graceVersion &&
-    policy.graceExpiresAt !== null &&
-    nowMs < policy.graceExpiresAt
-  ) {
-    return {
-      ok: true,
-      groupId: policy.groupId,
-      isGrace: true,
-      graceExpiresAt: policy.graceExpiresAt
-    };
+  if (policy.graceVersion !== null && ver === policy.graceVersion && policy.graceExpiresAt !== null && nowMs < policy.graceExpiresAt) {
+    return { ok: true, groupId: policy.groupId, isGrace: true, graceExpiresAt: policy.graceExpiresAt };
   }
-  return {
-    ok: false,
-    status: 403,
-    code: "CREW_TOKEN_REVOKED",
-    error: "CREW QR ROTATED — SCAN UPDATED CREW QR"
-  };
+  return { ok: false, status: 403, code: "CREW_TOKEN_REVOKED", error: "CREW QR ROTATED — SCAN UPDATED CREW QR" };
 }
 
 export async function verifyCrewRequest(
@@ -438,6 +473,16 @@ export async function verifyCrewRequest(
     };
   }
 
+  const expectedEnv = normalizeAppEnv(env.APP_ENV);
+  if (verified.env && verified.env !== expectedEnv) {
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_TOKEN_INVALID",
+      error: "CROSS-ENVIRONMENT CREW TOKEN REJECTED"
+    };
+  }
+
   const groupCheck = evaluateGroupTokenAccess(
     policyMap,
     verified.g,
@@ -459,18 +504,19 @@ export async function verifyCrewRequest(
 
 export async function verifyAdminRequest(
   request: Request,
-  env: WorkerEnv
+  env: WorkerEnv,
+  nowMs = Date.now()
 ): Promise<
   | { readonly ok: true; readonly email: string }
   | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string }
 > {
-  const secret = (env.JWT_SECRET ?? "").trim();
-  if (secret.length < 16) {
+  const secretCheck = resolveDedicatedAdminJwtSecret(env);
+  if (!secretCheck.ok) {
     return {
       ok: false,
       status: 503,
-      code: "ADMIN_UNCONFIGURED",
-      error: "ADMIN AUTHENTICATION NOT CONFIGURED"
+      code: secretCheck.code,
+      error: secretCheck.error
     };
   }
 
@@ -484,10 +530,14 @@ export async function verifyAdminRequest(
     };
   }
 
-  const payload = await verifyWngmanToken(token, secret);
+  const payload = await verifyWngmanToken(token, secretCheck.secret, nowMs);
+  const expectedEnv = normalizeAppEnv(env.APP_ENV);
   if (
     !payload ||
     payload.role !== "admin" ||
+    typeof payload.exp !== "number" ||
+    nowMs > payload.exp ||
+    (payload.env && payload.env !== expectedEnv) ||
     !payload.email ||
     !isAllowedAdminEmail(payload.email, env)
   ) {
@@ -499,14 +549,48 @@ export async function verifyAdminRequest(
     };
   }
 
+  try {
+    const adminStub = getAdminDoStub(env);
+    const stateRes = await adminStub.fetch("https://internal/admin-auth/state");
+    if (!stateRes.ok) {
+      return {
+        ok: false,
+        status: 503,
+        code: "ADMIN_AUTH_UNAVAILABLE",
+        error: "ADMIN SESSION STORE UNAVAILABLE"
+      };
+    }
+    const stateJson = (await stateRes.json()) as { sessionVersion?: number };
+    const activeSv = Math.max(1, Number(stateJson.sessionVersion) || 1);
+    if ((payload.sv ?? 1) !== activeSv) {
+      return {
+        ok: false,
+        status: 403,
+        code: "ADMIN_TOKEN_REVOKED",
+        error: "ADMIN SESSION LOCKED OR EXPIRED"
+      };
+    }
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      code: "ADMIN_AUTH_UNAVAILABLE",
+      error: "ADMIN SESSION STORE UNAVAILABLE"
+    };
+  }
+
   return { ok: true, email: payload.email };
 }
 
-function pruneRateBucketsIfLarge(nowMs: number): void {
-  if (rateBuckets.size > 2_000) {
-    for (const [k, v] of rateBuckets.entries()) {
-      if (nowMs >= v.resetAt) rateBuckets.delete(k);
-    }
+function enforceRateBucketsBound(nowMs: number): void {
+  if (rateBuckets.size < MAX_RATE_BUCKETS) return;
+  for (const [k, v] of rateBuckets.entries()) {
+    if (nowMs >= v.resetAt) rateBuckets.delete(k);
+  }
+  while (rateBuckets.size >= MAX_RATE_BUCKETS) {
+    const oldestKey = rateBuckets.keys().next().value;
+    if (!oldestKey) break;
+    rateBuckets.delete(oldestKey);
   }
 }
 
@@ -516,9 +600,10 @@ export function checkEdgeRateLimit(
   windowMs = 60_000,
   nowMs = Date.now()
 ): boolean {
-  pruneRateBucketsIfLarge(nowMs);
   const existing = rateBuckets.get(bucketKey);
   if (!existing || nowMs >= existing.resetAt) {
+    rateBuckets.delete(bucketKey);
+    enforceRateBucketsBound(nowMs);
     rateBuckets.set(bucketKey, { count: 1, resetAt: nowMs + windowMs });
     return true;
   }
@@ -526,6 +611,8 @@ export function checkEdgeRateLimit(
     return false;
   }
   existing.count += 1;
+  rateBuckets.delete(bucketKey);
+  rateBuckets.set(bucketKey, existing);
   return true;
 }
 
@@ -544,13 +631,16 @@ export function recordRateBucketFailure(
   windowMs: number,
   nowMs = Date.now()
 ): void {
-  pruneRateBucketsIfLarge(nowMs);
   const existing = rateBuckets.get(bucketKey);
   if (!existing || nowMs >= existing.resetAt) {
+    rateBuckets.delete(bucketKey);
+    enforceRateBucketsBound(nowMs);
     rateBuckets.set(bucketKey, { count: 1, resetAt: nowMs + windowMs });
     return;
   }
   existing.count += 1;
+  rateBuckets.delete(bucketKey);
+  rateBuckets.set(bucketKey, existing);
 }
 
 export function clearEdgeRateLimitsForTests(): void {

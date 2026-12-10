@@ -399,8 +399,8 @@ export async function handleFlightLookupRoute(
   if (!crewAuth.ok) {
     return errorJson(
       crewAuth.error,
-      "CREW_TOKEN_REVOKED",
-      403,
+      crewAuth.status === 503 ? crewAuth.code : "CREW_TOKEN_REVOKED",
+      crewAuth.status,
       request,
       env.APP_ENV
     );

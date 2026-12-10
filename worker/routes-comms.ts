@@ -23,12 +23,15 @@ import {
   getAdminDoStub,
   getCrewRoomStub,
   getStationHubStub,
+  isAllowedOrigin,
   jsonResponse,
+  normalizeAppEnv,
   normalizeWorkerStationIcao,
   type WorkerEnv
 } from "./types";
 
 const UNLOCK_FAIL_MAX = 5;
+const UNLOCK_COARSE_IP_FAIL_MAX = 40;
 const UNLOCK_LOCKOUT_MS = 15 * 60 * 1000;
 
 function getEdgeCache(): Cache | null {
@@ -66,8 +69,8 @@ export async function handleCrewUnlockRoute(
   env: WorkerEnv
 ): Promise<Response> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-  const failBucketKey = `crew-unlock-fail:${ip}`;
-  if (isRateBucketExhausted(failBucketKey, UNLOCK_FAIL_MAX)) {
+  const coarseIpBucketKey = `crew-unlock-ip:${ip}`;
+  if (isRateBucketExhausted(coarseIpBucketKey, UNLOCK_COARSE_IP_FAIL_MAX)) {
     return errorJson(
       "TOO MANY UNLOCK ATTEMPTS — WAIT 15 MINUTES",
       "RATE_LIMITED",
@@ -96,6 +99,17 @@ export async function handleCrewUnlockRoute(
 
   const { inviteCode, qrPayload, deviceId, currentGroupId, confirmSwitch } = parsed.data;
   const cleanDeviceId = (deviceId ?? "").trim().slice(0, 48);
+  const failBucketKey = `crew-unlock-fail:${ip}:${cleanDeviceId || "anon"}`;
+  if (isRateBucketExhausted(failBucketKey, UNLOCK_FAIL_MAX)) {
+    return errorJson(
+      "TOO MANY UNLOCK ATTEMPTS — WAIT 15 MINUTES",
+      "RATE_LIMITED",
+      429,
+      request,
+      env.APP_ENV
+    );
+  }
+
   const candidateQr = (qrPayload ?? "").trim() || (inviteCode ?? "").trim();
   const isQrInput =
     Boolean(qrPayload?.trim()) ||
@@ -104,14 +118,22 @@ export async function handleCrewUnlockRoute(
 
   const adminStub = getAdminDoStub(env);
   let doPayload: Record<string, unknown>;
+  let validSignedQr = false;
 
   if (isQrInput) {
     const innerToken = unpackCrewInviteQrToken(candidateQr);
     const verified = innerToken ? await verifyWngmanToken(innerToken, jwtSecret) : null;
-    if (!verified || verified.role !== "crew") {
+    const expectedEnv = normalizeAppEnv(env.APP_ENV);
+    if (
+      !verified ||
+      verified.role !== "crew" ||
+      (verified.env && verified.env !== expectedEnv)
+    ) {
       recordRateBucketFailure(failBucketKey, UNLOCK_LOCKOUT_MS);
+      recordRateBucketFailure(coarseIpBucketKey, UNLOCK_LOCKOUT_MS);
       return errorJson("INVALID CREW INVITE QR", "CREW_TOKEN_INVALID", 403, request, env.APP_ENV);
     }
+    validSignedQr = true;
     doPayload = {
       mode: "qr",
       ...(verified.g ? { groupId: verified.g } : {}),
@@ -143,11 +165,11 @@ export async function handleCrewUnlockRoute(
 
   if (!result.ok) {
     if (
-      result.code === "CREW_ACCESS_DENIED" ||
-      result.code === "CREW_TOKEN_INVALID" ||
-      result.code === "CREW_TOKEN_REVOKED"
+      !validSignedQr &&
+      (result.code === "CREW_ACCESS_DENIED" || result.code === "CREW_TOKEN_INVALID")
     ) {
       recordRateBucketFailure(failBucketKey, UNLOCK_LOCKOUT_MS);
+      recordRateBucketFailure(coarseIpBucketKey, UNLOCK_LOCKOUT_MS);
     }
     return errorJson(result.error, result.code, result.status, request, env.APP_ENV);
   }
@@ -173,6 +195,7 @@ export async function handleCrewUnlockRoute(
   const crewToken = await signWngmanToken(
     {
       role: "crew",
+      env: normalizeAppEnv(env.APP_ENV),
       g: result.groupId,
       v: result.version,
       ...(cleanDeviceId ? { deviceId: cleanDeviceId } : {}),
@@ -254,6 +277,19 @@ export async function handleCommsAndVoiceRoutes(
   env: WorkerEnv,
   ctx: ExecutionContext
 ): Promise<Response> {
+  const prePath = url.pathname.replace(/\/+$/, "");
+  if (prePath === "/api/room/ws") {
+    const wsOrigin = request.headers.get("Origin");
+    if (!wsOrigin || !isAllowedOrigin(wsOrigin, env.APP_ENV)) {
+      return errorJson(
+        "VALID ORIGIN HEADER REQUIRED FOR WEBSOCKET",
+        "FORBIDDEN_ORIGIN",
+        403,
+        null,
+        env.APP_ENV
+      );
+    }
+  }
   const policyMap = await getCachedGroupPolicyMap(env);
   const auth = await verifyCrewRequest(request, url, env, policyMap);
   if (!auth.ok) {

@@ -30,12 +30,65 @@ export { CrewRoomDO, GlobalAdminDO, StationHubDO };
 
 const MAX_JSON_BODY_BYTES = 65_536;
 
+async function enforceStreamingBodyCap(
+  request: Request,
+  maxBytes: number
+): Promise<{ readonly ok: true; readonly request: Request } | { readonly ok: false }> {
+  const clHeader = Number(request.headers.get("Content-Length") ?? "0");
+  if (clHeader > maxBytes) {
+    return { ok: false };
+  }
+  if (!request.body) {
+    return { ok: true, request };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return { ok: false };
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Stream already closed or cancelled
+    }
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const nextReq = new Request(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body: merged
+  });
+  return { ok: true, request: nextReq };
+}
+
 export default {
   async fetch(
-    request: Request,
+    initialRequest: Request,
     env: WorkerEnv,
     ctx: ExecutionContext
   ): Promise<Response> {
+    let request = initialRequest;
     const origin = request.headers.get("Origin");
     if (origin && !isAllowedOrigin(origin, env.APP_ENV)) {
       return errorJson(
@@ -55,8 +108,8 @@ export default {
     }
 
     if (request.method === "POST" || request.method === "PUT") {
-      const clHeader = Number(request.headers.get("Content-Length") ?? "0");
-      if (clHeader > MAX_JSON_BODY_BYTES) {
+      const capped = await enforceStreamingBodyCap(request, MAX_JSON_BODY_BYTES);
+      if (!capped.ok) {
         return errorJson(
           "REQUEST PAYLOAD EXCEEDS 64 KB LIMIT",
           "PAYLOAD_TOO_LARGE",
@@ -65,16 +118,7 @@ export default {
           env.APP_ENV
         );
       }
-      const clonedBytes = await request.clone().arrayBuffer();
-      if (clonedBytes.byteLength > MAX_JSON_BODY_BYTES) {
-        return errorJson(
-          "REQUEST PAYLOAD EXCEEDS 64 KB LIMIT",
-          "PAYLOAD_TOO_LARGE",
-          413,
-          request,
-          env.APP_ENV
-        );
-      }
+      request = capped.request;
     }
 
     const url = new URL(request.url);

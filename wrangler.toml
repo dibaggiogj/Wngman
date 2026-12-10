@@ -1,14 +1,15 @@
 #:schema node_modules/wrangler/config-schema.json
-name = "wngman-api"
+name = "downlock-api-dev"
 main = "worker/index.ts"
 compatibility_date = "2025-02-04"
 workers_dev = false
 
 # Encrypted Worker secrets (set via Cloudflare Dashboard or `wrangler secret put` — NEVER place values here):
-# - JWT_SECRET             : HMAC-SHA256 signing key for Crew & Admin tokens
+# - JWT_SECRET             : HMAC-SHA256 signing key for Crew invite/session tokens (MUST be distinct per env)
+# - ADMIN_JWT_SECRET       : Dedicated HMAC-SHA256 signing key for 3FA Owner Admin sessions (MUST differ from JWT_SECRET)
 # - CREW_INVITE_CODE       : Revocable backup Crew Comms invite code
 # - ADMIN_EMAILS           : Comma-separated Owner allowlist
-# - ADMIN_PASSWORD_HASH    : PBKDF2-SHA256 salted hash (`pbkdf2$<iter>$<saltB64>$<hashB64>`)
+# - ADMIN_PASSWORD_HASH    : PBKDF2-SHA256 salted hash (`pbkdf2$<10000..100000>$<saltB64>$<hashB64>`)
 # - ADMIN_TOTP_SECRET      : Base32 RFC 6238 secret for Google Authenticator
 # - AERODATABOX_API_KEY    : AeroDataBox upstream key
 # - FLIGHTAWARE_API_KEY    : Optional FlightAware AeroAPI fallback key

@@ -55,6 +55,18 @@ export function clearAdminSession(): void {
   emitAppEvent("admin_session_changed", { unlocked: false });
 }
 
+export async function logoutAdminSession(): Promise<void> {
+  const tok = readSessionValue(ADMIN_TOKEN_KEY);
+  if (tok) {
+    await apiFetchJson("/api/admin/logout", {
+      method: "POST",
+      auth: "admin",
+      diagnosticScope: "ADMIN_LOGOUT"
+    }).catch(() => {});
+  }
+  clearAdminSession();
+}
+
 export function handleAdminAuthFailure(err: unknown): boolean {
   if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
     clearAdminSession();

@@ -190,6 +190,7 @@ export async function createStatefulWorkerEnv(options?: {
   readonly crewInviteCode?: string;
   readonly aeroDataBoxApiKey?: string;
   readonly appEnv?: string;
+  readonly adminJwtSecret?: string;
 }): Promise<{
   readonly env: WorkerEnv;
   readonly stats: {
@@ -284,6 +285,7 @@ export async function createStatefulWorkerEnv(options?: {
     GLOBAL_ADMIN: adminNs,
     APP_ENV: options?.appEnv ?? "production",
     JWT_SECRET: TEST_JWT_SECRET,
+    ADMIN_JWT_SECRET: options?.adminJwtSecret ?? TEST_ADMIN_JWT_SECRET,
     CREW_INVITE_CODE: options?.crewInviteCode ?? TEST_CREW_CODE,
     ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",
     ADMIN_PASSWORD_HASH: passwordHash,

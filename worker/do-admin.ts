@@ -4,8 +4,12 @@ import {
   AdminSendTemplateSchema,
   AdminUpdateGroupSchema,
   CrewGroupsRepo,
-   DEFAULT_SEND_TEMPLATE
+  DEFAULT_SEND_TEMPLATE
 } from "./crew-groups";
+import {
+  RATING_KEYS,
+  handleAdminDoAuthSubroute
+} from "./do-admin-helpers";
 import {
   jsonResponse,
   type ApiSettingsRecord,
@@ -56,6 +60,8 @@ interface MonthlyUsageRecord {
   updatedAt?: string;
 }
 
+const MAX_STORED_FEEDBACK_ITEMS = 5_000;
+
 const DEFAULT_API_SETTINGS: ApiSettingsRecord = {
   provider: "APIMARKET",
   monthlyUnitCap: 4800,
@@ -63,14 +69,6 @@ const DEFAULT_API_SETTINGS: ApiSettingsRecord = {
   tailCacheMinutes: 5,
   updatedAt: "2026-12-03T00:00:00.000Z"
 };
-
-const RATING_KEYS = [
-  "overall",
-  "safety",
-  "voice",
-  "library",
-  "speed"
-] as const;
 
 function currentUtcMonthKey(): string {
   const d = new Date(Date.now());
@@ -115,6 +113,8 @@ export class GlobalAdminDO implements DurableObject {
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_items(status);
+      CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_items(created_at DESC);
       CREATE TABLE IF NOT EXISTS cost_entries (
         id TEXT PRIMARY KEY,
         billing_month TEXT NOT NULL,
@@ -166,6 +166,16 @@ export class GlobalAdminDO implements DurableObject {
   public async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
+    const adminAuthRes = await handleAdminDoAuthSubroute(
+      path,
+      request,
+      (k, f) => this.getKv(k, f),
+      (k, v) => this.setKv(k, v)
+    );
+    if (adminAuthRes) {
+      return adminAuthRes;
+    }
+
     const defRow = this.groupsRepo.ensureDefaultGroupSeeded(
       this.getInviteMeta(),
       this.env.CREW_INVITE_CODE
@@ -333,7 +343,13 @@ export class GlobalAdminDO implements DurableObject {
     }
 
     if (path === "/rotate-invite" && request.method === "POST") {
-      const rotated = this.groupsRepo.rotateGroup(defRow.group_id, 0)!;
+      // Legacy emergency 0-day alias: applies 0-day grace for THIS rotation only without zeroing stored grace_days
+      const rotated = this.groupsRepo.rotateGroup(
+        defRow.group_id,
+        0,
+        Date.now(),
+        false
+      )!;
       const rotatedAt =
         new Date(rotated.rotatedAt).toISOString().slice(0, 16).replace("T", " ") + "Z";
       this.setKv("crew_invite_meta", {
@@ -473,6 +489,10 @@ export class GlobalAdminDO implements DurableObject {
         JSON.stringify({ ...body, category }),
         now,
         now
+      );
+      this.ctx.storage.sql.exec(
+        "DELETE FROM feedback_items WHERE id NOT IN (SELECT id FROM feedback_items ORDER BY created_at DESC LIMIT ?)",
+        MAX_STORED_FEEDBACK_ITEMS
       );
       return jsonResponse({ ok: true, id });
     }

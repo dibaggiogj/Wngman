@@ -1,10 +1,14 @@
 import {
   checkEdgeRateLimit,
+  importHmacSigningKey,
   isAllowedAdminEmail,
+  isPbkdf2HashMisconfigured,
+  resolveDedicatedAdminJwtSecret,
   signWngmanToken,
+  signWngmanTokenWithKey,
   verifyAdminPasswordPbkdf2,
   verifyAdminRequest,
-  verifyTotpCode
+  verifyTotpCodeReturningStep
 } from "./auth";
 import {
   AdminApiSettingsUpdateSchema,
@@ -14,11 +18,18 @@ import {
   AdminUpdateGroupSchema,
   invalidateGroupPolicyCache
 } from "./crew-groups";
+import {
+  AdminCostEntryBodySchema,
+  AdminFeedbackStatusUpdateSchema,
+  PublicFeedbackBodySchema,
+  RATING_KEYS
+} from "./do-admin-helpers";
 import { invalidateApiSettingsCache } from "./flight-settings-cache";
 import {
   errorJson,
   getAdminDoStub,
   jsonResponse,
+  normalizeAppEnv,
   type AdminCrewGroupRecord,
   type WorkerEnv
 } from "./types";
@@ -33,11 +44,13 @@ interface InviteMetaDto {
 
 async function attachSignedGroupCrewToken(
   group: AdminCrewGroupRecord,
-  jwtSecret: string
+  jwtSecret: string,
+  appEnv?: string
 ): Promise<AdminCrewGroupRecord & { readonly crewToken: string }> {
   const crewToken = await signWngmanToken(
     {
       role: "crew",
+      env: normalizeAppEnv(appEnv),
       g: group.groupId,
       v: group.activeVersion,
       iat: Date.now()
@@ -54,55 +67,53 @@ export async function handlePublicFeedbackRoute(
   if (request.method !== "POST") {
     return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
   }
-
-  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-  if (!checkEdgeRateLimit(`feedback:${ip}`, 10, 60_000)) {
-    return errorJson("FEEDBACK RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
-  }
-
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || typeof body !== "object") {
-    return errorJson("INVALID JSON PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
-  }
-
-  const rawCat = String(body.category ?? "FEEDBACK").trim().toUpperCase();
-  if (rawCat !== "FEEDBACK" && rawCat !== "BUG" && rawCat !== "FEATURE") {
-    return errorJson("INVALID FEEDBACK CATEGORY", "INVALID_CATEGORY", 400, request, env.APP_ENV);
-  }
-
-  const title = String(body.title ?? "").trim().slice(0, 120);
-  const message = String(body.message ?? "").trim().slice(0, 2_500);
-  const diagnostics = String(body.diagnostics ?? "").trim().slice(0, 4_000);
-  const station = String(body.station ?? "---")
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z-]/g, "")
-    .slice(0, 4);
-  const appVersion = String(body.appVersion ?? "2.0.0").trim().slice(0, 16);
-  const severity = String(body.severity ?? "").trim().toUpperCase().slice(0, 12);
-
-  const ratingsRaw =
-    body.ratings && typeof body.ratings === "object"
-      ? (body.ratings as Record<string, unknown>)
-      : {};
-  const cleanRatings: Record<string, number> = {};
-  let hasRating = false;
-  for (const [k, v] of Object.entries(ratingsRaw)) {
-    const n = Number(v);
-    if (Number.isFinite(n) && n >= 1 && n <= 5) {
-      cleanRatings[k.slice(0, 24)] = Math.round(n);
-      hasRating = true;
-    }
-  }
-
-  if (!message && !title && !hasRating) {
+  const rawBody = await request.json().catch(() => null);
+  const parsed = PublicFeedbackBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const issueMsg = parsed.error.issues[0]?.message ?? "";
+    const isCatErr = issueMsg.includes("CATEGORY");
     return errorJson(
-      "SUBMISSION CANNOT BE EMPTY",
-      "EMPTY_FEEDBACK",
+      isCatErr ? "INVALID FEEDBACK CATEGORY" : "INVALID FEEDBACK PAYLOAD",
+      isCatErr ? "INVALID_CATEGORY" : "BAD_REQUEST",
       400,
       request,
       env.APP_ENV
     );
+  }
+
+  const body = parsed.data;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+  const cleanDevice =
+    (body.deviceId || request.headers.get("X-Wngman-Device-Id") || "").trim().slice(0, 48) ||
+    "anon";
+  if (
+    !checkEdgeRateLimit(`feedback:${ip}:${cleanDevice}`, 10, 60_000) ||
+    !checkEdgeRateLimit(`feedback-ip:${ip}`, 60, 60_000)
+  ) {
+    return errorJson("FEEDBACK RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+  }
+
+  const rawCat = body.category ?? "FEEDBACK";
+  const title = (body.title ?? "").trim().slice(0, 120);
+  const message = (body.message ?? "").trim().slice(0, 2_500);
+  const diagnostics = (body.diagnostics ?? "").trim().slice(0, 4_000);
+  const station = (body.station ?? "---").trim().toUpperCase().replace(/[^A-Z-]/g, "").slice(0, 4);
+  const appVersion = (body.appVersion ?? "2.0.0").trim().slice(0, 16);
+  const severity = (body.severity ?? "").trim().toUpperCase().slice(0, 12);
+
+  const cleanRatings: Record<string, number> = {};
+  let hasRating = false;
+  if (body.ratings) {
+    for (const k of RATING_KEYS) {
+      const n = body.ratings[k];
+      if (typeof n === "number" && n >= 1 && n <= 5) {
+        cleanRatings[k] = n;
+        hasRating = true;
+      }
+    }
+  }
+  if (!message && !title && !hasRating) {
+    return errorJson("SUBMISSION CANNOT BE EMPTY", "EMPTY_FEEDBACK", 400, request, env.APP_ENV);
   }
 
   const adminStub = getAdminDoStub(env);
@@ -120,7 +131,6 @@ export async function handlePublicFeedbackRoute(
       ...(hasRating ? { ratings: cleanRatings } : {})
     })
   });
-
   return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
 }
 
@@ -131,7 +141,7 @@ export async function handleAdminRoutes(
 ): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, "");
 
-  // 1. 3-Factor Owner Login (Email Allowlist + PBKDF2 Password + 6-Digit TOTP)
+  // 1. 3-Factor Owner Login (Email Allowlist + PBKDF2 <= 100k + Single-Use TOTP + Dedicated ADMIN_JWT_SECRET)
   if (path === "/api/admin/login" && request.method === "POST") {
     const ip = request.headers.get("CF-Connecting-IP") ?? "local";
     if (!checkEdgeRateLimit(`admin-login:${ip}`, 5, 60_000)) {
@@ -144,23 +154,24 @@ export async function handleAdminRoutes(
       );
     }
 
-    const jwtSecret = (env.JWT_SECRET ?? "").trim();
+    const adminSecretCheck = resolveDedicatedAdminJwtSecret(env);
+    if (!adminSecretCheck.ok) {
+      return errorJson(adminSecretCheck.error, adminSecretCheck.code, 503, request, env.APP_ENV);
+    }
     const passHash = (env.ADMIN_PASSWORD_HASH ?? "").trim();
     const totpSecret = (env.ADMIN_TOTP_SECRET ?? "").trim();
+    if (!env.ADMIN_EMAILS?.trim() || !passHash || !totpSecret) {
+      return errorJson("OWNER ADMIN SECRETS NOT CONFIGURED", "ADMIN_UNCONFIGURED", 503, request, env.APP_ENV);
+    }
+    if (isPbkdf2HashMisconfigured(passHash)) {
+      return errorJson("ADMIN_PASSWORD_HASH MUST USE PBKDF2 WITH 10000..100000 ITERATIONS", "ADMIN_HASH_MISCONFIGURED", 503, request, env.APP_ENV);
+    }
 
-    if (
-      jwtSecret.length < 16 ||
-      !env.ADMIN_EMAILS?.trim() ||
-      !passHash ||
-      !totpSecret
-    ) {
-      return errorJson(
-        "OWNER ADMIN SECRETS NOT CONFIGURED",
-        "ADMIN_UNCONFIGURED",
-        503,
-        request,
-        env.APP_ENV
-      );
+    const adminStub = getAdminDoStub(env);
+    const preStateRes = await adminStub.fetch("https://internal/admin-auth/state");
+    const preState = (await preStateRes.json().catch(() => ({}))) as { lockedUntil?: number };
+    if (typeof preState.lockedUntil === "number" && preState.lockedUntil > Date.now()) {
+      return errorJson("TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES", "RATE_LIMITED", 429, request, env.APP_ENV);
     }
 
     const body = (await request.json().catch(() => ({}))) as {
@@ -173,13 +184,26 @@ export async function handleAdminRoutes(
     const password = String(body.password ?? "");
     const totpCode = String(body.totpCode ?? "").trim();
 
-    const [emailOk, passwordOk, totpOk] = await Promise.all([
+    const [emailOk, passwordOk, totpStep] = await Promise.all([
       Promise.resolve(isAllowedAdminEmail(email, env)),
       verifyAdminPasswordPbkdf2(password, passHash),
-      verifyTotpCode(totpCode, totpSecret)
+      verifyTotpCodeReturningStep(totpCode, totpSecret)
     ]);
 
-    if (!emailOk || !passwordOk || !totpOk) {
+    if (!emailOk || !passwordOk || totpStep === null) {
+      const failDoRes = await adminStub.fetch(
+        "https://internal/admin-auth/record-failure",
+        { method: "POST" }
+      );
+      if (failDoRes.status === 429) {
+        return errorJson(
+          "TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES",
+          "RATE_LIMITED",
+          429,
+          request,
+          env.APP_ENV
+        );
+      }
       return errorJson(
         "INVALID OWNER CREDENTIALS OR AUTHENTICATOR CODE",
         "ADMIN_AUTH_FAILED",
@@ -189,15 +213,43 @@ export async function handleAdminRoutes(
       );
     }
 
+    const completeRes = await adminStub.fetch(
+      "https://internal/admin-auth/complete-login",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totpStep })
+      }
+    );
+    if (!completeRes.ok) {
+      const errJson = (await completeRes.json().catch(() => ({}))) as {
+        error?: string;
+        code?: string;
+      };
+      return errorJson(
+        errJson.error ?? "AUTHENTICATOR CODE ALREADY USED",
+        errJson.code ?? "ADMIN_TOTP_REPLAYED",
+        completeRes.status,
+        request,
+        env.APP_ENV
+      );
+    }
+    const completeJson = (await completeRes.json()) as {
+      sessionVersion?: number;
+    };
+    const sessionVersion = Math.max(1, Number(completeJson.sessionVersion) || 1);
+
     const now = Date.now();
     const adminToken = await signWngmanToken(
       {
         role: "admin",
+        env: normalizeAppEnv(env.APP_ENV),
+        sv: sessionVersion,
         email,
         iat: now,
         exp: now + ADMIN_SESSION_TTL_MS
       },
-      jwtSecret
+      adminSecretCheck.secret
     );
 
     return jsonResponse(
@@ -221,7 +273,24 @@ export async function handleAdminRoutes(
   }
 
   const stub = getAdminDoStub(env);
+
+  if (path === "/api/admin/logout" && request.method === "POST") {
+    const r = await stub.fetch("https://internal/admin-auth/logout", {
+      method: "POST"
+    });
+    return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+  }
+
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
+  if (jwtSecret.length < 16) {
+    return errorJson(
+      "CREW JWT_SECRET NOT CONFIGURED",
+      "AUTH_UNCONFIGURED",
+      503,
+      request,
+      env.APP_ENV
+    );
+  }
 
   if (path === "/api/admin/summary" && request.method === "GET") {
     const r = await stub.fetch("https://internal/summary");
@@ -229,13 +298,29 @@ export async function handleAdminRoutes(
   }
 
   if (path === "/api/admin/feedback") {
-    const targetUrl = `https://internal/feedback${url.search}`;
-    const init: RequestInit = { method: request.method };
-    if (request.method === "PUT") {
-      init.headers = { "Content-Type": "application/json" };
-      init.body = await request.text();
+    if (request.method !== "GET" && request.method !== "PUT" && request.method !== "DELETE") {
+      return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
     }
-    const r = await stub.fetch(targetUrl, init);
+    if (request.method === "PUT") {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminFeedbackStatusUpdateSchema.safeParse(raw);
+      if (!parsed.success) {
+        return errorJson("INVALID FEEDBACK UPDATE PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+      }
+      const r = await stub.fetch("https://internal/feedback", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data)
+      });
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
+    if (request.method === "DELETE") {
+      const id = (url.searchParams.get("id") ?? "").trim();
+      if (!/^[A-Za-z0-9_-]{3,96}$/.test(id)) {
+        return errorJson("INVALID FEEDBACK ID", "BAD_REQUEST", 400, request, env.APP_ENV);
+      }
+    }
+    const r = await stub.fetch(`https://internal/feedback${url.search}`, { method: request.method });
     return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
   }
 
@@ -248,7 +333,13 @@ export async function handleAdminRoutes(
       const raw = await request.json().catch(() => null);
       const parsed = AdminApiSettingsUpdateSchema.safeParse(raw);
       if (!parsed.success) {
-        return errorJson("INVALID API SETTINGS", "BAD_REQUEST", 400, request, env.APP_ENV);
+        return errorJson(
+          "INVALID API SETTINGS",
+          "BAD_REQUEST",
+          400,
+          request,
+          env.APP_ENV
+        );
       }
       const r = await stub.fetch("https://internal/api-settings", {
         method: request.method,
@@ -256,10 +347,11 @@ export async function handleAdminRoutes(
         body: JSON.stringify(parsed.data)
       });
       if (r.ok) {
-        await invalidateApiSettingsCache();
+        await invalidateApiSettingsCache(env.APP_ENV);
       }
       return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
     }
+    return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
   }
 
   if (path === "/api/admin/costs" && request.method === "GET") {
@@ -268,14 +360,42 @@ export async function handleAdminRoutes(
   }
 
   if (path === "/api/admin/costs/entry") {
-    const targetUrl = `https://internal/costs/entry${url.search}`;
-    const init: RequestInit = { method: request.method };
-    if (request.method === "POST") {
-      const rawBody = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      init.headers = { "Content-Type": "application/json" };
-      init.body = JSON.stringify({ ...rawBody, created_by: adminCheck.email });
+    if (request.method !== "POST" && request.method !== "DELETE") {
+      return errorJson(
+        "METHOD NOT ALLOWED",
+        "METHOD_NOT_ALLOWED",
+        405,
+        request,
+        env.APP_ENV
+      );
     }
-    const r = await stub.fetch(targetUrl, init);
+    if (request.method === "POST") {
+      const rawBody = await request.json().catch(() => null);
+      const parsed = AdminCostEntryBodySchema.safeParse(rawBody);
+      if (!parsed.success) {
+        return errorJson(
+          "INVALID COST ENTRY PAYLOAD",
+          "BAD_REQUEST",
+          400,
+          request,
+          env.APP_ENV
+        );
+      }
+      const r = await stub.fetch("https://internal/costs/entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...parsed.data, created_by: adminCheck.email })
+      });
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
+    const id = (url.searchParams.get("id") ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{3,96}$/.test(id)) {
+      return errorJson("INVALID COST ID", "BAD_REQUEST", 400, request, env.APP_ENV);
+    }
+    const r = await stub.fetch(
+      `https://internal/costs/entry?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
     return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
   }
 
@@ -283,8 +403,23 @@ export async function handleAdminRoutes(
   if (path === "/api/admin/crew-groups" && request.method === "GET") {
     const r = await stub.fetch("https://internal/groups");
     const data = (await r.json()) as { groups?: readonly AdminCrewGroupRecord[] };
+    const signingKey = await importHmacSigningKey(jwtSecret);
+    const safeEnv = normalizeAppEnv(env.APP_ENV);
+    const now = Date.now();
     const withTokens = await Promise.all(
-      (data.groups ?? []).map((g) => attachSignedGroupCrewToken(g, jwtSecret))
+      (data.groups ?? []).map(async (g) => ({
+        ...g,
+        crewToken: await signWngmanTokenWithKey(
+          {
+            role: "crew",
+            env: safeEnv,
+            g: g.groupId,
+            v: g.activeVersion,
+            iat: now
+          },
+          signingKey
+        )
+      }))
     );
     return jsonResponse({ groups: withTokens }, 200, request, env.APP_ENV);
   }
@@ -315,9 +450,12 @@ export async function handleAdminRoutes(
         env.APP_ENV
       );
     }
-    await invalidateGroupPolicyCache();
+    await invalidateGroupPolicyCache(env.APP_ENV);
     return jsonResponse(
-      { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+      {
+        ok: true,
+        group: await attachSignedGroupCrewToken(resData.group, jwtSecret, env.APP_ENV)
+      },
       200,
       request,
       env.APP_ENV
@@ -357,9 +495,12 @@ export async function handleAdminRoutes(
           env.APP_ENV
         );
       }
-      await invalidateGroupPolicyCache();
+      await invalidateGroupPolicyCache(env.APP_ENV);
       return jsonResponse(
-        { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+        {
+          ok: true,
+          group: await attachSignedGroupCrewToken(resData.group, jwtSecret, env.APP_ENV)
+        },
         200,
         request,
         env.APP_ENV
@@ -391,9 +532,12 @@ export async function handleAdminRoutes(
           env.APP_ENV
         );
       }
-      await invalidateGroupPolicyCache();
+      await invalidateGroupPolicyCache(env.APP_ENV);
       return jsonResponse(
-        { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+        {
+          ok: true,
+          group: await attachSignedGroupCrewToken(resData.group, jwtSecret, env.APP_ENV)
+        },
         200,
         request,
         env.APP_ENV
@@ -418,9 +562,12 @@ export async function handleAdminRoutes(
           env.APP_ENV
         );
       }
-      await invalidateGroupPolicyCache();
+      await invalidateGroupPolicyCache(env.APP_ENV);
       return jsonResponse(
-        { ok: true, group: await attachSignedGroupCrewToken(resData.group, jwtSecret) },
+        {
+          ok: true,
+          group: await attachSignedGroupCrewToken(resData.group, jwtSecret, env.APP_ENV)
+        },
         200,
         request,
         env.APP_ENV
@@ -446,6 +593,7 @@ export async function handleAdminRoutes(
       });
       return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
     }
+    return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
   }
 
   if (path === "/api/admin/crew-qr" && request.method === "GET") {
@@ -454,6 +602,7 @@ export async function handleAdminRoutes(
     const crewToken = await signWngmanToken(
       {
         role: "crew",
+        env: normalizeAppEnv(env.APP_ENV),
         ...(meta.groupId ? { g: meta.groupId } : {}),
         v: meta.version,
         iat: Date.now()
@@ -477,10 +626,11 @@ export async function handleAdminRoutes(
       method: "POST"
     });
     const meta = (await r.json()) as InviteMetaDto;
-    await invalidateGroupPolicyCache();
+    await invalidateGroupPolicyCache(env.APP_ENV);
     const crewToken = await signWngmanToken(
       {
         role: "crew",
+        env: normalizeAppEnv(env.APP_ENV),
         ...(meta.groupId ? { g: meta.groupId } : {}),
         v: meta.version,
         iat: Date.now()

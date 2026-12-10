@@ -33,6 +33,7 @@ import {
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-watch-socket";
 import {
+  REVOKED_CREW_ERROR_CODES,
   isPagesPreviewHostname,
   isReconnectHaltedByProbe,
   notifySyncUiStateChanged
@@ -108,10 +109,7 @@ export async function handleRevokedCrewTokenError(err: unknown): Promise<boolean
   if (
     err instanceof ApiError &&
     (err.status === 401 || err.status === 403) &&
-    (err.code === "CREW_TOKEN_INVALID" ||
-      err.code === "CREW_TOKEN_REVOKED" ||
-      err.code === "CREW_ACCESS_DENIED" ||
-      err.code === "CREW_GROUP_SUSPENDED")
+    REVOKED_CREW_ERROR_CODES.has(err.code)
   ) {
     onRevokedCommsHook?.();
     resetAircraftSyncLiveBindings();

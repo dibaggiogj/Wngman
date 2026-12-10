@@ -4,6 +4,7 @@ import {
   formatBackupCodeDisplay,
   generateOpaqueGroupId,
   generateReadableBackupCode,
+  hashNormalizedBackupCode,
   isValidManualBackupCode,
   normalizeBackupCode,
   type AdminCreateGroupSchema,
@@ -32,6 +33,7 @@ export interface CrewGroupSqlRow extends Record<string, SqlStorageValue> {
   rotated_at: number;
   backup_code: string;
   backup_code_norm: string;
+  backup_code_hash: string | null;
   headcount_limit: number;
   block_over_limit: number;
   status: string;
@@ -70,11 +72,14 @@ export type RedeemUnlockResult =
     };
 
 const DEVICE_PRUNE_THROTTLE_MS = 10 * 60 * 1000;
+const DO_BACKUP_CODE_FAIL_WINDOW_MS = 15 * 60 * 1000;
+const DO_BACKUP_CODE_FAIL_MAX = 25;
 
 export class CrewGroupsRepo {
   private readonly sql: SqlStorage;
   private memoizedDefaultRow: CrewGroupSqlRow | null = null;
   private lastPrunedDevicesAt = 0;
+  private backupCodeFailureTs: number[] = [];
 
   public constructor(sql: SqlStorage) {
     this.sql = sql;
@@ -92,6 +97,7 @@ export class CrewGroupsRepo {
         rotated_at INTEGER NOT NULL,
         backup_code TEXT NOT NULL,
         backup_code_norm TEXT NOT NULL UNIQUE,
+        backup_code_hash TEXT NOT NULL DEFAULT '',
         headcount_limit INTEGER NOT NULL DEFAULT 0,
         block_over_limit INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'ACTIVE',
@@ -106,6 +112,30 @@ export class CrewGroupsRepo {
       );
       CREATE INDEX IF NOT EXISTS idx_crew_devices_seen ON crew_group_devices(last_seen_at);
     `);
+    try {
+      this.sql.exec(
+        "ALTER TABLE crew_groups ADD COLUMN backup_code_hash TEXT NOT NULL DEFAULT ''"
+      );
+    } catch {
+      // Column already exists on initialized SQLite tables
+    }
+    this.sql.exec(
+      "CREATE INDEX IF NOT EXISTS idx_crew_groups_code_hash ON crew_groups(backup_code_hash)"
+    );
+    this.backfillMissingBackupCodeHashes();
+  }
+
+  private backfillMissingBackupCodeHashes(): void {
+    const rows = this.sql.exec<CrewGroupSqlRow>("SELECT * FROM crew_groups").toArray();
+    for (const r of rows) {
+      if (!r.backup_code_hash && r.backup_code_norm) {
+        this.sql.exec(
+          "UPDATE crew_groups SET backup_code_hash = ? WHERE group_id = ?",
+          hashNormalizedBackupCode(r.backup_code_norm),
+          r.group_id
+        );
+      }
+    }
   }
 
   public ensureDefaultGroupSeeded(
@@ -146,15 +176,17 @@ export class CrewGroupsRepo {
         ? formatBackupCodeDisplay(trimmedLegacyCode)
         : this.generateUniqueBackupCode();
 
+    const cleanNorm = normalizeBackupCode(displayCode);
     this.sql.exec(
       `INSERT INTO crew_groups
-        (group_id, is_default, label, notes, contacts_json, active_version, grace_version, grace_expires_at, grace_days, rotated_at, backup_code, backup_code_norm, headcount_limit, block_over_limit, status, created_at, updated_at)
-       VALUES (?, 1, 'DEFAULT GROUP', '', '[]', ?, NULL, NULL, 7, ?, ?, ?, 0, 0, 'ACTIVE', ?, ?)`,
+        (group_id, is_default, label, notes, contacts_json, active_version, grace_version, grace_expires_at, grace_days, rotated_at, backup_code, backup_code_norm, backup_code_hash, headcount_limit, block_over_limit, status, created_at, updated_at)
+       VALUES (?, 1, 'DEFAULT GROUP', '', '[]', ?, NULL, NULL, 7, ?, ?, ?, ?, 0, 0, 'ACTIVE', ?, ?)`,
       groupId,
       version,
       rotatedAt,
       displayCode,
-      normalizeBackupCode(displayCode),
+      cleanNorm,
+      hashNormalizedBackupCode(cleanNorm),
       nowMs,
       nowMs
     );
@@ -178,8 +210,12 @@ export class CrewGroupsRepo {
     for (let i = 0; i < 30; i++) {
       const candidate = generateReadableBackupCode();
       const norm = normalizeBackupCode(candidate);
+      const hash = hashNormalizedBackupCode(norm);
       const exists = this.sql
-        .exec<SingleCountRow>("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_norm = ?", norm)
+        .exec<SingleCountRow>(
+          "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?",
+          hash
+        )
         .toArray()[0]?.c;
       if (!exists) return candidate;
     }
@@ -306,8 +342,12 @@ export class CrewGroupsRepo {
         };
       }
       const norm = normalizeBackupCode(input.backupCode);
+      const hash = hashNormalizedBackupCode(norm);
       const dup = this.sql
-        .exec<SingleCountRow>("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_norm = ?", norm)
+        .exec<SingleCountRow>(
+          "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?",
+          hash
+        )
         .toArray()[0]?.c;
       if (dup) {
         return {
@@ -324,10 +364,11 @@ export class CrewGroupsRepo {
     const contacts = Array.from(
       new Set((input.contacts ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))
     );
+    const createdNorm = normalizeBackupCode(displayCode);
     this.sql.exec(
       `INSERT INTO crew_groups
-        (group_id, is_default, label, notes, contacts_json, active_version, grace_version, grace_expires_at, grace_days, rotated_at, backup_code, backup_code_norm, headcount_limit, block_over_limit, status, created_at, updated_at)
-       VALUES (?, 0, ?, ?, ?, 1, NULL, NULL, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`,
+        (group_id, is_default, label, notes, contacts_json, active_version, grace_version, grace_expires_at, grace_days, rotated_at, backup_code, backup_code_norm, backup_code_hash, headcount_limit, block_over_limit, status, created_at, updated_at)
+       VALUES (?, 0, ?, ?, ?, 1, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`,
       groupId,
       input.label.trim().slice(0, 80),
       (input.notes ?? "").trim().slice(0, 1000),
@@ -335,7 +376,8 @@ export class CrewGroupsRepo {
       input.graceDays ?? 7,
       nowMs,
       displayCode,
-      normalizeBackupCode(displayCode),
+      createdNorm,
+      hashNormalizedBackupCode(createdNorm),
       input.headcountLimit ?? 0,
       input.blockOverLimit ? 1 : 0,
       nowMs,
@@ -366,11 +408,12 @@ export class CrewGroupsRepo {
         };
       }
       const candidateNorm = normalizeBackupCode(input.backupCode);
+      const candidateHash = hashNormalizedBackupCode(candidateNorm);
       if (candidateNorm !== cur.backup_code_norm) {
         const dup = this.sql
           .exec<SingleCountRow>(
-            "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_norm = ? AND group_id != ?",
-            candidateNorm,
+            "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ? AND group_id != ?",
+            candidateHash,
             groupId
           )
           .toArray()[0]?.c;
@@ -396,7 +439,7 @@ export class CrewGroupsRepo {
 
     this.sql.exec(
       `UPDATE crew_groups
-       SET label = ?, notes = ?, contacts_json = ?, grace_days = ?, backup_code = ?, backup_code_norm = ?, headcount_limit = ?, block_over_limit = ?, status = ?, updated_at = ?
+       SET label = ?, notes = ?, contacts_json = ?, grace_days = ?, backup_code = ?, backup_code_norm = ?, backup_code_hash = ?, headcount_limit = ?, block_over_limit = ?, status = ?, updated_at = ?
        WHERE group_id = ?`,
       input.label !== undefined ? input.label.trim().slice(0, 80) : cur.label,
       input.notes !== undefined ? input.notes.trim().slice(0, 1000) : cur.notes,
@@ -404,6 +447,7 @@ export class CrewGroupsRepo {
       input.graceDays !== undefined ? input.graceDays : cur.grace_days,
       nextDisplayCode,
       nextNormCode,
+      hashNormalizedBackupCode(nextNormCode),
       input.headcountLimit !== undefined ? input.headcountLimit : cur.headcount_limit,
       input.blockOverLimit !== undefined ? (input.blockOverLimit ? 1 : 0) : cur.block_over_limit,
       input.status ?? cur.status,
@@ -419,31 +463,39 @@ export class CrewGroupsRepo {
   public rotateGroup(
     groupId: string,
     overrideGraceDays?: number,
-    nowMs = Date.now()
+    nowMs = Date.now(),
+    persistGraceSetting = true
   ): AdminCrewGroupRecord | null {
     const cur = this.getGroupRow(groupId);
     if (!cur) return null;
 
-    const graceDays =
+    const effectiveGraceDays =
       overrideGraceDays !== undefined
         ? Math.max(0, Math.min(90, Math.floor(overrideGraceDays)))
         : cur.grace_days;
+    const storedGraceDays =
+      persistGraceSetting && overrideGraceDays !== undefined
+        ? effectiveGraceDays
+        : cur.grace_days;
     const nextActive = cur.active_version + 1;
-    const graceVersion = graceDays > 0 ? cur.active_version : null;
-    const graceExpiresAt = graceDays > 0 ? nowMs + graceDays * 86_400_000 : null;
+    const graceVersion = effectiveGraceDays > 0 ? cur.active_version : null;
+    const graceExpiresAt =
+      effectiveGraceDays > 0 ? nowMs + effectiveGraceDays * 86_400_000 : null;
     const freshCode = this.generateUniqueBackupCode();
+    const freshNorm = normalizeBackupCode(freshCode);
 
     this.sql.exec(
       `UPDATE crew_groups
-       SET active_version = ?, grace_version = ?, grace_expires_at = ?, grace_days = ?, rotated_at = ?, backup_code = ?, backup_code_norm = ?, updated_at = ?
+       SET active_version = ?, grace_version = ?, grace_expires_at = ?, grace_days = ?, rotated_at = ?, backup_code = ?, backup_code_norm = ?, backup_code_hash = ?, updated_at = ?
        WHERE group_id = ?`,
       nextActive,
       graceVersion,
       graceExpiresAt,
-      graceDays,
+      storedGraceDays,
       nowMs,
       freshCode,
-      normalizeBackupCode(freshCode),
+      freshNorm,
+      hashNormalizedBackupCode(freshNorm),
       nowMs,
       groupId
     );
@@ -498,14 +550,37 @@ export class CrewGroupsRepo {
     let graceExpiresAt: number | null = null;
 
     if (params.mode === "code") {
+      this.backupCodeFailureTs = this.backupCodeFailureTs.filter(
+        (ts) => now - ts < DO_BACKUP_CODE_FAIL_WINDOW_MS
+      );
+      if (this.backupCodeFailureTs.length >= DO_BACKUP_CODE_FAIL_MAX) {
+        return {
+          ok: false,
+          status: 429,
+          code: "RATE_LIMITED",
+          error: "TOO MANY BACKUP CODE ATTEMPTS — SCAN CREW QR OR WAIT 15 MINUTES"
+        };
+      }
       const submittedNorm = normalizeBackupCode(params.backupCode ?? "");
       if (!submittedNorm) {
+        this.backupCodeFailureTs.push(now);
         return { ok: false, status: 403, code: "CREW_ACCESS_DENIED", error: "INVALID CREW INVITE CODE" };
       }
-      for (const candidate of this.sql.exec<CrewGroupSqlRow>("SELECT * FROM crew_groups").toArray()) {
-        if (timingSafeEqualStrings(submittedNorm, candidate.backup_code_norm)) targetRow = candidate;
+      const submittedHash = hashNormalizedBackupCode(submittedNorm);
+      const indexedCandidate = this.sql
+        .exec<CrewGroupSqlRow>(
+          "SELECT * FROM crew_groups WHERE backup_code_hash = ? LIMIT 1",
+          submittedHash
+        )
+        .toArray()[0];
+      if (
+        indexedCandidate &&
+        timingSafeEqualStrings(submittedNorm, indexedCandidate.backup_code_norm)
+      ) {
+        targetRow = indexedCandidate;
       }
       if (!targetRow) {
+        this.backupCodeFailureTs.push(now);
         return { ok: false, status: 403, code: "CREW_ACCESS_DENIED", error: "INVALID CREW INVITE CODE" };
       }
       if (targetRow.status === "SUSPENDED") {

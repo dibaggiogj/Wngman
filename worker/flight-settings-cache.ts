@@ -103,16 +103,16 @@ export async function getCachedApiSettings(
           | null;
         if (parsed && typeof parsed === "object") {
           const normalized = normalizeCompactSettings(parsed);
-          const cachedAt =
+          const ageHeaderMs =
+            Math.max(0, Number(hit.headers.get("Age") ?? "0")) * 1_000;
+          const embeddedAgeMs =
             typeof parsed.cachedAt === "number" && parsed.cachedAt > 0
-              ? parsed.cachedAt
-              : nowMs;
+              ? Math.max(0, nowMs - parsed.cachedAt)
+              : 0;
+          const effectiveAgeMs = Math.max(ageHeaderMs, embeddedAgeMs);
           const remainingMs = Math.max(
             1_000,
-            Math.min(
-              API_SETTINGS_CACHE_TTL_MS,
-              cachedAt + API_SETTINGS_CACHE_TTL_MS - nowMs
-            )
+            API_SETTINGS_CACHE_TTL_MS - effectiveAgeMs
           );
           isolateApiSettingsByEnv.set(envKey, {
             data: normalized,

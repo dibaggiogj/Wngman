@@ -1,8 +1,8 @@
 import {
-  clearAdminSession,
   getAdminSessionEmail,
   handleAdminAuthFailure,
   isAdminSessionUnlocked,
+  logoutAdminSession,
   openOwnerUnlockModal
 } from "@pages/admin/admin-auth";
 import {
@@ -77,9 +77,10 @@ export function mountAdminPage(container: HTMLElement): void {
   lockBtn.className = "btn-danger-sm";
   lockBtn.textContent = "LOCK ADMIN";
   lockBtn.addEventListener("click", () => {
-    clearAdminSession();
-    showToast("ADMIN SESSION LOCKED", "info");
-    emitAppEvent("navigate", { page: "profile", pushHistory: false });
+    void logoutAdminSession().finally(() => {
+      showToast("ADMIN SESSION LOCKED", "info");
+      emitAppEvent("navigate", { page: "profile", pushHistory: false });
+    });
   });
 
   const backBtn = document.createElement("button");
