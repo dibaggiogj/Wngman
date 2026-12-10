@@ -20,6 +20,7 @@ import {
   buildLibraryDocRow,
   buildLibraryFolderTile,
   createLibraryBackupDisclosureSection,
+  createLibraryNewFolderButton,
   groupItemsByAta,
   openQrHelpModal,
   readPersistedDocViewMode,
@@ -262,9 +263,9 @@ export function mountLibraryPage(container: HTMLElement): void {
     tabContentHost.innerHTML = "";
 
     if (activeTab === "docs") {
-      // A. Fleet Filter Card (outside sticky wrapper so portrait/landscape scroll stays roomy)
+      // A. Borderless Fleet Filter Strip (outside sticky wrapper; single flat row on Wide > 700px)
       const filterCard = document.createElement("div");
-      filterCard.className = "card lib-docs-filter-card";
+      filterCard.className = "lib-docs-filter-card";
 
       const ensureValidFilterPill = (): void => {
         if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
@@ -299,31 +300,36 @@ export function mountLibraryPage(container: HTMLElement): void {
       };
       refreshDocFilterBar();
 
-      // B. Compact Sticky Search + View + Breadcrumb/Folder Control Card
+      // B. Compact Borderless Sticky Search + Single-Row Action Bar + Dedicated FOLDERS Row
       const stickyCard = document.createElement("div");
-      stickyCard.className = "card lib-docs-sticky-bar";
+      stickyCard.className = "lib-docs-sticky-bar";
 
       const topRow = document.createElement("div");
       topRow.className = "docs-search-row";
 
-      const addDocBtn = document.createElement("button");
-      addDocBtn.type = "button";
-      addDocBtn.className = "btn-primary btn-icon-sq";
-      addDocBtn.id = "btn-lib-add-doc";
-      setButtonIcon(addDocBtn, "plus", "ADD DOCUMENT");
-      addDocBtn.addEventListener("click", () => {
-        openDocEditor(docViewMode === "folders" ? currentFolderId : null);
-      });
-
       const searchInput = document.createElement("input");
       searchInput.type = "text";
       searchInput.id = "inp-lib-doc-search";
-      searchInput.placeholder = "SEARCH LOCAL DOCUMENTS...";
+      searchInput.placeholder = "SEARCH DOCUMENTS...";
       searchInput.value = docSearch;
       const docSearchClear = wrapInputWithClearButton(
         searchInput,
         "CLEAR DOCUMENT SEARCH"
       );
+      topRow.appendChild(docSearchClear.wrapEl);
+
+      const actionRow = document.createElement("div");
+      actionRow.className = "lib-docs-action-row";
+      actionRow.dataset.singleRow = "true";
+
+      const addDocBtn = document.createElement("button");
+      addDocBtn.type = "button";
+      addDocBtn.className = "btn-primary btn-icon-sq lib-docs-add-btn";
+      addDocBtn.id = "btn-lib-add-doc";
+      setButtonIcon(addDocBtn, "plus", "ADD DOCUMENT");
+      addDocBtn.addEventListener("click", () => {
+        openDocEditor(docViewMode === "folders" ? currentFolderId : null);
+      });
 
       const docViewCtrl = createDocViewModeToggleButton(
         () => docViewMode,
@@ -334,28 +340,39 @@ export function mountLibraryPage(container: HTMLElement): void {
         }
       );
       docViewCtrl.buttonEl.id = "btn-lib-doc-sort";
-      topRow.append(addDocBtn, docSearchClear.wrapEl, docViewCtrl.buttonEl);
+
+      const newFolderBtn = createLibraryNewFolderButton(() => currentFolderId);
+      actionRow.append(addDocBtn, docViewCtrl.buttonEl);
 
       const folderBarHost = document.createElement("div");
       folderBarHost.className = "lib-folder-bar-host";
-      stickyCard.append(topRow, folderBarHost);
+      stickyCard.append(topRow, actionRow, folderBarHost);
 
       const docsListHost = document.createElement("div");
       docsListHost.className = "doc-items-stack";
       tabContentHost.append(filterCard, stickyCard, docsListHost);
 
       const syncFolderBar = (): void => {
+        const isSearching = docSearch.trim().length > 0;
+        const canAddFolder =
+          !isSearching &&
+          docViewMode === "folders" &&
+          (currentFolderId === null || canCreateSubfolder(currentFolderId));
+        if (canAddFolder) {
+          if (!newFolderBtn.isConnected) actionRow.appendChild(newFolderBtn);
+        } else if (newFolderBtn.isConnected) {
+          newFolderBtn.remove();
+        }
         renderLibraryFolderBar({
           hostEl: folderBarHost,
-          isSearching: docSearch.trim().length > 0,
+          isSearching,
           docViewMode,
           currentFolderId,
           onNavigateFolder: (nextFolderId) => {
             currentFolderId = nextFolderId;
             syncFolderBar();
             populateDocsList();
-          },
-          onAddDocHere: (folderId) => openDocEditor(folderId)
+          }
         });
       };
 
@@ -395,7 +412,7 @@ export function mountLibraryPage(container: HTMLElement): void {
               setTwoDisplayHeading(
                 empty,
                 "NO LOCAL DOCUMENTS IN THIS VIEW",
-                "TAP + ADD DOCUMENT, + NEW FOLDER, OR IMPORT LIBRARY",
+                "TAP +, + NEW FOLDER, OR IMPORT LIBRARY",
                 " — "
               );
             } else {
@@ -403,8 +420,8 @@ export function mountLibraryPage(container: HTMLElement): void {
                 empty,
                 "THIS FOLDER IS EMPTY",
                 canCreateSubfolder(currentFolderId)
-                  ? "TAP + ADD HERE OR + NEW FOLDER"
-                  : "TAP + ADD HERE TO STORE A DOCUMENT",
+                  ? "TAP + OR + NEW FOLDER"
+                  : "TAP + TO STORE A DOCUMENT",
                 " — "
               );
             }

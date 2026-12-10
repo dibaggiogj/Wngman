@@ -145,8 +145,8 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
     await page
       .locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" })
       .click();
-    await expect(page.locator("#btn-lib-bc-root")).toContainText("DOCUMENTS");
-    await expectTouch44(page.locator("#btn-lib-add-here"));
+    await expect(page.locator("#btn-lib-bc-root")).toContainText("FOLDERS");
+    await expectTouch44(page.locator("#btn-lib-add-doc"));
     await expectTouch44(page.locator("#btn-lib-new-folder"));
 
     await page.click("#btn-lib-new-folder");
@@ -160,10 +160,10 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
       })
       .click();
     await expect(page.locator("#btn-lib-new-folder")).toHaveCount(0);
-    await expectTouch44(page.locator("#btn-lib-add-here"));
+    await expectTouch44(page.locator("#btn-lib-add-doc"));
 
-    // + ADD HERE pre-selects "737NG PACK › 29 HYDRAULICS" -> add a fleet-matched CARD and a GENERAL IMG
-    await page.click("#btn-lib-add-here");
+    // + button pre-selects "737NG PACK › 29 HYDRAULICS" -> add a fleet-matched CARD and a GENERAL IMG
+    await page.click("#btn-lib-add-doc");
     await expect(page.locator("#sel-doc-folder")).toHaveValue(/fld_/);
     await page
       .locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" })
@@ -172,7 +172,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
     await page.fill(".modal-box textarea", "CHECK STBY PUMP PRESSURE 3000 PSI");
     await page.locator(".modal-box button", { hasText: "SAVE ON DEVICE" }).click();
 
-    await page.click("#btn-lib-add-here");
+    await page.click("#btn-lib-add-doc");
     await page.fill("#inp-doc-title", "RAMP GENERAL DIAGRAM");
     await page
       .locator(".modal-box .fleet-toggle-chip", {

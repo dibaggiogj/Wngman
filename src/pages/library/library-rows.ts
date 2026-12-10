@@ -1,5 +1,4 @@
 import {
-  canCreateSubfolder,
   formatFolderPathLabel,
   getFolderBreadcrumb,
   getFolderSubtreeCounts,
@@ -145,13 +144,26 @@ export function createLibraryBackupDisclosureSection(): HTMLElement {
   return backupSection;
 }
 
+export function createLibraryNewFolderButton(
+  getParentFolderId: () => string | null
+): HTMLButtonElement {
+  const newFolderBtn = document.createElement("button");
+  newFolderBtn.type = "button";
+  newFolderBtn.className = "btn-secondary lib-new-folder-btn";
+  newFolderBtn.id = "btn-lib-new-folder";
+  newFolderBtn.textContent = "+ NEW FOLDER";
+  newFolderBtn.addEventListener("click", () => {
+    openFolderNameModal({ mode: "create", parentId: getParentFolderId() });
+  });
+  return newFolderBtn;
+}
+
 export function renderLibraryFolderBar(options: {
   readonly hostEl: HTMLElement;
   readonly isSearching: boolean;
   readonly docViewMode: LibraryDocViewMode;
   readonly currentFolderId: string | null;
   readonly onNavigateFolder: (folderId: string | null) => void;
-  readonly onAddDocHere: (folderId: string | null) => void;
 }): void {
   const { hostEl, isSearching, docViewMode, currentFolderId } = options;
   hostEl.innerHTML = "";
@@ -178,17 +190,7 @@ export function renderLibraryFolderBar(options: {
     const rootLbl = document.createElement("span");
     rootLbl.className = "lib-folder-root-label";
     rootLbl.textContent = "FOLDERS";
-
-    const newFolderBtn = document.createElement("button");
-    newFolderBtn.type = "button";
-    newFolderBtn.className = "btn-secondary lib-new-folder-btn";
-    newFolderBtn.id = "btn-lib-new-folder";
-    newFolderBtn.textContent = "+ NEW FOLDER";
-    newFolderBtn.addEventListener("click", () => {
-      openFolderNameModal({ mode: "create", parentId: null });
-    });
-
-    rootRow.append(rootLbl, newFolderBtn);
+    rootRow.appendChild(rootLbl);
     hostEl.appendChild(rootRow);
     return;
   }
@@ -206,7 +208,7 @@ export function renderLibraryFolderBar(options: {
   arrowWrap.className = "lib-bc-arrow";
   arrowWrap.appendChild(createUiIcon("arrowLeft"));
   const rootText = document.createElement("span");
-  rootText.textContent = "DOCUMENTS";
+  rootText.textContent = "FOLDERS";
   rootBtn.append(arrowWrap, rootText);
   rootBtn.addEventListener("click", () => options.onNavigateFolder(null));
   bcBar.appendChild(rootBtn);
@@ -233,30 +235,7 @@ export function renderLibraryFolderBar(options: {
     }
   });
 
-  const ctxActions = document.createElement("div");
-  ctxActions.className = "lib-folder-ctx-actions";
-
-  const addHereBtn = document.createElement("button");
-  addHereBtn.type = "button";
-  addHereBtn.className = "btn-primary";
-  addHereBtn.id = "btn-lib-add-here";
-  addHereBtn.textContent = "+ ADD HERE";
-  addHereBtn.addEventListener("click", () => options.onAddDocHere(currentFolderId));
-  ctxActions.appendChild(addHereBtn);
-
-  if (canCreateSubfolder(currentFolderId)) {
-    const newSubBtn = document.createElement("button");
-    newSubBtn.type = "button";
-    newSubBtn.className = "btn-secondary";
-    newSubBtn.id = "btn-lib-new-folder";
-    newSubBtn.textContent = "+ NEW FOLDER";
-    newSubBtn.addEventListener("click", () => {
-      openFolderNameModal({ mode: "create", parentId: currentFolderId });
-    });
-    ctxActions.appendChild(newSubBtn);
-  }
-
-  hostEl.append(bcBar, ctxActions);
+  hostEl.appendChild(bcBar);
 }
 
 export function groupItemsByAta<T extends { readonly ataChapter: string }>(
