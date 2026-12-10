@@ -343,7 +343,8 @@ body.profile-locked .rail-btn.lockable {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) 16px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(76px + env(safe-area-inset-bottom, 0px)) 16px;
+  scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   background-color: var(--bg);
 }
 .main-content.is-modal-locked {
@@ -354,7 +355,7 @@ body.profile-locked .rail-btn.lockable {
 
 .sw-update-banner,
 .preview-host-banner { max-width: 960px; margin: 0 auto 10px; padding: 9px 12px; border-radius: var(--radius-card); background-color: var(--blue-soft); border: 1.5px solid var(--blue); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.76rem; font-weight: 900; line-height: 1.35; }
-.sw-update-banner.is-sterile-inhibited { display: none !important; }
+.sw-update-banner.is-sterile-inhibited { visibility: hidden !important; pointer-events: none !important; }
 .preview-host-banner { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 
 /* Centered Winged Brand Bar & HOME-only WHAT'S NEW (Quiet Neutral When Read) */

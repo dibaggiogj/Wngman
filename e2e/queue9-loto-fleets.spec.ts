@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/q24-api-mocks";
 
 test.describe("MX Wngman Build Queue #9 — Q9.5 CRJ C/B Grid Parser & Q9.6 Strict MY FLEETS Tabs", () => {
   test("Q9.5 & Q9.6: CRJ CBP-2 5E5 parses into GRID 5E5, and MY FLEETS (CRJ-700 only) never leaks an active CRJ-200 fleet into LOTO CONFIG or LIBRARY tabs", async ({
@@ -39,9 +39,10 @@ test.describe("MX Wngman Build Queue #9 — Q9.5 CRJ C/B Grid Parser & Q9.6 Stri
     await page
       .locator("#page-overview .ac-action-btn", { hasText: "LOTO" })
       .click();
+    await page.click("#btn-loto-form-toggle");
     await page.fill("#loto-location-input", "CBP-2 5E5");
     await page.fill("#loto-desc-input", "L FUEL BOOST PUMP");
-    await page.locator("#page-loto button", { hasText: "ADD TO LOTO" }).click();
+    await page.click("#btn-loto-save");
     await expect(page.locator("#page-loto .cb-panel-title")).toHaveText("CBP-2");
     await expect(page.locator("#page-loto .cb-cell-code")).toHaveText("5E5");
 

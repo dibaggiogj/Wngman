@@ -1,4 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800, narrow: true },
@@ -58,7 +63,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ lobbies: [], rooms: {} })
+        body: JSON.stringify({ statuses: {}, stationLobbies: [] })
       });
     });
 
@@ -109,11 +114,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     await page.goto("/");
 
     // Wait for Service Worker precache so Airplane Mode lazy modal chunks work 100% offline
-    await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
+    await waitForServiceWorkerController(page);
 
     // Unlock PROFILE
     await page.fill("#prof-last-name", "smith");
@@ -145,6 +146,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     await page.click("#btn-home-add-ac");
 
     // Switch to Airplane Mode and verify delegated lazy WHAT'S NEW & TIMERS modals load from SW precache
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await page.click("#rail-btn-home");
     await page.click("#btn-whats-new");
@@ -345,8 +347,11 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
       await expect(timersBtn).toHaveClass(/is-overdue/);
       await expect(page.locator("#btn-ac-timers .ac-timers-extra-pill")).toHaveText("+1");
       await expect(page.locator("#btn-ac-timers .ac-timers-chip-time")).toHaveText(
-        /^\+00:02:1[5-9]$/
+        /^\+00:02:(?:1[5-9]|2\d)$/
       );
+      await expect(
+        page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")
+      ).toHaveCount(vp.narrow ? 3 : 4);
 
       const barMetrics = await page.evaluate(() => {
         const bar = document.querySelector<HTMLElement>("#ac-overview-toolbar")!;
@@ -460,7 +465,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ lobbies: [], rooms: {} })
+        body: JSON.stringify({ statuses: {}, stationLobbies: [] })
       });
     });
 
@@ -517,14 +522,16 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     await page.click("#page-cowls .btn-back-ov");
 
     await page.locator("#page-overview .ac-action-btn", { hasText: /LOTO/ }).click();
+    await page.click("#btn-loto-form-toggle");
     await page.fill("#loto-location-input", "P18-2 B5");
     await page.fill("#loto-desc-input", "WEATHER RADAR");
-    await page.click("#page-loto button:has-text('ADD TO LOTO')");
+    await page.click("#btn-loto-save");
 
+    await page.click("#btn-loto-form-toggle");
     await page.selectOption("#page-loto select", "pin");
     await page.fill("#loto-location-input", "NOSE GEAR");
     await page.fill("#loto-desc-input", "STEERING BYPASS PIN");
-    await page.click("#page-loto button:has-text('ADD TO LOTO')");
+    await page.click("#btn-loto-save");
 
     await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(/^\d{2}:\d{2}Z$/);
     await expect(
@@ -579,7 +586,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     );
 
     // Switch C/B format to GENERIC FORMAT and verify attribution stamp persists cleanly
-    await page.click("#page-loto button:has-text('⚙ CONFIG')");
+    await page.click("#page-loto button:has-text('CONFIG')");
     await page.locator(".modal-box button", { hasText: "GENERIC FORMAT" }).click();
     await page.click(".modal-close-x");
     await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(

@@ -1,4 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  holdElementWithMouse,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -321,10 +327,10 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
     await assignTool("hardware", "bag");
     await assignTool("density-alt", "hide");
 
-    // Verify #1–#3 carry MOBILE BAR badge and reorder #3 (MIX RATIO) up to #2 via ◀
+    // Verify #1–#3 carry MOBILE BAR badge and reorder #3 (MIX RATIO) up to #2 via vertical UP arrow
     await expect(page.locator(".toolbox-mobile-badge")).toHaveCount(3);
     await page
-      .locator('[data-bar-order-tool-id="mix-ratio"] button', { hasText: "◀" })
+      .locator('[data-bar-order-tool-id="mix-ratio"] button[aria-label*="HIGHER"]')
       .click();
 
     await expect(
@@ -421,12 +427,11 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
     const savedJsonPath = await download.path();
     expect(savedJsonPath).toBeTruthy();
 
-    // Reset layout in LIBRARY -> TOOL BOX -> CONFIG
+    // Reset layout in LIBRARY -> TOOL BOX -> CONFIG via 700ms hold + 5s Undo
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-toolbox");
     await page.click("#btn-toolbox-config-toggle");
-    await page.click("#btn-toolbox-reset-defaults");
-    await page.locator(".modal-box").getByRole("button", { name: "RESET" }).click();
+    await holdElementWithMouse(page, page.locator("#btn-toolbox-reset-defaults"), 760);
     await expect(page.locator("[data-bar-order-tool-id]")).toHaveCount(0);
 
     // Import Workspace .json and verify BAR / BAG / HIDE layout is restored
@@ -444,6 +449,7 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
     ).toHaveCount(5);
 
     // Enable Airplane Mode (100% offline) and launch lazy-loaded tools from TOOL BAR & TOOL BAG
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
     // 1. Launch TORQUE from fixed TOOL BAR in Airplane Mode & verify 180° L <= E safety guard

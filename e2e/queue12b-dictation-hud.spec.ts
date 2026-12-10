@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800 },
@@ -264,7 +265,7 @@ async function assertZeroShiftAndRailClearanceOnHold(
     await expect(page.locator("#wngman-dictation-hud")).toHaveClass(
       /is-cancel-armed/
     );
-    await page.waitForTimeout(220);
+    await page.waitForTimeout(390);
     await page.mouse.up();
     await expect(page.locator("#wngman-dictation-hud")).toHaveCount(0);
   }
@@ -329,7 +330,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
     await expect(page.locator("#wngman-dictation-hud")).not.toHaveClass(
       /is-cancel-armed/
     );
-    await page.waitForTimeout(220);
+    await page.waitForTimeout(390);
     await page.mouse.up();
 
     const noteTextarea = page.locator("#dictation-hud-textarea");
@@ -431,16 +432,13 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
 
     await assertZeroShiftAndRailClearanceOnHold(page, {
       label: "LOTO_STATUS",
-      resolveVoiceBtnSelector: () => "#page-loto .voice-hold-btn",
-      anchoredControlSelectors: [
-        "#loto-location-input",
-        "#loto-desc-input"
-      ],
+      resolveVoiceBtnSelector: () => "#btn-loto-voice",
+      anchoredControlSelectors: ["#btn-loto-form-toggle"],
       sampleSpeech: "P18 2 bravo 5 weather radar"
     });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    const lotoVoice = page.locator("#page-loto .voice-hold-btn");
+    const lotoVoice = page.locator("#btn-loto-voice");
     await lotoVoice.scrollIntoViewIfNeeded();
     const lvBox = (await lotoVoice.boundingBox())!;
     await page.mouse.move(lvBox.x + lvBox.width / 2, lvBox.y + lvBox.height / 2);

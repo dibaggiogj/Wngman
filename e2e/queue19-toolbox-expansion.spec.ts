@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -105,6 +110,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click("#btn-toolbox-config-toggle");
 
     // Enter 100% Airplane Mode
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
     // 1. CALC + FRAC MATH from LIBRARY -> TOOL BOX

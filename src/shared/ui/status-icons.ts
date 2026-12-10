@@ -37,6 +37,7 @@ export function createStatusSilhouette(
       : "ui-status-silhouette"
   );
   svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("data-status-silhouette", kind);
 
   if (kind === "warning") {
     const path = document.createElementNS(SVG_NS, "path");

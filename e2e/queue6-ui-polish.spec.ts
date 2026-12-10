@@ -1,4 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-portrait", width: 390, height: 844 },
@@ -111,10 +116,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
     await expectZeroHorizontalOverflow(page);
 
     // Wait for SW precache & switch to Airplane Mode
-    await page.evaluate(async () => {
-      if (!("serviceWorker" in navigator)) return;
-      await navigator.serviceWorker.ready;
-    });
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
     // Q6.4, Q6.12 & Q9.3(7): Unified HOME lookup (871, N871, 8712, N8712), "+" icon button & zero inline "✕" clear
@@ -139,16 +141,21 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
     await page.fill("#home-tail-input", "C-FGDT");
     await homeAddBtn.click();
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("C-FGDT");
-    await expect(page.locator("#page-overview .btn-undo-ac")).toHaveText("↩ UNDO");
+    await expect(page.locator("#page-overview .btn-undo-ac")).toHaveCount(0);
 
-    // Trigger transient toast and verify bottom-center positioning (never covering top controls)
+    // Trigger transient toast and verify bottom-center positioning right of Left Rail (never covering top controls)
     await page.click("#page-overview .btn-icon-refresh");
     const toastEl = page.locator("#wngman-toast");
     await expect(toastEl).toHaveClass(/show/);
     const toastBox = await toastEl.boundingBox();
+    const railBox = await page.locator(".left-rail").boundingBox();
     expect(toastBox).not.toBeNull();
+    expect(railBox).not.toBeNull();
     expect(toastBox!.y).toBeGreaterThan(700);
-    expect(Math.abs(toastBox!.x + toastBox!.width / 2 - 195)).toBeLessThanOrEqual(4);
+    const railRight = railBox!.x + railBox!.width;
+    expect(toastBox!.x).toBeGreaterThanOrEqual(railRight);
+    const expectedCenter = railRight + (390 - railRight) / 2;
+    expect(Math.abs(toastBox!.x + toastBox!.width / 2 - expectedCenter)).toBeLessThanOrEqual(4);
 
     // Q6.11: Headerless COWLS / DOORS, LOTO STATUS, TASKS, QUICK REF (zero <h1>, no LIBRARY duplicate)
     for (const sub of [
@@ -171,7 +178,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
       expect(pos).not.toBe("fixed");
 
       if (sub.hasConfig) {
-        await expect(subPage.locator("button", { hasText: "⚙ CONFIG" })).toBeVisible();
+        await expect(subPage.locator("button", { hasText: "CONFIG" })).toBeVisible();
       }
       await backOv.click();
       await expect(page.locator("#page-overview")).toBeVisible();

@@ -1,4 +1,8 @@
-import { expect, test } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { width: 360, height: 800 },
@@ -37,10 +41,7 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
     await page.fill("#prof-station", "kdal");
     await page.getByRole("button", { name: "737-800", exact: true }).click();
 
-    await page.evaluate(async () => {
-      if (!("serviceWorker" in navigator)) return;
-      await navigator.serviceWorker.ready;
-    });
+    await waitForServiceWorkerController(page);
 
     await context.setOffline(true);
 
@@ -80,14 +81,14 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
     );
 
     await page.click("#btn-prof-install-app");
-    await expect(page.locator(".modal-box")).toContainText("DOWNLOCK HUD");
-    await page.locator(".modal-box button", { hasText: /DONE|CANCEL/ }).first().click();
+    await expect(page.locator(".modal-box")).toContainText("DownLock HUD");
+    await page.locator(".modal-box button", { hasText: /CLOSE|CANCEL/ }).first().click();
 
     await page
       .locator("#page-profile button", { hasText: "PRIVACY & HOW IT WORKS" })
       .click();
     await expect(page.locator(".modal-box")).toContainText(
-      "DOWNLOCK HUD™ RUNS ON A SINGLE ORIGIN (DOWNLOCKHUD.APP)"
+      "DownLock HUD™ runs on a single origin (downlockhud.app)"
     );
     await page.locator(".modal-box button", { hasText: "CLOSE" }).click();
 

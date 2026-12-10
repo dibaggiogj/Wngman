@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360", width: 360, height: 800 },
@@ -237,19 +242,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await page.unroute("**/api/crew/unlock");
 
     // Wait for SW precache (including lazy chunks & backup-zip.worker) then engage Airplane Mode!
-    await page.evaluate(async () => {
-      if (!("serviceWorker" in navigator)) return;
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) {
-        await new Promise<void>((resolve) => {
-          navigator.serviceWorker.addEventListener(
-            "controllerchange",
-            () => resolve(),
-            { once: true }
-          );
-        });
-      }
-    });
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
     // 2. Lazy-load WEATHER, CREW COMMS, and LIBRARY in 100% Airplane Mode
@@ -342,7 +335,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
       page.locator('[data-modal-id="clear-local-storage-modal"]')
     ).toHaveCount(0);
     await expect(page.locator("#wngman-toast")).toContainText(
-      "HOLD 0.7S TO OPEN CLEAR STORAGE CONFIRMATION"
+      "PRESS & HOLD TO CLEAR STORAGE"
     );
 
     // Steady >= 700ms hold opens Class 1 modal with exact counts & EXPORT FULL BACKUP FIRST

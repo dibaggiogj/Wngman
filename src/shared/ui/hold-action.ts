@@ -86,12 +86,15 @@ export function armHoldGhostClickShield(
     window.removeEventListener("click", blocker, true);
     window.removeEventListener("pointerup", onRelease, true);
     window.removeEventListener("pointercancel", onRelease, true);
+    window.removeEventListener("pointerdown", cleanup, true);
   };
 
   const startPostUpCountdown = (): void => {
     if (cleaned || postUpTimer !== null) return;
     window.removeEventListener("pointerup", onRelease, true);
     window.removeEventListener("pointercancel", onRelease, true);
+    // Any brand-new pointerdown after release belongs to a fresh tap, not the released hold.
+    window.addEventListener("pointerdown", cleanup, true);
     postUpTimer = setTimeout(cleanup, GHOST_CLICK_POST_UP_MS);
   };
 

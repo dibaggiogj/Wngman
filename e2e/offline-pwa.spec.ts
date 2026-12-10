@@ -456,11 +456,16 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(2);
     await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 2" })).toHaveClass(/active/);
 
-    // Tap inline board photo -> opens zoomable PHOTO VIEWER; tap DELETE inside PHOTO VIEWER -> deletes BOARD 2 cleanly
+    // Tap inline board photo -> opens zoomable PHOTO VIEWER; 700ms hold on DELETE inside PHOTO VIEWER -> deletes BOARD 2 cleanly
     await page.click("#btn-shift-board-preview");
     await expect(page.locator(".photo-viewer-stage")).toBeVisible();
-    await page.locator(".photo-viewer-actions button", { hasText: "DELETE" }).click();
-    await page.locator(".modal-box button", { hasText: "DELETE" }).last().click();
+    const pvDelBox = (await page
+      .locator(".photo-viewer-actions button", { hasText: "DELETE" })
+      .boundingBox())!;
+    await page.mouse.move(pvDelBox.x + pvDelBox.width / 2, pvDelBox.y + pvDelBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(760);
+    await page.mouse.up();
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(1);
     await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
 
@@ -491,9 +496,10 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-loto")).toBeVisible();
     await expect(page.locator("#btn-loto-paste")).toHaveCount(0);
 
+    await page.click("#btn-loto-form-toggle");
     await page.fill("#loto-location-input", "P18-2 B5");
     await page.fill("#loto-desc-input", "ENGINE 1 THRUST REVERSER CONT");
-    await page.locator("#page-loto button", { hasText: "ADD TO LOTO" }).click();
+    await page.click("#btn-loto-save");
 
     await expect(page.locator("#page-loto .loto-group-title", { hasText: "C/B (1)" })).toBeVisible();
     await expect(page.locator("#page-loto .cb-panel-title", { hasText: "P18-2" })).toBeVisible();
@@ -504,7 +510,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-loto .cb-cell-name", { hasText: "ENGINE 1 THRUST REVERSER CONT" })).toBeVisible();
 
     // Open lazy-split LOTO CONFIG in Airplane Mode -> verify 2 tabs, 5 built-in action types, FIELD NAME placeholder, empty doors, and OEM vs GENERIC
-    await page.locator("#page-loto button", { hasText: "⚙ CONFIG" }).click();
+    await page.locator("#page-loto button", { hasText: "CONFIG" }).click();
     await expect(page.locator("#tab-loto-cfg-items")).toBeVisible();
     await expect(page.locator("#tab-loto-cfg-doors")).toBeVisible();
     await expect(page.locator("#tab-loto-cfg-formats")).toHaveCount(0);
@@ -548,7 +554,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-loto .cb-row-btn", { hasText: "P18-2 • B5" })).toBeVisible();
 
     // Switch back to OEM FORMATS and verify across 3 viewports
-    await page.locator("#page-loto button", { hasText: "⚙ CONFIG" }).click();
+    await page.locator("#page-loto button", { hasText: "CONFIG" }).click();
     await page.click("#btn-cb-fmt-oem");
     await page.locator(".modal-box button", { hasText: "DONE" }).click();
     await expect(page.locator("#page-loto .cb-format-pill")).toHaveText("BOEING DEFAULT");

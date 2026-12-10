@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, holdElementWithMouse, test } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800 },
@@ -474,7 +475,7 @@ async function verifyCommsRoomAllParts(
   await page.waitForTimeout(180);
   await page.mouse.up();
   await expect(plSpeakerBtn).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#pl-speaker-cue")).toHaveText("HOLD TO MUTE");
+  await expect(page.locator("#pl-speaker-cue")).toHaveText("PRESS & HOLD TO MUTE");
 
   await page.mouse.move(sx, sy);
   await page.mouse.down();
@@ -574,7 +575,7 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
 
     const homeClear = page.locator("#page-home .notepad-clear-btn");
     await expectTouch44(homeClear);
-    await homeClear.click();
+    await holdElementWithMouse(page, homeClear, 760);
     await page.locator(".modal-box button", { hasText: "DELETE" }).click();
     await expect(homeClear).toBeHidden();
 
@@ -598,7 +599,7 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
     await expect(ovClear).toBeHidden();
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
-    const lotoVoiceBtn = page.locator("#page-loto .voice-hold-btn");
+    const lotoVoiceBtn = page.locator("#btn-loto-voice");
     await lotoVoiceBtn.scrollIntoViewIfNeeded();
     const lvBox = (await lotoVoiceBtn.boundingBox())!;
     await page.mouse.move(lvBox.x + lvBox.width / 2, lvBox.y + lvBox.height / 2);

@@ -263,6 +263,64 @@ function checkSiblingFeatureImports(file, content, violations) {
   }
 }
 
+// Approved monochrome UI, mathematical, and typographic non-ASCII glyphs (Standard #4).
+// Any other non-ASCII glyph or OS emoji in index.html or src/**/*.ts (non-test) fails CI.
+const APPROVED_CLIENT_GLYPHS = new Set([
+  "✓", "✕", "←", "→", "↑", "↓", "↔", "↩", "•", "—", "–", "−",
+  "×", "÷", "±", "°", "Ω", "Δ", "Σ", "π", "ρ", "θ", "√", "≈",
+  "≤", "≥", "∈", "≡", "⋮", "⋯", "²", "³", "₁", "₂", "…", "›",
+  "»", "™", "·"
+]);
+
+const COMPONENT_CSS_COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/g;
+
+function checkComponentCssZeroHardcodedColors(file, content, violations) {
+  if (
+    !file.rel.startsWith("src/shared/styles/") ||
+    file.ext !== ".css" ||
+    file.rel === "src/shared/styles/tokens.css"
+  ) {
+    return;
+  }
+  const strippedComments = content.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
+    comment.replace(/[^\r\n]/g, " ")
+  );
+  const lines = strippedComments.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] || "";
+    COMPONENT_CSS_COLOR_RE.lastIndex = 0;
+    const match = COMPONENT_CSS_COLOR_RE.exec(line);
+    if (match) {
+      violations.push(
+        `[CSS TOKEN GUARD] ${file.rel}:${i + 1}: hardcoded color "${match[0]}" in component stylesheet is forbidden (define semantic tokens in tokens.css).`
+      );
+    }
+  }
+}
+
+function checkZeroOsEmojisInAppChrome(file, content, violations) {
+  const isChromeSource =
+    file.rel === "index.html" ||
+    (file.rel.startsWith("src/") &&
+      file.ext === ".ts" &&
+      !file.rel.endsWith(".test.ts"));
+  if (!isChromeSource) return;
+
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] || "";
+    for (const ch of line) {
+      const cp = ch.codePointAt(0) || 0;
+      if (cp <= 127) continue;
+      if (!APPROVED_CLIENT_GLYPHS.has(ch)) {
+        violations.push(
+          `[ZERO OS EMOJI GUARD] ${file.rel}:${i + 1}: unapproved glyph "${ch}" (U+${cp.toString(16).toUpperCase().padStart(4, "0")}) in app chrome (use monochrome 24x24 2px inline SVG from icons.ts / status-icons.ts).`
+        );
+      }
+    }
+  }
+}
+
 function runGuards() {
   const files = walkFiles(ROOT);
   const violations = [];
@@ -333,6 +391,12 @@ function runGuards() {
 
     // 4. Sibling Feature Slice Import Guard
     checkSiblingFeatureImports(file, content, violations);
+
+    // 5. Standard #8 Zero Hardcoded Hex/RGB/HSL Colors in Component CSS
+    checkComponentCssZeroHardcodedColors(file, content, violations);
+
+    // 6. Standard #4 Zero OS Emojis in App Chrome (allowing approved monochrome glyphs including ↩ U+21A9)
+    checkZeroOsEmojisInAppChrome(file, content, violations);
   }
 
   if (violations.length > 0) {

@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, test } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -211,7 +212,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
     for (const actionLabel of [
       "SHARE",
       "MOVE TO FOLDER",
-      "PIN ★",
+      "PIN",
       "EDIT",
       "DELETE"
     ]) {
@@ -222,7 +223,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
       );
     }
     await page
-      .locator(".modal-box .lib-action-sheet-list button", { hasText: "PIN ★" })
+      .locator(".modal-box .lib-action-sheet-list button", { hasText: /^PIN$/ })
       .click();
     await expect(
       page.locator("#page-library .doc-item-title").first()
@@ -483,7 +484,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
     await page.setViewportSize({ width: 360, height: 800 });
     await page.click("#tab-lib-guide-import");
     await expect(page.locator(".modal-box .guide-steps-list")).toContainText(
-      "DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY"
+      "download in your browser and tap IMPORT LIBRARY"
     );
     await page.click("#tab-lib-guide-export");
     await expect(page.locator(".modal-box .guide-steps-list")).toContainText(
@@ -493,7 +494,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
     await expect(page.locator(".modal-box .guide-steps-list")).toContainText(
       "PRINT QR"
     );
-    await page.locator(".modal-box button", { hasText: "GOT IT" }).click();
+    await page.locator(".modal-box button", { hasText: "CLOSE" }).click();
     await expect(page.locator(".modal-box")).toHaveCount(0);
   });
 });

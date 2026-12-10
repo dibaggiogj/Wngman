@@ -424,6 +424,7 @@ export async function exportWorkspaceJsonBackup(
   try {
     const [customCalcs] = await Promise.all([
       readStoredCustomCalcs(),
+      initWorkScreenTipsStore(),
       initQuickPingsStore(),
       ensurePhoneBookLoaded(),
       ensureQuickLinksLoaded()

@@ -1,4 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800 },
@@ -306,9 +311,7 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
     }
 
     // Engage Airplane Mode -> reload -> verify RED theme boots pre-paint from SW-precached /theme-init.js with zero white flash
-    await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) await navigator.serviceWorker.ready;
-    });
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "red");
@@ -350,19 +353,7 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
     await unlockBaseProfile(page);
 
     // Wait for SW precache so lazy chunks (photo-viewer-modal, photo-markup, photo-stamp) load 100% offline
-    await page.evaluate(async () => {
-      if (!("serviceWorker" in navigator)) return;
-      await navigator.serviceWorker.ready;
-      if (!navigator.serviceWorker.controller) {
-        await new Promise<void>((resolve) => {
-          navigator.serviceWorker.addEventListener(
-            "controllerchange",
-            () => resolve(),
-            { once: true }
-          );
-        });
-      }
-    });
+    await waitForServiceWorkerController(page);
     await touchCtx.setOffline(true);
 
     // 1. Capture HOME SHIFT BOARD photo -> verify STAMP shows "[ICAO] • YYYY-MM-DD HH:MMZ" (no tail) & persists ON

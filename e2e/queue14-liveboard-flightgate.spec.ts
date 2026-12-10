@@ -1,4 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  holdElementWithMouse,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800, narrow: true },
@@ -20,28 +26,7 @@ async function performPointerHold(
   loc: Locator,
   holdMs: number
 ): Promise<void> {
-  await loc.scrollIntoViewIfNeeded();
-  const box = await loc.boundingBox();
-  expect(box).not.toBeNull();
-  const cx = box!.x + box!.width / 2;
-  const cy = box!.y + box!.height / 2;
-  await loc.dispatchEvent("pointerdown", {
-    pointerId: 1,
-    button: 0,
-    clientX: cx,
-    clientY: cy,
-    isPrimary: true,
-    bubbles: true
-  });
-  await page.waitForTimeout(holdMs);
-  await loc.dispatchEvent("pointerup", {
-    pointerId: 1,
-    button: 0,
-    clientX: cx,
-    clientY: cy,
-    isPrimary: true,
-    bubbles: true
-  });
+  await holdElementWithMouse(page, loc, holdMs);
 }
 
 async function expectZeroDanglingConnectors(
@@ -164,7 +149,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     // Short tap (< 700ms) MUST NOT lock
     await performPointerHold(page, identityLockBtn, 200);
     await expect(identityLockBtn).toHaveClass(/unlocked/);
-    await expect(page.locator("#wngman-toast")).toContainText("HOLD PADLOCK");
+    await expect(page.locator("#wngman-toast")).toContainText("PRESS & HOLD TO LOCK");
 
     // 760ms hold (>= 700ms, far shorter than retired 1500ms) locks & collapses; second 760ms hold unlocks
     await performPointerHold(page, identityLockBtn, 760);
@@ -178,7 +163,8 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await page.click("#btn-home-add-ac");
 
     const fleetBtn = page.locator("#btn-ac-identity-fleet");
-    await expect(fleetBtn).toHaveText("SET FLEET ▾");
+    await expect(fleetBtn).toHaveText("SET FLEET");
+    await expect(fleetBtn.locator("svg.ui-disclosure-chevron")).toBeVisible();
     await expect(fleetBtn).toHaveClass(/is-unset/);
     expect(flightApiHits).toBe(0);
 
@@ -209,8 +195,8 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await expect(fleetBtn).toHaveText("737-MAX 9");
     await expect(fleetBtn).toHaveClass(/is-matched/);
 
-    // Preserve Queue #8–#13 AIRCRAFT OVERVIEW invariants (↩ UNDO text, fixed TOOL BAR timers-anchor, headerless NOTEPAD)
-    await expect(page.locator("#page-overview .btn-undo-ac")).toHaveText("↩ UNDO");
+    // Preserve Queue #8–#13 AIRCRAFT OVERVIEW invariants (zero legacy 1/3 UNDO button, fixed TOOL BAR timers-anchor, headerless NOTEPAD)
+    await expect(page.locator("#page-overview .btn-undo-ac")).toHaveCount(0);
     await expect(
       page.locator('#page-overview [data-slot="timers-anchor"]')
     ).toHaveCount(1);
@@ -295,11 +281,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
 
     // 5. Q14.1: Wait for SW precache, go Full Offline (Airplane Mode), test LINE/HGR toggle & lazy AIRCRAFT STATUS MODAL
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
     const areaBtn = page.locator("#btn-ac-area-flag");
@@ -318,7 +300,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
       page.locator('[data-modal-id="modal-aircraft-status"]')
     ).toHaveCount(0);
     await expect(page.locator("#wngman-toast")).toContainText(
-      "HOLD TO CHANGE STATUS"
+      "PRESS & HOLD TO CHANGE STATUS"
     );
 
     // 760ms hold opens Workbox-precached AIRCRAFT STATUS MODAL in Airplane Mode
@@ -408,7 +390,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ lobbies: [], rooms: {} })
+        body: JSON.stringify({ statuses: {}, stationLobbies: [] })
       });
     });
 
@@ -438,12 +420,12 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
 
     await page.route("**/api/aircraft/update", async (route) => {
       const body = JSON.parse(route.request().postData() || "{}") as {
-        aircraft?: Record<string, unknown>;
+        patch?: Record<string, unknown>;
       };
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: true, aircraft: body.aircraft ?? {} })
+        body: JSON.stringify({ ok: true, aircraft: body.patch ?? {} })
       });
     });
 
@@ -609,11 +591,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
 
     // 5. Airplane Mode at 360x800: IndexedDB cached LIVE BOARD renders with Two-Display "OFFLINE" / "LAST UPDATED HH:MMZ" (no dangling "—")
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.evaluate(async () => {
-      if ("serviceWorker" in navigator) {
-        await navigator.serviceWorker.ready;
-      }
-    });
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await page.click("#btn-live-board-refresh");
 

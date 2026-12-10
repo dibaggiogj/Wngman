@@ -1,4 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -482,6 +487,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     ]);
 
     // Airplane Mode: tapping https:// chip shows calm offline toast without opening modal or dead tab
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await urlChips.first().click();
     await expect(page.locator("#wngman-toast")).toHaveText(

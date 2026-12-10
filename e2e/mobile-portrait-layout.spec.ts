@@ -1,4 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 async function installMockCamera(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -199,11 +204,11 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
       });
     });
 
-    await page.route("**/api/comms/status**", async (route) => {
+    await page.route("**/api/room/status**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ lobbies: [], rooms: {} })
+        body: JSON.stringify({ statuses: {}, stationLobbies: [] })
       });
     });
 
@@ -314,6 +319,7 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     ).toBeVisible();
 
     // Repeat closeout -> immediate re-add while Full Offline
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await page.locator(".rail-ac-btn", { hasText: "N8712L" }).click();
     await page.click("#page-overview .btn-closeout");

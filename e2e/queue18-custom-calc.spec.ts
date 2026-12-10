@@ -1,5 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { encodeQrMatrix } from "../src/features/qr-sync/qr-encoder";
+import {
+  expect,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -118,6 +123,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.click("#btn-toolbox-config-toggle");
 
     // Enable 100% Airplane Mode and launch CUSTOM CALC from LIBRARY -> TOOL BOX first, then AIRCRAFT OVERVIEW
+    await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
     await page.click('.toolbox-tool-card[data-tool-id="custom-calc"]');
