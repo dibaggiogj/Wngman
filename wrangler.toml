@@ -51,8 +51,8 @@ crons = ["0 8 * * 1"]
 name = "wngman-api-staging"
 workers_dev = false
 routes = [
-  { pattern = "staging.wngman.app/api/*", zone_name = "wngman.app" }
-  # { pattern = "staging.downlockhud.app/api/*", zone_name = "downlockhud.app" }
+  { pattern = "staging.wngman.app/api/*", zone_name = "wngman.app" },
+  { pattern = "staging.downlockhud.app/api/*", zone_name = "downlockhud.app" }
 ]
 
 [env.staging.vars]
