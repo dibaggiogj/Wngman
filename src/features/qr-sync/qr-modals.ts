@@ -3,49 +3,35 @@ import jsQR from "jsqr";
 import type { LocalDocumentMeta } from "@entities/docs/store";
 import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
+import {
+  decodeCustomCalcQrPayload,
+  isCustomCalcQrText,
+  openImportFormulaPreviewModal,
+  openShareFormulaQrById
+} from "@features/qr-sync/qr-calc";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
 import {
-  decodeAndApplyQrPayload,
-  encodeCrewInviteQrPayload,
-  encodeDocCardQrPayload,
-  encodeLotoConfigQrPayload,
-  encodeTaskQrPayload,
-  getUtf8ByteLength,
-  redeemScannedCrewQrOnline,
-  type DecodedQrResult
+  decodeAndApplyQrPayload, encodeCrewInviteQrPayload, encodeDocCardQrPayload,
+  encodeLotoConfigQrPayload, encodeTaskQrPayload, getUtf8ByteLength,
+  redeemScannedCrewQrOnline, type DecodedQrResult
 } from "@features/qr-sync/qr-payloads";
 import {
-  canCopyQrImageToClipboard,
-  cleanupQrPrintSheet,
-  copyQrCanvasImage,
-  downloadQrCanvasPng,
-  mountAndTriggerQrPrint,
-  qrCanvasToPngFile,
-  type QrPrintMeta
+  canCopyQrImageToClipboard, cleanupQrPrintSheet, copyQrCanvasImage,
+  downloadQrCanvasPng, mountAndTriggerQrPrint, qrCanvasToPngFile, type QrPrintMeta
 } from "@features/qr-sync/qr-print";
-import {
-  openExternalZipUrlConfirmModal,
-  parseSafeLibraryZipUrl
-} from "@features/qr-sync/qr-zip-url";
+import { openExternalZipUrlConfirmModal, parseSafeLibraryZipUrl } from "@features/qr-sync/qr-zip-url";
 import { APP_VERSION, LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { onAppEvent } from "@shared/lib/events";
 import { createTorchToggleController } from "@shared/lib/torch";
-import {
-  pickLocalFile,
-  shareOrDownloadGeneratedFile
-} from "@shared/ui/file-share";
+import { pickLocalFile, shareOrDownloadGeneratedFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export {
-  canCopyQrImageToClipboard,
-  cleanupQrPrintSheet,
-  copyQrCanvasImage,
-  downloadQrCanvasPng,
-  qrCanvasToPngFile,
-  redeemScannedCrewQrOnline,
-  type QrPrintMeta
+  canCopyQrImageToClipboard, cleanupQrPrintSheet, copyQrCanvasImage,
+  downloadQrCanvasPng, openShareFormulaQrById, qrCanvasToPngFile,
+  redeemScannedCrewQrOnline, type QrPrintMeta
 };
 
 interface BarcodeDetectorResultLike {
@@ -68,22 +54,14 @@ export interface QrScannerModalOptions {
 function stopCameraTracks(stream: MediaStream | null): void {
   if (!stream) return;
   for (const track of stream.getTracks()) {
-    try {
-      track.stop();
-    } catch {
-      // Ignore already-stopped track errors
-    }
+    try { track.stop(); } catch { /* Ignore already-stopped track errors */ }
   }
 }
 
 function makeSafeSlug(fileBaseName: string): string {
   return (
-    fileBaseName
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 48) || "downlock-item"
+    fileBaseName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) ||
+    "downlock-item"
   );
 }
 
@@ -141,6 +119,7 @@ export async function shareJsonFallbackFile(
 }
 
 export function openQrShareCodeModal(options: {
+  readonly id?: string;
   readonly title: string;
   readonly titlePrimary?: string;
   readonly titleSecondary?: string;
@@ -148,12 +127,14 @@ export function openQrShareCodeModal(options: {
   readonly qrText: string;
   readonly subtitle?: string;
   readonly allowSavePng?: boolean;
+  readonly alwaysShowCopyImage?: boolean;
   readonly printMeta?: QrPrintMeta;
 }): boolean {
   let renderedOk = true;
   let activePrintCleanup: (() => void) | null = null;
 
   openCustomModal({
+    ...(options.id ? { id: options.id } : {}),
     title: options.title,
     ...(options.titlePrimary && options.titleSecondary
       ? {
@@ -226,9 +207,10 @@ export function openQrShareCodeModal(options: {
       });
       actions.appendChild(printBtn);
 
-      if (canCopyQrImageToClipboard()) {
+      if (options.alwaysShowCopyImage || canCopyQrImageToClipboard()) {
         const copyImgBtn = document.createElement("button");
         copyImgBtn.type = "button";
+        copyImgBtn.id = "btn-qr-copy-image";
         copyImgBtn.className = "btn-secondary";
         copyImgBtn.textContent = "COPY QR IMAGE";
         copyImgBtn.addEventListener("click", () => {
@@ -240,6 +222,7 @@ export function openQrShareCodeModal(options: {
       if (options.allowSavePng !== false) {
         const savePngBtn = document.createElement("button");
         savePngBtn.type = "button";
+        savePngBtn.id = "btn-qr-save-png";
         savePngBtn.className = "btn-secondary";
         savePngBtn.textContent = "SAVE QR PNG";
         savePngBtn.addEventListener("click", () => {
@@ -273,11 +256,7 @@ export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Pr
     if (ok) return;
   }
   showToast("LARGE TASK — SHARING AS 1-ITEM LIBRARY .ZIP", "info");
-  await shareSingleItemLibraryZipFallback(
-    task.title,
-    { kind: "task", task },
-    gestureStartedAtMs
-  );
+  await shareSingleItemLibraryZipFallback(task.title, { kind: "task", task }, gestureStartedAtMs);
 }
 
 export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Promise<void> {
@@ -292,11 +271,7 @@ export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Prom
     if (ok) return;
   }
   showToast("LARGE QUICK REF CARD — SHARING AS 1-ITEM LIBRARY .ZIP", "info");
-  await shareSingleItemLibraryZipFallback(
-    doc.title,
-    { kind: "card", doc },
-    gestureStartedAtMs
-  );
+  await shareSingleItemLibraryZipFallback(doc.title, { kind: "card", doc }, gestureStartedAtMs);
 }
 
 export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Promise<void> {
@@ -547,6 +522,22 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             showToast(zipUrlCheck.error, "error");
             return;
           }
+        }
+
+        if (options.expectedKind !== "crew_unlock" && isCustomCalcQrText(trimmedVal)) {
+          const calcRes = decodeCustomCalcQrPayload(trimmedVal);
+          if (!calcRes.ok) {
+            lastRejectedRaw = trimmedVal;
+            lastRejectedAt = Date.now();
+            handlingDecode = false;
+            statusEl.textContent = calcRes.error;
+            showToast(calcRes.error, "error");
+            return;
+          }
+          await stopAllAsync();
+          handle.close();
+          void openImportFormulaPreviewModal(calcRes.draft);
+          return;
         }
 
         const decoded = await decodeAndApplyQrPayload(trimmedVal);

@@ -82,7 +82,7 @@ function base64UrlToBytes(b64Url: string): Uint8Array {
   return out;
 }
 
-function packCompressedJson(prefix: string, payload: unknown): string {
+export function packCompressedJson(prefix: string, payload: unknown): string {
   const rawBytes = new TextEncoder().encode(JSON.stringify(payload));
   const deflated = deflateSync(rawBytes, { level: 9 });
   const useDeflate = deflated.byteLength < rawBytes.byteLength;
@@ -90,14 +90,18 @@ function packCompressedJson(prefix: string, payload: unknown): string {
   return `${prefix}${flag}${bytesToBase64Url(useDeflate ? deflated : rawBytes)}`;
 }
 
-function unpackCompressedJson(body: string): unknown {
+export function unpackCompressedJson(
+  body: string,
+  maxInflatedBytes = MAX_INFLATED_QR_BYTES
+): unknown {
   if (body.startsWith("{")) {
+    if (body.length > maxInflatedBytes) throw new Error("QR_PAYLOAD_TOO_LARGE");
     return JSON.parse(body);
   }
   if (body.startsWith("Z:")) {
     const compressed = base64UrlToBytes(body.slice(2));
     const inflated = inflateSync(compressed, {
-      out: new Uint8Array(MAX_INFLATED_QR_BYTES)
+      out: new Uint8Array(maxInflatedBytes)
     });
     let end = inflated.length;
     while (end > 0 && inflated[end - 1] === 0) {
@@ -107,6 +111,7 @@ function unpackCompressedJson(body: string): unknown {
   }
   const cleanB64 = body.startsWith("J:") ? body.slice(2) : body;
   const raw = base64UrlToBytes(cleanB64);
+  if (raw.byteLength > maxInflatedBytes) throw new Error("QR_PAYLOAD_TOO_LARGE");
   return JSON.parse(new TextDecoder().decode(raw));
 }
 

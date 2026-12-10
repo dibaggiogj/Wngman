@@ -352,6 +352,14 @@ export async function bootstrapWngmanApp(): Promise<void> {
   onAppEvent("profile_changed", () => {
     prewarmWeatherModuleAfterUnlock();
   });
+  const loadQrModals = () =>
+    loadLazyChunk("QR_MODALS_CALC", () => import("@features/qr-sync/qr-modals"));
+  onAppEvent("open_custom_calc_qr_share", ({ calcId }) => {
+    void loadQrModals().then((m) => m.openShareFormulaQrById(calcId)).catch(() => {});
+  });
+  onAppEvent("open_custom_calc_qr_scanner", () => {
+    void loadQrModals().then((m) => m.openQrScannerModal({ title: "SCAN FORMULA QR" })).catch(() => {});
+  });
   initCrewCommsFeature();
 
   registerTabSyncRehydrator("profile", () =>
