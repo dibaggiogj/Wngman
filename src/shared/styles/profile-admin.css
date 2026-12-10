@@ -149,13 +149,32 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .backup-preview-file-meta { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); text-align: center; }
 .backup-complete-banner { padding: 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--accent); color: var(--accent); font-size: 0.86rem; font-weight: 900; line-height: 1.45; text-align: center; }
 
-/* 30-Day Collapsed Date-Accordion LOCAL WORK HISTORY & 5-Tap Version Footer */
+/* 30-Day Collapsed Date-Accordion LOCAL WORK HISTORY, Shift Recaps & 5-Tap Version Footer */
 .history-actions-bar { display: flex; justify-content: flex-end; }
 .history-accordion-list { display: flex; flex-direction: column; gap: 8px; }
 .history-date-group { border: 1px solid var(--border); border-radius: var(--radius-ctrl); overflow: hidden; background-color: var(--surface-2); }
-.history-date-head { width: 100%; min-height: 46px; padding: 10px 12px; border: none; border-radius: 0; background-color: transparent; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.82rem; font-weight: 900; font-variant-numeric: tabular-nums; }
-.history-date-body { padding: 10px 12px; border-top: 1px solid var(--border); background-color: var(--surface); display: flex; flex-wrap: wrap; gap: 8px; }
-.history-tail-chip { padding: 6px 10px; border-radius: var(--radius-pill); background-color: var(--surface-2); border: 1px solid var(--border-strong); font-size: 0.78rem; font-weight: 900; color: var(--accent); }
+.history-date-head { width: 100%; min-height: 46px; padding: 10px 12px; border: none; border-radius: 0; background-color: transparent; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.82rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; }
+.history-date-lead, .history-entry-lead { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.history-date-lead .ui-svg-icon, .history-entry-lead .ui-svg-icon { width: 1.05rem; height: 1.05rem; color: var(--accent); flex-shrink: 0; }
+.history-date-body { padding: 10px; border-top: 1px solid var(--border); background-color: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.history-entry-card { border: 1px solid var(--border-strong); border-radius: var(--radius-ctrl); background-color: var(--surface-2); overflow: hidden; }
+.history-entry-card.is-open { border-color: var(--accent); }
+.history-tail-chip, .history-entry-head { width: 100%; min-height: 44px; padding: 8px 11px; border: none; border-radius: 0; background-color: transparent; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; font-weight: 900; color: var(--accent); text-align: left; }
+.history-entry-head:hover:not(:disabled) { background-color: var(--surface-hover); }
+.history-entry-tail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-entry-meta { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+.history-recap-body { padding: 10px 11px; border-top: 1px solid var(--border); background-color: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.history-recap-fields { display: flex; flex-direction: column; gap: 5px; }
+.history-recap-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.76rem; }
+.history-recap-label { font-size: 0.69rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text-muted); }
+.history-recap-val { font-weight: 900; color: var(--text); word-break: break-word; }
+.history-recap-checklist { display: flex; flex-direction: column; gap: 5px; padding-top: 4px; border-top: 1px dashed var(--border); }
+.history-recap-empty { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); }
+.history-recap-notes { display: flex; flex-direction: column; gap: 4px; }
+.history-recap-note { font-size: 0.76rem; font-weight: 800; color: var(--text); line-height: 1.35; word-break: break-word; white-space: pre-wrap; font-variant-numeric: slashed-zero tabular-nums; }
+.history-recap-note.is-done { color: var(--green); }
+.history-recap-actions { display: flex; justify-content: flex-end; padding-top: 2px; }
+.history-recap-copy-btn { min-height: 44px; min-width: 84px; padding: 8px 14px; font-size: 0.75rem; font-weight: 900; }
 .profile-version-footer { align-self: center; min-height: 44px; padding: 8px 16px; background: transparent; border: 1px solid transparent; color: var(--text-muted); font-size: 0.72rem; font-weight: 800; opacity: 0.72; font-variant-numeric: tabular-nums; }
 
 /* FEEDBACK & SUPPORT */

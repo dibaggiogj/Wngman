@@ -61,6 +61,7 @@ import {
   type LocalPhotoMeta
 } from "@entities/home-workspace/store";
 import { resolveTailMetadata, saveKnownTailPreferences } from "@entities/known-tails/store";
+import { recordAircraftShiftRecap } from "@entities/profile/shift-recaps";
 import {
   addWorkHistoryEntry,
   getActorStamp,
@@ -593,10 +594,23 @@ export async function clearAircraftNotepadAndPhotos(aircraftId: string): Promise
   await persistTab({ ...ac, notes: [], photos: [], lastActionAt: now, updatedAt: now }, "ac_notepad_cleared", true);
 }
 
-async function archiveAndRemoveTab(target: AircraftTabRecord, reason: string): Promise<void> {
+async function archiveAndRemoveTab(
+  target: AircraftTabRecord,
+  reason: string,
+  closedAtOverride?: number
+): Promise<void> {
   clearSuppressedTimersForTail(target.tail);
   dismissGlobalUndoWithoutCommit(target.id);
-  await addWorkHistoryEntry(target.tail, target.arrivalStation || getHomeStation3() || target.stationIcao);
+  const closedAt =
+    typeof closedAtOverride === "number" && Number.isFinite(closedAtOverride) && closedAtOverride > 0
+      ? Math.floor(closedAtOverride)
+      : Date.now();
+  const hist = await addWorkHistoryEntry(
+    target.tail,
+    target.arrivalStation || getHomeStation3() || target.stationIcao,
+    closedAt
+  );
+  await recordAircraftShiftRecap(hist.id, target, hist.closedAt);
   await idbDelete(IDB_STORES.AIRCRAFT_TABS, target.id);
   await purgeAircraftPhotosFolder(target.id);
   tabsCache = tabsCache.filter((t) => t.id !== target.id);
@@ -629,7 +643,7 @@ export async function handleRemoteAircraftCloseout(
     (t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao)
   );
   if (!target || !shouldAcceptRemoteAircraftCloseout(target, options)) return false;
-  await archiveAndRemoveTab(target, "remote_closeout");
+  await archiveAndRemoveTab(target, "remote_closeout", options.closedAt);
   return true;
 }
 

@@ -3,6 +3,7 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
+import { initShiftRecapsStore } from "@entities/profile/shift-recaps";
 import {
   initStorageHealthStore,
   requestSilentPersistentStorage,
@@ -355,6 +356,7 @@ export async function purgeAllLocalDeviceStorage(): Promise<void> {
     await initProfileStore();
     await Promise.all([
       initStorageHealthStore(),
+      initShiftRecapsStore(),
       initKnownTailsStore(),
       initLotoConfigStore(),
       initHomeWorkspaceStore(),

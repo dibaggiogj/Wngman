@@ -13,6 +13,7 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
+import { initShiftRecapsStore } from "@entities/profile/shift-recaps";
 import {
   initStorageHealthStore,
   runWithUnsavedTrackingSuspended
@@ -226,6 +227,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
   await safeInitStore("PROFILE_INIT_ERR", () => initProfileStore());
   await Promise.all([
     safeInitStore("STORAGE_HEALTH_INIT_ERR", () => initStorageHealthStore()),
+    safeInitStore("SHIFT_RECAPS_INIT_ERR", () => initShiftRecapsStore()),
     safeInitStore("KNOWN_TAILS_INIT_ERR", () => initKnownTailsStore()),
     safeInitStore("LOTO_CFG_INIT_ERR", () => initLotoConfigStore()),
     safeInitStore("HOME_WS_INIT_ERR", () => initHomeWorkspaceStore()),
@@ -356,6 +358,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
     runWithUnsavedTrackingSuspended(async () => {
       await initProfileStore();
       await initStorageHealthStore();
+      await initShiftRecapsStore();
     })
   );
   registerTabSyncRehydrator("aircraft", () =>
