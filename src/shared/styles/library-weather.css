@@ -134,8 +134,19 @@
 .doc-img-preview { display: block; max-width: 100%; height: auto; object-fit: contain; transform-origin: top center; transition: width var(--t-fast); }
 
 .doc-card-viewer { background-color: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 12px; }
-.doc-card-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 0.88rem; font-weight: 700; line-height: 1.5; color: var(--text); }
+.doc-card-pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 0.88rem; font-weight: 700; line-height: 1.65; color: var(--text); }
 .doc-viewer-notes { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); font-size: 0.78rem; font-weight: 800; }
+
+/* Q17.3: Auto-Linked Phone (tel:) & External Web URL (https://) Chips Inside Text Quick Ref Cards */
+.card-link-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; max-width: 100%; margin: 3px 2px; padding: 6px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--accent); font-size: 0.82rem; font-weight: 900; line-height: 1.25; text-align: left; vertical-align: middle; word-break: break-word; }
+.card-link-chip:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+.card-link-chip .ui-svg-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
+.card-url-chip { text-transform: none; }
+.card-url-target-preview { max-height: 88px; overflow-y: auto; font-size: 0.78rem; }
+.card-link-modal-actions { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+.card-link-modal-actions > button,
+.card-link-modal-actions > .card-phone-call-link { flex: 1 1 110px; min-width: 88px; min-height: 44px; }
+.card-phone-call-link { display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; border-radius: var(--radius-ctrl); border: 1px solid var(--accent); text-decoration: none; font-weight: 900; font-size: 0.86rem; letter-spacing: 0.04em; text-align: center; }
 
 /* Offline QR Encoder, PC Print Sheet & Camera/Photo Scanner Modals */
 .qr-canvas-wrap { background-color: #ffffff; padding: 16px; border-radius: var(--radius-card); display: flex; align-items: center; justify-content: center; margin: 4px auto; width: fit-content; max-width: 100%; }

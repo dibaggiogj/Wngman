@@ -262,11 +262,13 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & IDB 
 
     await deleteDocFolderOnly(archive.id);
 
-    // 1. ARCHIVE and colliding duplicate subHydCollision are gone; only 1 HYDRAULICS and 1 promoted AVIONICS remain at ROOT
+    // 1. ARCHIVE and colliding duplicate subHydCollision are gone; pre-seeded BOOKMARKS & PHONE BOOK plus 1 HYDRAULICS and 1 promoted AVIONICS remain at ROOT
     const remainingFolders = getAllDocFolders();
     expect(remainingFolders.map((f) => `${f.name}:${f.parentId ?? "ROOT"}`)).toEqual([
       "AVIONICS:ROOT",
-      "HYDRAULICS:ROOT"
+      "BOOKMARKS:ROOT",
+      "HYDRAULICS:ROOT",
+      "PHONE BOOK:ROOT"
     ]);
 
     // 2. Direct doc moved to ROOT (null), colliding subfolder's doc merged into surviving rootHyd, non-colliding subfolder's doc kept inside promoted AVIONICS
@@ -321,7 +323,11 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & IDB 
 
     await deleteDocFolderAndDocs(parent.id);
 
-    expect(getAllDocFolders().map((f) => f.id)).toEqual([untouched.id]);
+    expect(getAllDocFolders().map((f) => f.name)).toEqual([
+      "BOOKMARKS",
+      "KEEP ME",
+      "PHONE BOOK"
+    ]);
     expect(getAllDocuments().map((d) => d.id)).toEqual([docInUntouched.id]);
 
     // Zero orphan OPFS blobs for purged subtree, while untouched doc binary survives
@@ -333,6 +339,10 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & IDB 
     await idbPut(IDB_STORES.DOCS_META, docInUntouched);
     await initDocsStore();
     expect(getAllDocuments().map((d) => d.id)).toEqual([docInUntouched.id]);
-    expect(getAllDocFolders().map((f) => f.id)).toEqual([untouched.id]);
+    expect(getAllDocFolders().map((f) => f.name)).toEqual([
+      "BOOKMARKS",
+      "KEEP ME",
+      "PHONE BOOK"
+    ]);
   });
 });

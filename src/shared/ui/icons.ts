@@ -34,7 +34,12 @@ export type UiIconName =
   | "speakerMuted"
   | "pen"
   | "undo"
-  | "stopwatch";
+  | "stopwatch"
+  | "chevronUp"
+  | "chevronDown"
+  | "chevronRight"
+  | "phone"
+  | "externalLink";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -393,6 +398,45 @@ export function createUiIcon(
         makePath("m17.5 5.6 1.4-1.4", "none", "2"),
         makeCircle("12", "13.3", "7.7"),
         makePath("M12 9.3v4.1l2.6 1.7", "none", "2.1")
+      );
+      break;
+    }
+    case "chevronUp": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(makePath("m6 15 6-6 6 6", "none", "2"));
+      break;
+    }
+    case "chevronDown": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(makePath("m6 9 6 6 6-6", "none", "2"));
+      break;
+    }
+    case "chevronRight": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(makePath("m9 6 6 6-6 6", "none", "2"));
+      break;
+    }
+    case "phone": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(
+        makePath(
+          "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z",
+          "none",
+          "2"
+        )
+      );
+      break;
+    }
+    case "externalLink": {
+      svg.setAttribute("stroke-width", "2");
+      svg.append(
+        makePath("M15 3h6v6", "none", "2"),
+        makePath("M10 14 21 3", "none", "2"),
+        makePath(
+          "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+          "none",
+          "2"
+        )
       );
       break;
     }

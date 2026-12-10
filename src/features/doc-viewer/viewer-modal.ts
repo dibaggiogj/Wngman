@@ -3,6 +3,7 @@ import {
   readDocumentBlob,
   type LocalDocumentMeta
 } from "@entities/docs/store";
+import { renderLinkedQuickRefCardBody } from "@features/doc-viewer/card-linkifier";
 import {
   mountPdfViewerPane,
   type MountedPdfViewerHandle
@@ -217,7 +218,7 @@ export function openDocumentViewerModal(
             box.style.width = "100%";
             const fsPre = document.createElement("pre");
             fsPre.className = "doc-card-pre";
-            fsPre.textContent = doc.cardBody;
+            renderLinkedQuickRefCardBody(fsPre, doc.cardBody);
             box.appendChild(fsPre);
             stage.appendChild(box);
           });
@@ -227,7 +228,7 @@ export function openDocumentViewerModal(
         cardWrap.className = "doc-card-viewer";
         const pre = document.createElement("pre");
         pre.className = "doc-card-pre";
-        pre.textContent = doc.cardBody;
+        renderLinkedQuickRefCardBody(pre, doc.cardBody);
         cardWrap.appendChild(pre);
 
         if (doc.notes) {

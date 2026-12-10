@@ -16,6 +16,7 @@ import {
   moveDocFolder,
   normalizeFolderKey,
   normalizeFolderName,
+  normalizeQuickRefCardBody,
   planImportedFoldersMerge,
   removeFolderRecordRaw,
   renameDocFolder,
@@ -55,6 +56,7 @@ export {
   moveDocFolder,
   normalizeFolderKey,
   normalizeFolderName,
+  normalizeQuickRefCardBody,
   planImportedFoldersMerge,
   renameDocFolder,
   type LocalDocFolder
@@ -412,11 +414,7 @@ export async function saveTextCardDocument(
   input: SaveTextCardInput
 ): Promise<LocalDocumentMeta> {
   const title = input.title.trim().toUpperCase().slice(0, 80);
-  const cardBody = input.cardBody
-    .replace(/\r\n/g, "\n")
-    .trim()
-    .toUpperCase()
-    .slice(0, 4_000);
+  const cardBody = normalizeQuickRefCardBody(input.cardBody, 4_000);
   if (!title || !cardBody) {
     throw new Error("TITLE AND QUICK REF CARD TEXT ARE REQUIRED");
   }
