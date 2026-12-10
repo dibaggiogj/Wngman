@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  MAX_LINK_TITLE_LEN,
+  MAX_LINK_URL_LEN,
+  MAX_PHONE_CONTACTS,
+  MAX_PHONE_NAME_LEN,
+  MAX_PHONE_NUMBER_LEN,
+  MAX_QUICK_ITEM_DESC_LEN,
+  MAX_QUICK_LINKS
+} from "@entities/docs/phone-links";
 import type {
   CertificationCardPortable,
   FavoriteLobbyRecord,
@@ -263,6 +272,24 @@ const BoundedCustomCalcsSchema = z
     message: "CUSTOM CALCULATORS EXCEED 64 KB SAFETY CAP"
   });
 
+export const PhoneBookBackupEntrySchema = z.object({
+  id: z.string().min(1).max(80).optional(),
+  name: z.string().min(1).max(MAX_PHONE_NAME_LEN),
+  number: z.string().min(1).max(MAX_PHONE_NUMBER_LEN),
+  description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
+  createdAt: z.number().finite().optional(),
+  updatedAt: z.number().finite().optional()
+});
+
+export const QuickLinkBackupEntrySchema = z.object({
+  id: z.string().min(1).max(80).optional(),
+  title: z.string().min(1).max(MAX_LINK_TITLE_LEN),
+  url: z.string().min(1).max(MAX_LINK_URL_LEN),
+  description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
+  createdAt: z.number().finite().optional(),
+  updatedAt: z.number().finite().optional()
+});
+
 export const WorkspaceBackupJsonSchema = z.object({
   schema: z.enum(WORKSPACE_JSON_SCHEMAS),
   appVersion: z.string().max(32).optional().default(""),
@@ -276,6 +303,8 @@ export const WorkspaceBackupJsonSchema = z.object({
   toolLayout: ToolLayoutSchema.optional(),
   quickPings: z.array(QuickPingChipSchema).max(MAX_QUICK_PINGS).optional(),
   customCalcs: BoundedCustomCalcsSchema.optional(),
+  phoneBook: z.array(PhoneBookBackupEntrySchema).max(MAX_PHONE_CONTACTS).optional(),
+  quickLinks: z.array(QuickLinkBackupEntrySchema).max(MAX_QUICK_LINKS).optional(),
   favorites: z.array(FavoriteLobbySchema).max(50).optional(),
   workHistory: z.array(WorkHistorySchema).max(500).optional()
 });

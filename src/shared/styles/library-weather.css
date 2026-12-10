@@ -11,10 +11,52 @@
 .step-pill-btn { min-height: 44px; padding: 8px 6px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border); }
 .step-pill-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
-/* LIBRARY Documents, Collapsible .ZIP Backup, Sticky Search/Folders, Filters & Task Cards */
+/* LIBRARY Documents, PHONE & LINKS Quick-Access Views, Collapsible .ZIP Backup, Sticky Search/Folders & Task Cards */
 .lib-top-header { flex-wrap: nowrap; }
 .lib-header-icons { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
 .lib-tab-content-host { display: flex; flex-direction: column; gap: 10px; }
+
+.lib-quick-launchers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lib-quick-launcher-btn { min-width: 0; width: 100%; min-height: 46px; padding: 8px 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 0.84rem; font-weight: 900; letter-spacing: 0.05em; background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text); white-space: nowrap; }
+.lib-quick-launcher-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+.lib-quick-launcher-btn .ui-svg-icon { width: 1.25rem; height: 1.25rem; stroke-width: 2; color: var(--accent); flex-shrink: 0; }
+
+.lib-subview-host { display: flex; flex-direction: column; gap: 10px; }
+.lib-subview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.lib-subview-back-btn { min-height: 44px; min-width: 44px; padding: 8px 11px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
+.lib-subview-back-btn .ui-svg-icon { width: 1.15rem; height: 1.15rem; }
+.lib-subview-title { margin: 0; font-size: 0.96rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); text-align: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-subview-add-btn { min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 0.8rem; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
+
+.lib-quick-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px 12px; }
+.lib-quick-empty-line { line-height: 1.4; }
+.lib-quick-table { border: 1px solid var(--border); border-radius: var(--radius-card); background-color: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.lib-quick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); background-color: var(--surface); }
+.lib-quick-row:last-child { border-bottom: none; }
+.lib-quick-more-btn { flex-shrink: 0; }
+
+.lib-phone-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lib-phone-name { font-size: 0.86rem; font-weight: 900; color: var(--text); min-width: 0; overflow-wrap: break-word; word-break: break-word; }
+.lib-phone-num-btn { min-height: 44px; min-width: 44px; padding: 6px 6px; border: none !important; border-radius: var(--radius-pill); background: transparent !important; box-shadow: none !important; color: var(--accent); font-size: 0.88rem; font-weight: 900; letter-spacing: 0.02em; font-variant-numeric: slashed-zero tabular-nums; display: inline-flex; align-items: center; justify-content: flex-end; text-align: right; user-select: none; -webkit-user-select: none; flex-shrink: 0; }
+.lib-phone-num-btn:hover:not(:disabled) { background: transparent !important; color: var(--accent-hover); }
+.lib-phone-num-btn:active:not(:disabled) { background-color: var(--accent-soft) !important; color: var(--accent); }
+.lib-phone-num-digits { white-space: nowrap; font-variant-numeric: slashed-zero tabular-nums; }
+
+.lib-link-row-btn { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 4px; border: none !important; border-radius: var(--radius-pill); background: transparent !important; box-shadow: none !important; color: var(--text); font-size: 0.86rem; font-weight: 900; display: flex; align-items: center; justify-content: flex-start; text-align: left; }
+.lib-link-row-btn:hover:not(:disabled) { background: transparent !important; color: var(--accent); }
+.lib-link-row-btn:active:not(:disabled) { background-color: var(--accent-soft) !important; color: var(--accent); }
+.lib-link-title { min-width: 0; overflow-wrap: break-word; word-break: break-word; }
+
+.lib-url-input, .lib-copy-fallback-input { text-transform: none !important; }
+.lib-prose-textarea { text-transform: none !important; }
+.lib-sheet-desc { padding: 9px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 0.82rem; font-weight: 700; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; text-transform: none; }
+.lib-sheet-contact-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
+.lib-sheet-contact-name { font-size: 0.82rem; font-weight: 900; color: var(--text); overflow-wrap: break-word; word-break: break-word; }
+.lib-sheet-contact-num { font-size: 0.82rem; font-weight: 900; color: var(--accent); font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; }
+.lib-sheet-call-link { min-height: 46px; width: 100%; display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; border-radius: var(--radius-ctrl); text-decoration: none; font-weight: 800; font-size: 0.86rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.lib-form-err { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--red-soft); border: 1px solid var(--red); color: var(--red); font-size: 0.78rem; font-weight: 900; text-align: center; }
+.lib-blind-reach-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.lib-blind-reach-actions > button { min-width: 0; width: 100%; min-height: 44px; }
 
 .lib-backup-disclosure { border: 1px solid var(--border); border-radius: var(--radius-card); background-color: var(--surface); overflow: hidden; }
 .lib-backup-toggle-btn { width: 100%; min-height: 44px; padding: 10px 12px; border: none; border-radius: 0; background-color: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -217,6 +259,15 @@ html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hu
 }
 
 @media (max-width: 480px) {
+  .lib-quick-launchers { gap: 6px; }
+  .lib-quick-launcher-btn { min-height: 44px; padding: 8px 8px; font-size: 0.78rem; gap: 6px; }
+  .lib-subview-bar { gap: 6px; }
+  .lib-subview-back-btn { padding: 8px 9px; font-size: 0.75rem; gap: 5px; }
+  .lib-subview-title { font-size: 0.86rem; }
+  .lib-subview-add-btn { padding: 8px 10px; font-size: 0.75rem; }
+  .lib-quick-row { padding: 6px 6px 6px 10px; gap: 6px; }
+  .lib-phone-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+  .lib-phone-num-btn { justify-content: flex-start; text-align: left; padding: 2px 0; min-height: 44px; max-width: 100%; }
   .lib-docs-sticky-bar { padding: 8px 10px; gap: 6px; }
   .lib-backup-drawer { gap: 6px; padding: 8px; }
   .lib-backup-drawer > button { font-size: 0.71rem; padding: 8px 5px; letter-spacing: 0.02em; }

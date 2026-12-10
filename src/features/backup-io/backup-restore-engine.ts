@@ -4,6 +4,16 @@ import {
 } from "@entities/aircraft/aircraft-restore";
 import { getOpenAircraftTabs, initAircraftStore } from "@entities/aircraft/store";
 import {
+  initPhoneBookStore,
+  initQuickLinksStore,
+  PHONE_BOOK_IDB_KEY,
+  QUICK_LINKS_IDB_KEY,
+  sanitizePhoneBookForRestore,
+  sanitizeQuickLinksForRestore,
+  type StoredPhoneBookRecord,
+  type StoredQuickLinksRecord
+} from "@entities/docs/phone-links";
+import {
   getAllDocFolders,
   getAllDocuments,
   initDocsStore,
@@ -384,6 +394,10 @@ export async function applyInspectedBackup(
       ws?.quickPings !== undefined ? sanitizeQuickPingList(ws.quickPings, true) : null;
     const nextCustomCalcs =
       ws?.customCalcs !== undefined ? sanitizeCustomCalcList(ws.customCalcs) : null;
+    const nextPhoneBook =
+      ws?.phoneBook !== undefined ? sanitizePhoneBookForRestore(ws.phoneBook) : null;
+    const nextQuickLinks =
+      ws?.quickLinks !== undefined ? sanitizeQuickLinksForRestore(ws.quickLinks) : null;
 
     let nextHomeRecord: HomeWorkspaceRecord | null = null;
     if (ws?.homeNotes !== undefined) {
@@ -428,13 +442,16 @@ export async function applyInspectedBackup(
         }
       : null;
 
+    const hasProfilePrefsWrites =
+      Boolean(nextProfileSingleton) ||
+      Boolean(nextToolLayout) ||
+      Boolean(nextQuickPings) ||
+      nextCustomCalcs !== null ||
+      nextPhoneBook !== null ||
+      nextQuickLinks !== null;
+
     const storesToMutate: IdbStoreName[] = [];
-    if (
-      nextProfileSingleton ||
-      nextToolLayout ||
-      nextQuickPings ||
-      nextCustomCalcs !== null
-    ) {
+    if (hasProfilePrefsWrites) {
       storesToMutate.push(IDB_STORES.PROFILE_PREFS);
     }
     if (nextKnownTails) storesToMutate.push(IDB_STORES.KNOWN_TAILS);
@@ -449,12 +466,7 @@ export async function applyInspectedBackup(
 
     try {
       await idbRunReadwriteTransaction(storesToMutate, (tx) => {
-        if (
-          nextProfileSingleton ||
-          nextToolLayout ||
-          nextQuickPings ||
-          nextCustomCalcs !== null
-        ) {
+        if (hasProfilePrefsWrites) {
           const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
           if (nextProfileSingleton) profStore.put(nextProfileSingleton);
           if (nextToolLayout) {
@@ -473,6 +485,20 @@ export async function applyInspectedBackup(
               items: nextCustomCalcs,
               updatedAt: nowMs
             } satisfies StoredCustomCalcsRecord);
+          }
+          if (nextPhoneBook !== null) {
+            profStore.put({
+              key: PHONE_BOOK_IDB_KEY,
+              items: nextPhoneBook,
+              updatedAt: nowMs
+            } satisfies StoredPhoneBookRecord);
+          }
+          if (nextQuickLinks !== null) {
+            profStore.put({
+              key: QUICK_LINKS_IDB_KEY,
+              items: nextQuickLinks,
+              updatedAt: nowMs
+            } satisfies StoredQuickLinksRecord);
           }
         }
         if (nextKnownTails) {
@@ -533,6 +559,8 @@ export async function applyInspectedBackup(
       initToolLayoutStore(),
       initQuickPingsStore(),
       initCustomCalcsStore(),
+      initPhoneBookStore(),
+      initQuickLinksStore(),
       initDocsStore(),
       initAircraftStore()
     ]);

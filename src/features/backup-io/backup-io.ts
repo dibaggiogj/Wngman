@@ -2,6 +2,14 @@ import { strToU8 } from "fflate";
 import type { AircraftSyncedSnapshot } from "@entities/aircraft/model";
 import { exportOpenAircraftSnapshot } from "@entities/aircraft/store";
 import {
+  ensurePhoneBookLoaded,
+  ensureQuickLinksLoaded,
+  exportPhoneBookSnapshot,
+  exportQuickLinksSnapshot,
+  type PhoneContactRecord,
+  type QuickLinkRecord
+} from "@entities/docs/phone-links";
+import {
   getAllDocFolders,
   getAllDocuments,
   readDocumentBinary,
@@ -105,6 +113,8 @@ export interface WorkspaceBackupJson {
   readonly toolLayout?: ToolLayoutSnapshot;
   readonly quickPings?: readonly QuickPingChip[];
   readonly customCalcs?: readonly CustomCalcRecord[];
+  readonly phoneBook?: readonly PhoneContactRecord[];
+  readonly quickLinks?: readonly QuickLinkRecord[];
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
 }
@@ -220,6 +230,8 @@ export async function buildSingleItemLibraryZipBytes(
 export function buildWorkspaceBackupPayload(options?: {
   readonly excludeWorkHistory?: boolean;
   readonly customCalcs?: readonly CustomCalcRecord[];
+  readonly phoneBook?: readonly PhoneContactRecord[];
+  readonly quickLinks?: readonly QuickLinkRecord[];
 }): WorkspaceBackupJson {
   const prof = getProfile();
   const { favorites, history } = exportFavoritesAndHistorySnapshot();
@@ -254,6 +266,8 @@ export function buildWorkspaceBackupPayload(options?: {
     ...(options?.customCalcs && options.customCalcs.length > 0
       ? { customCalcs: options.customCalcs }
       : {}),
+    phoneBook: options?.phoneBook ?? exportPhoneBookSnapshot(),
+    quickLinks: options?.quickLinks ?? exportQuickLinksSnapshot(),
     favorites,
     ...(options?.excludeWorkHistory ? {} : { workHistory: history })
   };
@@ -265,7 +279,9 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
   const includeCertPhotos = Boolean(options?.includeCertPhotos);
   const [customCalcs] = await Promise.all([
     readStoredCustomCalcs(),
-    initQuickPingsStore()
+    initQuickPingsStore(),
+    ensurePhoneBookLoaded(),
+    ensureQuickLinksLoaded()
   ]);
   const workspacePayload = buildWorkspaceBackupPayload({
     excludeWorkHistory: true,
@@ -400,7 +416,9 @@ export async function exportWorkspaceJsonBackup(
   try {
     const [customCalcs] = await Promise.all([
       readStoredCustomCalcs(),
-      initQuickPingsStore()
+      initQuickPingsStore(),
+      ensurePhoneBookLoaded(),
+      ensureQuickLinksLoaded()
     ]);
     const payload = buildWorkspaceBackupPayload(
       customCalcs ? { customCalcs } : undefined

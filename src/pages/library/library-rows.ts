@@ -1,5 +1,7 @@
 import {
+  canCreateSubfolder,
   formatFolderPathLabel,
+  getFolderBreadcrumb,
   getFolderSubtreeCounts,
   type LocalDocFolder,
   type LocalDocKind,
@@ -12,12 +14,14 @@ import {
 } from "@entities/tasks/store";
 import {
   createSortModeToggleButton,
+  type LibraryDocViewMode,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { pickLocalFile } from "@shared/ui/file-share";
 import {
   createUiIcon,
   setButtonIcon,
@@ -28,6 +32,228 @@ import {
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
+
+const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
+
+export function readPersistedDocViewMode(): LibraryDocViewMode {
+  try {
+    const raw =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem(DOC_VIEW_STORAGE_KEY)
+        : null;
+    if (raw === "folders" || raw === "ata" || raw === "az") return raw;
+  } catch {
+    // Ignore storage read errors
+  }
+  return "folders";
+}
+
+export function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(DOC_VIEW_STORAGE_KEY, mode);
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function createLibraryBackupDisclosureSection(): HTMLElement {
+  let backupExpanded = false;
+  const backupSection = document.createElement("div");
+  backupSection.className = "lib-backup-disclosure";
+
+  const backupToggleBtn = document.createElement("button");
+  backupToggleBtn.type = "button";
+  backupToggleBtn.className = "lib-backup-toggle-btn";
+  backupToggleBtn.id = "btn-lib-backup-toggle";
+  const backupLabelSpan = document.createElement("span");
+  backupLabelSpan.textContent = "LIBRARY .ZIP BACKUP";
+  const backupChevronSpan = document.createElement("span");
+  backupToggleBtn.append(backupLabelSpan, backupChevronSpan);
+
+  const backupDrawer = document.createElement("div");
+  backupDrawer.className = "lib-backup-drawer hidden";
+
+  const exportZipBtn = document.createElement("button");
+  exportZipBtn.type = "button";
+  exportZipBtn.className = "btn-secondary";
+  exportZipBtn.textContent = "EXPORT LIBRARY";
+  exportZipBtn.addEventListener("click", () => {
+    void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
+      import("@features/backup-io/backup-io")
+    )
+      .then((m) => m.exportLibraryZipArchive())
+      .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
+  });
+
+  const importZipBtn = document.createElement("button");
+  importZipBtn.type = "button";
+  importZipBtn.className = "btn-secondary";
+  importZipBtn.textContent = "IMPORT LIBRARY";
+  importZipBtn.addEventListener("click", () => {
+    void (async () => {
+      const file = await pickLocalFile(".zip,.json,application/zip,application/json");
+      if (!file) return;
+      try {
+        const [ioMod, modals] = await Promise.all([
+          loadLazyChunk("BACKUP_IMPORT_LIB", () =>
+            import("@features/backup-io/backup-io")
+          ),
+          loadLazyChunk("BACKUP_MODALS_LIB", () =>
+            import("@features/backup-io/backup-modals")
+          )
+        ]);
+        const res = await ioMod.importLibraryZipArchive(
+          file,
+          modals.createInteractiveBackupRestoreOptions()
+        );
+        showToast(
+          `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
+          "success"
+        );
+      } catch (err: unknown) {
+        showToast(
+          err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED",
+          "error"
+        );
+      }
+    })();
+  });
+
+  backupDrawer.append(exportZipBtn, importZipBtn);
+  backupSection.append(backupToggleBtn, backupDrawer);
+
+  const syncBackupDisclosure = (): void => {
+    backupToggleBtn.setAttribute("aria-expanded", String(backupExpanded));
+    backupChevronSpan.textContent = backupExpanded ? "▴" : "▾";
+    backupDrawer.classList.toggle("hidden", !backupExpanded);
+  };
+  backupToggleBtn.addEventListener("click", () => {
+    backupExpanded = !backupExpanded;
+    syncBackupDisclosure();
+  });
+  syncBackupDisclosure();
+  return backupSection;
+}
+
+export function renderLibraryFolderBar(options: {
+  readonly hostEl: HTMLElement;
+  readonly isSearching: boolean;
+  readonly docViewMode: LibraryDocViewMode;
+  readonly currentFolderId: string | null;
+  readonly onNavigateFolder: (folderId: string | null) => void;
+  readonly onAddDocHere: (folderId: string | null) => void;
+}): void {
+  const { hostEl, isSearching, docViewMode, currentFolderId } = options;
+  hostEl.innerHTML = "";
+
+  if (isSearching) {
+    hostEl.classList.remove("hidden");
+    const scopeNote = document.createElement("div");
+    scopeNote.className = "lib-search-scope-note";
+    scopeNote.textContent = "SEARCHING ALL FOLDERS";
+    hostEl.appendChild(scopeNote);
+    return;
+  }
+
+  if (docViewMode !== "folders") {
+    hostEl.classList.add("hidden");
+    return;
+  }
+
+  hostEl.classList.remove("hidden");
+
+  if (currentFolderId === null) {
+    const rootRow = document.createElement("div");
+    rootRow.className = "lib-folder-root-bar";
+    const rootLbl = document.createElement("span");
+    rootLbl.className = "lib-folder-root-label";
+    rootLbl.textContent = "FOLDERS";
+
+    const newFolderBtn = document.createElement("button");
+    newFolderBtn.type = "button";
+    newFolderBtn.className = "btn-secondary lib-new-folder-btn";
+    newFolderBtn.id = "btn-lib-new-folder";
+    newFolderBtn.textContent = "+ NEW FOLDER";
+    newFolderBtn.addEventListener("click", () => {
+      void import("@pages/library/library-folder-modals").then(({ openFolderNameModal }) =>
+        openFolderNameModal({ mode: "create", parentId: null })
+      );
+    });
+
+    rootRow.append(rootLbl, newFolderBtn);
+    hostEl.appendChild(rootRow);
+    return;
+  }
+
+  const trail = getFolderBreadcrumb(currentFolderId);
+  const bcBar = document.createElement("nav");
+  bcBar.className = "lib-breadcrumb-bar";
+  bcBar.setAttribute("aria-label", "FOLDER BREADCRUMB");
+
+  const rootBtn = document.createElement("button");
+  rootBtn.type = "button";
+  rootBtn.className = "btn-secondary lib-bc-btn";
+  rootBtn.id = "btn-lib-bc-root";
+  const arrowWrap = document.createElement("span");
+  arrowWrap.className = "lib-bc-arrow";
+  arrowWrap.appendChild(createUiIcon("arrowLeft"));
+  const rootText = document.createElement("span");
+  rootText.textContent = "DOCUMENTS";
+  rootBtn.append(arrowWrap, rootText);
+  rootBtn.addEventListener("click", () => options.onNavigateFolder(null));
+  bcBar.appendChild(rootBtn);
+
+  trail.forEach((crumb, idx) => {
+    const sep = document.createElement("span");
+    sep.className = "lib-bc-sep";
+    sep.setAttribute("aria-hidden", "true");
+    sep.textContent = "/";
+    bcBar.appendChild(sep);
+
+    if (idx < trail.length - 1) {
+      const parentBtn = document.createElement("button");
+      parentBtn.type = "button";
+      parentBtn.className = "btn-secondary lib-bc-btn";
+      parentBtn.textContent = crumb.name;
+      parentBtn.addEventListener("click", () => options.onNavigateFolder(crumb.id));
+      bcBar.appendChild(parentBtn);
+    } else {
+      const activeCrumb = document.createElement("span");
+      activeCrumb.className = "lib-bc-current";
+      activeCrumb.textContent = crumb.name;
+      bcBar.appendChild(activeCrumb);
+    }
+  });
+
+  const ctxActions = document.createElement("div");
+  ctxActions.className = "lib-folder-ctx-actions";
+
+  const addHereBtn = document.createElement("button");
+  addHereBtn.type = "button";
+  addHereBtn.className = "btn-primary";
+  addHereBtn.id = "btn-lib-add-here";
+  addHereBtn.textContent = "+ ADD HERE";
+  addHereBtn.addEventListener("click", () => options.onAddDocHere(currentFolderId));
+  ctxActions.appendChild(addHereBtn);
+
+  if (canCreateSubfolder(currentFolderId)) {
+    const newSubBtn = document.createElement("button");
+    newSubBtn.type = "button";
+    newSubBtn.className = "btn-secondary";
+    newSubBtn.id = "btn-lib-new-folder";
+    newSubBtn.textContent = "+ NEW FOLDER";
+    newSubBtn.addEventListener("click", () => {
+      void import("@pages/library/library-folder-modals").then(({ openFolderNameModal }) =>
+        openFolderNameModal({ mode: "create", parentId: currentFolderId })
+      );
+    });
+    ctxActions.appendChild(newSubBtn);
+  }
+
+  hostEl.append(bcBar, ctxActions);
+}
 
 export function groupItemsByAta<T extends { readonly ataChapter: string }>(
   items: readonly T[]

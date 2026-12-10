@@ -315,7 +315,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
       "RAMP GENERAL DIAGRAM"
     ]);
 
-    // Return to ROOT -> delete 737NG PACK with DELETE FOLDER & DOCS (purges folder and both docs, leaving pre-seeded BOOKMARKS & PHONE BOOK)
+    // Return to ROOT -> delete 737NG PACK with DELETE FOLDER & DOCS (purges folder and both docs, leaving 0 root folders)
     await page.click("#btn-lib-bc-root");
     await page
       .locator("#page-library .lib-folder-tile", { hasText: "737NG PACK" })
@@ -325,7 +325,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
       .locator(".modal-box .lib-action-sheet-list button", { hasText: "DELETE" })
       .click();
     await page.click("#btn-del-folder-and-docs");
-    await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(2);
+    await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(0);
 
     // Import the exported .zip twice -> restores 2-level hierarchy on 1st import and creates ZERO duplicate folders on 2nd import
     for (let pass = 1; pass <= 2; pass++) {
@@ -335,7 +335,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
         .click();
       const chooser = await chooserPromise;
       await chooser.setFiles(zipPath!);
-      await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(3);
+      await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(1);
     }
     await page
       .locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" })

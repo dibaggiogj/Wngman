@@ -329,7 +329,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await page.click("#btn-comms-back-leave");
   });
 
-  test("Q17.2 & Q17.3: LOCAL WORK HISTORY expandable recap + COPY, pre-seeded BOOKMARKS / PHONE BOOK folders, auto-linked tel: & https:// modals (online + Airplane Mode), and DARK/LIGHT/RED parity", async ({
+  test("Q17.2 & Q17.3: LOCAL WORK HISTORY expandable recap + COPY, zero pre-seeded folders on fresh boot, auto-linked Quick Ref tel: & https:// modals (online + Airplane Mode), and DARK/LIGHT/RED parity", async ({
     page,
     context
   }) => {
@@ -407,18 +407,10 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     expect(copiedRecap).toContain("[x] HYD B RESERVOIR SERVICED");
     expect(copiedRecap).not.toContain("WN1423");
 
-    // Q17.3: Navigate to LIBRARY -> verify pre-seeded BOOKMARKS & PHONE BOOK root folders
+    // Q17.3 + Q17B.1: Navigate to LIBRARY -> verify 0 pre-seeded root folders on fresh boot, then add GENERAL Quick Ref card
     await page.click("#rail-btn-library");
-    await expect(page.locator("#page-library .lib-folder-tile-name")).toHaveText([
-      "BOOKMARKS",
-      "PHONE BOOK"
-    ]);
-
-    // Open PHONE BOOK -> add GENERAL station contact/bookmark card with mixed positive & negative aviation tokens
-    await page
-      .locator("#page-library .lib-folder-tile-main", { hasText: "PHONE BOOK" })
-      .click();
-    await page.click("#btn-lib-add-here");
+    await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(0);
+    await page.click("#btn-lib-add-doc");
     await page
       .locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" })
       .click();

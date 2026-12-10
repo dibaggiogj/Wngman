@@ -1,14 +1,9 @@
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
-import { idbDelete, idbGet, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
+import { idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
 
 export const MAX_FOLDER_DEPTH = 2;
-export const DOC_SEED_FOLDERS_IDB_KEY = "doc_seed_folders_v1" as const;
-export const DEFAULT_PRE_SEEDED_ROOT_FOLDERS = [
-  { id: "fld_seed_bookmarks", name: "BOOKMARKS" },
-  { id: "fld_seed_phone_book", name: "PHONE BOOK" }
-] as const;
 
 export interface LocalDocFolder {
   readonly id: string;
@@ -85,47 +80,8 @@ function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFold
 }
 
 export async function initFoldersCache(): Promise<readonly LocalDocFolder[]> {
-  const [stored, seedMarker] = await Promise.all([
-    idbGetAll<LocalDocFolder>(IDB_STORES.DOC_FOLDERS),
-    idbGet<{ readonly key: string }>(
-      IDB_STORES.PROFILE_PREFS,
-      DOC_SEED_FOLDERS_IDB_KEY
-    )
-  ]);
-  let working = sanitizeStoredFolders(stored);
-
-  if (!seedMarker) {
-    const now = Date.now();
-    const toSeed: LocalDocFolder[] = [];
-    for (const preset of DEFAULT_PRE_SEEDED_ROOT_FOLDERS) {
-      const targetKey = normalizeFolderKey(preset.name);
-      const existsAtRoot = working.some(
-        (f) => f.parentId === null && normalizeFolderKey(f.name) === targetKey
-      );
-      if (!existsAtRoot) {
-        const idTaken = working.some((f) => f.id === preset.id);
-        const created: LocalDocFolder = {
-          id: idTaken ? makeId("fld") : preset.id,
-          name: preset.name,
-          parentId: null,
-          createdAt: now,
-          updatedAt: now
-        };
-        toSeed.push(created);
-        working.push(created);
-      }
-    }
-    if (toSeed.length > 0) {
-      await idbPutMany(IDB_STORES.DOC_FOLDERS, toSeed);
-    }
-    await idbPut(IDB_STORES.PROFILE_PREFS, {
-      key: DOC_SEED_FOLDERS_IDB_KEY,
-      seededAt: now
-    });
-    working = sortFoldersByName(working);
-  }
-
-  foldersCache = working;
+  const stored = await idbGetAll<LocalDocFolder>(IDB_STORES.DOC_FOLDERS);
+  foldersCache = sanitizeStoredFolders(stored);
   return foldersCache;
 }
 

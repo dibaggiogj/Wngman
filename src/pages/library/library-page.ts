@@ -2,7 +2,6 @@ import {
   canCreateSubfolder,
   getChildDocFolders,
   getDocFolderById,
-  getFolderBreadcrumb,
   getLibraryDocsFiltered
 } from "@entities/docs/store";
 import { getProfile } from "@entities/profile/store";
@@ -11,12 +10,21 @@ import {
   requestLibraryTab,
   type LibraryTab
 } from "@entities/toolkit/store";
+import type {
+  createLibraryPhoneLinksController as CreatePhoneLinksCtrlFn,
+  LibraryPhoneLinksController,
+  LibraryQuickSubView
+} from "@pages/library/library-phone-links-view";
 import {
   buildLibraryDocRow,
   buildLibraryFolderTile,
+  createLibraryBackupDisclosureSection,
   groupItemsByAta,
   openQrHelpModal,
-  renderLibraryTasksPane
+  readPersistedDocViewMode,
+  renderLibraryFolderBar,
+  renderLibraryTasksPane,
+  writePersistedDocViewMode
 } from "@pages/library/library-rows";
 import type { renderLibraryToolboxPane as RenderToolboxFn } from "@pages/library/toolbox-tab";
 import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
@@ -30,7 +38,6 @@ import {
 import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { pickLocalFile } from "@shared/ui/file-share";
 import {
   createUiIcon,
   setButtonIcon,
@@ -44,35 +51,9 @@ import {
 
 export { requestLibraryTab, type LibraryTab };
 
-const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
-
-function readPersistedDocViewMode(): LibraryDocViewMode {
-  try {
-    const raw =
-      typeof localStorage !== "undefined"
-        ? localStorage.getItem(DOC_VIEW_STORAGE_KEY)
-        : null;
-    if (raw === "folders" || raw === "ata" || raw === "az") return raw;
-  } catch {
-    // Ignore storage read errors
-  }
-  return "folders";
-}
-
-function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(DOC_VIEW_STORAGE_KEY, mode);
-    }
-  } catch {
-    // Ignore storage write errors
-  }
-}
-
 export function mountLibraryPage(container: HTMLElement): void {
   container.innerHTML = "";
   let activeTab: LibraryTab = "docs";
-  let backupExpanded = false;
   let docSearch = "";
   let docViewMode: LibraryDocViewMode = readPersistedDocViewMode();
   let currentFolderId: string | null = null;
@@ -131,81 +112,36 @@ export function mountLibraryPage(container: HTMLElement): void {
   headerActions.append(scanQrBtn, qrHelpBtn);
   header.append(h1, headerActions);
 
-  // 2. Collapsible LIBRARY .ZIP BACKUP Section (default collapsed; outside sticky bar)
-  const backupSection = document.createElement("div");
-  backupSection.className = "lib-backup-disclosure";
+  // 1B. Equal-Width Quick-Access Launchers: PHONE | LINKS (directly below LIBRARY title)
+  const quickLaunchersRow = document.createElement("div");
+  quickLaunchersRow.className = "lib-quick-launchers";
+  quickLaunchersRow.dataset.singleRow = "true";
 
-  const backupToggleBtn = document.createElement("button");
-  backupToggleBtn.type = "button";
-  backupToggleBtn.className = "lib-backup-toggle-btn";
-  backupToggleBtn.id = "btn-lib-backup-toggle";
-  const backupLabelSpan = document.createElement("span");
-  backupLabelSpan.textContent = "LIBRARY .ZIP BACKUP";
-  const backupChevronSpan = document.createElement("span");
-  backupToggleBtn.append(backupLabelSpan, backupChevronSpan);
-
-  const backupDrawer = document.createElement("div");
-  backupDrawer.className = "lib-backup-drawer hidden";
-
-  const exportZipBtn = document.createElement("button");
-  exportZipBtn.type = "button";
-  exportZipBtn.className = "btn-secondary";
-  exportZipBtn.textContent = "EXPORT LIBRARY";
-  exportZipBtn.addEventListener("click", () => {
-    void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
-      import("@features/backup-io/backup-io")
-    )
-      .then((m) => m.exportLibraryZipArchive())
-      .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
-  });
-
-  const importZipBtn = document.createElement("button");
-  importZipBtn.type = "button";
-  importZipBtn.className = "btn-secondary";
-  importZipBtn.textContent = "IMPORT LIBRARY";
-  importZipBtn.addEventListener("click", () => {
-    void (async () => {
-      const file = await pickLocalFile(".zip,.json,application/zip,application/json");
-      if (!file) return;
-      try {
-        const [ioMod, modals] = await Promise.all([
-          loadLazyChunk("BACKUP_IMPORT_LIB", () =>
-            import("@features/backup-io/backup-io")
-          ),
-          loadLazyChunk("BACKUP_MODALS_LIB", () =>
-            import("@features/backup-io/backup-modals")
-          )
-        ]);
-        const res = await ioMod.importLibraryZipArchive(
-          file,
-          modals.createInteractiveBackupRestoreOptions()
-        );
-        showToast(
-          `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
-          "success"
-        );
-      } catch (err: unknown) {
-        showToast(
-          err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED",
-          "error"
-        );
-      }
-    })();
-  });
-
-  backupDrawer.append(exportZipBtn, importZipBtn);
-  backupSection.append(backupToggleBtn, backupDrawer);
-
-  const syncBackupDisclosure = (): void => {
-    backupToggleBtn.setAttribute("aria-expanded", String(backupExpanded));
-    backupChevronSpan.textContent = backupExpanded ? "▴" : "▾";
-    backupDrawer.classList.toggle("hidden", !backupExpanded);
+  const makeQuickLauncherBtn = (
+    id: string,
+    iconName: "phone" | "externalLink",
+    label: string
+  ): HTMLButtonElement => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = id;
+    btn.className = "btn-secondary lib-quick-launcher-btn";
+    const textSpan = document.createElement("span");
+    textSpan.textContent = label;
+    btn.append(createUiIcon(iconName), textSpan);
+    return btn;
   };
-  backupToggleBtn.addEventListener("click", () => {
-    backupExpanded = !backupExpanded;
-    syncBackupDisclosure();
-  });
-  syncBackupDisclosure();
+
+  const phoneLauncherBtn = makeQuickLauncherBtn("btn-lib-open-phone", "phone", "PHONE");
+  const linksLauncherBtn = makeQuickLauncherBtn(
+    "btn-lib-open-links",
+    "externalLink",
+    "LINKS"
+  );
+  quickLaunchersRow.append(phoneLauncherBtn, linksLauncherBtn);
+
+  // 2. Collapsible LIBRARY .ZIP BACKUP Section (default collapsed; outside sticky bar)
+  const backupSection = createLibraryBackupDisclosureSection();
 
   // 3. Mode Tabs: DOCUMENTS | TASKS | TOOL BOX
   const modeTabs = document.createElement("div");
@@ -231,7 +167,84 @@ export function mountLibraryPage(container: HTMLElement): void {
   const backupStrip = createRiskBasedBackupStrip("library");
   const tabContentHost = document.createElement("div");
   tabContentHost.className = "lib-tab-content-host";
-  container.append(backupStrip.stripEl, header, backupSection, modeTabs, tabContentHost);
+  const subViewHost = document.createElement("div");
+  subViewHost.id = "lib-subview-host";
+  subViewHost.className = "lib-subview-host hidden";
+
+  container.append(
+    backupStrip.stripEl,
+    header,
+    quickLaunchersRow,
+    backupSection,
+    modeTabs,
+    tabContentHost,
+    subViewHost
+  );
+
+  let phoneLinksCtrl: LibraryPhoneLinksController | null = null;
+  let phoneLinksModulePromise: Promise<{
+    readonly createLibraryPhoneLinksController: typeof CreatePhoneLinksCtrlFn;
+  }> | null = null;
+
+  const setMainLibraryChromeHidden = (hidden: boolean): void => {
+    header.classList.toggle("hidden", hidden);
+    quickLaunchersRow.classList.toggle("hidden", hidden);
+    backupSection.classList.toggle("hidden", hidden);
+    modeTabs.classList.toggle("hidden", hidden);
+    tabContentHost.classList.toggle("hidden", hidden);
+    if (hidden) {
+      backupStrip.stripEl.classList.add("hidden");
+    } else {
+      backupStrip.refresh();
+    }
+  };
+
+  const prewarmPhoneLinksModule = (): Promise<{
+    readonly createLibraryPhoneLinksController: typeof CreatePhoneLinksCtrlFn;
+  }> => {
+    if (!phoneLinksModulePromise) {
+      phoneLinksModulePromise = loadLazyChunk("LIB_PHONE_LINKS_VIEW", () =>
+        import("@pages/library/library-phone-links-view")
+      ).catch((err: unknown) => {
+        phoneLinksModulePromise = null;
+        throw err;
+      });
+    }
+    return phoneLinksModulePromise;
+  };
+
+  const openQuickSubView = (mode: LibraryQuickSubView): void => {
+    if (phoneLinksCtrl) {
+      setMainLibraryChromeHidden(true);
+      phoneLinksCtrl.open(mode);
+      return;
+    }
+    void prewarmPhoneLinksModule()
+      .then((mod) => {
+        if (!phoneLinksCtrl) {
+          phoneLinksCtrl = mod.createLibraryPhoneLinksController({
+            hostEl: subViewHost,
+            onExitToMainLibrary: () => {
+              setMainLibraryChromeHidden(false);
+            }
+          });
+        }
+        setMainLibraryChromeHidden(true);
+        phoneLinksCtrl.open(mode);
+      })
+      .catch(() => showToast("QUICK ACCESS VIEW UNAVAILABLE", "error"));
+  };
+
+  for (const btn of [phoneLauncherBtn, linksLauncherBtn]) {
+    const warm = (): void => {
+      void prewarmPhoneLinksModule().catch(() => {});
+    };
+    btn.addEventListener("pointerenter", warm, { passive: true });
+    btn.addEventListener("pointerdown", warm, { passive: true });
+    btn.addEventListener("focus", warm, { passive: true });
+  }
+  phoneLauncherBtn.addEventListener("click", () => openQuickSubView("phone"));
+  linksLauncherBtn.addEventListener("click", () => openQuickSubView("links"));
 
   const openDocEditor = (initialFolderId: string | null): void => {
     void loadLazyChunk("DOC_TASK_MODALS", () =>
@@ -337,126 +350,18 @@ export function mountLibraryPage(container: HTMLElement): void {
       tabContentHost.append(filterCard, stickyCard, docsListHost);
 
       const syncFolderBar = (): void => {
-        folderBarHost.innerHTML = "";
-        const isSearching = docSearch.trim().length > 0;
-
-        if (isSearching) {
-          folderBarHost.classList.remove("hidden");
-          const scopeNote = document.createElement("div");
-          scopeNote.className = "lib-search-scope-note";
-          scopeNote.textContent = "SEARCHING ALL FOLDERS";
-          folderBarHost.appendChild(scopeNote);
-          return;
-        }
-
-        if (docViewMode !== "folders") {
-          folderBarHost.classList.add("hidden");
-          return;
-        }
-
-        folderBarHost.classList.remove("hidden");
-
-        if (currentFolderId === null) {
-          const rootRow = document.createElement("div");
-          rootRow.className = "lib-folder-root-bar";
-          const rootLbl = document.createElement("span");
-          rootLbl.className = "lib-folder-root-label";
-          rootLbl.textContent = "FOLDERS";
-
-          const newFolderBtn = document.createElement("button");
-          newFolderBtn.type = "button";
-          newFolderBtn.className = "btn-secondary lib-new-folder-btn";
-          newFolderBtn.id = "btn-lib-new-folder";
-          newFolderBtn.textContent = "+ NEW FOLDER";
-          newFolderBtn.addEventListener("click", () => {
-            void import("@pages/library/library-folder-modals").then(
-              ({ openFolderNameModal }) =>
-                openFolderNameModal({ mode: "create", parentId: null })
-            );
-          });
-
-          rootRow.append(rootLbl, newFolderBtn);
-          folderBarHost.appendChild(rootRow);
-          return;
-        }
-
-        const trail = getFolderBreadcrumb(currentFolderId);
-        const bcBar = document.createElement("nav");
-        bcBar.className = "lib-breadcrumb-bar";
-        bcBar.setAttribute("aria-label", "FOLDER BREADCRUMB");
-
-        const rootBtn = document.createElement("button");
-        rootBtn.type = "button";
-        rootBtn.className = "btn-secondary lib-bc-btn";
-        rootBtn.id = "btn-lib-bc-root";
-        const arrowWrap = document.createElement("span");
-        arrowWrap.className = "lib-bc-arrow";
-        arrowWrap.appendChild(createUiIcon("arrowLeft"));
-        const rootText = document.createElement("span");
-        rootText.textContent = "DOCUMENTS";
-        rootBtn.append(arrowWrap, rootText);
-        rootBtn.addEventListener("click", () => {
-          currentFolderId = null;
-          syncFolderBar();
-          populateDocsList();
+        renderLibraryFolderBar({
+          hostEl: folderBarHost,
+          isSearching: docSearch.trim().length > 0,
+          docViewMode,
+          currentFolderId,
+          onNavigateFolder: (nextFolderId) => {
+            currentFolderId = nextFolderId;
+            syncFolderBar();
+            populateDocsList();
+          },
+          onAddDocHere: (folderId) => openDocEditor(folderId)
         });
-        bcBar.appendChild(rootBtn);
-
-        trail.forEach((crumb, idx) => {
-          const sep = document.createElement("span");
-          sep.className = "lib-bc-sep";
-          sep.setAttribute("aria-hidden", "true");
-          sep.textContent = "/";
-          bcBar.appendChild(sep);
-
-          if (idx < trail.length - 1) {
-            const parentBtn = document.createElement("button");
-            parentBtn.type = "button";
-            parentBtn.className = "btn-secondary lib-bc-btn";
-            parentBtn.textContent = crumb.name;
-            parentBtn.addEventListener("click", () => {
-              currentFolderId = crumb.id;
-              syncFolderBar();
-              populateDocsList();
-            });
-            bcBar.appendChild(parentBtn);
-          } else {
-            const activeCrumb = document.createElement("span");
-            activeCrumb.className = "lib-bc-current";
-            activeCrumb.textContent = crumb.name;
-            bcBar.appendChild(activeCrumb);
-          }
-        });
-
-        const ctxActions = document.createElement("div");
-        ctxActions.className = "lib-folder-ctx-actions";
-
-        const addHereBtn = document.createElement("button");
-        addHereBtn.type = "button";
-        addHereBtn.className = "btn-primary";
-        addHereBtn.id = "btn-lib-add-here";
-        addHereBtn.textContent = "+ ADD HERE";
-        addHereBtn.addEventListener("click", () => {
-          openDocEditor(currentFolderId);
-        });
-        ctxActions.appendChild(addHereBtn);
-
-        if (canCreateSubfolder(currentFolderId)) {
-          const newSubBtn = document.createElement("button");
-          newSubBtn.type = "button";
-          newSubBtn.className = "btn-secondary";
-          newSubBtn.id = "btn-lib-new-folder";
-          newSubBtn.textContent = "+ NEW FOLDER";
-          newSubBtn.addEventListener("click", () => {
-            void import("@pages/library/library-folder-modals").then(
-              ({ openFolderNameModal }) =>
-                openFolderNameModal({ mode: "create", parentId: currentFolderId })
-            );
-          });
-          ctxActions.appendChild(newSubBtn);
-        }
-
-        folderBarHost.append(bcBar, ctxActions);
       };
 
       const populateDocsList = (): void => {
@@ -672,9 +577,16 @@ export function mountLibraryPage(container: HTMLElement): void {
   };
 
   onAppEvent("navigate", ({ page }) => {
+    if (phoneLinksCtrl?.isOpen()) {
+      phoneLinksCtrl.close();
+    }
     if (page === "library" && applyRequestedTabIfAny()) {
       renderLibrary();
     }
+  });
+
+  onAppEvent("storage_reset_pre_teardown", () => {
+    phoneLinksCtrl?.close();
   });
 
   onAppEvent("library_changed", renderLibrary);

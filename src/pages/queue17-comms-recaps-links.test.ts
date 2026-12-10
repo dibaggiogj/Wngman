@@ -15,7 +15,7 @@ import {
   updateAircraftFields
 } from "@entities/aircraft/store";
 import {
-  deleteDocFolderOnly,
+  createDocFolder,
   getAllDocFolders,
   getQuickRefDocsForFleet,
   initDocsStore,
@@ -309,38 +309,34 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     await clearWorkHistoryShiftRecaps();
   });
 
-  it("Q17.3: pre-seeds BOOKMARKS & PHONE BOOK idempotently, deduplicates .zip folder merges, isolates GENERAL from QUICK REF, and auto-links valid tel: & https:// without aviation false positives", async () => {
-    // 1. Pre-seeded BOOKMARKS & PHONE BOOK root folders
-    const initialFolders = getAllDocFolders();
-    expect(initialFolders.map((f) => `${f.name}:${f.parentId ?? "ROOT"}`)).toEqual([
-      "BOOKMARKS:ROOT",
-      "PHONE BOOK:ROOT"
+  it("Q17.3 + Q17B.1: starts with 0 pre-seeded root folders while preserving user folders, deduplicates .zip folder merges, isolates GENERAL from QUICK REF, and auto-links valid tel: & https:// in Quick Ref cards", async () => {
+    // 1. Fresh boot no longer pre-seeds BOOKMARKS / PHONE BOOK root folders (superseded by Q17B.1 PHONE & LINKS views)
+    expect(getAllDocFolders()).toEqual([]);
+
+    // Re-initializing docs store keeps existing user-created folders intact (zero auto-deletion)
+    const customStationFolder = await createDocFolder({ name: "STATION DIRECTORY" });
+    await initDocsStore();
+    expect(getAllDocFolders().map((f) => `${f.name}:${f.parentId ?? "ROOT"}`)).toEqual([
+      "STATION DIRECTORY:ROOT"
     ]);
 
-    // Re-initializing docs store is idempotent (zero duplicates)
-    await initDocsStore();
-    expect(getAllDocFolders()).toHaveLength(2);
-
-    // Case-insensitive .zip folder merge creates zero duplicate BOOKMARKS / PHONE BOOK folders
+    // Case-insensitive .zip folder merge creates zero duplicate folders
     const mergedPlan = planImportedFoldersMerge(getAllDocFolders(), [
-      { id: "imp_bm", name: "  bookmarks ", parentId: null },
-      { id: "imp_pb", name: "Phone Book", parentId: null },
-      { id: "imp_sub", name: "VENDOR DESKS", parentId: "imp_pb" }
+      { id: "imp_sd", name: "  station directory ", parentId: null },
+      { id: "imp_sub", name: "VENDOR DESKS", parentId: "imp_sd" }
     ]);
     expect(mergedPlan.nextFolders.filter((f) => f.parentId === null).map((f) => f.name)).toEqual([
-      "BOOKMARKS",
-      "PHONE BOOK"
+      "STATION DIRECTORY"
     ]);
     expect(mergedPlan.newlyCreated.map((f) => f.name)).toEqual(["VENDOR DESKS"]);
 
-    // GENERAL station phone card inside PHONE BOOK stays strictly out of fleet QUICK REF
-    const phoneBookFolder = initialFolders.find((f) => f.name === "PHONE BOOK")!;
+    // GENERAL station card stays strictly out of fleet QUICK REF
     const savedCard = await saveTextCardDocument({
       title: "DAL STATION CONTACTS",
       ataChapter: "GENERAL",
       isGeneral: true,
       effectivity: [],
-      folderId: phoneBookFolder.id,
+      folderId: customStationFolder.id,
       cardBody:
         "MCC: (214) 555-0199\nPORTAL: [FAA DRS](https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9)"
     });
@@ -349,12 +345,6 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     expect(savedCard.cardBody).toContain(
       "[FAA DRS](https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9)"
     );
-
-    // Intentional user deletion of BOOKMARKS is respected across reload (not resurrected)
-    const bookmarksFolder = initialFolders.find((f) => f.name === "BOOKMARKS")!;
-    await deleteDocFolderOnly(bookmarksFolder.id);
-    await initDocsStore();
-    expect(getAllDocFolders().map((f) => f.name)).toEqual(["PHONE BOOK"]);
 
     // 2. Positive & Negative Aviation Phone Number Tokenization
     const sampleText = [

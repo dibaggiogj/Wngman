@@ -180,11 +180,10 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       name: "  737ng station pack  "
     });
 
-    // First import merges into preExistingRoot and creates subfolder 24 ELEC underneath it
-    // (+ 2 pre-seeded standard root folders BOOKMARKS & PHONE BOOK = 4 folders total)
+    // First import merges into preExistingRoot and creates subfolder 24 ELEC underneath it (2 folders total)
     const firstImport = await importLibraryZipArchive(makeZipFile(zipBytes));
     expect(firstImport.docsImported).toBe(2);
-    expect(getAllDocFolders()).toHaveLength(4);
+    expect(getAllDocFolders()).toHaveLength(2);
     const restoredDocs = getAllDocuments();
     const idgDoc = restoredDocs.find((d) => d.title === "IDG PINOUT PDF")!;
     const apuDoc = restoredDocs.find((d) => d.title === "APU BAT START CARD")!;
@@ -197,7 +196,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     // Re-importing the exact same .zip pack creates ZERO duplicate folders and ZERO duplicate docs
     const secondImport = await importLibraryZipArchive(makeZipFile(zipBytes));
     expect(secondImport.docsImported).toBe(0);
-    expect(getAllDocFolders()).toHaveLength(4);
+    expect(getAllDocFolders()).toHaveLength(2);
     expect(getAllDocuments()).toHaveLength(2);
 
     // Importing a legacy v1 .zip lacking folders[] imports its document cleanly to ROOT (folderId: null)
