@@ -42,18 +42,24 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     await initToolLayoutStore();
   });
 
-  it("registers the exact 9 approved offline tools (excluding fuel/MEL/tire/ATA) and renders the 4-part layout for each", async () => {
+  it("registers the 10 approved offline tools (9 direct 4-part calculators + nested CUSTOM CALC) and mounts each modal cleanly", async () => {
     expect(TOOL_REGISTRY.map((t) => t.id)).toEqual([...BUILT_IN_TOOL_IDS]);
-    expect(TOOL_REGISTRY).toHaveLength(9);
+    expect(TOOL_REGISTRY).toHaveLength(10);
 
     for (const entry of TOOL_REGISTRY) {
       await openToolModal(entry.id);
       const modal = document.querySelector(`[data-modal-id="modal_tool_${entry.id}"]`);
       expect(modal, `${entry.id} modal mounted`).not.toBeNull();
-      expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
-      expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
-      expect(modal!.querySelector(".tool-output-card")).not.toBeNull();
-      expect(modal!.querySelector(".tool-formula-box")).not.toBeNull();
+      if (entry.id === "custom-calc") {
+        expect(modal!.querySelector("#btn-cc-new")).not.toBeNull();
+        expect(modal!.querySelector("#btn-cc-scan-qr")).not.toBeNull();
+        expect(modal!.querySelector("#cc-empty-state")).not.toBeNull();
+      } else {
+        expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
+        expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
+        expect(modal!.querySelector(".tool-output-card")).not.toBeNull();
+        expect(modal!.querySelector(".tool-formula-box")).not.toBeNull();
+      }
       closeAllModals();
     }
   });

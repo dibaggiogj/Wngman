@@ -11,7 +11,8 @@ export const BUILT_IN_TOOL_IDS = [
   "electrical",
   "hardware",
   "sheet-metal",
-  "density-alt"
+  "density-alt",
+  "custom-calc"
 ] as const;
 
 export type ToolId = (typeof BUILT_IN_TOOL_IDS)[number];

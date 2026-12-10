@@ -75,6 +75,10 @@ export interface AppEventMap {
   };
   readonly idb_version_change: Record<string, never>;
   readonly open_crew_access_handoff: Record<string, never>;
+  readonly open_custom_calc_qr_share: {
+    readonly calcId: string;
+  };
+  readonly open_custom_calc_qr_scanner: Record<string, never>;
 }
 
 export type AppEventName = keyof AppEventMap;

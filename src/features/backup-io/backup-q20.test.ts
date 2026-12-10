@@ -105,7 +105,20 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
         rulerCalibrationDpi: 326,
         rulerCalibrationPxPerInch: 160
       },
-      customCalcs: [{ id: "calc_fuel_uplift", title: "FUEL UPLIFT KG" }]
+      customCalcs: [
+        {
+          id: "calc_fuel_uplift",
+          name: "FUEL UPLIFT KG",
+          purpose: "",
+          icon: "fx",
+          mode: "formula",
+          angleUnit: "deg",
+          expression: "GAL * 3.04",
+          vars: [{ name: "GAL", label: "UPLIFT", unit: "GAL" }],
+          createdAt: 1_700_000_000_000,
+          updatedAt: 1_700_000_000_000
+        }
+      ]
     });
 
     const originalDeviceId = getProfile().deviceId;
@@ -132,7 +145,18 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
     const fullZip = await buildUnifiedFullBackupZipBytes({ includeCertPhotos: false });
     const inspected = await inspectBackupFile(wrapZipBytesAsFile(fullZip));
     expect(inspected.workspace?.customCalcs).toEqual([
-      { id: "calc_fuel_uplift", title: "FUEL UPLIFT KG" }
+      {
+        id: "calc_fuel_uplift",
+        name: "FUEL UPLIFT KG",
+        purpose: "",
+        icon: "fx",
+        mode: "formula",
+        angleUnit: "deg",
+        expression: "GAL * 3.04",
+        vars: [{ name: "GAL", label: "UPLIFT", unit: "GAL" }],
+        createdAt: 1_700_000_000_000,
+        updatedAt: 1_700_000_000_000
+      }
     ]);
   });
 

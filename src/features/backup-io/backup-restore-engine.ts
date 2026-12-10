@@ -59,6 +59,12 @@ import {
   type TaskConflictResolution,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import {
+  CUSTOM_CALCS_IDB_KEY,
+  initCustomCalcsStore,
+  sanitizeCustomCalcList,
+  type StoredCustomCalcsRecord
+} from "@entities/toolkit/custom-calcs";
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
   inspectBackupFile,
@@ -87,15 +93,12 @@ import {
   writeLocalBinary
 } from "@shared/storage/opfs";
 
-export { inspectBackupFile, type InspectedBackupPackage };
-
-export const CUSTOM_CALCS_IDB_KEY = "custom_calcs_v1" as const;
-
-export interface StoredCustomCalcsRecord {
-  readonly key: typeof CUSTOM_CALCS_IDB_KEY;
-  readonly items: readonly Record<string, unknown>[];
-  readonly updatedAt: number;
-}
+export {
+  CUSTOM_CALCS_IDB_KEY,
+  inspectBackupFile,
+  type InspectedBackupPackage,
+  type StoredCustomCalcsRecord
+};
 
 export interface BackupRestoreOptions {
   readonly resolveTaskConflict?: (
@@ -379,6 +382,8 @@ export async function applyInspectedBackup(
     const nextToolLayout = ws?.toolLayout !== undefined ? sanitizeToolLayout(ws.toolLayout) : null;
     const nextQuickPings =
       ws?.quickPings !== undefined ? sanitizeQuickPingList(ws.quickPings, true) : null;
+    const nextCustomCalcs =
+      ws?.customCalcs !== undefined ? sanitizeCustomCalcList(ws.customCalcs) : null;
 
     let nextHomeRecord: HomeWorkspaceRecord | null = null;
     if (ws?.homeNotes !== undefined) {
@@ -428,7 +433,7 @@ export async function applyInspectedBackup(
       nextProfileSingleton ||
       nextToolLayout ||
       nextQuickPings ||
-      ws?.customCalcs !== undefined
+      nextCustomCalcs !== null
     ) {
       storesToMutate.push(IDB_STORES.PROFILE_PREFS);
     }
@@ -448,7 +453,7 @@ export async function applyInspectedBackup(
           nextProfileSingleton ||
           nextToolLayout ||
           nextQuickPings ||
-          ws?.customCalcs !== undefined
+          nextCustomCalcs !== null
         ) {
           const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
           if (nextProfileSingleton) profStore.put(nextProfileSingleton);
@@ -462,10 +467,10 @@ export async function applyInspectedBackup(
               updatedAt: nowMs
             } satisfies StoredQuickPingsRecord);
           }
-          if (ws?.customCalcs !== undefined) {
+          if (nextCustomCalcs !== null) {
             profStore.put({
               key: CUSTOM_CALCS_IDB_KEY,
-              items: ws.customCalcs,
+              items: nextCustomCalcs,
               updatedAt: nowMs
             } satisfies StoredCustomCalcsRecord);
           }
@@ -527,6 +532,7 @@ export async function applyInspectedBackup(
       initTasksStore(),
       initToolLayoutStore(),
       initQuickPingsStore(),
+      initCustomCalcsStore(),
       initDocsStore(),
       initAircraftStore()
     ]);

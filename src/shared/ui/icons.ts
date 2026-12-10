@@ -39,7 +39,15 @@ export type UiIconName =
   | "chevronDown"
   | "chevronRight"
   | "phone"
-  | "externalLink";
+  | "externalLink"
+  | "fx"
+  | "ruler"
+  | "gauge"
+  | "wrench"
+  | "bolt"
+  | "wave"
+  | "plane"
+  | "layers";
 
 export interface UiIconOptions {
   readonly filled?: boolean;
@@ -437,6 +445,78 @@ export function createUiIcon(
           "none",
           "2"
         )
+      );
+      break;
+    }
+    case "fx": {
+      svg.setAttribute("stroke-width", "2");
+      svg.append(
+        makePath("M10.5 5.5A2.5 2.5 0 0 0 8 8v9.5A2.5 2.5 0 0 1 5.5 20", "none", "2"),
+        makePath("M5.5 11.5h5", "none", "2"),
+        makePath("m14 10.5 5 6", "none", "2"),
+        makePath("m19 10.5-5 6", "none", "2")
+      );
+      break;
+    }
+    case "ruler": {
+      svg.setAttribute("stroke-width", "2");
+      svg.append(
+        makePath("M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-9Z", "none", "2"),
+        makePath("M8 6v3.5M12 6v5M16 6v3.5", "none", "2")
+      );
+      break;
+    }
+    case "gauge": {
+      svg.setAttribute("stroke-width", "2");
+      svg.append(
+        makePath("M4.2 17.5a8.5 8.5 0 1 1 15.6 0", "none", "2"),
+        makePath("m12 14 3.8-3.8", "none", "2"),
+        makeCircle("12", "14", "1.4", "currentColor")
+      );
+      break;
+    }
+    case "wrench": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(
+        makePath(
+          "M14.7 6.3a4.5 4.5 0 0 0-5.9 5.9l-5 5a1.6 1.6 0 0 0 2.3 2.3l5-5a4.5 4.5 0 0 0 5.9-5.9l-2.4 2.4-2.3-2.3 2.4-2.4Z",
+          "none",
+          "2"
+        )
+      );
+      break;
+    }
+    case "bolt": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(
+        makePath("M13 3 5.5 13.2h5.7l-1 7.8L18.5 10.8h-5.8L13 3Z", "none", "2")
+      );
+      break;
+    }
+    case "wave": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(
+        makePath("M2.5 12c2-5.5 4.5-5.5 6.5 0s4.5 5.5 6.5 0 4-5.5 6 0", "none", "2")
+      );
+      break;
+    }
+    case "plane": {
+      svg.setAttribute("stroke-width", "2");
+      svg.appendChild(
+        makePath(
+          "M12 3v18M4 13l8-3.5 8 3.5M8.5 20 12 18.2 15.5 20",
+          "none",
+          "2"
+        )
+      );
+      break;
+    }
+    case "layers": {
+      svg.setAttribute("stroke-width", "2");
+      svg.append(
+        makePath("m12 4 8.5 4.5L12 13 3.5 8.5 12 4Z", "none", "2"),
+        makePath("m3.5 12.5 8.5 4.5 8.5-4.5", "none", "2"),
+        makePath("m3.5 16.5 8.5 4.5 8.5-4.5", "none", "2")
       );
       break;
     }

@@ -1,10 +1,16 @@
 import type { ToolId } from "@entities/toolkit/store";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import type { UiIconName } from "@shared/ui/icons";
-import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import {
+  openCustomModal,
+  showToast,
+  type ModalHandle
+} from "@shared/ui/toast-modal";
 
 export interface LazyToolModule {
-  readonly renderTool: (bodyEl: HTMLElement) => void;
+  readonly hideDefaultHeader?: boolean;
+  readonly renderTool: (bodyEl: HTMLElement, handle: ModalHandle) => void;
 }
 
 export interface ToolRegistryEntry {
@@ -83,6 +89,13 @@ export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = [
     purpose: "PRESSURE ALTITUDE, ISA DEVIATION & DENSITY ALTITUDE CALCULATOR",
     icon: "densityAlt",
     load: () => import("./tools/density-alt")
+  },
+  {
+    id: "custom-calc",
+    label: "CUSTOM CALC",
+    purpose: "SAVED USER EQUATIONS & DUAL-MODE FORMULA SOLVER (FULL OFFLINE)",
+    icon: "fx",
+    load: () => import("./tools/custom-calc")
   }
 ];
 
@@ -101,14 +114,19 @@ export async function openToolModal(toolId: ToolId): Promise<void> {
   if (!entry) return;
 
   try {
-    const mod = await entry.load();
+    const mod = await loadLazyChunk(
+      `TOOL_${entry.id.toUpperCase()}`,
+      entry.load
+    );
     openCustomModal({
       id: `modal_tool_${entry.id}`,
       title: entry.label,
+      ariaLabel: entry.label,
+      hideHeader: Boolean(mod.hideDefaultHeader),
       size: "md",
       closeOnBackdrop: true,
-      render: (bodyEl) => {
-        mod.renderTool(bodyEl);
+      render: (bodyEl, handle) => {
+        mod.renderTool(bodyEl, handle);
       }
     });
   } catch {

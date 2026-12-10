@@ -43,19 +43,22 @@ import {
   type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
+  exportCustomCalcsSnapshot,
+  initCustomCalcsStore,
+  type CustomCalcRecord
+} from "@entities/toolkit/custom-calcs";
+import {
   exportToolLayoutSnapshot,
   type ToolLayoutSnapshot
 } from "@entities/toolkit/store";
 import { readBlobBytesCompat } from "@features/backup-io/backup-inspect";
 import {
   applyInspectedBackup,
-  CUSTOM_CALCS_IDB_KEY,
   inspectBackupFile,
   resolveBackupDocExtAndMime,
   type BackupRestoreOptions,
   type BackupRestoreSummary,
-  type InspectedBackupPackage,
-  type StoredCustomCalcsRecord
+  type InspectedBackupPackage
 } from "@features/backup-io/backup-restore-engine";
 import type { SafeProfilePreferencePatch } from "@features/backup-io/backup-schemas";
 import { buildZipArchiveAsync } from "@features/backup-io/backup-zip-client";
@@ -63,12 +66,10 @@ import type { ZipBuildEntryInput } from "@features/backup-io/backup-zip.worker";
 import {
   APP_VERSION,
   BACKUP_LIMITS,
-  IDB_STORES,
   LIMITS
 } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatDateKeyMmDdYy } from "@shared/lib/format";
-import { idbGet } from "@shared/storage/idb";
 import {
   downloadBlobWithTtl,
   pickLocalFile,
@@ -103,19 +104,17 @@ export interface WorkspaceBackupJson {
   readonly lotoConfig: LotoConfigRecord;
   readonly toolLayout?: ToolLayoutSnapshot;
   readonly quickPings?: readonly QuickPingChip[];
-  readonly customCalcs?: readonly Record<string, unknown>[];
+  readonly customCalcs?: readonly CustomCalcRecord[];
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
 }
 
 async function readStoredCustomCalcs(): Promise<
-  readonly Record<string, unknown>[] | undefined
+  readonly CustomCalcRecord[] | undefined
 > {
-  const rec = await idbGet<StoredCustomCalcsRecord>(
-    IDB_STORES.PROFILE_PREFS,
-    CUSTOM_CALCS_IDB_KEY
-  );
-  return Array.isArray(rec?.items) && rec.items.length > 0 ? rec.items : undefined;
+  await initCustomCalcsStore();
+  const snap = exportCustomCalcsSnapshot();
+  return snap.length > 0 ? snap : undefined;
 }
 
 async function collectLibraryDocZipEntries(): Promise<{
@@ -220,7 +219,7 @@ export async function buildSingleItemLibraryZipBytes(
 
 export function buildWorkspaceBackupPayload(options?: {
   readonly excludeWorkHistory?: boolean;
-  readonly customCalcs?: readonly Record<string, unknown>[];
+  readonly customCalcs?: readonly CustomCalcRecord[];
 }): WorkspaceBackupJson {
   const prof = getProfile();
   const { favorites, history } = exportFavoritesAndHistorySnapshot();
