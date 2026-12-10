@@ -15,6 +15,13 @@ import {
   type WorkerQuickPingColor
 } from "./do-crew-room-sanitizers";
 import {
+  buildWebSocketUpgradeResponse,
+  handleVerifyVoiceTracksRequest,
+  teardownRevokedSfuSession,
+  type RosterMemberPayload,
+  type SocketAttachment
+} from "./do-crew-room-ws";
+import {
   CHAT_RETENTION_MS,
   CREW_ROOM_POLICY_CHECK_MS,
   STALE_AC_RETENTION_MS,
@@ -38,34 +45,6 @@ interface ChatRow extends Record<string, SqlStorageValue> {
 interface PingRow extends Record<string, SqlStorageValue> {
   id: string;
   color: string;
-}
-
-interface SocketAttachment {
-  groupId: string;
-  tokenVersion: number;
-  roomId: string;
-  station: string;
-  clientId: string;
-  deviceId: string;
-  name: string;
-  inView: boolean;
-  superseded: boolean;
-  voiceJoined: boolean;
-  talking: boolean;
-  hotMic: boolean;
-  sfuSessionId: string;
-  audioTrackName: string;
-}
-
-interface RosterMemberPayload {
-  readonly clientId: string;
-  readonly deviceId: string;
-  readonly name: string;
-  readonly voiceJoined: boolean;
-  readonly talking: boolean;
-  readonly hotMic: boolean;
-  readonly sfuSessionId: string;
-  readonly audioTrackName: string;
 }
 
 export class CrewRoomDO implements DurableObject {
@@ -213,12 +192,23 @@ export class CrewRoomDO implements DurableObject {
         nowMs
       );
       if (!check.ok) {
+        const revokedSfuSessionId = att.sfuSessionId;
         att.superseded = true;
+        att.voiceJoined = false;
+        att.talking = false;
+        att.hotMic = false;
+        att.sfuSessionId = "";
+        att.audioTrackName = "";
         ws.serializeAttachment(att);
         lastGroup = att.groupId;
         lastRoom = att.roomId;
         lastStation = att.station;
         ejectedAny = true;
+        if (revokedSfuSessionId) {
+          this.ctx.waitUntil(
+            teardownRevokedSfuSession(this.env, revokedSfuSessionId)
+          );
+        }
         try {
           ws.close(4403, check.code.toLowerCase());
         } catch {
@@ -449,7 +439,14 @@ export class CrewRoomDO implements DurableObject {
       }
       await this.scheduleRoomAlarm();
 
-      return new Response(null, { status: 101, webSocket: clientWs });
+      return buildWebSocketUpgradeResponse(clientWs);
+    }
+
+    if (path === "/verify-voice-tracks") {
+      const activeAttachments = this.getActiveSockets()
+        .map((ws) => ws.deserializeAttachment() as SocketAttachment | null)
+        .filter((att): att is SocketAttachment => Boolean(att && !att.superseded));
+      return handleVerifyVoiceTracksRequest(request, activeAttachments);
     }
 
     // 2. Shared Aircraft Sync HTTP Endpoints

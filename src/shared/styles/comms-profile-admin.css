@@ -184,8 +184,10 @@
 .pl-talker-readout { width: 100%; text-align: center; font-size: clamp(1.18rem, 4.3vw, 1.52rem); font-weight: 900; color: var(--oled-green); letter-spacing: 0.06em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 2px 0; }
 .pl-ptt-zone { flex: 1; margin: 18px 0; border-radius: 22px; border: 2px dashed var(--oled-border); background-color: var(--oled-well); color: var(--oled-muted); font-size: 1.05rem; font-weight: 900; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; }
 .pl-ptt-zone.talking { border-style: solid; border-color: var(--oled-green); background-color: var(--oled-green-soft); color: var(--oled-green); }
-.pl-unlock-btn { position: relative; overflow: hidden; width: 100%; min-height: 58px; border-radius: var(--radius-card); background-color: var(--oled-surface); border: 1.5px solid var(--oled-border); color: var(--oled-text); font-size: 0.84rem; font-weight: 900; }
-.pl-unlock-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--oled-hold-fill); pointer-events: none; transition: width 80ms linear; }
+.pl-unlock-btn { position: relative; overflow: hidden; width: 100%; min-height: 58px; padding: 0 56px; border-radius: var(--radius-card); background-color: var(--oled-surface); border: 1.5px solid var(--oled-border); color: var(--oled-text); font-size: 0.84rem; font-weight: 900; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.pl-unlock-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--oled-hold-fill); pointer-events: none; transition: width 60ms linear; }
+.pl-unlock-thumb { position: absolute; left: 5px; top: 5px; width: 46px; min-width: 44px; height: 46px; min-height: 44px; border-radius: var(--radius-ctrl); background-color: var(--oled-well); border: 1.5px solid var(--oled-accent); color: var(--oled-accent); display: inline-flex; align-items: center; justify-content: center; z-index: 2; pointer-events: none; }
+.pl-unlock-label { position: relative; z-index: 1; letter-spacing: 0.06em; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .comms-voice-btn-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

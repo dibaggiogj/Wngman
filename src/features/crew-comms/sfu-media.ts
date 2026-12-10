@@ -10,6 +10,7 @@ export interface SfuTrackDescriptor {
 
 export interface SfuTracksResponse {
   readonly sessionId?: string;
+  readonly sessionProof?: string;
   readonly sessionDescription?: {
     readonly type: RTCSdpType;
     readonly sdp: string;
@@ -20,6 +21,11 @@ export interface SfuTracksResponse {
     readonly errorCode?: string;
     readonly errorDescription?: string;
   }[];
+}
+
+export interface VoiceRoomBindingContext {
+  readonly roomId?: string;
+  readonly stationIcao?: string;
 }
 
 interface TurnResponse {
@@ -51,9 +57,8 @@ interface RampAudioConstraints extends MediaTrackConstraints {
 }
 
 export const REMOTE_PLAYBACK_VOLUME = 1.0;
-const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
-  { urls: "stun:stun.cloudflare.com:3478" }
-];
+const HANGAR_TLS_TURN_URL = "turns:turn.cloudflare.com:443?transport=tcp";
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [];
 
 let wakeLockSentinel: WakeLockSentinelLike | null = null;
 let keepAliveAudio: HTMLAudioElement | null = null;
@@ -294,23 +299,67 @@ export async function captureRampMicrophone(): Promise<MediaStream> {
   }
 }
 
-export async function fetchTurnIceServers(): Promise<RTCIceServer[]> {
+export function normalizeClientTurnIceServers(
+  raw: RTCIceServer | readonly RTCIceServer[] | undefined
+): RTCIceServer[] {
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const normalized: RTCIceServer[] = [];
+  for (const srv of list) {
+    if (!srv || typeof srv !== "object") continue;
+    const urls = Array.isArray(srv.urls)
+      ? srv.urls
+      : typeof srv.urls === "string"
+        ? [srv.urls]
+        : [];
+    const tls443 = new Set<string>();
+    for (const u of urls) {
+      if (typeof u !== "string") continue;
+      const trimmed = u.trim();
+      const lower = trimmed.toLowerCase();
+      if (
+        !trimmed ||
+        lower.includes(":3478") ||
+        lower.includes(":5349") ||
+        lower.includes("transport=udp") ||
+        lower.startsWith("stun:")
+      ) {
+        continue;
+      }
+      if (lower.startsWith("turns:") && lower.includes(":443")) {
+        tls443.add(trimmed);
+      }
+    }
+    if (srv.username && srv.credential) {
+      tls443.add(HANGAR_TLS_TURN_URL);
+      normalized.push({
+        urls: Array.from(tls443),
+        username: srv.username,
+        credential: srv.credential
+      });
+    } else if (tls443.size > 0) {
+      normalized.push({ urls: Array.from(tls443) });
+    }
+  }
+  return normalized;
+}
+
+export async function fetchTurnIceServers(
+  roomCtx?: VoiceRoomBindingContext
+): Promise<RTCIceServer[]> {
   try {
     const res = await apiFetchJson<TurnResponse>("/api/voice/turn", {
       method: "POST",
       auth: "crew",
+      body: {
+        ...(roomCtx?.roomId ? { roomId: roomCtx.roomId } : {}),
+        ...(roomCtx?.stationIcao ? { station: roomCtx.stationIcao } : {})
+      },
       diagnosticScope: "VOICE_TURN"
     });
-    if (Array.isArray(res.iceServers) && res.iceServers.length > 0) {
-      return [...res.iceServers];
-    }
-    if (res.iceServers && typeof res.iceServers === "object") {
-      return [res.iceServers as RTCIceServer];
-    }
+    return normalizeClientTurnIceServers(res.iceServers);
   } catch {
-    // Fallback to public Cloudflare STUN if TURN issuance is unavailable
+    return FALLBACK_ICE_SERVERS;
   }
-  return FALLBACK_ICE_SERVERS;
 }
 
 export async function setHardenedLocalOfferOrAnswer(
@@ -350,6 +399,7 @@ export async function publishLocalMicTrackToSfu(
   track: MediaStreamTrack,
   stream: MediaStream,
   sessionId: string,
+  sessionProof: string,
   trackName: string
 ): Promise<RTCRtpSender> {
   const transceiver = peerConn.addTransceiver(track, {
@@ -366,6 +416,7 @@ export async function publishLocalMicTrackToSfu(
       auth: "crew",
       body: {
         sessionId,
+        ...(sessionProof ? { sessionProof } : {}),
         sessionDescription: {
           type: "offer",
           sdp: peerConn.localDescription?.sdp ?? offer.sdp ?? ""
@@ -398,12 +449,27 @@ export async function publishLocalMicTrackToSfu(
 
 export async function pullRemoteTracksAndRenegotiate<
   TPeer extends { readonly sfuSessionId: string; readonly audioTrackName: string }
->(
-  peerConn: RTCPeerConnection,
-  localSessionId: string,
-  toPull: readonly TPeer[],
-  onMidAssigned: (peer: TPeer, mid: string) => void
-): Promise<void> {
+>(params: {
+  readonly peerConn: RTCPeerConnection;
+  readonly localSessionId: string;
+  readonly sessionProof: string;
+  readonly roomId?: string;
+  readonly stationIcao?: string;
+  readonly toPull: readonly TPeer[];
+  readonly onCommitted: (
+    assigned: readonly { readonly peer: TPeer; readonly mid: string }[]
+  ) => void;
+}): Promise<void> {
+  const {
+    peerConn,
+    localSessionId,
+    sessionProof,
+    roomId,
+    stationIcao,
+    toPull,
+    onCommitted
+  } = params;
+
   const pullRes = await apiFetchJson<SfuTracksResponse>(
     "/api/voice/sfu/tracks/new",
     {
@@ -411,6 +477,9 @@ export async function pullRemoteTracksAndRenegotiate<
       auth: "crew",
       body: {
         sessionId: localSessionId,
+        ...(sessionProof ? { sessionProof } : {}),
+        ...(roomId ? { roomId } : {}),
+        ...(stationIcao ? { station: stationIcao } : {}),
         tracks: toPull.map(
           (p): SfuTrackDescriptor => ({
             location: "remote",
@@ -424,9 +493,10 @@ export async function pullRemoteTracksAndRenegotiate<
   );
 
   const returnedTracks = pullRes.tracks ?? [];
-  toPull.forEach((peer, idx) => {
-    onMidAssigned(peer, String(returnedTracks[idx]?.mid ?? ""));
-  });
+  const assigned = toPull.map((peer, idx) => ({
+    peer,
+    mid: String(returnedTracks[idx]?.mid ?? "")
+  }));
 
   if (pullRes.sessionDescription?.sdp) {
     await setHardenedRemoteDescription(peerConn, pullRes.sessionDescription);
@@ -437,6 +507,7 @@ export async function pullRemoteTracksAndRenegotiate<
       auth: "crew",
       body: {
         sessionId: localSessionId,
+        ...(sessionProof ? { sessionProof } : {}),
         sessionDescription: {
           type: "answer",
           sdp: peerConn.localDescription?.sdp ?? answer.sdp ?? ""
@@ -445,6 +516,8 @@ export async function pullRemoteTracksAndRenegotiate<
       diagnosticScope: "VOICE_SFU"
     });
   }
+
+  onCommitted(assigned);
 }
 
 export function teardownRemoteAudioElement(
@@ -533,15 +606,18 @@ export function formatVoiceJoinFailure(err: unknown): string {
   }
   if (err instanceof ApiError) {
     if (err.code === "SFU_UNCONFIGURED") {
-      return "VOICE SFU KEYS NOT SET ON STAGING WORKER";
+      return "VOICE SERVICE TEMPORARILY UNAVAILABLE";
     }
     if (err.status === 401 || err.status === 403) {
-      return `VOICE AUTH REJECTED (${err.code}) — CHECK REALTIME_APP_TOKEN`;
+      return "VOICE CHANNEL ACCESS DENIED";
     }
     if (err.status === 404) {
-      return "VOICE APP NOT FOUND (404) — CHECK REALTIME_APP_ID";
+      return "VOICE SESSION EXPIRED — TAP JOIN VOICE";
     }
-    return `VOICE CHANNEL UNAVAILABLE (${err.code})`;
+    if (err.status === 429) {
+      return "VOICE CHANNEL BUSY — TRY AGAIN SHORTLY";
+    }
+    return "VOICE CHANNEL UNAVAILABLE";
   }
   return "VOICE CHANNEL UNAVAILABLE";
 }

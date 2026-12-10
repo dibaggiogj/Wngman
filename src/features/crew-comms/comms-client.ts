@@ -67,7 +67,9 @@ import {
   getVoiceSnapshot,
   isPeerLocallyMuted,
   leaveVoiceChannel,
-  onVoiceStateChange
+  onVoiceStateChange,
+  resolvePeerMuteKey,
+  setVoiceRoomContext
 } from "@features/crew-comms/sfu-voice";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
@@ -158,7 +160,7 @@ export function getPocketLockContext(): PocketLockRoomContext {
           (!myDeviceId || m.deviceId !== myDeviceId) &&
           m.voiceJoined &&
           m.talking &&
-          !isPeerLocallyMuted(m.clientId)
+          !isPeerLocallyMuted(resolvePeerMuteKey(m))
       )
       .map((m) => m.name)
   };
@@ -249,6 +251,7 @@ function teardownAllLiveCommsForRevokeOrSwitch(): void {
   closeAircraftWatchSocket();
   exitPocketLock(true);
   void leaveVoiceChannel(true);
+  setVoiceRoomContext({ roomId: "", stationIcao: "" });
   roomState = createEmptyRoomState();
   resetAircraftSyncLiveBindings();
   clearCachedHubGroupState("", "");
@@ -285,6 +288,7 @@ function connectActiveCommsRoom(target: {
   if (target.roomType === "ac") closeAircraftWatchSocket();
 
   const clientId = makeId("ccli");
+  setVoiceRoomContext({ roomId: target.roomId, stationIcao: target.stationIcao });
   roomState = { ...target, clientId, connected: false, connecting: true, roster: [], messages: [] };
   emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
   notifyCommsUiListeners();
@@ -367,13 +371,6 @@ function connectActiveCommsRoom(target: {
     }
 
     roomState = { ...roomState, connected: false, connecting: false };
-    if (typeof document !== "undefined" && document.hidden) {
-      const v = getVoiceSnapshot();
-      if (v.joined || v.desiredJoined) {
-        void leaveVoiceChannel(true);
-      }
-      exitPocketLock(true);
-    }
     emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
     refreshPocketLockUi();
     notifySyncUiStateChanged();
@@ -460,6 +457,7 @@ export async function leaveActiveCommsRoom(): Promise<void> {
   closeActiveRoomSocketOnly();
   exitPocketLock(true);
   await leaveVoiceChannel(true);
+  setVoiceRoomContext({ roomId: "", stationIcao: "" });
   roomState = createEmptyRoomState();
   emitAppEvent("comms_room_changed", { roomId: null, connected: false });
   syncPassiveAircraftWatchSocket();

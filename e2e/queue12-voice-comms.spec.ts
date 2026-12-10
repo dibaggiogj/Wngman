@@ -263,10 +263,21 @@ async function mockCrewAndVoiceApis(page: Page): Promise<void> {
       });
     }
     if (url.includes("/api/voice/turn")) {
-      return json({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] });
+      return json({
+        iceServers: [
+          {
+            urls: ["turns:turn.cloudflare.com:443?transport=tcp"],
+            username: "q12_turn_user",
+            credential: "q12_turn_cred"
+          }
+        ]
+      });
     }
     if (url.includes("/api/voice/sfu/session")) {
-      return json({ sessionId: "sfu_q12_sess" });
+      return json({
+        sessionId: "sfu_q12_sess",
+        sessionProof: "a".repeat(64)
+      });
     }
     if (url.includes("/api/voice/sfu/tracks/new")) {
       return json({
@@ -499,17 +510,36 @@ async function verifyCommsRoomAllParts(
   await expect(plSpeakerBtn).toHaveAttribute("aria-pressed", "false");
   await expect(lobbySpeakerBtn).toHaveText("SPEAKER: ON");
 
-  // Part 6: Auto-dismiss POCKET LOCK immediately when voice disconnects/drops on network loss
+  // Part 6 (Q25.1): Keep POCKET LOCK active across transient Wi-Fi -> 5G offline blip ("VOICE RECONNECTING..."), auto-rejoin on online, and unlock via >= 44x44 left thumb slide
   await page.evaluate(() => {
     window.dispatchEvent(new Event("offline"));
   });
-  await expect(overlay).toBeHidden();
-  await expect(pocketBtn).toBeDisabled();
-  await expect(joinBtn).toHaveText("JOIN VOICE");
+  await expect(overlay).toBeVisible();
+  await expect(connFlag).toHaveClass(/is-connecting/);
+  await expect(talkerReadout).toHaveText("VOICE RECONNECTING...");
+
   await page.evaluate(() => {
     window.dispatchEvent(new Event("online"));
   });
-  await page.waitForTimeout(80);
+  await expect(connFlag).toHaveClass(/is-live/);
+
+  const unlockThumb = overlay.locator(".pl-unlock-thumb");
+  await expectTouch44(unlockThumb);
+  const unlockBtn = overlay.locator(".pl-unlock-btn");
+  await unlockBtn.scrollIntoViewIfNeeded();
+  const uBox = (await unlockBtn.boundingBox())!;
+  const uxStart = uBox.x + 24;
+  const uy = uBox.y + uBox.height / 2;
+  await page.mouse.move(uxStart, uy);
+  await page.mouse.down();
+  await page.mouse.move(uBox.x + uBox.width - 12, uy, { steps: 6 });
+  await page.mouse.up();
+  await expect(overlay).toBeHidden();
+
+  await joinBtn.click();
+  await expect(pocketBtn).toBeDisabled();
+  await expect(joinBtn).toHaveText("JOIN VOICE");
+  await page.waitForTimeout(60);
 }
 
 test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NOTEPAD & CREW COMMS / POCKET LOCK", () => {

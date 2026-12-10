@@ -12,6 +12,8 @@ import { apiFetchJson } from "@shared/lib/http";
 
 export interface RemoteVoicePeer {
   readonly clientId: string;
+  readonly deviceId?: string;
+  readonly memberId?: string;
   readonly name: string;
   readonly voiceJoined: boolean;
   readonly talking: boolean;
@@ -21,6 +23,7 @@ export interface RemoteVoicePeer {
 
 interface SubscribedPeerAudio {
   readonly clientId: string;
+  readonly muteKey: string;
   readonly mid: string;
   audioEl: HTMLAudioElement | null;
   track: MediaStreamTrack | null;
@@ -30,6 +33,8 @@ interface PendingRemoteTrack {
   readonly stream: MediaStream;
   readonly track: MediaStreamTrack;
 }
+
+const MAX_MUTED_PEERS_RETAINED = 64;
 
 const subscribedTracks = new Map<string, SubscribedPeerAudio>();
 const pendingTracksByMid = new Map<string, PendingRemoteTrack>();
@@ -42,8 +47,24 @@ export interface RemoteMuteContext {
   readonly activePttDuck: boolean;
 }
 
-function shouldMuteClient(clientId: string, ctx: RemoteMuteContext): boolean {
-  return ctx.speakerMuted || ctx.activePttDuck || mutedPeers.has(clientId);
+export function resolvePeerMuteKey(peer: {
+  readonly memberId?: string;
+  readonly deviceId?: string;
+  readonly clientId: string;
+}): string {
+  return (peer.memberId || peer.deviceId || peer.clientId).trim();
+}
+
+function shouldMuteEntry(
+  entry: { readonly muteKey: string; readonly clientId: string },
+  ctx: RemoteMuteContext
+): boolean {
+  return (
+    ctx.speakerMuted ||
+    ctx.activePttDuck ||
+    mutedPeers.has(entry.muteKey) ||
+    mutedPeers.has(entry.clientId)
+  );
 }
 
 export function applyRemotePeerMuteStates(ctx: RemoteMuteContext): void {
@@ -51,7 +72,7 @@ export function applyRemotePeerMuteStates(ctx: RemoteMuteContext): void {
   for (const entry of subscribedTracks.values()) {
     if (entry.audioEl) {
       entry.audioEl.volume = REMOTE_PLAYBACK_VOLUME;
-      entry.audioEl.muted = shouldMuteClient(entry.clientId, ctx);
+      entry.audioEl.muted = shouldMuteEntry(entry, ctx);
       activeEls.add(entry.audioEl);
     }
   }
@@ -70,7 +91,7 @@ function mountSubscribedPeerElement(
     target.track = null;
   }
 
-  const shouldMute = shouldMuteClient(target.clientId, ctx);
+  const shouldMute = shouldMuteEntry(target, ctx);
   const audio = mountRemoteStreamAudioElement(stream, track, shouldMute);
   if (audio) {
     audio.volume = REMOTE_PLAYBACK_VOLUME;
@@ -134,37 +155,86 @@ export function teardownAllRemotePeerAudio(): void {
 }
 
 export function toggleRemotePeerMuteChip(
-  clientId: string,
+  peerKey: string,
   ctx: RemoteMuteContext
 ): boolean {
-  if (!clientId) return false;
-  if (mutedPeers.has(clientId)) mutedPeers.delete(clientId);
-  else mutedPeers.add(clientId);
-  applyRemotePeerMuteStates(ctx);
-  return mutedPeers.has(clientId);
-}
-
-export function isRemotePeerMuted(clientId: string): boolean {
-  return mutedPeers.has(clientId);
-}
-
-export function pruneDroppedPeerMutes(peers: readonly RemoteVoicePeer[]): void {
-  const inRoomClientIds = new Set(peers.map((p) => p.clientId));
-  for (const mutedId of Array.from(mutedPeers)) {
-    if (!inRoomClientIds.has(mutedId)) {
-      mutedPeers.delete(mutedId);
+  const cleanKey = peerKey.trim();
+  if (!cleanKey) return false;
+  if (mutedPeers.has(cleanKey)) {
+    mutedPeers.delete(cleanKey);
+  } else {
+    if (mutedPeers.size >= MAX_MUTED_PEERS_RETAINED) {
+      const oldest = mutedPeers.values().next().value;
+      if (oldest) mutedPeers.delete(oldest);
     }
+    mutedPeers.add(cleanKey);
+  }
+  applyRemotePeerMuteStates(ctx);
+  return mutedPeers.has(cleanKey);
+}
+
+export function isRemotePeerMuted(peerKey: string): boolean {
+  return mutedPeers.has(peerKey.trim());
+}
+
+export function clearRetainedPeerMutes(): void {
+  mutedPeers.clear();
+}
+
+export function closeUpstreamSfuSessionBestEffort(
+  prevSession: string,
+  prevProof: string,
+  prevMid: string
+): void {
+  if (!prevSession || !prevMid) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  void apiFetchJson("/api/voice/sfu/tracks/close", {
+    method: "PUT",
+    auth: "crew",
+    body: {
+      sessionId: prevSession,
+      ...(prevProof ? { sessionProof: prevProof } : {}),
+      tracks: [{ mid: prevMid }],
+      force: true
+    },
+    diagnosticScope: "VOICE_SFU"
+  }).catch(() => {});
+}
+
+export function detachAndClosePeerConnection(targetPc: RTCPeerConnection | null): void {
+  if (!targetPc) return;
+  targetPc.ontrack = null;
+  targetPc.oniceconnectionstatechange = null;
+  if ("onconnectionstatechange" in targetPc) {
+    targetPc.onconnectionstatechange = null;
+  }
+  try {
+    targetPc.close();
+  } catch {
+    // Ignore close error on ended RTCPeerConnection
   }
 }
 
 export async function reconcileRemotePeerSubscriptions(params: {
   readonly pc: RTCPeerConnection;
   readonly currentSessionId: string;
+  readonly sessionProof: string;
+  readonly roomId?: string;
+  readonly stationIcao?: string;
   readonly peers: readonly RemoteVoicePeer[];
   readonly selfClientId: string;
   readonly getMuteContext: () => RemoteMuteContext;
 }): Promise<void> {
-  const { pc, currentSessionId, peers, selfClientId, getMuteContext } = params;
+  const {
+    pc,
+    currentSessionId,
+    sessionProof,
+    roomId,
+    stationIcao,
+    peers,
+    selfClientId,
+    getMuteContext
+  } = params;
   const remoteActive = peers.filter(
     (p) =>
       p.clientId !== selfClientId &&
@@ -189,10 +259,15 @@ export async function reconcileRemotePeerSubscriptions(params: {
   }
 
   if (closedMids.length > 0 && currentSessionId) {
-    void apiFetchJson("/api/voice/sfu/tracks/close", {
+    await apiFetchJson("/api/voice/sfu/tracks/close", {
       method: "PUT",
       auth: "crew",
-      body: { sessionId: currentSessionId, tracks: closedMids, force: true },
+      body: {
+        sessionId: currentSessionId,
+        ...(sessionProof ? { sessionProof } : {}),
+        tracks: closedMids,
+        force: true
+      },
       diagnosticScope: "VOICE_SFU"
     }).catch(() => {});
   }
@@ -204,19 +279,35 @@ export async function reconcileRemotePeerSubscriptions(params: {
   );
   if (toPull.length === 0) return;
 
-  await pullRemoteTracksAndRenegotiate(pc, currentSessionId, toPull, (peer, mid) => {
-    const entry: SubscribedPeerAudio = {
-      clientId: peer.clientId,
-      mid,
-      audioEl: null,
-      track: null
-    };
-    subscribedTracks.set(`${peer.sfuSessionId}:${peer.audioTrackName}`, entry);
+  await pullRemoteTracksAndRenegotiate({
+    peerConn: pc,
+    localSessionId: currentSessionId,
+    sessionProof,
+    ...(roomId ? { roomId } : {}),
+    ...(stationIcao ? { stationIcao } : {}),
+    toPull,
+    onCommitted: (assigned) => {
+      for (const { peer, mid } of assigned) {
+        const entry: SubscribedPeerAudio = {
+          clientId: peer.clientId,
+          muteKey: resolvePeerMuteKey(peer),
+          mid,
+          audioEl: null,
+          track: null
+        };
+        subscribedTracks.set(`${peer.sfuSessionId}:${peer.audioTrackName}`, entry);
 
-    const pending = mid ? pendingTracksByMid.get(mid) : undefined;
-    if (pending) {
-      pendingTracksByMid.delete(mid);
-      mountSubscribedPeerElement(entry, pending.stream, pending.track, getMuteContext());
+        const pending = mid ? pendingTracksByMid.get(mid) : undefined;
+        if (pending) {
+          pendingTracksByMid.delete(mid);
+          mountSubscribedPeerElement(
+            entry,
+            pending.stream,
+            pending.track,
+            getMuteContext()
+          );
+        }
+      }
     }
   });
 

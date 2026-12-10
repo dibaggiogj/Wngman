@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
-import { getActiveVoiceAudioContextForTests } from "@features/crew-comms/sfu-media";
+import {
+  formatVoiceJoinFailure,
+  getActiveVoiceAudioContextForTests,
+  normalizeClientTurnIceServers
+} from "@features/crew-comms/sfu-media";
 import {
   getVoiceSnapshot,
   isPeerLocallyMuted,
   joinVoiceChannel,
   leaveVoiceChannel,
   resetSfuVoiceStateForTests,
+  resolvePeerMuteKey,
   setPttTransmit,
   syncRemoteVoicePeers,
   toggleHotMicMode,
@@ -14,6 +19,7 @@ import {
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
 import { emitAppEvent } from "@shared/lib/events";
+import { ApiError } from "@shared/lib/http";
 
 interface MockTrackRecord {
   readonly id: string;
@@ -190,10 +196,16 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
         );
       }
       if (url.includes("/api/voice/sfu/session")) {
-        return new Response(JSON.stringify({ sessionId: "sfu_local_1" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        return new Response(
+          JSON.stringify({
+            sessionId: "sfu_local_1",
+            sessionProof: "a".repeat(64)
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          }
+        );
       }
       if (url.includes("/api/voice/sfu/tracks/new")) {
         const body = JSON.parse(String(init?.body ?? "{}")) as {
@@ -393,5 +405,110 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
     emitAppEvent("voice_dictation_active", { active: true });
     emitAppEvent("voice_dictation_active", { active: false });
     expect(b2Audio.muted).toBe(true);
+  });
+
+  it("Q25.1: mutes Hot Mic localTrack during dictation, retains deviceId peer mute across clientId reconnect, holds reconnecting across offline->online, strips :3478 UDP TURN, and sanitizes infra strings", async () => {
+    await joinVoiceChannel("DAL — LINE MX", {
+      roomId: "lobby:KDAL:LINE MX",
+      stationIcao: "KDAL"
+    });
+    expect(toggleHotMicMode()).toBe(true);
+    const liveMic = createdMicTracks[0]!;
+    expect(liveMic.enabled).toBe(true);
+    expect(getVoiceSnapshot().talking).toBe(true);
+
+    // Hot Mic localTrack mutes while dictating and restores afterwards
+    emitAppEvent("voice_dictation_active", { active: true });
+    expect(liveMic.enabled).toBe(false);
+    expect(getVoiceSnapshot().talking).toBe(false);
+    emitAppEvent("voice_dictation_active", { active: false });
+    expect(liveMic.enabled).toBe(true);
+    expect(getVoiceSnapshot().talking).toBe(true);
+
+    // Persistent deviceId mute survives peer clientId reconnect
+    const peerInitial = {
+      clientId: "cli_ephem_1",
+      deviceId: "dev_persist_99",
+      name: "DIAZ A.",
+      voiceJoined: true,
+      talking: true,
+      sfuSessionId: "sfu_d_1",
+      audioTrackName: "mic_d_1"
+    };
+    expect(togglePeerLocalMute(resolvePeerMuteKey(peerInitial))).toBe(true);
+    syncRemoteVoicePeers([peerInitial], "cli_self");
+    await new Promise((r) => setTimeout(r, 20));
+    MockRTCPeerConnection.latest!.emitRemoteTrack(
+      "1",
+      makeMockTrack("rem_d1", nextStepOrder) as unknown as MediaStreamTrack
+    );
+    let audios = Array.from(
+      document.querySelectorAll("#comms-audio-sink audio")
+    ) as HTMLAudioElement[];
+    expect(audios[0]!.muted).toBe(true);
+
+    // Peer drops and reconnects with fresh clientId + same deviceId
+    syncRemoteVoicePeers([], "cli_self");
+    await new Promise((r) => setTimeout(r, 20));
+    const peerReconnected = {
+      clientId: "cli_ephem_2",
+      deviceId: "dev_persist_99",
+      name: "DIAZ A.",
+      voiceJoined: true,
+      talking: true,
+      sfuSessionId: "sfu_d_2",
+      audioTrackName: "mic_d_2"
+    };
+    syncRemoteVoicePeers([peerReconnected], "cli_self");
+    await new Promise((r) => setTimeout(r, 20));
+    MockRTCPeerConnection.latest!.emitRemoteTrack(
+      "2",
+      makeMockTrack("rem_d2", nextStepOrder) as unknown as MediaStreamTrack
+    );
+    audios = Array.from(
+      document.querySelectorAll("#comms-audio-sink audio")
+    ) as HTMLAudioElement[];
+    expect(audios[0]!.muted).toBe(true);
+
+    // Transient offline blip holds desiredJoined + reconnecting=true, then auto-rejoins on online
+    window.dispatchEvent(new Event("offline"));
+    expect(getVoiceSnapshot().desiredJoined).toBe(true);
+    expect(getVoiceSnapshot().reconnecting).toBe(true);
+    expect(getVoiceSnapshot().joined).toBe(false);
+
+    window.dispatchEvent(new Event("online"));
+    await new Promise((r) => setTimeout(r, 340));
+    expect(getVoiceSnapshot().joined).toBe(true);
+    expect(getVoiceSnapshot().reconnecting).toBe(false);
+
+    // Client TURN normalizer strips :3478 / UDP and keeps TLS :443 only
+    const cleanTurn = normalizeClientTurnIceServers([
+      { urls: "stun:stun.cloudflare.com:3478" },
+      {
+        urls: [
+          "turn:turn.cloudflare.com:3478?transport=udp",
+          "turns:turn.cloudflare.com:5349?transport=tcp"
+        ],
+        username: "u1",
+        credential: "c1"
+      }
+    ]);
+    expect(cleanTurn).toEqual([
+      {
+        urls: ["turns:turn.cloudflare.com:443?transport=tcp"],
+        username: "u1",
+        credential: "c1"
+      }
+    ]);
+
+    // Mechanic-facing voice failure formatter leaks zero infra secrets/script names
+    for (const err of [
+      new ApiError("missing", "SFU_UNCONFIGURED", 503),
+      new ApiError("bad token", "SFU_HTTP_401", 401),
+      new ApiError("not found", "SFU_SESSION_NOT_FOUND", 404)
+    ]) {
+      const msg = formatVoiceJoinFailure(err);
+      expect(msg).not.toMatch(/STAGING|REALTIME_APP_TOKEN|REALTIME_APP_ID|WNGMAN-API/i);
+    }
   });
 });

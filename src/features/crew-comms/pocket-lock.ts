@@ -31,9 +31,11 @@ interface PocketLockElements {
   readonly pttZone: HTMLButtonElement;
   readonly unlockBtn: HTMLButtonElement;
   readonly unlockFill: HTMLElement;
+  readonly unlockThumb: HTMLElement;
 }
 
-const SLIDE_UNLOCK_THRESHOLD_PCT = 68;
+const SLIDE_UNLOCK_THRESHOLD_PCT = 72;
+const SLIDE_THUMB_WIDTH_PX = 46;
 const SPEAKER_CUE_VISIBLE_MS = 1_600;
 
 let active = false;
@@ -181,12 +183,16 @@ function ensurePocketLockDom(): PocketLockElements {
   const unlockFill = document.createElement("div");
   unlockFill.className = "pl-unlock-fill";
 
-  const unlockText = document.createElement("span");
-  unlockText.style.position = "relative";
-  unlockText.style.zIndex = "1";
-  unlockText.textContent = "SLIDE TO UNLOCK »»";
+  const unlockThumb = document.createElement("span");
+  unlockThumb.className = "pl-unlock-thumb";
+  unlockThumb.setAttribute("aria-hidden", "true");
+  unlockThumb.appendChild(createUiIcon("chevronRight"));
 
-  unlockBtn.append(unlockFill, unlockText);
+  const unlockText = document.createElement("span");
+  unlockText.className = "pl-unlock-label";
+  unlockText.textContent = "SLIDE TO UNLOCK →";
+
+  unlockBtn.append(unlockFill, unlockThumb, unlockText);
   overlay.append(topStatus, pttZone, unlockBtn);
   document.body.appendChild(overlay);
 
@@ -233,19 +239,25 @@ function ensurePocketLockDom(): PocketLockElements {
   pttZone.addEventListener("pointercancel", releasePtt);
   pttZone.addEventListener("lostpointercapture", releasePtt);
 
-  // Bind horizontal slide-to-unlock bar
+  // Bind horizontal slide-to-unlock bar with left thumb handle + remaining-track progress
   let slideStartX: number | null = null;
 
   const resetSlider = (): void => {
     slideStartX = null;
     unlockFill.style.width = "0%";
+    unlockThumb.style.transform = "translateX(0px)";
   };
 
   unlockBtn.addEventListener("pointerdown", (ev: PointerEvent) => {
     if (!active || ev.button > 0) return;
+    const rect = unlockBtn.getBoundingClientRect();
+    const startRelX = ev.clientX - rect.left;
+    if (rect.width > 0 && startRelX > Math.max(96, rect.width * 0.45)) {
+      return;
+    }
     ev.preventDefault();
     slideStartX = ev.clientX;
-    unlockFill.style.width = "8%";
+    unlockFill.style.width = "10%";
     try {
       unlockBtn.setPointerCapture(ev.pointerId);
     } catch {
@@ -255,10 +267,15 @@ function ensurePocketLockDom(): PocketLockElements {
 
   unlockBtn.addEventListener("pointermove", (ev: PointerEvent) => {
     if (!active || slideStartX === null) return;
-    const width = Math.max(120, unlockBtn.getBoundingClientRect().width);
-    const delta = Math.max(0, ev.clientX - slideStartX);
-    const pct = Math.min(100, Math.round((delta / width) * 100));
-    unlockFill.style.width = `${pct}%`;
+    const totalWidth = Math.max(140, unlockBtn.getBoundingClientRect().width);
+    const remainingTrack = Math.max(72, totalWidth - SLIDE_THUMB_WIDTH_PX - 10);
+    const delta = Math.max(0, Math.min(remainingTrack, ev.clientX - slideStartX));
+    const pct = Math.min(100, Math.round((delta / remainingTrack) * 100));
+    unlockThumb.style.transform = `translateX(${Math.round(delta)}px)`;
+    unlockFill.style.width = `${Math.min(
+      100,
+      Math.round(((delta + SLIDE_THUMB_WIDTH_PX) / totalWidth) * 100)
+    )}%`;
 
     if (pct >= SLIDE_UNLOCK_THRESHOLD_PCT) {
       resetSlider();
@@ -281,7 +298,8 @@ function ensurePocketLockDom(): PocketLockElements {
     talkerReadout,
     pttZone,
     unlockBtn,
-    unlockFill
+    unlockFill,
+    unlockThumb
   };
 
   if (!unsubscribeVoice) {
@@ -301,7 +319,7 @@ export function refreshPocketLockUi(): void {
   if (!active || !domRefs) return;
 
   const voice = getVoiceSnapshot();
-  if (!voice.joined && !voice.reconnecting) {
+  if (!voice.joined && !voice.reconnecting && !voice.joining) {
     exitPocketLock(true);
     return;
   }
@@ -352,7 +370,9 @@ export function refreshPocketLockUi(): void {
   }
 
   // 3. Prominent Green Channel & Remote Talker Readout
-  if (ctx.activeTalkers.length === 1) {
+  if (voice.reconnecting) {
+    domRefs.talkerReadout.textContent = "VOICE RECONNECTING...";
+  } else if (ctx.activeTalkers.length === 1) {
     domRefs.talkerReadout.textContent = ctx.activeTalkers[0]!;
   } else if (ctx.activeTalkers.length > 1) {
     domRefs.talkerReadout.textContent = `${ctx.activeTalkers[0]!} +${ctx.activeTalkers.length - 1}`;
@@ -392,6 +412,7 @@ export function enterPocketLock(
   setSterileOverlayActive("pocket-lock", true);
   hideSpeakerCue();
   els.unlockFill.style.width = "0%";
+  els.unlockThumb.style.transform = "translateX(0px)";
   els.speakerHoldFill.style.width = "0%";
   els.overlay.classList.remove("hidden");
   refreshPocketLockUi();
@@ -410,6 +431,7 @@ export function exitPocketLock(silent = false): void {
   setPttTransmit(false);
   if (domRefs) {
     domRefs.unlockFill.style.width = "0%";
+    domRefs.unlockThumb.style.transform = "translateX(0px)";
     domRefs.speakerHoldFill.style.width = "0%";
     domRefs.overlay.classList.add("hidden");
   }

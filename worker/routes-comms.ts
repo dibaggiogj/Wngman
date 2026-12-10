@@ -512,7 +512,16 @@ export async function handleCommsAndVoiceRoutes(
 
   // 5. Cloudflare TURN & Realtime SFU Voice Proxy (/api/voice/*)
   if (path.startsWith("/api/voice/")) {
-    return handleVoiceProxySubroutes(request, path, actorKey, env);
+    return handleVoiceProxySubroutes(
+      request,
+      path,
+      {
+        actorKey,
+        groupId: auth.groupId,
+        deviceId: actorDevice
+      },
+      env
+    );
   }
 
   return errorJson("ROUTE NOT FOUND", "NOT_FOUND", 404, request, env.APP_ENV);

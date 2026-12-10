@@ -18,6 +18,7 @@ import {
   joinVoiceChannel,
   leaveVoiceChannel,
   onVoiceStateChange,
+  resolvePeerMuteKey,
   setPttTransmit,
   toggleHotMicMode,
   togglePeerLocalMute,
@@ -272,10 +273,13 @@ export function mountCommsPage(container: HTMLElement): void {
   joinVoiceBtn.addEventListener("click", () => {
     const room = getActiveCommsRoom();
     const voice = getVoiceSnapshot();
-    if (voice.joined || voice.desiredJoined) {
+    if (voice.joined || voice.desiredJoined || voice.reconnecting) {
       void leaveVoiceChannel(false);
     } else if (room.roomId) {
-      void joinVoiceChannel(room.title);
+      void joinVoiceChannel(room.title, {
+        roomId: room.roomId,
+        stationIcao: room.stationIcao
+      });
     }
   });
 
@@ -411,7 +415,14 @@ export function mountCommsPage(container: HTMLElement): void {
       .filter((m) => m.voiceJoined && m.talking)
       .map((m) => m.name);
 
-    if (voice.joining || voice.reconnecting) {
+    if (voice.reconnecting) {
+      setTwoDisplayHeading(
+        talkerBanner,
+        "VOICE RECONNECTING",
+        "HOLDING CHANNEL FOR SIGNAL",
+        " — "
+      );
+    } else if (voice.joining) {
       talkerBanner.textContent = "CONNECTING ENCRYPTED SFU VOICE...";
     } else if (!voice.joined) {
       setTwoDisplayHeading(
@@ -447,11 +458,12 @@ export function mountCommsPage(container: HTMLElement): void {
       );
     }
 
-    joinVoiceBtn.disabled = voice.joining || !room.connected;
+    joinVoiceBtn.disabled =
+      voice.joining || (!room.connected && !voice.joined && !voice.reconnecting);
     if (voice.joining) {
       joinVoiceBtn.className = "btn-secondary comms-voice-btn";
       joinVoiceBtn.textContent = "JOINING...";
-    } else if (voice.joined) {
+    } else if (voice.joined || voice.reconnecting) {
       joinVoiceBtn.className = "btn-danger comms-voice-btn";
       joinVoiceBtn.textContent = "LEAVE VOICE";
     } else {
@@ -513,8 +525,10 @@ export function mountCommsPage(container: HTMLElement): void {
     } else {
       for (const member of room.roster) {
         const isSelf =
-          member.clientId === room.clientId || member.deviceId === myDeviceId;
-        const muted = !isSelf && isPeerLocallyMuted(member.clientId);
+          member.clientId === room.clientId ||
+          (Boolean(myDeviceId) && member.deviceId === myDeviceId);
+        const muteKey = resolvePeerMuteKey(member);
+        const muted = !isSelf && isPeerLocallyMuted(muteKey);
 
         const chip = document.createElement("button");
         chip.type = "button";
@@ -538,7 +552,7 @@ export function mountCommsPage(container: HTMLElement): void {
 
         if (!isSelf) {
           chip.addEventListener("click", () => {
-            const nowMuted = togglePeerLocalMute(member.clientId);
+            const nowMuted = togglePeerLocalMute(muteKey);
             showToast(
               nowMuted ? `MUTED ${member.name}` : `UNMUTED ${member.name}`,
               "info"
