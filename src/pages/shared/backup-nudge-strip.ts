@@ -54,7 +54,7 @@ export function createRiskBasedBackupStrip(
     saveBtn.disabled = true;
     const gestureStartedAtMs = Date.now();
     void loadLazyChunk("BACKUP_STRIP_EXPORT", () =>
-      import("@features/backup-io/backup-io")
+      import("@features/backup-io/backup-modals")
     )
       .then((m) =>
         m.exportUnifiedFullBackupZip({

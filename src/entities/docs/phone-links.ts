@@ -1,6 +1,8 @@
 import {
   buildSafeTelHref,
   formatPhoneDisplay,
+  isPersonalPhoneOrLinkEntry,
+  matchesMechanicProfileStation,
   MAX_LINK_TITLE_LEN,
   MAX_LINK_URL_LEN,
   MAX_PHONE_CONTACTS,
@@ -9,9 +11,17 @@ import {
   MAX_QUICK_ITEM_DESC_LEN,
   MAX_QUICK_LINKS,
   normalizeAndValidateQuickLinkUrl,
+  PERSONAL_PHONE_LINK_CATEGORY,
   PHONE_BOOK_IDB_KEY,
+  PHONE_LINKS_PACK_META_IDB_KEY,
   QUICK_LINKS_IDB_KEY,
+  resolvePhoneOrLinkEntryCategory,
+  sanitizeOptionalEntryCategory,
+  sanitizeOptionalEntryStations,
+  sanitizeOptionalPackId,
+  sanitizeOptionalPackItemId,
   sanitizePhoneBookForRestore,
+  sanitizePhoneLinksPackMetaForRestore,
   sanitizeProseDescription,
   sanitizeQuickLinksForRestore,
   sanitizeUpperTitleField,
@@ -19,9 +29,11 @@ import {
   sortQuickLinksAz,
   type PhoneContactDraft,
   type PhoneContactRecord,
+  type PhoneLinksPackCategoryMeta,
   type QuickLinkDraft,
   type QuickLinkRecord,
   type StoredPhoneBookRecord,
+  type StoredPhoneLinksPackMetaRecord,
   type StoredQuickLinksRecord,
   type ValidatedQuickLinkUrlResult
 } from "@entities/docs/phone-links-validators";
@@ -35,6 +47,8 @@ import { idbGet, idbPut } from "@shared/storage/idb";
 export {
   buildSafeTelHref,
   formatPhoneDisplay,
+  isPersonalPhoneOrLinkEntry,
+  matchesMechanicProfileStation,
   MAX_LINK_TITLE_LEN,
   MAX_LINK_URL_LEN,
   MAX_PHONE_CONTACTS,
@@ -43,9 +57,17 @@ export {
   MAX_QUICK_ITEM_DESC_LEN,
   MAX_QUICK_LINKS,
   normalizeAndValidateQuickLinkUrl,
+  PERSONAL_PHONE_LINK_CATEGORY,
   PHONE_BOOK_IDB_KEY,
+  PHONE_LINKS_PACK_META_IDB_KEY,
   QUICK_LINKS_IDB_KEY,
+  resolvePhoneOrLinkEntryCategory,
+  sanitizeOptionalEntryCategory,
+  sanitizeOptionalEntryStations,
+  sanitizeOptionalPackId,
+  sanitizeOptionalPackItemId,
   sanitizePhoneBookForRestore,
+  sanitizePhoneLinksPackMetaForRestore,
   sanitizeProseDescription,
   sanitizeQuickLinksForRestore,
   sanitizeUpperTitleField,
@@ -53,19 +75,24 @@ export {
   sortQuickLinksAz,
   type PhoneContactDraft,
   type PhoneContactRecord,
+  type PhoneLinksPackCategoryMeta,
   type QuickLinkDraft,
   type QuickLinkRecord,
   type StoredPhoneBookRecord,
+  type StoredPhoneLinksPackMetaRecord,
   type StoredQuickLinksRecord,
   type ValidatedQuickLinkUrlResult
 };
 
 let phoneCache: PhoneContactRecord[] = [];
 let linksCache: QuickLinkRecord[] = [];
+let packMetaCache: PhoneLinksPackCategoryMeta[] = [];
 let phoneHydrated = false;
 let linksHydrated = false;
+let packMetaHydrated = false;
 let phoneInitPromise: Promise<readonly PhoneContactRecord[]> | null = null;
 let linksInitPromise: Promise<readonly QuickLinkRecord[]> | null = null;
+let packMetaInitPromise: Promise<readonly PhoneLinksPackCategoryMeta[]> | null = null;
 const changeListeners = new Set<() => void>();
 
 function notifyPhoneLinksChanged(): void {
@@ -81,10 +108,13 @@ function notifyPhoneLinksChanged(): void {
 onAppEvent("storage_reset_pre_teardown", () => {
   phoneCache = [];
   linksCache = [];
+  packMetaCache = [];
   phoneHydrated = false;
   linksHydrated = false;
+  packMetaHydrated = false;
   phoneInitPromise = null;
   linksInitPromise = null;
+  packMetaInitPromise = null;
   notifyPhoneLinksChanged();
 });
 
@@ -95,6 +125,9 @@ onAppEvent("library_changed", ({ scope }) => {
   }
   if (linksHydrated) {
     void initQuickLinksStore();
+  }
+  if (packMetaHydrated) {
+    void initPhoneLinksPackMetaStore();
   }
 });
 
@@ -161,6 +194,80 @@ export function exportPhoneBookSnapshot(): PhoneContactRecord[] {
 
 export function exportQuickLinksSnapshot(): QuickLinkRecord[] {
   return [...linksCache];
+}
+
+export async function initPhoneLinksPackMetaStore(): Promise<
+  readonly PhoneLinksPackCategoryMeta[]
+> {
+  const stored = await idbGet<Partial<StoredPhoneLinksPackMetaRecord>>(
+    IDB_STORES.PROFILE_PREFS,
+    PHONE_LINKS_PACK_META_IDB_KEY
+  );
+  packMetaCache = stored?.packs ? sanitizePhoneLinksPackMetaForRestore(stored.packs) : [];
+  packMetaHydrated = true;
+  notifyPhoneLinksChanged();
+  return packMetaCache;
+}
+
+export async function ensurePhoneLinksPackMetaLoaded(): Promise<
+  readonly PhoneLinksPackCategoryMeta[]
+> {
+  if (packMetaHydrated) return packMetaCache;
+  if (!packMetaInitPromise) {
+    packMetaInitPromise = initPhoneLinksPackMetaStore().finally(() => {
+      packMetaInitPromise = null;
+    });
+  }
+  return packMetaInitPromise;
+}
+
+export function getPhoneLinksPackMeta(): readonly PhoneLinksPackCategoryMeta[] {
+  return packMetaCache;
+}
+
+export function exportPhoneLinksPackMetaSnapshot(): PhoneLinksPackCategoryMeta[] {
+  return [...packMetaCache];
+}
+
+export function getOrderedCompanyCategories(): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const pack of packMetaCache) {
+    for (const cat of pack.categories) {
+      const clean = sanitizeOptionalEntryCategory(cat);
+      if (!clean || clean === PERSONAL_PHONE_LINK_CATEGORY || seen.has(clean)) continue;
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export async function upsertPhoneLinksPackMeta(entry: {
+  readonly packId: string;
+  readonly packName: string;
+  readonly categories: readonly string[];
+}): Promise<void> {
+  await ensurePhoneLinksPackMetaLoaded();
+  const nextRaw = [
+    ...packMetaCache.filter((p) => p.packId !== entry.packId),
+    {
+      packId: entry.packId,
+      packName: entry.packName,
+      categories: entry.categories,
+      updatedAt: Date.now()
+    }
+  ];
+  const sanitized = sanitizePhoneLinksPackMetaForRestore(nextRaw);
+  await idbPut(IDB_STORES.PROFILE_PREFS, {
+    key: PHONE_LINKS_PACK_META_IDB_KEY,
+    packs: sanitized,
+    updatedAt: Date.now()
+  } satisfies StoredPhoneLinksPackMetaRecord);
+  packMetaCache = sanitized;
+  packMetaHydrated = true;
+  notifyPhoneLinksChanged();
+  broadcastTabStoreMutation("docs");
 }
 
 async function persistPhoneBook(next: PhoneContactRecord[]): Promise<void> {
@@ -295,4 +402,90 @@ export async function deleteQuickLink(linkId: string): Promise<boolean> {
   if (next.length === linksCache.length) return false;
   await persistQuickLinks(next);
   return true;
+}
+
+export async function mergeQrPhoneContacts(
+  drafts: readonly PhoneContactDraft[]
+): Promise<number> {
+  await ensurePhoneBookLoaded();
+  const working = [...phoneCache];
+  const now = Date.now();
+  let applied = 0;
+  for (const d of drafts) {
+    const name = sanitizeUpperTitleField(d.name, MAX_PHONE_NAME_LEN);
+    const number = formatPhoneDisplay(d.number ?? "");
+    if (!name || !number || !buildSafeTelHref(number)) continue;
+    const category = sanitizeOptionalEntryCategory(d.category) ?? "STATION";
+    const stations = sanitizeOptionalEntryStations(d.stations) ?? ["ALL"];
+    const packId = sanitizeOptionalPackId(d.packId);
+    const packItemId = sanitizeOptionalPackItemId(d.packItemId);
+    const idx = working.findIndex(
+      (c) =>
+        !isPersonalPhoneOrLinkEntry(c) &&
+        ((packId && packItemId && c.packId === packId && c.packItemId === packItemId) ||
+          (c.name === name && c.number === number && resolvePhoneOrLinkEntryCategory(c) === category))
+    );
+    const patch = {
+      name,
+      number,
+      description: sanitizeProseDescription(d.description),
+      category,
+      stations,
+      ...(packId ? { packId } : {}),
+      ...(packItemId ? { packItemId } : {}),
+      updatedAt: now
+    };
+    if (idx !== -1) {
+      working[idx] = { ...working[idx]!, ...patch };
+      applied += 1;
+    } else if (working.length < MAX_PHONE_CONTACTS) {
+      working.push({ id: makeId("phn"), createdAt: now, ...patch });
+      applied += 1;
+    }
+  }
+  if (applied > 0) await persistPhoneBook(working);
+  return applied;
+}
+
+export async function mergeQrQuickLinks(
+  drafts: readonly QuickLinkDraft[]
+): Promise<number> {
+  await ensureQuickLinksLoaded();
+  const working = [...linksCache];
+  const now = Date.now();
+  let applied = 0;
+  for (const d of drafts) {
+    const title = sanitizeUpperTitleField(d.title, MAX_LINK_TITLE_LEN);
+    const checked = normalizeAndValidateQuickLinkUrl(d.url);
+    if (!title || !checked.ok) continue;
+    const category = sanitizeOptionalEntryCategory(d.category) ?? "STATION";
+    const stations = sanitizeOptionalEntryStations(d.stations) ?? ["ALL"];
+    const packId = sanitizeOptionalPackId(d.packId);
+    const packItemId = sanitizeOptionalPackItemId(d.packItemId);
+    const idx = working.findIndex(
+      (l) =>
+        !isPersonalPhoneOrLinkEntry(l) &&
+        ((packId && packItemId && l.packId === packId && l.packItemId === packItemId) ||
+          (l.url === checked.url && resolvePhoneOrLinkEntryCategory(l) === category))
+    );
+    const patch = {
+      title,
+      url: checked.url,
+      description: sanitizeProseDescription(d.description),
+      category,
+      stations,
+      ...(packId ? { packId } : {}),
+      ...(packItemId ? { packItemId } : {}),
+      updatedAt: now
+    };
+    if (idx !== -1) {
+      working[idx] = { ...working[idx]!, ...patch };
+      applied += 1;
+    } else if (working.length < MAX_QUICK_LINKS) {
+      working.push({ id: makeId("lnk"), createdAt: now, ...patch });
+      applied += 1;
+    }
+  }
+  if (applied > 0) await persistQuickLinks(working);
+  return applied;
 }

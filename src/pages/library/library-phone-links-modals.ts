@@ -169,7 +169,8 @@ function bindClass2BDirtyGuard(
 
 function openQuickEntryEditorModal(
   kind: "phone" | "link",
-  existing?: PhoneContactRecord | QuickLinkRecord
+  existing?: PhoneContactRecord | QuickLinkRecord,
+  onSaved?: (record: PhoneContactRecord | QuickLinkRecord) => void
 ): void {
   const isPhone = kind === "phone";
   const primaryId = isPhone ? "inp-phone-name" : "inp-link-title";
@@ -278,6 +279,7 @@ function openQuickEntryEditorModal(
                 return;
               }
               guard.closeNow();
+              onSaved?.(res.record);
               showToast(isPhone ? "CONTACT SAVED" : "LINK SAVED", "success");
             } finally {
               saveBtn.disabled = false;
@@ -309,12 +311,22 @@ function openQuickEntryEditorModal(
   });
 }
 
-export function openPhoneContactEditorModal(existing?: PhoneContactRecord): void {
-  openQuickEntryEditorModal("phone", existing);
+export function openPhoneContactEditorModal(
+  existing?: PhoneContactRecord,
+  onSaved?: (record: PhoneContactRecord) => void
+): void {
+  openQuickEntryEditorModal("phone", existing, onSaved as
+    | ((record: PhoneContactRecord | QuickLinkRecord) => void)
+    | undefined);
 }
 
-export function openQuickLinkEditorModal(existing?: QuickLinkRecord): void {
-  openQuickEntryEditorModal("link", existing);
+export function openQuickLinkEditorModal(
+  existing?: QuickLinkRecord,
+  onSaved?: (record: QuickLinkRecord) => void
+): void {
+  openQuickEntryEditorModal("link", existing, onSaved as
+    | ((record: PhoneContactRecord | QuickLinkRecord) => void)
+    | undefined);
 }
 
 export function openPhoneContactActionsSheet(contact: PhoneContactRecord): void {

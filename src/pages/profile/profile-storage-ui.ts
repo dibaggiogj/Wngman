@@ -434,7 +434,7 @@ export function createUnifiedWorkspaceBackupControls(): {
     saveZipBtn.disabled = true;
     const gestureStartedAtMs = Date.now();
     void loadLazyChunk("BACKUP_EXPORT_ZIP", () =>
-      import("@features/backup-io/backup-io")
+      import("@features/backup-io/backup-modals")
     )
       .then((m) =>
         m.exportUnifiedFullBackupZip({

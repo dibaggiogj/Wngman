@@ -9,6 +9,11 @@ import {
   openImportFormulaPreviewModal,
   openShareFormulaQrById
 } from "@features/qr-sync/qr-calc";
+import {
+  decodePhoneOrLinksQrPayload,
+  isPhoneOrLinksQrText,
+  openPhoneOrLinksQrPreviewModal
+} from "@features/qr-sync/qr-phone-links";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
 import {
   decodeAndApplyQrPayload, encodeCrewInviteQrPayload, encodeDocCardQrPayload,
@@ -468,16 +473,20 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         if (trimmedVal === lastRejectedRaw && Date.now() - lastRejectedAt < 1_800) {
           return;
         }
+        const rejectScan = (errMsg: string, toastMsg = errMsg): void => {
+          lastRejectedRaw = trimmedVal;
+          lastRejectedAt = Date.now();
+          handlingDecode = false;
+          statusEl.textContent = errMsg;
+          showToast(toastMsg, "error");
+        };
 
         // Pre-decode prefix gate: NEVER write non-WNGCREW2 payloads to IDB inside SCAN CREW QR
         if (
           options.expectedKind === "crew_unlock" &&
           !trimmedVal.startsWith("WNGCREW2:")
         ) {
-          lastRejectedRaw = trimmedVal;
-          lastRejectedAt = Date.now();
-          statusEl.textContent = "SCAN A CREW ACCESS QR CODE";
-          showToast("NOT A CREW ACCESS QR", "error");
+          rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
           return;
         }
 
@@ -515,46 +524,40 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             return;
           }
           if (zipUrlCheck.kind === "rejected_url") {
-            lastRejectedRaw = trimmedVal;
-            lastRejectedAt = Date.now();
-            handlingDecode = false;
-            statusEl.textContent = zipUrlCheck.error;
-            showToast(zipUrlCheck.error, "error");
+            rejectScan(zipUrlCheck.error);
             return;
           }
-        }
-
-        if (options.expectedKind !== "crew_unlock" && isCustomCalcQrText(trimmedVal)) {
-          const calcRes = decodeCustomCalcQrPayload(trimmedVal);
-          if (!calcRes.ok) {
-            lastRejectedRaw = trimmedVal;
-            lastRejectedAt = Date.now();
-            handlingDecode = false;
-            statusEl.textContent = calcRes.error;
-            showToast(calcRes.error, "error");
+          if (isCustomCalcQrText(trimmedVal)) {
+            const calcRes = decodeCustomCalcQrPayload(trimmedVal);
+            if (!calcRes.ok) {
+              rejectScan(calcRes.error);
+              return;
+            }
+            await stopAllAsync();
+            handle.close();
+            void openImportFormulaPreviewModal(calcRes.draft);
             return;
           }
-          await stopAllAsync();
-          handle.close();
-          void openImportFormulaPreviewModal(calcRes.draft);
-          return;
+          if (isPhoneOrLinksQrText(trimmedVal)) {
+            const plRes = decodePhoneOrLinksQrPayload(trimmedVal, "any");
+            if (!plRes.ok) {
+              rejectScan(plRes.error);
+              return;
+            }
+            await stopAllAsync();
+            handle.close();
+            openPhoneOrLinksQrPreviewModal(plRes.payload);
+            return;
+          }
         }
 
         const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
-          lastRejectedRaw = trimmedVal;
-          lastRejectedAt = Date.now();
-          handlingDecode = false;
-          statusEl.textContent = decoded.error;
-          showToast(decoded.error, "error");
+          rejectScan(decoded.error);
           return;
         }
         if (options.expectedKind === "crew_unlock" && decoded.kind !== "crew_unlock") {
-          lastRejectedRaw = trimmedVal;
-          lastRejectedAt = Date.now();
-          handlingDecode = false;
-          statusEl.textContent = "SCAN A CREW ACCESS QR CODE";
-          showToast("NOT A CREW ACCESS QR", "error");
+          rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
           return;
         }
         await stopAllAsync();

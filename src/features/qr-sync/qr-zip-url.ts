@@ -13,7 +13,8 @@ export type LibraryZipUrlParseResult =
   | { readonly kind: "rejected_url"; readonly error: string }
   | { readonly kind: "not_url" };
 
-const WNGMAN_QR_PREFIX_RE = /^(?:DLCALC1|WNG(?:CALC1|TASK2|MAN1|DOC2|DOC1|LOTO2|CREW2)):/;
+const WNGMAN_QR_PREFIX_RE =
+  /^(?:DLCALC1|DLPHONE1|DLLINKS1|WNG(?:CALC1|TASK2|MAN1|DOC2|DOC1|LOTO2|CREW2)):/;
 const URI_SCHEME_PREFIX_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
 const BIDI_AND_ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 

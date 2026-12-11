@@ -5,12 +5,18 @@ import {
 import { getOpenAircraftTabs, initAircraftStore } from "@entities/aircraft/store";
 import {
   initPhoneBookStore,
+  initPhoneLinksPackMetaStore,
   initQuickLinksStore,
   PHONE_BOOK_IDB_KEY,
+  PHONE_LINKS_PACK_META_IDB_KEY,
   QUICK_LINKS_IDB_KEY,
+  sanitizeOptionalPackId,
+  sanitizeOptionalPackItemId,
   sanitizePhoneBookForRestore,
+  sanitizePhoneLinksPackMetaForRestore,
   sanitizeQuickLinksForRestore,
   type StoredPhoneBookRecord,
+  type StoredPhoneLinksPackMetaRecord,
   type StoredQuickLinksRecord
 } from "@entities/docs/phone-links";
 import {
@@ -83,6 +89,10 @@ import {
 } from "@entities/toolkit/custom-calcs";
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
+  applyCompanyPackRestore,
+  type CompanyPackTaskConflictResolution
+} from "@features/backup-io/pack-restore";
+import {
   inspectBackupFile,
   type InspectedBackupPackage
 } from "@features/backup-io/backup-inspect";
@@ -123,6 +133,9 @@ export interface BackupRestoreOptions {
   readonly resolveAircraftConflict?: (
     conflictReasons: readonly string[]
   ) => Promise<AircraftConflictResolution | "cancel">;
+  readonly resolveCompanyPackTaskConflict?: (
+    conflictingTitles: readonly string[]
+  ) => Promise<CompanyPackTaskConflictResolution | "cancel">;
 }
 
 export interface BackupRestoreSummary {
@@ -170,6 +183,8 @@ function sanitizeCardOrBinaryDocMeta(params: {
     new Set((params.rawMeta.effectivity ?? []).map((f) => normalizeFleetCode(f)).filter(Boolean))
   );
   const isGeneral = Boolean(params.rawMeta.isGeneral) || eff.length === 0;
+  const packId = sanitizeOptionalPackId(params.rawMeta.packId);
+  const packItemId = sanitizeOptionalPackItemId(params.rawMeta.packItemId);
   return {
     id: makeId("doc"),
     kind: params.kind,
@@ -184,6 +199,8 @@ function sanitizeCardOrBinaryDocMeta(params: {
     params.rawMeta.lastPage >= 1
       ? { lastPage: Math.floor(params.rawMeta.lastPage) }
       : {}),
+    ...(packId ? { packId } : {}),
+    ...(packItemId ? { packItemId } : {}),
     notes: String(params.rawMeta.notes ?? "").trim().toUpperCase().slice(0, 2_000),
     cardBody:
       params.kind === "card"
@@ -203,6 +220,26 @@ export async function applyInspectedBackup(
   pkg: InspectedBackupPackage,
   options: BackupRestoreOptions = {}
 ): Promise<BackupRestoreSummary> {
+  if (pkg.kind === "company_pack_zip" && pkg.companyPack) {
+    const packRes = await applyCompanyPackRestore(pkg.companyPack, {
+      ...(options.resolveCompanyPackTaskConflict
+        ? { resolveCompanyPackTaskConflict: options.resolveCompanyPackTaskConflict }
+        : {})
+    });
+    const prof = getProfile();
+    return {
+      cancelled: packRes.cancelled,
+      docsImported: packRes.docsImported,
+      tasksImported: packRes.tasksImported,
+      certCardsCount: 0,
+      profileUnlocked:
+        prof.lastName.trim().length > 0 &&
+        /^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase()) &&
+        normalizeStation3(prof.station).length === 3 &&
+        prof.myFleets.fleets.length > 0
+    };
+  }
+
   const nowMs = Date.now();
   const existingTasks = getAllTaskTemplates();
   const existingTabs = getOpenAircraftTabs();
@@ -408,6 +445,10 @@ export async function applyInspectedBackup(
       ws?.phoneBook !== undefined ? sanitizePhoneBookForRestore(ws.phoneBook) : null;
     const nextQuickLinks =
       ws?.quickLinks !== undefined ? sanitizeQuickLinksForRestore(ws.quickLinks) : null;
+    const nextPhoneLinksPackMeta =
+      ws?.phoneLinksPackMeta !== undefined
+        ? sanitizePhoneLinksPackMetaForRestore(ws.phoneLinksPackMeta)
+        : null;
 
     let nextHomeRecord: HomeWorkspaceRecord | null = null;
     if (ws?.homeNotes !== undefined) {
@@ -459,7 +500,8 @@ export async function applyInspectedBackup(
       Boolean(nextQuickPings) ||
       nextCustomCalcs !== null ||
       nextPhoneBook !== null ||
-      nextQuickLinks !== null;
+      nextQuickLinks !== null ||
+      nextPhoneLinksPackMeta !== null;
 
     const storesToMutate: IdbStoreName[] = [];
     if (hasProfilePrefsWrites) {
@@ -517,6 +559,13 @@ export async function applyInspectedBackup(
               items: nextQuickLinks,
               updatedAt: nowMs
             } satisfies StoredQuickLinksRecord);
+          }
+          if (nextPhoneLinksPackMeta !== null) {
+            profStore.put({
+              key: PHONE_LINKS_PACK_META_IDB_KEY,
+              packs: nextPhoneLinksPackMeta,
+              updatedAt: nowMs
+            } satisfies StoredPhoneLinksPackMetaRecord);
           }
         }
         if (nextKnownTails) {
@@ -580,6 +629,7 @@ export async function applyInspectedBackup(
       initCustomCalcsStore(),
       initPhoneBookStore(),
       initQuickLinksStore(),
+      initPhoneLinksPackMetaStore(),
       initDocsStore(),
       initAircraftStore()
     ]);

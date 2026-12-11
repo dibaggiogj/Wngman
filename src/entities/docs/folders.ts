@@ -1,6 +1,10 @@
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
-import { makeId } from "@shared/lib/format";
+import {
+  makeId,
+  sanitizeOptionalPackId,
+  sanitizeOptionalPackItemId
+} from "@shared/lib/format";
 import { idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
 
 export const MAX_FOLDER_DEPTH = 2;
@@ -9,6 +13,8 @@ export interface LocalDocFolder {
   readonly id: string;
   readonly name: string;
   readonly parentId: string | null;
+  readonly packId?: string;
+  readonly packItemId?: string;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -41,10 +47,14 @@ function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFold
       typeof item.parentId === "string" && item.parentId.trim()
         ? item.parentId.trim()
         : null;
+    const packId = sanitizeOptionalPackId(item.packId);
+    const packItemId = sanitizeOptionalPackItemId(item.packItemId);
     preliminary.push({
       id: item.id.trim(),
       name: cleanName,
       parentId: rawParent === item.id.trim() ? null : rawParent,
+      ...(packId ? { packId } : {}),
+      ...(packItemId ? { packItemId } : {}),
       createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
       updatedAt: typeof item.updatedAt === "number" ? item.updatedAt : Date.now()
     });
@@ -402,6 +412,8 @@ export function planImportedFoldersMerge(
     readonly id: string;
     readonly name: string;
     readonly rawParentId: string | null;
+    readonly packId?: string;
+    readonly packItemId?: string;
   }
 
   const cleaned: CleanedImpFolder[] = [];
@@ -415,7 +427,15 @@ export function planImportedFoldersMerge(
       item.parentId.trim() !== item.id.trim()
         ? item.parentId.trim()
         : null;
-    cleaned.push({ id: item.id.trim(), name, rawParentId });
+    const packId = sanitizeOptionalPackId(item.packId);
+    const packItemId = sanitizeOptionalPackItemId(item.packItemId);
+    cleaned.push({
+      id: item.id.trim(),
+      name,
+      rawParentId,
+      ...(packId ? { packId } : {}),
+      ...(packItemId ? { packItemId } : {})
+    });
   }
 
   const byImpId = new Map<string, CleanedImpFolder>(cleaned.map((f) => [f.id, f]));
@@ -469,6 +489,8 @@ export function planImportedFoldersMerge(
       id: makeId("fld"),
       name: imp.name,
       parentId: null,
+      ...(imp.packId ? { packId: imp.packId } : {}),
+      ...(imp.packItemId ? { packItemId: imp.packItemId } : {}),
       createdAt: nowMs,
       updatedAt: nowMs
     };
@@ -488,6 +510,8 @@ export function planImportedFoldersMerge(
       id: makeId("fld"),
       name: imp.name,
       parentId: localParentId,
+      ...(imp.packId ? { packId: imp.packId } : {}),
+      ...(imp.packItemId ? { packItemId: imp.packItemId } : {}),
       createdAt: nowMs,
       updatedAt: nowMs
     };

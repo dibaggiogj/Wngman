@@ -3,10 +3,13 @@ import type { AircraftSyncedSnapshot } from "@entities/aircraft/model";
 import { exportOpenAircraftSnapshot } from "@entities/aircraft/store";
 import {
   ensurePhoneBookLoaded,
+  ensurePhoneLinksPackMetaLoaded,
   ensureQuickLinksLoaded,
   exportPhoneBookSnapshot,
+  exportPhoneLinksPackMetaSnapshot,
   exportQuickLinksSnapshot,
   type PhoneContactRecord,
+  type PhoneLinksPackCategoryMeta,
   type QuickLinkRecord
 } from "@entities/docs/phone-links";
 import {
@@ -64,6 +67,14 @@ import {
   exportToolLayoutSnapshot,
   type ToolLayoutSnapshot
 } from "@entities/toolkit/store";
+import {
+  applyCompanyPackRestore,
+  computeCompanyPackDiffPreview,
+  type CompanyPackDiffPreview,
+  type CompanyPackInstallResult,
+  type CompanyPackTaskConflictResolution,
+  type InspectedCompanyPackPayload
+} from "@features/backup-io/pack-restore";
 import { readBlobBytesCompat } from "@features/backup-io/backup-inspect";
 import {
   applyInspectedBackup,
@@ -92,15 +103,21 @@ import {
 import { showToast } from "@shared/ui/toast-modal";
 
 export {
+  applyCompanyPackRestore,
   applyInspectedBackup,
+  computeCompanyPackDiffPreview,
   downloadBlobWithTtl,
   inspectBackupFile,
   pickLocalFile,
   shareOrDownloadGeneratedFile,
   type BackupRestoreOptions,
   type BackupRestoreSummary,
+  type CompanyPackDiffPreview,
+  type CompanyPackInstallResult,
+  type CompanyPackTaskConflictResolution,
   type FileShareResult,
-  type InspectedBackupPackage
+  type InspectedBackupPackage,
+  type InspectedCompanyPackPayload
 };
 
 export interface WorkspaceBackupJson {
@@ -121,6 +138,7 @@ export interface WorkspaceBackupJson {
   readonly customCalcs?: readonly CustomCalcRecord[];
   readonly phoneBook?: readonly PhoneContactRecord[];
   readonly quickLinks?: readonly QuickLinkRecord[];
+  readonly phoneLinksPackMeta?: readonly PhoneLinksPackCategoryMeta[];
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
 }
@@ -275,6 +293,9 @@ export function buildWorkspaceBackupPayload(options?: {
       : {}),
     phoneBook: options?.phoneBook ?? exportPhoneBookSnapshot(),
     quickLinks: options?.quickLinks ?? exportQuickLinksSnapshot(),
+    ...(exportPhoneLinksPackMetaSnapshot().length > 0
+      ? { phoneLinksPackMeta: exportPhoneLinksPackMetaSnapshot() }
+      : {}),
     favorites,
     ...(options?.excludeWorkHistory ? {} : { workHistory: history })
   };
@@ -289,7 +310,8 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
     initWorkScreenTipsStore(),
     initQuickPingsStore(),
     ensurePhoneBookLoaded(),
-    ensureQuickLinksLoaded()
+    ensureQuickLinksLoaded(),
+    ensurePhoneLinksPackMetaLoaded()
   ]);
   const workspacePayload = buildWorkspaceBackupPayload({
     excludeWorkHistory: true,

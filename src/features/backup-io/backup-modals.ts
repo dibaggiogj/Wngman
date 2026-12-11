@@ -2,11 +2,15 @@ import type { AircraftConflictResolution } from "@entities/aircraft/aircraft-res
 import { isCrewUnlocked, isProfileUnlocked } from "@entities/profile/store";
 import type { TaskConflictResolution } from "@entities/tasks/store";
 import {
+  applyCompanyPackRestore,
   applyInspectedBackup,
+  computeCompanyPackDiffPreview,
   inspectBackupFile,
   pickLocalFile,
   type BackupRestoreOptions,
   type BackupRestoreSummary,
+  type CompanyPackInstallResult,
+  type CompanyPackTaskConflictResolution,
   type InspectedBackupPackage
 } from "@features/backup-io/backup-io";
 import { emitAppEvent } from "@shared/lib/events";
@@ -17,138 +21,157 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export function openTaskRestoreConflictModal(
-  conflictingTitles: readonly string[]
-): Promise<TaskConflictResolution | "cancel"> {
+export * from "@features/backup-io/backup-io";
+
+function makeModalBtn(
+  id: string | undefined,
+  className: string,
+  label: string,
+  onClick?: () => void
+): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  if (id) btn.id = id;
+  btn.className = className;
+  btn.textContent = label;
+  if (onClick) btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function launchPostRestoreCrewHandoff(): void {
+  if (isProfileUnlocked()) {
+    emitAppEvent("navigate", { page: "lobbies" });
+    emitAppEvent("open_crew_access_handoff", {});
+  } else {
+    showToast("COMPLETE PROFILE FIELDS TO UNLOCK CREW LOBBIES", "info");
+  }
+}
+
+function openThreeChoiceConflictModal<T extends string>(cfg: {
+  readonly modalId: string;
+  readonly title: string;
+  readonly renderMessage: (msgEl: HTMLElement) => void;
+  readonly cancelId?: string;
+  readonly primaryId: string;
+  readonly primaryLabel: string;
+  readonly primaryValue: T;
+  readonly dangerId: string;
+  readonly dangerLabel: string;
+  readonly dangerValue: T;
+}): Promise<T | "cancel"> {
   return new Promise((resolve) => {
     let settled = false;
-    const finish = (
-      choice: TaskConflictResolution | "cancel",
-      closeFn?: () => void
-    ): void => {
+    const finish = (choice: T | "cancel", closeFn?: () => void): void => {
       if (settled) return;
       settled = true;
       closeFn?.();
       resolve(choice);
     };
-
     openCustomModal({
-      id: "backup-task-conflict-modal",
-      title: "MODIFIED LOCAL TASKS FOUND",
+      id: cfg.modalId,
+      title: cfg.title,
       size: "sm",
       closeOnBackdrop: false,
       onClose: () => finish("cancel"),
       render: (bodyEl, handle) => {
         const msg = document.createElement("div");
         msg.className = "modal-message";
-        msg.appendChild(
-          document.createTextNode(
-            `${conflictingTitles.length} LOCAL TASK(S) DIFFER FROM THIS BACKUP: `
-          )
-        );
-        appendAtomicCommaList(msg, conflictingTitles.slice(0, 5));
+        cfg.renderMessage(msg);
 
         const actions = document.createElement("div");
         actions.className = "modal-actions";
-
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "btn-secondary";
-        cancelBtn.textContent = "CANCEL";
-        cancelBtn.addEventListener("click", () => finish("cancel", handle.close));
-
-        const keepBothBtn = document.createElement("button");
-        keepBothBtn.type = "button";
-        keepBothBtn.id = "btn-task-conflict-keep-both";
-        keepBothBtn.className = "btn-primary";
-        keepBothBtn.textContent = "KEEP BOTH";
-        keepBothBtn.addEventListener("click", () =>
-          finish("keep_both", handle.close)
+        const mk = (id: string | undefined, cls: string, txt: string, val: T | "cancel") => {
+          const b = document.createElement("button");
+          b.type = "button";
+          if (id) b.id = id;
+          b.className = cls;
+          b.textContent = txt;
+          b.addEventListener("click", () => finish(val, handle.close));
+          return b;
+        };
+        actions.append(
+          mk(cfg.cancelId, "btn-secondary", "CANCEL", "cancel"),
+          mk(cfg.primaryId, "btn-primary", cfg.primaryLabel, cfg.primaryValue),
+          mk(cfg.dangerId, "btn-danger", cfg.dangerLabel, cfg.dangerValue)
         );
-
-        const overwriteBtn = document.createElement("button");
-        overwriteBtn.type = "button";
-        overwriteBtn.id = "btn-task-conflict-overwrite";
-        overwriteBtn.className = "btn-danger";
-        overwriteBtn.textContent = "OVERWRITE TASKS";
-        overwriteBtn.addEventListener("click", () =>
-          finish("overwrite", handle.close)
-        );
-
-        actions.append(cancelBtn, keepBothBtn, overwriteBtn);
         bodyEl.append(msg, actions);
       }
     });
+  });
+}
+
+export function openTaskRestoreConflictModal(
+  conflictingTitles: readonly string[]
+): Promise<TaskConflictResolution | "cancel"> {
+  return openThreeChoiceConflictModal({
+    modalId: "backup-task-conflict-modal",
+    title: "MODIFIED LOCAL TASKS FOUND",
+    renderMessage: (msg) => {
+      msg.appendChild(
+        document.createTextNode(
+          `${conflictingTitles.length} LOCAL TASK(S) DIFFER FROM THIS BACKUP: `
+        )
+      );
+      appendAtomicCommaList(msg, conflictingTitles.slice(0, 5));
+    },
+    primaryId: "btn-task-conflict-keep-both",
+    primaryLabel: "KEEP BOTH",
+    primaryValue: "keep_both",
+    dangerId: "btn-task-conflict-overwrite",
+    dangerLabel: "OVERWRITE TASKS",
+    dangerValue: "overwrite"
   });
 }
 
 export function openAircraftRestoreConflictModal(
   conflictReasons: readonly string[]
 ): Promise<AircraftConflictResolution | "cancel"> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (
-      choice: AircraftConflictResolution | "cancel",
-      closeFn?: () => void
-    ): void => {
-      if (settled) return;
-      settled = true;
-      closeFn?.();
-      resolve(choice);
-    };
+  return openThreeChoiceConflictModal({
+    modalId: "backup-aircraft-conflict-modal",
+    title: "LIVE OPEN AIRCRAFT DETECTED",
+    renderMessage: (msg) =>
+      setNonDanglingText(
+        msg,
+        `${conflictReasons[0] ?? "LIVE AIRCRAFT TABS ARE OPEN"}. KEEP BOTH PRESERVES LIVE TABS; REPLACE TABS OVERWRITES OPEN TABS.`
+      ),
+    primaryId: "btn-ac-conflict-keep-both",
+    primaryLabel: "KEEP BOTH",
+    primaryValue: "keep_both",
+    dangerId: "btn-ac-conflict-replace",
+    dangerLabel: "REPLACE TABS",
+    dangerValue: "replace_tabs"
+  });
+}
 
-    openCustomModal({
-      id: "backup-aircraft-conflict-modal",
-      title: "LIVE OPEN AIRCRAFT DETECTED",
-      size: "sm",
-      closeOnBackdrop: false,
-      onClose: () => finish("cancel"),
-      render: (bodyEl, handle) => {
-        const msg = document.createElement("div");
-        msg.className = "modal-message";
-        setNonDanglingText(
-          msg,
-          `${conflictReasons[0] ?? "LIVE AIRCRAFT TABS ARE OPEN"}. KEEP BOTH PRESERVES LIVE TABS; REPLACE TABS OVERWRITES OPEN TABS.`
-        );
-
-        const actions = document.createElement("div");
-        actions.className = "modal-actions";
-
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "btn-secondary";
-        cancelBtn.textContent = "CANCEL";
-        cancelBtn.addEventListener("click", () => finish("cancel", handle.close));
-
-        const keepBothBtn = document.createElement("button");
-        keepBothBtn.type = "button";
-        keepBothBtn.id = "btn-ac-conflict-keep-both";
-        keepBothBtn.className = "btn-primary";
-        keepBothBtn.textContent = "KEEP BOTH";
-        keepBothBtn.addEventListener("click", () =>
-          finish("keep_both", handle.close)
-        );
-
-        const replaceBtn = document.createElement("button");
-        replaceBtn.type = "button";
-        replaceBtn.id = "btn-ac-conflict-replace";
-        replaceBtn.className = "btn-danger";
-        replaceBtn.textContent = "REPLACE TABS";
-        replaceBtn.addEventListener("click", () =>
-          finish("replace_tabs", handle.close)
-        );
-
-        actions.append(cancelBtn, keepBothBtn, replaceBtn);
-        bodyEl.append(msg, actions);
-      }
-    });
+export function openCompanyPackTaskConflictModal(
+  conflictingTitles: readonly string[]
+): Promise<CompanyPackTaskConflictResolution | "cancel"> {
+  return openThreeChoiceConflictModal({
+    modalId: "company-pack-task-conflict-modal",
+    title: "MODIFIED LOCAL TASKS FOUND",
+    renderMessage: (msg) => {
+      msg.appendChild(
+        document.createTextNode(
+          `${conflictingTitles.length} LOCALLY EDITED TASK(S) DIFFER FROM THIS PACK: `
+        )
+      );
+      appendAtomicCommaList(msg, conflictingTitles.slice(0, 5));
+    },
+    cancelId: "btn-pack-task-cancel",
+    primaryId: "btn-pack-task-keep-mine",
+    primaryLabel: "KEEP MINE",
+    primaryValue: "keep_mine",
+    dangerId: "btn-pack-task-replace",
+    dangerLabel: "REPLACE WITH PACK",
+    dangerValue: "replace_with_pack"
   });
 }
 
 export function createInteractiveBackupRestoreOptions(): BackupRestoreOptions {
   return {
     resolveTaskConflict: openTaskRestoreConflictModal,
-    resolveAircraftConflict: openAircraftRestoreConflictModal
+    resolveAircraftConflict: openAircraftRestoreConflictModal,
+    resolveCompanyPackTaskConflict: openCompanyPackTaskConflictModal
   };
 }
 
@@ -195,9 +218,154 @@ export function openDamagedBackupErrorModal(errorMessage: string): void {
   });
 }
 
+export async function openCompanyPackPreviewModal(
+  pkg: InspectedBackupPackage
+): Promise<BackupRestoreSummary | null> {
+  if (!pkg.companyPack) return null;
+  const companyPack = pkg.companyPack;
+  const diff = await computeCompanyPackDiffPreview(companyPack);
+  const verClean = diff.version.trim();
+  const verLabel = /^[vV]/.test(verClean) ? verClean.toUpperCase() : `V${verClean.toUpperCase()}`;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (
+      res: BackupRestoreSummary | null,
+      closeFn?: () => void
+    ): void => {
+      if (settled) return;
+      settled = true;
+      closeFn?.();
+      resolve(res);
+    };
+
+    openCustomModal({
+      id: "company-pack-preview-modal",
+      title: "COMPANY PACK PREVIEW",
+      size: "md",
+      closeOnBackdrop: false,
+      onClose: () => finish(null),
+      render: (bodyEl, handle) => {
+        const renderPreviewStage = (): void => {
+          bodyEl.textContent = "";
+
+          const headBanner = document.createElement("div");
+          headBanner.id = "company-pack-preview-header";
+          headBanner.className = "backup-preview-summary slashed-nums";
+          setTwoDisplayHeading(headBanner, diff.packName, verLabel, " • ");
+
+          const diffBanner = document.createElement("div");
+          diffBanner.id = "company-pack-preview-diff";
+          diffBanner.className = "backup-preview-summary slashed-nums";
+          setNonDanglingText(
+            diffBanner,
+            `+${diff.newCount} NEW • ~${diff.updatedCount} UPDATED • -${diff.retiredCount} RETIRED COMPANY ITEMS • ${diff.personalUntouchedCount} PERSONAL ITEMS UNTOUCHED`
+          );
+
+          const fileNote = document.createElement("div");
+          fileNote.id = "company-pack-preview-meta";
+          fileNote.className = "backup-preview-file-meta slashed-nums";
+          setNonDanglingText(
+            fileNote,
+            `FILE: ${pkg.fileName.toUpperCase()} • ${diff.activeDocsCount} DOCS • ${diff.activeTasksCount} TASKS • ${diff.activePhonesCount} PHONE • ${diff.activeLinksCount} LINKS`
+          );
+
+          const actions = document.createElement("div");
+          actions.className = "modal-actions";
+          const cancelBtn = makeModalBtn(
+            "btn-company-pack-cancel",
+            "btn-secondary",
+            "CANCEL",
+            () => finish(null, handle.close)
+          );
+          const installBtn = makeModalBtn(
+            "btn-company-pack-install",
+            "btn-primary",
+            "INSTALL PACK",
+            () => {
+              installBtn.disabled = true;
+              cancelBtn.disabled = true;
+              void (async () => {
+                try {
+                  const res = await applyCompanyPackRestore(companyPack, {
+                    resolveCompanyPackTaskConflict: openCompanyPackTaskConflictModal
+                  });
+                  if (res.cancelled) {
+                    installBtn.disabled = false;
+                    cancelBtn.disabled = false;
+                    return;
+                  }
+                  renderCompletionStage(res);
+                } catch (err: unknown) {
+                  handle.close();
+                  openDamagedBackupErrorModal(
+                    err instanceof Error ? err.message : "COMPANY PACK INSTALL FAILED"
+                  );
+                }
+              })();
+            }
+          );
+
+          actions.append(cancelBtn, installBtn);
+          bodyEl.append(headBanner, diffBanner, fileNote, actions);
+        };
+
+        const renderCompletionStage = (res: CompanyPackInstallResult): void => {
+          bodyEl.textContent = "";
+          const summary: BackupRestoreSummary = {
+            cancelled: false,
+            docsImported: res.docsImported,
+            tasksImported: res.tasksImported,
+            certCardsCount: 0,
+            profileUnlocked: isProfileUnlocked()
+          };
+
+          const completeBanner = document.createElement("div");
+          completeBanner.id = "company-pack-complete-banner";
+          completeBanner.className = "backup-complete-banner slashed-nums";
+          setTwoDisplayHeading(
+            completeBanner,
+            `PACK INSTALLED: ${res.packName}`,
+            `+${res.newCount} NEW • ~${res.updatedCount} UPDATED • -${res.retiredCount} RETIRED`,
+            " — "
+          );
+
+          const actions = document.createElement("div");
+          actions.className = "modal-actions";
+          actions.appendChild(
+            makeModalBtn("btn-company-pack-done", "btn-secondary", "DONE", () =>
+              finish(summary, handle.close)
+            )
+          );
+          if (!isCrewUnlocked()) {
+            actions.appendChild(
+              makeModalBtn(
+                "btn-company-pack-activate-crew",
+                "btn-primary",
+                "ACTIVATE CREW ACCESS",
+                () => {
+                  finish(summary, handle.close);
+                  launchPostRestoreCrewHandoff();
+                }
+              )
+            );
+          }
+
+          bodyEl.append(completeBanner, actions);
+        };
+
+        renderPreviewStage();
+      }
+    });
+  });
+}
+
 export function openBackupPreviewModal(
   pkg: InspectedBackupPackage
 ): Promise<BackupRestoreSummary | null> {
+  if (pkg.kind === "company_pack_zip") {
+    return openCompanyPackPreviewModal(pkg);
+  }
   return new Promise((resolve) => {
     let settled = false;
     const finish = (
@@ -300,35 +468,28 @@ export function openBackupPreviewModal(
           const actions = document.createElement("div");
           actions.className = "modal-actions";
 
-          const goHomeBtn = document.createElement("button");
-          goHomeBtn.type = "button";
-          goHomeBtn.id = "btn-post-restore-go-home";
-          goHomeBtn.className = "btn-primary";
-          goHomeBtn.textContent = isProfileUnlocked()
-            ? "DONE — GO TO HOME"
-            : "DONE";
-          goHomeBtn.addEventListener("click", () => {
-            if (isProfileUnlocked()) {
-              emitAppEvent("navigate", { page: "home" });
+          const goHomeBtn = makeModalBtn(
+            "btn-post-restore-go-home",
+            "btn-primary",
+            isProfileUnlocked() ? "DONE — GO TO HOME" : "DONE",
+            () => {
+              if (isProfileUnlocked()) {
+                emitAppEvent("navigate", { page: "home" });
+              }
+              finish(res, handle.close);
             }
-            finish(res, handle.close);
-          });
+          );
 
           if (!isCrewUnlocked()) {
-            const crewBtn = document.createElement("button");
-            crewBtn.type = "button";
-            crewBtn.id = "btn-post-restore-crew-access";
-            crewBtn.className = "btn-secondary";
-            crewBtn.textContent = "RESTORE CREW / PASS ACCESS";
-            crewBtn.addEventListener("click", () => {
-              finish(res, handle.close);
-              if (isProfileUnlocked()) {
-                emitAppEvent("navigate", { page: "lobbies" });
-                emitAppEvent("open_crew_access_handoff", {});
-              } else {
-                showToast("COMPLETE PROFILE FIELDS TO UNLOCK CREW LOBBIES", "info");
+            const crewBtn = makeModalBtn(
+              "btn-post-restore-crew-access",
+              "btn-secondary",
+              "RESTORE CREW / PASS ACCESS",
+              () => {
+                finish(res, handle.close);
+                launchPostRestoreCrewHandoff();
               }
-            });
+            );
             actions.append(crewBtn, goHomeBtn);
           } else {
             actions.appendChild(goHomeBtn);

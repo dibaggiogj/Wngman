@@ -1,13 +1,21 @@
 import {
   ensurePhoneBookLoaded,
+  ensurePhoneLinksPackMetaLoaded,
   ensureQuickLinksLoaded,
+  getOrderedCompanyCategories,
   getPhoneContacts,
   getQuickLinks,
+  isPersonalPhoneOrLinkEntry,
+  matchesMechanicProfileStation,
   normalizeAndValidateQuickLinkUrl,
   onPhoneLinksChange,
+  PERSONAL_PHONE_LINK_CATEGORY,
+  resolvePhoneOrLinkEntryCategory,
+  sanitizeOptionalEntryCategory,
   type PhoneContactRecord,
   type QuickLinkRecord
 } from "@entities/docs/phone-links";
+import { getHomeStationIcao } from "@entities/profile/store";
 import {
   copyTextWithFallbackModal,
   openPhoneContactActionsSheet,
@@ -21,6 +29,86 @@ import { registerDismissibleOverlay, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export type LibraryQuickSubView = "phone" | "links";
+
+export interface DerivedPhoneLinksCategoryView<T> {
+  readonly visibleEntries: readonly T[];
+  readonly showCategoryTabs: boolean;
+  readonly categoryTabs: readonly string[];
+  readonly activeCategory: string | null;
+  readonly activeEntries: readonly T[];
+  readonly totalStoredCount: number;
+}
+
+export function derivePhoneLinksCategoryView<
+  T extends {
+    readonly category?: string;
+    readonly stations?: readonly string[];
+    readonly packId?: string;
+  }
+>(params: {
+  readonly entries: readonly T[];
+  readonly profileStationRaw: string;
+  readonly orderedCompanyCategories: readonly string[];
+  readonly requestedCategory?: string | null;
+}): DerivedPhoneLinksCategoryView<T> {
+  const visibleEntries = params.entries.filter((e) =>
+    matchesMechanicProfileStation(e, params.profileStationRaw)
+  );
+  const companyBuckets = new Map<string, T[]>();
+  const personalEntries: T[] = [];
+  for (const e of visibleEntries) {
+    if (isPersonalPhoneOrLinkEntry(e)) personalEntries.push(e);
+    else {
+      const cat = resolvePhoneOrLinkEntryCategory(e);
+      const bucket = companyBuckets.get(cat);
+      if (bucket) bucket.push(e);
+      else companyBuckets.set(cat, [e]);
+    }
+  }
+  if (companyBuckets.size === 0) {
+    return {
+      visibleEntries,
+      showCategoryTabs: false,
+      categoryTabs: [],
+      activeCategory: null,
+      activeEntries: personalEntries,
+      totalStoredCount: params.entries.length
+    };
+  }
+  const orderedTabs: string[] = [];
+  const added = new Set<string>();
+  for (const rawCat of params.orderedCompanyCategories) {
+    const cat = sanitizeOptionalEntryCategory(rawCat);
+    if (cat && cat !== PERSONAL_PHONE_LINK_CATEGORY && !added.has(cat) && companyBuckets.has(cat)) {
+      added.add(cat);
+      orderedTabs.push(cat);
+    }
+  }
+  for (const cat of Array.from(companyBuckets.keys()).filter((c) => !added.has(c)).sort()) {
+    added.add(cat);
+    orderedTabs.push(cat);
+  }
+  if (personalEntries.length > 0) orderedTabs.push(PERSONAL_PHONE_LINK_CATEGORY);
+  const req =
+    params.requestedCategory === PERSONAL_PHONE_LINK_CATEGORY
+      ? PERSONAL_PHONE_LINK_CATEGORY
+      : sanitizeOptionalEntryCategory(params.requestedCategory);
+  const activeCategory = req && orderedTabs.includes(req) ? req : (orderedTabs[0] ?? null);
+  const activeEntries =
+    activeCategory === PERSONAL_PHONE_LINK_CATEGORY
+      ? personalEntries
+      : activeCategory
+        ? (companyBuckets.get(activeCategory) ?? [])
+        : [];
+  return {
+    visibleEntries,
+    showCategoryTabs: true,
+    categoryTabs: orderedTabs,
+    activeCategory,
+    activeEntries,
+    totalStoredCount: params.entries.length
+  };
+}
 
 export interface LibraryPhoneLinksController {
   readonly open: (mode: LibraryQuickSubView) => void;
@@ -119,7 +207,10 @@ export function createLibraryPhoneLinksController(options: {
   readonly onExitToMainLibrary: () => void;
 }): LibraryPhoneLinksController {
   let activeMode: LibraryQuickSubView | null = null;
+  let selectedCategory: string | null = null;
   let unregisterBackOverlay: (() => void) | null = null;
+  let mountedTopBar: HTMLElement | null = null;
+  let mountedTopBarMode: LibraryQuickSubView | null = null;
 
   const close = (): void => {
     if (unregisterBackOverlay) {
@@ -129,64 +220,134 @@ export function createLibraryPhoneLinksController(options: {
     }
     if (activeMode === null) return;
     activeMode = null;
+    selectedCategory = null;
+    mountedTopBar = null;
+    mountedTopBarMode = null;
     options.hostEl.textContent = "";
     options.hostEl.classList.add("hidden");
     options.onExitToMainLibrary();
   };
 
+  const buildCategoryTabBar = (
+    tabs: readonly string[],
+    activeTab: string | null
+  ): HTMLElement => {
+    const bar = document.createElement("div");
+    bar.className = "lib-quick-cat-tabs";
+    bar.id = activeMode === "phone" ? "lib-phone-cat-tabs" : "lib-links-cat-tabs";
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute(
+      "aria-label",
+      activeMode === "phone" ? "PHONE CATEGORIES" : "LINK CATEGORIES"
+    );
+
+    for (const cat of tabs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isSelected = cat === activeTab;
+      btn.className = isSelected ? "lib-quick-cat-tab active" : "lib-quick-cat-tab";
+      btn.dataset.category = cat;
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+      btn.textContent = cat;
+      btn.addEventListener("click", () => {
+        if (selectedCategory === cat) return;
+        selectedCategory = cat;
+        render();
+      });
+      bar.appendChild(btn);
+    }
+    return bar;
+  };
+
   const render = (): void => {
     if (!activeMode) return;
     const isPhone = activeMode === "phone";
-    options.hostEl.textContent = "";
     options.hostEl.classList.remove("hidden");
 
-    const topBar = document.createElement("div");
-    topBar.className = "lib-subview-bar";
-    topBar.dataset.singleRow = "true";
-
-    const backBtn = document.createElement("button");
-    backBtn.type = "button";
-    backBtn.id = "btn-lib-subview-back";
-    backBtn.className = "btn-secondary lib-subview-back-btn";
-    backBtn.setAttribute("aria-label", "BACK TO LIBRARY");
-    backBtn.append(
-      createUiIcon("arrowLeft"),
-      Object.assign(document.createElement("span"), { textContent: "LIBRARY" })
-    );
-    backBtn.addEventListener("click", close);
-
-    const heading = document.createElement("h2");
-    heading.className = "lib-subview-title";
-    heading.textContent = isPhone ? "PHONE" : "LINKS";
-
-    const openAddModal = (): void => {
-      if (isPhone) {
-        openPhoneContactEditorModal();
-      } else {
-        openQuickLinkEditorModal();
+    if (
+      mountedTopBar &&
+      mountedTopBarMode === activeMode &&
+      mountedTopBar.parentElement === options.hostEl
+    ) {
+      while (mountedTopBar.nextSibling) {
+        mountedTopBar.nextSibling.remove();
       }
-    };
+    } else {
+      options.hostEl.textContent = "";
+      const topBar = document.createElement("div");
+      topBar.className = "lib-subview-bar";
+      topBar.dataset.singleRow = "true";
 
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.id = "btn-lib-subview-add";
-    addBtn.className = "btn-primary lib-subview-add-btn";
-    addBtn.textContent = "+ ADD";
-    addBtn.addEventListener("click", openAddModal);
+      const backBtn = document.createElement("button");
+      backBtn.type = "button";
+      backBtn.id = "btn-lib-subview-back";
+      backBtn.className = "btn-secondary lib-subview-back-btn";
+      backBtn.setAttribute("aria-label", "BACK TO LIBRARY");
+      backBtn.append(
+        createUiIcon("arrowLeft"),
+        Object.assign(document.createElement("span"), { textContent: "LIBRARY" })
+      );
+      backBtn.addEventListener("click", close);
 
-    topBar.append(backBtn, heading, addBtn);
-    options.hostEl.appendChild(topBar);
+      const heading = document.createElement("h2");
+      heading.className = "lib-subview-title";
+      heading.textContent = isPhone ? "PHONE" : "LINKS";
+
+      const switchToPersonalAfterAdd = (): void => {
+        selectedCategory = PERSONAL_PHONE_LINK_CATEGORY;
+        render();
+      };
+
+      const openAddModal = (): void => {
+        if (isPhone) {
+          openPhoneContactEditorModal(undefined, switchToPersonalAfterAdd);
+        } else {
+          openQuickLinkEditorModal(undefined, switchToPersonalAfterAdd);
+        }
+      };
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.id = "btn-lib-subview-add";
+      addBtn.className = "btn-primary lib-subview-add-btn";
+      addBtn.textContent = "+ ADD";
+      addBtn.addEventListener("click", openAddModal);
+
+      topBar.append(backBtn, heading, addBtn);
+      options.hostEl.appendChild(topBar);
+      mountedTopBar = topBar;
+      mountedTopBarMode = activeMode;
+    }
+
+    const stationIcao = getHomeStationIcao();
+    const orderedCompanyCategories = getOrderedCompanyCategories();
 
     if (isPhone) {
-      const contacts = getPhoneContacts();
-      if (contacts.length === 0) {
+      const derived = derivePhoneLinksCategoryView({
+        entries: getPhoneContacts(),
+        profileStationRaw: stationIcao,
+        orderedCompanyCategories,
+        requestedCategory: selectedCategory
+      });
+      selectedCategory = derived.activeCategory;
+
+      if (derived.showCategoryTabs) {
+        options.hostEl.appendChild(
+          buildCategoryTabBar(derived.categoryTabs, derived.activeCategory)
+        );
+      }
+
+      if (derived.activeEntries.length === 0) {
         const emptyBox = document.createElement("div");
         emptyBox.className = "empty-note lib-quick-empty";
         const line = document.createElement("div");
         line.className = "lib-quick-empty-line";
         setTwoDisplayHeading(
           line,
-          "NO PHONE NUMBERS YET",
+          derived.totalStoredCount > 0 && stationIcao
+            ? `NO PHONE NUMBERS FOR ${stationIcao}`
+            : "NO PHONE NUMBERS YET",
           "TAP + ADD TO SAVE ONE",
           " — "
         );
@@ -199,22 +360,37 @@ export function createLibraryPhoneLinksController(options: {
       table.className = "lib-quick-table";
       table.id = "lib-phone-table";
       table.setAttribute("role", "list");
-      for (const contact of contacts) {
+      for (const contact of derived.activeEntries) {
         table.appendChild(buildPhoneRow(contact));
       }
       options.hostEl.appendChild(table);
       return;
     }
 
-    const links = getQuickLinks();
-    if (links.length === 0) {
+    const derived = derivePhoneLinksCategoryView({
+      entries: getQuickLinks(),
+      profileStationRaw: stationIcao,
+      orderedCompanyCategories,
+      requestedCategory: selectedCategory
+    });
+    selectedCategory = derived.activeCategory;
+
+    if (derived.showCategoryTabs) {
+      options.hostEl.appendChild(
+        buildCategoryTabBar(derived.categoryTabs, derived.activeCategory)
+      );
+    }
+
+    if (derived.activeEntries.length === 0) {
       const emptyBox = document.createElement("div");
       emptyBox.className = "empty-note lib-quick-empty";
       const line = document.createElement("div");
       line.className = "lib-quick-empty-line";
       setTwoDisplayHeading(
         line,
-        "NO LINKS YET",
+        derived.totalStoredCount > 0 && stationIcao
+          ? `NO LINKS FOR ${stationIcao}`
+          : "NO LINKS YET",
         "TAP + ADD TO SAVE ONE",
         " — "
       );
@@ -227,13 +403,19 @@ export function createLibraryPhoneLinksController(options: {
     table.className = "lib-quick-table";
     table.id = "lib-links-list";
     table.setAttribute("role", "list");
-    for (const link of links) {
+    for (const link of derived.activeEntries) {
       table.appendChild(buildQuickLinkRow(link));
     }
     options.hostEl.appendChild(table);
   };
 
   onPhoneLinksChange(() => {
+    if (activeMode) {
+      render();
+    }
+  });
+
+  onAppEvent("profile_changed", () => {
     if (activeMode) {
       render();
     }
@@ -253,6 +435,7 @@ export function createLibraryPhoneLinksController(options: {
       unsub();
     }
     activeMode = mode;
+    selectedCategory = null;
     if (wasClosed && typeof window !== "undefined" && window.history?.pushState) {
       window.history.pushState(
         { wngmanPage: "library", libSubView: mode },
@@ -265,6 +448,7 @@ export function createLibraryPhoneLinksController(options: {
       close();
     });
     render();
+    void ensurePhoneLinksPackMetaLoaded();
     if (mode === "phone") {
       void ensurePhoneBookLoaded();
     } else {

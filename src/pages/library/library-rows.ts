@@ -90,7 +90,7 @@ export function openLibraryZipBackupModal(): void {
       exportZipBtn.addEventListener("click", () => {
         handle.close();
         void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
-          import("@features/backup-io/backup-io")
+          import("@features/backup-io/backup-modals")
         )
           .then((m) => m.exportLibraryZipArchive())
           .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
@@ -107,16 +107,16 @@ export function openLibraryZipBackupModal(): void {
           const file = await pickLocalFile(".zip,.json,application/zip,application/json");
           if (!file) return;
           try {
-            const [ioMod, modals] = await Promise.all([
-              loadLazyChunk("BACKUP_IMPORT_LIB", () =>
-                import("@features/backup-io/backup-io")
-              ),
-              loadLazyChunk("BACKUP_MODALS_LIB", () =>
-                import("@features/backup-io/backup-modals")
-              )
-            ]);
-            const res = await ioMod.importLibraryZipArchive(
-              file,
+            const modals = await loadLazyChunk("BACKUP_MODALS_LIB", () =>
+              import("@features/backup-io/backup-modals")
+            );
+            const pkg = await modals.inspectBackupFile(file);
+            if (pkg.kind === "company_pack_zip") {
+              await modals.openCompanyPackPreviewModal(pkg);
+              return;
+            }
+            const res = await modals.applyInspectedBackup(
+              pkg,
               modals.createInteractiveBackupRestoreOptions()
             );
             showToast(

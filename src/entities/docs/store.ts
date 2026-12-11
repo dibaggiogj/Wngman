@@ -74,6 +74,8 @@ export interface LocalDocumentMeta {
   readonly folderId?: string | null;
   readonly pinned?: boolean;
   readonly lastPage?: number;
+  readonly packId?: string;
+  readonly packItemId?: string;
   readonly notes: string;
   readonly cardBody: string;
   readonly fileName: string;
@@ -381,6 +383,8 @@ export async function saveBinaryDocument(
     folderId: resolvedFolderId,
     pinned: resolvedPinned,
     ...(preservedLastPage !== undefined ? { lastPage: preservedLastPage } : {}),
+    ...(existing?.packId ? { packId: existing.packId } : {}),
+    ...(existing?.packItemId ? { packItemId: existing.packItemId } : {}),
     notes: (input.notes ?? "").trim().toUpperCase().slice(0, 240),
     cardBody: "",
     fileName: safeFileName,
@@ -447,6 +451,8 @@ export async function saveTextCardDocument(
     effectivity,
     folderId: resolvedFolderId,
     pinned: resolvedPinned,
+    ...(existing?.packId ? { packId: existing.packId } : {}),
+    ...(existing?.packItemId ? { packItemId: existing.packItemId } : {}),
     notes: (input.notes ?? "").trim().toUpperCase().slice(0, 240),
     cardBody,
     fileName: "",

@@ -11,10 +11,10 @@ import {
   requestLibraryTab,
   type LibraryTab
 } from "@entities/toolkit/store";
-import type {
-  createLibraryPhoneLinksController as CreatePhoneLinksCtrlFn,
-  LibraryPhoneLinksController,
-  LibraryQuickSubView
+import {
+  createLibraryPhoneLinksController,
+  type LibraryPhoneLinksController,
+  type LibraryQuickSubView
 } from "@pages/library/library-phone-links-view";
 import {
   buildLibraryDocRow,
@@ -28,7 +28,7 @@ import {
   renderLibraryTasksPane,
   writePersistedDocViewMode
 } from "@pages/library/library-rows";
-import type { renderLibraryToolboxPane as RenderToolboxFn } from "@pages/library/toolbox-tab";
+import { renderLibraryToolboxPane } from "@pages/library/toolbox-tab";
 import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import {
   createDocViewModeToggleButton,
@@ -76,7 +76,6 @@ export function mountLibraryPage(container: HTMLElement): void {
   ]);
   let toolboxConfigMode = false;
   let toolboxHiddenOpen = false;
-  let cachedRenderToolbox: typeof RenderToolboxFn | null = null;
 
   // 1. Single-Row Top Header: LIBRARY + .ZIP BACKUP + SCAN QR + ?
   const header = document.createElement("div");
@@ -187,9 +186,6 @@ export function mountLibraryPage(container: HTMLElement): void {
   );
 
   let phoneLinksCtrl: LibraryPhoneLinksController | null = null;
-  let phoneLinksModulePromise: Promise<{
-    readonly createLibraryPhoneLinksController: typeof CreatePhoneLinksCtrlFn;
-  }> | null = null;
 
   const syncTopLibraryChrome = (quickSubViewOpen: boolean): void => {
     const inToolboxConfig = !quickSubViewOpen && activeTab === "toolbox" && toolboxConfigMode;
@@ -205,54 +201,19 @@ export function mountLibraryPage(container: HTMLElement): void {
     }
   };
 
-  const setMainLibraryChromeHidden = (hidden: boolean): void => {
-    syncTopLibraryChrome(hidden);
-  };
-
-  const prewarmPhoneLinksModule = (): Promise<{
-    readonly createLibraryPhoneLinksController: typeof CreatePhoneLinksCtrlFn;
-  }> => {
-    if (!phoneLinksModulePromise) {
-      phoneLinksModulePromise = loadLazyChunk("LIB_PHONE_LINKS_VIEW", () =>
-        import("@pages/library/library-phone-links-view")
-      ).catch((err: unknown) => {
-        phoneLinksModulePromise = null;
-        throw err;
+  const openQuickSubView = (mode: LibraryQuickSubView): void => {
+    if (!phoneLinksCtrl) {
+      phoneLinksCtrl = createLibraryPhoneLinksController({
+        hostEl: subViewHost,
+        onExitToMainLibrary: () => {
+          syncTopLibraryChrome(false);
+        }
       });
     }
-    return phoneLinksModulePromise;
+    syncTopLibraryChrome(true);
+    phoneLinksCtrl.open(mode);
   };
 
-  const openQuickSubView = (mode: LibraryQuickSubView): void => {
-    if (phoneLinksCtrl) {
-      setMainLibraryChromeHidden(true);
-      phoneLinksCtrl.open(mode);
-      return;
-    }
-    void prewarmPhoneLinksModule()
-      .then((mod) => {
-        if (!phoneLinksCtrl) {
-          phoneLinksCtrl = mod.createLibraryPhoneLinksController({
-            hostEl: subViewHost,
-            onExitToMainLibrary: () => {
-              setMainLibraryChromeHidden(false);
-            }
-          });
-        }
-        setMainLibraryChromeHidden(true);
-        phoneLinksCtrl.open(mode);
-      })
-      .catch(() => showToast("QUICK ACCESS VIEW UNAVAILABLE", "error"));
-  };
-
-  for (const btn of [phoneLauncherBtn, linksLauncherBtn]) {
-    const warm = (): void => {
-      void prewarmPhoneLinksModule().catch(() => {});
-    };
-    btn.addEventListener("pointerenter", warm, { passive: true });
-    btn.addEventListener("pointerdown", warm, { passive: true });
-    btn.addEventListener("focus", warm, { passive: true });
-  }
   phoneLauncherBtn.addEventListener("click", () => openQuickSubView("phone"));
   linksLauncherBtn.addEventListener("click", () => openQuickSubView("links"));
 
@@ -537,36 +498,19 @@ export function mountLibraryPage(container: HTMLElement): void {
     }
 
     if (activeTab === "toolbox") {
-      const mountToolbox = (fn: typeof RenderToolboxFn): void => {
-        if (activeTab !== "toolbox") return;
-        tabContentHost.innerHTML = "";
-        fn({
-          hostEl: tabContentHost,
-          isConfigMode: toolboxConfigMode,
-          isHiddenDrawerOpen: toolboxHiddenOpen,
-          onToggleConfigMode: () => {
-            toolboxConfigMode = !toolboxConfigMode;
-            renderLibrary();
-          },
-          onToggleHiddenDrawer: () => {
-            toolboxHiddenOpen = !toolboxHiddenOpen;
-            renderLibrary();
-          }
-        });
-      };
-
-      if (cachedRenderToolbox) {
-        mountToolbox(cachedRenderToolbox);
-      } else {
-        void loadLazyChunk("TOOLBOX_TAB", () =>
-          import("@pages/library/toolbox-tab")
-        )
-          .then((mod) => {
-            cachedRenderToolbox = mod.renderLibraryToolboxPane;
-            mountToolbox(mod.renderLibraryToolboxPane);
-          })
-          .catch(() => showToast("TOOL BOX UNAVAILABLE", "error"));
-      }
+      renderLibraryToolboxPane({
+        hostEl: tabContentHost,
+        isConfigMode: toolboxConfigMode,
+        isHiddenDrawerOpen: toolboxHiddenOpen,
+        onToggleConfigMode: () => {
+          toolboxConfigMode = !toolboxConfigMode;
+          renderLibrary();
+        },
+        onToggleHiddenDrawer: () => {
+          toolboxHiddenOpen = !toolboxHiddenOpen;
+          renderLibrary();
+        }
+      });
       return;
     }
 

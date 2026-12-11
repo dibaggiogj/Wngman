@@ -3,7 +3,11 @@ import { getLotoTypeById } from "@entities/loto-config/store";
 import { ATA_CHAPTERS, IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
-import { makeId } from "@shared/lib/format";
+import {
+  makeId,
+  sanitizeOptionalPackId,
+  sanitizeOptionalPackItemId
+} from "@shared/lib/format";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import {
   idbDelete,
@@ -44,6 +48,9 @@ export interface TaskTemplateRecord {
   readonly lotoSteps: readonly TaskLotoStep[];
   readonly cowlSteps: readonly TaskCowlDoorStep[];
   readonly noteSteps: readonly TaskNoteStep[];
+  readonly packId?: string;
+  readonly packItemId?: string;
+  readonly packBaselineFingerprint?: string;
   readonly updatedAt: number;
 }
 
@@ -55,7 +62,7 @@ function normalizeAtaChapter(raw: string): string {
   return upper.slice(0, 36) || "GENERAL";
 }
 
-function sanitizeTaskRecord(
+export function sanitizeTaskRecord(
   input: Partial<TaskTemplateRecord> & { readonly title: string }
 ): TaskTemplateRecord | null {
   const title = input.title.trim().toUpperCase().slice(0, 72);
@@ -136,6 +143,15 @@ function sanitizeTaskRecord(
     });
   }
 
+  const packId = sanitizeOptionalPackId(input.packId);
+  const packItemId = sanitizeOptionalPackItemId(input.packItemId);
+  const packBaselineFingerprint =
+    typeof input.packBaselineFingerprint === "string" &&
+    input.packBaselineFingerprint.trim().length > 0 &&
+    input.packBaselineFingerprint.length <= 65_536
+      ? input.packBaselineFingerprint.trim()
+      : undefined;
+
   return {
     id: input.id || makeId("task"),
     title,
@@ -145,6 +161,9 @@ function sanitizeTaskRecord(
     lotoSteps,
     cowlSteps,
     noteSteps,
+    ...(packId ? { packId } : {}),
+    ...(packItemId ? { packItemId } : {}),
+    ...(packBaselineFingerprint ? { packBaselineFingerprint } : {}),
     updatedAt: Number.isFinite(input.updatedAt) ? Number(input.updatedAt) : Date.now()
   };
 }
@@ -212,7 +231,13 @@ export function countFleetSpecificTasksHiddenWhenUnset(
 export async function saveTaskTemplate(
   draft: Omit<TaskTemplateRecord, "id" | "updatedAt"> & { readonly id?: string }
 ): Promise<TaskTemplateRecord | null> {
+  const prev = draft.id ? tasksCache.find((t) => t.id === draft.id) : undefined;
   const record = sanitizeTaskRecord({
+    ...(prev?.packId ? { packId: prev.packId } : {}),
+    ...(prev?.packItemId ? { packItemId: prev.packItemId } : {}),
+    ...(prev?.packBaselineFingerprint
+      ? { packBaselineFingerprint: prev.packBaselineFingerprint }
+      : {}),
     ...draft,
     updatedAt: Date.now()
   });

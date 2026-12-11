@@ -96,6 +96,8 @@ export const LocalDocFolderSchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().min(1).max(80),
   parentId: z.string().max(80).nullable().optional().default(null),
+  packId: z.string().max(64).optional(),
+  packItemId: z.string().max(96).optional(),
   createdAt: z.number().finite().optional(),
   updatedAt: z.number().finite().optional()
 });
@@ -110,6 +112,8 @@ export const LocalDocMetaSchema = z.object({
   folderId: z.string().max(80).nullable().optional().default(null),
   pinned: z.boolean().optional().default(false),
   lastPage: z.number().int().min(1).max(10_000).optional(),
+  packId: z.string().max(64).optional(),
+  packItemId: z.string().max(96).optional(),
   notes: z.string().max(4_000).optional().default(""),
   cardBody: z.string().max(40_000).optional().default(""),
   fileName: z.string().max(180).optional().default(""),
@@ -173,6 +177,9 @@ export const TaskTemplateSchema = z.object({
     .max(120)
     .optional()
     .default([]),
+  packId: z.string().max(64).optional(),
+  packItemId: z.string().max(96).optional(),
+  packBaselineFingerprint: z.string().max(65_536).optional(),
   updatedAt: z.number().finite().optional()
 });
 
@@ -277,6 +284,10 @@ export const PhoneBookBackupEntrySchema = z.object({
   name: z.string().min(1).max(MAX_PHONE_NAME_LEN),
   number: z.string().min(1).max(MAX_PHONE_NUMBER_LEN),
   description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
+  category: z.string().max(32).optional(),
+  stations: z.array(z.string().max(16)).max(128).optional(),
+  packId: z.string().max(64).optional(),
+  packItemId: z.string().max(96).optional(),
   createdAt: z.number().finite().optional(),
   updatedAt: z.number().finite().optional()
 });
@@ -286,7 +297,18 @@ export const QuickLinkBackupEntrySchema = z.object({
   title: z.string().min(1).max(MAX_LINK_TITLE_LEN),
   url: z.string().min(1).max(MAX_LINK_URL_LEN),
   description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
+  category: z.string().max(32).optional(),
+  stations: z.array(z.string().max(16)).max(128).optional(),
+  packId: z.string().max(64).optional(),
+  packItemId: z.string().max(96).optional(),
   createdAt: z.number().finite().optional(),
+  updatedAt: z.number().finite().optional()
+});
+
+export const PhoneLinksPackMetaBackupEntrySchema = z.object({
+  packId: z.string().min(1).max(64),
+  packName: z.string().min(1).max(80),
+  categories: z.array(z.string().max(32)).max(24).optional().default([]),
   updatedAt: z.number().finite().optional()
 });
 
@@ -306,6 +328,7 @@ export const WorkspaceBackupJsonSchema = z.object({
   customCalcs: BoundedCustomCalcsSchema.optional(),
   phoneBook: z.array(PhoneBookBackupEntrySchema).max(MAX_PHONE_CONTACTS).optional(),
   quickLinks: z.array(QuickLinkBackupEntrySchema).max(MAX_QUICK_LINKS).optional(),
+  phoneLinksPackMeta: z.array(PhoneLinksPackMetaBackupEntrySchema).max(32).optional(),
   favorites: z.array(FavoriteLobbySchema).max(50).optional(),
   workHistory: z.array(WorkHistorySchema).max(500).optional()
 });

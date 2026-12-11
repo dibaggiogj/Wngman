@@ -25,12 +25,18 @@
 .lib-quick-launcher-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 .lib-quick-launcher-btn .ui-svg-icon { width: 1.15rem; height: 1.15rem; stroke-width: 2; color: var(--text); flex-shrink: 0; }
 
-.lib-subview-host { display: flex; flex-direction: column; gap: 10px; }
+.lib-subview-host { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; }
 .lib-subview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .lib-subview-back-btn { min-height: 44px; min-width: 44px; padding: 8px 11px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
 .lib-subview-back-btn .ui-svg-icon { width: 1.15rem; height: 1.15rem; }
 .lib-subview-title { margin: 0; font-size: 0.96rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); text-align: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lib-subview-add-btn { min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 0.8rem; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
+
+.lib-quick-cat-tabs { display: flex; align-items: stretch; gap: 0; flex-wrap: nowrap; width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: thin; border-bottom: 1px solid var(--border); }
+.lib-quick-cat-tab { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 8px 12px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.lib-quick-cat-tab + .lib-quick-cat-tab::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
+.lib-quick-cat-tab:hover:not(:disabled) { color: var(--text); background-color: var(--surface-hover); }
+.lib-quick-cat-tab.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
 
 .lib-quick-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px 12px; }
 .lib-quick-empty-line { line-height: 1.4; }
@@ -312,6 +318,7 @@ html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hu
   .lib-subview-back-btn { padding: 8px 9px; font-size: 0.75rem; gap: 5px; }
   .lib-subview-title { font-size: 0.86rem; }
   .lib-subview-add-btn { padding: 8px 10px; font-size: 0.75rem; }
+  .lib-quick-cat-tab { padding: 8px 10px; font-size: 0.72rem; letter-spacing: 0.025em; }
   .lib-quick-row { padding: 6px 6px 6px 10px; gap: 6px; }
   .lib-phone-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
   .lib-phone-num-btn { justify-content: flex-start; text-align: left; padding: 2px 0; min-height: 44px; max-width: 100%; }

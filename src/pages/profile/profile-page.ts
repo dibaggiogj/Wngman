@@ -432,7 +432,7 @@ export function mountProfilePage(container: HTMLElement): void {
     onExportBackupFirst: async () => {
       const gestureStartedAtMs = Date.now();
       const mod = await loadLazyChunk("BACKUP_EXPORT_ZIP", () =>
-        import("@features/backup-io/backup-io")
+        import("@features/backup-io/backup-modals")
       );
       await mod.exportUnifiedFullBackupZip({
         includeCertPhotos: true,

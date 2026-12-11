@@ -6,6 +6,13 @@ import type {
   WalletCardSide
 } from "@entities/profile/certifications";
 import {
+  MASTER_PACK_ZIP_SCHEMA,
+  parseMasterPackManifestStrict,
+  validateAndBuildMasterPackPayload,
+  type InspectedCompanyPackPayload,
+  type ValidatedMasterPackManifest
+} from "@features/backup-io/pack-schemas";
+import {
   isSafeRelativeZipEntryPath,
   LibraryZipManifestSchema,
   LocalDocMetaSchema,
@@ -21,7 +28,14 @@ import {
 } from "@features/backup-io/backup-schemas";
 import { extractZipTwoPassAsync } from "@features/backup-io/backup-zip-client";
 import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
-import { normalizeStation3, toIcaoStation } from "@shared/lib/format";
+import {
+  normalizeStation3,
+  readBlobBytesCompat,
+  readBlobTextCompat,
+  toIcaoStation
+} from "@shared/lib/format";
+
+export { readBlobBytesCompat, readBlobTextCompat };
 
 export type ValidatedTaskInput = z.infer<typeof TaskTemplateSchema>;
 export type ValidatedLotoInput = z.infer<typeof LotoConfigSchema>;
@@ -38,7 +52,12 @@ export interface PreparedWalletPhoto {
 }
 
 export interface InspectedBackupPackage {
-  readonly kind: "full_zip" | "library_zip" | "workspace_json" | "single_item_json";
+  readonly kind:
+    | "full_zip"
+    | "library_zip"
+    | "company_pack_zip"
+    | "workspace_json"
+    | "single_item_json";
   readonly isFullZipBackup: boolean;
   readonly fileName: string;
   readonly includesProfile: boolean;
@@ -49,6 +68,7 @@ export interface InspectedBackupPackage {
   readonly walletPhotosCount: number;
   readonly openAircraftCount: number;
   readonly workspace: ValidatedWorkspaceJson | null;
+  readonly companyPack?: InspectedCompanyPackPayload;
   readonly folders: readonly Partial<LocalDocFolder>[];
   readonly docs: readonly PreparedBinaryDoc[];
   readonly tasks: readonly ValidatedTaskInput[];
@@ -89,7 +109,9 @@ async function inspectZipBackupBytes(
   const holder: {
     full: ValidatedFullBackupManifest | null;
     lib: ValidatedLibraryManifest | null;
-  } = { full: null, lib: null };
+    packRaw: Record<string, unknown> | null;
+    packParsed: ValidatedMasterPackManifest | null;
+  } = { full: null, lib: null, packRaw: null, packParsed: null };
 
   const { files } = await extractZipTwoPassAsync({
     archiveBytes,
@@ -122,6 +144,16 @@ async function inspectZipBackupBytes(
           if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
         }
         for (const wp of check.data.walletPhotos) addCheckedPath(wp.zipEntryPath);
+        return Array.from(new Set(paths));
+      }
+
+      if (schemaVal === MASTER_PACK_ZIP_SCHEMA) {
+        const checkedPack = parseMasterPackManifestStrict(parsed);
+        holder.packRaw = parsed;
+        holder.packParsed = checkedPack;
+        for (const d of checkedPack.documents) {
+          if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
+        }
         return Array.from(new Set(paths));
       }
 
@@ -194,6 +226,29 @@ async function inspectZipBackupBytes(
       tasks,
       lotoConfig: ws.lotoConfig ?? null,
       walletPhotos: preparedWallet
+    };
+  }
+
+  if (holder.packRaw && holder.packParsed) {
+    const companyPack = await validateAndBuildMasterPackPayload(holder.packRaw, files);
+    return {
+      kind: "company_pack_zip",
+      isFullZipBackup: false,
+      fileName,
+      includesProfile: false,
+      profileSummary: `COMPANY PACK (${companyPack.manifest.packName})`,
+      docsCount: companyPack.manifest.documents.length,
+      tasksCount: companyPack.manifest.tasks.length,
+      certCardsCount: 0,
+      walletPhotosCount: 0,
+      openAircraftCount: 0,
+      workspace: null,
+      companyPack,
+      folders: [],
+      docs: [],
+      tasks: [],
+      lotoConfig: null,
+      walletPhotos: []
     };
   }
 
@@ -332,42 +387,6 @@ function inspectJsonBackupText(
   }
 
   throw new Error("INVALID DOWNLOCK HUD WORKSPACE .JSON FILE");
-}
-
-export async function readBlobBytesCompat(blob: Blob | File): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === "function") {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (): void => {
-      resolve(
-        reader.result instanceof ArrayBuffer
-          ? new Uint8Array(reader.result)
-          : new Uint8Array(0)
-      );
-    };
-    reader.onerror = (): void => {
-      reject(reader.error ?? new Error("UNABLE TO READ BACKUP FILE BYTES"));
-    };
-    reader.readAsArrayBuffer(blob);
-  });
-}
-
-export async function readBlobTextCompat(blob: Blob | File): Promise<string> {
-  if (typeof blob.text === "function") {
-    return blob.text();
-  }
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (): void => {
-      resolve(typeof reader.result === "string" ? reader.result : "");
-    };
-    reader.onerror = (): void => {
-      reject(reader.error ?? new Error("UNABLE TO READ BACKUP FILE TEXT"));
-    };
-    reader.readAsText(blob);
-  });
 }
 
 export async function inspectBackupFile(file: File): Promise<InspectedBackupPackage> {

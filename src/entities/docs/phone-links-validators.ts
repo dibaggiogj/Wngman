@@ -1,7 +1,16 @@
-import { makeId } from "@shared/lib/format";
+import {
+  makeId,
+  sanitizeOptionalPackId,
+  sanitizeOptionalPackItemId,
+  toIcaoStation
+} from "@shared/lib/format";
+
+export { sanitizeOptionalPackId, sanitizeOptionalPackItemId };
 
 export const PHONE_BOOK_IDB_KEY = "phone_book_v1" as const;
 export const QUICK_LINKS_IDB_KEY = "quick_links_v1" as const;
+export const PHONE_LINKS_PACK_META_IDB_KEY = "phone_links_pack_meta_v1" as const;
+export const PERSONAL_PHONE_LINK_CATEGORY = "PERSONAL" as const;
 
 export const MAX_PHONE_CONTACTS = 500;
 export const MAX_QUICK_LINKS = 500;
@@ -15,6 +24,10 @@ export interface PhoneContactDraft {
   readonly name: string;
   readonly number: string;
   readonly description?: string;
+  readonly category?: string;
+  readonly stations?: readonly string[];
+  readonly packId?: string;
+  readonly packItemId?: string;
 }
 
 export interface PhoneContactRecord {
@@ -22,6 +35,10 @@ export interface PhoneContactRecord {
   readonly name: string;
   readonly number: string;
   readonly description: string;
+  readonly category?: string;
+  readonly stations?: readonly string[];
+  readonly packId?: string;
+  readonly packItemId?: string;
   readonly createdAt: number;
   readonly updatedAt: number;
 }
@@ -30,6 +47,10 @@ export interface QuickLinkDraft {
   readonly title: string;
   readonly url: string;
   readonly description?: string;
+  readonly category?: string;
+  readonly stations?: readonly string[];
+  readonly packId?: string;
+  readonly packItemId?: string;
 }
 
 export interface QuickLinkRecord {
@@ -37,7 +58,24 @@ export interface QuickLinkRecord {
   readonly title: string;
   readonly url: string;
   readonly description: string;
+  readonly category?: string;
+  readonly stations?: readonly string[];
+  readonly packId?: string;
+  readonly packItemId?: string;
   readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+export interface PhoneLinksPackCategoryMeta {
+  readonly packId: string;
+  readonly packName: string;
+  readonly categories: readonly string[];
+  readonly updatedAt: number;
+}
+
+export interface StoredPhoneLinksPackMetaRecord {
+  readonly key: typeof PHONE_LINKS_PACK_META_IDB_KEY;
+  readonly packs: readonly PhoneLinksPackCategoryMeta[];
   readonly updatedAt: number;
 }
 
@@ -311,18 +349,66 @@ function cleanRecordId(rawId: unknown, prefix: string, seen: Set<string>): strin
   return id;
 }
 
-export function sanitizePhoneBookForRestore(raw: unknown): PhoneContactRecord[] {
+export function sanitizeOptionalEntryCategory(raw: unknown): string | undefined {
+  const clean = sanitizeUpperTitleField(raw, 32);
+  if (!clean || clean === "ALL") return undefined;
+  return clean;
+}
+
+export function sanitizeOptionalEntryStations(
+  raw: unknown
+): readonly string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim().toUpperCase();
+    if (!trimmed) continue;
+    if (trimmed === "ALL") return ["ALL"];
+    const icao = toIcaoStation(trimmed);
+    if (icao.length === 4 && !seen.has(icao)) {
+      seen.add(icao);
+      out.push(icao);
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function pickOptionalPackEntryMeta(obj: Record<string, unknown>): {
+  readonly category?: string;
+  readonly stations?: readonly string[];
+  readonly packId?: string;
+  readonly packItemId?: string;
+} {
+  const packId = sanitizeOptionalPackId(obj.packId);
+  const packItemId = sanitizeOptionalPackItemId(obj.packItemId);
+  const category = sanitizeOptionalEntryCategory(obj.category);
+  const stations = sanitizeOptionalEntryStations(obj.stations);
+  return {
+    ...(category !== undefined ? { category } : {}),
+    ...(stations !== undefined ? { stations } : {}),
+    ...(packId !== undefined ? { packId } : {}),
+    ...(packItemId !== undefined ? { packItemId } : {})
+  };
+}
+
+function sanitizeDirectoryRecords<T>(
+  raw: unknown,
+  maxCap: number,
+  idPrefix: string,
+  extractCore: (obj: Record<string, unknown>) => Record<string, string> | null
+): T[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
-  const out: PhoneContactRecord[] = [];
+  const out: T[] = [];
   const now = Date.now();
   for (const item of raw) {
-    if (out.length >= MAX_PHONE_CONTACTS) break;
+    if (out.length >= maxCap) break;
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const obj = item as Record<string, unknown>;
-    const name = sanitizeUpperTitleField(obj.name, MAX_PHONE_NAME_LEN);
-    const number = typeof obj.number === "string" ? formatPhoneDisplay(obj.number) : "";
-    if (!name || !number || !buildSafeTelHref(number)) continue;
+    const core = extractCore(obj);
+    if (!core) continue;
     const createdAt =
       typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt) && obj.createdAt > 0
         ? Math.floor(obj.createdAt)
@@ -332,45 +418,101 @@ export function sanitizePhoneBookForRestore(raw: unknown): PhoneContactRecord[] 
         ? Math.floor(obj.updatedAt)
         : createdAt;
     out.push({
-      id: cleanRecordId(obj.id, "phn", seen),
-      name,
-      number,
+      id: cleanRecordId(obj.id, idPrefix, seen),
+      ...core,
       description: sanitizeProseDescription(obj.description),
+      ...pickOptionalPackEntryMeta(obj),
       createdAt,
       updatedAt
-    });
+    } as unknown as T);
   }
-  return sortPhoneContactsAz(out);
+  return out;
+}
+
+export function sanitizePhoneBookForRestore(raw: unknown): PhoneContactRecord[] {
+  return sortPhoneContactsAz(
+    sanitizeDirectoryRecords<PhoneContactRecord>(raw, MAX_PHONE_CONTACTS, "phn", (obj) => {
+      const name = sanitizeUpperTitleField(obj.name, MAX_PHONE_NAME_LEN);
+      const number = typeof obj.number === "string" ? formatPhoneDisplay(obj.number) : "";
+      return name && number && buildSafeTelHref(number) ? { name, number } : null;
+    })
+  );
 }
 
 export function sanitizeQuickLinksForRestore(raw: unknown): QuickLinkRecord[] {
+  return sortQuickLinksAz(
+    sanitizeDirectoryRecords<QuickLinkRecord>(raw, MAX_QUICK_LINKS, "lnk", (obj) => {
+      const title = sanitizeUpperTitleField(obj.title, MAX_LINK_TITLE_LEN);
+      const checkedUrl = normalizeAndValidateQuickLinkUrl(obj.url);
+      return title && checkedUrl.ok ? { title, url: checkedUrl.url } : null;
+    })
+  );
+}
+
+export function sanitizePhoneLinksPackMetaForRestore(
+  raw: unknown
+): PhoneLinksPackCategoryMeta[] {
   if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  const out: QuickLinkRecord[] = [];
+  const byPackId = new Map<string, PhoneLinksPackCategoryMeta>();
   const now = Date.now();
   for (const item of raw) {
-    if (out.length >= MAX_QUICK_LINKS) break;
+    if (byPackId.size >= 32) break;
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const obj = item as Record<string, unknown>;
-    const title = sanitizeUpperTitleField(obj.title, MAX_LINK_TITLE_LEN);
-    const checkedUrl = normalizeAndValidateQuickLinkUrl(obj.url);
-    if (!title || !checkedUrl.ok) continue;
-    const createdAt =
-      typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt) && obj.createdAt > 0
-        ? Math.floor(obj.createdAt)
-        : now;
+    const packId = sanitizeOptionalPackId(obj.packId);
+    if (!packId) continue;
+    const packName = sanitizeUpperTitleField(obj.packName, 80) || packId.toUpperCase();
+    const cats: string[] = [];
+    const seenCats = new Set<string>();
+    if (Array.isArray(obj.categories)) {
+      for (const rawCat of obj.categories) {
+        const cat = sanitizeOptionalEntryCategory(rawCat);
+        if (!cat || cat === PERSONAL_PHONE_LINK_CATEGORY || seenCats.has(cat)) continue;
+        seenCats.add(cat);
+        cats.push(cat);
+        if (cats.length >= 24) break;
+      }
+    }
     const updatedAt =
       typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
         ? Math.floor(obj.updatedAt)
-        : createdAt;
-    out.push({
-      id: cleanRecordId(obj.id, "lnk", seen),
-      title,
-      url: checkedUrl.url,
-      description: sanitizeProseDescription(obj.description),
-      createdAt,
-      updatedAt
-    });
+        : now;
+    byPackId.set(packId, { packId, packName, categories: cats, updatedAt });
   }
-  return sortQuickLinksAz(out);
+  return Array.from(byPackId.values());
+}
+
+export function isPersonalPhoneOrLinkEntry(entry: {
+  readonly category?: string;
+  readonly packId?: string;
+}): boolean {
+  const cat = sanitizeOptionalEntryCategory(entry.category);
+  return !entry.packId && (!cat || cat === PERSONAL_PHONE_LINK_CATEGORY);
+}
+
+export function resolvePhoneOrLinkEntryCategory(entry: {
+  readonly category?: string;
+  readonly packId?: string;
+}): string {
+  if (isPersonalPhoneOrLinkEntry(entry)) return PERSONAL_PHONE_LINK_CATEGORY;
+  const cat = sanitizeOptionalEntryCategory(entry.category);
+  return cat && cat !== PERSONAL_PHONE_LINK_CATEGORY ? cat : "COMPANY";
+}
+
+export function matchesMechanicProfileStation(
+  entry: {
+    readonly category?: string;
+    readonly stations?: readonly string[];
+    readonly packId?: string;
+  },
+  profileStationRaw: string
+): boolean {
+  if (isPersonalPhoneOrLinkEntry(entry)) return true;
+  const stations = sanitizeOptionalEntryStations(entry.stations);
+  if (!stations || stations.length === 0 || stations.includes("ALL")) {
+    return true;
+  }
+  const currentIcao = toIcaoStation(profileStationRaw);
+  if (currentIcao.length !== 4) return false;
+  return stations.some((s) => toIcaoStation(s) === currentIcao);
 }
