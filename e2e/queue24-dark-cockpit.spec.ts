@@ -655,7 +655,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     await page.evaluate(() => {
       const scroller = document.getElementById("main-scroll")!;
-      scroller.scrollTop = 420;
+      scroller.scrollTop = 460;
+      scroller.dispatchEvent(new Event("scroll"));
+      scroller.scrollTop = 360;
       scroller.dispatchEvent(new Event("scroll"));
     });
     await expectTouch44(rttBtn, "Return-to-Top ↑ button");

@@ -405,6 +405,7 @@ html[data-theme="red"] .ac-plane-divider-img { filter: sepia(1) hue-rotate(-40de
     padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(72px + env(safe-area-inset-bottom, 0px)) 10px;
     scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   }
+  .page { width: 100%; max-width: none; }
   body:has(#page-home:not(.hidden)) .app-brand-bar,
   body:has(#page-profile:not(.hidden)) .app-brand-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .app-brand-spacer { display: none; }

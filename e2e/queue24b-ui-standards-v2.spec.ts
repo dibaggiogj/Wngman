@@ -346,11 +346,13 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     await expect(page.locator("#chk-feedback-attach-diagnostics")).toBeVisible();
     await page.click("#btn-feedback-back-profile");
 
-    // G-11: Bottom-right Return-to-Top (↑)
+    // G-11: Smart Compact Bottom-right Return-to-Top (↑) on upward scroll
     await page.setViewportSize({ width: 360, height: 800 });
     await page.evaluate(() => {
       const scroller = document.getElementById("main-scroll")!;
-      scroller.scrollTop = 420;
+      scroller.scrollTop = 460;
+      scroller.dispatchEvent(new Event("scroll"));
+      scroller.scrollTop = 360;
       scroller.dispatchEvent(new Event("scroll"));
     });
     const rttBox = (await page.locator("#btn-return-to-top").boundingBox())!;

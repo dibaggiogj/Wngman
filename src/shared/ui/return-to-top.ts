@@ -1,7 +1,9 @@
 import type { PageId } from "@shared/lib/events";
 import { createUiIcon } from "@shared/ui/icons";
+import { isCompactDisplayViewport } from "@shared/ui/two-display-text";
 
 export const RETURN_TO_TOP_SCROLL_THRESHOLD_PX = 320;
+export const RETURN_TO_TOP_COMPACT_IDLE_MS = 2500;
 
 const RESTORABLE_SCROLL_PAGES = new Set<PageId>([
   "library",
@@ -14,6 +16,25 @@ const savedScrollByPage = new Map<PageId, number>();
 let btnEl: HTMLButtonElement | null = null;
 let currentPage: PageId = "home";
 let boundOnce = false;
+let lastObservedScrollTop = 0;
+let compactUpwardActive = false;
+let compactIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearCompactIdleTimer(): void {
+  if (compactIdleTimer !== null) {
+    clearTimeout(compactIdleTimer);
+    compactIdleTimer = null;
+  }
+}
+
+function armCompactIdleFade(): void {
+  clearCompactIdleTimer();
+  compactIdleTimer = setTimeout(() => {
+    compactIdleTimer = null;
+    compactUpwardActive = false;
+    syncReturnToTopVisibility();
+  }, RETURN_TO_TOP_COMPACT_IDLE_MS);
+}
 
 export function savePageScrollPosition(page: PageId, scrollTop: number): void {
   if (RESTORABLE_SCROLL_PAGES.has(page)) {
@@ -41,17 +62,34 @@ export function resolveInitialScrollForNavigation(
 
 export function resetSavedScrollPositions(): void {
   savedScrollByPage.clear();
+  compactUpwardActive = false;
+  clearCompactIdleTimer();
 }
 
 function shouldShowReturnToTopButton(mainScroll: HTMLElement): boolean {
-  return (
-    currentPage !== "comms" &&
-    mainScroll.scrollTop >= RETURN_TO_TOP_SCROLL_THRESHOLD_PX
-  );
+  if (
+    currentPage === "comms" ||
+    mainScroll.scrollTop < RETURN_TO_TOP_SCROLL_THRESHOLD_PX
+  ) {
+    return false;
+  }
+  if (isCompactDisplayViewport()) {
+    return compactUpwardActive;
+  }
+  return true;
 }
 
 export function syncReturnToTopVisibility(activePage?: PageId): void {
-  if (activePage) {
+  if (activePage && activePage !== currentPage) {
+    currentPage = activePage;
+    compactUpwardActive = false;
+    clearCompactIdleTimer();
+    const scroller =
+      typeof document !== "undefined"
+        ? document.getElementById("main-scroll")
+        : null;
+    lastObservedScrollTop = Math.max(0, scroller?.scrollTop ?? 0);
+  } else if (activePage) {
     currentPage = activePage;
   }
   if (typeof document === "undefined" || !btnEl) return;
@@ -69,6 +107,7 @@ export function initReturnToTopControl(): void {
   const mainScroll = document.getElementById("main-scroll");
   if (!mainScroll) return;
   boundOnce = true;
+  lastObservedScrollTop = Math.max(0, mainScroll.scrollTop);
 
   const existing = document.getElementById("btn-return-to-top");
   if (existing) existing.remove();
@@ -82,6 +121,8 @@ export function initReturnToTopControl(): void {
   btn.appendChild(createUiIcon("arrowToTop"));
 
   btn.addEventListener("click", () => {
+    compactUpwardActive = false;
+    clearCompactIdleTimer();
     const prefersReduced =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -97,6 +138,7 @@ export function initReturnToTopControl(): void {
     if (prefersReduced) {
       mainScroll.scrollTop = 0;
     }
+    lastObservedScrollTop = 0;
     savePageScrollPosition(currentPage, 0);
     syncReturnToTopVisibility();
   });
@@ -107,11 +149,37 @@ export function initReturnToTopControl(): void {
   mainScroll.addEventListener(
     "scroll",
     () => {
-      savePageScrollPosition(currentPage, mainScroll.scrollTop);
+      const nextTop = Math.max(0, mainScroll.scrollTop);
+      const delta = nextTop - lastObservedScrollTop;
+      lastObservedScrollTop = nextTop;
+      savePageScrollPosition(currentPage, nextTop);
+
+      if (isCompactDisplayViewport()) {
+        if (nextTop < RETURN_TO_TOP_SCROLL_THRESHOLD_PX || delta > 0) {
+          compactUpwardActive = false;
+          clearCompactIdleTimer();
+        } else if (delta < -2) {
+          compactUpwardActive = true;
+          armCompactIdleFade();
+        }
+      } else {
+        compactUpwardActive = false;
+        clearCompactIdleTimer();
+      }
       syncReturnToTopVisibility();
     },
     { passive: true }
   );
+
+  if (typeof window !== "undefined") {
+    window.addEventListener(
+      "resize",
+      () => {
+        syncReturnToTopVisibility();
+      },
+      { passive: true }
+    );
+  }
 
   syncReturnToTopVisibility();
 }
