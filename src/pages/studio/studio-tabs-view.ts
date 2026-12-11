@@ -1,9 +1,7 @@
+import { renderStudioDirectoryTab } from "@pages/studio/studio-directory-tab";
 import { renderStudioDocumentsTab } from "@pages/studio/studio-docs-tab";
-import {
-  compileMasterPackZipBytes,
-  formatMasterPackReleaseFilename
-} from "@pages/studio/studio-fs";
 import { renderStudioLotoConfigTab } from "@pages/studio/studio-loto-tab";
+import { renderStudioPublishTab } from "@pages/studio/studio-publish-tab";
 import {
   setStudioVolatileTheme,
   type StudioTabId,
@@ -19,13 +17,10 @@ import {
   sortFleetCodes,
   type FleetCategory
 } from "@shared/config/fleets";
-import { downloadBlobWithTtl } from "@shared/ui/file-share";
 import {
-  createUiIcon,
   setButtonIcon,
   setDisclosureChevron
 } from "@shared/ui/icons";
-import { showToast } from "@shared/ui/toast-modal";
 
 export const STUDIO_TABS: readonly {
   readonly id: StudioTabId;
@@ -358,29 +353,8 @@ export function renderActiveStudioTabPane(
     return;
   }
   if (activeTab === "phone_links") {
-    const stationsSummary =
-      pack.stations.length > 0 ? pack.stations.join(", ") : "ALL STATIONS";
-    statReadout.textContent = `CATEGORIES: ${pack.categories.join(" • ")} | STATIONS: ${stationsSummary} | ${pack.phoneBook.length} CONTACTS • ${pack.links.length} HTTPS LINKS`;
+    renderStudioDirectoryTab(paneHost, pack, statReadout);
     return;
   }
-  const releaseFile = formatMasterPackReleaseFilename(pack);
-  statReadout.textContent = `PACK ID: ${pack.packId.toUpperCase()} • VERSION: ${pack.version} • OUTPUT: ${releaseFile.toUpperCase()}`;
-  const exportBtn = document.createElement("button");
-  exportBtn.type = "button";
-  exportBtn.id = "btn-studio-download-zip";
-  exportBtn.className = "btn-primary btn-with-icon";
-  exportBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("COMPILE MASTER PACK (.ZIP)")
-  );
-  exportBtn.addEventListener("click", () => {
-    void compileMasterPackZipBytes(pack).then((zipped) => {
-      downloadBlobWithTtl(
-        new Blob([zipped as BlobPart], { type: "application/zip" }),
-        releaseFile
-      );
-      showToast(`COMPILED ${releaseFile.toUpperCase()}`, "success");
-    });
-  });
-  statStrip.appendChild(exportBtn);
+  renderStudioPublishTab(paneHost, pack, statReadout);
 }
