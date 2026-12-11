@@ -127,7 +127,7 @@ export function openLibraryGuideModal(
       actions.className = "modal-actions";
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
-      doneBtn.className = "btn-primary";
+      doneBtn.className = "btn-secondary";
       doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);

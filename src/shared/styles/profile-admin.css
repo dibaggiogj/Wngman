@@ -42,9 +42,11 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .ui-scale-meta { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: slashed-zero tabular-nums; }
 .work-tips-pill-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 
-.fleet-cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.fleet-cat-btn { min-height: 46px; border-radius: var(--radius-ctrl); font-size: 0.8rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); }
-.fleet-cat-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* G-1 Flat Vertical-Divider Tabs: COMMERCIAL | GENERAL AVIATION */
+.fleet-cat-grid { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
+.fleet-cat-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 8px 8px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.8rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.fleet-cat-btn + .fleet-cat-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
+.fleet-cat-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
 
 .oem-accordion-list { display: flex; flex-direction: column; gap: 8px; }
 .oem-accordion { border: 1px solid var(--border); border-radius: var(--radius-ctrl); overflow: hidden; background-color: var(--surface-2); }
@@ -53,12 +55,12 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 
 .oem-direct-toggle-btn { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-ctrl); border: 1px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); display: flex; align-items: center; justify-content: flex-start; font-size: 0.82rem; font-weight: 900; text-align: left; }
 .oem-direct-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
-.oem-direct-toggle-btn.active { border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent-ink); }
+.oem-direct-toggle-btn.active { border-color: var(--accent); background-color: var(--accent-tint); color: var(--accent-ink); }
 
 .oem-acc-body { padding: 10px; border-top: 1px solid var(--border); background-color: var(--surface); display: flex; flex-wrap: wrap; gap: 8px; }
 .carrier-filter-body .carrier-all-row-chip { flex: 1 1 100%; width: 100%; justify-content: center; }
 .fleet-toggle-chip { min-height: 44px; padding: 8px 12px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); display: inline-flex; align-items: center; }
-.fleet-toggle-chip.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.fleet-toggle-chip.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
 /* CERTIFICATIONS Wallet (Default RUN / TAXI + Additional Cards) & Set #1 Silhouettes */
 .cert-wallet-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
@@ -182,10 +184,15 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .history-recap-copy-btn { min-height: 44px; min-width: 84px; padding: 8px 14px; font-size: 0.75rem; font-weight: 900; }
 .profile-version-footer { align-self: center; min-height: 44px; padding: 8px 16px; background: transparent; border: 1px solid transparent; color: var(--text-dim); font-size: 0.72rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 
-/* FEEDBACK & SUPPORT */
-.fb-tabs-bar, .severity-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.fb-tab-btn, .sev-pill { min-height: 46px; padding: 10px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border-strong); font-size: 0.8rem; font-weight: 900; }
-.fb-tab-btn.active, .sev-pill.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* FEEDBACK & SUPPORT: G-1 Flat Tabs + Amber-Bordered Severity */
+.fb-tabs-bar { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
+.fb-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.fb-tab-btn + .fb-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
+.fb-tab-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
+
+.severity-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sev-pill { min-height: 44px; padding: 10px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); font-size: 0.8rem; font-weight: 900; color: var(--text); }
+.sev-pill.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 .star-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); flex-wrap: wrap; }
 .star-row-label { font-size: 0.8rem; font-weight: 800; }
 .star-buttons { display: flex; gap: 4px; }
@@ -237,22 +244,15 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .admin-contact-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); font-size: 0.78rem; font-weight: 800; text-transform: none; word-break: break-all; }
 .admin-send-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 
-@media (max-width: 720px) {
-  .profile-name-row { grid-template-columns: 1fr 92px; }
-  .profile-action-pair, .fleet-cat-grid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 600px) {
+@media (max-width: 700px) {
+  .ui-scale-box,
+  #btn-profile-split-guide { display: none !important; }
+  .profile-name-row { grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; }
+  .profile-action-pair { grid-template-columns: 1fr; }
   .admin-tab-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-tab-btn { font-size: 0.72rem; padding: 8px 5px; }
-  .profile-name-row { grid-template-columns: minmax(0, 1fr) 74px; gap: 8px; }
-}
-
-@media (max-width: 480px) {
-  .ui-scale-box { display: none !important; }
+  .admin-tab-btn:has(> .td-head-s) { flex-direction: column; gap: 2px; }
   .profile-card-head h2 { font-size: 0.86rem; line-height: 1.25; }
-  .profile-gate-banner.is-complete { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .profile-gate-banner.is-complete .profile-gate-sep { display: none; }
   .run-taxi-input-row { gap: 6px; }
   .cert-wallet-subcard { padding: 9px 10px; gap: 6px; }
   .cert-subcard-head { gap: 5px; }
@@ -263,9 +263,7 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
   .wallet-thumbs-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .wallet-thumb-card { width: 100%; min-width: 0; }
   .wallet-thumb-btn { width: 100%; min-width: 44px; height: auto; min-height: 44px; aspect-ratio: 1.586 / 1; }
-  .fb-tabs-bar { gap: 5px; }
   .fb-tab-btn { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.02em; }
   .star-row { padding: 8px 4px; gap: 6px; }
   .star-buttons { gap: 1px; flex-wrap: nowrap; }
-  .admin-tab-btn:has(> .td-head-s) { flex-direction: column; gap: 2px; }
 }

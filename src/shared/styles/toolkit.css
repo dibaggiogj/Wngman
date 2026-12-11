@@ -3,8 +3,8 @@
    ========================================================================== */
 
 /* LIBRARY 3-Tab Single-Row Bar (DOCUMENTS | TASKS | TOOL BOX) */
-.mode-tabs.mode-tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.mode-tabs.mode-tabs-3 .mode-tab-btn { min-width: 44px; min-height: 46px; padding: 10px 8px; white-space: nowrap; }
+.mode-tabs.mode-tabs-3 { display: flex; gap: 0; }
+.mode-tabs.mode-tabs-3 .mode-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; white-space: nowrap; }
 
 /* LIBRARY -> TOOL BOX Browse & Config Mode */
 .toolbox-header-card { padding: 10px 12px; gap: 8px; }
@@ -13,7 +13,7 @@
 .toolbox-header-title { font-size: 0.86rem; font-weight: 900; letter-spacing: 0.05em; color: var(--accent-ink); }
 .toolbox-header-sub { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
 
-.toolbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.toolbox-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .toolbox-tool-card { width: 100%; min-height: 62px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border-strong); display: flex; align-items: flex-start; gap: 10px; text-align: left; }
 .toolbox-tool-card:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 .toolbox-tool-icon { width: 38px; min-width: 38px; height: 38px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -50,7 +50,7 @@
 .toolbox-cfg-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .toolbox-seg-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .toolbox-seg-btn { min-width: 44px; min-height: 44px; padding: 8px 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
-.toolbox-seg-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.toolbox-seg-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
 /* AIRCRAFT OVERVIEW Unlabeled Fixed (Non-Scrolling) TOOL BAR Card */
 .ac-toolbar-card { padding: 8px 10px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
@@ -147,7 +147,7 @@
 .tool-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .tool-chip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tool-chip-btn { min-height: 44px; min-width: 44px; padding: 8px 11px; border-radius: var(--radius-ctrl); font-size: 0.74rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); font-variant-numeric: slashed-zero tabular-nums; }
-.tool-chip-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.tool-chip-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 .tool-svg-diagram { padding: 8px 10px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1px solid var(--border); display: flex; justify-content: center; }
 .tool-svg-diagram svg { display: block; width: 100%; max-width: 420px; height: auto; }
 .tool-output-card { padding: 12px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1.5px solid var(--accent); display: flex; flex-direction: column; gap: 6px; font-variant-numeric: slashed-zero tabular-nums; }
@@ -168,23 +168,22 @@
 .tool-ref-row:last-child { border-bottom: none; }
 .tool-ref-row.is-match { background-color: var(--accent-soft); color: var(--accent-ink); }
 
-@media (max-width: 480px) {
-  .mode-tabs.mode-tabs-3 { gap: 5px; }
-  .mode-tabs.mode-tabs-3 .mode-tab-btn { padding: 8px 4px; font-size: 0.71rem; letter-spacing: 0.01em; }
+@media (max-width: 700px) {
+  .mode-tabs.mode-tabs-3 .mode-tab-btn { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.01em; }
   .toolbox-grid { grid-template-columns: 1fr; }
   .toolbox-seg-4 { gap: 5px; }
   .toolbox-seg-btn { padding: 8px 2px; font-size: 0.71rem; letter-spacing: 0.01em; }
   /* 360x800 Zero-Clip Fit: Active Timer + 3x44px BAR Tools + Bag Count Badge */
-  .ac-toolbar-card { padding: 5px 3px; gap: 2px; }
-  .ac-toolbar-bar-slots { gap: 2px; }
+  .ac-toolbar-card { padding: 5px 0; gap: 4px; }
+  .ac-toolbar-bar-slots { gap: 4px; }
   .ac-toolbar-tool-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
-  .ac-toolbar-bag-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 4px; gap: 2px; }
+  .ac-toolbar-bag-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 6px; gap: 3px; }
   .ac-toolbar-bag-btn .ui-svg-icon { width: 1rem; height: 1rem; }
   .ac-toolbar-bag-count { font-size: 0.66rem; }
 
-  .ac-toolbar-timers-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 2px 2px; }
+  .ac-toolbar-timers-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 2px 3px; }
   .ac-toolbar-timers-btn.is-idle { width: 44px; padding: 0; }
-  .ac-toolbar-timers-btn.is-active { max-width: 54px; flex-direction: column; gap: 1px; }
+  .ac-toolbar-timers-btn.is-active { max-width: 56px; flex-direction: column; gap: 1px; }
   .ac-toolbar-timers-btn.is-active .ac-timers-top-icon { width: 12px; height: 12px; }
   .ac-timers-chip-top { display: inline-flex; align-items: center; justify-content: center; gap: 2px; line-height: 1; }
   .ac-timers-extra-pill { padding: 0 2px; font-size: 0.54rem; line-height: 1.05; }
@@ -226,7 +225,7 @@
 .cc-vr { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .cc-vi { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: max(1rem, 16px) !important; }
 .cc-st { min-width: 66px; min-height: 44px; height: 44px; padding: 0 10px; font-size: 0.73rem; font-weight: 900; flex-shrink: 0; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text-muted); }
-.cc-st.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.cc-st.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 .cc-so { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
 .cc-gi { flex: 1 1 150px; min-width: 120px; min-height: 44px; font-size: max(1rem, 16px) !important; }
 .cc-bc { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--border); font-size: 0.74rem; font-weight: 900; color: var(--green-ink); letter-spacing: 0.03em; }
@@ -252,7 +251,7 @@
 .cc-ie { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--bg-elev); border: 1px solid var(--border); font-size: 0.82rem; font-weight: 900; color: var(--accent-ink); word-break: break-word; }
 .cc-iv { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); line-height: 1.35; }
 
-@media (max-width: 480px) {
+@media (max-width: 700px) {
   .cc-gh, .cc-ga, .cc-wb, .cc-wa { gap: 4px; }
   .cc-gt { font-size: 0.84rem; letter-spacing: 0.02em; }
   .cc-hb { padding: 0 7px; font-size: 0.69rem; letter-spacing: 0.01em; }

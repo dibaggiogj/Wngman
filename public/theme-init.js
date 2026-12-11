@@ -13,8 +13,15 @@
   }
 
   var root = document.documentElement;
+  var scheme = theme === "light" ? "only light" : "only dark";
   if (root) {
     root.setAttribute("data-theme", theme);
+    root.style.colorScheme = scheme;
+  }
+
+  var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (schemeMeta) {
+    schemeMeta.setAttribute("content", scheme);
   }
 
   var metaColor =

@@ -94,7 +94,7 @@ export function openInstallAppModalBody(options: {
       } else {
         const doneBtn = document.createElement("button");
         doneBtn.type = "button";
-        doneBtn.className = "btn-primary";
+        doneBtn.className = "btn-secondary";
         doneBtn.textContent = "CLOSE";
         doneBtn.addEventListener("click", handle.close);
         actions.appendChild(doneBtn);
@@ -303,7 +303,7 @@ export function openWhatsNewModalBody(): void {
       actions.className = "modal-actions";
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.className = "btn-primary";
+      closeBtn.className = "btn-secondary";
       closeBtn.textContent = "CLOSE";
       closeBtn.addEventListener("click", handle.close);
       actions.appendChild(closeBtn);

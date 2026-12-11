@@ -1,3 +1,13 @@
+export const COMPACT_DISPLAY_MAX_PX = 700;
+
+export function isCompactDisplayViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") {
+    return window.matchMedia(`(max-width: ${COMPACT_DISPLAY_MAX_PX}px)`).matches;
+  }
+  return window.innerWidth <= COMPACT_DISPLAY_MAX_PX;
+}
+
 const CONNECTOR_TOKENS = new Set(["/", "&", "•", "-", "—"]);
 const PREFIX_SYMBOLS = new Set(["+", "↩", "←"]);
 const SUFFIX_SYMBOLS = new Set(["✓"]);
@@ -86,20 +96,39 @@ export function appendNonDanglingText(container: HTMLElement, text: string): voi
       return;
     }
 
+    if (lineIdx === 0 && container.childNodes.length > 0 && /^\s/.test(line)) {
+      container.appendChild(document.createTextNode(" "));
+    }
+
     const tokens = groupInlineNonDanglingTokens(trimmed);
+    const needsInlineWrap =
+      tokens.length > 1 && tokens.some((tok) => tok.includes(" "));
+    const host: HTMLElement = needsInlineWrap
+      ? (() => {
+          const wrap = document.createElement("span");
+          wrap.className = "nd-inline";
+          container.appendChild(wrap);
+          return wrap;
+        })()
+      : container;
+
     tokens.forEach((tok, tokIdx) => {
       if (tokIdx > 0) {
-        container.appendChild(document.createTextNode(" "));
+        host.appendChild(document.createTextNode(" "));
       }
       if (tok.includes(" ")) {
         const span = document.createElement("span");
         span.className = "u-nowrap";
         span.textContent = tok;
-        container.appendChild(span);
+        host.appendChild(span);
       } else {
-        container.appendChild(document.createTextNode(tok));
+        host.appendChild(document.createTextNode(tok));
       }
     });
+
+    if (lineIdx === lines.length - 1 && /\s$/.test(line)) {
+      container.appendChild(document.createTextNode(" "));
+    }
   });
 }
 
@@ -110,8 +139,8 @@ export function setNonDanglingText(el: HTMLElement, text: string): void {
 
 /**
  * Renders a semantic Two-Display heading:
- * - Wide Display (> 480px): `[primary][connector][secondary]` inline.
- * - Mobile Portrait (<= 480px): `[connector]` hidden (`.td-head-sep`) and
+ * - Wide (`> 700px`): `[primary][connector][secondary]` inline.
+ * - Compact (`<= 700px`): `[connector]` hidden (`.td-head-sep`) and
  *   `[secondary]` stacked cleanly on line 2 (`.td-head-s`).
  * Preserves exact ASCII `el.textContent === primary + connector + secondary`.
  */

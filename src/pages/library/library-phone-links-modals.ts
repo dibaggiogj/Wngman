@@ -94,7 +94,7 @@ export async function copyTextWithFallbackModal(options: {
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       actions.appendChild(
-        makeBtn("btn-lib-copy-fallback-close", "btn-primary btn-full", "CLOSE", handle.close)
+        makeBtn("btn-lib-copy-fallback-close", "btn-secondary btn-full", "CLOSE", handle.close)
       );
 
       bodyEl.append(inp, hint, actions);

@@ -1,4 +1,4 @@
-const MOBILE_MEDIA_QUERY = "(max-width: 640px)";
+const MOBILE_MEDIA_QUERY = "(max-width: 700px)";
 
 const EXACT_COMPACT_MAP: Readonly<Record<string, string>> = {
   "ENTER TAIL (N8712L) OR 3–4 DIGIT NOSE...": "TAIL (N8712L) OR NOSE #",

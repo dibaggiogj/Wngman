@@ -233,7 +233,7 @@ export function openQrShareCodeModal(options: {
 
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.className = "btn-primary";
+      closeBtn.className = "btn-secondary";
       closeBtn.textContent = "DONE";
       closeBtn.addEventListener("click", handle.close);
       actions.appendChild(closeBtn);

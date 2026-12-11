@@ -2,14 +2,15 @@
    DownLock HUD — Library, Tasks, Quick Ref, PDF/Image/QR Viewers & Weather
    ========================================================================== */
 
-/* Shared 2-Tab & 3-Step Pill Bars */
-.mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.mode-tab-btn { min-height: 46px; font-size: 0.84rem; font-weight: 900; background-color: var(--surface); border: 1px solid var(--border-strong); }
-.mode-tab-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* G-1 Flat Vertical-Divider Tabs & Amber-Bordered Segmented Choices */
+.mode-tabs { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
+.mode-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 8px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.82rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.mode-tab-btn + .mode-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
+.mode-tab-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
 
 .step-pill-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .step-pill-btn { min-height: 44px; padding: 8px 6px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); }
-.step-pill-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.step-pill-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
 /* LIBRARY Documents, PHONE & LINKS Quick-Access Views, Collapsible .ZIP Backup, Sticky Search/Folders & Task Cards */
 .lib-top-header { flex-wrap: nowrap; }
@@ -108,11 +109,11 @@
 .btn-unit-amber { min-height: 44px; min-width: 44px; padding: 8px 11px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; letter-spacing: 0.04em; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
 .btn-sort-amber:hover:not(:disabled),
 .btn-unit-amber:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
-.active-chip { background-color: var(--accent) !important; border-color: var(--accent) !important; color: var(--accent-text) !important; }
+.active-chip { background-color: var(--accent-tint) !important; border-color: var(--accent) !important; color: var(--accent-ink) !important; }
 
 .docs-filter-row, .fleet-pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.doc-filter-pill, .fleet-pill-btn { min-height: 44px; padding: 8px 12px; border-radius: 999px; font-size: 0.74rem; font-weight: 900; letter-spacing: 0.04em; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
-.doc-filter-pill.active, .fleet-pill-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.doc-filter-pill, .fleet-pill-btn { min-height: 44px; padding: 8px 12px; border-radius: var(--radius-ctrl); font-size: 0.74rem; font-weight: 900; letter-spacing: 0.04em; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
+.doc-filter-pill.active, .fleet-pill-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
 .doc-bucket-section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .doc-bucket-section:last-child { margin-bottom: 0; }
@@ -158,8 +159,8 @@
 .lib-delete-folder-actions-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .lib-delete-folder-actions-row > button { flex: 1 1 120px; min-height: 44px; }
 
-.wn-tabs-bar.wn-tabs-bar-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.wn-tabs-bar.wn-tabs-bar-4 .wn-tab-btn { min-width: 44px; min-height: 44px; padding: 10px 6px; font-size: 0.76rem; white-space: nowrap; }
+.wn-tabs-bar.wn-tabs-bar-4 { display: flex; gap: 0; }
+.wn-tabs-bar.wn-tabs-bar-4 .wn-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; font-size: 0.76rem; white-space: nowrap; }
 
 /* TASKS Loader & Action Rows */
 .tb-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -281,22 +282,16 @@ html[data-theme="light"] .base-map-tiles { filter: none; }
 html[data-theme="red"] .base-map-tiles { filter: invert(100%) sepia(100%) saturate(380%) hue-rotate(312deg) brightness(56%) contrast(108%); }
 html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hue-rotate(312deg) brightness(86%) contrast(116%); }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .wx-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wx-metric-card.wx-metric-altim { grid-column: 1 / -1; }
   .tb-action-top { grid-template-columns: 1fr; }
   #radar-map { height: 285px; }
-}
-
-@media (max-width: 600px) {
   .docs-search-row > input,
   .docs-search-row > .input-clear-wrap { flex: 1 1 100%; order: -1; }
   .wx-header-left h1 { font-size: 0.96rem; letter-spacing: 0.02em; }
   .wx-controls-row { gap: 5px; }
   .btn-unit-amber { padding: 8px 8px; font-size: 0.74rem; }
-}
-
-@media (max-width: 480px) {
   .lib-quick-launchers { gap: 6px; }
   .lib-quick-launcher-btn { min-height: 44px; padding: 8px 8px; font-size: 0.78rem; gap: 6px; }
   .lib-subview-bar { gap: 6px; }
@@ -306,14 +301,11 @@ html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hu
   .lib-quick-row { padding: 6px 6px 6px 10px; gap: 6px; }
   .lib-phone-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
   .lib-phone-num-btn { justify-content: flex-start; text-align: left; padding: 2px 0; min-height: 44px; max-width: 100%; }
-  .lib-docs-sticky-bar { padding: 8px 10px; gap: 6px; }
+  .lib-docs-sticky-bar { padding: 4px 0 8px; gap: 6px; }
   .lib-backup-drawer { gap: 6px; padding: 8px; }
   .lib-backup-drawer > button { font-size: 0.71rem; padding: 8px 5px; letter-spacing: 0.02em; }
-  .lib-folder-ctx-actions { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
-  .lib-folder-ctx-actions > button { font-size: 0.71rem; padding: 8px 6px; letter-spacing: 0.02em; }
   .doc-item-row-compact { padding: 8px 8px 8px 10px; gap: 6px; }
   .lib-folder-tile { padding: 5px 8px 5px 6px; gap: 6px; }
-  .wn-tabs-bar.wn-tabs-bar-4 { gap: 5px; }
   .wn-tabs-bar.wn-tabs-bar-4 .wn-tab-btn { padding: 10px 4px; font-size: 0.71rem; letter-spacing: 0.02em; }
   .loto-cfg-io-bar { flex-wrap: nowrap; gap: 6px; }
   .loto-cfg-io-bar > button:not(.btn-icon-sq) { flex: 1 1 auto; min-width: 44px; min-height: 44px; padding: 8px 7px; font-size: 0.72rem; white-space: nowrap; }

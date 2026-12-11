@@ -115,7 +115,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
 
   const measureCurrentPartition = (): ToolbarPartitionResult => {
     const winW = typeof window !== "undefined" ? window.innerWidth : 834;
-    const isMobilePortrait = winW <= 480;
+    const isMobilePortrait = winW <= 700;
 
     let availableMiddleWidthPx = 0;
     if (!isMobilePortrait) {

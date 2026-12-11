@@ -150,8 +150,15 @@ function updateWeatherRailBadge(): void {
 }
 
 function updateWhatsNewHeaderState(): void {
+  const brandBar = document.querySelector<HTMLElement>(".app-brand-bar");
   const wrap = document.getElementById("brand-whats-new-wrap");
   const dot = document.getElementById("whats-new-dot");
+  if (brandBar) {
+    brandBar.classList.toggle(
+      "hidden",
+      currentActivePage !== "home" && currentActivePage !== "profile"
+    );
+  }
   if (wrap) {
     wrap.style.display = currentActivePage === "home" ? "flex" : "none";
   }
@@ -429,6 +436,7 @@ export function initRouterAndShell(): void {
       }
       voiceEl.classList.toggle("hidden", totalVoiceCount <= 0);
     }
+    lobbiesBtn?.classList.toggle("has-live-voice", totalVoiceCount > 0);
     lobbiesBtn?.classList.toggle("hotmic-flash", hotMicActive);
   });
 

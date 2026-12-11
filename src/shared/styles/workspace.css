@@ -93,14 +93,6 @@
   .dictation-hud-textarea { min-height: 62px; max-height: 110px; }
 }
 
-@media (max-width: 480px) {
-  .dictation-hud { padding: calc(10px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--rail-width) + env(safe-area-inset-left, 0px) + 8px); }
-  .dictation-hud-card { padding: 12px; gap: 8px; }
-  .dictation-hud-loto-coords { grid-template-columns: 1fr; gap: 8px; }
-  .dictation-hud-actions { gap: 8px; }
-  .dictation-hud-btn { font-size: 0.78rem; padding: 10px 6px; }
-}
-
 .ac-remote-closed-banner { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.03em; }
 
 .notepad-composer-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
@@ -115,10 +107,10 @@
 .checklist:empty { display: none; }
 
 .note-row { display: flex; align-items: flex-start; gap: 10px; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
-.note-row.done { background-color: var(--green-soft); border-color: var(--green); }
+.note-row.done { background-color: var(--green-surface); border-color: var(--green); }
 
-.note-check { width: 22px; height: 22px; min-width: 22px; border-radius: var(--radius-pill); border: 2px solid var(--border-strong); display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 900; margin-top: 1px; background-color: var(--surface); color: transparent; }
-.note-row.done .note-check { background-color: var(--green-fill); border-color: var(--green-fill-border); color: var(--green-on-fill); }
+.note-check { width: 22px; height: 22px; min-width: 22px; border-radius: var(--radius-pill); border: 1.5px solid var(--border-strong); display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 900; margin-top: 1px; background-color: var(--surface); color: transparent; }
+.note-row.done .note-check { background-color: var(--green-surface); border-color: var(--green); color: var(--green-surface-ink); }
 
 .note-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .note-text { font-size: 0.92rem; font-weight: 800; word-break: break-word; white-space: pre-wrap; }
@@ -230,7 +222,7 @@
 /* Lazy AIRCRAFT STATUS MODAL */
 .ac-status-modal-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ac-status-choice-btn { min-height: 50px; min-width: 44px; padding: 8px 6px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-.ac-status-choice-btn.is-green.active { background-color: var(--green-fill); border-color: var(--green-fill-border); color: var(--green-on-fill); }
+.ac-status-choice-btn.is-green.active { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
 .ac-status-choice-btn.is-help.active { background-color: var(--help-fill); border-color: var(--help-border); color: var(--help-on-fill); }
 .ac-status-choice-btn.is-ots.active { background-color: var(--red-fill); border-color: var(--red-fill-border); color: var(--red-on-fill); }
 
@@ -278,8 +270,8 @@
 .ac-action-btn.status-open { background-color: var(--red-fill); border-color: var(--red-fill-border); color: var(--red-on-fill); }
 .ac-action-btn.status-open:hover:not(:disabled) { background-color: var(--red-fill); border-color: var(--red-fill-border); filter: brightness(1.06); }
 
-.ac-action-btn.status-verified { background-color: var(--green-fill); border-color: var(--green-fill-border); color: var(--green-on-fill); }
-.ac-action-btn.status-verified:hover:not(:disabled) { background-color: var(--green-fill); border-color: var(--green-fill-border); filter: brightness(1.06); }
+.ac-action-btn.status-verified { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
+.ac-action-btn.status-verified:hover:not(:disabled) { background-color: var(--green-surface); border-color: var(--green); filter: brightness(1.06); }
 
 .ac-tasks-btn { width: 100%; padding: 10px; font-size: 0.86rem; }
 
@@ -306,9 +298,9 @@
 .cowl-card-stamp { display: block; width: 100%; max-width: 100%; font-size: 0.66rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.02em; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .cowl-card.state-open { background-color: var(--red-fill); border-color: var(--red-fill-border); color: var(--red-on-fill); }
-.cowl-card.state-latched { background-color: var(--green-fill); border-color: var(--green-fill-border); color: var(--green-on-fill); }
-.cowl-card.state-open .cowl-card-sub, .cowl-card.state-open .cowl-card-state, .cowl-card.state-open .cowl-card-stamp { color: var(--red-on-fill); opacity: 0.94; }
-.cowl-card.state-latched .cowl-card-sub, .cowl-card.state-latched .cowl-card-state, .cowl-card.state-latched .cowl-card-stamp { color: var(--green-on-fill); opacity: 0.94; }
+.cowl-card.state-latched { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
+.cowl-card.state-open .cowl-card-sub, .cowl-card.state-open .cowl-card-state, .cowl-card.state-open .cowl-card-stamp { color: var(--red-on-fill); opacity: 0.84; }
+.cowl-card.state-latched .cowl-card-sub, .cowl-card.state-latched .cowl-card-state, .cowl-card.state-latched .cowl-card-stamp { color: var(--green-surface-ink); opacity: 0.96; }
 .cowl-card.state-locked { opacity: 1; background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); border-style: dashed; }
 .cowl-card.state-locked .cowl-card-sub, .cowl-card.state-locked .cowl-card-state { color: var(--recessed-text); }
 
@@ -359,14 +351,43 @@
 
 .cb-state-slot { width: 64px; flex-shrink: 0; display: flex; justify-content: flex-end; }
 .cb-row-footer { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-@media (min-width: 561px) {
+@media (min-width: 701px) {
   .cb-row-footer.is-stamp-empty { display: none; }
 }
 .cb-row-meta { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .loto-card-badges { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .cb-state-mobile { display: none; flex-shrink: 0; }
 
-@media (max-width: 560px) {
+.loto-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.loto-custom-fields-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+
+.loto-row-wrap { display: flex; align-items: stretch; gap: 8px; }
+.loto-del-x { width: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.95rem; font-weight: 900; flex-shrink: 0; }
+.loto-del-x:hover:not(:disabled) { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
+
+.loto-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); text-align: left; cursor: pointer; }
+.loto-card.done { background-color: var(--green-surface); border: 1px solid var(--green); }
+.loto-card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.loto-card-title { font-size: 0.9rem; font-weight: 900; color: var(--text); text-decoration: none !important; word-break: break-word; font-variant-numeric: slashed-zero tabular-nums; }
+.loto-state-badge { padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.68rem; font-weight: 900; }
+.loto-state-badge.open { background-color: var(--red-fill); color: var(--red-on-fill); }
+.loto-state-badge.verified { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
+.loto-custom-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.loto-custom-tag { font-size: 0.7rem; font-weight: 800; padding: 2px 6px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+
+.nose-launcher-row input::placeholder { letter-spacing: 0.02em; }
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .cam-controls-rail { top: auto; right: auto; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); flex-direction: row; gap: 18px; }
+}
+
+@media (max-width: 700px) {
+  .dictation-hud { padding: calc(10px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(var(--rail-width) + env(safe-area-inset-left, 0px) + 8px); }
+  .dictation-hud-card { padding: 12px; gap: 8px; }
+  .dictation-hud-loto-coords { grid-template-columns: 1fr; gap: 8px; }
+  .dictation-hud-actions { gap: 8px; }
+  .dictation-hud-btn { font-size: 0.78rem; padding: 10px 6px; }
+
   .cb-table-head-wrap, .cb-row-wrap { gap: 6px; }
   .cb-table-head-inner { padding: 0 8px; }
   .cb-row-btn { padding: 8px 8px; }
@@ -375,62 +396,31 @@
   .cb-state-mobile { display: inline-block; }
   .cb-cell { font-size: 0.82rem; }
   .cb-cell-id { font-size: 0.74rem; }
-}
-.loto-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.loto-custom-fields-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+  .loto-form-grid { grid-template-columns: 1fr; }
+  .loto-field-add-row { flex-direction: column; align-items: stretch; }
+  .loto-field-add-row button { width: 100%; min-width: 0; }
 
-.loto-row-wrap { display: flex; align-items: stretch; gap: 8px; }
-.loto-del-x { width: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--red-soft); border: 1.5px solid var(--red); color: var(--red-ink); font-size: 0.95rem; font-weight: 900; flex-shrink: 0; }
-
-.loto-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); text-align: left; cursor: pointer; }
-.loto-card.done { background-color: var(--green-soft); border-color: var(--green); }
-.loto-card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.loto-card-title { font-size: 0.9rem; font-weight: 900; color: var(--text); text-decoration: none !important; word-break: break-word; font-variant-numeric: slashed-zero tabular-nums; }
-.loto-state-badge { padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.68rem; font-weight: 900; }
-.loto-state-badge.open { background-color: var(--red-fill); color: var(--red-on-fill); }
-.loto-state-badge.verified { background-color: var(--green-fill); color: var(--green-on-fill); }
-.loto-custom-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.loto-custom-tag { font-size: 0.7rem; font-weight: 800; padding: 2px 6px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
-
-@media (max-width: 720px) {
   .cowl-grid { gap: 8px; }
   .cowl-card { min-height: 78px; padding: 10px 8px; gap: 3px; }
-  .cowl-card-wrap:has(.cowl-reset-x) .cowl-card:not(:has(.cowl-card-sub)) { padding-top: 24px; }
+  .cowl-card-wrap:has(.cowl-reset-x) .cowl-card { padding-top: 26px; }
   .cowl-card-sub { font-size: 0.68rem; }
   .cowl-card-title { font-size: 0.82rem; line-height: 1.15; }
   .cowl-card-state { font-size: 0.68rem; line-height: 1.15; }
   .cowl-reset-x { left: -2px; top: -2px; transform: none; }
   .cowl-reset-x-badge { width: 25px; height: 25px; border-radius: var(--radius-pill); font-size: 0.76rem; }
-}
 
-@media (max-width: 640px) and (orientation: portrait) {
-  .cam-controls-rail { top: auto; right: auto; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); flex-direction: row; gap: 18px; }
-}
-
-.nose-launcher-row input::placeholder { letter-spacing: 0.02em; }
-
-@media (max-width: 620px) {
   .ac-info-grid { grid-template-columns: 1fr; gap: 6px; }
   .ac-flight-row-primary { grid-template-columns: minmax(74px, 1.4fr) repeat(3, minmax(44px, 0.85fr)); gap: 5px; }
   .ac-flight-row-secondary { grid-template-columns: minmax(62px, 0.9fr) minmax(0, 1.6fr) 44px; gap: 5px; }
-}
-
-@media (max-width: 600px) {
-  .loto-field-add-row { flex-direction: column; align-items: stretch; }
-  .loto-field-add-row button { width: 100%; min-width: 0; }
   .nose-launcher-row, .notepad-composer-row, .notepad-input-row { gap: 6px; }
-}
 
-@media (max-width: 480px) {
-  .ac-identity-box { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 6px 8px; }
+  .ac-identity-box { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 2px 0; }
   .ac-identity-primary { width: 100%; justify-content: flex-start; gap: 6px; }
   .ac-identity-fleet.is-matched { justify-content: flex-start; padding: 6px 6px; font-size: 0.92rem; }
   .ac-identity-flags { display: grid; grid-template-columns: minmax(44px, 1.32fr) minmax(44px, 0.88fr) minmax(44px, 1fr); gap: 5px; width: 100%; }
   .etops-flag, .ac-area-flag, .ac-board-status-btn { width: 100%; padding: 6px 4px; font-size: 0.68rem; letter-spacing: 0.02em; }
   .ac-status-modal-choices { grid-template-columns: 1fr; gap: 6px; }
   .notepad-header-bar { flex-wrap: nowrap; }
-  .btn-notepad-mic { display: inline-flex; }
-  .notepad-voice-inline-btn { display: none !important; }
   .photo-viewer-actions { gap: 5px; }
   .photo-stamp-toggle-btn { padding: 0 8px; font-size: 0.72rem; }
   .photo-viewer-del-btn { padding: 8px 9px; font-size: 0.74rem; min-width: 44px; }
