@@ -411,6 +411,10 @@ export class StationHubNotifyCoalescer {
   private lastAt = 0;
   private pending = false;
 
+  public hasPriorBaseline(): boolean {
+    return this.lastSig.length > 0;
+  }
+
   private async postNow(
     env: WorkerEnv,
     groupId: string,

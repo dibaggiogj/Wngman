@@ -329,14 +329,44 @@ export class StationHubDO implements DurableObject {
 
     if (path === "/aircraft-remove" && request.method === "POST") {
       const body = (await request.json().catch(() => ({}))) as {
-        tail?: string;
-        turnId?: string;
+        tail?: unknown;
+        station?: unknown;
+        stationIcao?: unknown;
+        turnId?: unknown;
       };
-      const tail = String(body.tail ?? "").trim().toUpperCase();
-      if (!tail) {
+      const tail = String(body.tail ?? "").trim().toUpperCase().slice(0, 12);
+      if (!tail || !/^[A-Z0-9-]{2,12}$/.test(tail)) {
         return errorJson("MISSING_TAIL", "BAD_REQUEST", 400);
       }
-      const reqTurn = String(body.turnId ?? "").trim();
+      const expectedTail = (
+        request.headers.get("X-Internal-Expected-Tail") ?? ""
+      )
+        .trim()
+        .toUpperCase();
+      if (expectedTail && expectedTail !== tail) {
+        return errorJson("TAIL_MISMATCH", "TAIL_MISMATCH", 400);
+      }
+
+      const rawStation = String(body.station ?? body.stationIcao ?? "")
+        .trim()
+        .toUpperCase();
+      if (rawStation && !/^[A-Z]{4}$/.test(rawStation)) {
+        return errorJson("INVALID_STATION", "BAD_REQUEST", 400);
+      }
+      const expectedStation = (
+        request.headers.get("X-Internal-Expected-Station") ?? ""
+      )
+        .trim()
+        .toUpperCase();
+      if (expectedStation && rawStation && expectedStation !== rawStation) {
+        return errorJson("STATION_MISMATCH", "STATION_MISMATCH", 400);
+      }
+
+      const reqTurn = String(body.turnId ?? "").trim().slice(0, 128);
+      if (!reqTurn) {
+        return errorJson("MISSING_TURN_ID", "MISSING_TURN_ID", 400);
+      }
+
       const existing = this.ctx.storage.sql
         .exec<AircraftBoardRow>(
           "SELECT * FROM aircraft_board WHERE tail = ?",
@@ -344,20 +374,28 @@ export class StationHubDO implements DurableObject {
         )
         .toArray()[0];
 
+      if (!existing) {
+        return jsonResponse({ ok: true, deleted: false });
+      }
       if (
-        existing &&
-        reqTurn &&
-        existing.turn_id &&
-        existing.turn_id !== reqTurn
+        rawStation &&
+        existing.station_icao &&
+        existing.station_icao !== rawStation
       ) {
+        return errorJson("STATION_MISMATCH", "STATION_MISMATCH", 400);
+      }
+      if (existing.turn_id !== reqTurn) {
         return jsonResponse({ ok: true, ignoredStaleTurn: true });
       }
 
+      const targetStation = rawStation || existing.station_icao;
       this.ctx.storage.sql.exec(
-        "DELETE FROM aircraft_board WHERE tail = ?",
-        tail
+        "DELETE FROM aircraft_board WHERE station_icao = ? AND tail = ? AND turn_id = ?",
+        targetStation,
+        tail,
+        reqTurn
       );
-      return jsonResponse({ ok: true });
+      return jsonResponse({ ok: true, deleted: true });
     }
 
     if (path === "/live-board" && request.method === "GET") {

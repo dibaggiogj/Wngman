@@ -430,6 +430,24 @@ export class InMemorySqlStorage {
       }
       return [];
     }
+    if (
+      q.startsWith(
+        "DELETE FROM aircraft_board WHERE station_icao = ? AND tail = ? AND turn_id = ?"
+      )
+    ) {
+      const stationIcao = String(b[0]);
+      const tail = String(b[1]);
+      const turnId = String(b[2]);
+      const existing = this.aircraftBoard.get(tail);
+      if (
+        existing &&
+        String(existing.station_icao) === stationIcao &&
+        String(existing.turn_id) === turnId
+      ) {
+        this.aircraftBoard.delete(tail);
+      }
+      return [];
+    }
     if (q.startsWith("DELETE FROM aircraft_board WHERE tail = ?")) {
       this.aircraftBoard.delete(String(b[0]));
       return [];

@@ -14,10 +14,10 @@ import {
   unpackCrewInviteQrToken,
   type RedeemUnlockResult
 } from "./crew-groups";
+import { handleAircraftSubroutes } from "./routes-aircraft";
 import { handleVoiceProxySubroutes } from "./routes-voice";
 import {
   buildEnvCacheUrl,
-  buildLiveBoardEdgeCacheUrl,
   buildScopedDoRoomId,
   errorJson,
   getAdminDoStub,
@@ -26,7 +26,6 @@ import {
   isAllowedOrigin,
   jsonResponse,
   normalizeAppEnv,
-  normalizeWorkerAircraftTail,
   normalizeWorkerStationIcao,
   type WorkerEnv
 } from "./types";
@@ -38,10 +37,6 @@ const UNLOCK_LOCKOUT_MS = 15 * 60 * 1000;
 function getEdgeCache(): Cache | null {
   if (typeof caches === "undefined") return null;
   return (caches as unknown as { default?: Cache }).default ?? null;
-}
-
-function sanitizeTailParam(raw: string): string {
-  return normalizeWorkerAircraftTail(raw);
 }
 
 export async function handleCrewUnlockRoute(
@@ -521,150 +516,23 @@ export async function handleCommsAndVoiceRoutes(
     return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
   }
 
-  // 4. Shared Group-Isolated Aircraft Sync & LIVE BOARD Routes (/api/aircraft/*)
-  if (path === "/api/aircraft/board" && request.method === "GET") {
-    if (!checkEdgeRateLimit(`live-board:${actorKey}`, 180, 60_000)) {
-      return errorJson(
-        "LIVE BOARD RATE LIMIT EXCEEDED",
-        "RATE_LIMITED",
-        429,
-        request,
-        env.APP_ENV
-      );
-    }
-    const station = normalizeWorkerStationIcao(
-      url.searchParams.get("station") ?? ""
-    );
-    if (station.length !== 4) {
-      return errorJson(
-        "INVALID STATION",
-        "INVALID_STATION",
-        400,
-        request,
-        env.APP_ENV
-      );
-    }
-
-    const graceMeta = auth.isGrace
-      ? { isGrace: true, graceExpiresAt: auth.graceExpiresAt }
-      : { isGrace: false, graceExpiresAt: null };
-
-    const edgeCache = getEdgeCache();
-    const cacheKey = new Request(
-      buildLiveBoardEdgeCacheUrl(auth.groupId, station, env.APP_ENV)
-    );
-
-    if (edgeCache) {
-      const hit = await edgeCache.match(cacheKey);
-      if (hit) {
-        const cachedBoard = (await hit.json()) as Record<string, unknown>;
-        return jsonResponse(
-          { ...cachedBoard, ...graceMeta, cached: true },
-          200,
-          request,
-          env.APP_ENV,
-          { "Cache-Control": "private, no-store" }
-        );
-      }
-    }
-
-    const hub = getStationHubStub(env, auth.groupId, station);
-    const hubRes = await hub.fetch("https://internal/live-board");
-    const data = (await hubRes.json()) as Record<string, unknown>;
-
-    if (edgeCache && hubRes.ok) {
-      ctx.waitUntil(
-        edgeCache.put(
-          cacheKey,
-          new Response(JSON.stringify(data), {
-            headers: {
-              "Content-Type": "application/json",
-              "Cache-Control": "public, max-age=3"
-            }
-          })
-        )
-      );
-    }
-
-    return jsonResponse(
-      hubRes.ok ? { ...data, ...graceMeta, cached: false } : data,
-      hubRes.status,
+  // 4. Shared Group-Isolated Aircraft Sync, Leave & LIVE BOARD Routes (/api/aircraft/*)
+  if (path.startsWith("/api/aircraft/")) {
+    const acRes = await handleAircraftSubroutes(
       request,
-      env.APP_ENV,
-      { "Cache-Control": "private, no-store" }
-    );
-  }
-
-  if (path === "/api/aircraft/sync" && request.method === "GET") {
-    if (!checkEdgeRateLimit(`ac-sync:${actorKey}`, 120, 60_000)) {
-      return errorJson("AIRCRAFT SYNC RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
-    }
-    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
-    const tail = sanitizeTailParam(url.searchParams.get("tail") ?? "");
-    if (station.length !== 4 || !tail) {
-      return errorJson("INVALID AIRCRAFT SYNC PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
-    }
-    const stub = getCrewRoomStub(env, `ac:${auth.groupId}:${station}:${tail}`);
-    const doRes = await stub.fetch("https://internal/sync");
-    return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
-  }
-
-  if (
-    (path === "/api/aircraft/join" ||
-      path === "/api/aircraft/update" ||
-      path === "/api/aircraft/close") &&
-    request.method === "POST"
-  ) {
-    if (!checkEdgeRateLimit(`ac-sync:${actorKey}`, 120, 60_000)) {
-      return errorJson("AIRCRAFT SYNC RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
-    }
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const station = normalizeWorkerStationIcao(String(body.station ?? ""));
-    const tail = sanitizeTailParam(String(body.tail ?? ""));
-    if (station.length !== 4 || !tail) {
-      return errorJson("INVALID AIRCRAFT PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
-    }
-    const canonicalClientRoomId = `ac:${station}:${tail}`;
-    if (body.roomId) {
-      const checked = buildScopedDoRoomId(auth.groupId, station, String(body.roomId));
-      if (!checked || checked.clientRoomId !== canonicalClientRoomId) {
-        return errorJson(
-          "CROSS-STATION SYNC FORBIDDEN",
-          "CROSS_STATION_FORBIDDEN",
-          403,
-          request,
-          env.APP_ENV
-        );
-      }
-    }
-
-    const actionSlug = path.slice("/api/aircraft".length);
-    const stub = getCrewRoomStub(env, `ac:${auth.groupId}:${station}:${tail}`);
-    const doRes = await stub.fetch(`https://internal${actionSlug}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...body,
+      url,
+      path,
+      {
         groupId: auth.groupId,
-        deviceId: actorDevice,
-        roomId: canonicalClientRoomId,
-        station,
-        tail
-      })
-    });
-    const edgeCache = getEdgeCache();
-    if (edgeCache && doRes.ok) {
-      ctx.waitUntil(
-        edgeCache
-          .delete(
-            new Request(
-              buildLiveBoardEdgeCacheUrl(auth.groupId, station, env.APP_ENV)
-            )
-          )
-          .catch(() => {})
-      );
-    }
-    return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
+        actorDevice,
+        actorKey,
+        isGrace: auth.isGrace,
+        graceExpiresAt: auth.graceExpiresAt
+      },
+      env,
+      ctx
+    );
+    if (acRes) return acRes;
   }
 
   // 5. Cloudflare TURN & Realtime SFU Voice Proxy (/api/voice/*)

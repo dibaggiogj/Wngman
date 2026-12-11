@@ -4,15 +4,16 @@ import {
   buildLiveBoardRollupFromState, handleCrewRoomAircraftHttp, upgradeOpenTurnState,
   upsertCrewContributors, type ActiveSocketActor, type RoomMetaRecord, type StoredAircraftState
 } from "./do-crew-room-helpers";
+import { upsertTurnParticipants } from "./do-crew-room-leave";
 import {
   checkRoomMessageRateLimit, sanitizeWorkerQuickPingPayload, type WorkerQuickPingColor
 } from "./do-crew-room-sanitizers";
 import {
   StationHubNotifyCoalescer, WsTicketStore, applySocketVoiceStateTransition,
   buildRosterFromSockets, buildWebSocketUpgradeResponse, checkWsFrameGuard,
-  countUniqueSocketDevices, ensureCrewRoomAlarmScheduled, handleIssueWsTicketRequest,
-  handleVerifyVoiceTracksRequest, resolveCrewRoomWsUpgradeIdentity, teardownRevokedSfuSession,
-  type HubChatMessageMeta, type RosterMemberPayload, type SocketAttachment
+  computeOpaqueRoomMemberId, countUniqueSocketDevices, ensureCrewRoomAlarmScheduled,
+  handleIssueWsTicketRequest, handleVerifyVoiceTracksRequest, resolveCrewRoomWsUpgradeIdentity,
+  teardownRevokedSfuSession, type HubChatMessageMeta, type RosterMemberPayload, type SocketAttachment
 } from "./do-crew-room-ws";
 import {
   CHAT_RETENTION_MS, CREW_ROOM_POLICY_CHECK_MS, MAX_ROOM_SOCKETS, MAX_ROOM_STORED_MESSAGES,
@@ -164,8 +165,12 @@ export class CrewRoomDO implements DurableObject {
     await hub
       .fetch("https://internal/aircraft-remove", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tail, turnId })
+        headers: {
+          "Content-Type": "application/json",
+          "X-Internal-Expected-Tail": tail,
+          "X-Internal-Expected-Station": station
+        },
+        body: JSON.stringify({ tail, station, turnId })
       })
       .catch(() => {});
   }
@@ -401,11 +406,16 @@ export class CrewRoomDO implements DurableObject {
       serverWs.serializeAttachment(attachment);
       this.setMeta("room_meta", { groupId, roomId, station });
 
-      const currentAc = roomId.startsWith("ac:")
-        ? this.ensureOpenTurnState(
-            this.getMeta<StoredAircraftState | null>("ac_state", null)
-          )
+      let currentAc = roomId.startsWith("ac:")
+        ? this.ensureOpenTurnState(this.getMeta<StoredAircraftState | null>("ac_state", null))
         : null;
+      if (currentAc && !currentAc.closed && deviceId) {
+        const nextParticipants = upsertTurnParticipants(currentAc.turnParticipants, deviceId);
+        if (nextParticipants.length !== (currentAc.turnParticipants?.length ?? 0)) {
+          currentAc = { ...currentAc, turnParticipants: nextParticipants };
+          this.setMeta("ac_state", currentAc);
+        }
+      }
 
       const initMsg = {
         type: "init",
@@ -442,19 +452,25 @@ export class CrewRoomDO implements DurableObject {
     // 2. Shared Aircraft Sync HTTP Endpoints
     const acHttpRes = await handleCrewRoomAircraftHttp(path, request, {
       getAcState: () => this.getMeta<StoredAircraftState>("ac_state", {}),
-      getAcStateOrNull: () =>
-        this.getMeta<StoredAircraftState | null>("ac_state", null),
+      getAcStateOrNull: () => this.getMeta<StoredAircraftState | null>("ac_state", null),
       setAcState: (state) => this.setMeta("ac_state", state),
       getRoomMeta: () => this.getMeta<RoomMetaRecord | null>("room_meta", null),
       setRoomMeta: (meta) => this.setMeta("room_meta", meta),
       ensureOpenTurnState: (state) => this.ensureOpenTurnState(state),
       countConnectedDevices: () => this.countConnectedDevices(),
+      getSocketDeviceIds: () => this.getSocketActors().map((s) => s.deviceId),
       activeSocketCount: () => this.getActiveSockets().length,
+      countTurnChatMessages: (turnOpenedAtMs) =>
+        this.getRecentMessages().filter((m) => m.ts >= turnOpenedAtMs).length,
+      computeMemberId: (g, r, dev) => computeOpaqueRoomMemberId(this.env.JWT_SECRET ?? "", g, r, dev),
       broadcastJson: (payload) => this.broadcastJson(payload),
-      syncLiveBoard: (g, s, ac, nowMs) =>
-        this.syncStationHubLiveBoard(g, s, ac, nowMs),
-      removeLiveBoard: (g, s, t, turn) =>
-        this.removeStationHubLiveBoard(g, s, t, turn),
+      syncLiveBoard: (g, s, ac, nowMs) => this.syncStationHubLiveBoard(g, s, ac, nowMs),
+      removeLiveBoard: (g, s, t, turn) => this.removeStationHubLiveBoard(g, s, t, turn),
+      notifyStationHubIfChanged: async (g, r, s) => {
+        if (this.hubNotifier.hasPriorBaseline() || this.getActiveSockets().length > 0) {
+          await this.notifyStationHub(g, r, s);
+        }
+      },
       scheduleRoomAlarm: (nowMs) => this.scheduleRoomAlarm(nowMs),
       setCloseAlarm: (whenMs) => this.ctx.storage.setAlarm(whenMs)
     });

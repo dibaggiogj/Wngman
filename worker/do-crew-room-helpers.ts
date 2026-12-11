@@ -1,4 +1,8 @@
 import {
+  handleCrewRoomAircraftLeave,
+  upsertTurnParticipants
+} from "./do-crew-room-leave";
+import {
   exceedsStoredAcStateCap,
   hasForbiddenPrototypeKey,
   mergeCautionBiasedCowls,
@@ -37,6 +41,10 @@ export interface StoredCrewContributor {
 export interface StoredAircraftState extends Record<string, unknown> {
   readonly turnId?: string;
   readonly turnEpoch?: number;
+  readonly turnOpenedAt?: number;
+  readonly createdByDeviceId?: string;
+  readonly turnParticipants?: readonly string[];
+  readonly prunedEmpty?: boolean;
   readonly closedTurnIds?: readonly string[];
   readonly tail?: string;
   readonly stationIcao?: string;
@@ -290,10 +298,22 @@ export function mergeStoredAircraftSnapshot(params: {
   });
   const pickStr = (inc: string | undefined, curVal: unknown, maxLen: number): string =>
     (inc !== undefined ? inc : String(curVal ?? "")).trim().toUpperCase().slice(0, maxLen);
+  const cleanActorDevice = (params.actorDeviceId ?? "").trim().slice(0, 48);
+  const createdByDeviceId = isFreshTurn
+    ? cleanActorDevice || undefined
+    : current.createdByDeviceId || cleanActorDevice || undefined;
+  const turnOpenedAt = isFreshTurn ? now : Number(current.turnOpenedAt) || lastActionAt;
+  const turnParticipants = upsertTurnParticipants(
+    isFreshTurn ? [] : current.turnParticipants,
+    cleanActorDevice
+  );
 
   return {
     turnId: resolvedTurnId,
     turnEpoch,
+    turnOpenedAt,
+    ...(createdByDeviceId ? { createdByDeviceId } : {}),
+    turnParticipants,
     ...(closedTurnIds.length > 0 ? { closedTurnIds } : {}),
     tail: resolvedTail,
     stationIcao: resolvedStationIcao,
@@ -393,20 +413,14 @@ export interface CrewRoomAircraftHttpHost {
   readonly setRoomMeta: (meta: RoomMetaRecord) => void;
   readonly ensureOpenTurnState: (state: StoredAircraftState | null) => StoredAircraftState | null;
   readonly countConnectedDevices: () => number;
+  readonly getSocketDeviceIds: () => readonly string[];
   readonly activeSocketCount: () => number;
+  readonly countTurnChatMessages: (turnOpenedAtMs: number) => number;
+  readonly computeMemberId: (groupId: string, roomId: string, deviceId: string) => string;
   readonly broadcastJson: (payload: unknown) => void;
-  readonly syncLiveBoard: (
-    groupId: string,
-    station: string,
-    acState: StoredAircraftState | null,
-    nowMs: number
-  ) => Promise<void>;
-  readonly removeLiveBoard: (
-    groupId: string,
-    station: string,
-    tail: string,
-    turnId: string
-  ) => Promise<void>;
+  readonly syncLiveBoard: (groupId: string, station: string, acState: StoredAircraftState | null, nowMs: number) => Promise<void>;
+  readonly removeLiveBoard: (groupId: string, station: string, tail: string, turnId: string) => Promise<void>;
+  readonly notifyStationHubIfChanged: (groupId: string, roomId: string, station: string) => Promise<void>;
   readonly scheduleRoomAlarm: (nowMs?: number) => Promise<void>;
   readonly setCloseAlarm: (whenMs: number) => Promise<void>;
 }
@@ -445,6 +459,10 @@ export async function handleCrewRoomAircraftHttp(
           const ensured = host.ensureOpenTurnState(cur) ?? cur;
           return {
             ...ensured,
+            turnParticipants: upsertTurnParticipants(
+              ensured.turnParticipants,
+              String(body.deviceId ?? "")
+            ),
             crewContributors: upsertCrewContributors(
               ensured.crewContributors,
               String(body.deviceId ?? ""),
@@ -485,8 +503,22 @@ export async function handleCrewRoomAircraftHttp(
   }
 
   if (path === "/sync" && request.method === "GET") {
-    const ac = host.ensureOpenTurnState(host.getAcStateOrNull());
+    let ac = host.ensureOpenTurnState(host.getAcStateOrNull());
+    const callerDeviceId = (new URL(request.url).searchParams.get("deviceId") ?? "")
+      .trim()
+      .slice(0, 48);
+    if (ac && !ac.closed && ac.tail && callerDeviceId) {
+      const nextParticipants = upsertTurnParticipants(ac.turnParticipants, callerDeviceId);
+      if (nextParticipants.length !== (ac.turnParticipants?.length ?? 0)) {
+        ac = { ...ac, turnParticipants: nextParticipants };
+        host.setAcState(ac);
+      }
+    }
     return jsonResponse({ aircraft: ac, crewCount: Math.max(1, host.countConnectedDevices()) });
+  }
+
+  if (path === "/aircraft-leave" && request.method === "POST") {
+    return handleCrewRoomAircraftLeave(request, host);
   }
 
   if (path === "/update" && request.method === "POST") {
