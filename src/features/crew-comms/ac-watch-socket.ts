@@ -58,6 +58,7 @@ interface WatchSocketMessage {
     readonly closedAt?: number;
   };
   readonly turnId?: string;
+  readonly memberId?: string;
   readonly closedAt?: number;
   readonly closedBy?: string;
   readonly senderDeviceId?: string;
@@ -301,6 +302,13 @@ export function syncPassiveAircraftWatchSocket(): void {
           (msg.roster ?? []).map((r) => r.memberId || r.deviceId || r.clientId || "")
         ).size;
         liveCrewCounts.set(ac.tail, Math.max(1, count));
+        emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_roster" });
+        return;
+      }
+
+      if (msg.type === "peer_left_turn") {
+        const prev = liveCrewCounts.get(ac.tail) ?? 1;
+        liveCrewCounts.set(ac.tail, Math.max(1, prev - 1));
         emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_roster" });
         return;
       }

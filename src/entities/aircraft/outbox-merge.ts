@@ -56,6 +56,13 @@ interface OutboxIdbRecord {
 }
 
 const outboxByTail = new Map<string, DurableTailOutboxEntry>();
+let outboxTailByIdResolver: ((aircraftId: string) => string | undefined) | null = null;
+
+export function registerOutboxTailByIdResolver(
+  resolver: (aircraftId: string) => string | undefined
+): void {
+  outboxTailByIdResolver = resolver;
+}
 let outboxLoaded = false;
 let outboxLoadPromise: Promise<void> | null = null;
 let persistChain: Promise<void> = Promise.resolve();
@@ -141,6 +148,17 @@ export const getDurableOutboxEntry = (tailRaw: string): DurableTailOutboxEntry |
 export const hasDirtyOutboxForTail = (tailRaw: string): boolean => {
   const e = outboxByTail.get(normTail(tailRaw));
   return Boolean(e?.dirtyPatch || e?.pendingCloseout);
+};
+
+export const hasPendingOutboxForTail = (tailOrAircraftId: string): boolean => {
+  const direct = outboxByTail.get(normTail(tailOrAircraftId));
+  if (direct?.dirtyPatch || direct?.pendingCloseout) return true;
+  const resolvedTail = outboxTailByIdResolver?.(tailOrAircraftId);
+  if (resolvedTail) {
+    const byTail = outboxByTail.get(normTail(resolvedTail));
+    return Boolean(byTail?.dirtyPatch || byTail?.pendingCloseout);
+  }
+  return false;
 };
 
 export function hasAnyDurableOutboxPending(): boolean {
@@ -245,6 +263,16 @@ export function clearDurableOutboxForTailTurn(tailRaw: string, turnId?: string):
   if (!cur || (turnId && cur.turnId && cur.turnId !== turnId)) return;
   outboxByTail.delete(tail);
   persistOutbox();
+}
+
+export function clearDurableOutboxForTail(tailOrAircraftId: string): void {
+  const key = normTail(tailOrAircraftId);
+  const resolvedTail = outboxTailByIdResolver?.(tailOrAircraftId);
+  let changed = outboxByTail.delete(key);
+  if (resolvedTail) {
+    changed = outboxByTail.delete(normTail(resolvedTail)) || changed;
+  }
+  if (changed) persistOutbox();
 }
 
 export function synthesizeOrphanedCowlTitle(cardId: string, syncedDoors: readonly DoorCardDefinition[]): string {

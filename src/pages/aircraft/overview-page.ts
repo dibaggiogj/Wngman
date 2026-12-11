@@ -1,7 +1,4 @@
 import {
-  buildCloseoutBlockedLabel,
-  buildCloseoutCowlWarning,
-  computeAircraftSafetyCounts,
   getCowlsButtonVisual,
   getLotoButtonVisual,
   normalizeAircraftArea,
@@ -11,10 +8,8 @@ import {
   addAircraftNote,
   addAircraftPhoto,
   clearAircraftNotepadAndPhotos,
-  closeOutAircraftTab,
   deleteAircraftPhoto,
   getActiveAircraft,
-  getOpenAircraftTabs,
   readAircraftPhotoBlob,
   refreshAircraftFlightData,
   stageAircraftPhotoDeleteWithUndo,
@@ -33,6 +28,7 @@ import {
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import { createAircraftOverviewToolbar } from "@pages/aircraft/overview-toolbar";
+import { createOverviewBottomUtilityBar } from "@pages/aircraft/remove-rail-modal";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -43,10 +39,7 @@ import {
   createUiIcon,
   setButtonIcon
 } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
@@ -371,11 +364,8 @@ export function mountOverviewPage(container: HTMLElement): void {
     }
   });
 
-  // 5. Safety-Gated Closeout Button
-  const closeoutBtn = document.createElement("button");
-  closeoutBtn.type = "button";
-  closeoutBtn.className = "btn-closeout btn-full";
-  closeoutBtn.textContent = "CLOSE OUT & ARCHIVE LOCALLY";
+  // 5. Bottom Utility Zone (REMOVE FROM RAIL + Safety-Gated CLOSE OUT & ARCHIVE LOCALLY)
+  const bottomUtilityBar = createOverviewBottomUtilityBar(setOverviewButtonLabel);
 
   container.append(
     infoCard,
@@ -383,7 +373,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     actionGrid,
     overviewToolbar.cardEl,
     notepadWidget.cardEl,
-    closeoutBtn
+    bottomUtilityBar.rowEl
   );
 
   let renderedAircraftId = "";
@@ -526,9 +516,7 @@ export function mountOverviewPage(container: HTMLElement): void {
       commsBtn.prepend(commsDot);
     }
 
-    const safety = computeAircraftSafetyCounts(ac);
-    closeoutBtn.classList.toggle("blocked", safety.hasOpenSafetyItem);
-    setOverviewButtonLabel(closeoutBtn, buildCloseoutBlockedLabel(ac));
+    bottomUtilityBar.refresh(ac);
 
     renderedAircraftId = ac.id;
     overviewToolbar.refresh();
@@ -630,54 +618,13 @@ export function mountOverviewPage(container: HTMLElement): void {
     if (ac) openAircraftCommsRoom(ac);
   });
 
-  closeoutBtn.addEventListener("click", () => {
-    const ac = getActiveAircraft();
-    if (!ac) return;
-    const safety = computeAircraftSafetyCounts(ac);
-    if (safety.hasOpenSafetyItem) {
-      showToast(buildCloseoutBlockedLabel(ac), "error");
-      return;
-    }
-
-    void (async () => {
-      await flushPendingGlobalUndo(ac.id);
-      const latest = getActiveAircraft();
-      if (!latest || latest.id !== ac.id) return;
-      if (computeAircraftSafetyCounts(latest).hasOpenSafetyItem) {
-        showToast(buildCloseoutBlockedLabel(latest), "error");
-        return;
-      }
-      const latestPhotoNote =
-        latest.photos.length > 0
-          ? `\n\nNOTE: ${latest.photos.length} LOCAL PHOTO(S) ATTACHED TO THIS AIRCRAFT WILL BE DELETED.`
-          : "";
-      const latestCowlWarn = buildCloseoutCowlWarning(latest.openedHistory);
-      const ok = await openConfirmModal({
-        flashingWarningText: latestCowlWarn || undefined,
-        flashingWarningItems: latest.openedHistory,
-        message: `ARCHIVE ${latest.tail} TO 30-DAY LOCAL WORK HISTORY AND CLOSE THIS TAB?${latestPhotoNote}`,
-        confirmLabel: "CLOSE OUT",
-        cancelLabel: "CANCEL",
-        tone: "success"
-      });
-      if (!ok) return;
-      const res = await closeOutAircraftTab(latest.id);
-      if (!res.ok) {
-        showToast(res.error ?? "CLOSE OUT BLOCKED", "error");
-        return;
-      }
-      showToast(`${ac.tail} ARCHIVED TO WORK HISTORY`, "success");
-      const remaining = getOpenAircraftTabs();
-      emitAppEvent("navigate", {
-        page: remaining.length > 0 ? "overview" : "home",
-        pushHistory: false
-      });
-    })();
-  });
-
   onAppEvent("aircraft_changed", renderOverview);
   onAppEvent("comms_room_changed", renderOverview);
   onAppEvent("profile_changed", renderOverview);
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", renderOverview);
+    window.addEventListener("offline", renderOverview);
+  }
 
   renderOverview();
 }

@@ -18,7 +18,7 @@ export interface TabSyncBroadcastMessage {
   readonly ts: number;
 }
 
-export type AircraftEchoOpKind = "update" | "close";
+export type AircraftEchoOpKind = "update" | "close" | "leave";
 
 interface OutgoingAircraftEchoEntry {
   readonly opId: string;

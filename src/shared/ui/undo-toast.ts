@@ -8,6 +8,7 @@ export interface GlobalUndoToastRequest {
   readonly itemTitle: string;
   readonly originTailId?: string;
   readonly durationMs?: number;
+  readonly exemptHomeRedirect?: boolean;
   readonly onCommit: () => void | Promise<void>;
   readonly onUndo: () => void | Promise<void>;
 }
@@ -19,6 +20,7 @@ interface ActiveUndoEntry {
   readonly originTailId: string;
   readonly durationMs: number;
   readonly deadlineAt: number;
+  readonly exemptHomeRedirect: boolean;
   readonly commitTimer: ReturnType<typeof setTimeout>;
   readonly tickTimer: ReturnType<typeof setInterval>;
   readonly onCommit: () => void | Promise<void>;
@@ -141,14 +143,29 @@ function bindUndoLifecycleOnce(): void {
   if (lifecycleListenersBound) return;
   lifecycleListenersBound = true;
 
-  onAppEvent("navigate", () => {
-    if (activeEntry) {
-      void flushPendingGlobalUndo();
+  onAppEvent("navigate", ({ page }) => {
+    if (!activeEntry) return;
+    if (activeEntry.exemptHomeRedirect && page === "home") {
+      return;
     }
+    void flushPendingGlobalUndo();
   });
 
   onAppEvent("aircraft_changed", ({ activeAircraftId, reason }) => {
     if (!activeEntry) return;
+    if (reason === "rail_remove_staged" || reason === "rail_remove_undone") {
+      return;
+    }
+    if (activeEntry.exemptHomeRedirect) {
+      if (
+        reason === "focus" ||
+        reason === "closed_out" ||
+        reason === "remote_closeout"
+      ) {
+        void flushPendingGlobalUndo();
+      }
+      return;
+    }
     if (
       reason === "focus" ||
       reason === "closed_out" ||
@@ -160,6 +177,15 @@ function bindUndoLifecycleOnce(): void {
       void flushPendingGlobalUndo();
     }
   });
+
+  if (typeof window !== "undefined") {
+    const flushOnUnload = (): void => {
+      if (activeEntry) {
+        void flushPendingGlobalUndo();
+      }
+    };
+    window.addEventListener("pagehide", flushOnUnload);
+  }
 }
 
 export function hasActiveGlobalUndo(): boolean {
@@ -248,6 +274,7 @@ export function showGlobalUndoToast(request: GlobalUndoToastRequest): void {
     originTailId,
     durationMs,
     deadlineAt: nowMs + durationMs,
+    exemptHomeRedirect: Boolean(request.exemptHomeRedirect),
     commitTimer,
     tickTimer,
     onCommit: request.onCommit,

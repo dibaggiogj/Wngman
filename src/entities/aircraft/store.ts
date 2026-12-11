@@ -10,8 +10,15 @@ import {
 import { planAircraftTabsRestore, type AircraftConflictResolution } from "@entities/aircraft/aircraft-restore";
 import {
   clearDurableOutboxForTailTurn, hasDirtyOutboxForTail, loadDurableAircraftOutbox,
-  recordDurableOutboxCloseout, recordDurableOutboxDeletedIds, recordDurableOutboxPatch
+  recordDurableOutboxCloseout, recordDurableOutboxDeletedIds, recordDurableOutboxPatch,
+  registerOutboxTailByIdResolver
 } from "@entities/aircraft/outbox-merge";
+import {
+  applyRemotePatchToPendingRailRemove, bindRailRemoveStoreAdapter,
+  cancelPendingRailRemoveForReopen, clearRemovedAircraftTabForTail, detachAircraftTab,
+  getPendingRailRemoveTab, isAircraftTabRemoved, markRemovedAircraftTab,
+  resetRemovedAndPendingRailState, stageAircraftRailRemoveWithUndo
+} from "@entities/aircraft/rail-remove";
 import {
   applyFieldPatchToTab, buildAddedNoteRecord, buildAddedTimerRecord, buildLotoItemRecord,
   buildTaskAppliedTab, buildTaskUndoneTab, buildToggledLotoList, buildToggledNotesList,
@@ -46,14 +53,15 @@ import { normalizeStation3 } from "@shared/lib/format";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbDelete, idbGetAll, idbPut, idbRunReadwriteTransaction } from "@shared/storage/idb";
 import { deleteLocalPrefix } from "@shared/storage/opfs";
-import { dismissGlobalUndoWithoutCommit } from "@shared/ui/undo-toast";
+import { dismissGlobalUndoWithoutCommit, flushPendingGlobalUndo } from "@shared/ui/undo-toast";
 
 export {
   addAircraftPhoto, clearAircraftNotepadAndPhotos, commitStagedAircraftTimerDelete,
-  deleteAircraftPhoto, inspectTaskCowlLayoutCompatibility, readAircraftPhotoBlob,
+  deleteAircraftPhoto, detachAircraftTab, getPendingRailRemoveTab,
+  inspectTaskCowlLayoutCompatibility, readAircraftPhotoBlob,
   restoreStagedAircraftTimer, stageAircraftCowlResetWithUndo, stageAircraftLotoDeleteWithUndo,
-  stageAircraftPhotoDeleteWithUndo, stageAircraftTimerDelete, stageDeferredAircraftTaskLoad,
-  updateAircraftPhotoBlob
+  stageAircraftPhotoDeleteWithUndo, stageAircraftRailRemoveWithUndo, stageAircraftTimerDelete,
+  stageDeferredAircraftTaskLoad, updateAircraftPhotoBlob
 };
 export type { FlightLookupResponse, RemoteCloseoutMatchOptions } from "@entities/aircraft/store-helpers";
 export type {
@@ -61,31 +69,27 @@ export type {
 } from "@entities/aircraft/model";
 
 export interface AircraftSyncHooks {
-  readonly onAircraftAdded?: (snapshot: AircraftSyncedSnapshot) => void;
+  readonly onAircraftAdded?: (snapshot: AircraftSyncedSnapshot) => void | Promise<void>;
   readonly onAircraftMutated?: (snapshot: AircraftSyncedSnapshot) => void;
   readonly onAircraftClosedOut?: (tail: string, stationIcao: string, turnId: string) => void;
+  readonly onAircraftDetachedTeardown?: (tail: string, stationIcao: string, aircraftId: string) => void | Promise<void>;
+  readonly onAircraftLeftTurn?: (tail: string, stationIcao: string, turnId: string) => void;
 }
 
 const ACTIVE_AC_STORAGE_KEY = "wngman_active_ac_id_v2";
 let tabsCache: AircraftTabRecord[] = [];
-const removedTabIds = new Set<string>();
 let activeAircraftId: string | null = null;
 let syncHooks: AircraftSyncHooks = {};
 
-registerActiveTimerCountProvider(() =>
-  tabsCache.reduce((sum, tab) => sum + tab.timers.length, 0)
-);
+registerActiveTimerCountProvider(() => tabsCache.reduce((sum, tab) => sum + tab.timers.length, 0));
 
 export function registerAircraftSyncHooks(hooks: AircraftSyncHooks): void {
   syncHooks = { ...syncHooks, ...hooks };
 }
 
 function readSavedActiveIdFromLocal(): string | null {
-  try {
-    return typeof localStorage !== "undefined" ? localStorage.getItem(ACTIVE_AC_STORAGE_KEY) : null;
-  } catch {
-    return null;
-  }
+  try { return typeof localStorage !== "undefined" ? localStorage.getItem(ACTIVE_AC_STORAGE_KEY) : null; }
+  catch { return null; }
 }
 
 function saveActiveIdToLocal(id: string | null): void {
@@ -95,22 +99,16 @@ function saveActiveIdToLocal(id: string | null): void {
       if (id) localStorage.setItem(ACTIVE_AC_STORAGE_KEY, id);
       else localStorage.removeItem(ACTIVE_AC_STORAGE_KEY);
     }
-  } catch {
-    // Ignore Web Storage restrictions
-  }
+  } catch { /* Ignore Web Storage restrictions */ }
 }
 
-async function persistTab(
-  updated: AircraftTabRecord,
-  reason: string,
-  broadcastSync = true
-): Promise<AircraftTabRecord> {
-  if (removedTabIds.has(updated.id)) throw new Error("AIRCRAFT_TAB_CLOSED");
+async function persistTab(updated: AircraftTabRecord, reason: string, broadcastSync = true): Promise<AircraftTabRecord> {
+  if (isAircraftTabRemoved(updated.id)) throw new Error("AIRCRAFT_TAB_CLOSED");
   const crewUnlocked = isCrewUnlocked();
   const toSave: AircraftTabRecord =
     broadcastSync && crewUnlocked && !updated.dirtySync ? { ...updated, dirtySync: true } : updated;
   await idbPut(IDB_STORES.AIRCRAFT_TABS, toSave);
-  if (removedTabIds.has(toSave.id)) {
+  if (isAircraftTabRemoved(toSave.id)) {
     await idbDelete(IDB_STORES.AIRCRAFT_TABS, toSave.id).catch(() => {});
     throw new Error("AIRCRAFT_TAB_CLOSED");
   }
@@ -118,14 +116,10 @@ async function persistTab(
   tabsCache = idx !== -1 ? tabsCache.map((t, i) => (i === idx ? toSave : t)) : [...tabsCache, toSave];
   syncAircraftTimerTickLoop();
   emitAppEvent("aircraft_changed", { activeAircraftId, reason });
-  if (reason !== "remote_patch" && reason !== "init" && reason !== "sync_ack") {
-    broadcastTabStoreMutation("aircraft");
-  }
+  if (reason !== "remote_patch" && reason !== "init" && reason !== "sync_ack") broadcastTabStoreMutation("aircraft");
   if (broadcastSync) {
     const outbound = retainStagedItemsInOutboundSnapshot(toSave, toSyncedAircraftSnapshot(toSave));
-    if (crewUnlocked) {
-      recordDurableOutboxPatch(outbound);
-    }
+    if (crewUnlocked) recordDurableOutboxPatch(outbound);
     syncHooks.onAircraftMutated?.(outbound);
   }
   return toSave;
@@ -133,6 +127,15 @@ async function persistTab(
 
 bindStagedUndoStoreAdapter({ getById: getAircraftById, persistTab });
 bindAircraftMediaStoreAdapter({ getById: getAircraftById, persistTab });
+registerOutboxTailByIdResolver((id) => getAircraftById(id)?.tail ?? getPendingRailRemoveTab(id)?.tail);
+bindRailRemoveStoreAdapter({
+  getTabs: () => tabsCache,
+  setTabs: (next) => { tabsCache = next; },
+  getActiveId: () => activeAircraftId,
+  setActiveId: saveActiveIdToLocal,
+  onTearDownComms: (tail, sta, acId) => syncHooks.onAircraftDetachedTeardown?.(tail, sta, acId),
+  onNotifyLeaveTurn: (tail, sta, turnId) => syncHooks.onAircraftLeftTurn?.(tail, sta, turnId)
+});
 
 export async function markAircraftTabSyncedClean(tailRaw: string, turnId: string): Promise<void> {
   const tail = tailRaw.trim().toUpperCase();
@@ -145,7 +148,7 @@ export async function markAircraftTabSyncedClean(tailRaw: string, turnId: string
 }
 
 export async function initAircraftStore(): Promise<readonly AircraftTabRecord[]> {
-  removedTabIds.clear();
+  resetRemovedAndPendingRailState();
   await loadDurableAircraftOutbox();
   const stored = await idbGetAll<AircraftTabRecord>(IDB_STORES.AIRCRAFT_TABS);
   tabsCache = stored
@@ -208,6 +211,14 @@ export async function openOrFocusAircraftTab(
   const normalizedTail = normalizeAircraftLaunchTail(tailRaw);
   if (!normalizedTail) return { ok: false, error: "ENTER A VALID TAIL NUMBER" };
 
+  const restoredStaged = cancelPendingRailRemoveForReopen(normalizedTail);
+  if (restoredStaged) {
+    return { ok: true, aircraft: restoredStaged };
+  }
+  if (getPendingRailRemoveTab()) {
+    await flushPendingGlobalUndo();
+  }
+
   const existing = tabsCache.find((t) => t.tail === normalizedTail);
   if (existing) {
     setActiveAircraft(existing.id);
@@ -228,12 +239,14 @@ export async function openOrFocusAircraftTab(
     now: Date.now()
   });
 
-  removedTabIds.delete(created.id);
+  clearRemovedAircraftTabForTail(created.tail, created.id);
   saveActiveIdToLocal(created.id);
   await persistTab(created, "added", false);
-  syncHooks.onAircraftAdded?.(toSyncedAircraftSnapshot(created));
+  const addedTask = Promise.resolve(
+    syncHooks.onAircraftAdded?.(toSyncedAircraftSnapshot(created))
+  ).catch(() => {});
   if (options.autoFetchFlight !== false && isCrewUnlocked()) {
-    void refreshAircraftFlightData(created.id, false);
+    void addedTask.then(() => refreshAircraftFlightData(created.id, false));
   }
   return { ok: true, aircraft: created };
 }
@@ -324,32 +337,17 @@ export async function setAircraftFleet(
   const ac = getAircraftById(aircraftId);
   if (!ac) return { ok: false, error: "AIRCRAFT NOT FOUND" };
   const fleet = normalizeFleetCode(fleetRaw);
-  if (ac.fleet !== fleet && computeAircraftSafetyCounts(ac).openCowlCount > 0) {
-    return {
-      ok: false,
-      blockedByOpenCowls: true,
-      error: "LATCH OR RESET OPEN COWLS / DOORS BEFORE CHANGING FLEET"
-    };
-  }
+  const blockedErr = { ok: false, blockedByOpenCowls: true, error: "LATCH OR RESET OPEN COWLS / DOORS BEFORE CHANGING FLEET" } as const;
+  if (ac.fleet !== fleet && computeAircraftSafetyCounts(ac).openCowlCount > 0) return blockedErr;
   await saveKnownTailPreferences(ac.tail, { fleetOverride: fleet });
   const latest = getAircraftById(aircraftId);
   if (!latest) return { ok: false, error: "AIRCRAFT NOT FOUND" };
-  if (latest.fleet !== fleet && computeAircraftSafetyCounts(latest).openCowlCount > 0) {
-    return {
-      ok: false,
-      blockedByOpenCowls: true,
-      error: "LATCH OR RESET OPEN COWLS / DOORS BEFORE CHANGING FLEET"
-    };
-  }
+  if (latest.fleet !== fleet && computeAircraftSafetyCounts(latest).openCowlCount > 0) return blockedErr;
   const now = Date.now();
   const mergedDoors = new Map<string, DoorCardDefinition>();
   for (const d of latest.syncedDoors) mergedDoors.set(d.id, d);
   for (const d of collectCustomDoorsForFleet(fleet)) mergedDoors.set(d.id, d);
-  await persistTab(
-    { ...latest, fleet, syncedDoors: Array.from(mergedDoors.values()), lastActionAt: now, updatedAt: now },
-    "fleet_changed",
-    true
-  );
+  await persistTab({ ...latest, fleet, syncedDoors: Array.from(mergedDoors.values()), lastActionAt: now, updatedAt: now }, "fleet_changed", true);
   return { ok: true };
 }
 
@@ -525,7 +523,7 @@ async function archiveAndRemoveTab(
   reason: string,
   closedAtOverride?: number
 ): Promise<void> {
-  removedTabIds.add(target.id);
+  markRemovedAircraftTab(target.id, target.tail);
   clearAllStagedSuppressionsForTail(target.tail);
   dismissGlobalUndoWithoutCommit(target.id);
   tabsCache = tabsCache.filter((t) => t.id !== target.id);
@@ -577,9 +575,12 @@ export async function handleRemoteAircraftCloseout(
   options: RemoteCloseoutMatchOptions = {}
 ): Promise<boolean> {
   const tail = tailRaw.trim().toUpperCase();
-  const target = tabsCache.find(
-    (t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao)
-  );
+  const staged = getPendingRailRemoveTab(tail);
+  if (staged && (!stationIcao || staged.stationIcao === stationIcao) && shouldAcceptRemoteAircraftCloseout(staged, options)) {
+    await flushPendingGlobalUndo(staged.id);
+    return true;
+  }
+  const target = tabsCache.find((t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao));
   if (!target || !shouldAcceptRemoteAircraftCloseout(target, options)) return false;
   if (
     computeAircraftSafetyCounts(target).hasOpenSafetyItem ||
@@ -603,7 +604,10 @@ export async function applyRemoteAircraftPatch(
 ): Promise<void> {
   const tail = tailRaw.trim().toUpperCase();
   const target = tabsCache.find((t) => t.tail === tail && (!stationIcao || t.stationIcao === stationIcao));
-  if (!target) return;
+  if (!target) {
+    applyRemotePatchToPendingRailRemove(tail, stationIcao, filterRemotePatchAgainstStagedSuppressions(tail, remotePatch));
+    return;
+  }
 
   const remoteTurn = typeof remotePatch.turnId === "string" ? remotePatch.turnId.trim() : "";
   const localTurn = (target.turnId ?? "").trim();
@@ -654,7 +658,7 @@ export async function importOpenAircraftSnapshot(
   snapshots: readonly AircraftSyncedSnapshot[],
   resolution: AircraftConflictResolution = "replace_tabs"
 ): Promise<void> {
-  removedTabIds.clear();
+  resetRemovedAndPendingRailState();
   const planned = planAircraftTabsRestore(snapshots, tabsCache, resolution, Date.now());
   await idbRunReadwriteTransaction([IDB_STORES.AIRCRAFT_TABS], (tx) => {
     const store = tx.objectStore(IDB_STORES.AIRCRAFT_TABS);

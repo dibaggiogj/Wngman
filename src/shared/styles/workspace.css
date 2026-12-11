@@ -299,6 +299,19 @@
 .btn-closeout:hover:not(:disabled):not(.blocked) { border-color: var(--accent); background-color: var(--surface-hover); }
 .btn-closeout.blocked { background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); }
 
+/* AIRCRAFT OVERVIEW Bottom Utility Zone (Wide: REMOVE FROM RAIL Left | CLOSE OUT Right; Compact: Stacked) */
+.ac-bottom-utility-row { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 10px; align-items: stretch; }
+.btn-remove-rail { position: relative; overflow: hidden; min-height: 52px; font-size: 0.88rem; font-weight: 900; letter-spacing: 0.04em; background-color: var(--bg-elev); border: 1.5px solid var(--border-strong); color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn-remove-rail:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--accent); background-color: var(--surface-hover); color: var(--text); }
+.btn-remove-rail:active:not(:disabled) { transform: none; }
+.btn-remove-rail[aria-disabled="true"] { background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); cursor: not-allowed; }
+.ac-remove-rail-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--hold-fill-overlay); pointer-events: none; }
+.ac-remove-rail-label { position: relative; z-index: 1; pointer-events: none; }
+.remove-rail-modal-stack { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.remove-rail-modal-lead { font-size: 0.86rem; font-weight: 800; line-height: 1.42; color: var(--text); }
+.remove-rail-modal-line { font-size: 0.82rem; font-weight: 800; line-height: 1.4; color: var(--text-muted); padding-top: 8px; border-top: 1px solid var(--border); }
+.remove-rail-modal-line.is-caution { color: var(--accent-ink); }
+
 /* COWLS / DOORS 1-Tap State Cards & Far-Left Reset X */
 .cowl-section-label { margin: 4px 0 2px; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
 .cowl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -444,5 +457,8 @@
   .ac-action-btn { font-size: 0.78rem; letter-spacing: 0.03em; padding: 8px 6px; }
   .ac-action-btn:has(> .td-head-s) { flex-direction: column; gap: 2px; }
   .ac-tasks-btn { font-size: 0.78rem; padding: 8px 6px; }
+  .ac-bottom-utility-row { display: flex; flex-direction: column; gap: 8px; }
+  .ac-bottom-utility-row > .btn-closeout { order: 1; width: 100%; }
+  .ac-bottom-utility-row > .btn-remove-rail { order: 2; width: 100%; min-height: 48px; font-size: 0.84rem; padding: 10px 10px; }
   .btn-closeout { font-size: 0.84rem; padding: 10px 10px; }
 }

@@ -639,3 +639,11 @@ export async function removeAircraftPhotoBinary(meta: LocalPhotoMeta): Promise<v
 export async function purgeAircraftPhotosFolder(acId: string): Promise<void> {
   await deleteLocalPrefix(`${AC_PHOTOS_ROOT}/${acId}`);
 }
+
+export {
+  buildAcRoomId,
+  evaluateRailRemovePolicy,
+  type RailRemovePolicyContext,
+  type RailRemovePolicyResult,
+  type RailRemoveTier
+} from "@entities/aircraft/rail-remove";

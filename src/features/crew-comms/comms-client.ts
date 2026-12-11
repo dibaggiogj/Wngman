@@ -7,8 +7,8 @@ import {
 import {
   bindAircraftSyncLifecycle, closeAircraftWatchSocket, flushPendingAircraftPatches,
   handleRevokedCrewTokenError, hasPendingAircraftPatches, joinOrSyncAllOpenAircraft,
-  makeAircraftRoomId, registerCommsRoomBridge, registerRevokedCommsHook,
-  resetAircraftSyncLiveBindings, syncPassiveAircraftWatchSocket
+  makeAircraftRoomId, registerCommsRoomBridge, registerDetachedAircraftRoomTeardown,
+  registerRevokedCommsHook, resetAircraftSyncLiveBindings, syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-sync";
 import { getWatchSocketSnapshot } from "@features/crew-comms/ac-watch-socket";
 import {
@@ -95,6 +95,11 @@ function viewedRoomId(): string {
 
 export function getActiveCommsRoom(): ActiveCommsRoomSnapshot {
   return roomState;
+}
+
+export function getActiveVoiceRoomId(): string {
+  const v = getVoiceSnapshot();
+  return v.joined || v.desiredJoined || v.joining ? roomState.roomId : "";
 }
 
 export function getPocketLockContext(): PocketLockRoomContext {
@@ -495,6 +500,15 @@ export function initCrewCommsFeature(): void {
   registerRevokedCommsHook(() => {
     teardownAllLiveCommsForRevokeOrSwitch();
   });
+  registerDetachedAircraftRoomTeardown(async (tail, stationIcao) => {
+    const targetRoomId = makeAircraftRoomId(stationIcao, tail);
+    if (
+      roomState.roomType === "ac" &&
+      (roomState.roomId === targetRoomId || roomState.tail.toUpperCase() === tail)
+    ) {
+      await leaveActiveCommsRoom();
+    }
+  });
   registerManualSyncCallbacks({
     flushPatches: flushPendingAircraftPatches,
     syncOpenAircraft: joinOrSyncAllOpenAircraft,
@@ -571,7 +585,13 @@ export function initCrewCommsFeature(): void {
   });
 
   onAppEvent("aircraft_changed", ({ reason }) => {
-    if (reason === "focus" || reason === "added" || reason === "closed_out") {
+    if (
+      reason === "focus" ||
+      reason === "added" ||
+      reason === "closed_out" ||
+      reason === "removed_from_rail" ||
+      reason === "rail_remove_undone"
+    ) {
       syncPassiveAircraftWatchSocket();
       broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
     }
