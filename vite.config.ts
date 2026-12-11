@@ -38,12 +38,13 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id): string | undefined {
-          if (id.includes("node_modules/pdfjs-dist")) return "vendor-pdf";
-          if (id.includes("node_modules/leaflet")) return "vendor-map";
+          const normId = id.replace(/\\/g, "/");
+          if (normId.includes("/node_modules/pdfjs-dist")) return "vendor-pdf";
+          if (normId.includes("/node_modules/leaflet")) return "vendor-map";
           if (
-            id.includes("node_modules/jsqr") ||
-            id.includes("node_modules/fflate") ||
-            id.includes("node_modules/zod")
+            normId.includes("/node_modules/jsqr") ||
+            normId.includes("/node_modules/fflate") ||
+            normId.includes("/node_modules/zod")
           ) {
             return "vendor-qr-zip";
           }

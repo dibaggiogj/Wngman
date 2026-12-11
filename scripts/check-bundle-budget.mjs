@@ -19,6 +19,7 @@ const ALLOWED_LICENSES = new Set([
 const BUDGETS_GZIP_KB = {
   coreJsTotal: 120,
   lazyJsTotal: 185,
+  desktopRouteJsTotal: 65,
   cssTotal: 45,
   vendorMapChunk: 120,
   vendorQrZipChunk: 120,
@@ -91,6 +92,8 @@ function verifyDistBudgets(failures) {
   let coreJsKb = 0;
   let lazyJsKb = 0;
   let lazyChunkCount = 0;
+  let desktopRouteJsKb = 0;
+  let desktopChunkCount = 0;
   let cssTotalKb = 0;
 
   if (existsSync(ASSETS_DIR)) {
@@ -99,10 +102,22 @@ function verifyDistBudgets(failures) {
       if (!statSync(full).isFile()) continue;
       const ext = extname(file).toLowerCase();
       const kb = gzipSizeKb(full);
+      const isDesktopOnlyAsset = file.startsWith("desktop-");
 
       if (ext === ".css" || ext === ".js" || ext === ".mjs") {
         const expectedPrecacheUrl = `"/assets/${file}"`;
-        if (!swSource.includes(expectedPrecacheUrl)) {
+        if (isDesktopOnlyAsset) {
+          if (swSource.includes(expectedPrecacheUrl)) {
+            failures.push(
+              `[SW PRECACHE ISOLATION] Desktop-only asset "/assets/${file}" must NOT be in dist/sw.js PRECACHE_URLS.`
+            );
+          }
+          if (entryAssetFiles.has(file)) {
+            failures.push(
+              `[BOOT PRELOAD] Desktop-only asset "${file}" (${kb.toFixed(1)} KB gz) is referenced in dist/index.html boot tags (expected 0 desktop-* boot preloads).`
+            );
+          }
+        } else if (!swSource.includes(expectedPrecacheUrl)) {
           failures.push(
             `[SW PRECACHE] Asset "/assets/${file}" is missing from dist/sw.js PRECACHE_URLS.`
           );
@@ -112,6 +127,28 @@ function verifyDistBudgets(failures) {
       if (ext === ".css") {
         cssTotalKb += kb;
       } else if (ext === ".js" || ext === ".mjs") {
+        if (isDesktopOnlyAsset) {
+          desktopRouteJsKb += kb;
+          desktopChunkCount += 1;
+          continue;
+        }
+
+        const chunkSource = readFileSync(full, "utf8");
+        if (/(?:from|import)\s*["']\.\/desktop-[^"']+["']/.test(chunkSource)) {
+          failures.push(
+            `[DESKTOP ISOLATION] SW-precached chunk "${file}" statically imports a desktop-* chunk.`
+          );
+        }
+        if (
+          !file.startsWith("index-") &&
+          !file.startsWith("admin-page-") &&
+          /\bdesktop-[A-Za-z0-9_-]+\.(?:js|mjs)\b/.test(chunkSource)
+        ) {
+          failures.push(
+            `[DESKTOP ISOLATION] Mechanic SW-precached chunk "${file}" references a desktop-* chunk (keep shared schemas in mechanic-precached chunks).`
+          );
+        }
+
         const isBootEntryOrCoreWorker =
           entryAssetFiles.has(file) || file.startsWith("opfs.worker");
 
@@ -186,6 +223,11 @@ function verifyDistBudgets(failures) {
       `[BUDGET] Lazy on-demand JS chunks total ${lazyJsKb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.lazyJsTotal} KB).`
     );
   }
+  if (desktopRouteJsKb > BUDGETS_GZIP_KB.desktopRouteJsTotal) {
+    failures.push(
+      `[BUDGET] Desktop-only route JS chunks total ${desktopRouteJsKb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.desktopRouteJsTotal} KB).`
+    );
+  }
   if (cssTotalKb > BUDGETS_GZIP_KB.cssTotal) {
     failures.push(
       `[BUDGET] Total CSS is ${cssTotalKb.toFixed(1)} KB gzipped (limit ${BUDGETS_GZIP_KB.cssTotal} KB).`
@@ -213,7 +255,7 @@ function verifyDistBudgets(failures) {
   }
 
   console.log(
-    `DownLock HUD Bundle Check: Core JS ${coreJsKb.toFixed(1)} KB gz | Lazy JS ${lazyJsKb.toFixed(1)} KB gz (${lazyChunkCount} chunks, all SW-precached) | CSS ${cssTotalKb.toFixed(1)} KB gz`
+    `DownLock HUD Bundle Check: Core JS ${coreJsKb.toFixed(1)} KB gz | Lazy JS ${lazyJsKb.toFixed(1)} KB gz (${lazyChunkCount} SW-precached chunks) | Desktop Route JS ${desktopRouteJsKb.toFixed(1)} KB gz (${desktopChunkCount} non-precached chunks) | CSS ${cssTotalKb.toFixed(1)} KB gz`
   );
 }
 

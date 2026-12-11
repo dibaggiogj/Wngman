@@ -1,62 +1,53 @@
 import {
   getAdminSessionEmail,
-  handleAdminAuthFailure,
   isAdminSessionUnlocked,
   logoutAdminSession,
   openOwnerUnlockModal
 } from "@pages/admin/admin-auth";
-import {
-  renderAdminCostsTab,
-  renderAdminCrewSecurityTab,
-  renderAdminFlightQuotaTab
-} from "@pages/admin/admin-tabs";
-import { FEEDBACK_RATING_CATEGORIES } from "@shared/config/constants";
+import type {
+  AdminFeedbackFilterState,
+  AdminTabId,
+  fetchAndApplyAdminSummaryBadges as FetchSummaryBadgesFn,
+  renderAdminActiveTabPanel as RenderActiveTabFn
+} from "@pages/admin/desktop-admin-panels";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import { formatDateTime24 } from "@shared/lib/format";
-import { apiFetchJson } from "@shared/lib/http";
-import { createUiIcon } from "@shared/ui/icons";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { showToast } from "@shared/ui/toast-modal";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-type AdminTabId = "feedback" | "flight" | "costs" | "crew";
-
-interface AdminSummaryResponse {
-  readonly openFeedback: number;
-  readonly unsubmittedCosts: number;
+interface AdminDesktopPanelsModule {
+  readonly fetchAndApplyAdminSummaryBadges: typeof FetchSummaryBadgesFn;
+  readonly renderAdminActiveTabPanel: typeof RenderActiveTabFn;
 }
 
-interface AdminFeedbackItem {
-  readonly id: string;
-  readonly category: string;
-  readonly status: string;
-  readonly station?: string;
-  readonly appVersion?: string;
-  readonly title?: string;
-  readonly message?: string;
-  readonly severity?: string;
-  readonly diagnostics?: string;
-  readonly ratings?: Readonly<Record<string, number>>;
-  readonly createdAt: number;
-}
+let cachedAdminPanels: AdminDesktopPanelsModule | null = null;
+let adminPanelsPromise: Promise<AdminDesktopPanelsModule> | null = null;
 
-interface AdminFeedbackResponse {
-  readonly items: readonly AdminFeedbackItem[];
-  readonly nextCursor?: string | null;
-  readonly summary: {
-    readonly total: number;
-    readonly openCount: number;
-    readonly averages: Readonly<Record<string, number>>;
-  };
+function loadAdminDesktopPanels(): Promise<AdminDesktopPanelsModule> {
+  if (cachedAdminPanels) return Promise.resolve(cachedAdminPanels);
+  if (!adminPanelsPromise) {
+    adminPanelsPromise = loadLazyChunk("ADMIN_PANELS_CHUNK_ERR", () =>
+      import("@pages/admin/desktop-admin-panels")
+    )
+      .then((mod) => {
+        cachedAdminPanels = mod;
+        return mod;
+      })
+      .catch((err: unknown) => {
+        adminPanelsPromise = null;
+        throw err;
+      });
+  }
+  return adminPanelsPromise;
 }
 
 export function mountAdminPage(container: HTMLElement): void {
   container.innerHTML = "";
   let activeTab: AdminTabId = "feedback";
-  let fbCategoryFilter = "ALL";
-  let fbStatusFilter = "ALL";
+  const fbFilters: AdminFeedbackFilterState = {
+    category: "ALL",
+    status: "ALL"
+  };
   let viewRenderSeq = 0;
   let summarySeq = 0;
 
@@ -143,292 +134,26 @@ export function mountAdminPage(container: HTMLElement): void {
 
   const refreshSummaryBadges = (): void => {
     if (!isAdminSessionUnlocked()) return;
+    if (
+      !cachedAdminPanels &&
+      typeof navigator !== "undefined" &&
+      navigator.onLine === false
+    ) {
+      return;
+    }
     summarySeq += 1;
     const reqSeq = summarySeq;
-    void apiFetchJson<AdminSummaryResponse>("/api/admin/summary", {
-      auth: "admin",
-      diagnosticScope: "ADMIN_SUMMARY"
-    })
-      .then((sum) => {
-        if (reqSeq !== summarySeq) return;
-        fbBadge.textContent = String(sum.openFeedback);
-        fbBadge.classList.toggle("hidden", !(sum.openFeedback > 0));
-        costsBadge.textContent = String(sum.unsubmittedCosts);
-        costsBadge.classList.toggle("hidden", !(sum.unsubmittedCosts > 0));
-      })
-      .catch((err: unknown) => {
-        handleAdminAuthFailure(err);
-      });
-  };
-
-  const buildFeedbackQueryPath = (cursor?: string | null): string => {
-    const qs = new URLSearchParams({ limit: "50" });
-    if (fbStatusFilter !== "ALL") qs.set("status", fbStatusFilter);
-    if (fbCategoryFilter !== "ALL") qs.set("category", fbCategoryFilter);
-    if (cursor) qs.set("cursor", cursor);
-    return `/api/admin/feedback?${qs.toString()}`;
-  };
-
-  const renderFeedbackInbox = async (expectedSeq: number): Promise<void> => {
-    bodyHost.innerHTML = `<div class="empty-note">LOADING FEEDBACK INBOX...</div>`;
-    try {
-      const data = await apiFetchJson<AdminFeedbackResponse>(
-        buildFeedbackQueryPath(),
-        { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
-      );
-      if (expectedSeq !== viewRenderSeq || activeTab !== "feedback") return;
-      bodyHost.innerHTML = "";
-      let loadedItems: AdminFeedbackItem[] = [...data.items];
-      let nextCursor: string | null = data.nextCursor ?? null;
-
-      const summaryCard = document.createElement("div");
-      summaryCard.className = "admin-card";
-      const sumGrid = document.createElement("div");
-      sumGrid.className = "admin-stat-grid";
-
-      const openStat = document.createElement("div");
-      openStat.className = "admin-stat-box";
-      openStat.innerHTML = `<div class="admin-stat-label">OPEN / TOTAL</div>`;
-      const openVal = document.createElement("div");
-      openVal.className = "admin-stat-val";
-      openVal.textContent = `${data.summary.openCount} / ${data.summary.total}`;
-      openStat.appendChild(openVal);
-      sumGrid.appendChild(openStat);
-
-      for (const cat of FEEDBACK_RATING_CATEGORIES) {
-        const avg = data.summary.averages?.[cat.id] ?? 0;
-        const box = document.createElement("div");
-        box.className = "admin-stat-box";
-        const l = document.createElement("div");
-        l.className = "admin-stat-label";
-        setNonDanglingText(l, cat.label);
-        const v = document.createElement("div");
-        v.className = "admin-stat-val";
-        if (avg > 0) {
-          v.append(
-            document.createTextNode(avg.toFixed(1)),
-            createUiIcon("star", { filled: true })
-          );
-        } else {
-          v.textContent = "--";
-        }
-        box.append(l, v);
-        sumGrid.appendChild(box);
-      }
-
-      const filterRow = document.createElement("div");
-      filterRow.className = "admin-filter-row";
-
-      const catSelect = document.createElement("select");
-      for (const c of ["ALL", "FEEDBACK", "BUG", "FEATURE"]) {
-        const opt = document.createElement("option");
-        opt.value = c;
-        opt.textContent = `CATEGORY: ${c}`;
-        catSelect.appendChild(opt);
-      }
-      catSelect.value = fbCategoryFilter;
-
-      const stSelect = document.createElement("select");
-      for (const s of ["ALL", "OPEN", "REVIEWING", "PLANNED", "RESOLVED", "ARCHIVED"]) {
-        const opt = document.createElement("option");
-        opt.value = s;
-        opt.textContent = `STATUS: ${s}`;
-        stSelect.appendChild(opt);
-      }
-      stSelect.value = fbStatusFilter;
-
-      filterRow.append(catSelect, stSelect);
-      summaryCard.append(sumGrid, filterRow);
-      bodyHost.appendChild(summaryCard);
-
-      const listWrap = document.createElement("div");
-      listWrap.className = "admin-list";
-      bodyHost.appendChild(listWrap);
-
-      const renderFilteredItems = (): void => {
-        listWrap.innerHTML = "";
-        const filtered = loadedItems.filter((it) => {
-          const catOk =
-            fbCategoryFilter === "ALL" ||
-            it.category.toUpperCase() === fbCategoryFilter;
-          const stOk =
-            fbStatusFilter === "ALL" ||
-            it.status.toUpperCase() === fbStatusFilter;
-          return catOk && stOk;
+    void loadAdminDesktopPanels()
+      .then((panels) => {
+        panels.fetchAndApplyAdminSummaryBadges({
+          fbBadge,
+          costsBadge,
+          isCurrentSummaryReq: () => reqSeq === summarySeq
         });
-
-        if (filtered.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "empty-note";
-          empty.textContent = "NO SUBMISSIONS MATCH CURRENT FILTERS";
-          listWrap.appendChild(empty);
-          return;
-        }
-
-        for (const item of filtered) {
-          const card = document.createElement("div");
-          card.className = "admin-list-item";
-
-          const head = document.createElement("div");
-          head.className = "admin-item-head";
-          const leftMeta = document.createElement("div");
-          leftMeta.style.fontWeight = "900";
-          const sevPart = item.severity ? ` • ${item.severity}` : "";
-          leftMeta.textContent = `[${item.category}${sevPart}] STA: ${item.station || "---"} • V${item.appVersion || "2.0.0"}`;
-
-          const rightTime = document.createElement("span");
-          rightTime.className = "muted";
-          rightTime.textContent = formatDateTime24(item.createdAt);
-          head.append(leftMeta, rightTime);
-          card.appendChild(head);
-
-          if (item.title) {
-            const t = document.createElement("div");
-            t.className = "admin-item-title";
-            t.textContent = item.title;
-            card.appendChild(t);
-          }
-
-          if (item.ratings && Object.values(item.ratings).some((n) => n > 0)) {
-            const starsLine = document.createElement("div");
-            starsLine.className = "admin-item-stars";
-            starsLine.textContent = Object.entries(item.ratings)
-              .filter(([, v]) => v > 0)
-              .map(([k, v]) => `${k.toUpperCase()}: ${v}/5`)
-              .join(" | ");
-            card.appendChild(starsLine);
-          }
-
-          if (item.message) {
-            const body = document.createElement("div");
-            body.className = "admin-item-body";
-            body.textContent = item.message;
-            card.appendChild(body);
-          }
-
-          if (item.diagnostics) {
-            const pre = document.createElement("pre");
-            pre.className = "doc-card-pre";
-            pre.style.fontSize = "0.72rem";
-            pre.textContent = item.diagnostics;
-            card.appendChild(pre);
-          }
-
-          const actions = document.createElement("div");
-          actions.className = "admin-item-actions";
-
-          const statusSel = document.createElement("select");
-          statusSel.className = "admin-inline-select";
-          for (const s of ["OPEN", "REVIEWING", "PLANNED", "RESOLVED", "ARCHIVED"]) {
-            const opt = document.createElement("option");
-            opt.value = s;
-            opt.textContent = s;
-            statusSel.appendChild(opt);
-          }
-          statusSel.value = item.status.toUpperCase();
-          statusSel.addEventListener("change", () => {
-            void apiFetchJson("/api/admin/feedback", {
-              method: "PUT",
-              auth: "admin",
-              body: { id: item.id, status: statusSel.value },
-              diagnosticScope: "ADMIN_FEEDBACK"
-            })
-              .then(() => {
-                showToast("STATUS UPDATED", "info");
-                refreshSummaryBadges();
-              })
-              .catch((err: unknown) => {
-                if (!handleAdminAuthFailure(err)) {
-                  showToast("STATUS UPDATE FAILED", "error");
-                }
-              });
-          });
-
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "btn-danger-sm";
-          delBtn.textContent = "DELETE";
-          delBtn.addEventListener("click", () => {
-            void (async () => {
-              const ok = await openConfirmModal({
-                message: "PERMANENTLY DELETE THIS SUBMISSION?",
-                confirmLabel: "DELETE",
-                cancelLabel: "CANCEL",
-                tone: "danger"
-              });
-              if (!ok) return;
-              try {
-                await apiFetchJson(
-                  `/api/admin/feedback?id=${encodeURIComponent(item.id)}`,
-                  { method: "DELETE", auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
-                );
-                refreshSummaryBadges();
-                viewRenderSeq += 1;
-                void renderFeedbackInbox(viewRenderSeq);
-              } catch (err: unknown) {
-                if (!handleAdminAuthFailure(err)) {
-                  showToast("DELETE FAILED", "error");
-                }
-              }
-            })();
-          });
-
-          actions.append(statusSel, delBtn);
-          card.appendChild(actions);
-          listWrap.appendChild(card);
-        }
-
-        if (nextCursor) {
-          const moreBtn = document.createElement("button");
-          moreBtn.type = "button";
-          moreBtn.className = "btn-secondary btn-full";
-          moreBtn.id = "btn-admin-feedback-more";
-          moreBtn.textContent = "LOAD MORE SUBMISSIONS";
-          moreBtn.addEventListener("click", () => {
-            if (!nextCursor) return;
-            moreBtn.disabled = true;
-            void apiFetchJson<AdminFeedbackResponse>(
-              buildFeedbackQueryPath(nextCursor),
-              { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
-            )
-              .then((page) => {
-                if (expectedSeq !== viewRenderSeq || activeTab !== "feedback") return;
-                const seen = new Set(loadedItems.map((i) => i.id));
-                loadedItems = [
-                  ...loadedItems,
-                  ...page.items.filter((i) => !seen.has(i.id))
-                ];
-                nextCursor = page.nextCursor ?? null;
-                renderFilteredItems();
-              })
-              .catch((err: unknown) => {
-                moreBtn.disabled = false;
-                if (!handleAdminAuthFailure(err)) {
-                  showToast("UNABLE TO LOAD MORE", "error");
-                }
-              });
-          });
-          listWrap.appendChild(moreBtn);
-        }
-      };
-
-      catSelect.addEventListener("change", () => {
-        fbCategoryFilter = catSelect.value;
-        viewRenderSeq += 1;
-        void renderFeedbackInbox(viewRenderSeq);
+      })
+      .catch(() => {
+        // Offline / desktop chunk unavailable — summary badges stay hidden
       });
-      stSelect.addEventListener("change", () => {
-        fbStatusFilter = stSelect.value;
-        viewRenderSeq += 1;
-        void renderFeedbackInbox(viewRenderSeq);
-      });
-
-      renderFilteredItems();
-    } catch (err: unknown) {
-      if (expectedSeq !== viewRenderSeq || activeTab !== "feedback") return;
-      if (handleAdminAuthFailure(err)) return;
-      bodyHost.innerHTML = `<div class="admin-error">UNABLE TO LOAD FEEDBACK INBOX</div>`;
-    }
   };
 
   const renderAdminView = (): void => {
@@ -471,20 +196,40 @@ export function mountAdminPage(container: HTMLElement): void {
     costsTabBtn.classList.toggle("active", activeTab === "costs");
     crewTabBtn.classList.toggle("active", activeTab === "crew");
 
-    refreshSummaryBadges();
     viewRenderSeq += 1;
     const seq = viewRenderSeq;
     const isStillActive = (): boolean => seq === viewRenderSeq;
 
-    if (activeTab === "feedback") {
-      void renderFeedbackInbox(seq);
-    } else if (activeTab === "flight") {
-      void renderAdminFlightQuotaTab(bodyHost, isStillActive);
-    } else if (activeTab === "costs") {
-      void renderAdminCostsTab(bodyHost, refreshSummaryBadges, isStillActive);
-    } else {
-      void renderAdminCrewSecurityTab(bodyHost, isStillActive);
+    if (
+      !cachedAdminPanels &&
+      typeof navigator !== "undefined" &&
+      navigator.onLine === false
+    ) {
+      bodyHost.innerHTML = `<div class="admin-error">CONNECT TO INTERNET TO LOAD OWNER ADMIN DATA</div>`;
+      return;
     }
+
+    refreshSummaryBadges();
+    void loadAdminDesktopPanels()
+      .then((panels) => {
+        if (!isStillActive()) return;
+        return panels.renderAdminActiveTabPanel({
+          activeTab,
+          bodyHost,
+          filters: fbFilters,
+          isStillActive,
+          onRefreshSummary: refreshSummaryBadges,
+          onReloadFeedback: () => {
+            if (activeTab === "feedback") {
+              renderAdminView();
+            }
+          }
+        });
+      })
+      .catch(() => {
+        if (!isStillActive()) return;
+        bodyHost.innerHTML = `<div class="admin-error">UNABLE TO LOAD OWNER ADMIN DATA</div>`;
+      });
   };
 
   fbTabBtn.addEventListener("click", () => {

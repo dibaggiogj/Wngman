@@ -41,6 +41,7 @@ import { mountHomePage } from "@pages/home/home-page";
 import { mountProfilePage } from "@pages/profile/profile-page";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
+import { isStudioHashRoute } from "@shared/lib/format";
 import {
   bindVitePreloadErrorHandler,
   loadLazyChunk,
@@ -247,8 +248,25 @@ function registerPoliteServiceWorker(): void {
   }
 }
 
-export async function bootstrapWngmanApp(): Promise<void> {
-  bindVitePreloadErrorHandler();
+let mechanicAppBootstrapped = false;
+let hashRouteListenerBound = false;
+let activeStudioCtrl: { readonly unmount: () => void } | null = null;
+
+function ensureStudioHostElement(): HTMLElement {
+  let el = document.getElementById("studio-root");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "studio-root";
+    el.className = "studio-root hidden";
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+async function bootstrapMechanicWorkspace(): Promise<void> {
+  if (mechanicAppBootstrapped) return;
+  mechanicAppBootstrapped = true;
+
   bindGlobalDatabaseAndRejectionHooks();
 
   await safeInitStore("PROFILE_INIT_ERR", () => initProfileStore());
@@ -296,6 +314,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
       });
   };
 
+  let lobbiesMountedReady = false;
   const lazyPageMounts = new Map<PageId, Promise<void>>();
   const ensureLazyPageMounted = (page: PageId): void => {
     if (lazyPageMounts.has(page)) return;
@@ -346,6 +365,7 @@ export async function bootstrapWngmanApp(): Promise<void> {
           import("@pages/comms/comms-lazy-entry")
         ).then(({ mountLobbiesPage }) => {
           mountIfPresent("page-lobbies", mountLobbiesPage);
+          lobbiesMountedReady = true;
         });
     } else if (page === "comms") {
       loader = () =>
@@ -378,6 +398,21 @@ export async function bootstrapWngmanApp(): Promise<void> {
 
   onAppEvent("navigate", ({ page }) => {
     ensureLazyPageMounted(page);
+  });
+
+  onAppEvent("open_crew_access_handoff", () => {
+    if (lobbiesMountedReady) return;
+    ensureLazyPageMounted("lobbies");
+    const pending = lazyPageMounts.get("lobbies");
+    if (pending) {
+      void pending
+        .then(() => {
+          if (lobbiesMountedReady) {
+            emitAppEvent("open_crew_access_handoff", {});
+          }
+        })
+        .catch(() => {});
+    }
   });
 
   // Pre-warm lazy rail pages on finger/cursor contact (`pointerdown` / `pointerenter` / `focus`)
@@ -467,6 +502,77 @@ export async function bootstrapWngmanApp(): Promise<void> {
   initMultiTabSyncChannel();
 
   registerPoliteServiceWorker();
+}
+
+export async function bootstrapWngmanApp(): Promise<void> {
+  bindVitePreloadErrorHandler();
+
+  const enterStudioRoute = async (): Promise<void> => {
+    const appShell = document.querySelector<HTMLElement>(".app-shell");
+    appShell?.classList.add("hidden");
+    const hostEl = ensureStudioHostElement();
+    hostEl.classList.remove("hidden");
+    if (activeStudioCtrl) return;
+    const { mountStudioPage } = await loadLazyChunk("STUDIO_CHUNK_ERR", () =>
+      import("@pages/studio/desktop-studio-page")
+    );
+    if (!isStudioHashRoute(window.location.hash)) {
+      hostEl.classList.add("hidden");
+      appShell?.classList.remove("hidden");
+      return;
+    }
+    activeStudioCtrl = mountStudioPage({
+      hostEl,
+      onExitToMechanicApp: () => {
+        void exitStudioRoute();
+      }
+    });
+  };
+
+  const exitStudioRoute = async (): Promise<void> => {
+    if (activeStudioCtrl) {
+      const ctrl = activeStudioCtrl;
+      activeStudioCtrl = null;
+      ctrl.unmount();
+    }
+    const hostEl = document.getElementById("studio-root");
+    hostEl?.classList.add("hidden");
+    const appShell = document.querySelector<HTMLElement>(".app-shell");
+    appShell?.classList.remove("hidden");
+    if (
+      typeof window !== "undefined" &&
+      isStudioHashRoute(window.location.hash) &&
+      window.history?.replaceState
+    ) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}`
+      );
+    }
+    await bootstrapMechanicWorkspace();
+  };
+
+  if (!hashRouteListenerBound && typeof window !== "undefined") {
+    hashRouteListenerBound = true;
+    window.addEventListener("hashchange", () => {
+      if (isStudioHashRoute(window.location.hash)) {
+        void enterStudioRoute().catch(() => {});
+      } else if (activeStudioCtrl) {
+        void exitStudioRoute().catch(() => {});
+      }
+    });
+  }
+
+  if (
+    typeof window !== "undefined" &&
+    isStudioHashRoute(window.location.hash)
+  ) {
+    await enterStudioRoute();
+    return;
+  }
+
+  await bootstrapMechanicWorkspace();
 }
 
 if (typeof document !== "undefined") {

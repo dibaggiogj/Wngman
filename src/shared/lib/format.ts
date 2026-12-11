@@ -56,6 +56,11 @@ function rememberLearnedNonKIcao(sta3: string, icao4: string): void {
   learnedNonKIcaoBySta3.set(sta3, icao4);
 }
 
+export function isStudioHashRoute(rawHash: string): boolean {
+  const norm = rawHash.trim().toLowerCase();
+  return norm === "#studio" || norm === "#/studio";
+}
+
 export function escHtml(value: unknown): string {
   const str = value === null || value === undefined ? "" : String(value);
   return str
@@ -329,4 +334,55 @@ export function detectBrowserFamily(): DetectedBrowserFamily {
   if (/Chrome|Chromium|CriOS/i.test(ua)) return "chrome";
   if (/Safari/i.test(ua)) return "safari";
   return "generic";
+}
+
+const PACK_ID_SAFE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const PACK_ITEM_ID_SAFE_RE = /^[A-Za-z0-9][A-Za-z0-9.:/_-]{0,95}$/;
+
+export function sanitizeOptionalPackId(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return PACK_ID_SAFE_RE.test(trimmed) ? trimmed : undefined;
+}
+
+export function sanitizeOptionalPackItemId(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return PACK_ITEM_ID_SAFE_RE.test(trimmed) ? trimmed : undefined;
+}
+
+export async function readBlobBytesCompat(blob: Blob | File): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === "function") {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      resolve(
+        reader.result instanceof ArrayBuffer
+          ? new Uint8Array(reader.result)
+          : new Uint8Array(0)
+      );
+    };
+    reader.onerror = (): void => {
+      reject(reader.error ?? new Error("UNABLE TO READ FILE BYTES"));
+    };
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+export async function readBlobTextCompat(blob: Blob | File): Promise<string> {
+  if (typeof blob.text === "function") {
+    return blob.text();
+  }
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      resolve(typeof reader.result === "string" ? reader.result : "");
+    };
+    reader.onerror = (): void => {
+      reject(reader.error ?? new Error("UNABLE TO READ FILE TEXT"));
+    };
+    reader.readAsText(blob);
+  });
 }
