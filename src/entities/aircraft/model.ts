@@ -78,6 +78,7 @@ export interface AircraftLotoItem {
   readonly gridCol?: string;
   readonly gridLoc?: string;
   readonly custom: Readonly<Record<string, string>>;
+  readonly etopsSignificant?: boolean;
   readonly done: boolean;
   readonly pulledBy: string;
   readonly verifiedBy: string;
@@ -248,8 +249,15 @@ export function applyCowlDoorCardTap(
   };
 
   const stampLatched = (id: string): void => {
-    if (nowMs <= 0) return;
     const prev = nextMeta[id];
+    if (nowMs <= 0) {
+      if (prev?.etopsSignificant) {
+        const { etopsSignificant: _drop, ...rest } = prev;
+        if (Object.keys(rest).length > 0) nextMeta[id] = rest;
+        else delete nextMeta[id];
+      }
+      return;
+    }
     const resolvedUpdatedBy = actor || prev?.updatedBy || "";
     nextMeta[id] = {
       ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
@@ -388,14 +396,18 @@ export function applyVerifyAllCowlsDoorsWithMeta(
   for (const view of views) {
     if (view.state === "open") {
       nextStates[view.card.id] = "latched";
+      const prev = nextMeta[view.card.id];
       if (nowMs > 0) {
-        const prev = nextMeta[view.card.id];
         const resolvedUpdatedBy = actor || prev?.updatedBy || "";
         nextMeta[view.card.id] = {
           ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
           ...(resolvedUpdatedBy ? { updatedBy: resolvedUpdatedBy } : {}),
           updatedAt: nowMs
         };
+      } else if (prev?.etopsSignificant) {
+        const { etopsSignificant: _drop, ...rest } = prev;
+        if (Object.keys(rest).length > 0) nextMeta[view.card.id] = rest;
+        else delete nextMeta[view.card.id];
       }
     }
   }

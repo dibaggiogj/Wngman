@@ -100,6 +100,8 @@ function sanitizeLotoItems(raw: unknown, nowMs: number): AircraftLotoItem[] {
 
     const createdNum = Number(obj.createdAt);
     const attr = sanitizeAttribution(obj, nowMs);
+    const isEtopsSig =
+      obj.etopsSignificant === true || customOut._ETOPS_SIG === "1";
     seen.add(id);
     out.push({
       id,
@@ -114,6 +116,7 @@ function sanitizeLotoItems(raw: unknown, nowMs: number): AircraftLotoItem[] {
       ...(gridCol ? { gridCol } : {}),
       ...(gridLoc ? { gridLoc } : {}),
       custom: customOut,
+      ...(isEtopsSig ? { etopsSignificant: true } : {}),
       done: Boolean(obj.done),
       pulledBy: cleanMechanicCallsign(String(obj.pulledBy ?? "")),
       verifiedBy: cleanMechanicCallsign(String(obj.verifiedBy ?? "")),

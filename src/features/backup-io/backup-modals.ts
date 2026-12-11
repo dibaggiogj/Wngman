@@ -254,6 +254,28 @@ export async function openCompanyPackPreviewModal(
           headBanner.className = "backup-preview-summary slashed-nums";
           setTwoDisplayHeading(headBanner, diff.packName, verLabel, " • ");
 
+          const p = diff.profilePreview;
+          const profileBanner = document.createElement("div");
+          profileBanner.id = "company-pack-preview-profile";
+          profileBanner.className = "backup-preview-summary slashed-nums";
+          const fleetsLabel =
+            p.operatedFleets.length > 0 ? p.operatedFleets.join(", ") : "NONE";
+          const etopsLabel =
+            p.etopsMode === "by_tail"
+              ? `ETOPS BY TAIL NUMBER (${p.etopsTailCount} FLAGGED)`
+              : "NO ETOPS";
+          setNonDanglingText(
+            profileBanner,
+            `OPERATED FLEETS: ${fleetsLabel} • CARRIER FILTER: ${p.carrierDisplayLabel} • FLEET ROSTER: ${p.fleetRosterCount} ${p.fleetRosterCount === 1 ? "TAIL" : "TAILS"} • ETOPS: ${etopsLabel}`
+          );
+
+          const deltaBanner = document.createElement("div");
+          deltaBanner.id = "company-pack-preview-delta";
+          deltaBanner.className = "backup-preview-file-meta slashed-nums";
+          if (p.v2DeltaNotice) {
+            setNonDanglingText(deltaBanner, p.v2DeltaNotice);
+          }
+
           const diffBanner = document.createElement("div");
           diffBanner.id = "company-pack-preview-diff";
           diffBanner.className = "backup-preview-summary slashed-nums";
@@ -307,7 +329,11 @@ export async function openCompanyPackPreviewModal(
           );
 
           actions.append(cancelBtn, installBtn);
-          bodyEl.append(headBanner, diffBanner, fileNote, actions);
+          bodyEl.append(headBanner, profileBanner);
+          if (p.v2DeltaNotice) {
+            bodyEl.appendChild(deltaBanner);
+          }
+          bodyEl.append(diffBanner, fileNote, actions);
         };
 
         const renderCompletionStage = (res: CompanyPackInstallResult): void => {

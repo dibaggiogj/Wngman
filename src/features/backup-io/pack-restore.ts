@@ -51,6 +51,15 @@ import {
 } from "@entities/tasks/store";
 import { resolveBackupDocExtAndMime } from "@features/backup-io/backup-restore-engine";
 import {
+  applyFirstRunCompanyPackProfilePrefill,
+  areDocEtopsScopesEqual,
+  computeCompanyPackProfilePreviewInfo,
+  initCompanyPackPrefsStore,
+  planCompanyPackRosterAndPrefs,
+  resolveNormalizedDocEtopsScope,
+  type CompanyPackProfilePreviewInfo
+} from "@features/backup-io/pack-company-restore";
+import {
   resolveActivePackItemIdSet,
   validateAndBuildMasterPackPayload,
   type InspectedCompanyPackPayload,
@@ -81,6 +90,7 @@ export interface CompanyPackDiffPreview {
   readonly activePhonesCount: number;
   readonly activeLinksCount: number;
   readonly modifiedTaskTitles: readonly string[];
+  readonly profilePreview: CompanyPackProfilePreviewInfo;
 }
 
 export interface CompanyPackInstallResult {
@@ -114,6 +124,10 @@ function toPackTaskRecord(
       ataChapter: entry.ata,
       allFleets: entry.allFleets,
       effectivity: entry.fleets,
+      ...(entry.etopsScope ? { etopsScope: entry.etopsScope } : {}),
+      ...(entry.etopsSignificantOverride
+        ? { etopsSignificantOverride: entry.etopsSignificantOverride }
+        : {}),
       lotoSteps: entry.lotoSteps as unknown as TaskTemplateRecord["lotoSteps"],
       cowlSteps: entry.cowlSteps as unknown as TaskTemplateRecord["cowlSteps"],
       noteSteps: entry.noteSteps as unknown as TaskTemplateRecord["noteSteps"],
@@ -258,13 +272,16 @@ async function buildPackPlan(
     const eff = d.meta.isGeneral
       ? []
       : Array.from(new Set(d.meta.effectivity.map((x) => normalizeFleetCode(x)).filter(Boolean)));
+    const isGen = Boolean(d.meta.isGeneral) || eff.length === 0;
+    const incScope = resolveNormalizedDocEtopsScope(isGen, d.meta.etopsScope);
     const mappedFid = d.meta.folderId ? (folderRemap.get(d.meta.folderId) ?? null) : null;
     if (
       ex.sha256 !== d.sha256 ||
       ex.title !== (d.meta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT") ||
       ex.ataChapter !== normalizeAta(d.meta.ataChapter) ||
-      ex.isGeneral !== (Boolean(d.meta.isGeneral) || eff.length === 0) ||
+      ex.isGeneral !== isGen ||
       JSON.stringify(ex.effectivity) !== JSON.stringify(eff) ||
+      !areDocEtopsScopesEqual(ex.etopsScope, incScope) ||
       (ex.folderId ?? null) !== mappedFid ||
       Boolean(ex.pinned) !== Boolean(d.meta.pinned)
     ) {
@@ -408,7 +425,8 @@ async function buildPackPlan(
     activeTasksCount: activeIncTasks.length,
     activePhonesCount: phoneMerged.activeCount,
     activeLinksCount: linksMerged.activeCount,
-    modifiedTaskTitles: Array.from(new Set(modifiedTaskTitles))
+    modifiedTaskTitles: Array.from(new Set(modifiedTaskTitles)),
+    profilePreview: computeCompanyPackProfilePreviewInfo(payload)
   };
 
   return {
@@ -491,6 +509,7 @@ export async function applyCompanyPackRestore(
           new Set(entry.meta.effectivity.map((f) => normalizeFleetCode(f)).filter(Boolean))
         );
         const isGeneral = Boolean(entry.meta.isGeneral) || eff.length === 0;
+        const docScope = resolveNormalizedDocEtopsScope(isGeneral, entry.meta.etopsScope);
         const cleanNotes = String(entry.meta.notes ?? "").trim().toUpperCase().slice(0, 2_000);
 
         const baseDoc = {
@@ -499,6 +518,7 @@ export async function applyCompanyPackRestore(
           ataChapter: cleanAta,
           isGeneral,
           effectivity: isGeneral ? [] : eff,
+          ...(docScope ? { etopsScope: docScope } : {}),
           folderId: mappedFolderId,
           pinned: Boolean(entry.meta.pinned),
           packId: manifest.packId,
@@ -590,6 +610,7 @@ export async function applyCompanyPackRestore(
       ...getPhoneLinksPackMeta().filter((m) => m.packId !== manifest.packId),
       { packId: manifest.packId, packName: manifest.packName, categories: manifest.categories, updatedAt: nowMs }
     ]);
+    const companyPlanned = planCompanyPackRosterAndPrefs(payload, nowMs);
     const nextLotoConfig = planMergedLotoConfig(
       getLotoConfig(),
       {
@@ -615,6 +636,8 @@ export async function applyCompanyPackRestore(
           profStore.put({ key: PHONE_BOOK_IDB_KEY, items: plan.nextPhoneBook, updatedAt: nowMs } satisfies StoredPhoneBookRecord);
           profStore.put({ key: QUICK_LINKS_IDB_KEY, items: plan.nextQuickLinks, updatedAt: nowMs } satisfies StoredQuickLinksRecord);
           profStore.put({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: nextPackMeta, updatedAt: nowMs } satisfies StoredPhoneLinksPackMetaRecord);
+          profStore.put(companyPlanned.rosterRecord);
+          profStore.put(companyPlanned.prefsRecord);
           tx.objectStore(IDB_STORES.LOTO_CONFIG).put(nextLotoConfig);
           const taskStore = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
           taskStore.clear();
@@ -636,6 +659,7 @@ export async function applyCompanyPackRestore(
       if (!survivingOpfs.has(oldPath)) await deleteLocalBinary(oldPath).catch(() => {});
     }
     await Promise.all([
+      initCompanyPackPrefsStore(),
       initLotoConfigStore(),
       initTasksStore(),
       initPhoneBookStore(),
@@ -643,6 +667,7 @@ export async function applyCompanyPackRestore(
       initPhoneLinksPackMetaStore(),
       initDocsStore()
     ]);
+    await applyFirstRunCompanyPackProfilePrefill(manifest);
     emitAppEvent("library_changed", { scope: "all" });
     broadcastTabStoreMutation("all");
   });

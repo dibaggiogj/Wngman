@@ -2,6 +2,13 @@ import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
 import { getLotoTypeById } from "@entities/loto-config/store";
 import { ATA_CHAPTERS, IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
+import {
+  doesEtopsScopeMatchAircraft,
+  isDefaultAllEtopsScope,
+  normalizeItemEtopsScope,
+  type EtopsScopeValue,
+  type EtopsSignificantOverrideMode
+} from "@shared/lib/etops-rules";
 import { emitAppEvent } from "@shared/lib/events";
 import {
   makeId,
@@ -45,6 +52,8 @@ export interface TaskTemplateRecord {
   readonly ataChapter: string;
   readonly allFleets: boolean;
   readonly effectivity: readonly string[];
+  readonly etopsScope?: EtopsScopeValue;
+  readonly etopsSignificantOverride?: EtopsSignificantOverrideMode;
   readonly lotoSteps: readonly TaskLotoStep[];
   readonly cowlSteps: readonly TaskCowlDoorStep[];
   readonly noteSteps: readonly TaskNoteStep[];
@@ -98,6 +107,7 @@ export function sanitizeTaskRecord(
     const customMap: Record<string, string> = {};
     if (s?.custom && typeof s.custom === "object") {
       for (const [k, v] of Object.entries(s.custom)) {
+        if (k.trim().toUpperCase() === "_ETOPS_SIG") continue;
         const cleanVal = String(v ?? "").trim().toUpperCase().slice(0, 48);
         if (cleanVal) customMap[k] = cleanVal;
       }
@@ -152,12 +162,22 @@ export function sanitizeTaskRecord(
       ? input.packBaselineFingerprint.trim()
       : undefined;
 
+  const resolvedScope =
+    input.etopsScope && !isDefaultAllEtopsScope(input.etopsScope)
+      ? normalizeItemEtopsScope(input.etopsScope)
+      : undefined;
+  const rawOverride = input.etopsSignificantOverride;
+  const resolvedOverride: EtopsSignificantOverrideMode | undefined =
+    rawOverride === "on" || rawOverride === "off" ? rawOverride : undefined;
+
   return {
     id: input.id || makeId("task"),
     title,
     ataChapter: normalizeAtaChapter(input.ataChapter ?? "GENERAL"),
     allFleets,
     effectivity: allFleets ? [] : effectivity,
+    ...(resolvedScope ? { etopsScope: resolvedScope } : {}),
+    ...(resolvedOverride ? { etopsSignificantOverride: resolvedOverride } : {}),
     lotoSteps,
     cowlSteps,
     noteSteps,
@@ -185,9 +205,14 @@ export function getTaskTemplateById(taskId: string): TaskTemplateRecord | undefi
   return tasksCache.find((t) => t.id === taskId);
 }
 
+export function hasAnyEtopsScopedTasks(): boolean {
+  return tasksCache.some((t) => !isDefaultAllEtopsScope(t.etopsScope));
+}
+
 export function getTasksForAircraftFleet(
   fleetRaw: string,
-  searchQuery = ""
+  searchQuery = "",
+  isAircraftEtops?: boolean
 ): TaskTemplateRecord[] {
   const fleet = normalizeFleetCode(fleetRaw);
   const q = searchQuery.trim().toUpperCase();
@@ -199,6 +224,12 @@ export function getTasksForAircraftFleet(
         ? t.allFleets || t.effectivity.includes(fleet)
         : t.allFleets;
       if (!fleetMatch) return false;
+      if (
+        isAircraftEtops !== undefined &&
+        !doesEtopsScopeMatchAircraft(t.etopsScope, isAircraftEtops)
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         t.title.includes(q) ||
@@ -238,6 +269,10 @@ export async function saveTaskTemplate(
     ...(prev?.packBaselineFingerprint
       ? { packBaselineFingerprint: prev.packBaselineFingerprint }
       : {}),
+    ...(prev?.etopsScope ? { etopsScope: prev.etopsScope } : {}),
+    ...(prev?.etopsSignificantOverride
+      ? { etopsSignificantOverride: prev.etopsSignificantOverride }
+      : {}),
     ...draft,
     updatedAt: Date.now()
   });
@@ -267,11 +302,15 @@ export function exportTaskTemplatesSnapshot(): readonly TaskTemplateRecord[] {
 }
 
 export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): string {
+  const scope = normalizeItemEtopsScope(task.etopsScope);
+  const override = task.etopsSignificantOverride ?? "auto";
   return JSON.stringify({
     title: task.title,
     ataChapter: task.ataChapter,
     allFleets: task.allFleets,
     effectivity: [...task.effectivity].sort(),
+    ...(scope.etops && scope.nonEtops ? {} : { etopsScope: scope }),
+    ...(override !== "auto" ? { etopsSignificantOverride: override } : {}),
     lotoSteps: task.lotoSteps.map((s) => ({
       type: s.type,
       location: s.location,
@@ -281,6 +320,7 @@ export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): strin
       gridCol: s.gridCol ?? "",
       gridLoc: s.gridLoc ?? "",
       custom: Object.keys(s.custom)
+        .filter((k) => k.trim().toUpperCase() !== "_ETOPS_SIG")
         .sort()
         .map((k) => [k, s.custom[k]])
     })),

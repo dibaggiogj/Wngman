@@ -3,6 +3,7 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
+import { initCompanyPackPrefsStore } from "@entities/profile/company-pack-prefs";
 import { initShiftRecapsStore } from "@entities/profile/shift-recaps";
 import {
   initStorageHealthStore,
@@ -24,7 +25,7 @@ import {
 } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
-import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
+import { detectBrowserFamily } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { idbClear } from "@shared/storage/idb";
 import { deleteLocalPrefix } from "@shared/storage/opfs";
@@ -82,84 +83,16 @@ export function hasDeferredInstallPrompt(): boolean {
   return deferredInstallPrompt !== null;
 }
 
-export function getPermanentPermissionGuideSteps(): {
+export async function loadPermanentPermissionGuideSteps(): Promise<{
   readonly osTitle: string;
   readonly osPrimary: string;
   readonly osSecondary: string;
   readonly steps: readonly string[];
-} {
-  const platform = detectDevicePlatform();
-  const browser = detectBrowserFamily();
-  const osSecondary = "PERMANENT CAMERA & MIC ACCESS";
-
-  const makeResult = (
-    osPrimary: string,
-    steps: readonly string[]
-  ): {
-    readonly osTitle: string;
-    readonly osPrimary: string;
-    readonly osSecondary: string;
-    readonly steps: readonly string[];
-  } => ({
-    osTitle: `${osPrimary} ${osSecondary}`,
-    osPrimary,
-    osSecondary,
-    steps
-  });
-
-  if (platform.isIpad || platform.isIos) {
-    return makeResult("IPADOS / IOS SAFARI", [
-      "Tap the Page Menu or 'aA' icon in the Safari address bar.",
-      "Select 'Website Settings' from the menu.",
-      "Set both 'Camera' and 'Microphone' to 'Allow' (instead of 'Ask') so your device does not re-prompt mid-shift."
-    ]);
-  }
-
-  if (browser === "samsung") {
-    return makeResult("SAMSUNG INTERNET", [
-      "Tap the menu icon (≡) in Samsung Internet -> 'Settings' -> 'Sites and downloads' -> 'Site permissions'.",
-      "Open both 'Camera' and 'Microphone', turn them on, and ensure downlockhud.app is allowed (or tap the lock icon in the address bar -> 'Permissions').",
-      "If blocked by your phone, open Samsung 'Settings' -> 'Apps' -> 'Samsung Internet' -> 'Permissions' and set 'Camera' & 'Microphone' to 'Allow only while using the app'."
-    ]);
-  }
-
-  if (platform.isAndroid) {
-    if (browser === "firefox") {
-      return makeResult("ANDROID FIREFOX", [
-        "Tap the lock icon next to downlockhud.app in the Firefox address bar (or menu ⋮ -> 'Settings' -> 'Site permissions').",
-        "Allow both 'Camera' and 'Microphone' and check 'Remember decision for this site' when prompted.",
-        "If blocked by Android, open 'Settings' -> 'Apps' -> 'Firefox' -> 'Permissions' -> allow 'Camera' & 'Microphone'."
-      ]);
-    }
-
-    if (browser === "edge" || browser === "brave" || browser === "chrome") {
-      const appName =
-        browser === "edge" ? "Edge" : browser === "brave" ? "Brave" : "Chrome";
-      return makeResult(`ANDROID ${appName.toUpperCase()}`, [
-        `Tap the tune / lock icon to the left of downlockhud.app in the ${appName} address bar -> 'Permissions'.`,
-        "Set both 'Camera' and 'Microphone' to 'Allow'.",
-        `If blocked by Android, open 'Settings' -> 'Apps' -> '${appName}' -> 'Permissions' -> allow 'Camera' & 'Microphone'.`
-      ]);
-    }
-
-    return makeResult("ANDROID BROWSER", [
-      "Tap the lock / site icon in your browser address bar (or browser menu -> 'Settings' -> 'Site permissions').",
-      "Allow both 'Camera' and 'Microphone' for downlockhud.app.",
-      "In Android 'Settings' -> 'Apps' -> select your browser -> 'Permissions' -> allow 'Camera' & 'Microphone'."
-    ]);
-  }
-
-  if (browser === "safari") {
-    return makeResult("MACOS SAFARI", [
-      "Open 'Safari' -> 'Settings for downlockhud.app...' (or right-click the address bar).",
-      "Set both 'Camera' and 'Microphone' to 'Allow' so Safari does not re-prompt."
-    ]);
-  }
-
-  return makeResult("DESKTOP BROWSER", [
-    "Click the tune / lock icon next to downlockhud.app in the address bar.",
-    "Set both 'Camera' and 'Microphone' to 'Allow', then refresh once if previously blocked."
-  ]);
+}> {
+  const mod = await loadLazyChunk("GUIDE_MODAL_CHUNK_ERR", () =>
+    import("./guide-modals")
+  );
+  return mod.getPermanentPermissionGuideSteps();
 }
 
 async function formatLocalQuotaSummary(): Promise<string> {
@@ -358,6 +291,7 @@ export async function purgeAllLocalDeviceStorage(): Promise<void> {
 
     await initProfileStore();
     await Promise.all([
+      initCompanyPackPrefsStore(),
       initStorageHealthStore(),
       initShiftRecapsStore(),
       initKnownTailsStore(),

@@ -1,4 +1,9 @@
 import {
+  createEtopsSignificantBannerEl,
+  createEtopsSignificantTagEl,
+  syncEtopsSignificantBannerEl
+} from "@entities/aircraft/etops-significant";
+import {
   computeAircraftSafetyCounts,
   formatPassiveAttribution,
   getResolvedAircraftCowlCards,
@@ -21,7 +26,8 @@ import { setNonDanglingText } from "@shared/ui/two-display-text";
 function createCowlDoorCardNode(
   aircraftId: string,
   view: EffectiveCowlCardView,
-  crewUnlocked: boolean
+  crewUnlocked: boolean,
+  aircraftIsEtops: boolean
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "cowl-card-wrap";
@@ -62,6 +68,15 @@ function createCowlDoorCardNode(
   }
 
   cardBtn.append(title, stateSpan);
+
+  if (
+    !view.lockedByCore &&
+    view.state === "open" &&
+    aircraftIsEtops &&
+    Boolean(view.attribution?.etopsSignificant)
+  ) {
+    cardBtn.appendChild(createEtopsSignificantTagEl("cowl-etops-sig-tag"));
+  }
 
   if (!view.lockedByCore && view.state !== "untouched") {
     const stamp = formatPassiveAttribution(view.attribution, {
@@ -152,6 +167,10 @@ export function mountCowlsPage(container: HTMLElement): void {
 
   topBar.append(backBtn, pageTitle, cfgBtn);
 
+  const etopsSigBannerEl = createEtopsSignificantBannerEl(
+    "cowls-etops-significant"
+  );
+
   const sectionsHost = document.createElement("div");
   sectionsHost.style.display = "flex";
   sectionsHost.style.flexDirection = "column";
@@ -162,7 +181,7 @@ export function mountCowlsPage(container: HTMLElement): void {
   verifyAllBtn.className = "btn-success btn-full";
   setNonDanglingText(verifyAllBtn, "VERIFY ALL COWLS / DOORS LATCHED");
 
-  container.append(topBar, sectionsHost, verifyAllBtn);
+  container.append(topBar, etopsSigBannerEl, sectionsHost, verifyAllBtn);
 
   const renderCowls = (): void => {
     const ac = getActiveAircraft();
@@ -176,6 +195,7 @@ export function mountCowlsPage(container: HTMLElement): void {
     backTail.textContent = ac.tail;
     backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
     backBtn.title = `BACK TO ${ac.tail}`;
+    syncEtopsSignificantBannerEl(etopsSigBannerEl, ac);
 
     const crewUnlocked = isCrewUnlocked();
     const cards = getResolvedAircraftCowlCards(ac);
@@ -193,7 +213,7 @@ export function mountCowlsPage(container: HTMLElement): void {
       unlistedGrid.className = "cowl-grid";
       for (const view of unlistedCards) {
         unlistedGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked)
+          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops)
         );
       }
       sectionsHost.append(unlistedLbl, unlistedGrid);
@@ -206,7 +226,9 @@ export function mountCowlsPage(container: HTMLElement): void {
       const engGrid = document.createElement("div");
       engGrid.className = "cowl-grid";
       for (const view of engineCards) {
-        engGrid.appendChild(createCowlDoorCardNode(ac.id, view, crewUnlocked));
+        engGrid.appendChild(
+          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops)
+        );
       }
       sectionsHost.append(engLbl, engGrid);
     }
@@ -218,7 +240,9 @@ export function mountCowlsPage(container: HTMLElement): void {
       const doorGrid = document.createElement("div");
       doorGrid.className = "cowl-grid";
       for (const view of doorCards) {
-        doorGrid.appendChild(createCowlDoorCardNode(ac.id, view, crewUnlocked));
+        doorGrid.appendChild(
+          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops)
+        );
       }
       sectionsHost.append(doorLbl, doorGrid);
     }

@@ -38,6 +38,12 @@ import {
   type WalletCardSide
 } from "@entities/profile/certifications";
 import {
+  getCompanyEtopsPrefs,
+  getCompanyFleetRoster,
+  type CompanyFleetRosterEntry,
+  type StoredCompanyEtopsPrefsRecord
+} from "@entities/profile/company-pack-prefs";
+import {
   exportQuickPingsSnapshot,
   initQuickPingsStore,
   type QuickPingChip
@@ -139,6 +145,8 @@ export interface WorkspaceBackupJson {
   readonly phoneBook?: readonly PhoneContactRecord[];
   readonly quickLinks?: readonly QuickLinkRecord[];
   readonly phoneLinksPackMeta?: readonly PhoneLinksPackCategoryMeta[];
+  readonly companyFleetRoster?: readonly CompanyFleetRosterEntry[];
+  readonly companyEtopsPrefs?: StoredCompanyEtopsPrefsRecord;
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
 }
@@ -295,6 +303,13 @@ export function buildWorkspaceBackupPayload(options?: {
     quickLinks: options?.quickLinks ?? exportQuickLinksSnapshot(),
     ...(exportPhoneLinksPackMetaSnapshot().length > 0
       ? { phoneLinksPackMeta: exportPhoneLinksPackMetaSnapshot() }
+      : {}),
+    ...(getCompanyFleetRoster().length > 0
+      ? { companyFleetRoster: getCompanyFleetRoster() }
+      : {}),
+    ...(getCompanyEtopsPrefs().activePackId !== null ||
+    getCompanyEtopsPrefs().etopsControlManualOverride
+      ? { companyEtopsPrefs: getCompanyEtopsPrefs() }
       : {}),
     favorites,
     ...(options?.excludeWorkHistory ? {} : { workHistory: history })

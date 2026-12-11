@@ -1,4 +1,8 @@
 import {
+  createEtopsSignificantBannerEl,
+  syncEtopsSignificantBannerEl
+} from "@entities/aircraft/etops-significant";
+import {
   getCowlsButtonVisual,
   getLotoButtonVisual,
   normalizeAircraftArea,
@@ -20,6 +24,10 @@ import {
   updateAircraftPhotoBlob
 } from "@entities/aircraft/store";
 import { formatUtcHhMmZ } from "@entities/live-board/model";
+import {
+  getEtopsControlVisibility,
+  onCompanyPackPrefsChange
+} from "@entities/profile/company-pack-prefs";
 import {
   getHomeStation3,
   getHomeStationIcao,
@@ -244,7 +252,18 @@ export function mountOverviewPage(container: HTMLElement): void {
   const remoteClosedTextEl = document.createElement("span");
   remoteClosedBannerEl.append(createStatusSilhouette("caution"), remoteClosedTextEl);
 
-  infoCard.append(idBox, infoGrid, flightCrewHintEl, flightFreshnessEl, remoteClosedBannerEl);
+  const etopsSigBannerEl = createEtopsSignificantBannerEl(
+    "ac-overview-etops-significant"
+  );
+
+  infoCard.append(
+    idBox,
+    etopsSigBannerEl,
+    infoGrid,
+    flightCrewHintEl,
+    flightFreshnessEl,
+    remoteClosedBannerEl
+  );
 
   // 2. 737 Section Divider
   const dividerEl = document.createElement("div");
@@ -394,8 +413,12 @@ export function mountOverviewPage(container: HTMLElement): void {
     }
 
     tailEl.textContent = ac.tail;
+    const hasActiveEtopsSig = syncEtopsSignificantBannerEl(etopsSigBannerEl, ac);
+    const hideEtopsChip =
+      getEtopsControlVisibility() === "hide" && !ac.etops && !hasActiveEtopsSig;
     etopsBtn.textContent = ac.etops ? "ETOPS" : "NON-ETOPS";
     etopsBtn.classList.toggle("is-etops", ac.etops);
+    etopsBtn.classList.toggle("hidden", hideEtopsChip);
 
     const hasMatchedFleet = Boolean(ac.fleet && ac.fleet.trim().length > 0);
     fleetBtn.innerHTML = "";
@@ -618,6 +641,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     if (ac) openAircraftCommsRoom(ac);
   });
 
+  onCompanyPackPrefsChange(renderOverview);
   onAppEvent("aircraft_changed", renderOverview);
   onAppEvent("comms_room_changed", renderOverview);
   onAppEvent("profile_changed", renderOverview);

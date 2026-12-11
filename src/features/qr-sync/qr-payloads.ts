@@ -123,9 +123,15 @@ export function encodeTaskQrPayload(task: TaskTemplateRecord): string {
     ...(task.lotoSteps.length > 0
       ? {
           l: task.lotoSteps.map((s) => {
-            const hasCustom = Object.keys(s.custom).length > 0;
+            const cleanCustom: Record<string, string> = {};
+            for (const [k, v] of Object.entries(s.custom)) {
+              if (k.trim().toUpperCase() !== "_ETOPS_SIG" && v) {
+                cleanCustom[k] = v;
+              }
+            }
+            const hasCustom = Object.keys(cleanCustom).length > 0;
             return hasCustom
-              ? [s.type, s.location, s.description, s.custom]
+              ? [s.type, s.location, s.description, cleanCustom]
               : [s.type, s.location, s.description];
           })
         }

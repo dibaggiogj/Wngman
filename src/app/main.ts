@@ -14,6 +14,7 @@ import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
+import { initCompanyPackPrefsStore } from "@entities/profile/company-pack-prefs";
 import { initShiftRecapsStore } from "@entities/profile/shift-recaps";
 import {
   initStorageHealthStore,
@@ -34,7 +35,6 @@ import {
   onVoiceStateChange
 } from "@features/crew-comms/sfu-voice";
 import { initDeviceGuidesFeature } from "@features/device-guides/device-guides";
-import { mountCowlsPage } from "@pages/aircraft/cowls-page";
 import { mountLotoPage } from "@pages/aircraft/loto-page";
 import { mountOverviewPage } from "@pages/aircraft/overview-page";
 import { mountHomePage } from "@pages/home/home-page";
@@ -272,6 +272,9 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   await safeInitStore("PROFILE_INIT_ERR", () => initProfileStore());
   await Promise.all([
     safeInitStore("STORAGE_HEALTH_INIT_ERR", () => initStorageHealthStore()),
+    safeInitStore("COMPANY_PACK_PREFS_INIT_ERR", () =>
+      initCompanyPackPrefsStore()
+    ),
     safeInitStore("SHIFT_RECAPS_INIT_ERR", () => initShiftRecapsStore()),
     safeInitStore("WORK_TIPS_INIT_ERR", () => initWorkScreenTipsStore()),
     safeInitStore("KNOWN_TAILS_INIT_ERR", () => initKnownTailsStore()),
@@ -291,7 +294,6 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 
   mountIfPresent("page-home", mountHomePage);
   mountIfPresent("page-overview", mountOverviewPage);
-  mountIfPresent("page-cowls", mountCowlsPage);
   mountIfPresent("page-loto", mountLotoPage);
   mountIfPresent("page-profile", mountProfilePage);
 
@@ -336,19 +338,27 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
           mountIfPresent("page-weather", mountWeatherPage);
         });
       };
-    } else if (page === "routines" || page === "quickref" || page === "overview") {
+    } else if (
+      page === "cowls" ||
+      page === "routines" ||
+      page === "quickref" ||
+      page === "overview"
+    ) {
       if (lazyPageMounts.has("routines")) return;
       loader = () =>
         loadLazyChunk("TASKS_QUICKREF_CHUNK_ERR", () =>
           import("@pages/aircraft/tasks-quickref-pages")
-        ).then(({ mountTasksPage, mountQuickRefPage }) => {
+        ).then(({ mountCowlsPage, mountTasksPage, mountQuickRefPage }) => {
+          mountIfPresent("page-cowls", mountCowlsPage);
           mountIfPresent("page-routines", mountTasksPage);
           mountIfPresent("page-quickref", mountQuickRefPage);
         });
       const p = loader().catch(() => {
+        lazyPageMounts.delete("cowls");
         lazyPageMounts.delete("routines");
         lazyPageMounts.delete("quickref");
       });
+      lazyPageMounts.set("cowls", p);
       lazyPageMounts.set("routines", p);
       lazyPageMounts.set("quickref", p);
       return;
@@ -455,6 +465,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   registerTabSyncRehydrator("profile", () =>
     runWithUnsavedTrackingSuspended(async () => {
       await initProfileStore();
+      await initCompanyPackPrefsStore();
       await initWorkScreenTipsStore();
       await initStorageHealthStore();
       await initShiftRecapsStore();

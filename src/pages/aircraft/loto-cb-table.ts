@@ -1,4 +1,9 @@
 import {
+  createEtopsSignificantTagEl,
+  isLotoItemEtopsSignificant,
+  stripInternalLotoCustomEntries
+} from "@entities/aircraft/etops-significant";
+import {
   formatPassiveAttribution,
   type AircraftLotoItem,
   type AircraftTabRecord
@@ -134,7 +139,8 @@ function buildCbDataRow(
   coords: ResolvedCbCoordinates,
   cols: readonly LotoFormatColumnDef[],
   gridTemplate: string,
-  crewUnlocked: boolean
+  crewUnlocked: boolean,
+  aircraftIsEtops: boolean
 ): HTMLElement {
   const rowWrap = document.createElement("div");
   rowWrap.className = "loto-row-wrap cb-row-wrap";
@@ -197,10 +203,15 @@ function buildCbDataRow(
   topWrap.append(mainGrid, stateSlot);
   rowBtn.appendChild(topWrap);
 
-  const customEntries = Object.entries(item.custom).filter(([, val]) => Boolean(val));
-  if (customEntries.length > 0) {
+  const customEntries = stripInternalLotoCustomEntries(item.custom);
+  const showItemEtopsSig =
+    !item.done && aircraftIsEtops && isLotoItemEtopsSignificant(item);
+  if (customEntries.length > 0 || showItemEtopsSig) {
     const tagsRow = document.createElement("div");
     tagsRow.className = "loto-custom-tags";
+    if (showItemEtopsSig) {
+      tagsRow.appendChild(createEtopsSignificantTagEl());
+    }
     for (const [label, val] of customEntries) {
       const tag = document.createElement("span");
       tag.className = "loto-custom-tag";
@@ -239,11 +250,14 @@ function buildCbDataRow(
 }
 
 export function renderTaskCardCbSection(
-  ac: Pick<AircraftTabRecord, "id" | "fleet">,
+  ac: Pick<AircraftTabRecord, "id" | "fleet"> & {
+    readonly etops?: boolean;
+  },
   cbItems: readonly AircraftLotoItem[],
   _tz?: string
 ): HTMLElement {
   const crewUnlocked = isCrewUnlocked();
+  const aircraftIsEtops = Boolean(ac.etops);
   const section = document.createElement("div");
   section.className = "cb-section-host";
 
@@ -333,7 +347,8 @@ export function renderTaskCardCbSection(
             entry.coords,
             visibleCols,
             gridTemplate,
-            crewUnlocked
+            crewUnlocked,
+            aircraftIsEtops
           )
         );
       }
@@ -363,7 +378,8 @@ export function renderTaskCardCbSection(
         entry.coords,
         visibleCols,
         gridTemplate,
-        crewUnlocked
+        crewUnlocked,
+        aircraftIsEtops
       )
     );
   }

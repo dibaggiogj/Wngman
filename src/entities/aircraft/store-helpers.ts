@@ -1,4 +1,10 @@
 import {
+  INTERNAL_LOTO_ETOPS_SIG_KEY,
+  isTaskTemplateEtopsSignificant,
+  sanitizeVisibleLotoCustomMap,
+  triggerAircraftEtopsSignificantPulse
+} from "@entities/aircraft/etops-significant";
+import {
   applyCowlDoorCardTap,
   cleanMechanicCallsign,
   type AircraftLotoItem,
@@ -286,11 +292,7 @@ export function buildLotoItemRecord(
       : null;
   const loc = (cbCoords ? cbCoords.canonicalLocation : rawLoc).slice(0, 32);
 
-  const customClean: Record<string, string> = {};
-  for (const [k, v] of Object.entries(input.custom ?? {})) {
-    const val = String(v ?? "").trim().toUpperCase().slice(0, 48);
-    if (val) customClean[k] = val;
-  }
+  const customClean = sanitizeVisibleLotoCustomMap(input.custom);
   const cleanActor = cleanMechanicCallsign(actor);
   return {
     id: makeId("loto"),
@@ -413,23 +415,30 @@ export function buildTaskAppliedTab(
   now: number
 ): AircraftTabRecord {
   const cleanActor = cleanMechanicCallsign(actor);
-  const addedLoto: AircraftLotoItem[] = template.lotoSteps.map((s) => ({
-    id: makeId("loto"),
-    type: s.type,
-    location: s.location,
-    description: s.description,
-    ...(s.panel ? { panel: s.panel } : {}),
-    ...(s.gridRow ? { gridRow: s.gridRow } : {}),
-    ...(s.gridCol ? { gridCol: s.gridCol } : {}),
-    ...(s.gridLoc ? { gridLoc: s.gridLoc } : {}),
-    custom: { ...s.custom },
-    done: false,
-    pulledBy: actor,
-    verifiedBy: "",
-    ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
-    createdAt: now,
-    updatedAt: now
-  }));
+  const stampEtopsSig = ac.etops && isTaskTemplateEtopsSignificant(template);
+  const addedLoto: AircraftLotoItem[] = template.lotoSteps.map((s) => {
+    const cleanCustom = sanitizeVisibleLotoCustomMap(s.custom);
+    return {
+      id: makeId("loto"),
+      type: s.type,
+      location: s.location,
+      description: s.description,
+      ...(s.panel ? { panel: s.panel } : {}),
+      ...(s.gridRow ? { gridRow: s.gridRow } : {}),
+      ...(s.gridCol ? { gridCol: s.gridCol } : {}),
+      ...(s.gridLoc ? { gridLoc: s.gridLoc } : {}),
+      custom: stampEtopsSig
+        ? { ...cleanCustom, [INTERNAL_LOTO_ETOPS_SIG_KEY]: "1" }
+        : cleanCustom,
+      ...(stampEtopsSig ? { etopsSignificant: true } : {}),
+      done: false,
+      pulledBy: actor,
+      verifiedBy: "",
+      ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
+      createdAt: now,
+      updatedAt: now
+    };
+  });
 
   const { mappedCardIds } = inspectTaskCowlLayoutCompatibility(ac, template);
   let workingStates: Readonly<Record<string, CowlDoorState>> = { ...ac.cowlDoorStates };
@@ -457,6 +466,22 @@ export function buildTaskAppliedTab(
         workingHistory = stepRes.nextOpenedHistory;
       }
     }
+    if (stampEtopsSig && workingStates[targetCardId] === "open") {
+      if (!modifiedCowlIds.includes(targetCardId)) {
+        modifiedCowlIds.push(targetCardId);
+      }
+      workingMeta = {
+        ...workingMeta,
+        [targetCardId]: {
+          ...(workingMeta[targetCardId] ?? {}),
+          etopsSignificant: true
+        }
+      };
+    }
+  }
+
+  if (stampEtopsSig && (addedLoto.length > 0 || mappedCardIds.length > 0)) {
+    triggerAircraftEtopsSignificantPulse(ac.id);
   }
 
   const addedNotes: ChecklistNoteItem[] = template.noteSteps.map((n, idx) => ({

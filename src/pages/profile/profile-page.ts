@@ -25,6 +25,11 @@ import {
   createPermissionsCard,
   createWorkHistoryCard
 } from "@pages/profile/profile-device-history";
+import {
+  createEtopsControlExperienceBox,
+  createPreLockCompanyPackOnboardingCard,
+  createProfileSegmentedBox
+} from "@pages/profile/profile-pack-onboarding";
 import { createMyFleetsCard } from "@pages/profile/profile-sections";
 import {
   createBlankProfileQuickRestoreCard,
@@ -216,43 +221,24 @@ export function mountProfilePage(container: HTMLElement): void {
   themeBox.append(themeLbl, themeSwitcherRow);
 
   // P-6: LEFT RAIL: ICONS | TEXT Segmented Choice
-  const leftRailBox = document.createElement("div");
-  leftRailBox.className = "work-tips-box";
-  leftRailBox.id = "profile-left-rail-box";
-  const leftRailLbl = document.createElement("div");
-  leftRailLbl.className = "work-tips-label";
-  leftRailLbl.textContent = "LEFT RAIL";
-
-  const leftRailSeg = document.createElement("div");
-  leftRailSeg.className = "cc-seg-2";
-  leftRailSeg.dataset.singleRow = "true";
-  leftRailSeg.setAttribute("role", "group");
-  leftRailSeg.setAttribute("aria-label", "LEFT RAIL");
-
-  const railIconsBtn = document.createElement("button");
-  railIconsBtn.type = "button";
-  railIconsBtn.id = "btn-rail-mode-icons";
-  railIconsBtn.className = "step-pill-btn";
-  railIconsBtn.textContent = "ICONS";
-  railIconsBtn.addEventListener("click", () => {
-    if (!getProfile().railIconsOnly) {
-      void updateProfile({ railIconsOnly: true });
+  const leftRailCtrl = createProfileSegmentedBox({
+    boxId: "profile-left-rail-box",
+    label: "LEFT RAIL",
+    ariaLabel: "LEFT RAIL",
+    leftId: "btn-rail-mode-icons",
+    leftLabel: "ICONS",
+    leftValue: "icons" as const,
+    rightId: "btn-rail-mode-text",
+    rightLabel: "TEXT",
+    rightValue: "text" as const,
+    getValue: () => (getProfile().railIconsOnly ? "icons" : "text"),
+    onSelect: (next) => {
+      const wantIcons = next === "icons";
+      if (getProfile().railIconsOnly !== wantIcons) {
+        void updateProfile({ railIconsOnly: wantIcons });
+      }
     }
   });
-
-  const railTextBtn = document.createElement("button");
-  railTextBtn.type = "button";
-  railTextBtn.id = "btn-rail-mode-text";
-  railTextBtn.className = "step-pill-btn";
-  railTextBtn.textContent = "TEXT";
-  railTextBtn.addEventListener("click", () => {
-    if (getProfile().railIconsOnly) {
-      void updateProfile({ railIconsOnly: false });
-    }
-  });
-
-  leftRailSeg.append(railIconsBtn, railTextBtn);
-  leftRailBox.append(leftRailLbl, leftRailSeg);
 
   // Borderless UI SCALE Box & Borderless 100% Scale Readout (G-2 / G-5)
   const scaleBox = document.createElement("div");
@@ -308,40 +294,23 @@ export function mountProfilePage(container: HTMLElement): void {
   scaleSlider.addEventListener("blur", flushPendingScale);
   scaleBox.append(scaleHead, scaleSlider);
 
-  // P-6: WORK SCREEN TIPS: SHOW | HIDE Segmented Choice
-  const workTipsBox = document.createElement("div");
-  workTipsBox.className = "work-tips-box";
-  workTipsBox.id = "profile-work-tips-box";
-  const workTipsLbl = document.createElement("div");
-  workTipsLbl.className = "work-tips-label";
-  workTipsLbl.textContent = "WORK SCREEN TIPS";
-
-  const workTipsSeg = document.createElement("div");
-  workTipsSeg.className = "cc-seg-2";
-  workTipsSeg.dataset.singleRow = "true";
-  workTipsSeg.setAttribute("role", "group");
-  workTipsSeg.setAttribute("aria-label", "WORK SCREEN TIPS");
-
-  const tipsShowBtn = document.createElement("button");
-  tipsShowBtn.type = "button";
-  tipsShowBtn.id = "btn-work-tips-show";
-  tipsShowBtn.className = "step-pill-btn";
-  tipsShowBtn.textContent = "SHOW";
-  tipsShowBtn.addEventListener("click", () => {
-    void setWorkScreenTipsMode("show");
+  // P-6: WORK SCREEN TIPS: SHOW | HIDE & ETOPS CONTROL: SHOW | HIDE Segmented Choices
+  const workTipsCtrl = createProfileSegmentedBox({
+    boxId: "profile-work-tips-box",
+    label: "WORK SCREEN TIPS",
+    ariaLabel: "WORK SCREEN TIPS",
+    leftId: "btn-work-tips-show",
+    leftLabel: "SHOW",
+    leftValue: "show" as const,
+    rightId: "btn-work-tips-hide",
+    rightLabel: "HIDE",
+    rightValue: "hide" as const,
+    getValue: () => getWorkScreenTipsMode(),
+    onSelect: (next) => {
+      void setWorkScreenTipsMode(next);
+    }
   });
-
-  const tipsHideBtn = document.createElement("button");
-  tipsHideBtn.type = "button";
-  tipsHideBtn.id = "btn-work-tips-hide";
-  tipsHideBtn.className = "step-pill-btn";
-  tipsHideBtn.textContent = "HIDE";
-  tipsHideBtn.addEventListener("click", () => {
-    void setWorkScreenTipsMode("hide");
-  });
-
-  workTipsSeg.append(tipsShowBtn, tipsHideBtn);
-  workTipsBox.append(workTipsLbl, workTipsSeg);
+  const etopsControlBox = createEtopsControlExperienceBox();
 
   const supportRow = document.createElement("div");
   supportRow.className = "profile-stack-pair";
@@ -366,9 +335,10 @@ export function mountProfilePage(container: HTMLElement): void {
   displayShell.bodyEl.append(
     modePair,
     themeBox,
-    leftRailBox,
+    leftRailCtrl.boxEl,
     scaleBox,
-    workTipsBox,
+    etopsControlBox.boxEl,
+    workTipsCtrl.boxEl,
     supportRow
   );
 
@@ -390,6 +360,7 @@ export function mountProfilePage(container: HTMLElement): void {
     }
   });
 
+  const companyPackOnboardingCard = createPreLockCompanyPackOnboardingCard();
   const quickRestoreCard = createBlankProfileQuickRestoreCard();
   const storageHealthLine = createStorageHealthIndicatorEl();
   const unifiedBackupControls = createUnifiedWorkspaceBackupControls();
@@ -484,6 +455,7 @@ export function mountProfilePage(container: HTMLElement): void {
     idShell.cardEl,
     certificationsSection.cardEl,
     myFleetsSection.cardEl,
+    companyPackOnboardingCard.cardEl,
     quickRestoreCard.cardEl,
     displayShell.cardEl,
     permsSection.cardEl,
@@ -622,23 +594,15 @@ export function mountProfilePage(container: HTMLElement): void {
       btn.setAttribute("aria-pressed", String(isActive));
     }
 
-    railIconsBtn.classList.toggle("active", prof.railIconsOnly);
-    railIconsBtn.setAttribute("aria-pressed", String(prof.railIconsOnly));
-    railTextBtn.classList.toggle("active", !prof.railIconsOnly);
-    railTextBtn.setAttribute("aria-pressed", String(!prof.railIconsOnly));
-
+    leftRailCtrl.sync();
     scaleValSpan.textContent = `${prof.uiScale}%`;
     scaleSlider.value = String(prof.uiScale);
-
-    const tipsMode = getWorkScreenTipsMode();
-    tipsShowBtn.classList.toggle("active", tipsMode === "show");
-    tipsShowBtn.setAttribute("aria-pressed", String(tipsMode === "show"));
-    tipsHideBtn.classList.toggle("active", tipsMode === "hide");
-    tipsHideBtn.setAttribute("aria-pressed", String(tipsMode === "hide"));
-
+    etopsControlBox.sync();
+    workTipsCtrl.sync();
     openAdminBtn.classList.toggle("hidden", !isAdminSessionUnlocked());
 
     softGateSection.refresh();
+    companyPackOnboardingCard.refresh();
     quickRestoreCard.refresh();
     storageHealthLine.refresh(false);
     certificationsSection.refresh();
@@ -654,13 +618,7 @@ export function mountProfilePage(container: HTMLElement): void {
     });
   }
 
-  onWorkScreenTipsChange(() => {
-    const tipsMode = getWorkScreenTipsMode();
-    tipsShowBtn.classList.toggle("active", tipsMode === "show");
-    tipsShowBtn.setAttribute("aria-pressed", String(tipsMode === "show"));
-    tipsHideBtn.classList.toggle("active", tipsMode === "hide");
-    tipsHideBtn.setAttribute("aria-pressed", String(tipsMode === "hide"));
-  });
+  onWorkScreenTipsChange(() => workTipsCtrl.sync());
   onAppEvent("profile_changed", refreshProfileUi);
   onAppEvent("storage_health_changed", () => {
     softGateSection.refresh();

@@ -214,6 +214,25 @@
 .etops-flag { border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); }
 .etops-flag.is-etops { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
+/* Live ETOPS SIGNIFICANT Banner & Item Tag (Full 3-Theme EICAS Amber + Reduced-Motion Double-Ring Parity) */
+.etops-significant-banner { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; width: 100%; padding: 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--accent-tint); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.05em; line-height: 1.2; text-align: center; }
+.etops-significant-banner .ui-status-silhouette { color: var(--accent-ink); flex-shrink: 0; }
+.etops-significant-banner-text { white-space: nowrap; }
+.etops-significant-banner.is-pulsing { animation: wng-etops-sig-pulse 0.78s ease-in-out 3; }
+
+.etops-significant-tag { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; padding: 2px 7px; border-radius: var(--radius-pill); background-color: var(--accent-tint); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.68rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.2; }
+.etops-significant-tag .ui-status-silhouette { color: var(--accent-ink); flex-shrink: 0; }
+.cowl-etops-sig-tag { margin-top: 2px; text-align: center; flex-wrap: wrap; }
+
+@keyframes wng-etops-sig-pulse {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--help-pulse-ring); }
+  50% { filter: brightness(1.08); box-shadow: 0 0 0 3px var(--help-pulse-ring); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .etops-significant-banner.is-pulsing { animation: none !important; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+}
+
 /* LINE / HGR stays monochrome dark-neutral */
 .ac-area-flag,
 .ac-area-flag.is-hgr { border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); }
@@ -456,6 +475,9 @@
   .ac-identity-primary { width: 100%; justify-content: flex-start; gap: 6px; }
   .ac-identity-fleet.is-matched { justify-content: flex-start; padding: 6px 6px; font-size: 0.92rem; }
   .ac-identity-flags { display: grid; grid-template-columns: minmax(44px, 1.32fr) minmax(44px, 0.88fr) minmax(44px, 1fr); gap: 5px; width: 100%; }
+  .ac-identity-flags:has(> .etops-flag.hidden) { grid-template-columns: repeat(2, minmax(44px, 1fr)); }
+  .etops-significant-banner { font-size: 0.74rem; letter-spacing: 0.04em; padding: 6px 8px; }
+  .cowl-etops-sig-tag { font-size: 0.62rem; letter-spacing: 0.02em; padding: 2px 5px; }
   .etops-flag, .ac-area-flag, .ac-board-status-btn { width: 100%; padding: 6px 4px; font-size: 0.68rem; letter-spacing: 0.02em; }
   .ac-status-modal-choices { grid-template-columns: 1fr; gap: 6px; }
   .notepad-header-bar { flex-wrap: nowrap; }

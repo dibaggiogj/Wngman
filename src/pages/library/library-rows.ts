@@ -1,67 +1,44 @@
 import {
-  formatFolderPathLabel,
-  getFolderBreadcrumb,
-  getFolderSubtreeCounts,
-  type LocalDocFolder,
-  type LocalDocKind,
-  type LocalDocumentMeta
+  formatFolderPathLabel, getFolderBreadcrumb, getFolderSubtreeCounts,
+  type LocalDocFolder, type LocalDocKind, type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
-  deleteTaskTemplate,
-  getAllTaskTemplates,
-  type TaskTemplateRecord
+  deleteTaskTemplate, getAllTaskTemplates, hasAnyEtopsScopedTasks, type TaskTemplateRecord
 } from "@entities/tasks/store";
 import { openTaskEditorModal } from "@pages/library/doc-task-modals";
 import {
-  openDocRowActionsSheet,
-  openFolderActionsSheet,
-  openFolderNameModal
+  openDocRowActionsSheet, openFolderActionsSheet, openFolderNameModal
 } from "@pages/library/library-folder-modals";
 import { openLibraryGuideModal } from "@pages/library/library-guide-modal";
 import {
-  createSortModeToggleButton,
-  type LibraryDocViewMode,
-  type LibrarySortMode
+  createSortModeToggleButton, type LibraryDocViewMode, type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
+import {
+  formatEtopsScopeG2Label, getEtopsScopeSortRank, type EtopsScopeValue
+} from "@shared/lib/etops-rules";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { pickLocalFile } from "@shared/ui/file-share";
-import {
-  createUiIcon,
-  setButtonIcon,
-  wrapInputWithClearButton
-} from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
 
 export function readPersistedDocViewMode(): LibraryDocViewMode {
   try {
-    const raw =
-      typeof localStorage !== "undefined"
-        ? localStorage.getItem(DOC_VIEW_STORAGE_KEY)
-        : null;
-    if (raw === "folders" || raw === "ata" || raw === "az") return raw;
-  } catch {
-    // Ignore storage read errors
-  }
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(DOC_VIEW_STORAGE_KEY) : null;
+    if (raw === "folders" || raw === "ata" || raw === "az" || raw === "etops") return raw;
+  } catch { /* Ignore storage read errors */ }
   return "folders";
 }
 
 export function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
   try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(DOC_VIEW_STORAGE_KEY, mode);
-    }
-  } catch {
-    // Ignore storage write errors
-  }
+    if (typeof localStorage !== "undefined") localStorage.setItem(DOC_VIEW_STORAGE_KEY, mode);
+  } catch { /* Ignore storage write errors */ }
 }
 
 export function openLibraryZipBackupModal(): void {
@@ -263,6 +240,29 @@ export function groupItemsByAta<T extends { readonly ataChapter: string }>(
   return sortedKeys.map((k) => [k, map.get(k) ?? []]);
 }
 
+export function groupItemsByEtopsScope<T extends { readonly title: string }>(
+  items: readonly T[],
+  getScope: (item: T) => EtopsScopeValue | undefined
+): [string, T[]][] {
+  const labels = ["ETOPS ONLY", "NON-ETOPS ONLY", "ALL AIRCRAFT"] as const;
+  const buckets: [T[], T[], T[]] = [[], [], []];
+  for (const item of items) {
+    const rank = getEtopsScopeSortRank(getScope(item));
+    buckets[rank]!.push(item);
+  }
+  const out: [string, T[]][] = [];
+  for (let i = 0; i < labels.length; i++) {
+    const list = buckets[i]!;
+    if (list.length > 0) {
+      out.push([
+        labels[i]!,
+        [...list].sort((a, b) => a.title.localeCompare(b.title))
+      ]);
+    }
+  }
+  return out;
+}
+
 function formatDocKindBadgeText(kind: LocalDocKind): string {
   if (kind === "pdf") return "PDF";
   if (kind === "image") return "IMG";
@@ -390,12 +390,13 @@ export function buildLibraryDocRow(
   const effLabel = doc.isGeneral
     ? "GENERAL"
     : sortFleetCodes(doc.effectivity).join(" / ");
+  const etopsG2 = doc.isGeneral ? "" : formatEtopsScopeG2Label(doc.etopsScope);
   const detailSpan = document.createElement("span");
   detailSpan.className = "doc-meta-summary";
   const summaryParts =
     doc.ataChapter === effLabel
-      ? [doc.ataChapter, formatByteSize(doc.fileSize)]
-      : [doc.ataChapter, effLabel, formatByteSize(doc.fileSize)];
+      ? [doc.ataChapter, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)]
+      : [doc.ataChapter, effLabel, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)];
   detailSpan.textContent = summaryParts.join(" • ");
   metaLine.appendChild(detailSpan);
 
@@ -458,6 +459,8 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
   if (task.noteSteps.length > 0) parts.push(`${task.noteSteps.length} NOTE`);
   parts.push(task.allFleets ? "ALL FLEETS" : sortFleetCodes(task.effectivity).join(" / "));
+  const taskEtopsG2 = formatEtopsScopeG2Label(task.etopsScope);
+  if (taskEtopsG2) parts.push(taskEtopsG2);
   metaLine.textContent = parts.join(" • ");
 
   const openTaskEditor = (): void => {
@@ -572,10 +575,17 @@ export function renderLibraryTasksPane(
   tasksListHost.className = "doc-items-stack";
 
   const populateTasksList = (): void => {
+    if (options.getSort() === "etops" && !hasAnyEtopsScopedTasks()) {
+      options.setSort("ata");
+    }
     tasksListHost.innerHTML = "";
     const q = options.getSearch().trim().toUpperCase();
     const filtered = getAllTaskTemplates().filter(
-      (t) => !q || t.title.includes(q) || t.ataChapter.includes(q)
+      (t) =>
+        !q ||
+        t.title.includes(q) ||
+        t.ataChapter.includes(q) ||
+        formatEtopsScopeG2Label(t.etopsScope).includes(q)
     );
     if (filtered.length === 0) {
       const empty = document.createElement("div");
@@ -589,16 +599,21 @@ export function renderLibraryTasksPane(
       tasksListHost.appendChild(empty);
       return;
     }
-    if (options.getSort() === "az" || q.length > 0) {
+    const sortMode = options.getSort();
+    if (sortMode === "az" || q.length > 0) {
       for (const t of filtered) {
         tasksListHost.appendChild(buildLibraryTaskRow(t));
       }
       return;
     }
-    for (const [ata, bucket] of groupItemsByAta(filtered)) {
+    const groupedTasks =
+      sortMode === "etops"
+        ? groupItemsByEtopsScope(filtered, (t) => t.etopsScope)
+        : groupItemsByAta(filtered);
+    for (const [ata, bucket] of groupedTasks) {
       const folder = document.createElement("div");
       folder.className = "doc-folder";
-      const isOpen = expandedAtas.has(ata);
+      const isOpen = sortMode === "etops" ? true : expandedAtas.has(ata);
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = "doc-folder-toggle";
@@ -621,6 +636,10 @@ export function renderLibraryTasksPane(
       body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
       for (const t of bucket) body.appendChild(buildLibraryTaskRow(t));
       toggle.addEventListener("click", () => {
+        if (sortMode === "etops") {
+          body.classList.toggle("hidden");
+          return;
+        }
         if (expandedAtas.has(ata)) expandedAtas.delete(ata);
         else expandedAtas.add(ata);
         populateTasksList();
@@ -636,7 +655,8 @@ export function renderLibraryTasksPane(
       options.setSort(nextMode);
       taskSortCtrl.syncLabel();
       populateTasksList();
-    }
+    },
+    { allowEtopsSort: () => hasAnyEtopsScopedTasks() }
   );
   taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
   tbTop.append(newBtn, taskSortCtrl.buttonEl, cfgBtn);

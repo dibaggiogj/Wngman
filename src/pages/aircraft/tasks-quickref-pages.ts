@@ -28,6 +28,8 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
+export { mountCowlsPage } from "@pages/aircraft/cowls-page";
+
 function groupByAtaOrdered<T extends { readonly ataChapter: string }>(
   items: readonly T[]
 ): [string, T[]][] {
@@ -170,7 +172,7 @@ export function mountTasksPage(container: HTMLElement): void {
     backBtn.title = `BACK TO ${ac.tail}`;
     sortToggle.syncLabel();
 
-    const tasks = getTasksForAircraftFleet(ac.fleet, searchQuery);
+    const tasks = getTasksForAircraftFleet(ac.fleet, searchQuery, ac.etops);
     listHost.innerHTML = "";
 
     if (!ac.fleet.trim()) {
@@ -459,7 +461,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
       return;
     }
 
-    const docs = getQuickRefDocsForFleet(ac.fleet, searchQuery);
+    const docs = getQuickRefDocsForFleet(ac.fleet, searchQuery, ac.etops);
     if (docs.length === 0) {
       const emptyWrap = document.createElement("div");
       emptyWrap.className = "subpage-empty-stack";

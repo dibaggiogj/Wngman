@@ -1,65 +1,29 @@
 import {
-  canCreateSubfolder,
-  canMoveFolderToParent,
-  createDocFolder,
-  findSiblingFolderByName,
-  formatFolderPathLabel,
-  getAllDocFolders,
-  getChildDocFolders,
-  getDocFolderById,
-  getFolderBreadcrumb,
-  getFolderDepth,
-  hasChildSubfolders,
-  initFoldersCache,
-  MAX_FOLDER_DEPTH,
-  mergeImportedFolders,
-  moveDocFolder,
-  normalizeFolderKey,
-  normalizeFolderName,
-  normalizeQuickRefCardBody,
-  planImportedFoldersMerge,
-  removeFolderRecordRaw,
-  renameDocFolder,
-  reparentFolderRecordRaw,
-  type LocalDocFolder
+  canCreateSubfolder, canMoveFolderToParent, createDocFolder, findSiblingFolderByName,
+  formatFolderPathLabel, getAllDocFolders, getChildDocFolders, getDocFolderById,
+  getFolderBreadcrumb, getFolderDepth, hasChildSubfolders, initFoldersCache,
+  MAX_FOLDER_DEPTH, mergeImportedFolders, moveDocFolder, normalizeFolderKey,
+  normalizeFolderName, normalizeQuickRefCardBody, planImportedFoldersMerge,
+  removeFolderRecordRaw, renameDocFolder, reparentFolderRecordRaw, type LocalDocFolder
 } from "@entities/docs/folders";
 import { ATA_CHAPTERS, IDB_STORES, LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
+import {
+  doesEtopsScopeMatchAircraft, formatEtopsScopeG2Label, isDefaultAllEtopsScope,
+  normalizeItemEtopsScope, type EtopsScopeValue
+} from "@shared/lib/etops-rules";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId, sha256Hex } from "@shared/lib/format";
-import {
-  sniffBinaryMediaFormat,
-  truncateFileNamePreservingExt
-} from "@shared/lib/media-file";
+import { sniffBinaryMediaFormat, truncateFileNamePreservingExt } from "@shared/lib/media-file";
 import { idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
-import {
-  deleteLocalBinary,
-  readLocalBinary,
-  readLocalBlob,
-  writeLocalBinary
-} from "@shared/storage/opfs";
+import { deleteLocalBinary, readLocalBinary, readLocalBlob, writeLocalBinary } from "@shared/storage/opfs";
 
 export {
-  canCreateSubfolder,
-  canMoveFolderToParent,
-  createDocFolder,
-  findSiblingFolderByName,
-  formatFolderPathLabel,
-  getAllDocFolders,
-  getChildDocFolders,
-  getDocFolderById,
-  getFolderBreadcrumb,
-  getFolderDepth,
-  hasChildSubfolders,
-  MAX_FOLDER_DEPTH,
-  mergeImportedFolders,
-  moveDocFolder,
-  normalizeFolderKey,
-  normalizeFolderName,
-  normalizeQuickRefCardBody,
-  planImportedFoldersMerge,
-  renameDocFolder,
-  type LocalDocFolder
+  canCreateSubfolder, canMoveFolderToParent, createDocFolder, findSiblingFolderByName,
+  formatFolderPathLabel, getAllDocFolders, getChildDocFolders, getDocFolderById,
+  getFolderBreadcrumb, getFolderDepth, hasChildSubfolders, MAX_FOLDER_DEPTH,
+  mergeImportedFolders, moveDocFolder, normalizeFolderKey, normalizeFolderName,
+  normalizeQuickRefCardBody, planImportedFoldersMerge, renameDocFolder, type LocalDocFolder
 };
 
 export type LocalDocKind = "pdf" | "image" | "card";
@@ -71,6 +35,7 @@ export interface LocalDocumentMeta {
   readonly ataChapter: string;
   readonly isGeneral: boolean;
   readonly effectivity: readonly string[];
+  readonly etopsScope?: EtopsScopeValue;
   readonly folderId?: string | null;
   readonly pinned?: boolean;
   readonly lastPage?: number;
@@ -93,6 +58,7 @@ export interface SaveBinaryDocInput {
   readonly ataChapter: string;
   readonly isGeneral: boolean;
   readonly effectivity: readonly string[];
+  readonly etopsScope?: EtopsScopeValue;
   readonly folderId?: string | null;
   readonly pinned?: boolean;
   readonly notes?: string;
@@ -107,6 +73,7 @@ export interface SaveTextCardInput {
   readonly ataChapter: string;
   readonly isGeneral: boolean;
   readonly effectivity: readonly string[];
+  readonly etopsScope?: EtopsScopeValue;
   readonly folderId?: string | null;
   readonly pinned?: boolean;
   readonly notes?: string;
@@ -202,9 +169,14 @@ export async function initDocsStore(): Promise<readonly LocalDocumentMeta[]> {
         d.lastPage >= 1
           ? Math.floor(d.lastPage)
           : undefined;
-      const { lastPage: _rawLastPage, ...rest } = d;
+      const { lastPage: _rawLastPage, etopsScope: rawScope, ...rest } = d;
+      const cleanScope =
+        !d.isGeneral && rawScope && !isDefaultAllEtopsScope(rawScope)
+          ? normalizeItemEtopsScope(rawScope)
+          : undefined;
       return {
         ...rest,
+        ...(cleanScope ? { etopsScope: cleanScope } : {}),
         folderId: resolveValidFolderId(d.folderId),
         pinned: Boolean(d.pinned),
         ...(validLastPage !== undefined ? { lastPage: validLastPage } : {})
@@ -227,12 +199,17 @@ export function findDocumentBySha256(sha256: string): LocalDocumentMeta | undefi
   return docsCache.find((d) => d.sha256 === sha256);
 }
 
+export function hasAnyEtopsScopedDocuments(): boolean {
+  return docsCache.some((d) => !d.isGeneral && !isDefaultAllEtopsScope(d.etopsScope));
+}
+
 /**
  * QUICK REF strictly returns fleet-matched documents (ignoring folders) and excludes GENERAL docs.
  */
 export function getQuickRefDocsForFleet(
   fleetRaw: string,
-  searchQuery = ""
+  searchQuery = "",
+  isAircraftEtops?: boolean
 ): LocalDocumentMeta[] {
   const normFleet = normalizeFleetCode(fleetRaw);
   if (!normFleet) return [];
@@ -242,6 +219,12 @@ export function getQuickRefDocsForFleet(
     .filter((doc) => {
       if (doc.isGeneral) return false;
       if (!doc.effectivity.includes(normFleet)) return false;
+      if (
+        isAircraftEtops !== undefined &&
+        !doesEtopsScopeMatchAircraft(doc.etopsScope, isAircraftEtops)
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         doc.title.includes(q) ||
@@ -270,12 +253,14 @@ export function getLibraryDocsFiltered(
       }
       if (!q) return true;
       const folderPath = formatFolderPathLabel(doc.folderId, " ");
+      const etopsLabel = doc.isGeneral ? "" : formatEtopsScopeG2Label(doc.etopsScope);
       return (
         doc.title.includes(q) ||
         doc.ataChapter.includes(q) ||
         doc.notes.includes(q) ||
         doc.cardBody.includes(q) ||
-        folderPath.includes(q)
+        folderPath.includes(q) ||
+        etopsLabel.includes(q)
       );
     })
     .sort(compareLibraryDocs);
@@ -373,6 +358,12 @@ export async function saveBinaryDocument(
       ? existing.lastPage
       : undefined;
 
+  const rawBinScope = input.etopsScope ?? existing?.etopsScope;
+  const binScope =
+    !input.isGeneral && rawBinScope && !isDefaultAllEtopsScope(rawBinScope)
+      ? normalizeItemEtopsScope(rawBinScope)
+      : undefined;
+
   const record: LocalDocumentMeta = {
     id,
     kind,
@@ -380,6 +371,7 @@ export async function saveBinaryDocument(
     ataChapter: normalizeAta(input.ataChapter),
     isGeneral: input.isGeneral,
     effectivity,
+    ...(binScope ? { etopsScope: binScope } : {}),
     folderId: resolvedFolderId,
     pinned: resolvedPinned,
     ...(preservedLastPage !== undefined ? { lastPage: preservedLastPage } : {}),
@@ -442,6 +434,12 @@ export async function saveTextCardDocument(
   const resolvedPinned =
     input.pinned !== undefined ? Boolean(input.pinned) : Boolean(existing?.pinned);
 
+  const rawCardScope = input.etopsScope ?? existing?.etopsScope;
+  const cardScope =
+    !input.isGeneral && rawCardScope && !isDefaultAllEtopsScope(rawCardScope)
+      ? normalizeItemEtopsScope(rawCardScope)
+      : undefined;
+
   const record: LocalDocumentMeta = {
     id,
     kind: "card",
@@ -449,6 +447,7 @@ export async function saveTextCardDocument(
     ataChapter: normalizeAta(input.ataChapter),
     isGeneral: input.isGeneral,
     effectivity,
+    ...(cardScope ? { etopsScope: cardScope } : {}),
     folderId: resolvedFolderId,
     pinned: resolvedPinned,
     ...(existing?.packId ? { packId: existing.packId } : {}),

@@ -388,6 +388,7 @@ export function renderStudioTasksTab(
       const typeLabel =
         typeById.get(step.type)?.label ?? step.type.toUpperCase();
       const customPairs = Object.entries(step.custom ?? {})
+        .filter(([k, v]) => Boolean(v) && k.trim().toUpperCase() !== "_ETOPS_SIG")
         .map(([k, v]) => `${k}: ${v}`)
         .join(" • ");
       const left = document.createElement("div");

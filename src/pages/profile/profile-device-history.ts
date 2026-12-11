@@ -13,7 +13,7 @@ import {
 } from "@entities/profile/store";
 import { tagOptionalWorkTipBlock } from "@entities/profile/work-tips";
 import {
-  getPermanentPermissionGuideSteps,
+  loadPermanentPermissionGuideSteps,
   queryPassiveMediaPermissions,
   runExplicitMicCameraPrecheck,
   type DevicePermissionSnapshot
@@ -68,25 +68,28 @@ export function createPermissionsCard(): {
   tagOptionalWorkTipBlock(permGuideWrap, { appendFooter: true });
 
   const populateGuideSteps = (): void => {
-    const guideInfo = getPermanentPermissionGuideSteps();
-    setTwoDisplayHeading(
-      guideHead,
-      guideInfo.osPrimary,
-      guideInfo.osSecondary,
-      " "
-    );
-    stepsWrap.innerHTML = "";
-    guideInfo.steps.forEach((step, idx) => {
-      const row = document.createElement("div");
-      row.className = "guide-step";
-      const num = document.createElement("span");
-      num.className = "guide-step-num";
-      num.textContent = String(idx + 1);
-      const txt = document.createElement("span");
-      txt.textContent = step;
-      row.append(num, txt);
-      stepsWrap.appendChild(row);
-    });
+    void loadPermanentPermissionGuideSteps()
+      .then((guideInfo) => {
+        setTwoDisplayHeading(
+          guideHead,
+          guideInfo.osPrimary,
+          guideInfo.osSecondary,
+          " "
+        );
+        stepsWrap.innerHTML = "";
+        guideInfo.steps.forEach((step, idx) => {
+          const row = document.createElement("div");
+          row.className = "guide-step";
+          const num = document.createElement("span");
+          num.className = "guide-step-num";
+          num.textContent = String(idx + 1);
+          const txt = document.createElement("span");
+          txt.textContent = step;
+          row.append(num, txt);
+          stepsWrap.appendChild(row);
+        });
+      })
+      .catch(() => {});
   };
   populateGuideSteps();
 

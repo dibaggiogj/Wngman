@@ -383,14 +383,46 @@ export function mergeClientSnapshotWithCautionBias(
       if (state === "open" || state === "latched") {
         cowlDoorStates[k] = state;
         const openedBy = meta?.openedBy || lM?.openedBy || rM?.openedBy;
-        const attr: SyncedItemAttribution = { ...(meta ?? {}), ...(openedBy ? { openedBy } : {}) };
-        if (attr.openedBy || attr.updatedBy || attr.updatedAt !== undefined) cowlDoorMeta[k] = attr;
+        const etopsSignificant =
+          state === "open" &&
+          Boolean(meta?.etopsSignificant || lM?.etopsSignificant || rM?.etopsSignificant);
+        const { etopsSignificant: _prevSig, ...baseMeta } = meta ?? {};
+        const attr: SyncedItemAttribution = {
+          ...baseMeta,
+          ...(openedBy ? { openedBy } : {}),
+          ...(etopsSignificant ? { etopsSignificant: true } : {})
+        };
+        if (
+          attr.openedBy ||
+          attr.updatedBy ||
+          attr.updatedAt !== undefined ||
+          attr.etopsSignificant
+        ) {
+          cowlDoorMeta[k] = attr;
+        }
       }
     }
   } else {
     Object.assign(cowlDoorStates, local.cowlDoorStates);
     Object.assign(cowlDoorMeta, lMetaMap);
   }
+
+  const localLotoById = new Map(local.loto.map((i) => [i.id, i] as const));
+  const mergedLoto = mergeList<AircraftLotoItem>(
+    local.loto,
+    remote.loto,
+    new Set(tomb.loto),
+    dirty
+  ).map((item) => {
+    const isSig = Boolean(
+      item.etopsSignificant ||
+        item.custom?._ETOPS_SIG === "1" ||
+        localLotoById.get(item.id)?.etopsSignificant
+    );
+    return isSig && !item.etopsSignificant
+      ? { ...item, etopsSignificant: true }
+      : item;
+  });
 
   const up = (v: string | undefined, fb: string): string => (v !== undefined ? String(v).toUpperCase() : fb);
   const turnId = typeof remote.turnId === "string" && remote.turnId.trim() ? remote.turnId.trim() : local.turnId;
@@ -411,7 +443,7 @@ export function mergeClientSnapshotWithCautionBias(
     eta: up(remote.eta, local.eta),
     status: up(remote.status, local.status),
     timers,
-    loto: mergeList<AircraftLotoItem>(local.loto, remote.loto, new Set(tomb.loto), dirty),
+    loto: mergedLoto,
     cowlDoorStates,
     cowlDoorMeta,
     openedHistory: Array.from(new Set([...local.openedHistory, ...(remote.openedHistory ?? [])])),

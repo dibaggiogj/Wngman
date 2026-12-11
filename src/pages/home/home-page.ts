@@ -17,6 +17,10 @@ import {
   type TailLookupMatch
 } from "@entities/known-tails/store";
 import {
+  getCompanyFleetRoster,
+  onCompanyPackPrefsChange
+} from "@entities/profile/company-pack-prefs";
+import {
   getActorStamp,
   getHomeStation3,
   getHomeStationIcao,
@@ -58,7 +62,7 @@ export function mountHomePage(container: HTMLElement): void {
   tailInput.setAttribute("autocorrect", "off");
   tailInput.setAttribute("autocapitalize", "characters");
   tailInput.setAttribute("enterkeyhint", "go");
-  tailInput.maxLength = 10;
+  tailInput.maxLength = 12;
 
   const addAcBtn = document.createElement("button");
   addAcBtn.type = "button";
@@ -239,18 +243,29 @@ export function mountHomePage(container: HTMLElement): void {
 
       const metaSpan = document.createElement("div");
       metaSpan.className = "tail-match-meta";
-      const detail = [m.mfr, m.model].filter(Boolean).join(" ").trim();
-      const baseMeta =
-        m.fleet && detail && detail !== m.fleet
-          ? `${m.fleet} • ${detail}`
-          : m.fleet || detail || "US REGISTRY";
-      metaSpan.textContent =
-        m.reg && m.reg !== "TRUST" ? `${baseMeta} • ${m.reg}` : baseMeta;
+      if (m.isCompanyRoster) {
+        metaSpan.textContent = m.rosterNose
+          ? `${m.fleet} • NOSE ${m.rosterNose}`
+          : `${m.fleet} • COMPANY ROSTER`;
+      } else {
+        const detail = [m.mfr, m.model].filter(Boolean).join(" ").trim();
+        const baseMeta =
+          m.fleet && detail && detail !== m.fleet
+            ? `${m.fleet} • ${detail}`
+            : m.fleet || detail || "US REGISTRY";
+        metaSpan.textContent =
+          m.reg && m.reg !== "TRUST" ? `${baseMeta} • ${m.reg}` : baseMeta;
+      }
       leftCol.append(tailSpan, metaSpan);
 
       const rightCol = document.createElement("div");
       rightCol.className = "tail-match-badges";
-      if (m.isLeasedTrust) {
+      if (m.isCompanyRoster) {
+        const rosterPill = document.createElement("span");
+        rosterPill.className = "pill";
+        rosterPill.textContent = "ROSTER";
+        rightCol.appendChild(rosterPill);
+      } else if (m.isLeasedTrust) {
         const trustPill = document.createElement("span");
         trustPill.className = "pill pill-blue";
         trustPill.textContent = "LEASED / TRUST";
@@ -261,7 +276,7 @@ export function mountHomePage(container: HTMLElement): void {
         pill.className = "pill pill-amber";
         pill.textContent = "ETOPS";
         rightCol.appendChild(pill);
-      } else if (m.isMyFleet) {
+      } else if (m.isMyFleet && !m.isCompanyRoster) {
         const pill = document.createElement("span");
         pill.className = "pill";
         pill.textContent = "MY FLEET";
@@ -278,7 +293,13 @@ export function mountHomePage(container: HTMLElement): void {
 
   const runLiveInputLookup = (preserveShowAll = false): void => {
     const unified = normalizeUnifiedTailLookupPrefix(tailInput.value);
-    if (!unified) {
+    const rawAlnum = tailInput.value
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
+    const hasRosterQuery =
+      getCompanyFleetRoster().length > 0 && rawAlnum.length >= 3;
+    if (!unified && !hasRosterQuery) {
       searchSeq += 1;
       lastSearchedNose = "";
       showAllCarriers = false;
@@ -286,10 +307,12 @@ export function mountHomePage(container: HTMLElement): void {
       return;
     }
 
-    if (!preserveShowAll && unified.targetPrefix !== lastSearchedNose) {
+    const displayPrefix =
+      unified?.targetPrefix ?? tailInput.value.trim().toUpperCase();
+    if (!preserveShowAll && displayPrefix !== lastSearchedNose) {
       showAllCarriers = false;
     }
-    lastSearchedNose = unified.targetPrefix;
+    lastSearchedNose = displayPrefix;
 
     searchSeq += 1;
     const reqId = searchSeq;
@@ -312,7 +335,7 @@ export function mountHomePage(container: HTMLElement): void {
       if (reqId !== searchSeq) return;
       hiddenCarrierCount = latestHidden;
       currentMatches = matches;
-      renderMatches(unified.targetPrefix, matches);
+      renderMatches(displayPrefix, matches);
     })();
   };
 
@@ -322,6 +345,16 @@ export function mountHomePage(container: HTMLElement): void {
   });
 
   const handleSubmitTailInput = (): void => {
+    const cleanRaw = tailInput.value.trim().toUpperCase();
+    if (
+      currentMatches.length === 1 &&
+      currentMatches[0]?.isCompanyRoster &&
+      currentMatches[0].rosterNose &&
+      currentMatches[0].rosterNose === cleanRaw
+    ) {
+      void launchAircraftTail(currentMatches[0].tail);
+      return;
+    }
     const parsed = parseTailOrNoseInput(tailInput.value);
     if (parsed.kind === "tail") {
       void launchAircraftTail(parsed.normalized);
@@ -354,6 +387,12 @@ export function mountHomePage(container: HTMLElement): void {
   onAppEvent("home_workspace_changed", () => {
     shiftBoardWidget.refresh();
     notepadWidget.refresh();
+  });
+
+  onCompanyPackPrefsChange(() => {
+    if (tailInput.value.trim()) {
+      runLiveInputLookup();
+    }
   });
 
   onAppEvent("profile_changed", () => {

@@ -12,6 +12,7 @@ export interface SyncedItemAttribution {
   readonly updatedBy?: string;
   readonly updatedAt?: number;
   readonly openedBy?: string;
+  readonly etopsSignificant?: boolean;
 }
 
 export type LeftRailAlertTier = "red" | "amber" | "blue" | "nominal";
@@ -54,20 +55,23 @@ export function sanitizeItemAttribution(
     readonly updatedBy?: unknown;
     readonly updatedAt?: unknown;
     readonly openedBy?: unknown;
+    readonly etopsSignificant?: unknown;
   };
   const updatedBy = cleanMechanicCallsign(obj.updatedBy);
   const openedBy = cleanMechanicCallsign(obj.openedBy);
   const tsNum = Number(obj.updatedAt);
   const updatedAt =
     Number.isFinite(tsNum) && tsNum > 0 ? Math.floor(tsNum) : undefined;
+  const etopsSignificant = obj.etopsSignificant === true;
 
-  if (!updatedBy && !openedBy && updatedAt === undefined) {
+  if (!updatedBy && !openedBy && updatedAt === undefined && !etopsSignificant) {
     return null;
   }
   return {
     ...(updatedBy ? { updatedBy } : {}),
     ...(updatedAt !== undefined ? { updatedAt } : {}),
-    ...(openedBy ? { openedBy } : {})
+    ...(openedBy ? { openedBy } : {}),
+    ...(etopsSignificant ? { etopsSignificant: true } : {})
   };
 }
 

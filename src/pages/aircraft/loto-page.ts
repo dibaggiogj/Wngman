@@ -1,4 +1,11 @@
 import {
+  createEtopsSignificantBannerEl,
+  createEtopsSignificantTagEl,
+  isLotoItemEtopsSignificant,
+  stripInternalLotoCustomEntries,
+  syncEtopsSignificantBannerEl
+} from "@entities/aircraft/etops-significant";
+import {
   computeAircraftSafetyCounts,
   formatPassiveAttribution,
   summarizeOpenPeerAttribution,
@@ -31,7 +38,8 @@ import {
 function buildLotoRowElement(
   aircraftId: string,
   item: AircraftLotoItem,
-  crewUnlocked: boolean
+  crewUnlocked: boolean,
+  aircraftIsEtops: boolean
 ): HTMLElement {
   const rowWrap = document.createElement("div");
   rowWrap.className = "loto-row-wrap";
@@ -85,10 +93,15 @@ function buildLotoRowElement(
   topLine.append(titleSpan, badgesWrap);
   cardBtn.appendChild(topLine);
 
-  const customEntries = Object.entries(item.custom).filter(([, val]) => Boolean(val));
-  if (customEntries.length > 0) {
+  const customEntries = stripInternalLotoCustomEntries(item.custom);
+  const showItemEtopsSig =
+    !item.done && aircraftIsEtops && isLotoItemEtopsSignificant(item);
+  if (customEntries.length > 0 || showItemEtopsSig) {
     const tagsRow = document.createElement("div");
     tagsRow.className = "loto-custom-tags";
+    if (showItemEtopsSig) {
+      tagsRow.appendChild(createEtopsSignificantTagEl());
+    }
     for (const [label, val] of customEntries) {
       const tag = document.createElement("span");
       tag.className = "loto-custom-tag";
@@ -262,6 +275,10 @@ export function mountLotoPage(container: HTMLElement): void {
     setFormExpanded(!isFormExpanded);
   });
 
+  const etopsSigBannerEl = createEtopsSignificantBannerEl(
+    "loto-etops-significant"
+  );
+
   // Grouped LOTO Lists Host
   const listsHost = document.createElement("div");
   listsHost.style.display = "flex";
@@ -273,7 +290,7 @@ export function mountLotoPage(container: HTMLElement): void {
   verifyAllBtn.className = "btn-success btn-full";
   verifyAllBtn.textContent = "VERIFY ALL LOTO RESTORED";
 
-  container.append(topBar, formCard, listsHost, verifyAllBtn);
+  container.append(topBar, etopsSigBannerEl, formCard, listsHost, verifyAllBtn);
 
   let customInputsMap = new Map<string, HTMLInputElement>();
 
@@ -466,6 +483,7 @@ export function mountLotoPage(container: HTMLElement): void {
     backTail.textContent = ac.tail;
     backBtn.setAttribute("aria-label", `BACK TO ${ac.tail} OVERVIEW`);
     backBtn.title = `BACK TO ${ac.tail}`;
+    syncEtopsSignificantBannerEl(etopsSigBannerEl, ac);
     const crewUnlocked = isCrewUnlocked();
 
     const sorted = [...ac.loto].sort((a, b) => {
@@ -497,7 +515,9 @@ export function mountLotoPage(container: HTMLElement): void {
         devHead.textContent = `LOTO (${devItems.length})`;
         listsHost.appendChild(devHead);
         for (const item of devItems) {
-          listsHost.appendChild(buildLotoRowElement(ac.id, item, crewUnlocked));
+          listsHost.appendChild(
+            buildLotoRowElement(ac.id, item, crewUnlocked, ac.etops)
+          );
         }
       }
     }

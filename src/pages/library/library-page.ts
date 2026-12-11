@@ -3,7 +3,8 @@ import {
   canCreateSubfolder,
   getChildDocFolders,
   getDocFolderById,
-  getLibraryDocsFiltered
+  getLibraryDocsFiltered,
+  hasAnyEtopsScopedDocuments
 } from "@entities/docs/store";
 import { getProfile } from "@entities/profile/store";
 import {
@@ -21,6 +22,7 @@ import {
   buildLibraryFolderTile,
   createLibraryNewFolderButton,
   groupItemsByAta,
+  groupItemsByEtopsScope,
   openLibraryZipBackupModal,
   openQrHelpModal,
   readPersistedDocViewMode,
@@ -234,6 +236,11 @@ export function mountLibraryPage(container: HTMLElement): void {
     }
     tabContentHost.innerHTML = "";
 
+    if (docViewMode === "etops" && !hasAnyEtopsScopedDocuments()) {
+      docViewMode = "folders";
+      writePersistedDocViewMode("folders");
+    }
+
     if (activeTab === "docs") {
       // A. Borderless Fleet Filter Strip (outside sticky wrapper; single flat row on Wide > 700px)
       const filterCard = document.createElement("div");
@@ -309,7 +316,8 @@ export function mountLibraryPage(container: HTMLElement): void {
           docViewMode = nextMode;
           writePersistedDocViewMode(nextMode);
           renderLibrary();
-        }
+        },
+        { allowEtopsSort: () => hasAnyEtopsScopedDocuments() }
       );
       docViewCtrl.buttonEl.id = "btn-lib-doc-sort";
 
@@ -449,17 +457,25 @@ export function mountLibraryPage(container: HTMLElement): void {
           return;
         }
 
-        for (const [ata, bucket] of groupItemsByAta(filteredFlat)) {
+        const groupedDocs =
+          docViewMode === "etops"
+            ? groupItemsByEtopsScope(filteredFlat, (d) =>
+                d.isGeneral ? undefined : d.etopsScope
+              )
+            : groupItemsByAta(filteredFlat);
+
+        for (const [groupKey, bucket] of groupedDocs) {
           const folder = document.createElement("div");
           folder.className = "doc-folder";
-          const isOpen = expandedDocAtas.has(ata);
+          const isOpen =
+            docViewMode === "etops" ? true : expandedDocAtas.has(groupKey);
           const toggle = document.createElement("button");
           toggle.type = "button";
           toggle.className = "doc-folder-toggle";
           const s1 = document.createElement("span");
           s1.className = "doc-folder-head-lead";
           const ataTxt = document.createElement("span");
-          setNonDanglingText(ataTxt, ata);
+          setNonDanglingText(ataTxt, groupKey);
           s1.append(
             createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
               className: "ui-disclosure-chevron"
@@ -477,8 +493,12 @@ export function mountLibraryPage(container: HTMLElement): void {
             body.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
           }
           toggle.addEventListener("click", () => {
-            if (expandedDocAtas.has(ata)) expandedDocAtas.delete(ata);
-            else expandedDocAtas.add(ata);
+            if (docViewMode === "etops") {
+              body.classList.toggle("hidden");
+              return;
+            }
+            if (expandedDocAtas.has(groupKey)) expandedDocAtas.delete(groupKey);
+            else expandedDocAtas.add(groupKey);
             populateDocsList();
           });
           folder.append(toggle, body);

@@ -10,34 +10,44 @@ import {
 import { setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-export type LibrarySortMode = "ata" | "az";
-export type LibraryDocViewMode = "folders" | "ata" | "az";
+export type LibrarySortMode = "ata" | "az" | "etops";
+export type LibraryDocViewMode = "folders" | "ata" | "az" | "etops";
 
 export function formatSortToggleLabel(mode: LibrarySortMode): string {
+  if (mode === "etops") return "SORT: ETOPS";
   return mode === "ata" ? "SORT: ATA" : "SORT: A-Z";
 }
 
-export function toggleLibrarySortMode(mode: LibrarySortMode): LibrarySortMode {
-  return mode === "ata" ? "az" : "ata";
+export function toggleLibrarySortMode(
+  mode: LibrarySortMode,
+  allowEtops = false
+): LibrarySortMode {
+  if (mode === "ata") return "az";
+  if (mode === "az") return allowEtops ? "etops" : "ata";
+  return "ata";
 }
 
 export function formatDocViewToggleLabel(mode: LibraryDocViewMode): string {
   if (mode === "folders") return "VIEW: FOLDERS";
   if (mode === "ata") return "VIEW: ATA";
+  if (mode === "etops") return "SORT: ETOPS";
   return "VIEW: A–Z";
 }
 
 export function cycleLibraryDocViewMode(
-  mode: LibraryDocViewMode
+  mode: LibraryDocViewMode,
+  allowEtops = false
 ): LibraryDocViewMode {
   if (mode === "folders") return "ata";
   if (mode === "ata") return "az";
+  if (mode === "az") return allowEtops ? "etops" : "folders";
   return "folders";
 }
 
 export function createDocViewModeToggleButton(
   getMode: () => LibraryDocViewMode,
-  onCycle: (nextMode: LibraryDocViewMode) => void
+  onCycle: (nextMode: LibraryDocViewMode) => void,
+  options?: { readonly allowEtopsSort?: () => boolean }
 ): { readonly buttonEl: HTMLButtonElement; readonly syncLabel: () => void } {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -47,7 +57,10 @@ export function createDocViewModeToggleButton(
   };
   syncLabel();
   btn.addEventListener("click", () => {
-    const next = cycleLibraryDocViewMode(getMode());
+    const next = cycleLibraryDocViewMode(
+      getMode(),
+      Boolean(options?.allowEtopsSort?.())
+    );
     onCycle(next);
   });
   return { buttonEl: btn, syncLabel };
@@ -55,7 +68,8 @@ export function createDocViewModeToggleButton(
 
 export function createSortModeToggleButton(
   getMode: () => LibrarySortMode,
-  onToggle: (nextMode: LibrarySortMode) => void
+  onToggle: (nextMode: LibrarySortMode) => void,
+  options?: { readonly allowEtopsSort?: () => boolean }
 ): { readonly buttonEl: HTMLButtonElement; readonly syncLabel: () => void } {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -65,7 +79,10 @@ export function createSortModeToggleButton(
   };
   syncLabel();
   btn.addEventListener("click", () => {
-    const next = toggleLibrarySortMode(getMode());
+    const next = toggleLibrarySortMode(
+      getMode(),
+      Boolean(options?.allowEtopsSort?.())
+    );
     onToggle(next);
   });
   return { buttonEl: btn, syncLabel };

@@ -89,6 +89,11 @@ import {
 } from "@entities/toolkit/custom-calcs";
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
+  initCompanyPackPrefsStore,
+  resolveNormalizedDocEtopsScope,
+  sanitizeBackupCompanyRecords
+} from "@features/backup-io/pack-company-restore";
+import {
   applyCompanyPackRestore,
   type CompanyPackTaskConflictResolution
 } from "@features/backup-io/pack-restore";
@@ -183,6 +188,7 @@ function sanitizeCardOrBinaryDocMeta(params: {
     new Set((params.rawMeta.effectivity ?? []).map((f) => normalizeFleetCode(f)).filter(Boolean))
   );
   const isGeneral = Boolean(params.rawMeta.isGeneral) || eff.length === 0;
+  const docScope = resolveNormalizedDocEtopsScope(isGeneral, params.rawMeta.etopsScope);
   const packId = sanitizeOptionalPackId(params.rawMeta.packId);
   const packItemId = sanitizeOptionalPackItemId(params.rawMeta.packItemId);
   return {
@@ -192,6 +198,7 @@ function sanitizeCardOrBinaryDocMeta(params: {
     ataChapter,
     isGeneral,
     effectivity: isGeneral ? [] : eff,
+    ...(docScope ? { etopsScope: docScope } : {}),
     folderId: params.mappedFolderId,
     pinned: Boolean(params.rawMeta.pinned),
     ...(params.kind === "pdf" &&
@@ -449,6 +456,8 @@ export async function applyInspectedBackup(
       ws?.phoneLinksPackMeta !== undefined
         ? sanitizePhoneLinksPackMetaForRestore(ws.phoneLinksPackMeta)
         : null;
+    const { rosterRecord: nextCompanyRoster, prefsRecord: nextCompanyEtopsPrefs } =
+      sanitizeBackupCompanyRecords(ws?.companyFleetRoster, ws?.companyEtopsPrefs, nowMs);
 
     let nextHomeRecord: HomeWorkspaceRecord | null = null;
     if (ws?.homeNotes !== undefined) {
@@ -501,7 +510,9 @@ export async function applyInspectedBackup(
       nextCustomCalcs !== null ||
       nextPhoneBook !== null ||
       nextQuickLinks !== null ||
-      nextPhoneLinksPackMeta !== null;
+      nextPhoneLinksPackMeta !== null ||
+      nextCompanyRoster !== null ||
+      nextCompanyEtopsPrefs !== null;
 
     const storesToMutate: IdbStoreName[] = [];
     if (hasProfilePrefsWrites) {
@@ -567,6 +578,8 @@ export async function applyInspectedBackup(
               updatedAt: nowMs
             } satisfies StoredPhoneLinksPackMetaRecord);
           }
+          if (nextCompanyRoster !== null) profStore.put(nextCompanyRoster);
+          if (nextCompanyEtopsPrefs !== null) profStore.put(nextCompanyEtopsPrefs);
         }
         if (nextKnownTails) {
           const ktStore = tx.objectStore(IDB_STORES.KNOWN_TAILS);
@@ -619,6 +632,7 @@ export async function applyInspectedBackup(
       });
     }
     await Promise.all([
+      initCompanyPackPrefsStore(),
       initWorkScreenTipsStore(),
       initKnownTailsStore(),
       initLotoConfigStore(),
