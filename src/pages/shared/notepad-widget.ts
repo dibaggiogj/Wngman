@@ -14,7 +14,11 @@ import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
-import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
+import {
+  createUiIcon,
+  setButtonIcon,
+  setDisclosureChevron
+} from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export interface NotepadWidgetConfig {
@@ -73,10 +77,35 @@ function createCameraSvg(): SVGSVGElement {
 export function createNotepadPhotosWidget(
   config: NotepadWidgetConfig
 ): NotepadWidgetHandle {
+  let isExpanded = true;
+
   const cardEl = document.createElement("div");
   cardEl.className = "card notepad-card";
 
-  // Row 1: Far-left CAMERA icon button + conditional far-right CLEAR button (headerless)
+  // Collapsible NOTEPAD Header (Left-paired chevron SVG; default expanded)
+  const collapseRow = document.createElement("div");
+  collapseRow.className = "notepad-collapse-head";
+
+  const toggleBtn = document.createElement("button");
+  toggleBtn.type = "button";
+  toggleBtn.className = "notepad-collapse-btn";
+  toggleBtn.setAttribute("aria-expanded", "true");
+
+  const titleSpan = document.createElement("span");
+  titleSpan.className = "notepad-collapse-title slashed-nums";
+  titleSpan.textContent = "NOTEPAD";
+
+  const chevronSpan = document.createElement("span");
+  chevronSpan.className = "notepad-collapse-chevron";
+  setDisclosureChevron(chevronSpan, true);
+
+  toggleBtn.append(titleSpan, chevronSpan);
+  collapseRow.appendChild(toggleBtn);
+
+  const bodyWrap = document.createElement("div");
+  bodyWrap.className = "notepad-body";
+
+  // Row 1 inside body: Far-left CAMERA icon button + conditional far-right neutral dark-slate CLEAR button
   const headerBar = document.createElement("div");
   headerBar.className = "notepad-header-bar";
   headerBar.dataset.singleRow = "true";
@@ -90,7 +119,7 @@ export function createNotepadPhotosWidget(
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
-  clearBtn.className = "btn-danger-sm notepad-clear-btn hidden";
+  clearBtn.className = "btn-secondary btn-xs notepad-clear-btn hidden";
   const clearHoldFill = document.createElement("span");
   clearHoldFill.className = "notepad-clear-hold-fill";
   clearHoldFill.setAttribute("aria-hidden", "true");
@@ -101,9 +130,9 @@ export function createNotepadPhotosWidget(
 
   headerBar.append(camBtn, clearBtn);
 
-  // Row 2: [TEXT INPUT] [MIC (<=480px) | HOLD: VOICE → NOTE (>480px)] [+]
-  // Preserves `.notepad-input-row` wrapper around input + addBtn via `display: contents`
-  // so existing strict selectors `#page-home .notepad-input-row button` match `+` uniquely.
+  // Row 2 inside body: [ INPUT ] [ MIC ] [ + ] across BOTH Compact & Wide (G-10)
+  // Preserves `.notepad-input-row` (`display: contents`) around [noteInput, addBtn]
+  // so protected `#page-home .notepad-input-row button` uniquely matches `+`.
   const composerRow = document.createElement("div");
   composerRow.className = "notepad-composer-row";
   composerRow.dataset.singleRow = "true";
@@ -113,7 +142,7 @@ export function createNotepadPhotosWidget(
 
   const noteInput = document.createElement("input");
   noteInput.type = "text";
-  noteInput.placeholder = "TYPE A NOTE OR HOLD VOICE TO ADD...";
+  noteInput.placeholder = "ADD SHIFT NOTE...";
   noteInput.autocomplete = "off";
   noteInput.setAttribute("autocapitalize", "characters");
   noteInput.setAttribute("enterkeyhint", "done");
@@ -132,12 +161,7 @@ export function createNotepadPhotosWidget(
   micBtn.setAttribute("aria-label", "HOLD: VOICE → NOTE");
   micBtn.appendChild(createUiIcon("mic"));
 
-  const voiceBtn = document.createElement("button");
-  voiceBtn.type = "button";
-  voiceBtn.className = "voice-hold-btn notepad-voice-inline-btn";
-  voiceBtn.textContent = "HOLD: VOICE → NOTE";
-
-  composerRow.append(inputRow, micBtn, voiceBtn);
+  composerRow.append(inputRow, micBtn);
 
   const checklistEl = document.createElement("ul");
   checklistEl.className = "checklist";
@@ -145,12 +169,23 @@ export function createNotepadPhotosWidget(
   const thumbStripEl = document.createElement("div");
   thumbStripEl.className = "photo-thumb-strip";
 
-  cardEl.append(
-    headerBar,
-    composerRow,
-    checklistEl,
-    thumbStripEl
-  );
+  bodyWrap.append(headerBar, composerRow, checklistEl, thumbStripEl);
+  cardEl.append(collapseRow, bodyWrap);
+
+  const syncCollapsedUi = (): void => {
+    const totalCount = config.getNotes().length + config.getPhotos().length;
+    cardEl.classList.toggle("is-collapsed", !isExpanded);
+    bodyWrap.classList.toggle("hidden", !isExpanded);
+    toggleBtn.setAttribute("aria-expanded", String(isExpanded));
+    setDisclosureChevron(chevronSpan, isExpanded);
+    titleSpan.textContent =
+      !isExpanded && totalCount > 0 ? `NOTEPAD (${totalCount})` : "NOTEPAD";
+  };
+
+  toggleBtn.addEventListener("click", () => {
+    isExpanded = !isExpanded;
+    syncCollapsedUi();
+  });
 
   const submitCurrentInput = (): void => {
     const val = noteInput.value.trim();
@@ -173,14 +208,6 @@ export function createNotepadPhotosWidget(
       void config.onAddNote(editedText);
     }
   };
-
-  const unbindVoice = bindHoldToDictate({
-    button: voiceBtn,
-    idleLabel: "HOLD: VOICE → NOTE",
-    recordingLabel: "LISTENING...",
-    context: "notepad",
-    reviewConfig: noteReviewConfig
-  });
 
   const unbindMicVoice = bindHoldToDictate({
     button: micBtn,
@@ -250,6 +277,7 @@ export function createNotepadPhotosWidget(
 
     clearBtn.classList.toggle("hidden", isEmpty);
     clearBtn.disabled = isEmpty;
+    syncCollapsedUi();
     checklistEl.innerHTML = "";
 
     for (const item of notes) {
@@ -306,7 +334,6 @@ export function createNotepadPhotosWidget(
 
   const destroy = (): void => {
     unbindClearHold();
-    unbindVoice();
     unbindMicVoice();
     clearPhotoThumbnailUrls(thumbStripEl);
   };

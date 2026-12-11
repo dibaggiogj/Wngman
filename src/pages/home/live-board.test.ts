@@ -242,13 +242,10 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     const nextArea = await toggleAircraftArea(acId);
     expect(nextArea).toBe("HGR");
 
-    // Set HELP + preset reason via AIRCRAFT STATUS MODAL
+    // Set HELP + reason via AIRCRAFT STATUS MODAL
     openAircraftStatusModal(acId);
     const helpBtn = document.querySelector<HTMLButtonElement>(
       '[data-status-choice="HELP"]'
-    )!;
-    const tugChip = document.querySelector<HTMLButtonElement>(
-      '[data-reason-preset="TUG / GSE"]'
     )!;
     const reasonInput = document.querySelector<HTMLInputElement>(
       "#inp-ac-status-reason"
@@ -258,7 +255,8 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     )!;
 
     helpBtn.click();
-    tugChip.click();
+    reasonInput.value = "tug / gse";
+    reasonInput.dispatchEvent(new Event("input", { bubbles: true }));
     expect(reasonInput.value).toBe("TUG / GSE");
     saveBtn.click();
 

@@ -52,8 +52,8 @@
 .toolbox-seg-btn { min-width: 44px; min-height: 44px; padding: 8px 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
 .toolbox-seg-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
-/* AIRCRAFT OVERVIEW Unlabeled Fixed (Non-Scrolling) TOOL BAR Card */
-.ac-toolbar-card { padding: 8px 10px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
+/* AIRCRAFT OVERVIEW Borderless Unlabeled Fixed (Non-Scrolling) TOOL BAR (G-5) */
+.ac-toolbar-card { padding: 0; background: transparent; border: none; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
 .ac-toolbar-timers-slot { display: inline-flex; align-items: center; flex-shrink: 0; }
 .ac-toolbar-timers-slot:empty { display: none; }
 .ac-toolbar-bar-slots { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
@@ -134,8 +134,8 @@
 .tool-bag-tile:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 .tool-bag-tile-icon { color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; }
 .tool-bag-tile-label { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.02em; line-height: 1.2; word-break: break-word; }
-.tool-bag-overflow-tag { font-size: 0.6rem; padding: 1px 5px; font-variant-numeric: slashed-zero tabular-nums; }
-.tool-bag-empty-box { padding: 16px 12px; border-radius: var(--radius-card); border: 1px dashed var(--border-strong); background-color: var(--surface-2); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.tool-bag-overflow-tag { font-size: 0.62rem; font-weight: 900; color: var(--text-muted); padding: 0; border: none; background: transparent; font-variant-numeric: slashed-zero tabular-nums; }
+.tool-bag-empty-box { padding: 14px 8px; border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .tool-bag-empty-title { font-size: 0.86rem; font-weight: 900; color: var(--text); }
 .tool-bag-empty-sub { font-size: 0.75rem; font-weight: 800; color: var(--text-muted); line-height: 1.4; }
 

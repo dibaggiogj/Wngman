@@ -12,6 +12,7 @@ import {
   getTasksForAircraftFleet,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import { requestLibraryTab } from "@entities/toolkit/store";
 import {
   createSortModeToggleButton,
   type LibrarySortMode
@@ -124,12 +125,15 @@ export function mountTasksPage(container: HTMLElement): void {
   backTail.textContent = "AIRCRAFT";
   backBtn.append(backArrow, backTail);
   backBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "overview" }));
-  topBar.appendChild(backBtn);
 
-  const filterCard = document.createElement("div");
-  filterCard.className = "card";
+  const pageTitle = document.createElement("span");
+  pageTitle.className = "subpage-quiet-title";
+  pageTitle.textContent = "TASKS";
+  topBar.append(backBtn, pageTitle);
+
   const searchRow = document.createElement("div");
-  searchRow.className = "docs-search-row";
+  searchRow.className = "docs-search-row subpage-search-strip";
+  searchRow.dataset.singleRow = "true";
 
   const searchInput = document.createElement("input");
   searchInput.type = "text";
@@ -146,12 +150,11 @@ export function mountTasksPage(container: HTMLElement): void {
   sortToggle.buttonEl.id = "btn-ac-tasks-sort";
 
   searchRow.append(searchClear.wrapEl, sortToggle.buttonEl);
-  filterCard.appendChild(searchRow);
 
   const listHost = document.createElement("div");
   listHost.className = "doc-items-stack";
 
-  container.append(topBar, filterCard, listHost);
+  container.append(topBar, searchRow, listHost);
 
   const renderTasks = (): void => {
     const ac = getActiveAircraft();
@@ -200,19 +203,34 @@ export function mountTasksPage(container: HTMLElement): void {
     }
 
     if (tasks.length === 0) {
+      const emptyWrap = document.createElement("div");
+      emptyWrap.className = "subpage-empty-stack";
       const empty = document.createElement("div");
       empty.className = "empty-note";
       if (searchQuery) {
         empty.textContent = "NO MATCHING PERSONAL TASKS FOUND";
+        emptyWrap.appendChild(empty);
       } else {
+        const fleetName = ac.fleet.trim();
         setTwoDisplayHeading(
           empty,
-          "NO PERSONAL TASKS FOR THIS FLEET YET",
+          fleetName
+            ? `NO PERSONAL TASKS FOR ${fleetName} YET`
+            : "NO PERSONAL TASKS FOR THIS FLEET YET",
           "BUILD OR SCAN ONE IN LIBRARY",
           " — "
         );
+        const openLibBtn = document.createElement("button");
+        openLibBtn.type = "button";
+        openLibBtn.className = "btn-secondary subpage-open-lib-btn";
+        openLibBtn.textContent = "OPEN LIBRARY";
+        openLibBtn.addEventListener("click", () => {
+          requestLibraryTab("tasks");
+          emitAppEvent("navigate", { page: "library" });
+        });
+        emptyWrap.append(empty, openLibBtn);
       }
-      listHost.appendChild(empty);
+      listHost.appendChild(emptyWrap);
       return;
     }
 
@@ -384,15 +402,18 @@ export function mountQuickRefPage(container: HTMLElement): void {
   backTail.textContent = "AIRCRAFT";
   backBtn.append(backArrow, backTail);
   backBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "overview" }));
-  topBar.appendChild(backBtn);
 
-  const filterCard = document.createElement("div");
-  filterCard.className = "card";
+  const pageTitle = document.createElement("span");
+  pageTitle.className = "subpage-quiet-title";
+  pageTitle.textContent = "QUICK REF";
+  topBar.append(backBtn, pageTitle);
+
   const searchRow = document.createElement("div");
-  searchRow.className = "docs-search-row";
+  searchRow.className = "docs-search-row subpage-search-strip";
+  searchRow.dataset.singleRow = "true";
   const searchInput = document.createElement("input");
   searchInput.type = "text";
-  searchInput.placeholder = "SEARCH FLEET QUICK REF DOCS...";
+  searchInput.placeholder = "SEARCH QUICK REF...";
   const searchClear = wrapInputWithClearButton(
     searchInput,
     "CLEAR QUICK REF SEARCH"
@@ -408,12 +429,11 @@ export function mountQuickRefPage(container: HTMLElement): void {
   sortToggle.buttonEl.id = "btn-ac-quickref-sort";
 
   searchRow.append(searchClear.wrapEl, sortToggle.buttonEl);
-  filterCard.appendChild(searchRow);
 
   const listHost = document.createElement("div");
   listHost.className = "doc-items-stack";
 
-  container.append(topBar, filterCard, listHost);
+  container.append(topBar, searchRow, listHost);
 
   const renderQuickRef = (): void => {
     const ac = getActiveAircraft();
@@ -441,6 +461,8 @@ export function mountQuickRefPage(container: HTMLElement): void {
 
     const docs = getQuickRefDocsForFleet(ac.fleet, searchQuery);
     if (docs.length === 0) {
+      const emptyWrap = document.createElement("div");
+      emptyWrap.className = "subpage-empty-stack";
       const empty = document.createElement("div");
       empty.className = "empty-note";
       setTwoDisplayHeading(
@@ -449,7 +471,16 @@ export function mountQuickRefPage(container: HTMLElement): void {
         "ADD DOCS IN LIBRARY",
         " — "
       );
-      listHost.appendChild(empty);
+      const openLibBtn = document.createElement("button");
+      openLibBtn.type = "button";
+      openLibBtn.className = "btn-secondary subpage-open-lib-btn";
+      openLibBtn.textContent = "OPEN LIBRARY";
+      openLibBtn.addEventListener("click", () => {
+        requestLibraryTab("docs");
+        emitAppEvent("navigate", { page: "library" });
+      });
+      emptyWrap.append(empty, openLibBtn);
+      listHost.appendChild(emptyWrap);
       return;
     }
 

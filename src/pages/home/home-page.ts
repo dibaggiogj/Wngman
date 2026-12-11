@@ -45,7 +45,7 @@ export function mountHomePage(container: HTMLElement): void {
   launcherCard.className = "card tail-launcher-card";
 
   const launcherTitle = document.createElement("h2");
-  setTwoDisplayHeading(launcherTitle, "ADD AIRCRAFT", "(TAIL OR NOSE #)", " ");
+  launcherTitle.textContent = "ADD AIRCRAFT";
 
   const launcherRow = document.createElement("div");
   launcherRow.className = "nose-launcher-row";
@@ -53,7 +53,7 @@ export function mountHomePage(container: HTMLElement): void {
   const tailInput = document.createElement("input");
   tailInput.type = "text";
   tailInput.id = "home-tail-input";
-  tailInput.placeholder = "ENTER TAIL OR NOSE # (E.G., 8918, N8918Q)...";
+  tailInput.placeholder = "E.G., 8918, N8918Q";
   tailInput.autocomplete = "off";
   tailInput.setAttribute("autocorrect", "off");
   tailInput.setAttribute("autocapitalize", "characters");

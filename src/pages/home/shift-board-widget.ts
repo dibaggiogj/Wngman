@@ -107,7 +107,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
-  clearBtn.className = "btn-danger-sm hidden";
+  clearBtn.className = "btn-secondary btn-xs hidden";
   clearBtn.id = "btn-shift-board-clear";
   clearBtn.textContent = "CLEAR";
 

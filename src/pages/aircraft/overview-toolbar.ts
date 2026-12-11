@@ -63,7 +63,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
 
   const cardEl = document.createElement("div");
   cardEl.id = "ac-overview-toolbar";
-  cardEl.className = "card ac-toolbar-card";
+  cardEl.className = "ac-toolbar-card";
   cardEl.dataset.singleRow = "true";
 
   // 1. Far-Left Reserved Anchor Slot for Q15.1 Quick Ramp & Cure Timers
@@ -124,7 +124,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
       const fallbackTimersW = timersBtn.classList.contains("is-active") ? 132 : 46;
       const timersW = (measuredTimersW > 0 ? measuredTimersW : fallbackTimersW) + 8;
       if (cardWidth > 0) {
-        availableMiddleWidthPx = Math.max(0, cardWidth - 20 - timersW - 8 - 64);
+        availableMiddleWidthPx = Math.max(0, cardWidth - timersW - 8 - 64);
       } else {
         availableMiddleWidthPx = Math.max(180, winW - 210 - timersW);
       }

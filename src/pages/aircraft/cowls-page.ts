@@ -129,6 +129,10 @@ export function mountCowlsPage(container: HTMLElement): void {
     emitAppEvent("navigate", { page: "overview" })
   );
 
+  const pageTitle = document.createElement("span");
+  pageTitle.className = "subpage-quiet-title";
+  pageTitle.textContent = "COWLS / DOORS";
+
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
   cfgBtn.className = "btn-secondary btn-with-icon";
@@ -141,7 +145,7 @@ export function mountCowlsPage(container: HTMLElement): void {
       .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
   });
 
-  topBar.append(backBtn, cfgBtn);
+  topBar.append(backBtn, pageTitle, cfgBtn);
 
   const sectionsHost = document.createElement("div");
   sectionsHost.style.display = "flex";

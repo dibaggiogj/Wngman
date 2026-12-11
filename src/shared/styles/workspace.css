@@ -15,19 +15,31 @@
 
 /* Headerless AIRCRAFT OVERVIEW Sub-Page Top Bar & Prominent ← [TAIL] Button */
 .subpage-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
-.btn-back-ov { min-height: 46px; min-width: 44px; padding: 8px 14px 8px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.04rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1; font-variant-numeric: slashed-zero tabular-nums; }
+.subpage-quiet-title { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subpage-search-strip { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap !important; padding: 0; border: none; background: transparent; }
+.subpage-search-strip > .input-clear-wrap { flex: 1 1 auto !important; min-width: 0; order: 0 !important; margin: 0 !important; }
+.subpage-empty-stack { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; }
+.subpage-open-lib-btn { min-height: 44px; padding: 8px 16px; }
+.btn-back-ov { min-height: 46px; min-width: 44px; padding: 8px 14px 8px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.04rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1; font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
 .btn-back-ov:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 .btn-back-arrow { display: inline-flex; align-items: center; justify-content: center; line-height: 0; color: var(--accent-ink); flex-shrink: 0; }
 .btn-back-arrow .back-arrow-svg { width: 1.12em; height: 1.12em; stroke-width: 2.7; display: block; }
 .btn-back-tail { display: inline-flex; align-items: center; line-height: 1; color: var(--accent-ink); }
 
-/* Compact Headerless NOTEPAD Card (HOME & AIRCRAFT OVERVIEW) */
+/* Collapsible NOTEPAD Card (HOME & AIRCRAFT OVERVIEW — G-6 / G-10) */
 .notepad-card { gap: 10px; }
+.notepad-card.is-collapsed { padding-top: 9px; padding-bottom: 9px; gap: 0; }
+.notepad-collapse-head { display: flex; align-items: center; justify-content: space-between; }
+.notepad-collapse-btn { width: 100%; min-height: 44px; padding: 4px 2px; border: none; border-radius: var(--radius-ctrl); background: transparent; color: var(--text); display: flex; align-items: center; justify-content: flex-start; gap: 6px; text-align: left; }
+.notepad-collapse-btn:hover:not(:disabled) { color: var(--text); }
+.notepad-collapse-title { font-size: 0.94rem; font-weight: 900; letter-spacing: 0.05em; }
+.notepad-collapse-chevron { display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
+.notepad-body { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
 .notepad-header-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 
 .btn-notepad-mic,
 .btn-notepad-cam { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); display: inline-flex; align-items: center; justify-content: center; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); flex-shrink: 0; }
-.btn-notepad-mic { display: none; order: 2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn-notepad-mic { order: 2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .btn-notepad-mic.recording { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn-notepad-mic:hover:not(:disabled):not(.recording),
 .btn-notepad-cam:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
@@ -179,7 +191,7 @@
 }
 
 /* AIRCRAFT OVERVIEW Header (Primary TAIL + Plain Clickable FLEET | Flags) & Flight Grid */
-.ac-identity-box { min-height: 52px; background-color: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 4px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.ac-identity-box { min-height: 44px; background: transparent; border: none; border-radius: 0; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .ac-identity-primary { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
 .ac-identity-tail { font-size: 1.32rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1; color: var(--accent-ink); white-space: nowrap; padding: 0 4px; font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
 
@@ -195,8 +207,8 @@
 .ac-area-flag,
 .ac-board-status-btn { min-height: 44px; min-width: 44px; padding: 6px 10px; border-radius: var(--radius-ctrl); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 
-/* NON-ETOPS stays muted dark-neutral; ETOPS illuminates high-contrast */
-.etops-flag { border: 1px solid var(--border-strong); background-color: var(--surface-2); color: var(--text-muted); }
+/* NON-ETOPS stays dark-neutral with boosted legibility; ETOPS illuminates high-contrast */
+.etops-flag { border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); }
 .etops-flag.is-etops { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 /* LINE / HGR stays monochrome dark-neutral */
@@ -207,10 +219,9 @@
 .ac-board-status-btn:active:not(:disabled) { transform: none; }
 .ac-status-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--hold-fill-overlay); pointer-events: none; }
 .ac-status-btn-label { position: relative; z-index: 1; pointer-events: none; display: inline-flex; align-items: center; gap: 5px; }
-.ac-status-green-dot { width: 7px; height: 7px; border-radius: 50%; background-color: var(--green-ink); flex-shrink: 0; }
 
-/* Dark Cockpit GREEN status shell: quiet dark-neutral border/fill with muted green dot/text */
-.ac-board-status-btn.is-green { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--green-ink); }
+/* WAO-1 / G-7: Quiet dark-neutral STATUS button at rest (zero green dot); escalates to HELP/OTS */
+.ac-board-status-btn.is-green { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); }
 .ac-board-status-btn.is-help { background-color: var(--help-fill); border: 1.5px solid var(--help-border); color: var(--help-on-fill); animation: wng-ac-help-flash 1.15s ease-in-out infinite; }
 .ac-board-status-btn.is-ots { background-color: var(--red-fill); border: 1.5px solid var(--red-fill-border); color: var(--red-on-fill); }
 
@@ -268,12 +279,14 @@
 .ac-action-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 
 .ac-action-btn.status-open { background-color: var(--red-fill); border-color: var(--red-fill-border); color: var(--red-on-fill); }
+.ac-action-btn.status-open .ui-status-silhouette { color: var(--red-on-fill); }
 .ac-action-btn.status-open:hover:not(:disabled) { background-color: var(--red-fill); border-color: var(--red-fill-border); filter: brightness(1.06); }
 
 .ac-action-btn.status-verified { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
 .ac-action-btn.status-verified:hover:not(:disabled) { background-color: var(--green-surface); border-color: var(--green); filter: brightness(1.06); }
 
 .ac-tasks-btn { width: 100%; padding: 10px; font-size: 0.86rem; }
+.ac-comms-active-dot { display: inline-flex; align-items: center; justify-content: center; color: var(--blue-ink); line-height: 0; flex-shrink: 0; }
 
 /* CREW COMMS: Calm dark-neutral when solo/offline/unjoined; red ONLY on unexpected mid-session drop */
 .ac-action-btn.btn-comms-ac { grid-column: 1 / -1; min-height: 60px; border-width: 1.5px; gap: 6px; flex-wrap: wrap; }
@@ -287,7 +300,7 @@
 .btn-closeout.blocked { background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); }
 
 /* COWLS / DOORS 1-Tap State Cards & Far-Left Reset X */
-.cowl-section-label { margin: 4px 0 2px; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.06em; color: var(--accent-ink); }
+.cowl-section-label { margin: 4px 0 2px; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
 .cowl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cowl-card-wrap { position: relative; display: flex; min-width: 0; }
 
@@ -299,7 +312,8 @@
 
 .cowl-card.state-open { background-color: var(--red-fill); border-color: var(--red-fill-border); color: var(--red-on-fill); }
 .cowl-card.state-latched { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
-.cowl-card.state-open .cowl-card-sub, .cowl-card.state-open .cowl-card-state, .cowl-card.state-open .cowl-card-stamp { color: var(--red-on-fill); opacity: 0.84; }
+.cowl-card.state-open .cowl-card-sub, .cowl-card.state-open .cowl-card-stamp { color: var(--red-on-fill); opacity: 0.76; }
+.cowl-card.state-open .cowl-card-state { color: var(--red-on-fill); opacity: 0.94; }
 .cowl-card.state-latched .cowl-card-sub, .cowl-card.state-latched .cowl-card-state, .cowl-card.state-latched .cowl-card-stamp { color: var(--green-surface-ink); opacity: 0.96; }
 .cowl-card.state-locked { opacity: 1; background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); border-style: dashed; }
 .cowl-card.state-locked .cowl-card-sub, .cowl-card.state-locked .cowl-card-state { color: var(--recessed-text); }
@@ -307,33 +321,34 @@
 .cowl-reset-x { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--cam-ctrl-ink); display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
 .cowl-reset-x-badge { width: 34px; height: 34px; border-radius: var(--radius-ctrl); background-color: var(--cam-ctrl-bg); border: 1.5px solid var(--cam-ctrl-border); color: var(--cam-ctrl-ink); font-size: 0.9rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
 
-/* LOTO STATUS: Single-Row Collapsible [ ADD TO LOTO ] + Right-Aligned [ MIC ] & OEM C/B Table */
-.loto-entry-card { gap: 10px; }
-.loto-entry-card.is-collapsed { padding-top: 10px; padding-bottom: 10px; gap: 0; }
+/* LOTO STATUS: Borderless Single-Row Collapsible [ ADD TO LOTO ] + Right-Aligned [ MIC ] & OEM C/B Table */
+.loto-entry-card { display: flex; flex-direction: column; gap: 10px; padding: 0; border: none; background: transparent; }
+.loto-entry-card.is-collapsed { gap: 0; }
 .loto-entry-topbar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
-.btn-loto-form-toggle { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.86rem; font-weight: 900; letter-spacing: 0.05em; }
+.btn-loto-form-toggle { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.86rem; font-weight: 900; letter-spacing: 0.05em; }
 .btn-loto-form-toggle:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
-.btn-loto-form-toggle[aria-expanded="true"] { border-color: var(--accent); }
-.btn-loto-mic { width: 46px; min-width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn-loto-form-toggle[aria-expanded="true"] { border-color: var(--accent); background-color: var(--accent-tint); }
+.btn-loto-mic { width: 46px; min-width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .btn-loto-mic:hover:not(:disabled):not(.recording) { border-color: var(--accent); background-color: var(--surface-hover); }
 .btn-loto-mic.recording { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.loto-entry-drawer { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.loto-entry-drawer { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border); }
 
-.loto-group-title { margin: 6px 0 4px; font-size: 0.96rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.06em; }
-.loto-group-title-lg { font-size: 1.12rem; font-weight: 900; letter-spacing: 0.07em; line-height: 1.15; }
+.loto-group-title { margin: 6px 0 4px; font-size: 0.96rem; font-weight: 900; color: var(--text); letter-spacing: 0.06em; }
+.loto-group-title-lg { font-size: 1.06rem; font-weight: 900; letter-spacing: 0.06em; line-height: 1.15; }
 .loto-type-pill { font-size: 0.74rem; font-weight: 900; padding: 3px 8px; letter-spacing: 0.04em; }
 .loto-section-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cb-section-host { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.cb-format-pill { font-size: 0.68rem; font-weight: 900; }
+.cb-format-pill { font-size: 0.68rem; font-weight: 900; padding: 0; border: none; background: transparent; color: var(--text-muted); }
 
 .cb-panel-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.cb-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--accent); }
-.cb-panel-title { font-size: 0.96rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.05em; font-variant-numeric: slashed-zero tabular-nums; }
+.cb-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
+.cb-panel-title { font-size: 0.96rem; font-weight: 900; color: var(--text); letter-spacing: 0.05em; font-variant-numeric: slashed-zero tabular-nums; }
 .cb-panel-sub { font-size: 0.68rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em; }
 
-.cb-table-head-wrap { display: flex; align-items: center; gap: 8px; padding: 0 2px; min-width: 0; }
+/* LO-4: Match exact horizontal border (1.5px) & padding (10px / 8px) so ROW COL NAME aligns dead-on above B 5 ... */
+.cb-table-head-wrap { display: flex; align-items: center; gap: 8px; padding: 0; min-width: 0; }
 .cb-head-del-spacer { width: 44px; min-width: 44px; flex-shrink: 0; }
-.cb-table-head-inner { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.cb-table-head-inner { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1.5px solid transparent; }
 .cb-table-head-grid { flex: 1; min-width: 0; display: grid; gap: 6px; align-items: center; }
 .cb-head-cell { font-size: 0.66rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-head-state { width: 64px; flex-shrink: 0; text-align: right; }
@@ -366,7 +381,7 @@
 .loto-del-x:hover:not(:disabled) { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
 
 .loto-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); text-align: left; cursor: pointer; }
-.loto-card.done { background-color: var(--green-surface); border: 1px solid var(--green); }
+.loto-card.done { background-color: var(--green-surface); border: 1.5px solid var(--green); }
 .loto-card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .loto-card-title { font-size: 0.9rem; font-weight: 900; color: var(--text); text-decoration: none !important; word-break: break-word; font-variant-numeric: slashed-zero tabular-nums; }
 .loto-state-badge { padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.68rem; font-weight: 900; }

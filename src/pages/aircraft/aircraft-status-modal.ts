@@ -1,5 +1,4 @@
 import {
-  BOARD_STATUS_PRESET_REASONS,
   normalizeAircraftBoardStatus,
   sanitizeAircraftStatusReason,
   type AircraftBoardStatus
@@ -86,40 +85,22 @@ export function openAircraftStatusModal(aircraftId: string): void {
       const reasonSection = document.createElement("div");
       reasonSection.className = "ac-status-reason-section";
 
-      const reasonLabel = document.createElement("div");
-      reasonLabel.className = "doc-bucket-head";
-      reasonLabel.textContent = "REASON / NEED (OPTIONAL)";
-
-      const chipsRow = document.createElement("div");
-      chipsRow.className = "ac-status-reason-chips";
-
-      const chipButtons = new Map<string, HTMLButtonElement>();
-      for (const preset of BOARD_STATUS_PRESET_REASONS) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "fleet-toggle-chip ac-status-reason-chip";
-        chip.dataset.reasonPreset = preset;
-        chip.textContent = preset;
-        chipButtons.set(preset, chip);
-        chipsRow.appendChild(chip);
-      }
-
       const noteWrap = document.createElement("div");
       noteWrap.className = "field-group";
       const noteLabel = document.createElement("label");
       noteLabel.htmlFor = "inp-ac-status-reason";
-      noteLabel.textContent = "CUSTOM NOTE (MAX 20 CHARS)";
+      noteLabel.textContent = "REASON (OPTIONAL)";
 
       const noteInput = document.createElement("input");
       noteInput.type = "text";
       noteInput.id = "inp-ac-status-reason";
       noteInput.maxLength = 20;
       noteInput.autocomplete = "off";
-      noteInput.placeholder = "OPTIONAL 20-CHAR REASON...";
+      noteInput.placeholder = "MAX 20 CHARS...";
       noteInput.value = draftReason;
       noteWrap.append(noteLabel, noteInput);
 
-      reasonSection.append(reasonLabel, chipsRow, noteWrap);
+      reasonSection.appendChild(noteWrap);
 
       const actionsRow = document.createElement("div");
       actionsRow.className = "ac-status-modal-actions";
@@ -153,13 +134,6 @@ export function openAircraftStatusModal(aircraftId: string): void {
           draftReason = "";
           noteInput.value = "";
         }
-        const normalizedCurrent = draftReason.trim().toUpperCase();
-        for (const [preset, chip] of chipButtons.entries()) {
-          chip.disabled = isGreen;
-          const active = !isGreen && normalizedCurrent === preset;
-          chip.classList.toggle("active", active);
-          chip.setAttribute("aria-pressed", String(active));
-        }
       };
 
       for (const [st, btn] of statusButtons.entries()) {
@@ -168,20 +142,6 @@ export function openAircraftStatusModal(aircraftId: string): void {
           if (st === "GREEN") {
             draftReason = "";
             noteInput.value = "";
-          }
-          syncUi();
-        });
-      }
-
-      for (const [preset, chip] of chipButtons.entries()) {
-        chip.addEventListener("click", () => {
-          if (selectedStatus === "GREEN") return;
-          if (draftReason.trim().toUpperCase() === preset) {
-            draftReason = "";
-            noteInput.value = "";
-          } else {
-            draftReason = preset;
-            noteInput.value = preset;
           }
           syncUi();
         });

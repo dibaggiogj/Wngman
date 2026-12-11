@@ -137,6 +137,10 @@ export function mountLotoPage(container: HTMLElement): void {
     emitAppEvent("navigate", { page: "overview" })
   );
 
+  const pageTitle = document.createElement("span");
+  pageTitle.className = "subpage-quiet-title";
+  pageTitle.textContent = "LOTO STATUS";
+
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
   cfgBtn.className = "btn-secondary btn-with-icon";
@@ -149,11 +153,11 @@ export function mountLotoPage(container: HTMLElement): void {
       .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
   });
 
-  topBar.append(backBtn, cfgBtn);
+  topBar.append(backBtn, pageTitle, cfgBtn);
 
-  // Collapsible Single-Row [ ADD TO LOTO ] + Right-Aligned [ MIC ] Card
+  // Borderless Collapsible Single-Row [ ADD TO LOTO ] + Right-Aligned [ MIC ] (G-5)
   const formCard = document.createElement("div");
-  formCard.className = "card loto-entry-card is-collapsed";
+  formCard.className = "loto-entry-card is-collapsed";
 
   const entryTopBar = document.createElement("div");
   entryTopBar.className = "loto-entry-topbar";
@@ -202,7 +206,7 @@ export function mountLotoPage(container: HTMLElement): void {
   const locInput = document.createElement("input");
   locInput.type = "text";
   locInput.id = "loto-location-input";
-  locInput.placeholder = "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)...";
+  locInput.placeholder = "E.G., P18-2 B5 OR 49VU A03";
   locInput.maxLength = 32;
   locInput.autocomplete = "off";
   locInput.setAttribute("autocorrect", "off");
@@ -217,7 +221,7 @@ export function mountLotoPage(container: HTMLElement): void {
   const descInput = document.createElement("input");
   descInput.type = "text";
   descInput.id = "loto-desc-input";
-  descInput.placeholder = "BREAKER / VALVE / LOCKOUT ITEM...";
+  descInput.placeholder = "E.G., WEATHER RADAR, FUEL VALVE";
   descInput.maxLength = 80;
   descInput.autocomplete = "off";
   descInput.setAttribute("autocapitalize", "characters");
@@ -272,8 +276,8 @@ export function mountLotoPage(container: HTMLElement): void {
     const selectedType = typeSelect.value || "cb";
     const isCb = getLotoTypeById(selectedType).category === "cb";
     locInput.placeholder = isCb
-      ? "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)..."
-      : "PANEL / LOCATION (E.G., FLT DECK, LH ENG)...";
+      ? "E.G., P18-2 B5 OR 49VU A03"
+      : "E.G., FLT DECK, LH ENG";
 
     const fields = getCustomFieldsForLotoType(selectedType);
     customFieldsWrap.innerHTML = "";
@@ -495,6 +499,7 @@ export function mountLotoPage(container: HTMLElement): void {
 
     const { openLotoCount } = computeAircraftSafetyCounts(ac);
     verifyAllBtn.disabled = openLotoCount === 0;
+    verifyAllBtn.classList.toggle("hidden", openLotoCount === 0);
   };
 
   onAppEvent("navigate", ({ page }) => {

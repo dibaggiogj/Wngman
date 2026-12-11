@@ -119,7 +119,7 @@ export function openAircraftToolBagModal(
 
         if (item.source === "bar-overflow" && item.barRank !== undefined) {
           const badge = document.createElement("span");
-          badge.className = "pill pill-amber tool-bag-overflow-tag";
+          badge.className = "tool-bag-overflow-tag";
           badge.textContent = `BAR #${item.barRank}`;
           tile.appendChild(badge);
         }
@@ -160,7 +160,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
       const stack = document.createElement("div");
       stack.className = "timers-modal-stack";
 
-      // 1. Compact Single Add Row: [+] [HH] : [MM] [DESCRIPTION...]
+      // 1. Compact Single Add Row: [HH] : [MM] [DESCRIPTION...] [+] (G-10 / WT-4)
       const addRow = document.createElement("div");
       addRow.className = "timer-add-row";
       addRow.dataset.singleRow = "true";
@@ -217,7 +217,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
       hhInput.addEventListener("input", () => enforceDigits2(hhInput));
       mmInput.addEventListener("input", () => enforceDigits2(mmInput));
 
-      addRow.append(addBtn, hhInput, sepSpan, mmInput, descInput);
+      addRow.append(hhInput, sepSpan, mmInput, descInput, addBtn);
 
       // 2. Active Timer Rows Host (up to 5, sorted soonest-expiring / most-overdue first)
       const listEl = document.createElement("div");

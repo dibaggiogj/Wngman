@@ -194,7 +194,7 @@ export function mountOverviewPage(container: HTMLElement): void {
 
   const statusBtnLabel = document.createElement("span");
   statusBtnLabel.className = "ac-status-btn-label";
-  statusBtnLabel.textContent = "GREEN";
+  statusBtnLabel.textContent = "STATUS";
 
   boardStatusBtn.append(statusHoldFill, statusBtnLabel);
   rightFlags.append(etopsBtn, areaBtn, boardStatusBtn);
@@ -440,16 +440,12 @@ export function mountOverviewPage(container: HTMLElement): void {
     const resolvedBoardStatus = normalizeAircraftBoardStatus(ac.boardStatus);
     statusBtnLabel.innerHTML = "";
     if (resolvedBoardStatus === "OTS") {
-      statusBtnLabel.appendChild(createStatusSilhouette("warning"));
+      statusBtnLabel.append(createStatusSilhouette("warning"), "OTS");
     } else if (resolvedBoardStatus === "HELP") {
-      statusBtnLabel.appendChild(createStatusSilhouette("caution"));
+      statusBtnLabel.append(createStatusSilhouette("caution"), "HELP");
     } else {
-      const greenDot = document.createElement("span");
-      greenDot.className = "ac-status-green-dot";
-      greenDot.setAttribute("aria-hidden", "true");
-      statusBtnLabel.appendChild(greenDot);
+      statusBtnLabel.textContent = "STATUS";
     }
-    statusBtnLabel.appendChild(document.createTextNode(resolvedBoardStatus));
     boardStatusBtn.classList.toggle("is-green", resolvedBoardStatus === "GREEN");
     boardStatusBtn.classList.toggle("is-help", resolvedBoardStatus === "HELP");
     boardStatusBtn.classList.toggle("is-ots", resolvedBoardStatus === "OTS");
@@ -523,6 +519,12 @@ export function mountOverviewPage(container: HTMLElement): void {
     const commsVis = getAircraftCommsVisualState(ac);
     commsBtn.className = `ac-action-btn btn-comms-ac ${commsVis.tone}`;
     setOverviewButtonLabel(commsBtn, commsVis.label);
+    if (commsVis.tone === "sync-live" && /\b[1-9]\d*\s+ACTIVE\b/.test(commsVis.label)) {
+      const commsDot = document.createElement("span");
+      commsDot.className = "ac-comms-active-dot";
+      commsDot.appendChild(createStatusSilhouette("comms"));
+      commsBtn.prepend(commsDot);
+    }
 
     const safety = computeAircraftSafetyCounts(ac);
     closeoutBtn.classList.toggle("blocked", safety.hasOpenSafetyItem);

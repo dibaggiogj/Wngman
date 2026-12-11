@@ -27,6 +27,7 @@ import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
+  isCompactDisplayViewport,
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
@@ -67,11 +68,7 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
   let hydratedKey = "";
   const unsubs: (() => void)[] = [];
 
-  const isNarrowDisplay = (): boolean =>
-    typeof window !== "undefined" &&
-    (typeof window.matchMedia === "function"
-      ? window.matchMedia("(max-width: 480px)").matches
-      : window.innerWidth <= 480);
+  const isNarrowDisplay = (): boolean => isCompactDisplayViewport();
 
   const isHomeVisible = (): boolean => {
     if (typeof document === "undefined") return false;
@@ -129,51 +126,6 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
       row.dataset.tail = entry.tail;
       row.dataset.status = entry.status;
 
-      const isException = entry.status === "OTS" || entry.status === "HELP";
-      let statusBtn: HTMLButtonElement | null = null;
-      if (isException) {
-        statusBtn = document.createElement("button");
-        statusBtn.type = "button";
-        statusBtn.className = `live-board-status-btn is-${entry.status.toLowerCase()}`;
-        statusBtn.setAttribute(
-          "aria-label",
-          entry.statusReason
-            ? `${entry.tail} STATUS ${entry.status} — ${entry.statusReason}`
-            : `${entry.tail} STATUS ${entry.status}`
-        );
-
-        statusBtn.appendChild(
-          entry.status === "OTS"
-            ? createStatusSilhouette("warning", { cutoutBang: narrow })
-            : createStatusSilhouette("caution")
-        );
-
-        const codeSpan = document.createElement("span");
-        codeSpan.className = "live-board-status-code";
-        codeSpan.textContent = entry.status;
-        statusBtn.appendChild(codeSpan);
-
-        if (entry.statusReason) {
-          const inlineReason = document.createElement("span");
-          inlineReason.className = "live-board-inline-reason";
-          inlineReason.textContent = `• ${entry.statusReason}`;
-
-          const dotSpan = document.createElement("span");
-          dotSpan.className = "live-board-reason-dot";
-          dotSpan.setAttribute("aria-hidden", "true");
-          statusBtn.append(inlineReason, dotSpan);
-        }
-
-        statusBtn.addEventListener("click", (ev: MouseEvent) => {
-          ev.stopPropagation();
-          if (isNarrowDisplay()) {
-            openStatusDetailLazy(entry);
-          } else {
-            openTailIntoLeftRail(entry.tail);
-          }
-        });
-      }
-
       const openBtn = document.createElement("button");
       openBtn.type = "button";
       openBtn.className = "live-board-open-btn";
@@ -197,30 +149,58 @@ export function createLiveBoardPanel(): LiveBoardPanelHandle {
         tailFleetWrap.appendChild(fleetSpan);
       }
 
+      const flightMetaText = formatLiveBoardGateRonEta(entry, narrow);
       const flightMetaSpan = document.createElement("span");
       flightMetaSpan.className = "live-board-flight-meta";
-      flightMetaSpan.textContent = formatLiveBoardGateRonEta(entry, narrow);
+      flightMetaSpan.textContent = flightMetaText;
 
       primaryLine.append(tailFleetWrap, flightMetaSpan);
 
-      const crewLine = document.createElement("div");
-      crewLine.className = "live-board-crew-box";
-      crewLine.textContent = formatLiveBoardCrewSummary(
+      const crewSummary = formatLiveBoardCrewSummary(
         entry.crewNames,
         entry.crewCount,
         narrow ? 2 : 3
       );
+      const crewLine = document.createElement("div");
+      crewLine.className = "live-board-crew-box";
+      crewLine.textContent = crewSummary;
 
       openBtn.append(primaryLine, crewLine);
       openBtn.addEventListener("click", () => {
         openTailIntoLeftRail(entry.tail);
       });
+      row.appendChild(openBtn);
 
-      if (statusBtn) {
-        row.append(statusBtn, openBtn);
-      } else {
-        row.appendChild(openBtn);
+      const isException = entry.status === "OTS" || entry.status === "HELP";
+      if (isException) {
+        const statusBtn = document.createElement("button");
+        statusBtn.type = "button";
+        statusBtn.className = `live-board-status-btn is-${entry.status.toLowerCase()}`;
+        statusBtn.setAttribute(
+          "aria-label",
+          entry.statusReason
+            ? `${entry.tail} STATUS ${entry.status} — ${entry.statusReason}`
+            : `${entry.tail} STATUS ${entry.status}`
+        );
+
+        statusBtn.appendChild(
+          entry.status === "OTS"
+            ? createStatusSilhouette("warning", { cutoutBang: narrow })
+            : createStatusSilhouette("caution")
+        );
+
+        const codeSpan = document.createElement("span");
+        codeSpan.className = "live-board-status-code";
+        codeSpan.textContent = entry.status;
+        statusBtn.appendChild(codeSpan);
+
+        statusBtn.addEventListener("click", (ev: MouseEvent) => {
+          ev.stopPropagation();
+          openStatusDetailLazy(entry);
+        });
+        row.appendChild(statusBtn);
       }
+
       list.appendChild(row);
     }
 
