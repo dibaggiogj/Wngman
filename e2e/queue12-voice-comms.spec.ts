@@ -425,7 +425,7 @@ async function verifyCommsRoomAllParts(
   expect(overlayText).not.toContain("SPEAKER ON");
 
   const talkerReadout = page.locator("#pl-talker-readout");
-  await expect(talkerReadout).toHaveText("LISTENING - CHANNEL QUIET");
+  await expect(talkerReadout).toHaveText("LISTENING — CHANNEL QUIET");
 
   await page.evaluate(() => {
     (window as unknown as TestWindowHooks).__activeMockRoomWs?.onmessage?.({

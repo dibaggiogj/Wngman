@@ -41,7 +41,8 @@
 
 .toolbox-order-list { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--border); }
 .toolbox-order-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); }
-.toolbox-order-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
+.toolbox-order-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.toolbox-order-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .toolbox-rank-num { font-size: 0.78rem; font-weight: 900; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
 .toolbox-mobile-badge { font-size: 0.64rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-muted); padding: 0; border: none; background: transparent; white-space: nowrap; flex-shrink: 0; }
 .toolbox-order-arrows { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
@@ -174,6 +175,8 @@
 @media (max-width: 700px) {
   .mode-tabs.mode-tabs-3 .mode-tab-btn { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.01em; }
   .toolbox-grid { grid-template-columns: 1fr; }
+  .toolbox-order-left { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .toolbox-order-title-line .toolbox-tool-name { white-space: normal; overflow: visible; text-overflow: clip; }
   .toolbox-seg-4 { gap: 5px; }
   .toolbox-seg-btn { padding: 8px 2px; font-size: 0.71rem; letter-spacing: 0.01em; }
   /* 360x800 Zero-Clip Fit: Active Timer + 3x44px BAR Tools + Bag Count Badge */

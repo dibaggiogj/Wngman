@@ -245,7 +245,7 @@ export function createWorkHistoryCard(): {
     const leftLead = document.createElement("span");
     leftLead.className = "history-entry-lead";
     leftLead.appendChild(
-      createUiIcon(isEntryOpen ? "chevronDown" : "chevronRight")
+      createUiIcon(isEntryOpen ? "chevronUp" : "chevronDown")
     );
     const tailTxt = document.createElement("span");
     tailTxt.className = "history-entry-tail";
@@ -362,7 +362,7 @@ export function createWorkHistoryCard(): {
 
       const left = document.createElement("span");
       left.className = "history-date-lead";
-      left.appendChild(createUiIcon(isOpen ? "chevronDown" : "chevronRight"));
+      left.appendChild(createUiIcon(isOpen ? "chevronUp" : "chevronDown"));
       const dateTxt = document.createElement("span");
       dateTxt.textContent = grp.dateKey;
       left.appendChild(dateTxt);

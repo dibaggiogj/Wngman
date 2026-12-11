@@ -90,10 +90,12 @@
 }
 
 .lib-docs-sticky-bar { position: sticky; top: 0; z-index: var(--z-sticky); background-color: var(--bg); padding: 4px 0 8px; border: none; border-bottom: 1px solid var(--border); box-shadow: none; display: flex; flex-direction: column; gap: 8px; }
-.lib-docs-action-row { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: nowrap; width: 100%; min-width: 0; }
+.lib-docs-action-row { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: nowrap; width: 100%; min-width: 0; }
 .lib-docs-add-btn { width: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; color: var(--accent-text); }
 .lib-docs-action-row > #btn-lib-doc-sort,
 .lib-docs-action-row > .lib-new-folder-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 8px 10px; font-size: 0.74rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; }
+.lib-docs-action-row:has(> .lib-new-folder-btn:not(.hidden)) > #btn-lib-doc-sort,
+.lib-docs-action-row > .lib-new-folder-btn:not(.hidden) { flex: 1 1 0; }
 @media (max-width: 700px) {
   .lib-docs-action-row > #btn-lib-doc-sort,
   .lib-docs-action-row > .lib-new-folder-btn { padding: 8px 7px; font-size: 0.68rem; letter-spacing: 0.015em; }

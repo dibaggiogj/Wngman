@@ -233,8 +233,8 @@ function openQuickEntryEditorModal(
         descId,
         descInit,
         isPhone
-          ? "24/7 maintenance control & parts desk"
-          : "ADs, MMEL & regulatory guidance lookup"
+          ? "E.G., 24/7 MX CONTROL & PARTS DESK"
+          : "E.G., ADS, MMEL & REGULATORY LOOKUP"
       );
 
       const errEl = document.createElement("div");

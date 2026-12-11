@@ -125,6 +125,9 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
       const left = document.createElement("div");
       left.className = "toolbox-order-left";
 
+      const titleLine = document.createElement("div");
+      titleLine.className = "toolbox-order-title-line";
+
       const rankSpan = document.createElement("span");
       rankSpan.className = "toolbox-rank-num";
       rankSpan.textContent = `#${idx + 1}`;
@@ -133,7 +136,8 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
       nameSpan.className = "toolbox-tool-name";
       nameSpan.textContent = entry.label;
 
-      left.append(rankSpan, nameSpan);
+      titleLine.append(rankSpan, nameSpan);
+      left.appendChild(titleLine);
 
       if (idx < MOBILE_PORTRAIT_MAX_BAR_SLOTS) {
         const mobileBadge = document.createElement("span");

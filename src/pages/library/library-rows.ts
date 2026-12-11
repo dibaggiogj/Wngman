@@ -607,7 +607,7 @@ export function renderLibraryTasksPane(
       const ataTxt = document.createElement("span");
       setNonDanglingText(ataTxt, ata);
       s1.append(
-        createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+        createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
           className: "ui-disclosure-chevron"
         }),
         ataTxt

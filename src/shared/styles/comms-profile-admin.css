@@ -44,8 +44,8 @@
 .unread-pill .ui-status-silhouette { width: 11px; height: 11px; flex-shrink: 0; }
 
 /* CREW COMMS: Headerless Top Row (Crisp White ← [LOBBY] vs Amber ← [TAIL] + Borderless LIVE Readout + PINGS) */
-.comms-top-bar { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: nowrap; min-width: 0; }
-.btn-comms-leave-back { flex: 0 1 auto; min-height: 46px; min-width: 44px; padding: 6px 12px 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; gap: 8px; text-align: left; overflow: hidden; }
+.comms-top-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.btn-comms-leave-back { justify-self: start; max-width: 100%; min-height: 46px; min-width: 44px; padding: 6px 12px 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; gap: 8px; text-align: left; overflow: hidden; }
 .btn-comms-leave-back:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 .comms-back-arrow { line-height: 0; color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .comms-back-arrow .back-arrow-svg { width: 1.2rem; height: 1.2rem; stroke-width: 2.5; display: block; }
@@ -55,14 +55,14 @@
 .btn-comms-leave-back.is-aircraft-tail .comms-back-primary { color: var(--accent-ink); }
 .comms-back-sub { font-size: 0.64rem; font-weight: 900; line-height: 1.05; letter-spacing: 0.06em; color: var(--text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.comms-conn-pill { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; border-radius: 0; font-size: 0.72rem; font-weight: 900; border: none; background: transparent; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+.comms-conn-pill { justify-self: center; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 4px; border-radius: 0; font-size: 0.72rem; font-weight: 900; border: none; background: transparent; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
 .comms-conn-pill.live { color: var(--text); }
 .comms-conn-pill.connecting { color: var(--blue-ink); }
 .comms-conn-pill.off { color: var(--text-muted); }
 .comms-conn-pill.dropped { color: var(--red-ink); }
 
 /* Q17.1 & Q24B.5: Glove-Friendly Tactical PINGS Header Toggle, Drawer, Edit Modal & Chat Strips */
-.comms-qp-toggle-btn { margin-left: auto; min-height: 44px; min-width: 44px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 0.74rem; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
+.comms-qp-toggle-btn { justify-self: end; margin-left: 0; min-height: 44px; min-width: 44px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 0.74rem; font-weight: 900; white-space: nowrap; flex-shrink: 0; }
 .comms-qp-toggle-btn.active { border-color: var(--accent); background-color: var(--accent-tint); color: var(--accent-ink); }
 .comms-qp-toggle-icon, .comms-qp-toggle-chevron { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
 .comms-qp-toggle-icon .ui-svg-icon { width: 1.02rem; height: 1.02rem; color: currentColor; }
@@ -150,6 +150,7 @@
 .comms-talker-banner { padding: 2px 0; border-radius: 0; background: transparent; border: none; text-align: left; font-size: 0.78rem; font-weight: 900; color: var(--text-muted); }
 .comms-voice-btn-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .comms-voice-btn { min-height: 48px; font-size: 0.76rem; padding: 8px 6px; }
+.comms-voice-btn:disabled { background-color: var(--recessed-bg); border: 1px dashed var(--recessed-border); color: var(--recessed-text); opacity: 1; }
 .comms-voice-btn.hotmic-on { background-color: var(--green-surface); border: 1px solid var(--green); color: var(--green-surface-ink); }
 
 .comms-ptt-btn { width: 100%; min-height: 88px; font-size: 0.98rem; font-weight: 900; letter-spacing: 0.06em; border-radius: var(--radius-card); background-color: var(--surface-2); border: 2px solid var(--accent); color: var(--accent-ink); touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -216,8 +217,8 @@
   .comms-voice-btn-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .comms-input-row { gap: 6px; }
   .comms-send-btn { min-width: 56px; padding: 8px 10px; font-size: 0.78rem; }
-  .comms-top-bar { flex-wrap: nowrap; gap: 6px; }
-  .btn-comms-leave-back { flex: 0 1 auto; min-width: 44px; padding: 6px 9px; gap: 6px; }
+  .comms-top-bar { gap: 6px; }
+  .btn-comms-leave-back { min-width: 44px; padding: 6px 8px; gap: 5px; }
   .comms-conn-pill { padding: 0 2px; font-size: 0.68rem; }
   .comms-qp-toggle-btn { padding: 8px 8px; gap: 4px; font-size: 0.71rem; }
   .comms-qp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

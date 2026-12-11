@@ -165,6 +165,21 @@ export function openTaskEditorModal(
             stepBody.appendChild(row);
           }
 
+          const makeStepField = <T extends HTMLElement>(
+            lblText: string,
+            ctrlId: string,
+            ctrl: T
+          ): HTMLDivElement => {
+            const grp = document.createElement("div");
+            grp.className = "field-group";
+            const lbl = document.createElement("label");
+            lbl.htmlFor = ctrlId;
+            lbl.textContent = lblText;
+            ctrl.id = ctrlId;
+            grp.append(lbl, ctrl);
+            return grp;
+          };
+
           const typeSel = document.createElement("select");
           for (const t of cfg.lotoTypes) {
             const opt = document.createElement("option");
@@ -193,12 +208,16 @@ export function openTaskEditorModal(
               : "E.G., FLT DECK, LH ENG";
             customHost.innerHTML = "";
             customRefs.clear();
+            let cIdx = 0;
             for (const f of getCustomFieldsForLotoType(typeSel.value)) {
+              cIdx += 1;
               const inp = document.createElement("input");
               inp.type = "text";
               inp.placeholder = f.placeholder || f.label;
               inp.maxLength = 48;
-              customHost.appendChild(inp);
+              customHost.appendChild(
+                makeStepField(f.label, `inp-task-loto-custom-${cIdx}`, inp)
+              );
               customRefs.set(f.label, inp);
             }
           };
@@ -242,7 +261,13 @@ export function openTaskEditorModal(
             descIn.value = "";
             renderStepPanel();
           });
-          stepBody.append(typeSel, locIn, descIn, customHost, addBtn);
+          stepBody.append(
+            makeStepField("LOTO TYPE", "sel-task-loto-type", typeSel),
+            makeStepField("PANEL / LOCATION", "inp-task-loto-loc", locIn),
+            makeStepField("DESCRIPTION", "inp-task-loto-desc", descIn),
+            customHost,
+            addBtn
+          );
           return;
         }
 
@@ -300,11 +325,18 @@ export function openTaskEditorModal(
           stepBody.appendChild(row);
         }
 
+        const noteGroup = document.createElement("div");
+        noteGroup.className = "field-group";
+        const noteLbl = document.createElement("label");
+        noteLbl.htmlFor = "inp-task-note-step";
+        noteLbl.textContent = "CHECKLIST NOTE";
         const noteArea = document.createElement("textarea");
+        noteArea.id = "inp-task-note-step";
         noteArea.rows = 3;
         noteArea.maxLength = 400;
         noteArea.placeholder =
           "TYPE CHECKLIST NOTE STEP (MULTI-LINE TEXT STAYS TOGETHER AS ONE CHECKABLE ROW)...";
+        noteGroup.append(noteLbl, noteArea);
 
         const addNoteBtn = document.createElement("button");
         addNoteBtn.type = "button";
@@ -317,7 +349,7 @@ export function openTaskEditorModal(
           noteArea.value = "";
           renderStepPanel();
         });
-        stepBody.append(noteArea, addNoteBtn);
+        stepBody.append(noteGroup, addNoteBtn);
       };
 
       lotoTabBtn.addEventListener("click", () => {

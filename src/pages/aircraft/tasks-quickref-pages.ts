@@ -254,7 +254,7 @@ export function mountTasksPage(container: HTMLElement): void {
       const ataTxt = document.createElement("span");
       setNonDanglingText(ataTxt, ata);
       nameSpan.append(
-        createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+        createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
           className: "ui-disclosure-chevron"
         }),
         ataTxt
@@ -504,7 +504,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
       const ataTxt = document.createElement("span");
       setNonDanglingText(ataTxt, ata);
       nameSpan.append(
-        createUiIcon(isOpen ? "chevronDown" : "chevronRight", {
+        createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
           className: "ui-disclosure-chevron"
         }),
         ataTxt

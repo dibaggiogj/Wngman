@@ -12,7 +12,7 @@ import {
   GA_OEM_GROUPS,
   type OemFleetGroup
 } from "@shared/config/fleets";
-import { setDisclosureChevron } from "@shared/ui/icons";
+import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export function createMyFleetsCard(): {
@@ -167,7 +167,11 @@ export function createMyFleetsCard(): {
   otherCommBtn.type = "button";
   otherCommBtn.id = "btn-oem-other-commercial";
   otherCommBtn.className = "oem-direct-toggle-btn";
-  otherCommBtn.textContent = "OTHER COMMERCIAL";
+  const otherCommLabel = document.createElement("span");
+  otherCommLabel.textContent = "OTHER COMMERCIAL";
+  const otherCommRight = document.createElement("span");
+  otherCommRight.className = "oem-acc-right";
+  otherCommBtn.append(otherCommLabel, otherCommRight);
   otherCommBtn.addEventListener("click", () =>
     toggleFleetCode("OTHER COMMERCIAL")
   );
@@ -197,6 +201,10 @@ export function createMyFleetsCard(): {
         ? "oem-direct-toggle-btn active"
         : "oem-direct-toggle-btn";
       otherCommBtn.setAttribute("aria-pressed", isOtherActive ? "true" : "false");
+      otherCommRight.innerHTML = "";
+      if (isOtherActive) {
+        otherCommRight.appendChild(createUiIcon("check"));
+      }
     } else {
       otherCommBtn.className = "oem-direct-toggle-btn hidden";
     }

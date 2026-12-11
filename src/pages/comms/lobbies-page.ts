@@ -161,9 +161,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
   const shareCrewQrBtn = document.createElement("button");
   shareCrewQrBtn.type = "button";
-  shareCrewQrBtn.className = "btn-secondary btn-xs";
+  shareCrewQrBtn.className = "btn-secondary btn-xs btn-with-icon";
   shareCrewQrBtn.id = "btn-lobbies-share-crew-qr";
-  shareCrewQrBtn.textContent = "SHARE QR";
+  shareCrewQrBtn.setAttribute("aria-label", "SHARE CREW QR");
+  const shareCrewQrLbl = document.createElement("span");
+  shareCrewQrLbl.textContent = "SHARE QR";
+  shareCrewQrBtn.append(createUiIcon("share"), shareCrewQrLbl);
   shareCrewQrBtn.addEventListener("click", () => {
     const prof = getProfile();
     if (!prof.crewToken) return;

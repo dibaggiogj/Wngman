@@ -118,12 +118,21 @@ export function createCollapsibleProfileCard(options: {
       : isProfileCardLocked(options.cardId);
 
     cardEl.classList.toggle("card-req-missing", forceIncompleteRed);
-    cardEl.classList.toggle("is-collapsed", locked);
-    bodyEl.classList.toggle("hidden", locked);
+    if (mode === "chevron") {
+      cardEl.classList.remove("is-padlocked");
+      cardEl.classList.toggle("is-collapsed", locked);
+      bodyEl.classList.toggle("hidden", locked);
+      bodyEl.inert = false;
+    } else {
+      cardEl.classList.remove("is-collapsed");
+      cardEl.classList.toggle("is-padlocked", locked);
+      bodyEl.classList.remove("hidden");
+      bodyEl.inert = locked;
+    }
 
     if (renderedLocked !== locked) {
       renderedLocked = locked;
-      lockBtn.setAttribute("aria-expanded", String(!locked));
+      lockBtn.setAttribute("aria-expanded", String(mode === "chevron" ? !locked : true));
       iconHost.innerHTML = "";
       if (mode === "chevron") {
         const actionLabel = locked
@@ -132,20 +141,39 @@ export function createCollapsibleProfileCard(options: {
         lockBtn.title = actionLabel;
         lockBtn.setAttribute("aria-label", actionLabel);
         iconHost.appendChild(
-          createUiIcon(locked ? "chevronRight" : "chevronDown")
+          createUiIcon(locked ? "chevronDown" : "chevronUp")
         );
       } else {
         lockBtn.classList.toggle("locked", locked);
         lockBtn.classList.toggle("unlocked", !locked);
         const actionLabel = locked
-          ? `LOCKED — HOLD TO UNLOCK & EXPAND ${options.title}`
-          : `UNLOCKED — HOLD TO LOCK & COLLAPSE ${options.title}`;
+          ? `LOCKED — HOLD TO UNLOCK ${options.title}`
+          : `UNLOCKED — HOLD TO LOCK ${options.title}`;
         lockBtn.title = actionLabel;
         lockBtn.setAttribute("aria-label", actionLabel);
         iconHost.appendChild(createPadlockSvgIcon(locked));
       }
     }
   };
+
+  if (mode === "padlock") {
+    cardEl.addEventListener("click", (ev: MouseEvent) => {
+      if (!isProfileCardLocked(options.cardId)) return;
+      if (ev.target instanceof Node && lockBtn.contains(ev.target)) return;
+      const bodyRect = bodyEl.getBoundingClientRect();
+      if (
+        (bodyRect.height > 0 &&
+          ev.clientY >= bodyRect.top &&
+          ev.clientY <= bodyRect.bottom) ||
+        ev.target === cardEl
+      ) {
+        if (Date.now() - lastHoldHintToastAt > 1200) {
+          lastHoldHintToastAt = Date.now();
+          showToast("PRESS & HOLD TO UNLOCK", "info");
+        }
+      }
+    });
+  }
 
   if (mode === "chevron") {
     lockBtn.addEventListener("click", () => {

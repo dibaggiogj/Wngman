@@ -142,7 +142,10 @@ export function createNotepadPhotosWidget(
 
   const noteInput = document.createElement("input");
   noteInput.type = "text";
-  noteInput.placeholder = "ADD SHIFT NOTE...";
+  noteInput.placeholder =
+    config.titlePrefix === "AIRCRAFT"
+      ? "ADD AIRCRAFT NOTE..."
+      : "ADD SHIFT NOTE...";
   noteInput.autocomplete = "off";
   noteInput.setAttribute("autocapitalize", "characters");
   noteInput.setAttribute("enterkeyhint", "done");

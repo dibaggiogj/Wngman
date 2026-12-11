@@ -165,7 +165,7 @@ function ensurePocketLockDom(): PocketLockElements {
   const talkerReadout = document.createElement("div");
   talkerReadout.id = "pl-talker-readout";
   talkerReadout.className = "pl-talker-readout";
-  talkerReadout.textContent = "LISTENING - CHANNEL QUIET";
+  talkerReadout.textContent = "LISTENING — CHANNEL QUIET";
 
   topStatus.append(topBar, speakerCue, talkerReadout);
 
@@ -388,7 +388,7 @@ export function refreshPocketLockUi(): void {
   } else if (ctx.activeTalkers.length > 1) {
     domRefs.talkerReadout.textContent = `${ctx.activeTalkers[0]!} +${ctx.activeTalkers.length - 1}`;
   } else {
-    domRefs.talkerReadout.textContent = "LISTENING - CHANNEL QUIET";
+    domRefs.talkerReadout.textContent = "LISTENING — CHANNEL QUIET";
   }
 
   // 4. Local Transmit Feedback on Tactile PTT Zone

@@ -285,9 +285,6 @@ export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Prom
   if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
     const ok = openQrShareCodeModal({
       title: "SHARE LOTO & DOOR CONFIG",
-      titlePrimary: "SHARE LOTO",
-      titleSecondary: "DOOR CONFIG",
-      titleConnector: " & ",
       qrText: qrPayload,
       subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS, DISPLAY FORMAT & COWL/DOOR CARDS"
     });

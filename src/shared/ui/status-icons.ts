@@ -137,17 +137,22 @@ export function appendExtendedUiIconPaths(
   }
 
   if (name === "archive") {
-    const lid = document.createElementNS(SVG_NS, "rect");
-    lid.setAttribute("x", "3");
-    lid.setAttribute("y", "4");
-    lid.setAttribute("width", "18");
-    lid.setAttribute("height", "4");
-    lid.setAttribute("rx", "1");
-    const box = document.createElementNS(SVG_NS, "path");
-    box.setAttribute("d", "M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8");
-    const slot = document.createElementNS(SVG_NS, "path");
-    slot.setAttribute("d", "M10 12h4");
-    svg.append(lid, box, slot);
+    const sheet = document.createElementNS(SVG_NS, "path");
+    sheet.setAttribute(
+      "d",
+      "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"
+    );
+    const fold = document.createElementNS(SVG_NS, "path");
+    fold.setAttribute("d", "M14 2v6h6");
+    const zipTeeth = document.createElementNS(SVG_NS, "path");
+    zipTeeth.setAttribute("d", "M10 6h2M9 9h2M10 12h2");
+    const zipPull = document.createElementNS(SVG_NS, "rect");
+    zipPull.setAttribute("x", "9");
+    zipPull.setAttribute("y", "15");
+    zipPull.setAttribute("width", "3");
+    zipPull.setAttribute("height", "3.5");
+    zipPull.setAttribute("rx", "0.6");
+    svg.append(sheet, fold, zipTeeth, zipPull);
     return true;
   }
 

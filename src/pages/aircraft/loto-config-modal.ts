@@ -246,7 +246,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
         const addTypeBtn = document.createElement("button");
         addTypeBtn.type = "button";
-        addTypeBtn.className = "btn-primary";
+        addTypeBtn.className = "btn-secondary";
         addTypeBtn.textContent = "+ ADD TYPE";
         addTypeBtn.addEventListener("click", () => {
           const val = typeInput.value.trim();
@@ -289,14 +289,21 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
         const addFieldRow = document.createElement("div");
         addFieldRow.className = "notepad-input-row loto-field-add-row";
+        const fieldGroup = document.createElement("div");
+        fieldGroup.className = "field-group";
+        fieldGroup.style.flex = "1";
+        const fieldLbl = document.createElement("label");
+        fieldLbl.htmlFor = "inp-loto-custom-field";
+        fieldLbl.textContent = "CUSTOM FIELD LABEL";
         const fieldInput = document.createElement("input");
         fieldInput.type = "text";
         fieldInput.id = "inp-loto-custom-field";
         fieldInput.placeholder = "FIELD NAME";
         fieldInput.maxLength = 28;
+        fieldGroup.append(fieldLbl, fieldInput);
         const addFieldBtn = document.createElement("button");
         addFieldBtn.type = "button";
-        addFieldBtn.className = "btn-primary";
+        addFieldBtn.className = "btn-secondary";
         addFieldBtn.textContent = "+ ADD FIELD";
         addFieldBtn.addEventListener("click", () => {
           if (!fieldInput.value.trim()) return;
@@ -305,7 +312,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             renderContent();
           });
         });
-        addFieldRow.append(fieldInput, addFieldBtn);
+        addFieldRow.append(fieldGroup, addFieldBtn);
         fieldsCard.appendChild(addFieldRow);
 
         contentWrap.append(cbFormatCard, typesCard, fieldsCard);
@@ -364,11 +371,17 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const addHead = document.createElement("h3");
         addHead.textContent = "ADD DOOR / PANEL CARD";
 
+        const doorLabelGroup = document.createElement("div");
+        doorLabelGroup.className = "field-group";
+        const doorLabelLbl = document.createElement("label");
+        doorLabelLbl.htmlFor = "inp-loto-door-label";
+        doorLabelLbl.textContent = "DOOR / PANEL LABEL";
         const labelInput = document.createElement("input");
         labelInput.type = "text";
         labelInput.id = "inp-loto-door-label";
         labelInput.placeholder = "E.G., APU COWL DOOR, RADOME";
         labelInput.maxLength = 36;
+        doorLabelGroup.append(doorLabelLbl, labelInput);
 
         const fleetSelectorHost = document.createElement("div");
         fleetSelectorHost.className = "loto-cfg-fleet-host";
@@ -391,7 +404,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
         const addDoorBtn = document.createElement("button");
         addDoorBtn.type = "button";
-        addDoorBtn.className = "btn-primary";
+        addDoorBtn.className = "btn-secondary";
         setNonDanglingText(addDoorBtn, "+ ADD DOOR / PANEL");
         addDoorBtn.addEventListener("click", () => {
           const lbl = labelInput.value.trim();
@@ -419,7 +432,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
         addDoorCard.append(
           addHead,
-          labelInput,
+          doorLabelGroup,
           fleetSelectorHost,
           addDoorBtn
         );
@@ -449,7 +462,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
       const resetAllBtn = document.createElement("button");
       resetAllBtn.type = "button";
-      resetAllBtn.className = "btn-secondary btn-full";
+      resetAllBtn.className = "btn-danger btn-full";
       resetAllBtn.id = "btn-loto-cfg-reset-all";
       resetAllBtn.textContent = "RESET TO DEFAULTS";
       resetAllBtn.addEventListener("click", () => {

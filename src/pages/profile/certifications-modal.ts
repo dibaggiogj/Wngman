@@ -34,7 +34,7 @@ export function openCertificationCardModal(
       labelInput.type = "text";
       labelInput.id = "inp-cert-card-label";
       labelInput.className = "cert-label-input";
-      labelInput.placeholder = "Certification type...";
+      labelInput.placeholder = "E.G., B737 RUN / TAXI";
       labelInput.maxLength = 32;
       labelInput.autocomplete = "off";
       labelInput.value = editing?.label ?? "";
@@ -60,7 +60,7 @@ export function openCertificationCardModal(
         expInput.value = editing.expDate;
       } else {
         expInput.type = "text";
-        expInput.placeholder = "Optional — leave blank if non-expiring";
+        expInput.placeholder = "OPTIONAL — BLANK IF NON-EXPIRING";
       }
 
       const clearExpBtn = document.createElement("button");
@@ -90,7 +90,7 @@ export function openCertificationCardModal(
       expInput.addEventListener("blur", () => {
         if (!expInput.value.trim()) {
           expInput.type = "text";
-          expInput.placeholder = "Optional — leave blank if non-expiring";
+          expInput.placeholder = "OPTIONAL — BLANK IF NON-EXPIRING";
         }
         syncClearExpBtn();
       });
@@ -98,7 +98,7 @@ export function openCertificationCardModal(
       clearExpBtn.addEventListener("click", () => {
         expInput.value = "";
         expInput.type = "text";
-        expInput.placeholder = "Optional — leave blank if non-expiring";
+        expInput.placeholder = "OPTIONAL — BLANK IF NON-EXPIRING";
         syncClearExpBtn();
       });
 
@@ -110,7 +110,7 @@ export function openCertificationCardModal(
       localNote.style.fontSize = "0.72rem";
       localNote.style.fontWeight = "800";
       localNote.textContent =
-        "STORED STRICTLY ON THIS DEVICE — INCLUDED WHEN YOU SAVE A FULL BACKUP (.ZIP).";
+        "STORED ON THIS DEVICE • LABELS & DATES ALWAYS BACK UP IN .ZIP; CARD PHOTOS BACK UP WHEN INCLUDE CERT WALLET PHOTOS IS CHECKED.";
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";

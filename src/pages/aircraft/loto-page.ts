@@ -143,8 +143,13 @@ export function mountLotoPage(container: HTMLElement): void {
 
   const cfgBtn = document.createElement("button");
   cfgBtn.type = "button";
-  cfgBtn.className = "btn-secondary btn-with-icon";
-  cfgBtn.append(createUiIcon("gear"), document.createTextNode("CONFIG"));
+  cfgBtn.className = "btn-secondary btn-with-icon subpage-cfg-btn";
+  cfgBtn.setAttribute("aria-label", "LOTO & COWLS CONFIG");
+  cfgBtn.title = "LOTO & COWLS CONFIG";
+  const cfgLabel = document.createElement("span");
+  cfgLabel.className = "subpage-cfg-label";
+  cfgLabel.textContent = "CONFIG";
+  cfgBtn.append(createUiIcon("gear"), cfgLabel);
   cfgBtn.addEventListener("click", () => {
     void loadLazyChunk("LOTO_CONFIG_MODAL", () =>
       import("@pages/aircraft/loto-config-modal")
