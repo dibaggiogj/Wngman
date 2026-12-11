@@ -2,99 +2,27 @@ import {
   executeUnzipPass1ManifestSync,
   executeUnzipPass2EntriesSync,
   executeZipBuildSync,
-  type ZipBuildEntryInput,
-  type ZipWorkerRequest,
-  type ZipWorkerResponse
+  type ZipBuildEntryInput
 } from "@features/backup-io/backup-zip.worker";
 
-let zipWorker: Worker | null = null;
-let workerUnavailable = false;
-let reqSeq = 0;
-
-const pendingMap = new Map<
-  number,
-  {
-    readonly resolve: (res: ZipWorkerResponse) => void;
-    readonly reject: (err: Error) => void;
-  }
->();
-
-function getOrCreateZipWorker(): Worker | null {
-  if (workerUnavailable || typeof Worker === "undefined") return null;
-  if (zipWorker) return zipWorker;
-
-  try {
-    const w = new Worker(new URL("./backup-zip.worker.ts", import.meta.url), {
-      type: "module"
-    });
-    w.onmessage = (ev: MessageEvent<ZipWorkerResponse>): void => {
-      const msg = ev.data;
-      const waiter = pendingMap.get(msg.id);
-      if (!waiter) return;
-      pendingMap.delete(msg.id);
-      waiter.resolve(msg);
-    };
-    w.onerror = (): void => {
-      workerUnavailable = true;
-      for (const [, waiter] of Array.from(pendingMap.entries())) {
-        waiter.reject(new Error("ZIP_WORKER_RUNTIME_ERROR"));
-      }
-      pendingMap.clear();
-      try {
-        w.terminate();
-      } catch {
-        // Ignore terminate race
-      }
-      zipWorker = null;
-    };
-    zipWorker = w;
-    return w;
-  } catch {
-    workerUnavailable = true;
-    return null;
-  }
-}
-
-async function dispatchZipWorker(
-  buildReq: (id: number) => ZipWorkerRequest,
-  transfer: Transferable[] = []
-): Promise<ZipWorkerResponse | null> {
-  const worker = getOrCreateZipWorker();
-  if (!worker) return null;
-  reqSeq += 1;
-  const id = reqSeq;
-  const payload = buildReq(id);
-
-  try {
-    return await new Promise<ZipWorkerResponse>((resolve, reject) => {
-      pendingMap.set(id, { resolve, reject });
-      try {
-        worker.postMessage(payload, transfer);
-      } catch (err: unknown) {
-        pendingMap.delete(id);
-        reject(err instanceof Error ? err : new Error("ZIP_WORKER_POST_ERR"));
-      }
-    });
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * Builds a .zip archive using the shared precached `vendor-qr-zip` fflate engine
+ * (level-0 STORE for binary PDFs/photos, DEFLATE for JSON manifests) while enforcing
+ * the 250 MB uncompressed and 150 MB archive caps.
+ */
 export async function buildZipArchiveAsync(
   entries: readonly ZipBuildEntryInput[]
 ): Promise<Uint8Array> {
-  const res = await dispatchZipWorker((id) => ({
-    id,
-    op: "zip_build",
-    entries
-  }));
-  if (res) {
-    if (!res.ok) throw new Error(res.error);
-    if ("zipped" in res) return res.zipped;
-  }
+  await Promise.resolve();
   return executeZipBuildSync(entries);
 }
 
+/**
+ * 2-Pass .zip extraction enforcing Q20.2 bounds:
+ * - Pass 1: inspects ONLY `manifest.json` (`<= 1 MB`) inside `<= 150 MB` archives.
+ * - Pass 2: extracts ONLY manifest-allowlisted paths with `250 MB` cumulative
+ *   uncompressed zip-bomb protection (both pre-filter and post-inflate).
+ */
 export async function extractZipTwoPassAsync(params: {
   readonly archiveBytes: Uint8Array;
   readonly resolveAllowedPathsFromManifest: (
@@ -104,42 +32,13 @@ export async function extractZipTwoPassAsync(params: {
   readonly manifestBytes: Uint8Array;
   readonly files: Readonly<Record<string, Uint8Array>>;
 }> {
-  let manifestBytes: Uint8Array;
-  const pass1Res = await dispatchZipWorker((id) => ({
-    id,
-    op: "unzip_manifest",
-    archive: params.archiveBytes
-  }));
-
-  if (pass1Res) {
-    if (!pass1Res.ok) throw new Error(pass1Res.error);
-    manifestBytes =
-      "manifestBytes" in pass1Res
-        ? pass1Res.manifestBytes
-        : executeUnzipPass1ManifestSync(params.archiveBytes);
-  } else {
-    manifestBytes = executeUnzipPass1ManifestSync(params.archiveBytes);
-  }
-
+  await Promise.resolve();
+  const manifestBytes = executeUnzipPass1ManifestSync(params.archiveBytes);
   const allowedPaths = params.resolveAllowedPathsFromManifest(manifestBytes);
   if (allowedPaths.length === 0) {
     return { manifestBytes, files: {} };
   }
-
-  const pass2Res = await dispatchZipWorker((id) => ({
-    id,
-    op: "unzip_entries",
-    archive: params.archiveBytes,
-    allowedPaths
-  }));
-
-  if (pass2Res) {
-    if (!pass2Res.ok) throw new Error(pass2Res.error);
-    if ("files" in pass2Res) {
-      return { manifestBytes, files: pass2Res.files };
-    }
-  }
-
+  await Promise.resolve();
   return {
     manifestBytes,
     files: executeUnzipPass2EntriesSync(params.archiveBytes, allowedPaths)

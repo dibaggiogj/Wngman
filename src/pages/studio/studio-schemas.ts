@@ -5,22 +5,41 @@ import {
   MAX_QUICK_LINKS,
   sanitizeUpperTitleField
 } from "@entities/docs/phone-links-validators";
+import { EtopsScopeSchema } from "@features/backup-io/backup-schemas";
 import {
+  dedupeAndSortFleetRoster,
+  DEFAULT_ETOPS_ATA_PRESET,
   DEFAULT_STUDIO_CATEGORIES,
   findForbiddenAuthViolation,
+  findMatchedEtopsAtaChapter,
+  FLEET_ROSTER_FILENAME,
+  FLEET_ROSTER_SCHEMA,
+  FleetRosterEntrySchema,
+  isDefaultAllEtopsScope,
   MASTER_PACK_ZIP_SCHEMA,
   MasterPackZipManifestSchema,
+  normalizeEtopsAtaChapterCode,
+  normalizeEtopsAtaChaptersList,
+  normalizeItemEtopsScope,
   normalizeOrderedCompanyCategories,
   normalizePackStationsList,
+  PackCompanyProfileSchema,
   PackDownloadUrlSchema,
+  PackEtopsConfigSchema,
   PackIdSchema,
   PackItemIdSchema,
   PackLinkEntrySchema,
   PackLotoConfigSchema,
   PackPhoneEntrySchema,
   PackTaskEntrySchema,
+  parseFleetRosterJsonStrict,
   parseMasterPackManifestStrict,
+  resolveTaskEtopsSignificant,
+  serializeFleetRosterJson,
+  type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest,
+  type ValidatedPackCompanyProfile,
+  type ValidatedPackEtopsConfig,
   type ValidatedPackLinkEntry,
   type ValidatedPackLotoConfig,
   type ValidatedPackPhoneEntry,
@@ -30,20 +49,38 @@ import { sortFleetCodes } from "@shared/config/fleets";
 import { toIcaoStation } from "@shared/lib/format";
 
 export {
+  dedupeAndSortFleetRoster,
+  DEFAULT_ETOPS_ATA_PRESET,
   DEFAULT_STUDIO_CATEGORIES,
   findForbiddenAuthViolation,
+  findMatchedEtopsAtaChapter,
+  FLEET_ROSTER_FILENAME,
+  FLEET_ROSTER_SCHEMA,
+  FleetRosterEntrySchema,
+  isDefaultAllEtopsScope,
   MASTER_PACK_ZIP_SCHEMA,
   MasterPackZipManifestSchema,
+  normalizeEtopsAtaChapterCode,
+  normalizeEtopsAtaChaptersList,
+  normalizeItemEtopsScope,
   normalizeOrderedCompanyCategories,
   normalizePackStationsList,
+  PackCompanyProfileSchema,
+  PackEtopsConfigSchema,
   PackIdSchema,
   PackItemIdSchema,
   PackLinkEntrySchema,
   PackLotoConfigSchema,
   PackPhoneEntrySchema,
   PackTaskEntrySchema,
+  parseFleetRosterJsonStrict,
   parseMasterPackManifestStrict,
+  resolveTaskEtopsSignificant,
+  serializeFleetRosterJson,
+  type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest,
+  type ValidatedPackCompanyProfile,
+  type ValidatedPackEtopsConfig,
   type ValidatedPackLinkEntry,
   type ValidatedPackLotoConfig,
   type ValidatedPackPhoneEntry,
@@ -102,7 +139,9 @@ export const StudioProjectConfigSchema = z
         }
         return out;
       }),
-    packDownloadUrl: PackDownloadUrlSchema.optional()
+    packDownloadUrl: PackDownloadUrlSchema.optional(),
+    companyProfile: PackCompanyProfileSchema.optional(),
+    etopsConfig: PackEtopsConfigSchema.optional()
   });
 
 export type ValidatedStudioProjectConfig = z.infer<
@@ -127,6 +166,7 @@ export const StudioDocMetaSidecarSchema = z
       .transform((s) => s.toUpperCase() || "GENERAL"),
     fleets: z.array(z.string().max(32)).max(128).optional().default([]),
     allFleets: z.boolean().optional(),
+    etopsScope: EtopsScopeSchema.optional(),
     pinned: z.boolean().optional().default(false),
     notes: z
       .string()
@@ -145,6 +185,9 @@ export const StudioDocMetaSidecarSchema = z
       ata: meta.ata,
       fleets: allFleets ? [] : fleets,
       allFleets,
+      ...(!allFleets && meta.etopsScope
+        ? { etopsScope: normalizeItemEtopsScope(meta.etopsScope) }
+        : {}),
       pinned: meta.pinned,
       notes: meta.notes
     };
@@ -161,6 +204,7 @@ export const StudioQuickRefCardFileSchema = z
     ata: z.string().trim().max(64).optional(),
     fleets: z.array(z.string().max(32)).max(128).optional(),
     allFleets: z.boolean().optional(),
+    etopsScope: EtopsScopeSchema.optional(),
     pinned: z.boolean().optional(),
     cardBody: z.string().trim().min(1).max(40_000),
     notes: z.string().max(2_000).optional().default("")
@@ -171,6 +215,9 @@ export const StudioQuickRefCardFileSchema = z
     ...(card.ata ? { ata: card.ata.trim().toUpperCase() } : {}),
     ...(card.fleets ? { fleets: sortFleetCodes(card.fleets) } : {}),
     ...(card.allFleets !== undefined ? { allFleets: card.allFleets } : {}),
+    ...(card.etopsScope && card.allFleets !== true
+      ? { etopsScope: normalizeItemEtopsScope(card.etopsScope) }
+      : {}),
     ...(card.pinned !== undefined ? { pinned: card.pinned } : {}),
     cardBody: normalizeQuickRefCardBody(card.cardBody, 20_000),
     notes: card.notes.trim().toUpperCase().slice(0, 240)
@@ -191,6 +238,13 @@ export const StudioLinksFileSchema = z.object({
 export function parseStudioJsonFile(
   raw: unknown
 ): ValidatedStudioProjectConfig {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    if ("fleetRoster" in raw || "tailRoster" in raw) {
+      throw new Error(
+        "FLEET ROSTER MUST BE STORED IN STANDALONE FLEET-ROSTER.JSON OUTSIDE STUDIO.JSON"
+      );
+    }
+  }
   return parseWithAuthGuard(
     StudioProjectConfigSchema,
     raw,
@@ -269,7 +323,9 @@ export function serializeStudioJsonConfig(
     version: cfg.version.trim(),
     categories: normalizeOrderedCompanyCategories(cfg.categories, true),
     stations: [...cfg.stations],
-    ...(cfg.packDownloadUrl ? { packDownloadUrl: cfg.packDownloadUrl } : {})
+    ...(cfg.packDownloadUrl ? { packDownloadUrl: cfg.packDownloadUrl } : {}),
+    ...(cfg.companyProfile ? { companyProfile: cfg.companyProfile } : {}),
+    ...(cfg.etopsConfig ? { etopsConfig: cfg.etopsConfig } : {})
   };
 }
 

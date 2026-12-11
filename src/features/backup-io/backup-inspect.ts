@@ -151,6 +151,9 @@ async function inspectZipBackupBytes(
         const checkedPack = parseMasterPackManifestStrict(parsed);
         holder.packRaw = parsed;
         holder.packParsed = checkedPack;
+        if (checkedPack.fleetRosterFile) {
+          addCheckedPath(checkedPack.fleetRosterFile);
+        }
         for (const d of checkedPack.documents) {
           if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
         }

@@ -113,11 +113,26 @@ export function renderStudioPublishTab(
     updateTopStatStrip();
     const s = inspectStudioPackPreCompile(pack);
     summaryHost.textContent = "";
+    const etopsLabel =
+      s.etopsMode === "by_tail"
+        ? `ETOPS BY TAIL (${s.etopsTailCount} ETOPS)`
+        : "NO ETOPS";
+    const profileLabel =
+      s.companyFleetsCount > 0
+        ? `${s.companyFleetsCount} OPERATED FLEET(S)${s.carrierFilter ? ` • ${s.carrierFilter}` : ""}`
+        : s.carrierFilter
+          ? `CARRIER ${s.carrierFilter}`
+          : "ALL FLEETS";
     summaryHost.append(
       buildSummaryRow("RELEASE ARCHIVE", s.releaseFileName),
       buildSummaryRow(
         "ARCHIVE SIZE",
         `${formatArchiveMegabytes(s.totalBinaryBytes)} / 150.00 MB`
+      ),
+      buildSummaryRow("COMPANY PROFILE", profileLabel),
+      buildSummaryRow(
+        "FLEET ROSTER & ETOPS",
+        `${s.fleetRosterCount} TAILS • ${etopsLabel}`
       ),
       buildSummaryRow(
         "FOLDERS & DOCUMENTS",

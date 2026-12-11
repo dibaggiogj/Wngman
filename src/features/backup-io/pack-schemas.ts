@@ -13,17 +13,61 @@ import {
   sanitizeProseDescription,
   sanitizeUpperTitleField
 } from "@entities/docs/phone-links-validators";
+import { normalizeQuickRefCardBody } from "@entities/docs/folders";
 import {
-  normalizeQuickRefCardBody
-} from "@entities/docs/folders";
-import {
+  EtopsScopeSchema,
+  EtopsSignificantOverrideSchema,
   LocalDocMetaSchema,
   LotoConfigSchema,
   TaskLotoStepSchema
 } from "@features/backup-io/backup-schemas";
-import { LIMITS } from "@shared/config/constants";
+import {
+  dedupeAndSortFleetRoster,
+  DEFAULT_ETOPS_ATA_PRESET,
+  extractLeadingAtaChapterCodes,
+  findMatchedEtopsAtaChapter,
+  findPackAuthViolation,
+  FLEET_ROSTER_FILENAME,
+  FLEET_ROSTER_SCHEMA,
+  FleetRosterEntrySchema,
+  isDefaultAllEtopsScope,
+  normalizeEtopsAtaChapterCode,
+  normalizeEtopsAtaChaptersList,
+  normalizeItemEtopsScope,
+  PackCompanyProfileSchema,
+  PackEtopsConfigSchema,
+  parseFleetRosterJsonStrict,
+  resolveTaskEtopsSignificant,
+  serializeFleetRosterJson,
+  type ValidatedFleetRosterEntry,
+  type ValidatedPackCompanyProfile,
+  type ValidatedPackEtopsConfig
+} from "@features/backup-io/pack-etops-roster";
+import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { sha256Hex, toIcaoStation } from "@shared/lib/format";
+
+export {
+  dedupeAndSortFleetRoster,
+  DEFAULT_ETOPS_ATA_PRESET,
+  extractLeadingAtaChapterCodes,
+  findMatchedEtopsAtaChapter,
+  FLEET_ROSTER_FILENAME,
+  FLEET_ROSTER_SCHEMA,
+  FleetRosterEntrySchema,
+  isDefaultAllEtopsScope,
+  normalizeEtopsAtaChapterCode,
+  normalizeEtopsAtaChaptersList,
+  normalizeItemEtopsScope,
+  PackCompanyProfileSchema,
+  PackEtopsConfigSchema,
+  parseFleetRosterJsonStrict,
+  resolveTaskEtopsSignificant,
+  serializeFleetRosterJson,
+  type ValidatedFleetRosterEntry,
+  type ValidatedPackCompanyProfile,
+  type ValidatedPackEtopsConfig
+};
 
 export const MASTER_PACK_ZIP_SCHEMA = "downlock_pack_zip_v1" as const;
 
@@ -34,71 +78,11 @@ export const DEFAULT_STUDIO_CATEGORIES = [
   "EMERGENCY"
 ] as const;
 
-const FORBIDDEN_AUTH_KEY_NORM = new Set<string>([
-  "crewtoken",
-  "crewinvite",
-  "crewsession",
-  "crewgroupid",
-  "crewsharepayload",
-  "crewgraceexpiresat",
-  "invitetoken",
-  "admintoken",
-  "adminsession",
-  "backupcode",
-  "deviceid",
-  "password",
-  "totp",
-  "totpcode",
-  "jwt",
-  "jwtsecret",
-  "bearertoken",
-  "accesstoken",
-  "refreshtoken",
-  "authorization"
-]);
-
-const FORBIDDEN_TOKEN_VALUE_RE =
-  /^(?:WNGCREW2:|wng_eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$)/;
-
 export function findForbiddenAuthViolation(
   value: unknown,
   depth = 0
 ): string | null {
-  if (depth > 16 || value === null || value === undefined) return null;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (FORBIDDEN_TOKEN_VALUE_RE.test(trimmed)) {
-      return "LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN IN COMPANY PACKS";
-    }
-    return null;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const hit = findForbiddenAuthViolation(item, depth + 1);
-      if (hit) return hit;
-    }
-    return null;
-  }
-  if (typeof value === "object") {
-    const proto = Object.getPrototypeOf(value);
-    if (proto !== Object.prototype && proto !== null) return null;
-    for (const key of Object.getOwnPropertyNames(value)) {
-      if (
-        key === "__proto__" ||
-        key === "constructor" ||
-        key === "prototype" ||
-        FORBIDDEN_AUTH_KEY_NORM.has(key.trim().toLowerCase().replace(/_/g, ""))
-      ) {
-        return `FORBIDDEN CREDENTIAL FIELD "${key}" BLOCKED IN COMPANY PACK`;
-      }
-      const desc = Object.getOwnPropertyDescriptor(value, key);
-      if (desc && "value" in desc) {
-        const hit = findForbiddenAuthViolation(desc.value, depth + 1);
-        if (hit) return hit;
-      }
-    }
-  }
-  return null;
+  return findPackAuthViolation(value, depth);
 }
 
 export function normalizeCompanyCategoryName(raw: unknown): string {
@@ -201,10 +185,19 @@ export const PackDocMetaSchema = LocalDocMetaSchema.omit({
   lastPage: true,
   createdAt: true,
   updatedAt: true
-}).extend({
-  id: z.string().trim().min(1).max(96),
-  folderId: PackItemIdSchema.nullable().optional().default(null)
-});
+})
+  .extend({
+    id: z.string().trim().min(1).max(96),
+    folderId: PackItemIdSchema.nullable().optional().default(null)
+  })
+  .transform((m) => {
+    if (m.isGeneral) {
+      const copy = { ...m };
+      delete copy.etopsScope;
+      return copy;
+    }
+    return m;
+  });
 
 export const PackManifestDocEntrySchema = z.object({
   packItemId: PackItemIdSchema,
@@ -224,6 +217,8 @@ export const PackTaskEntrySchema = z
     fleets: z.array(z.string().max(32)).max(128).optional(),
     effectivity: z.array(z.string().max(32)).max(128).optional(),
     allFleets: z.boolean().optional(),
+    etopsScope: EtopsScopeSchema.optional(),
+    etopsSignificantOverride: EtopsSignificantOverrideSchema.optional(),
     lotoSteps: z.array(PackTaskLotoStepSchema).max(120).optional().default([]),
     cowlSteps: z
       .array(
@@ -254,9 +249,16 @@ export const PackTaskEntrySchema = z
     return {
       packItemId: t.packItemId,
       title: t.title.trim().toUpperCase().slice(0, 72),
-      ata: (t.ata ?? t.ataChapter ?? "GENERAL").trim().toUpperCase() || "GENERAL",
+      ata:
+        (t.ata ?? t.ataChapter ?? "GENERAL").trim().toUpperCase() || "GENERAL",
       fleets: allFleets ? [] : fleets,
       allFleets,
+      ...(t.etopsScope
+        ? { etopsScope: normalizeItemEtopsScope(t.etopsScope) }
+        : {}),
+      ...(t.etopsSignificantOverride && t.etopsSignificantOverride !== "auto"
+        ? { etopsSignificantOverride: t.etopsSignificantOverride }
+        : {}),
       lotoSteps: t.lotoSteps,
       cowlSteps: t.cowlSteps,
       noteSteps: t.noteSteps
@@ -346,46 +348,51 @@ export const PackLinkEntrySchema = z
     };
   });
 
-export const MasterPackZipManifestSchema = z
-  .object({
-    schema: z.literal(MASTER_PACK_ZIP_SCHEMA),
-    packId: PackIdSchema,
-    packName: z
-      .string()
-      .trim()
-      .min(1)
-      .max(80)
-      .transform((s) => sanitizeUpperTitleField(s, 80)),
-    version: z.string().trim().min(1).max(32),
-    compiledAt: z.string().trim().min(1).max(64),
-    packDownloadUrl: PackDownloadUrlSchema.optional(),
-    categories: z
-      .array(z.string().trim().min(1).max(32))
-      .max(24)
-      .optional()
-      .transform((list) => normalizeOrderedCompanyCategories(list, true)),
-    stations: z
-      .array(z.string().trim().min(2).max(8))
-      .max(200)
-      .optional()
-      .default([]),
-    activeFolderIds: z.array(PackItemIdSchema).max(200).default([]),
-    activeDocIds: z.array(PackItemIdSchema).max(500).default([]),
-    activeTaskIds: z.array(PackItemIdSchema).max(500).default([]),
-    activePhoneIds: z.array(PackItemIdSchema).max(500).default([]),
-    activeLinkIds: z.array(PackItemIdSchema).max(500).default([]),
-    folders: z.array(PackFolderEntrySchema).max(200).default([]),
-    documents: z.array(PackManifestDocEntrySchema).max(500).default([]),
-    lotoConfig: PackLotoConfigSchema.optional().default({
-      cbFormatMode: "oem",
-      customTypes: [],
-      customFields: [],
-      customDoors: []
-    }),
-    tasks: z.array(PackTaskEntrySchema).max(500).default([]),
-    phoneBook: z.array(PackPhoneEntrySchema).max(MAX_PHONE_CONTACTS).default([]),
-    links: z.array(PackLinkEntrySchema).max(MAX_QUICK_LINKS).default([])
-  });
+export const MasterPackZipManifestSchema = z.object({
+  schema: z.literal(MASTER_PACK_ZIP_SCHEMA),
+  packId: PackIdSchema,
+  packName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .transform((s) => sanitizeUpperTitleField(s, 80)),
+  version: z.string().trim().min(1).max(32),
+  compiledAt: z.string().trim().min(1).max(64),
+  packDownloadUrl: PackDownloadUrlSchema.optional(),
+  companyProfile: PackCompanyProfileSchema.optional(),
+  etopsConfig: PackEtopsConfigSchema.optional(),
+  fleetRosterFile: z.literal(FLEET_ROSTER_FILENAME).optional(),
+  fleetRosterSha256: Sha256HexSchema.optional(),
+  fleetRosterCount: z.number().int().nonnegative().max(10_000).optional(),
+  etopsTailCount: z.number().int().nonnegative().max(10_000).optional(),
+  categories: z
+    .array(z.string().trim().min(1).max(32))
+    .max(24)
+    .optional()
+    .transform((list) => normalizeOrderedCompanyCategories(list, true)),
+  stations: z
+    .array(z.string().trim().min(2).max(8))
+    .max(200)
+    .optional()
+    .default([]),
+  activeFolderIds: z.array(PackItemIdSchema).max(200).default([]),
+  activeDocIds: z.array(PackItemIdSchema).max(500).default([]),
+  activeTaskIds: z.array(PackItemIdSchema).max(500).default([]),
+  activePhoneIds: z.array(PackItemIdSchema).max(500).default([]),
+  activeLinkIds: z.array(PackItemIdSchema).max(500).default([]),
+  folders: z.array(PackFolderEntrySchema).max(200).default([]),
+  documents: z.array(PackManifestDocEntrySchema).max(500).default([]),
+  lotoConfig: PackLotoConfigSchema.optional().default({
+    cbFormatMode: "oem",
+    customTypes: [],
+    customFields: [],
+    customDoors: []
+  }),
+  tasks: z.array(PackTaskEntrySchema).max(500).default([]),
+  phoneBook: z.array(PackPhoneEntrySchema).max(MAX_PHONE_CONTACTS).default([]),
+  links: z.array(PackLinkEntrySchema).max(MAX_QUICK_LINKS).default([])
+});
 
 export type ValidatedMasterPackManifest = z.infer<
   typeof MasterPackZipManifestSchema
@@ -402,6 +409,13 @@ export function parseMasterPackManifestStrict(
   if (authViolation) {
     throw new Error(authViolation);
   }
+  if (rawInput && typeof rawInput === "object" && !Array.isArray(rawInput)) {
+    if ("fleetRoster" in rawInput || "tailRoster" in rawInput) {
+      throw new Error(
+        "FLEET ROSTER MUST BE STORED IN STANDALONE FLEET-ROSTER.JSON OUTSIDE MANIFEST.JSON"
+      );
+    }
+  }
   const parsed = MasterPackZipManifestSchema.safeParse(rawInput);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
@@ -415,12 +429,12 @@ export function parseMasterPackManifestStrict(
 export interface InspectedCompanyPackPayload {
   readonly manifest: ValidatedMasterPackManifest;
   readonly binaryByEntryPath: Readonly<Record<string, Uint8Array>>;
+  readonly fleetRoster: readonly ValidatedFleetRosterEntry[];
 }
 
-export function resolveActivePackItemIdSet<T extends { readonly packItemId: string }>(
-  explicitActiveIds: readonly string[],
-  items: readonly T[]
-): Set<string> {
+export function resolveActivePackItemIdSet<
+  T extends { readonly packItemId: string }
+>(explicitActiveIds: readonly string[], items: readonly T[]): Set<string> {
   return explicitActiveIds.length > 0
     ? new Set(explicitActiveIds)
     : new Set(items.map((item) => item.packItemId));
@@ -431,25 +445,39 @@ export async function validateAndBuildMasterPackPayload(
   files: Readonly<Record<string, Uint8Array>>
 ): Promise<InspectedCompanyPackPayload> {
   const manifest = parseMasterPackManifestStrict(rawManifestObj);
-  const activeDocSet = resolveActivePackItemIdSet(manifest.activeDocIds, manifest.documents);
+  const activeDocSet = resolveActivePackItemIdSet(
+    manifest.activeDocIds,
+    manifest.documents
+  );
   const binaryByEntryPath: Record<string, Uint8Array> = {};
 
   for (const entry of manifest.documents) {
     if (!activeDocSet.has(entry.packItemId)) continue;
     if (entry.meta.kind === "card") {
-      const normalizedBody = normalizeQuickRefCardBody(entry.meta.cardBody, 40_000);
+      const normalizedBody = normalizeQuickRefCardBody(
+        entry.meta.cardBody,
+        40_000
+      );
       const [cardSha, rawSha] = await Promise.all([
         sha256Hex(new TextEncoder().encode(normalizedBody)),
         sha256Hex(new TextEncoder().encode(entry.meta.cardBody))
       ]);
       if (cardSha !== entry.sha256 && rawSha !== entry.sha256) {
-        throw new Error(`CHECKSUM MISMATCH FOR QUICK REF CARD "${entry.meta.title}"`);
+        throw new Error(
+          `CHECKSUM MISMATCH FOR QUICK REF CARD "${entry.meta.title}"`
+        );
       }
       continue;
     }
     const bytes = entry.zipEntryPath ? files[entry.zipEntryPath] : undefined;
-    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > LIMITS.MAX_DOC_BYTES) {
-      throw new Error(`MISSING OR OVERSIZED DOCUMENT BINARY FOR "${entry.meta.title}"`);
+    if (
+      !bytes ||
+      bytes.byteLength === 0 ||
+      bytes.byteLength > LIMITS.MAX_DOC_BYTES
+    ) {
+      throw new Error(
+        `MISSING OR OVERSIZED DOCUMENT BINARY FOR "${entry.meta.title}"`
+      );
     }
     if ((await sha256Hex(bytes)) !== entry.sha256) {
       throw new Error(`CHECKSUM MISMATCH FOR "${entry.meta.title}"`);
@@ -457,5 +485,30 @@ export async function validateAndBuildMasterPackPayload(
     binaryByEntryPath[entry.zipEntryPath] = bytes;
   }
 
-  return { manifest, binaryByEntryPath };
+  let fleetRoster: ValidatedFleetRosterEntry[] = [];
+  if (manifest.fleetRosterFile === FLEET_ROSTER_FILENAME) {
+    const rosterBytes = files[FLEET_ROSTER_FILENAME];
+    if (
+      !rosterBytes ||
+      rosterBytes.byteLength === 0 ||
+      rosterBytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
+    ) {
+      throw new Error("MISSING OR OVERSIZED FLEET-ROSTER.JSON IN MASTER PACK");
+    }
+    if (
+      manifest.fleetRosterSha256 &&
+      (await sha256Hex(rosterBytes)) !== manifest.fleetRosterSha256
+    ) {
+      throw new Error("CHECKSUM MISMATCH FOR FLEET-ROSTER.JSON");
+    }
+    let rawRosterJson: unknown;
+    try {
+      rawRosterJson = JSON.parse(new TextDecoder().decode(rosterBytes));
+    } catch {
+      throw new Error("INVALID JSON IN FLEET-ROSTER.JSON");
+    }
+    fleetRoster = parseFleetRosterJsonStrict(rawRosterJson);
+  }
+
+  return { manifest, binaryByEntryPath, fleetRoster };
 }

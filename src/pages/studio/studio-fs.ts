@@ -7,6 +7,9 @@ import {
 } from "@shared/lib/format";
 import {
   DEFAULT_STUDIO_CATEGORIES,
+  FLEET_ROSTER_FILENAME,
+  isDefaultAllEtopsScope,
+  parseFleetRosterJsonStrict,
   parseStudioDocumentsRelativePath,
   parseStudioDocSidecar,
   parseStudioJsonFile,
@@ -15,7 +18,9 @@ import {
   parseStudioPhoneBookFile,
   parseStudioQuickRefCard,
   parseStudioTaskFile,
+  serializeFleetRosterJson,
   serializeStudioJsonConfig,
+  type ValidatedFleetRosterEntry,
   type ValidatedPackLinkEntry,
   type ValidatedPackLotoConfig,
   type ValidatedPackPhoneEntry,
@@ -112,6 +117,7 @@ export async function parseStudioFolderVirtualFiles(
   };
   let phoneBook: ValidatedPackPhoneEntry[] = [];
   let links: ValidatedPackLinkEntry[] = [];
+  let fleetRoster: ValidatedFleetRosterEntry[] = [];
   const tasks: ValidatedPackTaskEntry[] = [];
 
   const sidecarsByRelKey = new Map<string, ValidatedStudioDocMetaSidecar>();
@@ -165,6 +171,13 @@ export async function parseStudioFolderVirtualFiles(
             )
           )
         ];
+      } else if (leafLower === FLEET_ROSTER_FILENAME) {
+        fleetRoster = parseFleetRosterJsonStrict(
+          parseJsonTextStrict(
+            await readBlobTextCompat(item.file),
+            "FLEET-ROSTER.JSON"
+          )
+        );
       }
       continue;
     }
@@ -296,6 +309,7 @@ export async function parseStudioFolderVirtualFiles(
         sidecar?.allFleets ?? parsedCard.allFleets ?? fleets.length === 0;
       const bodyBytes = strToU8(parsedCard.cardBody);
       const sha256 = await sha256Hex(bodyBytes);
+      const cardScope = sidecar?.etopsScope ?? parsedCard.etopsScope;
       documents.push({
         packItemId,
         kind: "card",
@@ -303,6 +317,9 @@ export async function parseStudioFolderVirtualFiles(
         ata: sidecar?.ata ?? parsedCard.ata ?? "GENERAL",
         fleets: allFleets ? [] : fleets,
         allFleets,
+        ...(!allFleets && cardScope && !isDefaultAllEtopsScope(cardScope)
+          ? { etopsScope: cardScope }
+          : {}),
         folderId,
         pinned: sidecar?.pinned ?? parsedCard.pinned ?? false,
         notes: sidecar?.notes || parsedCard.notes,
@@ -346,6 +363,11 @@ export async function parseStudioFolderVirtualFiles(
       ata: sidecar?.ata ?? "GENERAL",
       fleets: allFleets ? [] : fleets,
       allFleets,
+      ...(!allFleets &&
+      sidecar?.etopsScope &&
+      !isDefaultAllEtopsScope(sidecar.etopsScope)
+        ? { etopsScope: sidecar.etopsScope }
+        : {}),
       folderId,
       pinned: sidecar?.pinned ?? false,
       notes: sidecar?.notes ?? "",
@@ -372,6 +394,15 @@ export async function parseStudioFolderVirtualFiles(
     ...(projectCfg.packDownloadUrl
       ? { packDownloadUrl: projectCfg.packDownloadUrl }
       : {}),
+    companyProfile: projectCfg.companyProfile ?? {
+      companyFleets: [],
+      carrierFilter: null
+    },
+    etopsConfig: projectCfg.etopsConfig ?? {
+      mode: "none",
+      etopsAtaChapters: []
+    },
+    fleetRoster,
     folders: Array.from(folderByPathKey.values()),
     documents,
     tasks,
@@ -447,6 +478,9 @@ export function serializeStudioPackToFolderTextFiles(
   pack: StudioWorkspacePack
 ): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
+  const hasCompanyProfile =
+    pack.companyProfile.companyFleets.length > 0 ||
+    pack.companyProfile.carrierFilter !== null;
   out["studio.json"] = JSON.stringify(
     serializeStudioJsonConfig({
       schema: "downlock_studio_v1",
@@ -455,11 +489,16 @@ export function serializeStudioPackToFolderTextFiles(
       version: pack.version,
       categories: pack.categories,
       stations: pack.stations,
-      ...(pack.packDownloadUrl ? { packDownloadUrl: pack.packDownloadUrl } : {})
+      ...(pack.packDownloadUrl ? { packDownloadUrl: pack.packDownloadUrl } : {}),
+      ...(hasCompanyProfile ? { companyProfile: pack.companyProfile } : {}),
+      etopsConfig: pack.etopsConfig
     }),
     null,
     2
   );
+  if (pack.fleetRoster.length > 0) {
+    out[FLEET_ROSTER_FILENAME] = serializeFleetRosterJson(pack.fleetRoster);
+  }
   out["loto-config.json"] = JSON.stringify(pack.lotoConfig, null, 2);
   out["phone-book.json"] = JSON.stringify({ entries: pack.phoneBook }, null, 2);
   out["links.json"] = JSON.stringify({ entries: pack.links }, null, 2);

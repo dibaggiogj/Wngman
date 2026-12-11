@@ -13,9 +13,14 @@ import {
 } from "@features/backup-io/backup-zip.worker";
 import {
   DEFAULT_STUDIO_CATEGORIES,
+  FLEET_ROSTER_FILENAME,
+  isDefaultAllEtopsScope,
   MASTER_PACK_ZIP_SCHEMA,
+  parseFleetRosterJsonStrict,
   parseMasterPackManifestStrict,
   parseStudioTaskFile,
+  serializeFleetRosterJson,
+  type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest
 } from "@pages/studio/studio-schemas";
 import {
@@ -66,6 +71,11 @@ export async function compileMasterPackZipBytes(
           ataChapter: doc.ata,
           isGeneral: doc.allFleets,
           effectivity: doc.allFleets ? [] : [...doc.fleets],
+          ...(!doc.allFleets &&
+          doc.etopsScope &&
+          !isDefaultAllEtopsScope(doc.etopsScope)
+            ? { etopsScope: doc.etopsScope }
+            : {}),
           folderId: doc.folderId,
           pinned: doc.pinned,
           notes: doc.notes,
@@ -110,6 +120,11 @@ export async function compileMasterPackZipBytes(
         ataChapter: doc.ata,
         isGeneral: doc.allFleets,
         effectivity: doc.allFleets ? [] : [...doc.fleets],
+        ...(!doc.allFleets &&
+        doc.etopsScope &&
+        !isDefaultAllEtopsScope(doc.etopsScope)
+          ? { etopsScope: doc.etopsScope }
+          : {}),
         folderId: doc.folderId,
         pinned: doc.pinned,
         notes: doc.notes,
@@ -121,6 +136,25 @@ export async function compileMasterPackZipBytes(
     });
   }
 
+  let fleetRosterSha256: string | undefined;
+  if (pack.fleetRoster.length > 0) {
+    const rosterBytes = strToU8(serializeFleetRosterJson(pack.fleetRoster));
+    fleetRosterSha256 = await sha256Hex(rosterBytes);
+    zipEntries.push({
+      path: FLEET_ROSTER_FILENAME,
+      data: rosterBytes,
+      compress: true
+    });
+  }
+
+  const hasCompanyProfile =
+    pack.companyProfile.companyFleets.length > 0 ||
+    pack.companyProfile.carrierFilter !== null;
+  const etopsTailCount =
+    pack.etopsConfig.mode === "by_tail"
+      ? pack.fleetRoster.filter((r) => r.etops).length
+      : 0;
+
   const rawManifest = {
     schema: MASTER_PACK_ZIP_SCHEMA,
     packId: pack.packId,
@@ -128,6 +162,16 @@ export async function compileMasterPackZipBytes(
     version: pack.version,
     compiledAt: new Date().toISOString(),
     ...(pack.packDownloadUrl ? { packDownloadUrl: pack.packDownloadUrl } : {}),
+    ...(hasCompanyProfile ? { companyProfile: pack.companyProfile } : {}),
+    etopsConfig: pack.etopsConfig,
+    ...(pack.fleetRoster.length > 0
+      ? {
+          fleetRosterFile: FLEET_ROSTER_FILENAME,
+          fleetRosterSha256,
+          fleetRosterCount: pack.fleetRoster.length,
+          etopsTailCount
+        }
+      : {}),
     categories: [...pack.categories],
     stations: [...pack.stations],
     activeFolderIds: pack.folders.map((f) => f.packItemId),
@@ -196,6 +240,9 @@ export async function loadStudioPackFromZipBytes(
 
     if (schemaVal === MASTER_PACK_ZIP_SCHEMA) {
       parsedMaster = parseMasterPackManifestStrict(raw);
+      if (parsedMaster.fleetRosterFile === FLEET_ROSTER_FILENAME) {
+        addPath(FLEET_ROSTER_FILENAME);
+      }
       for (const d of parsedMaster.documents) {
         if (d.meta.kind !== "card" && d.zipEntryPath) addPath(d.zipEntryPath);
       }
@@ -235,6 +282,11 @@ export async function loadStudioPackFromZipBytes(
           ata: entry.meta.ataChapter,
           fleets: entry.meta.isGeneral ? [] : entry.meta.effectivity,
           allFleets: entry.meta.isGeneral,
+          ...(!entry.meta.isGeneral &&
+          entry.meta.etopsScope &&
+          !isDefaultAllEtopsScope(entry.meta.etopsScope)
+            ? { etopsScope: entry.meta.etopsScope }
+            : {}),
           folderId: entry.meta.folderId,
           pinned: entry.meta.pinned,
           notes: entry.meta.notes,
@@ -262,6 +314,11 @@ export async function loadStudioPackFromZipBytes(
         ata: entry.meta.ataChapter,
         fleets: entry.meta.isGeneral ? [] : entry.meta.effectivity,
         allFleets: entry.meta.isGeneral,
+        ...(!entry.meta.isGeneral &&
+        entry.meta.etopsScope &&
+        !isDefaultAllEtopsScope(entry.meta.etopsScope)
+          ? { etopsScope: entry.meta.etopsScope }
+          : {}),
         folderId: entry.meta.folderId,
         pinned: entry.meta.pinned,
         notes: entry.meta.notes,
@@ -274,6 +331,27 @@ export async function loadStudioPackFromZipBytes(
       });
     }
 
+    let fleetRoster: ValidatedFleetRosterEntry[] = [];
+    if (m.fleetRosterFile === FLEET_ROSTER_FILENAME) {
+      const rosterBytes = files[FLEET_ROSTER_FILENAME];
+      if (
+        !rosterBytes ||
+        rosterBytes.byteLength === 0 ||
+        rosterBytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
+      ) {
+        throw new Error("MISSING OR OVERSIZED FLEET-ROSTER.JSON IN MASTER PACK");
+      }
+      if (
+        m.fleetRosterSha256 &&
+        (await sha256Hex(rosterBytes)) !== m.fleetRosterSha256
+      ) {
+        throw new Error("CHECKSUM MISMATCH FOR FLEET-ROSTER.JSON");
+      }
+      fleetRoster = parseFleetRosterJsonStrict(
+        parseJsonTextStrict(strFromU8(rosterBytes), "FLEET-ROSTER.JSON")
+      );
+    }
+
     return {
       sourceMode: "zip_memory",
       dirHandle: null,
@@ -283,6 +361,15 @@ export async function loadStudioPackFromZipBytes(
       categories: [...m.categories],
       stations: [...m.stations],
       ...(m.packDownloadUrl ? { packDownloadUrl: m.packDownloadUrl } : {}),
+      companyProfile: m.companyProfile ?? {
+        companyFleets: [],
+        carrierFilter: null
+      },
+      etopsConfig: m.etopsConfig ?? {
+        mode: "none",
+        etopsAtaChapters: []
+      },
+      fleetRoster,
       folders: m.folders.map((f) => ({
         id: f.id,
         packItemId: f.packItemId,
@@ -356,6 +443,9 @@ export async function loadStudioPackFromZipBytes(
     version: formatTodayStudioVersion(),
     categories: [...DEFAULT_STUDIO_CATEGORIES],
     stations: [],
+    companyProfile: { companyFleets: [], carrierFilter: null },
+    etopsConfig: { mode: "none", etopsAtaChapters: [] },
+    fleetRoster: [],
     folders: leg.folders.map((f) => ({
       id: f.id,
       packItemId: f.id,

@@ -1,8 +1,11 @@
 import { renderStudioDirectoryTab } from "@pages/studio/studio-directory-tab";
 import { renderStudioDocumentsTab } from "@pages/studio/studio-docs-tab";
+import { renderStudioFleetTab } from "@pages/studio/studio-fleet-tab";
 import { renderStudioLotoConfigTab } from "@pages/studio/studio-loto-tab";
+import { renderStudioCompanyProfileTab } from "@pages/studio/studio-profile-tab";
 import { renderStudioPublishTab } from "@pages/studio/studio-publish-tab";
 import {
+  getStudioState,
   setStudioVolatileTheme,
   type StudioTabId,
   type StudioThemeMode,
@@ -27,6 +30,12 @@ export const STUDIO_TABS: readonly {
   readonly btnId: string;
   readonly label: string;
 }[] = [
+  {
+    id: "company_profile",
+    btnId: "btn-studio-tab-company-profile",
+    label: "COMPANY PROFILE"
+  },
+  { id: "fleet", btnId: "btn-studio-tab-fleet", label: "FLEET" },
   { id: "documents", btnId: "btn-studio-tab-documents", label: "DOCUMENTS" },
   { id: "tasks", btnId: "btn-studio-tab-tasks", label: "TASKS" },
   { id: "loto", btnId: "btn-studio-tab-loto", label: "LOTO CONFIG" },
@@ -40,6 +49,7 @@ export const STUDIO_TABS: readonly {
 
 const expandedOemsByPrefix = new Map<string, Set<string>>();
 const activeCatByPrefix = new Map<string, FleetCategory>();
+const showAllFleetsByPrefix = new Map<string, boolean>();
 
 export function buildThemeSwitchEl(activeTheme: StudioThemeMode): HTMLElement {
   const wrap = document.createElement("div");
@@ -180,10 +190,41 @@ export function renderStudioCanonicalFleetsSelector(
     expandedSet = new Set<string>(["BOEING"]);
     expandedOemsByPrefix.set(idPrefix, expandedSet);
   }
-  const activeCat = activeCatByPrefix.get(idPrefix) ?? "COMMERCIAL";
+  const companyFleets =
+    getStudioState().pack?.companyProfile.companyFleets ?? [];
+  const companySet = new Set<string>(companyFleets);
   const selectedSet = new Set<string>(sortFleetCodes(options.selectedFleets));
+  const hasOutsideSelected =
+    companySet.size > 0 &&
+    Array.from(selectedSet).some((fl) => !companySet.has(fl));
+  const showAllOverride = showAllFleetsByPrefix.get(idPrefix) ?? false;
+  const isScopedToCompany = companySet.size > 0 && !showAllOverride;
+  const visibleAllowedSet = isScopedToCompany
+    ? new Set<string>([...companyFleets, ...selectedSet])
+    : null;
+  const allScopeTargetFleets =
+    companyFleets.length > 0 && isScopedToCompany
+      ? [...companyFleets]
+      : [...ALL_KNOWN_FLEETS];
+
+  let activeCat = activeCatByPrefix.get(idPrefix) ?? "COMMERCIAL";
+  if (isScopedToCompany && !activeCatByPrefix.has(idPrefix)) {
+    const hasComm = COMMERCIAL_OEM_GROUPS.some((g) =>
+      g.fleets.some((f) => visibleAllowedSet?.has(f))
+    );
+    const hasGa = GA_OEM_GROUPS.some((g) =>
+      g.fleets.some((f) => visibleAllowedSet?.has(f))
+    );
+    if (!hasComm && hasGa) activeCat = "GA";
+  }
+
   const isAllCanonical =
-    !isGeneralNonFleet && selectedSet.size >= ALL_KNOWN_FLEETS.length;
+    !isGeneralNonFleet &&
+    (selectedSet.size >= ALL_KNOWN_FLEETS.length ||
+      (isScopedToCompany &&
+        companyFleets.length > 0 &&
+        companyFleets.every((f) => selectedSet.has(f)) &&
+        !hasOutsideSelected));
 
   const scopeRow = document.createElement("div");
   scopeRow.className = "studio-chip-row";
@@ -210,7 +251,7 @@ export function renderStudioCanonicalFleetsSelector(
     allBtn.addEventListener("click", () => {
       options.onChange({
         isGeneralNonFleet: false,
-        fleets: [...ALL_KNOWN_FLEETS]
+        fleets: allScopeTargetFleets
       });
     });
     scopeRow.append(genBtn, allBtn);
@@ -228,17 +269,40 @@ export function renderStudioCanonicalFleetsSelector(
     scopeRow.appendChild(allBtn);
   }
 
+  if (companyFleets.length > 0) {
+    const fallbackBtn = document.createElement("button");
+    fallbackBtn.type = "button";
+    fallbackBtn.id = `btn-${idPrefix}-show-all-fleets`;
+    fallbackBtn.className = "btn-secondary btn-xs";
+    fallbackBtn.textContent = showAllOverride
+      ? "SCOPE TO OPERATED FLEETS"
+      : "SHOW ALL FLEETS";
+    fallbackBtn.addEventListener("click", () => {
+      showAllFleetsByPrefix.set(idPrefix, !showAllOverride);
+      renderStudioCanonicalFleetsSelector(options);
+    });
+    scopeRow.appendChild(fallbackBtn);
+  }
+
   const countReadout = document.createElement("span");
   countReadout.className = "studio-stat-readout";
   countReadout.textContent = isGeneralNonFleet
     ? allowGeneralNonFleet
       ? "LIBRARY ONLY (GENERAL)"
       : "APPLIES TO ALL FLEETS"
-    : isAllCanonical
+    : isAllCanonical && !isScopedToCompany
       ? `ALL ${ALL_KNOWN_FLEETS.length} FLEETS`
       : `${selectedSet.size} FLEET(S) SELECTED`;
   scopeRow.appendChild(countReadout);
   hostEl.appendChild(scopeRow);
+
+  if (hasOutsideSelected && isScopedToCompany) {
+    const outsideNote = document.createElement("div");
+    outsideNote.className = "studio-g2-note";
+    outsideNote.textContent =
+      "ITEM REFERENCES FLEET OUTSIDE OPERATED FLEETS — TAP SHOW ALL FLEETS FOR FULL CATALOG.";
+    hostEl.appendChild(outsideNote);
+  }
 
   const catBar = document.createElement("div");
   catBar.className = "studio-subtabs-bar";
@@ -259,13 +323,21 @@ export function renderStudioCanonicalFleetsSelector(
   }
   hostEl.appendChild(catBar);
 
-  const groups =
+  const rawGroups =
     activeCat === "COMMERCIAL" ? COMMERCIAL_OEM_GROUPS : GA_OEM_GROUPS;
+  const groups = visibleAllowedSet
+    ? rawGroups
+        .map((g) => ({
+          ...g,
+          fleets: g.fleets.filter((fl) => visibleAllowedSet.has(fl))
+        }))
+        .filter((g) => g.fleets.length > 0)
+    : rawGroups;
   const accWrap = document.createElement("div");
   accWrap.className = "studio-divided-list";
 
   for (const grp of groups) {
-    const isOpen = expandedSet.has(grp.id);
+    const isOpen = isScopedToCompany || expandedSet.has(grp.id);
     const activeInGroup = isGeneralNonFleet
       ? 0
       : grp.fleets.filter((fl) => selectedSet.has(fl)).length;
@@ -303,7 +375,7 @@ export function renderStudioCanonicalFleetsSelector(
         chip.textContent = fl;
         chip.setAttribute("aria-pressed", String(isChecked));
         chip.addEventListener("click", () => {
-          if (isGeneralNonFleet || isAllCanonical) {
+          if (isGeneralNonFleet || selectedSet.size >= ALL_KNOWN_FLEETS.length) {
             options.onChange({ isGeneralNonFleet: false, fleets: [fl] });
             return;
           }
@@ -340,6 +412,14 @@ export function renderActiveStudioTabPane(
   statStrip.appendChild(statReadout);
   paneHost.appendChild(statStrip);
 
+  if (activeTab === "company_profile") {
+    renderStudioCompanyProfileTab(paneHost, pack, statReadout);
+    return;
+  }
+  if (activeTab === "fleet") {
+    renderStudioFleetTab(paneHost, pack, statReadout);
+    return;
+  }
   if (activeTab === "documents") {
     renderStudioDocumentsTab(paneHost, pack, statReadout);
     return;

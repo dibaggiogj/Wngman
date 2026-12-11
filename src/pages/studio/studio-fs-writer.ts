@@ -1,5 +1,9 @@
 import { normalizeFolderName } from "@entities/docs/folders";
-import { findForbiddenAuthViolation } from "@pages/studio/studio-schemas";
+import {
+  findForbiddenAuthViolation,
+  FLEET_ROSTER_FILENAME,
+  isDefaultAllEtopsScope
+} from "@pages/studio/studio-schemas";
 import type {
   FileSystemDirectoryHandleLike,
   StudioWorkspacePack
@@ -56,6 +60,7 @@ export async function syncStudioPackToDirectoryHandle(
   const textFiles = serializeTextFiles(pack);
   const authCheck = findForbiddenAuthViolation({
     studioJson: JSON.parse(textFiles["studio.json"]!),
+    fleetRoster: pack.fleetRoster,
     lotoConfig: pack.lotoConfig,
     phoneBook: pack.phoneBook,
     links: pack.links,
@@ -66,6 +71,15 @@ export async function syncStudioPackToDirectoryHandle(
   }
 
   await writeHandleFile(root, "studio.json", textFiles["studio.json"]!);
+  if (textFiles[FLEET_ROSTER_FILENAME]) {
+    await writeHandleFile(
+      root,
+      FLEET_ROSTER_FILENAME,
+      textFiles[FLEET_ROSTER_FILENAME]!
+    );
+  } else if (typeof root.removeEntry === "function") {
+    await root.removeEntry(FLEET_ROSTER_FILENAME).catch(() => {});
+  }
   await writeHandleFile(root, "loto-config.json", textFiles["loto-config.json"]!);
   await writeHandleFile(root, "phone-book.json", textFiles["phone-book.json"]!);
   await writeHandleFile(root, "links.json", textFiles["links.json"]!);
@@ -112,6 +126,8 @@ export async function syncStudioPackToDirectoryHandle(
     const targetDir = dirHandleByFolderId.get(doc.folderId) ?? docsRoot;
     const keepSet = keepByDir.get(targetDir)!;
     const safeStem = doc.packItemId.replace(/[^A-Za-z0-9._-]/g, "_");
+    const includeScope =
+      !doc.allFleets && doc.etopsScope && !isDefaultAllEtopsScope(doc.etopsScope);
     const sidecarJson = JSON.stringify(
       {
         packItemId: doc.packItemId,
@@ -119,6 +135,7 @@ export async function syncStudioPackToDirectoryHandle(
         ata: doc.ata,
         fleets: doc.allFleets ? [] : [...doc.fleets],
         allFleets: doc.allFleets,
+        ...(includeScope ? { etopsScope: doc.etopsScope } : {}),
         pinned: doc.pinned,
         notes: doc.notes
       },
@@ -144,6 +161,7 @@ export async function syncStudioPackToDirectoryHandle(
             ata: doc.ata,
             fleets: doc.allFleets ? [] : [...doc.fleets],
             allFleets: doc.allFleets,
+            ...(includeScope ? { etopsScope: doc.etopsScope } : {}),
             pinned: doc.pinned,
             cardBody: doc.cardBody,
             notes: doc.notes

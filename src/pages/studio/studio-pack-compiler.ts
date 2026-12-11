@@ -18,6 +18,11 @@ import { BACKUP_LIMITS } from "@shared/config/constants";
 import { downloadBlobWithTtl } from "@shared/ui/file-share";
 
 export interface StudioPackCompileSummary {
+  readonly companyFleetsCount: number;
+  readonly carrierFilter: string | null;
+  readonly fleetRosterCount: number;
+  readonly etopsMode: "none" | "by_tail";
+  readonly etopsTailCount: number;
   readonly foldersCount: number;
   readonly pdfImageDocsCount: number;
   readonly quickRefCardsCount: number;
@@ -124,6 +129,9 @@ export function inspectStudioPackPreCompile(
     packName: pack.packName,
     version: pack.version,
     ...(pack.packDownloadUrl ? { packDownloadUrl: pack.packDownloadUrl } : {}),
+    companyProfile: pack.companyProfile,
+    etopsConfig: pack.etopsConfig,
+    fleetRoster: pack.fleetRoster,
     categories: pack.categories,
     stations: pack.stations,
     folders: pack.folders,
@@ -141,7 +149,17 @@ export function inspectStudioPackPreCompile(
     pack.lotoConfig.customFields.length +
     pack.lotoConfig.customDoors.length;
 
+  const etopsTailCount =
+    pack.etopsConfig.mode === "by_tail"
+      ? pack.fleetRoster.filter((r) => r.etops).length
+      : 0;
+
   return {
+    companyFleetsCount: pack.companyProfile.companyFleets.length,
+    carrierFilter: pack.companyProfile.carrierFilter,
+    fleetRosterCount: pack.fleetRoster.length,
+    etopsMode: pack.etopsConfig.mode,
+    etopsTailCount,
     foldersCount: pack.folders.length,
     pdfImageDocsCount,
     quickRefCardsCount,

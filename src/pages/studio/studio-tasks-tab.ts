@@ -1,6 +1,14 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
 import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
 import {
+  buildStudioEtopsScopeChipsEl,
+  buildStudioTaskEtopsSignificantControlEl,
+  formatStudioItemEtopsMetaSuffix,
+  makeStudioStepDeleteBtn,
+  moveStudioArrayItem,
+  renderStudioTaskNoteStepsSection
+} from "@pages/studio/studio-etops-controls";
+import {
   detectStudioTaskDoorFleetMismatch,
   getLiveStudioCowlDoorPickerOptions,
   getLiveStudioLotoActionTypes,
@@ -10,7 +18,10 @@ import {
   buildStudioTaskQrPayload,
   openStudioInContextQrModal
 } from "@pages/studio/studio-qr-export";
-import type { ValidatedPackTaskEntry } from "@pages/studio/studio-schemas";
+import {
+  resolveTaskEtopsSignificant,
+  type ValidatedPackTaskEntry
+} from "@pages/studio/studio-schemas";
 import {
   commitStudioPackMutation,
   getStudioState,
@@ -38,28 +49,6 @@ export {
   getLiveStudioLotoActionTypes,
   type StudioCowlDoorOption
 };
-
-function moveArrayItem<T>(arr: readonly T[], index: number, delta: -1 | 1): T[] {
-  const target = index + delta;
-  if (index < 0 || index >= arr.length || target < 0 || target >= arr.length) {
-    return [...arr];
-  }
-  const copy = [...arr];
-  const tmp = copy[index]!;
-  copy[index] = copy[target]!;
-  copy[target] = tmp;
-  return copy;
-}
-
-function makeStepDeleteBtn(label: string, onClick: () => void): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "btn-secondary btn-icon-sq";
-  btn.textContent = "✕";
-  btn.setAttribute("aria-label", label);
-  btn.addEventListener("click", onClick);
-  return btn;
-}
 
 export function formatStudioTasksStatText(pack: StudioWorkspacePack): string {
   const lotoCount = pack.tasks.reduce((s, t) => s + t.lotoSteps.length, 0);
@@ -144,9 +133,24 @@ export function renderStudioTasksTab(
       const scope = task.allFleets
         ? "ALL FLEETS"
         : task.fleets.join(" / ") || "ALL FLEETS";
+      const etopsSuffix = formatStudioItemEtopsMetaSuffix(
+        pack.etopsConfig.mode,
+        false,
+        task.etopsScope
+      );
+      const sigSuffix =
+        pack.etopsConfig.mode === "by_tail" &&
+        resolveTaskEtopsSignificant({
+          etopsScope: task.etopsScope,
+          etopsSignificantOverride: task.etopsSignificantOverride,
+          ata: task.ata,
+          etopsAtaChapters: pack.etopsConfig.etopsAtaChapters
+        }).effective
+          ? " • ETOPS SIGNIFICANT"
+          : "";
       const right = document.createElement("span");
       right.className = "studio-row-meta slashed-nums";
-      right.textContent = `${task.ata} • ${scope} • ${task.lotoSteps.length}L / ${task.cowlSteps.length}C / ${task.noteSteps.length}N`;
+      right.textContent = `${task.ata} • ${scope}${etopsSuffix}${sigSuffix} • ${task.lotoSteps.length}L / ${task.cowlSteps.length}C / ${task.noteSteps.length}N`;
 
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -317,6 +321,52 @@ export function renderStudioTasksTab(
     buildStudioLabeledField("FLEET EFFECTIVITY", "task-eff-group", fleetHost)
   );
 
+  if (pack.etopsConfig.mode === "by_tail") {
+    const scopeEl = buildStudioEtopsScopeChipsEl({
+      idPrefix: "studio-task",
+      currentScope: selectedTask.etopsScope,
+      onChange: (nextScope) => {
+        updateTask((t) => {
+          const copy = { ...t };
+          if (nextScope.etops && nextScope.nonEtops) {
+            delete copy.etopsScope;
+          } else {
+            copy.etopsScope = nextScope;
+          }
+          return copy;
+        });
+      }
+    });
+    detail.appendChild(
+      buildStudioLabeledField(
+        "ETOPS APPLICABILITY",
+        "studio-task-etops-scope-group",
+        scopeEl
+      )
+    );
+
+    const sigBox = buildStudioTaskEtopsSignificantControlEl({
+      ata: selectedTask.ata,
+      etopsAtaChapters: pack.etopsConfig.etopsAtaChapters,
+      etopsScope: selectedTask.etopsScope,
+      override: selectedTask.etopsSignificantOverride,
+      onChange: (nextOverride) => {
+        updateTask((t) => {
+          const copy = { ...t };
+          if (nextOverride === "auto") {
+            delete copy.etopsSignificantOverride;
+          } else {
+            copy.etopsSignificantOverride = nextOverride;
+          }
+          return copy;
+        });
+      }
+    });
+    if (sigBox) {
+      detail.appendChild(sigBox);
+    }
+  }
+
   // 1. LOTO STEPS
   const liveTypes = getLiveStudioLotoActionTypes(pack.lotoConfig);
   const typeById = new Map(liveTypes.map((t) => [t.id, t]));
@@ -363,11 +413,11 @@ export function renderStudioTasksTab(
           onMove: (delta) => {
             updateTask((t) => ({
               ...t,
-              lotoSteps: moveArrayItem(t.lotoSteps, idx, delta)
+              lotoSteps: moveStudioArrayItem(t.lotoSteps, idx, delta)
             }));
           }
         }),
-        makeStepDeleteBtn(`DELETE LOTO STEP ${idx + 1}`, () => {
+        makeStudioStepDeleteBtn(`DELETE LOTO STEP ${idx + 1}`, () => {
           updateTask((t) => ({
             ...t,
             lotoSteps: t.lotoSteps.filter((_, i) => i !== idx)
@@ -534,11 +584,11 @@ export function renderStudioTasksTab(
           onMove: (delta) => {
             updateTask((t) => ({
               ...t,
-              cowlSteps: moveArrayItem(t.cowlSteps, idx, delta)
+              cowlSteps: moveStudioArrayItem(t.cowlSteps, idx, delta)
             }));
           }
         }),
-        makeStepDeleteBtn(`DELETE COWL STEP ${idx + 1}`, () => {
+        makeStudioStepDeleteBtn(`DELETE COWL STEP ${idx + 1}`, () => {
           updateTask((t) => ({
             ...t,
             cowlSteps: t.cowlSteps.filter((_, i) => i !== idx)
@@ -611,82 +661,11 @@ export function renderStudioTasksTab(
   detail.appendChild(cowlSec);
 
   // 3. NOTE STEPS
-  const noteSec = document.createElement("div");
-  noteSec.className = "studio-section";
-  const noteHead = document.createElement("h3");
-  noteHead.className = "studio-section-title";
-  noteHead.textContent = `NOTE STEPS (${selectedTask.noteSteps.length})`;
-  noteSec.appendChild(noteHead);
-
-  if (selectedTask.noteSteps.length > 0) {
-    const list = document.createElement("div");
-    list.id = "studio-task-note-steps";
-    list.className = "studio-divided-list";
-    selectedTask.noteSteps.forEach((note, idx) => {
-      const row = document.createElement("div");
-      row.className = "studio-list-row";
-      row.dataset.noteStepIndex = String(idx);
-      const left = document.createElement("span");
-      left.className = "studio-row-primary";
-      left.textContent = note.text;
-      const tools = document.createElement("div");
-      tools.className = "studio-row-tools";
-      tools.append(
-        buildStudioReorderButtons({
-          index: idx,
-          total: selectedTask.noteSteps.length,
-          itemLabel: `NOTE STEP ${idx + 1}`,
-          idPrefix: `btn-studio-note-step-${idx}`,
-          onMove: (delta) => {
-            updateTask((t) => ({
-              ...t,
-              noteSteps: moveArrayItem(t.noteSteps, idx, delta)
-            }));
-          }
-        }),
-        makeStepDeleteBtn(`DELETE NOTE STEP ${idx + 1}`, () => {
-          updateTask((t) => ({
-            ...t,
-            noteSteps: t.noteSteps.filter((_, i) => i !== idx)
-          }));
-        })
-      );
-      row.append(left, tools);
-      list.appendChild(row);
-    });
-    noteSec.appendChild(list);
-  }
-
-  const noteArea = document.createElement("textarea");
-  noteArea.id = "inp-studio-task-note";
-  noteArea.rows = 2;
-  noteArea.maxLength = 400;
-  noteArea.placeholder = "PLAIN-TEXT SAFETY OR VERIFICATION NOTE";
-  const addNoteBtn = document.createElement("button");
-  addNoteBtn.type = "button";
-  addNoteBtn.id = "btn-studio-add-note-step";
-  addNoteBtn.className = "btn-secondary";
-  addNoteBtn.textContent = "+ ADD NOTE";
-  addNoteBtn.addEventListener("click", () => {
-    const clean = noteArea.value.replace(/\r\n/g, "\n").trim().toUpperCase();
-    if (!clean) {
-      showToast("ENTER NOTE TEXT", "error", TOAST_NOTICE_MS);
-      return;
-    }
-    updateTask((t) => ({
-      ...t,
-      noteSteps: [
-        ...t.noteSteps,
-        { id: makeId("tnote"), text: clean.slice(0, 400) }
-      ]
-    }));
-  });
-
-  noteSec.append(
-    buildStudioLabeledField("MECHANIC NOTE", "inp-studio-task-note", noteArea),
-    addNoteBtn
+  detail.appendChild(
+    renderStudioTaskNoteStepsSection(selectedTask, (mutator) => {
+      updateTask(mutator);
+    })
   );
-  detail.appendChild(noteSec);
 
   grid.append(master, detail);
   paneHost.appendChild(grid);

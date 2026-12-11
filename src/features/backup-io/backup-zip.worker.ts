@@ -110,14 +110,15 @@ export function executeUnzipPass2EntriesSync(
   const extracted = unzipSync(archive, {
     filter: (file) => {
       if (!allowSet.has(file.name)) return false;
-      const perEntryCap =
-        file.name === "workspace.json"
-          ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
-          : LIMITS.MAX_DOC_BYTES;
+      const isJsonSidecar =
+        file.name === "workspace.json" || file.name === "fleet-roster.json";
+      const perEntryCap = isJsonSidecar
+        ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
+        : LIMITS.MAX_DOC_BYTES;
       if (file.originalSize > perEntryCap) {
         throw new Error(
-          file.name === "workspace.json"
-            ? "WORKSPACE.JSON IN .ZIP EXCEEDS 10 MB SAFETY LIMIT"
+          isJsonSidecar
+            ? `${file.name.toUpperCase()} IN .ZIP EXCEEDS 10 MB SAFETY LIMIT`
             : "DOCUMENT IN .ZIP EXCEEDS 15 MB PER-FILE SAFETY LIMIT"
         );
       }
@@ -132,14 +133,15 @@ export function executeUnzipPass2EntriesSync(
   // Post-inflate actual byte verification (blocks spoofed originalSize=0 zip bombs)
   let actualCumulativeBytes = 0;
   for (const [name, bytes] of Object.entries(extracted)) {
-    const perEntryCap =
-      name === "workspace.json"
-        ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
-        : LIMITS.MAX_DOC_BYTES;
+    const isJsonSidecar =
+      name === "workspace.json" || name === "fleet-roster.json";
+    const perEntryCap = isJsonSidecar
+      ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
+      : LIMITS.MAX_DOC_BYTES;
     if (bytes.byteLength > perEntryCap) {
       throw new Error(
-        name === "workspace.json"
-          ? "WORKSPACE.JSON IN .ZIP EXCEEDS 10 MB SAFETY LIMIT"
+        isJsonSidecar
+          ? `${name.toUpperCase()} IN .ZIP EXCEEDS 10 MB SAFETY LIMIT`
           : "DOCUMENT IN .ZIP EXCEEDS 15 MB PER-FILE SAFETY LIMIT"
       );
     }

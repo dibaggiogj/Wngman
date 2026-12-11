@@ -348,6 +348,8 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
 
     const tabButtons = page.locator("#studio-tabs-bar .studio-tab-btn");
     await expect(tabButtons).toHaveText([
+      "COMPANY PROFILE",
+      "FLEET",
       "DOCUMENTS",
       "TASKS",
       "LOTO CONFIG",

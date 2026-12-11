@@ -102,6 +102,23 @@ export const LocalDocFolderSchema = z.object({
   updatedAt: z.number().finite().optional()
 });
 
+export const EtopsScopeSchema = z
+  .object({
+    etops: z.boolean(),
+    nonEtops: z.boolean()
+  })
+  .strict()
+  .refine((s) => s.etops || s.nonEtops, {
+    message: "ETOPS SCOPE MUST INCLUDE ETOPS, NON-ETOPS, OR BOTH"
+  });
+
+export type EtopsScope = z.infer<typeof EtopsScopeSchema>;
+
+export const EtopsSignificantOverrideSchema = z.enum(["auto", "on", "off"]);
+export type EtopsSignificantOverride = z.infer<
+  typeof EtopsSignificantOverrideSchema
+>;
+
 export const LocalDocMetaSchema = z.object({
   id: z.string().min(1).max(80),
   kind: z.enum(["pdf", "image", "card"]),
@@ -109,6 +126,7 @@ export const LocalDocMetaSchema = z.object({
   ataChapter: z.string().max(64).optional().default("GENERAL"),
   isGeneral: z.boolean().optional().default(true),
   effectivity: z.array(z.string().max(32)).max(128).optional().default([]),
+  etopsScope: EtopsScopeSchema.optional(),
   folderId: z.string().max(80).nullable().optional().default(null),
   pinned: z.boolean().optional().default(false),
   lastPage: z.number().int().min(1).max(10_000).optional(),
@@ -155,6 +173,8 @@ export const TaskTemplateSchema = z.object({
   ataChapter: z.string().max(64).optional().default("GENERAL"),
   allFleets: z.boolean().optional(),
   effectivity: z.array(z.string().max(32)).max(128).optional().default([]),
+  etopsScope: EtopsScopeSchema.optional(),
+  etopsSignificantOverride: EtopsSignificantOverrideSchema.optional(),
   lotoSteps: z.array(TaskLotoStepSchema).max(120).optional().default([]),
   cowlSteps: z
     .array(
@@ -329,6 +349,8 @@ export const WorkspaceBackupJsonSchema = z.object({
   phoneBook: z.array(PhoneBookBackupEntrySchema).max(MAX_PHONE_CONTACTS).optional(),
   quickLinks: z.array(QuickLinkBackupEntrySchema).max(MAX_QUICK_LINKS).optional(),
   phoneLinksPackMeta: z.array(PhoneLinksPackMetaBackupEntrySchema).max(32).optional(),
+  companyFleetRoster: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
+  companyEtopsPrefs: z.record(z.string(), z.unknown()).optional(),
   favorites: z.array(FavoriteLobbySchema).max(50).optional(),
   workHistory: z.array(WorkHistorySchema).max(500).optional()
 });
@@ -367,7 +389,7 @@ export function isSafeRelativeZipEntryPath(entryPath: string): boolean {
     const code = entryPath.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return false;
   }
-  return /^(?:workspace\.json|files\/[A-Za-z0-9._-]+|wallet\/[A-Za-z0-9_-]+\/(?:front|back)\.[A-Za-z0-9]+)$/.test(
+  return /^(?:workspace\.json|fleet-roster\.json|files\/[A-Za-z0-9._-]+|wallet\/[A-Za-z0-9_-]+\/(?:front|back)\.[A-Za-z0-9]+)$/.test(
     entryPath
   );
 }

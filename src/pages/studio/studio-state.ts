@@ -1,21 +1,28 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
 import {
   DEFAULT_STUDIO_CATEGORIES,
+  type ValidatedFleetRosterEntry,
+  type ValidatedPackCompanyProfile,
+  type ValidatedPackEtopsConfig,
   type ValidatedPackLinkEntry,
   type ValidatedPackLotoConfig,
   type ValidatedPackPhoneEntry,
   type ValidatedPackTaskEntry
 } from "@pages/studio/studio-schemas";
+import type { EtopsScopeValue } from "@shared/lib/etops-rules";
 
 export type StudioThemeMode = "dark" | "light";
 export type StudioSourceMode = "folder_rw" | "folder_ro" | "zip_memory";
 export type StudioTabId =
+  | "company_profile"
+  | "fleet"
   | "documents"
   | "tasks"
   | "loto"
   | "phone_links"
   | "publish";
 export type StudioDirectorySubTab = "phone" | "links" | "config";
+export type StudioFleetSubTab = "roster" | "etops";
 
 export interface FileSystemWritableLike {
   write(data: Uint8Array | string | Blob): Promise<void>;
@@ -63,6 +70,7 @@ export interface StudioDocumentItem {
   readonly ata: string;
   readonly fleets: readonly string[];
   readonly allFleets: boolean;
+  readonly etopsScope?: EtopsScopeValue;
   readonly folderId: string | null;
   readonly pinned: boolean;
   readonly notes: string;
@@ -83,6 +91,9 @@ export interface StudioWorkspacePack {
   categories: string[];
   stations: string[];
   packDownloadUrl?: string;
+  companyProfile: ValidatedPackCompanyProfile;
+  etopsConfig: ValidatedPackEtopsConfig;
+  fleetRoster: ValidatedFleetRosterEntry[];
   folders: StudioFolderItem[];
   documents: StudioDocumentItem[];
   tasks: ValidatedPackTaskEntry[];
@@ -98,6 +109,10 @@ export interface StudioSelectionSnapshot {
   readonly directorySubTab: StudioDirectorySubTab;
   readonly directoryStationFilter: string;
   readonly directoryCategoryFilter: string;
+  readonly fleetSubTab: StudioFleetSubTab;
+  readonly fleetRosterSearch: string;
+  readonly fleetRosterFleetFilter: string;
+  readonly fleetRosterEtopsOnly: boolean;
 }
 
 export interface StudioVolatileFlyerState {
@@ -129,6 +144,10 @@ let selectedTaskId: string | null = null;
 let directorySubTab: StudioDirectorySubTab = "phone";
 let directoryStationFilter = "ALL";
 let directoryCategoryFilter = "ALL";
+let fleetSubTab: StudioFleetSubTab = "roster";
+let fleetRosterSearch = "";
+let fleetRosterFleetFilter = "ALL";
+let fleetRosterEtopsOnly = false;
 
 // Volatile-RAM-only Step 2 Crew Access QR & flyer header (NEVER persisted to folder or .zip)
 let volatileFlyerCrewQr = "";
@@ -265,6 +284,9 @@ export function createBlankStudioPack(
     version: formatTodayStudioVersion(),
     categories: [...DEFAULT_STUDIO_CATEGORIES],
     stations: [],
+    companyProfile: { companyFleets: [], carrierFilter: null },
+    etopsConfig: { mode: "none", etopsAtaChapters: [] },
+    fleetRoster: [],
     folders: [],
     documents: [],
     tasks: [],
@@ -286,6 +308,10 @@ function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void
   directorySubTab = "phone";
   directoryStationFilter = "ALL";
   directoryCategoryFilter = "ALL";
+  fleetSubTab = "roster";
+  fleetRosterSearch = "";
+  fleetRosterFleetFilter = "ALL";
+  fleetRosterEtopsOnly = false;
   volatileFlyerCrewQr = "";
   volatileFlyerStationHeader = "";
   if (diskSyncTimer) {
@@ -309,7 +335,11 @@ export function getStudioState(): StudioVolatileStateSnapshot {
       selectedTaskId,
       directorySubTab,
       directoryStationFilter,
-      directoryCategoryFilter
+      directoryCategoryFilter,
+      fleetSubTab,
+      fleetRosterSearch,
+      fleetRosterFleetFilter,
+      fleetRosterEtopsOnly
     }
   };
 }
@@ -342,6 +372,16 @@ export function updateStudioSelection(
   }
   if (patch.directoryCategoryFilter !== undefined) {
     directoryCategoryFilter = patch.directoryCategoryFilter;
+  }
+  if (patch.fleetSubTab) fleetSubTab = patch.fleetSubTab;
+  if (patch.fleetRosterSearch !== undefined) {
+    fleetRosterSearch = patch.fleetRosterSearch;
+  }
+  if (patch.fleetRosterFleetFilter !== undefined) {
+    fleetRosterFleetFilter = patch.fleetRosterFleetFilter;
+  }
+  if (patch.fleetRosterEtopsOnly !== undefined) {
+    fleetRosterEtopsOnly = patch.fleetRosterEtopsOnly;
   }
   if (!silentRender) {
     notifyStudioStateChanged();

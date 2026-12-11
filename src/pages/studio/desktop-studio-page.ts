@@ -252,7 +252,7 @@ export function mountStudioPage(
       brandCluster.className = "studio-brand-cluster";
       const h1 = document.createElement("h1");
       h1.className = "studio-brand-title";
-      h1.textContent = "LIBRARY STUDIO";
+      h1.textContent = "DOWNLOCK STUDIO";
       brandCluster.append(buildBrandLogoEl(), h1);
       topBar.append(brandCluster, buildThemeSwitchEl(state.theme));
 
@@ -267,7 +267,7 @@ export function mountStudioPage(
       const copy = document.createElement("p");
       copy.className = "studio-prose-sub";
       copy.textContent =
-        "Library Studio is designed for desktop browsers when organizing company folders and compiling Master Pack archives.";
+        "DownLock Studio is designed for desktop browsers when organizing company folders and compiling Master Pack archives.";
 
       const actions = document.createElement("div");
       actions.className = "studio-notice-actions";
@@ -302,7 +302,7 @@ export function mountStudioPage(
       titleCol.className = "studio-brand-title-col";
       const h1 = document.createElement("h1");
       h1.className = "studio-brand-title";
-      h1.textContent = "LIBRARY STUDIO";
+      h1.textContent = "DOWNLOCK STUDIO";
       const subReadout = document.createElement("span");
       subReadout.className = "studio-mode-readout";
       subReadout.textContent = "VOLATILE IN-MEMORY WORKSPACE";
@@ -373,6 +373,10 @@ export function mountStudioPage(
     const idCol = document.createElement("div");
     idCol.className = "studio-ws-identity";
 
+    const brandEyebrow = document.createElement("div");
+    brandEyebrow.className = "studio-ws-brand-eyebrow";
+    brandEyebrow.textContent = "DOWNLOCK STUDIO";
+
     const nameInput = document.createElement("input");
     nameInput.type = "text";
     nameInput.id = "inp-studio-pack-name";
@@ -399,7 +403,7 @@ export function mountStudioPage(
       ? `${baseModeLabel} • UNSAVED EDITS`
       : baseModeLabel;
 
-    idCol.append(nameInput, modeReadout);
+    idCol.append(brandEyebrow, nameInput, modeReadout);
 
     const actionsCol = document.createElement("div");
     actionsCol.className = "studio-ws-actions";

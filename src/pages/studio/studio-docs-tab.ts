@@ -11,6 +11,10 @@ import {
   renderNonNavigatingAutoLinkPreview,
   requestDeleteStudioFolder
 } from "@pages/studio/studio-docs-folders";
+import {
+  buildStudioEtopsScopeChipsEl,
+  formatStudioItemEtopsMetaSuffix
+} from "@pages/studio/studio-etops-controls";
 import { ingestStudioBinaryFile } from "@pages/studio/studio-fs";
 import {
   buildStudioCardQrPayload,
@@ -335,9 +339,14 @@ export function renderStudioDocumentsTab(
         : doc.fleets.length >= ALL_KNOWN_FLEETS.length
           ? "ALL FLEETS"
           : `${doc.fleets.length} FLEET(S)`;
+      const etopsSuffix = formatStudioItemEtopsMetaSuffix(
+        pack.etopsConfig.mode,
+        doc.allFleets,
+        doc.etopsScope
+      );
       const right = document.createElement("span");
       right.className = "studio-row-meta slashed-nums";
-      right.textContent = `${doc.kind.toUpperCase()} • ${doc.ata} • ${scopeLabel}`;
+      right.textContent = `${doc.kind.toUpperCase()} • ${doc.ata} • ${scopeLabel}${etopsSuffix}`;
 
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -522,11 +531,17 @@ export function renderStudioDocumentsTab(
     isGeneralNonFleet: selectedDoc.allFleets,
     selectedFleets: selectedDoc.fleets,
     onChange: (next) => {
-      updateDoc((d) => ({
-        ...d,
-        allFleets: next.isGeneralNonFleet,
-        fleets: next.isGeneralNonFleet ? [] : sortFleetCodes(next.fleets)
-      }));
+      updateDoc((d) => {
+        const copy = {
+          ...d,
+          allFleets: next.isGeneralNonFleet,
+          fleets: next.isGeneralNonFleet ? [] : sortFleetCodes(next.fleets)
+        };
+        if (next.isGeneralNonFleet) {
+          delete copy.etopsScope;
+        }
+        return copy;
+      });
     }
   });
 
@@ -535,6 +550,31 @@ export function renderStudioDocumentsTab(
     metaGrid,
     buildStudioLabeledField("FLEET EFFECTIVITY", "doc-eff-group", fleetHost)
   );
+
+  if (pack.etopsConfig.mode === "by_tail" && !selectedDoc.allFleets) {
+    const scopeEl = buildStudioEtopsScopeChipsEl({
+      idPrefix: "studio-doc",
+      currentScope: selectedDoc.etopsScope,
+      onChange: (nextScope) => {
+        updateDoc((d) => {
+          const copy = { ...d };
+          if (nextScope.etops && nextScope.nonEtops) {
+            delete copy.etopsScope;
+          } else {
+            copy.etopsScope = nextScope;
+          }
+          return copy;
+        });
+      }
+    });
+    detail.appendChild(
+      buildStudioLabeledField(
+        "ETOPS APPLICABILITY",
+        "studio-doc-etops-scope-group",
+        scopeEl
+      )
+    );
+  }
 
   if (selectedDoc.kind === "card") {
     const bodyArea = document.createElement("textarea");
