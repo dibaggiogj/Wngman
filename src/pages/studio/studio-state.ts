@@ -15,6 +15,7 @@ export type StudioTabId =
   | "loto"
   | "phone_links"
   | "publish";
+export type StudioDirectorySubTab = "phone" | "links" | "config";
 
 export interface FileSystemWritableLike {
   write(data: Uint8Array | string | Blob): Promise<void>;
@@ -42,6 +43,10 @@ export interface FileSystemDirectoryHandleLike {
     name: string,
     options?: { readonly create?: boolean }
   ): Promise<FileSystemFileHandleLike>;
+  removeEntry?(
+    name: string,
+    options?: { readonly recursive?: boolean }
+  ): Promise<void>;
 }
 
 export interface StudioFolderItem {
@@ -86,20 +91,55 @@ export interface StudioWorkspacePack {
   links: ValidatedPackLinkEntry[];
 }
 
+export interface StudioSelectionSnapshot {
+  readonly selectedFolderId: string | null;
+  readonly selectedDocId: string | null;
+  readonly selectedTaskId: string | null;
+  readonly directorySubTab: StudioDirectorySubTab;
+  readonly directoryStationFilter: string;
+  readonly directoryCategoryFilter: string;
+}
+
+export interface StudioVolatileFlyerState {
+  readonly crewQrPayload: string;
+  readonly stationHeader: string;
+}
+
 export interface StudioVolatileStateSnapshot {
   readonly theme: StudioThemeMode;
   readonly activeTab: StudioTabId;
   readonly isDirty: boolean;
+  readonly isSyncingDisk: boolean;
   readonly compactNoticeDismissed: boolean;
   readonly pack: StudioWorkspacePack | null;
+  readonly selection: StudioSelectionSnapshot;
 }
 
 let studioTheme: StudioThemeMode = "dark";
 let preStudioDomTheme: string | null = null;
 let activeTab: StudioTabId = "documents";
 let isDirty = false;
+let isSyncingDisk = false;
 let compactNoticeDismissed = false;
 let activePack: StudioWorkspacePack | null = null;
+
+let selectedFolderId: string | null = null;
+let selectedDocId: string | null = null;
+let selectedTaskId: string | null = null;
+let directorySubTab: StudioDirectorySubTab = "phone";
+let directoryStationFilter = "ALL";
+let directoryCategoryFilter = "ALL";
+
+// Volatile-RAM-only Step 2 Crew Access QR & flyer header (NEVER persisted to folder or .zip)
+let volatileFlyerCrewQr = "";
+let volatileFlyerStationHeader = "";
+
+let diskSyncHandler: ((pack: StudioWorkspacePack) => Promise<void>) | null = null;
+let diskSyncErrorHandler: ((errMsg: string) => void) | null = null;
+let diskSyncRevision = 0;
+let diskSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let diskSyncChain: Promise<void> = Promise.resolve();
+
 const stateListeners = new Set<() => void>();
 
 function notifyStudioStateChanged(): void {
@@ -117,6 +157,14 @@ export function onStudioStateChange(fn: () => void): () => void {
   return () => {
     stateListeners.delete(fn);
   };
+}
+
+export function registerStudioDiskSyncHandler(
+  handler: ((pack: StudioWorkspacePack) => Promise<void>) | null,
+  onError?: ((errMsg: string) => void) | null
+): void {
+  diskSyncHandler = handler;
+  diskSyncErrorHandler = onError ?? null;
 }
 
 export function formatTodayStudioVersion(now = new Date()): string {
@@ -142,6 +190,20 @@ export function formatStudioSourceModeLabel(mode: StudioSourceMode): string {
   return "ZIP IN MEMORY";
 }
 
+export function syncStudioHeaderModeReadoutDom(): void {
+  if (typeof document === "undefined" || !activePack) return;
+  const readoutEl = document.getElementById("studio-source-mode");
+  if (!readoutEl) return;
+  const base = formatStudioSourceModeLabel(activePack.sourceMode);
+  const suffix = isSyncingDisk
+    ? " • SAVING TO FOLDER..."
+    : isDirty
+      ? " • UNSAVED EDITS"
+      : "";
+  readoutEl.textContent = `${base}${suffix}`;
+  readoutEl.classList.toggle("is-dirty", isDirty);
+}
+
 function syncDomThemeAttributesVolatile(theme: string): void {
   if (typeof document === "undefined") return;
   const scheme = theme === "light" ? "only light" : "only dark";
@@ -160,10 +222,6 @@ function syncDomThemeAttributesVolatile(theme: string): void {
   }
 }
 
-/**
- * Captures pre-studio DOM theme and enforces strictly DARK or LIGHT inside `#studio`
- * (clamping Night Flight-Deck RED to DARK) with ZERO localStorage/sessionStorage writes.
- */
 export function enterStudioVolatileTheme(): StudioThemeMode {
   if (typeof document !== "undefined" && preStudioDomTheme === null) {
     preStudioDomTheme =
@@ -221,14 +279,150 @@ export function createBlankStudioPack(
   };
 }
 
+function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void {
+  selectedFolderId = null;
+  selectedDocId = pack?.documents[0]?.packItemId ?? null;
+  selectedTaskId = pack?.tasks[0]?.packItemId ?? null;
+  directorySubTab = "phone";
+  directoryStationFilter = "ALL";
+  directoryCategoryFilter = "ALL";
+  volatileFlyerCrewQr = "";
+  volatileFlyerStationHeader = "";
+  if (diskSyncTimer) {
+    clearTimeout(diskSyncTimer);
+    diskSyncTimer = null;
+  }
+  isSyncingDisk = false;
+}
+
 export function getStudioState(): StudioVolatileStateSnapshot {
   return {
     theme: studioTheme,
     activeTab,
     isDirty,
+    isSyncingDisk,
     compactNoticeDismissed,
-    pack: activePack
+    pack: activePack,
+    selection: {
+      selectedFolderId,
+      selectedDocId,
+      selectedTaskId,
+      directorySubTab,
+      directoryStationFilter,
+      directoryCategoryFilter
+    }
   };
+}
+
+export function getStudioVolatileFlyerState(): StudioVolatileFlyerState {
+  return {
+    crewQrPayload: volatileFlyerCrewQr,
+    stationHeader: volatileFlyerStationHeader
+  };
+}
+
+export function setStudioVolatileFlyerCrewQr(raw: string): void {
+  volatileFlyerCrewQr = raw.trim();
+}
+
+export function setStudioVolatileFlyerStationHeader(raw: string): void {
+  volatileFlyerStationHeader = sanitizeUpperTitleField(raw, 64);
+}
+
+export function updateStudioSelection(
+  patch: Partial<StudioSelectionSnapshot>,
+  silentRender = false
+): void {
+  if ("selectedFolderId" in patch) selectedFolderId = patch.selectedFolderId ?? null;
+  if ("selectedDocId" in patch) selectedDocId = patch.selectedDocId ?? null;
+  if ("selectedTaskId" in patch) selectedTaskId = patch.selectedTaskId ?? null;
+  if (patch.directorySubTab) directorySubTab = patch.directorySubTab;
+  if (patch.directoryStationFilter !== undefined) {
+    directoryStationFilter = patch.directoryStationFilter;
+  }
+  if (patch.directoryCategoryFilter !== undefined) {
+    directoryCategoryFilter = patch.directoryCategoryFilter;
+  }
+  if (!silentRender) {
+    notifyStudioStateChanged();
+  }
+}
+
+function scheduleReadWriteFolderSync(pack: StudioWorkspacePack): void {
+  if (pack.sourceMode !== "folder_rw" || !pack.dirHandle || !diskSyncHandler) {
+    return;
+  }
+  diskSyncRevision += 1;
+  const rev = diskSyncRevision;
+  if (diskSyncTimer) clearTimeout(diskSyncTimer);
+  diskSyncTimer = setTimeout(() => {
+    diskSyncTimer = null;
+    if (activePack !== pack || !diskSyncHandler) return;
+    isSyncingDisk = true;
+    syncStudioHeaderModeReadoutDom();
+    const handler = diskSyncHandler;
+    diskSyncChain = diskSyncChain
+      .then(async () => {
+        if (activePack !== pack) return;
+        await handler(pack);
+        if (activePack === pack && diskSyncRevision === rev) {
+          isDirty = false;
+        }
+      })
+      .catch((err: unknown) => {
+        if (activePack === pack) {
+          isDirty = true;
+          diskSyncErrorHandler?.(
+            err instanceof Error ? err.message : "FOLDER SYNC FAILED"
+          );
+        }
+      })
+      .finally(() => {
+        if (activePack === pack && diskSyncRevision === rev) {
+          isSyncingDisk = false;
+        }
+        syncStudioHeaderModeReadoutDom();
+      });
+  }, 160);
+}
+
+export async function flushStudioReadWriteSyncNow(): Promise<void> {
+  if (!activePack || activePack.sourceMode !== "folder_rw" || !activePack.dirHandle) {
+    return;
+  }
+  if (diskSyncTimer) {
+    clearTimeout(diskSyncTimer);
+    diskSyncTimer = null;
+  }
+  if (!diskSyncHandler) return;
+  diskSyncRevision += 1;
+  const rev = diskSyncRevision;
+  const pack = activePack;
+  isSyncingDisk = true;
+  syncStudioHeaderModeReadoutDom();
+  try {
+    await diskSyncChain;
+    await diskSyncHandler(pack);
+    if (activePack === pack && diskSyncRevision === rev) {
+      isDirty = false;
+    }
+  } finally {
+    isSyncingDisk = false;
+    syncStudioHeaderModeReadoutDom();
+  }
+}
+
+export function commitStudioPackMutation(options?: {
+  readonly silentRender?: boolean;
+}): void {
+  if (!activePack) return;
+  isDirty = true;
+  scheduleReadWriteFolderSync(activePack);
+  if (options?.silentRender) {
+    syncStudioHeaderModeReadoutDom();
+    return;
+  }
+  notifyStudioStateChanged();
 }
 
 export function openStudioPackInMemory(
@@ -238,6 +432,7 @@ export function openStudioPackInMemory(
   activePack = pack;
   activeTab = initialTab;
   isDirty = false;
+  resetVolatileSelectionsAndFlyer(pack);
   notifyStudioStateChanged();
 }
 
@@ -253,6 +448,7 @@ export function updateStudioPackName(nextNameRaw: string): void {
   if (!cleaned || cleaned === activePack.packName) return;
   activePack.packName = cleaned;
   isDirty = true;
+  scheduleReadWriteFolderSync(activePack);
   notifyStudioStateChanged();
 }
 
@@ -272,6 +468,7 @@ export function clearActiveStudioPackSource(): void {
   activePack = null;
   activeTab = "documents";
   isDirty = false;
+  resetVolatileSelectionsAndFlyer(null);
   notifyStudioStateChanged();
 }
 
@@ -281,6 +478,9 @@ export function resetStudioVolatileState(): void {
   isDirty = false;
   compactNoticeDismissed = false;
   studioTheme = "dark";
+  resetVolatileSelectionsAndFlyer(null);
+  diskSyncHandler = null;
+  diskSyncErrorHandler = null;
   restorePreStudioDomTheme();
   stateListeners.clear();
 }

@@ -1,17 +1,30 @@
+import { renderStudioDocumentsTab } from "@pages/studio/studio-docs-tab";
 import {
   compileMasterPackZipBytes,
   formatMasterPackReleaseFilename
 } from "@pages/studio/studio-fs";
+import { renderStudioLotoConfigTab } from "@pages/studio/studio-loto-tab";
 import {
-  formatStudioSourceModeLabel,
   setStudioVolatileTheme,
   type StudioTabId,
   type StudioThemeMode,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
-import { formatByteSize } from "@shared/lib/format";
+import { renderStudioTasksTab } from "@pages/studio/studio-tasks-tab";
+import { ATA_CHAPTERS } from "@shared/config/constants";
+import {
+  ALL_KNOWN_FLEETS,
+  COMMERCIAL_OEM_GROUPS,
+  GA_OEM_GROUPS,
+  sortFleetCodes,
+  type FleetCategory
+} from "@shared/config/fleets";
 import { downloadBlobWithTtl } from "@shared/ui/file-share";
-import { createUiIcon } from "@shared/ui/icons";
+import {
+  createUiIcon,
+  setButtonIcon,
+  setDisclosureChevron
+} from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export const STUDIO_TABS: readonly {
@@ -29,6 +42,9 @@ export const STUDIO_TABS: readonly {
   },
   { id: "publish", btnId: "btn-studio-tab-publish", label: "PUBLISH" }
 ];
+
+const expandedOemsByPrefix = new Map<string, Set<string>>();
+const activeCatByPrefix = new Map<string, FleetCategory>();
 
 export function buildThemeSwitchEl(activeTheme: StudioThemeMode): HTMLElement {
   const wrap = document.createElement("div");
@@ -67,17 +83,253 @@ export function buildBrandLogoEl(): HTMLElement {
   return logoWrap;
 }
 
-function buildListRow(primaryText: string, metaText: string): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "studio-list-row";
-  const left = document.createElement("span");
-  left.className = "studio-row-primary";
-  left.textContent = primaryText;
-  const right = document.createElement("span");
-  right.className = "studio-row-meta slashed-nums";
-  right.textContent = metaText;
-  row.append(left, right);
-  return row;
+export function buildStudioLabeledField<T extends HTMLElement>(
+  labelText: string,
+  controlId: string,
+  control: T
+): HTMLDivElement {
+  const wrap = document.createElement("div");
+  wrap.className = "field-group";
+  const lbl = document.createElement("label");
+  lbl.htmlFor = controlId;
+  lbl.textContent = labelText;
+  wrap.append(lbl, control);
+  return wrap;
+}
+
+export function buildStudioAtaSelect(
+  id: string,
+  currentAta: string
+): HTMLSelectElement {
+  const select = document.createElement("select");
+  select.id = id;
+  const cleanCurrent = currentAta.trim().toUpperCase() || "GENERAL";
+  const chapters = ATA_CHAPTERS.includes(cleanCurrent)
+    ? ATA_CHAPTERS
+    : [cleanCurrent, ...ATA_CHAPTERS];
+  for (const ch of chapters) {
+    const opt = document.createElement("option");
+    opt.value = ch;
+    opt.textContent = ch;
+    select.appendChild(opt);
+  }
+  select.value = cleanCurrent;
+  return select;
+}
+
+export function buildStudioReorderButtons(options: {
+  readonly index: number;
+  readonly total: number;
+  readonly itemLabel: string;
+  readonly idPrefix?: string;
+  readonly onMove: (delta: -1 | 1) => void;
+}): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "studio-reorder-slots";
+
+  const isFirst = options.index === 0;
+  const upBtn = document.createElement("button");
+  upBtn.type = "button";
+  if (options.idPrefix) upBtn.id = `${options.idPrefix}-up`;
+  upBtn.className = isFirst
+    ? "btn-secondary btn-icon-sq is-boundary-hidden"
+    : "btn-secondary btn-icon-sq";
+  setButtonIcon(upBtn, "chevronUp", `MOVE ${options.itemLabel} UP`);
+  if (isFirst) {
+    upBtn.disabled = true;
+    upBtn.tabIndex = -1;
+    upBtn.setAttribute("aria-hidden", "true");
+  }
+  upBtn.addEventListener("click", () => options.onMove(-1));
+
+  const isLast = options.index >= options.total - 1;
+  const downBtn = document.createElement("button");
+  downBtn.type = "button";
+  if (options.idPrefix) downBtn.id = `${options.idPrefix}-down`;
+  downBtn.className = isLast
+    ? "btn-secondary btn-icon-sq is-boundary-hidden"
+    : "btn-secondary btn-icon-sq";
+  setButtonIcon(downBtn, "chevronDown", `MOVE ${options.itemLabel} DOWN`);
+  if (isLast) {
+    downBtn.disabled = true;
+    downBtn.tabIndex = -1;
+    downBtn.setAttribute("aria-hidden", "true");
+  }
+  downBtn.addEventListener("click", () => options.onMove(1));
+
+  wrap.append(upBtn, downBtn);
+  return wrap;
+}
+
+export interface StudioFleetSelectorOptions {
+  readonly hostEl: HTMLElement;
+  readonly idPrefix: string;
+  readonly allowGeneralNonFleet: boolean;
+  readonly isGeneralNonFleet: boolean;
+  readonly selectedFleets: readonly string[];
+  readonly onChange: (next: {
+    readonly isGeneralNonFleet: boolean;
+    readonly fleets: readonly string[];
+  }) => void;
+}
+
+export function renderStudioCanonicalFleetsSelector(
+  options: StudioFleetSelectorOptions
+): void {
+  const { hostEl, idPrefix, allowGeneralNonFleet, isGeneralNonFleet } = options;
+  hostEl.textContent = "";
+  hostEl.className = "studio-fleet-selector";
+
+  let expandedSet = expandedOemsByPrefix.get(idPrefix);
+  if (!expandedSet) {
+    expandedSet = new Set<string>(["BOEING"]);
+    expandedOemsByPrefix.set(idPrefix, expandedSet);
+  }
+  const activeCat = activeCatByPrefix.get(idPrefix) ?? "COMMERCIAL";
+  const selectedSet = new Set<string>(sortFleetCodes(options.selectedFleets));
+  const isAllCanonical =
+    !isGeneralNonFleet && selectedSet.size >= ALL_KNOWN_FLEETS.length;
+
+  const scopeRow = document.createElement("div");
+  scopeRow.className = "studio-chip-row";
+
+  if (allowGeneralNonFleet) {
+    const genBtn = document.createElement("button");
+    genBtn.type = "button";
+    genBtn.id = `btn-${idPrefix}-general`;
+    genBtn.className = isGeneralNonFleet
+      ? "studio-choice-chip active"
+      : "studio-choice-chip";
+    genBtn.textContent = "GENERAL (NON-FLEET)";
+    genBtn.addEventListener("click", () => {
+      options.onChange({ isGeneralNonFleet: true, fleets: [] });
+    });
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.id = `btn-${idPrefix}-all-fleets`;
+    allBtn.className = isAllCanonical
+      ? "studio-choice-chip active"
+      : "studio-choice-chip";
+    allBtn.textContent = "ALL FLEETS";
+    allBtn.addEventListener("click", () => {
+      options.onChange({
+        isGeneralNonFleet: false,
+        fleets: [...ALL_KNOWN_FLEETS]
+      });
+    });
+    scopeRow.append(genBtn, allBtn);
+  } else {
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.id = `btn-${idPrefix}-all-fleets`;
+    allBtn.className = isGeneralNonFleet
+      ? "studio-choice-chip active"
+      : "studio-choice-chip";
+    allBtn.textContent = "ALL FLEETS";
+    allBtn.addEventListener("click", () => {
+      options.onChange({ isGeneralNonFleet: !isGeneralNonFleet, fleets: [] });
+    });
+    scopeRow.appendChild(allBtn);
+  }
+
+  const countReadout = document.createElement("span");
+  countReadout.className = "studio-stat-readout";
+  countReadout.textContent = isGeneralNonFleet
+    ? allowGeneralNonFleet
+      ? "LIBRARY ONLY (GENERAL)"
+      : "APPLIES TO ALL FLEETS"
+    : isAllCanonical
+      ? `ALL ${ALL_KNOWN_FLEETS.length} FLEETS`
+      : `${selectedSet.size} FLEET(S) SELECTED`;
+  scopeRow.appendChild(countReadout);
+  hostEl.appendChild(scopeRow);
+
+  const catBar = document.createElement("div");
+  catBar.className = "studio-subtabs-bar";
+  for (const [cat, lbl] of [
+    ["COMMERCIAL", "COMMERCIAL"],
+    ["GA", "GENERAL AVIATION"]
+  ] as const) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className =
+      activeCat === cat ? "studio-subtab-btn active" : "studio-subtab-btn";
+    btn.textContent = lbl;
+    btn.addEventListener("click", () => {
+      activeCatByPrefix.set(idPrefix, cat);
+      renderStudioCanonicalFleetsSelector(options);
+    });
+    catBar.appendChild(btn);
+  }
+  hostEl.appendChild(catBar);
+
+  const groups =
+    activeCat === "COMMERCIAL" ? COMMERCIAL_OEM_GROUPS : GA_OEM_GROUPS;
+  const accWrap = document.createElement("div");
+  accWrap.className = "studio-divided-list";
+
+  for (const grp of groups) {
+    const isOpen = expandedSet.has(grp.id);
+    const activeInGroup = isGeneralNonFleet
+      ? 0
+      : grp.fleets.filter((fl) => selectedSet.has(fl)).length;
+
+    const headBtn = document.createElement("button");
+    headBtn.type = "button";
+    headBtn.className = "studio-oem-head-btn";
+    const lblSpan = document.createElement("span");
+    lblSpan.className =
+      activeInGroup > 0
+        ? "studio-oem-label has-selected slashed-nums"
+        : "studio-oem-label slashed-nums";
+    lblSpan.textContent =
+      activeInGroup > 0 ? `${grp.label} (${activeInGroup})` : grp.label;
+    const chevSpan = document.createElement("span");
+    setDisclosureChevron(chevSpan, isOpen);
+    headBtn.append(lblSpan, chevSpan);
+    headBtn.addEventListener("click", () => {
+      if (expandedSet.has(grp.id)) expandedSet.delete(grp.id);
+      else expandedSet.add(grp.id);
+      renderStudioCanonicalFleetsSelector(options);
+    });
+    accWrap.appendChild(headBtn);
+
+    if (isOpen) {
+      const chipsWrap = document.createElement("div");
+      chipsWrap.className = "studio-oem-chips";
+      for (const fl of grp.fleets) {
+        const isChecked = !isGeneralNonFleet && selectedSet.has(fl);
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = isChecked
+          ? "studio-choice-chip active"
+          : "studio-choice-chip";
+        chip.textContent = fl;
+        chip.setAttribute("aria-pressed", String(isChecked));
+        chip.addEventListener("click", () => {
+          if (isGeneralNonFleet || isAllCanonical) {
+            options.onChange({ isGeneralNonFleet: false, fleets: [fl] });
+            return;
+          }
+          const next = new Set(selectedSet);
+          if (next.has(fl)) next.delete(fl);
+          else next.add(fl);
+          if (next.size === 0) {
+            options.onChange({ isGeneralNonFleet: true, fleets: [] });
+            return;
+          }
+          options.onChange({
+            isGeneralNonFleet: false,
+            fleets: Array.from(next)
+          });
+        });
+        chipsWrap.appendChild(chip);
+      }
+      accWrap.appendChild(chipsWrap);
+    }
+  }
+  hostEl.appendChild(accWrap);
 }
 
 export function renderActiveStudioTabPane(
@@ -94,179 +346,41 @@ export function renderActiveStudioTabPane(
   paneHost.appendChild(statStrip);
 
   if (activeTab === "documents") {
-    const pdfImgCount = pack.documents.filter((d) => d.kind !== "card").length;
-    const cardCount = pack.documents.filter((d) => d.kind === "card").length;
-    const totalBytes = pack.documents.reduce((sum, d) => sum + d.fileSize, 0);
-    statReadout.textContent = `${pack.folders.length} FOLDERS • ${pdfImgCount} PDF / IMAGES • ${cardCount} QUICK REF CARDS • ${formatByteSize(totalBytes)}`;
-
-    if (pack.folders.length === 0 && pack.documents.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      empty.textContent = "NO DOCUMENTS LOADED IN THIS PACK";
-      paneHost.appendChild(empty);
-      return;
-    }
-    const list = document.createElement("div");
-    list.className = "studio-divided-list";
-    for (const fld of pack.folders) {
-      list.appendChild(
-        buildListRow(
-          `FOLDER: ${fld.name}`,
-          fld.parentId ? "SUBFOLDER (LEVEL 2)" : "ROOT FOLDER (LEVEL 1)"
-        )
-      );
-    }
-    for (const doc of pack.documents) {
-      const scope = doc.allFleets ? "ALL FLEETS" : doc.fleets.join(" / ");
-      list.appendChild(
-        buildListRow(
-          doc.title,
-          `${doc.kind.toUpperCase()} • ${doc.ata} • ${scope} • ${formatByteSize(doc.fileSize)}`
-        )
-      );
-    }
-    paneHost.appendChild(list);
+    renderStudioDocumentsTab(paneHost, pack, statReadout);
     return;
   }
-
   if (activeTab === "tasks") {
-    const lotoCount = pack.tasks.reduce((s, t) => s + t.lotoSteps.length, 0);
-    const cowlCount = pack.tasks.reduce((s, t) => s + t.cowlSteps.length, 0);
-    const noteCount = pack.tasks.reduce((s, t) => s + t.noteSteps.length, 0);
-    statReadout.textContent = `${pack.tasks.length} TASKS • ${lotoCount} LOTO STEPS • ${cowlCount} COWL / DOOR STEPS • ${noteCount} NOTE STEPS`;
-
-    if (pack.tasks.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      empty.textContent = "NO TASKS LOADED IN THIS PACK";
-      paneHost.appendChild(empty);
-      return;
-    }
-    const list = document.createElement("div");
-    list.className = "studio-divided-list";
-    for (const t of pack.tasks) {
-      const scope = t.allFleets ? "ALL FLEETS" : t.fleets.join(" / ");
-      list.appendChild(
-        buildListRow(
-          t.title,
-          `${t.ata} • ${scope} • ${t.lotoSteps.length} LOTO • ${t.cowlSteps.length} COWL • ${t.noteSteps.length} NOTE`
-        )
-      );
-    }
-    paneHost.appendChild(list);
+    renderStudioTasksTab(paneHost, pack, statReadout);
     return;
   }
-
   if (activeTab === "loto") {
-    const cfg = pack.lotoConfig;
-    statReadout.textContent = `C/B FORMAT: ${cfg.cbFormatMode.toUpperCase()} • ${cfg.customTypes.length} CUSTOM TYPES • ${cfg.customFields.length} CUSTOM FIELDS • ${cfg.customDoors.length} CUSTOM DOORS`;
-
-    const list = document.createElement("div");
-    list.className = "studio-divided-list";
-    list.appendChild(
-      buildListRow(
-        "DEFAULT CIRCUIT BREAKER TABLE FORMAT",
-        cfg.cbFormatMode === "generic" ? "GENERIC" : "OEM"
-      )
-    );
-    for (const ct of cfg.customTypes) {
-      list.appendChild(
-        buildListRow(`ACTION TYPE: ${ct.label}`, ct.category.toUpperCase())
-      );
-    }
-    for (const cf of cfg.customFields) {
-      list.appendChild(buildListRow(`CUSTOM FIELD: ${cf.label}`, cf.id));
-    }
-    for (const cd of cfg.customDoors) {
-      const scope = cd.allFleets ? "ALL FLEETS" : cd.fleets.join(" / ");
-      list.appendChild(buildListRow(`DOOR / PANEL: ${cd.label}`, scope));
-    }
-    paneHost.appendChild(list);
+    renderStudioLotoConfigTab(paneHost, pack, statStrip, statReadout);
     return;
   }
-
   if (activeTab === "phone_links") {
     const stationsSummary =
       pack.stations.length > 0 ? pack.stations.join(", ") : "ALL STATIONS";
     statReadout.textContent = `CATEGORIES: ${pack.categories.join(" • ")} | STATIONS: ${stationsSummary} | ${pack.phoneBook.length} CONTACTS • ${pack.links.length} HTTPS LINKS`;
-
-    if (pack.phoneBook.length === 0 && pack.links.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      empty.textContent =
-        "NO COMPANY PHONE CONTACTS OR HTTPS LINKS IN THIS PACK";
-      paneHost.appendChild(empty);
-      return;
-    }
-    const list = document.createElement("div");
-    list.className = "studio-divided-list";
-    for (const p of pack.phoneBook) {
-      list.appendChild(
-        buildListRow(
-          `${p.name} • ${p.number}`,
-          `${p.category} • ${p.stations.join(", ")}`
-        )
-      );
-    }
-    for (const l of pack.links) {
-      list.appendChild(
-        buildListRow(l.title, `${l.category} • ${l.stations.join(", ")}`)
-      );
-    }
-    paneHost.appendChild(list);
     return;
   }
-
   const releaseFile = formatMasterPackReleaseFilename(pack);
   statReadout.textContent = `PACK ID: ${pack.packId.toUpperCase()} • VERSION: ${pack.version} • OUTPUT: ${releaseFile.toUpperCase()}`;
-
   const exportBtn = document.createElement("button");
   exportBtn.type = "button";
   exportBtn.id = "btn-studio-download-zip";
   exportBtn.className = "btn-primary btn-with-icon";
   exportBtn.append(
     createUiIcon("save"),
-    document.createTextNode("DOWNLOAD MASTER PACK (.ZIP)")
+    document.createTextNode("COMPILE MASTER PACK (.ZIP)")
   );
   exportBtn.addEventListener("click", () => {
-    exportBtn.disabled = true;
-    void compileMasterPackZipBytes(pack)
-      .then((zipped) => {
-        downloadBlobWithTtl(
-          new Blob([zipped as BlobPart], { type: "application/zip" }),
-          releaseFile
-        );
-        showToast(`COMPILED ${releaseFile.toUpperCase()}`, "success");
-      })
-      .catch((err: unknown) => {
-        showToast(
-          err instanceof Error ? err.message : "PACK EXPORT FAILED",
-          "error"
-        );
-      })
-      .finally(() => {
-        exportBtn.disabled = false;
-      });
+    void compileMasterPackZipBytes(pack).then((zipped) => {
+      downloadBlobWithTtl(
+        new Blob([zipped as BlobPart], { type: "application/zip" }),
+        releaseFile
+      );
+      showToast(`COMPILED ${releaseFile.toUpperCase()}`, "success");
+    });
   });
   statStrip.appendChild(exportBtn);
-
-  const summaryList = document.createElement("div");
-  summaryList.className = "studio-divided-list";
-  summaryList.append(
-    buildListRow("SOURCE MODE", formatStudioSourceModeLabel(pack.sourceMode)),
-    buildListRow(
-      "FOLDERS & DOCUMENTS",
-      `${pack.folders.length} FOLDERS • ${pack.documents.length} ITEMS`
-    ),
-    buildListRow("COMPANY TASKS", `${pack.tasks.length} TASKS`),
-    buildListRow(
-      "LOTO & DOOR DEFINITIONS",
-      `${pack.lotoConfig.customTypes.length} TYPES • ${pack.lotoConfig.customDoors.length} DOORS`
-    ),
-    buildListRow(
-      "STATION PHONE & HTTPS LINKS",
-      `${pack.phoneBook.length} CONTACTS • ${pack.links.length} LINKS`
-    )
-  );
-  paneHost.appendChild(summaryList);
 }

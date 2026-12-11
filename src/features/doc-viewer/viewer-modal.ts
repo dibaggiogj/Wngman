@@ -3,7 +3,11 @@ import {
   readDocumentBlob,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import { renderLinkedQuickRefCardBody } from "@features/doc-viewer/card-linkifier";
+import {
+  renderLinkedQuickRefCardBody,
+  tokenizeQuickRefCardBody,
+  type LinkedCardToken
+} from "@features/doc-viewer/card-linkifier";
 import {
   mountPdfViewerPane,
   type MountedPdfViewerHandle
@@ -18,7 +22,7 @@ import { setButtonIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-export { formatByteSize };
+export { formatByteSize, tokenizeQuickRefCardBody, type LinkedCardToken };
 
 export interface DocumentViewerCallbacks {
   readonly onShareCardQr?: (doc: LocalDocumentMeta) => Promise<void> | void;

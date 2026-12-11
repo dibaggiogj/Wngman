@@ -33,7 +33,7 @@ import {
 import { isAdminSessionUnlocked } from "@pages/admin/admin-auth";
 import { setDiagnosticsActivePage } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
-import { formatDualClock } from "@shared/lib/format";
+import { formatDualClock, isStudioHashRoute } from "@shared/lib/format";
 import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
 import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
 import {
@@ -333,7 +333,7 @@ export function navigateToPage(
     updateWhatsNewHeaderState();
 
     if (typeof window !== "undefined" && window.history?.pushState) {
-      if (pushHistory) {
+      if (pushHistory && !isStudioHashRoute(window.location.hash)) {
         window.history.pushState(
           { wngmanPage: target },
           "",
@@ -448,6 +448,7 @@ export function initRouterAndShell(): void {
     window.history.pushState({ wngmanPage: bootPage }, "", bootUrl);
 
     window.addEventListener("popstate", () => {
+      if (isStudioHashRoute(window.location.hash)) return;
       if (isPocketLockActive()) {
         window.history.pushState(
           { wngmanPage: currentActivePage },

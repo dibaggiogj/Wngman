@@ -17,8 +17,8 @@ import {
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
 import {
   decodeAndApplyQrPayload, encodeCrewInviteQrPayload, encodeDocCardQrPayload,
-  encodeLotoConfigQrPayload, encodeTaskQrPayload, getUtf8ByteLength,
-  redeemScannedCrewQrOnline, type DecodedQrResult
+  encodeLotoConfigQrPayload, encodeTaskQrPayload, extractCrewQrUnlockInfo,
+  getUtf8ByteLength, redeemScannedCrewQrOnline, type DecodedQrResult
 } from "@features/qr-sync/qr-payloads";
 import {
   canCopyQrImageToClipboard, cleanupQrPrintSheet, copyQrCanvasImage,
@@ -35,8 +35,10 @@ import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export {
   canCopyQrImageToClipboard, cleanupQrPrintSheet, copyQrCanvasImage,
-  downloadQrCanvasPng, openShareFormulaQrById, qrCanvasToPngFile,
-  redeemScannedCrewQrOnline, type QrPrintMeta
+  downloadQrCanvasPng, encodeDocCardQrPayload, encodeLotoConfigQrPayload,
+  encodeTaskQrPayload, extractCrewQrUnlockInfo, openShareFormulaQrById,
+  qrCanvasToPngFile, redeemScannedCrewQrOnline, renderQrToCanvas,
+  type QrPrintMeta
 };
 
 interface BarcodeDetectorResultLike {

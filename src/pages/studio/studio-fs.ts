@@ -23,6 +23,10 @@ import {
   type ValidatedStudioDocMetaSidecar
 } from "@pages/studio/studio-schemas";
 import {
+  syncStudioPackToDirectoryHandle as syncPackWriter,
+  writeMasterPackReleaseToDirectoryHandle
+} from "@pages/studio/studio-fs-writer";
+import {
   formatTodayStudioVersion,
   slugifyStudioPackId,
   type FileSystemDirectoryHandleLike,
@@ -36,9 +40,12 @@ import {
   formatMasterPackReleaseFilename,
   loadStudioPackFromZipBytes
 } from "@pages/studio/studio-zip";
-import { LIMITS } from "@shared/config/constants";
-import { sha256Hex } from "@shared/lib/format";
-import { sniffBinaryMediaFormat } from "@shared/lib/media-file";
+import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
+import { makeId, sha256Hex } from "@shared/lib/format";
+import {
+  sniffBinaryMediaFormat,
+  truncateFileNamePreservingExt
+} from "@shared/lib/media-file";
 
 export {
   compileMasterPackZipBytes,
@@ -462,4 +469,120 @@ export function serializeStudioPackToFolderTextFiles(
     out[`TASKS/${safeFile}.task.json`] = JSON.stringify(task, null, 2);
   }
   return out;
+}
+
+export function verifyStrictBinaryMagicBytes(bytes: Uint8Array): {
+  readonly kind: "pdf" | "image";
+  readonly ext: "pdf" | "png" | "jpg" | "webp";
+  readonly mimeType: string;
+} {
+  if (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  ) {
+    return { kind: "pdf", ext: "pdf", mimeType: "application/pdf" };
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { kind: "image", ext: "png", mimeType: "image/png" };
+  }
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { kind: "image", ext: "webp", mimeType: "image/webp" };
+  }
+  throw new Error("ONLY VALID PDF, PNG, JPG, OR WEBP FILES ARE ALLOWED");
+}
+
+export function computeStudioTotalPackBytes(pack: StudioWorkspacePack): number {
+  return pack.documents.reduce((sum, doc) => sum + doc.fileSize, 0);
+}
+
+export async function ingestStudioBinaryFile(
+  pack: StudioWorkspacePack,
+  file: Blob | File,
+  rawFileName: string,
+  targetFolderId: string | null
+): Promise<StudioDocumentItem> {
+  const bytes = await readBlobBytesCompat(file);
+  if (bytes.byteLength === 0 || bytes.byteLength > LIMITS.MAX_DOC_BYTES) {
+    throw new Error("FILE MUST BE BETWEEN 1 BYTE AND 15 MB");
+  }
+  if (
+    computeStudioTotalPackBytes(pack) + bytes.byteLength >
+    BACKUP_LIMITS.MAX_ZIP_ARCHIVE_BYTES
+  ) {
+    throw new Error("PACK EXCEEDS 150 MB TOTAL ARCHIVE CAP");
+  }
+  const magic = verifyStrictBinaryMagicBytes(bytes);
+  const sha256 = await sha256Hex(bytes);
+  const cleanFileName = truncateFileNamePreservingExt(
+    rawFileName || "document",
+    magic.ext,
+    64
+  );
+  const stemTitle =
+    sanitizeUpperTitleField(cleanFileName.replace(/\.[A-Za-z0-9]+$/, ""), 80) ||
+    "DOCUMENT";
+  const slug = stemTitle
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+  const packItemId = makeId(`doc_${slug || "file"}`).slice(0, 96);
+
+  return {
+    packItemId,
+    kind: magic.kind,
+    title: stemTitle,
+    ata: "GENERAL",
+    fleets: [],
+    allFleets: true,
+    folderId: targetFolderId,
+    pinned: false,
+    notes: "",
+    cardBody: "",
+    fileName: cleanFileName,
+    mimeType: magic.mimeType,
+    fileSize: bytes.byteLength,
+    sha256,
+    binaryBytes: bytes
+  };
+}
+
+export { writeMasterPackReleaseToDirectoryHandle };
+
+export async function syncStudioPackToDirectoryHandle(
+  pack: StudioWorkspacePack
+): Promise<void> {
+  return syncPackWriter(pack, serializeStudioPackToFolderTextFiles);
 }

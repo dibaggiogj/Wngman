@@ -1,10 +1,12 @@
 import "@shared/styles/studio.css";
 
 import { readBlobBytesCompat } from "@shared/lib/format";
+import { prewarmStudioCardTokenizer } from "@pages/studio/studio-docs-folders";
 import {
   loadStudioPackFromDirectoryHandle,
   loadStudioPackFromWebkitDirectoryFiles,
-  loadStudioPackFromZipBytes
+  loadStudioPackFromZipBytes,
+  syncStudioPackToDirectoryHandle
 } from "@pages/studio/studio-fs";
 import {
   clearActiveStudioPackSource,
@@ -15,6 +17,7 @@ import {
   getStudioState,
   onStudioStateChange,
   openStudioPackInMemory,
+  registerStudioDiskSyncHandler,
   resetStudioVolatileState,
   setStudioActiveTab,
   updateStudioPackName,
@@ -134,6 +137,9 @@ export function mountStudioPage(
   const { hostEl, onExitToMechanicApp } = options;
   document.body.classList.add("studio-mode-active");
   enterStudioVolatileTheme();
+  registerStudioDiskSyncHandler(syncStudioPackToDirectoryHandle, (errMsg) => {
+    showToast(errMsg, "error");
+  });
 
   const onBeforeUnload = (ev: BeforeUnloadEvent): void => {
     if (getStudioState().isDirty) {
@@ -459,6 +465,7 @@ export function mountStudioPage(
   };
   window.addEventListener("resize", onResize);
 
+  void prewarmStudioCardTokenizer().catch(() => {});
   render();
 
   return {
