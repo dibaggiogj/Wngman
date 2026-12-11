@@ -5,6 +5,7 @@ import {
 } from "@entities/profile/store";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { bindHoldAction } from "@shared/ui/hold-action";
+import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -62,8 +63,10 @@ export function createCollapsibleProfileCard(options: {
   readonly titlePrimary?: string;
   readonly titleSecondary?: string;
   readonly titleConnector?: string;
+  readonly disclosureMode?: "padlock" | "chevron";
   readonly canLock?: () => { readonly ok: boolean; readonly error?: string };
 }): CollapsibleProfileCardHandle {
+  const mode = options.disclosureMode ?? "padlock";
   const cardEl = document.createElement("div");
   cardEl.className = "card profile-collapsible-card";
 
@@ -84,7 +87,10 @@ export function createCollapsibleProfileCard(options: {
 
   const lockBtn = document.createElement("button");
   lockBtn.type = "button";
-  lockBtn.className = "profile-card-lock-btn unlocked";
+  lockBtn.className =
+    mode === "chevron"
+      ? "profile-card-chevron-btn"
+      : "profile-card-lock-btn unlocked";
 
   const holdFill = document.createElement("span");
   holdFill.className = "profile-lock-hold-fill";
@@ -92,7 +98,11 @@ export function createCollapsibleProfileCard(options: {
   const iconHost = document.createElement("span");
   iconHost.className = "profile-lock-icon";
 
-  lockBtn.append(holdFill, iconHost);
+  if (mode === "chevron") {
+    lockBtn.appendChild(iconHost);
+  } else {
+    lockBtn.append(holdFill, iconHost);
+  }
   headRow.append(titleEl, lockBtn);
 
   const bodyEl = document.createElement("div");
@@ -113,55 +123,73 @@ export function createCollapsibleProfileCard(options: {
 
     if (renderedLocked !== locked) {
       renderedLocked = locked;
-      lockBtn.classList.toggle("locked", locked);
-      lockBtn.classList.toggle("unlocked", !locked);
       lockBtn.setAttribute("aria-expanded", String(!locked));
-      const actionLabel = locked
-        ? `LOCKED — HOLD TO UNLOCK & EXPAND ${options.title}`
-        : `UNLOCKED — HOLD TO LOCK & COLLAPSE ${options.title}`;
-      lockBtn.title = actionLabel;
-      lockBtn.setAttribute("aria-label", actionLabel);
       iconHost.innerHTML = "";
-      iconHost.appendChild(createPadlockSvgIcon(locked));
+      if (mode === "chevron") {
+        const actionLabel = locked
+          ? `EXPAND ${options.title}`
+          : `COLLAPSE ${options.title}`;
+        lockBtn.title = actionLabel;
+        lockBtn.setAttribute("aria-label", actionLabel);
+        iconHost.appendChild(
+          createUiIcon(locked ? "chevronRight" : "chevronDown")
+        );
+      } else {
+        lockBtn.classList.toggle("locked", locked);
+        lockBtn.classList.toggle("unlocked", !locked);
+        const actionLabel = locked
+          ? `LOCKED — HOLD TO UNLOCK & EXPAND ${options.title}`
+          : `UNLOCKED — HOLD TO LOCK & COLLAPSE ${options.title}`;
+        lockBtn.title = actionLabel;
+        lockBtn.setAttribute("aria-label", actionLabel);
+        iconHost.appendChild(createPadlockSvgIcon(locked));
+      }
     }
   };
 
-  bindHoldAction({
-    button: lockBtn,
-    holdMs: PROFILE_PADLOCK_HOLD_MS,
-    fillEl: holdFill,
-    canStart: () => {
-      const currentlyLocked = isProfileCardLocked(options.cardId);
-      if (!currentlyLocked && options.canLock) {
-        const check = options.canLock();
-        if (!check.ok) {
-          showToast(check.error ?? "COMPLETE REQUIRED FIELDS FIRST", "error");
-          return false;
-        }
-      }
-      return true;
-    },
-    onShortRelease: () => {
-      if (Date.now() - lastHoldHintToastAt > 1800) {
-        lastHoldHintToastAt = Date.now();
-        showToast(
-          isProfileCardLocked(options.cardId)
-            ? "PRESS & HOLD TO UNLOCK"
-            : "PRESS & HOLD TO LOCK",
-          "info"
-        );
-      }
-    },
-    onComplete: () => {
+  if (mode === "chevron") {
+    lockBtn.addEventListener("click", () => {
       const nextLocked = !isProfileCardLocked(options.cardId);
-      void setProfileCardLocked(options.cardId, nextLocked).then(() => {
-        showToast(
-          nextLocked ? `${options.title} LOCKED` : `${options.title} UNLOCKED`,
-          nextLocked ? "info" : "success"
-        );
-      });
-    }
-  });
+      void setProfileCardLocked(options.cardId, nextLocked);
+    });
+  } else {
+    bindHoldAction({
+      button: lockBtn,
+      holdMs: PROFILE_PADLOCK_HOLD_MS,
+      fillEl: holdFill,
+      canStart: () => {
+        const currentlyLocked = isProfileCardLocked(options.cardId);
+        if (!currentlyLocked && options.canLock) {
+          const check = options.canLock();
+          if (!check.ok) {
+            showToast(check.error ?? "COMPLETE REQUIRED FIELDS FIRST", "error");
+            return false;
+          }
+        }
+        return true;
+      },
+      onShortRelease: () => {
+        if (Date.now() - lastHoldHintToastAt > 1800) {
+          lastHoldHintToastAt = Date.now();
+          showToast(
+            isProfileCardLocked(options.cardId)
+              ? "PRESS & HOLD TO UNLOCK"
+              : "PRESS & HOLD TO LOCK",
+            "info"
+          );
+        }
+      },
+      onComplete: () => {
+        const nextLocked = !isProfileCardLocked(options.cardId);
+        void setProfileCardLocked(options.cardId, nextLocked).then(() => {
+          showToast(
+            nextLocked ? `${options.title} LOCKED` : `${options.title} UNLOCKED`,
+            nextLocked ? "info" : "success"
+          );
+        });
+      }
+    });
+  }
 
   syncState(false);
   return { cardEl, bodyEl, syncState };

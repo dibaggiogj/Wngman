@@ -302,13 +302,11 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
     await page.click("#btn-tool-bag-config");
     await expect(page.locator("#modal_ac_tool_bag")).toHaveCount(0);
 
-    // Verify we landed directly on LIBRARY -> TOOL BOX in CONFIG mode, and 3-tab bar is single-row at 360x800
-    await expect(page.locator("#btn-lib-tab-toolbox")).toHaveClass(/active/);
+    // Verify we landed directly on LIBRARY -> TOOL BOX dedicated CONFIG sub-view at 360x800
+    await expect(page.locator("#btn-toolbox-config-back")).toBeVisible();
+    await expectTouch44(page.locator("#btn-toolbox-config-back"), "← TOOL BOX back");
     await expect(page.locator("#btn-toolbox-config-toggle")).toHaveText("DONE");
-    await expectSingleRowIntegrity(page, "#page-library .mode-tabs-3", "360x800 LIBRARY 3-tab bar");
-    await expectTouch44(page.locator("#btn-lib-tab-docs"), "DOCUMENTS tab");
-    await expectTouch44(page.locator("#btn-lib-tab-tasks"), "TASKS tab");
-    await expectTouch44(page.locator("#btn-lib-tab-toolbox"), "TOOL BOX tab");
+    await expectTouch44(page.locator("#btn-toolbox-config-toggle"), "CONFIG DONE");
     await expectNoHorizontalOverflow(page, "360x800 TOOL BOX CONFIG");
 
     // Assign 5 tools to BAR, 1 tool to BAG, and 1 tool to HIDE
@@ -350,8 +348,13 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
       "electrical"
     ]);
 
-    // Exit CONFIG -> verify Browse mode shows 16 active tools + collapsed HIDDEN TOOLS (1) ▾ drawer
+    // Exit CONFIG -> verify Browse mode restores single-row 3-tab bar, 16 active tools + collapsed HIDDEN TOOLS (1) drawer
     await page.click("#btn-toolbox-config-toggle");
+    await expect(page.locator("#btn-lib-tab-toolbox")).toHaveClass(/active/);
+    await expectSingleRowIntegrity(page, "#page-library .mode-tabs-3", "360x800 LIBRARY 3-tab bar");
+    await expectTouch44(page.locator("#btn-lib-tab-docs"), "DOCUMENTS tab");
+    await expectTouch44(page.locator("#btn-lib-tab-tasks"), "TASKS tab");
+    await expectTouch44(page.locator("#btn-lib-tab-toolbox"), "TOOL BOX tab");
     await expect(page.locator("#btn-toolbox-config-toggle")).toHaveText("CONFIG");
     await expect(page.locator(".toolbox-tool-card")).toHaveCount(16);
     await expect(page.locator("#btn-toolbox-hidden-toggle")).toContainText(
@@ -415,17 +418,15 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
       await page.click(".modal-close-x");
     }
 
-    // Workspace .json Export -> Reset Defaults -> Import Round-Trip
+    // Clean-Slate .ZIP Backup Export -> Reset Defaults -> Restore Round-Trip
     await page.setViewportSize({ width: 834, height: 1194 });
     await page.click("#rail-btn-profile");
 
     const downloadPromise = page.waitForEvent("download");
-    await page
-      .getByRole("button", { name: "EXPORT WORKSPACE", exact: true })
-      .click();
+    await page.click("#btn-save-full-backup-zip");
     const download = await downloadPromise;
-    const savedJsonPath = await download.path();
-    expect(savedJsonPath).toBeTruthy();
+    const savedZipPath = await download.path();
+    expect(savedZipPath).toBeTruthy();
 
     // Reset layout in LIBRARY -> TOOL BOX -> CONFIG via 700ms hold + 5s Undo
     await page.click("#rail-btn-library");
@@ -434,14 +435,14 @@ test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Exten
     await holdElementWithMouse(page, page.locator("#btn-toolbox-reset-defaults"), 760);
     await expect(page.locator("[data-bar-order-tool-id]")).toHaveCount(0);
 
-    // Import Workspace .json and verify BAR / BAG / HIDE layout is restored
+    // Restore .ZIP backup and verify BAR / BAG / HIDE layout is restored
     await page.click("#rail-btn-profile");
     const fileChooserPromise = page.waitForEvent("filechooser");
-    await page
-      .getByRole("button", { name: "IMPORT WORKSPACE", exact: true })
-      .click();
+    await page.click("#btn-workspace-restore-backup");
     const chooser = await fileChooserPromise;
-    await chooser.setFiles(savedJsonPath!);
+    await chooser.setFiles(savedZipPath!);
+    await page.click("#btn-restore-my-workspace");
+    await page.click("#btn-post-restore-go-home");
 
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
     await expect(

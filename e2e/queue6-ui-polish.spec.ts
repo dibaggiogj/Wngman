@@ -47,8 +47,18 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
 
     await page.goto("/");
 
-    // Q6.3: Left Rail SYNC is hidden when Crew-locked
+    // Q6.3: Left Rail SYNC is hidden when Crew-locked; locked banner shows 2-line Compact vs 1-line Wide
     await expect(page.locator("#btn-rail-sync")).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".profile-gate-banner")).toBeVisible();
+    const p1BoxC = await page.locator(".profile-gate-line1 .td-head-p").boundingBox();
+    const p2BoxC = await page.locator(".profile-gate-line1 .td-head-s").boundingBox();
+    expect(p2BoxC!.y).toBeGreaterThan(p1BoxC!.y + 8);
+
+    await page.setViewportSize({ width: 834, height: 1194 });
+    const p1BoxW = await page.locator(".profile-gate-line1 .td-head-p").boundingBox();
+    const p2BoxW = await page.locator(".profile-gate-line1 .td-head-s").boundingBox();
+    expect(Math.abs(p1BoxW!.y - p2BoxW!.y)).toBeLessThanOrEqual(3);
 
     // Unlock 4-item Profile gate
     await page.fill("#prof-last-name", "smith");
@@ -80,17 +90,9 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
     expect(abxBox!.y).toBeGreaterThanOrEqual(allBox!.y + allBox!.height - 1);
     await page.getByRole("button", { name: "SOUTHWEST AIRLINES (WN)", exact: true }).click();
 
-    // Q6.6: 2-line dash-free portrait unlock banner vs single-line dashed wider banner
-    const line1BoxP = await page.locator(".profile-gate-line1").boundingBox();
-    const line2BoxP = await page.locator(".profile-gate-line2").boundingBox();
-    await expect(page.locator(".profile-gate-sep")).toBeHidden();
-    expect(line2BoxP!.y).toBeGreaterThan(line1BoxP!.y + 10);
-
+    // P-2 (Q24B.5): Unlock banner hides visually once all 4 Profile gate items are complete
+    await expect(page.locator(".profile-gate-banner")).toBeHidden();
     await page.setViewportSize({ width: 834, height: 1194 });
-    await expect(page.locator(".profile-gate-sep")).toBeVisible();
-    const line1BoxW = await page.locator(".profile-gate-line1").boundingBox();
-    const line2BoxW = await page.locator(".profile-gate-line2").boundingBox();
-    expect(Math.abs(line1BoxW!.y - line2BoxW!.y)).toBeLessThanOrEqual(3);
 
     // Q6.8: INSTALL FULL SCREEN APP visible in browser tab, hidden when standalone=true
     await expect(page.locator("#btn-prof-install-app")).toBeVisible();
@@ -121,8 +123,8 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
 
     // Q6.4, Q6.12 & Q9.3(7): Unified HOME lookup (871, N871, 8712, N8712), "+" icon button & zero inline "✕" clear
     await page.click("#rail-btn-home");
-    await expect(page.locator("#page-home h2").first()).toHaveText(
-      "ADD AIRCRAFT (TAIL OR NOSE #)"
+    await expect(page.locator("#page-home .tail-launcher-card h2")).toHaveText(
+      "ADD AIRCRAFT"
     );
     const homeAddBtn = page.locator("#btn-home-add-ac");
     const homeClearBtn = page.locator("#page-home .nose-launcher-row .input-clear-x");
@@ -184,11 +186,13 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
       await expect(page.locator("#page-overview")).toBeVisible();
     }
 
-    // Q6.12: LIBRARY keeps EXPORT/IMPORT text labels & uses >=44x44 QR-finder and "+" icon buttons
+    // Q24B.4: LIBRARY header .ZIP icon opens LIBRARY .ZIP BACKUP sheet & uses >=44x44 QR-finder and "+" icon buttons
     await page.click("#rail-btn-library");
-    await page.click("#btn-lib-backup-toggle");
-    await expect(page.locator("#page-library button", { hasText: "EXPORT LIBRARY" })).toBeVisible();
-    await expect(page.locator("#page-library button", { hasText: "IMPORT LIBRARY" })).toBeVisible();
+    await expectTouchTarget44(page.locator("#btn-lib-zip-backup"));
+    await page.click("#btn-lib-zip-backup");
+    await expect(page.locator("#btn-lib-export-zip")).toBeVisible();
+    await expect(page.locator("#btn-lib-import-zip")).toBeVisible();
+    await page.click(".modal-close-x");
     await expectTouchTarget44(page.locator("#btn-lib-scan-qr"));
     await expectTouchTarget44(page.locator("#btn-lib-add-doc"));
 
@@ -320,7 +324,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
     const syncBtn = ipadPage.locator("#btn-rail-sync");
     await expect(syncBtn).toBeVisible();
     await expectTouchTarget44(syncBtn);
-    await expect(ipadPage.locator("#btn-lobbies-share-crew-qr")).toHaveText("SHARE CREW QR");
+    await expect(ipadPage.locator("#btn-lobbies-share-crew-qr")).toHaveText("SHARE QR");
     await expectTouchTarget44(ipadPage.locator("#btn-lobbies-switch-qr"));
     await expectTouchTarget44(ipadPage.locator("#btn-lobbies-refresh"));
 

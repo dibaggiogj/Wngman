@@ -76,7 +76,13 @@ export interface QuickPingsDrawerController {
   readonly syncOnlineState: (isLive: boolean) => void;
 }
 
-export function createQuickPingsDrawerController(): QuickPingsDrawerController {
+export interface QuickPingsDrawerOptions {
+  readonly onToggleExpanded?: (expanded: boolean) => void;
+}
+
+export function createQuickPingsDrawerController(
+  options: QuickPingsDrawerOptions = {}
+): QuickPingsDrawerController {
   let expanded = false;
   let roomIsLive = false;
   let lastRoomId = "";
@@ -97,7 +103,7 @@ export function createQuickPingsDrawerController(): QuickPingsDrawerController {
 
   const toggleTextSpan = document.createElement("span");
   toggleTextSpan.className = "comms-qp-toggle-label";
-  toggleTextSpan.textContent = "QUICK-PINGS";
+  toggleTextSpan.textContent = "PINGS";
 
   const toggleChevronWrap = document.createElement("span");
   toggleChevronWrap.className = "comms-qp-toggle-chevron";
@@ -254,6 +260,7 @@ export function createQuickPingsDrawerController(): QuickPingsDrawerController {
   toggleBtnEl.addEventListener("click", () => {
     expanded = !expanded;
     syncDisclosure();
+    options.onToggleExpanded?.(expanded);
   });
 
   onQuickPingsChange(renderChips);

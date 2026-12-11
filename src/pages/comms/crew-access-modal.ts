@@ -18,7 +18,7 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
       copy.style.fontSize = "0.76rem";
       copy.style.fontWeight = "800";
       copy.textContent =
-        "SCAN AN UPDATED CREW QR OR ENTER A GROUP BACKUP TEXT CODE. SWITCHING GROUPS PRESERVES 100% OF LOCAL AIRCRAFT, LOTO, AND LIBRARY DATA.";
+        "SCAN AN UPDATED CREW QR OR ENTER A GROUP BACKUP CODE. SWITCHING GROUPS PRESERVES 100% OF LOCAL AIRCRAFT, LOTO, AND LIBRARY DATA.";
 
       const scanBtn = document.createElement("button");
       scanBtn.type = "button";
@@ -52,7 +52,7 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
       codeRow.className = "lobby-search-row";
       const codeInput = document.createElement("input");
       codeInput.type = "text";
-      codeInput.placeholder = "BACKUP TEXT CODE (E.G., WNG-4829-KILO)...";
+      codeInput.placeholder = "ENTER BACKUP CODE...";
       codeInput.autocomplete = "off";
       codeInput.setAttribute("autocorrect", "off");
       codeInput.setAttribute("autocapitalize", "characters");

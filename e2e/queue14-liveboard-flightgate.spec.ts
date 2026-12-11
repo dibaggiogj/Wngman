@@ -292,7 +292,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await expect(areaBtn).toHaveText("LINE");
 
     const boardStatusBtn = page.locator("#btn-ac-board-status");
-    await expect(boardStatusBtn).toContainText("GREEN");
+    await expect(boardStatusBtn).toHaveText("STATUS");
 
     // Short tap (< 700ms) MUST NOT open AIRCRAFT STATUS MODAL
     await performPointerHold(page, boardStatusBtn, 200);
@@ -308,7 +308,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     const statusModal = page.locator('[data-modal-id="modal-aircraft-status"]');
     await expect(statusModal).toBeVisible();
     await statusModal.locator('[data-status-choice="HELP"]').click();
-    await statusModal.locator('[data-reason-preset="TUG / GSE"]').click();
+    await statusModal.locator("#inp-ac-status-reason").fill("TUG / GSE");
     await expect(statusModal.locator("#inp-ac-status-reason")).toHaveValue(
       "TUG / GSE"
     );
@@ -316,7 +316,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await expect(boardStatusBtn).toContainText("HELP");
     await expect(boardStatusBtn).toHaveClass(/is-help/);
 
-    // Re-open, type 20-char custom reason, switch back to GREEN / NORMAL -> auto-clears reason
+    // Re-open, type 20-char custom reason, switch back to GREEN / NORMAL -> auto-clears reason & restores quiet STATUS
     await performPointerHold(page, boardStatusBtn, 760);
     await expect(statusModal).toBeVisible();
     await statusModal.locator("#inp-ac-status-reason").fill("NEED AFT JACK STANDS");
@@ -324,7 +324,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await expect(statusModal.locator("#inp-ac-status-reason")).toHaveValue("");
     await expect(statusModal.locator("#inp-ac-status-reason")).toBeDisabled();
     await statusModal.locator("#btn-ac-status-save").click();
-    await expect(boardStatusBtn).toContainText("GREEN");
+    await expect(boardStatusBtn).toHaveText("STATUS");
     await expect(boardStatusBtn).toHaveClass(/is-green/);
 
     await context.setOffline(false);
@@ -554,15 +554,16 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
       }
     ]);
 
-    // 3. Narrow display (<= 480px, 360x800): compact crew overflow "BROWN J, JONES M (6)", inline reason hidden, dot visible, >=44px flag tap opens STATUS DETAIL MODAL
+    // 3. Compact display (<= 700px, 360x800): LB-2 Option B borderless crew "BROWN J, JONES M (6)", compact meta "C19 • 21:45", >=44px [ ◆ HELP ] button opens STATUS DETAIL MODAL
     const n401Row = page.locator('.live-board-row[data-tail="N401AA"]');
     await expect(n401Row.locator(".live-board-crew-box")).toHaveText(
       "BROWN J, JONES M (6)"
     );
+    await expect(n401Row.locator(".live-board-flight-meta")).toHaveText(
+      "C19 • 21:45"
+    );
     const n401StatusBtn = n401Row.locator(".live-board-status-btn");
-    await expectTouch44(n401StatusBtn, "N401AA narrow status btn");
-    await expect(n401StatusBtn.locator(".live-board-inline-reason")).toBeHidden();
-    await expect(n401StatusBtn.locator(".live-board-reason-dot")).toBeVisible();
+    await expectTouch44(n401StatusBtn, "N401AA compact status btn");
 
     await n401StatusBtn.click();
     const detailModal = page.locator(
@@ -585,19 +586,18 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
       page.locator("#page-overview .ac-field-flight input")
     ).toHaveValue("AA1420");
 
-    // 4. Wide Display (> 480px: 844x390 & 834x1194): inline reason "• TUG / GSE" visible on LIVE BOARD
+    // 4. Wide Display (> 700px: 844x390 & 834x1194): fuller GATE / ETA metadata + right-aligned [ ◆ HELP ] button opening STATUS DETAIL MODAL
     await page.click("#rail-btn-home");
     for (const wideVp of [
       { width: 844, height: 390 },
       { width: 834, height: 1194 }
     ]) {
       await page.setViewportSize(wideVp);
-      await expect(
-        n401StatusBtn.locator(".live-board-inline-reason")
-      ).toBeVisible();
-      await expect(
-        n401StatusBtn.locator(".live-board-inline-reason")
-      ).toHaveText("• TUG / GSE");
+      await expect(n401Row.locator(".live-board-flight-meta")).toBeVisible();
+      await expect(n401Row.locator(".live-board-flight-meta")).toHaveText(
+        "GATE C19 • ETA 21:45"
+      );
+      await expectTouch44(n401StatusBtn, "N401AA wide status btn");
     }
 
     // 5. Airplane Mode at 360x800: IndexedDB cached LIVE BOARD renders with Two-Display "OFFLINE" / "LAST UPDATED HH:MMZ" (no dangling "—")

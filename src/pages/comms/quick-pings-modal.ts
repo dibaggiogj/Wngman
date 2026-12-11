@@ -126,11 +126,16 @@ export function openEditQuickPingsModal(): void {
       resetBtn.id = "btn-qp-reset-defaults";
       resetBtn.textContent = "RESET DEFAULTS";
 
-      topBtns.append(addBtn, resetBtn);
+      topBtns.appendChild(addBtn);
       topToolbar.append(countSpan, topBtns);
 
       const listHost = document.createElement("div");
       listHost.className = "qp-edit-list";
+
+      const resetRow = document.createElement("div");
+      resetRow.className = "loto-cfg-bottom-util";
+      resetRow.appendChild(resetBtn);
+      resetBtn.className = "btn-secondary btn-full qp-edit-reset-btn";
 
       const footer = document.createElement("div");
       footer.className = "modal-actions qp-edit-footer";
@@ -149,7 +154,7 @@ export function openEditQuickPingsModal(): void {
       saveBtn.textContent = "SAVE PINGS";
 
       footer.append(cancelBtn, saveBtn);
-      bodyEl.append(topToolbar, listHost, footer);
+      bodyEl.append(topToolbar, listHost, resetRow, footer);
 
       const renderDraftRows = (): void => {
         countSpan.textContent = `${draft.length} / ${MAX_QUICK_PINGS} PINGS`;
@@ -228,7 +233,7 @@ export function openEditQuickPingsModal(): void {
 
           const delBtn = document.createElement("button");
           delBtn.type = "button";
-          delBtn.className = "btn-danger btn-icon-sq qp-delete-btn";
+          delBtn.className = "loto-del-x qp-delete-btn";
           delBtn.textContent = "✕";
           delBtn.setAttribute("aria-label", `DELETE ${chip.label || "PING"}`);
           delBtn.title = "DELETE PING";

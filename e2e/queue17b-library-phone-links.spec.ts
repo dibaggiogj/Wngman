@@ -133,7 +133,7 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
     );
     await expectTouch44(page.locator("#btn-lib-subview-back"));
     await expectTouch44(page.locator("#btn-lib-subview-add"));
-    await expectTouch44(page.locator("#btn-phone-empty-add"));
+    await expect(page.locator("#btn-phone-empty-add")).toHaveCount(0);
 
     // Hardware/OS popstate Back steps cleanly back to main LIBRARY without leaving #page-library
     await page.goBack();
@@ -152,7 +152,7 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
 
     // 3. Add Contacts in PHONE -> verify Class 2B silent backdrop block + DISCARD UNSAVED CHANGES? (KEEP EDITING | DISCARD)
     await phoneLauncher.click();
-    await page.click("#btn-phone-empty-add");
+    await page.click("#btn-lib-subview-add");
     await expect(page.locator(".modal-title", { hasText: "ADD CONTACT" })).toBeVisible();
 
     // Verify >= 16px font-size on inputs/textarea (iOS/iPadOS auto-zoom prevention)
@@ -288,7 +288,8 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
     // 4. Open LINKS sub-view -> verify empty state, unsafe URL rejection, bare-host https:// save, TITLE-only rows, 2-tap online launch, and Airplane Mode toast
     await linksLauncher.click();
     await expect(page.locator("#lib-subview-host .lib-quick-empty")).toContainText("NO LINKS YET");
-    await page.click("#btn-links-empty-add");
+    await expect(page.locator("#btn-links-empty-add")).toHaveCount(0);
+    await page.click("#btn-lib-subview-add");
 
     // Reject http:// scheme
     await page.fill("#inp-link-title", "unsafe portal");

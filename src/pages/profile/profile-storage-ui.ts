@@ -10,10 +10,8 @@ import {
 } from "@entities/profile/storage-health";
 import {
   getCertificationCards,
-  getProfile,
   isCrewUnlocked,
-  isProfileUnlocked,
-  readCertificationWalletImage
+  isProfileUnlocked
 } from "@entities/profile/store";
 import { getAllTaskTemplates } from "@entities/tasks/store";
 import {
@@ -21,8 +19,8 @@ import {
   purgeAllLocalDeviceStorage
 } from "@features/device-guides/device-guides";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
-import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { pickLocalFile } from "@shared/ui/file-share";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
@@ -241,7 +239,10 @@ export function openClearLocalStorageConfirmModal(options: {
         const cell = document.createElement("div");
         cell.className = "clear-storage-count-box";
         const valSpan = document.createElement("span");
-        valSpan.className = "clear-storage-count-val";
+        const isZero = val === "0" || val === "NONE";
+        valSpan.className = isZero
+          ? "clear-storage-count-val is-zero"
+          : "clear-storage-count-val";
         valSpan.textContent = val;
         const lblSpan = document.createElement("span");
         lblSpan.className = "clear-storage-count-lbl";
@@ -254,7 +255,7 @@ export function openClearLocalStorageConfirmModal(options: {
       exportFirstBtn.type = "button";
       exportFirstBtn.id = "btn-clear-modal-export-first";
       exportFirstBtn.className = "btn-secondary btn-full";
-      exportFirstBtn.textContent = "EXPORT FULL BACKUP FIRST";
+      exportFirstBtn.textContent = "SAVE BACKUP (.ZIP) FIRST";
       exportFirstBtn.addEventListener("click", () => {
         void options.onExportBackupFirst();
       });
@@ -332,20 +333,29 @@ export function createBlankProfileQuickRestoreCard(): {
     stepsEl.appendChild(row);
   }
 
+  const launchDirectFileRestore = (): void => {
+    void (async () => {
+      const file = await pickLocalFile(
+        ".zip,.json,application/zip,application/json"
+      );
+      if (!file) return;
+      try {
+        const m = await loadLazyChunk("BACKUP_RESTORE_FLOW", () =>
+          import("@features/backup-io/backup-modals")
+        );
+        await m.openGuidedBackupRestoreFlow(undefined, file);
+      } catch {
+        showToast("BACKUP RESTORE UNAVAILABLE", "error");
+      }
+    })();
+  };
+
   const restoreBtn = document.createElement("button");
   restoreBtn.type = "button";
   restoreBtn.id = "btn-blank-profile-restore";
   restoreBtn.className = "btn-primary btn-full";
-  restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP / .JSON)";
-  restoreBtn.addEventListener("click", () => {
-    void loadLazyChunk("BACKUP_RESTORE_FLOW", () =>
-      import("@features/backup-io/backup-modals")
-    )
-      .then((m) => m.openGuidedBackupRestoreFlow())
-      .catch(() => {
-        showToast("BACKUP RESTORE UNAVAILABLE", "error");
-      });
-  });
+  restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP)";
+  restoreBtn.addEventListener("click", launchDirectFileRestore);
 
   cardEl.append(head, stepsEl, restoreBtn);
 
@@ -363,13 +373,6 @@ export function createUnifiedWorkspaceBackupControls(): {
   const wrapEl = document.createElement("div");
   wrapEl.className = "unified-backup-box";
 
-  const headRow = document.createElement("div");
-  headRow.className = "unified-backup-head";
-  const headLbl = document.createElement("span");
-  headLbl.className = "unified-backup-title";
-  headLbl.textContent = "FULL BACKUP (.ZIP)";
-  headRow.appendChild(headLbl);
-
   const certToggleRow = document.createElement("label");
   certToggleRow.className = "backup-cert-toggle-row";
   const certChk = document.createElement("input");
@@ -380,11 +383,38 @@ export function createUnifiedWorkspaceBackupControls(): {
   certTxt.textContent = "INCLUDE CERT WALLET PHOTOS";
   certToggleRow.append(certChk, certTxt);
 
+  const backupPair = document.createElement("div");
+  backupPair.className = "profile-action-pair";
+
   const saveZipBtn = document.createElement("button");
   saveZipBtn.type = "button";
   saveZipBtn.id = "btn-save-full-backup-zip";
-  saveZipBtn.className = "btn-primary btn-full slashed-nums";
+  saveZipBtn.className = "btn-primary";
   saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
+
+  const restoreBtn = document.createElement("button");
+  restoreBtn.type = "button";
+  restoreBtn.id = "btn-workspace-restore-backup";
+  restoreBtn.className = "btn-secondary";
+  restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP)";
+  restoreBtn.addEventListener("click", () => {
+    void (async () => {
+      const file = await pickLocalFile(
+        ".zip,.json,application/zip,application/json"
+      );
+      if (!file) return;
+      try {
+        const m = await loadLazyChunk("BACKUP_RESTORE_FLOW", () =>
+          import("@features/backup-io/backup-modals")
+        );
+        await m.openGuidedBackupRestoreFlow(undefined, file);
+      } catch {
+        showToast("BACKUP RESTORE UNAVAILABLE", "error");
+      }
+    })();
+  });
+
+  backupPair.append(saveZipBtn, restoreBtn);
 
   const tipEl = document.createElement("div");
   tipEl.className = "unified-backup-tip";
@@ -393,52 +423,9 @@ export function createUnifiedWorkspaceBackupControls(): {
     "SAVE TO THE SAME FOLDER AND TAP REPLACE TO KEEP JUST ONE COPY."
   );
 
-  const restoreBtn = document.createElement("button");
-  restoreBtn.type = "button";
-  restoreBtn.id = "btn-workspace-restore-backup";
-  restoreBtn.className = "btn-secondary btn-full";
-  restoreBtn.textContent = "RESTORE FROM BACKUP (.ZIP / .JSON)";
-  restoreBtn.addEventListener("click", () => {
-    void loadLazyChunk("BACKUP_RESTORE_FLOW", () =>
-      import("@features/backup-io/backup-modals")
-    )
-      .then((m) => m.openGuidedBackupRestoreFlow())
-      .catch(() => {
-        showToast("BACKUP RESTORE UNAVAILABLE", "error");
-      });
-  });
-
-  let estSeq = 0;
   const refreshEstimate = (): void => {
-    estSeq += 1;
-    const seq = estSeq;
-    const includeCertPhotos = certChk.checked;
-    void (async () => {
-      let total = 16_384;
-      for (const doc of getAllDocuments()) {
-        total +=
-          doc.kind === "card"
-            ? doc.cardBody.length * 2 + 512
-            : Math.max(0, doc.fileSize || 0);
-      }
-      if (includeCertPhotos) {
-        for (const card of getProfile().certifications) {
-          for (const side of ["front", "back"] as const) {
-            const hasSide = side === "front" ? card.hasFront : card.hasBack;
-            if (!hasSide) continue;
-            const blob = await readCertificationWalletImage(card.id, side);
-            if (blob) total += blob.size;
-          }
-        }
-      }
-      if (seq !== estSeq || !saveZipBtn.isConnected) return;
-      saveZipBtn.textContent = `SAVE BACKUP (.ZIP • ${formatByteSize(total)})`;
-    })().catch(() => {
-      if (seq === estSeq) saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
-    });
+    saveZipBtn.textContent = "SAVE BACKUP (.ZIP)";
   };
-
-  certChk.addEventListener("change", refreshEstimate);
 
   let exporting = false;
   saveZipBtn.addEventListener("click", () => {
@@ -464,7 +451,7 @@ export function createUnifiedWorkspaceBackupControls(): {
       });
   });
 
-  wrapEl.append(headRow, certToggleRow, saveZipBtn, tipEl, restoreBtn);
+  wrapEl.append(certToggleRow, backupPair, tipEl);
   return { wrapEl, refreshEstimate };
 }
 

@@ -344,9 +344,11 @@ export function openBackupPreviewModal(
 }
 
 export async function openGuidedBackupRestoreFlow(
-  accept = ".zip,.json,application/zip,application/json"
+  accept = ".zip,.json,application/zip,application/json",
+  prePickedFile?: File | null
 ): Promise<BackupRestoreSummary | null> {
-  const file = await pickLocalFile(accept);
+  const file =
+    prePickedFile !== undefined ? prePickedFile : await pickLocalFile(accept);
   if (!file) return null;
   try {
     const inspected = await inspectBackupFile(file);

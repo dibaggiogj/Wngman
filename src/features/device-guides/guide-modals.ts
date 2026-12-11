@@ -136,7 +136,7 @@ export function openSplitScreenGuideModal(): void {
       actions.className = "modal-actions";
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
-      doneBtn.className = "btn-primary";
+      doneBtn.className = "btn-secondary";
       doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);
@@ -173,7 +173,7 @@ export function openIpadNoiseFilterModal(): void {
       actions.className = "modal-actions";
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
-      doneBtn.className = "btn-primary";
+      doneBtn.className = "btn-secondary";
       doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);
@@ -190,7 +190,7 @@ export function openPrivacyAndArchitectureModal(): void {
     render: (bodyEl, handle) => {
       appendGuideSteps(bodyEl, [
         `${APP_NAME}™ runs on a single origin (downlockhud.app) with zero third-party CDNs, zero analytics trackers, and zero airline or Google logins.`,
-        "All photos, certification card scans, local LIBRARY PDFs/cards, and ETOPS tail memory stay stored on this device (OPFS + IndexedDB).",
+        "All photos, certification card scans, local LIBRARY PDFs and quick reference cards, and ETOPS tail memory stay stored strictly on this device.",
         "Public FAA Registry, NWS/NOAA weather, and flight arrival data route through stateless edge caching without storing personal data.",
         "CREW COMMS rooms are station-isolated and Crew-QR gated: audio uses encrypted WebRTC over port 443 and text chat auto-wipes after 10 hours."
       ]);
@@ -199,7 +199,7 @@ export function openPrivacyAndArchitectureModal(): void {
       actions.className = "modal-actions";
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
-      doneBtn.className = "btn-primary";
+      doneBtn.className = "btn-secondary";
       doneBtn.textContent = "CLOSE";
       doneBtn.addEventListener("click", handle.close);
       actions.appendChild(doneBtn);

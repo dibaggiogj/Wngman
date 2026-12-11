@@ -283,10 +283,10 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
       .locator(".modal-box input[placeholder*='IDG OIL FILTER']")
       .fill("IDG OIL FILTER SWAP");
     await page
-      .locator(".modal-box input[placeholder*='PANEL / LOCATION']")
+      .locator(".modal-box input[placeholder*='P18-2 B5']")
       .fill("P6-2 B4");
     await page
-      .locator(".modal-box input[placeholder*='DESCRIPTION']")
+      .locator(".modal-box input[placeholder*='GEN 1 CTRL']")
       .fill("GEN 1 FIELD");
     await page
       .locator(".modal-box button", { hasText: "+ ADD LOTO STEP" })

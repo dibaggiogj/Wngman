@@ -307,6 +307,9 @@ async function verifyCommsRoomAllParts(
   await expect(page.locator("#page-comms")).toBeVisible();
   await expect(page.locator("#comms-conn-pill")).toHaveText("LIVE");
 
+  if (await page.locator("#tab-comms-chat").isVisible()) {
+    await page.click("#tab-comms-chat");
+  }
   await expect(
     page.locator("#page-comms .comms-messages .empty-note")
   ).toHaveText("NO MESSAGES IN THE LAST 10 HOURS");
@@ -316,8 +319,22 @@ async function verifyCommsRoomAllParts(
 
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    const isPortrait = vp.width <= 480;
+    const isCompact = vp.width <= 700;
 
+    if (isCompact) {
+      await page.click("#tab-comms-voice");
+    }
+    await expectSingleRowNoOverflow(
+      page,
+      "#page-comms .comms-roster-head",
+      `${roomLabel}@${vp.name}:roster-head`
+    );
+    await expect(page.locator("#page-comms .comms-roster-sub")).toBeVisible();
+    await expect(page.locator("#page-comms .comms-roster-count")).toHaveText("CREW ROSTER (12)");
+
+    if (isCompact) {
+      await page.click("#tab-comms-chat");
+    }
     await expect(page.locator("#page-comms .comms-chat-head")).toContainText(
       "SHIFT CHAT (CLEARS IN 10H)"
     );
@@ -326,37 +343,14 @@ async function verifyCommsRoomAllParts(
       "#page-comms .comms-chat-head",
       `${roomLabel}@${vp.name}:chat-head`
     );
-    await expectSingleRowNoOverflow(
-      page,
-      "#page-comms .comms-roster-head",
-      `${roomLabel}@${vp.name}:roster-head`
-    );
 
     const sendBtn = page.locator("#page-comms .comms-send-btn");
+    const micBtn = page.locator("#page-comms .btn-comms-mic");
     await expectTouch44(sendBtn);
+    await expectTouch44(micBtn);
     const sendBox = (await sendBtn.boundingBox())!;
-
-    if (isPortrait) {
-      await expect(page.locator("#page-comms .comms-roster-portrait-sub")).toBeVisible();
-      await expect(page.locator("#page-comms .comms-roster-wide-sub")).toBeHidden();
-      await expect(page.locator("#page-comms .comms-roster-count")).toHaveText("CREW ROSTER (12)");
-      await expect(page.locator("#page-comms .comms-voice-inline-btn")).toBeHidden();
-
-      const micBtn = page.locator("#page-comms .btn-comms-mic");
-      await expectTouch44(micBtn);
-      const micBox = (await micBtn.boundingBox())!;
-      expect(micBox.x).toBeGreaterThanOrEqual(sendBox.x + sendBox.width - 1);
-    } else {
-      await expect(page.locator("#page-comms .comms-roster-wide-sub")).toBeVisible();
-      await expect(page.locator("#page-comms .comms-roster-portrait-sub")).toBeHidden();
-      await expect(page.locator("#page-comms .btn-comms-mic")).toBeHidden();
-
-      const voiceBtn = page.locator("#page-comms .comms-voice-inline-btn");
-      await expectTouch44(voiceBtn);
-      await expect(voiceBtn).toHaveText("HOLD: VOICE → CHAT");
-      const voiceBox = (await voiceBtn.boundingBox())!;
-      expect(voiceBox.x).toBeGreaterThanOrEqual(sendBox.x + sendBox.width - 1);
-    }
+    const micBox = (await micBtn.boundingBox())!;
+    expect(micBox.x + micBox.width).toBeLessThanOrEqual(sendBox.x + 1);
 
     await expectSingleRowNoOverflow(
       page,
@@ -367,6 +361,7 @@ async function verifyCommsRoomAllParts(
 
   // Q12.8 floating Stage 1 dictation HUD & >= 60px slide-to-cancel at 360x800 without shifting or hitting SEND
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.click("#tab-comms-chat");
   const micBtn = page.locator("#page-comms .btn-comms-mic");
   const hud = page.locator("#wngman-dictation-hud");
   await micBtn.scrollIntoViewIfNeeded();
@@ -393,7 +388,8 @@ async function verifyCommsRoomAllParts(
   await expect(page.locator("#page-comms .chat-msg")).toHaveCount(0);
   await page.waitForTimeout(80);
 
-  // Part 6: Voice-gated POCKET LOCK (disabled before JOIN VOICE, enabled when joined)
+  // Part 6: Voice-gated POCKET LOCK (disabled before JOIN VOICE, standby PTT slab collapsed until joined)
+  await page.click("#tab-comms-voice");
   const joinBtn = page.locator("#btn-comms-join-voice");
   const hotMicBtn = page.locator("#btn-comms-hot-mic");
   const lobbySpeakerBtn = page.locator("#btn-comms-speaker");
@@ -404,7 +400,7 @@ async function verifyCommsRoomAllParts(
   await expect(hotMicBtn).toBeDisabled();
   await expect(lobbySpeakerBtn).toBeDisabled();
   await expect(pocketBtn).toBeDisabled();
-  await expect(pttBtn).toBeDisabled();
+  await expect(pttBtn).toBeHidden();
 
   await joinBtn.click();
   await expect(joinBtn).toHaveText("LEAVE VOICE");
@@ -508,6 +504,7 @@ async function verifyCommsRoomAllParts(
   await page.mouse.up();
   await expect(plSpeakerBtn).toHaveAttribute("aria-pressed", "true");
   await expect(plSpeakerBtn).toHaveClass(/is-muted/);
+  await expect(talkerReadout).toHaveText("SPEAKER MUTED");
   await expect(lobbySpeakerBtn).toHaveText("SPEAKER: OFF");
 
   await page.mouse.move(sx, sy);
@@ -565,9 +562,9 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await expect(page.locator("#page-home .notepad-title")).toHaveCount(0);
+      await expect(page.locator("#page-home .notepad-collapse-title")).toContainText("NOTEPAD");
       await expect(page.locator("#page-home .notepad-clear-btn")).toBeHidden();
-      await expectTouch44(page.locator("#page-home .notepad-header-bar .btn-notepad-cam"));
+      await expectTouch44(page.locator("#page-home .notepad-card .btn-notepad-cam"));
       await expectSingleRowNoOverflow(page, "#page-home .notepad-composer-row", `HOME@${vp.name}`);
     }
 
@@ -622,12 +619,12 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await expect(page.locator("#page-overview .notepad-title")).toHaveCount(0);
+      await expect(page.locator("#page-overview .notepad-collapse-title")).toContainText("NOTEPAD");
       await expect(page.locator("#page-overview .notepad-clear-btn")).toBeHidden();
       await expectSingleRowNoOverflow(page, "#page-overview .notepad-composer-row", `OVERVIEW@${vp.name}`);
     }
 
-    await page.click("#page-overview .notepad-header-bar .btn-notepad-cam");
+    await page.click("#page-overview .notepad-card .btn-notepad-cam");
     await page.click(".cam-shutter-btn");
     const ovClear = page.locator("#page-overview .notepad-clear-btn");
     await expectTouch44(ovClear);

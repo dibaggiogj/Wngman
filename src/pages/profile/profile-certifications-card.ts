@@ -80,16 +80,22 @@ export function createCertificationsCard(): {
   runTaxiBox.className = "cert-wallet-subcard is-built-in";
   runTaxiBox.dataset.certId = BUILT_IN_RUN_TAXI_CARD_ID;
 
-  const rtLbl = document.createElement("label");
+  const rtLbl = document.createElement("div");
   rtLbl.className = "cert-subcard-label";
   rtLbl.textContent = "RUN / TAXI";
+
+  const rtExpSubLbl = document.createElement("label");
+  rtExpSubLbl.htmlFor = "inp-run-taxi-exp";
+  rtExpSubLbl.className = "cert-exp-sublabel";
+  rtExpSubLbl.textContent = "EXPIRATION DATE (OPTIONAL)";
 
   const inputRow = document.createElement("div");
   inputRow.className = "run-taxi-input-row";
 
   const dateInput = document.createElement("input");
+  dateInput.id = "inp-run-taxi-exp";
   dateInput.type = "text";
-  dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
+  dateInput.placeholder = "TAP TO SET EXPIRATION DATE";
   dateInput.autocomplete = "off";
 
   const inlineStatusEl = document.createElement("span");
@@ -115,7 +121,7 @@ export function createCertificationsCard(): {
   rtThumbsRow.className = "wallet-thumbs-row";
   rtThumbsRow.dataset.singleRow = "true";
 
-  runTaxiBox.append(rtLbl, inputRow, rtThumbsRow);
+  runTaxiBox.append(rtLbl, rtExpSubLbl, inputRow, rtThumbsRow);
 
   const additionalToggleBtn = document.createElement("button");
   additionalToggleBtn.type = "button";
@@ -187,7 +193,7 @@ export function createCertificationsCard(): {
   dateInput.addEventListener("blur", () => {
     if (!dateInput.value.trim()) {
       dateInput.type = "text";
-      dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
+      dateInput.placeholder = "TAP TO SET EXPIRATION DATE";
     }
   });
   dateInput.addEventListener("change", () => {
@@ -444,7 +450,7 @@ export function createCertificationsCard(): {
       } else {
         dateInput.type = "text";
         dateInput.value = "";
-        dateInput.placeholder = "OPTIONAL — LOCAL ONLY";
+        dateInput.placeholder = "TAP TO SET EXPIRATION DATE";
       }
     }
 

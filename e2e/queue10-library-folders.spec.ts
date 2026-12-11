@@ -123,18 +123,12 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
       .evaluate((el) => getComputedStyle(el).position);
     expect(filterPos).not.toBe("sticky");
 
-    // Collapsible EXPORT / IMPORT LIBRARY section starts collapsed, expands on 1 tap
-    await expect(
-      page.locator("#page-library button", { hasText: "EXPORT LIBRARY" })
-    ).toBeHidden();
-    await expectTouch44(page.locator("#btn-lib-backup-toggle"));
-    await page.click("#btn-lib-backup-toggle");
-    await expectTouch44(
-      page.locator("#page-library button", { hasText: "EXPORT LIBRARY" })
-    );
-    await expectTouch44(
-      page.locator("#page-library button", { hasText: "IMPORT LIBRARY" })
-    );
+    // Q24B.4: Header .ZIP BACKUP icon opens LIBRARY .ZIP BACKUP sheet on 1 tap
+    await expectTouch44(page.locator("#btn-lib-zip-backup"));
+    await page.click("#btn-lib-zip-backup");
+    await expectTouch44(page.locator("#btn-lib-export-zip"));
+    await expectTouch44(page.locator("#btn-lib-import-zip"));
+    await page.click(".modal-close-x");
 
     // Create Depth-1 folder "737NG PACK" and Depth-2 subfolder "29 HYDRAULICS"
     await expectTouch44(page.locator("#btn-lib-new-folder"));
@@ -287,12 +281,11 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
       "STBY HYD PINOUT"
     ]);
 
-    // Return to LIBRARY -> EXPORT LIBRARY .zip -> test DELETE FOLDER ONLY & DELETE FOLDER & DOCS -> re-import .zip twice idempotently
+    // Return to LIBRARY -> open header .ZIP BACKUP modal -> EXPORT LIBRARY (.ZIP) -> test DELETE FOLDER ONLY & DELETE FOLDER & DOCS -> re-import .zip twice idempotently
     await page.click("#rail-btn-library");
+    await page.click("#btn-lib-zip-backup");
     const downloadPromise = page.waitForEvent("download");
-    await page
-      .locator("#page-library button", { hasText: "EXPORT LIBRARY" })
-      .click();
+    await page.click("#btn-lib-export-zip");
     const download = await downloadPromise;
     const zipPath = await download.path();
     expect(zipPath).toBeTruthy();
@@ -330,10 +323,9 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
 
     // Import the exported .zip twice -> restores 2-level hierarchy on 1st import and creates ZERO duplicate folders on 2nd import
     for (let pass = 1; pass <= 2; pass++) {
+      await page.click("#btn-lib-zip-backup");
       const chooserPromise = page.waitForEvent("filechooser");
-      await page
-        .locator("#page-library button", { hasText: "IMPORT LIBRARY" })
-        .click();
+      await page.click("#btn-lib-import-zip");
       const chooser = await chooserPromise;
       await chooser.setFiles(zipPath!);
       await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(1);

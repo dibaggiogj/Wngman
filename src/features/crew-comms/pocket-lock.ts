@@ -367,9 +367,22 @@ export function refreshPocketLockUi(): void {
     );
   }
 
-  // 3. Prominent Green Channel & Remote Talker Readout
+  // 3. Prominent Channel, Local Transmit, Muted Speaker & Remote Talker Readout (PL-1)
+  const showMutedAlert =
+    !voice.reconnecting &&
+    !(voice.talking && voice.joined) &&
+    !(voice.hotMic && voice.joined) &&
+    voice.speakerMuted;
+  domRefs.talkerReadout.classList.toggle("is-muted-alert", showMutedAlert);
+
   if (voice.reconnecting) {
     domRefs.talkerReadout.textContent = "VOICE RECONNECTING...";
+  } else if (voice.talking && voice.joined) {
+    domRefs.talkerReadout.textContent = "TRANSMITTING";
+  } else if (voice.hotMic && voice.joined) {
+    domRefs.talkerReadout.textContent = "HOT MIC LIVE";
+  } else if (voice.speakerMuted) {
+    domRefs.talkerReadout.textContent = "SPEAKER MUTED";
   } else if (ctx.activeTalkers.length === 1) {
     domRefs.talkerReadout.textContent = ctx.activeTalkers[0]!;
   } else if (ctx.activeTalkers.length > 1) {

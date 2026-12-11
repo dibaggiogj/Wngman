@@ -398,10 +398,8 @@ export function createUiIcon(
           "M11 5.5 6.4 9.2H3.5v5.6h2.9L11 18.5v-13Z",
           options.filled ? "currentColor" : "none"
         ),
-        makePath("M14.8 9.2a4.4 4.4 0 0 1 0 5.6"),
-        makePath("M17.5 6.8a7.8 7.8 0 0 1 0 10.4"),
-        makeCircle("12", "12", "9.6"),
-        makePath("m5.2 5.2 13.6 13.6", "none", "2.15")
+        makePath("m21 9-5.5 6"),
+        makePath("m15.5 9 5.5 6")
       );
       break;
     }

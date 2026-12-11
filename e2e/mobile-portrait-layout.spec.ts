@@ -418,11 +418,11 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     await page.setViewportSize({ width: 360, height: 800 });
     await page.click("#rail-btn-home");
 
-    // Q12.5 (supersedes Q9.3(4)): Headerless NOTEPAD, far-left Row 1 CAMERA + hidden empty CLEAR, Row 2 [INPUT] [MIC] [+]
-    await expect(page.locator("#page-home .notepad-title")).toHaveCount(0);
+    // Q24B.3: Collapsible NOTEPAD + unified [CAM] [INPUT] [MIC] [+] across Compact & Wide
+    await expect(page.locator("#page-home .notepad-collapse-title")).toContainText("NOTEPAD");
     await expect(page.locator("#page-home .notepad-clear-btn")).toBeHidden();
-    await expect(page.locator("#page-home .notepad-voice-inline-btn")).toBeHidden();
-    const homeCamBtn = page.locator("#page-home .notepad-header-bar .btn-notepad-cam");
+    await expect(page.locator("#page-home .notepad-voice-inline-btn")).toHaveCount(0);
+    const homeCamBtn = page.locator("#page-home .notepad-card .btn-notepad-cam");
     const homeMicBtn = page.locator("#page-home .btn-notepad-mic");
     const homeAddNoteBtn = page.locator("#page-home .notepad-add-btn");
     await expectTouch44(homeCamBtn);
@@ -457,13 +457,10 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     );
     await assertCleanPortraitGeometry(page, "HOME@360x800");
 
-    // Verify Wide Display (834x1194) renders headerless Row 2 HOLD: VOICE → NOTE left of +, STORED ON THIS DEVICE & inline top SHOW ALL CARRIERS
+    // Verify Wide Display (834x1194) renders unified square [MIC] left of +, STORED ON THIS DEVICE & inline top SHOW ALL CARRIERS
     await page.setViewportSize({ width: 834, height: 1194 });
-    await expect(page.locator("#page-home .notepad-title")).toHaveCount(0);
-    const homeVoiceInline = page.locator("#page-home .notepad-voice-inline-btn");
-    await expectTouch44(homeVoiceInline);
-    await expect(homeVoiceInline).toHaveText("HOLD: VOICE → NOTE");
-    await expect(page.locator("#page-home .btn-notepad-mic")).toBeHidden();
+    await expect(page.locator("#page-home .notepad-collapse-title")).toContainText("NOTEPAD");
+    await expectTouch44(page.locator("#page-home .btn-notepad-mic"));
     await expect(page.locator(".shift-board-local-badge")).toBeVisible();
     const listBoxW = await matchList.boundingBox();
     const showAllBoxW = await showAllBtn.boundingBox();
@@ -472,7 +469,7 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
     // Open N963WN and audit AIRCRAFT OVERVIEW, sub-pages, Q9.2 SVG centering & Q9.4 atomic closeout warning
     await page.setViewportSize({ width: 360, height: 800 });
     await page.locator(".tail-match-btn", { hasText: "N963WN" }).click();
-    await expect(page.locator("#page-overview .notepad-title")).toHaveCount(0);
+    await expect(page.locator("#page-overview .notepad-collapse-title")).toContainText("NOTEPAD");
     await expect(page.locator("#page-overview .notepad-clear-btn")).toBeHidden();
     await expectTouch44(page.locator("#page-overview .btn-notepad-mic"));
     await assertCleanPortraitGeometry(page, "OVERVIEW@360x800");
@@ -512,14 +509,14 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
       .click();
     await page.fill("#inp-loto-door-label", "FWD E/E");
     await page
-      .locator(".modal-box button", { hasText: "+ ADD COWL / DOOR CARD" })
+      .locator(".modal-box button", { hasText: "+ ADD DOOR / PANEL" })
       .click();
     await expect(
       page.locator(".modal-box .doc-item-title", { hasText: "FWD E/E" })
     ).toBeVisible();
     await page.fill("#inp-loto-door-label", "MAIN E/E");
     await page
-      .locator(".modal-box button", { hasText: "+ ADD COWL / DOOR CARD" })
+      .locator(".modal-box button", { hasText: "+ ADD DOOR / PANEL" })
       .click();
     await expect(
       page.locator(".modal-box .doc-item-title", { hasText: "MAIN E/E" })

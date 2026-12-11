@@ -34,6 +34,7 @@ import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import {
+  createStatusSilhouette,
   createUiIcon,
   setButtonIcon,
   wrapInputWithClearButton
@@ -43,6 +44,15 @@ import {
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
+
+function buildUnreadBadgeNode(): HTMLSpanElement {
+  const urPill = document.createElement("span");
+  urPill.className = "unread-pill";
+  const lbl = document.createElement("span");
+  lbl.textContent = "NEW MSG";
+  urPill.append(createStatusSilhouette("comms"), lbl);
+  return urPill;
+}
 
 function buildLobbyCardNode(params: {
   readonly stationIcao: string;
@@ -80,7 +90,7 @@ function buildLobbyCardNode(params: {
   metaLine.className = "lobby-card-meta";
 
   const staSpan = document.createElement("span");
-  staSpan.textContent = `${params.station3} • ${status.voiceCount} IN VOICE • ${status.crewCount} ONLINE`;
+  staSpan.textContent = `${status.voiceCount} IN VOICE • ${status.crewCount} ONLINE`;
   metaLine.appendChild(staSpan);
 
   if (hotMicActive) {
@@ -90,10 +100,7 @@ function buildLobbyCardNode(params: {
     metaLine.appendChild(hmPill);
   }
   if (unread) {
-    const urPill = document.createElement("span");
-    urPill.className = "unread-pill";
-    urPill.textContent = "NEW MSG";
-    metaLine.appendChild(urPill);
+    metaLine.appendChild(buildUnreadBadgeNode());
   }
 
   cardBtn.append(topLine, metaLine);
@@ -154,9 +161,9 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
   const shareCrewQrBtn = document.createElement("button");
   shareCrewQrBtn.type = "button";
-  shareCrewQrBtn.className = "btn-secondary";
+  shareCrewQrBtn.className = "btn-secondary btn-xs";
   shareCrewQrBtn.id = "btn-lobbies-share-crew-qr";
-  shareCrewQrBtn.textContent = "SHARE CREW QR";
+  shareCrewQrBtn.textContent = "SHARE QR";
   shareCrewQrBtn.addEventListener("click", () => {
     const prof = getProfile();
     if (!prof.crewToken) return;
@@ -184,9 +191,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
   const switchQrBtn = document.createElement("button");
   switchQrBtn.type = "button";
-  switchQrBtn.className = "btn-secondary btn-icon-sq";
+  switchQrBtn.className = "btn-secondary btn-xs btn-with-icon";
   switchQrBtn.id = "btn-lobbies-switch-qr";
-  setButtonIcon(switchQrBtn, "qrFinder", "SCAN / SWITCH CREW QR");
+  switchQrBtn.setAttribute("aria-label", "SCAN / SWITCH CREW QR");
+  const switchQrLbl = document.createElement("span");
+  switchQrLbl.textContent = "SCAN QR";
+  switchQrBtn.append(createUiIcon("qrFinder"), switchQrLbl);
 
   const refreshBtn = document.createElement("button");
   refreshBtn.type = "button";
@@ -232,8 +242,8 @@ export function mountLobbiesPage(container: HTMLElement): void {
     refreshBtn.classList.toggle("hidden", !unlocked);
 
     shareCrewQrBtn.textContent = grace.inGrace
-      ? "SCAN NEW QR TO SHARE"
-      : "SHARE CREW QR";
+      ? "SCAN NEW QR"
+      : "SHARE QR";
     shareCrewQrBtn.classList.toggle("is-locked", grace.inGrace);
     shareCrewQrBtn.setAttribute("aria-disabled", grace.inGrace ? "true" : "false");
 
@@ -274,9 +284,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
       const scanBtn = document.createElement("button");
       scanBtn.type = "button";
-      scanBtn.className = "btn-primary btn-icon-sq";
+      scanBtn.className = "btn-primary btn-with-icon";
       scanBtn.id = "btn-lobbies-scan-crew-qr";
-      setButtonIcon(scanBtn, "qrFinder", "SCAN CREW QR");
+      scanBtn.setAttribute("aria-label", "SCAN CREW QR");
+      const scanLbl = document.createElement("span");
+      scanLbl.textContent = "SCAN QR";
+      scanBtn.append(createUiIcon("qrFinder"), scanLbl);
       scanBtn.addEventListener("click", () => {
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           offlineStatusNote.classList.remove("hidden");
@@ -308,7 +321,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
       const codeInput = document.createElement("input");
       codeInput.type = "password";
       codeInput.id = "inp-lobbies-backup-code";
-      codeInput.placeholder = "OR ENTER CREW BACKUP CODE...";
+      codeInput.placeholder = "ENTER BACKUP CODE...";
       codeInput.autocomplete = "off";
 
       const unlockBtn = document.createElement("button");
@@ -377,20 +390,16 @@ export function mountLobbiesPage(container: HTMLElement): void {
       bodyHost.appendChild(offNote);
     }
 
-    // 1. FIND LOBBY Search / Create Card
-    const searchCard = document.createElement("div");
-    searchCard.className = "card";
-    const searchHead = document.createElement("h2");
-    setTwoDisplayHeading(searchHead, "FIND LOBBY", `(${sta3} ONLY)`, " ");
-
+    // 1. Borderless Single-Row Search / Create Strip (CL-2 / G-5)
     const searchRow = document.createElement("div");
-    searchRow.className = "lobby-search-row";
+    searchRow.className = "lobby-search-row lobby-find-strip";
+    searchRow.dataset.singleRow = "true";
 
     const findInput = document.createElement("input");
     findInput.type = "text";
     findInput.id = "inp-lobbies-find";
     findInput.maxLength = LIMITS.LOBBY_NAME_MAX_LEN;
-    findInput.placeholder = `SEARCH OR CREATE ${sta3} LOBBY (E.G., LINE MX, HANGAR 2)...`;
+    findInput.placeholder = "SEARCH / CREATE LOBBY...";
     findInput.value = searchFilter;
     const findClear = wrapInputWithClearButton(findInput, "CLEAR LOBBY SEARCH");
 
@@ -399,8 +408,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
     createBtn.className = "btn-primary hidden";
 
     searchRow.append(findClear.wrapEl, createBtn);
-    searchCard.append(searchHead, searchRow);
-    bodyHost.appendChild(searchCard);
+    bodyHost.appendChild(searchRow);
 
     const resultsHost = document.createElement("div");
     resultsHost.style.display = "flex";
@@ -450,7 +458,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
         favTxt,
         `FAVORITE LOBBIES (${favorites.length}/${LIMITS.MAX_FAVORITE_LOBBIES})`
       );
-      favTitle.append(createUiIcon("star", { filled: true }), favTxt);
+      favTitle.append(createUiIcon("star"), favTxt);
       favCard.appendChild(favTitle);
 
       if (filteredFavs.length === 0) {
@@ -498,7 +506,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
         setTwoDisplayHeading(
           emptyAct,
           "NO OTHER ACTIVE CUSTOM LOBBIES",
-          "TYPE A NAME ABOVE IN FIND LOBBY TO CREATE ONE",
+          "TYPE A NAME ABOVE TO CREATE ONE",
           " — "
         );
         actCard.appendChild(emptyAct);
@@ -543,17 +551,17 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = unread ? "lobby-card has-unread" : "lobby-card";
-          btn.style.paddingRight = "14px";
+          btn.className = unread ? "lobby-card lobby-card-ac has-unread" : "lobby-card lobby-card-ac";
 
           const top = document.createElement("div");
           top.className = "lobby-card-top";
           const tSpan = document.createElement("span");
-          tSpan.textContent = `${sta3} • ${ac.tail}`;
+          tSpan.className = "slashed-nums";
+          tSpan.textContent = ac.tail;
           top.appendChild(tSpan);
           if (ac.fleet) {
             const flSpan = document.createElement("span");
-            flSpan.className = "pill";
+            flSpan.className = "toolbox-placement-tag";
             flSpan.textContent = ac.fleet;
             top.appendChild(flSpan);
           }
@@ -564,10 +572,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
           mSpan.textContent = `${st.voiceCount} IN VOICE • ${Math.max(1, st.crewCount)} ONLINE`;
           meta.appendChild(mSpan);
           if (unread) {
-            const uPill = document.createElement("span");
-            uPill.className = "unread-pill";
-            uPill.textContent = "NEW MSG";
-            meta.appendChild(uPill);
+            meta.appendChild(buildUnreadBadgeNode());
           }
 
           btn.append(top, meta);

@@ -34,7 +34,8 @@ export function createPermissionsCard(): {
 } {
   const shell = createCollapsibleProfileCard({
     cardId: "permissions",
-    title: "DEVICE PERMISSIONS"
+    title: "DEVICE PERMISSIONS",
+    disclosureMode: "chevron"
   });
 
   const statusRow = document.createElement("div");
@@ -45,11 +46,6 @@ export function createPermissionsCard(): {
   const camPill = document.createElement("span");
   camPill.className = "perm-pill perm-prompt";
   statusRow.append(micPill, camPill);
-
-  const quotaEl = document.createElement("div");
-  quotaEl.className = "muted";
-  quotaEl.style.fontSize = "0.74rem";
-  quotaEl.style.fontWeight = "800";
 
   const checkBtn = document.createElement("button");
   checkBtn.type = "button";
@@ -94,14 +90,13 @@ export function createPermissionsCard(): {
   };
   populateGuideSteps();
 
-  shell.bodyEl.append(statusRow, quotaEl, checkBtn, permGuideWrap);
+  shell.bodyEl.append(statusRow, checkBtn, permGuideWrap);
 
   const applySnap = (snap: DevicePermissionSnapshot): void => {
     micPill.className = `perm-pill perm-${snap.mic}`;
     micPill.textContent = `MIC: ${snap.mic.toUpperCase()}`;
     camPill.className = `perm-pill perm-${snap.camera}`;
     camPill.textContent = `CAMERA: ${snap.camera.toUpperCase()}`;
-    quotaEl.textContent = snap.storageQuotaLabel;
   };
 
   checkBtn.addEventListener("click", () => {
@@ -197,10 +192,8 @@ export function createWorkHistoryCard(): {
 
   const shell = createCollapsibleProfileCard({
     cardId: "history",
-    title: "LOCAL WORK HISTORY (30-DAY AUTO-PURGE)",
-    titlePrimary: "LOCAL WORK HISTORY",
-    titleSecondary: "(30-DAY AUTO-PURGE)",
-    titleConnector: " "
+    title: "LOCAL WORK HISTORY",
+    disclosureMode: "chevron"
   });
 
   const actionsBar = document.createElement("div");
@@ -208,7 +201,7 @@ export function createWorkHistoryCard(): {
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
-  clearBtn.className = "btn-danger-sm";
+  clearBtn.className = "btn-secondary btn-xs";
   clearBtn.textContent = "CLEAR HISTORY";
   clearBtn.addEventListener("click", () => {
     void (async () => {
@@ -345,6 +338,7 @@ export function createWorkHistoryCard(): {
       expandedEntryIds.clear();
     }
     const groups = getWorkHistoryGroupedByDate();
+    actionsBar.classList.toggle("hidden", groups.length === 0);
     clearBtn.disabled = groups.length === 0;
     listEl.innerHTML = "";
 
@@ -374,7 +368,7 @@ export function createWorkHistoryCard(): {
       left.appendChild(dateTxt);
 
       const right = document.createElement("span");
-      right.className = "pill slashed-nums";
+      right.className = "toolbox-placement-tag slashed-nums";
       right.textContent = `${grp.entries.length} A/C`;
       dateHead.append(left, right);
 

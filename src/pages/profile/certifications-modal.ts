@@ -1,6 +1,5 @@
 import {
   addCustomCertificationCard,
-  CERTIFICATION_PRESETS,
   updateCertificationCardMeta,
   type CertificationCardRecord
 } from "@entities/profile/store";
@@ -34,65 +33,34 @@ export function openCertificationCardModal(
       const labelInput = document.createElement("input");
       labelInput.type = "text";
       labelInput.id = "inp-cert-card-label";
-      labelInput.placeholder = "E.G., A&P LICENSE, SIDA BADGE...";
+      labelInput.className = "cert-label-input";
+      labelInput.placeholder = "Certification type...";
       labelInput.maxLength = 32;
       labelInput.autocomplete = "off";
       labelInput.value = editing?.label ?? "";
 
       labelGroup.append(labelLbl, labelInput);
 
-      const presetsGroup = document.createElement("div");
-      presetsGroup.className = "field-group";
-
-      const presetsLbl = document.createElement("label");
-      presetsLbl.textContent = "QUICK PRESETS (OPTIONAL)";
-
-      const presetsRow = document.createElement("div");
-      presetsRow.className = "cert-preset-chips";
-
-      const syncActivePreset = (): void => {
-        const current = labelInput.value.trim().toUpperCase();
-        for (const chip of Array.from(
-          presetsRow.querySelectorAll<HTMLButtonElement>("button")
-        )) {
-          chip.classList.toggle("active", chip.dataset.preset === current);
-        }
-      };
-
-      for (const preset of CERTIFICATION_PRESETS) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "fleet-toggle-chip cert-preset-chip";
-        chip.dataset.preset = preset;
-        chip.textContent = preset;
-        chip.addEventListener("click", () => {
-          labelInput.value = preset;
-          syncActivePreset();
-        });
-        presetsRow.appendChild(chip);
-      }
-      labelInput.addEventListener("input", syncActivePreset);
-      presetsGroup.append(presetsLbl, presetsRow);
-
       const expGroup = document.createElement("div");
       expGroup.className = "field-group";
 
       const expLbl = document.createElement("label");
       expLbl.htmlFor = "inp-cert-card-exp";
-      expLbl.textContent = "EXPIRATION DATE (OPTIONAL — BLANK IF NON-EXPIRING)";
+      expLbl.textContent = "EXPIRATION DATE";
 
       const expRow = document.createElement("div");
       expRow.className = "cert-exp-modal-row";
 
       const expInput = document.createElement("input");
       expInput.id = "inp-cert-card-exp";
+      expInput.className = "cert-label-input";
       expInput.autocomplete = "off";
       if (editing?.expDate) {
         expInput.type = "date";
         expInput.value = editing.expDate;
       } else {
         expInput.type = "text";
-        expInput.placeholder = "OPTIONAL — LEAVE BLANK FOR NO EXPIRY";
+        expInput.placeholder = "Optional — leave blank if non-expiring";
       }
 
       const clearExpBtn = document.createElement("button");
@@ -122,7 +90,7 @@ export function openCertificationCardModal(
       expInput.addEventListener("blur", () => {
         if (!expInput.value.trim()) {
           expInput.type = "text";
-          expInput.placeholder = "OPTIONAL — LEAVE BLANK FOR NO EXPIRY";
+          expInput.placeholder = "Optional — leave blank if non-expiring";
         }
         syncClearExpBtn();
       });
@@ -130,7 +98,7 @@ export function openCertificationCardModal(
       clearExpBtn.addEventListener("click", () => {
         expInput.value = "";
         expInput.type = "text";
-        expInput.placeholder = "OPTIONAL — LEAVE BLANK FOR NO EXPIRY";
+        expInput.placeholder = "Optional — leave blank if non-expiring";
         syncClearExpBtn();
       });
 
@@ -142,7 +110,7 @@ export function openCertificationCardModal(
       localNote.style.fontSize = "0.72rem";
       localNote.style.fontWeight = "800";
       localNote.textContent =
-        "STORED ON THIS DEVICE — CARD LABELS & DATES SYNC IN WORKSPACE .JSON; BADGE PHOTOS STAY STRICTLY IN LOCAL OPFS.";
+        "STORED STRICTLY ON THIS DEVICE — INCLUDED WHEN YOU SAVE A FULL BACKUP (.ZIP).";
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
@@ -175,7 +143,7 @@ export function openCertificationCardModal(
           labelInput.focus();
           return;
         }
-        const expVal = expInput.type === "date" ? expInput.value.trim() : expInput.value.trim();
+        const expVal = expInput.value.trim();
 
         void (async () => {
           if (editing) {
@@ -215,8 +183,7 @@ export function openCertificationCardModal(
       });
 
       actions.append(cancelBtn, saveBtn);
-      bodyEl.append(labelGroup, presetsGroup, expGroup, localNote, actions);
-      syncActivePreset();
+      bodyEl.append(labelGroup, expGroup, localNote, actions);
     }
   });
 }

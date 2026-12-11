@@ -25,6 +25,7 @@ import {
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
+import { createCommsViewModeController } from "@pages/comms/comms-view-mode";
 import { openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
 import {
   createQuickPingsDrawerController,
@@ -37,6 +38,7 @@ import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
   appendAtomicCommaList,
+  isCompactDisplayViewport,
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
@@ -45,7 +47,7 @@ export function mountCommsPage(container: HTMLElement): void {
   container.innerHTML = "";
   let lastRenderedMsgKey = "";
 
-  // 1. Headerless Top Control Row (← [TAIL / LOBBY] / LEAVE ROOM + Status Pill)
+  // 1. Headerless Top Control Row (← [TAIL / LOBBY] + Borderless LIVE Readout + PINGS)
   const topBar = document.createElement("div");
   topBar.className = "comms-top-bar";
   topBar.dataset.singleRow = "true";
@@ -78,20 +80,6 @@ export function mountCommsPage(container: HTMLElement): void {
   connPill.className = "comms-conn-pill off";
   connPill.id = "comms-conn-pill";
   connPill.textContent = "OFFLINE";
-
-  const quickPingsCtrl = createQuickPingsDrawerController();
-
-  topBar.append(backLeaveBtn, connPill, quickPingsCtrl.toggleBtnEl);
-
-  // Calm non-blocking Grace Countdown Banner (shown only on expiring grace tokens)
-  const graceBanner = document.createElement("div");
-  graceBanner.className = "crew-grace-banner hidden";
-  const graceCopySpan = document.createElement("span");
-  const graceScanBtn = document.createElement("button");
-  graceScanBtn.type = "button";
-  graceScanBtn.className = "btn-primary btn-xs";
-  graceScanBtn.textContent = "SCAN NEW QR";
-  graceBanner.append(graceCopySpan, graceScanBtn);
 
   // 2. SFU Voice & PTT Card
   const voiceCard = document.createElement("div");
@@ -140,16 +128,16 @@ export function mountCommsPage(container: HTMLElement): void {
 
   const pttBtn = document.createElement("button");
   pttBtn.type = "button";
-  pttBtn.className = "comms-ptt-btn";
+  pttBtn.className = "comms-ptt-btn hidden";
   pttBtn.id = "btn-comms-ptt";
-  pttBtn.textContent = "JOIN VOICE ABOVE TO ENABLE PUSH-TO-TALK";
+  pttBtn.textContent = "HOLD TO TALK (PTT)";
   pttBtn.disabled = true;
 
   voiceCard.append(talkerBanner, voiceBtnRow, pttBtn);
 
-  // 3. Crew Roster Card (Single-Row Header in Mobile Portrait & Wide Display)
+  // 3. Crew Roster Card (`CREW ROSTER (N)` left + muted `TAP TO MUTE` right — WCC-3)
   const rosterCard = document.createElement("div");
-  rosterCard.className = "card";
+  rosterCard.className = "card comms-roster-card";
 
   const rosterHead = document.createElement("h2");
   rosterHead.className = "comms-roster-head";
@@ -159,34 +147,20 @@ export function mountCommsPage(container: HTMLElement): void {
   rosterCountSpan.className = "comms-roster-count";
   rosterCountSpan.textContent = "CREW ROSTER (0)";
 
-  const rosterWideSub = document.createElement("span");
-  rosterWideSub.className = "comms-roster-wide-sub";
-  const dashTapSpan = document.createElement("span");
-  dashTapSpan.className = "u-nowrap";
-  dashTapSpan.textContent = " — TAP";
-  const toMuteSpan = document.createElement("span");
-  toMuteSpan.className = "u-nowrap";
-  toMuteSpan.textContent = "TO MUTE";
-  rosterWideSub.append(
-    dashTapSpan,
-    document.createTextNode(" REMOTE CHIP "),
-    toMuteSpan
-  );
+  const rosterSub = document.createElement("span");
+  rosterSub.className = "comms-roster-sub";
+  rosterSub.textContent = "TAP TO MUTE";
 
-  const rosterPortraitSub = document.createElement("span");
-  rosterPortraitSub.className = "comms-roster-portrait-sub";
-  rosterPortraitSub.textContent = "TAP TO MUTE";
-
-  rosterHead.append(rosterCountSpan, rosterWideSub, rosterPortraitSub);
+  rosterHead.append(rosterCountSpan, rosterSub);
 
   const rosterList = document.createElement("div");
   rosterList.className = "roster-list";
 
   rosterCard.append(rosterHead, rosterList);
 
-  // 4. Ephemeral Shift Chat Card — Single-Row "SHIFT CHAT (CLEARS IN 10H)"
+  // 4. Ephemeral Shift Chat Card — Unified `[ CHAT MESSAGE... ] [ MIC ] [ SEND ]` (G-10)
   const chatCard = document.createElement("div");
-  chatCard.className = "card";
+  chatCard.className = "card comms-chat-card";
 
   const chatHead = document.createElement("h2");
   chatHead.className = "comms-chat-head";
@@ -212,16 +186,6 @@ export function mountCommsPage(container: HTMLElement): void {
   chatInput.placeholder = "CHAT MESSAGE...";
   chatInput.autocomplete = "off";
 
-  const sendBtn = document.createElement("button");
-  sendBtn.type = "button";
-  sendBtn.className = "btn-primary comms-send-btn";
-  sendBtn.textContent = "SEND";
-
-  const voiceChatBtn = document.createElement("button");
-  voiceChatBtn.type = "button";
-  voiceChatBtn.className = "voice-hold-btn comms-voice-inline-btn";
-  voiceChatBtn.textContent = "HOLD: VOICE → CHAT";
-
   const micChatBtn = document.createElement("button");
   micChatBtn.type = "button";
   micChatBtn.className = "btn-comms-mic";
@@ -229,17 +193,50 @@ export function mountCommsPage(container: HTMLElement): void {
   micChatBtn.setAttribute("aria-label", "HOLD: VOICE → CHAT");
   micChatBtn.appendChild(createUiIcon("mic"));
 
-  inputRow.append(chatInput, sendBtn, voiceChatBtn, micChatBtn);
+  const sendBtn = document.createElement("button");
+  sendBtn.type = "button";
+  sendBtn.className = "btn-primary comms-send-btn";
+  sendBtn.textContent = "SEND";
+
+  inputRow.append(chatInput, micChatBtn, sendBtn);
   composer.append(inputRow);
   chatCard.append(chatHead, messagesEl, composer);
+
+  let viewModeCtrl: ReturnType<typeof createCommsViewModeController> | null = null;
+  const quickPingsCtrl = createQuickPingsDrawerController({
+    onToggleExpanded: (expanded) => {
+      if (expanded && isCompactDisplayViewport()) {
+        viewModeCtrl?.setCompactTab("chat");
+      }
+    }
+  });
+
+  topBar.append(backLeaveBtn, connPill, quickPingsCtrl.toggleBtnEl);
+
+  const graceBanner = document.createElement("div");
+  graceBanner.className = "crew-grace-banner hidden";
+  const graceCopySpan = document.createElement("span");
+  const graceScanBtn = document.createElement("button");
+  graceScanBtn.type = "button";
+  graceScanBtn.className = "btn-primary btn-xs";
+  graceScanBtn.textContent = "SCAN NEW QR";
+  graceBanner.append(graceCopySpan, graceScanBtn);
+
+  viewModeCtrl = createCommsViewModeController({
+    voiceCardEl: voiceCard,
+    rosterCardEl: rosterCard,
+    quickPingsDrawerEl: quickPingsCtrl.drawerEl,
+    chatCardEl: chatCard,
+    onChatRevealed: () => {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  });
 
   container.append(
     topBar,
     graceBanner,
-    quickPingsCtrl.drawerEl,
-    voiceCard,
-    rosterCard,
-    chatCard
+    viewModeCtrl.compactTabsEl,
+    viewModeCtrl.columnsEl
   );
 
   const resolveBackTarget = (): "overview" | "lobbies" => {
@@ -346,14 +343,6 @@ export function mountCommsPage(container: HTMLElement): void {
   };
 
   bindHoldToDictate({
-    button: voiceChatBtn,
-    idleLabel: "HOLD: VOICE → CHAT",
-    recordingLabel: "LISTENING...",
-    context: "chat",
-    reviewConfig: chatReviewConfig
-  });
-
-  bindHoldToDictate({
     button: micChatBtn,
     idleLabel: "HOLD: VOICE → CHAT",
     iconOnly: true,
@@ -384,11 +373,12 @@ export function mountCommsPage(container: HTMLElement): void {
       graceBanner.classList.add("hidden");
     }
 
-    const primaryLabel =
-      room.roomType === "ac"
-        ? room.tail || getActiveAircraft()?.tail || "AIRCRAFT"
-        : room.lobbyName || room.title || "LOBBY";
+    const isAircraftRoom = room.roomType === "ac";
+    const primaryLabel = isAircraftRoom
+      ? room.tail || getActiveAircraft()?.tail || "AIRCRAFT"
+      : room.lobbyName || room.title || "LOBBY";
     backPrimary.textContent = primaryLabel;
+    backLeaveBtn.classList.toggle("is-aircraft-tail", isAircraftRoom);
     backLeaveBtn.setAttribute("aria-label", `${primaryLabel} — LEAVE ROOM`);
     backLeaveBtn.title = `LEAVE ${primaryLabel}`;
 
@@ -407,7 +397,6 @@ export function mountCommsPage(container: HTMLElement): void {
     quickPingsCtrl.syncOnlineState(room.connected);
     chatInput.disabled = wsDisconnected;
     sendBtn.disabled = wsDisconnected;
-    voiceChatBtn.disabled = wsDisconnected;
     micChatBtn.disabled = wsDisconnected;
 
     const voice = getVoiceSnapshot();
@@ -482,12 +471,15 @@ export function mountCommsPage(container: HTMLElement): void {
 
     pocketBtn.disabled = !voice.joined;
 
+    // Collapse standby PTT slab until voice is joined (CC-3)
     if (!voice.joined) {
       pttBtn.disabled = true;
+      pttBtn.classList.add("hidden");
       pttBtn.classList.remove("talking");
-      setNonDanglingText(pttBtn, "JOIN VOICE ABOVE TO ENABLE PUSH-TO-TALK");
+      setNonDanglingText(pttBtn, "HOLD TO TALK (PTT)");
     } else if (voice.hotMic) {
       pttBtn.disabled = true;
+      pttBtn.classList.remove("hidden");
       pttBtn.classList.add("talking");
       setTwoDisplayHeading(
         pttBtn,
@@ -497,6 +489,7 @@ export function mountCommsPage(container: HTMLElement): void {
       );
     } else {
       pttBtn.disabled = false;
+      pttBtn.classList.remove("hidden");
       pttBtn.classList.toggle("talking", voice.talking);
       if (voice.talking) {
         setTwoDisplayHeading(
@@ -570,6 +563,15 @@ export function mountCommsPage(container: HTMLElement): void {
     const tz = getStationTimezone(getHomeStation3() || room.stationIcao);
     const latestMsg = room.messages[room.messages.length - 1];
     const msgKey = `${room.roomId}:${room.messages.length}:${latestMsg?.id ?? ""}`;
+
+    viewModeCtrl?.syncRoomState({
+      roomId: room.roomId,
+      messageCount: room.messages.length,
+      latestMessageId: latestMsg?.id ?? "",
+      latestMessageFromSelf: Boolean(latestMsg && latestMsg.deviceId === myDeviceId),
+      voice,
+      activeTalkers
+    });
 
     if (msgKey !== lastRenderedMsgKey) {
       lastRenderedMsgKey = msgKey;

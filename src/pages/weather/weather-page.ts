@@ -128,10 +128,11 @@ export function mountWeatherPage(container: HTMLElement): void {
     altimMetric.card
   );
 
-  // 4. 12-Hour Forecast Strip Card
+  // 4. 12-Hour Forecast Strip Section (Flattened, Zero Box-in-Box Nesting — W-3 / G-5)
   const forecastCard = document.createElement("div");
-  forecastCard.className = "card";
+  forecastCard.className = "wx-forecast-section";
   const forecastTitle = document.createElement("h2");
+  forecastTitle.className = "wx-section-title";
   forecastTitle.textContent = "12-HOUR FORECAST";
   const hourlyStrip = document.createElement("div");
   hourlyStrip.className = "wx-hourly-strip";
@@ -229,10 +230,14 @@ export function mountWeatherPage(container: HTMLElement): void {
       alertBanner.classList.add("hidden");
     }
 
-    // 5 Telemetry Cards
+    // 5 Telemetry Cards (Crisp white nominal values; amber strictly on real advisories/freezing/high gusts — W-2 / G-9)
     tempMetric.valEl.textContent = formatTempValue(
       snap?.tempC ?? null,
       prof.tempUnit
+    );
+    tempMetric.valEl.classList.toggle(
+      "is-advisory",
+      snap?.tempC !== null && snap?.tempC !== undefined && snap.tempC <= 0
     );
     humMetric.valEl.textContent =
       snap?.humidityPct !== null && snap?.humidityPct !== undefined
@@ -254,12 +259,20 @@ export function mountWeatherPage(container: HTMLElement): void {
       isVar
     );
     windMetric.valEl.appendChild(windSpan);
+    windMetric.valEl.classList.toggle(
+      "is-advisory",
+      (snap?.windSpeedKt ?? 0) >= 25
+    );
 
     gustMetric.valEl.textContent = formatWindGustValue(
       snap?.windGustKt ?? null,
       snap?.windSpeedKt ?? null,
       prof.windUnit,
       snap !== null
+    );
+    gustMetric.valEl.classList.toggle(
+      "is-advisory",
+      (snap?.windGustKt ?? 0) >= 25
     );
 
     altimMetric.valEl.textContent = formatAltimeterValue(
@@ -292,7 +305,8 @@ export function mountWeatherPage(container: HTMLElement): void {
           : h.timeIso.slice(11, 16);
 
         const tempDiv = document.createElement("div");
-        tempDiv.className = "wx-hour-temp";
+        tempDiv.className =
+          h.tempC <= 0 ? "wx-hour-temp is-advisory" : "wx-hour-temp";
         tempDiv.textContent = formatTempValue(h.tempC, prof.tempUnit);
 
         const windDiv = document.createElement("div");

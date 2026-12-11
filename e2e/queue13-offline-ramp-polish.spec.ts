@@ -227,9 +227,7 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
     const addCardBtn = page.locator("#btn-cert-add-card");
     await expectTouch44(addCardBtn);
     await addCardBtn.click();
-    await page
-      .locator(".modal-box .cert-preset-chip", { hasText: "A&P LICENSE" })
-      .click();
+    await page.fill("#inp-cert-card-label", "A&P LICENSE");
     await expect(page.locator("#inp-cert-card-label")).toHaveValue("A&P LICENSE");
     await page.click("#btn-cert-modal-save");
 

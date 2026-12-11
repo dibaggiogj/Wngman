@@ -193,6 +193,12 @@ async function assertZeroShiftAndRailClearanceOnHold(
 ): Promise<void> {
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
+    if (
+      params.label === "CREW_COMMS" &&
+      await page.locator("#tab-comms-chat").isVisible()
+    ) {
+      await page.click("#tab-comms-chat");
+    }
     const voiceSel = params.resolveVoiceBtnSelector(vp.width);
     const allTrackedSels = [voiceSel, ...params.anchoredControlSelectors];
 
@@ -295,13 +301,10 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
     await page.getByRole("button", { name: "737-800", exact: true }).click();
     await page.click("#rail-btn-home");
 
-    // 1. HOME NOTEPAD: 0px Y-shift across all 4 viewports (portrait MIC & wide HOLD: VOICE -> NOTE)
+    // 1. HOME NOTEPAD: 0px Y-shift across all 4 viewports (unified square [MIC] across Compact & Wide)
     await assertZeroShiftAndRailClearanceOnHold(page, {
       label: "HOME_NOTEPAD",
-      resolveVoiceBtnSelector: (w) =>
-        w <= 480
-          ? "#page-home .btn-notepad-mic"
-          : "#page-home .notepad-voice-inline-btn",
+      resolveVoiceBtnSelector: () => "#page-home .btn-notepad-mic",
       anchoredControlSelectors: [
         "#page-home .notepad-input-row input",
         "#page-home .notepad-add-btn"
@@ -385,10 +388,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
 
     await assertZeroShiftAndRailClearanceOnHold(page, {
       label: "OVERVIEW_NOTEPAD",
-      resolveVoiceBtnSelector: (w) =>
-        w <= 480
-          ? "#page-overview .btn-notepad-mic"
-          : "#page-overview .notepad-voice-inline-btn",
+      resolveVoiceBtnSelector: () => "#page-overview .btn-notepad-mic",
       anchoredControlSelectors: [
         "#page-overview .notepad-input-row input",
         "#page-overview .notepad-add-btn"
@@ -398,7 +398,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
 
     // Overview Stage 2 Escape dismissal + ADD NOTE
     await page.setViewportSize({ width: 834, height: 1194 });
-    const ovVoice = page.locator("#page-overview .notepad-voice-inline-btn");
+    const ovVoice = page.locator("#page-overview .btn-notepad-mic");
     await ovVoice.scrollIntoViewIfNeeded();
     const ovBox = (await ovVoice.boundingBox())!;
     await page.mouse.move(ovBox.x + ovBox.width / 2, ovBox.y + ovBox.height / 2);
@@ -493,10 +493,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
 
     await assertZeroShiftAndRailClearanceOnHold(page, {
       label: "CREW_COMMS",
-      resolveVoiceBtnSelector: (w) =>
-        w <= 480
-          ? "#page-comms .btn-comms-mic"
-          : "#page-comms .comms-voice-inline-btn",
+      resolveVoiceBtnSelector: () => "#page-comms .btn-comms-mic",
       anchoredControlSelectors: [
         "#page-comms .comms-input-row input",
         "#page-comms .comms-send-btn"
@@ -505,6 +502,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
     });
 
     await page.setViewportSize({ width: 360, height: 800 });
+    await page.click("#tab-comms-chat");
     const commsMic = page.locator("#page-comms .btn-comms-mic");
     await commsMic.scrollIntoViewIfNeeded();
     const cmBox = (await commsMic.boundingBox())!;

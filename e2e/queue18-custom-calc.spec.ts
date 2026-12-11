@@ -422,11 +422,11 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(page.locator("#wngman-toast")).toContainText("NOT A CREW ACCESS QR");
     await page.click(".modal-close-x");
 
-    // 4. Workspace .json Export -> CLEAR LOCAL STORAGE (700ms hold) -> Import Round-Trip
+    // 4. Clean-Slate .ZIP Backup Export -> CLEAR LOCAL STORAGE (700ms hold) -> Restore Round-Trip
     await page.setViewportSize({ width: 834, height: 1194 });
     await page.click("#rail-btn-profile");
     const wsDlPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "EXPORT WORKSPACE", exact: true }).click();
+    await page.click("#btn-save-full-backup-zip");
     const wsPath = await (await wsDlPromise).path();
     expect(wsPath).toBeTruthy();
 
@@ -441,8 +441,10 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(page.locator("body")).toHaveClass(/profile-locked/);
 
     const wsImportFcPromise = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "IMPORT WORKSPACE", exact: true }).click();
+    await page.click("#btn-blank-profile-restore");
     await (await wsImportFcPromise).setFiles(wsPath!);
+    await page.click("#btn-restore-my-workspace");
+    await page.click("#btn-post-restore-go-home");
     await expect(page.locator("body")).not.toHaveClass(/profile-locked/);
 
     await page.click("#rail-btn-library");

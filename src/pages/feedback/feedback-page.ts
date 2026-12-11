@@ -34,36 +34,42 @@ export function mountFeedbackPage(container: HTMLElement): void {
     ratings[cat.id] = 0;
   }
 
-  // Header
+  // Unified Sub-Page Top Bar: Far-Left Crisp White `[ ← PROFILE ] | FEEDBACK & SUPPORT` (WP-4 / G-6)
   const header = document.createElement("div");
-  header.className = "page-header";
-
-  const titleEl = document.createElement("h1");
-  setTwoDisplayHeading(titleEl, "FEEDBACK", "SUPPORT", " & ");
+  header.className = "lib-subview-bar fb-top-bar";
+  header.dataset.singleRow = "true";
 
   const backBtn = document.createElement("button");
   backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← PROFILE";
+  backBtn.id = "btn-feedback-back-profile";
+  backBtn.className = "btn-secondary lib-subview-back-btn";
+  const backLabel = document.createElement("span");
+  backLabel.textContent = "PROFILE";
+  backBtn.append(createUiIcon("arrowLeft"), backLabel);
   backBtn.addEventListener("click", () =>
     emitAppEvent("navigate", { page: "profile" })
   );
 
-  header.append(titleEl, backBtn);
+  const titleEl = document.createElement("h1");
+  titleEl.className = "lib-subview-title fb-page-title";
+  titleEl.textContent = "FEEDBACK & SUPPORT";
+
+  header.append(backBtn, titleEl);
 
   // Calm Offline Notice
   const offlineBanner = document.createElement("div");
-  offlineBanner.className = "wx-offline-badge hidden";
+  offlineBanner.className = "wx-offline-badge is-offline hidden";
   setTwoDisplayHeading(
     offlineBanner,
     "DEVICE OFFLINE",
-    "RECONNECT TO WI-FI OR CELLULAR BEFORE TAPPING SUBMIT",
+    "RECONNECT TO WI-FI OR CELLULAR BEFORE SENDING",
     " — "
   );
 
-  // 3-Tab Selector Bar
+  // 3-Tab Selector Bar (G-1 Flat Vertical-Divider Tabs)
   const tabsBar = document.createElement("div");
   tabsBar.className = "fb-tabs-bar";
+  tabsBar.dataset.singleRow = "true";
 
   const fbTabBtn = document.createElement("button");
   fbTabBtn.type = "button";
@@ -87,9 +93,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   formCard.className = "card";
 
   const dynamicSection = document.createElement("div");
-  dynamicSection.style.display = "flex";
-  dynamicSection.style.flexDirection = "column";
-  dynamicSection.style.gap = "10px";
+  dynamicSection.className = "fb-dynamic-section";
 
   const subjectGroup = document.createElement("div");
   subjectGroup.className = "field-group hidden";
@@ -111,24 +115,38 @@ export function mountFeedbackPage(container: HTMLElement): void {
   msgTextarea.placeholder = "SHARE WHAT WORKS WELL OR WHAT NEEDS IMPROVEMENT...";
   msgGroup.append(msgLbl, msgTextarea);
 
-  const diagBtn = document.createElement("button");
-  diagBtn.type = "button";
-  diagBtn.className = "btn-secondary btn-xs hidden";
+  // Left-aligned Diagnostics Checkbox (WP-4)
+  const diagLabel = document.createElement("label");
+  diagLabel.className = "backup-cert-toggle-row fb-diag-checkbox hidden";
+  const diagCheckbox = document.createElement("input");
+  diagCheckbox.type = "checkbox";
+  diagCheckbox.id = "chk-feedback-attach-diagnostics";
+  diagCheckbox.checked = attachDiagnostics;
+  const diagText = document.createElement("span");
+  diagText.textContent = "INCLUDE SANITIZED DIAGNOSTICS";
+  diagLabel.append(diagCheckbox, diagText);
 
   const submitBtn = document.createElement("button");
   submitBtn.type = "button";
+  submitBtn.id = "btn-feedback-send";
   submitBtn.className = "btn-primary btn-full";
-  submitBtn.textContent = "SUBMIT";
+  submitBtn.textContent = "SEND FEEDBACK";
 
   formCard.append(
     dynamicSection,
     subjectGroup,
     msgGroup,
-    diagBtn,
+    diagLabel,
     submitBtn
   );
 
   container.append(header, offlineBanner, tabsBar, formCard);
+
+  const getSendVerb = (): string => {
+    if (activeTab === "BUG") return "SEND BUG REPORT";
+    if (activeTab === "FEATURE") return "SEND REQUEST";
+    return "SEND FEEDBACK";
+  };
 
   const updateOfflineBanner = (): void => {
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
@@ -140,12 +158,15 @@ export function mountFeedbackPage(container: HTMLElement): void {
     fbTabBtn.classList.toggle("active", activeTab === "FEEDBACK");
     bugTabBtn.classList.toggle("active", activeTab === "BUG");
     featTabBtn.classList.toggle("active", activeTab === "FEATURE");
+    if (!submitting) {
+      submitBtn.textContent = getSendVerb();
+    }
 
     dynamicSection.innerHTML = "";
 
     if (activeTab === "FEEDBACK") {
       subjectGroup.classList.add("hidden");
-      diagBtn.classList.add("hidden");
+      diagLabel.classList.add("hidden");
       setTwoDisplayHeading(
         msgLbl,
         "COMMENTS / SUGGESTIONS",
@@ -154,6 +175,9 @@ export function mountFeedbackPage(container: HTMLElement): void {
       );
       msgTextarea.placeholder =
         "SHARE HOW DOWNLOCK HUD PERFORMS ON THE LINE OR IN THE HANGAR...";
+
+      const ratingsList = document.createElement("div");
+      ratingsList.className = "fb-star-list";
 
       for (const cat of FEEDBACK_RATING_CATEGORIES) {
         const row = document.createElement("div");
@@ -183,15 +207,16 @@ export function mountFeedbackPage(container: HTMLElement): void {
         }
 
         row.append(lbl, starsWrap);
-        dynamicSection.appendChild(row);
+        ratingsList.appendChild(row);
       }
+      dynamicSection.appendChild(ratingsList);
       return;
     }
 
     if (activeTab === "BUG") {
       subjectGroup.classList.remove("hidden");
       subjectLbl.textContent = "BUG SUMMARY";
-      subjectInput.placeholder = "SHORT SUMMARY OF THE ISSUE...";
+      subjectInput.placeholder = "E.G., CAMERA BUTTON CLIPPED";
       msgLbl.textContent = "STEPS TO REPRODUCE";
       msgTextarea.placeholder =
         "DESCRIBE WHAT PAGE / BUTTON YOU TAPPED AND WHAT HAPPENED...";
@@ -218,26 +243,23 @@ export function mountFeedbackPage(container: HTMLElement): void {
       sevGroup.append(sevLbl, sevRow);
       dynamicSection.appendChild(sevGroup);
 
-      diagBtn.classList.remove("hidden");
-      diagBtn.textContent = attachDiagnostics
-        ? "✓ INCLUDE SANITIZED DIAGNOSTICS (ON)"
-        : "INCLUDE SANITIZED DIAGNOSTICS (OFF)";
+      diagCheckbox.checked = attachDiagnostics;
+      diagLabel.classList.remove("hidden");
       return;
     }
 
     // FEATURE REQUEST
     subjectGroup.classList.remove("hidden");
-    diagBtn.classList.add("hidden");
+    diagLabel.classList.add("hidden");
     subjectLbl.textContent = "FEATURE IDEA TITLE";
-    subjectInput.placeholder = "E.G., NEW CALCULATOR OR WORKFLOW ENHANCEMENT...";
+    subjectInput.placeholder = "E.G., NEW CALCULATOR OR WORKFLOW ENHANCEMENT";
     msgLbl.textContent = "HOW IT HELPS MECHANICS";
     msgTextarea.placeholder =
       "DESCRIBE HOW THIS FEATURE WOULD SAVE TIME OR IMPROVE SAFETY...";
   };
 
-  diagBtn.addEventListener("click", () => {
-    attachDiagnostics = !attachDiagnostics;
-    renderFormMode();
+  diagCheckbox.addEventListener("change", () => {
+    attachDiagnostics = diagCheckbox.checked;
   });
 
   fbTabBtn.addEventListener("click", () => {
@@ -256,7 +278,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   submitBtn.addEventListener("click", () => {
     if (submitting) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      showToast("OFFLINE — CONNECT TO SUBMIT FEEDBACK", "info");
+      showToast("OFFLINE — CONNECT TO SEND FEEDBACK", "info");
       updateOfflineBanner();
       return;
     }
@@ -276,7 +298,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
 
     submitting = true;
     submitBtn.disabled = true;
-    submitBtn.textContent = "SUBMITTING...";
+    submitBtn.textContent = "SENDING...";
 
     void (async () => {
       try {
@@ -309,13 +331,13 @@ export function mountFeedbackPage(container: HTMLElement): void {
         renderFormMode();
       } catch (err: unknown) {
         showToast(
-          err instanceof Error ? err.message : "COULD NOT SUBMIT WHILE OFFLINE",
+          err instanceof Error ? err.message : "COULD NOT SEND WHILE OFFLINE",
           "error"
         );
       } finally {
         submitting = false;
         submitBtn.disabled = false;
-        submitBtn.textContent = "SUBMIT";
+        submitBtn.textContent = getSendVerb();
       }
     })();
   });

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
 import {
   expect,
@@ -238,16 +237,25 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     }
     await page.evaluate(() => document.documentElement.style.setProperty("--ui-scale", "1"));
 
-    // Verify Workspace .json backup strictly excludes RULER calibration
+    // Verify Clean-Slate .ZIP backup strictly excludes device-local RULER calibration on restore
     await page.click("#rail-btn-profile");
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "EXPORT WORKSPACE", exact: true }).click();
+    await page.click("#btn-save-full-backup-zip");
     const download = await downloadPromise;
     const dlPath = await download.path();
     expect(dlPath).toBeTruthy();
-    const exportedJson = readFileSync(dlPath!, "utf8");
-    expect(exportedJson).not.toContain("wngman_ruler_cal_v1");
-    expect(exportedJson).not.toContain("pxPerMm");
+    await page.evaluate(() => localStorage.removeItem("wngman_ruler_cal_v1"));
+    const [calRestoreChooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.click("#btn-workspace-restore-backup")
+    ]);
+    await calRestoreChooser.setFiles(dlPath!);
+    await page.click("#btn-restore-my-workspace");
+    await page.click("#btn-post-restore-go-home");
+    const restoredCal = await page.evaluate(() =>
+      localStorage.getItem("wngman_ruler_cal_v1")
+    );
+    expect(restoredCal).toBeNull();
 
     // Two-Display zero-overflow & >= 44x44px check across all 4 viewports and DARK / LIGHT / RED themes
     const themes = ["dark", "light", "red"] as const;

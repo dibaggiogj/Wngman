@@ -43,14 +43,16 @@ import { copyDiagnosticsToClipboard } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform, normalizeStation3 } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { pickLocalFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
-import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
+import {
+  isCompactDisplayViewport,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  // 1. Mandatory 4-Item Unlock Gate Banner (2-line dash-free on mobile portrait when unlocked)
+  // 1. Mandatory 4-Item Unlock Gate Banner (Hidden visually once unlocked per P-2; DOM text preserved)
   const gateBanner = document.createElement("div");
   gateBanner.className = "profile-gate-banner";
   const gateLine1 = document.createElement("span");
@@ -62,13 +64,10 @@ export function mountProfilePage(container: HTMLElement): void {
   gateLine2.className = "profile-gate-line2 hidden";
   gateBanner.append(gateLine1, gateSep, gateLine2);
 
-  // 2. Mechanic Identity & Station Card (Collapsible + 1.5s Padlock)
+  // 2. Identity & Station Card (Collapsible + 700ms Padlock — P-4)
   const idShell = createCollapsibleProfileCard({
     cardId: "identity",
-    title: "MECHANIC IDENTITY & STATION",
-    titlePrimary: "MECHANIC IDENTITY",
-    titleSecondary: "STATION",
-    titleConnector: " & ",
+    title: "IDENTITY & STATION",
     canLock: () =>
       isIdentityComplete(getProfile())
         ? { ok: true }
@@ -124,7 +123,7 @@ export function mountProfilePage(container: HTMLElement): void {
   staInput.type = "text";
   staInput.id = "prof-station";
   staInput.setAttribute("list", "wngman-stations-datalist");
-  staInput.placeholder = "E.G., DAL, DEN, ANC, HNL...";
+  staInput.placeholder = "E.G., DAL, DEN, ANC";
   staInput.maxLength = 4;
   staInput.autocomplete = "off";
   staInput.setAttribute("autocorrect", "off");
@@ -142,19 +141,16 @@ export function mountProfilePage(container: HTMLElement): void {
 
   idShell.bodyEl.append(nameRow, staGroup);
 
-  // 2b. Expandable CERTIFICATIONS Wallet Card (Default RUN / TAXI + up to 7 additional cards)
+  // 2b. Expandable CERTIFICATIONS Wallet Card
   const certificationsSection = createCertificationsCard();
 
-  // 3. MY FLEETS Card (Collapsible + Red Border When Empty)
+  // 3. MY FLEETS Card
   const myFleetsSection = createMyFleetsCard();
 
-  // 4. Display & App Experience Card (Collapsible + 1.5s Padlock)
+  // 4. Display & Experience Card (Collapsible + 700ms Padlock — P-4 / P-6)
   const displayShell = createCollapsibleProfileCard({
     cardId: "display",
-    title: "DISPLAY & APP EXPERIENCE",
-    titlePrimary: "DISPLAY",
-    titleSecondary: "APP EXPERIENCE",
-    titleConnector: " & "
+    title: "DISPLAY & EXPERIENCE"
   });
 
   const modePair = document.createElement("div");
@@ -170,53 +166,95 @@ export function mountProfilePage(container: HTMLElement): void {
   const splitBtn = document.createElement("button");
   splitBtn.type = "button";
   splitBtn.className = "btn-secondary";
+  splitBtn.id = "btn-profile-split-guide";
   splitBtn.textContent = "TRY SPLIT SCREEN MODE";
   splitBtn.addEventListener("click", openSplitScreenGuideModal);
 
   modePair.append(installBtn, splitBtn);
 
+  const themeBox = document.createElement("div");
+  themeBox.className = "work-tips-box";
+  const themeLbl = document.createElement("div");
+  themeLbl.className = "work-tips-label";
+  themeLbl.textContent = "COLOR THEME";
+
   const themeSwitcherRow = document.createElement("div");
-  themeSwitcherRow.className = "step-pill-3 theme-switcher-row";
+  themeSwitcherRow.className = "theme-switcher-grid theme-switcher-row";
   themeSwitcherRow.dataset.singleRow = "true";
   themeSwitcherRow.setAttribute("role", "group");
   themeSwitcherRow.setAttribute("aria-label", "APP COLOR THEME");
+
+  const selectTheme = (theme: "dark" | "light" | "red"): void => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme =
+      theme === "light" ? "only light" : "only dark";
+    void updateProfile({ theme });
+  };
 
   const darkThemeBtn = document.createElement("button");
   darkThemeBtn.type = "button";
   darkThemeBtn.id = "btn-theme-dark";
   darkThemeBtn.className = "step-pill-btn";
   darkThemeBtn.textContent = "DARK";
-  darkThemeBtn.addEventListener("click", () => {
-    void updateProfile({ theme: "dark" });
-  });
+  darkThemeBtn.addEventListener("click", () => selectTheme("dark"));
 
   const lightThemeBtn = document.createElement("button");
   lightThemeBtn.type = "button";
   lightThemeBtn.id = "btn-theme-light";
   lightThemeBtn.className = "step-pill-btn";
   lightThemeBtn.textContent = "LIGHT";
-  lightThemeBtn.addEventListener("click", () => {
-    void updateProfile({ theme: "light" });
-  });
+  lightThemeBtn.addEventListener("click", () => selectTheme("light"));
 
   const redThemeBtn = document.createElement("button");
   redThemeBtn.type = "button";
   redThemeBtn.id = "btn-theme-red";
   redThemeBtn.className = "step-pill-btn";
   redThemeBtn.textContent = "RED";
-  redThemeBtn.addEventListener("click", () => {
-    void updateProfile({ theme: "red" });
-  });
+  redThemeBtn.addEventListener("click", () => selectTheme("red"));
 
   themeSwitcherRow.append(darkThemeBtn, lightThemeBtn, redThemeBtn);
+  themeBox.append(themeLbl, themeSwitcherRow);
+
+  // P-6: LEFT RAIL: ICONS | TEXT Segmented Choice
+  const leftRailBox = document.createElement("div");
+  leftRailBox.className = "work-tips-box";
+  leftRailBox.id = "profile-left-rail-box";
+  const leftRailLbl = document.createElement("div");
+  leftRailLbl.className = "work-tips-label";
+  leftRailLbl.textContent = "LEFT RAIL";
+
+  const leftRailSeg = document.createElement("div");
+  leftRailSeg.className = "cc-seg-2";
+  leftRailSeg.dataset.singleRow = "true";
+  leftRailSeg.setAttribute("role", "group");
+  leftRailSeg.setAttribute("aria-label", "LEFT RAIL");
 
   const railIconsBtn = document.createElement("button");
   railIconsBtn.type = "button";
-  railIconsBtn.className = "btn-secondary btn-full";
+  railIconsBtn.id = "btn-rail-mode-icons";
+  railIconsBtn.className = "step-pill-btn";
+  railIconsBtn.textContent = "ICONS";
   railIconsBtn.addEventListener("click", () => {
-    void updateProfile({ railIconsOnly: !getProfile().railIconsOnly });
+    if (!getProfile().railIconsOnly) {
+      void updateProfile({ railIconsOnly: true });
+    }
   });
 
+  const railTextBtn = document.createElement("button");
+  railTextBtn.type = "button";
+  railTextBtn.id = "btn-rail-mode-text";
+  railTextBtn.className = "step-pill-btn";
+  railTextBtn.textContent = "TEXT";
+  railTextBtn.addEventListener("click", () => {
+    if (getProfile().railIconsOnly) {
+      void updateProfile({ railIconsOnly: false });
+    }
+  });
+
+  leftRailSeg.append(railIconsBtn, railTextBtn);
+  leftRailBox.append(leftRailLbl, leftRailSeg);
+
+  // Borderless UI SCALE Box & Borderless 100% Scale Readout (G-2 / G-5)
   const scaleBox = document.createElement("div");
   scaleBox.className = "ui-scale-box";
   const scaleHead = document.createElement("div");
@@ -227,7 +265,8 @@ export function mountProfilePage(container: HTMLElement): void {
   const scaleMeta = document.createElement("div");
   scaleMeta.className = "ui-scale-meta";
   const scaleValSpan = document.createElement("span");
-  scaleValSpan.className = "pill pill-amber";
+  scaleValSpan.className = "ui-scale-readout tabular-nums";
+  scaleValSpan.id = "prof-ui-scale-readout";
   const scaleResetBtn = document.createElement("button");
   scaleResetBtn.type = "button";
   scaleResetBtn.className = "btn-secondary btn-xs";
@@ -269,7 +308,7 @@ export function mountProfilePage(container: HTMLElement): void {
   scaleSlider.addEventListener("blur", flushPendingScale);
   scaleBox.append(scaleHead, scaleSlider);
 
-  // Standard #5: WORK SCREEN TIPS: SHOW | HIDE Segmented Pill (0 edits to profile/store.ts)
+  // P-6: WORK SCREEN TIPS: SHOW | HIDE Segmented Choice
   const workTipsBox = document.createElement("div");
   workTipsBox.className = "work-tips-box";
   workTipsBox.id = "profile-work-tips-box";
@@ -278,7 +317,7 @@ export function mountProfilePage(container: HTMLElement): void {
   workTipsLbl.textContent = "WORK SCREEN TIPS";
 
   const workTipsSeg = document.createElement("div");
-  workTipsSeg.className = "mode-tabs";
+  workTipsSeg.className = "cc-seg-2";
   workTipsSeg.dataset.singleRow = "true";
   workTipsSeg.setAttribute("role", "group");
   workTipsSeg.setAttribute("aria-label", "WORK SCREEN TIPS");
@@ -286,7 +325,7 @@ export function mountProfilePage(container: HTMLElement): void {
   const tipsShowBtn = document.createElement("button");
   tipsShowBtn.type = "button";
   tipsShowBtn.id = "btn-work-tips-show";
-  tipsShowBtn.className = "mode-tab-btn";
+  tipsShowBtn.className = "step-pill-btn";
   tipsShowBtn.textContent = "SHOW";
   tipsShowBtn.addEventListener("click", () => {
     void setWorkScreenTipsMode("show");
@@ -295,7 +334,7 @@ export function mountProfilePage(container: HTMLElement): void {
   const tipsHideBtn = document.createElement("button");
   tipsHideBtn.type = "button";
   tipsHideBtn.id = "btn-work-tips-hide";
-  tipsHideBtn.className = "mode-tab-btn";
+  tipsHideBtn.className = "step-pill-btn";
   tipsHideBtn.textContent = "HIDE";
   tipsHideBtn.addEventListener("click", () => {
     void setWorkScreenTipsMode("hide");
@@ -326,23 +365,20 @@ export function mountProfilePage(container: HTMLElement): void {
   supportRow.append(feedbackBtn, openAdminBtn);
   displayShell.bodyEl.append(
     modePair,
-    themeSwitcherRow,
-    railIconsBtn,
+    themeBox,
+    leftRailBox,
     scaleBox,
     workTipsBox,
     supportRow
   );
 
-  // 5. Device Permissions Card
+  // 5. Device Permissions Card (1-Tap Chevron — P-3)
   const permsSection = createPermissionsCard();
 
-  // 6. Workspace Backup, Privacy & Diagnostics Card
+  // 6. Backup & Storage Card (Clean-Slate .ZIP-Only v1.0 — P-1 / P-4)
   const dataShell = createCollapsibleProfileCard({
     cardId: "workspace",
-    title: "LOCAL WORKSPACE, PRIVACY & DIAGNOSTICS",
-    titlePrimary: "LOCAL WORKSPACE",
-    titleSecondary: "PRIVACY & DIAGNOSTICS",
-    titleConnector: ", "
+    title: "BACKUP & STORAGE"
   });
 
   const softGateSection = createInstallSoftGateCard({
@@ -357,55 +393,6 @@ export function mountProfilePage(container: HTMLElement): void {
   const quickRestoreCard = createBlankProfileQuickRestoreCard();
   const storageHealthLine = createStorageHealthIndicatorEl();
   const unifiedBackupControls = createUnifiedWorkspaceBackupControls();
-
-  const ioPair = document.createElement("div");
-  ioPair.className = "profile-action-pair";
-
-  const expBtn = document.createElement("button");
-  expBtn.type = "button";
-  expBtn.className = "btn-secondary";
-  expBtn.textContent = "EXPORT WORKSPACE";
-  expBtn.addEventListener("click", () => {
-    void loadLazyChunk("BACKUP_EXPORT_JSON", () =>
-      import("@features/backup-io/backup-io")
-    )
-      .then((m) => m.exportWorkspaceJsonBackup())
-      .catch(() => {
-        showToast("BACKUP MODULE UNAVAILABLE", "error");
-      });
-  });
-
-  const impBtn = document.createElement("button");
-  impBtn.type = "button";
-  impBtn.className = "btn-secondary";
-  impBtn.textContent = "IMPORT WORKSPACE";
-  impBtn.addEventListener("click", () => {
-    void (async () => {
-      const file = await pickLocalFile(".json,application/json");
-      if (!file) return;
-      try {
-        const [ioMod, modals] = await Promise.all([
-          loadLazyChunk("BACKUP_IMPORT_JSON", () =>
-            import("@features/backup-io/backup-io")
-          ),
-          loadLazyChunk("BACKUP_MODALS", () =>
-            import("@features/backup-io/backup-modals")
-          )
-        ]);
-        await ioMod.importWorkspaceJsonBackup(
-          file,
-          modals.createInteractiveBackupRestoreOptions()
-        );
-        showToast("WORKSPACE RESTORED ON THIS DEVICE", "success");
-      } catch (err: unknown) {
-        showToast(
-          err instanceof Error ? err.message : "WORKSPACE IMPORT FAILED",
-          "error"
-        );
-      }
-    })();
-  });
-  ioPair.append(expBtn, impBtn);
 
   const diagPair = document.createElement("div");
   diagPair.className = "profile-action-pair";
@@ -457,12 +444,11 @@ export function mountProfilePage(container: HTMLElement): void {
   dataShell.bodyEl.append(
     storageHealthLine.lineEl,
     unifiedBackupControls.wrapEl,
-    ioPair,
     diagPair,
     wipeBtn
   );
 
-  // 7. 30-Day Collapsed Date-Accordion Work History Card
+  // 7. 30-Day Collapsed Date-Accordion Work History Card (1-Tap Chevron — P-3)
   const historySection = createWorkHistoryCard();
 
   // 8. Discreet 5-Tap Version Footer (Owner Admin 3FA Trigger)
@@ -567,6 +553,12 @@ export function mountProfilePage(container: HTMLElement): void {
     const prof = getProfile();
     const unlocked = isProfileUnlocked(prof);
 
+    // Keep live color-scheme lock synced with DARK / LIGHT / RED (WS-1)
+    if (typeof document !== "undefined") {
+      document.documentElement.style.colorScheme =
+        prof.theme === "light" ? "only light" : "only dark";
+    }
+
     const lastMissing = !prof.lastName.trim();
     const initMissing = !/^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase());
     const staMissing = normalizeStation3(prof.station).length !== 3;
@@ -584,7 +576,7 @@ export function mountProfilePage(container: HTMLElement): void {
     historySection.syncLockState();
 
     if (unlocked) {
-      gateBanner.className = "profile-gate-banner is-complete";
+      gateBanner.className = "profile-gate-banner is-complete hidden";
       gateBanner.removeAttribute("style");
       gateLine1.textContent = "✓ PROFILE COMPLETE";
       gateSep.classList.remove("hidden");
@@ -611,8 +603,10 @@ export function mountProfilePage(container: HTMLElement): void {
     }
 
     const standalone = detectDevicePlatform().isStandalone;
+    const compact = isCompactDisplayViewport();
     installBtn.classList.toggle("hidden", standalone);
-    modePair.classList.toggle("single-col", standalone);
+    modePair.classList.toggle("hidden", standalone && compact);
+    modePair.classList.toggle("single-col", standalone || compact);
 
     if (document.activeElement !== lastInput) lastInput.value = prof.lastName;
     if (document.activeElement !== initInput) initInput.value = prof.firstInitial;
@@ -627,9 +621,12 @@ export function mountProfilePage(container: HTMLElement): void {
       btn.classList.toggle("active", isActive);
       btn.setAttribute("aria-pressed", String(isActive));
     }
-    railIconsBtn.textContent = prof.railIconsOnly
-      ? "LEFT RAIL: TEXT"
-      : "LEFT RAIL: ICONS";
+
+    railIconsBtn.classList.toggle("active", prof.railIconsOnly);
+    railIconsBtn.setAttribute("aria-pressed", String(prof.railIconsOnly));
+    railTextBtn.classList.toggle("active", !prof.railIconsOnly);
+    railTextBtn.setAttribute("aria-pressed", String(!prof.railIconsOnly));
+
     scaleValSpan.textContent = `${prof.uiScale}%`;
     scaleSlider.value = String(prof.uiScale);
 
@@ -647,6 +644,15 @@ export function mountProfilePage(container: HTMLElement): void {
     certificationsSection.refresh();
     myFleetsSection.refresh();
   };
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", () => {
+      const standalone = detectDevicePlatform().isStandalone;
+      const compact = isCompactDisplayViewport();
+      modePair.classList.toggle("hidden", standalone && compact);
+      modePair.classList.toggle("single-col", standalone || compact);
+    });
+  }
 
   onWorkScreenTipsChange(() => {
     const tipsMode = getWorkScreenTipsMode();
