@@ -1,0 +1,187 @@
+/* ==========================================================================
+   DownLock HUD — Shift Board (LIVE BOARD | BOARD PHOTO) & Carrier Nose Filter
+   ========================================================================== */
+
+.shift-board-card { gap: 10px; }
+.shift-board-card.is-slim { padding-top: 9px; padding-bottom: 9px; gap: 0; }
+.shift-board-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.shift-board-toggle-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: none;
+  border-radius: var(--radius-ctrl);
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+.shift-board-toggle-btn.is-interactive:hover { color: var(--text); }
+.shift-board-title { font-size: 0.94rem; font-weight: 900; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shift-board-chevron { display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
+.shift-board-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.shift-board-body { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+
+/* G-1 Flat Vertical-Divider 2-Tab Bar: LIVE BOARD | BOARD PHOTO */
+.shift-board-tabs { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
+.shift-board-tab-btn { flex: 1 1 0; min-height: 44px; min-width: 44px; padding: 8px 10px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.shift-board-tab-btn + .shift-board-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
+.shift-board-tab-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
+.shift-board-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* Self-Assembling LIVE BOARD Panel (Dark Cockpit Nominal Cleanup) */
+.live-board-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.live-board-unlock-prompt { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.live-board-unlock-btn { min-height: 44px; padding: 8px 14px; }
+.live-board-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+
+/* LB-3 / G-2: Borderless LIVE • DAL • HH:MMZ readout; OFFLINE shifts amber at > 15m stale */
+.live-board-sync-badge {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-variant-numeric: slashed-zero tabular-nums;
+  min-width: 0;
+}
+.live-board-sync-badge.is-live { color: var(--text-muted); }
+.live-board-sync-badge.is-offline { color: var(--text); }
+.live-board-sync-badge.is-stale { color: var(--accent-ink); }
+
+.live-board-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.live-board-section-head { font-size: 0.74rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); padding: 2px 2px 0; font-variant-numeric: slashed-zero tabular-nums; }
+.live-board-list { border: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; overflow: hidden; display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.live-board-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 4px 5px 9px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; background: transparent; min-width: 0; }
+.live-board-row:last-child { border-bottom: none; }
+.live-board-row.is-ots { border-left-color: var(--red); }
+.live-board-row.is-help { border-left-color: var(--accent); }
+
+.live-board-status-btn,
+.live-board-status-pill {
+  position: relative;
+  min-height: 44px;
+  min-width: 58px;
+  padding: 6px 10px;
+  border-radius: var(--radius-ctrl);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.live-board-status-btn .ui-status-silhouette,
+.live-board-status-pill .ui-status-silhouette {
+  width: 0.88rem;
+  height: 0.88rem;
+}
+
+.live-board-status-pill { min-height: 32px; border: 1.5px solid var(--border-strong); }
+.live-board-status-pill.is-green { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--green-ink); }
+
+.live-board-status-btn.is-help,
+.live-board-status-pill.is-help {
+  background-color: var(--help-fill);
+  border: 1.5px solid var(--help-border);
+  color: var(--help-on-fill);
+  animation: wng-help-pulse 1.15s ease-in-out infinite;
+}
+
+.live-board-status-btn.is-ots,
+.live-board-status-pill.is-ots {
+  background-color: var(--red-fill);
+  border: 1.5px solid var(--red-fill-border);
+  color: var(--red-on-fill);
+}
+
+@keyframes wng-help-pulse {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--help-pulse-ring); }
+  50% { filter: brightness(1.08); box-shadow: 0 0 0 3px var(--help-pulse-ring); }
+}
+
+.live-board-inline-reason { font-size: 0.7rem; font-weight: 900; }
+.live-board-reason-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background-color: currentColor; flex-shrink: 0; }
+
+.live-board-open-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: none !important;
+  border-radius: var(--radius-pill);
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.live-board-open-btn:hover:not(:disabled) { background: transparent !important; color: var(--accent-ink); }
+.live-board-row-primary { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
+.live-board-tail-wrap { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; flex-shrink: 0; }
+.live-board-tail { font-size: 0.94rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; }
+.live-board-fleet { font-size: 0.75rem; font-weight: 900; color: var(--text); white-space: nowrap; }
+.live-board-flight-meta { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.live-board-crew-box { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); background: transparent; border: none; border-radius: 0; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; flex-shrink: 0; font-variant-numeric: slashed-zero tabular-nums; }
+
+/* Lazy STATUS DETAIL MODAL (<= 480px Flag Tap) */
+.status-detail-card { background-color: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-card); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.status-detail-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.status-detail-tail-wrap { display: flex; flex-direction: column; gap: 2px; }
+.status-detail-tail { font-size: 1.15rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; }
+.status-detail-sub { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); }
+.status-detail-field { display: flex; flex-direction: column; gap: 2px; }
+.status-detail-label { font-size: 0.68rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text-muted); }
+.status-detail-value { font-size: 0.94rem; font-weight: 900; color: var(--text); }
+.status-detail-meta { font-size: 0.8rem; font-weight: 800; color: var(--text); font-variant-numeric: slashed-zero tabular-nums; }
+.status-detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+/* BOARD PHOTO Tab */
+.shift-board-pages-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.shift-board-pages-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.shift-board-page-pill { min-height: 44px; padding: 8px 12px; border-radius: var(--radius-ctrl); font-size: 0.75rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
+.shift-board-page-pill.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
+.shift-board-meta-right { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.shift-board-local-badge { font-size: 0.68rem; letter-spacing: 0.04em; }
+.shift-board-preview-btn { width: 100%; min-height: 160px; max-height: 54dvh; padding: 0; border-radius: var(--radius-ctrl); overflow: hidden; background-color: var(--media-black); border: 1.5px solid var(--border-strong); display: flex; align-items: center; justify-content: center; }
+.shift-board-preview-btn:hover { border-color: var(--accent); }
+.shift-board-preview-img { display: block; width: 100%; max-height: 54dvh; object-fit: contain; }
+
+.tail-match-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tail-match-badges { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+@media (max-width: 700px) {
+  .tail-launcher-card > .tail-match-head-row:not(.hidden) { display: contents; }
+  .tail-launcher-card > .tail-match-head-row > .tail-match-status { order: 1; }
+  .tail-launcher-card > .tail-match-list { order: 2; }
+  .tail-launcher-card > .tail-match-head-row > #btn-home-show-all-carriers { order: 3; width: 100%; min-height: 44px; }
+  .shift-board-tab-btn { padding: 8px 6px; font-size: 0.72rem; letter-spacing: 0.02em; }
+  .live-board-status-btn { min-width: 58px; padding: 6px 8px; font-size: 0.7rem; gap: 4px; }
+  .live-board-row { padding: 5px 6px 5px 10px; gap: 6px; }
+  .live-board-open-btn { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding: 3px 0; }
+  .live-board-row-primary { justify-content: space-between; gap: 6px; }
+  .live-board-tail { font-size: 0.86rem; }
+  .live-board-fleet { font-size: 0.7rem; }
+  .live-board-flight-meta { font-size: 0.68rem; text-align: right; }
+  .live-board-crew-box { max-width: 100%; font-size: 0.68rem; padding: 0; }
+  .shift-board-local-badge { display: none !important; }
+  .shift-board-pages-bar { flex-wrap: nowrap; gap: 6px; }
+  .shift-board-pages-group { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .shift-board-pages-group::-webkit-scrollbar { display: none; }
+  .shift-board-page-pill { flex-shrink: 0; white-space: nowrap; padding: 8px 10px; }
+  .shift-board-meta-right { flex-shrink: 0; }
+}

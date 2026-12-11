@@ -1,0 +1,315 @@
+import { APP_NAME, APP_VERSION, WHATS_NEW_RELEASES } from "@shared/config/constants";
+import { detectDevicePlatform } from "@shared/lib/format";
+import { openCustomModal } from "@shared/ui/toast-modal";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
+
+export function appendGuideSteps(parent: HTMLElement, steps: readonly string[]): void {
+  const list = document.createElement("div");
+  list.className = "guide-steps-list";
+  steps.forEach((stepText, idx) => {
+    const row = document.createElement("div");
+    row.className = "guide-step";
+    const num = document.createElement("span");
+    num.className = "guide-step-num";
+    num.textContent = String(idx + 1);
+    const copy = document.createElement("span");
+    copy.textContent = stepText;
+    row.append(num, copy);
+    list.appendChild(row);
+  });
+  parent.appendChild(list);
+}
+
+export function openInstallAppModalBody(options: {
+  readonly isSamsung: boolean;
+  readonly canTriggerNativeInstall: boolean;
+  readonly onTriggerNativeInstall: () => void;
+}): void {
+  const platform = detectDevicePlatform();
+
+  openCustomModal({
+    title: "INSTALL FULL SCREEN APP",
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      if (platform.isStandalone) {
+        const note = document.createElement("div");
+        note.className = "modal-message";
+        note.textContent =
+          "DOWNLOCK HUD IS ALREADY RUNNING IN FULL-SCREEN STANDALONE APP MODE ON THIS DEVICE.";
+        bodyEl.appendChild(note);
+      } else if (platform.isIpad || platform.isIos) {
+        const containerWarn = document.createElement("div");
+        containerWarn.className = "install-container-warning";
+        containerWarn.textContent =
+          "ALREADY SET UP DOWNLOCK HUD IN SAFARI? EXPORT A BACKUP FIRST — THE HOME SCREEN ICON STARTS WITH SEPARATE STORAGE.";
+        bodyEl.appendChild(containerWarn);
+
+        appendGuideSteps(bodyEl, [
+          "Open downlockhud.app in Safari and tap the Share button (square with up arrow) in the top bar.",
+          "Scroll down and tap 'Add to Home Screen' (ensure 'Open as Web App' is enabled).",
+          "Tap 'Add' — launch DownLock HUD from your Home Screen icon for full-screen offline protection.",
+          "After launching from your Home Screen icon, tap 'RESTORE FROM BACKUP' on PROFILE to bring over any Safari setup."
+        ]);
+      } else if (options.canTriggerNativeInstall) {
+        appendGuideSteps(bodyEl, [
+          "Installing adds DownLock HUD to your Home Screen or taskbar in full-screen standalone mode.",
+          "All offline caches, local photos, and PDF documents stay stored on this device.",
+          "Tap 'INSTALL' below to launch your device's native install prompt."
+        ]);
+      } else if (options.isSamsung) {
+        appendGuideSteps(bodyEl, [
+          "Tap the menu icon (≡) in Samsung Internet (or tap the '+' install icon in the address bar).",
+          "Select 'Add page to' -> 'Home screen'.",
+          "Confirm 'Install' to launch DownLock HUD in full-screen standalone mode."
+        ]);
+      } else {
+        appendGuideSteps(bodyEl, [
+          "Tap your browser menu (⋮ or ⋯) in the corner of the screen.",
+          "Select 'Install app' or 'Add to Home Screen'.",
+          "Confirm to launch DownLock HUD in full-screen standalone mode."
+        ]);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+
+      if (!platform.isStandalone && options.canTriggerNativeInstall) {
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn-secondary";
+        cancelBtn.textContent = "CANCEL";
+        cancelBtn.addEventListener("click", handle.close);
+
+        const installBtn = document.createElement("button");
+        installBtn.type = "button";
+        installBtn.className = "btn-primary";
+        installBtn.textContent = "INSTALL";
+        installBtn.addEventListener("click", () => {
+          handle.close();
+          options.onTriggerNativeInstall();
+        });
+
+        actions.append(cancelBtn, installBtn);
+      } else {
+        const doneBtn = document.createElement("button");
+        doneBtn.type = "button";
+        doneBtn.className = "btn-secondary";
+        doneBtn.textContent = "CLOSE";
+        doneBtn.addEventListener("click", handle.close);
+        actions.appendChild(doneBtn);
+      }
+
+      bodyEl.appendChild(actions);
+    }
+  });
+}
+
+export function openSplitScreenGuideModal(): void {
+  const platform = detectDevicePlatform();
+
+  openCustomModal({
+    title: "TRY SPLIT SCREEN MODE",
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      if (platform.isIpad) {
+        appendGuideSteps(bodyEl, [
+          "Tap the three multitasking dots (•••) at the very top center of your iPad screen.",
+          "Choose 'Split View' or 'Slide Over' to dock DownLock HUD to one side.",
+          "Select your manual viewer or logbook app on the other half for side-by-side LOTO & walkaround tracking."
+        ]);
+      } else if (platform.isAndroid) {
+        appendGuideSteps(bodyEl, [
+          "Open your Android Recents / app switcher view.",
+          "Tap the app icon at the top of the card and select 'Open in split screen view'.",
+          "Choose your second app for side-by-side reference."
+        ]);
+      } else {
+        appendGuideSteps(bodyEl, [
+          "On Windows: press Win + Left Arrow (or Right Arrow) to snap DownLock HUD to half your display.",
+          "On macOS / mobile: use window tiling or tablet Split View to keep LOTO & NOTEPAD visible beside manuals."
+        ]);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "btn-secondary";
+      doneBtn.textContent = "CLOSE";
+      doneBtn.addEventListener("click", handle.close);
+      actions.appendChild(doneBtn);
+      bodyEl.appendChild(actions);
+    }
+  });
+}
+
+export function openIpadNoiseFilterModal(): void {
+  openCustomModal({
+    title: "IPAD NOISE FILTER (VOICE ISOLATION)",
+    titlePrimary: "IPAD NOISE FILTER",
+    titleSecondary: "(VOICE ISOLATION)",
+    titleConnector: " ",
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const livePill = document.createElement("div");
+      livePill.className = "guide-live-pill";
+      const dot = document.createElement("span");
+      dot.className = "guide-mic-dot";
+      const pillText = document.createElement("span");
+      pillText.textContent = "ENABLE WHILE ORANGE MIC DOT IS ACTIVE";
+      livePill.append(dot, pillText);
+      bodyEl.appendChild(livePill);
+
+      appendGuideSteps(bodyEl, [
+        "Tap 'JOIN VOICE' inside a CREW COMMS room first so your iPad microphone is active.",
+        "Swipe down from the top-right corner of your iPad to open Control Center and tap 'Mic Mode' at the top.",
+        "Select 'Voice Isolation' to block APU, jet, and hangar roar — iPadOS remembers this automatically."
+      ]);
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "btn-secondary";
+      doneBtn.textContent = "CLOSE";
+      doneBtn.addEventListener("click", handle.close);
+      actions.appendChild(doneBtn);
+      bodyEl.appendChild(actions);
+    }
+  });
+}
+
+export function openPrivacyAndArchitectureModal(): void {
+  openCustomModal({
+    title: "PRIVACY & HOW IT WORKS",
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      appendGuideSteps(bodyEl, [
+        `${APP_NAME}™ runs on a single origin (downlockhud.app) with zero third-party CDNs, zero analytics trackers, and zero airline or Google logins.`,
+        "All photos, certification card scans, local LIBRARY PDFs and quick reference cards, and ETOPS tail memory stay stored strictly on this device.",
+        "Public FAA Registry, NWS/NOAA weather, and flight arrival data route through stateless edge caching without storing personal data.",
+        "CREW COMMS rooms are station-isolated and Crew-QR gated: audio uses encrypted WebRTC over port 443 and text chat auto-wipes after 10 hours."
+      ]);
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "btn-secondary";
+      doneBtn.textContent = "CLOSE";
+      doneBtn.addEventListener("click", handle.close);
+      actions.appendChild(doneBtn);
+      bodyEl.appendChild(actions);
+    }
+  });
+}
+
+export function openWhatsNewModalBody(): void {
+  let activeTab: "highlights" | "changelog" = "highlights";
+
+  openCustomModal({
+    title: `WHAT'S NEW — V${APP_VERSION}`,
+    size: "lg",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const latest = WHATS_NEW_RELEASES[0];
+
+      const tabsBar = document.createElement("div");
+      tabsBar.className = "wn-tabs-bar";
+
+      const hlTab = document.createElement("button");
+      hlTab.type = "button";
+      hlTab.className = "wn-tab-btn active";
+      hlTab.textContent = "HIGHLIGHTS";
+
+      const logTab = document.createElement("button");
+      logTab.type = "button";
+      logTab.className = "wn-tab-btn";
+      logTab.textContent = "CHANGELOG";
+
+      tabsBar.append(hlTab, logTab);
+
+      const content = document.createElement("div");
+      content.className = "wn-body";
+
+      const renderTabContent = (): void => {
+        hlTab.classList.toggle("active", activeTab === "highlights");
+        logTab.classList.toggle("active", activeTab === "changelog");
+        content.innerHTML = "";
+
+        if (activeTab === "highlights" && latest) {
+          const banner = document.createElement("div");
+          banner.className = "wn-latest-banner";
+          setTwoDisplayHeading(
+            banner,
+            `V${latest.version} (${latest.date})`,
+            latest.summary,
+            " — "
+          );
+          content.appendChild(banner);
+
+          const list = document.createElement("div");
+          list.className = "wn-highlight-list";
+          for (const item of latest.highlights) {
+            const card = document.createElement("div");
+            card.className = "wn-highlight-card";
+            const t = document.createElement("div");
+            t.className = "wn-highlight-title";
+            t.textContent = item.title;
+            const d = document.createElement("div");
+            d.className = "wn-highlight-detail";
+            d.textContent = item.detail;
+            card.append(t, d);
+            list.appendChild(card);
+          }
+          content.appendChild(list);
+        } else {
+          const logList = document.createElement("div");
+          logList.className = "wn-log-list";
+          for (const rel of WHATS_NEW_RELEASES) {
+            const entry = document.createElement("div");
+            entry.className = "wn-log-entry";
+            const head = document.createElement("div");
+            head.className = "wn-log-head";
+            head.textContent = `VERSION ${rel.version} • ${rel.date}`;
+            const ul = document.createElement("ul");
+            ul.className = "wn-log-bullets";
+            for (const b of rel.bullets) {
+              const li = document.createElement("li");
+              li.textContent = b;
+              ul.appendChild(li);
+            }
+            entry.append(head, ul);
+            logList.appendChild(entry);
+          }
+          content.appendChild(logList);
+        }
+      };
+
+      hlTab.addEventListener("click", () => {
+        activeTab = "highlights";
+        renderTabContent();
+      });
+      logTab.addEventListener("click", () => {
+        activeTab = "changelog";
+        renderTabContent();
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "btn-secondary";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      actions.appendChild(closeBtn);
+
+      bodyEl.append(tabsBar, content, actions);
+      renderTabContent();
+    }
+  });
+}

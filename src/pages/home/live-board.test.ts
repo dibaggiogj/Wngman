@@ -1,0 +1,384 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addAircraftLotoItem,
+  addAircraftNote,
+  getOpenAircraftTabs,
+  initAircraftStore,
+  openOrFocusAircraftTab,
+  refreshAircraftFlightData,
+  setAircraftBoardStatus,
+  tapAircraftCowlDoorCard,
+  toggleAircraftArea
+} from "@entities/aircraft/store";
+import {
+  addHomeNote,
+  getHomeWorkspace,
+  initHomeWorkspaceStore
+} from "@entities/home-workspace/store";
+import {
+  LIVE_BOARD_INACTIVITY_MS,
+  compareTailsNaturalNumeric,
+  formatLiveBoardCrewSummary,
+  loadCachedLiveBoardSnapshot,
+  partitionAndSortLiveBoard,
+  purgeCachedLiveBoards,
+  sanitizeAircraftStatusReason,
+  saveCachedLiveBoardSnapshot,
+  type LiveBoardEntry
+} from "@entities/live-board/model";
+import {
+  initProfileStore,
+  isCrewUnlocked,
+  isProfileCardLocked,
+  updateProfile
+} from "@entities/profile/store";
+import { openAircraftStatusModal } from "@pages/aircraft/aircraft-status-modal";
+import {
+  PROFILE_PADLOCK_HOLD_MS,
+  createCollapsibleProfileCard
+} from "@pages/profile/profile-card-lock";
+import { HOLD_CONFIRM_MS, IDB_STORES } from "@shared/config/constants";
+import { idbClear } from "@shared/storage/idb";
+import { closeAllModals } from "@shared/ui/toast-modal";
+
+function firePointer(
+  target: EventTarget,
+  type: string,
+  init: { pointerId?: number; button?: number; clientX?: number; clientY?: number } = {}
+): void {
+  const ev = new Event(type, { bubbles: true, cancelable: true }) as PointerEvent;
+  Object.defineProperty(ev, "pointerId", { value: init.pointerId ?? 1 });
+  Object.defineProperty(ev, "button", { value: init.button ?? 0 });
+  Object.defineProperty(ev, "clientX", { value: init.clientX ?? 40 });
+  Object.defineProperty(ev, "clientY", { value: init.clientY ?? 40 });
+  target.dispatchEvent(ev);
+}
+
+function makeBoardEntry(
+  overrides: Partial<LiveBoardEntry> & { readonly tail: string }
+): LiveBoardEntry {
+  return {
+    tail: overrides.tail,
+    turnId: overrides.turnId ?? `turn_${overrides.tail}`,
+    stationIcao: overrides.stationIcao ?? "KDAL",
+    fleet: overrides.fleet ?? "737-800",
+    area: overrides.area ?? "LINE",
+    status: overrides.status ?? "GREEN",
+    statusReason: overrides.statusReason ?? "",
+    statusUpdatedBy: overrides.statusUpdatedBy ?? "SMITH J",
+    statusUpdatedAt: overrides.statusUpdatedAt ?? 1_780_000_000_000,
+    flight: overrides.flight ?? "",
+    gate: overrides.gate ?? "C12",
+    ron: overrides.ron ?? "",
+    eta: overrides.eta ?? "18:30",
+    crewNames: overrides.crewNames ?? ["SMITH J"],
+    crewCount: overrides.crewCount ?? 1,
+    lastActionAt: overrides.lastActionAt ?? 1_780_000_000_000
+  };
+}
+
+describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status Auto-Clear & 700ms Profile Lock", () => {
+  beforeEach(async () => {
+    closeAllModals();
+    document.body.innerHTML = "";
+    await idbClear(IDB_STORES.PROFILE_PREFS);
+    await idbClear(IDB_STORES.AIRCRAFT_TABS);
+    await idbClear(IDB_STORES.HOME_WORKSPACE);
+    await initProfileStore();
+    await updateProfile({
+      lastName: "SMITH",
+      firstInitial: "J",
+      station: "DAL",
+      myFleets: { commercialEnabled: true, gaEnabled: false, fleets: ["737-800"] }
+    });
+    await initHomeWorkspaceStore();
+    await initAircraftStore();
+  });
+
+  afterEach(() => {
+    closeAllModals();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("aligns PROFILE padlock hold duration strictly to global HOLD_CONFIRM_MS (700ms) with 12px drag cancel", async () => {
+    vi.useFakeTimers();
+    expect(HOLD_CONFIRM_MS).toBe(700);
+    expect(PROFILE_PADLOCK_HOLD_MS).toBe(700);
+
+    const card = createCollapsibleProfileCard({
+      cardId: "display",
+      title: "DISPLAY & APP EXPERIENCE"
+    });
+    document.body.appendChild(card.cardEl);
+    const btn = card.cardEl.querySelector<HTMLButtonElement>(
+      ".profile-card-lock-btn"
+    )!;
+    expect(isProfileCardLocked("display")).toBe(false);
+
+    // 1. Short tap (< 700ms) MUST NOT lock card
+    firePointer(btn, "pointerdown", { pointerId: 1, clientX: 40, clientY: 40 });
+    vi.advanceTimersByTime(450);
+    firePointer(window, "pointerup", { pointerId: 1, clientX: 40, clientY: 40 });
+    expect(isProfileCardLocked("display")).toBe(false);
+
+    // 2. Drag > 12px cancels active hold
+    firePointer(btn, "pointerdown", { pointerId: 2, clientX: 40, clientY: 40 });
+    firePointer(window, "pointermove", { pointerId: 2, clientX: 60, clientY: 40 });
+    vi.advanceTimersByTime(800);
+    expect(isProfileCardLocked("display")).toBe(false);
+
+    // 3. Steady 700ms hold locks card cleanly
+    firePointer(btn, "pointerdown", { pointerId: 3, clientX: 40, clientY: 40 });
+    vi.advanceTimersByTime(700);
+    await vi.runAllTimersAsync();
+    expect(isProfileCardLocked("display")).toBe(true);
+  });
+
+  it("partitions LINE (top) and HGR (bottom), sorts OTS -> HELP -> GREEN + natural numeric tail order, and prunes > 6h entries", () => {
+    const now = 1_780_050_000_000;
+    expect(compareTailsNaturalNumeric("N702WN", "N1004WN")).toBeLessThan(0);
+    expect(compareTailsNaturalNumeric("N89", "N702")).toBeLessThan(0);
+
+    const entries: LiveBoardEntry[] = [
+      makeBoardEntry({
+        tail: "N1004WN",
+        area: "LINE",
+        status: "HELP",
+        statusReason: "TUG / GSE",
+        lastActionAt: now - 10_000
+      }),
+      makeBoardEntry({
+        tail: "N950WN",
+        area: "LINE",
+        status: "GREEN",
+        lastActionAt: now - 20_000
+      }),
+      makeBoardEntry({
+        tail: "N702WN",
+        area: "LINE",
+        status: "HELP",
+        statusReason: "HANDS",
+        lastActionAt: now - 30_000
+      }),
+      makeBoardEntry({
+        tail: "N801WN",
+        area: "LINE",
+        status: "OTS",
+        statusReason: "PARTS",
+        lastActionAt: now - 5_000
+      }),
+      makeBoardEntry({
+        tail: "N220WN",
+        area: "LINE",
+        status: "OTS",
+        statusReason: "INSP / RII",
+        lastActionAt: now - 15_000
+      }),
+      makeBoardEntry({
+        tail: "N500ST",
+        area: "LINE",
+        status: "OTS",
+        lastActionAt: now - LIVE_BOARD_INACTIVITY_MS - 1_000
+      }),
+      makeBoardEntry({
+        tail: "N918WN",
+        area: "HGR",
+        status: "GREEN",
+        lastActionAt: now - 40_000
+      }),
+      makeBoardEntry({
+        tail: "N304WN",
+        area: "HGR",
+        status: "OTS",
+        statusReason: "AVIONICS",
+        lastActionAt: now - 12_000
+      })
+    ];
+
+    const { line, hgr } = partitionAndSortLiveBoard(entries, now);
+    expect(line.map((e) => `${e.status}:${e.tail}`)).toEqual([
+      "OTS:N220WN",
+      "OTS:N801WN",
+      "HELP:N702WN",
+      "HELP:N1004WN",
+      "GREEN:N950WN"
+    ]);
+    expect(hgr.map((e) => `${e.status}:${e.tail}`)).toEqual([
+      "OTS:N304WN",
+      "GREEN:N918WN"
+    ]);
+
+    expect(
+      formatLiveBoardCrewSummary(
+        ["BROWN J.", "JONES M.", "SMITH K.", "CLARK R."],
+        6,
+        2
+      )
+    ).toBe("BROWN J, JONES M (6)");
+    expect(
+      formatLiveBoardCrewSummary(["BROWN J.", "JONES M."], 2, 3)
+    ).toBe("BROWN J, JONES M");
+  });
+
+  it("auto-clears statusReason when selecting GREEN / NORMAL in AIRCRAFT STATUS MODAL and toggles LINE <-> HGR cleanly", async () => {
+    expect(sanitizeAircraftStatusReason("  tug / gse  ", "HELP")).toBe(
+      "TUG / GSE"
+    );
+    expect(
+      sanitizeAircraftStatusReason("12345678901234567890EXTRA", "OTS")
+    ).toBe("12345678901234567890");
+    expect(sanitizeAircraftStatusReason("PARTS", "GREEN")).toBe("");
+
+    const added = await openOrFocusAircraftTab("N8712L", {
+      autoFetchFlight: false
+    });
+    expect(added.ok).toBe(true);
+    const acId = added.aircraft!.id;
+    expect(added.aircraft!.area).toBe("LINE");
+    expect(added.aircraft!.boardStatus).toBe("GREEN");
+
+    // Toggle LINE -> HGR
+    const nextArea = await toggleAircraftArea(acId);
+    expect(nextArea).toBe("HGR");
+
+    // Set HELP + reason via AIRCRAFT STATUS MODAL
+    openAircraftStatusModal(acId);
+    const helpBtn = document.querySelector<HTMLButtonElement>(
+      '[data-status-choice="HELP"]'
+    )!;
+    const reasonInput = document.querySelector<HTMLInputElement>(
+      "#inp-ac-status-reason"
+    )!;
+    const saveBtn = document.querySelector<HTMLButtonElement>(
+      "#btn-ac-status-save"
+    )!;
+
+    helpBtn.click();
+    reasonInput.value = "tug / gse";
+    reasonInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(reasonInput.value).toBe("TUG / GSE");
+    saveBtn.click();
+
+    await new Promise((r) => setTimeout(r, 15));
+    await setAircraftBoardStatus(acId, "HELP", "TUG / GSE");
+
+    // Reopen AIRCRAFT STATUS MODAL -> tapping GREEN / NORMAL immediately clears reason input
+    openAircraftStatusModal(acId);
+    const greenBtn = document.querySelector<HTMLButtonElement>(
+      '[data-status-choice="GREEN"]'
+    )!;
+    const modalInput2 = document.querySelector<HTMLInputElement>(
+      "#inp-ac-status-reason"
+    )!;
+    expect(modalInput2.value).toBe("TUG / GSE");
+    greenBtn.click();
+    expect(modalInput2.value).toBe("");
+    expect(modalInput2.disabled).toBe(true);
+    document
+      .querySelector<HTMLButtonElement>("#btn-ac-status-save")!
+      .click();
+    await new Promise((r) => setTimeout(r, 15));
+
+    const reopenedTabs = await initAircraftStore();
+    expect(reopenedTabs[0]?.boardStatus).toBe("GREEN");
+    expect(reopenedTabs[0]?.statusReason).toBe("");
+    expect(reopenedTabs[0]?.area).toBe("HGR");
+  });
+
+  it("isolates IndexedDB offline LIVE BOARD snapshots by groupId+station and purges prior group caches without touching HOME NOTEPAD", async () => {
+    await addHomeNote("KEEP SHIFT NOTE SAFE", "SMITH J.");
+    await saveCachedLiveBoardSnapshot({
+      groupId: "GRP_ALPHA",
+      stationIcao: "KDAL",
+      aircraft: [makeBoardEntry({ tail: "N702WN" })],
+      fetchedAt: 1_780_000_100_000
+    });
+    await saveCachedLiveBoardSnapshot({
+      groupId: "GRP_BRAVO",
+      stationIcao: "KDAL",
+      aircraft: [makeBoardEntry({ tail: "N999BB" })],
+      fetchedAt: 1_780_000_200_000
+    });
+
+    const alpha = await loadCachedLiveBoardSnapshot("GRP_ALPHA", "KDAL");
+    const bravo = await loadCachedLiveBoardSnapshot("GRP_BRAVO", "KDAL");
+    const otherStation = await loadCachedLiveBoardSnapshot("GRP_ALPHA", "KDEN");
+    expect(alpha?.aircraft.map((a) => a.tail)).toEqual(["N702WN"]);
+    expect(bravo?.aircraft.map((a) => a.tail)).toEqual(["N999BB"]);
+    expect(otherStation).toBeNull();
+
+    // Switching to GRP_BRAVO purges GRP_ALPHA live_board:* entries while keeping HOME NOTEPAD untouched
+    await purgeCachedLiveBoards("GRP_BRAVO");
+    expect(await loadCachedLiveBoardSnapshot("GRP_ALPHA", "KDAL")).toBeNull();
+    expect(
+      (await loadCachedLiveBoardSnapshot("GRP_BRAVO", "KDAL"))?.aircraft[0]?.tail
+    ).toBe("N999BB");
+    expect(getHomeWorkspace().notes[0]?.text).toBe("KEEP SHIFT NOTE SAFE");
+  });
+
+  it("Q14.3: skips /api/flight when Crew-locked (0 network calls) and preserves all local aircraft data on 403 CREW_TOKEN_REVOKED", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    // 1. Unauthenticated (!isCrewUnlocked): zero /api/flight requests on aircraft add or manual refresh call
+    expect(isCrewUnlocked()).toBe(false);
+    const added = await openOrFocusAircraftTab("N8712L");
+    expect(added.ok).toBe(true);
+    const flightCallsWhileLocked = fetchSpy.mock.calls.filter((c) =>
+      String(c[0]).includes("/api/flight")
+    );
+    expect(flightCallsWhileLocked).toHaveLength(0);
+
+    const lockedRefresh = await refreshAircraftFlightData(
+      added.aircraft!.id,
+      true
+    );
+    expect(lockedRefresh.ok).toBe(false);
+    expect(lockedRefresh.crewLocked).toBe(true);
+
+    // 2. Add local LOTO, open cowl, and note, then simulate mid-shift 403 CREW_TOKEN_REVOKED on /api/flight
+    const acId = added.aircraft!.id;
+    await addAircraftLotoItem(acId, {
+      type: "cb",
+      location: "P6-1 A4",
+      description: "FUEL BOOST PUMP"
+    });
+    await tapAircraftCowlDoorCard(acId, "eng_1_fan");
+    await addAircraftNote(acId, "CHECK IDG OIL LEVEL");
+
+    await updateProfile({
+      crewToken: "wng_revoked_test_token.sig",
+      crewGroupId: "GRP_REV"
+    });
+    expect(isCrewUnlocked()).toBe(true);
+
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
+      const u = String(input);
+      if (u.includes("/api/flight")) {
+        return new Response(
+          JSON.stringify({
+            error: "CREW QR ROTATED",
+            code: "CREW_TOKEN_REVOKED"
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    });
+
+    const revokedRes = await refreshAircraftFlightData(acId, true);
+    expect(revokedRes.ok).toBe(false);
+    expect(revokedRes.revoked).toBe(true);
+    expect(isCrewUnlocked()).toBe(false);
+
+    // Local aircraft tab, LOTO item, open cowl state, and checklist note MUST remain 100% intact
+    const tabsAfter = getOpenAircraftTabs();
+    expect(tabsAfter).toHaveLength(1);
+    expect(tabsAfter[0]?.loto).toHaveLength(1);
+    expect(tabsAfter[0]?.cowlDoorStates["eng_1_fan"]).toBe("open");
+    expect(tabsAfter[0]?.notes[0]?.text).toBe("CHECK IDG OIL LEVEL");
+  });
+});
