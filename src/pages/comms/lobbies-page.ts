@@ -244,7 +244,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
     switchQrBtn.classList.toggle("hidden", !unlocked);
     refreshBtn.classList.toggle("hidden", !unlocked);
 
-    shareCrewQrBtn.textContent = grace.inGrace
+    shareCrewQrLbl.textContent = grace.inGrace
       ? "SCAN NEW QR"
       : "SHARE QR";
     shareCrewQrBtn.classList.toggle("is-locked", grace.inGrace);

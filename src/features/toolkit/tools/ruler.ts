@@ -256,20 +256,27 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       if (isWhole) {
         const wholeIn = step / inchSubdiv;
         ctx.fillStyle = accentCol || textCol;
-        ctx.textAlign = step === 0 ? "left" : "center";
-        ctx.fillText(
-          step === 0 ? `0 IN (1/${inchSubdiv}")` : `${wholeIn}"`,
-          step === 0 ? xDev + Math.round(3 * geom.dpr) : xDev,
-          Math.round(33 * geom.dpr)
-        );
+        ctx.textAlign = "center";
+        ctx.fillText(`${wholeIn}"`, xDev, Math.round(33 * geom.dpr));
       }
     }
+
+    ctx.fillStyle = mutedCol || textCol;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(
+      `IN (1/${inchSubdiv}")`,
+      canvas.width - Math.round(8 * geom.dpr),
+      midY - Math.round(5 * geom.dpr)
+    );
 
     // Bottom Edge: MILLIMETERS (1 mm / 5 mm / 10 mm ticks, raw CSS-px geometry * dpr)
     const maxMmSteps = Math.floor(usableCssPx / geom.mmStepPx);
     const botDev = canvas.height;
-    ctx.textBaseline = "bottom";
     ctx.font = `900 ${Math.round(10 * geom.dpr)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    ctx.textBaseline = "top";
+    ctx.fillText("MM", canvas.width - Math.round(8 * geom.dpr), midY + Math.round(5 * geom.dpr));
+    ctx.textBaseline = "bottom";
 
     for (let mm = 0; mm <= maxMmSteps; mm += 1) {
       const xCss = ORIGIN_OFFSET_CSS_PX + mm * geom.mmStepPx;
@@ -287,12 +294,8 @@ export function renderTool(bodyEl: HTMLElement): () => void {
 
       if (isCm) {
         ctx.fillStyle = accentCol || textCol;
-        ctx.textAlign = mm === 0 ? "left" : "center";
-        ctx.fillText(
-          mm === 0 ? "0 MM" : `${mm}`,
-          mm === 0 ? xDev + Math.round(3 * geom.dpr) : xDev,
-          botDev - Math.round(31 * geom.dpr)
-        );
+        ctx.textAlign = "center";
+        ctx.fillText(`${mm}`, xDev, botDev - Math.round(31 * geom.dpr));
       }
     }
   };

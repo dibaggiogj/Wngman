@@ -137,6 +137,7 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const timeChips = document.createElement("div");
   timeChips.className = "tool-chip-row";
+  const presetBtns: [number, HTMLButtonElement][] = [];
   for (const presetMin of [1, 3, 5, 10, 15, 60]) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -147,17 +148,23 @@ export function renderTool(bodyEl: HTMLElement): void {
       secField.inputEl.value = "0";
       recalc();
     });
+    presetBtns.push([presetMin, btn]);
     timeChips.appendChild(btn);
   }
 
   shell.inputsEl.append(psiRow, timeRow, timeChips);
 
   const recalc = (): void => {
+    const mins = Number.parseFloat(minField.inputEl.value || "0");
+    const secs = Number.parseFloat(secField.inputEl.value || "0");
+    for (const [pMin, btn] of presetBtns) {
+      btn.classList.toggle("active", secs === 0 && Math.abs(mins - pMin) < 1e-6);
+    }
     const res = computeLeakRate({
       startPsi: Number.parseFloat(startField.inputEl.value),
       endPsi: Number.parseFloat(endField.inputEl.value),
-      minutes: Number.parseFloat(minField.inputEl.value || "0"),
-      seconds: Number.parseFloat(secField.inputEl.value || "0")
+      minutes: mins,
+      seconds: secs
     });
 
     shell.setFormula(res.equation, res.substituted);

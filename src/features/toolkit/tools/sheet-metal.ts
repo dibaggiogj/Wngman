@@ -24,6 +24,7 @@ export interface BendCalcResult {
   readonly setbackIn: number;
   readonly flatLengthIn: number | null;
   readonly bendTangentLine1In: number | null;
+  readonly bendTangentLine2In: number | null;
   readonly equation: string;
   readonly substituted: string;
 }
@@ -52,6 +53,7 @@ export function computeSheetMetalBend(input: BendCalcInput): BendCalcResult {
       setbackIn: 0,
       flatLengthIn: null,
       bendTangentLine1In: null,
+      bendTangentLine2In: null,
       equation: eq,
       substituted: "AWAITING VALID BEND GEOMETRY"
     };
@@ -60,20 +62,12 @@ export function computeSheetMetalBend(input: BendCalcInput): BendCalcResult {
   const bendAllowanceIn = (Math.PI / 180) * A * (R + K * T);
   const setbackIn = (R + T) * Math.tan(((A / 2) * Math.PI) / 180);
 
-  let flatLengthIn: number | null = null;
-  let bendTangentLine1In: number | null = null;
-
-  if (
-    typeof leg1In === "number" &&
-    Number.isFinite(leg1In) &&
-    leg1In > setbackIn &&
-    typeof leg2In === "number" &&
-    Number.isFinite(leg2In) &&
-    leg2In > setbackIn
-  ) {
-    flatLengthIn = leg1In + leg2In - 2 * setbackIn + bendAllowanceIn;
-    bendTangentLine1In = leg1In - setbackIn;
-  }
+  const okLeg1 = typeof leg1In === "number" && Number.isFinite(leg1In) && leg1In > setbackIn;
+  const okLeg2 = typeof leg2In === "number" && Number.isFinite(leg2In) && leg2In > setbackIn;
+  const bendTangentLine1In = okLeg1 ? leg1In - setbackIn : null;
+  const bendTangentLine2In = okLeg2 ? leg2In - setbackIn : null;
+  const flatLengthIn =
+    okLeg1 && okLeg2 ? leg1In + leg2In - 2 * setbackIn + bendAllowanceIn : null;
 
   const substituted = `BA = 0.017453 × ${A}° × (${R.toFixed(4)} + ${K.toFixed(3)} × ${T.toFixed(4)}) = ${bendAllowanceIn.toFixed(4)}"   |   SB = (${R.toFixed(4)} + ${T.toFixed(4)}) × tan(${(A / 2).toFixed(1)}°) = ${setbackIn.toFixed(4)}"`;
 
@@ -83,6 +77,7 @@ export function computeSheetMetalBend(input: BendCalcInput): BendCalcResult {
     setbackIn,
     flatLengthIn,
     bendTangentLine1In,
+    bendTangentLine2In,
     equation: eq,
     substituted
   };
@@ -256,6 +251,15 @@ export function renderTool(bodyEl: HTMLElement): void {
                 : "---"
           }
         ];
+        if (leg2F.inputEl.value.trim().length > 0) {
+          secondary.push({
+            label: "BEND TANGENT LINE 2",
+            value:
+              res.bendTangentLine2In !== null
+                ? `${res.bendTangentLine2In.toFixed(4)}"`
+                : "ENTER LEG 2 > SB"
+          });
+        }
         shell.setOutput({
           label: "BEND ALLOWANCE (BA)",
           primary: `BA = ${res.bendAllowanceIn.toFixed(4)}"  •  SB = ${res.setbackIn.toFixed(4)}"`,
@@ -300,6 +304,7 @@ export function renderTool(bodyEl: HTMLElement): void {
     });
     row.append(diaF.wrapEl, gripF.wrapEl);
 
+    const presetBtns: [number, HTMLButtonElement][] = [];
     for (const [label, val] of rivetPresets) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -309,14 +314,20 @@ export function renderTool(bodyEl: HTMLElement): void {
         diaF.inputEl.value = val;
         recalcRivet();
       });
+      presetBtns.push([Number(val), btn]);
       chips.appendChild(btn);
     }
 
-    formHost.append(chips, row);
+    diaF.wrapEl.appendChild(chips);
+    formHost.append(row);
 
     const recalcRivet = (): void => {
+      const diaVal = Number.parseFloat(diaF.inputEl.value);
+      for (const [pVal, btn] of presetBtns) {
+        btn.classList.toggle("active", Math.abs(diaVal - pVal) < 1e-6);
+      }
       const res = computeRivetShopProportions(
-        Number.parseFloat(diaF.inputEl.value),
+        diaVal,
         Number.parseFloat(gripF.inputEl.value)
       );
       shell.setFormula(res.equation, res.substituted);

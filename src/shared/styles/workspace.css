@@ -431,12 +431,15 @@
   .loto-field-add-row { flex-direction: column; align-items: stretch; }
   .loto-field-add-row button { width: 100%; min-width: 0; }
 
+  .subpage-top-bar { gap: 6px; }
+  .btn-back-ov { min-height: 44px; padding: 6px 10px 6px 8px; gap: 5px; font-size: 0.94rem; }
+  .subpage-quiet-title { font-size: 0.76rem; letter-spacing: 0.03em; }
   .subpage-cfg-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; gap: 0; justify-content: center; }
   .subpage-cfg-label { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
   .cowl-grid { gap: 8px; }
   .cowl-card { min-height: 82px; padding: 10px 8px; gap: 3px; }
   .cowl-card-wrap:has(.cowl-reset-x) .cowl-card { padding-top: 8px; }
-  .cowl-card-wrap:has(.cowl-reset-x) .cowl-card-sub { align-self: stretch; min-height: 42px; padding-left: 46px; display: flex; align-items: center; justify-content: center; }
+  .cowl-card-wrap:has(.cowl-reset-x) .cowl-card-sub { align-self: stretch; min-height: 44px; margin-left: 46px; display: flex; align-items: center; justify-content: center; }
   .cowl-card-wrap:has(.cowl-reset-x) .cowl-card:not(:has(.cowl-card-sub)) { padding-top: 52px; }
   .cowl-card-sub { font-size: 0.68rem; }
   .cowl-card-title { font-size: 0.82rem; line-height: 1.15; }

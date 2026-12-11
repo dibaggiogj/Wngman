@@ -294,13 +294,14 @@ export function renderTool(bodyEl: HTMLElement): void {
     chipRow.appendChild(chip);
   }
 
+  angleField.wrapEl.appendChild(chipRow);
+
   shell.inputsEl.append(
     modeTabs,
     diagramBox,
     torqueRow,
     lenRow,
-    angleAndUnitRow,
-    chipRow
+    angleAndUnitRow
   );
 
   const recalc = (): void => {

@@ -149,6 +149,7 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const quickChips = document.createElement("div");
   quickChips.className = "tool-chip-row";
+  const presetBtns: [number, HTMLButtonElement][] = [];
   for (const dash of [3, 4, 5, 6, 7, 8, 10, 12]) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -158,13 +159,18 @@ export function renderTool(bodyEl: HTMLElement): void {
       boltSelect.selectEl.value = String(dash);
       recalc();
     });
+    presetBtns.push([dash, btn]);
     quickChips.appendChild(btn);
   }
 
-  shell.inputsEl.append(quickChips, row);
+  boltSelect.wrapEl.appendChild(quickChips);
+  shell.inputsEl.append(row);
 
   const recalc = (): void => {
     const dash = Number.parseInt(boltSelect.selectEl.value, 10);
+    for (const [pDash, btn] of presetBtns) {
+      btn.classList.toggle("active", dash === pDash);
+    }
     const spec = getAnBoltSpec(dash) ?? AN_BOLT_SPECS[1]!;
     const lenDecoded = decodeAnLengthDash(lenField.inputEl.value);
 

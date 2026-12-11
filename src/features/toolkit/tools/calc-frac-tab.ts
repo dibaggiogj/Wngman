@@ -56,9 +56,9 @@ export function mountFracMathPane(
     const clrBtn = document.createElement("button");
     clrBtn.type = "button";
     clrBtn.id = `btn-frac-clear-${which.toLowerCase()}`;
-    clrBtn.className = "btn-secondary btn-icon-sq";
+    clrBtn.className = "btn-secondary frac-clr-btn";
     clrBtn.setAttribute("aria-label", `CLEAR TERM ${which}`);
-    clrBtn.textContent = "0";
+    clrBtn.textContent = "CLR";
     head.append(selBtn, clrBtn);
 
     const inp = document.createElement("input");
@@ -121,7 +121,7 @@ export function mountFracMathPane(
   }
 
   const fracUtilRow = document.createElement("div");
-  fracUtilRow.className = "q19-tabs-2";
+  fracUtilRow.className = "tsw-actions-2";
   const signToggleBtn = document.createElement("button");
   signToggleBtn.type = "button";
   signToggleBtn.id = "btn-frac-sign";

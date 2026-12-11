@@ -125,6 +125,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
 
   const presetsRow = document.createElement("div");
   presetsRow.className = "tool-chip-row";
+  const presetBtns: [number, HTMLButtonElement][] = [];
   for (const [lbl, mins] of [["1M", 1], ["5M", 5], ["10M", 10], ["15M", 15], ["30M", 30]] as const) {
     const b = document.createElement("button");
     b.type = "button";
@@ -140,6 +141,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       tmrExpired = false;
       syncUi();
     });
+    presetBtns.push([mins, b]);
     presetsRow.appendChild(b);
   }
 
@@ -270,6 +272,10 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     tmrClock.textContent = formatCountdownHhMmSs(tmrRemainingMs);
     tmrClock.classList.toggle("is-expired", tmrExpired);
     expiredBanner.classList.toggle("hidden", !tmrExpired);
+    const matchMs = tmrRunning ? null : readInputDurationMs();
+    for (const [mins, btn] of presetBtns) {
+      btn.classList.toggle("active", matchMs === mins * 60_000);
+    }
 
     const tone = resolveTimerAlertDisclosureTone({ timerRunning: tmrRunning, wakeLockActive });
     screenDisclosure.className = tone === "amber" ? "q19-amber-banner" : "q19-neutral-banner";

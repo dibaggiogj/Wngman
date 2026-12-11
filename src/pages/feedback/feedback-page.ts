@@ -252,7 +252,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
     subjectGroup.classList.remove("hidden");
     diagLabel.classList.add("hidden");
     subjectLbl.textContent = "FEATURE IDEA TITLE";
-    subjectInput.placeholder = "E.G., NEW TOOL OR WORKFLOW";
+    subjectInput.placeholder = "E.G., NEW TOOL IDEA";
     msgLbl.textContent = "HOW IT HELPS MECHANICS";
     msgTextarea.placeholder =
       "DESCRIBE HOW THIS FEATURE WOULD SAVE TIME OR IMPROVE SAFETY...";

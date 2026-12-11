@@ -11,6 +11,7 @@ import {
   setToolPlacement
 } from "@entities/toolkit/store";
 import { openToolModal, TOOL_REGISTRY } from "@features/toolkit/registry";
+import { toAviationSentenceCase } from "@features/toolkit/tool-shell";
 import { computeDensityAltitude } from "@features/toolkit/tools/density-alt";
 import { lookupDrillOrFraction } from "@features/toolkit/tools/drill-frac";
 import {
@@ -341,6 +342,26 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       3.5 - 2 * bend.setbackIn + bend.bendAllowanceIn,
       5
     );
+    expect(bend.bendTangentLine1In).toBeCloseTo(2 - bend.setbackIn, 5);
+    expect(bend.bendTangentLine2In).toBeCloseTo(1.5 - bend.setbackIn, 5);
+
+    const singleLegBend = computeSheetMetalBend({
+      angleDeg: 90,
+      radiusIn: 0.125,
+      thicknessIn: 0.04,
+      kFactor: DEFAULT_AC4313_K_FACTOR,
+      leg1In: 2
+    });
+    expect(singleLegBend.bendTangentLine1In).toBeCloseTo(2 - singleLegBend.setbackIn, 5);
+    expect(singleLegBend.bendTangentLine2In).toBeNull();
+    expect(singleLegBend.flatLengthIn).toBeNull();
+
+    // Q29.4: uppercase Greek Δ preserved in tool sentence-case banner & CLR label in FRAC MATH
+    expect(
+      toAviationSentenceCase(
+        "COMPUTES AVERAGE, MIN, MAX, SPREAD (MAX − MIN) & SIGNED Δ FROM AVG ACROSS 2–12 READINGS."
+      )
+    ).toContain("signed Δ from avg");
 
     const rivet = computeRivetShopProportions(0.125, 0.08);
     expect(rivet.shopHeadDiaIn).toBeCloseTo(0.1875, 5);

@@ -143,7 +143,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   const partAModeBtn = document.createElement("button");
   partAModeBtn.type = "button";
   partAModeBtn.className = "mode-tab-btn";
-  partAModeBtn.textContent = "GIVEN PART A → ADD PART B";
+  partAModeBtn.textContent = "GIVEN PART A → ADD B";
   modeTabs.append(totalModeBtn, partAModeBtn);
 
   const presetChips = document.createElement("div");
@@ -203,7 +203,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   });
   weightRow.append(weightField.wrapEl, unitField.wrapEl);
 
-  shell.inputsEl.append(modeTabs, presetChips, ratioRow, weightRow);
+  shell.inputsEl.append(modeTabs, ratioRow, presetChips, weightRow);
 
   const recalc = (): void => {
     const rA = parseStrictToolDecimal(ratioAField.inputEl.value);

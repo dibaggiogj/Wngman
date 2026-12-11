@@ -292,6 +292,7 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const chips = document.createElement("div");
   chips.className = "tool-chip-row";
+  const presetBtns: [string, HTMLButtonElement][] = [];
   for (const preset of ["#40", "#30", "#21", "#10", "1/8", "3/16", "1/4"]) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -301,6 +302,7 @@ export function renderTool(bodyEl: HTMLElement): void {
       input.value = preset;
       recalc();
     });
+    presetBtns.push([preset.includes("/") ? `${preset}"` : preset, btn]);
     chips.appendChild(btn);
   }
 
@@ -330,6 +332,10 @@ export function renderTool(bodyEl: HTMLElement): void {
   const recalc = (): void => {
     const inspected = inspectDrillOrFractionQuery(input.value);
     const res = inspected.result;
+    const exactLbl = res?.exactMatch?.label ?? null;
+    for (const [targetLbl, btn] of presetBtns) {
+      btn.classList.toggle("active", exactLbl === targetLbl);
+    }
     if (!res) {
       shell.setOutput({
         label: "DRILL / FRACTION MATCH",

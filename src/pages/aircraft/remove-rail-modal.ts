@@ -309,6 +309,11 @@ export function createOverviewBottomUtilityBar(
   const refresh = (ac: AircraftTabRecord): void => {
     const safety = computeAircraftSafetyCounts(ac);
     closeoutBtn.classList.toggle("blocked", safety.hasOpenSafetyItem);
+    if (safety.hasOpenSafetyItem) {
+      closeoutBtn.setAttribute("aria-disabled", "true");
+    } else {
+      closeoutBtn.removeAttribute("aria-disabled");
+    }
     setButtonLabel(closeoutBtn, buildCloseoutBlockedLabel(ac));
 
     const policy = resolveLiveRailRemovePolicy(ac);

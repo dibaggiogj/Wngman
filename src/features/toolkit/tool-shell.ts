@@ -44,7 +44,7 @@ const PRESERVED_AVIATION_TOKENS: Readonly<Record<string, string>> = {
 export function toAviationSentenceCase(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed || /[a-z]/.test(trimmed)) return trimmed;
-  const lowered = trimmed.toLowerCase();
+  const lowered = trimmed.toLowerCase().replace(/\u03b4/g, "\u0394");
   const capped = lowered.replace(
     /^([^a-z0-9]*)([a-z])/,
     (_m, pre: string, ch: string) => `${pre}${ch.toUpperCase()}`
@@ -53,6 +53,25 @@ export function toAviationSentenceCase(raw: string): string {
     /(ohm's|v\/i\/r\/p|a\/c|part a|part b|4–20 ma|0–5 v|Δpsi|psi\/min|psi\/hr|43\.13-1b|b1\.1|m3–m16|a[–-]z|an\d+(?:[–-]an\d+)?|\b(?:faa|ac|us|ui|mm|awg|dc|unf|unc|isa|iso|asme|pa|da|oat|amm|srm|tds|utc|id|psi|28v|115v)\b)/gi,
     (tok) => PRESERVED_AVIATION_TOKENS[tok.toLowerCase()] ?? tok.toUpperCase()
   );
+}
+
+function setAtomicParenText(el: HTMLElement, text: string): void {
+  if (!text.includes("(")) {
+    el.textContent = text;
+    return;
+  }
+  el.replaceChildren();
+  for (const part of text.split(/(\([^()]+\))/g)) {
+    if (!part) continue;
+    if (part.startsWith("(") && part.endsWith(")")) {
+      const span = document.createElement("span");
+      span.className = "u-nowrap";
+      span.textContent = part;
+      el.appendChild(span);
+    } else {
+      el.appendChild(document.createTextNode(part));
+    }
+  }
 }
 
 export interface ToolKeyValueReadout {
@@ -155,7 +174,7 @@ export function createFourPartToolShell(
     setOutput: ({ label, primary, warning = false, secondary = [] }) => {
       outputCardEl.classList.toggle("is-warning", warning);
       outputLabelEl.textContent = label;
-      outputPrimaryEl.textContent = primary;
+      setAtomicParenText(outputPrimaryEl, primary);
 
       outputSubgridEl.innerHTML = "";
       if (secondary.length === 0) {
@@ -171,7 +190,7 @@ export function createFourPartToolShell(
         kEl.textContent = kv.label;
         const vEl = document.createElement("span");
         vEl.className = "tool-output-kv-v tabular-nums";
-        vEl.textContent = kv.value;
+        setAtomicParenText(vEl, kv.value);
         cell.append(kEl, vEl);
         outputSubgridEl.appendChild(cell);
       }

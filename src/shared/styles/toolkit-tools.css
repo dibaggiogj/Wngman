@@ -51,6 +51,7 @@
 .frac-term-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .frac-select-btn { min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex: 1; }
 .frac-select-btn.active { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.frac-clr-btn { min-width: 48px; min-height: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex-shrink: 0; }
 .frac-ops-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .frac-keys-6 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .frac-tri-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -80,6 +81,7 @@
 .tsw-actions-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tsw-actions-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .tsw-splits-list { max-height: 176px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); }
+.tsw-splits-list > .q19-neutral-banner { padding: 14px 12px; text-align: center; }
 .tsw-split-row { display: grid; grid-template-columns: 0.7fr 1.15fr 1.15fr; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.76rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 .tsw-split-row:last-child { border-bottom: none; }
 
