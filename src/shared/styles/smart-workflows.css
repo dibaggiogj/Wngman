@@ -60,8 +60,8 @@
 
 .live-board-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .live-board-section-head { font-size: 0.74rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); padding: 2px 2px 0; font-variant-numeric: slashed-zero tabular-nums; }
-.live-board-list { border: 1px solid var(--border); border-radius: var(--radius-card); background-color: var(--surface); overflow: hidden; display: flex; flex-direction: column; gap: 0; min-width: 0; }
-.live-board-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px 5px 11px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; background-color: var(--surface); min-width: 0; }
+.live-board-list { border: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; overflow: hidden; display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.live-board-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 4px 5px 9px; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; background: transparent; min-width: 0; }
 .live-board-row:last-child { border-bottom: none; }
 .live-board-row.is-ots { border-left-color: var(--red); }
 .live-board-row.is-help { border-left-color: var(--accent); }

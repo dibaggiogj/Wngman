@@ -81,9 +81,9 @@ export function mountCommsPage(container: HTMLElement): void {
   connPill.id = "comms-conn-pill";
   connPill.textContent = "OFFLINE";
 
-  // 2. SFU Voice & PTT Card
+  // 2. SFU Voice & PTT Section (G-5 Unboxed Canvas Section)
   const voiceCard = document.createElement("div");
-  voiceCard.className = "card comms-voice-panel";
+  voiceCard.className = "comms-voice-panel";
 
   const talkerBanner = document.createElement("div");
   talkerBanner.className = "comms-talker-banner";
@@ -135,9 +135,9 @@ export function mountCommsPage(container: HTMLElement): void {
 
   voiceCard.append(talkerBanner, voiceBtnRow, pttBtn);
 
-  // 3. Crew Roster Card (`CREW ROSTER (N)` left + muted `TAP TO MUTE` right — WCC-3)
+  // 3. Crew Roster Section (`CREW ROSTER (N)` left + muted `TAP TO MUTE` right — WCC-3)
   const rosterCard = document.createElement("div");
-  rosterCard.className = "card comms-roster-card";
+  rosterCard.className = "comms-roster-card";
 
   const rosterHead = document.createElement("h2");
   rosterHead.className = "comms-roster-head";
@@ -158,9 +158,9 @@ export function mountCommsPage(container: HTMLElement): void {
 
   rosterCard.append(rosterHead, rosterList);
 
-  // 4. Ephemeral Shift Chat Card — Unified `[ CHAT MESSAGE... ] [ MIC ] [ SEND ]` (G-10)
+  // 4. Ephemeral Shift Chat Section — Unified `[ CHAT MESSAGE... ] [ MIC ] [ SEND ]` (G-10)
   const chatCard = document.createElement("div");
-  chatCard.className = "card comms-chat-card";
+  chatCard.className = "comms-chat-card";
 
   const chatHead = document.createElement("h2");
   chatHead.className = "comms-chat-head";

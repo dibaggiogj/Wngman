@@ -217,6 +217,8 @@ describe("Queue #6 — Unified Tail/Nose Lookup, Weather Wind/Gust Split & Run/T
 
     // GUST
     expect(formatWindGustValue(null, null, "KT", false)).toBe("--");
+    expect(formatWindGustValue(null, null, "KT", true)).toBe("--");
+    expect(formatWindGustValue(null, null, "MPH", true)).toBe("--");
     expect(formatWindGustValue(null, 10, "KT", true)).toBe("NONE");
     expect(formatWindGustValue(0, 10, "MPH", true)).toBe("NONE");
     expect(formatWindGustValue(10, 12, "KT", true)).toBe("NONE");

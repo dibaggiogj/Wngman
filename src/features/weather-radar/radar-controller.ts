@@ -20,16 +20,16 @@ export interface MountRadarOptions {
 }
 
 export const IEM_NEXRAD_FRAMES: readonly NexradFrameDef[] = [
-  { layer: "nexrad-n0q-900913-m50m", label: "-50 MIN" },
-  { layer: "nexrad-n0q-900913-m45m", label: "-45 MIN" },
-  { layer: "nexrad-n0q-900913-m40m", label: "-40 MIN" },
-  { layer: "nexrad-n0q-900913-m35m", label: "-35 MIN" },
-  { layer: "nexrad-n0q-900913-m30m", label: "-30 MIN" },
-  { layer: "nexrad-n0q-900913-m25m", label: "-25 MIN" },
-  { layer: "nexrad-n0q-900913-m20m", label: "-20 MIN" },
-  { layer: "nexrad-n0q-900913-m15m", label: "-15 MIN" },
-  { layer: "nexrad-n0q-900913-m10m", label: "-10 MIN" },
-  { layer: "nexrad-n0q-900913-m05m", label: "-5 MIN" },
+  { layer: "nexrad-n0q-900913-m50m", label: "50M AGO" },
+  { layer: "nexrad-n0q-900913-m45m", label: "45M AGO" },
+  { layer: "nexrad-n0q-900913-m40m", label: "40M AGO" },
+  { layer: "nexrad-n0q-900913-m35m", label: "35M AGO" },
+  { layer: "nexrad-n0q-900913-m30m", label: "30M AGO" },
+  { layer: "nexrad-n0q-900913-m25m", label: "25M AGO" },
+  { layer: "nexrad-n0q-900913-m20m", label: "20M AGO" },
+  { layer: "nexrad-n0q-900913-m15m", label: "15M AGO" },
+  { layer: "nexrad-n0q-900913-m10m", label: "10M AGO" },
+  { layer: "nexrad-n0q-900913-m05m", label: "5M AGO" },
   { layer: "nexrad-n0q-900913", label: "LIVE" }
 ];
 

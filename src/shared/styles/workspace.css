@@ -191,6 +191,7 @@
 }
 
 /* AIRCRAFT OVERVIEW Header (Primary TAIL + Plain Clickable FLEET | Flags) & Flight Grid */
+.ac-top-flight-block { display: flex; flex-direction: column; gap: 10px; padding: 0 0 10px; background: transparent; border: none; border-bottom: 1px solid var(--border); }
 .ac-identity-box { min-height: 44px; background: transparent; border: none; border-radius: 0; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .ac-identity-primary { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
 .ac-identity-tail { font-size: 1.32rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1; color: var(--accent-ink); white-space: nowrap; padding: 0 4px; font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
@@ -354,7 +355,7 @@
 .cb-format-pill { font-size: 0.68rem; font-weight: 900; padding: 0; border: none; background: transparent; color: var(--text-muted); }
 
 .cb-panel-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.cb-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
+.cb-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px; border-radius: 0; background: transparent; border: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .cb-panel-title { font-size: 0.96rem; font-weight: 900; color: var(--text); letter-spacing: 0.05em; font-variant-numeric: slashed-zero tabular-nums; }
 .cb-panel-sub { font-size: 0.68rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em; }
 

@@ -112,7 +112,7 @@ export function createQuickPingsDrawerController(
   toggleBtnEl.append(toggleIconWrap, toggleTextSpan, toggleChevronWrap);
 
   const drawerEl = document.createElement("div");
-  drawerEl.className = "card comms-qp-drawer hidden";
+  drawerEl.className = "comms-qp-drawer hidden";
   drawerEl.id = "comms-quick-pings-drawer";
 
   const drawerHead = document.createElement("div");

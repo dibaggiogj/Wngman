@@ -107,7 +107,7 @@ export function openTaskEditorModal(
       stepPillBar.append(lotoTabBtn, cowlTabBtn, noteTabBtn);
 
       const stepBody = document.createElement("div");
-      stepBody.className = "card";
+      stepBody.className = "task-step-section";
 
       const refreshFleetUi = (): void => {
         renderMultiFleetManufacturerSelector({

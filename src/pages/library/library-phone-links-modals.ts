@@ -417,7 +417,13 @@ export function openQuickLinkActionsSheet(link: QuickLinkRecord): void {
     render: (bodyEl, handle) => {
       const head = document.createElement("div");
       head.className = "lib-sheet-item-head";
-      head.textContent = link.title;
+      const titleSpan = document.createElement("div");
+      titleSpan.textContent = link.title;
+      const urlSpan = document.createElement("div");
+      urlSpan.id = "link-sheet-url";
+      urlSpan.className = "lib-sheet-link-url";
+      urlSpan.textContent = link.url;
+      head.append(titleSpan, urlSpan);
       bodyEl.appendChild(head);
 
       if (link.description.trim().length > 0) {

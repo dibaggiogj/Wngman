@@ -138,9 +138,9 @@ export function mountWeatherPage(container: HTMLElement): void {
   hourlyStrip.className = "wx-hourly-strip";
   forecastCard.append(forecastTitle, hourlyStrip);
 
-  // 5. Interactive NEXRAD Radar Card (Icon-Only RE-CENTER + PAUSE/PLAY)
+  // 5. Interactive NEXRAD Radar Section (Unboxed G-5 Canvas + Icon-Only RE-CENTER + PAUSE/PLAY)
   const radarCard = document.createElement("div");
-  radarCard.className = "card radar-card";
+  radarCard.className = "wx-radar-section";
 
   const radarControls = document.createElement("div");
   radarControls.className = "radar-controls";
@@ -268,7 +268,8 @@ export function mountWeatherPage(container: HTMLElement): void {
       snap?.windGustKt ?? null,
       snap?.windSpeedKt ?? null,
       prof.windUnit,
-      snap !== null
+      snap !== null &&
+        (snap.windSpeedKt !== null || snap.windGustKt !== null)
     );
     gustMetric.valEl.classList.toggle(
       "is-advisory",

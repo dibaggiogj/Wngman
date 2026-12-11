@@ -31,23 +31,24 @@
 .toolbox-hidden-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border); }
 .toolbox-hidden-actions { display: inline-flex; align-items: center; gap: 6px; }
 
-/* CONFIG Mode: TOOL BAR ORDER Strip, Vertical Fixed-Slot Arrows & Hold-to-Reset */
-.toolbox-order-card { padding: 12px; gap: 10px; border-color: var(--border); }
+/* CONFIG Mode: Flattened G-5 TOOL BAR ORDER Strip, Vertical Fixed-Slot Arrows & Hold-to-Reset */
+.toolbox-order-card { display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px; background: transparent; border: none; border-bottom: 1px solid var(--border); }
 .toolbox-order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .toolbox-reset-hold-btn { position: relative; overflow: hidden; touch-action: none; }
 .toolbox-reset-hold-btn:active:not(:disabled) { transform: none; }
 .toolbox-reset-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--red-soft); pointer-events: none; }
 .toolbox-reset-hold-label { position: relative; z-index: 1; pointer-events: none; }
 
-.toolbox-order-list { display: flex; flex-direction: column; gap: 6px; }
-.toolbox-order-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); }
+.toolbox-order-list { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--border); }
+.toolbox-order-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); }
 .toolbox-order-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
 .toolbox-rank-num { font-size: 0.78rem; font-weight: 900; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
 .toolbox-mobile-badge { font-size: 0.64rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-muted); padding: 0; border: none; background: transparent; white-space: nowrap; flex-shrink: 0; }
 .toolbox-order-arrows { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
-.toolbox-cfg-list { display: flex; flex-direction: column; gap: 8px; }
-.toolbox-cfg-row { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.toolbox-cfg-list { display: flex; flex-direction: column; gap: 0; }
+.toolbox-cfg-row { padding: 10px 2px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.toolbox-cfg-row:last-child { border-bottom: none; }
 .toolbox-cfg-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .toolbox-seg-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .toolbox-seg-btn { min-width: 44px; min-height: 44px; padding: 8px 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
@@ -161,7 +162,7 @@
 .tool-output-kv { display: flex; flex-direction: column; gap: 2px; }
 .tool-output-kv-k { font-size: 0.65rem; font-weight: 900; color: var(--text-muted); }
 .tool-output-kv-v { font-size: 0.86rem; font-weight: 900; color: var(--text); }
-.tool-formula-box { padding: 9px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; font-variant-numeric: slashed-zero tabular-nums; }
+.tool-formula-box { padding: 10px 0 0; border-radius: 0; background: transparent; border: none; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; font-variant-numeric: slashed-zero tabular-nums; }
 .tool-formula-head { font-size: 0.66rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
 .tool-formula-eq { font-size: 0.75rem; font-weight: 900; color: var(--accent-ink); text-transform: none; word-break: break-word; }
 .tool-formula-sub { font-size: 0.74rem; font-weight: 800; color: var(--text); text-transform: none; word-break: break-word; line-height: 1.35; }

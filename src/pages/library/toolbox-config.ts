@@ -35,9 +35,9 @@ const PLACEMENT_OPTIONS: readonly {
 export function renderToolboxConfigPane(hostEl: HTMLElement): void {
   const layout = getToolLayout();
 
-  // 1. Numbered TOOL BAR ORDER Priority Strip + RESET DEFAULTS
+  // 1. Numbered TOOL BAR ORDER Priority Strip + RESET DEFAULTS (G-5 Flat Hairline Section)
   const orderCard = document.createElement("div");
-  orderCard.className = "card toolbox-order-card";
+  orderCard.className = "toolbox-order-card";
 
   const orderHead = document.createElement("div");
   orderHead.className = "toolbox-order-head";

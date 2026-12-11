@@ -88,9 +88,9 @@ export function mountFeedbackPage(container: HTMLElement): void {
 
   tabsBar.append(fbTabBtn, bugTabBtn, featTabBtn);
 
-  // Form Card
+  // Form Section (G-5 Unboxed Canvas Section)
   const formCard = document.createElement("div");
-  formCard.className = "card";
+  formCard.className = "fb-form-stack";
 
   const dynamicSection = document.createElement("div");
   dynamicSection.className = "fb-dynamic-section";

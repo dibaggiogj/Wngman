@@ -136,7 +136,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const cfg = getLotoConfig();
 
         const cbFormatCard = document.createElement("div");
-        cbFormatCard.className = "card";
+        cbFormatCard.className = "loto-cfg-section";
         const cbFormatHead = document.createElement("h3");
         cbFormatHead.textContent = "C/B DISPLAY FORMAT";
 
@@ -170,7 +170,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         cbFormatCard.append(cbFormatHead, cbFormatToggle);
 
         const typesCard = document.createElement("div");
-        typesCard.className = "card";
+        typesCard.className = "loto-cfg-section";
         const typesHead = document.createElement("h3");
         typesHead.textContent = "LOTO ACTION TYPES";
         typesCard.appendChild(typesHead);
@@ -260,7 +260,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         typesCard.appendChild(addTypeGrid);
 
         const fieldsCard = document.createElement("div");
-        fieldsCard.className = "card";
+        fieldsCard.className = "loto-cfg-section";
         const fieldsHead = document.createElement("h3");
         fieldsHead.textContent = "OPTIONAL CUSTOM LOTO FIELDS";
         fieldsCard.appendChild(fieldsHead);
@@ -315,7 +315,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const cfg = getLotoConfig();
 
         const listCard = document.createElement("div");
-        listCard.className = "card";
+        listCard.className = "loto-cfg-section";
         const listHead = document.createElement("h3");
         listHead.textContent = "ACTIVE DOOR / PANEL CARDS";
         listCard.appendChild(listHead);
@@ -360,7 +360,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         listCard.appendChild(doorStack);
 
         const addDoorCard = document.createElement("div");
-        addDoorCard.className = "card";
+        addDoorCard.className = "loto-cfg-section";
         const addHead = document.createElement("h3");
         addHead.textContent = "ADD DOOR / PANEL CARD";
 

@@ -59,10 +59,11 @@
 
 .lib-url-input, .lib-copy-fallback-input { text-transform: none !important; }
 .lib-prose-textarea { text-transform: none !important; }
-.lib-sheet-desc { padding: 9px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 0.82rem; font-weight: 700; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; text-transform: none; }
-.lib-sheet-contact-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
-.lib-sheet-contact-name { font-size: 0.82rem; font-weight: 900; color: var(--text); overflow-wrap: break-word; word-break: break-word; }
+.lib-sheet-desc { padding: 0 0 8px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); color: var(--text); font-size: 0.82rem; font-weight: 700; line-height: 1.45; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; text-transform: none; }
+.lib-sheet-contact-head { display: flex; flex-direction: column; gap: 3px; padding: 0 0 8px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); }
+.lib-sheet-contact-name { font-size: 0.84rem; font-weight: 900; color: var(--text); overflow-wrap: break-word; word-break: break-word; }
 .lib-sheet-contact-num { font-size: 0.82rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; }
+.lib-sheet-link-url { font-size: 0.78rem; font-weight: 800; color: var(--accent-ink); text-transform: none; word-break: break-all; line-height: 1.35; }
 .lib-sheet-call-link { min-height: 46px; width: 100%; display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; border-radius: var(--radius-ctrl); text-decoration: none; font-weight: 800; font-size: 0.86rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .lib-form-err { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--red-soft); border: 1px solid var(--red); color: var(--red-ink); font-size: 0.78rem; font-weight: 900; text-align: center; }
 .lib-blind-reach-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
@@ -160,7 +161,11 @@
 .lib-folder-tile-name { font-size: 0.86rem; font-weight: 900; color: var(--text); word-break: break-word; }
 .lib-folder-tile-meta { font-size: 0.69rem; font-weight: 800; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; }
 
-.lib-sheet-item-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); font-size: 0.8rem; font-weight: 900; word-break: break-word; }
+.lib-sheet-item-head { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 0 0 8px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); font-size: 0.84rem; font-weight: 900; word-break: break-word; }
+.task-step-section { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 0; background: transparent; border: none; }
+.loto-cfg-section { display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px; background: transparent; border: none; border-bottom: 1px solid var(--border); }
+.loto-cfg-section:last-child { border-bottom: none; padding-bottom: 0; }
+.loto-cfg-section h3 { margin: 0; font-size: 0.88rem; font-weight: 900; letter-spacing: 0.05em; }
 .lib-action-sheet-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .lib-action-sheet-list > button { min-height: 46px; width: 100%; }
 .lib-picker-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
@@ -267,8 +272,9 @@
 .wx-offline-badge.is-stale,
 .wx-offline-badge.is-offline { color: var(--accent-ink); }
 
-.wx-metrics-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; font-variant-numeric: slashed-zero tabular-nums; }
-.wx-metric-card { background-color: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wx-metrics-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-variant-numeric: slashed-zero tabular-nums; }
+.wx-metric-card { background: transparent; border: none; border-right: 1px solid var(--border); border-radius: 0; padding: 10px 11px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wx-metric-card:last-child { border-right: none; }
 .wx-metric-label { font-size: 0.65rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wx-metric-val { font-size: 1.02rem; font-weight: 900; color: var(--text); display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; font-variant-numeric: slashed-zero tabular-nums; }
 .wx-metric-val.is-advisory { color: var(--accent-ink); }
@@ -276,8 +282,10 @@
 
 .wx-forecast-section { display: flex; flex-direction: column; gap: 8px; }
 .wx-section-title { margin: 0; font-size: 0.84rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); }
-.wx-hourly-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; font-variant-numeric: slashed-zero tabular-nums; }
-.wx-hour-chip { background-color: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 8px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.wx-hourly-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(82px, 1fr); gap: 0; overflow-x: auto; padding: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); -webkit-overflow-scrolling: touch; font-variant-numeric: slashed-zero tabular-nums; }
+.wx-hourly-strip:has(> .empty-note:only-child) { display: block; border-top: none; border-bottom: none; }
+.wx-hour-chip { background: transparent; border: none; border-right: 1px solid var(--border); border-radius: 0; padding: 9px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.wx-hour-chip:last-child { border-right: none; }
 .wx-hour-time { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); }
 .wx-hour-temp { font-size: 0.94rem; font-weight: 900; color: var(--text); }
 .wx-hour-temp.is-advisory { color: var(--accent-ink); }
@@ -285,7 +293,7 @@
 .wx-hour-pop { display: inline-flex; align-items: center; justify-content: center; gap: 3px; color: var(--blue-ink); }
 .wx-hour-pop .ui-svg-icon { width: 0.82rem; height: 0.82rem; }
 
-.radar-card { gap: 10px; }
+.wx-radar-section { display: flex; flex-direction: column; gap: 8px; background: transparent; border: none; padding: 0; }
 .radar-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .radar-time-label { font-size: 0.8rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: slashed-zero tabular-nums; }
 .radar-btn-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -304,7 +312,9 @@ html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hu
 
 @media (max-width: 700px) {
   .wx-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wx-metric-card.wx-metric-altim { grid-column: 1 / -1; }
+  .wx-metric-card { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  .wx-metric-card:nth-child(2n) { border-right: none; }
+  .wx-metric-card.wx-metric-altim { grid-column: 1 / -1; border-right: none; border-bottom: none; }
   .tb-action-top { grid-template-columns: 1fr; }
   #radar-map { height: 285px; }
   .docs-search-row > input,

@@ -155,7 +155,10 @@ export function formatWindGustValue(
   unit: WindUnit,
   isLoaded = true
 ): string {
-  if (!isLoaded) {
+  const hasWindTelemetry =
+    (speedKt !== null && Number.isFinite(speedKt)) ||
+    (gustKt !== null && Number.isFinite(gustKt));
+  if (!isLoaded || !hasWindTelemetry) {
     return "--";
   }
   if (
@@ -190,7 +193,7 @@ export function formatWeatherLastUpdated(
   stationRaw: string
 ): string {
   const tz = getStationTimezone(stationRaw);
-  return `LAST UPDATED - ${formatTime24(fetchedAt, tz)}`;
+  return `UPDATED • ${formatTime24(fetchedAt, tz)}`;
 }
 
 function sanitizeSnapshot(

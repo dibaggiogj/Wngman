@@ -139,9 +139,9 @@ function makeLabeledInput(
 export function mountOverviewPage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  // 1. Identity & Flight Info Card
+  // 1. Identity & Flight Info Block (G-5 Unboxed Canvas Section)
   const infoCard = document.createElement("div");
-  infoCard.className = "card";
+  infoCard.className = "ac-top-flight-block";
 
   const idBox = document.createElement("div");
   idBox.className = "ac-identity-box";

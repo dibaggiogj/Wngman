@@ -129,7 +129,7 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .install-container-warning { padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.78rem; font-weight: 900; line-height: 1.38; }
 
 .storage-health-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 40px; padding: 8px 11px; border-radius: var(--radius-ctrl); border: 1px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); font-size: 0.76rem; font-weight: 900; }
-.storage-health-line.tone-neutral { border-color: var(--border-strong); background-color: var(--neutral-flag-bg); color: var(--neutral-flag-text); }
+.storage-health-line.tone-neutral { min-height: 0; padding: 2px 0 8px; border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--text); }
 .storage-health-line.tone-amber { border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent-ink); }
 .storage-health-line.tone-red { border-color: var(--red); background-color: var(--red-soft); color: var(--red-ink); }
 .storage-health-lead { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
@@ -201,6 +201,7 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .fb-top-bar { justify-content: flex-start; gap: 12px; }
 .fb-top-bar .lib-subview-back-btn { color: var(--text); }
 .fb-page-title { text-align: left; }
+.fb-form-stack { display: flex; flex-direction: column; gap: 12px; padding: 0; background: transparent; border: none; }
 .fb-dynamic-section { display: flex; flex-direction: column; gap: 10px; }
 .fb-star-list { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--border); }
 .fb-diag-checkbox { justify-content: flex-start; }
