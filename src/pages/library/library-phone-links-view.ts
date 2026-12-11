@@ -190,13 +190,7 @@ export function createLibraryPhoneLinksController(options: {
           "TAP + ADD TO SAVE ONE",
           " — "
         );
-        const ctaBtn = document.createElement("button");
-        ctaBtn.type = "button";
-        ctaBtn.id = "btn-phone-empty-add";
-        ctaBtn.className = "btn-primary";
-        ctaBtn.textContent = "+ ADD";
-        ctaBtn.addEventListener("click", openAddModal);
-        emptyBox.append(line, ctaBtn);
+        emptyBox.appendChild(line);
         options.hostEl.appendChild(emptyBox);
         return;
       }
@@ -224,13 +218,7 @@ export function createLibraryPhoneLinksController(options: {
         "TAP + ADD TO SAVE ONE",
         " — "
       );
-      const ctaBtn = document.createElement("button");
-      ctaBtn.type = "button";
-      ctaBtn.id = "btn-links-empty-add";
-      ctaBtn.className = "btn-primary";
-      ctaBtn.textContent = "+ ADD";
-      ctaBtn.addEventListener("click", openAddModal);
-      emptyBox.append(line, ctaBtn);
+      emptyBox.appendChild(line);
       options.hostEl.appendChild(emptyBox);
       return;
     }

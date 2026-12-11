@@ -1,3 +1,4 @@
+import { toAviationSentenceCase } from "../tool-shell";
 import { formatFixedLeadingZero } from "./calc-math";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -92,7 +93,9 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   purposeEl.className = "tool-purpose-banner";
   setNonDanglingText(
     purposeEl,
-    "1\u00d7\u20138\u00d7 REAR-CAMERA DATA-PLATE LOUPE WITH FLASHLIGHT, HIGH-CONTRAST / INVERT & ZERO-STORAGE FREEZE."
+    toAviationSentenceCase(
+      "1\u00d7\u20138\u00d7 REAR-CAMERA DATA-PLATE LOUPE WITH FLASHLIGHT, HIGH-CONTRAST / INVERT & ZERO-STORAGE FREEZE."
+    )
   );
 
   const viewport = document.createElement("div");

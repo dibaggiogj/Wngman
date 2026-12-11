@@ -1,3 +1,4 @@
+import { toAviationSentenceCase } from "../tool-shell";
 import { formatFixedLeadingZero } from "./calc-math";
 import {
   clampPxPerMm,
@@ -76,7 +77,9 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   purposeEl.className = "tool-purpose-banner";
   setNonDanglingText(
     purposeEl,
-    "ON-SCREEN INCH (1/16\" / 1/32\") & MILLIMETER REFERENCE SCALE IMMUNE TO UI SCALE (80%\u2013120%)."
+    toAviationSentenceCase(
+      "ON-SCREEN INCH (1/16\" / 1/32\") & MILLIMETER REFERENCE SCALE IMMUNE TO UI SCALE (80%\u2013120%)."
+    )
   );
 
   // Permanent quiet muted neutral disclosure (never amber)

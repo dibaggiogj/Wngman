@@ -1,3 +1,4 @@
+import { toAviationSentenceCase } from "../tool-shell";
 import { mountFracMathPane } from "./calc-frac-tab";
 import { evaluateShopCalcExpression } from "./calc-math";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -43,7 +44,9 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   purposeEl.className = "tool-purpose-banner";
   setNonDanglingText(
     purposeEl,
-    "GLOVED RAMP SCRATCHPAD CALCULATOR WITH REUSABLE TAPE & EXACT IMPERIAL FRACTION / MM MATH."
+    toAviationSentenceCase(
+      "GLOVED RAMP SCRATCHPAD CALCULATOR WITH REUSABLE TAPE & EXACT IMPERIAL FRACTION / MM MATH."
+    )
   );
 
   const tabsRow = document.createElement("div");

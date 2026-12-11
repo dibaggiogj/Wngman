@@ -19,9 +19,9 @@ import type {
 import {
   buildLibraryDocRow,
   buildLibraryFolderTile,
-  createLibraryBackupDisclosureSection,
   createLibraryNewFolderButton,
   groupItemsByAta,
+  openLibraryZipBackupModal,
   openQrHelpModal,
   readPersistedDocViewMode,
   renderLibraryFolderBar,
@@ -78,7 +78,7 @@ export function mountLibraryPage(container: HTMLElement): void {
   let toolboxHiddenOpen = false;
   let cachedRenderToolbox: typeof RenderToolboxFn | null = null;
 
-  // 1. Single-Row Top Header: LIBRARY + SCAN QR + ?
+  // 1. Single-Row Top Header: LIBRARY + .ZIP BACKUP + SCAN QR + ?
   const header = document.createElement("div");
   header.className = "page-header lib-top-header";
   header.dataset.singleRow = "true";
@@ -88,6 +88,13 @@ export function mountLibraryPage(container: HTMLElement): void {
 
   const headerActions = document.createElement("div");
   headerActions.className = "page-header-actions lib-header-icons";
+
+  const zipBackupBtn = document.createElement("button");
+  zipBackupBtn.type = "button";
+  zipBackupBtn.className = "btn-secondary btn-icon-sq";
+  zipBackupBtn.id = "btn-lib-zip-backup";
+  setButtonIcon(zipBackupBtn, "archive", "LIBRARY .ZIP BACKUP");
+  zipBackupBtn.addEventListener("click", openLibraryZipBackupModal);
 
   const scanQrBtn = document.createElement("button");
   scanQrBtn.type = "button";
@@ -111,7 +118,7 @@ export function mountLibraryPage(container: HTMLElement): void {
   qrHelpBtn.setAttribute("aria-label", "LIBRARY GUIDE");
   qrHelpBtn.addEventListener("click", openQrHelpModal);
 
-  headerActions.append(scanQrBtn, qrHelpBtn);
+  headerActions.append(zipBackupBtn, scanQrBtn, qrHelpBtn);
   header.append(h1, headerActions);
 
   // 1B. Equal-Width Quick-Access Launchers: PHONE | LINKS (directly below LIBRARY title)
@@ -141,9 +148,6 @@ export function mountLibraryPage(container: HTMLElement): void {
     "LINKS"
   );
   quickLaunchersRow.append(phoneLauncherBtn, linksLauncherBtn);
-
-  // 2. Collapsible LIBRARY .ZIP BACKUP Section (default collapsed; outside sticky bar)
-  const backupSection = createLibraryBackupDisclosureSection();
 
   // 3. Mode Tabs: DOCUMENTS | TASKS | TOOL BOX
   const modeTabs = document.createElement("div");
@@ -177,7 +181,6 @@ export function mountLibraryPage(container: HTMLElement): void {
     backupStrip.stripEl,
     header,
     quickLaunchersRow,
-    backupSection,
     modeTabs,
     tabContentHost,
     subViewHost
@@ -188,17 +191,22 @@ export function mountLibraryPage(container: HTMLElement): void {
     readonly createLibraryPhoneLinksController: typeof CreatePhoneLinksCtrlFn;
   }> | null = null;
 
-  const setMainLibraryChromeHidden = (hidden: boolean): void => {
-    header.classList.toggle("hidden", hidden);
-    quickLaunchersRow.classList.toggle("hidden", hidden);
-    backupSection.classList.toggle("hidden", hidden);
-    modeTabs.classList.toggle("hidden", hidden);
-    tabContentHost.classList.toggle("hidden", hidden);
-    if (hidden) {
+  const syncTopLibraryChrome = (quickSubViewOpen: boolean): void => {
+    const inToolboxConfig = !quickSubViewOpen && activeTab === "toolbox" && toolboxConfigMode;
+    const hideTopChrome = quickSubViewOpen || inToolboxConfig;
+    header.classList.toggle("hidden", hideTopChrome);
+    quickLaunchersRow.classList.toggle("hidden", hideTopChrome);
+    modeTabs.classList.toggle("hidden", hideTopChrome);
+    tabContentHost.classList.toggle("hidden", quickSubViewOpen);
+    if (hideTopChrome) {
       backupStrip.stripEl.classList.add("hidden");
     } else {
       backupStrip.refresh();
     }
+  };
+
+  const setMainLibraryChromeHidden = (hidden: boolean): void => {
+    syncTopLibraryChrome(hidden);
   };
 
   const prewarmPhoneLinksModule = (): Promise<{
@@ -260,6 +268,9 @@ export function mountLibraryPage(container: HTMLElement): void {
     docsTabBtn.classList.toggle("active", activeTab === "docs");
     tasksTabBtn.classList.toggle("active", activeTab === "tasks");
     toolboxTabBtn.classList.toggle("active", activeTab === "toolbox");
+    if (!phoneLinksCtrl?.isOpen()) {
+      syncTopLibraryChrome(false);
+    }
     tabContentHost.innerHTML = "";
 
     if (activeTab === "docs") {
@@ -574,13 +585,22 @@ export function mountLibraryPage(container: HTMLElement): void {
   };
 
   docsTabBtn.addEventListener("click", () => {
+    toolboxConfigMode = false;
     activeTab = "docs";
     renderLibrary();
   });
   tasksTabBtn.addEventListener("click", () => {
+    toolboxConfigMode = false;
     activeTab = "tasks";
     renderLibrary();
   });
+  if (typeof window !== "undefined") {
+    window.addEventListener("resize", () => {
+      if (activeTab === "toolbox" && !toolboxConfigMode && !container.classList.contains("hidden")) {
+        renderLibrary();
+      }
+    });
+  }
   toolboxTabBtn.addEventListener("click", () => {
     activeTab = "toolbox";
     renderLibrary();

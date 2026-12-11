@@ -65,7 +65,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): void {
       iconWrap.appendChild(createUiIcon(calc.icon));
       tile.append(iconWrap, makeCcEl("span", "tool-bag-tile-label", calc.name));
       if (calc.mode === "solver") {
-        tile.appendChild(makeCcEl("span", "pill pill-amber tool-bag-overflow-tag", "SOLVER"));
+        tile.appendChild(makeCcEl("span", "tool-bag-overflow-tag", "SOLVER"));
       }
       grid.appendChild(tile);
     }

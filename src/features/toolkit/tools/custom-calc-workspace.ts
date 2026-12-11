@@ -10,7 +10,10 @@ import {
   onCustomCalcsChange,
   type CustomCalcRecord
 } from "@entities/toolkit/custom-calcs";
-import { createFourPartToolShell } from "@features/toolkit/tool-shell";
+import {
+  createFourPartToolShell,
+  toAviationSentenceCase
+} from "@features/toolkit/tool-shell";
 import {
   ccSetHidden,
   ccSetPressed,
@@ -82,7 +85,7 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
       const titleRow = makeCcDiv("cc-wtr");
       const iconHost = makeCcEl("span", "toolbox-tool-icon cc-wti");
       const titleText = makeCcEl("h2", "modal-title cc-wtt");
-      const modePill = makeCcEl("span", "pill pill-amber");
+      const modePill = makeCcEl("span", "toolbox-placement-tag");
       titleRow.append(iconHost, titleText, modePill);
 
       const disclosureBox = makeCcDiv("cc-nd", "cc-user-disclosure");
@@ -182,8 +185,14 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
         modePill.textContent = `${isSolver ? "SOLVER" : "FORMULA"} \u2022 ${currentCalc.angleUnit.toUpperCase()}`;
 
         ccSetHidden(shell.purposeEl, !currentCalc.purpose);
-        if (currentCalc.purpose) setNonDanglingText(shell.purposeEl, currentCalc.purpose);
-        else shell.purposeEl.textContent = "";
+        if (currentCalc.purpose) {
+          setNonDanglingText(
+            shell.purposeEl,
+            toAviationSentenceCase(currentCalc.purpose)
+          );
+        } else {
+          shell.purposeEl.textContent = "";
+        }
 
         if (isSolver && !currentCalc.vars.some((v) => v.name === targetSolveVar)) {
           targetSolveVar = currentCalc.vars[0]?.name ?? "";

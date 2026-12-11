@@ -31,10 +31,9 @@ import { pickLocalFile } from "@shared/ui/file-share";
 import {
   createUiIcon,
   setButtonIcon,
-  setDisclosureChevron,
   wrapInputWithClearButton
 } from "@shared/ui/icons";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
@@ -65,83 +64,88 @@ export function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
   }
 }
 
-export function createLibraryBackupDisclosureSection(): HTMLElement {
-  let backupExpanded = false;
-  const backupSection = document.createElement("div");
-  backupSection.className = "lib-backup-disclosure";
+export function openLibraryZipBackupModal(): void {
+  openCustomModal({
+    id: "modal_lib_zip_backup",
+    title: "LIBRARY .ZIP BACKUP",
+    size: "sm",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const note = document.createElement("div");
+      note.className = "muted";
+      note.style.cssText = "font-size:0.78rem;font-weight:800;line-height:1.45;text-align:center";
+      setNonDanglingText(
+        note,
+        "EXPORT OR IMPORT ALL LOCAL DOCUMENTS, 2-LEVEL FOLDERS, PERSONAL TASKS & LOTO CONFIG."
+      );
 
-  const backupToggleBtn = document.createElement("button");
-  backupToggleBtn.type = "button";
-  backupToggleBtn.className = "lib-backup-toggle-btn";
-  backupToggleBtn.id = "btn-lib-backup-toggle";
-  const backupLabelSpan = document.createElement("span");
-  backupLabelSpan.textContent = "LIBRARY .ZIP BACKUP";
-  const backupChevronSpan = document.createElement("span");
-  backupToggleBtn.append(backupLabelSpan, backupChevronSpan);
+      const list = document.createElement("div");
+      list.className = "lib-action-sheet-list";
 
-  const backupDrawer = document.createElement("div");
-  backupDrawer.className = "lib-backup-drawer hidden";
+      const exportZipBtn = document.createElement("button");
+      exportZipBtn.type = "button";
+      exportZipBtn.id = "btn-lib-export-zip";
+      exportZipBtn.className = "btn-primary";
+      exportZipBtn.textContent = "EXPORT LIBRARY (.ZIP)";
+      exportZipBtn.addEventListener("click", () => {
+        handle.close();
+        void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
+          import("@features/backup-io/backup-io")
+        )
+          .then((m) => m.exportLibraryZipArchive())
+          .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
+      });
 
-  const exportZipBtn = document.createElement("button");
-  exportZipBtn.type = "button";
-  exportZipBtn.className = "btn-secondary";
-  exportZipBtn.textContent = "EXPORT LIBRARY";
-  exportZipBtn.addEventListener("click", () => {
-    void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
-      import("@features/backup-io/backup-io")
-    )
-      .then((m) => m.exportLibraryZipArchive())
-      .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
+      const importZipBtn = document.createElement("button");
+      importZipBtn.type = "button";
+      importZipBtn.id = "btn-lib-import-zip";
+      importZipBtn.className = "btn-secondary";
+      importZipBtn.textContent = "IMPORT LIBRARY (.ZIP)";
+      importZipBtn.addEventListener("click", () => {
+        handle.close();
+        void (async () => {
+          const file = await pickLocalFile(".zip,.json,application/zip,application/json");
+          if (!file) return;
+          try {
+            const [ioMod, modals] = await Promise.all([
+              loadLazyChunk("BACKUP_IMPORT_LIB", () =>
+                import("@features/backup-io/backup-io")
+              ),
+              loadLazyChunk("BACKUP_MODALS_LIB", () =>
+                import("@features/backup-io/backup-modals")
+              )
+            ]);
+            const res = await ioMod.importLibraryZipArchive(
+              file,
+              modals.createInteractiveBackupRestoreOptions()
+            );
+            showToast(
+              `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
+              "success"
+            );
+          } catch (err: unknown) {
+            showToast(
+              err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED",
+              "error"
+            );
+          }
+        })();
+      });
+
+      list.append(exportZipBtn, importZipBtn);
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "btn-secondary";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      actions.appendChild(closeBtn);
+
+      bodyEl.append(note, list, actions);
+    }
   });
-
-  const importZipBtn = document.createElement("button");
-  importZipBtn.type = "button";
-  importZipBtn.className = "btn-secondary";
-  importZipBtn.textContent = "IMPORT LIBRARY";
-  importZipBtn.addEventListener("click", () => {
-    void (async () => {
-      const file = await pickLocalFile(".zip,.json,application/zip,application/json");
-      if (!file) return;
-      try {
-        const [ioMod, modals] = await Promise.all([
-          loadLazyChunk("BACKUP_IMPORT_LIB", () =>
-            import("@features/backup-io/backup-io")
-          ),
-          loadLazyChunk("BACKUP_MODALS_LIB", () =>
-            import("@features/backup-io/backup-modals")
-          )
-        ]);
-        const res = await ioMod.importLibraryZipArchive(
-          file,
-          modals.createInteractiveBackupRestoreOptions()
-        );
-        showToast(
-          `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
-          "success"
-        );
-      } catch (err: unknown) {
-        showToast(
-          err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED",
-          "error"
-        );
-      }
-    })();
-  });
-
-  backupDrawer.append(exportZipBtn, importZipBtn);
-  backupSection.append(backupToggleBtn, backupDrawer);
-
-  const syncBackupDisclosure = (): void => {
-    backupToggleBtn.setAttribute("aria-expanded", String(backupExpanded));
-    setDisclosureChevron(backupChevronSpan, backupExpanded);
-    backupDrawer.classList.toggle("hidden", !backupExpanded);
-  };
-  backupToggleBtn.addEventListener("click", () => {
-    backupExpanded = !backupExpanded;
-    syncBackupDisclosure();
-  });
-  syncBackupDisclosure();
-  return backupSection;
 }
 
 export function createLibraryNewFolderButton(
@@ -266,7 +270,7 @@ function formatDocKindBadgeText(kind: LocalDocKind): string {
 }
 
 function getDocKindBadgeClass(_kind: LocalDocKind): string {
-  return "pill doc-kind-badge";
+  return "doc-kind-badge";
 }
 
 export function openQrHelpModal(): void {
@@ -388,7 +392,11 @@ export function buildLibraryDocRow(
     : sortFleetCodes(doc.effectivity).join(" / ");
   const detailSpan = document.createElement("span");
   detailSpan.className = "doc-meta-summary";
-  detailSpan.textContent = `${doc.ataChapter} • ${effLabel} • ${formatByteSize(doc.fileSize)}`;
+  const summaryParts =
+    doc.ataChapter === effLabel
+      ? [doc.ataChapter, formatByteSize(doc.fileSize)]
+      : [doc.ataChapter, effLabel, formatByteSize(doc.fileSize)];
+  detailSpan.textContent = summaryParts.join(" • ");
   metaLine.appendChild(detailSpan);
 
   const openDoc = (): void => {
@@ -484,7 +492,7 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
 
   const delBtn = document.createElement("button");
   delBtn.type = "button";
-  delBtn.className = "btn-danger-sm";
+  delBtn.className = "btn-secondary btn-xs";
   delBtn.textContent = "DELETE";
   delBtn.addEventListener("click", () => {
     void (async () => {
@@ -520,15 +528,30 @@ export function renderLibraryTasksPane(
   const { hostEl, expandedAtas } = options;
 
   const tbCard = document.createElement("div");
-  tbCard.className = "card";
+  tbCard.className = "lib-tasks-toolbar";
+
+  const searchRow = document.createElement("div");
+  searchRow.className = "docs-search-row";
+  const searchInput = document.createElement("input");
+  searchInput.type = "text";
+  searchInput.placeholder = "SEARCH TASKS...";
+  searchInput.value = options.getSearch();
+  const taskSearchClear = wrapInputWithClearButton(
+    searchInput,
+    "CLEAR TASK SEARCH"
+  );
+  searchRow.appendChild(taskSearchClear.wrapEl);
+
   const tbTop = document.createElement("div");
-  tbTop.className = "docs-search-row lib-tasks-toolbar-row";
+  tbTop.className = "lib-tasks-action-row";
+  tbTop.dataset.singleRow = "true";
 
   const newBtn = document.createElement("button");
   newBtn.type = "button";
-  newBtn.className = "btn-primary btn-icon-sq";
+  newBtn.className = "btn-primary lib-tasks-new-btn";
   newBtn.id = "btn-lib-new-task";
-  setButtonIcon(newBtn, "plus", "NEW TASK");
+  newBtn.textContent = "+ NEW TASK";
+  newBtn.setAttribute("aria-label", "NEW TASK");
   newBtn.addEventListener("click", () => {
     openTaskEditorModal();
   });
@@ -544,15 +567,6 @@ export function renderLibraryTasksPane(
       .then(({ openLotoConfigModal }) => openLotoConfigModal("items"))
       .catch(() => showToast("LOTO CONFIG UNAVAILABLE", "error"));
   });
-
-  const searchInput = document.createElement("input");
-  searchInput.type = "text";
-  searchInput.placeholder = "SEARCH TASKS...";
-  searchInput.value = options.getSearch();
-  const taskSearchClear = wrapInputWithClearButton(
-    searchInput,
-    "CLEAR TASK SEARCH"
-  );
 
   const tasksListHost = document.createElement("div");
   tasksListHost.className = "doc-items-stack";
@@ -599,7 +613,7 @@ export function renderLibraryTasksPane(
         ataTxt
       );
       const s2 = document.createElement("span");
-      s2.className = "pill";
+      s2.className = "toolbox-placement-tag";
       s2.textContent = String(bucket.length);
       toggle.append(s1, s2);
 
@@ -625,8 +639,8 @@ export function renderLibraryTasksPane(
     }
   );
   taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
-  tbTop.append(newBtn, cfgBtn, taskSearchClear.wrapEl, taskSortCtrl.buttonEl);
-  tbCard.appendChild(tbTop);
+  tbTop.append(newBtn, taskSortCtrl.buttonEl, cfgBtn);
+  tbCard.append(searchRow, tbTop);
   hostEl.append(tbCard, tasksListHost);
 
   searchInput.addEventListener("input", () => {

@@ -1,6 +1,7 @@
 import {
   getToolLayout,
   getToolPlacement,
+  MOBILE_PORTRAIT_MAX_BAR_SLOTS,
   setToolPlacement
 } from "@entities/toolkit/store";
 import {
@@ -9,7 +10,10 @@ import {
 } from "@features/toolkit/registry";
 import { renderToolboxConfigPane } from "@pages/library/toolbox-config";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
+import {
+  isCompactDisplayViewport,
+  setNonDanglingText
+} from "@shared/ui/two-display-text";
 
 export interface RenderToolboxTabOptions {
   readonly hostEl: HTMLElement;
@@ -24,9 +28,49 @@ export function renderLibraryToolboxPane(
 ): void {
   const layout = getToolLayout();
 
-  // 1. Header Card: TOOL BOX Summary + CONFIG / DONE Button
+  if (opts.isConfigMode) {
+    const subviewBar = document.createElement("div");
+    subviewBar.className = "lib-subview-bar";
+    subviewBar.dataset.singleRow = "true";
+
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.id = "btn-toolbox-config-back";
+    backBtn.className = "btn-secondary lib-subview-back-btn";
+    backBtn.setAttribute("aria-label", "BACK TO TOOL BOX");
+    const backLabel = document.createElement("span");
+    backLabel.textContent = "TOOL BOX";
+    backBtn.append(createUiIcon("arrowLeft"), backLabel);
+    backBtn.addEventListener("click", opts.onToggleConfigMode);
+
+    const titleEl = document.createElement("h2");
+    titleEl.className = "lib-subview-title";
+    titleEl.textContent = "CONFIG";
+
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.id = "btn-toolbox-config-toggle";
+    doneBtn.className = "btn-secondary lib-subview-add-btn";
+    doneBtn.textContent = "DONE";
+    doneBtn.setAttribute("aria-label", "FINISH TOOL BOX CONFIG");
+    doneBtn.addEventListener("click", opts.onToggleConfigMode);
+
+    subviewBar.append(backBtn, titleEl, doneBtn);
+    opts.hostEl.appendChild(subviewBar);
+    renderToolboxConfigPane(opts.hostEl);
+    return;
+  }
+
+  const isCompact = isCompactDisplayViewport();
+  const effectiveBarCount = isCompact
+    ? Math.min(layout.barIds.length, MOBILE_PORTRAIT_MAX_BAR_SLOTS)
+    : layout.barIds.length;
+  const effectiveBagCount =
+    layout.bagIds.length + Math.max(0, layout.barIds.length - effectiveBarCount);
+
+  // 1. Borderless Header Row: TOOL BOX Summary + CONFIG Button (G-2 / G-5 / G-9)
   const headerCard = document.createElement("div");
-  headerCard.className = "card toolbox-header-card";
+  headerCard.className = "toolbox-header-card";
 
   const headerRow = document.createElement("div");
   headerRow.className = "toolbox-header-row";
@@ -37,39 +81,27 @@ export function renderLibraryToolboxPane(
 
   const titleEl = document.createElement("div");
   titleEl.className = "toolbox-header-title";
-  titleEl.textContent = opts.isConfigMode
-    ? "CONFIGURE TOOL BAR & BAG"
-    : "OFFLINE MX TOOL BOX";
+  titleEl.textContent = "OFFLINE MX TOOL BOX";
 
   const subEl = document.createElement("div");
   subEl.className = "toolbox-header-sub tabular-nums";
   setNonDanglingText(
     subEl,
-    opts.isConfigMode
-      ? "ASSIGN TOOLS TO BAR, BAG, BOX OR HIDE"
-      : `${layout.barIds.length} IN BAR • ${layout.bagIds.length} IN BAG • 100% OFFLINE`
+    `${effectiveBarCount} IN BAR • ${effectiveBagCount} IN BAG • 100% OFFLINE`
   );
   metaWrap.append(titleEl, subEl);
 
   const configBtn = document.createElement("button");
   configBtn.type = "button";
   configBtn.id = "btn-toolbox-config-toggle";
-  configBtn.className = opts.isConfigMode ? "btn-primary" : "btn-secondary";
-  configBtn.textContent = opts.isConfigMode ? "DONE" : "CONFIG";
-  configBtn.setAttribute(
-    "aria-label",
-    opts.isConfigMode ? "FINISH TOOL BOX CONFIG" : "CONFIGURE TOOL BOX"
-  );
+  configBtn.className = "btn-secondary";
+  configBtn.textContent = "CONFIG";
+  configBtn.setAttribute("aria-label", "CONFIGURE TOOL BOX");
   configBtn.addEventListener("click", opts.onToggleConfigMode);
 
   headerRow.append(metaWrap, configBtn);
   headerCard.appendChild(headerRow);
   opts.hostEl.appendChild(headerCard);
-
-  if (opts.isConfigMode) {
-    renderToolboxConfigPane(opts.hostEl);
-    return;
-  }
 
   // 2. Browse Mode: Active (Unhidden) Built-In Tool Cards
   const hiddenSet = new Set(layout.hiddenIds);
@@ -113,15 +145,18 @@ export function renderLibraryToolboxPane(
       const placement = getToolPlacement(entry.id, layout);
       if (placement === "bar") {
         const rank = layout.barIds.indexOf(entry.id) + 1;
-        const pill = document.createElement("span");
-        pill.className = "pill pill-amber tabular-nums";
-        pill.textContent = `BAR #${rank}`;
-        topRow.appendChild(pill);
+        const readout = document.createElement("span");
+        readout.className = "toolbox-placement-tag tabular-nums";
+        readout.textContent =
+          isCompact && rank > MOBILE_PORTRAIT_MAX_BAR_SLOTS
+            ? `BAG • BAR #${rank}`
+            : `BAR #${rank}`;
+        topRow.appendChild(readout);
       } else if (placement === "bag") {
-        const pill = document.createElement("span");
-        pill.className = "pill tabular-nums";
-        pill.textContent = "BAG";
-        topRow.appendChild(pill);
+        const readout = document.createElement("span");
+        readout.className = "toolbox-placement-tag tabular-nums";
+        readout.textContent = "BAG";
+        topRow.appendChild(readout);
       }
 
       const purposeSpan = document.createElement("span");

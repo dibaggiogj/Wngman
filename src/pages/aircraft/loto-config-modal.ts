@@ -8,7 +8,6 @@ import {
   removeLotoCustomField,
   removeLotoType,
   resetAllLotoConfigToDefault,
-  resetLotoItemsConfigToDefault,
   setCbDisplayFormat,
   type LotoCategory
 } from "@entities/loto-config/store";
@@ -26,7 +25,7 @@ import {
   normalizeFleetCode,
   sortFleetCodes
 } from "@shared/config/fleets";
-import { setButtonIcon } from "@shared/ui/icons";
+import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
@@ -35,8 +34,7 @@ import {
 import {
   appendAtomicCommaList,
   appendNonDanglingText,
-  setNonDanglingText,
-  setTwoDisplayHeading
+  setNonDanglingText
 } from "@shared/ui/two-display-text";
 
 export type LotoConfigTab = "items" | "doors";
@@ -73,10 +71,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
   }
 
   openCustomModal({
-    title: "LOTO & COWLS / DOORS CONFIG",
-    titlePrimary: "LOTO",
-    titleSecondary: "COWLS / DOORS CONFIG",
-    titleConnector: " & ",
+    title: "LOTO & COWLS CONFIG",
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
@@ -103,17 +98,23 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
       const shareQrBtn = document.createElement("button");
       shareQrBtn.type = "button";
-      shareQrBtn.className = "btn-secondary btn-xs";
-      setNonDanglingText(shareQrBtn, "QR / SHARE CONFIG");
+      shareQrBtn.className = "btn-secondary btn-xs btn-with-icon";
+      shareQrBtn.setAttribute("aria-label", "SHARE LOTO CONFIG QR");
+      const shareQrLbl = document.createElement("span");
+      shareQrLbl.textContent = "SHARE QR";
+      shareQrBtn.append(createUiIcon("share"), shareQrLbl);
       shareQrBtn.addEventListener("click", () => {
         void shareLotoConfigViaQrOrFile(getLotoConfig());
       });
 
       const scanQrBtn = document.createElement("button");
       scanQrBtn.type = "button";
-      scanQrBtn.className = "btn-secondary btn-icon-sq";
+      scanQrBtn.className = "btn-secondary btn-xs btn-with-icon";
       scanQrBtn.id = "btn-loto-cfg-scan-qr";
-      setButtonIcon(scanQrBtn, "qrFinder", "SCAN CONFIG QR");
+      scanQrBtn.setAttribute("aria-label", "SCAN CONFIG QR");
+      const scanQrLbl = document.createElement("span");
+      scanQrLbl.textContent = "SCAN QR";
+      scanQrBtn.append(createUiIcon("qrFinder"), scanQrLbl);
       scanQrBtn.addEventListener("click", () => {
         openQrScannerModal({
           title: "SCAN LOTO CONFIG QR",
@@ -124,38 +125,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         });
       });
 
-      const resetAllBtn = document.createElement("button");
-      resetAllBtn.type = "button";
-      resetAllBtn.className = "btn-danger-sm";
-      resetAllBtn.id = "btn-loto-cfg-reset-all";
-      resetAllBtn.textContent = "RESET ALL";
-      resetAllBtn.addEventListener("click", () => {
-        void (async () => {
-          const ok = await openConfirmModal({
-            message:
-              "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
-            renderMessage: (msgEl) => {
-              msgEl.appendChild(document.createTextNode("RESET "));
-              appendAtomicCommaList(msgEl, [
-                "ALL LOTO ITEMS",
-                "DISPLAY FORMAT",
-                "AND CUSTOM DOORS"
-              ]);
-              appendNonDanglingText(msgEl, " TO DEFAULTS?");
-            },
-            confirmLabel: "RESET ALL",
-            cancelLabel: "CANCEL",
-            tone: "danger"
-          });
-          if (!ok) return;
-          await resetAllLotoConfigToDefault();
-          syncActiveTailCustomDoors();
-          showToast("ALL LOTO & DOOR SETTINGS RESET TO DEFAULTS", "info");
-          renderContent();
-        })();
-      });
-
-      ioRow.append(shareQrBtn, scanQrBtn, resetAllBtn);
+      ioRow.append(shareQrBtn, scanQrBtn);
 
       const contentWrap = document.createElement("div");
       contentWrap.style.display = "flex";
@@ -171,13 +141,14 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         cbFormatHead.textContent = "C/B DISPLAY FORMAT";
 
         const cbFormatToggle = document.createElement("div");
-        cbFormatToggle.className = "mode-tabs";
+        cbFormatToggle.className = "cc-seg-2";
+        cbFormatToggle.dataset.singleRow = "true";
 
         const oemFmtBtn = document.createElement("button");
         oemFmtBtn.type = "button";
         oemFmtBtn.id = "btn-cb-fmt-oem";
         oemFmtBtn.className =
-          cfg.cbDisplayFormat === "oem" ? "mode-tab-btn active" : "mode-tab-btn";
+          cfg.cbDisplayFormat === "oem" ? "step-pill-btn active" : "step-pill-btn";
         oemFmtBtn.textContent = "OEM FORMATS";
         oemFmtBtn.addEventListener("click", () => {
           if (cfg.cbDisplayFormat === "oem") return;
@@ -188,7 +159,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         genFmtBtn.type = "button";
         genFmtBtn.id = "btn-cb-fmt-generic";
         genFmtBtn.className =
-          cfg.cbDisplayFormat === "generic" ? "mode-tab-btn active" : "mode-tab-btn";
+          cfg.cbDisplayFormat === "generic" ? "step-pill-btn active" : "step-pill-btn";
         genFmtBtn.textContent = "GENERIC FORMAT";
         genFmtBtn.addEventListener("click", () => {
           if (cfg.cbDisplayFormat === "generic") return;
@@ -226,7 +197,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
           if (!t.isBuiltIn) {
             const delBtn = document.createElement("button");
             delBtn.type = "button";
-            delBtn.className = "btn-danger-sm";
+            delBtn.className = "btn-secondary btn-xs";
             delBtn.textContent = "DELETE";
             delBtn.addEventListener("click", () => {
               void removeLotoType(t.id).then(renderContent);
@@ -234,7 +205,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             row.appendChild(delBtn);
           } else {
             const badge = document.createElement("span");
-            badge.className = "pill";
+            badge.className = "toolbox-placement-tag";
             badge.textContent = "DEFAULT";
             row.appendChild(badge);
           }
@@ -243,13 +214,27 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         typesCard.appendChild(typesList);
 
         const addTypeGrid = document.createElement("div");
-        addTypeGrid.className = "loto-form-grid";
+        addTypeGrid.className = "loto-form-grid loto-cfg-add-type-grid";
+
+        const typeGroup = document.createElement("div");
+        typeGroup.className = "field-group";
+        const typeLbl = document.createElement("label");
+        typeLbl.htmlFor = "inp-loto-cfg-new-type";
+        typeLbl.textContent = "TYPE LABEL";
         const typeInput = document.createElement("input");
         typeInput.type = "text";
-        typeInput.placeholder = "NEW LOTO TYPE LABEL...";
+        typeInput.id = "inp-loto-cfg-new-type";
+        typeInput.placeholder = "E.G., HYD LOCK, COLLAR";
         typeInput.maxLength = 36;
+        typeGroup.append(typeLbl, typeInput);
 
+        const catGroup = document.createElement("div");
+        catGroup.className = "field-group";
+        const catLbl = document.createElement("label");
+        catLbl.htmlFor = "sel-loto-cfg-type-cat";
+        catLbl.textContent = "LISTS UNDER";
         const catSelect = document.createElement("select");
+        catSelect.id = "sel-loto-cfg-type-cat";
         const optDev = document.createElement("option");
         optDev.value = "device";
         optDev.textContent = "LOTO";
@@ -257,6 +242,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         optCb.value = "cb";
         optCb.textContent = "C/B";
         catSelect.append(optDev, optCb);
+        catGroup.append(catLbl, catSelect);
 
         const addTypeBtn = document.createElement("button");
         addTypeBtn.type = "button";
@@ -270,7 +256,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             renderContent();
           });
         });
-        addTypeGrid.append(typeInput, catSelect, addTypeBtn);
+        addTypeGrid.append(typeGroup, catGroup, addTypeBtn);
         typesCard.appendChild(addTypeGrid);
 
         const fieldsCard = document.createElement("div");
@@ -290,7 +276,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             nameEl.textContent = f.label;
             const delBtn = document.createElement("button");
             delBtn.type = "button";
-            delBtn.className = "btn-danger-sm";
+            delBtn.className = "btn-secondary btn-xs";
             delBtn.textContent = "DELETE";
             delBtn.addEventListener("click", () => {
               void removeLotoCustomField(f.id).then(renderContent);
@@ -322,26 +308,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         addFieldRow.append(fieldInput, addFieldBtn);
         fieldsCard.appendChild(addFieldRow);
 
-        const resetBtn = document.createElement("button");
-        resetBtn.type = "button";
-        resetBtn.className = "btn-danger";
-        resetBtn.textContent = "RESET LOTO ITEMS TO DEFAULTS";
-        resetBtn.addEventListener("click", () => {
-          void (async () => {
-            const ok = await openConfirmModal({
-              message: "RESTORE DEFAULT LOTO TYPES AND CLEAR CUSTOM FIELDS?",
-              confirmLabel: "RESET",
-              cancelLabel: "CANCEL",
-              tone: "danger"
-            });
-            if (!ok) return;
-            await resetLotoItemsConfigToDefault();
-            showToast("LOTO ITEMS RESET TO DEFAULTS", "info");
-            renderContent();
-          })();
-        });
-
-        contentWrap.append(cbFormatCard, typesCard, fieldsCard, resetBtn);
+        contentWrap.append(cbFormatCard, typesCard, fieldsCard);
       };
 
       const renderDoorsTab = (): void => {
@@ -350,12 +317,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const listCard = document.createElement("div");
         listCard.className = "card";
         const listHead = document.createElement("h3");
-        setTwoDisplayHeading(
-          listHead,
-          "ACTIVE FLEET DOOR",
-          "ACCESS PANEL CARDS",
-          " & "
-        );
+        listHead.textContent = "ACTIVE DOOR / PANEL CARDS";
         listCard.appendChild(listHead);
 
         const doorStack = document.createElement("div");
@@ -383,7 +345,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
             const delBtn = document.createElement("button");
             delBtn.type = "button";
-            delBtn.className = "btn-danger-sm";
+            delBtn.className = "btn-secondary btn-xs";
             delBtn.textContent = "DELETE";
             delBtn.addEventListener("click", () => {
               void removeDoorDefinition(d.id).then(() => {
@@ -400,23 +362,16 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const addDoorCard = document.createElement("div");
         addDoorCard.className = "card";
         const addHead = document.createElement("h3");
-        setTwoDisplayHeading(
-          addHead,
-          "ADD FLEET-SCOPED",
-          "DOOR / PANEL CARD",
-          " "
-        );
+        addHead.textContent = "ADD DOOR / PANEL CARD";
 
         const labelInput = document.createElement("input");
         labelInput.type = "text";
         labelInput.id = "inp-loto-door-label";
-        labelInput.placeholder = "DOOR / PANEL NAME (E.G., APU COWL DOOR, RADOME)...";
+        labelInput.placeholder = "E.G., APU COWL DOOR, RADOME";
         labelInput.maxLength = 36;
 
         const fleetSelectorHost = document.createElement("div");
-        fleetSelectorHost.style.display = "flex";
-        fleetSelectorHost.style.flexDirection = "column";
-        fleetSelectorHost.style.gap = "8px";
+        fleetSelectorHost.className = "loto-cfg-fleet-host";
 
         const renderDoorFleetsUi = (): void => {
           renderMultiFleetManufacturerSelector({
@@ -437,7 +392,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const addDoorBtn = document.createElement("button");
         addDoorBtn.type = "button";
         addDoorBtn.className = "btn-primary";
-        setNonDanglingText(addDoorBtn, "+ ADD COWL / DOOR CARD");
+        setNonDanglingText(addDoorBtn, "+ ADD DOOR / PANEL");
         addDoorBtn.addEventListener("click", () => {
           const lbl = labelInput.value.trim();
           if (!lbl) {
@@ -489,13 +444,48 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         renderContent();
       });
 
+      const utilZone = document.createElement("div");
+      utilZone.className = "loto-cfg-bottom-util";
+
+      const resetAllBtn = document.createElement("button");
+      resetAllBtn.type = "button";
+      resetAllBtn.className = "btn-secondary btn-full";
+      resetAllBtn.id = "btn-loto-cfg-reset-all";
+      resetAllBtn.textContent = "RESET TO DEFAULTS";
+      resetAllBtn.addEventListener("click", () => {
+        void (async () => {
+          const ok = await openConfirmModal({
+            message:
+              "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
+            renderMessage: (msgEl) => {
+              msgEl.appendChild(document.createTextNode("RESET "));
+              appendAtomicCommaList(msgEl, [
+                "ALL LOTO ITEMS",
+                "DISPLAY FORMAT",
+                "AND CUSTOM DOORS"
+              ]);
+              appendNonDanglingText(msgEl, " TO DEFAULTS?");
+            },
+            confirmLabel: "RESET ALL",
+            cancelLabel: "CANCEL",
+            tone: "danger"
+          });
+          if (!ok) return;
+          await resetAllLotoConfigToDefault();
+          syncActiveTailCustomDoors();
+          showToast("ALL LOTO & DOOR SETTINGS RESET TO DEFAULTS", "info");
+          renderContent();
+        })();
+      });
+
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "btn-secondary btn-full";
       doneBtn.textContent = "DONE";
       doneBtn.addEventListener("click", handle.close);
 
-      bodyEl.append(topTabs, ioRow, contentWrap, doneBtn);
+      utilZone.append(resetAllBtn, doneBtn);
+      bodyEl.append(topTabs, ioRow, contentWrap, utilZone);
       renderContent();
     }
   });

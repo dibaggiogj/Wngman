@@ -14,10 +14,10 @@ const LIBRARY_GUIDE_TABS: readonly LibraryGuideTabDef[] = [
     id: "create",
     label: "CREATE",
     steps: [
-      "Configure LOTO CONFIG first (OEM or GENERIC C/B display format, optional custom LOTO fields, and fleet COWLS / DOORS cards) so personal tasks match your workflow.",
-      "Organize documents with up to 2 folder levels (ROOT › FOLDER › SUBFOLDER) using + NEW FOLDER and + ADD HERE. Folders stay scope-agnostic while fleet tags stay on documents for aircraft QUICK REF.",
+      "Configure LOTO CONFIG first (OEM or GENERIC C/B display format, optional custom LOTO fields, and fleet DOOR / PANEL cards) so personal tasks match your workflow.",
+      "Organize documents with up to 2 folder levels (FOLDERS › FOLDER › SUBFOLDER) using + NEW FOLDER and +. Folders stay scope-agnostic while fleet tags stay on documents for aircraft QUICK REF.",
       "Tap + in DOCUMENTS to store local PDF diagrams, IMG schematics or camera snaps, and text Quick Ref cards strictly on this device.",
-      "Switch to TASKS and tap + to build reusable personal LOTO, COWLS / DOORS, and multi-line NOTE checklists."
+      "Switch to TASKS and tap + NEW TASK to build reusable personal LOTO, COWLS / DOORS, and multi-line NOTE checklists."
     ]
   },
   {
@@ -25,15 +25,15 @@ const LIBRARY_GUIDE_TABS: readonly LibraryGuideTabDef[] = [
     label: "IMPORT",
     steps: [
       "Tap SCAN QR in LIBRARY to optically import compact personal tasks, Quick Ref cards, or LOTO configs directly offline from another screen or printed sheet.",
-      "Scan an HTTPS .zip pack QR code to verify the source host and filename, then download in your browser and tap IMPORT LIBRARY.",
-      "Expand LIBRARY .ZIP BACKUP and tap IMPORT LIBRARY to load a .zip pack. Matching folder names under the same parent merge automatically with zero duplicate folders."
+      "Scan an HTTPS .zip pack QR code to verify the source host and filename, then download in your browser and tap IMPORT LIBRARY (.ZIP).",
+      "Tap the LIBRARY .ZIP BACKUP archive icon in the LIBRARY header and select IMPORT LIBRARY (.ZIP) to load a .zip pack. Matching folder names merge automatically with zero duplicates."
     ]
   },
   {
     id: "export",
     label: "EXPORT",
     steps: [
-      "Expand LIBRARY .ZIP BACKUP and tap EXPORT LIBRARY to bundle all local documents, 2-level folders, personal tasks, and LOTO config into one versioned .zip revision pack.",
+      "Tap the LIBRARY .ZIP BACKUP archive icon in the LIBRARY header and select EXPORT LIBRARY (.ZIP) to bundle all local documents, 2-level folders, personal tasks, and LOTO config into one versioned .zip pack.",
       "Tap ••• › SHARE on any compact Quick Ref card (or QR / SHARE on any task) to generate an offline QR code with PRINT QR, COPY QR IMAGE, and SAVE QR PNG options.",
       "Large PDF and IMG documents export natively through your device Share Sheet, AirDrop, Quick Share, or .zip library packs."
     ]

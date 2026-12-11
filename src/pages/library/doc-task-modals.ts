@@ -155,7 +155,7 @@ export function openTaskEditorModal(
             info.append(typeBadge, txtSpan);
             const rmBtn = document.createElement("button");
             rmBtn.type = "button";
-            rmBtn.className = "btn-danger-sm";
+            rmBtn.className = "loto-del-x";
             rmBtn.textContent = "✕";
             rmBtn.addEventListener("click", () => {
               lotoSteps = lotoSteps.filter((s) => s.id !== step.id);
@@ -174,12 +174,12 @@ export function openTaskEditorModal(
           }
           const locIn = document.createElement("input");
           locIn.type = "text";
-          locIn.placeholder = "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)...";
+          locIn.placeholder = "E.G., P18-2 B5 OR 49VU A03";
           locIn.maxLength = 32;
 
           const descIn = document.createElement("input");
           descIn.type = "text";
-          descIn.placeholder = "DESCRIPTION (E.G., GEN 1 CTRL)...";
+          descIn.placeholder = "E.G., GEN 1 CTRL";
           descIn.maxLength = 80;
 
           const customHost = document.createElement("div");
@@ -189,8 +189,8 @@ export function openTaskEditorModal(
           const syncCustomInputs = (): void => {
             const isCb = getLotoTypeById(typeSel.value).category === "cb";
             locIn.placeholder = isCb
-              ? "PANEL / LOCATION (E.G., P18-2 B5 OR 49VU A03)..."
-              : "PANEL / LOCATION (E.G., FLT DECK, LH ENG)...";
+              ? "E.G., P18-2 B5 OR 49VU A03"
+              : "E.G., FLT DECK, LH ENG";
             customHost.innerHTML = "";
             customRefs.clear();
             for (const f of getCustomFieldsForLotoType(typeSel.value)) {
@@ -290,7 +290,7 @@ export function openTaskEditorModal(
           txt.textContent = n.text;
           const rmBtn = document.createElement("button");
           rmBtn.type = "button";
-          rmBtn.className = "btn-danger-sm";
+          rmBtn.className = "loto-del-x";
           rmBtn.textContent = "✕";
           rmBtn.addEventListener("click", () => {
             noteSteps = noteSteps.filter((x) => x.id !== n.id);

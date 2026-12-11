@@ -1,3 +1,4 @@
+import { toAviationSentenceCase } from "../tool-shell";
 import {
   formatCountdownHhMmSs,
   mountStopwatchPane,
@@ -88,7 +89,9 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   purposeEl.className = "tool-purpose-banner";
   setNonDanglingText(
     purposeEl,
-    "PERSONAL BENCH COUNTDOWN TIMER (SEPARATE FROM A/C CURE TIMERS) & UTC DRIFT-FREE SPLIT STOPWATCH."
+    toAviationSentenceCase(
+      "PERSONAL BENCH COUNTDOWN TIMER (SEPARATE FROM A/C CURE TIMERS) & UTC DRIFT-FREE SPLIT STOPWATCH."
+    )
   );
 
   const tabsRow = document.createElement("div");

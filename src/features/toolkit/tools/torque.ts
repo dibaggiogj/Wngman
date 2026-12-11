@@ -170,7 +170,7 @@ export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult
 
 function createTorqueDiagramSvg(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 380 112");
+  svg.setAttribute("viewBox", "0 0 416 112");
   svg.setAttribute("aria-label", "TORQUE WRENCH L, E, AND ANGLE THETA DIAGRAM");
 
   svg.innerHTML = `
@@ -187,7 +187,7 @@ function createTorqueDiagramSvg(): SVGSVGElement {
     <line x1="226" y1="82" x2="226" y2="94" stroke="var(--text-muted)" stroke-width="1.5"/>
     <text x="135" y="103" text-anchor="middle" fill="currentColor" font-size="11" font-weight="900">L (GRIP TO DRIVE)</text>
     <text x="268" y="21" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="900">E (ADAPTER)</text>
-    <text x="342" y="34" fill="currentColor" font-size="10" font-weight="800">FASTENER</text>
+    <text x="322" y="34" fill="currentColor" font-size="10" font-weight="800">FASTENER</text>
   `;
   return svg;
 }

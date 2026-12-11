@@ -159,10 +159,11 @@ export function openDocumentViewerModal(
       metaSpan.className = "muted";
       metaSpan.style.fontSize = "0.74rem";
       metaSpan.style.fontWeight = "800";
-      setNonDanglingText(
-        metaSpan,
-        `STORED ON THIS DEVICE • ${doc.ataChapter} • ${effLabel} • ${formatByteSize(doc.fileSize)}`
-      );
+      const metaParts =
+        doc.ataChapter === effLabel
+          ? ["STORED ON THIS DEVICE", doc.ataChapter, formatByteSize(doc.fileSize)]
+          : ["STORED ON THIS DEVICE", doc.ataChapter, effLabel, formatByteSize(doc.fileSize)];
+      setNonDanglingText(metaSpan, metaParts.join(" • "));
 
       const rightControls = document.createElement("div");
       rightControls.className = "doc-viewer-zoom-row";

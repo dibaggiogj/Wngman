@@ -7,19 +7,20 @@
 .mode-tabs.mode-tabs-3 .mode-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; white-space: nowrap; }
 
 /* LIBRARY -> TOOL BOX Browse & Config Mode */
-.toolbox-header-card { padding: 10px 12px; gap: 8px; }
+.toolbox-header-card { padding: 4px 0 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
 .toolbox-header-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
 .toolbox-header-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.toolbox-header-title { font-size: 0.86rem; font-weight: 900; letter-spacing: 0.05em; color: var(--accent-ink); }
+.toolbox-header-title { font-size: 0.86rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); }
 .toolbox-header-sub { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
 
 .toolbox-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .toolbox-tool-card { width: 100%; min-height: 62px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border-strong); display: flex; align-items: flex-start; gap: 10px; text-align: left; }
 .toolbox-tool-card:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
-.toolbox-tool-icon { width: 38px; min-width: 38px; height: 38px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.toolbox-tool-icon { width: 38px; min-width: 38px; height: 38px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .toolbox-tool-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.toolbox-tool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.toolbox-tool-name { font-size: 0.88rem; font-weight: 900; color: var(--text); letter-spacing: 0.04em; }
+.toolbox-tool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap; }
+.toolbox-tool-name { font-size: 0.88rem; font-weight: 900; color: var(--text); letter-spacing: 0.04em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toolbox-placement-tag { font-size: 0.68rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-muted); padding: 0; border: none; background: transparent; white-space: nowrap; flex-shrink: 0; font-variant-numeric: slashed-zero tabular-nums; }
 .toolbox-tool-purpose { font-size: 0.74rem; font-weight: 700; color: var(--text-muted); line-height: 1.35; text-transform: none; }
 
 /* Collapsed HIDDEN TOOLS (N) Drawer */
@@ -31,7 +32,7 @@
 .toolbox-hidden-actions { display: inline-flex; align-items: center; gap: 6px; }
 
 /* CONFIG Mode: TOOL BAR ORDER Strip, Vertical Fixed-Slot Arrows & Hold-to-Reset */
-.toolbox-order-card { padding: 12px; gap: 10px; border-color: var(--accent); }
+.toolbox-order-card { padding: 12px; gap: 10px; border-color: var(--border); }
 .toolbox-order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .toolbox-reset-hold-btn { position: relative; overflow: hidden; touch-action: none; }
 .toolbox-reset-hold-btn:active:not(:disabled) { transform: none; }
@@ -40,9 +41,9 @@
 
 .toolbox-order-list { display: flex; flex-direction: column; gap: 6px; }
 .toolbox-order-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); }
-.toolbox-order-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
-.toolbox-rank-num { font-size: 0.78rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; }
-.toolbox-mobile-badge { font-size: 0.62rem; padding: 2px 6px; }
+.toolbox-order-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
+.toolbox-rank-num { font-size: 0.78rem; font-weight: 900; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
+.toolbox-mobile-badge { font-size: 0.64rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-muted); padding: 0; border: none; background: transparent; white-space: nowrap; flex-shrink: 0; }
 .toolbox-order-arrows { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
 .toolbox-cfg-list { display: flex; flex-direction: column; gap: 8px; }
@@ -132,17 +133,18 @@
 .tool-bag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tool-bag-tile { min-width: 44px; min-height: 82px; padding: 10px 6px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
 .tool-bag-tile:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
-.tool-bag-tile-icon { color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; }
+.tool-bag-tile-icon { color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
 .tool-bag-tile-label { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.02em; line-height: 1.2; word-break: break-word; }
 .tool-bag-overflow-tag { font-size: 0.62rem; font-weight: 900; color: var(--text-muted); padding: 0; border: none; background: transparent; font-variant-numeric: slashed-zero tabular-nums; }
 .tool-bag-empty-box { padding: 14px 8px; border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .tool-bag-empty-title { font-size: 0.86rem; font-weight: 900; color: var(--text); }
 .tool-bag-empty-sub { font-size: 0.75rem; font-weight: 800; color: var(--text-muted); line-height: 1.4; }
 
-/* 4-Part Self-Explanatory Tool Modal Layout */
+/* 4-Part Self-Explanatory Tool Modal Layout (G-2 Borderless Purpose & Static Disclosures) */
 .tool-modal-stack { display: flex; flex-direction: column; gap: 10px; }
-.tool-purpose-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border-left: 3px solid var(--accent); font-size: 0.8rem; font-weight: 700; color: var(--text); line-height: 1.4; text-transform: none; }
-.tool-notice-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.74rem; font-weight: 900; text-align: center; letter-spacing: 0.04em; }
+.tool-purpose-banner { padding: 0; border: none; border-radius: 0; background: transparent; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); line-height: 1.4; text-transform: none; }
+.tool-notice-banner { padding: 0; border: none; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.72rem; font-weight: 800; text-align: left; letter-spacing: 0.03em; line-height: 1.35; }
+#cc-multi-root-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); text-align: center; font-weight: 900; }
 .tool-inputs-section { display: flex; flex-direction: column; gap: 8px; }
 .tool-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .tool-chip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -212,13 +214,13 @@
 .cc-em { line-height: 1.45; }
 
 .cc-wb { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-.cc-bb { min-width: 44px; min-height: 44px; height: 44px; padding: 0 11px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 900; white-space: nowrap; color: var(--accent-ink); border-color: var(--border-strong); flex-shrink: 0; }
+.cc-bb { min-width: 44px; min-height: 44px; height: 44px; padding: 0 11px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 900; white-space: nowrap; color: var(--text); border-color: var(--border-strong); flex-shrink: 0; }
 .cc-wtr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cc-wti { width: 34px; min-width: 34px; height: 34px; }
 .cc-wtt { flex: 1 1 140px; min-width: 0; word-break: break-word; }
 
-/* Permanent quiet muted neutral disclosure — NEVER styled as amber */
-.cc-nd { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+/* Permanent quiet muted neutral disclosure — borderless readout (G-2), NEVER styled as amber */
+.cc-nd { padding: 0; border-radius: 0; background: transparent; border: none; display: flex; flex-direction: column; gap: 2px; }
 .cc-ndm { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); letter-spacing: 0.03em; line-height: 1.3; }
 .cc-nds { font-size: 0.66rem; font-weight: 700; color: var(--text-muted); line-height: 1.3; }
 
@@ -239,7 +241,7 @@
 .cc-kp { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin-top: 4px; }
 .cc-mc { min-width: 44px; min-height: 44px; height: 44px; padding: 0 4px; font-size: 0.85rem; font-weight: 900; text-transform: none; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
 .cc-vl { display: flex; flex-direction: column; gap: 6px; }
-.cc-vh { padding: 8px 10px; border-radius: var(--radius-ctrl); border: 1px dashed var(--border-strong); background-color: var(--surface-2); font-size: 0.72rem; font-weight: 700; color: var(--text-muted); line-height: 1.35; }
+.cc-vh { padding: 4px 0; border: none; background: transparent; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); line-height: 1.35; }
 .cc-ver { display: grid; grid-template-columns: auto 1.4fr 0.9fr; gap: 6px; align-items: center; }
 .cc-vp { min-width: 44px; text-align: center; padding: 5px 8px; }
 .cc-err { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--red-soft); border: 1.5px solid var(--red); color: var(--red-ink); font-size: 0.75rem; font-weight: 900; line-height: 1.35; }

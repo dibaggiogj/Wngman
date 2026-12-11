@@ -10,7 +10,8 @@ export type ExtendedUiIconName =
   | "warningOutline"
   | "waterDrop"
   | "swapHoriz"
-  | "check";
+  | "check"
+  | "archive";
 
 export interface StatusSilhouetteOptions {
   readonly cutoutBang?: boolean;
@@ -132,6 +133,21 @@ export function appendExtendedUiIconPaths(
     const p = document.createElementNS(SVG_NS, "path");
     p.setAttribute("d", "M5 12.5 9.8 17.3 19.2 7.2");
     svg.appendChild(p);
+    return true;
+  }
+
+  if (name === "archive") {
+    const lid = document.createElementNS(SVG_NS, "rect");
+    lid.setAttribute("x", "3");
+    lid.setAttribute("y", "4");
+    lid.setAttribute("width", "18");
+    lid.setAttribute("height", "4");
+    lid.setAttribute("rx", "1");
+    const box = document.createElementNS(SVG_NS, "path");
+    box.setAttribute("d", "M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8");
+    const slot = document.createElementNS(SVG_NS, "path");
+    slot.setAttribute("d", "M10 12h4");
+    svg.append(lid, box, slot);
     return true;
   }
 

@@ -53,7 +53,7 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
   orderSub.className = "toolbox-header-sub";
   setNonDanglingText(
     orderSub,
-    "#1–#3 SHOW ON MOBILE PORTRAIT • WIDE SCREENS FIT MORE & OVERFLOW TO TOOL BAG"
+    "#1–#3 SHOW IN COMPACT MODE • WIDE SCREENS FIT MORE & OVERFLOW TO TOOL BAG"
   );
   tagOptionalWorkTipBlock(orderSub);
   orderTitleWrap.append(orderTitle, orderSub);
@@ -61,7 +61,7 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
   const resetBtn = document.createElement("button");
   resetBtn.type = "button";
   resetBtn.id = "btn-toolbox-reset-defaults";
-  resetBtn.className = "btn-danger-sm toolbox-reset-hold-btn";
+  resetBtn.className = "btn-secondary btn-xs toolbox-reset-hold-btn";
   const resetHoldFill = document.createElement("span");
   resetHoldFill.className = "toolbox-reset-hold-fill";
   resetHoldFill.setAttribute("aria-hidden", "true");
@@ -137,8 +137,8 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
 
       if (idx < MOBILE_PORTRAIT_MAX_BAR_SLOTS) {
         const mobileBadge = document.createElement("span");
-        mobileBadge.className = "pill pill-amber toolbox-mobile-badge";
-        mobileBadge.textContent = "MOBILE BAR";
+        mobileBadge.className = "toolbox-mobile-badge";
+        mobileBadge.textContent = "COMPACT BAR";
         left.appendChild(mobileBadge);
       }
 
