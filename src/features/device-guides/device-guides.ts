@@ -244,6 +244,25 @@ export function openPrivacyAndArchitectureModal(): void {
     });
 }
 
+export type MechanicGuideRootId =
+  | "home"
+  | "overview"
+  | "lobbies"
+  | "weather"
+  | "profile";
+
+export function openMechanicAppGuidePreview(
+  rootId: MechanicGuideRootId
+): void {
+  void loadLazyChunk("APP_GUIDE_PREVIEW_CHUNK_ERR", () =>
+    import("./guide-modals")
+  )
+    .then((m) => m.openMechanicAppGuidePreviewBody(rootId))
+    .catch(() => {
+      recordDiagnosticError("LAZY", "APP_GUIDE_PREVIEW_CHUNK_ERR");
+    });
+}
+
 export function hasUnseenWhatsNew(): boolean {
   return getProfile().lastSeenWhatsNew !== APP_VERSION;
 }

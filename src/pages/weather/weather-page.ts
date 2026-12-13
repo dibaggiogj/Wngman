@@ -15,6 +15,7 @@ import {
   getCachedWeather,
   type WeatherStationSnapshot
 } from "@entities/weather/store";
+import { openMechanicAppGuidePreview } from "@features/device-guides/device-guides";
 import {
   computeWindArrowRotation,
   mountOrUpdateWeatherRadar,
@@ -105,8 +106,17 @@ export function mountWeatherPage(container: HTMLElement): void {
   refreshBtn.id = "btn-wx-refresh";
   setButtonIcon(refreshBtn, "refresh", "REFRESH WEATHER");
 
+  const wxGuideBtn = document.createElement("button");
+  wxGuideBtn.type = "button";
+  wxGuideBtn.className = "btn-help-q wx-guide-btn";
+  wxGuideBtn.id = "btn-wx-guide";
+  setButtonIcon(wxGuideBtn, "helpQuestion", "WEATHER GUIDE");
+  wxGuideBtn.addEventListener("click", () => {
+    openMechanicAppGuidePreview("weather");
+  });
+
   controlsRow.append(tempBtn, windBtn, refreshBtn);
-  header.append(titleCol, controlsRow);
+  header.append(titleCol, controlsRow, wxGuideBtn);
 
   // 2. Severe / Aviation WX Alert Banner
   const alertBanner = document.createElement("div");

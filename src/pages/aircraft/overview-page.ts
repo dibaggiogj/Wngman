@@ -35,6 +35,7 @@ import {
 } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
+import { openMechanicAppGuidePreview } from "@features/device-guides/device-guides";
 import { createAircraftOverviewToolbar } from "@pages/aircraft/overview-toolbar";
 import { createOverviewBottomUtilityBar } from "@pages/aircraft/remove-rail-modal";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
@@ -199,7 +200,17 @@ export function mountOverviewPage(container: HTMLElement): void {
 
   boardStatusBtn.append(statusHoldFill, statusBtnLabel);
   rightFlags.append(etopsBtn, areaBtn, boardStatusBtn);
-  idBox.append(primaryGroup, rightFlags);
+
+  const overviewGuideBtn = document.createElement("button");
+  overviewGuideBtn.type = "button";
+  overviewGuideBtn.className = "btn-help-q ac-identity-guide-btn";
+  overviewGuideBtn.id = "btn-overview-guide";
+  setButtonIcon(overviewGuideBtn, "helpQuestion", "AIRCRAFT OVERVIEW GUIDE");
+  overviewGuideBtn.addEventListener("click", () => {
+    openMechanicAppGuidePreview("overview");
+  });
+
+  idBox.append(primaryGroup, rightFlags, overviewGuideBtn);
 
   const infoGrid = document.createElement("div");
   infoGrid.className = "ac-info-grid";

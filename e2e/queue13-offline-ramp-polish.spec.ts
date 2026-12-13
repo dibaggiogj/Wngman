@@ -179,14 +179,15 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
     expect(lightLock.colorScheme).toContain("light");
     expect(lightLock.forcedColorAdjust).toBe("none");
 
-    // Switch to RED Night Flight-Deck theme -> verify #000000 OLED black, logo-dark.jpg, & WEATHER red-spectrum filter
+    // Switch to RED Night Flight-Deck theme -> verify #000000 OLED black, compact DownLock wordmark, & WEATHER red-spectrum filter
     await redBtn.click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "red");
     await expect(page.locator("body")).toHaveAttribute("data-theme", "red");
     const redBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(redBg).toBe("rgb(0, 0, 0)");
-    await expect(page.locator(".brand-logo-dark")).toBeVisible();
-    await expect(page.locator(".brand-logo-light")).toBeHidden();
+    await expect(page.locator("#app-brand-wordmark")).toBeVisible();
+    await expect(page.locator("#app-brand-wordmark")).toHaveText("DOWNLOCK");
+    await expect(page.locator(".brand-logo-img")).toHaveCount(0);
 
     await page.click("#rail-btn-weather");
     const radarFilterInfo = await page.evaluate(() => {

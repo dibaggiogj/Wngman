@@ -39,11 +39,11 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   border-bottom: 1px solid var(--border);
 }
 
+.studio-topbar { flex-wrap: nowrap; }
 .studio-brand-cluster { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.studio-brand-logo { display: inline-flex; align-items: center; flex-shrink: 0; }
-.studio-brand-logo .brand-logo-img { height: 40px; width: auto; max-width: 210px; }
+.studio-topbar-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .studio-brand-title-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.studio-brand-title { margin: 0; font-size: 1.08rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); }
+.studio-brand-title { margin: 0; font-size: 1.08rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .studio-mode-readout {
   font-size: 0.72rem;
@@ -490,6 +490,12 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   .studio-field-row-3,
   .studio-roster-grid-row,
   .studio-roster-grid-row.has-etops { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  .studio-topbar { gap: 8px; }
+  .studio-brand-title { font-size: 0.94rem; letter-spacing: 0.04em; }
+  .studio-theme-btn { min-width: 50px; padding: 8px 9px; font-size: 0.72rem; }
 }
 
 @media print {

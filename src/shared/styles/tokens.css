@@ -347,13 +347,23 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
   width: 44px;
   min-width: 44px;
   height: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: var(--radius-ctrl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   font-weight: 900;
   font-size: 0.96rem;
   background-color: var(--surface-2);
-  border-color: var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   color: var(--text);
+}
+.btn-help-q:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background-color: var(--surface-hover);
 }
 
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

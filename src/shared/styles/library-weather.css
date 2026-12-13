@@ -17,7 +17,8 @@
 
 /* LIBRARY Documents, PHONE & LINKS Quick-Access Views, Collapsible .ZIP Backup, Sticky Search/Folders & Task Cards */
 .lib-top-header { flex-wrap: nowrap; }
-.lib-header-icons { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+.lib-top-header > h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-header-icons { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 .lib-tab-content-host { display: flex; flex-direction: column; gap: 10px; }
 
 .lib-quick-launchers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -260,10 +261,11 @@
 .qr-zip-instructions { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--text); font-size: 0.8rem; font-weight: 900; text-align: center; line-height: 1.4; }
 
 /* WEATHER Compact 5-Card Telemetry, Subdued Neutral Toggles, Staleness Badge, 12h Strip & 44x44 Radar */
-.wx-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
-.wx-header-left { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wx-header { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.wx-header-left { margin-right: auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .wx-header-left h1 { margin: 0; font-size: 1.24rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wx-controls-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+.wx-controls-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+.wx-guide-btn { flex-shrink: 0; }
 
 .wx-alert-banner { padding: 11px 14px; border-radius: var(--radius-card); background-color: var(--red-soft); border: 1.5px solid var(--red); color: var(--red-ink); font-size: 0.84rem; font-weight: 900; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
 .wx-alert-line { display: flex; align-items: center; gap: 6px; }
@@ -360,11 +362,13 @@ html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hu
   .doc-viewer-zoom-row > button { min-width: 44px; min-height: 44px; padding-left: 6px; padding-right: 6px; }
   .qr-scanner-actions { flex-wrap: nowrap; gap: 6px; }
   .qr-scanner-actions > button:not(.btn-icon-sq) { min-width: 44px; min-height: 44px; flex: 1 1 auto; padding: 10px 8px; font-size: 0.76rem; white-space: nowrap; }
-  .wx-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; }
+  .lib-top-header > h1 { font-size: 1.12rem; }
+  .wx-header { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 6px 8px; }
   .wx-header-left { display: contents; }
   .wx-header-left > h1 { grid-column: 1; grid-row: 1; }
-  .wx-controls-row { grid-column: 2; grid-row: 1; }
-  .wx-header-left > .wx-offline-badge { grid-column: 1 / -1; grid-row: 2; white-space: nowrap; }
+  .wx-guide-btn { grid-column: 2; grid-row: 1; justify-self: end; }
+  .wx-controls-row { grid-column: 1 / -1; grid-row: 2; justify-self: start; gap: 8px; }
+  .wx-header-left > .wx-offline-badge { grid-column: 1 / -1; grid-row: 3; white-space: nowrap; }
 }
 
 /* CSP-Safe Black-on-White Ready-Room QR Print Flyer */

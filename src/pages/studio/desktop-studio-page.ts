@@ -25,19 +25,21 @@ import {
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import {
-  buildBrandLogoEl,
   buildThemeSwitchEl,
   renderActiveStudioTabPane,
   STUDIO_TABS
 } from "@pages/studio/studio-tabs-view";
 import { pickLocalFile } from "@shared/ui/file-share";
-import { createUiIcon } from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
-import { isCompactDisplayViewport } from "@shared/ui/two-display-text";
+import {
+  isCompactDisplayViewport,
+  setNonDanglingText
+} from "@shared/ui/two-display-text";
 
 export interface MountStudioPageOptions {
   readonly hostEl: HTMLElement;
@@ -129,6 +131,65 @@ function openReadOnlyFolderFallbackModal(
       bodyEl.append(msg, actions);
     }
   });
+}
+
+const STUDIO_GUIDE_PREVIEW_STEPS: readonly string[] = [
+  "Open a shared company folder or existing Master Pack .zip in volatile memory with zero on-device storage writes or background network calls.",
+  "Author Company Profile fleets, Tail Roster & ETOPS rules, 2-level Documents, Pain-Point LOTO Tasks, LOTO Config, and station Phone & Links across the 7-tab workbench.",
+  "Use Publish to compile a credential-free Master Pack (.zip) and print a 1- or 2-step Breakroom Onboarding Flyer."
+];
+
+function openStudioGuidePreviewModal(): void {
+  openCustomModal({
+    id: "modal_studio_guide_preview",
+    title: "DOWNLOCK STUDIO GUIDE",
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const notice = document.createElement("p");
+      notice.className = "studio-prose-sub";
+      setNonDanglingText(
+        notice,
+        "The full interactive DownLock Studio Guide with chapter navigation and interactive workbench schematics is coming soon."
+      );
+
+      const list = document.createElement("div");
+      list.className = "guide-steps-list";
+      STUDIO_GUIDE_PREVIEW_STEPS.forEach((stepText, idx) => {
+        const row = document.createElement("div");
+        row.className = "guide-step";
+        const num = document.createElement("span");
+        num.className = "guide-step-num";
+        num.textContent = String(idx + 1);
+        const copy = document.createElement("span");
+        setNonDanglingText(copy, stepText);
+        row.append(num, copy);
+        list.appendChild(row);
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.id = "btn-studio-guide-close";
+      closeBtn.className = "btn-secondary";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      actions.appendChild(closeBtn);
+
+      bodyEl.append(notice, list, actions);
+    }
+  });
+}
+
+function buildStudioGuideButtonEl(): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "btn-studio-guide";
+  btn.className = "btn-help-q";
+  setButtonIcon(btn, "helpQuestion", "DOWNLOCK STUDIO GUIDE");
+  btn.addEventListener("click", openStudioGuidePreviewModal);
+  return btn;
 }
 
 export function mountStudioPage(
@@ -253,8 +314,11 @@ export function mountStudioPage(
       const h1 = document.createElement("h1");
       h1.className = "studio-brand-title";
       h1.textContent = "DOWNLOCK STUDIO";
-      brandCluster.append(buildBrandLogoEl(), h1);
-      topBar.append(brandCluster, buildThemeSwitchEl(state.theme));
+      brandCluster.appendChild(h1);
+      const topActions = document.createElement("div");
+      topActions.className = "studio-topbar-actions";
+      topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
+      topBar.append(brandCluster, topActions);
 
       const notice = document.createElement("section");
       notice.id = "studio-compact-notice";
@@ -307,8 +371,11 @@ export function mountStudioPage(
       subReadout.className = "studio-mode-readout";
       subReadout.textContent = "VOLATILE IN-MEMORY WORKSPACE";
       titleCol.append(h1, subReadout);
-      brandCluster.append(buildBrandLogoEl(), titleCol);
-      topBar.append(brandCluster, buildThemeSwitchEl(state.theme));
+      brandCluster.appendChild(titleCol);
+      const topActions = document.createElement("div");
+      topActions.className = "studio-topbar-actions";
+      topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
+      topBar.append(brandCluster, topActions);
 
       const panel = document.createElement("section");
       panel.id = "studio-landing-screen";
@@ -427,7 +494,8 @@ export function mountStudioPage(
     actionsCol.append(
       switchBtn,
       buildThemeSwitchEl(state.theme),
-      publishCtaBtn
+      publishCtaBtn,
+      buildStudioGuideButtonEl()
     );
     wsHeader.append(idCol, actionsCol);
 

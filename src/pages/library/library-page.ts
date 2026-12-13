@@ -114,9 +114,7 @@ export function mountLibraryPage(container: HTMLElement): void {
   qrHelpBtn.type = "button";
   qrHelpBtn.className = "btn-help-q";
   qrHelpBtn.id = "btn-lib-guide";
-  qrHelpBtn.textContent = "?";
-  qrHelpBtn.title = "LIBRARY GUIDE";
-  qrHelpBtn.setAttribute("aria-label", "LIBRARY GUIDE");
+  setButtonIcon(qrHelpBtn, "helpQuestion", "LIBRARY GUIDE");
   qrHelpBtn.addEventListener("click", openQrHelpModal);
 
   headerActions.append(zipBackupBtn, scanQrBtn, qrHelpBtn);

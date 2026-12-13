@@ -73,21 +73,6 @@ export function buildThemeSwitchEl(activeTheme: StudioThemeMode): HTMLElement {
   return wrap;
 }
 
-export function buildBrandLogoEl(): HTMLElement {
-  const logoWrap = document.createElement("div");
-  logoWrap.className = "studio-brand-logo";
-  const darkImg = document.createElement("img");
-  darkImg.src = "/logo-dark.jpg";
-  darkImg.alt = "DownLock HUD";
-  darkImg.className = "brand-logo-img brand-logo-dark";
-  const lightImg = document.createElement("img");
-  lightImg.src = "/logo-light.jpg";
-  lightImg.alt = "DownLock HUD";
-  lightImg.className = "brand-logo-img brand-logo-light";
-  logoWrap.append(darkImg, lightImg);
-  return logoWrap;
-}
-
 export function buildStudioLabeledField<T extends HTMLElement>(
   labelText: string,
   controlId: string,

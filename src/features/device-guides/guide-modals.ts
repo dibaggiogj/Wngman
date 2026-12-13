@@ -1,7 +1,11 @@
+import type { MechanicGuideRootId } from "./device-guides";
 import { APP_NAME, APP_VERSION, WHATS_NEW_RELEASES } from "@shared/config/constants";
 import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
 import { openCustomModal } from "@shared/ui/toast-modal";
-import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
+import {
+  setNonDanglingText,
+  setTwoDisplayHeading
+} from "@shared/ui/two-display-text";
 
 export function getPermanentPermissionGuideSteps(): {
   readonly osTitle: string;
@@ -375,6 +379,97 @@ export function openWhatsNewModalBody(): void {
 
       bodyEl.append(tabsBar, content, actions);
       renderTabContent();
+    }
+  });
+}
+
+const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
+  MechanicGuideRootId,
+  {
+    readonly title: string;
+    readonly summary: string;
+    readonly steps: readonly string[];
+  }
+> = {
+  profile: {
+    title: "PROFILE GUIDE",
+    summary:
+      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
+    steps: [
+      "Enter Last Name, First Initial, Station, and My Fleets once to unlock all offline workspace tabs on this device.",
+      "Customize Color Theme (Dark, Light, or Night Red), Left Rail mode, and Work Screen Tips under Display & Experience.",
+      "Use Save Backup (.ZIP) in Backup & Storage anytime to protect your local workspace, documents, and personal tasks."
+    ]
+  },
+  home: {
+    title: "HOME GUIDE",
+    summary:
+      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
+    steps: [
+      "Expand Shift Board to view the station Live Board rollup or snap offline whiteboard photos.",
+      "Type a 3–4 digit nose number or full tail registration in Add Aircraft to open up to 6 active aircraft tabs in the Left Rail.",
+      "Use Notepad for shift checklist items, voice dictation notes, and local device photos."
+    ]
+  },
+  overview: {
+    title: "AIRCRAFT OVERVIEW GUIDE",
+    summary:
+      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
+    steps: [
+      "Tap Fleet Type, ETOPS, or Line / HGR to update turn context, or press and hold Status to post Help or OTS alerts.",
+      "Track safety items in Cowls / Doors and LOTO, load reusable checklists from Tasks, or open fleet-matched Quick Ref manuals.",
+      "Use Close Out & Archive Locally once all open safety items are verified, or press and hold Remove From Rail to detach locally."
+    ]
+  },
+  lobbies: {
+    title: "CREW COMMS GUIDE",
+    summary:
+      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
+    steps: [
+      "Scan a station Crew Access QR code or enter a backup code once online to unlock live station lobbies and aircraft sync.",
+      "Star frequent station rooms to pin them under Favorite Lobbies for unread chat and active voice indicators.",
+      "Open any station or aircraft room for push-to-talk voice, hands-free Hot Mic, Pocket Lock, and 10-hour Shift Chat."
+    ]
+  },
+  weather: {
+    title: "WEATHER GUIDE",
+    summary:
+      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
+    steps: [
+      "Review current station METAR temperature, humidity, sustained wind, peak gust, and altimeter readings.",
+      "Toggle °F / °C and MPH / KT units anytime; cached station weather remains readable offline with an amber staleness timestamp after 60 minutes.",
+      "Pan or pause the Live NEXRAD radar loop and tap Re-Center to snap back to your home station."
+    ]
+  }
+};
+
+export function openMechanicAppGuidePreviewBody(
+  rootId: MechanicGuideRootId
+): void {
+  const def = MECHANIC_ROOT_GUIDE_PREVIEWS[rootId];
+  openCustomModal({
+    id: "modal_app_guide_preview",
+    title: def.title,
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const notice = document.createElement("div");
+      notice.className = "guide-preview-notice sentence-case";
+      setNonDanglingText(notice, def.summary);
+      bodyEl.appendChild(notice);
+
+      appendGuideSteps(bodyEl, def.steps);
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.id = "btn-app-guide-preview-close";
+      closeBtn.className = "btn-secondary";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      actions.appendChild(closeBtn);
+      bodyEl.appendChild(actions);
     }
   });
 }

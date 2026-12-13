@@ -2,7 +2,13 @@
    DownLock HUD — Crew Lobbies, Headerless Crew Comms, Roster, Chat & Pocket Lock
    ========================================================================== */
 
-/* CREW LOBBIES: Crew QR Gate, FIND LOBBY Search/Create & Favorites */
+/* CREW LOBBIES: Crew QR Gate, Root [ ? ] Header, FIND LOBBY Search/Create & Favorites */
+.lobbies-page-header { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.lobbies-page-header > h1 { margin-right: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lobbies-page-header > .page-header-actions { flex-wrap: nowrap; flex-shrink: 0; }
+.lobbies-page-header > .page-header-actions:not(:has(> :not(.hidden))) { display: none; }
+.lobbies-guide-btn { flex-shrink: 0; }
+
 .crew-unlock-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); }
 .crew-unlock-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lobby-search-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
@@ -210,6 +216,10 @@
 .pl-unlock-label { position: relative; z-index: 1; letter-spacing: 0.06em; white-space: nowrap; }
 
 @media (max-width: 700px) {
+  .lobbies-page-header { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 6px 8px; }
+  .lobbies-page-header > h1 { grid-column: 1; grid-row: 1; margin-right: 0; font-size: 1.02rem; letter-spacing: 0.03em; }
+  .lobbies-guide-btn { grid-column: 2; grid-row: 1; justify-self: end; }
+  .lobbies-page-header > .page-header-actions { grid-column: 1 / -1; grid-row: 2; width: 100%; flex-wrap: wrap; }
   .lobby-grid { grid-template-columns: 1fr; }
   .comms-compact-tabs { display: flex; width: 100%; }
   .comms-columns-layout { display: flex; flex-direction: column; align-items: stretch; width: 100%; max-width: none; gap: 10px; }

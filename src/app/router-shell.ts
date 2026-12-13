@@ -28,6 +28,7 @@ import {
 import { isPocketLockActive } from "@features/crew-comms/pocket-lock-bridge";
 import {
   hasUnseenWhatsNew,
+  openMechanicAppGuidePreview,
   openWhatsNewModal
 } from "@features/device-guides/device-guides";
 import { isAdminSessionUnlocked } from "@pages/admin/admin-auth";
@@ -35,7 +36,11 @@ import { setDiagnosticsActivePage } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { formatDualClock, isStudioHashRoute } from "@shared/lib/format";
 import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
-import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
+import {
+  createStatusSilhouette,
+  createUiIcon,
+  setButtonIcon
+} from "@shared/ui/icons";
 import {
   resolveInitialScrollForNavigation,
   syncReturnToTopVisibility
@@ -45,6 +50,7 @@ import {
   requestBackDismissTopModal,
   showToast
 } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 const ALL_PAGES: readonly PageId[] = [
   "home",
@@ -151,16 +157,21 @@ function updateWeatherRailBadge(): void {
 
 function updateWhatsNewHeaderState(): void {
   const brandBar = document.querySelector<HTMLElement>(".app-brand-bar");
-  const wrap = document.getElementById("brand-whats-new-wrap");
+  const whatsNewBtn = document.getElementById("btn-whats-new");
+  const profileTipEl = document.getElementById("profile-app-guide-tip");
+  const brandGuideBtn = document.getElementById("btn-brand-guide");
   const dot = document.getElementById("whats-new-dot");
+  const isHome = currentActivePage === "home";
+  const isProfile = currentActivePage === "profile";
   if (brandBar) {
-    brandBar.classList.toggle(
-      "hidden",
-      currentActivePage !== "home" && currentActivePage !== "profile"
-    );
+    brandBar.classList.toggle("hidden", !isHome && !isProfile);
   }
-  if (wrap) {
-    wrap.style.display = currentActivePage === "home" ? "flex" : "none";
+  whatsNewBtn?.classList.toggle("hidden", !isHome);
+  profileTipEl?.classList.toggle("hidden", !isProfile);
+  if (brandGuideBtn) {
+    const label = isProfile ? "PROFILE GUIDE" : "HOME GUIDE";
+    brandGuideBtn.setAttribute("aria-label", label);
+    brandGuideBtn.title = label;
   }
   if (dot) {
     dot.classList.toggle("hidden", !hasUnseenWhatsNew());
@@ -168,14 +179,24 @@ function updateWhatsNewHeaderState(): void {
 }
 
 function updateLeftRailSyncAndPreviewBanner(): void {
-  const syncBtn = document.getElementById("btn-rail-sync");
+  const syncBtn = document.getElementById(
+    "btn-rail-sync"
+  ) as HTMLButtonElement | null;
   const syncDot = document.getElementById("rail-sync-dot");
   const previewBanner = document.getElementById("preview-host-banner");
 
   const showSync = isProfileUnlocked() && hasCrewAccess();
   if (syncBtn) {
-    syncBtn.classList.toggle("hidden", !showSync);
+    syncBtn.classList.remove("hidden");
+    syncBtn.classList.toggle("is-sync-slot-reserved", !showSync);
     syncBtn.classList.toggle("is-syncing", showSync && isSyncSpinning());
+    if (showSync) {
+      syncBtn.removeAttribute("aria-hidden");
+      syncBtn.removeAttribute("tabindex");
+    } else {
+      syncBtn.setAttribute("aria-hidden", "true");
+      syncBtn.tabIndex = -1;
+    }
   }
   if (syncDot) {
     syncDot.classList.toggle(
@@ -366,16 +387,41 @@ export function initRouterAndShell(): void {
     });
   });
 
-  // Bind Brand Bar WHAT'S NEW button
+  // Bind Brand Bar WHAT'S NEW & uniform [ ? ] root guide buttons
+  const wordmarkEl = document.getElementById("app-brand-wordmark");
+  if (wordmarkEl) {
+    wordmarkEl.textContent = "DOWNLOCK";
+  }
   const whatsNewBtn = document.getElementById("btn-whats-new");
   whatsNewBtn?.addEventListener("click", () => {
     openWhatsNewModal();
     updateWhatsNewHeaderState();
   });
 
+  const profileTipEl = document.getElementById("profile-app-guide-tip");
+  if (profileTipEl) {
+    setNonDanglingText(
+      profileTipEl,
+      "Tap ? on any main screen for quick help or the full App Guide."
+    );
+  }
+
+  const brandGuideBtn = document.getElementById(
+    "btn-brand-guide"
+  ) as HTMLButtonElement | null;
+  if (brandGuideBtn) {
+    setButtonIcon(brandGuideBtn, "helpQuestion", "HOME GUIDE");
+    brandGuideBtn.addEventListener("click", () => {
+      openMechanicAppGuidePreview(
+        currentActivePage === "profile" ? "profile" : "home"
+      );
+    });
+  }
+
   // Bind Contextual Left Rail SYNC button
   const railSyncBtn = document.getElementById("btn-rail-sync");
   railSyncBtn?.addEventListener("click", () => {
+    if (!isProfileUnlocked() || !hasCrewAccess()) return;
     void triggerManualCrewSync();
   });
 

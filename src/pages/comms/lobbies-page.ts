@@ -24,7 +24,10 @@ import {
   redeemCrewInviteCode
 } from "@features/crew-comms/comms-client";
 import { getVoiceSnapshot } from "@features/crew-comms/sfu-voice";
-import { openIpadNoiseFilterModal } from "@features/device-guides/device-guides";
+import {
+  openIpadNoiseFilterModal,
+  openMechanicAppGuidePreview
+} from "@features/device-guides/device-guides";
 import {
   buildCrewGraceBanner,
   openCrewAccessSwitchModal
@@ -139,7 +142,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
   let searchFilter = "";
 
   const header = document.createElement("div");
-  header.className = "page-header";
+  header.className = "page-header lobbies-page-header";
 
   const titleEl = document.createElement("h1");
   titleEl.textContent = "CREW LOBBIES";
@@ -213,8 +216,17 @@ export function mountLobbiesPage(container: HTMLElement): void {
     });
   });
 
+  const lobbiesGuideBtn = document.createElement("button");
+  lobbiesGuideBtn.type = "button";
+  lobbiesGuideBtn.className = "btn-help-q lobbies-guide-btn";
+  lobbiesGuideBtn.id = "btn-lobbies-guide";
+  setButtonIcon(lobbiesGuideBtn, "helpQuestion", "CREW COMMS GUIDE");
+  lobbiesGuideBtn.addEventListener("click", () => {
+    openMechanicAppGuidePreview("lobbies");
+  });
+
   headerActions.append(shareCrewQrBtn, switchQrBtn, refreshBtn);
-  header.append(titleEl, headerActions);
+  header.append(titleEl, headerActions, lobbiesGuideBtn);
 
   const bodyHost = document.createElement("div");
   bodyHost.style.display = "flex";

@@ -194,8 +194,9 @@
 
 /* AIRCRAFT OVERVIEW Header (Primary TAIL + Plain Clickable FLEET | Flags) & Flight Grid */
 .ac-top-flight-block { display: flex; flex-direction: column; gap: 10px; padding: 0 0 10px; background: transparent; border: none; border-bottom: 1px solid var(--border); }
-.ac-identity-box { min-height: 44px; background: transparent; border: none; border-radius: 0; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
-.ac-identity-primary { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
+.ac-identity-box { min-height: 44px; background: transparent; border: none; border-radius: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 8px; }
+.ac-identity-primary { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ac-identity-guide-btn { justify-self: end; }
 .ac-identity-tail { font-size: 1.32rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1; color: var(--accent-ink); white-space: nowrap; padding: 0 4px; font-variant-numeric: slashed-zero tabular-nums; flex-shrink: 0; }
 
 .ac-identity-fleet { min-height: 44px; min-width: 44px; border-radius: var(--radius-ctrl); font-weight: 900; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
@@ -471,10 +472,11 @@
   .ac-flight-row-secondary { grid-template-columns: minmax(62px, 0.9fr) minmax(0, 1.6fr) 44px; gap: 5px; }
   .nose-launcher-row, .notepad-composer-row, .notepad-input-row { gap: 6px; }
 
-  .ac-identity-box { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 2px 0; }
-  .ac-identity-primary { width: 100%; justify-content: flex-start; gap: 6px; }
+  .ac-identity-box { grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 6px 8px; padding: 2px 0; }
+  .ac-identity-primary { grid-column: 1; grid-row: 1; width: 100%; min-width: 0; justify-content: flex-start; gap: 6px; }
+  .ac-identity-guide-btn { grid-column: 2; grid-row: 1; justify-self: end; }
   .ac-identity-fleet.is-matched { justify-content: flex-start; padding: 6px 6px; font-size: 0.92rem; }
-  .ac-identity-flags { display: grid; grid-template-columns: minmax(44px, 1.32fr) minmax(44px, 0.88fr) minmax(44px, 1fr); gap: 5px; width: 100%; }
+  .ac-identity-flags { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(44px, 1.32fr) minmax(44px, 0.88fr) minmax(44px, 1fr); gap: 5px; width: 100%; }
   .ac-identity-flags:has(> .etops-flag.hidden) { grid-template-columns: repeat(2, minmax(44px, 1fr)); }
   .etops-significant-banner { font-size: 0.74rem; letter-spacing: 0.04em; padding: 6px 8px; }
   .cowl-etops-sig-tag { font-size: 0.62rem; letter-spacing: 0.02em; padding: 2px 5px; }

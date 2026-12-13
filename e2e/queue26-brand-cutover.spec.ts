@@ -21,19 +21,14 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
 
     await page.goto("/");
 
-    // 1. Cold-boot document title, iOS/iPadOS Home Screen short title, and Brand Bar logo alt text
+    // 1. Cold-boot document title, iOS/iPadOS Home Screen short title, and compact DownLock wordmark
     await expect(page).toHaveTitle("DownLock HUD");
     await expect(
       page.locator('meta[name="apple-mobile-web-app-title"]')
     ).toHaveAttribute("content", "DownLock");
-    await expect(page.locator(".brand-logo-dark")).toHaveAttribute(
-      "alt",
-      "DownLock HUD"
-    );
-    await expect(page.locator(".brand-logo-light")).toHaveAttribute(
-      "alt",
-      "DownLock HUD"
-    );
+    await expect(page.locator("#app-brand-wordmark")).toBeVisible();
+    await expect(page.locator("#app-brand-wordmark")).toHaveText("DOWNLOCK");
+    await expect(page.locator(".brand-logo-img")).toHaveCount(0);
 
     // 2. Unlock PROFILE and wait for Service Worker precache before entering Airplane Mode
     await page.fill("#prof-last-name", "smith");

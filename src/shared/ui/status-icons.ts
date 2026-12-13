@@ -11,7 +11,8 @@ export type ExtendedUiIconName =
   | "waterDrop"
   | "swapHoriz"
   | "check"
-  | "archive";
+  | "archive"
+  | "helpQuestion";
 
 export interface StatusSilhouetteOptions {
   readonly cutoutBang?: boolean;
@@ -153,6 +154,19 @@ export function appendExtendedUiIconPaths(
     zipPull.setAttribute("height", "3.5");
     zipPull.setAttribute("rx", "0.6");
     svg.append(sheet, fold, zipTeeth, zipPull);
+    return true;
+  }
+
+  if (name === "helpQuestion") {
+    const curve = document.createElementNS(SVG_NS, "path");
+    curve.setAttribute(
+      "d",
+      "M8.7 8.6a3.35 3.35 0 1 1 5.15 2.85c-1.1.72-1.85 1.4-1.85 2.7v.65"
+    );
+    const dot = document.createElementNS(SVG_NS, "path");
+    dot.setAttribute("d", "M12 18.4h.01");
+    dot.setAttribute("stroke-width", "2.6");
+    svg.append(curve, dot);
     return true;
   }
 
