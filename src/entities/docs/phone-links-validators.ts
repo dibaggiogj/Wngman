@@ -66,10 +66,24 @@ export interface QuickLinkRecord {
   readonly updatedAt: number;
 }
 
+export interface StoredPackReleaseNoteEntry {
+  readonly version: string;
+  readonly compiledAt: string;
+  readonly previousVersion: string | null;
+  readonly releaseNotes?: string;
+  readonly counts: {
+    readonly added: number;
+    readonly updated: number;
+    readonly retired: number;
+  };
+}
+
 export interface PhoneLinksPackCategoryMeta {
   readonly packId: string;
   readonly packName: string;
   readonly categories: readonly string[];
+  readonly version?: string;
+  readonly releaseHistory?: readonly StoredPackReleaseNoteEntry[];
   readonly updatedAt: number;
 }
 
@@ -319,23 +333,20 @@ export function normalizeAndValidateQuickLinkUrl(
   return { ok: true, url: parsed.toString(), host: parsed.hostname.toLowerCase() };
 }
 
+const cmpCi = (a: string, b: string): number =>
+  a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+
 export function sortPhoneContactsAz(
   list: readonly PhoneContactRecord[]
 ): PhoneContactRecord[] {
   return [...list].sort(
-    (a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) ||
-      a.number.localeCompare(b.number) ||
-      a.id.localeCompare(b.id)
+    (a, b) => cmpCi(a.name, b.name) || a.number.localeCompare(b.number) || a.id.localeCompare(b.id)
   );
 }
 
 export function sortQuickLinksAz(list: readonly QuickLinkRecord[]): QuickLinkRecord[] {
   return [...list].sort(
-    (a, b) =>
-      a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) ||
-      a.url.localeCompare(b.url) ||
-      a.id.localeCompare(b.id)
+    (a, b) => cmpCi(a.title, b.title) || a.url.localeCompare(b.url) || a.id.localeCompare(b.id)
   );
 }
 
@@ -449,6 +460,44 @@ export function sanitizeQuickLinksForRestore(raw: unknown): QuickLinkRecord[] {
   );
 }
 
+const FORBIDDEN_META_AUTH_RE =
+  /(?:WNGCREW2:|DLSPACE1:|\bwng_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
+
+const cleanInlineTok = (v: unknown, max: number): string =>
+  typeof v === "string" ? v.replace(BIDI_AND_INLINE_CTRL_RE, "").trim().slice(0, max) : "";
+
+function sanitizeStoredReleaseHistory(
+  raw: unknown
+): StoredPackReleaseNoteEntry[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const out: StoredPackReleaseNoteEntry[] = [];
+  const clamp = (v: unknown): number =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(50_000, Math.floor(v)) : 0;
+  for (const item of raw) {
+    if (out.length >= 12) break;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    const version = cleanInlineTok(obj.version, 32);
+    const notesRaw = sanitizeProseDescription(obj.releaseNotes, 600);
+    if (!version || FORBIDDEN_META_AUTH_RE.test(version) || FORBIDDEN_META_AUTH_RE.test(notesRaw)) {
+      continue;
+    }
+    const prev = cleanInlineTok(obj.previousVersion, 32);
+    const c =
+      obj.counts && typeof obj.counts === "object" && !Array.isArray(obj.counts)
+        ? (obj.counts as Record<string, unknown>)
+        : {};
+    out.push({
+      version,
+      compiledAt: cleanInlineTok(obj.compiledAt, 64),
+      previousVersion: prev || null,
+      ...(notesRaw ? { releaseNotes: notesRaw } : {}),
+      counts: { added: clamp(c.added), updated: clamp(c.updated), retired: clamp(c.retired) }
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export function sanitizePhoneLinksPackMetaForRestore(
   raw: unknown
 ): PhoneLinksPackCategoryMeta[] {
@@ -473,11 +522,20 @@ export function sanitizePhoneLinksPackMetaForRestore(
         if (cats.length >= 24) break;
       }
     }
+    const version = cleanInlineTok(obj.version, 32);
+    const releaseHistory = sanitizeStoredReleaseHistory(obj.releaseHistory);
     const updatedAt =
       typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) && obj.updatedAt > 0
         ? Math.floor(obj.updatedAt)
         : now;
-    byPackId.set(packId, { packId, packName, categories: cats, updatedAt });
+    byPackId.set(packId, {
+      packId,
+      packName,
+      categories: cats,
+      ...(version && !FORBIDDEN_META_AUTH_RE.test(version) ? { version } : {}),
+      ...(releaseHistory ? { releaseHistory } : {}),
+      updatedAt
+    });
   }
   return Array.from(byPackId.values());
 }

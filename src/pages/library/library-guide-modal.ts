@@ -1,4 +1,11 @@
-import { openCustomModal } from "@shared/ui/toast-modal";
+import {
+  ensurePhoneLinksPackMetaLoaded,
+  getPhoneLinksPackMeta
+} from "@entities/docs/phone-links";
+import { makeLibBtn } from "@pages/library/doc-editor-modal";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { pickLocalFile } from "@shared/ui/file-share";
+import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export type LibraryGuideTabId = "create" | "import" | "export" | "share";
@@ -109,31 +116,125 @@ export function openLibraryGuideModal(
       };
 
       for (const tabDef of LIBRARY_GUIDE_TABS) {
-        const btn = document.createElement("button");
-        btn.type = "button";
+        const btn = makeLibBtn(
+          "wn-tab-btn",
+          tabDef.label,
+          () => {
+            activeTab = tabDef.id;
+            renderActiveTab();
+          },
+          `tab-lib-guide-${tabDef.id}`
+        );
         btn.role = "tab";
-        btn.id = `tab-lib-guide-${tabDef.id}`;
-        btn.className = "wn-tab-btn";
-        btn.textContent = tabDef.label;
-        btn.addEventListener("click", () => {
-          activeTab = tabDef.id;
-          renderActiveTab();
-        });
         tabButtons.set(tabDef.id, btn);
         tabsBar.appendChild(btn);
       }
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "btn-secondary";
-      doneBtn.textContent = "CLOSE";
-      doneBtn.addEventListener("click", handle.close);
-      actions.appendChild(doneBtn);
+      actions.appendChild(makeLibBtn("btn-secondary", "CLOSE", handle.close));
 
       bodyEl.append(tabsBar, contentHost, actions);
       renderActiveTab();
+    }
+  });
+}
+
+export function openLibraryZipBackupModal(): void {
+  const loadBackupModals = () =>
+    loadLazyChunk("BACKUP_MODALS_LIB", () => import("@features/backup-io/backup-modals"));
+  const mkBtn = (id: string, cls: string, label: string, onClick: () => void) =>
+    makeLibBtn(cls, label, onClick, id || undefined);
+
+  openCustomModal({
+    id: "modal_lib_zip_backup",
+    title: "LIBRARY .ZIP BACKUP",
+    size: "sm",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const note = document.createElement("div");
+      note.className = "muted";
+      note.style.cssText = "font-size:0.78rem;font-weight:800;line-height:1.45;text-align:center";
+      setNonDanglingText(
+        note,
+        "EXPORT OR IMPORT ALL LOCAL DOCUMENTS, 2-LEVEL FOLDERS, PERSONAL TASKS & LOTO CONFIG."
+      );
+
+      const packHost = document.createElement("div");
+      const syncInstalledPackStrip = (): void => {
+        packHost.textContent = "";
+        const installed = [...getPhoneLinksPackMeta()]
+          .filter((p) => Boolean(p.version || p.releaseHistory?.length))
+          .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        if (!installed) return;
+        const strip = document.createElement("div");
+        strip.id = "lib-installed-pack-strip";
+        strip.className = "lib-installed-pack-strip";
+        const meta = document.createElement("span");
+        meta.className = "lib-installed-pack-meta slashed-nums";
+        const ver = installed.version
+          ? /^[vV]/.test(installed.version)
+            ? installed.version.toUpperCase()
+            : `V${installed.version.toUpperCase()}`
+          : "";
+        meta.textContent = ver ? `${installed.packName} • ${ver}` : installed.packName;
+        const relBtn = mkBtn(
+          "btn-lib-view-pack-release-notes",
+          "btn-secondary",
+          "VIEW RELEASE NOTES",
+          () => {
+            handle.close();
+            void loadBackupModals()
+              .then((m) => m.openInstalledCompanyPackReleaseNotesModal(installed.packId))
+              .catch(() => showToast("RELEASE NOTES UNAVAILABLE", "error"));
+          }
+        );
+        strip.append(meta, relBtn);
+        packHost.appendChild(strip);
+      };
+      syncInstalledPackStrip();
+      void ensurePhoneLinksPackMetaLoaded().then(() => {
+        if (packHost.isConnected) syncInstalledPackStrip();
+      });
+
+      const list = document.createElement("div");
+      list.className = "lib-action-sheet-list";
+      list.append(
+        mkBtn("btn-lib-export-zip", "btn-primary", "EXPORT LIBRARY (.ZIP)", () => {
+          handle.close();
+          void loadBackupModals()
+            .then((m) => m.exportLibraryZipArchive())
+            .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
+        }),
+        mkBtn("btn-lib-import-zip", "btn-secondary", "IMPORT LIBRARY (.ZIP)", () => {
+          handle.close();
+          void (async () => {
+            const file = await pickLocalFile(".zip,.json,application/zip,application/json");
+            if (!file) return;
+            try {
+              const modals = await loadBackupModals();
+              const pkg = await modals.inspectBackupFile(file);
+              if (pkg.kind === "company_pack_zip") {
+                await modals.openCompanyPackPreviewModal(pkg);
+                return;
+              }
+              const res = await modals.applyInspectedBackup(
+                pkg,
+                modals.createInteractiveBackupRestoreOptions()
+              );
+              showToast(`IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`, "success");
+            } catch (err: unknown) {
+              showToast(err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED", "error");
+            }
+          })();
+        })
+      );
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      actions.appendChild(mkBtn("", "btn-secondary", "CLOSE", handle.close));
+
+      bodyEl.append(note, packHost, list, actions);
     }
   });
 }

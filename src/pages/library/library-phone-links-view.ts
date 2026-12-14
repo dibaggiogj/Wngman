@@ -322,22 +322,26 @@ export function createLibraryPhoneLinksController(options: {
 
     const stationIcao = getHomeStationIcao();
     const orderedCompanyCategories = getOrderedCompanyCategories();
-
-    if (isPhone) {
+    const renderDirectoryList = <
+      T extends PhoneContactRecord | QuickLinkRecord
+    >(
+      entries: readonly T[],
+      nounPlural: string,
+      tableId: string,
+      buildRowFn: (item: T) => HTMLElement
+    ): void => {
       const derived = derivePhoneLinksCategoryView({
-        entries: getPhoneContacts(),
+        entries,
         profileStationRaw: stationIcao,
         orderedCompanyCategories,
         requestedCategory: selectedCategory
       });
       selectedCategory = derived.activeCategory;
-
       if (derived.showCategoryTabs) {
         options.hostEl.appendChild(
           buildCategoryTabBar(derived.categoryTabs, derived.activeCategory)
         );
       }
-
       if (derived.activeEntries.length === 0) {
         const emptyBox = document.createElement("div");
         emptyBox.className = "empty-note lib-quick-empty";
@@ -346,8 +350,8 @@ export function createLibraryPhoneLinksController(options: {
         setTwoDisplayHeading(
           line,
           derived.totalStoredCount > 0 && stationIcao
-            ? `NO PHONE NUMBERS FOR ${stationIcao}`
-            : "NO PHONE NUMBERS YET",
+            ? `NO ${nounPlural} FOR ${stationIcao}`
+            : `NO ${nounPlural} YET`,
           "TAP + ADD TO SAVE ONE",
           " — "
         );
@@ -355,58 +359,21 @@ export function createLibraryPhoneLinksController(options: {
         options.hostEl.appendChild(emptyBox);
         return;
       }
-
       const table = document.createElement("div");
       table.className = "lib-quick-table";
-      table.id = "lib-phone-table";
+      table.id = tableId;
       table.setAttribute("role", "list");
-      for (const contact of derived.activeEntries) {
-        table.appendChild(buildPhoneRow(contact));
+      for (const item of derived.activeEntries) {
+        table.appendChild(buildRowFn(item));
       }
       options.hostEl.appendChild(table);
-      return;
-    }
+    };
 
-    const derived = derivePhoneLinksCategoryView({
-      entries: getQuickLinks(),
-      profileStationRaw: stationIcao,
-      orderedCompanyCategories,
-      requestedCategory: selectedCategory
-    });
-    selectedCategory = derived.activeCategory;
-
-    if (derived.showCategoryTabs) {
-      options.hostEl.appendChild(
-        buildCategoryTabBar(derived.categoryTabs, derived.activeCategory)
-      );
+    if (isPhone) {
+      renderDirectoryList(getPhoneContacts(), "PHONE NUMBERS", "lib-phone-table", buildPhoneRow);
+    } else {
+      renderDirectoryList(getQuickLinks(), "LINKS", "lib-links-list", buildQuickLinkRow);
     }
-
-    if (derived.activeEntries.length === 0) {
-      const emptyBox = document.createElement("div");
-      emptyBox.className = "empty-note lib-quick-empty";
-      const line = document.createElement("div");
-      line.className = "lib-quick-empty-line";
-      setTwoDisplayHeading(
-        line,
-        derived.totalStoredCount > 0 && stationIcao
-          ? `NO LINKS FOR ${stationIcao}`
-          : "NO LINKS YET",
-        "TAP + ADD TO SAVE ONE",
-        " — "
-      );
-      emptyBox.appendChild(line);
-      options.hostEl.appendChild(emptyBox);
-      return;
-    }
-
-    const table = document.createElement("div");
-    table.className = "lib-quick-table";
-    table.id = "lib-links-list";
-    table.setAttribute("role", "list");
-    for (const link of derived.activeEntries) {
-      table.appendChild(buildQuickLinkRow(link));
-    }
-    options.hostEl.appendChild(table);
   };
 
   onPhoneLinksChange(() => {

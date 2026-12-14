@@ -13,32 +13,21 @@ import {
   type QuickLinkRecord
 } from "@entities/docs/phone-links";
 import {
+  makeLibBtn,
+  makeLibFieldGroup
+} from "@pages/library/doc-editor-modal";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
+import {
   openConfirmModal,
   openCustomModal,
-  showToast,
-  type ModalHandle
+  showToast
 } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-function makeBtn(id: string, className: string, label: string, onClick: () => void): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.id = id;
-  btn.className = className;
-  btn.textContent = label;
-  btn.addEventListener("click", onClick);
-  return btn;
-}
-
-function makeFieldGroup<T extends HTMLElement>(labelText: string, controlId: string, control: T): HTMLDivElement {
-  const wrap = document.createElement("div");
-  wrap.className = "field-group";
-  const lbl = document.createElement("label");
-  lbl.htmlFor = controlId;
-  lbl.textContent = labelText;
-  wrap.append(lbl, control);
-  return wrap;
-}
+const makeBtn = (id: string, cls: string, label: string, onClick: () => void) =>
+  makeLibBtn(cls, label, onClick, id);
+const makeFieldGroup = <T extends HTMLElement>(lbl: string, id: string, ctrl: T) =>
+  makeLibFieldGroup(lbl, ctrl, id);
 
 function createProseDescriptionTextarea(id: string, initialValue: string, placeholder: string): HTMLTextAreaElement {
   const ta = document.createElement("textarea");
@@ -106,67 +95,6 @@ export async function copyTextWithFallbackModal(options: {
   });
 }
 
-function bindClass2BDirtyGuard(
-  handle: ModalHandle,
-  isDirty: () => boolean
-): {
-  readonly closeNow: () => void;
-  readonly requestExplicitClose: () => void;
-  readonly teardownKeyListener: () => void;
-} {
-  let allowClose = false;
-  let discardPromptOpen = false;
-
-  const onKeyDown = (ev: KeyboardEvent): void => {
-    if (ev.key === "Escape" && handle.overlayEl.isConnected && !discardPromptOpen) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      requestExplicitClose();
-    }
-  };
-  const teardownKeyListener = (): void => {
-    window.removeEventListener("keydown", onKeyDown, true);
-  };
-  const closeNow = (): void => {
-    allowClose = true;
-    teardownKeyListener();
-    handle.close();
-  };
-  const requestExplicitClose = (): void => {
-    if (allowClose || !isDirty()) {
-      closeNow();
-      return;
-    }
-    if (discardPromptOpen) return;
-    discardPromptOpen = true;
-    void openConfirmModal({
-      title: "DISCARD UNSAVED CHANGES",
-      message: "DISCARD UNSAVED CHANGES?",
-      cancelLabel: "KEEP EDITING",
-      confirmLabel: "DISCARD",
-      tone: "danger",
-      closeOnBackdrop: false
-    }).then((discard) => {
-      discardPromptOpen = false;
-      if (discard) closeNow();
-    });
-  };
-
-  handle.boxEl.querySelector(".modal-close-x")?.addEventListener(
-    "click",
-    (ev) => {
-      ev.stopImmediatePropagation();
-      requestExplicitClose();
-    },
-    true
-  );
-  handle.overlayEl.addEventListener("click", (ev: MouseEvent) => {
-    if (ev.target === handle.overlayEl && !isDirty()) closeNow();
-  });
-  window.addEventListener("keydown", onKeyDown, true);
-  return { closeNow, requestExplicitClose, teardownKeyListener };
-}
-
 function openQuickEntryEditorModal(
   kind: "phone" | "link",
   existing?: PhoneContactRecord | QuickLinkRecord,
@@ -187,7 +115,6 @@ function openQuickEntryEditorModal(
       : (existing as QuickLinkRecord).url
     : "";
   const descInit = existing?.description ?? "";
-  let teardownKeys: (() => void) | null = null;
 
   openCustomModal({
     id: isPhone ? "modal_lib_phone_editor" : "modal_lib_link_editor",
@@ -201,10 +128,7 @@ function openQuickEntryEditorModal(
     size: "sm",
     closeOnBackdrop: false,
     closeOnEscape: false,
-    onClose: () => {
-      teardownKeys?.();
-      teardownKeys = null;
-    },
+    closeOnBack: false,
     render: (bodyEl, handle) => {
       const primaryInput = document.createElement("input");
       primaryInput.type = "text";
@@ -252,8 +176,7 @@ function openQuickEntryEditorModal(
       const isDirty = (): boolean =>
         JSON.stringify([primaryInput.value.trim().toUpperCase(), secondaryInput.value.trim(), descInput.value.trim()]) !== baseSig;
 
-      const guard = bindClass2BDirtyGuard(handle, isDirty);
-      teardownKeys = guard.teardownKeyListener;
+      const guard = attachClass2BDirtyGuard(handle, isDirty);
 
       const saveBtn = makeBtn(
         isPhone ? "btn-phone-editor-save" : "btn-link-editor-save",
@@ -278,7 +201,7 @@ function openQuickEntryEditorModal(
                 showToast(res.error, "error");
                 return;
               }
-              guard.closeNow();
+              guard.closeCleanly();
               onSaved?.(res.record);
               showToast(isPhone ? "CONTACT SAVED" : "LINK SAVED", "success");
             } finally {
@@ -295,7 +218,7 @@ function openQuickEntryEditorModal(
           isPhone ? "btn-phone-editor-cancel" : "btn-link-editor-cancel",
           "btn-secondary",
           "CANCEL",
-          guard.requestExplicitClose
+          guard.requestClose
         ),
         saveBtn
       );
@@ -329,144 +252,107 @@ export function openQuickLinkEditorModal(
     | undefined);
 }
 
-export function openPhoneContactActionsSheet(contact: PhoneContactRecord): void {
-  const telHref = buildSafeTelHref(contact.number);
+function openQuickItemActionsSheet(
+  kind: "phone" | "link",
+  item: PhoneContactRecord | QuickLinkRecord
+): void {
+  const isPhone = kind === "phone";
+  const prefix = isPhone ? "phone" : "link";
+  const primary = isPhone ? (item as PhoneContactRecord).name : (item as QuickLinkRecord).title;
+  const secondary = isPhone ? (item as PhoneContactRecord).number : (item as QuickLinkRecord).url;
+  const noun = isPhone ? "CONTACT" : "LINK";
 
   openCustomModal({
-    id: "modal_lib_phone_actions",
-    title: "CONTACT ACTIONS",
+    id: `modal_lib_${prefix}_actions`,
+    title: `${noun} ACTIONS`,
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const head = document.createElement("div");
-      head.className = "lib-sheet-contact-head";
-      const nameEl = document.createElement("div");
-      nameEl.className = "lib-sheet-contact-name";
-      nameEl.textContent = contact.name;
-      const numEl = document.createElement("div");
-      numEl.className = "lib-sheet-contact-num slashed-nums";
-      numEl.textContent = contact.number;
-      head.append(nameEl, numEl);
+      head.className = isPhone ? "lib-sheet-contact-head" : "lib-sheet-item-head";
+      const pEl = document.createElement("div");
+      if (isPhone) pEl.className = "lib-sheet-contact-name";
+      pEl.textContent = primary;
+      const sEl = document.createElement("div");
+      if (!isPhone) sEl.id = "link-sheet-url";
+      sEl.className = isPhone ? "lib-sheet-contact-num slashed-nums" : "lib-sheet-link-url";
+      sEl.textContent = secondary;
+      head.append(pEl, sEl);
       bodyEl.appendChild(head);
 
-      if (contact.description.trim().length > 0) {
+      if (item.description.trim().length > 0) {
         const descBox = document.createElement("div");
-        descBox.id = "phone-sheet-description";
+        descBox.id = `${prefix}-sheet-description`;
         descBox.className = "lib-sheet-desc";
-        descBox.textContent = contact.description;
+        descBox.textContent = item.description;
         bodyEl.appendChild(descBox);
       }
 
       const list = document.createElement("div");
       list.className = "lib-action-sheet-list";
       list.appendChild(
-        makeBtn("btn-phone-sheet-copy", "btn-secondary btn-full", "COPY NUMBER", () => {
-          handle.close();
-          void copyTextWithFallbackModal({
-            text: contact.number,
-            toastText: "NUMBER COPIED",
-            fallbackTitle: "COPY PHONE NUMBER",
-            isNumeric: true
-          });
-        })
+        makeBtn(
+          `btn-${prefix}-sheet-copy`,
+          "btn-secondary btn-full",
+          isPhone ? "COPY NUMBER" : "COPY URL",
+          () => {
+            handle.close();
+            void copyTextWithFallbackModal({
+              text: secondary,
+              toastText: isPhone ? "NUMBER COPIED" : "URL COPIED",
+              fallbackTitle: isPhone ? "COPY PHONE NUMBER" : "COPY LINK URL",
+              isNumeric: isPhone
+            });
+          }
+        )
       );
 
-      if (telHref.startsWith("tel:")) {
-        const callLink = document.createElement("a");
-        callLink.id = "btn-phone-sheet-call";
-        callLink.className = "btn-primary btn-full lib-sheet-call-link";
-        callLink.href = telHref;
-        callLink.textContent = "CALL";
-        callLink.addEventListener("click", handle.close);
-        list.appendChild(callLink);
+      if (isPhone) {
+        const telHref = buildSafeTelHref(secondary);
+        if (telHref.startsWith("tel:")) {
+          const callLink = document.createElement("a");
+          callLink.id = "btn-phone-sheet-call";
+          callLink.className = "btn-primary btn-full lib-sheet-call-link";
+          callLink.href = telHref;
+          callLink.textContent = "CALL";
+          callLink.addEventListener("click", handle.close);
+          list.appendChild(callLink);
+        }
       }
 
       list.append(
-        makeBtn("btn-phone-sheet-edit", "btn-secondary btn-full", "EDIT", () => {
+        makeBtn(`btn-${prefix}-sheet-edit`, "btn-secondary btn-full", "EDIT", () => {
           handle.close();
-          openPhoneContactEditorModal(contact);
+          if (isPhone) openPhoneContactEditorModal(item as PhoneContactRecord);
+          else openQuickLinkEditorModal(item as QuickLinkRecord);
         }),
-        makeBtn("btn-phone-sheet-delete", "btn-danger btn-full", "DELETE", () => {
+        makeBtn(`btn-${prefix}-sheet-delete`, "btn-danger btn-full", "DELETE", () => {
           handle.close();
           void openConfirmModal({
-            title: "DELETE CONTACT",
-            message: `DELETE "${contact.name}"?`,
+            title: `DELETE ${noun}`,
+            message: `DELETE "${primary}"?`,
             cancelLabel: "CANCEL",
-            confirmLabel: "DELETE CONTACT",
+            confirmLabel: `DELETE ${noun}`,
             tone: "danger",
             closeOnBackdrop: false
           }).then(async (ok) => {
             if (!ok) return;
-            await deletePhoneContact(contact.id);
-            showToast("CONTACT DELETED", "info");
+            if (isPhone) await deletePhoneContact(item.id);
+            else await deleteQuickLink(item.id);
+            showToast(`${noun} DELETED`, "info");
           });
         }),
-        makeBtn("btn-phone-sheet-cancel", "btn-secondary btn-full", "CANCEL", handle.close)
+        makeBtn(`btn-${prefix}-sheet-cancel`, "btn-secondary btn-full", "CANCEL", handle.close)
       );
       bodyEl.appendChild(list);
     }
   });
 }
 
+export function openPhoneContactActionsSheet(contact: PhoneContactRecord): void {
+  openQuickItemActionsSheet("phone", contact);
+}
+
 export function openQuickLinkActionsSheet(link: QuickLinkRecord): void {
-  openCustomModal({
-    id: "modal_lib_link_actions",
-    title: "LINK ACTIONS",
-    size: "sm",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      const head = document.createElement("div");
-      head.className = "lib-sheet-item-head";
-      const titleSpan = document.createElement("div");
-      titleSpan.textContent = link.title;
-      const urlSpan = document.createElement("div");
-      urlSpan.id = "link-sheet-url";
-      urlSpan.className = "lib-sheet-link-url";
-      urlSpan.textContent = link.url;
-      head.append(titleSpan, urlSpan);
-      bodyEl.appendChild(head);
-
-      if (link.description.trim().length > 0) {
-        const descBox = document.createElement("div");
-        descBox.id = "link-sheet-description";
-        descBox.className = "lib-sheet-desc";
-        descBox.textContent = link.description;
-        bodyEl.appendChild(descBox);
-      }
-
-      const list = document.createElement("div");
-      list.className = "lib-action-sheet-list";
-      list.append(
-        makeBtn("btn-link-sheet-copy", "btn-secondary btn-full", "COPY URL", () => {
-          handle.close();
-          void copyTextWithFallbackModal({
-            text: link.url,
-            toastText: "URL COPIED",
-            fallbackTitle: "COPY LINK URL"
-          });
-        }),
-        makeBtn("btn-link-sheet-edit", "btn-secondary btn-full", "EDIT", () => {
-          handle.close();
-          openQuickLinkEditorModal(link);
-        }),
-        makeBtn("btn-link-sheet-delete", "btn-danger btn-full", "DELETE", () => {
-          handle.close();
-          void openConfirmModal({
-            title: "DELETE LINK",
-            message: `DELETE "${link.title}"?`,
-            cancelLabel: "CANCEL",
-            confirmLabel: "DELETE LINK",
-            tone: "danger",
-            closeOnBackdrop: false
-          }).then(async (ok) => {
-            if (!ok) return;
-            await deleteQuickLink(link.id);
-            showToast("LINK DELETED", "info");
-          });
-        }),
-        makeBtn("btn-link-sheet-cancel", "btn-secondary btn-full", "CANCEL", handle.close)
-      );
-      bodyEl.appendChild(list);
-    }
-  });
+  openQuickItemActionsSheet("link", link);
 }

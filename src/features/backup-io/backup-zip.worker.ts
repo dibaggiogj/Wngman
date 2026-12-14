@@ -1,4 +1,4 @@
-import { unzipSync, zipSync, type AsyncZippable, type Zippable } from "fflate";
+import { unzipSync, zipSync, type Zippable } from "fflate";
 import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
 
 export interface ZipBuildEntryInput {
@@ -6,40 +6,6 @@ export interface ZipBuildEntryInput {
   readonly data: Uint8Array;
   readonly compress: boolean;
 }
-
-export interface ZipWorkerBuildRequest {
-  readonly id: number;
-  readonly op: "zip_build";
-  readonly entries: readonly ZipBuildEntryInput[];
-}
-
-export interface ZipWorkerExtractManifestRequest {
-  readonly id: number;
-  readonly op: "unzip_manifest";
-  readonly archive: Uint8Array;
-}
-
-export interface ZipWorkerExtractEntriesRequest {
-  readonly id: number;
-  readonly op: "unzip_entries";
-  readonly archive: Uint8Array;
-  readonly allowedPaths: readonly string[];
-}
-
-export type ZipWorkerRequest =
-  | ZipWorkerBuildRequest
-  | ZipWorkerExtractManifestRequest
-  | ZipWorkerExtractEntriesRequest;
-
-export type ZipWorkerResponse =
-  | { readonly id: number; readonly ok: true; readonly zipped: Uint8Array }
-  | { readonly id: number; readonly ok: true; readonly manifestBytes: Uint8Array }
-  | {
-      readonly id: number;
-      readonly ok: true;
-      readonly files: Readonly<Record<string, Uint8Array>>;
-    }
-  | { readonly id: number; readonly ok: false; readonly error: string };
 
 export function executeZipBuildSync(
   entries: readonly ZipBuildEntryInput[]
@@ -51,12 +17,9 @@ export function executeZipBuildSync(
     if (rawTotal > BACKUP_LIMITS.MAX_ZIP_UNCOMPRESSED_BYTES) {
       throw new Error("BACKUP EXCEEDS 250 MB UNCOMPRESSED SAFETY LIMIT");
     }
-    zippable[item.path] = item.compress
-      ? [item.data, { level: 6 }]
-      : [item.data, { level: 0 }];
+    zippable[item.path] = [item.data, { level: item.compress ? 6 : 0 }];
   }
 
-  void (null as unknown as AsyncZippable);
   const zipped = zipSync(zippable);
   if (zipped.byteLength > BACKUP_LIMITS.MAX_ZIP_ARCHIVE_BYTES) {
     throw new Error(
@@ -93,6 +56,23 @@ export function executeUnzipPass1ManifestSync(archive: Uint8Array): Uint8Array {
   return manifestBytes;
 }
 
+function assertExtractedEntryCap(name: string, size: number, cumulative: number): number {
+  const isJson =
+    name === "workspace.json" || name === "fleet-roster.json" || name === "changelog.json";
+  if (size > (isJson ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES : LIMITS.MAX_DOC_BYTES)) {
+    throw new Error(
+      isJson
+        ? `${name.toUpperCase()} IN .ZIP EXCEEDS 10 MB SAFETY LIMIT`
+        : "DOCUMENT IN .ZIP EXCEEDS 15 MB PER-FILE SAFETY LIMIT"
+    );
+  }
+  const next = cumulative + size;
+  if (next > BACKUP_LIMITS.MAX_ZIP_UNCOMPRESSED_BYTES) {
+    throw new Error("BACKUP EXCEEDS 250 MB UNCOMPRESSED SAFETY LIMIT");
+  }
+  return next;
+}
+
 export function executeUnzipPass2EntriesSync(
   archive: Uint8Array,
   allowedPaths: readonly string[]
@@ -100,109 +80,21 @@ export function executeUnzipPass2EntriesSync(
   if (archive.byteLength > BACKUP_LIMITS.MAX_ZIP_ARCHIVE_BYTES) {
     throw new Error("ZIP ARCHIVE EXCEEDS 150 MB SAFETY LIMIT");
   }
-  if (allowedPaths.length === 0) {
-    return {};
-  }
+  if (allowedPaths.length === 0) return {};
 
   const allowSet = new Set(allowedPaths);
-  let headerCumulativeBytes = 0;
-
+  let headerBytes = 0;
   const extracted = unzipSync(archive, {
     filter: (file) => {
       if (!allowSet.has(file.name)) return false;
-      const isJsonSidecar =
-        file.name === "workspace.json" || file.name === "fleet-roster.json";
-      const perEntryCap = isJsonSidecar
-        ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
-        : LIMITS.MAX_DOC_BYTES;
-      if (file.originalSize > perEntryCap) {
-        throw new Error(
-          isJsonSidecar
-            ? `${file.name.toUpperCase()} IN .ZIP EXCEEDS 10 MB SAFETY LIMIT`
-            : "DOCUMENT IN .ZIP EXCEEDS 15 MB PER-FILE SAFETY LIMIT"
-        );
-      }
-      headerCumulativeBytes += file.originalSize;
-      if (headerCumulativeBytes > BACKUP_LIMITS.MAX_ZIP_UNCOMPRESSED_BYTES) {
-        throw new Error("BACKUP EXCEEDS 250 MB UNCOMPRESSED SAFETY LIMIT");
-      }
+      headerBytes = assertExtractedEntryCap(file.name, file.originalSize, headerBytes);
       return true;
     }
   });
 
-  // Post-inflate actual byte verification (blocks spoofed originalSize=0 zip bombs)
-  let actualCumulativeBytes = 0;
+  let actualBytes = 0;
   for (const [name, bytes] of Object.entries(extracted)) {
-    const isJsonSidecar =
-      name === "workspace.json" || name === "fleet-roster.json";
-    const perEntryCap = isJsonSidecar
-      ? BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
-      : LIMITS.MAX_DOC_BYTES;
-    if (bytes.byteLength > perEntryCap) {
-      throw new Error(
-        isJsonSidecar
-          ? `${name.toUpperCase()} IN .ZIP EXCEEDS 10 MB SAFETY LIMIT`
-          : "DOCUMENT IN .ZIP EXCEEDS 15 MB PER-FILE SAFETY LIMIT"
-      );
-    }
-    actualCumulativeBytes += bytes.byteLength;
-    if (actualCumulativeBytes > BACKUP_LIMITS.MAX_ZIP_UNCOMPRESSED_BYTES) {
-      throw new Error("BACKUP EXCEEDS 250 MB UNCOMPRESSED SAFETY LIMIT");
-    }
+    actualBytes = assertExtractedEntryCap(name, bytes.byteLength, actualBytes);
   }
-
   return extracted;
-}
-
-if (
-  typeof self !== "undefined" &&
-  typeof DedicatedWorkerGlobalScope !== "undefined" &&
-  self instanceof DedicatedWorkerGlobalScope
-) {
-  self.onmessage = (ev: MessageEvent<ZipWorkerRequest>): void => {
-    const req = ev.data;
-    try {
-      if (req.op === "zip_build") {
-        const zipped = executeZipBuildSync(req.entries);
-        const transferBuf =
-          zipped.byteOffset === 0 && zipped.byteLength === zipped.buffer.byteLength
-            ? zipped.buffer
-            : zipped.slice().buffer;
-        self.postMessage(
-          {
-            id: req.id,
-            ok: true,
-            zipped: new Uint8Array(transferBuf)
-          } satisfies ZipWorkerResponse,
-          [transferBuf]
-        );
-        return;
-      }
-
-      if (req.op === "unzip_manifest") {
-        const manifestBytes = executeUnzipPass1ManifestSync(req.archive);
-        self.postMessage({
-          id: req.id,
-          ok: true,
-          manifestBytes
-        } satisfies ZipWorkerResponse);
-        return;
-      }
-
-      if (req.op === "unzip_entries") {
-        const files = executeUnzipPass2EntriesSync(req.archive, req.allowedPaths);
-        self.postMessage({
-          id: req.id,
-          ok: true,
-          files
-        } satisfies ZipWorkerResponse);
-      }
-    } catch (err: unknown) {
-      self.postMessage({
-        id: req.id,
-        ok: false,
-        error: err instanceof Error ? err.message : "ZIP WORKER OPERATION FAILED"
-      } satisfies ZipWorkerResponse);
-    }
-  };
 }

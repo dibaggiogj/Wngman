@@ -226,20 +226,17 @@ export function openPhoneOrLinksQrPreviewModal(
 
       const actions = document.createElement("div");
       actions.className = "modal-actions lib-blind-reach-actions";
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.id = "btn-qr-phone-links-cancel";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-
-      const importBtn = document.createElement("button");
-      importBtn.type = "button";
-      importBtn.id = "btn-qr-phone-links-import";
-      importBtn.className = "btn-primary";
-      importBtn.textContent = "IMPORT";
-      importBtn.addEventListener("click", () => {
+      const mk = (id: string, cls: string, txt: string, fn: () => void) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.id = id;
+        b.className = cls;
+        b.textContent = txt;
+        b.addEventListener("click", fn);
+        return b;
+      };
+      const cancelBtn = mk("btn-qr-phone-links-cancel", "btn-secondary", "CANCEL", handle.close);
+      const importBtn = mk("btn-qr-phone-links-import", "btn-primary", "IMPORT", () => {
         importBtn.disabled = true;
         cancelBtn.disabled = true;
         void (async () => {

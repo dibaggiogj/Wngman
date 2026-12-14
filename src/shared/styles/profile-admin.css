@@ -280,6 +280,32 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .admin-contact-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); font-size: 0.78rem; font-weight: 800; text-transform: none; word-break: break-all; }
 .admin-send-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 
+/* Q16D.2: Company Pack Living Changelog, What's Inside & Release Notes Recall */
+.pack-changelog-box { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
+.pack-changelog-notes { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
+.pack-changelog-notes-head { font-size: 0.72rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.03em; }
+.pack-changelog-note-entry { display: flex; flex-direction: column; gap: 4px; }
+.pack-changelog-note-entry + .pack-changelog-note-entry { padding-top: 8px; border-top: 1px solid var(--border); }
+.pack-changelog-ver { font-size: 0.74rem; font-weight: 900; color: var(--accent-ink); }
+.pack-changelog-prose { margin: 0; font-size: 0.82rem; font-weight: 700; line-height: 1.45; color: var(--text); white-space: pre-wrap; word-break: break-word; text-transform: none; }
+.pack-changelog-details { border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); overflow: hidden; }
+.pack-changelog-summary { min-height: 44px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 900; color: var(--text); user-select: none; }
+.pack-changelog-summary:hover { background-color: var(--surface-hover); }
+.pack-changelog-details[open] > .pack-changelog-summary { border-bottom: 1px solid var(--border); }
+.pack-changelog-rows { display: flex; flex-direction: column; padding: 4px 12px 8px; }
+.pack-changelog-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.78rem; font-weight: 800; }
+.pack-changelog-row:last-child { border-bottom: none; }
+.pack-changelog-row-text { font-size: 0.78rem; font-weight: 800; color: var(--text); line-height: 1.38; padding: 4px 0; word-break: break-word; }
+.pack-changelog-tag { flex-shrink: 0; font-size: 0.68rem; font-weight: 900; padding: 2px 6px; border-radius: var(--radius-pill); border: 1px solid var(--border); color: var(--text-muted); background-color: var(--surface); }
+.pack-changelog-tag.is-added { color: var(--green-surface-ink); background-color: var(--green-surface); border-color: var(--green); }
+.pack-changelog-tag.is-updated { color: var(--accent-ink); background-color: var(--accent-tint); border-color: var(--accent); }
+.pack-changelog-tag.is-retired { color: var(--red-ink); background-color: var(--red-soft); border-color: var(--red); }
+.pack-changelog-subdetails { border-bottom: 1px solid var(--border); padding: 2px 0; }
+.pack-changelog-subdetails:last-child { border-bottom: none; }
+.pack-changelog-subsummary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 0.75rem; font-weight: 900; color: var(--text-muted); }
+.lib-installed-pack-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
+.lib-installed-pack-meta { font-size: 0.76rem; font-weight: 900; color: var(--text); }
+
 @media (max-width: 700px) {
   .ui-scale-box,
   #btn-profile-split-guide { display: none !important; }

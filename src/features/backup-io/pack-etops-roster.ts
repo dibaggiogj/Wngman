@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  sanitizeProseDescription,
+  sanitizeUpperTitleField
+} from "@entities/docs/phone-links-validators";
 import { normalizeAircraftLaunchTail } from "@entities/aircraft/store-helpers";
 import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
 import {
@@ -30,6 +34,19 @@ export {
 
 export const FLEET_ROSTER_FILENAME = "fleet-roster.json" as const;
 export const FLEET_ROSTER_SCHEMA = "downlock_fleet_roster_v1" as const;
+export const PACK_CHANGELOG_FILENAME = "changelog.json" as const;
+export const PACK_CHANGELOG_SCHEMA = "downlock_pack_changelog_v1" as const;
+export const MAX_PACK_CHANGELOG_RELEASES = 12;
+export const PACK_DELTA_SECTIONS = [
+  "company_profile",
+  "documents",
+  "tasks",
+  "tail_roster",
+  "loto_config",
+  "phone_links"
+] as const;
+export type PackDeltaSectionId = (typeof PACK_DELTA_SECTIONS)[number];
+export type PackDeltaChangeKind = "added" | "updated" | "retired";
 
 const FORBIDDEN_ROSTER_AUTH_KEY_NORM = new Set<string>([
   "crewtoken",
@@ -55,7 +72,7 @@ const FORBIDDEN_ROSTER_AUTH_KEY_NORM = new Set<string>([
 ]);
 
 const FORBIDDEN_ROSTER_TOKEN_VALUE_RE =
-  /(?:WNGCREW2:|DLSPACE1:|^wng_eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$)/i;
+  /(?:WNGCREW2:|DLSPACE1:|\bwng_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 export function findPackAuthViolation(value: unknown, depth = 0): string | null {
   if (depth > 16 || value === null || value === undefined) return null;
@@ -97,6 +114,14 @@ export function findPackAuthViolation(value: unknown, depth = 0): string | null 
   return null;
 }
 
+export function sanitizeKnownCompanyFleets(
+  list: readonly string[] | undefined
+): string[] {
+  return sortFleetCodes(
+    (list ?? []).map((f) => normalizeFleetCode(f)).filter((f) => ALL_KNOWN_FLEETS.includes(f))
+  );
+}
+
 export const PackCompanyProfileSchema = z
   .object({
     companyFleets: z
@@ -104,13 +129,7 @@ export const PackCompanyProfileSchema = z
       .max(128)
       .optional()
       .default([])
-      .transform((list) =>
-        sortFleetCodes(
-          list
-            .map((f) => normalizeFleetCode(f))
-            .filter((f) => ALL_KNOWN_FLEETS.includes(f))
-        )
-      ),
+      .transform(sanitizeKnownCompanyFleets),
     carrierFilter: z
       .string()
       .trim()
@@ -118,11 +137,7 @@ export const PackCompanyProfileSchema = z
       .nullable()
       .optional()
       .default(null)
-      .transform((val) => {
-        if (!val) return null;
-        const clean = sanitizeCarrierFilterCodes([val]);
-        return clean[0] ?? null;
-      })
+      .transform((val) => (val ? (sanitizeCarrierFilterCodes([val])[0] ?? null) : null))
   })
   .strict();
 
@@ -250,4 +265,61 @@ export function serializeFleetRosterJson(
     null,
     2
   );
+}
+
+const trimStr = (max: number, min = 1) => z.string().trim().min(min).max(max);
+const countInt = z.number().int().nonnegative().max(50_000);
+
+const PackChangelogEntrySchema = z
+  .object({
+    version: trimStr(32),
+    compiledAt: trimStr(64),
+    previousVersion: trimStr(32).nullable().default(null),
+    releaseNotes: z
+      .string()
+      .max(2_000)
+      .optional()
+      .transform((s) => sanitizeProseDescription(s, 600) || undefined),
+    counts: z.object({ added: countInt, updated: countInt, retired: countInt }).strict(),
+    items: z
+      .array(
+        z
+          .object({
+            id: trimStr(120),
+            change: z.enum(["added", "updated", "retired"]),
+            category: z.enum(PACK_DELTA_SECTIONS),
+            label: trimStr(120).transform((s) => sanitizeUpperTitleField(s, 120) || "ITEM"),
+            detail: trimStr(200, 0)
+              .optional()
+              .transform((s) => (s ? sanitizeUpperTitleField(s, 200) : undefined)),
+            fleets: z.array(trimStr(32)).max(128).optional(),
+            stations: z.array(trimStr(8, 2)).max(200).optional()
+          })
+          .strict()
+      )
+      .max(300)
+      .default([])
+  })
+  .strict();
+
+const PackChangelogEnvelopeSchema = z
+  .object({
+    schema: z.literal(PACK_CHANGELOG_SCHEMA),
+    packId: trimStr(64),
+    entries: z.array(PackChangelogEntrySchema).max(MAX_PACK_CHANGELOG_RELEASES)
+  })
+  .strict();
+
+export type ValidatedPackChangelogEntry = z.infer<typeof PackChangelogEntrySchema>;
+
+export function parsePackChangelogStrict(
+  rawInput: unknown
+): ValidatedPackChangelogEntry[] {
+  const authViolation = findPackAuthViolation(rawInput);
+  if (authViolation) throw new Error(authViolation);
+  const parsed = PackChangelogEnvelopeSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || "INVALID CHANGELOG.JSON");
+  }
+  return parsed.data.entries;
 }

@@ -20,8 +20,8 @@ import {
   sniffBinaryMediaFormat,
   truncateFileNamePreservingExt
 } from "@shared/lib/media-file";
-import { pickLocalFile } from "@shared/ui/file-share";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
+import { pickLocalFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -31,26 +31,66 @@ import {
 function createCameraSvg(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "20");
-  svg.setAttribute("height", "20");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute(
-    "d",
-    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
-  );
-  const circle = document.createElementNS(ns, "circle");
-  circle.setAttribute("cx", "12");
-  circle.setAttribute("cy", "13");
-  circle.setAttribute("r", "3.5");
-  svg.append(path, circle);
+  for (const [k, v] of [
+    ["viewBox", "0 0 24 24"],
+    ["width", "20"],
+    ["height", "20"],
+    ["fill", "none"],
+    ["stroke", "currentColor"],
+    ["stroke-width", "2"],
+    ["stroke-linecap", "round"],
+    ["stroke-linejoin", "round"]
+  ] as const) {
+    svg.setAttribute(k, v);
+  }
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z");
+  const c = document.createElementNS(ns, "circle");
+  c.setAttribute("cx", "12");
+  c.setAttribute("cy", "13");
+  c.setAttribute("r", "3.5");
+  svg.append(p, c);
   return svg;
+}
+
+export function makeLibEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+  id?: string
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (id) node.id = id;
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+export function makeLibBtn(
+  className: string,
+  label: string,
+  onClick?: () => void,
+  id?: string
+): HTMLButtonElement {
+  const b = makeLibEl("button", className, label || undefined, id);
+  b.type = "button";
+  if (onClick) b.addEventListener("click", onClick);
+  return b;
+}
+
+export function makeLibFieldGroup<T extends HTMLElement>(
+  labelText: string,
+  ctrl: T,
+  ctrlId?: string
+): HTMLDivElement {
+  const grp = makeLibEl("div", "field-group");
+  const lbl = makeLibEl("label", undefined, labelText);
+  if (ctrlId) {
+    lbl.htmlFor = ctrlId;
+    ctrl.id = ctrlId;
+  }
+  grp.append(lbl, ctrl);
+  return grp;
 }
 
 export function buildAtaSelect(initialAta: string): HTMLSelectElement {
@@ -120,57 +160,33 @@ export function openDocumentEditorModal(
     render: (bodyEl, handle) => {
       const modeTabs = document.createElement("div");
       modeTabs.className = "mode-tabs";
-      const fileTabBtn = document.createElement("button");
-      fileTabBtn.type = "button";
-      fileTabBtn.className = "mode-tab-btn";
+      const fileTabBtn = makeLibBtn("mode-tab-btn", "");
       setNonDanglingText(fileTabBtn, "PDF / IMAGE FILE");
-      const cardTabBtn = document.createElement("button");
-      cardTabBtn.type = "button";
-      cardTabBtn.className = "mode-tab-btn";
-      cardTabBtn.textContent = "QUICK REF CARD";
+      const cardTabBtn = makeLibBtn("mode-tab-btn", "QUICK REF CARD");
       modeTabs.append(fileTabBtn, cardTabBtn);
 
-      const titleGroup = document.createElement("div");
-      titleGroup.className = "field-group";
-      const titleLbl = document.createElement("label");
-      titleLbl.textContent = "DOCUMENT TITLE";
       const titleInput = document.createElement("input");
       titleInput.type = "text";
-      titleInput.id = "inp-doc-title";
       titleInput.maxLength = 80;
       titleInput.placeholder = "737NG PANEL BOOK";
       titleInput.value = existing?.title ?? "";
-      titleGroup.append(titleLbl, titleInput);
+      const titleGroup = makeLibFieldGroup("DOCUMENT TITLE", titleInput, "inp-doc-title");
 
-      const ataGroup = document.createElement("div");
-      ataGroup.className = "field-group";
-      const ataLbl = document.createElement("label");
-      ataLbl.textContent = "ATA CHAPTER";
       const ataSelect = buildAtaSelect(existing?.ataChapter ?? "GENERAL");
-      ataGroup.append(ataLbl, ataSelect);
+      const ataGroup = makeLibFieldGroup("ATA CHAPTER", ataSelect);
 
-      const folderGroup = document.createElement("div");
-      folderGroup.className = "field-group";
-      const folderLbl = document.createElement("label");
-      folderLbl.htmlFor = "sel-doc-folder";
-      folderLbl.textContent = "LIBRARY FOLDER";
       const folderSelect = document.createElement("select");
-      folderSelect.id = "sel-doc-folder";
       for (const fOpt of buildOrderedFolderSelectOptions()) {
         const optEl = document.createElement("option");
         optEl.value = fOpt.id;
         optEl.textContent = fOpt.label;
         folderSelect.appendChild(optEl);
       }
-      if (initialFolderId) {
-        const hasMatch = Array.from(folderSelect.options).some(
-          (o) => o.value === initialFolderId
-        );
-        folderSelect.value = hasMatch ? initialFolderId : "";
-      } else {
-        folderSelect.value = "";
-      }
-      folderGroup.append(folderLbl, folderSelect);
+      folderSelect.value =
+        initialFolderId && Array.from(folderSelect.options).some((o) => o.value === initialFolderId)
+          ? initialFolderId
+          : "";
+      const folderGroup = makeLibFieldGroup("LIBRARY FOLDER", folderSelect, "sel-doc-folder");
 
       const effGroup = document.createElement("div");
       effGroup.className = "field-group";
@@ -182,36 +198,27 @@ export function openDocumentEditorModal(
         " "
       );
       const effHost = document.createElement("div");
-      effHost.style.display = "flex";
-      effHost.style.flexDirection = "column";
-      effHost.style.gap = "8px";
+      effHost.style.cssText = "display:flex;flex-direction:column;gap:8px";
       effGroup.append(effLbl, effHost);
 
       const dynamicZone = document.createElement("div");
-      dynamicZone.style.display = "flex";
-      dynamicZone.style.flexDirection = "column";
-      dynamicZone.style.gap = "8px";
+      dynamicZone.style.cssText = "display:flex;flex-direction:column;gap:8px";
 
       const cardTextarea = document.createElement("textarea");
       cardTextarea.rows = 6;
       cardTextarea.maxLength = 4_000;
-      cardTextarea.placeholder =
-        "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
+      cardTextarea.placeholder = "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
       cardTextarea.value = existing?.cardBody ?? "";
 
       const fileStatusEl = document.createElement("div");
       fileStatusEl.className = "empty-note";
 
-      const notesGroup = document.createElement("div");
-      notesGroup.className = "field-group";
-      const notesLbl = document.createElement("label");
-      notesLbl.textContent = "OPTIONAL LOCAL NOTE";
       const notesInput = document.createElement("input");
       notesInput.type = "text";
       notesInput.maxLength = 240;
       notesInput.placeholder = "OPTIONAL CONTEXT NOTE...";
       notesInput.value = existing?.notes ?? "";
-      notesGroup.append(notesLbl, notesInput);
+      const notesGroup = makeLibFieldGroup("OPTIONAL LOCAL NOTE", notesInput);
 
       const refreshFleetUi = (): void => {
         renderMultiFleetManufacturerSelector({
@@ -409,15 +416,8 @@ export function openDocumentEditorModal(
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "btn-primary";
-      saveBtn.textContent = "SAVE ON DEVICE";
+      const cancelBtn = makeLibBtn("btn-secondary", "CANCEL");
+      const saveBtn = makeLibBtn("btn-primary", "SAVE ON DEVICE");
 
       refreshFleetUi();
       refreshModeUi();

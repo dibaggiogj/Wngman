@@ -39,6 +39,40 @@ import {
 
 export type LotoConfigTab = "items" | "doors";
 
+function lcEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+  id?: string
+): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (id) n.id = id;
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function lcBtn(
+  className: string,
+  label: string,
+  onClick?: () => void,
+  id?: string
+): HTMLButtonElement {
+  const b = lcEl("button", className, label || undefined, id);
+  b.type = "button";
+  if (onClick) b.addEventListener("click", onClick);
+  return b;
+}
+
+function lcField<T extends HTMLElement>(lblTxt: string, id: string, ctrl: T): HTMLDivElement {
+  const grp = lcEl("div", "field-group");
+  const lbl = lcEl("label", undefined, lblTxt);
+  lbl.htmlFor = id;
+  ctrl.id = id;
+  grp.append(lbl, ctrl);
+  return grp;
+}
+
 function syncActiveTailCustomDoors(): void {
   const ac = getActiveAircraft();
   if (ac && ac.fleet) {
@@ -75,180 +109,106 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const topTabs = document.createElement("div");
-      topTabs.className = "mode-tabs";
-
-      const itemsTabBtn = document.createElement("button");
-      itemsTabBtn.type = "button";
-      itemsTabBtn.className = "mode-tab-btn";
-      itemsTabBtn.id = "tab-loto-cfg-items";
-      itemsTabBtn.textContent = "LOTO ITEMS";
-
-      const doorsTabBtn = document.createElement("button");
-      doorsTabBtn.type = "button";
-      doorsTabBtn.className = "mode-tab-btn";
-      doorsTabBtn.id = "tab-loto-cfg-doors";
-      doorsTabBtn.textContent = "COWLS / DOORS";
-
+      const topTabs = lcEl("div", "mode-tabs");
+      const itemsTabBtn = lcBtn("mode-tab-btn", "LOTO ITEMS", undefined, "tab-loto-cfg-items");
+      const doorsTabBtn = lcBtn("mode-tab-btn", "COWLS / DOORS", undefined, "tab-loto-cfg-doors");
       topTabs.append(itemsTabBtn, doorsTabBtn);
 
-      const ioRow = document.createElement("div");
-      ioRow.className = "lib-io-bar loto-cfg-io-bar";
+      const ioRow = lcEl("div", "lib-io-bar loto-cfg-io-bar");
       ioRow.dataset.singleRow = "true";
 
-      const shareQrBtn = document.createElement("button");
-      shareQrBtn.type = "button";
-      shareQrBtn.className = "btn-secondary btn-xs btn-with-icon";
-      shareQrBtn.setAttribute("aria-label", "SHARE LOTO CONFIG QR");
-      const shareQrLbl = document.createElement("span");
-      shareQrLbl.textContent = "SHARE QR";
-      shareQrBtn.append(createUiIcon("share"), shareQrLbl);
-      shareQrBtn.addEventListener("click", () => {
+      const shareQrBtn = lcBtn("btn-secondary btn-xs btn-with-icon", "", () => {
         void shareLotoConfigViaQrOrFile(getLotoConfig());
       });
+      shareQrBtn.setAttribute("aria-label", "SHARE LOTO CONFIG QR");
+      shareQrBtn.append(createUiIcon("share"), lcEl("span", undefined, "SHARE QR"));
 
-      const scanQrBtn = document.createElement("button");
-      scanQrBtn.type = "button";
-      scanQrBtn.className = "btn-secondary btn-xs btn-with-icon";
-      scanQrBtn.id = "btn-loto-cfg-scan-qr";
+      const scanQrBtn = lcBtn(
+        "btn-secondary btn-xs btn-with-icon",
+        "",
+        () => {
+          openQrScannerModal({
+            title: "SCAN LOTO CONFIG QR",
+            onDecoded: () => {
+              syncActiveTailCustomDoors();
+              renderContent();
+            }
+          });
+        },
+        "btn-loto-cfg-scan-qr"
+      );
       scanQrBtn.setAttribute("aria-label", "SCAN CONFIG QR");
-      const scanQrLbl = document.createElement("span");
-      scanQrLbl.textContent = "SCAN QR";
-      scanQrBtn.append(createUiIcon("qrFinder"), scanQrLbl);
-      scanQrBtn.addEventListener("click", () => {
-        openQrScannerModal({
-          title: "SCAN LOTO CONFIG QR",
-          onDecoded: () => {
-            syncActiveTailCustomDoors();
-            renderContent();
-          }
-        });
-      });
-
+      scanQrBtn.append(createUiIcon("qrFinder"), lcEl("span", undefined, "SCAN QR"));
       ioRow.append(shareQrBtn, scanQrBtn);
 
-      const contentWrap = document.createElement("div");
-      contentWrap.style.display = "flex";
-      contentWrap.style.flexDirection = "column";
-      contentWrap.style.gap = "12px";
+      const contentWrap = lcEl("div");
+      contentWrap.style.cssText = "display:flex;flex-direction:column;gap:12px";
 
       const renderItemsTab = (): void => {
         const cfg = getLotoConfig();
 
-        const cbFormatCard = document.createElement("div");
-        cbFormatCard.className = "loto-cfg-section";
-        const cbFormatHead = document.createElement("h3");
-        cbFormatHead.textContent = "C/B DISPLAY FORMAT";
-
-        const cbFormatToggle = document.createElement("div");
-        cbFormatToggle.className = "cc-seg-2";
+        const cbFormatCard = lcEl("div", "loto-cfg-section");
+        const cbFormatToggle = lcEl("div", "cc-seg-2");
         cbFormatToggle.dataset.singleRow = "true";
 
-        const oemFmtBtn = document.createElement("button");
-        oemFmtBtn.type = "button";
-        oemFmtBtn.id = "btn-cb-fmt-oem";
-        oemFmtBtn.className =
-          cfg.cbDisplayFormat === "oem" ? "step-pill-btn active" : "step-pill-btn";
-        oemFmtBtn.textContent = "OEM FORMATS";
-        oemFmtBtn.addEventListener("click", () => {
-          if (cfg.cbDisplayFormat === "oem") return;
-          void setCbDisplayFormat("oem").then(renderContent);
-        });
+        for (const [fmt, lbl, id] of [
+          ["oem", "OEM FORMATS", "btn-cb-fmt-oem"],
+          ["generic", "GENERIC FORMAT", "btn-cb-fmt-generic"]
+        ] as const) {
+          cbFormatToggle.appendChild(
+            lcBtn(
+              cfg.cbDisplayFormat === fmt ? "step-pill-btn active" : "step-pill-btn",
+              lbl,
+              () => {
+                if (cfg.cbDisplayFormat === fmt) return;
+                void setCbDisplayFormat(fmt).then(renderContent);
+              },
+              id
+            )
+          );
+        }
+        cbFormatCard.append(lcEl("h3", undefined, "C/B DISPLAY FORMAT"), cbFormatToggle);
 
-        const genFmtBtn = document.createElement("button");
-        genFmtBtn.type = "button";
-        genFmtBtn.id = "btn-cb-fmt-generic";
-        genFmtBtn.className =
-          cfg.cbDisplayFormat === "generic" ? "step-pill-btn active" : "step-pill-btn";
-        genFmtBtn.textContent = "GENERIC FORMAT";
-        genFmtBtn.addEventListener("click", () => {
-          if (cfg.cbDisplayFormat === "generic") return;
-          void setCbDisplayFormat("generic").then(renderContent);
-        });
+        const typesCard = lcEl("div", "loto-cfg-section");
+        typesCard.appendChild(lcEl("h3", undefined, "LOTO ACTION TYPES"));
 
-        cbFormatToggle.append(oemFmtBtn, genFmtBtn);
-        cbFormatCard.append(cbFormatHead, cbFormatToggle);
-
-        const typesCard = document.createElement("div");
-        typesCard.className = "loto-cfg-section";
-        const typesHead = document.createElement("h3");
-        typesHead.textContent = "LOTO ACTION TYPES";
-        typesCard.appendChild(typesHead);
-
-        const typesList = document.createElement("div");
-        typesList.className = "doc-items-stack";
+        const typesList = lcEl("div", "doc-items-stack");
         for (const t of cfg.lotoTypes) {
-          const row = document.createElement("div");
-          row.className = "doc-item-row";
-
-          const left = document.createElement("div");
-          const lbl = document.createElement("div");
-          lbl.className = "doc-item-title";
-          lbl.textContent = t.label;
-          const cat = document.createElement("div");
-          cat.className = "doc-item-meta";
-          cat.textContent =
-            t.category === "cb"
-              ? "LISTS UNDER: C/B"
-              : "LISTS UNDER: LOTO";
-          left.append(lbl, cat);
-          row.appendChild(left);
-
-          if (!t.isBuiltIn) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "btn-secondary btn-xs";
-            delBtn.textContent = "DELETE";
-            delBtn.addEventListener("click", () => {
-              void removeLotoType(t.id).then(renderContent);
-            });
-            row.appendChild(delBtn);
-          } else {
-            const badge = document.createElement("span");
-            badge.className = "toolbox-placement-tag";
-            badge.textContent = "DEFAULT";
-            row.appendChild(badge);
-          }
+          const row = lcEl("div", "doc-item-row");
+          const left = lcEl("div");
+          left.append(
+            lcEl("div", "doc-item-title", t.label),
+            lcEl("div", "doc-item-meta", t.category === "cb" ? "LISTS UNDER: C/B" : "LISTS UNDER: LOTO")
+          );
+          row.append(
+            left,
+            !t.isBuiltIn
+              ? lcBtn("btn-secondary btn-xs", "DELETE", () => {
+                  void removeLotoType(t.id).then(renderContent);
+                })
+              : lcEl("span", "toolbox-placement-tag", "DEFAULT")
+          );
           typesList.appendChild(row);
         }
         typesCard.appendChild(typesList);
 
-        const addTypeGrid = document.createElement("div");
-        addTypeGrid.className = "loto-form-grid loto-cfg-add-type-grid";
-
-        const typeGroup = document.createElement("div");
-        typeGroup.className = "field-group";
-        const typeLbl = document.createElement("label");
-        typeLbl.htmlFor = "inp-loto-cfg-new-type";
-        typeLbl.textContent = "TYPE LABEL";
-        const typeInput = document.createElement("input");
+        const addTypeGrid = lcEl("div", "loto-form-grid loto-cfg-add-type-grid");
+        const typeInput = lcEl("input");
         typeInput.type = "text";
-        typeInput.id = "inp-loto-cfg-new-type";
         typeInput.placeholder = "E.G., HYD LOCK, COLLAR";
         typeInput.maxLength = 36;
-        typeGroup.append(typeLbl, typeInput);
 
-        const catGroup = document.createElement("div");
-        catGroup.className = "field-group";
-        const catLbl = document.createElement("label");
-        catLbl.htmlFor = "sel-loto-cfg-type-cat";
-        catLbl.textContent = "LISTS UNDER";
-        const catSelect = document.createElement("select");
-        catSelect.id = "sel-loto-cfg-type-cat";
-        const optDev = document.createElement("option");
-        optDev.value = "device";
-        optDev.textContent = "LOTO";
-        const optCb = document.createElement("option");
-        optCb.value = "cb";
-        optCb.textContent = "C/B";
-        catSelect.append(optDev, optCb);
-        catGroup.append(catLbl, catSelect);
+        const catSelect = lcEl("select");
+        for (const [v, t] of [
+          ["device", "LOTO"],
+          ["cb", "C/B"]
+        ] as const) {
+          const o = lcEl("option", undefined, t);
+          o.value = v;
+          catSelect.appendChild(o);
+        }
 
-        const addTypeBtn = document.createElement("button");
-        addTypeBtn.type = "button";
-        addTypeBtn.className = "btn-secondary";
-        addTypeBtn.textContent = "+ ADD TYPE";
-        addTypeBtn.addEventListener("click", () => {
+        const addTypeBtn = lcBtn("btn-secondary", "+ ADD TYPE", () => {
           const val = typeInput.value.trim();
           if (!val) return;
           void addCustomLotoType(val, catSelect.value as LotoCategory).then(() => {
@@ -256,56 +216,39 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             renderContent();
           });
         });
-        addTypeGrid.append(typeGroup, catGroup, addTypeBtn);
+        addTypeGrid.append(
+          lcField("TYPE LABEL", "inp-loto-cfg-new-type", typeInput),
+          lcField("LISTS UNDER", "sel-loto-cfg-type-cat", catSelect),
+          addTypeBtn
+        );
         typesCard.appendChild(addTypeGrid);
 
-        const fieldsCard = document.createElement("div");
-        fieldsCard.className = "loto-cfg-section";
-        const fieldsHead = document.createElement("h3");
-        fieldsHead.textContent = "OPTIONAL CUSTOM LOTO FIELDS";
-        fieldsCard.appendChild(fieldsHead);
+        const fieldsCard = lcEl("div", "loto-cfg-section");
+        fieldsCard.appendChild(lcEl("h3", undefined, "OPTIONAL CUSTOM LOTO FIELDS"));
 
         if (cfg.customFields.length > 0) {
-          const fStack = document.createElement("div");
-          fStack.className = "doc-items-stack";
+          const fStack = lcEl("div", "doc-items-stack");
           for (const f of cfg.customFields) {
-            const row = document.createElement("div");
-            row.className = "doc-item-row";
-            const nameEl = document.createElement("div");
-            nameEl.className = "doc-item-title";
-            nameEl.textContent = f.label;
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "btn-secondary btn-xs";
-            delBtn.textContent = "DELETE";
-            delBtn.addEventListener("click", () => {
-              void removeLotoCustomField(f.id).then(renderContent);
-            });
-            row.append(nameEl, delBtn);
+            const row = lcEl("div", "doc-item-row");
+            row.append(
+              lcEl("div", "doc-item-title", f.label),
+              lcBtn("btn-secondary btn-xs", "DELETE", () => {
+                void removeLotoCustomField(f.id).then(renderContent);
+              })
+            );
             fStack.appendChild(row);
           }
           fieldsCard.appendChild(fStack);
         }
 
-        const addFieldRow = document.createElement("div");
-        addFieldRow.className = "notepad-input-row loto-field-add-row";
-        const fieldGroup = document.createElement("div");
-        fieldGroup.className = "field-group";
-        fieldGroup.style.flex = "1";
-        const fieldLbl = document.createElement("label");
-        fieldLbl.htmlFor = "inp-loto-custom-field";
-        fieldLbl.textContent = "CUSTOM FIELD LABEL";
-        const fieldInput = document.createElement("input");
+        const addFieldRow = lcEl("div", "notepad-input-row loto-field-add-row");
+        const fieldInput = lcEl("input");
         fieldInput.type = "text";
-        fieldInput.id = "inp-loto-custom-field";
         fieldInput.placeholder = "FIELD NAME";
         fieldInput.maxLength = 28;
-        fieldGroup.append(fieldLbl, fieldInput);
-        const addFieldBtn = document.createElement("button");
-        addFieldBtn.type = "button";
-        addFieldBtn.className = "btn-secondary";
-        addFieldBtn.textContent = "+ ADD FIELD";
-        addFieldBtn.addEventListener("click", () => {
+        const fieldGroup = lcField("CUSTOM FIELD LABEL", "inp-loto-custom-field", fieldInput);
+        fieldGroup.style.flex = "1";
+        const addFieldBtn = lcBtn("btn-secondary", "+ ADD FIELD", () => {
           if (!fieldInput.value.trim()) return;
           void addLotoCustomField({ label: fieldInput.value }).then(() => {
             fieldInput.value = "";
@@ -320,71 +263,41 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
       const renderDoorsTab = (): void => {
         const cfg = getLotoConfig();
-
-        const listCard = document.createElement("div");
-        listCard.className = "loto-cfg-section";
-        const listHead = document.createElement("h3");
-        listHead.textContent = "ACTIVE DOOR / PANEL CARDS";
-        listCard.appendChild(listHead);
-
-        const doorStack = document.createElement("div");
-        doorStack.className = "doc-items-stack";
+        const listCard = lcEl("div", "loto-cfg-section");
+        listCard.appendChild(lcEl("h3", undefined, "ACTIVE DOOR / PANEL CARDS"));
+        const doorStack = lcEl("div", "doc-items-stack");
 
         if (cfg.doorDefinitions.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "empty-note";
-          empty.textContent = "NO DOOR / ACCESS PANEL CARDS CONFIGURED";
-          doorStack.appendChild(empty);
+          doorStack.appendChild(lcEl("div", "empty-note", "NO DOOR / ACCESS PANEL CARDS CONFIGURED"));
         } else {
           for (const d of cfg.doorDefinitions) {
-            const row = document.createElement("div");
-            row.className = "doc-item-row";
-            const info = document.createElement("div");
-            const title = document.createElement("div");
-            title.className = "doc-item-title";
-            title.textContent = d.label;
-            const meta = document.createElement("div");
-            meta.className = "doc-item-meta";
-            meta.textContent = d.allFleets
-              ? "ALL FLEETS"
-              : sortFleetCodes(d.fleets).join(" / ");
-            info.append(title, meta);
-
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "btn-secondary btn-xs";
-            delBtn.textContent = "DELETE";
-            delBtn.addEventListener("click", () => {
-              void removeDoorDefinition(d.id).then(() => {
-                syncActiveTailCustomDoors();
-                renderContent();
-              });
-            });
-            row.append(info, delBtn);
+            const row = lcEl("div", "doc-item-row");
+            const info = lcEl("div");
+            info.append(
+              lcEl("div", "doc-item-title", d.label),
+              lcEl("div", "doc-item-meta", d.allFleets ? "ALL FLEETS" : sortFleetCodes(d.fleets).join(" / "))
+            );
+            row.append(
+              info,
+              lcBtn("btn-secondary btn-xs", "DELETE", () => {
+                void removeDoorDefinition(d.id).then(() => {
+                  syncActiveTailCustomDoors();
+                  renderContent();
+                });
+              })
+            );
             doorStack.appendChild(row);
           }
         }
         listCard.appendChild(doorStack);
 
-        const addDoorCard = document.createElement("div");
-        addDoorCard.className = "loto-cfg-section";
-        const addHead = document.createElement("h3");
-        addHead.textContent = "ADD DOOR / PANEL CARD";
-
-        const doorLabelGroup = document.createElement("div");
-        doorLabelGroup.className = "field-group";
-        const doorLabelLbl = document.createElement("label");
-        doorLabelLbl.htmlFor = "inp-loto-door-label";
-        doorLabelLbl.textContent = "DOOR / PANEL LABEL";
-        const labelInput = document.createElement("input");
+        const addDoorCard = lcEl("div", "loto-cfg-section");
+        const labelInput = lcEl("input");
         labelInput.type = "text";
-        labelInput.id = "inp-loto-door-label";
         labelInput.placeholder = "E.G., APU COWL DOOR, RADOME";
         labelInput.maxLength = 36;
-        doorLabelGroup.append(doorLabelLbl, labelInput);
-
-        const fleetSelectorHost = document.createElement("div");
-        fleetSelectorHost.className = "loto-cfg-fleet-host";
+        const doorLabelGroup = lcField("DOOR / PANEL LABEL", "inp-loto-door-label", labelInput);
+        const fleetSelectorHost = lcEl("div", "loto-cfg-fleet-host");
 
         const renderDoorFleetsUi = (): void => {
           renderMultiFleetManufacturerSelector({
@@ -402,11 +315,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         };
         renderDoorFleetsUi();
 
-        const addDoorBtn = document.createElement("button");
-        addDoorBtn.type = "button";
-        addDoorBtn.className = "btn-secondary";
-        setNonDanglingText(addDoorBtn, "+ ADD DOOR / PANEL");
-        addDoorBtn.addEventListener("click", () => {
+        const addDoorBtn = lcBtn("btn-secondary", "", () => {
           const lbl = labelInput.value.trim();
           if (!lbl) {
             showToast("ENTER A DOOR OR PANEL LABEL", "error");
@@ -429,14 +338,14 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             }
           });
         });
+        setNonDanglingText(addDoorBtn, "+ ADD DOOR / PANEL");
 
         addDoorCard.append(
-          addHead,
+          lcEl("h3", undefined, "ADD DOOR / PANEL CARD"),
           doorLabelGroup,
           fleetSelectorHost,
           addDoorBtn
         );
-
         contentWrap.append(listCard, addDoorCard);
       };
 

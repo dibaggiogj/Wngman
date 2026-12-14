@@ -5,6 +5,8 @@ import {
   applyCompanyPackRestore,
   applyInspectedBackup,
   computeCompanyPackDiffPreview,
+  exportLibraryZipArchive,
+  exportUnifiedFullBackupZip,
   inspectBackupFile,
   pickLocalFile,
   type BackupRestoreOptions,
@@ -13,6 +15,10 @@ import {
   type CompanyPackTaskConflictResolution,
   type InspectedBackupPackage
 } from "@features/backup-io/backup-io";
+import {
+  openInstalledCompanyPackReleaseNotesModal,
+  renderCompanyPackChangelogSection
+} from "@features/backup-io/pack-changelog";
 import { emitAppEvent } from "@shared/lib/events";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
@@ -21,7 +27,16 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export * from "@features/backup-io/backup-io";
+export {
+  applyInspectedBackup,
+  exportLibraryZipArchive,
+  exportUnifiedFullBackupZip,
+  inspectBackupFile,
+  openInstalledCompanyPackReleaseNotesModal,
+  type BackupRestoreOptions,
+  type BackupRestoreSummary,
+  type InspectedBackupPackage
+};
 
 function makeModalBtn(
   id: string | undefined,
@@ -36,6 +51,14 @@ function makeModalBtn(
   btn.textContent = label;
   if (onClick) btn.addEventListener("click", onClick);
   return btn;
+}
+
+function mkDiv(className: string, id?: string, text?: string): HTMLDivElement {
+  const d = document.createElement("div");
+  if (id) d.id = id;
+  d.className = className;
+  if (text !== undefined) setNonDanglingText(d, text);
+  return d;
 }
 
 function launchPostRestoreCrewHandoff(): void {
@@ -78,21 +101,11 @@ function openThreeChoiceConflictModal<T extends string>(cfg: {
         msg.className = "modal-message";
         cfg.renderMessage(msg);
 
-        const actions = document.createElement("div");
-        actions.className = "modal-actions";
-        const mk = (id: string | undefined, cls: string, txt: string, val: T | "cancel") => {
-          const b = document.createElement("button");
-          b.type = "button";
-          if (id) b.id = id;
-          b.className = cls;
-          b.textContent = txt;
-          b.addEventListener("click", () => finish(val, handle.close));
-          return b;
-        };
+        const actions = mkDiv("modal-actions");
         actions.append(
-          mk(cfg.cancelId, "btn-secondary", "CANCEL", "cancel"),
-          mk(cfg.primaryId, "btn-primary", cfg.primaryLabel, cfg.primaryValue),
-          mk(cfg.dangerId, "btn-danger", cfg.dangerLabel, cfg.dangerValue)
+          makeModalBtn(cfg.cancelId, "btn-secondary", "CANCEL", () => finish("cancel", handle.close)),
+          makeModalBtn(cfg.primaryId, "btn-primary", cfg.primaryLabel, () => finish(cfg.primaryValue, handle.close)),
+          makeModalBtn(cfg.dangerId, "btn-danger", cfg.dangerLabel, () => finish(cfg.dangerValue, handle.close))
         );
         bodyEl.append(msg, actions);
       }
@@ -182,38 +195,23 @@ export function openDamagedBackupErrorModal(errorMessage: string): void {
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const errBox = document.createElement("div");
-      errBox.className = "admin-error";
-      setNonDanglingText(errBox, errorMessage);
-
-      const guide = document.createElement("div");
-      guide.className = "modal-message";
-      setNonDanglingText(
-        guide,
-        "PICK DOWNLOCK-BACKUP.ZIP OR A DOWNLOCK HUD WORKSPACE .JSON FILE. NOTHING ON THIS DEVICE WAS CHANGED."
+      const actions = mkDiv("modal-actions");
+      actions.append(
+        makeModalBtn(undefined, "btn-secondary", "CLOSE", handle.close),
+        makeModalBtn("btn-backup-error-pick-again", "btn-primary", "PICK ANOTHER FILE", () => {
+          handle.close();
+          void openGuidedBackupRestoreFlow();
+        })
       );
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-
-      const retryBtn = document.createElement("button");
-      retryBtn.type = "button";
-      retryBtn.id = "btn-backup-error-pick-again";
-      retryBtn.className = "btn-primary";
-      retryBtn.textContent = "PICK ANOTHER FILE";
-      retryBtn.addEventListener("click", () => {
-        handle.close();
-        void openGuidedBackupRestoreFlow();
-      });
-
-      actions.append(closeBtn, retryBtn);
-      bodyEl.append(errBox, guide, actions);
+      bodyEl.append(
+        mkDiv("admin-error", undefined, errorMessage),
+        mkDiv(
+          "modal-message",
+          undefined,
+          "PICK DOWNLOCK-BACKUP.ZIP OR A DOWNLOCK HUD WORKSPACE .JSON FILE. NOTHING ON THIS DEVICE WAS CHANGED."
+        ),
+        actions
+      );
     }
   });
 }
@@ -248,92 +246,76 @@ export async function openCompanyPackPreviewModal(
       render: (bodyEl, handle) => {
         const renderPreviewStage = (): void => {
           bodyEl.textContent = "";
-
-          const headBanner = document.createElement("div");
-          headBanner.id = "company-pack-preview-header";
-          headBanner.className = "backup-preview-summary slashed-nums";
+          const headBanner = mkDiv("backup-preview-summary slashed-nums", "company-pack-preview-header");
           setTwoDisplayHeading(headBanner, diff.packName, verLabel, " • ");
 
           const p = diff.profilePreview;
-          const profileBanner = document.createElement("div");
-          profileBanner.id = "company-pack-preview-profile";
-          profileBanner.className = "backup-preview-summary slashed-nums";
-          const fleetsLabel =
-            p.operatedFleets.length > 0 ? p.operatedFleets.join(", ") : "NONE";
-          const etopsLabel =
+          const fleetsLabel = p.operatedFleets.length > 0 ? p.operatedFleets.join(", ") : "NONE";
+          const etopsPart =
             p.etopsMode === "by_tail"
-              ? `ETOPS BY TAIL NUMBER (${p.etopsTailCount} FLAGGED)`
-              : "NO ETOPS";
-          setNonDanglingText(
-            profileBanner,
-            `OPERATED FLEETS: ${fleetsLabel} • CARRIER FILTER: ${p.carrierDisplayLabel} • FLEET ROSTER: ${p.fleetRosterCount} ${p.fleetRosterCount === 1 ? "TAIL" : "TAILS"} • ETOPS: ${etopsLabel}`
+              ? ` • ETOPS: ETOPS BY TAIL NUMBER (${p.etopsTailCount} FLAGGED)`
+              : "";
+          const profileBanner = mkDiv(
+            "backup-preview-summary slashed-nums",
+            "company-pack-preview-profile",
+            `OPERATED FLEETS: ${fleetsLabel} • CARRIER FILTER: ${p.carrierDisplayLabel} • FLEET ROSTER: ${p.fleetRosterCount} ${p.fleetRosterCount === 1 ? "TAIL" : "TAILS"}${etopsPart}`
           );
-
-          const deltaBanner = document.createElement("div");
-          deltaBanner.id = "company-pack-preview-delta";
-          deltaBanner.className = "backup-preview-file-meta slashed-nums";
-          if (p.v2DeltaNotice) {
-            setNonDanglingText(deltaBanner, p.v2DeltaNotice);
-          }
-
-          const diffBanner = document.createElement("div");
-          diffBanner.id = "company-pack-preview-diff";
-          diffBanner.className = "backup-preview-summary slashed-nums";
-          setNonDanglingText(
-            diffBanner,
+          const diffBanner = mkDiv(
+            "backup-preview-summary slashed-nums",
+            "company-pack-preview-diff",
             `+${diff.newCount} NEW • ~${diff.updatedCount} UPDATED • -${diff.retiredCount} RETIRED COMPANY ITEMS • ${diff.personalUntouchedCount} PERSONAL ITEMS UNTOUCHED`
           );
-
-          const fileNote = document.createElement("div");
-          fileNote.id = "company-pack-preview-meta";
-          fileNote.className = "backup-preview-file-meta slashed-nums";
-          setNonDanglingText(
-            fileNote,
+          const fileNote = mkDiv(
+            "backup-preview-file-meta slashed-nums",
+            "company-pack-preview-meta",
             `FILE: ${pkg.fileName.toUpperCase()} • ${diff.activeDocsCount} DOCS • ${diff.activeTasksCount} TASKS • ${diff.activePhonesCount} PHONE • ${diff.activeLinksCount} LINKS`
           );
 
-          const actions = document.createElement("div");
-          actions.className = "modal-actions";
-          const cancelBtn = makeModalBtn(
-            "btn-company-pack-cancel",
-            "btn-secondary",
-            "CANCEL",
-            () => finish(null, handle.close)
+          const actions = mkDiv("modal-actions");
+          const cancelBtn = makeModalBtn("btn-company-pack-cancel", "btn-secondary", "CANCEL", () =>
+            finish(null, handle.close)
           );
-          const installBtn = makeModalBtn(
-            "btn-company-pack-install",
-            "btn-primary",
-            "INSTALL PACK",
-            () => {
-              installBtn.disabled = true;
-              cancelBtn.disabled = true;
-              void (async () => {
-                try {
-                  const res = await applyCompanyPackRestore(companyPack, {
-                    resolveCompanyPackTaskConflict: openCompanyPackTaskConflictModal
-                  });
-                  if (res.cancelled) {
-                    installBtn.disabled = false;
-                    cancelBtn.disabled = false;
-                    return;
-                  }
-                  renderCompletionStage(res);
-                } catch (err: unknown) {
-                  handle.close();
-                  openDamagedBackupErrorModal(
-                    err instanceof Error ? err.message : "COMPANY PACK INSTALL FAILED"
-                  );
+          const installBtn = makeModalBtn("btn-company-pack-install", "btn-primary", "INSTALL PACK", () => {
+            installBtn.disabled = true;
+            cancelBtn.disabled = true;
+            void (async () => {
+              try {
+                const res = await applyCompanyPackRestore(companyPack, {
+                  resolveCompanyPackTaskConflict: openCompanyPackTaskConflictModal
+                });
+                if (res.cancelled) {
+                  installBtn.disabled = false;
+                  cancelBtn.disabled = false;
+                  return;
                 }
-              })();
-            }
-          );
+                renderCompletionStage(res);
+              } catch (err: unknown) {
+                handle.close();
+                openDamagedBackupErrorModal(
+                  err instanceof Error ? err.message : "COMPANY PACK INSTALL FAILED"
+                );
+              }
+            })();
+          });
+
+          const changelogSection = renderCompanyPackChangelogSection({
+            isUpdateInstall: diff.isUpdateInstall,
+            installedVersion: diff.installedVersion,
+            incomingVersion: diff.version,
+            liveDeltaItems: diff.liveDeltaItems,
+            payload: companyPack
+          });
 
           actions.append(cancelBtn, installBtn);
           bodyEl.append(headBanner, profileBanner);
           if (p.v2DeltaNotice) {
-            bodyEl.appendChild(deltaBanner);
+            bodyEl.appendChild(
+              mkDiv("backup-preview-file-meta slashed-nums", "company-pack-preview-delta", p.v2DeltaNotice)
+            );
           }
-          bodyEl.append(diffBanner, fileNote, actions);
+          bodyEl.appendChild(diffBanner);
+          if (changelogSection.childElementCount > 0) bodyEl.appendChild(changelogSection);
+          bodyEl.append(fileNote, actions);
         };
 
         const renderCompletionStage = (res: CompanyPackInstallResult): void => {
@@ -361,6 +343,17 @@ export async function openCompanyPackPreviewModal(
           actions.appendChild(
             makeModalBtn("btn-company-pack-done", "btn-secondary", "DONE", () =>
               finish(summary, handle.close)
+            )
+          );
+          actions.appendChild(
+            makeModalBtn(
+              "btn-company-pack-view-release-notes",
+              "btn-secondary",
+              "VIEW RELEASE NOTES",
+              () => {
+                finish(summary, handle.close);
+                void openInstalledCompanyPackReleaseNotesModal(res.packId);
+              }
             )
           );
           if (!isCrewUnlocked()) {
@@ -412,70 +405,54 @@ export function openBackupPreviewModal(
       onClose: () => finish(null),
       render: (bodyEl, handle) => {
         const renderPreviewStage = (): void => {
-          bodyEl.innerHTML = "";
-
-          const summaryBanner = document.createElement("div");
-          summaryBanner.id = "backup-preview-summary";
-          summaryBanner.className = "backup-preview-summary slashed-nums";
-          setNonDanglingText(
-            summaryBanner,
-            `PROFILE: ${pkg.profileSummary} • ${pkg.docsCount} DOCS • ${pkg.tasksCount} TASKS • ${pkg.certCardsCount} CERT CARDS`
+          bodyEl.textContent = "";
+          const actions = mkDiv("modal-actions");
+          const cancelBtn = makeModalBtn("btn-backup-preview-cancel", "btn-secondary", "CANCEL", () =>
+            finish(null, handle.close)
           );
-
-          const fileNote = document.createElement("div");
-          fileNote.className = "backup-preview-file-meta slashed-nums";
-          setNonDanglingText(
-            fileNote,
-            pkg.walletPhotosCount > 0
-              ? `FILE: ${pkg.fileName.toUpperCase()} • INCLUDES ${pkg.walletPhotosCount} CERT WALLET PHOTO(S)`
-              : `FILE: ${pkg.fileName.toUpperCase()}`
+          const restoreBtn = makeModalBtn(
+            "btn-restore-my-workspace",
+            "btn-primary",
+            "RESTORE MY WORKSPACE",
+            () => {
+              restoreBtn.disabled = true;
+              cancelBtn.disabled = true;
+              void (async () => {
+                try {
+                  const res = await applyInspectedBackup(pkg, createInteractiveBackupRestoreOptions());
+                  if (res.cancelled) {
+                    restoreBtn.disabled = false;
+                    cancelBtn.disabled = false;
+                    return;
+                  }
+                  if (isProfileUnlocked()) emitAppEvent("navigate", { page: "home" });
+                  renderCompletionStage(res);
+                } catch (err: unknown) {
+                  handle.close();
+                  openDamagedBackupErrorModal(
+                    err instanceof Error ? err.message : "BACKUP RESTORE FAILED"
+                  );
+                }
+              })();
+            }
           );
-
-          const actions = document.createElement("div");
-          actions.className = "modal-actions";
-
-          const cancelBtn = document.createElement("button");
-          cancelBtn.type = "button";
-          cancelBtn.id = "btn-backup-preview-cancel";
-          cancelBtn.className = "btn-secondary";
-          cancelBtn.textContent = "CANCEL";
-          cancelBtn.addEventListener("click", () => finish(null, handle.close));
-
-          const restoreBtn = document.createElement("button");
-          restoreBtn.type = "button";
-          restoreBtn.id = "btn-restore-my-workspace";
-          restoreBtn.className = "btn-primary";
-          restoreBtn.textContent = "RESTORE MY WORKSPACE";
-
-          restoreBtn.addEventListener("click", () => {
-            restoreBtn.disabled = true;
-            cancelBtn.disabled = true;
-            void (async () => {
-              try {
-                const res = await applyInspectedBackup(
-                  pkg,
-                  createInteractiveBackupRestoreOptions()
-                );
-                if (res.cancelled) {
-                  restoreBtn.disabled = false;
-                  cancelBtn.disabled = false;
-                  return;
-                }
-                if (isProfileUnlocked()) {
-                  emitAppEvent("navigate", { page: "home" });
-                }
-                renderCompletionStage(res);
-              } catch (err: unknown) {
-                handle.close();
-                openDamagedBackupErrorModal(
-                  err instanceof Error ? err.message : "BACKUP RESTORE FAILED"
-                );
-              }
-            })();
-          });
 
           actions.append(cancelBtn, restoreBtn);
-          bodyEl.append(summaryBanner, fileNote, actions);
+          bodyEl.append(
+            mkDiv(
+              "backup-preview-summary slashed-nums",
+              "backup-preview-summary",
+              `PROFILE: ${pkg.profileSummary} • ${pkg.docsCount} DOCS • ${pkg.tasksCount} TASKS • ${pkg.certCardsCount} CERT CARDS`
+            ),
+            mkDiv(
+              "backup-preview-file-meta slashed-nums",
+              undefined,
+              pkg.walletPhotosCount > 0
+                ? `FILE: ${pkg.fileName.toUpperCase()} • INCLUDES ${pkg.walletPhotosCount} CERT WALLET PHOTO(S)`
+                : `FILE: ${pkg.fileName.toUpperCase()}`
+            ),
+            actions
+          );
         };
 
         const renderCompletionStage = (res: BackupRestoreSummary): void => {

@@ -102,6 +102,33 @@ function parseJsonStrict(rawText: string, label: string): unknown {
   }
 }
 
+function makeInspectedPkg(
+  fileName: string,
+  kind: InspectedBackupPackage["kind"],
+  profileSummary: string,
+  overrides: Partial<InspectedBackupPackage> = {}
+): InspectedBackupPackage {
+  return {
+    kind,
+    isFullZipBackup: false,
+    fileName,
+    includesProfile: false,
+    profileSummary,
+    docsCount: 0,
+    tasksCount: 0,
+    certCardsCount: 0,
+    walletPhotosCount: 0,
+    openAircraftCount: 0,
+    workspace: null,
+    folders: [],
+    docs: [],
+    tasks: [],
+    lotoConfig: null,
+    walletPhotos: [],
+    ...overrides
+  };
+}
+
 async function inspectZipBackupBytes(
   fileName: string,
   archiveBytes: Uint8Array
@@ -153,6 +180,9 @@ async function inspectZipBackupBytes(
         holder.packParsed = checkedPack;
         if (checkedPack.fleetRosterFile) {
           addCheckedPath(checkedPack.fleetRosterFile);
+        }
+        if (checkedPack.changelogFile) {
+          addCheckedPath(checkedPack.changelogFile);
         }
         for (const d of checkedPack.documents) {
           if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
@@ -212,12 +242,9 @@ async function inspectZipBackupBytes(
       }
     }
     const tasks = ws.tasks ?? [];
-    return {
-      kind: "full_zip",
+    return makeInspectedPkg(fileName, "full_zip", formatProfilePreviewSummary(safePatch), {
       isFullZipBackup: true,
-      fileName,
       includesProfile: Boolean(ws.profile),
-      profileSummary: formatProfilePreviewSummary(safePatch),
       docsCount: preparedDocs.length,
       tasksCount: tasks.length,
       certCardsCount: countConfiguredPortableCerts(certifications, safePatch.runTaxiExp),
@@ -229,52 +256,33 @@ async function inspectZipBackupBytes(
       tasks,
       lotoConfig: ws.lotoConfig ?? null,
       walletPhotos: preparedWallet
-    };
+    });
   }
 
   if (holder.packRaw && holder.packParsed) {
     const companyPack = await validateAndBuildMasterPackPayload(holder.packRaw, files);
-    return {
-      kind: "company_pack_zip",
-      isFullZipBackup: false,
+    return makeInspectedPkg(
       fileName,
-      includesProfile: false,
-      profileSummary: `COMPANY PACK (${companyPack.manifest.packName})`,
-      docsCount: companyPack.manifest.documents.length,
-      tasksCount: companyPack.manifest.tasks.length,
-      certCardsCount: 0,
-      walletPhotosCount: 0,
-      openAircraftCount: 0,
-      workspace: null,
-      companyPack,
-      folders: [],
-      docs: [],
-      tasks: [],
-      lotoConfig: null,
-      walletPhotos: []
-    };
+      "company_pack_zip",
+      `COMPANY PACK (${companyPack.manifest.packName})`,
+      {
+        docsCount: companyPack.manifest.documents.length,
+        tasksCount: companyPack.manifest.tasks.length,
+        companyPack
+      }
+    );
   }
 
   const lm = holder.lib!;
   const preparedDocs = unpackManifestDocs(lm.documents);
-  return {
-    kind: "library_zip",
-    isFullZipBackup: false,
-    fileName,
-    includesProfile: false,
-    profileSummary: "NONE (LIBRARY ONLY)",
+  return makeInspectedPkg(fileName, "library_zip", "NONE (LIBRARY ONLY)", {
     docsCount: preparedDocs.length,
     tasksCount: lm.tasks.length,
-    certCardsCount: 0,
-    walletPhotosCount: 0,
-    openAircraftCount: 0,
-    workspace: null,
     folders: lm.folders,
     docs: preparedDocs,
     tasks: lm.tasks,
-    lotoConfig: lm.lotoConfig ?? null,
-    walletPhotos: []
-  };
+    lotoConfig: lm.lotoConfig ?? null
+  });
 }
 
 function inspectJsonBackupText(
@@ -293,24 +301,15 @@ function inspectJsonBackupText(
     const ws = wsCheck.data;
     const { safePatch, certifications } = pickSafeImportedProfilePreferences(ws.profile);
     const tasks = ws.tasks ?? [];
-    return {
-      kind: "workspace_json",
-      isFullZipBackup: false,
-      fileName,
+    return makeInspectedPkg(fileName, "workspace_json", formatProfilePreviewSummary(safePatch), {
       includesProfile: Boolean(ws.profile),
-      profileSummary: formatProfilePreviewSummary(safePatch),
-      docsCount: 0,
       tasksCount: tasks.length,
       certCardsCount: countConfiguredPortableCerts(certifications, safePatch.runTaxiExp),
-      walletPhotosCount: 0,
       openAircraftCount: ws.openAircraft?.length ?? 0,
       workspace: ws,
-      folders: [],
-      docs: [],
       tasks,
-      lotoConfig: ws.lotoConfig ?? null,
-      walletPhotos: []
-    };
+      lotoConfig: ws.lotoConfig ?? null
+    });
   }
 
   if ((obj.kind === "wngman_card_v2" || obj.kind === "downlock_card_v2") && obj.doc) {
@@ -318,24 +317,10 @@ function inspectJsonBackupText(
     if (!docCheck.success || docCheck.data.kind !== "card") {
       throw new Error("INVALID QUICK REF CARD .JSON FILE");
     }
-    return {
-      kind: "single_item_json",
-      isFullZipBackup: false,
-      fileName,
-      includesProfile: false,
-      profileSummary: "NONE (QUICK REF CARD)",
+    return makeInspectedPkg(fileName, "single_item_json", "NONE (QUICK REF CARD)", {
       docsCount: 1,
-      tasksCount: 0,
-      certCardsCount: 0,
-      walletPhotosCount: 0,
-      openAircraftCount: 0,
-      workspace: null,
-      folders: [],
-      docs: [{ meta: docCheck.data as LocalDocumentMeta, bytes: null }],
-      tasks: [],
-      lotoConfig: null,
-      walletPhotos: []
-    };
+      docs: [{ meta: docCheck.data as LocalDocumentMeta, bytes: null }]
+    });
   }
 
   if (
@@ -346,47 +331,18 @@ function inspectJsonBackupText(
   ) {
     const taskCheck = TaskTemplateSchema.safeParse(obj);
     if (!taskCheck.success) throw new Error("INVALID TASK TEMPLATE .JSON FILE");
-    return {
-      kind: "single_item_json",
-      isFullZipBackup: false,
-      fileName,
-      includesProfile: false,
-      profileSummary: "NONE (SINGLE TASK)",
-      docsCount: 0,
+    return makeInspectedPkg(fileName, "single_item_json", "NONE (SINGLE TASK)", {
       tasksCount: 1,
-      certCardsCount: 0,
-      walletPhotosCount: 0,
-      openAircraftCount: 0,
-      workspace: null,
-      folders: [],
-      docs: [],
-      tasks: [taskCheck.data],
-      lotoConfig: null,
-      walletPhotos: []
-    };
+      tasks: [taskCheck.data]
+    });
   }
 
   if (Array.isArray(obj.lotoTypes) || Array.isArray(obj.doorDefinitions)) {
     const lotoCheck = LotoConfigSchema.safeParse(obj);
     if (!lotoCheck.success) throw new Error("INVALID LOTO & DOOR CONFIG .JSON FILE");
-    return {
-      kind: "single_item_json",
-      isFullZipBackup: false,
-      fileName,
-      includesProfile: false,
-      profileSummary: "NONE (LOTO & DOOR CONFIG)",
-      docsCount: 0,
-      tasksCount: 0,
-      certCardsCount: 0,
-      walletPhotosCount: 0,
-      openAircraftCount: 0,
-      workspace: null,
-      folders: [],
-      docs: [],
-      tasks: [],
-      lotoConfig: lotoCheck.data,
-      walletPhotos: []
-    };
+    return makeInspectedPkg(fileName, "single_item_json", "NONE (LOTO & DOOR CONFIG)", {
+      lotoConfig: lotoCheck.data
+    });
   }
 
   throw new Error("INVALID DOWNLOCK HUD WORKSPACE .JSON FILE");

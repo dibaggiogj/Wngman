@@ -299,10 +299,8 @@ const BoundedCustomCalcsSchema = z
     message: "CUSTOM CALCULATORS EXCEED 64 KB SAFETY CAP"
   });
 
-export const PhoneBookBackupEntrySchema = z.object({
+const dirBackupMetaShape = {
   id: z.string().min(1).max(80).optional(),
-  name: z.string().min(1).max(MAX_PHONE_NAME_LEN),
-  number: z.string().min(1).max(MAX_PHONE_NUMBER_LEN),
   description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
   category: z.string().max(32).optional(),
   stations: z.array(z.string().max(16)).max(128).optional(),
@@ -310,25 +308,26 @@ export const PhoneBookBackupEntrySchema = z.object({
   packItemId: z.string().max(96).optional(),
   createdAt: z.number().finite().optional(),
   updatedAt: z.number().finite().optional()
+};
+
+export const PhoneBookBackupEntrySchema = z.object({
+  ...dirBackupMetaShape,
+  name: z.string().min(1).max(MAX_PHONE_NAME_LEN),
+  number: z.string().min(1).max(MAX_PHONE_NUMBER_LEN)
 });
 
 export const QuickLinkBackupEntrySchema = z.object({
-  id: z.string().min(1).max(80).optional(),
+  ...dirBackupMetaShape,
   title: z.string().min(1).max(MAX_LINK_TITLE_LEN),
-  url: z.string().min(1).max(MAX_LINK_URL_LEN),
-  description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
-  category: z.string().max(32).optional(),
-  stations: z.array(z.string().max(16)).max(128).optional(),
-  packId: z.string().max(64).optional(),
-  packItemId: z.string().max(96).optional(),
-  createdAt: z.number().finite().optional(),
-  updatedAt: z.number().finite().optional()
+  url: z.string().min(1).max(MAX_LINK_URL_LEN)
 });
 
 export const PhoneLinksPackMetaBackupEntrySchema = z.object({
   packId: z.string().min(1).max(64),
   packName: z.string().min(1).max(80),
   categories: z.array(z.string().max(32)).max(24).optional().default([]),
+  version: z.string().max(32).optional(),
+  releaseHistory: z.array(z.record(z.string(), z.unknown())).max(12).optional(),
   updatedAt: z.number().finite().optional()
 });
 
@@ -389,7 +388,7 @@ export function isSafeRelativeZipEntryPath(entryPath: string): boolean {
     const code = entryPath.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return false;
   }
-  return /^(?:workspace\.json|fleet-roster\.json|files\/[A-Za-z0-9._-]+|wallet\/[A-Za-z0-9_-]+\/(?:front|back)\.[A-Za-z0-9]+)$/.test(
+  return /^(?:workspace\.json|fleet-roster\.json|changelog\.json|files\/[A-Za-z0-9._-]+|wallet\/[A-Za-z0-9_-]+\/(?:front|back)\.[A-Za-z0-9]+)$/.test(
     entryPath
   );
 }
@@ -411,104 +410,47 @@ export function pickSafeImportedProfilePreferences(rawProfile: unknown): {
   const src = rawProfile as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
 
-  for (const key of Object.keys(src)) {
-    if (FORBIDDEN_PROFILE_KEYS.has(key) || /^rulerCalibration/i.test(key)) {
-      continue;
-    }
-
-    const val = src[key];
-    switch (key) {
-      case "lastName":
-        if (typeof val === "string") {
-          patch.lastName = val.trim().toUpperCase().slice(0, 32);
-        }
-        break;
-      case "firstInitial":
-        if (typeof val === "string") {
-          patch.firstInitial = val
-            .trim()
-            .toUpperCase()
-            .replace(/[^A-Z]/g, "")
-            .slice(0, 1);
-        }
-        break;
-      case "station":
-        if (typeof val === "string") {
-          patch.station = normalizeStation3(val);
-        }
-        break;
-      case "myFleets":
-        if (val && typeof val === "object" && !Array.isArray(val)) {
-          const mf = val as Partial<MyFleetsSelection>;
-          const fleets = Array.isArray(mf.fleets)
-            ? sortFleetCodes(mf.fleets.filter((f): f is string => typeof f === "string"))
-            : [];
-          patch.myFleets = {
-            commercialEnabled:
-              typeof mf.commercialEnabled === "boolean" ? mf.commercialEnabled : true,
-            gaEnabled: typeof mf.gaEnabled === "boolean" ? mf.gaEnabled : false,
-            fleets
-          };
-        }
-        break;
-      case "carrierFilter":
-        if (Array.isArray(val)) {
-          patch.carrierFilter = sanitizeCarrierFilterCodes(val);
-        }
-        break;
-      case "runTaxiExp":
-        if (typeof val === "string") {
-          patch.runTaxiExp = val.trim().slice(0, 16);
-        }
-        break;
-      case "photoStampEnabled":
-        if (typeof val === "boolean") {
-          patch.photoStampEnabled = val;
-        }
-        break;
-      case "theme":
-        if (val === "dark" || val === "light" || val === "red") {
-          patch.theme = val as ThemeMode;
-        }
-        break;
-      case "railIconsOnly":
-        if (typeof val === "boolean") {
-          patch.railIconsOnly = val;
-        }
-        break;
-      case "uiScale":
-        if (typeof val === "number" && Number.isFinite(val)) {
-          const snapped = Math.round(val / LIMITS.UI_SCALE_STEP) * LIMITS.UI_SCALE_STEP;
-          patch.uiScale = Math.min(
-            LIMITS.UI_SCALE_MAX,
-            Math.max(LIMITS.UI_SCALE_MIN, snapped)
-          );
-        }
-        break;
-      case "tempUnit":
-        if (val === "F" || val === "C") {
-          patch.tempUnit = val as TempUnit;
-        }
-        break;
-      case "windUnit":
-        if (val === "MPH" || val === "KT") {
-          patch.windUnit = val as WindUnit;
-        }
-        break;
-      case "lockedCards":
-        if (Array.isArray(val)) {
-          patch.lockedCards = Array.from(
-            new Set(
-              val.filter(
-                (id): id is ProfileCardId =>
-                  typeof id === "string" && VALID_CARD_IDS.has(id as ProfileCardId)
-              )
-            )
-          );
-        }
-        break;
-      default:
-        break;
+  for (const [key, val] of Object.entries(src)) {
+    if (FORBIDDEN_PROFILE_KEYS.has(key) || /^rulerCalibration/i.test(key)) continue;
+    if (key === "lastName" && typeof val === "string") {
+      patch.lastName = val.trim().toUpperCase().slice(0, 32);
+    } else if (key === "firstInitial" && typeof val === "string") {
+      patch.firstInitial = val.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1);
+    } else if (key === "station" && typeof val === "string") {
+      patch.station = normalizeStation3(val);
+    } else if (key === "myFleets" && val && typeof val === "object" && !Array.isArray(val)) {
+      const mf = val as Partial<MyFleetsSelection>;
+      patch.myFleets = {
+        commercialEnabled: typeof mf.commercialEnabled === "boolean" ? mf.commercialEnabled : true,
+        gaEnabled: typeof mf.gaEnabled === "boolean" ? mf.gaEnabled : false,
+        fleets: Array.isArray(mf.fleets)
+          ? sortFleetCodes(mf.fleets.filter((f): f is string => typeof f === "string"))
+          : []
+      };
+    } else if (key === "carrierFilter" && Array.isArray(val)) {
+      patch.carrierFilter = sanitizeCarrierFilterCodes(val);
+    } else if (key === "runTaxiExp" && typeof val === "string") {
+      patch.runTaxiExp = val.trim().slice(0, 16);
+    } else if ((key === "photoStampEnabled" || key === "railIconsOnly") && typeof val === "boolean") {
+      patch[key] = val;
+    } else if (key === "theme" && (val === "dark" || val === "light" || val === "red")) {
+      patch.theme = val as ThemeMode;
+    } else if (key === "uiScale" && typeof val === "number" && Number.isFinite(val)) {
+      const snapped = Math.round(val / LIMITS.UI_SCALE_STEP) * LIMITS.UI_SCALE_STEP;
+      patch.uiScale = Math.min(LIMITS.UI_SCALE_MAX, Math.max(LIMITS.UI_SCALE_MIN, snapped));
+    } else if (key === "tempUnit" && (val === "F" || val === "C")) {
+      patch.tempUnit = val as TempUnit;
+    } else if (key === "windUnit" && (val === "MPH" || val === "KT")) {
+      patch.windUnit = val as WindUnit;
+    } else if (key === "lockedCards" && Array.isArray(val)) {
+      patch.lockedCards = Array.from(
+        new Set(
+          val.filter(
+            (id): id is ProfileCardId =>
+              typeof id === "string" && VALID_CARD_IDS.has(id as ProfileCardId)
+          )
+        )
+      );
     }
   }
 

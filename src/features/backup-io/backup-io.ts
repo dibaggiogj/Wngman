@@ -395,100 +395,106 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
   return buildZipArchiveAsync(zipEntries);
 }
 
+async function runBackupShareExport(params: {
+  readonly gestureStartedAtMs: number;
+  readonly diagCode: string;
+  readonly fallbackErrMsg: string;
+  readonly successToast: string;
+  readonly shareTitle: string;
+  readonly buildArtifact: () => Promise<{ readonly blob: Blob; readonly fileName: string }>;
+  readonly onSaved?: () => Promise<void>;
+}): Promise<FileShareResult> {
+  try {
+    const { blob, fileName } = await params.buildArtifact();
+    const res = await shareOrDownloadGeneratedFile({
+      blob,
+      fileName,
+      shareTitle: params.shareTitle,
+      gestureStartedAtMs: params.gestureStartedAtMs,
+      preferSaveFilePicker: true
+    });
+    if (res.outcome !== "cancelled") {
+      await params.onSaved?.();
+      showToast(params.successToast, "success");
+    }
+    return res;
+  } catch (err: unknown) {
+    recordDiagnosticError("BACKUP_IO", params.diagCode);
+    showToast(err instanceof Error ? err.message : params.fallbackErrMsg, "error");
+    return { outcome: "cancelled" };
+  }
+}
+
 export async function exportUnifiedFullBackupZip(options?: {
   readonly includeCertPhotos?: boolean;
   readonly gestureStartedAtMs?: number;
 }): Promise<FileShareResult> {
-  const gestureStartedAtMs = options?.gestureStartedAtMs ?? Date.now();
-  try {
-    const zipped = await buildUnifiedFullBackupZipBytes({
-      includeCertPhotos: options?.includeCertPhotos ?? false
-    });
-    const blob = new Blob([zipped as BlobPart], { type: "application/zip" });
-    const res = await shareOrDownloadGeneratedFile({
-      blob,
-      fileName: BACKUP_LIMITS.UNIFIED_BACKUP_FILENAME,
-      shareTitle: "DOWNLOCK HUD FULL BACKUP",
-      gestureStartedAtMs,
-      preferSaveFilePicker: true
-    });
-    if (res.outcome !== "cancelled") {
-      await recordCompletedFullBackup();
-      showToast("FULL BACKUP SAVED (DOWNLOCK-BACKUP.ZIP)", "success");
+  return runBackupShareExport({
+    gestureStartedAtMs: options?.gestureStartedAtMs ?? Date.now(),
+    diagCode: "FULL_ZIP_EXPORT_ERR",
+    fallbackErrMsg: "FULL BACKUP EXPORT FAILED",
+    successToast: "FULL BACKUP SAVED (DOWNLOCK-BACKUP.ZIP)",
+    shareTitle: "DOWNLOCK HUD FULL BACKUP",
+    onSaved: recordCompletedFullBackup,
+    buildArtifact: async () => {
+      const zipped = await buildUnifiedFullBackupZipBytes({
+        includeCertPhotos: options?.includeCertPhotos ?? false
+      });
+      return {
+        blob: new Blob([zipped as BlobPart], { type: "application/zip" }),
+        fileName: BACKUP_LIMITS.UNIFIED_BACKUP_FILENAME
+      };
     }
-    return res;
-  } catch (err: unknown) {
-    recordDiagnosticError("BACKUP_IO", "FULL_ZIP_EXPORT_ERR");
-    showToast(
-      err instanceof Error ? err.message : "FULL BACKUP EXPORT FAILED",
-      "error"
-    );
-    return { outcome: "cancelled" };
-  }
+  });
 }
 
 export async function exportLibraryZipArchive(
   gestureStartedAtMs = Date.now()
 ): Promise<FileShareResult> {
-  try {
-    const zipped = await buildLibraryZipBytes();
-    const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
-    const fileName = `downlock-hud-library-${dateStamp}.zip`;
-    const res = await shareOrDownloadGeneratedFile({
-      blob: new Blob([zipped as BlobPart], { type: "application/zip" }),
-      fileName,
-      shareTitle: "DOWNLOCK HUD LIBRARY BACKUP",
-      gestureStartedAtMs,
-      preferSaveFilePicker: true
-    });
-    if (res.outcome !== "cancelled") {
-      showToast("LIBRARY .ZIP READY", "success");
+  return runBackupShareExport({
+    gestureStartedAtMs,
+    diagCode: "LIBRARY_ZIP_EXPORT_ERR",
+    fallbackErrMsg: "LIBRARY EXPORT FAILED",
+    successToast: "LIBRARY .ZIP READY",
+    shareTitle: "DOWNLOCK HUD LIBRARY BACKUP",
+    buildArtifact: async () => {
+      const zipped = await buildLibraryZipBytes();
+      const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
+      return {
+        blob: new Blob([zipped as BlobPart], { type: "application/zip" }),
+        fileName: `downlock-hud-library-${dateStamp}.zip`
+      };
     }
-    return res;
-  } catch (err: unknown) {
-    recordDiagnosticError("BACKUP_IO", "LIBRARY_ZIP_EXPORT_ERR");
-    showToast(
-      err instanceof Error ? err.message : "LIBRARY EXPORT FAILED",
-      "error"
-    );
-    return { outcome: "cancelled" };
-  }
+  });
 }
 
 export async function exportWorkspaceJsonBackup(
   gestureStartedAtMs = Date.now()
 ): Promise<FileShareResult> {
-  try {
-    const [customCalcs] = await Promise.all([
-      readStoredCustomCalcs(),
-      initWorkScreenTipsStore(),
-      initQuickPingsStore(),
-      ensurePhoneBookLoaded(),
-      ensureQuickLinksLoaded()
-    ]);
-    const payload = buildWorkspaceBackupPayload(
-      customCalcs ? { customCalcs } : undefined
-    );
-    const json = JSON.stringify(payload, null, 2);
-    const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
-    const fileName = `downlock-hud-workspace-${dateStamp}.json`;
-
-    const res = await shareOrDownloadGeneratedFile({
-      blob: new Blob([json], { type: "application/json" }),
-      fileName,
-      shareTitle: "DOWNLOCK HUD WORKSPACE BACKUP",
-      gestureStartedAtMs,
-      preferSaveFilePicker: true
-    });
-    if (res.outcome !== "cancelled") {
-      showToast("WORKSPACE .JSON READY", "success");
+  return runBackupShareExport({
+    gestureStartedAtMs,
+    diagCode: "WORKSPACE_EXPORT_ERR",
+    fallbackErrMsg: "WORKSPACE EXPORT FAILED",
+    successToast: "WORKSPACE .JSON READY",
+    shareTitle: "DOWNLOCK HUD WORKSPACE BACKUP",
+    buildArtifact: async () => {
+      const [customCalcs] = await Promise.all([
+        readStoredCustomCalcs(),
+        initWorkScreenTipsStore(),
+        initQuickPingsStore(),
+        ensurePhoneBookLoaded(),
+        ensureQuickLinksLoaded()
+      ]);
+      const payload = buildWorkspaceBackupPayload(
+        customCalcs ? { customCalcs } : undefined
+      );
+      const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
+      return {
+        blob: new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+        fileName: `downlock-hud-workspace-${dateStamp}.json`
+      };
     }
-    return res;
-  } catch {
-    recordDiagnosticError("BACKUP_IO", "WORKSPACE_EXPORT_ERR");
-    showToast("WORKSPACE EXPORT FAILED", "error");
-    return { outcome: "cancelled" };
-  }
+  });
 }
 
 export async function importLibraryZipArchive(

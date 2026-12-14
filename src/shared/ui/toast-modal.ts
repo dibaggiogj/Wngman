@@ -238,18 +238,23 @@ function restoreFocusAfterClose(previousActiveEl: HTMLElement | null): void {
   }
 }
 
-function closeExistingModalsWithId(targetId: string): void {
-  const matches = modalStack.filter((m) => m.id === targetId);
-  for (const existing of matches) {
+function closeEntriesFromStack(entries: readonly ActiveModalEntry[], sync = true): void {
+  for (const entry of entries) {
     try {
-      existing.close();
+      entry.close();
     } finally {
-      const idx = modalStack.indexOf(existing);
-      if (idx !== -1) {
-        modalStack.splice(idx, 1);
-      }
+      const idx = modalStack.indexOf(entry);
+      if (idx !== -1) modalStack.splice(idx, 1);
     }
   }
+  if (sync) syncBackgroundScrollLockAndSterileState();
+}
+
+function closeExistingModalsWithId(targetId: string): void {
+  closeEntriesFromStack(
+    modalStack.filter((m) => m.id === targetId),
+    false
+  );
 }
 
 export function hasOpenModal(): boolean {
@@ -259,57 +264,23 @@ export function hasOpenModal(): boolean {
 export function closeTopModal(): boolean {
   const top = modalStack[modalStack.length - 1];
   if (!top) return false;
-  try {
-    top.close();
-  } finally {
-    const idx = modalStack.indexOf(top);
-    if (idx !== -1) {
-      modalStack.splice(idx, 1);
-    }
-    syncBackgroundScrollLockAndSterileState();
-  }
+  closeEntriesFromStack([top]);
   return true;
 }
 
 export function requestBackDismissTopModal(): boolean {
   const top = modalStack[modalStack.length - 1];
   if (!top) return false;
-  if (!top.closeOnBack) {
-    // Consume Device Back when top modal explicitly blocks back dismissal
-    return true;
-  }
-  return closeTopModal();
+  return !top.closeOnBack ? true : closeTopModal();
 }
 
 export function closePageScopedModals(): void {
-  const snapshot = [...modalStack].reverse().filter((m) => m.pageScoped);
-  for (const entry of snapshot) {
-    try {
-      entry.close();
-    } finally {
-      const idx = modalStack.indexOf(entry);
-      if (idx !== -1) {
-        modalStack.splice(idx, 1);
-      }
-    }
-  }
-  syncBackgroundScrollLockAndSterileState();
+  closeEntriesFromStack([...modalStack].reverse().filter((m) => m.pageScoped));
 }
 
 export function closeAllModals(): void {
-  const snapshot = [...modalStack].reverse();
-  for (const entry of snapshot) {
-    try {
-      entry.close();
-    } finally {
-      const idx = modalStack.indexOf(entry);
-      if (idx !== -1) {
-        modalStack.splice(idx, 1);
-      }
-    }
-  }
+  closeEntriesFromStack([...modalStack].reverse());
   modalStack.length = 0;
-  syncBackgroundScrollLockAndSterileState();
 }
 
 export function registerDismissibleOverlay(

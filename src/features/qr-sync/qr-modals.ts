@@ -106,25 +106,6 @@ export async function shareSingleItemLibraryZipFallback(
   }
 }
 
-export async function shareJsonFallbackFile(
-  fileBaseName: string,
-  payloadObj: unknown
-): Promise<void> {
-  const safeBase = makeSafeSlug(fileBaseName);
-  const fileName = `${safeBase}.json`;
-  const res = await shareOrDownloadGeneratedFile({
-    blob: new Blob([JSON.stringify(payloadObj, null, 2)], {
-      type: "application/json"
-    }),
-    fileName,
-    shareTitle: fileBaseName,
-    preferSaveFilePicker: false
-  });
-  if (res.outcome === "downloaded") {
-    showToast(`EXPORTED ${fileName.toUpperCase()}`, "success");
-  }
-}
-
 export function openQrShareCodeModal(options: {
   readonly id?: string;
   readonly title: string;
@@ -251,51 +232,54 @@ export function openQrShareCodeModal(options: {
   return renderedOk;
 }
 
-export async function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Promise<void> {
+async function shareViaQrOrLibraryZipFallback(
+  modalTitle: string,
+  qrPayload: string,
+  subtitle: string,
+  fallbackName: string,
+  fallbackSpec: Parameters<typeof shareSingleItemLibraryZipFallback>[1],
+  largeToast?: string
+): Promise<void> {
   const gestureStartedAtMs = Date.now();
-  const qrPayload = encodeTaskQrPayload(task);
-  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
-    const ok = openQrShareCodeModal({
-      title: task.title,
-      qrText: qrPayload,
-      subtitle: "SCAN WITH ANOTHER DOWNLOCK HUD DEVICE TO IMPORT THIS TASK"
-    });
-    if (ok) return;
+  if (
+    getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES &&
+    openQrShareCodeModal({ title: modalTitle, qrText: qrPayload, subtitle })
+  ) {
+    return;
   }
-  showToast("LARGE TASK — SHARING AS 1-ITEM LIBRARY .ZIP", "info");
-  await shareSingleItemLibraryZipFallback(task.title, { kind: "task", task }, gestureStartedAtMs);
+  if (largeToast) showToast(largeToast, "info");
+  await shareSingleItemLibraryZipFallback(fallbackName, fallbackSpec, gestureStartedAtMs);
 }
 
-export async function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Promise<void> {
-  const gestureStartedAtMs = Date.now();
-  const qrPayload = encodeDocCardQrPayload(doc);
-  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
-    const ok = openQrShareCodeModal({
-      title: doc.title,
-      qrText: qrPayload,
-      subtitle: "SCAN WITH ANOTHER DOWNLOCK HUD DEVICE TO SAVE THIS QUICK REF CARD"
-    });
-    if (ok) return;
-  }
-  showToast("LARGE QUICK REF CARD — SHARING AS 1-ITEM LIBRARY .ZIP", "info");
-  await shareSingleItemLibraryZipFallback(doc.title, { kind: "card", doc }, gestureStartedAtMs);
+export function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Promise<void> {
+  return shareViaQrOrLibraryZipFallback(
+    task.title,
+    encodeTaskQrPayload(task),
+    "SCAN WITH ANOTHER DOWNLOCK HUD DEVICE TO IMPORT THIS TASK",
+    task.title,
+    { kind: "task", task },
+    "LARGE TASK — SHARING AS 1-ITEM LIBRARY .ZIP"
+  );
 }
 
-export async function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Promise<void> {
-  const gestureStartedAtMs = Date.now();
-  const qrPayload = encodeLotoConfigQrPayload(config);
-  if (getUtf8ByteLength(qrPayload) <= LIMITS.QR_CARD_MAX_BYTES) {
-    const ok = openQrShareCodeModal({
-      title: "SHARE LOTO & DOOR CONFIG",
-      qrText: qrPayload,
-      subtitle: "SCAN TO MERGE CUSTOM LOTO ITEMS, DISPLAY FORMAT & COWL/DOOR CARDS"
-    });
-    if (ok) return;
-  }
-  await shareSingleItemLibraryZipFallback(
+export function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Promise<void> {
+  return shareViaQrOrLibraryZipFallback(
+    doc.title,
+    encodeDocCardQrPayload(doc),
+    "SCAN WITH ANOTHER DOWNLOCK HUD DEVICE TO SAVE THIS QUICK REF CARD",
+    doc.title,
+    { kind: "card", doc },
+    "LARGE QUICK REF CARD — SHARING AS 1-ITEM LIBRARY .ZIP"
+  );
+}
+
+export function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Promise<void> {
+  return shareViaQrOrLibraryZipFallback(
+    "SHARE LOTO & DOOR CONFIG",
+    encodeLotoConfigQrPayload(config),
+    "SCAN TO MERGE CUSTOM LOTO ITEMS, DISPLAY FORMAT & COWL/DOOR CARDS",
     "downlock-loto-config",
-    { kind: "loto_config", lotoConfig: config },
-    gestureStartedAtMs
+    { kind: "loto_config", lotoConfig: config }
   );
 }
 

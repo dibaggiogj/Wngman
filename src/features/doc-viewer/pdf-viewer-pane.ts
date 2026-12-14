@@ -114,18 +114,28 @@ export function mountPdfViewerPane(
     }
   };
 
+  const mkBtn = (cls: string, txt?: string, id?: string, aria?: string): HTMLButtonElement => {
+    const b = document.createElement("button");
+    b.type = "button";
+    if (id) b.id = id;
+    b.className = cls;
+    if (txt) b.textContent = txt;
+    if (aria) b.setAttribute("aria-label", aria);
+    return b;
+  };
+
   // 1. PDF Navigation Row (PG X / N pill + Inline Jump + Return-to-Top + Search)
   const navRow = document.createElement("div");
   navRow.className = "pdf-nav-row";
   navRow.dataset.singleRow = "true";
 
-  const pagePillBtn = document.createElement("button");
-  pagePillBtn.type = "button";
-  pagePillBtn.id = "btn-pdf-page-pill";
-  pagePillBtn.className = "btn-secondary pdf-page-pill tabular-nums";
-  pagePillBtn.textContent = "PG -- / --";
+  const pagePillBtn = mkBtn(
+    "btn-secondary pdf-page-pill tabular-nums",
+    "PG -- / --",
+    "btn-pdf-page-pill",
+    "JUMP TO PDF PAGE"
+  );
   pagePillBtn.title = "JUMP TO PDF PAGE";
-  pagePillBtn.setAttribute("aria-label", "JUMP TO PDF PAGE");
   pagePillBtn.disabled = true;
 
   const jumpInlineWrap = document.createElement("div");
@@ -140,50 +150,29 @@ export function mountPdfViewerPane(
   jumpInput.placeholder = "PG #";
   jumpInput.setAttribute("aria-label", "TARGET PDF PAGE NUMBER");
 
-  const jumpGoBtn = document.createElement("button");
-  jumpGoBtn.type = "button";
-  jumpGoBtn.id = "btn-pdf-page-go";
-  jumpGoBtn.className = "btn-primary pdf-jump-go-btn";
-  jumpGoBtn.textContent = "GO TO PAGE";
+  const jumpGoBtn = mkBtn(
+    "btn-primary pdf-jump-go-btn",
+    "GO TO PAGE",
+    "btn-pdf-page-go",
+    "GO TO PAGE"
+  );
   jumpGoBtn.title = "GO TO PAGE";
-  jumpGoBtn.setAttribute("aria-label", "GO TO PAGE");
-
   jumpInlineWrap.append(jumpInput, jumpGoBtn);
 
-  const topBtn = document.createElement("button");
-  topBtn.type = "button";
-  topBtn.id = "btn-pdf-top";
-  topBtn.className = "btn-secondary btn-icon-sq";
+  const topBtn = mkBtn("btn-secondary btn-icon-sq", undefined, "btn-pdf-top");
   setButtonIcon(topBtn, "arrowToTop", "RETURN TO PAGE 1");
   topBtn.disabled = true;
 
-  const searchToggleBtn = document.createElement("button");
-  searchToggleBtn.type = "button";
-  searchToggleBtn.id = "btn-pdf-search-toggle";
-  searchToggleBtn.className = "btn-secondary btn-icon-sq";
+  const searchToggleBtn = mkBtn("btn-secondary btn-icon-sq", undefined, "btn-pdf-search-toggle");
   setButtonIcon(searchToggleBtn, "search", "SEARCH PDF");
   searchToggleBtn.disabled = true;
 
   navRow.append(pagePillBtn, jumpInlineWrap, topBtn, searchToggleBtn);
 
   // 2. Zoom + Save / Share / Fullscreen Row
-  const zoomOutBtn = document.createElement("button");
-  zoomOutBtn.type = "button";
-  zoomOutBtn.className = "btn-secondary btn-xs";
-  zoomOutBtn.textContent = "−";
-  zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-
-  const zoomLabelBtn = document.createElement("button");
-  zoomLabelBtn.type = "button";
-  zoomLabelBtn.className = "btn-secondary btn-xs tabular-nums";
-  zoomLabelBtn.textContent = "125%";
-  zoomLabelBtn.setAttribute("aria-label", "RESET ZOOM");
-
-  const zoomInBtn = document.createElement("button");
-  zoomInBtn.type = "button";
-  zoomInBtn.className = "btn-secondary btn-xs";
-  zoomInBtn.textContent = "+";
-  zoomInBtn.setAttribute("aria-label", "ZOOM IN");
+  const zoomOutBtn = mkBtn("btn-secondary btn-xs", "−", undefined, "ZOOM OUT");
+  const zoomLabelBtn = mkBtn("btn-secondary btn-xs tabular-nums", "125%", undefined, "RESET ZOOM");
+  const zoomInBtn = mkBtn("btn-secondary btn-xs", "+", undefined, "ZOOM IN");
 
   opts.rightControlsEl.append(
     zoomOutBtn,
@@ -217,27 +206,21 @@ export function mountPdfViewerPane(
   searchStatusEl.className = "pdf-search-status tabular-nums";
   searchStatusEl.textContent = "0 / 0";
 
-  const prevMatchBtn = document.createElement("button");
-  prevMatchBtn.type = "button";
-  prevMatchBtn.id = "btn-pdf-search-prev";
-  prevMatchBtn.className = "btn-secondary btn-icon-sq";
+  const prevMatchBtn = mkBtn("btn-secondary btn-icon-sq", undefined, "btn-pdf-search-prev");
   setButtonIcon(prevMatchBtn, "chevronUp", "PREVIOUS MATCH");
   prevMatchBtn.disabled = true;
 
-  const nextMatchBtn = document.createElement("button");
-  nextMatchBtn.type = "button";
-  nextMatchBtn.id = "btn-pdf-search-next";
-  nextMatchBtn.className = "btn-secondary btn-icon-sq";
+  const nextMatchBtn = mkBtn("btn-secondary btn-icon-sq", undefined, "btn-pdf-search-next");
   setButtonIcon(nextMatchBtn, "chevronDown", "NEXT MATCH");
   nextMatchBtn.disabled = true;
 
-  const closeSearchBtn = document.createElement("button");
-  closeSearchBtn.type = "button";
-  closeSearchBtn.id = "btn-pdf-search-close";
-  closeSearchBtn.className = "btn-secondary btn-icon-sq";
-  closeSearchBtn.textContent = "✕";
+  const closeSearchBtn = mkBtn(
+    "btn-secondary btn-icon-sq",
+    "✕",
+    "btn-pdf-search-close",
+    "CLOSE PDF SEARCH"
+  );
   closeSearchBtn.title = "CLOSE PDF SEARCH";
-  closeSearchBtn.setAttribute("aria-label", "CLOSE PDF SEARCH");
 
   searchControls.append(
     searchStatusEl,

@@ -17,6 +17,10 @@ import {
   type LocalDocKind,
   type LocalDocumentMeta
 } from "@entities/docs/store";
+import {
+  makeLibBtn,
+  makeLibFieldGroup
+} from "@pages/library/doc-editor-modal";
 import { openDocumentEditorModal } from "@pages/library/doc-task-modals";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
@@ -34,6 +38,8 @@ export interface FolderSelectOption {
   readonly label: string;
   readonly depth: 0 | 1 | 2;
 }
+
+const makeSheetBtn = makeLibBtn;
 
 export function formatDocKindBadgeText(kind: LocalDocKind): string {
   if (kind === "pdf") return "PDF";
@@ -114,18 +120,12 @@ export function openFolderNameModal(options: {
           : "LOCATION: DOCUMENTS (ROOT)"
       );
 
-      const nameGroup = document.createElement("div");
-      nameGroup.className = "field-group";
-      const nameLbl = document.createElement("label");
-      nameLbl.htmlFor = "inp-lib-folder-name";
-      nameLbl.textContent = "FOLDER NAME";
       const nameInput = document.createElement("input");
       nameInput.type = "text";
-      nameInput.id = "inp-lib-folder-name";
       nameInput.maxLength = 48;
       nameInput.placeholder = "E.G., 737NG HYDRAULICS";
       nameInput.value = options.folder?.name ?? "";
-      nameGroup.append(nameLbl, nameInput);
+      const nameGroup = makeLibFieldGroup("FOLDER NAME", nameInput, "inp-lib-folder-name");
 
       const baselineName = (options.folder?.name ?? "").trim();
       const guard = attachClass2BDirtyGuard(
@@ -172,86 +172,70 @@ export function openFolderNameModal(options: {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", guard.requestClose);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "btn-primary";
-      saveBtn.id = "btn-save-folder";
-      saveBtn.textContent = "SAVE FOLDER";
-      saveBtn.addEventListener("click", submitFolder);
-
-      actions.append(cancelBtn, saveBtn);
+      actions.append(
+        makeSheetBtn("btn-secondary", "CANCEL", guard.requestClose),
+        makeSheetBtn("btn-primary", "SAVE FOLDER", submitFolder, "btn-save-folder")
+      );
       bodyEl.append(locNote, nameGroup, actions);
     }
   });
 }
 
-export function openMoveDocToFolderModal(doc: LocalDocumentMeta): void {
+function openFolderPickerSheetModal(
+  title: string,
+  itemHeadText: string,
+  populateList: (listEl: HTMLElement, close: () => void) => void
+): void {
   openCustomModal({
-    title: "MOVE TO FOLDER",
+    title,
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const sub = document.createElement("div");
       sub.className = "lib-sheet-item-head";
-      sub.textContent = doc.title;
-
+      sub.textContent = itemHeadText;
       const list = document.createElement("div");
       list.className = "lib-action-sheet-list";
-
-      for (const opt of buildOrderedFolderSelectOptions()) {
-        const isCurrent = (doc.folderId ?? null) === opt.folderId;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = isCurrent
-          ? "btn-secondary lib-picker-btn active"
-          : "btn-secondary lib-picker-btn";
-        const labelSpan = document.createElement("span");
-        labelSpan.textContent = opt.label;
-        btn.appendChild(labelSpan);
-
-        if (isCurrent) {
-          const chk = document.createElement("span");
-          chk.className = "pill pill-amber";
-          chk.textContent = "CURRENT";
-          btn.appendChild(chk);
-        }
-
-        btn.addEventListener("click", () => {
-          void (async () => {
-            try {
-              await moveDocumentToFolder(doc.id, opt.folderId);
-              handle.close();
-              const destLabel = opt.folderId
-                ? formatFolderPathLabel(opt.folderId)
-                : "DOCUMENTS (ROOT)";
-              showToast(`MOVED TO ${destLabel}`, "success");
-            } catch (err: unknown) {
-              showToast(
-                err instanceof Error ? err.message : "MOVE FAILED",
-                "error"
-              );
-            }
-          })();
-        });
-        list.appendChild(btn);
-      }
-
+      populateList(list, handle.close);
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-      actions.appendChild(cancelBtn);
-
+      actions.appendChild(makeSheetBtn("btn-secondary", "CANCEL", handle.close));
       bodyEl.append(sub, list, actions);
+    }
+  });
+}
+
+export function openMoveDocToFolderModal(doc: LocalDocumentMeta): void {
+  openFolderPickerSheetModal("MOVE TO FOLDER", doc.title, (list, close) => {
+    for (const opt of buildOrderedFolderSelectOptions()) {
+      const isCurrent = (doc.folderId ?? null) === opt.folderId;
+      const btn = makeSheetBtn(
+        isCurrent ? "btn-secondary lib-picker-btn active" : "btn-secondary lib-picker-btn",
+        "",
+        () => {
+          void moveDocumentToFolder(doc.id, opt.folderId)
+            .then(() => {
+              close();
+              showToast(
+                `MOVED TO ${opt.folderId ? formatFolderPathLabel(opt.folderId) : "DOCUMENTS (ROOT)"}`,
+                "success"
+              );
+            })
+            .catch((err: unknown) =>
+              showToast(err instanceof Error ? err.message : "MOVE FAILED", "error")
+            );
+        }
+      );
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent = opt.label;
+      btn.appendChild(labelSpan);
+      if (isCurrent) {
+        const chk = document.createElement("span");
+        chk.className = "pill pill-amber";
+        chk.textContent = "CURRENT";
+        btn.appendChild(chk);
+      }
+      list.appendChild(btn);
     }
   });
 }
@@ -260,15 +244,11 @@ function getValidFolderMoveTargets(
   folder: LocalDocFolder
 ): { readonly parentId: string | null; readonly label: string }[] {
   const candidates: { readonly parentId: string | null; readonly label: string }[] = [];
-  if (
-    folder.parentId !== null &&
-    canMoveFolderToParent(folder.id, null).ok
-  ) {
+  if (folder.parentId !== null && canMoveFolderToParent(folder.id, null).ok) {
     candidates.push({ parentId: null, label: "DOCUMENTS (ROOT)" });
   }
   for (const root of getChildDocFolders(null)) {
-    if (root.id === folder.id || root.id === folder.parentId) continue;
-    if (canMoveFolderToParent(folder.id, root.id).ok) {
+    if (root.id !== folder.id && root.id !== folder.parentId && canMoveFolderToParent(folder.id, root.id).ok) {
       candidates.push({ parentId: root.id, label: root.name });
     }
   }
@@ -277,50 +257,20 @@ function getValidFolderMoveTargets(
 
 function openMoveFolderModal(folder: LocalDocFolder): void {
   const targets = getValidFolderMoveTargets(folder);
-  openCustomModal({
-    title: "MOVE FOLDER",
-    size: "sm",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      const sub = document.createElement("div");
-      sub.className = "lib-sheet-item-head";
-      sub.textContent = folder.name;
-
-      const list = document.createElement("div");
-      list.className = "lib-action-sheet-list";
-
-      for (const dest of targets) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn-secondary lib-picker-btn";
-        btn.textContent = dest.label;
-        btn.addEventListener("click", () => {
-          void (async () => {
-            try {
-              await moveDocFolder(folder.id, dest.parentId);
-              handle.close();
+  openFolderPickerSheetModal("MOVE FOLDER", folder.name, (list, close) => {
+    for (const dest of targets) {
+      list.appendChild(
+        makeSheetBtn("btn-secondary lib-picker-btn", dest.label, () => {
+          void moveDocFolder(folder.id, dest.parentId)
+            .then(() => {
+              close();
               showToast(`MOVED FOLDER TO ${dest.label}`, "success");
-            } catch (err: unknown) {
-              showToast(
-                err instanceof Error ? err.message : "MOVE FAILED",
-                "error"
-              );
-            }
-          })();
-        });
-        list.appendChild(btn);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-      actions.appendChild(cancelBtn);
-
-      bodyEl.append(sub, list, actions);
+            })
+            .catch((err: unknown) =>
+              showToast(err instanceof Error ? err.message : "MOVE FAILED", "error")
+            );
+        })
+      );
     }
   });
 }
@@ -350,49 +300,37 @@ export function openDeleteNonEmptyFolderModal(
       const destructiveStack = document.createElement("div");
       destructiveStack.className = "lib-action-sheet-list";
 
-      const folderOnlyBtn = document.createElement("button");
-      folderOnlyBtn.type = "button";
-      folderOnlyBtn.className = "btn-secondary btn-full";
-      folderOnlyBtn.id = "btn-del-folder-only";
-      folderOnlyBtn.textContent = "DELETE FOLDER ONLY";
-      folderOnlyBtn.addEventListener("click", () => {
-        void (async () => {
-          await deleteDocFolderOnly(folder.id);
-          handle.close();
-          onDeleted?.(folder.parentId);
-          showToast("FOLDER DELETED — ITEMS MOVED UP ONE LEVEL", "info");
-        })();
-      });
-
-      const folderAndDocsBtn = document.createElement("button");
-      folderAndDocsBtn.type = "button";
-      folderAndDocsBtn.className = "btn-danger btn-full";
-      folderAndDocsBtn.id = "btn-del-folder-and-docs";
+      const folderOnlyBtn = makeSheetBtn(
+        "btn-secondary btn-full",
+        "DELETE FOLDER ONLY",
+        () => {
+          void deleteDocFolderOnly(folder.id).then(() => {
+            handle.close();
+            onDeleted?.(folder.parentId);
+            showToast("FOLDER DELETED — ITEMS MOVED UP ONE LEVEL", "info");
+          });
+        },
+        "btn-del-folder-only"
+      );
+      const folderAndDocsBtn = makeSheetBtn(
+        "btn-danger btn-full",
+        "",
+        () => {
+          void deleteDocFolderAndDocs(folder.id).then(() => {
+            handle.close();
+            onDeleted?.(folder.parentId);
+            showToast("FOLDER & LOCAL DOCUMENTS DELETED", "info");
+          });
+        },
+        "btn-del-folder-and-docs"
+      );
       setNonDanglingText(folderAndDocsBtn, "DELETE FOLDER & DOCS");
-      folderAndDocsBtn.addEventListener("click", () => {
-        void (async () => {
-          await deleteDocFolderAndDocs(folder.id);
-          handle.close();
-          onDeleted?.(folder.parentId);
-          showToast("FOLDER & LOCAL DOCUMENTS DELETED", "info");
-        })();
-      });
-
       destructiveStack.append(folderOnlyBtn, folderAndDocsBtn);
 
-      // Separated Safe CANCEL Row (Left-Aligned Away From Destructive Actions)
       const safeCancelRow = document.createElement("div");
       safeCancelRow.className = "modal-actions";
-      safeCancelRow.style.justifyContent = "flex-start";
-      safeCancelRow.style.paddingTop = "6px";
-      safeCancelRow.style.borderTop = "1px solid var(--border)";
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-      safeCancelRow.appendChild(cancelBtn);
+      safeCancelRow.style.cssText = "justify-content:flex-start;padding-top:6px;border-top:1px solid var(--border)";
+      safeCancelRow.appendChild(makeSheetBtn("btn-secondary", "CANCEL", handle.close));
 
       bodyEl.append(msg, destructiveStack, safeCancelRow);
     }
@@ -435,54 +373,31 @@ export function openFolderActionsSheet(
       const list = document.createElement("div");
       list.className = "lib-action-sheet-list";
 
-      const openBtn = document.createElement("button");
-      openBtn.type = "button";
-      openBtn.className = "btn-primary btn-full";
-      openBtn.textContent = "OPEN FOLDER";
-      openBtn.addEventListener("click", () => {
-        handle.close();
-        callbacks.onOpenFolder(folder.id);
-      });
-      list.appendChild(openBtn);
-
-      const renameBtn = document.createElement("button");
-      renameBtn.type = "button";
-      renameBtn.className = "btn-secondary btn-full";
-      renameBtn.textContent = "RENAME";
-      renameBtn.addEventListener("click", () => {
-        handle.close();
-        openFolderNameModal({ mode: "rename", folder });
-      });
-      list.appendChild(renameBtn);
-
-      if (moveTargets.length > 0) {
-        const moveBtn = document.createElement("button");
-        moveBtn.type = "button";
-        moveBtn.className = "btn-secondary btn-full";
-        moveBtn.textContent = "MOVE FOLDER";
-        moveBtn.addEventListener("click", () => {
+      list.append(
+        makeSheetBtn("btn-primary btn-full", "OPEN FOLDER", () => {
           handle.close();
-          openMoveFolderModal(folder);
-        });
-        list.appendChild(moveBtn);
+          callbacks.onOpenFolder(folder.id);
+        }),
+        makeSheetBtn("btn-secondary btn-full", "RENAME", () => {
+          handle.close();
+          openFolderNameModal({ mode: "rename", folder });
+        })
+      );
+      if (moveTargets.length > 0) {
+        list.appendChild(
+          makeSheetBtn("btn-secondary btn-full", "MOVE FOLDER", () => {
+            handle.close();
+            openMoveFolderModal(folder);
+          })
+        );
       }
-
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn-danger btn-full";
-      delBtn.textContent = "DELETE";
-      delBtn.addEventListener("click", () => {
-        handle.close();
-        requestDeleteFolder(folder, callbacks.onFolderDeleted);
-      });
-      list.appendChild(delBtn);
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary btn-full";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-      list.appendChild(cancelBtn);
+      list.append(
+        makeSheetBtn("btn-danger btn-full", "DELETE", () => {
+          handle.close();
+          requestDeleteFolder(folder, callbacks.onFolderDeleted);
+        }),
+        makeSheetBtn("btn-secondary btn-full", "CANCEL", handle.close)
+      );
 
       bodyEl.append(head, list);
     }
@@ -507,11 +422,7 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
       const list = document.createElement("div");
       list.className = "lib-action-sheet-list";
 
-      const shareBtn = document.createElement("button");
-      shareBtn.type = "button";
-      shareBtn.className = "btn-primary btn-full";
-      shareBtn.textContent = "SHARE";
-      shareBtn.addEventListener("click", () => {
+      const shareBtn = makeSheetBtn("btn-primary btn-full", "SHARE", () => {
         handle.close();
         if (doc.kind === "card") {
           void loadLazyChunk("QR_SHARE_CARD", () =>
@@ -532,23 +443,12 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
         }
       });
 
-      const moveBtn = document.createElement("button");
-      moveBtn.type = "button";
-      moveBtn.className = "btn-secondary btn-full";
-      moveBtn.textContent = "MOVE TO FOLDER";
-      moveBtn.addEventListener("click", () => {
+      const moveBtn = makeSheetBtn("btn-secondary btn-full", "MOVE TO FOLDER", () => {
         handle.close();
         openMoveDocToFolderModal(doc);
       });
 
-      const pinBtn = document.createElement("button");
-      pinBtn.type = "button";
-      pinBtn.className = "btn-secondary btn-full btn-with-icon";
-      pinBtn.append(
-        createUiIcon("star", { filled: !doc.pinned }),
-        document.createTextNode(doc.pinned ? "UNPIN" : "PIN")
-      );
-      pinBtn.addEventListener("click", () => {
+      const pinBtn = makeSheetBtn("btn-secondary btn-full btn-with-icon", "", () => {
         handle.close();
         void (async () => {
           const updated = await toggleDocumentPinned(doc.id);
@@ -560,21 +460,17 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
           }
         })();
       });
+      pinBtn.append(
+        createUiIcon("star", { filled: !doc.pinned }),
+        document.createTextNode(doc.pinned ? "UNPIN" : "PIN")
+      );
 
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "btn-secondary btn-full";
-      editBtn.textContent = "EDIT";
-      editBtn.addEventListener("click", () => {
+      const editBtn = makeSheetBtn("btn-secondary btn-full", "EDIT", () => {
         handle.close();
         openDocumentEditorModal(doc);
       });
 
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn-danger btn-full";
-      delBtn.textContent = "DELETE";
-      delBtn.addEventListener("click", () => {
+      const delBtn = makeSheetBtn("btn-danger btn-full", "DELETE", () => {
         handle.close();
         void (async () => {
           const ok = await openConfirmModal({
@@ -589,11 +485,7 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
         })();
       });
 
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary btn-full";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
+      const cancelBtn = makeSheetBtn("btn-secondary btn-full", "CANCEL", handle.close);
 
       list.append(shareBtn, moveBtn, pinBtn, editBtn, delBtn, cancelBtn);
       bodyEl.append(head, list);

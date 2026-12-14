@@ -1,77 +1,44 @@
 import {
-  ensurePhoneBookLoaded,
-  ensurePhoneLinksPackMetaLoaded,
-  ensureQuickLinksLoaded,
-  getPhoneContacts,
-  getPhoneLinksPackMeta,
-  getQuickLinks,
-  initPhoneBookStore,
-  initPhoneLinksPackMetaStore,
-  initQuickLinksStore,
-  isPersonalPhoneOrLinkEntry,
-  MAX_PHONE_CONTACTS,
-  MAX_QUICK_LINKS,
-  PHONE_BOOK_IDB_KEY,
-  PHONE_LINKS_PACK_META_IDB_KEY,
-  QUICK_LINKS_IDB_KEY,
-  sanitizePhoneLinksPackMetaForRestore,
-  sortPhoneContactsAz,
-  sortQuickLinksAz,
-  type PhoneContactRecord,
-  type QuickLinkRecord,
-  type StoredPhoneBookRecord,
-  type StoredPhoneLinksPackMetaRecord,
-  type StoredQuickLinksRecord
+  ensurePhoneBookLoaded, ensurePhoneLinksPackMetaLoaded, ensureQuickLinksLoaded,
+  getPhoneContacts, getPhoneLinksPackMeta, getQuickLinks, initPhoneBookStore,
+  initPhoneLinksPackMetaStore, initQuickLinksStore, isPersonalPhoneOrLinkEntry,
+  MAX_PHONE_CONTACTS, MAX_QUICK_LINKS, PHONE_BOOK_IDB_KEY, PHONE_LINKS_PACK_META_IDB_KEY,
+  QUICK_LINKS_IDB_KEY, sanitizePhoneLinksPackMetaForRestore, sortPhoneContactsAz,
+  sortQuickLinksAz, type PhoneContactRecord, type QuickLinkRecord,
+  type StoredPhoneBookRecord, type StoredPhoneLinksPackMetaRecord, type StoredQuickLinksRecord
 } from "@entities/docs/phone-links";
 import {
-  getAllDocFolders,
-  getAllDocuments,
-  initDocsStore,
-  normalizeFolderKey,
-  normalizeFolderName,
-  normalizeQuickRefCardBody,
-  type LocalDocFolder,
-  type LocalDocumentMeta
+  getAllDocFolders, getAllDocuments, initDocsStore, normalizeFolderKey,
+  normalizeFolderName, type LocalDocFolder, type LocalDocumentMeta
 } from "@entities/docs/store";
+import { getLotoConfig, initLotoConfigStore, planMergedLotoConfig } from "@entities/loto-config/store";
+import { getCompanyEtopsPrefs } from "@entities/profile/company-pack-prefs";
+import { markDurableUnsavedChange, runWithUnsavedTrackingSuspended } from "@entities/profile/storage-health";
 import {
-  getLotoConfig,
-  initLotoConfigStore,
-  planMergedLotoConfig
-} from "@entities/loto-config/store";
-import {
-  markDurableUnsavedChange,
-  runWithUnsavedTrackingSuspended
-} from "@entities/profile/storage-health";
-import {
-  computeCanonicalTaskFingerprint,
-  getAllTaskTemplates,
-  initTasksStore,
-  sanitizeTaskRecord,
-  type TaskTemplateRecord
+  computeCanonicalTaskFingerprint, getAllTaskTemplates, initTasksStore,
+  sanitizeTaskRecord, type TaskTemplateRecord
 } from "@entities/tasks/store";
-import { resolveBackupDocExtAndMime } from "@features/backup-io/backup-restore-engine";
 import {
-  applyFirstRunCompanyPackProfilePrefill,
-  areDocEtopsScopesEqual,
-  computeCompanyPackProfilePreviewInfo,
-  initCompanyPackPrefsStore,
-  planCompanyPackRosterAndPrefs,
-  resolveNormalizedDocEtopsScope,
+  buildStoredReleaseHistory,
+  type CompanyPackLiveDeltaItem
+} from "@features/backup-io/pack-changelog";
+import {
+  applyFirstRunCompanyPackProfilePrefill, areDocEtopsScopesEqual,
+  computeCompanyPackProfilePreviewInfo, initCompanyPackPrefsStore,
+  normalizePackAta, planCompanyPackRosterAndPrefs, resolveNormalizedDocEtopsScope,
+  stageCompanyPackDocsAndFolders,
   type CompanyPackProfilePreviewInfo
 } from "@features/backup-io/pack-company-restore";
 import {
-  resolveActivePackItemIdSet,
-  validateAndBuildMasterPackPayload,
-  type InspectedCompanyPackPayload,
-  type ValidatedPackTaskEntry
+  resolveActivePackItemIdSet, validateAndBuildMasterPackPayload,
+  type InspectedCompanyPackPayload, type ValidatedPackTaskEntry
 } from "@features/backup-io/pack-schemas";
-import { ATA_CHAPTERS, IDB_STORES } from "@shared/config/constants";
+import { IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbRunReadwriteTransaction } from "@shared/storage/idb";
-import { deleteLocalBinary, readLocalBinary, writeLocalBinary } from "@shared/storage/opfs";
 
 export { validateAndBuildMasterPackPayload, type InspectedCompanyPackPayload };
 
@@ -91,6 +58,9 @@ export interface CompanyPackDiffPreview {
   readonly activeLinksCount: number;
   readonly modifiedTaskTitles: readonly string[];
   readonly profilePreview: CompanyPackProfilePreviewInfo;
+  readonly isUpdateInstall: boolean;
+  readonly installedVersion: string | null;
+  readonly liveDeltaItems: readonly CompanyPackLiveDeltaItem[];
 }
 
 export interface CompanyPackInstallResult {
@@ -104,11 +74,6 @@ export interface CompanyPackInstallResult {
   readonly personalUntouchedCount: number;
   readonly docsImported: number;
   readonly tasksImported: number;
-}
-
-function normalizeAta(raw: string): string {
-  const upper = raw.trim().toUpperCase();
-  return ATA_CHAPTERS.includes(upper) ? upper : upper.slice(0, 36) || "GENERAL";
 }
 
 function toPackTaskRecord(
@@ -180,6 +145,17 @@ async function buildPackPlan(
   let updatedCount = 0;
   let retiredCount = 0;
   const modifiedTaskTitles: string[] = [];
+  const liveDeltaItems: CompanyPackLiveDeltaItem[] = [];
+  const prevMeta = getPhoneLinksPackMeta().find((m) => m.packId === packId);
+  const isUpdateInstall = Boolean(
+    prevMeta ||
+      getCompanyEtopsPrefs().activePackId === packId ||
+      allFolders.some((f) => f.packId === packId) ||
+      allDocs.some((d) => d.packId === packId) ||
+      allTasks.some((t) => t.packId === packId) ||
+      allPhones.some((p) => p.packId === packId) ||
+      allLinks.some((l) => l.packId === packId)
+  );
 
   // 1. Folders
   const untouchedFolders = allFolders.filter((f) => f.packId !== packId);
@@ -191,6 +167,7 @@ async function buildPackPlan(
     else {
       retiredCount += 1;
       retiredPackFolders.push(f);
+      liveDeltaItems.push({ change: "retired", section: "documents", label: f.name, detail: "FOLDER" });
     }
   }
   const activeIncFolders = manifest.folders.filter((f) => activeFolderSet.has(f.packItemId));
@@ -208,14 +185,12 @@ async function buildPackPlan(
     if (!cleanName) return;
     const prev = prevPackFolders.get(imp.packItemId);
     if (prev) {
-      if (prev.name !== cleanName || prev.parentId !== localParentId) updatedCount += 1;
+      if (prev.name !== cleanName || prev.parentId !== localParentId) {
+        updatedCount += 1;
+        liveDeltaItems.push({ change: "updated", section: "documents", label: cleanName, detail: "FOLDER" });
+      }
       const rec: LocalDocFolder = {
-        ...prev,
-        name: cleanName,
-        parentId: localParentId,
-        packId,
-        packItemId: imp.packItemId,
-        updatedAt: nowMs
+        ...prev, name: cleanName, parentId: localParentId, packId, packItemId: imp.packItemId, updatedAt: nowMs
       };
       activePackFolders.push(rec);
       folderRemap.set(imp.id, rec.id);
@@ -223,6 +198,7 @@ async function buildPackPlan(
       return;
     }
     newCount += 1;
+    liveDeltaItems.push({ change: "added", section: "documents", label: cleanName, detail: "FOLDER" });
     const sibling = [...untouchedFolders, ...activePackFolders].find(
       (f) => f.parentId === localParentId && normalizeFolderKey(f.name) === normalizeFolderKey(cleanName)
     );
@@ -260,25 +236,42 @@ async function buildPackPlan(
     else {
       retiredCount += 1;
       retiredPackDocs.push(d);
+      liveDeltaItems.push({
+        change: "retired",
+        section: "documents",
+        label: d.title,
+        detail: `${d.kind.toUpperCase()} • ${d.ataChapter}`,
+        ...(!d.isGeneral && d.effectivity.length > 0 ? { fleets: d.effectivity } : {})
+      });
     }
   }
   const activeIncDocs = manifest.documents.filter((d) => activeDocSet.has(d.packItemId));
   for (const d of activeIncDocs) {
-    const ex = prevPackDocs.get(d.packItemId);
-    if (!ex) {
-      newCount += 1;
-      continue;
-    }
     const eff = d.meta.isGeneral
       ? []
       : Array.from(new Set(d.meta.effectivity.map((x) => normalizeFleetCode(x)).filter(Boolean)));
     const isGen = Boolean(d.meta.isGeneral) || eff.length === 0;
+    const cleanTitle = d.meta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT";
+    const cleanAta = normalizePackAta(d.meta.ataChapter);
+    const docDetail = `${d.meta.kind.toUpperCase()} • ${cleanAta}${isGen ? "" : ` • ${eff.join(", ")}`}`;
+    const ex = prevPackDocs.get(d.packItemId);
+    if (!ex) {
+      newCount += 1;
+      liveDeltaItems.push({
+        change: "added",
+        section: "documents",
+        label: cleanTitle,
+        detail: docDetail,
+        ...(eff.length > 0 ? { fleets: eff } : {})
+      });
+      continue;
+    }
     const incScope = resolveNormalizedDocEtopsScope(isGen, d.meta.etopsScope);
     const mappedFid = d.meta.folderId ? (folderRemap.get(d.meta.folderId) ?? null) : null;
     if (
       ex.sha256 !== d.sha256 ||
-      ex.title !== (d.meta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT") ||
-      ex.ataChapter !== normalizeAta(d.meta.ataChapter) ||
+      ex.title !== cleanTitle ||
+      ex.ataChapter !== cleanAta ||
       ex.isGeneral !== isGen ||
       JSON.stringify(ex.effectivity) !== JSON.stringify(eff) ||
       !areDocEtopsScopesEqual(ex.etopsScope, incScope) ||
@@ -286,6 +279,13 @@ async function buildPackPlan(
       Boolean(ex.pinned) !== Boolean(d.meta.pinned)
     ) {
       updatedCount += 1;
+      liveDeltaItems.push({
+        change: "updated",
+        section: "documents",
+        label: cleanTitle,
+        detail: docDetail,
+        ...(eff.length > 0 ? { fleets: eff } : {})
+      });
     }
   }
 
@@ -298,6 +298,13 @@ async function buildPackPlan(
       prevPackTasks.set(t.packItemId, t);
     } else {
       retiredCount += 1;
+      liveDeltaItems.push({
+        change: "retired",
+        section: "tasks",
+        label: t.title,
+        detail: `TASK • ${t.ataChapter}`,
+        ...(!t.allFleets && t.effectivity.length > 0 ? { fleets: t.effectivity } : {})
+      });
       if (isTaskEditedLocally(t)) {
         modifiedTaskTitles.push(t.title);
         if (taskChoice === "keep_mine") {
@@ -311,14 +318,30 @@ async function buildPackPlan(
   for (const incTask of activeIncTasks) {
     const prev = prevPackTasks.get(incTask.packItemId);
     const built = toPackTaskRecord(incTask, packId, prev?.id, nowMs);
+    const taskFleets = built.allFleets ? undefined : built.effectivity;
+    const taskDetail = `TASK • ${built.ataChapter}${taskFleets?.length ? ` • ${taskFleets.join(", ")}` : ""}`;
     if (!prev) {
       newCount += 1;
+      liveDeltaItems.push({
+        change: "added",
+        section: "tasks",
+        label: built.title,
+        detail: taskDetail,
+        ...(taskFleets?.length ? { fleets: taskFleets } : {})
+      });
       nextTasks.push(built);
       continue;
     }
     const sameFp = computeCanonicalTaskFingerprint(prev) === computeCanonicalTaskFingerprint(built);
     if (!sameFp) {
       updatedCount += 1;
+      liveDeltaItems.push({
+        change: "updated",
+        section: "tasks",
+        label: built.title,
+        detail: taskDetail,
+        ...(taskFleets?.length ? { fleets: taskFleets } : {})
+      });
       const edited = prev.packBaselineFingerprint ? isTaskEditedLocally(prev) : true;
       if (edited) {
         modifiedTaskTitles.push(prev.title);
@@ -354,6 +377,9 @@ async function buildPackPlan(
     activeSet: ReadonlySet<string>,
     maxCap: number,
     idPrefix: string,
+    kindTag: string,
+    labelRec: (a: TRec) => string,
+    labelInc: (b: TInc) => string,
     coreDiffer: (a: TRec, b: TInc) => boolean,
     toCore: (b: TInc) => Record<string, string>
   ): { readonly activeCount: number; readonly merged: TRec[] } => {
@@ -362,20 +388,45 @@ async function buildPackPlan(
     for (const x of all) {
       if (x.packId !== packId) continue;
       if (x.packItemId && activeSet.has(x.packItemId)) prevMap.set(x.packItemId, x);
-      else retiredCount += 1;
+      else {
+        retiredCount += 1;
+        liveDeltaItems.push({
+          change: "retired",
+          section: "phone_links",
+          label: labelRec(x),
+          detail: `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`,
+          ...(x.stations?.length ? { stations: x.stations } : {})
+        });
+      }
     }
     const activeInc = incList.filter((x) => activeSet.has(x.packItemId));
     const built: TRec[] = [];
     for (const inc of activeInc) {
       const prev = prevMap.get(inc.packItemId);
-      if (!prev) newCount += 1;
-      else if (
+      const det = `${kindTag} • ${inc.category} • ${inc.stations.join(", ")}`;
+      if (!prev) {
+        newCount += 1;
+        liveDeltaItems.push({
+          change: "added",
+          section: "phone_links",
+          label: labelInc(inc),
+          detail: det,
+          stations: inc.stations
+        });
+      } else if (
         coreDiffer(prev, inc) ||
         prev.description !== inc.description ||
         (prev.category ?? "") !== inc.category ||
         JSON.stringify(prev.stations ?? []) !== JSON.stringify(inc.stations)
       ) {
         updatedCount += 1;
+        liveDeltaItems.push({
+          change: "updated",
+          section: "phone_links",
+          label: labelInc(inc),
+          detail: det,
+          stations: inc.stations
+        });
       }
       if (untouched.length + built.length < maxCap) {
         built.push({
@@ -395,20 +446,14 @@ async function buildPackPlan(
   };
 
   const phoneMerged = mergePackDir<PhoneContactRecord, (typeof manifest.phoneBook)[number]>(
-    allPhones,
-    manifest.phoneBook,
-    activePhoneSet,
-    MAX_PHONE_CONTACTS,
-    "phn",
+    allPhones, manifest.phoneBook, activePhoneSet, MAX_PHONE_CONTACTS, "phn", "PHONE",
+    (a) => a.name, (b) => b.name,
     (a, b) => a.name !== b.name || a.number !== b.number,
     (b) => ({ name: b.name, number: b.number })
   );
   const linksMerged = mergePackDir<QuickLinkRecord, (typeof manifest.links)[number]>(
-    allLinks,
-    manifest.links,
-    activeLinkSet,
-    MAX_QUICK_LINKS,
-    "lnk",
+    allLinks, manifest.links, activeLinkSet, MAX_QUICK_LINKS, "lnk", "LINK",
+    (a) => a.title, (b) => b.title,
     (a, b) => a.title !== b.title || a.url !== b.url,
     (b) => ({ title: b.title, url: b.url })
   );
@@ -426,7 +471,10 @@ async function buildPackPlan(
     activePhonesCount: phoneMerged.activeCount,
     activeLinksCount: linksMerged.activeCount,
     modifiedTaskTitles: Array.from(new Set(modifiedTaskTitles)),
-    profilePreview: computeCompanyPackProfilePreviewInfo(payload)
+    profilePreview: computeCompanyPackProfilePreviewInfo(payload),
+    isUpdateInstall,
+    installedVersion: prevMeta?.version ?? null,
+    liveDeltaItems
   };
 
   return {
@@ -485,130 +533,30 @@ export async function applyCompanyPackRestore(
   }
 
   await runWithUnsavedTrackingSuspended(async () => {
-    const activePackDocs: LocalDocumentMeta[] = [];
-    const stagedNewOpfs: string[] = [];
-    const overwrittenOpfs: { readonly path: string; readonly prevBytes: ArrayBuffer }[] = [];
-    const opfsToCleanup = new Set<string>();
-    const rollbackOpfs = async (): Promise<void> => {
-      for (const p of stagedNewOpfs) await deleteLocalBinary(p).catch(() => {});
-      for (const b of overwrittenOpfs) await writeLocalBinary(b.path, b.prevBytes).catch(() => {});
-    };
+    const staged = await stageCompanyPackDocsAndFolders(payload, plan, nowMs);
 
-    try {
-      for (let i = 0; i < plan.activeIncDocs.length; i++) {
-        const entry = plan.activeIncDocs[i]!;
-        const prev = plan.prevPackDocs.get(entry.packItemId);
-        const docId = prev?.id ?? makeId("doc");
-        const createdAt = prev?.createdAt ?? nowMs + i;
-        const mappedFolderId = entry.meta.folderId
-          ? (plan.folderRemap.get(entry.meta.folderId) ?? null)
-          : null;
-        const cleanTitle = entry.meta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT";
-        const cleanAta = normalizeAta(entry.meta.ataChapter);
-        const eff = Array.from(
-          new Set(entry.meta.effectivity.map((f) => normalizeFleetCode(f)).filter(Boolean))
-        );
-        const isGeneral = Boolean(entry.meta.isGeneral) || eff.length === 0;
-        const docScope = resolveNormalizedDocEtopsScope(isGeneral, entry.meta.etopsScope);
-        const cleanNotes = String(entry.meta.notes ?? "").trim().toUpperCase().slice(0, 2_000);
-
-        const baseDoc = {
-          id: docId,
-          title: cleanTitle,
-          ataChapter: cleanAta,
-          isGeneral,
-          effectivity: isGeneral ? [] : eff,
-          ...(docScope ? { etopsScope: docScope } : {}),
-          folderId: mappedFolderId,
-          pinned: Boolean(entry.meta.pinned),
-          packId: manifest.packId,
-          packItemId: entry.packItemId,
-          notes: cleanNotes,
-          sha256: entry.sha256,
-          createdAt,
-          updatedAt: nowMs
-        };
-
-        if (entry.meta.kind === "card") {
-          const cardBody = normalizeQuickRefCardBody(entry.meta.cardBody, 20_000);
-          if (prev?.opfsPath) opfsToCleanup.add(prev.opfsPath);
-          activePackDocs.push({
-            ...baseDoc,
-            kind: "card",
-            cardBody,
-            fileName: "",
-            mimeType: "text/plain",
-            fileSize: cardBody.length,
-            opfsPath: ""
-          });
-          continue;
-        }
-
-        const bytes = payload.binaryByEntryPath[entry.zipEntryPath];
-        if (!bytes) throw new Error(`MISSING BINARY FOR "${entry.meta.title}"`);
-        const { kind, ext, mimeType } = resolveBackupDocExtAndMime(
-          entry.meta.kind,
-          entry.meta.fileName || `${docId}.pdf`,
-          entry.meta.mimeType
-        );
-        const opfsPath = `wngman/docs/${docId}.${ext}`;
-        if (!prev || prev.sha256 !== entry.sha256 || prev.opfsPath !== opfsPath) {
-          const prevDisk = await readLocalBinary(opfsPath);
-          if (prevDisk) overwrittenOpfs.push({ path: opfsPath, prevBytes: prevDisk });
-          else stagedNewOpfs.push(opfsPath);
-          await writeLocalBinary(opfsPath, bytes);
-          if (prev?.opfsPath && prev.opfsPath !== opfsPath) opfsToCleanup.add(prev.opfsPath);
-        }
-        const lastPage =
-          kind === "pdf" &&
-          prev?.kind === "pdf" &&
-          prev.sha256 === entry.sha256 &&
-          typeof prev.lastPage === "number" &&
-          prev.lastPage >= 1
-            ? prev.lastPage
-            : undefined;
-        activePackDocs.push({
-          ...baseDoc,
-          kind,
-          ...(lastPage !== undefined ? { lastPage } : {}),
-          cardBody: "",
-          fileName: (entry.meta.fileName || `${cleanTitle}.${ext}`).slice(0, 120),
-          mimeType,
-          fileSize: bytes.byteLength,
-          opfsPath
-        });
-      }
-    } catch (err: unknown) {
-      await rollbackOpfs();
-      throw err;
-    }
-
-    for (const r of plan.retiredPackDocs) if (r.opfsPath) opfsToCleanup.add(r.opfsPath);
-    const nextDocs = [...plan.untouchedDocs, ...activePackDocs];
-    const survivingOpfs = new Set(nextDocs.map((d) => d.opfsPath).filter(Boolean));
-
-    const usedFolders = new Set(nextDocs.map((d) => d.folderId).filter(Boolean));
-    const keptRetired: LocalDocFolder[] = [];
-    for (const sub of plan.retiredPackFolders.filter((f) => f.parentId !== null)) {
-      if (usedFolders.has(sub.id)) {
-        keptRetired.push({ id: sub.id, name: sub.name, parentId: sub.parentId, createdAt: sub.createdAt, updatedAt: nowMs });
-      }
-    }
-    const subParents = new Set(
-      [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetired]
-        .map((f) => f.parentId)
-        .filter(Boolean)
-    );
-    for (const root of plan.retiredPackFolders.filter((f) => f.parentId === null)) {
-      if (usedFolders.has(root.id) || subParents.has(root.id)) {
-        keptRetired.push({ id: root.id, name: root.name, parentId: null, createdAt: root.createdAt, updatedAt: nowMs });
-      }
-    }
-    const nextFolders = [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetired];
-
+    const prevPackMeta = getPhoneLinksPackMeta().find((m) => m.packId === manifest.packId);
+    const releaseHistory = buildStoredReleaseHistory({
+      changelog: payload.changelog ?? [],
+      version: manifest.version,
+      compiledAt: manifest.compiledAt,
+      counts: {
+        added: plan.diff.newCount,
+        updated: plan.diff.updatedCount,
+        retired: plan.diff.retiredCount
+      },
+      existingHistory: prevPackMeta?.releaseHistory
+    });
     const nextPackMeta = sanitizePhoneLinksPackMetaForRestore([
       ...getPhoneLinksPackMeta().filter((m) => m.packId !== manifest.packId),
-      { packId: manifest.packId, packName: manifest.packName, categories: manifest.categories, updatedAt: nowMs }
+      {
+        packId: manifest.packId,
+        packName: manifest.packName,
+        categories: manifest.categories,
+        version: manifest.version,
+        releaseHistory,
+        updatedAt: nowMs
+      }
     ]);
     const companyPlanned = planCompanyPackRosterAndPrefs(payload, nowMs);
     const nextLotoConfig = planMergedLotoConfig(
@@ -644,20 +592,18 @@ export async function applyCompanyPackRestore(
           for (const t of plan.nextTasks) taskStore.put(t);
           const fldStore = tx.objectStore(IDB_STORES.DOC_FOLDERS);
           fldStore.clear();
-          for (const f of nextFolders) fldStore.put(f);
+          for (const f of staged.nextFolders) fldStore.put(f);
           const docStore = tx.objectStore(IDB_STORES.DOCS_META);
           docStore.clear();
-          for (const d of nextDocs) docStore.put(d);
+          for (const d of staged.nextDocs) docStore.put(d);
         }
       );
     } catch (txErr: unknown) {
-      await rollbackOpfs();
+      await staged.rollbackOpfs();
       throw txErr;
     }
 
-    for (const oldPath of opfsToCleanup) {
-      if (!survivingOpfs.has(oldPath)) await deleteLocalBinary(oldPath).catch(() => {});
-    }
+    await staged.cleanupOrphanOpfs();
     await Promise.all([
       initCompanyPackPrefsStore(),
       initLotoConfigStore(),

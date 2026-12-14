@@ -1,4 +1,5 @@
 import * as calc from "./calc";
+import * as customCalc from "./custom-calc";
 import * as densityAlt from "./density-alt";
 import * as drillFrac from "./drill-frac";
 import * as electrical from "./electrical";
@@ -25,6 +26,7 @@ export const BUILTIN_TOOL_MODULES = {
   hardware,
   "sheet-metal": sheetMetal,
   "density-alt": densityAlt,
+  "custom-calc": customCalc,
   calc,
   interpolator,
   "spread-avg": spreadAvg,

@@ -28,7 +28,7 @@ export interface ToolRegistryEntry {
  * Each tool implementation lives in its own dynamically imported lazy chunk
  * precached by Workbox so Core JS boot stays lean and Airplane Mode works 100%.
  */
-const loadBuiltIn = <K extends Exclude<ToolId, "custom-calc">>(key: K) =>
+const loadBuiltIn = <K extends ToolId>(key: K) =>
   () =>
     import("./tools/classic-tools-lazy").then(
       (m) => m.BUILTIN_TOOL_MODULES[key]
@@ -103,7 +103,7 @@ export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = [
     label: "CUSTOM CALC",
     purpose: "Saved user equations & dual-mode formula solver (full offline)",
     icon: "fx",
-    load: () => import("./tools/custom-calc")
+    load: loadBuiltIn("custom-calc")
   },
   {
     id: "calc",

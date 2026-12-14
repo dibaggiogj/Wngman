@@ -18,6 +18,7 @@ import {
   type LibraryQuickSubView
 } from "@pages/library/library-phone-links-view";
 import {
+  appendGroupedLibraryFolders,
   buildLibraryDocRow,
   buildLibraryFolderTile,
   createLibraryNewFolderButton,
@@ -48,10 +49,7 @@ import {
   wrapInputWithClearButton
 } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export { requestLibraryTab, type LibraryTab };
 
@@ -462,46 +460,15 @@ export function mountLibraryPage(container: HTMLElement): void {
               )
             : groupItemsByAta(filteredFlat);
 
-        for (const [groupKey, bucket] of groupedDocs) {
-          const folder = document.createElement("div");
-          folder.className = "doc-folder";
-          const isOpen =
-            docViewMode === "etops" ? true : expandedDocAtas.has(groupKey);
-          const toggle = document.createElement("button");
-          toggle.type = "button";
-          toggle.className = "doc-folder-toggle";
-          const s1 = document.createElement("span");
-          s1.className = "doc-folder-head-lead";
-          const ataTxt = document.createElement("span");
-          setNonDanglingText(ataTxt, groupKey);
-          s1.append(
-            createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
-              className: "ui-disclosure-chevron"
-            }),
-            ataTxt
-          );
-          const s2 = document.createElement("span");
-          s2.className = "pill";
-          s2.textContent = String(bucket.length);
-          toggle.append(s1, s2);
-
-          const body = document.createElement("div");
-          body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
-          for (const d of bucket) {
-            body.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
-          }
-          toggle.addEventListener("click", () => {
-            if (docViewMode === "etops") {
-              body.classList.toggle("hidden");
-              return;
-            }
-            if (expandedDocAtas.has(groupKey)) expandedDocAtas.delete(groupKey);
-            else expandedDocAtas.add(groupKey);
-            populateDocsList();
-          });
-          folder.append(toggle, body);
-          docsListHost.appendChild(folder);
-        }
+        appendGroupedLibraryFolders({
+          hostEl: docsListHost,
+          groups: groupedDocs,
+          isEtopsMode: docViewMode === "etops",
+          expandedKeys: expandedDocAtas,
+          countClassName: "pill",
+          buildRow: (d) => buildLibraryDocRow(d, { showFolderChip: true }),
+          onRepopulate: populateDocsList
+        });
       };
 
       searchInput.addEventListener("input", () => {

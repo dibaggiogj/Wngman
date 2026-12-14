@@ -72,18 +72,37 @@ export function getPermanentPermissionGuideSteps(): {
   ]);
 }
 
+function gmEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+  id?: string
+): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (id) n.id = id;
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function gmBtn(className: string, label: string, onClick: () => void, id?: string): HTMLButtonElement {
+  const b = gmEl("button", className, label, id);
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function appendCloseActions(bodyEl: HTMLElement, close: () => void, closeId?: string): void {
+  const actions = gmEl("div", "modal-actions");
+  actions.appendChild(gmBtn("btn-secondary", "CLOSE", close, closeId));
+  bodyEl.appendChild(actions);
+}
+
 export function appendGuideSteps(parent: HTMLElement, steps: readonly string[]): void {
-  const list = document.createElement("div");
-  list.className = "guide-steps-list";
+  const list = gmEl("div", "guide-steps-list");
   steps.forEach((stepText, idx) => {
-    const row = document.createElement("div");
-    row.className = "guide-step";
-    const num = document.createElement("span");
-    num.className = "guide-step-num";
-    num.textContent = String(idx + 1);
-    const copy = document.createElement("span");
-    copy.textContent = stepText;
-    row.append(num, copy);
+    const row = gmEl("div", "guide-step");
+    row.append(gmEl("span", "guide-step-num", String(idx + 1)), gmEl("span", undefined, stepText));
     list.appendChild(row);
   });
   parent.appendChild(list);
@@ -102,18 +121,21 @@ export function openInstallAppModalBody(options: {
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       if (platform.isStandalone) {
-        const note = document.createElement("div");
-        note.className = "modal-message";
-        note.textContent =
-          "DOWNLOCK HUD IS ALREADY RUNNING IN FULL-SCREEN STANDALONE APP MODE ON THIS DEVICE.";
-        bodyEl.appendChild(note);
+        bodyEl.appendChild(
+          gmEl(
+            "div",
+            "modal-message",
+            "DOWNLOCK HUD IS ALREADY RUNNING IN FULL-SCREEN STANDALONE APP MODE ON THIS DEVICE."
+          )
+        );
       } else if (platform.isIpad || platform.isIos) {
-        const containerWarn = document.createElement("div");
-        containerWarn.className = "install-container-warning";
-        containerWarn.textContent =
-          "ALREADY SET UP DOWNLOCK HUD IN SAFARI? EXPORT A BACKUP FIRST — THE HOME SCREEN ICON STARTS WITH SEPARATE STORAGE.";
-        bodyEl.appendChild(containerWarn);
-
+        bodyEl.appendChild(
+          gmEl(
+            "div",
+            "install-container-warning",
+            "ALREADY SET UP DOWNLOCK HUD IN SAFARI? EXPORT A BACKUP FIRST — THE HOME SCREEN ICON STARTS WITH SEPARATE STORAGE."
+          )
+        );
         appendGuideSteps(bodyEl, [
           "Open downlockhud.app in Safari and tap the Share button (square with up arrow) in the top bar.",
           "Scroll down and tap 'Add to Home Screen' (ensure 'Open as Web App' is enabled).",
@@ -140,76 +162,50 @@ export function openInstallAppModalBody(options: {
         ]);
       }
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-
       if (!platform.isStandalone && options.canTriggerNativeInstall) {
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "btn-secondary";
-        cancelBtn.textContent = "CANCEL";
-        cancelBtn.addEventListener("click", handle.close);
-
-        const installBtn = document.createElement("button");
-        installBtn.type = "button";
-        installBtn.className = "btn-primary";
-        installBtn.textContent = "INSTALL";
-        installBtn.addEventListener("click", () => {
-          handle.close();
-          options.onTriggerNativeInstall();
-        });
-
-        actions.append(cancelBtn, installBtn);
+        const actions = gmEl("div", "modal-actions");
+        actions.append(
+          gmBtn("btn-secondary", "CANCEL", handle.close),
+          gmBtn("btn-primary", "INSTALL", () => {
+            handle.close();
+            options.onTriggerNativeInstall();
+          })
+        );
+        bodyEl.appendChild(actions);
       } else {
-        const doneBtn = document.createElement("button");
-        doneBtn.type = "button";
-        doneBtn.className = "btn-secondary";
-        doneBtn.textContent = "CLOSE";
-        doneBtn.addEventListener("click", handle.close);
-        actions.appendChild(doneBtn);
+        appendCloseActions(bodyEl, handle.close);
       }
-
-      bodyEl.appendChild(actions);
     }
   });
 }
 
 export function openSplitScreenGuideModal(): void {
   const platform = detectDevicePlatform();
-
   openCustomModal({
     title: "TRY SPLIT SCREEN MODE",
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      if (platform.isIpad) {
-        appendGuideSteps(bodyEl, [
-          "Tap the three multitasking dots (•••) at the very top center of your iPad screen.",
-          "Choose 'Split View' or 'Slide Over' to dock DownLock HUD to one side.",
-          "Select your manual viewer or logbook app on the other half for side-by-side LOTO & walkaround tracking."
-        ]);
-      } else if (platform.isAndroid) {
-        appendGuideSteps(bodyEl, [
-          "Open your Android Recents / app switcher view.",
-          "Tap the app icon at the top of the card and select 'Open in split screen view'.",
-          "Choose your second app for side-by-side reference."
-        ]);
-      } else {
-        appendGuideSteps(bodyEl, [
-          "On Windows: press Win + Left Arrow (or Right Arrow) to snap DownLock HUD to half your display.",
-          "On macOS / mobile: use window tiling or tablet Split View to keep LOTO & NOTEPAD visible beside manuals."
-        ]);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "btn-secondary";
-      doneBtn.textContent = "CLOSE";
-      doneBtn.addEventListener("click", handle.close);
-      actions.appendChild(doneBtn);
-      bodyEl.appendChild(actions);
+      appendGuideSteps(
+        bodyEl,
+        platform.isIpad
+          ? [
+              "Tap the three multitasking dots (•••) at the very top center of your iPad screen.",
+              "Choose 'Split View' or 'Slide Over' to dock DownLock HUD to one side.",
+              "Select your manual viewer or logbook app on the other half for side-by-side LOTO & walkaround tracking."
+            ]
+          : platform.isAndroid
+            ? [
+                "Open your Android Recents / app switcher view.",
+                "Tap the app icon at the top of the card and select 'Open in split screen view'.",
+                "Choose your second app for side-by-side reference."
+              ]
+            : [
+                "On Windows: press Win + Left Arrow (or Right Arrow) to snap DownLock HUD to half your display.",
+                "On macOS / mobile: use window tiling or tablet Split View to keep LOTO & NOTEPAD visible beside manuals."
+              ]
+      );
+      appendCloseActions(bodyEl, handle.close);
     }
   });
 }
@@ -223,30 +219,18 @@ export function openIpadNoiseFilterModal(): void {
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const livePill = document.createElement("div");
-      livePill.className = "guide-live-pill";
-      const dot = document.createElement("span");
-      dot.className = "guide-mic-dot";
-      const pillText = document.createElement("span");
-      pillText.textContent = "ENABLE WHILE ORANGE MIC DOT IS ACTIVE";
-      livePill.append(dot, pillText);
+      const livePill = gmEl("div", "guide-live-pill");
+      livePill.append(
+        gmEl("span", "guide-mic-dot"),
+        gmEl("span", undefined, "ENABLE WHILE ORANGE MIC DOT IS ACTIVE")
+      );
       bodyEl.appendChild(livePill);
-
       appendGuideSteps(bodyEl, [
         "Tap 'JOIN VOICE' inside a CREW COMMS room first so your iPad microphone is active.",
         "Swipe down from the top-right corner of your iPad to open Control Center and tap 'Mic Mode' at the top.",
         "Select 'Voice Isolation' to block APU, jet, and hangar roar — iPadOS remembers this automatically."
       ]);
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "btn-secondary";
-      doneBtn.textContent = "CLOSE";
-      doneBtn.addEventListener("click", handle.close);
-      actions.appendChild(doneBtn);
-      bodyEl.appendChild(actions);
+      appendCloseActions(bodyEl, handle.close);
     }
   });
 }
@@ -263,47 +247,30 @@ export function openPrivacyAndArchitectureModal(): void {
         "Public FAA Registry, NWS/NOAA weather, and flight arrival data route through stateless edge caching without storing personal data.",
         "CREW COMMS rooms are station-isolated and Crew-QR gated: audio uses encrypted WebRTC over port 443 and text chat auto-wipes after 10 hours."
       ]);
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "btn-secondary";
-      doneBtn.textContent = "CLOSE";
-      doneBtn.addEventListener("click", handle.close);
-      actions.appendChild(doneBtn);
-      bodyEl.appendChild(actions);
+      appendCloseActions(bodyEl, handle.close);
     }
   });
 }
 
 export function openWhatsNewModalBody(): void {
   let activeTab: "highlights" | "changelog" = "highlights";
-
   openCustomModal({
     title: `WHAT'S NEW — V${APP_VERSION}`,
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const latest = WHATS_NEW_RELEASES[0];
-
-      const tabsBar = document.createElement("div");
-      tabsBar.className = "wn-tabs-bar";
-
-      const hlTab = document.createElement("button");
-      hlTab.type = "button";
-      hlTab.className = "wn-tab-btn active";
-      hlTab.textContent = "HIGHLIGHTS";
-
-      const logTab = document.createElement("button");
-      logTab.type = "button";
-      logTab.className = "wn-tab-btn";
-      logTab.textContent = "CHANGELOG";
-
+      const tabsBar = gmEl("div", "wn-tabs-bar");
+      const content = gmEl("div", "wn-body");
+      const hlTab = gmBtn("wn-tab-btn active", "HIGHLIGHTS", () => {
+        activeTab = "highlights";
+        renderTabContent();
+      });
+      const logTab = gmBtn("wn-tab-btn", "CHANGELOG", () => {
+        activeTab = "changelog";
+        renderTabContent();
+      });
       tabsBar.append(hlTab, logTab);
-
-      const content = document.createElement("div");
-      content.className = "wn-body";
 
       const renderTabContent = (): void => {
         hlTab.classList.toggle("active", activeTab === "highlights");
@@ -311,90 +278,47 @@ export function openWhatsNewModalBody(): void {
         content.innerHTML = "";
 
         if (activeTab === "highlights" && latest) {
-          const banner = document.createElement("div");
-          banner.className = "wn-latest-banner";
-          setTwoDisplayHeading(
-            banner,
-            `V${latest.version} (${latest.date})`,
-            latest.summary,
-            " — "
-          );
-          content.appendChild(banner);
-
-          const list = document.createElement("div");
-          list.className = "wn-highlight-list";
+          const banner = gmEl("div", "wn-latest-banner");
+          setTwoDisplayHeading(banner, `V${latest.version} (${latest.date})`, latest.summary, " — ");
+          const list = gmEl("div", "wn-highlight-list");
           for (const item of latest.highlights) {
-            const card = document.createElement("div");
-            card.className = "wn-highlight-card";
-            const t = document.createElement("div");
-            t.className = "wn-highlight-title";
-            t.textContent = item.title;
-            const d = document.createElement("div");
-            d.className = "wn-highlight-detail";
-            d.textContent = item.detail;
-            card.append(t, d);
+            const card = gmEl("div", "wn-highlight-card");
+            card.append(
+              gmEl("div", "wn-highlight-title", item.title),
+              gmEl("div", "wn-highlight-detail", item.detail)
+            );
             list.appendChild(card);
           }
-          content.appendChild(list);
+          content.append(banner, list);
         } else {
-          const logList = document.createElement("div");
-          logList.className = "wn-log-list";
+          const logList = gmEl("div", "wn-log-list");
           for (const rel of WHATS_NEW_RELEASES) {
-            const entry = document.createElement("div");
-            entry.className = "wn-log-entry";
-            const head = document.createElement("div");
-            head.className = "wn-log-head";
-            head.textContent = `VERSION ${rel.version} • ${rel.date}`;
-            const ul = document.createElement("ul");
-            ul.className = "wn-log-bullets";
-            for (const b of rel.bullets) {
-              const li = document.createElement("li");
-              li.textContent = b;
-              ul.appendChild(li);
-            }
-            entry.append(head, ul);
+            const entry = gmEl("div", "wn-log-entry");
+            const ul = gmEl("ul", "wn-log-bullets");
+            for (const b of rel.bullets) ul.appendChild(gmEl("li", undefined, b));
+            entry.append(gmEl("div", "wn-log-head", `VERSION ${rel.version} • ${rel.date}`), ul);
             logList.appendChild(entry);
           }
           content.appendChild(logList);
         }
       };
 
-      hlTab.addEventListener("click", () => {
-        activeTab = "highlights";
-        renderTabContent();
-      });
-      logTab.addEventListener("click", () => {
-        activeTab = "changelog";
-        renderTabContent();
-      });
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      actions.appendChild(closeBtn);
-
-      bodyEl.append(tabsBar, content, actions);
+      bodyEl.append(tabsBar, content);
+      appendCloseActions(bodyEl, handle.close);
       renderTabContent();
     }
   });
 }
 
+const GUIDE_COMING_SOON =
+  "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.";
+
 const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
   MechanicGuideRootId,
-  {
-    readonly title: string;
-    readonly summary: string;
-    readonly steps: readonly string[];
-  }
+  { readonly title: string; readonly steps: readonly string[] }
 > = {
   profile: {
     title: "PROFILE GUIDE",
-    summary:
-      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
     steps: [
       "Enter Last Name, First Initial, Station, and My Fleets once to unlock all offline workspace tabs on this device.",
       "Customize Color Theme (Dark, Light, or Night Red), Left Rail mode, and Work Screen Tips under Display & Experience.",
@@ -403,8 +327,6 @@ const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
   },
   home: {
     title: "HOME GUIDE",
-    summary:
-      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
     steps: [
       "Expand Shift Board to view the station Live Board rollup or snap offline whiteboard photos.",
       "Type a 3–4 digit nose number or full tail registration in Add Aircraft to open up to 6 active aircraft tabs in the Left Rail.",
@@ -413,8 +335,6 @@ const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
   },
   overview: {
     title: "AIRCRAFT OVERVIEW GUIDE",
-    summary:
-      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
     steps: [
       "Tap Fleet Type, ETOPS, or Line / HGR to update turn context, or press and hold Status to post Help or OTS alerts.",
       "Track safety items in Cowls / Doors and LOTO, load reusable checklists from Tasks, or open fleet-matched Quick Ref manuals.",
@@ -423,8 +343,6 @@ const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
   },
   lobbies: {
     title: "CREW COMMS GUIDE",
-    summary:
-      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
     steps: [
       "Scan a station Crew Access QR code or enter a backup code once online to unlock live station lobbies and aircraft sync.",
       "Star frequent station rooms to pin them under Favorite Lobbies for unread chat and active voice indicators.",
@@ -433,8 +351,6 @@ const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
   },
   weather: {
     title: "WEATHER GUIDE",
-    summary:
-      "The full interactive App Guide with a step-by-step table of contents and interactive screen diagrams is coming soon.",
     steps: [
       "Review current station METAR temperature, humidity, sustained wind, peak gust, and altimeter readings.",
       "Toggle °F / °C and MPH / KT units anytime; cached station weather remains readable offline with an amber staleness timestamp after 60 minutes.",
@@ -453,23 +369,11 @@ export function openMechanicAppGuidePreviewBody(
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const notice = document.createElement("div");
-      notice.className = "guide-preview-notice sentence-case";
-      setNonDanglingText(notice, def.summary);
+      const notice = gmEl("div", "guide-preview-notice sentence-case");
+      setNonDanglingText(notice, GUIDE_COMING_SOON);
       bodyEl.appendChild(notice);
-
       appendGuideSteps(bodyEl, def.steps);
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.id = "btn-app-guide-preview-close";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      actions.appendChild(closeBtn);
-      bodyEl.appendChild(actions);
+      appendCloseActions(bodyEl, handle.close, "btn-app-guide-preview-close");
     }
   });
 }

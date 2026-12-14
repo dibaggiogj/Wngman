@@ -65,6 +65,7 @@ import {
 import {
   getProfile,
   initProfileStore,
+  isProfileUnlocked,
   updateProfile,
   type ProfilePreferences
 } from "@entities/profile/store";
@@ -90,6 +91,8 @@ import {
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
   initCompanyPackPrefsStore,
+  normalizePackAta,
+  resolveBackupDocExtAndMime,
   resolveNormalizedDocEtopsScope,
   sanitizeBackupCompanyRecords
 } from "@features/backup-io/pack-company-restore";
@@ -108,13 +111,12 @@ import {
   type SafeProfilePreferencePatch
 } from "@features/backup-io/backup-schemas";
 import {
-  ATA_CHAPTERS,
   IDB_STORES,
   type IdbStoreName
 } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
-import { makeId, normalizeStation3, sha256Hex } from "@shared/lib/format";
+import { makeId, sha256Hex } from "@shared/lib/format";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbRunReadwriteTransaction } from "@shared/storage/idb";
 import {
@@ -127,6 +129,7 @@ import {
 export {
   CUSTOM_CALCS_IDB_KEY,
   inspectBackupFile,
+  resolveBackupDocExtAndMime,
   type InspectedBackupPackage,
   type StoredCustomCalcsRecord
 };
@@ -151,25 +154,6 @@ export interface BackupRestoreSummary {
   readonly profileUnlocked: boolean;
 }
 
-export function resolveBackupDocExtAndMime(
-  kind: LocalDocumentMeta["kind"],
-  fileName: string,
-  mimeRaw: string
-): { readonly kind: "pdf" | "image"; readonly ext: string; readonly mimeType: string } {
-  const lowerName = fileName.trim().toLowerCase();
-  const lowerMime = mimeRaw.trim().toLowerCase();
-  if (kind === "pdf" || lowerMime.includes("pdf") || lowerName.endsWith(".pdf")) {
-    return { kind: "pdf", ext: "pdf", mimeType: "application/pdf" };
-  }
-  if (lowerMime.includes("png") || lowerName.endsWith(".png")) {
-    return { kind: "image", ext: "png", mimeType: "image/png" };
-  }
-  if (lowerMime.includes("webp") || lowerName.endsWith(".webp")) {
-    return { kind: "image", ext: "webp", mimeType: "image/webp" };
-  }
-  return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
-}
-
 function sanitizeCardOrBinaryDocMeta(params: {
   readonly rawMeta: LocalDocumentMeta;
   readonly mappedFolderId: string | null;
@@ -182,8 +166,7 @@ function sanitizeCardOrBinaryDocMeta(params: {
   readonly nowMs: number;
 }): LocalDocumentMeta {
   const title = params.rawMeta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT";
-  const ataRaw = (params.rawMeta.ataChapter || "GENERAL").trim().toUpperCase();
-  const ataChapter = ATA_CHAPTERS.includes(ataRaw) ? ataRaw : ataRaw.slice(0, 36) || "GENERAL";
+  const ataChapter = normalizePackAta(params.rawMeta.ataChapter || "GENERAL");
   const eff = Array.from(
     new Set((params.rawMeta.effectivity ?? []).map((f) => normalizeFleetCode(f)).filter(Boolean))
   );
@@ -233,17 +216,12 @@ export async function applyInspectedBackup(
         ? { resolveCompanyPackTaskConflict: options.resolveCompanyPackTaskConflict }
         : {})
     });
-    const prof = getProfile();
     return {
       cancelled: packRes.cancelled,
       docsImported: packRes.docsImported,
       tasksImported: packRes.tasksImported,
       certCardsCount: 0,
-      profileUnlocked:
-        prof.lastName.trim().length > 0 &&
-        /^[A-Z]$/.test(prof.firstInitial.trim().toUpperCase()) &&
-        normalizeStation3(prof.station).length === 3 &&
-        prof.myFleets.fleets.length > 0
+      profileUnlocked: isProfileUnlocked()
     };
   }
 
@@ -530,91 +508,47 @@ export async function applyInspectedBackup(
 
     try {
       await idbRunReadwriteTransaction(storesToMutate, (tx) => {
+        const replaceAll = (storeName: IdbStoreName, items: readonly unknown[]): void => {
+          const st = tx.objectStore(storeName);
+          st.clear();
+          for (const it of items) st.put(it);
+        };
         if (hasProfilePrefsWrites) {
           const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
           if (nextProfileSingleton) profStore.put(nextProfileSingleton);
-          if (nextToolLayout) {
-            profStore.put({ key: "tool_layout_v1", ...nextToolLayout, updatedAt: nowMs });
-          }
+          if (nextToolLayout) profStore.put({ key: "tool_layout_v1", ...nextToolLayout, updatedAt: nowMs });
           if (nextWorkScreenTips !== null) {
-            profStore.put({
-              key: WORK_TIPS_IDB_KEY,
-              mode: nextWorkScreenTips,
-              updatedAt: nowMs
-            } satisfies StoredWorkScreenTipsRecord);
+            profStore.put({ key: WORK_TIPS_IDB_KEY, mode: nextWorkScreenTips, updatedAt: nowMs } satisfies StoredWorkScreenTipsRecord);
           }
           if (nextQuickPings) {
-            profStore.put({
-              key: QUICK_PINGS_IDB_KEY,
-              chips: nextQuickPings,
-              updatedAt: nowMs
-            } satisfies StoredQuickPingsRecord);
+            profStore.put({ key: QUICK_PINGS_IDB_KEY, chips: nextQuickPings, updatedAt: nowMs } satisfies StoredQuickPingsRecord);
           }
           if (nextCustomCalcs !== null) {
-            profStore.put({
-              key: CUSTOM_CALCS_IDB_KEY,
-              items: nextCustomCalcs,
-              updatedAt: nowMs
-            } satisfies StoredCustomCalcsRecord);
+            profStore.put({ key: CUSTOM_CALCS_IDB_KEY, items: nextCustomCalcs, updatedAt: nowMs } satisfies StoredCustomCalcsRecord);
           }
           if (nextPhoneBook !== null) {
-            profStore.put({
-              key: PHONE_BOOK_IDB_KEY,
-              items: nextPhoneBook,
-              updatedAt: nowMs
-            } satisfies StoredPhoneBookRecord);
+            profStore.put({ key: PHONE_BOOK_IDB_KEY, items: nextPhoneBook, updatedAt: nowMs } satisfies StoredPhoneBookRecord);
           }
           if (nextQuickLinks !== null) {
-            profStore.put({
-              key: QUICK_LINKS_IDB_KEY,
-              items: nextQuickLinks,
-              updatedAt: nowMs
-            } satisfies StoredQuickLinksRecord);
+            profStore.put({ key: QUICK_LINKS_IDB_KEY, items: nextQuickLinks, updatedAt: nowMs } satisfies StoredQuickLinksRecord);
           }
           if (nextPhoneLinksPackMeta !== null) {
-            profStore.put({
-              key: PHONE_LINKS_PACK_META_IDB_KEY,
-              packs: nextPhoneLinksPackMeta,
-              updatedAt: nowMs
-            } satisfies StoredPhoneLinksPackMetaRecord);
+            profStore.put({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: nextPhoneLinksPackMeta, updatedAt: nowMs } satisfies StoredPhoneLinksPackMetaRecord);
           }
           if (nextCompanyRoster !== null) profStore.put(nextCompanyRoster);
           if (nextCompanyEtopsPrefs !== null) profStore.put(nextCompanyEtopsPrefs);
         }
-        if (nextKnownTails) {
-          const ktStore = tx.objectStore(IDB_STORES.KNOWN_TAILS);
-          for (const rec of nextKnownTails) ktStore.put(rec);
-        }
+        if (nextKnownTails) for (const rec of nextKnownTails) tx.objectStore(IDB_STORES.KNOWN_TAILS).put(rec);
         if (nextLotoConfig) tx.objectStore(IDB_STORES.LOTO_CONFIG).put(nextLotoConfig);
         if (nextHomeRecord) tx.objectStore(IDB_STORES.HOME_WORKSPACE).put(nextHomeRecord);
-        if (plannedTasks) {
-          const taskStore = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
-          taskStore.clear();
-          for (const t of plannedTasks.nextTasks) taskStore.put(t);
-        }
+        if (plannedTasks) replaceAll(IDB_STORES.TASK_TEMPLATES, plannedTasks.nextTasks);
         if (plannedFolders.newlyCreated.length > 0) {
-          const fldStore = tx.objectStore(IDB_STORES.DOC_FOLDERS);
-          for (const f of plannedFolders.newlyCreated) fldStore.put(f);
+          for (const f of plannedFolders.newlyCreated) tx.objectStore(IDB_STORES.DOC_FOLDERS).put(f);
         }
-        if (docsToPut.length > 0) {
-          const docStore = tx.objectStore(IDB_STORES.DOCS_META);
-          for (const d of docsToPut) docStore.put(d);
-        }
-        if (plannedAircraft) {
-          const acStore = tx.objectStore(IDB_STORES.AIRCRAFT_TABS);
-          acStore.clear();
-          for (const tab of plannedAircraft.nextTabs) acStore.put(tab);
-        }
-        if (nextFavorites !== null) {
-          const favStore = tx.objectStore(IDB_STORES.LOBBY_FAVORITES);
-          favStore.clear();
-          for (const fav of nextFavorites) favStore.put(fav);
-        }
-        if (nextWorkHistory !== null) {
-          const histStore = tx.objectStore(IDB_STORES.WORK_HISTORY);
-          histStore.clear();
-          for (const h of nextWorkHistory) histStore.put(h);
-        }
+        if (docsToPut.length > 0) for (const d of docsToPut) tx.objectStore(IDB_STORES.DOCS_META).put(d);
+        if (plannedAircraft) replaceAll(IDB_STORES.AIRCRAFT_TABS, plannedAircraft.nextTabs);
+        if (nextFavorites !== null) replaceAll(IDB_STORES.LOBBY_FAVORITES, nextFavorites);
+        if (nextWorkHistory !== null) replaceAll(IDB_STORES.WORK_HISTORY, nextWorkHistory);
       });
     } catch (txErr: unknown) {
       await rollbackStagedOpfs();
@@ -666,11 +600,7 @@ export async function applyInspectedBackup(
       docsImported,
       tasksImported: plannedTasks?.importedCount ?? 0,
       certCardsCount: configuredCerts,
-      profileUnlocked:
-        refreshedProf.lastName.trim().length > 0 &&
-        /^[A-Z]$/.test(refreshedProf.firstInitial.trim().toUpperCase()) &&
-        normalizeStation3(refreshedProf.station).length === 3 &&
-        refreshedProf.myFleets.fleets.length > 0
+      profileUnlocked: isProfileUnlocked(refreshedProf)
     };
   });
 }

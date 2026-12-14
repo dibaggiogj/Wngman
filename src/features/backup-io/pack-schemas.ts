@@ -19,7 +19,8 @@ import {
   EtopsSignificantOverrideSchema,
   LocalDocMetaSchema,
   LotoConfigSchema,
-  TaskLotoStepSchema
+  TaskLotoStepSchema,
+  TaskTemplateSchema
 } from "@features/backup-io/backup-schemas";
 import {
   dedupeAndSortFleetRoster,
@@ -31,15 +32,19 @@ import {
   FLEET_ROSTER_SCHEMA,
   FleetRosterEntrySchema,
   isDefaultAllEtopsScope,
+  MAX_PACK_CHANGELOG_RELEASES,
   normalizeEtopsAtaChapterCode,
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
+  PACK_CHANGELOG_FILENAME,
   PackCompanyProfileSchema,
   PackEtopsConfigSchema,
   parseFleetRosterJsonStrict,
+  parsePackChangelogStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   type ValidatedFleetRosterEntry,
+  type ValidatedPackChangelogEntry,
   type ValidatedPackCompanyProfile,
   type ValidatedPackEtopsConfig
 } from "@features/backup-io/pack-etops-roster";
@@ -59,12 +64,15 @@ export {
   normalizeEtopsAtaChapterCode,
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
+  PACK_CHANGELOG_FILENAME,
   PackCompanyProfileSchema,
   PackEtopsConfigSchema,
   parseFleetRosterJsonStrict,
+  parsePackChangelogStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   type ValidatedFleetRosterEntry,
+  type ValidatedPackChangelogEntry,
   type ValidatedPackCompanyProfile,
   type ValidatedPackEtopsConfig
 };
@@ -220,27 +228,8 @@ export const PackTaskEntrySchema = z
     etopsScope: EtopsScopeSchema.optional(),
     etopsSignificantOverride: EtopsSignificantOverrideSchema.optional(),
     lotoSteps: z.array(PackTaskLotoStepSchema).max(120).optional().default([]),
-    cowlSteps: z
-      .array(
-        z.object({
-          id: z.string().max(80).optional(),
-          cardId: z.string().trim().min(1).max(80),
-          label: z.string().trim().min(1).max(80)
-        })
-      )
-      .max(64)
-      .optional()
-      .default([]),
-    noteSteps: z
-      .array(
-        z.object({
-          id: z.string().max(80).optional(),
-          text: z.string().trim().min(1).max(600)
-        })
-      )
-      .max(120)
-      .optional()
-      .default([])
+    cowlSteps: TaskTemplateSchema.shape.cowlSteps,
+    noteSteps: TaskTemplateSchema.shape.noteSteps
   })
   .transform((t) => {
     const fleets = sortFleetCodes(t.fleets ?? t.effectivity ?? []);
@@ -277,14 +266,28 @@ export const PackLotoConfigSchema = LotoConfigSchema.extend({
   customDoors: cfg.customDoors ?? []
 }));
 
+const packDirBaseShape = {
+  packItemId: PackItemIdSchema,
+  description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
+  category: z.string().trim().min(1).max(32),
+  stations: z.array(z.string().trim().min(2).max(8)).min(1).max(200)
+};
+
+function assertNonPersonalPackCat(categoryRaw: string, noun: string, ctx: z.RefinementCtx): void {
+  const cat = normalizeCompanyCategoryName(categoryRaw);
+  if (!cat || cat === "PERSONAL") {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `COMPANY ${noun} ENTRY REQUIRES A NON-PERSONAL CATEGORY`
+    });
+  }
+}
+
 export const PackPhoneEntrySchema = z
   .object({
-    packItemId: PackItemIdSchema,
+    ...packDirBaseShape,
     name: z.string().trim().min(1).max(MAX_PHONE_NAME_LEN),
-    number: z.string().trim().min(1).max(MAX_PHONE_NUMBER_LEN),
-    description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
-    category: z.string().trim().min(1).max(32),
-    stations: z.array(z.string().trim().min(2).max(8)).min(1).max(200)
+    number: z.string().trim().min(1).max(MAX_PHONE_NUMBER_LEN)
   })
   .superRefine((entry, ctx) => {
     const formatted = formatPhoneDisplay(entry.number);
@@ -294,13 +297,7 @@ export const PackPhoneEntrySchema = z
         message: `INVALID PHONE NUMBER FOR "${entry.name}"`
       });
     }
-    const cat = normalizeCompanyCategoryName(entry.category);
-    if (!cat || cat === "PERSONAL") {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "COMPANY PHONE ENTRY REQUIRES A NON-PERSONAL CATEGORY"
-      });
-    }
+    assertNonPersonalPackCat(entry.category, "PHONE", ctx);
   })
   .transform((entry) => ({
     packItemId: entry.packItemId,
@@ -313,12 +310,9 @@ export const PackPhoneEntrySchema = z
 
 export const PackLinkEntrySchema = z
   .object({
-    packItemId: PackItemIdSchema,
+    ...packDirBaseShape,
     title: z.string().trim().min(1).max(MAX_LINK_TITLE_LEN),
-    url: z.string().trim().min(1).max(MAX_LINK_URL_LEN),
-    description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
-    category: z.string().trim().min(1).max(32),
-    stations: z.array(z.string().trim().min(2).max(8)).min(1).max(200)
+    url: z.string().trim().min(1).max(MAX_LINK_URL_LEN)
   })
   .superRefine((entry, ctx) => {
     const checked = normalizeAndValidateQuickLinkUrl(entry.url);
@@ -328,13 +322,7 @@ export const PackLinkEntrySchema = z
         message: `INVALID HTTPS LINK FOR "${entry.title}": ${checked.error}`
       });
     }
-    const cat = normalizeCompanyCategoryName(entry.category);
-    if (!cat || cat === "PERSONAL") {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "COMPANY LINK ENTRY REQUIRES A NON-PERSONAL CATEGORY"
-      });
-    }
+    assertNonPersonalPackCat(entry.category, "LINK", ctx);
   })
   .transform((entry) => {
     const checked = normalizeAndValidateQuickLinkUrl(entry.url);
@@ -366,6 +354,14 @@ export const MasterPackZipManifestSchema = z.object({
   fleetRosterSha256: Sha256HexSchema.optional(),
   fleetRosterCount: z.number().int().nonnegative().max(10_000).optional(),
   etopsTailCount: z.number().int().nonnegative().max(10_000).optional(),
+  changelogFile: z.literal(PACK_CHANGELOG_FILENAME).optional(),
+  changelogSha256: Sha256HexSchema.optional(),
+  changelogCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(MAX_PACK_CHANGELOG_RELEASES)
+    .optional(),
   categories: z
     .array(z.string().trim().min(1).max(32))
     .max(24)
@@ -415,6 +411,11 @@ export function parseMasterPackManifestStrict(
         "FLEET ROSTER MUST BE STORED IN STANDALONE FLEET-ROSTER.JSON OUTSIDE MANIFEST.JSON"
       );
     }
+    if ("changelog" in rawInput || "releaseHistory" in rawInput) {
+      throw new Error(
+        "CHANGELOG MUST BE STORED IN STANDALONE CHANGELOG.JSON OUTSIDE MANIFEST.JSON"
+      );
+    }
   }
   const parsed = MasterPackZipManifestSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -430,6 +431,7 @@ export interface InspectedCompanyPackPayload {
   readonly manifest: ValidatedMasterPackManifest;
   readonly binaryByEntryPath: Readonly<Record<string, Uint8Array>>;
   readonly fleetRoster: readonly ValidatedFleetRosterEntry[];
+  readonly changelog?: readonly ValidatedPackChangelogEntry[];
 }
 
 export function resolveActivePackItemIdSet<
@@ -485,30 +487,42 @@ export async function validateAndBuildMasterPackPayload(
     binaryByEntryPath[entry.zipEntryPath] = bytes;
   }
 
-  let fleetRoster: ValidatedFleetRosterEntry[] = [];
-  if (manifest.fleetRosterFile === FLEET_ROSTER_FILENAME) {
-    const rosterBytes = files[FLEET_ROSTER_FILENAME];
-    if (
-      !rosterBytes ||
-      rosterBytes.byteLength === 0 ||
-      rosterBytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
-    ) {
-      throw new Error("MISSING OR OVERSIZED FLEET-ROSTER.JSON IN MASTER PACK");
+  const loadJsonSidecar = async <T>(
+    enabled: boolean,
+    fileName: string,
+    expectedSha: string | undefined,
+    parseFn: (raw: unknown) => T[]
+  ): Promise<T[]> => {
+    if (!enabled) return [];
+    const bytes = files[fileName];
+    const upper = fileName.toUpperCase();
+    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES) {
+      throw new Error(`MISSING OR OVERSIZED ${upper} IN MASTER PACK`);
     }
-    if (
-      manifest.fleetRosterSha256 &&
-      (await sha256Hex(rosterBytes)) !== manifest.fleetRosterSha256
-    ) {
-      throw new Error("CHECKSUM MISMATCH FOR FLEET-ROSTER.JSON");
+    if (expectedSha && (await sha256Hex(bytes)) !== expectedSha) {
+      throw new Error(`CHECKSUM MISMATCH FOR ${upper}`);
     }
-    let rawRosterJson: unknown;
+    let rawJson: unknown;
     try {
-      rawRosterJson = JSON.parse(new TextDecoder().decode(rosterBytes));
+      rawJson = JSON.parse(new TextDecoder().decode(bytes));
     } catch {
-      throw new Error("INVALID JSON IN FLEET-ROSTER.JSON");
+      throw new Error(`INVALID JSON IN ${upper}`);
     }
-    fleetRoster = parseFleetRosterJsonStrict(rawRosterJson);
-  }
+    return parseFn(rawJson);
+  };
 
-  return { manifest, binaryByEntryPath, fleetRoster };
+  const fleetRoster = await loadJsonSidecar(
+    manifest.fleetRosterFile === FLEET_ROSTER_FILENAME,
+    FLEET_ROSTER_FILENAME,
+    manifest.fleetRosterSha256,
+    parseFleetRosterJsonStrict
+  );
+  const changelog = await loadJsonSidecar(
+    manifest.changelogFile === PACK_CHANGELOG_FILENAME,
+    PACK_CHANGELOG_FILENAME,
+    manifest.changelogSha256,
+    parsePackChangelogStrict
+  );
+
+  return { manifest, binaryByEntryPath, fleetRoster, changelog };
 }

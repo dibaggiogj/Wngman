@@ -40,18 +40,36 @@ function buildDocumentFileName(doc: LocalDocumentMeta): string {
   );
 }
 
+async function readDocExportBlob(doc: LocalDocumentMeta): Promise<Blob | null> {
+  const blob =
+    doc.kind === "card"
+      ? new Blob([doc.cardBody], { type: "text/plain;charset=utf-8" })
+      : await readDocumentBlob(doc.id);
+  if (!blob) showToast("LOCAL DOCUMENT FILE NOT AVAILABLE", "error");
+  return blob;
+}
+
+function mkViewerBtn(
+  className: string,
+  label: string,
+  onClick?: () => void,
+  ariaLabel?: string
+): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = className;
+  if (label) b.textContent = label;
+  if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
+  if (onClick) b.addEventListener("click", onClick);
+  return b;
+}
+
 export async function saveLocalDocumentToDevice(
   doc: LocalDocumentMeta
 ): Promise<void> {
   try {
-    const blob =
-      doc.kind === "card"
-        ? new Blob([doc.cardBody], { type: "text/plain;charset=utf-8" })
-        : await readDocumentBlob(doc.id);
-    if (!blob) {
-      showToast("LOCAL DOCUMENT FILE NOT AVAILABLE", "error");
-      return;
-    }
+    const blob = await readDocExportBlob(doc);
+    if (!blob) return;
     const fileName = buildDocumentFileName(doc);
     downloadBlobWithTtl(blob, fileName);
     showToast(`SAVED ${fileName.toUpperCase()}`, "success");
@@ -66,15 +84,8 @@ export async function shareOrDownloadLocalDocument(
   gestureStartedAtMs = Date.now()
 ): Promise<void> {
   try {
-    const blob =
-      doc.kind === "card"
-        ? new Blob([doc.cardBody], { type: "text/plain;charset=utf-8" })
-        : await readDocumentBlob(doc.id);
-    if (!blob) {
-      showToast("LOCAL DOCUMENT FILE NOT AVAILABLE", "error");
-      return;
-    }
-
+    const blob = await readDocExportBlob(doc);
+    if (!blob) return;
     const fileName = buildDocumentFileName(doc);
     const typedBlob =
       blob.type === (doc.mimeType || blob.type)
@@ -119,12 +130,7 @@ function openDocumentFullscreenOverlay(
 
       const controls = document.createElement("div");
       controls.className = "cam-controls-rail";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "cam-close-btn";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      controls.appendChild(closeBtn);
+      controls.appendChild(mkViewerBtn("cam-close-btn", "CLOSE", handle.close));
 
       stage.appendChild(controls);
       bodyEl.appendChild(stage);
@@ -173,17 +179,18 @@ export function openDocumentViewerModal(
       rightControls.className = "doc-viewer-zoom-row";
       rightControls.dataset.singleRow = "true";
 
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "btn-secondary btn-icon-sq";
-      setButtonIcon(saveBtn, "save", "SAVE DOCUMENT");
-      saveBtn.addEventListener("click", () => {
+      const saveBtn = mkViewerBtn("btn-secondary btn-icon-sq", "", () => {
         void saveLocalDocumentToDevice(doc);
       });
+      setButtonIcon(saveBtn, "save", "SAVE DOCUMENT");
 
-      const shareBtn = document.createElement("button");
-      shareBtn.type = "button";
-      shareBtn.className = "btn-secondary btn-icon-sq";
+      const shareBtn = mkViewerBtn("btn-secondary btn-icon-sq", "", () => {
+        if (doc.kind === "card" && callbacks.onShareCardQr) {
+          void callbacks.onShareCardQr(doc);
+        } else {
+          void shareOrDownloadLocalDocument(doc, Date.now());
+        }
+      });
       setButtonIcon(
         shareBtn,
         doc.kind === "card" && callbacks.onShareCardQr ? "qrFinder" : "share",
@@ -191,17 +198,8 @@ export function openDocumentViewerModal(
           ? "QR / SHARE QUICK REF CARD"
           : "SHARE DOCUMENT"
       );
-      shareBtn.addEventListener("click", () => {
-        if (doc.kind === "card" && callbacks.onShareCardQr) {
-          void callbacks.onShareCardQr(doc);
-        } else {
-          void shareOrDownloadLocalDocument(doc, Date.now());
-        }
-      });
 
-      const fsBtn = document.createElement("button");
-      fsBtn.type = "button";
-      fsBtn.className = "btn-secondary btn-icon-sq";
+      const fsBtn = mkViewerBtn("btn-secondary btn-icon-sq", "");
       setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
 
       toolbar.append(metaSpan, rightControls);
@@ -264,23 +262,9 @@ export function openDocumentViewerModal(
 
       if (doc.kind === "image") {
         let zoomPct = 100;
-        const zoomOutBtn = document.createElement("button");
-        zoomOutBtn.type = "button";
-        zoomOutBtn.className = "btn-secondary btn-xs";
-        zoomOutBtn.textContent = "−";
-        zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-
-        const zoomResetBtn = document.createElement("button");
-        zoomResetBtn.type = "button";
-        zoomResetBtn.className = "btn-secondary btn-xs";
-        zoomResetBtn.textContent = "100%";
-        zoomResetBtn.setAttribute("aria-label", "RESET ZOOM");
-
-        const zoomInBtn = document.createElement("button");
-        zoomInBtn.type = "button";
-        zoomInBtn.className = "btn-secondary btn-xs";
-        zoomInBtn.textContent = "+";
-        zoomInBtn.setAttribute("aria-label", "ZOOM IN");
+        const zoomOutBtn = mkViewerBtn("btn-secondary btn-xs", "−", undefined, "ZOOM OUT");
+        const zoomResetBtn = mkViewerBtn("btn-secondary btn-xs", "100%", undefined, "RESET ZOOM");
+        const zoomInBtn = mkViewerBtn("btn-secondary btn-xs", "+", undefined, "ZOOM IN");
 
         rightControls.append(
           zoomOutBtn,

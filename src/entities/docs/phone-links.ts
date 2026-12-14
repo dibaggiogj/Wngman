@@ -32,6 +32,7 @@ import {
   type PhoneLinksPackCategoryMeta,
   type QuickLinkDraft,
   type QuickLinkRecord,
+  type StoredPackReleaseNoteEntry,
   type StoredPhoneBookRecord,
   type StoredPhoneLinksPackMetaRecord,
   type StoredQuickLinksRecord,
@@ -78,6 +79,7 @@ export {
   type PhoneLinksPackCategoryMeta,
   type QuickLinkDraft,
   type QuickLinkRecord,
+  type StoredPackReleaseNoteEntry,
   type StoredPhoneBookRecord,
   type StoredPhoneLinksPackMetaRecord,
   type StoredQuickLinksRecord,
@@ -247,14 +249,23 @@ export async function upsertPhoneLinksPackMeta(entry: {
   readonly packId: string;
   readonly packName: string;
   readonly categories: readonly string[];
+  readonly version?: string;
+  readonly releaseHistory?: readonly StoredPackReleaseNoteEntry[];
 }): Promise<void> {
   await ensurePhoneLinksPackMetaLoaded();
+  const prev = packMetaCache.find((p) => p.packId === entry.packId);
   const nextRaw = [
     ...packMetaCache.filter((p) => p.packId !== entry.packId),
     {
       packId: entry.packId,
       packName: entry.packName,
-      categories: entry.categories,
+      categories: [...(prev?.categories ?? []), ...entry.categories],
+      ...((entry.version ?? prev?.version)
+        ? { version: entry.version ?? prev?.version }
+        : {}),
+      ...((entry.releaseHistory ?? prev?.releaseHistory)
+        ? { releaseHistory: entry.releaseHistory ?? prev?.releaseHistory }
+        : {}),
       updatedAt: Date.now()
     }
   ];

@@ -5,11 +5,16 @@ import {
 import {
   deleteTaskTemplate, getAllTaskTemplates, hasAnyEtopsScopedTasks, type TaskTemplateRecord
 } from "@entities/tasks/store";
+import { makeLibBtn } from "@pages/library/doc-editor-modal";
 import { openTaskEditorModal } from "@pages/library/doc-task-modals";
 import {
+  formatDocKindBadgeText,
   openDocRowActionsSheet, openFolderActionsSheet, openFolderNameModal
 } from "@pages/library/library-folder-modals";
-import { openLibraryGuideModal } from "@pages/library/library-guide-modal";
+import {
+  openLibraryGuideModal,
+  openLibraryZipBackupModal
+} from "@pages/library/library-guide-modal";
 import {
   createSortModeToggleButton, type LibraryDocViewMode, type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
@@ -20,10 +25,11 @@ import {
 } from "@shared/lib/etops-rules";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
-import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
+
+export { openLibraryZipBackupModal };
 
 const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
 
@@ -41,102 +47,15 @@ export function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
   } catch { /* Ignore storage write errors */ }
 }
 
-export function openLibraryZipBackupModal(): void {
-  openCustomModal({
-    id: "modal_lib_zip_backup",
-    title: "LIBRARY .ZIP BACKUP",
-    size: "sm",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      const note = document.createElement("div");
-      note.className = "muted";
-      note.style.cssText = "font-size:0.78rem;font-weight:800;line-height:1.45;text-align:center";
-      setNonDanglingText(
-        note,
-        "EXPORT OR IMPORT ALL LOCAL DOCUMENTS, 2-LEVEL FOLDERS, PERSONAL TASKS & LOTO CONFIG."
-      );
-
-      const list = document.createElement("div");
-      list.className = "lib-action-sheet-list";
-
-      const exportZipBtn = document.createElement("button");
-      exportZipBtn.type = "button";
-      exportZipBtn.id = "btn-lib-export-zip";
-      exportZipBtn.className = "btn-primary";
-      exportZipBtn.textContent = "EXPORT LIBRARY (.ZIP)";
-      exportZipBtn.addEventListener("click", () => {
-        handle.close();
-        void loadLazyChunk("BACKUP_EXPORT_LIB", () =>
-          import("@features/backup-io/backup-modals")
-        )
-          .then((m) => m.exportLibraryZipArchive())
-          .catch(() => showToast("LIBRARY EXPORT UNAVAILABLE", "error"));
-      });
-
-      const importZipBtn = document.createElement("button");
-      importZipBtn.type = "button";
-      importZipBtn.id = "btn-lib-import-zip";
-      importZipBtn.className = "btn-secondary";
-      importZipBtn.textContent = "IMPORT LIBRARY (.ZIP)";
-      importZipBtn.addEventListener("click", () => {
-        handle.close();
-        void (async () => {
-          const file = await pickLocalFile(".zip,.json,application/zip,application/json");
-          if (!file) return;
-          try {
-            const modals = await loadLazyChunk("BACKUP_MODALS_LIB", () =>
-              import("@features/backup-io/backup-modals")
-            );
-            const pkg = await modals.inspectBackupFile(file);
-            if (pkg.kind === "company_pack_zip") {
-              await modals.openCompanyPackPreviewModal(pkg);
-              return;
-            }
-            const res = await modals.applyInspectedBackup(
-              pkg,
-              modals.createInteractiveBackupRestoreOptions()
-            );
-            showToast(
-              `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
-              "success"
-            );
-          } catch (err: unknown) {
-            showToast(
-              err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED",
-              "error"
-            );
-          }
-        })();
-      });
-
-      list.append(exportZipBtn, importZipBtn);
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      actions.appendChild(closeBtn);
-
-      bodyEl.append(note, list, actions);
-    }
-  });
-}
-
 export function createLibraryNewFolderButton(
   getParentFolderId: () => string | null
 ): HTMLButtonElement {
-  const newFolderBtn = document.createElement("button");
-  newFolderBtn.type = "button";
-  newFolderBtn.className = "btn-secondary lib-new-folder-btn";
-  newFolderBtn.id = "btn-lib-new-folder";
-  newFolderBtn.textContent = "+ NEW FOLDER";
-  newFolderBtn.addEventListener("click", () => {
-    openFolderNameModal({ mode: "create", parentId: getParentFolderId() });
-  });
-  return newFolderBtn;
+  return makeLibBtn(
+    "btn-secondary lib-new-folder-btn",
+    "+ NEW FOLDER",
+    () => openFolderNameModal({ mode: "create", parentId: getParentFolderId() }),
+    "btn-lib-new-folder"
+  );
 }
 
 export function renderLibraryFolderBar(options: {
@@ -263,14 +182,56 @@ export function groupItemsByEtopsScope<T extends { readonly title: string }>(
   return out;
 }
 
-function formatDocKindBadgeText(kind: LocalDocKind): string {
-  if (kind === "pdf") return "PDF";
-  if (kind === "image") return "IMG";
-  return "CARD";
-}
-
 function getDocKindBadgeClass(_kind: LocalDocKind): string {
   return "doc-kind-badge";
+}
+
+export function appendGroupedLibraryFolders<T>(options: {
+  readonly hostEl: HTMLElement;
+  readonly groups: readonly [string, readonly T[]][];
+  readonly isEtopsMode: boolean;
+  readonly expandedKeys: Set<string>;
+  readonly countClassName: string;
+  readonly buildRow: (item: T) => HTMLElement;
+  readonly onRepopulate: () => void;
+}): void {
+  for (const [groupKey, bucket] of options.groups) {
+    const folder = document.createElement("div");
+    folder.className = "doc-folder";
+    const isOpen = options.isEtopsMode ? true : options.expandedKeys.has(groupKey);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "doc-folder-toggle";
+    const s1 = document.createElement("span");
+    s1.className = "doc-folder-head-lead";
+    const ataTxt = document.createElement("span");
+    setNonDanglingText(ataTxt, groupKey);
+    s1.append(
+      createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
+        className: "ui-disclosure-chevron"
+      }),
+      ataTxt
+    );
+    const s2 = document.createElement("span");
+    s2.className = options.countClassName;
+    s2.textContent = String(bucket.length);
+    toggle.append(s1, s2);
+
+    const body = document.createElement("div");
+    body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
+    for (const item of bucket) body.appendChild(options.buildRow(item));
+    toggle.addEventListener("click", () => {
+      if (options.isEtopsMode) {
+        body.classList.toggle("hidden");
+        return;
+      }
+      if (options.expandedKeys.has(groupKey)) options.expandedKeys.delete(groupKey);
+      else options.expandedKeys.add(groupKey);
+      options.onRepopulate();
+    });
+    folder.append(toggle, body);
+    options.hostEl.appendChild(folder);
+  }
 }
 
 export function openQrHelpModal(): void {
@@ -473,45 +434,29 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   const actions = document.createElement("div");
   actions.className = "doc-item-actions";
 
-  const qrBtn = document.createElement("button");
-  qrBtn.type = "button";
-  qrBtn.className = "btn-primary btn-xs";
-  setNonDanglingText(qrBtn, "QR / SHARE");
-  qrBtn.addEventListener("click", () => {
-    void loadLazyChunk("QR_SHARE_TASK", () =>
-      import("@features/qr-sync/qr-modals")
-    )
-      .then(({ shareTaskTemplateViaQrOrFile }) =>
-        shareTaskTemplateViaQrOrFile(task)
-      )
+  const qrBtn = makeLibBtn("btn-primary btn-xs", "", () => {
+    void loadLazyChunk("QR_SHARE_TASK", () => import("@features/qr-sync/qr-modals"))
+      .then(({ shareTaskTemplateViaQrOrFile }) => shareTaskTemplateViaQrOrFile(task))
       .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
   });
+  setNonDanglingText(qrBtn, "QR / SHARE");
 
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "btn-secondary btn-xs";
-  editBtn.textContent = "EDIT";
-  editBtn.addEventListener("click", openTaskEditor);
-
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "btn-secondary btn-xs";
-  delBtn.textContent = "DELETE";
-  delBtn.addEventListener("click", () => {
-    void (async () => {
-      const ok = await openConfirmModal({
+  actions.append(
+    qrBtn,
+    makeLibBtn("btn-secondary btn-xs", "EDIT", openTaskEditor),
+    makeLibBtn("btn-secondary btn-xs", "DELETE", () => {
+      void openConfirmModal({
         message: `DELETE "${task.title}"?`,
         confirmLabel: "DELETE",
         cancelLabel: "CANCEL",
         tone: "danger"
+      }).then(async (ok) => {
+        if (!ok) return;
+        await deleteTaskTemplate(task.id);
+        showToast("TASK DELETED", "info");
       });
-      if (!ok) return;
-      await deleteTaskTemplate(task.id);
-      showToast("TASK DELETED", "info");
-    })();
-  });
-
-  actions.append(qrBtn, editBtn, delBtn);
+    })
+  );
   row.append(main, actions);
   return row;
 }
@@ -549,27 +494,20 @@ export function renderLibraryTasksPane(
   tbTop.className = "lib-tasks-action-row";
   tbTop.dataset.singleRow = "true";
 
-  const newBtn = document.createElement("button");
-  newBtn.type = "button";
-  newBtn.className = "btn-primary lib-tasks-new-btn";
-  newBtn.id = "btn-lib-new-task";
-  newBtn.textContent = "+ NEW TASK";
+  const newBtn = makeLibBtn(
+    "btn-primary lib-tasks-new-btn",
+    "+ NEW TASK",
+    () => openTaskEditorModal(),
+    "btn-lib-new-task"
+  );
   newBtn.setAttribute("aria-label", "NEW TASK");
-  newBtn.addEventListener("click", () => {
-    openTaskEditorModal();
-  });
 
-  const cfgBtn = document.createElement("button");
-  cfgBtn.type = "button";
-  cfgBtn.className = "btn-secondary lib-tasks-cfg-btn btn-with-icon";
-  cfgBtn.append(createUiIcon("gear"), document.createTextNode("LOTO CONFIG"));
-  cfgBtn.addEventListener("click", () => {
-    void loadLazyChunk("LOTO_CONFIG_MODAL", () =>
-      import("@pages/aircraft/loto-config-modal")
-    )
+  const cfgBtn = makeLibBtn("btn-secondary lib-tasks-cfg-btn btn-with-icon", "", () => {
+    void loadLazyChunk("LOTO_CONFIG_MODAL", () => import("@pages/aircraft/loto-config-modal"))
       .then(({ openLotoConfigModal }) => openLotoConfigModal("items"))
       .catch(() => showToast("LOTO CONFIG UNAVAILABLE", "error"));
   });
+  cfgBtn.append(createUiIcon("gear"), document.createTextNode("LOTO CONFIG"));
 
   const tasksListHost = document.createElement("div");
   tasksListHost.className = "doc-items-stack";
@@ -610,43 +548,15 @@ export function renderLibraryTasksPane(
       sortMode === "etops"
         ? groupItemsByEtopsScope(filtered, (t) => t.etopsScope)
         : groupItemsByAta(filtered);
-    for (const [ata, bucket] of groupedTasks) {
-      const folder = document.createElement("div");
-      folder.className = "doc-folder";
-      const isOpen = sortMode === "etops" ? true : expandedAtas.has(ata);
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "doc-folder-toggle";
-      const s1 = document.createElement("span");
-      s1.className = "doc-folder-head-lead";
-      const ataTxt = document.createElement("span");
-      setNonDanglingText(ataTxt, ata);
-      s1.append(
-        createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
-          className: "ui-disclosure-chevron"
-        }),
-        ataTxt
-      );
-      const s2 = document.createElement("span");
-      s2.className = "toolbox-placement-tag";
-      s2.textContent = String(bucket.length);
-      toggle.append(s1, s2);
-
-      const body = document.createElement("div");
-      body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
-      for (const t of bucket) body.appendChild(buildLibraryTaskRow(t));
-      toggle.addEventListener("click", () => {
-        if (sortMode === "etops") {
-          body.classList.toggle("hidden");
-          return;
-        }
-        if (expandedAtas.has(ata)) expandedAtas.delete(ata);
-        else expandedAtas.add(ata);
-        populateTasksList();
-      });
-      folder.append(toggle, body);
-      tasksListHost.appendChild(folder);
-    }
+    appendGroupedLibraryFolders({
+      hostEl: tasksListHost,
+      groups: groupedTasks,
+      isEtopsMode: sortMode === "etops",
+      expandedKeys: expandedAtas,
+      countClassName: "toolbox-placement-tag",
+      buildRow: buildLibraryTaskRow,
+      onRepopulate: populateTasksList
+    });
   };
 
   const taskSortCtrl = createSortModeToggleButton(

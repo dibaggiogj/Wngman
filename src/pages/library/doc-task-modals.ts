@@ -16,6 +16,8 @@ import {
 import {
   buildAtaSelect,
   computeInitialExpandedOems,
+  makeLibBtn,
+  makeLibFieldGroup,
   openDocumentEditorModal,
   type DocumentEditorModalOptions
 } from "@pages/library/doc-editor-modal";
@@ -65,45 +67,25 @@ export function openTaskEditorModal(
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
-      const titleGroup = document.createElement("div");
-      titleGroup.className = "field-group";
-      const titleLbl = document.createElement("label");
-      titleLbl.textContent = "TASK TITLE";
       const titleInput = document.createElement("input");
       titleInput.type = "text";
       titleInput.maxLength = 72;
       titleInput.placeholder = "E.G., IDG OIL FILTER REPLACEMENT...";
       titleInput.value = existing?.title ?? "";
-      titleGroup.append(titleLbl, titleInput);
+      const titleGroup = makeLibFieldGroup("TASK TITLE", titleInput);
 
-      const ataGroup = document.createElement("div");
-      ataGroup.className = "field-group";
-      const ataLbl = document.createElement("label");
-      ataLbl.textContent = "ATA CHAPTER";
       const ataSelect = buildAtaSelect(existing?.ataChapter ?? "GENERAL");
-      ataGroup.append(ataLbl, ataSelect);
+      const ataGroup = makeLibFieldGroup("ATA CHAPTER", ataSelect);
 
-      const effGroup = document.createElement("div");
-      effGroup.className = "field-group";
-      const effLbl = document.createElement("label");
-      effLbl.textContent = "FLEET EFFECTIVITY";
       const effHost = document.createElement("div");
-      effHost.style.display = "flex";
-      effHost.style.flexDirection = "column";
-      effHost.style.gap = "8px";
-      effGroup.append(effLbl, effHost);
+      effHost.style.cssText = "display:flex;flex-direction:column;gap:8px";
+      const effGroup = makeLibFieldGroup("FLEET EFFECTIVITY", effHost);
 
       const stepPillBar = document.createElement("div");
       stepPillBar.className = "step-pill-3";
-      const lotoTabBtn = document.createElement("button");
-      lotoTabBtn.type = "button";
-      lotoTabBtn.className = "step-pill-btn";
-      const cowlTabBtn = document.createElement("button");
-      cowlTabBtn.type = "button";
-      cowlTabBtn.className = "step-pill-btn";
-      const noteTabBtn = document.createElement("button");
-      noteTabBtn.type = "button";
-      noteTabBtn.className = "step-pill-btn";
+      const lotoTabBtn = makeLibBtn("step-pill-btn", "");
+      const cowlTabBtn = makeLibBtn("step-pill-btn", "");
+      const noteTabBtn = makeLibBtn("step-pill-btn", "");
       stepPillBar.append(lotoTabBtn, cowlTabBtn, noteTabBtn);
 
       const stepBody = document.createElement("div");
@@ -165,21 +147,6 @@ export function openTaskEditorModal(
             stepBody.appendChild(row);
           }
 
-          const makeStepField = <T extends HTMLElement>(
-            lblText: string,
-            ctrlId: string,
-            ctrl: T
-          ): HTMLDivElement => {
-            const grp = document.createElement("div");
-            grp.className = "field-group";
-            const lbl = document.createElement("label");
-            lbl.htmlFor = ctrlId;
-            lbl.textContent = lblText;
-            ctrl.id = ctrlId;
-            grp.append(lbl, ctrl);
-            return grp;
-          };
-
           const typeSel = document.createElement("select");
           for (const t of cfg.lotoTypes) {
             const opt = document.createElement("option");
@@ -216,7 +183,7 @@ export function openTaskEditorModal(
               inp.placeholder = f.placeholder || f.label;
               inp.maxLength = 48;
               customHost.appendChild(
-                makeStepField(f.label, `inp-task-loto-custom-${cIdx}`, inp)
+                makeLibFieldGroup(f.label, inp, `inp-task-loto-custom-${cIdx}`)
               );
               customRefs.set(f.label, inp);
             }
@@ -262,9 +229,9 @@ export function openTaskEditorModal(
             renderStepPanel();
           });
           stepBody.append(
-            makeStepField("LOTO TYPE", "sel-task-loto-type", typeSel),
-            makeStepField("PANEL / LOCATION", "inp-task-loto-loc", locIn),
-            makeStepField("DESCRIPTION", "inp-task-loto-desc", descIn),
+            makeLibFieldGroup("LOTO TYPE", typeSel, "sel-task-loto-type"),
+            makeLibFieldGroup("PANEL / LOCATION", locIn, "inp-task-loto-loc"),
+            makeLibFieldGroup("DESCRIPTION", descIn, "inp-task-loto-desc"),
             customHost,
             addBtn
           );
@@ -325,24 +292,14 @@ export function openTaskEditorModal(
           stepBody.appendChild(row);
         }
 
-        const noteGroup = document.createElement("div");
-        noteGroup.className = "field-group";
-        const noteLbl = document.createElement("label");
-        noteLbl.htmlFor = "inp-task-note-step";
-        noteLbl.textContent = "CHECKLIST NOTE";
         const noteArea = document.createElement("textarea");
-        noteArea.id = "inp-task-note-step";
         noteArea.rows = 3;
         noteArea.maxLength = 400;
         noteArea.placeholder =
           "TYPE CHECKLIST NOTE STEP (MULTI-LINE TEXT STAYS TOGETHER AS ONE CHECKABLE ROW)...";
-        noteGroup.append(noteLbl, noteArea);
+        const noteGroup = makeLibFieldGroup("CHECKLIST NOTE", noteArea, "inp-task-note-step");
 
-        const addNoteBtn = document.createElement("button");
-        addNoteBtn.type = "button";
-        addNoteBtn.className = "btn-secondary";
-        addNoteBtn.textContent = "+ ADD NOTE STEP";
-        addNoteBtn.addEventListener("click", () => {
+        const addNoteBtn = makeLibBtn("btn-secondary", "+ ADD NOTE STEP", () => {
           const clean = noteArea.value.replace(/\r\n/g, "\n").trim().toUpperCase();
           if (!clean) return;
           noteSteps = [...noteSteps, { id: makeId("tnote"), text: clean }];
@@ -378,15 +335,8 @@ export function openTaskEditorModal(
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "btn-primary";
-      saveBtn.textContent = "SAVE TASK";
+      const cancelBtn = makeLibBtn("btn-secondary", "CANCEL");
+      const saveBtn = makeLibBtn("btn-primary", "SAVE TASK");
 
       refreshFleetUi();
       renderStepPanel();
