@@ -11,6 +11,7 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   background-color: var(--bg);
   color: var(--text);
   padding: calc(16px + env(safe-area-inset-top, 0px))
@@ -70,6 +71,7 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   gap: 0;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -281,7 +283,9 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   text-align: left;
 }
 
-.studio-select-row:hover:not(:disabled) { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .studio-select-row:hover:not(:disabled) { background-color: var(--surface-hover); }
+}
 
 .studio-select-row.active,
 .studio-folder-tree-row.active {
@@ -454,6 +458,7 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   flex-direction: column;
   max-height: 260px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-top: 1px solid var(--border);
 }
 .studio-bulk-row { display: flex; flex-direction: column; gap: 3px; padding: 8px 6px; border-bottom: 1px solid var(--border); }
@@ -488,7 +493,9 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   min-height: 44px; padding: 6px 10px; background-color: transparent; color: var(--accent-ink);
   border: 1px solid var(--border); border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 800; cursor: pointer;
 }
-.studio-inline-jump-link:hover { background-color: var(--surface-hover); border-color: var(--accent); }
+@media (hover: hover) {
+  .studio-inline-jump-link:hover { background-color: var(--surface-hover); border-color: var(--accent); }
+}
 
 .studio-choice-chip.is-orphan-fleet,
 .studio-orphan-fleet-badge {
@@ -510,14 +517,14 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
 }
 
 .studio-preview-stage {
-  display: flex; justify-content: center; align-items: flex-start; max-height: 62vh; overflow: auto;
+  display: flex; justify-content: center; align-items: flex-start; max-height: 62vh; overflow: auto; overscroll-behavior: contain;
   padding: 12px; background-color: var(--elev-2-well); border: 1px solid var(--border); border-radius: var(--radius-ctrl);
 }
 .studio-preview-pdf-canvas,
 .studio-preview-img { max-width: 100%; height: auto; display: block; }
 .studio-preview-card-surface {
   white-space: pre-wrap; padding: 12px; background-color: var(--surface);
-  border: 1px solid var(--border); border-radius: var(--radius-ctrl); max-height: 56vh; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-ctrl); max-height: 56vh; overflow-y: auto; overscroll-behavior: contain;
 }
 .studio-preview-etops-banner {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
@@ -527,7 +534,9 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
 
 .studio-sim-filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
 .studio-list-row.is-selectable { width: 100%; text-align: left; background-color: transparent; color: var(--text); cursor: pointer; }
-.studio-list-row.is-selectable:hover { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .studio-list-row.is-selectable:hover { background-color: var(--surface-hover); }
+}
 
 .studio-diff-retired-callout {
   display: flex; align-items: center; gap: 8px; padding: 10px 12px;

@@ -177,6 +177,7 @@ export function mountStudioDocumentRamPreview(
     const stage = studioEl("div", "studio-preview-stage");
     const img = studioEl("img", "studio-preview-img", undefined, "studio-preview-image-el");
     img.alt = doc.title;
+    img.draggable = false;
     activeObjectUrl = URL.createObjectURL(
       new Blob([doc.binaryBytes.slice()], { type: doc.mimeType || "image/png" })
     );

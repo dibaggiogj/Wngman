@@ -281,6 +281,7 @@ export function openDocumentViewerModal(
             const fsImg = document.createElement("img");
             fsImg.src = activeObjectUrl;
             fsImg.alt = doc.title;
+            fsImg.draggable = false;
             fsImg.style.maxWidth = "100%";
             fsImg.style.maxHeight = "94dvh";
             fsImg.style.objectFit = "contain";
@@ -308,6 +309,7 @@ export function openDocumentViewerModal(
           img.className = "doc-img-preview";
           img.src = activeObjectUrl;
           img.alt = doc.title;
+          img.draggable = false;
 
           const applyZoom = (nextPct: number): void => {
             zoomPct = Math.min(300, Math.max(50, nextPct));

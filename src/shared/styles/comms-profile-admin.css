@@ -17,7 +17,9 @@
 
 /* Dark Cockpit Neutral Noise Filter Guide Trigger */
 .btn-noise-filter { padding: 8px 12px; font-size: 0.74rem; font-weight: 900; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
-.btn-noise-filter:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .btn-noise-filter:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+}
 
 .guide-live-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 12px; border-radius: 999px; align-self: center; background-color: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-ink); font-size: 0.74rem; font-weight: 900; }
 .guide-mic-dot { width: 10px; height: 10px; border-radius: 50%; background-color: var(--guide-mic-orange); box-shadow: 0 0 8px var(--guide-mic-glow); flex-shrink: 0; }
@@ -31,7 +33,9 @@
 .lobby-card-wrap { position: relative; display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
 .lobby-card { flex: 1; min-width: 0; text-align: left; padding: 10px 46px 10px 4px; border-radius: 0; background: transparent; border: none; display: flex; flex-direction: column; gap: 5px; }
 .lobby-card.lobby-card-ac { padding-right: 6px; border-bottom: 1px solid var(--border); }
-.lobby-card:hover:not(:disabled) { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .lobby-card:hover:not(:disabled) { background-color: var(--surface-hover); }
+}
 .lobby-card.has-unread { background-color: var(--blue-tint); }
 .lobby-card.hotmic-flash, .lobby-card.has-unread.hotmic-flash { animation: dl-lobby-hotmic 1.15s ease-in-out infinite; }
 
@@ -52,7 +56,9 @@
 /* CREW COMMS: Headerless Top Row (Crisp White ← [LOBBY] vs Amber ← [TAIL] + Borderless LIVE Readout + PINGS) */
 .comms-top-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; width: 100%; }
 .btn-comms-leave-back { justify-self: start; max-width: 100%; min-height: 46px; min-width: 44px; padding: 6px 12px 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; gap: 8px; text-align: left; overflow: hidden; }
-.btn-comms-leave-back:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .btn-comms-leave-back:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+}
 .comms-back-arrow { line-height: 0; color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .comms-back-arrow .back-arrow-svg { width: 1.2rem; height: 1.2rem; stroke-width: 2.5; display: block; }
 .comms-back-stack { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; overflow: hidden; }
@@ -175,7 +181,7 @@
 .comms-chat-head { margin: 0; font-size: 0.94rem; font-weight: 900; letter-spacing: 0.05em; display: flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
 .comms-chat-head-text { white-space: nowrap; }
 
-.comms-messages { min-height: 260px; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; background: transparent; border: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; }
+.comms-messages { min-height: 260px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; background: transparent; border: none; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 0; }
 .chat-msg { padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--border-strong); display: flex; flex-direction: column; gap: 3px; }
 .chat-msg.mine { border-left-color: var(--accent); }
 .chat-meta { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; }
@@ -188,7 +194,9 @@
 .comms-send-btn { min-height: 44px; flex-shrink: 0; }
 .btn-comms-mic { display: inline-flex; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); align-items: center; justify-content: center; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .btn-comms-mic.recording { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.btn-comms-mic:hover:not(:disabled):not(.recording) { border-color: var(--accent); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .btn-comms-mic:hover:not(:disabled):not(.recording) { border-color: var(--accent); background-color: var(--surface-hover); }
+}
 
 /* Clean Tokenized OLED POCKET LOCK Overlay */
 .pocket-lock-overlay { position: fixed; inset: 0; z-index: var(--z-pocket-lock); background-color: var(--oled-bg); color: var(--oled-text); display: flex; flex-direction: column; justify-content: space-between; padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(24px + env(safe-area-inset-bottom, 0px)); touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }

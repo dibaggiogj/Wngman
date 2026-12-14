@@ -231,6 +231,7 @@ export function createCertificationsCard(): {
 
     const img = document.createElement("img");
     img.alt = `${card.label} ${labelText}`;
+    img.draggable = false;
     btn.appendChild(img);
 
     const sideLbl = document.createElement("div");

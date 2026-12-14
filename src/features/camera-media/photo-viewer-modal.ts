@@ -100,8 +100,7 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const stage = document.createElement("div");
-      stage.className = "cam-stage";
-      stage.style.overflow = "auto";
+      stage.className = "cam-stage cam-stage-scroll";
       stage.addEventListener("click", (ev: MouseEvent) => {
         if (ev.target === stage) handle.close();
       });
@@ -109,6 +108,7 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
       const img = document.createElement("img");
       img.src = imageUrl;
       img.alt = "FULL SCREEN PHOTO";
+      img.draggable = false;
       img.style.maxWidth = "100%";
       img.style.maxHeight = "100dvh";
       img.style.objectFit = "contain";
@@ -205,6 +205,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         img.className = "photo-viewer-img";
         img.src = activeUrl;
         img.alt = options.title ?? "LOCAL PHOTO";
+        img.draggable = false;
         frame.appendChild(img);
 
         const stampPreviewEl = document.createElement("div");

@@ -487,4 +487,69 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
       });
     }
   });
+
+  it("Q34.2: scopes contextmenu suppression (+ teardown), rejects ev.button !== 0, aborts on window blur & mid-hold lostpointercapture while preserving post-pointerup finalizing, and ignores ev.repeat", () => {
+    const btn = document.createElement("button");
+    document.body.appendChild(btn);
+    const finals: string[] = [];
+
+    const unbind = bindHoldToDictate({
+      button: btn,
+      idleLabel: "HOLD: VOICE → NOTE",
+      context: "notepad",
+      onFinalTranscript: (f) => finals.push(f)
+    });
+
+    const btnCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    btn.dispatchEvent(btnCtx);
+    expect(btnCtx.defaultPrevented).toBe(true);
+    const bodyCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(bodyCtx);
+    expect(bodyCtx.defaultPrevented).toBe(false);
+
+    // Non-primary pointerdown buttons rejected
+    for (const badBtn of [-1, 1, 2]) {
+      const ev = new Event("pointerdown", { bubbles: true, cancelable: true });
+      Object.assign(ev, { pointerId: 1, button: badBtn, clientX: 20, clientY: 20 });
+      btn.dispatchEvent(ev);
+      expect(btn.classList.contains("recording")).toBe(false);
+    }
+
+    // Keyboard ev.repeat ignored
+    btn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true, cancelable: true }));
+    expect(btn.classList.contains("recording")).toBe(false);
+
+    // window blur aborts active dictation and closes Stage 1 HUD
+    dispatchPointer(btn, "pointerdown");
+    const recBlur = MockSpeechRecognition.instances[0]!;
+    recBlur.emitTranscript("left main tire");
+    expect(document.getElementById(DICTATION_HUD_ROOT_ID)).not.toBeNull();
+    window.dispatchEvent(new Event("blur"));
+    expect(recBlur.aborted).toBe(true);
+    expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
+    expect(finals).toEqual([]);
+
+    // Mid-hold lostpointercapture aborts cleanly
+    dispatchPointer(btn, "pointerdown");
+    const recLost = MockSpeechRecognition.instances[1]!;
+    recLost.emitTranscript("right main tire");
+    dispatchPointer(btn, "lostpointercapture");
+    expect(recLost.aborted).toBe(true);
+    expect(finals).toEqual([]);
+
+    // Normal pointerup followed by browser's implicit post-release lostpointercapture MUST NOT abort finalizing!
+    dispatchPointer(btn, "pointerdown");
+    const recNormal = MockSpeechRecognition.instances[2]!;
+    recNormal.emitTranscript("nose gear strut");
+    vi.advanceTimersByTime(450);
+    dispatchPointer(btn, "pointerup");
+    dispatchPointer(btn, "lostpointercapture");
+    recNormal.emitEnd();
+    expect(finals).toEqual(["NOSE GEAR STRUT"]);
+
+    unbind();
+    const afterCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    btn.dispatchEvent(afterCtx);
+    expect(afterCtx.defaultPrevented).toBe(false);
+  });
 });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
+import { enterPocketLock, exitPocketLock } from "@features/crew-comms/pocket-lock";
 import {
   formatVoiceJoinFailure,
   getActiveVoiceAudioContextForTests,
@@ -20,6 +21,7 @@ import {
 } from "@features/crew-comms/sfu-voice";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError } from "@shared/lib/http";
+import { closeAllModals, openCustomModal } from "@shared/ui/toast-modal";
 
 interface MockTrackRecord {
   readonly id: string;
@@ -510,5 +512,73 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
       const msg = formatVoiceJoinFailure(err);
       expect(msg).not.toMatch(/STAGING|REALTIME_APP_TOKEN|REALTIME_APP_ID|DOWNLOCK-API/i);
     }
+  });
+
+  it("Q34.2: releases live PTT on window blur & visibilitychange hidden, scopes Pocket Lock contextmenu suppression (+ teardown), and pops strictly 1 modal on repeated Escape", async () => {
+    await joinVoiceChannel("KDAL:LINE");
+    expect(getVoiceSnapshot().joined).toBe(true);
+
+    // 1. sfu-voice releases non-Hot-Mic PTT on window blur and visibilitychange -> hidden
+    setPttTransmit(true);
+    expect(getVoiceSnapshot().talking).toBe(true);
+    window.dispatchEvent(new Event("blur"));
+    expect(getVoiceSnapshot().talking).toBe(false);
+
+    setPttTransmit(true);
+    expect(getVoiceSnapshot().talking).toBe(true);
+    Object.defineProperty(document, "visibilityState", {
+      value: "hidden",
+      configurable: true
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(getVoiceSnapshot().talking).toBe(false);
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true
+    });
+
+    // 2. Pocket Lock scopes contextmenu to .pl-ptt-zone & .pl-unlock-btn and removes on exit
+    enterPocketLock(() => ({
+      roomId: "KDAL:LINE",
+      roomTitle: "LINE",
+      roomConnected: true,
+      activeTalkers: []
+    }));
+    const pttZone = document.querySelector<HTMLButtonElement>(".pl-ptt-zone")!;
+    const unlockBtn = document.querySelector<HTMLButtonElement>(".pl-unlock-btn")!;
+    expect(pttZone).not.toBeNull();
+    expect(unlockBtn).not.toBeNull();
+
+    const pttCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    pttZone.dispatchEvent(pttCtx);
+    expect(pttCtx.defaultPrevented).toBe(true);
+
+    const unlockCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    unlockBtn.dispatchEvent(unlockCtx);
+    expect(unlockCtx.defaultPrevented).toBe(true);
+
+    const bodyCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(bodyCtx);
+    expect(bodyCtx.defaultPrevented).toBe(false);
+
+    exitPocketLock(true);
+    const postExitCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    pttZone.dispatchEvent(postExitCtx);
+    expect(postExitCtx.defaultPrevented).toBe(false);
+
+    // 3. Held Escape (event.repeat = true) pops strictly 1 modal from modalStack
+    closeAllModals();
+    const bottom = openCustomModal({ id: "m_bottom", title: "BOTTOM", render: () => {} });
+    const top = openCustomModal({ id: "m_top", title: "TOP", render: () => {} });
+    expect(bottom.overlayEl.isConnected).toBe(true);
+    expect(top.overlayEl.isConnected).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", repeat: false }));
+    expect(top.overlayEl.isConnected).toBe(false);
+    expect(bottom.overlayEl.isConnected).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", repeat: true }));
+    expect(bottom.overlayEl.isConnected).toBe(true);
+    closeAllModals();
   });
 });

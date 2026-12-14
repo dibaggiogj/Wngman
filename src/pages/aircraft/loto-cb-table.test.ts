@@ -211,5 +211,37 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
     expect(
       Array.from(crjDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
     ).toEqual(["5E5", "LEFT FUEL BOOST PUMP"]);
+
+    // Q34.2: iPadOS smart en-dash, em-dash, minus, and curly quotes parse cleanly in OEM C/B coordinates
+    const smartBoeing = resolveStructuredCbFields({
+      location: "P18\u20132 B5",
+      manufacturerId: "BOEING"
+    });
+    expect(smartBoeing).toMatchObject({
+      panel: "P18-2",
+      gridRow: "B",
+      gridCol: "5",
+      canonicalLocation: "P18-2 • B5"
+    });
+
+    const smartCrj = resolveStructuredCbFields({
+      location: "CBP\u20142 5E5",
+      manufacturerId: "CRJ"
+    });
+    expect(smartCrj).toMatchObject({
+      panel: "CBP-2",
+      gridLoc: "5E5",
+      canonicalLocation: "CBP-2 • 5E5"
+    });
+
+    const smartEmb = resolveStructuredCbFields({
+      location: "\u201cSPDA1 ECB\u221212\u201d",
+      manufacturerId: "EMBRAER"
+    });
+    expect(smartEmb).toMatchObject({
+      panel: "SPDA1",
+      gridLoc: "ECB-12",
+      canonicalLocation: "SPDA1 • ECB-12"
+    });
   });
 });

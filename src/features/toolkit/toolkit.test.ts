@@ -11,7 +11,15 @@ import {
   setToolPlacement
 } from "@entities/toolkit/store";
 import { openToolModal, TOOL_REGISTRY } from "@features/toolkit/registry";
-import { toAviationSentenceCase } from "@features/toolkit/tool-shell";
+import {
+  parseStrictToolDecimal,
+  toAviationSentenceCase
+} from "@features/toolkit/tool-shell";
+import {
+  parseFractionInchInput,
+  parseSignedDecimal,
+  tokenizeShopCalc
+} from "@features/toolkit/tools/calc-math";
 import { computeDensityAltitude } from "@features/toolkit/tools/density-alt";
 import { lookupDrillOrFraction } from "@features/toolkit/tools/drill-frac";
 import {
@@ -21,7 +29,8 @@ import {
 } from "@features/toolkit/tools/electrical";
 import {
   decodeAnLengthDash,
-  getAnBoltSpec
+  getAnBoltSpec,
+  parseAnLengthDashInput
 } from "@features/toolkit/tools/hardware";
 import { computeLeakRate } from "@features/toolkit/tools/leak-rate";
 import { computeMixRatioWeights } from "@features/toolkit/tools/mix-ratio";
@@ -383,5 +392,38 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       5500 + 118.8 * (30 - da.isaTempC),
       1
     );
+  });
+
+  it("Q34.2: retires all type='number' and type='search' inputs across all 17 Tool Box modals and normalizes iPadOS Unicode dashes & curly quotes", async () => {
+    for (const entry of TOOL_REGISTRY) {
+      await openToolModal(entry.id);
+      const modal = document.querySelector(`[data-modal-id="modal_tool_${entry.id}"]`)!;
+      expect(modal.querySelectorAll('input[type="number"], input[type="search"]')).toHaveLength(0);
+      closeAllModals();
+    }
+
+    // Unicode en-dash (\u2013), em-dash (\u2014), minus (\u2212), and curly quotes (\u201c\u201d\u2033)
+    expect(parseStrictToolDecimal("–12.5")).toBeCloseTo(-12.5, 4);
+    expect(parseStrictToolDecimal("“—0.25”")).toBeCloseTo(-0.25, 4);
+    expect(Number.isNaN(parseStrictToolDecimal("100abc"))).toBe(true);
+
+    expect(parseSignedDecimal("“–10.5”")).toBeCloseTo(-10.5, 4);
+    const tokRes = tokenizeShopCalc("10 – 4 + −2");
+    expect(tokRes.ok).toBe(true);
+    if (tokRes.ok) {
+      expect(tokRes.tokens).toHaveLength(5);
+    }
+
+    const curlyFrac = parseFractionInchInput("1 3/16”");
+    expect(curlyFrac.ok ? curlyFrac.value.num / curlyFrac.value.den : NaN).toBeCloseTo(1.1875, 4);
+
+    const curlyDrill = lookupDrillOrFraction("3/16”");
+    expect(curlyDrill?.exactMatch?.label).toBe('3/16"');
+    const curlyIn = lookupDrillOrFraction("1.25”");
+    expect(curlyIn?.targetIn).toBeCloseTo(1.25, 4);
+
+    expect(parseAnLengthDashInput("–12")).toBe(12);
+    expect(parseAnLengthDashInput("“—10”")).toBe(10);
+    expect(Number.isNaN(parseAnLengthDashInput("AN4—10A"))).toBe(true);
   });
 });

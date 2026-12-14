@@ -43,6 +43,7 @@ body.rail-icons-only {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -140,7 +141,9 @@ body.rail-icons-only {
   transition: background-color var(--t-med), border-color var(--t-med), color var(--t-fast), transform var(--t-fast);
 }
 
-.rail-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .rail-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
+}
 
 /* G-3: Uniform Left Rail Active State (All Nav Tabs & Active A/C Tail Tabs) */
 .rail-btn.active,
@@ -376,6 +379,7 @@ body.profile-locked .rail-btn.lockable {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: calc(12px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(76px + env(safe-area-inset-bottom, 0px)) 16px;
   scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   background-color: var(--bg);
@@ -451,7 +455,9 @@ body:has(#page-profile:not(.hidden)) .app-brand-bar { display: grid; }
 }
 
 .btn-whats-new { position: relative; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-radius: var(--radius-ctrl); font-size: 0.72rem; font-weight: 900; white-space: nowrap; background-color: transparent; border: 1px solid var(--border); color: var(--text-muted); }
-.btn-whats-new:hover:not(:disabled) { border-color: var(--accent); color: var(--text); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .btn-whats-new:hover:not(:disabled) { border-color: var(--accent); color: var(--text); background-color: var(--surface-hover); }
+}
 .btn-whats-new:has(.whats-new-dot:not(.hidden)) { background-color: var(--accent-tint); border-color: var(--accent); color: var(--text); }
 .whats-new-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--accent); flex-shrink: 0; }
 
@@ -506,6 +512,7 @@ html[data-theme="red"] .ac-plane-divider-img { filter: sepia(1) hue-rotate(-40de
     gap: 3px;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior: contain;
     padding-top: calc(4px + env(safe-area-inset-top, 0px));
     padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }

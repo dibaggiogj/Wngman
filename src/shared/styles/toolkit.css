@@ -15,7 +15,9 @@
 
 .toolbox-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .toolbox-tool-card { width: 100%; min-height: 62px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface); border: 1px solid var(--border-strong); display: flex; align-items: flex-start; gap: 10px; text-align: left; }
-.toolbox-tool-card:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .toolbox-tool-card:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+}
 .toolbox-tool-icon { width: 38px; min-width: 38px; height: 38px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .toolbox-tool-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .toolbox-tool-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap; }
@@ -26,7 +28,9 @@
 /* Collapsed HIDDEN TOOLS (N) Drawer */
 .toolbox-hidden-disclosure { border: 1px solid var(--border); border-radius: var(--radius-card); background-color: var(--surface); overflow: hidden; }
 .toolbox-hidden-toggle { width: 100%; min-height: 46px; padding: 10px 12px; border: none; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.toolbox-hidden-toggle:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+@media (hover: hover) {
+  .toolbox-hidden-toggle:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+}
 .toolbox-hidden-body { padding: 10px; border-top: 1px solid var(--border); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
 .toolbox-hidden-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border); }
 .toolbox-hidden-actions { display: inline-flex; align-items: center; gap: 6px; }
@@ -61,9 +65,11 @@
 .ac-toolbar-timers-slot:empty { display: none; }
 .ac-toolbar-bar-slots { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
 .ac-toolbar-tool-btn { width: 46px; min-width: 44px; height: 46px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.ac-toolbar-tool-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background-color: var(--surface-hover); }
 .ac-toolbar-bag-btn { min-width: 46px; min-height: 46px; height: 46px; padding: 0 10px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-shrink: 0; font-variant-numeric: slashed-zero tabular-nums; }
-.ac-toolbar-bag-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .ac-toolbar-tool-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background-color: var(--surface-hover); }
+  .ac-toolbar-bag-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background-color: var(--surface-hover); }
+}
 .ac-toolbar-bag-count { font-size: 0.75rem; font-weight: 900; line-height: 1; }
 
 /* Q15.1 Far-Left TOOL BAR Stopwatch Anchor (Quiet Dark-Neutral Idle -> Active Countdown -> Pulsing Red Overdue) */
@@ -84,7 +90,9 @@
   font-variant-numeric: slashed-zero tabular-nums;
 }
 .ac-toolbar-timers-btn.is-idle { width: 46px; padding: 0; }
-.ac-toolbar-timers-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) {
+  .ac-toolbar-timers-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+}
 .ac-toolbar-timers-btn.is-active { border-color: var(--accent); background-color: var(--bg-elev); color: var(--text); }
 .ac-toolbar-timers-btn.is-active .ac-timers-top-icon { color: var(--accent-ink); }
 .ac-toolbar-timers-btn.is-overdue {
@@ -117,7 +125,9 @@
 .timer-row-time { font-size: 0.9rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.02em; font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; flex-shrink: 0; }
 .timer-row.is-overdue .timer-row-time { color: var(--red-ink); animation: dl-timer-overdue-text 1.15s ease-in-out infinite; }
 .timer-del-x { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: transparent; border: 1px solid transparent; color: var(--text-muted); font-size: 0.95rem; font-weight: 900; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
-.timer-del-x:hover:not(:disabled) { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
+@media (hover: hover) {
+  .timer-del-x:hover:not(:disabled) { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
+}
 
 @keyframes dl-timer-overdue-pulse {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--red-soft); }
@@ -134,7 +144,9 @@
 .tool-bag-top-hint { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
 .tool-bag-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tool-bag-tile { min-width: 44px; min-height: 82px; padding: 10px 6px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
-.tool-bag-tile:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .tool-bag-tile:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+}
 .tool-bag-tile-icon { color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
 .tool-bag-tile-label { font-size: 0.72rem; font-weight: 900; letter-spacing: 0.02em; line-height: 1.2; word-break: break-word; }
 .tool-bag-overflow-tag { font-size: 0.62rem; font-weight: 900; color: var(--text-muted); padding: 0; border: none; background: transparent; font-variant-numeric: slashed-zero tabular-nums; }
@@ -169,7 +181,7 @@
 .tool-formula-head { font-size: 0.66rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
 .tool-formula-eq { font-size: 0.75rem; font-weight: 900; color: var(--accent-ink); text-transform: none; word-break: break-word; }
 .tool-formula-sub { font-size: 0.74rem; font-weight: 800; color: var(--text); text-transform: none; word-break: break-word; line-height: 1.35; }
-.tool-ref-table-wrap { max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); }
+.tool-ref-table-wrap { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); }
 .tool-ref-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; padding: 7px 9px; border-bottom: 1px solid var(--border); font-size: 0.74rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 .tool-ref-row:last-child { border-bottom: none; }
 .tool-ref-row.is-match { background-color: var(--accent-soft); color: var(--accent-ink); }

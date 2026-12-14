@@ -420,4 +420,30 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     expect(urlChips[1]?.textContent).toBe("FAA PORTAL");
     expect(urlChips[1]?.dataset.urlHref).toBe("https://drs.faa.gov/manuals?id=AbC");
   });
+
+  it("Q34.2: scopes #btn-comms-ptt contextmenu suppression strictly to PTT button and removes listeners on unmountCommsPage()", async () => {
+    const { mountCommsPage, unmountCommsPage } = await import("@pages/comms/comms-page");
+    const container = document.createElement("section");
+    document.body.appendChild(container);
+
+    mountCommsPage(container);
+    const pttBtn = container.querySelector<HTMLButtonElement>("#btn-comms-ptt")!;
+    const chatInput = container.querySelector<HTMLInputElement>(".comms-input-row input")!;
+    expect(pttBtn).not.toBeNull();
+    expect(chatInput).not.toBeNull();
+
+    const pttCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    pttBtn.dispatchEvent(pttCtx);
+    expect(pttCtx.defaultPrevented).toBe(true);
+
+    const chatCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    chatInput.dispatchEvent(chatCtx);
+    expect(chatCtx.defaultPrevented).toBe(false);
+
+    unmountCommsPage();
+    const afterUnmountCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    pttBtn.dispatchEvent(afterUnmountCtx);
+    expect(afterUnmountCtx.defaultPrevented).toBe(false);
+    container.remove();
+  });
 });

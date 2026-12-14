@@ -33,13 +33,15 @@
 /* Dark Cockpit Padlock & Read-Only 1-Tap Chevron States */
 button.profile-card-lock-btn { position: relative; overflow: hidden; width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: -4px 0; padding: 0; border-radius: var(--radius-ctrl); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 button.profile-card-lock-btn.unlocked,
-button.profile-card-lock-btn.unlocked:hover:not(:disabled),
 button.profile-card-lock-btn.unlocked:active:not(:disabled) { background-color: var(--surface); border: 1.5px solid var(--accent); color: var(--accent-ink); }
 button.profile-card-lock-btn.locked,
-button.profile-card-lock-btn.locked:hover:not(:disabled),
 button.profile-card-lock-btn.locked:active:not(:disabled) { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text-muted); }
 button.profile-card-chevron-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: -4px 0; padding: 0; border-radius: var(--radius-ctrl); background: transparent; border: 1px solid transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-button.profile-card-chevron-btn:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+@media (hover: hover) {
+  button.profile-card-lock-btn.unlocked:hover:not(:disabled) { background-color: var(--surface); border: 1.5px solid var(--accent); color: var(--accent-ink); }
+  button.profile-card-lock-btn.locked:hover:not(:disabled) { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text-muted); }
+  button.profile-card-chevron-btn:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+}
 
 .profile-lock-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; pointer-events: none; background-color: var(--accent-soft); }
 .profile-lock-icon { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; line-height: 0; pointer-events: none; }
@@ -74,7 +76,9 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .oem-acc-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 .oem-direct-toggle-btn { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.82rem; font-weight: 900; text-align: left; }
-.oem-direct-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .oem-direct-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
+}
 .oem-direct-toggle-btn.active { border-color: var(--accent); background-color: var(--accent-tint); color: var(--accent-ink); }
 
 .oem-acc-body { padding: 10px; border-top: 1px solid var(--border); background-color: var(--surface); display: flex; flex-wrap: wrap; gap: 8px; }
@@ -95,7 +99,9 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .cert-subcard-label { font-size: 0.8rem; font-weight: 900; color: var(--text); letter-spacing: 0.05em; }
 .cert-exp-sublabel { margin: 0; font-size: 0.68rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em; }
 .cert-additional-toggle-btn { border: 1px solid var(--border-strong) !important; border-radius: var(--radius-ctrl) !important; background-color: var(--surface-2) !important; color: var(--text); }
-.cert-additional-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover) !important; border-color: var(--accent) !important; }
+@media (hover: hover) {
+  .cert-additional-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover) !important; border-color: var(--accent) !important; }
+}
 .cert-additional-list { display: flex; flex-direction: column; gap: 8px; }
 .cert-subcard-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .cert-subcard-title-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
@@ -195,7 +201,9 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .history-entry-card { border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; overflow: hidden; }
 .history-entry-card:last-child { border-bottom: none; }
 .history-tail-chip, .history-entry-head { width: 100%; min-height: 44px; padding: 8px 6px; border: none; border-radius: 0; background-color: transparent; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; font-weight: 900; color: var(--accent-ink); text-align: left; }
-.history-entry-head:hover:not(:disabled) { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .history-entry-head:hover:not(:disabled) { background-color: var(--surface-hover); }
+}
 .history-entry-tail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-entry-meta { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
 .history-recap-body { padding: 10px 11px; border-top: 1px solid var(--border); background-color: var(--surface); display: flex; flex-direction: column; gap: 8px; }
@@ -270,7 +278,9 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .admin-item-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-inline-select { width: auto !important; min-width: 140px; }
 .admin-group-row-btn { width: 100%; min-height: 56px; text-align: left; padding: 12px 14px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-.admin-group-row-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .admin-group-row-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+}
 .admin-group-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .admin-group-top-grid { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
 .admin-qr-thumb-btn { padding: 10px; border-radius: var(--radius-card); background-color: var(--paper-white); border: 2px solid var(--border-strong); color: var(--paper-ink); display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -281,7 +291,7 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .admin-send-actions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 
 /* Q16D.2: Company Pack Living Changelog, What's Inside & Release Notes Recall */
-.pack-changelog-box { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
+.pack-changelog-box { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
 .pack-changelog-notes { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); }
 .pack-changelog-notes-head { font-size: 0.72rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.03em; }
 .pack-changelog-note-entry { display: flex; flex-direction: column; gap: 4px; }
@@ -290,7 +300,9 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .pack-changelog-prose { margin: 0; font-size: 0.82rem; font-weight: 700; line-height: 1.45; color: var(--text); white-space: pre-wrap; word-break: break-word; text-transform: none; }
 .pack-changelog-details { border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); overflow: hidden; }
 .pack-changelog-summary { min-height: 44px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 900; color: var(--text); user-select: none; }
-.pack-changelog-summary:hover { background-color: var(--surface-hover); }
+@media (hover: hover) {
+  .pack-changelog-summary:hover { background-color: var(--surface-hover); }
+}
 .pack-changelog-details[open] > .pack-changelog-summary { border-bottom: 1px solid var(--border); }
 .pack-changelog-rows { display: flex; flex-direction: column; padding: 4px 12px 8px; }
 .pack-changelog-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.78rem; font-weight: 800; }

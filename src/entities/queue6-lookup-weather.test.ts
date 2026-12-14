@@ -141,16 +141,21 @@ describe("Queue #6 — Unified Tail/Nose Lookup, Weather Wind/Gust Split & Run/T
     expect(foreignTab.ok).toBe(true);
     expect(foreignTab.aircraft?.tail).toBe("C-FGDT");
 
-    // Q20.3: digit-leading hyphenated foreign registrations (9V-SMA, 9H-QAA, 4X-ECA) never gain a bogus leading N
-    for (const reg of ["9v-sma", "9H-QAA", "4x-eca"]) {
-      const expected = reg.toUpperCase();
-      expect(parseTailOrNoseInput(reg)).toEqual({
+    // Q20.3 + Q34.2: digit-leading hyphenated foreign registrations (including iPadOS en-dash/em-dash/curly quotes) normalize to ASCII "-" and never gain a bogus leading N
+    for (const [rawReg, expected] of [
+      ["9v-sma", "9V-SMA"],
+      ["9V\u2013SMA", "9V-SMA"],
+      ["C\u2014FGDT", "C-FGDT"],
+      ["\u201c4x\u2212eca\u201d", "4X-ECA"],
+      ["9H-QAA", "9H-QAA"]
+    ] as const) {
+      expect(parseTailOrNoseInput(rawReg)).toEqual({
         kind: "tail",
         normalized: expected
       });
-      await saveKnownTailPreferences(reg, { etops: true });
-      expect(getKnownTail(reg)?.tail).toBe(expected);
-      const tab = await openOrFocusAircraftTab(reg, { autoFetchFlight: false });
+      await saveKnownTailPreferences(rawReg, { etops: true });
+      expect(getKnownTail(rawReg)?.tail).toBe(expected);
+      const tab = await openOrFocusAircraftTab(rawReg, { autoFetchFlight: false });
       expect(tab.ok).toBe(true);
       expect(tab.aircraft?.tail).toBe(expected);
     }

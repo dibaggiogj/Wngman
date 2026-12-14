@@ -421,6 +421,153 @@ function checkComponentCssZeroHardcodedColors(file, content, violations) {
   }
 }
 
+function splitTopLevelSelectors(header) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < header.length; i++) {
+    const ch = header[i];
+    if (ch === "(" || ch === "[") depth += 1;
+    else if ((ch === ")" || ch === "]") && depth > 0) depth -= 1;
+    else if (ch === "," && depth === 0) {
+      parts.push(header.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(header.slice(start));
+  return parts;
+}
+
+export function checkBannedNumericAndSearchInputs(file, content, violations) {
+  const isTarget =
+    file.rel === "index.html" ||
+    (file.rel.startsWith("src/") &&
+      file.ext === ".ts" &&
+      !file.rel.endsWith(".test.ts"));
+  if (!isTarget) return;
+
+  const stripped =
+    file.ext === ".html"
+      ? content.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\r\n]/g, " "))
+      : content
+          .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\r\n]/g, " "))
+          .replace(/\/\/[^\r\n]*/g, "");
+
+  const lines = stripped.split(/\r?\n/);
+  const bannedAttrRe =
+    /\btype\s*=\s*["'`](number|search)["'`]|\.setAttribute\(\s*["'`]type["'`]\s*,\s*["'`](number|search)["'`]\s*\)/i;
+  for (let i = 0; i < lines.length; i++) {
+    const m = bannedAttrRe.exec(lines[i] || "");
+    if (m) {
+      const kind = (m[1] || m[2] || "").toLowerCase();
+      violations.push(
+        `[BANNED INPUT TYPE] ${file.rel}:${i + 1}: input type="${kind}" is forbidden by Standard #2 v2.3 (use type="text" with explicit inputMode).`
+      );
+    }
+  }
+}
+
+export function checkStylesheetHoverAndFocusHygiene(file, content, violations) {
+  if (!file.rel.startsWith("src/shared/styles/") || file.ext !== ".css") {
+    return;
+  }
+  const stripped = content.replace(/\/\*[\s\S]*?\*\//g, (c) =>
+    c.replace(/[^\r\n]/g, " ")
+  );
+  const blockStack = [];
+  let headerBuf = "";
+  let headerLine = 1;
+  let lineNum = 1;
+  let quote = "";
+
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === "\n") {
+      lineNum += 1;
+    }
+    if (quote) {
+      if (ch === "\\" && i + 1 < stripped.length) {
+        i += 1;
+        if (stripped[i] === "\n") lineNum += 1;
+      } else if (ch === quote) {
+        quote = "";
+      }
+      headerBuf += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      if (!headerBuf.trim()) headerLine = lineNum;
+      quote = ch;
+      headerBuf += ch;
+      continue;
+    }
+    if (ch === "{") {
+      const header = headerBuf.trim();
+      const ruleLine = header ? headerLine : lineNum;
+      headerBuf = "";
+      if (header.startsWith("@")) {
+        const isHoverMedia =
+          /^@media\b/i.test(header) &&
+          /\(\s*hover\s*:\s*hover\s*\)/i.test(header) &&
+          !/\bnot\s*(?:\(\s*hover\s*:\s*hover\s*\)|\ball\b)/i.test(header);
+        blockStack.push({ isHoverMedia });
+      } else {
+        const insideHover = blockStack.some((b) => b.isHoverMedia);
+        for (const rawSel of splitTopLevelSelectors(header)) {
+          const sel = rawSel.trim().replace(/\s+/g, " ");
+          if (!sel) continue;
+          if (!insideHover && /:hover\b/.test(sel)) {
+            violations.push(
+              `[CSS HOVER/FOCUS GUARD] ${file.rel}:${ruleLine}: selector "${sel}" uses :hover outside @media (hover: hover).`
+            );
+          }
+          if (
+            /\bbutton(?:[.#[][^\s>+~:]*)?:focus(?!-visible\b|-within\b|:not\(\s*:focus-visible\s*\))/.test(
+              sel
+            )
+          ) {
+            violations.push(
+              `[CSS HOVER/FOCUS GUARD] ${file.rel}:${ruleLine}: selector "${sel}" uses bare button:focus without :focus-visible or :not(:focus-visible).`
+            );
+          }
+        }
+        blockStack.push({ isHoverMedia: false });
+      }
+      continue;
+    }
+    if (ch === "}") {
+      headerBuf = "";
+      if (blockStack.length > 0) blockStack.pop();
+      continue;
+    }
+    if (ch === ";") {
+      headerBuf = "";
+      continue;
+    }
+    if (!headerBuf.trim() && !/\s/.test(ch)) {
+      headerLine = lineNum;
+    }
+    headerBuf += ch;
+  }
+}
+
+export function checkNoGlobalContextMenuListeners(file, content, violations) {
+  if (!file.rel.startsWith("src/") || file.ext !== ".ts") return;
+  const stripped = content
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\r\n]/g, " "))
+    .replace(/\/\/[^\r\n]*/g, "");
+  const lines = stripped.split(/\r?\n/);
+  const globalCtxRe =
+    /\b(?:window|document|globalThis)\.addEventListener\(\s*["'`]contextmenu["'`]/;
+  for (let i = 0; i < lines.length; i++) {
+    if (globalCtxRe.test(lines[i] || "")) {
+      violations.push(
+        `[GLOBAL CONTEXTMENU GUARD] ${file.rel}:${i + 1}: global window/document contextmenu listener is forbidden (scope contextmenu suppression strictly to trigger elements).`
+      );
+    }
+  }
+}
+
 function checkZeroOsEmojisInAppChrome(file, content, violations) {
   const isChromeSource =
     file.rel === "index.html" ||
@@ -525,6 +672,11 @@ function runGuards() {
 
     // 6. Standard #4 Zero OS Emojis in App Chrome (allowing approved monochrome glyphs including ↩ U+21A9)
     checkZeroOsEmojisInAppChrome(file, content, violations);
+
+    // 7. Standard #2 & #7 v2.3 Guards (Banned number/search inputs, @media(hover:hover) + button:focus, 0 global contextmenu)
+    checkBannedNumericAndSearchInputs(file, content, violations);
+    checkStylesheetHoverAndFocusHygiene(file, content, violations);
+    checkNoGlobalContextMenuListeners(file, content, violations);
   }
 
   if (violations.length > 0) {

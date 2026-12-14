@@ -111,6 +111,7 @@ export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void 
     const imgEl = document.createElement("img");
     imgEl.className = "photo-thumb-img";
     imgEl.alt = `PHOTO ${idx + 1}`;
+    imgEl.draggable = false;
     openBtn.appendChild(imgEl);
 
     openBtn.addEventListener("click", () => {

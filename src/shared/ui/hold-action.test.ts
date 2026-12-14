@@ -240,4 +240,80 @@ describe("Q12.6 Shared bindHoldAction() & HOLD_CONFIRM_MS = 700 Helper", () => {
 
     unbind();
   });
+
+  it("Q34.2: scopes contextmenu suppression strictly to button (+ teardown), blocks ev.button !== 0, cancels on connected lostpointercapture & window blur, and supports non-repeating Space/Enter hold", () => {
+    const btn = document.createElement("button");
+    document.body.appendChild(btn);
+
+    let completed = 0;
+    let shortCues = 0;
+    let cancels = 0;
+
+    const unbind = bindHoldAction({
+      button: btn,
+      onShortRelease: () => {
+        shortCues += 1;
+      },
+      onCancel: () => {
+        cancels += 1;
+      },
+      onComplete: () => {
+        completed += 1;
+      }
+    });
+
+    // Scoped contextmenu suppression on trigger only (never document.body)
+    const btnCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    btn.dispatchEvent(btnCtx);
+    expect(btnCtx.defaultPrevented).toBe(true);
+    const bodyCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(bodyCtx);
+    expect(bodyCtx.defaultPrevented).toBe(false);
+
+    // Non-primary pointer buttons (-1, 1, 2) rejected
+    for (const badButton of [-1, 1, 2]) {
+      firePointer(btn, "pointerdown", { button: badButton });
+      expect(btn.classList.contains("is-holding")).toBe(false);
+    }
+
+    // Connected lostpointercapture cancels active hold unconditionally
+    firePointer(btn, "pointerdown", { pointerId: 31 });
+    expect(btn.classList.contains("is-holding")).toBe(true);
+    firePointer(btn, "lostpointercapture", { pointerId: 31 });
+    expect(btn.classList.contains("is-holding")).toBe(false);
+    expect(cancels).toBe(1);
+    vi.advanceTimersByTime(HOLD_CONFIRM_MS + 50);
+    expect(completed).toBe(0);
+
+    // window blur cancels active hold unconditionally
+    firePointer(btn, "pointerdown", { pointerId: 32 });
+    expect(btn.classList.contains("is-holding")).toBe(true);
+    window.dispatchEvent(new Event("blur"));
+    expect(btn.classList.contains("is-holding")).toBe(false);
+    expect(cancels).toBe(2);
+    vi.advanceTimersByTime(HOLD_CONFIRM_MS + 50);
+    expect(completed).toBe(0);
+
+    // Keyboard Space/Enter: ignores ev.repeat, short release cues, full hold completes once
+    btn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true, cancelable: true }));
+    expect(btn.classList.contains("is-holding")).toBe(false);
+
+    btn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: false, bubbles: true, cancelable: true }));
+    expect(btn.classList.contains("is-holding")).toBe(true);
+    vi.advanceTimersByTime(250);
+    btn.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true, cancelable: true }));
+    expect(shortCues).toBe(1);
+    expect(completed).toBe(0);
+
+    btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: false, bubbles: true, cancelable: true }));
+    btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(HOLD_CONFIRM_MS + 10);
+    expect(completed).toBe(1);
+
+    // Teardown removes scoped contextmenu listener cleanly
+    unbind();
+    const afterCtx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    btn.dispatchEvent(afterCtx);
+    expect(afterCtx.defaultPrevented).toBe(false);
+  });
 });

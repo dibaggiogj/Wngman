@@ -160,6 +160,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   const previewImg = document.createElement("img");
   previewImg.className = "shift-board-preview-img";
   previewImg.alt = "SHIFT BOARD PHOTO";
+  previewImg.draggable = false;
   previewBtn.appendChild(previewImg);
 
   photoPane.append(photoEmptyNote, pagesBar, previewBtn);
