@@ -187,11 +187,7 @@ export function toWorkerStation3(raw: string): string {
 const ALLOWED_HTTPS_APP_HOSTS = new Set<string>([
   "downlockhud.app",
   "www.downlockhud.app",
-  "staging.downlockhud.app",
-  // Transition allowlist: keep existing staging/prod hosts online during Cloudflare domain cutover
-  "wngman.app",
-  "www.wngman.app",
-  "staging.wngman.app"
+  "staging.downlockhud.app"
 ]);
 
 export function isAllowedOrigin(originHeader: string | null, appEnv?: string): boolean {

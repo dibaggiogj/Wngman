@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: wngman-verify-${{ github.workflow }}-${{ github.ref }}
+      group: downlock-verify-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - name: Checkout repository
@@ -57,18 +57,18 @@ jobs:
       - name: Upload verified production dist artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: wngman-dist
+          name: downlock-dist
           path: dist
           retention-days: 7
 
   deploy-staging:
-    name: "Deploy Staging (staging.downlockhud.app / staging.wngman.app)"
+    name: "Deploy Staging (staging.downlockhud.app)"
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
-      group: wngman-deploy-staging
+      group: downlock-deploy-staging
       cancel-in-progress: false
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -100,26 +100,29 @@ jobs:
       - name: Download verified dist artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: wngman-dist
+          name: downlock-dist
           path: dist
 
-      - name: Deploy PWA assets to Cloudflare Pages (wngman-staging)
+      - name: Deploy PWA assets to Cloudflare Pages (downlock-staging)
         run: |
-          npx wrangler pages project create wngman-staging --production-branch=staging || true
-          npx wrangler pages deploy dist --project-name=wngman-staging --branch=staging --commit-dirty=true
+          npx wrangler pages project create downlock-staging --production-branch=staging || true
+          npx wrangler pages deploy dist --project-name=downlock-staging --branch=staging --commit-dirty=true
 
-      - name: Deploy Worker and Durable Objects (wngman-api-staging)
+      - name: Verify Pages precache assets, sw.js no-store & 404 fallback protection (staging.downlockhud.app)
+        run: node scripts/verify-pages-deploy.mjs https://staging.downlockhud.app
+
+      - name: Deploy Worker and Durable Objects (downlock-api-staging)
         run: npm run deploy:worker:staging
 
   deploy-production:
-    name: "Deploy Production (downlockhud.app / wngman.app)"
+    name: "Deploy Production (downlockhud.app)"
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
     concurrency:
-      group: wngman-deploy-production
+      group: downlock-deploy-production
       cancel-in-progress: false
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -151,11 +154,14 @@ jobs:
       - name: Download verified dist artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: wngman-dist
+          name: downlock-dist
           path: dist
 
-      - name: Deploy PWA assets to Cloudflare Pages (production)
-        run: npx wrangler pages deploy dist --project-name=wngman --branch=main --commit-dirty=true
+      - name: Deploy PWA assets to Cloudflare Pages (DownLock Production)
+        run: npx wrangler pages deploy dist --project-name=downlock --branch=main --commit-dirty=true
 
-      - name: Deploy Worker and Durable Objects (wngman-api)
+      - name: Verify Pages precache assets, sw.js no-store & 404 fallback protection (downlockhud.app)
+        run: node scripts/verify-pages-deploy.mjs https://downlockhud.app
+
+      - name: Deploy Worker and Durable Objects (downlock-api)
         run: npm run deploy:worker:prod

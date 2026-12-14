@@ -9,7 +9,7 @@ Run this audit across `git status` and `git diff` before creating atomic `stagin
 
 ## 1. Adversarial Self-Audit Rubric
 1. **Corporate IT & InfoSec Red Flags:**
-   - Zero external CDNs, third-party fonts, OAuth/SSO scripts, analytics, or telemetry URLs; 100% single-origin `downlockhud.app` / `staging.downlockhud.app` routing (plus transition `wngman.app` / `staging.wngman.app`; zero Cloudflare Pages/Workers preview domains).
+   - Zero external CDNs, third-party fonts, OAuth/SSO scripts, analytics, or telemetry URLs; 100% single-origin `downlockhud.app` / `staging.downlockhud.app` routing (zero retired transition domains and zero Cloudflare Pages/Workers preview domains).
    - Zero `eval()`, `new Function()`, string timers, or inline `<script>` blocks (`script-src 'self'` intact).
    - Zero hardcoded secrets, tokens, passwords, or TOTP seeds; profile identity fields and optional carrier/fleet filters remain strictly local on-device and are never transmitted.
    - **`Q17B` External URL Security Boundary:** Personal saved `LIBRARY → LINKS` entries strictly validate `https://` port `443` (rejecting `http:`, `javascript:`, `data:`, `file:`, credentials, intranet, private/loopback/CGNAT IPv4, and IPv6 literals) on save and backup import and open in **1 tap** (`noopener,noreferrer`), whereas shared/untrusted URL surfaces (`Q10.3` `.zip` QR handoff and `Q17.3` Quick Ref card auto-links) retain the Class 1 hostname confirmation modal.
@@ -17,7 +17,7 @@ Run this audit across `git status` and `git diff` before creating atomic `stagin
    - Network fetches enforce `8–10s` `AbortController` timeouts and verify both HTTP `2xx` (`response.ok`) and expected `Content-Type` headers so captive-portal HTML never poisons IndexedDB/Workbox caches.
    - OPFS files are cleaned up on parent delete (zero orphans), and camera/mic flows reset `torch` and call `track.stop()` on every exit path.
 3. **Architecture, Casing & File-Size Invariants:**
-   - Brand casing is strictly `DownLock HUD` / `DownLock` (zero mistyped lowercase-L or mixed-case variants, zero user-facing legacy spellings, and zero premature `©` / `®` symbols; documented internal `wngman*` / `WNG*` storage and QR identifiers preserved for zero data loss).
+   - Brand casing is strictly `DownLock HUD` / `DownLock` (zero mistyped lowercase-L or mixed-case variants, zero retired legacy brand/storage/QR tokens anywhere in code/tests/docs, and zero premature `©` / `®` symbols).
    - Strict downward imports (`app -> pages -> features -> entities -> shared`; zero sibling `features/*` imports; `worker/*` isolated).
    - Complete files with zero snippets/placeholders and `<= 700` lines per code/CSS file (static catalogs exempted).
    - Living docs (`docs/PROJECT_INDEX.md`, `docs/SYSTEM_MAP.md`, `docs/MASTER_SPEC.md`) updated for any added/changed files, routes, or UI behavior.

@@ -360,10 +360,13 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(report).toContain("WEATHER_FETCH:BAD_TOKEN:_SECRET_GMAIL_COM(403)");
   });
 
-  it("enforces strict script-src 'self' CSP and dual-origin WebSocket connect-src in public/_headers with zero OCR runtime dependencies", () => {
+  it("enforces strict script-src 'self' CSP, downlockhud.app-only WebSocket connect-src, and /404.html no-store in public/_headers with zero OCR runtime dependencies", () => {
     expect(publicHeadersRaw).toContain("script-src 'self';");
     expect(publicHeadersRaw).toContain(
-      "connect-src 'self' wss://downlockhud.app wss://staging.downlockhud.app wss://wngman.app wss://staging.wngman.app;"
+      "connect-src 'self' wss://downlockhud.app wss://staging.downlockhud.app;"
+    );
+    expect(publicHeadersRaw).toContain(
+      "/404.html\n  Cache-Control: no-cache, no-store, must-revalidate"
     );
     expect(publicHeadersRaw).not.toContain("pages.dev");
     expect(publicHeadersRaw).not.toContain("workers.dev");
@@ -452,11 +455,12 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(leftBrightPixels).toBeGreaterThan(400);
     expect(rightBrightPixels).toBeGreaterThan(250);
 
-    // Verify CI Brand Casing Guard rejects mistyped variants and prose ALL-CAPS while allowing valid forms
+    // Verify CI Brand Casing Guard & Repo-Wide Legacy Token Ban reject mistyped/legacy variants while allowing valid forms & aviation hardware nouns
     const guardModPath = "../../scripts/ci-guards.mjs";
-    const { validateDownLockBrandLine } = (await import(
+    const { findForbiddenLegacyBrandMatch, validateDownLockBrandLine } = (await import(
       /* @vite-ignore */ guardModPath
     )) as {
+      findForbiddenLegacyBrandMatch: (text: string) => string | null;
       validateDownLockBrandLine: (
         file: { readonly rel: string; readonly ext: string },
         line: string,
@@ -464,6 +468,32 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
         violations: string[]
       ) => void;
     };
+
+    for (const banned of [
+      "wng" + "man",
+      "MX " + "Wng" + "man",
+      "w" + "ingman",
+      "WNG" + "CREW2:Z:abc",
+      "WNG" + "DOC2:Z:abc",
+      "WNG" + "LOTO2:Z:abc",
+      "WNG" + "TASK2:Z:abc",
+      "WNG" + "CALC1:J:abc",
+      "WNG" + "FMT1",
+      "WNG" + "-4829-KILO"
+    ]) {
+      expect(findForbiddenLegacyBrandMatch(banned)).not.toBeNull();
+    }
+
+    for (const allowedClean of [
+      "teardownGate",
+      "lastKnownGoodPolicyByEnv",
+      "verify main gear downlock pin and downlock actuator",
+      "DownLock HUD",
+      "DL-4829-KILO",
+      "DLCREW1:Z:abc"
+    ]) {
+      expect(findForbiddenLegacyBrandMatch(allowedClean)).toBeNull();
+    }
     const badSamples = [
       { rel: "src/sample.ts", ext: ".ts", line: 'const a = "' + "Down" + 'lock";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'const b = "' + "Down" + 'LOck HUD";' },
@@ -483,6 +513,7 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
       { rel: "src/sample.ts", ext: ".ts", line: 'const hdr = "' + "DOWNLOCK" + ' HUD — CREW ACCESS QR";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'const schema = "downlock_workspace_v2";' },
       { rel: "worker/types.ts", ext: ".ts", line: 'const url = "https://downlockhud.app";' },
+      { rel: "src/features/voice-dictation/dictionary.ts", ext: ".ts", line: 'const phrase = "verify gear downlock pin and downlock spring";' },
       { rel: "docs/sample.md", ext: ".md", line: "NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)" }
     ];
     for (const s of goodSamples) {
@@ -490,6 +521,97 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
       validateDownLockBrandLine({ rel: s.rel, ext: s.ext }, s.line, 1, errs);
       expect(errs).toEqual([]);
     }
+
+    // Verify Post-Deploy Pages Integrity Smoke Check (retry backoff on stale edge hash + fail-closed HTML fallback rejection)
+    const verifyModPath = "../../scripts/verify-pages-deploy.mjs";
+    const { extractSwPrecacheMetadata, verifyPagesDeployIntegrity } = (await import(
+      /* @vite-ignore */ verifyModPath
+    )) as {
+      extractSwPrecacheMetadata: (swSource: string) => {
+        precacheName: string;
+        assetUrls: string[];
+      };
+      verifyPagesDeployIntegrity: (
+        baseUrl: string,
+        options: {
+          expectedPrecacheName?: string;
+          backoffDelaysMs?: number[];
+          sleepFn?: (ms: number) => Promise<void>;
+          fetchImpl?: (url: string) => Promise<Response>;
+        }
+      ) => Promise<{ attempts: number; verifiedAssetCount: number }>;
+    };
+
+    const sampleSwNew = [
+      'const PRECACHE_NAME = "downlock-precache-v1-aabbcc112233";',
+      'const PRECACHE_URLS = ["/index.html", "/assets/index-111.js", "/assets/index-222.css"];'
+    ].join("\n");
+    const sampleSwStale = sampleSwNew.replace("aabbcc112233", "000000stale0");
+    expect(extractSwPrecacheMetadata(sampleSwNew)).toMatchObject({
+      precacheName: "downlock-precache-v1-aabbcc112233",
+      assetUrls: ["/assets/index-111.js", "/assets/index-222.css"]
+    });
+
+    let swCallCount = 0;
+    const passResult = await verifyPagesDeployIntegrity(
+      "https://staging.downlockhud.app",
+      {
+        expectedPrecacheName: "downlock-precache-v1-aabbcc112233",
+        backoffDelaysMs: [1, 1],
+        sleepFn: async () => {},
+        fetchImpl: async (url) => {
+          if (url.endsWith("/sw.js")) {
+            swCallCount += 1;
+            return new Response(swCallCount === 1 ? sampleSwStale : sampleSwNew, {
+              status: 200,
+              headers: {
+                "Content-Type": "application/javascript; charset=utf-8",
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+              }
+            });
+          }
+          if (url.endsWith("/assets/index-111.js")) {
+            return new Response("export {};", {
+              status: 200,
+              headers: { "Content-Type": "text/javascript" }
+            });
+          }
+          if (url.endsWith("/assets/index-222.css")) {
+            return new Response("body{}", {
+              status: 200,
+              headers: { "Content-Type": "text/css" }
+            });
+          }
+          return new Response("Not Found", {
+            status: 404,
+            headers: { "Content-Type": "text/html" }
+          });
+        }
+      }
+    );
+    expect(passResult).toMatchObject({ attempts: 2, verifiedAssetCount: 2 });
+
+    await expect(
+      verifyPagesDeployIntegrity("https://staging.downlockhud.app", {
+        backoffDelaysMs: [],
+        fetchImpl: async (url) => {
+          if (url.endsWith("/sw.js")) {
+            return new Response(sampleSwNew, {
+              status: 200,
+              headers: {
+                "Content-Type": "application/javascript",
+                "Cache-Control": "no-store"
+              }
+            });
+          }
+          // Simulate poisoned 200 OK text/html SPA fallback on /assets/*
+          return new Response("<!doctype html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html" }
+          });
+        }
+      })
+    ).rejects.toThrow(/HTML fallback poisoning/i);
   });
 
   it("Q20.2: suppresses own-tab outgoing aircraft socket echoes while allowing Split-View sibling tabs sharing deviceId to apply server broadcasts", () => {

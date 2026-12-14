@@ -126,8 +126,7 @@ export default {
     if (
       reqHost === "downlockhud.com" ||
       reqHost === "www.downlockhud.com" ||
-      reqHost === "www.downlockhud.app" ||
-      reqHost === "www.wngman.app"
+      reqHost === "www.downlockhud.app"
     ) {
       return new Response(null, {
         status: 308,

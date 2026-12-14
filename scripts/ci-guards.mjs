@@ -44,20 +44,26 @@ const LINE_CAP_EXEMPT_PATHS = new Set([
 ]);
 
 // Constructed dynamically so this guard script never contains banned literal tokens
-const FORBIDDEN_LEGACY_BRAND_RE = new RegExp("W" + "Ngman", "g");
+const FORBIDDEN_LEGACY_TOKEN_RE = new RegExp(
+  [
+    "w" + "ngman",
+    "w" + "ingman",
+    "W" + "NG(?:CREW|DOC|LOTO|TASK|FMT|CALC|MAN)",
+    "\\bW" + "NG-"
+  ].join("|"),
+  "i"
+);
 const DOWNLOCK_TOKEN_RE = /\b(downlock)(hud)?\b/gi;
 const FORBIDDEN_LEGAL_SYMBOLS_RE = /[\u00A9\u00AE]/;
 
+export function findForbiddenLegacyBrandMatch(text) {
+  const match = FORBIDDEN_LEGACY_TOKEN_RE.exec(text);
+  return match ? match[0] : null;
+}
+
 const BRAND_EXEMPT_PATHS = new Set([
-  "docs/AI_RULES.md",
   "scripts/ci-guards.mjs",
   "package-lock.json"
-]);
-
-// User-facing root shell/manifest files where legacy "wngman" must never re-enter
-const STRICT_ZERO_LEGACY_BRAND_PATHS = new Set([
-  "index.html",
-  "public/manifest.webmanifest"
 ]);
 
 const FORBIDDEN_CLIENT_PATTERNS = [
@@ -194,11 +200,13 @@ export function validateDownLockBrandLine(file, line, lineNum, violations) {
         beforeChar === "_" ||
         beforeChar === "/" ||
         beforeChar === "." ||
+        beforeChar === "=" ||
         afterChar === "-" ||
         afterChar === "_" ||
         afterChar === "/" ||
         afterChar === "." ||
-        (beforeChar === '"' && afterChar === '"');
+        (beforeChar === '"' && afterChar === '"') ||
+        (beforeChar === "`" && afterChar === "`");
       const isLandingGearHardwareNoun =
         /\bgear[ \t]+$/i.test(beforeSlice) ||
         /^[ \t]+(?:pin|pins|spring|actuator|bungee)\b/i.test(afterSlice);
@@ -441,29 +449,30 @@ function runGuards() {
   const violations = [];
 
   for (const file of files) {
-    if (FORBIDDEN_LEGACY_BRAND_RE.test(file.rel)) {
-      violations.push(`[BRAND CASING] ${file.rel}: filename contains forbidden legacy casing.`);
+    const badPathToken = findForbiddenLegacyBrandMatch(file.rel);
+    if (badPathToken) {
+      violations.push(
+        `[LEGACY BRAND BAN] ${file.rel}: filename contains forbidden legacy token "${badPathToken}".`
+      );
     }
-    FORBIDDEN_LEGACY_BRAND_RE.lastIndex = 0;
 
-    if (!TEXT_EXTENSIONS.has(file.ext)) continue;
+    if (!TEXT_EXTENSIONS.has(file.ext) && file.rel !== "public/_headers") continue;
     const content = readFileSync(file.full, "utf8");
+
+    if (file.rel !== "scripts/ci-guards.mjs") {
+      const linesForLegacy = content.split(/\r?\n/);
+      for (let i = 0; i < linesForLegacy.length; i++) {
+        const badToken = findForbiddenLegacyBrandMatch(linesForLegacy[i] || "");
+        if (badToken) {
+          violations.push(
+            `[LEGACY BRAND BAN] ${file.rel}:${i + 1}: contains forbidden legacy token "${badToken}" (use DownLock / DownLock HUD / DL* clean-slate identifiers).`
+          );
+        }
+      }
+    }
 
     // 1. Brand Casing & Pre-Pilot Legal Marking Guard
     if (!BRAND_EXEMPT_PATHS.has(file.rel)) {
-      if (FORBIDDEN_LEGACY_BRAND_RE.test(content)) {
-        violations.push(
-          `[BRAND CASING] ${file.rel}: contains forbidden legacy uppercase-N spelling (use DownLock or DownLock HUD).`
-        );
-      }
-      FORBIDDEN_LEGACY_BRAND_RE.lastIndex = 0;
-
-      if (STRICT_ZERO_LEGACY_BRAND_PATHS.has(file.rel) && /wngman/i.test(content)) {
-        violations.push(
-          `[BRAND CUTOVER] ${file.rel}: contains legacy brand reference in user-facing shell/manifest (use DownLock HUD / DownLock).`
-        );
-      }
-
       const linesArr = content.split(/\r?\n/);
       for (let i = 0; i < linesArr.length; i++) {
         validateDownLockBrandLine(file, linesArr[i] || "", i + 1, violations);

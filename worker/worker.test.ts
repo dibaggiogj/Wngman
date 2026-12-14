@@ -14,16 +14,19 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     clearCrewGroupCachesForTests();
   });
 
-  it("blocks unauthorized Origin headers (403), accepts dual DownLock HUD + legacy transition origins, and blocks oversized POST bodies (413)", async () => {
+  it("blocks unauthorized Origin headers (403), accepts strictly downlockhud.app origins, and blocks oversized POST bodies (413)", async () => {
     const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
+    const retiredDomain = "wng" + "man.app";
 
     for (const forbiddenOrigin of [
       "https://evil.example.com",
       "http://downlockhud.app",
       "https://downlockhud.com",
       "https://preview.downlock-hud.pages.dev",
-      "https://downlock-api.workers.dev"
+      "https://downlock-api.workers.dev",
+      `https://${retiredDomain}`,
+      `https://staging.${retiredDomain}`
     ]) {
       const badOriginRes = await workerEntry.fetch(
         new Request("https://downlockhud.app/api/health", {
@@ -41,9 +44,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     for (const allowedOrigin of [
       "https://downlockhud.app",
       "https://www.downlockhud.app",
-      "https://staging.downlockhud.app",
-      "https://wngman.app",
-      "https://staging.wngman.app"
+      "https://staging.downlockhud.app"
     ]) {
       const allowedOriginRes = await workerEntry.fetch(
         new Request("https://downlockhud.app/api/health", {

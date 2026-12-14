@@ -15,15 +15,15 @@ Line and hangar aviation mechanics operate across dead-zone metal hangars, noisy
 ## Key Architectural Decisions
 
 ### 1. Strict Single-Origin Routing (`downlockhud.app` + `/api/*`) & Zero External CDNs
-- **Decision:** Bundle 100% of runtime code, stylesheets, fonts, and permissive libraries (`pdfjs-dist`, `leaflet`, `jsqr`, `fflate`, `zod`) directly onto `downlockhud.app` (f/k/a `wngman.app`), and proxy all public weather, radar tile, and flight lookups through same-origin `/api/*` Cloudflare Worker routes.
+- **Decision:** Bundle 100% of runtime code, stylesheets, fonts, and permissive libraries (`pdfjs-dist`, `leaflet`, `jsqr`, `fflate`, `zod`) directly onto `downlockhud.app`, and proxy all public weather, radar tile, and flight lookups through same-origin `/api/*` Cloudflare Worker routes.
 - **Why:** Eliminates corporate firewall blocks, prevents OpenStreetMap/NOAA shared-NAT rate-limiting when 2,000 mechanics open radar at shift change, and enables a strict Content Security Policy (`default-src 'self'; script-src 'self'`) with zero `unsafe-inline` scripts.
 
 ### 2. Split On-Device Storage (`IndexedDB` Metadata + Dedicated-Worker `OPFS` Binaries)
-- **Decision:** Keep all workplace photos, `RUN / TAXI` wallet-card scans, and `LIBRARY` PDFs/images 100% on the mechanic's device—storing structured JSON state in `IndexedDB` (`wngman_db_v2`) and binary blobs in the Origin Private File System (`OPFS`) via a Dedicated Web Worker using `createSyncAccessHandle()` (with automatic `IndexedDB` `ArrayBuffer` fallback).
+- **Decision:** Keep all workplace photos, `RUN / TAXI` wallet-card scans, and `LIBRARY` PDFs/images 100% on the mechanic's device—storing structured JSON state in `IndexedDB` (`downlock_db_v1`) and binary blobs in the Origin Private File System (`OPFS`, `/downlock/*`) via a Dedicated Web Worker using `createSyncAccessHandle()` (with automatic `IndexedDB` `ArrayBuffer` fallback).
 - **Why:** Removes cloud object-storage costs and hangar upload failures, prevents large binary blobs from slowing down `IndexedDB` cursor reads on iPadOS Safari, and guarantees orphan-free storage by deleting linked `OPFS` files immediately whenever a photo, document, or aircraft tab is deleted/closed out. Cross-device transfer uses explicit `.json` Workspace and `.zip` Library archives.
 
 ### 3. Self-Hosted `<canvas>` PDF Viewer & Optical-Verified ISO 18004 QR Sync
-- **Decision:** Render local PDFs onto multi-page `<canvas>` elements via self-hosted `pdfjs-dist`, and pair a pure-TypeScript ISO/IEC 18004 QR encoder (`fflate`-compressed `WNGTASK2:`, `WNGDOC2:`, `WNGLOTO2:`, `WNGCREW2:`) with a dual-engine `BarcodeDetector` + bundled `jsQR` + photo decoder verified in CI.
+- **Decision:** Render local PDFs onto multi-page `<canvas>` elements via self-hosted `pdfjs-dist`, and pair a pure-TypeScript ISO/IEC 18004 QR encoder (`fflate`-compressed `DLTASK1:`, `DLDOC1:`, `DLLOTO1:`, `DLCREW1:`, `DLCALC1:`, `DLPHONE1:`, `DLLINKS1:`) with a dual-engine `BarcodeDetector` + bundled `jsQR` + photo decoder verified in CI.
 - **Why:** iPadOS standalone PWAs fail to scroll multi-page PDFs inside `<iframe src="blob:...">` elements and omit `window.BarcodeDetector` by default. Pixel-level optical round-trip tests in Vitest guarantee QR format/version bits never regress.
 
 ### 4. Scheduled Static FAA Commercial Pack + Edge-Cached GA Shards + Local `known_tails` Memory

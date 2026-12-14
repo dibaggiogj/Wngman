@@ -1,6 +1,6 @@
 # DownLock HUD — AI Engineering & Operating Rules
 
-> **Canonical Rulebook:** Every AI coding session, pull request, and automated CI check for **DownLock HUD** (`downlockhud.app`, f/k/a `MX Wngman`) MUST obey this document. If a shortcut conflicts with this file, this file wins.
+> **Canonical Rulebook:** Every AI coding session, pull request, and automated CI check for **DownLock HUD** (`downlockhud.app`) MUST obey this document. If a shortcut conflicts with this file, this file wins.
 
 ---
 
@@ -8,13 +8,13 @@
 
 1. **Exact Casing (`DownLock HUD` / `DownLock`) & Legal Marking:**
    - The application is ALWAYS written and referred to as **DownLock HUD** (display title) or **DownLock** (8-character PWA `short_name` for untruncated iOS/iPadOS & Android Home Screen labels).
-   - Mistyped variants (`Downlock`, `DownLOck`, `downLock`, `DownLock Hud`, or prose `DOWNLOCK HUD` outside ALL-CAPS UI/print/template strings) and legacy user-facing spellings (`WNgman`, `MX Wngman`, `Wngman` in titles/manifests) are strictly forbidden and enforced by `scripts/ci-guards.mjs`.
+   - Mistyped lowercase-L, mixed-case, or lowercase-H variants, prose ALL-CAPS brand text outside ALL-CAPS UI/print/template strings, and retired pre-v1.0 brand/storage/QR tokens are strictly forbidden and enforced repo-wide by `scripts/ci-guards.mjs`.
    - **Pre-Pilot Legal Marking:** Do NOT add `©` or `®` symbols anywhere before LLC formation and USPTO registration; `DownLock HUD™` may appear in brand/privacy headers where appropriate.
-   - **Zero-Data-Loss Internal Storage & Protocol Compatibility:** Internal on-device storage and wire identifiers (`wngman_db_v2`, `/wngman/*` OPFS directories, `wngman_theme_v2` / `wngman_*` Web Storage keys, `wngman-precache-v2-*` / `wngman-faa-shards-v2` CacheStorage buckets, `X-Wngman-*` headers, `WNGCREW2:` / `WNGTASK2:` / `WNGDOC2:` / `WNGLOTO2:` QR prefixes, and dual legacy `wngman_*` + new `downlock_*` backup schemas) are intentionally preserved so existing testers retain 100% of local data across updates.
+   - **Clean-Slate v1.0 Storage & Protocol Identifiers:** On-device storage, cache buckets, wire headers, token prefixes, QR prefixes, and backup schemas use unified `DownLock` / `downlock_*` / `DL*` identifiers (`downlock_db_v1`, `/downlock/*` OPFS directories, `downlock_theme_v1` / `downlock_ruler_cal_v1` Web Storage keys, `downlock-precache-v1-*` / `downlock-faa-shards-v1` CacheStorage buckets, `X-DownLock-*` headers, `dl_` signed token prefixes, `DL-XXXXX-XXXXX` 50-bit backup codes, `DLCREW1:` / `DLTASK1:` / `DLDOC1:` / `DLLOTO1:` / `DLCALC1:` / `DLPHONE1:` / `DLLINKS1:` QR prefixes, and clean-slate `downlock_*` backup & Master Pack schemas with zero legacy dual-read shims).
 2. **Domains & Single-Origin Routing (HTTPS Port 443):**
    - Production: `downlockhud.app` (PWA static assets) and `downlockhud.app/api/*` (Cloudflare Worker routes); defensive redirect `downlockhud.com` -> `https://downlockhud.app` (future sub-origins reserved: `pay.downlockhud.app`, `portal.downlockhud.app`).
    - Staging: `staging.downlockhud.app` and `staging.downlockhud.app/api/*`.
-   - Transition Allowlist: Worker CORS/Origin checks and CSP `connect-src` temporarily accept `staging.wngman.app` and `wngman.app` alongside `staging.downlockhud.app` and `downlockhud.app` for zero-outage domain cutover.
+   - Strict Origin Lock: Worker CORS/Origin checks and CSP `connect-src` accept strictly `downlockhud.app` (and `www.downlockhud.app`) and `staging.downlockhud.app` (plus local loopback only outside `APP_ENV = "production"`).
    - Never hardcode or expose `*.pages.dev` or `*.workers.dev` hostnames in client code.
 3. **Design Donor, Not Code Donor:**
    - Reuse visual tokens from the v1 template (`#0b111a` graveyard-shift dark default with `color-scheme: only dark` + `forced-color-adjust: none`, `#eef2f7` light mode with `color-scheme: only light` + `forced-color-adjust: none` Samsung/Android auto-dark/light locks, `--ui-scale` `80%`–`120%` with `13.5px` = `100%` baseline, safe-area insets, and `mix-blend-mode` logo treatments).
@@ -33,7 +33,7 @@
      - `Lane C` — Data / Registry / Storage
      - `Lane D` — Backend / Comms / Infra & Rules
    - **Gemini AG (`Google Carbon` on `High` thinking):** Owns all direct workspace file edits, automated test execution, and atomic `staging` commits inside a **fresh chat session per Build Queue**.
-   - **Retired Delivery Formats:** Legacy PC Codespaces terminal paste scripts (`cat << 'WNGMAN_EOF'`), Mobile single-file GitHub copy-paste handoff blocks, and Mobile SSH (`Termux` + `tmux`) workflows are permanently retired. One-time external infrastructure setups use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*).
+   - **Retired Delivery Formats:** Legacy PC Codespaces terminal heredoc paste scripts, Mobile single-file GitHub copy-paste handoff blocks, and Mobile SSH (`Termux` + `tmux`) workflows are permanently retired. One-time external infrastructure setups use step-by-step **Checkpoint Walkthroughs** (*1. Exact Action → 2. Success Signal → 3. Stop-and-Check*).
 2. **ALL-CAPS Sign-Off & Implementation Plan Gate:**
    - Start every Build Queue from a verified clean working tree on branch `staging` (`git branch --show-current` is `staging` and `git status` is clean).
    - Before editing any files, inspect referenced docs/code and present a concise **ALL-CAPS Implementation Plan** confirming every affected **PAGE**, **MODAL**, and **BUTTON** (or **DOC** / **RULE FILE**), exact tap behavior, offline/online tier, edge cases, and exact file paths—then **wait for explicit human approval**.
@@ -102,10 +102,10 @@
 
 ## 5. Security, Stateless Edge Proxy & Scale (2,000 Concurrent Users)
 
-1. **Zero Cloud Database Architecture & Clean-Slate `.ZIP` Backups:** User workspaces live locally on each device. Cross-device transfer uses unified manual **`SAVE BACKUP (.ZIP)` / `RESTORE FROM BACKUP (.ZIP)`** in `PROFILE → BACKUP & STORAGE` and `.ZIP BACKUP` in `LIBRARY` (retaining underlying `.json` + dual `downlock_*` / legacy `wngman_*` restore-engine compatibility without cluttering v1.0 UI with legacy `.json` workspace buttons or `WNG-` branding).
+1. **Zero Cloud Database Architecture & Clean-Slate `.ZIP` Backups:** User workspaces live locally on each device. Cross-device transfer uses unified manual **`SAVE BACKUP (.ZIP)` / `RESTORE FROM BACKUP (.ZIP)`** in `PROFILE → BACKUP & STORAGE` and `.ZIP BACKUP` in `LIBRARY` (backed strictly by clean-slate `downlock-backup.zip`, `downlock_full_backup_zip_v1`, `downlock_workspace_v2`, `downlock_library_zip_v2`, and `downlock_pack_zip_v1` schemas with zero legacy dual-read shims).
 2. **Edge-Cached Public API Proxies (`downlockhud.app/api/*`):**
    - Never call external public APIs or map/radar tile servers directly from the browser.
-   - Route public data fetches through stateless Cloudflare Workers that enforce: strict input validation (shared Zod schemas), CORS locked to `downlockhud.app` / `staging.downlockhud.app` (plus transition `wngman.app` / `staging.wngman.app`), fail-closed auth where gated, rate limiting, payload size caps, upstream fetch timeouts, and **Cloudflare Edge Caching** + stale-if-error fallbacks so 2,000 shift-change users share cached upstream responses without hitting public API rate limits.
+   - Route public data fetches through stateless Cloudflare Workers that enforce: strict input validation (shared Zod schemas), CORS locked strictly to `downlockhud.app` / `staging.downlockhud.app`, fail-closed auth where gated, rate limiting, payload size caps, upstream fetch timeouts, and **Cloudflare Edge Caching** + stale-if-error fallbacks so 2,000 shift-change users share cached upstream responses without hitting public API rate limits.
 3. **Permissive Dependencies Only:** Every bundled npm package must use a permissive license (`MIT`, `Apache-2.0`, `BSD`, `ISC`), contain zero phone-home telemetry, and fit within our bundle-size budget.
 4. **Strict Secret Hygiene:** Never paste, read, log, or commit live API tokens or secrets. Use least-privilege scoped Cloudflare tokens stored solely in GitHub Actions / Cloudflare encrypted secrets.
 
@@ -119,7 +119,7 @@
    - Verify HTTP `2xx` (`response.ok`) status AND exact expected `Content-Type` headers before caching or parsing responses so corporate Wi-Fi captive portals or firewall HTML block pages never corrupt local caches.
    - Add randomized jitter (`0–5s`) to any automatic reconnect/refresh triggers to prevent shift-change thundering herds.
 3. **On-Device Storage Architecture (IndexedDB + OPFS):**
-   - Store structured state in **IndexedDB** (`wngman_db_v2`) and binary media/documents in **Origin Private File System (OPFS)** (`/wngman/*`) via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
+   - Store structured state in **IndexedDB** (`downlock_db_v1`) and binary media/documents in **Origin Private File System (OPFS)** (`/downlock/*`) via a Web Worker (with IndexedDB `ArrayBuffer` fallback).
    - Compress captured photos/audio on-device, monitor `navigator.storage.estimate()`, catch `QuotaExceededError` gracefully, delete linked OPFS files immediately when parent items are deleted (zero orphan files), badge local media as **STORED ON THIS DEVICE** (on Wide `> 700px`, inside `PHOTO VIEWER` / `DOCUMENT VIEWER` modals, and in plain-English **Privacy & How It Works**—omitting redundant card-level badge text on Compact `<= 700px` surfaces), and provide one-tap native **Export / Share**.
 4. **1:1 Issued iPad, Official 2-Mode Display Classification (`Compact <= 700px` vs. `Wide > 700px`) & MDM Resilience:**
    - Primary target: 1:1 company-issued iPads (landscape, portrait & Split View, minimum 44×44 px touch targets), scaling cleanly across two official display modes:
