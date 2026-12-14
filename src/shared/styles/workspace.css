@@ -31,13 +31,13 @@
 /* Collapsible NOTEPAD Card (HOME & AIRCRAFT OVERVIEW — G-6 / G-10) */
 .notepad-card { gap: 10px; }
 .notepad-card.is-collapsed { padding-top: 9px; padding-bottom: 9px; gap: 0; }
-.notepad-collapse-head { display: flex; align-items: center; justify-content: space-between; }
-.notepad-collapse-btn { width: 100%; min-height: 44px; padding: 4px 2px; border: none; border-radius: var(--radius-ctrl); background: transparent; color: var(--text); display: flex; align-items: center; justify-content: flex-start; gap: 6px; text-align: left; }
+.notepad-collapse-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notepad-collapse-btn { flex: 1; min-width: 0; width: auto; min-height: 44px; padding: 6px 2px; border: none; border-radius: var(--radius-ctrl); background: transparent; color: var(--text); display: flex; align-items: center; justify-content: flex-start; gap: 6px; text-align: left; }
 .notepad-collapse-btn:hover:not(:disabled) { color: var(--text); }
-.notepad-collapse-title { font-size: 0.94rem; font-weight: 900; letter-spacing: 0.05em; }
+.notepad-collapse-title { font-size: 0.94rem; font-weight: 900; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notepad-collapse-chevron { display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
 .notepad-body { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
-.notepad-header-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.notepad-utility-row { display: flex; align-items: center; justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
 
 .btn-notepad-mic,
 .btn-notepad-cam { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); display: inline-flex; align-items: center; justify-content: center; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); flex-shrink: 0; }
@@ -45,9 +45,10 @@
 .btn-notepad-mic.recording { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn-notepad-mic:hover:not(:disabled):not(.recording),
 .btn-notepad-cam:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
-.notepad-clear-btn { position: relative; overflow: hidden; margin-left: auto; min-height: 44px; min-width: 44px; flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.notepad-clear-btn { position: relative; overflow: hidden; width: auto; margin-left: auto; min-height: 44px; min-width: 44px; padding: 8px 14px; border-width: 1.5px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.notepad-clear-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); color: var(--text); }
 .notepad-clear-btn:active:not(:disabled) { transform: none; }
-.notepad-clear-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--red-soft); pointer-events: none; }
+.notepad-clear-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--hold-fill-overlay); pointer-events: none; }
 .notepad-clear-label { position: relative; z-index: 1; pointer-events: none; }
 
 .voice-hold-btn { width: 100%; min-height: 48px; font-size: 0.92rem; font-weight: 900; letter-spacing: 0.06em; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -482,7 +483,6 @@
   .cowl-etops-sig-tag { font-size: 0.62rem; letter-spacing: 0.02em; padding: 2px 5px; }
   .etops-flag, .ac-area-flag, .ac-board-status-btn { width: 100%; padding: 6px 4px; font-size: 0.68rem; letter-spacing: 0.02em; }
   .ac-status-modal-choices { grid-template-columns: 1fr; gap: 6px; }
-  .notepad-header-bar { flex-wrap: nowrap; }
   .photo-viewer-actions { gap: 5px; }
   .photo-stamp-toggle-btn { padding: 0 8px; font-size: 0.72rem; }
   .photo-viewer-del-btn { padding: 8px 9px; font-size: 0.74rem; min-width: 44px; }

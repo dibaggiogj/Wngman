@@ -397,7 +397,7 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
       "N8712L"
     );
-    await page.click("#page-overview .notepad-header-bar .btn-notepad-cam");
+    await page.click("#page-overview .notepad-collapse-head .btn-notepad-cam");
     await page.click(".cam-shutter-btn");
     await page.click("#page-overview .photo-thumb-btn");
 

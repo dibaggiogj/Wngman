@@ -82,9 +82,10 @@ export function createNotepadPhotosWidget(
   const cardEl = document.createElement("div");
   cardEl.className = "card notepad-card";
 
-  // Collapsible NOTEPAD Header (Left-paired chevron SVG; default expanded)
+  // Collapsible NOTEPAD Header (Left-paired chevron SVG + persistent right CAMERA; default expanded)
   const collapseRow = document.createElement("div");
   collapseRow.className = "notepad-collapse-head";
+  collapseRow.dataset.singleRow = "true";
 
   const toggleBtn = document.createElement("button");
   toggleBtn.type = "button";
@@ -100,15 +101,6 @@ export function createNotepadPhotosWidget(
   setDisclosureChevron(chevronSpan, true);
 
   toggleBtn.append(titleSpan, chevronSpan);
-  collapseRow.appendChild(toggleBtn);
-
-  const bodyWrap = document.createElement("div");
-  bodyWrap.className = "notepad-body";
-
-  // Row 1 inside body: Far-left CAMERA icon button + conditional far-right neutral dark-slate CLEAR button
-  const headerBar = document.createElement("div");
-  headerBar.className = "notepad-header-bar";
-  headerBar.dataset.singleRow = "true";
 
   const camBtn = document.createElement("button");
   camBtn.type = "button";
@@ -117,20 +109,12 @@ export function createNotepadPhotosWidget(
   camBtn.setAttribute("aria-label", "OPEN CAMERA");
   camBtn.appendChild(createCameraSvg());
 
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "btn-secondary btn-xs notepad-clear-btn hidden";
-  const clearHoldFill = document.createElement("span");
-  clearHoldFill.className = "notepad-clear-hold-fill";
-  clearHoldFill.setAttribute("aria-hidden", "true");
-  const clearLabel = document.createElement("span");
-  clearLabel.className = "notepad-clear-label";
-  clearLabel.textContent = "CLEAR";
-  clearBtn.append(clearHoldFill, clearLabel);
+  collapseRow.append(toggleBtn, camBtn);
 
-  headerBar.append(camBtn, clearBtn);
+  const bodyWrap = document.createElement("div");
+  bodyWrap.className = "notepad-body";
 
-  // Row 2 inside body: [ INPUT ] [ MIC ] [ + ] across BOTH Compact & Wide (G-10)
+  // Row 1 inside body: [ INPUT ] [ MIC ] [ + ] across BOTH Compact & Wide (G-10)
   // Preserves `.notepad-input-row` (`display: contents`) around [noteInput, addBtn]
   // so protected `#page-home .notepad-input-row button` uniquely matches `+`.
   const composerRow = document.createElement("div");
@@ -144,8 +128,8 @@ export function createNotepadPhotosWidget(
   noteInput.type = "text";
   noteInput.placeholder =
     config.titlePrefix === "AIRCRAFT"
-      ? "ADD AIRCRAFT NOTE..."
-      : "ADD SHIFT NOTE...";
+      ? "AIRCRAFT NOTE..."
+      : "PERSONAL NOTE...";
   noteInput.autocomplete = "off";
   noteInput.setAttribute("autocapitalize", "characters");
   noteInput.setAttribute("enterkeyhint", "done");
@@ -172,7 +156,22 @@ export function createNotepadPhotosWidget(
   const thumbStripEl = document.createElement("div");
   thumbStripEl.className = "photo-thumb-strip";
 
-  bodyWrap.append(headerBar, composerRow, checklistEl, thumbStripEl);
+  const utilityRow = document.createElement("div");
+  utilityRow.className = "notepad-utility-row hidden";
+
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "btn-secondary btn-xs notepad-clear-btn hidden";
+  const clearHoldFill = document.createElement("span");
+  clearHoldFill.className = "notepad-clear-hold-fill";
+  clearHoldFill.setAttribute("aria-hidden", "true");
+  const clearLabel = document.createElement("span");
+  clearLabel.className = "notepad-clear-label";
+  clearLabel.textContent = "CLEAR";
+  clearBtn.append(clearHoldFill, clearLabel);
+  utilityRow.appendChild(clearBtn);
+
+  bodyWrap.append(composerRow, checklistEl, thumbStripEl, utilityRow);
   cardEl.append(collapseRow, bodyWrap);
 
   const syncCollapsedUi = (): void => {
@@ -220,7 +219,8 @@ export function createNotepadPhotosWidget(
     reviewConfig: noteReviewConfig
   });
 
-  camBtn.addEventListener("click", () => {
+  camBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
     void loadLazyChunk("CAMERA_MODAL_NOTEPAD", () =>
       import("@features/camera-media/camera-modal")
     )
@@ -228,6 +228,8 @@ export function createNotepadPhotosWidget(
         openFullscreenCameraModal({
           onCapture: async (captured) => {
             await config.onCapturePhoto(captured);
+            isExpanded = true;
+            syncCollapsedUi();
             showToast("PHOTO SAVED ON THIS DEVICE", "success");
           }
         });
@@ -278,6 +280,7 @@ export function createNotepadPhotosWidget(
     const allowCrewName = Boolean(config.allowCrewAttribution?.());
     const isEmpty = notes.length === 0 && photos.length === 0;
 
+    utilityRow.classList.toggle("hidden", isEmpty);
     clearBtn.classList.toggle("hidden", isEmpty);
     clearBtn.disabled = isEmpty;
     syncCollapsedUi();

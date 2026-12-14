@@ -582,7 +582,7 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await expect(page.locator("#page-overview .ac-top-flight-block")).not.toHaveClass(/card/);
     await expect(page.locator("#page-overview .notepad-input-row input")).toHaveAttribute(
       "placeholder",
-      "ADD AIRCRAFT NOTE..."
+      "AIRCRAFT NOTE..."
     );
     const actionableRemoveInk = await page.evaluate(() => {
       const rem = document.getElementById("btn-ac-remove-rail")!;

@@ -608,7 +608,7 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     await page.click("#page-loto .btn-back-ov");
 
     // 5. PHOTO VIEWER Single-Step Escape from Dirty MARKUP + 700ms Hold Ephemeral Photo DELETE -> 5s Undo
-    await page.click("#page-overview .notepad-header-bar .btn-notepad-cam");
+    await page.click("#page-overview .notepad-collapse-head .btn-notepad-cam");
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#page-overview .photo-thumb-btn")).toHaveCount(1);
     await page.click("#page-overview .photo-thumb-btn");
