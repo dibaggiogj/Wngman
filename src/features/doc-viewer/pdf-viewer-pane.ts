@@ -142,11 +142,11 @@ export function mountPdfViewerPane(
   jumpInlineWrap.className = "pdf-jump-inline hidden";
 
   const jumpInput = document.createElement("input");
-  jumpInput.type = "number";
+  jumpInput.type = "text";
   jumpInput.id = "inp-pdf-page-jump";
   jumpInput.className = "pdf-jump-input tabular-nums";
   jumpInput.inputMode = "numeric";
-  jumpInput.min = "1";
+  jumpInput.setAttribute("autocorrect", "off");
   jumpInput.placeholder = "PG #";
   jumpInput.setAttribute("aria-label", "TARGET PDF PAGE NUMBER");
 
@@ -354,7 +354,7 @@ export function mountPdfViewerPane(
 
   pagePillBtn.addEventListener("click", () => {
     if (!pdfLoaded) return;
-    jumpInput.max = String(numPages);
+    jumpInput.spellcheck = false;
     jumpInput.value = String(currentPage);
     pagePillBtn.classList.add("hidden");
     jumpInlineWrap.classList.remove("hidden");

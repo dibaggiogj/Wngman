@@ -1,3 +1,4 @@
+import { normalizeSmartInputText } from "@shared/lib/format";
 import {
   createFourPartToolShell,
   createLabeledNumberField,
@@ -58,7 +59,7 @@ export type ParsedElectricalToken =
  * SI suffixes while rejecting trailing garbage ("100abc", "12..3").
  */
 export function parseElectricalValue(raw: string): ParsedElectricalToken {
-  const cleaned = raw.trim().replace(/\u2212/g, "-");
+  const cleaned = normalizeSmartInputText(raw).trim();
   if (!cleaned) return { state: "blank" };
   const match = STRICT_ELECTRICAL_VALUE_RE.exec(cleaned);
   if (!match) return { state: "invalid" };
@@ -451,23 +452,15 @@ export function renderTool(bodyEl: HTMLElement): void {
     }
 
     if (mode === "parallel_r") {
-      const grp = document.createElement("div");
-      grp.className = "field-group";
-      const lbl = document.createElement("label");
-      lbl.htmlFor = "inp-elec-parallel";
-      lbl.textContent = "PARALLEL RESISTORS IN OHMS (COMMA / SPACE SEPARATED, K/M OK)";
-      const inp = document.createElement("input");
-      inp.type = "text";
-      inp.inputMode = "text";
-      inp.id = "inp-elec-parallel";
-      inp.value = "100, 100, 50";
-      inp.placeholder = "E.G., 120, 2.2K, 2.2K";
-      inp.autocomplete = "off";
-      inp.autocapitalize = "characters";
-      inp.setAttribute("autocorrect", "off");
-      inp.spellcheck = false;
-      grp.append(lbl, inp);
-      formHost.appendChild(grp);
+      const parField = createLabeledNumberField({
+        id: "inp-elec-parallel",
+        label: "PARALLEL RESISTORS IN OHMS (COMMA / SPACE SEPARATED, K/M OK)",
+        initialValue: "100, 100, 50",
+        placeholder: "E.G., 120, 2.2K, 2.2K",
+        textInputMode: true
+      });
+      const inp = parField.inputEl;
+      formHost.appendChild(parField.wrapEl);
 
       const recalcPar = (): void => {
         const tokens = inp.value.split(/[\s,;]+/).filter(Boolean);

@@ -1,3 +1,4 @@
+import { normalizeSmartInputText } from "@shared/lib/format";
 import {
   createFourPartToolShell,
   createLabeledNumberField,
@@ -42,7 +43,7 @@ export function parseAnLengthDashInput(raw: number | string): number {
   if (typeof raw === "number") {
     return Number.isInteger(raw) ? raw : Number.NaN;
   }
-  const cleaned = raw.trim().replace(/^\u2212/, "-");
+  const cleaned = normalizeSmartInputText(raw).trim();
   const match = /^-?(\d+)$/.exec(cleaned);
   if (!match) return Number.NaN;
   return Number(match[1]!);

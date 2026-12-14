@@ -195,8 +195,11 @@ function renderFleetRosterSubTab(
   filterRow.className = "studio-add-inline-grid";
 
   const searchIn = document.createElement("input");
-  searchIn.type = "search";
+  searchIn.type = "text";
   searchIn.id = "inp-studio-roster-search";
+  searchIn.autocomplete = "off";
+  searchIn.setAttribute("autocorrect", "off");
+  searchIn.spellcheck = false;
   searchIn.placeholder = "SEARCH TAIL, NOSE #, OR FLEET";
   searchIn.value = sel.fleetRosterSearch;
 

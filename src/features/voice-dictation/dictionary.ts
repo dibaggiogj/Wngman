@@ -7,23 +7,7 @@ import {
 export type { SmartLotoExtraction, SmartLotoOptions };
 export type VoiceDictationContext = "notepad" | "loto" | "chat";
 
-const NUMBER_PREFIX_DIGITS: Readonly<Record<string, string>> = {
-  ONE: "1", WON: "1", "1": "1",
-  TWO: "2", TO: "2", TOO: "2", "2": "2",
-  THREE: "3", TREE: "3", "3": "3",
-  FOUR: "4", FOR: "4", FORE: "4", FOWER: "4", "4": "4",
-  FIVE: "5", FIFE: "5", "5": "5",
-  SIX: "6", "6": "6",
-  SEVEN: "7", "7": "7",
-  EIGHT: "8", ATE: "8", "8": "8",
-  NINE: "9", NINER: "9", "9": "9",
-  TEN: "10", "10": "10",
-  ELEVEN: "11", "11": "11",
-  TWELVE: "12", "12": "12"
-};
-
-const SAFE_STANDALONE_NUMBERS: Readonly<Record<string, string>> = {
-  ZERO: "0",
+const BASE_ONE_TO_TWELVE: Readonly<Record<string, string>> = {
   ONE: "1",
   TWO: "2",
   THREE: "3",
@@ -41,6 +25,26 @@ const SAFE_STANDALONE_NUMBERS: Readonly<Record<string, string>> = {
   ELEVEN: "11",
   TWELVE: "12"
 };
+
+const SAFE_STANDALONE_NUMBERS: Readonly<Record<string, string>> = {
+  ZERO: "0",
+  ...BASE_ONE_TO_TWELVE
+};
+
+const NUMBER_PREFIX_DIGITS: Readonly<Record<string, string>> = {
+  ...BASE_ONE_TO_TWELVE,
+  WON: "1",
+  TO: "2",
+  TOO: "2",
+  FOR: "4",
+  FORE: "4",
+  ATE: "8"
+};
+
+const NUMBER_ONE_TO_TWELVE_RE = new RegExp(
+  `\\bNUMBER\\s+(1[0-2]|[1-9]|${Object.keys(NUMBER_PREFIX_DIGITS).join("|")})\\b`,
+  "g"
+);
 
 const MULTI_WORD_PHRASES: readonly [RegExp, string][] = [
   [/\bLOCK\s*-?\s*OUT\s+TAG\s*-?\s*OUT\b/g, "LOTO"],
@@ -97,8 +101,10 @@ const CONTEXTUAL_HOMOPHONES: readonly [RegExp, string][] = [
     /\b(?:COW|CAL)S?\b(?=\s+(?:OPEN|CLOSED|LATCH|LATCHED|DOOR|FAN|CORE|ENG|ENGINE))/g,
     "COWL"
   ],
-  [/(?<=(?:^|\s)(?:FAN|CORE|ENGINE|ENG|LH|RH|#[1-4])\s+)(?:COW|CAL)\b/g, "COWL"],
-  [/(?<=(?:^|\s)(?:FAN|CORE|ENGINE|ENG|LH|RH|#[1-4])\s+)(?:COWS|CALS)\b/g, "COWLS"],
+  [
+    /(?<=(?:^|\s)(?:FAN|CORE|ENGINE|ENG|LH|RH|#[1-4])\s+)(?:COW|CAL)(S)?\b/g,
+    "COWL$1"
+  ],
   [
     /\bBREAK(S|ING)?\b(?=\s+(?:WEAR|PIN|PINS|TEMP|PRESS|PRESSURE|ACCUM|PEDAL|PACK|UNIT|ASSY))/g,
     "BRAKE$1"
@@ -178,9 +184,10 @@ function applyWornWithProtection(text: string): string {
 }
 
 function replaceNumberOneThroughTwelve(text: string): string {
-  const keys = Object.keys(NUMBER_PREFIX_DIGITS).join("|");
-  const re = new RegExp(`\\bNUMBER\\s+(${keys})\\b`, "g");
-  return text.replace(re, (_m, word: string) => `#${NUMBER_PREFIX_DIGITS[word]!}`);
+  return text.replace(
+    NUMBER_ONE_TO_TWELVE_RE,
+    (_m, word: string) => `#${NUMBER_PREFIX_DIGITS[word] ?? word}`
+  );
 }
 
 export function normalizeMxTranscript(

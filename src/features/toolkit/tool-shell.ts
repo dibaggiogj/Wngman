@@ -1,3 +1,4 @@
+import { normalizeSmartInputText } from "@shared/lib/format";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 const PRESERVED_AVIATION_TOKENS: Readonly<Record<string, string>> = {
@@ -205,7 +206,7 @@ export function createFourPartToolShell(
 const STRICT_TOOL_DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 export function parseStrictToolDecimal(raw: string): number {
-  const cleaned = raw.trim().replace(/\u2212/g, "-");
+  const cleaned = normalizeSmartInputText(raw).trim();
   if (!cleaned || !STRICT_TOOL_DECIMAL_RE.test(cleaned)) {
     return Number.NaN;
   }
@@ -228,38 +229,33 @@ export function createLabeledNumberField(params: {
   readonly step?: string;
   readonly min?: string;
   readonly textInputMode?: boolean;
-}): { readonly wrapEl: HTMLDivElement; readonly inputEl: HTMLInputElement } {
+}): {
+  readonly wrapEl: HTMLDivElement;
+  readonly labelEl: HTMLLabelElement;
+  readonly inputEl: HTMLInputElement;
+} {
   const wrapEl = document.createElement("div");
   wrapEl.className = "field-group";
 
-  const lbl = document.createElement("label");
-  lbl.htmlFor = params.id;
-  lbl.textContent = params.label;
+  const labelEl = document.createElement("label");
+  labelEl.htmlFor = params.id;
+  labelEl.textContent = params.label;
 
   const inputEl = document.createElement("input");
   inputEl.id = params.id;
-  if (params.textInputMode) {
-    inputEl.type = "text";
-    inputEl.inputMode = "text";
-    inputEl.autocomplete = "off";
-    inputEl.autocapitalize = "characters";
-    inputEl.setAttribute("autocorrect", "off");
-    inputEl.spellcheck = false;
-  } else {
-    inputEl.type = "number";
-    inputEl.inputMode = "decimal";
-    inputEl.step = params.step ?? "any";
-    if (params.min !== undefined) {
-      inputEl.min = params.min;
-    }
-  }
+  inputEl.type = "text";
+  inputEl.inputMode = params.textInputMode ? "text" : "decimal";
+  inputEl.autocomplete = "off";
+  inputEl.autocapitalize = "characters";
+  inputEl.setAttribute("autocorrect", "off");
+  inputEl.spellcheck = false;
   inputEl.value = params.initialValue;
   if (params.placeholder) {
     inputEl.placeholder = params.placeholder;
   }
 
-  wrapEl.append(lbl, inputEl);
-  return { wrapEl, inputEl };
+  wrapEl.append(labelEl, inputEl);
+  return { wrapEl, labelEl, inputEl };
 }
 
 export function createLabeledSelectField<T extends string>(params: {

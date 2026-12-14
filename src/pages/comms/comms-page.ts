@@ -34,6 +34,7 @@ import {
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { bindDomListeners } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
@@ -43,7 +44,15 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
+let activeCommsTeardown: (() => void) | null = null;
+
+export function unmountCommsPage(): void {
+  activeCommsTeardown?.();
+  activeCommsTeardown = null;
+}
+
 export function mountCommsPage(container: HTMLElement): void {
+  unmountCommsPage();
   container.innerHTML = "";
   let lastRenderedMsgKey = "";
 
@@ -293,29 +302,60 @@ export function mountCommsPage(container: HTMLElement): void {
     enterPocketLock(getPocketLockContext);
   });
 
+  let pttKeyActive = false;
   const releasePtt = (): void => {
+    pttKeyActive = false;
     setPttTransmit(false);
   };
 
-  pttBtn.addEventListener("pointerdown", (ev: PointerEvent) => {
-    if (pttBtn.disabled || ev.button > 0) return;
+  const onPttContextMenu = (ev: Event): void => {
     ev.preventDefault();
+  };
+
+  const onPttPointerDown = (ev: PointerEvent): void => {
+    if (pttBtn.disabled || ev.button !== 0) return;
+    ev.preventDefault();
+    pttKeyActive = false;
     try {
       pttBtn.setPointerCapture(ev.pointerId);
     } catch {
       // Synthetic event without active pointerId
     }
     setPttTransmit(true);
-  });
-  pttBtn.addEventListener("pointerup", releasePtt);
-  pttBtn.addEventListener("pointercancel", releasePtt);
-  pttBtn.addEventListener("lostpointercapture", releasePtt);
+  };
 
-  document.addEventListener("visibilitychange", () => {
+  const onPttKeyDown = (ev: KeyboardEvent): void => {
+    if ((ev.key !== " " && ev.key !== "Enter") || pttBtn.disabled) return;
+    ev.preventDefault();
+    if (ev.repeat || pttKeyActive) return;
+    pttKeyActive = true;
+    setPttTransmit(true);
+  };
+
+  const onPttKeyUp = (ev: KeyboardEvent): void => {
+    if ((ev.key === " " || ev.key === "Enter") && pttKeyActive) {
+      ev.preventDefault();
+      releasePtt();
+    }
+  };
+
+  const onVisibilityHidden = (): void => {
     if (document.visibilityState === "hidden") {
       releasePtt();
     }
-  });
+  };
+
+  const unbindPtt = bindDomListeners([
+    [pttBtn, "contextmenu", onPttContextMenu],
+    [pttBtn, "pointerdown", onPttPointerDown as EventListener],
+    [pttBtn, "pointerup", releasePtt],
+    [pttBtn, "pointercancel", releasePtt],
+    [pttBtn, "lostpointercapture", releasePtt],
+    [pttBtn, "keydown", onPttKeyDown as EventListener],
+    [pttBtn, "keyup", onPttKeyUp as EventListener],
+    [window, "blur", releasePtt],
+    [document, "visibilitychange", onVisibilityHidden]
+  ]);
 
   const submitChat = (): void => {
     const raw = chatInput.value.trim();
@@ -342,13 +382,18 @@ export function mountCommsPage(container: HTMLElement): void {
       sendCommsChatMessage(editedText)
   };
 
-  bindHoldToDictate({
+  const unbindMicChat = bindHoldToDictate({
     button: micChatBtn,
     idleLabel: "HOLD: VOICE → CHAT",
     iconOnly: true,
     context: "chat",
     reviewConfig: chatReviewConfig
   });
+
+  activeCommsTeardown = (): void => {
+    unbindMicChat();
+    unbindPtt();
+  };
 
   const renderComms = (): void => {
     const room = getActiveCommsRoom();

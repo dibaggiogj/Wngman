@@ -1,3 +1,5 @@
+import { normalizeSmartInputText } from "@shared/lib/format";
+
 export const CUSTOM_CALC_MODES = ["formula", "solver"] as const;
 export type CustomCalcMode = (typeof CUSTOM_CALC_MODES)[number];
 
@@ -210,7 +212,7 @@ function collectVars(node: MathAstNode, seen: Set<string>, out: string[]): boole
 }
 
 export function parseEquationAst(expressionRaw: string, mode: CustomCalcMode): ParsedEquationAst {
-  const trimmed = expressionRaw.trim();
+  const trimmed = normalizeSmartInputText(expressionRaw).trim();
   if (!trimmed) return fail("ENTER FORMULA");
   if (trimmed.length > MAX_FORMULA_EXPR_LEN) return fail(`MAX ${MAX_FORMULA_EXPR_LEN} CHARS`);
 

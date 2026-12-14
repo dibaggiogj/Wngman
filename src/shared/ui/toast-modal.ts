@@ -106,7 +106,7 @@ function bindGlobalModalKeysOnce(): void {
     if (!top) return;
 
     if (event.key === "Escape") {
-      if (!top.closeOnEscape) return;
+      if (!top.closeOnEscape || event.repeat) return;
       event.preventDefault();
       top.close();
       return;
@@ -151,15 +151,10 @@ export function resolveDefaultToastDurationMs(
   message: string,
   tone: ToastTone
 ): number {
-  if (tone === "error") return TOAST_NOTICE_MS;
-  const upper = message.toUpperCase();
-  if (
-    upper.includes("MAX") || upper.includes("LIMIT") || upper.includes("OFFLINE") ||
-    upper.includes("BLOCKED") || upper.includes("REQUIRED") || upper.includes("UNAVAILABLE") || upper.includes("FAILED")
-  ) {
-    return TOAST_NOTICE_MS;
-  }
-  return TOAST_CUE_MS;
+  return tone === "error" ||
+    /MAX|LIMIT|OFFLINE|BLOCKED|REQUIRED|UNAVAILABLE|FAILED/i.test(message)
+    ? TOAST_NOTICE_MS
+    : TOAST_CUE_MS;
 }
 
 export function showToast(
@@ -510,10 +505,12 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
         if (atomicWarnItems.length > 0 || options.flashingWarningText) {
           const warnBanner = document.createElement("div");
           warnBanner.className = "closeout-cowl-warning";
-
-          const leftTri = document.createElement("span");
-          leftTri.className = "flash-warn-tri";
-          leftTri.appendChild(createUiIcon("warningOutline"));
+          const makeTri = (): HTMLSpanElement => {
+            const tri = document.createElement("span");
+            tri.className = "flash-warn-tri";
+            tri.appendChild(createUiIcon("warningOutline"));
+            return tri;
+          };
 
           const warnCopy = document.createElement("span");
           warnCopy.className = "closeout-cowl-warning-text";
@@ -535,11 +532,7 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
             setNonDanglingText(warnCopy, options.flashingWarningText);
           }
 
-          const rightTri = document.createElement("span");
-          rightTri.className = "flash-warn-tri";
-          rightTri.appendChild(createUiIcon("warningOutline"));
-
-          warnBanner.append(leftTri, warnCopy, rightTri);
+          warnBanner.append(makeTri(), warnCopy, makeTri());
           bodyEl.appendChild(warnBanner);
         }
 

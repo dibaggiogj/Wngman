@@ -15,6 +15,10 @@ import { mergeSpeechSegments } from "@features/voice-dictation/speech-segments";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
+import {
+  armHoldGhostClickShield,
+  bindDomListeners
+} from "@shared/ui/hold-action";
 import { showToast } from "@shared/ui/toast-modal";
 
 export {
@@ -100,20 +104,6 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionCtor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
-function armGhostClickShield(): void {
-  if (typeof window === "undefined") return;
-  const blocker = (ev: MouseEvent): void => {
-    window.removeEventListener("click", blocker, true);
-    ev.preventDefault();
-    ev.stopPropagation();
-    ev.stopImmediatePropagation();
-  };
-  window.addEventListener("click", blocker, true);
-  setTimeout(() => {
-    window.removeEventListener("click", blocker, true);
-  }, 60);
-}
-
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   const { button, idleLabel, context } = options;
   const recordingLabel =
@@ -124,6 +114,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   let activePointerId: number | null = null;
   let hudHandle: Stage1HudSessionHandle | null = null;
   let isHolding = false;
+  let keyboardHolding = false;
   let isFinalizing = false;
   let isSlideCancelArmed = false;
   let armedWhileOutside = false;
@@ -141,11 +132,15 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   let finalizeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
   let pausedDomAudioEls: HTMLAudioElement[] = [];
 
-  const clearSessionTimers = (): void => {
+  const clearStartupWatchdog = (): void => {
     if (startupWatchdogTimer !== null) {
       clearTimeout(startupWatchdogTimer);
       startupWatchdogTimer = null;
     }
+  };
+
+  const clearSessionTimers = (): void => {
+    clearStartupWatchdog();
     if (finalizeFallbackTimer !== null) {
       clearTimeout(finalizeFallbackTimer);
       finalizeFallbackTimer = null;
@@ -234,36 +229,32 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const abortSessionCleanly = (notifyCancel = false): void => {
+  const resetSessionCore = (abortHard: boolean): void => {
     clearSessionTimers();
     detachWindowDragListeners();
     isHolding = false;
+    keyboardHolding = false;
     isFinalizing = false;
     isSlideCancelArmed = false;
     armedWhileOutside = false;
     activePointerId = null;
-    finalizedCommitted = true;
-    detachActiveRecognizer(true);
+    detachActiveRecognizer(abortHard);
     resetButtonVisual();
+    resumeNonCriticalLocalAudio();
+  };
+
+  const abortSessionCleanly = (notifyCancel = false): void => {
+    finalizedCommitted = true;
+    resetSessionCore(true);
     hudHandle?.teardownIfOwned();
     hudHandle = null;
-    resumeNonCriticalLocalAudio();
     if (notifyCancel) {
       options.onCancelTranscript?.();
     }
   };
 
   const completeFinalizingSession = (fromTimeoutFallback: boolean): void => {
-    clearSessionTimers();
-    detachWindowDragListeners();
-    isHolding = false;
-    isFinalizing = false;
-    isSlideCancelArmed = false;
-    armedWhileOutside = false;
-    activePointerId = null;
-    detachActiveRecognizer(fromTimeoutFallback);
-    resetButtonVisual();
-    resumeNonCriticalLocalAudio();
+    resetSessionCore(fromTimeoutFallback);
 
     if (finalizedCommitted) return;
     finalizedCommitted = true;
@@ -292,14 +283,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   function onPointerMove(ev: PointerEvent): void {
-    if (!isHolding) return;
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
-    }
+    if (!isHolding || !matchesActivePtr(ev)) return;
 
     const dragDist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
     if (dragDist > maxDragDist) {
@@ -381,13 +365,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     if (typeof window !== "undefined") {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
     }
-
-    const clearStartupWatchdog = (): void => {
-      if (startupWatchdogTimer !== null) {
-        clearTimeout(startupWatchdogTimer);
-        startupWatchdogTimer = null;
-      }
-    };
 
     const spawnRecognizerPass = (isInitialPass: boolean): boolean => {
       // Never touch or set rec.processLocally (Q12.7 Bug #14 Samsung Blink SODA crash fix)
@@ -519,26 +496,46 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const onPointerDown = (ev: PointerEvent): void => {
-    if (button.disabled || ev.button > 0) return;
+  const onContextMenu = (ev: Event): void => {
     ev.preventDefault();
+  };
+
+  const onPointerDown = (ev: PointerEvent): void => {
+    if (button.disabled || ev.button !== 0) return;
+    ev.preventDefault();
+    keyboardHolding = false;
     startSession(ev);
   };
 
-  const onPointerRelease = (ev: PointerEvent): void => {
-    if (!isHolding) return;
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
+  const onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key !== " " && ev.key !== "Enter") return;
+    if (button.disabled) return;
+    ev.preventDefault();
+    if (ev.repeat || isHolding || isFinalizing) return;
+    keyboardHolding = true;
+    startSession(new Event("pointerdown") as PointerEvent);
+  };
+
+  const onKeyUp = (ev: KeyboardEvent): void => {
+    if ((ev.key === " " || ev.key === "Enter") && keyboardHolding) {
+      ev.preventDefault();
+      keyboardHolding = false;
+      onPointerRelease(new Event("pointerup") as PointerEvent);
     }
+  };
+
+  const matchesActivePtr = (ev: PointerEvent): boolean =>
+    activePointerId === null ||
+    ev.pointerId === undefined ||
+    ev.pointerId === activePointerId;
+
+  const onPointerRelease = (ev: PointerEvent): void => {
+    if (!isHolding || !matchesActivePtr(ev)) return;
 
     detachWindowDragListeners();
 
     if (maxDragDist >= 10 || isSlideCancelArmed) {
-      armGhostClickShield();
+      armHoldGhostClickShield();
     }
 
     if (!button.isConnected || isSlideCancelArmed) {
@@ -556,11 +553,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     isHolding = false;
     isFinalizing = true;
     activePointerId = null;
-
-    if (startupWatchdogTimer !== null) {
-      clearTimeout(startupWatchdogTimer);
-      startupWatchdogTimer = null;
-    }
+    clearStartupWatchdog();
 
     hudHandle?.enterFinalizing(latestPreviewText, () => {
       abortSessionCleanly(true);
@@ -585,15 +578,21 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   const onPointerCancel = (ev: PointerEvent): void => {
-    if (!isHolding && !isFinalizing) return;
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
+    if ((isHolding || isFinalizing) && matchesActivePtr(ev)) {
+      abortSessionCleanly(true);
     }
-    abortSessionCleanly(true);
+  };
+
+  const onLostPointerCapture = (ev: PointerEvent): void => {
+    if (isHolding && !keyboardHolding && matchesActivePtr(ev)) {
+      abortSessionCleanly(true);
+    }
+  };
+
+  const onWindowBlur = (): void => {
+    if (isHolding || isFinalizing || activeRec) {
+      abortSessionCleanly(true);
+    }
   };
 
   const onVisibilityChange = (): void => {
@@ -628,14 +627,17 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     });
   }
 
-  button.addEventListener("contextmenu", (ev: Event) => {
-    ev.preventDefault();
-  });
-  button.addEventListener("pointerdown", onPointerDown);
-  button.addEventListener("pointerup", onPointerRelease);
-  button.addEventListener("pointercancel", onPointerCancel);
-  button.addEventListener("lostpointercapture", onPointerRelease);
-  document.addEventListener("visibilitychange", onVisibilityChange);
+  const unbindDom = bindDomListeners([
+    [button, "contextmenu", onContextMenu],
+    [button, "pointerdown", onPointerDown as EventListener],
+    [button, "pointerup", onPointerRelease as EventListener],
+    [button, "pointercancel", onPointerCancel as EventListener],
+    [button, "lostpointercapture", onLostPointerCapture as EventListener],
+    [button, "keydown", onKeyDown as EventListener],
+    [button, "keyup", onKeyUp as EventListener],
+    [typeof window !== "undefined" ? window : null, "blur", onWindowBlur],
+    [document, "visibilitychange", onVisibilityChange]
+  ]);
 
   resetButtonVisual();
 
@@ -646,10 +648,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     unbindNav();
     disconnectObserver?.disconnect();
     disconnectObserver = null;
-    button.removeEventListener("pointerdown", onPointerDown);
-    button.removeEventListener("pointerup", onPointerRelease);
-    button.removeEventListener("pointercancel", onPointerCancel);
-    button.removeEventListener("lostpointercapture", onPointerRelease);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
+    unbindDom();
   };
 }

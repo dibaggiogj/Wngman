@@ -15,7 +15,6 @@ import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import {
-  createUiIcon,
   setButtonIcon,
   setDisclosureChevron
 } from "@shared/ui/icons";
@@ -46,32 +45,6 @@ export interface NotepadWidgetHandle {
   readonly cardEl: HTMLElement;
   readonly refresh: () => void;
   readonly destroy: () => void;
-}
-
-function createCameraSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "20");
-  svg.setAttribute("height", "20");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute(
-    "d",
-    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
-  );
-  const circle = document.createElementNS(ns, "circle");
-  circle.setAttribute("cx", "12");
-  circle.setAttribute("cy", "13");
-  circle.setAttribute("r", "3.5");
-
-  svg.append(path, circle);
-  return svg;
 }
 
 export function createNotepadPhotosWidget(
@@ -105,9 +78,9 @@ export function createNotepadPhotosWidget(
   const camBtn = document.createElement("button");
   camBtn.type = "button";
   camBtn.className = "btn-notepad-cam";
-  camBtn.title = "OPEN REAR CAMERA";
-  camBtn.setAttribute("aria-label", "OPEN CAMERA");
-  camBtn.appendChild(createCameraSvg());
+  setButtonIcon(camBtn, "camera", "OPEN CAMERA", {
+    title: "OPEN REAR CAMERA"
+  });
 
   collapseRow.append(toggleBtn, camBtn);
 
@@ -144,9 +117,7 @@ export function createNotepadPhotosWidget(
   const micBtn = document.createElement("button");
   micBtn.type = "button";
   micBtn.className = "btn-notepad-mic";
-  micBtn.title = "HOLD: VOICE → NOTE";
-  micBtn.setAttribute("aria-label", "HOLD: VOICE → NOTE");
-  micBtn.appendChild(createUiIcon("mic"));
+  setButtonIcon(micBtn, "mic", "HOLD: VOICE → NOTE");
 
   composerRow.append(inputRow, micBtn);
 

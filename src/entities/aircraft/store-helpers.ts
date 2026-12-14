@@ -27,7 +27,11 @@ import {
 } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
-import { makeId, normalizeStation3 } from "@shared/lib/format";
+import {
+  makeId,
+  normalizeSmartInputText,
+  normalizeStation3
+} from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import {
   deleteLocalBinary,
@@ -59,7 +63,7 @@ export function isCrewFlightAuthRejectedError(err: unknown): boolean {
 }
 
 export function normalizeAircraftLaunchTail(tailRaw: string): string {
-  const cleanTail = tailRaw
+  const cleanTail = normalizeSmartInputText(tailRaw)
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9-]/g, "")

@@ -34,127 +34,35 @@ const loadBuiltIn = <K extends ToolId>(key: K) =>
       (m) => m.BUILTIN_TOOL_MODULES[key]
     );
 
-export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = [
-  {
-    id: "torque",
-    label: "TORQUE",
-    purpose: "Crowfoot & torque-wrench extension setting (FAA AC 43.13-1B)",
-    icon: "torqueWrench",
-    load: loadBuiltIn("torque")
-  },
-  {
-    id: "units",
-    label: "UNITS",
-    purpose: "Torque, pressure, temp, length, weight & volume converter",
-    icon: "unitSwap",
-    load: loadBuiltIn("units")
-  },
-  {
-    id: "drill-frac",
-    label: "DRILL / FRAC",
-    purpose: "Fraction, decimal inch, MM, number (#1–#60) & letter (A–Z) chart",
-    icon: "drillBit",
-    load: loadBuiltIn("drill-frac")
-  },
-  {
-    id: "mix-ratio",
-    label: "MIX RATIO",
-    purpose: "Sealant, paint & potting two-part weight mix calculator",
-    icon: "mixScale",
-    load: loadBuiltIn("mix-ratio")
-  },
-  {
-    id: "leak-rate",
-    label: "LEAK RATE",
-    purpose: "Pneumatic, hydraulic & cabin pressure drop (ΔPSI, PSI/MIN, PSI/HR)",
-    icon: "pressureGauge",
-    load: loadBuiltIn("leak-rate")
-  },
-  {
-    id: "electrical",
-    label: "ELECTRICAL",
-    purpose: "Ohm's law (28V / 115V), parallel resistors & 2-way DC wire drop",
-    icon: "boltZap",
-    load: loadBuiltIn("electrical")
-  },
-  {
-    id: "hardware",
-    label: "HARDWARE",
-    purpose: "AN3–AN16 standard bolt shank, hex wrench, UNF pitch & grip ref",
-    icon: "hexBolt",
-    load: loadBuiltIn("hardware")
-  },
-  {
-    id: "sheet-metal",
-    label: "SHEET METAL",
-    purpose: "Bend allowance, setback, flat pattern & rivet shop proportions",
-    icon: "sheetBend",
-    load: loadBuiltIn("sheet-metal")
-  },
-  {
-    id: "density-alt",
-    label: "DENSITY ALT",
-    purpose: "Pressure altitude, ISA deviation & density altitude calculator",
-    icon: "densityAlt",
-    load: loadBuiltIn("density-alt")
-  },
-  {
-    id: "custom-calc",
-    label: "CUSTOM CALC",
-    purpose: "Saved user equations & dual-mode formula solver (full offline)",
-    icon: "fx",
-    load: loadBuiltIn("custom-calc")
-  },
-  {
-    id: "calc",
-    label: "CALC",
-    purpose: "Keypad scratchpad calculator & imperial fraction / MM math",
-    icon: "calculator",
-    load: loadBuiltIn("calc")
-  },
-  {
-    id: "interpolator",
-    label: "INTERPOLATOR",
-    purpose: "2-point linear X \u2194 Y interpolator & span percentage table",
-    icon: "interpolator",
-    load: loadBuiltIn("interpolator")
-  },
-  {
-    id: "spread-avg",
-    label: "SPREAD / AVG",
-    purpose: "2\u201312 reading average, min, max, spread & signed \u0394 from avg",
-    icon: "spreadAvg",
-    load: loadBuiltIn("spread-avg")
-  },
-  {
-    id: "tap-clear",
-    label: "TAP & CLEAR",
-    purpose: "UNC / UNF (#4\u20131\") & metric (M3\u2013M16) tap & clearance drill guide",
-    icon: "tapThread",
-    load: loadBuiltIn("tap-clear")
-  },
-  {
-    id: "timer-stopwatch",
-    label: "TIMER / STOPWATCH",
-    purpose: "Personal bench countdown timer & UTC drift-free split stopwatch",
-    icon: "stopwatch",
-    load: loadBuiltIn("timer-stopwatch")
-  },
-  {
-    id: "magnifier",
-    label: "MAGNIFIER",
-    purpose: "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze",
-    icon: "magnifier",
-    load: loadBuiltIn("magnifier")
-  },
-  {
-    id: "ruler",
-    label: "RULER",
-    purpose: "ID-card-calibrated on-screen inch (1/16\" / 1/32\") & MM ruler",
-    icon: "ruler",
-    load: loadBuiltIn("ruler")
-  }
+const TOOL_DEFS: readonly (readonly [ToolId, string, UiIconName, string])[] = [
+  ["torque", "TORQUE", "torqueWrench", "Crowfoot & torque-wrench extension setting (FAA AC 43.13-1B)"],
+  ["units", "UNITS", "unitSwap", "Torque, pressure, temp, length, weight & volume converter"],
+  ["drill-frac", "DRILL / FRAC", "drillBit", "Fraction, decimal inch, MM, number (#1–#60) & letter (A–Z) chart"],
+  ["mix-ratio", "MIX RATIO", "mixScale", "Sealant, paint & potting two-part weight mix calculator"],
+  ["leak-rate", "LEAK RATE", "pressureGauge", "Pneumatic, hydraulic & cabin pressure drop (ΔPSI, PSI/MIN, PSI/HR)"],
+  ["electrical", "ELECTRICAL", "boltZap", "Ohm's law (28V / 115V), parallel resistors & 2-way DC wire drop"],
+  ["hardware", "HARDWARE", "hexBolt", "AN3–AN16 standard bolt shank, hex wrench, UNF pitch & grip ref"],
+  ["sheet-metal", "SHEET METAL", "sheetBend", "Bend allowance, setback, flat pattern & rivet shop proportions"],
+  ["density-alt", "DENSITY ALT", "densityAlt", "Pressure altitude, ISA deviation & density altitude calculator"],
+  ["custom-calc", "CUSTOM CALC", "fx", "Saved user equations & dual-mode formula solver (full offline)"],
+  ["calc", "CALC", "calculator", "Keypad scratchpad calculator & imperial fraction / MM math"],
+  ["interpolator", "INTERPOLATOR", "interpolator", "2-point linear X \u2194 Y interpolator & span percentage table"],
+  ["spread-avg", "SPREAD / AVG", "spreadAvg", "2\u201312 reading average, min, max, spread & signed \u0394 from avg"],
+  ["tap-clear", "TAP & CLEAR", "tapThread", "UNC / UNF (#4\u20131\") & metric (M3\u2013M16) tap & clearance drill guide"],
+  ["timer-stopwatch", "TIMER / STOPWATCH", "stopwatch", "Personal bench countdown timer & UTC drift-free split stopwatch"],
+  ["magnifier", "MAGNIFIER", "magnifier", "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze"],
+  ["ruler", "RULER", "ruler", "ID-card-calibrated on-screen inch (1/16\" / 1/32\") & MM ruler"]
 ];
+
+export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = TOOL_DEFS.map(
+  ([id, label, icon, purpose]) => ({
+    id,
+    label,
+    purpose,
+    icon,
+    load: loadBuiltIn(id)
+  })
+);
 
 const REGISTRY_BY_ID = new Map<ToolId, ToolRegistryEntry>(
   TOOL_REGISTRY.map((entry) => [entry.id, entry])

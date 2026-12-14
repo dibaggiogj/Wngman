@@ -1,7 +1,8 @@
 import {
   createFourPartToolShell,
   createLabeledNumberField,
-  createLabeledSelectField
+  createLabeledSelectField,
+  parseStrictToolDecimal
 } from "../tool-shell";
 
 export type TorqueMode = "set_wrench" | "check_applied";
@@ -223,10 +224,9 @@ export function renderTool(bodyEl: HTMLElement): void {
   const torqueField = createLabeledNumberField({
     id: "inp-tool-torque-val",
     label: "TARGET FASTENER TORQUE (Ta)",
-    initialValue: "100",
-    min: "0"
+    initialValue: "100"
   });
-  const torqueValLabel = torqueField.wrapEl.querySelector("label")!;
+  const torqueValLabel = torqueField.labelEl;
   const torqueUnitField = createLabeledSelectField<TorqueUnit>({
     id: "sel-tool-torque-unit",
     label: "TORQUE UNIT",
@@ -244,14 +244,12 @@ export function renderTool(bodyEl: HTMLElement): void {
   const lField = createLabeledNumberField({
     id: "inp-tool-torque-l",
     label: "WRENCH LENGTH L (DRIVE TO GRIP)",
-    initialValue: "10",
-    min: "0"
+    initialValue: "10"
   });
   const eField = createLabeledNumberField({
     id: "inp-tool-torque-e",
     label: "ADAPTER LENGTH E (DRIVE TO FASTENER)",
-    initialValue: "2",
-    min: "0"
+    initialValue: "2"
   });
   lenRow.append(lField.wrapEl, eField.wrapEl);
 
@@ -260,8 +258,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   const angleField = createLabeledNumberField({
     id: "inp-tool-torque-angle",
     label: "ADAPTER ANGLE θ (0° STRAIGHT, 90°, 180° BACK)",
-    initialValue: "0",
-    min: "0"
+    initialValue: "0"
   });
   const lenUnitField = createLabeledSelectField<TorqueLengthUnit>({
     id: "sel-tool-torque-len-unit",
@@ -305,10 +302,10 @@ export function renderTool(bodyEl: HTMLElement): void {
   );
 
   const recalc = (): void => {
-    const torqueVal = Number.parseFloat(torqueField.inputEl.value);
-    const L = Number.parseFloat(lField.inputEl.value);
-    const E = Number.parseFloat(eField.inputEl.value);
-    const angleDeg = Number.parseFloat(angleField.inputEl.value);
+    const torqueVal = parseStrictToolDecimal(torqueField.inputEl.value);
+    const L = parseStrictToolDecimal(lField.inputEl.value);
+    const E = parseStrictToolDecimal(eField.inputEl.value);
+    const angleDeg = parseStrictToolDecimal(angleField.inputEl.value);
     const tUnit = torqueUnitField.selectEl.value as TorqueUnit;
     const lUnit = lenUnitField.selectEl.value as TorqueLengthUnit;
 

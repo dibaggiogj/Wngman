@@ -206,9 +206,11 @@ export function renderAdminGroupDetailView(params: {
   labelIn.value = group.label;
 
   const graceIn = document.createElement("input");
-  graceIn.type = "number";
-  graceIn.min = "0";
-  graceIn.max = "90";
+  graceIn.type = "text";
+  graceIn.inputMode = "numeric";
+  graceIn.autocomplete = "off";
+  graceIn.setAttribute("autocorrect", "off");
+  graceIn.spellcheck = false;
   graceIn.value = String(group.graceDays);
 
   const codeIn = document.createElement("input");
@@ -237,8 +239,11 @@ export function renderAdminGroupDetailView(params: {
   const capLbl = document.createElement("label");
   capLbl.textContent = "HEADCOUNT LIMIT (0 = UNLIMITED)";
   const capIn = document.createElement("input");
-  capIn.type = "number";
-  capIn.min = "0";
+  capIn.type = "text";
+  capIn.inputMode = "numeric";
+  capIn.autocomplete = "off";
+  capIn.setAttribute("autocorrect", "off");
+  capIn.spellcheck = false;
   capIn.value = String(group.headcountLimit);
 
   const presetRow = document.createElement("div");

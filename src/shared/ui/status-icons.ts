@@ -12,7 +12,8 @@ export type ExtendedUiIconName =
   | "swapHoriz"
   | "check"
   | "archive"
-  | "helpQuestion";
+  | "helpQuestion"
+  | "camera";
 
 export interface StatusSilhouetteOptions {
   readonly cutoutBang?: boolean;
@@ -167,6 +168,24 @@ export function appendExtendedUiIconPaths(
     dot.setAttribute("d", "M12 18.4h.01");
     dot.setAttribute("stroke-width", "2.6");
     svg.append(curve, dot);
+    return true;
+  }
+
+  if (name === "camera") {
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.style.width = "20px";
+    svg.style.height = "20px";
+    const body = document.createElementNS(SVG_NS, "path");
+    body.setAttribute(
+      "d",
+      "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
+    );
+    const lens = document.createElementNS(SVG_NS, "circle");
+    lens.setAttribute("cx", "12");
+    lens.setAttribute("cy", "13");
+    lens.setAttribute("r", "3.5");
+    svg.append(body, lens);
     return true;
   }
 

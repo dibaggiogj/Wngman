@@ -332,7 +332,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   fracTabBtn.addEventListener("click", () => switchTab("frac"));
 
   const onKeyDown = (ev: KeyboardEvent): void => {
-    if (activeTab !== "calc") return;
+    if (activeTab !== "calc" || ev.repeat) return;
     const t = ev.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
     if (ev.key >= "0" && ev.key <= "9") handleCalcKey(ev.key);

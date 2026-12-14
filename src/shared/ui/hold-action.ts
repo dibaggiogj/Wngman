@@ -28,7 +28,7 @@ function ensureGlobalPointerTracker(): void {
   window.addEventListener(
     "pointerdown",
     (ev: PointerEvent) => {
-      activeWindowPointers.add(ev.pointerId ?? 0);
+      if (ev.button === 0) activeWindowPointers.add(ev.pointerId ?? 0);
     },
     true
   );
@@ -130,6 +130,19 @@ export function armHoldGhostClickShield(
   }
 }
 
+export function bindDomListeners(
+  bindings: readonly (readonly [
+    EventTarget | null | undefined,
+    string,
+    EventListener
+  ])[]
+): () => void {
+  for (const [el, evt, fn] of bindings) el?.addEventListener(evt, fn);
+  return () => {
+    for (const [el, evt, fn] of bindings) el?.removeEventListener(evt, fn);
+  };
+}
+
 /**
  * Reusable press-and-hold confirmation controller (defaulting to global
  * `HOLD_CONFIRM_MS = 700`, `12px` drag/brush-cancel guard, and multi-touch
@@ -145,6 +158,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
   let holdTimer: ReturnType<typeof setTimeout> | null = null;
   let activePointerId: number | null = null;
   let holding = false;
+  let keyboardHolding = false;
   let startX = 0;
   let startY = 0;
 
@@ -154,6 +168,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
       holdTimer = null;
     }
     holding = false;
+    keyboardHolding = false;
     activePointerId = null;
     button.classList.remove("is-holding");
     if (fillEl) {
@@ -204,19 +219,18 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     }
   }
 
+  const matchesActivePtr = (ev: PointerEvent): boolean =>
+    activePointerId === null ||
+    ev.pointerId === undefined ||
+    ev.pointerId === activePointerId;
+
   function onWindowMove(ev: PointerEvent): void {
     if (!holding) return;
     if (activeWindowPointers.size > 1) {
       cancelActiveHold("cancel", false);
       return;
     }
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
-    }
+    if (!matchesActivePtr(ev)) return;
     const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
     if (dist > moveCancelPx) {
       cancelActiveHold("drag", false);
@@ -225,36 +239,61 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
 
   function onWindowUp(ev: PointerEvent): void {
     activeWindowPointers.delete(ev.pointerId ?? 0);
-    if (!holding) return;
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
+    if (holding && matchesActivePtr(ev)) {
+      cancelActiveHold("short", true);
     }
-    cancelActiveHold("short", true);
   }
 
   function onWindowCancel(ev: PointerEvent): void {
     activeWindowPointers.delete(ev.pointerId ?? 0);
-    if (!holding) return;
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
+    if (holding && matchesActivePtr(ev)) {
+      cancelActiveHold("cancel", true);
     }
-    cancelActiveHold("cancel", true);
   }
 
   const onContextMenu = (ev: Event): void => {
     ev.preventDefault();
   };
 
+  const armFillAndCompletionTimer = (): void => {
+    button.classList.add("is-holding");
+    if (fillEl) {
+      fillEl.style.transition = "none";
+      fillEl.style.width = "0%";
+      void fillEl.offsetWidth;
+      fillEl.style.transition = `width ${holdMs}ms linear`;
+      fillEl.style.width = "100%";
+    }
+    options.onHoldStart?.();
+    holdTimer = setTimeout(() => {
+      if (!holding) return;
+      if (!keyboardHolding && activeWindowPointers.size > 1) {
+        cancelActiveHold("cancel", false);
+        return;
+      }
+      const finishedPtr = activePointerId;
+      const wasKeyboard = keyboardHolding;
+      detachWindowListeners();
+      resetVisualAndTimer();
+      if (finishedPtr !== null) {
+        activeWindowPointers.delete(finishedPtr);
+      }
+      armHoldGhostClickShield(wasKeyboard ? null : finishedPtr);
+      if (!button.disabled && button.isConnected) {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try {
+            navigator.vibrate(20);
+          } catch {
+            // Ignore vibration permission blocks
+          }
+        }
+        options.onComplete();
+      }
+    }, holdMs);
+  };
+
   const onPointerDown = (ev: PointerEvent): void => {
-    if (button.disabled || ev.button > 0) return;
+    if (button.disabled || ev.button !== 0) return;
     const ptrId = ev.pointerId ?? 0;
     activeWindowPointers.add(ptrId);
 
@@ -291,17 +330,6 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
       }
     }
 
-    button.classList.add("is-holding");
-    if (fillEl) {
-      fillEl.style.transition = "none";
-      fillEl.style.width = "0%";
-      void fillEl.offsetWidth;
-      fillEl.style.transition = `width ${holdMs}ms linear`;
-      fillEl.style.width = "100%";
-    }
-
-    options.onHoldStart?.();
-
     if (typeof window !== "undefined") {
       window.addEventListener("pointerdown", onWindowPointerDown, true);
       window.addEventListener("pointermove", onWindowMove, { passive: true });
@@ -309,42 +337,44 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
       window.addEventListener("pointercancel", onWindowCancel);
     }
 
-    holdTimer = setTimeout(() => {
-      if (!holding) return;
-      if (activeWindowPointers.size > 1) {
-        cancelActiveHold("cancel", false);
-        return;
-      }
-      const finishedPtr = activePointerId;
-      detachWindowListeners();
-      resetVisualAndTimer();
-      if (finishedPtr !== null) {
-        activeWindowPointers.delete(finishedPtr);
-      }
-      armHoldGhostClickShield(finishedPtr);
-      if (!button.disabled && button.isConnected) {
-        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-          try {
-            navigator.vibrate(20);
-          } catch {
-            // Ignore vibration permission blocks
-          }
-        }
-        options.onComplete();
-      }
-    }, holdMs);
+    armFillAndCompletionTimer();
+  };
+
+  const onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key !== " " && ev.key !== "Enter") return;
+    if (button.disabled) return;
+    ev.preventDefault();
+    if (ev.repeat || holding) return;
+    if (options.canStart && !options.canStart()) return;
+    detachWindowListeners();
+    resetVisualAndTimer();
+    holding = true;
+    keyboardHolding = true;
+    armFillAndCompletionTimer();
+  };
+
+  const onKeyUp = (ev: KeyboardEvent): void => {
+    if ((ev.key === " " || ev.key === "Enter") && keyboardHolding) {
+      ev.preventDefault();
+      cancelActiveHold("short", true);
+    }
+  };
+
+  const onClick = (ev: MouseEvent): void => {
+    if (ev.detail !== 0 || button.disabled || holding) return;
+    ev.preventDefault();
+    if (options.canStart && !options.canStart()) return;
+    options.onShortRelease?.();
   };
 
   const onLostPointerCapture = (ev: PointerEvent): void => {
-    if (!holding) return;
-    if (
-      activePointerId !== null &&
-      ev.pointerId !== undefined &&
-      ev.pointerId !== activePointerId
-    ) {
-      return;
+    if (holding && !keyboardHolding && matchesActivePtr(ev)) {
+      cancelActiveHold("cancel", true);
     }
-    if (!button.isConnected) {
+  };
+
+  const onWindowBlur = (): void => {
+    if (holding) {
       cancelActiveHold("cancel", true);
     }
   };
@@ -355,12 +385,20 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     }
   };
 
-  button.addEventListener("contextmenu", onContextMenu);
-  button.addEventListener("pointerdown", onPointerDown);
-  button.addEventListener("lostpointercapture", onLostPointerCapture);
-  if (typeof document !== "undefined") {
-    document.addEventListener("visibilitychange", onVisibilityChange);
-  }
+  const unbindDom = bindDomListeners([
+    [button, "contextmenu", onContextMenu],
+    [button, "pointerdown", onPointerDown as EventListener],
+    [button, "keydown", onKeyDown as EventListener],
+    [button, "keyup", onKeyUp as EventListener],
+    [button, "click", onClick as EventListener],
+    [button, "lostpointercapture", onLostPointerCapture as EventListener],
+    [typeof window !== "undefined" ? window : null, "blur", onWindowBlur],
+    [
+      typeof document !== "undefined" ? document : null,
+      "visibilitychange",
+      onVisibilityChange
+    ]
+  ]);
 
   return (): void => {
     if (activePointerId !== null) {
@@ -368,11 +406,6 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     }
     detachWindowListeners();
     resetVisualAndTimer();
-    button.removeEventListener("contextmenu", onContextMenu);
-    button.removeEventListener("pointerdown", onPointerDown);
-    button.removeEventListener("lostpointercapture", onLostPointerCapture);
-    if (typeof document !== "undefined") {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    }
+    unbindDom();
   };
 }

@@ -65,6 +65,7 @@ export function mountFracMathPane(
     inp.type = "text";
     inp.inputMode = "text";
     inp.autocomplete = "off";
+    inp.setAttribute("autocorrect", "off");
     inp.spellcheck = false;
     inp.id = `inp-frac-term-${which.toLowerCase()}`;
     inp.setAttribute("aria-label", `TERM ${which} INCHES`);

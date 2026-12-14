@@ -11,7 +11,7 @@ import {
 } from "@features/crew-comms/sfu-voice";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
-import { bindHoldAction } from "@shared/ui/hold-action";
+import { bindDomListeners, bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
@@ -41,6 +41,7 @@ let domRefs: PocketLockElements | null = null;
 let roomContextGetter: (() => PocketLockRoomContext) | null = null;
 let unsubscribeVoice: (() => void) | null = null;
 let unbindSpeakerHold: (() => void) | null = null;
+let unbindDomListeners: (() => void) | null = null;
 let speakerCueTimer: ReturnType<typeof setTimeout> | null = null;
 let renderedSpeakerMuted: boolean | null = null;
 let previousActiveElement: HTMLElement | null = null;
@@ -101,13 +102,162 @@ function showSpeakerCue(text: string): void {
   }, SPEAKER_CUE_VISIBLE_MS);
 }
 
+function teardownPocketLockSession(): void {
+  unbindSpeakerHold?.();
+  unbindSpeakerHold = null;
+  unbindDomListeners?.();
+  unbindDomListeners = null;
+  unsubscribeVoice?.();
+  unsubscribeVoice = null;
+}
+
+function bindPocketLockSession(els: PocketLockElements): void {
+  teardownPocketLockSession();
+  const { speakerBtn, speakerHoldFill, pttZone, unlockBtn, unlockFill, unlockThumb } = els;
+
+  unbindSpeakerHold = bindHoldAction({
+    button: speakerBtn,
+    holdMs: HOLD_CONFIRM_MS,
+    fillEl: speakerHoldFill,
+    canStart: () => active && getVoiceSnapshot().joined,
+    onHoldStart: () => {
+      hideSpeakerCue();
+    },
+    onShortRelease: () => {
+      const muted = getVoiceSnapshot().speakerMuted;
+      showSpeakerCue(muted ? "PRESS & HOLD TO UNMUTE" : "PRESS & HOLD TO MUTE");
+    },
+    onComplete: () => {
+      hideSpeakerCue();
+      toggleSpeakerMute();
+      refreshPocketLockUi();
+    }
+  });
+
+  const onContextMenu = (ev: Event): void => {
+    ev.preventDefault();
+  };
+
+  // Bind tactile center PTT hold zone
+  let pttKeyHolding = false;
+  const releasePtt = (): void => {
+    pttKeyHolding = false;
+    setPttTransmit(false);
+    refreshPocketLockUi();
+  };
+
+  const onPttDown = (ev: PointerEvent): void => {
+    if (!active || ev.button !== 0) return;
+    ev.preventDefault();
+    const snap = getVoiceSnapshot();
+    if (snap.hotMic || !snap.joined) return;
+    try {
+      pttZone.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointerId
+    }
+    setPttTransmit(true);
+    refreshPocketLockUi();
+  };
+
+  const onPttKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key !== " " && ev.key !== "Enter") return;
+    if (!active) return;
+    ev.preventDefault();
+    if (ev.repeat || pttKeyHolding) return;
+    const snap = getVoiceSnapshot();
+    if (snap.hotMic || !snap.joined) return;
+    pttKeyHolding = true;
+    setPttTransmit(true);
+    refreshPocketLockUi();
+  };
+
+  const onPttKeyUp = (ev: KeyboardEvent): void => {
+    if ((ev.key === " " || ev.key === "Enter") && pttKeyHolding) {
+      ev.preventDefault();
+      releasePtt();
+    }
+  };
+
+  // Bind horizontal slide-to-unlock bar with left thumb handle + remaining-track progress
+  let slideStartX: number | null = null;
+
+  const resetSlider = (): void => {
+    slideStartX = null;
+    unlockFill.style.width = "0%";
+    unlockThumb.style.transform = "translateX(0px)";
+  };
+
+  const onUnlockDown = (ev: PointerEvent): void => {
+    if (!active || ev.button !== 0) return;
+    const rect = unlockBtn.getBoundingClientRect();
+    const startRelX = ev.clientX - rect.left;
+    if (rect.width > 0 && startRelX > Math.max(96, rect.width * 0.45)) {
+      return;
+    }
+    ev.preventDefault();
+    slideStartX = ev.clientX;
+    unlockFill.style.width = "10%";
+    try {
+      unlockBtn.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignore synthetic pointer capture error
+    }
+  };
+
+  const onUnlockMove = (ev: PointerEvent): void => {
+    if (!active || slideStartX === null) return;
+    const totalWidth = Math.max(140, unlockBtn.getBoundingClientRect().width);
+    const remainingTrack = Math.max(72, totalWidth - SLIDE_THUMB_WIDTH_PX - 10);
+    const delta = Math.max(0, Math.min(remainingTrack, ev.clientX - slideStartX));
+    const pct = Math.min(100, Math.round((delta / remainingTrack) * 100));
+    unlockThumb.style.transform = `translateX(${Math.round(delta)}px)`;
+    unlockFill.style.width = `${Math.min(
+      100,
+      Math.round(((delta + SLIDE_THUMB_WIDTH_PX) / totalWidth) * 100)
+    )}%`;
+
+    if (pct >= SLIDE_UNLOCK_THRESHOLD_PCT) {
+      resetSlider();
+      exitPocketLock(false);
+    }
+  };
+
+  const releaseAllOnInterrupt = (): void => {
+    resetSlider();
+    if (active || pttKeyHolding) releasePtt();
+  };
+  const onVisibilityChange = (): void => {
+    if (document.visibilityState === "hidden") releaseAllOnInterrupt();
+  };
+  unbindDomListeners = bindDomListeners([
+    [pttZone, "contextmenu", onContextMenu],
+    [pttZone, "pointerdown", onPttDown as EventListener],
+    [pttZone, "pointerup", releasePtt],
+    [pttZone, "pointercancel", releasePtt],
+    [pttZone, "lostpointercapture", releasePtt],
+    [pttZone, "keydown", onPttKeyDown as EventListener],
+    [pttZone, "keyup", onPttKeyUp as EventListener],
+    [unlockBtn, "contextmenu", onContextMenu],
+    [unlockBtn, "pointerdown", onUnlockDown as EventListener],
+    [unlockBtn, "pointermove", onUnlockMove as EventListener],
+    [unlockBtn, "pointerup", resetSlider],
+    [unlockBtn, "pointercancel", resetSlider],
+    [unlockBtn, "lostpointercapture", resetSlider],
+    [typeof window !== "undefined" ? window : null, "blur", releaseAllOnInterrupt],
+    [document, "visibilitychange", onVisibilityChange]
+  ]);
+  unsubscribeVoice = onVoiceStateChange(() => {
+    if (active) refreshPocketLockUi();
+  });
+}
+
 function ensurePocketLockDom(): PocketLockElements {
   if (domRefs && domRefs.overlay.isConnected) {
     return domRefs;
   }
 
-  unbindSpeakerHold?.();
-  unbindSpeakerHold = null;
+  teardownPocketLockSession();
   renderedSpeakerMuted = null;
 
   const overlay = document.createElement("div");
@@ -194,97 +344,6 @@ function ensurePocketLockDom(): PocketLockElements {
   overlay.append(topStatus, pttZone, unlockBtn);
   document.body.appendChild(overlay);
 
-  unbindSpeakerHold = bindHoldAction({
-    button: speakerBtn,
-    holdMs: HOLD_CONFIRM_MS,
-    fillEl: speakerHoldFill,
-    canStart: () => active && getVoiceSnapshot().joined,
-    onHoldStart: () => {
-      hideSpeakerCue();
-    },
-    onShortRelease: () => {
-      const muted = getVoiceSnapshot().speakerMuted;
-      showSpeakerCue(muted ? "PRESS & HOLD TO UNMUTE" : "PRESS & HOLD TO MUTE");
-    },
-    onComplete: () => {
-      hideSpeakerCue();
-      toggleSpeakerMute();
-      refreshPocketLockUi();
-    }
-  });
-
-  // Bind tactile center PTT hold zone
-  const releasePtt = (): void => {
-    setPttTransmit(false);
-    refreshPocketLockUi();
-  };
-
-  pttZone.addEventListener("pointerdown", (ev: PointerEvent) => {
-    if (!active || ev.button > 0) return;
-    ev.preventDefault();
-    const snap = getVoiceSnapshot();
-    if (snap.hotMic || !snap.joined) return;
-    try {
-      pttZone.setPointerCapture(ev.pointerId);
-    } catch {
-      // Ignore synthetic events without active pointerId
-    }
-    setPttTransmit(true);
-    refreshPocketLockUi();
-  });
-
-  pttZone.addEventListener("pointerup", releasePtt);
-  pttZone.addEventListener("pointercancel", releasePtt);
-  pttZone.addEventListener("lostpointercapture", releasePtt);
-
-  // Bind horizontal slide-to-unlock bar with left thumb handle + remaining-track progress
-  let slideStartX: number | null = null;
-
-  const resetSlider = (): void => {
-    slideStartX = null;
-    unlockFill.style.width = "0%";
-    unlockThumb.style.transform = "translateX(0px)";
-  };
-
-  unlockBtn.addEventListener("pointerdown", (ev: PointerEvent) => {
-    if (!active || ev.button > 0) return;
-    const rect = unlockBtn.getBoundingClientRect();
-    const startRelX = ev.clientX - rect.left;
-    if (rect.width > 0 && startRelX > Math.max(96, rect.width * 0.45)) {
-      return;
-    }
-    ev.preventDefault();
-    slideStartX = ev.clientX;
-    unlockFill.style.width = "10%";
-    try {
-      unlockBtn.setPointerCapture(ev.pointerId);
-    } catch {
-      // Ignore synthetic pointer capture error
-    }
-  });
-
-  unlockBtn.addEventListener("pointermove", (ev: PointerEvent) => {
-    if (!active || slideStartX === null) return;
-    const totalWidth = Math.max(140, unlockBtn.getBoundingClientRect().width);
-    const remainingTrack = Math.max(72, totalWidth - SLIDE_THUMB_WIDTH_PX - 10);
-    const delta = Math.max(0, Math.min(remainingTrack, ev.clientX - slideStartX));
-    const pct = Math.min(100, Math.round((delta / remainingTrack) * 100));
-    unlockThumb.style.transform = `translateX(${Math.round(delta)}px)`;
-    unlockFill.style.width = `${Math.min(
-      100,
-      Math.round(((delta + SLIDE_THUMB_WIDTH_PX) / totalWidth) * 100)
-    )}%`;
-
-    if (pct >= SLIDE_UNLOCK_THRESHOLD_PCT) {
-      resetSlider();
-      exitPocketLock(false);
-    }
-  });
-
-  unlockBtn.addEventListener("pointerup", resetSlider);
-  unlockBtn.addEventListener("pointercancel", resetSlider);
-  unlockBtn.addEventListener("lostpointercapture", resetSlider);
-
   domRefs = {
     overlay,
     connFlag,
@@ -299,12 +358,6 @@ function ensurePocketLockDom(): PocketLockElements {
     unlockFill,
     unlockThumb
   };
-
-  if (!unsubscribeVoice) {
-    unsubscribeVoice = onVoiceStateChange(() => {
-      if (active) refreshPocketLockUi();
-    });
-  }
 
   return domRefs;
 }
@@ -420,6 +473,7 @@ export function enterPocketLock(
   const els = ensurePocketLockDom();
   roomContextGetter = contextProvider;
   active = true;
+  bindPocketLockSession(els);
   setSterileOverlayActive("pocket-lock", true);
   hideSpeakerCue();
   els.unlockFill.style.width = "0%";
@@ -437,6 +491,7 @@ export function enterPocketLock(
 export function exitPocketLock(silent = false): void {
   if (!active) return;
   active = false;
+  teardownPocketLockSession();
   setSterileOverlayActive("pocket-lock", false);
   hideSpeakerCue();
   setPttTransmit(false);

@@ -219,6 +219,21 @@ export function formatDualClock(
   return { utcDate, utcTime, localTime, stationDisplay };
 }
 
+const SMART_DASH_RE = /[\u2013\u2014\u2212]/g;
+const SMART_DOUBLE_QUOTE_RE = /[\u201c\u201d\u2033]/g;
+const SMART_SINGLE_QUOTE_RE = /[\u2018\u2019]/g;
+const ALL_SMART_QUOTE_RE = /[\u2018\u2019\u201c\u201d\u2033]/g;
+
+export function normalizeSmartInputText(
+  raw: string,
+  preserveInchDoubleQuote = false
+): string {
+  const dashed = raw.replace(SMART_DASH_RE, "-");
+  return preserveInchDoubleQuote
+    ? dashed.replace(SMART_DOUBLE_QUOTE_RE, '"').replace(SMART_SINGLE_QUOTE_RE, "")
+    : dashed.replace(ALL_SMART_QUOTE_RE, "");
+}
+
 /**
  * Parses HOME tail input into either:
  * - "nose": 3-4 digit fleet nose prefix (e.g., "963" -> searches N963* FAA registry)
@@ -226,7 +241,7 @@ export function formatDualClock(
  * - "invalid": Unrecognized input
  */
 export function parseTailOrNoseInput(raw: string): ParsedTailInput {
-  const clean = raw
+  const clean = normalizeSmartInputText(raw)
     .trim()
     .toUpperCase()
     .replace(/\s+/g, "")
@@ -339,16 +354,18 @@ export function detectBrowserFamily(): DetectedBrowserFamily {
 const PACK_ID_SAFE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PACK_ITEM_ID_SAFE_RE = /^[A-Za-z0-9][A-Za-z0-9.:/_-]{0,95}$/;
 
-export function sanitizeOptionalPackId(raw: unknown): string | undefined {
+function matchTrimmedId(raw: unknown, re: RegExp): string | undefined {
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
-  return PACK_ID_SAFE_RE.test(trimmed) ? trimmed : undefined;
+  return re.test(trimmed) ? trimmed : undefined;
+}
+
+export function sanitizeOptionalPackId(raw: unknown): string | undefined {
+  return matchTrimmedId(raw, PACK_ID_SAFE_RE);
 }
 
 export function sanitizeOptionalPackItemId(raw: unknown): string | undefined {
-  if (typeof raw !== "string") return undefined;
-  const trimmed = raw.trim();
-  return PACK_ITEM_ID_SAFE_RE.test(trimmed) ? trimmed : undefined;
+  return matchTrimmedId(raw, PACK_ITEM_ID_SAFE_RE);
 }
 
 export async function readBlobBytesCompat(blob: Blob | File): Promise<Uint8Array> {
@@ -375,14 +392,5 @@ export async function readBlobTextCompat(blob: Blob | File): Promise<string> {
   if (typeof blob.text === "function") {
     return blob.text();
   }
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (): void => {
-      resolve(typeof reader.result === "string" ? reader.result : "");
-    };
-    reader.onerror = (): void => {
-      reject(reader.error ?? new Error("UNABLE TO READ FILE TEXT"));
-    };
-    reader.readAsText(blob);
-  });
+  return new TextDecoder().decode(await readBlobBytesCompat(blob));
 }

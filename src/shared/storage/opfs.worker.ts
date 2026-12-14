@@ -229,58 +229,40 @@ export async function handleRequest(
     transfer ? workerScope.postMessage(res, transfer) : workerScope.postMessage(res)
 ): Promise<void> {
   try {
+    if (msg.op === "ping") {
+      await getRootDir();
+      postReply({ id: msg.id, ok: true, exists: true });
+      return;
+    }
+    const segments = normalizeDownLockSegments(
+      msg.op === "deletePrefix" ? msg.prefix : msg.path
+    );
+    const key = segments.join("/");
     switch (msg.op) {
-      case "ping": {
-        await getRootDir();
-        const res: OpfsWorkerResponse = { id: msg.id, ok: true, exists: true };
-        postReply(res);
-        return;
-      }
-      case "write": {
-        const segments = normalizeDownLockSegments(msg.path);
-        const key = segments.join("/");
+      case "write":
         await enqueuePathOperation(key, () =>
           writeBinaryFileAtomic(segments, msg.buffer, msg.id)
         );
-        const res: OpfsWorkerResponse = { id: msg.id, ok: true };
-        postReply(res);
+        postReply({ id: msg.id, ok: true });
         return;
-      }
       case "read": {
-        const segments = normalizeDownLockSegments(msg.path);
-        const key = segments.join("/");
         const buf = await enqueuePathOperation(key, () => readBinaryFile(segments));
         if (!buf) {
-          const res: OpfsWorkerResponse = { id: msg.id, ok: true, exists: false };
-          postReply(res);
+          postReply({ id: msg.id, ok: true, exists: false });
           return;
         }
-        const res: OpfsWorkerResponse = {
-          id: msg.id,
-          ok: true,
-          exists: true,
-          buffer: buf
-        };
-        postReply(res, [buf]);
+        postReply({ id: msg.id, ok: true, exists: true, buffer: buf }, [buf]);
         return;
       }
-      case "delete": {
-        const segments = normalizeDownLockSegments(msg.path);
-        const key = segments.join("/");
+      case "delete":
         await enqueuePathOperation(key, () => deleteEntry(segments, false));
-        const res: OpfsWorkerResponse = { id: msg.id, ok: true };
-        postReply(res);
+        postReply({ id: msg.id, ok: true });
         return;
-      }
-      case "deletePrefix": {
-        const segments = normalizeDownLockSegments(msg.prefix);
-        const key = segments.join("/");
+      case "deletePrefix":
         await awaitMatchingPrefixQueues(key);
         await enqueuePathOperation(key, () => deleteEntry(segments, true));
-        const res: OpfsWorkerResponse = { id: msg.id, ok: true };
-        postReply(res);
+        postReply({ id: msg.id, ok: true });
         return;
-      }
     }
   } catch (err: unknown) {
     const code = classifyOpfsWorkerErrorCode(err);

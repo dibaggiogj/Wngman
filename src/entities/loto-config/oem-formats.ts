@@ -2,6 +2,7 @@ import {
   ALL_OEM_GROUPS,
   normalizeManufacturerId
 } from "@shared/config/fleets";
+import { normalizeSmartInputText } from "@shared/lib/format";
 
 export type LotoFormatLayoutMode = "panel_grouped" | "inline_table";
 
@@ -50,6 +51,17 @@ const GENERIC_MFR_IDS: readonly string[] = ALL_OEM_GROUPS.map((g) => g.id).filte
   (id) => !DEDICATED_MFR_IDS.has(id)
 );
 
+const ROW_COL_NAME_COLS: readonly LotoFormatColumnDef[] = [
+  { role: "row", header: "ROW" },
+  { role: "col", header: "COL" },
+  { role: "name", header: "NAME" }
+];
+
+const GRID_NAME_COLS: readonly LotoFormatColumnDef[] = [
+  { role: "grid", header: "GRID" },
+  { role: "name", header: "NAME" }
+];
+
 export const BUILT_IN_LOTO_FORMATS: readonly LotoFormatProfile[] = [
   {
     id: "fmt_boeing_default",
@@ -58,11 +70,7 @@ export const BUILT_IN_LOTO_FORMATS: readonly LotoFormatProfile[] = [
     manufacturers: ["BOEING"],
     layoutMode: "panel_grouped",
     panelGroupLabel: "PANEL",
-    columns: [
-      { role: "row", header: "ROW" },
-      { role: "col", header: "COL" },
-      { role: "name", header: "NAME" }
-    ]
+    columns: ROW_COL_NAME_COLS
   },
   {
     id: "fmt_airbus_default",
@@ -95,10 +103,7 @@ export const BUILT_IN_LOTO_FORMATS: readonly LotoFormatProfile[] = [
     manufacturers: ["CRJ", "BOMBARDIER_GA"],
     layoutMode: "panel_grouped",
     panelGroupLabel: "CBP / PANEL",
-    columns: [
-      { role: "grid", header: "GRID" },
-      { role: "name", header: "NAME" }
-    ]
+    columns: GRID_NAME_COLS
   },
   {
     id: "fmt_md_douglas_default",
@@ -107,11 +112,7 @@ export const BUILT_IN_LOTO_FORMATS: readonly LotoFormatProfile[] = [
     manufacturers: ["MD"],
     layoutMode: "panel_grouped",
     panelGroupLabel: "PANEL",
-    columns: [
-      { role: "row", header: "ROW" },
-      { role: "col", header: "COL" },
-      { role: "name", header: "NAME" }
-    ]
+    columns: ROW_COL_NAME_COLS
   },
   {
     id: "fmt_turboprop_default",
@@ -120,10 +121,7 @@ export const BUILT_IN_LOTO_FORMATS: readonly LotoFormatProfile[] = [
     manufacturers: ["TURBOPROP_COMM"],
     layoutMode: "panel_grouped",
     panelGroupLabel: "BUS / PANEL",
-    columns: [
-      { role: "grid", header: "GRID" },
-      { role: "name", header: "NAME" }
-    ]
+    columns: GRID_NAME_COLS
   },
   {
     id: "fmt_generic_default",
@@ -156,7 +154,7 @@ export function getBuiltInDefaultFormatForManufacturer(
  * Shared OEM C/B hyphen normalizer used across manual entry and voice dictation.
  */
 export function normalizeCbPanelHyphens(raw: string): string {
-  return raw
+  return normalizeSmartInputText(raw)
     .trim()
     .toUpperCase()
     .replace(/\b(SPDA)\s*-\s*(\d{1,2})\b/g, "$1$2")
@@ -278,8 +276,8 @@ export function resolveStructuredCbFields(input: {
 }): ResolvedCbCoordinates {
   const rawLoc = normalizeCbPanelHyphens(input.location);
   let panel = normalizeCbPanelHyphens(input.panel ?? "");
-  let gridRow = (input.gridRow ?? "").trim().toUpperCase();
-  let gridCol = (input.gridCol ?? "").trim().toUpperCase();
+  let gridRow = normalizeSmartInputText(input.gridRow ?? "").trim().toUpperCase();
+  let gridCol = normalizeSmartInputText(input.gridCol ?? "").trim().toUpperCase();
   let gridLoc = normalizeCbPanelHyphens(input.gridLoc ?? "");
   const isAirbusMfr =
     normalizeManufacturerId(input.manufacturerId ?? "") === "AIRBUS";
@@ -295,49 +293,46 @@ export function resolveStructuredCbFields(input: {
       const lastTok = spaceTokens[n - 1] ?? "";
       const prevTok = spaceTokens[n - 2] ?? "";
       const prev2Tok = spaceTokens[n - 3] ?? "";
+      const pre1 = n >= 2 ? spaceTokens.slice(0, -1).join(" ") : "";
+      const pre2 = n >= 3 ? spaceTokens.slice(0, -2).join(" ") : "";
+      const pre3 = n >= 4 ? spaceTokens.slice(0, -3).join(" ") : "";
 
       if (
         n >= 4 &&
         /^\d{1,2}$/.test(prev2Tok) &&
         /^[A-Z]{1,2}$/.test(prevTok) &&
         /^\d{1,3}[A-Z]?$/.test(lastTok) &&
-        isStructuredCbPanelPrefix(spaceTokens.slice(0, -3).join(" "))
+        isStructuredCbPanelPrefix(pre3)
       ) {
-        panel = spaceTokens.slice(0, -3).join(" ");
+        panel = pre3;
         gridLoc = `${prev2Tok}${prevTok}${lastTok}`;
       } else if (
         n >= 3 &&
         /^(?:ECB|SSPC)$/.test(prevTok) &&
         /^\d{1,3}[A-Z]?$/.test(lastTok)
       ) {
-        panel = spaceTokens.slice(0, -2).join(" ");
+        panel = pre2;
         gridLoc = `${prevTok}-${lastTok}`;
       } else if (
         n >= 3 &&
         /^[A-Z]{1,2}$/.test(prevTok) &&
         !NON_ROW_TWO_LETTER_TOKENS.has(prevTok) &&
         /^\d{1,3}[A-Z]?$/.test(lastTok) &&
-        !(
-          /^[PEJ]$/.test(prevTok) &&
-          !isStructuredCbPanelPrefix(spaceTokens.slice(0, -2).join(" "))
-        )
+        !(/^[PEJ]$/.test(prevTok) && !isStructuredCbPanelPrefix(pre2))
       ) {
-        panel = spaceTokens.slice(0, -2).join(" ");
+        panel = pre2;
         gridLoc = `${prevTok} ${lastTok}`;
       } else if (
         n >= 3 &&
         /^\d{1,2}$/.test(prevTok) &&
         /^[A-Z]$/.test(lastTok) &&
         lastTok !== "V" &&
-        isStructuredCbPanelPrefix(spaceTokens.slice(0, -2).join(" "))
+        isStructuredCbPanelPrefix(pre2)
       ) {
-        panel = spaceTokens.slice(0, -2).join(" ");
+        panel = pre2;
         gridLoc = `${prevTok} ${lastTok}`;
-      } else if (
-        n >= 2 &&
-        isCbGridCoordinateToken(lastTok, spaceTokens.slice(0, -1).join(" "))
-      ) {
-        panel = spaceTokens.slice(0, -1).join(" ");
+      } else if (n >= 2 && isCbGridCoordinateToken(lastTok, pre1)) {
+        panel = pre1;
         gridLoc = lastTok;
       } else if (n === 1 && rawLoc.includes("/")) {
         const lastSlash = rawLoc.lastIndexOf("/");

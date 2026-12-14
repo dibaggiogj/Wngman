@@ -1,3 +1,4 @@
+import { normalizeAircraftLaunchTail } from "@entities/aircraft/store-helpers";
 import {
   getCompanyEtopsMode,
   getCompanyFleetRoster,
@@ -63,19 +64,7 @@ let commercialPackCache: Readonly<Record<string, FaaRegistryEntry>> | null = nul
 let commercialPackPromise: Promise<Readonly<Record<string, FaaRegistryEntry>>> | null = null;
 const gaShardMemCache = new Map<string, Readonly<Record<string, FaaRegistryEntry>>>();
 
-function cleanTailKey(rawTail: string): string {
-  const clean = rawTail
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  if (!clean) return "";
-  if (clean.includes("-") && !clean.startsWith("N-")) return clean.slice(0, 12);
-  if (/^[0-9]/.test(clean)) return `N${clean.replace(/-/g, "")}`;
-  if (clean.startsWith("N")) return clean.replace(/-/g, "");
-  return clean;
-}
+const cleanTailKey = normalizeAircraftLaunchTail;
 
 function getGaShardPrefix(tail: string): string {
   const body = tail.replace(/^N/i, "").toUpperCase();

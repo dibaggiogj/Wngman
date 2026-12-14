@@ -1,6 +1,7 @@
 import {
   createFourPartToolShell,
-  createLabeledNumberField
+  createLabeledNumberField,
+  parseStrictToolDecimal
 } from "../tool-shell";
 
 export interface LeakRateInput {
@@ -122,16 +123,12 @@ export function renderTool(bodyEl: HTMLElement): void {
   const minField = createLabeledNumberField({
     id: "inp-tool-leak-min",
     label: "ELAPSED MINUTES (MM)",
-    initialValue: "5",
-    step: "1",
-    min: "0"
+    initialValue: "5"
   });
   const secField = createLabeledNumberField({
     id: "inp-tool-leak-sec",
     label: "ELAPSED SECONDS (SS)",
-    initialValue: "0",
-    step: "1",
-    min: "0"
+    initialValue: "0"
   });
   timeRow.append(minField.wrapEl, secField.wrapEl);
 
@@ -155,14 +152,18 @@ export function renderTool(bodyEl: HTMLElement): void {
   shell.inputsEl.append(psiRow, timeRow, timeChips);
 
   const recalc = (): void => {
-    const mins = Number.parseFloat(minField.inputEl.value || "0");
-    const secs = Number.parseFloat(secField.inputEl.value || "0");
+    const mins = minField.inputEl.value.trim()
+      ? parseStrictToolDecimal(minField.inputEl.value)
+      : 0;
+    const secs = secField.inputEl.value.trim()
+      ? parseStrictToolDecimal(secField.inputEl.value)
+      : 0;
     for (const [pMin, btn] of presetBtns) {
       btn.classList.toggle("active", secs === 0 && Math.abs(mins - pMin) < 1e-6);
     }
     const res = computeLeakRate({
-      startPsi: Number.parseFloat(startField.inputEl.value),
-      endPsi: Number.parseFloat(endField.inputEl.value),
+      startPsi: parseStrictToolDecimal(startField.inputEl.value),
+      endPsi: parseStrictToolDecimal(endField.inputEl.value),
       minutes: mins,
       seconds: secs
     });

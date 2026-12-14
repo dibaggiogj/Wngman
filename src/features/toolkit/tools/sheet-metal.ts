@@ -1,6 +1,7 @@
 import {
   createFourPartToolShell,
-  createLabeledNumberField
+  createLabeledNumberField,
+  parseStrictToolDecimal
 } from "../tool-shell";
 
 export type SheetMetalMode = "bend" | "rivet";
@@ -218,12 +219,12 @@ export function renderTool(bodyEl: HTMLElement): void {
 
       const recalcBend = (): void => {
         const res = computeSheetMetalBend({
-          angleDeg: Number.parseFloat(angleF.inputEl.value),
-          radiusIn: Number.parseFloat(radiusF.inputEl.value),
-          thicknessIn: Number.parseFloat(thickF.inputEl.value),
-          kFactor: Number.parseFloat(kF.inputEl.value),
-          leg1In: Number.parseFloat(leg1F.inputEl.value),
-          leg2In: Number.parseFloat(leg2F.inputEl.value)
+          angleDeg: parseStrictToolDecimal(angleF.inputEl.value),
+          radiusIn: parseStrictToolDecimal(radiusF.inputEl.value),
+          thicknessIn: parseStrictToolDecimal(thickF.inputEl.value),
+          kFactor: parseStrictToolDecimal(kF.inputEl.value),
+          leg1In: parseStrictToolDecimal(leg1F.inputEl.value),
+          leg2In: parseStrictToolDecimal(leg2F.inputEl.value)
         });
         shell.setFormula(res.equation, res.substituted);
         if (!res.ok) {
@@ -322,13 +323,13 @@ export function renderTool(bodyEl: HTMLElement): void {
     formHost.append(row);
 
     const recalcRivet = (): void => {
-      const diaVal = Number.parseFloat(diaF.inputEl.value);
+      const diaVal = parseStrictToolDecimal(diaF.inputEl.value);
       for (const [pVal, btn] of presetBtns) {
         btn.classList.toggle("active", Math.abs(diaVal - pVal) < 1e-6);
       }
       const res = computeRivetShopProportions(
         diaVal,
-        Number.parseFloat(gripF.inputEl.value)
+        parseStrictToolDecimal(gripF.inputEl.value)
       );
       shell.setFormula(res.equation, res.substituted);
       if (!res.ok) {

@@ -384,7 +384,7 @@ export function buildLibraryDocRow(
   main.append(titleLine, metaLine);
   main.addEventListener("click", openDoc);
   main.addEventListener("keydown", (ev: KeyboardEvent) => {
-    if (ev.key === "Enter" || ev.key === " ") {
+    if (!ev.repeat && (ev.key === "Enter" || ev.key === " ")) {
       ev.preventDefault();
       openDoc();
     }

@@ -126,22 +126,31 @@ export async function renderAdminFlightQuotaTab(
     }
     provSelect.value = (data.settings.provider || "APIMARKET").toUpperCase();
 
-    const capInput = document.createElement("input");
-    capInput.type = "number";
-    capInput.min = "100";
-    capInput.max = "5000000";
-    capInput.value = String(cap);
-    capInput.placeholder = "MONTHLY UNIT CAP (4800)";
+    const makeAdminNumInput = (
+      val: string,
+      placeholder: string,
+      mode: "numeric" | "decimal" = "numeric"
+    ): HTMLInputElement => {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.inputMode = mode;
+      inp.autocomplete = "off";
+      inp.setAttribute("autocorrect", "off");
+      inp.spellcheck = false;
+      if (val) inp.value = val;
+      inp.placeholder = placeholder;
+      return inp;
+    };
 
-    const fidsInput = document.createElement("input");
-    fidsInput.type = "number";
-    fidsInput.value = String(data.settings.fidsCacheMinutes || 15);
-    fidsInput.placeholder = "FIDS CACHE MINUTES (15)";
-
-    const tailInput = document.createElement("input");
-    tailInput.type = "number";
-    tailInput.value = String(data.settings.tailCacheMinutes || 5);
-    tailInput.placeholder = "TAIL CACHE MINUTES (5)";
+    const capInput = makeAdminNumInput(String(cap), "MONTHLY UNIT CAP (4800)");
+    const fidsInput = makeAdminNumInput(
+      String(data.settings.fidsCacheMinutes || 15),
+      "FIDS CACHE MINUTES (15)"
+    );
+    const tailInput = makeAdminNumInput(
+      String(data.settings.tailCacheMinutes || 5),
+      "TAIL CACHE MINUTES (5)"
+    );
 
     formGrid.append(provSelect, capInput, fidsInput, tailInput);
 
@@ -218,8 +227,11 @@ export async function renderAdminCostsTab(
     dateIn.value = new Date().toISOString().slice(0, 10);
 
     const amtIn = document.createElement("input");
-    amtIn.type = "number";
-    amtIn.step = "0.01";
+    amtIn.type = "text";
+    amtIn.inputMode = "decimal";
+    amtIn.autocomplete = "off";
+    amtIn.setAttribute("autocorrect", "off");
+    amtIn.spellcheck = false;
     amtIn.placeholder = "AMOUNT USD (E.G., 5.00)";
 
     const refIn = document.createElement("input");

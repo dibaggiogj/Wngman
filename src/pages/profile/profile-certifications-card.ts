@@ -22,31 +22,6 @@ import {
 } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
-function createCameraSvgIcon(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "20");
-  svg.setAttribute("height", "20");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute(
-    "d",
-    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
-  );
-  const circle = document.createElementNS(ns, "circle");
-  circle.setAttribute("cx", "12");
-  circle.setAttribute("cy", "13");
-  circle.setAttribute("r", "3.5");
-  svg.append(path, circle);
-  return svg;
-}
-
 export function createCertificationsCard(): {
   readonly cardEl: HTMLElement;
   readonly refresh: () => void;
@@ -111,9 +86,9 @@ export function createCertificationsCard(): {
   const rtCamBtn = document.createElement("button");
   rtCamBtn.type = "button";
   rtCamBtn.className = "btn-notepad-cam";
-  rtCamBtn.title = "SCAN RUN / TAXI WALLET CARD";
-  rtCamBtn.setAttribute("aria-label", "SCAN RUN / TAXI CARD");
-  rtCamBtn.appendChild(createCameraSvgIcon());
+  setButtonIcon(rtCamBtn, "camera", "SCAN RUN / TAXI CARD", {
+    title: "SCAN RUN / TAXI WALLET CARD"
+  });
 
   inputRow.append(dateInput, inlineStatusEl, rtCamBtn);
 
@@ -372,9 +347,7 @@ export function createCertificationsCard(): {
       const camBtn = document.createElement("button");
       camBtn.type = "button";
       camBtn.className = "btn-notepad-cam";
-      camBtn.title = `SCAN ${card.label} CARD`;
-      camBtn.setAttribute("aria-label", `SCAN ${card.label} CARD`);
-      camBtn.appendChild(createCameraSvgIcon());
+      setButtonIcon(camBtn, "camera", `SCAN ${card.label} CARD`);
       camBtn.addEventListener("click", () => openScannerForCard(card));
       actions.appendChild(camBtn);
     }

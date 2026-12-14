@@ -40,9 +40,11 @@ function openCreateGroupModal(
       const graceLbl = document.createElement("label");
       graceLbl.textContent = "GRACE PERIOD (DAYS, 0 = INSTANT KILL)";
       const graceInput = document.createElement("input");
-      graceInput.type = "number";
-      graceInput.min = "0";
-      graceInput.max = "90";
+      graceInput.type = "text";
+      graceInput.inputMode = "numeric";
+      graceInput.autocomplete = "off";
+      graceInput.setAttribute("autocorrect", "off");
+      graceInput.spellcheck = false;
       graceInput.value = "7";
       graceGroup.append(graceLbl, graceInput);
 
@@ -51,8 +53,11 @@ function openCreateGroupModal(
       const capLbl = document.createElement("label");
       capLbl.textContent = "HEADCOUNT LIMIT (0 = UNLIMITED)";
       const capInput = document.createElement("input");
-      capInput.type = "number";
-      capInput.min = "0";
+      capInput.type = "text";
+      capInput.inputMode = "numeric";
+      capInput.autocomplete = "off";
+      capInput.setAttribute("autocorrect", "off");
+      capInput.spellcheck = false;
       capInput.value = "0";
       capGroup.append(capLbl, capInput);
 

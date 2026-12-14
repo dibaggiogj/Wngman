@@ -1,4 +1,4 @@
-import { createFourPartToolShell } from "../tool-shell";
+import { createFourPartToolShell, createLabeledNumberField } from "../tool-shell";
 import { formatLeadingZero, normalizeZero, parseSignedDecimal } from "./calc-math";
 
 export type InterpolatorDirection = "x_to_y" | "y_to_x";
@@ -118,21 +118,8 @@ export function computeLinearInterpolation(params: {
   };
 }
 
-function makeSignedTextField(id: string, labelText: string, initialValue: string) {
-  const wrapEl = document.createElement("div");
-  wrapEl.className = "field-group";
-  const labelEl = document.createElement("label");
-  labelEl.htmlFor = id;
-  labelEl.textContent = labelText;
-  const inputEl = document.createElement("input");
-  inputEl.type = "text";
-  inputEl.inputMode = "text";
-  inputEl.autocomplete = "off";
-  inputEl.spellcheck = false;
-  inputEl.id = id;
-  inputEl.value = initialValue;
-  wrapEl.append(labelEl, inputEl);
-  return { wrapEl, labelEl, inputEl };
+function makeSignedTextField(id: string, label: string, initialValue: string) {
+  return createLabeledNumberField({ id, label, initialValue, textInputMode: true });
 }
 
 function makeSpanCell(text: string): HTMLSpanElement {
@@ -196,6 +183,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   pctInput.type = "text";
   pctInput.inputMode = "text";
   pctInput.autocomplete = "off";
+  pctInput.setAttribute("autocorrect", "off");
   pctInput.spellcheck = false;
   pctInput.id = "inp-interp-custom-pct";
   pctInput.className = "interp-pct-input";

@@ -171,6 +171,7 @@ export function renderTool(bodyEl: HTMLElement): void {
       inp.type = "text";
       inp.inputMode = "text";
       inp.autocomplete = "off";
+      inp.setAttribute("autocorrect", "off");
       inp.spellcheck = false;
       inp.id = `inp-spread-r-${idx + 1}`;
       inp.setAttribute("aria-label", `READING ${idx + 1}`);

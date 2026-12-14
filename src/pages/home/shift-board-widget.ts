@@ -17,7 +17,7 @@ import {
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import type { LiveBoardPanelHandle } from "@pages/home/live-board-widget";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { setDisclosureChevron } from "@shared/ui/icons";
+import { setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -28,31 +28,6 @@ export interface ShiftBoardWidgetHandle {
   readonly cardEl: HTMLElement;
   readonly refresh: () => void;
   readonly destroy: () => void;
-}
-
-function createCameraSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "20");
-  svg.setAttribute("height", "20");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute(
-    "d",
-    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"
-  );
-  const circle = document.createElementNS(ns, "circle");
-  circle.setAttribute("cx", "12");
-  circle.setAttribute("cy", "13");
-  circle.setAttribute("r", "3.5");
-  svg.append(path, circle);
-  return svg;
 }
 
 export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
@@ -101,9 +76,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   camBtn.type = "button";
   camBtn.className = "btn-notepad-cam";
   camBtn.id = "btn-shift-board-cam";
-  camBtn.title = "CAPTURE SHIFT BOARD PHOTO";
-  camBtn.setAttribute("aria-label", "CAPTURE SHIFT BOARD PHOTO");
-  camBtn.appendChild(createCameraSvg());
+  setButtonIcon(camBtn, "camera", "CAPTURE SHIFT BOARD PHOTO");
 
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";

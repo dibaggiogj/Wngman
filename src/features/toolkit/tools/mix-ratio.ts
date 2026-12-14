@@ -155,14 +155,12 @@ export function renderTool(bodyEl: HTMLElement): void {
   const ratioAField = createLabeledNumberField({
     id: "inp-tool-mix-a",
     label: "PART A RATIO (BASE BY WEIGHT)",
-    initialValue: "100",
-    min: "0"
+    initialValue: "100"
   });
   const ratioBField = createLabeledNumberField({
     id: "inp-tool-mix-b",
     label: "PART B RATIO (CURING AGENT BY WEIGHT)",
-    initialValue: "10",
-    min: "0"
+    initialValue: "10"
   });
   ratioRow.append(ratioAField.wrapEl, ratioBField.wrapEl);
 
@@ -188,10 +186,9 @@ export function renderTool(bodyEl: HTMLElement): void {
   const weightField = createLabeledNumberField({
     id: "inp-tool-mix-weight",
     label: "TARGET TOTAL MIX WEIGHT",
-    initialValue: "55",
-    min: "0"
+    initialValue: "55"
   });
-  const weightLabelEl = weightField.wrapEl.querySelector("label")!;
+  const weightLabelEl = weightField.labelEl;
   const unitField = createLabeledSelectField<MixWeightUnit>({
     id: "sel-tool-mix-unit",
     label: "SCALE WEIGHT UNIT",

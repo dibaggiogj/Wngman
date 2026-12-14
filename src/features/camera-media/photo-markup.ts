@@ -3,6 +3,7 @@ import {
   encodeCanvasToImageBlob,
   releaseOffscreenCanvas
 } from "@shared/lib/media-file";
+import { bindDomListeners } from "@shared/ui/hold-action";
 import { showToast } from "@shared/ui/toast-modal";
 
 export type MarkupTool = "arrow" | "circle" | "freehand";
@@ -392,8 +393,12 @@ export function mountPhotoMarkupEditor(
     );
   };
 
-  canvas.addEventListener("pointerdown", (ev: PointerEvent) => {
-    if (saving || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+  const onContextMenu = (ev: Event): void => {
+    ev.preventDefault();
+  };
+
+  const onPointerDown = (ev: PointerEvent): void => {
+    if (saving || ev.button !== 0) return;
     ev.preventDefault();
     syncCanvasDimensions();
     activePointerId = ev.pointerId;
@@ -411,9 +416,9 @@ export function mountPhotoMarkupEditor(
       draftStroke = { kind: "freehand", color: activeColor, points: [pt] };
     }
     redrawOverlay();
-  });
+  };
 
-  canvas.addEventListener("pointermove", (ev: PointerEvent) => {
+  const onPointerMove = (ev: PointerEvent): void => {
     if (ev.pointerId !== activePointerId || !draftStroke) return;
     ev.preventDefault();
     const pt = pointerToNormalized(ev);
@@ -425,7 +430,15 @@ export function mountPhotoMarkupEditor(
       draftStroke = { ...draftStroke, points: [...draftStroke.points, pt] };
     }
     redrawOverlay();
-  });
+  };
+
+  const cancelDraftStroke = (): void => {
+    if (activePointerId === null && !draftStroke) return;
+    activePointerId = null;
+    draftStroke = null;
+    syncControlStates();
+    redrawOverlay();
+  };
 
   const finishStroke = (ev: PointerEvent, commit: boolean): void => {
     if (ev.pointerId !== activePointerId) return;
@@ -445,8 +458,26 @@ export function mountPhotoMarkupEditor(
     redrawOverlay();
   };
 
-  canvas.addEventListener("pointerup", (ev: PointerEvent) => finishStroke(ev, true));
-  canvas.addEventListener("pointercancel", (ev: PointerEvent) => finishStroke(ev, false));
+  const onPointerUp = (ev: PointerEvent): void => finishStroke(ev, true);
+  const onPointerCancel = (ev: PointerEvent): void => finishStroke(ev, false);
+  const onVisibilityChange = (): void => {
+    if (document.visibilityState === "hidden") cancelDraftStroke();
+  };
+
+  const unbindMarkupListeners = bindDomListeners([
+    [canvas, "contextmenu", onContextMenu],
+    [canvas, "pointerdown", onPointerDown as EventListener],
+    [canvas, "pointermove", onPointerMove as EventListener],
+    [canvas, "pointerup", onPointerUp as EventListener],
+    [canvas, "pointercancel", onPointerCancel as EventListener],
+    [canvas, "lostpointercapture", onPointerCancel as EventListener],
+    [typeof window !== "undefined" ? window : null, "blur", cancelDraftStroke],
+    [
+      typeof document !== "undefined" ? document : null,
+      "visibilitychange",
+      onVisibilityChange
+    ]
+  ]);
 
   arrowBtn.addEventListener("click", () => {
     activeTool = "arrow";
@@ -500,6 +531,7 @@ export function mountPhotoMarkupEditor(
   return {
     hasUnsavedStrokes: () => strokes.length > 0 || draftStroke !== null,
     destroy: (): void => {
+      unbindMarkupListeners();
       resizeObs?.disconnect();
       releaseOffscreenCanvas(canvas);
       canvas.remove();

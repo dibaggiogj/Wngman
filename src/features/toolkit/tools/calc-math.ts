@@ -1,3 +1,5 @@
+import { normalizeSmartInputText } from "@shared/lib/format";
+
 export type CalcEvalOutcome =
   | {
       readonly ok: true;
@@ -78,7 +80,7 @@ export function formatSignedDelta(val: number, maxDecimals = 4): string {
 }
 
 export function parseSignedDecimal(raw: string): number | null {
-  const normalized = raw.trim().replace(/\u2212/g, "-");
+  const normalized = normalizeSmartInputText(raw).trim();
   if (!normalized) return null;
   if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(normalized)) return null;
   const parsed = Number(normalized);
@@ -117,7 +119,7 @@ export function tokenizeShopCalc(exprRaw: string): {
   readonly ok: false;
   readonly error: string;
 } {
-  const s = exprRaw.trim();
+  const s = normalizeSmartInputText(exprRaw).trim();
   if (!s) return { ok: false, error: "ENTER NUMBER" };
 
   const tokens: CalcToken[] = [];
@@ -333,9 +335,8 @@ export function parseFractionInchInput(raw: string): {
   readonly ok: false;
   readonly error: string;
 } {
-  const cleaned = raw
+  const cleaned = normalizeSmartInputText(raw, true)
     .trim()
-    .replace(/\u2212/g, "-")
     .replace(/(?:IN|")$/i, "")
     .trim();
   if (!cleaned) return { ok: false, error: "ENTER INCH VALUE" };

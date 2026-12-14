@@ -1,5 +1,7 @@
+import { normalizeSmartInputText } from "@shared/lib/format";
 import {
   createFourPartToolShell,
+  createLabeledNumberField,
   ensureLeadingZeroText
 } from "../tool-shell";
 
@@ -117,7 +119,10 @@ function findNearest(
 export function inspectDrillOrFractionQuery(
   rawQuery: string
 ): DrillQueryInspection {
-  const q = rawQuery.trim().toUpperCase().replace(/\s+/g, " ");
+  const q = normalizeSmartInputText(rawQuery, true)
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ");
   if (!q) return { result: null };
 
   // 1. Wire gauge #1..#60 & 2. Letter drill A..Z
@@ -272,23 +277,16 @@ export function renderTool(bodyEl: HTMLElement): void {
     "CONVERTS & MATCHES US FRACTIONS (1/64\"–1\"), DECIMAL INCHES, MILLIMETERS, NUMBER (#1–#60) & LETTER (A–Z) DRILLS."
   );
 
-  const searchGroup = document.createElement("div");
-  searchGroup.className = "field-group";
-  const lbl = document.createElement("label");
-  lbl.htmlFor = "inp-tool-drill-query";
-  lbl.textContent =
-    "ENTER FRACTION (3/16), DECIMAL (0.1285), MM (4.8MM), # DRILL (#30) OR LETTER (F)";
-  const input = document.createElement("input");
-  input.type = "text";
-  input.inputMode = "text";
-  input.id = "inp-tool-drill-query";
-  input.value = "#30";
-  input.placeholder = "E.G., #30, #40, 3/16, 0.125, 3.2MM, F";
-  input.autocomplete = "off";
-  input.autocapitalize = "characters";
-  input.setAttribute("autocorrect", "off");
-  input.spellcheck = false;
-  searchGroup.append(lbl, input);
+  const queryField = createLabeledNumberField({
+    id: "inp-tool-drill-query",
+    label:
+      "ENTER FRACTION (3/16), DECIMAL (0.1285), MM (4.8MM), # DRILL (#30) OR LETTER (F)",
+    initialValue: "#30",
+    placeholder: "E.G., #30, #40, 3/16, 0.125, 3.2MM, F",
+    textInputMode: true
+  });
+  const searchGroup = queryField.wrapEl;
+  const input = queryField.inputEl;
 
   const chips = document.createElement("div");
   chips.className = "tool-chip-row";

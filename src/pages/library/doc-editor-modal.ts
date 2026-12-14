@@ -22,36 +22,12 @@ import {
 } from "@shared/lib/media-file";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { pickLocalFile } from "@shared/ui/file-share";
+import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
-
-function createCameraSvg(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  for (const [k, v] of [
-    ["viewBox", "0 0 24 24"],
-    ["width", "20"],
-    ["height", "20"],
-    ["fill", "none"],
-    ["stroke", "currentColor"],
-    ["stroke-width", "2"],
-    ["stroke-linecap", "round"],
-    ["stroke-linejoin", "round"]
-  ] as const) {
-    svg.setAttribute(k, v);
-  }
-  const p = document.createElementNS(ns, "path");
-  p.setAttribute("d", "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z");
-  const c = document.createElementNS(ns, "circle");
-  c.setAttribute("cx", "12");
-  c.setAttribute("cy", "13");
-  c.setAttribute("r", "3.5");
-  svg.append(p, c);
-  return svg;
-}
 
 export function makeLibEl<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -351,7 +327,7 @@ export function openDocumentEditorModal(
           snapBtn.className = "btn-notepad-cam";
           snapBtn.id = "btn-doc-snap-photo";
           snapBtn.setAttribute("aria-label", "SNAP DIAGRAM PHOTO");
-          snapBtn.appendChild(createCameraSvg());
+          snapBtn.appendChild(createUiIcon("camera"));
           snapBtn.addEventListener("click", () => {
             void loadLazyChunk("CAMERA_MODAL_DOC", () =>
               import("@features/camera-media/camera-modal")

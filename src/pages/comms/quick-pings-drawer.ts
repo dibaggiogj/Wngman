@@ -222,18 +222,6 @@ export function createQuickPingsDrawerController(
     });
     activeHoldUnbinds.push(unbind);
 
-    // Keyboard activation guard: never allow instant Enter/Space tap to transmit a 700ms hold ping
-    btn.addEventListener("click", (ev: MouseEvent) => {
-      if (ev.detail === 0) {
-        ev.preventDefault();
-        if (!getActiveCommsRoom().connected) {
-          showToast("OFFLINE — REQUIRES SIGNAL", "info");
-        } else {
-          showToast("PRESS & HOLD TO SEND", "info");
-        }
-      }
-    });
-
     return btn;
   };
 

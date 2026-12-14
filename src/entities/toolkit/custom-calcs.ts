@@ -13,7 +13,7 @@ import {
 } from "@entities/toolkit/custom-calc-parser";
 import { IDB_STORES } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
-import { makeId } from "@shared/lib/format";
+import { makeId, normalizeSmartInputText } from "@shared/lib/format";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbGet, idbPut } from "@shared/storage/idb";
 
@@ -65,7 +65,7 @@ function cleanUpper(raw: unknown, maxLen: number): string {
 const SYM_MAP: Readonly<Record<string, string>> = { "\u2212": "-", "\u00d7": "*", "\u00f7": "/", "\u03c0": "PI", "\u03a0": "PI" };
 export function normalizeFormulaExpressionText(raw: unknown): string {
   return typeof raw === "string"
-    ? stripCalcCtrl(raw)
+    ? normalizeSmartInputText(stripCalcCtrl(raw))
         .replace(/[\u2212\u00d7\u00f7\u03c0\u03a0]|\u221a\s*\(/g, (m) => SYM_MAP[m] ?? "SQRT(")
         .replace(/\s+/g, " ")
         .trim()

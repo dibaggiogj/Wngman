@@ -656,6 +656,7 @@ onAppEvent("voice_dictation_active", ({ active }) => {
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
+      if (talking && !hotMic) setPttTransmit(false);
       if (desiredJoined) micBackgroundedWhileJoined = true;
       return;
     }
@@ -670,9 +671,8 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", () => {
-    if (desiredJoined) micBackgroundedWhileJoined = true;
-  });
+  window.addEventListener("blur", () => { if (talking && !hotMic) setPttTransmit(false); });
+  window.addEventListener("pagehide", () => { if (desiredJoined) micBackgroundedWhileJoined = true; });
   window.addEventListener("offline", () => {
     if (!desiredJoined && !joined) return;
     joinAttemptSeq += 1;

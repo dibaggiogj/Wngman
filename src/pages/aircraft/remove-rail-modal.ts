@@ -77,20 +77,12 @@ export function openRemoveFromRailConfirmModal(
       stackEl.appendChild(leadEl);
 
       const discardItems: string[] = [];
-      if (policy.localNoteCount > 0) {
-        discardItems.push(
-          `${policy.localNoteCount} ${policy.localNoteCount === 1 ? "NOTE" : "NOTES"}`
-        );
-      }
-      if (policy.localPhotoCount > 0) {
-        discardItems.push(
-          `${policy.localPhotoCount} ${policy.localPhotoCount === 1 ? "PHOTO" : "PHOTOS"}`
-        );
-      }
-      if (policy.activeTimerCount > 0) {
-        discardItems.push(
-          `${policy.activeTimerCount} ${policy.activeTimerCount === 1 ? "TIMER" : "TIMERS"}`
-        );
+      for (const [n, label] of [
+        [policy.localNoteCount, "NOTE"],
+        [policy.localPhotoCount, "PHOTO"],
+        [policy.activeTimerCount, "TIMER"]
+      ] as const) {
+        if (n > 0) discardItems.push(`${n} ${n === 1 ? label : `${label}S`}`);
       }
       if (discardItems.length > 0) {
         const discardEl = document.createElement("div");
@@ -215,49 +207,38 @@ export function createOverviewBottomUtilityBar(
     );
   };
 
-  removeRailBtn.addEventListener("click", () => {
+  const resolveUnblockedPolicy = (): {
+    readonly ac: AircraftTabRecord;
+    readonly policy: RailRemovePolicyResult;
+  } | null => {
     const ac = getActiveAircraft();
-    if (!ac) return;
-    if (resolveLiveRailRemovePolicy(ac).tier === "HARD_BLOCK") {
+    if (!ac) return null;
+    const policy = resolveLiveRailRemovePolicy(ac);
+    if (policy.tier === "HARD_BLOCK") {
       showHardBlockToast();
+      return null;
     }
-  });
+    return { ac, policy };
+  };
 
   bindHoldAction({
     button: removeRailBtn,
     holdMs: HOLD_CONFIRM_MS,
     fillEl: removeHoldFill,
-    canStart: () => {
-      const ac = getActiveAircraft();
-      if (!ac) return false;
-      if (resolveLiveRailRemovePolicy(ac).tier === "HARD_BLOCK") {
-        showHardBlockToast();
-        return false;
-      }
-      return true;
-    },
+    canStart: () => resolveUnblockedPolicy() !== null,
     onShortRelease: () => {
-      const ac = getActiveAircraft();
-      if (!ac) return;
-      if (resolveLiveRailRemovePolicy(ac).tier === "HARD_BLOCK") {
-        showHardBlockToast();
-        return;
+      if (resolveUnblockedPolicy()) {
+        showToast("PRESS & HOLD TO REMOVE", "info", TOAST_CUE_MS);
       }
-      showToast("PRESS & HOLD TO REMOVE", "info", TOAST_CUE_MS);
     },
     onComplete: () => {
-      const ac = getActiveAircraft();
-      if (!ac) return;
-      const policy = resolveLiveRailRemovePolicy(ac);
-      if (policy.tier === "HARD_BLOCK") {
-        showHardBlockToast();
+      const ctx = resolveUnblockedPolicy();
+      if (!ctx) return;
+      if (ctx.policy.tier === "TIER_3_MODAL") {
+        openRemoveFromRailConfirmModal(ctx.ac, ctx.policy);
         return;
       }
-      if (policy.tier === "TIER_3_MODAL") {
-        openRemoveFromRailConfirmModal(ac, policy);
-        return;
-      }
-      void stageAircraftRailRemoveWithUndo(ac.id);
+      void stageAircraftRailRemoveWithUndo(ctx.ac.id);
     }
   });
 

@@ -27,6 +27,7 @@ import {
   openCustomCalcEditorModal
 } from "@features/toolkit/tools/custom-calc-editor";
 import { emitAppEvent } from "@shared/lib/events";
+import { normalizeSmartInputText } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -34,7 +35,7 @@ import { setNonDanglingText } from "@shared/ui/two-display-text";
 const STRICT_DECIMAL_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 function parseNum(raw: string): number | null | undefined {
-  const t = raw.trim().replace(/\u2212/g, "-");
+  const t = normalizeSmartInputText(raw).trim();
   if (!t) return undefined;
   if (!STRICT_DECIMAL_RE.test(t)) return null;
   const n = Number(t);
