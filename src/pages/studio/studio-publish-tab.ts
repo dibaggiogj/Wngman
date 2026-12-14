@@ -335,7 +335,7 @@ export function renderStudioPublishTab(
   crewQrInput.id = "inp-studio-flyer-crew-qr";
   crewQrInput.maxLength = 900;
   crewQrInput.autocomplete = "off";
-  crewQrInput.placeholder = "WNGCREW2:... OR DLSPACE1:...";
+  crewQrInput.placeholder = "DLCREW1:...";
   crewQrInput.value = volatileInit.crewQrPayload;
 
   const volatileNotice = document.createElement("div");

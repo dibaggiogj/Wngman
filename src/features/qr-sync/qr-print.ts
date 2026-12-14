@@ -9,8 +9,8 @@ export interface QrPrintMeta {
   readonly isCrewAccessQr?: boolean;
 }
 
-const PRINT_SHEET_ID = "wngman-qr-print-sheet";
-const PRINT_BODY_CLASS = "wngman-printing-qr";
+const PRINT_SHEET_ID = "downlock-qr-print-sheet";
+const PRINT_BODY_CLASS = "downlock-printing-qr";
 
 export function canCopyQrImageToClipboard(): boolean {
   return (

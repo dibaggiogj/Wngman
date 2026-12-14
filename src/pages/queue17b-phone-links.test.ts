@@ -35,7 +35,7 @@ import { deleteLocalPrefix } from "@shared/storage/opfs";
 describe("Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHONE & LINKS Stores, InfoSec Validators & Backup Round-Trip", () => {
   beforeEach(async () => {
     document.body.innerHTML = "";
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }

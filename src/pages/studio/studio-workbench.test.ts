@@ -293,7 +293,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     ).toContain("737-800");
   });
 
-  it("enforces strict binary magic-byte sniffing, <= 150 MB cap, level-0 STORE PDFs, SHA-256 hashes, active*Ids[], and STRICT 0 Crew token emission even when Step 2 WNGCREW2: is populated in volatile RAM", async () => {
+  it("enforces strict binary magic-byte sniffing, <= 150 MB cap, level-0 STORE PDFs, SHA-256 hashes, active*Ids[], and STRICT 0 Crew token emission even when Step 2 DLCREW1: is populated in volatile RAM", async () => {
     expect(() =>
       verifyStrictBinaryMagicBytes(new TextEncoder().encode("<html>not a pdf</html>"))
     ).toThrow(/ONLY VALID PDF, PNG, JPG, OR WEBP/);
@@ -384,9 +384,9 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
 
     openStudioPackInMemory(pack, "publish");
 
-    // Populate live Step 2 WNGCREW2: Crew Access QR in volatile flyer RAM!
+    // Populate live Step 2 DLCREW1: Crew Access QR in volatile flyer RAM!
     const fakeInviteToken =
-      "wng_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9";
+      "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9";
     const crewQr = encodeCrewInviteQrPayload(fakeInviteToken, "DFW", "KDFW_LINE");
     setStudioVolatileFlyerCrewQr(crewQr);
     setStudioVolatileFlyerStationHeader("KDFW LINE MAINTENANCE");
@@ -455,9 +455,9 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     ].join("\n");
 
     for (const forbidden of [
-      "WNGCREW2:",
+      "DLCREW1:",
       "DLSPACE1:",
-      "wng_eyJ",
+      "dl_eyJ",
       fakeInviteToken,
       "crewToken",
       "crew_invite",
@@ -506,9 +506,15 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     expect(
       validateVolatileFlyerCrewQr("https://downlockhud.app").ok
     ).toBe(false);
+    const validCrewQr = encodeCrewInviteQrPayload(
+      "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9",
+      "DFW",
+      "KDFW_LINE"
+    );
+    expect(validateVolatileFlyerCrewQr(validCrewQr).ok).toBe(true);
     expect(
       validateVolatileFlyerCrewQr("DLSPACE1:KDFW_LINE_2026_INVITE").ok
-    ).toBe(true);
+    ).toBe(false);
 
     const host = document.createElement("div");
     renderBreakroomFlyerPreviewDom(host, {
@@ -532,12 +538,12 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
       packUrl: validateFlyerPackDownloadUrl(
         "https://packs.example.com/metro-line.zip"
       ),
-      crewQr: validateVolatileFlyerCrewQr("DLSPACE1:KDFW_LINE_2026_INVITE")
+      crewQr: validateVolatileFlyerCrewQr(validCrewQr)
     });
     expect(host.querySelector("#studio-flyer-step-1")).not.toBeNull();
     expect(host.querySelector("#studio-flyer-step-2")).not.toBeNull();
 
-    setStudioVolatileFlyerCrewQr("DLSPACE1:KDFW_LINE_2026_INVITE");
+    setStudioVolatileFlyerCrewQr(validCrewQr);
     clearActiveStudioPackSource();
     expect(getStudioVolatileFlyerState().crewQrPayload).toBe("");
   });

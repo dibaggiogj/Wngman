@@ -60,8 +60,6 @@ export function resolveCurrentAppOrigin(): string {
     if (host === "downlockhud.app" || host === "www.downlockhud.app") {
       return "https://downlockhud.app";
     }
-    if (host === "staging.wngman.app") return "https://staging.wngman.app";
-    if (host === "wngman.app" || host === "www.wngman.app") return "https://wngman.app";
   }
   return "https://downlockhud.app";
 }
@@ -175,7 +173,7 @@ export async function renderAdminSendTemplateSubTab(
         { subject: subjInput.value, body: bodyInput.value },
         {
           rev: 2,
-          backupCode: "WNG-4829-KILO",
+          backupCode: "DL-4829-KILO",
           graceDays: 7,
           graceDeadline: formatGraceDeadlineUtc(null, 7),
           appUrl: resolveCurrentAppOrigin()

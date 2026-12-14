@@ -123,7 +123,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
   beforeEach(async () => {
     closeAllModals();
     resetOpfsClientForTests();
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
@@ -158,7 +158,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
             version: "1.0",
             compiledAt: "2026-12-13T00:00:00.000Z",
             previousVersion: null,
-            releaseNotes: "Use WNGCREW2:SECRET",
+            releaseNotes: "Use DLCREW1:SECRET",
             counts: { added: 0, updated: 0, retired: 0 },
             items: []
           }
@@ -172,7 +172,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
             version: "1.0",
             compiledAt: "2026-12-13T00:00:00.000Z",
             previousVersion: null,
-            releaseNotes: "Bearer wng_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiMSJ9",
+            releaseNotes: "Bearer dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiMSJ9",
             counts: { added: 0, updated: 0, retired: 0 },
             items: []
           }

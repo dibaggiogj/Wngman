@@ -336,7 +336,7 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
       "INVALID_OPFS_PATH_SEGMENT"
     );
     expect(canonicalizeOpfsPath("ac-photos/ac_1/p1.webp")).toBe(
-      "wngman/ac-photos/ac_1/p1.webp"
+      "downlock/ac-photos/ac_1/p1.webp"
     );
 
     const sample = new Uint8Array([10, 20, 30, 40]);
@@ -381,11 +381,11 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(themeInitRaw).toContain("#000000");
   });
 
-  it("Q26.1: enforces DownLock HUD brand cutover, manifest metadata, monochrome DL icons, zero-data-loss keys, and CI brand casing guard", async () => {
+  it("Q26.1 / Q30.1: enforces DownLock HUD brand cutover, manifest metadata, monochrome DL icons, clean-slate v1.0 keys, and CI brand casing guard", async () => {
     expect(APP_NAME).toBe("DownLock HUD");
     expect(APP_SHORT_NAME).toBe("DownLock");
-    expect(IDB_NAME).toBe("wngman_db_v2");
-    expect(themeInitRaw).toContain('localStorage.getItem("wngman_theme_v2")');
+    expect(IDB_NAME).toBe("downlock_db_v1");
+    expect(themeInitRaw).toContain('localStorage.getItem("downlock_theme_v1")');
 
     const manifest = JSON.parse(manifestRaw) as {
       name: string;

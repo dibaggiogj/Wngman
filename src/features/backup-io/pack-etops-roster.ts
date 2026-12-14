@@ -72,7 +72,7 @@ const FORBIDDEN_ROSTER_AUTH_KEY_NORM = new Set<string>([
 ]);
 
 const FORBIDDEN_ROSTER_TOKEN_VALUE_RE =
-  /(?:WNGCREW2:|DLSPACE1:|\bwng_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
+  /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 export function findPackAuthViolation(value: unknown, depth = 0): string | null {
   if (depth > 16 || value === null || value === undefined) return null;

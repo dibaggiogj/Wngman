@@ -80,7 +80,7 @@ export interface SaveTextCardInput {
   readonly cardBody: string;
 }
 
-const LIB_DOCS_DIR = "wngman/library-docs";
+export const LIB_DOCS_DIR = "downlock/library-docs" as const;
 
 let docsCache: LocalDocumentMeta[] = [];
 

@@ -127,7 +127,7 @@ export function mountProfilePage(container: HTMLElement): void {
   const staInput = document.createElement("input");
   staInput.type = "text";
   staInput.id = "prof-station";
-  staInput.setAttribute("list", "wngman-stations-datalist");
+  staInput.setAttribute("list", "downlock-stations-datalist");
   staInput.placeholder = "E.G., DAL, DEN, ANC";
   staInput.maxLength = 4;
   staInput.autocomplete = "off";
@@ -136,7 +136,7 @@ export function mountProfilePage(container: HTMLElement): void {
   staInput.setAttribute("enterkeyhint", "done");
 
   const datalist = document.createElement("datalist");
-  datalist.id = "wngman-stations-datalist";
+  datalist.id = "downlock-stations-datalist";
   for (const code of COMMON_STATIONS_3) {
     const opt = document.createElement("option");
     opt.value = code;

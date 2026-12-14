@@ -106,7 +106,7 @@ async function unlockProfileWithBoeingFleets(page: Page): Promise<void> {
   await page.getByRole("button", { name: "737-MAX 9", exact: true }).click();
 }
 
-test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification, Identity Bar & Crew Flight Gate", () => {
+test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unification, Identity Bar & Crew Flight Gate", () => {
   test("Q14.1, Q14.2 & Q14.3: 700ms PROFILE lock, Two-Display Identity Bar across DARK/LIGHT/RED & 4 viewports, Airplane Mode AIRCRAFT STATUS MODAL, and Crew-locked manual /api/flight fallback", async ({
     page,
     context
@@ -149,7 +149,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     // Short tap (< 700ms) MUST NOT lock
     await performPointerHold(page, identityLockBtn, 200);
     await expect(identityLockBtn).toHaveClass(/unlocked/);
-    await expect(page.locator("#wngman-toast")).toContainText("PRESS & HOLD TO LOCK");
+    await expect(page.locator("#downlock-toast")).toContainText("PRESS & HOLD TO LOCK");
 
     // 760ms hold (>= 700ms, far shorter than retired 1500ms) locks & collapses; second 760ms hold unlocks
     await performPointerHold(page, identityLockBtn, 760);
@@ -182,7 +182,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await page.locator("#page-overview .ac-field-eta input").blur();
 
     await page.click("#page-overview .btn-icon-refresh");
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "CREW QR REQUIRED FOR LIVE FLIGHT DATA"
     );
     expect(flightApiHits).toBe(0);
@@ -299,7 +299,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
     await expect(
       page.locator('[data-modal-id="modal-aircraft-status"]')
     ).toHaveCount(0);
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "PRESS & HOLD TO CHANGE STATUS"
     );
 
@@ -378,7 +378,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          crewToken: "wng_q14_live_token.sig",
+          crewToken: "dl_q14_live_token.sig",
           groupId: "GRP_Q14",
           isGrace: false,
           graceExpiresAt: null
@@ -521,7 +521,7 @@ test.describe("MX Wngman Build Queue #14 — LIVE BOARD, 700ms Hold Unification,
 
     // 2. Unlock Crew Access via CREW LOBBIES -> return to HOME -> switch to LIVE BOARD
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-lobbies-switch-qr")).toBeVisible();
 

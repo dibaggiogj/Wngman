@@ -196,6 +196,7 @@ export function validateDownLockBrandLine(file, line, lineNum, violations) {
         beforeChar === "." ||
         afterChar === "-" ||
         afterChar === "_" ||
+        afterChar === "/" ||
         afterChar === "." ||
         (beforeChar === '"' && afterChar === '"');
       const isLandingGearHardwareNoun =

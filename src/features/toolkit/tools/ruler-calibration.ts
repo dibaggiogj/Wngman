@@ -16,7 +16,7 @@ export const MAX_CSS_PX_PER_MM = 10.0;
  * Strictly device-local Web Storage key (never serialized into Workspace .json
  * or unified downlock-backup.zip archives; wiped cleanly on CLEAR LOCAL STORAGE).
  */
-export const RULER_CAL_STORAGE_KEY = "wngman_ruler_cal_v1" as const;
+export const RULER_CAL_STORAGE_KEY = "downlock_ruler_cal_v1" as const;
 
 export interface DisplayMetricsSnapshot {
   readonly dpr: number;

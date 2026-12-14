@@ -66,7 +66,7 @@ import { deleteLocalPrefix } from "@shared/storage/opfs";
 describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Library Folders / Auto-Links (Q17.3)", () => {
   beforeEach(async () => {
     document.body.innerHTML = "";
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
@@ -168,7 +168,7 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     // Strictly ONLINE-ONLY: disconnected room rejects sendCommsQuickPing with toast and zero queueing
     const sentOffline = sendCommsQuickPing("CLEAR", "green");
     expect(sentOffline).toBe(false);
-    expect(document.getElementById("wngman-toast")?.textContent).toBe(
+    expect(document.getElementById("downlock-toast")?.textContent).toBe(
       "OFFLINE — REQUIRES SIGNAL"
     );
   });
@@ -189,7 +189,7 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
         ...({
           flight: "WN1423",
           gate: "C19",
-          photos: [{ id: "ph_secret", opfsPath: "wngman/ac-photos/secret.webp" }],
+          photos: [{ id: "ph_secret", opfsPath: "downlock/ac-photos/secret.webp" }],
           loto: [{ id: "l1", location: "P18-2 B5", description: "SECRET LOTO" }],
           cowlDoorStates: { eng1_core: "latched" },
           openedHistory: ["#1 ENG FAN / CORE COWLS"]

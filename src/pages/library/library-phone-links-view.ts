@@ -405,7 +405,7 @@ export function createLibraryPhoneLinksController(options: {
     selectedCategory = null;
     if (wasClosed && typeof window !== "undefined" && window.history?.pushState) {
       window.history.pushState(
-        { wngmanPage: "library", libSubView: mode },
+        { downlockPage: "library", libSubView: mode },
         "",
         window.location.pathname
       );

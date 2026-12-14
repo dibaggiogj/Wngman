@@ -347,7 +347,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     await addAircraftNote(acId, "CHECK IDG OIL LEVEL");
 
     await updateProfile({
-      crewToken: "wng_revoked_test_token.sig",
+      crewToken: "dl_revoked_test_token.sig",
       crewGroupId: "GRP_REV"
     });
     expect(isCrewUnlocked()).toBe(true);

@@ -88,7 +88,7 @@ async function countLocalWorkHistoryEntries(page: Page): Promise<number> {
   return page.evaluate(
     () =>
       new Promise<number>((resolve, reject) => {
-        const req = indexedDB.open("wngman_db_v2");
+        const req = indexedDB.open("downlock_db_v1");
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -121,7 +121,7 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
     const now = Date.now();
     await installPassiveRoomSocketMock(page);
     await installTypedWorkerApiMocks(page, {
-      crewToken: "wng_q27_session_token.sig",
+      crewToken: "dl_q27_session_token.sig",
       groupId: "GRP_Q27",
       enableLiveBoardMock: true,
       flightResponse: {
@@ -181,7 +181,7 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
     await page.getByRole("button", { name: "737-800", exact: true }).click();
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-lobbies-switch-qr")).toBeVisible();
 
@@ -245,7 +245,7 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
 
     // 2. Short-tap (< 700ms) cue & mid-hold (> 12px) drag cancel
     await holdElementWithMouse(page, removeBtn, 200);
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "PRESS & HOLD TO REMOVE"
     );
     await expect(page.locator("#rail-ac-list .rail-ac-btn")).toHaveCount(1);
@@ -264,7 +264,7 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
     );
     await page.waitForTimeout(650);
     await page.mouse.up();
-    await expect(page.locator("#wngman-undo-toast-host")).toBeHidden();
+    await expect(page.locator("#downlock-undo-toast-host")).toBeHidden();
     await expect(page.locator("#rail-ac-list .rail-ac-btn")).toHaveCount(1);
 
     // 3. Offline tail with 1 open LOTO item -> HARD_BLOCK (aria-disabled="true") across all 3 themes
@@ -301,11 +301,11 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
     await setThemeViaProfile(page, "dark");
 
     await holdElementWithMouse(page, removeBtn, 120);
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "RESOLVE OPEN ITEMS OR SYNC FIRST"
     );
     await holdElementWithMouse(page, removeBtn, 820);
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "RESOLVE OPEN ITEMS OR SYNC FIRST"
     );
     await expect(page.locator("#rail-ac-list .rail-ac-btn")).toHaveCount(1);
@@ -346,7 +346,7 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
       "N303CC"
     ]);
 
-    const undoPill = page.locator("#wngman-undo-toast");
+    const undoPill = page.locator("#downlock-undo-toast");
     await expect(undoPill).toBeVisible();
     await expect(undoPill).toContainText("REMOVING •");
     await expect(undoPill).toContainText("N702WN — RAIL");
@@ -378,7 +378,7 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
       "N702WN"
     );
-    await expect(page.locator("#wngman-undo-toast-host")).toBeHidden();
+    await expect(page.locator("#downlock-undo-toast-host")).toBeHidden();
     expect(leaveCalls).toHaveLength(0);
 
     // Hold again + wait 5s commit -> fires /api/aircraft/leave once, leaves LIVE BOARD OTS row intact, persists across reload, 0 work history

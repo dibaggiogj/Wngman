@@ -220,13 +220,13 @@
 .etops-significant-banner { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; width: 100%; padding: 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--accent-tint); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.78rem; font-weight: 900; letter-spacing: 0.05em; line-height: 1.2; text-align: center; }
 .etops-significant-banner .ui-status-silhouette { color: var(--accent-ink); flex-shrink: 0; }
 .etops-significant-banner-text { white-space: nowrap; }
-.etops-significant-banner.is-pulsing { animation: wng-etops-sig-pulse 0.78s ease-in-out 3; }
+.etops-significant-banner.is-pulsing { animation: dl-etops-sig-pulse 0.78s ease-in-out 3; }
 
 .etops-significant-tag { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; padding: 2px 7px; border-radius: var(--radius-pill); background-color: var(--accent-tint); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.68rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.2; }
 .etops-significant-tag .ui-status-silhouette { color: var(--accent-ink); flex-shrink: 0; }
 .cowl-etops-sig-tag { margin-top: 2px; text-align: center; flex-wrap: wrap; }
 
-@keyframes wng-etops-sig-pulse {
+@keyframes dl-etops-sig-pulse {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--help-pulse-ring); }
   50% { filter: brightness(1.08); box-shadow: 0 0 0 3px var(--help-pulse-ring); }
 }
@@ -246,10 +246,10 @@
 
 /* WAO-1 / G-7: Quiet dark-neutral STATUS button at rest (zero green dot); escalates to HELP/OTS */
 .ac-board-status-btn.is-green { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); }
-.ac-board-status-btn.is-help { background-color: var(--help-fill); border: 1.5px solid var(--help-border); color: var(--help-on-fill); animation: wng-ac-help-flash 1.15s ease-in-out infinite; }
+.ac-board-status-btn.is-help { background-color: var(--help-fill); border: 1.5px solid var(--help-border); color: var(--help-on-fill); animation: dl-ac-help-flash 1.15s ease-in-out infinite; }
 .ac-board-status-btn.is-ots { background-color: var(--red-fill); border: 1.5px solid var(--red-fill-border); color: var(--red-on-fill); }
 
-@keyframes wng-ac-help-flash {
+@keyframes dl-ac-help-flash {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--help-pulse-ring); }
   50% { filter: brightness(1.08); box-shadow: 0 0 0 3px var(--help-pulse-ring); }
 }
@@ -285,14 +285,14 @@
 .btn-icon-refresh { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 1.15rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); align-self: end; flex-shrink: 0; }
 .btn-icon-refresh:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
 .btn-icon-refresh.spinning .ui-svg-icon,
-.btn-icon-refresh.spinning { animation: wng-spin 0.8s linear infinite; }
+.btn-icon-refresh.spinning { animation: dl-spin 0.8s linear infinite; }
 
 /* Borderless ultra-muted plain text manual flight hint & live staleness stamp */
 .ac-flight-crew-hint { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; color: var(--text-dim); padding: 2px 4px 0; background: transparent; border: none; text-align: center; }
 .ac-flight-freshness { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; color: var(--text-dim); padding: 2px 4px 0; text-align: right; font-variant-numeric: slashed-zero tabular-nums; }
 .ac-flight-freshness.is-stale { color: var(--accent-ink); font-weight: 900; }
 
-@keyframes wng-spin {
+@keyframes dl-spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }

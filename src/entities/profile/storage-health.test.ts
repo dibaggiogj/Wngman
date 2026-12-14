@@ -53,7 +53,7 @@ function makeEnv(
 describe("Q20.1 — Storage Persistence, Soft-Gate, Dark Cockpit Health & Clear Hardening", () => {
   beforeEach(async () => {
     resetOpfsClientForTests();
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }

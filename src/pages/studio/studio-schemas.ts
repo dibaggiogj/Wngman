@@ -114,13 +114,13 @@ const StudioManifestChangelogPointerSchema = z.object({
 export type ValidatedStudioMasterManifest = ValidatedMasterPackManifest &
   StudioManifestChangelogPointer;
 
-const EMBEDDED_WNG_AUTH_TOKEN_RE =
-  /(?:WNGCREW2:|DLSPACE1:|\bwng_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
+const EMBEDDED_DL_AUTH_TOKEN_RE =
+  /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 function scanEmbeddedAuthTokens(value: unknown, depth = 0): string | null {
   if (depth > 16 || value === null || value === undefined) return null;
   if (typeof value === "string") {
-    return EMBEDDED_WNG_AUTH_TOKEN_RE.test(value)
+    return EMBEDDED_DL_AUTH_TOKEN_RE.test(value)
       ? "LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN IN COMPANY PACKS"
       : null;
   }

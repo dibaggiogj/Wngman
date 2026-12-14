@@ -239,7 +239,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
 
     resetSfuVoiceStateForTests();
     await initProfileStore();
-    await updateProfile({ crewToken: "wng_test_crew_token" });
+    await updateProfile({ crewToken: "dl_test_crew_token" });
   });
 
   afterEach(() => {
@@ -508,7 +508,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
       new ApiError("not found", "SFU_SESSION_NOT_FOUND", 404)
     ]) {
       const msg = formatVoiceJoinFailure(err);
-      expect(msg).not.toMatch(/STAGING|REALTIME_APP_TOKEN|REALTIME_APP_ID|WNGMAN-API/i);
+      expect(msg).not.toMatch(/STAGING|REALTIME_APP_TOKEN|REALTIME_APP_ID|DOWNLOCK-API/i);
     }
   });
 });

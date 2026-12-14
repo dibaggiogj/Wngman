@@ -214,7 +214,7 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     // 2. Unlock Crew Access -> verify LIVE BOARD nominal Dark Cockpit cleanup (0 green badges on GREEN rows)
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-2424-DARK");
+    await page.fill("#inp-lobbies-backup-code", "DL-2424-DARK");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 
@@ -344,7 +344,7 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     const micBox = (await voiceBtn.boundingBox())!;
     await page.mouse.move(micBox.x + micBox.width / 2, micBox.y + micBox.height / 2);
     await page.mouse.down();
-    await expect(page.locator("#wngman-dictation-hud")).toBeVisible();
+    await expect(page.locator("#downlock-dictation-hud")).toBeVisible();
     await expect(drawer).toBeHidden();
     await page.evaluate(() => {
       (window as unknown as { __q24Speech?: { pushFinal: (s: string) => void } }).__q24Speech?.pushFinal(
@@ -525,15 +525,15 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     await holdElementWithMouse(page, page.locator("#btn-toolbox-reset-defaults"), 760);
     await expect(page.locator("[data-bar-order-tool-id]")).toHaveCount(0);
-    await expect(page.locator("#wngman-undo-toast .undo-toast-title")).toHaveText("TOOL BOX LAYOUT");
+    await expect(page.locator("#downlock-undo-toast .undo-toast-title")).toHaveText("TOOL BOX LAYOUT");
 
-    // Verify :has() auto-lifts standard #wngman-toast above active #wngman-undo-toast & right-of-rail geometry
+    // Verify :has() auto-lifts standard #downlock-toast above active #downlock-undo-toast & right-of-rail geometry
     await holdElementWithMouse(page, page.locator("#btn-toolbox-reset-defaults"), 180);
-    await expect(page.locator("#wngman-toast")).toHaveClass(/show/);
+    await expect(page.locator("#downlock-toast")).toHaveClass(/show/);
     const toastStackGeo = await page.evaluate(() => {
       const rail = document.querySelector<HTMLElement>(".left-rail")!.getBoundingClientRect();
-      const undo = document.querySelector<HTMLElement>("#wngman-undo-toast")!.getBoundingClientRect();
-      const std = document.querySelector<HTMLElement>("#wngman-toast")!.getBoundingClientRect();
+      const undo = document.querySelector<HTMLElement>("#downlock-undo-toast")!.getBoundingClientRect();
+      const std = document.querySelector<HTMLElement>("#downlock-toast")!.getBoundingClientRect();
       return {
         undoRightOfRail: undo.left >= rail.right,
         stdRightOfRail: std.left >= rail.right,
@@ -559,7 +559,7 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     await page.locator("#page-routines button", { hasText: "SORT: ATA" }).click();
     await page.locator("#page-routines .routine-task-card", { hasText: "B737 IDG FILTER CHECK" }).click();
     await expect(page.locator("#page-overview")).toBeVisible();
-    await expect(page.locator("#wngman-undo-toast .undo-toast-status")).toContainText(/LOADING • [1-5]S/);
+    await expect(page.locator("#downlock-undo-toast .undo-toast-status")).toContainText(/LOADING • [1-5]S/);
     await expect(page.locator("#page-overview .note-row")).toHaveCount(0);
 
     // [↩ UNDO] aborts deferred task load with zero mutation
@@ -569,9 +569,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     // Load again -> open LOTO STATUS -> Flush-on-Proceed commits immediately to N8712L!
     await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await page.locator("#page-routines .routine-task-card", { hasText: "B737 IDG FILTER CHECK" }).click();
-    await expect(page.locator("#wngman-undo-toast")).toBeVisible();
+    await expect(page.locator("#downlock-undo-toast")).toBeVisible();
     await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
-    await expect(page.locator("#wngman-undo-toast-host")).toHaveClass(/hidden/);
+    await expect(page.locator("#downlock-undo-toast-host")).toHaveClass(/hidden/);
     await page.click("#page-loto .btn-back-ov");
     await expect(
       page.locator("#page-overview .note-text", { hasText: "VERIFY IDG FILTER BYPASS POP" })
@@ -638,7 +638,7 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     );
     await expect(page.locator(".photo-viewer-stage")).toHaveCount(0);
     await expect(page.locator("#page-overview .photo-thumb-btn")).toHaveCount(0);
-    await expect(page.locator("#wngman-undo-toast .undo-toast-title")).toHaveText("RAMP PHOTO");
+    await expect(page.locator("#downlock-undo-toast .undo-toast-title")).toHaveText("RAMP PHOTO");
     await page.click("#btn-global-undo-toast");
     await expect(page.locator("#page-overview .photo-thumb-btn")).toHaveCount(1);
 

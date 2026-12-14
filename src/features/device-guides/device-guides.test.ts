@@ -12,7 +12,7 @@ import { idbPut } from "@shared/storage/idb";
 import { resetOpfsClientForTests } from "@shared/storage/opfs";
 
 describe("Q20.1 — CLEAR LOCAL STORAGE Purge & Teardown Completeness", () => {
-  it("emits storage_reset_pre_teardown, clears weather RAM cache, deletes wngman-faa-shards-v2 CacheStorage bucket, and survives throwing Web Storage", async () => {
+  it("emits storage_reset_pre_teardown, clears weather RAM cache, deletes downlock-faa-shards-v1 CacheStorage bucket, and survives throwing Web Storage", async () => {
     resetOpfsClientForTests();
     await idbPut(IDB_STORES.WEATHER_CACHE, {
       station: "KDAL",

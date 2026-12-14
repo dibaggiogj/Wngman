@@ -6,9 +6,9 @@ import {
   waitForServiceWorkerController
 } from "./helpers/q24-api-mocks";
 
-function buildValidWngCrew2Payload(): string {
+function buildValidDlCrew1Payload(): string {
   const payload = {
-    k: "wng_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9",
+    k: "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9",
     g: "KDFW_LINE",
     s: "DFW"
   };
@@ -17,7 +17,7 @@ function buildValidWngCrew2Payload(): string {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-  return `WNGCREW2:J:${b64Url}`;
+  return `DLCREW1:J:${b64Url}`;
 }
 
 test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbench, Compiler, Flyer & Mechanic Round-Trip", () => {
@@ -59,7 +59,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
     await page.fill("#inp-studio-pack-name", "metro line standards");
 
-    // 1A. DOCUMENTS: 2-level folder tree (depth-2 hides + NEW FOLDER), Quick Ref Card auto-link preview & WNGDOC2: QR, plus v1-only PDF
+    // 1A. DOCUMENTS: 2-level folder tree (depth-2 hides + NEW FOLDER), Quick Ref Card auto-link preview & DLDOC1: QR, plus v1-only PDF
     await page.click("#btn-studio-new-folder");
     await page.fill("#inp-studio-folder-name", "line standards");
     await page.click("#btn-studio-folder-save");
@@ -97,7 +97,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     ).toHaveCount(0);
     await previewChips.first().click();
 
-    // Verify quiet in-context WNGDOC2: EXPORT QR modal
+    // Verify quiet in-context DLDOC1: EXPORT QR modal
     await page.click("#btn-studio-doc-export-qr");
     const cardQrModal = page.locator('[data-modal-id="modal_studio_card_qr"]');
     await expect(cardQrModal).toBeVisible();
@@ -130,7 +130,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
       .getByRole("button", { name: "737-800", exact: true })
       .click();
 
-    // 1B. LOTO CONFIG: add custom LOTO Action Type + fleet-scoped Door (737-800) + in-context WNGLOTO2: QR
+    // 1B. LOTO CONFIG: add custom LOTO Action Type + fleet-scoped Door (737-800) + in-context DLLOTO1: QR
     await page.click("#btn-studio-tab-loto");
     await page.fill("#inp-studio-loto-type-label", "hyd collar");
     await page.click("#btn-studio-add-loto-type");
@@ -221,7 +221,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await page.fill("#inp-studio-task-note", "verify reservoir zero psi");
     await page.click("#btn-studio-add-note-step");
 
-    // Verify in-context WNGTASK2: QR modal
+    // Verify in-context DLTASK1: QR modal
     await page.click("#btn-studio-task-export-qr");
     const taskQrModal = page.locator('[data-modal-id="modal_studio_task_qr"]');
     await expect(taskQrModal).toBeVisible();
@@ -311,7 +311,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await linksQrModal.getByRole("button", { name: "DONE", exact: true }).click();
     await page.selectOption("#sel-studio-dir-filter-category", "ALL");
 
-    // 1E. PUBLISH: 2 sections only, Step 1 HTTPS .zip URL + volatile Step 2 WNGCREW2: QR, compile v1 .zip
+    // 1E. PUBLISH: 2 sections only, Step 1 HTTPS .zip URL + volatile Step 2 DLCREW1: QR, compile v1 .zip
     await page.click("#btn-studio-tab-publish");
     await page.fill("#inp-studio-pack-id", "metro-line-std");
     await page.locator("#inp-studio-pack-id").dispatchEvent("change");
@@ -330,8 +330,8 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await expect(page.locator("#studio-flyer-step-1")).toBeVisible();
     await expect(page.locator("#studio-flyer-step-2")).toHaveCount(0);
 
-    // Populate volatile-RAM Step 2 WNGCREW2: QR
-    const crewQrPayload = buildValidWngCrew2Payload();
+    // Populate volatile-RAM Step 2 DLCREW1: QR
+    const crewQrPayload = buildValidDlCrew1Payload();
     await page.fill("#inp-studio-flyer-crew-qr", crewQrPayload);
     await expect(page.locator("#studio-flyer-volatile-notice")).toHaveText(
       "NOT SAVED TO FOLDER OR .ZIP"
@@ -348,13 +348,13 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     expect(v1Path).toBeTruthy();
     const v1ZipBuffer = await readFile(v1Path!);
 
-    // Assert 0 WNGCREW2: / auth keys anywhere inside compiled v1 .zip bytes
+    // Assert 0 DLCREW1: / auth keys anywhere inside compiled v1 .zip bytes
     const v1RawStr = v1ZipBuffer.toString("utf8");
     const v1Unzipped = unzipSync(new Uint8Array(v1ZipBuffer));
     const v1ManifestStr = strFromU8(v1Unzipped["manifest.json"]!);
     for (const forbidden of [
-      "WNGCREW2:",
-      "wng_eyJ",
+      "DLCREW1:",
+      "dl_eyJ",
       "crewToken",
       "crew_invite",
       "crew_session",
@@ -515,7 +515,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     const mergedLotoSummary = await page.evaluate(async () => {
       return new Promise<{ types: string[]; doors: string[] }>(
         (resolve, reject) => {
-          const req = indexedDB.open("wngman_db_v2");
+          const req = indexedDB.open("downlock_db_v1");
           req.onerror = () => reject(req.error);
           req.onsuccess = () => {
             const db = req.result;

@@ -175,8 +175,8 @@ async function installQueue29Mocks(
     if (url.includes("/api/crew/unlock")) {
       return json({
         ok: true,
-        crewToken: "wng_q29_sess.sig",
-        inviteToken: "wng_q29_inv.sig",
+        crewToken: "dl_q29_sess.sig",
+        inviteToken: "dl_q29_inv.sig",
         groupId: "GRP_Q29",
         isGrace: false,
         graceExpiresAt: null
@@ -269,7 +269,7 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     expect(await idBody.evaluate((el) => (el as HTMLElement).inert === true)).toBe(true);
     const idBodyBox = (await idBody.boundingBox())!;
     await page.mouse.click(idBodyBox.x + idBodyBox.width / 2, idBodyBox.y + 24);
-    await expect(page.locator("#wngman-toast")).toContainText("PRESS & HOLD TO UNLOCK");
+    await expect(page.locator("#downlock-toast")).toContainText("PRESS & HOLD TO UNLOCK");
     await holdElementWithMouse(page, idLockBtn, 780);
     await expect(idCard).not.toHaveClass(/is-padlocked/);
 
@@ -536,7 +536,7 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
 
     // 4. Q29.2.B & Q29.3.6: CREW LOBBIES SHARE QR icon parity, 100%-width Compact CREW COMMS VOICE, dimmed standby toggles & POCKET LOCK separator
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-2929-TEST");
+    await page.fill("#inp-lobbies-backup-code", "DL-2929-TEST");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-lobbies-share-crew-qr svg")).toHaveCount(1);
     await expect(page.locator("#btn-lobbies-switch-qr svg")).toHaveCount(1);
@@ -565,13 +565,13 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click("#btn-comms-join-voice");
     await expect(page.locator("#btn-comms-pocket-lock")).toBeEnabled();
     await page.click("#btn-comms-pocket-lock");
-    await expect(page.locator("#wngman-pocket-lock")).toContainText("LISTENING — CHANNEL QUIET");
-    const slideBox = (await page.locator("#wngman-pocket-lock button").last().boundingBox())!;
+    await expect(page.locator("#downlock-pocket-lock")).toContainText("LISTENING — CHANNEL QUIET");
+    const slideBox = (await page.locator("#downlock-pocket-lock button").last().boundingBox())!;
     await page.mouse.move(slideBox.x + 20, slideBox.y + slideBox.height / 2);
     await page.mouse.down();
     await page.mouse.move(slideBox.x + slideBox.width - 8, slideBox.y + slideBox.height / 2, { steps: 8 });
     await page.mouse.up();
-    await expect(page.locator("#wngman-pocket-lock")).toBeHidden();
+    await expect(page.locator("#downlock-pocket-lock")).toBeHidden();
     await page.click("#btn-comms-back-leave");
 
     // 5. Q29.3.1, Q29.3.2, Q29.3.5, Q29.3.7: AIRCRAFT OVERVIEW, zero-truncation COWLS/LOTO headers, >=44px cowl [✕], 2-tier REMOVE FROM RAIL contrast & LOTO CONFIG polarity

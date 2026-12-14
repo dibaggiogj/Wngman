@@ -72,7 +72,7 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
       ).toThrow();
     }
 
-    // Rejects WNGCREW2: and DLSPACE1: token values and auth keys across studio.json & fleet-roster.json
+    // Rejects DLCREW1: and DLSPACE1: token values and auth keys across studio.json & fleet-roster.json
     expect(() =>
       parseStudioJsonFile({
         schema: "downlock_studio_v1",
@@ -85,14 +85,14 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     expect(() =>
       parseFleetRosterJsonStrict({
         schema: "downlock_fleet_roster_v1",
-        crewToken: "wng_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiMSJ9",
+        crewToken: "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiMSJ9",
         entries: []
       })
     ).toThrow(/FORBIDDEN CREDENTIAL FIELD/i);
 
     expect(() =>
       parseFleetRosterJsonStrict([
-        { tail: "WNGCREW2:SECRET", fleet: "737-800", etops: false }
+        { tail: "DLCREW1:SECRET", fleet: "737-800", etops: false }
       ])
     ).toThrow(/LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN/i);
 

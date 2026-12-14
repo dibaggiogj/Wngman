@@ -27,7 +27,7 @@ async function expectNoHorizontalOverflow(page: Page, label: string): Promise<vo
   expect(overflow, `${label}: zero horizontal overflow`).toBe(false);
 }
 
-test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & Passive Crew Attribution", () => {
+test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & Passive Crew Attribution", () => {
   test.setTimeout(60_000);
 
   test("Q15.1: Airplane Mode lazy TIMERS modal, 360x800 TOOL BAR fit with 3 BAR tools + overdue +00:02:15/+1 chip, right-of-rail Global 5s Undo Toast + Flush-on-Proceed, 4-tier LEFT RAIL precedence & DARK/LIGHT/RED themes", async ({
@@ -189,11 +189,11 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
 
     // Input guards: 00:00 and MM > 59
     await page.click("#btn-timer-add");
-    await expect(page.locator("#wngman-toast")).toHaveText("ENTER HOURS OR MINUTES");
+    await expect(page.locator("#downlock-toast")).toHaveText("ENTER HOURS OR MINUTES");
 
     await page.fill("#timer-input-mm", "90");
     await page.click("#btn-timer-add");
-    await expect(page.locator("#wngman-toast")).toHaveText(
+    await expect(page.locator("#downlock-toast")).toHaveText(
       "ENTER MINUTES 00–59 (USE HH FOR HOURS)"
     );
 
@@ -230,7 +230,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     // 6th timer rejected calmly
     await page.fill("#timer-input-mm", "10");
     await page.click("#btn-timer-add");
-    await expect(page.locator("#wngman-toast")).toHaveText(
+    await expect(page.locator("#downlock-toast")).toHaveText(
       "MAXIMUM 5 TIMERS PER AIRCRAFT"
     );
 
@@ -248,10 +248,10 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
       .locator(".timer-del-x")
       .click();
 
-    // Only 1 undo toast exists (single-level queue), transient #wngman-toast is cleared
-    await expect(page.locator("#wngman-undo-toast")).toHaveCount(1);
+    // Only 1 undo toast exists (single-level queue), transient #downlock-toast is cleared
+    await expect(page.locator("#downlock-undo-toast")).toHaveCount(1);
     const stdToastShown = await page.evaluate(() =>
-      Boolean(document.getElementById("wngman-toast")?.classList.contains("show"))
+      Boolean(document.getElementById("downlock-toast")?.classList.contains("show"))
     );
     expect(stdToastShown).toBe(false);
 
@@ -263,10 +263,10 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     await sealantRowDel.click();
 
     await expect(page.locator("#timers-active-list .timer-row")).toHaveCount(1);
-    await expect(page.locator("#wngman-undo-toast .undo-toast-status")).toContainText(
+    await expect(page.locator("#downlock-undo-toast .undo-toast-status")).toContainText(
       /REMOVING • [1-5]S/
     );
-    await expect(page.locator("#wngman-undo-toast .undo-toast-title")).toHaveText(
+    await expect(page.locator("#downlock-undo-toast .undo-toast-title")).toHaveText(
       "SEALANT CURE TIME"
     );
 
@@ -275,9 +275,9 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
       await expectTouch44(page.locator("#btn-global-undo-toast"), `Undo btn @ ${vp.name}`);
       const geo = await page.evaluate(() => {
         const rail = document.querySelector<HTMLElement>(".left-rail")!;
-        const toast = document.querySelector<HTMLElement>("#wngman-undo-toast")!;
+        const toast = document.querySelector<HTMLElement>("#downlock-undo-toast")!;
         const modal = document.querySelector<HTMLElement>(".modal-overlay")!;
-        const host = document.querySelector<HTMLElement>("#wngman-undo-toast-host")!;
+        const host = document.querySelector<HTMLElement>("#downlock-undo-toast-host")!;
         const bar = document.querySelector<HTMLElement>(".undo-toast-bar-track")!;
         return {
           railRight: rail.getBoundingClientRect().right,
@@ -301,9 +301,9 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     await page.setViewportSize({ width: 360, height: 800 });
     await page.click("#btn-timers-modal-close");
     await expect(page.locator("[data-modal-id='modal_ac_timers']")).toHaveCount(0);
-    await expect(page.locator("#wngman-undo-toast")).toBeVisible();
+    await expect(page.locator("#downlock-undo-toast")).toBeVisible();
     await page.click("#btn-global-undo-toast");
-    await expect(page.locator("#wngman-undo-toast-host")).toHaveClass(/hidden/);
+    await expect(page.locator("#downlock-undo-toast-host")).toHaveClass(/hidden/);
 
     // Re-open TIMERS modal -> verify SEALANT CURE TIME was restored intact (2 active timers)
     await timersBtn.click();
@@ -313,7 +313,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     // Reconnect online + unlock Crew so Flush-on-Proceed network commit & 360x800 overdue "+00:02:15" + "+1" chip can be verified
     await context.setOffline(false);
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-2026-RAMP");
+    await page.fill("#inp-lobbies-backup-code", "DL-2026-RAMP");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 
@@ -323,7 +323,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     await page.evaluate(async () => {
       const targetOverdueEndsAt = Date.now() - 135_000; // +00:02:15
       await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open("wngman_db_v2");
+        const req = indexedDB.open("downlock_db_v1");
         req.onsuccess = () => {
           const db = req.result;
           const tx = db.transaction("aircraft_tabs", "readwrite");
@@ -428,11 +428,11 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
     updatePayloads.length = 0;
     await timersBtn.click();
     await page.locator(".timer-row").first().locator(".timer-del-x").click();
-    await expect(page.locator("#wngman-undo-toast")).toBeVisible();
+    await expect(page.locator("#downlock-undo-toast")).toBeVisible();
     await page.click("#btn-timers-modal-close");
 
     await page.locator(".rail-ac-btn", { hasText: "N802WN" }).click();
-    await expect(page.locator("#wngman-undo-toast-host")).toHaveClass(/hidden/);
+    await expect(page.locator("#downlock-undo-toast-host")).toHaveClass(/hidden/);
     await expect(n737RailTab).toHaveAttribute("data-alert-tier", "nominal");
     await expect
       .poll(() =>
@@ -562,7 +562,7 @@ test.describe("MX Wngman Build Queue #15 — Quick Ramp & Cure Timers, Global 5s
 
     // 2. Unlock Crew Access -> all synced A/C items switch to "[NAME] • HH:MMZ", while HOME NOTEPAD stays UTC-only!
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-2026-RAMP");
+    await page.fill("#inp-lobbies-backup-code", "DL-2026-RAMP");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 

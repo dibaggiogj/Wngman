@@ -283,7 +283,7 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
     // Short tap < 700ms cues PRESS & HOLD TO CLEAR; >= 700ms hold opens Class 1 Modal -> DELETE clears and hides utility row
     const homeClear = page.locator("#page-home .notepad-clear-btn");
     await homeClear.click();
-    await expect(page.locator("#wngman-toast")).toContainText("PRESS & HOLD TO CLEAR");
+    await expect(page.locator("#downlock-toast")).toContainText("PRESS & HOLD TO CLEAR");
     await expect(page.locator(".modal-box")).toHaveCount(0);
 
     await holdElementWithMouse(page, homeClear, 760);

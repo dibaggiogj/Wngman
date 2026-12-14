@@ -256,8 +256,8 @@ async function mockCrewAndVoiceApis(page: Page): Promise<void> {
     if (url.includes("/api/crew/unlock")) {
       return json({
         ok: true,
-        crewToken: "wng_q12_token.sig",
-        inviteToken: "wng_q12_invite.sig",
+        crewToken: "dl_q12_token.sig",
+        inviteToken: "dl_q12_invite.sig",
         groupId: "GRP_Q12",
         isGrace: false,
         graceExpiresAt: null
@@ -363,7 +363,7 @@ async function verifyCommsRoomAllParts(
   await page.setViewportSize({ width: 360, height: 800 });
   await page.click("#tab-comms-chat");
   const micBtn = page.locator("#page-comms .btn-comms-mic");
-  const hud = page.locator("#wngman-dictation-hud");
+  const hud = page.locator("#downlock-dictation-hud");
   await micBtn.scrollIntoViewIfNeeded();
   const micBox = (await micBtn.boundingBox())!;
   const startX = micBox.x + micBox.width / 2;
@@ -410,7 +410,7 @@ async function verifyCommsRoomAllParts(
 
   // Part 7: Clean OLED POCKET LOCK Overlay + 700ms Hold-to-Mute SPEAKER
   await pocketBtn.click();
-  const overlay = page.locator("#wngman-pocket-lock");
+  const overlay = page.locator("#downlock-pocket-lock");
   await expect(overlay).toBeVisible();
 
   const connFlag = page.locator("#pl-conn-flag");
@@ -546,7 +546,7 @@ async function verifyCommsRoomAllParts(
   await page.waitForTimeout(60);
 }
 
-test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NOTEPAD & CREW COMMS / POCKET LOCK", () => {
+test.describe("DownLock HUD Build Queue #12 — Voice Engine Phase 1, Headerless NOTEPAD & CREW COMMS / POCKET LOCK", () => {
   test("Q12.1–Q12.3 & Q12.5: Headerless NOTEPAD parity, conditional CLEAR, full-width interim strip, reversible slide-to-cancel, and dash-less OEM VOICE -> LOTO across 360x800, 390x844, 844x390 & 834x1194", async ({
     page
   }) => {
@@ -570,7 +570,7 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
 
     await page.setViewportSize({ width: 360, height: 800 });
     const homeMic = page.locator("#page-home .btn-notepad-mic");
-    const hud = page.locator("#wngman-dictation-hud");
+    const hud = page.locator("#downlock-dictation-hud");
     await homeMic.scrollIntoViewIfNeeded();
     const micBox = (await homeMic.boundingBox())!;
     const mx = micBox.x + micBox.width / 2;
@@ -580,7 +580,7 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
     await page.mouse.down();
     await page.waitForTimeout(120);
     await page.mouse.up();
-    await expect(page.locator("#wngman-toast")).toContainText("HOLD BUTTON DOWN WHILE SPEAKING");
+    await expect(page.locator("#downlock-toast")).toContainText("HOLD BUTTON DOWN WHILE SPEAKING");
     await expect(hud).toHaveCount(0);
     await expect(page.locator("#page-home .note-row")).toHaveCount(0);
 
@@ -665,7 +665,7 @@ test.describe("MX Wngman Build Queue #12 — Voice Engine Phase 1, Headerless NO
     await page.getByRole("button", { name: "737-800", exact: true }).click();
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-1200-TEST");
+    await page.fill("#inp-lobbies-backup-code", "DL-1200-TEST");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 

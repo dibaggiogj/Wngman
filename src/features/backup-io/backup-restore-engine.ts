@@ -23,6 +23,7 @@ import {
   getAllDocFolders,
   getAllDocuments,
   initDocsStore,
+  LIB_DOCS_DIR,
   normalizeQuickRefCardBody,
   planImportedFoldersMerge,
   type LocalDocumentMeta
@@ -381,7 +382,7 @@ export async function applyInspectedBackup(
           sha256: digest,
           nowMs: nowMs + i
         });
-        const opfsPath = `wngman/docs/${docRecord.id}.${ext}`;
+        const opfsPath = `${LIB_DOCS_DIR}/${docRecord.id}.${ext}`;
         await writeLocalBinary(opfsPath, item.bytes);
         stagedNewOpfsPaths.push(opfsPath);
 
@@ -582,7 +583,7 @@ export async function applyInspectedBackup(
       initAircraftStore()
     ]);
 
-    if (plannedAircraft?.shouldPurgeAcPhotos) await deleteLocalPrefix("wngman/ac-photos");
+    if (plannedAircraft?.shouldPurgeAcPhotos) await deleteLocalPrefix("downlock/ac-photos");
     if (droppedCertIds.length > 0) await purgeDroppedCustomCertWalletFolders(droppedCertIds);
     if (pkg.isFullZipBackup) await recordCompletedFullBackup(nowMs);
 

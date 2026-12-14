@@ -97,7 +97,7 @@
   background-color: var(--help-fill);
   border: 1.5px solid var(--help-border);
   color: var(--help-on-fill);
-  animation: wng-help-pulse 1.15s ease-in-out infinite;
+  animation: dl-help-pulse 1.15s ease-in-out infinite;
 }
 
 .live-board-status-btn.is-ots,
@@ -107,7 +107,7 @@
   color: var(--red-on-fill);
 }
 
-@keyframes wng-help-pulse {
+@keyframes dl-help-pulse {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--help-pulse-ring); }
   50% { filter: brightness(1.08); box-shadow: 0 0 0 3px var(--help-pulse-ring); }
 }

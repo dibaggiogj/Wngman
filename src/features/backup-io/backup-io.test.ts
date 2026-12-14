@@ -50,7 +50,7 @@ import { deleteLocalPrefix } from "@shared/storage/opfs";
 
 describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, LOTO Config & 2-Level Folders)", () => {
   beforeEach(async () => {
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
@@ -82,7 +82,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     // 1. Workspace .json round-trip
     const jsonBytes = new TextEncoder().encode(
       JSON.stringify({
-        schema: "wngman_workspace_v2",
+        schema: "downlock_workspace_v2",
         appVersion: APP_VERSION,
         exportedAt: new Date().toISOString(),
         lotoConfig: snapshotConfig
@@ -109,7 +109,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     const zipped = zipSync({
       "manifest.json": strToU8(
         JSON.stringify({
-          schema: "wngman_library_zip_v2",
+          schema: "downlock_library_zip_v2",
           appVersion: APP_VERSION,
           exportedAt: new Date().toISOString(),
           documents: [],
@@ -171,7 +171,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     };
 
     // Wipe device and simulate a pre-existing local folder with mixed casing/whitespace
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     await idbClear(IDB_STORES.DOCS_META);
     await idbClear(IDB_STORES.DOC_FOLDERS);
     await initDocsStore();
@@ -199,28 +199,28 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     expect(getAllDocFolders()).toHaveLength(2);
     expect(getAllDocuments()).toHaveLength(2);
 
-    // Importing a legacy v1 .zip lacking folders[] imports its document cleanly to ROOT (folderId: null)
-    const legacyZip = zipSync({
+    // Importing a downlock_library_zip_v2 archive omitting folders[] defaults documents cleanly to ROOT (folderId: null)
+    const rootOnlyZip = zipSync({
       "manifest.json": strToU8(
         JSON.stringify({
-          schema: "wngman_library_zip_v1",
-          appVersion: "1.9.0",
+          schema: "downlock_library_zip_v2",
+          appVersion: "2.0.0",
           exportedAt: new Date().toISOString(),
           documents: [
             {
               meta: {
-                id: "legacy_card_9",
+                id: "root_card_9",
                 kind: "card",
-                title: "LEGACY V1 ROOT CARD",
+                title: "ROOT ONLY CARD",
                 ataChapter: "GENERAL",
                 isGeneral: true,
                 effectivity: [],
                 notes: "",
-                cardBody: "LEGACY BODY",
+                cardBody: "ROOT BODY",
                 fileName: "",
                 mimeType: "text/plain",
-                fileSize: 11,
-                sha256: "legacy_unique_sha_999",
+                fileSize: 9,
+                sha256: "root_unique_sha_999",
                 opfsPath: "",
                 createdAt: 1,
                 updatedAt: 1
@@ -233,12 +233,12 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
         })
       )
     });
-    const legacyRes = await importLibraryZipArchive(makeZipFile(legacyZip));
-    expect(legacyRes.docsImported).toBe(1);
-    const legacyImported = getAllDocuments().find(
-      (d) => d.title === "LEGACY V1 ROOT CARD"
+    const rootRes = await importLibraryZipArchive(makeZipFile(rootOnlyZip));
+    expect(rootRes.docsImported).toBe(1);
+    const rootImported = getAllDocuments().find(
+      (d) => d.title === "ROOT ONLY CARD"
     );
-    expect(legacyImported?.folderId).toBeNull();
+    expect(rootImported?.folderId).toBeNull();
   });
 
   it("Q11.2: round-trips toolLayout across Workspace .json backup/restore, strips unknown tool IDs, and keeps backward compatibility with older .json backups", async () => {
@@ -282,7 +282,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
 
     // Importing an older Workspace .json without toolLayout succeeds without wiping current layout
     const olderJsonText = JSON.stringify({
-      schema: "wngman_workspace_v2",
+      schema: "downlock_workspace_v2",
       appVersion: "2.0.0",
       exportedAt: new Date().toISOString()
     });
@@ -323,7 +323,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     expect(rawJson).not.toContain("hasFront");
     expect(rawJson).not.toContain("hasBack");
 
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     await idbClear(IDB_STORES.PROFILE_PREFS);
     await initProfileStore();
     expect(getProfile().theme).toBe("dark");
@@ -363,7 +363,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     ]);
   });
 
-  it("Q26.1: exports new downlock_* schemas and accepts both legacy wngman_* and new downlock_* Workspace .json and Library .zip backups cleanly", async () => {
+  it("Q30.1: enforces clean-slate v1.0 downlock_* schemas only and fails closed on unknown or retired schemas", async () => {
     const zipBytes = await buildLibraryZipBytes();
     const makeZipFile = (bytes: Uint8Array): File => {
       const copy = new Uint8Array(bytes.byteLength);
@@ -374,65 +374,37 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       } as unknown as File;
     };
 
-    // New DownLock Library .zip v2 & v1 imports cleanly
     const resNewV2 = await importLibraryZipArchive(makeZipFile(zipBytes));
     expect(resNewV2.docsImported).toBe(0);
 
-    const downlockV1Zip = zipSync({
+    const retiredV1Zip = zipSync({
       "manifest.json": strToU8(
         JSON.stringify({
           schema: "downlock_library_zip_v1",
           appVersion: APP_VERSION,
           exportedAt: new Date().toISOString(),
-          documents: [
-            {
-              meta: {
-                id: "dl_v1_card",
-                kind: "card",
-                title: "DOWNLOCK V1 CARD",
-                ataChapter: "GENERAL",
-                isGeneral: true,
-                effectivity: [],
-                notes: "",
-                cardBody: "CHECK PIN",
-                fileName: "",
-                mimeType: "text/plain",
-                fileSize: 9,
-                sha256: "dl_v1_unique_sha",
-                opfsPath: "",
-                createdAt: 1,
-                updatedAt: 1
-              },
-              zipEntryPath: ""
-            }
-          ],
-          tasks: [],
-          lotoConfig: getLotoConfig()
+          documents: [],
+          tasks: []
         })
       )
     });
-    const resNewV1 = await importLibraryZipArchive(makeZipFile(downlockV1Zip));
-    expect(resNewV1.docsImported).toBe(1);
+    await expect(
+      importLibraryZipArchive(makeZipFile(retiredV1Zip))
+    ).rejects.toThrow("UNSUPPORTED OR DAMAGED DOWNLOCK HUD .ZIP ARCHIVE");
 
-    // Legacy wngman_workspace_v2 and new downlock_workspace_v2 both restore cleanly
-    for (const [schema, station] of [
-      ["wngman_workspace_v2", "DEN"],
-      ["downlock_workspace_v2", "DAL"]
-    ] as const) {
-      const raw = JSON.stringify({
-        schema,
-        appVersion: APP_VERSION,
-        exportedAt: new Date().toISOString(),
-        profile: { station }
-      });
-      await importWorkspaceJsonBackup({
-        size: raw.length,
-        text: async () => raw
-      } as unknown as File);
-      expect(getProfile().station).toBe(station);
-    }
+    const validRaw = JSON.stringify({
+      schema: "downlock_workspace_v2",
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      profile: { station: "DAL" }
+    });
+    await importWorkspaceJsonBackup({
+      size: validRaw.length,
+      text: async () => validRaw
+    } as unknown as File);
+    expect(getProfile().station).toBe("DAL");
 
-    // Unknown schema still fails closed with DownLock HUD validation message
+    // Unknown or retired schemas fail closed with DownLock HUD validation message
     const badRaw = JSON.stringify({ schema: "unknown_schema_v99" });
     await expect(
       importWorkspaceJsonBackup({

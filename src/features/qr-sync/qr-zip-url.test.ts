@@ -58,9 +58,9 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
       jsUpperScheme,
       "data:application/zip;base64,UEsDBAoAAAAAA==",
       "file:///Users/mx/Desktop/library.zip",
-      "blob:https://wngman.app/1234-5678.zip",
+      "blob:https://downlockhud.app/1234-5678.zip",
       "ftp://files.example.com/pack.zip",
-      "https://wngman.app:secret@evil.example.com/pack.zip",
+      "https://downlockhud.app:secret@evil.example.com/pack.zip",
       "https://localhost/pack.zip",
       "https://192.168.1.25/pack.zip",
       "https://10.0.0.5/pack.zip",
@@ -86,9 +86,9 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
       expect(res.kind, `Expected "${bad}" to be rejected`).toBe("rejected_url");
     }
 
-    // Wngman offline QR codes and plain non-URL text return not_url so existing QR decoders run undisturbed
-    expect(parseSafeLibraryZipUrl("WNGTASK2:Z:abc").kind).toBe("not_url");
-    expect(parseSafeLibraryZipUrl("WNGCREW2:Z:abc").kind).toBe("not_url");
+    // DownLock offline QR codes and plain non-URL text return not_url so existing QR decoders run undisturbed
+    expect(parseSafeLibraryZipUrl("DLTASK1:Z:abc").kind).toBe("not_url");
+    expect(parseSafeLibraryZipUrl("DLCREW1:Z:abc").kind).toBe("not_url");
     expect(parseSafeLibraryZipUrl("PLAIN TEXT NOT A URL").kind).toBe("not_url");
 
     // Bidi override & zero-width characters are stripped from displayed filenames

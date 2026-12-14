@@ -285,7 +285,7 @@ export async function readStudioChangelogArchive(
         msg.includes("CHANGELOG-ARCHIVE.JSON") ||
         msg.includes("CREDENTIAL") ||
         msg.includes("TOKEN") ||
-        msg.includes("WNG") ||
+        msg.includes("DLCREW") ||
         msg.includes("DLSPACE")
       ) {
         throw err;

@@ -46,8 +46,8 @@ export interface HomeWorkspaceRecord {
   readonly updatedAt: number;
 }
 
-const HOME_PHOTOS_DIR = "wngman/home-photos";
-const HOME_BOARD_DIR = "wngman/home-board";
+const HOME_PHOTOS_DIR = "downlock/home-photos";
+const HOME_BOARD_DIR = "downlock/home-board";
 
 function createDefaultHomeWorkspace(): HomeWorkspaceRecord {
   return {

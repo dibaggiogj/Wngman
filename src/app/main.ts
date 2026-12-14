@@ -515,7 +515,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   registerPoliteServiceWorker();
 }
 
-export async function bootstrapWngmanApp(): Promise<void> {
+export async function bootstrapDownLockApp(): Promise<void> {
   bindVitePreloadErrorHandler();
 
   const enterStudioRoute = async (): Promise<void> => {
@@ -587,5 +587,5 @@ export async function bootstrapWngmanApp(): Promise<void> {
 }
 
 if (typeof document !== "undefined") {
-  void bootstrapWngmanApp();
+  void bootstrapDownLockApp();
 }

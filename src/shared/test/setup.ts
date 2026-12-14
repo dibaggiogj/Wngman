@@ -20,7 +20,7 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
 
 if (typeof URL !== "undefined") {
   if (typeof URL.createObjectURL !== "function") {
-    URL.createObjectURL = (): string => "blob:wngman-test-object-url";
+    URL.createObjectURL = (): string => "blob:downlock-test-object-url";
   }
   if (typeof URL.revokeObjectURL !== "function") {
     URL.revokeObjectURL = (): void => {};

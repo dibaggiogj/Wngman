@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearEdgeRateLimitsForTests, signWngmanToken } from "./auth";
+import { clearEdgeRateLimitsForTests, signDownLockToken } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
@@ -74,8 +74,8 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
       inviteToken: string;
       groupId: string;
     };
-    expect(unlocked.crewToken).toMatch(/^wng_/);
-    expect(unlocked.inviteToken).toMatch(/^wng_/);
+    expect(unlocked.crewToken).toMatch(/^dl_/);
+    expect(unlocked.inviteToken).toMatch(/^dl_/);
     expect(unlocked.crewToken).not.toBe(unlocked.inviteToken);
 
     // 3. crew_invite token is REJECTED on operational Crew routes (403 CREW_INVITE_NOT_SESSION)
@@ -83,7 +83,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
       new Request("https://downlockhud.app/api/room/status?station=KDAL", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": unlocked.inviteToken
+          "X-DownLock-Crew-Token": unlocked.inviteToken
         }
       }),
       env,
@@ -98,7 +98,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
       new Request("https://downlockhud.app/api/flight?tail=N8712L&station=KDAL", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": unlocked.inviteToken
+          "X-DownLock-Crew-Token": unlocked.inviteToken
         }
       }),
       env,
@@ -131,13 +131,13 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
     });
 
     // 5. Legacy pre-Q25 wall QR (typ === undefined && !deviceId) STILL unlocks via /api/crew/unlock only
-    const legacyWallQrTok = await signWngmanToken(
+    const legacyWallQrTok = await signDownLockToken(
       { role: "crew", g: unlocked.groupId, v: 1, iat: fakeNow },
       TEST_JWT_SECRET
     );
     const legacyWallOnStatus = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/room/status?station=KDAL", {
-        headers: { "X-Wngman-Crew-Token": legacyWallQrTok }
+        headers: { "X-DownLock-Crew-Token": legacyWallQrTok }
       }),
       env,
       ctx
@@ -189,15 +189,15 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
       code: "CREW_QUERY_TOKEN_FORBIDDEN"
     });
 
-    // 7. Server-signed deviceId pinning ignores spoofed X-Wngman-Device-Id & body.deviceId on /api/aircraft/join
+    // 7. Server-signed deviceId pinning ignores spoofed X-DownLock-Device-Id & body.deviceId on /api/aircraft/join
     const joinRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/aircraft/join", {
         method: "POST",
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": unlocked.crewToken,
-          "X-Wngman-Device-Id": "spoofed_header_device"
+          "X-DownLock-Crew-Token": unlocked.crewToken,
+          "X-DownLock-Device-Id": "spoofed_header_device"
         },
         body: JSON.stringify({
           station: "KDAL",
@@ -232,7 +232,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": unlocked.crewToken
+          "X-DownLock-Crew-Token": unlocked.crewToken
         },
         body: JSON.stringify({
           station: "KDAL",
@@ -254,7 +254,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": unlocked.crewToken
+          "X-DownLock-Crew-Token": unlocked.crewToken
         },
         body: JSON.stringify({
           station: "KDAL",
@@ -309,7 +309,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": unlocked.crewToken
+          "X-DownLock-Crew-Token": unlocked.crewToken
         },
         body: JSON.stringify({
           station: "KDAL",

@@ -5,7 +5,7 @@ import { StationHubDO } from "./do-station-hub";
 import { InMemorySqlStorage } from "./test-sql-storage";
 import type { WorkerEnv } from "./types";
 
-export const TEST_JWT_SECRET = "wngman_unit_test_hmac_secret_key_2026_v2";
+export const TEST_JWT_SECRET = "downlock_unit_test_hmac_secret_key_2026_v1";
 export const TEST_ADMIN_JWT_SECRET = "downlock_admin_unit_test_hmac_secret_2026_v2";
 export const TEST_TOTP_BASE32 = "JBSWY3DPEHPK3PXP";
 export const TEST_CREW_CODE = "RAMP-CREW-737";

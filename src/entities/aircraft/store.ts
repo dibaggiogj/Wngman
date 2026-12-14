@@ -70,7 +70,7 @@ export interface AircraftSyncHooks {
   readonly onAircraftDetachedTeardown?: (tail: string, stationIcao: string, aircraftId: string) => void | Promise<void>;
   readonly onAircraftLeftTurn?: (tail: string, stationIcao: string, turnId: string) => void;
 }
-const ACTIVE_AC_STORAGE_KEY = "wngman_active_ac_id_v2";
+const ACTIVE_AC_STORAGE_KEY = "downlock_active_ac_id_v1";
 let tabsCache: AircraftTabRecord[] = [];
 let activeAircraftId: string | null = null;
 let syncHooks: AircraftSyncHooks = {};

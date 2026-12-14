@@ -39,13 +39,13 @@ async function callWorker(
     headers["Content-Type"] = "application/json";
   }
   if (options?.crewToken) {
-    headers["X-Wngman-Crew-Token"] = options.crewToken;
+    headers["X-DownLock-Crew-Token"] = options.crewToken;
   }
   if (options?.adminToken) {
-    headers["X-Wngman-Admin-Token"] = options.adminToken;
+    headers["X-DownLock-Admin-Token"] = options.adminToken;
   }
   if (options?.deviceId) {
-    headers["X-Wngman-Device-Id"] = options.deviceId;
+    headers["X-DownLock-Device-Id"] = options.deviceId;
   }
   if (options?.ip) {
     headers["CF-Connecting-IP"] = options.ip;
@@ -63,7 +63,7 @@ async function callWorker(
   } as unknown as ExecutionContext;
 
   const res = await workerEntry.fetch(
-    new Request(`https://wngman.app${path}`, {
+    new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
       ...(options?.body !== undefined
@@ -139,7 +139,7 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
     expect(unauth.status).toBe(401);
 
     const forged = await callWorker(env, "/api/aircraft/board?station=KDAL", {
-      crewToken: "wng_forged.invalid"
+      crewToken: "dl_forged.invalid"
     });
     expect(forged.status).toBe(403);
 

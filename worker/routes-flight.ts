@@ -1,7 +1,7 @@
 import {
   checkEdgeRateLimit,
   verifyCrewRequest,
-  verifyWngmanToken
+  verifyDownLockToken
 } from "./auth";
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
@@ -379,7 +379,7 @@ export async function handleFlightLookupRoute(
     );
   }
 
-  const rawToken = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
+  const rawToken = request.headers.get("X-DownLock-Crew-Token")?.trim() ?? "";
   if (!rawToken) {
     return errorJson(
       "CREW QR REQUIRED FOR LIVE FLIGHT DATA",
@@ -390,7 +390,7 @@ export async function handleFlightLookupRoute(
     );
   }
 
-  const verifiedSig = await verifyWngmanToken(rawToken, jwtSecret);
+  const verifiedSig = await verifyDownLockToken(rawToken, jwtSecret);
   if (!verifiedSig || verifiedSig.role !== "crew") {
     return errorJson(
       "INVALID CREW ACCESS TOKEN",

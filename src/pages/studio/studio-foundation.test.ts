@@ -47,7 +47,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     expect(isStudioHashRoute("#home")).toBe(false);
   });
 
-  it("rejects forbidden Crew/Admin credential keys and WNGCREW2:/wng_ token strings while stripping unknown keys", () => {
+  it("rejects forbidden Crew/Admin credential keys and DLCREW1:/dl_ token strings while stripping unknown keys", () => {
     for (const forbiddenKey of [
       "crewToken",
       "crew_invite",
@@ -74,7 +74,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
       parseStudioJsonFile({
         schema: "downlock_studio_v1",
         packId: "mx-line",
-        packName: "WNGCREW2:Z:abc123",
+        packName: "DLCREW1:Z:abc123",
         version: "2026.12.10"
       })
     ).toThrow(/LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN/i);
@@ -86,7 +86,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
         packName: "LINE OPS",
         version: "2026.12.10",
         compiledAt: "2026-12-10T00:00:00.000Z",
-        crewToken: "wng_eyJ0eXAiOiJjcmV3X3Nlc3Npb24ifQ.sig"
+        crewToken: "dl_eyJ0eXAiOiJjcmV3X3Nlc3Npb24ifQ.sig"
       })
     ).toThrow(/FORBIDDEN CREDENTIAL FIELD/i);
 

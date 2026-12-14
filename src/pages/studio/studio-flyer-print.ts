@@ -11,7 +11,6 @@ import { showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 const FLYER_PRINT_SHEET_ID = "studio-flyer-print-sheet";
 const FLYER_PRINT_BODY_CLASS = "studio-printing-flyer";
-const DLSPACE1_BODY_RE = /^[A-Za-z0-9:._=-]{8,}$/;
 
 export type FlyerPackUrlValidation =
   | {
@@ -39,7 +38,7 @@ export type VolatileCrewQrValidation =
       readonly ok: true;
       readonly isBlank: false;
       readonly qrPayload: string;
-      readonly prefix: "WNGCREW2" | "DLSPACE1";
+      readonly prefix: "DLCREW1";
     }
   | { readonly ok: false; readonly error: string };
 
@@ -110,39 +109,24 @@ export function validateVolatileFlyerCrewQr(
       error: `CREW QR EXCEEDS ${LIMITS.QR_CARD_MAX_BYTES} B OPTICAL LIMIT`
     };
   }
-  if (trimmed.startsWith("WNGCREW2:")) {
+  if (trimmed.startsWith("DLCREW1:")) {
     const info = extractCrewQrUnlockInfo(trimmed);
     if (!info) {
       return {
         ok: false,
-        error: "INVALID WNGCREW2: STATION CREW ACCESS PAYLOAD"
+        error: "INVALID DLCREW1: STATION CREW ACCESS PAYLOAD"
       };
     }
     return {
       ok: true,
       isBlank: false,
       qrPayload: info.rawPayload,
-      prefix: "WNGCREW2"
-    };
-  }
-  if (trimmed.startsWith("DLSPACE1:")) {
-    const body = trimmed.slice("DLSPACE1:".length).trim();
-    if (!DLSPACE1_BODY_RE.test(body)) {
-      return {
-        ok: false,
-        error: "INVALID DLSPACE1: STATION CREW ACCESS PAYLOAD"
-      };
-    }
-    return {
-      ok: true,
-      isBlank: false,
-      qrPayload: trimmed,
-      prefix: "DLSPACE1"
+      prefix: "DLCREW1"
     };
   }
   return {
     ok: false,
-    error: "STEP 2 ACCEPTS ONLY WNGCREW2: OR DLSPACE1: CREW ACCESS PAYLOADS"
+    error: "STEP 2 ACCEPTS ONLY DLCREW1: CREW ACCESS PAYLOADS"
   };
 }
 

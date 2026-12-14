@@ -10,7 +10,7 @@ import { registerDismissibleOverlay, showToast } from "@shared/ui/toast-modal";
 
 export type { DictationHudReviewConfig, DictationLotoDraft };
 
-export const DICTATION_HUD_ROOT_ID = "wngman-dictation-hud";
+export const DICTATION_HUD_ROOT_ID = "downlock-dictation-hud";
 export const SPEECH_STAGE1_REVEAL_DELAY_MS = 180;
 
 const CANCEL_PROMPT_TEXT = "RELEASE TO CANCEL";

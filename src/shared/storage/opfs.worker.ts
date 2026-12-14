@@ -37,7 +37,7 @@ type WorkerFileHandle = Omit<
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 const pathQueues = new Map<string, Promise<void>>();
 
-export function normalizeWngmanSegments(rawPath: string): string[] {
+export function normalizeDownLockSegments(rawPath: string): string[] {
   const cleaned = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   if (!cleaned) {
     throw new Error("EMPTY_OPFS_PATH");
@@ -48,8 +48,8 @@ export function normalizeWngmanSegments(rawPath: string): string[] {
       throw new Error("INVALID_OPFS_PATH_SEGMENT");
     }
   }
-  if (parts[0] !== "wngman") {
-    return ["wngman", ...parts];
+  if (parts[0] !== "downlock") {
+    return ["downlock", ...parts];
   }
   return parts;
 }
@@ -237,7 +237,7 @@ export async function handleRequest(
         return;
       }
       case "write": {
-        const segments = normalizeWngmanSegments(msg.path);
+        const segments = normalizeDownLockSegments(msg.path);
         const key = segments.join("/");
         await enqueuePathOperation(key, () =>
           writeBinaryFileAtomic(segments, msg.buffer, msg.id)
@@ -247,7 +247,7 @@ export async function handleRequest(
         return;
       }
       case "read": {
-        const segments = normalizeWngmanSegments(msg.path);
+        const segments = normalizeDownLockSegments(msg.path);
         const key = segments.join("/");
         const buf = await enqueuePathOperation(key, () => readBinaryFile(segments));
         if (!buf) {
@@ -265,7 +265,7 @@ export async function handleRequest(
         return;
       }
       case "delete": {
-        const segments = normalizeWngmanSegments(msg.path);
+        const segments = normalizeDownLockSegments(msg.path);
         const key = segments.join("/");
         await enqueuePathOperation(key, () => deleteEntry(segments, false));
         const res: OpfsWorkerResponse = { id: msg.id, ok: true };
@@ -273,7 +273,7 @@ export async function handleRequest(
         return;
       }
       case "deletePrefix": {
-        const segments = normalizeWngmanSegments(msg.prefix);
+        const segments = normalizeDownLockSegments(msg.prefix);
         const key = segments.join("/");
         await awaitMatchingPrefixQueues(key);
         await enqueuePathOperation(key, () => deleteEntry(segments, true));

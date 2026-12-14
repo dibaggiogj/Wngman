@@ -175,10 +175,10 @@ body.rail-icons-only {
 
 .rail-btn.hotmic-flash,
 .rail-btn.active.hotmic-flash {
-  animation: wng-hotmic-pulse 1.15s ease-in-out infinite;
+  animation: dl-hotmic-pulse 1.15s ease-in-out infinite;
 }
 
-@keyframes wng-hotmic-pulse {
+@keyframes dl-hotmic-pulse {
   0%, 100% { background-color: var(--surface); border-color: var(--border); color: var(--text); }
   50% { background-color: var(--blue-tint); border-color: var(--blue); color: var(--blue-ink); }
 }
@@ -213,7 +213,7 @@ body.rail-icons-only {
 
 .rail-btn-sync.is-syncing .rail-svg,
 .rail-btn-sync.is-syncing .rail-sync-inline-svg {
-  animation: wng-spin 0.75s linear infinite;
+  animation: dl-spin 0.75s linear infinite;
 }
 
 .rail-sync-dot {
@@ -336,15 +336,15 @@ body.profile-locked .rail-btn.lockable {
 
 .rail-ac-btn.has-overdue-timer:not(.has-open-safety):not(.active) {
   border-color: var(--accent);
-  animation: wng-rail-overdue-tab 1.25s ease-in-out infinite;
+  animation: dl-rail-overdue-tab 1.25s ease-in-out infinite;
 }
 .rail-loto-dot.timer-overdue,
 .rail-ac-btn.active .rail-loto-dot.timer-overdue {
   color: var(--accent-ink);
-  animation: wng-rail-overdue-dot 1.25s ease-in-out infinite;
+  animation: dl-rail-overdue-dot 1.25s ease-in-out infinite;
 }
 .rail-ac-btn.active.has-overdue-timer:not(.has-open-safety) {
-  animation: wng-rail-overdue-active-tab 1.25s ease-in-out infinite;
+  animation: dl-rail-overdue-active-tab 1.25s ease-in-out infinite;
 }
 
 .rail-loto-dot.has-unread,
@@ -352,22 +352,22 @@ body.profile-locked .rail-btn.lockable {
   color: var(--blue-ink);
 }
 
-@keyframes wng-rail-overdue-tab {
+@keyframes dl-rail-overdue-tab {
   0%, 100% { background-color: var(--surface); border-color: var(--border-strong); }
   50% { background-color: var(--accent-soft); border-color: var(--accent); }
 }
 
-@keyframes wng-rail-overdue-dot {
+@keyframes dl-rail-overdue-dot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.42; }
 }
 
-@keyframes wng-rail-overdue-active-tab {
+@keyframes dl-rail-overdue-active-tab {
   0%, 100% { box-shadow: 0 0 0 0 transparent; }
   50% { box-shadow: 0 0 0 2px var(--accent-hover); }
 }
 
-@keyframes wng-rail-overdue-active-dot {
+@keyframes dl-rail-overdue-active-dot {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.38; }
 }

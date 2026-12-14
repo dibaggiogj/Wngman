@@ -28,7 +28,7 @@ interface OutgoingAircraftEchoEntry {
   consumedFallback: boolean;
 }
 
-export const TAB_SYNC_CHANNEL_NAME = "wngman_tab_sync_v1" as const;
+export const TAB_SYNC_CHANNEL_NAME = "downlock_tab_sync_v1" as const;
 export const TAB_CLIENT_ID: string = makeId("tab");
 
 const OUTGOING_ECHO_TTL_MS = 12_000;

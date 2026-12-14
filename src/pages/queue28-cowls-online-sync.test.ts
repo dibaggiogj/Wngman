@@ -114,7 +114,7 @@ describe("Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap Online Crew Sync L
       lastName: "SMITH",
       firstInitial: "J",
       station: "KDAL",
-      crewToken: "wng_q28_session.sig",
+      crewToken: "dl_q28_session.sig",
       crewGroupId: "GRP_Q28",
       myFleets: {
         commercialEnabled: true,

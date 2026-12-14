@@ -7,8 +7,8 @@ import {
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { showToast } from "@shared/ui/toast-modal";
 
-const ADMIN_TOKEN_KEY = "wngman_admin_token_v2";
-const ADMIN_EMAIL_KEY = "wngman_admin_email_v2";
+const ADMIN_TOKEN_KEY = "downlock_admin_token_v1";
+const ADMIN_EMAIL_KEY = "downlock_admin_email_v1";
 
 function readSessionValue(key: string): string {
   if (typeof sessionStorage === "undefined") return "";

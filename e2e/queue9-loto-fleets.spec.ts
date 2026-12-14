@@ -1,6 +1,6 @@
 import { expect, test } from "./helpers/q24-api-mocks";
 
-test.describe("MX Wngman Build Queue #9 — Q9.5 CRJ C/B Grid Parser & Q9.6 Strict MY FLEETS Tabs", () => {
+test.describe("DownLock HUD Build Queue #9 — Q9.5 CRJ C/B Grid Parser & Q9.6 Strict MY FLEETS Tabs", () => {
   test("Q9.5 & Q9.6: CRJ CBP-2 5E5 parses into GRID 5E5, and MY FLEETS (CRJ-700 only) never leaks an active CRJ-200 fleet into LOTO CONFIG or LIBRARY tabs", async ({
     page
   }) => {

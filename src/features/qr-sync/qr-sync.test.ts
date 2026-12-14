@@ -153,7 +153,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     );
   });
 
-  it("optically round-trips Quick Ref Cards, LOTO/Door Config, and multi-group WNGCREW2 QRs", async () => {
+  it("optically round-trips Quick Ref Cards, LOTO/Door Config, and multi-group DLCREW1 QRs", async () => {
     const docQr = encodeDocCardQrPayload({
       id: "doc_1",
       kind: "card",
@@ -202,9 +202,9 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
       )
     ).toBe(true);
 
-    // Multi-group WNGCREW2 QR carries opaque 8-char groupId (zero private labels)
+    // Multi-group DLCREW1 QR carries opaque 8-char groupId (zero private labels)
     const sampleToken =
-      "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.signed_hmac_digest";
+      "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.signed_hmac_digest";
     const crewQr = encodeCrewInviteQrPayload(sampleToken, "KDAL", "KR9X2P4M");
     const scannedCrew = await decodeQrTextFromImageData(
       rasterizeQrMatrixToImageData(crewQr)
@@ -225,7 +225,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     expect(getProfile().crewToken).toBe("");
   });
 
-  it("Q20.2: blocks non-WNGCREW2 payloads from mutating IDB inside SCAN CREW QR, validates WNGLOTO2/WNGTASK2 fields, and encodes 15-step Tasks within QR_CARD_MAX_BYTES (850B)", async () => {
+  it("Q20.2: blocks non-DLCREW1 payloads from mutating IDB inside SCAN CREW QR, validates DLLOTO1/DLTASK1 fields, and encodes 15-step Tasks within QR_CARD_MAX_BYTES (850B)", async () => {
     const taskQr = encodeTaskQrPayload({
       id: "task_15_steps",
       title: "B737 15-STEP ENGINE CHANGE LOTO",
@@ -248,7 +248,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     });
     expect(getUtf8ByteLength(taskQr)).toBeLessThanOrEqual(LIMITS.QR_CARD_MAX_BYTES);
 
-    // Simulate SCAN CREW QR receiving a WNGTASK2 QR frame via BarcodeDetector
+    // Simulate SCAN CREW QR receiving a DLTASK1 QR frame via BarcodeDetector
     const winWithDetector = window as Window & { BarcodeDetector?: unknown };
     winWithDetector.BarcodeDetector = class {
       static async getSupportedFormats(): Promise<string[]> {
@@ -286,19 +286,19 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     closeAllModals();
     delete winWithDetector.BarcodeDetector;
 
-    // Invalid WNGLOTO2 payload (non-string id / blank door label) rejected before persisting
+    // Invalid DLLOTO1 payload (non-string id / blank door label) rejected before persisting
     const badLotoB64 = btoa(
       JSON.stringify({
         doorDefinitions: [{ id: 12345, label: "   ", allFleets: true, fleets: [] }]
       })
     );
-    const badLotoRes = await decodeAndApplyQrPayload(`WNGLOTO2:J:${badLotoB64}`);
+    const badLotoRes = await decodeAndApplyQrPayload(`DLLOTO1:J:${badLotoB64}`);
     expect(badLotoRes.ok).toBe(false);
   });
 
   it("renders PRINT QR flyer with unchecked-by-default Admin backup code toggle, invokes window.print(), and preserves state offline", async () => {
     const sampleToken =
-      "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjN9.signed_hmac_digest";
+      "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjN9.signed_hmac_digest";
 
     HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
       fillStyle: "",
@@ -310,7 +310,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
 
     openCrewInviteQrModal(sampleToken, "KDAL", {
       revNumber: 3,
-      backupCode: "WNG-4829-KILO",
+      backupCode: "DL-4829-KILO",
       groupId: "KR9X2P4M"
     });
 
@@ -328,23 +328,23 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     // 1. Default print (unchecked) omits Backup Text Code on wall flyer
     printBtn!.click();
     expect(printSpy).toHaveBeenCalledTimes(1);
-    const sheetOff = document.getElementById("wngman-qr-print-sheet");
+    const sheetOff = document.getElementById("downlock-qr-print-sheet");
     expect(sheetOff).not.toBeNull();
     expect(sheetOff!.textContent).toContain("DOWNLOCK HUD — CREW ACCESS QR");
     expect(sheetOff!.textContent).toContain("REV #3");
-    expect(sheetOff!.textContent).not.toContain("WNG-4829-KILO");
+    expect(sheetOff!.textContent).not.toContain("DL-4829-KILO");
 
     // 2. Checked toggle prints Backup Text Code, then afterprint cleans up DOM
     chk!.checked = true;
     printBtn!.click();
     expect(printSpy).toHaveBeenCalledTimes(2);
-    expect(document.getElementById("wngman-qr-print-sheet")!.textContent).toContain(
-      "BACKUP TEXT CODE: WNG-4829-KILO"
+    expect(document.getElementById("downlock-qr-print-sheet")!.textContent).toContain(
+      "BACKUP TEXT CODE: DL-4829-KILO"
     );
 
     window.dispatchEvent(new Event("afterprint"));
-    expect(document.getElementById("wngman-qr-print-sheet")).toBeNull();
-    expect(document.body.classList.contains("wngman-printing-qr")).toBe(false);
+    expect(document.getElementById("downlock-qr-print-sheet")).toBeNull();
+    expect(document.body.classList.contains("downlock-printing-qr")).toBe(false);
 
     // 3. Offline scan preserves existing crewToken and returns calm message
     await updateProfile({ crewToken: sampleToken, crewGroupId: "KR9X2P4M" });
@@ -365,7 +365,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
       ok: false,
       error: "UNRECOGNIZED DOWNLOCK HUD QR CODE"
     });
-    expect(await decodeAndApplyQrPayload("WNGTASK2:Z:!!!NOT_BASE64!!!")).toEqual({
+    expect(await decodeAndApplyQrPayload("DLTASK1:Z:!!!NOT_BASE64!!!")).toEqual({
       ok: false,
       error: "CORRUPTED OR INVALID QR CODE"
     });

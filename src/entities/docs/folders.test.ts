@@ -26,20 +26,20 @@ import {
   idbClear,
   idbGet,
   idbPut,
-  openWngmanDb
+  openDownLockDb
 } from "@shared/storage/idb";
 import { deleteLocalPrefix, readLocalBinary } from "@shared/storage/opfs";
 
-describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & IDB v2 Upgrade", () => {
+describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & Clean-Slate IDB v1", () => {
   beforeEach(async () => {
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
     await initDocsStore();
   });
 
-  it("upgrades an IDB_VERSION 1 database to IDB_VERSION 2 preserving existing stores and normalizing legacy root docs", async () => {
+  it("initializes clean-slate IDB_VERSION 1 stores and normalizes root docs lacking folderId or pinned fields", async () => {
     await closeAndResetIdb();
     await new Promise<void>((resolve, reject) => {
       const delReq = indexedDB.deleteDatabase(IDB_NAME);
@@ -47,56 +47,34 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & IDB 
       delReq.onerror = () => reject(delReq.error);
     });
 
-    // Simulate a legacy v1 IndexedDB database with pre-Queue #10 stores and a legacy document lacking folderId/pinned
-    await new Promise<void>((resolve, reject) => {
-      const v1Req = indexedDB.open(IDB_NAME, 1);
-      v1Req.onupgradeneeded = () => {
-        const db = v1Req.result;
-        db.createObjectStore(IDB_STORES.KNOWN_TAILS, { keyPath: "tail" });
-        db.createObjectStore(IDB_STORES.DOCS_META, { keyPath: "id" });
-      };
-      v1Req.onsuccess = () => {
-        const db = v1Req.result;
-        const tx = db.transaction(
-          [IDB_STORES.KNOWN_TAILS, IDB_STORES.DOCS_META],
-          "readwrite"
-        );
-        tx.objectStore(IDB_STORES.KNOWN_TAILS).put({
-          tail: "N737SW",
-          etops: true,
-          fleetOverride: "737-800",
-          updatedAt: 100
-        });
-        tx.objectStore(IDB_STORES.DOCS_META).put({
-          id: "doc_legacy_1",
-          kind: "card",
-          title: "LEGACY APU LIMITS",
-          ataChapter: "49 APU",
-          isGeneral: false,
-          effectivity: ["737-800"],
-          notes: "",
-          cardBody: "MAX EGT 710C",
-          fileName: "",
-          mimeType: "text/plain",
-          fileSize: 12,
-          sha256: "abc123",
-          opfsPath: "",
-          createdAt: 100,
-          updatedAt: 100
-        });
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => reject(tx.error);
-      };
-      v1Req.onerror = () => reject(v1Req.error);
-    });
+    const freshDb = await openDownLockDb();
+    expect(freshDb.version).toBe(IDB_VERSION);
+    expect(freshDb.objectStoreNames.contains(IDB_STORES.DOC_FOLDERS)).toBe(true);
+    expect(freshDb.objectStoreNames.contains(IDB_STORES.KNOWN_TAILS)).toBe(true);
 
-    const upgradedDb = await openWngmanDb();
-    expect(upgradedDb.version).toBe(IDB_VERSION);
-    expect(upgradedDb.objectStoreNames.contains(IDB_STORES.DOC_FOLDERS)).toBe(true);
-    expect(upgradedDb.objectStoreNames.contains(IDB_STORES.KNOWN_TAILS)).toBe(true);
+    await idbPut(IDB_STORES.KNOWN_TAILS, {
+      tail: "N737SW",
+      etops: true,
+      fleetOverride: "737-800",
+      updatedAt: 100
+    });
+    await idbPut(IDB_STORES.DOCS_META, {
+      id: "doc_root_norm_1",
+      kind: "card",
+      title: "ROOT APU LIMITS",
+      ataChapter: "49 APU",
+      isGeneral: false,
+      effectivity: ["737-800"],
+      notes: "",
+      cardBody: "MAX EGT 710C",
+      fileName: "",
+      mimeType: "text/plain",
+      fileSize: 12,
+      sha256: "abc123",
+      opfsPath: "",
+      createdAt: 100,
+      updatedAt: 100
+    });
 
     const survivingTail = await idbGet<{ tail: string; etops: boolean }>(
       IDB_STORES.KNOWN_TAILS,
@@ -105,10 +83,10 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & IDB 
     expect(survivingTail?.etops).toBe(true);
 
     await initDocsStore();
-    const legacyDoc = getDocumentById("doc_legacy_1");
-    expect(legacyDoc).toBeDefined();
-    expect(legacyDoc?.folderId).toBeNull();
-    expect(legacyDoc?.pinned).toBe(false);
+    const normalizedDoc = getDocumentById("doc_root_norm_1");
+    expect(normalizedDoc).toBeDefined();
+    expect(normalizedDoc?.folderId).toBeNull();
+    expect(normalizedDoc?.pinned).toBe(false);
   });
 
   it("enforces the strict 2-level folder cap (ROOT -> FOLDER -> SUBFOLDER) with zero depth-3 escape hatches", async () => {

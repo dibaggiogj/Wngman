@@ -45,7 +45,7 @@ describe("Admin Send Template Substitution, Stable deviceId & Revocation Offline
       },
       {
         rev: 4,
-        backupCode: "WNG-4829-KILO",
+        backupCode: "DL-4829-KILO",
         graceDays: 7,
         graceDeadline: deadline,
         appUrl: "https://downlockhud.app"
@@ -54,7 +54,7 @@ describe("Admin Send Template Substitution, Stable deviceId & Revocation Offline
 
     expect(rendered).toEqual({
       subject: "DOWNLOCK HUD — REV 4 ACCESS UPDATE",
-      body: "OPEN https://downlockhud.app | CODE: WNG-4829-KILO | GRACE: 7D UNTIL 2026-12-13 14:30 UTC"
+      body: "OPEN https://downlockhud.app | CODE: DL-4829-KILO | GRACE: 7D UNTIL 2026-12-13 14:30 UTC"
     });
   });
 
@@ -72,7 +72,7 @@ describe("Admin Send Template Substitution, Stable deviceId & Revocation Offline
       .replace(/\+/g, "-")
       .replace(/\//g, "_")
       .replace(/=+$/, "");
-    const sampleGraceTok = `wng_${payloadB64}.sig`;
+    const sampleGraceTok = `dl_${payloadB64}.sig`;
 
     expect(parseUnsignedCrewTokenClaims(sampleGraceTok)).toEqual({
       g: "GRPAAA11",

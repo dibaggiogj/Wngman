@@ -210,7 +210,7 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     expect(rec.aborted).toBe(true);
     expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
     expect(notes).toEqual([]);
-    expect(document.getElementById("wngman-toast")?.textContent).toBe(
+    expect(document.getElementById("downlock-toast")?.textContent).toBe(
       "HOLD BUTTON DOWN WHILE SPEAKING"
     );
     unbind();
@@ -241,7 +241,7 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     expect(btn.classList.contains("recording")).toBe(false);
     expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
     expect(events).toEqual([true, false]);
-    expect(document.getElementById("wngman-toast")?.textContent).toContain(
+    expect(document.getElementById("downlock-toast")?.textContent).toContain(
       "VOICE CAPTURE TIMED OUT"
     );
 
@@ -291,7 +291,7 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     expect(mutedPauseSpy).not.toHaveBeenCalled();
 
     MockSpeechRecognition.instances[0]!.emitError("network");
-    expect(document.getElementById("wngman-toast")?.textContent).toBe(
+    expect(document.getElementById("downlock-toast")?.textContent).toBe(
       "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL"
     );
     expect(playSpy).toHaveBeenCalledTimes(1);

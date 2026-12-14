@@ -61,12 +61,12 @@ describe("Build Queue #28 (Q28.1) — CrewRoomDO Per-Key Cowl Merge, opId Saniti
     const headersA = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": tokenA
+      "X-DownLock-Crew-Token": tokenA
     };
     const headersB = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": tokenB
+      "X-DownLock-Crew-Token": tokenB
     };
 
     // 1. Join turn on N8918Q with #1 ENG FAN COWLS open and an opId
@@ -268,12 +268,12 @@ describe("Build Queue #28 (Q28.1) — CrewRoomDO Per-Key Cowl Merge, opId Saniti
     const headersA = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": tokenA
+      "X-DownLock-Crew-Token": tokenA
     };
     const headersB = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": tokenB
+      "X-DownLock-Crew-Token": tokenB
     };
 
     await workerEntry.fetch(
@@ -315,7 +315,7 @@ describe("Build Queue #28 (Q28.1) — CrewRoomDO Per-Key Cowl Merge, opId Saniti
       new Request("https://downlockhud.app/api/aircraft/sync?station=KDAL&tail=N801ET", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": tokenB
+          "X-DownLock-Crew-Token": tokenB
         }
       }),
       env,
@@ -373,7 +373,7 @@ describe("Build Queue #28 (Q28.1) — CrewRoomDO Per-Key Cowl Merge, opId Saniti
     const validHeaders = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": token
+      "X-DownLock-Crew-Token": token
     };
 
     // 400: Malformed opId with special characters

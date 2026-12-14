@@ -70,7 +70,7 @@ async function expectZeroDocOverflow(page: Page, ctx: string): Promise<void> {
   expect(overflow, `${ctx}: horizontal overflow`).toBe(false);
 }
 
-test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red Theme, CERTIFICATIONS Wallet, Export Stamp & Rail UTC Date", () => {
+test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck Red Theme, CERTIFICATIONS Wallet, Export Stamp & Rail UTC Date", () => {
   test("Q13.2, Q13.3 & Q13.5: RED night theme + pre-paint Airplane Mode boot, expandable CERTIFICATIONS wallet, and Left Rail MM/DD UTC date across 360x800, 390x844, 844x390 & 834x1194", async ({
     page,
     context
@@ -95,8 +95,8 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
-          inviteToken: "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
+          crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+          inviteToken: "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
           groupId: "KR9X2P4M",
           isGrace: false,
           graceExpiresAt: null
@@ -278,7 +278,7 @@ test.describe("MX Wngman Build Queue #13 — Photo Markup, Night Flight-Deck Red
 
     // Unlock Crew SYNC & verify Left Rail compactness on 844x390 (default + SYNC) and with 6 active A/C tabs on 360x800 / 390x844 / 834x1194
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 

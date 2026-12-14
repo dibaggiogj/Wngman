@@ -82,7 +82,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
           headers: {
             Origin: "https://downlockhud.app",
             "Content-Type": "application/json",
-            "X-Wngman-Crew-Token": crewToken
+            "X-DownLock-Crew-Token": crewToken
           },
           body: JSON.stringify({ station: "KDAL", lobbyName })
         }),
@@ -101,7 +101,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
         {
           headers: {
             Origin: "https://downlockhud.app",
-            "X-Wngman-Crew-Token": crewToken
+            "X-DownLock-Crew-Token": crewToken
           }
         }
       ),
@@ -123,7 +123,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
         {
           headers: {
             Origin: "https://downlockhud.app",
-            "X-Wngman-Crew-Token": crewToken
+            "X-DownLock-Crew-Token": crewToken
           }
         }
       ),
@@ -146,7 +146,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
       new Request("https://downlockhud.app/api/room/status?station=KDAL", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": crewToken
+          "X-DownLock-Crew-Token": crewToken
         }
       }),
       env,
@@ -160,7 +160,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": crewToken
+          "X-DownLock-Crew-Token": crewToken
         },
         body: JSON.stringify({ deviceId: "dev_q25_3_a" })
       }),
@@ -181,7 +181,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": crewToken
+          "X-DownLock-Crew-Token": crewToken
         },
         body: JSON.stringify({ deviceId: "dev_q25_3_a" })
       }),
@@ -277,7 +277,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
       new Request("https://downlockhud.app/api/flight?tail=N8712L&station=ZZZZ", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": crewToken
+          "X-DownLock-Crew-Token": crewToken
         }
       }),
       env,
@@ -328,7 +328,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
       new Request("https://downlockhud.app/api/flight?tail=N8712L&station=KIND", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": crewToken
+          "X-DownLock-Crew-Token": crewToken
         }
       }),
       env,
@@ -361,8 +361,8 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
           new Request("https://downlockhud.app/api/flight?tail=N8712L&station=KIND", {
             headers: {
               Origin: "https://downlockhud.app",
-              "X-Wngman-Crew-Token": crewToken,
-              "X-Wngman-Device-Id": `dev_c_${idx}`
+              "X-DownLock-Crew-Token": crewToken,
+              "X-DownLock-Device-Id": `dev_c_${idx}`
             }
           }),
           env,
@@ -390,7 +390,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
         {
           headers: {
             Origin: "https://downlockhud.app",
-            "X-Wngman-Crew-Token": crewToken
+            "X-DownLock-Crew-Token": crewToken
           }
         }
       ),

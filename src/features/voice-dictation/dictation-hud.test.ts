@@ -285,7 +285,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     await vi.dynamicImportSettled();
 
     expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
-    expect(document.getElementById("wngman-toast")?.textContent).toBe(
+    expect(document.getElementById("downlock-toast")?.textContent).toBe(
       "NO SPEECH DETECTED"
     );
     unbind();

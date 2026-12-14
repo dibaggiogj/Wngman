@@ -31,7 +31,7 @@ import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display
 
 export { openLibraryZipBackupModal };
 
-const DOC_VIEW_STORAGE_KEY = "wngman_lib_doc_view";
+const DOC_VIEW_STORAGE_KEY = "downlock_lib_doc_view";
 
 export function readPersistedDocViewMode(): LibraryDocViewMode {
   try {

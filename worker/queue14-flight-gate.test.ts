@@ -28,9 +28,9 @@ async function callWorker(
 ): Promise<Response> {
   const headers: Record<string, string> = {};
   if (options?.body !== undefined) headers["Content-Type"] = "application/json";
-  if (options?.crewToken) headers["X-Wngman-Crew-Token"] = options.crewToken;
-  if (options?.adminToken) headers["X-Wngman-Admin-Token"] = options.adminToken;
-  if (options?.deviceId) headers["X-Wngman-Device-Id"] = options.deviceId;
+  if (options?.crewToken) headers["X-DownLock-Crew-Token"] = options.crewToken;
+  if (options?.adminToken) headers["X-DownLock-Admin-Token"] = options.adminToken;
+  if (options?.deviceId) headers["X-DownLock-Device-Id"] = options.deviceId;
   if (options?.ip) headers["CF-Connecting-IP"] = options.ip;
 
   const pending: Promise<unknown>[] = [];
@@ -43,7 +43,7 @@ async function callWorker(
   } as unknown as ExecutionContext;
 
   const res = await workerEntry.fetch(
-    new Request(`https://wngman.app${path}`, {
+    new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
       ...(options?.body !== undefined
@@ -257,7 +257,7 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       const forgedRes = await callWorker(
         env,
         "/api/flight?tail=N8712L&station=KDAL",
-        { crewToken: "wng_tampered.signature" }
+        { crewToken: "dl_tampered.signature" }
       );
       expect(forgedRes.status).toBe(401);
       expect(await forgedRes.json()).toMatchObject({

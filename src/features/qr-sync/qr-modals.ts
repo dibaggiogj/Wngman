@@ -464,10 +464,10 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           showToast(toastMsg, "error");
         };
 
-        // Pre-decode prefix gate: NEVER write non-WNGCREW2 payloads to IDB inside SCAN CREW QR
+        // Pre-decode prefix gate: NEVER write non-DLCREW1 payloads to IDB inside SCAN CREW QR
         if (
           options.expectedKind === "crew_unlock" &&
-          !trimmedVal.startsWith("WNGCREW2:")
+          !trimmedVal.startsWith("DLCREW1:")
         ) {
           rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
           return;
@@ -475,7 +475,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
 
         handlingDecode = true;
 
-        if (trimmedVal.startsWith("WNGCREW2:")) {
+        if (trimmedVal.startsWith("DLCREW1:")) {
           const onlineRes = await redeemScannedCrewQrOnline(trimmedVal);
           if (!onlineRes.ok) {
             lastRejectedRaw = trimmedVal;

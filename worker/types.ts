@@ -225,7 +225,7 @@ export function buildCorsHeaders(
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Accept, X-Wngman-Crew-Token, X-Wngman-Admin-Token, X-Wngman-Device-Id",
+      "Content-Type, Accept, X-DownLock-Crew-Token, X-DownLock-Admin-Token, X-DownLock-Device-Id",
     "Access-Control-Max-Age": "86400",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
     "X-Content-Type-Options": "nosniff",

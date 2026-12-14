@@ -246,7 +246,7 @@ async function buildPackFixture(params: {
 describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement, Station-Aware PHONE/LINKS Tabs & DLPHONE1/DLLINKS1 QR", () => {
   beforeEach(async () => {
     document.body.innerHTML = "";
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
@@ -565,7 +565,7 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
       v: 1,
       c: "STATION",
       s: ["ALL"],
-      crewToken: "wng_eyJhbGciOiJIUzI1NiJ9.secret",
+      crewToken: "dl_eyJhbGciOiJIUzI1NiJ9.secret",
       e: [["DESK", "2145550122"]]
     })}`;
     expect(decodePhoneOrLinksQrPayload(forgedTokenQr, "any").ok).toBe(false);

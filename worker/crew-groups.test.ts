@@ -25,7 +25,7 @@ function packTestCrewQr(crewToken: string, groupId: string): string {
   const raw = new TextEncoder().encode(
     JSON.stringify({ k: crewToken, g: groupId, s: "DAL" })
   );
-  return `WNGCREW2:Z:${base64UrlEncode(deflateSync(raw, { level: 9 }))}`;
+  return `DLCREW1:Z:${base64UrlEncode(deflateSync(raw, { level: 9 }))}`;
 }
 
 async function callApi(
@@ -41,11 +41,11 @@ async function callApi(
 ): Promise<Response> {
   const headers: Record<string, string> = {};
   if (options?.body !== undefined) headers["Content-Type"] = "application/json";
-  if (options?.adminToken) headers["X-Wngman-Admin-Token"] = options.adminToken;
-  if (options?.crewToken) headers["X-Wngman-Crew-Token"] = options.crewToken;
+  if (options?.adminToken) headers["X-DownLock-Admin-Token"] = options.adminToken;
+  if (options?.crewToken) headers["X-DownLock-Crew-Token"] = options.crewToken;
   if (options?.ip) headers["CF-Connecting-IP"] = options.ip;
   return workerEntry.fetch(
-    new Request(`https://wngman.app${path}`, {
+    new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
       ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {})
@@ -141,7 +141,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     expect(roomsByName.has(`ac:${groupB.groupId}:KDAL:N8712L`)).toBe(true);
   });
 
-  it("enforces Dual Grace behavior: old WNGCREW2 QR works at graceVersion while old backupCode dies immediately, plus END GRACE NOW & SUSPENDED", async () => {
+  it("enforces Dual Grace behavior: old DLCREW1 QR works at graceVersion while old backupCode dies immediately, plus END GRACE NOW & SUSPENDED", async () => {
     const { env } = await createStatefulWorkerEnv();
     const adminToken = await loginAsOwnerAdmin(env);
 
@@ -183,7 +183,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     expect(oldCodeAttempt.status).toBe(403);
     expect(await oldCodeAttempt.json()).toMatchObject({ code: "CREW_ACCESS_DENIED" });
 
-    // 2. Old WNGCREW2 QR is STILL accepted at graceVersion (v=1, isGrace: true)
+    // 2. Old DLCREW1 QR is STILL accepted at graceVersion (v=1, isGrace: true)
     const graceQrScan = await callApi(env, "/api/crew/unlock", {
       method: "POST",
       body: { qrPayload: oldV1QrPayload, deviceId: "dev_grace_2" }
@@ -339,7 +339,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
             label: "CAPPED GROUP",
             headcountLimit: 1,
             blockOverLimit: true,
-            backupCode: "WNG-8811-ALFA"
+            backupCode: "DL-8811-ALFA"
           }
         })
       ).json()) as { group: AdminCrewGroupRecord }
@@ -359,7 +359,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     const preflightSwitch = await callApi(env, "/api/crew/unlock", {
       method: "POST",
       body: {
-        inviteCode: "wng8811alfa",
+        inviteCode: "dl8811alfa",
         deviceId: "dev_switcher",
         currentGroupId: "OTHERGRP"
       }
@@ -373,14 +373,14 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     // dev_seat_1 gets the 1 allowed seat because preflight did not record dev_switcher
     const seat1Res = await callApi(env, "/api/crew/unlock", {
       method: "POST",
-      body: { inviteCode: "WNG-8811-ALFA", deviceId: "dev_seat_1" }
+      body: { inviteCode: "DL-8811-ALFA", deviceId: "dev_seat_1" }
     });
     expect(seat1Res.status).toBe(200);
     const seat1Tok = ((await seat1Res.json()) as { crewToken: string }).crewToken;
 
     const seat2Blocked = await callApi(env, "/api/crew/unlock", {
       method: "POST",
-      body: { inviteCode: "WNG-8811-ALFA", deviceId: "dev_seat_2" }
+      body: { inviteCode: "DL-8811-ALFA", deviceId: "dev_seat_2" }
     });
     expect(seat2Blocked.status).toBe(403);
     expect(await seat2Blocked.json()).toMatchObject({ code: "GROUP_OVER_LIMIT" });
@@ -405,7 +405,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     const seat2Allowed = await callApi(env, "/api/crew/unlock", {
       method: "POST",
       ip: "198.51.100.77",
-      body: { inviteCode: "WNG-8811-ALFA", deviceId: "dev_seat_2" }
+      body: { inviteCode: "DL-8811-ALFA", deviceId: "dev_seat_2" }
     });
     expect(seat2Allowed.status).toBe(200);
     const seat2Tok = ((await seat2Allowed.json()) as { crewToken: string }).crewToken;

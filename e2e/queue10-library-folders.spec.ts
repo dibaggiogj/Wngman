@@ -29,11 +29,11 @@ async function expectNoHorizontalOverflow(
 async function installMockCamera(page: Page): Promise<void> {
   await page.evaluate(() => {
     const win = window as Window & {
-      __wngCamStopCount?: number;
-      __wngTorchOffCount?: number;
+      __dlCamStopCount?: number;
+      __dlTorchOffCount?: number;
     };
-    win.__wngCamStopCount = 0;
-    win.__wngTorchOffCount = 0;
+    win.__dlCamStopCount = 0;
+    win.__dlTorchOffCount = 0;
 
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
@@ -51,7 +51,7 @@ async function installMockCamera(page: Page): Promise<void> {
           for (const tr of stream.getVideoTracks()) {
             const origStop = tr.stop.bind(tr);
             tr.stop = () => {
-              win.__wngCamStopCount = (win.__wngCamStopCount ?? 0) + 1;
+              win.__dlCamStopCount = (win.__dlCamStopCount ?? 0) + 1;
               origStop();
             };
             (
@@ -64,7 +64,7 @@ async function installMockCamera(page: Page): Promise<void> {
                 constraints as { advanced?: { torch?: boolean }[] } | undefined
               )?.advanced;
               if (adv?.some((item) => item.torch === false)) {
-                win.__wngTorchOffCount = (win.__wngTorchOffCount ?? 0) + 1;
+                win.__dlTorchOffCount = (win.__dlTorchOffCount ?? 0) + 1;
               }
             };
           }
@@ -75,7 +75,7 @@ async function installMockCamera(page: Page): Promise<void> {
   });
 }
 
-test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, .zip URL QR & LIBRARY GUIDE", () => {
+test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Rows, .zip URL QR & LIBRARY GUIDE", () => {
   test("Q10.1 & Q10.2: 2-level folders, decluttered rows, 3-state VIEW cycle, QUICK REF fleet match, folder deletion paths, and idempotent .zip round-trip", async ({
     page
   }) => {
@@ -363,14 +363,14 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
     // Install controllable BarcodeDetector and window.open spy
     await page.evaluate(() => {
       const win = window as Window & {
-        __wngQrValue?: string;
-        __wngOpenedCalls?: [string, string, string][];
+        __dlQrValue?: string;
+        __dlOpenedCalls?: [string, string, string][];
         BarcodeDetector?: unknown;
       };
-      win.__wngQrValue = "";
-      win.__wngOpenedCalls = [];
+      win.__dlQrValue = "";
+      win.__dlOpenedCalls = [];
       window.open = ((url?: string | URL, target?: string, features?: string) => {
-        win.__wngOpenedCalls!.push([
+        win.__dlOpenedCalls!.push([
           String(url ?? ""),
           String(target ?? ""),
           String(features ?? "")
@@ -383,7 +383,7 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
           return ["qr_code"];
         }
         async detect(): Promise<{ rawValue: string }[]> {
-          return win.__wngQrValue ? [{ rawValue: win.__wngQrValue }] : [];
+          return win.__dlQrValue ? [{ rawValue: win.__dlQrValue }] : [];
         }
       };
     });
@@ -395,21 +395,21 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
 
     // 1. Non-https scheme is strictly rejected with zero navigation
     await page.evaluate(() => {
-      (window as Window & { __wngQrValue?: string }).__wngQrValue =
+      (window as Window & { __dlQrValue?: string }).__dlQrValue =
         "http://files.example.com/unsafe-pack.zip";
     });
-    await expect(page.locator("#wngman-toast")).toContainText("HTTPS .ZIP LINKS ONLY");
+    await expect(page.locator("#downlock-toast")).toContainText("HTTPS .ZIP LINKS ONLY");
     expect(
       await page.evaluate(
         () =>
-          (window as Window & { __wngOpenedCalls?: unknown[] }).__wngOpenedCalls
+          (window as Window & { __dlOpenedCalls?: unknown[] }).__dlOpenedCalls
             ?.length ?? 0
       )
     ).toBe(0);
 
     // 2. Valid https://.../*.zip immediately stops camera + torch and renders confirmation modal
     await page.evaluate(() => {
-      (window as Window & { __wngQrValue?: string }).__wngQrValue =
+      (window as Window & { __dlQrValue?: string }).__dlQrValue =
         "https://files.example.com/packs/737ng-station-pack-v2.zip?rev=2";
     });
     await expect(page.locator("#qr-zip-confirm-host")).toHaveText(
@@ -424,12 +424,12 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
 
     const hwCounts = await page.evaluate(() => {
       const win = window as Window & {
-        __wngCamStopCount?: number;
-        __wngTorchOffCount?: number;
+        __dlCamStopCount?: number;
+        __dlTorchOffCount?: number;
       };
       return {
-        camStops: win.__wngCamStopCount ?? 0,
-        torchOffs: win.__wngTorchOffCount ?? 0
+        camStops: win.__dlCamStopCount ?? 0,
+        torchOffs: win.__dlTorchOffCount ?? 0
       };
     });
     expect(hwCounts.camStops).toBeGreaterThanOrEqual(1);
@@ -441,8 +441,8 @@ test.describe("MX Wngman Build Queue #10 — 2-Level Folders, Decluttered Rows, 
 
     const openedCalls = await page.evaluate(
       () =>
-        (window as Window & { __wngOpenedCalls?: [string, string, string][] })
-          .__wngOpenedCalls ?? []
+        (window as Window & { __dlOpenedCalls?: [string, string, string][] })
+          .__dlOpenedCalls ?? []
     );
     expect(openedCalls).toEqual([
       [

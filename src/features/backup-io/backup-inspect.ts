@@ -159,10 +159,7 @@ async function inspectZipBackupBytes(
         paths.push(p);
       };
 
-      if (
-        schemaVal === "downlock_full_backup_zip_v1" ||
-        schemaVal === "wngman_full_backup_zip_v1"
-      ) {
+      if (schemaVal === "downlock_full_backup_zip_v1") {
         const check = UnifiedFullBackupManifestSchema.safeParse(parsed);
         if (!check.success) throw new Error("INVALID FULL BACKUP MANIFEST STRUCTURE");
         holder.full = check.data;
@@ -295,7 +292,7 @@ function inspectJsonBackupText(
   }
   const obj = raw as Record<string, unknown>;
 
-  if (obj.schema === "downlock_workspace_v2" || obj.schema === "wngman_workspace_v2") {
+  if (obj.schema === "downlock_workspace_v2") {
     const wsCheck = WorkspaceBackupJsonSchema.safeParse(obj);
     if (!wsCheck.success) throw new Error("INVALID DOWNLOCK HUD WORKSPACE .JSON STRUCTURE");
     const ws = wsCheck.data;
@@ -312,7 +309,7 @@ function inspectJsonBackupText(
     });
   }
 
-  if ((obj.kind === "wngman_card_v2" || obj.kind === "downlock_card_v2") && obj.doc) {
+  if (obj.kind === "downlock_card_v2" && obj.doc) {
     const docCheck = LocalDocMetaSchema.safeParse(obj.doc);
     if (!docCheck.success || docCheck.data.kind !== "card") {
       throw new Error("INVALID QUICK REF CARD .JSON FILE");

@@ -91,7 +91,7 @@
   background-color: var(--red-fill);
   border-color: var(--red-fill-border);
   color: var(--red-on-fill);
-  animation: wng-timer-overdue-pulse 1.15s ease-in-out infinite;
+  animation: dl-timer-overdue-pulse 1.15s ease-in-out infinite;
 }
 .ac-toolbar-timers-btn.is-overdue .ac-timers-top-icon { color: currentColor; }
 .ac-timers-chip-top { display: contents; }
@@ -115,16 +115,16 @@
 .timer-row-connector { flex: 1 1 14px; min-width: 12px; height: 1.5px; background-color: var(--border-strong); }
 .timer-row.is-overdue .timer-row-connector { background-color: var(--red); opacity: 0.68; }
 .timer-row-time { font-size: 0.9rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.02em; font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; flex-shrink: 0; }
-.timer-row.is-overdue .timer-row-time { color: var(--red-ink); animation: wng-timer-overdue-text 1.15s ease-in-out infinite; }
+.timer-row.is-overdue .timer-row-time { color: var(--red-ink); animation: dl-timer-overdue-text 1.15s ease-in-out infinite; }
 .timer-del-x { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: transparent; border: 1px solid transparent; color: var(--text-muted); font-size: 0.95rem; font-weight: 900; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
 .timer-del-x:hover:not(:disabled) { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
 
-@keyframes wng-timer-overdue-pulse {
+@keyframes dl-timer-overdue-pulse {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--red-soft); }
   50% { filter: brightness(1.08); box-shadow: 0 0 0 2.5px var(--red-soft); }
 }
 
-@keyframes wng-timer-overdue-text {
+@keyframes dl-timer-overdue-text {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.46; }
 }

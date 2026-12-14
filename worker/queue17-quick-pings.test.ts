@@ -308,7 +308,7 @@ describe("Worker Q17.1 — CrewRoomDO Tactical Quick-Pings Validation, Rate Limi
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": crewToken
+          "X-DownLock-Crew-Token": crewToken
         },
         body: JSON.stringify({
           station: "KDAL",

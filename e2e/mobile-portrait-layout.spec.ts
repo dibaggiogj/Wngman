@@ -185,7 +185,7 @@ async function assertCleanPortraitGeometry(
   ).toEqual([]);
 }
 
-test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobile-Portrait Guardrails", () => {
+test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display Mobile-Portrait Guardrails", () => {
   test("Q9.1: closing out an aircraft and immediately re-adding that same tail keeps the tab open (Crew-synced online & offline)", async ({
     page,
     context
@@ -296,7 +296,7 @@ test.describe("MX Wngman Build Queue #9 — Field QA Hotfixes & Two-Display Mobi
 
     // Unlock Crew Comms so live /api/aircraft/* sync is active
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-9100-TEST");
+    await page.fill("#inp-lobbies-backup-code", "DL-9100-TEST");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 

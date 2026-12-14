@@ -90,7 +90,7 @@ async function unlockProfileWith737(page: Page): Promise<void> {
 }
 
 test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 QR Sync", () => {
-  test("launches offline from TOOL BOX & AIRCRAFT OVERVIEW, evaluates FORMULA & SOLVER modes, steps Back cleanly, and syncs backups & DLCALC1/WNGCALC1 QR", async ({
+  test("launches offline from TOOL BOX & AIRCRAFT OVERVIEW, evaluates FORMULA & SOLVER modes, steps Back cleanly, and syncs backups & DLCALC1 QR", async ({
     page,
     context
   }) => {
@@ -326,7 +326,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
 
     await context.setOffline(false);
 
-    // 3. SHARE FORMULA QR (DLCALC1:), SAVE AS COPY, legacy WNGCALC1: global LIBRARY scan, REPLACE EXISTING & Crew QR isolation
+    // 3. SHARE FORMULA QR (DLCALC1:), SAVE AS COPY, global LIBRARY scan, REPLACE EXISTING & Crew QR isolation
     await ccModal.locator(".cc-tile", { hasText: "SMOOTHNESS" }).click();
     await page.click("#btn-cc-share");
     const shareModal = page.locator('[data-modal-id="modal_share_formula_qr"]');
@@ -370,21 +370,21 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     ).toBeVisible();
     await page.click("#btn-cc-close");
 
-    // Scan legacy WNGCALC1: from LIBRARY -> SCAN QR + REPLACE EXISTING on DLCALC1:
+    // Scan DLCALC1: from LIBRARY -> SCAN QR + REPLACE EXISTING on DLCALC1:
     await page.click("#rail-btn-library");
-    const legacyJson = JSON.stringify({
+    const secondaryJson = JSON.stringify({
       v: 1,
-      n: "LEGACY UPLIFT",
+      n: "FUEL UPLIFT",
       x: "GAL * 6.7"
     });
-    const legacyB64Url = Buffer.from(legacyJson, "utf8")
+    const secondaryB64Url = Buffer.from(secondaryJson, "utf8")
       .toString("base64")
       .replace(/\+/g, "-")
       .replace(/\//g, "_")
       .replace(/=+$/, "");
-    const legacyPngBuf = await buildQrPngBuffer(
+    const secondaryPngBuf = await buildQrPngBuffer(
       page,
-      `WNGCALC1:J:${legacyB64Url}`
+      `DLCALC1:J:${secondaryB64Url}`
     );
 
     await page.click("#btn-lib-scan-qr");
@@ -392,12 +392,12 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.getByRole("button", { name: "SCAN FROM PHOTO", exact: true }).click();
     const fc2 = await fc2Promise;
     await fc2.setFiles({
-      name: "legacy-wngcalc.png",
+      name: "fuel-uplift-dlcalc.png",
       mimeType: "image/png",
-      buffer: legacyPngBuf
+      buffer: secondaryPngBuf
     });
     await expect(importModal).toBeVisible();
-    await expect(importModal).toContainText("LEGACY UPLIFT");
+    await expect(importModal).toContainText("FUEL UPLIFT");
     await page.click("#btn-cc-import-save");
     await expect(importModal).toHaveCount(0);
 
@@ -419,7 +419,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.getByRole("button", { name: "SCAN FROM PHOTO", exact: true }).click();
     const fcCrew = await fcCrewPromise;
     await fcCrew.setFiles(dlcalcPngPath!);
-    await expect(page.locator("#wngman-toast")).toContainText("NOT A CREW ACCESS QR");
+    await expect(page.locator("#downlock-toast")).toContainText("NOT A CREW ACCESS QR");
     await page.click(".modal-close-x");
 
     // 4. Clean-Slate .ZIP Backup Export -> CLEAR LOCAL STORAGE (700ms hold) -> Restore Round-Trip
@@ -451,6 +451,6 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.click("#btn-lib-tab-toolbox");
     await page.click('.toolbox-tool-card[data-tool-id="custom-calc"]');
     await expect(ccModal.locator(".cc-tile")).toHaveCount(4);
-    await expect(ccModal.locator(".cc-tile", { hasText: "LEGACY UPLIFT" })).toBeVisible();
+    await expect(ccModal.locator(".cc-tile", { hasText: "FUEL UPLIFT" })).toBeVisible();
   });
 });

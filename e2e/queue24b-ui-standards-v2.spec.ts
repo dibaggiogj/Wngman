@@ -156,8 +156,8 @@ async function installCommsAndVoiceMocks(page: Page): Promise<void> {
     if (url.includes("/api/crew/unlock")) {
       return json({
         ok: true,
-        crewToken: "wng_q24b_sess.sig",
-        inviteToken: "wng_q24b_inv.sig",
+        crewToken: "dl_q24b_sess.sig",
+        inviteToken: "dl_q24b_inv.sig",
         groupId: "GRP_Q24B",
         isGrace: false,
         graceExpiresAt: null
@@ -460,9 +460,9 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
 
     // 3. Q24B.3: Collapsible NOTEPAD, LIVE BOARD Option B, WAO-1 quiet STATUS, CD-1, LO-4, LO-6, LO-7, G-4 operational chrome diet
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-2424-TEST");
+    await page.fill("#inp-lobbies-backup-code", "DL-2424-TEST");
     await page.click("#btn-lobbies-unlock-code");
-    // WCC-2: SCAN OR SWITCH CREW ACCESS backup placeholder has zero WNG-
+    // WCC-2: SCAN OR SWITCH CREW ACCESS backup placeholder has zero legacy code prefix
     await page.click("#btn-lobbies-switch-qr");
     await expect(page.locator(".modal-box input[type='text']")).toHaveAttribute(
       "placeholder",
@@ -599,7 +599,7 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
 
     // PL-1 & PL-2: POCKET LOCK TRANSMITTING on PTT hold, SPEAKER MUTED + clean 3-path volumeX SVG on mute
     await page.click("#btn-comms-pocket-lock");
-    const plOverlay = page.locator("#wngman-pocket-lock");
+    const plOverlay = page.locator("#downlock-pocket-lock");
     await expect(plOverlay).toBeVisible();
     const pttZone = plOverlay.locator(".pl-ptt-zone");
     const pttBox = (await pttZone.boundingBox())!;

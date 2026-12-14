@@ -127,7 +127,7 @@ export {
 };
 
 export interface WorkspaceBackupJson {
-  readonly schema: "downlock_workspace_v2" | "wngman_workspace_v2";
+  readonly schema: "downlock_workspace_v2";
   readonly appVersion: string;
   readonly exportedAt: string;
   readonly profile: SafeProfilePreferencePatch & {

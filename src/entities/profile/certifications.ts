@@ -49,11 +49,6 @@ export const CERTIFICATION_PRESETS = [
   "ENGINE RUN"
 ] as const;
 
-const LEGACY_RUN_TAXI_PATHS: Readonly<Record<WalletCardSide, string>> = {
-  front: "wngman/run-taxi/front.webp",
-  back: "wngman/run-taxi/back.webp"
-};
-
 let storeHost: CertificationStoreHost = {
   getCards: () => createDefaultCertificationCards(),
   saveCards: async () => {}
@@ -123,7 +118,7 @@ export function getWalletCardOpfsPath(
   side: WalletCardSide
 ): string {
   const cleanId = sanitizeCertificationCardId(cardId) || BUILT_IN_RUN_TAXI_CARD_ID;
-  return `wngman/wallet/${cleanId}/${side}.webp`;
+  return `downlock/wallet/${cleanId}/${side}.webp`;
 }
 
 export function computeCertificationStatus(
@@ -367,7 +362,7 @@ export async function deleteCustomCertificationCard(
   if (existing.isBuiltIn || cleanId === BUILT_IN_RUN_TAXI_CARD_ID) {
     return { ok: false, error: "BUILT-IN RUN / TAXI CARD CANNOT BE DELETED" };
   }
-  await deleteLocalPrefix(`wngman/wallet/${cleanId}`);
+  await deleteLocalPrefix(`downlock/wallet/${cleanId}`);
   await storeHost.saveCards(current.filter((c) => c.id !== cleanId));
   return { ok: true };
 }
@@ -395,14 +390,7 @@ export async function readCertificationWalletImage(
   side: WalletCardSide
 ): Promise<Blob | null> {
   const cleanId = sanitizeCertificationCardId(cardId) || BUILT_IN_RUN_TAXI_CARD_ID;
-  const primary = await readLocalBlob(
-    getWalletCardOpfsPath(cleanId, side),
-    "image/webp"
-  );
-  if (primary) return primary;
-  return cleanId === BUILT_IN_RUN_TAXI_CARD_ID
-    ? readLocalBlob(LEGACY_RUN_TAXI_PATHS[side], "image/webp")
-    : null;
+  return readLocalBlob(getWalletCardOpfsPath(cleanId, side), "image/webp");
 }
 
 export async function deleteCertificationWalletImage(
@@ -411,9 +399,6 @@ export async function deleteCertificationWalletImage(
 ): Promise<void> {
   const cleanId = sanitizeCertificationCardId(cardId) || BUILT_IN_RUN_TAXI_CARD_ID;
   await deleteLocalBinary(getWalletCardOpfsPath(cleanId, side));
-  if (cleanId === BUILT_IN_RUN_TAXI_CARD_ID) {
-    await deleteLocalBinary(LEGACY_RUN_TAXI_PATHS[side]);
-  }
   await storeHost.saveCards(
     storeHost.getCards().map((c) =>
       c.id !== cleanId
@@ -446,7 +431,7 @@ export async function purgeDroppedCustomCertWalletFolders(
   for (const rawId of droppedIds) {
     const cleanId = sanitizeCertificationCardId(rawId);
     if (!cleanId || cleanId === BUILT_IN_RUN_TAXI_CARD_ID) continue;
-    await deleteLocalPrefix(`wngman/wallet/${cleanId}`);
+    await deleteLocalPrefix(`downlock/wallet/${cleanId}`);
   }
 }
 

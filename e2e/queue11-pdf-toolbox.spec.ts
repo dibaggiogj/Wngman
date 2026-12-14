@@ -124,7 +124,7 @@ async function unlockProfileWith737(page: Page): Promise<void> {
   await page.getByRole("button", { name: "737-800", exact: true }).click();
 }
 
-test.describe("MX Wngman Build Queue #11 — PDF Page Jump/Search/Resume & Extensible TOOL BOX / TOOL BAR / TOOL BAG", () => {
+test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Extensible TOOL BOX / TOOL BAR / TOOL BAG", () => {
   test("Q11.1: PDF page jump, Return-to-Top ⤒, case-insensitive text search with amber highlights, zero-text PDF notice, and persistent lastPage resume across viewports", async ({
     page
   }) => {

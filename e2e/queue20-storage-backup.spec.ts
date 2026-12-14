@@ -194,7 +194,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await privContext.close();
   });
 
-  test("verifies unified downlock-backup.zip export, 700ms CLEAR LOCAL STORAGE Class 1 hold modal, Guided 1-Tap blank-PROFILE restore, legacy wngman-backup.zip compat, and Airplane Mode lazy pages", async ({
+  test("verifies unified downlock-backup.zip export, 700ms CLEAR LOCAL STORAGE Class 1 hold modal, Guided 1-Tap blank-PROFILE restore, fail-closed unknown schema rejection, and Airplane Mode lazy pages", async ({
     page,
     context
   }) => {
@@ -219,7 +219,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          crewToken: "wng_q20_token.sig",
+          crewToken: "dl_q20_token.sig",
           groupId: "GRP_Q20",
           isGrace: false,
           graceExpiresAt: null
@@ -236,7 +236,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await page.getByRole("button", { name: "737-800", exact: true }).click();
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-2000-TEST");
+    await page.fill("#inp-lobbies-backup-code", "DL-2000-TEST");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
     await page.unroute("**/api/crew/unlock");
@@ -334,7 +334,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await expect(
       page.locator('[data-modal-id="clear-local-storage-modal"]')
     ).toHaveCount(0);
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "PRESS & HOLD TO CLEAR STORAGE"
     );
 
@@ -403,20 +403,20 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await expect(page.locator("body")).not.toHaveClass(/profile-locked/);
     await expect(page.locator("#rail-station-badge")).toHaveText("DAL");
 
-    // 6. Legacy wngman-backup.zip compatibility check (rewrite manifest/workspace schema to legacy wngman_* names)
+    // 6. Clean-slate schema enforcement: unknown/retired backup schemas fail closed without altering device state
     const unzipped = unzipSync(rawZipBytes);
-    const legacyManifest = JSON.parse(
+    const badManifest = JSON.parse(
       strFromU8(unzipped["manifest.json"]!)
     ) as Record<string, unknown>;
-    legacyManifest.schema = "wngman_full_backup_zip_v1";
-    const legacyWs = JSON.parse(
+    badManifest.schema = "unsupported_backup_zip_v0";
+    const badWs = JSON.parse(
       strFromU8(unzipped["workspace.json"]!)
     ) as Record<string, unknown>;
-    legacyWs.schema = "wngman_workspace_v2";
-    const legacyZipBytes = zipSync({
+    badWs.schema = "unsupported_workspace_v0";
+    const badZipBytes = zipSync({
       ...unzipped,
-      "manifest.json": strToU8(JSON.stringify(legacyManifest)),
-      "workspace.json": strToU8(JSON.stringify(legacyWs))
+      "manifest.json": strToU8(JSON.stringify(badManifest)),
+      "workspace.json": strToU8(JSON.stringify(badWs))
     });
 
     await page.click("#rail-btn-profile");
@@ -425,16 +425,15 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
       page.click("#btn-workspace-restore-backup")
     ]);
     await chooser2.setFiles({
-      name: "wngman-backup.zip",
+      name: "invalid-schema-backup.zip",
       mimeType: "application/zip",
-      buffer: Buffer.from(legacyZipBytes)
+      buffer: Buffer.from(badZipBytes)
     });
-    await expect(page.locator("#backup-preview-summary")).toContainText(
-      "REYES K"
-    );
-    await page.click("#btn-restore-my-workspace");
-    await expect(page.locator("#backup-restore-complete-banner")).toBeVisible();
-    await page.click("#btn-post-restore-go-home");
+    const damagedModal = page.locator('[data-modal-id="backup-damaged-error-modal"]');
+    await expect(damagedModal).toBeVisible();
+    await expect(damagedModal).toContainText("NOTHING ON THIS DEVICE WAS CHANGED.");
+    await damagedModal.locator(".modal-actions button", { hasText: "CLOSE" }).click();
+    await expect(damagedModal).toHaveCount(0);
 
     expect(externalRequests).toEqual([]);
     expect(pageErrors).toEqual([]);

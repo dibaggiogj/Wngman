@@ -356,7 +356,7 @@ export function navigateToPage(
     if (typeof window !== "undefined" && window.history?.pushState) {
       if (pushHistory && !isStudioHashRoute(window.location.hash)) {
         window.history.pushState(
-          { wngmanPage: target },
+          { downlockPage: target },
           "",
           window.location.pathname
         );
@@ -490,14 +490,14 @@ export function initRouterAndShell(): void {
   const bootPage: PageId = isProfileUnlocked() ? "home" : "profile";
   if (typeof window !== "undefined" && window.history?.replaceState) {
     const bootUrl = window.location.pathname;
-    window.history.replaceState({ wngmanRoot: true }, "", bootUrl);
-    window.history.pushState({ wngmanPage: bootPage }, "", bootUrl);
+    window.history.replaceState({ downlockRoot: true }, "", bootUrl);
+    window.history.pushState({ downlockPage: bootPage }, "", bootUrl);
 
     window.addEventListener("popstate", () => {
       if (isStudioHashRoute(window.location.hash)) return;
       if (isPocketLockActive()) {
         window.history.pushState(
-          { wngmanPage: currentActivePage },
+          { downlockPage: currentActivePage },
           "",
           window.location.pathname
         );
@@ -505,7 +505,7 @@ export function initRouterAndShell(): void {
       }
       if (requestBackDismissTopModal()) {
         window.history.pushState(
-          { wngmanPage: currentActivePage },
+          { downlockPage: currentActivePage },
           "",
           window.location.pathname
         );
@@ -518,7 +518,7 @@ export function initRouterAndShell(): void {
       }
       // Replenish sentinel entry with resolved active page so repeated Back taps stay inside PWA
       window.history.pushState(
-        { wngmanPage: currentActivePage },
+        { downlockPage: currentActivePage },
         "",
         window.location.pathname
       );

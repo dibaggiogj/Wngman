@@ -126,7 +126,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
       {
         schema: "downlock_pack_changelog_v1",
         packId: "p1",
-        crewToken: "wng_secret",
+        crewToken: "dl_secret",
         entries: []
       },
       {
@@ -137,7 +137,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
             version: "1.0",
             compiledAt: "2026-12-13T00:00:00.000Z",
             previousVersion: null,
-            releaseNotes: "JOIN WNGCREW2:J:SECRET",
+            releaseNotes: "JOIN DLCREW1:J:SECRET",
             counts: { added: 0, updated: 0, retired: 0 },
             items: []
           }
@@ -170,7 +170,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
             version: "1.0",
             compiledAt: "2026-12-13T00:00:00.000Z",
             previousVersion: null,
-            releaseNotes: "TOKEN wng_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiMSJ9",
+            releaseNotes: "TOKEN dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiMSJ9",
             counts: { added: 0, updated: 0, retired: 0 },
             items: []
           }

@@ -77,7 +77,7 @@ export async function importHmacSigningKey(jwtSecret: string): Promise<CryptoKey
   );
 }
 
-export async function signWngmanTokenWithKey(
+export async function signDownLockTokenWithKey(
   payload: SignedTokenPayload,
   key: CryptoKey
 ): Promise<string> {
@@ -89,27 +89,27 @@ export async function signWngmanTokenWithKey(
     key,
     toArrayBuffer(new TextEncoder().encode(payloadB64))
   );
-  return `wng_${payloadB64}.${base64UrlEncode(new Uint8Array(sigBuf))}`;
+  return `dl_${payloadB64}.${base64UrlEncode(new Uint8Array(sigBuf))}`;
 }
 
-export async function signWngmanToken(
+export async function signDownLockToken(
   payload: SignedTokenPayload,
   jwtSecret: string
 ): Promise<string> {
   const key = await importHmacSigningKey(jwtSecret);
-  return signWngmanTokenWithKey(payload, key);
+  return signDownLockTokenWithKey(payload, key);
 }
 
-export async function verifyWngmanToken(
+export async function verifyDownLockToken(
   token: string,
   jwtSecret: string,
   nowMs = Date.now()
 ): Promise<SignedTokenPayload | null> {
   const secret = jwtSecret.trim();
-  if (secret.length < 16 || !token.startsWith("wng_")) {
+  if (secret.length < 16 || !token.startsWith("dl_")) {
     return null;
   }
-  const body = token.slice(4);
+  const body = token.slice(3);
   const dotIdx = body.indexOf(".");
   if (dotIdx <= 0) return null;
 
@@ -466,7 +466,7 @@ export async function verifyCrewRequest(
     };
   }
 
-  const rawToken = request.headers.get("X-Wngman-Crew-Token")?.trim() ?? "";
+  const rawToken = request.headers.get("X-DownLock-Crew-Token")?.trim() ?? "";
 
   if (!rawToken) {
     return {
@@ -477,7 +477,7 @@ export async function verifyCrewRequest(
     };
   }
 
-  const verified = await verifyWngmanToken(rawToken, secret, nowMs);
+  const verified = await verifyDownLockToken(rawToken, secret, nowMs);
   if (!verified || verified.role !== "crew") {
     return {
       ok: false,
@@ -558,7 +558,7 @@ export async function verifyAdminRequest(
     };
   }
 
-  const token = request.headers.get("X-Wngman-Admin-Token")?.trim() ?? "";
+  const token = request.headers.get("X-DownLock-Admin-Token")?.trim() ?? "";
   if (!token) {
     return {
       ok: false,
@@ -568,7 +568,7 @@ export async function verifyAdminRequest(
     };
   }
 
-  const payload = await verifyWngmanToken(token, secretCheck.secret, nowMs);
+  const payload = await verifyDownLockToken(token, secretCheck.secret, nowMs);
   const expectedEnv = normalizeAppEnv(env.APP_ENV);
   if (
     !payload ||

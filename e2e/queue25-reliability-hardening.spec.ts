@@ -24,7 +24,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
   }) => {
     let statusShouldRejectNonSession = false;
     await installTypedWorkerApiMocks(page, {
-      crewToken: "wng_q25_session_only_secret.sig",
+      crewToken: "dl_q25_session_only_secret.sig",
       groupId: "GRP_Q25"
     });
 
@@ -137,7 +137,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
     await page.getByRole("button", { name: "737-700", exact: true }).click();
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 
@@ -169,7 +169,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
     for (const u of recordedWsUrls) {
       expect(u).toContain("ticket=GRP_Q25.");
       expect(u).not.toContain("token=");
-      expect(u).not.toContain("wng_q25_session_only_secret");
+      expect(u).not.toContain("dl_q25_session_only_secret");
       expect(u).not.toContain("deviceId=");
     }
 
@@ -190,7 +190,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
       .locator(".modal-box .fleet-pill-btn", { hasText: /^737-700$/ })
       .first()
       .click();
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-toast")).toContainText(
       "LATCH OR RESET OPEN COWLS / DOORS BEFORE CHANGING FLEET"
     );
     await page.keyboard.press("Escape");
@@ -198,7 +198,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
 
     // 4. Simulate peer ac_update carrying an unlisted/legacy open cowl key & verify UNLISTED / PREVIOUS FLEET section across 4 viewports
     const activeTurnId = await page.evaluate(async () => {
-      const dbReq = indexedDB.open("wngman_db_v2");
+      const dbReq = indexedDB.open("downlock_db_v1");
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         dbReq.onsuccess = () => resolve(dbReq.result);
         dbReq.onerror = () => reject(dbReq.error);

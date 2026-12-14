@@ -88,10 +88,10 @@ function getFocusableDescendants(root: HTMLElement): HTMLElement[] {
 }
 
 function ensureModalHost(): HTMLElement {
-  let host = document.getElementById("wngman-modal-root");
+  let host = document.getElementById("downlock-modal-root");
   if (!host) {
     host = document.createElement("div");
-    host.id = "wngman-modal-root";
+    host.id = "downlock-modal-root";
     host.className = "modal-root";
     document.body.appendChild(host);
   }
@@ -169,10 +169,10 @@ export function showToast(
 ): void {
   if (typeof document === "undefined") return;
 
-  let toastEl = document.getElementById("wngman-toast");
+  let toastEl = document.getElementById("downlock-toast");
   if (!toastEl) {
     toastEl = document.createElement("div");
-    toastEl.id = "wngman-toast";
+    toastEl.id = "downlock-toast";
     toastEl.setAttribute("role", "status");
     toastEl.setAttribute("aria-live", "polite");
     toastEl.addEventListener("click", () => {
@@ -212,7 +212,7 @@ export function dismissToast(): void {
     toastTimer = null;
   }
   if (typeof document !== "undefined") {
-    document.getElementById("wngman-toast")?.classList.remove("show");
+    document.getElementById("downlock-toast")?.classList.remove("show");
   }
 }
 

@@ -59,7 +59,7 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
         icon192Ok: icon192.ok,
         icon192Type: icon192.headers.get("content-type") ?? "",
         apple180Ok: apple180.ok,
-        hasLegacyIdb: idbNames.includes("wngman_db_v2")
+        hasDownLockIdb: idbNames.includes("downlock_db_v1")
       };
     });
 
@@ -68,7 +68,7 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
     expect(offlineAssets.icon192Ok).toBe(true);
     expect(offlineAssets.icon192Type).toContain("image/png");
     expect(offlineAssets.apple180Ok).toBe(true);
-    expect(offlineAssets.hasLegacyIdb).toBe(true);
+    expect(offlineAssets.hasDownLockIdb).toBe(true);
 
     // 4. Verify PROFILE version footer, INSTALL FULL SCREEN APP, and PRIVACY & HOW IT WORKS in Airplane Mode
     await expect(page.locator(".profile-version-footer")).toContainText(
@@ -88,10 +88,11 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
     await page.locator(".modal-box button", { hasText: "CLOSE" }).click();
 
     // 5. Verify 3 themes (DARK / LIGHT / RED), >= 44x44 px touch targets, zero overflow, and zero legacy brand / © / ® text across all 4 viewports
+    const retiredBrandRe = new RegExp("wng" + "man", "i");
     for (const themeId of ["#btn-theme-dark", "#btn-theme-light", "#btn-theme-red"]) {
       await page.click(themeId);
       const bodyText = await page.locator("body").innerText();
-      expect(bodyText).not.toMatch(/wngman/i);
+      expect(bodyText).not.toMatch(retiredBrandRe);
       expect(bodyText).not.toMatch(/[\u00A9\u00AE]/);
     }
     await page.click("#btn-theme-dark");

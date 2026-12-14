@@ -55,15 +55,15 @@ function ensureUndoToastDom(): void {
   if (typeof document === "undefined") return;
   if (hostEl && hostEl.isConnected) return;
 
-  const existing = document.getElementById("wngman-undo-toast-host");
+  const existing = document.getElementById("downlock-undo-toast-host");
   if (existing) existing.remove();
 
   hostEl = document.createElement("div");
-  hostEl.id = "wngman-undo-toast-host";
+  hostEl.id = "downlock-undo-toast-host";
   hostEl.className = "undo-toast-host hidden";
 
   pillEl = document.createElement("div");
-  pillEl.id = "wngman-undo-toast";
+  pillEl.id = "downlock-undo-toast";
   pillEl.className = "undo-toast-pill";
   pillEl.setAttribute("role", "status");
   pillEl.setAttribute("aria-live", "polite");
@@ -246,7 +246,7 @@ export function showGlobalUndoToast(request: GlobalUndoToastRequest): void {
   }
 
   // Clear any stale standard bottom toast before displaying Global Undo pill;
-  // any subsequent transient toast auto-lifts above #wngman-undo-toast-host via tokens.css :has()
+  // any subsequent transient toast auto-lifts above #downlock-undo-toast-host via tokens.css :has()
   dismissToast();
   ensureUndoToastDom();
 

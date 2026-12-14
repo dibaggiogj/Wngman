@@ -19,12 +19,11 @@ import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export const CUSTOM_CALC_QR_PREFIX = "DLCALC1:" as const;
-export const LEGACY_CUSTOM_CALC_QR_PREFIX = "WNGCALC1:" as const;
 
 const ALLOWED_WIRE_KEYS = new Set(["v", "n", "p", "i", "m", "u", "x", "k"]);
 const fail = (error: string) => ({ ok: false as const, error });
 const prefixLen = (t: string): number =>
-  t.startsWith(CUSTOM_CALC_QR_PREFIX) ? 8 : t.startsWith(LEGACY_CUSTOM_CALC_QR_PREFIX) ? 9 : 0;
+  t.startsWith(CUSTOM_CALC_QR_PREFIX) ? CUSTOM_CALC_QR_PREFIX.length : 0;
 
 export function isCustomCalcQrText(raw: string): boolean {
   return prefixLen(raw.trim()) > 0;

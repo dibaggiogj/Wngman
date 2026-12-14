@@ -111,7 +111,7 @@ function ensurePocketLockDom(): PocketLockElements {
   renderedSpeakerMuted = null;
 
   const overlay = document.createElement("div");
-  overlay.id = "wngman-pocket-lock";
+  overlay.id = "downlock-pocket-lock";
   overlay.className = "pocket-lock-overlay hidden";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");

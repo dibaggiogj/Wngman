@@ -30,20 +30,15 @@ import { sortFleetCodes } from "@shared/config/fleets";
 import { normalizeStation3 } from "@shared/lib/format";
 
 export const FULL_BACKUP_SCHEMAS = [
-  "downlock_full_backup_zip_v1",
-  "wngman_full_backup_zip_v1"
+  "downlock_full_backup_zip_v1"
 ] as const;
 
 export const LIBRARY_ZIP_SCHEMAS = [
-  "downlock_library_zip_v2",
-  "downlock_library_zip_v1",
-  "wngman_library_zip_v2",
-  "wngman_library_zip_v1"
+  "downlock_library_zip_v2"
 ] as const;
 
 export const WORKSPACE_JSON_SCHEMAS = [
-  "downlock_workspace_v2",
-  "wngman_workspace_v2"
+  "downlock_workspace_v2"
 ] as const;
 
 const FORBIDDEN_PROFILE_KEYS = new Set<string>([

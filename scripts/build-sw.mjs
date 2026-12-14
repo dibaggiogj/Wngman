@@ -8,7 +8,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIST_DIR = join(ROOT, "dist");
 
 if (!existsSync(DIST_DIR)) {
-  console.error("MX Wngman SW build failed: dist/ directory not found. Run vite build first.");
+  console.error("DownLock HUD SW build failed: dist/ directory not found. Run vite build first.");
   process.exit(1);
 }
 
@@ -17,7 +17,7 @@ const { manifestEntries, count, size, warnings } = await getManifest({
   globPatterns: [
     "**/*.{html,js,mjs,css,json,webmanifest,png,jpg,svg,ico,woff2}"
   ],
-  globIgnores: ["sw.js", "**/*.map", "faa/shards/**", "assets/desktop-*"],
+  globIgnores: ["sw.js", "404.html", "**/*.map", "faa/shards/**", "assets/desktop-*"],
   maximumFileSizeToCacheInBytes: 6 * 1024 * 1024
 });
 
@@ -26,7 +26,7 @@ for (const warning of warnings) {
 }
 
 const hash = createHash("sha256")
-  .update("v2-clean-redirect:" + JSON.stringify(manifestEntries))
+  .update("v1-downlock-clean:" + JSON.stringify(manifestEntries))
   .digest("hex")
   .slice(0, 12);
 
@@ -38,11 +38,11 @@ const precacheUrls = Array.from(
   )
 ).sort();
 
-const swSource = `/* MX Wngman — Generated Single-Origin Offline Service Worker (${hash}) */
+const swSource = `/* DownLock HUD — Generated Single-Origin Offline Service Worker (${hash}) */
 "use strict";
 
-const PRECACHE_NAME = "wngman-precache-v2-${hash}";
-const FAA_SHARD_CACHE = "wngman-faa-shards-v2";
+const PRECACHE_NAME = "downlock-precache-v1-${hash}";
+const FAA_SHARD_CACHE = "downlock-faa-shards-v1";
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
 function isUnexpectedHtmlForAsset(pathname, contentType) {
@@ -69,7 +69,7 @@ self.addEventListener("install", (event) => {
 
       async function fetchAndCacheSingleUrl(url) {
         const fetchTarget = url === "/index.html" ? "/" : url;
-        const req = new Request(fetchTarget, { cache: "reload" });
+        const req = new Request(fetchTarget, { cache: "no-store" });
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         try {
@@ -207,4 +207,4 @@ self.addEventListener("fetch", (event) => {
 
 writeFileSync(join(DIST_DIR, "sw.js"), swSource, "utf8");
 const kb = (size / 1024).toFixed(1);
-console.log(`MX Wngman SW generated -> dist/sw.js (${count} precached files, ${kb} KB, hash ${hash}).`);
+console.log(`DownLock HUD SW generated -> dist/sw.js (${count} precached files, ${kb} KB, hash ${hash}).`);

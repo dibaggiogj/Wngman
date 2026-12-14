@@ -30,7 +30,7 @@ function isDisconnectedDbError(err: unknown): boolean {
   return name === "InvalidStateError";
 }
 
-export function openWngmanDb(): Promise<IDBDatabase> {
+export function openDownLockDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
@@ -86,7 +86,7 @@ export function openWngmanDb(): Promise<IDBDatabase> {
 async function withDbConnectionRetry<T>(
   op: (db: IDBDatabase) => Promise<T>
 ): Promise<T> {
-  const db = await openWngmanDb();
+  const db = await openDownLockDb();
   try {
     return await op(db);
   } catch (err: unknown) {
@@ -95,7 +95,7 @@ async function withDbConnectionRetry<T>(
     }
     recordDiagnosticError("IDB", "RECONNECT_AFTER_CLOSE");
     dbPromise = null;
-    const reopened = await openWngmanDb();
+    const reopened = await openDownLockDb();
     return op(reopened);
   }
 }

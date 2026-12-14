@@ -276,9 +276,9 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
 
     const rawZipStr = zipBuffer.toString("utf8");
     for (const forbidden of [
-      "WNGCREW2:",
+      "DLCREW1:",
       "DLSPACE1:",
-      "wng_eyJ",
+      "dl_eyJ",
       "crewToken",
       "crewGroupId",
       "crewSharePayload"

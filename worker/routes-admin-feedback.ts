@@ -4,8 +4,8 @@ import {
   isAllowedAdminEmail,
   isPbkdf2HashMisconfigured,
   resolveDedicatedAdminJwtSecret,
-  signWngmanToken,
-  signWngmanTokenWithKey,
+  signDownLockToken,
+  signDownLockTokenWithKey,
   verifyAdminPasswordPbkdf2,
   verifyAdminRequest,
   verifyTotpCodeReturningStep
@@ -47,7 +47,7 @@ async function attachSignedGroupCrewToken(
   jwtSecret: string,
   appEnv?: string
 ): Promise<AdminCrewGroupRecord & { readonly crewToken: string }> {
-  const crewToken = await signWngmanToken(
+  const crewToken = await signDownLockToken(
     {
       role: "crew",
       typ: "crew_invite",
@@ -85,7 +85,7 @@ export async function handlePublicFeedbackRoute(
   const body = parsed.data;
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
   const cleanDevice =
-    (body.deviceId || request.headers.get("X-Wngman-Device-Id") || "").trim().slice(0, 48) ||
+    (body.deviceId || request.headers.get("X-DownLock-Device-Id") || "").trim().slice(0, 48) ||
     "anon";
   if (
     !checkEdgeRateLimit(`feedback:${ip}:${cleanDevice}`, 10, 60_000) ||
@@ -241,7 +241,7 @@ export async function handleAdminRoutes(
     const sessionVersion = Math.max(1, Number(completeJson.sessionVersion) || 1);
 
     const now = Date.now();
-    const adminToken = await signWngmanToken(
+    const adminToken = await signDownLockToken(
       {
         role: "admin",
         typ: "admin_session",
@@ -411,7 +411,7 @@ export async function handleAdminRoutes(
     const withTokens = await Promise.all(
       (data.groups ?? []).map(async (g) => ({
         ...g,
-        crewToken: await signWngmanTokenWithKey(
+        crewToken: await signDownLockTokenWithKey(
           {
             role: "crew",
             typ: "crew_invite",
@@ -602,7 +602,7 @@ export async function handleAdminRoutes(
   if (path === "/api/admin/crew-qr" && request.method === "GET") {
     const r = await stub.fetch("https://internal/invite-version");
     const meta = (await r.json()) as InviteMetaDto;
-    const crewToken = await signWngmanToken(
+    const crewToken = await signDownLockToken(
       {
         role: "crew",
         typ: "crew_invite",
@@ -631,7 +631,7 @@ export async function handleAdminRoutes(
     });
     const meta = (await r.json()) as InviteMetaDto;
     await invalidateGroupPolicyCache(env.APP_ENV);
-    const crewToken = await signWngmanToken(
+    const crewToken = await signDownLockToken(
       {
         role: "crew",
         typ: "crew_invite",

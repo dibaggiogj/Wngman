@@ -46,7 +46,7 @@ export interface FlightLookupResponse {
   readonly fleet?: string;
 }
 
-const AC_PHOTOS_ROOT = "wngman/ac-photos";
+const AC_PHOTOS_ROOT = "downlock/ac-photos";
 
 export function isCrewFlightAuthRejectedError(err: unknown): boolean {
   return (

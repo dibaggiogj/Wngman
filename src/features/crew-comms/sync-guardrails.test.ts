@@ -74,15 +74,13 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     vi.restoreAllMocks();
   });
 
-  it("detects *.pages.dev preview hostnames without blocking downlockhud.app, staging.downlockhud.app, wngman.app, or staging.wngman.app", () => {
+  it("detects *.pages.dev preview hostnames without blocking downlockhud.app or staging.downlockhud.app", () => {
     expect(isPagesPreviewHostname("downlockhud.app")).toBe(false);
     expect(isPagesPreviewHostname("staging.downlockhud.app")).toBe(false);
-    expect(isPagesPreviewHostname("wngman.app")).toBe(false);
-    expect(isPagesPreviewHostname("staging.wngman.app")).toBe(false);
     expect(isPagesPreviewHostname("localhost")).toBe(false);
     expect(isPagesPreviewHostname("127.0.0.1")).toBe(false);
     expect(isPagesPreviewHostname("preview-branch.downlock-hud.pages.dev")).toBe(true);
-    expect(isPagesPreviewHostname("wngman.pages.dev")).toBe(true);
+    expect(isPagesPreviewHostname("downlock-staging.pages.dev")).toBe(true);
   });
 
   it("blocks manual SYNC while Crew-locked, enforces 3s cooldown when unlocked, and fires ZERO Flight or Weather requests", async () => {
@@ -129,7 +127,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
 
     // Unlock Crew Access
     await updateProfile({
-      crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+      crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
       crewGroupId: "KR9X2P4M"
     });
     expect(hasCrewAccess()).toBe(true);
@@ -157,7 +155,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
       instantSpinStop: true
     });
     expect(offRes).toEqual({ executed: true, offline: true });
-    expect(document.getElementById("wngman-toast")?.textContent).toBe(
+    expect(document.getElementById("downlock-toast")?.textContent).toBe(
       "OFFLINE — LOCAL DATA SAFE"
     );
 
@@ -169,7 +167,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
 
   it("runs a station-valid HTTP probe after 2 consecutive 1006 WS drops, tearing down revoked tokens while keeping 100% of local data", async () => {
     await updateProfile({
-      crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjF9.sig",
+      crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjF9.sig",
       crewGroupId: "KR9X2P4M"
     });
     const opened = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
@@ -220,7 +218,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
 
   it("halts infinite 1006 loops on captive-portal HTML or *.pages.dev preview hosts and recovers on socket open", async () => {
     await updateProfile({
-      crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+      crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
       crewGroupId: "KR9X2P4M"
     });
 
@@ -244,7 +242,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     expect(getConsecutive1006Count()).toBe(0);
 
     // Preview host suppresses WS retry immediately
-    setHostnameOverrideForTests("branch.wngman.pages.dev");
+    setHostnameOverrideForTests("branch.downlock-staging.pages.dev");
     const previewDecision = await evaluateWebSocketCloseRetry(1006, false);
     expect(previewDecision.shouldScheduleRetry).toBe(false);
   });
@@ -252,7 +250,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
   it("Q9.1: closing out and immediately re-adding the same tail keeps tab open, preserves work history & ETOPS memory, leaks zero photos, and handles legacy missing-turnId peer closeouts", async () => {
     bindAircraftSyncLifecycle();
     await updateProfile({
-      crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+      crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
       crewGroupId: "KR9X2P4M"
     });
 

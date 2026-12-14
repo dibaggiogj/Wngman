@@ -29,7 +29,6 @@ import {
   CUSTOM_CALC_QR_PREFIX,
   decodeCustomCalcQrPayload,
   encodeCustomCalcQrPayload,
-  LEGACY_CUSTOM_CALC_QR_PREFIX,
   openImportFormulaPreviewModal
 } from "@features/qr-sync/qr-calc";
 import { encodeQrMatrix } from "@features/qr-sync/qr-encoder";
@@ -306,7 +305,7 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     expect(overCap.ok).toBe(false);
   });
 
-  it("encodes/decodes DLCALC1: & legacy WNGCALC1: optically, handles SAVE AS COPY vs REPLACE EXISTING, and isolates SCAN CREW QR", async () => {
+  it("encodes/decodes DLCALC1: optically, rejects non-DLCALC1 prefixes cleanly, handles SAVE AS COPY vs REPLACE EXISTING, and isolates SCAN CREW QR", async () => {
     const first = await saveCustomCalc({
       name: "RIVET PITCH",
       purpose: "Edge margin check",
@@ -355,11 +354,9 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     expect(decoded.draft.name).toBe("RIVET PITCH");
     expect(decoded.draft.mode).toBe("solver");
 
-    // Legacy WNGCALC1: acceptance
-    const legacyText = `${LEGACY_CUSTOM_CALC_QR_PREFIX}${qrText.slice(CUSTOM_CALC_QR_PREFIX.length)}`;
-    expect(parseSafeLibraryZipUrl(legacyText)).toEqual({ kind: "not_url" });
-    const legacyDecoded = decodeCustomCalcQrPayload(legacyText);
-    expect(legacyDecoded.ok).toBe(true);
+    // Unrecognized formula prefix fails closed
+    const badPrefixText = `UNKNOWN1:${qrText.slice(CUSTOM_CALC_QR_PREFIX.length)}`;
+    expect(decodeCustomCalcQrPayload(badPrefixText).ok).toBe(false);
 
     // Reject malicious/malformed payloads with 0 IDB mutations
     const badFnQr = packCompressedJson(CUSTOM_CALC_QR_PREFIX, { v: 1, n: "BAD", x: "eval(1)" });

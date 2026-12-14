@@ -490,7 +490,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     });
   });
 
-  it("persists multi-photo SHIFT BOARD under wngman/home-board/*, auto-expands on capture, and clears independently of NOTEPAD / PHOTOS", async () => {
+  it("persists multi-photo SHIFT BOARD under downlock/home-board/*, auto-expands on capture, and clears independently of NOTEPAD / PHOTOS", async () => {
     expect(getHomeWorkspace().boardPhotos).toHaveLength(0);
     expect(getHomeWorkspace().boardExpanded).toBe(false);
 
@@ -502,13 +502,13 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       480
     );
 
-    // 1. Capture Board Photo 1 while empty -> auto-expands and writes under wngman/home-board/*
+    // 1. Capture Board Photo 1 while empty -> auto-expands and writes under downlock/home-board/*
     const b1 = await addShiftBoardPhoto(
       new Blob([new Uint8Array([1, 2, 3, 4])], { type: "image/webp" }),
       1280,
       720
     );
-    expect(b1.opfsPath.startsWith("wngman/home-board/")).toBe(true);
+    expect(b1.opfsPath.startsWith("downlock/home-board/")).toBe(true);
     expect(getHomeWorkspace().boardExpanded).toBe(true);
     expect(getHomeWorkspace().boardActivePhotoId).toBe(b1.id);
 
@@ -545,7 +545,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     expect(getHomeWorkspace().boardPhotos).toHaveLength(1);
     expect(await readShiftBoardPhotoBlob(b2.id)).not.toBeNull();
 
-    // 6. Add another note/photo and clear SHIFT BOARD -> purges wngman/home-board/* without touching NOTEPAD / PHOTOS
+    // 6. Add another note/photo and clear SHIFT BOARD -> purges downlock/home-board/* without touching NOTEPAD / PHOTOS
     await addHomeNote("KEEP THIS SHIFT NOTE", "SMITH J.");
     const notePhoto2 = await addHomePhoto(
       new Blob([new Uint8Array([11, 22])], { type: "image/webp" }),

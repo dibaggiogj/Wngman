@@ -49,12 +49,12 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
     const headersA = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": tokenA
+      "X-DownLock-Crew-Token": tokenA
     };
     const headersB = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": tokenB
+      "X-DownLock-Crew-Token": tokenB
     };
 
     // 1. HSTS, X-Frame-Options, Referrer-Policy, and Cache-Control: private, no-store on Worker responses + downlockhud.com 308 redirect
@@ -304,13 +304,13 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
     const crewHeaders = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": crewToken
+      "X-DownLock-Crew-Token": crewToken
     };
 
     // 1. /api/room/ws without valid Origin header is rejected with 403 FORBIDDEN_ORIGIN
     const wsNoOrigin = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/room/ws?station=KDAL&roomId=ac:KDAL:N737SW", {
-        headers: { Upgrade: "websocket", "X-Wngman-Crew-Token": crewToken }
+        headers: { Upgrade: "websocket", "X-DownLock-Crew-Token": crewToken }
       }),
       env,
       ctx
@@ -428,7 +428,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
     const adminHeaders = {
       Origin: "https://downlockhud.app",
       "Content-Type": "application/json",
-      "X-Wngman-Admin-Token": adminToken
+      "X-DownLock-Admin-Token": adminToken
     };
 
     const page1Res = await workerEntry.fetch(

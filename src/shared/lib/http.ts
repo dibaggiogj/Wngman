@@ -154,8 +154,8 @@ async function executeJsonRequest<T>(
 
   if (safePath.startsWith("/api/")) {
     const devId = authProviders.getDeviceId?.()?.trim() ?? "";
-    if (devId && !headers["X-Wngman-Device-Id"]) {
-      headers["X-Wngman-Device-Id"] = devId;
+    if (devId && !headers["X-DownLock-Device-Id"]) {
+      headers["X-DownLock-Device-Id"] = devId;
     }
   }
 
@@ -164,13 +164,13 @@ async function executeJsonRequest<T>(
     if (!token) {
       throw new ApiError("CREW INVITE REQUIRED", "CREW_TOKEN_MISSING", 401, false);
     }
-    headers["X-Wngman-Crew-Token"] = token;
+    headers["X-DownLock-Crew-Token"] = token;
   } else if (auth === "admin") {
     const token = authProviders.getAdminToken?.() ?? "";
     if (!token) {
       throw new ApiError("ADMIN UNLOCK REQUIRED", "ADMIN_TOKEN_MISSING", 401, false);
     }
-    headers["X-Wngman-Admin-Token"] = token;
+    headers["X-DownLock-Admin-Token"] = token;
   }
 
   let serializedBody: string | undefined;

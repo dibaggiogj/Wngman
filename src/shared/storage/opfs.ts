@@ -56,7 +56,7 @@ export function canonicalizeOpfsPath(rawPath: string): string {
       throw new Error("INVALID_OPFS_PATH_SEGMENT");
     }
   }
-  const withRoot = parts[0] === "wngman" ? parts : ["wngman", ...parts];
+  const withRoot = parts[0] === "downlock" ? parts : ["downlock", ...parts];
   return withRoot.join("/");
 }
 

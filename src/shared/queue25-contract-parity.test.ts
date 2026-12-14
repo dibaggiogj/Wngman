@@ -8,7 +8,7 @@ import { normalizeStation3, parseTailOrNoseInput } from "@shared/lib/format";
 import {
   classifyOpfsWorkerErrorCode,
   handleRequest,
-  normalizeWngmanSegments,
+  normalizeDownLockSegments,
   type OpfsWorkerResponse
 } from "@shared/storage/opfs.worker";
 import {
@@ -138,20 +138,20 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
     }
   });
 
-  it("opfs.worker.ts: blocks path traversal, normalizes wngman/ root, executes atomic write/read/delete/deletePrefix, and classifies QuotaExceededError", async () => {
-    expect(normalizeWngmanSegments("ac-photos/ac_1/p1.webp")).toEqual([
-      "wngman",
+  it("opfs.worker.ts: blocks path traversal, normalizes downlock/ root, executes atomic write/read/delete/deletePrefix, and classifies QuotaExceededError", async () => {
+    expect(normalizeDownLockSegments("ac-photos/ac_1/p1.webp")).toEqual([
+      "downlock",
       "ac-photos",
       "ac_1",
       "p1.webp"
     ]);
-    expect(() => normalizeWngmanSegments("../secret.txt")).toThrow(
+    expect(() => normalizeDownLockSegments("../secret.txt")).toThrow(
       "INVALID_OPFS_PATH_SEGMENT"
     );
-    expect(() => normalizeWngmanSegments("wngman/../../etc/passwd")).toThrow(
+    expect(() => normalizeDownLockSegments("downlock/../../etc/passwd")).toThrow(
       "INVALID_OPFS_PATH_SEGMENT"
     );
-    expect(() => normalizeWngmanSegments("   ")).toThrow("EMPTY_OPFS_PATH");
+    expect(() => normalizeDownLockSegments("   ")).toThrow("EMPTY_OPFS_PATH");
 
     const quotaErr = new DOMException("Disk full", "QuotaExceededError");
     expect(classifyOpfsWorkerErrorCode(quotaErr)).toBe("QUOTA_EXCEEDED");
@@ -235,19 +235,19 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
 
     const payload = new Uint8Array([10, 20, 30, 40]).buffer;
     await handleRequest(
-      { id: "op_w1", op: "write", path: "wngman/docs/test.bin", buffer: payload },
+      { id: "op_w1", op: "write", path: "downlock/library-docs/test.bin", buffer: payload },
       post
     );
     await handleRequest(
-      { id: "op_r1", op: "read", path: "wngman/docs/test.bin" },
+      { id: "op_r1", op: "read", path: "downlock/library-docs/test.bin" },
       post
     );
     await handleRequest(
-      { id: "op_d1", op: "deletePrefix", prefix: "wngman/docs" },
+      { id: "op_d1", op: "deletePrefix", prefix: "downlock/library-docs" },
       post
     );
     await handleRequest(
-      { id: "op_r2", op: "read", path: "wngman/docs/test.bin" },
+      { id: "op_r2", op: "read", path: "downlock/library-docs/test.bin" },
       post
     );
 

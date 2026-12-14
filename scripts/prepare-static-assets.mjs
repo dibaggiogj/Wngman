@@ -18,7 +18,7 @@ const PUBLIC_DIR = join(ROOT, "public");
 const VENDOR_DIR = join(PUBLIC_DIR, "vendor");
 const FAA_DIR = join(PUBLIC_DIR, "faa");
 
-const LEGACY_GRAPHICS = ["logo-dark.jpg", "logo-light.jpg", "b737-divider.png"];
+const REQUIRED_GRAPHICS = ["b737-divider.png"];
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -173,7 +173,7 @@ export function buildMonogramPng(size) {
 }
 
 function stageRootGraphics() {
-  for (const name of LEGACY_GRAPHICS) {
+  for (const name of REQUIRED_GRAPHICS) {
     const rootFile = join(ROOT, name);
     const pubFile = join(PUBLIC_DIR, name);
     if (existsSync(rootFile) && !existsSync(pubFile)) {

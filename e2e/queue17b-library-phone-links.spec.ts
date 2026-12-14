@@ -228,7 +228,7 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
 
     // 1-tap number copy + clipboard-blocked read-only modal fallback
     await page.locator("#lib-phone-table .lib-phone-num-btn").nth(1).click();
-    await expect(page.locator("#wngman-toast")).toHaveText("NUMBER COPIED");
+    await expect(page.locator("#downlock-toast")).toHaveText("NUMBER COPIED");
     expect(
       await page.evaluate(
         () => (window as Window & { __lastCopiedText?: string }).__lastCopiedText ?? ""
@@ -336,7 +336,7 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
     await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await page.locator("#lib-links-list .lib-link-row-btn").nth(0).click();
-    await expect(page.locator("#wngman-toast")).toHaveText(
+    await expect(page.locator("#downlock-toast")).toHaveText(
       "CONNECT TO INTERNET TO OPEN EXTERNAL LINK"
     );
     const offlineCalls = await page.evaluate(
@@ -352,7 +352,7 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
       "Official FAA ADs & MMEL window"
     );
     await page.click("#btn-link-sheet-copy");
-    await expect(page.locator("#wngman-toast")).toHaveText("URL COPIED");
+    await expect(page.locator("#downlock-toast")).toHaveText("URL COPIED");
     expect(
       await page.evaluate(
         () => (window as Window & { __lastCopiedText?: string }).__lastCopiedText ?? ""

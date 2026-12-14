@@ -423,10 +423,10 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
 
 .closeout-cowl-warning { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--red-soft); border: 2px solid var(--red); text-align: center; }
 .closeout-cowl-warning-text { font-size: 0.84rem; font-weight: 900; color: var(--text); line-height: 1.35; }
-.flash-warn-tri { color: var(--red-ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; animation: wng-flash-tri 0.7s steps(2, end) infinite; }
+.flash-warn-tri { color: var(--red-ink); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; animation: dl-flash-tri 0.7s steps(2, end) infinite; }
 .flash-warn-tri .ui-svg-icon { width: 1.3rem; height: 1.3rem; }
 
-@keyframes wng-flash-tri {
+@keyframes dl-flash-tri {
   0%, 49% { opacity: 1; color: var(--red-ink); }
   50%, 100% { opacity: 0.22; color: var(--accent-ink); }
 }
@@ -436,7 +436,7 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
 .toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
 .toast.success { border-color: var(--green); color: var(--green-ink); }
 .toast.error { border-color: var(--red); color: var(--red-ink); }
-body:has(#wngman-undo-toast-host:not(.hidden)) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+body:has(#downlock-undo-toast-host:not(.hidden)) .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 
 /* Global 5-Second ↩ UNDO Toast (Right of Left Rail, Above Modal Z-Index) */
 .undo-toast-host { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-undo-toast); display: flex; justify-content: center; align-items: flex-end; pointer-events: none; padding: 0 calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(var(--rail-width) + env(safe-area-inset-left, 0px) + 12px); }
@@ -457,7 +457,7 @@ html[data-theme="light"] .undo-toast-pill { background-color: var(--surface); }
 .return-to-top-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); background-color: var(--surface-hover); }
 .return-to-top-btn:active:not(:disabled) { transform: scale(0.95); }
 body:has(.modal-overlay) .return-to-top-btn,
-body:has(#wngman-undo-toast-host:not(.hidden)) .return-to-top-btn,
+body:has(#downlock-undo-toast-host:not(.hidden)) .return-to-top-btn,
 body:has(.toast.show) .return-to-top-btn,
 body:has(#page-comms:not(.hidden)) .return-to-top-btn,
 body:has(.dictation-hud:not(.hidden)) .return-to-top-btn,

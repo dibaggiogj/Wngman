@@ -432,7 +432,7 @@ async function main() {
   const existingPack = join(FAA_OUT_DIR, "commercial-pack.json");
 
   if (!zipBytes && !args.includes("--seed") && existsSync(existingPack)) {
-    console.log("MX Wngman FAA pack already present — skipping seed overwrite.");
+    console.log("DownLock HUD FAA pack already present — skipping seed overwrite.");
     return;
   }
 
@@ -470,13 +470,13 @@ async function main() {
   }
 
   console.log(
-    `MX Wngman FAA pack written: ${Object.keys(commercialTails).length} commercial tails, ${Object.keys(gaShards).length} GA shards.`
+    `DownLock HUD FAA pack written: ${Object.keys(commercialTails).length} commercial tails, ${Object.keys(gaShards).length} GA shards.`
   );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main().catch((err) => {
-    console.error("MX Wngman FAA build failed:", err);
+    console.error("DownLock HUD FAA build failed:", err);
     process.exit(1);
   });
 }

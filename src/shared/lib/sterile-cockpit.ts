@@ -80,10 +80,10 @@ export function isSterileCockpitActive(): boolean {
   if (voiceDictationOpen) return true;
   if (activeVoiceProvider?.()) return true;
   if (typeof document !== "undefined") {
-    if (document.querySelector("#wngman-dictation-hud:not(.hidden)")) {
+    if (document.querySelector("#downlock-dictation-hud:not(.hidden)")) {
       return true;
     }
-    if (document.querySelector("#wngman-pocket-lock:not(.hidden)")) {
+    if (document.querySelector("#downlock-pocket-lock:not(.hidden)")) {
       return true;
     }
   }

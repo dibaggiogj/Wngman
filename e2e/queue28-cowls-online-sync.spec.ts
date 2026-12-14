@@ -108,7 +108,7 @@ test.describe("DownLock HUD Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap 
     });
 
     await installTypedWorkerApiMocks(page, {
-      crewToken: "wng_q28_e2e_session.sig",
+      crewToken: "dl_q28_e2e_session.sig",
       groupId: "GRP_Q28",
       flightResponse: {
         status: 200,
@@ -277,7 +277,7 @@ test.describe("DownLock HUD Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap 
     await page.getByRole("button", { name: "737-800", exact: true }).click();
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 

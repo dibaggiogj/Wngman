@@ -171,8 +171,8 @@ async function mockCrewApis(page: Page): Promise<void> {
     if (url.includes("/api/crew/unlock")) {
       return fulfillJson({
         ok: true,
-        crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJHUFBfUTE3IiwidjoxfQ.sig",
-        inviteToken: "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IkdSUF9RMTciLCJ2IjoxfQ.sig",
+        crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJHUFBfUTE3IiwidjoxfQ.sig",
+        inviteToken: "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IkdSUF9RMTciLCJ2IjoxfQ.sig",
         groupId: "GRP_Q17",
         isGrace: false,
         graceExpiresAt: null
@@ -218,7 +218,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await page.getByRole("button", { name: "737-800", exact: true }).click();
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 
@@ -265,7 +265,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
 
     // Short tap (< 700ms) fires calm cue without transmitting
     await holdElementForMs(page, chips.first(), 180);
-    await expect(page.locator("#wngman-toast")).toHaveText("PRESS & HOLD TO SEND");
+    await expect(page.locator("#downlock-toast")).toHaveText("PRESS & HOLD TO SEND");
     await expect(page.locator("#page-comms .chat-quick-ping")).toHaveCount(0);
 
     // Steady >= 700ms hold transmits tactical strip in slashed-zero tabular-nums
@@ -317,7 +317,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     expect(offlineOpacity).toBe("1");
 
     await chips.first().click({ force: true });
-    await expect(page.locator("#wngman-toast")).toHaveText("OFFLINE — REQUIRES SIGNAL");
+    await expect(page.locator("#downlock-toast")).toHaveText("OFFLINE — REQUIRES SIGNAL");
     await expect(page.locator("#page-comms .chat-quick-ping")).toHaveCount(1);
 
     // 2. Verify identical Quick-Pings drawer inside Aircraft Lobby
@@ -410,7 +410,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     const copyBtn = recapBody.locator(".history-recap-copy-btn");
     await expectTouch44(copyBtn);
     await copyBtn.click();
-    await expect(page.locator("#wngman-toast")).toHaveText("SHIFT RECAP COPIED");
+    await expect(page.locator("#downlock-toast")).toHaveText("SHIFT RECAP COPIED");
     const copiedRecap = await page.evaluate(
       () => (window as Window & { __lastCopiedText?: string }).__lastCopiedText ?? ""
     );
@@ -465,7 +465,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
       "tel:+12145550199"
     );
     await page.click("#btn-card-phone-copy");
-    await expect(page.locator("#wngman-toast")).toHaveText("PHONE NUMBER COPIED");
+    await expect(page.locator("#downlock-toast")).toHaveText("PHONE NUMBER COPIED");
 
     // Online https:// chip opens Class 1 OPEN EXTERNAL LINK modal (closeOnBackdrop: false)
     await urlChips.first().click();
@@ -497,7 +497,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await urlChips.first().click();
-    await expect(page.locator("#wngman-toast")).toHaveText(
+    await expect(page.locator("#downlock-toast")).toHaveText(
       "CONNECT TO INTERNET TO OPEN EXTERNAL LINK"
     );
     await expect(page.locator("#card-url-confirm-host")).toHaveCount(0);

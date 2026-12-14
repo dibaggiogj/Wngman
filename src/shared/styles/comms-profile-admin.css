@@ -33,9 +33,9 @@
 .lobby-card.lobby-card-ac { padding-right: 6px; border-bottom: 1px solid var(--border); }
 .lobby-card:hover:not(:disabled) { background-color: var(--surface-hover); }
 .lobby-card.has-unread { background-color: var(--blue-tint); }
-.lobby-card.hotmic-flash, .lobby-card.has-unread.hotmic-flash { animation: wng-lobby-hotmic 1.15s ease-in-out infinite; }
+.lobby-card.hotmic-flash, .lobby-card.has-unread.hotmic-flash { animation: dl-lobby-hotmic 1.15s ease-in-out infinite; }
 
-@keyframes wng-lobby-hotmic {
+@keyframes dl-lobby-hotmic {
   0%, 100% { background-color: transparent; }
   50% { background-color: var(--blue-soft); }
 }

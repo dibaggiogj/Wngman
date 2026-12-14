@@ -27,10 +27,10 @@ async function callWorker(
     headers["Content-Type"] = "application/json";
   }
   if (options?.crewToken) {
-    headers["X-Wngman-Crew-Token"] = options.crewToken;
+    headers["X-DownLock-Crew-Token"] = options.crewToken;
   }
   if (options?.deviceId) {
-    headers["X-Wngman-Device-Id"] = options.deviceId;
+    headers["X-DownLock-Device-Id"] = options.deviceId;
   }
   if (options?.ip) {
     headers["CF-Connecting-IP"] = options.ip;
@@ -48,7 +48,7 @@ async function callWorker(
   } as unknown as ExecutionContext;
 
   const res = await workerEntry.fetch(
-    new Request(`https://wngman.app${path}`, {
+    new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
       ...(options?.body !== undefined

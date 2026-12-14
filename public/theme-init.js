@@ -4,7 +4,7 @@
 (function () {
   var theme = "dark";
   try {
-    var stored = localStorage.getItem("wngman_theme_v2");
+    var stored = localStorage.getItem("downlock_theme_v1");
     if (stored === "light" || stored === "red" || stored === "dark") {
       theme = stored;
     }

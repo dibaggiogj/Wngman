@@ -107,7 +107,7 @@ export interface WorkHistoryDateGroup {
   readonly entries: readonly WorkHistoryEntry[];
 }
 
-const THEME_STORAGE_KEY = "wngman_theme_v2";
+const THEME_STORAGE_KEY = "downlock_theme_v1";
 
 export function sanitizeThemeMode(raw: unknown): ThemeMode {
   return raw === "light" || raw === "red" || raw === "dark" ? raw : "dark";
@@ -144,8 +144,8 @@ export function parseUnsignedCrewTokenClaims(tokenRaw: string): {
   readonly deviceId?: string;
 } | null {
   const tok = tokenRaw.trim();
-  if (!tok.startsWith("wng_")) return null;
-  const body = tok.slice(4);
+  if (!tok.startsWith("dl_")) return null;
+  const body = tok.slice(3);
   const dotIdx = body.indexOf(".");
   if (dotIdx <= 0) return null;
   const b64Url = body.slice(0, dotIdx);

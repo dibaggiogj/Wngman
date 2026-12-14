@@ -39,7 +39,7 @@ async function postJson(
   const headers: Record<string, string> = {
     Origin: APP_ORIGIN,
     "Content-Type": "application/json",
-    ...(crewToken ? { "X-Wngman-Crew-Token": crewToken } : {}),
+    ...(crewToken ? { "X-DownLock-Crew-Token": crewToken } : {}),
     ...(extraHeaders ?? {})
   };
   return workerEntry.fetch(
@@ -74,7 +74,7 @@ async function fetchLiveBoardTails(
   const ctx = createMockExecutionContext();
   const res = await workerEntry.fetch(
     new Request(`${APP_ORIGIN}/api/aircraft/board?station=${station}`, {
-      headers: { Origin: APP_ORIGIN, "X-Wngman-Crew-Token": crewToken }
+      headers: { Origin: APP_ORIGIN, "X-DownLock-Crew-Token": crewToken }
     }),
     env,
     ctx
@@ -207,7 +207,7 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
         callsign: "JONES, M."
       },
       spectator.crewToken,
-      { "X-Wngman-Device-Id": "dev_creator_real" }
+      { "X-DownLock-Device-Id": "dev_creator_real" }
     );
     expect(spoofedLeaveRes.status).toBe(200);
     expect(await spoofedLeaveRes.json()).toEqual({
@@ -494,7 +494,7 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
     // Re-attach Invariant: GET /api/aircraft/sync hydrates live turnId + open items and re-adds caller to turnParticipants
     const syncRes = await workerEntry.fetch(
       new Request(`${APP_ORIGIN}/api/aircraft/sync?station=KDAL&tail=N202BB`, {
-        headers: { Origin: APP_ORIGIN, "X-Wngman-Crew-Token": mech.crewToken }
+        headers: { Origin: APP_ORIGIN, "X-DownLock-Crew-Token": mech.crewToken }
       }),
       env,
       ctx

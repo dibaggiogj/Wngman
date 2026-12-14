@@ -444,9 +444,9 @@ export async function detachAircraftTab(
 
   // 5. Delete aircraft tab record from IndexedDB and purge ephemeral OPFS photos
   await idbDelete(IDB_STORES.AIRCRAFT_TABS, target.id);
-  await deleteLocalPrefix(`wngman/ac-photos/${target.id}`);
+  await deleteLocalPrefix(`downlock/ac-photos/${target.id}`);
 
-  // 6. Broadcast tab removal over BroadcastChannel("wngman_tab_sync_v1") with echo suppression
+  // 6. Broadcast tab removal over BroadcastChannel("downlock_tab_sync_v1") with echo suppression
   recordOutgoingTabAircraftOp({
     tail: target.tail,
     stationIcao: target.stationIcao,

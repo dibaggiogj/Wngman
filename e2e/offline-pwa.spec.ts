@@ -227,7 +227,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
           body: JSON.stringify({
             ok: true,
             adminToken: "e2e_test_admin_token_v2",
-            email: "owner@wngman.app"
+            email: "owner@downlockhud.app"
           })
         });
         return;
@@ -249,12 +249,12 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
                 graceExpiresAt: Date.now() + 5 * 86_400_000,
                 graceDays: 7,
                 rotatedAt: Date.now() - 86_400_000,
-                backupCode: "WNG-4829-KILO",
+                backupCode: "DL-4829-KILO",
                 headcountLimit: 250,
                 blockOverLimit: false,
                 activeDevices30d: 14,
                 status: "ACTIVE",
-                crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig"
+                crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig"
               }
             ]
           })
@@ -288,7 +288,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     for (let i = 0; i < 5; i++) {
       await page.click(".profile-version-footer");
     }
-    await page.fill('.modal-box input[type="email"]', "owner@wngman.app");
+    await page.fill('.modal-box input[type="email"]', "owner@downlockhud.app");
     await page.fill('.modal-box input[type="password"]', "test-password-123");
     await page.fill('.modal-box input[inputmode="numeric"]', "123456");
     await page.click('.modal-box button[type="submit"]');
@@ -341,10 +341,10 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     const backupPrintChk = page.locator("#chk-qr-print-backup-code");
     await expect(backupPrintChk).not.toBeChecked();
     await page.locator(".modal-box button", { hasText: "PRINT QR" }).click();
-    await expect(page.locator("#wngman-qr-print-sheet")).toContainText("DOWNLOCK HUD — CREW ACCESS QR");
-    await expect(page.locator("#wngman-qr-print-sheet")).not.toContainText("WNG-4829-KILO");
+    await expect(page.locator("#downlock-qr-print-sheet")).toContainText("DOWNLOCK HUD — CREW ACCESS QR");
+    await expect(page.locator("#downlock-qr-print-sheet")).not.toContainText("DL-4829-KILO");
     await page.locator(".modal-box button", { hasText: "DONE" }).click();
-    await expect(page.locator("#wngman-qr-print-sheet")).toHaveCount(0);
+    await expect(page.locator("#downlock-qr-print-sheet")).toHaveCount(0);
 
     await page.locator("#page-admin button", { hasText: "← PROFILE" }).click();
 
@@ -671,7 +671,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#lobbies-offline-unlock-note")).toContainText(
       "CONNECT TO INTERNET TO UNLOCK CREW COMMS"
     );
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#lobbies-offline-unlock-note")).toBeVisible();
 

@@ -26,7 +26,7 @@ async function expectZeroHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBe(false);
 }
 
-test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather & Contextual Sync", () => {
+test.describe("DownLock HUD Build Queue #6 — UI Polish, Unified Lookup, Weather & Contextual Sync", () => {
   test("verifies Q6.4, Q6.6–Q6.12 across 390x844, 844x390, and 834x1194 in dark & light themes (Airplane Mode safe)", async ({
     page,
     context
@@ -147,7 +147,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
 
     // Trigger transient toast and verify bottom-center positioning right of Left Rail (never covering top controls)
     await page.click("#page-overview .btn-icon-refresh");
-    const toastEl = page.locator("#wngman-toast");
+    const toastEl = page.locator("#downlock-toast");
     await expect(toastEl).toHaveClass(/show/);
     const toastBox = await toastEl.boundingBox();
     const railBox = await page.locator(".left-rail").boundingBox();
@@ -241,8 +241,8 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
           contentType: "application/json",
           body: JSON.stringify({
             ok: true,
-            crewToken: "wng_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
-            inviteToken: "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
+            crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+            inviteToken: "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
             groupId: "KR9X2P4M",
             isGrace: false,
             graceExpiresAt: null
@@ -319,7 +319,7 @@ test.describe("MX Wngman Build Queue #6 — UI Polish, Unified Lookup, Weather &
 
     // Q6.3: Unlock Crew Access -> #btn-rail-sync immediately appears without reload
     await expect(ipadPage.locator("#btn-rail-sync")).toBeHidden();
-    await ipadPage.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await ipadPage.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await ipadPage.click("#btn-lobbies-unlock-code");
     const syncBtn = ipadPage.locator("#btn-rail-sync");
     await expect(syncBtn).toBeVisible();

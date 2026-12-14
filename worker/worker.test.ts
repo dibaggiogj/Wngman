@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearEdgeRateLimitsForTests, computeTotpCode, signWngmanToken } from "./auth";
+import { clearEdgeRateLimitsForTests, computeTotpCode, signDownLockToken } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import { parseNwsWindSpeedKt } from "./routes-weather-tiles";
@@ -23,7 +23,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       "http://downlockhud.app",
       "https://downlockhud.com",
       "https://preview.downlock-hud.pages.dev",
-      "https://wngman.workers.dev"
+      "https://downlock-api.workers.dev"
     ]) {
       const badOriginRes = await workerEntry.fetch(
         new Request("https://downlockhud.app/api/health", {
@@ -73,7 +73,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     const hugeBody = JSON.stringify({ message: "A".repeat(70_000) });
     const hugeRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/feedback", {
+      new Request("https://downlockhud.app/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: hugeBody
@@ -92,7 +92,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     const ctx = createMockExecutionContext();
 
     const unauthFlight = await workerEntry.fetch(
-      new Request("https://wngman.app/api/flight?tail=INVALID999999"),
+      new Request("https://downlockhud.app/api/flight?tail=INVALID999999"),
       env,
       ctx
     );
@@ -101,13 +101,13 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       code: "CREW_ACCESS_REQUIRED"
     });
 
-    const crewTokForValidation = await signWngmanToken(
+    const crewTokForValidation = await signDownLockToken(
       { role: "crew", typ: "crew_session", v: 1, deviceId: "dev_val_1", iat: Date.now(), exp: Date.now() + 86_400_000 },
       TEST_JWT_SECRET
     );
     const badFlight = await workerEntry.fetch(
-      new Request("https://wngman.app/api/flight?tail=INVALID999999", {
-        headers: { "X-Wngman-Crew-Token": crewTokForValidation }
+      new Request("https://downlockhud.app/api/flight?tail=INVALID999999", {
+        headers: { "X-DownLock-Crew-Token": crewTokForValidation }
       }),
       env,
       ctx
@@ -115,35 +115,35 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     expect(badFlight.status).toBe(400);
 
     const badWeather = await workerEntry.fetch(
-      new Request("https://wngman.app/api/weather?station=X1"),
+      new Request("https://downlockhud.app/api/weather?station=X1"),
       env,
       ctx
     );
     expect(badWeather.status).toBe(400);
 
     const badRadarLayer = await workerEntry.fetch(
-      new Request("https://wngman.app/api/tiles/nexrad/untrusted-layer/5/4/4.png"),
+      new Request("https://downlockhud.app/api/tiles/nexrad/untrusted-layer/5/4/4.png"),
       env,
       ctx
     );
     expect(badRadarLayer.status).toBe(400);
 
     const outOfBoundsTile = await workerEntry.fetch(
-      new Request("https://wngman.app/api/tiles/base/2/99/99.png"),
+      new Request("https://downlockhud.app/api/tiles/base/2/99/99.png"),
       env,
       ctx
     );
     expect(outOfBoundsTile.status).toBe(400);
 
     const badShard = await workerEntry.fetch(
-      new Request("https://wngman.app/api/faa-shard/TOOLONG"),
+      new Request("https://downlockhud.app/api/faa-shard/TOOLONG"),
       env,
       ctx
     );
     expect(badShard.status).toBe(400);
 
     const emptyUnlock = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
+      new Request("https://downlockhud.app/api/crew/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({})
@@ -159,31 +159,31 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     const ctx = createMockExecutionContext();
 
     const missingTok = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=KDAL"),
+      new Request("https://downlockhud.app/api/room/status?station=KDAL"),
       env,
       ctx
     );
     expect(missingTok.status).toBe(401);
 
     // Pre-Q25 token without typ: "crew_session" -> 403 CREW_INVITE_NOT_SESSION; session token without g -> DEFAULT
-    const preQ25Tok = await signWngmanToken({ role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() }, TEST_JWT_SECRET);
+    const preQ25Tok = await signDownLockToken({ role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() }, TEST_JWT_SECRET);
     const preQ25Res = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=KDAL", { headers: { "X-Wngman-Crew-Token": preQ25Tok } }), env, ctx
+      new Request("https://downlockhud.app/api/room/status?station=KDAL", { headers: { "X-DownLock-Crew-Token": preQ25Tok } }), env, ctx
     );
     expect(preQ25Res.status).toBe(403);
-    const legacyPilotToken = await signWngmanToken(
+    const legacyPilotToken = await signDownLockToken(
       { role: "crew", typ: "crew_session", v: 1, deviceId: "legacy_ipad", iat: Date.now(), exp: Date.now() + 86_400_000 },
       TEST_JWT_SECRET
     );
     const legacyStatus = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=KDAL", { headers: { "X-Wngman-Crew-Token": legacyPilotToken } }),
+      new Request("https://downlockhud.app/api/room/status?station=KDAL", { headers: { "X-DownLock-Crew-Token": legacyPilotToken } }),
       env, ctx
     );
     expect(legacyStatus.status).toBe(200);
 
     // Glove-friendly normalized backupCode ("rampcrew737" == "RAMP-CREW-737") unlocks cleanly
     const unlockRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
+      new Request("https://downlockhud.app/api/crew/unlock", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -200,17 +200,17 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       groupId: string;
       isGrace: boolean;
     };
-    expect(unlockJson.crewToken.startsWith("wng_")).toBe(true);
+    expect(unlockJson.crewToken.startsWith("dl_")).toBe(true);
     expect(unlockJson.groupId).toMatch(/^[A-Z0-9]{8}$/);
     expect(unlockJson.isGrace).toBe(false);
 
     // Cross-station aircraft sync spoofing (KDAL station vs KDEN roomId) blocked with 403
     const spoofRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/update", {
+      new Request("https://downlockhud.app/api/aircraft/update", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": unlockJson.crewToken
+          "X-DownLock-Crew-Token": unlockJson.crewToken
         },
         body: JSON.stringify({
           station: "KDAL",
@@ -230,7 +230,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     // 5 failed /api/crew/unlock guesses from one IP trigger 15-minute 429 RATE_LIMITED
     for (let i = 0; i < 5; i++) {
       const failRes = await workerEntry.fetch(
-        new Request("https://wngman.app/api/crew/unlock", {
+        new Request("https://downlockhud.app/api/crew/unlock", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -244,7 +244,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       expect(failRes.status).toBe(403);
     }
     const lockedOutRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
+      new Request("https://downlockhud.app/api/crew/unlock", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -264,7 +264,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     const ctx = createMockExecutionContext();
 
     const v1CrewRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
+      new Request("https://downlockhud.app/api/crew/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ inviteCode: TEST_CREW_CODE, deviceId: "dev_v1_mech" })
@@ -282,7 +282,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     );
 
     const intrudeRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/admin/login", {
+      new Request("https://downlockhud.app/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -297,7 +297,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     expect(intrudeRes.status).toBe(403);
 
     const ownerRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/admin/login", {
+      new Request("https://downlockhud.app/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -314,9 +314,9 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     // Instant 0-grace legacy rotate bumps DEFAULT GROUP to v2 and invalidates policy cache
     const rotateRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/admin/rotate-crew", {
+      new Request("https://downlockhud.app/api/admin/rotate-crew", {
         method: "POST",
-        headers: { "X-Wngman-Admin-Token": adminToken }
+        headers: { "X-DownLock-Admin-Token": adminToken }
       }),
       env,
       ctx
@@ -329,8 +329,8 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     expect(rotated.inviteVersion).toBe(2);
 
     const oldCrewAttempt = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=KDAL", {
-        headers: { "X-Wngman-Crew-Token": v1CrewToken }
+      new Request("https://downlockhud.app/api/room/status?station=KDAL", {
+        headers: { "X-DownLock-Crew-Token": v1CrewToken }
       }),
       env,
       ctx
@@ -341,7 +341,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     });
 
     const v2UnlockRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
+      new Request("https://downlockhud.app/api/crew/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ qrPayload: rotated.crewToken, deviceId: "dev_v2_mech" })
@@ -350,8 +350,8 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     );
     const { crewToken: v2SessionToken } = (await v2UnlockRes.json()) as { crewToken: string };
     const newCrewAttempt = await workerEntry.fetch(
-      new Request("https://wngman.app/api/room/status?station=KDAL", {
-        headers: { "X-Wngman-Crew-Token": v2SessionToken }
+      new Request("https://downlockhud.app/api/room/status?station=KDAL", {
+        headers: { "X-DownLock-Crew-Token": v2SessionToken }
       }),
       env, ctx
     );
@@ -359,7 +359,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     for (let i = 0; i < 3; i++) {
       await workerEntry.fetch(
-        new Request("https://wngman.app/api/admin/login", {
+        new Request("https://downlockhud.app/api/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: "a@b.com", password: "x", totpCode: "000000" })
@@ -369,7 +369,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       );
     }
     const rateLimitedRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/admin/login", {
+      new Request("https://downlockhud.app/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "a@b.com", password: "x", totpCode: "000000" })
@@ -460,14 +460,14 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       };
 
       const badSta = await workerEntry.fetch(
-        new Request("https://wngman.app/api/weather?station=X"),
+        new Request("https://downlockhud.app/api/weather?station=X"),
         env,
         ctx
       );
       expect(badSta.status).toBe(400);
 
       const badOrigin = await workerEntry.fetch(
-        new Request("https://wngman.app/api/weather?station=KDAL", {
+        new Request("https://downlockhud.app/api/weather?station=KDAL", {
           headers: { Origin: "https://evil.example.com" }
         }),
         env,
@@ -476,7 +476,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       expect(badOrigin.status).toBe(403);
 
       const wxRes = await workerEntry.fetch(
-        new Request("https://wngman.app/api/weather?station=KDAL&force=1"),
+        new Request("https://downlockhud.app/api/weather?station=KDAL&force=1"),
         env,
         ctx
       );
@@ -503,7 +503,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     const { env } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
     const unlockRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/crew/unlock", {
+      new Request("https://downlockhud.app/api/crew/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -517,20 +517,20 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     const { crewToken } = (await unlockRes.json()) as { crewToken: string };
     const authHeaders = {
       "Content-Type": "application/json",
-      "X-Wngman-Crew-Token": crewToken,
-      Origin: "https://wngman.app"
+      "X-DownLock-Crew-Token": crewToken,
+      Origin: "https://downlockhud.app"
     };
 
     // Negative 403 (unauthenticated / bad origin), 400 (invalid params), and cross-station 403
     const unauthRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/sync?station=KDAL&tail=N737SW"),
+      new Request("https://downlockhud.app/api/aircraft/sync?station=KDAL&tail=N737SW"),
       env,
       ctx
     );
     expect(unauthRes.status).toBe(401);
 
     const badParamsRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/join", {
+      new Request("https://downlockhud.app/api/aircraft/join", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({ station: "X", tail: "" })
@@ -541,7 +541,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     expect(badParamsRes.status).toBe(400);
 
     const crossStaRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/join", {
+      new Request("https://downlockhud.app/api/aircraft/join", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -558,7 +558,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     // 1. Legacy pre-Q9.1 join without turnId auto-populates turnId
     const legacyJoinRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/join", {
+      new Request("https://downlockhud.app/api/aircraft/join", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -582,7 +582,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     // 2. Close turn 1 -> marks closed: true with turn1Id
     const close1Res = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/close", {
+      new Request("https://downlockhud.app/api/aircraft/close", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -606,7 +606,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     // Stale patch from turn 1 sees closed: true
     const staleUpdateRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/update", {
+      new Request("https://downlockhud.app/api/aircraft/update", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -625,7 +625,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     // 3. Re-add N737SW (turn 2) via /join -> cleanly resets closed: false with turn_2
     const join2Res = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/join", {
+      new Request("https://downlockhud.app/api/aircraft/join", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -652,7 +652,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
 
     // Delayed out-of-order /close from turn 1 is ignored and cannot close turn_fresh_2
     const delayedCloseRes = await workerEntry.fetch(
-      new Request("https://wngman.app/api/aircraft/close", {
+      new Request("https://downlockhud.app/api/aircraft/close", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -679,7 +679,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     let hit429 = false;
     for (let i = 0; i < 125; i++) {
       const r = await workerEntry.fetch(
-        new Request("https://wngman.app/api/aircraft/sync?station=KDAL&tail=N737SW", {
+        new Request("https://downlockhud.app/api/aircraft/sync?station=KDAL&tail=N737SW", {
           headers: authHeaders
         }),
         env,

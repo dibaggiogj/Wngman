@@ -93,7 +93,7 @@ export function isPhoneOrLinksQrText(raw: string): boolean {
 }
 
 const FORBIDDEN_QR_TOKEN_VALUE_RE =
-  /(?:WNGCREW2:|wng_eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/;
+  /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 export function decodePhoneOrLinksQrPayload(
   rawScannedText: string,

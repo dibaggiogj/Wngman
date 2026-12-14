@@ -2,9 +2,9 @@ import {
   checkEdgeRateLimit,
   isRateBucketExhausted,
   recordRateBucketFailure,
-  signWngmanToken,
+  signDownLockToken,
   verifyCrewRequest,
-  verifyWngmanToken
+  verifyDownLockToken
 } from "./auth";
 import {
   CrewCheckinBodySchema,
@@ -88,8 +88,8 @@ export async function handleCrewUnlockRoute(
   const candidateQr = (qrPayload ?? "").trim() || (inviteCode ?? "").trim();
   const isQrInput =
     Boolean(qrPayload?.trim()) ||
-    candidateQr.startsWith("WNGCREW2:") ||
-    candidateQr.startsWith("wng_");
+    candidateQr.startsWith("DLCREW1:") ||
+    candidateQr.startsWith("dl_");
 
   const adminStub = getAdminDoStub(env);
   let doPayload: Record<string, unknown>;
@@ -97,7 +97,7 @@ export async function handleCrewUnlockRoute(
 
   if (isQrInput) {
     const innerToken = unpackCrewInviteQrToken(candidateQr);
-    const verified = innerToken ? await verifyWngmanToken(innerToken, jwtSecret) : null;
+    const verified = innerToken ? await verifyDownLockToken(innerToken, jwtSecret) : null;
     const expectedEnv = normalizeAppEnv(env.APP_ENV);
     if (
       !verified ||
@@ -172,7 +172,7 @@ export async function handleCrewUnlockRoute(
   await shouldThrottleDeviceCheckin(result.groupId, cleanDeviceId, now, env.APP_ENV);
 
   const CREW_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-  const crewToken = await signWngmanToken(
+  const crewToken = await signDownLockToken(
     {
       role: "crew",
       typ: "crew_session",
@@ -187,7 +187,7 @@ export async function handleCrewUnlockRoute(
   );
   const inviteToken = result.isGrace
     ? undefined
-    : await signWngmanToken(
+    : await signDownLockToken(
         {
           role: "crew",
           typ: "crew_invite",

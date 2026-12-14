@@ -64,7 +64,7 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
   beforeEach(async () => {
     closeAllModals();
     resetOpfsClientForTests();
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
@@ -99,7 +99,7 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
         myFleets: { commercialEnabled: true, gaEnabled: false, fleets: ["737-800"] },
         crewToken: "FORGED_TOKEN_ATTACK_1234567890",
         crewGroupId: "HACKGRP",
-        crewSharePayload: "WNGCREW2:FORGED",
+        crewSharePayload: "DLCREW1:FORGED",
         crewGraceExpiresAt: Date.now() + 999_999,
         deviceId: "FORGED_DEVICE_ID",
         rulerCalibrationDpi: 326,
@@ -160,7 +160,7 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
     ]);
   });
 
-  it("exports & restores downlock-backup.zip (and legacy wngman-backup.zip), excludes walkaround photos/workHistory/tokens, preserves surviving wallet photos when OFF, and purges dropped custom card OPFS folders", async () => {
+  it("exports & restores downlock-backup.zip, excludes walkaround photos/workHistory/tokens, preserves surviving wallet photos when OFF, and purges dropped custom card OPFS folders", async () => {
     await updateProfile({
       lastName: "CARTER",
       firstInitial: "R",
@@ -217,7 +217,7 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
     ).not.toBeNull();
 
     const inspectedOff = await inspectBackupFile(
-      wrapZipBytesAsFile(zipOff, "wngman-backup.zip")
+      wrapZipBytesAsFile(zipOff, "downlock-backup.zip")
     );
     expect(inspectedOff.profileSummary).toBe("CARTER R (KDEN)");
     expect(inspectedOff.docsCount).toBe(1);

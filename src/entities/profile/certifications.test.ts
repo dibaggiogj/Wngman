@@ -29,26 +29,26 @@ import {
 describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
   beforeEach(async () => {
     resetOpfsClientForTests();
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }
     await initProfileStore();
   });
 
-  it("migrates legacy RUN / TAXI expiration date and legacy wngman/run-taxi/* OPFS badge photos without data loss", async () => {
+  it("stores and deletes built-in RUN / TAXI wallet photos under downlock/wallet/run-taxi/* and blocks deleting the built-in card", async () => {
     await writeLocalBinary(
-      "wngman/run-taxi/front.webp",
+      getWalletCardOpfsPath(BUILT_IN_RUN_TAXI_CARD_ID, "front"),
       new Uint8Array([41, 42, 43])
     );
     await writeLocalBinary(
-      "wngman/run-taxi/back.webp",
+      getWalletCardOpfsPath(BUILT_IN_RUN_TAXI_CARD_ID, "back"),
       new Uint8Array([51, 52, 53])
     );
 
     await idbPut(IDB_STORES.PROFILE_PREFS, {
       key: "singleton",
-      deviceId: "dev_legacy_q13",
+      deviceId: "dev_clean_v1",
       lastName: "SMITH",
       firstInitial: "J",
       station: "DAL",
@@ -90,7 +90,9 @@ describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
     ).not.toBeNull();
 
     await deleteCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, "front");
-    expect(await readLocalBinary("wngman/run-taxi/front.webp")).toBeNull();
+    expect(
+      await readLocalBinary(getWalletCardOpfsPath(BUILT_IN_RUN_TAXI_CARD_ID, "front"))
+    ).toBeNull();
     expect(getProfile().hasRunTaxiFront).toBe(false);
 
     const delBuiltIn = await deleteCustomCertificationCard(BUILT_IN_RUN_TAXI_CARD_ID);
@@ -154,13 +156,13 @@ describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
     expect(JSON.stringify(portable)).not.toContain("hasFront");
     expect(JSON.stringify(portable)).not.toContain("hasBack");
 
-    // Full wngman OPFS prefix wipe + IDB clear (mirroring CLEAR LOCAL STORAGE) purges wngman/wallet/*
+    // Full downlock/ OPFS prefix wipe + IDB clear (mirroring CLEAR LOCAL STORAGE) purges downlock/wallet/*
     const remainingCustom = getCertificationCards()[1]!;
     await writeLocalBinary(
       getWalletCardOpfsPath(remainingCustom.id, "front"),
       new Uint8Array([77, 88])
     );
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     await idbClear(IDB_STORES.PROFILE_PREFS);
     await initProfileStore();
     expect(

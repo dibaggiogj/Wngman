@@ -187,7 +187,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({ station: "KDAL", roomId })
       }),
@@ -231,7 +231,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({ station: "KDAL", roomId })
       }),
@@ -257,7 +257,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({})
       }),
@@ -280,7 +280,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokBravo
+          "X-DownLock-Crew-Token": tokBravo
         },
         body: JSON.stringify({
           sessionId: sessAlpha.sessionId,
@@ -304,7 +304,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({
           sessionId: sessAlpha.sessionId,
@@ -331,7 +331,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({
           sessionId: sessAlpha.sessionId,
@@ -377,7 +377,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({
           sessionId: sessAlpha.sessionId,
@@ -405,7 +405,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         headers: {
           Origin: "https://downlockhud.app",
           "Content-Type": "application/json",
-          "X-Wngman-Crew-Token": tokAlpha
+          "X-DownLock-Crew-Token": tokAlpha
         },
         body: JSON.stringify({
           sessionId: sessAlpha.sessionId,

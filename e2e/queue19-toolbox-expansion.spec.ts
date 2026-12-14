@@ -219,7 +219,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click("#btn-ruler-cal-plus");
     await page.click("#btn-ruler-cal-plus");
     await page.click("#btn-ruler-cal-save");
-    const savedLocalCal = await page.evaluate(() => localStorage.getItem("wngman_ruler_cal_v1"));
+    const savedLocalCal = await page.evaluate(() => localStorage.getItem("downlock_ruler_cal_v1"));
     expect(savedLocalCal).toContain("pxPerMm");
     const stepAt100 = await page.locator("#ruler-canvas").getAttribute("data-inch-step-px");
     const mmAt100 = await page.locator("#ruler-canvas").getAttribute("data-mm-step-px");
@@ -244,7 +244,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     const download = await downloadPromise;
     const dlPath = await download.path();
     expect(dlPath).toBeTruthy();
-    await page.evaluate(() => localStorage.removeItem("wngman_ruler_cal_v1"));
+    await page.evaluate(() => localStorage.removeItem("downlock_ruler_cal_v1"));
     const [calRestoreChooser] = await Promise.all([
       page.waitForEvent("filechooser"),
       page.click("#btn-workspace-restore-backup")
@@ -253,7 +253,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click("#btn-restore-my-workspace");
     await page.click("#btn-post-restore-go-home");
     const restoredCal = await page.evaluate(() =>
-      localStorage.getItem("wngman_ruler_cal_v1")
+      localStorage.getItem("downlock_ruler_cal_v1")
     );
     expect(restoredCal).toBeNull();
 
@@ -302,7 +302,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.mouse.up();
     await page.locator('[data-modal-id="clear-local-storage-modal"] #btn-clear-modal-erase').click();
     await expect(page.locator("body")).toHaveClass(/profile-locked/);
-    const wipedCal = await page.evaluate(() => localStorage.getItem("wngman_ruler_cal_v1"));
+    const wipedCal = await page.evaluate(() => localStorage.getItem("downlock_ruler_cal_v1"));
     expect(wipedCal).toBeNull();
 
     await context.setOffline(false);

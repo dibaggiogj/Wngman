@@ -16,7 +16,7 @@ import {
   idbClear,
   idbGet,
   idbPut,
-  openWngmanDb
+  openDownLockDb
 } from "@shared/storage/idb";
 import {
   isQuotaExceededError,
@@ -98,7 +98,7 @@ describe("Q20.3 — Non-US ICAO/Fleet Normalizers, Modal Stack Identity, IDB Rec
   });
 
   it("reconnects transparently when WebKit closes an idle IDBDatabase connection (InvalidStateError)", async () => {
-    const db = await openWngmanDb();
+    const db = await openDownLockDb();
     let threwDisconnectedOnce = false;
     const origTx = db.transaction.bind(db);
     vi.spyOn(db, "transaction").mockImplementation(((...args: Parameters<IDBDatabase["transaction"]>) => {
@@ -169,14 +169,14 @@ describe("Q20.3 — Non-US ICAO/Fleet Normalizers, Modal Stack Identity, IDB Rec
       resetOpfsClientForTests();
       let caughtErr: unknown = null;
       try {
-        await writeLocalBinary("wngman/docs/full.pdf", new Uint8Array([1, 2, 3, 4]));
+        await writeLocalBinary("downlock/library-docs/full.pdf", new Uint8Array([1, 2, 3, 4]));
       } catch (err: unknown) {
         caughtErr = err;
       }
       expect(isQuotaExceededError(caughtErr)).toBe(true);
       const fallbackEntry = await idbGet(
         IDB_STORES.OPFS_FALLBACK,
-        "wngman/docs/full.pdf"
+        "downlock/library-docs/full.pdf"
       );
       expect(fallbackEntry).toBeUndefined();
     } finally {

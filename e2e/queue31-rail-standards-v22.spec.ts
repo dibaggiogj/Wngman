@@ -102,9 +102,9 @@ test.describe("DownLock HUD Build Queue #31 — UI/UX Standards v2.2: Static 3-Z
         return json({
           ok: true,
           crewToken:
-            "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfc2Vzc2lvbiIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
+            "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfc2Vzc2lvbiIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
           inviteToken:
-            "wng_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
+            "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
           groupId: "KR9X2P4M",
           isGrace: false,
           graceExpiresAt: null
@@ -273,7 +273,7 @@ test.describe("DownLock HUD Build Queue #31 — UI/UX Standards v2.2: Static 3-Z
     );
 
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-4829-KILO");
+    await page.fill("#inp-lobbies-backup-code", "DL-4829-KILO");
     await page.click("#btn-lobbies-unlock-code");
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 

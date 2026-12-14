@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearEdgeRateLimitsForTests,
   computeTotpCode,
-  signWngmanToken
+  signDownLockToken
 } from "./auth";
 import {
   clearCrewGroupCachesForTests,
@@ -72,7 +72,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
       new Request("https://downlockhud.app/api/room/status?station=KDAL", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": stgToken
+          "X-DownLock-Crew-Token": stgToken
         }
       }),
       prodSetup.env,
@@ -92,7 +92,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
         })
       } as unknown as DurableObjectNamespace
     };
-    const validProdTok = await signWngmanToken(
+    const validProdTok = await signDownLockToken(
       {
         role: "crew",
         typ: "crew_session",
@@ -109,7 +109,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
       new Request("https://downlockhud.app/api/room/status?station=KDAL", {
         headers: {
           Origin: "https://downlockhud.app",
-          "X-Wngman-Crew-Token": validProdTok
+          "X-DownLock-Crew-Token": validProdTok
         }
       }),
       brokenDoEnv,
@@ -118,9 +118,9 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
     expect(outageRes.status).toBe(503);
     expect(await outageRes.json()).toMatchObject({ code: "AUTH_UNAVAILABLE" });
 
-    // 3. 50-bit backup code format (WNG-XXXXX-XXXXX) & shared-NAT ip:deviceId unlock isolation
+    // 3. 50-bit backup code format (DL-XXXXX-XXXXX) & shared-NAT ip:deviceId unlock isolation
     const sampleBackup = generateReadableBackupCode();
-    expect(sampleBackup).toMatch(/^WNG-[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+    expect(sampleBackup).toMatch(/^DL-[A-Z2-9]{5}-[A-Z2-9]{5}$/);
 
     // Device A fails 5 guesses on shared IP -> 429, while Device B on SAME IP unlocks cleanly!
     for (let i = 0; i < 5; i++) {
@@ -297,14 +297,14 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
     await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/rotate-crew", {
         method: "POST",
-        headers: { "X-Wngman-Admin-Token": adminToken }
+        headers: { "X-DownLock-Admin-Token": adminToken }
       }),
       prodSetup.env,
       ctx
     );
     const groupsRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/crew-groups", {
-        headers: { "X-Wngman-Admin-Token": adminToken }
+        headers: { "X-DownLock-Admin-Token": adminToken }
       }),
       prodSetup.env,
       ctx
@@ -317,7 +317,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
     const logoutRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/logout", {
         method: "POST",
-        headers: { "X-Wngman-Admin-Token": adminToken }
+        headers: { "X-DownLock-Admin-Token": adminToken }
       }),
       prodSetup.env,
       ctx
@@ -326,7 +326,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
 
     const afterLogoutRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/summary", {
-        headers: { "X-Wngman-Admin-Token": adminToken }
+        headers: { "X-DownLock-Admin-Token": adminToken }
       }),
       prodSetup.env,
       ctx

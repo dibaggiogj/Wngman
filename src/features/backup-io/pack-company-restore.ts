@@ -1,4 +1,5 @@
 import {
+  LIB_DOCS_DIR,
   normalizeQuickRefCardBody,
   type LocalDocFolder,
   type LocalDocumentMeta
@@ -346,7 +347,7 @@ export async function stageCompanyPackDocsAndFolders(
         entry.meta.fileName || `${docId}.pdf`,
         entry.meta.mimeType
       );
-      const opfsPath = `wngman/docs/${docId}.${ext}`;
+      const opfsPath = `${LIB_DOCS_DIR}/${docId}.${ext}`;
       if (!prev || prev.sha256 !== entry.sha256 || prev.opfsPath !== opfsPath) {
         const prevDisk = await readLocalBinary(opfsPath);
         if (prevDisk) overwrittenOpfs.push({ path: opfsPath, prevBytes: prevDisk });

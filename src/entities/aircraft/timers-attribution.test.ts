@@ -235,7 +235,7 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
 
     syncedMutations.length = 0;
     showToast("TRANSIENT BOTTOM TOAST", "info");
-    expect(document.getElementById("wngman-toast")?.classList.contains("show")).toBe(true);
+    expect(document.getElementById("downlock-toast")?.classList.contains("show")).toBe(true);
 
     // Stage delete of t2 -> hides locally with 0 network syncs and dismisses transient standard toast
     const staged2 = await stageAircraftTimerDelete(acA.id, t2.timer.id);
@@ -254,7 +254,7 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
         await restoreStagedAircraftTimer(acA.id, staged2!.turnId, staged2!.tail, staged2!.timer);
       }
     });
-    expect(document.getElementById("wngman-toast")?.classList.contains("show")).toBe(false);
+    expect(document.getElementById("downlock-toast")?.classList.contains("show")).toBe(false);
     expect(hasActiveGlobalUndo()).toBe(true);
 
     // Unrelated remote peer update still containing t2 MUST NOT resurrect t2 during 5s undo window
@@ -300,7 +300,7 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
     // Allow async IDB flush of reStaged2
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(syncedMutations.length).toBe(1);
-    expect(document.querySelectorAll("#wngman-undo-toast").length).toBe(1);
+    expect(document.querySelectorAll("#downlock-undo-toast").length).toBe(1);
 
     // Flush-on-Proceed when switching aircraft tab to acB -> commits staged1 to acA (originTailId)
     setActiveAircraft(acB.id);

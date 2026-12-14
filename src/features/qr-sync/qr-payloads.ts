@@ -143,7 +143,7 @@ export function encodeTaskQrPayload(task: TaskTemplateRecord): string {
       ? { n: task.noteSteps.map((n) => n.text) }
       : {})
   };
-  return packCompressedJson("WNGTASK2:", compact);
+  return packCompressedJson("DLTASK1:", compact);
 }
 
 export function encodeDocCardQrPayload(doc: LocalDocumentMeta): string {
@@ -154,13 +154,13 @@ export function encodeDocCardQrPayload(doc: LocalDocumentMeta): string {
     b: doc.cardBody,
     ...(doc.notes ? { m: doc.notes } : {})
   };
-  return packCompressedJson("WNGDOC2:", compact);
+  return packCompressedJson("DLDOC1:", compact);
 }
 
 export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
   const customTypes = config.lotoTypes.filter((t) => !t.isBuiltIn);
   const customDoors = config.doorDefinitions.filter((d) => !d.isBuiltIn);
-  return packCompressedJson("WNGLOTO2:", {
+  return packCompressedJson("DLLOTO1:", {
     cbDisplayFormat: config.cbDisplayFormat,
     lotoTypes: customTypes,
     customFields: config.customFields,
@@ -175,7 +175,7 @@ export function encodeCrewInviteQrPayload(
 ): string {
   const sta3 = normalizeStation3(stationRaw);
   const rawTok = crewToken.trim();
-  const cleanTok = rawTok.startsWith("WNGCREW2:")
+  const cleanTok = rawTok.startsWith("DLCREW1:")
     ? (extractCrewQrUnlockInfo(rawTok)?.inviteToken ?? rawTok)
     : rawTok;
   const groupId = (
@@ -190,7 +190,7 @@ export function encodeCrewInviteQrPayload(
     ...(groupId ? { g: groupId } : {}),
     ...(sta3 ? { s: sta3 } : {})
   };
-  return packCompressedJson("WNGCREW2:", compact);
+  return packCompressedJson("DLCREW1:", compact);
 }
 
 export function extractCrewQrUnlockInfo(rawScannedText: string): {
@@ -199,10 +199,10 @@ export function extractCrewQrUnlockInfo(rawScannedText: string): {
   readonly groupId: string;
 } | null {
   const trimmed = rawScannedText.trim();
-  if (!trimmed.startsWith("WNGCREW2:")) return null;
+  if (!trimmed.startsWith("DLCREW1:")) return null;
   try {
     const parsed = unpackCompressedJson(
-      trimmed.slice("WNGCREW2:".length)
+      trimmed.slice("DLCREW1:".length)
     ) as Partial<CompactCrewPayloadV2>;
     const inviteToken = typeof parsed.k === "string" ? parsed.k.trim() : "";
     if (!inviteToken || inviteToken.length < 16) return null;
@@ -328,10 +328,8 @@ export async function decodeAndApplyQrPayload(
   }
 
   try {
-    if (trimmed.startsWith("WNGTASK2:") || trimmed.startsWith("WNGMAN1:")) {
-      const body = trimmed.startsWith("WNGTASK2:")
-        ? trimmed.slice("WNGTASK2:".length)
-        : trimmed.slice("WNGMAN1:".length);
+    if (trimmed.startsWith("DLTASK1:")) {
+      const body = trimmed.slice("DLTASK1:".length);
       const parsedRaw = unpackCompressedJson(body);
       if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
         return { ok: false, error: "INVALID TASK QR PAYLOAD" };
@@ -437,10 +435,8 @@ export async function decodeAndApplyQrPayload(
       return { ok: true, kind: "task", title: saved.title };
     }
 
-    if (trimmed.startsWith("WNGDOC2:") || trimmed.startsWith("WNGDOC1:")) {
-      const body = trimmed.startsWith("WNGDOC2:")
-        ? trimmed.slice("WNGDOC2:".length)
-        : trimmed.slice("WNGDOC1:".length);
+    if (trimmed.startsWith("DLDOC1:")) {
+      const body = trimmed.slice("DLDOC1:".length);
       const parsedRaw = unpackCompressedJson(body);
       if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
         return { ok: false, error: "INVALID QUICK REF QR PAYLOAD" };
@@ -469,8 +465,8 @@ export async function decodeAndApplyQrPayload(
       return { ok: true, kind: "doc", title: savedDoc.title };
     }
 
-    if (trimmed.startsWith("WNGLOTO2:")) {
-      const rawLoto = unpackCompressedJson(trimmed.slice("WNGLOTO2:".length));
+    if (trimmed.startsWith("DLLOTO1:")) {
+      const rawLoto = unpackCompressedJson(trimmed.slice("DLLOTO1:".length));
       const validated = validateDecodedLotoConfigPayload(rawLoto);
       if (!validated) {
         return { ok: false, error: "INVALID LOTO CONFIG QR PAYLOAD" };
@@ -479,7 +475,7 @@ export async function decodeAndApplyQrPayload(
       return { ok: true, kind: "loto_config", title: "LOTO & DOOR CONFIG" };
     }
 
-    if (trimmed.startsWith("WNGCREW2:")) {
+    if (trimmed.startsWith("DLCREW1:")) {
       const crewInfo = extractCrewQrUnlockInfo(trimmed);
       if (!crewInfo) {
         return { ok: false, error: "INVALID CREW INVITE QR" };

@@ -293,7 +293,7 @@ export async function purgeAllLocalDeviceStorage(): Promise<void> {
   }
 
   await runWithUnsavedTrackingSuspended(async () => {
-    await deleteLocalPrefix("wngman");
+    await deleteLocalPrefix("downlock");
     for (const storeName of Object.values(IDB_STORES)) {
       await idbClear(storeName);
     }

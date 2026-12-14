@@ -215,7 +215,7 @@ export async function installTypedWorkerApiMocks(
     };
   }
 ): Promise<void> {
-  const crewToken = options?.crewToken ?? "wng_q24_mock_token.sig";
+  const crewToken = options?.crewToken ?? "dl_q24_mock_token.sig";
   const groupId = options?.groupId ?? "GRP_Q24";
   const defaultRoomStatus: MockRoomStatusResponseDto = options?.roomStatus ?? {
     statuses: {},
@@ -237,7 +237,7 @@ export async function installTypedWorkerApiMocks(
       body: JSON.stringify({
         ok: true,
         crewToken,
-        inviteToken: "wng_q24_mock_invite.sig",
+        inviteToken: "dl_q24_mock_invite.sig",
         groupId,
         version: 1,
         isGrace: false,

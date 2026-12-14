@@ -156,8 +156,8 @@ async function installQ12bMocks(page: Page): Promise<void> {
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          crewToken: "wng_q12b_token.sig",
-          inviteToken: "wng_q12b_invite.sig",
+          crewToken: "dl_q12b_token.sig",
+          inviteToken: "dl_q12b_invite.sig",
           groupId: "GRP_Q12B",
           isGrace: false,
           graceExpiresAt: null
@@ -279,16 +279,16 @@ async function assertZeroShiftAndRailClearanceOnHold(
     // Slide >= 60px away -> RELEASE TO CANCEL -> release discards cleanly
     const cancelX = cx > 180 ? cx - 72 : cx + 72;
     await page.mouse.move(cancelX, cy);
-    await expect(page.locator("#wngman-dictation-hud")).toHaveClass(
+    await expect(page.locator("#downlock-dictation-hud")).toHaveClass(
       /is-cancel-armed/
     );
     await page.waitForTimeout(390);
     await page.mouse.up();
-    await expect(page.locator("#wngman-dictation-hud")).toHaveCount(0);
+    await expect(page.locator("#downlock-dictation-hud")).toHaveCount(0);
   }
 }
 
-test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Zero-Shift Floating Dictation HUD", () => {
+test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Zero-Shift Floating Dictation HUD", () => {
   test("Q12.7 & Q12.8: Zero processLocally mutation, 0px Y-shift across all 4 surfaces & 4 viewports, Left Rail clearance, unfocused Stage 2 edit/confirm, LOTO edit, CREW COMMS WS guard, and DARK/LIGHT/RED themes", async ({
     page
   }) => {
@@ -322,8 +322,8 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
     await page.waitForTimeout(90);
     await expect(page.locator("#dictation-hud-card")).toBeHidden();
     await page.mouse.up();
-    await expect(page.locator("#wngman-dictation-hud")).toHaveCount(0);
-    await expect(page.locator("#wngman-toast")).toContainText(
+    await expect(page.locator("#downlock-dictation-hud")).toHaveCount(0);
+    await expect(page.locator("#downlock-toast")).toContainText(
       "HOLD BUTTON DOWN WHILE SPEAKING"
     );
 
@@ -337,11 +337,11 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
       );
     });
     await page.mouse.move(hmBox.x + hmBox.width / 2 - 70, hmBox.y + hmBox.height / 2);
-    await expect(page.locator("#wngman-dictation-hud")).toHaveClass(
+    await expect(page.locator("#downlock-dictation-hud")).toHaveClass(
       /is-cancel-armed/
     );
     await page.mouse.move(hmBox.x + hmBox.width / 2, hmBox.y + hmBox.height / 2);
-    await expect(page.locator("#wngman-dictation-hud")).not.toHaveClass(
+    await expect(page.locator("#downlock-dictation-hud")).not.toHaveClass(
       /is-cancel-armed/
     );
     await page.waitForTimeout(390);
@@ -414,7 +414,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
       "DISCARD THIS NOTE"
     );
     await page.keyboard.press("Escape");
-    await expect(page.locator("#wngman-dictation-hud")).toHaveCount(0);
+    await expect(page.locator("#downlock-dictation-hud")).toHaveCount(0);
     await expect(page.locator("#page-overview .note-row")).toHaveCount(0);
 
     await page.mouse.move(ovBox.x + ovBox.width / 2, ovBox.y + ovBox.height / 2);
@@ -483,7 +483,7 @@ test.describe("MX Wngman Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.8 Z
 
     // 4. CREW COMMS: 0px Y-shift across all 4 viewports + unfocused Stage 2 + WebSocket drop guard + SEND CHAT
     await page.click("#rail-btn-lobbies");
-    await page.fill("#inp-lobbies-backup-code", "WNG-1200-TEST");
+    await page.fill("#inp-lobbies-backup-code", "DL-1200-TEST");
     await page.click("#btn-lobbies-unlock-code");
     await page.fill("#inp-lobbies-find", "HANGAR 2");
     await page

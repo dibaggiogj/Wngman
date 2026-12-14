@@ -461,7 +461,7 @@ export function sanitizeQuickLinksForRestore(raw: unknown): QuickLinkRecord[] {
 }
 
 const FORBIDDEN_META_AUTH_RE =
-  /(?:WNGCREW2:|DLSPACE1:|\bwng_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
+  /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 const cleanInlineTok = (v: unknown, max: number): string =>
   typeof v === "string" ? v.replace(BIDI_AND_INLINE_CTRL_RE, "").trim().slice(0, max) : "";

@@ -219,7 +219,7 @@ export function generateOpaqueGroupId(): string {
 }
 
 /**
- * Generates a high-entropy 50-bit backup code (`WNG-XXXXX-XXXXX`) using 10
+ * Generates a high-entropy 50-bit backup code (`DL-XXXXX-XXXXX`) using 10
  * unbiased characters from the 32-symbol unambiguous alphabet (32^10 = 2^50).
  */
 export function generateReadableBackupCode(): string {
@@ -228,15 +228,15 @@ export function generateReadableBackupCode(): string {
   for (let i = 0; i < 10; i++) {
     chars += GROUP_ID_ALPHABET[bytes[i]! & 31];
   }
-  return `WNG-${chars.slice(0, 5)}-${chars.slice(5, 10)}`;
+  return `DL-${chars.slice(0, 5)}-${chars.slice(5, 10)}`;
 }
 
 export function unpackCrewInviteQrToken(rawInput: string): string | null {
   const trimmed = rawInput.trim();
-  if (trimmed.startsWith("wng_")) return trimmed;
-  if (!trimmed.startsWith("WNGCREW2:")) return null;
+  if (trimmed.startsWith("dl_")) return trimmed;
+  if (!trimmed.startsWith("DLCREW1:")) return null;
 
-  const body = trimmed.slice("WNGCREW2:".length);
+  const body = trimmed.slice("DLCREW1:".length);
   try {
     let jsonText = "";
     if (body.startsWith("{")) {
@@ -255,7 +255,7 @@ export function unpackCrewInviteQrToken(rawInput: string): string | null {
     }
     const parsed = JSON.parse(jsonText) as { k?: unknown };
     const tok = typeof parsed.k === "string" ? parsed.k.trim() : "";
-    return tok.startsWith("wng_") ? tok : null;
+    return tok.startsWith("dl_") ? tok : null;
   } catch {
     return null;
   }
