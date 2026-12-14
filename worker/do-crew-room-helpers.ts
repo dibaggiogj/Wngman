@@ -8,6 +8,7 @@ import {
   mergeCautionBiasedCowls,
   mergeDeletedIds,
   mergeSanitizedLotoAndNotes,
+  parseValidatedAircraftOpId,
   parseValidatedAircraftPatch,
   rebaseAndMergeWorkerTimers,
   sanitizeAndMergeSyncedDoors,
@@ -440,10 +441,13 @@ export async function handleCrewRoomAircraftHttp(
       roomId?: string;
       station?: string;
       tail?: string;
+      opId?: unknown;
       actorName?: string;
       deviceId?: string;
       aircraft?: unknown;
     };
+    const parsedOp = parseValidatedAircraftOpId(body.opId, String(body.deviceId ?? ""));
+    if (!parsedOp.ok) return errorJson(parsedOp.error, parsedOp.code, 400);
     const parsedAc = parseValidatedAircraftPatch(body.aircraft ?? {});
     if (!parsedAc.ok) return errorJson(parsedAc.error, parsedAc.code, 400);
 
@@ -494,12 +498,13 @@ export async function handleCrewRoomAircraftHttp(
       host.broadcastJson({
         type: "ac_update",
         aircraft: next,
-        senderDeviceId: String(body.deviceId ?? "")
+        senderDeviceId: String(body.deviceId ?? ""),
+        ...(parsedOp.opId ? { opId: parsedOp.opId } : {})
       });
     }
     await host.syncLiveBoard(groupId, station || String(next.stationIcao ?? ""), next, now);
     await host.scheduleRoomAlarm(now);
-    return jsonResponse({ aircraft: next, crewCount: Math.max(1, host.countConnectedDevices()) });
+    return jsonResponse({ aircraft: next, crewCount: Math.max(1, host.countConnectedDevices()), reopened: reopenedOrCreated });
   }
 
   if (path === "/sync" && request.method === "GET") {
@@ -531,11 +536,14 @@ export async function handleCrewRoomAircraftHttp(
       roomId?: string;
       station?: string;
       tail?: string;
+      opId?: unknown;
       actorName?: string;
       deviceId?: string;
       bumpAction?: boolean;
       patch?: unknown;
     };
+    const parsedOp = parseValidatedAircraftOpId(body.opId, String(body.deviceId ?? ""));
+    if (!parsedOp.ok) return errorJson(parsedOp.error, parsedOp.code, 400);
     const parsedPatch = parseValidatedAircraftPatch(body.patch ?? {});
     if (!parsedPatch.ok) return errorJson(parsedPatch.error, parsedPatch.code, 400);
 
@@ -593,7 +601,8 @@ export async function handleCrewRoomAircraftHttp(
     host.broadcastJson({
       type: "ac_update",
       aircraft: next,
-      senderDeviceId: String(body.deviceId ?? "")
+      senderDeviceId: String(body.deviceId ?? ""),
+      ...(parsedOp.opId ? { opId: parsedOp.opId } : {})
     });
     await host.syncLiveBoard(groupId, station, next, now);
     await host.scheduleRoomAlarm(now);

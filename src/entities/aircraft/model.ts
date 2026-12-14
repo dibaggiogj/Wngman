@@ -19,7 +19,8 @@ import {
 } from "@entities/aircraft/timers-attribution";
 import {
   mergeClientSnapshotWithCautionBias,
-  synthesizeOrphanedCowlTitle
+  synthesizeOrphanedCowlTitle,
+  type AircraftDeletedIdsInput
 } from "@entities/aircraft/outbox-merge";
 import {
    type ChecklistNoteItem,
@@ -124,6 +125,7 @@ export interface AircraftSyncedSnapshot {
   readonly openedHistory: readonly string[];
   readonly syncedDoors: readonly DoorCardDefinition[];
   readonly notes: readonly ChecklistNoteItem[];
+  readonly deletedIds?: AircraftDeletedIdsInput;
   readonly lastActionAt?: number;
   readonly updatedAt: number;
 }
@@ -156,42 +158,58 @@ export function getResolvedAircraftCowlCards(
 ): EffectiveCowlCardView[] {
   const rawCards = getCowlAndDoorCardsForFleet(ac.fleet, ac.syncedDoors);
   const knownIds = new Set(rawCards.map((c) => c.id));
+  const mkView = (
+    card: ResolvedCowlDoorCard,
+    state: CowlDoorState,
+    lockedByCore: boolean
+  ): EffectiveCowlCardView => {
+    const meta = state !== "untouched" ? ac.cowlDoorMeta?.[card.id] : undefined;
+    return { card, state, lockedByCore, ...(meta ? { attribution: meta } : {}) };
+  };
   const views: EffectiveCowlCardView[] = rawCards.map((card) => {
     const rawState = ac.cowlDoorStates[card.id] ?? "untouched";
     const peerState = card.coupledPeerId
       ? (ac.cowlDoorStates[card.coupledPeerId] ?? "untouched")
       : "untouched";
     const lockedByCore = card.cowlRole === "fan" && peerState === "open";
-    const effectiveState: CowlDoorState = lockedByCore ? "untouched" : rawState;
-    const meta = effectiveState !== "untouched" ? ac.cowlDoorMeta?.[card.id] : undefined;
-    return {
-      card,
-      state: effectiveState,
-      lockedByCore,
-      ...(meta ? { attribution: meta } : {})
-    };
+    return mkView(card, lockedByCore ? "untouched" : rawState, lockedByCore);
   });
 
   for (const [cardId, rawState] of Object.entries(ac.cowlDoorStates)) {
-    if (knownIds.has(cardId)) continue;
-    if (rawState !== "open" && rawState !== "latched") continue;
+    if (knownIds.has(cardId) || (rawState !== "open" && rawState !== "latched")) continue;
     const title = synthesizeOrphanedCowlTitle(cardId, ac.syncedDoors);
-    const meta = ac.cowlDoorMeta?.[cardId];
-    views.push({
-      card: {
-        id: cardId,
-        section: "UNLISTED",
-        groupLabel: "UNLISTED / PREVIOUS FLEET",
-        title,
-        fullLabel: title
-      },
-      state: rawState,
-      lockedByCore: false,
-      ...(meta ? { attribution: meta } : {})
-    });
+    views.push(
+      mkView(
+        { id: cardId, section: "UNLISTED", groupLabel: "UNLISTED / PREVIOUS FLEET", title, fullLabel: title },
+        rawState,
+        false
+      )
+    );
   }
 
   return views;
+}
+
+function applyLatchedMeta(
+  nextMeta: Record<string, SyncedItemAttribution>,
+  id: string,
+  actor: string,
+  nowMs: number
+): void {
+  const prev = nextMeta[id];
+  if (nowMs > 0) {
+    const updatedBy = actor || prev?.updatedBy || "";
+    nextMeta[id] = {
+      ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
+      ...(updatedBy ? { updatedBy } : {}),
+      updatedAt: nowMs
+    };
+  } else if (prev?.etopsSignificant) {
+    const copy: { -readonly [K in keyof SyncedItemAttribution]?: SyncedItemAttribution[K] } = { ...prev };
+    delete copy.etopsSignificant;
+    if (Object.keys(copy).length > 0) nextMeta[id] = copy;
+    else delete nextMeta[id];
+  }
 }
 
 export function applyCowlDoorCardTap(
@@ -211,127 +229,74 @@ export function applyCowlDoorCardTap(
   readonly nextOpenedHistory: readonly string[];
   readonly lockedMessage?: string;
   readonly upgradedFromFan?: boolean;
+  readonly clearedCoupledCardId?: string;
 } {
   const baseMeta = ac.cowlDoorMeta ?? {};
   const views = getResolvedAircraftCowlCards(ac);
   const target = views.find((v) => v.card.id === cardId);
-  if (!target) {
-    return {
-      changed: false,
-      nextStates: ac.cowlDoorStates,
-      nextMeta: baseMeta,
-      nextOpenedHistory: ac.openedHistory
-    };
-  }
-
-  if (target.lockedByCore) {
+  if (!target || target.lockedByCore) {
     return {
       changed: false,
       nextStates: ac.cowlDoorStates,
       nextMeta: baseMeta,
       nextOpenedHistory: ac.openedHistory,
-      lockedMessage: "FAN COWLS TRACKED UNDER OPEN FAN / CORE COWLS"
+      ...(target?.lockedByCore
+        ? { lockedMessage: "FAN COWLS TRACKED UNDER OPEN FAN / CORE COWLS" }
+        : {})
     };
   }
 
   const nextStates: Record<string, CowlDoorState> = { ...ac.cowlDoorStates };
   const nextMeta: Record<string, SyncedItemAttribution> = { ...baseMeta };
   let history = [...ac.openedHistory];
-  let upgradedFromFan = false;
   const actor = cleanMechanicCallsign(actorRaw);
 
-  const stampOpened = (id: string): void => {
-    if (nowMs <= 0) return;
-    nextMeta[id] = {
-      ...(actor ? { openedBy: actor, updatedBy: actor } : {}),
-      updatedAt: nowMs
-    };
-  };
-
-  const stampLatched = (id: string): void => {
-    const prev = nextMeta[id];
-    if (nowMs <= 0) {
-      if (prev?.etopsSignificant) {
-        const { etopsSignificant: _drop, ...rest } = prev;
-        if (Object.keys(rest).length > 0) nextMeta[id] = rest;
-        else delete nextMeta[id];
-      }
-      return;
+  const stampOpened = (): void => {
+    nextStates[cardId] = "open";
+    if (nowMs > 0) {
+      nextMeta[cardId] = {
+        ...(actor ? { openedBy: actor, updatedBy: actor } : {}),
+        updatedAt: nowMs
+      };
     }
-    const resolvedUpdatedBy = actor || prev?.updatedBy || "";
-    nextMeta[id] = {
-      ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
-      ...(resolvedUpdatedBy ? { updatedBy: resolvedUpdatedBy } : {}),
-      updatedAt: nowMs
-    };
+    if (!history.includes(target.card.fullLabel)) history.push(target.card.fullLabel);
   };
 
   if (target.card.cowlRole === "fan_core" && target.card.coupledPeerId) {
-    const fanPeerView = views.find((v) => v.card.id === target.card.coupledPeerId);
-    const fanState = nextStates[target.card.coupledPeerId] ?? "untouched";
-
-    if (target.state === "untouched") {
-      if (fanState === "open" || fanState === "latched") {
-        upgradedFromFan = fanState === "open";
-        nextStates[target.card.coupledPeerId] = "untouched";
-        delete nextMeta[target.card.coupledPeerId];
-        if (fanPeerView && fanState === "open") {
-          history = history.filter((lbl) => lbl !== fanPeerView.card.fullLabel);
-        }
-      }
-      nextStates[cardId] = "open";
-      stampOpened(cardId);
-      if (!history.includes(target.card.fullLabel)) {
-        history.push(target.card.fullLabel);
-      }
-      return {
-        changed: true,
-        nextStates,
-        nextMeta,
-        nextOpenedHistory: history,
-        upgradedFromFan
-      };
-    }
-
     if (target.state === "open") {
       nextStates[cardId] = "latched";
-      stampLatched(cardId);
+      applyLatchedMeta(nextMeta, cardId, actor, nowMs);
       return { changed: true, nextStates, nextMeta, nextOpenedHistory: history };
     }
-
-    nextStates[target.card.coupledPeerId] = "untouched";
-    delete nextMeta[target.card.coupledPeerId];
-    nextStates[cardId] = "open";
-    stampOpened(cardId);
-    if (!history.includes(target.card.fullLabel)) {
-      history.push(target.card.fullLabel);
+    const peerId = target.card.coupledPeerId;
+    const fanState = nextStates[peerId] ?? "untouched";
+    const hadFan = fanState === "open" || fanState === "latched";
+    const upgradedFromFan = target.state === "untouched" && fanState === "open";
+    delete nextStates[peerId];
+    delete nextMeta[peerId];
+    if (upgradedFromFan) {
+      const fanPeerView = views.find((v) => v.card.id === peerId);
+      if (fanPeerView) history = history.filter((lbl) => lbl !== fanPeerView.card.fullLabel);
     }
-    return { changed: true, nextStates, nextMeta, nextOpenedHistory: history };
+    stampOpened();
+    return {
+      changed: true,
+      nextStates,
+      nextMeta,
+      nextOpenedHistory: history,
+      ...(target.state === "untouched" ? { upgradedFromFan } : {}),
+      ...(hadFan ? { clearedCoupledCardId: peerId } : {})
+    };
   }
 
-  const nextState: CowlDoorState =
-    target.state === "untouched"
-      ? "open"
-      : target.state === "open"
-        ? "latched"
-        : "open";
-
-  nextStates[cardId] = nextState;
-  if (nextState === "open") {
-    stampOpened(cardId);
-    if (!history.includes(target.card.fullLabel)) {
-      history.push(target.card.fullLabel);
-    }
+  if (target.state === "open") {
+    nextStates[cardId] = "latched";
+    applyLatchedMeta(nextMeta, cardId, actor, nowMs);
   } else {
-    stampLatched(cardId);
+    stampOpened();
   }
 
-  return {
-    changed: true,
-    nextStates,
-    nextMeta,
-    nextOpenedHistory: history
-  };
+  return { changed: true, nextStates, nextMeta, nextOpenedHistory: history };
 }
 
 export function applyCowlDoorCardReset(
@@ -363,19 +328,6 @@ export function applyCowlDoorCardReset(
   return { nextStates, nextMeta, nextOpenedHistory };
 }
 
-export function applyVerifyAllCowlsDoors(
-  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates">
-): Readonly<Record<string, CowlDoorState>> {
-  const views = getResolvedAircraftCowlCards(ac);
-  const nextStates: Record<string, CowlDoorState> = { ...ac.cowlDoorStates };
-  for (const view of views) {
-    if (view.state === "open") {
-      nextStates[view.card.id] = "latched";
-    }
-  }
-  return nextStates;
-}
-
 export function applyVerifyAllCowlsDoorsWithMeta(
   ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates"> & {
     readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
@@ -396,19 +348,7 @@ export function applyVerifyAllCowlsDoorsWithMeta(
   for (const view of views) {
     if (view.state === "open") {
       nextStates[view.card.id] = "latched";
-      const prev = nextMeta[view.card.id];
-      if (nowMs > 0) {
-        const resolvedUpdatedBy = actor || prev?.updatedBy || "";
-        nextMeta[view.card.id] = {
-          ...(prev?.openedBy ? { openedBy: prev.openedBy } : {}),
-          ...(resolvedUpdatedBy ? { updatedBy: resolvedUpdatedBy } : {}),
-          updatedAt: nowMs
-        };
-      } else if (prev?.etopsSignificant) {
-        const { etopsSignificant: _drop, ...rest } = prev;
-        if (Object.keys(rest).length > 0) nextMeta[view.card.id] = rest;
-        else delete nextMeta[view.card.id];
-      }
+      applyLatchedMeta(nextMeta, view.card.id, actor, nowMs);
     }
   }
   return { nextStates, nextMeta };
@@ -420,9 +360,8 @@ export function summarizeAircraftOpenCowlPeers(
   },
   currentMechanicName: string
 ): OpenPeerAttributionSummary {
-  const views = getResolvedAircraftCowlCards(ac);
   return summarizeOpenPeerAttribution(
-    views.map((v) => ({
+    getResolvedAircraftCowlCards(ac).map((v) => ({
       isOpen: v.state === "open",
       openedBy: ac.cowlDoorMeta?.[v.card.id]?.openedBy
     })),
@@ -440,19 +379,15 @@ export function computeAircraftSafetyCounts(
   readonly hasOpenSafetyItem: boolean;
 } {
   const openLotoCount = ac.loto.filter((item) => !item.done).length;
-  const verifiedLotoCount = ac.loto.length - openLotoCount;
-
-  const views = getResolvedAircraftCowlCards(ac);
   let openCowlCount = 0;
   let latchedCowlCount = 0;
-  for (const v of views) {
+  for (const v of getResolvedAircraftCowlCards(ac)) {
     if (v.state === "open") openCowlCount += 1;
     else if (v.state === "latched") latchedCowlCount += 1;
   }
-
   return {
     openLotoCount,
-    verifiedLotoCount,
+    verifiedLotoCount: ac.loto.length - openLotoCount,
     openCowlCount,
     latchedCowlCount,
     hasOpenSafetyItem: openLotoCount > 0 || openCowlCount > 0
@@ -463,15 +398,12 @@ export function computeLeftRailTabAlertTier(
   ac: Pick<
     AircraftTabRecord,
     "fleet" | "syncedDoors" | "cowlDoorStates" | "loto" | "hasUnreadComms"
-  > & {
-    readonly timers?: readonly AircraftTimer[];
-  },
+  > & { readonly timers?: readonly AircraftTimer[] },
   nowMs = Date.now()
 ): LeftRailAlertTier {
-  const safety = computeAircraftSafetyCounts(ac);
   return resolveLeftRailAlertTier(
     {
-      hasOpenSafetyItem: safety.hasOpenSafetyItem,
+      hasOpenSafetyItem: computeAircraftSafetyCounts(ac).hasOpenSafetyItem,
       timers: ac.timers,
       hasUnreadComms: ac.hasUnreadComms
     },
@@ -483,41 +415,31 @@ export function getLotoButtonVisual(
   ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "loto">
 ): { readonly state: OverviewSafetyVisualState; readonly label: string } {
   const { openLotoCount, verifiedLotoCount } = computeAircraftSafetyCounts(ac);
-  if (openLotoCount > 0) {
-    return { state: "open", label: `LOTO: ${openLotoCount} OPEN` };
-  }
-  if (verifiedLotoCount > 0) {
-    return { state: "verified", label: "LOTO: VERIFIED ✓" };
-  }
-  return { state: "untouched", label: "LOTO: CLEAR" };
+  return openLotoCount > 0
+    ? { state: "open", label: `LOTO: ${openLotoCount} OPEN` }
+    : verifiedLotoCount > 0
+      ? { state: "verified", label: "LOTO: VERIFIED ✓" }
+      : { state: "untouched", label: "LOTO: CLEAR" };
 }
 
 export function getCowlsButtonVisual(
   ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "loto">
 ): { readonly state: OverviewSafetyVisualState; readonly label: string } {
   const { openCowlCount, latchedCowlCount } = computeAircraftSafetyCounts(ac);
-  if (openCowlCount > 0) {
-    return { state: "open", label: `COWLS / DOORS: ${openCowlCount} OPEN` };
-  }
-  if (latchedCowlCount > 0) {
-    return { state: "verified", label: "COWLS / DOORS: LATCHED ✓" };
-  }
-  return { state: "untouched", label: "COWLS / DOORS" };
+  return openCowlCount > 0
+    ? { state: "open", label: `COWLS / DOORS: ${openCowlCount} OPEN` }
+    : latchedCowlCount > 0
+      ? { state: "verified", label: "COWLS / DOORS: LATCHED ✓" }
+      : { state: "untouched", label: "COWLS / DOORS" };
 }
 
 export function buildCloseoutBlockedLabel(
   ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "loto">
 ): string {
-  const { openLotoCount, openCowlCount } = computeAircraftSafetyCounts(ac);
-  if (openLotoCount > 0 && openCowlCount > 0) {
-    return `CLOSE OUT BLOCKED — ${openLotoCount} LOTO & ${openCowlCount} COWL/DOOR OPEN`;
-  }
-  if (openLotoCount > 0) {
-    return `CLOSE OUT BLOCKED — ${openLotoCount} OPEN LOTO ITEM(S)`;
-  }
-  if (openCowlCount > 0) {
-    return `CLOSE OUT BLOCKED — ${openCowlCount} OPEN COWL / DOOR ITEM(S)`;
-  }
+  const { openLotoCount: l, openCowlCount: c } = computeAircraftSafetyCounts(ac);
+  if (l > 0 && c > 0) return `CLOSE OUT BLOCKED — ${l} LOTO & ${c} COWL/DOOR OPEN`;
+  if (l > 0) return `CLOSE OUT BLOCKED — ${l} OPEN LOTO ITEM(S)`;
+  if (c > 0) return `CLOSE OUT BLOCKED — ${c} OPEN COWL / DOOR ITEM(S)`;
   return "CLOSE OUT & ARCHIVE LOCALLY";
 }
 

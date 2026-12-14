@@ -21,32 +21,30 @@ export interface TabSyncBroadcastMessage {
 export type AircraftEchoOpKind = "update" | "close" | "leave";
 
 interface OutgoingAircraftEchoEntry {
-  readonly opId: string;
   readonly key: string;
   readonly kind: AircraftEchoOpKind;
-  readonly expiresAt: number;
+  expiresAt: number;
+  inFlight: boolean;
+  consumedFallback: boolean;
 }
 
 export const TAB_SYNC_CHANNEL_NAME = "wngman_tab_sync_v1" as const;
 export const TAB_CLIENT_ID: string = makeId("tab");
 
-const OUTGOING_ECHO_TTL_MS = 8_000;
-const outgoingAircraftOps: OutgoingAircraftEchoEntry[] = [];
+const OUTGOING_ECHO_TTL_MS = 12_000;
+const outgoingAircraftOps = new Map<string, OutgoingAircraftEchoEntry>();
 const rehydrateHandlers = new Map<TabSyncScope, () => Promise<void> | void>();
 
 let channel: BroadcastChannel | null = null;
 let lifecycleBound = false;
 let rehydrating = false;
 
-function normalizeAircraftOpKey(tailRaw: string, stationRaw: string): string {
-  return `${stationRaw.trim().toUpperCase()}:${tailRaw.trim().toUpperCase()}`;
-}
+const makeOpKey = (tail: string, station: string): string =>
+  `${station.trim().toUpperCase()}:${tail.trim().toUpperCase()}`;
 
 function pruneExpiredOps(nowMs = Date.now()): void {
-  for (let i = outgoingAircraftOps.length - 1; i >= 0; i--) {
-    if (outgoingAircraftOps[i]!.expiresAt <= nowMs) {
-      outgoingAircraftOps.splice(i, 1);
-    }
+  for (const [opId, entry] of outgoingAircraftOps.entries()) {
+    if (!entry.inFlight && entry.expiresAt <= nowMs) outgoingAircraftOps.delete(opId);
   }
 }
 
@@ -54,18 +52,38 @@ export function recordOutgoingTabAircraftOp(params: {
   readonly tail: string;
   readonly stationIcao: string;
   readonly kind: AircraftEchoOpKind;
+  readonly inFlight?: boolean;
   readonly nowMs?: number;
 }): string {
   const now = params.nowMs ?? Date.now();
   pruneExpiredOps(now);
   const opId = makeId("acop");
-  outgoingAircraftOps.push({
-    opId,
-    key: normalizeAircraftOpKey(params.tail, params.stationIcao),
+  outgoingAircraftOps.set(opId, {
+    key: makeOpKey(params.tail, params.stationIcao),
     kind: params.kind,
-    expiresAt: now + OUTGOING_ECHO_TTL_MS
+    expiresAt: now + OUTGOING_ECHO_TTL_MS,
+    inFlight: Boolean(params.inFlight),
+    consumedFallback: false
   });
   return opId;
+}
+
+export function settleOutgoingTabAircraftOp(opId: string, keepTtl = true): void {
+  const entry = outgoingAircraftOps.get(opId);
+  if (!entry) return;
+  if (!keepTtl) outgoingAircraftOps.delete(opId);
+  else {
+    entry.inFlight = false;
+    entry.expiresAt = Date.now() + OUTGOING_ECHO_TTL_MS;
+  }
+}
+
+export function hasInFlightAircraftOps(tailRaw: string): boolean {
+  const suffix = `:${tailRaw.trim().toUpperCase()}`;
+  for (const entry of outgoingAircraftOps.values()) {
+    if (entry.inFlight && entry.key.endsWith(suffix)) return true;
+  }
+  return false;
 }
 
 export function shouldSuppressOwnTabAircraftEcho(params: {
@@ -80,39 +98,28 @@ export function shouldSuppressOwnTabAircraftEcho(params: {
 }): boolean {
   const now = params.nowMs ?? Date.now();
   pruneExpiredOps(now);
-
-  if (params.senderClientId) {
-    return params.senderClientId === TAB_CLIENT_ID;
-  }
-
+  if (params.senderClientId) return params.senderClientId === TAB_CLIENT_ID;
   if (params.opId) {
-    const exactIdx = outgoingAircraftOps.findIndex((e) => e.opId === params.opId);
-    if (exactIdx !== -1) {
-      outgoingAircraftOps.splice(exactIdx, 1);
+    const entry = outgoingAircraftOps.get(params.opId);
+    if (entry && (entry.inFlight || entry.expiresAt > now)) {
+      entry.consumedFallback = true;
       return true;
     }
     return false;
   }
-
-  if (!params.senderDeviceId || params.senderDeviceId !== params.myDeviceId) {
-    return false;
+  if (!params.senderDeviceId || params.senderDeviceId !== params.myDeviceId) return false;
+  const key = makeOpKey(params.tail, params.stationIcao);
+  for (const entry of outgoingAircraftOps.values()) {
+    if (!entry.consumedFallback && entry.key === key && entry.kind === params.kind && (entry.inFlight || entry.expiresAt > now)) {
+      entry.consumedFallback = true;
+      return true;
+    }
   }
-
-  const key = normalizeAircraftOpKey(params.tail, params.stationIcao);
-  const matchIdx = outgoingAircraftOps.findIndex(
-    (e) => e.key === key && e.kind === params.kind && e.expiresAt > now
-  );
-  if (matchIdx === -1) {
-    // Same deviceId, but originated from another Split-View / background tab!
-    return false;
-  }
-
-  outgoingAircraftOps.splice(matchIdx, 1);
-  return true;
+  return false;
 }
 
 export function clearOutgoingTabAircraftOpsForTests(): void {
-  outgoingAircraftOps.length = 0;
+  outgoingAircraftOps.clear();
 }
 
 async function runScopeRehydration(scope: TabSyncScope): Promise<void> {

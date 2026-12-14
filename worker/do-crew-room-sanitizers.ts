@@ -10,6 +10,7 @@ export interface StoredItemAttribution {
   readonly updatedBy?: string;
   readonly updatedAt?: number;
   readonly openedBy?: string;
+  readonly etopsSignificant?: boolean;
 }
 
 const MAX_WORKER_TIMERS = 5;
@@ -115,11 +116,18 @@ export function sanitizeWorkerCowlDoorMeta(
     ) {
       continue;
     }
-    const attr = sanitizeWorkerAttributionFields(
-      v as Record<string, unknown>,
-      nowMs
-    );
-    if (attr.updatedBy || attr.openedBy || attr.updatedAt !== undefined) {
+    const vObj = v as Record<string, unknown>;
+    const baseAttr = sanitizeWorkerAttributionFields(vObj, nowMs);
+    const attr: StoredItemAttribution =
+      vObj.etopsSignificant === true
+        ? { ...baseAttr, etopsSignificant: true }
+        : baseAttr;
+    if (
+      attr.updatedBy ||
+      attr.openedBy ||
+      attr.updatedAt !== undefined ||
+      attr.etopsSignificant
+    ) {
       out[cleanKey] = attr;
       count += 1;
     }

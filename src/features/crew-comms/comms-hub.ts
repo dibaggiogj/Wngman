@@ -1,8 +1,5 @@
-import { hasDirtyOutboxForTail } from "@entities/aircraft/outbox-merge";
 import {
-  applyRemoteAircraftPatch,
   getOpenAircraftTabs,
-  handleRemoteAircraftCloseout,
   setAircraftUnreadComms
 } from "@entities/aircraft/store";
 import {
@@ -22,11 +19,11 @@ import {
   makeAircraftRoomId,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-sync";
-import { syncedTails } from "@features/crew-comms/ac-watch-socket";
 import {
-  isPagesPreviewHostname,
-  resetReconnectGuardState
-} from "@features/crew-comms/reconnect-guard";
+  canPerformOnlineCrewSync,
+  handleIncomingAircraftRoomWsEvent
+} from "@features/crew-comms/ac-watch-socket";
+import { resetReconnectGuardState } from "@features/crew-comms/reconnect-guard";
 import { refreshPocketLockUi } from "@features/crew-comms/pocket-lock-bridge";
 import {
   getVoiceSnapshot,
@@ -37,7 +34,6 @@ import {
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
-import { shouldSuppressOwnTabAircraftEcho } from "@shared/lib/tab-sync";
 import {
   TOAST_NOTICE_MS,
   openConfirmModal,
@@ -156,9 +152,7 @@ export function clearCachedHubGroupState(
   statusMap.clear();
   stationDirectoryLobbies = [];
   for (const ac of getOpenAircraftTabs()) {
-    if (ac.hasUnreadComms) {
-      void setAircraftUnreadComms(ac.tail, false);
-    }
+    if (ac.hasUnreadComms) void setAircraftUnreadComms(ac.tail, false);
   }
   broadcastHubRailBadges(viewedRoomId, activeRoomId);
 }
@@ -231,47 +225,35 @@ export function recordHubChatSummary(
   broadcastHubRailBadges(viewedRoomId, activeRoomId);
 }
 
-function dispatchDeviceCheckinNow(): void {
-  if (checkinInFlight) return;
-  const prof = getProfile();
-  if (!prof.crewToken || !prof.deviceId) return;
-  if (Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
-
-  checkinInFlight = true;
-  void apiFetchJson("/api/crew/checkin", {
-    method: "POST",
-    auth: "crew",
-    body: { deviceId: prof.deviceId },
-    diagnosticScope: "CREW_CHECKIN"
-  })
-    .then(async () => {
-      await updateProfile({ lastDeviceCheckinAt: Date.now() });
-    })
-    .catch(() => {
-      // Non-blocking heartbeat; retry on future poll
-    })
-    .finally(() => {
-      checkinInFlight = false;
-    });
-}
-
 function maybeSendDailyDeviceCheckin(): void {
   if (checkinInFlight || checkinJitterTimer !== null) return;
   const prof = getProfile();
-  if (!prof.crewToken || !prof.deviceId) return;
-  if (Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
+  if (!prof.crewToken || !prof.deviceId || Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
 
-  // Apply 0–5s random startup jitter on initial boot check-in to prevent shift-change herds
+  const send = (): void => {
+    checkinJitterTimer = null;
+    const p = getProfile();
+    if (checkinInFlight || !p.crewToken || !p.deviceId || Date.now() - p.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
+    checkinInFlight = true;
+    void apiFetchJson("/api/crew/checkin", {
+      method: "POST",
+      auth: "crew",
+      body: { deviceId: p.deviceId },
+      diagnosticScope: "CREW_CHECKIN"
+    })
+      .then(() => updateProfile({ lastDeviceCheckinAt: Date.now() }))
+      .catch(() => {})
+      .finally(() => {
+        checkinInFlight = false;
+      });
+  };
+
   if (!initialCheckinJitterUsed) {
     initialCheckinJitterUsed = true;
-    const jitterMs = Math.floor(Math.random() * CHECKIN_STARTUP_JITTER_MAX_MS);
-    checkinJitterTimer = setTimeout(() => {
-      checkinJitterTimer = null;
-      dispatchDeviceCheckinNow();
-    }, jitterMs);
+    checkinJitterTimer = setTimeout(send, Math.floor(Math.random() * CHECKIN_STARTUP_JITTER_MAX_MS));
     return;
   }
-  dispatchDeviceCheckinNow();
+  send();
 }
 
 export async function pollHubRoomStatuses(
@@ -285,19 +267,17 @@ export async function pollHubRoomStatuses(
     broadcastHubRailBadges(viewedRoomId, activeRoomId);
     return;
   }
-  if (typeof document !== "undefined" && document.hidden && !force) return;
-  if (typeof navigator !== "undefined" && !navigator.onLine) return;
-  if (isPagesPreviewHostname()) return;
+  if (!canPerformOnlineCrewSync() || (typeof document !== "undefined" && document.hidden && !force)) {
+    return;
+  }
 
   const station = getHomeStationIcao();
   if (!station) return;
 
-  const monitoredIds = new Set<string>();
-  for (const fav of getStarredLobbiesForStation(station)) monitoredIds.add(fav.roomId);
+  const monitoredIds = new Set(getStarredLobbiesForStation(station).map((f) => f.roomId));
   for (const ac of getOpenAircraftTabs()) {
-    const acSta = ac.stationIcao || station;
-    if (acSta === station) {
-      monitoredIds.add(makeAircraftRoomId(acSta, ac.tail));
+    if ((ac.stationIcao || station) === station) {
+      monitoredIds.add(makeAircraftRoomId(station, ac.tail));
     }
   }
   if (activeRoomId) monitoredIds.add(activeRoomId);
@@ -323,17 +303,16 @@ export async function pollHubRoomStatuses(
     }
 
     const cutoff = Date.now() - LIMITS.CHAT_RETENTION_MS;
+    const putStatus = (roomId: string, info: RoomSummaryStatus): RoomSummaryStatus => {
+      const clean = { ...info, roomId, lastMsgTs: info.lastMsgTs >= cutoff ? info.lastMsgTs : 0 };
+      statusMap.set(roomId, clean);
+      return clean;
+    };
     if (res.statuses && typeof res.statuses === "object") {
-      for (const [roomId, info] of Object.entries(res.statuses)) {
-        statusMap.set(roomId, { ...info, roomId, lastMsgTs: info.lastMsgTs >= cutoff ? info.lastMsgTs : 0 });
-      }
+      for (const [roomId, info] of Object.entries(res.statuses)) putStatus(roomId, info);
     }
     if (Array.isArray(res.stationLobbies)) {
-      stationDirectoryLobbies = res.stationLobbies.map((item) => {
-        const cleanItem = { ...item, lastMsgTs: item.lastMsgTs >= cutoff ? item.lastMsgTs : 0 };
-        statusMap.set(item.roomId, cleanItem);
-        return cleanItem;
-      });
+      stationDirectoryLobbies = res.stationLobbies.map((item) => putStatus(item.roomId, item));
     }
     broadcastHubRailBadges(viewedRoomId, activeRoomId);
     maybeSendDailyDeviceCheckin();
@@ -479,32 +458,11 @@ export function applyIncomingRoomSocketMessage(params: {
         senderName: last.sender
       });
     }
-    if (target.roomType === "ac" && msg.aircraft && typeof msg.aircraft === "object") {
-      const acObj = msg.aircraft as {
-        closed?: boolean;
-        turnId?: string;
-        closedAt?: number;
-        closedBy?: string;
-      };
-      if (acObj.closed) {
-        void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
-          ...(acObj.turnId ? { closedTurnId: acObj.turnId } : {}),
-          ...(typeof acObj.closedAt === "number" ? { closedAt: acObj.closedAt } : {}),
-          ...(acObj.closedBy ? { closedBy: acObj.closedBy } : {}),
-          wasSyncedToRoom: syncedTails.has(target.tail)
-        }).then((didClose) => {
-          if (!didClose && !hasDirtyOutboxForTail(target.tail)) {
-            void joinOrSyncAllOpenAircraft();
-          }
-        });
-      } else {
-        syncedTails.add(target.tail);
-        if (hasDirtyOutboxForTail(target.tail)) {
-          void flushTailOutboxBeforePull(target.tail);
-        } else {
-          void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
-        }
-      }
+    if (target.roomType === "ac") {
+      handleIncomingAircraftRoomWsEvent(msg, target.tail, target.stationIcao, {
+        onNeedResync: () => void joinOrSyncAllOpenAircraft(),
+        onUnsyncedInit: () => void flushTailOutboxBeforePull(target.tail)
+      });
     }
     refreshPocketLockUi();
     return nextState;
@@ -545,47 +503,11 @@ export function applyIncomingRoomSocketMessage(params: {
     return nextState;
   }
 
-  if (target.roomType === "ac" && msg.type === "ac_update" && msg.aircraft) {
-    const suppressed = shouldSuppressOwnTabAircraftEcho({
-      senderDeviceId:
-        typeof msg.senderDeviceId === "string" ? msg.senderDeviceId : "",
-      myDeviceId: getProfile().deviceId,
-      ...(typeof msg.senderClientId === "string"
-        ? { senderClientId: msg.senderClientId }
-        : {}),
-      ...(typeof msg.opId === "string" ? { opId: msg.opId } : {}),
-      tail: target.tail,
-      stationIcao: target.stationIcao,
-      kind: "update"
+  if (target.roomType === "ac" && (msg.type === "ac_update" || msg.type === "ac_closed")) {
+    handleIncomingAircraftRoomWsEvent(msg, target.tail, target.stationIcao, {
+      onNeedResync: () => void joinOrSyncAllOpenAircraft(),
+      onUnsyncedInit: () => void flushTailOutboxBeforePull(target.tail)
     });
-    if (!suppressed) {
-      void applyRemoteAircraftPatch(target.tail, target.stationIcao, msg.aircraft, false);
-    }
-    return null;
-  }
-
-  if (target.roomType === "ac" && msg.type === "ac_closed") {
-    const suppressed = shouldSuppressOwnTabAircraftEcho({
-      senderDeviceId:
-        typeof msg.senderDeviceId === "string" ? msg.senderDeviceId : "",
-      myDeviceId: getProfile().deviceId,
-      ...(typeof msg.senderClientId === "string"
-        ? { senderClientId: msg.senderClientId }
-        : {}),
-      ...(typeof msg.opId === "string" ? { opId: msg.opId } : {}),
-      tail: target.tail,
-      stationIcao: target.stationIcao,
-      kind: "close"
-    });
-    if (!suppressed) {
-      void handleRemoteAircraftCloseout(target.tail, target.stationIcao, {
-        ...(typeof msg.turnId === "string" && msg.turnId ? { closedTurnId: msg.turnId } : {}),
-        ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
-        ...(typeof msg.closedBy === "string" && msg.closedBy ? { closedBy: msg.closedBy } : {}),
-        isLiveEvent: true,
-        wasSyncedToRoom: syncedTails.has(target.tail)
-      });
-    }
   }
   return null;
 }

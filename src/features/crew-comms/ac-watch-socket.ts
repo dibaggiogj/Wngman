@@ -3,6 +3,7 @@ import { hasDirtyOutboxForTail } from "@entities/aircraft/outbox-merge";
 import {
   applyRemoteAircraftPatch,
   getActiveAircraft,
+  getOpenAircraftTabs,
   handleRemoteAircraftCloseout
 } from "@entities/aircraft/store";
 import {
@@ -23,7 +24,11 @@ import {
 import { requestSingleUseRoomWsUrl } from "@features/crew-comms/ws-ticket";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
-import { shouldSuppressOwnTabAircraftEcho } from "@shared/lib/tab-sync";
+import {
+  clearOutgoingTabAircraftOpsForTests,
+  hasInFlightAircraftOps,
+  shouldSuppressOwnTabAircraftEcho
+} from "@shared/lib/tab-sync";
 import { showToast } from "@shared/ui/toast-modal";
 
 export interface ActiveRoomInspection {
@@ -67,7 +72,93 @@ interface WatchSocketMessage {
 }
 
 export const liveCrewCounts = new Map<string, number>();
+
+export function clearRevokedCrewProfile(): Promise<unknown> {
+  return updateProfile({
+    crewToken: "",
+    crewGroupId: "",
+    crewSharePayload: "",
+    crewGraceExpiresAt: null
+  });
+}
 export const syncedTails = new Set<string>();
+const norm = (s: string): string => s.trim().toUpperCase();
+
+export const hasUnsyncedLocalAircraftState = (tailRaw: string): boolean => {
+  const tail = norm(tailRaw);
+  return (
+    hasDirtyOutboxForTail(tail) ||
+    hasInFlightAircraftOps(tail) ||
+    getOpenAircraftTabs().some((t) => t.tail === tail && Boolean(t.dirtySync))
+  );
+};
+
+export function handleIncomingAircraftRoomWsEvent(
+  msg: Readonly<Record<string, unknown>>,
+  tail: string,
+  stationIcao: string,
+  hooks: {
+    readonly onNeedResync: () => void;
+    readonly onUnsyncedInit: () => void;
+    readonly onMissingInit?: () => void;
+  }
+): void {
+  const str = (v: unknown): string => (typeof v === "string" ? v : "");
+  const isSuppressed = (kind: "update" | "close"): boolean =>
+    shouldSuppressOwnTabAircraftEcho({
+      senderDeviceId: str(msg.senderDeviceId),
+      myDeviceId: getProfile().deviceId,
+      ...(str(msg.senderClientId) ? { senderClientId: str(msg.senderClientId) } : {}),
+      ...(str(msg.opId) ? { opId: str(msg.opId) } : {}),
+      tail,
+      stationIcao,
+      kind
+    });
+  const forwardClose = (
+    turnId: unknown,
+    closedAt: unknown,
+    closedBy: unknown,
+    isLiveEvent: boolean
+  ): Promise<boolean> =>
+    handleRemoteAircraftCloseout(tail, stationIcao, {
+      ...(str(turnId) ? { closedTurnId: str(turnId) } : {}),
+      ...(typeof closedAt === "number" ? { closedAt } : {}),
+      ...(str(closedBy) ? { closedBy: str(closedBy) } : {}),
+      ...(isLiveEvent ? { isLiveEvent: true } : {}),
+      wasSyncedToRoom: syncedTails.has(tail)
+    });
+
+  if (msg.type === "init") {
+    const acObj =
+      msg.aircraft && typeof msg.aircraft === "object"
+        ? (msg.aircraft as Record<string, unknown>)
+        : null;
+    if (acObj?.closed) {
+      void forwardClose(acObj.turnId, acObj.closedAt, acObj.closedBy, false).then((didClose) => {
+        if (!didClose && !hasUnsyncedLocalAircraftState(tail)) hooks.onNeedResync();
+      });
+    } else if (acObj) {
+      syncedTails.add(tail);
+      if (hasUnsyncedLocalAircraftState(tail)) hooks.onUnsyncedInit();
+      else void applyRemoteAircraftPatch(tail, stationIcao, acObj as Partial<AircraftSyncedSnapshot>, false);
+    } else {
+      hooks.onMissingInit?.();
+    }
+    return;
+  }
+
+  if (msg.type === "ac_update" && msg.aircraft && typeof msg.aircraft === "object") {
+    syncedTails.add(tail);
+    if (!isSuppressed("update")) {
+      void applyRemoteAircraftPatch(tail, stationIcao, msg.aircraft as Partial<AircraftSyncedSnapshot>, false);
+    }
+    return;
+  }
+
+  if (msg.type === "ac_closed" && !isSuppressed("close")) {
+    void forwardClose(msg.turnId, msg.closedAt, msg.closedBy, true);
+  }
+}
 
 let activeRoomChecker: ((roomId: string) => ActiveRoomInspection) | null = null;
 let onIncomingChatMeta: ((
@@ -89,8 +180,13 @@ let watchState: "offline" | "connecting" | "live" = "offline";
 let watchPingTimer: ReturnType<typeof setInterval> | null = null;
 let watchReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
+const resetWatchMeta = (): void => {
+  watchRoomId = watchTail = watchClientId = "";
+  watchState = "offline";
+};
+
 export function makeAircraftRoomId(stationIcao: string, tailRaw: string): string {
-  return `ac:${stationIcao.trim().toUpperCase()}:${tailRaw.trim().toUpperCase()}`;
+  return `ac:${norm(stationIcao)}:${norm(tailRaw)}`;
 }
 
 export function registerCommsRoomBridge(bridge: {
@@ -125,8 +221,18 @@ export function getWatchSocketSnapshot(): {
   return { roomId: watchRoomId, tail: watchTail, state: watchState };
 }
 
-export function closeAircraftWatchSocket(): void {
-  if (watchReconnectTimer) {
+export function canPerformOnlineCrewSync(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    navigator.onLine &&
+    !isPagesPreviewHostname() &&
+    isProfileUnlocked() &&
+    isCrewUnlocked()
+  );
+}
+
+const clearWatchTimers = (clearReconnect: boolean): void => {
+  if (clearReconnect && watchReconnectTimer) {
     clearTimeout(watchReconnectTimer);
     watchReconnectTimer = null;
   }
@@ -134,28 +240,27 @@ export function closeAircraftWatchSocket(): void {
     clearInterval(watchPingTimer);
     watchPingTimer = null;
   }
+};
+
+export function closeAircraftWatchSocket(): void {
+  clearWatchTimers(true);
   if (watchWs) {
     try {
-      watchWs.onopen = null;
-      watchWs.onmessage = null;
-      watchWs.onerror = null;
-      watchWs.onclose = null;
+      watchWs.onopen = watchWs.onmessage = watchWs.onerror = watchWs.onclose = null;
       watchWs.close(1000, "switch");
     } catch {
       // Ignore socket close race
     }
     watchWs = null;
   }
-  watchRoomId = "";
-  watchTail = "";
-  watchClientId = "";
-  watchState = "offline";
+  resetWatchMeta();
 }
 
 export function resetAircraftWatchGroupState(): void {
   closeAircraftWatchSocket();
   syncedTails.clear();
   liveCrewCounts.clear();
+  clearOutgoingTabAircraftOpsForTests();
 }
 
 export function syncPassiveAircraftWatchSocket(): void {
@@ -164,11 +269,8 @@ export function syncPassiveAircraftWatchSocket(): void {
     !ac ||
     typeof window === "undefined" ||
     typeof WebSocket === "undefined" ||
-    !navigator.onLine ||
-    isPagesPreviewHostname() ||
-    isReconnectHaltedByProbe() ||
-    !isProfileUnlocked() ||
-    !isCrewUnlocked()
+    !canPerformOnlineCrewSync() ||
+    isReconnectHaltedByProbe()
   ) {
     closeAircraftWatchSocket();
     notifySyncUiStateChanged();
@@ -215,17 +317,11 @@ export function syncPassiveAircraftWatchSocket(): void {
       return;
     }
     if (!ticketRes.ok) {
-      watchRoomId = "";
-      watchTail = "";
-      watchClientId = "";
-      watchState = "offline";
+      resetWatchMeta();
       notifySyncUiStateChanged();
       emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_closed" });
       if (ticketRes.shouldScheduleRetry) {
-        watchReconnectTimer = setTimeout(
-          () => syncPassiveAircraftWatchSocket(),
-          ticketRes.retryDelayMs
-        );
+        watchReconnectTimer = setTimeout(() => syncPassiveAircraftWatchSocket(), ticketRes.retryDelayMs);
       }
       return;
     }
@@ -233,6 +329,19 @@ export function syncPassiveAircraftWatchSocket(): void {
     const ws = new WebSocket(ticketRes.wsUrl);
     watchWs = ws;
     let openedOnce = false;
+    const countRoster = (r?: WatchSocketMessage["roster"]): number =>
+      Math.max(1, new Set((r ?? []).map((x) => x.memberId || x.deviceId || x.clientId || "")).size);
+    const emitChat = (m?: WatchSocketMessage["message"]): void => {
+      if (m?.ts) {
+        onIncomingChatMeta?.(roomId, {
+          ts: m.ts,
+          id: m.id ?? "",
+          senderDeviceId: m.deviceId ?? "",
+          senderName: m.sender ?? ""
+        });
+      }
+    };
+    const triggerMissingSync = (): void => onMissingRemoteAircraftCallback?.();
 
     ws.onopen = (): void => {
       if (watchWs !== ws) return;
@@ -254,112 +363,37 @@ export function syncPassiveAircraftWatchSocket(): void {
       } catch {
         return;
       }
-      const myDeviceId = getProfile().deviceId;
 
       if (msg.type === "init") {
-        const count = new Set(
-          (msg.roster ?? []).map((r) => r.memberId || r.deviceId || r.clientId || "")
-        ).size;
-        liveCrewCounts.set(ac.tail, Math.max(1, count));
-        const lastMsg = msg.messages?.[msg.messages.length - 1];
-        if (lastMsg?.ts) {
-          onIncomingChatMeta?.(roomId, {
-            ts: lastMsg.ts,
-            id: lastMsg.id ?? "",
-            senderDeviceId: lastMsg.deviceId ?? "",
-            senderName: lastMsg.sender ?? ""
-          });
-        }
-        if (msg.aircraft?.closed) {
-          const wasSynced = syncedTails.has(ac.tail);
-          void handleRemoteAircraftCloseout(ac.tail, station, {
-            ...(msg.aircraft.turnId ? { closedTurnId: msg.aircraft.turnId } : {}),
-            ...(typeof msg.aircraft.closedAt === "number"
-              ? { closedAt: msg.aircraft.closedAt }
-              : {}),
-            ...(msg.aircraft.closedBy ? { closedBy: msg.aircraft.closedBy } : {}),
-            wasSyncedToRoom: wasSynced
-          }).then((didClose) => {
-            if (!didClose && !hasDirtyOutboxForTail(ac.tail)) {
-              onMissingRemoteAircraftCallback?.();
-            }
-          });
-        } else if (msg.aircraft) {
-          syncedTails.add(ac.tail);
-          if (hasDirtyOutboxForTail(ac.tail)) {
-            onMissingRemoteAircraftCallback?.();
-          } else {
-            void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
-          }
-        } else {
-          onMissingRemoteAircraftCallback?.();
-        }
+        liveCrewCounts.set(ac.tail, countRoster(msg.roster));
+        emitChat(msg.messages?.[msg.messages.length - 1]);
+        handleIncomingAircraftRoomWsEvent(msg as unknown as Record<string, unknown>, ac.tail, station, {
+          onNeedResync: triggerMissingSync,
+          onUnsyncedInit: triggerMissingSync,
+          onMissingInit: triggerMissingSync
+        });
         return;
       }
 
-      if (msg.type === "roster") {
-        const count = new Set(
-          (msg.roster ?? []).map((r) => r.memberId || r.deviceId || r.clientId || "")
-        ).size;
-        liveCrewCounts.set(ac.tail, Math.max(1, count));
+      if (msg.type === "roster" || msg.type === "peer_left_turn") {
+        liveCrewCounts.set(
+          ac.tail,
+          msg.type === "roster" ? countRoster(msg.roster) : Math.max(1, (liveCrewCounts.get(ac.tail) ?? 1) - 1)
+        );
         emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_roster" });
         return;
       }
 
-      if (msg.type === "peer_left_turn") {
-        const prev = liveCrewCounts.get(ac.tail) ?? 1;
-        liveCrewCounts.set(ac.tail, Math.max(1, prev - 1));
-        emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_roster" });
+      if (msg.type === "chat") {
+        emitChat(msg.message);
         return;
       }
 
-      if (msg.type === "chat" && msg.message?.ts) {
-        onIncomingChatMeta?.(roomId, {
-          ts: msg.message.ts,
-          id: msg.message.id ?? "",
-          senderDeviceId: msg.message.deviceId ?? "",
-          senderName: msg.message.sender ?? ""
+      if (msg.type === "ac_update" || msg.type === "ac_closed") {
+        handleIncomingAircraftRoomWsEvent(msg as unknown as Record<string, unknown>, ac.tail, station, {
+          onNeedResync: triggerMissingSync,
+          onUnsyncedInit: triggerMissingSync
         });
-        return;
-      }
-
-      if (msg.type === "ac_update" && msg.aircraft) {
-        syncedTails.add(ac.tail);
-        const suppressed = shouldSuppressOwnTabAircraftEcho({
-          senderDeviceId: msg.senderDeviceId ?? "",
-          myDeviceId,
-          ...(msg.senderClientId ? { senderClientId: msg.senderClientId } : {}),
-          ...(msg.opId ? { opId: msg.opId } : {}),
-          tail: ac.tail,
-          stationIcao: station,
-          kind: "update"
-        });
-        if (!suppressed) {
-          void applyRemoteAircraftPatch(ac.tail, station, msg.aircraft, false);
-        }
-        return;
-      }
-
-      if (msg.type === "ac_closed") {
-        const suppressed = shouldSuppressOwnTabAircraftEcho({
-          senderDeviceId: msg.senderDeviceId ?? "",
-          myDeviceId,
-          ...(msg.senderClientId ? { senderClientId: msg.senderClientId } : {}),
-          ...(msg.opId ? { opId: msg.opId } : {}),
-          tail: ac.tail,
-          stationIcao: station,
-          kind: "close"
-        });
-        if (!suppressed) {
-          const wasSynced = syncedTails.has(ac.tail);
-          void handleRemoteAircraftCloseout(ac.tail, station, {
-            ...(msg.turnId ? { closedTurnId: msg.turnId } : {}),
-            ...(typeof msg.closedAt === "number" ? { closedAt: msg.closedAt } : {}),
-            ...(msg.closedBy ? { closedBy: msg.closedBy } : {}),
-            isLiveEvent: true,
-            wasSyncedToRoom: wasSynced
-          });
-        }
       }
     };
 
@@ -368,32 +402,18 @@ export function syncPassiveAircraftWatchSocket(): void {
     };
 
     ws.onclose = (ev: CloseEvent): void => {
-      if (watchPingTimer) {
-        clearInterval(watchPingTimer);
-        watchPingTimer = null;
-      }
+      clearWatchTimers(false);
       if (watchWs !== ws) return;
       watchWs = null;
-      watchRoomId = "";
-      watchTail = "";
-      watchClientId = "";
-      watchState = "offline";
+      resetWatchMeta();
       notifySyncUiStateChanged();
       emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_closed" });
 
       if (ev.code === 4401 || ev.code === 4403) {
-        if (watchReconnectTimer) {
-          clearTimeout(watchReconnectTimer);
-          watchReconnectTimer = null;
-        }
+        clearWatchTimers(true);
         syncedTails.clear();
         liveCrewCounts.clear();
-        void updateProfile({
-          crewToken: "",
-          crewGroupId: "",
-          crewSharePayload: "",
-          crewGraceExpiresAt: null
-        });
+        void clearRevokedCrewProfile();
         showToast("CREW ACCESS ROTATED — SCAN UPDATED CREW QR", "error");
         return;
       }

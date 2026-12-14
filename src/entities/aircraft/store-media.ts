@@ -1,5 +1,3 @@
-import type { AircraftTabRecord } from "@entities/aircraft/model";
-import { recordDurableOutboxDeletedIds } from "@entities/aircraft/outbox-merge";
 import type { StagedUndoStoreAdapter } from "@entities/aircraft/staged-undo";
 import {
   overwriteAircraftPhotoBinary,
@@ -25,6 +23,9 @@ function getMediaAdapter(): StagedUndoStoreAdapter {
   return mediaAdapter;
 }
 
+const rmSafe = (meta: LocalPhotoMeta): Promise<void> =>
+  removeAircraftPhotoBinary(meta).catch(() => {});
+
 export async function addAircraftPhoto(
   aircraftId: string,
   blob: Blob,
@@ -35,27 +36,16 @@ export async function addAircraftPhoto(
   const { getById, persistTab } = getMediaAdapter();
   const ac = getById(aircraftId);
   if (!ac) return null;
-  const meta = await saveAircraftPhotoBinary(
-    ac.id,
-    blob,
-    width,
-    height,
-    mimeType
+  const meta = await saveAircraftPhotoBinary(ac.id, blob, width, height, mimeType);
+  const saved = await persistTab(
+    aircraftId,
+    (cur) => ({ ...cur, photos: [...cur.photos, meta], updatedAt: Date.now() }),
+    "ac_photo_added",
+    false
   );
-  const latest = getById(aircraftId);
-  if (!latest) {
-    await removeAircraftPhotoBinary(meta).catch(() => {});
+  if (!saved) {
+    await rmSafe(meta);
     return null;
-  }
-  try {
-    await persistTab(
-      { ...latest, photos: [...latest.photos, meta], updatedAt: Date.now() },
-      "ac_photo_added",
-      false
-    );
-  } catch (err: unknown) {
-    await removeAircraftPhotoBinary(meta).catch(() => {});
-    throw err;
   }
   return meta;
 }
@@ -64,9 +54,7 @@ export async function readAircraftPhotoBlob(
   aircraftId: string,
   photoId: string
 ): Promise<Blob | null> {
-  const meta = getMediaAdapter()
-    .getById(aircraftId)
-    ?.photos.find((p) => p.id === photoId);
+  const meta = getMediaAdapter().getById(aircraftId)?.photos.find((p) => p.id === photoId);
   return meta ? readAircraftPhotoBinaryBlob(meta) : null;
 }
 
@@ -82,42 +70,26 @@ export async function updateAircraftPhotoBlob(
   const ac = getById(aircraftId);
   const existing = ac?.photos.find((p) => p.id === photoId);
   if (!ac || !existing) return null;
-  const updated = await overwriteAircraftPhotoBinary(
-    ac.id,
-    existing,
-    blob,
-    width,
-    height,
-    mimeType
+  const updated = await overwriteAircraftPhotoBinary(ac.id, existing, blob, width, height, mimeType);
+  const changedPath = updated.opfsPath !== existing.opfsPath;
+  const saved = await persistTab(
+    aircraftId,
+    (cur) =>
+      cur.photos.some((p) => p.id === photoId)
+        ? {
+            ...cur,
+            photos: cur.photos.map((p: LocalPhotoMeta) => (p.id === photoId ? updated : p)),
+            updatedAt: Date.now()
+          }
+        : null,
+    "ac_photo_updated",
+    false
   );
-  const latest = getById(aircraftId);
-  if (!latest || !latest.photos.some((p) => p.id === photoId)) {
-    if (updated.opfsPath !== existing.opfsPath) {
-      await removeAircraftPhotoBinary(updated).catch(() => {});
-    }
+  if (!saved) {
+    if (changedPath) await rmSafe(updated);
     return null;
   }
-  try {
-    await persistTab(
-      {
-        ...latest,
-        photos: latest.photos.map((p: LocalPhotoMeta) =>
-          p.id === photoId ? updated : p
-        ),
-        updatedAt: Date.now()
-      },
-      "ac_photo_updated",
-      false
-    );
-  } catch (err: unknown) {
-    if (updated.opfsPath !== existing.opfsPath) {
-      await removeAircraftPhotoBinary(updated).catch(() => {});
-    }
-    throw err;
-  }
-  if (updated.opfsPath !== existing.opfsPath) {
-    await removeAircraftPhotoBinary(existing).catch(() => {});
-  }
+  if (changedPath) await rmSafe(existing);
   return updated;
 }
 
@@ -130,14 +102,13 @@ export async function deleteAircraftPhoto(
   const meta = ac?.photos.find((p) => p.id === photoId);
   if (!ac || !meta) return;
   await removeAircraftPhotoBinary(meta);
-  const latest: AircraftTabRecord | undefined = getById(aircraftId);
-  if (!latest) return;
   await persistTab(
-    {
-      ...latest,
-      photos: latest.photos.filter((p) => p.id !== photoId),
+    aircraftId,
+    (cur) => ({
+      ...cur,
+      photos: cur.photos.filter((p) => p.id !== photoId),
       updatedAt: Date.now()
-    },
+    }),
     "ac_photo_deleted",
     false
   );
@@ -150,19 +121,16 @@ export async function clearAircraftNotepadAndPhotos(
   const ac = getById(aircraftId);
   if (!ac) return;
   await purgeAircraftPhotosFolder(ac.id);
-  const latest = getById(aircraftId);
-  if (!latest) return;
-  const now = Date.now();
-  if (latest.notes.length > 0) {
-    recordDurableOutboxDeletedIds(
-      latest.tail,
-      latest.stationIcao,
-      latest.turnId ?? "",
-      { notes: latest.notes.map((n) => n.id) }
-    );
-  }
   await persistTab(
-    { ...latest, notes: [], photos: [], lastActionAt: now, updatedAt: now },
+    aircraftId,
+    (cur) => {
+      const now = Date.now();
+      const noteIds = cur.notes.map((n) => n.id);
+      return {
+        tab: { ...cur, notes: [], photos: [], lastActionAt: now, updatedAt: now },
+        ...(noteIds.length > 0 ? { deletedIds: { notes: noteIds } } : {})
+      };
+    },
     "ac_notepad_cleared",
     true
   );

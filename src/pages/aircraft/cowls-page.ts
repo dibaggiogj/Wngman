@@ -273,7 +273,7 @@ export function mountCowlsPage(container: HTMLElement): void {
         cancelLabel: "CANCEL",
         tone: "success"
       });
-      if (!ok) return;
+      if (!ok || getActiveAircraft()?.id !== ac.id) return;
       await verifyAllAircraftCowlsDoors(ac.id);
       showToast("ALL COWLS & DOORS LATCHED ✓", "success");
       emitAppEvent("navigate", { page: "overview" });

@@ -25,7 +25,7 @@ import {
   getLotoConfig,
   getLotoTypeById
 } from "@entities/loto-config/store";
-import type { TaskCowlDoorStep, TaskTemplateRecord } from "@entities/tasks/store";
+import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { makeId, normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
@@ -52,13 +52,9 @@ export function isCrewFlightAuthRejectedError(err: unknown): boolean {
   return (
     err instanceof ApiError &&
     (err.status === 401 || err.status === 403) &&
-    (err.code === "CREW_TOKEN_REVOKED" ||
-      err.code === "CREW_INVITE_NOT_SESSION" ||
-      err.code === "CREW_ACCESS_REQUIRED" ||
-      err.code === "CREW_TOKEN_INVALID" ||
-      err.code === "CREW_GROUP_SUSPENDED" ||
-      err.code === "CREW_ACCESS_DENIED" ||
-      err.code === "CREW_TOKEN_MISSING")
+    /^CREW_(?:TOKEN_(?:REVOKED|INVALID|MISSING)|INVITE_NOT_SESSION|ACCESS_(?:REQUIRED|DENIED)|GROUP_SUSPENDED)$/.test(
+      err.code
+    )
   );
 }
 
@@ -342,20 +338,9 @@ export function buildVerifiedAllLotoList(
   actorRaw: string,
   now: number
 ): AircraftLotoItem[] {
-  const cleanActor = cleanMechanicCallsign(actorRaw);
-  return list.map((item) => {
-    if (item.done) return item;
-    const preservedOpener =
-      item.openedBy || cleanMechanicCallsign(item.pulledBy) || "";
-    return {
-      ...item,
-      done: true,
-      verifiedBy: actorRaw,
-      ...(preservedOpener ? { openedBy: preservedOpener } : {}),
-      ...(cleanActor ? { updatedBy: cleanActor } : {}),
-      updatedAt: now
-    };
-  });
+  return list.map((item) =>
+    item.done ? item : buildToggledLotoList([item], item.id, actorRaw, now)[0]!
+  );
 }
 
 export function buildAddedTimerRecord(
@@ -373,49 +358,17 @@ export function buildAddedTimerRecord(
   };
 }
 
-export function inspectTaskCowlLayoutCompatibility(
-  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors">,
-  template: Pick<TaskTemplateRecord, "cowlSteps">
-): {
-  readonly mappedCardIds: readonly string[];
-  readonly unmappedSteps: readonly TaskCowlDoorStep[];
-} {
-  const availableIds = new Set(
-    getCowlAndDoorCardsForFleet(ac.fleet, ac.syncedDoors).map((c) => c.id)
-  );
-  const mappedCardIds: string[] = [];
-  const unmappedSteps: TaskCowlDoorStep[] = [];
-
-  for (const step of template.cowlSteps) {
-    if (availableIds.has(step.cardId)) {
-      if (!mappedCardIds.includes(step.cardId)) mappedCardIds.push(step.cardId);
-      continue;
-    }
-    const engMatch = /^eng_(\d+)_(fan|core|single)$/.exec(step.cardId);
-    if (engMatch) {
-      const engNum = engMatch[1]!;
-      const role = engMatch[2]!;
-      const fallbackId =
-        role === "single" ? `eng_${engNum}_core` : `eng_${engNum}_single`;
-      if (availableIds.has(fallbackId)) {
-        if (!mappedCardIds.includes(fallbackId)) mappedCardIds.push(fallbackId);
-        continue;
-      }
-    }
-    unmappedSteps.push(step);
-  }
-
-  return { mappedCardIds, unmappedSteps };
-}
+export { inspectTaskCowlLayoutCompatibility } from "@entities/aircraft/task-load";
 
 export function buildTaskAppliedTab(
   ac: AircraftTabRecord,
   template: TaskTemplateRecord,
   actor: string,
-  now: number
+  now: number,
+  mappedCardIdsOverride?: readonly string[]
 ): AircraftTabRecord {
   const cleanActor = cleanMechanicCallsign(actor);
-  const stampEtopsSig = ac.etops && isTaskTemplateEtopsSignificant(template);
+  const stampSig = ac.etops && isTaskTemplateEtopsSignificant(template);
   const addedLoto: AircraftLotoItem[] = template.lotoSteps.map((s) => {
     const cleanCustom = sanitizeVisibleLotoCustomMap(s.custom);
     return {
@@ -427,10 +380,8 @@ export function buildTaskAppliedTab(
       ...(s.gridRow ? { gridRow: s.gridRow } : {}),
       ...(s.gridCol ? { gridCol: s.gridCol } : {}),
       ...(s.gridLoc ? { gridLoc: s.gridLoc } : {}),
-      custom: stampEtopsSig
-        ? { ...cleanCustom, [INTERNAL_LOTO_ETOPS_SIG_KEY]: "1" }
-        : cleanCustom,
-      ...(stampEtopsSig ? { etopsSignificant: true } : {}),
+      custom: stampSig ? { ...cleanCustom, [INTERNAL_LOTO_ETOPS_SIG_KEY]: "1" } : cleanCustom,
+      ...(stampSig ? { etopsSignificant: true } : {}),
       done: false,
       pulledBy: actor,
       verifiedBy: "",
@@ -440,14 +391,15 @@ export function buildTaskAppliedTab(
     };
   });
 
-  const { mappedCardIds } = inspectTaskCowlLayoutCompatibility(ac, template);
+  const mappedCardIds = mappedCardIdsOverride ?? template.cowlSteps.map((s) => s.cardId);
   let workingStates: Readonly<Record<string, CowlDoorState>> = { ...ac.cowlDoorStates };
   let workingMeta: Readonly<Record<string, SyncedItemAttribution>> = { ...ac.cowlDoorMeta };
   let workingHistory: readonly string[] = [...ac.openedHistory];
   const modifiedCowlIds: string[] = [];
-  for (const targetCardId of mappedCardIds) {
-    if ((workingStates[targetCardId] ?? "untouched") !== "open") {
-      const stepRes = applyCowlDoorCardTap(
+
+  for (const id of mappedCardIds) {
+    if ((workingStates[id] ?? "untouched") !== "open") {
+      const r = applyCowlDoorCardTap(
         {
           fleet: ac.fleet,
           syncedDoors: ac.syncedDoors,
@@ -455,46 +407,30 @@ export function buildTaskAppliedTab(
           cowlDoorMeta: workingMeta,
           openedHistory: workingHistory
         },
-        targetCardId,
+        id,
         actor,
         now
       );
-      if (stepRes.changed) {
-        modifiedCowlIds.push(targetCardId);
-        workingStates = stepRes.nextStates;
-        workingMeta = stepRes.nextMeta;
-        workingHistory = stepRes.nextOpenedHistory;
+      if (r.changed) {
+        modifiedCowlIds.push(id);
+        workingStates = r.nextStates;
+        workingMeta = r.nextMeta;
+        workingHistory = r.nextOpenedHistory;
       }
     }
-    if (stampEtopsSig && workingStates[targetCardId] === "open") {
-      if (!modifiedCowlIds.includes(targetCardId)) {
-        modifiedCowlIds.push(targetCardId);
-      }
-      workingMeta = {
-        ...workingMeta,
-        [targetCardId]: {
-          ...(workingMeta[targetCardId] ?? {}),
-          etopsSignificant: true
-        }
-      };
+    if (stampSig && workingStates[id] === "open") {
+      if (!modifiedCowlIds.includes(id)) modifiedCowlIds.push(id);
+      workingMeta = { ...workingMeta, [id]: { ...workingMeta[id], etopsSignificant: true } };
     }
   }
 
-  if (stampEtopsSig && (addedLoto.length > 0 || mappedCardIds.length > 0)) {
+  if (stampSig && (addedLoto.length > 0 || modifiedCowlIds.length > 0)) {
     triggerAircraftEtopsSignificantPulse(ac.id);
   }
 
-  const addedNotes: ChecklistNoteItem[] = template.noteSteps.map((n, idx) => ({
-    id: makeId("acnote"),
-    text: n.text,
-    done: false,
-    by: actor,
-    doneBy: "",
-    ...(cleanActor ? { openedBy: cleanActor, updatedBy: cleanActor } : {}),
-    createdAt: now + idx,
-    updatedAt: now + idx,
-    doneAt: 0
-  }));
+  const addedNotes = template.noteSteps.map((n, idx) =>
+    buildAddedNoteRecord(n.text, actor, now + idx)
+  );
 
   const undoEntry: AircraftUndoEntry = {
     id: makeId("undo"),
@@ -606,6 +542,9 @@ export async function executeAircraftFlightFetch(
   });
 }
 
+const photoExt = (m: string): string =>
+  m.includes("png") ? "png" : m.includes("jpg") || m.includes("jpeg") ? "jpg" : "webp";
+
 export async function saveAircraftPhotoBinary(
   acId: string,
   blob: Blob,
@@ -613,13 +552,12 @@ export async function saveAircraftPhotoBinary(
   height: number,
   mimeType: string
 ): Promise<LocalPhotoMeta> {
-  const photoId = makeId("acp");
-  const ext = mimeType.includes("png") ? "png" : mimeType.includes("jpg") || mimeType.includes("jpeg") ? "jpg" : "webp";
-  const opfsPath = `${AC_PHOTOS_ROOT}/${acId}/${photoId}.${ext}`;
+  const id = makeId("acp");
+  const opfsPath = `${AC_PHOTOS_ROOT}/${acId}/${id}.${photoExt(mimeType)}`;
   await writeLocalBinary(opfsPath, blob);
   const now = Date.now();
   return {
-    id: photoId,
+    id,
     opfsPath,
     mimeType,
     width: Math.max(1, Math.round(width)),
@@ -641,16 +579,11 @@ export async function overwriteAircraftPhotoBinary(
   height: number,
   mimeType: string
 ): Promise<LocalPhotoMeta> {
-  const ext = mimeType.includes("png")
-    ? "png"
-    : mimeType.includes("jpg") || mimeType.includes("jpeg")
-      ? "jpg"
-      : "webp";
-  const nextOpfsPath = `${AC_PHOTOS_ROOT}/${acId}/${existingMeta.id}.${ext}`;
-  await writeLocalBinary(nextOpfsPath, blob);
+  const opfsPath = `${AC_PHOTOS_ROOT}/${acId}/${existingMeta.id}.${photoExt(mimeType)}`;
+  await writeLocalBinary(opfsPath, blob);
   return {
     ...existingMeta,
-    opfsPath: nextOpfsPath,
+    opfsPath,
     mimeType,
     width: Math.max(1, Math.round(width)),
     height: Math.max(1, Math.round(height))

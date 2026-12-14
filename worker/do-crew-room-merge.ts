@@ -58,6 +58,32 @@ export interface StoredSyncedDoor {
 
 const CowlDoorStateEnum = z.enum(["untouched", "open", "latched"]);
 
+export const SafeAircraftOpIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
+export function parseValidatedAircraftOpId(
+  raw: unknown,
+  actorDeviceId = ""
+):
+  | { readonly ok: true; readonly opId: string | undefined }
+  | { readonly ok: false; readonly code: "INVALID_OP_ID"; readonly error: string } {
+  if (raw === undefined) return { ok: true, opId: undefined };
+  const parsed = SafeAircraftOpIdSchema.safeParse(raw);
+  const cleanDevice = actorDeviceId.trim();
+  if (!parsed.success || (cleanDevice && parsed.data === cleanDevice)) {
+    return {
+      ok: false,
+      code: "INVALID_OP_ID",
+      error: "INVALID AIRCRAFT OP ID"
+    };
+  }
+  return { ok: true, opId: parsed.data };
+}
+
 const DeletedIdsInputSchema = z
   .object({
     loto: z.array(z.string().max(64)).max(256).optional(),
@@ -352,11 +378,11 @@ export function mergeCautionBiasedCowls(params: {
 
     if (bState !== undefined) {
       if (bState === "untouched") {
-        // Explicit untouched without newer open peer state: only clear if current isn't a newer open
-        if (aState === "open" && tsA > tsB && tsB > 0) {
-          finalState = "open";
-          finalMeta = metaA;
-        } else if (aState === "untouched" || tsB >= tsA) {
+        // Explicit untouched clears only when incoming carries a strictly newer timestamp (or tombstone below)
+        const canClear =
+          aState === "untouched" ||
+          (tsB > 0 && (aState === "open" ? tsB > tsA : tsB >= tsA));
+        if (canClear) {
           finalState = "untouched";
           finalMeta = undefined;
         }
@@ -391,14 +417,25 @@ export function mergeCautionBiasedCowls(params: {
       outStates[key] = finalState;
       const mergedOpenedBy =
         finalMeta?.openedBy || metaA?.openedBy || metaB?.openedBy;
+      const etopsSignificant =
+        finalState === "open" &&
+        Boolean(
+          finalMeta?.etopsSignificant ||
+            (aState === "open" && metaA?.etopsSignificant) ||
+            (bState === "open" && metaB?.etopsSignificant)
+        );
+      const { etopsSignificant: _dropSig, ...restFinalMeta } = finalMeta ?? {};
+      void _dropSig;
       const cleanMeta: StoredItemAttribution = {
-        ...(finalMeta ?? {}),
-        ...(mergedOpenedBy ? { openedBy: mergedOpenedBy } : {})
+        ...restFinalMeta,
+        ...(mergedOpenedBy ? { openedBy: mergedOpenedBy } : {}),
+        ...(etopsSignificant ? { etopsSignificant: true } : {})
       };
       if (
         cleanMeta.openedBy ||
         cleanMeta.updatedBy ||
-        cleanMeta.updatedAt !== undefined
+        cleanMeta.updatedAt !== undefined ||
+        cleanMeta.etopsSignificant
       ) {
         outMeta[key] = cleanMeta;
       }
