@@ -3,6 +3,10 @@ import "@shared/styles/studio.css";
 import { readBlobBytesCompat } from "@shared/lib/format";
 import { prewarmStudioCardTokenizer } from "@pages/studio/studio-docs-folders";
 import {
+  destroyStudioPdfEngine,
+  prewarmStudioPdfEngine
+} from "@pages/studio/studio-preview-modal";
+import {
   loadStudioPackFromDirectoryHandle,
   loadStudioPackFromWebkitDirectoryFiles,
   loadStudioPackFromZipBytes,
@@ -27,7 +31,9 @@ import {
 import {
   buildThemeSwitchEl,
   renderActiveStudioTabPane,
-  STUDIO_TABS
+  STUDIO_TABS,
+  studioBtn,
+  studioEl
 } from "@pages/studio/studio-tabs-view";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
@@ -103,30 +109,22 @@ function openReadOnlyFolderFallbackModal(
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const msg = document.createElement("div");
-      msg.className = "studio-prose-sub";
-      msg.textContent =
-        "Direct folder write access is restricted by browser policy. Select the company folder in Read-Only mode to inspect contents and compile a Master Pack .zip.";
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-
-      const selectBtn = document.createElement("button");
-      selectBtn.type = "button";
-      selectBtn.id = "btn-studio-fallback-readonly-pick";
-      selectBtn.className = "btn-primary";
-      selectBtn.textContent = "SELECT FOLDER (READ-ONLY)";
-      selectBtn.addEventListener("click", () => {
-        handle.close();
-        triggerWebkitDirectoryPicker(onLoaded);
-      });
-
+      const msg = studioEl(
+        "div",
+        "studio-prose-sub",
+        "Direct folder write access is restricted by browser policy. Select the company folder in Read-Only mode to inspect contents and compile a Master Pack .zip."
+      );
+      const actions = studioEl("div", "modal-actions");
+      const cancelBtn = studioBtn("CANCEL", "btn-secondary", handle.close);
+      const selectBtn = studioBtn(
+        "SELECT FOLDER (READ-ONLY)",
+        "btn-primary",
+        () => {
+          handle.close();
+          triggerWebkitDirectoryPicker(onLoaded);
+        },
+        "btn-studio-fallback-readonly-pick"
+      );
       actions.append(cancelBtn, selectBtn);
       bodyEl.append(msg, actions);
     }
@@ -167,14 +165,13 @@ function openStudioGuidePreviewModal(): void {
         list.appendChild(row);
       });
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.id = "btn-studio-guide-close";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
+      const actions = studioEl("div", "modal-actions");
+      const closeBtn = studioBtn(
+        "CLOSE",
+        "btn-secondary",
+        handle.close,
+        "btn-studio-guide-close"
+      );
       actions.appendChild(closeBtn);
 
       bodyEl.append(notice, list, actions);
@@ -183,12 +180,13 @@ function openStudioGuidePreviewModal(): void {
 }
 
 function buildStudioGuideButtonEl(): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.id = "btn-studio-guide";
-  btn.className = "btn-help-q";
+  const btn = studioBtn(
+    "",
+    "btn-help-q",
+    openStudioGuidePreviewModal,
+    "btn-studio-guide"
+  );
   setButtonIcon(btn, "helpQuestion", "DOWNLOCK STUDIO GUIDE");
-  btn.addEventListener("click", openStudioGuidePreviewModal);
   return btn;
 }
 
@@ -307,48 +305,34 @@ export function mountStudioPage(
     shell.className = "studio-shell";
 
     if (showCompactNotice) {
-      const topBar = document.createElement("header");
-      topBar.className = "studio-topbar";
-      const brandCluster = document.createElement("div");
-      brandCluster.className = "studio-brand-cluster";
-      const h1 = document.createElement("h1");
-      h1.className = "studio-brand-title";
-      h1.textContent = "DOWNLOCK STUDIO";
-      brandCluster.appendChild(h1);
-      const topActions = document.createElement("div");
-      topActions.className = "studio-topbar-actions";
+      const topBar = studioEl("header", "studio-topbar");
+      const brandCluster = studioEl("div", "studio-brand-cluster");
+      brandCluster.appendChild(studioEl("h1", "studio-brand-title", "DOWNLOCK STUDIO"));
+      const topActions = studioEl("div", "studio-topbar-actions");
       topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
       topBar.append(brandCluster, topActions);
 
-      const notice = document.createElement("section");
+      const notice = studioEl("section", "studio-compact-notice");
       notice.id = "studio-compact-notice";
-      notice.className = "studio-compact-notice";
-
-      const title = document.createElement("h2");
-      title.className = "studio-compact-title";
-      title.textContent = "DESKTOP SCREEN RECOMMENDED";
-
-      const copy = document.createElement("p");
-      copy.className = "studio-prose-sub";
-      copy.textContent =
-        "DownLock Studio is designed for desktop browsers when organizing company folders and compiling Master Pack archives.";
-
-      const actions = document.createElement("div");
-      actions.className = "studio-notice-actions";
-
-      const backBtn = document.createElement("button");
-      backBtn.type = "button";
-      backBtn.id = "btn-studio-back-to-app";
-      backBtn.className = "btn-secondary";
-      backBtn.textContent = "BACK TO APP";
-      backBtn.addEventListener("click", onExitToMechanicApp);
-
-      const continueBtn = document.createElement("button");
-      continueBtn.type = "button";
-      continueBtn.id = "btn-studio-continue-anyway";
-      continueBtn.className = "btn-primary";
-      continueBtn.textContent = "CONTINUE ANYWAY";
-      continueBtn.addEventListener("click", dismissStudioCompactNotice);
+      const title = studioEl("h2", "studio-compact-title", "DESKTOP SCREEN RECOMMENDED");
+      const copy = studioEl(
+        "p",
+        "studio-prose-sub",
+        "DownLock Studio is designed for desktop browsers when organizing company folders and compiling Master Pack archives."
+      );
+      const actions = studioEl("div", "studio-notice-actions");
+      const backBtn = studioBtn(
+        "BACK TO APP",
+        "btn-secondary",
+        onExitToMechanicApp,
+        "btn-studio-back-to-app"
+      );
+      const continueBtn = studioBtn(
+        "CONTINUE ANYWAY",
+        "btn-primary",
+        dismissStudioCompactNotice,
+        "btn-studio-continue-anyway"
+      );
 
       actions.append(backBtn, continueBtn);
       notice.append(title, copy, actions);
@@ -358,71 +342,52 @@ export function mountStudioPage(
     }
 
     if (!state.pack) {
-      const topBar = document.createElement("header");
-      topBar.className = "studio-topbar";
-      const brandCluster = document.createElement("div");
-      brandCluster.className = "studio-brand-cluster";
-      const titleCol = document.createElement("div");
-      titleCol.className = "studio-brand-title-col";
-      const h1 = document.createElement("h1");
-      h1.className = "studio-brand-title";
-      h1.textContent = "DOWNLOCK STUDIO";
-      const subReadout = document.createElement("span");
-      subReadout.className = "studio-mode-readout";
-      subReadout.textContent = "VOLATILE IN-MEMORY WORKSPACE";
-      titleCol.append(h1, subReadout);
+      const topBar = studioEl("header", "studio-topbar");
+      const brandCluster = studioEl("div", "studio-brand-cluster");
+      const titleCol = studioEl("div", "studio-brand-title-col");
+      titleCol.append(
+        studioEl("h1", "studio-brand-title", "DOWNLOCK STUDIO"),
+        studioEl("span", "studio-mode-readout", "VOLATILE IN-MEMORY WORKSPACE")
+      );
       brandCluster.appendChild(titleCol);
-      const topActions = document.createElement("div");
-      topActions.className = "studio-topbar-actions";
+      const topActions = studioEl("div", "studio-topbar-actions");
       topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
       topBar.append(brandCluster, topActions);
 
-      const panel = document.createElement("section");
+      const panel = studioEl("section", "studio-landing-panel");
       panel.id = "studio-landing-screen";
-      panel.className = "studio-landing-panel";
-
-      const intro = document.createElement("p");
-      intro.className = "studio-prose-sub";
-      intro.textContent =
-        "Open a shared company folder, load an existing Master Pack .zip, or start a new pack. Files remain strictly in volatile memory with zero on-device storage writes.";
-
-      const actionsWrap = document.createElement("div");
-      actionsWrap.className = "studio-landing-actions";
-
-      const openFolderBtn = document.createElement("button");
-      openFolderBtn.type = "button";
-      openFolderBtn.id = "btn-studio-open-folder";
-      openFolderBtn.className = "btn-primary btn-with-icon";
-      openFolderBtn.append(
-        createUiIcon("folder"),
-        document.createTextNode("OPEN COMPANY FOLDER")
+      const intro = studioEl(
+        "p",
+        "studio-prose-sub",
+        "Open a shared company folder, load an existing Master Pack .zip, or start a new pack. Files remain strictly in volatile memory with zero on-device storage writes."
       );
-      openFolderBtn.addEventListener("click", handleOpenCompanyFolder);
-
-      const secondaryRow = document.createElement("div");
-      secondaryRow.className = "studio-landing-secondary-row";
-
-      const openZipBtn = document.createElement("button");
-      openZipBtn.type = "button";
-      openZipBtn.id = "btn-studio-open-zip";
-      openZipBtn.className = "btn-secondary btn-with-icon";
-      openZipBtn.append(
-        createUiIcon("archive"),
-        document.createTextNode("OPEN PACK (.ZIP)")
+      const actionsWrap = studioEl("div", "studio-landing-actions");
+      const openFolderBtn = studioBtn(
+        "",
+        "btn-primary btn-with-icon",
+        handleOpenCompanyFolder,
+        "btn-studio-open-folder"
       );
-      openZipBtn.addEventListener("click", handleOpenZipPack);
+      openFolderBtn.append(createUiIcon("folder"), document.createTextNode("OPEN COMPANY FOLDER"));
 
-      const startNewBtn = document.createElement("button");
-      startNewBtn.type = "button";
-      startNewBtn.id = "btn-studio-start-new";
-      startNewBtn.className = "btn-secondary btn-with-icon";
-      startNewBtn.append(
-        createUiIcon("plus"),
-        document.createTextNode("START NEW PACK")
+      const secondaryRow = studioEl("div", "studio-landing-secondary-row");
+      const openZipBtn = studioBtn(
+        "",
+        "btn-secondary btn-with-icon",
+        handleOpenZipPack,
+        "btn-studio-open-zip"
       );
-      startNewBtn.addEventListener("click", () => {
-        openStudioPackInMemory(createBlankStudioPack());
-      });
+      openZipBtn.append(createUiIcon("archive"), document.createTextNode("OPEN PACK (.ZIP)"));
+
+      const startNewBtn = studioBtn(
+        "",
+        "btn-secondary btn-with-icon",
+        () => {
+          openStudioPackInMemory(createBlankStudioPack());
+        },
+        "btn-studio-start-new"
+      );
+      startNewBtn.append(createUiIcon("plus"), document.createTextNode("START NEW PACK"));
 
       secondaryRow.append(openZipBtn, startNewBtn);
       actionsWrap.append(openFolderBtn, secondaryRow);
@@ -527,18 +492,37 @@ export function mountStudioPage(
     hostEl.appendChild(shell);
   };
 
-  const unsubState = onStudioStateChange(render);
+  let bootReady = typeof Worker === "undefined";
+  const renderIfReady = (): void => {
+    if (bootReady && !unmounted) render();
+  };
+  const unsubState = onStudioStateChange(renderIfReady);
   const onResize = (): void => {
     const nowCompact = isCompactDisplayViewport();
     if (nowCompact !== lastCompactFlag) {
       lastCompactFlag = nowCompact;
-      render();
+      renderIfReady();
     }
   };
   window.addEventListener("resize", onResize);
 
-  void prewarmStudioCardTokenizer().catch(() => {});
-  render();
+  const prewarm = Promise.allSettled([
+    prewarmStudioCardTokenizer(),
+    prewarmStudioPdfEngine()
+  ]);
+  if (bootReady) {
+    render();
+  } else {
+    void Promise.race([
+      prewarm,
+      new Promise<void>((r) => {
+        setTimeout(r, 2000);
+      })
+    ]).finally(() => {
+      bootReady = true;
+      renderIfReady();
+    });
+  }
 
   return {
     unmount: (): void => {
@@ -548,6 +532,7 @@ export function mountStudioPage(
       window.removeEventListener("resize", onResize);
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.body.classList.remove("studio-mode-active");
+      destroyStudioPdfEngine();
       resetStudioVolatileState();
       hostEl.textContent = "";
     }

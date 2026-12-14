@@ -482,6 +482,77 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
 .studio-flyer-step-sub { font-size: 0.72rem; font-weight: 800; color: var(--paper-ink); }
 .studio-flyer-print-sheet { display: none; }
 
+/* Q16D.1 Previews, Simulator, Diff / Release History & Operated Fleets Guards */
+.studio-empty-fleets-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.studio-inline-jump-link {
+  min-height: 44px; padding: 6px 10px; background-color: transparent; color: var(--accent-ink);
+  border: 1px solid var(--border); border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 800; cursor: pointer;
+}
+.studio-inline-jump-link:hover { background-color: var(--surface-hover); border-color: var(--accent); }
+
+.studio-choice-chip.is-orphan-fleet,
+.studio-orphan-fleet-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--accent-ink); background-color: var(--accent-soft); border: 1px solid var(--accent);
+}
+.studio-orphan-fleet-badge { padding: 2px 8px; border-radius: var(--radius-pill); font-size: 0.7rem; font-weight: 800; width: fit-content; }
+.studio-orphan-fleet-badge .ui-status-silhouette,
+.studio-choice-chip.is-orphan-fleet .ui-status-silhouette { width: 13px; height: 13px; }
+
+.studio-preview-host,
+.studio-sim-root { display: flex; flex-direction: column; gap: 12px; }
+
+.studio-preview-toolbar,
+.studio-sim-drill-bar,
+.studio-publish-diff-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+
+.studio-preview-stage {
+  display: flex; justify-content: center; align-items: flex-start; max-height: 62vh; overflow: auto;
+  padding: 12px; background-color: var(--elev-2-well); border: 1px solid var(--border); border-radius: var(--radius-ctrl);
+}
+.studio-preview-pdf-canvas,
+.studio-preview-img { max-width: 100%; height: auto; display: block; }
+.studio-preview-card-surface {
+  white-space: pre-wrap; padding: 12px; background-color: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-ctrl); max-height: 56vh; overflow-y: auto;
+}
+.studio-preview-etops-banner {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background-color: var(--accent-soft); border: 1px solid var(--accent);
+  border-radius: var(--radius-ctrl); color: var(--accent-ink); font-size: 0.78rem; font-weight: 900;
+}
+
+.studio-sim-filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+.studio-list-row.is-selectable { width: 100%; text-align: left; background-color: transparent; color: var(--text); cursor: pointer; }
+.studio-list-row.is-selectable:hover { background-color: var(--surface-hover); }
+
+.studio-diff-retired-callout {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  background-color: var(--red-soft); border: 1px solid var(--red);
+  border-radius: var(--radius-ctrl); color: var(--red-ink); font-size: 0.78rem; font-weight: 800;
+}
+.studio-diff-details { border-bottom: 1px solid var(--border); }
+.studio-diff-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 44px; padding: 8px 4px; cursor: pointer; font-size: 0.8rem; font-weight: 900; color: var(--text);
+}
+.studio-diff-row-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.studio-diff-tag {
+  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: var(--radius-pill);
+  font-size: 0.68rem; font-weight: 900; border: 1px solid var(--border); background-color: var(--surface-2); color: var(--text);
+}
+.studio-diff-tag.is-added { border-color: var(--green); background-color: var(--green-surface); color: var(--green-surface-ink); }
+.studio-diff-tag.is-updated { border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent-ink); }
+.studio-diff-tag.is-retired { border-color: var(--red); background-color: var(--red-soft); color: var(--red-ink); }
+.studio-release-entry-body { display: flex; flex-direction: column; gap: 10px; padding: 6px 4px 12px; }
+.studio-release-notes-box {
+  margin: 0; padding: 10px 12px; white-space: pre-wrap;
+  background-color: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-ctrl); color: var(--text); font-size: 0.8rem;
+}
+
 @media (max-width: 860px) {
   .studio-workbench-grid,
   .studio-publish-grid { grid-template-columns: minmax(0, 1fr); }

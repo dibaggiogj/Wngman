@@ -367,25 +367,31 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
       }
     ];
     openStudioPackInMemory(pack, "tasks");
-    // Under NO ETOPS, ETOPS chips & ETOPS SIGNIFICANT are completely hidden
+    // Under ETOPS DISABLED, FLEET -> ETOPS sub-tab bar & downstream ETOPS controls are completely hidden
     expect(hostEl.querySelector("#btn-studio-task-scope-etops")).toBeNull();
     expect(
       hostEl.querySelector("#studio-task-etops-significant-box")
     ).toBeNull();
-
-    // Enable ETOPS BY TAIL NUMBER on FLEET -> ETOPS
     setStudioActiveTab("fleet");
-    (
-      hostEl.querySelector("#btn-studio-fleet-subtab-etops") as HTMLButtonElement
-    )?.click();
+    expect(hostEl.querySelector("#studio-fleet-subtabs")).toBeNull();
+    expect(hostEl.querySelector("#btn-studio-fleet-subtab-etops")).toBeNull();
+
+    // Enable ETOPS via COMPANY PROFILE -> ETOPS ENABLED
+    setStudioActiveTab("company_profile");
     (
       hostEl.querySelector(
-        "#btn-studio-etops-mode-by-tail"
+        "#btn-studio-profile-etops-enabled"
       ) as HTMLButtonElement
     )?.click();
     expect(getStudioState().pack?.etopsConfig.etopsAtaChapters).toEqual([
       ...DEFAULT_ETOPS_ATA_PRESET
     ]);
+
+    setStudioActiveTab("fleet");
+    expect(hostEl.querySelector("#studio-fleet-subtabs")).not.toBeNull();
+    (
+      hostEl.querySelector("#btn-studio-fleet-subtab-etops") as HTMLButtonElement
+    )?.click();
     expect(hostEl.textContent).toContain(
       "COMMON ETOPS ATA PRESET — EDIT TO MATCH OPERATOR ESSL / CMP"
     );

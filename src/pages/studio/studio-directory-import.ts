@@ -17,7 +17,11 @@ import {
   commitStudioPackMutation,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
-import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
+import {
+  buildStudioLabeledField,
+  studioBtn,
+  studioEl
+} from "@pages/studio/studio-tabs-view";
 import { makeId, toIcaoStation } from "@shared/lib/format";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createStatusSilhouette } from "@shared/ui/icons";
@@ -146,37 +150,39 @@ function resolveRowCategory(
   return { ok: true, category: norm };
 }
 
-export function parseBulkPhonePaste(
+function parseBulkRowsGeneric<TEntry>(
   rawText: string,
-  allowedCategories: readonly string[]
-): ParsedBulkPhoneRow[] {
+  kind: "phone" | "links",
+  allowedCategories: readonly string[],
+  buildEntry: (
+    cells: readonly string[],
+    category: string,
+    stations: string[],
+    description: string
+  ) => { readonly ok: true; readonly entry: TEntry } | { readonly ok: false; readonly error: string }
+): {
+  readonly lineNumber: number;
+  readonly rawLine: string;
+  readonly ok: boolean;
+  readonly error?: string;
+  readonly entry?: TEntry;
+}[] {
   const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
-  const out: ParsedBulkPhoneRow[] = [];
+  const out: {
+    readonly lineNumber: number;
+    readonly rawLine: string;
+    readonly ok: boolean;
+    readonly error?: string;
+    readonly entry?: TEntry;
+  }[] = [];
   let nonEmptyIdx = 0;
 
   lines.forEach((rawLine, idx) => {
     if (!rawLine.trim()) return;
     const cells = splitCsvOrTsvCells(rawLine);
     nonEmptyIdx += 1;
-    if (nonEmptyIdx === 1 && isOptionalHeaderRow(cells, "phone")) {
-      return;
-    }
+    if (nonEmptyIdx === 1 && isOptionalHeaderRow(cells, kind)) return;
     const lineNumber = idx + 1;
-    const name = sanitizeUpperTitleField(cells[0] ?? "", MAX_PHONE_NAME_LEN);
-    if (!name) {
-      out.push({ lineNumber, rawLine, ok: false, error: "MISSING CONTACT NAME" });
-      return;
-    }
-    const formattedNum = formatPhoneDisplay(cells[1] ?? "");
-    if (!formattedNum || !buildSafeTelHref(formattedNum)) {
-      out.push({
-        lineNumber,
-        rawLine,
-        ok: false,
-        error: "INVALID PHONE NUMBER"
-      });
-      return;
-    }
     const catRes = resolveRowCategory(cells[2] ?? "", allowedCategories);
     if (!catRes.ok) {
       out.push({ lineNumber, rawLine, ok: false, error: catRes.error });
@@ -187,76 +193,77 @@ export function parseBulkPhonePaste(
       out.push({ lineNumber, rawLine, ok: false, error: staRes.error });
       return;
     }
-    const description = sanitizeProseDescription(cells[4] ?? "");
-    out.push({
-      lineNumber,
-      rawLine,
-      ok: true,
-      entry: {
-        packItemId: makeId("phn").slice(0, 96),
-        name,
-        number: formattedNum,
-        category: catRes.category,
-        stations: staRes.stations,
-        description
-      }
-    });
+    const built = buildEntry(
+      cells,
+      catRes.category,
+      staRes.stations,
+      sanitizeProseDescription(cells[4] ?? "")
+    );
+    out.push(
+      built.ok
+        ? { lineNumber, rawLine, ok: true, entry: built.entry }
+        : { lineNumber, rawLine, ok: false, error: built.error }
+    );
   });
   return out;
+}
+
+export function parseBulkPhonePaste(
+  rawText: string,
+  allowedCategories: readonly string[]
+): ParsedBulkPhoneRow[] {
+  return parseBulkRowsGeneric<ValidatedPackPhoneEntry>(
+    rawText,
+    "phone",
+    allowedCategories,
+    (cells, category, stations, description) => {
+      const name = sanitizeUpperTitleField(cells[0] ?? "", MAX_PHONE_NAME_LEN);
+      if (!name) return { ok: false, error: "MISSING CONTACT NAME" };
+      const number = formatPhoneDisplay(cells[1] ?? "");
+      if (!number || !buildSafeTelHref(number)) {
+        return { ok: false, error: "INVALID PHONE NUMBER" };
+      }
+      return {
+        ok: true,
+        entry: {
+          packItemId: makeId("phn").slice(0, 96),
+          name,
+          number,
+          category,
+          stations,
+          description
+        }
+      };
+    }
+  );
 }
 
 export function parseBulkLinksPaste(
   rawText: string,
   allowedCategories: readonly string[]
 ): ParsedBulkLinkRow[] {
-  const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
-  const out: ParsedBulkLinkRow[] = [];
-  let nonEmptyIdx = 0;
-
-  lines.forEach((rawLine, idx) => {
-    if (!rawLine.trim()) return;
-    const cells = splitCsvOrTsvCells(rawLine);
-    nonEmptyIdx += 1;
-    if (nonEmptyIdx === 1 && isOptionalHeaderRow(cells, "links")) {
-      return;
+  return parseBulkRowsGeneric<ValidatedPackLinkEntry>(
+    rawText,
+    "links",
+    allowedCategories,
+    (cells, category, stations, description) => {
+      const title = sanitizeUpperTitleField(cells[0] ?? "", MAX_LINK_TITLE_LEN);
+      if (!title) return { ok: false, error: "MISSING LINK TITLE" };
+      const urlCheck = normalizeAndValidateQuickLinkUrl(cells[1] ?? "");
+      if (!urlCheck.ok) return { ok: false, error: urlCheck.error };
+      return {
+        ok: true,
+        entry: {
+          packItemId: makeId("lnk").slice(0, 96),
+          title,
+          url: urlCheck.url,
+          category,
+          stations,
+          description
+        }
+      };
     }
-    const lineNumber = idx + 1;
-    const title = sanitizeUpperTitleField(cells[0] ?? "", MAX_LINK_TITLE_LEN);
-    if (!title) {
-      out.push({ lineNumber, rawLine, ok: false, error: "MISSING LINK TITLE" });
-      return;
-    }
-    const urlCheck = normalizeAndValidateQuickLinkUrl(cells[1] ?? "");
-    if (!urlCheck.ok) {
-      out.push({ lineNumber, rawLine, ok: false, error: urlCheck.error });
-      return;
-    }
-    const catRes = resolveRowCategory(cells[2] ?? "", allowedCategories);
-    if (!catRes.ok) {
-      out.push({ lineNumber, rawLine, ok: false, error: catRes.error });
-      return;
-    }
-    const staRes = parseStationsCell(cells[3] ?? "");
-    if (!staRes.ok) {
-      out.push({ lineNumber, rawLine, ok: false, error: staRes.error });
-      return;
-    }
-    const description = sanitizeProseDescription(cells[4] ?? "");
-    out.push({
-      lineNumber,
-      rawLine,
-      ok: true,
-      entry: {
-        packItemId: makeId("lnk").slice(0, 96),
-        title,
-        url: urlCheck.url,
-        category: catRes.category,
-        stations: staRes.stations,
-        description
-      }
-    });
-  });
-  return out;
+  );
 }
 
 export function openStudioBulkDirectoryImportModal(
@@ -308,101 +315,72 @@ export function openStudioBulkDirectoryImportModal(
       confirmBtn.disabled = true;
       confirmBtn.textContent = isPhone ? "IMPORT CONTACTS" : "IMPORT LINKS";
 
-      let validPhoneEntries: ValidatedPackPhoneEntry[] = [];
-      let validLinkEntries: ValidatedPackLinkEntry[] = [];
+      let validEntries: (ValidatedPackPhoneEntry | ValidatedPackLinkEntry)[] = [];
 
       const refreshPreview = (): void => {
         previewList.textContent = "";
-        validPhoneEntries = [];
-        validLinkEntries = [];
-
-        if (isPhone) {
-          const rows = parseBulkPhonePaste(pasteArea.value, pack.categories);
-          const errCount = rows.filter((r) => !r.ok).length;
-          validPhoneEntries = rows
-            .filter((r): r is ParsedBulkPhoneRow & { readonly entry: ValidatedPackPhoneEntry } =>
-              Boolean(r.ok && r.entry)
-            )
-            .map((r) => r.entry);
-          statusReadout.textContent = `${validPhoneEntries.length} VALID • ${errCount} ERROR(S)`;
-          confirmBtn.disabled = validPhoneEntries.length === 0 || errCount > 0;
-          confirmBtn.textContent =
-            validPhoneEntries.length > 0
-              ? `IMPORT ${validPhoneEntries.length} CONTACT(S)`
-              : "IMPORT CONTACTS";
-
-          for (const row of rows) {
-            const item = document.createElement("div");
-            item.className = row.ok
-              ? "studio-bulk-row"
-              : "studio-bulk-row has-error";
-            if (row.ok && row.entry) {
-              const p = document.createElement("span");
-              p.className = "studio-row-primary slashed-nums";
-              p.textContent = `LINE ${row.lineNumber}: ${row.entry.name} • ${row.entry.number}`;
-              const m = document.createElement("span");
-              m.className = "studio-row-meta";
-              m.textContent = `${row.entry.category} • ${row.entry.stations.join(", ")}`;
-              item.append(p, m);
-            } else {
-              const errSpan = document.createElement("span");
-              errSpan.className = "studio-inline-error-flag";
-              errSpan.append(
-                createStatusSilhouette("warning"),
-                document.createTextNode(
-                  `LINE ${row.lineNumber}: ${row.error ?? "INVALID ROW"}`
-                )
-              );
-              const rawSpan = document.createElement("span");
-              rawSpan.className = "studio-row-meta";
-              rawSpan.textContent = row.rawLine.slice(0, 120);
-              item.append(errSpan, rawSpan);
-            }
-            previewList.appendChild(item);
-          }
-          return;
-        }
-
-        const rows = parseBulkLinksPaste(pasteArea.value, pack.categories);
+        const rows: readonly (ParsedBulkPhoneRow | ParsedBulkLinkRow)[] = isPhone
+          ? parseBulkPhonePaste(pasteArea.value, pack.categories)
+          : parseBulkLinksPaste(pasteArea.value, pack.categories);
         const errCount = rows.filter((r) => !r.ok).length;
-        validLinkEntries = rows
-          .filter((r): r is ParsedBulkLinkRow & { readonly entry: ValidatedPackLinkEntry } =>
-            Boolean(r.ok && r.entry)
-          )
-          .map((r) => r.entry);
-        statusReadout.textContent = `${validLinkEntries.length} VALID • ${errCount} ERROR(S)`;
-        confirmBtn.disabled = validLinkEntries.length === 0 || errCount > 0;
+        validEntries = rows
+          .map((r) => r.entry)
+          .filter((e): e is ValidatedPackPhoneEntry | ValidatedPackLinkEntry =>
+            Boolean(e)
+          );
+        const noun = isPhone ? "CONTACT" : "LINK";
+        statusReadout.textContent = `${validEntries.length} VALID • ${errCount} ERROR(S)`;
+        confirmBtn.disabled = validEntries.length === 0 || errCount > 0;
         confirmBtn.textContent =
-          validLinkEntries.length > 0
-            ? `IMPORT ${validLinkEntries.length} LINK(S)`
-            : "IMPORT LINKS";
+          validEntries.length > 0
+            ? `IMPORT ${validEntries.length} ${noun}(S)`
+            : `IMPORT ${noun}S`;
 
         for (const row of rows) {
-          const item = document.createElement("div");
-          item.className = row.ok
-            ? "studio-bulk-row"
-            : "studio-bulk-row has-error";
+          const item = studioEl(
+            "div",
+            row.ok ? "studio-bulk-row" : "studio-bulk-row has-error"
+          );
           if (row.ok && row.entry) {
-            const p = document.createElement("span");
-            p.className = "studio-row-primary";
-            p.textContent = `LINE ${row.lineNumber}: ${row.entry.title}`;
-            const m = document.createElement("span");
-            m.className = "studio-row-meta sentence-case";
-            m.textContent = `${row.entry.url} • ${row.entry.category} • ${row.entry.stations.join(", ")}`;
-            item.append(p, m);
+            if ("number" in row.entry) {
+              item.append(
+                studioEl(
+                  "span",
+                  "studio-row-primary slashed-nums",
+                  `LINE ${row.lineNumber}: ${row.entry.name} • ${row.entry.number}`
+                ),
+                studioEl(
+                  "span",
+                  "studio-row-meta",
+                  `${row.entry.category} • ${row.entry.stations.join(", ")}`
+                )
+              );
+            } else {
+              item.append(
+                studioEl(
+                  "span",
+                  "studio-row-primary",
+                  `LINE ${row.lineNumber}: ${row.entry.title}`
+                ),
+                studioEl(
+                  "span",
+                  "studio-row-meta sentence-case",
+                  `${row.entry.url} • ${row.entry.category} • ${row.entry.stations.join(", ")}`
+                )
+              );
+            }
           } else {
-            const errSpan = document.createElement("span");
-            errSpan.className = "studio-inline-error-flag";
+            const errSpan = studioEl("span", "studio-inline-error-flag");
             errSpan.append(
               createStatusSilhouette("warning"),
               document.createTextNode(
                 `LINE ${row.lineNumber}: ${row.error ?? "INVALID ROW"}`
               )
             );
-            const rawSpan = document.createElement("span");
-            rawSpan.className = "studio-row-meta sentence-case";
-            rawSpan.textContent = row.rawLine.slice(0, 120);
-            item.append(errSpan, rawSpan);
+            item.append(
+              errSpan,
+              studioEl("span", "studio-row-meta sentence-case", row.rawLine.slice(0, 120))
+            );
           }
           previewList.appendChild(item);
         }
@@ -411,66 +389,41 @@ export function openStudioBulkDirectoryImportModal(
       pasteArea.addEventListener("input", refreshPreview);
 
       confirmBtn.addEventListener("click", () => {
-        const registerNewCatsAndStations = (
-          items: readonly {
-            readonly category: string;
-            readonly stations: readonly string[];
-          }[]
-        ): void => {
-          for (const it of items) {
-            if (
-              !pack.categories.includes(it.category) &&
-              pack.categories.length < 24
-            ) {
-              pack.categories = [...pack.categories, it.category];
-            }
-            for (const st of it.stations) {
-              if (
-                st !== "ALL" &&
-                !pack.stations.includes(st) &&
-                pack.stations.length < 200
-              ) {
-                pack.stations = [...pack.stations, st];
-              }
-            }
-          }
-        };
-
-        if (isPhone) {
-          if (validPhoneEntries.length === 0) {
-            showToast("NO VALID ROWS TO IMPORT", "error", TOAST_NOTICE_MS);
-            return;
-          }
-          registerNewCatsAndStations(validPhoneEntries);
-          pack.phoneBook = [...pack.phoneBook, ...validPhoneEntries];
-          guard.closeCleanly();
-          commitStudioPackMutation();
-          showToast(
-            `IMPORTED ${validPhoneEntries.length} CONTACT(S)`,
-            "success"
-          );
-          return;
-        }
-        if (validLinkEntries.length === 0) {
+        if (validEntries.length === 0) {
           showToast("NO VALID ROWS TO IMPORT", "error", TOAST_NOTICE_MS);
           return;
         }
-        registerNewCatsAndStations(validLinkEntries);
-        pack.links = [...pack.links, ...validLinkEntries];
+        for (const it of validEntries) {
+          if (!pack.categories.includes(it.category) && pack.categories.length < 24) {
+            pack.categories = [...pack.categories, it.category];
+          }
+          for (const st of it.stations) {
+            if (st !== "ALL" && !pack.stations.includes(st) && pack.stations.length < 200) {
+              pack.stations = [...pack.stations, st];
+            }
+          }
+        }
+        if (isPhone) {
+          pack.phoneBook = [
+            ...pack.phoneBook,
+            ...(validEntries as ValidatedPackPhoneEntry[])
+          ];
+        } else {
+          pack.links = [...pack.links, ...(validEntries as ValidatedPackLinkEntry[])];
+        }
         guard.closeCleanly();
         commitStudioPackMutation();
-        showToast(`IMPORTED ${validLinkEntries.length} LINK(S)`, "success");
+        showToast(
+          `IMPORTED ${validEntries.length} ${isPhone ? "CONTACT" : "LINK"}(S)`,
+          "success"
+        );
       });
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions studio-modal-blind-reach";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.id = "btn-studio-bulk-cancel";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", guard.requestClose);
-      actions.append(cancelBtn, confirmBtn);
+      const actions = studioEl("div", "modal-actions studio-modal-blind-reach");
+      actions.append(
+        studioBtn("CANCEL", "btn-secondary", guard.requestClose, "btn-studio-bulk-cancel"),
+        confirmBtn
+      );
 
       bodyEl.append(
         formatHint,

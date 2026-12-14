@@ -11,7 +11,11 @@ import {
   updateStudioSelection,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
-import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
+import {
+  buildEmptyOperatedFleetsHintEl,
+  buildStudioLabeledField,
+  buildStudioOrphanFleetBadgeEl
+} from "@pages/studio/studio-tabs-view";
 import {
   ALL_KNOWN_FLEETS,
   normalizeFleetCode,
@@ -24,53 +28,16 @@ import {
   TOAST_NOTICE_MS
 } from "@shared/ui/toast-modal";
 
-let rosterShowAllFleetsOverride = false;
 let editingTailKey: string | null = null;
 let addRowEtopsDraft = false;
-
-function resolveAvailableRosterFleets(
-  pack: StudioWorkspacePack,
-  includeCurrentFleet?: string
-): {
-  readonly fleets: readonly string[];
-  readonly isScopedToCompany: boolean;
-  readonly hasOutsideRosterFleets: boolean;
-} {
-  const companyFleets = pack.companyProfile.companyFleets;
-  if (companyFleets.length === 0) {
-    return {
-      fleets: ALL_KNOWN_FLEETS,
-      isScopedToCompany: false,
-      hasOutsideRosterFleets: false
-    };
-  }
-  const companySet = new Set(companyFleets);
-  const hasOutside = pack.fleetRoster.some((r) => !companySet.has(r.fleet));
-  if (rosterShowAllFleetsOverride) {
-    return {
-      fleets: ALL_KNOWN_FLEETS,
-      isScopedToCompany: false,
-      hasOutsideRosterFleets: hasOutside
-    };
-  }
-  const scoped = new Set(companyFleets);
-  if (includeCurrentFleet && ALL_KNOWN_FLEETS.includes(includeCurrentFleet)) {
-    scoped.add(includeCurrentFleet);
-  }
-  return {
-    fleets: sortFleetCodes(Array.from(scoped)),
-    isScopedToCompany: true,
-    hasOutsideRosterFleets: hasOutside
-  };
-}
 
 export function formatStudioFleetStatText(pack: StudioWorkspacePack): string {
   const total = pack.fleetRoster.length;
   if (pack.etopsConfig.mode === "by_tail") {
     const etopsCount = pack.fleetRoster.filter((r) => r.etops).length;
-    return `${total} ROSTER TAILS • ETOPS BY TAIL NUMBER (${etopsCount} FLAGGED ETOPS • ${pack.etopsConfig.etopsAtaChapters.length} ETOPS ATA CHAPTERS)`;
+    return `${total} ROSTER TAILS • ETOPS ENABLED (${etopsCount} FLAGGED ETOPS • ${pack.etopsConfig.etopsAtaChapters.length} ETOPS ATA CHAPTERS)`;
   }
-  return `${total} ROSTER TAILS • ETOPS MODE: NO ETOPS`;
+  return `${total} ROSTER TAILS`;
 }
 
 function renderFleetRosterSubTab(
@@ -79,9 +46,9 @@ function renderFleetRosterSubTab(
 ): void {
   const sel = getStudioState().selection;
   const isByTail = pack.etopsConfig.mode === "by_tail";
-  const fleetScope = resolveAvailableRosterFleets(pack);
+  const operatedFleets = sortFleetCodes(pack.companyProfile.companyFleets);
+  const operatedSet = new Set(operatedFleets);
 
-  // Add Aircraft + Bulk Import bar
   const addSec = document.createElement("section");
   addSec.id = "studio-roster-add-section";
   addSec.className = "studio-detail-pane";
@@ -94,21 +61,6 @@ function renderFleetRosterSubTab(
 
   const headActions = document.createElement("div");
   headActions.className = "studio-inline-actions";
-
-  if (pack.companyProfile.companyFleets.length > 0) {
-    const scopeToggleBtn = document.createElement("button");
-    scopeToggleBtn.type = "button";
-    scopeToggleBtn.id = "btn-studio-roster-show-all-fleets";
-    scopeToggleBtn.className = "btn-secondary btn-xs";
-    scopeToggleBtn.textContent = rosterShowAllFleetsOverride
-      ? "SCOPE TO OPERATED FLEETS"
-      : "SHOW ALL FLEETS";
-    scopeToggleBtn.addEventListener("click", () => {
-      rosterShowAllFleetsOverride = !rosterShowAllFleetsOverride;
-      updateStudioSelection({});
-    });
-    headActions.appendChild(scopeToggleBtn);
-  }
 
   const bulkBtn = document.createElement("button");
   bulkBtn.type = "button";
@@ -140,11 +92,19 @@ function renderFleetRosterSubTab(
 
   const fleetSel = document.createElement("select");
   fleetSel.id = "sel-studio-roster-fleet";
-  for (const fl of fleetScope.fleets) {
+  if (operatedFleets.length === 0) {
     const opt = document.createElement("option");
-    opt.value = fl;
-    opt.textContent = fl;
+    opt.value = "";
+    opt.textContent = "SELECT OPERATED FLEETS FIRST";
     fleetSel.appendChild(opt);
+    fleetSel.disabled = true;
+  } else {
+    for (const fl of operatedFleets) {
+      const opt = document.createElement("option");
+      opt.value = fl;
+      opt.textContent = fl;
+      fleetSel.appendChild(opt);
+    }
   }
 
   const addGrid = document.createElement("div");
@@ -181,6 +141,7 @@ function renderFleetRosterSubTab(
   addBtn.type = "button";
   addBtn.id = "btn-studio-add-roster-aircraft";
   addBtn.className = "btn-primary btn-with-icon";
+  addBtn.disabled = operatedFleets.length === 0;
   addBtn.append(
     createUiIcon("plus"),
     document.createTextNode("+ ADD AIRCRAFT")
@@ -197,8 +158,8 @@ function renderFleetRosterSubTab(
       return;
     }
     const fleet = normalizeFleetCode(fleetSel.value);
-    if (!fleet || !ALL_KNOWN_FLEETS.includes(fleet)) {
-      showToast("SELECT A VALID FLEET TYPE", "error", TOAST_NOTICE_MS);
+    if (!fleet || !operatedSet.has(fleet)) {
+      showToast("SELECT AN OPERATED FLEET TYPE", "error", TOAST_NOTICE_MS);
       return;
     }
     const entry: ValidatedFleetRosterEntry = {
@@ -221,16 +182,13 @@ function renderFleetRosterSubTab(
   addGrid.appendChild(addBtn);
 
   addSec.append(headBar, addGrid);
-  if (fleetScope.isScopedToCompany && fleetScope.hasOutsideRosterFleets) {
-    const outsideNote = document.createElement("div");
-    outsideNote.className = "studio-g2-note";
-    outsideNote.textContent =
-      "ROSTER CONTAINS AIRCRAFT OUTSIDE OPERATED FLEETS — USE SHOW ALL FLEETS TO EDIT OUTSIDE FLEET TYPES.";
-    addSec.appendChild(outsideNote);
+  if (operatedFleets.length === 0) {
+    addSec.appendChild(
+      buildEmptyOperatedFleetsHintEl("btn-studio-roster-jump-profile")
+    );
   }
   host.appendChild(addSec);
 
-  // Search & Filter Bar
   const filterSec = document.createElement("div");
   filterSec.className = "studio-section";
   const filterRow = document.createElement("div");
@@ -246,23 +204,15 @@ function renderFleetRosterSubTab(
   filterFleetSel.id = "sel-studio-roster-filter-fleet";
   const allOpt = document.createElement("option");
   allOpt.value = "ALL";
-  allOpt.textContent = "ALL ROSTER FLEETS";
+  allOpt.textContent = "ALL FLEETS";
   filterFleetSel.appendChild(allOpt);
-  const rosterFleets = sortFleetCodes(
-    Array.from(
-      new Set([
-        ...pack.companyProfile.companyFleets,
-        ...pack.fleetRoster.map((r) => r.fleet)
-      ])
-    )
-  );
-  for (const fl of rosterFleets) {
+  for (const fl of operatedFleets) {
     const opt = document.createElement("option");
     opt.value = fl;
     opt.textContent = fl;
     filterFleetSel.appendChild(opt);
   }
-  filterFleetSel.value = rosterFleets.includes(sel.fleetRosterFleetFilter)
+  filterFleetSel.value = operatedFleets.includes(sel.fleetRosterFleetFilter)
     ? sel.fleetRosterFleetFilter
     : "ALL";
 
@@ -297,7 +247,9 @@ function renderFleetRosterSubTab(
     tableHost.textContent = "";
     const curSel = getStudioState().selection;
     const q = curSel.fleetRosterSearch.trim().toUpperCase();
-    const flFilter = curSel.fleetRosterFleetFilter;
+    const flFilter = operatedFleets.includes(curSel.fleetRosterFleetFilter)
+      ? curSel.fleetRosterFleetFilter
+      : "ALL";
     const etopsOnly = isByTail && curSel.fleetRosterEtopsOnly;
 
     const filtered = pack.fleetRoster.filter((entry) => {
@@ -356,13 +308,17 @@ function renderFleetRosterSubTab(
         editNoseIn.value = entry.nose ?? "";
         editNoseIn.setAttribute("aria-label", `EDIT NOSE ${entry.tail}`);
 
-        const rowFleets = resolveAvailableRosterFleets(pack, entry.fleet).fleets;
+        const rowFleets = operatedSet.has(entry.fleet)
+          ? operatedFleets
+          : [entry.fleet, ...operatedFleets];
         const editFleetSel = document.createElement("select");
         editFleetSel.setAttribute("aria-label", `EDIT FLEET ${entry.tail}`);
         for (const fl of rowFleets) {
           const opt = document.createElement("option");
           opt.value = fl;
-          opt.textContent = fl;
+          opt.textContent = operatedSet.has(fl)
+            ? fl
+            : `${fl} (NOT IN OPERATED FLEETS)`;
           editFleetSel.appendChild(opt);
         }
         editFleetSel.value = entry.fleet;
@@ -413,6 +369,11 @@ function renderFleetRosterSubTab(
             showToast("INVALID NOSE NUMBER", "error", TOAST_NOTICE_MS);
             return;
           }
+          const nextFleet = normalizeFleetCode(editFleetSel.value) || entry.fleet;
+          if (!ALL_KNOWN_FLEETS.includes(nextFleet)) {
+            showToast("SELECT A VALID FLEET TYPE", "error", TOAST_NOTICE_MS);
+            return;
+          }
           const withoutOld = pack.fleetRoster.filter(
             (r) => r.tail !== entry.tail
           );
@@ -421,7 +382,7 @@ function renderFleetRosterSubTab(
             {
               tail: nextTail,
               ...(nextNose ? { nose: nextNose } : {}),
-              fleet: normalizeFleetCode(editFleetSel.value) || entry.fleet,
+              fleet: nextFleet,
               etops: isByTail ? editEtops : Boolean(entry.etops)
             }
           ]);
@@ -442,9 +403,16 @@ function renderFleetRosterSubTab(
       noseCell.className = "studio-row-meta slashed-nums";
       noseCell.textContent = entry.nose || "—";
 
-      const fleetCell = document.createElement("span");
-      fleetCell.className = "studio-row-primary slashed-nums";
-      fleetCell.textContent = entry.fleet;
+      const fleetCell = document.createElement("div");
+      fleetCell.className = "studio-row-stack";
+      const flPrimary = document.createElement("span");
+      flPrimary.className = "studio-row-primary slashed-nums";
+      flPrimary.textContent = entry.fleet;
+      fleetCell.appendChild(flPrimary);
+      if (!operatedSet.has(entry.fleet)) {
+        const orphanEl = buildStudioOrphanFleetBadgeEl([entry.fleet]);
+        if (orphanEl) fleetCell.appendChild(orphanEl);
+      }
 
       row.append(tailCell, noseCell, fleetCell);
 
@@ -543,39 +511,43 @@ export function renderStudioFleetTab(
   statReadout: HTMLElement
 ): void {
   statReadout.textContent = formatStudioFleetStatText(pack);
+  const isByTail = pack.etopsConfig.mode === "by_tail";
   const sel = getStudioState().selection;
+  const activeSubTab = isByTail ? sel.fleetSubTab : "roster";
 
-  const subBar = document.createElement("div");
-  subBar.id = "studio-fleet-subtabs";
-  subBar.className = "studio-subtabs-bar";
-  subBar.setAttribute("role", "tablist");
-  subBar.setAttribute("aria-label", "FLEET SUB-TABS");
+  if (isByTail) {
+    const subBar = document.createElement("div");
+    subBar.id = "studio-fleet-subtabs";
+    subBar.className = "studio-subtabs-bar";
+    subBar.setAttribute("role", "tablist");
+    subBar.setAttribute("aria-label", "FLEET SUB-TABS");
 
-  for (const [subId, btnId, label] of [
-    ["roster", "btn-studio-fleet-subtab-roster", "TAIL ROSTER"],
-    ["etops", "btn-studio-fleet-subtab-etops", "ETOPS"]
-  ] as const) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = btnId;
-    btn.className =
-      sel.fleetSubTab === subId
-        ? "studio-subtab-btn active"
-        : "studio-subtab-btn";
-    btn.textContent = label;
-    btn.setAttribute("aria-selected", String(sel.fleetSubTab === subId));
-    btn.addEventListener("click", () => {
-      if (sel.fleetSubTab === subId) return;
-      editingTailKey = null;
-      updateStudioSelection({ fleetSubTab: subId });
-    });
-    subBar.appendChild(btn);
+    for (const [subId, btnId, label] of [
+      ["roster", "btn-studio-fleet-subtab-roster", "TAIL ROSTER"],
+      ["etops", "btn-studio-fleet-subtab-etops", "ETOPS"]
+    ] as const) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = btnId;
+      btn.className =
+        activeSubTab === subId
+          ? "studio-subtab-btn active"
+          : "studio-subtab-btn";
+      btn.textContent = label;
+      btn.setAttribute("aria-selected", String(activeSubTab === subId));
+      btn.addEventListener("click", () => {
+        if (activeSubTab === subId) return;
+        editingTailKey = null;
+        updateStudioSelection({ fleetSubTab: subId });
+      });
+      subBar.appendChild(btn);
+    }
+    paneHost.appendChild(subBar);
   }
-  paneHost.appendChild(subBar);
 
   const subPane = document.createElement("div");
   subPane.className = "studio-detail-pane";
-  if (sel.fleetSubTab === "etops") {
+  if (isByTail && activeSubTab === "etops") {
     renderStudioFleetEtopsSubTab(subPane, pack);
   } else {
     renderFleetRosterSubTab(subPane, pack);

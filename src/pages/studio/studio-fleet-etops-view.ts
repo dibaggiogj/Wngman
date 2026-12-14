@@ -33,60 +33,10 @@ export function renderStudioFleetEtopsSubTab(
   host: HTMLElement,
   pack: StudioWorkspacePack
 ): void {
-  const modeSec = document.createElement("section");
-  modeSec.id = "studio-etops-mode-section";
-  modeSec.className = "studio-detail-pane";
+  const summarySec = document.createElement("section");
+  summarySec.id = "studio-etops-summary-section";
+  summarySec.className = "studio-detail-pane";
 
-  const modeHead = document.createElement("h2");
-  modeHead.className = "studio-section-title";
-  modeHead.textContent = "FLEET ETOPS MODE";
-
-  const modeBar = document.createElement("div");
-  modeBar.className = "studio-subtabs-bar";
-  modeBar.setAttribute("role", "group");
-  modeBar.setAttribute("aria-label", "ETOPS CONFIGURATION MODE");
-
-  for (const [mode, btnId, label] of [
-    ["none", "btn-studio-etops-mode-none", "NO ETOPS"],
-    ["by_tail", "btn-studio-etops-mode-by-tail", "ETOPS BY TAIL NUMBER"]
-  ] as const) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = btnId;
-    btn.className =
-      pack.etopsConfig.mode === mode
-        ? "studio-subtab-btn active"
-        : "studio-subtab-btn";
-    btn.textContent = label;
-    btn.setAttribute("aria-pressed", String(pack.etopsConfig.mode === mode));
-    btn.addEventListener("click", () => {
-      if (pack.etopsConfig.mode === mode) return;
-      const nextChapters =
-        mode === "by_tail" && pack.etopsConfig.etopsAtaChapters.length === 0
-          ? [...DEFAULT_ETOPS_ATA_PRESET]
-          : pack.etopsConfig.etopsAtaChapters;
-      pack.etopsConfig = {
-        mode,
-        etopsAtaChapters: nextChapters
-      };
-      commitStudioPackMutation();
-    });
-    modeBar.appendChild(btn);
-  }
-  modeSec.append(modeHead, modeBar);
-
-  if (pack.etopsConfig.mode === "none") {
-    const noneNote = document.createElement("div");
-    noneNote.id = "studio-etops-none-note";
-    noneNote.className = "studio-g2-note";
-    noneNote.textContent =
-      "ETOPS CONTROLS HIDDEN IN STUDIO AND DEFAULT-HIDDEN ON MECHANIC AIRCRAFT OVERVIEW";
-    modeSec.appendChild(noneNote);
-    host.appendChild(modeSec);
-    return;
-  }
-
-  // Roster ETOPS Summary + VIEW ETOPS TAILS CTA
   const totalTails = pack.fleetRoster.length;
   const flaggedEtops = pack.fleetRoster.filter((r) => r.etops).length;
   const summaryRow = document.createElement("div");
@@ -110,10 +60,9 @@ export function renderStudioFleetEtopsSubTab(
   });
 
   summaryRow.append(summaryReadout, viewTailsBtn);
-  modeSec.appendChild(summaryRow);
-  host.appendChild(modeSec);
+  summarySec.appendChild(summaryRow);
+  host.appendChild(summarySec);
 
-  // ETOPS ATA CHAPTERS Grid
   const ataSec = document.createElement("section");
   ataSec.id = "studio-etops-ata-section";
   ataSec.className = "studio-section";

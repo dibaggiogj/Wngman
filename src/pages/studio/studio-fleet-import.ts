@@ -273,17 +273,21 @@ export function openStudioBulkFleetImportModal(
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
+      const etopsEnabled = pack.etopsConfig.mode === "by_tail";
       const formatHint = document.createElement("div");
+      formatHint.id = "studio-fleet-bulk-format-hint";
       formatHint.className = "studio-stat-readout";
-      formatHint.textContent =
-        "COLUMNS: TAIL, NOSE # (OPTIONAL), FLEET, ETOPS (YES/NO OR BLANK)";
+      formatHint.textContent = etopsEnabled
+        ? "COLUMNS: TAIL, NOSE # (OPTIONAL), FLEET, ETOPS (YES/NO OR BLANK)"
+        : "COLUMNS: TAIL, NOSE # (OPTIONAL), FLEET";
 
       const pasteArea = document.createElement("textarea");
       pasteArea.id = "inp-studio-fleet-bulk-paste";
       pasteArea.rows = 7;
       pasteArea.className = "sentence-case";
-      pasteArea.placeholder =
-        "N8712M, 8712, 737-800, YES\nC-FGDT, 3501, 737-MAX 8, Y\nN963AN, 963, 737-800, NO";
+      pasteArea.placeholder = etopsEnabled
+        ? "N8712M, 8712, 737-800, YES\nC-FGDT, 3501, 737-MAX 8, Y\nN963AN, 963, 737-800, NO"
+        : "N8712M, 8712, 737-800\nC-FGDT, 3501, 737-MAX 8\nN963AN, 963, 737-800";
 
       const statusReadout = document.createElement("div");
       statusReadout.id = "studio-fleet-bulk-status";
@@ -332,7 +336,8 @@ export function openStudioBulkFleetImportModal(
             const p = document.createElement("span");
             p.className = "studio-row-primary slashed-nums";
             const nosePart = row.entry.nose ? ` • NOSE ${row.entry.nose}` : "";
-            const etopsPart = row.entry.etops ? " • ETOPS" : "";
+            const etopsPart =
+              etopsEnabled && row.entry.etops ? " • ETOPS" : "";
             const dupNote = row.duplicateCollapsed
               ? " (SUPERSEDED BY LATER DUPLICATE)"
               : "";

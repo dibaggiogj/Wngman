@@ -20,6 +20,7 @@ import {
   openConfirmModal,
   openCustomModal,
   showToast,
+  TOAST_CUE_MS,
   TOAST_NOTICE_MS
 } from "@shared/ui/toast-modal";
 
@@ -325,13 +326,16 @@ export function requestDeleteStudioFolder(
 
 export function renderNonNavigatingAutoLinkPreview(
   previewHost: HTMLElement,
-  rawBody: string
+  rawBody: string,
+  interactiveToast = false
 ): void {
   previewHost.textContent = "";
   if (!rawBody.trim()) {
     const empty = document.createElement("span");
     empty.className = "muted";
-    empty.textContent = "TYPE PHONE NUMBERS OR HTTPS:// LINKS TO PREVIEW";
+    empty.textContent = interactiveToast
+      ? "EMPTY QUICK REF CARD BODY"
+      : "TYPE PHONE NUMBERS OR HTTPS:// LINKS TO PREVIEW";
     previewHost.appendChild(empty);
     return;
   }
@@ -342,7 +346,17 @@ export function renderNonNavigatingAutoLinkPreview(
         previewHost.appendChild(document.createTextNode(token.text));
         continue;
       }
-      const chip = document.createElement("span");
+      const chip = document.createElement(interactiveToast ? "button" : "span");
+      if (chip instanceof HTMLButtonElement) {
+        chip.type = "button";
+        chip.addEventListener("click", () => {
+          showToast(
+            "PREVIEW ONLY — OPENS CONFIRMATION ON MECHANIC DEVICE",
+            "info",
+            TOAST_CUE_MS
+          );
+        });
+      }
       chip.className =
         token.kind === "phone"
           ? "studio-autolink-chip is-phone slashed-nums"

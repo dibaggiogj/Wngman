@@ -83,12 +83,18 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       "LAST NAME, FIRST INITIAL, STATION"
     );
 
-    // 1B. Tab 2 — FLEET: ETOPS sub-tab -> ETOPS BY TAIL NUMBER + ATA preset, then TAIL ROSTER CSV/TSV BULK IMPORT
+    // 1B. Verify FLEET hides ETOPS sub-tab bar & ETOPS controls while ETOPS DISABLED, then enable ETOPS in COMPANY PROFILE
     await page.click("#btn-studio-tab-fleet");
-    await page.click("#btn-studio-fleet-subtab-etops");
-    await expect(page.locator("#studio-etops-none-note")).toBeVisible();
+    await expect(page.locator("#studio-fleet-subtabs")).toHaveCount(0);
+    await expect(page.locator("#btn-studio-fleet-subtab-etops")).toHaveCount(0);
+    await expect(page.locator("#btn-studio-roster-new-etops")).toHaveCount(0);
 
-    await page.click("#btn-studio-etops-mode-by-tail");
+    await page.click("#btn-studio-tab-company-profile");
+    await page.click("#btn-studio-profile-etops-enabled");
+
+    await page.click("#btn-studio-tab-fleet");
+    await expect(page.locator("#studio-fleet-subtabs")).toBeVisible();
+    await page.click("#btn-studio-fleet-subtab-etops");
     await expect(page.locator("#studio-etops-preset-notice")).toHaveText(
       "COMMON ETOPS ATA PRESET — EDIT TO MATCH OPERATOR ESSL / CMP"
     );
@@ -296,12 +302,12 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     expect(studioTrace).toEqual({ ls: [], ss: [], idb: [] });
     expect(studioPostLoadRequests).toEqual([]);
 
-    // Also compile a v2 NO ETOPS pack in Studio before leaving /#studio
+    // Also compile a v2 ETOPS DISABLED pack in Studio before leaving /#studio
     await page.click("#btn-studio-tab-company-profile");
     await page.fill("#inp-studio-profile-version", "2026.12.12");
+    await page.click("#btn-studio-profile-etops-disabled");
     await page.click("#btn-studio-tab-fleet");
-    await page.click("#btn-studio-fleet-subtab-etops");
-    await page.click("#btn-studio-etops-mode-none");
+    await expect(page.locator("#studio-fleet-subtabs")).toHaveCount(0);
     await page.click("#btn-studio-tab-publish");
     const noEtopsDownloadPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");

@@ -16,6 +16,7 @@ import {
   formatStudioItemEtopsMetaSuffix
 } from "@pages/studio/studio-etops-controls";
 import { ingestStudioBinaryFile } from "@pages/studio/studio-fs";
+import { openStudioDocumentPreviewModal } from "@pages/studio/studio-preview-modal";
 import {
   buildStudioCardQrPayload,
   openStudioInContextQrModal
@@ -31,7 +32,11 @@ import {
 import {
   buildStudioAtaSelect,
   buildStudioLabeledField,
-  renderStudioCanonicalFleetsSelector
+  findOrphanFleetsForPack,
+  renderStudioCanonicalFleetsSelector,
+  studioBtn,
+  studioEl,
+  studioTextInput
 } from "@pages/studio/studio-tabs-view";
 import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize, makeId, sha256Hex } from "@shared/lib/format";
@@ -239,58 +244,35 @@ export function renderStudioDocumentsTab(
   folderList.appendChild(rootBtn);
 
   const appendFolderRow = (fld: StudioFolderItem, depth: 1 | 2): void => {
-    const row = document.createElement("div");
-    row.className =
-      activeFolderId === fld.id
-        ? "studio-folder-tree-row active"
-        : "studio-folder-tree-row";
+    const row = studioEl(
+      "div",
+      activeFolderId === fld.id ? "studio-folder-tree-row active" : "studio-folder-tree-row"
+    );
     row.dataset.folderDepth = String(depth);
 
-    const pickBtn = document.createElement("button");
-    pickBtn.type = "button";
-    pickBtn.className =
-      depth === 2
-        ? "studio-folder-pick-btn is-depth-2"
-        : "studio-folder-pick-btn";
+    const pickBtn = studioBtn(
+      "",
+      depth === 2 ? "studio-folder-pick-btn is-depth-2" : "studio-folder-pick-btn",
+      () => {
+        const firstInFolder =
+          pack.documents.find((d) => d.folderId === fld.id)?.packItemId ?? sel.selectedDocId;
+        updateStudioSelection({ selectedFolderId: fld.id, selectedDocId: firstInFolder });
+      }
+    );
     pickBtn.append(
       createUiIcon("folder"),
       document.createTextNode(depth === 2 ? `› ${fld.name}` : fld.name)
     );
-    pickBtn.addEventListener("click", () => {
-      const firstInFolder =
-        pack.documents.find((d) => d.folderId === fld.id)?.packItemId ??
-        sel.selectedDocId;
-      updateStudioSelection({
-        selectedFolderId: fld.id,
-        selectedDocId: firstInFolder
-      });
+
+    const tools = studioEl("div", "studio-row-tools");
+    const renBtn = studioBtn("RENAME", "btn-secondary btn-xs", () => {
+      openStudioFolderModal({ pack, mode: "rename", parentId: fld.parentId, existing: fld });
     });
-
-    const tools = document.createElement("div");
-    tools.className = "studio-row-tools";
-
-    const renBtn = document.createElement("button");
-    renBtn.type = "button";
-    renBtn.className = "btn-secondary btn-xs";
-    renBtn.textContent = "RENAME";
     renBtn.setAttribute("aria-label", `RENAME FOLDER ${fld.name}`);
-    renBtn.addEventListener("click", () => {
-      openStudioFolderModal({
-        pack,
-        mode: "rename",
-        parentId: fld.parentId,
-        existing: fld
-      });
-    });
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn-secondary btn-xs";
-    delBtn.textContent = "DELETE";
-    delBtn.setAttribute("aria-label", `DELETE FOLDER ${fld.name}`);
-    delBtn.addEventListener("click", () => {
+    const delBtn = studioBtn("DELETE", "btn-secondary btn-xs", () => {
       requestDeleteStudioFolder(pack, fld);
     });
+    delBtn.setAttribute("aria-label", `DELETE FOLDER ${fld.name}`);
 
     tools.append(renBtn, delBtn);
     row.append(pickBtn, tools);
@@ -339,6 +321,10 @@ export function renderStudioDocumentsTab(
         : doc.fleets.length >= ALL_KNOWN_FLEETS.length
           ? "ALL FLEETS"
           : `${doc.fleets.length} FLEET(S)`;
+      const orphanSuffix =
+        findOrphanFleetsForPack(pack, doc.allFleets, doc.fleets).length > 0
+          ? " • NOT IN OPERATED FLEETS"
+          : "";
       const etopsSuffix = formatStudioItemEtopsMetaSuffix(
         pack.etopsConfig.mode,
         doc.allFleets,
@@ -346,7 +332,7 @@ export function renderStudioDocumentsTab(
       );
       const right = document.createElement("span");
       right.className = "studio-row-meta slashed-nums";
-      right.textContent = `${doc.kind.toUpperCase()} • ${doc.ata} • ${scopeLabel}${etopsSuffix}`;
+      right.textContent = `${doc.kind.toUpperCase()} • ${doc.ata} • ${scopeLabel}${orphanSuffix}${etopsSuffix}`;
 
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -386,79 +372,78 @@ export function renderStudioDocumentsTab(
     return updatedItem;
   };
 
-  const detailBar = document.createElement("div");
-  detailBar.className = "studio-detail-bar";
-  const kindMeta = document.createElement("span");
-  kindMeta.className = "studio-stat-readout";
-  kindMeta.textContent = `${selectedDoc.kind.toUpperCase()} • ${formatByteSize(selectedDoc.fileSize)} • ${formatStudioFolderTrail(pack.folders, selectedDoc.folderId)}`;
+  const detailBar = studioEl("div", "studio-detail-bar");
+  const kindMeta = studioEl(
+    "span",
+    "studio-stat-readout",
+    `${selectedDoc.kind.toUpperCase()} • ${formatByteSize(selectedDoc.fileSize)} • ${formatStudioFolderTrail(pack.folders, selectedDoc.folderId)}`
+  );
+  const detailActions = studioEl("div", "studio-inline-actions");
+  const latestDoc = (): StudioDocumentItem =>
+    pack.documents.find((d) => d.packItemId === selectedDoc.packItemId) ?? selectedDoc;
 
-  const detailActions = document.createElement("div");
-  detailActions.className = "studio-inline-actions";
+  detailActions.appendChild(
+    studioBtn(
+      "PREVIEW",
+      "btn-secondary",
+      () => openStudioDocumentPreviewModal(pack, latestDoc()),
+      "btn-studio-doc-preview"
+    )
+  );
 
   if (selectedDoc.kind === "card") {
-    const qrBtn = document.createElement("button");
-    qrBtn.type = "button";
-    qrBtn.id = "btn-studio-doc-export-qr";
-    qrBtn.className = "btn-secondary btn-with-icon";
-    qrBtn.append(
-      createUiIcon("qrFinder"),
-      document.createTextNode("EXPORT QR")
+    const qrBtn = studioBtn(
+      "",
+      "btn-secondary btn-with-icon",
+      () => {
+        const latest = latestDoc();
+        openStudioInContextQrModal({
+          modalId: "modal_studio_card_qr",
+          title: latest.title,
+          subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO SAVE QUICK REF CARD",
+          result: buildStudioCardQrPayload(latest)
+        });
+      },
+      "btn-studio-doc-export-qr"
     );
-    qrBtn.addEventListener("click", () => {
-      const latest =
-        pack.documents.find((d) => d.packItemId === selectedDoc.packItemId) ??
-        selectedDoc;
-      openStudioInContextQrModal({
-        modalId: "modal_studio_card_qr",
-        title: latest.title,
-        subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO SAVE QUICK REF CARD",
-        result: buildStudioCardQrPayload(latest)
-      });
-    });
+    qrBtn.append(createUiIcon("qrFinder"), document.createTextNode("EXPORT QR"));
     detailActions.appendChild(qrBtn);
   }
 
-  const delVerb =
-    selectedDoc.kind === "card" ? "DELETE CARD" : "DELETE DOCUMENT";
-  const delDocBtn = document.createElement("button");
-  delDocBtn.type = "button";
-  delDocBtn.id = "btn-studio-doc-delete";
-  delDocBtn.className = "btn-danger";
-  delDocBtn.textContent = delVerb;
-  delDocBtn.addEventListener("click", () => {
-    const latest =
-      pack.documents.find((d) => d.packItemId === selectedDoc.packItemId) ??
-      selectedDoc;
-    void openConfirmModal({
-      title: delVerb,
-      message: `DELETE "${latest.title}" FROM THIS PACK?`,
-      cancelLabel: "CANCEL",
-      confirmLabel: delVerb,
-      tone: "danger",
-      closeOnBackdrop: false
-    }).then((ok) => {
-      if (!ok) return;
-      pack.documents = pack.documents.filter(
-        (d) => d.packItemId !== latest.packItemId
-      );
-      updateStudioSelection(
-        { selectedDocId: pack.documents[0]?.packItemId ?? null },
-        true
-      );
-      commitStudioPackMutation();
-      showToast(`${delVerb} COMPLETED`, "info");
-    });
-  });
-  detailActions.appendChild(delDocBtn);
+  const delVerb = selectedDoc.kind === "card" ? "DELETE CARD" : "DELETE DOCUMENT";
+  detailActions.appendChild(
+    studioBtn(
+      delVerb,
+      "btn-danger",
+      () => {
+        const latest = latestDoc();
+        void openConfirmModal({
+          title: delVerb,
+          message: `DELETE "${latest.title}" FROM THIS PACK?`,
+          cancelLabel: "CANCEL",
+          confirmLabel: delVerb,
+          tone: "danger",
+          closeOnBackdrop: false
+        }).then((ok) => {
+          if (!ok) return;
+          pack.documents = pack.documents.filter((d) => d.packItemId !== latest.packItemId);
+          updateStudioSelection({ selectedDocId: pack.documents[0]?.packItemId ?? null }, true);
+          commitStudioPackMutation();
+          showToast(`${delVerb} COMPLETED`, "info");
+        });
+      },
+      "btn-studio-doc-delete"
+    )
+  );
   detailBar.append(kindMeta, detailActions);
   detail.appendChild(detailBar);
 
-  const titleInput = document.createElement("input");
-  titleInput.type = "text";
-  titleInput.id = "inp-studio-doc-title";
-  titleInput.maxLength = 80;
-  titleInput.placeholder = "HYDRAULIC RESERVOIR SERVICE";
-  titleInput.value = selectedDoc.title;
+  const titleInput = studioTextInput(
+    "inp-studio-doc-title",
+    80,
+    "HYDRAULIC RESERVOIR SERVICE",
+    selectedDoc.title
+  );
   titleInput.addEventListener("input", () => {
     const clean =
       sanitizeUpperTitleField(titleInput.value, 80) || selectedDoc.title;

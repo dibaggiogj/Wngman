@@ -6,9 +6,18 @@ import {
   readBlobTextCompat
 } from "@shared/lib/format";
 import {
+  extractPass1ComparableBaselineFromZipBytes,
+  parsePackChangelogArchiveJsonStrict,
+  parsePackChangelogJsonStrict,
+  serializePackChangelogJson,
+  type PackChangelogReleaseEntry,
+  type StudioComparablePackSnapshot
+} from "@pages/studio/studio-changelog";
+import {
   DEFAULT_STUDIO_CATEGORIES,
   FLEET_ROSTER_FILENAME,
   isDefaultAllEtopsScope,
+  PACK_CHANGELOG_FILENAME,
   parseFleetRosterJsonStrict,
   parseStudioDocumentsRelativePath,
   parseStudioDocSidecar,
@@ -28,7 +37,10 @@ import {
   type ValidatedStudioDocMetaSidecar
 } from "@pages/studio/studio-schemas";
 import {
+  appendChangelogOverflowToDirectoryArchive,
+  readStudioChangelogArchive,
   syncStudioPackToDirectoryHandle as syncPackWriter,
+  verifyStrictBinaryMagicBytes,
   writeMasterPackReleaseToDirectoryHandle
 } from "@pages/studio/studio-fs-writer";
 import {
@@ -42,6 +54,7 @@ import {
 } from "@pages/studio/studio-state";
 import {
   compileMasterPackZipBytes,
+  compileMasterPackZipWithChangelog,
   formatMasterPackReleaseFilename,
   loadStudioPackFromZipBytes
 } from "@pages/studio/studio-zip";
@@ -53,9 +66,13 @@ import {
 } from "@shared/lib/media-file";
 
 export {
+  appendChangelogOverflowToDirectoryArchive,
   compileMasterPackZipBytes,
+  compileMasterPackZipWithChangelog,
   formatMasterPackReleaseFilename,
-  loadStudioPackFromZipBytes
+  loadStudioPackFromZipBytes,
+  readStudioChangelogArchive,
+  verifyStrictBinaryMagicBytes
 };
 
 export interface VirtualFolderFileEntry {
@@ -118,6 +135,13 @@ export async function parseStudioFolderVirtualFiles(
   let phoneBook: ValidatedPackPhoneEntry[] = [];
   let links: ValidatedPackLinkEntry[] = [];
   let fleetRoster: ValidatedFleetRosterEntry[] = [];
+  let changelogEntries: PackChangelogReleaseEntry[] = [];
+  let archiveFileBlob: Blob | File | null = null;
+  let knownArchiveCount = 0;
+  const releaseZipCandidates: {
+    readonly fileName: string;
+    readonly file: Blob | File;
+  }[] = [];
   const tasks: ValidatedPackTaskEntry[] = [];
 
   const sidecarsByRelKey = new Map<string, ValidatedStudioDocMetaSidecar>();
@@ -136,7 +160,26 @@ export async function parseStudioFolderVirtualFiles(
       continue;
     }
     const topUpper = segs[0]!.toUpperCase();
-    if (topUpper === "RELEASES" || segs[0]!.startsWith(".")) {
+    if (segs[0]!.startsWith(".")) {
+      continue;
+    }
+    if (topUpper === "RELEASES") {
+      if (segs.length === 2 && leafLower === "changelog-archive.json") {
+        archiveFileBlob = item.file;
+        const parsedArchive = parsePackChangelogArchiveJsonStrict(
+          parseJsonTextStrict(
+            await readBlobTextCompat(item.file),
+            "RELEASES/CHANGELOG-ARCHIVE.JSON"
+          )
+        );
+        knownArchiveCount = parsedArchive.length;
+      } else if (
+        segs.length === 2 &&
+        leafLower.startsWith("downlock-pack-") &&
+        leafLower.endsWith(".zip")
+      ) {
+        releaseZipCandidates.push({ fileName: segs[1]!, file: item.file });
+      }
       continue;
     }
 
@@ -176,6 +219,13 @@ export async function parseStudioFolderVirtualFiles(
           parseJsonTextStrict(
             await readBlobTextCompat(item.file),
             "FLEET-ROSTER.JSON"
+          )
+        );
+      } else if (leafLower === PACK_CHANGELOG_FILENAME) {
+        changelogEntries = parsePackChangelogJsonStrict(
+          parseJsonTextStrict(
+            await readBlobTextCompat(item.file),
+            "CHANGELOG.JSON"
           )
         );
       }
@@ -383,9 +433,43 @@ export async function parseStudioFolderVirtualFiles(
   documents.sort((a, b) => a.title.localeCompare(b.title));
   tasks.sort((a, b) => a.title.localeCompare(b.title));
 
+  let autoBaseline: StudioComparablePackSnapshot | null = null;
+  if (releaseZipCandidates.length > 0) {
+    const safePrefix = `downlock-pack-${projectCfg.packId
+      .replace(/[^A-Za-z0-9._-]/g, "-")
+      .toLowerCase()}-v`;
+    const matching = releaseZipCandidates.filter((c) =>
+      c.fileName.toLowerCase().startsWith(safePrefix)
+    );
+    const pool = matching.length > 0 ? matching : releaseZipCandidates;
+    const sorted = [...pool].sort((a, b) => {
+      const mtimeA = (a.file as File).lastModified ?? 0;
+      const mtimeB = (b.file as File).lastModified ?? 0;
+      if (mtimeA !== mtimeB) return mtimeB - mtimeA;
+      return b.fileName.localeCompare(a.fileName);
+    });
+    for (const cand of sorted) {
+      try {
+        const pass1 = extractPass1ComparableBaselineFromZipBytes(
+          await readBlobBytesCompat(cand.file)
+        );
+        autoBaseline = pass1.snapshot;
+        if (changelogEntries.length === 0 && pass1.changelogEntries.length > 0) {
+          changelogEntries = pass1.changelogEntries;
+        }
+        break;
+      } catch {
+        // Skip unreadable release .zip candidate
+      }
+    }
+  }
+
   return {
     sourceMode,
     dirHandle,
+    readDirHandle: dirHandle,
+    archiveFileBlob,
+    knownArchiveCount,
     packId: projectCfg.packId,
     packName: projectCfg.packName,
     version: projectCfg.version,
@@ -408,7 +492,9 @@ export async function parseStudioFolderVirtualFiles(
     tasks,
     lotoConfig,
     phoneBook,
-    links
+    links,
+    changelogEntries,
+    autoBaseline
   };
 }
 
@@ -428,8 +514,11 @@ async function walkDirectoryHandle(
       });
     } else if (
       handle.kind === "directory" &&
-      !(prefix.length === 0 && name.toUpperCase() === "RELEASES")
+      (prefix.length > 0 || name.toUpperCase() !== "RELEASES" || prefix.length === 0)
     ) {
+      if (prefix.length === 1 && prefix[0]!.toUpperCase() === "RELEASES") {
+        continue;
+      }
       await walkDirectoryHandle(handle, nextSegs, out);
     }
   }
@@ -441,12 +530,14 @@ export async function loadStudioPackFromDirectoryHandle(
 ): Promise<StudioWorkspacePack> {
   const virtualEntries: VirtualFolderFileEntry[] = [];
   await walkDirectoryHandle(dirHandle, [], virtualEntries);
-  return parseStudioFolderVirtualFiles(
+  const loaded = await parseStudioFolderVirtualFiles(
     virtualEntries,
     sourceMode,
     sourceMode === "folder_rw" ? dirHandle : null,
     dirHandle.name || "COMPANY MASTER PACK"
   );
+  loaded.readDirHandle = dirHandle;
+  return loaded;
 }
 
 export async function loadStudioPackFromWebkitDirectoryFiles(
@@ -499,6 +590,12 @@ export function serializeStudioPackToFolderTextFiles(
   if (pack.fleetRoster.length > 0) {
     out[FLEET_ROSTER_FILENAME] = serializeFleetRosterJson(pack.fleetRoster);
   }
+  if ((pack.changelogEntries ?? []).length > 0) {
+    out[PACK_CHANGELOG_FILENAME] = serializePackChangelogJson(
+      pack.packId,
+      pack.changelogEntries ?? []
+    );
+  }
   out["loto-config.json"] = JSON.stringify(pack.lotoConfig, null, 2);
   out["phone-book.json"] = JSON.stringify({ entries: pack.phoneBook }, null, 2);
   out["links.json"] = JSON.stringify({ entries: pack.links }, null, 2);
@@ -508,58 +605,6 @@ export function serializeStudioPackToFolderTextFiles(
     out[`TASKS/${safeFile}.task.json`] = JSON.stringify(task, null, 2);
   }
   return out;
-}
-
-export function verifyStrictBinaryMagicBytes(bytes: Uint8Array): {
-  readonly kind: "pdf" | "image";
-  readonly ext: "pdf" | "png" | "jpg" | "webp";
-  readonly mimeType: string;
-} {
-  if (
-    bytes.length >= 5 &&
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46 &&
-    bytes[4] === 0x2d
-  ) {
-    return { kind: "pdf", ext: "pdf", mimeType: "application/pdf" };
-  }
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
-  ) {
-    return { kind: "image", ext: "png", mimeType: "image/png" };
-  }
-  if (
-    bytes.length >= 3 &&
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff
-  ) {
-    return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
-  ) {
-    return { kind: "image", ext: "webp", mimeType: "image/webp" };
-  }
-  throw new Error("ONLY VALID PDF, PNG, JPG, OR WEBP FILES ARE ALLOWED");
 }
 
 export function computeStudioTotalPackBytes(pack: StudioWorkspacePack): number {

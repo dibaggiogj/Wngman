@@ -1,8 +1,10 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
 import { validateFlyerPackDownloadUrl } from "@pages/studio/studio-flyer-print";
+import { DEFAULT_ETOPS_ATA_PRESET } from "@pages/studio/studio-schemas";
 import {
   commitStudioPackMutation,
   slugifyStudioPackId,
+  updateStudioSelection,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
@@ -32,7 +34,14 @@ export function formatStudioCompanyProfileStatText(
     ? getCarrierOptionByCode(pack.companyProfile.carrierFilter)
     : undefined;
   const carrierText = carrierOpt ? carrierOpt.label : "ALL CARRIERS";
-  return `OPERATED FLEETS: ${fleetsCount === 0 ? "ALL FLEETS (UNSCOPED)" : `${fleetsCount} SELECTED`} • CARRIER FILTER: ${carrierText}`;
+  const base = `OPERATED FLEETS: ${
+    fleetsCount === 0 ? "NONE SELECTED" : `${fleetsCount} SELECTED`
+  } • CARRIER FILTER: ${carrierText}`;
+  if (pack.etopsConfig.mode === "by_tail") {
+    const etopsTails = pack.fleetRoster.filter((r) => r.etops).length;
+    return `${base} • ETOPS ENABLED (${etopsTails} TAILS • ${pack.etopsConfig.etopsAtaChapters.length} ATA)`;
+  }
+  return base;
 }
 
 export function renderStudioCompanyProfileTab(
@@ -169,6 +178,61 @@ export function renderStudioCompanyProfileTab(
   );
   paneHost.appendChild(metaSec);
 
+  // ETOPS Master Toggle (Consolidated Single Source of Truth)
+  const etopsSec = document.createElement("section");
+  etopsSec.id = "studio-company-etops-section";
+  etopsSec.className = "studio-section";
+  const etopsHead = document.createElement("h2");
+  etopsHead.className = "studio-section-title";
+  etopsHead.textContent = "ETOPS CONFIGURATION";
+
+  const etopsBar = document.createElement("div");
+  etopsBar.id = "studio-profile-etops-toggle";
+  etopsBar.className = "studio-subtabs-bar";
+  etopsBar.setAttribute("role", "group");
+  etopsBar.setAttribute("aria-label", "ETOPS MASTER TOGGLE");
+
+  for (const [mode, btnId, label] of [
+    ["none", "btn-studio-profile-etops-disabled", "ETOPS DISABLED"],
+    ["by_tail", "btn-studio-profile-etops-enabled", "ETOPS ENABLED"]
+  ] as const) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = btnId;
+    const isActive = pack.etopsConfig.mode === mode;
+    btn.className = isActive ? "studio-subtab-btn active" : "studio-subtab-btn";
+    btn.textContent = label;
+    btn.setAttribute("aria-pressed", String(isActive));
+    btn.addEventListener("click", () => {
+      if (pack.etopsConfig.mode === mode) return;
+      const nextChapters =
+        mode === "by_tail" && pack.etopsConfig.etopsAtaChapters.length === 0
+          ? [...DEFAULT_ETOPS_ATA_PRESET]
+          : pack.etopsConfig.etopsAtaChapters;
+      pack.etopsConfig = {
+        mode,
+        etopsAtaChapters: nextChapters
+      };
+      if (mode === "none") {
+        updateStudioSelection(
+          { fleetSubTab: "roster", fleetRosterEtopsOnly: false },
+          true
+        );
+      }
+      commitStudioPackMutation();
+    });
+    etopsBar.appendChild(btn);
+  }
+
+  const etopsHint = document.createElement("p");
+  etopsHint.id = "studio-profile-etops-hint";
+  etopsHint.className = "studio-g2-note";
+  etopsHint.textContent =
+    "DISABLING ETOPS HIDES ETOPS CONTROLS ACROSS STUDIO AND DEFAULTS MECHANIC ETOPS CONTROL TO HIDE.";
+
+  etopsSec.append(etopsHead, etopsBar, etopsHint);
+  paneHost.appendChild(etopsSec);
+
   // Carrier Filter (Optional)
   const carrierSec = document.createElement("section");
   carrierSec.id = "studio-company-carrier-section";
@@ -215,7 +279,7 @@ export function renderStudioCompanyProfileTab(
   );
   paneHost.appendChild(carrierSec);
 
-  // Operated Fleets (MY FLEETS)
+  // Operated Fleets (MY FLEETS) — Single Full-Catalog Picker
   const fleetsSec = document.createElement("section");
   fleetsSec.id = "studio-company-fleets-section";
   fleetsSec.className = "studio-section";
@@ -245,7 +309,7 @@ export function renderStudioCompanyProfileTab(
   const fleetsNote = document.createElement("p");
   fleetsNote.className = "studio-g2-note";
   fleetsNote.textContent =
-    "PRE-FILLS MECHANIC MY FLEETS ON PACK INSTALL AND SCOPES FLEET PICKERS ACROSS FLEET, DOCUMENTS, TASKS, AND LOTO CONFIG.";
+    "PRE-FILLS MECHANIC MY FLEETS ON PACK INSTALL AND STRICTLY SCOPES FLEET PICKERS ACROSS FLEET, DOCUMENTS, TASKS, LOTO CONFIG, AND PREVIEW AS MECHANIC.";
 
   const catBar = document.createElement("div");
   catBar.className = "studio-subtabs-bar";
@@ -334,7 +398,6 @@ export function renderStudioCompanyProfileTab(
   fleetsSec.append(fleetsBar, fleetsNote, catBar, accWrap);
   paneHost.appendChild(fleetsSec);
 
-  // Quiet borderless G-2 disclosure on mechanic-owned local fields
   const disclosureSec = document.createElement("div");
   disclosureSec.id = "studio-profile-mechanic-disclosure";
   disclosureSec.className = "studio-g2-note";

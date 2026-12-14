@@ -12,16 +12,26 @@ import {
   type ZipBuildEntryInput
 } from "@features/backup-io/backup-zip.worker";
 import {
+  parsePackChangelogJsonStrict,
+  planChangelogOnCompile,
+  serializePackChangelogJson,
+  snapshotFromStudioPack,
+  type PackChangelogReleaseEntry,
+  type StudioComparablePackSnapshot
+} from "@pages/studio/studio-changelog";
+import {
   DEFAULT_STUDIO_CATEGORIES,
   FLEET_ROSTER_FILENAME,
   isDefaultAllEtopsScope,
   MASTER_PACK_ZIP_SCHEMA,
+  PACK_CHANGELOG_FILENAME,
   parseFleetRosterJsonStrict,
-  parseMasterPackManifestStrict,
+  parseStudioMasterManifestStrict,
   parseStudioTaskFile,
   serializeFleetRosterJson,
   type ValidatedFleetRosterEntry,
-  type ValidatedMasterPackManifest
+  type ValidatedPackTaskEntry,
+  type ValidatedStudioMasterManifest
 } from "@pages/studio/studio-schemas";
 import {
   formatTodayStudioVersion,
@@ -43,23 +53,47 @@ function parseJsonTextStrict(raw: string, fileLabel: string): unknown {
 export function formatMasterPackReleaseFilename(pack: {
   readonly packId: string;
   readonly version: string;
-}): string {
+  }): string {
   const safeId = pack.packId.replace(/[^A-Za-z0-9._-]/g, "-");
   const safeVer = pack.version.replace(/[^A-Za-z0-9._-]/g, ".");
   return `downlock-pack-${safeId}-v${safeVer}.zip`;
 }
 
-export async function compileMasterPackZipBytes(
-  pack: StudioWorkspacePack
-): Promise<Uint8Array> {
+export interface CompileMasterPackZipOptions {
+  readonly releaseNotes?: string;
+  readonly compiledAt?: string;
+}
+
+export interface CompiledMasterPackZipArtifact {
+  readonly zipBytes: Uint8Array;
+  readonly activeEntries: PackChangelogReleaseEntry[];
+  readonly overflowEntries: PackChangelogReleaseEntry[];
+  readonly latestEntry: PackChangelogReleaseEntry;
+  readonly currentSnap: StudioComparablePackSnapshot;
+}
+
+export async function compileMasterPackZipWithChangelog(
+  pack: StudioWorkspacePack,
+  options?: CompileMasterPackZipOptions
+): Promise<CompiledMasterPackZipArtifact> {
+  const compiledAt = options?.compiledAt ?? new Date().toISOString();
+  const etopsEnabled = pack.etopsConfig.mode === "by_tail";
   const zipEntries: ZipBuildEntryInput[] = [];
-  const manifestDocs: ValidatedMasterPackManifest["documents"] = [];
+  const manifestDocs: ValidatedStudioMasterManifest["documents"] = [];
+  const resolvedDocs: StudioDocumentItem[] = [];
 
   for (const doc of pack.documents) {
+    const includeEtopsScope =
+      etopsEnabled &&
+      !doc.allFleets &&
+      Boolean(doc.etopsScope) &&
+      !isDefaultAllEtopsScope(doc.etopsScope);
+
     if (doc.kind === "card") {
       const normalizedBody = normalizeQuickRefCardBody(doc.cardBody, 20_000);
       const bodyBytes = strToU8(normalizedBody);
       const sha256 = doc.sha256 || (await sha256Hex(bodyBytes));
+      resolvedDocs.push(doc.sha256 ? doc : { ...doc, sha256 });
       manifestDocs.push({
         packItemId: doc.packItemId,
         zipEntryPath: "",
@@ -71,11 +105,7 @@ export async function compileMasterPackZipBytes(
           ataChapter: doc.ata,
           isGeneral: doc.allFleets,
           effectivity: doc.allFleets ? [] : [...doc.fleets],
-          ...(!doc.allFleets &&
-          doc.etopsScope &&
-          !isDefaultAllEtopsScope(doc.etopsScope)
-            ? { etopsScope: doc.etopsScope }
-            : {}),
+          ...(includeEtopsScope ? { etopsScope: doc.etopsScope } : {}),
           folderId: doc.folderId,
           pinned: doc.pinned,
           notes: doc.notes,
@@ -102,6 +132,7 @@ export async function compileMasterPackZipBytes(
     const safeEntryId = doc.packItemId.replace(/[^A-Za-z0-9._-]/g, "_");
     const zipEntryPath = `files/${safeEntryId}.${ext}`;
     const sha256 = doc.sha256 || (await sha256Hex(doc.binaryBytes));
+    resolvedDocs.push(doc.sha256 ? doc : { ...doc, sha256 });
 
     zipEntries.push({
       path: zipEntryPath,
@@ -120,11 +151,7 @@ export async function compileMasterPackZipBytes(
         ataChapter: doc.ata,
         isGeneral: doc.allFleets,
         effectivity: doc.allFleets ? [] : [...doc.fleets],
-        ...(!doc.allFleets &&
-        doc.etopsScope &&
-        !isDefaultAllEtopsScope(doc.etopsScope)
-          ? { etopsScope: doc.etopsScope }
-          : {}),
+        ...(includeEtopsScope ? { etopsScope: doc.etopsScope } : {}),
         folderId: doc.folderId,
         pinned: doc.pinned,
         notes: doc.notes,
@@ -136,9 +163,13 @@ export async function compileMasterPackZipBytes(
     });
   }
 
+  const exportedRoster: ValidatedFleetRosterEntry[] = etopsEnabled
+    ? pack.fleetRoster
+    : pack.fleetRoster.map((r) => ({ ...r, etops: false }));
+
   let fleetRosterSha256: string | undefined;
-  if (pack.fleetRoster.length > 0) {
-    const rosterBytes = strToU8(serializeFleetRosterJson(pack.fleetRoster));
+  if (exportedRoster.length > 0) {
+    const rosterBytes = strToU8(serializeFleetRosterJson(exportedRoster));
     fleetRosterSha256 = await sha256Hex(rosterBytes);
     zipEntries.push({
       path: FLEET_ROSTER_FILENAME,
@@ -147,36 +178,75 @@ export async function compileMasterPackZipBytes(
     });
   }
 
+  const exportedTasks: ValidatedPackTaskEntry[] = etopsEnabled
+    ? pack.tasks
+    : pack.tasks.map((t) => {
+        const {
+          etopsScope: _scope,
+          etopsSignificantOverride: _sig,
+          ...rest
+        } = t;
+        return rest;
+      });
+
+  const exportedEtopsConfig = etopsEnabled
+    ? pack.etopsConfig
+    : { mode: "none" as const, etopsAtaChapters: [] };
+
+  pack.documents = resolvedDocs;
+  const currentSnap = snapshotFromStudioPack(pack);
+  const planned = planChangelogOnCompile({
+    version: pack.version,
+    compiledAt,
+    releaseNotes: options?.releaseNotes,
+    currentSnap,
+    autoBaselineSnap: pack.autoBaseline ?? null,
+    previousBaselineSnap: pack.previousBaseline,
+    existingActiveEntries: pack.changelogEntries ?? []
+  });
+
+  const changelogBytes = strToU8(
+    serializePackChangelogJson(pack.packId, planned.activeEntries)
+  );
+  const changelogSha256 = await sha256Hex(changelogBytes);
+  zipEntries.push({
+    path: PACK_CHANGELOG_FILENAME,
+    data: changelogBytes,
+    compress: true
+  });
+
   const hasCompanyProfile =
     pack.companyProfile.companyFleets.length > 0 ||
     pack.companyProfile.carrierFilter !== null;
-  const etopsTailCount =
-    pack.etopsConfig.mode === "by_tail"
-      ? pack.fleetRoster.filter((r) => r.etops).length
-      : 0;
+  const etopsTailCount = etopsEnabled
+    ? exportedRoster.filter((r) => r.etops).length
+    : 0;
 
   const rawManifest = {
     schema: MASTER_PACK_ZIP_SCHEMA,
     packId: pack.packId,
     packName: pack.packName,
     version: pack.version,
-    compiledAt: new Date().toISOString(),
+    compiledAt,
     ...(pack.packDownloadUrl ? { packDownloadUrl: pack.packDownloadUrl } : {}),
     ...(hasCompanyProfile ? { companyProfile: pack.companyProfile } : {}),
-    etopsConfig: pack.etopsConfig,
-    ...(pack.fleetRoster.length > 0
+    etopsConfig: exportedEtopsConfig,
+    ...(exportedRoster.length > 0
       ? {
           fleetRosterFile: FLEET_ROSTER_FILENAME,
           fleetRosterSha256,
-          fleetRosterCount: pack.fleetRoster.length,
+          fleetRosterCount: exportedRoster.length,
           etopsTailCount
         }
       : {}),
+    changelogFile: PACK_CHANGELOG_FILENAME,
+    changelogSha256,
+    changelogCount: planned.activeEntries.length,
     categories: [...pack.categories],
     stations: [...pack.stations],
     activeFolderIds: pack.folders.map((f) => f.packItemId),
     activeDocIds: manifestDocs.map((d) => d.packItemId),
-    activeTaskIds: pack.tasks.map((t) => t.packItemId),
+    activeTaskIds: exportedTasks.map((t) => t.packItemId),
     activePhoneIds: pack.phoneBook.map((p) => p.packItemId),
     activeLinkIds: pack.links.map((l) => l.packItemId),
     folders: pack.folders.map((f) => ({
@@ -187,12 +257,12 @@ export async function compileMasterPackZipBytes(
     })),
     documents: manifestDocs,
     lotoConfig: pack.lotoConfig,
-    tasks: pack.tasks,
+    tasks: exportedTasks,
     phoneBook: pack.phoneBook,
     links: pack.links
   };
 
-  const validatedManifest = parseMasterPackManifestStrict(rawManifest);
+  const validatedManifest = parseStudioMasterManifestStrict(rawManifest);
   const manifestBytes = strToU8(JSON.stringify(validatedManifest, null, 2));
   if (manifestBytes.byteLength > BACKUP_LIMITS.MAX_ZIP_MANIFEST_BYTES) {
     throw new Error("PACK MANIFEST.JSON EXCEEDS 1 MB SAFETY CAP");
@@ -208,7 +278,22 @@ export async function compileMasterPackZipBytes(
   if (zipped.byteLength > BACKUP_LIMITS.MAX_ZIP_ARCHIVE_BYTES) {
     throw new Error("COMPILED PACK .ZIP EXCEEDS 150 MB SAFETY CAP");
   }
-  return zipped;
+
+  return {
+    zipBytes: zipped,
+    activeEntries: planned.activeEntries,
+    overflowEntries: planned.overflowEntries,
+    latestEntry: planned.latestEntry,
+    currentSnap
+  };
+}
+
+export async function compileMasterPackZipBytes(
+  pack: StudioWorkspacePack,
+  options?: CompileMasterPackZipOptions
+): Promise<Uint8Array> {
+  const res = await compileMasterPackZipWithChangelog(pack, options);
+  return res.zipBytes;
 }
 
 export async function loadStudioPackFromZipBytes(
@@ -219,7 +304,7 @@ export async function loadStudioPackFromZipBytes(
     throw new Error("ZIP ARCHIVE EXCEEDS 150 MB SAFETY CAP");
   }
 
-  let parsedMaster: ValidatedMasterPackManifest | null = null;
+  let parsedMaster: ValidatedStudioMasterManifest | null = null;
   let parsedLegacyLib: ReturnType<typeof LibraryZipManifestSchema.parse> | null =
     null;
 
@@ -232,16 +317,19 @@ export async function loadStudioPackFromZipBytes(
     const schemaVal = String((raw as Record<string, unknown>).schema ?? "");
     const paths: string[] = [];
     const addPath = (p: string): void => {
-      if (!isSafeRelativeZipEntryPath(p)) {
+      if (p !== PACK_CHANGELOG_FILENAME && !isSafeRelativeZipEntryPath(p)) {
         throw new Error("UNSAFE FILE PATH IN .ZIP MANIFEST BLOCKED");
       }
       paths.push(p);
     };
 
     if (schemaVal === MASTER_PACK_ZIP_SCHEMA) {
-      parsedMaster = parseMasterPackManifestStrict(raw);
+      parsedMaster = parseStudioMasterManifestStrict(raw);
       if (parsedMaster.fleetRosterFile === FLEET_ROSTER_FILENAME) {
         addPath(FLEET_ROSTER_FILENAME);
+      }
+      if (parsedMaster.changelogFile === PACK_CHANGELOG_FILENAME) {
+        addPath(PACK_CHANGELOG_FILENAME);
       }
       for (const d of parsedMaster.documents) {
         if (d.meta.kind !== "card" && d.zipEntryPath) addPath(d.zipEntryPath);
@@ -266,7 +354,7 @@ export async function loadStudioPackFromZipBytes(
       : {};
 
   if (parsedMaster) {
-    const m: ValidatedMasterPackManifest = parsedMaster;
+    const m: ValidatedStudioMasterManifest = parsedMaster;
     const docs: StudioDocumentItem[] = [];
     for (const entry of m.documents) {
       if (entry.meta.kind === "card") {
@@ -352,7 +440,28 @@ export async function loadStudioPackFromZipBytes(
       );
     }
 
-    return {
+    let changelogEntries: PackChangelogReleaseEntry[] = [];
+    if (m.changelogFile === PACK_CHANGELOG_FILENAME) {
+      const clBytes = files[PACK_CHANGELOG_FILENAME];
+      if (
+        !clBytes ||
+        clBytes.byteLength === 0 ||
+        clBytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
+      ) {
+        throw new Error("MISSING OR OVERSIZED CHANGELOG.JSON IN MASTER PACK");
+      }
+      if (
+        m.changelogSha256 &&
+        (await sha256Hex(clBytes)) !== m.changelogSha256
+      ) {
+        throw new Error("CHECKSUM MISMATCH FOR CHANGELOG.JSON");
+      }
+      changelogEntries = parsePackChangelogJsonStrict(
+        parseJsonTextStrict(strFromU8(clBytes), "CHANGELOG.JSON")
+      );
+    }
+
+    const pack: StudioWorkspacePack = {
       sourceMode: "zip_memory",
       dirHandle: null,
       packId: m.packId,
@@ -380,8 +489,12 @@ export async function loadStudioPackFromZipBytes(
       tasks: [...m.tasks],
       lotoConfig: m.lotoConfig,
       phoneBook: [...m.phoneBook],
-      links: [...m.links]
+      links: [...m.links],
+      changelogEntries,
+      autoBaseline: null
     };
+    pack.autoBaseline = snapshotFromStudioPack(pack);
+    return pack;
   }
 
   const leg = parsedLegacyLib!;
@@ -435,7 +548,7 @@ export async function loadStudioPackFromZipBytes(
     });
   }
 
-  return {
+  const legacyPack: StudioWorkspacePack = {
     sourceMode: "zip_memory",
     dirHandle: null,
     packId: slugifyStudioPackId(cleanLabel),
@@ -475,6 +588,10 @@ export async function loadStudioPackFromZipBytes(
         }))
     },
     phoneBook: [],
-    links: []
+    links: [],
+    changelogEntries: [],
+    autoBaseline: null
   };
+  legacyPack.autoBaseline = snapshotFromStudioPack(legacyPack);
+  return legacyPack;
 }

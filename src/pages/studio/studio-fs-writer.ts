@@ -1,9 +1,17 @@
 import { normalizeFolderName } from "@entities/docs/folders";
 import {
+  MAX_ARCHIVE_CHANGELOG_RELEASES,
+  parsePackChangelogArchiveJsonStrict,
+  serializePackChangelogArchiveJson,
+  type PackChangelogReleaseEntry
+} from "@pages/studio/studio-changelog";
+import {
   findForbiddenAuthViolation,
   FLEET_ROSTER_FILENAME,
-  isDefaultAllEtopsScope
+  isDefaultAllEtopsScope,
+  PACK_CHANGELOG_FILENAME
 } from "@pages/studio/studio-schemas";
+import { readBlobTextCompat } from "@shared/lib/format";
 import type {
   FileSystemDirectoryHandleLike,
   StudioWorkspacePack
@@ -61,6 +69,7 @@ export async function syncStudioPackToDirectoryHandle(
   const authCheck = findForbiddenAuthViolation({
     studioJson: JSON.parse(textFiles["studio.json"]!),
     fleetRoster: pack.fleetRoster,
+    changelog: pack.changelogEntries,
     lotoConfig: pack.lotoConfig,
     phoneBook: pack.phoneBook,
     links: pack.links,
@@ -79,6 +88,15 @@ export async function syncStudioPackToDirectoryHandle(
     );
   } else if (typeof root.removeEntry === "function") {
     await root.removeEntry(FLEET_ROSTER_FILENAME).catch(() => {});
+  }
+  if (textFiles[PACK_CHANGELOG_FILENAME]) {
+    await writeHandleFile(
+      root,
+      PACK_CHANGELOG_FILENAME,
+      textFiles[PACK_CHANGELOG_FILENAME]!
+    );
+  } else if (typeof root.removeEntry === "function") {
+    await root.removeEntry(PACK_CHANGELOG_FILENAME).catch(() => {});
   }
   await writeHandleFile(root, "loto-config.json", textFiles["loto-config.json"]!);
   await writeHandleFile(root, "phone-book.json", textFiles["phone-book.json"]!);
@@ -208,4 +226,128 @@ export async function writeMasterPackReleaseToDirectoryHandle(
     create: true
   });
   await writeHandleFile(releasesDir, releaseFileName, zipBytes);
+}
+
+export async function appendChangelogOverflowToDirectoryArchive(
+  dirHandle: FileSystemDirectoryHandleLike,
+  packId: string,
+  overflowEntries: readonly PackChangelogReleaseEntry[]
+): Promise<number> {
+  const releasesDir = await dirHandle.getDirectoryHandle("RELEASES", {
+    create: true
+  });
+  let existing: PackChangelogReleaseEntry[] = [];
+  try {
+    const fh = await releasesDir.getFileHandle("changelog-archive.json");
+    const rawText = await readBlobTextCompat(await fh.getFile());
+    existing = parsePackChangelogArchiveJsonStrict(JSON.parse(rawText));
+  } catch {
+    existing = [];
+  }
+  if (overflowEntries.length === 0) {
+    return existing.length;
+  }
+  const incomingVersions = new Set(overflowEntries.map((e) => e.version));
+  const merged = [
+    ...overflowEntries,
+    ...existing.filter((e) => !incomingVersions.has(e.version))
+  ].slice(0, MAX_ARCHIVE_CHANGELOG_RELEASES);
+  const authCheck = findForbiddenAuthViolation(merged);
+  if (authCheck) throw new Error(authCheck);
+  await writeHandleFile(
+    releasesDir,
+    "changelog-archive.json",
+    serializePackChangelogArchiveJson(packId, merged)
+  );
+  return merged.length;
+}
+
+export async function readStudioChangelogArchive(
+  pack: StudioWorkspacePack
+): Promise<PackChangelogReleaseEntry[]> {
+  const parseJsonStrict = (raw: string): unknown => {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new Error("INVALID JSON IN RELEASES/CHANGELOG-ARCHIVE.JSON");
+    }
+  };
+  const dir = pack.readDirHandle ?? pack.dirHandle;
+  if (dir) {
+    try {
+      const relDir = await dir.getDirectoryHandle("RELEASES");
+      const fh = await relDir.getFileHandle("changelog-archive.json");
+      const rawText = await readBlobTextCompat(await fh.getFile());
+      return parsePackChangelogArchiveJsonStrict(parseJsonStrict(rawText));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      if (
+        msg.includes("CHANGELOG-ARCHIVE.JSON") ||
+        msg.includes("CREDENTIAL") ||
+        msg.includes("TOKEN") ||
+        msg.includes("WNG") ||
+        msg.includes("DLSPACE")
+      ) {
+        throw err;
+      }
+      return [];
+    }
+  }
+  if (pack.archiveFileBlob) {
+    const rawText = await readBlobTextCompat(pack.archiveFileBlob);
+    return parsePackChangelogArchiveJsonStrict(parseJsonStrict(rawText));
+  }
+  return [];
+}
+
+export function verifyStrictBinaryMagicBytes(bytes: Uint8Array): {
+  readonly kind: "pdf" | "image";
+  readonly ext: "pdf" | "png" | "jpg" | "webp";
+  readonly mimeType: string;
+} {
+  if (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  ) {
+    return { kind: "pdf", ext: "pdf", mimeType: "application/pdf" };
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { kind: "image", ext: "png", mimeType: "image/png" };
+  }
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { kind: "image", ext: "webp", mimeType: "image/webp" };
+  }
+  throw new Error("ONLY VALID PDF, PNG, JPG, OR WEBP FILES ARE ALLOWED");
 }

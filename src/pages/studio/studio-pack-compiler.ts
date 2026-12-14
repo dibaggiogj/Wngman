@@ -1,8 +1,10 @@
 import { validateSafePackDownloadZipUrl } from "@features/backup-io/pack-schemas";
 import {
-  compileMasterPackZipBytes,
+  appendChangelogOverflowToDirectoryArchive,
+  compileMasterPackZipWithChangelog,
   computeStudioTotalPackBytes,
   formatMasterPackReleaseFilename,
+  syncStudioPackToDirectoryHandle,
   writeMasterPackReleaseToDirectoryHandle
 } from "@pages/studio/studio-fs";
 import { detectStudioTaskDoorFleetMismatch } from "@pages/studio/studio-loto-modals";
@@ -12,6 +14,10 @@ import {
 } from "@pages/studio/studio-schemas";
 import {
   flushStudioReadWriteSyncNow,
+  getStudioReleaseNotesDraft,
+  markStudioDirty,
+  setStudioReleaseNotesDraft,
+  updateStudioSelection,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { BACKUP_LIMITS } from "@shared/config/constants";
@@ -132,6 +138,8 @@ export function inspectStudioPackPreCompile(
     companyProfile: pack.companyProfile,
     etopsConfig: pack.etopsConfig,
     fleetRoster: pack.fleetRoster,
+    changelog: pack.changelogEntries,
+    releaseNotesDraft: getStudioReleaseNotesDraft(),
     categories: pack.categories,
     stations: pack.stations,
     folders: pack.folders,
@@ -190,15 +198,40 @@ export async function executeStudioMasterPackCompile(
   }
 
   await flushStudioReadWriteSyncNow();
-  const zipBytes = await compileMasterPackZipBytes(pack);
+  const compiled = await compileMasterPackZipWithChangelog(pack, {
+    releaseNotes: getStudioReleaseNotesDraft()
+  });
+  const { zipBytes } = compiled;
   const fileName = formatMasterPackReleaseFilename(pack);
 
+  if (
+    pack.autoBaseline &&
+    pack.autoBaseline.version !== compiled.currentSnap.version
+  ) {
+    pack.previousBaseline = pack.autoBaseline;
+  } else if (!pack.autoBaseline) {
+    pack.previousBaseline = null;
+  }
+  pack.changelogEntries = compiled.activeEntries;
+  pack.autoBaseline = compiled.currentSnap;
+  setStudioReleaseNotesDraft("");
+
   if (pack.sourceMode === "folder_rw" && pack.dirHandle) {
+    await syncStudioPackToDirectoryHandle(pack);
+    if (compiled.overflowEntries.length > 0) {
+      pack.knownArchiveCount = await appendChangelogOverflowToDirectoryArchive(
+        pack.dirHandle,
+        pack.packId,
+        compiled.overflowEntries
+      );
+    }
     await writeMasterPackReleaseToDirectoryHandle(
       pack.dirHandle,
       fileName,
       zipBytes
     );
+    markStudioDirty(false);
+    updateStudioSelection({});
     return { fileName, zipBytes, savedToReleases: true };
   }
 
@@ -206,5 +239,7 @@ export async function executeStudioMasterPackCompile(
     new Blob([zipBytes as BlobPart], { type: "application/zip" }),
     fileName
   );
+  markStudioDirty(false);
+  updateStudioSelection({});
   return { fileName, zipBytes, savedToReleases: false };
 }

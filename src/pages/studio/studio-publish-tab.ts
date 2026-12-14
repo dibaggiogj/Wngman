@@ -1,4 +1,14 @@
 import {
+  computeStudioPackDiff,
+  extractPass1ComparableBaselineFromZipBytes,
+  MAX_RELEASE_NOTES_LEN,
+  snapshotFromStudioPack
+} from "@pages/studio/studio-changelog";
+import {
+  openStudioPackChangesModal,
+  openStudioReleaseHistoryModal
+} from "@pages/studio/studio-changes-modals";
+import {
   copyBreakroomFlyerImage,
   printBreakroomOnboardingFlyer,
   renderBreakroomFlyerPreviewDom,
@@ -7,34 +17,42 @@ import {
   validateVolatileFlyerCrewQr,
   type BreakroomFlyerRenderModel
 } from "@pages/studio/studio-flyer-print";
+import { readStudioChangelogArchive } from "@pages/studio/studio-fs";
 import {
   executeStudioMasterPackCompile,
   formatArchiveMegabytes,
   inspectStudioPackPreCompile
 } from "@pages/studio/studio-pack-compiler";
+import { openStudioPreviewAsMechanicModal } from "@pages/studio/studio-simulator-modal";
 import {
   commitStudioPackMutation,
   formatStudioSourceModeLabel,
+  getStudioCompareOverride,
+  getStudioReleaseNotesDraft,
   getStudioVolatileFlyerState,
+  setStudioCompareOverride,
+  setStudioReleaseNotesDraft,
   setStudioVolatileFlyerCrewQr,
   setStudioVolatileFlyerStationHeader,
   slugifyStudioPackId,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
-import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
+import {
+  buildStudioLabeledField,
+  studioBtn,
+  studioEl
+} from "@pages/studio/studio-tabs-view";
+import { readBlobBytesCompat } from "@shared/lib/format";
+import { pickLocalFile } from "@shared/ui/file-share";
 import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
 import { showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 function buildSummaryRow(label: string, value: string): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "studio-list-row";
-  const left = document.createElement("span");
-  left.className = "studio-row-primary";
-  left.textContent = label;
-  const right = document.createElement("span");
-  right.className = "studio-row-meta slashed-nums";
-  right.textContent = value;
-  row.append(left, right);
+  const row = studioEl("div", "studio-list-row");
+  row.append(
+    studioEl("span", "studio-row-primary", label),
+    studioEl("span", "studio-row-meta slashed-nums", value)
+  );
   return row;
 }
 
@@ -54,7 +72,7 @@ export function renderStudioPublishTab(
   grid.className = "studio-publish-grid";
 
   // =========================================================================
-  // SECTION A: COMPILE MASTER PACK (.ZIP)
+  // SECTION A: COMPILE MASTER PACK (.ZIP) + PRE-PUBLISH QA & COMPARE
   // =========================================================================
   const compileCol = document.createElement("section");
   compileCol.id = "studio-publish-compile-section";
@@ -92,9 +110,29 @@ export function renderStudioPublishTab(
     buildStudioLabeledField("VERSION", versionInput.id, versionInput)
   );
 
+  const releaseNotesArea = document.createElement("textarea");
+  releaseNotesArea.id = "inp-studio-release-notes";
+  releaseNotesArea.rows = 2;
+  releaseNotesArea.maxLength = MAX_RELEASE_NOTES_LEN;
+  releaseNotesArea.className = "sentence-case";
+  releaseNotesArea.placeholder =
+    "OPTIONAL 1–3 LINE RELEASE SUMMARY FOR MECHANICS (WRITTEN TO CHANGELOG.JSON)";
+  releaseNotesArea.value = getStudioReleaseNotesDraft();
+  releaseNotesArea.addEventListener("input", () => {
+    setStudioReleaseNotesDraft(releaseNotesArea.value);
+  });
+
   const summaryHost = document.createElement("div");
   summaryHost.id = "studio-compile-summary";
   summaryHost.className = "studio-divided-list";
+
+  const qaActionsRow = document.createElement("div");
+  qaActionsRow.id = "studio-publish-qa-actions";
+  qaActionsRow.className = "studio-action-bar";
+
+  const diffBarHost = document.createElement("div");
+  diffBarHost.id = "studio-publish-diff-bar";
+  diffBarHost.className = "studio-publish-diff-bar";
 
   const flagsHost = document.createElement("div");
   flagsHost.id = "studio-compile-flags";
@@ -109,20 +147,28 @@ export function renderStudioPublishTab(
     document.createTextNode("COMPILE MASTER PACK (.ZIP)")
   );
 
+  const computeCurrentLiveDiff = () => {
+    const override = getStudioCompareOverride();
+    const baseline = override ? override.snapshot : (pack.autoBaseline ?? null);
+    const diff = computeStudioPackDiff(snapshotFromStudioPack(pack), baseline);
+    const baselineLabel = override
+      ? `VS ${override.fileName.toUpperCase()} (V${override.snapshot.version.toUpperCase()})`
+      : baseline
+        ? `VS V${baseline.version.toUpperCase()}`
+        : "INITIAL RELEASE";
+    return { diff, baselineLabel, hasOverride: Boolean(override) };
+  };
+
   const renderCompileSummary = (): void => {
     updateTopStatStrip();
     const s = inspectStudioPackPreCompile(pack);
     summaryHost.textContent = "";
-    const etopsLabel =
-      s.etopsMode === "by_tail"
-        ? `ETOPS BY TAIL (${s.etopsTailCount} ETOPS)`
-        : "NO ETOPS";
     const profileLabel =
       s.companyFleetsCount > 0
         ? `${s.companyFleetsCount} OPERATED FLEET(S)${s.carrierFilter ? ` • ${s.carrierFilter}` : ""}`
         : s.carrierFilter
           ? `CARRIER ${s.carrierFilter}`
-          : "ALL FLEETS";
+          : "NONE SELECTED";
     summaryHost.append(
       buildSummaryRow("RELEASE ARCHIVE", s.releaseFileName),
       buildSummaryRow(
@@ -130,10 +176,12 @@ export function renderStudioPublishTab(
         `${formatArchiveMegabytes(s.totalBinaryBytes)} / 150.00 MB`
       ),
       buildSummaryRow("COMPANY PROFILE", profileLabel),
-      buildSummaryRow(
-        "FLEET ROSTER & ETOPS",
-        `${s.fleetRosterCount} TAILS • ${etopsLabel}`
-      ),
+      s.etopsMode === "by_tail"
+        ? buildSummaryRow(
+            "FLEET ROSTER & ETOPS",
+            `${s.fleetRosterCount} TAILS • ETOPS ENABLED (${s.etopsTailCount} ETOPS)`
+          )
+        : buildSummaryRow("TAIL ROSTER", `${s.fleetRosterCount} TAILS`),
       buildSummaryRow(
         "FOLDERS & DOCUMENTS",
         `${s.foldersCount} FOLDERS • ${s.pdfImageDocsCount} PDF / IMAGES • ${s.quickRefCardsCount} CARDS`
@@ -149,23 +197,102 @@ export function renderStudioPublishTab(
       )
     );
 
+    const { diff, baselineLabel, hasOverride } = computeCurrentLiveDiff();
+    diffBarHost.textContent = "";
+    const diffText = studioEl(
+      "span",
+      "studio-stat-readout slashed-nums",
+      `${baselineLabel}: +${diff.addedCount} NEW • ~${diff.updatedCount} UPDATED • -${diff.retiredCount} RETIRED`,
+      "studio-publish-diff-summary"
+    );
+
+    const compareCluster = studioEl("div", "studio-inline-actions");
+    compareCluster.appendChild(
+      studioBtn(
+        "COMPARE AGAINST .ZIP",
+        "btn-secondary btn-xs",
+        () => {
+          void (async () => {
+            const file = await pickLocalFile(".zip,application/zip");
+            if (!file) return;
+            try {
+              const bytes = await readBlobBytesCompat(file);
+              const pass1 = extractPass1ComparableBaselineFromZipBytes(bytes);
+              setStudioCompareOverride({ fileName: file.name, snapshot: pass1.snapshot });
+              showToast(`COMPARING AGAINST V${pass1.snapshot.version.toUpperCase()}`, "info");
+            } catch (err: unknown) {
+              showToast(
+                err instanceof Error ? err.message : "INVALID BASELINE .ZIP",
+                "error",
+                TOAST_NOTICE_MS
+              );
+            }
+          })();
+        },
+        "btn-studio-compare-zip"
+      )
+    );
+
+    if (hasOverride) {
+      compareCluster.appendChild(
+        studioBtn(
+          "RESET BASELINE",
+          "btn-secondary btn-xs",
+          () => setStudioCompareOverride(null),
+          "btn-studio-reset-baseline"
+        )
+      );
+    }
+    diffBarHost.append(diffText, compareCluster);
+
+    qaActionsRow.textContent = "";
+    qaActionsRow.append(
+      studioBtn(
+        "PREVIEW AS MECHANIC",
+        "btn-secondary",
+        () => openStudioPreviewAsMechanicModal(pack),
+        "btn-studio-preview-as-mechanic"
+      ),
+      studioBtn(
+        "VIEW CHANGES",
+        "btn-secondary",
+        () => {
+          const cur = computeCurrentLiveDiff();
+          openStudioPackChangesModal({
+            pack,
+            diff: cur.diff,
+            baselineLabel: cur.baselineLabel,
+            releaseNotesDraft: getStudioReleaseNotesDraft()
+          });
+        },
+        "btn-studio-view-changes"
+      )
+    );
+
+    if ((pack.changelogEntries ?? []).length > 0 || (pack.knownArchiveCount ?? 0) > 0) {
+      qaActionsRow.appendChild(
+        studioBtn(
+          "RELEASE HISTORY",
+          "btn-secondary",
+          () =>
+            openStudioReleaseHistoryModal({
+              pack,
+              loadArchiveEntries: () => readStudioChangelogArchive(pack)
+            }),
+          "btn-studio-release-history"
+        )
+      );
+    }
+
     flagsHost.textContent = "";
     for (const warn of s.warnings) {
-      const flag = document.createElement("div");
-      flag.className = "studio-fleet-mismatch-flag";
-      flag.append(
-        createStatusSilhouette("caution"),
-        document.createTextNode(warn)
-      );
+      const flag = studioEl("div", "studio-fleet-mismatch-flag");
+      flag.append(createStatusSilhouette("caution"), document.createTextNode(warn));
       flagsHost.appendChild(flag);
     }
     for (const err of s.errors) {
-      const flag = document.createElement("div");
-      flag.className = "studio-inline-error-flag";
-      flag.append(
-        createStatusSilhouette("warning"),
-        document.createTextNode(err)
-      );
+      const flag = studioEl("div", "studio-inline-error-flag");
+      flag.append(createStatusSilhouette("warning"), document.createTextNode(err));
       flagsHost.appendChild(flag);
     }
   };
@@ -387,7 +514,20 @@ export function renderStudioPublishTab(
 
   flyerActions.append(printBtn, savePngBtn, copyImgBtn);
 
-  compileCol.append(compileBar, idVerRow, summaryHost, flagsHost, compileBtn);
+  compileCol.append(
+    compileBar,
+    idVerRow,
+    buildStudioLabeledField(
+      "RELEASE NOTES (OPTIONAL)",
+      releaseNotesArea.id,
+      releaseNotesArea
+    ),
+    summaryHost,
+    qaActionsRow,
+    diffBarHost,
+    flagsHost,
+    compileBtn
+  );
   flyerCol.append(
     flyerBar,
     buildStudioLabeledField(

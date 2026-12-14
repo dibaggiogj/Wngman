@@ -10,7 +10,7 @@ import {
   dedupeAndSortFleetRoster,
   DEFAULT_ETOPS_ATA_PRESET,
   DEFAULT_STUDIO_CATEGORIES,
-  findForbiddenAuthViolation,
+  findForbiddenAuthViolation as findBaseForbiddenAuthViolation,
   findMatchedEtopsAtaChapter,
   FLEET_ROSTER_FILENAME,
   FLEET_ROSTER_SCHEMA,
@@ -36,6 +36,7 @@ import {
   parseMasterPackManifestStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
+  Sha256HexSchema,
   type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest,
   type ValidatedPackCompanyProfile,
@@ -52,7 +53,6 @@ export {
   dedupeAndSortFleetRoster,
   DEFAULT_ETOPS_ATA_PRESET,
   DEFAULT_STUDIO_CATEGORIES,
-  findForbiddenAuthViolation,
   findMatchedEtopsAtaChapter,
   FLEET_ROSTER_FILENAME,
   FLEET_ROSTER_SCHEMA,
@@ -77,6 +77,7 @@ export {
   parseMasterPackManifestStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
+  Sha256HexSchema,
   type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest,
   type ValidatedPackCompanyProfile,
@@ -88,6 +89,99 @@ export {
 };
 
 export const STUDIO_FOLDER_SCHEMA = "downlock_studio_v1" as const;
+export const PACK_CHANGELOG_FILENAME = "changelog.json" as const;
+export const PACK_CHANGELOG_ARCHIVE_REL_PATH =
+  "RELEASES/changelog-archive.json" as const;
+export const MAX_ACTIVE_CHANGELOG_RELEASES = 12;
+
+export interface StudioManifestChangelogPointer {
+  readonly changelogFile?: typeof PACK_CHANGELOG_FILENAME;
+  readonly changelogSha256?: string;
+  readonly changelogCount?: number;
+}
+
+const StudioManifestChangelogPointerSchema = z.object({
+  changelogFile: z.literal(PACK_CHANGELOG_FILENAME).optional(),
+  changelogSha256: Sha256HexSchema.optional(),
+  changelogCount: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(MAX_ACTIVE_CHANGELOG_RELEASES)
+    .optional()
+});
+
+export type ValidatedStudioMasterManifest = ValidatedMasterPackManifest &
+  StudioManifestChangelogPointer;
+
+const EMBEDDED_WNG_AUTH_TOKEN_RE =
+  /(?:WNGCREW2:|DLSPACE1:|\bwng_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
+
+function scanEmbeddedAuthTokens(value: unknown, depth = 0): string | null {
+  if (depth > 16 || value === null || value === undefined) return null;
+  if (typeof value === "string") {
+    return EMBEDDED_WNG_AUTH_TOKEN_RE.test(value)
+      ? "LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN IN COMPANY PACKS"
+      : null;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const hit = scanEmbeddedAuthTokens(item, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (typeof value === "object") {
+    for (const val of Object.values(value as Record<string, unknown>)) {
+      const hit = scanEmbeddedAuthTokens(val, depth + 1);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+export function findForbiddenAuthViolation(
+  value: unknown,
+  depth = 0
+): string | null {
+  return (
+    findBaseForbiddenAuthViolation(value, depth) ??
+    scanEmbeddedAuthTokens(value, depth)
+  );
+}
+
+export function parseStudioMasterManifestStrict(
+  rawInput: unknown
+): ValidatedStudioMasterManifest {
+  if (rawInput && typeof rawInput === "object" && !Array.isArray(rawInput)) {
+    if ("changelog" in rawInput || "releaseHistory" in rawInput) {
+      throw new Error(
+        "CHANGELOG MUST BE STORED IN STANDALONE CHANGELOG.JSON OUTSIDE MANIFEST.JSON"
+      );
+    }
+  }
+  const authViolation = findForbiddenAuthViolation(rawInput);
+  if (authViolation) {
+    throw new Error(authViolation);
+  }
+  const base = parseMasterPackManifestStrict(rawInput);
+  const ptr = StudioManifestChangelogPointerSchema.safeParse(rawInput);
+  if (!ptr.success) {
+    throw new Error(
+      ptr.error.issues[0]?.message || "INVALID CHANGELOG METADATA IN MANIFEST.JSON"
+    );
+  }
+  return {
+    ...base,
+    ...(ptr.data.changelogFile ? { changelogFile: ptr.data.changelogFile } : {}),
+    ...(ptr.data.changelogSha256
+      ? { changelogSha256: ptr.data.changelogSha256 }
+      : {}),
+    ...(ptr.data.changelogCount !== undefined
+      ? { changelogCount: ptr.data.changelogCount }
+      : {})
+  };
+}
 
 export function parseWithAuthGuard<T>(
   schema: z.ZodType<T>,
@@ -242,6 +336,11 @@ export function parseStudioJsonFile(
     if ("fleetRoster" in raw || "tailRoster" in raw) {
       throw new Error(
         "FLEET ROSTER MUST BE STORED IN STANDALONE FLEET-ROSTER.JSON OUTSIDE STUDIO.JSON"
+      );
+    }
+    if ("changelog" in raw || "releaseHistory" in raw) {
+      throw new Error(
+        "CHANGELOG MUST BE STORED IN STANDALONE CHANGELOG.JSON OUTSIDE STUDIO.JSON"
       );
     }
   }

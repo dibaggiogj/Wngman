@@ -15,7 +15,10 @@ import {
 } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
-  renderStudioCanonicalFleetsSelector
+  renderStudioCanonicalFleetsSelector,
+  studioBtn,
+  studioEl,
+  studioTextInput
 } from "@pages/studio/studio-tabs-view";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
@@ -120,182 +123,151 @@ export function detectStudioTaskDoorFleetMismatch(
   return null;
 }
 
-export function openEditLotoTypeModal(
-  pack: StudioWorkspacePack,
-  item: StudioWorkspacePack["lotoConfig"]["customTypes"][number]
+function openClass2BEditModal(
+  id: string,
+  title: string,
+  size: "sm" | "md",
+  saveId: string,
+  saveLabel: string,
+  setup: (bodyEl: HTMLElement) => {
+    readonly isDirty: () => boolean;
+    readonly onSave: (closeCleanly: () => void) => void;
+  }
 ): void {
   openCustomModal({
-    id: "modal_studio_edit_loto_type",
-    title: "EDIT LOTO ACTION TYPE",
-    size: "sm",
+    id,
+    title,
+    size,
     closeOnBackdrop: false,
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
-      const labelIn = document.createElement("input");
-      labelIn.type = "text";
-      labelIn.id = "inp-studio-edit-loto-type-label";
-      labelIn.maxLength = 36;
-      labelIn.placeholder = "HYD LOCK OR COLLAR";
-      labelIn.value = item.label;
+      const { isDirty, onSave } = setup(bodyEl);
+      const guard = attachClass2BDirtyGuard(handle, isDirty);
+      const actions = studioEl("div", "modal-actions studio-modal-blind-reach");
+      actions.append(
+        studioBtn("CANCEL", "btn-secondary", guard.requestClose),
+        studioBtn(saveLabel, "btn-primary", () => onSave(guard.closeCleanly), saveId)
+      );
+      bodyEl.appendChild(actions);
+    }
+  });
+}
 
-      const catSel = document.createElement("select");
-      catSel.id = "sel-studio-edit-loto-type-cat";
+export function openEditLotoTypeModal(
+  pack: StudioWorkspacePack,
+  item: StudioWorkspacePack["lotoConfig"]["customTypes"][number]
+): void {
+  openClass2BEditModal(
+    "modal_studio_edit_loto_type",
+    "EDIT LOTO ACTION TYPE",
+    "sm",
+    "btn-studio-save-loto-type",
+    "SAVE TYPE",
+    (bodyEl) => {
+      const labelIn = studioTextInput(
+        "inp-studio-edit-loto-type-label",
+        36,
+        "HYD LOCK OR COLLAR",
+        item.label
+      );
+      const catSel = studioEl("select", undefined, undefined, "sel-studio-edit-loto-type-cat");
       for (const [val, txt] of [
         ["device", "LOTO"],
         ["cb", "C/B"]
       ] as const) {
-        const opt = document.createElement("option");
+        const opt = studioEl("option", undefined, txt);
         opt.value = val;
-        opt.textContent = txt;
         catSel.appendChild(opt);
       }
       catSel.value = item.category;
-
-      const baseSig = `${item.label}|${item.category}`;
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () => `${labelIn.value.trim().toUpperCase()}|${catSel.value}` !== baseSig
-      );
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions studio-modal-blind-reach";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", guard.requestClose);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.id = "btn-studio-save-loto-type";
-      saveBtn.className = "btn-primary";
-      saveBtn.textContent = "SAVE TYPE";
-      saveBtn.addEventListener("click", () => {
-        const clean = sanitizeUpperTitleField(labelIn.value, 36);
-        if (!clean) {
-          showToast("ENTER A TYPE LABEL", "error", TOAST_NOTICE_MS);
-          return;
-        }
-        const dup = [...DEFAULT_LOTO_TYPES, ...pack.lotoConfig.customTypes].some(
-          (t) => t.id !== item.id && t.label === clean
-        );
-        if (dup) {
-          showToast("ACTION TYPE ALREADY EXISTS", "error", TOAST_NOTICE_MS);
-          return;
-        }
-        pack.lotoConfig = {
-          ...pack.lotoConfig,
-          customTypes: pack.lotoConfig.customTypes.map((t) =>
-            t.id === item.id
-              ? { ...t, label: clean, category: catSel.value as LotoCategory }
-              : t
-          )
-        };
-        guard.closeCleanly();
-        commitStudioPackMutation();
-        showToast("ACTION TYPE UPDATED", "success");
-      });
-
-      actions.append(cancelBtn, saveBtn);
       bodyEl.append(
-        buildStudioLabeledField(
-          "TYPE LABEL",
-          "inp-studio-edit-loto-type-label",
-          labelIn
-        ),
-        buildStudioLabeledField(
-          "LISTS UNDER",
-          "sel-studio-edit-loto-type-cat",
-          catSel
-        ),
-        actions
+        buildStudioLabeledField("TYPE LABEL", labelIn.id, labelIn),
+        buildStudioLabeledField("LISTS UNDER", catSel.id, catSel)
       );
+      const baseSig = `${item.label}|${item.category}`;
+      return {
+        isDirty: () => `${labelIn.value.trim().toUpperCase()}|${catSel.value}` !== baseSig,
+        onSave: (closeCleanly) => {
+          const clean = sanitizeUpperTitleField(labelIn.value, 36);
+          if (!clean) {
+            showToast("ENTER A TYPE LABEL", "error", TOAST_NOTICE_MS);
+            return;
+          }
+          if (
+            [...DEFAULT_LOTO_TYPES, ...pack.lotoConfig.customTypes].some(
+              (t) => t.id !== item.id && t.label === clean
+            )
+          ) {
+            showToast("ACTION TYPE ALREADY EXISTS", "error", TOAST_NOTICE_MS);
+            return;
+          }
+          pack.lotoConfig = {
+            ...pack.lotoConfig,
+            customTypes: pack.lotoConfig.customTypes.map((t) =>
+              t.id === item.id ? { ...t, label: clean, category: catSel.value as LotoCategory } : t
+            )
+          };
+          closeCleanly();
+          commitStudioPackMutation();
+          showToast("ACTION TYPE UPDATED", "success");
+        }
+      };
     }
-  });
+  );
 }
 
 export function openEditLotoFieldModal(
   pack: StudioWorkspacePack,
   field: StudioWorkspacePack["lotoConfig"]["customFields"][number]
 ): void {
-  openCustomModal({
-    id: "modal_studio_edit_loto_field",
-    title: "EDIT CUSTOM FIELD",
-    size: "sm",
-    closeOnBackdrop: false,
-    closeOnEscape: false,
-    closeOnBack: false,
-    render: (bodyEl, handle) => {
-      const labelIn = document.createElement("input");
-      labelIn.type = "text";
-      labelIn.id = "inp-studio-edit-loto-field-label";
-      labelIn.maxLength = 28;
-      labelIn.placeholder = "SEAL OR TAG NUMBER";
-      labelIn.value = field.label;
-
-      const phIn = document.createElement("input");
-      phIn.type = "text";
-      phIn.id = "inp-studio-edit-loto-field-ph";
-      phIn.maxLength = 40;
-      phIn.placeholder = "EXPECTED ENTRY FORMAT";
-      phIn.value = field.placeholder;
-
-      const baseSig = `${field.label}|${field.placeholder}`;
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () =>
-          `${labelIn.value.trim().toUpperCase()}|${phIn.value.trim().toUpperCase()}` !==
-          baseSig
+  openClass2BEditModal(
+    "modal_studio_edit_loto_field",
+    "EDIT CUSTOM FIELD",
+    "sm",
+    "btn-studio-save-loto-field",
+    "SAVE FIELD",
+    (bodyEl) => {
+      const labelIn = studioTextInput(
+        "inp-studio-edit-loto-field-label",
+        28,
+        "SEAL OR TAG NUMBER",
+        field.label
       );
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions studio-modal-blind-reach";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", guard.requestClose);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.id = "btn-studio-save-loto-field";
-      saveBtn.className = "btn-primary";
-      saveBtn.textContent = "SAVE FIELD";
-      saveBtn.addEventListener("click", () => {
-        const clean = sanitizeUpperTitleField(labelIn.value, 28);
-        if (!clean) {
-          showToast("ENTER A CUSTOM FIELD LABEL", "error", TOAST_NOTICE_MS);
-          return;
-        }
-        const ph = sanitizeUpperTitleField(phIn.value, 40) || clean;
-        pack.lotoConfig = {
-          ...pack.lotoConfig,
-          customFields: pack.lotoConfig.customFields.map((f) =>
-            f.id === field.id ? { ...f, label: clean, placeholder: ph } : f
-          )
-        };
-        guard.closeCleanly();
-        commitStudioPackMutation();
-        showToast("CUSTOM FIELD UPDATED", "success");
-      });
-
-      actions.append(cancelBtn, saveBtn);
+      const phIn = studioTextInput(
+        "inp-studio-edit-loto-field-ph",
+        40,
+        "EXPECTED ENTRY FORMAT",
+        field.placeholder
+      );
       bodyEl.append(
-        buildStudioLabeledField(
-          "FIELD LABEL",
-          "inp-studio-edit-loto-field-label",
-          labelIn
-        ),
-        buildStudioLabeledField(
-          "PLACEHOLDER (OPTIONAL)",
-          "inp-studio-edit-loto-field-ph",
-          phIn
-        ),
-        actions
+        buildStudioLabeledField("FIELD LABEL", labelIn.id, labelIn),
+        buildStudioLabeledField("PLACEHOLDER (OPTIONAL)", phIn.id, phIn)
       );
+      const baseSig = `${field.label}|${field.placeholder}`;
+      return {
+        isDirty: () =>
+          `${labelIn.value.trim().toUpperCase()}|${phIn.value.trim().toUpperCase()}` !== baseSig,
+        onSave: (closeCleanly) => {
+          const clean = sanitizeUpperTitleField(labelIn.value, 28);
+          if (!clean) {
+            showToast("ENTER A CUSTOM FIELD LABEL", "error", TOAST_NOTICE_MS);
+            return;
+          }
+          const ph = sanitizeUpperTitleField(phIn.value, 40) || clean;
+          pack.lotoConfig = {
+            ...pack.lotoConfig,
+            customFields: pack.lotoConfig.customFields.map((f) =>
+              f.id === field.id ? { ...f, label: clean, placeholder: ph } : f
+            )
+          };
+          closeCleanly();
+          commitStudioPackMutation();
+          showToast("CUSTOM FIELD UPDATED", "success");
+        }
+      };
     }
-  });
+  );
 }
 
 export function openEditLotoDoorModal(
@@ -304,23 +276,20 @@ export function openEditLotoDoorModal(
 ): void {
   let editAll = door.allFleets;
   let editFleets = [...door.fleets];
-
-  openCustomModal({
-    id: "modal_studio_edit_loto_door",
-    title: "EDIT DOOR / PANEL",
-    size: "md",
-    closeOnBackdrop: false,
-    closeOnEscape: false,
-    closeOnBack: false,
-    render: (bodyEl, handle) => {
-      const labelIn = document.createElement("input");
-      labelIn.type = "text";
-      labelIn.id = "inp-studio-edit-loto-door-label";
-      labelIn.maxLength = 36;
-      labelIn.placeholder = "APU ACCESS DOOR OR RADOME";
-      labelIn.value = door.label;
-
-      const fleetHost = document.createElement("div");
+  openClass2BEditModal(
+    "modal_studio_edit_loto_door",
+    "EDIT DOOR / PANEL",
+    "md",
+    "btn-studio-save-loto-door",
+    "SAVE DOOR",
+    (bodyEl) => {
+      const labelIn = studioTextInput(
+        "inp-studio-edit-loto-door-label",
+        36,
+        "APU ACCESS DOOR OR RADOME",
+        door.label
+      );
+      const fleetHost = studioEl("div");
       const mountFleets = (): void => {
         renderStudioCanonicalFleetsSelector({
           hostEl: fleetHost,
@@ -336,81 +305,43 @@ export function openEditLotoDoorModal(
         });
       };
       mountFleets();
-
-      const baseSig = JSON.stringify([
-        door.label,
-        door.allFleets,
-        sortFleetCodes(door.fleets)
-      ]);
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () =>
-          JSON.stringify([
-            labelIn.value.trim().toUpperCase(),
-            editAll,
-            sortFleetCodes(editFleets)
-          ]) !== baseSig
-      );
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions studio-modal-blind-reach";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", guard.requestClose);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.id = "btn-studio-save-loto-door";
-      saveBtn.className = "btn-primary";
-      saveBtn.textContent = "SAVE DOOR";
-      saveBtn.addEventListener("click", () => {
-        const clean = sanitizeUpperTitleField(labelIn.value, 36);
-        if (!clean) {
-          showToast("ENTER A DOOR OR PANEL LABEL", "error", TOAST_NOTICE_MS);
-          return;
-        }
-        if (!editAll && editFleets.length === 0) {
-          showToast(
-            "SELECT ALL FLEETS OR AT LEAST ONE FLEET",
-            "error",
-            TOAST_NOTICE_MS
-          );
-          return;
-        }
-        pack.lotoConfig = {
-          ...pack.lotoConfig,
-          customDoors: pack.lotoConfig.customDoors.map((d) =>
-            d.id === door.id
-              ? {
-                  ...d,
-                  label: clean,
-                  allFleets: editAll,
-                  fleets: editAll ? [] : sortFleetCodes(editFleets)
-                }
-              : d
-          )
-        };
-        guard.closeCleanly();
-        commitStudioPackMutation();
-        showToast("DOOR / PANEL UPDATED", "success");
-      });
-
-      actions.append(cancelBtn, saveBtn);
       bodyEl.append(
-        buildStudioLabeledField(
-          "DOOR / PANEL LABEL",
-          "inp-studio-edit-loto-door-label",
-          labelIn
-        ),
-        buildStudioLabeledField(
-          "FLEET EFFECTIVITY",
-          "edit-door-eff-group",
-          fleetHost
-        ),
-        actions
+        buildStudioLabeledField("DOOR / PANEL LABEL", labelIn.id, labelIn),
+        buildStudioLabeledField("FLEET EFFECTIVITY", "edit-door-eff-group", fleetHost)
       );
+      const baseSig = JSON.stringify([door.label, door.allFleets, sortFleetCodes(door.fleets)]);
+      return {
+        isDirty: () =>
+          JSON.stringify([labelIn.value.trim().toUpperCase(), editAll, sortFleetCodes(editFleets)]) !==
+          baseSig,
+        onSave: (closeCleanly) => {
+          const clean = sanitizeUpperTitleField(labelIn.value, 36);
+          if (!clean) {
+            showToast("ENTER A DOOR OR PANEL LABEL", "error", TOAST_NOTICE_MS);
+            return;
+          }
+          if (!editAll && editFleets.length === 0) {
+            showToast("SELECT ALL FLEETS OR AT LEAST ONE FLEET", "error", TOAST_NOTICE_MS);
+            return;
+          }
+          pack.lotoConfig = {
+            ...pack.lotoConfig,
+            customDoors: pack.lotoConfig.customDoors.map((d) =>
+              d.id === door.id
+                ? {
+                    ...d,
+                    label: clean,
+                    allFleets: editAll,
+                    fleets: editAll ? [] : sortFleetCodes(editFleets)
+                  }
+                : d
+            )
+          };
+          closeCleanly();
+          commitStudioPackMutation();
+          showToast("DOOR / PANEL UPDATED", "success");
+        }
+      };
     }
-  });
+  );
 }

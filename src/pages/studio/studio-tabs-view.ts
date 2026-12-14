@@ -6,6 +6,7 @@ import { renderStudioCompanyProfileTab } from "@pages/studio/studio-profile-tab"
 import { renderStudioPublishTab } from "@pages/studio/studio-publish-tab";
 import {
   getStudioState,
+  setStudioActiveTab,
   setStudioVolatileTheme,
   type StudioTabId,
   type StudioThemeMode,
@@ -13,17 +14,9 @@ import {
 } from "@pages/studio/studio-state";
 import { renderStudioTasksTab } from "@pages/studio/studio-tasks-tab";
 import { ATA_CHAPTERS } from "@shared/config/constants";
-import {
-  ALL_KNOWN_FLEETS,
-  COMMERCIAL_OEM_GROUPS,
-  GA_OEM_GROUPS,
-  sortFleetCodes,
-  type FleetCategory
-} from "@shared/config/fleets";
-import {
-  setButtonIcon,
-  setDisclosureChevron
-} from "@shared/ui/icons";
+import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
+import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
+import { closeAllModals } from "@shared/ui/toast-modal";
 
 export const STUDIO_TABS: readonly {
   readonly id: StudioTabId;
@@ -47,9 +40,44 @@ export const STUDIO_TABS: readonly {
   { id: "publish", btnId: "btn-studio-tab-publish", label: "PUBLISH" }
 ];
 
-const expandedOemsByPrefix = new Map<string, Set<string>>();
-const activeCatByPrefix = new Map<string, FleetCategory>();
-const showAllFleetsByPrefix = new Map<string, boolean>();
+export function studioEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+  id?: string
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  if (id) el.id = id;
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+export function studioBtn(
+  label: string,
+  className: string,
+  onClick: () => void,
+  id?: string
+): HTMLButtonElement {
+  const btn = studioEl("button", className, label, id);
+  btn.type = "button";
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+export function studioTextInput(
+  id: string,
+  maxLength: number,
+  placeholder: string,
+  value = ""
+): HTMLInputElement {
+  const inp = studioEl("input", undefined, undefined, id);
+  inp.type = "text";
+  inp.maxLength = maxLength;
+  inp.placeholder = placeholder;
+  inp.value = value;
+  return inp;
+}
 
 export function buildThemeSwitchEl(activeTheme: StudioThemeMode): HTMLElement {
   const wrap = document.createElement("div");
@@ -151,6 +179,52 @@ export function buildStudioReorderButtons(options: {
   return wrap;
 }
 
+export function findOrphanFleetsForPack(
+  pack: StudioWorkspacePack,
+  isAllOrGeneral: boolean,
+  fleets: readonly string[]
+): string[] {
+  if (isAllOrGeneral || fleets.length >= ALL_KNOWN_FLEETS.length) return [];
+  const operatedSet = new Set(pack.companyProfile.companyFleets);
+  return sortFleetCodes(fleets).filter((fl) => !operatedSet.has(fl));
+}
+
+export function buildStudioOrphanFleetBadgeEl(
+  orphanFleets: readonly string[]
+): HTMLElement | null {
+  if (orphanFleets.length === 0) return null;
+  const badge = document.createElement("span");
+  badge.className = "studio-orphan-fleet-badge slashed-nums";
+  badge.append(
+    createStatusSilhouette("caution"),
+    document.createTextNode(
+      `${orphanFleets.join(", ")} • NOT IN OPERATED FLEETS`
+    )
+  );
+  return badge;
+}
+
+export function buildEmptyOperatedFleetsHintEl(
+  btnId: string
+): HTMLDivElement {
+  const row = document.createElement("div");
+  row.className = "studio-empty-fleets-hint";
+  const note = document.createElement("span");
+  note.className = "studio-g2-note";
+  note.textContent = "NO OPERATED FLEETS CONFIGURED — ";
+  const jump = document.createElement("button");
+  jump.type = "button";
+  jump.id = btnId;
+  jump.className = "studio-inline-jump-link";
+  jump.textContent = "Select operated fleets in COMPANY PROFILE";
+  jump.addEventListener("click", () => {
+    closeAllModals();
+    setStudioActiveTab("company_profile");
+  });
+  row.append(note, jump);
+  return row;
+}
+
 export interface StudioFleetSelectorOptions {
   readonly hostEl: HTMLElement;
   readonly idPrefix: string;
@@ -163,6 +237,11 @@ export interface StudioFleetSelectorOptions {
   }) => void;
 }
 
+/**
+ * Flat `G-1` `OPERATED FLEETS` selector (`[ GENERAL (NON-FLEET) ]` on Docs +
+ * `[ ALL FLEETS ]` + strictly `companyFleets[]` in canonical order, plus
+ * inline `NOT IN OPERATED FLEETS` orphan preservation and empty-profile guard).
+ */
 export function renderStudioCanonicalFleetsSelector(
   options: StudioFleetSelectorOptions
 ): void {
@@ -170,218 +249,123 @@ export function renderStudioCanonicalFleetsSelector(
   hostEl.textContent = "";
   hostEl.className = "studio-fleet-selector";
 
-  let expandedSet = expandedOemsByPrefix.get(idPrefix);
-  if (!expandedSet) {
-    expandedSet = new Set<string>(["BOEING"]);
-    expandedOemsByPrefix.set(idPrefix, expandedSet);
-  }
-  const companyFleets =
-    getStudioState().pack?.companyProfile.companyFleets ?? [];
+  const companyFleets = sortFleetCodes(
+    getStudioState().pack?.companyProfile.companyFleets ?? []
+  );
   const companySet = new Set<string>(companyFleets);
-  const selectedSet = new Set<string>(sortFleetCodes(options.selectedFleets));
-  const hasOutsideSelected =
-    companySet.size > 0 &&
-    Array.from(selectedSet).some((fl) => !companySet.has(fl));
-  const showAllOverride = showAllFleetsByPrefix.get(idPrefix) ?? false;
-  const isScopedToCompany = companySet.size > 0 && !showAllOverride;
-  const visibleAllowedSet = isScopedToCompany
-    ? new Set<string>([...companyFleets, ...selectedSet])
-    : null;
-  const allScopeTargetFleets =
-    companyFleets.length > 0 && isScopedToCompany
-      ? [...companyFleets]
-      : [...ALL_KNOWN_FLEETS];
+  const rawSelected = sortFleetCodes(options.selectedFleets);
 
-  let activeCat = activeCatByPrefix.get(idPrefix) ?? "COMMERCIAL";
-  if (isScopedToCompany && !activeCatByPrefix.has(idPrefix)) {
-    const hasComm = COMMERCIAL_OEM_GROUPS.some((g) =>
-      g.fleets.some((f) => visibleAllowedSet?.has(f))
-    );
-    const hasGa = GA_OEM_GROUPS.some((g) =>
-      g.fleets.some((f) => visibleAllowedSet?.has(f))
-    );
-    if (!hasComm && hasGa) activeCat = "GA";
-  }
+  const isGeneralDoc = allowGeneralNonFleet && isGeneralNonFleet;
+  const isAllFleetsActive = allowGeneralNonFleet
+    ? !isGeneralDoc && rawSelected.length >= ALL_KNOWN_FLEETS.length
+    : isGeneralNonFleet;
 
-  const isAllCanonical =
-    !isGeneralNonFleet &&
-    (selectedSet.size >= ALL_KNOWN_FLEETS.length ||
-      (isScopedToCompany &&
-        companyFleets.length > 0 &&
-        companyFleets.every((f) => selectedSet.has(f)) &&
-        !hasOutsideSelected));
+  const explicitFleets =
+    isGeneralDoc || isAllFleetsActive ? [] : rawSelected;
+  const selectedOperatedSet = new Set(
+    explicitFleets.filter((fl) => companySet.has(fl))
+  );
+  const orphanFleets = explicitFleets.filter((fl) => !companySet.has(fl));
 
-  const scopeRow = document.createElement("div");
-  scopeRow.className = "studio-chip-row";
+  const applyAllFleetsFallback = (): void => {
+    if (allowGeneralNonFleet) {
+      options.onChange({
+        isGeneralNonFleet: false,
+        fleets: [...ALL_KNOWN_FLEETS]
+      });
+    } else {
+      options.onChange({ isGeneralNonFleet: true, fleets: [] });
+    }
+  };
+
+  const chipRow = document.createElement("div");
+  chipRow.className = "studio-chip-row";
+  chipRow.setAttribute("role", "group");
+  chipRow.setAttribute("aria-label", "FLEET EFFECTIVITY");
 
   if (allowGeneralNonFleet) {
     const genBtn = document.createElement("button");
     genBtn.type = "button";
     genBtn.id = `btn-${idPrefix}-general`;
-    genBtn.className = isGeneralNonFleet
+    genBtn.className = isGeneralDoc
       ? "studio-choice-chip active"
       : "studio-choice-chip";
     genBtn.textContent = "GENERAL (NON-FLEET)";
+    genBtn.setAttribute("aria-pressed", String(isGeneralDoc));
     genBtn.addEventListener("click", () => {
       options.onChange({ isGeneralNonFleet: true, fleets: [] });
     });
+    chipRow.appendChild(genBtn);
+  }
 
-    const allBtn = document.createElement("button");
-    allBtn.type = "button";
-    allBtn.id = `btn-${idPrefix}-all-fleets`;
-    allBtn.className = isAllCanonical
-      ? "studio-choice-chip active"
-      : "studio-choice-chip";
-    allBtn.textContent = "ALL FLEETS";
-    allBtn.addEventListener("click", () => {
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.id = `btn-${idPrefix}-all-fleets`;
+  allBtn.className = isAllFleetsActive
+    ? "studio-choice-chip active"
+    : "studio-choice-chip";
+  allBtn.textContent = "ALL FLEETS";
+  allBtn.setAttribute("aria-pressed", String(isAllFleetsActive));
+  allBtn.addEventListener("click", applyAllFleetsFallback);
+  chipRow.appendChild(allBtn);
+
+  for (const fl of companyFleets) {
+    const isChecked = selectedOperatedSet.has(fl);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = isChecked
+      ? "studio-choice-chip active slashed-nums"
+      : "studio-choice-chip slashed-nums";
+    chip.dataset.fleetChip = fl;
+    chip.textContent = fl;
+    chip.setAttribute("aria-pressed", String(isChecked));
+    chip.addEventListener("click", () => {
+      const next = new Set(selectedOperatedSet);
+      if (next.has(fl)) next.delete(fl);
+      else next.add(fl);
+      const combined = sortFleetCodes([...Array.from(next), ...orphanFleets]);
+      if (combined.length === 0) {
+        applyAllFleetsFallback();
+        return;
+      }
+      options.onChange({ isGeneralNonFleet: false, fleets: combined });
+    });
+    chipRow.appendChild(chip);
+  }
+
+  for (const orphanFl of orphanFleets) {
+    const orphanChip = document.createElement("button");
+    orphanChip.type = "button";
+    orphanChip.className =
+      "studio-choice-chip is-orphan-fleet active slashed-nums";
+    orphanChip.dataset.orphanFleet = orphanFl;
+    orphanChip.setAttribute("aria-pressed", "true");
+    orphanChip.title = "NOT IN OPERATED FLEETS — CLICK TO CLEAR";
+    orphanChip.append(
+      createStatusSilhouette("caution"),
+      document.createTextNode(`${orphanFl} • NOT IN OPERATED FLEETS ✕`)
+    );
+    orphanChip.addEventListener("click", () => {
+      const remaining = explicitFleets.filter((x) => x !== orphanFl);
+      if (remaining.length === 0) {
+        applyAllFleetsFallback();
+        return;
+      }
       options.onChange({
         isGeneralNonFleet: false,
-        fleets: allScopeTargetFleets
+        fleets: sortFleetCodes(remaining)
       });
     });
-    scopeRow.append(genBtn, allBtn);
-  } else {
-    const allBtn = document.createElement("button");
-    allBtn.type = "button";
-    allBtn.id = `btn-${idPrefix}-all-fleets`;
-    allBtn.className = isGeneralNonFleet
-      ? "studio-choice-chip active"
-      : "studio-choice-chip";
-    allBtn.textContent = "ALL FLEETS";
-    allBtn.addEventListener("click", () => {
-      options.onChange({ isGeneralNonFleet: !isGeneralNonFleet, fleets: [] });
-    });
-    scopeRow.appendChild(allBtn);
+    chipRow.appendChild(orphanChip);
   }
 
-  if (companyFleets.length > 0) {
-    const fallbackBtn = document.createElement("button");
-    fallbackBtn.type = "button";
-    fallbackBtn.id = `btn-${idPrefix}-show-all-fleets`;
-    fallbackBtn.className = "btn-secondary btn-xs";
-    fallbackBtn.textContent = showAllOverride
-      ? "SCOPE TO OPERATED FLEETS"
-      : "SHOW ALL FLEETS";
-    fallbackBtn.addEventListener("click", () => {
-      showAllFleetsByPrefix.set(idPrefix, !showAllOverride);
-      renderStudioCanonicalFleetsSelector(options);
-    });
-    scopeRow.appendChild(fallbackBtn);
+  hostEl.appendChild(chipRow);
+
+  if (companyFleets.length === 0) {
+    hostEl.appendChild(
+      buildEmptyOperatedFleetsHintEl(`btn-${idPrefix}-jump-company-profile`)
+    );
   }
-
-  const countReadout = document.createElement("span");
-  countReadout.className = "studio-stat-readout";
-  countReadout.textContent = isGeneralNonFleet
-    ? allowGeneralNonFleet
-      ? "LIBRARY ONLY (GENERAL)"
-      : "APPLIES TO ALL FLEETS"
-    : isAllCanonical && !isScopedToCompany
-      ? `ALL ${ALL_KNOWN_FLEETS.length} FLEETS`
-      : `${selectedSet.size} FLEET(S) SELECTED`;
-  scopeRow.appendChild(countReadout);
-  hostEl.appendChild(scopeRow);
-
-  if (hasOutsideSelected && isScopedToCompany) {
-    const outsideNote = document.createElement("div");
-    outsideNote.className = "studio-g2-note";
-    outsideNote.textContent =
-      "ITEM REFERENCES FLEET OUTSIDE OPERATED FLEETS — TAP SHOW ALL FLEETS FOR FULL CATALOG.";
-    hostEl.appendChild(outsideNote);
-  }
-
-  const catBar = document.createElement("div");
-  catBar.className = "studio-subtabs-bar";
-  for (const [cat, lbl] of [
-    ["COMMERCIAL", "COMMERCIAL"],
-    ["GA", "GENERAL AVIATION"]
-  ] as const) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className =
-      activeCat === cat ? "studio-subtab-btn active" : "studio-subtab-btn";
-    btn.textContent = lbl;
-    btn.addEventListener("click", () => {
-      activeCatByPrefix.set(idPrefix, cat);
-      renderStudioCanonicalFleetsSelector(options);
-    });
-    catBar.appendChild(btn);
-  }
-  hostEl.appendChild(catBar);
-
-  const rawGroups =
-    activeCat === "COMMERCIAL" ? COMMERCIAL_OEM_GROUPS : GA_OEM_GROUPS;
-  const groups = visibleAllowedSet
-    ? rawGroups
-        .map((g) => ({
-          ...g,
-          fleets: g.fleets.filter((fl) => visibleAllowedSet.has(fl))
-        }))
-        .filter((g) => g.fleets.length > 0)
-    : rawGroups;
-  const accWrap = document.createElement("div");
-  accWrap.className = "studio-divided-list";
-
-  for (const grp of groups) {
-    const isOpen = isScopedToCompany || expandedSet.has(grp.id);
-    const activeInGroup = isGeneralNonFleet
-      ? 0
-      : grp.fleets.filter((fl) => selectedSet.has(fl)).length;
-
-    const headBtn = document.createElement("button");
-    headBtn.type = "button";
-    headBtn.className = "studio-oem-head-btn";
-    const lblSpan = document.createElement("span");
-    lblSpan.className =
-      activeInGroup > 0
-        ? "studio-oem-label has-selected slashed-nums"
-        : "studio-oem-label slashed-nums";
-    lblSpan.textContent =
-      activeInGroup > 0 ? `${grp.label} (${activeInGroup})` : grp.label;
-    const chevSpan = document.createElement("span");
-    setDisclosureChevron(chevSpan, isOpen);
-    headBtn.append(lblSpan, chevSpan);
-    headBtn.addEventListener("click", () => {
-      if (expandedSet.has(grp.id)) expandedSet.delete(grp.id);
-      else expandedSet.add(grp.id);
-      renderStudioCanonicalFleetsSelector(options);
-    });
-    accWrap.appendChild(headBtn);
-
-    if (isOpen) {
-      const chipsWrap = document.createElement("div");
-      chipsWrap.className = "studio-oem-chips";
-      for (const fl of grp.fleets) {
-        const isChecked = !isGeneralNonFleet && selectedSet.has(fl);
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = isChecked
-          ? "studio-choice-chip active"
-          : "studio-choice-chip";
-        chip.textContent = fl;
-        chip.setAttribute("aria-pressed", String(isChecked));
-        chip.addEventListener("click", () => {
-          if (isGeneralNonFleet || selectedSet.size >= ALL_KNOWN_FLEETS.length) {
-            options.onChange({ isGeneralNonFleet: false, fleets: [fl] });
-            return;
-          }
-          const next = new Set(selectedSet);
-          if (next.has(fl)) next.delete(fl);
-          else next.add(fl);
-          if (next.size === 0) {
-            options.onChange({ isGeneralNonFleet: true, fleets: [] });
-            return;
-          }
-          options.onChange({
-            isGeneralNonFleet: false,
-            fleets: Array.from(next)
-          });
-        });
-        chipsWrap.appendChild(chip);
-      }
-      accWrap.appendChild(chipsWrap);
-    }
-  }
-  hostEl.appendChild(accWrap);
 }
 
 export function renderActiveStudioTabPane(

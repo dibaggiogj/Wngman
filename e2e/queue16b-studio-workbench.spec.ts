@@ -123,6 +123,13 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     );
     await page.fill("#inp-studio-doc-title", "TEMP WINTER BULLETIN");
 
+    // Select 737-800 in COMPANY PROFILE -> OPERATED FLEETS before downstream LOTO/TASKS scoping
+    await page.click("#btn-studio-tab-company-profile");
+    await page
+      .locator("#studio-company-fleets-section")
+      .getByRole("button", { name: "737-800", exact: true })
+      .click();
+
     // 1B. LOTO CONFIG: add custom LOTO Action Type + fleet-scoped Door (737-800) + in-context WNGLOTO2: QR
     await page.click("#btn-studio-tab-loto");
     await page.fill("#inp-studio-loto-type-label", "hyd collar");

@@ -20,7 +20,9 @@ import {
 } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
-  buildStudioReorderButtons
+  buildStudioReorderButtons,
+  studioBtn,
+  studioEl
 } from "@pages/studio/studio-tabs-view";
 import { toIcaoStation } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
@@ -461,119 +463,20 @@ export function renderStudioDirectoryTab(
   );
   paneHost.appendChild(filterGrid);
 
-  if (isPhone) {
-    const filtered = pack.phoneBook.filter((p) =>
-      matchesDirectoryFilters(p, activeStation, activeCategory)
-    );
-    exportQrBtn.addEventListener("click", () => {
-      if (filtered.length === 0) {
-        showToast("NO CONTACTS IN CURRENT FILTER", "error", TOAST_NOTICE_MS);
-        return;
-      }
-      const distinctCats = Array.from(new Set(filtered.map((p) => p.category)));
-      const qrCategory =
-        activeCategory !== "ALL"
-          ? activeCategory
-          : distinctCats.length === 1
-            ? distinctCats[0]!
-            : "";
-      if (!qrCategory) {
-        showToast(
-          "FILTER TO ONE CATEGORY BEFORE EXPORTING STATION QR",
-          "error",
-          TOAST_NOTICE_MS
-        );
-        return;
-      }
-      const qrStations = activeStation === "ALL" ? ["ALL"] : [activeStation];
-      openStudioInContextQrModal({
-        modalId: "modal_studio_phone_qr",
-        title: `${qrCategory} PHONE QR (${qrStations[0]})`,
-        subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT PHONE CONTACTS",
-        result: buildStudioStationPhoneQrPayload({
-          packId: pack.packId,
-          category: qrCategory,
-          stations: qrStations,
-          entries: filtered
-        })
-      });
-    });
-
-    const list = document.createElement("div");
-    list.id = "studio-phone-list";
-    list.className = "studio-divided-list";
-    if (filtered.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      empty.textContent = "NO PHONE CONTACTS MATCH CURRENT FILTER";
-      list.appendChild(empty);
-    } else {
-      for (const entry of filtered) {
-        const row = document.createElement("div");
-        row.className = "studio-list-row";
-        row.dataset.phoneId = entry.packItemId;
-        const left = document.createElement("div");
-        left.className = "studio-row-stack";
-        const p = document.createElement("span");
-        p.className = "studio-row-primary slashed-nums";
-        p.textContent = `${entry.name} • ${entry.number}`;
-        const m = document.createElement("span");
-        m.className = "studio-row-meta";
-        m.textContent = entry.description
-          ? `${entry.category} • ${entry.stations.join(", ")} • ${entry.description.toUpperCase()}`
-          : `${entry.category} • ${entry.stations.join(", ")}`;
-        left.append(p, m);
-
-        const tools = document.createElement("div");
-        tools.className = "studio-row-tools";
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "btn-secondary btn-xs";
-        editBtn.textContent = "EDIT";
-        editBtn.addEventListener("click", () => {
-          openStudioDirectoryEntryModal({ pack, kind: "phone", existing: entry });
-        });
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "btn-secondary btn-xs";
-        delBtn.textContent = "DELETE";
-        delBtn.addEventListener("click", () => {
-          void openConfirmModal({
-            title: "DELETE CONTACT",
-            message: `DELETE CONTACT "${entry.name}"?`,
-            cancelLabel: "CANCEL",
-            confirmLabel: "DELETE CONTACT",
-            tone: "danger",
-            closeOnBackdrop: false
-          }).then((ok) => {
-            if (!ok) return;
-            pack.phoneBook = pack.phoneBook.filter(
-              (x) => x.packItemId !== entry.packItemId
-            );
-            commitStudioPackMutation();
-            showToast("CONTACT DELETED", "info");
-          });
-        });
-        tools.append(editBtn, delBtn);
-        row.append(left, tools);
-        list.appendChild(row);
-      }
-    }
-    paneHost.appendChild(list);
-    return;
-  }
-
-  const filteredLinks = pack.links.filter((l) =>
-    matchesDirectoryFilters(l, activeStation, activeCategory)
+  const entries = isPhone ? pack.phoneBook : pack.links;
+  const filtered = entries.filter((e) =>
+    matchesDirectoryFilters(e, activeStation, activeCategory)
   );
   exportQrBtn.addEventListener("click", () => {
-    if (filteredLinks.length === 0) {
-      showToast("NO HTTPS LINKS IN CURRENT FILTER", "error", TOAST_NOTICE_MS);
+    if (filtered.length === 0) {
+      showToast(
+        isPhone ? "NO CONTACTS IN CURRENT FILTER" : "NO HTTPS LINKS IN CURRENT FILTER",
+        "error",
+        TOAST_NOTICE_MS
+      );
       return;
     }
-    const distinctCats = Array.from(
-      new Set(filteredLinks.map((l) => l.category))
-    );
+    const distinctCats = Array.from(new Set(filtered.map((e) => e.category)));
     const qrCategory =
       activeCategory !== "ALL"
         ? activeCategory
@@ -590,72 +493,101 @@ export function renderStudioDirectoryTab(
     }
     const qrStations = activeStation === "ALL" ? ["ALL"] : [activeStation];
     openStudioInContextQrModal({
-      modalId: "modal_studio_links_qr",
-      title: `${qrCategory} LINKS QR (${qrStations[0]})`,
-      subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT HTTPS LINKS",
-      result: buildStudioStationLinksQrPayload({
-        packId: pack.packId,
-        category: qrCategory,
-        stations: qrStations,
-        entries: filteredLinks
-      })
+      modalId: isPhone ? "modal_studio_phone_qr" : "modal_studio_links_qr",
+      title: `${qrCategory} ${isPhone ? "PHONE" : "LINKS"} QR (${qrStations[0]})`,
+      subtitle: isPhone
+        ? "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT PHONE CONTACTS"
+        : "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT HTTPS LINKS",
+      result: isPhone
+        ? buildStudioStationPhoneQrPayload({
+            packId: pack.packId,
+            category: qrCategory,
+            stations: qrStations,
+            entries: filtered as typeof pack.phoneBook
+          })
+        : buildStudioStationLinksQrPayload({
+            packId: pack.packId,
+            category: qrCategory,
+            stations: qrStations,
+            entries: filtered as typeof pack.links
+          })
     });
   });
 
-  const list = document.createElement("div");
-  list.id = "studio-links-list";
-  list.className = "studio-divided-list";
-  if (filteredLinks.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty-note";
-    empty.textContent = "NO HTTPS LINKS MATCH CURRENT FILTER";
-    list.appendChild(empty);
+  const list = studioEl(
+    "div",
+    "studio-divided-list",
+    undefined,
+    isPhone ? "studio-phone-list" : "studio-links-list"
+  );
+  if (filtered.length === 0) {
+    list.appendChild(
+      studioEl(
+        "div",
+        "empty-note",
+        isPhone
+          ? "NO PHONE CONTACTS MATCH CURRENT FILTER"
+          : "NO HTTPS LINKS MATCH CURRENT FILTER"
+      )
+    );
   } else {
-    for (const entry of filteredLinks) {
-      const row = document.createElement("div");
-      row.className = "studio-list-row";
-      row.dataset.linkId = entry.packItemId;
-      const left = document.createElement("div");
-      left.className = "studio-row-stack";
-      const p = document.createElement("span");
-      p.className = "studio-row-primary";
-      p.textContent = entry.title;
-      const m = document.createElement("span");
-      m.className = "studio-row-meta sentence-case";
-      m.textContent = `${entry.url} • ${entry.category} • ${entry.stations.join(", ")}`;
-      left.append(p, m);
-
-      const tools = document.createElement("div");
-      tools.className = "studio-row-tools";
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "btn-secondary btn-xs";
-      editBtn.textContent = "EDIT";
-      editBtn.addEventListener("click", () => {
-        openStudioDirectoryEntryModal({ pack, kind: "link", existing: entry });
-      });
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn-secondary btn-xs";
-      delBtn.textContent = "DELETE";
-      delBtn.addEventListener("click", () => {
-        void openConfirmModal({
-          title: "DELETE LINK",
-          message: `DELETE HTTPS LINK "${entry.title}"?`,
-          cancelLabel: "CANCEL",
-          confirmLabel: "DELETE LINK",
-          tone: "danger",
-          closeOnBackdrop: false
-        }).then((ok) => {
-          if (!ok) return;
-          pack.links = pack.links.filter(
-            (x) => x.packItemId !== entry.packItemId
-          );
-          commitStudioPackMutation();
-          showToast("HTTPS LINK DELETED", "info");
-        });
-      });
-      tools.append(editBtn, delBtn);
+    for (const entry of filtered) {
+      const row = studioEl("div", "studio-list-row");
+      if (isPhone) row.dataset.phoneId = entry.packItemId;
+      else row.dataset.linkId = entry.packItemId;
+      const left = studioEl("div", "studio-row-stack");
+      if ("number" in entry) {
+        left.append(
+          studioEl("span", "studio-row-primary slashed-nums", `${entry.name} • ${entry.number}`),
+          studioEl(
+            "span",
+            "studio-row-meta",
+            entry.description
+              ? `${entry.category} • ${entry.stations.join(", ")} • ${entry.description.toUpperCase()}`
+              : `${entry.category} • ${entry.stations.join(", ")}`
+          )
+        );
+      } else {
+        left.append(
+          studioEl("span", "studio-row-primary", entry.title),
+          studioEl(
+            "span",
+            "studio-row-meta sentence-case",
+            `${entry.url} • ${entry.category} • ${entry.stations.join(", ")}`
+          )
+        );
+      }
+      const labelForConfirm = "number" in entry ? entry.name : entry.title;
+      const tools = studioEl("div", "studio-row-tools");
+      tools.append(
+        studioBtn("EDIT", "btn-secondary btn-xs", () => {
+          if ("number" in entry) {
+            openStudioDirectoryEntryModal({ pack, kind: "phone", existing: entry });
+          } else {
+            openStudioDirectoryEntryModal({ pack, kind: "link", existing: entry });
+          }
+        }),
+        studioBtn("DELETE", "btn-secondary btn-xs", () => {
+          const noun = isPhone ? "CONTACT" : "LINK";
+          void openConfirmModal({
+            title: `DELETE ${noun}`,
+            message: `DELETE ${isPhone ? "CONTACT" : "HTTPS LINK"} "${labelForConfirm}"?`,
+            cancelLabel: "CANCEL",
+            confirmLabel: `DELETE ${noun}`,
+            tone: "danger",
+            closeOnBackdrop: false
+          }).then((ok) => {
+            if (!ok) return;
+            if (isPhone) {
+              pack.phoneBook = pack.phoneBook.filter((x) => x.packItemId !== entry.packItemId);
+            } else {
+              pack.links = pack.links.filter((x) => x.packItemId !== entry.packItemId);
+            }
+            commitStudioPackMutation();
+            showToast(isPhone ? "CONTACT DELETED" : "HTTPS LINK DELETED", "info");
+          });
+        })
+      );
       row.append(left, tools);
       list.appendChild(row);
     }

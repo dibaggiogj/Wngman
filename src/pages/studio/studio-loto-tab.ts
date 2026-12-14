@@ -18,6 +18,8 @@ import {
 } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
+  buildStudioOrphanFleetBadgeEl,
+  findOrphanFleetsForPack,
   renderStudioCanonicalFleetsSelector
 } from "@pages/studio/studio-tabs-view";
 import { sortFleetCodes } from "@shared/config/fleets";
@@ -391,6 +393,10 @@ export function renderStudioLotoConfigTab(
         ? "ALL FLEETS"
         : sortFleetCodes(cd.fleets).join(" / ");
       left.append(t, m);
+      const orphanEl = buildStudioOrphanFleetBadgeEl(
+        findOrphanFleetsForPack(pack, cd.allFleets, cd.fleets)
+      );
+      if (orphanEl) left.appendChild(orphanEl);
       row.append(
         left,
         buildRowActionPair(

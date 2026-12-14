@@ -6,6 +6,7 @@ import {
   formatStudioItemEtopsMetaSuffix,
   makeStudioStepDeleteBtn,
   moveStudioArrayItem,
+  renderStudioTaskCowlStepsSection,
   renderStudioTaskNoteStepsSection
 } from "@pages/studio/studio-etops-controls";
 import {
@@ -14,6 +15,7 @@ import {
   getLiveStudioLotoActionTypes,
   type StudioCowlDoorOption
 } from "@pages/studio/studio-loto-modals";
+import { openStudioTaskPreviewModal } from "@pages/studio/studio-preview-modal";
 import {
   buildStudioTaskQrPayload,
   openStudioInContextQrModal
@@ -32,11 +34,15 @@ import {
   buildStudioAtaSelect,
   buildStudioLabeledField,
   buildStudioReorderButtons,
-  renderStudioCanonicalFleetsSelector
+  findOrphanFleetsForPack,
+  renderStudioCanonicalFleetsSelector,
+  studioBtn,
+  studioEl,
+  studioTextInput
 } from "@pages/studio/studio-tabs-view";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
-import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
+import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   showToast,
@@ -148,9 +154,13 @@ export function renderStudioTasksTab(
         }).effective
           ? " • ETOPS SIGNIFICANT"
           : "";
+      const orphanSuffix =
+        findOrphanFleetsForPack(pack, task.allFleets, task.fleets).length > 0
+          ? " • NOT IN OPERATED FLEETS"
+          : "";
       const right = document.createElement("span");
       right.className = "studio-row-meta slashed-nums";
-      right.textContent = `${task.ata} • ${scope}${etopsSuffix}${sigSuffix} • ${task.lotoSteps.length}L / ${task.cowlSteps.length}C / ${task.noteSteps.length}N`;
+      right.textContent = `${task.ata} • ${scope}${orphanSuffix}${etopsSuffix}${sigSuffix} • ${task.lotoSteps.length}L / ${task.cowlSteps.length}C / ${task.noteSteps.length}N`;
 
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -190,95 +200,93 @@ export function renderStudioTasksTab(
     return updated;
   };
 
-  const detailBar = document.createElement("div");
-  detailBar.className = "studio-detail-bar";
-  const stepReadout = document.createElement("span");
-  stepReadout.className = "studio-stat-readout";
-  stepReadout.textContent = `${selectedTask.lotoSteps.length} LOTO • ${selectedTask.cowlSteps.length} COWL / DOOR • ${selectedTask.noteSteps.length} NOTE`;
+  const detailBar = studioEl("div", "studio-detail-bar");
+  const stepReadout = studioEl(
+    "span",
+    "studio-stat-readout",
+    `${selectedTask.lotoSteps.length} LOTO • ${selectedTask.cowlSteps.length} COWL / DOOR • ${selectedTask.noteSteps.length} NOTE`
+  );
+  const detailActions = studioEl("div", "studio-inline-actions");
+  const latestTask = (): ValidatedPackTaskEntry =>
+    pack.tasks.find((t) => t.packItemId === selectedTask.packItemId) ?? selectedTask;
 
-  const detailActions = document.createElement("div");
-  detailActions.className = "studio-inline-actions";
-
-  const dupBtn = document.createElement("button");
-  dupBtn.type = "button";
-  dupBtn.id = "btn-studio-task-duplicate";
-  dupBtn.className = "btn-secondary";
-  dupBtn.textContent = "DUPLICATE";
-  dupBtn.addEventListener("click", () => {
-    const latest =
-      pack.tasks.find((t) => t.packItemId === selectedTask.packItemId) ??
-      selectedTask;
-    const copyId = makeId("tsk_copy").slice(0, 96);
-    const cloned: ValidatedPackTaskEntry = {
-      ...latest,
-      packItemId: copyId,
-      title: `${latest.title} COPY`.slice(0, 72),
-      fleets: [...latest.fleets],
-      lotoSteps: latest.lotoSteps.map((s) => ({ ...s, id: makeId("tloto") })),
-      cowlSteps: latest.cowlSteps.map((c) => ({ ...c, id: makeId("tcowl") })),
-      noteSteps: latest.noteSteps.map((n) => ({ ...n, id: makeId("tnote") }))
-    };
-    pack.tasks = [...pack.tasks, cloned];
-    updateStudioSelection({ selectedTaskId: cloned.packItemId }, true);
-    commitStudioPackMutation();
-    showToast("TASK DUPLICATED", "success");
-  });
-
-  const qrBtn = document.createElement("button");
-  qrBtn.type = "button";
-  qrBtn.id = "btn-studio-task-export-qr";
-  qrBtn.className = "btn-secondary btn-with-icon";
+  const qrBtn = studioBtn(
+    "",
+    "btn-secondary btn-with-icon",
+    () => {
+      const latest = latestTask();
+      openStudioInContextQrModal({
+        modalId: "modal_studio_task_qr",
+        title: latest.title,
+        subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT TASK",
+        result: buildStudioTaskQrPayload(latest)
+      });
+    },
+    "btn-studio-task-export-qr"
+  );
   qrBtn.append(createUiIcon("qrFinder"), document.createTextNode("EXPORT QR"));
-  qrBtn.addEventListener("click", () => {
-    const latest =
-      pack.tasks.find((t) => t.packItemId === selectedTask.packItemId) ??
-      selectedTask;
-    openStudioInContextQrModal({
-      modalId: "modal_studio_task_qr",
-      title: latest.title,
-      subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT TASK",
-      result: buildStudioTaskQrPayload(latest)
-    });
-  });
 
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.id = "btn-studio-task-delete";
-  delBtn.className = "btn-danger";
-  delBtn.textContent = "DELETE TASK";
-  delBtn.addEventListener("click", () => {
-    const latest =
-      pack.tasks.find((t) => t.packItemId === selectedTask.packItemId) ??
-      selectedTask;
-    void openConfirmModal({
-      title: "DELETE TASK",
-      message: `DELETE TASK "${latest.title}" FROM THIS PACK?`,
-      cancelLabel: "CANCEL",
-      confirmLabel: "DELETE TASK",
-      tone: "danger",
-      closeOnBackdrop: false
-    }).then((ok) => {
-      if (!ok) return;
-      pack.tasks = pack.tasks.filter((t) => t.packItemId !== latest.packItemId);
-      updateStudioSelection(
-        { selectedTaskId: pack.tasks[0]?.packItemId ?? null },
-        true
-      );
-      commitStudioPackMutation();
-      showToast("TASK DELETED", "info");
-    });
-  });
-
-  detailActions.append(dupBtn, qrBtn, delBtn);
+  detailActions.append(
+    studioBtn(
+      "PREVIEW",
+      "btn-secondary",
+      () => openStudioTaskPreviewModal(pack, latestTask()),
+      "btn-studio-task-preview"
+    ),
+    studioBtn(
+      "DUPLICATE",
+      "btn-secondary",
+      () => {
+        const latest = latestTask();
+        const cloned: ValidatedPackTaskEntry = {
+          ...latest,
+          packItemId: makeId("tsk_copy").slice(0, 96),
+          title: `${latest.title} COPY`.slice(0, 72),
+          fleets: [...latest.fleets],
+          lotoSteps: latest.lotoSteps.map((s) => ({ ...s, id: makeId("tloto") })),
+          cowlSteps: latest.cowlSteps.map((c) => ({ ...c, id: makeId("tcowl") })),
+          noteSteps: latest.noteSteps.map((n) => ({ ...n, id: makeId("tnote") }))
+        };
+        pack.tasks = [...pack.tasks, cloned];
+        updateStudioSelection({ selectedTaskId: cloned.packItemId }, true);
+        commitStudioPackMutation();
+        showToast("TASK DUPLICATED", "success");
+      },
+      "btn-studio-task-duplicate"
+    ),
+    qrBtn,
+    studioBtn(
+      "DELETE TASK",
+      "btn-danger",
+      () => {
+        const latest = latestTask();
+        void openConfirmModal({
+          title: "DELETE TASK",
+          message: `DELETE TASK "${latest.title}" FROM THIS PACK?`,
+          cancelLabel: "CANCEL",
+          confirmLabel: "DELETE TASK",
+          tone: "danger",
+          closeOnBackdrop: false
+        }).then((ok) => {
+          if (!ok) return;
+          pack.tasks = pack.tasks.filter((t) => t.packItemId !== latest.packItemId);
+          updateStudioSelection({ selectedTaskId: pack.tasks[0]?.packItemId ?? null }, true);
+          commitStudioPackMutation();
+          showToast("TASK DELETED", "info");
+        });
+      },
+      "btn-studio-task-delete"
+    )
+  );
   detailBar.append(stepReadout, detailActions);
   detail.appendChild(detailBar);
 
-  const titleIn = document.createElement("input");
-  titleIn.type = "text";
-  titleIn.id = "inp-studio-task-title";
-  titleIn.maxLength = 72;
-  titleIn.placeholder = "HYDRAULIC PUMP ISOLATION";
-  titleIn.value = selectedTask.title;
+  const titleIn = studioTextInput(
+    "inp-studio-task-title",
+    72,
+    "HYDRAULIC PUMP ISOLATION",
+    selectedTask.title
+  );
   titleIn.addEventListener("input", () => {
     const clean =
       sanitizeUpperTitleField(titleIn.value, 72) || selectedTask.title;
@@ -536,130 +544,15 @@ export function renderStudioTasksTab(
   detail.appendChild(lotoSec);
 
   // 2. COWL / DOOR STEPS
-  const doorOptions = getLiveStudioCowlDoorPickerOptions(pack.lotoConfig);
-  const cowlSec = document.createElement("div");
-  cowlSec.className = "studio-section";
-  const cowlHead = document.createElement("h3");
-  cowlHead.className = "studio-section-title";
-  cowlHead.textContent = `COWL / DOOR STEPS (${selectedTask.cowlSteps.length})`;
-  cowlSec.appendChild(cowlHead);
-
-  if (selectedTask.cowlSteps.length > 0) {
-    const list = document.createElement("div");
-    list.id = "studio-task-cowl-steps";
-    list.className = "studio-divided-list";
-    selectedTask.cowlSteps.forEach((cowl, idx) => {
-      const row = document.createElement("div");
-      row.className = "studio-list-row";
-      row.dataset.cowlStepIndex = String(idx);
-      const left = document.createElement("div");
-      left.className = "studio-row-stack";
-      const p = document.createElement("span");
-      p.className = "studio-row-primary";
-      p.textContent = cowl.label;
-      left.appendChild(p);
-
-      const mismatch = detectStudioTaskDoorFleetMismatch(
-        selectedTask,
-        cowl.cardId,
-        pack.lotoConfig.customDoors
-      );
-      if (mismatch) {
-        const warn = document.createElement("span");
-        warn.className = "studio-fleet-mismatch-flag";
-        warn.append(
-          createStatusSilhouette("caution"),
-          document.createTextNode(mismatch)
-        );
-        left.appendChild(warn);
-      }
-
-      const tools = document.createElement("div");
-      tools.className = "studio-row-tools";
-      tools.append(
-        buildStudioReorderButtons({
-          index: idx,
-          total: selectedTask.cowlSteps.length,
-          itemLabel: `COWL STEP ${idx + 1}`,
-          idPrefix: `btn-studio-cowl-step-${idx}`,
-          onMove: (delta) => {
-            updateTask((t) => ({
-              ...t,
-              cowlSteps: moveStudioArrayItem(t.cowlSteps, idx, delta)
-            }));
-          }
-        }),
-        makeStudioStepDeleteBtn(`DELETE COWL STEP ${idx + 1}`, () => {
-          updateTask((t) => ({
-            ...t,
-            cowlSteps: t.cowlSteps.filter((_, i) => i !== idx)
-          }));
-        })
-      );
-      row.append(left, tools);
-      list.appendChild(row);
-    });
-    cowlSec.appendChild(list);
-  }
-
-  const doorSel = document.createElement("select");
-  doorSel.id = "sel-studio-task-door-picker";
-  for (const optDef of doorOptions) {
-    const opt = document.createElement("option");
-    opt.value = optDef.cardId;
-    opt.textContent = optDef.optionText;
-    doorSel.appendChild(opt);
-  }
-  const pickerMismatchBanner = document.createElement("div");
-  pickerMismatchBanner.id = "studio-task-door-mismatch-preview";
-  pickerMismatchBanner.className = "studio-fleet-mismatch-flag hidden";
-  const syncPickerMismatch = (): void => {
-    const warnText = detectStudioTaskDoorFleetMismatch(
+  detail.appendChild(
+    renderStudioTaskCowlStepsSection(
       selectedTask,
-      doorSel.value,
-      pack.lotoConfig.customDoors
-    );
-    pickerMismatchBanner.textContent = "";
-    pickerMismatchBanner.classList.toggle("hidden", !warnText);
-    if (warnText) {
-      pickerMismatchBanner.append(
-        createStatusSilhouette("caution"),
-        document.createTextNode(warnText)
-      );
-    }
-  };
-  doorSel.addEventListener("change", syncPickerMismatch);
-  syncPickerMismatch();
-
-  const addCowlBtn = document.createElement("button");
-  addCowlBtn.type = "button";
-  addCowlBtn.id = "btn-studio-add-cowl-step";
-  addCowlBtn.className = "btn-secondary";
-  addCowlBtn.textContent = "+ ADD COWL / DOOR";
-  addCowlBtn.addEventListener("click", () => {
-    const chosen = doorOptions.find((o) => o.cardId === doorSel.value);
-    if (!chosen) return;
-    if (selectedTask.cowlSteps.some((c) => c.cardId === chosen.cardId)) {
-      showToast("COWL / DOOR ALREADY IN TASK", "error", TOAST_NOTICE_MS);
-      return;
-    }
-    updateTask((t) => ({
-      ...t,
-      cowlSteps: [
-        ...t.cowlSteps,
-        { id: makeId("tcowl"), cardId: chosen.cardId, label: chosen.label }
-      ]
-    }));
-  });
-
-  const cowlAddRow = document.createElement("div");
-  cowlAddRow.className = "studio-add-inline-grid";
-  cowlAddRow.append(
-    buildStudioLabeledField("COWL / DOOR", "sel-studio-task-door-picker", doorSel),
-    addCowlBtn
+      pack.lotoConfig,
+      (mutator) => {
+        updateTask(mutator);
+      }
+    )
   );
-  cowlSec.append(cowlAddRow, pickerMismatchBanner);
-  detail.appendChild(cowlSec);
 
   // 3. NOTE STEPS
   detail.appendChild(

@@ -1,4 +1,8 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
+import type {
+  PackChangelogReleaseEntry,
+  StudioComparablePackSnapshot
+} from "@pages/studio/studio-changelog";
 import {
   DEFAULT_STUDIO_CATEGORIES,
   type ValidatedFleetRosterEntry,
@@ -85,6 +89,9 @@ export interface StudioDocumentItem {
 export interface StudioWorkspacePack {
   sourceMode: StudioSourceMode;
   dirHandle: FileSystemDirectoryHandleLike | null;
+  readDirHandle?: FileSystemDirectoryHandleLike | null;
+  archiveFileBlob?: Blob | File | null;
+  knownArchiveCount?: number;
   packId: string;
   packName: string;
   version: string;
@@ -100,6 +107,14 @@ export interface StudioWorkspacePack {
   lotoConfig: ValidatedPackLotoConfig;
   phoneBook: ValidatedPackPhoneEntry[];
   links: ValidatedPackLinkEntry[];
+  changelogEntries?: PackChangelogReleaseEntry[];
+  autoBaseline?: StudioComparablePackSnapshot | null;
+  previousBaseline?: StudioComparablePackSnapshot | null;
+}
+
+export interface StudioCompareBaselineOverride {
+  readonly fileName: string;
+  readonly snapshot: StudioComparablePackSnapshot;
 }
 
 export interface StudioSelectionSnapshot {
@@ -149,9 +164,11 @@ let fleetRosterSearch = "";
 let fleetRosterFleetFilter = "ALL";
 let fleetRosterEtopsOnly = false;
 
-// Volatile-RAM-only Step 2 Crew Access QR & flyer header (NEVER persisted to folder or .zip)
+// Volatile-RAM-only Step 2 Crew Access QR, flyer header, release notes & compare override
 let volatileFlyerCrewQr = "";
 let volatileFlyerStationHeader = "";
+let volatileReleaseNotesDraft = "";
+let volatileCompareOverride: StudioCompareBaselineOverride | null = null;
 
 let diskSyncHandler: ((pack: StudioWorkspacePack) => Promise<void>) | null = null;
 let diskSyncErrorHandler: ((errMsg: string) => void) | null = null;
@@ -297,7 +314,9 @@ export function createBlankStudioPack(
       customDoors: []
     },
     phoneBook: [],
-    links: []
+    links: [],
+    changelogEntries: [],
+    autoBaseline: null
   };
 }
 
@@ -314,6 +333,8 @@ function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void
   fleetRosterEtopsOnly = false;
   volatileFlyerCrewQr = "";
   volatileFlyerStationHeader = "";
+  volatileReleaseNotesDraft = "";
+  volatileCompareOverride = null;
   if (diskSyncTimer) {
     clearTimeout(diskSyncTimer);
     diskSyncTimer = null;
@@ -357,6 +378,25 @@ export function setStudioVolatileFlyerCrewQr(raw: string): void {
 
 export function setStudioVolatileFlyerStationHeader(raw: string): void {
   volatileFlyerStationHeader = sanitizeUpperTitleField(raw, 64);
+}
+
+export function getStudioReleaseNotesDraft(): string {
+  return volatileReleaseNotesDraft;
+}
+
+export function setStudioReleaseNotesDraft(raw: string): void {
+  volatileReleaseNotesDraft = raw;
+}
+
+export function getStudioCompareOverride(): StudioCompareBaselineOverride | null {
+  return volatileCompareOverride;
+}
+
+export function setStudioCompareOverride(
+  next: StudioCompareBaselineOverride | null
+): void {
+  volatileCompareOverride = next;
+  notifyStudioStateChanged();
 }
 
 export function updateStudioSelection(

@@ -1,8 +1,15 @@
 import {
+  detectStudioTaskDoorFleetMismatch,
+  getLiveStudioCowlDoorPickerOptions
+} from "@pages/studio/studio-loto-modals";
+import {
   buildStudioLabeledField,
   buildStudioReorderButtons
 } from "@pages/studio/studio-tabs-view";
-import type { ValidatedPackTaskEntry } from "@pages/studio/studio-schemas";
+import type {
+  ValidatedPackLotoConfig,
+  ValidatedPackTaskEntry
+} from "@pages/studio/studio-schemas";
 import {
   formatEtopsScopeG2Label,
   normalizeItemEtopsScope,
@@ -12,6 +19,7 @@ import {
   type EtopsSignificantOverrideMode
 } from "@shared/lib/etops-rules";
 import { makeId } from "@shared/lib/format";
+import { createStatusSilhouette } from "@shared/ui/icons";
 import { showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export function moveStudioArrayItem<T>(
@@ -279,4 +287,137 @@ export function renderStudioTaskNoteStepsSection(
     addNoteBtn
   );
   return noteSec;
+}
+
+export function renderStudioTaskCowlStepsSection(
+  selectedTask: ValidatedPackTaskEntry,
+  lotoConfig: ValidatedPackLotoConfig,
+  updateTask: (
+    mutator: (cur: ValidatedPackTaskEntry) => ValidatedPackTaskEntry
+  ) => void
+): HTMLElement {
+  const doorOptions = getLiveStudioCowlDoorPickerOptions(lotoConfig);
+  const cowlSec = document.createElement("div");
+  cowlSec.className = "studio-section";
+  const cowlHead = document.createElement("h3");
+  cowlHead.className = "studio-section-title";
+  cowlHead.textContent = `COWL / DOOR STEPS (${selectedTask.cowlSteps.length})`;
+  cowlSec.appendChild(cowlHead);
+
+  if (selectedTask.cowlSteps.length > 0) {
+    const list = document.createElement("div");
+    list.id = "studio-task-cowl-steps";
+    list.className = "studio-divided-list";
+    selectedTask.cowlSteps.forEach((cowl, idx) => {
+      const row = document.createElement("div");
+      row.className = "studio-list-row";
+      row.dataset.cowlStepIndex = String(idx);
+      const left = document.createElement("div");
+      left.className = "studio-row-stack";
+      const p = document.createElement("span");
+      p.className = "studio-row-primary";
+      p.textContent = cowl.label;
+      left.appendChild(p);
+
+      const mismatch = detectStudioTaskDoorFleetMismatch(
+        selectedTask,
+        cowl.cardId,
+        lotoConfig.customDoors
+      );
+      if (mismatch) {
+        const warn = document.createElement("span");
+        warn.className = "studio-fleet-mismatch-flag";
+        warn.append(
+          createStatusSilhouette("caution"),
+          document.createTextNode(mismatch)
+        );
+        left.appendChild(warn);
+      }
+
+      const tools = document.createElement("div");
+      tools.className = "studio-row-tools";
+      tools.append(
+        buildStudioReorderButtons({
+          index: idx,
+          total: selectedTask.cowlSteps.length,
+          itemLabel: `COWL STEP ${idx + 1}`,
+          idPrefix: `btn-studio-cowl-step-${idx}`,
+          onMove: (delta) => {
+            updateTask((t) => ({
+              ...t,
+              cowlSteps: moveStudioArrayItem(t.cowlSteps, idx, delta)
+            }));
+          }
+        }),
+        makeStudioStepDeleteBtn(`DELETE COWL STEP ${idx + 1}`, () => {
+          updateTask((t) => ({
+            ...t,
+            cowlSteps: t.cowlSteps.filter((_, i) => i !== idx)
+          }));
+        })
+      );
+      row.append(left, tools);
+      list.appendChild(row);
+    });
+    cowlSec.appendChild(list);
+  }
+
+  const doorSel = document.createElement("select");
+  doorSel.id = "sel-studio-task-door-picker";
+  for (const optDef of doorOptions) {
+    const opt = document.createElement("option");
+    opt.value = optDef.cardId;
+    opt.textContent = optDef.optionText;
+    doorSel.appendChild(opt);
+  }
+  const pickerMismatchBanner = document.createElement("div");
+  pickerMismatchBanner.id = "studio-task-door-mismatch-preview";
+  pickerMismatchBanner.className = "studio-fleet-mismatch-flag hidden";
+  const syncPickerMismatch = (): void => {
+    const warnText = detectStudioTaskDoorFleetMismatch(
+      selectedTask,
+      doorSel.value,
+      lotoConfig.customDoors
+    );
+    pickerMismatchBanner.textContent = "";
+    pickerMismatchBanner.classList.toggle("hidden", !warnText);
+    if (warnText) {
+      pickerMismatchBanner.append(
+        createStatusSilhouette("caution"),
+        document.createTextNode(warnText)
+      );
+    }
+  };
+  doorSel.addEventListener("change", syncPickerMismatch);
+  syncPickerMismatch();
+
+  const addCowlBtn = document.createElement("button");
+  addCowlBtn.type = "button";
+  addCowlBtn.id = "btn-studio-add-cowl-step";
+  addCowlBtn.className = "btn-secondary";
+  addCowlBtn.textContent = "+ ADD COWL / DOOR";
+  addCowlBtn.addEventListener("click", () => {
+    const chosen = doorOptions.find((o) => o.cardId === doorSel.value);
+    if (!chosen) return;
+    if (selectedTask.cowlSteps.some((c) => c.cardId === chosen.cardId)) {
+      showToast("COWL / DOOR ALREADY IN TASK", "error", TOAST_NOTICE_MS);
+      return;
+    }
+    updateTask((t) => ({
+      ...t,
+      cowlSteps: [
+        ...t.cowlSteps,
+        { id: makeId("tcowl"), cardId: chosen.cardId, label: chosen.label }
+      ]
+    }));
+  });
+
+  const cowlAddRow = document.createElement("div");
+  cowlAddRow.className = "studio-add-inline-grid";
+  cowlAddRow.append(
+    buildStudioLabeledField("COWL / DOOR", "sel-studio-task-door-picker", doorSel),
+    addCowlBtn
+  );
+  cowlSec.append(cowlAddRow, pickerMismatchBanner);
+  return cowlSec;
 }
