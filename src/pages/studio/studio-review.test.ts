@@ -472,17 +472,25 @@ describe("Queue #16E — Studio REVIEW Split-Pane QA Workbench, Diff Engine & St
     livePack.version = "1.1";
     livePack.autoBaseline = baseSnap;
     livePack.fleetRoster[0]!.nose = "501B";
-    openStudioPackInMemory(livePack, "review");
+    openStudioPackInMemory(livePack, "package");
     markStudioDirty();
 
     const diff1 = computeStudioReviewDiff(snapshotFromStudioPack(livePack), baseSnap);
     expect(diff1.items).toHaveLength(1);
     const tailItem1 = diff1.items[0]!;
-    toggleStudioReviewItemReviewed(tailItem1.id, tailItem1.reviewFingerprint, false);
-    expect(isStudioReviewItemReviewed(tailItem1.id, tailItem1.reviewFingerprint, false)).toBe(true);
-    expect(countStudioReviewedDiffItems(diff1.items, false)).toBe(1);
+    toggleStudioReviewItemReviewed(tailItem1.id, tailItem1.reviewFingerprint);
+    expect(isStudioReviewItemReviewed(tailItem1.id, tailItem1.reviewFingerprint)).toBe(true);
+    expect(countStudioReviewedDiffItems(diff1.items)).toBe(1);
 
-    // Enter Standalone Audit Mode over active dirty authoring session
+    // Re-editing N501DL changes content fingerprint -> automatically resets to unreviewed!
+    livePack.fleetRoster[0]!.nose = "501C";
+    const diff2 = computeStudioReviewDiff(snapshotFromStudioPack(livePack), baseSnap);
+    const tailItem2 = diff2.items[0]!;
+    expect(tailItem2.reviewFingerprint).not.toBe(tailItem1.reviewFingerprint);
+    expect(isStudioReviewItemReviewed(tailItem2.id, tailItem2.reviewFingerprint)).toBe(false);
+    expect(countStudioReviewedDiffItems(diff2.items)).toBe(0);
+
+    // Standalone Audit Mode slots release raw Uint8Array buffers on exit while preserving activePack + dirty state
     const v2Zip = (await compileMasterPackZipWithChangelog(livePack)).zipBytes;
     enterStudioStandaloneAuditMode();
     expect(getStudioState().audit.active).toBe(true);
@@ -499,22 +507,12 @@ describe("Queue #16E — Studio REVIEW Split-Pane QA Workbench, Diff Engine & St
     swapStudioAuditZipSlots();
     expect(getStudioState().audit.baseSlot?.fileName).toBe("v2.zip");
 
-    // Exit Audit Mode: releases raw Uint8Array buffers and leaves authoring pack + dirty + reviewed intact
     exitStudioStandaloneAuditMode();
     expect(getStudioState().audit.active).toBe(false);
     expect(auditBaseSlot.snapshot.binaryHolder.archiveBytes).toBeNull();
     expect(auditPropSlot.snapshot.binaryHolder.archiveBytes).toBeNull();
     expect(getStudioState().isDirty).toBe(true);
-    expect(getStudioState().pack?.fleetRoster[0]?.nose).toBe("501B");
-    expect(isStudioReviewItemReviewed(tailItem1.id, tailItem1.reviewFingerprint, false)).toBe(true);
-
-    // Re-editing N501DL changes content fingerprint -> automatically resets to unreviewed!
-    livePack.fleetRoster[0]!.nose = "501C";
-    const diff2 = computeStudioReviewDiff(snapshotFromStudioPack(livePack), baseSnap);
-    const tailItem2 = diff2.items[0]!;
-    expect(tailItem2.reviewFingerprint).not.toBe(tailItem1.reviewFingerprint);
-    expect(isStudioReviewItemReviewed(tailItem2.id, tailItem2.reviewFingerprint, false)).toBe(false);
-    expect(countStudioReviewedDiffItems(diff2.items, false)).toBe(0);
+    expect(getStudioState().pack?.fleetRoster[0]?.nose).toBe("501C");
   });
 
   it("renders 50/50 split-pane inspector (ALL FIELDS | CHANGED ONLY, RETIRED banner, metadata-first PDF) and formats/cleans up QA summary & print sheet", async () => {

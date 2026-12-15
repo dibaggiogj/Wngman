@@ -23,7 +23,7 @@ import {
   resetStudioVolatileState,
   setStudioActiveTab
 } from "@pages/studio/studio-state";
-import { STUDIO_TABS } from "@pages/studio/studio-tabs-view";
+import { STUDIO_ROLES, STUDIO_TABS } from "@pages/studio/studio-tabs-view";
 
 describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet Roster, ETOPS & Compiler", () => {
   beforeEach(() => {
@@ -333,7 +333,12 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     );
   });
 
-  it("renders DownLock Studio 7-tab bar and gates DOCUMENTS/TASKS ETOPS controls strictly by ETOPS BY TAIL NUMBER & [ ETOPS ] state", () => {
+  it("renders DownLock Studio CREATE | AUDIT | PUBLISH 3-role bar, 7-tab CREATE pipeline, and gates DOCUMENTS/TASKS ETOPS controls strictly by ETOPS BY TAIL NUMBER & [ ETOPS ] state", () => {
+    expect(STUDIO_ROLES.map((r) => r.label)).toEqual([
+      "CREATE",
+      "AUDIT",
+      "PUBLISH"
+    ]);
     expect(STUDIO_TABS.map((t) => t.label)).toEqual([
       "COMPANY PROFILE",
       "FLEET",
@@ -341,8 +346,7 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
-      "REVIEW",
-      "PUBLISH"
+      "PACKAGE"
     ]);
 
     const hostEl = document.createElement("div");

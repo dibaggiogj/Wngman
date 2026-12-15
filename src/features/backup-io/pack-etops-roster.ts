@@ -269,6 +269,42 @@ export function serializeFleetRosterJson(
 
 const trimStr = (max: number, min = 1) => z.string().trim().min(min).max(max);
 const countInt = z.number().int().nonnegative().max(50_000);
+const auditSha256Hex = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[0-9a-f]{64}$/);
+
+export const PackAuditApprovalSchema = z
+  .object({
+    status: z.literal("passed"),
+    contentHash: auditSha256Hex,
+    auditedBy: trimStr(80)
+      .transform((s) => sanitizeUpperTitleField(s, 80))
+      .refine((s) => s.length > 0, { message: "AUDITED BY IS REQUIRED" }),
+    auditedAt: trimStr(64),
+    findings: z
+      .string()
+      .max(2_000)
+      .optional()
+      .transform((s) => sanitizeProseDescription(s, 1_000) || undefined),
+    signature: trimStr(1_024).optional(),
+    keyId: trimStr(128).optional(),
+    orgId: trimStr(128).optional()
+  })
+  .strict()
+  .transform((a) => ({
+    status: a.status,
+    contentHash: a.contentHash,
+    auditedBy: a.auditedBy,
+    auditedAt: a.auditedAt,
+    ...(a.findings ? { findings: a.findings } : {}),
+    ...(a.signature ? { signature: a.signature } : {}),
+    ...(a.keyId ? { keyId: a.keyId } : {}),
+    ...(a.orgId ? { orgId: a.orgId } : {})
+  }));
+
+export type ValidatedPackAuditApproval = z.infer<typeof PackAuditApprovalSchema>;
 
 const PackChangelogEntrySchema = z
   .object({
@@ -280,6 +316,7 @@ const PackChangelogEntrySchema = z
       .max(2_000)
       .optional()
       .transform((s) => sanitizeProseDescription(s, 600) || undefined),
+    auditApproval: PackAuditApprovalSchema.optional(),
     counts: z.object({ added: countInt, updated: countInt, retired: countInt }).strict(),
     items: z
       .array(

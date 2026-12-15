@@ -262,14 +262,13 @@ export function renderStudioReviewEntityInspector(
 
   const reviewed = isStudioReviewItemReviewed(
     item.id,
-    item.reviewFingerprint,
-    auditMode
+    item.reviewFingerprint
   );
   const markBtn = studioBtn(
     "",
     reviewed ? "btn-success btn-with-icon" : "btn-secondary btn-with-icon",
     () => {
-      toggleStudioReviewItemReviewed(item.id, item.reviewFingerprint, auditMode);
+      toggleStudioReviewItemReviewed(item.id, item.reviewFingerprint);
     },
     "btn-studio-review-inspector-mark"
   );

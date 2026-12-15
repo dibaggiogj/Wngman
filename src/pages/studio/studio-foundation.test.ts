@@ -352,7 +352,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     );
   });
 
-  it("enforces DARK | LIGHT only (clamping STEALTH), writes 0 web-storage keys, and removes beforeunload listener on unmount", () => {
+  it("supports DARK | LIGHT | STEALTH volatile theme parity, writes 0 web-storage keys, and restores pre-studio theme on unmount", () => {
     document.documentElement.setAttribute("data-theme", "stealth");
     let metaEl = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (!metaEl) {
@@ -373,13 +373,19 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
       onExitToMechanicApp: onExit
     });
 
-    // STEALTH must be clamped to DARK inside #studio
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(hostEl.querySelector("#btn-studio-theme-stealth")).toBeNull();
+    // STEALTH is preserved natively inside #studio with all 3 theme buttons rendered
+    expect(document.documentElement.getAttribute("data-theme")).toBe("stealth");
+    expect(hostEl.querySelector("#btn-studio-theme-dark")).not.toBeNull();
+    expect(hostEl.querySelector("#btn-studio-theme-light")).not.toBeNull();
+    expect(hostEl.querySelector("#btn-studio-theme-stealth")).not.toBeNull();
     expect(hostEl.querySelector("#btn-studio-theme-red")).toBeNull();
 
     setStudioVolatileTheme("light");
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    setStudioVolatileTheme("stealth");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("stealth");
+    expect(metaEl.content).toBe("#000000");
+    setStudioVolatileTheme("light");
 
     // Simulate window blur -> external mutation -> visibilitychange/focus re-sync with 0 storage writes
     document.documentElement.setAttribute("data-theme", "dark");

@@ -1,19 +1,11 @@
 import "@shared/styles/studio.css";
 
-import { readBlobBytesCompat } from "@shared/lib/format";
-import { snapshotFromStudioPack } from "@pages/studio/studio-changelog";
 import {
   bindStudioErrorForwarder,
   clearStudioDiagnosticErrors,
-  copyStudioDiagnosticsToClipboard,
   recordStudioDiagnosticError
 } from "@pages/studio/studio-diagnostics";
-import { computeStudioReviewDiff } from "@pages/studio/studio-diff-engine";
 import { prewarmStudioCardTokenizer } from "@pages/studio/studio-docs-folders";
-import {
-  destroyStudioPdfEngine,
-  prewarmStudioPdfEngine
-} from "@pages/studio/studio-preview-modal";
 import {
   loadStudioPackFromDirectoryHandle,
   loadStudioPackFromWebkitDirectoryFiles,
@@ -21,13 +13,16 @@ import {
   syncStudioPackToDirectoryHandle
 } from "@pages/studio/studio-fs";
 import {
+  destroyStudioPdfEngine,
+  prewarmStudioPdfEngine
+} from "@pages/studio/studio-preview-modal";
+import { renderStudioPublishRoleView } from "@pages/studio/studio-publish-tab";
+import {
   clearActiveStudioPackSource,
   createBlankStudioPack,
   dismissStudioCompactNotice,
-  enterStudioStandaloneAuditMode,
   enterStudioVolatileTheme,
   formatStudioSourceModeLabel,
-  getEffectiveStudioReviewBaseline,
   getStudioState,
   onStudioStateChange,
   openStudioPackInMemory,
@@ -40,6 +35,9 @@ import {
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import {
+  buildStudioCopyDiagnosticsButtonEl,
+  buildStudioGuideButtonEl,
+  buildStudioRolesBarEl,
   buildThemeSwitchEl,
   prewarmStudioReviewWorkbench,
   renderActiveStudioTabPane,
@@ -49,17 +47,15 @@ import {
   studioEl,
   teardownLazyStudioReviewWorkbench
 } from "@pages/studio/studio-tabs-view";
+import { readBlobBytesCompat } from "@shared/lib/format";
 import { pickLocalFile } from "@shared/ui/file-share";
-import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
+import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
-import {
-  isCompactDisplayViewport,
-  setNonDanglingText
-} from "@shared/ui/two-display-text";
+import { isCompactDisplayViewport } from "@shared/ui/two-display-text";
 
 export interface MountStudioPageOptions {
   readonly hostEl: HTMLElement;
@@ -146,97 +142,6 @@ function openReadOnlyFolderFallbackModal(
   });
 }
 
-const STUDIO_GUIDE_PREVIEW_STEPS: readonly string[] = [
-  "Open a shared company folder, load an existing Master Pack .zip, or audit two .zip archives in volatile memory with zero on-device storage writes or background network calls.",
-  "Author Company Profile fleets, Tail Roster & ETOPS rules, 2-level Documents, Pain-Point LOTO Tasks, LOTO Config, station Phone & Links, and side-by-side Review diffs across the 8-tab workbench.",
-  "Use Publish to compile a credential-free Master Pack (.zip) and print a 1- or 2-step Breakroom Onboarding Flyer."
-];
-
-function openStudioGuidePreviewModal(): void {
-  openCustomModal({
-    id: "modal_studio_guide_preview",
-    title: "DOWNLOCK STUDIO GUIDE",
-    size: "md",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      const notice = document.createElement("p");
-      notice.className = "studio-prose-sub";
-      setNonDanglingText(
-        notice,
-        "The full interactive DownLock Studio Guide with chapter navigation and interactive workbench schematics is coming soon."
-      );
-
-      const list = document.createElement("div");
-      list.className = "guide-steps-list";
-      STUDIO_GUIDE_PREVIEW_STEPS.forEach((stepText, idx) => {
-        const row = document.createElement("div");
-        row.className = "guide-step";
-        const num = document.createElement("span");
-        num.className = "guide-step-num";
-        num.textContent = String(idx + 1);
-        const copy = document.createElement("span");
-        setNonDanglingText(copy, stepText);
-        row.append(num, copy);
-        list.appendChild(row);
-      });
-
-      const actions = studioEl("div", "modal-actions");
-      const closeBtn = studioBtn(
-        "CLOSE",
-        "btn-secondary",
-        handle.close,
-        "btn-studio-guide-close"
-      );
-      actions.appendChild(closeBtn);
-
-      bodyEl.append(notice, list, actions);
-    }
-  });
-}
-
-function buildStudioCopyDiagnosticsButtonEl(): HTMLButtonElement {
-  return studioBtn(
-    "COPY DIAGNOSTICS",
-    "btn-secondary",
-    () => {
-      void copyStudioDiagnosticsToClipboard().then((res) => {
-        if (res.ok) {
-          showToast("STUDIO DIAGNOSTICS COPIED", "success");
-          return;
-        }
-        openCustomModal({
-          id: "modal_studio_diagnostics_report",
-          title: "STUDIO DIAGNOSTICS",
-          size: "md",
-          closeOnBackdrop: true,
-          render: (bodyEl, handle) => {
-            const pre = document.createElement("pre");
-            pre.className = "doc-card-pre";
-            pre.textContent = res.report;
-            const actions = studioEl("div", "modal-actions");
-            actions.appendChild(
-              studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-diag-close")
-            );
-            bodyEl.append(pre, actions);
-          }
-        });
-      });
-    },
-    "btn-studio-copy-diagnostics"
-  );
-}
-
-function buildStudioGuideButtonEl(): HTMLButtonElement {
-  const btn = studioBtn(
-    "",
-    "btn-help-q",
-    openStudioGuidePreviewModal,
-    "btn-studio-guide"
-  );
-  setButtonIcon(btn, "helpQuestion", "DOWNLOCK STUDIO GUIDE");
-  return btn;
-}
-
 export function mountStudioPage(
   options: MountStudioPageOptions
 ): StudioPageController {
@@ -285,17 +190,12 @@ export function mountStudioPage(
     void (async () => {
       try {
         const dirHandle = await win.showDirectoryPicker!({ mode: "readwrite" });
-        const pack = await loadStudioPackFromDirectoryHandle(
-          dirHandle,
-          "folder_rw"
-        );
+        const pack = await loadStudioPackFromDirectoryHandle(dirHandle, "folder_rw");
         openLoadedPack(pack);
         showToast("COMPANY FOLDER OPENED (READ-WRITE)", "success");
       } catch (err: unknown) {
         const errName = (err as { readonly name?: string })?.name ?? "";
-        if (errName === "AbortError") {
-          return;
-        }
+        if (errName === "AbortError") return;
         openReadOnlyFolderFallbackModal(openLoadedPack);
       }
     })();
@@ -321,6 +221,7 @@ export function mountStudioPage(
   };
 
   const handleRequestSwitchSource = (): void => {
+    teardownLazyStudioReviewWorkbench();
     if (!getStudioState().isDirty) {
       clearActiveStudioPackSource();
       return;
@@ -333,9 +234,7 @@ export function mountStudioPage(
       tone: "danger",
       closeOnBackdrop: false
     }).then((confirmed) => {
-      if (confirmed) {
-        clearActiveStudioPackSource();
-      }
+      if (confirmed) clearActiveStudioPackSource();
     });
   };
 
@@ -346,73 +245,76 @@ export function mountStudioPage(
       isCompactDisplayViewport() && !state.compactNoticeDismissed;
 
     hostEl.textContent = "";
-    const shell = document.createElement("div");
-    shell.className = "studio-shell";
+    const shell = studioEl("div", "studio-shell");
 
     if (showCompactNotice) {
       const topBar = studioEl("header", "studio-topbar");
       const brandCluster = studioEl("div", "studio-brand-cluster");
       brandCluster.appendChild(studioEl("h1", "studio-brand-title", "DOWNLOCK STUDIO"));
       const topActions = studioEl("div", "studio-topbar-actions");
-      topActions.append(
-        buildThemeSwitchEl(state.theme),
-        buildStudioGuideButtonEl()
-      );
+      topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
       topBar.append(brandCluster, topActions);
 
-      const notice = studioEl("section", "studio-compact-notice");
-      notice.id = "studio-compact-notice";
-      const title = studioEl("h2", "studio-compact-title", "DESKTOP SCREEN RECOMMENDED");
-      const copy = studioEl(
-        "p",
-        "studio-prose-sub",
-        "DownLock Studio is designed for desktop browsers when organizing company folders and compiling Master Pack archives."
-      );
+      const notice = studioEl("section", "studio-compact-notice", undefined, "studio-compact-notice");
       const actions = studioEl("div", "studio-notice-actions");
-      const backBtn = studioBtn(
-        "BACK TO APP",
-        "btn-secondary",
-        onExitToMechanicApp,
-        "btn-studio-back-to-app"
+      actions.append(
+        studioBtn("BACK TO APP", "btn-secondary", onExitToMechanicApp, "btn-studio-back-to-app"),
+        studioBtn("CONTINUE ANYWAY", "btn-primary", dismissStudioCompactNotice, "btn-studio-continue-anyway")
       );
-      const continueBtn = studioBtn(
-        "CONTINUE ANYWAY",
-        "btn-primary",
-        dismissStudioCompactNotice,
-        "btn-studio-continue-anyway"
+      notice.append(
+        studioEl("h2", "studio-compact-title", "DESKTOP SCREEN RECOMMENDED"),
+        studioEl(
+          "p",
+          "studio-prose-sub",
+          "DownLock Studio is designed for desktop browsers when organizing company folders and compiling Master Pack archives."
+        ),
+        actions
       );
-
-      actions.append(backBtn, continueBtn);
-      notice.append(title, copy, actions);
       shell.append(topBar, notice);
       hostEl.appendChild(shell);
       return;
     }
 
-    if (state.audit.active) {
+    const hasLoadedSource = Boolean(
+      state.pack ||
+        state.audit.baseSlot ||
+        state.audit.proposedSlot ||
+        state.publishRecord
+    );
+
+    if (state.pack) {
+      const pack = state.pack;
       const wsHeader = studioEl("header", "studio-ws-header", undefined, "studio-workspace-header");
       const idCol = studioEl("div", "studio-ws-identity");
+      const baseModeLabel = formatStudioSourceModeLabel(pack.sourceMode);
       idCol.append(
         studioEl("div", "studio-ws-brand-eyebrow", "DOWNLOCK STUDIO"),
-        studioEl("h1", "studio-pack-name-readout", "COMPARE TWO PACKS (.ZIP)", "studio-pack-name-readout"),
-        studioEl("div", "studio-mode-readout slashed-nums", "AUDIT MODE — READ ONLY", "studio-source-mode")
+        studioEl(
+          "h1",
+          "studio-pack-name-readout",
+          pack.packName || "UNTITLED PACK",
+          "studio-pack-name-readout"
+        ),
+        studioEl(
+          "div",
+          state.isDirty
+            ? "studio-mode-readout is-dirty slashed-nums"
+            : "studio-mode-readout slashed-nums",
+          state.isDirty ? `${baseModeLabel} • UNSAVED EDITS` : baseModeLabel,
+          "studio-source-mode"
+        )
       );
+
       const actionsCol = studioEl("div", "studio-ws-actions");
       actionsCol.append(
+        studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source"),
         buildStudioCopyDiagnosticsButtonEl(),
         buildThemeSwitchEl(state.theme),
         buildStudioGuideButtonEl()
       );
       wsHeader.append(idCol, actionsCol);
-
-      const paneHost = studioEl("section", "studio-pane", undefined, "studio-tab-panel");
-      renderLazyStudioReviewWorkbench({ paneHost, auditMode: true, pack: null });
-      shell.append(wsHeader, paneHost);
-      hostEl.appendChild(shell);
-      return;
-    }
-
-    if (!state.pack) {
+      shell.appendChild(wsHeader);
+    } else {
       const topBar = studioEl("header", "studio-topbar");
       const brandCluster = studioEl("div", "studio-brand-cluster");
       const titleCol = studioEl("div", "studio-brand-title-col");
@@ -422,15 +324,42 @@ export function mountStudioPage(
       );
       brandCluster.appendChild(titleCol);
       const topActions = studioEl("div", "studio-topbar-actions");
+      if (hasLoadedSource) {
+        topActions.appendChild(
+          studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source")
+        );
+      }
       topActions.append(
         buildStudioCopyDiagnosticsButtonEl(),
         buildThemeSwitchEl(state.theme),
         buildStudioGuideButtonEl()
       );
       topBar.append(brandCluster, topActions);
+      shell.appendChild(topBar);
+    }
 
-      const panel = studioEl("section", "studio-landing-panel");
-      panel.id = "studio-landing-screen";
+    shell.appendChild(buildStudioRolesBarEl(state.activeRole));
+
+    if (state.activeRole === "audit") {
+      const paneHost = studioEl("section", "studio-pane is-split-workbench", undefined, "studio-tab-panel");
+      renderLazyStudioReviewWorkbench({ paneHost, auditMode: true, pack: state.pack });
+      shell.appendChild(paneHost);
+      hostEl.appendChild(shell);
+      return;
+    }
+
+    if (state.activeRole === "publish") {
+      teardownLazyStudioReviewWorkbench();
+      const paneHost = studioEl("section", "studio-pane", undefined, "studio-tab-panel");
+      renderStudioPublishRoleView(paneHost);
+      shell.appendChild(paneHost);
+      hostEl.appendChild(shell);
+      return;
+    }
+
+    teardownLazyStudioReviewWorkbench();
+    if (!state.pack) {
+      const panel = studioEl("section", "studio-landing-panel", undefined, "studio-landing-screen");
       const intro = studioEl(
         "p",
         "studio-prose-sub",
@@ -457,76 +386,45 @@ export function mountStudioPage(
       const startNewBtn = studioBtn(
         "",
         "btn-secondary btn-with-icon",
-        () => {
-          openStudioPackInMemory(createBlankStudioPack(""), "company_profile");
-        },
+        () => openStudioPackInMemory(createBlankStudioPack(""), "company_profile"),
         "btn-studio-start-new"
       );
       startNewBtn.append(createUiIcon("plus"), document.createTextNode("START NEW PACK"));
 
-      const compareZipsBtn = studioBtn(
-        "",
-        "btn-secondary btn-with-icon",
-        enterStudioStandaloneAuditMode,
-        "btn-studio-landing-compare-zips"
-      );
-      compareZipsBtn.append(createUiIcon("unitSwap"), document.createTextNode("COMPARE TWO PACKS (.ZIP)"));
-
-      secondaryRow.append(openZipBtn, startNewBtn, compareZipsBtn);
+      secondaryRow.append(openZipBtn, startNewBtn);
       actionsWrap.append(openFolderBtn, secondaryRow);
       panel.append(intro, actionsWrap);
-      shell.append(topBar, panel);
+      shell.appendChild(panel);
       hostEl.appendChild(shell);
       return;
     }
 
     const pack = state.pack;
-    const wsHeader = studioEl("header", "studio-ws-header", undefined, "studio-workspace-header");
-    const idCol = studioEl("div", "studio-ws-identity");
-    const baseModeLabel = formatStudioSourceModeLabel(pack.sourceMode);
-    idCol.append(
-      studioEl("div", "studio-ws-brand-eyebrow", "DOWNLOCK STUDIO"),
-      studioEl("h1", "studio-pack-name-readout", pack.packName || "UNTITLED PACK", "studio-pack-name-readout"),
-      studioEl(
-        "div",
-        state.isDirty ? "studio-mode-readout is-dirty slashed-nums" : "studio-mode-readout slashed-nums",
-        state.isDirty ? `${baseModeLabel} • UNSAVED EDITS` : baseModeLabel,
-        "studio-source-mode"
-      )
-    );
-
-    const actionsCol = studioEl("div", "studio-ws-actions");
-    actionsCol.append(
-      studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source"),
-      buildStudioCopyDiagnosticsButtonEl(),
-      buildThemeSwitchEl(state.theme),
-      buildStudioGuideButtonEl()
-    );
-    wsHeader.append(idCol, actionsCol);
-
     const tabsBar = studioEl("nav", "studio-tabs-bar", undefined, "studio-tabs-bar");
-    tabsBar.setAttribute("aria-label", "STUDIO WORKSPACE TABS");
-
-    const reviewDiffCount = computeStudioReviewDiff(
-      snapshotFromStudioPack(pack),
-      getEffectiveStudioReviewBaseline(pack)
-    ).items.length;
+    tabsBar.setAttribute("aria-label", "STUDIO CREATE SUB-TABS");
 
     for (const tab of STUDIO_TABS) {
+      const isSelected = state.activeTab === tab.id;
       const btn = studioBtn(
-        tab.id === "review" && reviewDiffCount > 0 ? `REVIEW (${reviewDiffCount})` : tab.label,
-        state.activeTab === tab.id ? "studio-tab-btn active slashed-nums" : "studio-tab-btn slashed-nums",
+        tab.label,
+        isSelected ? "studio-tab-btn active slashed-nums" : "studio-tab-btn slashed-nums",
         () => setStudioActiveTab(tab.id),
         tab.btnId
       );
-      btn.setAttribute("aria-selected", String(state.activeTab === tab.id));
+      btn.setAttribute("aria-selected", String(isSelected));
       tabsBar.appendChild(btn);
     }
 
-    const paneHost = studioEl("section", "studio-pane", undefined, "studio-tab-panel");
+    const isSplitCreateTab = state.activeTab === "documents" || state.activeTab === "tasks";
+    const paneHost = studioEl(
+      "section",
+      isSplitCreateTab ? "studio-pane is-split-workbench" : "studio-pane",
+      undefined,
+      "studio-tab-panel"
+    );
     renderActiveStudioTabPane(paneHost, pack, state.activeTab);
 
-    shell.append(wsHeader, tabsBar, paneHost);
+    shell.append(tabsBar, paneHost);
     hostEl.appendChild(shell);
   };
 

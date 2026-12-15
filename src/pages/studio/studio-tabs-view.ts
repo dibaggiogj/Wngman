@@ -1,13 +1,18 @@
+import { copyStudioDiagnosticsToClipboard } from "@pages/studio/studio-diagnostics";
 import { renderStudioDirectoryTab } from "@pages/studio/studio-directory-tab";
 import { renderStudioDocumentsTab } from "@pages/studio/studio-docs-tab";
 import { renderStudioFleetTab } from "@pages/studio/studio-fleet-tab";
 import { renderStudioLotoConfigTab } from "@pages/studio/studio-loto-tab";
+import { renderStudioPackageTab } from "@pages/studio/studio-package-tab";
 import { renderStudioCompanyProfileTab } from "@pages/studio/studio-profile-tab";
-import { renderStudioPublishTab } from "@pages/studio/studio-publish-tab";
 import {
+  getStudioRoleLockReason,
   getStudioState,
+  isStudioRoleLocked,
+  setStudioActiveRole,
   setStudioActiveTab,
   setStudioVolatileTheme,
+  type StudioRoleId,
   type StudioTabId,
   type StudioThemeMode,
   type StudioWorkspacePack
@@ -19,7 +24,13 @@ import { ATA_CHAPTERS } from "@shared/config/constants";
 import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
-import { closeAllModals } from "@shared/ui/toast-modal";
+import {
+  closeAllModals,
+  openCustomModal,
+  showToast,
+  TOAST_NOTICE_MS
+} from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 type StudioReviewModule = typeof StudioReviewNamespace;
 let cachedReviewMod: StudioReviewModule | null = null;
@@ -63,28 +74,133 @@ export function renderLazyStudioReviewWorkbench(
     });
 }
 
+export const STUDIO_ROLES: readonly {
+  readonly id: StudioRoleId;
+  readonly btnId: string;
+  readonly label: string;
+}[] = [
+  { id: "create", btnId: "btn-studio-role-create", label: "CREATE" },
+  { id: "audit", btnId: "btn-studio-role-audit", label: "AUDIT" },
+  { id: "publish", btnId: "btn-studio-role-publish", label: "PUBLISH" }
+];
+
 export const STUDIO_TABS: readonly {
   readonly id: StudioTabId;
   readonly btnId: string;
   readonly label: string;
 }[] = [
-  {
-    id: "company_profile",
-    btnId: "btn-studio-tab-company-profile",
-    label: "COMPANY PROFILE"
-  },
+  { id: "company_profile", btnId: "btn-studio-tab-company-profile", label: "COMPANY PROFILE" },
   { id: "fleet", btnId: "btn-studio-tab-fleet", label: "FLEET" },
   { id: "documents", btnId: "btn-studio-tab-documents", label: "DOCUMENTS" },
   { id: "tasks", btnId: "btn-studio-tab-tasks", label: "TASKS" },
   { id: "loto", btnId: "btn-studio-tab-loto", label: "LOTO CONFIG" },
-  {
-    id: "phone_links",
-    btnId: "btn-studio-tab-phone-links",
-    label: "PHONE & LINKS"
-  },
-  { id: "review", btnId: "btn-studio-tab-review", label: "REVIEW" },
-  { id: "publish", btnId: "btn-studio-tab-publish", label: "PUBLISH" }
+  { id: "phone_links", btnId: "btn-studio-tab-phone-links", label: "PHONE & LINKS" },
+  { id: "package", btnId: "btn-studio-tab-package", label: "PACKAGE" }
 ];
+
+const STUDIO_GUIDE_PREVIEW_STEPS: readonly string[] = [
+  "CREATE: Open a shared company folder, load an existing Master Pack .zip, or start a new pack across Company Profile, Fleet, Documents, Tasks, LOTO Config, Phone & Links, and Package in volatile memory.",
+  "AUDIT: Step through every added, modified, or retired item in the split-pane QA workbench and sign off via Complete Audit to embed a tamper-evident canonical SHA-256 approval digest.",
+  "PUBLISH: Verify the QA-approved .zip integrity in volatile memory and print or save a 1- or 2-step Breakroom Onboarding Flyer."
+];
+
+export function openStudioGuidePreviewModal(): void {
+  openCustomModal({
+    id: "modal_studio_guide_preview",
+    title: "DOWNLOCK STUDIO GUIDE",
+    size: "md",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const notice = document.createElement("p");
+      notice.className = "studio-prose-sub";
+      setNonDanglingText(
+        notice,
+        "The full interactive DownLock Studio Guide with chapter navigation and interactive workbench schematics is coming soon."
+      );
+      const list = document.createElement("div");
+      list.className = "guide-steps-list";
+      STUDIO_GUIDE_PREVIEW_STEPS.forEach((stepText, idx) => {
+        const row = document.createElement("div");
+        row.className = "guide-step";
+        const num = studioEl("span", "guide-step-num", String(idx + 1));
+        const copy = document.createElement("span");
+        setNonDanglingText(copy, stepText);
+        row.append(num, copy);
+        list.appendChild(row);
+      });
+      const actions = studioEl("div", "modal-actions");
+      actions.appendChild(
+        studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-guide-close")
+      );
+      bodyEl.append(notice, list, actions);
+    }
+  });
+}
+
+export function buildStudioCopyDiagnosticsButtonEl(): HTMLButtonElement {
+  return studioBtn(
+    "COPY DIAGNOSTICS",
+    "btn-secondary",
+    () => {
+      void copyStudioDiagnosticsToClipboard().then((res) => {
+        if (res.ok) {
+          showToast("STUDIO DIAGNOSTICS COPIED", "success");
+          return;
+        }
+        openCustomModal({
+          id: "modal_studio_diagnostics_report",
+          title: "STUDIO DIAGNOSTICS",
+          size: "md",
+          closeOnBackdrop: true,
+          render: (bodyEl, handle) => {
+            const pre = studioEl("pre", "doc-card-pre", res.report);
+            const actions = studioEl("div", "modal-actions");
+            actions.appendChild(
+              studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-diag-close")
+            );
+            bodyEl.append(pre, actions);
+          }
+        });
+      });
+    },
+    "btn-studio-copy-diagnostics"
+  );
+}
+
+export function buildStudioGuideButtonEl(): HTMLButtonElement {
+  const btn = studioBtn("", "btn-help-q", openStudioGuidePreviewModal, "btn-studio-guide");
+  setButtonIcon(btn, "helpQuestion", "DOWNLOCK STUDIO GUIDE");
+  return btn;
+}
+
+export function buildStudioRolesBarEl(activeRole: StudioRoleId): HTMLElement {
+  const rolesBar = studioEl("nav", "studio-roles-bar", undefined, "studio-roles-bar");
+  rolesBar.setAttribute("aria-label", "STUDIO ROLES");
+  for (const role of STUDIO_ROLES) {
+    const locked = isStudioRoleLocked(role.id);
+    const isActive = activeRole === role.id;
+    const btn = studioBtn(
+      role.label,
+      isActive ? "studio-role-btn active" : "studio-role-btn",
+      () => {
+        if (isStudioRoleLocked(role.id)) {
+          showToast(getStudioRoleLockReason(role.id), "info", TOAST_NOTICE_MS);
+          return;
+        }
+        if (role.id !== "audit") teardownLazyStudioReviewWorkbench();
+        setStudioActiveRole(role.id);
+      },
+      role.btnId
+    );
+    btn.setAttribute("aria-selected", String(isActive));
+    if (locked) {
+      btn.setAttribute("aria-disabled", "true");
+      btn.title = getStudioRoleLockReason(role.id);
+    }
+    rolesBar.appendChild(btn);
+  }
+  return rolesBar;
+}
 
 export function createStudioFolderPlusIcon(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
@@ -152,8 +268,7 @@ export function buildThemeSwitchEl(activeTheme: StudioThemeMode): HTMLElement {
   const wrap = studioEl("div", "studio-theme-switch");
   wrap.setAttribute("role", "group");
   wrap.setAttribute("aria-label", "STUDIO THEME");
-
-  for (const mode of ["dark", "light"] as const) {
+  for (const mode of ["dark", "light", "stealth"] as const) {
     const btn = studioBtn(
       mode.toUpperCase(),
       activeTheme === mode ? "studio-theme-btn active" : "studio-theme-btn",
@@ -178,10 +293,7 @@ export function buildStudioLabeledField<T extends HTMLElement>(
   return wrap;
 }
 
-export function buildStudioAtaSelect(
-  id: string,
-  currentAta: string
-): HTMLSelectElement {
+export function buildStudioAtaSelect(id: string, currentAta: string): HTMLSelectElement {
   const select = studioEl("select", undefined, undefined, id);
   const cleanCurrent = currentAta.trim().toUpperCase() || "GENERAL";
   const chapters = ATA_CHAPTERS.includes(cleanCurrent)
@@ -221,10 +333,7 @@ export function buildStudioReorderButtons(options: {
     }
     return btn;
   };
-  wrap.append(
-    makeDirBtn(-1, options.index === 0),
-    makeDirBtn(1, options.index >= options.total - 1)
-  );
+  wrap.append(makeDirBtn(-1, options.index === 0), makeDirBtn(1, options.index >= options.total - 1));
   return wrap;
 }
 
@@ -250,9 +359,7 @@ export function buildStudioOrphanFleetBadgeEl(
   return badge;
 }
 
-export function buildEmptyOperatedFleetsHintEl(
-  btnId: string
-): HTMLDivElement {
+export function buildEmptyOperatedFleetsHintEl(btnId: string): HTMLDivElement {
   const row = studioEl("div", "studio-empty-fleets-hint");
   row.append(
     studioEl("span", "studio-g2-note", "NO OPERATED FLEETS CONFIGURED — "),
@@ -281,14 +388,7 @@ export interface StudioFleetSelectorOptions {
   }) => void;
 }
 
-/**
- * Flat `G-1` `OPERATED FLEETS` selector (`[ GENERAL (NON-FLEET) ]` on Docs +
- * `[ ALL FLEETS ]` + strictly `companyFleets[]` in canonical order, plus
- * inline `NOT IN OPERATED FLEETS` orphan preservation and empty-profile guard).
- */
-export function renderStudioCanonicalFleetsSelector(
-  options: StudioFleetSelectorOptions
-): void {
+export function renderStudioCanonicalFleetsSelector(options: StudioFleetSelectorOptions): void {
   const { hostEl, idPrefix, allowGeneralNonFleet, isGeneralNonFleet } = options;
   hostEl.textContent = "";
   hostEl.className = "studio-fleet-selector";
@@ -304,19 +404,13 @@ export function renderStudioCanonicalFleetsSelector(
     ? !isGeneralDoc && rawSelected.length >= ALL_KNOWN_FLEETS.length
     : isGeneralNonFleet;
 
-  const explicitFleets =
-    isGeneralDoc || isAllFleetsActive ? [] : rawSelected;
-  const selectedOperatedSet = new Set(
-    explicitFleets.filter((fl) => companySet.has(fl))
-  );
+  const explicitFleets = isGeneralDoc || isAllFleetsActive ? [] : rawSelected;
+  const selectedOperatedSet = new Set(explicitFleets.filter((fl) => companySet.has(fl)));
   const orphanFleets = explicitFleets.filter((fl) => !companySet.has(fl));
 
   const applyAllFleetsFallback = (): void => {
     if (allowGeneralNonFleet) {
-      options.onChange({
-        isGeneralNonFleet: false,
-        fleets: [...ALL_KNOWN_FLEETS]
-      });
+      options.onChange({ isGeneralNonFleet: false, fleets: [...ALL_KNOWN_FLEETS] });
     } else {
       options.onChange({ isGeneralNonFleet: true, fleets: [] });
     }
@@ -402,45 +496,18 @@ export function renderActiveStudioTabPane(
   pack: StudioWorkspacePack,
   activeTab: StudioTabId
 ): void {
-  if (activeTab !== "review") teardownLazyStudioReviewWorkbench();
+  teardownLazyStudioReviewWorkbench();
   paneHost.textContent = "";
   const statStrip = studioEl("div", "studio-stat-strip");
   const statReadout = studioEl("div", "studio-stat-readout");
   statStrip.appendChild(statReadout);
   paneHost.appendChild(statStrip);
 
-  if (activeTab === "company_profile") {
-    renderStudioCompanyProfileTab(paneHost, pack, statReadout);
-    return;
-  }
-  if (activeTab === "fleet") {
-    renderStudioFleetTab(paneHost, pack, statReadout);
-    return;
-  }
-  if (activeTab === "documents") {
-    renderStudioDocumentsTab(paneHost, pack, statReadout);
-    return;
-  }
-  if (activeTab === "tasks") {
-    renderStudioTasksTab(paneHost, pack, statReadout);
-    return;
-  }
-  if (activeTab === "loto") {
-    renderStudioLotoConfigTab(paneHost, pack, statStrip, statReadout);
-    return;
-  }
-  if (activeTab === "phone_links") {
-    renderStudioDirectoryTab(paneHost, pack, statReadout);
-    return;
-  }
-  if (activeTab === "review") {
-    renderLazyStudioReviewWorkbench({
-      paneHost,
-      auditMode: false,
-      pack,
-      statReadout
-    });
-    return;
-  }
-  renderStudioPublishTab(paneHost, pack, statReadout);
+  if (activeTab === "company_profile") return void renderStudioCompanyProfileTab(paneHost, pack, statReadout);
+  if (activeTab === "fleet") return void renderStudioFleetTab(paneHost, pack, statReadout);
+  if (activeTab === "documents") return void renderStudioDocumentsTab(paneHost, pack, statReadout);
+  if (activeTab === "tasks") return void renderStudioTasksTab(paneHost, pack, statReadout);
+  if (activeTab === "loto") return void renderStudioLotoConfigTab(paneHost, pack, statStrip, statReadout);
+  if (activeTab === "phone_links") return void renderStudioDirectoryTab(paneHost, pack, statReadout);
+  renderStudioPackageTab(paneHost, pack, statReadout);
 }

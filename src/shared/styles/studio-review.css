@@ -1,6 +1,6 @@
 /* ==========================================================================
-   DownLock HUD — DownLock Studio REVIEW Workbench & Standalone Audit Mode
-   100% Design Tokens from tokens.css (DARK & LIGHT Only; 0 Hardcoded Colors)
+   DownLock HUD — DownLock Studio AUDIT Split-Pane QA Workbench
+   100% Design Tokens from tokens.css (DARK | LIGHT | STEALTH; 0 Hardcoded Colors)
    ========================================================================== */
 
 .studio-review-root {
@@ -512,6 +512,16 @@
 }
 
 .studio-qa-print-sheet { display: none; }
+
+@media (pointer: fine) and (min-width: 701px) {
+  .studio-root .studio-review-filter-chip { min-width: 34px; min-height: 32px; padding: 5px 8px; font-size: 11.5px; }
+  .studio-root .studio-review-filter-chip + .studio-review-filter-chip::before { top: 7px; bottom: 7px; }
+  .studio-root .studio-review-queue-row { min-height: 38px; padding: 6px 8px; white-space: normal; }
+  .studio-root .studio-review-inspector-title { font-size: 15px; }
+  .studio-root .studio-review-field-val { font-size: 13px; }
+  .studio-root .studio-review-field-label,
+  .studio-root .studio-review-col-head-cell { font-size: 11px; }
+}
 
 @media (max-width: 960px) {
   .studio-review-grid,

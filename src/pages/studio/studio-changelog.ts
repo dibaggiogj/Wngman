@@ -14,6 +14,7 @@ import {
 } from "@pages/studio/studio-diff-engine";
 import {
   MAX_ACTIVE_CHANGELOG_RELEASES,
+  PackAuditApprovalSchema,
   PackIdSchema,
   parseWithAuthGuard
 } from "@pages/studio/studio-schemas";
@@ -105,6 +106,7 @@ export const PackChangelogReleaseEntrySchema = z
       .max(2_000)
       .optional()
       .transform((s) => sanitizeReleaseNotesText(s) || undefined),
+    auditApproval: PackAuditApprovalSchema.optional(),
     counts: z
       .object({
         added: z.number().int().nonnegative().max(50_000),
@@ -123,6 +125,7 @@ export const PackChangelogReleaseEntrySchema = z
     compiledAt: entry.compiledAt,
     previousVersion: entry.previousVersion,
     ...(entry.releaseNotes ? { releaseNotes: entry.releaseNotes } : {}),
+    ...(entry.auditApproval ? { auditApproval: entry.auditApproval } : {}),
     counts: entry.counts,
     items: entry.items
   }));

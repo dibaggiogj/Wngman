@@ -37,6 +37,7 @@ import {
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
   PACK_CHANGELOG_FILENAME,
+  PackAuditApprovalSchema,
   PackCompanyProfileSchema,
   PackEtopsConfigSchema,
   parseFleetRosterJsonStrict,
@@ -44,6 +45,7 @@ import {
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   type ValidatedFleetRosterEntry,
+  type ValidatedPackAuditApproval,
   type ValidatedPackChangelogEntry,
   type ValidatedPackCompanyProfile,
   type ValidatedPackEtopsConfig
@@ -65,6 +67,7 @@ export {
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
   PACK_CHANGELOG_FILENAME,
+  PackAuditApprovalSchema,
   PackCompanyProfileSchema,
   PackEtopsConfigSchema,
   parseFleetRosterJsonStrict,
@@ -72,6 +75,7 @@ export {
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   type ValidatedFleetRosterEntry,
+  type ValidatedPackAuditApproval,
   type ValidatedPackChangelogEntry,
   type ValidatedPackCompanyProfile,
   type ValidatedPackEtopsConfig
@@ -363,6 +367,7 @@ export const MasterPackZipManifestSchema = z.object({
     .nonnegative()
     .max(MAX_PACK_CHANGELOG_RELEASES)
     .optional(),
+  auditApproval: PackAuditApprovalSchema.optional(),
   categories: z
     .array(z.string().trim().min(1).max(32))
     .max(24)

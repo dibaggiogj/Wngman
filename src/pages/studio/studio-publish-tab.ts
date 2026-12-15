@@ -1,9 +1,5 @@
-import {
-  MAX_RELEASE_NOTES_LEN,
-  snapshotFromStudioPack
-} from "@pages/studio/studio-changelog";
-import { openStudioReleaseHistoryModal } from "@pages/studio/studio-changes-modals";
-import { computeStudioReviewDiff } from "@pages/studio/studio-diff-engine";
+import { verifyApprovedMasterPackZipBytes } from "@pages/studio/studio-audit-approval";
+import { recordStudioDiagnosticError } from "@pages/studio/studio-diagnostics";
 import {
   copyBreakroomFlyerImage,
   printBreakroomOnboardingFlyer,
@@ -13,24 +9,15 @@ import {
   validateVolatileFlyerCrewQr,
   type BreakroomFlyerRenderModel
 } from "@pages/studio/studio-flyer-print";
-import { readStudioChangelogArchive } from "@pages/studio/studio-fs";
 import {
-  executeStudioMasterPackCompile,
-  formatArchiveMegabytes,
-  inspectStudioPackPreCompile
-} from "@pages/studio/studio-pack-compiler";
-import { openStudioPreviewAsMechanicModal } from "@pages/studio/studio-simulator-modal";
-import {
-  commitStudioPackMutation,
-  countStudioReviewedDiffItems,
-  getEffectiveStudioReviewBaseline,
-  getStudioReleaseNotesDraft,
+  getStudioState,
   getStudioVolatileFlyerState,
-  setStudioActiveTab,
-  setStudioReleaseNotesDraft,
+  isStudioRoleLocked,
+  setStudioActiveRole,
+  setStudioPublishLoadedRecord,
   setStudioVolatileFlyerCrewQr,
-  setStudioVolatileFlyerStationHeader,
-  type StudioWorkspacePack
+  setStudioVolatileFlyerPackUrl,
+  setStudioVolatileFlyerStationHeader
 } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
@@ -38,198 +25,306 @@ import {
   studioEl,
   studioTextInput
 } from "@pages/studio/studio-tabs-view";
+import { readBlobBytesCompat } from "@shared/lib/format";
+import { pickLocalFile } from "@shared/ui/file-share";
 import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
 import { showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
-function buildSummaryRow(label: string, value: string): HTMLElement {
-  const row = studioEl("div", "studio-list-row");
-  row.append(
-    studioEl("span", "studio-row-primary", label),
-    studioEl("span", "studio-row-meta slashed-nums", value)
-  );
-  return row;
+function formatAuditUtcStamp(isoRaw: string): string {
+  const trimmed = isoRaw.trim();
+  if (!trimmed) return "—";
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return trimmed.toUpperCase();
+  return `${d.toISOString().slice(0, 16).replace("T", " ")}Z`;
 }
 
-export function renderStudioPublishTab(
-  paneHost: HTMLElement,
-  pack: StudioWorkspacePack,
-  statReadout: HTMLElement
-): void {
-  let rawPackUrlDraft = pack.packDownloadUrl ?? "";
+function buildG2ReadoutGroup(
+  label: string,
+  value: string,
+  valueId?: string,
+  slashed = false,
+  sentenceCase = false
+): HTMLElement {
+  const group = studioEl("div", "studio-g2-readout-group");
+  const cls = [
+    "studio-row-primary",
+    slashed ? "slashed-nums" : "",
+    sentenceCase ? "sentence-case" : ""
+  ]
+    .filter(Boolean)
+    .join(" ");
+  group.append(
+    studioEl("span", "studio-stat-readout", label),
+    studioEl("span", cls, value, valueId)
+  );
+  return group;
+}
 
-  const updateTopStatStrip = (): void => {
-    const summary = inspectStudioPackPreCompile(pack);
-    statReadout.textContent = `PACK ID: ${pack.packId.toUpperCase()} • VERSION: ${pack.version} • OUTPUT: ${summary.releaseFileName.toUpperCase()}`;
+export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
+  paneHost.textContent = "";
+  const state = getStudioState();
+  const record = state.publishRecord;
+
+  const handlePickApprovedZip = (): void => {
+    void (async () => {
+      const file = await pickLocalFile(".zip,application/zip");
+      if (!file) return;
+      try {
+        const bytes = await readBlobBytesCompat(file);
+        const verified = await verifyApprovedMasterPackZipBytes(bytes, file.name);
+        setStudioPublishLoadedRecord(verified);
+        if (verified.gateStatus === "approved") {
+          showToast(
+            `VERIFIED QA-APPROVED PACK V${verified.version.toUpperCase()}`,
+            "success"
+          );
+        } else {
+          showToast(
+            verified.gateStatus === "tampered"
+              ? "BLOCKED: PACK MODIFIED AFTER AUDIT"
+              : "BLOCKED: UNSIGNED DRAFT REQUIRES AUDIT",
+            "error",
+            TOAST_NOTICE_MS
+          );
+        }
+      } catch (err: unknown) {
+        recordStudioDiagnosticError("PUBLISH_ZIP", err);
+        showToast(
+          err instanceof Error ? err.message : "INVALID MASTER PACK .ZIP",
+          "error",
+          TOAST_NOTICE_MS
+        );
+      }
+    })();
   };
 
+  if (!record) {
+    const landing = studioEl(
+      "section",
+      "studio-landing-panel",
+      undefined,
+      "studio-publish-landing"
+    );
+    const intro = studioEl(
+      "p",
+      "studio-prose-sub",
+      "Load a QA-approved Master Pack (.zip) to verify its canonical SHA-256 audit signature in volatile memory and generate a 1- or 2-step Breakroom Onboarding Flyer without altering the archive."
+    );
+    const actions = studioEl("div", "studio-landing-actions");
+    const loadBtn = studioBtn(
+      "",
+      "btn-primary btn-with-icon",
+      handlePickApprovedZip,
+      "btn-studio-publish-load-zip"
+    );
+    loadBtn.append(
+      createUiIcon("archive"),
+      document.createTextNode("LOAD APPROVED .ZIP")
+    );
+    actions.appendChild(loadBtn);
+    landing.append(intro, actions);
+    paneHost.appendChild(landing);
+    return;
+  }
+
+  const statStrip = studioEl("div", "studio-stat-strip");
+  const statReadout = studioEl(
+    "div",
+    "studio-stat-readout slashed-nums",
+    `ARCHIVE: ${record.fileName.toUpperCase()} • PACK ID: ${record.packId.toUpperCase()} • V${record.version.toUpperCase()}`
+  );
+  const loadAnotherBtn = studioBtn(
+    "",
+    "btn-secondary btn-with-icon",
+    handlePickApprovedZip,
+    "btn-studio-publish-load-zip"
+  );
+  loadAnotherBtn.append(
+    createUiIcon("archive"),
+    document.createTextNode("LOAD APPROVED .ZIP")
+  );
+  statStrip.append(statReadout, loadAnotherBtn);
+  paneHost.appendChild(statStrip);
+
+  if (record.gateStatus !== "approved" || !record.auditApproval) {
+    const isTampered = record.gateStatus === "tampered";
+    const callout = studioEl(
+      "div",
+      isTampered
+        ? "studio-publish-gate-callout is-tampered"
+        : "studio-publish-gate-callout is-unsigned",
+      undefined,
+      "studio-publish-gate-callout"
+    );
+    const topRow = studioEl("div", "studio-inline-actions");
+    topRow.append(
+      createStatusSilhouette(isTampered ? "warning" : "caution"),
+      studioEl(
+        "strong",
+        "studio-section-title",
+        isTampered
+          ? "PUBLISH BLOCKED — MODIFIED AFTER AUDIT (HASH MISMATCH)"
+          : "PUBLISH BLOCKED — UNSIGNED DRAFT"
+      )
+    );
+    const detailEl = studioEl(
+      "div",
+      "studio-g2-note",
+      record.gateDetail,
+      "studio-publish-gate-detail"
+    );
+    const metaRow = studioEl(
+      "div",
+      "studio-stat-readout slashed-nums",
+      `${record.packName} (${record.packId}) • V${record.version.toUpperCase()}`
+    );
+    const gateActions = studioEl("div", "studio-action-bar");
+    if (!isStudioRoleLocked("audit")) {
+      gateActions.appendChild(
+        studioBtn(
+          "GO TO AUDIT",
+          "btn-primary",
+          () => {
+            setStudioActiveRole("audit");
+          },
+          "btn-studio-publish-go-audit"
+        )
+      );
+    }
+    callout.append(topRow, detailEl, metaRow, gateActions);
+
+    const lockedFlyerBar = studioEl("div", "studio-action-bar");
+    for (const [id, lbl] of [
+      ["btn-studio-print-flyer", "PRINT FLYER"],
+      ["btn-studio-save-flyer-png", "SAVE FLYER PNG"],
+      ["btn-studio-copy-flyer-image", "COPY QR IMAGE"]
+    ] as const) {
+      const b = studioBtn(
+        lbl,
+        "btn-secondary",
+        () => {
+          showToast(
+            "COMPLETE AUDIT APPROVAL BEFORE EXPORTING BREAKROOM FLYER",
+            "error",
+            TOAST_NOTICE_MS
+          );
+        },
+        id
+      );
+      b.setAttribute("aria-disabled", "true");
+      lockedFlyerBar.appendChild(b);
+    }
+
+    paneHost.append(callout, lockedFlyerBar);
+    return;
+  }
+
+  const approval = record.auditApproval;
   const grid = studioEl("div", "studio-publish-grid");
 
-  // SECTION A: COMPILE MASTER PACK (.ZIP) + PRE-PUBLISH QA & COMPARE
-  const compileCol = studioEl("section", "studio-detail-pane", undefined, "studio-publish-compile-section");
-  const compileBar = studioEl("div", "studio-detail-bar");
-  compileBar.append(
-    studioEl("h2", "studio-section-title", "COMPILE MASTER PACK (.ZIP)"),
-    studioBtn(
-      "EDIT IN COMPANY PROFILE",
-      "studio-inline-jump-link",
-      () => setStudioActiveTab("company_profile"),
-      "btn-studio-publish-edit-identity"
+  // LEFT COLUMN: READ-ONLY VERIFIED PACK & AUDIT APPROVAL SUMMARY (BYTE-FOR-BYTE INTACT)
+  const summaryCol = studioEl(
+    "section",
+    "studio-detail-pane",
+    undefined,
+    "studio-publish-approval-summary"
+  );
+  const summaryBar = studioEl("div", "studio-detail-bar");
+  const verifiedPill = studioEl(
+    "span",
+    "studio-publish-verified-pill slashed-nums",
+    undefined,
+    "studio-publish-verified-badge"
+  );
+  verifiedPill.append(
+    createStatusSilhouette("verified"),
+    document.createTextNode(
+      `AUDIT VERIFIED • SHA-256 ${approval.contentHash.slice(0, 12).toUpperCase()}`
+    )
+  );
+  summaryBar.append(
+    studioEl("h2", "studio-section-title", "APPROVED MASTER PACK"),
+    verifiedPill
+  );
+
+  const metaGrid = studioEl("div", "studio-field-row-3");
+  metaGrid.append(
+    buildG2ReadoutGroup(
+      "PACK NAME",
+      record.packName || "UNTITLED PACK",
+      "studio-publish-pack-name-readout"
+    ),
+    buildG2ReadoutGroup(
+      "PACK ID",
+      record.packId,
+      "studio-publish-pack-id-readout",
+      true
+    ),
+    buildG2ReadoutGroup(
+      "VERSION",
+      `V${record.version.toUpperCase()}`,
+      "studio-publish-version-readout",
+      true
     )
   );
 
-  const identityStrip = studioEl("div", "studio-publish-identity-strip");
-  const packNameReadoutWrap = studioEl("div", "studio-g2-readout-group");
-  packNameReadoutWrap.append(
-    studioEl("span", "studio-stat-readout", "PACK NAME"),
-    studioEl("span", "studio-row-primary", pack.packName || "UNTITLED PACK", "studio-publish-pack-name-readout")
-  );
-  const packIdReadoutWrap = studioEl("div", "studio-g2-readout-group");
-  packIdReadoutWrap.append(
-    studioEl("span", "studio-stat-readout", "PACK ID"),
-    studioEl("span", "studio-row-primary slashed-nums", pack.packId, "studio-publish-pack-id-readout")
-  );
-
-  const versionInput = studioTextInput("inp-studio-pack-version", 32, "YYYY.MM.DD", pack.version);
-  identityStrip.append(
-    packNameReadoutWrap,
-    packIdReadoutWrap,
-    buildStudioLabeledField("VERSION", versionInput.id, versionInput)
+  const auditGrid = studioEl("div", "studio-field-row-2");
+  auditGrid.append(
+    buildG2ReadoutGroup(
+      "AUDITED BY",
+      approval.auditedBy,
+      "studio-publish-audited-by-readout"
+    ),
+    buildG2ReadoutGroup(
+      "AUDIT TIMESTAMP (UTC)",
+      formatAuditUtcStamp(approval.auditedAt),
+      "studio-publish-audited-at-readout",
+      true
+    )
   );
 
-  const releaseNotesArea = studioEl("textarea", "sentence-case", undefined, "inp-studio-release-notes");
-  releaseNotesArea.rows = 2;
-  releaseNotesArea.maxLength = MAX_RELEASE_NOTES_LEN;
-  releaseNotesArea.placeholder = "1–3 LINE SUMMARY OF WHAT CHANGED FOR MECHANICS";
-  releaseNotesArea.value = getStudioReleaseNotesDraft();
-  releaseNotesArea.addEventListener("input", () => {
-    setStudioReleaseNotesDraft(releaseNotesArea.value);
-  });
+  const notesGroup = buildG2ReadoutGroup(
+    "RELEASE NOTES",
+    record.releaseNotes || "NONE PROVIDED",
+    "studio-publish-release-notes-readout",
+    false,
+    Boolean(record.releaseNotes)
+  );
 
-  const summaryHost = studioEl("div", "studio-divided-list", undefined, "studio-compile-summary");
-  const reviewBarHost = studioEl("div", "studio-publish-review-bar", undefined, "studio-publish-review-bar");
-  const qaActionsRow = studioEl("div", "studio-action-bar", undefined, "studio-publish-qa-actions");
-  const flagsHost = studioEl("div", "studio-detail-pane", undefined, "studio-compile-flags");
+  const findingsGroup = buildG2ReadoutGroup(
+    "AUDIT FINDINGS",
+    approval.findings || "NO FINDINGS RECORDED",
+    "studio-publish-findings-readout",
+    false,
+    Boolean(approval.findings)
+  );
 
-  const compileBtn = studioEl("button", "btn-primary btn-with-icon", undefined, "btn-studio-download-zip");
-  compileBtn.type = "button";
-  compileBtn.append(createUiIcon("save"), document.createTextNode("COMPILE MASTER PACK (.ZIP)"));
+  const intactNote = studioEl(
+    "p",
+    "studio-prose-sub",
+    "The QA-approved .zip remains byte-for-byte intact. Configure your hosted download link and optional station Crew Access QR below to print or save the Breakroom Onboarding Flyer."
+  );
 
-  const computeCurrentReviewStatus = () => {
-    const baseline = getEffectiveStudioReviewBaseline(pack);
-    const diff = computeStudioReviewDiff(snapshotFromStudioPack(pack), baseline);
-    const total = diff.items.length;
-    const reviewed = countStudioReviewedDiffItems(diff.items, false);
-    return { total, unreviewed: Math.max(0, total - reviewed) };
-  };
+  summaryCol.append(
+    summaryBar,
+    metaGrid,
+    auditGrid,
+    notesGroup,
+    findingsGroup,
+    intactNote
+  );
 
-  const renderCompileSummary = (): void => {
-    updateTopStatStrip();
-    const s = inspectStudioPackPreCompile(pack);
-    summaryHost.textContent = "";
-    const profileLabel =
-      s.companyFleetsCount > 0
-        ? `${s.companyFleetsCount} OPERATED ${s.companyFleetsCount === 1 ? "FLEET" : "FLEETS"}${s.carrierFilter ? ` • ${s.carrierFilter}` : ""}`
-        : s.carrierFilter
-          ? `CARRIER ${s.carrierFilter}`
-          : "NONE SELECTED";
-    summaryHost.append(
-      buildSummaryRow("RELEASE ARCHIVE", s.releaseFileName),
-      buildSummaryRow(
-        "ARCHIVE SIZE",
-        `${formatArchiveMegabytes(s.totalBinaryBytes)} / 150.00 MB`
-      ),
-      buildSummaryRow("COMPANY PROFILE", profileLabel),
-      s.etopsMode === "by_tail"
-        ? buildSummaryRow(
-            "FLEET ROSTER & ETOPS",
-            `${s.fleetRosterCount} TAILS • ETOPS ENABLED (${s.etopsTailCount} ETOPS)`
-          )
-        : buildSummaryRow("TAIL ROSTER", `${s.fleetRosterCount} TAILS`),
-      buildSummaryRow(
-        "FOLDERS & DOCUMENTS",
-        `${s.foldersCount} FOLDERS • ${s.pdfImageDocsCount} PDF / IMAGES • ${s.quickRefCardsCount} CARDS`
-      ),
-      buildSummaryRow("TASKS", `${s.tasksCount} TASKS`),
-      buildSummaryRow(
-        "CUSTOM LOTO & DOORS",
-        `${s.customLotoItemsCount} CUSTOM ITEMS`
-      ),
-      buildSummaryRow(
-        "PHONE & HTTPS LINKS",
-        `${s.phoneCount} CONTACTS • ${s.linksCount} LINKS (${s.categoriesCount} CATEGORIES)`
-      )
-    );
-
-    const { total, unreviewed } = computeCurrentReviewStatus();
-    reviewBarHost.textContent = "";
-    if (unreviewed > 0) {
-      reviewBarHost.append(
-        studioEl(
-          "span",
-          "studio-stat-readout slashed-nums",
-          `${unreviewed} UNREVIEWED ${unreviewed === 1 ? "CHANGE" : "CHANGES"}`,
-          "studio-publish-review-status"
-        ),
-        studioBtn(
-          `REVIEW CHANGES (${unreviewed})`,
-          "btn-secondary btn-xs slashed-nums",
-          () => setStudioActiveTab("review"),
-          "btn-studio-publish-review-changes"
-        )
-      );
-    } else {
-      reviewBarHost.appendChild(
-        studioEl(
-          "span",
-          "studio-stat-readout slashed-nums",
-          total > 0 ? `ALL ${total} CHANGES REVIEWED` : "NO UNPUBLISHED CHANGES",
-          "studio-publish-review-status"
-        )
-      );
-    }
-
-    qaActionsRow.textContent = "";
-    qaActionsRow.appendChild(
-      studioBtn(
-        "PREVIEW AS MECHANIC",
-        "btn-secondary",
-        () => openStudioPreviewAsMechanicModal(pack),
-        "btn-studio-preview-as-mechanic"
-      )
-    );
-
-    if ((pack.changelogEntries ?? []).length > 0 || (pack.knownArchiveCount ?? 0) > 0) {
-      qaActionsRow.appendChild(
-        studioBtn(
-          "RELEASE HISTORY",
-          "btn-secondary",
-          () =>
-            openStudioReleaseHistoryModal({
-              pack,
-              loadArchiveEntries: () => readStudioChangelogArchive(pack)
-            }),
-          "btn-studio-release-history"
-        )
-      );
-    }
-
-    flagsHost.textContent = "";
-    for (const warn of s.warnings) {
-      const flag = studioEl("div", "studio-fleet-mismatch-flag");
-      flag.append(createStatusSilhouette("caution"), document.createTextNode(warn));
-      flagsHost.appendChild(flag);
-    }
-    for (const err of s.errors) {
-      const flag = studioEl("div", "studio-inline-error-flag");
-      flag.append(createStatusSilhouette("warning"), document.createTextNode(err));
-      flagsHost.appendChild(flag);
-    }
-  };
-
-  // SECTION B: BREAKROOM ONBOARDING FLYER (2-STEP DUAL-QR FLYER)
-  const flyerCol = studioEl("section", "studio-detail-pane", undefined, "studio-publish-flyer-section");
+  // RIGHT COLUMN: BREAKROOM ONBOARDING FLYER (100% VOLATILE RAM)
+  const flyerCol = studioEl(
+    "section",
+    "studio-detail-pane",
+    undefined,
+    "studio-publish-flyer-section"
+  );
   const flyerBar = studioEl("div", "studio-detail-bar");
-  flyerBar.appendChild(studioEl("h2", "studio-section-title", "BREAKROOM ONBOARDING FLYER"));
+  flyerBar.appendChild(
+    studioEl("h2", "studio-section-title", "BREAKROOM ONBOARDING FLYER")
+  );
 
   const volatileInit = getStudioVolatileFlyerState();
   const stationHeaderInput = studioTextInput(
@@ -239,13 +334,23 @@ export function renderStudioPublishTab(
     volatileInit.stationHeader
   );
 
-  const packUrlInput = studioEl("input", undefined, undefined, "inp-studio-flyer-pack-url");
+  const packUrlInput = studioEl(
+    "input",
+    "sentence-case",
+    undefined,
+    "inp-studio-flyer-pack-url"
+  );
   packUrlInput.type = "url";
   packUrlInput.maxLength = 512;
   packUrlInput.placeholder = "https://packs.example.com/downlock-pack.zip";
-  packUrlInput.value = rawPackUrlDraft;
+  packUrlInput.value = volatileInit.packUrlDraft;
 
-  const packUrlErrorEl = studioEl("div", undefined, undefined, "studio-flyer-pack-url-error");
+  const packUrlErrorEl = studioEl(
+    "div",
+    undefined,
+    undefined,
+    "studio-flyer-pack-url-error"
+  );
   const packUrlHintEl = studioEl(
     "p",
     "studio-prose-sub hidden",
@@ -253,39 +358,84 @@ export function renderStudioPublishTab(
     "studio-flyer-pack-url-hint"
   );
 
-  const crewQrInput = studioTextInput("inp-studio-flyer-crew-qr", 900, "DLCREW1:...", volatileInit.crewQrPayload);
+  const crewQrInput = studioTextInput(
+    "inp-studio-flyer-crew-qr",
+    900,
+    "DLCREW1:...",
+    volatileInit.crewQrPayload
+  );
   crewQrInput.autocomplete = "off";
 
-  const volatileNotice = studioEl("div", "studio-inline-caution-notice", undefined, "studio-flyer-volatile-notice");
-  volatileNotice.append(createStatusSilhouette("caution"), document.createTextNode("NOT SAVED TO FOLDER OR .ZIP"));
+  const volatileNotice = studioEl(
+    "div",
+    "studio-inline-caution-notice",
+    undefined,
+    "studio-flyer-volatile-notice"
+  );
+  volatileNotice.append(
+    createStatusSilhouette("caution"),
+    document.createTextNode("NOT SAVED TO FOLDER OR .ZIP")
+  );
 
-  const crewQrErrorEl = studioEl("div", undefined, undefined, "studio-flyer-crew-qr-error");
-  const flyerPreviewEl = studioEl("div", "studio-flyer-preview", undefined, "studio-flyer-preview");
+  const crewQrErrorEl = studioEl(
+    "div",
+    undefined,
+    undefined,
+    "studio-flyer-crew-qr-error"
+  );
+  const flyerPreviewEl = studioEl(
+    "div",
+    "studio-flyer-preview",
+    undefined,
+    "studio-flyer-preview"
+  );
 
   const flyerActions = studioEl("div", "studio-action-bar");
-  const printBtn = studioBtn("PRINT FLYER", "btn-secondary", () => {
-    printBreakroomOnboardingFlyer(buildCurrentFlyerModel());
-  }, "btn-studio-print-flyer");
-  const savePngBtn = studioBtn("", "btn-secondary btn-with-icon", () => {
-    saveBreakroomFlyerPng(buildCurrentFlyerModel());
-  }, "btn-studio-save-flyer-png");
-  savePngBtn.append(createUiIcon("save"), document.createTextNode("SAVE FLYER PNG"));
-  const copyImgBtn = studioBtn("", "btn-secondary btn-with-icon", () => {
-    void copyBreakroomFlyerImage(buildCurrentFlyerModel());
-  }, "btn-studio-copy-flyer-image");
-  copyImgBtn.append(createUiIcon("share"), document.createTextNode("COPY QR IMAGE"));
-
   const buildCurrentFlyerModel = (): BreakroomFlyerRenderModel => {
     const vol = getStudioVolatileFlyerState();
     return {
-      packName: pack.packName || "UNTITLED PACK",
-      packId: pack.packId,
-      version: pack.version.trim() || "0.0.0",
+      packName: record.packName || "UNTITLED PACK",
+      packId: record.packId,
+      version: record.version.trim() || "0.0.0",
       stationHeader: vol.stationHeader,
-      packUrl: validateFlyerPackDownloadUrl(rawPackUrlDraft),
+      packUrl: validateFlyerPackDownloadUrl(vol.packUrlDraft),
       crewQr: validateVolatileFlyerCrewQr(vol.crewQrPayload)
     };
   };
+
+  const printBtn = studioBtn(
+    "PRINT FLYER",
+    "btn-secondary",
+    () => {
+      printBreakroomOnboardingFlyer(buildCurrentFlyerModel());
+    },
+    "btn-studio-print-flyer"
+  );
+  const savePngBtn = studioBtn(
+    "",
+    "btn-secondary btn-with-icon",
+    () => {
+      saveBreakroomFlyerPng(buildCurrentFlyerModel());
+    },
+    "btn-studio-save-flyer-png"
+  );
+  savePngBtn.append(
+    createUiIcon("save"),
+    document.createTextNode("SAVE FLYER PNG")
+  );
+  const copyImgBtn = studioBtn(
+    "",
+    "btn-secondary btn-with-icon",
+    () => {
+      void copyBreakroomFlyerImage(buildCurrentFlyerModel());
+    },
+    "btn-studio-copy-flyer-image"
+  );
+  copyImgBtn.append(
+    createUiIcon("share"),
+    document.createTextNode("COPY QR IMAGE")
+  );
+  flyerActions.append(printBtn, savePngBtn, copyImgBtn);
 
   const refreshFlyerPreview = (): void => {
     const model = buildCurrentFlyerModel();
@@ -327,30 +477,13 @@ export function renderStudioPublishTab(
     renderBreakroomFlyerPreviewDom(flyerPreviewEl, model);
   };
 
-  versionInput.addEventListener("input", () => {
-    pack.version = versionInput.value.trim();
-    commitStudioPackMutation({ silentRender: true });
-    renderCompileSummary();
-    refreshFlyerPreview();
-  });
-
   stationHeaderInput.addEventListener("input", () => {
     setStudioVolatileFlyerStationHeader(stationHeaderInput.value);
     refreshFlyerPreview();
   });
 
   packUrlInput.addEventListener("input", () => {
-    rawPackUrlDraft = packUrlInput.value.trim();
-    const checked = validateFlyerPackDownloadUrl(rawPackUrlDraft);
-    if (checked.ok) {
-      if (checked.isBlank) {
-        delete pack.packDownloadUrl;
-      } else {
-        pack.packDownloadUrl = checked.href;
-      }
-      commitStudioPackMutation({ silentRender: true });
-      renderCompileSummary();
-    }
+    setStudioVolatileFlyerPackUrl(packUrlInput.value);
     refreshFlyerPreview();
   });
 
@@ -359,63 +492,6 @@ export function renderStudioPublishTab(
     refreshFlyerPreview();
   });
 
-  compileBtn.addEventListener("click", () => {
-    if (!rawPackUrlDraft || validateFlyerPackDownloadUrl(rawPackUrlDraft).ok) {
-      const pre = inspectStudioPackPreCompile(pack);
-      if (!pre.canCompile) {
-        showToast(
-          pre.errors[0] ?? "FIX VALIDATION ERRORS BEFORE COMPILING",
-          "error",
-          TOAST_NOTICE_MS
-        );
-        return;
-      }
-    } else {
-      const badUrl = validateFlyerPackDownloadUrl(rawPackUrlDraft);
-      if (!badUrl.ok) {
-        showToast(badUrl.error, "error", TOAST_NOTICE_MS);
-        return;
-      }
-    }
-
-    compileBtn.disabled = true;
-    void executeStudioMasterPackCompile(pack)
-      .then((res) => {
-        showToast(
-          res.savedToReleases
-            ? `SAVED ${res.fileName.toUpperCase()} TO RELEASES/`
-            : `COMPILED ${res.fileName.toUpperCase()}`,
-          "success"
-        );
-      })
-      .catch((err: unknown) => {
-        showToast(
-          err instanceof Error ? err.message : "PACK COMPILE FAILED",
-          "error",
-          TOAST_NOTICE_MS
-        );
-      })
-      .finally(() => {
-        compileBtn.disabled = false;
-      });
-  });
-
-  flyerActions.append(printBtn, savePngBtn, copyImgBtn);
-
-  compileCol.append(
-    compileBar,
-    identityStrip,
-    buildStudioLabeledField(
-      "RELEASE NOTES",
-      releaseNotesArea.id,
-      releaseNotesArea
-    ),
-    summaryHost,
-    reviewBarHost,
-    qaActionsRow,
-    flagsHost,
-    compileBtn
-  );
   flyerCol.append(
     flyerBar,
     buildStudioLabeledField(
@@ -441,9 +517,7 @@ export function renderStudioPublishTab(
     flyerActions
   );
 
-  grid.append(compileCol, flyerCol);
+  grid.append(summaryCol, flyerCol);
   paneHost.appendChild(grid);
-
-  renderCompileSummary();
   refreshFlyerPreview();
 }

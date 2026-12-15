@@ -1,172 +1,37 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
-import type {
-  PackChangelogReleaseEntry,
-  StudioComparablePackSnapshot
-} from "@pages/studio/studio-changelog";
+import type { StudioComparablePackSnapshot } from "@pages/studio/studio-changelog";
 import { releaseStudioSnapshotBinaries } from "@pages/studio/studio-diff-snapshot";
 import {
-  DEFAULT_STUDIO_CATEGORIES,
-  type ValidatedFleetRosterEntry,
-  type ValidatedPackCompanyProfile,
-  type ValidatedPackEtopsConfig,
-  type ValidatedPackLinkEntry,
-  type ValidatedPackLotoConfig,
-  type ValidatedPackPhoneEntry,
-  type ValidatedPackTaskEntry
-} from "@pages/studio/studio-schemas";
-import type { EtopsScopeValue } from "@shared/lib/etops-rules";
+  formatStudioSourceModeLabel,
+  type StudioAuditRejectionRecord,
+  type StudioAuditZipSlot,
+  type StudioDirectorySubTab,
+  type StudioFleetSubTab,
+  type StudioPipelineStage,
+  type StudioPublishLoadedRecord,
+  type StudioRoleId,
+  type StudioSelectionSnapshot,
+  type StudioTabId,
+  type StudioThemeMode,
+  type StudioVolatileFlyerState,
+  type StudioVolatileStateSnapshot,
+  type StudioWorkspacePack
+} from "@pages/studio/studio-state-types";
 
-export type StudioThemeMode = "dark" | "light";
-export type StudioSourceMode = "folder_rw" | "folder_ro" | "zip_memory";
-export type StudioTabId =
-  | "company_profile"
-  | "fleet"
-  | "documents"
-  | "tasks"
-  | "loto"
-  | "phone_links"
-  | "review"
-  | "publish";
-export type StudioDirectorySubTab = "phone" | "links" | "config";
-export type StudioFleetSubTab = "roster" | "etops";
-
-export interface FileSystemWritableLike {
-  write(data: Uint8Array | string | Blob): Promise<void>;
-  close(): Promise<void>;
-}
-
-export interface FileSystemFileHandleLike {
-  readonly kind: "file";
-  readonly name: string;
-  getFile(): Promise<File>;
-  createWritable?(): Promise<FileSystemWritableLike>;
-}
-
-export interface FileSystemDirectoryHandleLike {
-  readonly kind: "directory";
-  readonly name: string;
-  entries(): AsyncIterableIterator<
-    [string, FileSystemFileHandleLike | FileSystemDirectoryHandleLike]
-  >;
-  getDirectoryHandle(
-    name: string,
-    options?: { readonly create?: boolean }
-  ): Promise<FileSystemDirectoryHandleLike>;
-  getFileHandle(
-    name: string,
-    options?: { readonly create?: boolean }
-  ): Promise<FileSystemFileHandleLike>;
-  removeEntry?(
-    name: string,
-    options?: { readonly recursive?: boolean }
-  ): Promise<void>;
-}
-
-export interface StudioFolderItem {
-  readonly id: string;
-  readonly packItemId: string;
-  readonly name: string;
-  readonly parentId: string | null;
-}
-
-export interface StudioDocumentItem {
-  readonly packItemId: string;
-  readonly kind: "pdf" | "image" | "card";
-  readonly title: string;
-  readonly ata: string;
-  readonly fleets: readonly string[];
-  readonly allFleets: boolean;
-  readonly etopsScope?: EtopsScopeValue;
-  readonly folderId: string | null;
-  readonly pinned: boolean;
-  readonly notes: string;
-  readonly cardBody: string;
-  readonly fileName: string;
-  readonly mimeType: string;
-  readonly fileSize: number;
-  readonly sha256: string;
-  readonly binaryBytes: Uint8Array | null;
-}
-
-export interface StudioWorkspacePack {
-  sourceMode: StudioSourceMode;
-  dirHandle: FileSystemDirectoryHandleLike | null;
-  readDirHandle?: FileSystemDirectoryHandleLike | null;
-  archiveFileBlob?: Blob | File | null;
-  knownArchiveCount?: number;
-  packId: string;
-  packName: string;
-  version: string;
-  categories: string[];
-  stations: string[];
-  packDownloadUrl?: string;
-  companyProfile: ValidatedPackCompanyProfile;
-  etopsConfig: ValidatedPackEtopsConfig;
-  fleetRoster: ValidatedFleetRosterEntry[];
-  folders: StudioFolderItem[];
-  documents: StudioDocumentItem[];
-  tasks: ValidatedPackTaskEntry[];
-  lotoConfig: ValidatedPackLotoConfig;
-  phoneBook: ValidatedPackPhoneEntry[];
-  links: ValidatedPackLinkEntry[];
-  changelogEntries?: PackChangelogReleaseEntry[];
-  autoBaseline?: StudioComparablePackSnapshot | null;
-  folderSessionBaseline?: StudioComparablePackSnapshot | null;
-  previousBaseline?: StudioComparablePackSnapshot | null;
-}
-
-export interface StudioCompareBaselineOverride {
-  readonly fileName: string;
-  readonly snapshot: StudioComparablePackSnapshot;
-}
-
-export interface StudioAuditZipSlot {
-  readonly fileName: string;
-  readonly snapshot: StudioComparablePackSnapshot;
-}
-
-export interface StudioStandaloneAuditState {
-  readonly active: boolean;
-  readonly baseSlot: StudioAuditZipSlot | null;
-  readonly proposedSlot: StudioAuditZipSlot | null;
-}
-
-export interface StudioSelectionSnapshot {
-  readonly selectedFolderId: string | null;
-  readonly selectedDocId: string | null;
-  readonly selectedTaskId: string | null;
-  readonly directorySubTab: StudioDirectorySubTab;
-  readonly directoryStationFilter: string;
-  readonly directoryCategoryFilter: string;
-  readonly fleetSubTab: StudioFleetSubTab;
-  readonly fleetRosterSearch: string;
-  readonly fleetRosterFleetFilter: string;
-  readonly fleetRosterEtopsOnly: boolean;
-}
-
-export interface StudioVolatileFlyerState {
-  readonly crewQrPayload: string;
-  readonly stationHeader: string;
-}
-
-export interface StudioVolatileStateSnapshot {
-  readonly theme: StudioThemeMode;
-  readonly activeTab: StudioTabId;
-  readonly isDirty: boolean;
-  readonly isSyncingDisk: boolean;
-  readonly compactNoticeDismissed: boolean;
-  readonly pack: StudioWorkspacePack | null;
-  readonly selection: StudioSelectionSnapshot;
-  readonly audit: StudioStandaloneAuditState;
-}
+export * from "@pages/studio/studio-state-types";
 
 let studioTheme: StudioThemeMode = "dark";
 let preStudioDomTheme: string | null = null;
+let activeRole: StudioRoleId = "create";
+let pipelineStage: StudioPipelineStage = "editing";
+let compiledCandidateFileName: string | null = null;
 let activeTab: StudioTabId = "documents";
 let isDirty = false;
 let isSyncingDisk = false;
 let compactNoticeDismissed = false;
 let activePack: StudioWorkspacePack | null = null;
+let initialSessionBaseline: StudioComparablePackSnapshot | null = null;
+let lastApprovedBaseline: StudioComparablePackSnapshot | null = null;
 
 let selectedFolderId: string | null = null;
 let selectedDocId: string | null = null;
@@ -179,16 +44,15 @@ let fleetRosterSearch = "";
 let fleetRosterFleetFilter = "ALL";
 let fleetRosterEtopsOnly = false;
 
-// Volatile-RAM-only Step 2 Crew Access QR, flyer header, release notes, compare override & QA review state
+let volatileFlyerPackUrl = "";
 let volatileFlyerCrewQr = "";
 let volatileFlyerStationHeader = "";
 let volatileReleaseNotesDraft = "";
-let volatileCompareOverride: StudioCompareBaselineOverride | null = null;
-const authoringReviewedFingerprints = new Map<string, string>();
 
-let isAuditModeActive = false;
 let auditBaseSlot: StudioAuditZipSlot | null = null;
 let auditProposedSlot: StudioAuditZipSlot | null = null;
+let auditRejectionRecord: StudioAuditRejectionRecord | null = null;
+let publishLoadedRecord: StudioPublishLoadedRecord | null = null;
 const auditReviewedFingerprints = new Map<string, string>();
 
 let diskSyncHandler: ((pack: StudioWorkspacePack) => Promise<void>) | null = null;
@@ -224,45 +88,22 @@ export function registerStudioDiskSyncHandler(
   diskSyncErrorHandler = onError ?? null;
 }
 
-export function formatTodayStudioVersion(now = new Date()): string {
-  const yyyy = String(now.getUTCFullYear());
-  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(now.getUTCDate()).padStart(2, "0");
-  return `${yyyy}.${mm}.${dd}`;
-}
-
-export function slugifyStudioPackId(rawName: string): string {
-  const slug = rawName
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  return slug || "company-pack";
-}
-
-export function formatStudioSourceModeLabel(mode: StudioSourceMode): string {
-  if (mode === "folder_rw") return "FOLDER: READ-WRITE";
-  if (mode === "folder_ro") return "FOLDER: READ-ONLY";
-  return "ZIP IN MEMORY";
-}
-
 export function syncStudioHeaderModeReadoutDom(): void {
   if (typeof document === "undefined" || !activePack) return;
   const nameEl = document.getElementById("studio-pack-name-readout");
-  if (nameEl) {
-    nameEl.textContent = activePack.packName || "UNTITLED PACK";
-  }
+  if (nameEl) nameEl.textContent = activePack.packName || "UNTITLED PACK";
   const readoutEl = document.getElementById("studio-source-mode");
   if (!readoutEl) return;
   const base = formatStudioSourceModeLabel(activePack.sourceMode);
-  const suffix = isSyncingDisk
-    ? " • SAVING TO FOLDER..."
-    : isDirty
-      ? " • UNSAVED EDITS"
-      : "";
+  const suffix = isSyncingDisk ? " • SAVING TO FOLDER..." : isDirty ? " • UNSAVED EDITS" : "";
   readoutEl.textContent = `${base}${suffix}`;
   readoutEl.classList.toggle("is-dirty", isDirty);
+}
+
+function normalizeStudioTheme(raw: string | null | undefined): StudioThemeMode {
+  if (raw === "light") return "light";
+  if (raw === "stealth") return "stealth";
+  return "dark";
 }
 
 function syncDomThemeAttributesVolatile(theme: string): void {
@@ -271,32 +112,27 @@ function syncDomThemeAttributesVolatile(theme: string): void {
   document.documentElement.setAttribute("data-theme", theme);
   document.documentElement.style.colorScheme = scheme;
   document.body?.setAttribute("data-theme", theme);
-
-  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
-  schemeMeta?.setAttribute("content", scheme);
-
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", scheme);
   const metaEl = document.querySelector('meta[name="theme-color"]');
   if (metaEl) {
-    const color =
-      theme === "light" ? "#eef2f7" : theme === "stealth" ? "#000000" : "#0b111a";
-    metaEl.setAttribute("content", color);
+    metaEl.setAttribute(
+      "content",
+      theme === "light" ? "#eef2f7" : theme === "stealth" ? "#000000" : "#0b111a"
+    );
   }
 }
 
 export function enterStudioVolatileTheme(): StudioThemeMode {
   if (typeof document !== "undefined" && preStudioDomTheme === null) {
-    preStudioDomTheme =
-      document.documentElement.getAttribute("data-theme") || "dark";
+    preStudioDomTheme = document.documentElement.getAttribute("data-theme") || "dark";
   }
-  const initial: StudioThemeMode =
-    preStudioDomTheme === "light" ? "light" : "dark";
-  studioTheme = initial;
+  studioTheme = normalizeStudioTheme(preStudioDomTheme);
   syncDomThemeAttributesVolatile(studioTheme);
   return studioTheme;
 }
 
 export function setStudioVolatileTheme(next: StudioThemeMode): void {
-  const safe: StudioThemeMode = next === "light" ? "light" : "dark";
+  const safe = normalizeStudioTheme(next);
   if (studioTheme === safe) {
     syncDomThemeAttributesVolatile(safe);
     return;
@@ -317,38 +153,54 @@ export function restorePreStudioDomTheme(): void {
   }
 }
 
-export function createBlankStudioPack(
-  packNameRaw = "COMPANY MASTER PACK"
-): StudioWorkspacePack {
-  const packName =
-    packNameRaw === ""
-      ? ""
-      : sanitizeUpperTitleField(packNameRaw, 80) || "COMPANY MASTER PACK";
-  return {
-    sourceMode: "zip_memory",
-    dirHandle: null,
-    packId: slugifyStudioPackId(packName || "company-pack"),
-    packName,
-    version: formatTodayStudioVersion(),
-    categories: [...DEFAULT_STUDIO_CATEGORIES],
-    stations: [],
-    companyProfile: { companyFleets: [], carrierFilter: null },
-    etopsConfig: { mode: "none", etopsAtaChapters: [] },
-    fleetRoster: [],
-    folders: [],
-    documents: [],
-    tasks: [],
-    lotoConfig: {
-      cbFormatMode: "oem",
-      customTypes: [],
-      customFields: [],
-      customDoors: []
-    },
-    phoneBook: [],
-    links: [],
-    changelogEntries: [],
-    autoBaseline: null
-  };
+function releasePublishRecordBytesVolatile(): void {
+  if (publishLoadedRecord?.zipBytes) {
+    publishLoadedRecord = { ...publishLoadedRecord, zipBytes: null };
+  }
+  publishLoadedRecord = null;
+}
+
+function releaseAuditSlotsVolatile(preserveInitialBase = false): void {
+  if (
+    auditBaseSlot &&
+    (!preserveInitialBase ||
+      (auditBaseSlot.snapshot !== initialSessionBaseline &&
+        auditBaseSlot.snapshot !== lastApprovedBaseline))
+  ) {
+    releaseStudioSnapshotBinaries(auditBaseSlot.snapshot);
+  }
+  if (auditProposedSlot) {
+    releaseStudioSnapshotBinaries(auditProposedSlot.snapshot);
+  }
+  auditBaseSlot = null;
+  auditProposedSlot = null;
+  auditRejectionRecord = null;
+  auditReviewedFingerprints.clear();
+}
+
+function invalidateStudioCompiledPipelineInternal(): void {
+  pipelineStage = "editing";
+  compiledCandidateFileName = null;
+  releasePublishRecordBytesVolatile();
+  releaseAuditSlotsVolatile(true);
+}
+
+function syncRoleTabDomDisabledState(): void {
+  if (typeof document === "undefined") return;
+  for (const [id, role] of [
+    ["btn-studio-role-audit", "audit"],
+    ["btn-studio-role-publish", "publish"]
+  ] as const) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (isStudioRoleLocked(role)) {
+      el.setAttribute("aria-disabled", "true");
+      el.title = getStudioRoleLockReason(role);
+    } else {
+      el.removeAttribute("aria-disabled");
+      el.removeAttribute("title");
+    }
+  }
 }
 
 function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void {
@@ -362,12 +214,10 @@ function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void
   fleetRosterSearch = "";
   fleetRosterFleetFilter = "ALL";
   fleetRosterEtopsOnly = false;
+  volatileFlyerPackUrl = pack?.packDownloadUrl ?? "";
   volatileFlyerCrewQr = "";
   volatileFlyerStationHeader = "";
   volatileReleaseNotesDraft = "";
-  releaseStudioSnapshotBinaries(volatileCompareOverride?.snapshot);
-  volatileCompareOverride = null;
-  authoringReviewedFingerprints.clear();
   if (diskSyncTimer) {
     clearTimeout(diskSyncTimer);
     diskSyncTimer = null;
@@ -375,9 +225,34 @@ function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void
   isSyncingDisk = false;
 }
 
+export function isStudioRoleLocked(role: StudioRoleId): boolean {
+  if (role === "create") return false;
+  if (!activePack) {
+    return role === "publish" && auditRejectionRecord !== null && !publishLoadedRecord;
+  }
+  return role === "audit" ? pipelineStage === "editing" : pipelineStage !== "approved";
+}
+
+export function getStudioRoleLockReason(role: StudioRoleId): string {
+  if (role === "audit") return "COMPILE THE CANDIDATE PACK IN PACKAGE BEFORE AUDITING";
+  if (role === "publish") return "COMPLETE AUDIT APPROVAL BEFORE PUBLISHING";
+  return "";
+}
+
+export function setStudioActiveRole(nextRole: StudioRoleId): boolean {
+  if (isStudioRoleLocked(nextRole)) return false;
+  if (activeRole === nextRole) return true;
+  activeRole = nextRole;
+  notifyStudioStateChanged();
+  return true;
+}
+
 export function getStudioState(): StudioVolatileStateSnapshot {
   return {
     theme: studioTheme,
+    activeRole,
+    pipelineStage,
+    compiledCandidateFileName,
     activeTab,
     isDirty,
     isSyncingDisk,
@@ -396,124 +271,177 @@ export function getStudioState(): StudioVolatileStateSnapshot {
       fleetRosterEtopsOnly
     },
     audit: {
-      active: isAuditModeActive,
+      active: activeRole === "audit",
       baseSlot: auditBaseSlot,
-      proposedSlot: auditProposedSlot
-    }
+      proposedSlot: auditProposedSlot,
+      rejection: auditRejectionRecord,
+      approvedFileName:
+        publishLoadedRecord?.gateStatus === "approved" ? publishLoadedRecord.fileName : null
+    },
+    publishRecord: publishLoadedRecord
   };
 }
 
 export function getStudioVolatileFlyerState(): StudioVolatileFlyerState {
   return {
+    packUrlDraft: volatileFlyerPackUrl,
     crewQrPayload: volatileFlyerCrewQr,
     stationHeader: volatileFlyerStationHeader
   };
 }
 
+export function setStudioVolatileFlyerPackUrl(raw: string): void {
+  volatileFlyerPackUrl = raw.trim();
+}
 export function setStudioVolatileFlyerCrewQr(raw: string): void {
   volatileFlyerCrewQr = raw.trim();
 }
-
 export function setStudioVolatileFlyerStationHeader(raw: string): void {
   volatileFlyerStationHeader = sanitizeUpperTitleField(raw, 64);
 }
-
 export function getStudioReleaseNotesDraft(): string {
   return volatileReleaseNotesDraft;
 }
 
 export function setStudioReleaseNotesDraft(raw: string): void {
+  if (volatileReleaseNotesDraft === raw) return;
   volatileReleaseNotesDraft = raw;
-}
-
-export function getStudioCompareOverride(): StudioCompareBaselineOverride | null {
-  return volatileCompareOverride;
-}
-
-export function setStudioCompareOverride(next: StudioCompareBaselineOverride | null): void {
-  if (volatileCompareOverride && volatileCompareOverride.snapshot !== next?.snapshot) {
-    releaseStudioSnapshotBinaries(volatileCompareOverride.snapshot);
+  if (activePack && pipelineStage !== "editing") {
+    invalidateStudioCompiledPipelineInternal();
+    syncRoleTabDomDisabledState();
   }
-  volatileCompareOverride = next;
-  authoringReviewedFingerprints.clear();
-  notifyStudioStateChanged();
 }
 
 export function getEffectiveStudioReviewBaseline(
   pack: StudioWorkspacePack
 ): StudioComparablePackSnapshot | null {
-  return volatileCompareOverride
-    ? volatileCompareOverride.snapshot
-    : (pack.autoBaseline ?? pack.folderSessionBaseline ?? null);
+  return (
+    lastApprovedBaseline ??
+    initialSessionBaseline ??
+    pack.autoBaseline ??
+    pack.folderSessionBaseline ??
+    null
+  );
 }
 
-export function clearStudioAuthoringReviewedState(): void {
-  authoringReviewedFingerprints.clear();
+export function isStudioReviewItemReviewed(itemId: string, reviewFingerprint: string): boolean {
+  return auditReviewedFingerprints.get(itemId) === reviewFingerprint;
 }
 
-export function isStudioReviewItemReviewed(
-  itemId: string,
-  reviewFingerprint: string,
-  forAudit = isAuditModeActive
-): boolean {
-  const map = forAudit ? auditReviewedFingerprints : authoringReviewedFingerprints;
-  return map.get(itemId) === reviewFingerprint;
-}
-
-export function toggleStudioReviewItemReviewed(
-  itemId: string,
-  reviewFingerprint: string,
-  forAudit = isAuditModeActive
-): boolean {
-  const map = forAudit ? auditReviewedFingerprints : authoringReviewedFingerprints;
-  const wasReviewed = map.get(itemId) === reviewFingerprint;
-  if (wasReviewed) map.delete(itemId);
-  else map.set(itemId, reviewFingerprint);
+export function toggleStudioReviewItemReviewed(itemId: string, reviewFingerprint: string): boolean {
+  const wasReviewed = auditReviewedFingerprints.get(itemId) === reviewFingerprint;
+  if (wasReviewed) auditReviewedFingerprints.delete(itemId);
+  else auditReviewedFingerprints.set(itemId, reviewFingerprint);
   notifyStudioStateChanged();
   return !wasReviewed;
 }
 
 export function countStudioReviewedDiffItems(
-  items: readonly { readonly id: string; readonly reviewFingerprint: string }[],
-  forAudit = isAuditModeActive
+  items: readonly { readonly id: string; readonly reviewFingerprint: string }[]
 ): number {
-  const map = forAudit ? auditReviewedFingerprints : authoringReviewedFingerprints;
-  return items.reduce((n, it) => (map.get(it.id) === it.reviewFingerprint ? n + 1 : n), 0);
+  return items.reduce(
+    (n, it) => (auditReviewedFingerprints.get(it.id) === it.reviewFingerprint ? n + 1 : n),
+    0
+  );
 }
 
-function releaseAuditSlotsVolatile(): void {
-  releaseStudioSnapshotBinaries(auditBaseSlot?.snapshot);
-  releaseStudioSnapshotBinaries(auditProposedSlot?.snapshot);
-  auditBaseSlot = null;
-  auditProposedSlot = null;
-  auditReviewedFingerprints.clear();
+export function recordStudioCompiledCandidate(params: {
+  readonly fileName: string;
+  readonly zipBytes: Uint8Array;
+  readonly proposedSnapshot: StudioComparablePackSnapshot;
+  readonly baselineSnapshot: StudioComparablePackSnapshot | null;
+}): void {
+  releaseAuditSlotsVolatile(true);
+  compiledCandidateFileName = params.fileName;
+  releasePublishRecordBytesVolatile();
+  auditRejectionRecord = null;
+  auditBaseSlot = params.baselineSnapshot
+    ? {
+        fileName: `BASELINE V${params.baselineSnapshot.version.toUpperCase()}`,
+        snapshot: params.baselineSnapshot,
+        archiveBytes: params.baselineSnapshot.binaryHolder.archiveBytes
+      }
+    : null;
+  auditProposedSlot = {
+    fileName: params.fileName,
+    snapshot: params.proposedSnapshot,
+    archiveBytes: params.zipBytes,
+    isCompiledCandidate: true
+  };
+  pipelineStage = "compiled";
+  notifyStudioStateChanged();
+}
+
+export function recordStudioAuditRejection(rejection: StudioAuditRejectionRecord): void {
+  auditRejectionRecord = rejection;
+  releasePublishRecordBytesVolatile();
+  if (activePack) pipelineStage = "compiled";
+  notifyStudioStateChanged();
+}
+
+export function recordStudioAuditApprovalPass(
+  approvedRecord: StudioPublishLoadedRecord,
+  approvedBaselineSnap?: StudioComparablePackSnapshot | null
+): void {
+  auditRejectionRecord = null;
+  releasePublishRecordBytesVolatile();
+  publishLoadedRecord = approvedRecord;
+  if (approvedRecord.packDownloadUrl && !volatileFlyerPackUrl) {
+    volatileFlyerPackUrl = approvedRecord.packDownloadUrl;
+  }
+  if (approvedBaselineSnap) lastApprovedBaseline = approvedBaselineSnap;
+  if (activePack) pipelineStage = "approved";
+  notifyStudioStateChanged();
+}
+
+export function setStudioPublishLoadedRecord(next: StudioPublishLoadedRecord | null): void {
+  releasePublishRecordBytesVolatile();
+  publishLoadedRecord = next;
+  if (next?.gateStatus === "approved") volatileFlyerPackUrl = next.packDownloadUrl;
+  notifyStudioStateChanged();
 }
 
 export function enterStudioStandaloneAuditMode(): void {
   releaseAuditSlotsVolatile();
-  isAuditModeActive = true;
+  activeRole = "audit";
   notifyStudioStateChanged();
 }
 
-export function setStudioAuditZipSlot(which: "base" | "proposed", next: StudioAuditZipSlot | null): void {
+export function setStudioAuditZipSlot(
+  which: "base" | "proposed",
+  next: StudioAuditZipSlot | null
+): void {
   const cur = which === "base" ? auditBaseSlot : auditProposedSlot;
-  if (cur && cur.snapshot !== next?.snapshot) releaseStudioSnapshotBinaries(cur.snapshot);
+  if (
+    cur &&
+    cur.snapshot !== next?.snapshot &&
+    cur.snapshot !== initialSessionBaseline &&
+    cur.snapshot !== lastApprovedBaseline
+  ) {
+    releaseStudioSnapshotBinaries(cur.snapshot);
+  }
   if (which === "base") auditBaseSlot = next;
   else auditProposedSlot = next;
+  auditRejectionRecord = null;
+  if (which === "proposed" && activePack && pipelineStage === "approved") {
+    pipelineStage = "compiled";
+    releasePublishRecordBytesVolatile();
+  }
   auditReviewedFingerprints.clear();
   notifyStudioStateChanged();
 }
 
 export function swapStudioAuditZipSlots(): void {
   [auditBaseSlot, auditProposedSlot] = [auditProposedSlot, auditBaseSlot];
+  auditRejectionRecord = null;
   auditReviewedFingerprints.clear();
   notifyStudioStateChanged();
 }
 
 export function exitStudioStandaloneAuditMode(): void {
-  releaseAuditSlotsVolatile();
-  if (!isAuditModeActive) return;
-  isAuditModeActive = false;
+  releaseAuditSlotsVolatile(true);
+  if (activeRole !== "audit") return;
+  activeRole = "create";
   notifyStudioStateChanged();
 }
 
@@ -535,9 +463,7 @@ export function updateStudioSelection(
 }
 
 function scheduleReadWriteFolderSync(pack: StudioWorkspacePack): void {
-  if (pack.sourceMode !== "folder_rw" || !pack.dirHandle || !diskSyncHandler) {
-    return;
-  }
+  if (pack.sourceMode !== "folder_rw" || !pack.dirHandle || !diskSyncHandler) return;
   diskSyncRevision += 1;
   const rev = diskSyncRevision;
   if (diskSyncTimer) clearTimeout(diskSyncTimer);
@@ -551,31 +477,23 @@ function scheduleReadWriteFolderSync(pack: StudioWorkspacePack): void {
       .then(async () => {
         if (activePack !== pack) return;
         await handler(pack);
-        if (activePack === pack && diskSyncRevision === rev) {
-          isDirty = false;
-        }
+        if (activePack === pack && diskSyncRevision === rev) isDirty = false;
       })
       .catch((err: unknown) => {
         if (activePack === pack) {
           isDirty = true;
-          diskSyncErrorHandler?.(
-            err instanceof Error ? err.message : "FOLDER SYNC FAILED"
-          );
+          diskSyncErrorHandler?.(err instanceof Error ? err.message : "FOLDER SYNC FAILED");
         }
       })
       .finally(() => {
-        if (activePack === pack && diskSyncRevision === rev) {
-          isSyncingDisk = false;
-        }
+        if (activePack === pack && diskSyncRevision === rev) isSyncingDisk = false;
         syncStudioHeaderModeReadoutDom();
       });
   }, 160);
 }
 
 export async function flushStudioReadWriteSyncNow(): Promise<void> {
-  if (!activePack || activePack.sourceMode !== "folder_rw" || !activePack.dirHandle) {
-    return;
-  }
+  if (!activePack || activePack.sourceMode !== "folder_rw" || !activePack.dirHandle) return;
   if (diskSyncTimer) {
     clearTimeout(diskSyncTimer);
     diskSyncTimer = null;
@@ -589,23 +507,21 @@ export async function flushStudioReadWriteSyncNow(): Promise<void> {
   try {
     await diskSyncChain;
     await diskSyncHandler(pack);
-    if (activePack === pack && diskSyncRevision === rev) {
-      isDirty = false;
-    }
+    if (activePack === pack && diskSyncRevision === rev) isDirty = false;
   } finally {
     isSyncingDisk = false;
     syncStudioHeaderModeReadoutDom();
   }
 }
 
-export function commitStudioPackMutation(options?: {
-  readonly silentRender?: boolean;
-}): void {
+export function commitStudioPackMutation(options?: { readonly silentRender?: boolean }): void {
   if (!activePack) return;
   isDirty = true;
+  if (pipelineStage !== "editing") invalidateStudioCompiledPipelineInternal();
   scheduleReadWriteFolderSync(activePack);
   if (options?.silentRender) {
     syncStudioHeaderModeReadoutDom();
+    syncRoleTabDomDisabledState();
     return;
   }
   notifyStudioStateChanged();
@@ -615,7 +531,14 @@ export function openStudioPackInMemory(
   pack: StudioWorkspacePack,
   initialTab: StudioTabId = "documents"
 ): void {
+  releaseAuditSlotsVolatile();
+  releasePublishRecordBytesVolatile();
   activePack = pack;
+  activeRole = "create";
+  pipelineStage = "editing";
+  compiledCandidateFileName = null;
+  initialSessionBaseline = pack.autoBaseline ?? pack.folderSessionBaseline ?? null;
+  lastApprovedBaseline = null;
   activeTab = initialTab;
   isDirty = false;
   resetVolatileSelectionsAndFlyer(pack);
@@ -623,7 +546,8 @@ export function openStudioPackInMemory(
 }
 
 export function setStudioActiveTab(tab: StudioTabId): void {
-  if (activeTab === tab) return;
+  if (activeTab === tab && activeRole === "create") return;
+  activeRole = "create";
   activeTab = tab;
   notifyStudioStateChanged();
 }
@@ -634,12 +558,17 @@ export function updateStudioPackName(nextNameRaw: string): void {
   if (cleaned === activePack.packName) return;
   activePack.packName = cleaned;
   isDirty = true;
+  invalidateStudioCompiledPipelineInternal();
   scheduleReadWriteFolderSync(activePack);
   notifyStudioStateChanged();
 }
 
 export function markStudioDirty(dirty = true): void {
-  if (isDirty === dirty) return;
+  if (dirty && activePack) invalidateStudioCompiledPipelineInternal();
+  if (isDirty === dirty) {
+    syncRoleTabDomDisabledState();
+    return;
+  }
   isDirty = dirty;
   notifyStudioStateChanged();
 }
@@ -650,30 +579,34 @@ export function dismissStudioCompactNotice(): void {
   notifyStudioStateChanged();
 }
 
-export function clearActiveStudioPackSource(): void {
+function clearVolatilePackAndBuffers(): void {
   releaseStudioSnapshotBinaries(activePack?.autoBaseline);
   releaseStudioSnapshotBinaries(activePack?.folderSessionBaseline);
   releaseStudioSnapshotBinaries(activePack?.previousBaseline);
+  releaseStudioSnapshotBinaries(initialSessionBaseline);
+  releaseStudioSnapshotBinaries(lastApprovedBaseline);
   releaseAuditSlotsVolatile();
-  isAuditModeActive = false;
+  releasePublishRecordBytesVolatile();
+  initialSessionBaseline = null;
+  lastApprovedBaseline = null;
+  compiledCandidateFileName = null;
+  pipelineStage = "editing";
+  activeRole = "create";
   activePack = null;
   activeTab = "documents";
   isDirty = false;
   resetVolatileSelectionsAndFlyer(null);
+}
+
+export function clearActiveStudioPackSource(): void {
+  clearVolatilePackAndBuffers();
   notifyStudioStateChanged();
 }
 
 export function resetStudioVolatileState(): void {
-  releaseStudioSnapshotBinaries(activePack?.autoBaseline);
-  releaseStudioSnapshotBinaries(activePack?.previousBaseline);
-  releaseAuditSlotsVolatile();
-  isAuditModeActive = false;
-  activePack = null;
-  activeTab = "documents";
-  isDirty = false;
+  clearVolatilePackAndBuffers();
   compactNoticeDismissed = false;
   studioTheme = "dark";
-  resetVolatileSelectionsAndFlyer(null);
   diskSyncHandler = null;
   diskSyncErrorHandler = null;
   restorePreStudioDomTheme();

@@ -25,8 +25,7 @@ const STUDIO_TAB_LABELS: Readonly<Record<StudioTabId, string>> = {
   tasks: "PAIN-POINT TASKS",
   loto: "LOTO CONFIG",
   phone_links: "PHONE & LINKS",
-  review: "REVIEW",
-  publish: "PUBLISH"
+  package: "PACKAGE"
 };
 
 const FILE_PATH_OR_NAME_RE =
@@ -111,11 +110,14 @@ export function buildStudioDiagnosticsReport(
   stateOverride?: StudioVolatileStateSnapshot
 ): string {
   const state = stateOverride ?? getStudioState();
-  const activeTabLabel = state.audit.active
-    ? "AUDIT MODE"
-    : state.pack
-      ? STUDIO_TAB_LABELS[state.activeTab]
-      : "LANDING";
+  const activeTabLabel =
+    state.activeRole === "audit"
+      ? "AUDIT"
+      : state.activeRole === "publish"
+        ? "PUBLISH"
+        : state.pack
+          ? STUDIO_TAB_LABELS[state.activeTab]
+          : "LANDING";
 
   const pack = state.pack;
   const auditSnap =

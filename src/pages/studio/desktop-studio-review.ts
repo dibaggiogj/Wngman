@@ -20,15 +20,10 @@ import {
 } from "@pages/studio/studio-review-print";
 import {
   countStudioReviewedDiffItems,
-  enterStudioStandaloneAuditMode,
   exitStudioStandaloneAuditMode,
-  getEffectiveStudioReviewBaseline,
-  getStudioCompareOverride,
-  getStudioReleaseNotesDraft,
   getStudioState,
   isStudioReviewItemReviewed,
   setStudioAuditZipSlot,
-  setStudioCompareOverride,
   swapStudioAuditZipSlots,
   toggleStudioReviewItemReviewed,
   type StudioAuditZipSlot,
@@ -215,12 +210,12 @@ export function mountStudioReviewWorkbench(
     );
     root.appendChild(pickersGrid);
 
-    if (!baseSlot || !propSlot || !proposedSnap) {
+    if (!propSlot || !proposedSnap) {
       root.appendChild(
         studioEl(
           "div",
           "empty-note",
-          "LOAD BASE .ZIP & PROPOSED .ZIP TO BEGIN AUDIT",
+          "LOAD PROPOSED .ZIP (+ OPTIONAL BASE .ZIP) TO BEGIN AUDIT",
           "studio-review-empty-audit"
         )
       );
@@ -228,78 +223,9 @@ export function mountStudioReviewWorkbench(
       return;
     }
   } else if (pack) {
-    const override = getStudioCompareOverride();
-    baselineSnap = getEffectiveStudioReviewBaseline(pack);
     proposedSnap = snapshotFromStudioPack(pack);
-    baselineLabel = override
-      ? `VS ${override.fileName.toUpperCase()} (V${override.snapshot.version.toUpperCase()})`
-      : pack.autoBaseline
-        ? `VS V${pack.autoBaseline.version.toUpperCase()}`
-        : baselineSnap
-          ? `VS FOLDER SNAPSHOT (V${baselineSnap.version.toUpperCase()})`
-          : "INITIAL RELEASE";
     packNameLabel = pack.packName || "UNTITLED PACK";
     packIdLabel = pack.packId;
-
-    const modeBar = studioEl("div", "studio-review-mode-bar", undefined, "studio-review-authoring-bar");
-    const baseReadout = studioEl(
-      "span",
-      "studio-stat-readout slashed-nums",
-      `BASELINE: ${baselineLabel}`,
-      "studio-review-baseline-readout"
-    );
-    const barActions = studioEl("div", "studio-inline-actions");
-    barActions.appendChild(
-      studioBtn(
-        "COMPARE AGAINST .ZIP",
-        "btn-secondary btn-xs",
-        () => {
-          void pickValidatedPass1ZipSlot()
-            .then((picked) => {
-              if (!picked) return;
-              runActiveReviewBinaryTeardown();
-              setStudioCompareOverride(picked);
-              showToast(`COMPARING AGAINST V${picked.snapshot.version.toUpperCase()}`, "info");
-            })
-            .catch((err: unknown) => {
-              showToast(
-                err instanceof Error ? err.message : "INVALID BASELINE .ZIP",
-                "error",
-                TOAST_NOTICE_MS
-              );
-            });
-        },
-        "btn-studio-compare-zip"
-      )
-    );
-
-    if (override) {
-      barActions.appendChild(
-        studioBtn(
-          "RESET BASELINE",
-          "btn-secondary btn-xs",
-          () => {
-            runActiveReviewBinaryTeardown();
-            setStudioCompareOverride(null);
-          },
-          "btn-studio-reset-baseline"
-        )
-      );
-    }
-
-    barActions.appendChild(
-      studioBtn(
-        "COMPARE TWO .ZIPS (READ-ONLY)",
-        "btn-secondary btn-xs",
-        () => {
-          teardownActiveStudioReviewInspector();
-          enterStudioStandaloneAuditMode();
-        },
-        "btn-studio-enter-audit-mode"
-      )
-    );
-    modeBar.append(baseReadout, barActions);
-    root.appendChild(modeBar);
   }
 
   if (!proposedSnap) {
@@ -308,14 +234,14 @@ export function mountStudioReviewWorkbench(
   }
 
   const diff = computeStudioReviewDiff(proposedSnap, baselineSnap);
-  const reviewedTotal = countStudioReviewedDiffItems(diff.items, auditMode);
+  const reviewedTotal = countStudioReviewedDiffItems(diff.items);
   if (statReadout) {
     statReadout.textContent = `${baselineLabel} • +${diff.addedCount} ADDED • ~${diff.modifiedCount} MODIFIED • -${diff.retiredCount} RETIRED • REVIEWED: ${reviewedTotal} / ${diff.items.length}`;
   }
 
   const filteredItems = diff.items.filter((item) => {
     if (activeStatusFilter === "unreviewed") {
-      if (isStudioReviewItemReviewed(item.id, item.reviewFingerprint, auditMode)) return false;
+      if (isStudioReviewItemReviewed(item.id, item.reviewFingerprint)) return false;
     } else if (activeStatusFilter !== "all" && item.change !== activeStatusFilter) {
       return false;
     }
@@ -334,10 +260,9 @@ export function mountStudioReviewWorkbench(
     packId: packIdLabel,
     baselineLabel,
     proposedVersion: proposedSnap.version,
-    modeLabel: auditMode ? "AUDIT MODE — READ ONLY (.ZIP VS .ZIP)" : "AUTHORING WORKSPACE",
-    ...(auditMode ? {} : { releaseNotes: getStudioReleaseNotesDraft() }),
+    modeLabel: "AUDIT — READ ONLY",
     diff,
-    isReviewedFn: (it) => isStudioReviewItemReviewed(it.id, it.reviewFingerprint, auditMode)
+    isReviewedFn: (it) => isStudioReviewItemReviewed(it.id, it.reviewFingerprint)
   };
 
   const grid = studioEl("div", "studio-review-grid");
@@ -439,12 +364,12 @@ export function mountStudioReviewWorkbench(
   stepperBar.append(prevBtn, nextBtn);
 
   if (activeItem) {
-    const isRev = isStudioReviewItemReviewed(activeItem.id, activeItem.reviewFingerprint, auditMode);
+    const isRev = isStudioReviewItemReviewed(activeItem.id, activeItem.reviewFingerprint);
     const railMarkBtn = studioBtn(
       "",
       isRev ? "btn-success btn-xs btn-with-icon" : "btn-secondary btn-xs btn-with-icon",
       () => {
-        toggleStudioReviewItemReviewed(activeItem.id, activeItem.reviewFingerprint, auditMode);
+        toggleStudioReviewItemReviewed(activeItem.id, activeItem.reviewFingerprint);
       },
       "btn-studio-review-mark-reviewed"
     );
@@ -479,7 +404,7 @@ export function mountStudioReviewWorkbench(
   } else {
     for (const item of filteredItems) {
       const isSelected = item.id === selectedReviewItemId;
-      const isRev = isStudioReviewItemReviewed(item.id, item.reviewFingerprint, auditMode);
+      const isRev = isStudioReviewItemReviewed(item.id, item.reviewFingerprint);
       const row = studioBtn(
         "",
         isSelected ? "studio-review-queue-row active" : "studio-review-queue-row",

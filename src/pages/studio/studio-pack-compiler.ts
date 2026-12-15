@@ -1,4 +1,5 @@
 import { validateSafePackDownloadZipUrl } from "@features/backup-io/pack-schemas";
+import { extractPass1ComparableBaselineFromZipBytes } from "@pages/studio/studio-changelog";
 import {
   appendChangelogOverflowToDirectoryArchive,
   compileMasterPackZipWithChangelog,
@@ -13,10 +14,12 @@ import {
   PackIdSchema
 } from "@pages/studio/studio-schemas";
 import {
-  clearStudioAuthoringReviewedState,
   flushStudioReadWriteSyncNow,
+  getEffectiveStudioReviewBaseline,
   getStudioReleaseNotesDraft,
+  getStudioState,
   markStudioDirty,
+  recordStudioCompiledCandidate,
   setStudioReleaseNotesDraft,
   updateStudioSelection,
   type StudioWorkspacePack
@@ -199,11 +202,14 @@ export async function executeStudioMasterPackCompile(
   }
 
   await flushStudioReadWriteSyncNow();
+  const baselineSnapshot = getEffectiveStudioReviewBaseline(pack);
   const compiled = await compileMasterPackZipWithChangelog(pack, {
     releaseNotes: getStudioReleaseNotesDraft()
   });
   const { zipBytes } = compiled;
   const fileName = formatMasterPackReleaseFilename(pack);
+  const proposedSnapshot =
+    extractPass1ComparableBaselineFromZipBytes(zipBytes).snapshot;
 
   if (
     pack.autoBaseline &&
@@ -215,7 +221,6 @@ export async function executeStudioMasterPackCompile(
   }
   pack.changelogEntries = compiled.activeEntries;
   pack.autoBaseline = compiled.currentSnap;
-  clearStudioAuthoringReviewedState();
   setStudioReleaseNotesDraft("");
 
   if (pack.sourceMode === "folder_rw" && pack.dirHandle) {
@@ -233,7 +238,16 @@ export async function executeStudioMasterPackCompile(
       zipBytes
     );
     markStudioDirty(false);
-    updateStudioSelection({});
+    if (getStudioState().pack === pack) {
+      recordStudioCompiledCandidate({
+        fileName,
+        zipBytes,
+        proposedSnapshot,
+        baselineSnapshot
+      });
+    } else {
+      updateStudioSelection({});
+    }
     return { fileName, zipBytes, savedToReleases: true };
   }
 
@@ -242,6 +256,15 @@ export async function executeStudioMasterPackCompile(
     fileName
   );
   markStudioDirty(false);
-  updateStudioSelection({});
+  if (getStudioState().pack === pack) {
+    recordStudioCompiledCandidate({
+      fileName,
+      zipBytes,
+      proposedSnapshot,
+      baselineSnapshot
+    });
+  } else {
+    updateStudioSelection({});
+  }
   return { fileName, zipBytes, savedToReleases: false };
 }

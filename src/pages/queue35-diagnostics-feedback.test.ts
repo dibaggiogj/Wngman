@@ -243,15 +243,15 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
   it("formats zero-trace /#studio diagnostics, bug-triage Markdown (including legacy items), and verifies Chakra Petch wOF2 font asset", () => {
     const pack = createBlankStudioPack("CONFIDENTIAL AIRLINE MASTER PACK");
     pack.companyProfile.companyFleets = ["737-800", "737-MAX8"];
-    openStudioPackInMemory(pack, "publish");
-    setStudioActiveTab("publish");
+    openStudioPackInMemory(pack, "package");
+    setStudioActiveTab("package");
     recordStudioDiagnosticError(
       "ZIP_OPEN",
       "Corrupt entry inside C:\\Packs\\secret-airline-pack.zip for N8918Q dl_tok999"
     );
 
     const studioReport = buildStudioDiagnosticsReport();
-    expect(studioReport).toContain("ACTIVE_VIEW: PUBLISH");
+    expect(studioReport).toContain("ACTIVE_VIEW: PACKAGE");
     expect(studioReport).toContain("FLEETS=2");
     expect(studioReport).toContain("[FILE_REDACTED]");
     expect(studioReport).not.toContain("CONFIDENTIAL AIRLINE MASTER PACK");

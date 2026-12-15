@@ -382,7 +382,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
       }
     ];
 
-    openStudioPackInMemory(pack, "publish");
+    openStudioPackInMemory(pack, "package");
 
     // Populate live Step 2 DLCREW1: Crew Access QR in volatile flyer RAM!
     const fakeInviteToken =
