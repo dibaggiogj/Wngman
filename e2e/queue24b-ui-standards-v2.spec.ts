@@ -342,7 +342,7 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
 
     await page.locator("#page-profile button", { hasText: "FEEDBACK & SUPPORT" }).click();
     await expectTouch44(page.locator("#btn-feedback-back-profile"), "<- PROFILE");
-    await page.locator("#page-feedback .fb-tab-btn", { hasText: "REPORT BUG" }).click();
+    await expect(page.locator("#btn-fb-type-bug")).toHaveClass(/active/);
     await expect(page.locator("#chk-feedback-attach-diagnostics")).toBeVisible();
     await page.click("#btn-feedback-back-profile");
 

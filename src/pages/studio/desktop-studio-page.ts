@@ -2,6 +2,12 @@ import "@shared/styles/studio.css";
 
 import { readBlobBytesCompat } from "@shared/lib/format";
 import { snapshotFromStudioPack } from "@pages/studio/studio-changelog";
+import {
+  bindStudioErrorForwarder,
+  clearStudioDiagnosticErrors,
+  copyStudioDiagnosticsToClipboard,
+  recordStudioDiagnosticError
+} from "@pages/studio/studio-diagnostics";
 import { computeStudioReviewDiff } from "@pages/studio/studio-diff-engine";
 import { prewarmStudioCardTokenizer } from "@pages/studio/studio-docs-folders";
 import {
@@ -97,6 +103,7 @@ function triggerWebkitDirectoryPicker(
           showToast("OPENED COMPANY FOLDER (READ-ONLY)", "info");
         })
         .catch((err: unknown) => {
+          recordStudioDiagnosticError("FOLDER_RO", err);
           showToast(
             err instanceof Error ? err.message : "UNABLE TO READ FOLDER",
             "error"
@@ -187,6 +194,38 @@ function openStudioGuidePreviewModal(): void {
   });
 }
 
+function buildStudioCopyDiagnosticsButtonEl(): HTMLButtonElement {
+  return studioBtn(
+    "COPY DIAGNOSTICS",
+    "btn-secondary",
+    () => {
+      void copyStudioDiagnosticsToClipboard().then((res) => {
+        if (res.ok) {
+          showToast("STUDIO DIAGNOSTICS COPIED", "success");
+          return;
+        }
+        openCustomModal({
+          id: "modal_studio_diagnostics_report",
+          title: "STUDIO DIAGNOSTICS",
+          size: "md",
+          closeOnBackdrop: true,
+          render: (bodyEl, handle) => {
+            const pre = document.createElement("pre");
+            pre.className = "doc-card-pre";
+            pre.textContent = res.report;
+            const actions = studioEl("div", "modal-actions");
+            actions.appendChild(
+              studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-diag-close")
+            );
+            bodyEl.append(pre, actions);
+          }
+        });
+      });
+    },
+    "btn-studio-copy-diagnostics"
+  );
+}
+
 function buildStudioGuideButtonEl(): HTMLButtonElement {
   const btn = studioBtn(
     "",
@@ -204,7 +243,9 @@ export function mountStudioPage(
   const { hostEl, onExitToMechanicApp } = options;
   document.body.classList.add("studio-mode-active");
   enterStudioVolatileTheme();
+  const unbindStudioErrorForwarder = bindStudioErrorForwarder();
   registerStudioDiskSyncHandler(syncStudioPackToDirectoryHandle, (errMsg) => {
+    recordStudioDiagnosticError("DISK_SYNC", errMsg);
     showToast(errMsg, "error");
   });
 
@@ -270,6 +311,7 @@ export function mountStudioPage(
         openLoadedPack(pack);
         showToast(`LOADED ${pack.packName}`, "success");
       } catch (err: unknown) {
+        recordStudioDiagnosticError("ZIP_OPEN", err);
         showToast(
           err instanceof Error ? err.message : "INVALID MASTER PACK .ZIP",
           "error"
@@ -312,7 +354,10 @@ export function mountStudioPage(
       const brandCluster = studioEl("div", "studio-brand-cluster");
       brandCluster.appendChild(studioEl("h1", "studio-brand-title", "DOWNLOCK STUDIO"));
       const topActions = studioEl("div", "studio-topbar-actions");
-      topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
+      topActions.append(
+        buildThemeSwitchEl(state.theme),
+        buildStudioGuideButtonEl()
+      );
       topBar.append(brandCluster, topActions);
 
       const notice = studioEl("section", "studio-compact-notice");
@@ -353,7 +398,11 @@ export function mountStudioPage(
         studioEl("div", "studio-mode-readout slashed-nums", "AUDIT MODE — READ ONLY", "studio-source-mode")
       );
       const actionsCol = studioEl("div", "studio-ws-actions");
-      actionsCol.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
+      actionsCol.append(
+        buildStudioCopyDiagnosticsButtonEl(),
+        buildThemeSwitchEl(state.theme),
+        buildStudioGuideButtonEl()
+      );
       wsHeader.append(idCol, actionsCol);
 
       const paneHost = studioEl("section", "studio-pane", undefined, "studio-tab-panel");
@@ -373,7 +422,11 @@ export function mountStudioPage(
       );
       brandCluster.appendChild(titleCol);
       const topActions = studioEl("div", "studio-topbar-actions");
-      topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
+      topActions.append(
+        buildStudioCopyDiagnosticsButtonEl(),
+        buildThemeSwitchEl(state.theme),
+        buildStudioGuideButtonEl()
+      );
       topBar.append(brandCluster, topActions);
 
       const panel = studioEl("section", "studio-landing-panel");
@@ -445,6 +498,7 @@ export function mountStudioPage(
     const actionsCol = studioEl("div", "studio-ws-actions");
     actionsCol.append(
       studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source"),
+      buildStudioCopyDiagnosticsButtonEl(),
       buildThemeSwitchEl(state.theme),
       buildStudioGuideButtonEl()
     );
@@ -521,6 +575,8 @@ export function mountStudioPage(
       document.body.classList.remove("studio-mode-active");
       teardownLazyStudioReviewWorkbench();
       destroyStudioPdfEngine();
+      unbindStudioErrorForwarder();
+      clearStudioDiagnosticErrors();
       resetStudioVolatileState();
       hostEl.textContent = "";
     }

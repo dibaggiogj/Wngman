@@ -1,3 +1,7 @@
+import {
+  recordBreadcrumb,
+  setDiagnosticsActiveModal
+} from "@shared/lib/diagnostics";
 import { setSterileModalStackActive } from "@shared/lib/sterile-cockpit";
 import { createUiIcon } from "@shared/ui/icons";
 import {
@@ -139,6 +143,8 @@ function bindGlobalModalKeysOnce(): void {
 
 function syncBackgroundScrollLockAndSterileState(): void {
   const active = modalStack.length > 0;
+  const top = modalStack[modalStack.length - 1];
+  setDiagnosticsActiveModal(top ? top.id : null);
   if (typeof document !== "undefined") {
     document
       .getElementById("main-scroll")
@@ -322,6 +328,7 @@ export function registerDismissibleOverlay(
     }
   };
   modalStack.push(entry);
+  recordBreadcrumb(`MODAL:open:${id}`);
   syncBackgroundScrollLockAndSterileState();
 
   return (): void => {
@@ -438,6 +445,7 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     close
   };
   modalStack.push(entryRef);
+  recordBreadcrumb(`MODAL:open:${id}`);
   host.appendChild(overlayEl);
   syncBackgroundScrollLockAndSterileState();
 

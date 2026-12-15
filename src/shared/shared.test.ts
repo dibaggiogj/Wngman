@@ -20,9 +20,12 @@ import {
   sortFleetCodes
 } from "@shared/config/fleets";
 import {
-  buildDiagnosticsReport,
+  APP_BUILD_ID,
   clearDiagnosticEvents,
-  recordDiagnosticError
+  getDiagnosticBreadcrumbs,
+  getDiagnosticEvents,
+  recordDiagnosticError,
+  scrubDiagnosticText
 } from "@shared/lib/diagnostics";
 import {
   formatDualClock,
@@ -306,9 +309,14 @@ describe("single-origin HTTP client security and captive-portal guards", () => {
       apiFetchJson("/api/weather?station=KDAL")
     ).rejects.toBeInstanceOf(ApiError);
 
-    const report = await buildDiagnosticsReport();
-    expect(report).toContain("CAPTIVE_PORTAL_HTML");
-    expect(report).not.toContain("Hotel Wi-Fi");
+    const events = getDiagnosticEvents();
+    expect(events.some((e) => e.code === "CAPTIVE_PORTAL_HTML")).toBe(true);
+    expect(JSON.stringify(events)).not.toContain("Hotel Wi-Fi");
+    expect(
+      getDiagnosticBreadcrumbs().some((b) =>
+        b.event.includes("HTTP:GET /api/weather -> 200")
+      )
+    ).toBe(true);
   });
 });
 
@@ -353,11 +361,18 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(afterPurge).toBeNull();
   });
 
-  it("strips unsafe characters from diagnostics error codes", async () => {
+  it("strips unsafe characters and scrubs PII/tokens/tails from diagnostics error codes", () => {
     clearDiagnosticEvents();
     recordDiagnosticError("weather fetch", "bad token: secret@gmail.com", 403);
-    const report = await buildDiagnosticsReport();
-    expect(report).toContain("WEATHER_FETCH:BAD_TOKEN:_SECRET_GMAIL_COM(403)");
+    const events = getDiagnosticEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.scope).toBe("WEATHER_FETCH");
+    expect(events[0]?.code).toContain("[REDACTED]");
+    expect(events[0]?.code).not.toContain("GMAIL");
+    expect(events[0]?.status).toBe(403);
+    expect(
+      scrubDiagnosticText("Bearer dl_secret123 tail N8918Q user@corp.com")
+    ).toBe("[REDACTED] tail [REDACTED] [REDACTED]");
   });
 
   it("enforces strict script-src 'self' CSP, downlockhud.app-only WebSocket connect-src, and /404.html no-store in public/_headers with zero OCR runtime dependencies", () => {
@@ -408,8 +423,7 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     );
     expect(indexHtmlRaw).not.toMatch(/[\u00A9\u00AE]/);
 
-    const diagReport = await buildDiagnosticsReport();
-    expect(diagReport.startsWith("DOWNLOCK HUD DIAGNOSTICS\n")).toBe(true);
+    expect(APP_BUILD_ID).toMatch(/^2\.0\.0\+([0-9a-f]{7}|dev)$/);
 
     // Verify monochrome 192x192 DL placeholder PNG has valid PNG header/IHDR, zero amber pixels, and renders D + L strokes
     const prepModPath = "../../scripts/prepare-static-assets.mjs";

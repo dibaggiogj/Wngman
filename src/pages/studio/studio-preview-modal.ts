@@ -32,32 +32,91 @@ type PdfDocumentProxy = PDFDocumentProxy & {
 type PdfLoadingTask = PDFDocumentLoadingTask;
 type PdfRenderTask = RenderTask;
 
+const STUDIO_PDF_WORKER_SRC = "/vendor/pdf.worker.min.mjs";
+
 let cachedPdfjs: PdfJsModule | null = null;
 let studioPdfWorker: PdfWorkerInstance | null = null;
+let studioPdfWorkerPort: Worker | null = null;
 let pdfPrewarmPromise: Promise<PdfJsModule> | null = null;
+
+function startRawStudioPdfWorker(): {
+  readonly port: Worker | null;
+  readonly ready: Promise<boolean>;
+} {
+  if (typeof Worker === "undefined") {
+    return { port: null, ready: Promise.resolve(false) };
+  }
+  try {
+    const port = new Worker(STUDIO_PDF_WORKER_SRC, { type: "module" });
+    const ready = new Promise<boolean>((resolve) => {
+      const done = (ok: boolean): void => {
+        port.removeEventListener("message", onMsg);
+        port.removeEventListener("error", onErr);
+        resolve(ok);
+      };
+      const onMsg = (): void => done(true);
+      const onErr = (): void => done(false);
+      port.addEventListener("message", onMsg);
+      port.addEventListener("error", onErr);
+    });
+    return { port, ready };
+  } catch {
+    return { port: null, ready: Promise.resolve(false) };
+  }
+}
 
 export function prewarmStudioPdfEngine(): Promise<PdfJsModule> {
   if (cachedPdfjs && studioPdfWorker && !studioPdfWorker.destroyed) {
     return Promise.resolve(cachedPdfjs);
   }
   if (pdfPrewarmPromise) return pdfPrewarmPromise;
+  const raw =
+    !studioPdfWorker || studioPdfWorker.destroyed
+      ? startRawStudioPdfWorker()
+      : { port: null, ready: Promise.resolve(false) };
+  if (raw.port) {
+    studioPdfWorkerPort = raw.port;
+  }
   pdfPrewarmPromise = loadLazyChunk(
     "STUDIO_PDFJS_DIST",
     () => import("pdfjs-dist")
   ).then(async (pdfjs) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
+    pdfjs.GlobalWorkerOptions.workerSrc = STUDIO_PDF_WORKER_SRC;
     cachedPdfjs = pdfjs;
     if (
       typeof Worker !== "undefined" &&
       (!studioPdfWorker || studioPdfWorker.destroyed)
     ) {
       try {
-        const w = pdfjs.PDFWorker.create({ name: "studio-pdf-worker" });
-        await w.promise;
-        studioPdfWorker = w;
+        const portReady =
+          raw.port !== null &&
+          (await raw.ready) &&
+          studioPdfWorkerPort === raw.port;
+        if (portReady && raw.port) {
+          const w = pdfjs.PDFWorker.create({
+            name: "studio-pdf-worker",
+            port: raw.port
+          });
+          await w.promise;
+          studioPdfWorker = w;
+        } else {
+          raw.port?.terminate();
+          if (studioPdfWorkerPort === raw.port) {
+            studioPdfWorkerPort = null;
+          }
+          if (pdfPrewarmPromise !== null) {
+            const w = pdfjs.PDFWorker.create({ name: "studio-pdf-worker" });
+            await w.promise;
+            studioPdfWorker = w;
+          }
+        }
       } catch {
         studioPdfWorker?.destroy();
         studioPdfWorker = null;
+        raw.port?.terminate();
+        if (studioPdfWorkerPort === raw.port) {
+          studioPdfWorkerPort = null;
+        }
       }
     }
     return pdfjs;
@@ -95,6 +154,14 @@ export function destroyStudioPdfEngine(): void {
     }
   }
   studioPdfWorker = null;
+  if (studioPdfWorkerPort) {
+    try {
+      studioPdfWorkerPort.terminate();
+    } catch {
+      // Ignore worker port teardown race
+    }
+  }
+  studioPdfWorkerPort = null;
 }
 
 export interface StudioRamPreviewHandle {

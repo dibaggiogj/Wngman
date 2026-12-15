@@ -1,40 +1,60 @@
-import { getHomeStation3 } from "@entities/profile/store";
 import {
-  APP_VERSION,
-  FEEDBACK_RATING_CATEGORIES
-} from "@shared/config/constants";
-import { buildDiagnosticsReport } from "@shared/lib/diagnostics";
+  assembleTechnicalDiagnostics,
+  copyDiagnosticsToClipboard,
+  formatDiagnosticsReportText
+} from "@features/feedback/diagnostics-report";
+import {
+  enqueuePendingBugReport,
+  FEEDBACK_AREAS,
+  flushPendingBugReports,
+  isQueueableFeedbackFailure,
+  loadPendingBugReports,
+  onPendingBugReportsChange,
+  submitFeedbackReportLive,
+  type FeedbackAreaId,
+  type FeedbackReportType
+} from "@features/feedback/pending-reports";
+import { APP_BUILD_ID, resolveAppEnv } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import { apiFetchJson } from "@shared/lib/http";
 import { createUiIcon } from "@shared/ui/icons";
-import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-type FeedbackTabKind = "FEEDBACK" | "BUG" | "FEATURE";
-type BugSeverity = "LOW" | "MEDIUM" | "HIGH";
-
-interface FeedbackSubmitResponse {
-  readonly ok: boolean;
-  readonly id?: string;
+function openDiagnosticsReportFallbackModal(report: string): void {
+  openCustomModal({
+    id: "modal_diagnostics_report_fallback",
+    title: "DIAGNOSTICS REPORT",
+    size: "md",
+    render: (bodyEl, handle) => {
+      const pre = document.createElement("pre");
+      pre.className = "doc-card-pre";
+      pre.textContent = report;
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "btn-secondary btn-full";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      actions.appendChild(closeBtn);
+      bodyEl.append(pre, actions);
+    }
+  });
 }
 
 export function mountFeedbackPage(container: HTMLElement): void {
-  container.innerHTML = "";
+  container.replaceChildren();
 
-  let activeTab: FeedbackTabKind = "FEEDBACK";
-  let bugSeverity: BugSeverity = "MEDIUM";
+  let reportType: FeedbackReportType = "bug";
+  let selectedArea: FeedbackAreaId | null = null;
+  let flagOffline = false;
+  let flagAlways = false;
   let attachDiagnostics = true;
+  let previewExpanded = false;
   let submitting = false;
+  let flushingPending = false;
 
-  const ratings: Record<string, number> = {};
-  for (const cat of FEEDBACK_RATING_CATEGORIES) {
-    ratings[cat.id] = 0;
-  }
-
-  // Unified Sub-Page Top Bar: Far-Left Crisp White `[ ← PROFILE ] | FEEDBACK & SUPPORT` (WP-4 / G-6)
+  // Top Bar: Far-Left Crisp White `[ ← PROFILE ] | FEEDBACK & SUPPORT`
   const header = document.createElement("div");
   header.className = "lib-subview-bar fb-top-bar";
   header.dataset.singleRow = "true";
@@ -50,308 +70,417 @@ export function mountFeedbackPage(container: HTMLElement): void {
     emitAppEvent("navigate", { page: "profile" })
   );
 
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "fb-title-cluster";
   const titleEl = document.createElement("h1");
   titleEl.className = "lib-subview-title fb-page-title";
   titleEl.textContent = "FEEDBACK & SUPPORT";
+  const buildMetaEl = document.createElement("span");
+  buildMetaEl.id = "fb-build-identity";
+  buildMetaEl.className = "fb-build-meta slashed-nums";
+  buildMetaEl.textContent = `V${APP_BUILD_ID} • ${resolveAppEnv().toUpperCase()}`;
+  titleWrap.append(titleEl, buildMetaEl);
+  header.append(backBtn, titleWrap);
 
-  header.append(backBtn, titleEl);
+  // Offline Pending Queue Banner (`SAVED OFFLINE • <N> PENDING` + `SEND PENDING`)
+  const pendingBanner = document.createElement("div");
+  pendingBanner.id = "fb-pending-banner";
+  pendingBanner.className = "fb-pending-banner hidden";
 
-  // Calm Offline Notice
-  const offlineBanner = document.createElement("div");
-  offlineBanner.className = "wx-offline-badge is-offline hidden";
-  setTwoDisplayHeading(
-    offlineBanner,
-    "DEVICE OFFLINE",
-    "RECONNECT TO WI-FI OR CELLULAR BEFORE SENDING",
-    " — "
-  );
+  const pendingLabel = document.createElement("span");
+  pendingLabel.id = "fb-pending-label";
+  pendingLabel.className = "fb-pending-label slashed-nums";
 
-  // 3-Tab Selector Bar (G-1 Flat Vertical-Divider Tabs)
-  const tabsBar = document.createElement("div");
-  tabsBar.className = "fb-tabs-bar";
-  tabsBar.dataset.singleRow = "true";
+  const sendPendingBtn = document.createElement("button");
+  sendPendingBtn.type = "button";
+  sendPendingBtn.id = "btn-feedback-send-pending";
+  sendPendingBtn.className = "btn-secondary fb-send-pending-btn";
+  sendPendingBtn.textContent = "SEND PENDING";
+  pendingBanner.append(pendingLabel, sendPendingBtn);
 
-  const fbTabBtn = document.createElement("button");
-  fbTabBtn.type = "button";
-  fbTabBtn.className = "fb-tab-btn active";
-  fbTabBtn.textContent = "FEEDBACK";
-
-  const bugTabBtn = document.createElement("button");
-  bugTabBtn.type = "button";
-  bugTabBtn.className = "fb-tab-btn";
-  bugTabBtn.textContent = "REPORT BUG";
-
-  const featTabBtn = document.createElement("button");
-  featTabBtn.type = "button";
-  featTabBtn.className = "fb-tab-btn";
-  featTabBtn.textContent = "FEATURE REQUEST";
-
-  tabsBar.append(fbTabBtn, bugTabBtn, featTabBtn);
-
-  // Form Section (G-5 Unboxed Canvas Section)
+  // Unboxed G-5 Standardized Form Stack
   const formCard = document.createElement("div");
   formCard.className = "fb-form-stack";
 
-  const dynamicSection = document.createElement("div");
-  dynamicSection.className = "fb-dynamic-section";
+  // 1. Type Chips (Flat G-1 Pills: BUG | SUGGESTION)
+  const typeGroup = document.createElement("div");
+  typeGroup.className = "field-group";
+  const typeLbl = document.createElement("label");
+  typeLbl.textContent = "REPORT TYPE";
+  const typeRow = document.createElement("div");
+  typeRow.className = "fb-tabs-bar";
+  typeRow.dataset.singleRow = "true";
 
-  const subjectGroup = document.createElement("div");
-  subjectGroup.className = "field-group hidden";
-  const subjectLbl = document.createElement("label");
-  subjectLbl.textContent = "SUMMARY TITLE";
-  const subjectInput = document.createElement("input");
-  subjectInput.type = "text";
-  subjectInput.maxLength = 100;
-  subjectInput.placeholder = "SHORT SUMMARY...";
-  subjectGroup.append(subjectLbl, subjectInput);
+  const bugTypeBtn = document.createElement("button");
+  bugTypeBtn.type = "button";
+  bugTypeBtn.id = "btn-fb-type-bug";
+  bugTypeBtn.className = "fb-tab-btn active";
+  bugTypeBtn.textContent = "BUG";
 
+  const sugTypeBtn = document.createElement("button");
+  sugTypeBtn.type = "button";
+  sugTypeBtn.id = "btn-fb-type-suggestion";
+  sugTypeBtn.className = "fb-tab-btn";
+  sugTypeBtn.textContent = "SUGGESTION";
+
+  typeRow.append(bugTypeBtn, sugTypeBtn);
+  typeGroup.append(typeLbl, typeRow);
+
+  // 2. Area Chips (Manual 1-Tap, No Default Required)
+  const areaGroup = document.createElement("div");
+  areaGroup.className = "field-group";
+  const areaLbl = document.createElement("label");
+  areaLbl.textContent = "AREA (OPTIONAL)";
+  const areaGrid = document.createElement("div");
+  areaGrid.className = "fb-chip-grid";
+
+  const areaButtons = new Map<FeedbackAreaId, HTMLButtonElement>();
+  for (const area of FEEDBACK_AREAS) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "fb-chip-btn";
+    chip.dataset.fbArea = area;
+    chip.textContent = area;
+    chip.setAttribute("aria-pressed", "false");
+    chip.addEventListener("click", () => {
+      selectedArea = selectedArea === area ? null : area;
+      syncChipStates();
+    });
+    areaButtons.set(area, chip);
+    areaGrid.appendChild(chip);
+  }
+  areaGroup.append(areaLbl, areaGrid);
+
+  // 3. Optional Context Toggle Chips
+  const flagsGroup = document.createElement("div");
+  flagsGroup.className = "field-group";
+  const flagsLbl = document.createElement("label");
+  flagsLbl.textContent = "CONTEXT (OPTIONAL)";
+  const flagsRow = document.createElement("div");
+  flagsRow.className = "fb-chip-row";
+
+  const offlineFlagBtn = document.createElement("button");
+  offlineFlagBtn.type = "button";
+  offlineFlagBtn.id = "btn-fb-flag-offline";
+  offlineFlagBtn.className = "fb-chip-btn";
+  offlineFlagBtn.textContent = "HAPPENED OFFLINE";
+  offlineFlagBtn.setAttribute("aria-pressed", "false");
+
+  const alwaysFlagBtn = document.createElement("button");
+  alwaysFlagBtn.type = "button";
+  alwaysFlagBtn.id = "btn-fb-flag-always";
+  alwaysFlagBtn.className = "fb-chip-btn";
+  alwaysFlagBtn.textContent = "HAPPENS EVERY TIME";
+  alwaysFlagBtn.setAttribute("aria-pressed", "false");
+
+  flagsRow.append(offlineFlagBtn, alwaysFlagBtn);
+  flagsGroup.append(flagsLbl, flagsRow);
+
+  // 4. Single Anonymous Prose Description Textarea (Standard #2 autocorrect preserved)
   const msgGroup = document.createElement("div");
   msgGroup.className = "field-group";
   const msgLbl = document.createElement("label");
-  msgLbl.textContent = "DETAILS / COMMENTS";
+  msgLbl.htmlFor = "inp-feedback-description";
+  msgLbl.textContent = "DESCRIPTION";
   const msgTextarea = document.createElement("textarea");
+  msgTextarea.id = "inp-feedback-description";
+  msgTextarea.className = "prose-free-text";
   msgTextarea.rows = 5;
   msgTextarea.maxLength = 2_000;
-  msgTextarea.placeholder = "SHARE WHAT WORKS WELL OR WHAT NEEDS IMPROVEMENT...";
+  msgTextarea.placeholder = "What happened, and what did you tap right before?";
   msgGroup.append(msgLbl, msgTextarea);
 
-  // Left-aligned Diagnostics Checkbox (WP-4)
+  // 5. INCLUDE TECHNICAL DIAGNOSTICS Toggle + Collapsible PREVIEW DIAGNOSTICS + Anonymous Notice
+  const diagSection = document.createElement("div");
+  diagSection.className = "fb-diag-section";
+
+  const diagTopRow = document.createElement("div");
+  diagTopRow.className = "fb-diag-top-row";
+
   const diagLabel = document.createElement("label");
-  diagLabel.className = "backup-cert-toggle-row fb-diag-checkbox hidden";
+  diagLabel.className = "backup-cert-toggle-row fb-diag-checkbox";
   const diagCheckbox = document.createElement("input");
   diagCheckbox.type = "checkbox";
   diagCheckbox.id = "chk-feedback-attach-diagnostics";
   diagCheckbox.checked = attachDiagnostics;
   const diagText = document.createElement("span");
-  diagText.textContent = "INCLUDE SANITIZED DIAGNOSTICS";
+  diagText.textContent = "INCLUDE TECHNICAL DIAGNOSTICS";
   diagLabel.append(diagCheckbox, diagText);
 
-  const submitBtn = document.createElement("button");
-  submitBtn.type = "button";
-  submitBtn.id = "btn-feedback-send";
-  submitBtn.className = "btn-primary btn-full";
-  submitBtn.textContent = "SEND FEEDBACK";
+  const previewToggleBtn = document.createElement("button");
+  previewToggleBtn.type = "button";
+  previewToggleBtn.id = "btn-feedback-preview-toggle";
+  previewToggleBtn.className = "btn-secondary fb-preview-toggle-btn";
+  previewToggleBtn.textContent = "PREVIEW DIAGNOSTICS";
+  previewToggleBtn.setAttribute("aria-expanded", "false");
 
-  formCard.append(
-    dynamicSection,
-    subjectGroup,
-    msgGroup,
-    diagLabel,
-    submitBtn
+  diagTopRow.append(diagLabel, previewToggleBtn);
+
+  const anonNotice = document.createElement("div");
+  anonNotice.id = "fb-anonymous-notice";
+  anonNotice.className = "fb-anon-notice";
+  setNonDanglingText(
+    anonNotice,
+    "ANONYMOUS — NO NAME, TAIL #, OR NOTES SENT"
   );
 
-  container.append(header, offlineBanner, tabsBar, formCard);
+  const previewPre = document.createElement("pre");
+  previewPre.id = "fb-diagnostics-preview";
+  previewPre.className = "fb-diag-preview-pre hidden";
 
-  const getSendVerb = (): string => {
-    if (activeTab === "BUG") return "SEND BUG REPORT";
-    if (activeTab === "FEATURE") return "SEND REQUEST";
-    return "SEND FEEDBACK";
+  diagSection.append(diagTopRow, anonNotice, previewPre);
+
+  // 6. Actions (Standard #6 Explicit Verbs: SEND REPORT + COPY DIAGNOSTICS)
+  const actionsRow = document.createElement("div");
+  actionsRow.className = "fb-actions-row";
+
+  const sendBtn = document.createElement("button");
+  sendBtn.type = "button";
+  sendBtn.id = "btn-feedback-send";
+  sendBtn.className = "btn-primary fb-action-btn";
+  sendBtn.textContent = "SEND REPORT";
+
+  const copyDiagBtn = document.createElement("button");
+  copyDiagBtn.type = "button";
+  copyDiagBtn.id = "btn-feedback-copy-diagnostics";
+  copyDiagBtn.className = "btn-secondary fb-action-btn";
+  copyDiagBtn.textContent = "COPY DIAGNOSTICS";
+
+  actionsRow.append(sendBtn, copyDiagBtn);
+
+  formCard.append(
+    typeGroup,
+    areaGroup,
+    flagsGroup,
+    msgGroup,
+    diagSection,
+    actionsRow
+  );
+  container.append(header, pendingBanner, formCard);
+
+  const syncPendingBanner = (count: number): void => {
+    pendingBanner.classList.toggle("hidden", count <= 0);
+    pendingLabel.textContent = `SAVED OFFLINE • ${count} PENDING`;
   };
 
-  const updateOfflineBanner = (): void => {
-    const offline = typeof navigator !== "undefined" && !navigator.onLine;
-    offlineBanner.classList.toggle("hidden", !offline);
+  const refreshPendingState = async (): Promise<void> => {
+    const items = await loadPendingBugReports();
+    syncPendingBanner(items.length);
   };
 
-  const renderFormMode = (): void => {
-    updateOfflineBanner();
-    fbTabBtn.classList.toggle("active", activeTab === "FEEDBACK");
-    bugTabBtn.classList.toggle("active", activeTab === "BUG");
-    featTabBtn.classList.toggle("active", activeTab === "FEATURE");
-    if (!submitting) {
-      submitBtn.textContent = getSendVerb();
+  const refreshDiagnosticsPreview = async (): Promise<void> => {
+    if (!previewExpanded) return;
+    previewPre.textContent = "LOADING DIAGNOSTICS SNAPSHOT...";
+    const snap = await assembleTechnicalDiagnostics();
+    if (previewExpanded) {
+      previewPre.textContent = formatDiagnosticsReportText(snap);
     }
-
-    dynamicSection.innerHTML = "";
-
-    if (activeTab === "FEEDBACK") {
-      subjectGroup.classList.add("hidden");
-      diagLabel.classList.add("hidden");
-      setTwoDisplayHeading(
-        msgLbl,
-        "COMMENTS / SUGGESTIONS",
-        "(OPTIONAL IF RATING STARS)",
-        " "
-      );
-      msgTextarea.placeholder =
-        "SHARE HOW DOWNLOCK HUD PERFORMS ON THE LINE OR IN THE HANGAR...";
-
-      const ratingsList = document.createElement("div");
-      ratingsList.className = "fb-star-list";
-
-      for (const cat of FEEDBACK_RATING_CATEGORIES) {
-        const row = document.createElement("div");
-        row.className = "star-row";
-
-        const lbl = document.createElement("span");
-        lbl.className = "star-row-label";
-        setNonDanglingText(lbl, cat.label);
-
-        const starsWrap = document.createElement("div");
-        starsWrap.className = "star-buttons";
-        starsWrap.dataset.singleRow = "true";
-        const currentScore = ratings[cat.id] ?? 0;
-
-        for (let star = 1; star <= 5; star++) {
-          const isLit = star <= currentScore;
-          const sBtn = document.createElement("button");
-          sBtn.type = "button";
-          sBtn.className = isLit ? "star-btn lit" : "star-btn";
-          sBtn.appendChild(createUiIcon("star", { filled: isLit }));
-          sBtn.setAttribute("aria-label", `${cat.label} ${star} STARS`);
-          sBtn.addEventListener("click", () => {
-            ratings[cat.id] = ratings[cat.id] === star ? 0 : star;
-            renderFormMode();
-          });
-          starsWrap.appendChild(sBtn);
-        }
-
-        row.append(lbl, starsWrap);
-        ratingsList.appendChild(row);
-      }
-      dynamicSection.appendChild(ratingsList);
-      return;
-    }
-
-    if (activeTab === "BUG") {
-      subjectGroup.classList.remove("hidden");
-      subjectLbl.textContent = "BUG SUMMARY";
-      subjectInput.placeholder = "E.G., CAMERA BUTTON CLIPPED";
-      msgLbl.textContent = "STEPS TO REPRODUCE";
-      msgTextarea.placeholder =
-        "DESCRIBE WHAT PAGE / BUTTON YOU TAPPED AND WHAT HAPPENED...";
-
-      const sevGroup = document.createElement("div");
-      sevGroup.className = "field-group";
-      const sevLbl = document.createElement("label");
-      sevLbl.textContent = "SEVERITY";
-
-      const sevRow = document.createElement("div");
-      sevRow.className = "severity-row";
-      for (const level of ["LOW", "MEDIUM", "HIGH"] as const) {
-        const pill = document.createElement("button");
-        pill.type = "button";
-        pill.className =
-          bugSeverity === level ? "sev-pill active" : "sev-pill";
-        pill.textContent = level;
-        pill.addEventListener("click", () => {
-          bugSeverity = level;
-          renderFormMode();
-        });
-        sevRow.appendChild(pill);
-      }
-      sevGroup.append(sevLbl, sevRow);
-      dynamicSection.appendChild(sevGroup);
-
-      diagCheckbox.checked = attachDiagnostics;
-      diagLabel.classList.remove("hidden");
-      return;
-    }
-
-    // FEATURE REQUEST
-    subjectGroup.classList.remove("hidden");
-    diagLabel.classList.add("hidden");
-    subjectLbl.textContent = "FEATURE IDEA TITLE";
-    subjectInput.placeholder = "E.G., NEW TOOL IDEA";
-    msgLbl.textContent = "HOW IT HELPS MECHANICS";
-    msgTextarea.placeholder =
-      "DESCRIBE HOW THIS FEATURE WOULD SAVE TIME OR IMPROVE SAFETY...";
   };
+
+  const syncChipStates = (): void => {
+    bugTypeBtn.classList.toggle("active", reportType === "bug");
+    bugTypeBtn.setAttribute("aria-pressed", String(reportType === "bug"));
+    sugTypeBtn.classList.toggle("active", reportType === "suggestion");
+    sugTypeBtn.setAttribute("aria-pressed", String(reportType === "suggestion"));
+
+    for (const [area, btn] of areaButtons.entries()) {
+      const active = selectedArea === area;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+
+    offlineFlagBtn.classList.toggle("active", flagOffline);
+    offlineFlagBtn.setAttribute("aria-pressed", String(flagOffline));
+    alwaysFlagBtn.classList.toggle("active", flagAlways);
+    alwaysFlagBtn.setAttribute("aria-pressed", String(flagAlways));
+
+    diagCheckbox.checked = attachDiagnostics;
+    previewToggleBtn.setAttribute("aria-expanded", String(previewExpanded));
+    previewToggleBtn.classList.toggle("active", previewExpanded);
+    previewPre.classList.toggle("hidden", !previewExpanded);
+  };
+
+  bugTypeBtn.addEventListener("click", () => {
+    reportType = "bug";
+    syncChipStates();
+  });
+  sugTypeBtn.addEventListener("click", () => {
+    reportType = "suggestion";
+    syncChipStates();
+  });
+
+  offlineFlagBtn.addEventListener("click", () => {
+    flagOffline = !flagOffline;
+    syncChipStates();
+  });
+  alwaysFlagBtn.addEventListener("click", () => {
+    flagAlways = !flagAlways;
+    syncChipStates();
+  });
 
   diagCheckbox.addEventListener("change", () => {
     attachDiagnostics = diagCheckbox.checked;
   });
 
-  fbTabBtn.addEventListener("click", () => {
-    activeTab = "FEEDBACK";
-    renderFormMode();
-  });
-  bugTabBtn.addEventListener("click", () => {
-    activeTab = "BUG";
-    renderFormMode();
-  });
-  featTabBtn.addEventListener("click", () => {
-    activeTab = "FEATURE";
-    renderFormMode();
+  previewToggleBtn.addEventListener("click", () => {
+    previewExpanded = !previewExpanded;
+    syncChipStates();
+    if (previewExpanded) {
+      void refreshDiagnosticsPreview();
+    }
   });
 
-  submitBtn.addEventListener("click", () => {
-    if (submitting) return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      showToast("OFFLINE — CONNECT TO SEND FEEDBACK", "info");
-      updateOfflineBanner();
-      return;
-    }
-
-    const titleText = subjectInput.value.trim();
-    const messageText = msgTextarea.value.trim();
-    const ratedCount = Object.values(ratings).filter((v) => v > 0).length;
-
-    if (activeTab === "FEEDBACK" && !messageText && ratedCount === 0) {
-      showToast("SELECT AT LEAST ONE STAR RATING OR ENTER A COMMENT", "error");
-      return;
-    }
-    if (activeTab !== "FEEDBACK" && (!titleText || !messageText)) {
-      showToast("ENTER BOTH A SUMMARY TITLE AND DETAILS", "error");
-      return;
-    }
-
-    submitting = true;
-    submitBtn.disabled = true;
-    submitBtn.textContent = "SENDING...";
-
+  copyDiagBtn.addEventListener("click", () => {
     void (async () => {
-      try {
-        const diagnostics =
-          activeTab === "BUG" && attachDiagnostics
-            ? await buildDiagnosticsReport()
-            : "";
-
-        await apiFetchJson<FeedbackSubmitResponse>("/api/feedback", {
-          method: "POST",
-          auth: "public",
-          body: {
-            category: activeTab,
-            station: getHomeStation3() || "---",
-            appVersion: APP_VERSION,
-            title: titleText.toUpperCase(),
-            message: messageText,
-            ...(activeTab === "FEEDBACK" ? { ratings } : {}),
-            ...(activeTab === "BUG" ? { severity: bugSeverity, diagnostics } : {})
-          },
-          diagnosticScope: "FEEDBACK"
-        });
-
-        subjectInput.value = "";
-        msgTextarea.value = "";
-        for (const cat of FEEDBACK_RATING_CATEGORIES) {
-          ratings[cat.id] = 0;
-        }
-        showToast("THANK YOU — SUBMISSION RECEIVED", "success");
-        renderFormMode();
-      } catch (err: unknown) {
-        showToast(
-          err instanceof Error ? err.message : "COULD NOT SEND WHILE OFFLINE",
-          "error"
-        );
-      } finally {
-        submitting = false;
-        submitBtn.disabled = false;
-        submitBtn.textContent = getSendVerb();
+      const res = await copyDiagnosticsToClipboard();
+      if (previewExpanded) {
+        previewPre.textContent = res.report;
+      }
+      if (res.ok) {
+        showToast("SANITIZED DIAGNOSTICS COPIED", "success");
+      } else {
+        openDiagnosticsReportFallbackModal(res.report);
       }
     })();
   });
 
+  sendPendingBtn.addEventListener("click", () => {
+    if (flushingPending) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showToast("STILL OFFLINE — REPORTS WILL SEND WHEN CONNECTED", "info");
+      return;
+    }
+    flushingPending = true;
+    sendPendingBtn.disabled = true;
+    sendPendingBtn.textContent = "SENDING...";
+    void flushPendingBugReports()
+      .then((res) => {
+        syncPendingBanner(res.remainingCount);
+        if (res.sentCount > 0) {
+          const codePart = res.lastReportCode ? ` • ${res.lastReportCode}` : "";
+          showToast(
+            `SENT ${res.sentCount} PENDING ${res.sentCount === 1 ? "REPORT" : "REPORTS"}${codePart}`,
+            "success"
+          );
+        } else if (res.remainingCount > 0) {
+          showToast("COULD NOT SEND PENDING REPORTS — WILL RETRY", "error");
+        }
+      })
+      .finally(() => {
+        flushingPending = false;
+        sendPendingBtn.disabled = false;
+        sendPendingBtn.textContent = "SEND PENDING";
+      });
+  });
+
+  const resetComposerAfterAccept = (): void => {
+    msgTextarea.value = "";
+    selectedArea = null;
+    flagOffline = false;
+    flagAlways = false;
+    syncChipStates();
+  };
+
+  sendBtn.addEventListener("click", () => {
+    if (submitting) return;
+    const rawDesc = msgTextarea.value.trim();
+    if (!rawDesc) {
+      showToast("ENTER A BRIEF DESCRIPTION BEFORE SENDING", "error");
+      msgTextarea.focus();
+      return;
+    }
+
+    submitting = true;
+    sendBtn.disabled = true;
+    sendBtn.textContent = "SENDING...";
+
+    const capturedType = reportType;
+    const capturedArea = selectedArea ?? undefined;
+    const capturedFlags =
+      flagOffline || flagAlways
+        ? {
+            ...(flagOffline ? { offline: true } : {}),
+            ...(flagAlways ? { always: true } : {})
+          }
+        : undefined;
+    const capturedIncludeDiag = attachDiagnostics;
+
+    void (async () => {
+      const frozenDiag = capturedIncludeDiag
+        ? await assembleTechnicalDiagnostics()
+        : undefined;
+
+      const queueOfflineFallback = async (): Promise<void> => {
+        const queued = await enqueuePendingBugReport({
+          type: capturedType,
+          ...(capturedArea ? { area: capturedArea } : {}),
+          ...(capturedFlags ? { flags: capturedFlags } : {}),
+          description: rawDesc,
+          includeDiagnostics: capturedIncludeDiag,
+          ...(frozenDiag ? { diagnostics: frozenDiag } : {})
+        });
+        resetComposerAfterAccept();
+        syncPendingBanner(queued.pendingCount);
+        showToast(
+          queued.droppedOldest
+            ? "SAVED OFFLINE (5/5 QUEUED — OLDEST REPLACED)"
+            : `SAVED OFFLINE • ${queued.pendingCount} PENDING`,
+          "info"
+        );
+      };
+
+      try {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          await queueOfflineFallback();
+          return;
+        }
+
+        const res = await submitFeedbackReportLive({
+          type: capturedType,
+          ...(capturedArea ? { area: capturedArea } : {}),
+          ...(capturedFlags ? { flags: capturedFlags } : {}),
+          description: rawDesc,
+          ...(frozenDiag ? { diagnostics: frozenDiag } : {})
+        });
+
+        resetComposerAfterAccept();
+        showToast(
+          res.reportCode
+            ? `REPORT SENT • ${res.reportCode}`
+            : "REPORT SENT — THANK YOU",
+          "success"
+        );
+        void flushPendingBugReports();
+      } catch (err: unknown) {
+        if (isQueueableFeedbackFailure(err)) {
+          await queueOfflineFallback();
+        } else {
+          showToast(
+            err instanceof Error ? err.message : "UNABLE TO SEND REPORT",
+            "error"
+          );
+        }
+      } finally {
+        submitting = false;
+        sendBtn.disabled = false;
+        sendBtn.textContent = "SEND REPORT";
+      }
+    })();
+  });
+
+  onPendingBugReportsChange((items) => {
+    syncPendingBanner(items.length);
+  });
+
   onAppEvent("navigate", ({ page }) => {
     if (page === "feedback") {
-      renderFormMode();
+      void refreshPendingState();
+      if (previewExpanded) {
+        void refreshDiagnosticsPreview();
+      }
     }
   });
 
-  if (typeof window !== "undefined") {
-    window.addEventListener("online", updateOfflineBanner);
-    window.addEventListener("offline", updateOfflineBanner);
-  }
-
-  renderFormMode();
+  syncChipStates();
+  void refreshPendingState();
 }

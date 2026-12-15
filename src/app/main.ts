@@ -39,9 +39,15 @@ import { mountLotoPage } from "@pages/aircraft/loto-page";
 import { mountOverviewPage } from "@pages/aircraft/overview-page";
 import { mountHomePage } from "@pages/home/home-page";
 import { mountProfilePage } from "@pages/profile/profile-page";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { IDB_STORES } from "@shared/config/constants";
+import {
+  bindGlobalDiagnosticsHooks,
+  recordBreadcrumb,
+  recordDiagnosticError
+} from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { isStudioHashRoute } from "@shared/lib/format";
+import { idbGet } from "@shared/storage/idb";
 import {
   bindVitePreloadErrorHandler,
   loadLazyChunk,
@@ -83,14 +89,7 @@ async function safeInitStore(
 
 let versionChangePromptOpen = false;
 function bindGlobalDatabaseAndRejectionHooks(): void {
-  window.addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
-    const reason = ev.reason;
-    const errCode =
-      (reason instanceof Error &&
-        reason.name.replace(/[^A-Za-z0-9_]/g, "_").toUpperCase().slice(0, 24)) ||
-      "UNHANDLED_REJECTION";
-    recordDiagnosticError("PROMISE", errCode);
-  });
+  bindGlobalDiagnosticsHooks();
 
   onAppEvent("idb_version_change", () => {
     if (versionChangePromptOpen) return;
@@ -163,6 +162,7 @@ function registerPoliteServiceWorker(): void {
   const revealUpdateBanner = (worker: ServiceWorker | null): void => {
     if (worker) waitingWorker = worker;
     swUpdateReadyPending = true;
+    recordBreadcrumb("SW:waiting");
     syncSwBannerSterileState();
     emitAppEvent("sw_update_ready", { buildHash: "next" });
   };
@@ -192,6 +192,7 @@ function registerPoliteServiceWorker(): void {
       try {
         const reg = await sw.register("/sw.js", { scope: "/" });
         registerSwRegistrationForLazyChunks(reg);
+        recordBreadcrumb("SW:active");
 
         const triggerThrottledUpdateCheck = (): void => {
           if (isStudioHashRoute(location.hash)) return;
@@ -255,18 +256,19 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   bindGlobalDatabaseAndRejectionHooks();
 
   await safeInitStore("PROFILE_INIT_ERR", initProfileStore);
-  await Promise.all([
-    safeInitStore("STORAGE_HEALTH_INIT_ERR", initStorageHealthStore),
-    safeInitStore("COMPANY_PACK_PREFS_INIT_ERR", initCompanyPackPrefsStore),
-    safeInitStore("SHIFT_RECAPS_INIT_ERR", initShiftRecapsStore),
-    safeInitStore("WORK_TIPS_INIT_ERR", initWorkScreenTipsStore),
-    safeInitStore("KNOWN_TAILS_INIT_ERR", initKnownTailsStore),
-    safeInitStore("LOTO_CFG_INIT_ERR", initLotoConfigStore),
-    safeInitStore("HOME_WS_INIT_ERR", initHomeWorkspaceStore),
-    safeInitStore("TASKS_INIT_ERR", initTasksStore),
-    safeInitStore("TOOLKIT_INIT_ERR", initToolLayoutStore),
-    safeInitStore("DOCS_INIT_ERR", initDocsStore)
-  ]);
+  const parallelStores: readonly (readonly [string, () => Promise<unknown>])[] = [
+    ["STORAGE_HEALTH_INIT_ERR", initStorageHealthStore],
+    ["COMPANY_PACK_PREFS_INIT_ERR", initCompanyPackPrefsStore],
+    ["SHIFT_RECAPS_INIT_ERR", initShiftRecapsStore],
+    ["WORK_TIPS_INIT_ERR", initWorkScreenTipsStore],
+    ["KNOWN_TAILS_INIT_ERR", initKnownTailsStore],
+    ["LOTO_CFG_INIT_ERR", initLotoConfigStore],
+    ["HOME_WS_INIT_ERR", initHomeWorkspaceStore],
+    ["TASKS_INIT_ERR", initTasksStore],
+    ["TOOLKIT_INIT_ERR", initToolLayoutStore],
+    ["DOCS_INIT_ERR", initDocsStore]
+  ];
+  await Promise.all(parallelStores.map(([code, fn]) => safeInitStore(code, fn)));
   await safeInitStore("AIRCRAFT_INIT_ERR", initAircraftStore);
   await safeInitStore("WEATHER_INIT_ERR", () =>
     initWeatherStore(getHomeStationIcao())
@@ -347,40 +349,32 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
       return;
     } else if (page === "library") {
       loader = () =>
-        loadLazyChunk("LIBRARY_CHUNK_ERR", () =>
-          import("@pages/library/library-page")
-        ).then(({ mountLibraryPage }) => {
-          mountIfPresent("page-library", mountLibraryPage);
-        });
-    } else if (page === "lobbies") {
+        loadLazyChunk("LIBRARY_CHUNK_ERR", () => import("@pages/library/library-page")).then(
+          (m) => mountIfPresent("page-library", m.mountLibraryPage)
+        );
+    } else if (page === "lobbies" || page === "comms") {
       loader = () =>
-        loadLazyChunk("LOBBIES_CHUNK_ERR", () =>
-          import("@pages/comms/comms-lazy-entry")
-        ).then(({ mountLobbiesPage }) => {
-          mountIfPresent("page-lobbies", mountLobbiesPage);
-          lobbiesMountedReady = true;
-        });
-    } else if (page === "comms") {
-      loader = () =>
-        loadLazyChunk("COMMS_CHUNK_ERR", () =>
-          import("@pages/comms/comms-lazy-entry")
-        ).then(({ mountCommsPage }) => {
-          mountIfPresent("page-comms", mountCommsPage);
+        loadLazyChunk(
+          page === "lobbies" ? "LOBBIES_CHUNK_ERR" : "COMMS_CHUNK_ERR",
+          () => import("@pages/comms/comms-lazy-entry")
+        ).then((m) => {
+          if (page === "lobbies") {
+            mountIfPresent("page-lobbies", m.mountLobbiesPage);
+            lobbiesMountedReady = true;
+          } else {
+            mountIfPresent("page-comms", m.mountCommsPage);
+          }
         });
     } else if (page === "feedback") {
       loader = () =>
-        loadLazyChunk("FEEDBACK_CHUNK_ERR", () =>
-          import("@pages/feedback/feedback-page")
-        ).then(({ mountFeedbackPage }) => {
-          mountIfPresent("page-feedback", mountFeedbackPage);
-        });
+        loadLazyChunk("FEEDBACK_CHUNK_ERR", () => import("@pages/feedback/feedback-page")).then(
+          (m) => mountIfPresent("page-feedback", m.mountFeedbackPage)
+        );
     } else if (page === "admin") {
       loader = () =>
-        loadLazyChunk("ADMIN_CHUNK_ERR", () =>
-          import("@pages/admin/admin-page")
-        ).then(({ mountAdminPage }) => {
-          mountIfPresent("page-admin", mountAdminPage);
-        });
+        loadLazyChunk("ADMIN_CHUNK_ERR", () => import("@pages/admin/admin-page")).then(
+          (m) => mountIfPresent("page-admin", m.mountAdminPage)
+        );
     }
     if (!loader) return;
     const p = loader().catch(() => {
@@ -447,49 +441,54 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 
   const regSync = (
     scope: Parameters<typeof registerTabSyncRehydrator>[0],
-    fn: () => Promise<void>
+    fn: () => Promise<unknown>,
+    libScope?: "docs" | "tasks" | "loto_config" | "toolkit"
   ): void => {
-    registerTabSyncRehydrator(scope, () => runWithUnsavedTrackingSuspended(fn));
+    registerTabSyncRehydrator(scope, () =>
+      runWithUnsavedTrackingSuspended(async () => {
+        await fn();
+        if (libScope) emitAppEvent("library_changed", { scope: libScope });
+      })
+    );
   };
   regSync("profile", async () => {
-    await initProfileStore();
-    await initCompanyPackPrefsStore();
-    await initWorkScreenTipsStore();
-    await initStorageHealthStore();
-    await initShiftRecapsStore();
+    await Promise.all([
+      initProfileStore(),
+      initCompanyPackPrefsStore(),
+      initWorkScreenTipsStore(),
+      initStorageHealthStore(),
+      initShiftRecapsStore()
+    ]);
   });
-  regSync("aircraft", async () => {
-    await initAircraftStore();
-  });
-  regSync("docs", async () => {
-    await initDocsStore();
-    emitAppEvent("library_changed", { scope: "docs" });
-  });
-  regSync("tasks", async () => {
-    await initTasksStore();
-    emitAppEvent("library_changed", { scope: "tasks" });
-  });
-  regSync("loto_config", async () => {
-    await initLotoConfigStore();
-    emitAppEvent("library_changed", { scope: "loto_config" });
-  });
-  regSync("known_tails", async () => {
-    await initKnownTailsStore();
-  });
-  regSync("home_workspace", async () => {
-    await initHomeWorkspaceStore();
-  });
-  regSync("toolkit", async () => {
-    await initToolLayoutStore();
-    emitAppEvent("library_changed", { scope: "toolkit" });
-  });
+  regSync("aircraft", initAircraftStore);
+  regSync("docs", initDocsStore, "docs");
+  regSync("tasks", initTasksStore, "tasks");
+  regSync("loto_config", initLotoConfigStore, "loto_config");
+  regSync("known_tails", initKnownTailsStore);
+  regSync("home_workspace", initHomeWorkspaceStore);
+  regSync("toolkit", initToolLayoutStore, "toolkit");
   initMultiTabSyncChannel();
+
+  const maybeFlushQueuedBugReports = (): void => {
+    if (isStudioHashRoute(location.hash) || !navigator.onLine) return;
+    void idbGet<{ readonly items?: readonly unknown[] }>(IDB_STORES.PROFILE_PREFS, "pending_bug_reports_v1")
+      .then((rec) => {
+        if (!isStudioHashRoute(location.hash) && rec?.items?.length) {
+          return loadLazyChunk("FEEDBACK_QUEUE_FLUSH", () => import("@features/feedback/pending-reports")).then((m) => m.flushPendingBugReports());
+        }
+        return undefined;
+      })
+      .catch(() => {});
+  };
+  window.addEventListener("online", maybeFlushQueuedBugReports);
+  maybeFlushQueuedBugReports();
 
   registerPoliteServiceWorker();
 }
 
 export async function bootstrapDownLockApp(): Promise<void> {
   bindVitePreloadErrorHandler();
+  bindGlobalDiagnosticsHooks();
 
   const toggleStudioShell = (studio: boolean): HTMLElement => {
     document

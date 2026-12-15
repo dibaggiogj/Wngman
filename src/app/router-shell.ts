@@ -32,7 +32,10 @@ import {
   openWhatsNewModal
 } from "@features/device-guides/device-guides";
 import { isAdminSessionUnlocked } from "@pages/admin/admin-auth";
-import { setDiagnosticsActivePage } from "@shared/lib/diagnostics";
+import {
+  recordBreadcrumb,
+  setDiagnosticsActivePage
+} from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { formatDualClock, isStudioHashRoute } from "@shared/lib/format";
 import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
@@ -331,6 +334,9 @@ export function navigateToPage(
     const target = resolveRequestedPage(requestedPage);
     currentActivePage = target;
     setDiagnosticsActivePage(`page-${target}`);
+    if (prevPage !== target) {
+      recordBreadcrumb(`NAV:${prevPage}->${target}`);
+    }
     syncSterileActivePage(target);
 
     const mainScroll = document.getElementById("main-scroll");

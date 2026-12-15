@@ -1,5 +1,10 @@
 import { LIMITS } from "@shared/config/constants";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import {
+  normalizeDiagnosticPath,
+  recordApiCorrelation,
+  recordBreadcrumb,
+  recordDiagnosticError
+} from "@shared/lib/diagnostics";
 
 export type ApiAuthMode = "public" | "crew" | "admin";
 
@@ -53,18 +58,16 @@ export class ApiError extends Error {
 
 function assertSameOriginPath(path: string, requireApiPrefix: boolean): string {
   const trimmed = path.trim();
+  const blockExternal = (): never => {
+    throw new ApiError("EXTERNAL_REQUEST_BLOCKED", "EXTERNAL_URL_FORBIDDEN", 0, false);
+  };
   if (
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
     trimmed.includes("\\") ||
     /^[a-zA-Z]+:/.test(trimmed)
   ) {
-    throw new ApiError(
-      "EXTERNAL_REQUEST_BLOCKED",
-      "EXTERNAL_URL_FORBIDDEN",
-      0,
-      false
-    );
+    blockExternal();
   }
   const baseOrigin =
     typeof window !== "undefined" &&
@@ -76,31 +79,16 @@ function assertSameOriginPath(path: string, requireApiPrefix: boolean): string {
   try {
     resolved = new URL(trimmed, baseOrigin);
   } catch {
-    throw new ApiError(
-      "EXTERNAL_REQUEST_BLOCKED",
-      "EXTERNAL_URL_FORBIDDEN",
-      0,
-      false
-    );
+    return blockExternal();
   }
   if (resolved.origin !== baseOrigin) {
-    throw new ApiError(
-      "EXTERNAL_REQUEST_BLOCKED",
-      "EXTERNAL_URL_FORBIDDEN",
-      0,
-      false
-    );
+    blockExternal();
   }
   if (
     requireApiPrefix &&
     (!trimmed.startsWith("/api/") || !resolved.pathname.startsWith("/api/"))
   ) {
-    throw new ApiError(
-      "INVALID_API_ROUTE",
-      "NON_API_PATH_FORBIDDEN",
-      0,
-      false
-    );
+    throw new ApiError("INVALID_API_ROUTE", "NON_API_PATH_FORBIDDEN", 0, false);
   }
   return trimmed;
 }
@@ -180,6 +168,27 @@ async function executeJsonRequest<T>(
   }
 
   const { signal, cleanup } = createTimedSignal(timeoutMs, options.signal);
+  const startedAt = Date.now();
+  const normPath = normalizeDiagnosticPath(safePath);
+  const failRes = (
+    res: Response | null,
+    diagCode: string,
+    apiCode: string,
+    msg: string,
+    status: number,
+    retryable: boolean
+  ): never => {
+    if (res && safePath.startsWith("/api/")) {
+      recordApiCorrelation({
+        path: normPath,
+        status: res.status,
+        cfRay: res.headers.get("cf-ray"),
+        requestId: res.headers.get("x-request-id")
+      });
+    }
+    recordDiagnosticError(scope, diagCode, status);
+    throw new ApiError(msg, apiCode, status, retryable);
+  };
 
   try {
     const response = await fetch(safePath, {
@@ -190,24 +199,28 @@ async function executeJsonRequest<T>(
       cache: "no-store",
       signal
     });
+    const elapsedMs = Math.max(0, Date.now() - startedAt);
+    recordBreadcrumb(`HTTP:${method} ${normPath} -> ${response.status} (${elapsedMs}ms)`);
 
     const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
 
     if (contentType.includes("text/html")) {
-      recordDiagnosticError(scope, "CAPTIVE_PORTAL_HTML", response.status);
-      throw new ApiError(
-        "NETWORK INTERCEPTED BY CAPTIVE PORTAL",
+      return failRes(
+        response,
         "CAPTIVE_PORTAL_HTML",
+        "CAPTIVE_PORTAL_HTML",
+        "NETWORK INTERCEPTED BY CAPTIVE PORTAL",
         response.status,
         true
       );
     }
 
     if (!contentType.includes("application/json")) {
-      recordDiagnosticError(scope, "NON_JSON_CONTENT_TYPE", response.status);
-      throw new ApiError(
-        "UNEXPECTED SERVER RESPONSE FORMAT",
+      return failRes(
+        response,
+        "NON_JSON_CONTENT_TYPE",
         "NON_JSON_RESPONSE",
+        "UNEXPECTED SERVER RESPONSE FORMAT",
         response.status,
         response.status >= 500
       );
@@ -217,10 +230,11 @@ async function executeJsonRequest<T>(
     try {
       parsed = await response.json();
     } catch {
-      recordDiagnosticError(scope, "INVALID_JSON_RESPONSE", response.status);
-      throw new ApiError(
-        "MALFORMED SERVER JSON RESPONSE",
+      return failRes(
+        response,
         "INVALID_JSON_RESPONSE",
+        "INVALID_JSON_RESPONSE",
+        "MALFORMED SERVER JSON RESPONSE",
         response.status,
         response.status >= 500
       );
@@ -249,10 +263,11 @@ async function executeJsonRequest<T>(
             ? errObj.errorDescription
             : `REQUEST FAILED (${response.status})`;
 
-      recordDiagnosticError(scope, errCode, response.status);
-      throw new ApiError(
-        errMsg,
+      return failRes(
+        response,
         errCode,
+        errCode,
+        errMsg,
         response.status,
         response.status === 429 || response.status >= 500
       );
@@ -261,10 +276,11 @@ async function executeJsonRequest<T>(
     if (options.schema) {
       const validated = options.schema.safeParse(parsed);
       if (!validated.success) {
-        recordDiagnosticError(scope, "SCHEMA_MISMATCH", 200);
-        throw new ApiError(
-          "INVALID RESPONSE PAYLOAD",
+        return failRes(
+          null,
+          "SCHEMA_MISMATCH",
           "SCHEMA_VALIDATION_FAILED",
+          "INVALID RESPONSE PAYLOAD",
           200,
           false
         );
@@ -281,6 +297,8 @@ async function executeJsonRequest<T>(
       err instanceof DOMException &&
       (err.name === "TimeoutError" || err.name === "AbortError");
     const code = isAbort ? "FETCH_TIMEOUT" : "NETWORK_OFFLINE";
+    const elapsedMs = Math.max(0, Date.now() - startedAt);
+    recordBreadcrumb(`HTTP:${method} ${normPath} -> ${code} (${elapsedMs}ms)`);
     recordDiagnosticError(scope, code);
     throw new ApiError(
       isAbort ? "REQUEST TIMED OUT" : "OFFLINE OR UNREACHABLE",

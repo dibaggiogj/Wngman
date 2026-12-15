@@ -19,7 +19,7 @@ import {
   type CommsRosterMember, type RoomSummaryStatus
 } from "@features/crew-comms/comms-hub";
 import {
-  exitPocketLock, refreshPocketLockUi, type PocketLockRoomContext
+  exitPocketLock, isPocketLockActive, refreshPocketLockUi, type PocketLockRoomContext
 } from "@features/crew-comms/pocket-lock-bridge";
 import {
   evaluateWebSocketCloseRetry, isPagesPreviewHostname, isReconnectHaltedByProbe,
@@ -33,6 +33,7 @@ import {
 } from "@features/crew-comms/sfu-voice";
 import { requestSingleUseRoomWsUrl } from "@features/crew-comms/ws-ticket";
 import { LIMITS } from "@shared/config/constants";
+import { recordBreadcrumb, registerCommsDiagnosticsProvider } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
 import { apiFetchJson } from "@shared/lib/http";
@@ -323,6 +324,7 @@ function connectActiveCommsRoom(target: {
     };
 
     ws.onclose = (ev: CloseEvent): void => {
+      recordBreadcrumb(`WS:close:${ev.code}`);
       if (activePingTimer) clearInterval(activePingTimer);
       activePingTimer = null;
       if (activeWs !== ws) return;
@@ -340,23 +342,23 @@ function connectActiveCommsRoom(target: {
         return;
       }
 
-      if (ev.code === 4429) {
+      const markRoomDisconnected = (): void => {
         roomState = { ...roomState, connected: false, connecting: false };
-        exitPocketLock(true);
-        void leaveVoiceChannel(true);
         emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
         refreshPocketLockUi();
         notifySyncUiStateChanged();
         notifyCommsUiListeners();
+      };
+
+      if (ev.code === 4429) {
+        exitPocketLock(true);
+        void leaveVoiceChannel(true);
+        markRoomDisconnected();
         showToast("ROOM AT CAPACITY (120 MAX) — TRY AGAIN SHORTLY", "info", TOAST_NOTICE_MS);
         return;
       }
 
-      roomState = { ...roomState, connected: false, connecting: false };
-      emitAppEvent("comms_room_changed", { roomId: target.roomId, connected: false });
-      refreshPocketLockUi();
-      notifySyncUiStateChanged();
-      notifyCommsUiListeners();
+      markRoomDisconnected();
 
       if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId || !isCrewUnlocked()) return;
       void evaluateWebSocketCloseRetry(ev.code, openedOnce).then((decision) => {
@@ -537,6 +539,21 @@ export function initCrewCommsFeature(): void {
       }
       return false;
     }
+  });
+  registerCommsDiagnosticsProvider(() => {
+    const v = getVoiceSnapshot();
+    const voiceMode = isPocketLockActive()
+      ? "pocket-lock"
+      : v.joined && v.hotMic
+        ? "hotmic"
+        : v.joined
+          ? "ptt"
+          : "idle";
+    const offline =
+      (typeof navigator !== "undefined" && !navigator.onLine) ||
+      (!roomState.connected && getWatchSocketSnapshot().state === "offline");
+    const commsState = !isCrewUnlocked() ? "locked" : offline ? "offline" : "live";
+    return { commsState, voiceMode };
   });
   registerCommsRoomBridge({
     inspectActiveRoom: (roomId) => ({

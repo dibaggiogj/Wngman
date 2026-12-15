@@ -634,7 +634,7 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
 }
 
 @media (max-width: 700px) {
-  .studio-topbar { gap: 8px; }
+  .studio-topbar { gap: 8px; flex-wrap: wrap; }
   .studio-brand-title { font-size: 0.94rem; letter-spacing: 0.04em; }
   .studio-theme-btn { min-width: 50px; padding: 8px 9px; font-size: 0.72rem; }
 }

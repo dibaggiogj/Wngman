@@ -444,11 +444,8 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       await page.setViewportSize({ width: 360, height: 800 });
       const wordmarkInfo = await page.evaluate(() => {
         const wm = document.getElementById("app-brand-wordmark")!;
+        const cs = getComputedStyle(wm);
         const before = getComputedStyle(wm, "::before");
-        const maskImg =
-          before.maskImage && before.maskImage !== "none"
-            ? before.maskImage
-            : before.getPropertyValue("-webkit-mask-image");
         const probe = document.createElement("span");
         probe.style.color = "var(--text-primary)";
         document.body.appendChild(probe);
@@ -457,14 +454,16 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
         const wmRect = wm.getBoundingClientRect();
         const qRect = document.getElementById("btn-brand-guide")!.getBoundingClientRect();
         return {
-          hasSvgMask: maskImg.includes("downlock-wordmark.svg"),
-          maskBg: before.backgroundColor,
+          hasWordmarkFont: cs.fontFamily.includes("DownLockWordmark"),
+          noSvgMask: !before.maskImage || before.maskImage === "none",
+          inkColor: cs.color,
           expectedInk,
           alignedRow: Math.abs((wmRect.top + wmRect.bottom) / 2 - (qRect.top + qRect.bottom) / 2) <= 3
         };
       });
-      expect(wordmarkInfo.hasSvgMask, `stencil mask @ ${theme}`).toBe(true);
-      expect(wordmarkInfo.maskBg, `monochrome var(--text-primary) @ ${theme}`).toBe(
+      expect(wordmarkInfo.hasWordmarkFont, `Chakra Petch DownLockWordmark @ ${theme}`).toBe(true);
+      expect(wordmarkInfo.noSvgMask, `no retired SVG mask @ ${theme}`).toBe(true);
+      expect(wordmarkInfo.inkColor, `monochrome var(--text-primary) @ ${theme}`).toBe(
         wordmarkInfo.expectedInk
       );
       expect(wordmarkInfo.alignedRow, `360px alignment @ ${theme}`).toBe(true);

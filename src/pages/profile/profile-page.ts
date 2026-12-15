@@ -44,11 +44,9 @@ import {
   COMMON_STATIONS_3,
   LIMITS
 } from "@shared/config/constants";
-import { copyDiagnosticsToClipboard } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform, normalizeStation3 } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   isCompactDisplayViewport,
   setTwoDisplayHeading
@@ -365,39 +363,11 @@ export function mountProfilePage(container: HTMLElement): void {
   const storageHealthLine = createStorageHealthIndicatorEl();
   const unifiedBackupControls = createUnifiedWorkspaceBackupControls();
 
-  const diagPair = document.createElement("div");
-  diagPair.className = "profile-action-pair";
-
   const privBtn = document.createElement("button");
   privBtn.type = "button";
-  privBtn.className = "btn-secondary";
+  privBtn.className = "btn-secondary btn-full";
   privBtn.textContent = "PRIVACY & HOW IT WORKS";
   privBtn.addEventListener("click", openPrivacyAndArchitectureModal);
-
-  const diagBtn = document.createElement("button");
-  diagBtn.type = "button";
-  diagBtn.className = "btn-secondary";
-  diagBtn.textContent = "COPY DIAGNOSTICS";
-  diagBtn.addEventListener("click", () => {
-    void (async () => {
-      const res = await copyDiagnosticsToClipboard();
-      if (res.ok) {
-        showToast("SANITIZED DIAGNOSTICS COPIED", "success");
-      } else {
-        openCustomModal({
-          title: "DIAGNOSTICS REPORT",
-          size: "md",
-          render: (bodyEl) => {
-            const pre = document.createElement("pre");
-            pre.className = "doc-card-pre";
-            pre.textContent = res.report;
-            bodyEl.appendChild(pre);
-          }
-        });
-      }
-    })();
-  });
-  diagPair.append(privBtn, diagBtn);
 
   const wipeBtn = createHardenedClearStorageButton({
     onExportBackupFirst: async () => {
@@ -415,7 +385,7 @@ export function mountProfilePage(container: HTMLElement): void {
   dataShell.bodyEl.append(
     storageHealthLine.lineEl,
     unifiedBackupControls.wrapEl,
-    diagPair,
+    privBtn,
     wipeBtn
   );
 

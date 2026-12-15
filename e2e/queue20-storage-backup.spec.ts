@@ -309,10 +309,14 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     expect(zipPath).toBeTruthy();
     const rawZipBytes = new Uint8Array(readFileSync(zipPath!));
 
-    // Verify COPY DIAGNOSTICS includes DISPLAY_MODE, STORAGE_PERSISTED, USED_MB, and LAST_BACKUP_DAYS_AGO
+    // Verify COPY DIAGNOSTICS moved into FEEDBACK & SUPPORT and includes DISPLAY_MODE, STORAGE_PERSISTED, USED_MB, and LAST_BACKUP_DAYS_AGO
+    await expect(
+      page.locator("#page-profile button", { hasText: "COPY DIAGNOSTICS" })
+    ).toHaveCount(0);
     await page
-      .locator("#page-profile button", { hasText: "COPY DIAGNOSTICS" })
+      .locator("#page-profile button", { hasText: "FEEDBACK & SUPPORT" })
       .click();
+    await page.click("#btn-feedback-copy-diagnostics");
     const diagDialog = page.locator(".modal-box", {
       hasText: "DIAGNOSTICS REPORT"
     });
@@ -323,6 +327,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await expect(diagDialog).toContainText("LAST_BACKUP_DAYS_AGO: 0");
     await diagDialog.locator(".modal-close-x").click();
     await expect(diagDialog).toHaveCount(0);
+    await page.click("#btn-feedback-back-profile");
 
     // 4. Verify 700ms CLEAR LOCAL STORAGE hold guard & Class 1 confirmation modal (closeOnBackdrop: false)
     const clearBtn = page.locator("#btn-clear-storage");

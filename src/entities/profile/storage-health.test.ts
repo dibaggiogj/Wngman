@@ -21,7 +21,7 @@ import {
   initWeatherStore
 } from "@entities/weather/store";
 import { IDB_STORES } from "@shared/config/constants";
-import { buildDiagnosticsReport } from "@shared/lib/diagnostics";
+import { getStorageDiagnosticsProvider } from "@shared/lib/diagnostics";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { idbClear, idbPut } from "@shared/storage/idb";
 import { deleteLocalPrefix, resetOpfsClientForTests } from "@shared/storage/opfs";
@@ -200,11 +200,14 @@ describe("Q20.1 — Storage Persistence, Soft-Gate, Dark Cockpit Health & Clear 
     );
     expect(shouldShowRiskBasedBackupStrip(untilMs + 1_000, ipadTab)).toBe(true);
 
-    const diag = await buildDiagnosticsReport();
-    expect(diag).toContain("DISPLAY_MODE:");
-    expect(diag).toContain("STORAGE_PERSISTED:");
-    expect(diag).toContain("USED_MB:");
-    expect(diag).toContain("LAST_BACKUP_DAYS_AGO:");
+    const provider = getStorageDiagnosticsProvider();
+    expect(provider).not.toBeNull();
+    const diag = await provider!();
+    expect(["STANDALONE", "BROWSER_TAB"]).toContain(diag.displayMode);
+    expect(typeof diag.storagePersisted).toBe("boolean");
+    expect(typeof diag.usedMb).toBe("string");
+    expect(diag.lastBackupDaysAgo).toMatch(/^\d+$/);
+    expect(diag.lastBackupDaysNum).toBe(Number(diag.lastBackupDaysAgo));
   });
 
   it("clears in-memory weather cache via clearWeatherMemoryCache()", async () => {

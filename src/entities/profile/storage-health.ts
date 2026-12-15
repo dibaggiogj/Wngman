@@ -97,27 +97,14 @@ function computeDurableProfileSignature(prof: ProfilePreferences): string {
 
 function sanitizeStorageHealthRecord(raw: unknown): StorageHealthRecord {
   const rec = (raw ?? {}) as Partial<StorageHealthRecord>;
+  const posInt = (v: unknown): number =>
+    typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
   return {
     key: STORAGE_HEALTH_PREFS_KEY,
     storagePersisted: Boolean(rec.storagePersisted),
-    unsavedChanges:
-      typeof rec.unsavedChanges === "number" &&
-      Number.isFinite(rec.unsavedChanges) &&
-      rec.unsavedChanges > 0
-        ? Math.floor(rec.unsavedChanges)
-        : 0,
-    lastBackupAt:
-      typeof rec.lastBackupAt === "number" &&
-      Number.isFinite(rec.lastBackupAt) &&
-      rec.lastBackupAt > 0
-        ? Math.floor(rec.lastBackupAt)
-        : 0,
-    backupStripDismissedUntil:
-      typeof rec.backupStripDismissedUntil === "number" &&
-      Number.isFinite(rec.backupStripDismissedUntil) &&
-      rec.backupStripDismissedUntil > 0
-        ? Math.floor(rec.backupStripDismissedUntil)
-        : 0,
+    unsavedChanges: posInt(rec.unsavedChanges),
+    lastBackupAt: posInt(rec.lastBackupAt),
+    backupStripDismissedUntil: posInt(rec.backupStripDismissedUntil),
     softGateBypassed: Boolean(rec.softGateBypassed),
     updatedAt:
       typeof rec.updatedAt === "number" && Number.isFinite(rec.updatedAt)
@@ -403,63 +390,48 @@ export function computeStorageHealthIndicator(
   env: StorageEnvironmentSnapshot = getCachedStorageEnvironment(),
   record: StorageHealthRecord = cachedRecord
 ): StorageHealthIndicator {
-  if (env.isLikelyPrivateMode) {
-    return {
-      tone: "red",
-      label: "TEMPORARY / PRIVATE MODE",
-      detail: "STORAGE WIPES WHEN TAB CLOSES — EXPORT BACKUP BEFORE EXITING",
-      env,
-      record
-    };
-  }
+  const ind = (
+    tone: StorageHealthTone,
+    label: string,
+    detail: string
+  ): StorageHealthIndicator => ({ tone, label, detail, env, record });
 
+  if (env.isLikelyPrivateMode) {
+    return ind(
+      "red",
+      "TEMPORARY / PRIVATE MODE",
+      "STORAGE WIPES WHEN TAB CLOSES — EXPORT BACKUP BEFORE EXITING"
+    );
+  }
   if (env.isNearlyFull) {
     const pct =
       env.quotaRatio !== null ? `${(env.quotaRatio * 100).toFixed(0)}%` : ">80%";
-    return {
-      tone: "amber",
-      label: "STORAGE NEARLY FULL",
-      detail: `${env.usedMb} MB USED (${pct}) — EXPORT BACKUP OR CLEAR OLD MEDIA`,
-      env,
-      record
-    };
+    return ind(
+      "amber",
+      "STORAGE NEARLY FULL",
+      `${env.usedMb} MB USED (${pct}) — EXPORT BACKUP OR CLEAR OLD MEDIA`
+    );
   }
-
   if ((env.platform.isIos || env.platform.isIpad) && !env.platform.isStandalone) {
-    return {
-      tone: "amber",
-      label: "SAFARI TAB — 7-DAY IDLE LIMIT",
-      detail: "INSTALL HOME SCREEN APP OR SAVE BACKUP (.ZIP) AFTER CHANGES",
-      env,
-      record
-    };
+    return ind(
+      "amber",
+      "SAFARI TAB — 7-DAY IDLE LIMIT",
+      "INSTALL HOME SCREEN APP OR SAVE BACKUP (.ZIP) AFTER CHANGES"
+    );
   }
-
-  if (env.platform.isStandalone) {
-    return {
-      tone: "neutral",
-      label: "PROTECTED — INSTALLED APP",
-      detail:
-        env.usedMb !== "UNKNOWN"
-          ? `${env.usedMb} MB ON THIS DEVICE`
-          : "STORED ON THIS DEVICE",
-      env,
-      record
-    };
-  }
-
-  return {
-    tone: "neutral",
-    label: record.storagePersisted
-      ? "PROTECTED — PERSISTENT STORAGE"
-      : "LOCAL BROWSER STORAGE",
-    detail:
-      env.usedMb !== "UNKNOWN"
-        ? `${env.usedMb} MB ON THIS DEVICE`
-        : "STORED ON THIS DEVICE",
-    env,
-    record
-  };
+  const neutralDetail =
+    env.usedMb !== "UNKNOWN"
+      ? `${env.usedMb} MB ON THIS DEVICE`
+      : "STORED ON THIS DEVICE";
+  return ind(
+    "neutral",
+    env.platform.isStandalone
+      ? "PROTECTED — INSTALLED APP"
+      : record.storagePersisted
+        ? "PROTECTED — PERSISTENT STORAGE"
+        : "LOCAL BROWSER STORAGE",
+    neutralDetail
+  );
 }
 
 function bindStorageHealthListenersOnce(): void {
@@ -488,11 +460,20 @@ function bindStorageHealthListenersOnce(): void {
 
 async function buildLiveStorageDiagnostics(): Promise<StorageDiagnosticsSnapshot> {
   const env = await probeStorageEnvironment();
+  const lastBackupDaysNum =
+    cachedRecord.lastBackupAt > 0
+      ? Math.max(0, Math.floor((Date.now() - cachedRecord.lastBackupAt) / 86_400_000))
+      : null;
+  const quotaPct =
+    env.quotaRatio !== null ? Number((env.quotaRatio * 100).toFixed(1)) : null;
   return {
     storagePersisted: cachedRecord.storagePersisted,
     displayMode: env.platform.isStandalone ? "STANDALONE" : "BROWSER_TAB",
     usedMb: env.usedMb,
-    lastBackupDaysAgo: formatLastBackupDaysAgo(cachedRecord.lastBackupAt)
+    lastBackupDaysAgo: formatLastBackupDaysAgo(cachedRecord.lastBackupAt),
+    lastBackupDaysNum,
+    quotaPct,
+    privateMode: env.isLikelyPrivateMode
   };
 }
 

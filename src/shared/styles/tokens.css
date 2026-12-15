@@ -2,6 +2,14 @@
    DownLock HUD — Design Tokens, Base Controls, Icons, Modals & Toasts
    ========================================================================== */
 
+@font-face {
+  font-family: "DownLockWordmark";
+  src: url("/fonts/chakra-petch-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root,
 html[data-theme="dark"],
 body[data-theme="dark"] {

@@ -418,37 +418,18 @@ body:has(#page-profile:not(.hidden)) .app-brand-bar { display: grid; }
 .app-brand-wordmark {
   grid-column: 1;
   justify-self: start;
-  position: relative;
   display: inline-flex;
   align-items: center;
-  width: 7.15rem;
-  height: 1.06rem;
-  font-size: 0.5rem;
-  font-weight: 900;
-  letter-spacing: 0;
+  font-family: "DownLockWordmark", ui-sans-serif, system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
   line-height: 1;
   text-transform: uppercase;
-  color: transparent;
+  color: var(--text-primary);
   white-space: nowrap;
-  overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  forced-color-adjust: none;
-}
-.app-brand-wordmark::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: var(--text-primary);
-  -webkit-mask-image: url("/downlock-wordmark.svg");
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: left center;
-  mask-image: url("/downlock-wordmark.svg");
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: left center;
-  pointer-events: none;
   forced-color-adjust: none;
 }
 
@@ -532,12 +513,16 @@ html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast
     max-width: none;
     padding: 2px 13px 4px 2px;
   }
-  .app-brand-wordmark { grid-column: 1; grid-row: 1; width: 5.75rem; height: 0.86rem; font-size: 0.45rem; letter-spacing: 0; }
+  .app-brand-wordmark { grid-column: 1; grid-row: 1; font-size: 24px; letter-spacing: 0.4px; }
   .app-brand-right { grid-column: 2; grid-row: 1; gap: 8px; }
   .btn-whats-new { padding: 8px; font-size: 0.68rem; gap: 5px; }
   .profile-guide-tip { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; text-align: left; font-size: 0.74rem; }
   .ac-plane-divider-img { height: 28px; max-width: 112px; }
   .wn-latest-banner:has(> .td-head-s) { flex-direction: column; align-items: flex-start; gap: 3px; }
+}
+
+@media (max-width: 420px) {
+  .app-brand-wordmark { font-size: clamp(13.5px, calc(13.5px + (100vw - 360px) * 0.14), 22px); letter-spacing: 0.2px; }
 }
 
 @media (max-height: 500px) {

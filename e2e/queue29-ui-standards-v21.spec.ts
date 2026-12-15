@@ -302,20 +302,19 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.waitForTimeout(2650);
     await expect(returnTopBtn).toHaveClass(/hidden/);
 
-    // Q29.2.B & Q29.3.8: FEEDBACK & SUPPORT unboxed G-5 stack & 360px-safe FEATURE IDEA TITLE placeholder
+    // Q29.2.B & Q35.2: FEEDBACK & SUPPORT unboxed G-5 stack, anonymous prose textarea & explicit action verbs
     await page.getByRole("button", { name: "FEEDBACK & SUPPORT" }).click();
     await expect(page.locator("#page-feedback .fb-form-stack")).not.toHaveClass(/card/);
-    await page.getByRole("button", { name: "FEATURE REQUEST", exact: true }).click();
-    const featInput = page.locator('#page-feedback input[placeholder="E.G., NEW TOOL IDEA"]');
-    await expect(featInput).toBeVisible();
-    const featPlaceholderFits = await featInput.evaluate((inp: HTMLInputElement) => {
-      const cs = window.getComputedStyle(inp);
-      const ctx = document.createElement("canvas").getContext("2d")!;
-      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      const availW = inp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      return ctx.measureText(inp.placeholder).width <= availW;
-    });
-    expect(featPlaceholderFits, "FEATURE IDEA TITLE placeholder fits at 360px").toBe(true);
+    await page.click("#btn-fb-type-suggestion");
+    await expect(page.locator("#btn-fb-type-suggestion")).toHaveClass(/active/);
+    await expect(page.locator("#inp-feedback-description")).toHaveAttribute(
+      "placeholder",
+      "What happened, and what did you tap right before?"
+    );
+    await expect(page.locator("#btn-feedback-send")).toHaveText("SEND REPORT");
+    await expect(page.locator("#btn-feedback-copy-diagnostics")).toHaveText(
+      "COPY DIAGNOSTICS"
+    );
 
     // 2. Q29.2.A: WEATHER unloaded "--" GUST -> live UPDATED • HH:MM, borderless 1px-hairline 2x2+1 grid, forecast ribbon & unboxed LIVE NEXRAD
     await page.click("#rail-btn-weather");

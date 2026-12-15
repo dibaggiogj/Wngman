@@ -1,10 +1,44 @@
-import { APP_BUILD_DATE, APP_NAME, APP_VERSION, LIMITS } from "@shared/config/constants";
-import { detectDevicePlatform } from "@shared/lib/format";
+import { APP_VERSION } from "@shared/config/constants";
+import { isStudioHashRoute } from "@shared/lib/format";
+
+declare const __APP_GIT_SHA__: string | undefined;
+declare const __APP_BUILD_ENV__: "prod" | "staging" | undefined;
+
+export const APP_GIT_SHA: string =
+  typeof __APP_GIT_SHA__ === "string" && /^[0-9a-f]{7}$/i.test(__APP_GIT_SHA__)
+    ? __APP_GIT_SHA__.toLowerCase()
+    : "dev";
+
+export const APP_BUILD_ID = `${APP_VERSION}+${APP_GIT_SHA}`;
+
+export function resolveAppEnv(): "prod" | "staging" {
+  const host = typeof window !== "undefined" ? (window.location?.hostname ?? "").toLowerCase() : "";
+  if (host === "downlockhud.app" || host === "www.downlockhud.app") return "prod";
+  if (host === "staging.downlockhud.app") return "staging";
+  return typeof __APP_BUILD_ENV__ === "string" && __APP_BUILD_ENV__ === "prod" ? "prod" : "staging";
+}
+
+export const MAX_DIAG_BREADCRUMBS = 25;
+export const MAX_DIAG_ERRORS = 15;
+
+export interface DiagnosticBreadcrumb {
+  readonly event: string;
+  readonly atUtc: string;
+}
 
 export interface DiagnosticEvent {
   readonly scope: string;
   readonly code: string;
+  readonly detail?: string;
   readonly status?: number;
+  readonly atUtc: string;
+}
+
+export interface ApiCorrelationSnapshot {
+  readonly path: string;
+  readonly status: number;
+  readonly cfRay: string | null;
+  readonly requestId: string | null;
   readonly atUtc: string;
 }
 
@@ -13,245 +47,145 @@ export interface StorageDiagnosticsSnapshot {
   readonly displayMode: "STANDALONE" | "BROWSER_TAB";
   readonly usedMb: string;
   readonly lastBackupDaysAgo: string;
+  readonly lastBackupDaysNum?: number | null;
+  readonly quotaPct?: number | null;
+  readonly privateMode?: boolean;
 }
 
-interface SwDiagnosticMeta {
-  readonly state: string;
-  readonly buildHash: string;
-  readonly precacheCount: number;
+export interface CommsDiagnosticsSnapshot {
+  readonly commsState: "locked" | "offline" | "live";
+  readonly voiceMode: "idle" | "ptt" | "hotmic" | "pocket-lock";
 }
 
-const ringBuffer: DiagnosticEvent[] = [];
-let activePageSlug = "page-home";
-let storageDiagProvider:
-  | (() => Promise<StorageDiagnosticsSnapshot> | StorageDiagnosticsSnapshot)
-  | null = null;
+const SCRUB_PATTERNS: readonly RegExp[] = [
+  /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
+  /\bdl_[A-Za-z0-9._~+/=-]{4,}/gi,
+  /\bDL[A-Z]{3,6}1:[^\s"'`,;)\]]+/gi,
+  /\bDL-[A-Z0-9]{4,6}-[A-Z0-9]{4,6}\b/gi,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+  /\bN[1-9](?:\d{2,4}[A-Z]{0,2}|\d{0,3}[A-Z]{1,2})\b/g,
+  /\b(?:C-[FG][A-Z]{3}|[0-9A-Z]{1,2}-[A-Z]{3,4}|[GDFB]-[0-9A-Z]{4}|JA\d{3}[0-9A-Z]|HL\d{4})\b/g
+];
 
-export function registerStorageDiagnosticsProvider(
-  provider:
-    | (() => Promise<StorageDiagnosticsSnapshot> | StorageDiagnosticsSnapshot)
-    | null
-): void {
-  storageDiagProvider = provider;
+export function scrubDiagnosticText(raw: string, maxLen = 160): string {
+  let out = raw.replace(/[\r\n\t]+/g, " ");
+  for (const re of SCRUB_PATTERNS) out = out.replace(re, "[REDACTED]");
+  return out.replace(/\s+/g, " ").trim().slice(0, maxLen);
 }
+
+export function normalizeDiagnosticPath(rawPath: string): string {
+  const parts = (rawPath.trim().replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0] || "/")
+    .split("/")
+    .filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const seg = parts[i]!;
+    const prev = (parts[i - 1] ?? "").toLowerCase();
+    if (prev === "aircraft") out.push(":tail");
+    else if (prev === "faa-shard") out.push(":shard");
+    else if (prev === "groups" || prev === "crew-groups" || prev === "lobbies" || prev === "rooms") out.push(":id");
+    else if (/^[0-9a-f-]{10,}$/i.test(seg) || seg.length > 28) out.push(":id");
+    else if (scrubDiagnosticText(seg, 64) === "[REDACTED]") out.push(":tail");
+    else out.push(seg.replace(/[^A-Za-z0-9._:-]/g, "_"));
+  }
+  return ("/" + out.join("/")).slice(0, 96);
+}
+
+const nowUtc = (): string => new Date().toISOString().slice(11, 19) + "Z";
+const isStudioNow = (): boolean => typeof location !== "undefined" && isStudioHashRoute(location.hash);
 
 function sanitizeToken(raw: string, maxLen = 40): string {
-  return raw
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9_:-]/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_|_$/g, "")
-    .slice(0, maxLen) || "UNKNOWN";
+  return (
+    scrubDiagnosticText(raw, maxLen * 2)
+      .toUpperCase()
+      .replace(/[^A-Z0-9_:\-[\]]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "")
+      .slice(0, maxLen) || "UNKNOWN"
+  );
 }
 
-export function setDiagnosticsActivePage(pageId: string): void {
-  activePageSlug = sanitizeToken(pageId, 32).toLowerCase();
+const breadcrumbRing: DiagnosticBreadcrumb[] = [];
+const errorRing: DiagnosticEvent[] = [];
+let lastApiCorrelation: ApiCorrelationSnapshot | null = null;
+let activePageSlug = "home";
+let activeModalId: string | null = null;
+let globalHooksBound = false;
+let storageDiagProvider: (() => Promise<StorageDiagnosticsSnapshot> | StorageDiagnosticsSnapshot) | null = null;
+let commsDiagProvider: (() => CommsDiagnosticsSnapshot) | null = null;
+let studioErrorForwarder: ((scope: string, message: string) => void) | null = null;
+
+export const registerStorageDiagnosticsProvider = (p: typeof storageDiagProvider): void => { storageDiagProvider = p; };
+export const getStorageDiagnosticsProvider = (): typeof storageDiagProvider => storageDiagProvider;
+export const registerCommsDiagnosticsProvider = (p: typeof commsDiagProvider): void => { commsDiagProvider = p; };
+export const getCommsDiagnosticsProvider = (): typeof commsDiagProvider => commsDiagProvider;
+export const registerStudioErrorForwarder = (fn: typeof studioErrorForwarder): void => { studioErrorForwarder = fn; };
+export const setDiagnosticsActivePage = (id: string): void => { activePageSlug = sanitizeToken(id, 32).toLowerCase().replace(/^page[-_]/, ""); };
+export const getDiagnosticsActivePage = (): string => activePageSlug;
+export const setDiagnosticsActiveModal = (id: string | null): void => { activeModalId = id ? sanitizeToken(id, 40).toLowerCase() : null; };
+export const getDiagnosticsActiveModal = (): string | null => activeModalId;
+export const getDiagnosticBreadcrumbs = (): readonly DiagnosticBreadcrumb[] => [...breadcrumbRing];
+export const getDiagnosticEvents = (): readonly DiagnosticEvent[] => [...errorRing];
+export const getLastApiCorrelation = (): ApiCorrelationSnapshot | null => lastApiCorrelation;
+
+export function recordBreadcrumb(event: string): void {
+  if (isStudioNow()) return;
+  const cleaned = scrubDiagnosticText(event, 110);
+  if (!cleaned) return;
+  breadcrumbRing.push({ event: cleaned, atUtc: nowUtc() });
+  if (breadcrumbRing.length > MAX_DIAG_BREADCRUMBS) breadcrumbRing.shift();
 }
 
-export function getDiagnosticsActivePage(): string {
-  return activePageSlug;
-}
-
-export function recordDiagnosticError(
-  scope: string,
-  code: string,
-  status?: number
-): void {
-  const entry: DiagnosticEvent = {
-    scope: sanitizeToken(scope, 28),
-    code: sanitizeToken(code, 44),
-    ...(typeof status === "number" && Number.isFinite(status) ? { status } : {}),
-    atUtc: new Date().toISOString().slice(11, 19) + "Z"
-  };
-
-  ringBuffer.push(entry);
-  if (ringBuffer.length > LIMITS.DIAGNOSTICS_RING_MAX) {
-    ringBuffer.splice(0, ringBuffer.length - LIMITS.DIAGNOSTICS_RING_MAX);
+export function recordDiagnosticError(scope: string, code: string, status?: number, detail?: string): void {
+  if (isStudioNow()) {
+    studioErrorForwarder?.(scope, detail ? `${code}: ${detail}` : code);
+    return;
   }
+  const cleanDetail = detail ? scrubDiagnosticText(detail, 120) : undefined;
+  errorRing.push({
+    scope: sanitizeToken(scope, 28),
+    code: sanitizeToken(code, 48),
+    ...(cleanDetail ? { detail: cleanDetail } : {}),
+    ...(typeof status === "number" && Number.isFinite(status) ? { status } : {}),
+    atUtc: nowUtc()
+  });
+  if (errorRing.length > MAX_DIAG_ERRORS) errorRing.shift();
+}
+export const recordDiagError = recordDiagnosticError;
+
+export function recordApiCorrelation(input: {
+  readonly path: string;
+  readonly status: number;
+  readonly cfRay?: string | null;
+  readonly requestId?: string | null;
+}): void {
+  if (isStudioNow()) return;
+  const cleanHdr = (v?: string | null): string | null =>
+    v ? v.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) || null : null;
+  lastApiCorrelation = {
+    path: normalizeDiagnosticPath(input.path),
+    status: input.status,
+    cfRay: cleanHdr(input.cfRay),
+    requestId: cleanHdr(input.requestId),
+    atUtc: nowUtc()
+  };
 }
 
 export function clearDiagnosticEvents(): void {
-  ringBuffer.length = 0;
+  errorRing.length = 0;
+  breadcrumbRing.length = 0;
+  lastApiCorrelation = null;
 }
 
-export function getDiagnosticEvents(): readonly DiagnosticEvent[] {
-  return [...ringBuffer];
-}
-
-async function queryServiceWorkerMeta(): Promise<SwDiagnosticMeta> {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
-    return { state: "UNSUPPORTED", buildHash: "NONE", precacheCount: 0 };
-  }
-
-  try {
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg) {
-      return { state: "UNREGISTERED", buildHash: "NONE", precacheCount: 0 };
-    }
-
-    const state = reg.waiting
-      ? "UPDATE_READY"
-      : reg.active
-        ? navigator.serviceWorker.controller
-          ? "ACTIVE_CONTROLLING"
-          : "ACTIVE_UNCONTROLLED"
-        : reg.installing
-          ? "INSTALLING"
-          : "REGISTERED";
-
-    const workerTarget = reg.active ?? navigator.serviceWorker.controller;
-    if (!workerTarget || typeof MessageChannel === "undefined") {
-      return { state, buildHash: "UNKNOWN", precacheCount: 0 };
-    }
-
-    return await new Promise<SwDiagnosticMeta>((resolve) => {
-      const channel = new MessageChannel();
-      const timer = setTimeout(() => {
-        resolve({ state, buildHash: "TIMEOUT", precacheCount: 0 });
-      }, 600);
-
-      channel.port1.onmessage = (ev: MessageEvent) => {
-        clearTimeout(timer);
-        const data = ev.data as { buildHash?: unknown; precacheCount?: unknown } | null;
-        const hash =
-          typeof data?.buildHash === "string"
-            ? sanitizeToken(data.buildHash, 16).toLowerCase()
-            : "UNKNOWN";
-        const count =
-          typeof data?.precacheCount === "number" ? data.precacheCount : 0;
-        resolve({ state, buildHash: hash, precacheCount: count });
-      };
-
-      try {
-        workerTarget.postMessage({ type: "GET_SW_META" }, [channel.port2]);
-      } catch {
-        clearTimeout(timer);
-        resolve({ state, buildHash: "ERR", precacheCount: 0 });
-      }
-    });
-  } catch {
-    return { state: "QUERY_ERR", buildHash: "NONE", precacheCount: 0 };
-  }
-}
-
-async function queryStorageEstimateSummary(): Promise<{
-  readonly quotaPct: string;
-  readonly usedMb: string;
-}> {
-  if (
-    typeof navigator === "undefined" ||
-    !navigator.storage ||
-    typeof navigator.storage.estimate !== "function"
-  ) {
-    return { quotaPct: "UNAVAILABLE", usedMb: "UNAVAILABLE" };
-  }
-
-  try {
-    const est = await navigator.storage.estimate();
-    const usedMb =
-      typeof est.usage === "number" && est.usage >= 0
-        ? (est.usage / (1024 * 1024)).toFixed(1)
-        : "UNKNOWN";
-    if (typeof est.usage === "number" && typeof est.quota === "number" && est.quota > 0) {
-      const pct = Math.min(100, Math.max(0, (est.usage / est.quota) * 100));
-      return { quotaPct: `${pct.toFixed(1)}%`, usedMb };
-    }
-    return { quotaPct: "UNKNOWN", usedMb };
-  } catch {
-    return { quotaPct: "ERR", usedMb: "ERR" };
-  }
-}
-
-async function resolveStorageDiagnostics(
-  isStandalone: boolean,
-  fallbackUsedMb: string
-): Promise<StorageDiagnosticsSnapshot> {
-  const defaultDisplay: "STANDALONE" | "BROWSER_TAB" = isStandalone
-    ? "STANDALONE"
-    : "BROWSER_TAB";
-  if (storageDiagProvider) {
-    try {
-      return await storageDiagProvider();
-    } catch {
-      // Fall back to direct browser storage query below
-    }
-  }
-  let persisted: boolean | null = null;
-  if (
-    typeof navigator !== "undefined" &&
-    navigator.storage &&
-    typeof navigator.storage.persisted === "function"
-  ) {
-    try {
-      persisted = await navigator.storage.persisted();
-    } catch {
-      persisted = null;
-    }
-  }
-  return {
-    storagePersisted: persisted,
-    displayMode: defaultDisplay,
-    usedMb: fallbackUsedMb,
-    lastBackupDaysAgo: "NEVER"
-  };
-}
-
-export async function buildDiagnosticsReport(): Promise<string> {
-  const platform = detectDevicePlatform();
-  const [swMeta, estSummary] = await Promise.all([
-    queryServiceWorkerMeta(),
-    queryStorageEstimateSummary()
-  ]);
-  const storageDiag = await resolveStorageDiagnostics(
-    platform.isStandalone,
-    estSummary.usedMb
-  );
-
-  const opfsSupported =
-    typeof navigator !== "undefined" &&
-    Boolean(navigator.storage && "getDirectory" in navigator.storage);
-  const onlineFlag =
-    typeof navigator !== "undefined" ? (navigator.onLine ? "ONLINE" : "OFFLINE") : "UNKNOWN";
-  const persistedLabel =
-    storageDiag.storagePersisted === null
-      ? "UNKNOWN"
-      : storageDiag.storagePersisted
-        ? "YES"
-        : "NO";
-
-  const recentCodes =
-    ringBuffer.length === 0
-      ? ["NONE"]
-      : ringBuffer.map((e) =>
-          e.status ? `${e.atUtc} ${e.scope}:${e.code}(${e.status})` : `${e.atUtc} ${e.scope}:${e.code}`
-        );
-
-  return [
-    `${APP_NAME.toUpperCase()} DIAGNOSTICS`,
-    `VERSION: ${APP_VERSION} (${APP_BUILD_DATE})`,
-    `ACTIVE_PAGE: ${activePageSlug.toUpperCase()}`,
-    `PLATFORM: ${platform.os.toUpperCase()} | STANDALONE: ${platform.isStandalone ? "YES" : "NO"}`,
-    `DISPLAY_MODE: ${storageDiag.displayMode} | STORAGE_PERSISTED: ${persistedLabel}`,
-    `NETWORK_FLAG: ${onlineFlag}`,
-    `SW_STATE: ${swMeta.state} | SW_HASH: ${swMeta.buildHash} | PRECACHE: ${swMeta.precacheCount}`,
-    `STORAGE_QUOTA_USED: ${estSummary.quotaPct} | USED_MB: ${storageDiag.usedMb} | LAST_BACKUP_DAYS_AGO: ${storageDiag.lastBackupDaysAgo} | OPFS_API: ${opfsSupported ? "YES" : "FALLBACK_IDB"}`,
-    `RECENT_CODES (${ringBuffer.length}): ${recentCodes.join(" ; ")}`
-  ].join("\n");
-}
-
-export async function copyDiagnosticsToClipboard(): Promise<{
-  readonly ok: boolean;
-  readonly report: string;
-}> {
-  const report = await buildDiagnosticsReport();
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(report);
-      return { ok: true, report };
-    } catch {
-      recordDiagnosticError("CLIPBOARD", "WRITE_DENIED");
-    }
-  }
-  return { ok: false, report };
+export function bindGlobalDiagnosticsHooks(): void {
+  if (globalHooksBound || typeof window === "undefined") return;
+  globalHooksBound = true;
+  window.addEventListener("error", (ev: ErrorEvent) => {
+    const msg = ev.error instanceof Error ? `${ev.error.name}: ${ev.error.message}` : ev.message || "WINDOW_ERROR";
+    recordDiagnosticError("WINDOW", "RUNTIME_ERROR", undefined, msg);
+  });
+  window.addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
+    const r = ev.reason;
+    recordDiagnosticError("PROMISE", r instanceof Error ? r.name : "UNHANDLED_REJECTION", undefined, r instanceof Error ? r.message : typeof r === "string" ? r : undefined);
+  });
 }

@@ -1,5 +1,5 @@
 import { IDB_STORES } from "@shared/config/constants";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { recordBreadcrumb, recordDiagnosticError } from "@shared/lib/diagnostics";
 import { makeId } from "@shared/lib/format";
 import {
   idbDelete,
@@ -203,6 +203,7 @@ async function ensureBackendMode(): Promise<BackendMode> {
     }
 
     recordDiagnosticError("OPFS", "INIT_FALLBACK_IDB");
+    recordBreadcrumb("STORAGE:idb_fallback");
     backendMode = "idb_fallback";
     return backendMode;
   })();
@@ -240,6 +241,7 @@ export async function writeLocalBinary(
       }
       recordDiagnosticError("OPFS", res.code);
       if (res.code === "QUOTA_EXCEEDED") {
+        recordBreadcrumb("STORAGE:quota_exceeded");
         throw new DOMException(
           "Device storage quota exceeded",
           "QuotaExceededError"

@@ -1,5 +1,6 @@
 import type { MechanicGuideRootId } from "./device-guides";
-import { APP_NAME, APP_VERSION, WHATS_NEW_RELEASES } from "@shared/config/constants";
+import { APP_NAME, WHATS_NEW_RELEASES } from "@shared/config/constants";
+import { APP_BUILD_ID, resolveAppEnv } from "@shared/lib/diagnostics";
 import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import {
@@ -254,8 +255,9 @@ export function openPrivacyAndArchitectureModal(): void {
 
 export function openWhatsNewModalBody(): void {
   let activeTab: "highlights" | "changelog" = "highlights";
+  const envTag = resolveAppEnv().toUpperCase();
   openCustomModal({
-    title: `WHAT'S NEW — V${APP_VERSION}`,
+    title: `WHAT'S NEW — V${APP_BUILD_ID} (${envTag})`,
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {

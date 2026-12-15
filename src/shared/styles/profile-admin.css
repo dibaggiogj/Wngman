@@ -222,28 +222,48 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .history-recap-copy-btn { min-height: 44px; min-width: 84px; padding: 8px 14px; font-size: 0.75rem; font-weight: 900; }
 .profile-version-footer { align-self: center; min-height: 44px; padding: 8px 16px; background: transparent; border: 1px solid transparent; color: var(--text-dim); font-size: 0.72rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 
-/* FEEDBACK & SUPPORT: Far-Left Crisp White Back Bar, G-1 Flat Tabs, 1px-Divided Ratings & Left-Aligned Diagnostics */
-.fb-top-bar { justify-content: flex-start; gap: 12px; }
+/* FEEDBACK & SUPPORT: Far-Left Crisp White Back Bar, G-1 Flat Type Tabs, Manual Area/Context Chips & Zero-PII Diagnostics */
+.fb-top-bar { justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
 .fb-top-bar .lib-subview-back-btn { color: var(--text); }
+.fb-title-cluster { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: 1 1 180px; flex-wrap: wrap; min-width: 0; }
 .fb-page-title { text-align: left; }
+.fb-build-meta { font-size: 0.7rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; white-space: nowrap; }
+
+.fb-pending-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); }
+.fb-pending-label { font-size: 0.78rem; font-weight: 900; letter-spacing: 0.03em; }
+.fb-send-pending-btn { min-height: 44px; padding: 8px 12px; font-size: 0.75rem; font-weight: 900; white-space: nowrap; }
+
 .fb-form-stack { display: flex; flex-direction: column; gap: 12px; padding: 0; background: transparent; border: none; }
-.fb-dynamic-section { display: flex; flex-direction: column; gap: 10px; }
-.fb-star-list { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--border); }
-.fb-diag-checkbox { justify-content: flex-start; }
 
 .fb-tabs-bar { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
 .fb-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .fb-tab-btn + .fb-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
 .fb-tab-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
 
-.severity-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.sev-pill { min-height: 44px; padding: 10px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); font-size: 0.8rem; font-weight: 900; color: var(--text); }
-.sev-pill.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
-.star-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 4px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.star-row-label { font-size: 0.8rem; font-weight: 800; }
-.star-buttons { display: flex; gap: 4px; }
-.star-btn { width: 44px; min-width: 44px; height: 44px; padding: 0; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; }
-.star-btn.lit { color: var(--accent-ink); }
+.fb-chip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fb-chip-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fb-chip-btn { min-height: 44px; padding: 8px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.74rem; font-weight: 900; line-height: 1.2; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+@media (hover: hover) {
+  .fb-chip-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); background-color: var(--surface-hover); }
+}
+.fb-chip-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
+
+.fb-diag-section { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+.fb-diag-top-row { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.fb-diag-checkbox { flex: 1 1 220px; justify-content: flex-start; }
+.fb-preview-toggle-btn { min-height: 44px; padding: 8px 12px; font-size: 0.74rem; font-weight: 900; white-space: nowrap; }
+.fb-preview-toggle-btn.active { border-color: var(--accent); color: var(--accent-ink); background-color: var(--accent-tint); }
+.fb-anon-notice { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; padding: 0 2px; }
+.fb-diag-preview-pre { margin: 0; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: transparent; color: var(--text-muted); font-size: 0.72rem; font-weight: 700; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; font-variant-numeric: slashed-zero tabular-nums; }
+
+.fb-actions-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
+.fb-action-btn { min-height: 46px; width: 100%; font-size: 0.8rem; font-weight: 900; }
+
+@media (max-width: 700px) {
+  .fb-chip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fb-chip-row,
+  .fb-actions-row { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* OWNER ADMIN PANEL & CREW MULTI-GROUP / GRACE CONTROLS */
 .crew-grace-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 13px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.78rem; font-weight: 900; }

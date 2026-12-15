@@ -613,8 +613,9 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await page
       .locator("#page-profile button", { hasText: "FEEDBACK & SUPPORT" })
       .click();
-    const firstStarBtn = page.locator("#page-feedback .star-btn").first();
-    await expectTouch44(firstStarBtn);
+    await expectTouch44(page.locator("#btn-fb-type-bug"));
+    await expectTouch44(page.locator("#btn-feedback-send"));
+    await expectTouch44(page.locator("#btn-feedback-copy-diagnostics"));
     await assertCleanPortraitGeometry(page, "FEEDBACK@360x800");
   });
 
