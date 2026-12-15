@@ -111,33 +111,39 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-toolbox");
     await expect(
-      page.locator('.toolbox-tool-card[data-tool-id="custom-calc"]')
+      page.locator('.toolbox-tool-card[data-tool-id="calc"]')
     ).toBeVisible();
+    await expect(
+      page.locator('.toolbox-tool-card[data-tool-id="custom-calc"]')
+    ).toHaveCount(0);
 
     await page.click("#btn-toolbox-config-toggle");
     const barBtn = page.locator(
-      '[data-cfg-tool-id="custom-calc"] button[data-placement="bar"]'
+      '[data-cfg-tool-id="calc"] button[data-placement="bar"]'
     );
-    await expectTouch44(barBtn, "CUSTOM CALC -> BAR");
+    await expectTouch44(barBtn, "CALC -> BAR");
     await barBtn.click();
     await page.click("#btn-toolbox-config-toggle");
 
-    // Enable 100% Airplane Mode and launch CUSTOM CALC from LIBRARY -> TOOL BOX first, then AIRCRAFT OVERVIEW
+    // Enable 100% Airplane Mode and launch CALC -> CUSTOM from LIBRARY -> TOOL BOX first, then AIRCRAFT OVERVIEW
     await waitForServiceWorkerController(page);
     await context.setOffline(true);
 
-    await page.click('.toolbox-tool-card[data-tool-id="custom-calc"]');
-    const ccModal = page.locator('[data-modal-id="modal_tool_custom-calc"]');
+    await page.click('.toolbox-tool-card[data-tool-id="calc"]');
+    const ccModal = page.locator('[data-modal-id="modal_tool_calc"]');
     await expect(ccModal).toBeVisible();
+    await expect(page.locator("#btn-calc-tab-std")).toHaveClass(/active/);
+    await page.click("#btn-calc-tab-custom");
+    await expect(page.locator("#btn-calc-tab-custom")).toHaveClass(/active/);
     await expectSingleRowIntegrity(
       page,
-      '[data-modal-id="modal_tool_custom-calc"] .cc-gh',
-      "360x800 CUSTOM CALC single-row header"
+      '[data-modal-id="modal_tool_calc"] .cc-tab-actions',
+      "360x800 CUSTOM tab single-row actions"
     );
     await expectTouch44(page.locator("#btn-cc-new"), "+ NEW button");
     await expectTouch44(page.locator("#btn-cc-scan-qr"), "SCAN QR button");
-    await expectTouch44(page.locator("#btn-cc-close"), "CLOSE X button");
-    await expectNoHorizontalOverflow(page, "360x800 empty CUSTOM CALC");
+    await expectTouch44(ccModal.locator(".modal-close-x"), "CLOSE X button");
+    await expectNoHorizontalOverflow(page, "360x800 empty CUSTOM tab");
     await expect(page.locator("#cc-empty-state")).toContainText(
       "NO CUSTOM EQUATIONS YET"
     );
@@ -146,12 +152,13 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     );
     // Strict no-scratchpad check: zero freeform input fields inside tile grid modal
     await expect(ccModal.locator("input")).toHaveCount(0);
-    await page.click("#btn-cc-close");
+    await ccModal.locator(".modal-close-x").click();
 
-    // Launch CUSTOM CALC from AIRCRAFT OVERVIEW fixed TOOL BAR in Airplane Mode
+    // Launch CALC -> CUSTOM from AIRCRAFT OVERVIEW fixed TOOL BAR in Airplane Mode
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
-    await page.click('#ac-overview-toolbar [data-tool-id="custom-calc"]');
+    await page.click('#ac-overview-toolbar [data-tool-id="calc"]');
     await expect(ccModal).toBeVisible();
+    await page.click("#btn-calc-tab-custom");
 
     // 1. Class 2B dirty-dismissal guard (KEEP EDITING left | DISCARD CHANGES right) + OUTPUT = ... (FORMULA) creation
     await page.click("#btn-cc-new");
@@ -224,8 +231,9 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.fill("#inp-cc-var-GAP", "4");
     await expect(wsModal.locator(".tool-output-primary")).toHaveText("0.25");
 
-    // Step back via ← CUSTOM CALC button
-    await expectTouch44(page.locator("#btn-cc-back"), "← CUSTOM CALC back");
+    // Step back via ← CUSTOM button
+    await expectTouch44(page.locator("#btn-cc-back"), "← CUSTOM back");
+    await expect(page.locator("#btn-cc-back")).toContainText("CUSTOM");
     await page.click("#btn-cc-back");
     await expect(wsModal).toHaveCount(0);
     await expect(ccModal).toBeVisible();
@@ -283,8 +291,9 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(ccModal).toHaveCount(0);
     await expect(page.locator("#page-overview")).toBeVisible();
 
-    // Re-open CUSTOM CALC -> verify multi-root amber notice on QUAD GAP (`0.25`) + Class 1 DELETE FORMULA inside EDIT
-    await page.click('#ac-overview-toolbar [data-tool-id="custom-calc"]');
+    // Re-open CALC -> CUSTOM -> verify multi-root amber notice on QUAD GAP (`0.25`) + Class 1 DELETE FORMULA inside EDIT
+    await page.click('#ac-overview-toolbar [data-tool-id="calc"]');
+    await page.click("#btn-calc-tab-custom");
     await ccModal.locator(".cc-tile", { hasText: "QUAD GAP" }).click();
     await page.fill("#inp-cc-var-AREA", "0.0625");
     await expect(wsModal.locator(".tool-output-primary")).toHaveText("0.25");
@@ -314,7 +323,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await expectSingleRowIntegrity(
           page,
-          '[data-modal-id="modal_tool_custom-calc"] .cc-gh',
+          '[data-modal-id="modal_tool_calc"] .cc-tab-actions',
           `${vp.name} (${theme}) header`
         );
         await expectNoHorizontalOverflow(page, `${vp.name} (${theme}) tile grid`);
@@ -368,7 +377,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(
       ccModal.locator(".cc-tile", { hasText: "SMOOTHNESS (2)" })
     ).toBeVisible();
-    await page.click("#btn-cc-close");
+    await ccModal.locator(".modal-close-x").click();
 
     // Scan DLCALC1: from LIBRARY -> SCAN QR + REPLACE EXISTING on DLCALC1:
     await page.click("#rail-btn-library");
@@ -449,7 +458,8 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
 
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-toolbox");
-    await page.click('.toolbox-tool-card[data-tool-id="custom-calc"]');
+    await page.click('.toolbox-tool-card[data-tool-id="calc"]');
+    await page.click("#btn-calc-tab-custom");
     await expect(ccModal.locator(".cc-tile")).toHaveCount(4);
     await expect(ccModal.locator(".cc-tile", { hasText: "FUEL UPLIFT" })).toBeVisible();
   });

@@ -123,12 +123,9 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await calcModal.locator('[data-calc-key="="]').click();
     await expect(page.locator("#calc-primary-readout")).toHaveText("0.25");
 
-    await page.click("#btn-calc-tab-frac");
-    await expect(page.locator("#frac-out-reduced")).toHaveText('5/16"');
-    await expect(page.locator("#frac-out-decimal")).toHaveText("0.3125 IN");
-    await expect(page.locator("#frac-out-mm")).toHaveText("7.938 MM");
-    await calcModal.locator('[data-frac-op="halve"]').click();
-    await expect(page.locator("#frac-out-reduced")).toHaveText('1/16"');
+    await page.click("#btn-calc-tab-custom");
+    await expect(page.locator("#btn-cc-new")).toBeVisible();
+    await expect(page.locator("#btn-cc-scan-qr")).toBeVisible();
     await calcModal.locator(".modal-close-x").click();
 
     // 2. INTERPOLATOR from AIRCRAFT OVERVIEW fixed TOOL BAR
@@ -173,20 +170,12 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await expect(tapModal.locator(".tool-output-primary")).toContainText("77.0% ACTUAL");
     await tapModal.locator(".modal-close-x").click();
 
-    // 5. TIMER / STOPWATCH from TOOL BAG (Dark Cockpit neutral idle -> amber running without Wake Lock)
-    await page.evaluate(() => {
-      Object.defineProperty(navigator, "wakeLock", { configurable: true, value: undefined });
-    });
+    // 5. STOPWATCH from TOOL BAG (drift-free UTC lap/split list)
     await page.click("#btn-ac-tool-bag");
     await page.click('.tool-bag-tile[data-tool-id="timer-stopwatch"]');
     const tswModal = page.locator('[data-modal-id="modal_tool_timer-stopwatch"]');
     await expect(tswModal).toBeVisible();
-    await expect(page.locator("#tmr-screen-disclosure")).toHaveAttribute("data-disclosure-tone", "neutral");
-    await page.click("#btn-tmr-start-pause");
-    await expect(page.locator("#tmr-screen-disclosure")).toHaveAttribute("data-disclosure-tone", "amber");
-    await page.click("#btn-tmr-start-pause");
-    await expect(page.locator("#tmr-screen-disclosure")).toHaveAttribute("data-disclosure-tone", "neutral");
-    await page.click("#btn-tsw-tab-stopwatch");
+    await expect(tswModal.locator("#tmr-clock-readout")).toHaveCount(0);
     await page.click("#btn-sw-start-pause");
     await page.click("#btn-sw-lap");
     await expect(page.locator("#sw-splits-list .tsw-split-row")).toHaveCount(1);
@@ -285,7 +274,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
 
       await page.click('.toolbox-tool-card[data-tool-id="calc"]');
       await expectTouch44(page.locator("#btn-calc-tab-std"), `${vp.name} CALC tab`);
-      await expectTouch44(page.locator("#btn-calc-tab-frac"), `${vp.name} FRAC MATH tab`);
+      await expectTouch44(page.locator("#btn-calc-tab-custom"), `${vp.name} CUSTOM tab`);
       await expectNoHorizontalOverflow(page, `${vp.name} (${theme}) CALC`);
       await page.locator('[data-modal-id="modal_tool_calc"] .modal-close-x').click();
     }

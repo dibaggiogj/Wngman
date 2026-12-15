@@ -322,8 +322,8 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await assignTool("mix-ratio", "bar");
     await assignTool("leak-rate", "bar");
     await assignTool("electrical", "bar");
-    await assignTool("hardware", "bag");
-    await assignTool("density-alt", "hide");
+    await assignTool("tap-clear", "bag");
+    await assignTool("ruler", "hide");
 
     // Verify #1–#3 carry MOBILE BAR badge and reorder #3 (MIX RATIO) up to #2 via vertical UP arrow
     await expect(page.locator(".toolbox-mobile-badge")).toHaveCount(3);
@@ -348,7 +348,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
       "electrical"
     ]);
 
-    // Exit CONFIG -> verify Browse mode restores single-row 3-tab bar, 16 active tools + collapsed HIDDEN TOOLS (1) drawer
+    // Exit CONFIG -> verify Browse mode restores single-row 3-tab bar, 12 active tools + collapsed HIDDEN TOOLS (1) drawer
     await page.click("#btn-toolbox-config-toggle");
     await expect(page.locator("#btn-lib-tab-toolbox")).toHaveClass(/active/);
     await expectSingleRowIntegrity(page, "#page-library .mode-tabs-3", "360x800 LIBRARY 3-tab bar");
@@ -356,7 +356,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await expectTouch44(page.locator("#btn-lib-tab-tasks"), "TASKS tab");
     await expectTouch44(page.locator("#btn-lib-tab-toolbox"), "TOOL BOX tab");
     await expect(page.locator("#btn-toolbox-config-toggle")).toHaveText("CONFIG");
-    await expect(page.locator(".toolbox-tool-card")).toHaveCount(16);
+    await expect(page.locator(".toolbox-tool-card")).toHaveCount(12);
     await expect(page.locator("#btn-toolbox-hidden-toggle")).toContainText(
       "HIDDEN TOOLS (1)"
     );
@@ -380,14 +380,14 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
       );
       await expectNoHorizontalOverflow(page, `${narrow.name} overview toolbar`);
 
-      // Open TOOL BAG: #4 (LEAK RATE) and #5 (ELECTRICAL) overflow ahead of HARDWARE (BAG)
+      // Open TOOL BAG: #4 (LEAK RATE) and #5 (OHM'S LAW) overflow ahead of TAP & CLEAR (BAG)
       await page.click("#btn-ac-tool-bag");
       const bagIds = await page
         .locator(".tool-bag-tile")
         .evaluateAll((els) =>
           els.map((e) => (e as HTMLElement).dataset.toolId)
         );
-      expect(bagIds).toEqual(["leak-rate", "electrical", "hardware"]);
+      expect(bagIds).toEqual(["leak-rate", "electrical", "tap-clear"]);
       await expect(page.locator(".tool-bag-overflow-tag")).toHaveCount(2);
       await page.click(".modal-close-x");
     }
@@ -414,7 +414,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
         .evaluateAll((els) =>
           els.map((e) => (e as HTMLElement).dataset.toolId)
         );
-      expect(bagIds).toEqual(["hardware"]);
+      expect(bagIds).toEqual(["tap-clear"]);
       await page.click(".modal-close-x");
     }
 
@@ -466,14 +466,12 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     );
     await page.click(".modal-close-x");
 
-    // 2. Launch HARDWARE from TOOL BAG in Airplane Mode -> closes TOOL BAG so 1 close returns to AIRCRAFT OVERVIEW
+    // 2. Launch TAP & CLEAR from TOOL BAG in Airplane Mode -> closes TOOL BAG so 1 close returns to AIRCRAFT OVERVIEW
     await page.click("#btn-ac-tool-bag");
-    await page.click('.tool-bag-tile[data-tool-id="hardware"]');
+    await page.click('.tool-bag-tile[data-tool-id="tap-clear"]');
     await expect(page.locator(".modal-overlay")).toHaveCount(1);
-    await expect(page.locator(".modal-title")).toHaveText("HARDWARE");
-    await expect(page.locator(".tool-notice-banner")).toHaveText(
-      "AN3–AN16 STANDARD BOLT (REF — VERIFY SPEC)"
-    );
+    await expect(page.locator(".modal-title")).toHaveText("TAP & CLEAR");
+    await expect(page.locator(".tool-output-primary")).toContainText("#7");
     await page.click(".modal-close-x");
     await expect(page.locator(".modal-overlay")).toHaveCount(0);
 

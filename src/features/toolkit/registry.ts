@@ -35,21 +35,17 @@ const loadBuiltIn = <K extends ToolId>(key: K) =>
     );
 
 const TOOL_DEFS: readonly (readonly [ToolId, string, UiIconName, string])[] = [
+  ["calc", "CALC", "calculator", "Keypad scratchpad calculator & saved custom user equations"],
   ["torque", "TORQUE", "torqueWrench", "Crowfoot & torque-wrench extension setting (FAA AC 43.13-1B)"],
   ["units", "UNITS", "unitSwap", "Torque, pressure, temp, length, weight & volume converter"],
   ["drill-frac", "DRILL / FRAC", "drillBit", "Fraction, decimal inch, MM, number (#1–#60) & letter (A–Z) chart"],
+  ["tap-clear", "TAP & CLEAR", "tapThread", "UNC / UNF (#4\u20131\") & metric (M3\u2013M16) tap & clearance drill guide"],
+  ["leak-rate", "LEAK RATE", "pressureGauge", "Pneumatic, hydraulic & cabin pressure drop (\u0394PSI, PSI/MIN, PSI/HR)"],
   ["mix-ratio", "MIX RATIO", "mixScale", "Sealant, paint & potting two-part weight mix calculator"],
-  ["leak-rate", "LEAK RATE", "pressureGauge", "Pneumatic, hydraulic & cabin pressure drop (ΔPSI, PSI/MIN, PSI/HR)"],
-  ["electrical", "ELECTRICAL", "boltZap", "Ohm's law (28V / 115V), parallel resistors & 2-way DC wire drop"],
-  ["hardware", "HARDWARE", "hexBolt", "AN3–AN16 standard bolt shank, hex wrench, UNF pitch & grip ref"],
-  ["sheet-metal", "SHEET METAL", "sheetBend", "Bend allowance, setback, flat pattern & rivet shop proportions"],
-  ["density-alt", "DENSITY ALT", "densityAlt", "Pressure altitude, ISA deviation & density altitude calculator"],
-  ["custom-calc", "CUSTOM CALC", "fx", "Saved user equations & dual-mode formula solver (full offline)"],
-  ["calc", "CALC", "calculator", "Keypad scratchpad calculator & imperial fraction / MM math"],
   ["interpolator", "INTERPOLATOR", "interpolator", "2-point linear X \u2194 Y interpolator & span percentage table"],
   ["spread-avg", "SPREAD / AVG", "spreadAvg", "2\u201312 reading average, min, max, spread & signed \u0394 from avg"],
-  ["tap-clear", "TAP & CLEAR", "tapThread", "UNC / UNF (#4\u20131\") & metric (M3\u2013M16) tap & clearance drill guide"],
-  ["timer-stopwatch", "TIMER / STOPWATCH", "stopwatch", "Personal bench countdown timer & UTC drift-free split stopwatch"],
+  ["electrical", "OHM'S LAW", "boltZap", "28V DC / 115V AC voltage, current, resistance & power solver (V/I/R/P)"],
+  ["timer-stopwatch", "STOPWATCH", "stopwatch", "UTC drift-free split stopwatch with lap history & clipboard export"],
   ["magnifier", "MAGNIFIER", "magnifier", "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze"],
   ["ruler", "RULER", "ruler", "ID-card-calibrated on-screen inch (1/16\" / 1/32\") & MM ruler"]
 ];

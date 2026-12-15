@@ -8,10 +8,8 @@ import {
 import { purgeAllLocalDeviceStorage } from "@features/device-guides/device-guides";
 import { openToolModal } from "@features/toolkit/registry";
 import {
-  evaluateFractionMath,
   evaluateShopCalcExpression,
-  formatLeadingZero,
-  parseFractionInchInput
+  formatLeadingZero
 } from "@features/toolkit/tools/calc-math";
 import { computeLinearInterpolation } from "@features/toolkit/tools/interpolator";
 import { splitHardwareAndDigitalZoom } from "@features/toolkit/tools/magnifier";
@@ -33,8 +31,7 @@ import {
 import {
   computeUtcElapsedMs,
   formatStopwatchHhMmSsTenths,
-  formatStopwatchSplitsClipboard,
-  resolveTimerAlertDisclosureTone
+  formatStopwatchSplitsClipboard
 } from "@features/toolkit/tools/timer-stopwatch-math";
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -54,7 +51,7 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     vi.restoreAllMocks();
   });
 
-  it("Q19.1 CALC & FRAC MATH: evaluates shop expressions + % rules with leading zeros, guards divide-by-zero, and computes exact GCD fractions/mm", async () => {
+  it("Q19.1 / Q35.1 CALC | CUSTOM: evaluates shop expressions + % rules with leading zeros, guards divide-by-zero, and lazy-loads CUSTOM tab", async () => {
     expect(formatLeadingZero(0.25)).toBe("0.25");
     expect(formatLeadingZero(-0.25)).toBe("-0.25");
     expect(formatLeadingZero(-0)).toBe("0");
@@ -85,33 +82,7 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     const divZero = evaluateShopCalcExpression("12 \u00f7 0");
     expect(divZero).toEqual({ ok: false, error: "DIVISION BY ZERO" });
 
-    // FRAC MATH exact rational arithmetic: 1/8 + 3/16 = 5/16" (0.3125 IN, 7.938 MM)
-    const a = parseFractionInchInput("1/8");
-    const b = parseFractionInchInput("3/16");
-    expect(a.ok && b.ok).toBe(true);
-    if (a.ok && b.ok) {
-      const sum = evaluateFractionMath(a.value, "+", b.value);
-      expect(sum.ok).toBe(true);
-      if (sum.ok) {
-        expect(sum.reducedDisplay).toBe('5/16"');
-        expect(sum.decimalInDisplay).toBe("0.3125 IN");
-        expect(sum.mmDisplay).toBe("7.938 MM");
-      }
-    }
-
-    const mixed = parseFractionInchInput("3-5/16");
-    expect(mixed.ok).toBe(true);
-    if (mixed.ok) {
-      const halved = evaluateFractionMath(mixed.value, "halve");
-      expect(halved.ok).toBe(true);
-      if (halved.ok) {
-        expect(halved.reducedDisplay).toBe('1-21/32"');
-        expect(halved.decimalInDisplay).toBe("1.6563 IN");
-        expect(halved.mmDisplay).toBe("42.069 MM");
-      }
-    }
-
-    // Mount CALC modal, verify leading zero on "." key, history tape reuse, and FRAC inputmode="text"
+    // Mount CALC modal, verify leading zero on "." key, history tape reuse, and lazy CUSTOM tab
     await openToolModal("calc");
     const modal = document.querySelector('[data-modal-id="modal_tool_calc"]')!;
     (modal.querySelector('[data-calc-key="."]') as HTMLButtonElement).click();
@@ -132,13 +103,15 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     tapeRow.click();
     expect(modal.querySelector("#calc-primary-readout")!.textContent).toBe("0.75");
 
-    const fracA = modal.querySelector("#inp-frac-term-a") as HTMLInputElement;
-    const fracB = modal.querySelector("#inp-frac-term-b") as HTMLInputElement;
-    expect(fracA.inputMode).toBe("text");
-    expect(fracB.inputMode).toBe("text");
-    fracA.value = "";
-    fracA.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(modal.querySelector("#frac-out-reduced")!.textContent).toBe("---");
+    expect(modal.querySelector("#btn-calc-tab-frac")).toBeNull();
+    (modal.querySelector("#btn-calc-tab-custom") as HTMLButtonElement).click();
+    await vi.waitFor(
+      () => {
+        expect(modal.querySelector("#btn-cc-new")).not.toBeNull();
+      },
+      { timeout: 4_000 }
+    );
+    expect(modal.querySelector("#btn-cc-scan-qr")).not.toBeNull();
   });
 
   it("Q19.1 INTERPOLATOR: computes X->Y, Y->X swap, extrapolation flag, equal-endpoint guard, and 25%/50%/75%/custom span table", async () => {
@@ -243,46 +216,23 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
       expect(std.freeFit.decimalIn).toBeGreaterThanOrEqual(std.closeFit.decimalIn);
     }
 
-    // TIMER / STOPWATCH UTC elapsed + Dark Cockpit disclosure states
+    // STOPWATCH UTC elapsed + drift-free lap splits
     expect(computeUtcElapsedMs(1500, 10_000, 12_350)).toBe(3850);
     expect(formatStopwatchHhMmSsTenths(3850)).toBe("00:00:03.8");
     expect(
       formatStopwatchSplitsClipboard([{ lapNumber: 1, lapMs: 1200, totalMs: 1200 }])
     ).toContain("00:00:01.2");
 
-    expect(resolveTimerAlertDisclosureTone({ timerRunning: false, wakeLockActive: false })).toBe("neutral");
-    expect(resolveTimerAlertDisclosureTone({ timerRunning: true, wakeLockActive: true })).toBe("neutral");
-    expect(resolveTimerAlertDisclosureTone({ timerRunning: true, wakeLockActive: false })).toBe("amber");
-
-    const releaseSpy = vi.fn(async () => {});
-    Object.defineProperty(navigator, "wakeLock", {
-      configurable: true,
-      value: {
-        request: vi.fn(async () => ({ released: false, release: releaseSpy }))
-      }
-    });
-
     await openToolModal("timer-stopwatch");
     const tswModal = document.querySelector('[data-modal-id="modal_tool_timer-stopwatch"]')!;
-    const hhInp = tswModal.querySelector("#inp-tmr-hh") as HTMLInputElement;
-    expect(hhInp.inputMode).toBe("numeric");
-
-    const disc = tswModal.querySelector("#tmr-screen-disclosure") as HTMLElement;
-    expect(disc.dataset.disclosureTone).toBe("neutral");
-
-    // Start without Wake Lock -> turns amber
-    (tswModal.querySelector("#btn-tmr-start-pause") as HTMLButtonElement).click();
-    expect(disc.dataset.disclosureTone).toBe("amber");
-
-    // Enable KEEP SCREEN AWAKE while running -> returns to quiet neutral once acquired
-    (tswModal.querySelector("#btn-tmr-wake-lock") as HTMLButtonElement).click();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(disc.dataset.disclosureTone).toBe("neutral");
-
-    // Closing modal releases Wake Lock cleanly
+    expect(tswModal.querySelector("#inp-tmr-hh")).toBeNull();
+    expect(tswModal.querySelector("#sw-clock-readout")!.textContent).toBe("00:00:00.0");
+    (tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).click();
+    (tswModal.querySelector("#btn-sw-lap") as HTMLButtonElement).click();
+    expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(1);
+    (tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).click();
+    expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(0);
     closeAllModals();
-    expect(releaseSpy).toHaveBeenCalledTimes(1);
   });
 
   it("Q19.3 MAGNIFIER: settles rear LED torch off BEFORE track.stop() across FREEZE, close, navigate & hidden, zeroes canvas, and emits sterile_cockpit_changed", async () => {

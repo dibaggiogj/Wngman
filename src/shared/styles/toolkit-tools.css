@@ -19,7 +19,6 @@
 /* Dark Cockpit Quiet Neutral (Borderless G-2) vs Conditional Amber Notice Banners */
 .q19-neutral-banner { padding: 2px 0; border-radius: 0; background: transparent; border: none; color: var(--text-muted); font-size: 0.73rem; font-weight: 800; letter-spacing: 0.03em; line-height: 1.35; text-align: left; }
 .q19-amber-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background-color: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.35; text-align: center; }
-.q19-success-banner { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--green-soft); border: 1.5px solid var(--green); color: var(--green-ink); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.8rem; font-weight: 900; }
 
 /* Q19.1 — CALC (4-Column Gloved Keypad, Readout & Tap-to-Reuse History Tape) */
 .calc-readout-box { padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1.5px solid var(--border-strong); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-height: 68px; }
@@ -45,24 +44,6 @@
 }
 .calc-tape-res { color: var(--accent-ink); font-weight: 900; white-space: nowrap; }
 
-/* FRAC MATH Tab */
-.frac-term-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.frac-term-card { padding: 8px; border-radius: var(--radius-card); border: 1.5px solid var(--border); background-color: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
-.frac-term-card.is-selected { border-color: var(--accent); background-color: var(--bg-elev); }
-.frac-term-card.is-muted { opacity: 1; background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); }
-.frac-term-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.frac-select-btn { min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex: 1; }
-.frac-select-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
-.frac-clr-btn { min-width: 48px; min-height: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex-shrink: 0; }
-.frac-ops-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.frac-keys-6 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.frac-tri-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding-top: 6px; border-top: 1px solid var(--border); }
-.frac-tri-cell { padding: 4px 10px; border-radius: 0; border: none; border-right: 1px solid var(--border); background: transparent; display: flex; flex-direction: column; gap: 3px; }
-.frac-tri-cell:first-child { padding-left: 0; }
-.frac-tri-cell:last-child { border-right: none; padding-right: 0; }
-.frac-tri-k { font-size: 0.64rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; }
-.frac-tri-v { font-size: 0.96rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; word-break: break-word; }
-
 /* Q19.1 — INTERPOLATOR & Q19.2 — SPREAD / AVG Tables (G-5 Flat 1px Dividers) */
 .interp-add-row, .spread-ctrl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .interp-pct-input { flex: 1 1 130px; min-width: 110px; }
@@ -75,11 +56,8 @@
 .spread-idx-pill { min-width: 34px; text-align: center; font-size: 0.72rem; font-weight: 900; color: var(--text-muted); font-variant-numeric: slashed-zero tabular-nums; }
 .spread-delta-tag { min-width: 68px; text-align: right; font-size: 0.75rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; white-space: nowrap; }
 
-/* Q19.2 — TIMER / STOPWATCH */
+/* Q19.2 / Q35.1 — STOPWATCH */
 .tsw-big-clock { padding: 14px 12px; border-radius: var(--radius-card); background-color: var(--bg-elev); border: 1.5px solid var(--accent); text-align: center; font-size: 1.95rem; font-weight: 900; letter-spacing: 0.04em; color: var(--accent-ink); line-height: 1.15; font-variant-numeric: slashed-zero tabular-nums; }
-.tsw-big-clock.is-expired { border-color: var(--green); color: var(--green-ink); background-color: var(--green-soft); }
-.tsw-hms-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.tsw-hms-grid input { text-align: center; font-variant-numeric: slashed-zero tabular-nums; }
 .tsw-actions-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tsw-actions-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .tsw-splits-list { max-height: 176px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); }
@@ -108,11 +86,6 @@
 .ruler-nudge-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }
 
 @media (max-width: 700px) {
-  .frac-term-grid, .frac-tri-grid { grid-template-columns: 1fr; }
-  .frac-tri-cell { padding: 6px 0; border-right: none; border-bottom: 1px solid var(--border); }
-  .frac-tri-cell:last-child { border-bottom: none; padding-bottom: 0; }
-  .frac-ops-5 { gap: 4px; }
-  .frac-ops-5 > button { padding: 8px 2px; font-size: 0.72rem; letter-spacing: 0.01em; }
   .tsw-actions-3 > button { padding: 8px 4px; font-size: 0.74rem; }
   .interp-span-row { grid-template-columns: 0.75fr 1fr 1fr 44px; padding: 6px; font-size: 0.72rem; }
   .ruler-cal-stage { justify-content: center; overflow-x: hidden; }

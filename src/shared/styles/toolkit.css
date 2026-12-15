@@ -221,12 +221,10 @@
 }
 
 /* ==========================================================================
-   Queue #18: CUSTOM CALC Tile Grid, Dual-Mode Workspace, Editor & QR Preview
+   Queue #18 / #35: CALC -> CUSTOM Tab, Dual-Mode Workspace, Editor & QR Preview
    ========================================================================== */
 .cc-gs { display: flex; flex-direction: column; gap: 12px; }
-.cc-gh { flex-wrap: nowrap; gap: 8px; }
-.cc-gt { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cc-ga, .cc-wa { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
+.cc-wa { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
 .cc-hb, .cc-wab { min-width: 44px; min-height: 44px; height: 44px; padding: 0 10px; font-size: 0.75rem; font-weight: 900; white-space: nowrap; }
 .cc-th, .cc-es { display: flex; flex-direction: column; gap: 10px; }
 .cc-em { line-height: 1.45; }
@@ -272,8 +270,7 @@
 .cc-iv { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); line-height: 1.35; }
 
 @media (max-width: 700px) {
-  .cc-gh, .cc-ga, .cc-wb, .cc-wa { gap: 4px; }
-  .cc-gt { font-size: 0.84rem; letter-spacing: 0.02em; }
+  .cc-wb, .cc-wa { gap: 4px; }
   .cc-hb { padding: 0 7px; font-size: 0.69rem; letter-spacing: 0.01em; }
   .cc-bb, .cc-wab { padding: 0 8px; gap: 4px; font-size: 0.71rem; }
   .cc-mg { grid-template-columns: 1fr; }

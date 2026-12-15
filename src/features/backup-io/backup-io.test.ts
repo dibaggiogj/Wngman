@@ -247,14 +247,14 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     await setToolPlacement("torque", "bar");
     await setToolPlacement("mix-ratio", "bar");
     await setToolPlacement("units", "bag");
-    await setToolPlacement("density-alt", "hide");
+    await setToolPlacement("ruler", "hide");
 
     const exported = buildWorkspaceBackupPayload();
     expect(exported.schema).toBe("downlock_workspace_v2");
     expect(exported.toolLayout).toEqual({
       barIds: ["torque", "mix-ratio"],
       bagIds: ["units"],
-      hiddenIds: ["density-alt"]
+      hiddenIds: ["ruler"]
     });
 
     await resetToolLayoutToDefaults();
@@ -265,7 +265,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       toolLayout: {
         barIds: ["torque", "unknown-future-tool", "mix-ratio"],
         bagIds: ["units", "torque"],
-        hiddenIds: ["density-alt", "retired-tool"]
+        hiddenIds: ["ruler", "density-alt", "retired-tool"]
       }
     });
     const jsonBytes = new TextEncoder().encode(jsonText);
@@ -277,7 +277,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     expect(getToolLayout()).toEqual({
       barIds: ["torque", "mix-ratio"],
       bagIds: ["units"],
-      hiddenIds: ["density-alt"]
+      hiddenIds: ["ruler"]
     });
 
     // Importing an older Workspace .json without toolLayout succeeds without wiping current layout
@@ -294,7 +294,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     expect(getToolLayout()).toEqual({
       barIds: ["torque", "mix-ratio"],
       bagIds: ["units"],
-      hiddenIds: ["density-alt"]
+      hiddenIds: ["ruler"]
     });
   });
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BUILT_IN_TOOL_IDS,
   computeToolbarPartition,
@@ -16,33 +16,20 @@ import {
   toAviationSentenceCase
 } from "@features/toolkit/tool-shell";
 import {
-  parseFractionInchInput,
   parseSignedDecimal,
   tokenizeShopCalc
 } from "@features/toolkit/tools/calc-math";
-import { computeDensityAltitude } from "@features/toolkit/tools/density-alt";
 import { lookupDrillOrFraction } from "@features/toolkit/tools/drill-frac";
 import {
-  computeParallelResistance,
-  computeTwoWayDcWireDrop,
+  parseElectricalValue,
   solveOhmsLaw
 } from "@features/toolkit/tools/electrical";
-import {
-  decodeAnLengthDash,
-  getAnBoltSpec,
-  parseAnLengthDashInput
-} from "@features/toolkit/tools/hardware";
 import { computeLeakRate } from "@features/toolkit/tools/leak-rate";
 import { computeMixRatioWeights } from "@features/toolkit/tools/mix-ratio";
-import {
-  computeRivetShopProportions,
-  computeSheetMetalBend,
-  DEFAULT_AC4313_K_FACTOR
-} from "@features/toolkit/tools/sheet-metal";
 import { computeTorqueExtension } from "@features/toolkit/tools/torque";
 import { convertAviationUnits } from "@features/toolkit/tools/units";
 import { IDB_STORES } from "@shared/config/constants";
-import { idbClear } from "@shared/storage/idb";
+import { idbClear, idbPut } from "@shared/storage/idb";
 import { closeAllModals } from "@shared/ui/toast-modal";
 
 describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Explanatory Aviation Tools", () => {
@@ -52,25 +39,50 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     await initToolLayoutStore();
   });
 
-  it("registers the 17 approved offline tools and mounts each modal cleanly", async () => {
+  it("registers the 13 pruned offline tools, defaults CALC to scratchpad, lazy-loads CUSTOM tab on tap, and mounts each modal cleanly", async () => {
     expect(TOOL_REGISTRY.map((t) => t.id)).toEqual([...BUILT_IN_TOOL_IDS]);
-    expect(TOOL_REGISTRY).toHaveLength(17);
+    expect(TOOL_REGISTRY).toHaveLength(13);
+    expect(TOOL_REGISTRY.map((t) => t.label)).toEqual([
+      "CALC",
+      "TORQUE",
+      "UNITS",
+      "DRILL / FRAC",
+      "TAP & CLEAR",
+      "LEAK RATE",
+      "MIX RATIO",
+      "INTERPOLATOR",
+      "SPREAD / AVG",
+      "OHM'S LAW",
+      "STOPWATCH",
+      "MAGNIFIER",
+      "RULER"
+    ]);
 
     for (const entry of TOOL_REGISTRY) {
       await openToolModal(entry.id);
       const modal = document.querySelector(`[data-modal-id="modal_tool_${entry.id}"]`);
       expect(modal, `${entry.id} modal mounted`).not.toBeNull();
-      if (entry.id === "custom-calc") {
-        expect(modal!.querySelector("#btn-cc-new")).not.toBeNull();
-        expect(modal!.querySelector("#btn-cc-scan-qr")).not.toBeNull();
-        expect(modal!.querySelector("#cc-empty-state")).not.toBeNull();
-      } else if (entry.id === "calc") {
+      if (entry.id === "calc") {
         expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
+        expect(modal!.querySelector("#btn-calc-tab-std")!.classList.contains("active")).toBe(true);
+        expect(modal!.querySelector("#calc-custom-pane")!.classList.contains("hidden")).toBe(true);
         expect(modal!.querySelector(".calc-keypad-4")).not.toBeNull();
         expect(modal!.querySelector(".tool-formula-box")).not.toBeNull();
+        expect(modal!.querySelector("#btn-cc-new")).toBeNull();
+
+        // Tap CUSTOM -> dynamically mounts + NEW, SCAN QR & empty state
+        (modal!.querySelector("#btn-calc-tab-custom") as HTMLButtonElement).click();
+        await vi.waitFor(
+          () => {
+            expect(modal!.querySelector("#btn-cc-new")).not.toBeNull();
+          },
+          { timeout: 4_000 }
+        );
+        expect(modal!.querySelector("#btn-cc-scan-qr")).not.toBeNull();
+        expect(modal!.querySelector("#cc-empty-state")).not.toBeNull();
       } else if (entry.id === "timer-stopwatch") {
         expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
-        expect(modal!.querySelector("#tmr-clock-readout")).not.toBeNull();
+        expect(modal!.querySelector("#tmr-clock-readout")).toBeNull();
         expect(modal!.querySelector("#sw-clock-readout")).not.toBeNull();
       } else if (entry.id === "magnifier") {
         expect(modal!.querySelector(".tool-purpose-banner")).not.toBeNull();
@@ -88,7 +100,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     }
   });
 
-  it("defaults blank, enforces mutual exclusivity across BAR | BAG | BOX | HIDE, reorders BAR rank, and overflows #4+ into TOOL BAG on narrow viewports", async () => {
+  it("defaults blank, enforces mutual exclusivity across BAR | BAG | BOX | HIDE, silently migrates retired tool IDs, and auto-promotes custom-calc -> calc within 3-pin BAR cap", async () => {
     expect(getToolLayout()).toEqual({ barIds: [], bagIds: [], hiddenIds: [] });
     expect(getToolPlacement("torque")).toBe("box");
 
@@ -97,7 +109,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     await setToolPlacement("mix-ratio", "bar");
     await setToolPlacement("leak-rate", "bar");
     await setToolPlacement("electrical", "bag");
-    await setToolPlacement("density-alt", "hide");
+    await setToolPlacement("ruler", "hide");
 
     // Reorder mix-ratio (#3) -> (#2)
     await moveToolInBarOrder("mix-ratio", -1);
@@ -113,19 +125,19 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(getToolLayout()).toEqual({
       barIds: ["torque", "mix-ratio", "units", "leak-rate"],
       bagIds: ["electrical"],
-      hiddenIds: ["density-alt"]
+      hiddenIds: ["ruler"]
     });
 
     // Moving a BAR tool to BAG removes it from BAR cleanly
     await setToolPlacement("units", "bag");
     await setToolPlacement("drill-frac", "bar");
-    await setToolPlacement("hardware", "bar");
+    await setToolPlacement("tap-clear", "bar");
     expect(getToolLayout().barIds).toEqual([
       "torque",
       "mix-ratio",
       "leak-rate",
       "drill-frac",
-      "hardware"
+      "tap-clear"
     ]);
 
     // Mobile Portrait (<= 480px): strictly capped to #1–#3; #4 and #5 overflow ahead of BAG tools
@@ -134,10 +146,10 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       availableMiddleWidthPx: 220
     });
     expect(portrait.visibleBarIds).toEqual(["torque", "mix-ratio", "leak-rate"]);
-    expect(portrait.overflowBarIds).toEqual(["drill-frac", "hardware"]);
+    expect(portrait.overflowBarIds).toEqual(["drill-frac", "tap-clear"]);
     expect(portrait.bagModalEntries).toEqual([
       { id: "drill-frac", source: "bar-overflow", barRank: 4 },
-      { id: "hardware", source: "bar-overflow", barRank: 5 },
+      { id: "tap-clear", source: "bar-overflow", barRank: 5 },
       { id: "electrical", source: "bag" },
       { id: "units", source: "bag" }
     ]);
@@ -151,17 +163,44 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(ipad.overflowBarIds).toEqual([]);
     expect(ipad.bagModalEntries.map((e) => e.id)).toEqual(["electrical", "units"]);
 
-    // Sanitizer strips unknown/duplicate IDs
+    // Sanitizer silently filters retired IDs (hardware, sheet-metal, density-alt, custom-calc) & promotes custom-calc -> calc in BAR
     expect(
       sanitizeToolLayout({
-        barIds: ["torque", "bogus", "torque"],
-        bagIds: ["torque", "units"],
-        hiddenIds: ["units", "hardware", 99]
+        barIds: ["torque", "hardware", "custom-calc", "bogus"],
+        bagIds: ["sheet-metal", "units", "calc"],
+        hiddenIds: ["density-alt", "ruler", 99]
       })
     ).toEqual({
-      barIds: ["torque"],
+      barIds: ["torque", "calc"],
       bagIds: ["units"],
-      hiddenIds: ["hardware"]
+      hiddenIds: ["ruler"]
+    });
+
+    // Respects 3-pin BAR cap: when 3 surviving tools already occupy BAR, custom-calc does not push BAR past 3
+    expect(
+      sanitizeToolLayout({
+        barIds: ["torque", "units", "drill-frac", "custom-calc"],
+        bagIds: ["custom-calc"],
+        hiddenIds: []
+      })
+    ).toEqual({
+      barIds: ["torque", "units", "drill-frac"],
+      bagIds: [],
+      hiddenIds: []
+    });
+
+    // Persisted IDB layout with retired IDs & custom-calc migrates silently on initToolLayoutStore
+    await idbPut(IDB_STORES.PROFILE_PREFS, {
+      key: "tool_layout_v1",
+      barIds: ["custom-calc", "hardware", "torque"],
+      bagIds: ["density-alt", "sheet-metal"],
+      hiddenIds: ["custom-calc"],
+      updatedAt: 1
+    });
+    expect(await initToolLayoutStore()).toEqual({
+      barIds: ["calc", "torque"],
+      bagIds: [],
+      hiddenIds: []
     });
 
     await resetToolLayoutToDefaults();
@@ -306,95 +345,26 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(rise.deltaPsi).toBeCloseTo(-1.5, 4);
   });
 
-  it("6. ELECTRICAL, 7. HARDWARE, 8. SHEET METAL & 9. DENSITY ALT: verifies all equations and edge guards", () => {
-    // Electrical
+  it("6. OHM'S LAW: verifies V/I/R/P equations, leading zeros, smart-punctuation parsing, and sentence-case Greek Δ preservation", () => {
     const ohms = solveOhmsLaw({ v: 28, i: 7 });
     expect(ohms.ok).toBe(true);
     expect(ohms.r).toBeCloseTo(4, 4);
     expect(ohms.p).toBeCloseTo(196, 4);
     expect(solveOhmsLaw({ v: 28, i: 7, r: 4 }).ok).toBe(false);
 
-    const par = computeParallelResistance([100, 100, 50]);
-    expect(par.ok).toBe(true);
-    expect(par.equivalentOhms).toBeCloseTo(25, 4);
+    const fractionalOhms = solveOhmsLaw({ v: 0.5, i: 0.25 });
+    expect(fractionalOhms.ok).toBe(true);
+    expect(fractionalOhms.substituted).toContain("0.5 / 0.25");
+    expect(parseElectricalValue("“0.25k”")).toEqual({ state: "ok", value: 250 });
 
-    const drop = computeTwoWayDcWireDrop({
-      systemVolts: 28,
-      oneWayFeet: 25,
-      currentAmps: 5,
-      awg: "20"
-    });
-    expect(drop.ok).toBe(true);
-    expect(drop.voltageDrop).toBeCloseTo((2 * 25 * 10.371 * 5) / 1022, 4);
-
-    // Hardware
-    expect(getAnBoltSpec(4)?.hexWrenchFraction).toBe("7/16\"");
-    expect(decodeAnLengthDash(12).decimalIn).toBeCloseTo(1.25, 4);
-    expect(decodeAnLengthDash(8).valid).toBe(false);
-
-    // Sheet Metal
-    const bend = computeSheetMetalBend({
-      angleDeg: 90,
-      radiusIn: 0.125,
-      thicknessIn: 0.04,
-      kFactor: DEFAULT_AC4313_K_FACTOR,
-      leg1In: 2,
-      leg2In: 1.5
-    });
-    expect(bend.ok).toBe(true);
-    expect(bend.setbackIn).toBeCloseTo(0.165, 4);
-    expect(bend.bendAllowanceIn).toBeCloseTo(
-      (Math.PI / 2) * (0.125 + 0.446 * 0.04),
-      5
-    );
-    expect(bend.flatLengthIn).toBeCloseTo(
-      3.5 - 2 * bend.setbackIn + bend.bendAllowanceIn,
-      5
-    );
-    expect(bend.bendTangentLine1In).toBeCloseTo(2 - bend.setbackIn, 5);
-    expect(bend.bendTangentLine2In).toBeCloseTo(1.5 - bend.setbackIn, 5);
-
-    const singleLegBend = computeSheetMetalBend({
-      angleDeg: 90,
-      radiusIn: 0.125,
-      thicknessIn: 0.04,
-      kFactor: DEFAULT_AC4313_K_FACTOR,
-      leg1In: 2
-    });
-    expect(singleLegBend.bendTangentLine1In).toBeCloseTo(2 - singleLegBend.setbackIn, 5);
-    expect(singleLegBend.bendTangentLine2In).toBeNull();
-    expect(singleLegBend.flatLengthIn).toBeNull();
-
-    // Q29.4: uppercase Greek Δ preserved in tool sentence-case banner & CLR label in FRAC MATH
     expect(
       toAviationSentenceCase(
         "COMPUTES AVERAGE, MIN, MAX, SPREAD (MAX − MIN) & SIGNED Δ FROM AVG ACROSS 2–12 READINGS."
       )
     ).toContain("signed Δ from avg");
-
-    const rivet = computeRivetShopProportions(0.125, 0.08);
-    expect(rivet.shopHeadDiaIn).toBeCloseTo(0.1875, 5);
-    expect(rivet.shopHeadHeightIn).toBeCloseTo(0.0625, 5);
-    expect(rivet.minEdgeDistIn).toBeCloseTo(0.25, 5);
-
-    // Density Altitude
-    const da = computeDensityAltitude({
-      fieldElevationFt: 5000,
-      altimeter: 29.42,
-      altimeterUnit: "INHG",
-      oat: 30,
-      oatUnit: "C"
-    });
-    expect(da.ok).toBe(true);
-    expect(da.pressureAltitudeFt).toBeCloseTo(5500, 2);
-    expect(da.isaTempC).toBeCloseTo(15 - 1.98 * 5.5, 3);
-    expect(da.densityAltitudeFt).toBeCloseTo(
-      5500 + 118.8 * (30 - da.isaTempC),
-      1
-    );
   });
 
-  it("Q34.2: retires all type='number' and type='search' inputs across all 17 Tool Box modals and normalizes iPadOS Unicode dashes & curly quotes", async () => {
+  it("Q34.2 / Q35.1: retires all type='number' and type='search' inputs across all 13 Tool Box modals and normalizes iPadOS Unicode dashes & curly quotes", async () => {
     for (const entry of TOOL_REGISTRY) {
       await openToolModal(entry.id);
       const modal = document.querySelector(`[data-modal-id="modal_tool_${entry.id}"]`)!;
@@ -414,16 +384,9 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       expect(tokRes.tokens).toHaveLength(5);
     }
 
-    const curlyFrac = parseFractionInchInput("1 3/16”");
-    expect(curlyFrac.ok ? curlyFrac.value.num / curlyFrac.value.den : NaN).toBeCloseTo(1.1875, 4);
-
     const curlyDrill = lookupDrillOrFraction("3/16”");
     expect(curlyDrill?.exactMatch?.label).toBe('3/16"');
     const curlyIn = lookupDrillOrFraction("1.25”");
     expect(curlyIn?.targetIn).toBeCloseTo(1.25, 4);
-
-    expect(parseAnLengthDashInput("–12")).toBe(12);
-    expect(parseAnLengthDashInput("“—10”")).toBe(10);
-    expect(Number.isNaN(parseAnLengthDashInput("AN4—10A"))).toBe(true);
   });
 });

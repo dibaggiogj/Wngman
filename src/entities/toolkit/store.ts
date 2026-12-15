@@ -3,20 +3,16 @@ import { emitAppEvent } from "@shared/lib/events";
 import { idbGet, idbPut } from "@shared/storage/idb";
 
 export const BUILT_IN_TOOL_IDS = [
+  "calc",
   "torque",
   "units",
   "drill-frac",
-  "mix-ratio",
+  "tap-clear",
   "leak-rate",
-  "electrical",
-  "hardware",
-  "sheet-metal",
-  "density-alt",
-  "custom-calc",
-  "calc",
+  "mix-ratio",
   "interpolator",
   "spread-avg",
-  "tap-clear",
+  "electrical",
   "timer-stopwatch",
   "magnifier",
   "ruler"
@@ -106,6 +102,31 @@ export function sanitizeToolLayout(raw: unknown): ToolLayoutSnapshot {
   };
 
   const claimed = new Set<ToolId>();
+  const rawBarList = Array.isArray(obj.barIds) ? obj.barIds : [];
+  const rawBarHadCalc = rawBarList.includes("calc");
+  let customCalcInsertIdx = -1;
+  const barIds: ToolId[] = [];
+
+  for (const item of rawBarList) {
+    if (item === "custom-calc" && !rawBarHadCalc && customCalcInsertIdx === -1) {
+      customCalcInsertIdx = barIds.length;
+      continue;
+    }
+    if (isValidToolId(item) && !claimed.has(item)) {
+      claimed.add(item);
+      barIds.push(item);
+    }
+  }
+
+  if (
+    customCalcInsertIdx !== -1 &&
+    !claimed.has("calc") &&
+    barIds.length < MOBILE_PORTRAIT_MAX_BAR_SLOTS
+  ) {
+    claimed.add("calc");
+    barIds.splice(customCalcInsertIdx, 0, "calc");
+  }
+
   const takeUnique = (list: unknown): ToolId[] => {
     if (!Array.isArray(list)) return [];
     const out: ToolId[] = [];
@@ -118,7 +139,6 @@ export function sanitizeToolLayout(raw: unknown): ToolLayoutSnapshot {
     return out;
   };
 
-  const barIds = takeUnique(obj.barIds);
   const bagIds = takeUnique(obj.bagIds);
   const hiddenIds = takeUnique(obj.hiddenIds);
 
@@ -145,7 +165,22 @@ export async function initToolLayoutStore(): Promise<ToolLayoutSnapshot> {
     IDB_STORES.PROFILE_PREFS,
     TOOL_LAYOUT_IDB_KEY
   );
-  cachedLayout = sanitizeToolLayout(stored);
+  const clean = sanitizeToolLayout(stored);
+  cachedLayout = clean;
+  if (
+    stored &&
+    (JSON.stringify(stored.barIds ?? []) !== JSON.stringify(clean.barIds) ||
+      JSON.stringify(stored.bagIds ?? []) !== JSON.stringify(clean.bagIds) ||
+      JSON.stringify(stored.hiddenIds ?? []) !== JSON.stringify(clean.hiddenIds))
+  ) {
+    await idbPut(IDB_STORES.PROFILE_PREFS, {
+      key: TOOL_LAYOUT_IDB_KEY,
+      barIds: clean.barIds,
+      bagIds: clean.bagIds,
+      hiddenIds: clean.hiddenIds,
+      updatedAt: Date.now()
+    } satisfies StoredToolLayoutRecord);
+  }
   return cachedLayout;
 }
 

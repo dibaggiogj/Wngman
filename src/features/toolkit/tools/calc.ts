@@ -1,6 +1,8 @@
 import { toAviationSentenceCase } from "../tool-shell";
-import { mountFracMathPane } from "./calc-frac-tab";
 import { evaluateShopCalcExpression } from "./calc-math";
+import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { showToast, type ModalHandle } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 interface TapeEntry {
@@ -34,8 +36,9 @@ const KEYPAD_LAYOUT: readonly { readonly id: string; readonly label: string; rea
 const isOpToken = (tok: string): boolean =>
   tok === "+" || tok === "\u2212" || tok === "\u00d7" || tok === "\u00f7";
 
-export function renderTool(bodyEl: HTMLElement): () => void {
-  let activeTab: "calc" | "frac" = "calc";
+export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void {
+  let activeTab: "calc" | "custom" = "calc";
+  let disposed = false;
 
   const root = document.createElement("div");
   root.className = "tool-modal-stack";
@@ -45,7 +48,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   setNonDanglingText(
     purposeEl,
     toAviationSentenceCase(
-      "GLOVED RAMP SCRATCHPAD CALCULATOR WITH REUSABLE TAPE & EXACT IMPERIAL FRACTION / MM MATH."
+      "GLOVED RAMP SCRATCHPAD CALCULATOR WITH REUSABLE TAPE & SAVED CUSTOM USER EQUATIONS."
     )
   );
 
@@ -59,12 +62,12 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   calcTabBtn.className = "q19-tab-btn active";
   calcTabBtn.textContent = "CALC";
 
-  const fracTabBtn = document.createElement("button");
-  fracTabBtn.type = "button";
-  fracTabBtn.id = "btn-calc-tab-frac";
-  fracTabBtn.className = "q19-tab-btn";
-  fracTabBtn.textContent = "FRAC MATH";
-  tabsRow.append(calcTabBtn, fracTabBtn);
+  const customTabBtn = document.createElement("button");
+  customTabBtn.type = "button";
+  customTabBtn.id = "btn-calc-tab-custom";
+  customTabBtn.className = "q19-tab-btn";
+  customTabBtn.textContent = "CUSTOM";
+  tabsRow.append(calcTabBtn, customTabBtn);
 
   const formulaBox = document.createElement("div");
   formulaBox.className = "tool-formula-box";
@@ -315,21 +318,56 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   }
   clearTapeBtn.addEventListener("click", () => { historyTape.length = 0; syncCalcUi(); });
 
-  // TAB 2: FRAC MATH
-  const fracTab = mountFracMathPane(setFormula, () => activeTab === "frac");
+  // TAB 2: CUSTOM (dynamically imported strictly on first CUSTOM tab tap)
+  const customPane = document.createElement("div");
+  customPane.id = "calc-custom-pane";
+  customPane.className = "tool-modal-stack hidden";
 
-  const switchTab = (next: "calc" | "frac"): void => {
+  let customLoaded = false;
+  let customLoading: Promise<void> | null = null;
+  let teardownCustomPane: (() => void) | null = null;
+
+  const ensureCustomPaneMounted = (): void => {
+    if (customLoaded || customLoading) return;
+    const loadingMsg = document.createElement("div");
+    loadingMsg.className = "empty-note";
+    loadingMsg.textContent = "LOADING CUSTOM EQUATIONS...";
+    customPane.replaceChildren(loadingMsg);
+
+    customLoading = loadLazyChunk("TOOL_CALC_CUSTOM", () =>
+      import("./custom-calc")
+    )
+      .then((mod) => {
+        customLoading = null;
+        if (disposed || !customPane.isConnected) return;
+        customLoaded = true;
+        teardownCustomPane = mod.mountCustomCalcTabPane(customPane, handle);
+      })
+      .catch(() => {
+        customLoading = null;
+        if (disposed) return;
+        recordDiagnosticError("TOOLKIT", "LOAD_ERR_CALC_CUSTOM");
+        customPane.replaceChildren();
+        showToast("COULD NOT OPEN CUSTOM EQUATIONS", "error");
+      });
+  };
+
+  const switchTab = (next: "calc" | "custom"): void => {
     activeTab = next;
     calcTabBtn.classList.toggle("active", next === "calc");
-    fracTabBtn.classList.toggle("active", next === "frac");
+    customTabBtn.classList.toggle("active", next === "custom");
     calcPane.classList.toggle("hidden", next !== "calc");
-    fracTab.paneEl.classList.toggle("hidden", next !== "frac");
-    if (next === "calc") syncCalcUi();
-    else fracTab.syncFormula();
+    formulaBox.classList.toggle("hidden", next !== "calc");
+    customPane.classList.toggle("hidden", next !== "custom");
+    if (next === "calc") {
+      syncCalcUi();
+    } else {
+      ensureCustomPaneMounted();
+    }
   };
 
   calcTabBtn.addEventListener("click", () => switchTab("calc"));
-  fracTabBtn.addEventListener("click", () => switchTab("frac"));
+  customTabBtn.addEventListener("click", () => switchTab("custom"));
 
   const onKeyDown = (ev: KeyboardEvent): void => {
     if (activeTab !== "calc" || ev.repeat) return;
@@ -348,11 +386,14 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   };
   window.addEventListener("keydown", onKeyDown);
 
-  root.append(purposeEl, tabsRow, calcPane, fracTab.paneEl, formulaBox);
+  root.append(purposeEl, tabsRow, calcPane, customPane, formulaBox);
   bodyEl.appendChild(root);
   syncCalcUi();
 
   return () => {
+    disposed = true;
+    teardownCustomPane?.();
+    teardownCustomPane = null;
     window.removeEventListener("keydown", onKeyDown);
   };
 }

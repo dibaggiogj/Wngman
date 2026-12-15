@@ -71,8 +71,8 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
       shell.rootEl.classList.add("cc-ws", "slashed-nums");
 
       const navRow = makeCcRow("cc-wb");
-      const backBtn = makeCcBtn("btn-cc-back", "btn-secondary cc-bb", "", handle.close, "BACK TO CUSTOM CALC");
-      backBtn.append(createUiIcon("arrowLeft"), makeCcEl("span", undefined, "CUSTOM CALC"));
+      const backBtn = makeCcBtn("btn-cc-back", "btn-secondary cc-bb", "", handle.close, "BACK TO CUSTOM");
+      backBtn.append(createUiIcon("arrowLeft"), makeCcEl("span", undefined, "CUSTOM"));
 
       const navRight = makeCcRow("cc-wa");
       navRight.append(

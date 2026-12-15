@@ -42,9 +42,6 @@ export type UiIconName =
   | "mixScale"
   | "pressureGauge"
   | "boltZap"
-  | "hexBolt"
-  | "sheetBend"
-  | "densityAlt"
   | "speakerOn"
   | "speakerMuted"
   | "pen"
@@ -136,11 +133,6 @@ const STD_ICON_PATHS: Partial<Record<UiIconName, readonly string[]>> = {
     "M6 4h12l-1.6 14.5a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6 4Z",
     "M6.9 12h10.2",
     "M7.4 16h9.2"
-  ],
-  densityAlt: [
-    "m3 19 6.2-10.5 4.1 6.5 2.7-4.2L21 19H3Z",
-    "M15.5 4.5h5v5",
-    "m15 10 5.5-5.5"
   ],
   pen: [
     "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z",
@@ -325,18 +317,6 @@ export function createUiIcon(
         makePath("m12 13 3.6-3.6", "none", "2.2"),
         makeCircle("12", "13", "1.3", "currentColor"),
         makePath("M9.5 3h5")
-      );
-      break;
-    case "hexBolt":
-      svg.append(
-        makePath("M12 3 19.5 7.3v9.4L12 21l-7.5-4.3V7.3L12 3Z"),
-        makeCircle("12", "12", "3.4")
-      );
-      break;
-    case "sheetBend":
-      svg.append(
-        makePath("M4 19h8.5a3 3 0 0 0 2.6-1.5L19.5 9", "none", "2.3"),
-        makePath("M8.5 19a5.5 5.5 0 0 0 4.6-2.5")
       );
       break;
     case "speakerOn":

@@ -7,22 +7,14 @@ import {
   splitGridRowAndCol
 } from "@entities/loto-config/oem-formats";
 import { initLotoConfigStore } from "@entities/loto-config/store";
-import { computeDensityAltitude } from "@features/toolkit/tools/density-alt";
 import {
   inspectDrillOrFractionQuery,
   lookupDrillOrFraction
 } from "@features/toolkit/tools/drill-frac";
 import {
-  computeParallelResistance,
-  ORDERED_AWG_SPECS,
   parseElectricalValue,
   solveOhmsLaw
 } from "@features/toolkit/tools/electrical";
-import {
-  AN_BOLT_SPECS,
-  decodeAnLengthDash,
-  getAnBoltSpec
-} from "@features/toolkit/tools/hardware";
 import { computeMixRatioWeights } from "@features/toolkit/tools/mix-ratio";
 import { computeTorqueExtension } from "@features/toolkit/tools/torque";
 import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
@@ -35,30 +27,6 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
       await idbClear(storeName);
     }
     await initLotoConfigStore();
-  });
-
-  it("HARDWARE: preserves verified AN9 = 7/8\", removes non-existent AN11/13/15, fixes AN12/14/16, accepts '-10', and rejects decimal '10.5'", () => {
-    expect(getAnBoltSpec(9)?.hexWrenchFraction).toBe("7/8\"");
-    expect(getAnBoltSpec(11)).toBeUndefined();
-    expect(getAnBoltSpec(13)).toBeUndefined();
-    expect(getAnBoltSpec(15)).toBeUndefined();
-    expect(AN_BOLT_SPECS.map((s) => s.dash)).toEqual([
-      3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16
-    ]);
-
-    expect(getAnBoltSpec(12)?.hexWrenchFraction).toBe("1-1/16\"");
-    expect(getAnBoltSpec(14)?.hexWrenchFraction).toBe("1-1/4\"");
-    expect(getAnBoltSpec(16)?.hexWrenchFraction).toBe("1-7/16\"");
-
-    const leadingDash = decodeAnLengthDash("-10");
-    expect(leadingDash.valid).toBe(true);
-    expect(leadingDash.dashCode).toBe(10);
-    expect(leadingDash.decimalIn).toBeCloseTo(1.0, 4);
-
-    expect(decodeAnLengthDash("10.5").valid).toBe(false);
-    expect(decodeAnLengthDash("-10.5").valid).toBe(false);
-    expect(decodeAnLengthDash(10.5).valid).toBe(false);
-    expect(decodeAnLengthDash("10A").valid).toBe(false);
   });
 
   it("MIX RATIO: uses adaptive precision (>= .toFixed(2) for oz or < 10; .toFixed(3) for < 0.5) so small batches never print 0.0oz", () => {
@@ -110,49 +78,21 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
     );
   });
 
-  it("ELECTRICAL: supports K/M SI suffixes, rejects invalid tokens, flags 0-ohm dead shorts, and orders AWG 00 [2/0] first", () => {
+  it("OHM'S LAW: supports K/M SI suffixes, smart punctuation, and flags 0-ohm dead shorts", () => {
     expect(parseElectricalValue("2.2k")).toEqual({ state: "ok", value: 2200 });
     expect(parseElectricalValue("1.5M")).toEqual({
       state: "ok",
       value: 1_500_000
     });
+    expect(parseElectricalValue("“28”")).toEqual({ state: "ok", value: 28 });
     expect(parseElectricalValue("100abc")).toEqual({ state: "invalid" });
 
     const deadShortOhms = solveOhmsLaw({ v: 28, r: 0 });
     expect(deadShortOhms.ok).toBe(false);
-    expect(deadShortOhms.error).toContain("0 Ω");
-
-    const deadShortPar = computeParallelResistance([100, 0]);
-    expect(deadShortPar.ok).toBe(false);
-    expect(deadShortPar.error).toContain("0 Ω");
-
-    expect(ORDERED_AWG_SPECS[0]?.awg).toBe("00");
-    expect(ORDERED_AWG_SPECS[1]?.awg).toBe("0");
-    expect(ORDERED_AWG_SPECS[2]?.awg).toBe("2");
-    expect(ORDERED_AWG_SPECS[ORDERED_AWG_SPECS.length - 1]?.awg).toBe("24");
+    expect(deadShortOhms.error).toContain("0 \u03a9");
   });
 
-  it("DENSITY ALT & TORQUE: enforces altimeter plausibility bounds with unit-mismatch hints and flags extreme 180° torque lever ratios", () => {
-    const hpaInInhg = computeDensityAltitude({
-      fieldElevationFt: 600,
-      altimeter: 1013.25,
-      altimeterUnit: "INHG",
-      oat: 15,
-      oatUnit: "C"
-    });
-    expect(hpaInInhg.ok).toBe(false);
-    expect(hpaInInhg.error).toContain("SWITCH UNIT TO HPA");
-
-    const inhgInHpa = computeDensityAltitude({
-      fieldElevationFt: 600,
-      altimeter: 29.92,
-      altimeterUnit: "HPA",
-      oat: 15,
-      oatUnit: "C"
-    });
-    expect(inhgInHpa.ok).toBe(false);
-    expect(inhgInHpa.error).toContain("SWITCH UNIT TO INHG");
-
+  it("TORQUE: flags extreme 180° torque lever ratios", () => {
     const extreme180 = computeTorqueExtension({
       mode: "set_wrench",
       torqueValue: 100,

@@ -438,6 +438,7 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     const stride = 1 + 192 * 3;
     let leftBrightPixels = 0;
     let rightBrightPixels = 0;
+    let nonMonochromePixels = 0;
     for (let y = 0; y < 192; y++) {
       const rowOff = y * stride + 1;
       for (let x = 0; x < 192; x++) {
@@ -446,14 +447,14 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
         const g = rawScanlines[px + 1]!;
         const b = rawScanlines[px + 2]!;
         // Strictly cool monochrome slate-to-white ramp (never warm amber r > b)
-        expect(r).toBeLessThanOrEqual(g);
-        expect(g).toBeLessThanOrEqual(b);
+        if (r > g || g > b) nonMonochromePixels += 1;
         if (r >= 220 && g >= 220 && b >= 220) {
           if (x < 104) leftBrightPixels += 1;
           else rightBrightPixels += 1;
         }
       }
     }
+    expect(nonMonochromePixels).toBe(0);
     expect(leftBrightPixels).toBeGreaterThan(400);
     expect(rightBrightPixels).toBeGreaterThan(250);
 

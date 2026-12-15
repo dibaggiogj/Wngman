@@ -407,30 +407,25 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     expect(badgeStackedLine2, "COMPACT BAR stacked onto line 2").toBe(true);
     await page.click("#btn-toolbox-config-toggle");
 
-    // Q29.1.B: Sticky-header modal scroll check on DENSITY ALT at short landscape height (844x390)
+    // Q29.1.B: Sticky-header modal scroll check on TORQUE at short landscape height (844x390)
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.click('.toolbox-tool-card[data-tool-id="density-alt"]');
-    const daModal = page.locator('[data-modal-id="modal_tool_density-alt"]');
-    await expectTouch44(daModal.locator(".modal-close-x"), "DENSITY ALT sticky close ✕");
-    const daStickyOk = await daModal.evaluate((overlay) => {
+    await page.click('.toolbox-tool-card[data-tool-id="torque"]');
+    const shortTorqueModal = page.locator('[data-modal-id="modal_tool_torque"]');
+    await expectTouch44(shortTorqueModal.locator(".modal-close-x"), "TORQUE sticky close ✕");
+    const stickyOk = await shortTorqueModal.evaluate((overlay) => {
       const modalBox = overlay.querySelector(".modal-box") as HTMLElement;
       const body = overlay.querySelector(".modal-body") as HTMLElement;
       const head = overlay.querySelector(".modal-head") as HTMLElement;
       body.scrollTop = 180;
       return body.scrollTop > 0 && Math.abs(head.getBoundingClientRect().top - modalBox.getBoundingClientRect().top) <= 2;
     });
-    expect(daStickyOk, "DENSITY ALT header stays pinned while body scrolls").toBe(true);
-    await daModal.locator(".modal-close-x").click();
+    expect(stickyOk, "TORQUE header stays pinned while body scrolls").toBe(true);
+    await shortTorqueModal.locator(".modal-close-x").click();
     await page.setViewportSize({ width: 360, height: 800 });
 
-    // Q29.4: TOOL BOX mobile portrait checks
+    // Q29.4 / Q35.1: TOOL BOX mobile portrait checks (STOPWATCH + CALC | CUSTOM)
     await page.click('.toolbox-tool-card[data-tool-id="timer-stopwatch"]');
     const tswModal = page.locator('[data-modal-id="modal_tool_timer-stopwatch"]');
-    await expect(tswModal.locator('[data-tmr-preset-min="5"]')).toHaveClass(/active/);
-    await tswModal.locator('[data-tmr-preset-min="15"]').click();
-    await expect(tswModal.locator('[data-tmr-preset-min="15"]')).toHaveClass(/active/);
-    await expect(tswModal.locator('[data-tmr-preset-min="5"]')).not.toHaveClass(/active/);
-    await tswModal.getByRole("button", { name: "STOPWATCH", exact: true }).click();
     const lapsEmptyOk = await tswModal.locator("#sw-splits-list").evaluate((list) => {
       const cs = window.getComputedStyle(list.querySelector(".q19-neutral-banner")!);
       return cs.textAlign === "center" && parseFloat(cs.paddingTop) >= 12 && parseFloat(cs.paddingLeft) >= 10;
@@ -440,19 +435,16 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
 
     await page.click('.toolbox-tool-card[data-tool-id="calc"]');
     const calcModal = page.locator('[data-modal-id="modal_tool_calc"]');
-    await calcModal.getByRole("button", { name: "FRAC MATH", exact: true }).click();
-    await expect(calcModal.locator("#btn-frac-clear-a")).toHaveText("CLR");
-    await expect(calcModal.locator("#btn-frac-clear-b")).toHaveText("CLR");
-    await expectTouch44(calcModal.locator("#btn-frac-clear-a"), "FRAC MATH CLR A");
-    await calcModal.locator("#btn-frac-clear-a").click();
-    await expect(calcModal.locator("#inp-frac-term-a")).toHaveValue("0");
-    const fracUtilGeom = await calcModal.evaluate((box) => {
-      const signRect = box.querySelector("#btn-frac-sign")!.getBoundingClientRect();
-      const useRect = box.querySelector("#btn-frac-use-result")!.getBoundingClientRect();
-      return { gap: useRect.left - signRect.right, equalWidth: Math.abs(signRect.width - useRect.width) <= 2 };
+    await calcModal.getByRole("button", { name: "CUSTOM", exact: true }).click();
+    await expectTouch44(calcModal.locator("#btn-cc-new"), "CALC CUSTOM + NEW");
+    await expectTouch44(calcModal.locator("#btn-cc-scan-qr"), "CALC CUSTOM SCAN QR");
+    const customActionsGeom = await calcModal.evaluate((box) => {
+      const newRect = box.querySelector("#btn-cc-new")!.getBoundingClientRect();
+      const scanRect = box.querySelector("#btn-cc-scan-qr")!.getBoundingClientRect();
+      return { gap: scanRect.left - newRect.right, equalWidth: Math.abs(newRect.width - scanRect.width) <= 2 };
     });
-    expect(fracUtilGeom.gap).toBeGreaterThanOrEqual(7.5);
-    expect(fracUtilGeom.equalWidth).toBe(true);
+    expect(customActionsGeom.gap).toBeGreaterThanOrEqual(7.5);
+    expect(customActionsGeom.equalWidth).toBe(true);
     await calcModal.locator(".modal-close-x").click();
 
     await page.click('.toolbox-tool-card[data-tool-id="torque"]');
@@ -489,13 +481,6 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await expect(leakModal.getByRole("button", { name: "15 MIN", exact: true })).toHaveClass(/active/);
     await leakModal.locator(".modal-close-x").click();
 
-    await page.click('.toolbox-tool-card[data-tool-id="hardware"]');
-    const hwModal = page.locator('[data-modal-id="modal_tool_hardware"]');
-    await expect(hwModal.getByRole("button", { name: "AN4", exact: true })).toHaveClass(/active/);
-    await hwModal.getByRole("button", { name: "AN6", exact: true }).click();
-    await expect(hwModal.getByRole("button", { name: "AN6", exact: true })).toHaveClass(/active/);
-    await hwModal.locator(".modal-close-x").click();
-
     await page.click('.toolbox-tool-card[data-tool-id="ruler"]');
     const rulerModal = page.locator('[data-modal-id="modal_tool_ruler"]');
     expect(
@@ -518,21 +503,6 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await expect(spreadModal.locator(".tool-purpose-banner")).toContainText("signed Δ from avg");
     await expect(spreadModal.locator(".tool-purpose-banner")).not.toContainText("δ");
     await spreadModal.locator(".modal-close-x").click();
-
-    await page.click('.toolbox-tool-card[data-tool-id="sheet-metal"]');
-    const smModal = page.locator('[data-modal-id="modal_tool_sheet-metal"]');
-    const btlSideBySide = await smModal.evaluate((box) => {
-      const cells = Array.from(box.querySelectorAll(".tool-output-kv"));
-      const btl1 = cells.find((c) => c.textContent?.includes("BEND TANGENT LINE 1"));
-      const btl2 = cells.find((c) => c.textContent?.includes("BEND TANGENT LINE 2"));
-      return Boolean(btl1 && btl2 && Math.abs(btl1.getBoundingClientRect().top - btl2.getBoundingClientRect().top) <= 2);
-    });
-    expect(btlSideBySide, "BEND TANGENT LINE 2 sits beside BEND TANGENT LINE 1").toBe(true);
-    await smModal.locator("#inp-sm-leg2").fill("");
-    await expect(smModal.locator(".tool-output-subgrid")).not.toContainText("BEND TANGENT LINE 2");
-    await smModal.getByRole("button", { name: "RIVET PROPORTIONS", exact: true }).click();
-    await expect(smModal.locator(".tool-chip-btn", { hasText: "-4" })).toHaveClass(/active/);
-    await smModal.locator(".modal-close-x").click();
 
     // 4. Q29.2.B & Q29.3.6: CREW LOBBIES SHARE QR icon parity, 100%-width Compact CREW COMMS VOICE, dimmed standby toggles & POCKET LOCK separator
     await page.click("#rail-btn-lobbies");
