@@ -287,6 +287,7 @@ test.describe("DownLock HUD Build Queue #31 — UI/UX Standards v2.2: Static 3-Z
     await page.click("#rail-btn-home");
     await expect(page.locator("#whats-new-dot")).toBeVisible();
     await expect(page.locator("#page-home .ac-plane-divider-img")).toBeVisible();
+    await page.click("#tab-shift-board-photo");
 
     for (const vp of MATRIX_VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });

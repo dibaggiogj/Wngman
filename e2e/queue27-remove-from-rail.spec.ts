@@ -313,7 +313,6 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
 
     // 4. Tier 2 Clean Crew Spectator: open OTS coworker tail N702WN from LIVE BOARD alongside N303CC
     await page.click("#rail-btn-home");
-    await page.click("#btn-shift-board-toggle");
     await page.click("#tab-shift-board-live");
     await expect(
       page.locator('#live-board-panel .live-board-row[data-tail="N702WN"]')
@@ -471,10 +470,14 @@ test.describe("DownLock HUD Build Queue #27 — REMOVE FROM RAIL (Local Tail Det
 
     // 6. Ghost-Turn Typo Prune (N8918Q, sole peer, empty -> pruned_empty_turn clears BOTH LEFT RAIL & LIVE BOARD)
     await page.click("#rail-btn-home");
-    if (await page.locator("#shift-board-body").isHidden()) {
-      await page.click("#btn-shift-board-toggle");
+    if (
+      (await page.locator("#shift-board-body").isHidden()) ||
+      !(await page
+        .locator("#tab-shift-board-live")
+        .evaluate((el) => el.classList.contains("active")))
+    ) {
+      await page.click("#tab-shift-board-live");
     }
-    await page.click("#tab-shift-board-live");
     await page.fill("#home-tail-input", "N8918Q");
     await page.click("#btn-home-add-ac");
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(

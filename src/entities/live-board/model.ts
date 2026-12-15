@@ -20,6 +20,7 @@ export interface LiveBoardEntry {
   readonly turnId: string;
   readonly stationIcao: string;
   readonly fleet: string;
+  readonly etops?: boolean;
   readonly area: AircraftArea;
   readonly status: AircraftBoardStatus;
   readonly statusReason: string;
@@ -89,6 +90,7 @@ export function normalizeLiveBoardEntry(
     turnId: String(raw.turnId ?? "").trim(),
     stationIcao: String(raw.stationIcao ?? "").trim().toUpperCase(),
     fleet: String(raw.fleet ?? "").trim().toUpperCase(),
+    ...(typeof raw.etops === "boolean" ? { etops: raw.etops } : {}),
     area: normalizeAircraftArea(raw.area),
     status,
     statusReason: sanitizeAircraftStatusReason(raw.statusReason, status),

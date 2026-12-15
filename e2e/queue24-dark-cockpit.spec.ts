@@ -219,7 +219,6 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     await expect(page.locator("#btn-rail-sync")).toBeVisible();
 
     await page.click("#rail-btn-home");
-    await page.click("#btn-shift-board-toggle");
     await page.click("#tab-shift-board-live");
     await expect(page.locator('.live-board-row[data-tail="N505DL"]')).toBeVisible();
 

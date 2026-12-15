@@ -12,17 +12,16 @@ import {
 } from "@entities/home-workspace/store";
 import {
   getHomeStation3,
-  getHomeStationIcao
+  getHomeStationIcao,
+  isCrewUnlocked
 } from "@entities/profile/store";
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import type { LiveBoardPanelHandle } from "@pages/home/live-board-widget";
+import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export interface ShiftBoardWidgetHandle {
   readonly cardEl: HTMLElement;
@@ -33,6 +32,7 @@ export interface ShiftBoardWidgetHandle {
 export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   let activePreviewUrl = "";
   let renderSeq = 0;
+  let liveAircraftCount = 0;
   let liveBoardHandle: LiveBoardPanelHandle | null = null;
   let liveBoardPromise: Promise<LiveBoardPanelHandle | null> | null = null;
 
@@ -47,78 +47,60 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     }
   };
 
-  const cardEl = document.createElement("div");
-  cardEl.className = "card shift-board-card is-slim";
-  cardEl.id = "shift-board-card";
+  const mkEl = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    cls: string,
+    id?: string
+  ): HTMLElementTagNameMap[K] => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (id) node.id = id;
+    return node;
+  };
+  const mkBtn = (cls: string, id?: string): HTMLButtonElement => {
+    const btn = mkEl("button", cls, id);
+    btn.type = "button";
+    return btn;
+  };
 
-  const headerBar = document.createElement("div");
-  headerBar.className = "shift-board-header";
+  const cardEl = mkEl(
+    "div",
+    "shift-board-workspace dl-full-bleed is-slim",
+    "shift-board-card"
+  );
 
-  const toggleBtn = document.createElement("button");
-  toggleBtn.type = "button";
-  toggleBtn.className = "shift-board-toggle-btn is-interactive";
-  toggleBtn.id = "btn-shift-board-toggle";
-
-  const titleSpan = document.createElement("span");
-  titleSpan.className = "shift-board-title";
-  titleSpan.textContent = "SHIFT BOARD";
-
-  const chevronSpan = document.createElement("span");
-  chevronSpan.className = "shift-board-chevron";
-  setDisclosureChevron(chevronSpan, false);
-
-  toggleBtn.append(titleSpan, chevronSpan);
-
-  const actionsRight = document.createElement("div");
-  actionsRight.className = "shift-board-actions";
-
-  const camBtn = document.createElement("button");
-  camBtn.type = "button";
-  camBtn.className = "btn-notepad-cam";
-  camBtn.id = "btn-shift-board-cam";
-  setButtonIcon(camBtn, "camera", "CAPTURE SHIFT BOARD PHOTO");
-
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "btn-secondary btn-xs hidden";
-  clearBtn.id = "btn-shift-board-clear";
-  clearBtn.textContent = "CLEAR";
-
-  actionsRight.append(camBtn, clearBtn);
-  headerBar.append(toggleBtn, actionsRight);
-
-  const bodyEl = document.createElement("div");
-  bodyEl.className = "shift-board-body hidden";
-  bodyEl.id = "shift-board-body";
-
-  const tabsBar = document.createElement("div");
-  tabsBar.className = "shift-board-tabs";
+  // Full-bleed edge-to-edge 50/50 G-1 vertical-divider collapsible tabs: LIVE BOARD | BOARD PHOTO
+  const tabsBar = mkEl("div", "shift-board-tabs");
   tabsBar.dataset.singleRow = "true";
+  tabsBar.setAttribute("role", "tablist");
 
-  const liveTabBtn = document.createElement("button");
-  liveTabBtn.type = "button";
-  liveTabBtn.className = "shift-board-tab-btn active";
-  liveTabBtn.id = "tab-shift-board-live";
-  setNonDanglingText(liveTabBtn, "LIVE BOARD");
+  const mkTab = (id: string, text: string) => {
+    const btn = mkBtn("shift-board-tab-btn", id);
+    btn.setAttribute("role", "tab");
+    const label = mkEl("span", "shift-board-tab-label slashed-nums");
+    label.textContent = text;
+    const chev = mkEl("span", "shift-board-tab-chevron");
+    setDisclosureChevron(chev, false);
+    btn.append(label, chev);
+    return { btn, label, chev };
+  };
 
-  const photoTabBtn = document.createElement("button");
-  photoTabBtn.type = "button";
-  photoTabBtn.className = "shift-board-tab-btn";
-  photoTabBtn.id = "tab-shift-board-photo";
-  setNonDanglingText(photoTabBtn, "BOARD PHOTO");
+  const liveTab = mkTab("tab-shift-board-live", "LIVE BOARD");
+  const photoTab = mkTab("tab-shift-board-photo", "BOARD PHOTO");
+  tabsBar.append(liveTab.btn, photoTab.btn);
 
-  tabsBar.append(liveTabBtn, photoTabBtn);
+  const bodyEl = mkEl("div", "shift-board-body hidden", "shift-board-body");
+  const livePane = mkEl("div", "shift-board-pane", "shift-board-pane-live");
+  const photoPane = mkEl(
+    "div",
+    "shift-board-pane shift-board-pane-photo dl-home-spine hidden",
+    "shift-board-pane-photo"
+  );
 
-  const livePane = document.createElement("div");
-  livePane.className = "shift-board-pane";
-  livePane.id = "shift-board-pane-live";
+  const pagesBar = mkEl("div", "shift-board-pages-bar");
+  pagesBar.dataset.singleRow = "true";
 
-  const photoPane = document.createElement("div");
-  photoPane.className = "shift-board-pane hidden";
-  photoPane.id = "shift-board-pane-photo";
-
-  const photoEmptyNote = document.createElement("div");
-  photoEmptyNote.className = "empty-note shift-board-photo-empty";
+  const photoEmptyNote = mkEl("div", "empty-note shift-board-photo-empty");
   setTwoDisplayHeading(
     photoEmptyNote,
     "NO BOARD PHOTOS SAVED",
@@ -126,46 +108,93 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     " — "
   );
 
-  const pagesBar = document.createElement("div");
-  pagesBar.className = "shift-board-pages-bar";
-  pagesBar.dataset.singleRow = "true";
+  const pagesGroup = mkEl("div", "shift-board-pages-group hidden");
+  const metaRight = mkEl("div", "shift-board-meta-right");
 
-  const pagesGroup = document.createElement("div");
-  pagesGroup.className = "shift-board-pages-group";
-
-  const metaRight = document.createElement("div");
-  metaRight.className = "shift-board-meta-right";
-
-  const localBadge = document.createElement("span");
-  localBadge.className = "doc-cached-ok shift-board-local-badge";
+  const localBadge = mkEl(
+    "span",
+    "doc-cached-ok shift-board-local-badge hidden"
+  );
   localBadge.textContent = "STORED ON THIS DEVICE";
 
-  const deleteSingleBtn = document.createElement("button");
-  deleteSingleBtn.type = "button";
-  deleteSingleBtn.className = "loto-del-x shift-board-del-x";
-  deleteSingleBtn.id = "btn-shift-board-del-photo";
+  const deleteSingleBtn = mkBtn(
+    "loto-del-x shift-board-del-x hidden",
+    "btn-shift-board-del-photo"
+  );
   deleteSingleBtn.title = "DELETE ACTIVE SHIFT BOARD PHOTO";
   deleteSingleBtn.setAttribute("aria-label", "DELETE SHIFT BOARD PHOTO");
   deleteSingleBtn.textContent = "✕";
 
-  metaRight.append(localBadge, deleteSingleBtn);
-  pagesBar.append(pagesGroup, metaRight);
+  const camBtn = mkBtn("btn-notepad-cam", "btn-shift-board-cam");
+  setButtonIcon(camBtn, "camera", "CAPTURE SHIFT BOARD PHOTO");
 
-  const previewBtn = document.createElement("button");
-  previewBtn.type = "button";
-  previewBtn.className = "shift-board-preview-btn";
-  previewBtn.id = "btn-shift-board-preview";
+  metaRight.append(localBadge, deleteSingleBtn, camBtn);
+  pagesBar.append(photoEmptyNote, pagesGroup, metaRight);
+
+  const previewBtn = mkBtn(
+    "shift-board-preview-btn hidden",
+    "btn-shift-board-preview"
+  );
   previewBtn.setAttribute("aria-label", "OPEN SHIFT BOARD PHOTO FULL SCREEN");
 
-  const previewImg = document.createElement("img");
-  previewImg.className = "shift-board-preview-img";
+  const previewImg = mkEl("img", "shift-board-preview-img");
   previewImg.alt = "SHIFT BOARD PHOTO";
   previewImg.draggable = false;
   previewBtn.appendChild(previewImg);
 
-  photoPane.append(photoEmptyNote, pagesBar, previewBtn);
-  bodyEl.append(tabsBar, livePane, photoPane);
-  cardEl.append(headerBar, bodyEl);
+  const utilityRow = mkEl("div", "shift-board-utility-row hidden");
+  const clearBtn = mkBtn(
+    "btn-secondary btn-xs hidden",
+    "btn-shift-board-clear"
+  );
+  clearBtn.textContent = "CLEAR";
+  utilityRow.appendChild(clearBtn);
+
+  photoPane.append(pagesBar, previewBtn, utilityRow);
+  bodyEl.append(livePane, photoPane);
+  cardEl.append(tabsBar, bodyEl);
+
+  const syncTabLabelsAndState = (): void => {
+    const ws = getHomeWorkspace();
+    const photoCount = ws.boardPhotos.length;
+    const isExpanded = ws.boardExpanded;
+    const activeTab = ws.boardActiveTab === "photo" ? "photo" : "live";
+
+    cardEl.classList.toggle("is-slim", !isExpanded);
+    bodyEl.classList.toggle("hidden", !isExpanded);
+
+    const liveActive = isExpanded && activeTab === "live";
+    const photoActive = isExpanded && activeTab === "photo";
+    const liveWithCount =
+      liveAircraftCount > 0
+        ? `LIVE BOARD (${liveAircraftCount})`
+        : "LIVE BOARD";
+    const photoWithCount =
+      photoCount > 0 ? `BOARD PHOTO (${photoCount})` : "BOARD PHOTO";
+
+    const applyTab = (
+      t: typeof liveTab,
+      text: string,
+      active: boolean,
+      showChev: boolean
+    ): void => {
+      t.btn.classList.toggle("active", active);
+      t.btn.setAttribute("aria-selected", String(active));
+      t.btn.setAttribute("aria-expanded", String(active));
+      t.label.textContent = text;
+      t.chev.classList.toggle("hidden", !showChev);
+      if (showChev) setDisclosureChevron(t.chev, isExpanded);
+      else t.chev.textContent = "";
+    };
+
+    applyTab(
+      liveTab,
+      liveActive ? "LIVE BOARD" : liveWithCount,
+      liveActive,
+      !isExpanded || liveActive
+    );
+    applyTab(photoTab, photoWithCount, photoActive, !isExpanded || photoActive);
+  };
 
   const ensureLiveBoardMounted = (): Promise<LiveBoardPanelHandle | null> => {
     if (liveBoardHandle) return Promise.resolve(liveBoardHandle);
@@ -174,13 +203,21 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
         import("@pages/home/live-board-widget")
       )
         .then(({ createLiveBoardPanel }) => {
-          liveBoardHandle = createLiveBoardPanel();
+          liveBoardHandle = createLiveBoardPanel({
+            onEntryCountChange: (nextCount) => {
+              liveAircraftCount = nextCount;
+              syncTabLabelsAndState();
+            }
+          });
           livePane.innerHTML = "";
           livePane.appendChild(liveBoardHandle.rootEl);
           const ws = getHomeWorkspace();
-          liveBoardHandle.setActive(
-            ws.boardExpanded && ws.boardActiveTab === "live"
-          );
+          const shouldBeActive =
+            ws.boardExpanded && ws.boardActiveTab === "live";
+          liveBoardHandle.setActive(shouldBeActive);
+          if (!shouldBeActive && isCrewUnlocked()) {
+            liveBoardHandle.refresh(false);
+          }
           return liveBoardHandle;
         })
         .catch(() => {
@@ -213,18 +250,22 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
       });
   };
 
-  toggleBtn.addEventListener("click", () => {
-    const ws = getHomeWorkspace();
-    void setShiftBoardExpanded(!ws.boardExpanded);
-  });
-
-  liveTabBtn.addEventListener("click", () => {
-    void setShiftBoardActiveTab("live");
-  });
-
-  photoTabBtn.addEventListener("click", () => {
-    void setShiftBoardActiveTab("photo");
-  });
+  const bindTabClick = (
+    btn: HTMLButtonElement,
+    tab: "live" | "photo"
+  ): void => {
+    btn.addEventListener("click", () => {
+      const ws = getHomeWorkspace();
+      const cur = ws.boardActiveTab === "photo" ? "photo" : "live";
+      if (ws.boardExpanded && cur === tab) {
+        void setShiftBoardExpanded(false);
+      } else {
+        void setShiftBoardActiveTab(tab, true);
+      }
+    });
+  };
+  bindTabClick(liveTab.btn, "live");
+  bindTabClick(photoTab.btn, "photo");
 
   camBtn.addEventListener("click", launchShiftBoardCamera);
 
@@ -290,6 +331,11 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     });
   });
 
+  const unsubGroup = onAppEvent("crew_group_switched", () => {
+    liveAircraftCount = 0;
+    syncTabLabelsAndState();
+  });
+
   const refresh = (): void => {
     renderSeq += 1;
     const seq = renderSeq;
@@ -301,28 +347,20 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     const isExpanded = ws.boardExpanded;
     const activeTab = ws.boardActiveTab === "photo" ? "photo" : "live";
 
-    cardEl.classList.toggle("is-slim", !isExpanded);
-    bodyEl.classList.toggle("hidden", !isExpanded);
-    toggleBtn.setAttribute("aria-expanded", String(isExpanded));
-    titleSpan.textContent = count > 0 ? `SHIFT BOARD (${count})` : "SHIFT BOARD";
-    setDisclosureChevron(chevronSpan, isExpanded);
+    if (!isCrewUnlocked()) {
+      liveAircraftCount = 0;
+    }
+    syncTabLabelsAndState();
 
     const showClear = isExpanded && activeTab === "photo" && !isEmptyPhotos;
+    utilityRow.classList.toggle("hidden", !showClear);
     clearBtn.classList.toggle("hidden", !showClear);
-
-    liveTabBtn.classList.toggle("active", activeTab === "live");
-    liveTabBtn.setAttribute("aria-selected", String(activeTab === "live"));
-    photoTabBtn.classList.toggle("active", activeTab === "photo");
-    photoTabBtn.setAttribute("aria-selected", String(activeTab === "photo"));
-    setNonDanglingText(
-      photoTabBtn,
-      count > 0 ? `BOARD PHOTO (${count})` : "BOARD PHOTO"
-    );
 
     livePane.classList.toggle("hidden", activeTab !== "live");
     photoPane.classList.toggle("hidden", activeTab !== "photo");
 
-    if (isExpanded && activeTab === "live") {
+    const liveVisible = isExpanded && activeTab === "live";
+    if (liveVisible || isCrewUnlocked()) {
       void ensureLiveBoardMounted().then((handle) => {
         const latest = getHomeWorkspace();
         handle?.setActive(
@@ -340,7 +378,9 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     }
 
     photoEmptyNote.classList.toggle("hidden", !isEmptyPhotos);
-    pagesBar.classList.toggle("hidden", isEmptyPhotos);
+    pagesGroup.classList.toggle("hidden", isEmptyPhotos);
+    localBadge.classList.toggle("hidden", isEmptyPhotos);
+    deleteSingleBtn.classList.toggle("hidden", isEmptyPhotos);
     previewBtn.classList.toggle("hidden", isEmptyPhotos);
 
     if (isEmptyPhotos) {
@@ -380,6 +420,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
   const destroy = (): void => {
     renderSeq += 1;
+    unsubGroup();
     revokePreviewUrl();
     liveBoardHandle?.destroy();
     liveBoardHandle = null;

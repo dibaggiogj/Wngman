@@ -445,12 +445,20 @@ export async function setShiftBoardExpanded(expanded: boolean): Promise<void> {
 }
 
 export async function setShiftBoardActiveTab(
-  tab: ShiftBoardTabId
+  tab: ShiftBoardTabId,
+  expanded?: boolean
 ): Promise<void> {
   const nextTab: ShiftBoardTabId = tab === "photo" ? "photo" : "live";
-  if (cachedHome.boardActiveTab === nextTab) return;
+  const nextExp =
+    typeof expanded === "boolean" ? expanded : cachedHome.boardExpanded;
+  if (
+    cachedHome.boardActiveTab === nextTab &&
+    cachedHome.boardExpanded === nextExp
+  ) {
+    return;
+  }
   await persistHome(
-    { ...cachedHome, boardActiveTab: nextTab },
+    { ...cachedHome, boardActiveTab: nextTab, boardExpanded: nextExp },
     "board_tab_changed"
   );
 }

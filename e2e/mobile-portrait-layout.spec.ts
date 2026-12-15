@@ -434,6 +434,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     expect(Math.abs(micBox!.y - addNoteBox!.y)).toBeLessThanOrEqual(2);
 
     // Q9.3(5): Capture BOARD 1 & BOARD 2 -> STORED ON THIS DEVICE hidden in portrait, 1-row pills + red X
+    await page.click("#tab-shift-board-photo");
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(1);
@@ -633,6 +634,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await installMockCamera(touchPage);
     await unlockBaseProfile(touchPage);
     await touchPage.click("#rail-btn-home");
+    await touchPage.click("#tab-shift-board-photo");
     await touchPage.click("#btn-shift-board-cam");
     await touchPage.click(".cam-shutter-btn");
     await touchPage.click("#btn-shift-board-preview");
@@ -663,6 +665,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await installMockCamera(hybridPage);
     await unlockBaseProfile(hybridPage);
     await hybridPage.click("#rail-btn-home");
+    await hybridPage.click("#tab-shift-board-photo");
     await hybridPage.click("#btn-shift-board-cam");
     await hybridPage.click(".cam-shutter-btn");
     await hybridPage.click("#btn-shift-board-preview");

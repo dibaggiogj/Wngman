@@ -34,6 +34,14 @@ import {
 } from "@entities/profile/store";
 import { openAircraftStatusModal } from "@pages/aircraft/aircraft-status-modal";
 import {
+  formatLiveBoardLocalStamp,
+  formatLiveBoardTelemetryCell,
+  getLiveBoardColumnHeaders,
+  isLiveBoardEtopsColumnVisible,
+  resolveLiveBoardEntryEtops,
+  stripLiveBoardRonPrefix
+} from "@pages/home/live-board-format";
+import {
   PROFILE_PADLOCK_HOLD_MS,
   createCollapsibleProfileCard
 } from "@pages/profile/profile-card-lock";
@@ -380,5 +388,130 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     expect(tabsAfter[0]?.loto).toHaveLength(1);
     expect(tabsAfter[0]?.cowlDoorStates["eng_1_fan"]).toBe("open");
     expect(tabsAfter[0]?.notes[0]?.text).toBe("CHECK IDG OIL LEVEL");
+  });
+
+  it("Q38.1: formats local 24h LIVE - HH:MM / OFFLINE - HH:MM stamps, strips RON code prefixes, and enforces 6-col vs 5-col ETOPS column visibility", () => {
+    const fixedUtc = Date.UTC(2026, 11, 15, 15, 5, 0); // 09:05 CST (America/Chicago) / 15:05Z
+    expect(
+      formatLiveBoardLocalStamp({
+        offline: false,
+        fetchedAt: fixedUtc,
+        stationRaw: "KDAL"
+      })
+    ).toBe("LIVE - 09:05");
+    expect(
+      formatLiveBoardLocalStamp({
+        offline: true,
+        fetchedAt: fixedUtc,
+        stationRaw: "KDAL"
+      })
+    ).toBe("OFFLINE - 09:05");
+    expect(
+      formatLiveBoardLocalStamp({
+        offline: false,
+        fetchedAt: 0,
+        stationRaw: "KDAL"
+      })
+    ).toBe("LIVE");
+    expect(
+      formatLiveBoardLocalStamp({
+        offline: true,
+        fetchedAt: 0,
+        stationRaw: "KDAL"
+      })
+    ).toBe("OFFLINE - NO CACHED BOARD YET");
+
+    // RON prefix stripping (only when followed by a code)
+    expect(stripLiveBoardRonPrefix("RON 6C")).toBe("6C");
+    expect(stripLiveBoardRonPrefix("ron   c2 ")).toBe("C2");
+    expect(stripLiveBoardRonPrefix("RON 7A")).toBe("7A");
+    expect(stripLiveBoardRonPrefix("RON")).toBe("RON");
+    expect(stripLiveBoardRonPrefix("TURN")).toBe("TURN");
+    expect(stripLiveBoardRonPrefix("A-CHK")).toBe("A-CHK");
+    expect(stripLiveBoardRonPrefix("  ")).toBe("--");
+    expect(formatLiveBoardTelemetryCell("")).toBe("--");
+    expect(formatLiveBoardTelemetryCell("c19")).toBe("C19");
+
+    // ETOPS column visibility: solo SHOW vs HIDE, and installed Company Pack by_tail vs none
+    expect(
+      isLiveBoardEtopsColumnVisible({
+        etopsControl: "show",
+        activePackId: null,
+        etopsMode: "none"
+      })
+    ).toBe(true);
+    expect(
+      isLiveBoardEtopsColumnVisible({
+        etopsControl: "hide",
+        activePackId: null,
+        etopsMode: "none"
+      })
+    ).toBe(false);
+    expect(
+      isLiveBoardEtopsColumnVisible({
+        etopsControl: "show",
+        activePackId: "swa-pack-v1",
+        etopsMode: "by_tail"
+      })
+    ).toBe(true);
+    expect(
+      isLiveBoardEtopsColumnVisible({
+        etopsControl: "show",
+        activePackId: "regional-no-etops",
+        etopsMode: "none"
+      })
+    ).toBe(false);
+
+    expect(getLiveBoardColumnHeaders(true, true).map((c) => c.label)).toEqual([
+      "A/C",
+      "TYPE",
+      "ET",
+      "GT",
+      "RON",
+      "ETA"
+    ]);
+    expect(getLiveBoardColumnHeaders(false, true).map((c) => c.label)).toEqual([
+      "A/C",
+      "TYPE",
+      "ETOPS",
+      "GATE",
+      "RON",
+      "ETA"
+    ]);
+    expect(getLiveBoardColumnHeaders(true, false).map((c) => c.label)).toEqual([
+      "A/C",
+      "TYPE",
+      "GT",
+      "RON",
+      "ETA"
+    ]);
+    expect(getLiveBoardColumnHeaders(false, false).map((c) => c.label)).toEqual([
+      "A/C",
+      "TYPE",
+      "GATE",
+      "RON",
+      "ETA"
+    ]);
+
+    expect(
+      resolveLiveBoardEntryEtops({
+        openTabEtops: true,
+        knownTailEtops: false,
+        rosterEtops: false,
+        companyEtopsMode: "by_tail"
+      })
+    ).toBe(true);
+    expect(
+      resolveLiveBoardEntryEtops({
+        rosterEtops: true,
+        companyEtopsMode: "none"
+      })
+    ).toBe(false);
+    expect(
+      resolveLiveBoardEntryEtops({
+        rosterEtops: true,
+        companyEtopsMode: "by_tail"
+      })
+    ).toBe(true);
   });
 });

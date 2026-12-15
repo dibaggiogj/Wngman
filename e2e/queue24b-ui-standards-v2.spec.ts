@@ -480,11 +480,11 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     await page.click("#page-home .notepad-collapse-btn");
     await expect(page.locator("#page-home .notepad-body")).toBeVisible();
 
-    // LB-2 Option B LIVE BOARD
-    await page.click("#btn-shift-board-toggle");
+    // G-5B Static 6-Col LIVE BOARD
     await page.click("#tab-shift-board-live");
     const otsRow = page.locator('.live-board-row[data-tail="N737SW"]');
-    await expect(otsRow.locator(".live-board-flight-meta")).toHaveText("D1 • 12:36");
+    await expect(otsRow.locator('[data-col-key="gate"]')).toHaveText("D1");
+    await expect(otsRow.locator('[data-col-key="eta"]')).toHaveText("12:36");
     await otsRow.locator(".live-board-open-btn").click();
 
     // G-4: Operational screen hides top app-brand-bar; WAO-1: nominal STATUS button is quiet "STATUS"

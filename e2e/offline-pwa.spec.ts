@@ -382,7 +382,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
       await page.setViewportSize(vp);
       const sbRect = await shiftBoardCard.boundingBox();
       const tailInputRect = await page.locator("#home-tail-input").boundingBox();
-      const sbCamRect = await page.locator("#btn-shift-board-cam").boundingBox();
+      const sbCamRect = await page.locator("#tab-shift-board-photo").boundingBox();
       const addRect = await page.locator("#btn-home-add-ac").boundingBox();
       expect(sbRect).not.toBeNull();
       expect(tailInputRect).not.toBeNull();
@@ -438,6 +438,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
 
     // Snap Board 1 while empty -> auto-expands, reveals CLEAR, stops camera track immediately
+    await page.click("#tab-shift-board-photo");
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#shift-board-body")).toBeVisible();
@@ -448,8 +449,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     ).toBeGreaterThanOrEqual(1);
 
     // Collapse header -> snap Board 2 while collapsed -> auto-expands and selects BOARD 2
-    await page.click("#btn-shift-board-toggle");
+    await page.click("#tab-shift-board-photo");
     await expect(page.locator("#shift-board-body")).toBeHidden();
+    await page.click("#tab-shift-board-photo");
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#shift-board-body")).toBeVisible();

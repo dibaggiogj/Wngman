@@ -73,6 +73,7 @@ body[data-theme="dark"] {
   --accent-tint: #28231d;
   --accent-soft: rgba(245, 158, 11, 0.16);
   --accent-glow: rgba(245, 158, 11, 0.5);
+  --etops-dot: #f59e0b;
   --green: #22c55e;
   --green-fill: #22c55e;
   --green-fill-border: #4ade80;
@@ -203,6 +204,7 @@ body[data-theme="light"] {
   --accent-tint: #fdf3dc;
   --accent-soft: rgba(217, 119, 6, 0.14);
   --accent-glow: rgba(217, 119, 6, 0.4);
+  --etops-dot: #b45309;
   --green: #15803d;
   --green-fill: #15803d;
   --green-fill-border: #166534;
@@ -302,6 +304,7 @@ body[data-theme="stealth"] {
   --accent-tint: #1b160c;
   --accent-soft: rgba(245, 158, 11, 0.16);
   --accent-glow: rgba(245, 158, 11, 0.48);
+  --etops-dot: #f59e0b;
   --green: #22c55e;
   --green-fill: #22c55e;
   --green-fill-border: #4ade80;
@@ -611,7 +614,8 @@ textarea::placeholder {
   /* Static Double-Ring Alert Parity Under Reduced Motion */
   .rail-ac-btn.has-overdue-timer:not(.has-open-safety),
   .ac-board-status-btn.is-help,
-  .live-board-status-btn.is-help,
+  .live-board-status-btn.is-help .live-board-status-glyph,
+  .live-board-status-pill.is-help,
   .ac-toolbar-timers-btn.is-overdue,
   .rail-btn.hotmic-flash,
   .lobby-card.hotmic-flash {

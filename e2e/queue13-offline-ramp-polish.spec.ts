@@ -369,6 +369,7 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
 
     // 1. Capture HOME SHIFT BOARD photo -> verify STAMP shows "[ICAO] • YYYY-MM-DD HH:MMZ" (no tail) & persists ON
     await page.click("#rail-btn-home");
+    await page.click("#tab-shift-board-photo");
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
     await page.click("#btn-shift-board-preview");

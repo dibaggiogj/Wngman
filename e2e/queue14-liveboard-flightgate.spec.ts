@@ -503,17 +503,18 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
     await installMockCamera(page);
     await unlockProfileWithBoeingFleets(page);
 
-    // 1. Before Crew unlock: SHIFT BOARD starts collapsed; expanding shows LIVE BOARD | BOARD PHOTO tabs + calm unlock prompt
+    // 1. Before Crew unlock: full-bleed LIVE BOARD | BOARD PHOTO starts collapsed; tapping LIVE BOARD expands calm unlock prompt
     await page.click("#rail-btn-home");
     await expect(page.locator("#shift-board-body")).toBeHidden();
-    await page.click("#btn-shift-board-toggle");
+    await page.click("#tab-shift-board-live");
     await expect(page.locator("#shift-board-body")).toBeVisible();
     await expectTouch44(page.locator("#tab-shift-board-live"), "LIVE BOARD tab");
     await expectTouch44(page.locator("#tab-shift-board-photo"), "BOARD PHOTO tab");
     await expect(page.locator("#live-board-unlock-prompt")).toBeVisible();
     await expectZeroDanglingConnectors(page, "#live-board-unlock-prompt");
 
-    // BOARD PHOTO remains 100% offline/OPFS-capable without Crew QR
+    // BOARD PHOTO remains 100% offline/OPFS-capable without Crew QR (tab-scoped [ CAMERA ])
+    await page.click("#tab-shift-board-photo");
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#tab-shift-board-photo")).toHaveClass(/active/);
@@ -527,7 +528,9 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
 
     await page.click("#rail-btn-home");
     await page.click("#tab-shift-board-live");
-    await expect(page.locator("#live-board-sync-badge")).toContainText("LIVE • DAL");
+    await expect(page.locator("#live-board-sync-badge")).toHaveText(
+      /^LIVE - \d{2}:\d{2}$/
+    );
     await expect(
       page.locator("#live-board-panel .live-board-section")
     ).toHaveCount(2);
@@ -554,14 +557,13 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       }
     ]);
 
-    // 3. Compact display (<= 700px, 360x800): LB-2 Option B borderless crew "BROWN J, JONES M (6)", compact meta "C19 • 21:45", >=44px [ ◆ HELP ] button opens STATUS DETAIL MODAL
+    // 3. Compact display (<= 700px, 360x800): static 6-col grid + single-line crew "BROWN J, JONES M (6)" + >=44px icon-only ◆ opens STATUS DETAIL MODAL
     const n401Row = page.locator('.live-board-row[data-tail="N401AA"]');
     await expect(n401Row.locator(".live-board-crew-box")).toHaveText(
       "BROWN J, JONES M (6)"
     );
-    await expect(n401Row.locator(".live-board-flight-meta")).toHaveText(
-      "C19 • 21:45"
-    );
+    await expect(n401Row.locator('[data-col-key="gate"]')).toHaveText("C19");
+    await expect(n401Row.locator('[data-col-key="eta"]')).toHaveText("21:45");
     const n401StatusBtn = n401Row.locator(".live-board-status-btn");
     await expectTouch44(n401StatusBtn, "N401AA compact status btn");
 
@@ -586,21 +588,22 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       page.locator("#page-overview .ac-field-flight input")
     ).toHaveValue("AA1420");
 
-    // 4. Wide Display (> 700px: 844x390 & 834x1194): fuller GATE / ETA metadata + right-aligned [ ◆ HELP ] button opening STATUS DETAIL MODAL
+    // 4. Wide Display (> 700px: 844x390 & 834x1194): GATE / ETA columns + right-aligned icon-only ◆ button opening STATUS DETAIL MODAL
     await page.click("#rail-btn-home");
     for (const wideVp of [
       { width: 844, height: 390 },
       { width: 834, height: 1194 }
     ]) {
       await page.setViewportSize(wideVp);
-      await expect(n401Row.locator(".live-board-flight-meta")).toBeVisible();
-      await expect(n401Row.locator(".live-board-flight-meta")).toHaveText(
-        "GATE C19 • ETA 21:45"
-      );
+      await expect(
+        page.locator('#live-board-panel .live-board-head-cell[data-col-key="gate"]')
+      ).toHaveText("GATE");
+      await expect(n401Row.locator('[data-col-key="gate"]')).toHaveText("C19");
+      await expect(n401Row.locator('[data-col-key="eta"]')).toHaveText("21:45");
       await expectTouch44(n401StatusBtn, "N401AA wide status btn");
     }
 
-    // 5. Airplane Mode at 360x800: IndexedDB cached LIVE BOARD renders with Two-Display "OFFLINE" / "LAST UPDATED HH:MMZ" (no dangling "—")
+    // 5. Airplane Mode at 360x800: IndexedDB cached LIVE BOARD renders local 24h "OFFLINE - HH:MM"
     await page.setViewportSize({ width: 360, height: 800 });
     await waitForServiceWorkerController(page);
     await context.setOffline(true);
@@ -608,9 +611,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
 
     const syncBadge = page.locator("#live-board-sync-badge");
     await expect(syncBadge).toHaveClass(/is-offline/);
-    await expect(syncBadge).toContainText("OFFLINE");
-    await expect(syncBadge).toContainText("LAST UPDATED");
-    await expect(syncBadge.locator(".td-connector")).toBeHidden();
+    await expect(syncBadge).toHaveText(/^OFFLINE - \d{2}:\d{2}$/);
     await expectZeroDanglingConnectors(page, "#live-board-sync-badge");
     await expect(page.locator("#live-board-panel .live-board-row")).toHaveCount(5);
 

@@ -131,6 +131,7 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
     await page.fill("#prof-station", "dal");
     await page.getByRole("button", { name: "737-800", exact: true }).click();
     await page.click("#rail-btn-home");
+    await page.click("#tab-shift-board-photo");
 
     // 1. Multi-viewport right-edge spine alignment, zero orphaned toolbar row, composer directly under divider & hidden CLEAR at 0 items
     for (const vp of VIEWPORTS) {

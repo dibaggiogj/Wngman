@@ -390,12 +390,14 @@ export function mountHomePage(container: HTMLElement): void {
   });
 
   onCompanyPackPrefsChange(() => {
+    shiftBoardWidget.refresh();
     if (tailInput.value.trim()) {
       runLiveInputLookup();
     }
   });
 
   onAppEvent("profile_changed", () => {
+    shiftBoardWidget.refresh();
     notepadWidget.refresh();
     if (tailInput.value.trim()) {
       runLiveInputLookup();
