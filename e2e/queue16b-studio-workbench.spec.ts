@@ -49,7 +49,7 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     // DARK & LIGHT only
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
-    await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
+    await expect(page.locator("#studio-root").getByRole("button", { name: "STEALTH" })).toHaveCount(0);
 
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();

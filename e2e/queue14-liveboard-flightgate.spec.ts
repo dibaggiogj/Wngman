@@ -202,8 +202,8 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
     ).toHaveCount(1);
     await expect(page.locator("#page-overview .notepad-title")).toHaveCount(0);
 
-    // 3. Q14.2: Verify matched FLEET TYPE styling across DARK, LIGHT (Samsung lock), and RED OLED themes
-    for (const theme of ["LIGHT", "RED", "DARK"] as const) {
+    // 3. Q14.2: Verify matched FLEET TYPE styling across DARK, LIGHT (Samsung lock), and STEALTH OLED themes
+    for (const theme of ["LIGHT", "STEALTH", "DARK"] as const) {
       await page.click("#rail-btn-profile");
       await page
         .locator("#page-profile button", { hasText: new RegExp(`^${theme}$`) })
@@ -228,8 +228,8 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
         expect(styles.themeAttr).toBe("light");
         expect(styles.colorScheme).toContain("light");
       }
-      if (theme === "RED") {
-        expect(styles.themeAttr).toBe("red");
+      if (theme === "STEALTH") {
+        expect(styles.themeAttr).toBe("stealth");
       }
     }
 

@@ -12,7 +12,7 @@ const VIEWPORTS = [
   { name: "ipad-834x1194", width: 834, height: 1194 }
 ] as const;
 
-const THEMES = ["dark", "light", "red"] as const;
+const THEMES = ["dark", "light", "stealth"] as const;
 
 async function installMockCameraAndVoiceWebRtc(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -232,7 +232,7 @@ async function installMockCameraAndVoiceWebRtc(page: Page): Promise<void> {
   });
 }
 
-async function setTheme(page: Page, theme: "dark" | "light" | "red"): Promise<void> {
+async function setTheme(page: Page, theme: "dark" | "light" | "stealth"): Promise<void> {
   await page.evaluate((t) => {
     document.documentElement.setAttribute("data-theme", t);
     document.body.setAttribute("data-theme", t);
@@ -312,15 +312,11 @@ test.describe("DownLock HUD Build Queue #34 — Touch, Hold, Input, Overscroll &
         expect(hygiene.btnUserDrag).toBe("none");
         expect(hygiene.svgUserDrag).toBe("none");
         expect(hygiene.inputAccentColor).toBe(hygiene.resolvedAccent);
-        if (theme === "red") {
-          expect(hygiene.dateFilterToken).toContain("hue-rotate");
-        } else {
-          expect(hygiene.dateFilterToken).toBe("none");
-        }
+        expect(hygiene.dateFilterToken).toBe("none");
       }
     }
 
-    await setTheme(page, "red");
+    await setTheme(page, "stealth");
     await page.setViewportSize({ width: 834, height: 1194 });
 
     // Programmatic .focus() triggers :focus:not(:focus-visible) -> outline none; keyboard Tab triggers :focus-visible -> 2px solid var(--accent)

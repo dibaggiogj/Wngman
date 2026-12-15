@@ -15,7 +15,7 @@ const VIEWPORTS = [
   { name: "wide-834x1194", width: 834, height: 1194 }
 ] as const;
 
-const THEMES = ["dark", "light", "red"] as const;
+const THEMES = ["dark", "light", "stealth"] as const;
 
 async function installMockCamera(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -109,7 +109,7 @@ async function expectPlaceholderFitsInput(
 
 async function setAppTheme(
   page: Page,
-  theme: "dark" | "light" | "red"
+  theme: "dark" | "light" | "stealth"
 ): Promise<void> {
   await page.evaluate((t) => {
     document.documentElement.setAttribute("data-theme", t);

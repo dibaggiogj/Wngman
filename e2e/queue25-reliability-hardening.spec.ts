@@ -292,7 +292,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
 
     const banner = page.locator("#page-overview .ac-remote-closed-banner");
     await expect(banner).toContainText("CLOSED BY JONES M — YOU HAVE OPEN ITEMS");
-    for (const theme of ["dark", "light", "red"] as const) {
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, theme);

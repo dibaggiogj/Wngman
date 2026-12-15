@@ -5,7 +5,14 @@
   var theme = "dark";
   try {
     var stored = localStorage.getItem("downlock_theme_v1");
-    if (stored === "light" || stored === "red" || stored === "dark") {
+    if (stored === "red") {
+      theme = "stealth";
+      localStorage.setItem("downlock_theme_v1", "stealth");
+    } else if (
+      stored === "light" ||
+      stored === "stealth" ||
+      stored === "dark"
+    ) {
       theme = stored;
     }
   } catch {
@@ -25,7 +32,7 @@
   }
 
   var metaColor =
-    theme === "light" ? "#eef2f7" : theme === "red" ? "#000000" : "#0b111a";
+    theme === "light" ? "#eef2f7" : theme === "stealth" ? "#000000" : "#0b111a";
   var metaEl = document.querySelector('meta[name="theme-color"]');
   if (metaEl) {
     metaEl.setAttribute("content", metaColor);

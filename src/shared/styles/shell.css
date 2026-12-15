@@ -387,6 +387,12 @@ body.profile-locked .rail-btn.lockable {
 .main-content.is-modal-locked {
   overflow: hidden !important;
 }
+.main-content:has(> #page-comms:not(.hidden)):has(.comms-col-chat:not(.is-compact-hidden)) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  scroll-padding-bottom: 0;
+}
 
 .page { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 
@@ -412,15 +418,38 @@ body:has(#page-profile:not(.hidden)) .app-brand-bar { display: grid; }
 .app-brand-wordmark {
   grid-column: 1;
   justify-self: start;
-  font-size: 1.02rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 7.15rem;
+  height: 1.06rem;
+  font-size: 0.5rem;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0;
   line-height: 1;
   text-transform: uppercase;
-  color: var(--text);
+  color: transparent;
   white-space: nowrap;
+  overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  forced-color-adjust: none;
+}
+.app-brand-wordmark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--text-primary);
+  -webkit-mask-image: url("/downlock-wordmark.svg");
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: left center;
+  mask-image: url("/downlock-wordmark.svg");
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: left center;
+  pointer-events: none;
+  forced-color-adjust: none;
 }
 
 .profile-guide-tip {
@@ -480,14 +509,18 @@ body:has(#page-profile:not(.hidden)) .app-brand-bar { display: grid; }
 html[data-theme="light"] .ac-plane-divider::before, html[data-theme="light"] .ac-plane-divider::after { background-color: var(--border-strong); }
 .ac-plane-divider-img { display: block; height: 34px; width: auto; max-width: 144px; object-fit: contain; opacity: 0.86; flex-shrink: 0; }
 html[data-theme="light"] .ac-plane-divider-img { filter: brightness(0) saturate(100%) contrast(1.2); opacity: 0.78; }
-html[data-theme="red"] .ac-plane-divider-img { filter: sepia(1) hue-rotate(-40deg) saturate(3) brightness(0.76); opacity: 0.82; }
+html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast(1.05); opacity: 0.78; }
 
 @media (max-width: 700px) {
-  :root, html[data-theme="dark"], html[data-theme="light"], html[data-theme="red"] { --rail-width: 5.9rem; }
+  :root, html[data-theme="dark"], html[data-theme="light"], html[data-theme="stealth"] { --rail-width: 5.9rem; }
   html.rail-icons-only, body.rail-icons-only { --rail-width: 5.9rem; }
   .main-content {
     padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(72px + env(safe-area-inset-bottom, 0px)) 10px;
     scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  .main-content:has(> #page-comms:not(.hidden)):has(.comms-col-chat:not(.is-compact-hidden)) {
+    padding-bottom: 0;
+    scroll-padding-bottom: 0;
   }
   .page { width: 100%; max-width: none; }
   body:has(#page-home:not(.hidden)) .app-brand-bar,
@@ -499,7 +532,7 @@ html[data-theme="red"] .ac-plane-divider-img { filter: sepia(1) hue-rotate(-40de
     max-width: none;
     padding: 2px 13px 4px 2px;
   }
-  .app-brand-wordmark { grid-column: 1; grid-row: 1; font-size: 0.86rem; letter-spacing: 0.05em; }
+  .app-brand-wordmark { grid-column: 1; grid-row: 1; width: 5.75rem; height: 0.86rem; font-size: 0.45rem; letter-spacing: 0; }
   .app-brand-right { grid-column: 2; grid-row: 1; gap: 8px; }
   .btn-whats-new { padding: 8px; font-size: 0.68rem; gap: 5px; }
   .profile-guide-tip { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; text-align: left; font-size: 0.74rem; }

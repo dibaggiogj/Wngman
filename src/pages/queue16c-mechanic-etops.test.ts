@@ -291,7 +291,7 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
         fleets: ["737-MAX 8"]
       },
       carrierFilter: ["WN"],
-      theme: "red"
+      theme: "stealth"
     });
     await saveKnownTailPreferences("N999MC", {
       etops: true,
@@ -331,7 +331,7 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     expect(afterV2.station).toBe("DFW");
     expect(afterV2.myFleets.fleets).toEqual(["737-MAX 8"]);
     expect(afterV2.carrierFilter).toEqual(["WN"]);
-    expect(afterV2.theme).toBe("red");
+    expect(afterV2.theme).toBe("stealth");
   });
 
   it("defaults ETOPS CONTROL to HIDE for NO ETOPS packs, SHOW for ETOPS BY TAIL NUMBER packs, and honors manual override", async () => {

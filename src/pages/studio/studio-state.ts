@@ -257,7 +257,7 @@ function syncDomThemeAttributesVolatile(theme: string): void {
   const metaEl = document.querySelector('meta[name="theme-color"]');
   if (metaEl) {
     const color =
-      theme === "light" ? "#eef2f7" : theme === "red" ? "#000000" : "#0b111a";
+      theme === "light" ? "#eef2f7" : theme === "stealth" ? "#000000" : "#0b111a";
     metaEl.setAttribute("content", color);
   }
 }

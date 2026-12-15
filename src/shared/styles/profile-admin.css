@@ -66,9 +66,11 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 
 /* G-1 Flat Vertical-Divider Tabs: COMMERCIAL | GENERAL AVIATION */
 .fleet-cat-grid { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
-.fleet-cat-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 8px 8px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.8rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.fleet-cat-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; margin-bottom: -1px; padding: 8px 8px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.8rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .fleet-cat-btn + .fleet-cat-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
 .fleet-cat-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
+.card.profile-collapsible-card.is-padlocked .profile-card-body .fleet-cat-btn { background: transparent !important; border-color: transparent !important; }
+.card.profile-collapsible-card.is-padlocked .profile-card-body .fleet-cat-btn.active { border-bottom-color: var(--accent) !important; }
 
 .oem-accordion-list { display: flex; flex-direction: column; gap: 8px; }
 .oem-accordion { border: 1px solid var(--border); border-radius: var(--radius-ctrl); overflow: hidden; background-color: var(--surface-2); }

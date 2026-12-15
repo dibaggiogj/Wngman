@@ -105,7 +105,7 @@ function createCowlDoorCardNode(
   if (!view.lockedByCore && view.state !== "untouched") {
     const resetX = document.createElement("button");
     resetX.type = "button";
-    resetX.className = "cowl-reset-x";
+    resetX.className = "cowl-reset-x cowl-reset-btn";
     resetX.title = "RESET ACCIDENTAL TAP";
     resetX.setAttribute("aria-label", `RESET ${view.card.fullLabel}`);
     const badge = document.createElement("span");

@@ -34,12 +34,12 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.waitForTimeout(150);
     recordStudioRequests = true;
 
-    // Brand upgrade: DownLock Studio, 0 profile lock, DARK | LIGHT only (0 RED)
+    // Brand upgrade: DownLock Studio, 0 profile lock, DARK | LIGHT only (0 STEALTH / RED)
     await expect(page.locator("#studio-root")).toContainText("DOWNLOCK STUDIO");
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
     await expect(
-      page.locator("#studio-root").getByRole("button", { name: "RED" })
+      page.locator("#studio-root").getByRole("button", { name: "STEALTH" })
     ).toHaveCount(0);
 
     await page.click("#btn-studio-start-new");
@@ -502,8 +502,8 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#cowls-etops-significant")).toBeVisible();
     await page.click("#page-cowls .btn-back-ov");
 
-    // Verify non-truncating ETOPS SIGNIFICANT across 5 viewports x 3 themes (DARK / LIGHT / RED)
-    for (const theme of ["dark", "light", "red"] as const) {
+    // Verify non-truncating ETOPS SIGNIFICANT across 5 viewports x 3 themes (DARK / LIGHT / STEALTH)
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await page

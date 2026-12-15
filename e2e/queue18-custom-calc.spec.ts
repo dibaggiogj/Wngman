@@ -305,8 +305,8 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(ccModal).toBeVisible();
     await expect(ccModal.locator(".cc-tile")).toHaveCount(2);
 
-    // Two-Display Multi-Viewport (360x800, 390x844, 844x390, 834x1194) & Theme (DARK, LIGHT, RED) parity
-    for (const theme of ["dark", "light", "red"] as const) {
+    // Two-Display Multi-Viewport (360x800, 390x844, 844x390, 834x1194) & Theme (DARK, LIGHT, STEALTH) parity
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, theme);

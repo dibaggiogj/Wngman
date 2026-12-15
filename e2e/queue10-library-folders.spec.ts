@@ -398,7 +398,9 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       (window as Window & { __dlQrValue?: string }).__dlQrValue =
         "http://files.example.com/unsafe-pack.zip";
     });
-    await expect(page.locator("#downlock-toast")).toContainText("HTTPS .ZIP LINKS ONLY");
+    await expect(page.locator("#downlock-toast")).toContainText(
+      "HTTPS LINKS ONLY — NON-HTTPS URL BLOCKED"
+    );
     expect(
       await page.evaluate(
         () =>

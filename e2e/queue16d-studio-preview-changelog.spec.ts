@@ -589,8 +589,8 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     );
     await page.click("#btn-pack-release-notes-close");
 
-    // 2C. Recall VIEW RELEASE NOTES from LIBRARY -> .ZIP BACKUP across DARK, LIGHT, and Night RED
-    for (const theme of ["dark", "light", "red"] as const) {
+    // 2C. Recall VIEW RELEASE NOTES from LIBRARY -> .ZIP BACKUP across DARK, LIGHT, and STEALTH
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

@@ -25,7 +25,7 @@ const VIEWPORTS = [
   { name: "ipad-834x1194", width: 834, height: 1194 }
 ] as const;
 
-const THEMES = ["dark", "light", "red"] as const;
+const THEMES = ["dark", "light", "stealth"] as const;
 
 function sha256Node(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -331,9 +331,10 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
     await page.setViewportSize({ width: 1280, height: 840 });
     await expect(page.locator("#studio-landing-screen")).toBeVisible();
 
-    // 3. DARK & LIGHT themes ONLY (zero Night RED option anywhere in #studio)
+    // 3. DARK & LIGHT themes ONLY (zero STEALTH / RED option anywhere in #studio)
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
+    await expect(page.locator("#studio-root").getByRole("button", { name: "STEALTH" })).toHaveCount(0);
     await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
 
     await page.click("#btn-studio-theme-light");

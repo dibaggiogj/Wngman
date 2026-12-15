@@ -354,8 +354,8 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     );
     expect(activeIdHome).not.toBe("dictation-hud-textarea");
 
-    // Verify DARK, LIGHT (Samsung lock), and RED themes on Stage 2 card
-    for (const theme of ["dark", "light", "red"] as const) {
+    // Verify DARK, LIGHT (Samsung lock), and STEALTH themes on Stage 2 card
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.evaluate((t) => {
         document.documentElement.setAttribute("data-theme", t);
       }, theme);

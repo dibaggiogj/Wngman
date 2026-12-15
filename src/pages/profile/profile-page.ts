@@ -189,7 +189,7 @@ export function mountProfilePage(container: HTMLElement): void {
   themeSwitcherRow.setAttribute("role", "group");
   themeSwitcherRow.setAttribute("aria-label", "APP COLOR THEME");
 
-  const selectTheme = (theme: "dark" | "light" | "red"): void => {
+  const selectTheme = (theme: "dark" | "light" | "stealth"): void => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme =
       theme === "light" ? "only light" : "only dark";
@@ -210,14 +210,14 @@ export function mountProfilePage(container: HTMLElement): void {
   lightThemeBtn.textContent = "LIGHT";
   lightThemeBtn.addEventListener("click", () => selectTheme("light"));
 
-  const redThemeBtn = document.createElement("button");
-  redThemeBtn.type = "button";
-  redThemeBtn.id = "btn-theme-red";
-  redThemeBtn.className = "step-pill-btn";
-  redThemeBtn.textContent = "RED";
-  redThemeBtn.addEventListener("click", () => selectTheme("red"));
+  const stealthThemeBtn = document.createElement("button");
+  stealthThemeBtn.type = "button";
+  stealthThemeBtn.id = "btn-theme-stealth";
+  stealthThemeBtn.className = "step-pill-btn";
+  stealthThemeBtn.textContent = "STEALTH";
+  stealthThemeBtn.addEventListener("click", () => selectTheme("stealth"));
 
-  themeSwitcherRow.append(darkThemeBtn, lightThemeBtn, redThemeBtn);
+  themeSwitcherRow.append(darkThemeBtn, lightThemeBtn, stealthThemeBtn);
   themeBox.append(themeLbl, themeSwitcherRow);
 
   // P-6: LEFT RAIL: ICONS | TEXT Segmented Choice
@@ -525,7 +525,7 @@ export function mountProfilePage(container: HTMLElement): void {
     const prof = getProfile();
     const unlocked = isProfileUnlocked(prof);
 
-    // Keep live color-scheme lock synced with DARK / LIGHT / RED (WS-1)
+    // Keep live color-scheme lock synced with DARK / LIGHT / STEALTH (WS-1)
     if (typeof document !== "undefined") {
       document.documentElement.style.colorScheme =
         prof.theme === "light" ? "only light" : "only dark";
@@ -587,7 +587,7 @@ export function mountProfilePage(container: HTMLElement): void {
     for (const [btn, mode] of [
       [darkThemeBtn, "dark"],
       [lightThemeBtn, "light"],
-      [redThemeBtn, "red"]
+      [stealthThemeBtn, "stealth"]
     ] as const) {
       const isActive = prof.theme === mode;
       btn.classList.toggle("active", isActive);

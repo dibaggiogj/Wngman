@@ -281,11 +281,11 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
       .evaluate((el) => getComputedStyle(el).borderTopWidth);
     expect(scaleReadoutBorder).toBe("0px");
 
-    // WS-1: Samsung color-scheme lock across DARK, LIGHT, and Night RED
+    // WS-1: Samsung color-scheme lock across DARK, LIGHT, and STEALTH
     for (const [theme, expectedPattern] of [
       ["dark", /^(only dark|dark only)$/],
       ["light", /^(only light|light only)$/],
-      ["red", /^(only dark|dark only)$/]
+      ["stealth", /^(only dark|dark only)$/]
     ] as const) {
       await page.click(`#btn-theme-${theme}`);
       const scheme = await page.evaluate(() =>

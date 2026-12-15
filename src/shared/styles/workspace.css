@@ -371,8 +371,11 @@
 .cowl-card.state-locked { opacity: 1; background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); border-style: dashed; }
 .cowl-card.state-locked .cowl-card-sub, .cowl-card.state-locked .cowl-card-state { color: var(--recessed-text); }
 
-.cowl-reset-x { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; background: transparent; color: var(--cam-ctrl-ink); display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
-.cowl-reset-x-badge { width: 44px; height: 44px; border-radius: var(--radius-ctrl); background-color: var(--cam-ctrl-bg); border: 1.5px solid var(--cam-ctrl-border); color: var(--cam-ctrl-ink); font-size: 0.95rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+.cowl-reset-x, .cowl-reset-btn { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); background-color: var(--cowl-reset-bg); border: 1.5px solid var(--cowl-reset-border); color: var(--cowl-reset-ink); display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
+@media (hover: hover) {
+  .cowl-reset-x:hover:not(:disabled), .cowl-reset-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); color: var(--text); }
+}
+.cowl-reset-x-badge { width: 100%; height: 100%; border-radius: inherit; background: transparent; border: none; color: inherit; font-size: 0.95rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
 
 /* LOTO STATUS: Borderless Single-Row Collapsible [ ADD TO LOTO ] + Right-Aligned [ MIC ] & OEM C/B Table */
 .loto-entry-card { display: flex; flex-direction: column; gap: 10px; padding: 0; border: none; background: transparent; }
@@ -438,6 +441,7 @@
 }
 
 .loto-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); text-align: left; cursor: pointer; }
+.loto-card.cb-row-btn { padding: 9px 10px; }
 .loto-card.done { background-color: var(--green-surface); border: 1.5px solid var(--green); }
 .loto-card-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .loto-card-title { font-size: 0.9rem; font-weight: 900; color: var(--text); text-decoration: none !important; word-break: break-word; font-variant-numeric: slashed-zero tabular-nums; }
@@ -462,7 +466,7 @@
 
   .cb-table-head-wrap, .cb-row-wrap { gap: 6px; }
   .cb-table-head-inner { padding: 0 8px; }
-  .cb-row-btn { padding: 8px 8px; }
+  .cb-row-btn, .loto-card.cb-row-btn { padding: 8px 8px; }
   .cb-table-head-grid, .cb-row-main-grid { gap: 4px; }
   .cb-head-state, .cb-state-desktop { display: none; }
   .cb-state-mobile { display: inline-block; }
@@ -485,8 +489,8 @@
   .cowl-card-sub { font-size: 0.68rem; }
   .cowl-card-title { font-size: 0.82rem; line-height: 1.15; }
   .cowl-card-state { font-size: 0.68rem; line-height: 1.15; }
-  .cowl-reset-x { left: 4px; top: 4px; transform: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
-  .cowl-reset-x-badge { width: 44px; height: 44px; border-radius: var(--radius-ctrl); font-size: 0.9rem; }
+  .cowl-reset-x, .cowl-reset-btn { left: 4px; top: 4px; transform: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  .cowl-reset-x-badge { font-size: 0.9rem; }
 
   .ac-info-grid { grid-template-columns: 1fr; gap: 6px; }
   .ac-flight-row-primary { grid-template-columns: minmax(74px, 1.4fr) repeat(3, minmax(44px, 0.85fr)); gap: 5px; }

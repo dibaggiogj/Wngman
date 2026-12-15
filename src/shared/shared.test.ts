@@ -380,7 +380,9 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     // Pre-paint theme initializer uses external /theme-init.js with zero inline <script>
     expect(indexHtmlRaw).toContain('<script src="/theme-init.js"></script>');
     expect(indexHtmlRaw.match(/<script\b/gi)).toHaveLength(2);
-    expect(themeInitRaw).toContain('"red"');
+    expect(themeInitRaw).toContain('"stealth"');
+    expect(themeInitRaw).toContain('stored === "red"');
+    expect(themeInitRaw).toContain('localStorage.setItem("downlock_theme_v1", "stealth")');
     expect(themeInitRaw).toContain("#000000");
   });
 

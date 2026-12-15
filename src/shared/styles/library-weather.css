@@ -186,7 +186,7 @@
 .lib-action-sheet-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .lib-action-sheet-list > button { min-height: 46px; width: 100%; }
 .lib-picker-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
-.lib-picker-btn.active { border-color: var(--accent); background-color: var(--accent-soft); color: var(--accent-ink); }
+.lib-picker-btn.active { border-color: var(--accent); background-color: var(--accent-tint); color: var(--accent-ink); }
 .lib-delete-folder-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .lib-delete-folder-actions-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; }
 .lib-delete-folder-actions-row > button { flex: 1 1 120px; min-height: 44px; }
@@ -334,8 +334,8 @@
 
 html[data-theme="dark"] .base-map-tiles { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(92%); }
 html[data-theme="light"] .base-map-tiles { filter: none; }
-html[data-theme="red"] .base-map-tiles { filter: invert(100%) sepia(100%) saturate(380%) hue-rotate(312deg) brightness(56%) contrast(108%); }
-html[data-theme="red"] .nexrad-map-tiles { filter: sepia(100%) saturate(420%) hue-rotate(312deg) brightness(86%) contrast(116%); }
+html[data-theme="stealth"] .base-map-tiles { filter: invert(100%) hue-rotate(180deg) grayscale(25%) brightness(76%) contrast(96%); }
+html[data-theme="stealth"] .nexrad-map-tiles { filter: none; }
 
 @media (max-width: 700px) {
   .wx-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

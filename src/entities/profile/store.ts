@@ -22,7 +22,7 @@ import { idbClear, idbDelete, idbGet, idbGetAll, idbPut, idbPutMany } from "@sha
 
 export * from "@entities/profile/certifications";
 
-export type ThemeMode = "dark" | "light" | "red";
+export type ThemeMode = "dark" | "light" | "stealth";
 export type TempUnit = "F" | "C";
 export type WindUnit = "MPH" | "KT";
 export type ProfileCardId =
@@ -110,7 +110,8 @@ export interface WorkHistoryDateGroup {
 const THEME_STORAGE_KEY = "downlock_theme_v1";
 
 export function sanitizeThemeMode(raw: unknown): ThemeMode {
-  return raw === "light" || raw === "red" || raw === "dark" ? raw : "dark";
+  if (raw === "stealth" || raw === "red") return "stealth";
+  return raw === "light" ? "light" : "dark";
 }
 
 function sanitizeUiScale(raw: unknown): number {
@@ -319,7 +320,7 @@ export function applyProfileDomPreferences(
   if (themeMeta) {
     themeMeta.setAttribute(
       "content",
-      cleanTheme === "light" ? "#eef2f7" : cleanTheme === "red" ? "#000000" : "#0b111a"
+      cleanTheme === "light" ? "#eef2f7" : cleanTheme === "stealth" ? "#000000" : "#0b111a"
     );
   }
   if (typeof localStorage !== "undefined") {
@@ -393,6 +394,9 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
         mergedFleets.fleets.length > 0
       )
     };
+    if ((stored.theme as string) === "red") {
+      await idbPut(IDB_STORES.PROFILE_PREFS, cachedProfile);
+    }
   } else {
     cachedProfile = createDefaultProfile();
     await idbPut(IDB_STORES.PROFILE_PREFS, cachedProfile);

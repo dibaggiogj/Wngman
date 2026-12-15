@@ -87,9 +87,9 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
     );
     await page.locator(".modal-box button", { hasText: "CLOSE" }).click();
 
-    // 5. Verify 3 themes (DARK / LIGHT / RED), >= 44x44 px touch targets, zero overflow, and zero legacy brand / © / ® text across all 4 viewports
+    // 5. Verify 3 themes (DARK / LIGHT / STEALTH), >= 44x44 px touch targets, zero overflow, and zero legacy brand / © / ® text across all 4 viewports
     const retiredBrandRe = new RegExp("wng" + "man", "i");
-    for (const themeId of ["#btn-theme-dark", "#btn-theme-light", "#btn-theme-red"]) {
+    for (const themeId of ["#btn-theme-dark", "#btn-theme-light", "#btn-theme-stealth"]) {
       await page.click(themeId);
       const bodyText = await page.locator("body").innerText();
       expect(bodyText).not.toMatch(retiredBrandRe);

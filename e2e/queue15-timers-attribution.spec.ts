@@ -407,8 +407,8 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await expect(n737RailTab).toHaveAttribute("data-alert-tier", "amber");
     await page.click("#page-cowls .btn-back-ov");
 
-    // Verify DARK / LIGHT (Samsung lock) / RED theme rendering on active overdue timer
-    for (const theme of ["LIGHT", "RED", "DARK"] as const) {
+    // Verify DARK / LIGHT (Samsung lock) / STEALTH theme rendering on active overdue timer
+    for (const theme of ["LIGHT", "STEALTH", "DARK"] as const) {
       await page.click("#rail-btn-profile");
       await page
         .locator("#page-profile button", { hasText: new RegExp(`^${theme}$`) })

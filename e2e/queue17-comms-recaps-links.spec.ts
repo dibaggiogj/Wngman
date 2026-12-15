@@ -517,8 +517,8 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
       page.locator("#page-quickref .doc-item-title", { hasText: "DAL STATION DIRECTORY" })
     ).toHaveCount(0);
 
-    // Multi-viewport & 3-Theme (DARK / LIGHT / RED) zero-overflow verification
-    for (const theme of ["dark", "light", "red"] as const) {
+    // Multi-viewport & 3-Theme (DARK / LIGHT / STEALTH) zero-overflow verification
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

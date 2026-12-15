@@ -298,8 +298,8 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     });
   });
 
-  it("Q13.2 & Q13.3: round-trips RED theme and CERTIFICATIONS labels/dates via Workspace .json with zero badge photos serialized", async () => {
-    await updateProfile({ theme: "red" });
+  it("Q13.2, Q13.3 & Q37.2: round-trips STEALTH theme, silently migrates legacy RED backups to STEALTH, and omits CERTIFICATIONS badge photos", async () => {
+    await updateProfile({ theme: "stealth" });
     await updateCertificationCardMeta(BUILT_IN_RUN_TAXI_CARD_ID, {
       expDate: "2027-09-30"
     });
@@ -319,7 +319,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
 
     const exported = buildWorkspaceBackupPayload();
     const rawJson = JSON.stringify(exported);
-    expect(exported.profile.theme).toBe("red");
+    expect(exported.profile.theme).toBe("stealth");
     expect(rawJson).not.toContain("hasFront");
     expect(rawJson).not.toContain("hasBack");
 
@@ -334,7 +334,30 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       text: async () => rawJson
     } as unknown as File);
 
-    expect(getProfile().theme).toBe("red");
+    expect(getProfile().theme).toBe("stealth");
+
+    // Verify legacy backup JSON with theme: "red" silently migrates to "stealth"
+    const legacyRedJson = JSON.stringify({
+      ...exported,
+      profile: { ...exported.profile, theme: "red" }
+    });
+    await updateProfile({ theme: "dark" });
+    await importWorkspaceJsonBackup({
+      size: legacyRedJson.length,
+      text: async () => legacyRedJson
+    } as unknown as File);
+    expect(getProfile().theme).toBe("stealth");
+
+    // Verify legacy IDB stored profile with theme: "red" silently migrates on initProfileStore()
+    await idbClear(IDB_STORES.PROFILE_PREFS);
+    const { idbPut } = await import("@shared/storage/idb");
+    await idbPut(IDB_STORES.PROFILE_PREFS, {
+      ...getProfile(),
+      theme: "red" as unknown as "stealth"
+    });
+    await initProfileStore();
+    expect(getProfile().theme).toBe("stealth");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("stealth");
     expect(getCertificationCards()).toEqual([
       {
         id: BUILT_IN_RUN_TAXI_CARD_ID,

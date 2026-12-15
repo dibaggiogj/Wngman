@@ -21,7 +21,7 @@ const WIDE_VIEWPORTS = [
   { label: "wide-834x1194", width: 834, height: 1194 }
 ] as const;
 
-const ALL_THEMES = ["dark", "light", "red"] as const;
+const ALL_THEMES = ["dark", "light", "stealth"] as const;
 
 async function expectTouch44(loc: Locator, label: string): Promise<void> {
   await expect(loc, `${label} visible`).toBeVisible();
@@ -40,7 +40,7 @@ async function expectNoOverflow(page: Page, label: string): Promise<void> {
 
 async function setThemeViaProfile(
   page: Page,
-  theme: "dark" | "light" | "red"
+  theme: "dark" | "light" | "stealth"
 ): Promise<void> {
   await page.evaluate((nextTheme) => {
     document.documentElement.setAttribute("data-theme", nextTheme);

@@ -524,8 +524,8 @@ test.describe("DownLock HUD Build Queue #31 — UI/UX Standards v2.2: Static 3-Z
     await expect(page.locator(".btn-help-q:visible")).toHaveCount(0);
     await page.click("#btn-feedback-back-profile");
 
-    // 7. Multi-Viewport (360x800, 390x844, 600x1194, 834x1194) x 3-Theme (DARK | LIGHT | RED) Zero-Overflow Matrix
-    for (const theme of ["dark", "light", "red"] as const) {
+    // 7. Multi-Viewport (360x800, 390x844, 600x1194, 834x1194) x 3-Theme (DARK | LIGHT | STEALTH) Zero-Overflow Matrix
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

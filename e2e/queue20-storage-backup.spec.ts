@@ -146,12 +146,12 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await page.click("#rail-btn-home");
     await expect(page.locator("#backup-nudge-strip-home")).toBeHidden();
 
-    // Check Two-Display zero-overflow across all 4 viewports & DARK / LIGHT / RED themes
+    // Check Two-Display zero-overflow across all 4 viewports & DARK / LIGHT / STEALTH themes
     await page.click("#rail-btn-profile");
     for (const themeBtn of [
       "#btn-theme-dark",
       "#btn-theme-light",
-      "#btn-theme-red"
+      "#btn-theme-stealth"
     ]) {
       await page.click(themeBtn);
       for (const vp of VIEWPORTS) {

@@ -428,8 +428,11 @@ export function pickSafeImportedProfilePreferences(rawProfile: unknown): {
       patch.runTaxiExp = val.trim().slice(0, 16);
     } else if ((key === "photoStampEnabled" || key === "railIconsOnly") && typeof val === "boolean") {
       patch[key] = val;
-    } else if (key === "theme" && (val === "dark" || val === "light" || val === "red")) {
-      patch.theme = val as ThemeMode;
+    } else if (
+      key === "theme" &&
+      (val === "dark" || val === "light" || val === "stealth" || val === "red")
+    ) {
+      patch.theme = (val === "red" ? "stealth" : val) as ThemeMode;
     } else if (key === "uiScale" && typeof val === "number" && Number.isFinite(val)) {
       const snapped = Math.round(val / LIMITS.UI_SCALE_STEP) * LIMITS.UI_SCALE_STEP;
       patch.uiScale = Math.min(LIMITS.UI_SCALE_MAX, Math.max(LIMITS.UI_SCALE_MIN, snapped));

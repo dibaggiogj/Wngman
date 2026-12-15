@@ -397,7 +397,7 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     await page.locator("#page-cowls .cowl-card").first().click();
     await expect(page.locator("#page-cowls .cowl-card.state-latched")).toHaveCount(1);
 
-    for (const theme of ["dark", "light", "red"] as const) {
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

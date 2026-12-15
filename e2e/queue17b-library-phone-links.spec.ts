@@ -366,8 +366,8 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
     await delLinkModal.locator("button", { hasText: "DELETE LINK" }).click();
     await expect(page.locator("#lib-links-list .lib-link-title")).toHaveText(["ZULU FAA DRS"]);
 
-    // 5. Multi-viewport (360x800, 390x844, 844x390, 834x1194) & 3-theme (DARK / LIGHT / RED) zero-overflow audit
-    for (const theme of ["dark", "light", "red"] as const) {
+    // 5. Multi-viewport (360x800, 390x844, 844x390, 834x1194) & 3-theme (DARK / LIGHT / STEALTH) zero-overflow audit
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

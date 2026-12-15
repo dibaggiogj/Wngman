@@ -151,18 +151,18 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     expect(dBox!.y + dBox!.height).toBeLessThanOrEqual(uBox!.y + 3);
     expect(uBox!.y + uBox!.height).toBeLessThanOrEqual(lBox!.y + 3);
 
-    // Q13.2: Single-row 3-option DARK | LIGHT | RED theme switcher (>= 44x44 px targets)
+    // Q13.2 / Q37.2: Single-row 3-option DARK | LIGHT | STEALTH theme switcher (>= 44x44 px targets)
     const darkBtn = page.locator("#btn-theme-dark");
     const lightBtn = page.locator("#btn-theme-light");
-    const redBtn = page.locator("#btn-theme-red");
+    const stealthBtn = page.locator("#btn-theme-stealth");
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await expectTouch44(darkBtn);
       await expectTouch44(lightBtn);
-      await expectTouch44(redBtn);
+      await expectTouch44(stealthBtn);
       const bDark = await darkBtn.boundingBox();
-      const bRed = await redBtn.boundingBox();
-      expect(Math.abs(bDark!.y - bRed!.y)).toBeLessThanOrEqual(2);
+      const bStealth = await stealthBtn.boundingBox();
+      expect(Math.abs(bDark!.y - bStealth!.y)).toBeLessThanOrEqual(2);
       await expectZeroDocOverflow(page, `THEME_SWITCHER@${vp.name}`);
     }
 
@@ -179,12 +179,12 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     expect(lightLock.colorScheme).toContain("light");
     expect(lightLock.forcedColorAdjust).toBe("none");
 
-    // Switch to RED Night Flight-Deck theme -> verify #000000 OLED black, compact DownLock wordmark, & WEATHER red-spectrum filter
-    await redBtn.click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "red");
-    await expect(page.locator("body")).toHaveAttribute("data-theme", "red");
-    const redBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(redBg).toBe("rgb(0, 0, 0)");
+    // Switch to STEALTH OLED theme -> verify #000000 OLED black, compact DownLock wordmark, darkened neutral basemap, & unfiltered NEXRAD radar
+    await stealthBtn.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "stealth");
+    await expect(page.locator("body")).toHaveAttribute("data-theme", "stealth");
+    const stealthBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(stealthBg).toBe("rgb(0, 0, 0)");
     await expect(page.locator("#app-brand-wordmark")).toBeVisible();
     await expect(page.locator("#app-brand-wordmark")).toHaveText("DOWNLOCK");
     await expect(page.locator(".brand-logo-img")).toHaveCount(0);
@@ -201,8 +201,8 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
       };
     });
     expect(radarFilterInfo.mapBg).toBe("rgb(0, 0, 0)");
-    expect(radarFilterInfo.baseFilter).toContain("hue-rotate");
-    expect(radarFilterInfo.nexradFilter).toContain("hue-rotate");
+    expect(radarFilterInfo.baseFilter).toContain("invert");
+    expect(radarFilterInfo.nexradFilter).toBe("none");
 
     // Q13.3: Expandable CERTIFICATIONS wallet on PROFILE (zero Left Rail expiry dot!)
     await page.setViewportSize({ width: 834, height: 1194 });
@@ -321,11 +321,11 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
       await expectZeroDocOverflow(page, `RAIL_6_AC@${vp.width}x${vp.height}`);
     }
 
-    // Engage Airplane Mode -> reload -> verify RED theme boots pre-paint from SW-precached /theme-init.js with zero white flash
+    // Engage Airplane Mode -> reload -> verify STEALTH theme boots pre-paint from SW-precached /theme-init.js with zero white flash
     await waitForServiceWorkerController(page);
     await context.setOffline(true);
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "red");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "stealth");
     const offlineBootBg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor
     );

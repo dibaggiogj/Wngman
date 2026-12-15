@@ -636,8 +636,8 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.locator(".modal-close-x").last().click();
     await lotoCfgModal.locator(".modal-close-x").click();
 
-    // 6. Multi-Viewport (Compact + Wide) x 3-Theme (DARK / LIGHT / RED) Zero-Overflow & Grid Matrix
-    for (const theme of ["dark", "light", "red"] as const) {
+    // 6. Multi-Viewport (Compact + Wide) x 3-Theme (DARK / LIGHT / STEALTH) Zero-Overflow & Grid Matrix
+    for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

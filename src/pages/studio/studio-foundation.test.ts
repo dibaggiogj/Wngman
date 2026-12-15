@@ -352,8 +352,15 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     );
   });
 
-  it("enforces DARK | LIGHT only (clamping RED), writes 0 web-storage keys, and removes beforeunload listener on unmount", () => {
-    document.documentElement.setAttribute("data-theme", "red");
+  it("enforces DARK | LIGHT only (clamping STEALTH), writes 0 web-storage keys, and removes beforeunload listener on unmount", () => {
+    document.documentElement.setAttribute("data-theme", "stealth");
+    let metaEl = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!metaEl) {
+      metaEl = document.createElement("meta");
+      metaEl.name = "theme-color";
+      document.head.appendChild(metaEl);
+    }
+    metaEl.content = "#000000";
     const hostEl = document.createElement("div");
     document.body.appendChild(hostEl);
     const onExit = vi.fn();
@@ -366,8 +373,9 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
       onExitToMechanicApp: onExit
     });
 
-    // Night RED must be clamped to DARK inside #studio
+    // STEALTH must be clamped to DARK inside #studio
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(hostEl.querySelector("#btn-studio-theme-stealth")).toBeNull();
     expect(hostEl.querySelector("#btn-studio-theme-red")).toBeNull();
 
     setStudioVolatileTheme("light");
@@ -410,7 +418,8 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     );
     expect(beforeUnloadRemoved).toBeDefined();
     expect(getStudioState().pack).toBeNull();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("red");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("stealth");
+    expect(metaEl.content).toBe("#000000");
 
     addSpy.mockRestore();
     removeSpy.mockRestore();

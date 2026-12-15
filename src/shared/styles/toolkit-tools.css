@@ -29,9 +29,8 @@
 .calc-readout-box.is-error .calc-main-line { color: var(--red-ink); font-size: 0.98rem; }
 
 .calc-keypad-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.calc-key-btn { min-width: 44px; min-height: 48px; padding: 8px 4px; border-radius: var(--radius-ctrl); border: 1.5px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); font-size: 1.02rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; display: inline-flex; align-items: center; justify-content: center; }
-.calc-key-btn.is-op { color: var(--accent-ink); background-color: var(--bg-elev); }
-.calc-key-btn.is-clear { color: var(--text); border-color: var(--border-strong); background-color: var(--surface); }
+.calc-key-btn { min-width: 44px; min-height: 48px; padding: 8px 4px; border-radius: var(--radius-ctrl); border: 1.5px solid var(--border-strong); background-color: var(--calc-digit-bg); color: var(--text); font-size: 1.02rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; display: inline-flex; align-items: center; justify-content: center; }
+.calc-key-btn.is-op { background-color: var(--calc-op-bg); border-color: var(--border-strong); color: var(--accent-ink); }
 .calc-key-btn.is-eq { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 .calc-tape-wrap { display: flex; flex-direction: column; gap: 6px; }
@@ -40,7 +39,8 @@
 .calc-tape-list { max-height: 152px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 5px; }
 .calc-tape-item { width: 100%; min-height: 44px; padding: 8px 10px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font-size: 0.78rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 @media (hover: hover) {
-  .calc-key-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+  .calc-key-btn:not(.is-eq):hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
+  .calc-key-btn.is-eq:hover:not(:disabled) { background-color: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-text); }
   .calc-tape-item:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 .calc-tape-res { color: var(--accent-ink); font-weight: 900; white-space: nowrap; }
@@ -52,7 +52,7 @@
 .frac-term-card.is-muted { opacity: 1; background-color: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); }
 .frac-term-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .frac-select-btn { min-height: 44px; min-width: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex: 1; }
-.frac-select-btn.active { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.frac-select-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 .frac-clr-btn { min-width: 48px; min-height: 44px; padding: 6px 10px; font-size: 0.72rem; font-weight: 900; flex-shrink: 0; }
 .frac-ops-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .frac-keys-6 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -87,12 +87,10 @@
 .tsw-split-row { display: grid; grid-template-columns: 0.7fr 1.15fr 1.15fr; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 0.76rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 .tsw-split-row:last-child { border-bottom: none; }
 
-/* Q19.3 — MAGNIFIER (1x-8x Rear Camera Loupe + Torch + Night RED-Safe Contrast/Invert + Freeze) */
+/* Q19.3 — MAGNIFIER (1x-8x Rear Camera Loupe + Torch + STEALTH-Safe Contrast/Invert + Freeze) */
 .mag-viewport { position: relative; width: 100%; height: 270px; border-radius: var(--radius-card); border: 1.5px solid var(--border-strong); background-color: var(--bg-elev); overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .mag-video, .mag-freeze-canvas { width: 100%; height: 100%; object-fit: cover; transform-origin: center center; display: block; }
 .mag-viewport.is-invert .mag-video, .mag-viewport.is-invert .mag-freeze-canvas { filter: grayscale(1) invert(1) contrast(1.85); }
-html[data-theme="red"] .mag-viewport.is-invert .mag-video,
-html[data-theme="red"] .mag-viewport.is-invert .mag-freeze-canvas { filter: grayscale(1) invert(1) contrast(1.75) sepia(1) saturate(4.5) hue-rotate(-38deg) brightness(0.78); }
 .mag-badge-overlay { position: absolute; top: 8px; left: 8px; padding: 4px 8px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--accent); color: var(--accent-ink); font-size: 0.72rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; pointer-events: none; }
 .mag-fallback-box { padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .mag-zoom-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 8px; }

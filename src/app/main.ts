@@ -83,19 +83,17 @@ async function safeInitStore(
 
 let versionChangePromptOpen = false;
 function bindGlobalDatabaseAndRejectionHooks(): void {
-  if (typeof window !== "undefined") {
-    window.addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
-      const reason = ev.reason;
-      const errCode =
-        reason instanceof Error && reason.name
-          ? reason.name.replace(/[^A-Za-z0-9_]/g, "_").toUpperCase().slice(0, 24)
-          : "UNHANDLED_REJECTION";
-      recordDiagnosticError("PROMISE", errCode || "UNHANDLED_REJECTION");
-    });
-  }
+  window.addEventListener("unhandledrejection", (ev: PromiseRejectionEvent) => {
+    const reason = ev.reason;
+    const errCode =
+      (reason instanceof Error &&
+        reason.name.replace(/[^A-Za-z0-9_]/g, "_").toUpperCase().slice(0, 24)) ||
+      "UNHANDLED_REJECTION";
+    recordDiagnosticError("PROMISE", errCode);
+  });
 
   onAppEvent("idb_version_change", () => {
-    if (versionChangePromptOpen || typeof document === "undefined") return;
+    if (versionChangePromptOpen) return;
     versionChangePromptOpen = true;
     openCustomModal({
       id: "modal_idb_version_reload",
@@ -126,20 +124,20 @@ function bindGlobalDatabaseAndRejectionHooks(): void {
 }
 
 function registerPoliteServiceWorker(): void {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-    return;
-  }
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
 
-  const isLocalhost =
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1";
-  if (window.location.protocol !== "https:" && !isLocalhost) {
+  if (
+    location.protocol !== "https:" &&
+    location.hostname !== "localhost" &&
+    location.hostname !== "127.0.0.1"
+  ) {
     return;
   }
 
   const bannerEl = document.getElementById("sw-update-banner");
   const refreshBtn = document.getElementById("btn-sw-refresh");
-  const hadInitialController = Boolean(navigator.serviceWorker.controller);
+  const hadInitialController = Boolean(sw.controller);
   let waitingWorker: ServiceWorker | null = null;
   let refreshRequested = false;
   let reloadingForUpdate = false;
@@ -155,9 +153,8 @@ function registerPoliteServiceWorker(): void {
       }
       return;
     }
-    bannerEl.classList.remove("is-sterile-inhibited");
+    bannerEl.classList.remove("is-sterile-inhibited", "hidden");
     bannerEl.removeAttribute("aria-hidden");
-    bannerEl.classList.remove("hidden");
   };
 
   onAppEvent("sterile_cockpit_changed", syncSwBannerSterileState);
@@ -180,38 +177,28 @@ function registerPoliteServiceWorker(): void {
     }
   });
 
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
+  sw.addEventListener("controllerchange", () => {
     if (reloadingForUpdate) return;
     if (!refreshRequested) {
-      // Background / Split-View tabs must NEVER force-reload an active maintenance screen
-      if (hadInitialController) {
-        revealUpdateBanner(null);
-      }
+      if (hadInitialController) revealUpdateBanner(null);
       return;
     }
     reloadingForUpdate = true;
-    window.location.reload();
+    location.reload();
   });
 
   const startSwRegistration = (): void => {
     void (async () => {
       try {
-        const reg = await navigator.serviceWorker.register("/sw.js", {
-          scope: "/"
-        });
+        const reg = await sw.register("/sw.js", { scope: "/" });
         registerSwRegistrationForLazyChunks(reg);
 
         const triggerThrottledUpdateCheck = (): void => {
-          if (isStudioHashRoute(window.location.hash)) return;
+          if (isStudioHashRoute(location.hash)) return;
           const now = Date.now();
-          if (now - lastSwUpdateCheckAt < 60_000) return;
-          if (typeof navigator !== "undefined" && navigator.onLine === false) {
-            return;
-          }
+          if (now - lastSwUpdateCheckAt < 60_000 || !navigator.onLine) return;
           lastSwUpdateCheckAt = now;
-          void reg.update().catch(() => {
-            // Ignore offline SW update poll failure
-          });
+          void reg.update().catch(() => {});
         };
 
         document.addEventListener("visibilitychange", () => {
@@ -221,17 +208,14 @@ function registerPoliteServiceWorker(): void {
         });
         window.addEventListener("online", triggerThrottledUpdateCheck);
 
-        if (reg.waiting && navigator.serviceWorker.controller) {
+        if (reg.waiting && sw.controller) {
           revealUpdateBanner(reg.waiting);
         }
         reg.addEventListener("updatefound", () => {
           const installing = reg.installing;
           if (!installing) return;
           installing.addEventListener("statechange", () => {
-            if (
-              installing.state === "installed" &&
-              navigator.serviceWorker.controller
-            ) {
+            if (installing.state === "installed" && sw.controller) {
               revealUpdateBanner(installing);
             }
           });
@@ -522,7 +506,7 @@ export async function bootstrapDownLockApp(): Promise<void> {
     const { mountStudioPage } = await loadLazyChunk("STUDIO_CHUNK_ERR", () =>
       import("@pages/studio/desktop-studio-page")
     );
-    if (!isStudioHashRoute(window.location.hash)) {
+    if (!isStudioHashRoute(location.hash)) {
       toggleStudioShell(false);
       return;
     }
@@ -541,24 +525,20 @@ export async function bootstrapDownLockApp(): Promise<void> {
       ctrl.unmount();
     }
     toggleStudioShell(false);
-    if (
-      typeof window !== "undefined" &&
-      isStudioHashRoute(window.location.hash) &&
-      window.history?.replaceState
-    ) {
-      window.history.replaceState(
-        window.history.state,
+    if (isStudioHashRoute(location.hash)) {
+      history.replaceState(
+        history.state,
         "",
-        `${window.location.pathname}${window.location.search}`
+        `${location.pathname}${location.search}`
       );
     }
     await bootstrapMechanicWorkspace();
   };
 
-  if (!hashRouteListenerBound && typeof window !== "undefined") {
+  if (!hashRouteListenerBound) {
     hashRouteListenerBound = true;
     window.addEventListener("hashchange", () => {
-      if (isStudioHashRoute(window.location.hash)) {
+      if (isStudioHashRoute(location.hash)) {
         void enterStudioRoute().catch(() => {});
       } else if (activeStudioCtrl) {
         void exitStudioRoute().catch(() => {});
@@ -566,10 +546,7 @@ export async function bootstrapDownLockApp(): Promise<void> {
     });
   }
 
-  if (
-    typeof window !== "undefined" &&
-    isStudioHashRoute(window.location.hash)
-  ) {
+  if (isStudioHashRoute(location.hash)) {
     await enterStudioRoute();
     return;
   }

@@ -257,8 +257,8 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     );
     expect(restoredCal).toBeNull();
 
-    // Two-Display zero-overflow & >= 44x44px check across all 4 viewports and DARK / LIGHT / RED themes
-    const themes = ["dark", "light", "red"] as const;
+    // Two-Display zero-overflow & >= 44x44px check across all 4 viewports and DARK / LIGHT / STEALTH themes
+    const themes = ["dark", "light", "stealth"] as const;
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-toolbox");
 

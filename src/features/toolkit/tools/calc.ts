@@ -9,7 +9,7 @@ interface TapeEntry {
 }
 
 const KEYPAD_LAYOUT: readonly { readonly id: string; readonly label: string; readonly cls?: string }[] = [
-  { id: "C", label: "C", cls: "is-clear" },
+  { id: "C", label: "C", cls: "is-op" },
   { id: "BKSP", label: "\u232b", cls: "is-op" },
   { id: "%", label: "%", cls: "is-op" },
   { id: "\u00f7", label: "\u00f7", cls: "is-op" },
