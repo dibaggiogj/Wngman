@@ -300,7 +300,7 @@ export const StudioQuickRefCardFileSchema = z
     allFleets: z.boolean().optional(),
     etopsScope: EtopsScopeSchema.optional(),
     pinned: z.boolean().optional(),
-    cardBody: z.string().trim().min(1).max(40_000),
+    cardBody: z.string().max(40_000).optional().default(""),
     notes: z.string().max(2_000).optional().default("")
   })
   .transform((card) => ({

@@ -40,6 +40,29 @@ export const STUDIO_TABS: readonly {
   { id: "publish", btnId: "btn-studio-tab-publish", label: "PUBLISH" }
 ];
 
+export function createStudioFolderPlusIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "ui-svg-icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  for (const d of [
+    "M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2.1 2.2h8.6A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-12Z",
+    "M12 11v5",
+    "M9.5 13.5h5"
+  ]) {
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
 export function studioEl<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,

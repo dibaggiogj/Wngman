@@ -81,7 +81,7 @@ export function inspectStudioPackPreCompile(
     validateSafePackDownloadZipUrl(pack.packDownloadUrl) === null
   ) {
     errors.push(
-      "STEP 1 MASTER PACK DOWNLOAD URL MUST BE STRICT HTTPS PORT 443 ENDING IN .ZIP"
+      "STEP 1 MASTER PACK DOWNLOAD URL MUST BE A STRICT HTTPS PORT 443 URL"
     );
   }
 

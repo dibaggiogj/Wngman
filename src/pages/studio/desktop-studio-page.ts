@@ -21,11 +21,12 @@ import {
   getStudioState,
   onStudioStateChange,
   openStudioPackInMemory,
+  reassertStudioVolatileDomTheme,
   registerStudioDiskSyncHandler,
   resetStudioVolatileState,
   setStudioActiveTab,
-  updateStudioPackName,
   type FileSystemDirectoryHandleLike,
+  type StudioTabId,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import {
@@ -206,15 +207,31 @@ export function mountStudioPage(
       ev.returnValue = "";
     }
   };
+  const onThemeFocusSync = (): void => {
+    if (document.visibilityState !== "hidden") {
+      reassertStudioVolatileDomTheme();
+    }
+  };
   window.addEventListener("beforeunload", onBeforeUnload);
+  window.addEventListener("focus", onThemeFocusSync);
+  document.addEventListener("visibilitychange", onThemeFocusSync);
 
   let unmounted = false;
   let lastCompactFlag = isCompactDisplayViewport();
 
+  const resolveLoadedPackTab = (pack: StudioWorkspacePack): StudioTabId =>
+    pack.companyProfile.companyFleets.length > 0 || pack.documents.length > 0
+      ? "documents"
+      : "company_profile";
+
+  const openLoadedPack = (pack: StudioWorkspacePack): void => {
+    openStudioPackInMemory(pack, resolveLoadedPackTab(pack));
+  };
+
   const handleOpenCompanyFolder = (): void => {
     const win = window as WindowWithDirectoryPicker;
     if (typeof win.showDirectoryPicker !== "function") {
-      triggerWebkitDirectoryPicker((pack) => openStudioPackInMemory(pack));
+      triggerWebkitDirectoryPicker(openLoadedPack);
       return;
     }
     void (async () => {
@@ -224,14 +241,14 @@ export function mountStudioPage(
           dirHandle,
           "folder_rw"
         );
-        openStudioPackInMemory(pack);
+        openLoadedPack(pack);
         showToast("COMPANY FOLDER OPENED (READ-WRITE)", "success");
       } catch (err: unknown) {
         const errName = (err as { readonly name?: string })?.name ?? "";
         if (errName === "AbortError") {
           return;
         }
-        openReadOnlyFolderFallbackModal((pack) => openStudioPackInMemory(pack));
+        openReadOnlyFolderFallbackModal(openLoadedPack);
       }
     })();
   };
@@ -243,7 +260,7 @@ export function mountStudioPage(
       try {
         const bytes = await readBlobBytesCompat(file);
         const pack = await loadStudioPackFromZipBytes(bytes, file.name);
-        openStudioPackInMemory(pack);
+        openLoadedPack(pack);
         showToast(`LOADED ${pack.packName}`, "success");
       } catch (err: unknown) {
         showToast(
@@ -278,27 +295,6 @@ export function mountStudioPage(
     const state = getStudioState();
     const showCompactNotice =
       isCompactDisplayViewport() && !state.compactNoticeDismissed;
-
-    const existingInput = hostEl.querySelector<HTMLInputElement>(
-      "#inp-studio-pack-name"
-    );
-    if (
-      existingInput &&
-      document.activeElement === existingInput &&
-      state.pack &&
-      !showCompactNotice
-    ) {
-      const readoutEl =
-        hostEl.querySelector<HTMLElement>("#studio-source-mode");
-      if (readoutEl) {
-        const baseMode = formatStudioSourceModeLabel(state.pack.sourceMode);
-        readoutEl.textContent = state.isDirty
-          ? `${baseMode} • UNSAVED EDITS`
-          : baseMode;
-        readoutEl.classList.toggle("is-dirty", state.isDirty);
-      }
-      return;
-    }
 
     hostEl.textContent = "";
     const shell = document.createElement("div");
@@ -383,7 +379,7 @@ export function mountStudioPage(
         "",
         "btn-secondary btn-with-icon",
         () => {
-          openStudioPackInMemory(createBlankStudioPack());
+          openStudioPackInMemory(createBlankStudioPack(""), "company_profile");
         },
         "btn-studio-start-new"
       );
@@ -409,21 +405,10 @@ export function mountStudioPage(
     brandEyebrow.className = "studio-ws-brand-eyebrow";
     brandEyebrow.textContent = "DOWNLOCK STUDIO";
 
-    const nameInput = document.createElement("input");
-    nameInput.type = "text";
-    nameInput.id = "inp-studio-pack-name";
-    nameInput.className = "studio-pack-name-input";
-    nameInput.maxLength = 80;
-    nameInput.autocomplete = "off";
-    nameInput.setAttribute("aria-label", "PACK NAME");
-    nameInput.placeholder = "PACK NAME";
-    nameInput.value = pack.packName;
-    nameInput.addEventListener("input", () => {
-      updateStudioPackName(nameInput.value);
-    });
-    nameInput.addEventListener("blur", () => {
-      nameInput.value = getStudioState().pack?.packName ?? pack.packName;
-    });
+    const nameReadout = document.createElement("h1");
+    nameReadout.id = "studio-pack-name-readout";
+    nameReadout.className = "studio-pack-name-readout";
+    nameReadout.textContent = pack.packName || "UNTITLED PACK";
 
     const modeReadout = document.createElement("div");
     modeReadout.id = "studio-source-mode";
@@ -435,7 +420,7 @@ export function mountStudioPage(
       ? `${baseModeLabel} • UNSAVED EDITS`
       : baseModeLabel;
 
-    idCol.append(brandEyebrow, nameInput, modeReadout);
+    idCol.append(brandEyebrow, nameReadout, modeReadout);
 
     const actionsCol = document.createElement("div");
     actionsCol.className = "studio-ws-actions";
@@ -447,19 +432,9 @@ export function mountStudioPage(
     switchBtn.textContent = "SWITCH SOURCE";
     switchBtn.addEventListener("click", handleRequestSwitchSource);
 
-    const publishCtaBtn = document.createElement("button");
-    publishCtaBtn.type = "button";
-    publishCtaBtn.id = "btn-studio-publish-cta";
-    publishCtaBtn.className = "btn-primary";
-    publishCtaBtn.textContent = "PUBLISH & EXPORT";
-    publishCtaBtn.addEventListener("click", () => {
-      setStudioActiveTab("publish");
-    });
-
     actionsCol.append(
       switchBtn,
       buildThemeSwitchEl(state.theme),
-      publishCtaBtn,
       buildStudioGuideButtonEl()
     );
     wsHeader.append(idCol, actionsCol);
@@ -531,6 +506,8 @@ export function mountStudioPage(
       unsubState();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("focus", onThemeFocusSync);
+      document.removeEventListener("visibilitychange", onThemeFocusSync);
       document.body.classList.remove("studio-mode-active");
       destroyStudioPdfEngine();
       resetStudioVolatileState();

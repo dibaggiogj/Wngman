@@ -32,6 +32,7 @@ export interface StudioCowlDoorOption {
   readonly cardId: string;
   readonly label: string;
   readonly optionText: string;
+  readonly group: "ENGINE COWLS" | "CUSTOM DOORS / PANELS";
 }
 
 const REPRESENTATIVE_ENGINE_FLEETS = [
@@ -72,7 +73,8 @@ export function getLiveStudioCowlDoorPickerOptions(
       out.push({
         cardId: card.id,
         label: card.fullLabel,
-        optionText: `${card.fullLabel} (BUILT-IN ENGINE COWL)`
+        optionText: card.fullLabel,
+        group: "ENGINE COWLS"
       });
     }
   }
@@ -85,7 +87,8 @@ export function getLiveStudioCowlDoorPickerOptions(
     out.push({
       cardId: door.id,
       label: door.label,
-      optionText: `${door.label} (${scope})`
+      optionText: `${door.label} (${scope})`,
+      group: "CUSTOM DOORS / PANELS"
     });
   }
   return out;

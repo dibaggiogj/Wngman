@@ -26,21 +26,21 @@ import {
 import { openStudioPreviewAsMechanicModal } from "@pages/studio/studio-simulator-modal";
 import {
   commitStudioPackMutation,
-  formatStudioSourceModeLabel,
   getStudioCompareOverride,
   getStudioReleaseNotesDraft,
   getStudioVolatileFlyerState,
+  setStudioActiveTab,
   setStudioCompareOverride,
   setStudioReleaseNotesDraft,
   setStudioVolatileFlyerCrewQr,
   setStudioVolatileFlyerStationHeader,
-  slugifyStudioPackId,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
   studioBtn,
-  studioEl
+  studioEl,
+  studioTextInput
 } from "@pages/studio/studio-tabs-view";
 import { readBlobBytesCompat } from "@shared/lib/format";
 import { pickLocalFile } from "@shared/ui/file-share";
@@ -68,84 +68,57 @@ export function renderStudioPublishTab(
     statReadout.textContent = `PACK ID: ${pack.packId.toUpperCase()} • VERSION: ${pack.version} • OUTPUT: ${summary.releaseFileName.toUpperCase()}`;
   };
 
-  const grid = document.createElement("div");
-  grid.className = "studio-publish-grid";
+  const grid = studioEl("div", "studio-publish-grid");
 
-  // =========================================================================
   // SECTION A: COMPILE MASTER PACK (.ZIP) + PRE-PUBLISH QA & COMPARE
-  // =========================================================================
-  const compileCol = document.createElement("section");
-  compileCol.id = "studio-publish-compile-section";
-  compileCol.className = "studio-detail-pane";
+  const compileCol = studioEl("section", "studio-detail-pane", undefined, "studio-publish-compile-section");
+  const compileBar = studioEl("div", "studio-detail-bar");
+  compileBar.append(
+    studioEl("h2", "studio-section-title", "COMPILE MASTER PACK (.ZIP)"),
+    studioBtn(
+      "EDIT IN COMPANY PROFILE",
+      "studio-inline-jump-link",
+      () => setStudioActiveTab("company_profile"),
+      "btn-studio-publish-edit-identity"
+    )
+  );
 
-  const compileBar = document.createElement("div");
-  compileBar.className = "studio-detail-bar";
-  const compileTitle = document.createElement("h2");
-  compileTitle.className = "studio-section-title";
-  compileTitle.textContent = "COMPILE MASTER PACK (.ZIP)";
-  const modeMeta = document.createElement("span");
-  modeMeta.className = "studio-stat-readout";
-  modeMeta.textContent = formatStudioSourceModeLabel(pack.sourceMode);
-  compileBar.append(compileTitle, modeMeta);
+  const identityStrip = studioEl("div", "studio-publish-identity-strip");
+  const packNameReadoutWrap = studioEl("div", "studio-g2-readout-group");
+  packNameReadoutWrap.append(
+    studioEl("span", "studio-stat-readout", "PACK NAME"),
+    studioEl("span", "studio-row-primary", pack.packName || "UNTITLED PACK", "studio-publish-pack-name-readout")
+  );
+  const packIdReadoutWrap = studioEl("div", "studio-g2-readout-group");
+  packIdReadoutWrap.append(
+    studioEl("span", "studio-stat-readout", "PACK ID"),
+    studioEl("span", "studio-row-primary slashed-nums", pack.packId, "studio-publish-pack-id-readout")
+  );
 
-  const idVerRow = document.createElement("div");
-  idVerRow.className = "studio-field-row-2";
-
-  const packIdInput = document.createElement("input");
-  packIdInput.type = "text";
-  packIdInput.id = "inp-studio-pack-id";
-  packIdInput.maxLength = 48;
-  packIdInput.placeholder = "LINE-MAINT-PACK";
-  packIdInput.value = pack.packId;
-
-  const versionInput = document.createElement("input");
-  versionInput.type = "text";
-  versionInput.id = "inp-studio-pack-version";
-  versionInput.maxLength = 32;
-  versionInput.placeholder = "YYYY.MM.DD";
-  versionInput.value = pack.version;
-
-  idVerRow.append(
-    buildStudioLabeledField("PACK ID", packIdInput.id, packIdInput),
+  const versionInput = studioTextInput("inp-studio-pack-version", 32, "YYYY.MM.DD", pack.version);
+  identityStrip.append(
+    packNameReadoutWrap,
+    packIdReadoutWrap,
     buildStudioLabeledField("VERSION", versionInput.id, versionInput)
   );
 
-  const releaseNotesArea = document.createElement("textarea");
-  releaseNotesArea.id = "inp-studio-release-notes";
+  const releaseNotesArea = studioEl("textarea", "sentence-case", undefined, "inp-studio-release-notes");
   releaseNotesArea.rows = 2;
   releaseNotesArea.maxLength = MAX_RELEASE_NOTES_LEN;
-  releaseNotesArea.className = "sentence-case";
-  releaseNotesArea.placeholder =
-    "OPTIONAL 1–3 LINE RELEASE SUMMARY FOR MECHANICS (WRITTEN TO CHANGELOG.JSON)";
+  releaseNotesArea.placeholder = "1–3 LINE SUMMARY OF WHAT CHANGED FOR MECHANICS";
   releaseNotesArea.value = getStudioReleaseNotesDraft();
   releaseNotesArea.addEventListener("input", () => {
     setStudioReleaseNotesDraft(releaseNotesArea.value);
   });
 
-  const summaryHost = document.createElement("div");
-  summaryHost.id = "studio-compile-summary";
-  summaryHost.className = "studio-divided-list";
+  const summaryHost = studioEl("div", "studio-divided-list", undefined, "studio-compile-summary");
+  const qaActionsRow = studioEl("div", "studio-action-bar", undefined, "studio-publish-qa-actions");
+  const diffBarHost = studioEl("div", "studio-publish-diff-bar", undefined, "studio-publish-diff-bar");
+  const flagsHost = studioEl("div", "studio-detail-pane", undefined, "studio-compile-flags");
 
-  const qaActionsRow = document.createElement("div");
-  qaActionsRow.id = "studio-publish-qa-actions";
-  qaActionsRow.className = "studio-action-bar";
-
-  const diffBarHost = document.createElement("div");
-  diffBarHost.id = "studio-publish-diff-bar";
-  diffBarHost.className = "studio-publish-diff-bar";
-
-  const flagsHost = document.createElement("div");
-  flagsHost.id = "studio-compile-flags";
-  flagsHost.className = "studio-detail-pane";
-
-  const compileBtn = document.createElement("button");
+  const compileBtn = studioEl("button", "btn-primary btn-with-icon", undefined, "btn-studio-download-zip");
   compileBtn.type = "button";
-  compileBtn.id = "btn-studio-download-zip";
-  compileBtn.className = "btn-primary btn-with-icon";
-  compileBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("COMPILE MASTER PACK (.ZIP)")
-  );
+  compileBtn.append(createUiIcon("save"), document.createTextNode("COMPILE MASTER PACK (.ZIP)"));
 
   const computeCurrentLiveDiff = () => {
     const override = getStudioCompareOverride();
@@ -165,7 +138,7 @@ export function renderStudioPublishTab(
     summaryHost.textContent = "";
     const profileLabel =
       s.companyFleetsCount > 0
-        ? `${s.companyFleetsCount} OPERATED FLEET(S)${s.carrierFilter ? ` • ${s.carrierFilter}` : ""}`
+        ? `${s.companyFleetsCount} OPERATED ${s.companyFleetsCount === 1 ? "FLEET" : "FLEETS"}${s.carrierFilter ? ` • ${s.carrierFilter}` : ""}`
         : s.carrierFilter
           ? `CARRIER ${s.carrierFilter}`
           : "NONE SELECTED";
@@ -297,66 +270,59 @@ export function renderStudioPublishTab(
     }
   };
 
-  // =========================================================================
   // SECTION B: BREAKROOM ONBOARDING FLYER (2-STEP DUAL-QR FLYER)
-  // =========================================================================
-  const flyerCol = document.createElement("section");
-  flyerCol.id = "studio-publish-flyer-section";
-  flyerCol.className = "studio-detail-pane";
-
-  const flyerBar = document.createElement("div");
-  flyerBar.className = "studio-detail-bar";
-  const flyerTitle = document.createElement("h2");
-  flyerTitle.className = "studio-section-title";
-  flyerTitle.textContent = "BREAKROOM ONBOARDING FLYER";
-  flyerBar.appendChild(flyerTitle);
+  const flyerCol = studioEl("section", "studio-detail-pane", undefined, "studio-publish-flyer-section");
+  const flyerBar = studioEl("div", "studio-detail-bar");
+  flyerBar.appendChild(studioEl("h2", "studio-section-title", "BREAKROOM ONBOARDING FLYER"));
 
   const volatileInit = getStudioVolatileFlyerState();
+  const stationHeaderInput = studioTextInput(
+    "inp-studio-flyer-station-header",
+    64,
+    "KDFW LINE MAINTENANCE",
+    volatileInit.stationHeader
+  );
 
-  const stationHeaderInput = document.createElement("input");
-  stationHeaderInput.type = "text";
-  stationHeaderInput.id = "inp-studio-flyer-station-header";
-  stationHeaderInput.maxLength = 64;
-  stationHeaderInput.placeholder = "KDFW LINE MAINTENANCE";
-  stationHeaderInput.value = volatileInit.stationHeader;
-
-  const packUrlInput = document.createElement("input");
+  const packUrlInput = studioEl("input", undefined, undefined, "inp-studio-flyer-pack-url");
   packUrlInput.type = "url";
-  packUrlInput.id = "inp-studio-flyer-pack-url";
   packUrlInput.maxLength = 512;
   packUrlInput.placeholder = "https://packs.example.com/downlock-pack.zip";
   packUrlInput.value = rawPackUrlDraft;
 
-  const packUrlErrorEl = document.createElement("div");
-  packUrlErrorEl.id = "studio-flyer-pack-url-error";
-
-  const crewQrInput = document.createElement("input");
-  crewQrInput.type = "text";
-  crewQrInput.id = "inp-studio-flyer-crew-qr";
-  crewQrInput.maxLength = 900;
-  crewQrInput.autocomplete = "off";
-  crewQrInput.placeholder = "DLCREW1:...";
-  crewQrInput.value = volatileInit.crewQrPayload;
-
-  const volatileNotice = document.createElement("div");
-  volatileNotice.id = "studio-flyer-volatile-notice";
-  volatileNotice.className = "studio-inline-caution-notice";
-  volatileNotice.append(
-    createStatusSilhouette("caution"),
-    document.createTextNode("NOT SAVED TO FOLDER OR .ZIP")
+  const packUrlErrorEl = studioEl("div", undefined, undefined, "studio-flyer-pack-url-error");
+  const packUrlHintEl = studioEl(
+    "p",
+    "studio-prose-sub hidden",
+    "Link opens in browser—confirm mechanics can download the .zip from this page.",
+    "studio-flyer-pack-url-hint"
   );
 
-  const crewQrErrorEl = document.createElement("div");
-  crewQrErrorEl.id = "studio-flyer-crew-qr-error";
+  const crewQrInput = studioTextInput("inp-studio-flyer-crew-qr", 900, "DLCREW1:...", volatileInit.crewQrPayload);
+  crewQrInput.autocomplete = "off";
 
-  const flyerPreviewEl = document.createElement("div");
-  flyerPreviewEl.id = "studio-flyer-preview";
-  flyerPreviewEl.className = "studio-flyer-preview";
+  const volatileNotice = studioEl("div", "studio-inline-caution-notice", undefined, "studio-flyer-volatile-notice");
+  volatileNotice.append(createStatusSilhouette("caution"), document.createTextNode("NOT SAVED TO FOLDER OR .ZIP"));
+
+  const crewQrErrorEl = studioEl("div", undefined, undefined, "studio-flyer-crew-qr-error");
+  const flyerPreviewEl = studioEl("div", "studio-flyer-preview", undefined, "studio-flyer-preview");
+
+  const flyerActions = studioEl("div", "studio-action-bar");
+  const printBtn = studioBtn("PRINT FLYER", "btn-secondary", () => {
+    printBreakroomOnboardingFlyer(buildCurrentFlyerModel());
+  }, "btn-studio-print-flyer");
+  const savePngBtn = studioBtn("", "btn-secondary btn-with-icon", () => {
+    saveBreakroomFlyerPng(buildCurrentFlyerModel());
+  }, "btn-studio-save-flyer-png");
+  savePngBtn.append(createUiIcon("save"), document.createTextNode("SAVE FLYER PNG"));
+  const copyImgBtn = studioBtn("", "btn-secondary btn-with-icon", () => {
+    void copyBreakroomFlyerImage(buildCurrentFlyerModel());
+  }, "btn-studio-copy-flyer-image");
+  copyImgBtn.append(createUiIcon("share"), document.createTextNode("COPY QR IMAGE"));
 
   const buildCurrentFlyerModel = (): BreakroomFlyerRenderModel => {
     const vol = getStudioVolatileFlyerState();
     return {
-      packName: pack.packName,
+      packName: pack.packName || "UNTITLED PACK",
       packId: pack.packId,
       version: pack.version.trim() || "0.0.0",
       stationHeader: vol.stationHeader,
@@ -377,6 +343,9 @@ export function renderStudioPublishTab(
       );
       packUrlErrorEl.appendChild(errSpan);
     }
+    const showNonZipHint =
+      model.packUrl.ok && !model.packUrl.isBlank && !model.packUrl.endsWithZip;
+    packUrlHintEl.classList.toggle("hidden", !showNonZipHint);
 
     crewQrErrorEl.textContent = "";
     if (!model.crewQr.ok) {
@@ -389,19 +358,18 @@ export function renderStudioPublishTab(
       crewQrErrorEl.appendChild(errSpan);
     }
 
+    const flyerExportReady =
+      model.packUrl.ok && !model.packUrl.isBlank && model.crewQr.ok;
+    for (const btn of [printBtn, savePngBtn, copyImgBtn]) {
+      if (flyerExportReady) {
+        btn.removeAttribute("aria-disabled");
+      } else {
+        btn.setAttribute("aria-disabled", "true");
+      }
+    }
+
     renderBreakroomFlyerPreviewDom(flyerPreviewEl, model);
   };
-
-  packIdInput.addEventListener("change", () => {
-    const slug = slugifyStudioPackId(packIdInput.value);
-    packIdInput.value = slug;
-    if (slug !== pack.packId) {
-      pack.packId = slug;
-      commitStudioPackMutation({ silentRender: true });
-    }
-    renderCompileSummary();
-    refreshFlyerPreview();
-  });
 
   versionInput.addEventListener("input", () => {
     pack.version = versionInput.value.trim();
@@ -476,49 +444,13 @@ export function renderStudioPublishTab(
       });
   });
 
-  const flyerActions = document.createElement("div");
-  flyerActions.className = "studio-action-bar";
-
-  const printBtn = document.createElement("button");
-  printBtn.type = "button";
-  printBtn.id = "btn-studio-print-flyer";
-  printBtn.className = "btn-secondary";
-  printBtn.textContent = "PRINT FLYER";
-  printBtn.addEventListener("click", () => {
-    printBreakroomOnboardingFlyer(buildCurrentFlyerModel());
-  });
-
-  const savePngBtn = document.createElement("button");
-  savePngBtn.type = "button";
-  savePngBtn.id = "btn-studio-save-flyer-png";
-  savePngBtn.className = "btn-secondary btn-with-icon";
-  savePngBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("SAVE FLYER PNG")
-  );
-  savePngBtn.addEventListener("click", () => {
-    saveBreakroomFlyerPng(buildCurrentFlyerModel());
-  });
-
-  const copyImgBtn = document.createElement("button");
-  copyImgBtn.type = "button";
-  copyImgBtn.id = "btn-studio-copy-flyer-image";
-  copyImgBtn.className = "btn-secondary btn-with-icon";
-  copyImgBtn.append(
-    createUiIcon("share"),
-    document.createTextNode("COPY QR IMAGE")
-  );
-  copyImgBtn.addEventListener("click", () => {
-    void copyBreakroomFlyerImage(buildCurrentFlyerModel());
-  });
-
   flyerActions.append(printBtn, savePngBtn, copyImgBtn);
 
   compileCol.append(
     compileBar,
-    idVerRow,
+    identityStrip,
     buildStudioLabeledField(
-      "RELEASE NOTES (OPTIONAL)",
+      "RELEASE NOTES",
       releaseNotesArea.id,
       releaseNotesArea
     ),
@@ -536,11 +468,12 @@ export function renderStudioPublishTab(
       stationHeaderInput
     ),
     buildStudioLabeledField(
-      "STEP 1 — MASTER PACK DOWNLOAD URL (.ZIP)",
+      "STEP 1 — MASTER PACK DOWNLOAD URL",
       packUrlInput.id,
       packUrlInput
     ),
     packUrlErrorEl,
+    packUrlHintEl,
     buildStudioLabeledField(
       "STEP 2 — OPTIONAL STATION CREW ACCESS QR",
       crewQrInput.id,

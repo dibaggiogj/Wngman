@@ -67,7 +67,7 @@ function renderFleetRosterSubTab(
   bulkBtn.id = "btn-studio-roster-bulk-import";
   bulkBtn.className = "btn-secondary btn-with-icon";
   bulkBtn.append(
-    createUiIcon("plus"),
+    createUiIcon("save"),
     document.createTextNode("BULK IMPORT")
   );
   bulkBtn.addEventListener("click", () => {
@@ -95,7 +95,7 @@ function renderFleetRosterSubTab(
   if (operatedFleets.length === 0) {
     const opt = document.createElement("option");
     opt.value = "";
-    opt.textContent = "SELECT OPERATED FLEETS FIRST";
+    opt.textContent = "NO FLEETS SET";
     fleetSel.appendChild(opt);
     fleetSel.disabled = true;
   } else {
@@ -144,7 +144,7 @@ function renderFleetRosterSubTab(
   addBtn.disabled = operatedFleets.length === 0;
   addBtn.append(
     createUiIcon("plus"),
-    document.createTextNode("+ ADD AIRCRAFT")
+    document.createTextNode("ADD AIRCRAFT")
   );
   addBtn.addEventListener("click", () => {
     const tail = normalizeAircraftLaunchTail(tailIn.value);
@@ -200,7 +200,7 @@ function renderFleetRosterSubTab(
   searchIn.autocomplete = "off";
   searchIn.setAttribute("autocorrect", "off");
   searchIn.spellcheck = false;
-  searchIn.placeholder = "SEARCH TAIL, NOSE #, OR FLEET";
+  searchIn.placeholder = "TAIL, NOSE #, OR FLEET";
   searchIn.value = sel.fleetRosterSearch;
 
   const filterFleetSel = document.createElement("select");
@@ -483,7 +483,7 @@ function renderFleetRosterSubTab(
     const clearBtn = document.createElement("button");
     clearBtn.type = "button";
     clearBtn.id = "btn-studio-clear-roster";
-    clearBtn.className = "btn-danger";
+    clearBtn.className = "btn-secondary";
     clearBtn.textContent = "CLEAR ROSTER";
     clearBtn.addEventListener("click", () => {
       void openConfirmModal({

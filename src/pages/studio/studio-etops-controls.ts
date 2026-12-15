@@ -180,7 +180,7 @@ export function buildStudioTaskEtopsSignificantControlEl(
   topRow.append(title, autoStatus);
 
   const segBar = document.createElement("div");
-  segBar.className = "studio-subtabs-bar";
+  segBar.className = "studio-chip-row";
   segBar.setAttribute("role", "group");
   segBar.setAttribute("aria-label", "ETOPS SIGNIFICANT MODE");
 
@@ -190,8 +190,8 @@ export function buildStudioTaskEtopsSignificantControlEl(
     btn.id = `btn-studio-task-etops-sig-${mode}`;
     btn.className =
       resolved.override === mode
-        ? "studio-subtab-btn active"
-        : "studio-subtab-btn";
+        ? "studio-choice-chip active"
+        : "studio-choice-chip";
     btn.textContent = mode.toUpperCase();
     btn.setAttribute("aria-pressed", String(resolved.override === mode));
     btn.addEventListener("click", () => {
@@ -215,7 +215,7 @@ export function renderStudioTaskNoteStepsSection(
   noteSec.className = "studio-section";
   const noteHead = document.createElement("h3");
   noteHead.className = "studio-section-title";
-  noteHead.textContent = `NOTE STEPS (${selectedTask.noteSteps.length})`;
+  noteHead.textContent = `NOTES (${selectedTask.noteSteps.length})`;
   noteSec.appendChild(noteHead);
 
   if (selectedTask.noteSteps.length > 0) {
@@ -261,7 +261,7 @@ export function renderStudioTaskNoteStepsSection(
   noteArea.id = "inp-studio-task-note";
   noteArea.rows = 2;
   noteArea.maxLength = 400;
-  noteArea.placeholder = "PLAIN-TEXT SAFETY OR VERIFICATION NOTE";
+  noteArea.placeholder = "SAFETY, REFERENCE, OR VERIFICATION NOTE";
   const addNoteBtn = document.createElement("button");
   addNoteBtn.type = "button";
   addNoteBtn.id = "btn-studio-add-note-step";
@@ -301,7 +301,7 @@ export function renderStudioTaskCowlStepsSection(
   cowlSec.className = "studio-section";
   const cowlHead = document.createElement("h3");
   cowlHead.className = "studio-section-title";
-  cowlHead.textContent = `COWL / DOOR STEPS (${selectedTask.cowlSteps.length})`;
+  cowlHead.textContent = `COWLS / DOORS (${selectedTask.cowlSteps.length})`;
   cowlSec.appendChild(cowlHead);
 
   if (selectedTask.cowlSteps.length > 0) {
@@ -364,11 +364,23 @@ export function renderStudioTaskCowlStepsSection(
 
   const doorSel = document.createElement("select");
   doorSel.id = "sel-studio-task-door-picker";
+  const builtInGroup = document.createElement("optgroup");
+  builtInGroup.label = "ENGINE COWLS";
+  const customGroup = document.createElement("optgroup");
+  customGroup.label = "CUSTOM DOORS / PANELS";
   for (const optDef of doorOptions) {
     const opt = document.createElement("option");
     opt.value = optDef.cardId;
     opt.textContent = optDef.optionText;
-    doorSel.appendChild(opt);
+    if (optDef.group === "CUSTOM DOORS / PANELS") {
+      customGroup.appendChild(opt);
+    } else {
+      builtInGroup.appendChild(opt);
+    }
+  }
+  doorSel.appendChild(builtInGroup);
+  if (customGroup.childElementCount > 0) {
+    doorSel.appendChild(customGroup);
   }
   const pickerMismatchBanner = document.createElement("div");
   pickerMismatchBanner.id = "studio-task-door-mismatch-preview";

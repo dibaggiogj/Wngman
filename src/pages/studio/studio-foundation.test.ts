@@ -373,10 +373,26 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     setStudioVolatileTheme("light");
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
 
+    // Simulate window blur -> external mutation -> visibilitychange/focus re-sync with 0 storage writes
+    document.documentElement.setAttribute("data-theme", "dark");
+    window.dispatchEvent(new Event("focus"));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+
+    // + START NEW PACK opens directly on Tab 1 (COMPANY PROFILE) with UNTITLED PACK header fallback
+    (hostEl.querySelector("#btn-studio-start-new") as HTMLButtonElement).click();
+    expect(getStudioState().activeTab).toBe("company_profile");
+    expect(hostEl.querySelector("#studio-pack-name-readout")?.textContent).toBe(
+      "UNTITLED PACK"
+    );
+    expect(hostEl.querySelector("#btn-studio-publish-cta")).toBeNull();
+
     openStudioPackInMemory(createBlankStudioPack("DELTA HANGAR PACK"));
     updateStudioPackName("UPDATED HANGAR PACK");
     expect(getStudioState().isDirty).toBe(true);
     expect(getStudioState().pack?.packName).toBe("UPDATED HANGAR PACK");
+    expect(hostEl.querySelector("#studio-pack-name-readout")?.textContent).toBe(
+      "UPDATED HANGAR PACK"
+    );
 
     // Zero trace in localStorage and sessionStorage
     expect(Object.keys(localStorage)).toEqual([]);

@@ -161,7 +161,7 @@ export function openStudioPreviewAsMechanicModal(
         if (etopsEnabled) {
           const etopsSeg = document.createElement("div");
           etopsSeg.id = "studio-sim-etops-toggle";
-          etopsSeg.className = "studio-subtabs-bar";
+          etopsSeg.className = "studio-chip-row";
           etopsSeg.setAttribute("role", "group");
           etopsSeg.setAttribute("aria-label", "ETOPS FILTER");
           for (const [flag, lbl, btnId] of [
@@ -173,8 +173,8 @@ export function openStudioPreviewAsMechanicModal(
             b.id = btnId;
             b.className =
               simIsEtops === flag
-                ? "studio-subtab-btn active"
-                : "studio-subtab-btn";
+                ? "studio-choice-chip active"
+                : "studio-choice-chip";
             b.textContent = lbl;
             b.setAttribute("aria-pressed", String(simIsEtops === flag));
             b.addEventListener("click", () => {
@@ -323,11 +323,15 @@ export function openStudioPreviewAsMechanicModal(
           } else {
             for (const d of arr) {
               const scopeTxt = d.allFleets ? "GENERAL" : d.fleets.join(", ");
+              const ataAndScope =
+                d.allFleets && d.ata === "GENERAL"
+                  ? "GENERAL"
+                  : `${d.ata} • ${scopeTxt}`;
               const etopsLbl =
                 etopsEnabled && !d.allFleets ? formatEtopsScopeG2Label(d.etopsScope) : "";
               appendSimRow(
                 d.title,
-                `${d.kind.toUpperCase()} • ${d.ata} • ${scopeTxt}${etopsLbl ? ` • ${etopsLbl}` : ""}`,
+                `${d.kind.toUpperCase()} • ${ataAndScope}${etopsLbl ? ` • ${etopsLbl}` : ""}`,
                 () => {
                   drillTarget = { kind: "doc", doc: d };
                   renderView();

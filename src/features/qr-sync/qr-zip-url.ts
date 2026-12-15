@@ -105,14 +105,14 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   if (schemeLower !== "https") {
     return {
       kind: "rejected_url",
-      error: "HTTPS .ZIP LINKS ONLY — NON-HTTPS URL BLOCKED"
+      error: "HTTPS LINKS ONLY — NON-HTTPS URL BLOCKED"
     };
   }
 
   if (!trimmed.slice(0, 8).toLowerCase().startsWith("https://")) {
     return {
       kind: "rejected_url",
-      error: "INVALID HTTPS .ZIP URL"
+      error: "INVALID HTTPS URL"
     };
   }
 
@@ -133,14 +133,14 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   } catch {
     return {
       kind: "rejected_url",
-      error: "INVALID HTTPS .ZIP URL"
+      error: "INVALID HTTPS URL"
     };
   }
 
   if (parsed.protocol !== "https:" || !parsed.hostname) {
     return {
       kind: "rejected_url",
-      error: "HTTPS .ZIP LINKS ONLY — NON-HTTPS URL BLOCKED"
+      error: "HTTPS LINKS ONLY — NON-HTTPS URL BLOCKED"
     };
   }
 
@@ -167,42 +167,26 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   }
 
   const pathname = parsed.pathname || "";
-  if (!pathname.toLowerCase().endsWith(".zip")) {
-    return {
-      kind: "rejected_url",
-      error: "UNSUPPORTED QR LINK — ONLY HTTPS .ZIP PACKS ALLOWED"
-    };
-  }
-
-  const rawSegment = pathname.split("/").pop() ?? "";
-  if (rawSegment.length <= 4 || !rawSegment.toLowerCase().endsWith(".zip")) {
-    return {
-      kind: "rejected_url",
-      error: "INVALID .ZIP FILENAME IN QR URL"
-    };
-  }
-
+  const rawSegment = pathname.split("/").filter(Boolean).pop() ?? "";
   let decodedSegment = rawSegment;
-  try {
-    decodedSegment = decodeURIComponent(rawSegment);
-  } catch {
-    decodedSegment = rawSegment;
+  if (rawSegment) {
+    try {
+      decodedSegment = decodeURIComponent(rawSegment);
+    } catch {
+      decodedSegment = rawSegment;
+    }
   }
 
-  const cleanFileName =
+  const cleanSegment =
     stripUnsafeFilenameChars(decodedSegment)
       .split(/[\\/]/)
       .pop()
       ?.trim() ?? "";
 
-  if (
-    cleanFileName.length <= 4 ||
-    cleanFileName.length > 160 ||
-    !cleanFileName.toLowerCase().endsWith(".zip")
-  ) {
+  if (cleanSegment.toLowerCase() === ".zip" || cleanSegment.length > 160) {
     return {
       kind: "rejected_url",
-      error: "INVALID .ZIP FILENAME IN QR URL"
+      error: "INVALID TARGET PATH IN QR URL"
     };
   }
 
@@ -210,17 +194,18 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
     kind: "valid_zip_url",
     href: parsed.toString(),
     hostname: parsed.host.toLowerCase(),
-    fileName: cleanFileName
+    fileName: cleanSegment || "MASTER PACK DOWNLOAD PAGE"
   };
 }
 
 export function openExternalZipUrlConfirmModal(
   zipUrl: ValidLibraryZipUrl
 ): void {
+  const isDirectZip = zipUrl.fileName.toLowerCase().endsWith(".zip");
   openCustomModal({
     title: "EXTERNAL LIBRARY .ZIP",
     size: "sm",
-    closeOnBackdrop: true,
+    closeOnBackdrop: false,
     render: (bodyEl, handle) => {
       const detailsWrap = document.createElement("div");
       detailsWrap.className = "qr-zip-confirm-details";
@@ -240,7 +225,7 @@ export function openExternalZipUrlConfirmModal(
       fileGroup.className = "qr-zip-meta-box";
       const fileLbl = document.createElement("div");
       fileLbl.className = "qr-zip-meta-label";
-      fileLbl.textContent = ".ZIP FILE";
+      fileLbl.textContent = isDirectZip ? ".ZIP FILE" : "TARGET PATH / FILE";
       const fileVal = document.createElement("div");
       fileVal.className = "qr-zip-meta-value";
       fileVal.id = "qr-zip-confirm-filename";

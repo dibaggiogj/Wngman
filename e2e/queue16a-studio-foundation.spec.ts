@@ -341,9 +341,10 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
     await page.click("#btn-studio-theme-dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    // 4. START NEW PACK + 5-tab navigation + dirty SWITCH SOURCE Class 1 guard
+    // 4. START NEW PACK -> COMPANY PROFILE + 7-tab navigation + dirty SWITCH SOURCE Class 1 guard
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
+    await expect(page.locator("#studio-pack-name-readout")).toHaveText("UNTITLED PACK");
     await expect(page.locator("#studio-source-mode")).toHaveText("ZIP IN MEMORY");
 
     const tabButtons = page.locator("#studio-tabs-bar .studio-tab-btn");
@@ -357,8 +358,9 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
       "PUBLISH"
     ]);
 
-    // Dirty inline PACK NAME edit -> SWITCH SOURCE triggers Class 1 confirmation (CANCEL left | SWITCH SOURCE right)
-    await page.fill("#inp-studio-pack-name", "line ops draft");
+    // Dirty PACK NAME edit in COMPANY PROFILE updates top header live -> SWITCH SOURCE triggers Class 1 confirmation
+    await page.fill("#inp-studio-profile-pack-name", "line ops draft");
+    await expect(page.locator("#studio-pack-name-readout")).toHaveText("LINE OPS DRAFT");
     await expect(page.locator("#studio-source-mode")).toContainText("UNSAVED EDITS");
     await page.click("#btn-studio-switch-source");
     const confirmModal = page.locator(".modal-overlay").last();
@@ -392,7 +394,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
     });
 
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
-    await expect(page.locator("#inp-studio-pack-name")).toHaveValue("FLEET STANDARD PACK");
+    await expect(page.locator("#studio-pack-name-readout")).toHaveText("FLEET STANDARD PACK");
     await expect(page.locator("#studio-tab-panel")).toContainText("1 FOLDERS • 2 PDF / IMAGES • 1 QUICK REF CARDS");
 
     await page.click("#btn-studio-tab-tasks");
@@ -406,7 +408,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
       "STATION • COMPANY • VENDOR • EMERGENCY"
     );
 
-    await page.click("#btn-studio-publish-cta");
+    await page.click("#btn-studio-tab-publish");
     await expect(page.locator("#btn-studio-download-zip")).toBeVisible();
 
     // 6. Zero-Trace & Zero-Network assertions BEFORE leaving #studio

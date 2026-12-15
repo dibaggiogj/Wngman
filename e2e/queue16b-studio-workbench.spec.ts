@@ -39,25 +39,24 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
       }
     });
 
-    // =========================================================================
     // PHASE 1: AUTHOR COMPLETE V1 MASTER PACK IN /#studio
-    // =========================================================================
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto("/#studio");
     await expect(page.locator("#studio-root")).toBeVisible();
     await page.waitForTimeout(150);
     recordStudioRequests = true;
 
-    // DARK & LIGHT only (0 RED option)
+    // DARK & LIGHT only
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
-    await expect(
-      page.locator("#studio-root").getByRole("button", { name: "RED" })
-    ).toHaveCount(0);
+    await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
 
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
-    await page.fill("#inp-studio-pack-name", "metro line standards");
+    await page.fill("#inp-studio-profile-pack-name", "metro line standards");
+    await page.fill("#inp-studio-profile-pack-id", "metro-line-std");
+    await page.locator("#inp-studio-profile-pack-id").dispatchEvent("change");
+    await page.click("#btn-studio-tab-documents");
 
     // 1A. DOCUMENTS: 2-level folder tree (depth-2 hides + NEW FOLDER), Quick Ref Card auto-link preview & DLDOC1: QR, plus v1-only PDF
     await page.click("#btn-studio-new-folder");
@@ -311,10 +310,9 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await linksQrModal.getByRole("button", { name: "DONE", exact: true }).click();
     await page.selectOption("#sel-studio-dir-filter-category", "ALL");
 
-    // 1E. PUBLISH: 2 sections only, Step 1 HTTPS .zip URL + volatile Step 2 DLCREW1: QR, compile v1 .zip
+    // 1E. PUBLISH: 2 sections only, Step 1 HTTPS URL + volatile Step 2 DLCREW1: QR, compile v1 .zip
     await page.click("#btn-studio-tab-publish");
-    await page.fill("#inp-studio-pack-id", "metro-line-std");
-    await page.locator("#inp-studio-pack-id").dispatchEvent("change");
+    await expect(page.locator("#studio-publish-pack-id-readout")).toHaveText("metro-line-std");
     await page.fill("#inp-studio-pack-version", "2026.12.01");
 
     await page.fill(

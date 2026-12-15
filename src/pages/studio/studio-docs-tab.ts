@@ -32,6 +32,7 @@ import {
 import {
   buildStudioAtaSelect,
   buildStudioLabeledField,
+  createStudioFolderPlusIcon,
   findOrphanFleetsForPack,
   renderStudioCanonicalFleetsSelector,
   studioBtn,
@@ -89,26 +90,7 @@ export function renderStudioDocumentsTab(
   master.className = "studio-master-pane";
 
   const actionRow = document.createElement("div");
-  actionRow.className = "studio-action-bar";
-
-  if (activeFolderDepth < MAX_FOLDER_DEPTH) {
-    const newFolderBtn = document.createElement("button");
-    newFolderBtn.type = "button";
-    newFolderBtn.id = "btn-studio-new-folder";
-    newFolderBtn.className = "btn-secondary btn-with-icon";
-    newFolderBtn.append(
-      createUiIcon("folder"),
-      document.createTextNode("+ NEW FOLDER")
-    );
-    newFolderBtn.addEventListener("click", () => {
-      openStudioFolderModal({
-        pack,
-        mode: "create",
-        parentId: activeFolderId
-      });
-    });
-    actionRow.appendChild(newFolderBtn);
-  }
+  actionRow.className = "studio-docs-action-bar";
 
   const handleIngestFiles = async (files: readonly File[]): Promise<void> => {
     if (files.length === 0) return;
@@ -146,10 +128,10 @@ export function renderStudioDocumentsTab(
   const addFileBtn = document.createElement("button");
   addFileBtn.type = "button";
   addFileBtn.id = "btn-studio-add-doc-file";
-  addFileBtn.className = "btn-secondary btn-with-icon";
+  addFileBtn.className = "btn-primary btn-with-icon";
   addFileBtn.append(
     createUiIcon("plus"),
-    document.createTextNode("+ ADD FILE")
+    document.createTextNode("ADD FILE")
   );
   addFileBtn.addEventListener("click", () => {
     void pickLocalFile(
@@ -162,15 +144,15 @@ export function renderStudioDocumentsTab(
   const newCardBtn = document.createElement("button");
   newCardBtn.type = "button";
   newCardBtn.id = "btn-studio-new-card";
-  newCardBtn.className = "btn-primary btn-with-icon";
+  newCardBtn.className = "btn-secondary btn-with-icon";
   newCardBtn.append(
     createUiIcon("plus"),
-    document.createTextNode("+ NEW CARD")
+    document.createTextNode("NEW CARD")
   );
   newCardBtn.addEventListener("click", () => {
     void (async () => {
       const id = makeId("card_qref").slice(0, 96);
-      const initialBody = "ENTER CHECKLIST STEPS, NUMBERS, OR HTTPS:// LINKS.";
+      const initialBody = "";
       const bodyBytes = strToU8(initialBody);
       const created: StudioDocumentItem = {
         packItemId: id,
@@ -197,6 +179,25 @@ export function renderStudioDocumentsTab(
   });
 
   actionRow.append(addFileBtn, newCardBtn);
+
+  if (activeFolderDepth < MAX_FOLDER_DEPTH) {
+    const newFolderBtn = document.createElement("button");
+    newFolderBtn.type = "button";
+    newFolderBtn.id = "btn-studio-new-folder";
+    newFolderBtn.className = "btn-secondary btn-with-icon";
+    newFolderBtn.append(
+      createStudioFolderPlusIcon(),
+      document.createTextNode("NEW FOLDER")
+    );
+    newFolderBtn.addEventListener("click", () => {
+      openStudioFolderModal({
+        pack,
+        mode: "create",
+        parentId: activeFolderId
+      });
+    });
+    actionRow.appendChild(newFolderBtn);
+  }
   master.appendChild(actionRow);
 
   const dropStrip = document.createElement("div");
@@ -320,7 +321,7 @@ export function renderStudioDocumentsTab(
         ? "GENERAL"
         : doc.fleets.length >= ALL_KNOWN_FLEETS.length
           ? "ALL FLEETS"
-          : `${doc.fleets.length} FLEET(S)`;
+          : `${doc.fleets.length} ${doc.fleets.length === 1 ? "FLEET" : "FLEETS"}`;
       const orphanSuffix =
         findOrphanFleetsForPack(pack, doc.allFleets, doc.fleets).length > 0
           ? " • NOT IN OPERATED FLEETS"
@@ -330,9 +331,13 @@ export function renderStudioDocumentsTab(
         doc.allFleets,
         doc.etopsScope
       );
+      const ataAndScope =
+        doc.allFleets && doc.ata === "GENERAL"
+          ? "GENERAL"
+          : `${doc.ata} • ${scopeLabel}`;
       const right = document.createElement("span");
       right.className = "studio-row-meta slashed-nums";
-      right.textContent = `${doc.kind.toUpperCase()} • ${doc.ata} • ${scopeLabel}${orphanSuffix}${etopsSuffix}`;
+      right.textContent = `${doc.kind.toUpperCase()} • ${ataAndScope}${orphanSuffix}${etopsSuffix}`;
 
       btn.append(left, right);
       btn.addEventListener("click", () => {
@@ -414,7 +419,7 @@ export function renderStudioDocumentsTab(
   detailActions.appendChild(
     studioBtn(
       delVerb,
-      "btn-danger",
+      "btn-secondary",
       () => {
         const latest = latestDoc();
         void openConfirmModal({
@@ -493,9 +498,8 @@ export function renderStudioDocumentsTab(
   pinBtn.className = selectedDoc.pinned
     ? "studio-choice-chip active"
     : "studio-choice-chip";
-  pinBtn.textContent = selectedDoc.pinned
-    ? "PINNED TO TOP: ON"
-    : "PINNED TO TOP: OFF";
+  pinBtn.textContent = selectedDoc.pinned ? "PINNED" : "OFF";
+  pinBtn.setAttribute("aria-pressed", String(selectedDoc.pinned));
   pinBtn.addEventListener("click", () => {
     updateDoc((d) => ({ ...d, pinned: !d.pinned }));
   });
@@ -505,7 +509,7 @@ export function renderStudioDocumentsTab(
   metaGrid.append(
     buildStudioLabeledField("ATA CHAPTER", "sel-studio-doc-ata", ataSelect),
     buildStudioLabeledField("FOLDER", "sel-studio-doc-folder", folderSelect),
-    buildStudioLabeledField("PINNED PRIORITY", "btn-studio-doc-pinned", pinBtn)
+    buildStudioLabeledField("PIN TO TOP", "btn-studio-doc-pinned", pinBtn)
   );
 
   const fleetHost = document.createElement("div");
@@ -567,7 +571,7 @@ export function renderStudioDocumentsTab(
     bodyArea.rows = 6;
     bodyArea.maxLength = 20_000;
     bodyArea.className = "sentence-case";
-    bodyArea.placeholder = "CHECKLIST STEPS, PHONE NUMBERS, OR HTTPS:// LINKS";
+    bodyArea.placeholder = "ENTER CHECKLIST STEPS, PHONE NUMBERS, OR HTTPS:// LINKS";
     bodyArea.value = selectedDoc.cardBody;
 
     const previewBox = document.createElement("div");
@@ -576,8 +580,7 @@ export function renderStudioDocumentsTab(
     renderNonNavigatingAutoLinkPreview(previewBox, selectedDoc.cardBody);
 
     bodyArea.addEventListener("input", () => {
-      const normalized =
-        normalizeQuickRefCardBody(bodyArea.value, 20_000) || " ";
+      const normalized = normalizeQuickRefCardBody(bodyArea.value, 20_000);
       renderNonNavigatingAutoLinkPreview(previewBox, normalized);
       const bytes = strToU8(normalized);
       void sha256Hex(bytes).then((sha) => {
@@ -596,7 +599,7 @@ export function renderStudioDocumentsTab(
     detail.append(
       buildStudioLabeledField("CARD BODY", "inp-studio-card-body", bodyArea),
       buildStudioLabeledField(
-        "AUTO-LINK PREVIEW (NON-NAVIGATING)",
+        "DETECTED PHONE & LINK CHIPS",
         "studio-card-autolink-preview",
         previewBox
       )

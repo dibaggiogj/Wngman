@@ -135,10 +135,14 @@ export function mountStudioDocumentRamPreview(
     etopsEnabled && !doc.allFleets && formatEtopsScopeG2Label(doc.etopsScope)
       ? ` • ${formatEtopsScopeG2Label(doc.etopsScope)}`
       : "";
+  const ataAndScope =
+    doc.allFleets && doc.ata === "GENERAL"
+      ? scopeText
+      : `${doc.ata} • ${scopeText}`;
   const trail = formatStudioFolderTrail(pack.folders, doc.folderId);
   hostEl.appendChild(
     buildMetaStripEl(
-      `${doc.kind.toUpperCase()} • ${doc.ata} • ${scopeText}${etopsSuffix} • ${trail}`
+      `${doc.kind.toUpperCase()} • ${ataAndScope}${etopsSuffix} • ${trail}`
     )
   );
 
@@ -393,7 +397,7 @@ export function mountStudioTaskRamPreview(
   const typeById = new Map(liveTypes.map((t) => [t.id, t.label]));
 
   appendStepsBlock(
-    "LOTO ISOLATION STEPS",
+    "LOTO STEPS",
     task.lotoSteps.map((s) => {
       const typeLbl = typeById.get(s.type) ?? s.type.toUpperCase();
       const customPairs = Object.entries(s.custom ?? {})
@@ -407,11 +411,11 @@ export function mountStudioTaskRamPreview(
     })
   );
   appendStepsBlock(
-    "COWLS & DOORS STEPS",
+    "COWLS / DOORS",
     task.cowlSteps.map((s) => ({ primary: s.label }))
   );
   appendStepsBlock(
-    "MECHANIC NOTES",
+    "NOTES",
     task.noteSteps.map((s) => ({ primary: s.text }))
   );
 

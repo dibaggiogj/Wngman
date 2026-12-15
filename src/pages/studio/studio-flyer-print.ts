@@ -19,6 +19,7 @@ export type FlyerPackUrlValidation =
       readonly href: "";
       readonly hostname: "";
       readonly fileName: "";
+      readonly endsWithZip: false;
     }
   | {
       readonly ok: true;
@@ -26,6 +27,7 @@ export type FlyerPackUrlValidation =
       readonly href: string;
       readonly hostname: string;
       readonly fileName: string;
+      readonly endsWithZip: boolean;
     }
   | {
       readonly ok: false;
@@ -60,7 +62,17 @@ export function validateFlyerPackDownloadUrl(
 ): FlyerPackUrlValidation {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
-    return { ok: true, isBlank: true, href: "", hostname: "", fileName: "" };
+    return {
+      ok: true,
+      isBlank: true,
+      href: "",
+      hostname: "",
+      fileName: "",
+      endsWithZip: false
+    };
+  }
+  if (!/^https:\/\//i.test(trimmed)) {
+    return { ok: false, error: "ONLY HTTPS:// LINKS ARE ALLOWED" };
   }
   const linkCheck = normalizeAndValidateQuickLinkUrl(trimmed);
   if (!linkCheck.ok) {
@@ -70,7 +82,7 @@ export function validateFlyerPackDownloadUrl(
   if (!schemaUrl) {
     return {
       ok: false,
-      error: "PACK DOWNLOAD URL MUST END IN A VALID .ZIP FILENAME"
+      error: "ENTER A VALID STRICT HTTPS PORT 443 URL"
     };
   }
   if (utf8Len(schemaUrl) > LIMITS.QR_CARD_MAX_BYTES) {
@@ -80,19 +92,23 @@ export function validateFlyerPackDownloadUrl(
     };
   }
   const parsed = new URL(schemaUrl);
-  const rawSeg = parsed.pathname.split("/").pop() ?? "pack.zip";
-  let fileName = rawSeg;
-  try {
-    fileName = decodeURIComponent(rawSeg);
-  } catch {
-    fileName = rawSeg;
+  const endsWithZip = parsed.pathname.toLowerCase().endsWith(".zip");
+  const rawSeg = parsed.pathname.split("/").filter(Boolean).pop() ?? "";
+  let fileName = rawSeg || "MASTER PACK";
+  if (rawSeg) {
+    try {
+      fileName = decodeURIComponent(rawSeg);
+    } catch {
+      fileName = rawSeg;
+    }
   }
   return {
     ok: true,
     isBlank: false,
     href: schemaUrl,
     hostname: parsed.host.toLowerCase(),
-    fileName
+    fileName,
+    endsWithZip
   };
 }
 
@@ -184,9 +200,7 @@ export function renderBreakroomFlyerPreviewDom(
   if (!model.packUrl.ok || model.packUrl.isBlank) {
     const emptySub = document.createElement("div");
     emptySub.className = "studio-flyer-step-sub";
-    emptySub.textContent = !model.packUrl.ok
-      ? model.packUrl.error
-      : "ENTER AN HTTPS .ZIP URL IN STEP 1 TO PREVIEW ONBOARDING QR";
+    emptySub.textContent = "ENTER A VALID HTTPS URL ABOVE TO GENERATE QR";
     hostEl.appendChild(emptySub);
     return;
   }
@@ -239,7 +253,7 @@ function assertFlyerReadyForExport(
   }
   if (model.packUrl.isBlank) {
     showToast(
-      "ENTER STEP 1 HTTPS .ZIP URL BEFORE EXPORTING FLYER",
+      "ENTER STEP 1 HTTPS URL BEFORE EXPORTING FLYER",
       "error",
       TOAST_NOTICE_MS
     );

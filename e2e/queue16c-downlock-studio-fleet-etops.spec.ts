@@ -59,15 +59,14 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       "PUBLISH"
     ]);
 
-    // 1A. Tab 1 — COMPANY PROFILE: PACK NAME, VERSION, MY FLEETS, CARRIER FILTER
-    await page.click("#btn-studio-tab-company-profile");
+    // 1A. Tab 1 — COMPANY PROFILE: PACK NAME, PACK ID, MY FLEETS, CARRIER FILTER
     await expect(
       page.locator("#studio-company-meta-section")
     ).toBeVisible();
     await page.fill("#inp-studio-profile-pack-name", "apex line etops");
     await page.fill("#inp-studio-profile-pack-id", "apex-line-etops");
-    await page.fill("#inp-studio-profile-version", "2026.12.11");
-    await expect(page.locator("#inp-studio-pack-name")).toHaveValue(
+    await page.locator("#inp-studio-profile-pack-id").dispatchEvent("change");
+    await expect(page.locator("#studio-pack-name-readout")).toHaveText(
       "APEX LINE ETOPS"
     );
 
@@ -80,7 +79,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       .getByRole("button", { name: "737-MAX 8", exact: true })
       .click();
     await expect(page.locator("#studio-root")).toContainText(
-      "LAST NAME, FIRST INITIAL, STATION"
+      "Last Name, First Initial, Station"
     );
 
     // 1B. Verify FLEET hides ETOPS sub-tab bar & ETOPS controls while ETOPS DISABLED, then enable ETOPS in COMPANY PROFILE
@@ -256,6 +255,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
 
     // 1E. Tab 7 — PUBLISH: compile .zip, verify fleet-roster.json outside manifest.json & 0 auth keys & 0 trace
     await page.click("#btn-studio-tab-publish");
+    await page.fill("#inp-studio-pack-version", "2026.12.11");
     const zipDownloadPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");
     const zipDownload = await zipDownloadPromise;
@@ -304,11 +304,11 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
 
     // Also compile a v2 ETOPS DISABLED pack in Studio before leaving /#studio
     await page.click("#btn-studio-tab-company-profile");
-    await page.fill("#inp-studio-profile-version", "2026.12.12");
     await page.click("#btn-studio-profile-etops-disabled");
     await page.click("#btn-studio-tab-fleet");
     await expect(page.locator("#studio-fleet-subtabs")).toHaveCount(0);
     await page.click("#btn-studio-tab-publish");
+    await page.fill("#inp-studio-pack-version", "2026.12.12");
     const noEtopsDownloadPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");
     const noEtopsDownload = await noEtopsDownloadPromise;

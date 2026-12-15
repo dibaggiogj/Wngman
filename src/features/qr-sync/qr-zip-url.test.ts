@@ -16,7 +16,7 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
     vi.restoreAllMocks();
   });
 
-  it("accepts valid https://.../*.zip URLs (including query params, uppercase .ZIP, URL-encoded names, and malformed percent fallback)", () => {
+  it("accepts valid strict https:// Master Pack URLs (both direct .zip files and SharePoint / OneDrive / Google Drive / Box / presigned cloud links)", () => {
     const basic = parseSafeLibraryZipUrl(
       "https://Files.Example.com/packs/737ng-station-pack-v2.zip"
     );
@@ -37,6 +37,41 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
       fileName: "A320 Line Pack.ZIP"
     });
 
+    const sharePoint = parseSafeLibraryZipUrl(
+      "https://contoso.sharepoint.com/:u:/s/LineMx/EaBcDeFgHiJkLmN?e=4xYz12"
+    );
+    expect(sharePoint).toEqual({
+      kind: "valid_zip_url",
+      href: "https://contoso.sharepoint.com/:u:/s/LineMx/EaBcDeFgHiJkLmN?e=4xYz12",
+      hostname: "contoso.sharepoint.com",
+      fileName: "EaBcDeFgHiJkLmN"
+    });
+
+    const googleDrive = parseSafeLibraryZipUrl(
+      "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing"
+    );
+    expect(googleDrive).toEqual({
+      kind: "valid_zip_url",
+      href: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing",
+      hostname: "drive.google.com",
+      fileName: "view"
+    });
+
+    const oneDriveAndBox = [
+      "https://1drv.ms/u/s!AqBcDeFgHiJkLmNo",
+      "https://app.box.com/s/abcdef1234567890",
+      "https://packs.s3.us-east-1.amazonaws.com/download?file=pack.zip&X-Amz-Signature=123",
+      "https://portal.example.com/"
+    ];
+    for (const cloudUrl of oneDriveAndBox) {
+      const res = parseSafeLibraryZipUrl(cloudUrl);
+      expect(res.kind, `Expected "${cloudUrl}" to be accepted`).toBe("valid_zip_url");
+    }
+    const rootPage = parseSafeLibraryZipUrl("https://portal.example.com/");
+    if (rootPage.kind === "valid_zip_url") {
+      expect(rootPage.fileName).toBe("MASTER PACK DOWNLOAD PAGE");
+    }
+
     // Edge-case guardrail #3: malformed percent-encoding falls back cleanly without throwing URIError
     const malformedPct = parseSafeLibraryZipUrl(
       "https://files.example.com/packs/station%E0%A4%Apack.zip"
@@ -48,7 +83,7 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
     }
   });
 
-  it("strictly rejects non-https schemes (http, javascript, data, file, blob), embedded credentials, local-network IPs, and non-.zip URLs", () => {
+  it("strictly rejects non-https schemes (http, javascript, data, file, blob), embedded credentials, local-network/CGNAT/IPv6 hosts, and non-443 ports", () => {
     const jsLowerScheme = `${"java"}${"script:"}alert(1)//.zip`;
     const jsUpperScheme = `${"JAVA"}${"SCRIPT:"}fetch('https://evil.example/a.zip')`;
     const rejectedInputs = [
@@ -75,8 +110,6 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
       "https://mx.local/pack.zip",
       "https://files.example.com:8443/pack.zip",
       "https://files.example.com:8080/pack.zip",
-      "https://files.example.com/manuals/diagram.pdf",
-      "https://files.example.com/download?file=pack.zip",
       "https://files.example.com/.zip",
       "https://"
     ];

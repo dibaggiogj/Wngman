@@ -131,7 +131,7 @@ export function renderStudioDirectoryTab(
       p.textContent = cat;
       const m = document.createElement("span");
       m.className = "studio-row-meta slashed-nums";
-      m.textContent = `${phoneCnt} CONTACT(S) • ${linkCnt} LINK(S)`;
+      m.textContent = `${phoneCnt} ${phoneCnt === 1 ? "CONTACT" : "CONTACTS"} • ${linkCnt} ${linkCnt === 1 ? "LINK" : "LINKS"}`;
       left.append(p, m);
 
       const tools = document.createElement("div");
@@ -261,7 +261,7 @@ export function renderStudioDirectoryTab(
         rightWrap.className = "studio-row-tools";
         const meta = document.createElement("span");
         meta.className = "studio-row-meta slashed-nums";
-        meta.textContent = `${pCnt} CONTACT(S) • ${lCnt} LINK(S)`;
+        meta.textContent = `${pCnt} ${pCnt === 1 ? "CONTACT" : "CONTACTS"} • ${lCnt} ${lCnt === 1 ? "LINK" : "LINKS"}`;
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
@@ -316,7 +316,7 @@ export function renderStudioDirectoryTab(
     newStaIn.type = "text";
     newStaIn.id = "inp-studio-new-station";
     newStaIn.maxLength = 4;
-    newStaIn.placeholder = "4-LETTER ICAO CODE";
+    newStaIn.placeholder = "KDFW, KORD, OR EGLL";
 
     const addStaBtn = document.createElement("button");
     addStaBtn.type = "button";
@@ -413,7 +413,7 @@ export function renderStudioDirectoryTab(
   addEntryBtn.className = "btn-primary btn-with-icon";
   addEntryBtn.append(
     createUiIcon("plus"),
-    document.createTextNode("+ ADD ENTRY")
+    document.createTextNode("ADD ENTRY")
   );
   addEntryBtn.addEventListener("click", () => {
     openStudioDirectoryEntryModal({
@@ -427,8 +427,11 @@ export function renderStudioDirectoryTab(
   bulkBtn.id = isPhone
     ? "btn-studio-bulk-import-phone"
     : "btn-studio-bulk-import-links";
-  bulkBtn.className = "btn-secondary";
-  bulkBtn.textContent = "BULK IMPORT";
+  bulkBtn.className = "btn-secondary btn-with-icon";
+  bulkBtn.append(
+    createUiIcon("save"),
+    document.createTextNode("BULK IMPORT")
+  );
   bulkBtn.addEventListener("click", () => {
     openStudioBulkDirectoryImportModal(pack, isPhone ? "phone" : "links");
   });

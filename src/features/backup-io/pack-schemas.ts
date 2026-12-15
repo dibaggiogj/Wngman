@@ -138,13 +138,14 @@ export function normalizePackStationsList(
 }
 
 export function validateSafePackDownloadZipUrl(rawUrl: string): string | null {
-  const checked = normalizeAndValidateQuickLinkUrl(rawUrl);
+  const trimmed = rawUrl.trim();
+  if (!/^https:\/\//i.test(trimmed)) return null;
+  const checked = normalizeAndValidateQuickLinkUrl(trimmed);
   if (!checked.ok) return null;
   try {
     const parsed = new URL(checked.url);
-    if (!parsed.pathname.toLowerCase().endsWith(".zip")) return null;
-    const fileSeg = parsed.pathname.split("/").pop() ?? "";
-    if (fileSeg.length <= 4) return null;
+    const tailSeg = (parsed.pathname.split("/").pop() ?? "").toLowerCase();
+    if (tailSeg === ".zip") return null;
     return parsed.toString();
   } catch {
     return null;
@@ -176,7 +177,7 @@ export const PackDownloadUrlSchema = z
   .trim()
   .max(MAX_LINK_URL_LEN)
   .refine((u) => validateSafePackDownloadZipUrl(u) !== null, {
-    message: "PACK DOWNLOAD URL MUST BE STRICT HTTPS PORT 443 ENDING IN .ZIP"
+    message: "PACK DOWNLOAD URL MUST BE A STRICT HTTPS PORT 443 URL"
   })
   .transform((u) => validateSafePackDownloadZipUrl(u)!);
 

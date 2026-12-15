@@ -1,5 +1,4 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
-import { validateFlyerPackDownloadUrl } from "@pages/studio/studio-flyer-print";
 import { DEFAULT_ETOPS_ATA_PRESET } from "@pages/studio/studio-schemas";
 import {
   commitStudioPackMutation,
@@ -7,7 +6,12 @@ import {
   updateStudioSelection,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
-import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
+import {
+  buildStudioLabeledField,
+  studioBtn,
+  studioEl,
+  studioTextInput
+} from "@pages/studio/studio-tabs-view";
 import {
   getCarrierOptionByCode,
   PUBLIC_US_CARRIERS
@@ -18,10 +22,7 @@ import {
   sortFleetCodes,
   type FleetCategory
 } from "@shared/config/fleets";
-import {
-  createStatusSilhouette,
-  setDisclosureChevron
-} from "@shared/ui/icons";
+import { setDisclosureChevron } from "@shared/ui/icons";
 
 let profileActiveCat: FleetCategory = "COMMERCIAL";
 const profileExpandedOems = new Set<string>(["BOEING", "AIRBUS"]);
@@ -49,78 +50,22 @@ export function renderStudioCompanyProfileTab(
   pack: StudioWorkspacePack,
   statReadout: HTMLElement
 ): void {
-  let rawUrlDraft = pack.packDownloadUrl ?? "";
-
   const syncStat = (): void => {
     statReadout.textContent = formatStudioCompanyProfileStatText(pack);
   };
   syncStat();
 
-  const metaSec = document.createElement("section");
-  metaSec.id = "studio-company-meta-section";
-  metaSec.className = "studio-detail-pane";
-
-  const metaHead = document.createElement("h2");
-  metaHead.className = "studio-section-title";
-  metaHead.textContent = "PACK IDENTITY & DISTRIBUTION URL";
-
-  const packNameIn = document.createElement("input");
-  packNameIn.type = "text";
-  packNameIn.id = "inp-studio-profile-pack-name";
-  packNameIn.maxLength = 80;
+  const metaSec = studioEl("section", "studio-detail-pane", undefined, "studio-company-meta-section");
+  const metaHead = studioEl("h2", "studio-section-title", "PACK IDENTITY");
+  const packNameIn = studioTextInput("inp-studio-profile-pack-name", 80, "COMPANY MASTER PACK", pack.packName);
   packNameIn.autocomplete = "off";
-  packNameIn.placeholder = "COMPANY MASTER PACK";
-  packNameIn.value = pack.packName;
-
-  const packIdIn = document.createElement("input");
-  packIdIn.type = "text";
-  packIdIn.id = "inp-studio-profile-pack-id";
-  packIdIn.maxLength = 48;
+  const packIdIn = studioTextInput("inp-studio-profile-pack-id", 48, "COMPANY-MASTER-PACK", pack.packId);
   packIdIn.autocomplete = "off";
-  packIdIn.placeholder = "COMPANY-MASTER-PACK";
-  packIdIn.value = pack.packId;
-
-  const versionIn = document.createElement("input");
-  versionIn.type = "text";
-  versionIn.id = "inp-studio-profile-version";
-  versionIn.maxLength = 32;
-  versionIn.autocomplete = "off";
-  versionIn.placeholder = "YYYY.MM.DD";
-  versionIn.value = pack.version;
-
-  const packUrlIn = document.createElement("input");
-  packUrlIn.type = "url";
-  packUrlIn.id = "inp-studio-profile-pack-url";
-  packUrlIn.maxLength = 512;
-  packUrlIn.autocomplete = "off";
-  packUrlIn.placeholder = "https://packs.example.com/downlock-pack.zip";
-  packUrlIn.value = rawUrlDraft;
-
-  const packUrlErr = document.createElement("div");
-  packUrlErr.id = "studio-profile-pack-url-error";
-
-  const syncUrlValidation = (): void => {
-    packUrlErr.textContent = "";
-    const checked = validateFlyerPackDownloadUrl(rawUrlDraft);
-    if (!checked.ok) {
-      const flag = document.createElement("span");
-      flag.className = "studio-inline-error-flag";
-      flag.append(
-        createStatusSilhouette("warning"),
-        document.createTextNode(checked.error)
-      );
-      packUrlErr.appendChild(flag);
-    }
-  };
 
   packNameIn.addEventListener("input", () => {
     const cleaned = sanitizeUpperTitleField(packNameIn.value, 80);
-    if (!cleaned) return;
+    if (cleaned === pack.packName) return;
     pack.packName = cleaned;
-    const headerName = document.getElementById(
-      "inp-studio-pack-name"
-    ) as HTMLInputElement | null;
-    if (headerName) headerName.value = cleaned;
     commitStudioPackMutation({ silentRender: true });
   });
   packNameIn.addEventListener("blur", () => {
@@ -136,59 +81,19 @@ export function renderStudioCompanyProfileTab(
     }
   });
 
-  versionIn.addEventListener("input", () => {
-    const trimmed = versionIn.value.trim();
-    if (!trimmed) return;
-    pack.version = trimmed;
-    commitStudioPackMutation({ silentRender: true });
-  });
-
-  packUrlIn.addEventListener("input", () => {
-    rawUrlDraft = packUrlIn.value.trim();
-    const checked = validateFlyerPackDownloadUrl(rawUrlDraft);
-    if (checked.ok) {
-      if (checked.isBlank) {
-        delete pack.packDownloadUrl;
-      } else {
-        pack.packDownloadUrl = checked.href;
-      }
-      commitStudioPackMutation({ silentRender: true });
-    }
-    syncUrlValidation();
-  });
-  syncUrlValidation();
-
   const idRow = document.createElement("div");
-  idRow.className = "studio-field-row-3";
+  idRow.className = "studio-field-row-2";
   idRow.append(
     buildStudioLabeledField("PACK NAME", packNameIn.id, packNameIn),
-    buildStudioLabeledField("PACK ID", packIdIn.id, packIdIn),
-    buildStudioLabeledField("VERSION", versionIn.id, versionIn)
+    buildStudioLabeledField("PACK ID", packIdIn.id, packIdIn)
   );
 
-  metaSec.append(
-    metaHead,
-    idRow,
-    buildStudioLabeledField(
-      "PACK DOWNLOAD URL (OPTIONAL HTTPS .ZIP)",
-      packUrlIn.id,
-      packUrlIn
-    ),
-    packUrlErr
-  );
+  metaSec.append(metaHead, idRow);
   paneHost.appendChild(metaSec);
 
-  // ETOPS Master Toggle (Consolidated Single Source of Truth)
-  const etopsSec = document.createElement("section");
-  etopsSec.id = "studio-company-etops-section";
-  etopsSec.className = "studio-section";
-  const etopsHead = document.createElement("h2");
-  etopsHead.className = "studio-section-title";
-  etopsHead.textContent = "ETOPS CONFIGURATION";
-
-  const etopsBar = document.createElement("div");
-  etopsBar.id = "studio-profile-etops-toggle";
-  etopsBar.className = "studio-subtabs-bar";
+  const etopsSec = studioEl("section", "studio-section", undefined, "studio-company-etops-section");
+  const etopsHead = studioEl("h2", "studio-section-title", "ETOPS CONFIGURATION");
+  const etopsBar = studioEl("div", "studio-chip-row", undefined, "studio-profile-etops-toggle");
   etopsBar.setAttribute("role", "group");
   etopsBar.setAttribute("aria-label", "ETOPS MASTER TOGGLE");
 
@@ -196,55 +101,44 @@ export function renderStudioCompanyProfileTab(
     ["none", "btn-studio-profile-etops-disabled", "ETOPS DISABLED"],
     ["by_tail", "btn-studio-profile-etops-enabled", "ETOPS ENABLED"]
   ] as const) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = btnId;
     const isActive = pack.etopsConfig.mode === mode;
-    btn.className = isActive ? "studio-subtab-btn active" : "studio-subtab-btn";
-    btn.textContent = label;
+    const btn = studioBtn(
+      label,
+      isActive ? "studio-choice-chip active" : "studio-choice-chip",
+      () => {
+        if (pack.etopsConfig.mode === mode) return;
+        const nextChapters =
+          mode === "by_tail" && pack.etopsConfig.etopsAtaChapters.length === 0
+            ? [...DEFAULT_ETOPS_ATA_PRESET]
+            : pack.etopsConfig.etopsAtaChapters;
+        pack.etopsConfig = { mode, etopsAtaChapters: nextChapters };
+        if (mode === "none") {
+          updateStudioSelection({ fleetSubTab: "roster", fleetRosterEtopsOnly: false }, true);
+        }
+        commitStudioPackMutation();
+      },
+      btnId
+    );
     btn.setAttribute("aria-pressed", String(isActive));
-    btn.addEventListener("click", () => {
-      if (pack.etopsConfig.mode === mode) return;
-      const nextChapters =
-        mode === "by_tail" && pack.etopsConfig.etopsAtaChapters.length === 0
-          ? [...DEFAULT_ETOPS_ATA_PRESET]
-          : pack.etopsConfig.etopsAtaChapters;
-      pack.etopsConfig = {
-        mode,
-        etopsAtaChapters: nextChapters
-      };
-      if (mode === "none") {
-        updateStudioSelection(
-          { fleetSubTab: "roster", fleetRosterEtopsOnly: false },
-          true
-        );
-      }
-      commitStudioPackMutation();
-    });
     etopsBar.appendChild(btn);
   }
 
-  const etopsHint = document.createElement("p");
-  etopsHint.id = "studio-profile-etops-hint";
-  etopsHint.className = "studio-g2-note";
-  etopsHint.textContent =
-    "DISABLING ETOPS HIDES ETOPS CONTROLS ACROSS STUDIO AND DEFAULTS MECHANIC ETOPS CONTROL TO HIDE.";
-
+  const etopsHint = studioEl(
+    "p",
+    "studio-prose-sub",
+    "Disabling ETOPS hides ETOPS controls across Studio and defaults mechanic ETOPS controls to hidden.",
+    "studio-profile-etops-hint"
+  );
   etopsSec.append(etopsHead, etopsBar, etopsHint);
   paneHost.appendChild(etopsSec);
 
-  // Carrier Filter (Optional)
-  const carrierSec = document.createElement("section");
-  carrierSec.id = "studio-company-carrier-section";
-  carrierSec.className = "studio-section";
-  const carrierHead = document.createElement("h2");
-  carrierHead.className = "studio-section-title";
-  carrierHead.textContent = "CARRIER FILTER (OPTIONAL)";
-
-  const carrierNote = document.createElement("p");
-  carrierNote.className = "studio-g2-note";
-  carrierNote.textContent =
-    "PRE-FILLS MECHANIC PROFILE CARRIER FILTER FOR PRIORITY-2 OFFLINE FAA NOSE LOOKUP FALLBACK.";
+  const carrierSec = studioEl("section", "studio-section", undefined, "studio-company-carrier-section");
+  const carrierHead = studioEl("h2", "studio-section-title", "CARRIER FILTER (OPTIONAL)");
+  const carrierNote = studioEl(
+    "p",
+    "studio-prose-sub",
+    "Optional default airline for offline nose-number lookups."
+  );
 
   const carrierSel = document.createElement("select");
   carrierSel.id = "sel-studio-carrier-filter";
@@ -272,44 +166,37 @@ export function renderStudioCompanyProfileTab(
     carrierHead,
     carrierNote,
     buildStudioLabeledField(
-      "PRIORITY-2 FAA CARRIER FILTER",
+      "CARRIER FILTER (OPTIONAL)",
       carrierSel.id,
       carrierSel
     )
   );
   paneHost.appendChild(carrierSec);
 
-  // Operated Fleets (MY FLEETS) — Single Full-Catalog Picker
-  const fleetsSec = document.createElement("section");
-  fleetsSec.id = "studio-company-fleets-section";
-  fleetsSec.className = "studio-section";
+  const fleetsSec = studioEl("section", "studio-section", undefined, "studio-company-fleets-section");
+  const fleetsBar = studioEl("div", "studio-detail-bar");
+  fleetsBar.appendChild(studioEl("h2", "studio-section-title", "OPERATED FLEETS (MY FLEETS)"));
 
-  const fleetsBar = document.createElement("div");
-  fleetsBar.className = "studio-detail-bar";
-  const fleetsHead = document.createElement("h2");
-  fleetsHead.className = "studio-section-title";
-  fleetsHead.textContent = "OPERATED FLEETS (MY FLEETS)";
+  if (pack.companyProfile.companyFleets.length > 0) {
+    fleetsBar.appendChild(
+      studioBtn(
+        "CLEAR SELECTION",
+        "btn-secondary btn-xs",
+        () => {
+          if (pack.companyProfile.companyFleets.length === 0) return;
+          pack.companyProfile = { ...pack.companyProfile, companyFleets: [] };
+          commitStudioPackMutation();
+        },
+        "btn-studio-clear-company-fleets"
+      )
+    );
+  }
 
-  const clearFleetsBtn = document.createElement("button");
-  clearFleetsBtn.type = "button";
-  clearFleetsBtn.id = "btn-studio-clear-company-fleets";
-  clearFleetsBtn.className = "btn-secondary btn-xs";
-  clearFleetsBtn.textContent = "CLEAR SELECTION";
-  clearFleetsBtn.disabled = pack.companyProfile.companyFleets.length === 0;
-  clearFleetsBtn.addEventListener("click", () => {
-    if (pack.companyProfile.companyFleets.length === 0) return;
-    pack.companyProfile = {
-      ...pack.companyProfile,
-      companyFleets: []
-    };
-    commitStudioPackMutation();
-  });
-  fleetsBar.append(fleetsHead, clearFleetsBtn);
-
-  const fleetsNote = document.createElement("p");
-  fleetsNote.className = "studio-g2-note";
-  fleetsNote.textContent =
-    "PRE-FILLS MECHANIC MY FLEETS ON PACK INSTALL AND STRICTLY SCOPES FLEET PICKERS ACROSS FLEET, DOCUMENTS, TASKS, LOTO CONFIG, AND PREVIEW AS MECHANIC.";
+  const fleetsNote = studioEl(
+    "p",
+    "studio-prose-sub",
+    "Pre-fills mechanic My Fleets on pack install and scopes fleet pickers across Fleet, Documents, Tasks, LOTO Config, and Preview as Mechanic."
+  );
 
   const catBar = document.createElement("div");
   catBar.className = "studio-subtabs-bar";
@@ -398,10 +285,10 @@ export function renderStudioCompanyProfileTab(
   fleetsSec.append(fleetsBar, fleetsNote, catBar, accWrap);
   paneHost.appendChild(fleetsSec);
 
-  const disclosureSec = document.createElement("div");
+  const disclosureSec = document.createElement("p");
   disclosureSec.id = "studio-profile-mechanic-disclosure";
-  disclosureSec.className = "studio-g2-note";
+  disclosureSec.className = "studio-prose-sub";
   disclosureSec.textContent =
-    "MECHANIC-OWNED ON DEVICE: LAST NAME, FIRST INITIAL, STATION, LINE / HGR, AND TOOL BAR REMAIN PRIVATE TO EACH MECHANIC AND ARE NEVER EXPORTED IN COMPANY PACKS.";
+    "Mechanic-owned on device: Last Name, First Initial, Station, Line / HGR, and Tool Bar remain private to each mechanic and are never exported in Company Packs.";
   paneHost.appendChild(disclosureSec);
 }

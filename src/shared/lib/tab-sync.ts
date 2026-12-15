@@ -1,4 +1,4 @@
-import { makeId } from "@shared/lib/format";
+import { isStudioHashRoute, makeId } from "@shared/lib/format";
 
 export type TabSyncScope =
   | "profile"
@@ -123,7 +123,12 @@ export function clearOutgoingTabAircraftOpsForTests(): void {
 }
 
 async function runScopeRehydration(scope: TabSyncScope): Promise<void> {
-  if (rehydrating) return;
+  if (
+    rehydrating ||
+    (typeof window !== "undefined" && isStudioHashRoute(window.location.hash))
+  ) {
+    return;
+  }
   rehydrating = true;
   try {
     if (scope === "all") {

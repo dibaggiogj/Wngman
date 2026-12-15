@@ -202,6 +202,7 @@ function registerPoliteServiceWorker(): void {
         registerSwRegistrationForLazyChunks(reg);
 
         const triggerThrottledUpdateCheck = (): void => {
+          if (isStudioHashRoute(window.location.hash)) return;
           const now = Date.now();
           if (now - lastSwUpdateCheckAt < 60_000) return;
           if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -269,22 +270,20 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 
   bindGlobalDatabaseAndRejectionHooks();
 
-  await safeInitStore("PROFILE_INIT_ERR", () => initProfileStore());
+  await safeInitStore("PROFILE_INIT_ERR", initProfileStore);
   await Promise.all([
-    safeInitStore("STORAGE_HEALTH_INIT_ERR", () => initStorageHealthStore()),
-    safeInitStore("COMPANY_PACK_PREFS_INIT_ERR", () =>
-      initCompanyPackPrefsStore()
-    ),
-    safeInitStore("SHIFT_RECAPS_INIT_ERR", () => initShiftRecapsStore()),
-    safeInitStore("WORK_TIPS_INIT_ERR", () => initWorkScreenTipsStore()),
-    safeInitStore("KNOWN_TAILS_INIT_ERR", () => initKnownTailsStore()),
-    safeInitStore("LOTO_CFG_INIT_ERR", () => initLotoConfigStore()),
-    safeInitStore("HOME_WS_INIT_ERR", () => initHomeWorkspaceStore()),
-    safeInitStore("TASKS_INIT_ERR", () => initTasksStore()),
-    safeInitStore("TOOLKIT_INIT_ERR", () => initToolLayoutStore()),
-    safeInitStore("DOCS_INIT_ERR", () => initDocsStore())
+    safeInitStore("STORAGE_HEALTH_INIT_ERR", initStorageHealthStore),
+    safeInitStore("COMPANY_PACK_PREFS_INIT_ERR", initCompanyPackPrefsStore),
+    safeInitStore("SHIFT_RECAPS_INIT_ERR", initShiftRecapsStore),
+    safeInitStore("WORK_TIPS_INIT_ERR", initWorkScreenTipsStore),
+    safeInitStore("KNOWN_TAILS_INIT_ERR", initKnownTailsStore),
+    safeInitStore("LOTO_CFG_INIT_ERR", initLotoConfigStore),
+    safeInitStore("HOME_WS_INIT_ERR", initHomeWorkspaceStore),
+    safeInitStore("TASKS_INIT_ERR", initTasksStore),
+    safeInitStore("TOOLKIT_INIT_ERR", initToolLayoutStore),
+    safeInitStore("DOCS_INIT_ERR", initDocsStore)
   ]);
-  await safeInitStore("AIRCRAFT_INIT_ERR", () => initAircraftStore());
+  await safeInitStore("AIRCRAFT_INIT_ERR", initAircraftStore);
   await safeInitStore("WEATHER_INIT_ERR", () =>
     initWeatherStore(getHomeStationIcao())
   );
@@ -434,9 +433,9 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
         const target = btn.dataset.nav as PageId | undefined;
         if (target) ensureLazyPageMounted(target);
       };
-      btn.addEventListener("pointerenter", prewarm, { passive: true });
-      btn.addEventListener("pointerdown", prewarm, { passive: true });
-      btn.addEventListener("focus", prewarm, { passive: true });
+      for (const ev of ["pointerenter", "pointerdown", "focus"] as const) {
+        btn.addEventListener(ev, prewarm, { passive: true });
+      }
     });
 
   registerSterileVoiceStateProvider(() => {
@@ -462,54 +461,44 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   });
   initCrewCommsFeature();
 
-  registerTabSyncRehydrator("profile", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initProfileStore();
-      await initCompanyPackPrefsStore();
-      await initWorkScreenTipsStore();
-      await initStorageHealthStore();
-      await initShiftRecapsStore();
-    })
-  );
-  registerTabSyncRehydrator("aircraft", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initAircraftStore();
-    })
-  );
-  registerTabSyncRehydrator("docs", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initDocsStore();
-      emitAppEvent("library_changed", { scope: "docs" });
-    })
-  );
-  registerTabSyncRehydrator("tasks", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initTasksStore();
-      emitAppEvent("library_changed", { scope: "tasks" });
-    })
-  );
-  registerTabSyncRehydrator("loto_config", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initLotoConfigStore();
-      emitAppEvent("library_changed", { scope: "loto_config" });
-    })
-  );
-  registerTabSyncRehydrator("known_tails", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initKnownTailsStore();
-    })
-  );
-  registerTabSyncRehydrator("home_workspace", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initHomeWorkspaceStore();
-    })
-  );
-  registerTabSyncRehydrator("toolkit", () =>
-    runWithUnsavedTrackingSuspended(async () => {
-      await initToolLayoutStore();
-      emitAppEvent("library_changed", { scope: "toolkit" });
-    })
-  );
+  const regSync = (
+    scope: Parameters<typeof registerTabSyncRehydrator>[0],
+    fn: () => Promise<void>
+  ): void => {
+    registerTabSyncRehydrator(scope, () => runWithUnsavedTrackingSuspended(fn));
+  };
+  regSync("profile", async () => {
+    await initProfileStore();
+    await initCompanyPackPrefsStore();
+    await initWorkScreenTipsStore();
+    await initStorageHealthStore();
+    await initShiftRecapsStore();
+  });
+  regSync("aircraft", async () => {
+    await initAircraftStore();
+  });
+  regSync("docs", async () => {
+    await initDocsStore();
+    emitAppEvent("library_changed", { scope: "docs" });
+  });
+  regSync("tasks", async () => {
+    await initTasksStore();
+    emitAppEvent("library_changed", { scope: "tasks" });
+  });
+  regSync("loto_config", async () => {
+    await initLotoConfigStore();
+    emitAppEvent("library_changed", { scope: "loto_config" });
+  });
+  regSync("known_tails", async () => {
+    await initKnownTailsStore();
+  });
+  regSync("home_workspace", async () => {
+    await initHomeWorkspaceStore();
+  });
+  regSync("toolkit", async () => {
+    await initToolLayoutStore();
+    emitAppEvent("library_changed", { scope: "toolkit" });
+  });
   initMultiTabSyncChannel();
 
   registerPoliteServiceWorker();
@@ -518,18 +507,23 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 export async function bootstrapDownLockApp(): Promise<void> {
   bindVitePreloadErrorHandler();
 
+  const toggleStudioShell = (studio: boolean): HTMLElement => {
+    document
+      .querySelector<HTMLElement>(".app-shell")
+      ?.classList.toggle("hidden", studio);
+    const h = ensureStudioHostElement();
+    h.classList.toggle("hidden", !studio);
+    return h;
+  };
+
   const enterStudioRoute = async (): Promise<void> => {
-    const appShell = document.querySelector<HTMLElement>(".app-shell");
-    appShell?.classList.add("hidden");
-    const hostEl = ensureStudioHostElement();
-    hostEl.classList.remove("hidden");
+    const hostEl = toggleStudioShell(true);
     if (activeStudioCtrl) return;
     const { mountStudioPage } = await loadLazyChunk("STUDIO_CHUNK_ERR", () =>
       import("@pages/studio/desktop-studio-page")
     );
     if (!isStudioHashRoute(window.location.hash)) {
-      hostEl.classList.add("hidden");
-      appShell?.classList.remove("hidden");
+      toggleStudioShell(false);
       return;
     }
     activeStudioCtrl = mountStudioPage({
@@ -546,10 +540,7 @@ export async function bootstrapDownLockApp(): Promise<void> {
       activeStudioCtrl = null;
       ctrl.unmount();
     }
-    const hostEl = document.getElementById("studio-root");
-    hostEl?.classList.add("hidden");
-    const appShell = document.querySelector<HTMLElement>(".app-shell");
-    appShell?.classList.remove("hidden");
+    toggleStudioShell(false);
     if (
       typeof window !== "undefined" &&
       isStudioHashRoute(window.location.hash) &&

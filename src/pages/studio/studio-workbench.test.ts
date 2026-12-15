@@ -484,10 +484,19 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     await expect(executeStudioMasterPackCompile(pack)).rejects.toThrow(/150 MB/);
   });
 
-  it("validates Q10.3 Breakroom Flyer URLs, omits Step 2 block cleanly when blank, and wipes volatile Step 2 RAM on source switch", () => {
-    expect(
-      validateFlyerPackDownloadUrl("https://packs.example.com/metro.zip").ok
-    ).toBe(true);
+  it("validates relaxed strict https:// Breakroom Flyer URLs (direct .zip + SharePoint/Drive/OneDrive/Box), omits Step 2 block cleanly when blank, and wipes volatile Step 2 RAM on source switch", () => {
+    const zipRes = validateFlyerPackDownloadUrl("https://packs.example.com/metro.zip");
+    expect(zipRes.ok).toBe(true);
+    if (zipRes.ok && !zipRes.isBlank) {
+      expect(zipRes.endsWithZip).toBe(true);
+    }
+    const sharePointRes = validateFlyerPackDownloadUrl(
+      "https://contoso.sharepoint.com/:u:/s/LineMx/EaBcDeFg?e=1234"
+    );
+    expect(sharePointRes.ok).toBe(true);
+    if (sharePointRes.ok && !sharePointRes.isBlank) {
+      expect(sharePointRes.endsWithZip).toBe(false);
+    }
     expect(
       validateFlyerPackDownloadUrl("http://packs.example.com/metro.zip").ok
     ).toBe(false);
@@ -495,10 +504,19 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
       validateFlyerPackDownloadUrl("https://packs.example.com:8443/metro.zip").ok
     ).toBe(false);
     expect(
-      validateFlyerPackDownloadUrl("https://packs.example.com/metro.pdf").ok
+      validateFlyerPackDownloadUrl("packs.example.com/metro.zip").ok
     ).toBe(false);
     expect(
       validateFlyerPackDownloadUrl("https://192.168.1.10/metro.zip").ok
+    ).toBe(false);
+    expect(
+      validateFlyerPackDownloadUrl("https://100.64.1.10/metro.zip").ok
+    ).toBe(false);
+    expect(
+      validateFlyerPackDownloadUrl("https://[::1]/metro.zip").ok
+    ).toBe(false);
+    expect(
+      validateFlyerPackDownloadUrl("https://user:pass@packs.example.com/metro.zip").ok
     ).toBe(false);
 
     const blankStep2 = validateVolatileFlyerCrewQr("");
@@ -517,6 +535,17 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     ).toBe(false);
 
     const host = document.createElement("div");
+    renderBreakroomFlyerPreviewDom(host, {
+      packName: "METRO LINE PACK",
+      packId: "metro-line",
+      version: "2026.12.11",
+      stationHeader: "KDFW LINE MAINTENANCE",
+      packUrl: validateFlyerPackDownloadUrl("http://insecure.example.com/bad.zip"),
+      crewQr: blankStep2
+    });
+    expect(host.textContent).toContain(
+      "ENTER A VALID HTTPS URL ABOVE TO GENERATE QR"
+    );
     renderBreakroomFlyerPreviewDom(host, {
       packName: "METRO LINE PACK",
       packId: "metro-line",

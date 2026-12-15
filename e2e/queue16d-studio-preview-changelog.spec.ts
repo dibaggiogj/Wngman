@@ -121,7 +121,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     // Configure COMPANY PROFILE: Pack Metadata + Operated Fleets (737-800, A320, A330-300 temporarily for orphan check)
     await page.fill("#inp-studio-profile-pack-name", "delta line pack");
     await page.fill("#inp-studio-profile-pack-id", "delta-line-pack");
-    await page.fill("#inp-studio-profile-version", "1.0");
+    await page.locator("#inp-studio-profile-pack-id").dispatchEvent("change");
 
     const profileFleets = page.locator("#studio-company-fleets-section");
     await profileFleets
@@ -340,6 +340,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click("#btn-studio-sim-close");
 
     // 1F. Compile v1.0, v2.0 (retire LEGACY A320 PINOUT + add KORD/A320 items), and v3.0 (add KDFW/737-800 items)
+    await page.fill("#inp-studio-pack-version", "1.0");
     await page.fill(
       "#inp-studio-release-notes",
       "Initial baseline pack for DFW and ORD line stations."

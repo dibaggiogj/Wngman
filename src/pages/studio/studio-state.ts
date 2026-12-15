@@ -228,6 +228,10 @@ export function formatStudioSourceModeLabel(mode: StudioSourceMode): string {
 
 export function syncStudioHeaderModeReadoutDom(): void {
   if (typeof document === "undefined" || !activePack) return;
+  const nameEl = document.getElementById("studio-pack-name-readout");
+  if (nameEl) {
+    nameEl.textContent = activePack.packName || "UNTITLED PACK";
+  }
   const readoutEl = document.getElementById("studio-source-mode");
   if (!readoutEl) return;
   const base = formatStudioSourceModeLabel(activePack.sourceMode);
@@ -281,6 +285,10 @@ export function setStudioVolatileTheme(next: StudioThemeMode): void {
   notifyStudioStateChanged();
 }
 
+export function reassertStudioVolatileDomTheme(): void {
+  syncDomThemeAttributesVolatile(studioTheme);
+}
+
 export function restorePreStudioDomTheme(): void {
   if (preStudioDomTheme !== null) {
     syncDomThemeAttributesVolatile(preStudioDomTheme);
@@ -292,11 +300,13 @@ export function createBlankStudioPack(
   packNameRaw = "COMPANY MASTER PACK"
 ): StudioWorkspacePack {
   const packName =
-    sanitizeUpperTitleField(packNameRaw, 80) || "COMPANY MASTER PACK";
+    packNameRaw === ""
+      ? ""
+      : sanitizeUpperTitleField(packNameRaw, 80) || "COMPANY MASTER PACK";
   return {
     sourceMode: "zip_memory",
     dirHandle: null,
-    packId: slugifyStudioPackId(packName),
+    packId: slugifyStudioPackId(packName || "company-pack"),
     packName,
     version: formatTodayStudioVersion(),
     categories: [...DEFAULT_STUDIO_CATEGORIES],
@@ -525,7 +535,7 @@ export function setStudioActiveTab(tab: StudioTabId): void {
 export function updateStudioPackName(nextNameRaw: string): void {
   if (!activePack) return;
   const cleaned = sanitizeUpperTitleField(nextNameRaw, 80);
-  if (!cleaned || cleaned === activePack.packName) return;
+  if (cleaned === activePack.packName) return;
   activePack.packName = cleaned;
   isDirty = true;
   scheduleReadWriteFolderSync(activePack);

@@ -60,7 +60,7 @@ export function formatStudioTasksStatText(pack: StudioWorkspacePack): string {
   const lotoCount = pack.tasks.reduce((s, t) => s + t.lotoSteps.length, 0);
   const cowlCount = pack.tasks.reduce((s, t) => s + t.cowlSteps.length, 0);
   const noteCount = pack.tasks.reduce((s, t) => s + t.noteSteps.length, 0);
-  return `${pack.tasks.length} TASKS • ${lotoCount} LOTO STEPS • ${cowlCount} COWL / DOOR STEPS • ${noteCount} NOTE STEPS`;
+  return `${pack.tasks.length} TASKS • ${lotoCount} LOTO STEPS • ${cowlCount} COWLS / DOORS • ${noteCount} NOTES`;
 }
 
 export function renderStudioTasksTab(
@@ -90,7 +90,7 @@ export function renderStudioTasksTab(
   newTaskBtn.type = "button";
   newTaskBtn.id = "btn-studio-new-task";
   newTaskBtn.className = "btn-primary btn-with-icon";
-  newTaskBtn.append(createUiIcon("plus"), document.createTextNode("+ NEW TASK"));
+  newTaskBtn.append(createUiIcon("plus"), document.createTextNode("NEW TASK"));
   newTaskBtn.addEventListener("click", () => {
     const id = makeId("tsk_item").slice(0, 96);
     const created: ValidatedPackTaskEntry = {
@@ -257,7 +257,7 @@ export function renderStudioTasksTab(
     qrBtn,
     studioBtn(
       "DELETE TASK",
-      "btn-danger",
+      "btn-secondary",
       () => {
         const latest = latestTask();
         void openConfirmModal({

@@ -170,10 +170,13 @@ export function renderStudioFleetEtopsSubTab(
   controlsRow.className = "studio-add-inline-grid";
   controlsRow.append(
     buildStudioLabeledField("CUSTOM 2-DIGIT ATA", addAtaIn.id, addAtaIn),
-    addAtaBtn,
-    resetBtn
+    addAtaBtn
   );
 
-  ataSec.append(ataHead, presetNotice, chipGrid, controlsRow);
+  const resetFooterRow = document.createElement("div");
+  resetFooterRow.className = "studio-utility-footer-row";
+  resetFooterRow.appendChild(resetBtn);
+
+  ataSec.append(ataHead, presetNotice, chipGrid, controlsRow, resetFooterRow);
   host.appendChild(ataSec);
 }

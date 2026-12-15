@@ -210,7 +210,7 @@ export function openStudioInContextQrModal(params: {
     id: params.modalId,
     title: params.title,
     qrText: params.result.qrText,
-    subtitle: `${params.subtitle} (${params.result.byteLength} / ${LIMITS.QR_CARD_MAX_BYTES} B)`,
+    subtitle: `${params.subtitle} (${params.result.byteLength}\u00A0/\u00A0${LIMITS.QR_CARD_MAX_BYTES}\u00A0B)`,
     allowSavePng: true,
     alwaysShowCopyImage: true
   });

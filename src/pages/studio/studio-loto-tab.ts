@@ -86,7 +86,7 @@ export function renderStudioLotoConfigTab(
   fmtHead.textContent = "CIRCUIT BREAKER TABLE FORMAT";
 
   const fmtBar = document.createElement("div");
-  fmtBar.className = "studio-subtabs-bar";
+  fmtBar.className = "studio-chip-row";
   fmtBar.setAttribute("role", "group");
   fmtBar.setAttribute("aria-label", "CIRCUIT BREAKER TABLE FORMAT");
   for (const [mode, label] of [
@@ -97,7 +97,7 @@ export function renderStudioLotoConfigTab(
     btn.type = "button";
     btn.id = `btn-studio-cb-fmt-${mode}`;
     btn.className =
-      cfg.cbFormatMode === mode ? "studio-subtab-btn active" : "studio-subtab-btn";
+      cfg.cbFormatMode === mode ? "studio-choice-chip active" : "studio-choice-chip";
     btn.textContent = label;
     btn.setAttribute("aria-pressed", String(cfg.cbFormatMode === mode));
     btn.addEventListener("click", () => {
