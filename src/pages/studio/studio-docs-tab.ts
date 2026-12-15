@@ -83,14 +83,9 @@ export function renderStudioDocumentsTab(
     visibleDocs[0] ??
     null;
 
-  const grid = document.createElement("div");
-  grid.className = "studio-workbench-grid";
-
-  const master = document.createElement("div");
-  master.className = "studio-master-pane";
-
-  const actionRow = document.createElement("div");
-  actionRow.className = "studio-docs-action-bar";
+  const grid = studioEl("div", "studio-workbench-grid");
+  const master = studioEl("div", "studio-master-pane");
+  const actionRow = studioEl("div", "studio-docs-action-bar");
 
   const handleIngestFiles = async (files: readonly File[]): Promise<void> => {
     if (files.length === 0) return;
@@ -125,123 +120,96 @@ export function renderStudioDocumentsTab(
     }
   };
 
-  const addFileBtn = document.createElement("button");
-  addFileBtn.type = "button";
-  addFileBtn.id = "btn-studio-add-doc-file";
-  addFileBtn.className = "btn-primary btn-with-icon";
-  addFileBtn.append(
-    createUiIcon("plus"),
-    document.createTextNode("ADD FILE")
+  const addFileBtn = studioBtn(
+    "",
+    "btn-primary btn-with-icon",
+    () => {
+      void pickLocalFile(
+        ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+      ).then((file) => {
+        if (file) void handleIngestFiles([file]);
+      });
+    },
+    "btn-studio-add-doc-file"
   );
-  addFileBtn.addEventListener("click", () => {
-    void pickLocalFile(
-      ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
-    ).then((file) => {
-      if (file) void handleIngestFiles([file]);
-    });
-  });
+  addFileBtn.append(createUiIcon("plus"), document.createTextNode("ADD FILE"));
 
-  const newCardBtn = document.createElement("button");
-  newCardBtn.type = "button";
-  newCardBtn.id = "btn-studio-new-card";
-  newCardBtn.className = "btn-secondary btn-with-icon";
-  newCardBtn.append(
-    createUiIcon("plus"),
-    document.createTextNode("NEW CARD")
+  const newCardBtn = studioBtn(
+    "",
+    "btn-secondary btn-with-icon",
+    () => {
+      void (async () => {
+        const id = makeId("card_qref").slice(0, 96);
+        const bodyBytes = strToU8("");
+        const created: StudioDocumentItem = {
+          packItemId: id,
+          kind: "card",
+          title: "NEW QUICK REF CARD",
+          ata: "GENERAL",
+          fleets: [],
+          allFleets: true,
+          folderId: activeFolderId,
+          pinned: false,
+          notes: "",
+          cardBody: "",
+          fileName: `${id}.card.json`,
+          mimeType: "text/plain",
+          fileSize: bodyBytes.byteLength,
+          sha256: await sha256Hex(bodyBytes),
+          binaryBytes: null
+        };
+        pack.documents = [...pack.documents, created];
+        updateStudioSelection({ selectedDocId: created.packItemId }, true);
+        commitStudioPackMutation();
+        showToast("QUICK REF CARD CREATED", "success");
+      })();
+    },
+    "btn-studio-new-card"
   );
-  newCardBtn.addEventListener("click", () => {
-    void (async () => {
-      const id = makeId("card_qref").slice(0, 96);
-      const initialBody = "";
-      const bodyBytes = strToU8(initialBody);
-      const created: StudioDocumentItem = {
-        packItemId: id,
-        kind: "card",
-        title: "NEW QUICK REF CARD",
-        ata: "GENERAL",
-        fleets: [],
-        allFleets: true,
-        folderId: activeFolderId,
-        pinned: false,
-        notes: "",
-        cardBody: initialBody,
-        fileName: `${id}.card.json`,
-        mimeType: "text/plain",
-        fileSize: bodyBytes.byteLength,
-        sha256: await sha256Hex(bodyBytes),
-        binaryBytes: null
-      };
-      pack.documents = [...pack.documents, created];
-      updateStudioSelection({ selectedDocId: created.packItemId }, true);
-      commitStudioPackMutation();
-      showToast("QUICK REF CARD CREATED", "success");
-    })();
-  });
-
+  newCardBtn.append(createUiIcon("plus"), document.createTextNode("NEW CARD"));
   actionRow.append(addFileBtn, newCardBtn);
 
   if (activeFolderDepth < MAX_FOLDER_DEPTH) {
-    const newFolderBtn = document.createElement("button");
-    newFolderBtn.type = "button";
-    newFolderBtn.id = "btn-studio-new-folder";
-    newFolderBtn.className = "btn-secondary btn-with-icon";
-    newFolderBtn.append(
-      createStudioFolderPlusIcon(),
-      document.createTextNode("NEW FOLDER")
+    const newFolderBtn = studioBtn(
+      "",
+      "btn-secondary btn-with-icon",
+      () => openStudioFolderModal({ pack, mode: "create", parentId: activeFolderId }),
+      "btn-studio-new-folder"
     );
-    newFolderBtn.addEventListener("click", () => {
-      openStudioFolderModal({
-        pack,
-        mode: "create",
-        parentId: activeFolderId
-      });
-    });
+    newFolderBtn.append(createStudioFolderPlusIcon(), document.createTextNode("NEW FOLDER"));
     actionRow.appendChild(newFolderBtn);
   }
   master.appendChild(actionRow);
 
-  const dropStrip = document.createElement("div");
-  dropStrip.id = "studio-doc-dropzone";
-  dropStrip.className = "studio-drop-strip";
-  dropStrip.textContent = "DROP PDF, PNG, JPG, OR WEBP FILES HERE (MAX 15 MB)";
+  const dropStrip = studioEl(
+    "div",
+    "studio-drop-strip",
+    "DROP PDF, PNG, JPG, OR WEBP FILES HERE (MAX 15 MB)",
+    "studio-doc-dropzone"
+  );
   dropStrip.addEventListener("dragover", (ev) => {
     ev.preventDefault();
     dropStrip.classList.add("is-dragover");
   });
-  dropStrip.addEventListener("dragleave", () => {
-    dropStrip.classList.remove("is-dragover");
-  });
+  dropStrip.addEventListener("dragleave", () => dropStrip.classList.remove("is-dragover"));
   dropStrip.addEventListener("drop", (ev) => {
     ev.preventDefault();
     dropStrip.classList.remove("is-dragover");
-    const dtFiles = ev.dataTransfer?.files
-      ? Array.from(ev.dataTransfer.files)
-      : [];
-    void handleIngestFiles(dtFiles);
+    void handleIngestFiles(ev.dataTransfer?.files ? Array.from(ev.dataTransfer.files) : []);
   });
   master.appendChild(dropStrip);
 
-  const folderList = document.createElement("div");
-  folderList.id = "studio-folder-tree";
-  folderList.className = "studio-divided-list";
-
-  const rootBtn = document.createElement("button");
-  rootBtn.type = "button";
-  rootBtn.id = "btn-studio-folder-root";
-  rootBtn.className =
-    activeFolderId === null
-      ? "studio-select-row active"
-      : "studio-select-row";
-  const rootLabel = document.createElement("span");
-  rootLabel.className = "studio-row-primary";
-  rootLabel.textContent = "ALL DOCUMENTS (ROOT)";
-  const rootMeta = document.createElement("span");
-  rootMeta.className = "studio-row-meta slashed-nums";
-  rootMeta.textContent = `${pack.documents.length}`;
-  rootBtn.append(rootLabel, rootMeta);
-  rootBtn.addEventListener("click", () => {
-    updateStudioSelection({ selectedFolderId: null });
-  });
+  const folderList = studioEl("div", "studio-divided-list", undefined, "studio-folder-tree");
+  const rootBtn = studioBtn(
+    "",
+    activeFolderId === null ? "studio-select-row active" : "studio-select-row",
+    () => updateStudioSelection({ selectedFolderId: null }),
+    "btn-studio-folder-root"
+  );
+  rootBtn.append(
+    studioEl("span", "studio-row-primary", "ALL DOCUMENTS (ROOT)"),
+    studioEl("span", "studio-row-meta slashed-nums", `${pack.documents.length}`)
+  );
   folderList.appendChild(rootBtn);
 
   const appendFolderRow = (fld: StudioFolderItem, depth: 1 | 2): void => {
@@ -292,29 +260,20 @@ export function renderStudioDocumentsTab(
   }
   master.appendChild(folderList);
 
-  const docsList = document.createElement("div");
-  docsList.id = "studio-docs-list";
-  docsList.className = "studio-divided-list";
+  const docsList = studioEl("div", "studio-divided-list", undefined, "studio-docs-list");
   const rowTitleSpans = new Map<string, HTMLElement>();
 
   if (visibleDocs.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty-note";
-    empty.textContent = "NO DOCUMENTS OR QUICK REF CARDS IN THIS VIEW";
-    docsList.appendChild(empty);
+    docsList.appendChild(studioEl("div", "empty-note", "NO DOCUMENTS OR QUICK REF CARDS IN THIS VIEW"));
   } else {
     for (const doc of visibleDocs) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className =
-        selectedDoc?.packItemId === doc.packItemId
-          ? "studio-select-row active"
-          : "studio-select-row";
+      const btn = studioBtn(
+        "",
+        selectedDoc?.packItemId === doc.packItemId ? "studio-select-row active" : "studio-select-row",
+        () => updateStudioSelection({ selectedDocId: doc.packItemId })
+      );
       btn.dataset.docId = doc.packItemId;
-
-      const left = document.createElement("span");
-      left.className = "studio-row-primary";
-      left.textContent = doc.pinned ? `${doc.title} • PINNED` : doc.title;
+      const left = studioEl("span", "studio-row-primary", doc.pinned ? `${doc.title} • PINNED` : doc.title);
       rowTitleSpans.set(doc.packItemId, left);
 
       const scopeLabel = doc.allFleets
@@ -331,32 +290,21 @@ export function renderStudioDocumentsTab(
         doc.allFleets,
         doc.etopsScope
       );
-      const ataAndScope =
-        doc.allFleets && doc.ata === "GENERAL"
-          ? "GENERAL"
-          : `${doc.ata} • ${scopeLabel}`;
-      const right = document.createElement("span");
-      right.className = "studio-row-meta slashed-nums";
-      right.textContent = `${doc.kind.toUpperCase()} • ${ataAndScope}${orphanSuffix}${etopsSuffix}`;
-
+      const ataAndScope = doc.allFleets && doc.ata === "GENERAL" ? "GENERAL" : `${doc.ata} • ${scopeLabel}`;
+      const right = studioEl(
+        "span",
+        "studio-row-meta slashed-nums",
+        `${doc.kind.toUpperCase()} • ${ataAndScope}${orphanSuffix}${etopsSuffix}`
+      );
       btn.append(left, right);
-      btn.addEventListener("click", () => {
-        updateStudioSelection({ selectedDocId: doc.packItemId });
-      });
       docsList.appendChild(btn);
     }
   }
   master.appendChild(docsList);
 
-  const detail = document.createElement("div");
-  detail.id = "studio-doc-detail-pane";
-  detail.className = "studio-detail-pane";
-
+  const detail = studioEl("div", "studio-detail-pane", undefined, "studio-doc-detail-pane");
   if (!selectedDoc) {
-    const empty = document.createElement("div");
-    empty.className = "empty-note";
-    empty.textContent = "SELECT A DOCUMENT OR CREATE A NEW QUICK REF CARD";
-    detail.appendChild(empty);
+    detail.appendChild(studioEl("div", "empty-note", "SELECT A DOCUMENT OR CREATE A NEW QUICK REF CARD"));
     grid.append(master, detail);
     paneHost.appendChild(grid);
     return;
@@ -498,46 +446,27 @@ export function renderStudioDocumentsTab(
     updateDoc((d) => ({ ...d, ata: ataSelect.value }));
   });
 
-  const folderSelect = document.createElement("select");
-  folderSelect.id = "sel-studio-doc-folder";
-  const rootOpt = document.createElement("option");
-  rootOpt.value = "";
-  rootOpt.textContent = "DOCUMENTS (ROOT)";
-  folderSelect.appendChild(rootOpt);
+  const folderSelect = studioEl("select", undefined, undefined, "sel-studio-doc-folder");
+  folderSelect.appendChild(Object.assign(studioEl("option", undefined, "DOCUMENTS (ROOT)"), { value: "" }));
   for (const r of roots) {
-    const opt1 = document.createElement("option");
-    opt1.value = r.id;
-    opt1.textContent = r.name;
-    folderSelect.appendChild(opt1);
-    const subs = [...pack.folders.filter((f) => f.parentId === r.id)].sort(
-      (a, b) => a.name.localeCompare(b.name)
-    );
+    folderSelect.appendChild(Object.assign(studioEl("option", undefined, r.name), { value: r.id }));
+    const subs = [...pack.folders.filter((f) => f.parentId === r.id)].sort((a, b) => a.name.localeCompare(b.name));
     for (const s of subs) {
-      const opt2 = document.createElement("option");
-      opt2.value = s.id;
-      opt2.textContent = `${r.name} › ${s.name}`;
-      folderSelect.appendChild(opt2);
+      folderSelect.appendChild(Object.assign(studioEl("option", undefined, `${r.name} › ${s.name}`), { value: s.id }));
     }
   }
   folderSelect.value = selectedDoc.folderId ?? "";
-  folderSelect.addEventListener("change", () => {
-    updateDoc((d) => ({ ...d, folderId: folderSelect.value || null }));
-  });
+  folderSelect.addEventListener("change", () => updateDoc((d) => ({ ...d, folderId: folderSelect.value || null })));
 
-  const pinBtn = document.createElement("button");
-  pinBtn.type = "button";
-  pinBtn.id = "btn-studio-doc-pinned";
-  pinBtn.className = selectedDoc.pinned
-    ? "studio-choice-chip active"
-    : "studio-choice-chip";
-  pinBtn.textContent = selectedDoc.pinned ? "PINNED" : "OFF";
+  const pinBtn = studioBtn(
+    selectedDoc.pinned ? "PINNED" : "OFF",
+    selectedDoc.pinned ? "studio-choice-chip active" : "studio-choice-chip",
+    () => updateDoc((d) => ({ ...d, pinned: !d.pinned })),
+    "btn-studio-doc-pinned"
+  );
   pinBtn.setAttribute("aria-pressed", String(selectedDoc.pinned));
-  pinBtn.addEventListener("click", () => {
-    updateDoc((d) => ({ ...d, pinned: !d.pinned }));
-  });
 
-  const metaGrid = document.createElement("div");
-  metaGrid.className = "studio-field-row-3";
+  const metaGrid = studioEl("div", "studio-field-row-3");
   metaGrid.append(
     buildStudioLabeledField("ATA CHAPTER", "sel-studio-doc-ata", ataSelect),
     buildStudioLabeledField("FOLDER", "sel-studio-doc-folder", folderSelect),
@@ -638,12 +567,7 @@ export function renderStudioDocumentsTab(
     );
   }
 
-  const notesInput = document.createElement("input");
-  notesInput.type = "text";
-  notesInput.id = "inp-studio-doc-notes";
-  notesInput.maxLength = 240;
-  notesInput.placeholder = "REVISION OR APPLICABILITY NOTE";
-  notesInput.value = selectedDoc.notes;
+  const notesInput = studioTextInput("inp-studio-doc-notes", 240, "REVISION OR APPLICABILITY NOTE", selectedDoc.notes);
   notesInput.addEventListener("input", () => {
     updateDoc(
       (d) => ({ ...d, notes: sanitizeUpperTitleField(notesInput.value, 240) }),

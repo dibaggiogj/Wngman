@@ -23,7 +23,7 @@ import { openStudioPreviewAsMechanicModal } from "@pages/studio/studio-simulator
 import {
   commitStudioPackMutation,
   countStudioReviewedDiffItems,
-  getStudioCompareOverride,
+  getEffectiveStudioReviewBaseline,
   getStudioReleaseNotesDraft,
   getStudioVolatileFlyerState,
   setStudioActiveTab,
@@ -115,8 +115,7 @@ export function renderStudioPublishTab(
   compileBtn.append(createUiIcon("save"), document.createTextNode("COMPILE MASTER PACK (.ZIP)"));
 
   const computeCurrentReviewStatus = () => {
-    const override = getStudioCompareOverride();
-    const baseline = override ? override.snapshot : (pack.autoBaseline ?? null);
+    const baseline = getEffectiveStudioReviewBaseline(pack);
     const diff = computeStudioReviewDiff(snapshotFromStudioPack(pack), baseline);
     const total = diff.items.length;
     const reviewed = countStudioReviewedDiffItems(diff.items, false);

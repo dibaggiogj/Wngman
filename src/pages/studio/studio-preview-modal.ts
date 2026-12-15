@@ -65,6 +65,26 @@ export function prewarmStudioPdfEngine(): Promise<PdfJsModule> {
   return pdfPrewarmPromise;
 }
 
+export async function openStudioPdfDocumentInRam(
+  pdfBytes: Uint8Array
+): Promise<{
+  readonly loadingTask: PdfLoadingTask;
+  readonly pdfDoc: PdfDocumentProxy;
+}> {
+  const pdfjs = await prewarmStudioPdfEngine();
+  const loadingTask = pdfjs.getDocument({
+    data: pdfBytes.slice(),
+    ...(studioPdfWorker && !studioPdfWorker.destroyed
+      ? { worker: studioPdfWorker }
+      : {}),
+    disableWorkerRendering: true,
+    useWorkerFetch: false,
+    useWasm: false
+  });
+  const pdfDoc = (await loadingTask.promise) as PdfDocumentProxy;
+  return { loadingTask, pdfDoc };
+}
+
 export function destroyStudioPdfEngine(): void {
   pdfPrewarmPromise = null;
   if (studioPdfWorker && !studioPdfWorker.destroyed) {

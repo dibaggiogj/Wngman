@@ -22,6 +22,7 @@ import {
   countStudioReviewedDiffItems,
   enterStudioStandaloneAuditMode,
   exitStudioStandaloneAuditMode,
+  getEffectiveStudioReviewBaseline,
   getStudioCompareOverride,
   getStudioReleaseNotesDraft,
   getStudioState,
@@ -228,13 +229,15 @@ export function mountStudioReviewWorkbench(
     }
   } else if (pack) {
     const override = getStudioCompareOverride();
-    baselineSnap = override ? override.snapshot : (pack.autoBaseline ?? null);
+    baselineSnap = getEffectiveStudioReviewBaseline(pack);
     proposedSnap = snapshotFromStudioPack(pack);
     baselineLabel = override
       ? `VS ${override.fileName.toUpperCase()} (V${override.snapshot.version.toUpperCase()})`
-      : baselineSnap
-        ? `VS V${baselineSnap.version.toUpperCase()}`
-        : "INITIAL RELEASE";
+      : pack.autoBaseline
+        ? `VS V${pack.autoBaseline.version.toUpperCase()}`
+        : baselineSnap
+          ? `VS FOLDER SNAPSHOT (V${baselineSnap.version.toUpperCase()})`
+          : "INITIAL RELEASE";
     packNameLabel = pack.packName || "UNTITLED PACK";
     packIdLabel = pack.packId;
 

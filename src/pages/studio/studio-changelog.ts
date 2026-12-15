@@ -6,7 +6,6 @@ import {
 import {
   computeStudioPackDiff,
   extractPass1ComparableBaselineFromZipBytes as extractPass1Raw,
-  MAX_CHANGELOG_ITEMS_PER_RELEASE,
   snapshotFromManifestAndRoster,
   snapshotFromStudioPack,
   type StudioComparableItemEntry,
@@ -22,13 +21,14 @@ import { sortFleetCodes } from "@shared/config/fleets";
 
 export {
   computeStudioPackDiff,
-  MAX_CHANGELOG_ITEMS_PER_RELEASE,
   snapshotFromManifestAndRoster,
   snapshotFromStudioPack,
   type StudioComparableItemEntry,
   type StudioComparablePackSnapshot,
   type StudioComputedPackDiff
 };
+
+export const MAX_CHANGELOG_ITEMS_PER_RELEASE = 300;
 
 export const PACK_CHANGELOG_SCHEMA = "downlock_pack_changelog_v1" as const;
 export const PACK_CHANGELOG_ARCHIVE_SCHEMA =

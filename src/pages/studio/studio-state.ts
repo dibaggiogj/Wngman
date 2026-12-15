@@ -111,6 +111,7 @@ export interface StudioWorkspacePack {
   links: ValidatedPackLinkEntry[];
   changelogEntries?: PackChangelogReleaseEntry[];
   autoBaseline?: StudioComparablePackSnapshot | null;
+  folderSessionBaseline?: StudioComparablePackSnapshot | null;
   previousBaseline?: StudioComparablePackSnapshot | null;
 }
 
@@ -438,6 +439,14 @@ export function setStudioCompareOverride(next: StudioCompareBaselineOverride | n
   notifyStudioStateChanged();
 }
 
+export function getEffectiveStudioReviewBaseline(
+  pack: StudioWorkspacePack
+): StudioComparablePackSnapshot | null {
+  return volatileCompareOverride
+    ? volatileCompareOverride.snapshot
+    : (pack.autoBaseline ?? pack.folderSessionBaseline ?? null);
+}
+
 export function clearStudioAuthoringReviewedState(): void {
   authoringReviewedFingerprints.clear();
 }
@@ -643,6 +652,7 @@ export function dismissStudioCompactNotice(): void {
 
 export function clearActiveStudioPackSource(): void {
   releaseStudioSnapshotBinaries(activePack?.autoBaseline);
+  releaseStudioSnapshotBinaries(activePack?.folderSessionBaseline);
   releaseStudioSnapshotBinaries(activePack?.previousBaseline);
   releaseAuditSlotsVolatile();
   isAuditModeActive = false;

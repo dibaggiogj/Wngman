@@ -26,6 +26,12 @@ import {
 
 let cachedCardTokenizer: ((body: string) => LinkedCardToken[]) | null = null;
 
+export function getPrewarmedStudioCardTokenizer():
+  | ((body: string) => LinkedCardToken[])
+  | null {
+  return cachedCardTokenizer;
+}
+
 export function prewarmStudioCardTokenizer(): Promise<
   (body: string) => LinkedCardToken[]
 > {

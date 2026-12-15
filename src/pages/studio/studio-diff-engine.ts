@@ -1,7 +1,4 @@
-import type {
-  PackChangelogCategoryId,
-  PackChangelogDiffItem
-} from "@pages/studio/studio-changelog";
+import type { PackChangelogDiffItem } from "@pages/studio/studio-changelog";
 import {
   extractPass1ComparableBaselineFromZipBytes,
   releaseStudioSnapshotBinaries,
@@ -210,6 +207,43 @@ export function alignOrderedItemsLcs<T>(
   return out;
 }
 
+function forEachComparableMapDiff(
+  curMap: ReadonlyMap<string, StudioComparableItemEntry>,
+  baseMap: ReadonlyMap<string, StudioComparableItemEntry> | null,
+  compareEtopsPerItem: boolean,
+  skipDefaultLotoFmt: boolean,
+  onDiff: (
+    change: StudioReviewChangeKind,
+    id: string,
+    cur: StudioComparableItemEntry | null,
+    prev: StudioComparableItemEntry | null,
+    etopsChanged: boolean
+  ) => void
+): void {
+  for (const [id, cur] of curMap.entries()) {
+    if (!baseMap) {
+      if (skipDefaultLotoFmt && id === "loto:cb_fmt" && cur.baseFingerprint === "oem") continue;
+      onDiff("added", id, cur, null, false);
+      continue;
+    }
+    const prev = baseMap.get(id);
+    if (!prev) {
+      onDiff("added", id, cur, null, false);
+      continue;
+    }
+    const baseChanged = cur.baseFingerprint !== prev.baseFingerprint;
+    const etopsChanged = compareEtopsPerItem && cur.etopsFingerprint !== prev.etopsFingerprint;
+    if (baseChanged || etopsChanged) {
+      onDiff("modified", id, cur, prev, etopsChanged);
+    }
+  }
+  if (baseMap) {
+    for (const [id, prev] of baseMap.entries()) {
+      if (!curMap.has(id)) onDiff("retired", id, null, prev, false);
+    }
+  }
+}
+
 export function computeStudioPackDiff(
   current: StudioComparablePackSnapshot,
   baseline: StudioComparablePackSnapshot | null
@@ -226,124 +260,52 @@ export function computeStudioPackDiff(
     if (items.length < MAX_CHANGELOG_ITEMS_PER_RELEASE) items.push(item);
   };
 
-  const pushProfile = (
-    id: string,
-    change: "added" | "updated",
-    label: string,
-    detail: string
-  ): void => pushItem({ id, change, category: "company_profile", label, detail });
+  const pushProfile = (id: string, change: "added" | "updated", label: string, detail: string): void =>
+    pushItem({ id, change, category: "company_profile", label, detail });
 
   if (!baseline) {
     if (current.companyFleets.length > 0) {
       pushProfile("profile:fleets", "added", "OPERATED FLEETS", current.companyFleets.join(", "));
     }
-    if (current.carrierFilter) {
-      pushProfile("profile:carrier", "added", "CARRIER FILTER", current.carrierFilter);
-    }
-    if (current.etopsMode === "by_tail") {
-      pushProfile("profile:etops", "added", "ETOPS CONFIGURATION", "ETOPS ENABLED");
-    }
+    if (current.carrierFilter) pushProfile("profile:carrier", "added", "CARRIER FILTER", current.carrierFilter);
+    if (current.etopsMode === "by_tail") pushProfile("profile:etops", "added", "ETOPS CONFIGURATION", "ETOPS ENABLED");
   } else {
     if (current.companyFleets.join(",") !== baseline.companyFleets.join(",")) {
-      pushProfile(
-        "profile:fleets",
-        "updated",
-        "OPERATED FLEETS",
-        `${baseline.companyFleets.join(", ") || "NONE"} -> ${current.companyFleets.join(", ") || "NONE"}`
-      );
+      pushProfile("profile:fleets", "updated", "OPERATED FLEETS", `${baseline.companyFleets.join(", ") || "NONE"} -> ${current.companyFleets.join(", ") || "NONE"}`);
     }
     if ((current.carrierFilter ?? "") !== (baseline.carrierFilter ?? "")) {
-      pushProfile(
-        "profile:carrier",
-        "updated",
-        "CARRIER FILTER",
-        `${baseline.carrierFilter ?? "NONE"} -> ${current.carrierFilter ?? "NONE"}`
-      );
+      pushProfile("profile:carrier", "updated", "CARRIER FILTER", `${baseline.carrierFilter ?? "NONE"} -> ${current.carrierFilter ?? "NONE"}`);
     }
     if (current.etopsMode !== baseline.etopsMode) {
-      pushProfile(
-        "profile:etops",
-        "updated",
-        "ETOPS CONFIGURATION",
-        current.etopsMode === "by_tail"
-          ? "ETOPS DISABLED -> ETOPS ENABLED"
-          : "ETOPS ENABLED -> ETOPS DISABLED"
-      );
-    } else if (
-      current.etopsMode === "by_tail" &&
-      current.etopsAtaChapters.join(",") !== baseline.etopsAtaChapters.join(",")
-    ) {
-      pushProfile(
-        "profile:etops_ata",
-        "updated",
-        "ETOPS ATA CHAPTERS",
-        `${current.etopsAtaChapters.length} ACTIVE CHAPTERS`
-      );
+      pushProfile("profile:etops", "updated", "ETOPS CONFIGURATION", current.etopsMode === "by_tail" ? "ETOPS DISABLED -> ETOPS ENABLED" : "ETOPS ENABLED -> ETOPS DISABLED");
+    } else if (current.etopsMode === "by_tail" && current.etopsAtaChapters.join(",") !== baseline.etopsAtaChapters.join(",")) {
+      pushProfile("profile:etops_ata", "updated", "ETOPS ATA CHAPTERS", `${current.etopsAtaChapters.length} ACTIVE CHAPTERS`);
     }
   }
 
-  const compareEtopsPerItem =
-    Boolean(baseline) && current.etopsMode === "by_tail" && baseline?.etopsMode === "by_tail";
-
-  const pushFromComparable = (
-    change: "added" | "updated" | "retired",
-    category: PackChangelogCategoryId,
-    e: StudioComparableItemEntry
-  ): void =>
-    pushItem({
-      id: e.id,
-      change,
-      category,
-      label: e.label,
-      detail: e.detail,
-      ...(e.fleets ? { fleets: [...e.fleets] } : {}),
-      ...(e.stations ? { stations: [...e.stations] } : {})
+  const compareEtops = Boolean(baseline) && current.etopsMode === "by_tail" && baseline?.etopsMode === "by_tail";
+  for (const [cat, curMap, baseMap, skipFmt] of [
+    ["documents", current.documents, baseline?.documents ?? null, false],
+    ["tasks", current.tasks, baseline?.tasks ?? null, false],
+    ["tail_roster", current.tailRoster, baseline?.tailRoster ?? null, false],
+    ["loto_config", current.lotoConfig, baseline?.lotoConfig ?? null, true],
+    ["phone_links", current.phoneLinks, baseline?.phoneLinks ?? null, false]
+  ] as const) {
+    forEachComparableMapDiff(curMap, baseMap, compareEtops, skipFmt, (chg, _id, cur, prev) => {
+      const e = (cur ?? prev)!;
+      pushItem({
+        id: e.id,
+        change: chg === "modified" ? "updated" : chg,
+        category: cat,
+        label: e.label,
+        detail: e.detail,
+        ...(e.fleets ? { fleets: [...e.fleets] } : {}),
+        ...(e.stations ? { stations: [...e.stations] } : {})
+      });
     });
+  }
 
-  const diffCategoryMap = (
-    category: PackChangelogCategoryId,
-    curMap: ReadonlyMap<string, StudioComparableItemEntry>,
-    baseMap: ReadonlyMap<string, StudioComparableItemEntry> | null,
-    skipDefaultLotoFmtOnInitial = false
-  ): void => {
-    for (const [key, cur] of curMap.entries()) {
-      if (!baseMap) {
-        if (skipDefaultLotoFmtOnInitial && key === "loto:cb_fmt" && cur.baseFingerprint === "oem") {
-          continue;
-        }
-        pushFromComparable("added", category, cur);
-        continue;
-      }
-      const prev = baseMap.get(key);
-      if (!prev) {
-        pushFromComparable("added", category, cur);
-      } else if (
-        cur.baseFingerprint !== prev.baseFingerprint ||
-        (compareEtopsPerItem && cur.etopsFingerprint !== prev.etopsFingerprint)
-      ) {
-        pushFromComparable("updated", category, cur);
-      }
-    }
-    if (baseMap) {
-      for (const [key, prev] of baseMap.entries()) {
-        if (!curMap.has(key)) pushFromComparable("retired", category, prev);
-      }
-    }
-  };
-
-  diffCategoryMap("documents", current.documents, baseline?.documents ?? null);
-  diffCategoryMap("tasks", current.tasks, baseline?.tasks ?? null);
-  diffCategoryMap("tail_roster", current.tailRoster, baseline?.tailRoster ?? null);
-  diffCategoryMap("loto_config", current.lotoConfig, baseline?.lotoConfig ?? null, true);
-  diffCategoryMap("phone_links", current.phoneLinks, baseline?.phoneLinks ?? null);
-
-  return {
-    baselineVersion: baseline?.version ?? null,
-    addedCount,
-    updatedCount,
-    retiredCount,
-    items
-  };
+  return { baselineVersion: baseline?.version ?? null, addedCount, updatedCount, retiredCount, items };
 }
 
 export function computeStudioReviewDiff(
@@ -448,81 +410,35 @@ export function computeStudioReviewDiff(
     resolveKindAndKey: (id: string) => { readonly kind: StudioReviewEntityKind; readonly key: string },
     skipDefaultLotoFmt = false
   ): void => {
-    for (const [id, cur] of curMap.entries()) {
+    forEachComparableMapDiff(curMap, baseMap, compareEtopsPerItem, skipDefaultLotoFmt, (chg, id, cur, prev, modEtops) => {
       const { kind, key } = resolveKindAndKey(id);
-      const isNonDefaultEtops =
+      const ref = (cur ?? prev)!;
+      const addedEtops =
+        chg === "added" &&
         proposed.etopsMode === "by_tail" &&
-        Boolean(cur.etopsFingerprint) &&
-        cur.etopsFingerprint !== "true:true" &&
-        cur.etopsFingerprint !== "true:true:auto" &&
-        cur.etopsFingerprint !== "false";
-      if (!baseMap) {
-        if (skipDefaultLotoFmt && id === "loto:cb_fmt" && cur.baseFingerprint === "oem") continue;
-        addEntry({
-          id,
-          jumpId: id,
-          section,
-          entityKind: kind,
-          change: "added",
-          title: cur.label,
-          meta: cur.detail,
-          etopsChanged: isNonDefaultEtops,
-          entityKey: key,
-          fpRaw: `${cur.baseFingerprint}|${proposed.etopsMode === "by_tail" ? cur.etopsFingerprint : ""}`
-        });
-        continue;
-      }
-      const prev = baseMap.get(id);
-      if (!prev) {
-        addEntry({
-          id,
-          jumpId: id,
-          section,
-          entityKind: kind,
-          change: "added",
-          title: cur.label,
-          meta: cur.detail,
-          etopsChanged: isNonDefaultEtops,
-          entityKey: key,
-          fpRaw: `${cur.baseFingerprint}|${proposed.etopsMode === "by_tail" ? cur.etopsFingerprint : ""}`
-        });
-        continue;
-      }
-      const baseChanged = cur.baseFingerprint !== prev.baseFingerprint;
-      const etopsChanged = compareEtopsPerItem && cur.etopsFingerprint !== prev.etopsFingerprint;
-      if (baseChanged || etopsChanged) {
-        addEntry({
-          id,
-          jumpId: id,
-          section,
-          entityKind: kind,
-          change: "modified",
-          title: cur.label,
-          meta: cur.detail,
-          etopsChanged,
-          entityKey: key,
-          fpRaw: `${prev.baseFingerprint}|${cur.baseFingerprint}|${compareEtopsPerItem ? `${prev.etopsFingerprint}->${cur.etopsFingerprint}` : ""}`
-        });
-      }
-    }
-    if (baseMap) {
-      for (const [id, prev] of baseMap.entries()) {
-        if (curMap.has(id)) continue;
-        const { kind, key } = resolveKindAndKey(id);
-        addEntry({
-          id,
-          jumpId: id,
-          section,
-          entityKind: kind,
-          change: "retired",
-          title: prev.label,
-          meta: prev.detail,
-          etopsChanged: false,
-          entityKey: key,
-          fpRaw: prev.baseFingerprint
-        });
-      }
-    }
+        Boolean(ref.etopsFingerprint) &&
+        ref.etopsFingerprint !== "true:true" &&
+        ref.etopsFingerprint !== "true:true:auto" &&
+        ref.etopsFingerprint !== "false";
+      const fpRaw =
+        chg === "added"
+          ? `${ref.baseFingerprint}|${proposed.etopsMode === "by_tail" ? ref.etopsFingerprint : ""}`
+          : chg === "modified"
+            ? `${prev!.baseFingerprint}|${cur!.baseFingerprint}|${compareEtopsPerItem ? `${prev!.etopsFingerprint}->${cur!.etopsFingerprint}` : ""}`
+            : ref.baseFingerprint;
+      addEntry({
+        id,
+        jumpId: id,
+        section,
+        entityKind: kind,
+        change: chg,
+        title: ref.label,
+        meta: ref.detail,
+        etopsChanged: chg === "added" ? addedEtops : modEtops,
+        entityKey: key,
+        fpRaw
+      });
+    });
   };
 
   diffComparableSection("fleet", proposed.tailRoster, baseline?.tailRoster ?? null, (id) => ({

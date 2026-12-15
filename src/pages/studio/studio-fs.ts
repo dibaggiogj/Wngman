@@ -10,6 +10,7 @@ import {
   parsePackChangelogArchiveJsonStrict,
   parsePackChangelogJsonStrict,
   serializePackChangelogJson,
+  snapshotFromStudioPack,
   type PackChangelogReleaseEntry,
   type StudioComparablePackSnapshot
 } from "@pages/studio/studio-changelog";
@@ -464,7 +465,7 @@ export async function parseStudioFolderVirtualFiles(
     }
   }
 
-  return {
+  const builtPack: StudioWorkspacePack = {
     sourceMode,
     dirHandle,
     readDirHandle: dirHandle,
@@ -496,6 +497,18 @@ export async function parseStudioFolderVirtualFiles(
     changelogEntries,
     autoBaseline
   };
+  if (
+    !autoBaseline &&
+    (Boolean(studioJsonRaw) ||
+      documents.length > 0 ||
+      tasks.length > 0 ||
+      fleetRoster.length > 0 ||
+      phoneBook.length > 0 ||
+      links.length > 0)
+  ) {
+    builtPack.folderSessionBaseline = snapshotFromStudioPack(builtPack);
+  }
+  return builtPack;
 }
 
 async function walkDirectoryHandle(

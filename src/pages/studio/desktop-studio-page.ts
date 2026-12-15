@@ -21,7 +21,7 @@ import {
   enterStudioStandaloneAuditMode,
   enterStudioVolatileTheme,
   formatStudioSourceModeLabel,
-  getStudioCompareOverride,
+  getEffectiveStudioReviewBaseline,
   getStudioState,
   onStudioStateChange,
   openStudioPackInMemory,
@@ -428,84 +428,48 @@ export function mountStudioPage(
     }
 
     const pack = state.pack;
-    const wsHeader = document.createElement("header");
-    wsHeader.id = "studio-workspace-header";
-    wsHeader.className = "studio-ws-header";
-
-    const idCol = document.createElement("div");
-    idCol.className = "studio-ws-identity";
-
-    const brandEyebrow = document.createElement("div");
-    brandEyebrow.className = "studio-ws-brand-eyebrow";
-    brandEyebrow.textContent = "DOWNLOCK STUDIO";
-
-    const nameReadout = document.createElement("h1");
-    nameReadout.id = "studio-pack-name-readout";
-    nameReadout.className = "studio-pack-name-readout";
-    nameReadout.textContent = pack.packName || "UNTITLED PACK";
-
-    const modeReadout = document.createElement("div");
-    modeReadout.id = "studio-source-mode";
+    const wsHeader = studioEl("header", "studio-ws-header", undefined, "studio-workspace-header");
+    const idCol = studioEl("div", "studio-ws-identity");
     const baseModeLabel = formatStudioSourceModeLabel(pack.sourceMode);
-    modeReadout.className = state.isDirty
-      ? "studio-mode-readout is-dirty slashed-nums"
-      : "studio-mode-readout slashed-nums";
-    modeReadout.textContent = state.isDirty
-      ? `${baseModeLabel} • UNSAVED EDITS`
-      : baseModeLabel;
+    idCol.append(
+      studioEl("div", "studio-ws-brand-eyebrow", "DOWNLOCK STUDIO"),
+      studioEl("h1", "studio-pack-name-readout", pack.packName || "UNTITLED PACK", "studio-pack-name-readout"),
+      studioEl(
+        "div",
+        state.isDirty ? "studio-mode-readout is-dirty slashed-nums" : "studio-mode-readout slashed-nums",
+        state.isDirty ? `${baseModeLabel} • UNSAVED EDITS` : baseModeLabel,
+        "studio-source-mode"
+      )
+    );
 
-    idCol.append(brandEyebrow, nameReadout, modeReadout);
-
-    const actionsCol = document.createElement("div");
-    actionsCol.className = "studio-ws-actions";
-
-    const switchBtn = document.createElement("button");
-    switchBtn.type = "button";
-    switchBtn.id = "btn-studio-switch-source";
-    switchBtn.className = "btn-secondary";
-    switchBtn.textContent = "SWITCH SOURCE";
-    switchBtn.addEventListener("click", handleRequestSwitchSource);
-
+    const actionsCol = studioEl("div", "studio-ws-actions");
     actionsCol.append(
-      switchBtn,
+      studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source"),
       buildThemeSwitchEl(state.theme),
       buildStudioGuideButtonEl()
     );
     wsHeader.append(idCol, actionsCol);
 
-    const tabsBar = document.createElement("nav");
-    tabsBar.id = "studio-tabs-bar";
-    tabsBar.className = "studio-tabs-bar";
+    const tabsBar = studioEl("nav", "studio-tabs-bar", undefined, "studio-tabs-bar");
     tabsBar.setAttribute("aria-label", "STUDIO WORKSPACE TABS");
 
-    const override = getStudioCompareOverride();
     const reviewDiffCount = computeStudioReviewDiff(
       snapshotFromStudioPack(pack),
-      override ? override.snapshot : (pack.autoBaseline ?? null)
+      getEffectiveStudioReviewBaseline(pack)
     ).items.length;
 
     for (const tab of STUDIO_TABS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.id = tab.btnId;
-      btn.className =
-        state.activeTab === tab.id
-          ? "studio-tab-btn active slashed-nums"
-          : "studio-tab-btn slashed-nums";
-      btn.textContent =
-        tab.id === "review" && reviewDiffCount > 0
-          ? `REVIEW (${reviewDiffCount})`
-          : tab.label;
+      const btn = studioBtn(
+        tab.id === "review" && reviewDiffCount > 0 ? `REVIEW (${reviewDiffCount})` : tab.label,
+        state.activeTab === tab.id ? "studio-tab-btn active slashed-nums" : "studio-tab-btn slashed-nums",
+        () => setStudioActiveTab(tab.id),
+        tab.btnId
+      );
       btn.setAttribute("aria-selected", String(state.activeTab === tab.id));
-      btn.addEventListener("click", () => {
-        setStudioActiveTab(tab.id);
-      });
       tabsBar.appendChild(btn);
     }
 
-    const paneHost = document.createElement("section");
-    paneHost.id = "studio-tab-panel";
-    paneHost.className = "studio-pane";
+    const paneHost = studioEl("section", "studio-pane", undefined, "studio-tab-panel");
     renderActiveStudioTabPane(paneHost, pack, state.activeTab);
 
     shell.append(wsHeader, tabsBar, paneHost);

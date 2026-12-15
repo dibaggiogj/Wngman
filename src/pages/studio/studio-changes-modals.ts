@@ -5,11 +5,7 @@ import {
   type PackChangelogDiffItem,
   type PackChangelogReleaseEntry
 } from "@pages/studio/studio-changelog";
-import {
-  setStudioActiveTab,
-  updateStudioSelection,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import type { StudioWorkspacePack } from "@pages/studio/studio-state";
 import { studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
 import { wrapInputWithClearButton } from "@shared/ui/icons";
 import {
@@ -78,109 +74,12 @@ export async function copyStudioPlainTextToClipboard(
   showToast(toastMessage, "success", TOAST_CUE_MS);
 }
 
-export function focusStudioItemFromDiff(
-  pack: StudioWorkspacePack,
-  targetItem: { readonly id: string } | string
-): void {
-  const itemId = typeof targetItem === "string" ? targetItem : targetItem.id;
-  const [prefix, rawKey = ""] = itemId.split(":", 2);
-  let focusSelector = "";
-
-  if (prefix === "profile") {
-    setStudioActiveTab("company_profile");
-    focusSelector =
-      rawKey === "etops" || rawKey === "etops_ata"
-        ? "#btn-studio-profile-etops-enabled"
-        : "#inp-studio-profile-pack-name";
-  } else if (prefix === "fleet" && rawKey === "etops_ata") {
-    updateStudioSelection({ fleetSubTab: "etops" }, true);
-    setStudioActiveTab("fleet");
-    focusSelector = "#btn-studio-fleet-subtab-etops";
-  } else if (prefix === "folder") {
-    const fld = pack.folders.find((f) => f.packItemId === rawKey);
-    updateStudioSelection({ selectedFolderId: fld?.id ?? null }, true);
-    setStudioActiveTab("documents");
-  } else if (prefix === "doc") {
-    const doc = pack.documents.find((d) => d.packItemId === rawKey);
-    updateStudioSelection(
-      {
-        selectedFolderId: doc?.folderId ?? null,
-        selectedDocId: doc?.packItemId ?? rawKey
-      },
-      true
-    );
-    setStudioActiveTab("documents");
-    focusSelector = `[data-doc-id="${rawKey}"]`;
-  } else if (prefix === "task") {
-    updateStudioSelection({ selectedTaskId: rawKey }, true);
-    setStudioActiveTab("tasks");
-    focusSelector = `[data-task-id="${rawKey}"]`;
-  } else if (prefix === "tail") {
-    updateStudioSelection(
-      {
-        fleetSubTab: "roster",
-        fleetRosterSearch: rawKey,
-        fleetRosterFleetFilter: "ALL",
-        fleetRosterEtopsOnly: false
-      },
-      true
-    );
-    setStudioActiveTab("fleet");
-    focusSelector = `[data-roster-tail="${rawKey}"]`;
-  } else if (
-    prefix === "loto" ||
-    prefix === "ltype" ||
-    prefix === "lfield" ||
-    prefix === "ldoor"
-  ) {
-    setStudioActiveTab("loto");
-    focusSelector =
-      prefix === "ldoor"
-        ? `[data-custom-door-id="${rawKey}"]`
-        : prefix === "ltype"
-          ? `[data-custom-type-id="${rawKey}"]`
-          : "#btn-studio-cb-fmt-oem";
-  } else if (prefix === "dir" && rawKey === "config") {
-    updateStudioSelection({ directorySubTab: "config" }, true);
-    setStudioActiveTab("phone_links");
-    focusSelector = "#inp-studio-new-station";
-  } else if (prefix === "phone" || prefix === "link") {
-    updateStudioSelection(
-      {
-        directorySubTab: prefix === "phone" ? "phone" : "links",
-        directoryStationFilter: "ALL",
-        directoryCategoryFilter: "ALL"
-      },
-      true
-    );
-    setStudioActiveTab("phone_links");
-    focusSelector =
-      prefix === "phone"
-        ? `[data-phone-id="${rawKey}"] button`
-        : `[data-link-id="${rawKey}"] button`;
-  }
-
-  if (focusSelector && typeof window !== "undefined") {
-    window.setTimeout(() => {
-      const target = document.querySelector<HTMLElement>(focusSelector);
-      target?.scrollIntoView?.({ block: "nearest" });
-      target?.focus?.({ preventScroll: true });
-    }, 0);
-  }
-}
-
-function buildChangeTagEl(
-  change: PackChangelogDiffItem["change"]
-): HTMLElement {
-  const tag = document.createElement("span");
-  tag.className = `studio-diff-tag is-${change}`;
-  tag.textContent =
-    change === "added"
-      ? "+ NEW"
-      : change === "updated"
-        ? "~ UPDATED"
-        : "- RETIRED";
-  return tag;
+function buildChangeTagEl(change: PackChangelogDiffItem["change"]): HTMLElement {
+  return studioEl(
+    "span",
+    `studio-diff-tag is-${change}`,
+    change === "added" ? "+ NEW" : change === "updated" ? "~ UPDATED" : "- RETIRED"
+  );
 }
 
 function buildDiffRowEl(
@@ -308,17 +207,11 @@ export function openStudioReleaseHistoryModal(params: {
 
         listHost.textContent = "";
         if (activeSource === "archive" && archiveLoading) {
-          const loadingEl = document.createElement("div");
-          loadingEl.className = "studio-g2-note";
-          loadingEl.textContent = "LOADING RELEASES/CHANGELOG-ARCHIVE.JSON...";
-          listHost.appendChild(loadingEl);
+          listHost.appendChild(studioEl("div", "studio-g2-note", "LOADING RELEASES/CHANGELOG-ARCHIVE.JSON..."));
           return;
         }
 
-        const pool =
-          activeSource === "active"
-            ? (pack.changelogEntries ?? [])
-            : (archiveEntries ?? []);
+        const pool = activeSource === "active" ? (pack.changelogEntries ?? []) : (archiveEntries ?? []);
         const q = searchQuery.trim().toUpperCase();
         const filtered = !q
           ? pool
@@ -326,20 +219,13 @@ export function openStudioReleaseHistoryModal(params: {
               (e) =>
                 e.version.toUpperCase().includes(q) ||
                 (e.releaseNotes ?? "").toUpperCase().includes(q) ||
-                e.items.some(
-                  (it) =>
-                    it.label.toUpperCase().includes(q) ||
-                    (it.detail ?? "").toUpperCase().includes(q)
-                )
+                e.items.some((it) => it.label.toUpperCase().includes(q) || (it.detail ?? "").toUpperCase().includes(q))
             );
 
         if (filtered.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "studio-g2-note";
-          empty.textContent = q
-            ? "NO RELEASES MATCH THIS FILTER."
-            : "NO RECORDED RELEASES.";
-          listHost.appendChild(empty);
+          listHost.appendChild(
+            studioEl("div", "studio-g2-note", q ? "NO RELEASES MATCH THIS FILTER." : "NO RECORDED RELEASES.")
+          );
           return;
         }
 

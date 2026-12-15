@@ -149,22 +149,18 @@ export function studioTextInput(
 }
 
 export function buildThemeSwitchEl(activeTheme: StudioThemeMode): HTMLElement {
-  const wrap = document.createElement("div");
-  wrap.className = "studio-theme-switch";
+  const wrap = studioEl("div", "studio-theme-switch");
   wrap.setAttribute("role", "group");
   wrap.setAttribute("aria-label", "STUDIO THEME");
 
   for (const mode of ["dark", "light"] as const) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = `btn-studio-theme-${mode}`;
-    btn.className =
-      activeTheme === mode ? "studio-theme-btn active" : "studio-theme-btn";
-    btn.textContent = mode.toUpperCase();
+    const btn = studioBtn(
+      mode.toUpperCase(),
+      activeTheme === mode ? "studio-theme-btn active" : "studio-theme-btn",
+      () => setStudioVolatileTheme(mode),
+      `btn-studio-theme-${mode}`
+    );
     btn.setAttribute("aria-pressed", String(activeTheme === mode));
-    btn.addEventListener("click", () => {
-      setStudioVolatileTheme(mode);
-    });
     wrap.appendChild(btn);
   }
   return wrap;
@@ -175,11 +171,9 @@ export function buildStudioLabeledField<T extends HTMLElement>(
   controlId: string,
   control: T
 ): HTMLDivElement {
-  const wrap = document.createElement("div");
-  wrap.className = "field-group";
-  const lbl = document.createElement("label");
+  const wrap = studioEl("div", "field-group");
+  const lbl = studioEl("label", undefined, labelText);
   lbl.htmlFor = controlId;
-  lbl.textContent = labelText;
   wrap.append(lbl, control);
   return wrap;
 }
@@ -188,17 +182,13 @@ export function buildStudioAtaSelect(
   id: string,
   currentAta: string
 ): HTMLSelectElement {
-  const select = document.createElement("select");
-  select.id = id;
+  const select = studioEl("select", undefined, undefined, id);
   const cleanCurrent = currentAta.trim().toUpperCase() || "GENERAL";
   const chapters = ATA_CHAPTERS.includes(cleanCurrent)
     ? ATA_CHAPTERS
     : [cleanCurrent, ...ATA_CHAPTERS];
   for (const ch of chapters) {
-    const opt = document.createElement("option");
-    opt.value = ch;
-    opt.textContent = ch;
-    select.appendChild(opt);
+    select.appendChild(Object.assign(studioEl("option", undefined, ch), { value: ch }));
   }
   select.value = cleanCurrent;
   return select;
@@ -211,40 +201,30 @@ export function buildStudioReorderButtons(options: {
   readonly idPrefix?: string;
   readonly onMove: (delta: -1 | 1) => void;
 }): HTMLElement {
-  const wrap = document.createElement("div");
-  wrap.className = "studio-reorder-slots";
-
-  const isFirst = options.index === 0;
-  const upBtn = document.createElement("button");
-  upBtn.type = "button";
-  if (options.idPrefix) upBtn.id = `${options.idPrefix}-up`;
-  upBtn.className = isFirst
-    ? "btn-secondary btn-icon-sq is-boundary-hidden"
-    : "btn-secondary btn-icon-sq";
-  setButtonIcon(upBtn, "chevronUp", `MOVE ${options.itemLabel} UP`);
-  if (isFirst) {
-    upBtn.disabled = true;
-    upBtn.tabIndex = -1;
-    upBtn.setAttribute("aria-hidden", "true");
-  }
-  upBtn.addEventListener("click", () => options.onMove(-1));
-
-  const isLast = options.index >= options.total - 1;
-  const downBtn = document.createElement("button");
-  downBtn.type = "button";
-  if (options.idPrefix) downBtn.id = `${options.idPrefix}-down`;
-  downBtn.className = isLast
-    ? "btn-secondary btn-icon-sq is-boundary-hidden"
-    : "btn-secondary btn-icon-sq";
-  setButtonIcon(downBtn, "chevronDown", `MOVE ${options.itemLabel} DOWN`);
-  if (isLast) {
-    downBtn.disabled = true;
-    downBtn.tabIndex = -1;
-    downBtn.setAttribute("aria-hidden", "true");
-  }
-  downBtn.addEventListener("click", () => options.onMove(1));
-
-  wrap.append(upBtn, downBtn);
+  const wrap = studioEl("div", "studio-reorder-slots");
+  const makeDirBtn = (dir: -1 | 1, boundary: boolean): HTMLButtonElement => {
+    const btn = studioBtn(
+      "",
+      boundary ? "btn-secondary btn-icon-sq is-boundary-hidden" : "btn-secondary btn-icon-sq",
+      () => options.onMove(dir),
+      options.idPrefix ? `${options.idPrefix}-${dir === -1 ? "up" : "down"}` : undefined
+    );
+    setButtonIcon(
+      btn,
+      dir === -1 ? "chevronUp" : "chevronDown",
+      `MOVE ${options.itemLabel} ${dir === -1 ? "UP" : "DOWN"}`
+    );
+    if (boundary) {
+      btn.disabled = true;
+      btn.tabIndex = -1;
+      btn.setAttribute("aria-hidden", "true");
+    }
+    return btn;
+  };
+  wrap.append(
+    makeDirBtn(-1, options.index === 0),
+    makeDirBtn(1, options.index >= options.total - 1)
+  );
   return wrap;
 }
 
@@ -262,13 +242,10 @@ export function buildStudioOrphanFleetBadgeEl(
   orphanFleets: readonly string[]
 ): HTMLElement | null {
   if (orphanFleets.length === 0) return null;
-  const badge = document.createElement("span");
-  badge.className = "studio-orphan-fleet-badge slashed-nums";
+  const badge = studioEl("span", "studio-orphan-fleet-badge slashed-nums");
   badge.append(
     createStatusSilhouette("caution"),
-    document.createTextNode(
-      `${orphanFleets.join(", ")} • NOT IN OPERATED FLEETS`
-    )
+    document.createTextNode(`${orphanFleets.join(", ")} • NOT IN OPERATED FLEETS`)
   );
   return badge;
 }
@@ -276,21 +253,19 @@ export function buildStudioOrphanFleetBadgeEl(
 export function buildEmptyOperatedFleetsHintEl(
   btnId: string
 ): HTMLDivElement {
-  const row = document.createElement("div");
-  row.className = "studio-empty-fleets-hint";
-  const note = document.createElement("span");
-  note.className = "studio-g2-note";
-  note.textContent = "NO OPERATED FLEETS CONFIGURED — ";
-  const jump = document.createElement("button");
-  jump.type = "button";
-  jump.id = btnId;
-  jump.className = "studio-inline-jump-link";
-  jump.textContent = "Select operated fleets in COMPANY PROFILE";
-  jump.addEventListener("click", () => {
-    closeAllModals();
-    setStudioActiveTab("company_profile");
-  });
-  row.append(note, jump);
+  const row = studioEl("div", "studio-empty-fleets-hint");
+  row.append(
+    studioEl("span", "studio-g2-note", "NO OPERATED FLEETS CONFIGURED — "),
+    studioBtn(
+      "Select operated fleets in COMPANY PROFILE",
+      "studio-inline-jump-link",
+      () => {
+        closeAllModals();
+        setStudioActiveTab("company_profile");
+      },
+      btnId
+    )
+  );
   return row;
 }
 
@@ -347,66 +322,65 @@ export function renderStudioCanonicalFleetsSelector(
     }
   };
 
-  const chipRow = document.createElement("div");
-  chipRow.className = "studio-chip-row";
+  const chipRow = studioEl("div", "studio-chip-row");
   chipRow.setAttribute("role", "group");
   chipRow.setAttribute("aria-label", "FLEET EFFECTIVITY");
 
   if (allowGeneralNonFleet) {
-    const genBtn = document.createElement("button");
-    genBtn.type = "button";
-    genBtn.id = `btn-${idPrefix}-general`;
-    genBtn.className = isGeneralDoc
-      ? "studio-choice-chip active"
-      : "studio-choice-chip";
-    genBtn.textContent = "GENERAL (NON-FLEET)";
+    const genBtn = studioBtn(
+      "GENERAL (NON-FLEET)",
+      isGeneralDoc ? "studio-choice-chip active" : "studio-choice-chip",
+      () => options.onChange({ isGeneralNonFleet: true, fleets: [] }),
+      `btn-${idPrefix}-general`
+    );
     genBtn.setAttribute("aria-pressed", String(isGeneralDoc));
-    genBtn.addEventListener("click", () => {
-      options.onChange({ isGeneralNonFleet: true, fleets: [] });
-    });
     chipRow.appendChild(genBtn);
   }
 
-  const allBtn = document.createElement("button");
-  allBtn.type = "button";
-  allBtn.id = `btn-${idPrefix}-all-fleets`;
-  allBtn.className = isAllFleetsActive
-    ? "studio-choice-chip active"
-    : "studio-choice-chip";
-  allBtn.textContent = "ALL FLEETS";
+  const allBtn = studioBtn(
+    "ALL FLEETS",
+    isAllFleetsActive ? "studio-choice-chip active" : "studio-choice-chip",
+    applyAllFleetsFallback,
+    `btn-${idPrefix}-all-fleets`
+  );
   allBtn.setAttribute("aria-pressed", String(isAllFleetsActive));
-  allBtn.addEventListener("click", applyAllFleetsFallback);
   chipRow.appendChild(allBtn);
 
   for (const fl of companyFleets) {
     const isChecked = selectedOperatedSet.has(fl);
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = isChecked
-      ? "studio-choice-chip active slashed-nums"
-      : "studio-choice-chip slashed-nums";
-    chip.dataset.fleetChip = fl;
-    chip.textContent = fl;
-    chip.setAttribute("aria-pressed", String(isChecked));
-    chip.addEventListener("click", () => {
-      const next = new Set(selectedOperatedSet);
-      if (next.has(fl)) next.delete(fl);
-      else next.add(fl);
-      const combined = sortFleetCodes([...Array.from(next), ...orphanFleets]);
-      if (combined.length === 0) {
-        applyAllFleetsFallback();
-        return;
+    const chip = studioBtn(
+      fl,
+      isChecked ? "studio-choice-chip active slashed-nums" : "studio-choice-chip slashed-nums",
+      () => {
+        const next = new Set(selectedOperatedSet);
+        if (next.has(fl)) next.delete(fl);
+        else next.add(fl);
+        const combined = sortFleetCodes([...Array.from(next), ...orphanFleets]);
+        if (combined.length === 0) {
+          applyAllFleetsFallback();
+          return;
+        }
+        options.onChange({ isGeneralNonFleet: false, fleets: combined });
       }
-      options.onChange({ isGeneralNonFleet: false, fleets: combined });
-    });
+    );
+    chip.dataset.fleetChip = fl;
+    chip.setAttribute("aria-pressed", String(isChecked));
     chipRow.appendChild(chip);
   }
 
   for (const orphanFl of orphanFleets) {
-    const orphanChip = document.createElement("button");
-    orphanChip.type = "button";
-    orphanChip.className =
-      "studio-choice-chip is-orphan-fleet active slashed-nums";
+    const orphanChip = studioBtn(
+      "",
+      "studio-choice-chip is-orphan-fleet active slashed-nums",
+      () => {
+        const remaining = explicitFleets.filter((x) => x !== orphanFl);
+        if (remaining.length === 0) {
+          applyAllFleetsFallback();
+          return;
+        }
+        options.onChange({ isGeneralNonFleet: false, fleets: sortFleetCodes(remaining) });
+      }
+    );
     orphanChip.dataset.orphanFleet = orphanFl;
     orphanChip.setAttribute("aria-pressed", "true");
     orphanChip.title = "NOT IN OPERATED FLEETS — CLICK TO CLEAR";
@@ -414,26 +388,12 @@ export function renderStudioCanonicalFleetsSelector(
       createStatusSilhouette("caution"),
       document.createTextNode(`${orphanFl} • NOT IN OPERATED FLEETS ✕`)
     );
-    orphanChip.addEventListener("click", () => {
-      const remaining = explicitFleets.filter((x) => x !== orphanFl);
-      if (remaining.length === 0) {
-        applyAllFleetsFallback();
-        return;
-      }
-      options.onChange({
-        isGeneralNonFleet: false,
-        fleets: sortFleetCodes(remaining)
-      });
-    });
     chipRow.appendChild(orphanChip);
   }
 
   hostEl.appendChild(chipRow);
-
   if (companyFleets.length === 0) {
-    hostEl.appendChild(
-      buildEmptyOperatedFleetsHintEl(`btn-${idPrefix}-jump-company-profile`)
-    );
+    hostEl.appendChild(buildEmptyOperatedFleetsHintEl(`btn-${idPrefix}-jump-company-profile`));
   }
 }
 
@@ -442,14 +402,10 @@ export function renderActiveStudioTabPane(
   pack: StudioWorkspacePack,
   activeTab: StudioTabId
 ): void {
-  if (activeTab !== "review") {
-    teardownLazyStudioReviewWorkbench();
-  }
+  if (activeTab !== "review") teardownLazyStudioReviewWorkbench();
   paneHost.textContent = "";
-  const statStrip = document.createElement("div");
-  statStrip.className = "studio-stat-strip";
-  const statReadout = document.createElement("div");
-  statReadout.className = "studio-stat-readout";
+  const statStrip = studioEl("div", "studio-stat-strip");
+  const statReadout = studioEl("div", "studio-stat-readout");
   statStrip.appendChild(statReadout);
   paneHost.appendChild(statStrip);
 
