@@ -35,6 +35,7 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import { openAircraftStatusModal } from "@pages/aircraft/aircraft-status-modal";
+import { formatQuickPingLocalTimestamp } from "@pages/comms/quick-pings-drawer";
 import {
   formatLiveBoardLocalStamp,
   formatLiveBoardTelemetryCell,
@@ -52,7 +53,12 @@ import {
   formatNotepadLocalAttribution
 } from "@pages/shared/notepad-widget";
 import { HOLD_CONFIRM_MS, IDB_STORES } from "@shared/config/constants";
-import { formatDateTime24 } from "@shared/lib/format";
+import {
+  formatDualClock,
+  formatIsoDateTime24,
+  formatTime24,
+  formatTime24Seconds
+} from "@shared/lib/format";
 import { idbClear } from "@shared/storage/idb";
 import { closeAllModals } from "@shared/ui/toast-modal";
 
@@ -522,9 +528,27 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     ).toBe(true);
   });
 
-  it("Q38.2: formats NOTEPAD timestamps in 24-hour local ramp time (HH:MM) on full-bleed flat canvas while keeping COWLS, LOTO, STATUS DETAIL, and LOCAL WORK HISTORY in UTC", () => {
+  it("Q38.2 / Q38B.1: formats NOTEPAD, COWLS, LOTO, QUICK-PINGS, and STAMP timestamps in 24-hour local time (hourCycle: h23, zero trailing Z, 00:xx midnight safe) while keeping RAIL CLOCK strictly in UTC", () => {
     // 2026-06-15T20:42:00Z -> KDAL (CDT, UTC-5) = 15:42; PHNL (HST, UTC-10) = 10:42
     const ts = Date.UTC(2026, 5, 15, 20, 42, 0);
+    // 2026-12-15T06:05:09Z -> KDAL (CST, UTC-6) = 00:05:09 (midnight h23 check: never 24:05!)
+    const midnightCst = Date.UTC(2026, 11, 15, 6, 5, 9);
+
+    expect(formatTime24(midnightCst, "America/Chicago")).toBe("00:05");
+    expect(formatTime24Seconds(midnightCst, "America/Chicago")).toBe("00:05:09");
+    expect(formatIsoDateTime24(midnightCst, "America/Chicago")).toBe(
+      "2026-12-15 00:05"
+    );
+    expect(formatQuickPingLocalTimestamp(midnightCst, "KDAL")).toBe("00:05:09");
+
+    // Left Rail RAIL CLOCK preserves UTC MM/DD + HH:MMZ strictly
+    expect(formatDualClock(midnightCst, "KDAL")).toEqual({
+      utcDate: "12/15",
+      utcTime: "06:05Z",
+      localTime: "00:05",
+      stationDisplay: "DAL"
+    });
+    expect(formatUtcHhMmZ(ts)).toBe("20:42Z");
 
     expect(
       formatNotepadLocalAttribution(
@@ -551,15 +575,19 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
       )
     ).toBe("");
 
-    // Official UTC timestamps untouched on COWLS / LOTO, STATUS DETAIL, and LOCAL WORK HISTORY
+    // Q38B.1: COWLS / LOTO passive attribution also renders local 24h (zero trailing Z)
     expect(
       formatPassiveAttribution(
         { updatedBy: "SMITH J", updatedAt: ts },
-        { allowCrewName: true }
+        { allowCrewName: true, stationRaw: "KDAL" }
       )
-    ).toBe("SMITH J • 20:42Z");
-    expect(formatUtcHhMmZ(ts)).toBe("20:42Z");
-    expect(`${formatDateTime24(ts, "UTC")}Z`).toBe("06/15 20:42Z");
+    ).toBe("SMITH J • 15:42");
+    expect(
+      formatPassiveAttribution(
+        { updatedBy: "SMITH J", updatedAt: midnightCst },
+        { allowCrewName: false, stationRaw: "KDAL" }
+      )
+    ).toBe("00:05");
 
     // Full-bleed flat NOTEPAD DOM contract (zero .card outer box, secondary .note-meta local stamp)
     const widget = createNotepadPhotosWidget({

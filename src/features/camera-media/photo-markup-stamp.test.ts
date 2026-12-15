@@ -33,7 +33,7 @@ import {
   type MarkupStroke
 } from "@features/camera-media/photo-markup";
 import {
-  formatPhotoUtcWatermark,
+  formatPhotoLocalWatermark,
   renderWatermarkedPhotoCopy
 } from "@features/camera-media/photo-stamp";
 import { IDB_STORES } from "@shared/config/constants";
@@ -262,44 +262,44 @@ describe("Q13.1 — In-App Photo Markup engine, canvas flattening & OPFS update"
     );
   });
 
-  it("Q13.4: formats A/C & HOME UTC watermarks without dangling separators, handles 00:00Z rollover & legacy fallback, and composites non-destructively", async () => {
-    const captureUtc = Date.UTC(2026, 11, 7, 4, 15, 39); // 2026-12-07 04:15Z
-    const midnightUtc = Date.UTC(2027, 0, 1, 0, 0, 0); // 2027-01-01 00:00Z
+  it("Q13.4 / Q38B.1: formats A/C & HOME local 24h (h23) watermarks without trailing Z or dangling separators, handles 00:xx midnight rollover & legacy fallback, and composites non-destructively", async () => {
+    const captureUtc = Date.UTC(2026, 11, 7, 4, 15, 39); // 2026-12-07 04:15Z -> KDAL (CST, UTC-6) 2026-12-06 22:15
+    const midnightAncUtc = Date.UTC(2027, 0, 1, 9, 5, 0); // 2027-01-01 09:05Z -> PANC (AKST, UTC-9) 2027-01-01 00:05
 
-    // 1. Aircraft photo -> "[TAIL] • [ICAO] • YYYY-MM-DD HH:MMZ"
+    // 1. Aircraft photo -> "[TAIL] • [ICAO] • YYYY-MM-DD HH:MM" (local 24h, zero Z)
     expect(
-      formatPhotoUtcWatermark({
+      formatPhotoLocalWatermark({
         tail: "n8712wn",
         stationRaw: "dal",
         capturedAtMs: captureUtc
       })
-    ).toBe("N8712WN • KDAL • 2026-12-07 04:15Z");
+    ).toBe("N8712WN • KDAL • 2026-12-06 22:15");
 
-    // 2. HOME NOTEPAD / SHIFT BOARD photo (no tail) -> "[ICAO] • YYYY-MM-DD HH:MMZ"
+    // 2. HOME NOTEPAD / SHIFT BOARD photo (no tail) at local 00:05 midnight -> "[ICAO] • YYYY-MM-DD 00:05" (never 24:05, zero Z)
     expect(
-      formatPhotoUtcWatermark({
+      formatPhotoLocalWatermark({
         stationRaw: "ANC",
-        capturedAtMs: midnightUtc
+        capturedAtMs: midnightAncUtc
       })
-    ).toBe("PANC • 2027-01-01 00:00Z");
+    ).toBe("PANC • 2027-01-01 00:05");
 
-    // 3. Legacy pre-Q13.4 photo missing capturedAtMs -> falls back cleanly to createdAtMs
+    // 3. Legacy pre-Q13.4 photo missing capturedAtMs -> falls back cleanly to createdAtMs in PHNL HST (UTC-10)
     expect(
-      formatPhotoUtcWatermark({
+      formatPhotoLocalWatermark({
         tail: "N963WN",
         stationRaw: "PHNL",
         createdAtMs: captureUtc
       })
-    ).toBe("N963WN • PHNL • 2026-12-07 04:15Z");
+    ).toBe("N963WN • PHNL • 2026-12-06 18:15");
 
-    // 4. Empty tail & empty/unset station -> zero dangling " • " separator
+    // 4. Empty tail & empty/unset station -> OS-local fallback with zero dangling " • " separator and zero Z
     expect(
-      formatPhotoUtcWatermark({
+      formatPhotoLocalWatermark({
         tail: "   ",
         stationRaw: "---",
         capturedAtMs: captureUtc
       })
-    ).toBe("2026-12-07 04:15Z");
+    ).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
 
     // 5. STAMP toggle preference persists in profile_prefs and resets on IDB clear
     expect(isPhotoStampEnabled()).toBe(false);
@@ -363,7 +363,7 @@ describe("Q13.1 — In-App Photo Markup engine, canvas flattening & OPFS update"
       capturedAtMs: captureUtc
     });
 
-    expect(drawnTexts).toEqual(["KDAL • 2026-12-07 04:15Z"]);
+    expect(drawnTexts).toEqual(["KDAL • 2026-12-06 22:15"]);
     expect(await readBlobBytes(exportedCopy)).toEqual(Array.from(stampedBytes));
     expect(closeBmp).toHaveBeenCalledTimes(1);
 

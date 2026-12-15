@@ -36,12 +36,15 @@ import {
 import {
   buildShiftRecapFromAircraft,
   clearWorkHistoryShiftRecaps,
-  formatShiftRecapPlainText,
   getShiftRecapByHistoryId,
   initShiftRecapsStore,
   pruneShiftRecaps30Days,
   recordAircraftShiftRecap
 } from "@entities/profile/shift-recaps";
+import {
+  formatLocalHistoryWindowDisplay,
+  formatLocalShiftRecapPlainText
+} from "@pages/profile/profile-device-history";
 import {
   getWorkHistoryGroupedByDate,
   initProfileStore,
@@ -207,14 +210,16 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
       "openedAt",
       "tail"
     ]);
-    const formatted = formatShiftRecapPlainText(
-      { tail: "N8712L", closedAt: built.closedAt },
+    const formatted = formatLocalShiftRecapPlainText(
+      { tail: "N8712L", closedAt: built.closedAt, station: "DAL" },
       built
     );
     expect(formatted).toContain("TAIL: N8712L");
     expect(formatted).toContain("FLEET: 737-800");
     expect(formatted).toContain("LINE / HGR: HGR");
-    expect(formatted).toContain("2026-12-09 01:15Z -> 04:42Z (03H 27M)");
+    // 2026-12-09 01:15Z -> 04:42Z in DAL (CST, UTC-6) = 2026-12-08 19:15 -> 22:42 (03H 27M), zero trailing Z
+    expect(formatted).toContain("2026-12-08 19:15 -> 22:42 (03H 27M)");
+    expect(formatted).not.toMatch(/\d{2}:\d{2}Z\b/);
     expect(formatted).toContain("[x] HYD B QTY CHECKED");
     expect(formatted).toContain("[ ] WALKAROUND COMPLETE");
     expect(formatted).not.toContain("WN1423");
@@ -222,14 +227,24 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     expect(formatted).not.toContain("SECRET LOTO");
     expect(formatted).not.toContain("COWL");
 
-    // Legacy entry lacking recap formats cleanly without crash
-    const legacyText = formatShiftRecapPlainText({
+    // Midnight 00:xx h23 check across local date rollover (23:50 -> 00:15 next day)
+    expect(
+      formatLocalHistoryWindowDisplay(
+        Date.UTC(2026, 11, 9, 5, 50, 0),
+        Date.UTC(2026, 11, 9, 6, 15, 0),
+        "DAL"
+      )
+    ).toBe("2026-12-08 23:50 → 2026-12-09 00:15 (00H 25M)");
+
+    // Legacy entry lacking recap formats cleanly in local 24h without crash or trailing Z
+    const legacyText = formatLocalShiftRecapPlainText({
       tail: "N702WN",
-      closedAt: Date.UTC(2026, 11, 8, 22, 5, 0)
+      closedAt: Date.UTC(2026, 11, 8, 22, 5, 0),
+      station: "DAL"
     });
     expect(legacyText).toContain("TAIL: N702WN");
     expect(legacyText).toContain("FLEET: ---");
-    expect(legacyText).toContain("2026-12-08 22:05Z");
+    expect(legacyText).toContain("2026-12-08 16:05");
 
     // 2. Local closeout capture
     const opened1 = await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });

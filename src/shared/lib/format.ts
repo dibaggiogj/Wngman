@@ -147,13 +147,58 @@ export function formatTime24(tsMs: number, timeZone?: string): string {
     return new Intl.DateTimeFormat("en-GB", {
       hour: "2-digit",
       minute: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
       ...(timeZone ? { timeZone } : {})
-    }).format(date);
+    })
+      .format(date)
+      .replace(/^24:/, "00:");
   } catch {
-    const hh = String(date.getHours()).padStart(2, "0");
-    const mm = String(date.getMinutes()).padStart(2, "0");
-    return `${hh}:${mm}`;
+    const h = timeZone === "UTC" ? date.getUTCHours() : date.getHours();
+    const m = timeZone === "UTC" ? date.getUTCMinutes() : date.getMinutes();
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+}
+
+export function formatTime24Seconds(tsMs: number, timeZone?: string): string {
+  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+      ...(timeZone ? { timeZone } : {})
+    })
+      .format(date)
+      .replace(/^24:/, "00:");
+  } catch {
+    const h = timeZone === "UTC" ? date.getUTCHours() : date.getHours();
+    const m = timeZone === "UTC" ? date.getUTCMinutes() : date.getMinutes();
+    const s = timeZone === "UTC" ? date.getUTCSeconds() : date.getSeconds();
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+}
+
+export function formatIsoDateTime24(tsMs: number, timeZone?: string): string {
+  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      ...(timeZone ? { timeZone } : {})
+    }).formatToParts(date);
+    const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? "00";
+    const hh = get("hour") === "24" ? "00" : get("hour");
+    return `${get("year")}-${get("month")}-${get("day")} ${hh}:${get("minute")}`;
+  } catch {
+    const yyyy = String(timeZone === "UTC" ? date.getUTCFullYear() : date.getFullYear()).padStart(4, "0");
+    const mm = String((timeZone === "UTC" ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, "0");
+    const dd = String(timeZone === "UTC" ? date.getUTCDate() : date.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd} ${formatTime24(tsMs, timeZone)}`;
   }
 }
 
@@ -165,14 +210,14 @@ export function formatDateTime24(tsMs: number, timeZone?: string): string {
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
       ...(timeZone ? { timeZone } : {})
     }).formatToParts(date);
     const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? "00";
     const hh = get("hour") === "24" ? "00" : get("hour");
     return `${get("month")}/${get("day")} ${hh}:${get("minute")}`;
   } catch {
-    return formatTime24(tsMs);
+    return formatTime24(tsMs, timeZone);
   }
 }
 

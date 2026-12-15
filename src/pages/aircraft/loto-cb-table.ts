@@ -19,7 +19,7 @@ import {
   type ResolvedCbCoordinates
 } from "@entities/loto-config/oem-formats";
 import { getActiveFormatForFleet } from "@entities/loto-config/store";
-import { isCrewUnlocked } from "@entities/profile/store";
+import { getHomeStation3, isCrewUnlocked } from "@entities/profile/store";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function getVisibleColumns(
@@ -142,7 +142,8 @@ function buildCbDataRow(
   coords: ResolvedCbCoordinates,
   cols: readonly LotoFormatColumnDef[],
   crewUnlocked: boolean,
-  aircraftIsEtops: boolean
+  aircraftIsEtops: boolean,
+  stationRaw: string
 ): HTMLElement {
   const rowWrap = document.createElement("div");
   rowWrap.className = "loto-row-wrap cb-row-wrap";
@@ -222,7 +223,10 @@ function buildCbDataRow(
     rowBtn.appendChild(tagsRow);
   }
 
-  const stamp = formatPassiveAttribution(item, { allowCrewName: crewUnlocked });
+  const stamp = formatPassiveAttribution(item, {
+    allowCrewName: crewUnlocked,
+    stationRaw
+  });
   const footerRow = document.createElement("div");
   footerRow.className = stamp ? "cb-row-footer" : "cb-row-footer is-stamp-empty";
 
@@ -253,11 +257,13 @@ function buildCbDataRow(
 export function renderTaskCardCbSection(
   ac: Pick<AircraftTabRecord, "id" | "fleet"> & {
     readonly etops?: boolean;
+    readonly arrivalStation?: string;
   },
   cbItems: readonly AircraftLotoItem[],
   _tz?: string
 ): HTMLElement {
   const crewUnlocked = isCrewUnlocked();
+  const stationRaw = ac.arrivalStation || getHomeStation3();
   const aircraftIsEtops = Boolean(ac.etops);
   const section = document.createElement("div");
   section.className = "cb-section-host";
@@ -305,7 +311,8 @@ export function renderTaskCardCbSection(
           entry.coords,
           visibleCols,
           crewUnlocked,
-          aircraftIsEtops
+          aircraftIsEtops,
+          stationRaw
         )
       );
     }

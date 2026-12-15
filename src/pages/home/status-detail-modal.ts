@@ -1,7 +1,6 @@
-import {
-  formatUtcHhMmZ,
-  type LiveBoardEntry
-} from "@entities/live-board/model";
+import type { LiveBoardEntry } from "@entities/live-board/model";
+import { getHomeStation3 } from "@entities/profile/store";
+import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createStatusSilhouette } from "@shared/ui/icons";
 import { openCustomModal } from "@shared/ui/toast-modal";
 
@@ -69,10 +68,12 @@ export function openLiveBoardStatusDetailModal(
       const actorVal = document.createElement("div");
       actorVal.className = "status-detail-meta";
       const ts = entry.statusUpdatedAt || entry.lastActionAt;
-      const utcText = formatUtcHhMmZ(ts);
+      const tz = getStationTimezone(entry.stationIcao || getHomeStation3());
+      const localText =
+        Number.isFinite(ts) && ts > 0 ? formatTime24(ts, tz) : "--:--";
       actorVal.textContent = entry.statusUpdatedBy
-        ? `${entry.statusUpdatedBy} • ${utcText}`
-        : utcText;
+        ? `${entry.statusUpdatedBy} • ${localText}`
+        : localText;
       actorBlock.append(actorLbl, actorVal);
 
       card.append(topRow, reasonBlock, actorBlock);

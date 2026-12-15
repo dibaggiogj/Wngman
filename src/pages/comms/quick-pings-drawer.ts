@@ -5,6 +5,7 @@ import {
   type QuickPingChip,
   type QuickPingColor
 } from "@entities/profile/quick-pings";
+import { getHomeStation3 } from "@entities/profile/store";
 import {
   getActiveCommsRoom,
   sendCommsQuickPing,
@@ -12,14 +13,21 @@ import {
 } from "@features/crew-comms/comms-client";
 import { openEditQuickPingsModal } from "@pages/comms/quick-pings-modal";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { formatTime24Seconds, getStationTimezone } from "@shared/lib/format";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-export function formatQuickPingUtcTimestamp(tsMs: number): string {
+export function formatQuickPingLocalTimestamp(
+  tsMs: number,
+  stationRaw?: string
+): string {
   const safeTs = Number.isFinite(tsMs) && tsMs > 0 ? tsMs : Date.now();
-  return `${new Date(safeTs).toISOString().slice(11, 19)}Z`;
+  const tz = getStationTimezone(
+    stationRaw || getHomeStation3() || getActiveCommsRoom()?.stationIcao || ""
+  );
+  return formatTime24Seconds(safeTs, tz);
 }
 
 export function formatQuickPingCallsign(senderRaw: string): string {
@@ -55,7 +63,7 @@ export function createQuickPingTacticalStripEl(
 
   const timeSpan = document.createElement("span");
   timeSpan.className = "chat-qp-time slashed-nums";
-  timeSpan.textContent = formatQuickPingUtcTimestamp(msg.ts);
+  timeSpan.textContent = formatQuickPingLocalTimestamp(msg.ts);
 
   const sep2 = document.createElement("span");
   sep2.className = "chat-qp-sep";

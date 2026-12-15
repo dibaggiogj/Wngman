@@ -1,13 +1,12 @@
 import {
   clearWorkHistoryShiftRecaps,
-  formatShiftRecapPlainText,
-  formatShiftWindowDisplay,
-  formatUtcDateTimeMinute,
-  formatUtcTimeMinute,
-  getShiftRecapByHistoryId
+  formatElapsedShiftDuration,
+  getShiftRecapByHistoryId,
+  type WorkHistoryShiftRecap
 } from "@entities/profile/shift-recaps";
 import {
   clearWorkHistory,
+  getHomeStation3,
   getWorkHistoryGroupedByDate,
   type WorkHistoryEntry
 } from "@entities/profile/store";
@@ -19,6 +18,11 @@ import {
   type DevicePermissionSnapshot
 } from "@features/device-guides/device-guides";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
+import {
+  formatIsoDateTime24,
+  formatTime24,
+  getStationTimezone
+} from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -122,6 +126,59 @@ export function createPermissionsCard(): {
     refreshPassive,
     syncLockState: () => shell.syncState(false)
   };
+}
+
+export function formatLocalHistoryWindowDisplay(
+  openedAtMs: number,
+  closedAtMs: number,
+  stationRaw = "",
+  asciiArrow = false
+): string {
+  const tz = getStationTimezone(stationRaw || getHomeStation3());
+  const openFull = formatIsoDateTime24(openedAtMs, tz);
+  const closeFull = formatIsoDateTime24(closedAtMs, tz);
+  const sameLocalDay = openFull.slice(0, 10) === closeFull.slice(0, 10);
+  const closePart = sameLocalDay ? formatTime24(closedAtMs, tz) : closeFull;
+  const arrow = asciiArrow ? "->" : "→";
+  const dur = formatElapsedShiftDuration(openedAtMs, closedAtMs);
+  return `${openFull} ${arrow} ${closePart} (${dur})`;
+}
+
+export function formatLocalShiftRecapPlainText(
+  fallbackEntry: {
+    readonly tail: string;
+    readonly closedAt: number;
+    readonly station?: string;
+  },
+  recap?: WorkHistoryShiftRecap
+): string {
+  const stationRaw = fallbackEntry.station || getHomeStation3();
+  const tz = getStationTimezone(stationRaw);
+  if (!recap) {
+    return [
+      `TAIL: ${fallbackEntry.tail.trim().toUpperCase()}`,
+      "FLEET: ---",
+      "LINE / HGR: ---",
+      `OPENED AT / CLOSED AT: --- -> ${formatIsoDateTime24(fallbackEntry.closedAt, tz)}`,
+      "NOTEPAD CHECKLIST: NONE"
+    ].join("\n");
+  }
+
+  const lines = [
+    `TAIL: ${recap.tail}`,
+    `FLEET: ${recap.fleet}`,
+    `LINE / HGR: ${recap.area}`,
+    `OPENED AT / CLOSED AT: ${formatLocalHistoryWindowDisplay(recap.openedAt, recap.closedAt, stationRaw, true)}`
+  ];
+  if (recap.checklist.length === 0) {
+    lines.push("NOTEPAD CHECKLIST: NONE");
+  } else {
+    lines.push("NOTEPAD CHECKLIST:");
+    for (const item of recap.checklist) {
+      lines.push(`${item.done ? "[x]" : "[ ]"} ${item.text}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 function createRecapFieldRow(
@@ -255,11 +312,12 @@ export function createWorkHistoryCard(): {
     tailTxt.textContent = `${entry.tail} • ${entry.station}`;
     leftLead.appendChild(tailTxt);
 
+    const entryTz = getStationTimezone(entry.station || getHomeStation3());
     const rightMeta = document.createElement("span");
     rightMeta.className = "history-entry-meta slashed-nums";
     rightMeta.textContent = recap
-      ? `${recap.area} • ${formatUtcTimeMinute(recap.closedAt)}`
-      : formatUtcTimeMinute(entry.closedAt);
+      ? `${recap.area} • ${formatTime24(recap.closedAt, entryTz)}`
+      : formatTime24(entry.closedAt, entryTz);
 
     headBtn.append(leftLead, rightMeta);
 
@@ -277,8 +335,12 @@ export function createWorkHistoryCard(): {
       createRecapFieldRow(
         "OPENED AT / CLOSED AT",
         recap
-          ? formatShiftWindowDisplay(recap.openedAt, recap.closedAt)
-          : `--- → ${formatUtcDateTimeMinute(entry.closedAt)}`,
+          ? formatLocalHistoryWindowDisplay(
+              recap.openedAt,
+              recap.closedAt,
+              entry.station
+            )
+          : `--- → ${formatIsoDateTime24(entry.closedAt, entryTz)}`,
         true
       )
     );
@@ -317,7 +379,7 @@ export function createWorkHistoryCard(): {
     copyBtn.textContent = "COPY";
     copyBtn.setAttribute("aria-label", `COPY ${entry.tail} SHIFT RECAP`);
     copyBtn.addEventListener("click", () => {
-      const plain = formatShiftRecapPlainText(entry, recap);
+      const plain = formatLocalShiftRecapPlainText(entry, recap);
       void copyRecapPlainTextWithFallback(entry.tail, plain);
     });
     actionsRow.appendChild(copyBtn);

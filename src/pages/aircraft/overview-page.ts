@@ -23,7 +23,6 @@ import {
   updateAircraftFields,
   updateAircraftPhotoBlob
 } from "@entities/aircraft/store";
-import { formatUtcHhMmZ } from "@entities/live-board/model";
 import {
   getEtopsControlVisibility,
   onCompanyPackPrefsChange
@@ -41,6 +40,7 @@ import { createOverviewBottomUtilityBar } from "@pages/aircraft/remove-rail-moda
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import {
@@ -487,7 +487,8 @@ export function mountOverviewPage(container: HTMLElement): void {
 
     if (ac.flightFetchedAt && ac.flightFetchedAt > 0) {
       const isFlightStale = Date.now() - ac.flightFetchedAt > 60 * 60_000;
-      flightFreshnessEl.textContent = `FLIGHT UPDATED ${formatUtcHhMmZ(ac.flightFetchedAt)}`;
+      const stationTz = getStationTimezone(ac.arrivalStation || getHomeStation3());
+      flightFreshnessEl.textContent = `FLIGHT UPDATED ${formatTime24(ac.flightFetchedAt, stationTz)}`;
       flightFreshnessEl.classList.toggle("is-stale", isFlightStale);
       flightFreshnessEl.classList.remove("hidden");
     } else {

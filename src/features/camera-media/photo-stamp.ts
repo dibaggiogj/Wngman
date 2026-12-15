@@ -1,5 +1,10 @@
+import { getHomeStation3 } from "@entities/profile/store";
 import type { PhotoStampContext } from "@features/camera-media/photo-viewer";
-import { toIcaoStation } from "@shared/lib/format";
+import {
+  formatIsoDateTime24,
+  getStationTimezone,
+  toIcaoStation
+} from "@shared/lib/format";
 import {
   encodeCanvasToImageBlob,
   releaseOffscreenCanvas
@@ -26,33 +31,34 @@ export function resolvePhotoCaptureUtcMs(
   return Number.isFinite(fallbackMs) && fallbackMs > 0 ? fallbackMs : Date.now();
 }
 
-export function formatUtcStampDateTime(tsMs: number): string {
-  const date = new Date(Number.isFinite(tsMs) ? tsMs : Date.now());
-  const yyyy = String(date.getUTCFullYear()).padStart(4, "0");
-  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(date.getUTCDate()).padStart(2, "0");
-  const hh = String(date.getUTCHours()).padStart(2, "0");
-  const min = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}Z`;
+export function formatLocalStampDateTime(
+  tsMs: number,
+  stationRaw = ""
+): string {
+  const safeMs = Number.isFinite(tsMs) ? tsMs : Date.now();
+  const tz = getStationTimezone(stationRaw || getHomeStation3());
+  return formatIsoDateTime24(safeMs, tz);
 }
 
 /**
- * Formats non-destructive photo export watermark text strictly in UTC.
+ * Formats non-destructive photo export watermark text in 24-hour local time (hourCycle: "h23").
  * Filters out any empty tail or station segment so a dangling " • " never appears.
  */
-export function formatPhotoUtcWatermark(
+export function formatPhotoLocalWatermark(
   context: PhotoStampContext,
   fallbackMs = Date.now()
 ): string {
   const cleanTail = (context.tail ?? "").trim().toUpperCase();
   const cleanIcao = toIcaoStation(context.stationRaw ?? "");
   const captureMs = resolvePhotoCaptureUtcMs(context, fallbackMs);
-  const utcStr = formatUtcStampDateTime(captureMs);
+  const localStr = formatLocalStampDateTime(captureMs, context.stationRaw ?? "");
 
-  return [cleanTail, cleanIcao, utcStr]
+  return [cleanTail, cleanIcao, localStr]
     .filter((segment) => segment.length > 0)
     .join(" • ");
 }
+
+export const formatPhotoUtcWatermark = formatPhotoLocalWatermark;
 
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
@@ -161,7 +167,7 @@ export async function renderWatermarkedPhotoCopy(
   sourceBlob: Blob,
   context: PhotoStampContext
 ): Promise<Blob> {
-  const stampText = formatPhotoUtcWatermark(context);
+  const stampText = formatPhotoLocalWatermark(context);
   const decoded = await decodeSourceBlob(sourceBlob);
   const canvas = document.createElement("canvas");
   try {

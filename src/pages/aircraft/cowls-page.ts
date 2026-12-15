@@ -16,7 +16,11 @@ import {
   tapAircraftCowlDoorCard,
   verifyAllAircraftCowlsDoors
 } from "@entities/aircraft/store";
-import { getActorStamp, isCrewUnlocked } from "@entities/profile/store";
+import {
+  getActorStamp,
+  getHomeStation3,
+  isCrewUnlocked
+} from "@entities/profile/store";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon } from "@shared/ui/icons";
@@ -27,7 +31,8 @@ function createCowlDoorCardNode(
   aircraftId: string,
   view: EffectiveCowlCardView,
   crewUnlocked: boolean,
-  aircraftIsEtops: boolean
+  aircraftIsEtops: boolean,
+  stationRaw: string
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "cowl-card-wrap";
@@ -80,7 +85,8 @@ function createCowlDoorCardNode(
 
   if (!view.lockedByCore && view.state !== "untouched") {
     const stamp = formatPassiveAttribution(view.attribution, {
-      allowCrewName: crewUnlocked
+      allowCrewName: crewUnlocked,
+      stationRaw
     });
     if (stamp) {
       const stampEl = document.createElement("span");
@@ -198,6 +204,7 @@ export function mountCowlsPage(container: HTMLElement): void {
     syncEtopsSignificantBannerEl(etopsSigBannerEl, ac);
 
     const crewUnlocked = isCrewUnlocked();
+    const stationRaw = ac.arrivalStation || getHomeStation3();
     const cards = getResolvedAircraftCowlCards(ac);
     const engineCards = cards.filter((c) => c.card.section === "ENGINES");
     const doorCards = cards.filter((c) => c.card.section === "DOORS");
@@ -213,7 +220,7 @@ export function mountCowlsPage(container: HTMLElement): void {
       unlistedGrid.className = "cowl-grid";
       for (const view of unlistedCards) {
         unlistedGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops)
+          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw)
         );
       }
       sectionsHost.append(unlistedLbl, unlistedGrid);
@@ -227,7 +234,7 @@ export function mountCowlsPage(container: HTMLElement): void {
       engGrid.className = "cowl-grid";
       for (const view of engineCards) {
         engGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops)
+          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw)
         );
       }
       sectionsHost.append(engLbl, engGrid);
@@ -241,7 +248,7 @@ export function mountCowlsPage(container: HTMLElement): void {
       doorGrid.className = "cowl-grid";
       for (const view of doorCards) {
         doorGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops)
+          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw)
         );
       }
       sectionsHost.append(doorLbl, doorGrid);

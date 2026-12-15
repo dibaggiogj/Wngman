@@ -286,7 +286,7 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
       )
     ).toEqual(["A", "16", "STBY HYDRAULIC PUMP"]);
     expect(dom.querySelector(".cb-row-meta")?.textContent).toMatch(
-      /^\d{2}:\d{2}Z$/
+      /^\d{2}:\d{2}$/
     );
   });
 });

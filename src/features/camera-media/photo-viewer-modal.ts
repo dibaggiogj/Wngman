@@ -223,9 +223,9 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           void loadLazyChunk("PHOTO_STAMP_CHUNK_ERR", () =>
             import("./photo-stamp")
           )
-            .then(({ formatPhotoUtcWatermark }) => {
+            .then(({ formatPhotoLocalWatermark }) => {
               if (!frame.isConnected || !stampOn || Boolean(activeMarkupEditor)) return;
-              stampPreviewEl.textContent = formatPhotoUtcWatermark(ctx);
+              stampPreviewEl.textContent = formatPhotoLocalWatermark(ctx);
               stampPreviewEl.classList.remove("hidden");
             })
             .catch(() => {
@@ -353,7 +353,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             ? "btn-secondary photo-stamp-toggle-btn active"
             : "btn-secondary photo-stamp-toggle-btn";
           stampBtn.textContent = "STAMP";
-          stampBtn.title = "TOGGLE TAIL / UTC EXPORT WATERMARK";
+          stampBtn.title = "TOGGLE TAIL / TIME EXPORT WATERMARK";
           stampBtn.setAttribute("aria-label", "TOGGLE EXPORT WATERMARK STAMP");
           stampBtn.setAttribute("aria-pressed", String(stampOn));
           stampBtn.addEventListener("click", () => {

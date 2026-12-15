@@ -1,4 +1,6 @@
+import { getHomeStation3 } from "@entities/profile/store";
 import { LIMITS } from "@shared/config/constants";
+import { formatTime24, getStationTimezone } from "@shared/lib/format";
 
 export interface AircraftTimer {
   readonly id: string;
@@ -109,7 +111,7 @@ export function formatPassiveAttribution(
       }
     | null
     | undefined,
-  options: { readonly allowCrewName: boolean }
+  options: { readonly allowCrewName: boolean; readonly stationRaw?: string }
 ): string {
   if (
     !item ||
@@ -119,14 +121,15 @@ export function formatPassiveAttribution(
   ) {
     return "";
   }
-  const utc = formatUtcHhMmZ(item.updatedAt);
+  const tz = getStationTimezone(options.stationRaw || getHomeStation3());
+  const local = formatTime24(item.updatedAt, tz);
   if (options.allowCrewName) {
     const name = cleanMechanicCallsign(item.updatedBy);
     if (name && name !== "MECH") {
-      return `${name} • ${utc}`;
+      return `${name} • ${local}`;
     }
   }
-  return utc;
+  return local;
 }
 
 export function summarizeOpenPeerAttribution(

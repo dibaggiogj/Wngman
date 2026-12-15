@@ -23,7 +23,11 @@ import {
   getLotoConfig,
   getLotoTypeById
 } from "@entities/loto-config/store";
-import { getActorStamp, isCrewUnlocked } from "@entities/profile/store";
+import {
+  getActorStamp,
+  getHomeStation3,
+  isCrewUnlocked
+} from "@entities/profile/store";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import type { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -39,7 +43,8 @@ function buildLotoRowElement(
   aircraftId: string,
   item: AircraftLotoItem,
   crewUnlocked: boolean,
-  aircraftIsEtops: boolean
+  aircraftIsEtops: boolean,
+  stationRaw: string
 ): HTMLElement {
   const rowWrap = document.createElement("div");
   rowWrap.className = "loto-row-wrap";
@@ -111,7 +116,10 @@ function buildLotoRowElement(
     cardBtn.appendChild(tagsRow);
   }
 
-  const stamp = formatPassiveAttribution(item, { allowCrewName: crewUnlocked });
+  const stamp = formatPassiveAttribution(item, {
+    allowCrewName: crewUnlocked,
+    stationRaw
+  });
   if (stamp) {
     const metaLine = document.createElement("div");
     metaLine.className = "item-passive-stamp slashed-nums";
@@ -512,6 +520,7 @@ export function mountLotoPage(container: HTMLElement): void {
     backBtn.title = `BACK TO ${ac.tail}`;
     syncEtopsSignificantBannerEl(etopsSigBannerEl, ac);
     const crewUnlocked = isCrewUnlocked();
+    const stationRaw = ac.arrivalStation || getHomeStation3();
 
     const sorted = [...ac.loto].sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
@@ -553,7 +562,7 @@ export function mountLotoPage(container: HTMLElement): void {
         listsHost.appendChild(devHead);
         for (const item of devItems) {
           listsHost.appendChild(
-            buildLotoRowElement(ac.id, item, crewUnlocked, ac.etops)
+            buildLotoRowElement(ac.id, item, crewUnlocked, ac.etops, stationRaw)
           );
         }
       }

@@ -364,17 +364,23 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
     expect(note1?.openedBy).toBe("SMITH J");
     expect(note1?.updatedBy).toBe("SMITH J");
 
-    // Solo mode (!isCrewUnlocked()) -> UTC timestamp ONLY ("04:12Z"), NEVER printing mechanic's own name
+    // Solo mode (!isCrewUnlocked()) -> local 24h timestamp ONLY ("22:12" CST at KDAL, zero Z, zero own name)
     expect(
       formatPassiveAttribution(afterSmith.cowlDoorMeta[firstCowlId], { allowCrewName: false })
-    ).toBe("04:12Z");
-    expect(formatPassiveAttribution(loto1, { allowCrewName: false })).toBe("04:12Z");
-    expect(formatPassiveAttribution(note1, { allowCrewName: false })).toBe("04:12Z");
+    ).toBe("22:12");
+    expect(formatPassiveAttribution(loto1, { allowCrewName: false })).toBe("22:12");
+    expect(formatPassiveAttribution(note1, { allowCrewName: false })).toBe("22:12");
 
-    // Crew unlocked -> "[NAME] • HH:MMZ"
+    // Crew unlocked -> "[NAME] • HH:MM" local 24h (zero trailing Z; midnight h23 "00:05" never "24:05")
     expect(
       formatPassiveAttribution(afterSmith.cowlDoorMeta[firstCowlId], { allowCrewName: true })
-    ).toBe("SMITH J • 04:12Z");
+    ).toBe("SMITH J • 22:12");
+    expect(
+      formatPassiveAttribution(
+        { updatedBy: "SMITH J", updatedAt: Date.UTC(2026, 11, 8, 6, 5, 0) },
+        { allowCrewName: true, stationRaw: "KDAL" }
+      )
+    ).toBe("SMITH J • 00:05");
 
     // 2. Peer attribution summary for Q24.3 when JONES M inspects open items opened by SMITH J & BROWN K
     await updateProfile({ lastName: "JONES", firstInitial: "M", crewToken: "MOCK_CREW_JWT" });
@@ -408,7 +414,7 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
       peerNames: ["SMITH J"]
     });
 
-    // 3. JONES M verifies items at 05:45Z -> updatedBy + updatedAt update to JONES M • 05:45Z while openedBy stays SMITH J
+    // 3. JONES M verifies items at 05:45Z (23:45 CST at KDAL) -> updatedBy + updatedAt update to JONES M • 23:45 while openedBy stays SMITH J
     const verifyTs = Date.UTC(2026, 11, 8, 5, 45, 0);
     vi.spyOn(Date, "now").mockReturnValue(verifyTs);
 
@@ -424,20 +430,20 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
     });
     expect(
       formatPassiveAttribution(afterJones.cowlDoorMeta[firstCowlId], { allowCrewName: true })
-    ).toBe("JONES M • 05:45Z");
+    ).toBe("JONES M • 23:45");
 
     const updatedLoto1 = afterJones.loto.find((l) => l.id === loto1!.id)!;
     expect(updatedLoto1.openedBy).toBe("SMITH J");
     expect(updatedLoto1.updatedBy).toBe("JONES M");
     expect(formatPassiveAttribution(updatedLoto1, { allowCrewName: true })).toBe(
-      "JONES M • 05:45Z"
+      "JONES M • 23:45"
     );
 
     const updatedNote1 = afterJones.notes.find((n) => n.id === note1!.id)!;
     expect(updatedNote1.openedBy).toBe("SMITH J");
     expect(updatedNote1.updatedBy).toBe("JONES M");
     expect(formatPassiveAttribution(updatedNote1, { allowCrewName: true })).toBe(
-      "JONES M • 05:45Z"
+      "JONES M • 23:45"
     );
   });
 });
