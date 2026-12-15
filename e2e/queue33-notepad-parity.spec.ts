@@ -235,6 +235,7 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
         )!;
         const utilRect = util.getBoundingClientRect();
         const clearRect = clear.getBoundingClientRect();
+        const camRect = cam.getBoundingClientRect();
         const listRect = list.getBoundingClientRect();
         const stripRect = strip.getBoundingClientRect();
         const bodySt = getComputedStyle(body);
@@ -245,7 +246,7 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
           belowNotesAndPhotos:
             utilRect.top >= listRect.bottom - 1 && utilRect.top >= stripRect.bottom - 1,
           compactWidthRatio: clearRect.width / utilRect.width,
-          rightAlignedDeltaPx: Math.abs(utilRect.right - clearRect.right),
+          rightAlignedDeltaPx: Math.abs(camRect.right - clearRect.right),
           clearW: clearRect.width,
           clearH: clearRect.height,
           hairlineWidth: utilSt.borderTopWidth,
@@ -352,12 +353,15 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
         const clearRect = document
           .querySelector("#page-overview .notepad-clear-btn")!
           .getBoundingClientRect();
+        const camRect = document
+          .querySelector("#page-overview .notepad-collapse-head .btn-notepad-cam")!
+          .getBoundingClientRect();
         const closeoutRect = document
           .getElementById("btn-ac-closeout")!
           .getBoundingClientRect();
         return {
           widthRatio: clearRect.width / utilRect.width,
-          rightDeltaPx: Math.abs(utilRect.right - clearRect.right),
+          rightDeltaPx: Math.abs(camRect.right - clearRect.right),
           aboveBottomUtil: clearRect.bottom < closeoutRect.top
         };
       });

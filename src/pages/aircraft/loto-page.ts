@@ -25,7 +25,7 @@ import {
 } from "@entities/loto-config/store";
 import { getActorStamp, isCrewUnlocked } from "@entities/profile/store";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
-import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
+import type { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
@@ -467,7 +467,34 @@ export function mountLotoPage(container: HTMLElement): void {
     })();
   });
 
+  let cbRenderFn: typeof renderTaskCardCbSection | null = null;
+  let cbLoadPromise: Promise<typeof renderTaskCardCbSection | null> | null =
+    null;
+  let lotoRenderSeq = 0;
+
+  const ensureCbRenderer = (): Promise<
+    typeof renderTaskCardCbSection | null
+  > => {
+    if (cbRenderFn) return Promise.resolve(cbRenderFn);
+    if (!cbLoadPromise) {
+      cbLoadPromise = loadLazyChunk("LOTO_CB_TABLE", () =>
+        import("@pages/aircraft/loto-cb-table")
+      )
+        .then((mod) => {
+          cbRenderFn = mod.renderTaskCardCbSection;
+          return cbRenderFn;
+        })
+        .catch(() => {
+          cbLoadPromise = null;
+          return null;
+        });
+    }
+    return cbLoadPromise;
+  };
+
   const renderLotoLists = (): void => {
+    lotoRenderSeq += 1;
+    const seq = lotoRenderSeq;
     const ac = getActiveAircraft();
     if (!ac) {
       if (!container.classList.contains("hidden")) {
@@ -507,7 +534,17 @@ export function mountLotoPage(container: HTMLElement): void {
       listsHost.appendChild(empty);
     } else {
       if (cbItems.length > 0) {
-        listsHost.appendChild(renderTaskCardCbSection(ac, cbItems));
+        if (cbRenderFn) {
+          listsHost.appendChild(cbRenderFn(ac, cbItems));
+        } else {
+          const cbSlot = document.createElement("div");
+          listsHost.appendChild(cbSlot);
+          void ensureCbRenderer().then((fn) => {
+            if (seq === lotoRenderSeq && fn && cbSlot.isConnected) {
+              cbSlot.replaceWith(fn(ac, cbItems));
+            }
+          });
+        }
       }
       if (devItems.length > 0) {
         const devHead = document.createElement("div");
@@ -530,6 +567,7 @@ export function mountLotoPage(container: HTMLElement): void {
   onAppEvent("navigate", ({ page }) => {
     if (page === "loto") {
       setFormExpanded(false);
+      void ensureCbRenderer();
     }
   });
   onAppEvent("aircraft_changed", renderLotoLists);

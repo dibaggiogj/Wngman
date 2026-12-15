@@ -15,7 +15,7 @@ const VIEWPORTS = [
 
 async function expectTouch44(loc: Locator, label?: string): Promise<void> {
   await expect(loc, label).toBeVisible();
-  const box = await loc.boundingBox();
+  const box = (await loc.boundingBox()) ?? (await loc.boundingBox());
   expect(box, label).not.toBeNull();
   expect(box!.width, `${label ?? "target"} width >= 44px`).toBeGreaterThanOrEqual(43.5);
   expect(box!.height, `${label ?? "target"} height >= 44px`).toBeGreaterThanOrEqual(43.5);
@@ -590,6 +590,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
 
     // 4. Wide Display (> 700px: 844x390 & 834x1194): GATE / ETA columns + right-aligned icon-only ◆ button opening STATUS DETAIL MODAL
     await page.click("#rail-btn-home");
+    await expect(page.locator("#btn-live-board-refresh")).toBeEnabled();
     for (const wideVp of [
       { width: 844, height: 390 },
       { width: 834, height: 1194 }

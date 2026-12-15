@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatPassiveAttribution } from "@entities/aircraft/model";
 import {
   addAircraftLotoItem,
   addAircraftNote,
@@ -19,6 +20,7 @@ import {
   LIVE_BOARD_INACTIVITY_MS,
   compareTailsNaturalNumeric,
   formatLiveBoardCrewSummary,
+  formatUtcHhMmZ,
   loadCachedLiveBoardSnapshot,
   partitionAndSortLiveBoard,
   purgeCachedLiveBoards,
@@ -45,7 +47,12 @@ import {
   PROFILE_PADLOCK_HOLD_MS,
   createCollapsibleProfileCard
 } from "@pages/profile/profile-card-lock";
+import {
+  createNotepadPhotosWidget,
+  formatNotepadLocalAttribution
+} from "@pages/shared/notepad-widget";
 import { HOLD_CONFIRM_MS, IDB_STORES } from "@shared/config/constants";
+import { formatDateTime24 } from "@shared/lib/format";
 import { idbClear } from "@shared/storage/idb";
 import { closeAllModals } from "@shared/ui/toast-modal";
 
@@ -513,5 +520,78 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
         companyEtopsMode: "by_tail"
       })
     ).toBe(true);
+  });
+
+  it("Q38.2: formats NOTEPAD timestamps in 24-hour local ramp time (HH:MM) on full-bleed flat canvas while keeping COWLS, LOTO, STATUS DETAIL, and LOCAL WORK HISTORY in UTC", () => {
+    // 2026-06-15T20:42:00Z -> KDAL (CDT, UTC-5) = 15:42; PHNL (HST, UTC-10) = 10:42
+    const ts = Date.UTC(2026, 5, 15, 20, 42, 0);
+
+    expect(
+      formatNotepadLocalAttribution(
+        { updatedBy: "SMITH J", updatedAt: ts },
+        { allowCrewName: false, stationRaw: "KDAL" }
+      )
+    ).toBe("15:42");
+    expect(
+      formatNotepadLocalAttribution(
+        { updatedBy: "SMITH J", updatedAt: ts },
+        { allowCrewName: true, stationRaw: "KDAL" }
+      )
+    ).toBe("SMITH J • 15:42");
+    expect(
+      formatNotepadLocalAttribution(
+        { updatedBy: "MECH", updatedAt: ts },
+        { allowCrewName: true, stationRaw: "PHNL" }
+      )
+    ).toBe("10:42");
+    expect(
+      formatNotepadLocalAttribution(
+        { updatedBy: "SMITH J", updatedAt: 0 },
+        { allowCrewName: true, stationRaw: "KDAL" }
+      )
+    ).toBe("");
+
+    // Official UTC timestamps untouched on COWLS / LOTO, STATUS DETAIL, and LOCAL WORK HISTORY
+    expect(
+      formatPassiveAttribution(
+        { updatedBy: "SMITH J", updatedAt: ts },
+        { allowCrewName: true }
+      )
+    ).toBe("SMITH J • 20:42Z");
+    expect(formatUtcHhMmZ(ts)).toBe("20:42Z");
+    expect(`${formatDateTime24(ts, "UTC")}Z`).toBe("06/15 20:42Z");
+
+    // Full-bleed flat NOTEPAD DOM contract (zero .card outer box, secondary .note-meta local stamp)
+    const widget = createNotepadPhotosWidget({
+      titlePrefix: "HOME",
+      stationForClock: () => "DAL",
+      getNotes: () => [
+        {
+          id: "n1",
+          text: "CHECK IDG #1 OIL FILTER BYPASS INDICATOR",
+          done: false,
+          by: "SMITH J",
+          doneBy: "",
+          createdAt: ts,
+          updatedAt: ts,
+          doneAt: 0,
+          updatedBy: "SMITH J"
+        }
+      ],
+      getPhotos: () => [],
+      onAddNote: async () => {},
+      onToggleNote: async () => {},
+      onCapturePhoto: async () => {},
+      onLoadPhotoBlob: async () => null,
+      onDeletePhoto: async () => {},
+      onClearAll: async () => {}
+    });
+    widget.refresh();
+    expect(widget.cardEl.classList.contains("dl-full-bleed")).toBe(true);
+    expect(widget.cardEl.classList.contains("card")).toBe(false);
+    expect(
+      widget.cardEl.querySelector(".note-row .note-meta")?.textContent
+    ).toBe("15:42");
+    widget.destroy();
   });
 });

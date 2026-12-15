@@ -523,17 +523,17 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.fill("#page-home .notepad-input-row input", "PICK UP CALIBRATED TORQUE WRENCH");
     await page.click("#page-home .notepad-add-btn");
     await expect(page.locator("#page-home .note-row .item-passive-stamp")).toHaveText(
-      /^\d{2}:\d{2}Z$/
+      /^\d{2}:\d{2}$/
     );
 
     await page.fill("#home-tail-input", "N737SW");
     await page.click("#btn-home-add-ac");
 
-    // 1. Solo Mode (!isCrewUnlocked()): COWLS, LOTO (OEM C/B + PIN), and A/C NOTEPAD show UTC-ONLY "HH:MMZ" (zero own name!)
+    // 1. Solo Mode (!isCrewUnlocked()): COWLS & LOTO show UTC-ONLY "HH:MMZ"; NOTEPAD shows 24h local "HH:MM" (zero own name!)
     await page.fill("#page-overview .notepad-input-row input", "INSPECT #1 IDG FILTER");
     await page.click("#page-overview .notepad-add-btn");
     await expect(page.locator("#page-overview .note-row .item-passive-stamp")).toHaveText(
-      /^\d{2}:\d{2}Z$/
+      /^\d{2}:\d{2}$/
     );
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
@@ -568,12 +568,12 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
 
     await page.click("#rail-btn-home");
     await expect(page.locator("#page-home .note-row .item-passive-stamp")).toHaveText(
-      /^\d{2}:\d{2}Z$/
+      /^\d{2}:\d{2}$/
     );
 
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
     await expect(page.locator("#page-overview .note-row .item-passive-stamp")).toHaveText(
-      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}Z$/
+      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}$/
     );
 
     // Check 360x800 2-column COWLS / DOORS alignment when only 1 card in row has a long surname stamp (and when both do)

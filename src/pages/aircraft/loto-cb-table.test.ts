@@ -6,7 +6,10 @@ import {
   setCbDisplayFormat
 } from "@entities/loto-config/store";
 import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
-import { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
+import {
+  buildCbGridTemplate,
+  renderTaskCardCbSection
+} from "@pages/aircraft/loto-cb-table";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
 
@@ -243,5 +246,47 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
       gridLoc: "ECB-12",
       canonicalLocation: "SPDA1 • ECB-12"
     });
+  });
+
+  it("Q38.2: locks ROW | COL | NAME onto one shared fixed-track --cb-grid-cols CSS Grid inside bounded C/B cards across B 6 and A 16", () => {
+    expect(
+      buildCbGridTemplate([
+        { role: "row", header: "ROW" },
+        { role: "col", header: "COL" },
+        { role: "name", header: "NAME" }
+      ])
+    ).toBe("2.65rem 2.85rem minmax(0, 1fr)");
+
+    const cbB6 = makeCbItem("P18-2 B6", "WEATHER RADAR");
+    const cbA16 = {
+      ...makeCbItem("P18-2 A16", "STBY HYDRAULIC PUMP"),
+      done: true
+    };
+    const dom = renderTaskCardCbSection(
+      { id: "ac_b738_q38", fleet: "737-800" },
+      [cbB6, cbA16]
+    );
+    const panelGroup = dom.querySelector<HTMLElement>(".cb-panel-group");
+    expect(panelGroup).not.toBeNull();
+    expect(panelGroup!.style.getPropertyValue("--cb-grid-cols")).toBe(
+      "2.65rem 2.85rem minmax(0, 1fr)"
+    );
+
+    const cards = Array.from(dom.querySelectorAll(".loto-card.cb-row-btn"));
+    expect(cards).toHaveLength(2);
+    expect(dom.querySelectorAll(".loto-del-x")).toHaveLength(2);
+    expect(
+      Array.from(cards[0]!.querySelectorAll(".cb-cell")).map((c) =>
+        c.textContent?.trim()
+      )
+    ).toEqual(["B", "6", "WEATHER RADAR"]);
+    expect(
+      Array.from(cards[1]!.querySelectorAll(".cb-cell")).map((c) =>
+        c.textContent?.trim()
+      )
+    ).toEqual(["A", "16", "STBY HYDRAULIC PUMP"]);
+    expect(dom.querySelector(".cb-row-meta")?.textContent).toMatch(
+      /^\d{2}:\d{2}Z$/
+    );
   });
 });

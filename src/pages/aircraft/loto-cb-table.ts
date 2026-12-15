@@ -39,21 +39,26 @@ function getVisibleColumns(
   return cols;
 }
 
-function buildCbGridTemplate(cols: readonly LotoFormatColumnDef[]): string {
+export function buildCbGridTemplate(
+  cols: readonly LotoFormatColumnDef[]
+): string {
+  const hasCoordCols = cols.some(
+    (c) => c.role === "row" || c.role === "col" || c.role === "grid"
+  );
   return cols
     .map((col) => {
       switch (col.role) {
         case "row":
-          return "minmax(22px, 0.34fr)";
+          return "2.65rem";
         case "col":
-          return "minmax(24px, 0.38fr)";
+          return "2.85rem";
         case "grid":
-          return "minmax(32px, 0.54fr)";
+          return "3.8rem";
         case "panel":
-          return "minmax(38px, 0.72fr)";
+          return hasCoordCols ? "5.2rem" : "minmax(5.2rem, 0.65fr)";
         case "name":
         default:
-          return "minmax(0, 2.3fr)";
+          return "minmax(0, 1fr)";
       }
     })
     .join(" ");
@@ -99,8 +104,7 @@ function resolveCellText(
 }
 
 function buildTableColumnHeaderStrip(
-  cols: readonly LotoFormatColumnDef[],
-  gridTemplate: string
+  cols: readonly LotoFormatColumnDef[]
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "cb-table-head-wrap";
@@ -114,7 +118,6 @@ function buildTableColumnHeaderStrip(
 
   const headGrid = document.createElement("div");
   headGrid.className = "cb-table-head-grid";
-  headGrid.style.gridTemplateColumns = gridTemplate;
 
   for (const col of cols) {
     const span = document.createElement("span");
@@ -138,7 +141,6 @@ function buildCbDataRow(
   item: AircraftLotoItem,
   coords: ResolvedCbCoordinates,
   cols: readonly LotoFormatColumnDef[],
-  gridTemplate: string,
   crewUnlocked: boolean,
   aircraftIsEtops: boolean
 ): HTMLElement {
@@ -165,7 +167,6 @@ function buildCbDataRow(
 
   const mainGrid = document.createElement("div");
   mainGrid.className = "cb-row-main-grid";
-  mainGrid.style.gridTemplateColumns = gridTemplate;
 
   const hasBothRowAndColCols =
     cols.some((c) => c.role === "row") && cols.some((c) => c.role === "col");
@@ -284,6 +285,33 @@ export function renderTaskCardCbSection(
     coords: resolveStructuredCbFields(item)
   }));
 
+  const renderSortedRowsStack = (
+    rows: readonly { item: AircraftLotoItem; coords: ResolvedCbCoordinates }[]
+  ): HTMLElement => {
+    const sorted = [...rows].sort((a, b) =>
+      a.item.done !== b.item.done
+        ? a.item.done
+          ? 1
+          : -1
+        : a.item.createdAt - b.item.createdAt
+    );
+    const stack = document.createElement("div");
+    stack.className = "cb-panel-rows";
+    for (const entry of sorted) {
+      stack.appendChild(
+        buildCbDataRow(
+          ac.id,
+          entry.item,
+          entry.coords,
+          visibleCols,
+          crewUnlocked,
+          aircraftIsEtops
+        )
+      );
+    }
+    return stack;
+  };
+
   if (activeFormat.layoutMode === "panel_grouped") {
     const groups = new Map<
       string,
@@ -313,6 +341,7 @@ export function renderTaskCardCbSection(
     for (const [panelKey, group] of orderedPanels) {
       const panelBlock = document.createElement("div");
       panelBlock.className = "cb-panel-group";
+      panelBlock.style.setProperty("--cb-grid-cols", gridTemplate);
 
       const panelHdr = document.createElement("div");
       panelHdr.className = "cb-panel-header";
@@ -327,32 +356,13 @@ export function renderTaskCardCbSection(
         panelMeta,
         `${activeFormat.panelGroupLabel || "PANEL"} • ${group.rows.length}`
       );
-
       panelHdr.append(panelTitle, panelMeta);
-      panelBlock.appendChild(panelHdr);
-      panelBlock.appendChild(buildTableColumnHeaderStrip(visibleCols, gridTemplate));
 
-      const sortedRows = [...group.rows].sort((a, b) => {
-        if (a.item.done !== b.item.done) return a.item.done ? 1 : -1;
-        return a.item.createdAt - b.item.createdAt;
-      });
-
-      const rowsStack = document.createElement("div");
-      rowsStack.className = "cb-panel-rows";
-      for (const entry of sortedRows) {
-        rowsStack.appendChild(
-          buildCbDataRow(
-            ac.id,
-            entry.item,
-            entry.coords,
-            visibleCols,
-            gridTemplate,
-            crewUnlocked,
-            aircraftIsEtops
-          )
-        );
-      }
-      panelBlock.appendChild(rowsStack);
+      panelBlock.append(
+        panelHdr,
+        buildTableColumnHeaderStrip(visibleCols),
+        renderSortedRowsStack(group.rows)
+      );
       section.appendChild(panelBlock);
     }
 
@@ -361,29 +371,11 @@ export function renderTaskCardCbSection(
 
   const tableBlock = document.createElement("div");
   tableBlock.className = "cb-panel-group cb-inline-group";
-  tableBlock.appendChild(buildTableColumnHeaderStrip(visibleCols, gridTemplate));
-
-  const sortedInline = [...enriched].sort((a, b) => {
-    if (a.item.done !== b.item.done) return a.item.done ? 1 : -1;
-    return a.item.createdAt - b.item.createdAt;
-  });
-
-  const rowsStack = document.createElement("div");
-  rowsStack.className = "cb-panel-rows";
-  for (const entry of sortedInline) {
-    rowsStack.appendChild(
-      buildCbDataRow(
-        ac.id,
-        entry.item,
-        entry.coords,
-        visibleCols,
-        gridTemplate,
-        crewUnlocked,
-        aircraftIsEtops
-      )
-    );
-  }
-  tableBlock.appendChild(rowsStack);
+  tableBlock.style.setProperty("--cb-grid-cols", gridTemplate);
+  tableBlock.append(
+    buildTableColumnHeaderStrip(visibleCols),
+    renderSortedRowsStack(enriched)
+  );
   section.appendChild(tableBlock);
 
   return section;

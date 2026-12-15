@@ -1,4 +1,4 @@
-import { formatPassiveAttribution } from "@entities/aircraft/model";
+import { cleanMechanicCallsign } from "@entities/aircraft/model";
 import type {
   ChecklistNoteItem,
   LocalPhotoMeta
@@ -12,6 +12,7 @@ import {
 } from "@features/camera-media/photo-viewer";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
+import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import {
@@ -47,15 +48,28 @@ export interface NotepadWidgetHandle {
   readonly destroy: () => void;
 }
 
+export function formatNotepadLocalAttribution(
+  item: { readonly updatedBy?: string; readonly updatedAt?: number } | null | undefined,
+  options: { readonly allowCrewName: boolean; readonly stationRaw: string }
+): string {
+  const ts = Number(item?.updatedAt);
+  if (!Number.isFinite(ts) || ts <= 0) return "";
+  const local = formatTime24(ts, getStationTimezone(options.stationRaw));
+  if (options.allowCrewName) {
+    const name = cleanMechanicCallsign(item?.updatedBy);
+    if (name && name !== "MECH") return `${name} • ${local}`;
+  }
+  return local;
+}
+
 export function createNotepadPhotosWidget(
   config: NotepadWidgetConfig
 ): NotepadWidgetHandle {
   let isExpanded = true;
 
   const cardEl = document.createElement("div");
-  cardEl.className = "card notepad-card";
+  cardEl.className = "notepad-card dl-full-bleed";
 
-  // Collapsible NOTEPAD Header (Left-paired chevron SVG + persistent right CAMERA; default expanded)
   const collapseRow = document.createElement("div");
   collapseRow.className = "notepad-collapse-head";
   collapseRow.dataset.singleRow = "true";
@@ -72,7 +86,6 @@ export function createNotepadPhotosWidget(
   const chevronSpan = document.createElement("span");
   chevronSpan.className = "notepad-collapse-chevron";
   setDisclosureChevron(chevronSpan, true);
-
   toggleBtn.append(titleSpan, chevronSpan);
 
   const camBtn = document.createElement("button");
@@ -81,15 +94,11 @@ export function createNotepadPhotosWidget(
   setButtonIcon(camBtn, "camera", "OPEN CAMERA", {
     title: "OPEN REAR CAMERA"
   });
-
   collapseRow.append(toggleBtn, camBtn);
 
   const bodyWrap = document.createElement("div");
   bodyWrap.className = "notepad-body";
 
-  // Row 1 inside body: [ INPUT ] [ MIC ] [ + ] across BOTH Compact & Wide (G-10)
-  // Preserves `.notepad-input-row` (`display: contents`) around [noteInput, addBtn]
-  // so protected `#page-home .notepad-input-row button` uniquely matches `+`.
   const composerRow = document.createElement("div");
   composerRow.className = "notepad-composer-row";
   composerRow.dataset.singleRow = "true";
@@ -111,14 +120,12 @@ export function createNotepadPhotosWidget(
   addBtn.type = "button";
   addBtn.className = "btn-primary btn-icon-sq notepad-add-btn";
   setButtonIcon(addBtn, "plus", "ADD NOTE");
-
   inputRow.append(noteInput, addBtn);
 
   const micBtn = document.createElement("button");
   micBtn.type = "button";
   micBtn.className = "btn-notepad-mic";
   setButtonIcon(micBtn, "mic", "HOLD: VOICE → NOTE");
-
   composerRow.append(inputRow, micBtn);
 
   const checklistEl = document.createElement("ul");
@@ -249,6 +256,7 @@ export function createNotepadPhotosWidget(
     const notes = config.getNotes();
     const photos = config.getPhotos();
     const allowCrewName = Boolean(config.allowCrewAttribution?.());
+    const stationRaw = config.stationForClock();
     const isEmpty = notes.length === 0 && photos.length === 0;
 
     utilityRow.classList.toggle("hidden", isEmpty);
@@ -273,7 +281,10 @@ export function createNotepadPhotosWidget(
       textSpan.textContent = item.text;
       body.appendChild(textSpan);
 
-      const stamp = formatPassiveAttribution(item, { allowCrewName });
+      const stamp = formatNotepadLocalAttribution(item, {
+        allowCrewName,
+        stationRaw
+      });
       if (stamp) {
         const metaSpan = document.createElement("div");
         metaSpan.className = "item-passive-stamp note-meta slashed-nums";
@@ -283,11 +294,9 @@ export function createNotepadPhotosWidget(
       }
 
       li.append(check, body);
-
       li.addEventListener("click", () => {
         void config.onToggleNote(item.id);
       });
-
       checklistEl.appendChild(li);
     }
 
