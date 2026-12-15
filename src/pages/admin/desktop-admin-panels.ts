@@ -1,3 +1,4 @@
+import type { TechnicalDiagnosticsSnapshot } from "@features/feedback/diagnostics-report";
 import {
   handleAdminAuthFailure,
   isAdminSessionUnlocked,
@@ -8,16 +9,13 @@ import {
   renderAdminCrewSecurityTab,
   renderAdminFlightQuotaTab
 } from "@pages/admin/admin-tabs";
-import { FEEDBACK_RATING_CATEGORIES } from "@shared/config/constants";
-import { formatDateTime24 } from "@shared/lib/format";
 import { apiFetchJson } from "@shared/lib/http";
-import { createUiIcon } from "@shared/ui/icons";
 import {
+  TOAST_CUE_MS,
   openConfirmModal,
   openCustomModal,
   showToast
 } from "@shared/ui/toast-modal";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 interface AdminLoginResponse {
   readonly ok: boolean;
@@ -32,17 +30,22 @@ interface AdminSummaryResponse {
   readonly unsubmittedCosts: number;
 }
 
-interface AdminFeedbackItem {
+export interface AdminFeedbackItem {
   readonly id: string;
-  readonly category: string;
-  readonly status: string;
-  readonly station?: string;
+  readonly reportCode?: string;
+  readonly type?: "bug" | "suggestion";
+  readonly area?: string;
+  readonly flags?: {
+    readonly offline?: boolean;
+    readonly always?: boolean;
+  };
+  readonly category?: string;
+  readonly status?: string;
   readonly appVersion?: string;
   readonly title?: string;
+  readonly description?: string;
   readonly message?: string;
-  readonly severity?: string;
-  readonly diagnostics?: string;
-  readonly ratings?: Readonly<Record<string, number>>;
+  readonly diagnostics?: TechnicalDiagnosticsSnapshot | string;
   readonly createdAt: number;
 }
 
@@ -52,13 +55,181 @@ interface AdminFeedbackResponse {
   readonly summary: {
     readonly total: number;
     readonly openCount: number;
-    readonly averages: Readonly<Record<string, number>>;
   };
 }
 
 export interface AdminFeedbackFilterState {
   category: string;
   status: string;
+}
+
+function formatUtcTimestamp(ms: number): string {
+  const safeMs = Number.isFinite(ms) && ms > 0 ? ms : Date.now();
+  return new Date(safeMs).toISOString().replace("T", " ").slice(0, 19) + " UTC";
+}
+
+function resolveFeedbackTypeLabel(item: AdminFeedbackItem): "BUG" | "SUGGESTION" {
+  if (item.type === "bug" || (item.category ?? "").toUpperCase() === "BUG") {
+    return "BUG";
+  }
+  return "SUGGESTION";
+}
+
+function resolveFeedbackBuildLabel(item: AdminFeedbackItem): string {
+  if (
+    item.diagnostics &&
+    typeof item.diagnostics === "object" &&
+    typeof item.diagnostics.build === "string" &&
+    item.diagnostics.build
+  ) {
+    return item.diagnostics.build;
+  }
+  return item.appVersion || "2.0.0";
+}
+
+function resolveFeedbackDescription(item: AdminFeedbackItem): string {
+  const desc = (item.description ?? item.message ?? "").trim();
+  const title = (item.title ?? "").trim();
+  if (title && desc && !desc.startsWith(title)) return `${title} — ${desc}`;
+  return desc || title || "(NO DESCRIPTION)";
+}
+
+export function formatStructuredDiagnosticsSummaryText(
+  diag: TechnicalDiagnosticsSnapshot
+): string {
+  const persisted =
+    diag.storagePersisted === null
+      ? "UNKNOWN"
+      : diag.storagePersisted
+        ? "YES"
+        : "NO";
+  const quota = diag.quotaPct !== null ? `${diag.quotaPct}%` : "UNKNOWN";
+  const backup =
+    diag.lastBackupDaysAgo !== null ? `${diag.lastBackupDaysAgo}d` : "NEVER";
+  const pack = diag.companyPackInstalled
+    ? `YES (v${diag.companyPackSchemaVersion ?? 1})`
+    : "NO";
+  const corr = diag.apiCorrelation
+    ? `${diag.apiCorrelation.path} (${diag.apiCorrelation.status}) | cf-ray=${diag.apiCorrelation.cfRay ?? "none"} | X-Request-Id=${diag.apiCorrelation.requestId ?? "none"} @${diag.apiCorrelation.atUtc}`
+    : "NONE";
+  const crumbs =
+    diag.breadcrumbs.length === 0
+      ? "NONE"
+      : diag.breadcrumbs.map((b) => `${b.atUtc} ${b.event}`).join("\n  ");
+  const errs =
+    diag.errors.length === 0
+      ? "NONE"
+      : diag.errors
+          .map((e) => {
+            const st = e.status ? `(${e.status})` : "";
+            const dt = e.detail ? ` [${e.detail}]` : "";
+            return `${e.atUtc} ${e.scope}:${e.code}${st}${dt}`;
+          })
+          .join("\n  ");
+
+  return [
+    `RUNTIME: ${diag.build} (${diag.env}) | ${diag.platform} | ${diag.viewport} | Scale=${diag.uiScale}% | Theme=${diag.theme.toUpperCase()} | Online=${diag.online ? "YES" : "NO"} | SW=${diag.swState} (${diag.swCacheVersion})`,
+    `STORAGE: ${diag.storageBackend} | Persisted=${persisted} | Quota=${quota} | Private=${diag.privateMode ? "YES" : "NO"} | LastBackup=${backup}`,
+    `COUNTS: Page=${diag.activePage} | Modal=${diag.activeModal ?? "none"} | Tails=${diag.openTailsCount} | Docs=${diag.libraryDocsCount} | Tasks=${diag.tasksCount} | Outbox=${diag.pendingOutboxCount} | Comms=${diag.commsState} | Voice=${diag.voiceMode} | Pack=${pack} | ETOPS=${diag.etopsEnabled ? "YES" : "NO"}`,
+    `API CORRELATION: ${corr}`,
+    `BREADCRUMBS (${diag.breadcrumbs.length}):\n  ${crumbs}`,
+    `ERRORS (${diag.errors.length}):\n  ${errs}`
+  ].join("\n");
+}
+
+export function formatFeedbackItemForBugTriageMarkdown(
+  item: AdminFeedbackItem
+): string {
+  const code = item.reportCode || item.id;
+  const utc = formatUtcTimestamp(item.createdAt);
+  const typeLabel = resolveFeedbackTypeLabel(item);
+  const typeArea = item.area ? `${typeLabel} • ${item.area}` : typeLabel;
+  const flagParts: string[] = [];
+  if (item.flags?.offline) flagParts.push("OFFLINE");
+  if (item.flags?.always) flagParts.push("ALWAYS");
+  const flagsLabel = flagParts.length > 0 ? flagParts.join(", ") : "NONE";
+  const buildLabel = resolveFeedbackBuildLabel(item);
+  const envSuffix =
+    item.diagnostics && typeof item.diagnostics === "object"
+      ? ` (${item.diagnostics.env})`
+      : "";
+
+  const lines: string[] = [
+    `## DownLock HUD Bug Triage — ${code}`,
+    `- **Report ID:** ${code}`,
+    `- **Timestamp (UTC):** ${utc}`,
+    `- **Type / Area:** ${typeArea}`,
+    `- **Context Flags:** ${flagsLabel}`,
+    `- **Build:** ${buildLabel}${envSuffix}`,
+    "",
+    "### User Description",
+    resolveFeedbackDescription(item),
+    ""
+  ];
+
+  if (!item.diagnostics) {
+    lines.push("### Technical Diagnostics", "_No technical diagnostics attached._");
+    return lines.join("\n");
+  }
+
+  if (typeof item.diagnostics === "string") {
+    lines.push(
+      "### Technical Diagnostics (Legacy Text)",
+      "```text",
+      item.diagnostics,
+      "```"
+    );
+    return lines.join("\n");
+  }
+
+  const d = item.diagnostics;
+  const persisted =
+    d.storagePersisted === null ? "UNKNOWN" : d.storagePersisted ? "YES" : "NO";
+  const quota = d.quotaPct !== null ? `${d.quotaPct}%` : "UNKNOWN";
+  const backup =
+    d.lastBackupDaysAgo !== null ? `${d.lastBackupDaysAgo}` : "NEVER";
+  const pack = d.companyPackInstalled
+    ? `YES (Schema v${d.companyPackSchemaVersion ?? 1})`
+    : "NO";
+
+  lines.push(
+    "### Runtime & Storage Snapshot",
+    `- **Platform / Viewport:** ${d.platform} | ${d.viewport} (UI Scale ${d.uiScale}%, Theme ${d.theme.toUpperCase()}, Online: ${d.online ? "YES" : "NO"})`,
+    `- **Service Worker:** ${d.swState} (Cache: ${d.swCacheVersion})`,
+    `- **Storage:** ${d.storageBackend} | Persisted: ${persisted} | Quota: ${quota} | Private Mode: ${d.privateMode ? "YES" : "NO"} | Last Backup Days Ago: ${backup}`,
+    `- **App State Counts:** Page=${d.activePage} | Modal=${d.activeModal ?? "none"} | Open Tails=${d.openTailsCount} | Library Docs=${d.libraryDocsCount} | Tasks=${d.tasksCount} | Pending Outbox=${d.pendingOutboxCount} | Comms=${d.commsState} | Voice=${d.voiceMode} | Company Pack=${pack} | ETOPS=${d.etopsEnabled ? "YES" : "NO"}`,
+    "",
+    `### Recent Breadcrumbs (${d.breadcrumbs.length})`
+  );
+
+  if (d.breadcrumbs.length === 0) {
+    lines.push("- _None_");
+  } else {
+    for (const b of d.breadcrumbs) {
+      lines.push(`- \`${b.atUtc}\` ${b.event}`);
+    }
+  }
+
+  lines.push("", `### Recent Errors & API Correlation (${d.errors.length})`);
+  if (d.apiCorrelation) {
+    lines.push(
+      `- **API Correlation:** ${d.apiCorrelation.path} (${d.apiCorrelation.status}) | cf-ray: \`${d.apiCorrelation.cfRay ?? "none"}\` | X-Request-Id: \`${d.apiCorrelation.requestId ?? "none"}\` @ \`${d.apiCorrelation.atUtc}\``
+    );
+  } else {
+    lines.push("- **API Correlation:** NONE");
+  }
+
+  if (d.errors.length === 0) {
+    lines.push("- _No errors captured_");
+  } else {
+    for (const e of d.errors) {
+      const st = e.status ? ` (${e.status})` : "";
+      const dt = e.detail ? ` — ${e.detail}` : "";
+      lines.push(`- \`${e.atUtc}\` ${e.scope}:${e.code}${st}${dt}`);
+    }
+  }
+
+  return lines.join("\n");
 }
 
 export function fetchAndApplyAdminSummaryBadges(options: {
@@ -91,10 +262,42 @@ function buildFeedbackQueryPath(
   cursor?: string | null
 ): string {
   const qs = new URLSearchParams({ limit: "50" });
-  if (filters.status !== "ALL") qs.set("status", filters.status);
-  if (filters.category !== "ALL") qs.set("category", filters.category);
+  if (filters.category === "BUG" || filters.category === "FEATURE") {
+    qs.set("category", filters.category);
+  }
   if (cursor) qs.set("cursor", cursor);
   return `/api/admin/feedback?${qs.toString()}`;
+}
+
+async function copyTriageMarkdownToClipboard(markdown: string): Promise<void> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(markdown);
+      showToast("COPIED FOR BUG TRIAGE", "success", TOAST_CUE_MS);
+      return;
+    } catch {
+      // Fall through to modal copy view if browser denies clipboard write
+    }
+  }
+  openCustomModal({
+    id: "modal_admin_triage_markdown",
+    title: "BUG TRIAGE MARKDOWN",
+    size: "lg",
+    render: (bodyEl, handle) => {
+      const pre = document.createElement("pre");
+      pre.className = "doc-card-pre";
+      pre.textContent = markdown;
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "btn-secondary btn-full";
+      closeBtn.textContent = "CLOSE";
+      closeBtn.addEventListener("click", handle.close);
+      actions.appendChild(closeBtn);
+      bodyEl.append(pre, actions);
+    }
+  });
 }
 
 async function renderAdminFeedbackInboxPanel(options: {
@@ -106,191 +309,157 @@ async function renderAdminFeedbackInboxPanel(options: {
 }): Promise<void> {
   const { bodyHost, filters, isStillActive, onRefreshSummary, onReloadFeedback } =
     options;
-  bodyHost.innerHTML = `<div class="empty-note">LOADING FEEDBACK INBOX...</div>`;
+  const loadingNote = document.createElement("div");
+  loadingNote.className = "empty-note";
+  loadingNote.textContent = "LOADING FEEDBACK INBOX...";
+  bodyHost.replaceChildren(loadingNote);
+
   try {
     const data = await apiFetchJson<AdminFeedbackResponse>(
       buildFeedbackQueryPath(filters),
       { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
     );
     if (!isStillActive()) return;
-    bodyHost.innerHTML = "";
+    bodyHost.replaceChildren();
     let loadedItems: AdminFeedbackItem[] = [...data.items];
     let nextCursor: string | null = data.nextCursor ?? null;
 
-    const summaryCard = document.createElement("div");
-    summaryCard.className = "admin-card";
-    const sumGrid = document.createElement("div");
-    sumGrid.className = "admin-stat-grid";
+    const topBar = document.createElement("div");
+    topBar.className = "admin-card admin-triage-toolbar";
 
-    const openStat = document.createElement("div");
-    openStat.className = "admin-stat-box";
-    openStat.innerHTML = `<div class="admin-stat-label">OPEN / TOTAL</div>`;
-    const openVal = document.createElement("div");
-    openVal.className = "admin-stat-val";
-    openVal.textContent = `${data.summary.openCount} / ${data.summary.total}`;
-    openStat.appendChild(openVal);
-    sumGrid.appendChild(openStat);
+    const metaHead = document.createElement("div");
+    metaHead.className = "admin-card-head";
+    const totalStat = document.createElement("div");
+    totalStat.className = "admin-triage-count slashed-nums";
+    totalStat.textContent = `REPORTS STORED: ${data.summary.total} (NEWEST 150 CAP)`;
 
-    for (const cat of FEEDBACK_RATING_CATEGORIES) {
-      const avg = data.summary.averages?.[cat.id] ?? 0;
-      const box = document.createElement("div");
-      box.className = "admin-stat-box";
-      const l = document.createElement("div");
-      l.className = "admin-stat-label";
-      setNonDanglingText(l, cat.label);
-      const v = document.createElement("div");
-      v.className = "admin-stat-val";
-      if (avg > 0) {
-        v.append(
-          document.createTextNode(avg.toFixed(1)),
-          createUiIcon("star", { filled: true })
-        );
-      } else {
-        v.textContent = "--";
-      }
-      box.append(l, v);
-      sumGrid.appendChild(box);
+    const filterPills = document.createElement("div");
+    filterPills.className = "admin-btn-row";
+    for (const opt of [
+      { value: "ALL", label: "ALL" },
+      { value: "BUG", label: "BUGS" },
+      { value: "FEATURE", label: "SUGGESTIONS" }
+    ] as const) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isAct = filters.category === opt.value;
+      btn.className = isAct ? "fb-chip-btn active" : "fb-chip-btn";
+      btn.dataset.adminFbFilter = opt.value;
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => {
+        filters.category = opt.value;
+        onReloadFeedback();
+      });
+      filterPills.appendChild(btn);
     }
 
-    const filterRow = document.createElement("div");
-    filterRow.className = "admin-filter-row";
-
-    const catSelect = document.createElement("select");
-    for (const c of ["ALL", "FEEDBACK", "BUG", "FEATURE"]) {
-      const opt = document.createElement("option");
-      opt.value = c;
-      opt.textContent = `CATEGORY: ${c}`;
-      catSelect.appendChild(opt);
-    }
-    catSelect.value = filters.category;
-
-    const stSelect = document.createElement("select");
-    for (const s of [
-      "ALL",
-      "OPEN",
-      "REVIEWING",
-      "PLANNED",
-      "RESOLVED",
-      "ARCHIVED"
-    ]) {
-      const opt = document.createElement("option");
-      opt.value = s;
-      opt.textContent = `STATUS: ${s}`;
-      stSelect.appendChild(opt);
-    }
-    stSelect.value = filters.status;
-
-    filterRow.append(catSelect, stSelect);
-    summaryCard.append(sumGrid, filterRow);
-    bodyHost.appendChild(summaryCard);
+    metaHead.append(totalStat, filterPills);
+    topBar.appendChild(metaHead);
+    bodyHost.appendChild(topBar);
 
     const listWrap = document.createElement("div");
     listWrap.className = "admin-list";
     bodyHost.appendChild(listWrap);
 
-    const renderFilteredItems = (): void => {
-      listWrap.innerHTML = "";
+    const renderItems = (): void => {
+      listWrap.replaceChildren();
       const filtered = loadedItems.filter((it) => {
-        const catOk =
-          filters.category === "ALL" ||
-          it.category.toUpperCase() === filters.category;
-        const stOk =
-          filters.status === "ALL" ||
-          it.status.toUpperCase() === filters.status;
-        return catOk && stOk;
+        if (filters.category === "ALL") return true;
+        const typeLbl = resolveFeedbackTypeLabel(it);
+        return filters.category === "BUG"
+          ? typeLbl === "BUG"
+          : typeLbl === "SUGGESTION";
       });
 
       if (filtered.length === 0) {
         const empty = document.createElement("div");
         empty.className = "empty-note";
-        empty.textContent = "NO SUBMISSIONS MATCH CURRENT FILTERS";
+        empty.textContent = "NO REPORTS IN INBOX";
         listWrap.appendChild(empty);
         return;
       }
 
       for (const item of filtered) {
         const card = document.createElement("div");
-        card.className = "admin-list-item";
+        card.className = "admin-list-item admin-triage-card";
+        const code = item.reportCode || item.id;
+        card.dataset.reportCode = code;
 
         const head = document.createElement("div");
         head.className = "admin-item-head";
-        const leftMeta = document.createElement("div");
-        leftMeta.style.fontWeight = "900";
-        const sevPart = item.severity ? ` • ${item.severity}` : "";
-        leftMeta.textContent = `[${item.category}${sevPart}] STA: ${item.station || "---"} • V${item.appVersion || "2.0.0"}`;
+
+        const badgeRow = document.createElement("div");
+        badgeRow.className = "admin-group-badges";
+
+        const codeEl = document.createElement("span");
+        codeEl.className = "admin-triage-code slashed-nums";
+        codeEl.textContent = code;
+
+        const typeLbl = resolveFeedbackTypeLabel(item);
+        const typeMeta = document.createElement("span");
+        typeMeta.className =
+          typeLbl === "BUG"
+            ? "admin-triage-pill is-bug"
+            : "admin-triage-pill";
+        typeMeta.textContent = item.area ? `${typeLbl} • ${item.area}` : typeLbl;
+
+        const buildEl = document.createElement("span");
+        buildEl.className = "admin-triage-build slashed-nums";
+        buildEl.textContent = `V${resolveFeedbackBuildLabel(item)}`;
+
+        badgeRow.append(codeEl, typeMeta, buildEl);
+
+        if (item.flags?.offline) {
+          const offPill = document.createElement("span");
+          offPill.className = "admin-triage-flag";
+          offPill.textContent = "OFFLINE";
+          badgeRow.appendChild(offPill);
+        }
+        if (item.flags?.always) {
+          const alwPill = document.createElement("span");
+          alwPill.className = "admin-triage-flag";
+          alwPill.textContent = "ALWAYS";
+          badgeRow.appendChild(alwPill);
+        }
 
         const rightTime = document.createElement("span");
-        rightTime.className = "muted";
-        rightTime.textContent = formatDateTime24(item.createdAt);
-        head.append(leftMeta, rightTime);
+        rightTime.className = "muted slashed-nums";
+        rightTime.textContent = formatUtcTimestamp(item.createdAt);
+
+        head.append(badgeRow, rightTime);
         card.appendChild(head);
 
-        if (item.title) {
-          const t = document.createElement("div");
-          t.className = "admin-item-title";
-          t.textContent = item.title;
-          card.appendChild(t);
-        }
-
-        if (item.ratings && Object.values(item.ratings).some((n) => n > 0)) {
-          const starsLine = document.createElement("div");
-          starsLine.className = "admin-item-stars";
-          starsLine.textContent = Object.entries(item.ratings)
-            .filter(([, v]) => v > 0)
-            .map(([k, v]) => `${k.toUpperCase()}: ${v}/5`)
-            .join(" | ");
-          card.appendChild(starsLine);
-        }
-
-        if (item.message) {
-          const body = document.createElement("div");
-          body.className = "admin-item-body";
-          body.textContent = item.message;
-          card.appendChild(body);
-        }
+        const body = document.createElement("div");
+        body.className = "admin-item-body";
+        body.textContent = resolveFeedbackDescription(item);
+        card.appendChild(body);
 
         if (item.diagnostics) {
+          const details = document.createElement("details");
+          details.className = "pack-changelog-details admin-triage-diag";
+          const summary = document.createElement("summary");
+          summary.className = "pack-changelog-summary";
+          summary.textContent = "TECHNICAL DIAGNOSTICS";
           const pre = document.createElement("pre");
-          pre.className = "doc-card-pre";
-          pre.style.fontSize = "0.72rem";
-          pre.textContent = item.diagnostics;
-          card.appendChild(pre);
+          pre.className = "doc-card-pre admin-triage-pre";
+          pre.textContent =
+            typeof item.diagnostics === "string"
+              ? item.diagnostics
+              : formatStructuredDiagnosticsSummaryText(item.diagnostics);
+          details.append(summary, pre);
+          card.appendChild(details);
         }
 
         const actions = document.createElement("div");
-        actions.className = "admin-item-actions";
+        actions.className = "admin-item-actions admin-triage-actions";
 
-        const statusSel = document.createElement("select");
-        statusSel.className = "admin-inline-select";
-        for (const s of [
-          "OPEN",
-          "REVIEWING",
-          "PLANNED",
-          "RESOLVED",
-          "ARCHIVED"
-        ]) {
-          const opt = document.createElement("option");
-          opt.value = s;
-          opt.textContent = s;
-          statusSel.appendChild(opt);
-        }
-        statusSel.value = item.status.toUpperCase();
-        statusSel.addEventListener("change", () => {
-          void apiFetchJson("/api/admin/feedback", {
-            method: "PUT",
-            auth: "admin",
-            body: { id: item.id, status: statusSel.value },
-            diagnosticScope: "ADMIN_FEEDBACK"
-          })
-            .then(() => {
-              showToast("STATUS UPDATED", "info");
-              onRefreshSummary();
-            })
-            .catch((err: unknown) => {
-              if (!handleAdminAuthFailure(err)) {
-                showToast("STATUS UPDATE FAILED", "error");
-              }
-            });
+        const copyTriageBtn = document.createElement("button");
+        copyTriageBtn.type = "button";
+        copyTriageBtn.className = "btn-primary admin-copy-triage-btn";
+        copyTriageBtn.textContent = "COPY FOR BUG TRIAGE";
+        copyTriageBtn.addEventListener("click", () => {
+          const md = formatFeedbackItemForBugTriageMarkdown(item);
+          void copyTriageMarkdownToClipboard(md);
         });
 
         const delBtn = document.createElement("button");
@@ -300,7 +469,7 @@ async function renderAdminFeedbackInboxPanel(options: {
         delBtn.addEventListener("click", () => {
           void (async () => {
             const ok = await openConfirmModal({
-              message: "PERMANENTLY DELETE THIS SUBMISSION?",
+              message: `PERMANENTLY DELETE REPORT ${code}?`,
               confirmLabel: "DELETE",
               cancelLabel: "CANCEL",
               tone: "danger"
@@ -325,7 +494,7 @@ async function renderAdminFeedbackInboxPanel(options: {
           })();
         });
 
-        actions.append(statusSel, delBtn);
+        actions.append(copyTriageBtn, delBtn);
         card.appendChild(actions);
         listWrap.appendChild(card);
       }
@@ -335,7 +504,7 @@ async function renderAdminFeedbackInboxPanel(options: {
         moreBtn.type = "button";
         moreBtn.className = "btn-secondary btn-full";
         moreBtn.id = "btn-admin-feedback-more";
-        moreBtn.textContent = "LOAD MORE SUBMISSIONS";
+        moreBtn.textContent = "LOAD MORE REPORTS";
         moreBtn.addEventListener("click", () => {
           if (!nextCursor) return;
           moreBtn.disabled = true;
@@ -351,7 +520,7 @@ async function renderAdminFeedbackInboxPanel(options: {
                 ...page.items.filter((i) => !seen.has(i.id))
               ];
               nextCursor = page.nextCursor ?? null;
-              renderFilteredItems();
+              renderItems();
             })
             .catch((err: unknown) => {
               moreBtn.disabled = false;
@@ -364,20 +533,14 @@ async function renderAdminFeedbackInboxPanel(options: {
       }
     };
 
-    catSelect.addEventListener("change", () => {
-      filters.category = catSelect.value;
-      onReloadFeedback();
-    });
-    stSelect.addEventListener("change", () => {
-      filters.status = stSelect.value;
-      onReloadFeedback();
-    });
-
-    renderFilteredItems();
+    renderItems();
   } catch (err: unknown) {
     if (!isStillActive()) return;
     if (handleAdminAuthFailure(err)) return;
-    bodyHost.innerHTML = `<div class="admin-error">UNABLE TO LOAD FEEDBACK INBOX</div>`;
+    const errDiv = document.createElement("div");
+    errDiv.className = "admin-error";
+    errDiv.textContent = "UNABLE TO LOAD FEEDBACK INBOX";
+    bodyHost.replaceChildren(errDiv);
   }
 }
 
@@ -415,9 +578,7 @@ export function openOwnerUnlockModalImpl(onUnlocked?: () => void): void {
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const form = document.createElement("form");
-      form.style.display = "flex";
-      form.style.flexDirection = "column";
-      form.style.gap = "10px";
+      form.className = "fb-form-stack";
 
       const emailGroup = document.createElement("div");
       emailGroup.className = "field-group";

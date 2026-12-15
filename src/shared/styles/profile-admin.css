@@ -223,9 +223,9 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .profile-version-footer { align-self: center; min-height: 44px; padding: 8px 16px; background: transparent; border: 1px solid transparent; color: var(--text-dim); font-size: 0.72rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 
 /* FEEDBACK & SUPPORT: Far-Left Crisp White Back Bar, G-1 Flat Type Tabs, Manual Area/Context Chips & Zero-PII Diagnostics */
-.fb-top-bar { justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
+.fb-top-bar { justify-content: flex-start; gap: 10px; flex-wrap: nowrap; }
 .fb-top-bar .lib-subview-back-btn { color: var(--text); }
-.fb-title-cluster { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: 1 1 180px; flex-wrap: wrap; min-width: 0; }
+.fb-title-cluster { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: 1 1 0; min-width: 0; }
 .fb-page-title { text-align: left; }
 .fb-build-meta { font-size: 0.7rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; white-space: nowrap; }
 
@@ -260,6 +260,10 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .fb-action-btn { min-height: 46px; width: 100%; font-size: 0.8rem; font-weight: 900; }
 
 @media (max-width: 700px) {
+  .fb-top-bar { gap: 8px; }
+  .fb-title-cluster { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+  .fb-page-title { font-size: 0.82rem; letter-spacing: 0.03em; }
+  .fb-build-meta { font-size: 0.66rem; letter-spacing: 0.03em; }
   .fb-chip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fb-chip-row,
   .fb-actions-row { grid-template-columns: minmax(0, 1fr); }
@@ -296,9 +300,19 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .admin-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; }
 .admin-item-title { font-weight: 900; font-size: 0.88rem; }
 .admin-item-stars { font-size: 0.76rem; font-weight: 800; color: var(--accent-ink); }
-.admin-item-body { font-size: 0.84rem; font-weight: 700; white-space: pre-wrap; word-break: break-word; }
+.admin-item-body { font-size: 0.84rem; font-weight: 700; white-space: pre-wrap; word-break: break-word; text-transform: none; }
 .admin-item-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-inline-select { width: auto !important; min-width: 140px; }
+.admin-triage-count { font-size: 0.8rem; font-weight: 900; color: var(--text); }
+.admin-triage-card { gap: 8px; }
+.admin-triage-code { font-size: 0.82rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.04em; }
+.admin-triage-pill { padding: 2px 8px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text); font-size: 0.69rem; font-weight: 900; }
+.admin-triage-pill.is-bug { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
+.admin-triage-build { font-size: 0.72rem; font-weight: 800; color: var(--text-muted); }
+.admin-triage-flag { padding: 2px 7px; border-radius: var(--radius-pill); background-color: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: 0.67rem; font-weight: 900; }
+.admin-triage-pre { margin: 0; font-size: 0.72rem; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.admin-triage-actions { justify-content: space-between; padding-top: 2px; }
+.admin-copy-triage-btn { min-height: 44px; padding: 8px 14px; font-size: 0.76rem; font-weight: 900; }
 .admin-group-row-btn { width: 100%; min-height: 56px; text-align: left; padding: 12px 14px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
 @media (hover: hover) {
   .admin-group-row-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }

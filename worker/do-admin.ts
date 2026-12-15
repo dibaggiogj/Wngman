@@ -10,6 +10,7 @@ import {
   RATING_KEYS,
   handleAdminDoAuthSubroute
 } from "./do-admin-helpers";
+import { FEEDBACK_RETENTION_CAP } from "./feedback-diagnostics";
 import {
   jsonResponse,
   type ApiSettingsRecord,
@@ -60,7 +61,7 @@ interface MonthlyUsageRecord {
   updatedAt?: string;
 }
 
-const MAX_STORED_FEEDBACK_ITEMS = 5_000;
+const MAX_STORED_FEEDBACK_ITEMS = FEEDBACK_RETENTION_CAP;
 
 const DEFAULT_API_SETTINGS: ApiSettingsRecord = {
   provider: "APIMARKET",
@@ -494,7 +495,8 @@ export class GlobalAdminDO implements DurableObject {
         "DELETE FROM feedback_items WHERE id NOT IN (SELECT id FROM feedback_items ORDER BY created_at DESC LIMIT ?)",
         MAX_STORED_FEEDBACK_ITEMS
       );
-      return jsonResponse({ ok: true, id });
+      const reportCode = typeof body.reportCode === "string" && body.reportCode ? body.reportCode : undefined;
+      return jsonResponse({ ok: true, id, ...(reportCode ? { reportCode } : {}) });
     }
 
     if (path === "/feedback" && request.method === "GET") {

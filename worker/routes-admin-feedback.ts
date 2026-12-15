@@ -20,10 +20,12 @@ import {
 } from "./crew-groups";
 import {
   AdminCostEntryBodySchema,
-  AdminFeedbackStatusUpdateSchema,
-  PublicFeedbackBodySchema,
-  RATING_KEYS
+  AdminFeedbackStatusUpdateSchema
 } from "./do-admin-helpers";
+import {
+  MAX_FEEDBACK_BODY_BYTES,
+  parseAndNormalizePublicFeedback
+} from "./feedback-diagnostics";
 import { invalidateApiSettingsCache } from "./flight-settings-cache";
 import {
   errorJson,
@@ -68,24 +70,41 @@ export async function handlePublicFeedbackRoute(
   if (request.method !== "POST") {
     return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
   }
-  const rawBody = await request.json().catch(() => null);
-  const parsed = PublicFeedbackBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    const issueMsg = parsed.error.issues[0]?.message ?? "";
-    const isCatErr = issueMsg.includes("CATEGORY");
+  const declaredLen = Number(request.headers.get("Content-Length") ?? "0");
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_FEEDBACK_BODY_BYTES) {
     return errorJson(
-      isCatErr ? "INVALID FEEDBACK CATEGORY" : "INVALID FEEDBACK PAYLOAD",
-      isCatErr ? "INVALID_CATEGORY" : "BAD_REQUEST",
-      400,
+      "FEEDBACK PAYLOAD EXCEEDS 12 KB LIMIT",
+      "PAYLOAD_TOO_LARGE",
+      413,
       request,
       env.APP_ENV
     );
   }
+  const rawText = await request.text().catch(() => "");
+  if (new TextEncoder().encode(rawText).byteLength > MAX_FEEDBACK_BODY_BYTES) {
+    return errorJson(
+      "FEEDBACK PAYLOAD EXCEEDS 12 KB LIMIT",
+      "PAYLOAD_TOO_LARGE",
+      413,
+      request,
+      env.APP_ENV
+    );
+  }
+  let rawBody: unknown = null;
+  try {
+    rawBody = rawText ? (JSON.parse(rawText) as unknown) : null;
+  } catch {
+    return errorJson("INVALID FEEDBACK PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+  }
 
-  const body = parsed.data;
+  const validated = parseAndNormalizePublicFeedback(rawBody);
+  if (!validated.ok) {
+    return errorJson(validated.error, validated.code, validated.status, request, env.APP_ENV);
+  }
+
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
   const cleanDevice =
-    (body.deviceId || request.headers.get("X-DownLock-Device-Id") || "").trim().slice(0, 48) ||
+    (validated.deviceId || (request.headers.get("X-DownLock-Device-Id") ?? "").trim().slice(0, 48)) ||
     "anon";
   if (
     !checkEdgeRateLimit(`feedback:${ip}:${cleanDevice}`, 10, 60_000) ||
@@ -94,43 +113,11 @@ export async function handlePublicFeedbackRoute(
     return errorJson("FEEDBACK RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
-  const rawCat = body.category ?? "FEEDBACK";
-  const title = (body.title ?? "").trim().slice(0, 120);
-  const message = (body.message ?? "").trim().slice(0, 2_500);
-  const diagnostics = (body.diagnostics ?? "").trim().slice(0, 4_000);
-  const station = (body.station ?? "---").trim().toUpperCase().replace(/[^A-Z-]/g, "").slice(0, 4);
-  const appVersion = (body.appVersion ?? "2.0.0").trim().slice(0, 16);
-  const severity = (body.severity ?? "").trim().toUpperCase().slice(0, 12);
-
-  const cleanRatings: Record<string, number> = {};
-  let hasRating = false;
-  if (body.ratings) {
-    for (const k of RATING_KEYS) {
-      const n = body.ratings[k];
-      if (typeof n === "number" && n >= 1 && n <= 5) {
-        cleanRatings[k] = n;
-        hasRating = true;
-      }
-    }
-  }
-  if (!message && !title && !hasRating) {
-    return errorJson("SUBMISSION CANNOT BE EMPTY", "EMPTY_FEEDBACK", 400, request, env.APP_ENV);
-  }
-
   const adminStub = getAdminDoStub(env);
   const doRes = await adminStub.fetch("https://internal/feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      category: rawCat,
-      station: station || "---",
-      appVersion,
-      title,
-      message,
-      ...(severity ? { severity } : {}),
-      ...(diagnostics ? { diagnostics } : {}),
-      ...(hasRating ? { ratings: cleanRatings } : {})
-    })
+    body: JSON.stringify(validated.record)
   });
   return jsonResponse(await doRes.json(), doRes.status, request, env.APP_ENV);
 }

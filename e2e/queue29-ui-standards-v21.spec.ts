@@ -283,6 +283,7 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await certModal.locator(".modal-close-x").click();
 
     // Q29.1.C: Smart Compact Return-to-Top (↑) — hidden on down-scroll, shown on up-scroll, fades after 2.5s idle
+    await expect(page.locator("#downlock-toast")).not.toHaveClass(/show/);
     const returnTopBtn = page.locator("#btn-return-to-top");
     await page.evaluate(() => {
       const scroller = document.getElementById("main-scroll")!;
