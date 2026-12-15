@@ -300,8 +300,8 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click('[data-station-chip="KDFW"]');
     await page.click("#btn-studio-entry-save");
 
-    // 1E. PUBLISH: Test PREVIEW AS MECHANIC single-modal filter + in-place drill-in & back
-    await page.click("#btn-studio-tab-publish");
+    // 1E. PACKAGE: Test PREVIEW AS MECHANIC single-modal filter + in-place drill-in & back
+    await page.click("#btn-studio-tab-package");
     await expect(page.locator("#btn-studio-release-history")).toHaveCount(0);
 
     await page.click("#btn-studio-preview-as-mechanic");
@@ -390,19 +390,18 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click('[data-station-chip="KORD"]');
     await page.click("#btn-studio-entry-save");
 
-    // Inspect REVIEW CHANGES (N) before compiling v2.0: verify retired warning callout + COPY QA SUMMARY + OPEN IN TAB jump
-    await page.click("#btn-studio-tab-publish");
+    // Compile v2.0 candidate in PACKAGE & inspect in AUDIT: verify retired warning callout + COPY QA SUMMARY
+    await page.click("#btn-studio-tab-package");
     await page.fill("#inp-studio-pack-version", "2.0");
     await page.fill(
       "#inp-studio-release-notes",
       "Added ORD hangar phone + A320 THS task; retired legacy A320 pinout."
     );
-    await expect(
-      page.locator("#btn-studio-publish-review-changes")
-    ).toHaveText("REVIEW CHANGES (3)");
+    const v2DlPromise = page.waitForEvent("download");
+    await page.click("#btn-studio-download-zip");
+    await v2DlPromise;
 
-    await page.click("#btn-studio-publish-review-changes");
-    await expect(page.locator("#btn-studio-tab-review")).toHaveClass(/active/);
+    await page.click("#btn-studio-proceed-to-audit");
     await expect(page.locator("#studio-review-counts-readout")).toHaveText(
       "+2 ADDED • ~0 MODIFIED • -1 RETIRED"
     );
@@ -417,19 +416,8 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     ).toContainText("RETIRED");
     await page.click("#btn-studio-review-copy-summary");
 
-    // Jump directly to A320 THS ACTUATOR LUBE in TASKS tab
-    await page
-      .locator("#studio-review-queue-list .studio-review-queue-row", {
-        hasText: "A320 THS ACTUATOR LUBE"
-      })
-      .click();
-    await page.click("#btn-studio-review-open-in-tab");
-    await expect(page.locator("#btn-studio-tab-tasks")).toHaveClass(/active/);
-
-    await page.click("#btn-studio-tab-publish");
-    const v2DlPromise = page.waitForEvent("download");
-    await page.click("#btn-studio-download-zip");
-    await v2DlPromise;
+    // Return to CREATE -> DOCUMENTS to author v3.0
+    await page.click("#btn-studio-role-create");
 
     // Author v3.0: add DFW 737-800 Quick Ref card + update DFW RAMP FREQUENCIES
     await page.click("#btn-studio-tab-documents");
@@ -445,7 +433,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
       "VERIFY ENGINE BLEED OFF BEFORE TYPE IV FLUID APPLICATION."
     );
 
-    await page.click("#btn-studio-tab-publish");
+    await page.click("#btn-studio-tab-package");
     await page.fill("#inp-studio-pack-version", "3.0");
     await page.fill(
       "#inp-studio-release-notes",

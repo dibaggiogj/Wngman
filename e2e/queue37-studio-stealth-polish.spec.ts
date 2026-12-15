@@ -213,7 +213,8 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       return { borderTop: st.borderTopWidth, borderLeft: st.borderLeftWidth, bg: st.backgroundColor };
     });
     expect(landingGeo).toEqual({ borderTop: "0px", borderLeft: "0px", bg: "rgba(0, 0, 0, 0)" });
-    await expect(page.locator("#studio-root").getByRole("button", { name: "STEALTH" })).toHaveCount(0);
+    await expect(page.locator("#btn-studio-theme-stealth")).toBeVisible();
+    await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
 
     await page.click("#btn-studio-theme-light");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -283,6 +284,7 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       bottom: "0px",
       bg: "rgba(0, 0, 0, 0)"
     });
+    await page.fill("#inp-studio-card-body", "VERIFY HYD RESERVOIR QTY");
 
     await page.click("#btn-studio-tab-tasks");
     await expect(page.locator("#btn-studio-new-task")).not.toContainText("+");
@@ -299,7 +301,25 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     await page.click("#btn-studio-dir-subtab-phone");
     await expect(page.locator("#btn-studio-add-phone")).not.toContainText("+");
 
-    await page.click("#btn-studio-tab-publish");
+    await page.click("#btn-studio-tab-package");
+    await expect(page.locator("#studio-package-pack-name-readout")).toHaveText("HANGAR OPS MASTER");
+    const draftDl = page.waitForEvent("download");
+    await page.click("#btn-studio-download-zip");
+    await draftDl;
+    await page.click("#btn-studio-proceed-to-audit");
+    const itemCount = await page.locator("#studio-review-queue-list .studio-review-queue-row").count();
+    for (let i = 0; i < itemCount; i += 1) {
+      await page.locator("#studio-review-queue-list .studio-review-queue-row").nth(i).click();
+      await page.click("#btn-studio-review-inspector-mark");
+    }
+    await page.click("#btn-studio-complete-audit");
+    await page.click("#btn-studio-audit-result-pass");
+    await page.fill("#inp-studio-audit-by", "SMITH J.");
+    const appDl = page.waitForEvent("download");
+    await page.click("#btn-studio-audit-submit");
+    await appDl;
+    await page.click("#btn-studio-audit-go-publish");
+
     await expect(page.locator("#studio-publish-pack-name-readout")).toHaveText("HANGAR OPS MASTER");
     const step2Ph = await page.locator("#inp-studio-flyer-crew-qr").getAttribute("placeholder");
     expect(step2Ph ?? "").toContain("DLCREW1:");
@@ -310,26 +330,17 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       "ENTER A VALID HTTPS URL ABOVE TO GENERATE QR"
     );
 
-    await page.fill(
-      "#inp-studio-flyer-pack-url",
-      "https://contoso.sharepoint.com/sites/mx/Shared%20Documents/MasterPack?download=1"
-    );
+    await page.fill("#inp-studio-flyer-pack-url", "https://contoso.sharepoint.com/sites/mx/Shared%20Documents/MasterPack?download=1");
     await expect(page.locator("#studio-flyer-pack-url-error")).toHaveText("");
     await expect(page.locator("#studio-flyer-pack-url-hint")).toBeVisible();
     await expect(page.locator("#studio-flyer-pack-url-hint")).toContainText("Link opens in browser");
     await expect(page.locator("#studio-flyer-preview canvas")).toHaveCount(1);
     await expect(page.locator("#btn-studio-print-flyer")).not.toHaveAttribute("aria-disabled", "true");
 
-    await page.fill(
-      "#inp-studio-flyer-pack-url",
-      "https://intranet.airline-ops.example/packs/hangar-ops.zip"
-    );
+    await page.fill("#inp-studio-flyer-pack-url", "https://intranet.airline-ops.example/packs/hangar-ops.zip");
     await expect(page.locator("#studio-flyer-pack-url-hint")).toBeHidden();
 
-    await page.fill(
-      "#inp-studio-flyer-pack-url",
-      "http://intranet.airline-ops.example/packs/hangar-ops.zip"
-    );
+    await page.fill("#inp-studio-flyer-pack-url", "http://intranet.airline-ops.example/packs/hangar-ops.zip");
     await expect(page.locator("#studio-flyer-pack-url-error")).not.toHaveText("");
     await expect(page.locator("#btn-studio-print-flyer")).toHaveAttribute("aria-disabled", "true");
 

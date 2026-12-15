@@ -220,7 +220,7 @@ export async function executeStudioMasterPackCompile(
     pack.previousBaseline = null;
   }
   pack.changelogEntries = compiled.activeEntries;
-  pack.autoBaseline = compiled.currentSnap;
+  pack.autoBaseline = proposedSnapshot;
   setStudioReleaseNotesDraft("");
 
   if (pack.sourceMode === "folder_rw" && pack.dirHandle) {

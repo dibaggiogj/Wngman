@@ -11,7 +11,7 @@ const QA_PRINT_BODY_CLASS = "studio-printing-qa";
 
 let qaPrintCleanupTimer: ReturnType<typeof setTimeout> | null = null;
 
-const SECTION_ORDER: readonly StudioReviewSectionId[] = [
+export const STUDIO_REVIEW_SECTION_ORDER: readonly StudioReviewSectionId[] = [
   "profile",
   "fleet",
   "docs",
@@ -32,6 +32,13 @@ export function formatStudioReviewSectionLabel(
   return "PHONE & LINKS";
 }
 
+export interface StudioQaAuditOutcomeSummary {
+  readonly status: "passed" | "failed";
+  readonly auditedBy: string;
+  readonly auditedAt: string;
+  readonly findings?: string;
+}
+
 export interface StudioQaSummaryModel {
   readonly packName: string;
   readonly packId: string;
@@ -39,6 +46,7 @@ export interface StudioQaSummaryModel {
   readonly proposedVersion: string;
   readonly modeLabel: string;
   readonly releaseNotes?: string;
+  readonly auditOutcome?: StudioQaAuditOutcomeSummary | null;
   readonly diff: StudioComputedReviewDiff;
   readonly isReviewedFn: (item: StudioReviewDiffItem) => boolean;
 }
@@ -52,14 +60,31 @@ export function formatStudioReviewQaSummaryText(
     : "DRAFT";
   const total = model.diff.items.length;
   const reviewedCount = model.diff.items.filter(model.isReviewedFn).length;
+  const outcome = model.auditOutcome ?? null;
+
+  const heading =
+    outcome?.status === "failed"
+      ? "DOWNLOCK STUDIO — AUDIT REJECTION REPORT"
+      : "DOWNLOCK STUDIO — QA REVIEW SUMMARY";
 
   const lines: string[] = [
-    `DOWNLOCK STUDIO — QA REVIEW SUMMARY`,
+    heading,
     `${titleName} (${model.packId}) — ${verLabel} (${model.baselineLabel})`,
     `MODE: ${model.modeLabel}`,
     `SUMMARY: +${model.diff.addedCount} ADDED • ~${model.diff.modifiedCount} MODIFIED • -${model.diff.retiredCount} RETIRED`,
     `QA SIGN-OFF: REVIEWED ${reviewedCount} / ${total}`
   ];
+
+  if (outcome) {
+    lines.push(
+      `AUDIT RESULT: ${outcome.status === "failed" ? "FAIL — REJECTED" : "PASS — APPROVED"}`,
+      `AUDITED BY: ${outcome.auditedBy} • ${outcome.auditedAt}`
+    );
+    const cleanFindings = sanitizeReleaseNotesText(outcome.findings);
+    if (cleanFindings) {
+      lines.push(`AUDIT FINDINGS: ${cleanFindings}`);
+    }
+  }
 
   const cleanNotes = sanitizeReleaseNotesText(model.releaseNotes);
   if (cleanNotes) {
@@ -71,7 +96,7 @@ export function formatStudioReviewQaSummaryText(
     return lines.join("\n");
   }
 
-  for (const sec of SECTION_ORDER) {
+  for (const sec of STUDIO_REVIEW_SECTION_ORDER) {
     const bucket = model.diff.items.filter((it) => it.section === sec);
     if (bucket.length === 0) continue;
     lines.push(
@@ -114,10 +139,17 @@ export function buildStudioReviewQaPrintDom(
     : "DRAFT";
   const total = model.diff.items.length;
   const reviewedCount = model.diff.items.filter(model.isReviewedFn).length;
+  const outcome = model.auditOutcome ?? null;
 
   const head = studioEl("div", "studio-qa-print-head");
   head.append(
-    studioEl("h2", "studio-qa-print-title", "DOWNLOCK STUDIO — PACK QA SIGN-OFF REPORT"),
+    studioEl(
+      "h2",
+      "studio-qa-print-title",
+      outcome?.status === "failed"
+        ? "DOWNLOCK STUDIO — AUDIT REJECTION REPORT"
+        : "DOWNLOCK STUDIO — PACK QA SIGN-OFF REPORT"
+    ),
     studioEl(
       "div",
       "studio-qa-print-meta slashed-nums",
@@ -129,7 +161,23 @@ export function buildStudioReviewQaPrintDom(
       `+${model.diff.addedCount} ADDED • ~${model.diff.modifiedCount} MODIFIED • -${model.diff.retiredCount} RETIRED • REVIEWED: ${reviewedCount} / ${total}`
     )
   );
+  if (outcome) {
+    head.appendChild(
+      studioEl(
+        "div",
+        "studio-qa-print-meta slashed-nums",
+        `RESULT: ${outcome.status === "failed" ? "FAIL — REJECTED" : "PASS — APPROVED"} • AUDITED BY: ${outcome.auditedBy} • ${outcome.auditedAt}`
+      )
+    );
+  }
   hostEl.appendChild(head);
+
+  const cleanFindings = sanitizeReleaseNotesText(outcome?.findings);
+  if (cleanFindings) {
+    hostEl.appendChild(
+      studioEl("p", "studio-qa-print-notes", `AUDIT FINDINGS: ${cleanFindings}`)
+    );
+  }
 
   const cleanNotes = sanitizeReleaseNotesText(model.releaseNotes);
   if (cleanNotes) {
@@ -143,7 +191,7 @@ export function buildStudioReviewQaPrintDom(
       studioEl("div", "studio-qa-print-empty", "NO CHANGES DETECTED AGAINST BASELINE.")
     );
   } else {
-    for (const sec of SECTION_ORDER) {
+    for (const sec of STUDIO_REVIEW_SECTION_ORDER) {
       const bucket = model.diff.items.filter((it) => it.section === sec);
       if (bucket.length === 0) continue;
       const secWrap = studioEl("section", "studio-qa-print-sec");
@@ -164,14 +212,15 @@ export function buildStudioReviewQaPrintDom(
               : "- RETIRED";
         const etopsTag =
           model.diff.etopsEnabledAnywhere && item.etopsChanged
-            ? " • ETOPS CHANGE"
+            ? " • ETOPS"
             : "";
-        const row = studioEl(
-          "div",
-          "studio-qa-print-row slashed-nums",
-          `${check} ${sym} — ${item.title}${item.meta ? ` (${item.meta})` : ""}${etopsTag}`
+        secWrap.appendChild(
+          studioEl(
+            "div",
+            "studio-qa-print-row slashed-nums",
+            `${check} ${sym} — ${item.title}${item.meta ? ` (${item.meta})` : ""}${etopsTag}`
+          )
         );
-        secWrap.appendChild(row);
       }
       hostEl.appendChild(secWrap);
     }
@@ -180,7 +229,9 @@ export function buildStudioReviewQaPrintDom(
   const signOff = studioEl(
     "div",
     "studio-qa-print-signoff",
-    "REVIEWER NAME / SIGNATURE: ____________________________    DATE (UTC): ________________"
+    outcome
+      ? `AUDITED BY: ${outcome.auditedBy}    DATE (UTC): ${outcome.auditedAt}`
+      : "REVIEWER NAME / SIGNATURE: ____________________________    DATE (UTC): ________________"
   );
   hostEl.appendChild(signOff);
 }

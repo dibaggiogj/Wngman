@@ -558,8 +558,20 @@ test.describe("Queue #35 — Pruned 13-Tool Box, Zero-PII Diagnostics, Offline F
     await studioPage.click("#btn-studio-start-new");
     await expect(studioPage.locator("#studio-workspace-header")).toBeVisible();
 
+    const isFinePointer = await studioPage.evaluate(
+      () => window.matchMedia("(pointer: fine)").matches
+    );
     const copyBtn = studioPage.locator("#btn-studio-copy-diagnostics");
-    await expectTouch44(copyBtn, "/#studio COPY DIAGNOSTICS");
+    await expect(copyBtn).toBeVisible();
+    const copyBox = await copyBtn.boundingBox();
+    expect(copyBox).not.toBeNull();
+    expect(copyBox!.width).toBeGreaterThanOrEqual(44);
+    if (isFinePointer) {
+      expect(copyBox!.height).toBeGreaterThanOrEqual(32);
+      expect(copyBox!.height).toBeLessThanOrEqual(37);
+    } else {
+      expect(copyBox!.height).toBeGreaterThanOrEqual(43.5);
+    }
     await copyBtn.click();
 
     const studioDiag = await waitForCopiedTextContaining(

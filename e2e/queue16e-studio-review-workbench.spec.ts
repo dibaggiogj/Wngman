@@ -88,8 +88,12 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.waitForTimeout(350);
     recordStudioRequests = true;
 
-    // Verify COMPARE TWO PACKS (.ZIP) secondary button on landing
-    await expect(page.locator("#btn-studio-landing-compare-zips")).toBeVisible();
+    // Verify persistent CREATE | AUDIT | PUBLISH 3-role bar on landing
+    await expect(page.locator("#studio-roles-bar .studio-role-btn")).toHaveText([
+      "CREATE",
+      "AUDIT",
+      "PUBLISH"
+    ]);
 
     // =========================================================================
     // 1. AUTHORING MODE: BUILD & COMPILE V1.0 BASELINE ACROSS ALL 6 SECTIONS
@@ -97,7 +101,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
 
-    // Verify 8-tab G-1 navigation bar order
+    // Verify 7-sub-tab G-1 CREATE navigation bar order
     const tabLabels = await page
       .locator("#studio-tabs-bar .studio-tab-btn")
       .allTextContents();
@@ -108,8 +112,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
-      "REVIEW",
-      "PUBLISH"
+      "PACKAGE"
     ]);
 
     // Section 1: COMPANY PROFILE (ETOPS DISABLED initially)
@@ -198,21 +201,15 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.click('[data-station-chip="KDFW"]');
     await page.click("#btn-studio-entry-save");
 
-    // Compile v1.0 baseline .zip
-    await page.click("#btn-studio-tab-publish");
-    await expect(page.locator("#studio-publish-compile-section")).toBeVisible();
-    await expect(page.locator("#studio-flyer-preview")).toBeVisible();
+    // Compile v1.0 baseline .zip in PACKAGE
+    await page.click("#btn-studio-tab-package");
+    await expect(page.locator("#studio-package-compile-section")).toBeVisible();
     await page.fill("#inp-studio-pack-version", "1.0");
     await page.fill("#inp-studio-release-notes", "Initial v1.0 line pack.");
     const v1DlPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");
     const v1Buffer = await readFile((await (await v1DlPromise).path())!);
-
-    // Immediately after compile, autoBaseline === current pack -> 0 unpublished changes
-    await expect(page.locator("#btn-studio-tab-review")).toHaveText("REVIEW");
-    await expect(page.locator("#studio-publish-review-status")).toHaveText(
-      "NO UNPUBLISHED CHANGES"
-    );
+    await expect(page.locator("#btn-studio-proceed-to-audit")).toBeVisible();
 
     // =========================================================================
     // 2. AUTHOR V2.0 EDITS ACROSS ALL 6 SECTIONS + TEST REVIEW WORKBENCH
@@ -291,20 +288,22 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.fill("#inp-studio-new-station", "KORD");
     await page.click("#btn-studio-add-station");
 
-    // Verify PUBLISH 2-section preservation & [ REVIEW CHANGES (N) ] jump cue
-    await page.click("#btn-studio-tab-publish");
-    await expect(page.locator("#studio-publish-compile-section")).toBeVisible();
-    await expect(page.locator("#studio-flyer-preview")).toBeVisible();
-    await expect(page.locator("#btn-studio-publish-review-changes")).toContainText(
-      "REVIEW CHANGES (9)"
-    );
-    await page.click("#btn-studio-publish-review-changes");
+    // Compile v2.0 candidate in PACKAGE & proceed to AUDIT workbench
+    await page.click("#btn-studio-tab-package");
+    await expect(page.locator("#studio-package-compile-section")).toBeVisible();
+    await page.fill("#inp-studio-pack-version", "2.0");
+    await page.fill("#inp-studio-release-notes", "v2.0 3-page hydraulic candidate.");
+    const v2DraftDl = page.waitForEvent("download");
+    await page.click("#btn-studio-download-zip");
+    await v2DraftDl;
+    await page.click("#btn-studio-proceed-to-audit");
     await expect(page.locator("#studio-review-workbench")).toBeVisible();
 
-    // Verify ETOPS DISABLED suppression: section chip reads "FLEET" (not "FLEET / ETOPS") and 0 ETOPS badges
-    await expect(
-      page.locator('[data-review-section-filter="fleet"]')
-    ).toHaveText("FLEET");
+    // Verify ETOPS DISABLED suppression: SECTION <select> reads "FLEET (1)" (not "FLEET / ETOPS") and 0 ETOPS badges
+    const fleetSecOption = await page
+      .locator('#sel-studio-review-section option[value="fleet"]')
+      .textContent();
+    expect(fleetSecOption).toBe("FLEET (1)");
     await expect(page.locator("#studio-review-inspector-etops-badge")).toHaveCount(0);
     await expect(page.locator("#studio-review-counts-readout")).toHaveText(
       "+1 ADDED • ~7 MODIFIED • -1 RETIRED"
@@ -313,7 +312,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       "REVIEWED: 0 / 9"
     );
 
-    // Verify >= 44px touch targets on REVIEW controls
+    // Verify >= 44px touch targets on AUDIT controls under coarse-pointer default test context
     for (const sel of [
       '[data-review-status-filter="all"]',
       "#btn-studio-review-fields-all",
@@ -331,8 +330,8 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     );
     await page.click('[data-review-status-filter="all"]');
 
-    // Filter TASKS -> verify LCS step spacer ("— NOT IN BASELINE —") + ALL FIELDS | CHANGED ONLY toggle
-    await page.click('[data-review-section-filter="tasks"]');
+    // Filter TASKS via SECTION <select> -> verify LCS step spacer ("— NOT IN BASELINE —") + ALL FIELDS | CHANGED ONLY toggle
+    await page.selectOption("#sel-studio-review-section", "tasks");
     await expect(page.locator("#studio-review-split-body")).toContainText(
       "— NOT IN BASELINE —"
     );
@@ -344,22 +343,26 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     expect(changedTaskRows).toBeGreaterThanOrEqual(1);
     await page.click("#btn-studio-review-fields-all");
 
-    // Test [ MARK REVIEWED ] + [ OPEN IN TAB ] jump + re-edit auto-invalidation!
+    // Test [ MARK REVIEWED ] + return edit in CREATE -> relocks AUDIT & resets reviewed count on re-compile!
     await page.click("#btn-studio-review-inspector-mark");
     await expect(page.locator("#studio-review-progress-readout")).toHaveText(
       "REVIEWED: 1 / 9"
     );
-    await page.click("#btn-studio-review-open-in-tab");
-    await expect(page.locator("#inp-studio-task-title")).toHaveValue("B737 IDG SERVICE");
-    // Re-edit the reviewed task -> verify reviewed count resets automatically to 0 / 9!
+    await page.click("#btn-studio-role-create");
+    await page.click("#btn-studio-tab-tasks");
     await page.fill("#inp-studio-task-title", "B737 IDG OIL & FILTER SERVICE");
-    await page.click("#btn-studio-tab-review");
+    await expect(page.locator("#btn-studio-role-audit")).toHaveAttribute("aria-disabled", "true");
+    await page.click("#btn-studio-tab-package");
+    const reDraftDl = page.waitForEvent("download");
+    await page.click("#btn-studio-download-zip");
+    await reDraftDl;
+    await page.click("#btn-studio-proceed-to-audit");
     await expect(page.locator("#studio-review-progress-readout")).toHaveText(
       "REVIEWED: 0 / 9"
     );
 
     // Filter DOCS -> test Quick Ref Card non-navigating chips (0 <a> tags) & Metadata-First PDF
-    await page.click('[data-review-section-filter="docs"]');
+    await page.selectOption("#sel-studio-review-section", "docs");
     await page
       .locator("#studio-review-queue-list .studio-review-queue-row", {
         hasText: "DFW RAMP CARD"
@@ -446,7 +449,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await expect(page.locator("#studio-review-inspector-pane canvas")).toHaveCount(0);
 
     // Test PREV / NEXT stepping across all items
-    await page.click('[data-review-section-filter="all"]');
+    await page.selectOption("#sel-studio-review-section", "all");
     const firstTitle = await page
       .locator(".studio-review-inspector-title")
       .textContent();
@@ -460,23 +463,31 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       firstTitle!
     );
 
-    // Enable ETOPS in COMPANY PROFILE -> verify FLEET / ETOPS chip & ETOPS CHANGE badge appear, plus LIGHT theme + COPY/PRINT QA
+    // Return to CREATE -> enable ETOPS -> re-compile in PACKAGE -> verify FLEET / ETOPS & ◆ ETOPS badge, plus LIGHT/STEALTH themes + COPY/PRINT QA
+    await page.click("#btn-studio-role-create");
     await page.click("#btn-studio-tab-company-profile");
     await page.click("#btn-studio-profile-etops-enabled");
     await page.click("#btn-studio-theme-light");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-    await page.click("#btn-studio-tab-review");
-    await expect(
-      page.locator('[data-review-section-filter="fleet"]')
-    ).toHaveText("FLEET / ETOPS");
+    await page.click("#btn-studio-tab-package");
+    await page.fill("#inp-studio-pack-version", "2.0");
+    await page.fill("#inp-studio-release-notes", "v2.0 ETOPS & 3-page hydraulic rev.");
+    const v2DlPromise = page.waitForEvent("download");
+    await page.click("#btn-studio-download-zip");
+    const v2Buffer = await readFile((await (await v2DlPromise).path())!);
+
+    await page.click("#btn-studio-proceed-to-audit");
+    expect(
+      await page.locator('#sel-studio-review-section option[value="fleet"]').textContent()
+    ).toBe("FLEET / ETOPS (1)");
     await page
       .locator("#studio-review-queue-list .studio-review-queue-row", {
         hasText: "COMPANY PROFILE"
       })
       .click();
-    await expect(page.locator("#studio-review-inspector-etops-badge")).toContainText(
-      "ETOPS CHANGE"
+    await expect(page.locator("#studio-review-inspector-etops-badge")).toHaveText(
+      "ETOPS"
     );
 
     // Stub window.print so PRINT QA REPORT executes cleanly without blocking headless/headed runner
@@ -489,28 +500,13 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.click("#btn-studio-review-print-report");
     await expect(page.locator("#studio-qa-print-sheet")).toHaveCount(0);
 
-    // Compile v2.0 .zip for Standalone Audit Mode
-    await page.click("#btn-studio-tab-publish");
-    await page.fill("#inp-studio-pack-version", "2.0");
-    await page.fill("#inp-studio-release-notes", "v2.0 ETOPS & 3-page hydraulic rev.");
-    const v2DlPromise = page.waitForEvent("download");
-    await page.click("#btn-studio-download-zip");
-    const v2Buffer = await readFile((await (await v2DlPromise).path())!);
-
     // =========================================================================
-    // 4. STANDALONE .ZIP VS .ZIP AUDIT MODE (LANDING ENTRY, READ-ONLY, DARK & LIGHT, ZERO TRACE)
+    // 4. STANDALONE .ZIP VS .ZIP AUDIT LANDING (READ-ONLY, DARK/LIGHT/STEALTH, ZERO TRACE)
     // =========================================================================
     await page.click("#btn-studio-switch-source");
-    await expect(page.locator("#btn-studio-landing-compare-zips")).toBeVisible();
-    await page.click("#btn-studio-landing-compare-zips");
-
-    await expect(page.locator("#studio-audit-readonly-badge")).toContainText(
-      "AUDIT MODE — READ ONLY"
-    );
+    await page.click("#btn-studio-role-audit");
     await expect(page.locator("#studio-tabs-bar")).toHaveCount(0);
-    await expect(page.locator("#studio-review-empty-audit")).toHaveText(
-      "LOAD BASE .ZIP & PROPOSED .ZIP TO BEGIN AUDIT"
-    );
+    await expect(page.locator("#studio-audit-landing-panel")).toBeVisible();
 
     const baseAuditChooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-audit-pick-base");
@@ -531,10 +527,8 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await expect(page.locator("#studio-review-counts-readout")).toHaveText(
       "+1 ADDED • ~7 MODIFIED • -1 RETIRED"
     );
-    // Strict read-only isolation: zero [ OPEN IN TAB ] button in Standalone Audit Mode
     await expect(page.locator("#btn-studio-review-open-in-tab")).toHaveCount(0);
 
-    // Switch back to DARK theme inside Audit Mode and run lazy RAM PDF compare directly between v1.zip and v2.zip
     await page.click("#btn-studio-theme-dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
@@ -559,9 +553,9 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       "+1 ADDED • ~7 MODIFIED • -1 RETIRED"
     );
 
-    // Exit Audit Mode back to landing
-    await page.click("#btn-studio-audit-exit");
-    await expect(page.locator("#btn-studio-landing-compare-zips")).toBeVisible();
+    // Return to CREATE landing cleanly via SWITCH SOURCE
+    await page.click("#btn-studio-switch-source");
+    await expect(page.locator("#studio-landing-screen")).toBeVisible();
 
     // Zero post-load network calls, zero pageErrors, and zero IDB / OPFS / WebStorage writes
     expect(studioPostLoadRequests).toEqual([]);

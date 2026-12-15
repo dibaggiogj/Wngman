@@ -13,62 +13,15 @@ import {
 import { formatStudioReviewSectionLabel } from "@pages/studio/studio-review-print";
 import {
   isStudioReviewItemReviewed,
-  setStudioActiveTab,
   toggleStudioReviewItemReviewed,
-  updateStudioSelection,
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
 import { getCarrierOptionByCode } from "@shared/config/carriers";
 import { createStatusSilhouette } from "@shared/ui/icons";
 
-function focusStudioItemFromDiff(pack: StudioWorkspacePack, itemId: string): void {
-  const [prefix, rawKey = ""] = itemId.split(":", 2);
-  let sel = "";
-  if (prefix === "profile") {
-    setStudioActiveTab("company_profile");
-    sel = rawKey === "etops" || rawKey === "etops_ata" ? "#btn-studio-profile-etops-enabled" : "#inp-studio-profile-pack-name";
-  } else if (prefix === "fleet" && rawKey === "etops_ata") {
-    updateStudioSelection({ fleetSubTab: "etops" }, true);
-    setStudioActiveTab("fleet");
-    sel = "#btn-studio-fleet-subtab-etops";
-  } else if (prefix === "folder") {
-    const fld = pack.folders.find((f) => f.packItemId === rawKey);
-    updateStudioSelection({ selectedFolderId: fld?.id ?? null }, true);
-    setStudioActiveTab("documents");
-  } else if (prefix === "doc") {
-    const doc = pack.documents.find((d) => d.packItemId === rawKey);
-    updateStudioSelection({ selectedFolderId: doc?.folderId ?? null, selectedDocId: doc?.packItemId ?? rawKey }, true);
-    setStudioActiveTab("documents");
-    sel = `[data-doc-id="${rawKey}"]`;
-  } else if (prefix === "task") {
-    updateStudioSelection({ selectedTaskId: rawKey }, true);
-    setStudioActiveTab("tasks");
-    sel = `[data-task-id="${rawKey}"]`;
-  } else if (prefix === "tail") {
-    updateStudioSelection({ fleetSubTab: "roster", fleetRosterSearch: rawKey, fleetRosterFleetFilter: "ALL", fleetRosterEtopsOnly: false }, true);
-    setStudioActiveTab("fleet");
-    sel = `[data-roster-tail="${rawKey}"]`;
-  } else if (prefix === "loto" || prefix === "ltype" || prefix === "lfield" || prefix === "ldoor") {
-    setStudioActiveTab("loto");
-    sel = prefix === "ldoor" ? `[data-custom-door-id="${rawKey}"]` : prefix === "ltype" ? `[data-custom-type-id="${rawKey}"]` : "#btn-studio-cb-fmt-oem";
-  } else if (prefix === "dir" && rawKey === "config") {
-    updateStudioSelection({ directorySubTab: "config" }, true);
-    setStudioActiveTab("phone_links");
-    sel = "#inp-studio-new-station";
-  } else if (prefix === "phone" || prefix === "link") {
-    updateStudioSelection({ directorySubTab: prefix === "phone" ? "phone" : "links", directoryStationFilter: "ALL", directoryCategoryFilter: "ALL" }, true);
-    setStudioActiveTab("phone_links");
-    sel = prefix === "phone" ? `[data-phone-id="${rawKey}"] button` : `[data-link-id="${rawKey}"] button`;
-  }
-  if (sel && typeof window !== "undefined") {
-    window.setTimeout(() => {
-      const target = document.querySelector<HTMLElement>(sel);
-      target?.scrollIntoView?.({ block: "nearest" });
-      target?.focus?.({ preventScroll: true });
-    }, 0);
-  }
-}
+export const STUDIO_AUDIT_ETOPS_BADGE_TOOLTIP =
+  "Flags any ETOPS-relevant change (including ETOPS scope, tail qualification, ETOPS ATA chapters, or forcing ETOPS SIGNIFICANT ON/OFF).";
 
 export type StudioInspectorFieldsMode = "all" | "changed";
 
@@ -84,8 +37,8 @@ export interface RenderStudioReviewInspectorOptions {
   readonly diff: StudioComputedReviewDiff;
   readonly baselineSnap: StudioComparablePackSnapshot | null;
   readonly proposedSnap: StudioComparablePackSnapshot;
-  readonly auditMode: boolean;
-  readonly pack: StudioWorkspacePack | null;
+  readonly auditMode?: boolean;
+  readonly pack?: StudioWorkspacePack | null;
   readonly onBeforeNavigateOut: () => void;
   readonly registerBinaryTeardown: (fn: (() => void) | null) => void;
 }
@@ -170,8 +123,6 @@ export function renderStudioReviewEntityInspector(
     diff,
     baselineSnap,
     proposedSnap,
-    auditMode,
-    pack,
     onBeforeNavigateOut,
     registerBinaryTeardown
   } = options;
@@ -205,10 +156,7 @@ export function renderStudioReviewEntityInspector(
         ? "~ MODIFIED"
         : "- RETIRED"
   );
-  titleRow.append(
-    sym,
-    studioEl("h3", "studio-review-inspector-title", item.title)
-  );
+  titleRow.append(sym, studioEl("h3", "studio-review-inspector-title", item.title));
   if (diff.etopsEnabledAnywhere && item.etopsChanged) {
     const etopsBadge = studioEl(
       "span",
@@ -216,10 +164,8 @@ export function renderStudioReviewEntityInspector(
       undefined,
       "studio-review-inspector-etops-badge"
     );
-    etopsBadge.append(
-      createStatusSilhouette("caution"),
-      document.createTextNode("ETOPS CHANGE")
-    );
+    etopsBadge.title = STUDIO_AUDIT_ETOPS_BADGE_TOOLTIP;
+    etopsBadge.append(createStatusSilhouette("caution"), document.createTextNode("ETOPS"));
     titleRow.appendChild(etopsBadge);
   }
   titleCol.append(eyebrow, titleRow);
@@ -241,29 +187,23 @@ export function renderStudioReviewEntityInspector(
     renderStudioReviewEntityInspector(options);
   };
 
-  const allFieldsBtn = studioBtn(
-    "ALL FIELDS",
-    !changedOnly
-      ? "studio-review-filter-chip active"
-      : "studio-review-filter-chip",
-    () => setFieldsMode("all"),
-    "btn-studio-review-fields-all"
+  fieldsToggle.append(
+    studioBtn(
+      "ALL FIELDS",
+      !changedOnly ? "studio-review-filter-chip active" : "studio-review-filter-chip",
+      () => setFieldsMode("all"),
+      "btn-studio-review-fields-all"
+    ),
+    studioBtn(
+      "CHANGED ONLY",
+      changedOnly ? "studio-review-filter-chip active" : "studio-review-filter-chip",
+      () => setFieldsMode("changed"),
+      "btn-studio-review-fields-changed"
+    )
   );
-  const changedFieldsBtn = studioBtn(
-    "CHANGED ONLY",
-    changedOnly
-      ? "studio-review-filter-chip active"
-      : "studio-review-filter-chip",
-    () => setFieldsMode("changed"),
-    "btn-studio-review-fields-changed"
-  );
-  fieldsToggle.append(allFieldsBtn, changedFieldsBtn);
   ctrls.appendChild(fieldsToggle);
 
-  const reviewed = isStudioReviewItemReviewed(
-    item.id,
-    item.reviewFingerprint
-  );
+  const reviewed = isStudioReviewItemReviewed(item.id, item.reviewFingerprint);
   const markBtn = studioBtn(
     "",
     reviewed ? "btn-success btn-with-icon" : "btn-secondary btn-with-icon",
@@ -273,28 +213,11 @@ export function renderStudioReviewEntityInspector(
     "btn-studio-review-inspector-mark"
   );
   if (reviewed) {
-    markBtn.append(
-      createStatusSilhouette("verified"),
-      document.createTextNode("REVIEWED")
-    );
+    markBtn.append(createStatusSilhouette("verified"), document.createTextNode("REVIEWED"));
   } else {
     markBtn.textContent = "MARK REVIEWED";
   }
   ctrls.appendChild(markBtn);
-
-  if (!auditMode && pack && item.change !== "retired") {
-    ctrls.appendChild(
-      studioBtn(
-        "OPEN IN TAB",
-        "btn-secondary",
-        () => {
-          onBeforeNavigateOut();
-          focusStudioItemFromDiff(pack, item.jumpId);
-        },
-        "btn-studio-review-open-in-tab"
-      )
-    );
-  }
 
   top.append(titleCol, ctrls);
   head.appendChild(top);

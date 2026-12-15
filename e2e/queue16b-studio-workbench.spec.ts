@@ -46,10 +46,11 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await page.waitForTimeout(150);
     recordStudioRequests = true;
 
-    // DARK & LIGHT only
+    // DARK | LIGHT | STEALTH parity (0 RED)
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
-    await expect(page.locator("#studio-root").getByRole("button", { name: "STEALTH" })).toHaveCount(0);
+    await expect(page.locator("#btn-studio-theme-stealth")).toBeVisible();
+    await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
 
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
@@ -310,41 +311,42 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
     await linksQrModal.getByRole("button", { name: "DONE", exact: true }).click();
     await page.selectOption("#sel-studio-dir-filter-category", "ALL");
 
-    // 1E. PUBLISH: 2 sections only, Step 1 HTTPS URL + volatile Step 2 DLCREW1: QR, compile v1 .zip
-    await page.click("#btn-studio-tab-publish");
-    await expect(page.locator("#studio-publish-pack-id-readout")).toHaveText("metro-line-std");
+    // 1E. PACKAGE -> AUDIT -> PUBLISH: compile v1 candidate, approve in AUDIT, verify Step 1 HTTPS URL + volatile Step 2 DLCREW1: QR in PUBLISH
+    await page.click("#btn-studio-tab-package");
+    await expect(page.locator("#studio-package-pack-id-readout")).toHaveText("metro-line-std");
     await page.fill("#inp-studio-pack-version", "2026.12.01");
 
-    await page.fill(
-      "#inp-studio-flyer-station-header",
-      "kdfw line maintenance"
-    );
-    await page.fill(
-      "#inp-studio-flyer-pack-url",
-      "https://packs.example.com/releases/metro-line-std.zip"
-    );
-
-    // 1-step flyer when Step 2 is blank: Step 1 visible, Step 2 omitted cleanly
-    await expect(page.locator("#studio-flyer-step-1")).toBeVisible();
-    await expect(page.locator("#studio-flyer-step-2")).toHaveCount(0);
-
-    // Populate volatile-RAM Step 2 DLCREW1: QR
-    const crewQrPayload = buildValidDlCrew1Payload();
-    await page.fill("#inp-studio-flyer-crew-qr", crewQrPayload);
-    await expect(page.locator("#studio-flyer-volatile-notice")).toHaveText(
-      "NOT SAVED TO FOLDER OR .ZIP"
-    );
-    await expect(page.locator("#studio-flyer-step-2")).toBeVisible();
-
-    const v1DownloadPromise = page.waitForEvent("download");
+    const v1DraftDlPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");
+    await v1DraftDlPromise;
+    await page.click("#btn-studio-proceed-to-audit");
+
+    const auditCount = await page.locator("#studio-review-queue-list .studio-review-queue-row").count();
+    for (let i = 0; i < auditCount; i += 1) {
+      await page.locator("#studio-review-queue-list .studio-review-queue-row").nth(i).click();
+      await page.click("#btn-studio-review-inspector-mark");
+    }
+    await page.click("#btn-studio-complete-audit");
+    await page.click("#btn-studio-audit-result-pass");
+    await page.fill("#inp-studio-audit-by", "K. MORGAN #210");
+    const v1DownloadPromise = page.waitForEvent("download");
+    await page.click("#btn-studio-audit-submit");
     const v1Download = await v1DownloadPromise;
-    expect(v1Download.suggestedFilename()).toBe(
-      "downlock-pack-metro-line-std-v2026.12.01.zip"
-    );
+    expect(v1Download.suggestedFilename()).toBe("downlock-pack-metro-line-std-v2026.12.01.zip");
     const v1Path = await v1Download.path();
     expect(v1Path).toBeTruthy();
     const v1ZipBuffer = await readFile(v1Path!);
+
+    await page.click("#btn-studio-audit-go-publish");
+    await page.fill("#inp-studio-flyer-station-header", "kdfw line maintenance");
+    await page.fill("#inp-studio-flyer-pack-url", "https://packs.example.com/releases/metro-line-std.zip");
+    await expect(page.locator("#studio-flyer-step-1")).toBeVisible();
+    await expect(page.locator("#studio-flyer-step-2")).toHaveCount(0);
+
+    const crewQrPayload = buildValidDlCrew1Payload();
+    await page.fill("#inp-studio-flyer-crew-qr", crewQrPayload);
+    await expect(page.locator("#studio-flyer-volatile-notice")).toHaveText("NOT SAVED TO FOLDER OR .ZIP");
+    await expect(page.locator("#studio-flyer-step-2")).toBeVisible();
 
     // Assert 0 DLCREW1: / auth keys anywhere inside compiled v1 .zip bytes
     const v1RawStr = v1ZipBuffer.toString("utf8");
@@ -606,8 +608,8 @@ test.describe("DownLock HUD Build Queue #16B — Library Studio (#studio) Workbe
       "TEMP HAZMAT HOTLINE"
     );
 
-    // Compile v2 .zip
-    await page.click("#btn-studio-tab-publish");
+    // Compile v2 .zip in PACKAGE
+    await page.click("#btn-studio-tab-package");
     await page.fill("#inp-studio-pack-version", "2026.12.02");
     const v2DownloadPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");

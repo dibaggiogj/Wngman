@@ -331,18 +331,25 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
     await page.setViewportSize({ width: 1280, height: 840 });
     await expect(page.locator("#studio-landing-screen")).toBeVisible();
 
-    // 3. DARK & LIGHT themes ONLY (zero STEALTH / RED option anywhere in #studio)
+    // 3. DARK | LIGHT | STEALTH volatile themes (zero RED option anywhere in #studio)
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
-    await expect(page.locator("#studio-root").getByRole("button", { name: "STEALTH" })).toHaveCount(0);
+    await expect(page.locator("#btn-studio-theme-stealth")).toBeVisible();
     await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
 
+    await page.click("#btn-studio-theme-stealth");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "stealth");
     await page.click("#btn-studio-theme-light");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.click("#btn-studio-theme-dark");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    // 4. START NEW PACK -> COMPANY PROFILE + 7-tab navigation + dirty SWITCH SOURCE Class 1 guard
+    // 4. START NEW PACK -> COMPANY PROFILE + 3-role bar + 7-sub-tab navigation + dirty SWITCH SOURCE Class 1 guard
+    await expect(page.locator("#studio-roles-bar .studio-role-btn")).toHaveText([
+      "CREATE",
+      "AUDIT",
+      "PUBLISH"
+    ]);
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
     await expect(page.locator("#studio-pack-name-readout")).toHaveText("UNTITLED PACK");
@@ -356,8 +363,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
-      "REVIEW",
-      "PUBLISH"
+      "PACKAGE"
     ]);
 
     // Dirty PACK NAME edit in COMPANY PROFILE updates top header live -> SWITCH SOURCE triggers Class 1 confirmation
@@ -410,7 +416,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
       "STATION • COMPANY • VENDOR • EMERGENCY"
     );
 
-    await page.click("#btn-studio-tab-publish");
+    await page.click("#btn-studio-tab-package");
     await expect(page.locator("#btn-studio-download-zip")).toBeVisible();
 
     // 6. Zero-Trace & Zero-Network assertions BEFORE leaving #studio

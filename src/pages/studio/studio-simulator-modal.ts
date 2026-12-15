@@ -30,8 +30,14 @@ type DrillTarget =
   | { readonly kind: "doc"; readonly doc: StudioDocumentItem }
   | { readonly kind: "task"; readonly task: ValidatedPackTaskEntry };
 
+export interface OpenStudioPreviewAsMechanicOptions {
+  readonly readOnlyAudit?: boolean;
+  readonly onCloseExtra?: () => void;
+}
+
 export function openStudioPreviewAsMechanicModal(
-  pack: StudioWorkspacePack
+  pack: StudioWorkspacePack,
+  options?: OpenStudioPreviewAsMechanicOptions
 ): void {
   const etopsEnabled = pack.etopsConfig.mode === "by_tail";
   const operatedFleets = sortFleetCodes(pack.companyProfile.companyFleets);
@@ -220,7 +226,13 @@ export function openStudioPreviewAsMechanicModal(
 
         if (operatedFleets.length === 0) {
           root.appendChild(
-            buildEmptyOperatedFleetsHintEl("btn-studio-sim-jump-profile")
+            options?.readOnlyAudit
+              ? studioEl(
+                  "div",
+                  "studio-g2-note",
+                  "NO OPERATED FLEETS CONFIGURED IN THIS PACK."
+                )
+              : buildEmptyOperatedFleetsHintEl("btn-studio-sim-jump-profile")
           );
         }
 
@@ -438,6 +450,7 @@ export function openStudioPreviewAsMechanicModal(
     },
     onClose: () => {
       destroyDrill();
+      options?.onCloseExtra?.();
     }
   });
 }

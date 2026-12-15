@@ -503,7 +503,7 @@ test.describe("DownLock HUD Build Queue #34 — Touch, Hold, Input, Overscroll &
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
-      "PUBLISH"
+      "PACKAGE"
     ]) {
       await page.locator("#studio-tabs-bar .studio-tab-btn", { hasText: tabName }).click();
       await expect(page.locator('input[type="number"], input[type="search"]')).toHaveCount(0);

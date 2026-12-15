@@ -34,18 +34,19 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.waitForTimeout(150);
     recordStudioRequests = true;
 
-    // Brand upgrade: DownLock Studio, 0 profile lock, DARK | LIGHT only (0 STEALTH / RED)
+    // Brand upgrade: DownLock Studio, 0 profile lock, DARK | LIGHT | STEALTH (0 RED)
     await expect(page.locator("#studio-root")).toContainText("DOWNLOCK STUDIO");
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
+    await expect(page.locator("#btn-studio-theme-stealth")).toBeVisible();
     await expect(
-      page.locator("#studio-root").getByRole("button", { name: "STEALTH" })
+      page.locator("#studio-root").getByRole("button", { name: "RED" })
     ).toHaveCount(0);
 
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
 
-    // Verify all 7 tabs in exact order
+    // Verify all 7 CREATE sub-tabs in exact order
     const tabLabels = await page
       .locator("#studio-tabs-bar .studio-tab-btn")
       .allTextContents();
@@ -56,8 +57,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
-      "REVIEW",
-      "PUBLISH"
+      "PACKAGE"
     ]);
 
     // 1A. Tab 1 — COMPANY PROFILE: PACK NAME, PACK ID, MY FLEETS, CARRIER FILTER
@@ -254,8 +254,8 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.fill("#inp-studio-task-loto-desc", "APU CTRL");
     await page.click("#btn-studio-add-loto-step");
 
-    // 1E. Tab 7 — PUBLISH: compile .zip, verify fleet-roster.json outside manifest.json & 0 auth keys & 0 trace
-    await page.click("#btn-studio-tab-publish");
+    // 1E. Tab 7 — PACKAGE: compile .zip, verify fleet-roster.json outside manifest.json & 0 auth keys & 0 trace
+    await page.click("#btn-studio-tab-package");
     await page.fill("#inp-studio-pack-version", "2026.12.11");
     const zipDownloadPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");
@@ -308,7 +308,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.click("#btn-studio-profile-etops-disabled");
     await page.click("#btn-studio-tab-fleet");
     await expect(page.locator("#studio-fleet-subtabs")).toHaveCount(0);
-    await page.click("#btn-studio-tab-publish");
+    await page.click("#btn-studio-tab-package");
     await page.fill("#inp-studio-pack-version", "2026.12.12");
     const noEtopsDownloadPromise = page.waitForEvent("download");
     await page.click("#btn-studio-download-zip");

@@ -160,16 +160,30 @@ function releasePublishRecordBytesVolatile(): void {
   publishLoadedRecord = null;
 }
 
+function isActivePackBaselineSnapshot(
+  snap: StudioComparablePackSnapshot | null | undefined
+): boolean {
+  if (!snap) return false;
+  return (
+    snap === initialSessionBaseline ||
+    snap === lastApprovedBaseline ||
+    snap === activePack?.autoBaseline ||
+    snap === activePack?.previousBaseline ||
+    snap === activePack?.folderSessionBaseline
+  );
+}
+
 function releaseAuditSlotsVolatile(preserveInitialBase = false): void {
   if (
     auditBaseSlot &&
-    (!preserveInitialBase ||
-      (auditBaseSlot.snapshot !== initialSessionBaseline &&
-        auditBaseSlot.snapshot !== lastApprovedBaseline))
+    (!preserveInitialBase || !isActivePackBaselineSnapshot(auditBaseSlot.snapshot))
   ) {
     releaseStudioSnapshotBinaries(auditBaseSlot.snapshot);
   }
-  if (auditProposedSlot) {
+  if (
+    auditProposedSlot &&
+    (!preserveInitialBase || !isActivePackBaselineSnapshot(auditProposedSlot.snapshot))
+  ) {
     releaseStudioSnapshotBinaries(auditProposedSlot.snapshot);
   }
   auditBaseSlot = null;
@@ -315,13 +329,18 @@ export function setStudioReleaseNotesDraft(raw: string): void {
 export function getEffectiveStudioReviewBaseline(
   pack: StudioWorkspacePack
 ): StudioComparablePackSnapshot | null {
-  return (
-    lastApprovedBaseline ??
-    initialSessionBaseline ??
-    pack.autoBaseline ??
-    pack.folderSessionBaseline ??
-    null
-  );
+  if (lastApprovedBaseline) {
+    return lastApprovedBaseline.version === pack.version
+      ? (pack.previousBaseline ?? initialSessionBaseline ?? null)
+      : lastApprovedBaseline;
+  }
+  if (pack.autoBaseline) {
+    return pack.autoBaseline.version === pack.version &&
+      pack.previousBaseline !== undefined
+      ? (pack.previousBaseline ?? initialSessionBaseline ?? pack.folderSessionBaseline ?? null)
+      : pack.autoBaseline;
+  }
+  return initialSessionBaseline ?? pack.folderSessionBaseline ?? null;
 }
 
 export function isStudioReviewItemReviewed(itemId: string, reviewFingerprint: string): boolean {
@@ -415,8 +434,7 @@ export function setStudioAuditZipSlot(
   if (
     cur &&
     cur.snapshot !== next?.snapshot &&
-    cur.snapshot !== initialSessionBaseline &&
-    cur.snapshot !== lastApprovedBaseline
+    !isActivePackBaselineSnapshot(cur.snapshot)
   ) {
     releaseStudioSnapshotBinaries(cur.snapshot);
   }
