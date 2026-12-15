@@ -370,11 +370,6 @@ body.profile-locked .rail-btn.lockable {
   50% { box-shadow: 0 0 0 2px var(--accent-hover); }
 }
 
-@keyframes dl-rail-overdue-active-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.38; }
-}
-
 .main-content {
   --main-pad-l: 16px;
   --main-pad-r: calc(16px + env(safe-area-inset-right, 0px));
@@ -408,7 +403,7 @@ body.profile-locked .rail-btn.lockable {
   width: calc(100% + var(--main-pad-l) + var(--main-pad-r));
 }
 #page-home .dl-full-bleed, .dl-home-spine { --spine-inset: 15px; }
-.dl-home-spine, .dl-overview-spine { padding-left: var(--bleed-pad-l); padding-right: var(--bleed-pad-r); }
+.dl-home-spine { padding-inline: var(--bleed-pad-l) var(--bleed-pad-r); }
 
 .sw-update-banner,
 .preview-host-banner { max-width: 960px; margin: 0 auto 10px; padding: 9px 12px; border-radius: var(--radius-card); background-color: var(--blue-soft); border: 1.5px solid var(--blue); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.76rem; font-weight: 900; line-height: 1.35; }
@@ -498,11 +493,8 @@ body:has(#page-profile:not(.hidden)) .app-brand-bar { display: grid; }
 .wn-log-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; margin-bottom: 6px; }
 .wn-log-bullets { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.76rem; font-weight: 700; color: var(--text-muted); }
 
-/* 737 Section Divider */
-.ac-plane-divider { display: flex; align-items: center; gap: 12px; margin: -2px 0; padding: 0 2px; user-select: none; pointer-events: none; }
-.ac-plane-divider::before, .ac-plane-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
-html[data-theme="light"] .ac-plane-divider::before, html[data-theme="light"] .ac-plane-divider::after { background-color: var(--border-strong); }
-.ac-plane-divider-img { display: block; height: 34px; width: auto; max-width: 144px; object-fit: contain; opacity: 0.86; flex-shrink: 0; }
+/* G-4 v2.4.1: Clean Inline Flush-Right 737 Silhouette (~15% Trimmed, Zero Horizontal Leader Lines) */
+.ac-plane-divider-img { display: block; height: 29px; width: auto; max-width: 122px; object-fit: contain; opacity: 0.86; flex-shrink: 0; margin-left: auto; user-select: none; pointer-events: none; }
 html[data-theme="light"] .ac-plane-divider-img { filter: brightness(0) saturate(100%) contrast(1.2); opacity: 0.78; }
 html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast(1.05); opacity: 0.78; }
 
@@ -534,7 +526,7 @@ html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast
   .app-brand-right { grid-column: 2; grid-row: 1; gap: 8px; }
   .btn-whats-new { padding: 8px; font-size: 0.68rem; gap: 5px; }
   .profile-guide-tip { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; text-align: left; font-size: 0.74rem; }
-  .ac-plane-divider-img { height: 28px; max-width: 112px; }
+  .ac-plane-divider-img { height: 24px; max-width: 96px; }
   .wn-latest-banner:has(> .td-head-s) { flex-direction: column; align-items: flex-start; gap: 3px; }
 }
 

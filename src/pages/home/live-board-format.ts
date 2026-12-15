@@ -1,6 +1,7 @@
 import type { StoredCompanyEtopsPrefsRecord } from "@entities/profile/company-pack-prefs";
 import type { EtopsMode } from "@shared/lib/etops-rules";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { createUiIcon } from "@shared/ui/icons";
 
 export type LiveBoardColumnKey =
   | "tail"
@@ -95,4 +96,32 @@ export function getLiveBoardColumnHeaders(
     { key: "eta", label: "ETA" }
   );
   return cols;
+}
+
+export function buildLiveBoardColumnHeaderRow(
+  compact: boolean,
+  showEtops: boolean
+): HTMLElement {
+  const headRow = document.createElement("div");
+  headRow.className = "live-board-col-head";
+  for (const col of getLiveBoardColumnHeaders(compact, showEtops)) {
+    const cell = document.createElement("span");
+    cell.className = `live-board-head-cell is-col-${col.key}`;
+    cell.dataset.colKey = col.key;
+    const lbl = document.createElement("span");
+    lbl.className = "live-board-head-label";
+    lbl.textContent = col.label;
+    cell.appendChild(lbl);
+    if (col.key === "gate") {
+      const seamArrow = document.createElement("span");
+      seamArrow.className = "live-board-seam-arrow";
+      seamArrow.setAttribute("aria-hidden", "true");
+      seamArrow.appendChild(
+        createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" })
+      );
+      cell.appendChild(seamArrow);
+    }
+    headRow.appendChild(cell);
+  }
+  return headRow;
 }

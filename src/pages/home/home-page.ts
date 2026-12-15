@@ -44,12 +44,25 @@ export function mountHomePage(container: HTMLElement): void {
   // 0. Collapsible Multi-Photo SHIFT BOARD Card (Top of HOME)
   const shiftBoardWidget = createShiftBoardWidget();
 
-  // 1. Unified Aircraft Tail / Nose # Live Lookup Card
+  // 1. Flat Level 0 Aircraft Tail / Nose # Live Lookup Entry Strip + Inline Flush-Right 737 (G-4 / G-5 v2.4.1)
   const launcherCard = document.createElement("div");
-  launcherCard.className = "card tail-launcher-card";
+  launcherCard.className = "tail-launcher-card dl-full-bleed dl-home-spine";
+
+  const launcherHead = document.createElement("div");
+  launcherHead.className = "tail-launcher-head";
+  launcherHead.dataset.singleRow = "true";
 
   const launcherTitle = document.createElement("h2");
   launcherTitle.textContent = "ADD AIRCRAFT";
+
+  const dividerImg = document.createElement("img");
+  dividerImg.src = "/b737-divider.png";
+  dividerImg.alt = "";
+  dividerImg.draggable = false;
+  dividerImg.setAttribute("aria-hidden", "true");
+  dividerImg.className = "ac-plane-divider-img";
+
+  launcherHead.append(launcherTitle, dividerImg);
 
   const launcherRow = document.createElement("div");
   launcherRow.className = "nose-launcher-row";
@@ -90,20 +103,9 @@ export function mountHomePage(container: HTMLElement): void {
   const matchListEl = document.createElement("div");
   matchListEl.className = "tail-match-list hidden";
 
-  launcherCard.append(launcherTitle, launcherRow, matchHeadRow, matchListEl);
+  launcherCard.append(launcherHead, launcherRow, matchHeadRow, matchListEl);
 
-  // 2. 737 Section Divider
-  const dividerEl = document.createElement("div");
-  dividerEl.className = "ac-plane-divider";
-  dividerEl.setAttribute("aria-hidden", "true");
-
-  const dividerImg = document.createElement("img");
-  dividerImg.src = "/b737-divider.png";
-  dividerImg.alt = "";
-  dividerImg.className = "ac-plane-divider-img";
-  dividerEl.appendChild(dividerImg);
-
-  // 3. Unified HOME NOTEPAD / PHOTOS Card
+  // 2. Unified HOME NOTEPAD / PHOTOS Workspace
   const notepadWidget = createNotepadPhotosWidget({
     titlePrefix: "HOME",
     stationForClock: () => getHomeStation3(),
@@ -155,7 +157,6 @@ export function mountHomePage(container: HTMLElement): void {
     backupStrip.stripEl,
     shiftBoardWidget.cardEl,
     launcherCard,
-    dividerEl,
     notepadWidget.cardEl
   );
 

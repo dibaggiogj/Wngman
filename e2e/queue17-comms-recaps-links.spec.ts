@@ -272,7 +272,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await holdElementForMs(page, chips.first(), 780);
     const strip = page.locator("#page-comms .chat-quick-ping");
     await expect(strip).toHaveCount(1);
-    await expect(strip).toHaveText("JONES M • 04:12:08Z • CLEAR");
+    await expect(strip).toHaveText("JONES M • 22:12:08 • CLEAR");
 
     // Open Class 2B EDIT QUICK-PINGS modal: verify fixed-width boundary hiding on UP/DOWN & dirty guard
     await page.click("#btn-comms-quick-pings-edit");

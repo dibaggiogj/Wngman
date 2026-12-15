@@ -387,12 +387,12 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     await expect(stampBtn).toHaveAttribute("aria-pressed", "true");
     await expect(stampPreview).toBeVisible();
     await expect(stampPreview).toHaveText(
-      /^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}Z$/
+      /^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
     );
     await expectZeroDocOverflow(page, "PHOTO_VIEWER_BOARD@360x800");
     await page.click(".modal-close-x");
 
-    // 2. Open aircraft N8712L in Airplane Mode -> capture A/C NOTEPAD photo -> verify STAMP persisted ON with "[TAIL] • [ICAO] • YYYY-MM-DD HH:MMZ"
+    // 2. Open aircraft N8712L in Airplane Mode -> capture A/C NOTEPAD photo -> verify STAMP persisted ON with "[TAIL] • [ICAO] • YYYY-MM-DD HH:MM"
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
@@ -405,7 +405,7 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     await expect(stampBtn).toHaveAttribute("aria-pressed", "true");
     await expect(stampPreview).toBeVisible();
     await expect(stampPreview).toHaveText(
-      /^N8712L • KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}Z$/
+      /^N8712L • KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
     );
 
     // Record initial OPFS byte signature before MARKUP

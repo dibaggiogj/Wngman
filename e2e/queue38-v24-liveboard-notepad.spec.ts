@@ -353,7 +353,7 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
             expect(ac.btnRect.width).toBeGreaterThanOrEqual(43.5);
             expect(ac.btnRect.height).toBeGreaterThanOrEqual(43.5);
             expect(ac.etaTruncated, `${ac.tail} ETA untruncated @ ${ctxLabel}`).toBe(false);
-            expect(rectsOverlap2D(ac.etaRect, ac.btnRect), `${ac.tail} zero ETA vs statusBtn overlap @ ${ctxLabel}`).toBe(false);
+            expect(ac.glyphRect.top >= ac.etaRect.bottom - 0.5, `${ac.tail} glyph sits below ETA band @ ${ctxLabel}`).toBe(true);
             expect(rectsOverlap2D(ac.etaRect, ac.glyphRect), `${ac.tail} zero ETA vs glyph overlap @ ${ctxLabel}`).toBe(false);
           }
         }
@@ -482,7 +482,7 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
 
       expect(homeAudit.npBleedL).toBeLessThanOrEqual(1.5);
       expect(homeAudit.npBleedR).toBeLessThanOrEqual(1.5);
-      expect(homeAudit.npTopBorder).toBe("0px");
+      expect(homeAudit.npTopBorder).toBe("1px");
       expect(homeAudit.npBottomBorder).toBe("1px");
       expect(homeAudit.npLeftBorder).toBe("0px");
       expect(homeAudit.npRadius).toBe("0px");
@@ -491,7 +491,7 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
       expect(homeAudit.nrLeftBorder).toBe("0px");
       expect(homeAudit.nrRadius).toBe("0px");
       expect(homeAudit.spineDelta, `HOME spine @ ${vp.name}`).toBeLessThanOrEqual(1.5);
-      expect(homeAudit.addAircraftBounded).toBe(true);
+      expect(homeAudit.addAircraftBounded).toBe(false);
     }
 
     await page.click("#tab-shift-board-photo");
@@ -635,10 +635,10 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
       const meta = document.querySelector("#page-profile .history-entry-meta")?.textContent ?? "";
       return {
         bounded: Number.parseFloat(st.borderLeftWidth) >= 1 && Number.parseFloat(st.borderTopLeftRadius) > 0,
-        hasUtcCloseoutStamp: /\b\d{2}:\d{2}Z\b/.test(meta)
+        hasLocalCloseoutStamp: /\b\d{2}:\d{2}\b/.test(meta) && !/Z\b/.test(meta)
       };
     });
     expect(profAudit.bounded).toBe(true);
-    expect(profAudit.hasUtcCloseoutStamp).toBe(true);
+    expect(profAudit.hasLocalCloseoutStamp).toBe(true);
   });
 });

@@ -34,10 +34,7 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function buildLotoRowElement(
   aircraftId: string,
@@ -72,31 +69,23 @@ function buildLotoRowElement(
   const topLine = document.createElement("div");
   topLine.className = "loto-card-top";
 
-  const titleSpan = document.createElement("span");
-  titleSpan.className = "loto-card-title";
-  const typeDef = getLotoTypeById(item.type);
+  const locSpan = document.createElement("span");
+  locSpan.className = "loto-card-loc slashed-nums";
   if (item.location) {
-    setTwoDisplayHeading(titleSpan, item.location, item.description, " — ");
-  } else {
-    setNonDanglingText(titleSpan, item.description);
+    setNonDanglingText(locSpan, item.location);
   }
 
-  const badgesWrap = document.createElement("span");
-  badgesWrap.className = "loto-card-badges";
-
+  const typeDef = getLotoTypeById(item.type);
   const typePill = document.createElement("span");
   typePill.className = "pill loto-type-pill";
   typePill.textContent = typeDef.label;
 
-  const stateBadge = document.createElement("span");
-  stateBadge.className = item.done
-    ? "loto-state-badge verified"
-    : "loto-state-badge open";
-  stateBadge.textContent = item.done ? "VERIFIED" : "OPEN";
+  topLine.append(locSpan, typePill);
 
-  badgesWrap.append(typePill, stateBadge);
-  topLine.append(titleSpan, badgesWrap);
-  cardBtn.appendChild(topLine);
+  const titleSpan = document.createElement("div");
+  titleSpan.className = "loto-card-title";
+  setNonDanglingText(titleSpan, item.description);
+  cardBtn.append(topLine, titleSpan);
 
   const customEntries = stripInternalLotoCustomEntries(item.custom);
   const showItemEtopsSig =
@@ -120,13 +109,24 @@ function buildLotoRowElement(
     allowCrewName: crewUnlocked,
     stationRaw
   });
+  const footerRow = document.createElement("div");
+  footerRow.className = "loto-card-footer";
+
+  const metaLine = document.createElement("span");
+  metaLine.className = "item-passive-stamp loto-card-meta slashed-nums";
+  metaLine.textContent = stamp;
   if (stamp) {
-    const metaLine = document.createElement("div");
-    metaLine.className = "item-passive-stamp slashed-nums";
-    metaLine.textContent = stamp;
     metaLine.title = stamp;
-    cardBtn.appendChild(metaLine);
   }
+
+  const stateBadge = document.createElement("span");
+  stateBadge.className = item.done
+    ? "loto-state-badge verified"
+    : "loto-state-badge open";
+  stateBadge.textContent = item.done ? "VERIFIED" : "OPEN";
+
+  footerRow.append(metaLine, stateBadge);
+  cardBtn.appendChild(footerRow);
 
   cardBtn.addEventListener("click", () => {
     void toggleAircraftLotoItem(aircraftId, item.id);
@@ -557,7 +557,7 @@ export function mountLotoPage(container: HTMLElement): void {
       }
       if (devItems.length > 0) {
         const devHead = document.createElement("div");
-        devHead.className = "loto-group-title loto-group-title-lg";
+        devHead.className = "loto-group-title loto-group-title-lg loto-dev-group-head";
         devHead.textContent = `LOTO (${devItems.length})`;
         listsHost.appendChild(devHead);
         for (const item of devItems) {

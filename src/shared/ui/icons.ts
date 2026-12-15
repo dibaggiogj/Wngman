@@ -17,6 +17,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export type UiIconName =
   | ExtendedUiIconName
   | "arrowLeft"
+  | "arrowRight"
   | "mic"
   | "qrFinder"
   | "plus"
@@ -144,6 +145,7 @@ const STD_ICON_PATHS: Partial<Record<UiIconName, readonly string[]>> = {
 };
 
 const SW2_ICON_PATHS: Partial<Record<UiIconName, readonly string[]>> = {
+  arrowRight: ["M5 12h14", "m13 6 6 6-6 6"],
   chevronUp: ["m6 15 6-6 6 6"],
   chevronDown: ["m6 9 6 6 6-6"],
   chevronRight: ["m9 6 6 6-6 6"],

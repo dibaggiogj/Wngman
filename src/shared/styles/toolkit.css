@@ -60,7 +60,7 @@
 .toolbox-seg-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
 /* AIRCRAFT OVERVIEW Borderless Unlabeled Fixed (Non-Scrolling) TOOL BAR (G-5) */
-.ac-toolbar-card { padding: 0; background: transparent; border: none; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
+.ac-toolbar-card { padding: 0; margin: -2px 0; background: transparent; border: none; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
 .ac-toolbar-timers-slot { display: inline-flex; align-items: center; flex-shrink: 0; }
 .ac-toolbar-timers-slot:empty { display: none; }
 .ac-toolbar-bar-slots { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
@@ -194,7 +194,7 @@
   .toolbox-seg-4 { gap: 5px; }
   .toolbox-seg-btn { padding: 8px 2px; font-size: 0.71rem; letter-spacing: 0.01em; }
   /* 360x800 Zero-Clip Fit: Active Timer + 3x44px BAR Tools + Bag Count Badge */
-  .ac-toolbar-card { padding: 5px 0; gap: 4px; }
+  .ac-toolbar-card { padding: 0; gap: 4px; }
   .ac-toolbar-bar-slots { gap: 4px; }
   .ac-toolbar-tool-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
   .ac-toolbar-bag-btn { min-width: 44px; min-height: 44px; height: 44px; padding: 0 6px; gap: 3px; }

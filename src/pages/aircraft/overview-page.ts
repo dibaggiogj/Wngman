@@ -220,6 +220,13 @@ export function mountOverviewPage(container: HTMLElement): void {
   const flightField = makeLabeledInput("FLIGHT #", "---", false, "ac-field-flight");
   const staField = makeLabeledInput("STA", "---", true, "ac-field-sta");
   const gateField = makeLabeledInput("GATE", "---", false, "ac-field-gate");
+  const gateRonArrow = document.createElement("span");
+  gateRonArrow.className = "ac-gate-ron-arrow";
+  gateRonArrow.setAttribute("aria-hidden", "true");
+  gateRonArrow.appendChild(
+    createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" })
+  );
+  gateField.wrap.firstElementChild?.appendChild(gateRonArrow);
   const ronField = makeLabeledInput("RON", "---", false, "ac-field-ron");
   rowOneGroup.append(
     flightField.wrap,
@@ -252,9 +259,21 @@ export function mountOverviewPage(container: HTMLElement): void {
     " — "
   );
 
+  const flightPlaneRow = document.createElement("div");
+  flightPlaneRow.className = "ac-flight-plane-row";
+
   const flightFreshnessEl = document.createElement("div");
   flightFreshnessEl.className = "ac-flight-freshness hidden";
   flightFreshnessEl.id = "ac-flight-freshness";
+
+  const dividerImg = document.createElement("img");
+  dividerImg.src = "/b737-divider.png";
+  dividerImg.alt = "";
+  dividerImg.draggable = false;
+  dividerImg.setAttribute("aria-hidden", "true");
+  dividerImg.className = "ac-plane-divider-img";
+
+  flightPlaneRow.append(flightFreshnessEl, dividerImg);
 
   const remoteClosedBannerEl = document.createElement("div");
   remoteClosedBannerEl.className = "ac-remote-closed-banner hidden";
@@ -272,19 +291,9 @@ export function mountOverviewPage(container: HTMLElement): void {
     etopsSigBannerEl,
     infoGrid,
     flightCrewHintEl,
-    flightFreshnessEl,
-    remoteClosedBannerEl
+    remoteClosedBannerEl,
+    flightPlaneRow
   );
-
-  // 2. 737 Section Divider
-  const dividerEl = document.createElement("div");
-  dividerEl.className = "ac-plane-divider";
-  dividerEl.setAttribute("aria-hidden", "true");
-  const dividerImg = document.createElement("img");
-  dividerImg.src = "/b737-divider.png";
-  dividerImg.alt = "";
-  dividerImg.className = "ac-plane-divider-img";
-  dividerEl.appendChild(dividerImg);
 
   // 3. Symmetric 2x2 Action Grid Above Full-Width CREW COMMS
   const actionGrid = document.createElement("div");
@@ -399,7 +408,6 @@ export function mountOverviewPage(container: HTMLElement): void {
 
   container.append(
     infoCard,
-    dividerEl,
     actionGrid,
     overviewToolbar.cardEl,
     notepadWidget.cardEl,

@@ -529,7 +529,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.fill("#home-tail-input", "N737SW");
     await page.click("#btn-home-add-ac");
 
-    // 1. Solo Mode (!isCrewUnlocked()): COWLS & LOTO show UTC-ONLY "HH:MMZ"; NOTEPAD shows 24h local "HH:MM" (zero own name!)
+    // 1. Solo Mode (!isCrewUnlocked()): COWLS, LOTO & NOTEPAD all show 24h local "HH:MM" (zero own name, zero trailing Z!)
     await page.fill("#page-overview .notepad-input-row input", "INSPECT #1 IDG FILTER");
     await page.click("#page-overview .notepad-add-btn");
     await expect(page.locator("#page-overview .note-row .item-passive-stamp")).toHaveText(
@@ -539,7 +539,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await page.locator("#page-cowls .cowl-card").nth(0).click();
     await expect(page.locator("#page-cowls .cowl-card-stamp").first()).toHaveText(
-      /^\d{2}:\d{2}Z$/
+      /^\d{2}:\d{2}$/
     );
     await page.click("#page-cowls .btn-back-ov");
 
@@ -555,12 +555,12 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.fill("#loto-desc-input", "STEERING BYPASS PIN");
     await page.click("#btn-loto-save");
 
-    await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(/^\d{2}:\d{2}Z$/);
+    await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(/^\d{2}:\d{2}$/);
     await expect(
       page.locator("#page-loto .loto-card:not(.cb-row-btn) .item-passive-stamp").first()
-    ).toHaveText(/^\d{2}:\d{2}Z$/);
+    ).toHaveText(/^\d{2}:\d{2}$/);
 
-    // 2. Unlock Crew Access -> all synced A/C items switch to "[NAME] • HH:MMZ", while HOME NOTEPAD stays UTC-only!
+    // 2. Unlock Crew Access -> all synced A/C items switch to "[NAME] • HH:MM", while HOME NOTEPAD stays local time-only!
     await page.click("#rail-btn-lobbies");
     await page.fill("#inp-lobbies-backup-code", "DL-2026-RAMP");
     await page.click("#btn-lobbies-unlock-code");
@@ -579,7 +579,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     // Check 360x800 2-column COWLS / DOORS alignment when only 1 card in row has a long surname stamp (and when both do)
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await expect(page.locator("#page-cowls .cowl-card-stamp").first()).toHaveText(
-      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}Z$/
+      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}$/
     );
 
     const cowlRowCheck = await page.evaluate(() => {
@@ -604,7 +604,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.click("#page-cowls .btn-back-ov");
     await page.locator("#page-overview .ac-action-btn", { hasText: /LOTO/ }).click();
     await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(
-      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}Z$/
+      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}$/
     );
 
     // Switch C/B format to GENERIC FORMAT and verify attribution stamp persists cleanly
@@ -612,10 +612,10 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.locator(".modal-box button", { hasText: "GENERIC FORMAT" }).click();
     await page.click(".modal-close-x");
     await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(
-      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}Z$/
+      /^VANDERBILT-SCHMIDT M • \d{2}:\d{2}$/
     );
 
-    // Change mechanic to JONES K and verify C/B row -> stamp updates to JONES K • HH:MMZ across all 4 viewports
+    // Change mechanic to JONES K and verify C/B row -> stamp updates to JONES K • HH:MM across all 4 viewports
     await page.click("#rail-btn-profile");
     await page.fill("#prof-last-name", "jones");
     await page.fill("#prof-first-initial", "k");
@@ -626,7 +626,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await expect(page.locator("#page-loto .cb-row-meta").first()).toHaveText(
-        /^JONES K • \d{2}:\d{2}Z$/
+        /^JONES K • \d{2}:\d{2}$/
       );
       await expectNoHorizontalOverflow(page, `${vp.name} LOTO attribution`);
     }

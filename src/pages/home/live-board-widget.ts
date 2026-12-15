@@ -29,9 +29,9 @@ import {
 import { handleRevokedCrewTokenError } from "@features/crew-comms/ac-sync";
 import { isPagesPreviewHostname } from "@features/crew-comms/reconnect-guard";
 import {
+  buildLiveBoardColumnHeaderRow,
   formatLiveBoardLocalStamp,
   formatLiveBoardTelemetryCell,
-  getLiveBoardColumnHeaders,
   isLiveBoardEtopsColumnVisible,
   resolveLiveBoardEntryEtops,
   stripLiveBoardRonPrefix
@@ -138,22 +138,6 @@ export function createLiveBoardPanel(
       rosterEtops: roster?.etops,
       companyEtopsMode: getCompanyEtopsMode()
     });
-  };
-
-  const buildColumnHeaderRow = (
-    narrow: boolean,
-    showEtops: boolean
-  ): HTMLElement => {
-    const headRow = document.createElement("div");
-    headRow.className = "live-board-col-head";
-    for (const col of getLiveBoardColumnHeaders(narrow, showEtops)) {
-      const cell = document.createElement("span");
-      cell.className = `live-board-head-cell is-col-${col.key}`;
-      cell.dataset.colKey = col.key;
-      cell.textContent = col.label;
-      headRow.appendChild(cell);
-    }
-    return headRow;
   };
 
   const renderSection = (
@@ -390,7 +374,7 @@ export function createLiveBoardPanel(
       : "live-board-table is-cols-5";
     tableWrap.dataset.colCount = showEtops ? "6" : "5";
 
-    tableWrap.appendChild(buildColumnHeaderRow(narrow, showEtops));
+    tableWrap.appendChild(buildLiveBoardColumnHeaderRow(narrow, showEtops));
 
     if (line.length > 0) {
       tableWrap.appendChild(

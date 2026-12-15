@@ -58,6 +58,7 @@ body[data-theme="dark"] {
   --placeholder-ink: var(--text-muted);
   /* Standard #5 Recessed Unavailable Tokens (>= 3.0:1 UI border, >= 4.5:1 text) */
   --recessed-bg: #0f1724;
+  --surface-recessed: var(--recessed-bg);
   --recessed-border: #4f698b;
   --recessed-text: #869bb5;
   --calc-digit-bg: #1c283b;
@@ -190,6 +191,7 @@ body[data-theme="light"] {
   --text-dim: #475569;
   --placeholder-ink: #56667d;
   --recessed-bg: #e2e8f0;
+  --surface-recessed: var(--recessed-bg);
   --recessed-border: #64748b;
   --recessed-text: #475569;
   --calc-digit-bg: #f1f5f9;
@@ -290,6 +292,7 @@ body[data-theme="stealth"] {
   --text-dim: #7e8b9d;
   --placeholder-ink: #8b98aa;
   --recessed-bg: #040507;
+  --surface-recessed: var(--recessed-bg);
   --recessed-border: #586375;
   --recessed-text: #8592a4;
   --calc-digit-bg: #040507;
@@ -420,8 +423,10 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
 
 .btn-primary { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn-secondary { background-color: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-text); }
+}
+@media (hover: hover) {
   .btn-secondary:hover:not(:disabled) { background-color: var(--surface-hover); }
 }
 .btn-success { background-color: var(--green-soft); border-color: var(--green); color: var(--green-ink); }
@@ -461,17 +466,14 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
 
 .card { background-color: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: border-color var(--t-med), background-color var(--t-med); }
 .card h2, .card h3 { margin: 0; font-size: 0.94rem; font-weight: 900; letter-spacing: 0.05em; text-wrap: balance; }
-.card-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
 .field-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field-group label { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.06em; }
 
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--radius-pill); font-size: 0.68rem; font-weight: 900; background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text); }
-.pill-amber, .pill-feedback, .pill-sev-medium { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
-.pill-bug, .pill-sev-high, .pill-red { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
-.pill-feature, .pill-blue { background-color: var(--blue-soft); border-color: var(--blue); color: var(--blue-ink); }
-.pill-status-resolved, .pill-green { background-color: var(--green-soft); border-color: var(--green); color: var(--green-ink); }
-.pill-sev-low { background-color: var(--surface); border-color: var(--border-strong); color: var(--text-muted); }
+.pill-amber { background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.pill-red { background-color: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
+.pill-blue { background-color: var(--blue-soft); border-color: var(--blue); color: var(--blue-ink); }
 
 /* Shared Modals & Confirmations (Standard #1: Flex-Column Sticky-Header Anatomy) */
 .modal-root { position: relative; z-index: var(--z-modal); }
@@ -505,7 +507,6 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
   border-top: 1px solid var(--border);
   z-index: 2;
 }
-.sr-only { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
 
 .closeout-cowl-warning { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 12px; border-radius: var(--radius-card); background-color: var(--red-soft); border: 2px solid var(--red); text-align: center; }
 .closeout-cowl-warning-text { font-size: 0.84rem; font-weight: 900; color: var(--text); line-height: 1.35; }
