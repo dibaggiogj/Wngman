@@ -3,8 +3,7 @@ import {
   CHANGELOG_CATEGORY_ORDER,
   sanitizeReleaseNotesText,
   type PackChangelogDiffItem,
-  type PackChangelogReleaseEntry,
-  type StudioComputedPackDiff
+  type PackChangelogReleaseEntry
 } from "@pages/studio/studio-changelog";
 import {
   setStudioActiveTab,
@@ -12,35 +11,30 @@ import {
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
-import {
-  createStatusSilhouette,
-  wrapInputWithClearButton
-} from "@shared/ui/icons";
+import { wrapInputWithClearButton } from "@shared/ui/icons";
 import {
   openCustomModal,
   showToast,
   TOAST_CUE_MS
 } from "@shared/ui/toast-modal";
 
-export function formatPackDiffClipboardText(
+export function formatReleaseEntryClipboardText(
   packName: string,
-  version: string,
-  diff: StudioComputedPackDiff,
-  releaseNotes?: string
+  entry: PackChangelogReleaseEntry
 ): string {
-  const header = `${packName} — V${version.toUpperCase()}${
-    diff.baselineVersion
-      ? ` (VS V${diff.baselineVersion.toUpperCase()})`
+  const header = `${packName} — V${entry.version.toUpperCase()}${
+    entry.previousVersion
+      ? ` (VS V${entry.previousVersion.toUpperCase()})`
       : " (INITIAL RELEASE)"
   }`;
   const lines: string[] = [
     header,
-    `+${diff.addedCount} NEW • ~${diff.updatedCount} UPDATED • -${diff.retiredCount} RETIRED`
+    `+${entry.counts.added} NEW • ~${entry.counts.updated} UPDATED • -${entry.counts.retired} RETIRED`
   ];
-  const cleanNotes = sanitizeReleaseNotesText(releaseNotes);
+  const cleanNotes = sanitizeReleaseNotesText(entry.releaseNotes);
   if (cleanNotes) lines.push("", cleanNotes);
   for (const cat of CHANGELOG_CATEGORY_ORDER) {
-    const bucket = diff.items.filter((i) => i.category === cat);
+    const bucket = entry.items.filter((i) => i.category === cat);
     if (bucket.length === 0) continue;
     lines.push("", `[${CHANGELOG_CATEGORY_LABELS[cat]}]`);
     for (const item of bucket) {
@@ -54,25 +48,7 @@ export function formatPackDiffClipboardText(
   return lines.join("\n");
 }
 
-export function formatReleaseEntryClipboardText(
-  packName: string,
-  entry: PackChangelogReleaseEntry
-): string {
-  return formatPackDiffClipboardText(
-    packName,
-    entry.version,
-    {
-      baselineVersion: entry.previousVersion,
-      addedCount: entry.counts.added,
-      updatedCount: entry.counts.updated,
-      retiredCount: entry.counts.retired,
-      items: entry.items
-    },
-    entry.releaseNotes
-  );
-}
-
-async function copyPlainTextToClipboard(
+export async function copyStudioPlainTextToClipboard(
   text: string,
   toastMessage: string
 ): Promise<void> {
@@ -104,9 +80,10 @@ async function copyPlainTextToClipboard(
 
 export function focusStudioItemFromDiff(
   pack: StudioWorkspacePack,
-  item: PackChangelogDiffItem
+  targetItem: { readonly id: string } | string
 ): void {
-  const [prefix, rawKey = ""] = item.id.split(":", 2);
+  const itemId = typeof targetItem === "string" ? targetItem : targetItem.id;
+  const [prefix, rawKey = ""] = itemId.split(":", 2);
   let focusSelector = "";
 
   if (prefix === "profile") {
@@ -114,7 +91,11 @@ export function focusStudioItemFromDiff(
     focusSelector =
       rawKey === "etops" || rawKey === "etops_ata"
         ? "#btn-studio-profile-etops-enabled"
-        : "#sel-studio-carrier-filter";
+        : "#inp-studio-profile-pack-name";
+  } else if (prefix === "fleet" && rawKey === "etops_ata") {
+    updateStudioSelection({ fleetSubTab: "etops" }, true);
+    setStudioActiveTab("fleet");
+    focusSelector = "#btn-studio-fleet-subtab-etops";
   } else if (prefix === "folder") {
     const fld = pack.folders.find((f) => f.packItemId === rawKey);
     updateStudioSelection({ selectedFolderId: fld?.id ?? null }, true);
@@ -159,6 +140,10 @@ export function focusStudioItemFromDiff(
         : prefix === "ltype"
           ? `[data-custom-type-id="${rawKey}"]`
           : "#btn-studio-cb-fmt-oem";
+  } else if (prefix === "dir" && rawKey === "config") {
+    updateStudioSelection({ directorySubTab: "config" }, true);
+    setStudioActiveTab("phone_links");
+    focusSelector = "#inp-studio-new-station";
   } else if (prefix === "phone" || prefix === "link") {
     updateStudioSelection(
       {
@@ -200,8 +185,7 @@ function buildChangeTagEl(
 
 function buildDiffRowEl(
   item: PackChangelogDiffItem,
-  metaPrefix?: string,
-  onJump?: () => void
+  metaPrefix?: string
 ): HTMLElement {
   const row = studioEl("div", "studio-list-row");
   row.dataset.diffItemId = item.id;
@@ -221,114 +205,7 @@ function buildDiffRowEl(
     left.appendChild(studioEl("div", "studio-row-meta slashed-nums", detTxt));
   }
   row.appendChild(left);
-  if (onJump && item.change !== "retired") {
-    const jumpBtn = studioBtn(
-      "OPEN IN TAB",
-      "btn-secondary btn-xs studio-diff-jump-btn",
-      onJump
-    );
-    jumpBtn.dataset.jumpItemId = item.id;
-    row.appendChild(jumpBtn);
-  }
   return row;
-}
-
-export function openStudioPackChangesModal(params: {
-  readonly pack: StudioWorkspacePack;
-  readonly diff: StudioComputedPackDiff;
-  readonly baselineLabel: string;
-  readonly releaseNotesDraft?: string;
-}): void {
-  const { pack, diff, baselineLabel, releaseNotesDraft } = params;
-
-  openCustomModal({
-    id: "modal_studio_pack_changes",
-    title: "PACK CHANGES",
-    size: "lg",
-    closeOnBackdrop: true,
-    render: (bodyEl, handle) => {
-      bodyEl.appendChild(
-        studioEl(
-          "div",
-          "studio-stat-readout slashed-nums",
-          `${baselineLabel}: +${diff.addedCount} NEW • ~${diff.updatedCount} UPDATED • -${diff.retiredCount} RETIRED`,
-          "studio-pack-changes-summary"
-        )
-      );
-
-      if (diff.retiredCount > 0) {
-        const warn = studioEl(
-          "div",
-          "studio-diff-retired-callout slashed-nums",
-          undefined,
-          "studio-pack-changes-retired-callout"
-        );
-        warn.append(
-          createStatusSilhouette("warning"),
-          document.createTextNode(
-            `${diff.retiredCount} RETIRED ITEM(S) WILL BE REMOVED FROM THIS COMPANY PACK ON MECHANIC UPDATE.`
-          )
-        );
-        bodyEl.appendChild(warn);
-      }
-
-      if (diff.items.length === 0) {
-        bodyEl.appendChild(
-          studioEl("div", "studio-g2-note", "NO PACK CHANGES DETECTED AGAINST BASELINE.")
-        );
-      } else {
-        const groupsHost = studioEl("div", "studio-divided-list", undefined, "studio-pack-changes-groups");
-        for (const cat of CHANGELOG_CATEGORY_ORDER) {
-          const catItems = diff.items.filter((i) => i.category === cat);
-          if (catItems.length === 0) continue;
-
-          const details = studioEl("details", "studio-diff-details");
-          details.dataset.diffCategory = cat;
-          details.open = true;
-
-          const sumEl = studioEl("summary", "studio-diff-summary slashed-nums");
-          const a = catItems.filter((i) => i.change === "added").length;
-          const u = catItems.filter((i) => i.change === "updated").length;
-          const r = catItems.filter((i) => i.change === "retired").length;
-          sumEl.append(
-            studioEl("span", undefined, `${CHANGELOG_CATEGORY_LABELS[cat]} (${catItems.length})`),
-            studioEl("span", "studio-stat-readout", `+${a} • ~${u} • -${r}`)
-          );
-          details.appendChild(sumEl);
-
-          const rowsWrap = studioEl("div", "studio-divided-list");
-          for (const item of catItems) {
-            rowsWrap.appendChild(
-              buildDiffRowEl(item, undefined, () => {
-                handle.close();
-                focusStudioItemFromDiff(pack, item);
-              })
-            );
-          }
-          details.appendChild(rowsWrap);
-          groupsHost.appendChild(details);
-        }
-        bodyEl.appendChild(groupsHost);
-      }
-
-      const actions = studioEl("div", "modal-actions studio-modal-blind-reach");
-      actions.append(
-        studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-changes-close"),
-        studioBtn(
-          "COPY CHANGELOG",
-          "btn-primary",
-          () => {
-            void copyPlainTextToClipboard(
-              formatPackDiffClipboardText(pack.packName, pack.version, diff, releaseNotesDraft),
-              "CHANGELOG COPIED TO CLIPBOARD"
-            );
-          },
-          "btn-studio-copy-changelog"
-        )
-      );
-      bodyEl.appendChild(actions);
-    }
-  });
 }
 
 export function openStudioReleaseHistoryModal(params: {
@@ -497,7 +374,7 @@ export function openStudioReleaseHistoryModal(params: {
           }
 
           const copyEntryBtn = studioBtn("COPY ENTRY", "btn-secondary btn-xs", () => {
-            void copyPlainTextToClipboard(
+            void copyStudioPlainTextToClipboard(
               formatReleaseEntryClipboardText(pack.packName, entry),
               `COPIED V${entry.version} CHANGELOG`
             );

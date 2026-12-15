@@ -97,7 +97,7 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
   justify-content: center;
 }
 
-.studio-tab-btn { flex: 1 0 auto; min-width: 112px; padding: 10px 12px; font-size: 0.8rem; }
+.studio-tab-btn { flex: 1 0 auto; min-width: 98px; padding: 10px 10px; font-size: 0.78rem; }
 
 .studio-theme-btn + .studio-theme-btn::before,
 .studio-subtab-btn + .studio-subtab-btn::before,
@@ -564,7 +564,7 @@ body.studio-mode-active { --rail-width: 0px; overflow: hidden; }
 
 .studio-preview-toolbar,
 .studio-sim-drill-bar,
-.studio-publish-diff-bar {
+.studio-publish-review-bar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
 }

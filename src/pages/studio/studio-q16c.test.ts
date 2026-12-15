@@ -341,6 +341,7 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
+      "REVIEW",
       "PUBLISH"
     ]);
 

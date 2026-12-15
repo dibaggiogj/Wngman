@@ -1,6 +1,8 @@
 import "@shared/styles/studio.css";
 
 import { readBlobBytesCompat } from "@shared/lib/format";
+import { snapshotFromStudioPack } from "@pages/studio/studio-changelog";
+import { computeStudioReviewDiff } from "@pages/studio/studio-diff-engine";
 import { prewarmStudioCardTokenizer } from "@pages/studio/studio-docs-folders";
 import {
   destroyStudioPdfEngine,
@@ -16,8 +18,10 @@ import {
   clearActiveStudioPackSource,
   createBlankStudioPack,
   dismissStudioCompactNotice,
+  enterStudioStandaloneAuditMode,
   enterStudioVolatileTheme,
   formatStudioSourceModeLabel,
+  getStudioCompareOverride,
   getStudioState,
   onStudioStateChange,
   openStudioPackInMemory,
@@ -31,10 +35,13 @@ import {
 } from "@pages/studio/studio-state";
 import {
   buildThemeSwitchEl,
+  prewarmStudioReviewWorkbench,
   renderActiveStudioTabPane,
+  renderLazyStudioReviewWorkbench,
   STUDIO_TABS,
   studioBtn,
-  studioEl
+  studioEl,
+  teardownLazyStudioReviewWorkbench
 } from "@pages/studio/studio-tabs-view";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
@@ -133,8 +140,8 @@ function openReadOnlyFolderFallbackModal(
 }
 
 const STUDIO_GUIDE_PREVIEW_STEPS: readonly string[] = [
-  "Open a shared company folder or existing Master Pack .zip in volatile memory with zero on-device storage writes or background network calls.",
-  "Author Company Profile fleets, Tail Roster & ETOPS rules, 2-level Documents, Pain-Point LOTO Tasks, LOTO Config, and station Phone & Links across the 7-tab workbench.",
+  "Open a shared company folder, load an existing Master Pack .zip, or audit two .zip archives in volatile memory with zero on-device storage writes or background network calls.",
+  "Author Company Profile fleets, Tail Roster & ETOPS rules, 2-level Documents, Pain-Point LOTO Tasks, LOTO Config, station Phone & Links, and side-by-side Review diffs across the 8-tab workbench.",
   "Use Publish to compile a credential-free Master Pack (.zip) and print a 1- or 2-step Breakroom Onboarding Flyer."
 ];
 
@@ -337,6 +344,25 @@ export function mountStudioPage(
       return;
     }
 
+    if (state.audit.active) {
+      const wsHeader = studioEl("header", "studio-ws-header", undefined, "studio-workspace-header");
+      const idCol = studioEl("div", "studio-ws-identity");
+      idCol.append(
+        studioEl("div", "studio-ws-brand-eyebrow", "DOWNLOCK STUDIO"),
+        studioEl("h1", "studio-pack-name-readout", "COMPARE TWO PACKS (.ZIP)", "studio-pack-name-readout"),
+        studioEl("div", "studio-mode-readout slashed-nums", "AUDIT MODE — READ ONLY", "studio-source-mode")
+      );
+      const actionsCol = studioEl("div", "studio-ws-actions");
+      actionsCol.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
+      wsHeader.append(idCol, actionsCol);
+
+      const paneHost = studioEl("section", "studio-pane", undefined, "studio-tab-panel");
+      renderLazyStudioReviewWorkbench({ paneHost, auditMode: true, pack: null });
+      shell.append(wsHeader, paneHost);
+      hostEl.appendChild(shell);
+      return;
+    }
+
     if (!state.pack) {
       const topBar = studioEl("header", "studio-topbar");
       const brandCluster = studioEl("div", "studio-brand-cluster");
@@ -385,7 +411,15 @@ export function mountStudioPage(
       );
       startNewBtn.append(createUiIcon("plus"), document.createTextNode("START NEW PACK"));
 
-      secondaryRow.append(openZipBtn, startNewBtn);
+      const compareZipsBtn = studioBtn(
+        "",
+        "btn-secondary btn-with-icon",
+        enterStudioStandaloneAuditMode,
+        "btn-studio-landing-compare-zips"
+      );
+      compareZipsBtn.append(createUiIcon("unitSwap"), document.createTextNode("COMPARE TWO PACKS (.ZIP)"));
+
+      secondaryRow.append(openZipBtn, startNewBtn, compareZipsBtn);
       actionsWrap.append(openFolderBtn, secondaryRow);
       panel.append(intro, actionsWrap);
       shell.append(topBar, panel);
@@ -444,13 +478,24 @@ export function mountStudioPage(
     tabsBar.className = "studio-tabs-bar";
     tabsBar.setAttribute("aria-label", "STUDIO WORKSPACE TABS");
 
+    const override = getStudioCompareOverride();
+    const reviewDiffCount = computeStudioReviewDiff(
+      snapshotFromStudioPack(pack),
+      override ? override.snapshot : (pack.autoBaseline ?? null)
+    ).items.length;
+
     for (const tab of STUDIO_TABS) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.id = tab.btnId;
       btn.className =
-        state.activeTab === tab.id ? "studio-tab-btn active" : "studio-tab-btn";
-      btn.textContent = tab.label;
+        state.activeTab === tab.id
+          ? "studio-tab-btn active slashed-nums"
+          : "studio-tab-btn slashed-nums";
+      btn.textContent =
+        tab.id === "review" && reviewDiffCount > 0
+          ? `REVIEW (${reviewDiffCount})`
+          : tab.label;
       btn.setAttribute("aria-selected", String(state.activeTab === tab.id));
       btn.addEventListener("click", () => {
         setStudioActiveTab(tab.id);
@@ -483,7 +528,8 @@ export function mountStudioPage(
 
   const prewarm = Promise.allSettled([
     prewarmStudioCardTokenizer(),
-    prewarmStudioPdfEngine()
+    prewarmStudioPdfEngine(),
+    prewarmStudioReviewWorkbench()
   ]);
   if (bootReady) {
     render();
@@ -509,6 +555,7 @@ export function mountStudioPage(
       window.removeEventListener("focus", onThemeFocusSync);
       document.removeEventListener("visibilitychange", onThemeFocusSync);
       document.body.classList.remove("studio-mode-active");
+      teardownLazyStudioReviewWorkbench();
       destroyStudioPdfEngine();
       resetStudioVolatileState();
       hostEl.textContent = "";

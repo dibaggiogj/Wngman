@@ -1,13 +1,9 @@
 import {
-  computeStudioPackDiff,
-  extractPass1ComparableBaselineFromZipBytes,
   MAX_RELEASE_NOTES_LEN,
   snapshotFromStudioPack
 } from "@pages/studio/studio-changelog";
-import {
-  openStudioPackChangesModal,
-  openStudioReleaseHistoryModal
-} from "@pages/studio/studio-changes-modals";
+import { openStudioReleaseHistoryModal } from "@pages/studio/studio-changes-modals";
+import { computeStudioReviewDiff } from "@pages/studio/studio-diff-engine";
 import {
   copyBreakroomFlyerImage,
   printBreakroomOnboardingFlyer,
@@ -26,11 +22,11 @@ import {
 import { openStudioPreviewAsMechanicModal } from "@pages/studio/studio-simulator-modal";
 import {
   commitStudioPackMutation,
+  countStudioReviewedDiffItems,
   getStudioCompareOverride,
   getStudioReleaseNotesDraft,
   getStudioVolatileFlyerState,
   setStudioActiveTab,
-  setStudioCompareOverride,
   setStudioReleaseNotesDraft,
   setStudioVolatileFlyerCrewQr,
   setStudioVolatileFlyerStationHeader,
@@ -42,8 +38,6 @@ import {
   studioEl,
   studioTextInput
 } from "@pages/studio/studio-tabs-view";
-import { readBlobBytesCompat } from "@shared/lib/format";
-import { pickLocalFile } from "@shared/ui/file-share";
 import { createStatusSilhouette, createUiIcon } from "@shared/ui/icons";
 import { showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
@@ -112,24 +106,21 @@ export function renderStudioPublishTab(
   });
 
   const summaryHost = studioEl("div", "studio-divided-list", undefined, "studio-compile-summary");
+  const reviewBarHost = studioEl("div", "studio-publish-review-bar", undefined, "studio-publish-review-bar");
   const qaActionsRow = studioEl("div", "studio-action-bar", undefined, "studio-publish-qa-actions");
-  const diffBarHost = studioEl("div", "studio-publish-diff-bar", undefined, "studio-publish-diff-bar");
   const flagsHost = studioEl("div", "studio-detail-pane", undefined, "studio-compile-flags");
 
   const compileBtn = studioEl("button", "btn-primary btn-with-icon", undefined, "btn-studio-download-zip");
   compileBtn.type = "button";
   compileBtn.append(createUiIcon("save"), document.createTextNode("COMPILE MASTER PACK (.ZIP)"));
 
-  const computeCurrentLiveDiff = () => {
+  const computeCurrentReviewStatus = () => {
     const override = getStudioCompareOverride();
     const baseline = override ? override.snapshot : (pack.autoBaseline ?? null);
-    const diff = computeStudioPackDiff(snapshotFromStudioPack(pack), baseline);
-    const baselineLabel = override
-      ? `VS ${override.fileName.toUpperCase()} (V${override.snapshot.version.toUpperCase()})`
-      : baseline
-        ? `VS V${baseline.version.toUpperCase()}`
-        : "INITIAL RELEASE";
-    return { diff, baselineLabel, hasOverride: Boolean(override) };
+    const diff = computeStudioReviewDiff(snapshotFromStudioPack(pack), baseline);
+    const total = diff.items.length;
+    const reviewed = countStudioReviewedDiffItems(diff.items, false);
+    return { total, unreviewed: Math.max(0, total - reviewed) };
   };
 
   const renderCompileSummary = (): void => {
@@ -170,75 +161,41 @@ export function renderStudioPublishTab(
       )
     );
 
-    const { diff, baselineLabel, hasOverride } = computeCurrentLiveDiff();
-    diffBarHost.textContent = "";
-    const diffText = studioEl(
-      "span",
-      "studio-stat-readout slashed-nums",
-      `${baselineLabel}: +${diff.addedCount} NEW • ~${diff.updatedCount} UPDATED • -${diff.retiredCount} RETIRED`,
-      "studio-publish-diff-summary"
-    );
-
-    const compareCluster = studioEl("div", "studio-inline-actions");
-    compareCluster.appendChild(
-      studioBtn(
-        "COMPARE AGAINST .ZIP",
-        "btn-secondary btn-xs",
-        () => {
-          void (async () => {
-            const file = await pickLocalFile(".zip,application/zip");
-            if (!file) return;
-            try {
-              const bytes = await readBlobBytesCompat(file);
-              const pass1 = extractPass1ComparableBaselineFromZipBytes(bytes);
-              setStudioCompareOverride({ fileName: file.name, snapshot: pass1.snapshot });
-              showToast(`COMPARING AGAINST V${pass1.snapshot.version.toUpperCase()}`, "info");
-            } catch (err: unknown) {
-              showToast(
-                err instanceof Error ? err.message : "INVALID BASELINE .ZIP",
-                "error",
-                TOAST_NOTICE_MS
-              );
-            }
-          })();
-        },
-        "btn-studio-compare-zip"
-      )
-    );
-
-    if (hasOverride) {
-      compareCluster.appendChild(
+    const { total, unreviewed } = computeCurrentReviewStatus();
+    reviewBarHost.textContent = "";
+    if (unreviewed > 0) {
+      reviewBarHost.append(
+        studioEl(
+          "span",
+          "studio-stat-readout slashed-nums",
+          `${unreviewed} UNREVIEWED ${unreviewed === 1 ? "CHANGE" : "CHANGES"}`,
+          "studio-publish-review-status"
+        ),
         studioBtn(
-          "RESET BASELINE",
-          "btn-secondary btn-xs",
-          () => setStudioCompareOverride(null),
-          "btn-studio-reset-baseline"
+          `REVIEW CHANGES (${unreviewed})`,
+          "btn-secondary btn-xs slashed-nums",
+          () => setStudioActiveTab("review"),
+          "btn-studio-publish-review-changes"
+        )
+      );
+    } else {
+      reviewBarHost.appendChild(
+        studioEl(
+          "span",
+          "studio-stat-readout slashed-nums",
+          total > 0 ? `ALL ${total} CHANGES REVIEWED` : "NO UNPUBLISHED CHANGES",
+          "studio-publish-review-status"
         )
       );
     }
-    diffBarHost.append(diffText, compareCluster);
 
     qaActionsRow.textContent = "";
-    qaActionsRow.append(
+    qaActionsRow.appendChild(
       studioBtn(
         "PREVIEW AS MECHANIC",
         "btn-secondary",
         () => openStudioPreviewAsMechanicModal(pack),
         "btn-studio-preview-as-mechanic"
-      ),
-      studioBtn(
-        "VIEW CHANGES",
-        "btn-secondary",
-        () => {
-          const cur = computeCurrentLiveDiff();
-          openStudioPackChangesModal({
-            pack,
-            diff: cur.diff,
-            baselineLabel: cur.baselineLabel,
-            releaseNotesDraft: getStudioReleaseNotesDraft()
-          });
-        },
-        "btn-studio-view-changes"
       )
     );
 
@@ -455,8 +412,8 @@ export function renderStudioPublishTab(
       releaseNotesArea
     ),
     summaryHost,
+    reviewBarHost,
     qaActionsRow,
-    diffBarHost,
     flagsHost,
     compileBtn
   );

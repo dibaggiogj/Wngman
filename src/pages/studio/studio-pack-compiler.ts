@@ -13,6 +13,7 @@ import {
   PackIdSchema
 } from "@pages/studio/studio-schemas";
 import {
+  clearStudioAuthoringReviewedState,
   flushStudioReadWriteSyncNow,
   getStudioReleaseNotesDraft,
   markStudioDirty,
@@ -214,6 +215,7 @@ export async function executeStudioMasterPackCompile(
   }
   pack.changelogEntries = compiled.activeEntries;
   pack.autoBaseline = compiled.currentSnap;
+  clearStudioAuthoringReviewedState();
   setStudioReleaseNotesDraft("");
 
   if (pack.sourceMode === "folder_rw" && pack.dirHandle) {

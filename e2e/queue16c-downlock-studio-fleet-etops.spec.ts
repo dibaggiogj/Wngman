@@ -56,6 +56,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
+      "REVIEW",
       "PUBLISH"
     ]);
 

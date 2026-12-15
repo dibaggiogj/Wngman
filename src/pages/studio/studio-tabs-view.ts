@@ -13,10 +13,55 @@ import {
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { renderStudioTasksTab } from "@pages/studio/studio-tasks-tab";
+import type * as StudioReviewNamespace from "@pages/studio/desktop-studio-review";
+import type { MountStudioReviewOptions } from "@pages/studio/desktop-studio-review";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
 import { closeAllModals } from "@shared/ui/toast-modal";
+
+type StudioReviewModule = typeof StudioReviewNamespace;
+let cachedReviewMod: StudioReviewModule | null = null;
+let reviewPrewarmPromise: Promise<StudioReviewModule> | null = null;
+
+export function prewarmStudioReviewWorkbench(): Promise<StudioReviewModule> {
+  if (cachedReviewMod) return Promise.resolve(cachedReviewMod);
+  if (reviewPrewarmPromise) return reviewPrewarmPromise;
+  reviewPrewarmPromise = loadLazyChunk("DESKTOP_STUDIO_REVIEW", () =>
+    import("@pages/studio/desktop-studio-review")
+  ).then((mod) => {
+    cachedReviewMod = mod;
+    return mod;
+  });
+  return reviewPrewarmPromise;
+}
+
+export function teardownLazyStudioReviewWorkbench(): void {
+  cachedReviewMod?.teardownActiveStudioReviewInspector();
+}
+
+export function renderLazyStudioReviewWorkbench(
+  options: MountStudioReviewOptions
+): void {
+  if (cachedReviewMod) {
+    cachedReviewMod.mountStudioReviewWorkbench(options);
+    return;
+  }
+  const loading = document.createElement("div");
+  loading.className = "studio-g2-note";
+  loading.textContent = "LOADING REVIEW WORKBENCH...";
+  options.paneHost.appendChild(loading);
+  void prewarmStudioReviewWorkbench()
+    .then((mod) => {
+      if (!options.paneHost.isConnected) return;
+      loading.remove();
+      mod.mountStudioReviewWorkbench(options);
+    })
+    .catch(() => {
+      loading.textContent = "UNABLE TO LOAD REVIEW WORKBENCH";
+    });
+}
 
 export const STUDIO_TABS: readonly {
   readonly id: StudioTabId;
@@ -37,6 +82,7 @@ export const STUDIO_TABS: readonly {
     btnId: "btn-studio-tab-phone-links",
     label: "PHONE & LINKS"
   },
+  { id: "review", btnId: "btn-studio-tab-review", label: "REVIEW" },
   { id: "publish", btnId: "btn-studio-tab-publish", label: "PUBLISH" }
 ];
 
@@ -396,6 +442,9 @@ export function renderActiveStudioTabPane(
   pack: StudioWorkspacePack,
   activeTab: StudioTabId
 ): void {
+  if (activeTab !== "review") {
+    teardownLazyStudioReviewWorkbench();
+  }
   paneHost.textContent = "";
   const statStrip = document.createElement("div");
   statStrip.className = "studio-stat-strip";
@@ -426,6 +475,15 @@ export function renderActiveStudioTabPane(
   }
   if (activeTab === "phone_links") {
     renderStudioDirectoryTab(paneHost, pack, statReadout);
+    return;
+  }
+  if (activeTab === "review") {
+    renderLazyStudioReviewWorkbench({
+      paneHost,
+      auditMode: false,
+      pack,
+      statReadout
+    });
     return;
   }
   renderStudioPublishTab(paneHost, pack, statReadout);

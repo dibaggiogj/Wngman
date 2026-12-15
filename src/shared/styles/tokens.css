@@ -100,6 +100,17 @@ body[data-theme="dark"] {
   --status-bar-scrim: transparent;
   --rail-active-dot-bg: rgba(11, 17, 26, 0.45);
   --rail-active-dot-ring: rgba(11, 17, 26, 0.78);
+  /* Dark-Cockpit Studio Diff Tokens (WCAG AA >= 4.5:1 text, >= 3.0:1 3px bar) */
+  --diff-mod-bar: #f59e0b;
+  --diff-mod-bg: #261e12;
+  --diff-mod-ink: #fcd34d;
+  --diff-add-bar: #22c55e;
+  --diff-add-bg: #0d2619;
+  --diff-add-ink: #86efac;
+  --diff-del-bar: #ef4444;
+  --diff-del-bg: #2a1215;
+  --diff-del-ink: #fca5a5;
+  --diff-spacer-ink: #8da2be;
   /* Media, Document, Camera, Print & OLED Pocket Lock Surfaces */
   --media-black: #000000;
   --paper-white: #ffffff;
@@ -219,6 +230,16 @@ body[data-theme="light"] {
   --status-bar-scrim: rgba(15, 23, 42, 0.72);
   --rail-active-dot-bg: rgba(15, 23, 42, 0.35);
   --rail-active-dot-ring: rgba(15, 23, 42, 0.75);
+  --diff-mod-bar: #b45309;
+  --diff-mod-bg: #fef3c7;
+  --diff-mod-ink: #78350f;
+  --diff-add-bar: #15803d;
+  --diff-add-bg: #e6f6ec;
+  --diff-add-ink: #14532d;
+  --diff-del-bar: #b91c1c;
+  --diff-del-bg: #fee2e2;
+  --diff-del-ink: #7f1d1d;
+  --diff-spacer-ink: #334155;
   --map-canvas-bg: #cbd5e1;
   --date-picker-filter: none;
   --shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
@@ -306,6 +327,16 @@ body[data-theme="stealth"] {
   --hud-scrim: rgba(0, 0, 0, 0.78);
   --rail-active-dot-bg: rgba(0, 0, 0, 0.55);
   --rail-active-dot-ring: rgba(0, 0, 0, 0.85);
+  --diff-mod-bar: #f59e0b;
+  --diff-mod-bg: #1c150a;
+  --diff-mod-ink: #fcd34d;
+  --diff-add-bar: #22c55e;
+  --diff-add-bg: #071b10;
+  --diff-add-ink: #86efac;
+  --diff-del-bar: #ef4444;
+  --diff-del-bg: #220c0f;
+  --diff-del-ink: #fca5a5;
+  --diff-spacer-ink: #8b98aa;
   --map-canvas-bg: #000000;
   --pdf-well-bg: #050608;
   --oled-bg: #000000;

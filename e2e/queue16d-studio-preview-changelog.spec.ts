@@ -390,36 +390,41 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click('[data-station-chip="KORD"]');
     await page.click("#btn-studio-entry-save");
 
-    // Inspect VIEW CHANGES before compiling v2.0: verify retired warning callout + OPEN IN TAB jump + COPY CHANGELOG
+    // Inspect REVIEW CHANGES (N) before compiling v2.0: verify retired warning callout + COPY QA SUMMARY + OPEN IN TAB jump
     await page.click("#btn-studio-tab-publish");
     await page.fill("#inp-studio-pack-version", "2.0");
     await page.fill(
       "#inp-studio-release-notes",
       "Added ORD hangar phone + A320 THS task; retired legacy A320 pinout."
     );
-    await expect(page.locator("#studio-publish-diff-summary")).toContainText(
-      "VS V1.0: +2 NEW • ~0 UPDATED • -1 RETIRED"
+    await expect(
+      page.locator("#btn-studio-publish-review-changes")
+    ).toHaveText("REVIEW CHANGES (3)");
+
+    await page.click("#btn-studio-publish-review-changes");
+    await expect(page.locator("#btn-studio-tab-review")).toHaveClass(/active/);
+    await expect(page.locator("#studio-review-counts-readout")).toHaveText(
+      "+2 ADDED • ~0 MODIFIED • -1 RETIRED"
     );
 
-    await page.click("#btn-studio-view-changes");
+    await page
+      .locator("#studio-review-queue-list .studio-review-queue-row", {
+        hasText: "LEGACY A320 PINOUT"
+      })
+      .click();
     await expect(
-      page.locator('[data-modal-id="modal_studio_pack_changes"]')
-    ).toBeVisible();
-    await expect(
-      page.locator("#studio-pack-changes-retired-callout")
-    ).toContainText("1 RETIRED ITEM(S)");
-    await page.click("#btn-studio-copy-changelog");
+      page.locator("#studio-review-retired-callout")
+    ).toContainText("RETIRED");
+    await page.click("#btn-studio-review-copy-summary");
 
     // Jump directly to A320 THS ACTUATOR LUBE in TASKS tab
     await page
-      .locator(
-        '[data-modal-id="modal_studio_pack_changes"] .studio-diff-jump-btn'
-      )
-      .first()
+      .locator("#studio-review-queue-list .studio-review-queue-row", {
+        hasText: "A320 THS ACTUATOR LUBE"
+      })
       .click();
-    await expect(
-      page.locator('[data-modal-id="modal_studio_pack_changes"]')
-    ).toHaveCount(0);
+    await page.click("#btn-studio-review-open-in-tab");
+    await expect(page.locator("#btn-studio-tab-tasks")).toHaveClass(/active/);
 
     await page.click("#btn-studio-tab-publish");
     const v2DlPromise = page.waitForEvent("download");

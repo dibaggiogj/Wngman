@@ -3,6 +3,7 @@ import type {
   PackChangelogReleaseEntry,
   StudioComparablePackSnapshot
 } from "@pages/studio/studio-changelog";
+import { releaseStudioSnapshotBinaries } from "@pages/studio/studio-diff-snapshot";
 import {
   DEFAULT_STUDIO_CATEGORIES,
   type ValidatedFleetRosterEntry,
@@ -24,6 +25,7 @@ export type StudioTabId =
   | "tasks"
   | "loto"
   | "phone_links"
+  | "review"
   | "publish";
 export type StudioDirectorySubTab = "phone" | "links" | "config";
 export type StudioFleetSubTab = "roster" | "etops";
@@ -117,6 +119,17 @@ export interface StudioCompareBaselineOverride {
   readonly snapshot: StudioComparablePackSnapshot;
 }
 
+export interface StudioAuditZipSlot {
+  readonly fileName: string;
+  readonly snapshot: StudioComparablePackSnapshot;
+}
+
+export interface StudioStandaloneAuditState {
+  readonly active: boolean;
+  readonly baseSlot: StudioAuditZipSlot | null;
+  readonly proposedSlot: StudioAuditZipSlot | null;
+}
+
 export interface StudioSelectionSnapshot {
   readonly selectedFolderId: string | null;
   readonly selectedDocId: string | null;
@@ -143,6 +156,7 @@ export interface StudioVolatileStateSnapshot {
   readonly compactNoticeDismissed: boolean;
   readonly pack: StudioWorkspacePack | null;
   readonly selection: StudioSelectionSnapshot;
+  readonly audit: StudioStandaloneAuditState;
 }
 
 let studioTheme: StudioThemeMode = "dark";
@@ -164,11 +178,17 @@ let fleetRosterSearch = "";
 let fleetRosterFleetFilter = "ALL";
 let fleetRosterEtopsOnly = false;
 
-// Volatile-RAM-only Step 2 Crew Access QR, flyer header, release notes & compare override
+// Volatile-RAM-only Step 2 Crew Access QR, flyer header, release notes, compare override & QA review state
 let volatileFlyerCrewQr = "";
 let volatileFlyerStationHeader = "";
 let volatileReleaseNotesDraft = "";
 let volatileCompareOverride: StudioCompareBaselineOverride | null = null;
+const authoringReviewedFingerprints = new Map<string, string>();
+
+let isAuditModeActive = false;
+let auditBaseSlot: StudioAuditZipSlot | null = null;
+let auditProposedSlot: StudioAuditZipSlot | null = null;
+const auditReviewedFingerprints = new Map<string, string>();
 
 let diskSyncHandler: ((pack: StudioWorkspacePack) => Promise<void>) | null = null;
 let diskSyncErrorHandler: ((errMsg: string) => void) | null = null;
@@ -344,7 +364,9 @@ function resetVolatileSelectionsAndFlyer(pack: StudioWorkspacePack | null): void
   volatileFlyerCrewQr = "";
   volatileFlyerStationHeader = "";
   volatileReleaseNotesDraft = "";
+  releaseStudioSnapshotBinaries(volatileCompareOverride?.snapshot);
   volatileCompareOverride = null;
+  authoringReviewedFingerprints.clear();
   if (diskSyncTimer) {
     clearTimeout(diskSyncTimer);
     diskSyncTimer = null;
@@ -371,6 +393,11 @@ export function getStudioState(): StudioVolatileStateSnapshot {
       fleetRosterSearch,
       fleetRosterFleetFilter,
       fleetRosterEtopsOnly
+    },
+    audit: {
+      active: isAuditModeActive,
+      baseSlot: auditBaseSlot,
+      proposedSlot: auditProposedSlot
     }
   };
 }
@@ -402,10 +429,82 @@ export function getStudioCompareOverride(): StudioCompareBaselineOverride | null
   return volatileCompareOverride;
 }
 
-export function setStudioCompareOverride(
-  next: StudioCompareBaselineOverride | null
-): void {
+export function setStudioCompareOverride(next: StudioCompareBaselineOverride | null): void {
+  if (volatileCompareOverride && volatileCompareOverride.snapshot !== next?.snapshot) {
+    releaseStudioSnapshotBinaries(volatileCompareOverride.snapshot);
+  }
   volatileCompareOverride = next;
+  authoringReviewedFingerprints.clear();
+  notifyStudioStateChanged();
+}
+
+export function clearStudioAuthoringReviewedState(): void {
+  authoringReviewedFingerprints.clear();
+}
+
+export function isStudioReviewItemReviewed(
+  itemId: string,
+  reviewFingerprint: string,
+  forAudit = isAuditModeActive
+): boolean {
+  const map = forAudit ? auditReviewedFingerprints : authoringReviewedFingerprints;
+  return map.get(itemId) === reviewFingerprint;
+}
+
+export function toggleStudioReviewItemReviewed(
+  itemId: string,
+  reviewFingerprint: string,
+  forAudit = isAuditModeActive
+): boolean {
+  const map = forAudit ? auditReviewedFingerprints : authoringReviewedFingerprints;
+  const wasReviewed = map.get(itemId) === reviewFingerprint;
+  if (wasReviewed) map.delete(itemId);
+  else map.set(itemId, reviewFingerprint);
+  notifyStudioStateChanged();
+  return !wasReviewed;
+}
+
+export function countStudioReviewedDiffItems(
+  items: readonly { readonly id: string; readonly reviewFingerprint: string }[],
+  forAudit = isAuditModeActive
+): number {
+  const map = forAudit ? auditReviewedFingerprints : authoringReviewedFingerprints;
+  return items.reduce((n, it) => (map.get(it.id) === it.reviewFingerprint ? n + 1 : n), 0);
+}
+
+function releaseAuditSlotsVolatile(): void {
+  releaseStudioSnapshotBinaries(auditBaseSlot?.snapshot);
+  releaseStudioSnapshotBinaries(auditProposedSlot?.snapshot);
+  auditBaseSlot = null;
+  auditProposedSlot = null;
+  auditReviewedFingerprints.clear();
+}
+
+export function enterStudioStandaloneAuditMode(): void {
+  releaseAuditSlotsVolatile();
+  isAuditModeActive = true;
+  notifyStudioStateChanged();
+}
+
+export function setStudioAuditZipSlot(which: "base" | "proposed", next: StudioAuditZipSlot | null): void {
+  const cur = which === "base" ? auditBaseSlot : auditProposedSlot;
+  if (cur && cur.snapshot !== next?.snapshot) releaseStudioSnapshotBinaries(cur.snapshot);
+  if (which === "base") auditBaseSlot = next;
+  else auditProposedSlot = next;
+  auditReviewedFingerprints.clear();
+  notifyStudioStateChanged();
+}
+
+export function swapStudioAuditZipSlots(): void {
+  [auditBaseSlot, auditProposedSlot] = [auditProposedSlot, auditBaseSlot];
+  auditReviewedFingerprints.clear();
+  notifyStudioStateChanged();
+}
+
+export function exitStudioStandaloneAuditMode(): void {
+  releaseAuditSlotsVolatile();
+  if (!isAuditModeActive) return;
+  isAuditModeActive = false;
   notifyStudioStateChanged();
 }
 
@@ -417,25 +516,13 @@ export function updateStudioSelection(
   if ("selectedDocId" in patch) selectedDocId = patch.selectedDocId ?? null;
   if ("selectedTaskId" in patch) selectedTaskId = patch.selectedTaskId ?? null;
   if (patch.directorySubTab) directorySubTab = patch.directorySubTab;
-  if (patch.directoryStationFilter !== undefined) {
-    directoryStationFilter = patch.directoryStationFilter;
-  }
-  if (patch.directoryCategoryFilter !== undefined) {
-    directoryCategoryFilter = patch.directoryCategoryFilter;
-  }
+  if (patch.directoryStationFilter !== undefined) directoryStationFilter = patch.directoryStationFilter;
+  if (patch.directoryCategoryFilter !== undefined) directoryCategoryFilter = patch.directoryCategoryFilter;
   if (patch.fleetSubTab) fleetSubTab = patch.fleetSubTab;
-  if (patch.fleetRosterSearch !== undefined) {
-    fleetRosterSearch = patch.fleetRosterSearch;
-  }
-  if (patch.fleetRosterFleetFilter !== undefined) {
-    fleetRosterFleetFilter = patch.fleetRosterFleetFilter;
-  }
-  if (patch.fleetRosterEtopsOnly !== undefined) {
-    fleetRosterEtopsOnly = patch.fleetRosterEtopsOnly;
-  }
-  if (!silentRender) {
-    notifyStudioStateChanged();
-  }
+  if (patch.fleetRosterSearch !== undefined) fleetRosterSearch = patch.fleetRosterSearch;
+  if (patch.fleetRosterFleetFilter !== undefined) fleetRosterFleetFilter = patch.fleetRosterFleetFilter;
+  if (patch.fleetRosterEtopsOnly !== undefined) fleetRosterEtopsOnly = patch.fleetRosterEtopsOnly;
+  if (!silentRender) notifyStudioStateChanged();
 }
 
 function scheduleReadWriteFolderSync(pack: StudioWorkspacePack): void {
@@ -555,6 +642,10 @@ export function dismissStudioCompactNotice(): void {
 }
 
 export function clearActiveStudioPackSource(): void {
+  releaseStudioSnapshotBinaries(activePack?.autoBaseline);
+  releaseStudioSnapshotBinaries(activePack?.previousBaseline);
+  releaseAuditSlotsVolatile();
+  isAuditModeActive = false;
   activePack = null;
   activeTab = "documents";
   isDirty = false;
@@ -563,6 +654,10 @@ export function clearActiveStudioPackSource(): void {
 }
 
 export function resetStudioVolatileState(): void {
+  releaseStudioSnapshotBinaries(activePack?.autoBaseline);
+  releaseStudioSnapshotBinaries(activePack?.previousBaseline);
+  releaseAuditSlotsVolatile();
+  isAuditModeActive = false;
   activePack = null;
   activeTab = "documents";
   isDirty = false;

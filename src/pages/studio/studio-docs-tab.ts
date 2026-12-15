@@ -396,6 +396,38 @@ export function renderStudioDocumentsTab(
     )
   );
 
+  if (selectedDoc.kind !== "card") {
+    detailActions.appendChild(
+      studioBtn(
+        "REPLACE FILE",
+        "btn-secondary",
+        () => {
+          void pickLocalFile(
+            ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+          ).then(async (file) => {
+            if (!file) return;
+            try {
+              const ingested = await ingestStudioBinaryFile(pack, file, file.name, latestDoc().folderId);
+              updateDoc((d) => ({
+                ...d,
+                kind: ingested.kind,
+                fileName: ingested.fileName,
+                mimeType: ingested.mimeType,
+                fileSize: ingested.fileSize,
+                sha256: ingested.sha256,
+                binaryBytes: ingested.binaryBytes
+              }));
+              showToast(`REPLACED FILE FOR ${latestDoc().title}`, "success");
+            } catch (err: unknown) {
+              showToast(err instanceof Error ? err.message : "INVALID DOCUMENT FILE", "error", TOAST_NOTICE_MS);
+            }
+          });
+        },
+        "btn-studio-doc-replace-file"
+      )
+    );
+  }
+
   if (selectedDoc.kind === "card") {
     const qrBtn = studioBtn(
       "",
