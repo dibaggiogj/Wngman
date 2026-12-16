@@ -1,4 +1,3 @@
-import { markDurableUnsavedChange } from "@entities/profile/storage-health";
 import {
   CUSTOM_CALC_ANGLE_UNITS,
   CUSTOM_CALC_ICONS,
@@ -11,11 +10,12 @@ import {
   type CustomCalcIconId,
   type CustomCalcMode
 } from "@entities/toolkit/custom-calc-parser";
-import { IDB_STORES } from "@shared/config/constants";
-import { onAppEvent } from "@shared/lib/events";
+import {
+  cleanToolkitRecordId,
+  cleanToolkitUpper,
+  createToolkitPrefsStore
+} from "@entities/toolkit/presets";
 import { makeId, normalizeSmartInputText } from "@shared/lib/format";
-import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
-import { idbGet, idbPut } from "@shared/storage/idb";
 
 export const CUSTOM_CALCS_IDB_KEY = "custom_calcs_v1" as const;
 export const MAX_CUSTOM_CALCS = 32;
@@ -59,19 +59,6 @@ export interface StoredCustomCalcsRecord {
 const VALID_ICON_SET = new Set<string>(CUSTOM_CALC_ICONS);
 const VALID_MODE_SET = new Set<string>(CUSTOM_CALC_MODES);
 const VALID_ANGLE_SET = new Set<string>(CUSTOM_CALC_ANGLE_UNITS);
-
-export function cleanToolkitUpper(raw: unknown, maxLen: number): string {
-  return typeof raw === "string"
-    ? normalizeSmartInputText(stripCalcCtrl(raw)).trim().toUpperCase().replace(/\s+/g, " ").slice(0, maxLen).trim()
-    : "";
-}
-
-export function cleanToolkitRecordId(raw: unknown, prefix: string, seen: Set<string>): string {
-  const s = typeof raw === "string" ? raw.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) : "";
-  const id = !s || seen.has(s) ? makeId(prefix) : s;
-  seen.add(id);
-  return id;
-}
 
 const cleanUpper = cleanToolkitUpper;
 
@@ -202,56 +189,27 @@ export function sanitizeCustomCalcList(raw: unknown): CustomCalcRecord[] {
   return out;
 }
 
-let cachedItems: CustomCalcRecord[] = [];
-let hydrated = false;
-let initPromise: Promise<readonly CustomCalcRecord[]> | null = null;
-const listeners = new Set<() => void>();
+const calcsStore = createToolkitPrefsStore<StoredCustomCalcsRecord, CustomCalcRecord[]>(
+  CUSTOM_CALCS_IDB_KEY,
+  () => [],
+  (stored) => (stored.items ? sanitizeCustomCalcList(stored.items) : []),
+  (items, updatedAt) => ({ key: CUSTOM_CALCS_IDB_KEY, items, updatedAt })
+);
 
-function notify(): void {
-  for (const fn of [...listeners]) { try { fn(); } catch { /* isolate */ } }
-}
-
-onAppEvent("storage_reset_pre_teardown", () => {
-  cachedItems = [];
-  hydrated = false;
-  initPromise = null;
-  notify();
-});
-
-onAppEvent("library_changed", ({ scope }) => {
-  if (hydrated && (scope === "toolkit" || scope === "all")) void initCustomCalcsStore();
-});
-
-export function onCustomCalcsChange(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => { listeners.delete(fn); };
-}
-
-export async function initCustomCalcsStore(): Promise<readonly CustomCalcRecord[]> {
-  const stored = await idbGet<Partial<StoredCustomCalcsRecord>>(IDB_STORES.PROFILE_PREFS, CUSTOM_CALCS_IDB_KEY);
-  cachedItems = stored?.items ? sanitizeCustomCalcList(stored.items) : [];
-  hydrated = true;
-  notify();
-  return cachedItems;
-}
-
-export async function ensureCustomCalcsLoaded(): Promise<readonly CustomCalcRecord[]> {
-  if (hydrated) return cachedItems;
-  if (!initPromise) initPromise = initCustomCalcsStore().finally(() => { initPromise = null; });
-  return initPromise;
-}
-
-export function getCustomCalcs(): readonly CustomCalcRecord[] { return cachedItems; }
-export function getCustomCalcById(id: string): CustomCalcRecord | undefined { return cachedItems.find((c) => c.id === id); }
+export const onCustomCalcsChange = calcsStore.onChange;
+export const initCustomCalcsStore: () => Promise<readonly CustomCalcRecord[]> = calcsStore.init;
+export const ensureCustomCalcsLoaded: () => Promise<readonly CustomCalcRecord[]> = calcsStore.ensure;
+export const getCustomCalcs = (): readonly CustomCalcRecord[] => calcsStore.get();
+export const getCustomCalcById = (id: string): CustomCalcRecord | undefined => calcsStore.get().find((c) => c.id === id);
 
 export function findCustomCalcByName(nameRaw: string): CustomCalcRecord | undefined {
   const t = cleanUpper(nameRaw, MAX_CUSTOM_CALC_NAME_LEN);
-  return t ? cachedItems.find((c) => c.name.toUpperCase() === t) : undefined;
+  return t ? calcsStore.get().find((c) => c.name.toUpperCase() === t) : undefined;
 }
 
 export function buildUniqueCustomCalcCopyName(baseRaw: string): string {
   const base = cleanUpper(baseRaw, MAX_CUSTOM_CALC_NAME_LEN) || "FORMULA";
-  const taken = new Set(cachedItems.map((c) => c.name.toUpperCase()));
+  const taken = new Set(calcsStore.get().map((c) => c.name.toUpperCase()));
   if (!taken.has(base)) return base;
   for (let n = 2; ; n++) {
     const s = ` (${n})`, cand = `${base.slice(0, MAX_CUSTOM_CALC_NAME_LEN - s.length).trim()}${s}`;
@@ -259,38 +217,25 @@ export function buildUniqueCustomCalcCopyName(baseRaw: string): string {
   }
 }
 
-async function persistItems(next: CustomCalcRecord[]): Promise<void> {
-  await idbPut(IDB_STORES.PROFILE_PREFS, { key: CUSTOM_CALCS_IDB_KEY, items: next, updatedAt: Date.now() } satisfies StoredCustomCalcsRecord);
-  cachedItems = next;
-  hydrated = true;
-  await markDurableUnsavedChange(1);
-  notify();
-  broadcastTabStoreMutation("toolkit");
-}
-
 export async function saveCustomCalc(
   rawDraft: Partial<CustomCalcDraft>,
   existingId?: string
 ): Promise<{ readonly ok: true; readonly record: CustomCalcRecord } | { readonly ok: false; readonly error: string }> {
   await ensureCustomCalcsLoaded();
+  const items = calcsStore.get();
   const v = validateAndSanitizeCustomCalcDraft(rawDraft);
   if (!v.ok) return v;
   const now = Date.now();
   if (existingId) {
-    const idx = cachedItems.findIndex((c) => c.id === existingId);
+    const idx = items.findIndex((c) => c.id === existingId);
     if (idx < 0) return fail("FORMULA NOT FOUND");
-    const record: CustomCalcRecord = {
-      id: cachedItems[idx]!.id,
-      ...v.draft,
-      createdAt: cachedItems[idx]!.createdAt,
-      updatedAt: now
-    };
-    await persistItems(cachedItems.map((c, i) => (i === idx ? record : c)));
+    const record: CustomCalcRecord = { id: items[idx]!.id, ...v.draft, createdAt: items[idx]!.createdAt, updatedAt: now };
+    await calcsStore.persist(items.map((c, i) => (i === idx ? record : c)));
     return { ok: true, record };
   }
-  if (cachedItems.length >= MAX_CUSTOM_CALCS) return fail(`MAX ${MAX_CUSTOM_CALCS} FORMULAS`);
+  if (items.length >= MAX_CUSTOM_CALCS) return fail(`MAX ${MAX_CUSTOM_CALCS} FORMULAS`);
   const record: CustomCalcRecord = { id: makeId("cc"), ...v.draft, createdAt: now, updatedAt: now };
-  await persistItems([...cachedItems, record]);
+  await calcsStore.persist([...items, record]);
   return { ok: true, record };
 }
 
@@ -307,12 +252,13 @@ export async function importCustomCalcWithResolution(
 
 export async function deleteCustomCalc(id: string): Promise<boolean> {
   await ensureCustomCalcsLoaded();
-  const next = cachedItems.filter((c) => c.id !== id);
-  if (next.length === cachedItems.length) return false;
-  await persistItems(next);
+  const items = calcsStore.get();
+  const next = items.filter((c) => c.id !== id);
+  if (next.length === items.length) return false;
+  await calcsStore.persist(next);
   return true;
 }
 
 export function exportCustomCalcsSnapshot(): CustomCalcRecord[] {
-  return [...cachedItems];
+  return [...calcsStore.get()];
 }

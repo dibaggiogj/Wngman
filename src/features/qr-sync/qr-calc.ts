@@ -2,6 +2,7 @@ import {
   expressionUsesTrig,
   type CustomCalcIconId
 } from "@entities/toolkit/custom-calc-parser";
+import { cleanToolkitUpper } from "@entities/toolkit/presets";
 import {
   ensureCustomCalcsLoaded,
   findCustomCalcByName,
@@ -33,7 +34,7 @@ export function isCustomCalcQrText(raw: string): boolean {
 }
 
 export function encodeCustomCalcQrPayload(calc: CustomCalcDraft): string {
-  const up = (s: string): string => s.trim().toUpperCase();
+  const up = (s: string): string => cleanToolkitUpper(s, 96);
   const k = calc.vars
     .filter((v) => Boolean(v.label || v.unit || v.defaultValue))
     .map((v): string[] =>
@@ -139,13 +140,13 @@ function makeEl<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, tex
   return el;
 }
 
-function makeBtn(id: string, cls: string, label: string, onClick: () => void): HTMLButtonElement {
+const makeBtn = (id: string, cls: string, label: string, onClick: () => void): HTMLButtonElement => {
   const btn = makeEl("button", cls, label);
   btn.id = id;
   btn.type = "button";
   btn.addEventListener("click", onClick);
   return btn;
-}
+};
 
 function openCollisionModal(existingName: string, onPick: (choice: "save_copy" | "replace") => void): void {
   openCustomModal({

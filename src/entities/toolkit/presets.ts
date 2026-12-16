@@ -1,8 +1,8 @@
 import { markDurableUnsavedChange } from "@entities/profile/storage-health";
-import { cleanToolkitRecordId, cleanToolkitUpper } from "@entities/toolkit/custom-calcs";
+import { stripCalcCtrl } from "@entities/toolkit/custom-calc-parser";
 import { IDB_STORES } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
-import { makeId } from "@shared/lib/format";
+import { makeId, normalizeSmartInputText } from "@shared/lib/format";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbGet, idbPut } from "@shared/storage/idb";
 
@@ -93,6 +93,19 @@ export const STARTER_ELECTRICAL_PRESETS: readonly ElectricalPreset[] = [
 const TORQUE_LEN_UNITS = new Set<string>(["IN", "MM"]);
 const TORQUE_UNITS = new Set<string>(["IN-LBS", "FT-LBS", "N·M"]);
 const MIX_UNITS = new Set<string>(["G", "OZ", "LBS", "KG"]);
+
+export function cleanToolkitUpper(raw: unknown, maxLen: number): string {
+  return typeof raw === "string"
+    ? normalizeSmartInputText(stripCalcCtrl(raw)).trim().toUpperCase().replace(/\s+/g, " ").slice(0, maxLen).trim()
+    : "";
+}
+
+export function cleanToolkitRecordId(raw: unknown, prefix: string, seen: Set<string>): string {
+  const s = typeof raw === "string" ? raw.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) : "";
+  const id = !s || seen.has(s) ? makeId(prefix) : s;
+  seen.add(id);
+  return id;
+}
 
 const cleanUp = cleanToolkitUpper;
 
@@ -230,70 +243,90 @@ export function sanitizeToolPresetsSnapshot(raw: unknown, fallbackStarters = tru
   };
 }
 
-let cachedPresets: ToolPresetsSnapshot = createDefaultToolPresetsSnapshot();
-let hydrated = false;
-let hasPersistedRecord = false;
-let initPromise: Promise<ToolPresetsSnapshot> | null = null;
-const listeners = new Set<() => void>();
-const notify = (): void => { for (const fn of [...listeners]) { try { fn(); } catch { /* isolate */ } } };
-
-onAppEvent("storage_reset_pre_teardown", () => {
-  cachedPresets = createDefaultToolPresetsSnapshot();
-  hydrated = false;
-  hasPersistedRecord = false;
-  initPromise = null;
-  notify();
-});
-
-onAppEvent("library_changed", ({ scope }) => {
-  if (hydrated && (scope === "toolkit" || scope === "all")) void initToolPresetsStore();
-});
-
-export const onToolPresetsChange = (fn: () => void): (() => void) => {
-  listeners.add(fn);
-  return () => { listeners.delete(fn); };
-};
-
-export async function initToolPresetsStore(): Promise<ToolPresetsSnapshot> {
-  const stored = await idbGet<Partial<StoredToolPresetsRecord>>(IDB_STORES.PROFILE_PREFS, TOOL_PRESETS_IDB_KEY);
-  hasPersistedRecord = Boolean(stored);
-  cachedPresets = stored
-    ? sanitizeToolPresetsSnapshot(stored, stored.mixRatio === undefined && stored.electrical === undefined)
-    : createDefaultToolPresetsSnapshot();
-  hydrated = true;
-  notify();
-  return cachedPresets;
+export interface ToolkitPrefsStoreHandle<TVal> {
+  readonly get: () => TVal;
+  readonly hasRecord: () => boolean;
+  readonly onChange: (fn: () => void) => () => void;
+  readonly init: () => Promise<TVal>;
+  readonly ensure: () => Promise<TVal>;
+  readonly persist: (next: TVal, bumpUnsaved?: boolean) => Promise<void>;
 }
 
-export async function ensureToolPresetsLoaded(): Promise<ToolPresetsSnapshot> {
-  if (hydrated) return cachedPresets;
-  if (!initPromise) initPromise = initToolPresetsStore().finally(() => { initPromise = null; });
-  return initPromise;
+export function createToolkitPrefsStore<TRec extends { readonly key: string }, TVal>(
+  idbKey: TRec["key"],
+  createEmpty: () => TVal,
+  fromStored: (stored: Partial<TRec>) => TVal,
+  toStored: (val: TVal, now: number) => TRec
+): ToolkitPrefsStoreHandle<TVal> {
+  let cached = createEmpty();
+  let hydrated = false;
+  let persisted = false;
+  let inflight: Promise<TVal> | null = null;
+  const subs = new Set<() => void>();
+  const notify = (): void => { for (const fn of [...subs]) { try { fn(); } catch { /* isolate */ } } };
+
+  onAppEvent("storage_reset_pre_teardown", () => {
+    cached = createEmpty();
+    hydrated = persisted = false;
+    inflight = null;
+    notify();
+  });
+  onAppEvent("library_changed", ({ scope }) => {
+    if (hydrated && (scope === "toolkit" || scope === "all")) void init();
+  });
+
+  const init = async (): Promise<TVal> => {
+    const stored = await idbGet<Partial<TRec>>(IDB_STORES.PROFILE_PREFS, idbKey);
+    persisted = Boolean(stored);
+    cached = stored ? fromStored(stored) : createEmpty();
+    hydrated = true;
+    notify();
+    return cached;
+  };
+
+  return {
+    get: () => cached,
+    hasRecord: () => persisted,
+    onChange: (fn) => { subs.add(fn); return () => { subs.delete(fn); }; },
+    init,
+    ensure: () => (hydrated ? Promise.resolve(cached) : (inflight ??= init().finally(() => { inflight = null; }))),
+    persist: async (next, bumpUnsaved = true) => {
+      await idbPut(IDB_STORES.PROFILE_PREFS, toStored(next, Date.now()));
+      cached = next;
+      hydrated = persisted = true;
+      if (bumpUnsaved) await markDurableUnsavedChange(1);
+      notify();
+      broadcastTabStoreMutation("toolkit");
+    }
+  };
 }
 
-export const getToolPresetsSnapshot = (): ToolPresetsSnapshot => cachedPresets;
+const presetsStore = createToolkitPrefsStore<StoredToolPresetsRecord, ToolPresetsSnapshot>(
+  TOOL_PRESETS_IDB_KEY,
+  createDefaultToolPresetsSnapshot,
+  (stored) => sanitizeToolPresetsSnapshot(stored, stored.mixRatio === undefined && stored.electrical === undefined),
+  (val, updatedAt) => ({ key: TOOL_PRESETS_IDB_KEY, ...val, updatedAt })
+);
+
+export const onToolPresetsChange = presetsStore.onChange;
+export const initToolPresetsStore = presetsStore.init;
+export const ensureToolPresetsLoaded = presetsStore.ensure;
+export const getToolPresetsSnapshot = presetsStore.get;
 export const exportToolPresetsForBackup = (): ToolPresetsSnapshot | undefined =>
-  hasPersistedRecord ? cachedPresets : undefined;
+  presetsStore.hasRecord() ? presetsStore.get() : undefined;
 
 async function persistPresets(next: ToolPresetsSnapshot, bumpUnsaved: boolean): Promise<void> {
-  const clean = sanitizeToolPresetsSnapshot(next, false);
-  await idbPut(IDB_STORES.PROFILE_PREFS, { key: TOOL_PRESETS_IDB_KEY, ...clean, updatedAt: Date.now() } satisfies StoredToolPresetsRecord);
-  cachedPresets = clean;
-  hydrated = true;
-  hasPersistedRecord = true;
-  if (bumpUnsaved) await markDurableUnsavedChange(1);
-  notify();
-  broadcastTabStoreMutation("toolkit");
+  await presetsStore.persist(sanitizeToolPresetsSnapshot(next, false), bumpUnsaved);
 }
 
 export async function saveTorqueLastState(state: TorqueLastState): Promise<void> {
   await ensureToolPresetsLoaded();
-  await persistPresets({ ...cachedPresets, torqueLast: sanitizeTorqueLast(state) }, false);
+  await persistPresets({ ...presetsStore.get(), torqueLast: sanitizeTorqueLast(state) }, false);
 }
 
 export async function saveMixRatioLastState(state: MixRatioLastState): Promise<void> {
   await ensureToolPresetsLoaded();
-  await persistPresets({ ...cachedPresets, mixLast: sanitizeMixLast(state) }, false);
+  await persistPresets({ ...presetsStore.get(), mixLast: sanitizeMixLast(state) }, false);
 }
 
 export async function upsertToolPreset<K extends ToolPresetKind>(
@@ -301,8 +334,8 @@ export async function upsertToolPreset<K extends ToolPresetKind>(
   draft: Omit<ToolPresetsSnapshot[K][number], "id">,
   existingId?: string
 ): Promise<{ readonly ok: true; readonly preset: ToolPresetsSnapshot[K][number] } | { readonly ok: false; readonly error: string }> {
-  await ensureToolPresetsLoaded();
-  const list = [...cachedPresets[kind]] as ToolPresetsSnapshot[K][number][];
+  const snap = await ensureToolPresetsLoaded();
+  const list = [...snap[kind]] as ToolPresetsSnapshot[K][number][];
   const raw = [{ ...draft, id: existingId || makeId(kind.slice(0, 2)) }];
   const valid = (
     kind === "interpolator"
@@ -323,7 +356,7 @@ export async function upsertToolPreset<K extends ToolPresetKind>(
     if (list.length >= MAX_TOOL_PRESETS_PER_KIND) return { ok: false, error: `MAX ${MAX_TOOL_PRESETS_PER_KIND} PRESETS` };
     list.push(valid);
   }
-  await persistPresets({ ...cachedPresets, [kind]: list }, true);
+  await persistPresets({ ...snap, [kind]: list }, true);
   return { ok: true, preset: valid };
 }
 
@@ -331,21 +364,21 @@ export async function deleteToolPresetWithUndo<K extends ToolPresetKind>(
   kind: K,
   id: string
 ): Promise<{ readonly name: string; readonly restore: () => Promise<void> } | null> {
-  await ensureToolPresetsLoaded();
-  const list = [...cachedPresets[kind]] as ToolPresetsSnapshot[K][number][];
+  const snap = await ensureToolPresetsLoaded();
+  const list = [...snap[kind]] as ToolPresetsSnapshot[K][number][];
   const idx = list.findIndex((p) => p.id === id);
   if (idx < 0) return null;
   const removed = list[idx]!;
   list.splice(idx, 1);
-  await persistPresets({ ...cachedPresets, [kind]: list }, true);
+  await persistPresets({ ...snap, [kind]: list }, true);
   return {
     name: removed.name,
     restore: async () => {
-      await ensureToolPresetsLoaded();
-      const cur = [...cachedPresets[kind]] as ToolPresetsSnapshot[K][number][];
+      const latest = await ensureToolPresetsLoaded();
+      const cur = [...latest[kind]] as ToolPresetsSnapshot[K][number][];
       if (cur.some((p) => p.id === removed.id)) return;
       cur.splice(Math.min(idx, cur.length), 0, removed);
-      await persistPresets({ ...cachedPresets, [kind]: cur }, true);
+      await persistPresets({ ...latest, [kind]: cur }, true);
     }
   };
 }

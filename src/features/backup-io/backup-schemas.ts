@@ -294,59 +294,36 @@ const BoundedCustomCalcsSchema = z
     message: "CUSTOM CALCULATORS EXCEED 64 KB SAFETY CAP"
   });
 
-const presetBase = { id: z.string().min(1).max(48), name: z.string().min(1).max(32) };
+const sMax = (n: number) => z.string().max(n);
+const sReq = (n: number) => z.string().min(1).max(n);
+const nPos = (m: number) => z.number().finite().positive().max(m);
+const nFin = () => z.number().finite().optional();
+const presetBase = { id: sReq(48), name: sReq(32) };
 const lenUnitEnum = z.enum(["IN", "MM"]);
 const tqUnitEnum = z.enum(["IN-LBS", "FT-LBS", "N·M"]);
 const mixUnitEnum = z.enum(["G", "OZ", "LBS", "KG"]);
 
-const InterpolatorPresetBackupSchema = z.object({
-  ...presetBase,
-  xLabel: z.string().max(16).optional(),
-  yLabel: z.string().max(16).optional(),
-  x1: z.number().finite().optional(),
-  y1: z.number().finite().optional(),
-  x2: z.number().finite().optional(),
-  y2: z.number().finite().optional()
-}).strict();
-
-const TorquePresetBackupSchema = z.object({
-  ...presetBase,
-  lengthL: z.number().finite().positive().max(10_000),
-  lengthUnit: lenUnitEnum,
-  torqueUnit: tqUnitEnum.optional()
-}).strict();
-
-const MixRatioPresetBackupSchema = z.object({
-  ...presetBase,
-  ratioA: z.number().finite().positive().max(100_000),
-  ratioB: z.number().finite().positive().max(100_000),
-  unit: mixUnitEnum.optional()
-}).strict();
-
-const ElectricalPresetBackupSchema = z.object({
-  ...presetBase,
-  voltage: z.number().finite().positive().max(1_000_000),
-  ac: z.boolean().optional()
-}).strict();
-
 export const ToolPresetsBackupSchema = z.object({
-  interpolator: z.array(InterpolatorPresetBackupSchema).max(24).optional(),
-  torque: z.array(TorquePresetBackupSchema).max(24).optional(),
-  mixRatio: z.array(MixRatioPresetBackupSchema).max(24).optional(),
-  electrical: z.array(ElectricalPresetBackupSchema).max(24).optional(),
+  interpolator: z.array(z.object({
+    ...presetBase, xLabel: sMax(16).optional(), yLabel: sMax(16).optional(),
+    x1: nFin(), y1: nFin(), x2: nFin(), y2: nFin()
+  }).strict()).max(24).optional(),
+  torque: z.array(z.object({
+    ...presetBase, lengthL: nPos(10_000), lengthUnit: lenUnitEnum, torqueUnit: tqUnitEnum.optional()
+  }).strict()).max(24).optional(),
+  mixRatio: z.array(z.object({
+    ...presetBase, ratioA: nPos(100_000), ratioB: nPos(100_000), unit: mixUnitEnum.optional()
+  }).strict()).max(24).optional(),
+  electrical: z.array(z.object({
+    ...presetBase, voltage: nPos(1_000_000), ac: z.boolean().optional()
+  }).strict()).max(24).optional(),
   torqueLast: z.object({
-    activePresetId: z.string().max(48).optional(),
-    lengthL: z.string().max(16).optional(),
-    lengthUnit: lenUnitEnum,
-    torqueUnit: tqUnitEnum,
-    mode: z.enum(["set_wrench", "check_applied"]).optional()
+    activePresetId: sMax(48).optional(), lengthL: sMax(16).optional(),
+    lengthUnit: lenUnitEnum, torqueUnit: tqUnitEnum, mode: z.enum(["set_wrench", "check_applied"]).optional()
   }).strict().optional(),
   mixLast: z.object({
-    activePresetId: z.string().max(48).optional(),
-    ratioA: z.string().max(16),
-    ratioB: z.string().max(16),
-    unit: mixUnitEnum,
-    mode: z.enum(["target_total", "given_part_a"]).optional()
+    activePresetId: sMax(48).optional(), ratioA: sMax(16), ratioB: sMax(16),
+    unit: mixUnitEnum, mode: z.enum(["target_total", "given_part_a"]).optional()
   }).strict().optional()
 }).strict();
 

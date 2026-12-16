@@ -1,5 +1,5 @@
 import { onAppEvent } from "@shared/lib/events";
-import { createFourPartToolShell, createLabeledNumberField } from "../tool-shell";
+import { createFourPartToolShell, createLabeledNumberField, mkBtn, mkEl, pairEls, setHidden } from "../tool-shell";
 import {
   formatLeadingZero,
   formatSignedDelta,
@@ -65,23 +65,10 @@ export function renderTool(bodyEl: HTMLElement): void {
   let readings: string[] =
     sessionReadings.length >= MIN_SPREAD_READINGS ? [...sessionReadings] : ["", ""];
 
-  const ctrlRow = document.createElement("div");
-  ctrlRow.className = "spread-ctrl-row";
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.id = "btn-spread-add";
-  addBtn.className = "btn-secondary tool-min44";
-  const resetBtn = document.createElement("button");
-  resetBtn.type = "button";
-  resetBtn.id = "btn-spread-reset";
-  resetBtn.className = "btn-secondary tool-min44";
-  resetBtn.textContent = "RESET";
-  ctrlRow.append(addBtn, resetBtn);
-
-  const rowsStack = document.createElement("div");
-  rowsStack.id = "spread-readings-list";
-  rowsStack.className = "spread-rows-stack";
-  shell.inputsEl.append(ctrlRow, rowsStack);
+  const addBtn = mkBtn("btn-secondary tool-min44", "", undefined, "btn-spread-add");
+  const resetBtn = mkBtn("btn-secondary tool-min44", "RESET", undefined, "btn-spread-reset");
+  const rowsStack = mkEl("div", "spread-rows-stack", undefined, "spread-readings-list");
+  shell.inputsEl.append(pairEls("spread-ctrl-row", addBtn, resetBtn), rowsStack);
 
   let inputEls: HTMLInputElement[] = [];
   let deltaEls: HTMLSpanElement[] = [];
@@ -100,7 +87,7 @@ export function renderTool(bodyEl: HTMLElement): void {
       const dEl = deltaEls[idx];
       const bEl = minMaxBadgeEls[idx];
       if (dEl) { dEl.textContent = "\u0394 ---"; dEl.classList.add("is-idle"); }
-      if (bEl) { bEl.textContent = ""; bEl.classList.add("hidden"); }
+      if (bEl) { bEl.textContent = ""; setHidden(bEl, true); }
       if (!raw.trim()) return;
       const num = parseSignedDecimal(raw);
       if (num === null) hasInvalid = true;
@@ -134,7 +121,7 @@ export function renderTool(bodyEl: HTMLElement): void {
         const isMax = Math.abs(val - res.max) < 1e-12;
         if (isMin || isMax) {
           badge.textContent = isMin ? "MIN" : "MAX";
-          badge.classList.remove("hidden");
+          setHidden(badge, false);
         }
       }
     });
@@ -159,19 +146,9 @@ export function renderTool(bodyEl: HTMLElement): void {
     minMaxBadgeEls = [];
 
     readings.forEach((val, idx) => {
-      const row = document.createElement("div");
-      row.className = "spread-reading-row";
-      row.dataset.readingIndex = String(idx);
-
-      const idxWrap = document.createElement("span");
-      idxWrap.className = "spread-idx-wrap";
-      const idxPill = document.createElement("span");
-      idxPill.className = "spread-idx-pill";
-      idxPill.textContent = `#${idx + 1}`;
-      const mmBadge = document.createElement("span");
-      mmBadge.className = "spread-minmax-tag hidden";
+      const mmBadge = mkEl("span", "spread-minmax-tag hidden");
       mmBadge.dataset.minmaxIndex = String(idx);
-      idxWrap.append(idxPill, mmBadge);
+      const idxWrap = pairEls("spread-idx-wrap", mkEl("span", "spread-idx-pill", `#${idx + 1}`), mmBadge);
 
       const inp = createLabeledNumberField({
         id: `inp-spread-r-${idx + 1}`,
@@ -183,27 +160,22 @@ export function renderTool(bodyEl: HTMLElement): void {
       inp.setAttribute("aria-label", `READING ${idx + 1}`);
       inp.addEventListener("input", () => { readings[idx] = inp.value; recalc(); });
 
-      const deltaTag = document.createElement("span");
-      deltaTag.className = "spread-delta-tag is-idle";
+      const deltaTag = mkEl("span", "spread-delta-tag is-idle");
       deltaTag.dataset.deltaIndex = String(idx);
 
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "btn-secondary btn-icon-sq";
-      delBtn.setAttribute("aria-label", `REMOVE READING ${idx + 1}`);
-      delBtn.textContent = "\u2715";
-      delBtn.disabled = readings.length <= MIN_SPREAD_READINGS;
-      delBtn.addEventListener("click", () => {
+      const delBtn = mkBtn("btn-secondary btn-icon-sq", "\u2715", () => {
         if (readings.length <= MIN_SPREAD_READINGS) return;
         readings.splice(idx, 1);
         renderRows();
         recalc();
-      });
+      }, undefined, `REMOVE READING ${idx + 1}`);
+      delBtn.disabled = readings.length <= MIN_SPREAD_READINGS;
 
       inputEls.push(inp);
       deltaEls.push(deltaTag);
       minMaxBadgeEls.push(mmBadge);
-      row.append(idxWrap, inp, deltaTag, delBtn);
+      const row = pairEls("spread-reading-row", idxWrap, inp, deltaTag, delBtn);
+      row.dataset.readingIndex = String(idx);
       rowsStack.appendChild(row);
     });
   };

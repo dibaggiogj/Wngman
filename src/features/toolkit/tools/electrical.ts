@@ -1,21 +1,21 @@
+import type { ElectricalPreset } from "@entities/toolkit/presets";
 import { normalizeSmartInputText } from "@shared/lib/format";
 import {
   createFourPartToolShell,
-  createLabeledNumberField
+  createSegmentedPillBar,
+  createUnifiedPresetBar,
+  numFld,
+  pairEls
 } from "../tool-shell";
+import { formatLeadingZero } from "./calc-math";
 
-const STRICT_ELECTRICAL_VALUE_RE =
-  /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([KM])?$/i;
+const STRICT_ELECTRICAL_VALUE_RE = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([KM])?$/i;
 
 export type ParsedElectricalToken =
   | { readonly state: "blank" }
   | { readonly state: "invalid" }
   | { readonly state: "ok"; readonly value: number };
 
-/**
- * Strict full-string numeric parser supporting optional K (1,000) and M (1,000,000)
- * SI suffixes while rejecting trailing garbage ("100abc", "12..3").
- */
 export function parseElectricalValue(raw: string): ParsedElectricalToken {
   const cleaned = normalizeSmartInputText(raw).trim();
   if (!cleaned) return { state: "blank" };
@@ -29,14 +29,7 @@ export function parseElectricalValue(raw: string): ParsedElectricalToken {
   return Number.isFinite(val) ? { state: "ok", value: val } : { state: "invalid" };
 }
 
-function fmtScalar(n: number): string {
-  if (Math.abs(n) === 0) return "0";
-  if (Number.isInteger(n)) return String(n);
-  const raw = n.toFixed(4).replace(/\.?0+$/, "");
-  if (raw.startsWith(".")) return `0${raw}`;
-  if (raw.startsWith("-.")) return `-0${raw.slice(1)}`;
-  return raw;
-}
+const fmtScalar = (n: number): string => formatLeadingZero(n, 4);
 
 export interface OhmsLawInput {
   readonly v?: number | null;
@@ -58,62 +51,25 @@ export interface OhmsLawResult {
 
 export function solveOhmsLaw(input: OhmsLawInput): OhmsLawResult {
   const baseEq = "V = I \u00d7 R   |   P = V \u00d7 I = I\u00b2 \u00d7 R = V\u00b2 / R";
+  const fail = (error: string, substituted: string): OhmsLawResult => ({
+    ok: false, error, v: 0, i: 0, r: 0, p: 0, equation: baseEq, substituted
+  });
 
   const entries: readonly [string, number | null | undefined][] = [
-    ["V", input.v],
-    ["I", input.i],
-    ["R", input.r],
-    ["P", input.p]
+    ["V", input.v], ["I", input.i], ["R", input.r], ["P", input.p]
   ];
 
   for (const [name, val] of entries) {
     if (val === null || val === undefined) continue;
-    if (Number.isNaN(val) || !Number.isFinite(val)) {
-      return {
-        ok: false,
-        error: `INVALID ${name} VALUE \u2014 ENTER NUMBER (SUPPORTS K / M SUFFIXES)`,
-        v: 0, i: 0, r: 0, p: 0,
-        equation: baseEq,
-        substituted: `CHECK ${name} INPUT FORMAT`
-      };
-    }
-    if (name === "R" && val === 0) {
-      return {
-        ok: false,
-        error: "0 \u03a9 RESISTANCE IS A DEAD SHORT \u2014 ENTER POSITIVE R (> 0 \u03a9)",
-        v: 0, i: 0, r: 0, p: 0,
-        equation: baseEq,
-        substituted: "R = 0 \u03a9 (DEAD SHORT BLOCKED)"
-      };
-    }
-    if (val <= 0) {
-      return {
-        ok: false,
-        error: `${name} MUST BE GREATER THAN 0`,
-        v: 0, i: 0, r: 0, p: 0,
-        equation: baseEq,
-        substituted: `${name} MUST BE > 0`
-      };
-    }
+    if (!Number.isFinite(val)) return fail(`INVALID ${name} VALUE`, `CHECK ${name}`);
+    if (name === "R" && val === 0) return fail("0 \u03a9 DEAD SHORT \u2014 ENTER R > 0", "R = 0 \u03a9");
+    if (val <= 0) return fail(`${name} MUST BE > 0`, `${name} > 0`);
   }
 
-  const hasV = typeof input.v === "number" && Number.isFinite(input.v) && input.v > 0;
-  const hasI = typeof input.i === "number" && Number.isFinite(input.i) && input.i > 0;
-  const hasR = typeof input.r === "number" && Number.isFinite(input.r) && input.r > 0;
-  const hasP = typeof input.p === "number" && Number.isFinite(input.p) && input.p > 0;
-
+  const [hasV, hasI, hasR, hasP] = [input.v, input.i, input.r, input.p].map((x) => typeof x === "number" && Number.isFinite(x) && x > 0);
   const count = [hasV, hasI, hasR, hasP].filter(Boolean).length;
   if (count !== 2) {
-    return {
-      ok: false,
-      error:
-        count < 2
-          ? "ENTER ANY 2 POSITIVE VALUES (V, I, R, OR P) TO SOLVE THE REMAINING 2"
-          : "CLEAR EXTRA FIELDS SO EXACTLY 2 KNOWN VALUES ARE ENTERED",
-      v: 0, i: 0, r: 0, p: 0,
-      equation: baseEq,
-      substituted: `CURRENTLY ${count} FIELD(S) ENTERED \u2014 ENTER EXACTLY 2`
-    };
+    return fail(count < 2 ? "ENTER ANY 2 POSITIVE VALUES" : "ENTER EXACTLY 2 VALUES", `${count} ENTERED`);
   }
 
   let v = input.v ?? 0;
@@ -123,152 +79,175 @@ export function solveOhmsLaw(input: OhmsLawInput): OhmsLawResult {
   let eq = "";
   let sub = "";
 
+  const f = fmtScalar;
+  const subPair = (s1: string, lhs1: string, v1: number, u1: string, s2: string, lhs2: string, v2: number, u2: string): string =>
+    `${s1} = ${lhs1} = ${f(v1)} ${u1}   |   ${s2} = ${lhs2} = ${f(v2)} ${u2}`;
+
   if (hasV && hasI) {
-    r = v / i;
-    p = v * i;
-    eq = "R = V / I   |   P = V \u00d7 I";
-    sub = `R = ${fmtScalar(v)} / ${fmtScalar(i)} = ${r.toFixed(3)} \u03a9   |   P = ${fmtScalar(v)} \u00d7 ${fmtScalar(i)} = ${p.toFixed(2)} W`;
+    r = v / i; p = v * i; eq = "R = V / I   |   P = V \u00d7 I";
+    sub = subPair("R", `${f(v)} / ${f(i)}`, r, "\u03a9", "P", `${f(v)} \u00d7 ${f(i)}`, p, "W");
   } else if (hasV && hasR) {
-    i = v / r;
-    p = (v * v) / r;
-    eq = "I = V / R   |   P = V\u00b2 / R";
-    sub = `I = ${fmtScalar(v)} / ${fmtScalar(r)} = ${i.toFixed(3)} A   |   P = ${fmtScalar(v)}\u00b2 / ${fmtScalar(r)} = ${p.toFixed(2)} W`;
+    i = v / r; p = (v * v) / r; eq = "I = V / R   |   P = V\u00b2 / R";
+    sub = subPair("I", `${f(v)} / ${f(r)}`, i, "A", "P", `${f(v)}\u00b2 / ${f(r)}`, p, "W");
   } else if (hasV && hasP) {
-    i = p / v;
-    r = (v * v) / p;
-    eq = "I = P / V   |   R = V\u00b2 / P";
-    sub = `I = ${fmtScalar(p)} / ${fmtScalar(v)} = ${i.toFixed(3)} A   |   R = ${fmtScalar(v)}\u00b2 / ${fmtScalar(p)} = ${r.toFixed(3)} \u03a9`;
+    i = p / v; r = (v * v) / p; eq = "I = P / V   |   R = V\u00b2 / P";
+    sub = subPair("I", `${f(p)} / ${f(v)}`, i, "A", "R", `${f(v)}\u00b2 / ${f(p)}`, r, "\u03a9");
   } else if (hasI && hasR) {
-    v = i * r;
-    p = i * i * r;
-    eq = "V = I \u00d7 R   |   P = I\u00b2 \u00d7 R";
-    sub = `V = ${fmtScalar(i)} \u00d7 ${fmtScalar(r)} = ${v.toFixed(2)} V   |   P = ${fmtScalar(i)}\u00b2 \u00d7 ${fmtScalar(r)} = ${p.toFixed(2)} W`;
+    v = i * r; p = i * i * r; eq = "V = I \u00d7 R   |   P = I\u00b2 \u00d7 R";
+    sub = subPair("V", `${f(i)} \u00d7 ${f(r)}`, v, "V", "P", `${f(i)}\u00b2 \u00d7 ${f(r)}`, p, "W");
   } else if (hasI && hasP) {
-    v = p / i;
-    r = p / (i * i);
-    eq = "V = P / I   |   R = P / I\u00b2";
-    sub = `V = ${fmtScalar(p)} / ${fmtScalar(i)} = ${v.toFixed(2)} V   |   R = ${fmtScalar(p)} / ${fmtScalar(i)}\u00b2 = ${r.toFixed(3)} \u03a9`;
+    v = p / i; r = p / (i * i); eq = "V = P / I   |   R = P / I\u00b2";
+    sub = subPair("V", `${f(p)} / ${f(i)}`, v, "V", "R", `${f(p)} / ${f(i)}\u00b2`, r, "\u03a9");
   } else {
-    v = Math.sqrt(p * r);
-    i = Math.sqrt(p / r);
-    eq = "V = \u221a(P \u00d7 R)   |   I = \u221a(P / R)";
-    sub = `V = \u221a(${fmtScalar(p)} \u00d7 ${fmtScalar(r)}) = ${v.toFixed(2)} V   |   I = \u221a(${fmtScalar(p)} / ${fmtScalar(r)}) = ${i.toFixed(3)} A`;
+    v = Math.sqrt(p * r); i = Math.sqrt(p / r); eq = "V = \u221a(P \u00d7 R)   |   I = \u221a(P / R)";
+    sub = subPair("V", `\u221a(${f(p)} \u00d7 ${f(r)})`, v, "V", "I", `\u221a(${f(p)} / ${f(r)})`, i, "A");
   }
 
   return { ok: true, v, i, r, p, equation: eq, substituted: sub };
 }
 
-function makeButton(cls: string, label: string, onClick: () => void): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = cls;
-  btn.textContent = label;
-  btn.addEventListener("click", onClick);
-  return btn;
-}
-
-export function renderTool(bodyEl: HTMLElement): void {
-  const shell = createFourPartToolShell(
-    bodyEl,
-    "SOLVES OHM'S LAW (ANY 2 OF V/I/R/P) FOR 28V DC & 115V AC AIRCRAFT CIRCUITS."
-  );
+export function renderTool(bodyEl: HTMLElement): () => void {
+  const shell = createFourPartToolShell(bodyEl, { formulaMode: "collapsed" });
+  let activePresetId = "";
 
   const toNullableNum = (raw: string): number | null => {
     const parsed = parseElectricalValue(raw);
-    if (parsed.state === "blank") return null;
-    if (parsed.state === "invalid") return Number.NaN;
-    return parsed.value;
+    return parsed.state === "blank" ? null : parsed.state === "invalid" ? Number.NaN : parsed.value;
   };
 
-  const grid1 = document.createElement("div");
-  grid1.className = "tool-grid-2";
-  const vF = createLabeledNumberField({
-    id: "inp-elec-v",
-    label: "VOLTAGE V (VOLTS)",
-    initialValue: "28",
-    placeholder: "LEAVE BLANK TO SOLVE",
-    textInputMode: true
-  });
-  const iF = createLabeledNumberField({
-    id: "inp-elec-i",
-    label: "CURRENT I (AMPS)",
-    initialValue: "5",
-    placeholder: "LEAVE BLANK TO SOLVE",
-    textInputMode: true
-  });
-  grid1.append(vF.wrapEl, iF.wrapEl);
+  const vF = numFld("inp-elec-v", "VOLTAGE (V)", "SOLVE", "", true);
+  const iF = numFld("inp-elec-i", "CURRENT (A)", "SOLVE", "", true);
+  const rF = numFld("inp-elec-r", "RESISTANCE (\u03a9)", "SOLVE \u2022 4.7K OK", "", true);
+  const pF = numFld("inp-elec-p", "POWER (W)", "SOLVE", "", true);
+  const grid1 = pairEls("tool-pair-2", vF.wrapEl, iF.wrapEl);
+  const grid2 = pairEls("tool-pair-2", rF.wrapEl, pF.wrapEl);
 
-  const grid2 = document.createElement("div");
-  grid2.className = "tool-grid-2";
-  const rF = createLabeledNumberField({
-    id: "inp-elec-r",
-    label: "RESISTANCE R (OHMS \u03a9 \u2014 K/M OK)",
-    initialValue: "",
-    placeholder: "LEAVE BLANK TO SOLVE",
-    textInputMode: true
+  const presetBar = createUnifiedPresetBar({
+    kind: "electrical",
+    modalTitle: "VOLTAGE PRESET",
+    clearBtnId: "btn-elec-clear",
+    isActive: (p) => {
+      const vNum = toNullableNum(vF.inputEl.value);
+      if (activePresetId) return p.id === activePresetId && vNum === p.voltage;
+      return vNum !== null && Math.abs(vNum - p.voltage) < 1e-6;
+    },
+    onSelect: (p) => {
+      activePresetId = p.id;
+      vF.inputEl.value = fmtScalar(p.voltage);
+      presetBar.refresh();
+      recalcOhms();
+    },
+    onDeleted: (deletedId) => { if (activePresetId === deletedId) activePresetId = ""; },
+    onClear: () => {
+      activePresetId = "";
+      vF.inputEl.value = "";
+      iF.inputEl.value = "";
+      rF.inputEl.value = "";
+      pF.inputEl.value = "";
+      presetBar.refresh();
+      recalcOhms();
+    },
+    renderEditorFields: (host, existing) => {
+      let isAc = existing?.ac === true;
+      const fName = numFld("inp-preset-elec-name", "BUS / PRESET NAME", "E.G. 270V DC", existing?.name ?? "", true, 32);
+      const fVolt = numFld("inp-preset-elec-v", "VOLTAGE (V)", "E.G. 28", existing ? fmtScalar(existing.voltage) : vF.inputEl.value);
+      const acSeg = createSegmentedPillBar<"dc" | "ac">(
+        [
+          { value: "dc", label: "DC BUS", id: "btn-preset-elec-dc" },
+          { value: "ac", label: "AC (PF = 1.0)", id: "btn-preset-elec-ac" }
+        ],
+        isAc ? "ac" : "dc",
+        (next) => { isAc = next === "ac"; }
+      );
+      host.append(fName.wrapEl, fVolt.wrapEl, acSeg.rowEl);
+      return (): Omit<ElectricalPreset, "id"> | { readonly error: string } => {
+        const name = fName.inputEl.value.trim();
+        const v = toNullableNum(fVolt.inputEl.value);
+        if (!name || v === null || !Number.isFinite(v) || v <= 0) {
+          return { error: "ENTER PRESET NAME & POSITIVE VOLTAGE" };
+        }
+        return { name, voltage: v, ...(isAc ? { ac: true } : {}) };
+      };
+    }
   });
-  const pF = createLabeledNumberField({
-    id: "inp-elec-p",
-    label: "POWER P (WATTS)",
-    initialValue: "",
-    placeholder: "LEAVE BLANK TO SOLVE",
-    textInputMode: true
-  });
-  grid2.append(rF.wrapEl, pF.wrapEl);
-
-  const btn28 = makeButton("tool-chip-btn", "28V DC", () => {
-    vF.inputEl.value = "28";
-    recalcOhms();
-  });
-  const btn115 = makeButton("tool-chip-btn", "115V AC", () => {
-    vF.inputEl.value = "115";
-    recalcOhms();
-  });
-  const btnClear = makeButton("btn-secondary btn-xs", "CLEAR VALUES", () => {
-    vF.inputEl.value = "";
-    iF.inputEl.value = "";
-    rF.inputEl.value = "";
-    pF.inputEl.value = "";
-    recalcOhms();
-  });
-
-  const chips = document.createElement("div");
-  chips.className = "tool-chip-row";
-  chips.append(btn28, btn115, btnClear);
 
   const recalcOhms = (): void => {
     const vNum = toNullableNum(vF.inputEl.value);
-    btn28.classList.toggle("active", vNum === 28);
-    btn115.classList.toggle("active", vNum === 115);
+    const iNum = toNullableNum(iF.inputEl.value);
+    const rNum = toNullableNum(rF.inputEl.value);
+    const pNum = toNullableNum(pF.inputEl.value);
+    const vals = [vNum, iNum, rNum, pNum];
+    const hasInvalidOrNonPos = vals.some((x) => x !== null && (!Number.isFinite(x) || x <= 0));
+    const enteredCount = vals.filter((x) => x !== null && Number.isFinite(x) && x > 0).length;
 
-    const res = solveOhmsLaw({
-      v: vNum,
-      i: toNullableNum(iF.inputEl.value),
-      r: toNullableNum(rF.inputEl.value),
-      p: toNullableNum(pF.inputEl.value)
-    });
-    shell.setFormula(res.equation, res.substituted);
+    const activePreset = presetBar.getActivePreset();
+    const acNote = activePreset?.ac || (vNum !== null && Math.abs(vNum - 115) < 1e-6)
+      ? "   [RESISTIVE LOAD / PF = 1.0]"
+      : "";
+
+    const res = solveOhmsLaw({ v: vNum, i: iNum, r: rNum, p: pNum });
+    shell.setFormula(`${res.equation}${acNote}`, res.substituted);
+
     if (!res.ok) {
-      shell.setOutput({
-        label: "OHM'S LAW (ENTER EXACTLY 2 VALUES)",
-        primary: res.error ?? "ENTER ANY 2 VALUES",
-        warning: true
-      });
+      if (!hasInvalidOrNonPos && enteredCount < 2) {
+        shell.setOutput({
+          label: "ENTER ANY 2 VALUES",
+          primary: "---",
+          state: "idle"
+        });
+      } else {
+        shell.setOutput({
+          label: enteredCount >= 3 ? "3+ VALUES ENTERED" : "CHECK ELECTRICAL INPUT",
+          primary: res.error ?? "ENTER EXACTLY 2 POSITIVE VALUES",
+          state: "caution"
+        });
+      }
       return;
     }
+
+    const knownParts: string[] = [];
+    const solvedParts: string[] = [];
+    const secondary: { readonly label: string; readonly value: string }[] = [];
+
+    const specs: readonly [boolean, string, number, string][] = [
+      [vNum !== null, "V", res.v, "V"],
+      [iNum !== null, "I", res.i, "A"],
+      [rNum !== null, "R", res.r, "\u03a9"],
+      [pNum !== null, "P", res.p, "W"]
+    ];
+    for (const [isKnown, sym, val, unit] of specs) {
+      const formatted = `${fmtScalar(val)} ${unit}`;
+      if (isKnown) knownParts.push(formatted);
+      else solvedParts.push(`${sym} = ${formatted}`);
+    }
+
+    if (res.i > 0 && res.i < 1) {
+      secondary.push({ label: "CURRENT (MA)", value: `${fmtScalar(res.i * 1000)} MA` });
+    }
+    if (res.r >= 1_000_000) {
+      secondary.push({ label: "RESISTANCE (M\u03a9)", value: `${fmtScalar(res.r / 1_000_000)} M\u03a9` });
+    } else if (res.r >= 1_000) {
+      secondary.push({ label: "RESISTANCE (K\u03a9)", value: `${fmtScalar(res.r / 1_000)} K\u03a9` });
+    }
+
     shell.setOutput({
-      label: "SOLVED V / I / R / P",
-      primary: `${res.v.toFixed(2)} V  \u2022  ${res.i.toFixed(3)} A`,
-      secondary: [
-        { label: "RESISTANCE (R)", value: `${res.r.toFixed(3)} \u03a9` },
-        { label: "POWER (P)", value: `${res.p.toFixed(2)} W` }
-      ]
+      label: `FROM ${knownParts.join(" \u2022 ")}`,
+      primary: solvedParts.join(" \u2022 "),
+      copyText: solvedParts.join(" | "),
+      secondary
     });
   };
 
-  shell.inputsEl.append(grid1, chips, grid2);
-  for (const el of [vF.inputEl, iF.inputEl, rF.inputEl, pF.inputEl]) {
+  shell.inputsEl.append(presetBar.rootEl, grid1, grid2);
+  vF.inputEl.addEventListener("input", () => {
+    activePresetId = "";
+    presetBar.refresh();
+    recalcOhms();
+  });
+  for (const el of [iF.inputEl, rF.inputEl, pF.inputEl]) {
     el.addEventListener("input", recalcOhms);
   }
   recalcOhms();
+
+  return () => presetBar.destroy();
 }

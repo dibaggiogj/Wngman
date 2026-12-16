@@ -1,10 +1,13 @@
 import { normalizeSmartInputText } from "@shared/lib/format";
 import {
+  createClearableInputField,
   createFourPartToolShell,
-  createLabeledNumberField,
-  ensureLeadingZeroText
+  ensureLeadingZeroText,
+  mkBtn,
+  mkEl,
+  setBtnActive
 } from "../tool-shell";
-import { gcd, LETTER_DRILLS_IN, NUMBER_DRILLS_IN } from "./tap-clear-data";
+import { US_STANDARD_DRILLS } from "./tap-clear-data";
 
 export interface DrillChartEntry {
   readonly label: string;
@@ -29,51 +32,19 @@ export interface DrillQueryInspection {
   readonly error?: string;
 }
 
-function buildDrillFractionChart(): readonly DrillChartEntry[] {
-  const entries: DrillChartEntry[] = [];
+export const DRILL_FRAC_CHART: readonly DrillChartEntry[] = US_STANDARD_DRILLS
+  .filter((d) => d.decimalIn <= 1.0001)
+  .map((d): DrillChartEntry => ({
+    label: d.label,
+    kind: d.label.startsWith("#") ? "number" : d.label.startsWith("LETTER") ? "letter" : "fraction",
+    decimalIn: d.decimalIn,
+    mm: d.mm
+  }));
 
-  for (let n = 1; n <= 64; n += 1) {
-    const d = gcd(n, 64);
-    const num = n / d;
-    const den = 64 / d;
-    const label = den === 1 ? `1"` : `${num}/${den}"`;
-    const decimalIn = n / 64;
-    entries.push({
-      label,
-      kind: "fraction",
-      decimalIn,
-      mm: decimalIn * 25.4
-    });
-  }
+const FRAC_ONLY_CHART = DRILL_FRAC_CHART.filter((e) => e.kind === "fraction");
+const DRILL_ONLY_CHART = DRILL_FRAC_CHART.filter((e) => e.kind !== "fraction");
 
-  NUMBER_DRILLS_IN.forEach((dec, idx) => {
-    entries.push({
-      label: `#${idx + 1}`,
-      kind: "number",
-      decimalIn: dec,
-      mm: dec * 25.4
-    });
-  });
-
-  for (const [letter, dec] of LETTER_DRILLS_IN) {
-    entries.push({
-      label: `LETTER ${letter}`,
-      kind: "letter",
-      decimalIn: dec,
-      mm: dec * 25.4
-    });
-  }
-
-  return entries.sort((a, b) => a.decimalIn - b.decimalIn);
-}
-
-export const DRILL_FRAC_CHART: readonly DrillChartEntry[] =
-  buildDrillFractionChart();
-
-function findNearest(
-  list: readonly DrillChartEntry[],
-  targetIn: number
-): DrillChartEntry {
+function findNearest(list: readonly DrillChartEntry[], targetIn: number): DrillChartEntry {
   let best = list[0]!;
   let bestDiff = Math.abs(best.decimalIn - targetIn);
   for (const item of list) {
@@ -86,64 +57,48 @@ function findNearest(
   return best;
 }
 
-export function inspectDrillOrFractionQuery(
-  rawQuery: string
-): DrillQueryInspection {
-  const q = normalizeSmartInputText(rawQuery, true)
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, " ");
-  if (!q) return { result: null };
-
-  // 1. Wire gauge #1..#60 & 2. Letter drill A..Z
-  const exactResult = (queryNormalized: string, exact: DrillChartEntry): DrillQueryInspection => ({
+function buildDrillResult(queryNormalized: string, targetIn: number, forcedExact?: DrillChartEntry): DrillQueryInspection {
+  const nearestOverall = forcedExact ?? findNearest(DRILL_FRAC_CHART, targetIn);
+  const deltaIn = forcedExact ? 0 : nearestOverall.decimalIn - targetIn;
+  return {
     result: {
       queryNormalized,
-      targetIn: exact.decimalIn,
-      exactMatch: exact,
-      nearestOverall: exact,
-      nearestFraction: findNearest(
-        DRILL_FRAC_CHART.filter((e) => e.kind === "fraction"),
-        exact.decimalIn
-      ),
-      nearestDrill: exact,
-      deltaIn: 0,
-      deltaMm: 0
+      targetIn,
+      exactMatch: forcedExact ?? (Math.abs(deltaIn) < 0.00005 ? nearestOverall : null),
+      nearestOverall,
+      nearestFraction: findNearest(FRAC_ONLY_CHART, targetIn),
+      nearestDrill: forcedExact ?? findNearest(DRILL_ONLY_CHART, targetIn),
+      deltaIn,
+      deltaMm: deltaIn * 25.4
     }
-  });
+  };
+}
+
+export function inspectDrillOrFractionQuery(rawQuery: string): DrillQueryInspection {
+  const q = normalizeSmartInputText(rawQuery, true).trim().toUpperCase().replace(/\s+/g, " ");
+  if (!q) return { result: null };
 
   const numDrillMatch = /^(?:#|NO\.?\s*|DRILL\s*)(\d{1,2})$/.exec(q);
   if (numDrillMatch) {
     const n = Number(numDrillMatch[1]!);
     if (n >= 1 && n <= 60) {
-      return exactResult(
-        `#${n}`,
-        DRILL_FRAC_CHART.find((e) => e.kind === "number" && e.label === `#${n}`)!
-      );
+      const exact = DRILL_FRAC_CHART.find((e) => e.kind === "number" && e.label === `#${n}`)!;
+      return buildDrillResult(`#${n}`, exact.decimalIn, exact);
     }
-    return { result: null, error: "WIRE GAUGE DRILL NUMBER MUST BE #1 THROUGH #60" };
+    return { result: null, error: "DRILL # MUST BE #1\u2013#60" };
   }
 
   const letterMatch = /^(?:LETTER\s+)?([A-Z])$/.exec(q);
   if (letterMatch) {
     const label = `LETTER ${letterMatch[1]!}`;
-    return exactResult(
-      label,
-      DRILL_FRAC_CHART.find((e) => e.kind === "letter" && e.label === label)!
-    );
+    const exact = DRILL_FRAC_CHART.find((e) => e.kind === "letter" && e.label === label)!;
+    return buildDrillResult(label, exact.decimalIn, exact);
   }
 
-  // 3. Mixed fraction check ("1 1/4", "1-1/4", "1 1/4 IN")
-  const mixedFracMatch = /^(\d+)(?:\s+|-)(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.exec(q);
-  if (mixedFracMatch) {
-    return {
-      result: null,
-      error:
-        "MIXED FRACTIONS (> 1\") EXCEED DRILL CHART RANGE (1/64\"–1\") — ENTER SIZE ≤ 1\""
-    };
+  if (/^(\d+)(?:\s+|-)(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.test(q)) {
+    return { result: null, error: "MIXED FRACTIONS EXCEED 1\" CHART RANGE" };
   }
 
-  // 4. Proper fraction with optional IN / " suffix ("3/16", "3/16\"", "3/16 IN")
   const fracMatch = /^(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.exec(q);
   let targetIn = Number.NaN;
   let queryNorm = q;
@@ -151,15 +106,8 @@ export function inspectDrillOrFractionQuery(
   if (fracMatch) {
     const num = Number(fracMatch[1]!);
     const den = Number(fracMatch[2]!);
-    if (den <= 0 || num <= 0) {
-      return { result: null, error: "FRACTION NUMERATOR & DENOMINATOR MUST BE > 0" };
-    }
-    if (num / den > 1.0001) {
-      return {
-        result: null,
-        error: "FRACTION EXCEEDS 1\" DRILL CHART CEILING (1/64\"–1\")"
-      };
-    }
+    if (den <= 0 || num <= 0) return { result: null, error: "FRACTION MUST BE > 0" };
+    if (num / den > 1.0001) return { result: null, error: "FRACTION EXCEEDS 1\" CHART RANGE" };
     targetIn = num / den;
     queryNorm = `${num}/${den}"`;
   } else {
@@ -182,174 +130,156 @@ export function inspectDrillOrFractionQuery(
     } else if (bareDecMatch) {
       const dec = Number(bareDecMatch[1]!);
       if (Number.isFinite(dec) && dec > 0) {
-        const isAmbiguousZone =
-          (dec > 1.0 && dec <= 1.5) ||
-          (dec === 1.0 && bareDecMatch[1]!.includes("."));
-        if (isAmbiguousZone) {
-          return {
-            result: null,
-            error: `AMBIGUOUS 1.0–1.5 VALUE — APPEND IN (${ensureLeadingZeroText(bareDecMatch[1]!)} IN) OR MM (${ensureLeadingZeroText(bareDecMatch[1]!)} MM)`
-          };
+        const cleanTxt = ensureLeadingZeroText(bareDecMatch[1]!);
+        if ((dec > 1.0 && dec <= 1.5) || (dec === 1.0 && bareDecMatch[1]!.includes("."))) {
+          return { result: null, error: "AMBIGUOUS 1.0\u20131.5 \u2014 APPEND IN OR MM" };
         }
         if (dec > 1.5) {
           targetIn = dec / 25.4;
-          queryNorm = `${ensureLeadingZeroText(bareDecMatch[1]!)} MM`;
+          queryNorm = `${cleanTxt} MM`;
         } else {
           targetIn = dec;
-          queryNorm = `${ensureLeadingZeroText(bareDecMatch[1]!)}"`;
+          queryNorm = `${cleanTxt}"`;
         }
       }
     } else {
-      return {
-        result: null,
-        error: "ENTER FRACTION (3/16), DECIMAL (0.1285), MM (4.8MM), #1–#60 OR A–Z"
-      };
+      return { result: null, error: "ENTER FRACTION, DECIMAL, MM, #1\u2013#60 OR A\u2013Z" };
     }
   }
 
-  if (!Number.isFinite(targetIn) || targetIn <= 0) {
-    return { result: null };
-  }
-
-  const nearestOverall = findNearest(DRILL_FRAC_CHART, targetIn);
-  const nearestFraction = findNearest(
-    DRILL_FRAC_CHART.filter((e) => e.kind === "fraction"),
-    targetIn
-  );
-  const nearestDrill = findNearest(
-    DRILL_FRAC_CHART.filter((e) => e.kind !== "fraction"),
-    targetIn
-  );
-  const deltaIn = nearestOverall.decimalIn - targetIn;
-  const exactMatch = Math.abs(deltaIn) < 0.00005 ? nearestOverall : null;
-
-  return {
-    result: {
-      queryNormalized: queryNorm,
-      targetIn,
-      exactMatch,
-      nearestOverall,
-      nearestFraction,
-      nearestDrill,
-      deltaIn,
-      deltaMm: deltaIn * 25.4
-    }
-  };
+  if (!Number.isFinite(targetIn) || targetIn <= 0) return { result: null };
+  return buildDrillResult(queryNorm, targetIn);
 }
 
 export function lookupDrillOrFraction(rawQuery: string): DrillLookupResult | null {
   return inspectDrillOrFractionQuery(rawQuery).result;
 }
 
-export function renderTool(bodyEl: HTMLElement): void {
-  const shell = createFourPartToolShell(
-    bodyEl,
-    "CONVERTS & MATCHES US FRACTIONS (1/64\"–1\"), DECIMAL INCHES, MILLIMETERS, NUMBER (#1–#60) & LETTER (A–Z) DRILLS."
-  );
+function findNeighbors(refIn: number): { readonly smaller: string; readonly larger: string } {
+  let smaller: DrillChartEntry | null = null;
+  let larger: DrillChartEntry | null = null;
+  for (const e of DRILL_FRAC_CHART) {
+    if (e.decimalIn < refIn - 0.00005) smaller = e;
+    else if (e.decimalIn > refIn + 0.00005 && !larger) {
+      larger = e;
+      break;
+    }
+  }
+  return {
+    smaller: smaller ? `${smaller.label} (${smaller.decimalIn.toFixed(4)}")` : "NONE (< 1/64\")",
+    larger: larger ? `${larger.label} (${larger.decimalIn.toFixed(4)}")` : "NONE (> 1\")"
+  };
+}
 
-  const queryField = createLabeledNumberField({
+export function renderTool(bodyEl: HTMLElement): void {
+  const shell = createFourPartToolShell(bodyEl, { formulaMode: "none" });
+
+  const searchField = createClearableInputField({
     id: "inp-tool-drill-query",
-    label:
-      "ENTER FRACTION (3/16), DECIMAL (0.1285), MM (4.8MM), # DRILL (#30) OR LETTER (F)",
-    initialValue: "#30",
-    placeholder: "E.G., #30, #40, 3/16, 0.125, 3.2MM, F",
+    label: "DRILL OR SIZE",
+    placeholder: "E.G. 3/16, 0.1285, 4.8MM, #30, F",
+    clearId: "btn-drill-clear",
+    onClear: () => recalc(),
     textInputMode: true
   });
-  const searchGroup = queryField.wrapEl;
-  const input = queryField.inputEl;
+  const input = searchField.inputEl;
 
-  const chips = document.createElement("div");
-  chips.className = "tool-chip-row";
+  const chips = mkEl("div", "tool-grid-4x2");
   const presetBtns: [string, HTMLButtonElement][] = [];
-  for (const preset of ["#40", "#30", "#21", "#10", "1/8", "3/16", "1/4"]) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "tool-chip-btn";
-    btn.textContent = preset;
-    btn.addEventListener("click", () => {
-      input.value = preset;
-      recalc();
-    });
+  for (const preset of ["#40", "#30", "#21", "#10", "3/32", "1/8", "3/16", "1/4"]) {
+    const btn = mkBtn("tool-chip-btn", preset, () => { input.value = preset; recalc(); });
     presetBtns.push([preset.includes("/") ? `${preset}"` : preset, btn]);
     chips.appendChild(btn);
   }
 
-  const tableWrap = document.createElement("div");
-  tableWrap.className = "tool-ref-table-wrap";
+  const tableWrap = mkEl("div", "tool-ref-table-wrap");
+  const stickyHead = mkEl("div", "tool-ref-row is-head");
+  for (const col of ["SIZE", "IN", "MM"]) stickyHead.appendChild(mkEl("span", undefined, col));
+  tableWrap.appendChild(stickyHead);
 
-  shell.inputsEl.append(searchGroup, chips);
+  const rowButtons = new Map<string, HTMLButtonElement>();
+  for (const row of DRILL_FRAC_CHART) {
+    const rowBtn = mkBtn("tool-ref-row", "", () => { input.value = row.label; recalc(); });
+    rowBtn.dataset.drillLabel = row.label;
+    for (const txt of [row.label, `${row.decimalIn.toFixed(4)}"`, `${row.mm.toFixed(3)} MM`]) {
+      rowBtn.appendChild(mkEl("span", undefined, txt));
+    }
+    rowButtons.set(row.label, rowBtn);
+    tableWrap.appendChild(rowBtn);
+  }
+
+  shell.inputsEl.append(searchField.wrapEl, chips);
   shell.rootEl.appendChild(tableWrap);
 
-  const renderTable = (highlightLabel: string | null): void => {
-    tableWrap.innerHTML = "";
-    for (const row of DRILL_FRAC_CHART) {
-      const div = document.createElement("div");
-      const isMatch = highlightLabel === row.label;
-      div.className = isMatch ? "tool-ref-row is-match" : "tool-ref-row";
-      const c1 = document.createElement("span");
-      c1.textContent = row.label;
-      const c2 = document.createElement("span");
-      c2.textContent = `${row.decimalIn.toFixed(4)}"`;
-      const c3 = document.createElement("span");
-      c3.textContent = `${row.mm.toFixed(3)} MM`;
-      div.append(c1, c2, c3);
-      tableWrap.appendChild(div);
+  const syncTableHighlight = (highlightLabel: string | null): void => {
+    for (const [lbl, btn] of rowButtons.entries()) {
+      const on = lbl === highlightLabel;
+      btn.classList.toggle("is-match", on);
+      if (on && typeof btn.scrollIntoView === "function") {
+        btn.scrollIntoView({ block: "nearest" });
+      }
     }
   };
 
   const recalc = (): void => {
-    const inspected = inspectDrillOrFractionQuery(input.value);
+    const raw = input.value.trim();
+    const inspected = inspectDrillOrFractionQuery(raw);
     const res = inspected.result;
     const exactLbl = res?.exactMatch?.label ?? null;
-    for (const [targetLbl, btn] of presetBtns) {
-      btn.classList.toggle("active", exactLbl === targetLbl);
+    for (const [targetLbl, btn] of presetBtns) setBtnActive(btn, exactLbl === targetLbl);
+
+    if (!raw) {
+      shell.setOutput({ label: "DRILL / FRACTION MATCH", primary: "---", state: "idle" });
+      syncTableHighlight(null);
+      return;
     }
     if (!res) {
       shell.setOutput({
-        label: "DRILL / FRACTION MATCH",
-        primary:
-          inspected.error ??
-          "ENTER FRACTION, DECIMAL, MM, #1–#60 OR A–Z",
-        warning: true
+        label: "CHECK DRILL OR SIZE",
+        primary: inspected.error ?? "ENTER FRACTION, DECIMAL, MM, #1\u2013#60 OR A\u2013Z",
+        state: "caution"
       });
-      shell.setFormula(
-        "MM = IN × 25.4   |   64TH = ROUND(IN × 64) / 64",
-        inspected.error ?? "AWAITING VALID DRILL OR SIZE QUERY"
-      );
-      renderTable(null);
+      syncTableHighlight(null);
       return;
     }
 
-    const sign = res.deltaIn >= 0 ? "+" : "";
-    shell.setOutput({
-      label: res.exactMatch ? "EXACT CHART MATCH" : "NEAREST CHART MATCH",
-      primary: `${res.nearestOverall.label} — ${res.nearestOverall.decimalIn.toFixed(4)}" (${res.nearestOverall.mm.toFixed(3)} MM)`,
-      secondary: [
-        {
-          label: "QUERY SIZE",
-          value: `${res.targetIn.toFixed(4)}" (${(res.targetIn * 25.4).toFixed(3)} MM)`
-        },
-        {
-          label: "NEAREST 64TH",
-          value: `${res.nearestFraction.label} (${res.nearestFraction.decimalIn.toFixed(4)}")`
-        },
-        {
-          label: "NEAREST # / LETTER",
-          value: `${res.nearestDrill.label} (${res.nearestDrill.decimalIn.toFixed(4)}")`
-        },
-        {
-          label: "DELTA (CHART − INPUT)",
-          value: `${sign}${res.deltaIn.toFixed(4)}" (${sign}${res.deltaMm.toFixed(3)} MM)`
-        }
-      ]
-    });
-
-    shell.setFormula(
-      "1 IN = 25.4 MM   |   Δ = D_chart − D_query",
-      `${res.targetIn.toFixed(4)}" × 25.4 = ${(res.targetIn * 25.4).toFixed(3)} MM   |   Δ = ${res.nearestOverall.decimalIn.toFixed(4)}" − ${res.targetIn.toFixed(4)}" = ${sign}${res.deltaIn.toFixed(4)}"`
-    );
-
-    renderTable(res.nearestOverall.label);
+    const match = res.nearestOverall;
+    const primaryStr = `${match.label} \u2014 ${match.decimalIn.toFixed(4)}" (${match.mm.toFixed(3)} MM)`;
+    if (res.exactMatch) {
+      const nb = findNeighbors(match.decimalIn);
+      shell.setOutput({
+        label: "EXACT CHART MATCH",
+        primary: primaryStr,
+        copyText: match.decimalIn.toFixed(4),
+        secondary: [
+          { label: "NEXT SMALLER", value: nb.smaller },
+          { label: "NEXT LARGER", value: nb.larger }
+        ]
+      });
+    } else {
+      const nb = findNeighbors(res.targetIn);
+      const isMmQuery = res.queryNormalized.endsWith("MM");
+      const convStr = isMmQuery ? `${res.targetIn.toFixed(4)}"` : `${(res.targetIn * 25.4).toFixed(3)} MM`;
+      const sign = res.deltaIn >= 0 ? "+" : "\u2212";
+      shell.setOutput({
+        label: `CLOSEST TO ${res.queryNormalized} (${convStr})`,
+        primary: primaryStr,
+        copyText: match.decimalIn.toFixed(4),
+        secondary: [
+          {
+            label: "DELTA OVER/UNDER",
+            value: `${sign}${Math.abs(res.deltaIn).toFixed(4)}" (${sign}${Math.abs(res.deltaMm).toFixed(3)} MM)`
+          },
+          {
+            label: "NEAREST 64TH",
+            value: `${res.nearestFraction.label} (${res.nearestFraction.decimalIn.toFixed(4)}")`
+          },
+          { label: "NEXT SMALLER", value: nb.smaller },
+          { label: "NEXT LARGER", value: nb.larger }
+        ]
+      });
+    }
+    syncTableHighlight(match.label);
   };
 
   input.addEventListener("input", recalc);

@@ -89,19 +89,22 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
         expect(modal!.querySelector("#mag-viewport")).not.toBeNull();
       } else if (entry.id === "ruler") {
         expect(modal!.querySelector("#ruler-canvas")).not.toBeNull();
-      } else if (entry.id === "spread-avg") {
+      } else if (entry.id === "spread-avg" || entry.id === "units" || entry.id === "drill-frac" || entry.id === "tap-clear") {
+        expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
+        expect(modal!.querySelector(".tool-output-card")).not.toBeNull();
+        expect(modal!.querySelector(".tool-output-card.is-warning")).toBeNull();
+        expect(modal!.querySelector(".tool-drawer")).toBeNull();
+      } else {
+        // 5 built-in engineering tools with collapsed FORMULA & MATH drawer
         expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
         expect(modal!.querySelector(".tool-output-card.is-idle")).not.toBeNull();
         expect(modal!.querySelector(".tool-output-card.is-warning")).toBeNull();
-        expect(modal!.querySelector(".tool-drawer")).toBeNull();
-      } else if (entry.id === "interpolator") {
-        expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
-        expect(modal!.querySelector(".tool-output-card.is-idle")).not.toBeNull();
-        expect(modal!.querySelector("#interp-svg-plot")).not.toBeNull();
         expect(modal!.querySelector(".tool-drawer-btn")?.getAttribute("aria-expanded")).toBe("false");
-      } else {
-        expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
-        expect(modal!.querySelector(".tool-output-card")).not.toBeNull();
+        if (entry.id === "mix-ratio") {
+          const notice = modal!.querySelector(".tool-notice-banner") as HTMLElement | null;
+          expect(notice?.textContent).toContain("BY WEIGHT ONLY");
+          expect(notice?.dataset.workTip).toBeUndefined();
+        }
       }
       closeAllModals();
     }
@@ -282,8 +285,13 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(convertAviationUnits("temp", 212, "°F", "°C").value).toBeCloseTo(100, 4);
     expect(convertAviationUnits("temp", -40, "°C", "°F").value).toBeCloseTo(-40, 4);
     expect(convertAviationUnits("length", 1, "IN", "MM").value).toBeCloseTo(25.4, 4);
+    expect(convertAviationUnits("length", 2, "M", "MM").value).toBeCloseTo(2000, 4);
     expect(convertAviationUnits("weight", 100, "KG", "LBS").value).toBeCloseTo(220.4623, 3);
+    expect(convertAviationUnits("weight", 16, "OZ", "LBS").value).toBeCloseTo(1, 4);
+    expect(convertAviationUnits("weight", 1000, "G", "KG").value).toBeCloseTo(1, 4);
     expect(convertAviationUnits("volume", 5, "US GAL", "QTS").value).toBeCloseTo(20, 4);
+    expect(convertAviationUnits("volume", 128, "FL OZ", "US GAL").value).toBeCloseTo(1, 4);
+    expect(convertAviationUnits("volume", 500, "ML", "L").value).toBeCloseTo(0.5, 4);
 
     const d30 = lookupDrillOrFraction("#30");
     expect(d30?.exactMatch?.label).toBe("#30");
@@ -307,23 +315,24 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       ratioA: 100,
       ratioB: 10,
       inputWeight: 55,
-      unit: "g"
+      unit: "G"
     });
     expect(targetMode.ok).toBe(true);
     expect(targetMode.partAWeight).toBeCloseTo(50, 4);
     expect(targetMode.partBWeight).toBeCloseTo(5, 4);
-    expect(targetMode.actionReadout).toBe("WEIGH 50.0g PART A + 5.00g PART B");
+    expect(targetMode.actionReadout).toBe("50.0 G PART A + 5.00 G PART B");
 
     const givenAMode = computeMixRatioWeights({
       mode: "given_part_a",
       ratioA: 100,
       ratioB: 12,
       inputWeight: 50,
-      unit: "g"
+      unit: "G"
     });
     expect(givenAMode.ok).toBe(true);
     expect(givenAMode.partBWeight).toBeCloseTo(6, 4);
     expect(givenAMode.totalWeight).toBeCloseTo(56, 4);
+    expect(givenAMode.actionReadout).toBe("ADD 6.00 G PART B");
 
     const leak = computeLeakRate({
       startPsi: 45,

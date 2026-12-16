@@ -1,12 +1,25 @@
 import {
+  ensureToolPresetsLoaded,
+  getToolPresetsSnapshot,
+  saveMixRatioLastState,
+  type MixPresetWeightUnit,
+  type MixRatioPreset
+} from "@entities/toolkit/presets";
+import {
+  createClearableInputField,
   createFourPartToolShell,
-  createLabeledNumberField,
-  createLabeledSelectField,
-  parseStrictToolDecimal
+  createSegmentedPillBar,
+  createUnifiedPresetBar,
+  mkEl,
+  numFld,
+  pairEls,
+  parseStrictToolDecimal,
+  selFld
 } from "../tool-shell";
+import { formatLeadingZero } from "./calc-math";
 
 export type MixCalcMode = "target_total" | "given_part_a";
-export type MixWeightUnit = "g" | "oz";
+export type MixWeightUnit = "G" | "OZ" | "LBS" | "KG" | "g" | "oz" | "lbs" | "kg";
 
 export interface MixRatioInput {
   readonly mode: MixCalcMode;
@@ -28,90 +41,59 @@ export interface MixRatioResult {
   readonly substituted: string;
 }
 
-export const COMMON_MIX_PRESETS: readonly {
-  readonly label: string;
-  readonly a: number;
-  readonly b: number;
-}[] = [
-  { label: "100:10", a: 100, b: 10 },
-  { label: "100:12", a: 100, b: 12 },
-  { label: "1:1", a: 1, b: 1 },
-  { label: "2:1", a: 2, b: 1 },
-  { label: "4:1", a: 4, b: 1 },
-  { label: "10:1", a: 10, b: 1 }
-];
-
-function formatActionPartWeight(weight: number, unit: MixWeightUnit): string {
+function formatMixWeight(weight: number, upperUnit: string): string {
   if (weight < 0.5) return weight.toFixed(3);
-  if (unit === "oz" || weight < 10) return weight.toFixed(2);
+  if (upperUnit === "OZ" || upperUnit === "LBS" || upperUnit === "KG" || weight < 10) {
+    return weight.toFixed(2);
+  }
   return weight.toFixed(1);
 }
 
 export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
   const { mode, ratioA, ratioB, inputWeight, unit } = input;
+  const u = unit.toUpperCase();
   const eq =
     mode === "target_total"
-      ? "W_A = W_total × A / (A + B)   |   W_B = W_total × B / (A + B)"
-      : "W_B = W_A × (B / A)   |   W_total = W_A + W_B";
+      ? "W_A = W_total \u00d7 A / (A + B)   |   W_B = W_total \u00d7 B / (A + B)"
+      : "W_B = W_A \u00d7 (B / A)   |   W_total = W_A + W_B";
 
-  if (
-    !Number.isFinite(ratioA) ||
-    ratioA <= 0 ||
-    !Number.isFinite(ratioB) ||
-    ratioB <= 0
-  ) {
-    return {
-      ok: false,
-      error: "PART A AND PART B RATIO PARTS MUST BOTH BE GREATER THAN 0",
-      partAWeight: 0,
-      partBWeight: 0,
-      totalWeight: 0,
-      cumulativeScaleTarget: 0,
-      actionReadout: "",
-      equation: eq,
-      substituted: "ENTER POSITIVE A : B RATIO PARTS"
-    };
+  const failMix = (error: string): MixRatioResult => ({
+    ok: false, error, partAWeight: 0, partBWeight: 0, totalWeight: 0,
+    cumulativeScaleTarget: 0, actionReadout: "", equation: eq, substituted: error
+  });
+  if (!Number.isFinite(ratioA) || ratioA <= 0 || !Number.isFinite(ratioB) || ratioB <= 0) {
+    return failMix("PART A & PART B MUST BE > 0");
   }
-
   if (!Number.isFinite(inputWeight) || inputWeight <= 0) {
-    return {
-      ok: false,
-      error: "ENTER A POSITIVE WEIGHT VALUE",
-      partAWeight: 0,
-      partBWeight: 0,
-      totalWeight: 0,
-      cumulativeScaleTarget: 0,
-      actionReadout: "",
-      equation: eq,
-      substituted: "AWAITING POSITIVE WEIGHT INPUT"
-    };
+    return failMix("ENTER A POSITIVE WEIGHT");
   }
 
   let partAWeight: number;
   let partBWeight: number;
   let totalWeight: number;
   let substituted: string;
+  let actionReadout: string;
 
   if (mode === "target_total") {
     const sum = ratioA + ratioB;
     totalWeight = inputWeight;
     partAWeight = (totalWeight * ratioA) / sum;
     partBWeight = (totalWeight * ratioB) / sum;
-    const fmtIn = formatActionPartWeight(totalWeight, unit);
-    const fmtA = formatActionPartWeight(partAWeight, unit);
-    const fmtB = formatActionPartWeight(partBWeight, unit);
-    substituted = `W_A = ${fmtIn}${unit} × ${ratioA} / (${ratioA} + ${ratioB}) = ${fmtA}${unit}   |   W_B = ${fmtIn}${unit} × ${ratioB} / ${sum} = ${fmtB}${unit}`;
+    const fmtIn = formatMixWeight(totalWeight, u);
+    const fmtA = formatMixWeight(partAWeight, u);
+    const fmtB = formatMixWeight(partBWeight, u);
+    substituted = `W_A = ${fmtIn} ${u} \u00d7 ${ratioA} / (${ratioA} + ${ratioB}) = ${fmtA} ${u}   |   W_B = ${fmtIn} ${u} \u00d7 ${ratioB} / ${sum} = ${fmtB} ${u}`;
+    actionReadout = `${fmtA} ${u} PART A + ${fmtB} ${u} PART B`;
   } else {
     partAWeight = inputWeight;
     partBWeight = partAWeight * (ratioB / ratioA);
     totalWeight = partAWeight + partBWeight;
-    const fmtA = formatActionPartWeight(partAWeight, unit);
-    const fmtB = formatActionPartWeight(partBWeight, unit);
-    const fmtTot = formatActionPartWeight(totalWeight, unit);
-    substituted = `W_B = ${fmtA}${unit} × (${ratioB} / ${ratioA}) = ${fmtB}${unit}   |   W_total = ${fmtA}${unit} + ${fmtB}${unit} = ${fmtTot}${unit}`;
+    const fmtA = formatMixWeight(partAWeight, u);
+    const fmtB = formatMixWeight(partBWeight, u);
+    const fmtTot = formatMixWeight(totalWeight, u);
+    substituted = `W_B = ${fmtA} ${u} \u00d7 (${ratioB} / ${ratioA}) = ${fmtB} ${u}   |   W_total = ${fmtA} ${u} + ${fmtB} ${u} = ${fmtTot} ${u}`;
+    actionReadout = `ADD ${fmtB} ${u} PART B`;
   }
-
-  const actionReadout = `WEIGH ${formatActionPartWeight(partAWeight, unit)}${unit} PART A + ${formatActionPartWeight(partBWeight, unit)}${unit} PART B`;
 
   return {
     ok: true,
@@ -125,160 +107,187 @@ export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
   };
 }
 
-export function renderTool(bodyEl: HTMLElement): void {
-  const shell = createFourPartToolShell(
-    bodyEl,
-    "CALCULATES EXACT PART A BASE & PART B ACCELERATOR WEIGHTS FOR TWO-PART SEALANT, PAINT & POTTING COMPOUNDS.",
-    "BY WEIGHT ONLY — VERIFY PRODUCT TDS"
+export function renderTool(bodyEl: HTMLElement): () => void {
+  const shell = createFourPartToolShell(bodyEl, {
+    noticeBannerText: "BY WEIGHT ONLY \u2014 VERIFY PRODUCT TDS",
+    formulaMode: "collapsed"
+  });
+
+  const initLast = getToolPresetsSnapshot().mixLast;
+  let mode: MixCalcMode = initLast?.mode ?? "target_total";
+  let activePresetId = initLast?.activePresetId ?? "";
+
+  const ratioAField = numFld("inp-tool-mix-a", "PART A (BASE)", "100", initLast?.ratioA ?? "100");
+  const ratioBField = numFld("inp-tool-mix-b", "PART B (CURING)", "10", initLast?.ratioB ?? "10");
+  const ratioRow = pairEls("tool-colon-pair", ratioAField.wrapEl, mkEl("span", "tool-colon-sep", ":"), ratioBField.wrapEl);
+
+  const mixUnitOpts = (["G", "OZ", "LBS", "KG"] as const).map((v) => ({ value: v, label: v }));
+  const unitField = selFld<MixPresetWeightUnit>("sel-tool-mix-unit", "UNIT", mixUnitOpts, initLast?.unit ?? "G");
+
+  const weightHead = createClearableInputField({
+    id: "inp-tool-mix-weight",
+    label: mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A",
+    placeholder: "E.G. 55",
+    clearId: "btn-mix-clear",
+    onClear: () => recalc()
+  });
+  const weightInp = weightHead.inputEl;
+  const weightRow = pairEls("tool-pair-65-35", weightHead.wrapEl, unitField.wrapEl);
+
+  const persistMix = (): void => {
+    void saveMixRatioLastState({
+      ratioA: ratioAField.inputEl.value.trim() || "100",
+      ratioB: ratioBField.inputEl.value.trim() || "10",
+      unit: unitField.selectEl.value as MixPresetWeightUnit,
+      mode,
+      ...(activePresetId ? { activePresetId } : {})
+    });
+  };
+
+  const presetBar = createUnifiedPresetBar({
+    kind: "mixRatio",
+    modalTitle: "MIX PRESET",
+    isActive: (p) => {
+      if (activePresetId) return p.id === activePresetId;
+      const rA = parseStrictToolDecimal(ratioAField.inputEl.value);
+      const rB = parseStrictToolDecimal(ratioBField.inputEl.value);
+      return Math.abs(rA - p.ratioA) < 1e-6 && Math.abs(rB - p.ratioB) < 1e-6;
+    },
+    onSelect: (p) => {
+      activePresetId = p.id;
+      ratioAField.inputEl.value = formatLeadingZero(p.ratioA, 4);
+      ratioBField.inputEl.value = formatLeadingZero(p.ratioB, 4);
+      if (p.unit) unitField.selectEl.value = p.unit;
+      persistMix();
+      presetBar.refresh();
+      recalc();
+    },
+    onDeleted: (deletedId) => {
+      if (activePresetId === deletedId) {
+        activePresetId = "";
+        persistMix();
+      }
+    },
+    renderEditorFields: (host, existing) => {
+      const fName = numFld("inp-preset-mix-name", "COMPOUND / RATIO NAME", "E.G. PR-1422 B-2", existing?.name ?? "", true, 32);
+      const fA = numFld("inp-preset-mix-a", "PART A", "100", existing ? formatLeadingZero(existing.ratioA, 4) : ratioAField.inputEl.value);
+      const fB = numFld("inp-preset-mix-b", "PART B", "10", existing ? formatLeadingZero(existing.ratioB, 4) : ratioBField.inputEl.value);
+      const fUnit = selFld<string>("sel-preset-mix-unit", "DEFAULT UNIT (OPTIONAL)", [{ value: "", label: "KEEP CURRENT" }, ...mixUnitOpts], existing?.unit ?? "");
+      host.append(fName.wrapEl, pairEls("tool-pair-2", fA.wrapEl, fB.wrapEl), fUnit.wrapEl);
+      return (): Omit<MixRatioPreset, "id"> | { readonly error: string } => {
+        const name = fName.inputEl.value.trim();
+        const a = parseStrictToolDecimal(fA.inputEl.value);
+        const b = parseStrictToolDecimal(fB.inputEl.value);
+        if (!name || !Number.isFinite(a) || a <= 0 || !Number.isFinite(b) || b <= 0) {
+          return { error: "ENTER PRESET NAME & POSITIVE A : B PARTS" };
+        }
+        const u = fUnit.selectEl.value as MixPresetWeightUnit | "";
+        return { name, ratioA: a, ratioB: b, ...(u ? { unit: u } : {}) };
+      };
+    }
+  });
+
+  const modeSeg = createSegmentedPillBar<MixCalcMode>(
+    [
+      { value: "target_total", label: "TARGET TOTAL WEIGHT", id: "btn-mix-mode-total" },
+      { value: "given_part_a", label: "GIVEN PART A \u2192 ADD B", id: "btn-mix-mode-part-a" }
+    ],
+    mode,
+    (next) => {
+      mode = next;
+      weightHead.labelEl.textContent = mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A";
+      persistMix();
+      recalc();
+    }
   );
 
-  let mode: MixCalcMode = "target_total";
-
-  const modeTabs = document.createElement("div");
-  modeTabs.className = "mode-tabs";
-  const totalModeBtn = document.createElement("button");
-  totalModeBtn.type = "button";
-  totalModeBtn.className = "mode-tab-btn active";
-  totalModeBtn.textContent = "TARGET TOTAL WEIGHT";
-  const partAModeBtn = document.createElement("button");
-  partAModeBtn.type = "button";
-  partAModeBtn.className = "mode-tab-btn";
-  partAModeBtn.textContent = "GIVEN PART A → ADD B";
-  modeTabs.append(totalModeBtn, partAModeBtn);
-
-  const presetChips = document.createElement("div");
-  presetChips.className = "tool-chip-row";
-  const presetBtns: HTMLButtonElement[] = [];
-
-  const ratioRow = document.createElement("div");
-  ratioRow.className = "tool-grid-2";
-  const ratioAField = createLabeledNumberField({
-    id: "inp-tool-mix-a",
-    label: "PART A RATIO (BASE BY WEIGHT)",
-    initialValue: "100"
-  });
-  const ratioBField = createLabeledNumberField({
-    id: "inp-tool-mix-b",
-    label: "PART B RATIO (CURING AGENT BY WEIGHT)",
-    initialValue: "10"
-  });
-  ratioRow.append(ratioAField.wrapEl, ratioBField.wrapEl);
-
-  for (const preset of COMMON_MIX_PRESETS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className =
-      preset.a === 100 && preset.b === 10
-        ? "tool-chip-btn active"
-        : "tool-chip-btn";
-    btn.textContent = preset.label;
-    btn.addEventListener("click", () => {
-      ratioAField.inputEl.value = String(preset.a);
-      ratioBField.inputEl.value = String(preset.b);
-      recalc();
-    });
-    presetBtns.push(btn);
-    presetChips.appendChild(btn);
-  }
-
-  const weightRow = document.createElement("div");
-  weightRow.className = "tool-grid-2";
-  const weightField = createLabeledNumberField({
-    id: "inp-tool-mix-weight",
-    label: "TARGET TOTAL MIX WEIGHT",
-    initialValue: "55"
-  });
-  const weightLabelEl = weightField.labelEl;
-  const unitField = createLabeledSelectField<MixWeightUnit>({
-    id: "sel-tool-mix-unit",
-    label: "SCALE WEIGHT UNIT",
-    options: [
-      { value: "g", label: "GRAMS (g)" },
-      { value: "oz", label: "OUNCES (oz)" }
-    ],
-    initialValue: "g"
-  });
-  weightRow.append(weightField.wrapEl, unitField.wrapEl);
-
-  shell.inputsEl.append(modeTabs, ratioRow, presetChips, weightRow);
+  shell.inputsEl.append(modeSeg.rowEl, presetBar.rootEl, ratioRow, weightRow);
 
   const recalc = (): void => {
-    const rA = parseStrictToolDecimal(ratioAField.inputEl.value);
-    const rB = parseStrictToolDecimal(ratioBField.inputEl.value);
-    const w = parseStrictToolDecimal(weightField.inputEl.value);
-    const u = unitField.selectEl.value as MixWeightUnit;
+    const rawA = ratioAField.inputEl.value.trim();
+    const rawB = ratioBField.inputEl.value.trim();
+    const rawW = weightInp.value.trim();
+    const rA = parseStrictToolDecimal(rawA);
+    const rB = parseStrictToolDecimal(rawB);
+    const w = parseStrictToolDecimal(rawW);
+    const u = (unitField.selectEl.value as MixPresetWeightUnit) || "G";
 
-    COMMON_MIX_PRESETS.forEach((p, idx) => {
-      presetBtns[idx]?.classList.toggle(
-        "active",
-        Math.abs(rA - p.a) < 1e-6 && Math.abs(rB - p.b) < 1e-6
-      );
-    });
+    const eq =
+      mode === "target_total"
+        ? "W_A = W_total \u00d7 A / (A + B)   |   W_B = W_total \u00d7 B / (A + B)"
+        : "W_B = W_A \u00d7 (B / A)   |   W_total = W_A + W_B";
 
-    const res = computeMixRatioWeights({
-      mode,
-      ratioA: rA,
-      ratioB: rB,
-      inputWeight: w,
-      unit: u
-    });
-
-    shell.setFormula(res.equation, res.substituted);
-
-    if (!res.ok) {
+    const ratioInvalid =
+      !rawA || !rawB || !Number.isFinite(rA) || rA <= 0 || !Number.isFinite(rB) || rB <= 0;
+    if (!rawW && !ratioInvalid) {
+      shell.setFormula(eq, `RATIO ${formatLeadingZero(rA, 4)} : ${formatLeadingZero(rB, 4)} \u2014 ENTER WEIGHT IN ${u}`);
       shell.setOutput({
-        label: "MIX WEIGHT ACTION",
-        primary: res.error ?? "CHECK RATIO & WEIGHT INPUTS",
-        warning: true
+        label: `MIX RATIO ${formatLeadingZero(rA, 4)}:${formatLeadingZero(rB, 4)}`,
+        primary: "---",
+        state: "idle"
       });
       return;
     }
 
+    const res = computeMixRatioWeights({ mode, ratioA: rA, ratioB: rB, inputWeight: w, unit: u });
+    shell.setFormula(res.equation, res.substituted);
+
+    if (!res.ok) {
+      shell.setOutput({
+        label: "CHECK MIX INPUTS",
+        primary: res.error ?? "CHECK RATIO & WEIGHT INPUTS",
+        state: "caution"
+      });
+      return;
+    }
+
+    const fmtA = `${formatMixWeight(res.partAWeight, u)} ${u}`;
+    const fmtB = `${formatMixWeight(res.partBWeight, u)} ${u}`;
+    const fmtTot = `${formatMixWeight(res.totalWeight, u)} ${u}`;
+
     shell.setOutput({
-      label: `MIX RATIO ${rA}:${rB} BY WEIGHT`,
+      label: `MIX RATIO ${formatLeadingZero(rA, 4)}:${formatLeadingZero(rB, 4)} BY WEIGHT`,
       primary: res.actionReadout,
-      secondary: [
-        {
-          label: "PART A (BASE)",
-          value: `${formatActionPartWeight(res.partAWeight, u)} ${u}`
-        },
-        {
-          label: "PART B (ADD)",
-          value: `${formatActionPartWeight(res.partBWeight, u)} ${u}`
-        },
-        {
-          label: "CUMULATIVE SCALE (A+B)",
-          value: `${formatActionPartWeight(res.totalWeight, u)} ${u}`
-        }
-      ]
+      copyText: res.actionReadout,
+      secondary:
+        mode === "target_total"
+          ? [
+              { label: "ADD B (TARED)", value: fmtB },
+              { label: "SCALE TOTAL (NO TARE)", value: fmtTot }
+            ]
+          : [
+              { label: "POURED PART A", value: fmtA },
+              { label: "SCALE TOTAL (NO TARE)", value: fmtTot }
+            ]
     });
   };
 
-  totalModeBtn.addEventListener("click", () => {
-    mode = "target_total";
-    totalModeBtn.classList.add("active");
-    partAModeBtn.classList.remove("active");
-    weightLabelEl.textContent = "TARGET TOTAL MIX WEIGHT";
-    recalc();
-  });
-
-  partAModeBtn.addEventListener("click", () => {
-    mode = "given_part_a";
-    partAModeBtn.classList.add("active");
-    totalModeBtn.classList.remove("active");
-    weightLabelEl.textContent = "POURED PART A WEIGHT IN CUP";
-    recalc();
-  });
-
-  for (const el of [
-    ratioAField.inputEl,
-    ratioBField.inputEl,
-    weightField.inputEl,
-    unitField.selectEl
-  ]) {
-    el.addEventListener("input", recalc);
-    el.addEventListener("change", recalc);
+  for (const el of [ratioAField.inputEl, ratioBField.inputEl]) {
+    el.addEventListener("input", () => {
+      activePresetId = "";
+      persistMix();
+      presetBar.refresh();
+      recalc();
+    });
   }
+  unitField.selectEl.addEventListener("change", () => { persistMix(); recalc(); });
+  weightInp.addEventListener("input", recalc);
+
+  void ensureToolPresetsLoaded().then((snap) => {
+    if (!weightInp.isConnected || !snap.mixLast) return;
+    ratioAField.inputEl.value = snap.mixLast.ratioA;
+    ratioBField.inputEl.value = snap.mixLast.ratioB;
+    unitField.selectEl.value = snap.mixLast.unit;
+    activePresetId = snap.mixLast.activePresetId ?? "";
+    if (snap.mixLast.mode) {
+      mode = snap.mixLast.mode;
+      modeSeg.setActive(mode);
+      weightHead.labelEl.textContent = mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A";
+    }
+    presetBar.refresh();
+    recalc();
+  });
 
   recalc();
+  return () => presetBar.destroy();
 }

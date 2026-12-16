@@ -39,9 +39,9 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
     });
     expect(microOz.ok).toBe(true);
     expect(microOz.actionReadout).toBe(
-      "WEIGH 0.455oz PART A + 0.045oz PART B"
+      "0.455 OZ PART A + 0.045 OZ PART B"
     );
-    expect(microOz.actionReadout).not.toContain("0.0oz");
+    expect(microOz.actionReadout).not.toContain("0.0 OZ");
 
     const twoOz = computeMixRatioWeights({
       mode: "target_total",
@@ -50,7 +50,7 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
       inputWeight: 2,
       unit: "oz"
     });
-    expect(twoOz.actionReadout).toBe("WEIGH 1.82oz PART A + 0.182oz PART B");
+    expect(twoOz.actionReadout).toBe("1.82 OZ PART A + 0.182 OZ PART B");
   });
 
   it("DRILL / FRAC: parses '3/16 IN', rejects mixed fractions & trailing garbage, formats leading zeros, and hints ambiguous 1.0–1.5 zone", () => {

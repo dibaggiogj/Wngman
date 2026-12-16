@@ -1,9 +1,25 @@
 import {
+  ensureToolPresetsLoaded,
+  getToolPresetsSnapshot,
+  saveTorqueLastState,
+  type TorquePreset
+} from "@entities/toolkit/presets";
+import {
   createFourPartToolShell,
-  createLabeledNumberField,
-  createLabeledSelectField,
-  parseStrictToolDecimal
+  createSegmentedPillBar,
+  createUnifiedPresetBar,
+  mkBtn,
+  mkEl,
+  mkRow,
+  numFld,
+  pairEls,
+  parseStrictToolDecimal,
+  selFld,
+  setBtnActive,
+  svgEl,
+  svgLine
 } from "../tool-shell";
+import { formatLeadingZero } from "./calc-math";
 
 export type TorqueMode = "set_wrench" | "check_applied";
 export type TorqueUnit = "FT-LBS" | "IN-LBS" | "N·M";
@@ -37,350 +53,363 @@ export interface TorqueCalcResult {
   readonly substituted: string;
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
 function convertTorqueToFtLbs(val: number, unit: TorqueUnit): number {
   if (unit === "FT-LBS") return val;
-  if (unit === "IN-LBS") return val / 12;
-  return val / 1.35581795;
+  return unit === "IN-LBS" ? val / 12 : val / 1.35581795;
 }
 
+function failTorque(eq: string, error: string, substituted: string, effectiveLength = 0, cosTheta = 1): TorqueCalcResult {
+  return {
+    ok: false,
+    error,
+    outputTorque: 0,
+    effectiveLength,
+    cosTheta,
+    ratioFactor: 0,
+    equivalents: { ftLbs: 0, inLbs: 0, nm: 0 },
+    equation: eq,
+    substituted
+  };
+}
+
+const TORQUE_UNITS_OPTS: readonly { readonly value: TorqueUnit; readonly label: string }[] = [
+  { value: "IN-LBS", label: "IN-LBS" },
+  { value: "FT-LBS", label: "FT-LBS" },
+  { value: "N·M", label: "N·M" }
+];
+
+const torqueEq = (mode: TorqueMode): string =>
+  mode === "set_wrench"
+    ? "Tw = Ta \u00d7 L / (L + E \u00d7 cos(\u03b8))   [FAA AC 43.13-1B]"
+    : "Ta = Tw \u00d7 (L + E \u00d7 cos(\u03b8)) / L   [FAA AC 43.13-1B]";
+
 export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult {
-  const {
-    mode,
-    torqueValue,
-    torqueUnit,
-    wrenchLengthL: L,
-    extensionLengthE: E,
-    lengthUnit,
-    angleDeg
-  } = input;
+  const { mode, torqueValue, torqueUnit, wrenchLengthL: L, extensionLengthE: E, lengthUnit, angleDeg } = input;
+  const eq = torqueEq(mode);
 
-  const eq =
-    mode === "set_wrench"
-      ? "Tw = Ta × L / (L + E × cos(θ))   [FAA AC 43.13-1B]"
-      : "Ta = Tw × (L + E × cos(θ)) / L   [FAA AC 43.13-1B]";
-
-  if (!Number.isFinite(torqueValue) || torqueValue <= 0) {
-    return {
-      ok: false,
-      error: "ENTER A POSITIVE TORQUE VALUE",
-      outputTorque: 0,
-      effectiveLength: 0,
-      cosTheta: 1,
-      ratioFactor: 0,
-      equivalents: { ftLbs: 0, inLbs: 0, nm: 0 },
-      equation: eq,
-      substituted: "AWAITING POSITIVE TORQUE INPUT"
-    };
-  }
-
-  if (!Number.isFinite(L) || L <= 0) {
-    return {
-      ok: false,
-      error: "WRENCH DRIVE-TO-GRIP LENGTH L MUST BE GREATER THAN 0",
-      outputTorque: 0,
-      effectiveLength: 0,
-      cosTheta: 1,
-      ratioFactor: 0,
-      equivalents: { ftLbs: 0, inLbs: 0, nm: 0 },
-      equation: eq,
-      substituted: "L MUST BE > 0"
-    };
-  }
-
-  if (!Number.isFinite(E) || E < 0) {
-    return {
-      ok: false,
-      error: "ADAPTER / CROWFOOT LENGTH E CANNOT BE NEGATIVE",
-      outputTorque: 0,
-      effectiveLength: 0,
-      cosTheta: 1,
-      ratioFactor: 0,
-      equivalents: { ftLbs: 0, inLbs: 0, nm: 0 },
-      equation: eq,
-      substituted: "E MUST BE ≥ 0"
-    };
-  }
-
-  if (!Number.isFinite(angleDeg) || angleDeg < 0 || angleDeg > 180) {
-    return {
-      ok: false,
-      error: "OFFSET ANGLE θ MUST BE BETWEEN 0° AND 180°",
-      outputTorque: 0,
-      effectiveLength: 0,
-      cosTheta: 1,
-      ratioFactor: 0,
-      equivalents: { ftLbs: 0, inLbs: 0, nm: 0 },
-      equation: eq,
-      substituted: "ENTER θ IN RANGE 0°..180°"
-    };
-  }
+  if (!Number.isFinite(torqueValue) || torqueValue <= 0) return failTorque(eq, "ENTER POSITIVE TORQUE", "TORQUE > 0");
+  if (!Number.isFinite(L) || L <= 0) return failTorque(eq, "WRENCH LENGTH L MUST BE > 0", "L > 0");
+  if (!Number.isFinite(E) || E < 0) return failTorque(eq, "ADAPTER LENGTH E CANNOT BE NEGATIVE", "E \u2265 0");
+  if (!Number.isFinite(angleDeg) || angleDeg < 0 || angleDeg > 180) return failTorque(eq, "ANGLE \u03b8 MUST BE 0\u00b0\u2013180\u00b0", "0\u00b0..\u200b180\u00b0");
 
   const rad = (angleDeg * Math.PI) / 180;
   const cosTheta = Math.abs(angleDeg - 90) < 1e-9 ? 0 : Math.cos(rad);
   const effectiveLength = L + E * cosTheta;
 
   if (effectiveLength <= 1e-6) {
-    return {
-      ok: false,
-      error:
-        "UNSAFE GEOMETRY (L + E·COS(θ) ≤ 0) — AT 180°, WRENCH LENGTH L MUST EXCEED EXTENSION E",
-      outputTorque: 0,
+    return failTorque(
+      eq,
+      "UNSAFE 180\u00b0 GEOMETRY \u2014 L MUST EXCEED EXTENSION E",
+      `L + E \u00d7 cos(${angleDeg}\u00b0) = ${effectiveLength.toFixed(3)} ${lengthUnit} \u2264 0`,
       effectiveLength,
-      cosTheta,
-      ratioFactor: 0,
-      equivalents: { ftLbs: 0, inLbs: 0, nm: 0 },
-      equation: eq,
-      substituted: `L + E × cos(${angleDeg}°) = ${L.toFixed(2)} + ${E.toFixed(2)} × (${cosTheta.toFixed(4)}) = ${effectiveLength.toFixed(3)} ${lengthUnit} (≤ 0 BLOCKED)`
-    };
+      cosTheta
+    );
   }
 
-  const ratioFactor =
-    mode === "set_wrench" ? L / effectiveLength : effectiveLength / L;
+  const ratioFactor = mode === "set_wrench" ? L / effectiveLength : effectiveLength / L;
   const outputTorque = torqueValue * ratioFactor;
   const ftLbs = convertTorqueToFtLbs(outputTorque, torqueUnit);
   const isExtremeRatio = ratioFactor > 2 || ratioFactor < 0.5;
-  const extremeRatioWarning = isExtremeRatio
-    ? `EXTREME LEVER RATIO (${ratioFactor.toFixed(2)}×) — VERIFY WRENCH RANGE & ADAPTER GEOMETRY`
-    : undefined;
-
+  const extremeRatioWarning = isExtremeRatio ? `EXTREME LEVER RATIO (${ratioFactor.toFixed(2)}\u00d7)` : undefined;
+  const lever = `(${L.toFixed(2)} + ${E.toFixed(2)} \u00d7 cos(${angleDeg}\u00b0))`;
   const substituted =
     mode === "set_wrench"
-      ? `Tw = ${torqueValue.toFixed(2)} × ${L.toFixed(2)} / (${L.toFixed(2)} + ${E.toFixed(2)} × cos(${angleDeg}° [${cosTheta.toFixed(4)}])) = ${outputTorque.toFixed(2)} ${torqueUnit}`
-      : `Ta = ${torqueValue.toFixed(2)} × (${L.toFixed(2)} + ${E.toFixed(2)} × cos(${angleDeg}° [${cosTheta.toFixed(4)}])) / ${L.toFixed(2)} = ${outputTorque.toFixed(2)} ${torqueUnit}`;
+      ? `Tw = ${torqueValue.toFixed(2)} \u00d7 ${L.toFixed(2)} / ${lever} = ${outputTorque.toFixed(2)} ${torqueUnit}`
+      : `Ta = ${torqueValue.toFixed(2)} \u00d7 ${lever} / ${L.toFixed(2)} = ${outputTorque.toFixed(2)} ${torqueUnit}`;
 
   return {
     ok: true,
-    ...(isExtremeRatio
-      ? { warning: true, extremeRatioWarning }
-      : {}),
+    ...(isExtremeRatio ? { warning: true, extremeRatioWarning } : {}),
     outputTorque,
     effectiveLength,
     cosTheta,
     ratioFactor,
-    equivalents: {
-      ftLbs,
-      inLbs: ftLbs * 12,
-      nm: ftLbs * 1.35581795
-    },
+    equivalents: { ftLbs, inLbs: ftLbs * 12, nm: ftLbs * 1.35581795 },
     equation: eq,
     substituted
   };
 }
 
-function createTorqueDiagramSvg(): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 416 112");
-  svg.setAttribute("aria-label", "TORQUE WRENCH L, E, AND ANGLE THETA DIAGRAM");
+const sText = (x: string | number, y: string | number, fill: string, sz: string, wt: string, txt: string, anchor?: string) =>
+  svgEl("text", { x: String(x), y: String(y), fill, "font-size": sz, "font-weight": wt, ...(anchor ? { "text-anchor": anchor } : {}) }, txt);
 
-  svg.innerHTML = `
-    <line x1="36" y1="62" x2="226" y2="62" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-    <rect x="28" y="54" width="34" height="16" rx="4" fill="var(--accent)" />
-    <circle cx="226" cy="62" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="3"/>
-    <line x1="226" y1="62" x2="318" y2="62" stroke="var(--text-muted)" stroke-width="1.6" stroke-dasharray="4 3"/>
-    <line x1="226" y1="62" x2="306" y2="30" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="306" cy="30" r="7" fill="var(--accent)"/>
-    <path d="M 262 62 A 36 36 0 0 0 259 49" fill="none" stroke="var(--accent)" stroke-width="2"/>
-    <text x="271" y="55" fill="var(--accent)" font-size="12" font-weight="900">θ</text>
-    <line x1="45" y1="88" x2="226" y2="88" stroke="var(--text-muted)" stroke-width="1.5"/>
-    <line x1="45" y1="82" x2="45" y2="94" stroke="var(--text-muted)" stroke-width="1.5"/>
-    <line x1="226" y1="82" x2="226" y2="94" stroke="var(--text-muted)" stroke-width="1.5"/>
-    <text x="135" y="103" text-anchor="middle" fill="currentColor" font-size="11" font-weight="900">L (GRIP TO DRIVE)</text>
-    <text x="268" y="21" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="900">E (ADAPTER)</text>
-    <text x="322" y="34" fill="currentColor" font-size="10" font-weight="800">FASTENER</text>
-  `;
-  return svg;
-}
+function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
+  svg.replaceChildren();
+  const deg = Number.isFinite(angleDeg) ? Math.max(0, Math.min(180, angleDeg)) : 0;
+  const rad = (deg * Math.PI) / 180;
+  const [px, py, armR] = [226, 70, 52];
+  const [ex, ey] = [px + armR * Math.cos(rad), py - armR * Math.sin(rad)];
 
-export function renderTool(bodyEl: HTMLElement): void {
-  const shell = createFourPartToolShell(
-    bodyEl,
-    "CALCULATES TORQUE WRENCH DIAL SETTING (OR APPLIED FASTENER TORQUE) WHEN USING A CROWFOOT OR OFFSET ADAPTER."
+  const beam = svgLine(36, py, px, py, "currentColor", "6");
+  beam.setAttribute("stroke-linecap", "round");
+  const arm = svgLine(px, py, ex, ey, "var(--accent)", "4");
+  arm.setAttribute("stroke-linecap", "round");
+  svg.append(
+    beam,
+    svgEl("rect", { x: "28", y: String(py - 8), width: "34", height: "16", rx: "4", fill: "var(--accent)" }),
+    svgLine(px, py, 312, py, "var(--text-muted)", "1.5", "4 3"),
+    svgEl("circle", { cx: String(px), cy: String(py), r: "7.5", fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": "3" }),
+    arm,
+    svgEl("circle", { cx: ex.toFixed(1), cy: ey.toFixed(1), r: "6.5", fill: "var(--accent)" })
   );
 
-  let mode: TorqueMode = "set_wrench";
-
-  // Mode selector
-  const modeTabs = document.createElement("div");
-  modeTabs.className = "mode-tabs";
-  const setModeBtn = document.createElement("button");
-  setModeBtn.type = "button";
-  setModeBtn.className = "mode-tab-btn active";
-  setModeBtn.textContent = "SET WRENCH (Tw)";
-  const checkModeBtn = document.createElement("button");
-  checkModeBtn.type = "button";
-  checkModeBtn.className = "mode-tab-btn";
-  checkModeBtn.textContent = "APPLIED CHECK (Ta)";
-  modeTabs.append(setModeBtn, checkModeBtn);
-
-  // Crisp inline SVG diagram marking L, E, and θ
-  const diagramBox = document.createElement("div");
-  diagramBox.className = "tool-svg-diagram";
-  diagramBox.appendChild(createTorqueDiagramSvg());
-
-  const torqueRow = document.createElement("div");
-  torqueRow.className = "tool-grid-2";
-  const torqueField = createLabeledNumberField({
-    id: "inp-tool-torque-val",
-    label: "TARGET FASTENER TORQUE (Ta)",
-    initialValue: "100"
-  });
-  const torqueValLabel = torqueField.labelEl;
-  const torqueUnitField = createLabeledSelectField<TorqueUnit>({
-    id: "sel-tool-torque-unit",
-    label: "TORQUE UNIT",
-    options: [
-      { value: "IN-LBS", label: "IN-LBS" },
-      { value: "FT-LBS", label: "FT-LBS" },
-      { value: "N·M", label: "N·M" }
-    ],
-    initialValue: "IN-LBS"
-  });
-  torqueRow.append(torqueField.wrapEl, torqueUnitField.wrapEl);
-
-  const lenRow = document.createElement("div");
-  lenRow.className = "tool-grid-2";
-  const lField = createLabeledNumberField({
-    id: "inp-tool-torque-l",
-    label: "WRENCH LENGTH L (DRIVE TO GRIP)",
-    initialValue: "10"
-  });
-  const eField = createLabeledNumberField({
-    id: "inp-tool-torque-e",
-    label: "ADAPTER LENGTH E (DRIVE TO FASTENER)",
-    initialValue: "2"
-  });
-  lenRow.append(lField.wrapEl, eField.wrapEl);
-
-  const angleAndUnitRow = document.createElement("div");
-  angleAndUnitRow.className = "tool-grid-2";
-  const angleField = createLabeledNumberField({
-    id: "inp-tool-torque-angle",
-    label: "ADAPTER ANGLE θ (0° STRAIGHT, 90°, 180° BACK)",
-    initialValue: "0"
-  });
-  const lenUnitField = createLabeledSelectField<TorqueLengthUnit>({
-    id: "sel-tool-torque-len-unit",
-    label: "LENGTH UNIT (L & E)",
-    options: [
-      { value: "IN", label: "INCHES (IN)" },
-      { value: "MM", label: "MILLIMETERS (MM)" }
-    ],
-    initialValue: "IN"
-  });
-  angleAndUnitRow.append(angleField.wrapEl, lenUnitField.wrapEl);
-
-  // 0° / 90° / 180° quick chips
-  const chipRow = document.createElement("div");
-  chipRow.className = "tool-chip-row";
-  const quickAngles = [0, 90, 180] as const;
-  const chipBtns: HTMLButtonElement[] = [];
-
-  for (const deg of quickAngles) {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = deg === 0 ? "tool-chip-btn active" : "tool-chip-btn";
-    chip.textContent = `${deg}°`;
-    chip.setAttribute("aria-label", `SET ANGLE ${deg} DEGREES`);
-    chip.addEventListener("click", () => {
-      angleField.inputEl.value = String(deg);
-      recalc();
-    });
-    chipBtns.push(chip);
-    chipRow.appendChild(chip);
+  if (deg >= 4) {
+    const arcR = 24;
+    svg.append(
+      svgEl("path", {
+        d: `M ${px + arcR} ${py} A ${arcR} ${arcR} 0 0 0 ${(px + arcR * Math.cos(rad)).toFixed(1)} ${(py - arcR * Math.sin(rad)).toFixed(1)}`,
+        fill: "none", stroke: "var(--accent)", "stroke-width": "1.8"
+      }),
+      sText((px + (arcR + 11) * Math.cos(rad / 2)).toFixed(1), (py - (arcR + 8) * Math.sin(rad / 2) + 3).toFixed(1), "var(--accent)", "11", "900", "\u03b8")
+    );
   }
 
-  angleField.wrapEl.appendChild(chipRow);
+  // L dimension callout + labels (FASTENER strictly last <text> node)
+  svg.append(
+    svgLine(45, 92, px, 92, "var(--text-muted)", "1.4"),
+    svgLine(45, 87, 45, 97, "var(--text-muted)", "1.4"),
+    svgLine(px, 87, px, 97, "var(--text-muted)", "1.4"),
+    sText(135, 106, "currentColor", "10.5", "900", "L (GRIP TO DRIVE)", "middle"),
+    sText(306, 18, "var(--accent)", "10.5", "900", `E (ADAPTER \u2022 ${formatLeadingZero(deg, 1)}\u00b0)`, "middle"),
+    sText(
+      deg > 120 ? (ex - 10).toFixed(1) : (ex + 11).toFixed(1),
+      Math.max(14, Math.min(82, ey + 4)).toFixed(1),
+      "currentColor", "10", "800", "FASTENER", deg > 120 ? "end" : "start"
+    )
+  );
+}
 
-  shell.inputsEl.append(
-    modeTabs,
-    diagramBox,
-    torqueRow,
-    lenRow,
-    angleAndUnitRow
+export function renderTool(bodyEl: HTMLElement): () => void {
+  const shell = createFourPartToolShell(bodyEl, { formulaMode: "collapsed" });
+
+  const initLast = getToolPresetsSnapshot().torqueLast;
+  let mode: TorqueMode = initLast?.mode ?? "set_wrench";
+  let lengthUnit: TorqueLengthUnit = initLast?.lengthUnit ?? "IN";
+  let activePresetId = initLast?.activePresetId ?? "";
+
+  const torqueField = numFld("inp-tool-torque-val", mode === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)", "E.G. 100");
+  const torqueUnitField = selFld<TorqueUnit>("sel-tool-torque-unit", "TORQUE UNIT", TORQUE_UNITS_OPTS, initLast?.torqueUnit ?? "IN-LBS");
+  const row1 = pairEls("tool-pair-65-35", torqueField.wrapEl, torqueUnitField.wrapEl);
+
+  const lField = numFld("inp-tool-torque-l", "WRENCH LENGTH L (GRIP TO DRIVE)", "E.G. 10", initLast?.lengthL ?? "");
+  const eField = numFld("inp-tool-torque-e", "ADAPTER LENGTH E", "E.G. 2");
+
+  const btnIn = mkBtn("tool-chip-btn torque-len-btn", "IN", () => { lengthUnit = "IN"; persistWrench(); recalc(); }, "btn-torque-unit-in");
+  const btnMm = mkBtn("tool-chip-btn torque-len-btn", "MM", () => { lengthUnit = "MM"; persistWrench(); recalc(); }, "btn-torque-unit-mm");
+  const lenHead = mkRow("tool-head-row", mkEl("label", undefined, "WRENCH & ADAPTER LENGTHS"), pairEls("torque-len-toggle", btnIn, btnMm));
+  const row2 = pairEls("tool-pair-2", lField.wrapEl, eField.wrapEl);
+
+  const angleLbl = mkEl("label", undefined, "ADAPTER ANGLE \u03b8");
+  angleLbl.htmlFor = "inp-tool-torque-angle";
+  const angleInp = numFld("inp-tool-torque-angle", "", "0\u2013180", "0").inputEl;
+  const angleRow = pairEls("torque-angle-row", angleInp);
+
+  const quickAngles = [0, 90, 180] as const;
+  const chipBtns = quickAngles.map((deg) => {
+    const chip = mkBtn("tool-chip-btn", `${deg}\u00b0`, () => { angleInp.value = String(deg); recalc(); }, undefined, `SET ANGLE ${deg} DEGREES`);
+    angleRow.appendChild(chip);
+    return chip;
+  });
+  const angleWrap = pairEls("field-group", angleLbl, angleRow);
+
+  const persistWrench = (): void => {
+    const lTrim = lField.inputEl.value.trim();
+    void saveTorqueLastState({
+      lengthUnit,
+      torqueUnit: torqueUnitField.selectEl.value as TorqueUnit,
+      mode,
+      ...(lTrim ? { lengthL: lTrim } : {}),
+      ...(activePresetId ? { activePresetId } : {})
+    });
+  };
+
+  const presetBar = createUnifiedPresetBar({
+    kind: "torque",
+    modalTitle: "WRENCH PRESET",
+    clearBtnId: "btn-torque-clear",
+    isActive: (p) => p.id === activePresetId,
+    onSelect: (p) => {
+      activePresetId = p.id;
+      lField.inputEl.value = formatLeadingZero(p.lengthL, 4);
+      lengthUnit = p.lengthUnit;
+      if (p.torqueUnit) torqueUnitField.selectEl.value = p.torqueUnit;
+      persistWrench();
+      presetBar.refresh();
+      recalc();
+    },
+    onDeleted: (deletedId) => {
+      if (activePresetId === deletedId) {
+        activePresetId = "";
+        persistWrench();
+      }
+    },
+    onClear: () => {
+      torqueField.inputEl.value = "";
+      eField.inputEl.value = "";
+      angleInp.value = "0";
+      recalc();
+    },
+    renderEditorFields: (host, existing) => {
+      const fName = numFld("inp-preset-torque-name", "WRENCH NAME / TOOL ID", "E.G. T000014", existing?.name ?? "", true, 32);
+      const fLen = numFld("inp-preset-torque-l", "LENGTH L (GRIP TO DRIVE)", "E.G. 10", existing ? formatLeadingZero(existing.lengthL, 4) : lField.inputEl.value);
+      const fLUnit = selFld<TorqueLengthUnit>("sel-preset-torque-lunit", "L UNIT", [{ value: "IN", label: "IN" }, { value: "MM", label: "MM" }], existing?.lengthUnit ?? lengthUnit);
+      const fTUnit = selFld<string>("sel-preset-torque-tunit", "DEFAULT TORQUE UNIT (OPTIONAL)", [{ value: "", label: "KEEP CURRENT" }, ...TORQUE_UNITS_OPTS], existing?.torqueUnit ?? torqueUnitField.selectEl.value);
+      host.append(fName.wrapEl, pairEls("tool-pair-65-35", fLen.wrapEl, fLUnit.wrapEl), fTUnit.wrapEl);
+      return (): Omit<TorquePreset, "id"> | { readonly error: string } => {
+        const name = fName.inputEl.value.trim();
+        const lenVal = parseStrictToolDecimal(fLen.inputEl.value);
+        if (!name || !Number.isFinite(lenVal) || lenVal <= 0) {
+          return { error: "ENTER WRENCH NAME & POSITIVE LENGTH L" };
+        }
+        const tu = fTUnit.selectEl.value as TorqueUnit | "";
+        return {
+          name,
+          lengthL: lenVal,
+          lengthUnit: fLUnit.selectEl.value as TorqueLengthUnit,
+          ...(tu ? { torqueUnit: tu } : {})
+        };
+      };
+    }
+  });
+
+  const modeSeg = createSegmentedPillBar<TorqueMode>(
+    [
+      { value: "set_wrench", label: "SET WRENCH (TW)", id: "btn-torque-mode-set" },
+      { value: "check_applied", label: "APPLIED CHECK (TA)", id: "btn-torque-mode-check" }
+    ],
+    mode,
+    (next) => {
+      mode = next;
+      torqueField.labelEl.textContent = mode === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)";
+      persistWrench();
+      recalc();
+    }
   );
 
+  const svg = svgEl("svg", {
+    id: "torque-svg-diagram",
+    viewBox: "0 0 416 112",
+    role: "img",
+    "aria-label": "TORQUE WRENCH L, E, AND ANGLE THETA DIAGRAM"
+  });
+
+  shell.inputsEl.append(presetBar.rootEl, modeSeg.rowEl, pairEls("tool-svg-diagram is-torque", svg), row1, lenHead, row2, angleWrap);
+
   const recalc = (): void => {
-    const torqueVal = parseStrictToolDecimal(torqueField.inputEl.value);
-    const L = parseStrictToolDecimal(lField.inputEl.value);
-    const E = parseStrictToolDecimal(eField.inputEl.value);
-    const angleDeg = parseStrictToolDecimal(angleField.inputEl.value);
+    setBtnActive(btnIn, lengthUnit === "IN");
+    setBtnActive(btnMm, lengthUnit === "MM");
+
+    const rawT = torqueField.inputEl.value.trim();
+    const rawL = lField.inputEl.value.trim();
+    const rawE = eField.inputEl.value.trim();
+    const rawA = angleInp.value.trim();
+
+    const torqueVal = parseStrictToolDecimal(rawT);
+    const L = parseStrictToolDecimal(rawL);
+    const E = parseStrictToolDecimal(rawE);
+    const angleDeg = rawA ? parseStrictToolDecimal(rawA) : 0;
     const tUnit = torqueUnitField.selectEl.value as TorqueUnit;
-    const lUnit = lenUnitField.selectEl.value as TorqueLengthUnit;
 
-    quickAngles.forEach((deg, idx) => {
-      chipBtns[idx]?.classList.toggle("active", Math.abs(angleDeg - deg) < 1e-6);
-    });
+    quickAngles.forEach((deg, idx) => setBtnActive(chipBtns[idx], Number.isFinite(angleDeg) && Math.abs(angleDeg - deg) < 1e-6));
+    renderTorqueDiagramSvg(svg, Number.isFinite(angleDeg) ? angleDeg : 0);
 
-    const res = computeTorqueExtension({
-      mode,
-      torqueValue: torqueVal,
-      torqueUnit: tUnit,
-      wrenchLengthL: L,
-      extensionLengthE: E,
-      lengthUnit: lUnit,
-      angleDeg
-    });
+    const anyBlank = !rawT || !rawL || !rawE;
+    const hasTypedInvalid =
+      (rawT.length > 0 && (!Number.isFinite(torqueVal) || torqueVal <= 0)) ||
+      (rawL.length > 0 && (!Number.isFinite(L) || L <= 0)) ||
+      (rawE.length > 0 && (!Number.isFinite(E) || E < 0)) ||
+      (rawA.length > 0 && (!Number.isFinite(angleDeg) || angleDeg < 0 || angleDeg > 180));
+    const preGeomUnsafe =
+      !rawT && rawL.length > 0 && rawE.length > 0 && Number.isFinite(L) && L > 0 && Number.isFinite(E) && E >= 0 && Number.isFinite(angleDeg) &&
+      L + E * (Math.abs(angleDeg - 90) < 1e-9 ? 0 : Math.cos((angleDeg * Math.PI) / 180)) <= 1e-6;
 
-    shell.setFormula(res.equation, res.substituted);
-
-    if (!res.ok) {
+    if (anyBlank && !hasTypedInvalid && !preGeomUnsafe) {
+      shell.setFormula(torqueEq(mode), "ENTER TORQUE, WRENCH LENGTH L & ADAPTER LENGTH E");
       shell.setOutput({
-        label: "SAFETY / INPUT CHECK",
-        primary: res.error ?? "CHECK INPUTS",
-        warning: true
+        label: mode === "set_wrench" ? "SET WRENCH DIAL (TW)" : "APPLIED TORQUE (TA)",
+        primary: "---",
+        state: "idle"
       });
       return;
     }
 
+    const res = computeTorqueExtension({
+      mode,
+      torqueValue: preGeomUnsafe ? 100 : torqueVal,
+      torqueUnit: tUnit,
+      wrenchLengthL: L,
+      extensionLengthE: E,
+      lengthUnit,
+      angleDeg
+    });
+    shell.setFormula(res.equation, res.substituted);
+
+    if (!res.ok) {
+      shell.setOutput({
+        label: "SAFETY / GEOMETRY CAUTION",
+        primary: res.error ?? "CHECK INPUTS",
+        state: "caution"
+      });
+      return;
+    }
+
+    const otherUnits: { readonly label: string; readonly value: string }[] = [];
+    if (tUnit !== "IN-LBS") otherUnits.push({ label: "IN-LBS", value: `${formatLeadingZero(res.equivalents.inLbs, 1)} IN-LBS` });
+    if (tUnit !== "FT-LBS") otherUnits.push({ label: "FT-LBS", value: `${formatLeadingZero(res.equivalents.ftLbs, 2)} FT-LBS` });
+    if (tUnit !== "N·M") otherUnits.push({ label: "N·M", value: `${formatLeadingZero(res.equivalents.nm, 2)} N·M` });
+
+    const outStr = res.outputTorque.toFixed(2);
     shell.setOutput({
       label: res.extremeRatioWarning
-        ? `${mode === "set_wrench" ? "SET WRENCH TO" : "APPLIED FASTENER TORQUE (Ta)"} • ${res.extremeRatioWarning}`
+        ? `${mode === "set_wrench" ? "SET WRENCH (TW)" : "APPLIED TORQUE (TA)"} \u2022 ${res.extremeRatioWarning}`
         : mode === "set_wrench"
-          ? "SET WRENCH TO"
-          : "APPLIED FASTENER TORQUE (Ta)",
-      primary: `${res.outputTorque.toFixed(2)} ${tUnit}`,
-      warning: Boolean(res.warning),
+          ? "SET WRENCH DIAL (TW)"
+          : "APPLIED FASTENER TORQUE (TA)",
+      primary: `${outStr} ${tUnit}`,
+      state: res.warning ? "caution" : "solved",
+      copyText: outStr,
       secondary: [
-        { label: "IN-LBS", value: `${res.equivalents.inLbs.toFixed(1)} IN-LBS` },
-        { label: "FT-LBS", value: `${res.equivalents.ftLbs.toFixed(2)} FT-LBS` },
-        { label: "N·M", value: `${res.equivalents.nm.toFixed(2)} N·M` },
+        ...otherUnits,
+        { label: "EFF. LEVER", value: `${formatLeadingZero(res.effectiveLength, 2)} ${lengthUnit}` },
         {
-          label: "EFFECTIVE LEVER",
-          value: `${res.effectiveLength.toFixed(2)} ${lUnit} (${res.ratioFactor.toFixed(2)}×)`
+          label: mode === "set_wrench" ? "DIAL FACTOR" : "TORQUE GAIN",
+          value: `${res.ratioFactor.toFixed(3)}\u00d7`
         }
       ]
     });
   };
 
-  setModeBtn.addEventListener("click", () => {
-    mode = "set_wrench";
-    setModeBtn.classList.add("active");
-    checkModeBtn.classList.remove("active");
-    torqueValLabel.textContent = "TARGET FASTENER TORQUE (Ta)";
+  lField.inputEl.addEventListener("input", () => {
+    const active = presetBar.getActivePreset();
+    if (active && Math.abs(parseStrictToolDecimal(lField.inputEl.value) - active.lengthL) > 1e-6) {
+      activePresetId = "";
+      presetBar.refresh();
+    }
+    persistWrench();
     recalc();
   });
-
-  checkModeBtn.addEventListener("click", () => {
-    mode = "check_applied";
-    checkModeBtn.classList.add("active");
-    setModeBtn.classList.remove("active");
-    torqueValLabel.textContent = "WRENCH DIAL SETTING (Tw)";
-    recalc();
-  });
-
-  for (const el of [
-    torqueField.inputEl,
-    lField.inputEl,
-    eField.inputEl,
-    angleField.inputEl,
-    torqueUnitField.selectEl,
-    lenUnitField.selectEl
-  ]) {
+  torqueUnitField.selectEl.addEventListener("change", () => { persistWrench(); recalc(); });
+  for (const el of [torqueField.inputEl, eField.inputEl, angleInp]) {
     el.addEventListener("input", recalc);
-    el.addEventListener("change", recalc);
   }
 
+  void ensureToolPresetsLoaded().then((snap) => {
+    if (!svg.isConnected) return;
+    if (snap.torqueLast && !lField.inputEl.value && snap.torqueLast.lengthL) {
+      lField.inputEl.value = snap.torqueLast.lengthL;
+      lengthUnit = snap.torqueLast.lengthUnit;
+      torqueUnitField.selectEl.value = snap.torqueLast.torqueUnit;
+      activePresetId = snap.torqueLast.activePresetId ?? "";
+      if (snap.torqueLast.mode) {
+        mode = snap.torqueLast.mode;
+        modeSeg.setActive(mode);
+        torqueField.labelEl.textContent = mode === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)";
+      }
+      presetBar.refresh();
+      recalc();
+    }
+  });
+
   recalc();
+  return () => presetBar.destroy();
 }

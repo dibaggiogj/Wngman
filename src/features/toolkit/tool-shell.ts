@@ -31,7 +31,9 @@ export function toAviationSentenceCase(raw: string): string {
   );
 }
 
-function mkEl<K extends keyof HTMLElementTagNameMap>(
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+export function mkEl<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls?: string,
   text?: string,
@@ -44,11 +46,78 @@ function mkEl<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-function mkBtn(cls: string, text: string, onClick?: () => void, id?: string): HTMLButtonElement {
+export function mkNd(cls: string, text: string, id?: string): HTMLDivElement {
+  const d = mkEl("div", cls, undefined, id);
+  setNonDanglingText(d, text);
+  return d;
+}
+
+export function mkRow(cls: string, ...kids: Node[]): HTMLDivElement {
+  const d = mkEl("div", cls);
+  d.dataset.singleRow = "true";
+  if (kids.length) d.append(...kids);
+  return d;
+}
+
+export function pairEls(cls: string, ...kids: Node[]): HTMLDivElement {
+  const d = mkEl("div", cls);
+  d.append(...kids);
+  return d;
+}
+
+export function mkBtn(
+  cls: string,
+  text: string,
+  onClick?: () => void,
+  id?: string,
+  aria?: string
+): HTMLButtonElement {
   const b = mkEl("button", cls, text || undefined, id);
   b.type = "button";
+  if (aria) b.setAttribute("aria-label", aria);
   if (onClick) b.addEventListener("click", onClick);
   return b;
+}
+
+export function setBtnActive(btn: HTMLButtonElement | undefined, on: boolean): void {
+  if (!btn) return;
+  btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", String(on));
+}
+
+export function setHidden(el: HTMLElement | undefined | null, hide: boolean): void {
+  el?.classList.toggle("hidden", hide);
+}
+
+export function svgEl<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Readonly<Record<string, string>>,
+  text?: string
+): SVGElementTagNameMap[K] {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+export function svgLine(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  stroke: string,
+  w: string,
+  dash?: string
+): SVGLineElement {
+  return svgEl("line", {
+    x1: x1.toFixed(1),
+    y1: y1.toFixed(1),
+    x2: x2.toFixed(1),
+    y2: y2.toFixed(1),
+    stroke,
+    "stroke-width": w,
+    ...(dash ? { "stroke-dasharray": dash } : {})
+  });
 }
 
 export function setAtomicParenText(el: HTMLElement, text: string): void {
@@ -115,7 +184,7 @@ export function createCollapsibleDrawer(
 
   const sync = (): void => {
     buttonEl.setAttribute("aria-expanded", String(expanded));
-    bodyEl.classList.toggle("hidden", !expanded);
+    setHidden(bodyEl, !expanded);
     setDisclosureChevron(chev, expanded);
   };
   sync();
@@ -133,20 +202,12 @@ export interface FourPartToolShell {
   readonly rootEl: HTMLDivElement;
   readonly purposeEl: HTMLDivElement;
   readonly inputsEl: HTMLDivElement;
-  readonly outputCardEl: HTMLDivElement;
-  readonly outputLabelEl: HTMLDivElement;
-  readonly outputPrimaryEl: HTMLDivElement;
-  readonly outputSubgridEl: HTMLDivElement;
   readonly formulaBoxEl: HTMLDivElement;
-  readonly formulaEqEl: HTMLDivElement;
-  readonly formulaSubEl: HTMLDivElement;
   readonly formulaDrawer: CollapsibleDrawerHandle | null;
   readonly setOutput: (params: {
     readonly label: string;
     readonly primary: string;
     readonly state?: ToolHeroState;
-    readonly warning?: boolean;
-    readonly caution?: boolean;
     readonly copyText?: string;
     readonly secondary?: readonly ToolKeyValueReadout[];
   }) => void;
@@ -155,26 +216,16 @@ export interface FourPartToolShell {
 
 export function createFourPartToolShell(
   bodyEl: HTMLElement,
-  optionsOrPurpose?: ToolShellOptions | string,
-  legacyNoticeBannerText?: string
+  opts: ToolShellOptions = {}
 ): FourPartToolShell {
-  const opts: ToolShellOptions =
-    typeof optionsOrPurpose === "object" && optionsOrPurpose !== null
-      ? optionsOrPurpose
-      : {
-          ...(legacyNoticeBannerText ? { noticeBannerText: legacyNoticeBannerText } : {}),
-          formulaMode: "collapsed"
-        };
   const formulaMode = opts.formulaMode ?? "collapsed";
 
   const rootEl = mkEl("div", "tool-modal-stack");
-  const purposeEl = mkEl("div", "tool-notice-banner sentence-case hidden");
+  const purposeEl = mkEl("div", "hidden");
   rootEl.appendChild(purposeEl);
 
   if (opts.noticeBannerText) {
-    const noticeEl = mkEl("div", "tool-notice-banner");
-    setNonDanglingText(noticeEl, opts.noticeBannerText);
-    rootEl.appendChild(noticeEl);
+    rootEl.appendChild(mkNd("tool-notice-banner", opts.noticeBannerText));
   }
 
   const inputsEl = mkEl("div", "tool-inputs-section");
@@ -209,17 +260,10 @@ export function createFourPartToolShell(
     rootEl,
     purposeEl,
     inputsEl,
-    outputCardEl,
-    outputLabelEl,
-    outputPrimaryEl,
-    outputSubgridEl,
     formulaBoxEl,
-    formulaEqEl,
-    formulaSubEl,
     formulaDrawer,
-    setOutput: ({ label, primary, state, warning = false, caution = false, copyText = "", secondary = [] }) => {
-      const resolved: ToolHeroState =
-        state ?? (warning ? "warning" : caution ? "caution" : primary === "---" ? "idle" : "solved");
+    setOutput: ({ label, primary, state, copyText = "", secondary = [] }) => {
+      const resolved: ToolHeroState = state ?? (primary === "---" ? "idle" : "solved");
       outputCardEl.classList.toggle("is-idle", resolved === "idle");
       outputCardEl.classList.toggle("is-caution", resolved === "caution");
       outputCardEl.classList.toggle("is-warning", resolved === "warning");
@@ -232,19 +276,17 @@ export function createFourPartToolShell(
       setAtomicParenText(outputPrimaryEl, primary);
 
       outputSubgridEl.replaceChildren();
-      outputSubgridEl.classList.toggle("hidden", secondary.length === 0);
+      setHidden(outputSubgridEl, secondary.length === 0);
       for (const kv of secondary) {
-        const cell = mkEl("div", "tool-output-kv");
         const vEl = mkEl("span", "tool-output-kv-v tabular-nums");
         setAtomicParenText(vEl, kv.value);
-        cell.append(mkEl("span", "tool-output-kv-k", kv.label), vEl);
-        outputSubgridEl.appendChild(cell);
+        outputSubgridEl.appendChild(pairEls("tool-output-kv", mkEl("span", "tool-output-kv-k", kv.label), vEl));
       }
     },
     setFormula: (equation, substituted) => {
       formulaEqEl.textContent = equation;
       formulaSubEl.textContent = substituted;
-      formulaSubEl.classList.toggle("hidden", !substituted);
+      setHidden(formulaSubEl, !substituted);
     }
   };
 }
@@ -260,15 +302,10 @@ export function createSegmentedPillBar<T extends string>(
   initialValue: T,
   onSelect: (next: T) => void
 ): { readonly rowEl: HTMLDivElement; readonly setActive: (val: T) => void } {
-  const rowEl = mkEl("div", "q19-tabs-2");
-  rowEl.dataset.singleRow = "true";
+  const rowEl = mkRow("q19-tabs-2");
   const btns = new Map<T, HTMLButtonElement>();
   const setActive = (val: T): void => {
-    for (const [k, b] of btns.entries()) {
-      const on = k === val;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-pressed", String(on));
-    }
+    for (const [k, b] of btns.entries()) setBtnActive(b, k === val);
   };
   for (const item of items) {
     const btn = mkBtn("q19-tab-btn", item.label, () => {
@@ -289,13 +326,10 @@ export function createSectionHeadWithAction(
   actionId: string,
   onAction: () => void
 ): { readonly rowEl: HTMLDivElement; readonly labelEl: HTMLLabelElement; readonly actionBtn: HTMLButtonElement } {
-  const rowEl = mkEl("div", "tool-head-row");
-  rowEl.dataset.singleRow = "true";
   const labelEl = mkEl("label", undefined, labelText);
   if (htmlFor) labelEl.htmlFor = htmlFor;
   const actionBtn = mkBtn("btn-secondary btn-xs tool-min44", actionLabel, onAction, actionId);
-  rowEl.append(labelEl, actionBtn);
-  return { rowEl, labelEl, actionBtn };
+  return { rowEl: mkRow("tool-head-row", labelEl, actionBtn), labelEl, actionBtn };
 }
 
 export interface UnifiedPresetBarHandle<K extends ToolPresetKind> {
@@ -411,13 +445,13 @@ export function createUnifiedPresetBar<K extends ToolPresetKind>(params: {
       for (const preset of list) {
         const active = params.isActive(preset);
         if (active) anyActive = true;
-        const chip = mkBtn(active ? "tool-chip-btn active" : "tool-chip-btn", preset.name, () => params.onSelect(preset));
+        const chip = mkBtn("tool-chip-btn", preset.name, () => params.onSelect(preset));
         chip.dataset.presetId = preset.id;
-        chip.setAttribute("aria-pressed", String(active));
+        setBtnActive(chip, active);
         chipsRow.appendChild(chip);
       }
     }
-    editBtn.classList.toggle("hidden", !anyActive);
+    setHidden(editBtn, !anyActive);
   };
 
   const unsub = onToolPresetsChange(refresh);
@@ -444,8 +478,6 @@ export function createLabeledNumberField(params: {
   readonly label: string;
   readonly initialValue: string;
   readonly placeholder?: string;
-  readonly step?: string;
-  readonly min?: string;
   readonly textInputMode?: boolean;
   readonly numericOnly?: boolean;
   readonly maxLength?: number;
@@ -455,9 +487,11 @@ export function createLabeledNumberField(params: {
   readonly inputEl: HTMLInputElement;
 } {
   const wrapEl = mkEl("div", "field-group");
-  const labelEl = mkEl("label", undefined, params.label);
-  labelEl.htmlFor = params.id;
-
+  const labelEl = mkEl("label", undefined, params.label || undefined);
+  if (params.label) {
+    labelEl.htmlFor = params.id;
+    wrapEl.appendChild(labelEl);
+  }
   const inputEl = mkEl("input", undefined, undefined, params.id);
   inputEl.type = "text";
   inputEl.inputMode = params.numericOnly ? "numeric" : params.textInputMode ? "text" : "decimal";
@@ -468,9 +502,29 @@ export function createLabeledNumberField(params: {
   if (params.maxLength) inputEl.maxLength = params.maxLength;
   inputEl.value = params.initialValue;
   if (params.placeholder) inputEl.placeholder = params.placeholder;
-
-  wrapEl.append(labelEl, inputEl);
+  wrapEl.appendChild(inputEl);
   return { wrapEl, labelEl, inputEl };
+}
+
+export function createClearableInputField(params: {
+  readonly id: string;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly clearId: string;
+  readonly onClear: () => void;
+  readonly textInputMode?: boolean;
+}): {
+  readonly wrapEl: HTMLDivElement;
+  readonly labelEl: HTMLLabelElement;
+  readonly inputEl: HTMLInputElement;
+} {
+  const { inputEl } = numFld(params.id, "", params.placeholder, "", Boolean(params.textInputMode));
+  const head = createSectionHeadWithAction(params.label, params.id, "CLEAR", params.clearId, () => {
+    inputEl.value = "";
+    params.onClear();
+    inputEl.focus();
+  });
+  return { wrapEl: pairEls("field-group", head.rowEl, inputEl), labelEl: head.labelEl, inputEl };
 }
 
 export function createLabeledSelectField<T extends string>(params: {
@@ -491,4 +545,35 @@ export function createLabeledSelectField<T extends string>(params: {
   selectEl.value = params.initialValue;
   wrapEl.append(lbl, selectEl);
   return { wrapEl, selectEl };
+}
+
+export function numFld(
+  id: string,
+  label: string,
+  placeholder: string,
+  initialValue = "",
+  textInputMode = false,
+  maxLength?: number
+): {
+  readonly wrapEl: HTMLDivElement;
+  readonly labelEl: HTMLLabelElement;
+  readonly inputEl: HTMLInputElement;
+} {
+  return createLabeledNumberField({
+    id,
+    label,
+    initialValue,
+    placeholder,
+    ...(textInputMode ? { textInputMode: true } : {}),
+    ...(maxLength ? { maxLength } : {})
+  });
+}
+
+export function selFld<T extends string>(
+  id: string,
+  label: string,
+  options: readonly { readonly value: T; readonly label: string }[],
+  initialValue: T
+): { readonly wrapEl: HTMLDivElement; readonly selectEl: HTMLSelectElement } {
+  return createLabeledSelectField({ id, label, options, initialValue });
 }

@@ -1,4 +1,4 @@
-import { copyTextWithToast } from "../tool-shell";
+import { copyTextWithToast, mkBtn, mkEl, mkRow, pairEls, setHidden } from "../tool-shell";
 import { evaluateShopCalcExpression } from "./calc-math";
 import { mountCustomCalcTabPane } from "./custom-calc";
 import type { ModalHandle } from "@shared/ui/toast-modal";
@@ -16,27 +16,13 @@ const KEY_ALIAS: Readonly<Record<string, string>> = {
 const isOpToken = (tok: string): boolean =>
   tok === "+" || tok === "\u2212" || tok === "\u00d7" || tok === "\u00f7";
 
-function mk<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, txt?: string, id?: string): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (id) el.id = id;
-  if (txt) el.textContent = txt;
-  return el;
-}
-
 export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void {
   let activeTab: "calc" | "custom" = "calc";
   let disposed = false;
 
-  const root = mk("div", "tool-modal-stack");
-  const tabsRow = mk("div", "q19-tabs-2");
-  tabsRow.dataset.singleRow = "true";
-
-  const calcTabBtn = mk("button", "q19-tab-btn active", "CALC", "btn-calc-tab-std");
-  calcTabBtn.type = "button";
-  const customTabBtn = mk("button", "q19-tab-btn", "CUSTOM", "btn-calc-tab-custom");
-  customTabBtn.type = "button";
-  tabsRow.append(calcTabBtn, customTabBtn);
+  const calcTabBtn = mkBtn("q19-tab-btn active", "CALC", undefined, "btn-calc-tab-std");
+  const customTabBtn = mkBtn("q19-tab-btn", "CUSTOM", undefined, "btn-calc-tab-custom");
+  const tabsRow = mkRow("q19-tabs-2", calcTabBtn, customTabBtn);
 
   // TAB 1: CALC
   let tokens: string[] = ["0"];
@@ -44,25 +30,23 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   let errorText: string | null = null;
   const historyTape: TapeEntry[] = [];
 
-  const calcPane = mk("div", "tool-modal-stack");
-  const readoutBox = mk("div", "calc-readout-box tool-output-card");
+  const exprLine = mkEl("div", "calc-expr-line", undefined, "calc-expr-readout");
+  const mainLine = mkEl("div", "calc-main-line tool-output-primary", undefined, "calc-primary-readout");
+  const readoutBox = pairEls("calc-readout-box tool-output-card", exprLine, mainLine);
   readoutBox.title = "TAP TO COPY";
-  const exprLine = mk("div", "calc-expr-line", undefined, "calc-expr-readout");
-  const mainLine = mk("div", "calc-main-line tool-output-primary", undefined, "calc-primary-readout");
-  readoutBox.append(exprLine, mainLine);
   readoutBox.addEventListener("click", () => {
     if (errorText === null && mainLine.textContent) copyTextWithToast(mainLine.textContent, "COPIED");
   });
 
-  const keypadEl = mk("div", "calc-keypad-4");
-  const tapeWrap = mk("div", "calc-tape-wrap");
-  const tapeHead = mk("div", "calc-tape-head");
-  const clearTapeBtn = mk("button", "btn-secondary btn-xs tool-min44 hidden", "CLEAR", "btn-calc-clear-tape");
-  clearTapeBtn.type = "button";
-  tapeHead.append(mk("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn);
-  const tapeList = mk("div", "calc-tape-list", undefined, "calc-history-tape");
-  tapeWrap.append(tapeHead, tapeList);
-  calcPane.append(readoutBox, keypadEl, tapeWrap);
+  const keypadEl = mkEl("div", "calc-keypad-4");
+  const clearTapeBtn = mkBtn("btn-secondary btn-xs tool-min44 hidden", "CLEAR", undefined, "btn-calc-clear-tape");
+  const tapeList = mkEl("div", "calc-tape-list", undefined, "calc-history-tape");
+  const calcPane = pairEls(
+    "tool-modal-stack",
+    readoutBox,
+    keypadEl,
+    pairEls("calc-tape-wrap", pairEls("calc-tape-head", mkEl("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn), tapeList)
+  );
 
   const syncCalcUi = (): void => {
     const exprJoined = tokens.join(" ");
@@ -76,17 +60,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       mainLine.textContent = isOpToken(last) ? (tokens[tokens.length - 2] ?? "0") : last;
     }
 
-    clearTapeBtn.classList.toggle("hidden", historyTape.length === 0);
+    setHidden(clearTapeBtn, historyTape.length === 0);
     tapeList.replaceChildren();
     if (historyTape.length === 0) {
-      tapeList.appendChild(mk("div", "q19-neutral-banner", "TAP = TO LOG CALCULATIONS (TAP ROW TO REUSE)"));
+      tapeList.appendChild(mkEl("div", "q19-neutral-banner", "TAP = TO LOG CALCULATIONS (TAP ROW TO REUSE)"));
     } else {
       historyTape.forEach((entry, idx) => {
-        const rowBtn = mk("button", "calc-tape-item");
-        rowBtn.type = "button";
-        rowBtn.dataset.tapeIndex = String(idx);
-        rowBtn.append(mk("span", undefined, `${entry.expr} =`), mk("span", "calc-tape-res", entry.result));
-        rowBtn.addEventListener("click", () => {
+        const rowBtn = mkBtn("calc-tape-item", "", () => {
           if (errorText !== null || justEvaluated || (tokens.length === 1 && tokens[0] === "0")) {
             tokens = [entry.result];
           } else if (isOpToken(tokens[tokens.length - 1] ?? "")) {
@@ -98,6 +78,8 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
           justEvaluated = false;
           syncCalcUi();
         });
+        rowBtn.dataset.tapeIndex = String(idx);
+        rowBtn.append(mkEl("span", undefined, `${entry.expr} =`), mkEl("span", "calc-tape-res", entry.result));
         tapeList.appendChild(rowBtn);
       });
     }
@@ -220,19 +202,21 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   for (const spec of KEYPAD_SPECS) {
     const [id = "", rawLbl, role] = spec.split(":");
     const label = rawLbl ?? id;
-    const btn = mk("button", role === "o" ? "calc-key-btn is-op" : role === "e" ? "calc-key-btn is-eq" : "calc-key-btn");
-    btn.type = "button";
+    const btn = mkBtn(
+      role === "o" ? "calc-key-btn is-op" : role === "e" ? "calc-key-btn is-eq" : "calc-key-btn",
+      id === "." ? "" : label,
+      () => handleCalcKey(id),
+      undefined,
+      `KEY ${label}`
+    );
     btn.dataset.calcKey = id;
-    btn.setAttribute("aria-label", `KEY ${label}`);
-    if (id === ".") btn.appendChild(mk("span", "calc-dot-glyph", "."));
-    else btn.textContent = label;
-    btn.addEventListener("click", () => handleCalcKey(id));
+    if (id === ".") btn.appendChild(mkEl("span", "calc-dot-glyph", "."));
     keypadEl.appendChild(btn);
   }
   clearTapeBtn.addEventListener("click", () => { historyTape.length = 0; syncCalcUi(); });
 
   // TAB 2: CUSTOM (mounted strictly on first CUSTOM tab tap)
-  const customPane = mk("div", "tool-modal-stack hidden", undefined, "calc-custom-pane");
+  const customPane = mkEl("div", "tool-modal-stack hidden", undefined, "calc-custom-pane");
 
   let customLoaded = false;
   let teardownCustomPane: (() => void) | null = null;
@@ -247,8 +231,8 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     activeTab = next;
     calcTabBtn.classList.toggle("active", next === "calc");
     customTabBtn.classList.toggle("active", next === "custom");
-    calcPane.classList.toggle("hidden", next !== "calc");
-    customPane.classList.toggle("hidden", next !== "custom");
+    setHidden(calcPane, next !== "calc");
+    setHidden(customPane, next !== "custom");
     if (next === "calc") {
       syncCalcUi();
     } else {
@@ -271,8 +255,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   };
   window.addEventListener("keydown", onKeyDown);
 
-  root.append(tabsRow, calcPane, customPane);
-  bodyEl.appendChild(root);
+  bodyEl.appendChild(pairEls("tool-modal-stack", tabsRow, calcPane, customPane));
   syncCalcUi();
 
   return () => {
