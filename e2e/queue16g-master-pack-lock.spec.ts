@@ -193,7 +193,12 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await page.click("#btn-doc-sheet-duplicate-personal");
 
     await companyCardRow.locator(".doc-item-main").click();
-    await expect(page.locator(".doc-viewer-toolbar")).toContainText("COMPANY • STORED ON THIS DEVICE");
+    await expect(
+      page.locator('[data-modal-id="modal_doc_viewer"] .modal-head .company-pack-tag')
+    ).toHaveText("COMPANY");
+    await expect(
+      page.locator('[data-modal-id="modal_doc_viewer"] .modal-box')
+    ).not.toContainText("STORED ON THIS DEVICE");
     await expect(page.locator('.doc-viewer-toolbar button[aria-label*="SHARE"]')).toHaveCount(0);
     await page.locator(".modal-box .modal-close-x").click();
 

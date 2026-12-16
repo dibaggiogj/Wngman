@@ -188,13 +188,13 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       page.locator("#page-library .doc-kind-badge")
     ).toHaveText(["IMG", "CARD"]);
 
-    // Tap row directly to open DOCUMENT VIEWER (which retains STORED ON THIS DEVICE disclosure)
+    // Tap row directly to open DOCUMENT VIEWER (decluttered header with STORED ON THIS DEVICE stripped)
     await page
       .locator("#page-library .doc-item-main", { hasText: "STBY HYD PINOUT" })
       .click();
-    await expect(page.locator(".doc-viewer-toolbar")).toContainText(
-      "STORED ON THIS DEVICE"
-    );
+    await expect(
+      page.locator('[data-modal-id="modal_doc_viewer"] .modal-box')
+    ).not.toContainText("STORED ON THIS DEVICE");
     await page.click(".modal-close-x");
 
     // Tap 44x44 ... button -> PIN ★ sorts STBY HYD PINOUT to top, then MOVE TO FOLDER moves RAMP GENERAL DIAGRAM up to 737NG PACK

@@ -226,8 +226,19 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await expect(page.locator("#pdf-search-status")).toHaveText("2 / 3");
     await expect(page.locator("#btn-pdf-page-pill")).toHaveText("PG 2 / 4");
 
-    // Zoom in (+ -> 150%) re-mounts percentage-aligned amber highlight overlays automatically
-    await page.locator('.doc-viewer-zoom-row button[aria-label="ZOOM IN"]').click();
+    // Touch coarse-pointer default hides [- / 100% / +]; 2-finger pinch-to-zoom reveals quiet 100% reset pill & re-mounts percentage-aligned amber highlight overlays automatically
+    await expect(
+      page.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]')
+    ).toBeHidden();
+    await page.evaluate(() => {
+      const wrap = document.querySelector<HTMLElement>(".pdf-canvas-scroll")!;
+      const mkTouch = (x: number, y: number, id: number): Touch =>
+        new Touch({ identifier: id, target: wrap, clientX: x, clientY: y });
+      wrap.dispatchEvent(new TouchEvent("touchstart", { touches: [mkTouch(100, 200, 1), mkTouch(200, 200, 2)], bubbles: true }));
+      wrap.dispatchEvent(new TouchEvent("touchmove", { touches: [mkTouch(75, 200, 1), mkTouch(225, 200, 2)], bubbles: true, cancelable: true }));
+      wrap.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
+    });
+    await expect(page.locator("#btn-pdf-pinch-reset")).toHaveText("100%");
     await expect(page.locator(".pdf-search-highlight")).toHaveCount(3);
 
     await page.click("#btn-pdf-search-prev");

@@ -345,20 +345,22 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     ]);
     expect(mergedPlan.newlyCreated.map((f) => f.name)).toEqual(["VENDOR DESKS"]);
 
-    // GENERAL station card stays strictly out of fleet QUICK REF
+    // GENERAL station card stays strictly out of fleet QUICK REF and preserves mixed-case prose, notes & URL query casing
     const savedCard = await saveTextCardDocument({
       title: "DAL STATION CONTACTS",
       ataChapter: "GENERAL",
       isGeneral: true,
       effectivity: [],
       folderId: customStationFolder.id,
+      notes: "Call MCC lead before towing.",
       cardBody:
-        "MCC: (214) 555-0199\nPORTAL: [FAA DRS](https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9)"
+        "MCC Desk: (214) 555-0199\nPortal: [FAA DRS](https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9)"
     });
     expect(getQuickRefDocsForFleet("737-800")).toHaveLength(0);
-    // Exact URL path/query casing preserved while prose & [LABEL] uppercased
+    expect(savedCard.notes).toBe("Call MCC lead before towing.");
+    expect(savedCard.cardBody).toContain("MCC Desk: (214) 555-0199");
     expect(savedCard.cardBody).toContain(
-      "[FAA DRS](https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9)"
+      "Portal: [FAA DRS](https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9)"
     );
 
     // 2. Positive & Negative Aviation Phone Number Tokenization

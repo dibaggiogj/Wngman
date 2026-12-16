@@ -346,11 +346,11 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     expect(Math.abs(b1!.y - b3!.y)).toBeLessThanOrEqual(4);
     await assertCleanPortraitGeometry(page, "LIBRARY_TASKS@360x800");
 
-    // Open QR SCANNER modal -> [TORCH] + SCAN FROM PHOTO + CLOSE on 1 row, >= 44x44 px
+    // Open QR SCANNER modal -> 1fr 1fr [CLOSE] | [SCAN FROM PHOTO] footer, >= 44x44 px
     await page.click("#btn-lib-scan-qr");
     const qrFooterBtns = page.locator(".qr-scanner-actions > button");
-    await expect(qrFooterBtns).toHaveCount(3);
-    for (let i = 0; i < 3; i++) {
+    await expect(qrFooterBtns).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
       await expectTouch44(qrFooterBtns.nth(i));
     }
     await assertCleanPortraitGeometry(page, "QR_SCANNER@360x800");
@@ -364,9 +364,9 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await page.click(".cam-shutter-btn");
     await page.locator(".modal-box button", { hasText: "SAVE ON DEVICE" }).click();
     await page.locator("#page-library .doc-item-main").first().click();
-    const viewerBtns = page.locator(".doc-viewer-zoom-row > button");
-    await expect(viewerBtns).toHaveCount(6);
-    for (let i = 0; i < 6; i++) {
+    const viewerBtns = page.locator(".doc-viewer-zoom-row > button:visible");
+    await expect(viewerBtns).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
       await expectTouch44(viewerBtns.nth(i));
     }
     await assertCleanPortraitGeometry(page, "DOC_VIEWER@360x800");
