@@ -72,11 +72,8 @@ function failTorque(eq: string, error: string, substituted: string, effectiveLen
   };
 }
 
-const TORQUE_UNITS_OPTS: readonly { readonly value: TorqueUnit; readonly label: string }[] = [
-  { value: "IN-LBS", label: "IN-LBS" },
-  { value: "FT-LBS", label: "FT-LBS" },
-  { value: "N·M", label: "N·M" }
-];
+const TORQUE_UNITS_OPTS = (["IN-LBS", "FT-LBS", "N·M"] as const).map((v) => ({ value: v, label: v }));
+const torqueLbl = (m: TorqueMode): string => (m === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)");
 
 const torqueEq = (mode: TorqueMode): string =>
   mode === "set_wrench"
@@ -187,7 +184,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   let lengthUnit: TorqueLengthUnit = initLast?.lengthUnit ?? "IN";
   let activePresetId = initLast?.activePresetId ?? "";
 
-  const torqueField = numFld("inp-tool-torque-val", mode === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)", "E.G. 100");
+  const torqueField = numFld("inp-tool-torque-val", torqueLbl(mode), "E.G. 100");
   const torqueUnitField = selFld<TorqueUnit>("sel-tool-torque-unit", "TORQUE UNIT", TORQUE_UNITS_OPTS, initLast?.torqueUnit ?? "IN-LBS");
   const row1 = pairEls("tool-pair-65-35", torqueField.wrapEl, torqueUnitField.wrapEl);
 
@@ -280,7 +277,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     mode,
     (next) => {
       mode = next;
-      torqueField.labelEl.textContent = mode === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)";
+      torqueField.labelEl.textContent = torqueLbl(mode);
       persistWrench();
       recalc();
     }
@@ -403,7 +400,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       if (snap.torqueLast.mode) {
         mode = snap.torqueLast.mode;
         modeSeg.setActive(mode);
-        torqueField.labelEl.textContent = mode === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)";
+        torqueField.labelEl.textContent = torqueLbl(mode);
       }
       presetBar.refresh();
       recalc();

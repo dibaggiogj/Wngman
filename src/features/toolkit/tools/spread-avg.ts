@@ -1,5 +1,5 @@
 import { onAppEvent } from "@shared/lib/events";
-import { createFourPartToolShell, createLabeledNumberField, mkBtn, mkEl, pairEls, setHidden } from "../tool-shell";
+import { createFourPartToolShell, mkBtn, mkEl, numFld, pairEls, setHidden } from "../tool-shell";
 import {
   formatLeadingZero,
   formatSignedDelta,
@@ -150,13 +150,7 @@ export function renderTool(bodyEl: HTMLElement): void {
       mmBadge.dataset.minmaxIndex = String(idx);
       const idxWrap = pairEls("spread-idx-wrap", mkEl("span", "spread-idx-pill", `#${idx + 1}`), mmBadge);
 
-      const inp = createLabeledNumberField({
-        id: `inp-spread-r-${idx + 1}`,
-        label: "",
-        initialValue: val,
-        placeholder: `READING #${idx + 1}`,
-        textInputMode: true
-      }).inputEl;
+      const inp = numFld(`inp-spread-r-${idx + 1}`, "", `READING #${idx + 1}`, val, true).inputEl;
       inp.setAttribute("aria-label", `READING ${idx + 1}`);
       inp.addEventListener("input", () => { readings[idx] = inp.value; recalc(); });
 

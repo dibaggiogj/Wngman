@@ -174,6 +174,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(page.locator("#inp-cc-name")).toHaveValue("smoothness");
 
     await page.fill("#inp-cc-purpose", "step to gap ratio");
+    await page.click("#btn-cc-icon-toggle");
     await page.locator('.cc-ib[data-icon-id="plane"]').click();
     await page.fill("#inp-cc-expr", "STEP ");
     await page.locator('.cc-mc[data-chip-insert="/"]').click();

@@ -242,11 +242,19 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     const tswModal = document.querySelector('[data-modal-id="modal_tool_timer-stopwatch"]')!;
     expect(tswModal.querySelector("#inp-tmr-hh")).toBeNull();
     expect(tswModal.querySelector("#sw-clock-readout")!.textContent).toBe("00:00:00.0");
+    expect((tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).disabled).toBe(true);
+    expect((tswModal.querySelector("#btn-sw-lap") as HTMLButtonElement).disabled).toBe(true);
+    expect(tswModal.querySelector("#sw-splits-wrap")!.classList.contains("hidden")).toBe(true);
     (tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).click();
     (tswModal.querySelector("#btn-sw-lap") as HTMLButtonElement).click();
     expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(1);
+    expect(tswModal.querySelector("#sw-split-sub")!.classList.contains("hidden")).toBe(false);
+    (tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).click();
+    expect((tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).textContent).toBe("RESUME");
+    expect(tswModal.querySelector("#sw-state-kicker")!.classList.contains("hidden")).toBe(false);
     (tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).click();
     expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(0);
+    expect(tswModal.querySelector("#sw-splits-wrap")!.classList.contains("hidden")).toBe(true);
     closeAllModals();
   });
 
@@ -389,17 +397,25 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     expect(geom120.mmStepPx).toBe(geom80.mmStepPx);
     document.documentElement.style.setProperty("--ui-scale", "1");
 
-    // Mount RULER modal, verify neutral notice + canvas teardown on close
+    // Mount RULER modal, verify calibrated neutral notice + uncalibrated caution + canvas teardown on close
     await openToolModal("ruler");
     const rulerModal = document.querySelector('[data-modal-id="modal_tool_ruler"]')!;
     expect(rulerModal.querySelector("#ruler-ref-notice")!.textContent).toBe(
-      "REFERENCE ONLY — CALIBRATE WITH ID CARD"
+      "REFERENCE ONLY \u2022 CALIBRATED"
     );
     const canvas = rulerModal.querySelector("#ruler-canvas") as HTMLCanvasElement;
     expect(canvas.width).toBeGreaterThan(0);
     closeAllModals();
     expect(canvas.width).toBe(0);
     expect(canvas.height).toBe(0);
+
+    clearRulerCalibration();
+    await openToolModal("ruler");
+    expect(document.querySelector("#ruler-ref-notice")!.textContent).toContain(
+      "UNCALIBRATED \u2014 CALIBRATE WITH ID CARD"
+    );
+    closeAllModals();
+    saveRulerCalibration(pxPerMm, { dpr: 2, screenW: 834, screenH: 1194 }, 1_700_000_000_000);
 
     // Strict exclusion from Workspace .json AND unified downlock-backup.zip
     const wsJsonStr = JSON.stringify(buildWorkspaceBackupPayload());

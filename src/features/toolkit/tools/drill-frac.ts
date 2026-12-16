@@ -64,7 +64,7 @@ function buildDrillResult(queryNormalized: string, targetIn: number, forcedExact
     result: {
       queryNormalized,
       targetIn,
-      exactMatch: forcedExact ?? (Math.abs(deltaIn) < 0.00005 ? nearestOverall : null),
+      exactMatch: forcedExact ?? (Math.abs(deltaIn) < 0.00001 ? nearestOverall : null),
       nearestOverall,
       nearestFraction: findNearest(FRAC_ONLY_CHART, targetIn),
       nearestDrill: forcedExact ?? findNearest(DRILL_ONLY_CHART, targetIn),
@@ -111,39 +111,18 @@ export function inspectDrillOrFractionQuery(rawQuery: string): DrillQueryInspect
     targetIn = num / den;
     queryNorm = `${num}/${den}"`;
   } else {
-    const mmMatch = /^(\d+(?:\.\d+)?|\.\d+)\s*MM$/.exec(q);
-    const inMatch = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:IN|")$/.exec(q);
-    const bareDecMatch = /^(\d+(?:\.\d+)?|\.\d+)$/.exec(q);
-
-    if (mmMatch) {
-      const mmVal = Number(mmMatch[1]!);
-      if (Number.isFinite(mmVal) && mmVal > 0) {
-        targetIn = mmVal / 25.4;
-        queryNorm = `${ensureLeadingZeroText(mmMatch[1]!)} MM`;
+    const decMatch = /^(\d+(?:\.\d+)?|\.\d+)\s*(MM|IN|")?$/.exec(q);
+    if (!decMatch) return { result: null, error: "ENTER FRACTION, DECIMAL, MM, #1\u2013#60 OR A\u2013Z" };
+    const dec = Number(decMatch[1]!);
+    const unit = decMatch[2];
+    if (Number.isFinite(dec) && dec > 0) {
+      const cleanTxt = ensureLeadingZeroText(decMatch[1]!);
+      if (!unit && ((dec > 1.0 && dec <= 1.5) || (dec === 1.0 && decMatch[1]!.includes(".")))) {
+        return { result: null, error: "AMBIGUOUS 1.0\u20131.5 \u2014 APPEND IN OR MM" };
       }
-    } else if (inMatch) {
-      const dec = Number(inMatch[1]!);
-      if (Number.isFinite(dec) && dec > 0) {
-        targetIn = dec;
-        queryNorm = `${ensureLeadingZeroText(inMatch[1]!)}"`;
-      }
-    } else if (bareDecMatch) {
-      const dec = Number(bareDecMatch[1]!);
-      if (Number.isFinite(dec) && dec > 0) {
-        const cleanTxt = ensureLeadingZeroText(bareDecMatch[1]!);
-        if ((dec > 1.0 && dec <= 1.5) || (dec === 1.0 && bareDecMatch[1]!.includes("."))) {
-          return { result: null, error: "AMBIGUOUS 1.0\u20131.5 \u2014 APPEND IN OR MM" };
-        }
-        if (dec > 1.5) {
-          targetIn = dec / 25.4;
-          queryNorm = `${cleanTxt} MM`;
-        } else {
-          targetIn = dec;
-          queryNorm = `${cleanTxt}"`;
-        }
-      }
-    } else {
-      return { result: null, error: "ENTER FRACTION, DECIMAL, MM, #1\u2013#60 OR A\u2013Z" };
+      const isMm = unit === "MM" || (!unit && dec > 1.5);
+      targetIn = isMm ? dec / 25.4 : dec;
+      queryNorm = isMm ? `${cleanTxt} MM` : `${cleanTxt}"`;
     }
   }
 

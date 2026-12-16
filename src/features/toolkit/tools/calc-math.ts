@@ -175,20 +175,22 @@ export function evaluateShopCalcExpression(exprRaw: string): CalcEvalOutcome {
   const addTerms: ReducedTerm[] = [];
   const addOps: ("+" | "-")[] = [];
 
-  const firstTok = tokens[0] as CalcOperandToken;
-  let curTerm: ReducedTerm = firstTok.isPercent
-    ? {
-        value: firstTok.rawValue / 100,
-        isStandalonePercent: true,
-        rawPercentNumber: firstTok.rawValue,
-        formulaText: `(${formatLeadingZero(firstTok.rawValue)} / 100)`
-      }
-    : {
-        value: firstTok.rawValue,
-        isStandalonePercent: false,
-        rawPercentNumber: 0,
-        formulaText: formatLeadingZero(firstTok.rawValue)
-      };
+  const mkTerm = (tok: CalcOperandToken): ReducedTerm =>
+    tok.isPercent
+      ? {
+          value: tok.rawValue / 100,
+          isStandalonePercent: true,
+          rawPercentNumber: tok.rawValue,
+          formulaText: `(${formatLeadingZero(tok.rawValue)} / 100)`
+        }
+      : {
+          value: tok.rawValue,
+          isStandalonePercent: false,
+          rawPercentNumber: 0,
+          formulaText: formatLeadingZero(tok.rawValue)
+        };
+
+  let curTerm = mkTerm(tokens[0] as CalcOperandToken);
 
   for (let idx = 1; idx < tokens.length; idx += 2) {
     const opTok = tokens[idx] as CalcOpToken;
@@ -200,13 +202,9 @@ export function evaluateShopCalcExpression(exprRaw: string): CalcEvalOutcome {
         ? `(${formatLeadingZero(rhsTok.rawValue)} / 100)`
         : formatLeadingZero(rhsTok.rawValue);
 
-      if (opTok.op === "/" && rhsVal === 0) {
-        return { ok: false, error: "DIVISION BY ZERO" };
-      }
+      if (opTok.op === "/" && rhsVal === 0) return { ok: false, error: "DIVISION BY ZERO" };
       const combined = opTok.op === "*" ? curTerm.value * rhsVal : curTerm.value / rhsVal;
-      if (!Number.isFinite(combined)) {
-        return { ok: false, error: "VALUE OUT OF RANGE" };
-      }
+      if (!Number.isFinite(combined)) return { ok: false, error: "VALUE OUT OF RANGE" };
       curTerm = {
         value: normalizeZero(combined),
         isStandalonePercent: false,
@@ -216,19 +214,7 @@ export function evaluateShopCalcExpression(exprRaw: string): CalcEvalOutcome {
     } else {
       addTerms.push(curTerm);
       addOps.push(opTok.op);
-      curTerm = rhsTok.isPercent
-        ? {
-            value: rhsTok.rawValue / 100,
-            isStandalonePercent: true,
-            rawPercentNumber: rhsTok.rawValue,
-            formulaText: `(${formatLeadingZero(rhsTok.rawValue)} / 100)`
-          }
-        : {
-            value: rhsTok.rawValue,
-            isStandalonePercent: false,
-            rawPercentNumber: 0,
-            formulaText: formatLeadingZero(rhsTok.rawValue)
-          };
+      curTerm = mkTerm(rhsTok);
     }
   }
   addTerms.push(curTerm);

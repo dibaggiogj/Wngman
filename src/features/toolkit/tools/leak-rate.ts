@@ -1,13 +1,15 @@
 import {
   createFourPartToolShell,
-  createLabeledNumberField,
   createSectionHeadWithAction,
   mkBtn,
   mkEl,
+  numFld,
   pairEls,
   parseStrictToolDecimal,
   setBtnActive
 } from "../tool-shell";
+
+const LEAK_EQ = "\u0394PSI = PSI_start \u2212 PSI_end   |   PSI/MIN = \u0394PSI / (T_sec / 60)   |   PSI/HR = PSI/MIN \u00d7 60";
 
 export interface LeakRateInput {
   readonly startPsi: number;
@@ -31,19 +33,9 @@ export interface LeakRateResult {
 
 export function computeLeakRate(input: LeakRateInput): LeakRateResult {
   const { startPsi, endPsi, minutes, seconds } = input;
-  const eq = "\u0394PSI = PSI_start \u2212 PSI_end   |   PSI/MIN = \u0394PSI / (T_sec / 60)   |   PSI/HR = PSI/MIN \u00d7 60";
-
   const fail = (error: string, substituted: string, deltaPsi = 0): LeakRateResult => ({
-    ok: false,
-    isPressureRise: false,
-    error,
-    deltaPsi,
-    elapsedSeconds: 0,
-    elapsedMinutes: 0,
-    psiPerMin: 0,
-    psiPerHr: 0,
-    equation: eq,
-    substituted
+    ok: false, isPressureRise: false, error, deltaPsi,
+    elapsedSeconds: 0, elapsedMinutes: 0, psiPerMin: 0, psiPerHr: 0, equation: LEAK_EQ, substituted
   });
 
   if (!Number.isFinite(startPsi) || !Number.isFinite(endPsi)) return fail("ENTER START & END PSI", "START & END PSI");
@@ -65,7 +57,7 @@ export function computeLeakRate(input: LeakRateInput): LeakRateResult {
     elapsedMinutes,
     psiPerMin,
     psiPerHr,
-    equation: eq,
+    equation: LEAK_EQ,
     substituted: `\u0394PSI = ${startPsi.toFixed(1)} \u2212 ${endPsi.toFixed(1)} = ${deltaPsi.toFixed(2)} PSI over ${elapsedSeconds.toFixed(0)}s (${elapsedMinutes.toFixed(2)} min) \u2192 ${psiPerMin.toFixed(2)} PSI/MIN (${psiPerHr.toFixed(1)} PSI/HR)`
   };
 }
@@ -87,16 +79,16 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     startField.inputEl.focus();
   });
 
-  const startField = createLabeledNumberField({ id: "inp-tool-leak-start", label: "START PSI", initialValue: "", placeholder: "45.0" });
-  const endField = createLabeledNumberField({ id: "inp-tool-leak-end", label: "END PSI", initialValue: "", placeholder: "42.5" });
+  const startField = numFld("inp-tool-leak-start", "START PSI", "45.0");
+  const endField = numFld("inp-tool-leak-end", "END PSI", "42.5");
   const psiRow = pairEls("tool-pair-2", startField.wrapEl, endField.wrapEl);
 
   const timeLbl = mkEl("label", undefined, "ELAPSED TIME (MIN : SEC)");
   timeLbl.htmlFor = "inp-tool-leak-min";
 
-  const minField = createLabeledNumberField({ id: "inp-tool-leak-min", label: "", initialValue: "", placeholder: "MM", numericOnly: true });
+  const minField = numFld("inp-tool-leak-min", "", "MM", "", false, undefined, true);
   minField.inputEl.setAttribute("aria-label", "ELAPSED MINUTES");
-  const secField = createLabeledNumberField({ id: "inp-tool-leak-sec", label: "", initialValue: "", placeholder: "SS", numericOnly: true });
+  const secField = numFld("inp-tool-leak-sec", "", "SS", "", false, undefined, true);
   secField.inputEl.setAttribute("aria-label", "ELAPSED SECONDS");
 
   const timerBtn = mkBtn("btn-secondary tool-min44", "START", undefined, "btn-leak-timer");
@@ -170,7 +162,6 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       setBtnActive(btn, hasTime && secs === 0 && Math.abs(mins - pMin) < 1e-6);
     }
 
-    const eq = "\u0394PSI = PSI_start \u2212 PSI_end   |   PSI/MIN = \u0394PSI / (T_sec / 60)   |   PSI/HR = PSI/MIN \u00d7 60";
     const startPsi = parseStrictToolDecimal(rawStart);
     const endPsi = parseStrictToolDecimal(rawEnd);
     const hasSyntaxErr =
@@ -180,7 +171,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       (rawSec.length > 0 && (!Number.isFinite(secs) || secs < 0));
 
     if ((!rawStart || !rawEnd || !hasTime) && !hasSyntaxErr) {
-      shell.setFormula(eq, "ENTER START PSI, END PSI & ELAPSED TIME");
+      shell.setFormula(LEAK_EQ, "ENTER START PSI, END PSI & ELAPSED TIME");
       shell.setOutput({ label: "LEAK / DECAY RATE", primary: "---", state: "idle" });
       return;
     }

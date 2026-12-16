@@ -11,74 +11,21 @@ import {
 } from "../tool-shell";
 import { formatLeadingZero } from "./calc-math";
 
-export type UnitCategory =
-  | "torque"
-  | "pressure"
-  | "temp"
-  | "length"
-  | "weight"
-  | "volume";
+export type UnitCategory = "torque" | "pressure" | "temp" | "length" | "weight" | "volume";
 
-export interface UnitDefinition {
-  readonly code: string;
-  readonly label: string;
-  readonly toBaseFactor?: number;
-}
-
-const uDef = (code: string, toBaseFactor?: number): UnitDefinition => ({
-  code,
-  label: code,
-  ...(toBaseFactor !== undefined ? { toBaseFactor } : {})
-});
-
-export const UNIT_CATEGORIES: Readonly<
-  Record<
-    UnitCategory,
-    {
-      readonly label: string;
-      readonly baseCode: string;
-      readonly units: readonly UnitDefinition[];
-    }
-  >
-> = {
-  torque: {
-    label: "TORQUE",
-    baseCode: "FT-LBS",
-    units: [uDef("IN-LBS", 1 / 12), uDef("FT-LBS", 1), uDef("N·M", 1 / 1.35581795)]
-  },
-  pressure: {
-    label: "PRESSURE",
-    baseCode: "KPA",
-    units: [uDef("PSI", 6.89475729), uDef("BAR", 100), uDef("KPA", 1), uDef("INHG", 3.386389)]
-  },
-  temp: {
-    label: "TEMP",
-    baseCode: "°C",
-    units: [uDef("°F"), uDef("°C")]
-  },
-  length: {
-    label: "LENGTH",
-    baseCode: "MM",
-    units: [uDef("IN", 25.4), uDef("MM", 1), uDef("CM", 10), uDef("FT", 304.8), uDef("M", 1000)]
-  },
-  weight: {
-    label: "WEIGHT",
-    baseCode: "KG",
-    units: [uDef("LBS", 0.45359237), uDef("KG", 1), uDef("OZ", 0.45359237 / 16), uDef("G", 0.001)]
-  },
-  volume: {
-    label: "VOLUME",
-    baseCode: "L",
-    units: [uDef("US GAL", 3.78541178), uDef("L", 1), uDef("QTS", 0.946352946), uDef("FL OZ", 3.78541178 / 128), uDef("ML", 0.001)]
-  }
+const UNIT_CATEGORIES: Readonly<Record<UnitCategory, readonly (readonly [string, number?])[]>> = {
+  torque: [["IN-LBS", 1 / 12], ["FT-LBS", 1], ["N·M", 1 / 1.35581795]],
+  pressure: [["PSI", 6.89475729], ["BAR", 100], ["KPA", 1], ["INHG", 3.386389]],
+  temp: [["°F"], ["°C"]],
+  length: [["IN", 25.4], ["MM", 1], ["CM", 10], ["FT", 304.8], ["M", 1000]],
+  weight: [["LBS", 0.45359237], ["KG", 1], ["OZ", 0.45359237 / 16], ["G", 0.001]],
+  volume: [["US GAL", 3.78541178], ["L", 1], ["QTS", 0.946352946], ["FL OZ", 3.78541178 / 128], ["ML", 0.001]]
 };
 
 export interface UnitConversionResult {
   readonly ok: boolean;
   readonly value: number;
   readonly allInCategory: readonly { readonly code: string; readonly value: number }[];
-  readonly equation: string;
-  readonly substituted: string;
 }
 
 const fmtUnitVal = (n: number): string => {
@@ -92,56 +39,29 @@ export function convertAviationUnits(
   fromCode: string,
   toCode: string
 ): UnitConversionResult {
-  if (!Number.isFinite(value)) {
-    return {
-      ok: false,
-      value: 0,
-      allInCategory: [],
-      equation: "SELECT UNITS AND ENTER A NUMERIC VALUE",
-      substituted: "AWAITING NUMERIC INPUT"
-    };
-  }
+  if (!Number.isFinite(value)) return { ok: false, value: 0, allInCategory: [] };
 
   if (category === "temp") {
     const celsius = fromCode === "°F" ? ((value - 32) * 5) / 9 : value;
     const fahrenheit = (celsius * 9) / 5 + 32;
-    const out = toCode === "°F" ? fahrenheit : celsius;
-    const eq =
-      fromCode === "°F" && toCode === "°C"
-        ? "°C = (°F \u2212 32) \u00d7 5 / 9"
-        : fromCode === "°C" && toCode === "°F"
-          ? "°F = (°C \u00d7 9 / 5) + 32"
-          : "T_out = T_in";
     return {
       ok: true,
-      value: out,
+      value: toCode === "°F" ? fahrenheit : celsius,
       allInCategory: [
         { code: "°F", value: fahrenheit },
         { code: "°C", value: celsius }
-      ],
-      equation: eq,
-      substituted: `${fmtUnitVal(value)} ${fromCode} = ${fmtUnitVal(out)} ${toCode}`
+      ]
     };
   }
 
-  const cat = UNIT_CATEGORIES[category];
-  const fromDef = cat.units.find((u) => u.code === fromCode) ?? cat.units[0]!;
-  const toDef = cat.units.find((u) => u.code === toCode) ?? cat.units[1] ?? cat.units[0]!;
-  const fromFactor = fromDef.toBaseFactor ?? 1;
-  const toFactor = toDef.toBaseFactor ?? 1;
+  const units = UNIT_CATEGORIES[category];
+  const fromFactor = (units.find((u) => u[0] === fromCode) ?? units[0]!)[1] ?? 1;
+  const toFactor = (units.find((u) => u[0] === toCode) ?? units[1] ?? units[0]!)[1] ?? 1;
   const baseVal = value * fromFactor;
-  const factor = fromFactor / toFactor;
-  const out = value * factor;
-
   return {
     ok: true,
-    value: out,
-    allInCategory: cat.units.map((u) => ({
-      code: u.code,
-      value: baseVal / (u.toBaseFactor ?? 1)
-    })),
-    equation: `1 ${fromDef.code} = ${fmtUnitVal(factor)} ${toDef.code}`,
-    substituted: `${fmtUnitVal(value)} ${fromDef.code} \u00d7 ${fmtUnitVal(factor)} = ${fmtUnitVal(out)} ${toDef.code}`
+    value: baseVal / toFactor,
+    allInCategory: units.map(([code, f = 1]) => ({ code, value: baseVal / f }))
   };
 }
 
@@ -154,7 +74,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   const catButtons = new Map<UnitCategory, HTMLButtonElement>();
 
   for (const catKey of catOrder) {
-    const btn = mkBtn("tool-chip-btn", UNIT_CATEGORIES[catKey].label, () => {
+    const btn = mkBtn("tool-chip-btn", catKey.toUpperCase(), () => {
       activeCat = catKey;
       for (const [k, b] of catButtons.entries()) setBtnActive(b, k === activeCat);
       populateUnitSelects();
@@ -183,19 +103,17 @@ export function renderTool(bodyEl: HTMLElement): void {
   shell.inputsEl.append(catGrid, valField.wrapEl, pairEls("units-swap-row", fromSelect.wrapEl, swapBtn, toSelect.wrapEl));
 
   const populateUnitSelects = (): void => {
-    const units = UNIT_CATEGORIES[activeCat].units;
+    const units = UNIT_CATEGORIES[activeCat];
     fromSelect.selectEl.replaceChildren();
     toSelect.selectEl.replaceChildren();
-    for (const u of units) {
+    for (const [code] of units) {
       const o1 = document.createElement("option");
-      o1.value = u.code;
-      o1.textContent = u.label;
-      const o2 = o1.cloneNode(true) as HTMLOptionElement;
+      o1.value = o1.textContent = code;
       fromSelect.selectEl.appendChild(o1);
-      toSelect.selectEl.appendChild(o2);
+      toSelect.selectEl.appendChild(o1.cloneNode(true));
     }
-    fromSelect.selectEl.value = units[0]!.code;
-    toSelect.selectEl.value = (units[1] ?? units[0]!).code;
+    fromSelect.selectEl.value = units[0]![0];
+    toSelect.selectEl.value = (units[1] ?? units[0]!)[0];
   };
 
   const recalc = (): void => {

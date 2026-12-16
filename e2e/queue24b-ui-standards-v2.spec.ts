@@ -448,14 +448,20 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     await expect(page.locator(".tool-svg-diagram svg text").last()).toHaveText("FASTENER");
     await page.click(".modal-close-x");
 
+    await expect(
+      page.locator('#page-library .toolbox-tool-card[data-tool-id="drill-frac"] .toolbox-tool-purpose')
+    ).toContainText("Fraction, decimal inch, MM, number (#1–#60)");
     await page.click('.toolbox-tool-card[data-tool-id="drill-frac"]');
-    await expect(page.locator(".tool-purpose-banner")).toContainText("US fractions");
+    await expect(page.locator(".tool-purpose-banner")).toHaveCount(0);
+    await expect(page.locator("#inp-tool-drill-query")).toBeVisible();
     await page.click(".modal-close-x");
 
+    await expect(
+      page.locator('#page-library .toolbox-tool-card[data-tool-id="electrical"] .toolbox-tool-purpose')
+    ).toContainText("voltage, current, resistance & power solver");
     await page.click('.toolbox-tool-card[data-tool-id="electrical"]');
-    await expect(page.locator(".tool-purpose-banner")).toContainText(
-      "Ohm's law (any 2 of V/I/R/P)"
-    );
+    await expect(page.locator(".tool-purpose-banner")).toHaveCount(0);
+    await expect(page.locator('[data-preset-kind="electrical"]')).toBeVisible();
     await page.click(".modal-close-x");
 
     // 3. Q24B.3: Collapsible NOTEPAD, LIVE BOARD Option B, WAO-1 quiet STATUS, CD-1, LO-4, LO-6, LO-7, G-4 operational chrome diet

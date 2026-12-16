@@ -1,12 +1,13 @@
 import {
   createFourPartToolShell,
-  createLabeledSelectField,
-  createSegmentedPillBar
+  createSegmentedPillBar,
+  selFld
 } from "../tool-shell";
 import { formatFixedLeadingZero } from "./calc-math";
 import {
   calculateTapAndClearance,
   THREAD_CATALOG,
+  type StandardDrillBit,
   type ThreadSystem
 } from "./tap-clear-data";
 
@@ -17,17 +18,9 @@ export function renderTool(bodyEl: HTMLElement): void {
   let toughMaterial = false;
 
   const getOptionsForSystem = (sys: ThreadSystem) =>
-    THREAD_CATALOG.filter((t) => t.system === sys).map((t) => ({
-      value: t.id,
-      label: t.label
-    }));
+    THREAD_CATALOG.filter((t) => t.system === sys).map((t) => ({ value: t.id, label: t.label }));
 
-  const sizeField = createLabeledSelectField({
-    id: "sel-tap-thread-size",
-    label: "THREAD SIZE & PITCH",
-    options: getOptionsForSystem("imperial"),
-    initialValue: "1/4-20"
-  });
+  const sizeField = selFld("sel-tap-thread-size", "THREAD SIZE & PITCH", getOptionsForSystem("imperial"), "1/4-20");
 
   const rebuildSelect = (nextSys: ThreadSystem, defaultId: string): void => {
     sizeField.selectEl.replaceChildren();
@@ -68,47 +61,29 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   shell.inputsEl.append(sysTabs.rowEl, sizeField.wrapEl, matTabs.rowEl);
 
+  const fmtIn = (v: number): string => `${formatFixedLeadingZero(v, 4)}"`;
+  const fmtMm = (v: number): string => `${formatFixedLeadingZero(v, 2)} MM`;
+  const fmtBit = (b: Pick<StandardDrillBit, "label" | "decimalIn" | "mm">, metric: boolean, sep: string): string =>
+    metric ? `${b.label} (${fmtIn(b.decimalIn)})` : `${b.label} ${sep} ${fmtIn(b.decimalIn)} (${fmtMm(b.mm)})`;
+
   const recalc = (): void => {
     const res = calculateTapAndClearance(sizeField.selectEl.value, toughMaterial);
-    if (!res) {
-      shell.setOutput({ label: "SELECT THREAD SIZE", primary: "---", state: "idle" });
-      return;
-    }
+    if (!res) return shell.setOutput({ label: "SELECT THREAD SIZE", primary: "---", state: "idle" });
 
     const d = res.recommendedDrill;
-    const actPctStr = `${formatFixedLeadingZero(res.actualEngagementPct, 1)}%`;
     const isMetric = res.thread.system === "metric";
-    const primary = isMetric
-      ? `${d.label} (${formatFixedLeadingZero(d.decimalIn, 4)}")`
-      : `${d.label} \u2014 ${formatFixedLeadingZero(d.decimalIn, 4)}" (${formatFixedLeadingZero(d.mm, 2)} MM)`;
-
     shell.setOutput({
       label: `CUT-TAP DRILL \u2022 ${res.thread.label}`,
-      primary,
+      primary: fmtBit(d, isMetric, "\u2014"),
       copyText: d.label,
       secondary: [
-        {
-          label: "ACTUAL ENGAGEMENT",
-          value: `${actPctStr} (TARGET ${res.targetEngagementPct}%)`
-        },
+        { label: "ACTUAL ENGAGEMENT", value: `${formatFixedLeadingZero(res.actualEngagementPct, 1)}% (TARGET ${res.targetEngagementPct}%)` },
         {
           label: "IDEAL TAP BORE",
-          value: isMetric
-            ? `${formatFixedLeadingZero(res.idealTapDrillMm, 2)} MM (${formatFixedLeadingZero(res.idealTapDrillIn, 4)}")`
-            : `${formatFixedLeadingZero(res.idealTapDrillIn, 4)}" (${formatFixedLeadingZero(res.idealTapDrillMm, 2)} MM)`
+          value: isMetric ? `${fmtMm(res.idealTapDrillMm)} (${fmtIn(res.idealTapDrillIn)})` : `${fmtIn(res.idealTapDrillIn)} (${fmtMm(res.idealTapDrillMm)})`
         },
-        {
-          label: "CLOSE-FIT CLEARANCE",
-          value: isMetric
-            ? `${res.closeFit.label} (${formatFixedLeadingZero(res.closeFit.decimalIn, 4)}")`
-            : `${res.closeFit.label} \u2022 ${formatFixedLeadingZero(res.closeFit.decimalIn, 4)}" (${formatFixedLeadingZero(res.closeFit.mm, 2)} MM)`
-        },
-        {
-          label: "FREE-FIT CLEARANCE",
-          value: isMetric
-            ? `${res.freeFit.label} (${formatFixedLeadingZero(res.freeFit.decimalIn, 4)}")`
-            : `${res.freeFit.label} \u2022 ${formatFixedLeadingZero(res.freeFit.decimalIn, 4)}" (${formatFixedLeadingZero(res.freeFit.mm, 2)} MM)`
-        }
+        { label: "CLOSE-FIT CLEARANCE", value: fmtBit(res.closeFit, isMetric, "\u2022") },
+        { label: "FREE-FIT CLEARANCE", value: fmtBit(res.freeFit, isMetric, "\u2022") }
       ]
     });
   };

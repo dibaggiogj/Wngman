@@ -47,81 +47,42 @@ export function computeCardCssPxFromPxPerMm(pxPerMm: number): number {
   return clampPxPerMm(pxPerMm) * ISO_ID1_LONG_MM;
 }
 
+const posNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+
 export function readCurrentDisplayMetrics(): DisplayMetricsSnapshot {
-  const dpr =
-    typeof window !== "undefined" &&
-    typeof window.devicePixelRatio === "number" &&
-    Number.isFinite(window.devicePixelRatio) &&
-    window.devicePixelRatio > 0
-      ? Number(window.devicePixelRatio.toFixed(4))
-      : 1;
-
-  const screenW =
-    typeof window !== "undefined" &&
-    window.screen &&
-    typeof window.screen.width === "number" &&
-    window.screen.width > 0
-      ? Math.round(window.screen.width)
-      : 1024;
-
-  const screenH =
-    typeof window !== "undefined" &&
-    window.screen &&
-    typeof window.screen.height === "number" &&
-    window.screen.height > 0
-      ? Math.round(window.screen.height)
-      : 768;
-
+  const w = typeof window !== "undefined" ? window : undefined;
+  const dpr = posNum(w?.devicePixelRatio) ? Number(w.devicePixelRatio.toFixed(4)) : 1;
+  const screenW = posNum(w?.screen?.width) ? Math.round(w.screen.width) : 1024;
+  const screenH = posNum(w?.screen?.height) ? Math.round(w.screen.height) : 768;
   return { dpr, screenW, screenH };
 }
 
-/**
- * Compares devicePixelRatio and rotation-invariant sorted screen bounds
- * (min(screenW, screenH), max(screenW, screenH)) so rotating an iPad portrait <-> landscape
- * never false-triggers DISPLAY CHANGED — RECALIBRATE, while Display Zoom, browser zoom,
- * or moving to an external display triggers the amber drift alert immediately.
- */
 export function hasDisplayMetricsDrifted(
   cal: RulerCalibrationRecord,
   current: DisplayMetricsSnapshot = readCurrentDisplayMetrics()
 ): boolean {
-  if (Math.abs(current.dpr - cal.dpr) > 0.01) return true;
-  const calMin = Math.min(cal.screenW, cal.screenH);
-  const calMax = Math.max(cal.screenW, cal.screenH);
-  const curMin = Math.min(current.screenW, current.screenH);
-  const curMax = Math.max(current.screenW, current.screenH);
-  return calMin !== curMin || calMax !== curMax;
+  return (
+    Math.abs(current.dpr - cal.dpr) > 0.01 ||
+    Math.min(cal.screenW, cal.screenH) !== Math.min(current.screenW, current.screenH) ||
+    Math.max(cal.screenW, cal.screenH) !== Math.max(current.screenW, current.screenH)
+  );
 }
 
 function sanitizeCalibrationRecord(raw: unknown): RulerCalibrationRecord | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const obj = raw as Partial<RulerCalibrationRecord>;
+  const o = raw as Partial<RulerCalibrationRecord>;
   if (
-    typeof obj.pxPerMm !== "number" ||
-    !Number.isFinite(obj.pxPerMm) ||
-    obj.pxPerMm < MIN_CSS_PX_PER_MM ||
-    obj.pxPerMm > MAX_CSS_PX_PER_MM ||
-    typeof obj.dpr !== "number" ||
-    !Number.isFinite(obj.dpr) ||
-    obj.dpr <= 0 ||
-    typeof obj.screenW !== "number" ||
-    !Number.isFinite(obj.screenW) ||
-    obj.screenW <= 0 ||
-    typeof obj.screenH !== "number" ||
-    !Number.isFinite(obj.screenH) ||
-    obj.screenH <= 0
+    !posNum(o.pxPerMm) || o.pxPerMm < MIN_CSS_PX_PER_MM || o.pxPerMm > MAX_CSS_PX_PER_MM ||
+    !posNum(o.dpr) || !posNum(o.screenW) || !posNum(o.screenH)
   ) {
     return null;
   }
   return {
-    pxPerMm: clampPxPerMm(obj.pxPerMm),
-    dpr: Number(obj.dpr.toFixed(4)),
-    screenW: Math.round(obj.screenW),
-    screenH: Math.round(obj.screenH),
-    calibratedAt:
-      typeof obj.calibratedAt === "number" && Number.isFinite(obj.calibratedAt)
-        ? Math.floor(obj.calibratedAt)
-        : 0
+    pxPerMm: clampPxPerMm(o.pxPerMm),
+    dpr: Number(o.dpr.toFixed(4)),
+    screenW: Math.round(o.screenW),
+    screenH: Math.round(o.screenH),
+    calibratedAt: posNum(o.calibratedAt) ? Math.floor(o.calibratedAt) : 0
   };
 }
 

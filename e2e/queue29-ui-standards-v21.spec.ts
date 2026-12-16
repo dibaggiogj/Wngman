@@ -423,14 +423,13 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await shortTorqueModal.locator(".modal-close-x").click();
     await page.setViewportSize({ width: 360, height: 800 });
 
-    // Q29.4 / Q35.1: TOOL BOX mobile portrait checks (STOPWATCH + CALC | CUSTOM)
+    // Q29.4 / Q35.1 / Q39.3: TOOL BOX mobile portrait checks (STOPWATCH + CALC | CUSTOM)
     await page.click('.toolbox-tool-card[data-tool-id="timer-stopwatch"]');
     const tswModal = page.locator('[data-modal-id="modal_tool_timer-stopwatch"]');
-    const lapsEmptyOk = await tswModal.locator("#sw-splits-list").evaluate((list) => {
-      const cs = window.getComputedStyle(list.querySelector(".q19-neutral-banner")!);
-      return cs.textAlign === "center" && parseFloat(cs.paddingTop) >= 12 && parseFloat(cs.paddingLeft) >= 10;
-    });
-    expect(lapsEmptyOk, "NO LAPS RECORDED YET centered and padded").toBe(true);
+    await expect(tswModal.locator("#sw-clock-card")).toHaveClass(/is-idle/);
+    await expect(tswModal.locator("#sw-splits-wrap")).toBeHidden();
+    await expect(tswModal.locator("#btn-sw-reset")).toBeDisabled();
+    await expect(tswModal.locator("#btn-sw-lap")).toBeDisabled();
     await tswModal.locator(".modal-close-x").click();
 
     await page.click('.toolbox-tool-card[data-tool-id="calc"]');
@@ -450,10 +449,10 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click('.toolbox-tool-card[data-tool-id="torque"]');
     const torqueModal = page.locator('[data-modal-id="modal_tool_torque"]');
     const torqueChipOrder = await torqueModal.evaluate((box) => {
+      const lenRect = box.querySelector("#btn-torque-unit-in")!.getBoundingClientRect();
       const angleRect = box.querySelector("#inp-tool-torque-angle")!.getBoundingClientRect();
-      const chipRect = box.querySelector(".tool-chip-row")!.getBoundingClientRect();
-      const unitRect = box.querySelector("#sel-tool-torque-len-unit")!.getBoundingClientRect();
-      return angleRect.bottom <= chipRect.top + 2 && chipRect.bottom <= unitRect.top + 2;
+      const chip0Rect = box.querySelector('.torque-angle-row .tool-chip-btn')!.getBoundingClientRect();
+      return lenRect.bottom <= angleRect.top + 2 && angleRect.right <= chip0Rect.left + 2;
     });
     expect(torqueChipOrder).toBe(true);
     const chip90 = torqueModal.getByRole("button", { name: "SET ANGLE 90 DEGREES" });
@@ -463,12 +462,14 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
 
     await page.click('.toolbox-tool-card[data-tool-id="mix-ratio"]');
     const mixModal = page.locator('[data-modal-id="modal_tool_mix-ratio"]');
-    await expect(mixModal.locator(".mode-tab-btn").nth(1)).toHaveText("GIVEN PART A → ADD B");
+    await expect(mixModal.locator("#btn-mix-mode-part-a")).toHaveText("GIVEN PART A → ADD B");
     await expect(mixModal.locator(".tool-chip-btn", { hasText: "100:10" })).toHaveClass(/active/);
     await mixModal.locator(".modal-close-x").click();
 
     await page.click('.toolbox-tool-card[data-tool-id="drill-frac"]');
     const drillModal = page.locator('[data-modal-id="modal_tool_drill-frac"]');
+    await expect(drillModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
+    await drillModal.getByRole("button", { name: "#30", exact: true }).click();
     await expect(drillModal.getByRole("button", { name: "#30", exact: true })).toHaveClass(/active/);
     await drillModal.getByRole("button", { name: "3/16", exact: true }).click();
     await expect(drillModal.getByRole("button", { name: "3/16", exact: true })).toHaveClass(/active/);
@@ -476,6 +477,8 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
 
     await page.click('.toolbox-tool-card[data-tool-id="leak-rate"]');
     const leakModal = page.locator('[data-modal-id="modal_tool_leak-rate"]');
+    await expect(leakModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
+    await leakModal.getByRole("button", { name: "5 MIN", exact: true }).click();
     await expect(leakModal.getByRole("button", { name: "5 MIN", exact: true })).toHaveClass(/active/);
     await leakModal.getByRole("button", { name: "15 MIN", exact: true }).click();
     await expect(leakModal.getByRole("button", { name: "15 MIN", exact: true })).toHaveClass(/active/);
@@ -498,10 +501,16 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     ).toBe("nowrap");
     await tapModal.locator(".modal-close-x").click();
 
+    await expect(
+      page.locator('#page-library .toolbox-tool-card[data-tool-id="spread-avg"] .toolbox-tool-purpose')
+    ).toContainText("signed Δ from avg");
+    await expect(
+      page.locator('#page-library .toolbox-tool-card[data-tool-id="spread-avg"] .toolbox-tool-purpose')
+    ).not.toContainText("δ");
     await page.click('.toolbox-tool-card[data-tool-id="spread-avg"]');
     const spreadModal = page.locator('[data-modal-id="modal_tool_spread-avg"]');
-    await expect(spreadModal.locator(".tool-purpose-banner")).toContainText("signed Δ from avg");
-    await expect(spreadModal.locator(".tool-purpose-banner")).not.toContainText("δ");
+    await expect(spreadModal.locator(".tool-purpose-banner")).toHaveCount(0);
+    await expect(spreadModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
     await spreadModal.locator(".modal-close-x").click();
 
     // 4. Q29.2.B & Q29.3.6: CREW LOBBIES SHARE QR icon parity, 100%-width Compact CREW COMMS VOICE, dimmed standby toggles & POCKET LOCK separator

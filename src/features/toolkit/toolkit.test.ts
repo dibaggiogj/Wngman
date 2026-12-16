@@ -62,9 +62,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       await openToolModal(entry.id);
       const modal = document.querySelector(`[data-modal-id="modal_tool_${entry.id}"]`);
       expect(modal, `${entry.id} modal mounted`).not.toBeNull();
-      if (entry.id !== "timer-stopwatch" && entry.id !== "magnifier" && entry.id !== "ruler") {
-        expect(modal!.querySelector(".tool-purpose-banner")).toBeNull();
-      }
+      expect(modal!.querySelector(".tool-purpose-banner")).toBeNull();
       if (entry.id === "calc") {
         expect(modal!.querySelector("#btn-calc-tab-std")!.classList.contains("active")).toBe(true);
         expect(modal!.querySelector("#calc-custom-pane")!.classList.contains("hidden")).toBe(true);

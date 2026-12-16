@@ -89,6 +89,37 @@ export function setHidden(el: HTMLElement | undefined | null, hide: boolean): vo
   el?.classList.toggle("hidden", hide);
 }
 
+export function bindPointerDrag(
+  el: HTMLElement,
+  canDrag: () => boolean,
+  onStart: (ev: PointerEvent) => void,
+  onMove: (ev: PointerEvent) => void
+): { readonly end: () => void; readonly dispose: () => void } {
+  let pid: number | null = null;
+  const end = (matchPid?: number): void => {
+    if (pid === null || (matchPid !== undefined && matchPid !== pid)) return;
+    const old = pid;
+    pid = null;
+    try { el.releasePointerCapture(old); } catch { /* ignore */ }
+  };
+  el.addEventListener("contextmenu", (ev) => { if (canDrag()) ev.preventDefault(); });
+  el.addEventListener("pointerdown", (ev) => {
+    if (!canDrag() || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    pid = ev.pointerId;
+    try { el.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+    onStart(ev);
+  });
+  el.addEventListener("pointermove", (ev) => {
+    if (canDrag() && ev.pointerId === pid) onMove(ev);
+  });
+  el.addEventListener("pointerup", (ev) => end(ev.pointerId));
+  el.addEventListener("pointercancel", (ev) => end(ev.pointerId));
+  el.addEventListener("lostpointercapture", () => end());
+  const onBlur = (): void => end();
+  window.addEventListener("blur", onBlur);
+  return { end, dispose: () => { end(); window.removeEventListener("blur", onBlur); } };
+}
+
 export function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Readonly<Record<string, string>>,
@@ -473,35 +504,35 @@ export function ensureLeadingZeroText(raw: string): string {
   return raw.trim().replace(/^([+-]?)\.(\d)/, "$10.$2").replace(/^-0(?:\.0+)?$/, "0");
 }
 
-export function createLabeledNumberField(params: {
-  readonly id: string;
-  readonly label: string;
-  readonly initialValue: string;
-  readonly placeholder?: string;
-  readonly textInputMode?: boolean;
-  readonly numericOnly?: boolean;
-  readonly maxLength?: number;
-}): {
+export function numFld(
+  id: string,
+  label: string,
+  placeholder: string,
+  initialValue = "",
+  textInputMode = false,
+  maxLength?: number,
+  numericOnly = false
+): {
   readonly wrapEl: HTMLDivElement;
   readonly labelEl: HTMLLabelElement;
   readonly inputEl: HTMLInputElement;
 } {
   const wrapEl = mkEl("div", "field-group");
-  const labelEl = mkEl("label", undefined, params.label || undefined);
-  if (params.label) {
-    labelEl.htmlFor = params.id;
+  const labelEl = mkEl("label", undefined, label || undefined);
+  if (label) {
+    labelEl.htmlFor = id;
     wrapEl.appendChild(labelEl);
   }
-  const inputEl = mkEl("input", undefined, undefined, params.id);
+  const inputEl = mkEl("input", undefined, undefined, id);
   inputEl.type = "text";
-  inputEl.inputMode = params.numericOnly ? "numeric" : params.textInputMode ? "text" : "decimal";
+  inputEl.inputMode = numericOnly ? "numeric" : textInputMode ? "text" : "decimal";
   inputEl.autocomplete = "off";
   inputEl.autocapitalize = "characters";
   inputEl.setAttribute("autocorrect", "off");
   inputEl.spellcheck = false;
-  if (params.maxLength) inputEl.maxLength = params.maxLength;
-  inputEl.value = params.initialValue;
-  if (params.placeholder) inputEl.placeholder = params.placeholder;
+  if (maxLength) inputEl.maxLength = maxLength;
+  inputEl.value = initialValue;
+  if (placeholder) inputEl.placeholder = placeholder;
   wrapEl.appendChild(inputEl);
   return { wrapEl, labelEl, inputEl };
 }
@@ -527,53 +558,22 @@ export function createClearableInputField(params: {
   return { wrapEl: pairEls("field-group", head.rowEl, inputEl), labelEl: head.labelEl, inputEl };
 }
 
-export function createLabeledSelectField<T extends string>(params: {
-  readonly id: string;
-  readonly label: string;
-  readonly options: readonly { readonly value: T; readonly label: string }[];
-  readonly initialValue: T;
-}): { readonly wrapEl: HTMLDivElement; readonly selectEl: HTMLSelectElement } {
-  const wrapEl = mkEl("div", "field-group");
-  const lbl = mkEl("label", undefined, params.label);
-  lbl.htmlFor = params.id;
-  const selectEl = mkEl("select", undefined, undefined, params.id);
-  for (const opt of params.options) {
-    const o = mkEl("option", undefined, opt.label);
-    o.value = opt.value;
-    selectEl.appendChild(o);
-  }
-  selectEl.value = params.initialValue;
-  wrapEl.append(lbl, selectEl);
-  return { wrapEl, selectEl };
-}
-
-export function numFld(
-  id: string,
-  label: string,
-  placeholder: string,
-  initialValue = "",
-  textInputMode = false,
-  maxLength?: number
-): {
-  readonly wrapEl: HTMLDivElement;
-  readonly labelEl: HTMLLabelElement;
-  readonly inputEl: HTMLInputElement;
-} {
-  return createLabeledNumberField({
-    id,
-    label,
-    initialValue,
-    placeholder,
-    ...(textInputMode ? { textInputMode: true } : {}),
-    ...(maxLength ? { maxLength } : {})
-  });
-}
-
 export function selFld<T extends string>(
   id: string,
   label: string,
   options: readonly { readonly value: T; readonly label: string }[],
   initialValue: T
 ): { readonly wrapEl: HTMLDivElement; readonly selectEl: HTMLSelectElement } {
-  return createLabeledSelectField({ id, label, options, initialValue });
+  const wrapEl = mkEl("div", "field-group");
+  const lbl = mkEl("label", undefined, label);
+  lbl.htmlFor = id;
+  const selectEl = mkEl("select", undefined, undefined, id);
+  for (const opt of options) {
+    const o = mkEl("option", undefined, opt.label);
+    o.value = opt.value;
+    selectEl.appendChild(o);
+  }
+  selectEl.value = initialValue;
+  wrapEl.append(lbl, selectEl);
+  return { wrapEl, selectEl };
 }

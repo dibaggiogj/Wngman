@@ -388,10 +388,11 @@ test.describe("Queue #35 — Pruned 13-Tool Box, Zero-PII Diagnostics, Offline F
     const elecModal = page.locator('[data-modal-id="modal_tool_electrical"]');
     await expect(elecModal).toBeVisible();
     await expect(elecModal.locator(".q19-tab-btn")).toHaveCount(0);
-    await elecModal.getByRole("button", { name: "CLEAR VALUES", exact: true }).click();
+    await elecModal.getByRole("button", { name: "CLEAR", exact: true }).click();
     await elecModal.getByRole("button", { name: "28V DC", exact: true }).click();
     await page.fill("#inp-elec-r", "56");
-    await expect(elecModal.locator(".tool-output-primary")).toContainText("28.00 V  •  0.500 A");
+    await expect(elecModal.locator(".tool-output-label")).toContainText("FROM 28 V • 56 Ω");
+    await expect(elecModal.locator(".tool-output-primary")).toContainText("I = 0.5 A • P = 14 W");
     await elecModal.locator(".modal-close-x").click();
 
     // STOPWATCH (focused single-mode, zero foreground TIMER tab)

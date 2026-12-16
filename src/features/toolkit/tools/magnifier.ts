@@ -1,4 +1,12 @@
-import { toAviationSentenceCase } from "../tool-shell";
+import {
+  bindPointerDrag,
+  mkBtn,
+  mkEl,
+  mkNd,
+  pairEls,
+  setBtnActive,
+  setHidden
+} from "../tool-shell";
 import { formatFixedLeadingZero } from "./calc-math";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -7,12 +15,10 @@ import type { ModalHandle } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 interface ZoomMediaCapabilities extends MediaTrackCapabilities {
-  readonly zoom?: {
-    readonly min?: number;
-    readonly max?: number;
-    readonly step?: number;
-  };
+  readonly zoom?: { readonly min?: number; readonly max?: number; readonly step?: number };
 }
+
+export type MagnifierFilterMode = "off" | "hicon" | "invert";
 
 export const MIN_LOUPE_ZOOM = 1;
 export const MAX_LOUPE_ZOOM = 8;
@@ -31,43 +37,34 @@ export function splitHardwareAndDigitalZoom(
     return { hardwareZoom: 1, digitalZoom: clamped };
   }
   const hardwareZoom = Math.min(clamped, hwMaxZoom);
-  const digitalZoom = clamped / hardwareZoom;
-  return { hardwareZoom, digitalZoom };
+  return { hardwareZoom, digitalZoom: clamped / hardwareZoom };
 }
 
 function readTrackMaxZoom(track: MediaStreamTrack | undefined): number | null {
   if (!track || typeof track.getCapabilities !== "function") return null;
   try {
-    const caps = track.getCapabilities() as ZoomMediaCapabilities;
-    const max = caps?.zoom?.max;
+    const max = (track.getCapabilities() as ZoomMediaCapabilities)?.zoom?.max;
     return typeof max === "number" && Number.isFinite(max) && max > 1 ? max : null;
   } catch {
     return null;
   }
 }
 
-async function applyHardwareZoomSafe(
-  track: MediaStreamTrack,
-  zoomVal: number
-): Promise<boolean> {
+async function applyHardwareZoomSafe(track: MediaStreamTrack, zoomVal: number): Promise<boolean> {
   try {
-    await track.applyConstraints({
-      advanced: [{ zoom: zoomVal } as MediaTrackConstraintSet]
-    });
+    await track.applyConstraints({ advanced: [{ zoom: zoomVal } as MediaTrackConstraintSet] });
     return true;
   } catch {
     return false;
   }
 }
 
-function makeBtn(id: string, cls: string, label: string): HTMLButtonElement {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.id = id;
-  b.className = cls;
-  b.textContent = label;
-  return b;
-}
+const FILTER_ORDER: readonly MagnifierFilterMode[] = ["off", "hicon", "invert"];
+const FILTER_BTN_LABELS: Readonly<Record<MagnifierFilterMode, string>> = {
+  off: "FILTER: OFF",
+  hicon: "FILTER: HI-CON",
+  invert: "FILTER: INVERT"
+};
 
 export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void {
   let disposed = false;
@@ -75,159 +72,142 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   let activeStream: MediaStream | null = null;
   let hwMaxZoom: number | null = null;
   let appliedHwZoom = 1;
+  let hasTorchHw = false;
   let targetZoom = 2;
-  let isInverted = false;
+  let filterMode: MagnifierFilterMode = "off";
   let isFrozen = false;
+  let frozenBaseHwZoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
   let pausedByBackground = false;
   let cameraDeniedMsg: string | null = null;
 
-  // Explicitly assert Sterile Cockpit inhibition while MAGNIFIER is active
   emitAppEvent("sterile_cockpit_changed", { active: true });
-
   const torchCtrl = createTorchToggleController("btn-secondary mag-torch-btn");
 
-  const root = document.createElement("div");
-  root.className = "tool-modal-stack";
-
-  const purposeEl = document.createElement("div");
-  purposeEl.className = "tool-purpose-banner";
-  setNonDanglingText(
-    purposeEl,
-    toAviationSentenceCase(
-      "1\u00d7\u20138\u00d7 REAR-CAMERA DATA-PLATE LOUPE WITH FLASHLIGHT, HIGH-CONTRAST / INVERT & ZERO-STORAGE FREEZE."
-    )
-  );
-
-  const viewport = document.createElement("div");
-  viewport.id = "mag-viewport";
-  viewport.className = "mag-viewport";
-
-  const videoEl = document.createElement("video");
-  videoEl.id = "mag-live-video";
-  videoEl.className = "mag-video";
+  const videoEl = mkEl("video", "mag-video", undefined, "mag-live-video");
   videoEl.autoplay = true;
   videoEl.muted = true;
   videoEl.playsInline = true;
   videoEl.setAttribute("playsinline", "true");
 
-  const freezeCanvas = document.createElement("canvas");
-  freezeCanvas.id = "mag-freeze-canvas";
-  freezeCanvas.className = "mag-freeze-canvas hidden";
-
-  const fallbackBox = document.createElement("div");
+  const freezeCanvas = mkEl("canvas", "mag-freeze-canvas hidden", undefined, "mag-freeze-canvas");
+  const fallbackMsg = mkEl("div", "q19-neutral-banner", undefined, "mag-fallback-msg");
+  const retryBtn = mkBtn("btn-primary", "RETRY CAMERA", () => { void startLiveCamera(); }, "btn-mag-retry");
+  const fallbackBox = pairEls("mag-fallback-box hidden", fallbackMsg, retryBtn);
   fallbackBox.id = "mag-fallback-box";
-  fallbackBox.className = "mag-fallback-box hidden";
-  const fallbackMsg = document.createElement("div");
-  fallbackMsg.id = "mag-fallback-msg";
-  fallbackMsg.className = "q19-neutral-banner";
-  const retryBtn = makeBtn("btn-mag-retry", "btn-primary", "RETRY CAMERA");
-  fallbackBox.append(fallbackMsg, retryBtn);
 
-  const zoomBadge = document.createElement("div");
-  zoomBadge.id = "mag-zoom-badge";
-  zoomBadge.className = "mag-badge-overlay";
+  const zoomBadge = mkEl("div", "mag-badge-overlay", undefined, "mag-zoom-badge");
+  const viewport = pairEls("mag-viewport", videoEl, freezeCanvas, fallbackBox, zoomBadge);
+  viewport.id = "mag-viewport";
 
-  viewport.append(videoEl, freezeCanvas, fallbackBox, zoomBadge);
-
-  const zoomRow = document.createElement("div");
-  zoomRow.className = "mag-zoom-row";
-  const zoomOutBtn = makeBtn("btn-mag-zoom-out", "btn-secondary btn-icon-sq", "\u2212");
-  zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-  const zoomSlider = document.createElement("input");
+  const zoomOutBtn = mkBtn("btn-secondary btn-icon-sq", "\u2212", undefined, "btn-mag-zoom-out", "ZOOM OUT");
+  const zoomSlider = mkEl("input", undefined, undefined, "inp-mag-zoom");
   zoomSlider.type = "range";
-  zoomSlider.id = "inp-mag-zoom";
   zoomSlider.min = String(MIN_LOUPE_ZOOM);
   zoomSlider.max = String(MAX_LOUPE_ZOOM);
   zoomSlider.step = "0.25";
   zoomSlider.value = String(targetZoom);
   zoomSlider.setAttribute("aria-label", "MAGNIFIER ZOOM");
-  const zoomInBtn = makeBtn("btn-mag-zoom-in", "btn-secondary btn-icon-sq", "+");
-  zoomInBtn.setAttribute("aria-label", "ZOOM IN");
-  zoomRow.append(zoomOutBtn, zoomSlider, zoomInBtn);
+  const zoomInBtn = mkBtn("btn-secondary btn-icon-sq", "+", undefined, "btn-mag-zoom-in", "ZOOM IN");
+  const zoomRow = pairEls("mag-zoom-row", zoomOutBtn, zoomSlider, zoomInBtn);
 
-  const presetRow = document.createElement("div");
-  presetRow.className = "tool-chip-row";
+  const setZoom = (raw: number): void => {
+    targetZoom = clampLoupeZoom(raw);
+    zoomSlider.value = String(targetZoom);
+    void applyZoom();
+  };
+
+  const presetRow = mkEl("div", "tool-grid-4x2");
   const presetBtns = new Map<number, HTMLButtonElement>();
   for (const z of [1, 2, 4, 8] as const) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "tool-chip-btn";
+    const b = mkBtn("tool-chip-btn", `${z}\u00d7`, () => setZoom(z));
     b.dataset.magZoomPreset = String(z);
-    b.textContent = `${z}\u00d7`;
-    b.addEventListener("click", () => {
-      targetZoom = z;
-      zoomSlider.value = String(z);
-      void applyZoom();
-    });
     presetBtns.set(z, b);
     presetRow.appendChild(b);
   }
 
-  const controlsRow = document.createElement("div");
-  controlsRow.className = "mag-controls-row";
-  const freezeBtn = makeBtn("btn-mag-freeze", "btn-primary", "FREEZE");
-  const invertBtn = makeBtn("btn-mag-invert", "btn-secondary", "HIGH-CONTRAST / INVERT");
+  const freezeBtn = mkBtn("btn-primary", "FREEZE", undefined, "btn-mag-freeze");
+  const invertBtn = mkBtn("tool-chip-btn", FILTER_BTN_LABELS.off, undefined, "btn-mag-invert");
   invertBtn.setAttribute("aria-pressed", "false");
-  controlsRow.append(torchCtrl.buttonEl, freezeBtn, invertBtn);
+  const controlsRow = pairEls("mag-controls-row", torchCtrl.buttonEl, freezeBtn, invertBtn);
 
-  const noteBanner = document.createElement("div");
-  noteBanner.className = "q19-neutral-banner";
-  setNonDanglingText(
-    noteBanner,
-    "FREEZE STOPS LIVE CAMERA & FLASHLIGHT IMMEDIATELY FOR INSPECTION — ZERO PHOTOS SAVED."
-  );
+  const noteBanner = mkNd("q19-neutral-banner", "ZERO PHOTOS SAVED \u2022 FREEZE STOPS CAMERA & TORCH", "mag-safety-footer");
+  bodyEl.appendChild(pairEls("tool-modal-stack", viewport, zoomRow, presetRow, controlsRow, noteBanner));
 
-  root.append(purposeEl, viewport, zoomRow, presetRow, controlsRow, noteBanner);
-  bodyEl.appendChild(root);
+  const getFrozenScale = (): number => Math.max(1, targetZoom / Math.max(1, frozenBaseHwZoom));
 
-  /**
-   * Always settles rear LED torch OFF while track is still live BEFORE calling track.stop().
-   */
+  const clampFrozenPan = (): void => {
+    const scale = getFrozenScale();
+    if (scale <= 1.001) {
+      panX = panY = 0;
+      return;
+    }
+    const vw = viewport.clientWidth || 320;
+    const vh = viewport.clientHeight || 270;
+    const maxX = ((scale - 1) * vw) / 2;
+    const maxY = ((scale - 1) * vh) / 2;
+    panX = Math.max(-maxX, Math.min(maxX, panX));
+    panY = Math.max(-maxY, Math.min(maxY, panY));
+  };
+
   const teardownCameraAndTorch = async (): Promise<void> => {
     streamSeq += 1;
     const streamToStop = activeStream;
     activeStream = null;
     hwMaxZoom = null;
     appliedHwZoom = 1;
-    try {
-      videoEl.srcObject = null;
-    } catch {
-      // Ignore non-native srcObject reset in headless environments
-    }
+    try { videoEl.srcObject = null; } catch { /* headless stub */ }
     try {
       await torchCtrl.reset();
     } finally {
       if (streamToStop) {
         for (const track of streamToStop.getTracks()) {
-          try {
-            track.stop();
-          } catch {
-            // Ignore already-stopped track
-          }
+          try { track.stop(); } catch { /* already stopped */ }
         }
       }
     }
   };
 
   const syncVisualState = (): void => {
-    viewport.classList.toggle("is-invert", isInverted);
-    invertBtn.classList.toggle("active", isInverted);
-    invertBtn.setAttribute("aria-pressed", String(isInverted));
+    viewport.classList.toggle("is-hicon", filterMode === "hicon");
+    viewport.classList.toggle("is-invert", filterMode === "invert");
+    viewport.classList.toggle("is-frozen", isFrozen);
+    invertBtn.textContent = FILTER_BTN_LABELS[filterMode];
+    setBtnActive(invertBtn, filterMode !== "off");
 
-    const { digitalZoom } = splitHardwareAndDigitalZoom(targetZoom, appliedHwZoom > 1 ? hwMaxZoom : null);
-    videoEl.style.transform = `scale(${digitalZoom.toFixed(3)})`;
+    if (isFrozen) {
+      clampFrozenPan();
+      const fScale = getFrozenScale();
+      freezeCanvas.style.transform = `translate(${panX.toFixed(1)}px, ${panY.toFixed(1)}px) scale(${fScale.toFixed(3)})`;
+      if (hasTorchHw) {
+        setHidden(torchCtrl.buttonEl, false);
+        torchCtrl.buttonEl.disabled = true;
+        torchCtrl.buttonEl.classList.remove("is-on");
+        torchCtrl.buttonEl.setAttribute("aria-pressed", "false");
+      } else {
+        setHidden(torchCtrl.buttonEl, true);
+      }
+    } else {
+      torchCtrl.buttonEl.disabled = false;
+      const { digitalZoom } = splitHardwareAndDigitalZoom(targetZoom, appliedHwZoom > 1 ? hwMaxZoom : null);
+      videoEl.style.transform = `scale(${digitalZoom.toFixed(3)})`;
+    }
 
     for (const [z, btn] of presetBtns.entries()) {
-      btn.classList.toggle("active", Math.abs(targetZoom - z) < 0.01);
+      setBtnActive(btn, Math.abs(targetZoom - z) < 0.01);
+      btn.disabled = false;
     }
 
     const showFallback = !isFrozen && (cameraDeniedMsg !== null || pausedByBackground);
-    videoEl.classList.toggle("hidden", isFrozen || showFallback);
-    freezeCanvas.classList.toggle("hidden", !isFrozen);
-    fallbackBox.classList.toggle("hidden", !showFallback);
+    setHidden(videoEl, isFrozen || showFallback);
+    setHidden(freezeCanvas, !isFrozen);
+    setHidden(fallbackBox, !showFallback);
 
     if (pausedByBackground) {
-      setNonDanglingText(fallbackMsg, "CAMERA PAUSED IN BACKGROUND — TAP RESUME CAMERA TO INSPECT.");
+      setNonDanglingText(fallbackMsg, "CAMERA PAUSED \u2014 TAP RESUME CAMERA.");
       retryBtn.textContent = "RESUME CAMERA";
     } else if (cameraDeniedMsg) {
       setNonDanglingText(fallbackMsg, cameraDeniedMsg);
@@ -236,16 +216,21 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
 
     freezeBtn.textContent = isFrozen ? "UNFREEZE" : "FREEZE";
     freezeBtn.disabled = !isFrozen && (activeStream === null || showFallback);
-    zoomSlider.disabled = isFrozen;
-    zoomOutBtn.disabled = isFrozen || targetZoom <= MIN_LOUPE_ZOOM;
-    zoomInBtn.disabled = isFrozen || targetZoom >= MAX_LOUPE_ZOOM;
-    for (const btn of presetBtns.values()) btn.disabled = isFrozen;
+    zoomSlider.disabled = !isFrozen && showFallback;
+    zoomOutBtn.disabled = (!isFrozen && showFallback) || targetZoom <= MIN_LOUPE_ZOOM;
+    zoomInBtn.disabled = (!isFrozen && showFallback) || targetZoom >= MAX_LOUPE_ZOOM;
 
     const statusWord = isFrozen ? "FROZEN" : showFallback ? "STANDBY" : "LIVE";
-    zoomBadge.textContent = `${formatFixedLeadingZero(targetZoom, 2)}\u00d7 \u2022 ${statusWord}`;
+    const filterTag = filterMode === "hicon" ? " \u2022 HI-CON" : filterMode === "invert" ? " \u2022 INVERT" : "";
+    zoomBadge.classList.toggle("is-frozen", isFrozen);
+    zoomBadge.textContent = `${formatFixedLeadingZero(targetZoom, 1)}\u00d7 \u2022 ${statusWord}${filterTag}`;
   };
 
   const applyZoom = async (): Promise<void> => {
+    if (isFrozen) {
+      syncVisualState();
+      return;
+    }
     const track = activeStream?.getVideoTracks()[0];
     const { hardwareZoom } = splitHardwareAndDigitalZoom(targetZoom, hwMaxZoom);
     if (track && track.readyState === "live" && hwMaxZoom && hwMaxZoom > 1) {
@@ -264,13 +249,8 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     pausedByBackground = false;
     cameraDeniedMsg = null;
 
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices ||
-      typeof navigator.mediaDevices.getUserMedia !== "function"
-    ) {
-      cameraDeniedMsg =
-        "REAR CAMERA API UNAVAILABLE IN THIS BROWSER — OPEN IN SAFARI OR INSTALLED DOWNLOCK APP.";
+    if (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function") {
+      cameraDeniedMsg = "CAMERA API UNAVAILABLE \u2014 OPEN IN SAFARI OR INSTALLED APP.";
       syncVisualState();
       return;
     }
@@ -279,39 +259,27 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        }
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }
       });
       if (disposed || mySeq !== streamSeq || !viewport.isConnected) {
         for (const t of stream.getTracks()) t.stop();
         return;
       }
       activeStream = stream;
-      try {
-        videoEl.srcObject = stream;
-      } catch {
-        // Ignore mock MediaStream assignment in headless test environments
-      }
+      try { videoEl.srcObject = stream; } catch { /* headless stub */ }
       torchCtrl.attachStream(stream);
+      hasTorchHw = !torchCtrl.buttonEl.classList.contains("hidden");
       hwMaxZoom = readTrackMaxZoom(stream.getVideoTracks()[0]);
       syncVisualState();
       try {
         const playPromise = videoEl.play();
-        if (playPromise && typeof playPromise.catch === "function") {
-          await playPromise.catch(() => {});
-        }
-      } catch {
-        // Ignore autoplay restriction or headless play() stub
-      }
+        if (playPromise && typeof playPromise.catch === "function") await playPromise.catch(() => {});
+      } catch { /* autoplay stub */ }
       await applyZoom();
     } catch {
       if (disposed || mySeq !== streamSeq) return;
       recordDiagnosticError("TOOLKIT", "MAGNIFIER_CAM_DENIED");
-      cameraDeniedMsg =
-        "CAMERA PERMISSION DENIED OR UNAVAILABLE — ENABLE CAMERA IN IPAD SETTINGS \u2192 SAFARI / DOWNLOCK, THEN TAP RETRY CAMERA.";
+      cameraDeniedMsg = "CAMERA BLOCKED \u2014 ENABLE CAMERA IN SETTINGS, THEN TAP RETRY CAMERA.";
       syncVisualState();
     }
   };
@@ -320,7 +288,10 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     if (isFrozen) {
       freezeCanvas.width = 0;
       freezeCanvas.height = 0;
+      freezeCanvas.style.transform = "";
       isFrozen = false;
+      panX = panY = 0;
+      dragCtrl.end();
       syncVisualState();
       void startLiveCamera();
       return;
@@ -331,66 +302,41 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     const vh = videoEl.videoHeight || 360;
     freezeCanvas.width = vw;
     freezeCanvas.height = vh;
+    frozenBaseHwZoom = appliedHwZoom > 1 ? appliedHwZoom : 1;
+    panX = panY = 0;
     let ctx: CanvasRenderingContext2D | null = null;
-    try {
-      ctx = freezeCanvas.getContext("2d");
-    } catch {
-      ctx = null;
-    }
+    try { ctx = freezeCanvas.getContext("2d"); } catch { ctx = null; }
     if (ctx && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-      const { digitalZoom } = splitHardwareAndDigitalZoom(
-        targetZoom,
-        appliedHwZoom > 1 ? hwMaxZoom : null
-      );
-      const cropW = vw / digitalZoom;
-      const cropH = vh / digitalZoom;
-      const sx = (vw - cropW) / 2;
-      const sy = (vh - cropH) / 2;
-      ctx.drawImage(videoEl, sx, sy, cropW, cropH, 0, 0, vw, vh);
+      ctx.drawImage(videoEl, 0, 0, vw, vh);
     }
     isFrozen = true;
     videoEl.style.transform = "scale(1)";
-    void teardownCameraAndTorch().then(() => {
-      if (!disposed) syncVisualState();
-    });
+    void teardownCameraAndTorch().then(() => { if (!disposed) syncVisualState(); });
     syncVisualState();
   });
 
   invertBtn.addEventListener("click", () => {
-    isInverted = !isInverted;
+    filterMode = FILTER_ORDER[(FILTER_ORDER.indexOf(filterMode) + 1) % FILTER_ORDER.length]!;
     syncVisualState();
   });
 
-  zoomSlider.addEventListener("input", () => {
-    targetZoom = clampLoupeZoom(Number.parseFloat(zoomSlider.value));
-    void applyZoom();
-  });
+  zoomSlider.addEventListener("input", () => setZoom(Number.parseFloat(zoomSlider.value)));
+  zoomOutBtn.addEventListener("click", () => setZoom(targetZoom - 0.5));
+  zoomInBtn.addEventListener("click", () => setZoom(targetZoom + 0.5));
 
-  zoomOutBtn.addEventListener("click", () => {
-    targetZoom = clampLoupeZoom(targetZoom - 0.5);
-    zoomSlider.value = String(targetZoom);
-    void applyZoom();
-  });
-
-  zoomInBtn.addEventListener("click", () => {
-    targetZoom = clampLoupeZoom(targetZoom + 0.5);
-    zoomSlider.value = String(targetZoom);
-    void applyZoom();
-  });
-
-  retryBtn.addEventListener("click", () => {
-    void startLiveCamera();
-  });
+  const dragCtrl = bindPointerDrag(
+    viewport,
+    () => isFrozen,
+    (ev) => { dragOriginX = ev.clientX - panX; dragOriginY = ev.clientY - panY; },
+    (ev) => { panX = ev.clientX - dragOriginX; panY = ev.clientY - dragOriginY; syncVisualState(); }
+  );
 
   const onVisChange = (): void => {
     if (disposed) return;
     if (document.visibilityState === "hidden") {
-      if (!isFrozen) {
-        pausedByBackground = true;
-      }
-      void teardownCameraAndTorch().then(() => {
-        if (!disposed) syncVisualState();
-      });
+      dragCtrl.end();
+      if (!isFrozen) pausedByBackground = true;
+      void teardownCameraAndTorch().then(() => { if (!disposed) syncVisualState(); });
       syncVisualState();
     }
   };
@@ -408,6 +354,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   return () => {
     if (disposed) return;
     disposed = true;
+    dragCtrl.dispose();
     document.removeEventListener("visibilitychange", onVisChange);
     unsubNav();
     freezeCanvas.width = 0;

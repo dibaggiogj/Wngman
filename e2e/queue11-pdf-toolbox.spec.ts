@@ -456,11 +456,15 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     // 1. Launch TORQUE from fixed TOOL BAR in Airplane Mode & verify 180° L <= E safety guard
     await page.click('#ac-overview-toolbar [data-tool-id="torque"]');
     await expect(page.locator(".modal-title")).toHaveText("TORQUE");
+    await expect(page.locator(".tool-output-card")).toHaveClass(/is-idle/);
+    await page.fill("#inp-tool-torque-val", "100");
+    await page.fill("#inp-tool-torque-l", "10");
+    await page.fill("#inp-tool-torque-e", "2");
     await expect(page.locator(".tool-output-primary")).toContainText("83.33 IN-LBS");
     await page.locator(".tool-chip-btn", { hasText: "180°" }).click();
     await page.fill("#inp-tool-torque-l", "6");
     await page.fill("#inp-tool-torque-e", "6");
-    await expect(page.locator(".tool-output-card")).toHaveClass(/is-warning/);
+    await expect(page.locator(".tool-output-card")).toHaveClass(/is-caution/);
     await expect(page.locator(".tool-output-primary")).toContainText(
       "L MUST EXCEED EXTENSION E"
     );

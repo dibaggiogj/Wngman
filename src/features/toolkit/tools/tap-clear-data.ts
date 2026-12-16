@@ -87,21 +87,23 @@ export const METRIC_STANDARD_DRILLS: readonly StandardDrillBit[] = [
   })
 ].sort((a, b) => a.mm - b.mm);
 
+const US_BY_LBL = new Map(US_STANDARD_DRILLS.map((d) => [d.label, d.decimalIn]));
+
 const IMP_GROUPS = [
-  "4|0.112|40,48|#32|0.116|#30|0.1285",
-  "6|0.138|32,40|#27|0.144|#25|0.1495",
-  "8|0.164|32,36|#18|0.1695|#16|0.177",
-  "10|0.19|24,32|#9|0.196|#7|0.201",
-  "1/4|0.25|20,28|LETTER F|0.257|LETTER H|0.266",
-  "5/16|0.3125|18,24|LETTER P|0.323|LETTER Q|0.332",
-  "3/8|0.375|16,24|LETTER W|0.386|LETTER X|0.397",
-  "7/16|0.4375|14,20|29/64\"|0.4531|15/32\"|0.4688",
-  "1/2|0.5|13,20|33/64\"|0.5156|17/32\"|0.5312",
-  "9/16|0.5625|12,18|37/64\"|0.5781|19/32\"|0.5938",
-  "5/8|0.625|11,18|41/64\"|0.6406|21/32\"|0.6562",
-  "3/4|0.75|10,16|49/64\"|0.7656|25/32\"|0.7812",
-  "7/8|0.875|9,14|57/64\"|0.8906|29/32\"|0.9062",
-  "1|1|8,12,14|1-1/64\"|1.0156|1-1/32\"|1.0312"
+  "4|0.112|40,48|#32|#30",
+  "6|0.138|32,40|#27|#25",
+  "8|0.164|32,36|#18|#16",
+  "10|0.19|24,32|#9|#7",
+  "1/4|0.25|20,28|LETTER F|LETTER H",
+  "5/16|0.3125|18,24|LETTER P|LETTER Q",
+  "3/8|0.375|16,24|LETTER W|LETTER X",
+  "7/16|0.4375|14,20|29/64\"|15/32\"",
+  "1/2|0.5|13,20|33/64\"|17/32\"",
+  "9/16|0.5625|12,18|37/64\"|19/32\"",
+  "5/8|0.625|11,18|41/64\"|21/32\"",
+  "3/4|0.75|10,16|49/64\"|25/32\"",
+  "7/8|0.875|9,14|57/64\"|29/32\"",
+  "1|1|8,12,14|1-1/64\"|1-1/32\""
 ];
 
 const MET_GROUPS = [
@@ -118,7 +120,7 @@ const MET_GROUPS = [
 
 export const THREAD_CATALOG: readonly ThreadSpecEntry[] = [
   ...IMP_GROUPS.flatMap((g): ThreadSpecEntry[] => {
-    const [sz = "", maj = "0", tpis = "", cLbl = "", cIn = "0", fLbl = "", fIn = "0"] = g.split("|");
+    const [sz = "", maj = "0", tpis = "", cLbl = "", fLbl = ""] = g.split("|");
     const majorIn = Number(maj);
     const dispSz = sz.includes("/") || sz === "1" ? `${sz}"` : `#${sz}`;
     return tpis.split(",").map((tpiS, idx) => {
@@ -136,9 +138,9 @@ export const THREAD_CATALOG: readonly ThreadSpecEntry[] = [
         majorMm: majorIn * 25.4,
         pitchMm: pitchIn * 25.4,
         closeClearLabel: cLbl,
-        closeClearIn: Number(cIn),
+        closeClearIn: US_BY_LBL.get(cLbl) ?? 0,
         freeClearLabel: fLbl,
-        freeClearIn: Number(fIn)
+        freeClearIn: US_BY_LBL.get(fLbl) ?? 0
       };
     });
   }),

@@ -49,13 +49,16 @@ function formatMixWeight(weight: number, upperUnit: string): string {
   return weight.toFixed(1);
 }
 
+const mixEq = (mode: MixCalcMode): string =>
+  mode === "target_total"
+    ? "W_A = W_total \u00d7 A / (A + B)   |   W_B = W_total \u00d7 B / (A + B)"
+    : "W_B = W_A \u00d7 (B / A)   |   W_total = W_A + W_B";
+const mixWeightLbl = (mode: MixCalcMode): string => (mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A");
+
 export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
   const { mode, ratioA, ratioB, inputWeight, unit } = input;
   const u = unit.toUpperCase();
-  const eq =
-    mode === "target_total"
-      ? "W_A = W_total \u00d7 A / (A + B)   |   W_B = W_total \u00d7 B / (A + B)"
-      : "W_B = W_A \u00d7 (B / A)   |   W_total = W_A + W_B";
+  const eq = mixEq(mode);
 
   const failMix = (error: string): MixRatioResult => ({
     ok: false, error, partAWeight: 0, partBWeight: 0, totalWeight: 0,
@@ -126,7 +129,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
 
   const weightHead = createClearableInputField({
     id: "inp-tool-mix-weight",
-    label: mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A",
+    label: mixWeightLbl(mode),
     placeholder: "E.G. 55",
     clearId: "btn-mix-clear",
     onClear: () => recalc()
@@ -195,7 +198,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     mode,
     (next) => {
       mode = next;
-      weightHead.labelEl.textContent = mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A";
+      weightHead.labelEl.textContent = mixWeightLbl(mode);
       persistMix();
       recalc();
     }
@@ -212,15 +215,10 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     const w = parseStrictToolDecimal(rawW);
     const u = (unitField.selectEl.value as MixPresetWeightUnit) || "G";
 
-    const eq =
-      mode === "target_total"
-        ? "W_A = W_total \u00d7 A / (A + B)   |   W_B = W_total \u00d7 B / (A + B)"
-        : "W_B = W_A \u00d7 (B / A)   |   W_total = W_A + W_B";
-
     const ratioInvalid =
       !rawA || !rawB || !Number.isFinite(rA) || rA <= 0 || !Number.isFinite(rB) || rB <= 0;
     if (!rawW && !ratioInvalid) {
-      shell.setFormula(eq, `RATIO ${formatLeadingZero(rA, 4)} : ${formatLeadingZero(rB, 4)} \u2014 ENTER WEIGHT IN ${u}`);
+      shell.setFormula(mixEq(mode), `RATIO ${formatLeadingZero(rA, 4)} : ${formatLeadingZero(rB, 4)} \u2014 ENTER WEIGHT IN ${u}`);
       shell.setOutput({
         label: `MIX RATIO ${formatLeadingZero(rA, 4)}:${formatLeadingZero(rB, 4)}`,
         primary: "---",
@@ -282,7 +280,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     if (snap.mixLast.mode) {
       mode = snap.mixLast.mode;
       modeSeg.setActive(mode);
-      weightHead.labelEl.textContent = mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A";
+      weightHead.labelEl.textContent = mixWeightLbl(mode);
     }
     presetBar.refresh();
     recalc();

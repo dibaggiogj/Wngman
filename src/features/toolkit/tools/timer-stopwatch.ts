@@ -1,21 +1,17 @@
-import { toAviationSentenceCase } from "../tool-shell";
+import {
+  copyTextWithToast,
+  mkBtn,
+  mkEl,
+  mkRow,
+  pairEls,
+  setHidden
+} from "../tool-shell";
 import {
   computeUtcElapsedMs,
   formatStopwatchHhMmSsTenths,
   formatStopwatchSplitsClipboard,
   type StopwatchLapSplit
 } from "./timer-stopwatch-math";
-import { showToast } from "@shared/ui/toast-modal";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
-
-function makeBtn(id: string, cls: string, label: string): HTMLButtonElement {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.id = id;
-  b.className = cls;
-  b.textContent = label;
-  return b;
-}
 
 export function renderTool(bodyEl: HTMLElement): () => void {
   let disposed = false;
@@ -24,76 +20,72 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   let swLastLapTotalMs = 0;
   const swSplits: StopwatchLapSplit[] = [];
 
-  const root = document.createElement("div");
-  root.className = "tool-modal-stack";
+  const stateKicker = mkEl("div", "tsw-state-kicker hidden", "PAUSED", "sw-state-kicker");
+  const swClock = mkEl("div", "tsw-big-clock tabular-nums", "00:00:00.0", "sw-clock-readout");
+  const splitSub = mkEl("div", "tsw-split-sub tabular-nums hidden", undefined, "sw-split-sub");
+  const clockCard = pairEls("tsw-clock-card is-idle", stateKicker, swClock, splitSub);
+  clockCard.id = "sw-clock-card";
+  clockCard.addEventListener("click", () => {
+    if (swStartUtcMs !== null || swAccMs > 0) {
+      copyTextWithToast(swClock.textContent ?? "", "COPIED");
+    }
+  });
 
-  const purposeEl = document.createElement("div");
-  purposeEl.className = "tool-purpose-banner";
-  setNonDanglingText(
-    purposeEl,
-    toAviationSentenceCase(
-      "UTC DRIFT-FREE SPLIT STOPWATCH WITH LAP HISTORY & CLIPBOARD EXPORT."
-    )
+  const swStartPauseBtn = mkBtn("btn-primary", "START", undefined, "btn-sw-start-pause");
+  const swLapBtn = mkBtn("btn-secondary", "LAP", undefined, "btn-sw-lap");
+  const swResetBtn = mkBtn("btn-secondary", "RESET", undefined, "btn-sw-reset");
+  const swActions = mkRow("tsw-actions-3", swStartPauseBtn, swLapBtn, swResetBtn);
+
+  const lapsTitle = mkEl("label", undefined, "LAPS");
+  const copySplitsBtn = mkBtn("btn-secondary btn-xs tool-min44", "COPY SPLITS", undefined, "btn-sw-copy-splits");
+  const splitsHeadRow = mkRow("tool-head-row", lapsTitle, copySplitsBtn);
+  const colHead = pairEls(
+    "tsw-split-head",
+    mkEl("span", undefined, "#"),
+    mkEl("span", undefined, "SPLIT"),
+    mkEl("span", undefined, "TOTAL")
   );
-
-  const swClock = document.createElement("div");
-  swClock.id = "sw-clock-readout";
-  swClock.className = "tsw-big-clock tabular-nums";
-
-  const swActions = document.createElement("div");
-  swActions.className = "tsw-actions-3";
-  swActions.dataset.singleRow = "true";
-
-  const swStartPauseBtn = makeBtn("btn-sw-start-pause", "btn-primary", "START");
-  const swLapBtn = makeBtn("btn-sw-lap", "btn-secondary", "LAP");
-  const swResetBtn = makeBtn("btn-sw-reset", "btn-secondary", "RESET");
-  swActions.append(swStartPauseBtn, swLapBtn, swResetBtn);
-
-  const copySplitsBtn = makeBtn(
-    "btn-sw-copy-splits",
-    "btn-secondary btn-full",
-    "COPY SPLITS"
-  );
-  const splitsHost = document.createElement("div");
-  splitsHost.id = "sw-splits-list";
-  splitsHost.className = "tsw-splits-list";
+  const splitsHost = mkEl("div", "tsw-splits-list", undefined, "sw-splits-list");
+  const splitsWrap = pairEls("tsw-splits-wrap hidden", splitsHeadRow, colHead, splitsHost);
+  splitsWrap.id = "sw-splits-wrap";
 
   const tickClock = (): void => {
-    swClock.textContent = formatStopwatchHhMmSsTenths(
-      computeUtcElapsedMs(swAccMs, swStartUtcMs, Date.now())
-    );
+    const totalMs = computeUtcElapsedMs(swAccMs, swStartUtcMs, Date.now());
+    swClock.textContent = formatStopwatchHhMmSsTenths(totalMs);
+    if (swSplits.length > 0) {
+      const curSplitMs = Math.max(0, totalMs - swLastLapTotalMs);
+      splitSub.textContent = `SPLIT #${swSplits.length + 1} \u2022 ${formatStopwatchHhMmSsTenths(curSplitMs)}`;
+    }
   };
 
   const renderSplits = (): void => {
     splitsHost.replaceChildren();
-    copySplitsBtn.disabled = swSplits.length === 0;
-    if (swSplits.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "q19-neutral-banner";
-      empty.textContent = "NO LAPS RECORDED YET";
-      splitsHost.appendChild(empty);
-      return;
-    }
+    const hasLaps = swSplits.length > 0;
+    setHidden(splitsWrap, !hasLaps);
+    setHidden(splitSub, !hasLaps);
+    lapsTitle.textContent = `LAPS (${swSplits.length})`;
     for (const split of swSplits) {
-      const row = document.createElement("div");
-      row.className = "tsw-split-row tabular-nums";
-      for (const txt of [
-        `LAP #${split.lapNumber}`,
-        `LAP ${formatStopwatchHhMmSsTenths(split.lapMs)}`,
-        `TOT ${formatStopwatchHhMmSsTenths(split.totalMs)}`
-      ]) {
-        const s = document.createElement("span");
-        s.textContent = txt;
-        row.appendChild(s);
-      }
-      splitsHost.appendChild(row);
+      splitsHost.appendChild(
+        pairEls(
+          "tsw-split-row tabular-nums",
+          mkEl("span", undefined, `#${split.lapNumber}`),
+          mkEl("span", undefined, formatStopwatchHhMmSsTenths(split.lapMs)),
+          mkEl("span", undefined, formatStopwatchHhMmSsTenths(split.totalMs))
+        )
+      );
     }
   };
 
   const syncSwUi = (): void => {
     const running = swStartUtcMs !== null;
-    swStartPauseBtn.textContent = running ? "PAUSE" : "START";
+    const isIdle = !running && swAccMs === 0;
+    const isPaused = !running && swAccMs > 0;
+    clockCard.classList.toggle("is-idle", isIdle);
+    clockCard.classList.toggle("is-paused", isPaused);
+    setHidden(stateKicker, !isPaused);
+    swStartPauseBtn.textContent = running ? "PAUSE" : isPaused ? "RESUME" : "START";
     swLapBtn.disabled = !running;
+    swResetBtn.disabled = isIdle;
     renderSplits();
     tickClock();
   };
@@ -116,6 +108,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     swLastLapTotalMs = totalMs;
     swSplits.unshift({ lapNumber: swSplits.length + 1, lapMs, totalMs });
     renderSplits();
+    tickClock();
   });
 
   swResetBtn.addEventListener("click", () => {
@@ -128,31 +121,14 @@ export function renderTool(bodyEl: HTMLElement): () => void {
 
   copySplitsBtn.addEventListener("click", () => {
     const text = formatStopwatchSplitsClipboard(swSplits);
-    if (!text) return;
-    if (
-      typeof navigator === "undefined" ||
-      typeof navigator.clipboard?.writeText !== "function"
-    ) {
-      showToast("CLIPBOARD UNAVAILABLE ON THIS DEVICE", "error");
-      return;
-    }
-    void navigator.clipboard.writeText(text).then(
-      () => showToast("SPLITS COPIED TO CLIPBOARD", "success"),
-      () => showToast("CLIPBOARD UNAVAILABLE ON THIS DEVICE", "error")
-    );
+    if (text) copyTextWithToast(text, "SPLITS COPIED TO CLIPBOARD");
   });
 
-  const onVisChange = (): void => {
-    if (!disposed) tickClock();
-  };
+  const onVisChange = (): void => { if (!disposed) tickClock(); };
   document.addEventListener("visibilitychange", onVisChange);
+  const tickTimer = setInterval(() => { if (!disposed && swStartUtcMs !== null) tickClock(); }, 100);
 
-  const tickTimer = setInterval(() => {
-    if (!disposed && swStartUtcMs !== null) tickClock();
-  }, 100);
-
-  root.append(purposeEl, swClock, swActions, copySplitsBtn, splitsHost);
-  bodyEl.appendChild(root);
+  bodyEl.appendChild(pairEls("tool-modal-stack", clockCard, swActions, splitsWrap));
   syncSwUi();
 
   return () => {

@@ -48,6 +48,10 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     pairEls("calc-tape-wrap", pairEls("calc-tape-head", mkEl("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn), tapeList)
   );
 
+  const lastTok = (): string => tokens[tokens.length - 1] ?? "0";
+  const setLast = (v: string): void => { tokens[tokens.length - 1] = v; };
+  const resetTok = (v = "0"): void => { tokens = [v]; errorText = null; justEvaluated = false; };
+
   const syncCalcUi = (): void => {
     const exprJoined = tokens.join(" ");
     readoutBox.classList.toggle("is-error", errorText !== null);
@@ -55,7 +59,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       exprLine.textContent = exprJoined;
       mainLine.textContent = errorText;
     } else {
-      const last = tokens[tokens.length - 1] ?? "0";
+      const last = lastTok();
       exprLine.textContent = tokens.length > 1 || justEvaluated ? exprJoined : "READY";
       mainLine.textContent = isOpToken(last) ? (tokens[tokens.length - 2] ?? "0") : last;
     }
@@ -68,14 +72,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       historyTape.forEach((entry, idx) => {
         const rowBtn = mkBtn("calc-tape-item", "", () => {
           if (errorText !== null || justEvaluated || (tokens.length === 1 && tokens[0] === "0")) {
-            tokens = [entry.result];
-          } else if (isOpToken(tokens[tokens.length - 1] ?? "")) {
-            tokens.push(entry.result);
+            resetTok(entry.result);
           } else {
-            tokens[tokens.length - 1] = entry.result;
+            if (isOpToken(lastTok())) tokens.push(entry.result);
+            else setLast(entry.result);
+            errorText = null;
+            justEvaluated = false;
           }
-          errorText = null;
-          justEvaluated = false;
           syncCalcUi();
         });
         rowBtn.dataset.tapeIndex = String(idx);
@@ -86,92 +89,69 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   };
 
   const handleCalcKey = (keyId: string): void => {
-    if (keyId === "C") {
-      tokens = ["0"];
-      errorText = null;
-      justEvaluated = false;
-      return syncCalcUi();
-    }
+    if (keyId === "C") { resetTok(); return syncCalcUi(); }
     if (keyId === "BKSP") {
-      if (errorText !== null || justEvaluated) {
-        tokens = ["0"];
-        errorText = null;
-        justEvaluated = false;
-      } else {
-        const last = tokens[tokens.length - 1] ?? "0";
-        if (isOpToken(last)) {
-          tokens.pop();
-        } else {
+      if (errorText !== null || justEvaluated) resetTok();
+      else {
+        const last = lastTok();
+        if (isOpToken(last)) tokens.pop();
+        else {
           const next = last.slice(0, -1);
           if (!next || next === "-") {
             if (tokens.length === 1) tokens[0] = "0";
             else tokens.pop();
-          } else {
-            tokens[tokens.length - 1] = next;
-          }
+          } else setLast(next);
         }
       }
       return syncCalcUi();
     }
     if (keyId >= "0" && keyId <= "9") {
-      if (errorText !== null || justEvaluated) {
-        tokens = [keyId];
-        errorText = null;
-        justEvaluated = false;
-      } else {
-        const last = tokens[tokens.length - 1] ?? "0";
+      if (errorText !== null || justEvaluated) resetTok(keyId);
+      else {
+        const last = lastTok();
         if (isOpToken(last)) tokens.push(keyId);
         else if (!last.endsWith("%") && last.length < 16) {
-          tokens[tokens.length - 1] = last === "0" ? keyId : last === "-0" ? `-${keyId}` : `${last}${keyId}`;
+          setLast(last === "0" ? keyId : last === "-0" ? `-${keyId}` : `${last}${keyId}`);
         }
       }
       return syncCalcUi();
     }
     if (keyId === ".") {
-      if (errorText !== null || justEvaluated) {
-        tokens = ["0."];
-        errorText = null;
-        justEvaluated = false;
-      } else {
-        const last = tokens[tokens.length - 1] ?? "0";
+      if (errorText !== null || justEvaluated) resetTok("0.");
+      else {
+        const last = lastTok();
         if (isOpToken(last)) tokens.push("0.");
-        else if (!last.includes(".") && !last.endsWith("%")) tokens[tokens.length - 1] = `${last}.`;
+        else if (!last.includes(".") && !last.endsWith("%")) setLast(`${last}.`);
       }
       return syncCalcUi();
     }
     if (keyId === "SIGN") {
-      if (errorText !== null) {
-        tokens = ["0"];
-        errorText = null;
-      } else {
-        const last = tokens[tokens.length - 1] ?? "0";
+      if (errorText !== null) resetTok();
+      else {
+        const last = lastTok();
         if (isOpToken(last)) tokens.push("-0");
-        else if (last !== "0" && last !== "0.") {
-          tokens[tokens.length - 1] = last.startsWith("-") ? last.slice(1) : `-${last}`;
-        }
+        else if (last !== "0" && last !== "0.") setLast(last.startsWith("-") ? last.slice(1) : `-${last}`);
         justEvaluated = false;
       }
       return syncCalcUi();
     }
     if (keyId === "%") {
       if (errorText !== null) return;
-      const last = tokens[tokens.length - 1] ?? "0";
+      const last = lastTok();
       if (!isOpToken(last) && !last.endsWith("%")) {
-        tokens[tokens.length - 1] = `${last.endsWith(".") ? last.slice(0, -1) : last}%`;
+        setLast(`${last.endsWith(".") ? last.slice(0, -1) : last}%`);
         justEvaluated = false;
         syncCalcUi();
       }
       return;
     }
     if (isOpToken(keyId)) {
-      if (errorText !== null) {
-        tokens = ["0", keyId];
-        errorText = null;
-      } else {
-        const last = tokens[tokens.length - 1] ?? "0";
-        if (isOpToken(last)) tokens[tokens.length - 1] = keyId;
+      if (errorText !== null) { tokens = ["0", keyId]; errorText = null; }
+      else {
+        const last = lastTok();
+        if (isOpToken(last)) setLast(keyId);
         else {
-          if (last.endsWith(".")) tokens[tokens.length - 1] = last.slice(0, -1);
+          if (last.endsWith(".")) setLast(last.slice(0, -1));
           tokens.push(keyId);
         }
       }
@@ -180,15 +160,14 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     }
     if (keyId === "=") {
       if (errorText !== null) return;
-      const evalTokens = isOpToken(tokens[tokens.length - 1] ?? "") ? tokens.slice(0, -1) : [...tokens];
-      if (evalTokens.length === 0) return;
-      const lastTok = evalTokens[evalTokens.length - 1]!;
-      if (lastTok.endsWith(".")) evalTokens[evalTokens.length - 1] = lastTok.slice(0, -1);
+      const evalTokens = isOpToken(lastTok()) ? tokens.slice(0, -1) : [...tokens];
+      if (!evalTokens.length) return;
+      const tail = evalTokens[evalTokens.length - 1]!;
+      if (tail.endsWith(".")) evalTokens[evalTokens.length - 1] = tail.slice(0, -1);
       const exprStr = evalTokens.join(" ");
       const res = evaluateShopCalcExpression(exprStr);
-      if (!res.ok) {
-        errorText = res.error;
-      } else {
+      if (!res.ok) errorText = res.error;
+      else {
         historyTape.unshift({ expr: exprStr, result: res.formatted });
         if (historyTape.length > 20) historyTape.pop();
         tokens = [res.formatted];

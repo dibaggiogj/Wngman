@@ -133,14 +133,21 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click('#ac-overview-toolbar [data-tool-id="interpolator"]');
     const interpModal = page.locator('[data-modal-id="modal_tool_interpolator"]');
     await expect(interpModal).toBeVisible();
+    await expect(interpModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
+    await page.fill("#inp-interp-x1", "4");
+    await page.fill("#inp-interp-y1", "0");
+    await page.fill("#inp-interp-x2", "20");
+    await page.fill("#inp-interp-y2", "100");
+    await page.fill("#inp-interp-lookup", "12");
     await expect(interpModal.locator(".tool-output-primary")).toContainText("Y = 50");
     await page.fill("#inp-interp-lookup", "25");
     await expect(page.locator("#interp-extrap-banner")).toBeVisible();
     await page.fill("#inp-interp-custom-pct", "10");
     await page.click("#btn-interp-add-pct");
     await expect(interpModal.locator('[data-span-pct="10"]')).toContainText("5.6");
-    await page.click("#btn-interp-swap");
-    await expect(interpModal.locator("#btn-interp-swap")).toHaveText("FIND Y FROM X");
+    await page.click("#btn-interp-dir-x");
+    await expect(interpModal.locator("#btn-interp-dir-x")).toHaveClass(/active/);
+    await expect(interpModal.locator(".tool-output-primary")).toContainText("X = ");
     await interpModal.locator(".modal-close-x").click();
 
     // 3. SPREAD / AVG from AIRCRAFT OVERVIEW -> TOOL BAG
@@ -148,6 +155,11 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click('.tool-bag-tile[data-tool-id="spread-avg"]');
     const spreadModal = page.locator('[data-modal-id="modal_tool_spread-avg"]');
     await expect(spreadModal).toBeVisible();
+    await expect(spreadModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
+    await page.fill("#inp-spread-r-1", "10.2");
+    await page.fill("#inp-spread-r-2", "10.05");
+    await page.click("#btn-spread-add");
+    await page.fill("#inp-spread-r-3", "10.35");
     await expect(spreadModal.locator(".tool-output-primary")).toContainText("AVG 10.2");
     await expect(spreadModal.locator(".tool-output-primary")).toContainText("SPREAD 0.3");
     await page.click("#btn-spread-add");
@@ -160,14 +172,14 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     const tapModal = page.locator('[data-modal-id="modal_tool_tap-clear"]');
     await expect(tapModal).toBeVisible();
     await expect(tapModal.locator(".tool-output-primary")).toContainText("#7");
-    await expect(tapModal.locator(".tool-output-primary")).toContainText("75.4% ACTUAL");
-    await page.click("#btn-tap-tough-toggle");
+    await expect(tapModal.locator(".tool-output-subgrid")).toContainText("75.4%");
+    await page.click("#btn-tap-mat-tough");
     await expect(tapModal.locator(".tool-output-primary")).toContainText("#3");
     await page.click("#btn-tap-sys-metric");
     await expect(tapModal.locator(".tool-output-primary")).toContainText("5.2 MM");
-    await page.click("#btn-tap-tough-toggle");
+    await page.click("#btn-tap-mat-std");
     await expect(tapModal.locator(".tool-output-primary")).toContainText("5.0 MM");
-    await expect(tapModal.locator(".tool-output-primary")).toContainText("77.0% ACTUAL");
+    await expect(tapModal.locator(".tool-output-subgrid")).toContainText("77.0%");
     await tapModal.locator(".modal-close-x").click();
 
     // 5. STOPWATCH from TOOL BAG (drift-free UTC lap/split list)
@@ -187,6 +199,8 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     const magModal = page.locator('[data-modal-id="modal_tool_magnifier"]');
     await expect(magModal).toBeVisible();
     await page.click("#btn-mag-invert");
+    await expect(page.locator("#mag-viewport")).toHaveClass(/is-hicon/);
+    await page.click("#btn-mag-invert");
     await expect(page.locator("#mag-viewport")).toHaveClass(/is-invert/);
     const stopsBeforeFreeze = await page.evaluate(
       () => (window as Window & { __magTrackStops?: number }).__magTrackStops ?? 0
@@ -203,11 +217,12 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click('#ac-overview-toolbar [data-tool-id="ruler"]');
     const rulerModal = page.locator('[data-modal-id="modal_tool_ruler"]');
     await expect(rulerModal).toBeVisible();
-    await expect(page.locator("#ruler-ref-notice")).toHaveText("REFERENCE ONLY — CALIBRATE WITH ID CARD");
+    await expect(page.locator("#ruler-ref-notice")).toContainText("UNCALIBRATED — CALIBRATE WITH ID CARD");
     await page.click("#btn-ruler-calibrate");
     await page.click("#btn-ruler-cal-plus");
     await page.click("#btn-ruler-cal-plus");
     await page.click("#btn-ruler-cal-save");
+    await expect(page.locator("#ruler-ref-notice")).toHaveText("REFERENCE ONLY • CALIBRATED");
     const savedLocalCal = await page.evaluate(() => localStorage.getItem("downlock_ruler_cal_v1"));
     expect(savedLocalCal).toContain("pxPerMm");
     const stepAt100 = await page.locator("#ruler-canvas").getAttribute("data-inch-step-px");
