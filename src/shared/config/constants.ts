@@ -311,26 +311,30 @@ export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = [
   {
     version: "2.0.0",
     date: "12/03/26",
-    summary: "MODULAR OFFLINE-FIRST REBUILD WITH MULTI-FLEET SUPPORT, LOCAL DEVICE PHOTOS/PDFS & COWLS / DOORS TRACKER",
+    summary:
+      "Modular offline-first rebuild with multi-fleet support, local device photos and PDFs, and Cowls / Doors tracking.",
     highlights: [
       {
         title: "MULTI-FLEET FAA REGISTRY & LOCAL ETOPS MEMORY",
-        detail: "SUPPORTS COMMERCIAL & GENERAL AVIATION FLEETS WITH 3-4 DIGIT NOSE LOOKUP AND AUTOMATIC ON-DEVICE ETOPS RECALL."
+        detail:
+          "Supports Commercial and General Aviation fleets with 3–4 digit nose lookup and automatic on-device ETOPS recall."
       },
       {
         title: "1-TAP COWLS / DOORS SAFEGUARD + CUSTOM FLEET CARDS",
-        detail: "TRACKS FAN / CORE COWLS AND CUSTOM FLEET DOORS / ACCESS PANELS WITH WHOLE-APP RED SPINE & CLOSEOUT WARNINGS."
+        detail:
+          "Tracks fan and core cowls plus custom fleet doors and access panels with Left Rail safety alerts and closeout warnings."
       },
       {
         title: "UNIFIED NOTEPAD / PHOTOS & CANVAS PDF LIBRARY",
-        detail: "100% LOCAL ON-DEVICE PHOTOS, SMOOTH MULTI-PAGE IPAD PDF VIEWING, .ZIP LIBRARY BACKUPS, AND PEER-TO-PEER CREW QR UNLOCK."
+        detail:
+          "Local device photos, smooth multi-page PDF viewing, .ZIP library backups, and peer-to-peer Crew QR unlock."
       }
     ],
     bullets: [
-      "ADDED FIND LOBBY SEARCH + UP TO 15 FAVORITE STATION LOBBIES",
-      "ADDED RUN / TAXI WALLET-CARD FRONT & BACK LOCAL SCANNER ON PROFILE",
-      "UPGRADED WEATHER RADAR WITH INTERACTIVE PAN/ZOOM, RE-CENTER & OFFLINE FORECAST CACHE",
-      "ZERO THIRD-PARTY SCRIPT HOSTS OR CLOUD FILE STORAGE — 100% SINGLE-ORIGIN IT-SAFE ARCHITECTURE"
+      "Added Find Lobby search and up to 15 favorite station lobbies.",
+      "Added Run / Taxi wallet-card front and back local scanner on Profile.",
+      "Upgraded Weather radar with interactive pan/zoom, re-center, and offline forecast cache.",
+      "Single-origin IT-safe offline architecture — all manuals, photos, and notes stay on your device."
     ]
   }
 ];

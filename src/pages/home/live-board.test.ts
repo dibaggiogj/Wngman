@@ -242,9 +242,9 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     ).toBe("BROWN J, JONES M");
   });
 
-  it("auto-clears statusReason when selecting GREEN / NORMAL in AIRCRAFT STATUS MODAL and toggles LINE <-> HGR cleanly", async () => {
-    expect(sanitizeAircraftStatusReason("  tug / gse  ", "HELP")).toBe(
-      "TUG / GSE"
+  it("auto-clears statusReason when selecting NORMAL in AIRCRAFT STATUS MODAL, preserves mixed-case reasons, and toggles LINE <-> HGR cleanly", async () => {
+    expect(sanitizeAircraftStatusReason("  Waiting on part  ", "HELP")).toBe(
+      "Waiting on part"
     );
     expect(
       sanitizeAircraftStatusReason("12345678901234567890EXTRA", "OTS")
@@ -263,28 +263,33 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     const nextArea = await toggleAircraftArea(acId);
     expect(nextArea).toBe("HGR");
 
-    // Set HELP + reason via AIRCRAFT STATUS MODAL
+    // Set HELP + mixed-case reason via AIRCRAFT STATUS MODAL
     openAircraftStatusModal(acId);
+    const greenChoice = document.querySelector<HTMLButtonElement>(
+      '[data-status-choice="GREEN"]'
+    )!;
+    expect(greenChoice.textContent?.trim()).toBe("NORMAL");
     const helpBtn = document.querySelector<HTMLButtonElement>(
       '[data-status-choice="HELP"]'
     )!;
     const reasonInput = document.querySelector<HTMLInputElement>(
       "#inp-ac-status-reason"
     )!;
+    expect(reasonInput.placeholder).toBe("E.G., WAITING ON PART");
     const saveBtn = document.querySelector<HTMLButtonElement>(
       "#btn-ac-status-save"
     )!;
 
     helpBtn.click();
-    reasonInput.value = "tug / gse";
+    reasonInput.value = "Waiting on part";
     reasonInput.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(reasonInput.value).toBe("TUG / GSE");
+    expect(reasonInput.value).toBe("Waiting on part");
     saveBtn.click();
 
     await new Promise((r) => setTimeout(r, 15));
-    await setAircraftBoardStatus(acId, "HELP", "TUG / GSE");
+    await setAircraftBoardStatus(acId, "HELP", "Waiting on part");
 
-    // Reopen AIRCRAFT STATUS MODAL -> tapping GREEN / NORMAL immediately clears reason input
+    // Reopen AIRCRAFT STATUS MODAL -> tapping NORMAL immediately clears reason input
     openAircraftStatusModal(acId);
     const greenBtn = document.querySelector<HTMLButtonElement>(
       '[data-status-choice="GREEN"]'
@@ -292,7 +297,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     const modalInput2 = document.querySelector<HTMLInputElement>(
       "#inp-ac-status-reason"
     )!;
-    expect(modalInput2.value).toBe("TUG / GSE");
+    expect(modalInput2.value).toBe("Waiting on part");
     greenBtn.click();
     expect(modalInput2.value).toBe("");
     expect(modalInput2.disabled).toBe(true);
@@ -308,7 +313,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
   });
 
   it("isolates IndexedDB offline LIVE BOARD snapshots by groupId+station and purges prior group caches without touching HOME NOTEPAD", async () => {
-    await addHomeNote("KEEP SHIFT NOTE SAFE", "SMITH J.");
+    await addHomeNote("Keep shift note safe", "SMITH J.");
     await saveCachedLiveBoardSnapshot({
       groupId: "GRP_ALPHA",
       stationIcao: "KDAL",
@@ -335,7 +340,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     expect(
       (await loadCachedLiveBoardSnapshot("GRP_BRAVO", "KDAL"))?.aircraft[0]?.tail
     ).toBe("N999BB");
-    expect(getHomeWorkspace().notes[0]?.text).toBe("KEEP SHIFT NOTE SAFE");
+    expect(getHomeWorkspace().notes[0]?.text).toBe("Keep shift note safe");
   });
 
   it("Q14.3: skips /api/flight when Crew-locked (0 network calls) and preserves all local aircraft data on 403 CREW_TOKEN_REVOKED", async () => {
@@ -475,30 +480,14 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
       })
     ).toBe(false);
 
-    expect(getLiveBoardColumnHeaders(true, true).map((c) => c.label)).toEqual([
-      "A/C",
-      "TYPE",
-      "ET",
-      "GT",
-      "RON",
-      "ETA"
-    ]);
-    expect(getLiveBoardColumnHeaders(false, true).map((c) => c.label)).toEqual([
-      "A/C",
-      "TYPE",
-      "ETOPS",
-      "GATE",
-      "RON",
-      "ETA"
-    ]);
-    expect(getLiveBoardColumnHeaders(true, false).map((c) => c.label)).toEqual([
+    expect(getLiveBoardColumnHeaders(true).map((c) => c.label)).toEqual([
       "A/C",
       "TYPE",
       "GT",
       "RON",
       "ETA"
     ]);
-    expect(getLiveBoardColumnHeaders(false, false).map((c) => c.label)).toEqual([
+    expect(getLiveBoardColumnHeaders(false).map((c) => c.label)).toEqual([
       "A/C",
       "TYPE",
       "GATE",

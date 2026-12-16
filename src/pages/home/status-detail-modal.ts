@@ -56,7 +56,9 @@ export function openLiveBoardStatusDetailModal(
       reasonLbl.className = "status-detail-label";
       reasonLbl.textContent = "REASON";
       const reasonVal = document.createElement("div");
-      reasonVal.className = "status-detail-value";
+      reasonVal.className = entry.statusReason
+        ? "status-detail-value sentence-case"
+        : "status-detail-value";
       reasonVal.textContent = entry.statusReason || "NO REASON SPECIFIED";
       reasonBlock.append(reasonLbl, reasonVal);
 

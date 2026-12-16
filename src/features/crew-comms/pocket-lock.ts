@@ -45,6 +45,7 @@ let unbindSpeakerHold: (() => void) | null = null;
 let unbindDomListeners: (() => void) | null = null;
 let speakerCueTimer: ReturnType<typeof setTimeout> | null = null;
 let renderedSpeakerMuted: boolean | null = null;
+let renderedHotMicFilled: boolean | null = null;
 let previousActiveElement: HTMLElement | null = null;
 let focusTrapBound = false;
 
@@ -260,6 +261,7 @@ function ensurePocketLockDom(): PocketLockElements {
 
   teardownPocketLockSession();
   renderedSpeakerMuted = null;
+  renderedHotMicFilled = null;
 
   const overlay = createDomEl(
     "div",
@@ -285,7 +287,7 @@ function ensurePocketLockDom(): PocketLockElements {
   connFlag.setAttribute("role", "img");
   connFlag.setAttribute("aria-label", "CONNECTION: LIVE");
   connFlag.appendChild(
-    createUiIcon("flag", { filled: true, className: "pl-conn-flag-svg" })
+    createUiIcon("mic", { filled: false, className: "pl-conn-flag-svg" })
   );
 
   const roomLabel = createDomEl("div", "pl-room-label", "CREW COMMS");
@@ -388,7 +390,18 @@ export function refreshPocketLockUi(): void {
 
   domRefs.roomLabel.textContent = ctx.roomTitle || "CREW COMMS";
 
-  // 1. Text-free colored connection flag (LIVE = Green, CONNECTING = Blue, OFFLINE = Red)
+  // 1. Voice mic / HOT MIC status icon (LIVE = Green, CONNECTING = Blue, OFFLINE = Red)
+  const hotMicActive = Boolean(voice.hotMic && voice.joined);
+  if (renderedHotMicFilled !== hotMicActive) {
+    renderedHotMicFilled = hotMicActive;
+    domRefs.connFlag.innerHTML = "";
+    domRefs.connFlag.appendChild(
+      createUiIcon("mic", {
+        filled: hotMicActive,
+        className: "pl-conn-flag-svg"
+      })
+    );
+  }
   if (ctx.roomConnecting || voice.reconnecting || voice.joining) {
     domRefs.connFlag.className = "pl-conn-flag is-connecting";
     domRefs.connFlag.setAttribute("aria-label", "CONNECTION: CONNECTING");

@@ -105,7 +105,7 @@ export function createNotepadPhotosWidget(
       ? "AIRCRAFT NOTE..."
       : "PERSONAL NOTE...";
   noteInput.autocomplete = "off";
-  noteInput.setAttribute("autocapitalize", "characters");
+  noteInput.setAttribute("autocapitalize", "sentences");
   noteInput.setAttribute("enterkeyhint", "done");
 
   const addBtn = createDomBtn("btn-primary btn-icon-sq notepad-add-btn");

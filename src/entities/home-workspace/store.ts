@@ -146,7 +146,7 @@ export async function addHomeNote(
   rawText: string,
   actorStamp: string
 ): Promise<ChecklistNoteItem | null> {
-  const text = rawText.trim().toUpperCase();
+  const text = rawText.trim();
   if (!text) return null;
 
   const now = Date.now();

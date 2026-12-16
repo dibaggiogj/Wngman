@@ -23,6 +23,7 @@ export interface ApiRequestOptions<T> {
   readonly signal?: AbortSignal;
   readonly schema?: SafeParseSchema<T>;
   readonly diagnosticScope?: string;
+  readonly ignoreErrorStatuses?: readonly number[];
 }
 
 export interface AuthTokenProviders {
@@ -241,6 +242,9 @@ async function executeJsonRequest<T>(
     }
 
     if (!response.ok) {
+      if (options.ignoreErrorStatuses?.includes(response.status)) {
+        return parsed as T;
+      }
       const errObj =
         parsed && typeof parsed === "object"
           ? (parsed as {

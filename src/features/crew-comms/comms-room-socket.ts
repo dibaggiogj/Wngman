@@ -404,7 +404,7 @@ export async function leaveActiveCommsRoom(): Promise<void> {
 }
 
 export function sendCommsChatMessage(rawText: string): boolean {
-  const clean = rawText.trim().toUpperCase().slice(0, LIMITS.CHAT_MAX_CHARS);
+  const clean = rawText.trim().slice(0, LIMITS.CHAT_MAX_CHARS);
   if (!clean) return false;
   if (!activeWs || activeWs.readyState !== WebSocket.OPEN) {
     showToast("COMMS NOT CONNECTED — WAIT FOR LIVE STATUS", "error");

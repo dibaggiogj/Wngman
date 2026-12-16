@@ -67,7 +67,6 @@ export function sanitizeAircraftStatusReason(
   if (status === "GREEN") return "";
   return String(raw ?? "")
     .trim()
-    .toUpperCase()
     .replace(/\s+/g, " ")
     .slice(0, 20)
     .trim();

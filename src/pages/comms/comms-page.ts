@@ -153,6 +153,7 @@ export function mountCommsPage(container: HTMLElement): void {
   chatInput.maxLength = LIMITS.CHAT_MAX_CHARS;
   chatInput.placeholder = "CHAT MESSAGE...";
   chatInput.autocomplete = "off";
+  chatInput.setAttribute("autocapitalize", "sentences");
 
   const micChatBtn = createDomBtn("btn-comms-mic");
   micChatBtn.title = "HOLD: VOICE → CHAT";
@@ -406,7 +407,9 @@ export function mountCommsPage(container: HTMLElement): void {
     renderCommsRosterList({
       room,
       myDeviceId,
+      voiceJoined: voice.joined,
       rosterCountSpan,
+      rosterSub,
       rosterList,
       onMuteToggled: renderComms
     });

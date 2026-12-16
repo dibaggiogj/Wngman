@@ -54,6 +54,7 @@ export interface CustomModalOptions {
   readonly size?: ModalSize;
   readonly hideHeader?: boolean;
   readonly confirmHeaderTitle?: string;
+  readonly headerActionsEl?: HTMLElement;
   readonly closeOnBackdrop?: boolean;
   readonly closeOnEscape?: boolean;
   readonly closeOnBack?: boolean;
@@ -337,7 +338,11 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     const isConfirmHeader = Boolean(options.hideHeader && options.confirmHeaderTitle);
     const headEl = createDomEl(
       "div",
-      isConfirmHeader ? "modal-confirm-head" : "modal-head"
+      isConfirmHeader
+        ? "modal-confirm-head"
+        : options.headerActionsEl
+          ? "modal-head modal-head-archetype-c"
+          : "modal-head"
     );
     const titleEl = createDomEl("h2", "modal-title");
     if (!isConfirmHeader && options.titlePrimary && options.titleSecondary) {
@@ -358,7 +363,12 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
       undefined,
       "CLOSE"
     );
-    headEl.append(titleEl, closeBtn);
+    if (!isConfirmHeader && options.headerActionsEl) {
+      options.headerActionsEl.classList.add("modal-head-util-slot");
+      headEl.append(titleEl, options.headerActionsEl, closeBtn);
+    } else {
+      headEl.append(titleEl, closeBtn);
+    }
     boxEl.appendChild(headEl);
   }
 

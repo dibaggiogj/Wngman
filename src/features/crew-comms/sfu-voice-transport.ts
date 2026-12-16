@@ -80,6 +80,31 @@ export function closePeerConnectionCleanly(pc: RTCPeerConnection | null): void {
   }
 }
 
+export async function closeSfuTracksIdempotently(params: {
+  readonly sessionId: string;
+  readonly sessionProof?: string;
+  readonly tracks: readonly { readonly mid: string }[];
+}): Promise<void> {
+  if (!params.sessionId || params.tracks.length === 0) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  try {
+    await apiFetchJson("/api/voice/sfu/tracks/close", {
+      method: "PUT",
+      auth: "crew",
+      body: {
+        sessionId: params.sessionId,
+        ...(params.sessionProof ? { sessionProof: params.sessionProof } : {}),
+        tracks: params.tracks,
+        force: true
+      },
+      diagnosticScope: "VOICE_SFU",
+      ignoreErrorStatuses: [410]
+    });
+  } catch (err: unknown) {
+    if (err instanceof ApiError && err.status === 410) return;
+  }
+}
+
 export interface NegotiateSfuJoinParams {
   readonly media: SfuMediaRuntime;
   readonly isHandoff: boolean;

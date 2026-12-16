@@ -416,10 +416,10 @@ export function getLotoButtonVisual(
 ): { readonly state: OverviewSafetyVisualState; readonly label: string } {
   const { openLotoCount, verifiedLotoCount } = computeAircraftSafetyCounts(ac);
   return openLotoCount > 0
-    ? { state: "open", label: `LOTO: ${openLotoCount} OPEN` }
+    ? { state: "open", label: `LOTO • ${openLotoCount} OPEN` }
     : verifiedLotoCount > 0
-      ? { state: "verified", label: "LOTO: VERIFIED ✓" }
-      : { state: "untouched", label: "LOTO: CLEAR" };
+      ? { state: "verified", label: "LOTO • VERIFIED ✓" }
+      : { state: "untouched", label: "LOTO • CLEAR" };
 }
 
 export function getCowlsButtonVisual(
@@ -427,9 +427,9 @@ export function getCowlsButtonVisual(
 ): { readonly state: OverviewSafetyVisualState; readonly label: string } {
   const { openCowlCount, latchedCowlCount } = computeAircraftSafetyCounts(ac);
   return openCowlCount > 0
-    ? { state: "open", label: `COWLS / DOORS: ${openCowlCount} OPEN` }
+    ? { state: "open", label: `COWLS / DOORS • ${openCowlCount} OPEN` }
     : latchedCowlCount > 0
-      ? { state: "verified", label: "COWLS / DOORS: LATCHED ✓" }
+      ? { state: "verified", label: "COWLS / DOORS • LATCHED ✓" }
       : { state: "untouched", label: "COWLS / DOORS" };
 }
 
@@ -437,9 +437,15 @@ export function buildCloseoutBlockedLabel(
   ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "loto">
 ): string {
   const { openLotoCount: l, openCowlCount: c } = computeAircraftSafetyCounts(ac);
-  if (l > 0 && c > 0) return `CLOSE OUT BLOCKED — ${l} LOTO & ${c} COWL/DOOR OPEN`;
-  if (l > 0) return `CLOSE OUT BLOCKED — ${l} OPEN LOTO ITEM(S)`;
-  if (c > 0) return `CLOSE OUT BLOCKED — ${c} OPEN COWL / DOOR ITEM(S)`;
+  if (l > 0 && c > 0) {
+    return `CLOSE OUT BLOCKED — ${l} LOTO & ${c} ${c === 1 ? "COWL/DOOR" : "COWLS/DOORS"} OPEN`;
+  }
+  if (l > 0) {
+    return `CLOSE OUT BLOCKED — ${l} OPEN LOTO ${l === 1 ? "ITEM" : "ITEMS"}`;
+  }
+  if (c > 0) {
+    return `CLOSE OUT BLOCKED — ${c} OPEN ${c === 1 ? "COWL / DOOR" : "COWLS / DOORS"}`;
+  }
   return "CLOSE OUT & ARCHIVE LOCALLY";
 }
 

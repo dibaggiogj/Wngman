@@ -235,13 +235,13 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     await page.click("#tab-shift-board-live");
     await expect(page.locator("#shift-board-pane-live")).toBeVisible();
 
-    // RON prefix stripping, blank non-ETOPS (never "--"), and "--" unloaded telemetry
+    // RON prefix stripping, inline [ET] on ETOPS tails only (omitted on non-ETOPS), and "--" unloaded telemetry
     await expect(page.locator('.live-board-row[data-tail="N8918Q"] .is-col-ron')).toHaveText("6C");
-    await expect(page.locator('.live-board-row[data-tail="N8918Q"] .is-col-etops .live-board-et-dot')).toHaveCount(1);
+    await expect(page.locator('.live-board-row[data-tail="N8918Q"] .is-col-tail .live-board-tail-et')).toHaveText("ET");
     await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-ron')).toHaveText("RON");
-    await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-etops')).toHaveText("");
+    await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-tail .live-board-tail-et')).toHaveCount(0);
     await expect(page.locator('.live-board-row[data-tail="N737SW"] .is-col-ron')).toHaveText("TURN");
-    await expect(page.locator('.live-board-row[data-tail="N737SW"] .is-col-etops')).toHaveText("");
+    await expect(page.locator('.live-board-row[data-tail="N737SW"] .is-col-tail .live-board-tail-et')).toHaveCount(0);
     await expect(page.locator('.live-board-row[data-tail="N8801Q"] .is-col-gate')).toHaveText("--");
     await expect(page.locator('.live-board-row[data-tail="N8801Q"] .is-col-ron')).toHaveText("C2");
     await expect(page.locator('.live-board-row[data-tail="N8801Q"] .is-col-eta')).toHaveText("--");
@@ -263,9 +263,9 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
           await expectZeroOverflow(page, ctxLabel);
 
           await expect(page.locator(".live-board-head-cell")).toHaveText(
-            vp.compact
-              ? ["A/C", "TYPE", "ET", "GT", "RON", "ETA"]
-              : ["A/C", "TYPE", "ETOPS", "GATE", "RON", "ETA"]
+            vp.width <= 480
+              ? ["A/C", "TYPE", "GT", "RON", "ETA"]
+              : ["A/C", "TYPE", "GATE", "RON", "ETA"]
           );
 
           const geo = await page.evaluate(() => {
@@ -361,12 +361,11 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     await page.evaluate(() => document.documentElement.style.setProperty("--ui-scale", "1"));
     await setRailMode(page, "text");
 
-    // 4. 3-Theme --etops-dot >= 3.0:1 UI contrast & icon-only ▲ opens Class 2A STATUS DETAIL MODAL with stopPropagation()
+    // 4. 3-Theme inline [ET] badge >= 3.0:1 UI/text contrast & icon-only ▲ opens Class 2A STATUS DETAIL MODAL with stopPropagation()
     for (const theme of THEMES) {
       await setAppTheme(page, theme);
-      const dotContrast = await page.evaluate(() => {
-        const dot = document.querySelector<HTMLElement>('.live-board-row[data-tail="N8918Q"] .live-board-et-dot')!;
-        const main = document.getElementById("main-scroll")!;
+      const badgeContrast = await page.evaluate(() => {
+        const badge = document.querySelector<HTMLElement>('.live-board-row[data-tail="N8918Q"] .live-board-tail-et')!;
         const parse = (raw: string): [number, number, number] => {
           const m = raw.match(/[\d.]+/g) ?? ["0", "0", "0"];
           return [Number(m[0]), Number(m[1]), Number(m[2])];
@@ -375,11 +374,12 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
           const f = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
           return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
         };
-        const l1 = lum(parse(getComputedStyle(dot).backgroundColor));
-        const l2 = lum(parse(getComputedStyle(main).backgroundColor));
-        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        const st = getComputedStyle(badge);
+        const lInk = lum(parse(st.color));
+        const lBg = lum(parse(st.backgroundColor));
+        return (Math.max(lInk, lBg) + 0.05) / (Math.min(lInk, lBg) + 0.05);
       });
-      expect(dotContrast, `--etops-dot >= 3.0:1 in ${theme}`).toBeGreaterThanOrEqual(3.0);
+      expect(badgeContrast, `inline [ET] text contrast >= 4.5:1 in ${theme}`).toBeGreaterThanOrEqual(4.5);
     }
     await setAppTheme(page, "dark");
 
@@ -407,6 +407,7 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     await page.setViewportSize({ width: 360, height: 800 });
     await expect(page.locator(".live-board-head-cell")).toHaveText(["A/C", "TYPE", "GT", "RON", "ETA"]);
     await expect(page.locator(".live-board-table")).toHaveAttribute("data-col-count", "5");
+    await expect(page.locator('.live-board-row[data-tail="N8918Q"] .live-board-tail-et')).toHaveCount(0);
     await page.setViewportSize({ width: 834, height: 1194 });
     await expect(page.locator(".live-board-head-cell")).toHaveText(["A/C", "TYPE", "GATE", "RON", "ETA"]);
   });

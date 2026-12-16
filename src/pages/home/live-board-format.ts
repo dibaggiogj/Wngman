@@ -6,7 +6,6 @@ import { createUiIcon } from "@shared/ui/icons";
 export type LiveBoardColumnKey =
   | "tail"
   | "type"
-  | "etops"
   | "gate"
   | "ron"
   | "eta";
@@ -80,31 +79,23 @@ export function formatLiveBoardLocalStamp(params: {
 }
 
 export function getLiveBoardColumnHeaders(
-  compact: boolean,
-  showEtops: boolean
+  compactGate: boolean
 ): readonly LiveBoardColumnHeader[] {
-  const cols: LiveBoardColumnHeader[] = [
+  return [
     { key: "tail", label: "A/C" },
-    { key: "type", label: "TYPE" }
-  ];
-  if (showEtops) {
-    cols.push({ key: "etops", label: compact ? "ET" : "ETOPS" });
-  }
-  cols.push(
-    { key: "gate", label: compact ? "GT" : "GATE" },
+    { key: "type", label: "TYPE" },
+    { key: "gate", label: compactGate ? "GT" : "GATE" },
     { key: "ron", label: "RON" },
     { key: "eta", label: "ETA" }
-  );
-  return cols;
+  ];
 }
 
 export function buildLiveBoardColumnHeaderRow(
-  compact: boolean,
-  showEtops: boolean
+  compactGate: boolean
 ): HTMLElement {
   const headRow = document.createElement("div");
   headRow.className = "live-board-col-head";
-  for (const col of getLiveBoardColumnHeaders(compact, showEtops)) {
+  for (const col of getLiveBoardColumnHeaders(compactGate)) {
     const cell = document.createElement("span");
     cell.className = `live-board-head-cell is-col-${col.key}`;
     cell.dataset.colKey = col.key;

@@ -116,10 +116,49 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
     }
   }
 
+  let refreshConfigContent: (() => void) | null = null;
+  const headerActions = lcEl("div");
+  const resetAllBtn = lcBtn(
+    "btn-secondary modal-head-util-btn",
+    "RESET",
+    () => {
+      void (async () => {
+        const ok = await openConfirmModal({
+          message:
+            "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
+          renderMessage: (msgEl) => {
+            msgEl.appendChild(document.createTextNode("RESET "));
+            appendAtomicCommaList(msgEl, [
+              "ALL LOTO ITEMS",
+              "DISPLAY FORMAT",
+              "AND CUSTOM DOORS"
+            ]);
+            appendNonDanglingText(msgEl, " TO DEFAULTS?");
+          },
+          confirmLabel: "RESET ALL",
+          cancelLabel: "CANCEL",
+          tone: "danger"
+        });
+        if (!ok) return;
+        await resetAllLotoConfigToDefault();
+        syncActiveTailCustomDoors();
+        showToast("ALL LOTO & DOOR SETTINGS RESET TO DEFAULTS", "info");
+        refreshConfigContent?.();
+      })();
+    },
+    "btn-loto-cfg-reset-all"
+  );
+  resetAllBtn.setAttribute("aria-label", "RESET LOTO CONFIG TO DEFAULTS");
+  headerActions.appendChild(resetAllBtn);
+
   openCustomModal({
     title: "LOTO & COWLS CONFIG",
     size: "lg",
+    headerActionsEl: headerActions,
     closeOnBackdrop: true,
+    onClose: () => {
+      refreshConfigContent = null;
+    },
     render: (bodyEl, handle) => {
       const topTabs = lcEl("div", "mode-tabs");
       const itemsTabBtn = lcBtn("mode-tab-btn", "LOTO ITEMS", undefined, "tab-loto-cfg-items");
@@ -384,42 +423,12 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         renderContent();
       });
 
-      const utilZone = lcEl("div", "loto-cfg-bottom-util");
-      const resetAllBtn = lcBtn(
-        "btn-danger btn-full",
-        "RESET TO DEFAULTS",
-        () => {
-          void (async () => {
-            const ok = await openConfirmModal({
-              message: "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
-              renderMessage: (msgEl) => {
-                msgEl.appendChild(document.createTextNode("RESET "));
-                appendAtomicCommaList(msgEl, [
-                  "ALL LOTO ITEMS",
-                  "DISPLAY FORMAT",
-                  "AND CUSTOM DOORS"
-                ]);
-                appendNonDanglingText(msgEl, " TO DEFAULTS?");
-              },
-              confirmLabel: "RESET ALL",
-              cancelLabel: "CANCEL",
-              tone: "danger"
-            });
-            if (!ok) return;
-            await resetAllLotoConfigToDefault();
-            syncActiveTailCustomDoors();
-            showToast("ALL LOTO & DOOR SETTINGS RESET TO DEFAULTS", "info");
-            renderContent();
-          })();
-        },
-        "btn-loto-cfg-reset-all"
-      );
+      refreshConfigContent = renderContent;
       const doneBtn = lcBtn("btn-secondary btn-full", "DONE", handle.close);
       const footer = lcEl("div", "modal-actions");
       footer.appendChild(doneBtn);
 
-      utilZone.appendChild(resetAllBtn);
-      bodyEl.append(topTabs, ioRow, contentWrap, utilZone, footer);
+      bodyEl.append(ioRow, topTabs, contentWrap, footer);
       renderContent();
     }
   });

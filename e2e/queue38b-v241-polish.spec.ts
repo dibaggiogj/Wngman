@@ -200,9 +200,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           const boardAndHome = await page.evaluate(() => {
             const syncLeft = document.getElementById("live-board-sync-badge")!.getBoundingClientRect().left;
             const acHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-tail")!;
+            const typeHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-type")!;
             const secHead = document.querySelector<HTMLElement>(".live-board-section-head")!;
             const lineHeadTextLeft = secHead.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(secHead).paddingLeft);
-            const etHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-etops")!;
             const gateHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-gate")!;
             const ronHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-ron")!;
             const etaHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-eta")!;
@@ -211,6 +211,10 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
 
             const rows = Array.from(document.querySelectorAll<HTMLElement>(".live-board-row"));
             const rowHeights = rows.map((r) => r.getBoundingClientRect().height);
+            const maxTailClip = rows.some((r) => {
+              const tn = r.querySelector<HTMLElement>(".live-board-tail-num")!;
+              return tn.scrollWidth > tn.clientWidth + 1;
+            });
             const maxTypeClip = rows.some((r) => {
               const t = r.querySelector<HTMLElement>(".is-col-type")!;
               return t.scrollWidth > t.clientWidth + 1;
@@ -219,22 +223,20 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
               (r) => getComputedStyle(r.querySelector<HTMLElement>(".is-col-gate")!).borderRightWidth === "0px"
             );
             const outerBordersOne =
-              Number.parseFloat(getComputedStyle(etHead).borderRightWidth) >= 1 &&
+              Number.parseFloat(getComputedStyle(typeHead).borderRightWidth) >= 1 &&
               Number.parseFloat(getComputedStyle(ronHead).borderRightWidth) >= 1 &&
               rows.every(
                 (r) =>
-                  Number.parseFloat(getComputedStyle(r.querySelector<HTMLElement>(".is-col-etops")!).borderRightWidth) >= 1 &&
+                  Number.parseFloat(getComputedStyle(r.querySelector<HTMLElement>(".is-col-type")!).borderRightWidth) >= 1 &&
                   Number.parseFloat(getComputedStyle(r.querySelector<HTMLElement>(".is-col-ron")!).borderRightWidth) >= 1
               );
 
             const alignCheck = {
               tailAlign: getComputedStyle(acHead).textAlign,
-              typeAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-head-cell.is-col-type")!).textAlign,
-              etJustify: getComputedStyle(etHead).justifyContent,
+              typeAlign: getComputedStyle(typeHead).textAlign,
               gateJustify: getComputedStyle(gateHead).justifyContent,
               ronJustify: getComputedStyle(ronHead).justifyContent,
               etaJustify: getComputedStyle(etaHead).justifyContent,
-              cellEtJustify: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-etops")!).justifyContent,
               cellGateAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-gate")!).textAlign,
               cellRonAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-ron")!).textAlign,
               cellEtaAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-eta")!).textAlign
@@ -258,7 +260,7 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
             return {
               freshnessToAcDelta: Math.abs(syncLeft - (acHead.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(acHead).paddingLeft))),
               freshnessToLineDelta: Math.abs(syncLeft - lineHeadTextLeft),
-              etClipped: etHead.scrollWidth > etHead.clientWidth + 1,
+              maxTailClip,
               maxTypeClip,
               maxRowHeightDelta: Math.max(...rowHeights) - Math.min(...rowHeights),
               gateHeadBorderR: getComputedStyle(gateHead).borderRightWidth,
@@ -288,7 +290,7 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
 
           expect(boardAndHome.freshnessToAcDelta, `freshness left axis @ ${ctx}`).toBeLessThanOrEqual(1.5);
           expect(boardAndHome.freshnessToLineDelta, `freshness vs LINE (N) @ ${ctx}`).toBeLessThanOrEqual(1.5);
-          expect(boardAndHome.etClipped, `ET untruncated @ ${ctx}`).toBe(false);
+          expect(boardAndHome.maxTailClip, `Tail + [ET] untruncated @ ${ctx}`).toBe(false);
           expect(boardAndHome.maxTypeClip, `737-MAX8 untruncated @ ${ctx}`).toBe(false);
           expect(boardAndHome.maxRowHeightDelta, `0px alert row delta @ ${ctx}`).toBeLessThanOrEqual(1.5);
           expect(boardAndHome.gateHeadBorderR).toBe("0px");
@@ -301,11 +303,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           expect(boardAndHome.dataRowArrowCount).toBe(0);
           expect(["left", "start"]).toContain(boardAndHome.alignCheck.tailAlign);
           expect(["left", "start"]).toContain(boardAndHome.alignCheck.typeAlign);
-          expect(boardAndHome.alignCheck.etJustify).toBe("center");
           expect(boardAndHome.alignCheck.gateJustify).toBe("center");
           expect(boardAndHome.alignCheck.ronJustify).toBe("center");
           expect(boardAndHome.alignCheck.etaJustify).toBe("center");
-          expect(boardAndHome.alignCheck.cellEtJustify).toBe("center");
           expect(boardAndHome.alignCheck.cellGateAlign).toBe("center");
           expect(boardAndHome.alignCheck.cellRonAlign).toBe("center");
           expect(boardAndHome.alignCheck.cellEtaAlign).toBe("center");

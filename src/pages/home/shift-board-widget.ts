@@ -21,7 +21,7 @@ import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
-import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export interface ShiftBoardWidgetHandle {
   readonly cardEl: HTMLElement;
@@ -100,22 +100,17 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   const pagesBar = mkEl("div", "shift-board-pages-bar");
   pagesBar.dataset.singleRow = "true";
 
-  const photoEmptyNote = mkEl("div", "empty-note shift-board-photo-empty");
-  setTwoDisplayHeading(
+  const photoEmptyNote = mkEl(
+    "div",
+    "empty-note shift-board-photo-empty sentence-case"
+  );
+  setNonDanglingText(
     photoEmptyNote,
-    "NO BOARD PHOTOS SAVED",
-    "TAP CAMERA TO SNAP WHITEBOARD",
-    " — "
+    "No board photos saved — tap camera to snap whiteboard."
   );
 
   const pagesGroup = mkEl("div", "shift-board-pages-group hidden");
   const metaRight = mkEl("div", "shift-board-meta-right");
-
-  const localBadge = mkEl(
-    "span",
-    "doc-cached-ok shift-board-local-badge hidden"
-  );
-  localBadge.textContent = "STORED ON THIS DEVICE";
 
   const deleteSingleBtn = mkBtn(
     "loto-del-x shift-board-del-x hidden",
@@ -128,7 +123,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   const camBtn = mkBtn("btn-notepad-cam", "btn-shift-board-cam");
   setButtonIcon(camBtn, "camera", "CAPTURE SHIFT BOARD PHOTO");
 
-  metaRight.append(localBadge, deleteSingleBtn, camBtn);
+  metaRight.append(deleteSingleBtn, camBtn);
   pagesBar.append(photoEmptyNote, pagesGroup, metaRight);
 
   const previewBtn = mkBtn(
@@ -147,7 +142,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     "btn-secondary btn-xs hidden",
     "btn-shift-board-clear"
   );
-  clearBtn.textContent = "CLEAR";
+  clearBtn.textContent = "CLEAR ALL";
   utilityRow.appendChild(clearBtn);
 
   photoPane.append(pagesBar, previewBtn, utilityRow);
@@ -379,7 +374,6 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
     photoEmptyNote.classList.toggle("hidden", !isEmptyPhotos);
     pagesGroup.classList.toggle("hidden", isEmptyPhotos);
-    localBadge.classList.toggle("hidden", isEmptyPhotos);
     deleteSingleBtn.classList.toggle("hidden", isEmptyPhotos);
     previewBtn.classList.toggle("hidden", isEmptyPhotos);
 

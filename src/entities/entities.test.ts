@@ -249,7 +249,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     await tapAircraftCowlDoorCard(acId, "eng_1_fan");
     expect(getCowlsButtonVisual(getAircraftById(acId)!)).toEqual({
       state: "open",
-      label: "COWLS / DOORS: 1 OPEN"
+      label: "COWLS / DOORS • 1 OPEN"
     });
 
     await tapAircraftCowlDoorCard(acId, "eng_1_core");
@@ -269,7 +269,7 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     const afterLatch = getAircraftById(acId)!;
     expect(getCowlsButtonVisual(afterLatch)).toEqual({
       state: "verified",
-      label: "COWLS / DOORS: LATCHED ✓"
+      label: "COWLS / DOORS • LATCHED ✓"
     });
     expect(buildCloseoutCowlWarning(afterLatch.openedHistory)).toBe(
       "#1 ENG FAN/CORE COWLS WAS OPENED — CONFIRM ALL LATCHES SECURE"

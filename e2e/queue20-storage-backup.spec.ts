@@ -248,7 +248,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     // 2. Lazy-load WEATHER, CREW COMMS, and LIBRARY in 100% Airplane Mode
     await page.click("#rail-btn-weather");
     await expect(page.locator("#page-weather")).toBeVisible();
-    await expect(page.locator("#page-weather h1")).toContainText("WEATHER • DAL");
+    await expect(page.locator("#page-weather h1")).toContainText("WEATHER — DAL");
 
     // Verify CREW COMMS lazy chunk mounts cleanly in Airplane Mode when entering a station lobby
     await page.click("#rail-btn-lobbies");

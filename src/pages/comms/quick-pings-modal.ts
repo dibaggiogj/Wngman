@@ -46,12 +46,29 @@ export function openEditQuickPingsModal(): void {
 
   const isDirty = (): boolean => serializeDraft(draft) !== baselineSig;
 
+  let triggerHeaderReset: (() => void) | null = null;
+  const headerActions = createDomEl("div");
+  const resetBtn = createDomBtn(
+    "btn-secondary modal-head-util-btn",
+    "RESET",
+    () => {
+      triggerHeaderReset?.();
+    },
+    "btn-qp-reset-defaults"
+  );
+  resetBtn.setAttribute("aria-label", "RESET QUICK-PINGS TO DEFAULTS");
+  headerActions.appendChild(resetBtn);
+
   openCustomModal({
     id: "modal_edit_quick_pings",
     title: "EDIT QUICK-PINGS",
     size: "md",
+    headerActionsEl: headerActions,
     closeOnBackdrop: false,
     closeOnEscape: false,
+    onClose: () => {
+      triggerHeaderReset = null;
+    },
     render: (bodyEl, handle) => {
       const requestGuardedClose = (): void => {
         if (allowDirectClose || !isDirty()) {
@@ -120,19 +137,11 @@ export function openEditQuickPingsModal(): void {
         undefined,
         "btn-qp-add-chip"
       );
-      const resetBtn = createDomBtn(
-        "btn-secondary btn-full qp-edit-reset-btn",
-        "RESET DEFAULTS",
-        undefined,
-        "btn-qp-reset-defaults"
-      );
 
       topBtns.appendChild(addBtn);
       topToolbar.append(countSpan, topBtns);
 
       const listHost = createDomEl("div", "qp-edit-list");
-      const resetRow = createDomEl("div", "loto-cfg-bottom-util");
-      resetRow.appendChild(resetBtn);
 
       const footer = createDomEl("div", "modal-actions qp-edit-footer");
       const cancelBtn = createDomBtn(
@@ -149,7 +158,7 @@ export function openEditQuickPingsModal(): void {
       );
 
       footer.append(cancelBtn, saveBtn);
-      bodyEl.append(topToolbar, listHost, resetRow, footer);
+      bodyEl.append(topToolbar, listHost, footer);
 
       const renderDraftRows = (): void => {
         countSpan.textContent = `${draft.length} / ${MAX_QUICK_PINGS} PINGS`;
@@ -285,7 +294,7 @@ export function openEditQuickPingsModal(): void {
         last?.select();
       });
 
-      resetBtn.addEventListener("click", () => {
+      triggerHeaderReset = (): void => {
         void openConfirmModal({
           title: "RESET QUICK-PINGS",
           message: "RESET QUICK-PINGS TO THE 7 STARTER DEFAULTS?",
@@ -299,7 +308,7 @@ export function openEditQuickPingsModal(): void {
           renderDraftRows();
           showToast("STARTER QUICK-PINGS RESTORED — TAP SAVE PINGS", "info");
         });
-      });
+      };
 
       saveBtn.addEventListener("click", () => {
         const cleaned: QuickPingChip[] = [];

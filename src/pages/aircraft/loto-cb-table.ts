@@ -21,7 +21,6 @@ import {
 import { getActiveFormatForFleet } from "@entities/loto-config/store";
 import { getHomeStation3, isCrewUnlocked } from "@entities/profile/store";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 function getVisibleColumns(format: LotoFormatProfile): LotoFormatColumnDef[] {
   const cols = format.columns.filter(
@@ -115,10 +114,9 @@ function buildTableColumnHeaderStrip(
       )
     );
   }
-  headInner.append(
-    headGrid,
-    createDomEl("span", "cb-head-cell cb-head-state", "STATE")
-  );
+  const stateSpacer = createDomEl("span", "cb-head-state-spacer");
+  stateSpacer.setAttribute("aria-hidden", "true");
+  headInner.append(headGrid, stateSpacer);
   wrap.append(delSpacer, headInner);
   return wrap;
 }
@@ -254,13 +252,15 @@ export function renderTaskCardCbSection(
   const gridTemplate = buildCbGridTemplate(visibleCols);
 
   const headRow = createDomEl("div", "loto-section-bar");
+  const fmtPill = createDomEl("span", "pill cb-format-pill hidden", activeFormat.name);
+  fmtPill.setAttribute("aria-hidden", "true");
   headRow.append(
     createDomEl(
       "div",
       "loto-group-title loto-group-title-lg",
       `C/B (${cbItems.length})`
     ),
-    createDomEl("span", "pill cb-format-pill", activeFormat.name)
+    fmtPill
   );
   section.appendChild(headRow);
 
@@ -329,15 +329,7 @@ export function renderTaskCardCbSection(
       panelBlock.style.setProperty("--cb-grid-cols", gridTemplate);
 
       const panelHdr = createDomEl("div", "cb-panel-header");
-      const panelMeta = createDomEl("span", "cb-panel-sub");
-      setNonDanglingText(
-        panelMeta,
-        `${activeFormat.panelGroupLabel || "PANEL"} • ${group.rows.length}`
-      );
-      panelHdr.append(
-        createDomEl("span", "cb-panel-title", panelKey),
-        panelMeta
-      );
+      panelHdr.appendChild(createDomEl("span", "cb-panel-title", panelKey));
 
       panelBlock.append(
         panelHdr,

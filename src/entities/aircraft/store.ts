@@ -477,7 +477,7 @@ export async function undoLastAircraftTask(aircraftId: string): Promise<string |
 }
 
 export async function addAircraftNote(aircraftId: string, rawText: string): Promise<ChecklistNoteItem | null> {
-  const text = rawText.trim().toUpperCase();
+  const text = rawText.trim();
   if (!text) return null;
   let createdNote: ChecklistNoteItem | null = null;
   await persistTab(aircraftId, (ac) => {

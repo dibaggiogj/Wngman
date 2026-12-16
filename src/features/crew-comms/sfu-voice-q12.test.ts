@@ -19,6 +19,10 @@ import {
   togglePeerLocalMute,
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
+import {
+  clearDiagnosticEvents,
+  getDiagnosticEvents
+} from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError } from "@shared/lib/http";
 import { closeAllModals, openCustomModal } from "@shared/ui/toast-modal";
@@ -580,5 +584,52 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", repeat: true }));
     expect(bottom.overlayEl.isConnected).toBe(true);
     closeAllModals();
+  });
+
+  it("Q40B.1: treats HTTP 410 on /api/voice/sfu/tracks/close as idempotent already-closed with 0 VOICE_SFU:SFU_HTTP_410 diagnostic error logs", async () => {
+    clearDiagnosticEvents();
+    const origFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/voice/sfu/tracks/close")) {
+        closedSfuBodies.push(init?.body ? JSON.parse(String(init.body)) : null);
+        return new Response(
+          JSON.stringify({
+            error: "Session already closed",
+            code: "SFU_HTTP_410"
+          }),
+          { status: 410, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return origFetch(input, init);
+    });
+
+    await joinVoiceChannel("KDAL:LINE");
+    expect(getVoiceSnapshot().joined).toBe(true);
+
+    await syncRemoteVoicePeers(
+      [
+        {
+          clientId: "peer_410",
+          deviceId: "dev_410",
+          name: "CLARK R",
+          voiceJoined: true,
+          talking: false,
+          sfuSessionId: "sess_peer_410",
+          audioTrackName: "mic_peer_410"
+        }
+      ],
+      "self_cli"
+    );
+    await syncRemoteVoicePeers([], "self_cli");
+    await leaveVoiceChannel(true);
+
+    expect(closedSfuBodies.length).toBeGreaterThanOrEqual(1);
+    const sfu410Errors = getDiagnosticEvents().filter(
+      (e) =>
+        e.scope === "VOICE_SFU" &&
+        (e.code.includes("410") || e.status === 410)
+    );
+    expect(sfu410Errors).toEqual([]);
   });
 });

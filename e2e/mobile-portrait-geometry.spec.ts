@@ -233,7 +233,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await page.click("#btn-shift-board-cam");
     await page.click(".cam-shutter-btn");
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(2);
-    await expect(page.locator(".shift-board-local-badge")).toBeHidden();
+    await expect(page.locator(".shift-board-local-badge")).toHaveCount(0);
     await expectTouch44(page.locator("#btn-shift-board-del-photo"));
 
     // Q9.3(1) & Q9.3(7): Zero inline X on #home-tail-input; SHOW ALL CARRIERS below match cards in portrait
@@ -252,7 +252,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await page.setViewportSize({ width: 834, height: 1194 });
     await expect(page.locator("#page-home .notepad-collapse-title")).toContainText("NOTEPAD");
     await expectTouch44(page.locator("#page-home .btn-notepad-mic"));
-    await expect(page.locator(".shift-board-local-badge")).toBeVisible();
+    await expect(page.locator(".shift-board-local-badge")).toHaveCount(0);
     const listBoxW = await matchList.boundingBox();
     const showAllBoxW = await showAllBtn.boundingBox();
     expect(showAllBoxW!.y).toBeLessThan(listBoxW!.y);

@@ -44,7 +44,7 @@ export function mountOverviewPage(container: HTMLElement): void {
 
   const cowlsBtn = createDomBtn("ac-action-btn", "COWLS / DOORS");
   const quickRefBtn = createDomBtn("ac-action-btn", "QUICK REF");
-  const lotoBtn = createDomBtn("ac-action-btn", "LOTO: CLEAR");
+  const lotoBtn = createDomBtn("ac-action-btn", "LOTO • CLEAR");
   const tasksBtn = createDomBtn("ac-action-btn ac-tasks-btn", "TASKS");
   const commsBtn = createDomBtn(
     "ac-action-btn btn-comms-ac sync-offline",

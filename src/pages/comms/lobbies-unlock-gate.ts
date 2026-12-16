@@ -107,7 +107,7 @@ export function buildLobbiesUnlockGateCard(params: {
   readonly offline: boolean;
   readonly onUnlocked: () => void;
 }): HTMLElement {
-  const gateCard = createDomEl("div", "card");
+  const gateCard = createDomEl("div", "crew-unlock-gate");
   const banner = createDomEl("div", "crew-unlock-banner");
 
   const copy = createDomEl("div");
@@ -123,8 +123,8 @@ export function buildLobbiesUnlockGateCard(params: {
   );
   const sub = createDomEl(
     "div",
-    "muted",
-    "SCAN A COWORKER'S CREW QR (OR READY-ROOM WALL QR) TO UNLOCK STATION LOBBIES AND SHARED AIRCRAFT NOTEPADS. ALL OFFLINE TOOLS WORK WITHOUT UNLOCKING."
+    "muted sentence-case",
+    "Scan a coworker's Crew QR (or ready-room wall QR) to unlock station lobbies and shared aircraft notepads. All offline tools work without unlocking."
   );
   sub.style.fontSize = "0.76rem";
   sub.style.fontWeight = "800";

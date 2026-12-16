@@ -7,10 +7,7 @@ import {
   createDomEl as gmEl
 } from "@shared/ui/dom";
 import { openCustomModal } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export function getPermanentPermissionGuideSteps(): {
   readonly osTitle: string;
@@ -241,7 +238,7 @@ export function openWhatsNewModalBody(): void {
   let activeTab: "highlights" | "changelog" = "highlights";
   const envTag = resolveAppEnv().toUpperCase();
   openCustomModal({
-    title: `WHAT'S NEW — V${APP_BUILD_ID} (${envTag})`,
+    title: "WHAT'S NEW",
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
@@ -265,7 +262,14 @@ export function openWhatsNewModalBody(): void {
 
         if (activeTab === "highlights" && latest) {
           const banner = gmEl("div", "wn-latest-banner");
-          setTwoDisplayHeading(banner, `V${latest.version} (${latest.date})`, latest.summary, " — ");
+          banner.append(
+            gmEl(
+              "div",
+              "wn-latest-ver slashed-nums",
+              `V${latest.version} (${latest.date}) • BUILD V${APP_BUILD_ID} (${envTag})`
+            ),
+            gmEl("div", "wn-latest-summary", latest.summary)
+          );
           const list = gmEl("div", "wn-highlight-list");
           for (const item of latest.highlights) {
             const card = gmEl("div", "wn-highlight-card");

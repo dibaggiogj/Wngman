@@ -109,7 +109,8 @@
 }
 
 /* TOOL BAG Modal */
-.tool-bag-top-bar, .tool-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tool-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.tool-bag-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tool-head-row > label { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.06em; }
 .tool-head-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .tool-min44 { min-width: 44px; min-height: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
@@ -128,7 +129,7 @@
 #cc-multi-root-banner { padding: 8px 11px; border-radius: var(--radius-ctrl); background: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); text-align: center; font-weight: 900; }
 .tool-preset-bar { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
 .tool-preset-empty { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); }
-.tool-grid-2, .tool-pair-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tool-pair-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .tool-pair-65-35 { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(96px, 1fr); gap: 8px; align-items: end; }
 .tool-grid-3x2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tool-grid-4x2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -238,7 +239,7 @@
 
 @media (max-width: 700px) {
   .mode-tabs.mode-tabs-3 .mode-tab-btn { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.01em; }
-  .toolbox-grid, .tool-grid-2 { grid-template-columns: 1fr; }
+  .toolbox-grid { grid-template-columns: 1fr; }
   .toolbox-order-left { flex-direction: column; align-items: flex-start; gap: 2px; }
   .toolbox-order-title-line .toolbox-tool-name { white-space: normal; overflow: visible; text-overflow: clip; }
   .toolbox-seg-4 { gap: 5px; }

@@ -380,7 +380,7 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await lotoCfgBtn.click();
     const lotoCfgModal = page.locator('.modal-box[aria-label="LOTO & COWLS CONFIG"]');
     await expect(lotoCfgModal.getByRole("button", { name: "+ ADD TYPE" })).toHaveClass(/btn-secondary/);
-    await expect(lotoCfgModal.getByRole("button", { name: "RESET TO DEFAULTS" })).toHaveClass(/btn-danger/);
+    await expect(lotoCfgModal.locator(".modal-head-archetype-c #btn-loto-cfg-reset-all")).toHaveText("RESET");
     await expect(lotoCfgModal.getByRole("button", { name: "DONE", exact: true })).toHaveClass(/btn-secondary/);
     await lotoCfgModal.locator("button", { hasText: "SHARE QR" }).click();
     await expect(page.locator(".modal-title").last()).toHaveText("SHARE LOTO & DOOR CONFIG");

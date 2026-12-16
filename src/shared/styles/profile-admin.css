@@ -212,10 +212,10 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .profile-version-footer { align-self: center; min-height: 44px; padding: 8px 16px; background: transparent; border: 1px solid transparent; color: var(--text-dim); font-size: 0.72rem; font-weight: 800; font-variant-numeric: slashed-zero tabular-nums; }
 
 /* FEEDBACK & SUPPORT: Far-Left Crisp White Back Bar, G-1 Flat Type Tabs, Manual Area/Context Chips & Zero-PII Diagnostics */
-.fb-top-bar { justify-content: flex-start; gap: 10px; flex-wrap: nowrap; }
+.fb-top-bar { gap: 8px; }
 .fb-top-bar .lib-subview-back-btn { color: var(--text); }
-.fb-title-cluster { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex: 1 1 0; min-width: 0; }
-.fb-page-title { text-align: left; }
+.fb-title-cluster { grid-column: 2; justify-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; text-align: center; }
+.fb-page-title { text-align: center; }
 .fb-build-meta { font-size: 0.7rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.04em; white-space: nowrap; }
 
 .fb-pending-banner { padding: 8px 12px; }
@@ -244,13 +244,17 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .fb-action-btn { min-height: 46px; width: 100%; font-size: 0.8rem; font-weight: 900; }
 
 @media (max-width: 700px) {
-  .fb-top-bar { gap: 8px; }
-  .fb-title-cluster { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
-  .fb-page-title { font-size: 0.82rem; letter-spacing: 0.03em; }
-  .fb-build-meta { font-size: 0.66rem; letter-spacing: 0.03em; }
+  .fb-top-bar { gap: 6px; }
+  .fb-page-title { font-size: 0.8rem; letter-spacing: 0.02em; }
+  .fb-build-meta { font-size: 0.64rem; letter-spacing: 0.02em; }
   .fb-chip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fb-chip-row,
   .fb-actions-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .fb-top-bar { gap: 5px; }
+  .fb-page-title { font-size: 0.72rem; letter-spacing: 0.015em; }
 }
 
 /* OWNER ADMIN PANEL & CREW MULTI-GROUP / GRACE CONTROLS */
@@ -359,6 +363,4 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
   .wallet-thumb-btn { width: 100%; min-width: 44px; height: auto; min-height: 44px; aspect-ratio: 1.586 / 1; }
   .fb-tab-btn { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.02em; }
   .history-actions-bar > button { width: 100%; }
-  .star-row { padding: 8px 4px; gap: 6px; }
-  .star-buttons { gap: 1px; flex-wrap: nowrap; }
 }

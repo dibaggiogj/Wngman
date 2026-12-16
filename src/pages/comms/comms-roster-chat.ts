@@ -73,12 +73,7 @@ export function syncCommsTalkerAndVoiceControls(params: {
       " — "
     );
   } else {
-    setTwoDisplayHeading(
-      talkerBanner,
-      "CHANNEL QUIET",
-      "HOLD PTT TO TALK",
-      " — "
-    );
+    talkerBanner.textContent = "CHANNEL QUIET";
   }
 
   joinVoiceBtn.disabled =
@@ -101,6 +96,10 @@ export function syncCommsTalkerAndVoiceControls(params: {
   hotMicBtn.textContent = voice.hotMic ? "HOT MIC: ON" : "HOT MIC: OFF";
 
   speakerBtn.disabled = !voice.joined;
+  speakerBtn.className =
+    voice.joined && voice.speakerMuted
+      ? "btn-secondary comms-voice-btn speaker-off"
+      : "btn-secondary comms-voice-btn";
   speakerBtn.textContent = voice.speakerMuted ? "SPEAKER: OFF" : "SPEAKER: ON";
 
   pocketBtn.disabled = !voice.joined;
@@ -115,12 +114,7 @@ export function syncCommsTalkerAndVoiceControls(params: {
     pttBtn.disabled = true;
     pttBtn.classList.remove("hidden");
     pttBtn.classList.add("talking");
-    setTwoDisplayHeading(
-      pttBtn,
-      "HOT MIC TRANSMITTING",
-      "HANDS-FREE",
-      " — "
-    );
+    setTwoDisplayHeading(pttBtn, "HOT MIC", "HANDS-FREE", " • ");
   } else {
     pttBtn.disabled = false;
     pttBtn.classList.remove("hidden");
@@ -136,13 +130,30 @@ export function syncCommsTalkerAndVoiceControls(params: {
 export function renderCommsRosterList(params: {
   readonly room: ActiveCommsRoomSnapshot;
   readonly myDeviceId: string;
+  readonly voiceJoined: boolean;
   readonly rosterCountSpan: HTMLElement;
+  readonly rosterSub: HTMLElement;
   readonly rosterList: HTMLElement;
   readonly onMuteToggled: () => void;
 }): void {
-  const { room, myDeviceId, rosterCountSpan, rosterList, onMuteToggled } =
-    params;
+  const {
+    room,
+    myDeviceId,
+    voiceJoined,
+    rosterCountSpan,
+    rosterSub,
+    rosterList,
+    onMuteToggled
+  } = params;
   rosterCountSpan.textContent = `CREW ROSTER (${room.roster.length})`;
+  const hasRemotePeer = room.roster.some((member) => {
+    const isSelf =
+      member.clientId === room.clientId ||
+      (Boolean(room.selfMemberId) && member.memberId === room.selfMemberId) ||
+      (Boolean(myDeviceId) && member.deviceId === myDeviceId);
+    return !isSelf;
+  });
+  rosterSub.classList.toggle("hidden", !voiceJoined || !hasRemotePeer);
   rosterList.innerHTML = "";
 
   if (room.roster.length === 0) {

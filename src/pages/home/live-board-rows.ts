@@ -106,26 +106,27 @@ function renderLiveBoardSection(params: {
       return cell;
     };
 
-    appendTextCell("is-col-tail live-board-tail", "tail", entry.tail);
+    const isTailEtops =
+      showEtops && resolveTailEtopsForBoard(entry, openEtopsByTail);
+    const tailCell = createDomEl("span", "live-board-cell is-col-tail live-board-tail");
+    tailCell.dataset.colKey = "tail";
+    tailCell.dataset.etops = String(isTailEtops);
+    tailCell.appendChild(
+      createDomEl("span", "live-board-tail-num", entry.tail)
+    );
+    if (isTailEtops) {
+      const etBadge = createDomEl("span", "live-board-tail-et", "ET");
+      etBadge.setAttribute("role", "img");
+      etBadge.setAttribute("aria-label", "ETOPS");
+      tailCell.appendChild(etBadge);
+    }
+    rowGrid.appendChild(tailCell);
+
     appendTextCell(
       "is-col-type live-board-fleet",
       "type",
       formatLiveBoardTelemetryCell(entry.fleet)
     );
-
-    if (showEtops) {
-      const isTailEtops = resolveTailEtopsForBoard(entry, openEtopsByTail);
-      const etCell = createDomEl("span", "live-board-cell is-col-etops");
-      etCell.dataset.colKey = "etops";
-      etCell.dataset.etops = String(isTailEtops);
-      if (isTailEtops) {
-        const dot = createDomEl("span", "live-board-et-dot");
-        dot.setAttribute("role", "img");
-        dot.setAttribute("aria-label", "ETOPS");
-        etCell.appendChild(dot);
-      }
-      rowGrid.appendChild(etCell);
-    }
 
     appendTextCell(
       "is-col-gate",
@@ -273,6 +274,8 @@ export function renderLiveBoardDom(
   rootEl.appendChild(topBar);
 
   const narrow = isCompactDisplayViewport();
+  const compactGate =
+    typeof window !== "undefined" ? window.innerWidth <= 480 : narrow;
   const { line, hgr } = partitionAndSortLiveBoard(params.currentEntries);
   params.onEntryCountChange?.(line.length + hgr.length);
 
@@ -297,12 +300,9 @@ export function renderLiveBoardDom(
     openEtopsByTail.set(tab.tail, Boolean(tab.etops));
   }
 
-  const tableWrap = createDomEl(
-    "div",
-    showEtops ? "live-board-table is-cols-6" : "live-board-table is-cols-5"
-  );
-  tableWrap.dataset.colCount = showEtops ? "6" : "5";
-  tableWrap.appendChild(buildLiveBoardColumnHeaderRow(narrow, showEtops));
+  const tableWrap = createDomEl("div", "live-board-table is-cols-5");
+  tableWrap.dataset.colCount = "5";
+  tableWrap.appendChild(buildLiveBoardColumnHeaderRow(compactGate));
 
   for (const [areaLabel, rows] of [
     ["LINE", line],

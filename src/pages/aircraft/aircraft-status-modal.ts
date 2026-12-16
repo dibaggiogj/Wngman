@@ -77,7 +77,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
         readonly label: string;
         readonly cls: string;
       }[] = [
-        { status: "GREEN", label: "GREEN / NORMAL", cls: "is-green" },
+        { status: "GREEN", label: "NORMAL", cls: "is-green" },
         { status: "HELP", label: "HELP", cls: "is-help" },
         { status: "OTS", label: "OTS", cls: "is-ots" }
       ];
@@ -105,12 +105,13 @@ export function openAircraftStatusModal(aircraftId: string): void {
       const noteLabel = createDomEl("label", undefined, "REASON (OPTIONAL)");
       noteLabel.htmlFor = "inp-ac-status-reason";
 
-      const noteInput = createDomEl("input");
+      const noteInput = createDomEl("input", "ac-status-reason-input");
       noteInput.type = "text";
       noteInput.id = "inp-ac-status-reason";
       noteInput.maxLength = 20;
       noteInput.autocomplete = "off";
-      noteInput.placeholder = "MAX 20 CHARS...";
+      noteInput.setAttribute("autocapitalize", "sentences");
+      noteInput.placeholder = "E.G., WAITING ON PART";
       noteInput.value = draftReason;
       noteWrap.append(noteLabel, noteInput);
       reasonSection.appendChild(noteWrap);
@@ -158,7 +159,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
           draftReason = "";
           return;
         }
-        const cleaned = noteInput.value.toUpperCase().slice(0, 20);
+        const cleaned = noteInput.value.slice(0, 20);
         if (noteInput.value !== cleaned) noteInput.value = cleaned;
         draftReason = cleaned;
         syncUi();

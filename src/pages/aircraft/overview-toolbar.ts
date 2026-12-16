@@ -124,26 +124,39 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
 
   const measureCurrentPartition = (): ToolbarPartitionResult => {
     const winW = typeof window !== "undefined" ? window.innerWidth : 834;
-    const isMobilePortrait = winW <= 700;
+    const isMobilePortrait = winW <= 480;
+    const isCompactScale = winW <= 700;
 
     let availableMiddleWidthPx = 0;
     if (!isMobilePortrait) {
       const cardWidth = cardEl.clientWidth;
       const measuredTimersW = timersAnchorEl.offsetWidth;
-      const fallbackTimersW = timersBtn.classList.contains("is-active") ? 132 : 46;
-      const timersW = (measuredTimersW > 0 ? measuredTimersW : fallbackTimersW) + 8;
+      const fallbackTimersW = timersBtn.classList.contains("is-active")
+        ? isCompactScale
+          ? 58
+          : 132
+        : isCompactScale
+          ? 44
+          : 46;
+      const barGap = isCompactScale ? 4 : 8;
+      const bagFallbackW = isCompactScale ? 52 : 64;
+      const timersW =
+        (measuredTimersW > 0 ? measuredTimersW : fallbackTimersW) + barGap;
       if (cardWidth > 0) {
-        availableMiddleWidthPx = Math.max(0, cardWidth - timersW - 8 - 64);
+        availableMiddleWidthPx = Math.max(
+          0,
+          cardWidth - timersW - barGap - bagFallbackW
+        );
       } else {
-        availableMiddleWidthPx = Math.max(180, winW - 210 - timersW);
+        availableMiddleWidthPx = Math.max(140, winW - 190 - timersW);
       }
     }
 
     return computeToolbarPartition(getToolLayout(), {
       isMobilePortrait,
       availableMiddleWidthPx,
-      slotButtonWidthPx: 46,
-      slotGapPx: 6
+      slotButtonWidthPx: isCompactScale ? 44 : 46,
+      slotGapPx: isCompactScale ? 4 : 6
     });
   };
 

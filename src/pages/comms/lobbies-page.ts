@@ -246,7 +246,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
       const filteredFavs = favorites.filter(
         (f) => !normQuery || f.lobbyName.includes(normQuery)
       );
-      const favCard = createDomEl("div", "card");
+      const favCard = createDomEl("div", "lobby-section");
       const favTitle = createDomEl("h2", "lobby-fav-heading");
       const favTxt = createDomEl("span");
       setNonDanglingText(
@@ -287,7 +287,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
       const filteredActive = uniqueActiveNames.filter(
         (name) => !normQuery || name.includes(normQuery)
       );
-      const actCard = createDomEl("div", "card");
+      const actCard = createDomEl("div", "lobby-section");
       actCard.appendChild(createDomEl("h2", undefined, `ACTIVE AT ${sta3}`));
 
       if (filteredActive.length === 0) {
@@ -317,7 +317,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
       // OPEN AIRCRAFT COMMS
       const openTabs = getOpenAircraftTabs();
-      const acCard = createDomEl("div", "card");
+      const acCard = createDomEl("div", "lobby-section");
       acCard.appendChild(createDomEl("h2", undefined, "OPEN AIRCRAFT COMMS"));
 
       if (openTabs.length === 0) {
@@ -347,11 +347,6 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
           const top = createDomEl("div", "lobby-card-top");
           top.appendChild(createDomEl("span", "slashed-nums", ac.tail));
-          if (ac.fleet) {
-            top.appendChild(
-              createDomEl("span", "toolbox-placement-tag", ac.fleet)
-            );
-          }
 
           const meta = createDomEl("div", "lobby-card-meta");
           meta.appendChild(

@@ -14,7 +14,7 @@ import {
   sweepOrphanRemoteAudioElements,
   teardownRemoteAudioElement
 } from "@features/crew-comms/sfu-media";
-import { apiFetchJson } from "@shared/lib/http";
+import { closeSfuTracksIdempotently } from "@features/crew-comms/sfu-voice-transport";
 
 export { resolvePeerMuteKey, type RemoteMuteContext, type RemoteVoicePeer };
 export {
@@ -178,18 +178,11 @@ export function closeUpstreamSfuSessionBestEffort(
   prevMid: string
 ): void {
   if (!prevSession || !prevMid) return;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-  void apiFetchJson("/api/voice/sfu/tracks/close", {
-    method: "PUT",
-    auth: "crew",
-    body: {
-      sessionId: prevSession,
-      ...(prevProof ? { sessionProof: prevProof } : {}),
-      tracks: [{ mid: prevMid }],
-      force: true
-    },
-    diagnosticScope: "VOICE_SFU"
-  }).catch(() => {});
+  void closeSfuTracksIdempotently({
+    sessionId: prevSession,
+    sessionProof: prevProof,
+    tracks: [{ mid: prevMid }]
+  });
 }
 
 export function detachAndClosePeerConnection(targetPc: RTCPeerConnection | null): void {
@@ -250,17 +243,11 @@ export async function reconcileRemotePeerSubscriptions(params: {
   }
 
   if (closedMids.length > 0 && currentSessionId) {
-    await apiFetchJson("/api/voice/sfu/tracks/close", {
-      method: "PUT",
-      auth: "crew",
-      body: {
-        sessionId: currentSessionId,
-        ...(sessionProof ? { sessionProof } : {}),
-        tracks: closedMids,
-        force: true
-      },
-      diagnosticScope: "VOICE_SFU"
-    }).catch(() => {});
+    await closeSfuTracksIdempotently({
+      sessionId: currentSessionId,
+      sessionProof,
+      tracks: closedMids
+    });
   }
 
   applyRemotePeerMuteStates(getMuteContext());

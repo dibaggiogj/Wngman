@@ -37,7 +37,7 @@ export function setOverviewButtonLabel(
   btn: HTMLButtonElement,
   label: string
 ): void {
-  for (const sep of [" — ", " & ", ": "] as const) {
+  for (const sep of [" — ", " & ", " • ", ": "] as const) {
     const idx = label.indexOf(sep);
     if (idx !== -1) {
       setTwoDisplayHeading(

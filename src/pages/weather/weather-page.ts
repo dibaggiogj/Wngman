@@ -171,7 +171,7 @@ export function mountWeatherPage(container: HTMLElement): void {
   const renderSnapshot = (snap: WeatherStationSnapshot | null): void => {
     const prof = getProfile();
     const sta3 = getHomeStation3() || "---";
-    titleEl.textContent = `WEATHER • ${sta3}`;
+    setNonDanglingText(titleEl, `WEATHER — ${sta3}`);
 
     const activeTemp = `°${prof.tempUnit}`;
     const nextTemp = prof.tempUnit === "F" ? "°C" : "°F";
