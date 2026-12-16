@@ -164,9 +164,24 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     const modal = document.querySelector('[data-modal-id="modal_tool_interpolator"]')!;
     const x1Inp = modal.querySelector("#inp-interp-x1") as HTMLInputElement;
     expect(x1Inp.inputMode).toBe("text");
-    x1Inp.value = "";
-    x1Inp.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(x1Inp.value).toBe("");
+    expect(modal.querySelector(".tool-output-card.is-idle")).not.toBeNull();
     expect(modal.querySelector(".tool-output-primary")!.textContent).toBe("---");
+
+    for (const [sel, val] of [
+      ["#inp-interp-x1", "4"],
+      ["#inp-interp-y1", "0"],
+      ["#inp-interp-x2", "20"],
+      ["#inp-interp-y2", "100"],
+      ["#inp-interp-lookup", "12"]
+    ] as const) {
+      const inp = modal.querySelector(sel) as HTMLInputElement;
+      inp.value = val;
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    expect(modal.querySelector(".tool-output-primary")!.textContent).toContain("Y = 50");
+    expect(modal.querySelector(".tool-output-primary")!.textContent).toContain("50% SPAN");
+    expect(modal.querySelector("#interp-svg-plot circle")).not.toBeNull();
   });
 
   it("Q19.2 SPREAD / AVG, TAP & CLEAR & TIMER / STOPWATCH: verifies stats, ASME B1.1 / ISO 68-1 engagement math, and Dark Cockpit timer disclosure", async () => {

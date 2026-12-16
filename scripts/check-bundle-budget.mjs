@@ -18,9 +18,9 @@ const ALLOWED_LICENSES = new Set([
 
 const BUDGETS_GZIP_KB = {
   coreJsTotal: 120,
-  lazyJsTotal: 185,
+  lazyJsTotal: 188,
   desktopRouteJsTotal: 90,
-  cssTotal: 45,
+  cssTotal: 46,
   vendorMapChunk: 120,
   vendorQrZipChunk: 120,
   vendorPdfChunk: 220,

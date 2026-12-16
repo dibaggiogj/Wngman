@@ -70,6 +70,11 @@ import {
   type CustomCalcRecord
 } from "@entities/toolkit/custom-calcs";
 import {
+  exportToolPresetsForBackup,
+  initToolPresetsStore,
+  type ToolPresetsSnapshot
+} from "@entities/toolkit/presets";
+import {
   exportToolLayoutSnapshot,
   type ToolLayoutSnapshot
 } from "@entities/toolkit/store";
@@ -142,6 +147,7 @@ export interface WorkspaceBackupJson {
   readonly workScreenTips?: WorkScreenTipsMode;
   readonly quickPings?: readonly QuickPingChip[];
   readonly customCalcs?: readonly CustomCalcRecord[];
+  readonly toolPresets?: ToolPresetsSnapshot;
   readonly phoneBook?: readonly PhoneContactRecord[];
   readonly quickLinks?: readonly QuickLinkRecord[];
   readonly phoneLinksPackMeta?: readonly PhoneLinksPackCategoryMeta[];
@@ -157,6 +163,13 @@ async function readStoredCustomCalcs(): Promise<
   await initCustomCalcsStore();
   const snap = exportCustomCalcsSnapshot();
   return snap.length > 0 ? snap : undefined;
+}
+
+async function readStoredToolPresets(): Promise<
+  ToolPresetsSnapshot | undefined
+> {
+  await initToolPresetsStore();
+  return exportToolPresetsForBackup();
 }
 
 async function collectLibraryDocZipEntries(): Promise<{
@@ -262,11 +275,13 @@ export async function buildSingleItemLibraryZipBytes(
 export function buildWorkspaceBackupPayload(options?: {
   readonly excludeWorkHistory?: boolean;
   readonly customCalcs?: readonly CustomCalcRecord[];
+  readonly toolPresets?: ToolPresetsSnapshot;
   readonly phoneBook?: readonly PhoneContactRecord[];
   readonly quickLinks?: readonly QuickLinkRecord[];
 }): WorkspaceBackupJson {
   const prof = getProfile();
   const { favorites, history } = exportFavoritesAndHistorySnapshot();
+  const toolPresets = options?.toolPresets ?? exportToolPresetsForBackup();
 
   return {
     schema: "downlock_workspace_v2",
@@ -299,6 +314,7 @@ export function buildWorkspaceBackupPayload(options?: {
     ...(options?.customCalcs && options.customCalcs.length > 0
       ? { customCalcs: options.customCalcs }
       : {}),
+    ...(toolPresets ? { toolPresets } : {}),
     phoneBook: options?.phoneBook ?? exportPhoneBookSnapshot(),
     quickLinks: options?.quickLinks ?? exportQuickLinksSnapshot(),
     ...(exportPhoneLinksPackMetaSnapshot().length > 0
@@ -320,8 +336,9 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
   readonly includeCertPhotos?: boolean;
 }): Promise<Uint8Array> {
   const includeCertPhotos = Boolean(options?.includeCertPhotos);
-  const [customCalcs] = await Promise.all([
+  const [customCalcs, toolPresets] = await Promise.all([
     readStoredCustomCalcs(),
+    readStoredToolPresets(),
     initWorkScreenTipsStore(),
     initQuickPingsStore(),
     ensurePhoneBookLoaded(),
@@ -330,7 +347,8 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
   ]);
   const workspacePayload = buildWorkspaceBackupPayload({
     excludeWorkHistory: true,
-    ...(customCalcs ? { customCalcs } : {})
+    ...(customCalcs ? { customCalcs } : {}),
+    ...(toolPresets ? { toolPresets } : {})
   });
   const folders = getAllDocFolders();
   const { zipEntries, manifestDocs } = await collectLibraryDocZipEntries();
@@ -478,16 +496,18 @@ export async function exportWorkspaceJsonBackup(
     successToast: "WORKSPACE .JSON READY",
     shareTitle: "DOWNLOCK HUD WORKSPACE BACKUP",
     buildArtifact: async () => {
-      const [customCalcs] = await Promise.all([
+      const [customCalcs, toolPresets] = await Promise.all([
         readStoredCustomCalcs(),
+        readStoredToolPresets(),
         initWorkScreenTipsStore(),
         initQuickPingsStore(),
         ensurePhoneBookLoaded(),
         ensureQuickLinksLoaded()
       ]);
-      const payload = buildWorkspaceBackupPayload(
-        customCalcs ? { customCalcs } : undefined
-      );
+      const payload = buildWorkspaceBackupPayload({
+        ...(customCalcs ? { customCalcs } : {}),
+        ...(toolPresets ? { toolPresets } : {})
+      });
       const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
       return {
         blob: new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),

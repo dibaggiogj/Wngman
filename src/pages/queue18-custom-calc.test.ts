@@ -10,6 +10,7 @@ import {
   parseEquationAst,
   solveEquationForVariable
 } from "@entities/toolkit/custom-calc-math";
+import { expressionUsesTrig } from "@entities/toolkit/custom-calc-parser";
 import {
   deleteCustomCalc,
   getCustomCalcs,
@@ -18,6 +19,12 @@ import {
   MAX_CUSTOM_CALCS,
   saveCustomCalc
 } from "@entities/toolkit/custom-calcs";
+import {
+  deleteToolPresetWithUndo,
+  getToolPresetsSnapshot,
+  initToolPresetsStore,
+  upsertToolPreset
+} from "@entities/toolkit/presets";
 import {
   applyInspectedBackup,
   buildUnifiedFullBackupZipBytes,
@@ -63,6 +70,7 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     await initProfileStore();
     await initStorageHealthStore();
     await initCustomCalcsStore();
+    await initToolPresetsStore();
   });
 
   it("evaluates precedence, right-associative ^, unary minus, DEG/RAD trig, log/ln, round/min/max & leading zeros", () => {
@@ -386,5 +394,99 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     expect(document.querySelector(".qr-scan-stage")).not.toBeNull();
     closeAllModals();
     expect(getCustomCalcs()).toHaveLength(2);
+  });
+
+  it("Q39.1: detects trig expressions, omits blank optional CUSTOM fields, round-trips defaults/outputUnit in DLCALC1 & downlock-backup.zip, and supports tool_presets_v1 CRUD + undo", async () => {
+    expect(expressionUsesTrig("(STEP / GAP) * 100")).toBe(false);
+    expect(expressionUsesTrig("COS_FACTOR * 2")).toBe(false);
+    expect(expressionUsesTrig("sin(THETA) = 0.5")).toBe(true);
+    expect(expressionUsesTrig("atan(RISE / RUN)")).toBe(true);
+
+    // Blank optional fields omitted for byte-level backward compatibility
+    const plain = await saveCustomCalc({
+      name: "PLAIN RATIO",
+      expression: "A / B",
+      mode: "formula",
+      outputLabel: "   ",
+      outputUnit: "",
+      vars: [
+        { name: "A", label: "PART A", unit: "IN", defaultValue: "" },
+        { name: "B", label: "PART B", unit: "IN" }
+      ]
+    });
+    expect(plain.ok).toBe(true);
+    if (!plain.ok) return;
+    expect("outputLabel" in plain.record).toBe(false);
+    expect("outputUnit" in plain.record).toBe(false);
+    expect("defaultValue" in plain.record.vars[0]!).toBe(false);
+
+    // Non-blank defaultValue (leading-zero normalized) + outputLabel / outputUnit round-trip via DLCALC1:
+    const withMeta = await saveCustomCalc({
+      name: "FUEL UPLIFT",
+      expression: "GAL * DENS",
+      mode: "formula",
+      outputLabel: "fuel weight",
+      outputUnit: "lbs",
+      vars: [
+        { name: "GAL", label: "UPLIFT", unit: "GAL" },
+        { name: "DENS", label: "DENSITY", unit: "LB/GAL", defaultValue: "6.7" },
+        { name: "TRIM", label: "FACTOR", unit: "", defaultValue: ".25" }
+      ]
+    });
+    expect(withMeta.ok).toBe(true);
+    if (!withMeta.ok) return;
+    expect(withMeta.record.outputLabel).toBe("FUEL WEIGHT");
+    expect(withMeta.record.outputUnit).toBe("LBS");
+    expect(withMeta.record.vars.find((v) => v.name === "DENS")?.defaultValue).toBe("6.7");
+
+    const qr = encodeCustomCalcQrPayload(withMeta.record);
+    const dec = decodeCustomCalcQrPayload(qr);
+    expect(dec.ok).toBe(true);
+    if (dec.ok) {
+      expect(dec.draft.outputLabel).toBe("FUEL WEIGHT");
+      expect(dec.draft.outputUnit).toBe("LBS");
+      expect(dec.draft.vars.find((v) => v.name === "DENS")?.defaultValue).toBe("6.7");
+    }
+
+    // tool_presets_v1 CRUD (fixed & axis-only interpolator, torque, mixRatio, electrical) + undo + backup round-trip
+    const ipAxes = await upsertToolPreset("interpolator", {
+      name: "STRUT CHART",
+      xLabel: "°F",
+      yLabel: "PSI"
+    });
+    expect(ipAxes.ok).toBe(true);
+    const tqSave = await upsertToolPreset("torque", {
+      name: "T000014",
+      lengthL: 10,
+      lengthUnit: "IN",
+      torqueUnit: "IN-LBS"
+    });
+    expect(tqSave.ok).toBe(true);
+    expect(getToolPresetsSnapshot().mixRatio).toHaveLength(6);
+    expect(getToolPresetsSnapshot().electrical).toHaveLength(2);
+
+    // Delete starter preset with 5s undo restore
+    const starterId = getToolPresetsSnapshot().electrical[0]!.id;
+    const undoHandle = await deleteToolPresetWithUndo("electrical", starterId);
+    expect(undoHandle?.name).toBe("28V DC");
+    expect(getToolPresetsSnapshot().electrical).toHaveLength(1);
+    await undoHandle!.restore();
+    expect(getToolPresetsSnapshot().electrical).toHaveLength(2);
+
+    // Delete starter again and verify downlock-backup.zip preserves exact customized list across wipe + restore
+    await deleteToolPresetWithUndo("electrical", starterId);
+    const zipBytes = await buildUnifiedFullBackupZipBytes();
+    await purgeAllLocalDeviceStorage();
+    expect(getToolPresetsSnapshot().interpolator).toHaveLength(0);
+    expect(getToolPresetsSnapshot().torque).toHaveLength(0);
+    expect(getToolPresetsSnapshot().electrical).toHaveLength(2);
+
+    const zipFile = new File([zipBytes as BlobPart], "downlock-backup.zip", { type: "application/zip" });
+    await applyInspectedBackup(await inspectBackupFile(zipFile));
+    expect(getToolPresetsSnapshot().interpolator[0]?.name).toBe("STRUT CHART");
+    expect(getToolPresetsSnapshot().interpolator[0]?.x1).toBeUndefined();
+    expect(getToolPresetsSnapshot().torque[0]?.name).toBe("T000014");
+    expect(getToolPresetsSnapshot().electrical).toHaveLength(1);
+    expect(getToolPresetsSnapshot().electrical[0]?.name).toBe("115V AC");
   });
 });

@@ -89,6 +89,12 @@ import {
   sanitizeCustomCalcList,
   type StoredCustomCalcsRecord
 } from "@entities/toolkit/custom-calcs";
+import {
+  initToolPresetsStore,
+  sanitizeToolPresetsSnapshot,
+  TOOL_PRESETS_IDB_KEY,
+  type StoredToolPresetsRecord
+} from "@entities/toolkit/presets";
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
   initCompanyPackPrefsStore,
@@ -427,6 +433,10 @@ export async function applyInspectedBackup(
       ws?.quickPings !== undefined ? sanitizeQuickPingList(ws.quickPings, true) : null;
     const nextCustomCalcs =
       ws?.customCalcs !== undefined ? sanitizeCustomCalcList(ws.customCalcs) : null;
+    const nextToolPresets =
+      ws?.toolPresets !== undefined
+        ? sanitizeToolPresetsSnapshot(ws.toolPresets, false)
+        : null;
     const nextPhoneBook =
       ws?.phoneBook !== undefined ? sanitizePhoneBookForRestore(ws.phoneBook) : null;
     const nextQuickLinks =
@@ -487,6 +497,7 @@ export async function applyInspectedBackup(
       nextWorkScreenTips !== null ||
       Boolean(nextQuickPings) ||
       nextCustomCalcs !== null ||
+      nextToolPresets !== null ||
       nextPhoneBook !== null ||
       nextQuickLinks !== null ||
       nextPhoneLinksPackMeta !== null ||
@@ -526,6 +537,9 @@ export async function applyInspectedBackup(
           }
           if (nextCustomCalcs !== null) {
             profStore.put({ key: CUSTOM_CALCS_IDB_KEY, items: nextCustomCalcs, updatedAt: nowMs } satisfies StoredCustomCalcsRecord);
+          }
+          if (nextToolPresets !== null) {
+            profStore.put({ key: TOOL_PRESETS_IDB_KEY, ...nextToolPresets, updatedAt: nowMs } satisfies StoredToolPresetsRecord);
           }
           if (nextPhoneBook !== null) {
             profStore.put({ key: PHONE_BOOK_IDB_KEY, items: nextPhoneBook, updatedAt: nowMs } satisfies StoredPhoneBookRecord);
@@ -576,6 +590,7 @@ export async function applyInspectedBackup(
       initToolLayoutStore(),
       initQuickPingsStore(),
       initCustomCalcsStore(),
+      initToolPresetsStore(),
       initPhoneBookStore(),
       initQuickLinksStore(),
       initPhoneLinksPackMetaStore(),

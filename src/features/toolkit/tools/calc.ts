@@ -1,130 +1,66 @@
-import { toAviationSentenceCase } from "../tool-shell";
+import { copyTextWithToast } from "../tool-shell";
 import { evaluateShopCalcExpression } from "./calc-math";
-import { recordDiagnosticError } from "@shared/lib/diagnostics";
-import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { showToast, type ModalHandle } from "@shared/ui/toast-modal";
-import { setNonDanglingText } from "@shared/ui/two-display-text";
+import { mountCustomCalcTabPane } from "./custom-calc";
+import type { ModalHandle } from "@shared/ui/toast-modal";
 
 interface TapeEntry {
   readonly expr: string;
   readonly result: string;
 }
 
-const KEYPAD_LAYOUT: readonly { readonly id: string; readonly label: string; readonly cls?: string }[] = [
-  { id: "C", label: "C", cls: "is-op" },
-  { id: "BKSP", label: "\u232b", cls: "is-op" },
-  { id: "%", label: "%", cls: "is-op" },
-  { id: "\u00f7", label: "\u00f7", cls: "is-op" },
-  { id: "7", label: "7" },
-  { id: "8", label: "8" },
-  { id: "9", label: "9" },
-  { id: "\u00d7", label: "\u00d7", cls: "is-op" },
-  { id: "4", label: "4" },
-  { id: "5", label: "5" },
-  { id: "6", label: "6" },
-  { id: "\u2212", label: "\u2212", cls: "is-op" },
-  { id: "1", label: "1" },
-  { id: "2", label: "2" },
-  { id: "3", label: "3" },
-  { id: "+", label: "+", cls: "is-op" },
-  { id: "SIGN", label: "\u00b1", cls: "is-op" },
-  { id: "0", label: "0" },
-  { id: ".", label: "." },
-  { id: "=", label: "=", cls: "is-eq" }
-];
+const KEYPAD_SPECS = "C:C:o BKSP:\u232b:o %:%:o \u00f7:\u00f7:o 7 8 9 \u00d7:\u00d7:o 4 5 6 \u2212:\u2212:o 1 2 3 +:+:o SIGN:\u00b1:o 0 . =:=:e".split(" ");
+const KEY_ALIAS: Readonly<Record<string, string>> = {
+  ".": ".", "+": "+", "-": "\u2212", "*": "\u00d7", "%": "%", Backspace: "BKSP", Delete: "C"
+};
 
 const isOpToken = (tok: string): boolean =>
   tok === "+" || tok === "\u2212" || tok === "\u00d7" || tok === "\u00f7";
+
+function mk<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, txt?: string, id?: string): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (id) el.id = id;
+  if (txt) el.textContent = txt;
+  return el;
+}
 
 export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void {
   let activeTab: "calc" | "custom" = "calc";
   let disposed = false;
 
-  const root = document.createElement("div");
-  root.className = "tool-modal-stack";
-
-  const purposeEl = document.createElement("div");
-  purposeEl.className = "tool-purpose-banner";
-  setNonDanglingText(
-    purposeEl,
-    toAviationSentenceCase(
-      "GLOVED RAMP SCRATCHPAD CALCULATOR WITH REUSABLE TAPE & SAVED CUSTOM USER EQUATIONS."
-    )
-  );
-
-  const tabsRow = document.createElement("div");
-  tabsRow.className = "q19-tabs-2";
+  const root = mk("div", "tool-modal-stack");
+  const tabsRow = mk("div", "q19-tabs-2");
   tabsRow.dataset.singleRow = "true";
 
-  const calcTabBtn = document.createElement("button");
+  const calcTabBtn = mk("button", "q19-tab-btn active", "CALC", "btn-calc-tab-std");
   calcTabBtn.type = "button";
-  calcTabBtn.id = "btn-calc-tab-std";
-  calcTabBtn.className = "q19-tab-btn active";
-  calcTabBtn.textContent = "CALC";
-
-  const customTabBtn = document.createElement("button");
+  const customTabBtn = mk("button", "q19-tab-btn", "CUSTOM", "btn-calc-tab-custom");
   customTabBtn.type = "button";
-  customTabBtn.id = "btn-calc-tab-custom";
-  customTabBtn.className = "q19-tab-btn";
-  customTabBtn.textContent = "CUSTOM";
   tabsRow.append(calcTabBtn, customTabBtn);
-
-  const formulaBox = document.createElement("div");
-  formulaBox.className = "tool-formula-box";
-  const formulaHead = document.createElement("div");
-  formulaHead.className = "tool-formula-head";
-  formulaHead.textContent = "DISCLOSED FORMULA & LIVE SUBSTITUTED MATH";
-  const formulaEq = document.createElement("div");
-  formulaEq.className = "tool-formula-eq";
-  const formulaSub = document.createElement("div");
-  formulaSub.className = "tool-formula-sub";
-  formulaBox.append(formulaHead, formulaEq, formulaSub);
-
-  const setFormula = (eq: string, sub: string): void => {
-    formulaEq.textContent = eq;
-    formulaSub.textContent = sub;
-  };
 
   // TAB 1: CALC
   let tokens: string[] = ["0"];
   let justEvaluated = false;
   let errorText: string | null = null;
-  let lastFormulaSub = "0 = 0";
   const historyTape: TapeEntry[] = [];
 
-  const calcPane = document.createElement("div");
-  calcPane.className = "tool-modal-stack";
-
-  const readoutBox = document.createElement("div");
-  readoutBox.className = "calc-readout-box tool-output-card";
-  const exprLine = document.createElement("div");
-  exprLine.id = "calc-expr-readout";
-  exprLine.className = "calc-expr-line";
-  const mainLine = document.createElement("div");
-  mainLine.id = "calc-primary-readout";
-  mainLine.className = "calc-main-line tool-output-primary";
+  const calcPane = mk("div", "tool-modal-stack");
+  const readoutBox = mk("div", "calc-readout-box tool-output-card");
+  readoutBox.title = "TAP TO COPY";
+  const exprLine = mk("div", "calc-expr-line", undefined, "calc-expr-readout");
+  const mainLine = mk("div", "calc-main-line tool-output-primary", undefined, "calc-primary-readout");
   readoutBox.append(exprLine, mainLine);
+  readoutBox.addEventListener("click", () => {
+    if (errorText === null && mainLine.textContent) copyTextWithToast(mainLine.textContent, "COPIED");
+  });
 
-  const keypadEl = document.createElement("div");
-  keypadEl.className = "calc-keypad-4";
-
-  const tapeWrap = document.createElement("div");
-  tapeWrap.className = "calc-tape-wrap";
-  const tapeHead = document.createElement("div");
-  tapeHead.className = "calc-tape-head";
-  const tapeTitle = document.createElement("span");
-  tapeTitle.className = "calc-tape-title";
-  tapeTitle.textContent = "HISTORY TAPE (TAP ROW TO REUSE)";
-  const clearTapeBtn = document.createElement("button");
+  const keypadEl = mk("div", "calc-keypad-4");
+  const tapeWrap = mk("div", "calc-tape-wrap");
+  const tapeHead = mk("div", "calc-tape-head");
+  const clearTapeBtn = mk("button", "btn-secondary btn-xs tool-min44 hidden", "CLEAR", "btn-calc-clear-tape");
   clearTapeBtn.type = "button";
-  clearTapeBtn.id = "btn-calc-clear-tape";
-  clearTapeBtn.className = "btn-secondary btn-xs hidden";
-  clearTapeBtn.textContent = "CLEAR TAPE";
-  tapeHead.append(tapeTitle, clearTapeBtn);
-
-  const tapeList = document.createElement("div");
-  tapeList.id = "calc-history-tape";
-  tapeList.className = "calc-tape-list";
+  tapeHead.append(mk("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn);
+  const tapeList = mk("div", "calc-tape-list", undefined, "calc-history-tape");
   tapeWrap.append(tapeHead, tapeList);
   calcPane.append(readoutBox, keypadEl, tapeWrap);
 
@@ -143,22 +79,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     clearTapeBtn.classList.toggle("hidden", historyTape.length === 0);
     tapeList.replaceChildren();
     if (historyTape.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "q19-neutral-banner";
-      empty.textContent = "NO TAPE ENTRIES YET — TAP = TO LOG CALCULATIONS";
-      tapeList.appendChild(empty);
+      tapeList.appendChild(mk("div", "q19-neutral-banner", "TAP = TO LOG CALCULATIONS (TAP ROW TO REUSE)"));
     } else {
       historyTape.forEach((entry, idx) => {
-        const rowBtn = document.createElement("button");
+        const rowBtn = mk("button", "calc-tape-item");
         rowBtn.type = "button";
-        rowBtn.className = "calc-tape-item";
         rowBtn.dataset.tapeIndex = String(idx);
-        const left = document.createElement("span");
-        left.textContent = `${entry.expr} =`;
-        const right = document.createElement("span");
-        right.className = "calc-tape-res";
-        right.textContent = entry.result;
-        rowBtn.append(left, right);
+        rowBtn.append(mk("span", undefined, `${entry.expr} =`), mk("span", "calc-tape-res", entry.result));
         rowBtn.addEventListener("click", () => {
           if (errorText !== null || justEvaluated || (tokens.length === 1 && tokens[0] === "0")) {
             tokens = [entry.result];
@@ -174,20 +101,6 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
         tapeList.appendChild(rowBtn);
       });
     }
-
-    if (activeTab === "calc") {
-      const eqRule = "ORDER: \u00d7 / \u00f7 BEFORE + / \u2212   |   A \u00b1 B% = A \u00b1 (A \u00d7 B / 100)";
-      if (errorText !== null) {
-        setFormula(eqRule, `${exprJoined} \u2192 ${errorText}`);
-      } else if (!justEvaluated) {
-        const preview = evaluateShopCalcExpression(
-          isOpToken(tokens[tokens.length - 1] ?? "") ? tokens.slice(0, -1).join(" ") : exprJoined
-        );
-        setFormula(eqRule, preview.ok ? preview.expandedFormula : lastFormulaSub);
-      } else {
-        setFormula(eqRule, lastFormulaSub);
-      }
-    }
   };
 
   const handleCalcKey = (keyId: string): void => {
@@ -195,7 +108,6 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       tokens = ["0"];
       errorText = null;
       justEvaluated = false;
-      lastFormulaSub = "0 = 0";
       return syncCalcUi();
     }
     if (keyId === "BKSP") {
@@ -298,7 +210,6 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
         historyTape.unshift({ expr: exprStr, result: res.formatted });
         if (historyTape.length > 20) historyTape.pop();
         tokens = [res.formatted];
-        lastFormulaSub = res.expandedFormula;
         errorText = null;
       }
       justEvaluated = true;
@@ -306,50 +217,30 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     }
   };
 
-  for (const key of KEYPAD_LAYOUT) {
-    const btn = document.createElement("button");
+  for (const spec of KEYPAD_SPECS) {
+    const [id = "", rawLbl, role] = spec.split(":");
+    const label = rawLbl ?? id;
+    const btn = mk("button", role === "o" ? "calc-key-btn is-op" : role === "e" ? "calc-key-btn is-eq" : "calc-key-btn");
     btn.type = "button";
-    btn.className = key.cls ? `calc-key-btn ${key.cls}` : "calc-key-btn";
-    btn.dataset.calcKey = key.id;
-    btn.setAttribute("aria-label", `KEY ${key.label}`);
-    btn.textContent = key.label;
-    btn.addEventListener("click", () => handleCalcKey(key.id));
+    btn.dataset.calcKey = id;
+    btn.setAttribute("aria-label", `KEY ${label}`);
+    if (id === ".") btn.appendChild(mk("span", "calc-dot-glyph", "."));
+    else btn.textContent = label;
+    btn.addEventListener("click", () => handleCalcKey(id));
     keypadEl.appendChild(btn);
   }
   clearTapeBtn.addEventListener("click", () => { historyTape.length = 0; syncCalcUi(); });
 
-  // TAB 2: CUSTOM (dynamically imported strictly on first CUSTOM tab tap)
-  const customPane = document.createElement("div");
-  customPane.id = "calc-custom-pane";
-  customPane.className = "tool-modal-stack hidden";
+  // TAB 2: CUSTOM (mounted strictly on first CUSTOM tab tap)
+  const customPane = mk("div", "tool-modal-stack hidden", undefined, "calc-custom-pane");
 
   let customLoaded = false;
-  let customLoading: Promise<void> | null = null;
   let teardownCustomPane: (() => void) | null = null;
 
   const ensureCustomPaneMounted = (): void => {
-    if (customLoaded || customLoading) return;
-    const loadingMsg = document.createElement("div");
-    loadingMsg.className = "empty-note";
-    loadingMsg.textContent = "LOADING CUSTOM EQUATIONS...";
-    customPane.replaceChildren(loadingMsg);
-
-    customLoading = loadLazyChunk("TOOL_CALC_CUSTOM", () =>
-      import("./custom-calc")
-    )
-      .then((mod) => {
-        customLoading = null;
-        if (disposed || !customPane.isConnected) return;
-        customLoaded = true;
-        teardownCustomPane = mod.mountCustomCalcTabPane(customPane, handle);
-      })
-      .catch(() => {
-        customLoading = null;
-        if (disposed) return;
-        recordDiagnosticError("TOOLKIT", "LOAD_ERR_CALC_CUSTOM");
-        customPane.replaceChildren();
-        showToast("COULD NOT OPEN CUSTOM EQUATIONS", "error");
-      });
+    if (customLoaded || disposed) return;
+    customLoaded = true;
+    teardownCustomPane = mountCustomCalcTabPane(customPane, handle);
   };
 
   const switchTab = (next: "calc" | "custom"): void => {
@@ -357,7 +248,6 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     calcTabBtn.classList.toggle("active", next === "calc");
     customTabBtn.classList.toggle("active", next === "custom");
     calcPane.classList.toggle("hidden", next !== "calc");
-    formulaBox.classList.toggle("hidden", next !== "calc");
     customPane.classList.toggle("hidden", next !== "custom");
     if (next === "calc") {
       syncCalcUi();
@@ -373,20 +263,15 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     if (activeTab !== "calc" || ev.repeat) return;
     const t = ev.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    const mapped = KEY_ALIAS[ev.key];
     if (ev.key >= "0" && ev.key <= "9") handleCalcKey(ev.key);
-    else if (ev.key === ".") handleCalcKey(".");
-    else if (ev.key === "+") handleCalcKey("+");
-    else if (ev.key === "-") handleCalcKey("\u2212");
-    else if (ev.key === "*") handleCalcKey("\u00d7");
+    else if (mapped) handleCalcKey(mapped);
     else if (ev.key === "/") { ev.preventDefault(); handleCalcKey("\u00f7"); }
-    else if (ev.key === "%") handleCalcKey("%");
     else if (ev.key === "Enter" || ev.key === "=") { ev.preventDefault(); handleCalcKey("="); }
-    else if (ev.key === "Backspace") handleCalcKey("BKSP");
-    else if (ev.key === "Delete") handleCalcKey("C");
   };
   window.addEventListener("keydown", onKeyDown);
 
-  root.append(purposeEl, tabsRow, calcPane, customPane, formulaBox);
+  root.append(tabsRow, calcPane, customPane);
   bodyEl.appendChild(root);
   syncCalcUi();
 

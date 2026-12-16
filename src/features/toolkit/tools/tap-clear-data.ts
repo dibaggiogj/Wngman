@@ -39,7 +39,7 @@ export const ASME_FULL_THREAD_FACTOR = 1.2990381;
 export const STANDARD_TAP_ENGAGEMENT_PCT = 75;
 export const TOUGH_MATERIAL_ENGAGEMENT_PCT = 60;
 
-const NUMBER_DRILLS_IN: readonly number[] = [
+export const NUMBER_DRILLS_IN: readonly number[] = [
   0.228, 0.221, 0.213, 0.209, 0.2055, 0.204, 0.201, 0.199, 0.196, 0.1935,
   0.191, 0.189, 0.185, 0.182, 0.18, 0.177, 0.173, 0.1695, 0.166, 0.161,
   0.159, 0.157, 0.154, 0.152, 0.1495, 0.147, 0.144, 0.1405, 0.136, 0.1285,
@@ -48,7 +48,7 @@ const NUMBER_DRILLS_IN: readonly number[] = [
   0.067, 0.0635, 0.0595, 0.055, 0.052, 0.0465, 0.043, 0.042, 0.041, 0.04
 ];
 
-const LETTER_DRILLS_IN: readonly [string, number][] = [
+export const LETTER_DRILLS_IN: readonly [string, number][] = [
   ["A", 0.234], ["B", 0.238], ["C", 0.242], ["D", 0.246], ["E", 0.25],
   ["F", 0.257], ["G", 0.261], ["H", 0.266], ["I", 0.272], ["J", 0.277],
   ["K", 0.281], ["L", 0.29], ["M", 0.295], ["N", 0.302], ["O", 0.316],
@@ -57,9 +57,9 @@ const LETTER_DRILLS_IN: readonly [string, number][] = [
   ["Z", 0.413]
 ];
 
-function gcd(a: number, b: number): number {
-  let x = a;
-  let y = b;
+export function gcd(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
   while (y !== 0) {
     const t = y;
     y = x % y;

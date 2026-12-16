@@ -52,7 +52,7 @@ export function formatSignedDelta(val: number, maxDecimals = 4): string {
   const clean = normalizeZero(val);
   if (clean === 0) return "0";
   const formatted = formatLeadingZero(Math.abs(clean), maxDecimals);
-  return clean > 0 ? `+${formatted}` : `-${formatted}`;
+  return clean > 0 ? `+${formatted}` : `\u2212${formatted}`;
 }
 
 export function parseSignedDecimal(raw: string): number | null {

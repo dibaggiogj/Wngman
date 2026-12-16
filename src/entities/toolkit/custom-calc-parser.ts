@@ -36,6 +36,10 @@ type Tok = readonly [k: "n" | "i" | "o" | "l" | "r" | "c", t: string, v?: number
 const FN_NAMES = new Set<MathFunctionName>([
   "sqrt", "abs", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "round", "min", "max"
 ]);
+const TRIG_CALL_RE = /\b(?:sin|cos|tan|asin|acos|atan)\s*\(/i;
+export function expressionUsesTrig(exprRaw: string): boolean {
+  return TRIG_CALL_RE.test(exprRaw);
+}
 const CTRL_RE = /[\p{Cc}\p{Cf}]/gu;
 export const stripCalcCtrl = (s: string): string => s.replace(CTRL_RE, "");
 const OP_MAP: Readonly<Record<string, string>> = {

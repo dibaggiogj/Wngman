@@ -1,3 +1,4 @@
+import { tagOptionalWorkTipBlock } from "@entities/profile/work-tips";
 import {
   ensureCustomCalcsLoaded,
   getCustomCalcs,
@@ -8,6 +9,7 @@ import {
   makeCcBtn,
   makeCcDiv,
   makeCcEl,
+  makeCcNd,
   makeCcRow,
   openCustomCalcEditorModal
 } from "@features/toolkit/tools/custom-calc-editor";
@@ -55,7 +57,13 @@ export function mountCustomCalcTabPane(
         "TAP + NEW OR SCAN QR TO ADD ONE",
         " \u2014 "
       );
-      gridHost.appendChild(emptyBox);
+      const cueEl = makeCcNd(
+        "cc-tip-cue",
+        "E.G. FUEL UPLIFT, STEP / GAP RATIO, OR TORQUE EXTENSION",
+        "cc-empty-example-cue"
+      );
+      tagOptionalWorkTipBlock(cueEl);
+      gridHost.append(emptyBox, cueEl);
       return;
     }
 

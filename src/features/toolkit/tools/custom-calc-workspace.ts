@@ -5,14 +5,18 @@ import {
   parseEquationAst,
   solveEquationForVariable
 } from "@entities/toolkit/custom-calc-math";
+import { expressionUsesTrig } from "@entities/toolkit/custom-calc-parser";
 import {
   getCustomCalcById,
   onCustomCalcsChange,
   type CustomCalcRecord
 } from "@entities/toolkit/custom-calcs";
 import {
+  createCollapsibleDrawer,
   createFourPartToolShell,
-  toAviationSentenceCase
+  toAviationSentenceCase,
+  type CollapsibleDrawerHandle,
+  type ToolHeroState
 } from "@features/toolkit/tool-shell";
 import {
   ccSetHidden,
@@ -42,15 +46,27 @@ function parseNum(raw: string): number | null | undefined {
   return Number.isFinite(n) ? n : null;
 }
 
-export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (hidden: boolean) => void): void {
+export function openCustomCalcWorkspaceModal(
+  calcId: string,
+  setParentHidden?: (hidden: boolean) => void
+): void {
   const initialCalc = getCustomCalcById(calcId);
   if (!initialCalc) return;
 
   let currentCalc: CustomCalcRecord = initialCalc;
   const enteredByVar = new Map<string, string>();
+  const seedDefaults = (calc: CustomCalcRecord): void => {
+    enteredByVar.clear();
+    for (const v of calc.vars) {
+      if (v.defaultValue) enteredByVar.set(v.name, v.defaultValue);
+    }
+  };
+  seedDefaults(currentCalc);
+
   let targetSolveVar = currentCalc.vars[0]?.name ?? "";
   let allowNegative = false;
   let startGuessRaw = "";
+  let solverOptionsExpanded = false;
   let unsubStore: (() => void) | null = null;
 
   setParentHidden?.(true);
@@ -67,7 +83,7 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
       setParentHidden?.(false);
     },
     render: (bodyEl, handle) => {
-      const shell = createFourPartToolShell(bodyEl, currentCalc.purpose || "");
+      const shell = createFourPartToolShell(bodyEl, { formulaMode: "expanded" });
       shell.rootEl.classList.add("cc-ws", "slashed-nums");
 
       const navRow = makeCcRow("cc-wb");
@@ -95,26 +111,53 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
         makeCcNd("cc-nds", "UNIT TAGS ARE DISPLAY LABELS ONLY (NO AUTO CONVERSION)")
       );
 
-      const multiRootBanner = makeCcNd("tool-notice-banner hidden", "MULTIPLE SOLUTIONS POSSIBLE — VERIFY SIGN & RANGE", "cc-multi-root-banner");
+      const multiRootBanner = makeCcNd(
+        "tool-notice-banner hidden",
+        "MULTIPLE SOLUTIONS POSSIBLE — VERIFY SIGN & RANGE",
+        "cc-multi-root-banner"
+      );
       const backCheckEl = makeCcDiv("cc-bc slashed-nums hidden", "cc-solver-backcheck");
       shell.formulaBoxEl.appendChild(backCheckEl);
       shell.rootEl.prepend(navRow, titleRow);
       shell.purposeEl.after(disclosureBox);
-      shell.formulaBoxEl.before(multiRootBanner);
+      shell.formulaDrawer?.wrapEl.before(multiRootBanner);
 
-      const setOut = (label: string, primary: string, warning = false): void =>
-        shell.setOutput({ label, primary, warning });
+      let resetClearBtn: HTMLButtonElement | null = null;
+      let solverDrawer: CollapsibleDrawerHandle | null = null;
+      const showFormula = (vis: boolean): void => {
+        if (shell.formulaDrawer) ccSetHidden(shell.formulaDrawer.wrapEl, !vis);
+      };
+      const hasAnyDefault = (): boolean => currentCalc.vars.some((v) => Boolean(v.defaultValue));
+      const setOut = (label: string, primary: string, state: ToolHeroState, copyText = ""): void =>
+        shell.setOutput({ label, primary, state, copyText });
+      const failOut = (label: string, msg: string, eq: string, sub: string): void => {
+        showFormula(true);
+        shell.setFormula(eq, sub);
+        setOut(label, msg, "warning");
+      };
 
       const evaluateWorkspace = (): void => {
+        if (resetClearBtn) {
+          const hasDef = hasAnyDefault();
+          const activeVars = currentCalc.vars.filter(
+            (v) => !(currentCalc.mode === "solver" && v.name === targetSolveVar)
+          );
+          const dirty = activeVars.some((v) =>
+            hasDef
+              ? (enteredByVar.get(v.name) ?? "").trim() !== (v.defaultValue ?? "").trim()
+              : (enteredByVar.get(v.name) ?? "").trim().length > 0
+          );
+          resetClearBtn.textContent = hasDef ? "RESET" : "CLEAR";
+          ccSetHidden(resetClearBtn, !dirty);
+        }
+
         const parsed = parseEquationAst(currentCalc.expression, currentCalc.mode);
         ccSetHidden(multiRootBanner, true);
         ccSetHidden(backCheckEl, true);
         backCheckEl.textContent = "";
 
         if (!parsed.ok) {
-          setOut("FORMULA ERROR", parsed.error, true);
-          shell.setFormula(currentCalc.expression, "CHECK FORMULA IN EDIT");
-          return;
+          return failOut("FORMULA ERROR", parsed.error, currentCalc.expression, "CHECK FORMULA IN EDIT");
         }
 
         const isSolver = parsed.mode === "solver";
@@ -124,7 +167,7 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
 
         const known: Record<string, number> = {};
         const missing: string[] = [];
-        let invalidVar: string | null = null;
+        let invalidVar = "";
         for (const v of currentCalc.vars) {
           if (isSolver && v.name === targetSolveVar) continue;
           const p = parseNum(enteredByVar.get(v.name) ?? "");
@@ -133,33 +176,43 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
           else known[v.name] = p;
         }
 
-        const angleBadge = currentCalc.angleUnit.toUpperCase();
         const invErr = invalidVar ? `ENTER A VALID NUMBER FOR ${invalidVar}` : "";
         const fmt = formatAstDisplay;
         const fnum = formatCalcNumber;
+
         if (!isSolver) {
-          const eq = `OUTPUT = ${fmt(parsed.rhs)}`;
-          const sub = `OUTPUT = ${fmt(parsed.rhs, known)}`;
-          shell.setFormula(eq, sub);
-          if (invErr) return setOut("INVALID INPUT", invErr, true);
-          if (missing.length) return setOut(`OUTPUT (${angleBadge})`, `ENTER ${missing.join(", ")} TO CALCULATE`);
+          const outTitle = currentCalc.outputLabel || "OUTPUT";
+          const outHead = currentCalc.outputUnit ? `${outTitle} (${currentCalc.outputUnit})` : outTitle;
+          const eq = `${outTitle} = ${fmt(parsed.rhs)}`;
+          const sub = `${outTitle} = ${fmt(parsed.rhs, known)}`;
+          if (invErr) return failOut("INVALID INPUT", invErr, eq, sub);
+          if (missing.length) {
+            showFormula(false);
+            return setOut(`${outHead} — ENTER ${missing.join(", ")}`, "---", "idle");
+          }
           const evalRes = evaluateAstNode(parsed.rhs, known, currentCalc.angleUnit);
-          if (!evalRes.ok) return setOut("MATH WARNING", evalRes.error, true);
+          if (!evalRes.ok) return failOut("MATH WARNING", evalRes.error, eq, sub);
+          showFormula(true);
           const formatted = fnum(evalRes.value);
-          setOut(`OUTPUT (${angleBadge})`, formatted);
+          setOut(outHead, currentCalc.outputUnit ? `${formatted} ${currentCalc.outputUnit}` : formatted, "solved", formatted);
           shell.setFormula(eq, `${sub} = ${formatted}`);
           return;
         }
 
         const tm = currentCalc.vars.find((v) => v.name === targetSolveVar);
-        const heading = tm?.label ? `SOLVED ${targetSolveVar} — ${tm.label}` : `SOLVED ${targetSolveVar}`;
+        const labelSuffix = tm?.label && tm.label !== targetSolveVar ? ` — ${tm.label}` : "";
+        const unitHeadSuffix = tm?.unit && tm.unit !== targetSolveVar && tm.unit !== tm.label ? ` (${tm.unit})` : "";
+        const heading = `SOLVED ${targetSolveVar}${labelSuffix}${unitHeadSuffix}`;
         const eq = `${fmt(parsed.lhs)} = ${fmt(parsed.rhs)}`;
-        shell.setFormula(eq, `${fmt(parsed.lhs, known)} = ${fmt(parsed.rhs, known)}`);
-        if (invErr) return setOut("INVALID INPUT", invErr, true);
+        const partialSub = `${fmt(parsed.lhs, known)} = ${fmt(parsed.rhs, known)}`;
 
+        if (invErr) return failOut("INVALID INPUT", invErr, eq, partialSub);
         const gp = parseNum(startGuessRaw);
-        if (gp === null) return setOut("INVALID START GUESS", "ENTER NUMERIC START GUESS OR LEAVE BLANK", true);
-        if (missing.length) return setOut(`${heading} (${angleBadge})`, `ENTER ${missing.join(", ")} TO SOLVE ${targetSolveVar}`);
+        if (gp === null) return failOut("INVALID START GUESS", "ENTER NUMERIC START GUESS OR LEAVE BLANK", eq, partialSub);
+        if (missing.length) {
+          showFormula(false);
+          return setOut(`${heading} — ENTER ${missing.join(", ")}`, "---", "idle");
+        }
 
         const solved = solveEquationForVariable({
           lhs: parsed.lhs, rhs: parsed.rhs, targetVar: targetSolveVar,
@@ -167,11 +220,17 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
         });
         if (solved.multipleSolutionsPossible) ccSetHidden(multiRootBanner, false);
         if (!solved.ok || solved.root === undefined) {
-          return setOut(`${heading} — NO VALID SOLUTION`, solved.error ?? "NO REAL SOLUTION FOUND", true);
+          if (solverDrawer && !solverDrawer.isExpanded()) {
+            solverOptionsExpanded = true;
+            solverDrawer.setExpanded(true);
+          }
+          return failOut(`${heading} — NO VALID SOLUTION`, solved.error ?? "NO REAL SOLUTION FOUND", eq, partialSub);
         }
 
+        showFormula(true);
         const fullSubs = { ...known, [targetSolveVar]: solved.root };
-        setOut(`${heading} (${angleBadge})`, `${fnum(solved.root)}${tm?.unit ? ` ${tm.unit}` : ""}`);
+        const cleanRoot = fnum(solved.root);
+        setOut(heading, `${cleanRoot}${tm?.unit ? ` ${tm.unit}` : ""}`, "solved", cleanRoot);
         shell.setFormula(eq, `${fmt(parsed.lhs, fullSubs)} = ${fmt(parsed.rhs, fullSubs)}`);
         backCheckEl.textContent = `LEFT SIDE = ${fnum(solved.leftValue ?? 0)} | RIGHT SIDE = ${fnum(solved.rightValue ?? 0)} \u2713`;
         ccSetHidden(backCheckEl, false);
@@ -180,58 +239,65 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
       const rebuildDom = (): void => {
         const isSolver = currentCalc.mode === "solver";
         handle.boxEl.setAttribute("aria-label", currentCalc.name);
-        iconHost.innerHTML = "";
-        iconHost.appendChild(createUiIcon(currentCalc.icon));
+        iconHost.replaceChildren(createUiIcon(currentCalc.icon));
         titleText.textContent = currentCalc.name;
-        modePill.textContent = `${isSolver ? "SOLVER" : "FORMULA"} \u2022 ${currentCalc.angleUnit.toUpperCase()}`;
+        modePill.textContent = `${isSolver ? "SOLVER" : "FORMULA"}${expressionUsesTrig(currentCalc.expression) ? ` \u2022 ${currentCalc.angleUnit.toUpperCase()}` : ""}`;
 
         ccSetHidden(shell.purposeEl, !currentCalc.purpose);
-        if (currentCalc.purpose) {
-          setNonDanglingText(
-            shell.purposeEl,
-            toAviationSentenceCase(currentCalc.purpose)
-          );
-        } else {
-          shell.purposeEl.textContent = "";
-        }
+        if (currentCalc.purpose) setNonDanglingText(shell.purposeEl, toAviationSentenceCase(currentCalc.purpose));
+        else shell.purposeEl.textContent = "";
 
         if (isSolver && !currentCalc.vars.some((v) => v.name === targetSolveVar)) {
           targetSolveVar = currentCalc.vars[0]?.name ?? "";
         }
 
-        shell.inputsEl.innerHTML = "";
-        if (currentCalc.vars.length === 0) {
+        shell.inputsEl.replaceChildren();
+        if (!currentCalc.vars.length) {
+          resetClearBtn = null;
           shell.inputsEl.appendChild(makeCcEl("div", "cc-vh", "NO VARIABLE INPUTS REQUIRED"));
         } else {
+          const headRow = makeCcRow("tool-head-row");
+          resetClearBtn = makeCcBtn("btn-cc-vars-reset", "btn-secondary btn-xs tool-min44 hidden", "CLEAR", () => {
+            if (hasAnyDefault()) seedDefaults(currentCalc);
+            else enteredByVar.clear();
+            rebuildDom();
+          });
+          headRow.append(makeCcEl("label", undefined, "INPUTS"), resetClearBtn);
+          shell.inputsEl.appendChild(headRow);
+
           for (const v of currentCalc.vars) {
             const isTarget = isSolver && v.name === targetSolveVar;
             const inputId = `inp-cc-var-${v.name}`;
-            const unitPart = v.unit ? ` [${v.unit}]` : "";
+            const unitPart = v.unit && v.unit !== v.name && v.unit !== v.label ? ` [${v.unit}]` : "";
+            const labelBase = v.label && v.label !== v.name ? `${v.name} — ${v.label}` : v.name;
+
             const controlRow = makeCcRow("cc-vr");
             const inp = makeCcInput(
               isTarget ? "" : (enteredByVar.get(v.name) ?? ""),
               isTarget ? undefined : (val) => { enteredByVar.set(v.name, val); evaluateWorkspace(); },
-              isTarget ? `SOLVING FOR ${v.name}...` : v.unit ? `${v.name} (${v.unit})` : v.name,
-              undefined, inputId, "cc-vi slashed-nums", undefined, true
+              isTarget ? "SOLVING..." : "ENTER VALUE",
+              undefined, inputId, `cc-vi slashed-nums${isTarget ? " is-solving-target" : ""}`, undefined, true
             );
             inp.disabled = inp.readOnly = isTarget;
             controlRow.appendChild(inp);
 
             if (isSolver) {
-              const solveBtn = makeCcBtn("", "cc-st", "SOLVE", () => {
+              const solveBtn = makeCcBtn("", "cc-st", isTarget ? "SOLVING" : "SOLVE", () => {
                 if (targetSolveVar !== v.name) { targetSolveVar = v.name; rebuildDom(); }
               }, `SOLVE FOR ${v.name}`);
               solveBtn.dataset.solveVar = v.name;
               ccSetPressed(solveBtn, isTarget);
               controlRow.appendChild(solveBtn);
             }
-            const fieldWrap = makeCcField(v.label ? `${v.name} — ${v.label}${unitPart}` : `${v.name}${unitPart}`, controlRow, inputId, "field-group cc-vg");
+            const fieldWrap = makeCcField(`${labelBase}${unitPart}`, controlRow, inputId, "field-group cc-vg");
             fieldWrap.dataset.varName = v.name;
             shell.inputsEl.appendChild(fieldWrap);
           }
         }
 
         if (isSolver) {
+          solverDrawer = createCollapsibleDrawer("SOLVER OPTIONS", solverOptionsExpanded, "btn-cc-solver-options");
+          solverDrawer.buttonEl.addEventListener("click", () => { solverOptionsExpanded = solverDrawer!.isExpanded(); });
           const solverOpts = makeCcDiv("cc-so");
           const negBtn = makeCcBtn("btn-cc-allow-negative", "tool-chip-btn", "ALLOW NEGATIVE", () => {
             allowNegative = !allowNegative;
@@ -246,7 +312,10 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
               "START GUESS (AUTO)", undefined, "inp-cc-start-guess", "cc-gi slashed-nums", "START GUESS", true
             )
           );
-          shell.inputsEl.appendChild(solverOpts);
+          solverDrawer.bodyEl.appendChild(solverOpts);
+          shell.inputsEl.appendChild(solverDrawer.wrapEl);
+        } else {
+          solverDrawer = null;
         }
         evaluateWorkspace();
       };
@@ -254,7 +323,13 @@ export function openCustomCalcWorkspaceModal(calcId: string, setParentHidden?: (
       unsubStore = onCustomCalcsChange(() => {
         const latest = getCustomCalcById(calcId);
         if (!latest) return handle.close();
+        const prevIds = new Set(currentCalc.vars.map((v) => v.name));
         currentCalc = latest;
+        for (const v of currentCalc.vars) {
+          if (!prevIds.has(v.name) && v.defaultValue && !enteredByVar.has(v.name)) {
+            enteredByVar.set(v.name, v.defaultValue);
+          }
+        }
         rebuildDom();
       });
       rebuildDom();

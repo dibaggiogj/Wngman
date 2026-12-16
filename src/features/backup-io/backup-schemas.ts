@@ -294,6 +294,62 @@ const BoundedCustomCalcsSchema = z
     message: "CUSTOM CALCULATORS EXCEED 64 KB SAFETY CAP"
   });
 
+const presetBase = { id: z.string().min(1).max(48), name: z.string().min(1).max(32) };
+const lenUnitEnum = z.enum(["IN", "MM"]);
+const tqUnitEnum = z.enum(["IN-LBS", "FT-LBS", "N·M"]);
+const mixUnitEnum = z.enum(["G", "OZ", "LBS", "KG"]);
+
+const InterpolatorPresetBackupSchema = z.object({
+  ...presetBase,
+  xLabel: z.string().max(16).optional(),
+  yLabel: z.string().max(16).optional(),
+  x1: z.number().finite().optional(),
+  y1: z.number().finite().optional(),
+  x2: z.number().finite().optional(),
+  y2: z.number().finite().optional()
+}).strict();
+
+const TorquePresetBackupSchema = z.object({
+  ...presetBase,
+  lengthL: z.number().finite().positive().max(10_000),
+  lengthUnit: lenUnitEnum,
+  torqueUnit: tqUnitEnum.optional()
+}).strict();
+
+const MixRatioPresetBackupSchema = z.object({
+  ...presetBase,
+  ratioA: z.number().finite().positive().max(100_000),
+  ratioB: z.number().finite().positive().max(100_000),
+  unit: mixUnitEnum.optional()
+}).strict();
+
+const ElectricalPresetBackupSchema = z.object({
+  ...presetBase,
+  voltage: z.number().finite().positive().max(1_000_000),
+  ac: z.boolean().optional()
+}).strict();
+
+export const ToolPresetsBackupSchema = z.object({
+  interpolator: z.array(InterpolatorPresetBackupSchema).max(24).optional(),
+  torque: z.array(TorquePresetBackupSchema).max(24).optional(),
+  mixRatio: z.array(MixRatioPresetBackupSchema).max(24).optional(),
+  electrical: z.array(ElectricalPresetBackupSchema).max(24).optional(),
+  torqueLast: z.object({
+    activePresetId: z.string().max(48).optional(),
+    lengthL: z.string().max(16).optional(),
+    lengthUnit: lenUnitEnum,
+    torqueUnit: tqUnitEnum,
+    mode: z.enum(["set_wrench", "check_applied"]).optional()
+  }).strict().optional(),
+  mixLast: z.object({
+    activePresetId: z.string().max(48).optional(),
+    ratioA: z.string().max(16),
+    ratioB: z.string().max(16),
+    unit: mixUnitEnum,
+    mode: z.enum(["target_total", "given_part_a"]).optional()
+  }).strict().optional()
+}).strict();
+
 const dirBackupMetaShape = {
   id: z.string().min(1).max(80).optional(),
   description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
@@ -340,6 +396,7 @@ export const WorkspaceBackupJsonSchema = z.object({
   workScreenTips: z.enum(["show", "hide"]).optional(),
   quickPings: z.array(QuickPingChipSchema).max(MAX_QUICK_PINGS).optional(),
   customCalcs: BoundedCustomCalcsSchema.optional(),
+  toolPresets: ToolPresetsBackupSchema.optional(),
   phoneBook: z.array(PhoneBookBackupEntrySchema).max(MAX_PHONE_CONTACTS).optional(),
   quickLinks: z.array(QuickLinkBackupEntrySchema).max(MAX_QUICK_LINKS).optional(),
   phoneLinksPackMeta: z.array(PhoneLinksPackMetaBackupEntrySchema).max(32).optional(),

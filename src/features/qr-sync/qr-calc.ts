@@ -1,4 +1,7 @@
-import type { CustomCalcIconId } from "@entities/toolkit/custom-calc-parser";
+import {
+  expressionUsesTrig,
+  type CustomCalcIconId
+} from "@entities/toolkit/custom-calc-parser";
 import {
   ensureCustomCalcsLoaded,
   findCustomCalcByName,
@@ -20,7 +23,7 @@ import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export const CUSTOM_CALC_QR_PREFIX = "DLCALC1:" as const;
 
-const ALLOWED_WIRE_KEYS = new Set(["v", "n", "p", "i", "m", "u", "x", "k"]);
+const ALLOWED_WIRE_KEYS = new Set(["v", "n", "p", "i", "m", "u", "x", "k", "ol", "ou"]);
 const fail = (error: string) => ({ ok: false as const, error });
 const prefixLen = (t: string): number =>
   t.startsWith(CUSTOM_CALC_QR_PREFIX) ? CUSTOM_CALC_QR_PREFIX.length : 0;
@@ -32,13 +35,19 @@ export function isCustomCalcQrText(raw: string): boolean {
 export function encodeCustomCalcQrPayload(calc: CustomCalcDraft): string {
   const up = (s: string): string => s.trim().toUpperCase();
   const k = calc.vars
-    .filter((v) => Boolean(v.label || v.unit))
-    .map((v): [string, string, string] => [up(v.name), up(v.label), up(v.unit)]);
+    .filter((v) => Boolean(v.label || v.unit || v.defaultValue))
+    .map((v): string[] =>
+      v.defaultValue
+        ? [up(v.name), up(v.label), up(v.unit), v.defaultValue.trim()]
+        : [up(v.name), up(v.label), up(v.unit)]
+    );
   const w: Record<string, unknown> = { v: 1, n: up(calc.name), x: calc.expression.trim() };
   if (calc.purpose.trim()) w.p = up(calc.purpose);
   if (calc.icon !== "fx") w.i = calc.icon;
   if (calc.mode === "solver") w.m = "s";
   if (calc.angleUnit === "rad") w.u = "r";
+  if (calc.mode === "formula" && calc.outputLabel?.trim()) w.ol = up(calc.outputLabel);
+  if (calc.mode === "formula" && calc.outputUnit?.trim()) w.ou = up(calc.outputUnit);
   if (k.length) w.k = k;
   return packCompressedJson(CUSTOM_CALC_QR_PREFIX, w);
 }
@@ -66,6 +75,8 @@ export function decodeCustomCalcQrPayload(
     obj.v !== 1 ||
     (obj.m !== undefined && obj.m !== "s" && obj.m !== "f") ||
     (obj.u !== undefined && obj.u !== "r" && obj.u !== "d") ||
+    (obj.ol !== undefined && typeof obj.ol !== "string") ||
+    (obj.ou !== undefined && typeof obj.ou !== "string") ||
     typeof obj.x !== "string"
   ) {
     return fail("INVALID FORMULA QR");
@@ -74,11 +85,16 @@ export function decodeCustomCalcQrPayload(
   if (
     obj.k !== undefined &&
     (!Array.isArray(obj.k) ||
-      obj.k.some((e) => !Array.isArray(e) || e.length < 2 || e.length > 3 || e.some((s) => s !== undefined && typeof s !== "string")))
+      obj.k.some((e) => !Array.isArray(e) || e.length < 2 || e.length > 4 || e.some((s) => s !== undefined && typeof s !== "string")))
   ) {
     return fail("INVALID FORMULA QR");
   }
-  const vars = ((obj.k as string[][] | undefined) ?? []).map((e) => ({ name: e[0]!, label: e[1]!, unit: e[2] ?? "" }));
+  const vars = ((obj.k as string[][] | undefined) ?? []).map((e) => ({
+    name: e[0]!,
+    label: e[1]!,
+    unit: e[2] ?? "",
+    ...(e[3] ? { defaultValue: e[3] } : {})
+  }));
 
   return validateAndSanitizeCustomCalcDraft(
     {
@@ -88,6 +104,8 @@ export function decodeCustomCalcQrPayload(
       mode: obj.m === "s" ? "solver" : "formula",
       angleUnit: obj.u === "r" ? "rad" : "deg",
       expression: obj.x,
+      outputLabel: obj.ol,
+      outputUnit: obj.ou,
       vars
     } as Partial<CustomCalcDraft>,
     true
@@ -161,15 +179,21 @@ export async function openImportFormulaPreviewModal(
     render: (bodyEl, handle) => {
       const card = makeEl("div", "cc-ic");
       const metaRow = makeEl("div", "cc-im");
+      const modeTag = draft.mode === "solver" ? "SOLVER (A = B)" : "FORMULA (Y = ...)";
+      const trigSuffix = expressionUsesTrig(draft.expression) ? ` • ${draft.angleUnit.toUpperCase()}` : "";
       metaRow.append(
         makeEl("div", "cc-in", draft.name),
-        makeEl("span", "pill pill-amber", `${draft.mode === "solver" ? "LHS = RHS (SOLVER)" : "OUTPUT = ... (FORMULA)"} • ${draft.angleUnit.toUpperCase()}`)
+        makeEl("span", "pill", `${modeTag}${trigSuffix}`)
       );
       card.appendChild(metaRow);
       if (draft.purpose) card.appendChild(makeEl("div", "cc-iv", `PURPOSE: ${draft.purpose}`, true));
-      card.appendChild(makeEl("div", "cc-ie slashed-nums", draft.mode === "solver" ? draft.expression : `OUTPUT = ${draft.expression}`));
+      const outHead = `${draft.outputLabel || "OUTPUT"}${draft.outputUnit ? ` (${draft.outputUnit})` : ""}`;
+      card.appendChild(makeEl("div", "cc-ie slashed-nums", draft.mode === "solver" ? draft.expression : `${outHead} = ${draft.expression}`));
       const varsTxt = draft.vars.length
-        ? draft.vars.map((v) => (v.label || v.unit ? `${v.name} (${[v.label, v.unit].filter(Boolean).join(" • ")})` : v.name)).join(", ")
+        ? draft.vars.map((v) => {
+            const parts = [v.label, v.unit, v.defaultValue ? `=${v.defaultValue}` : ""].filter(Boolean);
+            return parts.length ? `${v.name} (${parts.join(" • ")})` : v.name;
+          }).join(", ")
         : "NONE";
       card.appendChild(makeEl("div", "cc-iv", `VARIABLES: ${varsTxt}`, true));
 

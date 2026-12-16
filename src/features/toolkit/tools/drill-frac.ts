@@ -4,6 +4,7 @@ import {
   createLabeledNumberField,
   ensureLeadingZeroText
 } from "../tool-shell";
+import { gcd, LETTER_DRILLS_IN, NUMBER_DRILLS_IN } from "./tap-clear-data";
 
 export interface DrillChartEntry {
   readonly label: string;
@@ -26,37 +27,6 @@ export interface DrillLookupResult {
 export interface DrillQueryInspection {
   readonly result: DrillLookupResult | null;
   readonly error?: string;
-}
-
-// ASME B94.11M Wire Gauge Number Drills #1 (0.2280") through #60 (0.0400")
-const NUMBER_DRILLS_IN: readonly number[] = [
-  0.228, 0.221, 0.213, 0.209, 0.2055, 0.204, 0.201, 0.199, 0.196, 0.1935,
-  0.191, 0.189, 0.185, 0.182, 0.18, 0.177, 0.173, 0.1695, 0.166, 0.161,
-  0.159, 0.157, 0.154, 0.152, 0.1495, 0.147, 0.144, 0.1405, 0.136, 0.1285,
-  0.12, 0.116, 0.113, 0.111, 0.11, 0.1065, 0.104, 0.1015, 0.0995, 0.098,
-  0.096, 0.0935, 0.089, 0.086, 0.082, 0.081, 0.0785, 0.076, 0.073, 0.07,
-  0.067, 0.0635, 0.0595, 0.055, 0.052, 0.0465, 0.043, 0.042, 0.041, 0.04
-];
-
-// ASME B94.11M Letter Drills A (0.2340") through Z (0.4130")
-const LETTER_DRILLS_IN: readonly [string, number][] = [
-  ["A", 0.234], ["B", 0.238], ["C", 0.242], ["D", 0.246], ["E", 0.25],
-  ["F", 0.257], ["G", 0.261], ["H", 0.266], ["I", 0.272], ["J", 0.277],
-  ["K", 0.281], ["L", 0.29], ["M", 0.295], ["N", 0.302], ["O", 0.316],
-  ["P", 0.323], ["Q", 0.332], ["R", 0.339], ["S", 0.348], ["T", 0.358],
-  ["U", 0.368], ["V", 0.377], ["W", 0.386], ["X", 0.397], ["Y", 0.404],
-  ["Z", 0.413]
-];
-
-function gcd(a: number, b: number): number {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
 }
 
 function buildDrillFractionChart(): readonly DrillChartEntry[] {
