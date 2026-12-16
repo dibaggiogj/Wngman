@@ -158,33 +158,29 @@ async function inspectZipBackupBytes(
         }
         paths.push(p);
       };
+      const addDocPaths = (docs: readonly { readonly meta: { readonly kind: string }; readonly zipEntryPath: string }[]): string[] => {
+        for (const d of docs) {
+          if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
+        }
+        return Array.from(new Set(paths));
+      };
 
       if (schemaVal === "downlock_full_backup_zip_v1") {
         const check = UnifiedFullBackupManifestSchema.safeParse(parsed);
         if (!check.success) throw new Error("INVALID FULL BACKUP MANIFEST STRUCTURE");
         holder.full = check.data;
         addCheckedPath(check.data.workspaceEntryPath);
-        for (const d of check.data.documents) {
-          if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
-        }
         for (const wp of check.data.walletPhotos) addCheckedPath(wp.zipEntryPath);
-        return Array.from(new Set(paths));
+        return addDocPaths(check.data.documents);
       }
 
       if (schemaVal === MASTER_PACK_ZIP_SCHEMA) {
         const checkedPack = parseMasterPackManifestStrict(parsed);
         holder.packRaw = parsed;
         holder.packParsed = checkedPack;
-        if (checkedPack.fleetRosterFile) {
-          addCheckedPath(checkedPack.fleetRosterFile);
-        }
-        if (checkedPack.changelogFile) {
-          addCheckedPath(checkedPack.changelogFile);
-        }
-        for (const d of checkedPack.documents) {
-          if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
-        }
-        return Array.from(new Set(paths));
+        if (checkedPack.fleetRosterFile) addCheckedPath(checkedPack.fleetRosterFile);
+        if (checkedPack.changelogFile) addCheckedPath(checkedPack.changelogFile);
+        return addDocPaths(checkedPack.documents);
       }
 
       const libCheck = LibraryZipManifestSchema.safeParse(parsed);
@@ -192,10 +188,7 @@ async function inspectZipBackupBytes(
         throw new Error("UNSUPPORTED OR DAMAGED DOWNLOCK HUD .ZIP ARCHIVE");
       }
       holder.lib = libCheck.data;
-      for (const d of libCheck.data.documents) {
-        if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
-      }
-      return Array.from(new Set(paths));
+      return addDocPaths(libCheck.data.documents);
     }
   });
 

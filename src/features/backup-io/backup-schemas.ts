@@ -80,28 +80,33 @@ export type SafeProfilePreferencePatch = Partial<
   >
 >;
 
+const sMax = (n: number) => z.string().max(n);
+const sReq = (n: number) => z.string().min(1).max(n);
+const sDef = (n: number, d = "") => sMax(n).optional().default(d);
+const bDef = (d = false) => z.boolean().optional().default(d);
+const nPos = (m: number) => z.number().finite().positive().max(m);
+const nFin = () => z.number().finite().optional();
+const nDef = (d = 0) => z.number().finite().optional().default(d);
+
 export const PortableCertCardSchema = z.object({
-  id: z.string().min(1).max(64),
-  label: z.string().min(1).max(64),
-  expDate: z.string().max(16).optional().default(""),
-  isBuiltIn: z.boolean().optional().default(false)
+  id: sReq(64),
+  label: sReq(64),
+  expDate: sDef(16),
+  isBuiltIn: bDef(false)
 });
 
 export const LocalDocFolderSchema = z.object({
-  id: z.string().min(1).max(80),
-  name: z.string().min(1).max(80),
-  parentId: z.string().max(80).nullable().optional().default(null),
-  packId: z.string().max(64).optional(),
-  packItemId: z.string().max(96).optional(),
-  createdAt: z.number().finite().optional(),
-  updatedAt: z.number().finite().optional()
+  id: sReq(80),
+  name: sReq(80),
+  parentId: sMax(80).nullable().optional().default(null),
+  packId: sMax(64).optional(),
+  packItemId: sMax(96).optional(),
+  createdAt: nFin(),
+  updatedAt: nFin()
 });
 
 export const EtopsScopeSchema = z
-  .object({
-    etops: z.boolean(),
-    nonEtops: z.boolean()
-  })
+  .object({ etops: z.boolean(), nonEtops: z.boolean() })
   .strict()
   .refine((s) => s.etops || s.nonEtops, {
     message: "ETOPS SCOPE MUST INCLUDE ETOPS, NON-ETOPS, OR BOTH"
@@ -110,177 +115,127 @@ export const EtopsScopeSchema = z
 export type EtopsScope = z.infer<typeof EtopsScopeSchema>;
 
 export const EtopsSignificantOverrideSchema = z.enum(["auto", "on", "off"]);
-export type EtopsSignificantOverride = z.infer<
-  typeof EtopsSignificantOverrideSchema
->;
+export type EtopsSignificantOverride = z.infer<typeof EtopsSignificantOverrideSchema>;
 
 export const LocalDocMetaSchema = z.object({
-  id: z.string().min(1).max(80),
+  id: sReq(80),
   kind: z.enum(["pdf", "image", "card"]),
-  title: z.string().min(1).max(140),
-  ataChapter: z.string().max(64).optional().default("GENERAL"),
-  isGeneral: z.boolean().optional().default(true),
-  effectivity: z.array(z.string().max(32)).max(128).optional().default([]),
+  title: sReq(140),
+  ataChapter: sDef(64, "GENERAL"),
+  isGeneral: bDef(true),
+  effectivity: z.array(sMax(32)).max(128).optional().default([]),
   etopsScope: EtopsScopeSchema.optional(),
-  folderId: z.string().max(80).nullable().optional().default(null),
-  pinned: z.boolean().optional().default(false),
+  folderId: sMax(80).nullable().optional().default(null),
+  pinned: bDef(false),
   lastPage: z.number().int().min(1).max(10_000).optional(),
-  packId: z.string().max(64).optional(),
-  packItemId: z.string().max(96).optional(),
-  notes: z.string().max(4_000).optional().default(""),
-  cardBody: z.string().max(40_000).optional().default(""),
-  fileName: z.string().max(180).optional().default(""),
-  mimeType: z.string().max(80).optional().default(""),
+  packId: sMax(64).optional(),
+  packItemId: sMax(96).optional(),
+  notes: sDef(4_000),
+  cardBody: sDef(40_000),
+  fileName: sDef(180),
+  mimeType: sDef(80),
   fileSize: z.number().nonnegative().max(LIMITS.MAX_DOC_BYTES).optional().default(0),
-  sha256: z.string().max(128).optional().default(""),
-  opfsPath: z.string().max(200).optional().default(""),
-  createdAt: z.number().finite().optional(),
-  updatedAt: z.number().finite().optional()
+  sha256: sDef(128),
+  opfsPath: sDef(200),
+  createdAt: nFin(),
+  updatedAt: nFin()
 });
 
 export const ZipManifestDocEntrySchema = z.object({
   meta: LocalDocMetaSchema,
-  zipEntryPath: z.string().max(220).default("")
+  zipEntryPath: sMax(220).default("")
 });
 
 export const ZipWalletPhotoEntrySchema = z.object({
-  cardId: z.string().min(1).max(64),
+  cardId: sReq(64),
   side: z.enum(["front", "back"]),
-  mimeType: z.string().max(64).default("image/webp"),
-  zipEntryPath: z.string().min(1).max(220)
+  mimeType: sMax(64).default("image/webp"),
+  zipEntryPath: sReq(220)
 });
 
 export const TaskLotoStepSchema = z.object({
-  id: z.string().max(80).optional(),
-  type: z.string().max(40).default("cb"),
-  location: z.string().max(64).default(""),
-  description: z.string().max(160).default(""),
-  panel: z.string().max(32).optional(),
-  gridRow: z.string().max(16).optional(),
-  gridCol: z.string().max(16).optional(),
-  gridLoc: z.string().max(24).optional(),
-  custom: z.record(z.string().max(48), z.string().max(80)).optional().default({})
+  id: sMax(80).optional(),
+  type: sMax(40).default("cb"),
+  location: sMax(64).default(""),
+  description: sMax(160).default(""),
+  panel: sMax(32).optional(),
+  gridRow: sMax(16).optional(),
+  gridCol: sMax(16).optional(),
+  gridLoc: sMax(24).optional(),
+  custom: z.record(sMax(48), sMax(80)).optional().default({})
 });
 
 export const TaskTemplateSchema = z.object({
-  id: z.string().max(80).optional(),
-  title: z.string().min(1).max(120),
-  ataChapter: z.string().max(64).optional().default("GENERAL"),
+  id: sMax(80).optional(),
+  title: sReq(120),
+  ataChapter: sDef(64, "GENERAL"),
   allFleets: z.boolean().optional(),
-  effectivity: z.array(z.string().max(32)).max(128).optional().default([]),
+  effectivity: z.array(sMax(32)).max(128).optional().default([]),
   etopsScope: EtopsScopeSchema.optional(),
   etopsSignificantOverride: EtopsSignificantOverrideSchema.optional(),
   lotoSteps: z.array(TaskLotoStepSchema).max(120).optional().default([]),
-  cowlSteps: z
-    .array(
-      z.object({
-        id: z.string().max(80).optional(),
-        cardId: z.string().min(1).max(80),
-        label: z.string().min(1).max(80)
-      })
-    )
-    .max(64)
-    .optional()
-    .default([]),
-  noteSteps: z
-    .array(
-      z.object({
-        id: z.string().max(80).optional(),
-        text: z.string().min(1).max(600)
-      })
-    )
-    .max(120)
-    .optional()
-    .default([]),
-  packId: z.string().max(64).optional(),
-  packItemId: z.string().max(96).optional(),
-  packBaselineFingerprint: z.string().max(65_536).optional(),
-  updatedAt: z.number().finite().optional()
+  cowlSteps: z.array(z.object({ id: sMax(80).optional(), cardId: sReq(80), label: sReq(80) })).max(64).optional().default([]),
+  noteSteps: z.array(z.object({ id: sMax(80).optional(), text: sReq(600) })).max(120).optional().default([]),
+  packId: sMax(64).optional(),
+  packItemId: sMax(96).optional(),
+  packBaselineFingerprint: sMax(65_536).optional(),
+  updatedAt: nFin()
 });
 
+const lotoItemBase = { id: sReq(64), label: sReq(64), packId: sMax(64).optional() };
+
 export const LotoConfigSchema = z.object({
-  id: z.string().max(32).optional(),
+  id: sMax(32).optional(),
   cbDisplayFormat: z.enum(["oem", "generic"]).optional(),
-  lotoTypes: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(64),
-        label: z.string().min(1).max(64),
-        category: z.enum(["cb", "device"]),
-        isBuiltIn: z.boolean().optional()
-      })
-    )
-    .max(64)
-    .optional(),
-  customFields: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(64),
-        label: z.string().min(1).max(64),
-        placeholder: z.string().max(80).optional().default(""),
-        appliesToTypes: z.array(z.string().max(64)).max(64).optional().default([])
-      })
-    )
-    .max(32)
-    .optional(),
-  doorDefinitions: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(64),
-        label: z.string().min(1).max(64),
-        allFleets: z.boolean().optional().default(false),
-        fleets: z.array(z.string().max(32)).max(128).optional().default([]),
-        isBuiltIn: z.boolean().optional()
-      })
-    )
-    .max(64)
-    .optional(),
-  updatedAt: z.number().finite().optional()
+  lotoTypes: z.array(z.object({ ...lotoItemBase, category: z.enum(["cb", "device"]), isBuiltIn: z.boolean().optional() })).max(64).optional(),
+  customFields: z.array(z.object({ ...lotoItemBase, placeholder: sDef(80), appliesToTypes: z.array(sMax(64)).max(64).optional().default([]) })).max(32).optional(),
+  doorDefinitions: z.array(z.object({ ...lotoItemBase, allFleets: bDef(false), fleets: z.array(sMax(32)).max(128).optional().default([]), isBuiltIn: z.boolean().optional() })).max(64).optional(),
+  updatedAt: nFin()
 });
 
 const KnownTailSchema = z.object({
   tail: z.string().min(2).max(16),
-  etops: z.boolean().optional().default(false),
-  fleetOverride: z.string().max(32).optional().default(""),
-  updatedAt: z.number().finite().optional().default(0)
+  etops: bDef(false),
+  fleetOverride: sDef(32),
+  updatedAt: nDef(0)
 });
 
 const HomeNoteSchema = z.object({
-  id: z.string().min(1).max(80),
-  text: z.string().min(1).max(600),
-  done: z.boolean().optional().default(false),
-  by: z.string().max(40).optional().default("MECH"),
-  doneBy: z.string().max(40).optional().default(""),
-  createdAt: z.number().finite().optional().default(0),
-  updatedAt: z.number().finite().optional(),
-  doneAt: z.number().finite().optional().default(0),
-  updatedBy: z.string().max(40).optional(),
-  openedBy: z.string().max(40).optional()
+  id: sReq(80),
+  text: sReq(600),
+  done: bDef(false),
+  by: sDef(40, "MECH"),
+  doneBy: sDef(40),
+  createdAt: nDef(0),
+  updatedAt: nFin(),
+  doneAt: nDef(0),
+  updatedBy: sMax(40).optional(),
+  openedBy: sMax(40).optional()
 });
 
 const ToolLayoutSchema = z.object({
-  barIds: z.array(z.string().max(32)).max(32).optional().default([]),
-  bagIds: z.array(z.string().max(32)).max(32).optional().default([]),
-  hiddenIds: z.array(z.string().max(32)).max(32).optional().default([])
+  barIds: z.array(sMax(32)).max(32).optional().default([]),
+  bagIds: z.array(sMax(32)).max(32).optional().default([]),
+  hiddenIds: z.array(sMax(32)).max(32).optional().default([])
 });
 
 export const QuickPingChipSchema = z.object({
-  id: z.string().min(1).max(48),
-  label: z.string().min(1).max(QUICK_PING_MAX_CHARS),
+  id: sReq(48),
+  label: sReq(QUICK_PING_MAX_CHARS),
   color: z.enum(QUICK_PING_COLORS)
 });
 
 const FavoriteLobbySchema = z.object({
   roomId: z.string().min(3).max(120),
   station: z.string().min(3).max(8),
-  lobbyName: z.string().min(1).max(40),
-  starred: z.boolean().optional().default(true),
-  lastReadTs: z.number().finite().optional().default(0),
-  updatedAt: z.number().finite().optional().default(0)
+  lobbyName: sReq(40),
+  starred: bDef(true),
+  lastReadTs: nDef(0),
+  updatedAt: nDef(0)
 });
 
 const WorkHistorySchema = z.object({
-  id: z.string().min(1).max(80),
+  id: sReq(80),
   tail: z.string().min(2).max(16),
   station: z.string().min(3).max(8),
   dateKey: z.string().min(4).max(16),
@@ -288,16 +243,11 @@ const WorkHistorySchema = z.object({
 });
 
 const BoundedCustomCalcsSchema = z
-  .array(z.record(z.string().max(48), z.unknown()))
+  .array(z.record(sMax(48), z.unknown()))
   .max(32)
   .refine((val) => JSON.stringify(val).length <= 65_536, {
     message: "CUSTOM CALCULATORS EXCEED 64 KB SAFETY CAP"
   });
-
-const sMax = (n: number) => z.string().max(n);
-const sReq = (n: number) => z.string().min(1).max(n);
-const nPos = (m: number) => z.number().finite().positive().max(m);
-const nFin = () => z.number().finite().optional();
 const presetBase = { id: sReq(48), name: sReq(32) };
 const lenUnitEnum = z.enum(["IN", "MM"]);
 const tqUnitEnum = z.enum(["IN-LBS", "FT-LBS", "N·M"]);
@@ -328,41 +278,54 @@ export const ToolPresetsBackupSchema = z.object({
 }).strict();
 
 const dirBackupMetaShape = {
-  id: z.string().min(1).max(80).optional(),
-  description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional().default(""),
-  category: z.string().max(32).optional(),
-  stations: z.array(z.string().max(16)).max(128).optional(),
-  packId: z.string().max(64).optional(),
-  packItemId: z.string().max(96).optional(),
-  createdAt: z.number().finite().optional(),
-  updatedAt: z.number().finite().optional()
+  id: sReq(80).optional(),
+  description: sDef(MAX_QUICK_ITEM_DESC_LEN),
+  category: sMax(32).optional(),
+  stations: z.array(sMax(16)).max(128).optional(),
+  packId: sMax(64).optional(),
+  packItemId: sMax(96).optional(),
+  createdAt: nFin(),
+  updatedAt: nFin()
 };
 
 export const PhoneBookBackupEntrySchema = z.object({
   ...dirBackupMetaShape,
-  name: z.string().min(1).max(MAX_PHONE_NAME_LEN),
-  number: z.string().min(1).max(MAX_PHONE_NUMBER_LEN)
+  name: sReq(MAX_PHONE_NAME_LEN),
+  number: sReq(MAX_PHONE_NUMBER_LEN)
 });
 
 export const QuickLinkBackupEntrySchema = z.object({
   ...dirBackupMetaShape,
-  title: z.string().min(1).max(MAX_LINK_TITLE_LEN),
-  url: z.string().min(1).max(MAX_LINK_URL_LEN)
+  title: sReq(MAX_LINK_TITLE_LEN),
+  url: sReq(MAX_LINK_URL_LEN)
 });
 
 export const PhoneLinksPackMetaBackupEntrySchema = z.object({
-  packId: z.string().min(1).max(64),
-  packName: z.string().min(1).max(80),
-  categories: z.array(z.string().max(32)).max(24).optional().default([]),
-  version: z.string().max(32).optional(),
+  packId: sReq(64),
+  packName: sReq(80),
+  categories: z.array(sMax(32)).max(24).optional().default([]),
+  version: sMax(32).optional(),
   releaseHistory: z.array(z.record(z.string(), z.unknown())).max(12).optional(),
-  updatedAt: z.number().finite().optional()
+  updatedAt: nFin()
 });
+
+export const LocalDocPrefsBackupSchema = z
+  .object({
+    pinnedByKey: z.record(sMax(180), z.boolean()).optional().default({}),
+    lastPageByKey: z
+      .record(
+        sMax(180),
+        z.object({ page: z.number().int().min(1).max(10_000), sha256: sReq(128) }).strict()
+      )
+      .optional()
+      .default({})
+  })
+  .strict();
 
 export const WorkspaceBackupJsonSchema = z.object({
   schema: z.enum(WORKSPACE_JSON_SCHEMAS),
-  appVersion: z.string().max(32).optional().default(""),
-  exportedAt: z.string().max(64).optional().default(""),
+  appVersion: sDef(32),
+  exportedAt: sDef(64),
   profile: z.record(z.string(), z.unknown()).optional(),
   knownTails: z.array(KnownTailSchema).max(5_000).optional(),
   openAircraft: z.array(z.record(z.string(), z.unknown())).max(24).optional(),
@@ -379,14 +342,15 @@ export const WorkspaceBackupJsonSchema = z.object({
   phoneLinksPackMeta: z.array(PhoneLinksPackMetaBackupEntrySchema).max(32).optional(),
   companyFleetRoster: z.array(z.record(z.string(), z.unknown())).max(10_000).optional(),
   companyEtopsPrefs: z.record(z.string(), z.unknown()).optional(),
+  localDocPrefs: LocalDocPrefsBackupSchema.optional(),
   favorites: z.array(FavoriteLobbySchema).max(50).optional(),
   workHistory: z.array(WorkHistorySchema).max(500).optional()
 });
 
 export const LibraryZipManifestSchema = z.object({
   schema: z.enum(LIBRARY_ZIP_SCHEMAS),
-  appVersion: z.string().max(32).optional().default(""),
-  exportedAt: z.string().max(64).optional().default(""),
+  appVersion: sDef(32),
+  exportedAt: sDef(64),
   folders: z.array(LocalDocFolderSchema).max(200).optional().default([]),
   documents: z.array(ZipManifestDocEntrySchema).max(500).default([]),
   tasks: z.array(TaskTemplateSchema).max(500).optional().default([]),
@@ -395,10 +359,10 @@ export const LibraryZipManifestSchema = z.object({
 
 export const UnifiedFullBackupManifestSchema = z.object({
   schema: z.enum(FULL_BACKUP_SCHEMAS),
-  appVersion: z.string().max(32).optional().default(""),
-  exportedAt: z.string().max(64).optional().default(""),
+  appVersion: sDef(32),
+  exportedAt: sDef(64),
   workspaceEntryPath: z.literal("workspace.json").default("workspace.json"),
-  includeCertPhotos: z.boolean().optional().default(false),
+  includeCertPhotos: bDef(false),
   folders: z.array(LocalDocFolderSchema).max(200).optional().default([]),
   documents: z.array(ZipManifestDocEntrySchema).max(500).default([]),
   walletPhotos: z.array(ZipWalletPhotoEntrySchema).max(16).optional().default([])

@@ -21,6 +21,7 @@ export interface DoorCardDefinition {
   readonly allFleets: boolean;
   readonly fleets: readonly string[];
   readonly isBuiltIn?: boolean;
+  readonly packId?: string;
 }
 
 interface ModelSortToken {

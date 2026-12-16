@@ -1,25 +1,18 @@
 import { deflateSync, inflateSync } from "fflate";
+import { buildDetachedPersonalLabel } from "@entities/docs/pack-detach";
+import { getAllDocuments, saveTextCardDocument, type LocalDocumentMeta } from "@entities/docs/store";
 import {
-  saveTextCardDocument,
-  type LocalDocumentMeta
-} from "@entities/docs/store";
-import {
-  mergeImportedLotoConfig,
-  type LotoConfigRecord
+  findCollidingCompanyLotoLabels, mergeImportedLotoConfig, type LotoConfigRecord
 } from "@entities/loto-config/store";
 import {
-  getProfile,
-  isCrewUnlocked,
-  parseUnsignedCrewTokenClaims,
-  updateProfile
+  getProfile, isCrewUnlocked, parseUnsignedCrewTokenClaims, updateProfile
 } from "@entities/profile/store";
-import {
-  saveTaskTemplate,
-  type TaskTemplateRecord
-} from "@entities/tasks/store";
+import { getAllTaskTemplates, saveTaskTemplate, type TaskTemplateRecord } from "@entities/tasks/store";
+import { saveQrLotoConfigAsPersonalCopy } from "@features/qr-sync/qr-pack-collision";
 import { emitAppEvent } from "@shared/lib/events";
 import { normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { openConfirmModal } from "@shared/ui/toast-modal";
 
 export type DecodedQrResult =
@@ -27,7 +20,13 @@ export type DecodedQrResult =
   | { readonly ok: true; readonly kind: "doc"; readonly title: string }
   | { readonly ok: true; readonly kind: "loto_config"; readonly title: string }
   | { readonly ok: true; readonly kind: "crew_unlock"; readonly title: string }
-  | { readonly ok: false; readonly error: string };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly packCollision?: boolean;
+      readonly collisionKindLabel?: string;
+      readonly collisionSummary?: string;
+    };
 
 interface CompactTaskPayloadV2 {
   readonly t: string;
@@ -62,32 +61,24 @@ interface CompactCrewPayloadV2 {
 const MAX_INFLATED_QR_BYTES = 32 * 1024;
 
 function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]!);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function base64UrlToBytes(b64Url: string): Uint8Array {
-  const padded =
-    b64Url.length % 4 === 0
-      ? b64Url
-      : b64Url + "=".repeat(4 - (b64Url.length % 4));
-  const binary = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    out[i] = binary.charCodeAt(i);
-  }
+  const padded = b64Url.length % 4 === 0 ? b64Url : b64Url + "=".repeat(4 - (b64Url.length % 4));
+  const bin = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
 
 export function packCompressedJson(prefix: string, payload: unknown): string {
-  const rawBytes = new TextEncoder().encode(JSON.stringify(payload));
-  const deflated = deflateSync(rawBytes, { level: 9 });
-  const useDeflate = deflated.byteLength < rawBytes.byteLength;
-  const flag = useDeflate ? "Z:" : "J:";
-  return `${prefix}${flag}${bytesToBase64Url(useDeflate ? deflated : rawBytes)}`;
+  const raw = new TextEncoder().encode(JSON.stringify(payload));
+  const def = deflateSync(raw, { level: 9 });
+  const z = def.byteLength < raw.byteLength;
+  return `${prefix}${z ? "Z:" : "J:"}${bytesToBase64Url(z ? def : raw)}`;
 }
 
 export function unpackCompressedJson(
@@ -158,12 +149,19 @@ export function encodeDocCardQrPayload(doc: LocalDocumentMeta): string {
 }
 
 export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
-  const customTypes = config.lotoTypes.filter((t) => !t.isBuiltIn);
-  const customDoors = config.doorDefinitions.filter((d) => !d.isBuiltIn);
+  const customTypes = config.lotoTypes.filter(
+    (t) => !t.isBuiltIn && !hasCompanyPackOwnership(t)
+  );
+  const customFields = config.customFields.filter(
+    (f) => !hasCompanyPackOwnership(f)
+  );
+  const customDoors = config.doorDefinitions.filter(
+    (d) => !d.isBuiltIn && !hasCompanyPackOwnership(d)
+  );
   return packCompressedJson("DLLOTO1:", {
     cbDisplayFormat: config.cbDisplayFormat,
     lotoTypes: customTypes,
-    customFields: config.customFields,
+    customFields,
     doorDefinitions: customDoors
   });
 }
@@ -242,27 +240,61 @@ function sanitizeCustomKeyMap(raw: unknown): Readonly<Record<string, string>> {
   return out;
 }
 
-const ALLOWED_TASK_QR_KEYS = new Set([
-  "t",
-  "title",
-  "a",
-  "ataChapter",
-  "g",
-  "e",
-  "l",
-  "s",
-  "c",
-  "n"
-]);
+const ALLOWED_TASK_QR_KEYS = new Set(["id", "t", "title", "a", "ataChapter", "g", "e", "l", "s", "c", "n"]);
+const ALLOWED_LOTO_QR_KEYS = new Set(["id", "cbDisplayFormat", "lotoTypes", "customFields", "doorDefinitions", "updatedAt"]);
 
-const ALLOWED_LOTO_QR_KEYS = new Set([
-  "id",
-  "cbDisplayFormat",
-  "lotoTypes",
-  "customFields",
-  "doorDefinitions",
-  "updatedAt"
-]);
+function resolveQrCompanyTitle<T extends { readonly id: string; readonly title: string; readonly packId?: string }>(
+  items: readonly T[],
+  rawTitle: string,
+  rawId: unknown,
+  maxLen: number,
+  kindLabel: string,
+  mode?: "reject" | "save_personal_copy"
+): { readonly blocked?: DecodedQrResult; readonly title: string } {
+  const clean = rawTitle.trim().toUpperCase().slice(0, maxLen);
+  const id = typeof rawId === "string" ? rawId.trim() : "";
+  const hit = items.find(
+    (x) => hasCompanyPackOwnership(x) && ((Boolean(id) && x.id === id) || x.title === clean)
+  );
+  if (hit && mode !== "save_personal_copy") {
+    return {
+      title: "",
+      blocked: {
+        ok: false,
+        packCollision: true,
+        collisionKindLabel: kindLabel,
+        collisionSummary: hit.title,
+        error: `${kindLabel} IS READ-ONLY — SAVE AS PERSONAL COPY`
+      }
+    };
+  }
+  return {
+    title: hit
+      ? buildDetachedPersonalLabel(clean, new Set(items.map((x) => x.title.toUpperCase())), maxLen)
+      : rawTitle.trim()
+  };
+}
+
+function validLotoArr(
+  raw: unknown,
+  cap: number,
+  extra?: (item: Record<string, unknown>) => boolean
+): boolean {
+  if (raw === undefined) return true;
+  if (!Array.isArray(raw) || raw.length > cap) return false;
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const o = item as Record<string, unknown>;
+    if (
+      typeof o.id !== "string" || !o.id.trim() || o.id.length > 48 ||
+      typeof o.label !== "string" || !o.label.trim() || o.label.length > 48 ||
+      (extra && !extra(o))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function validateDecodedLotoConfigPayload(raw: unknown): Partial<LotoConfigRecord> | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -271,56 +303,34 @@ function validateDecodedLotoConfigPayload(raw: unknown): Partial<LotoConfigRecor
     if (!ALLOWED_LOTO_QR_KEYS.has(key)) return null;
   }
   if (
-    obj.cbDisplayFormat !== undefined &&
-    obj.cbDisplayFormat !== "oem" &&
-    obj.cbDisplayFormat !== "generic"
+    (obj.cbDisplayFormat !== undefined && obj.cbDisplayFormat !== "oem" && obj.cbDisplayFormat !== "generic") ||
+    !validLotoArr(obj.lotoTypes, 64, (t) => t.category === "cb" || t.category === "device") ||
+    !validLotoArr(obj.customFields, 32) ||
+    !validLotoArr(obj.doorDefinitions, 64, (d) => d.fleets === undefined || (Array.isArray(d.fleets) && d.fleets.length <= 128))
   ) {
     return null;
   }
-  if (obj.lotoTypes !== undefined) {
-    if (!Array.isArray(obj.lotoTypes) || obj.lotoTypes.length > 64) return null;
-    for (const item of obj.lotoTypes) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-      const t = item as Record<string, unknown>;
-      if (typeof t.id !== "string" || !t.id.trim() || t.id.length > 48) return null;
-      if (typeof t.label !== "string" || !t.label.trim() || t.label.length > 48) {
-        return null;
-      }
-      if (t.category !== "cb" && t.category !== "device") return null;
-    }
-  }
-  if (obj.customFields !== undefined) {
-    if (!Array.isArray(obj.customFields) || obj.customFields.length > 32) return null;
-    for (const item of obj.customFields) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-      const f = item as Record<string, unknown>;
-      if (typeof f.id !== "string" || !f.id.trim() || f.id.length > 48) return null;
-      if (typeof f.label !== "string" || !f.label.trim() || f.label.length > 48) {
-        return null;
-      }
-    }
-  }
-  if (obj.doorDefinitions !== undefined) {
-    if (!Array.isArray(obj.doorDefinitions) || obj.doorDefinitions.length > 64) {
-      return null;
-    }
-    for (const item of obj.doorDefinitions) {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-      const d = item as Record<string, unknown>;
-      if (typeof d.id !== "string" || !d.id.trim() || d.id.length > 48) return null;
-      if (typeof d.label !== "string" || !d.label.trim() || d.label.length > 48) {
-        return null;
-      }
-      if (d.fleets !== undefined && (!Array.isArray(d.fleets) || d.fleets.length > 128)) {
-        return null;
-      }
-    }
-  }
-  return obj as Partial<LotoConfigRecord>;
+  const stripPack = <T>(arr: unknown): T[] =>
+    (arr as Record<string, unknown>[]).map(({ packId: _p, ...rest }) => rest as unknown as T);
+  return {
+    ...(obj.cbDisplayFormat !== undefined
+      ? { cbDisplayFormat: obj.cbDisplayFormat as LotoConfigRecord["cbDisplayFormat"] }
+      : {}),
+    ...(Array.isArray(obj.lotoTypes)
+      ? { lotoTypes: stripPack<LotoConfigRecord["lotoTypes"][number]>(obj.lotoTypes) }
+      : {}),
+    ...(Array.isArray(obj.customFields)
+      ? { customFields: stripPack<LotoConfigRecord["customFields"][number]>(obj.customFields) }
+      : {}),
+    ...(Array.isArray(obj.doorDefinitions)
+      ? { doorDefinitions: stripPack<LotoConfigRecord["doorDefinitions"][number]>(obj.doorDefinitions) }
+      : {})
+  };
 }
 
 export async function decodeAndApplyQrPayload(
-  rawScannedText: string
+  rawScannedText: string,
+  options?: { readonly onPackCollision?: "reject" | "save_personal_copy" }
 ): Promise<DecodedQrResult> {
   const trimmed = rawScannedText.trim();
   if (!trimmed) {
@@ -329,110 +339,73 @@ export async function decodeAndApplyQrPayload(
 
   try {
     if (trimmed.startsWith("DLTASK1:")) {
-      const body = trimmed.slice("DLTASK1:".length);
-      const parsedRaw = unpackCompressedJson(body);
-      if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
-        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-      }
+      const bad = { ok: false as const, error: "INVALID TASK QR PAYLOAD" };
+      const parsedRaw = unpackCompressedJson(trimmed.slice("DLTASK1:".length));
+      if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) return bad;
       const parsed = parsedRaw as Record<string, unknown>;
-      for (const k of Object.keys(parsed)) {
-        if (!ALLOWED_TASK_QR_KEYS.has(k)) {
-          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-        }
-      }
+      if (Object.keys(parsed).some((k) => !ALLOWED_TASK_QR_KEYS.has(k))) return bad;
 
       const rawTitle = parsed.t ?? parsed.title;
-      if (typeof rawTitle !== "string" || !rawTitle.trim()) {
-        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-      }
+      if (typeof rawTitle !== "string" || !rawTitle.trim()) return bad;
 
-      const rawLotoRows = Array.isArray(parsed.l)
-        ? parsed.l
-        : Array.isArray(parsed.s)
-          ? parsed.s
-          : [];
-      if (rawLotoRows.length > 120) {
-        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      const rawLotoRows = Array.isArray(parsed.l) ? parsed.l : Array.isArray(parsed.s) ? parsed.s : [];
+      const rawCowlRows = parsed.c ?? [];
+      const rawNotes = parsed.n ?? [];
+      if (
+        rawLotoRows.length > 120 ||
+        !Array.isArray(rawCowlRows) || rawCowlRows.length > 64 ||
+        !Array.isArray(rawNotes) || rawNotes.length > 120
+      ) {
+        return bad;
       }
 
       const lotoSteps = [];
-      for (let idx = 0; idx < rawLotoRows.length; idx++) {
-        const row = rawLotoRows[idx];
-        if (!Array.isArray(row) || typeof row[0] !== "string") {
-          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-        }
+      for (let i = 0; i < rawLotoRows.length; i++) {
+        const r = rawLotoRows[i];
+        if (!Array.isArray(r) || typeof r[0] !== "string") return bad;
         lotoSteps.push({
-          id: `qr_l_${idx}`,
-          type: row[0].trim() || "cb",
-          location: typeof row[1] === "string" ? row[1] : "",
-          description: typeof row[2] === "string" ? row[2] : "",
-          custom: row[3] !== undefined ? sanitizeCustomKeyMap(row[3]) : {}
+          id: `qr_l_${i}`,
+          type: r[0].trim() || "cb",
+          location: typeof r[1] === "string" ? r[1] : "",
+          description: typeof r[2] === "string" ? r[2] : "",
+          custom: r[3] !== undefined ? sanitizeCustomKeyMap(r[3]) : {}
         });
       }
 
-      const rawCowlRows = parsed.c !== undefined ? parsed.c : [];
-      if (!Array.isArray(rawCowlRows) || rawCowlRows.length > 64) {
-        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-      }
       const cowlSteps = [];
-      for (let idx = 0; idx < rawCowlRows.length; idx++) {
-        const row = rawCowlRows[idx];
-        if (
-          !Array.isArray(row) ||
-          typeof row[0] !== "string" ||
-          !row[0].trim() ||
-          typeof row[1] !== "string" ||
-          !row[1].trim()
-        ) {
-          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
+      for (let i = 0; i < rawCowlRows.length; i++) {
+        const r = rawCowlRows[i];
+        if (!Array.isArray(r) || typeof r[0] !== "string" || !r[0].trim() || typeof r[1] !== "string" || !r[1].trim()) {
+          return bad;
         }
-        cowlSteps.push({
-          id: `qr_c_${idx}`,
-          cardId: row[0].trim(),
-          label: row[1].trim()
-        });
+        cowlSteps.push({ id: `qr_c_${i}`, cardId: r[0].trim(), label: r[1].trim() });
       }
 
-      const rawNotes = parsed.n !== undefined ? parsed.n : [];
-      if (!Array.isArray(rawNotes) || rawNotes.length > 120) {
-        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-      }
       const noteSteps = [];
-      for (let idx = 0; idx < rawNotes.length; idx++) {
-        const txt = rawNotes[idx];
-        if (typeof txt !== "string" || !txt.trim()) {
-          return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-        }
-        noteSteps.push({
-          id: `qr_n_${idx}`,
-          text: txt
-        });
+      for (let i = 0; i < rawNotes.length; i++) {
+        const txt = rawNotes[i];
+        if (typeof txt !== "string" || !txt.trim()) return bad;
+        noteSteps.push({ id: `qr_n_${i}`, text: txt });
       }
 
       const effectivity = Array.isArray(parsed.e)
-        ? parsed.e
-            .filter((x): x is string => typeof x === "string")
-            .slice(0, 128)
+        ? parsed.e.filter((x): x is string => typeof x === "string").slice(0, 128)
         : [];
-      const allFleets = parsed.g === 1 || effectivity.length === 0;
+      const taskTitleRes = resolveQrCompanyTitle(
+        getAllTaskTemplates(), rawTitle, parsed.id, 72, "COMPANY TASK", options?.onPackCollision
+      );
+      if (taskTitleRes.blocked) return taskTitleRes.blocked;
 
       const saved = await saveTaskTemplate({
-        title: rawTitle.trim(),
-        ataChapter:
-          typeof (parsed.a ?? parsed.ataChapter) === "string"
-            ? String(parsed.a ?? parsed.ataChapter)
-            : "GENERAL",
-        allFleets,
+        title: taskTitleRes.title,
+        ataChapter: typeof (parsed.a ?? parsed.ataChapter) === "string" ? String(parsed.a ?? parsed.ataChapter) : "GENERAL",
+        allFleets: parsed.g === 1 || effectivity.length === 0,
         effectivity,
         lotoSteps,
         cowlSteps,
         noteSteps
       });
-
-      if (!saved) {
-        return { ok: false, error: "INVALID TASK QR PAYLOAD" };
-      }
-      return { ok: true, kind: "task", title: saved.title };
+      return saved ? { ok: true, kind: "task", title: saved.title } : bad;
     }
 
     if (trimmed.startsWith("DLDOC1:")) {
@@ -451,14 +424,26 @@ export async function decodeAndApplyQrPayload(
         : [];
       const isGeneral = parsed.g === 1 || Boolean(parsed.isGeneral);
 
+      const docTitleRes = resolveQrCompanyTitle(
+        getAllDocuments(),
+        rawTitle,
+        parsed.id,
+        80,
+        "COMPANY DOCUMENT",
+        options?.onPackCollision
+      );
+      if (docTitleRes.blocked) return docTitleRes.blocked;
+      const resolvedDocTitle = docTitleRes.title;
+
       const savedDoc = await saveTextCardDocument({
-        title: rawTitle.trim(),
+        title: resolvedDocTitle,
         ataChapter:
           typeof (parsed.a ?? parsed.ataChapter) === "string"
             ? String(parsed.a ?? parsed.ataChapter)
             : "GENERAL",
         isGeneral: isGeneral || eff.length === 0,
         effectivity: eff,
+        folderId: null,
         cardBody: String(parsed.b ?? parsed.cardBody ?? ""),
         notes: String(parsed.m ?? parsed.notes ?? "")
       });
@@ -470,6 +455,20 @@ export async function decodeAndApplyQrPayload(
       const validated = validateDecodedLotoConfigPayload(rawLoto);
       if (!validated) {
         return { ok: false, error: "INVALID LOTO CONFIG QR PAYLOAD" };
+      }
+      const lotoCollisions = findCollidingCompanyLotoLabels(validated);
+      if (lotoCollisions.length > 0) {
+        if (options?.onPackCollision !== "save_personal_copy") {
+          return {
+            ok: false,
+            packCollision: true,
+            collisionKindLabel: "COMPANY LOTO CONFIG",
+            collisionSummary: lotoCollisions.slice(0, 3).join(", "),
+            error: "COMPANY PACK LOTO ITEM IS READ-ONLY — SAVE AS PERSONAL COPY"
+          };
+        }
+        await saveQrLotoConfigAsPersonalCopy(validated);
+        return { ok: true, kind: "loto_config", title: "LOTO & DOOR CONFIG (PERSONAL)" };
       }
       await mergeImportedLotoConfig(validated);
       return { ok: true, kind: "loto_config", title: "LOTO & DOOR CONFIG" };
@@ -530,27 +529,22 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
     });
 
   try {
-    let confirmed = false;
-    if (alreadyUnlocked && currentGroupId && parsedCrew.groupId && currentGroupId !== parsedCrew.groupId) {
-      const ok = await openConfirmModal({
+    const askSwitch = () =>
+      openConfirmModal({
         message: "SWITCH CREW ACCESS GROUP?",
         confirmLabel: "SWITCH",
         cancelLabel: "CANCEL",
         tone: "primary"
       });
-      if (!ok) return { ok: false, cancelled: true, error: "" };
+    let confirmed = false;
+    if (alreadyUnlocked && currentGroupId && parsedCrew.groupId && currentGroupId !== parsedCrew.groupId) {
+      if (!(await askSwitch())) return { ok: false, cancelled: true, error: "" };
       confirmed = true;
     }
 
     let res = await requestUnlock(confirmed);
     if (res.requiresSwitchConfirm) {
-      const ok = await openConfirmModal({
-        message: "SWITCH CREW ACCESS GROUP?",
-        confirmLabel: "SWITCH",
-        cancelLabel: "CANCEL",
-        tone: "primary"
-      });
-      if (!ok) return { ok: false, cancelled: true, error: "" };
+      if (!(await askSwitch())) return { ok: false, cancelled: true, error: "" };
       res = await requestUnlock(true);
     }
 

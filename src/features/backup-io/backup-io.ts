@@ -13,10 +13,15 @@ import {
   type QuickLinkRecord
 } from "@entities/docs/phone-links";
 import {
+  getRawCompanyDocPackPinned,
+  getRawLocalDocPrefsMaps,
+  initLocalDocPrefsStore,
+  type LocalDocPrefsSnapshot
+} from "@entities/docs/local-doc-prefs";
+import {
   getAllDocFolders,
   getAllDocuments,
   readDocumentBinary,
-  type LocalDocFolder,
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
@@ -105,6 +110,7 @@ import {
 } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatDateKeyMmDdYy } from "@shared/lib/format";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import {
   downloadBlobWithTtl,
   pickLocalFile,
@@ -153,6 +159,7 @@ export interface WorkspaceBackupJson {
   readonly phoneLinksPackMeta?: readonly PhoneLinksPackCategoryMeta[];
   readonly companyFleetRoster?: readonly CompanyFleetRosterEntry[];
   readonly companyEtopsPrefs?: StoredCompanyEtopsPrefsRecord;
+  readonly localDocPrefs?: LocalDocPrefsSnapshot;
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
 }
@@ -180,7 +187,13 @@ async function collectLibraryDocZipEntries(): Promise<{
   const zipEntries: ZipBuildEntryInput[] = [];
   const manifestDocs: { readonly meta: LocalDocumentMeta; readonly zipEntryPath: string }[] = [];
 
-  for (const doc of docs) {
+  for (const rawDoc of docs) {
+    const doc: LocalDocumentMeta = hasCompanyPackOwnership(rawDoc)
+      ? (() => {
+          const { lastPage: _lp, ...rest } = rawDoc;
+          return { ...rest, pinned: getRawCompanyDocPackPinned(rawDoc) };
+        })()
+      : rawDoc;
     if (doc.kind === "card") {
       manifestDocs.push({ meta: doc, zipEntryPath: "" });
       continue;
@@ -197,30 +210,6 @@ async function collectLibraryDocZipEntries(): Promise<{
     manifestDocs.push({ meta: doc, zipEntryPath: entryPath });
   }
   return { zipEntries, manifestDocs };
-}
-
-export async function estimateUnifiedBackupSizeBytes(options?: {
-  readonly includeCertPhotos?: boolean;
-}): Promise<number> {
-  const docs = getAllDocuments();
-  let total = 16_384;
-  for (const doc of docs) {
-    total +=
-      doc.kind === "card"
-        ? doc.cardBody.length * 2 + 512
-        : Math.max(0, doc.fileSize || 0);
-  }
-  if (options?.includeCertPhotos) {
-    for (const card of getProfile().certifications) {
-      for (const side of ["front", "back"] as const) {
-        const hasSide = side === "front" ? card.hasFront : card.hasBack;
-        if (!hasSide) continue;
-        const blob = await readCertificationWalletImage(card.id, side);
-        if (blob) total += blob.size;
-      }
-    }
-  }
-  return total;
 }
 
 export async function buildLibraryZipBytes(): Promise<Uint8Array> {
@@ -246,32 +235,6 @@ export async function buildLibraryZipBytes(): Promise<Uint8Array> {
   return buildZipArchiveAsync(zipEntries);
 }
 
-export async function buildSingleItemLibraryZipBytes(
-  item:
-    | { readonly kind: "task"; readonly task: TaskTemplateRecord }
-    | { readonly kind: "card"; readonly doc: LocalDocumentMeta }
-    | { readonly kind: "loto_config"; readonly lotoConfig: LotoConfigRecord }
-): Promise<Uint8Array> {
-  const manifest = {
-    schema: "downlock_library_zip_v2" as const,
-    appVersion: APP_VERSION,
-    exportedAt: new Date().toISOString(),
-    folders: [] as readonly LocalDocFolder[],
-    documents:
-      item.kind === "card" ? [{ meta: item.doc, zipEntryPath: "" }] : [],
-    tasks: item.kind === "task" ? [item.task] : [],
-    lotoConfig:
-      item.kind === "loto_config" ? item.lotoConfig : getLotoConfig()
-  };
-  return buildZipArchiveAsync([
-    {
-      path: "manifest.json",
-      data: strToU8(JSON.stringify(manifest, null, 2)),
-      compress: true
-    }
-  ]);
-}
-
 export function buildWorkspaceBackupPayload(options?: {
   readonly excludeWorkHistory?: boolean;
   readonly customCalcs?: readonly CustomCalcRecord[];
@@ -280,28 +243,39 @@ export function buildWorkspaceBackupPayload(options?: {
   readonly quickLinks?: readonly QuickLinkRecord[];
 }): WorkspaceBackupJson {
   const prof = getProfile();
+  const {
+    key: _k,
+    deviceId: _d,
+    crewToken: _ct,
+    crewGroupId: _cg,
+    crewSharePayload: _cs,
+    crewGraceExpiresAt: _ce,
+    lastDeviceCheckinAt: _lc,
+    hasRunTaxiFront: _hf,
+    hasRunTaxiBack: _hb,
+    updatedAt: _ua,
+    certifications,
+    ...safeProfileFields
+  } = prof;
   const { favorites, history } = exportFavoritesAndHistorySnapshot();
   const toolPresets = options?.toolPresets ?? exportToolPresetsForBackup();
+  const rawDocPrefs = getRawLocalDocPrefsMaps();
+  const localDocPrefs =
+    Object.keys(rawDocPrefs.pinnedByKey).length > 0 ||
+    Object.keys(rawDocPrefs.lastPageByKey).length > 0
+      ? rawDocPrefs
+      : undefined;
+  const packMeta = exportPhoneLinksPackMetaSnapshot();
+  const roster = getCompanyFleetRoster();
+  const etopsPrefs = getCompanyEtopsPrefs();
 
   return {
     schema: "downlock_workspace_v2",
     appVersion: APP_VERSION,
     exportedAt: new Date().toISOString(),
     profile: {
-      lastName: prof.lastName,
-      firstInitial: prof.firstInitial,
-      station: prof.station,
-      myFleets: prof.myFleets,
-      carrierFilter: prof.carrierFilter,
-      runTaxiExp: prof.runTaxiExp,
-      photoStampEnabled: prof.photoStampEnabled,
-      certifications: toPortableCertificationCards(prof.certifications),
-      theme: prof.theme,
-      railIconsOnly: prof.railIconsOnly,
-      uiScale: prof.uiScale,
-      tempUnit: prof.tempUnit,
-      windUnit: prof.windUnit,
-      lockedCards: prof.lockedCards
+      ...safeProfileFields,
+      certifications: toPortableCertificationCards(certifications)
     },
     knownTails: getAllKnownTails(),
     openAircraft: exportOpenAircraftSnapshot(),
@@ -311,22 +285,16 @@ export function buildWorkspaceBackupPayload(options?: {
     toolLayout: exportToolLayoutSnapshot(),
     workScreenTips: getWorkScreenTipsMode(),
     quickPings: exportQuickPingsSnapshot(),
-    ...(options?.customCalcs && options.customCalcs.length > 0
-      ? { customCalcs: options.customCalcs }
-      : {}),
+    ...(options?.customCalcs?.length ? { customCalcs: options.customCalcs } : {}),
     ...(toolPresets ? { toolPresets } : {}),
     phoneBook: options?.phoneBook ?? exportPhoneBookSnapshot(),
     quickLinks: options?.quickLinks ?? exportQuickLinksSnapshot(),
-    ...(exportPhoneLinksPackMetaSnapshot().length > 0
-      ? { phoneLinksPackMeta: exportPhoneLinksPackMetaSnapshot() }
+    ...(packMeta.length ? { phoneLinksPackMeta: packMeta } : {}),
+    ...(roster.length ? { companyFleetRoster: roster } : {}),
+    ...(etopsPrefs.activePackId !== null || etopsPrefs.etopsControlManualOverride
+      ? { companyEtopsPrefs: etopsPrefs }
       : {}),
-    ...(getCompanyFleetRoster().length > 0
-      ? { companyFleetRoster: getCompanyFleetRoster() }
-      : {}),
-    ...(getCompanyEtopsPrefs().activePackId !== null ||
-    getCompanyEtopsPrefs().etopsControlManualOverride
-      ? { companyEtopsPrefs: getCompanyEtopsPrefs() }
-      : {}),
+    ...(localDocPrefs ? { localDocPrefs } : {}),
     favorites,
     ...(options?.excludeWorkHistory ? {} : { workHistory: history })
   };
@@ -341,6 +309,7 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
     readStoredToolPresets(),
     initWorkScreenTipsStore(),
     initQuickPingsStore(),
+    initLocalDocPrefsStore(),
     ensurePhoneBookLoaded(),
     ensureQuickLinksLoaded(),
     ensurePhoneLinksPackMetaLoaded()
@@ -501,6 +470,7 @@ export async function exportWorkspaceJsonBackup(
         readStoredToolPresets(),
         initWorkScreenTipsStore(),
         initQuickPingsStore(),
+        initLocalDocPrefsStore(),
         ensurePhoneBookLoaded(),
         ensureQuickLinksLoaded()
       ]);

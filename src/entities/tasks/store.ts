@@ -15,12 +15,12 @@ import {
   sanitizeOptionalPackId,
   sanitizeOptionalPackItemId
 } from "@shared/lib/format";
+import { assertNotCompanyPackOwned } from "@shared/lib/pack-ownership";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import {
   idbDelete,
   idbGetAll,
-  idbPut,
-  idbRunReadwriteTransaction
+  idbPut
 } from "@shared/storage/idb";
 
 export interface TaskLotoStep {
@@ -209,6 +209,17 @@ export function hasAnyEtopsScopedTasks(): boolean {
   return tasksCache.some((t) => !isDefaultAllEtopsScope(t.etopsScope));
 }
 
+function matchesTaskSearch(t: TaskTemplateRecord, q: string): boolean {
+  return (
+    !q ||
+    t.title.includes(q) ||
+    t.ataChapter.includes(q) ||
+    t.lotoSteps.some((s) => s.location.includes(q) || s.description.includes(q)) ||
+    t.cowlSteps.some((c) => c.label.includes(q)) ||
+    t.noteSteps.some((n) => n.text.includes(q))
+  );
+}
+
 export function getTasksForAircraftFleet(
   fleetRaw: string,
   searchQuery = "",
@@ -218,27 +229,13 @@ export function getTasksForAircraftFleet(
   const q = searchQuery.trim().toUpperCase();
 
   return tasksCache
-    .filter((t) => {
-      // When aircraft fleet is unset, restrict 1-tap TASKS strictly to allFleets templates
-      const fleetMatch = fleet
-        ? t.allFleets || t.effectivity.includes(fleet)
-        : t.allFleets;
-      if (!fleetMatch) return false;
-      if (
-        isAircraftEtops !== undefined &&
-        !doesEtopsScopeMatchAircraft(t.etopsScope, isAircraftEtops)
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        t.title.includes(q) ||
-        t.ataChapter.includes(q) ||
-        t.lotoSteps.some((s) => s.location.includes(q) || s.description.includes(q)) ||
-        t.cowlSteps.some((c) => c.label.includes(q)) ||
-        t.noteSteps.some((n) => n.text.includes(q))
-      );
-    })
+    .filter(
+      (t) =>
+        (fleet ? t.allFleets || t.effectivity.includes(fleet) : t.allFleets) &&
+        (isAircraftEtops === undefined ||
+          doesEtopsScopeMatchAircraft(t.etopsScope, isAircraftEtops)) &&
+        matchesTaskSearch(t, q)
+    )
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
@@ -246,34 +243,26 @@ export function countFleetSpecificTasksHiddenWhenUnset(
   searchQuery = ""
 ): number {
   const q = searchQuery.trim().toUpperCase();
-  return tasksCache.filter((t) => {
-    if (t.allFleets) return false;
-    if (!q) return true;
-    return (
-      t.title.includes(q) ||
-      t.ataChapter.includes(q) ||
-      t.lotoSteps.some((s) => s.location.includes(q) || s.description.includes(q)) ||
-      t.cowlSteps.some((c) => c.label.includes(q)) ||
-      t.noteSteps.some((n) => n.text.includes(q))
-    );
-  }).length;
+  return tasksCache.filter((t) => !t.allFleets && matchesTaskSearch(t, q)).length;
 }
 
 export async function saveTaskTemplate(
   draft: Omit<TaskTemplateRecord, "id" | "updatedAt"> & { readonly id?: string }
 ): Promise<TaskTemplateRecord | null> {
   const prev = draft.id ? tasksCache.find((t) => t.id === draft.id) : undefined;
+  assertNotCompanyPackOwned(prev, "TASK");
+  const {
+    packId: _ignorePackId,
+    packItemId: _ignorePackItemId,
+    packBaselineFingerprint: _ignorePackFp,
+    ...personalDraft
+  } = draft;
   const record = sanitizeTaskRecord({
-    ...(prev?.packId ? { packId: prev.packId } : {}),
-    ...(prev?.packItemId ? { packItemId: prev.packItemId } : {}),
-    ...(prev?.packBaselineFingerprint
-      ? { packBaselineFingerprint: prev.packBaselineFingerprint }
-      : {}),
     ...(prev?.etopsScope ? { etopsScope: prev.etopsScope } : {}),
     ...(prev?.etopsSignificantOverride
       ? { etopsSignificantOverride: prev.etopsSignificantOverride }
       : {}),
-    ...draft,
+    ...personalDraft,
     updatedAt: Date.now()
   });
   if (!record) return null;
@@ -291,6 +280,8 @@ export async function saveTaskTemplate(
 }
 
 export async function deleteTaskTemplate(taskId: string): Promise<void> {
+  const target = tasksCache.find((t) => t.id === taskId);
+  assertNotCompanyPackOwned(target, "TASK");
   await idbDelete(IDB_STORES.TASK_TEMPLATES, taskId);
   tasksCache = tasksCache.filter((t) => t.id !== taskId);
   emitAppEvent("library_changed", { scope: "tasks" });
@@ -330,96 +321,3 @@ export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): strin
 }
 
 export type TaskConflictResolution = "keep_both" | "overwrite";
-
-export interface PlannedTasksRestore {
-  readonly nextTasks: readonly TaskTemplateRecord[];
-  readonly importedCount: number;
-  readonly autoMergedIdenticalCount: number;
-  readonly conflictingTitles: readonly string[];
-}
-
-export function planTaskTemplatesRestore(
-  incoming: readonly Partial<TaskTemplateRecord>[],
-  existing: readonly TaskTemplateRecord[],
-  resolution: TaskConflictResolution = "keep_both"
-): PlannedTasksRestore {
-  const byId = new Map<string, TaskTemplateRecord>();
-  const byTitle = new Map<string, TaskTemplateRecord>();
-  for (const loc of existing) {
-    byId.set(loc.id, loc);
-    if (!byTitle.has(loc.title)) byTitle.set(loc.title, loc);
-  }
-
-  let importedCount = 0;
-  let autoMergedIdenticalCount = 0;
-  const conflictingTitles: string[] = [];
-
-  for (const raw of incoming) {
-    if (!raw || typeof raw.title !== "string" || !raw.title.trim()) continue;
-    const clean = sanitizeTaskRecord({
-      ...raw,
-      title: raw.title
-    });
-    if (!clean) continue;
-
-    const localMatch = byId.get(clean.id) ?? byTitle.get(clean.title);
-    if (!localMatch) {
-      byId.set(clean.id, clean);
-      byTitle.set(clean.title, clean);
-      importedCount += 1;
-      continue;
-    }
-
-    const sameContent =
-      computeCanonicalTaskFingerprint(localMatch) ===
-      computeCanonicalTaskFingerprint(clean);
-    if (sameContent) {
-      autoMergedIdenticalCount += 1;
-      continue;
-    }
-
-    conflictingTitles.push(localMatch.title);
-    if (resolution === "overwrite") {
-      const overwritten: TaskTemplateRecord = { ...clean, id: localMatch.id };
-      byId.set(localMatch.id, overwritten);
-      byTitle.set(overwritten.title, overwritten);
-      importedCount += 1;
-    } else {
-      let freshId = makeId("task");
-      while (byId.has(freshId)) freshId = makeId("task");
-      const preservedCopy: TaskTemplateRecord = { ...clean, id: freshId };
-      byId.set(freshId, preservedCopy);
-      importedCount += 1;
-    }
-  }
-
-  const nextTasks = Array.from(byId.values()).sort((a, b) =>
-    a.title.localeCompare(b.title)
-  );
-  return {
-    nextTasks,
-    importedCount,
-    autoMergedIdenticalCount,
-    conflictingTitles: Array.from(new Set(conflictingTitles))
-  };
-}
-
-export async function importTaskTemplatesSnapshot(
-  incoming: readonly Partial<TaskTemplateRecord>[],
-  merge = true,
-  resolution: TaskConflictResolution = "keep_both"
-): Promise<number> {
-  const base = merge ? tasksCache : [];
-  const planned = planTaskTemplatesRestore(incoming, base, resolution);
-  await idbRunReadwriteTransaction([IDB_STORES.TASK_TEMPLATES], (tx) => {
-    const store = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
-    store.clear();
-    for (const item of planned.nextTasks) {
-      store.put(item);
-    }
-  });
-  tasksCache = [...planned.nextTasks];
-  emitAppEvent("library_changed", { scope: "tasks" });
-  broadcastTabStoreMutation("tasks");
-  return planned.importedCount;
-}

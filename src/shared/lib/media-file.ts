@@ -173,3 +173,33 @@ export async function encodeCanvasToImageBlob(
 
   throw new Error("IMAGE_ENCODE_FAILED");
 }
+
+export async function toBinaryArrayBuffer(
+  data: ArrayBuffer | Uint8Array | Blob
+): Promise<ArrayBuffer> {
+  if (data instanceof ArrayBuffer) return data;
+  if (ArrayBuffer.isView(data)) {
+    const view = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const copy = new Uint8Array(view.byteLength);
+    copy.set(view);
+    return copy.buffer;
+  }
+  const blobLike = data as Blob;
+  if (typeof blobLike.arrayBuffer === "function") {
+    return blobLike.arrayBuffer();
+  }
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      resolve(
+        reader.result instanceof ArrayBuffer
+          ? reader.result
+          : new ArrayBuffer(0)
+      );
+    };
+    reader.onerror = (): void => {
+      reject(reader.error ?? new Error("DOCUMENT_READ_FAILED"));
+    };
+    reader.readAsArrayBuffer(blobLike);
+  });
+}

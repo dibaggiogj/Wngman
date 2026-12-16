@@ -1,3 +1,4 @@
+import { normalizeAndValidateQuickLinkUrl } from "@entities/docs/phone-links";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -13,67 +14,9 @@ export type LibraryZipUrlParseResult =
   | { readonly kind: "rejected_url"; readonly error: string }
   | { readonly kind: "not_url" };
 
-const DOWNLOCK_QR_PREFIX_RE =
-  /^DL(?:CREW|DOC|LOTO|TASK|CALC|PHONE|LINKS)1:/;
+const DOWNLOCK_QR_PREFIX_RE = /^DL(?:CREW|DOC|LOTO|TASK|CALC|PHONE|LINKS)1:/;
 const URI_SCHEME_PREFIX_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
 const BIDI_AND_ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
-
-function isDisallowedHostOrIp(hostnameLower: string): boolean {
-  const raw = hostnameLower.trim();
-  if (!raw) return true;
-
-  // Block all IPv6 literals ([::1], [::], [::ffff:*], [fe80::*], [fd00::*], etc.)
-  if (raw.startsWith("[") || raw.endsWith("]") || raw.includes(":")) {
-    return true;
-  }
-
-  if (
-    raw === "localhost" ||
-    raw.endsWith(".localhost") ||
-    raw.endsWith(".local") ||
-    raw.endsWith(".internal") ||
-    raw.endsWith(".intranet") ||
-    raw.endsWith(".corp") ||
-    raw.endsWith(".home") ||
-    raw.endsWith(".lan")
-  ) {
-    return true;
-  }
-
-  // Block single-label intranet hostnames without a dot or malformed dots
-  if (!raw.includes(".") || raw.startsWith(".") || raw.endsWith(".") || raw.includes("..")) {
-    return true;
-  }
-
-  // Block IPv4 literals (private, loopback, link-local, CGNAT 100.64.0.0/10, multicast, or public raw IPv4)
-  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
-  if (ipv4Match) {
-    const octets = [
-      Number(ipv4Match[1]),
-      Number(ipv4Match[2]),
-      Number(ipv4Match[3]),
-      Number(ipv4Match[4])
-    ];
-    if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-      return true;
-    }
-    const [a, b] = [octets[0]!, octets[1]!];
-    if (a === 10 || a === 127 || a === 0 || a >= 224) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
-  }
-
-  // Reject all-numeric final TLD segments (e.g., octal/decimal IPv4 aliases like 0x7f.1 or 127.1)
-  const labels = raw.split(".");
-  const tld = labels[labels.length - 1] ?? "";
-  if (/^\d+$/.test(tld) && !ipv4Match) {
-    return true;
-  }
-
-  return false;
-}
 
 function stripUnsafeFilenameChars(input: string): string {
   const withoutBidi = input.replace(BIDI_AND_ZERO_WIDTH_RE, "");
@@ -89,85 +32,24 @@ function stripUnsafeFilenameChars(input: string): string {
 
 export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResult {
   const trimmed = rawText.trim();
-  if (!trimmed) {
-    return { kind: "not_url" };
-  }
-  if (DOWNLOCK_QR_PREFIX_RE.test(trimmed)) {
-    return { kind: "not_url" };
-  }
+  if (!trimmed || DOWNLOCK_QR_PREFIX_RE.test(trimmed)) return { kind: "not_url" };
 
   const schemeMatch = URI_SCHEME_PREFIX_RE.exec(trimmed);
-  if (!schemeMatch) {
-    return { kind: "not_url" };
+  if (!schemeMatch) return { kind: "not_url" };
+  if ((schemeMatch[1] ?? "").toLowerCase() !== "https") {
+    return { kind: "rejected_url", error: "HTTPS LINKS ONLY — NON-HTTPS URL BLOCKED" };
   }
-
-  const schemeLower = (schemeMatch[1] ?? "").toLowerCase();
-  if (schemeLower !== "https") {
-    return {
-      kind: "rejected_url",
-      error: "HTTPS LINKS ONLY — NON-HTTPS URL BLOCKED"
-    };
-  }
-
   if (!trimmed.slice(0, 8).toLowerCase().startsWith("https://")) {
-    return {
-      kind: "rejected_url",
-      error: "INVALID HTTPS URL"
-    };
+    return { kind: "rejected_url", error: "INVALID HTTPS URL" };
   }
 
-  // Block explicit non-443 ports (including explicit :8443, :8080, etc.; allow default or :443)
-  const authorityMatch = /^https:\/\/([^/?#]+)/i.exec(trimmed);
-  const rawAuthority = authorityMatch?.[1] ?? "";
-  const explicitPortMatch = /:(\d+)$/.exec(rawAuthority);
-  if (explicitPortMatch && explicitPortMatch[1] !== "443") {
-    return {
-      kind: "rejected_url",
-      error: "NON-STANDARD HTTPS PORT BLOCKED — PORT 443 ONLY"
-    };
+  const checked = normalizeAndValidateQuickLinkUrl(trimmed);
+  if (!checked.ok) {
+    return { kind: "rejected_url", error: checked.error };
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return {
-      kind: "rejected_url",
-      error: "INVALID HTTPS URL"
-    };
-  }
-
-  if (parsed.protocol !== "https:" || !parsed.hostname) {
-    return {
-      kind: "rejected_url",
-      error: "HTTPS LINKS ONLY — NON-HTTPS URL BLOCKED"
-    };
-  }
-
-  if (parsed.port !== "" && parsed.port !== "443") {
-    return {
-      kind: "rejected_url",
-      error: "NON-STANDARD HTTPS PORT BLOCKED — PORT 443 ONLY"
-    };
-  }
-
-  if (parsed.username || parsed.password) {
-    return {
-      kind: "rejected_url",
-      error: "CREDENTIALS IN QR URL ARE NOT ALLOWED"
-    };
-  }
-
-  const hostnameLower = parsed.hostname.toLowerCase();
-  if (isDisallowedHostOrIp(hostnameLower)) {
-    return {
-      kind: "rejected_url",
-      error: "LOCAL OR PRIVATE NETWORK URLS ARE NOT ALLOWED"
-    };
-  }
-
-  const pathname = parsed.pathname || "";
-  const rawSegment = pathname.split("/").filter(Boolean).pop() ?? "";
+  const parsed = new URL(checked.url);
+  const rawSegment = (parsed.pathname || "").split("/").filter(Boolean).pop() ?? "";
   let decodedSegment = rawSegment;
   if (rawSegment) {
     try {
@@ -178,85 +60,60 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
   }
 
   const cleanSegment =
-    stripUnsafeFilenameChars(decodedSegment)
-      .split(/[\\/]/)
-      .pop()
-      ?.trim() ?? "";
-
+    stripUnsafeFilenameChars(decodedSegment).split(/[\\/]/).pop()?.trim() ?? "";
   if (cleanSegment.toLowerCase() === ".zip" || cleanSegment.length > 160) {
-    return {
-      kind: "rejected_url",
-      error: "INVALID TARGET PATH IN QR URL"
-    };
+    return { kind: "rejected_url", error: "INVALID TARGET PATH IN QR URL" };
   }
 
   return {
     kind: "valid_zip_url",
-    href: parsed.toString(),
-    hostname: parsed.host.toLowerCase(),
+    href: checked.url,
+    hostname: checked.host,
     fileName: cleanSegment || "MASTER PACK DOWNLOAD PAGE"
   };
 }
 
-export function openExternalZipUrlConfirmModal(
-  zipUrl: ValidLibraryZipUrl
-): void {
+export function openExternalZipUrlConfirmModal(zipUrl: ValidLibraryZipUrl): void {
   const isDirectZip = zipUrl.fileName.toLowerCase().endsWith(".zip");
   openCustomModal({
     title: "EXTERNAL LIBRARY .ZIP",
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const detailsWrap = document.createElement("div");
-      detailsWrap.className = "qr-zip-confirm-details";
+      const mk = <K extends keyof HTMLElementTagNameMap>(
+        tag: K,
+        cls: string,
+        txt?: string,
+        id?: string
+      ): HTMLElementTagNameMap[K] => {
+        const el = document.createElement(tag);
+        el.className = cls;
+        if (id) el.id = id;
+        if (txt !== undefined) el.textContent = txt;
+        return el;
+      };
 
-      const hostGroup = document.createElement("div");
-      hostGroup.className = "qr-zip-meta-box";
-      const hostLbl = document.createElement("div");
-      hostLbl.className = "qr-zip-meta-label";
-      hostLbl.textContent = "SOURCE HOST";
-      const hostVal = document.createElement("div");
-      hostVal.className = "qr-zip-meta-value";
-      hostVal.id = "qr-zip-confirm-host";
-      hostVal.textContent = zipUrl.hostname;
-      hostGroup.append(hostLbl, hostVal);
-
-      const fileGroup = document.createElement("div");
-      fileGroup.className = "qr-zip-meta-box";
-      const fileLbl = document.createElement("div");
-      fileLbl.className = "qr-zip-meta-label";
-      fileLbl.textContent = isDirectZip ? ".ZIP FILE" : "TARGET PATH / FILE";
-      const fileVal = document.createElement("div");
-      fileVal.className = "qr-zip-meta-value";
-      fileVal.id = "qr-zip-confirm-filename";
-      fileVal.textContent = zipUrl.fileName;
-      fileGroup.append(fileLbl, fileVal);
-
-      detailsWrap.append(hostGroup, fileGroup);
-
-      const instructionBanner = document.createElement("div");
-      instructionBanner.className = "qr-zip-instructions";
-      instructionBanner.id = "qr-zip-confirm-instructions";
-      setNonDanglingText(
-        instructionBanner,
-        "DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY"
+      const detailsWrap = mk("div", "qr-zip-confirm-details");
+      const mkMeta = (lbl: string, val: string, valId: string): HTMLDivElement => {
+        const box = mk("div", "qr-zip-meta-box");
+        box.append(mk("div", "qr-zip-meta-label", lbl), mk("div", "qr-zip-meta-value", val, valId));
+        return box;
+      };
+      detailsWrap.append(
+        mkMeta("SOURCE HOST", zipUrl.hostname, "qr-zip-confirm-host"),
+        mkMeta(isDirectZip ? ".ZIP FILE" : "TARGET PATH / FILE", zipUrl.fileName, "qr-zip-confirm-filename")
       );
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions qr-modal-actions";
+      const instructionBanner = mk("div", "qr-zip-instructions", undefined, "qr-zip-confirm-instructions");
+      setNonDanglingText(instructionBanner, "DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY");
 
-      const cancelBtn = document.createElement("button");
+      const actions = mk("div", "modal-actions qr-modal-actions");
+      const cancelBtn = mk("button", "btn-secondary", "CANCEL", "btn-qr-zip-cancel");
       cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.id = "btn-qr-zip-cancel";
-      cancelBtn.textContent = "CANCEL";
       cancelBtn.addEventListener("click", handle.close);
 
-      const openBtn = document.createElement("button");
+      const openBtn = mk("button", "btn-primary", "OPEN LINK", "btn-qr-zip-open");
       openBtn.type = "button";
-      openBtn.className = "btn-primary";
-      openBtn.id = "btn-qr-zip-open";
-      openBtn.textContent = "OPEN LINK";
       openBtn.addEventListener("click", () => {
         handle.close();
         window.open(zipUrl.href, "_blank", "noopener,noreferrer");

@@ -20,6 +20,11 @@ import {
   type StoredQuickLinksRecord
 } from "@entities/docs/phone-links";
 import {
+  LOCAL_DOC_PREFS_IDB_KEY,
+  sanitizeLocalDocPrefsSnapshot,
+  type StoredLocalDocPrefsRecord
+} from "@entities/docs/local-doc-prefs";
+import {
   getAllDocFolders,
   getAllDocuments,
   initDocsStore,
@@ -79,7 +84,6 @@ import {
 import {
   getAllTaskTemplates,
   initTasksStore,
-  planTaskTemplatesRestore,
   type TaskConflictResolution,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
@@ -99,6 +103,7 @@ import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store
 import {
   initCompanyPackPrefsStore,
   normalizePackAta,
+  planTaskTemplatesRestore,
   resolveBackupDocExtAndMime,
   resolveNormalizedDocEtopsScope,
   sanitizeBackupCompanyRecords
@@ -317,9 +322,17 @@ export async function applyInspectedBackup(
     };
 
     try {
+      const adoptExistingDup = (dup: LocalDocumentMeta | undefined): boolean => {
+        if (!dup) return false;
+        if ((dup.folderId ?? null) === null && mappedFolderId !== null) {
+          docsToPut.push({ ...dup, folderId: mappedFolderId, updatedAt: nowMs });
+        }
+        return true;
+      };
+      let mappedFolderId: string | null = null;
       for (let i = 0; i < pkg.docs.length; i++) {
         const item = pkg.docs[i]!;
-        const mappedFolderId =
+        mappedFolderId =
           typeof item.meta.folderId === "string" && item.meta.folderId
             ? plannedFolders.remap.get(item.meta.folderId) ?? null
             : null;
@@ -336,21 +349,9 @@ export async function applyInspectedBackup(
             sha256: "",
             nowMs: nowMs + i
           });
-          const rawSha =
-            typeof item.meta.sha256 === "string" ? item.meta.sha256.trim() : "";
-          const cardDigest =
-            rawSha || (await sha256Hex(new TextEncoder().encode(baseCard.cardBody)));
-          const dupCard = existingBySha.get(cardDigest);
-          if (dupCard) {
-            if ((dupCard.folderId ?? null) === null && mappedFolderId !== null) {
-              docsToPut.push({
-                ...dupCard,
-                folderId: mappedFolderId,
-                updatedAt: nowMs
-              });
-            }
-            continue;
-          }
+          const rawSha = typeof item.meta.sha256 === "string" ? item.meta.sha256.trim() : "";
+          const cardDigest = rawSha || (await sha256Hex(new TextEncoder().encode(baseCard.cardBody)));
+          if (adoptExistingDup(existingBySha.get(cardDigest))) continue;
           const finalizedCard: LocalDocumentMeta = {
             ...baseCard,
             fileSize: baseCard.cardBody.length,
@@ -364,13 +365,7 @@ export async function applyInspectedBackup(
 
         if (!item.bytes) continue;
         const digest = await sha256Hex(item.bytes);
-        const dup = existingBySha.get(digest);
-        if (dup) {
-          if ((dup.folderId ?? null) === null && mappedFolderId !== null) {
-            docsToPut.push({ ...dup, folderId: mappedFolderId, updatedAt: nowMs });
-          }
-          continue;
-        }
+        if (adoptExistingDup(existingBySha.get(digest))) continue;
 
         const { kind, ext, mimeType } = resolveBackupDocExtAndMime(
           item.meta.kind,
@@ -424,29 +419,21 @@ export async function applyInspectedBackup(
           nowMs
         )
       : null;
-    const nextToolLayout = ws?.toolLayout !== undefined ? sanitizeToolLayout(ws.toolLayout) : null;
-    const nextWorkScreenTips =
-      ws?.workScreenTips !== undefined
-        ? sanitizeWorkScreenTipsMode(ws.workScreenTips)
-        : null;
-    const nextQuickPings =
-      ws?.quickPings !== undefined ? sanitizeQuickPingList(ws.quickPings, true) : null;
-    const nextCustomCalcs =
-      ws?.customCalcs !== undefined ? sanitizeCustomCalcList(ws.customCalcs) : null;
-    const nextToolPresets =
-      ws?.toolPresets !== undefined
-        ? sanitizeToolPresetsSnapshot(ws.toolPresets, false)
-        : null;
-    const nextPhoneBook =
-      ws?.phoneBook !== undefined ? sanitizePhoneBookForRestore(ws.phoneBook) : null;
-    const nextQuickLinks =
-      ws?.quickLinks !== undefined ? sanitizeQuickLinksForRestore(ws.quickLinks) : null;
-    const nextPhoneLinksPackMeta =
-      ws?.phoneLinksPackMeta !== undefined
-        ? sanitizePhoneLinksPackMetaForRestore(ws.phoneLinksPackMeta)
-        : null;
     const { rosterRecord: nextCompanyRoster, prefsRecord: nextCompanyEtopsPrefs } =
-      sanitizeBackupCompanyRecords(ws?.companyFleetRoster, ws?.companyEtopsPrefs, nowMs);
+      sanitizeBackupCompanyRecords(
+        ws?.companyFleetRoster,
+        ws?.companyEtopsPrefs,
+        nowMs,
+        ws?.phoneLinksPackMeta
+      );
+    const nextLocalDocPrefs: StoredLocalDocPrefsRecord | null =
+      ws?.localDocPrefs !== undefined
+        ? {
+            key: LOCAL_DOC_PREFS_IDB_KEY,
+            ...sanitizeLocalDocPrefsSnapshot(ws.localDocPrefs),
+            updatedAt: nowMs
+          }
+        : null;
 
     let nextHomeRecord: HomeWorkspaceRecord | null = null;
     if (ws?.homeNotes !== undefined) {
@@ -491,23 +478,38 @@ export async function applyInspectedBackup(
         }
       : null;
 
-    const hasProfilePrefsWrites =
-      Boolean(nextProfileSingleton) ||
-      Boolean(nextToolLayout) ||
-      nextWorkScreenTips !== null ||
-      Boolean(nextQuickPings) ||
-      nextCustomCalcs !== null ||
-      nextToolPresets !== null ||
-      nextPhoneBook !== null ||
-      nextQuickLinks !== null ||
-      nextPhoneLinksPackMeta !== null ||
-      nextCompanyRoster !== null ||
-      nextCompanyEtopsPrefs !== null;
+    const profilePrefRecords: unknown[] = [];
+    if (nextProfileSingleton) profilePrefRecords.push(nextProfileSingleton);
+    if (ws?.toolLayout !== undefined) {
+      profilePrefRecords.push({ key: "tool_layout_v1", ...sanitizeToolLayout(ws.toolLayout), updatedAt: nowMs });
+    }
+    if (ws?.workScreenTips !== undefined) {
+      profilePrefRecords.push({ key: WORK_TIPS_IDB_KEY, mode: sanitizeWorkScreenTipsMode(ws.workScreenTips), updatedAt: nowMs } satisfies StoredWorkScreenTipsRecord);
+    }
+    if (ws?.quickPings !== undefined) {
+      profilePrefRecords.push({ key: QUICK_PINGS_IDB_KEY, chips: sanitizeQuickPingList(ws.quickPings, true), updatedAt: nowMs } satisfies StoredQuickPingsRecord);
+    }
+    if (ws?.customCalcs !== undefined) {
+      profilePrefRecords.push({ key: CUSTOM_CALCS_IDB_KEY, items: sanitizeCustomCalcList(ws.customCalcs), updatedAt: nowMs } satisfies StoredCustomCalcsRecord);
+    }
+    if (ws?.toolPresets !== undefined) {
+      profilePrefRecords.push({ key: TOOL_PRESETS_IDB_KEY, ...sanitizeToolPresetsSnapshot(ws.toolPresets, false), updatedAt: nowMs } satisfies StoredToolPresetsRecord);
+    }
+    if (ws?.phoneBook !== undefined) {
+      profilePrefRecords.push({ key: PHONE_BOOK_IDB_KEY, items: sanitizePhoneBookForRestore(ws.phoneBook), updatedAt: nowMs } satisfies StoredPhoneBookRecord);
+    }
+    if (ws?.quickLinks !== undefined) {
+      profilePrefRecords.push({ key: QUICK_LINKS_IDB_KEY, items: sanitizeQuickLinksForRestore(ws.quickLinks), updatedAt: nowMs } satisfies StoredQuickLinksRecord);
+    }
+    if (ws?.phoneLinksPackMeta !== undefined) {
+      profilePrefRecords.push({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: sanitizePhoneLinksPackMetaForRestore(ws.phoneLinksPackMeta), updatedAt: nowMs } satisfies StoredPhoneLinksPackMetaRecord);
+    }
+    if (nextCompanyRoster) profilePrefRecords.push(nextCompanyRoster);
+    if (nextCompanyEtopsPrefs) profilePrefRecords.push(nextCompanyEtopsPrefs);
+    if (nextLocalDocPrefs) profilePrefRecords.push(nextLocalDocPrefs);
 
     const storesToMutate: IdbStoreName[] = [];
-    if (hasProfilePrefsWrites) {
-      storesToMutate.push(IDB_STORES.PROFILE_PREFS);
-    }
+    if (profilePrefRecords.length > 0) storesToMutate.push(IDB_STORES.PROFILE_PREFS);
     if (nextKnownTails) storesToMutate.push(IDB_STORES.KNOWN_TAILS);
     if (nextLotoConfig) storesToMutate.push(IDB_STORES.LOTO_CONFIG);
     if (nextHomeRecord) storesToMutate.push(IDB_STORES.HOME_WORKSPACE);
@@ -525,33 +527,9 @@ export async function applyInspectedBackup(
           st.clear();
           for (const it of items) st.put(it);
         };
-        if (hasProfilePrefsWrites) {
+        if (profilePrefRecords.length > 0) {
           const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
-          if (nextProfileSingleton) profStore.put(nextProfileSingleton);
-          if (nextToolLayout) profStore.put({ key: "tool_layout_v1", ...nextToolLayout, updatedAt: nowMs });
-          if (nextWorkScreenTips !== null) {
-            profStore.put({ key: WORK_TIPS_IDB_KEY, mode: nextWorkScreenTips, updatedAt: nowMs } satisfies StoredWorkScreenTipsRecord);
-          }
-          if (nextQuickPings) {
-            profStore.put({ key: QUICK_PINGS_IDB_KEY, chips: nextQuickPings, updatedAt: nowMs } satisfies StoredQuickPingsRecord);
-          }
-          if (nextCustomCalcs !== null) {
-            profStore.put({ key: CUSTOM_CALCS_IDB_KEY, items: nextCustomCalcs, updatedAt: nowMs } satisfies StoredCustomCalcsRecord);
-          }
-          if (nextToolPresets !== null) {
-            profStore.put({ key: TOOL_PRESETS_IDB_KEY, ...nextToolPresets, updatedAt: nowMs } satisfies StoredToolPresetsRecord);
-          }
-          if (nextPhoneBook !== null) {
-            profStore.put({ key: PHONE_BOOK_IDB_KEY, items: nextPhoneBook, updatedAt: nowMs } satisfies StoredPhoneBookRecord);
-          }
-          if (nextQuickLinks !== null) {
-            profStore.put({ key: QUICK_LINKS_IDB_KEY, items: nextQuickLinks, updatedAt: nowMs } satisfies StoredQuickLinksRecord);
-          }
-          if (nextPhoneLinksPackMeta !== null) {
-            profStore.put({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: nextPhoneLinksPackMeta, updatedAt: nowMs } satisfies StoredPhoneLinksPackMetaRecord);
-          }
-          if (nextCompanyRoster !== null) profStore.put(nextCompanyRoster);
-          if (nextCompanyEtopsPrefs !== null) profStore.put(nextCompanyEtopsPrefs);
+          for (const rec of profilePrefRecords) profStore.put(rec);
         }
         if (nextKnownTails) for (const rec of nextKnownTails) tx.objectStore(IDB_STORES.KNOWN_TAILS).put(rec);
         if (nextLotoConfig) tx.objectStore(IDB_STORES.LOTO_CONFIG).put(nextLotoConfig);

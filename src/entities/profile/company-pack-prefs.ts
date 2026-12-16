@@ -14,6 +14,7 @@ import {
 } from "@shared/lib/etops-rules";
 import { onAppEvent } from "@shared/lib/events";
 import { sanitizeOptionalPackId } from "@shared/lib/format";
+import { CompanyPackLockError } from "@shared/lib/pack-ownership";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbGet, idbPut } from "@shared/storage/idb";
 
@@ -39,6 +40,8 @@ export interface StoredCompanyEtopsPrefsRecord {
   readonly etopsControl: EtopsControlVisibility;
   readonly etopsControlManualOverride: boolean;
   readonly activePackId: string | null;
+  readonly activePackName: string | null;
+  readonly activePackVersion: string | null;
   readonly etopsMode: EtopsMode;
   readonly etopsAtaChapters: readonly string[];
   readonly companyFleets: readonly string[];
@@ -46,40 +49,47 @@ export interface StoredCompanyEtopsPrefsRecord {
   readonly updatedAt: number;
 }
 
-function createDefaultEtopsPrefs(nowMs = 0): StoredCompanyEtopsPrefsRecord {
-  return {
-    key: COMPANY_ETOPS_PREFS_IDB_KEY,
-    etopsControl: "show",
-    etopsControlManualOverride: false,
-    activePackId: null,
-    etopsMode: "none",
-    etopsAtaChapters: [...DEFAULT_ETOPS_ATA_PRESET],
-    companyFleets: [],
-    carrierFilter: null,
-    updatedAt: nowMs
-  };
+export interface InstalledCompanyPackSummary {
+  readonly packId: string;
+  readonly packName: string;
+  readonly version: string;
+  readonly etopsEnabled: boolean;
 }
+
+export const sanitizeOptionalPackName = (raw: unknown): string | null =>
+  typeof raw === "string" ? raw.trim().replace(/\s+/g, " ").toUpperCase().slice(0, 80) || null : null;
+
+export const sanitizeOptionalPackVersion = (raw: unknown): string | null =>
+  typeof raw === "string" ? raw.trim().replace(/\s+/g, "").slice(0, 32) || null : null;
+
+export const createDefaultCompanyEtopsPrefs = (nowMs = 0): StoredCompanyEtopsPrefsRecord => ({
+  key: COMPANY_ETOPS_PREFS_IDB_KEY,
+  etopsControl: "show",
+  etopsControlManualOverride: false,
+  activePackId: null,
+  activePackName: null,
+  activePackVersion: null,
+  etopsMode: "none",
+  etopsAtaChapters: [...DEFAULT_ETOPS_ATA_PRESET],
+  companyFleets: [],
+  carrierFilter: null,
+  updatedAt: nowMs
+});
 
 let cachedRosterList: CompanyFleetRosterEntry[] = [];
 let cachedRosterByTail = new Map<string, CompanyFleetRosterEntry>();
-let cachedEtopsPrefs: StoredCompanyEtopsPrefsRecord = createDefaultEtopsPrefs();
+let cachedEtopsPrefs: StoredCompanyEtopsPrefsRecord = createDefaultCompanyEtopsPrefs();
 const prefsListeners = new Set<() => void>();
 
 function notifyCompanyPrefsChanged(): void {
   for (const fn of Array.from(prefsListeners)) {
-    try {
-      fn();
-    } catch {
-      // Isolate subscriber errors
-    }
+    try { fn(); } catch { /* Isolate subscriber errors */ }
   }
 }
 
 export function onCompanyPackPrefsChange(listener: () => void): () => void {
   prefsListeners.add(listener);
-  return (): void => {
-    prefsListeners.delete(listener);
-  };
+  return (): void => { prefsListeners.delete(listener); };
 }
 
 function rebuildRosterMemory(entries: readonly CompanyFleetRosterEntry[]): void {
@@ -87,16 +97,14 @@ function rebuildRosterMemory(entries: readonly CompanyFleetRosterEntry[]): void 
   for (const entry of entries) {
     if (entry.tail) byTail.set(entry.tail, entry);
   }
-  cachedRosterList = Array.from(byTail.values()).sort((a, b) =>
-    a.tail.localeCompare(b.tail)
-  );
+  cachedRosterList = Array.from(byTail.values()).sort((a, b) => a.tail.localeCompare(b.tail));
   cachedRosterByTail = byTail;
 }
 
 export function clearCompanyPackPrefsMemory(): void {
   cachedRosterList = [];
   cachedRosterByTail = new Map();
-  cachedEtopsPrefs = createDefaultEtopsPrefs();
+  cachedEtopsPrefs = createDefaultCompanyEtopsPrefs();
   notifyCompanyPrefsChanged();
 }
 
@@ -116,13 +124,8 @@ export function sanitizeCompanyFleetRosterEntries(
     const fleet = normalizeFleetCode(String(obj.fleet ?? ""));
     if (!fleet || !ALL_KNOWN_FLEETS.includes(fleet)) continue;
     const noseRaw = String(obj.nose ?? "").trim().toUpperCase();
-    const nose =
-      noseRaw && /^[A-Z0-9][A-Z0-9-]{0,11}$/.test(noseRaw)
-        ? noseRaw
-        : undefined;
-    const packId =
-      sanitizeOptionalPackId(obj.packId) ??
-      sanitizeOptionalPackId(fallbackPackId);
+    const nose = noseRaw && /^[A-Z0-9][A-Z0-9-]{0,11}$/.test(noseRaw) ? noseRaw : undefined;
+    const packId = sanitizeOptionalPackId(obj.packId) ?? sanitizeOptionalPackId(fallbackPackId);
     byTail.set(tail, {
       tail,
       ...(nose ? { nose } : {}),
@@ -132,32 +135,44 @@ export function sanitizeCompanyFleetRosterEntries(
     });
     if (byTail.size >= 10_000) break;
   }
-  return Array.from(byTail.values()).sort((a, b) =>
-    a.tail.localeCompare(b.tail)
-  );
+  return Array.from(byTail.values()).sort((a, b) => a.tail.localeCompare(b.tail));
 }
 
 export function sanitizeCompanyEtopsPrefsRecord(
   raw: unknown,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  fallbackMeta?: {
+    readonly packId?: string | null;
+    readonly packName?: string | null;
+    readonly version?: string | null;
+  }
 ): StoredCompanyEtopsPrefsRecord {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return createDefaultEtopsPrefs(nowMs);
+    return createDefaultCompanyEtopsPrefs(nowMs);
   }
   const obj = raw as Record<string, unknown>;
-  const etopsControl: EtopsControlVisibility =
-    obj.etopsControl === "hide" ? "hide" : "show";
   const etopsMode: EtopsMode = obj.etopsMode === "by_tail" ? "by_tail" : "none";
-  const activePackId = sanitizeOptionalPackId(obj.activePackId) ?? null;
-  const rawChapters = Array.isArray(obj.etopsAtaChapters)
-    ? obj.etopsAtaChapters.map((c) => String(c ?? ""))
-    : [];
-  const normalizedChapters = normalizeEtopsAtaChaptersList(rawChapters);
-  const etopsAtaChapters =
-    normalizedChapters.length > 0 || (activePackId && etopsMode === "by_tail")
-      ? normalizedChapters
-      : [...DEFAULT_ETOPS_ATA_PRESET];
-
+  const activePackId =
+    obj.activePackId !== undefined
+      ? (sanitizeOptionalPackId(obj.activePackId) ?? null)
+      : (sanitizeOptionalPackId(fallbackMeta?.packId) ?? null);
+  const isLocked = Boolean(activePackId && etopsMode === "by_tail");
+  const etopsControl: EtopsControlVisibility = isLocked
+    ? "show"
+    : obj.etopsControl === "hide" ? "hide" : "show";
+  const activePackName = activePackId
+    ? sanitizeOptionalPackName(obj.activePackName) ??
+      sanitizeOptionalPackName(fallbackMeta?.packName) ??
+      activePackId.toUpperCase()
+    : null;
+  const activePackVersion = activePackId
+    ? sanitizeOptionalPackVersion(obj.activePackVersion) ??
+      sanitizeOptionalPackVersion(fallbackMeta?.version) ??
+      "1.0"
+    : null;
+  const normChapters = normalizeEtopsAtaChaptersList(
+    Array.isArray(obj.etopsAtaChapters) ? obj.etopsAtaChapters.map((c) => String(c ?? "")) : []
+  );
   const companyFleets = Array.isArray(obj.companyFleets)
     ? sortFleetCodes(
         obj.companyFleets
@@ -165,68 +180,68 @@ export function sanitizeCompanyEtopsPrefsRecord(
           .filter((f) => ALL_KNOWN_FLEETS.includes(f))
       )
     : [];
-  const carrierCodes = obj.carrierFilter
-    ? sanitizeCarrierFilterCodes([String(obj.carrierFilter)])
-    : [];
+  const carrierCodes = obj.carrierFilter ? sanitizeCarrierFilterCodes([String(obj.carrierFilter)]) : [];
 
   return {
     key: COMPANY_ETOPS_PREFS_IDB_KEY,
     etopsControl,
-    etopsControlManualOverride: Boolean(obj.etopsControlManualOverride),
+    etopsControlManualOverride: isLocked ? false : Boolean(obj.etopsControlManualOverride),
     activePackId,
+    activePackName,
+    activePackVersion,
     etopsMode,
-    etopsAtaChapters,
+    etopsAtaChapters: normChapters.length > 0 || isLocked ? normChapters : [...DEFAULT_ETOPS_ATA_PRESET],
     companyFleets,
     carrierFilter: carrierCodes[0] ?? null,
-    updatedAt:
-      typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
-        ? Math.floor(obj.updatedAt)
-        : nowMs
+    updatedAt: typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) ? Math.floor(obj.updatedAt) : nowMs
   };
 }
 
 export async function initCompanyPackPrefsStore(): Promise<void> {
-  const [storedRoster, storedPrefs] = await Promise.all([
-    idbGet<Partial<StoredCompanyFleetRosterRecord>>(
+  const [storedRoster, storedPrefs, storedMeta] = await Promise.all([
+    idbGet<Partial<StoredCompanyFleetRosterRecord>>(IDB_STORES.PROFILE_PREFS, COMPANY_FLEET_ROSTER_IDB_KEY),
+    idbGet<Partial<StoredCompanyEtopsPrefsRecord>>(IDB_STORES.PROFILE_PREFS, COMPANY_ETOPS_PREFS_IDB_KEY),
+    idbGet<{ readonly packs?: readonly { readonly packName?: string; readonly version?: string }[] }>(
       IDB_STORES.PROFILE_PREFS,
-      COMPANY_FLEET_ROSTER_IDB_KEY
-    ),
-    idbGet<Partial<StoredCompanyEtopsPrefsRecord>>(
-      IDB_STORES.PROFILE_PREFS,
-      COMPANY_ETOPS_PREFS_IDB_KEY
+      "phone_links_pack_meta_v1"
     )
   ]);
-
-  rebuildRosterMemory(
-    sanitizeCompanyFleetRosterEntries(storedRoster?.entries ?? [])
-  );
+  const meta = storedMeta?.packs?.[0];
+  rebuildRosterMemory(sanitizeCompanyFleetRosterEntries(storedRoster?.entries ?? []));
   cachedEtopsPrefs = storedPrefs
-    ? sanitizeCompanyEtopsPrefsRecord(storedPrefs, storedPrefs.updatedAt ?? 0)
-    : createDefaultEtopsPrefs(0);
+    ? sanitizeCompanyEtopsPrefsRecord(storedPrefs, storedPrefs.updatedAt ?? 0, {
+        packName: meta?.packName ?? null,
+        version: meta?.version ?? null
+      })
+    : createDefaultCompanyEtopsPrefs(0);
   notifyCompanyPrefsChanged();
 }
 
-export function getCompanyFleetRoster(): readonly CompanyFleetRosterEntry[] {
-  return cachedRosterList;
-}
+export const getCompanyFleetRoster = (): readonly CompanyFleetRosterEntry[] => cachedRosterList;
+export const getCompanyEtopsPrefs = (): StoredCompanyEtopsPrefsRecord => cachedEtopsPrefs;
+export const getCompanyEtopsMode = (): EtopsMode => cachedEtopsPrefs.etopsMode;
 
-export function getCompanyRosterEntryByTail(
-  tailRaw: string
-): CompanyFleetRosterEntry | undefined {
+export function getCompanyRosterEntryByTail(tailRaw: string): CompanyFleetRosterEntry | undefined {
   const norm = normalizeAircraftLaunchTail(tailRaw);
   return norm ? cachedRosterByTail.get(norm) : undefined;
 }
 
-export function getCompanyEtopsPrefs(): StoredCompanyEtopsPrefsRecord {
-  return cachedEtopsPrefs;
+export function isCompanyPackEtopsLocked(): boolean {
+  return Boolean(cachedEtopsPrefs.activePackId && cachedEtopsPrefs.etopsMode === "by_tail");
+}
+
+export function getInstalledCompanyPackSummary(): InstalledCompanyPackSummary | null {
+  if (!cachedEtopsPrefs.activePackId) return null;
+  return {
+    packId: cachedEtopsPrefs.activePackId,
+    packName: cachedEtopsPrefs.activePackName ?? cachedEtopsPrefs.activePackId.toUpperCase(),
+    version: cachedEtopsPrefs.activePackVersion ?? "1.0",
+    etopsEnabled: cachedEtopsPrefs.etopsMode === "by_tail"
+  };
 }
 
 export function getEtopsControlVisibility(): EtopsControlVisibility {
-  return cachedEtopsPrefs.etopsControl;
-}
-
-export function getCompanyEtopsMode(): EtopsMode {
-  return cachedEtopsPrefs.etopsMode;
+  return isCompanyPackEtopsLocked() ? "show" : cachedEtopsPrefs.etopsControl;
 }
 
 export function getActiveEtopsAtaChapters(): readonly string[] {
@@ -239,6 +254,9 @@ export async function setEtopsControlVisibility(
   nextRaw: EtopsControlVisibility
 ): Promise<EtopsControlVisibility> {
   const next: EtopsControlVisibility = nextRaw === "hide" ? "hide" : "show";
+  if (next === "hide" && isCompanyPackEtopsLocked()) {
+    throw new CompanyPackLockError("ETOPS REQUIRED BY COMPANY PACK");
+  }
   const record: StoredCompanyEtopsPrefsRecord = {
     ...cachedEtopsPrefs,
     key: COMPANY_ETOPS_PREFS_IDB_KEY,
@@ -251,63 +269,4 @@ export async function setEtopsControlVisibility(
   notifyCompanyPrefsChanged();
   broadcastTabStoreMutation("profile");
   return next;
-}
-
-export function planPackRosterAndEtopsRecords(params: {
-  readonly packId: string;
-  readonly incomingRoster: readonly CompanyFleetRosterEntry[];
-  readonly incomingMode: EtopsMode;
-  readonly incomingAtaChapters: readonly string[];
-  readonly incomingCompanyFleets: readonly string[];
-  readonly incomingCarrierFilter: string | null;
-  readonly nowMs: number;
-}): {
-  readonly rosterRecord: StoredCompanyFleetRosterRecord;
-  readonly prefsRecord: StoredCompanyEtopsPrefsRecord;
-} {
-  const retainedOtherPacks = cachedRosterList.filter(
-    (r) => r.packId && r.packId !== params.packId
-  );
-  const packStamped = sanitizeCompanyFleetRosterEntries(
-    params.incomingRoster,
-    params.packId
-  );
-  const mergedRoster = sanitizeCompanyFleetRosterEntries([
-    ...retainedOtherPacks,
-    ...packStamped
-  ]);
-
-  const samePackAndMode =
-    cachedEtopsPrefs.activePackId === params.packId &&
-    cachedEtopsPrefs.etopsMode === params.incomingMode;
-  const defaultControl: EtopsControlVisibility =
-    params.incomingMode === "by_tail" ? "show" : "hide";
-  const etopsControl =
-    samePackAndMode && cachedEtopsPrefs.etopsControlManualOverride
-      ? cachedEtopsPrefs.etopsControl
-      : defaultControl;
-  const etopsAtaChapters =
-    params.incomingMode === "by_tail"
-      ? normalizeEtopsAtaChaptersList(params.incomingAtaChapters)
-      : [];
-
-  return {
-    rosterRecord: {
-      key: COMPANY_FLEET_ROSTER_IDB_KEY,
-      entries: mergedRoster,
-      updatedAt: params.nowMs
-    },
-    prefsRecord: {
-      key: COMPANY_ETOPS_PREFS_IDB_KEY,
-      etopsControl,
-      etopsControlManualOverride:
-        samePackAndMode && cachedEtopsPrefs.etopsControlManualOverride,
-      activePackId: params.packId,
-      etopsMode: params.incomingMode,
-      etopsAtaChapters,
-      companyFleets: sortFleetCodes(params.incomingCompanyFleets),
-      carrierFilter: params.incomingCarrierFilter,
-      updatedAt: params.nowMs
-    }
-  };
 }

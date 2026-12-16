@@ -158,34 +158,40 @@ export function renderCompanyPackChangelogSection(params: {
   const wrap = el("div", "pack-changelog-box", undefined, "company-pack-changelog-box");
   const changelog = params.payload.changelog ?? [];
 
+  const appendReleaseNotesBox = (
+    headText: string | null,
+    entries: readonly { readonly version: string; readonly text: string }[]
+  ): void => {
+    if (entries.length === 0) return;
+    const notesBox = el("div", "pack-changelog-notes", undefined, "company-pack-release-notes");
+    if (headText) {
+      notesBox.appendChild(el("div", "pack-changelog-notes-head slashed-nums", headText));
+    }
+    for (const entry of entries) {
+      const line = el("div", "pack-changelog-note-entry");
+      line.append(
+        el("span", "pack-changelog-ver slashed-nums", formatVerBadge(entry.version)),
+        el("p", "pack-changelog-prose", entry.text)
+      );
+      notesBox.appendChild(line);
+    }
+    wrap.appendChild(notesBox);
+  };
+
   if (params.isUpdateInstall) {
     const stacked = selectStackedReleasesForUpdate(
       changelog,
       params.installedVersion,
       params.incomingVersion
     );
-    const notesWithText = stacked.filter((s) => Boolean(s.releaseNotes));
-    if (notesWithText.length > 0) {
-      const notesBox = el("div", "pack-changelog-notes", undefined, "company-pack-release-notes");
-      if (params.installedVersion && stacked.length > 1) {
-        notesBox.appendChild(
-          el(
-            "div",
-            "pack-changelog-notes-head slashed-nums",
-            `RELEASE NOTES (${formatVerBadge(params.installedVersion)} -> ${formatVerBadge(params.incomingVersion)})`
-          )
-        );
-      }
-      for (const entry of notesWithText) {
-        const line = el("div", "pack-changelog-note-entry");
-        line.append(
-          el("span", "pack-changelog-ver slashed-nums", formatVerBadge(entry.version)),
-          el("p", "pack-changelog-prose", entry.releaseNotes!)
-        );
-        notesBox.appendChild(line);
-      }
-      wrap.appendChild(notesBox);
-    }
+    appendReleaseNotesBox(
+      params.installedVersion && stacked.length > 1
+        ? `RELEASE NOTES (${formatVerBadge(params.installedVersion)} -> ${formatVerBadge(params.incomingVersion)})`
+        : null,
+      stacked
+        .filter((s) => Boolean(s.releaseNotes))
+        .map((s) => ({ version: s.version, text: s.releaseNotes! }))
+    );
 
     if (params.liveDeltaItems.length > 0) {
       const prof = getProfile();
@@ -231,16 +237,8 @@ export function renderCompanyPackChangelogSection(params: {
     return wrap;
   }
 
-  const latestNote = changelog[0]?.releaseNotes;
-  if (latestNote) {
-    const notesBox = el("div", "pack-changelog-notes", undefined, "company-pack-release-notes");
-    const line = el("div", "pack-changelog-note-entry");
-    line.append(
-      el("span", "pack-changelog-ver slashed-nums", formatVerBadge(params.incomingVersion)),
-      el("p", "pack-changelog-prose", latestNote)
-    );
-    notesBox.appendChild(line);
-    wrap.appendChild(notesBox);
+  if (changelog[0]?.releaseNotes) {
+    appendReleaseNotesBox(null, [{ version: params.incomingVersion, text: changelog[0].releaseNotes }]);
   }
 
   const { manifest, fleetRoster } = params.payload;

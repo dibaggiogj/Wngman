@@ -5,7 +5,12 @@ import {
   sanitizeOptionalPackId,
   sanitizeOptionalPackItemId
 } from "@shared/lib/format";
-import { idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
+import {
+  assertNotCompanyPackOwned,
+  CompanyPackLockError,
+  hasCompanyPackOwnership
+} from "@shared/lib/pack-ownership";
+import { idbDelete, idbGetAll, idbPut } from "@shared/storage/idb";
 
 export const MAX_FOLDER_DEPTH = 2;
 
@@ -22,16 +27,10 @@ export interface LocalDocFolder {
 let foldersCache: LocalDocFolder[] = [];
 
 export function normalizeFolderName(raw: string): string {
-  return raw
-    .trim()
-    .replace(/\s+/g, " ")
-    .toUpperCase()
-    .slice(0, 48);
+  return raw.trim().replace(/\s+/g, " ").toUpperCase().slice(0, 48);
 }
 
-export function normalizeFolderKey(raw: string): string {
-  return normalizeFolderName(raw);
-}
+export const normalizeFolderKey = normalizeFolderName;
 
 function sortFoldersByName(list: readonly LocalDocFolder[]): LocalDocFolder[] {
   return [...list].sort((a, b) => a.name.localeCompare(b.name));
@@ -40,19 +39,16 @@ function sortFoldersByName(list: readonly LocalDocFolder[]): LocalDocFolder[] {
 function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFolder[] {
   const preliminary: LocalDocFolder[] = [];
   for (const item of rawList) {
-    if (!item || typeof item.id !== "string" || !item.id.trim()) continue;
-    const cleanName = normalizeFolderName(typeof item.name === "string" ? item.name : "");
-    if (!cleanName) continue;
-    const rawParent =
-      typeof item.parentId === "string" && item.parentId.trim()
-        ? item.parentId.trim()
-        : null;
+    const id = typeof item?.id === "string" ? item.id.trim() : "";
+    const name = normalizeFolderName(typeof item?.name === "string" ? item.name : "");
+    if (!id || !name) continue;
+    const rawParent = typeof item.parentId === "string" && item.parentId.trim() ? item.parentId.trim() : null;
     const packId = sanitizeOptionalPackId(item.packId);
     const packItemId = sanitizeOptionalPackItemId(item.packItemId);
     preliminary.push({
-      id: item.id.trim(),
-      name: cleanName,
-      parentId: rawParent === item.id.trim() ? null : rawParent,
+      id,
+      name,
+      parentId: rawParent === id ? null : rawParent,
       ...(packId ? { packId } : {}),
       ...(packItemId ? { packItemId } : {}),
       createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
@@ -61,32 +57,17 @@ function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFold
   }
 
   const byId = new Map<string, LocalDocFolder>(preliminary.map((f) => [f.id, f]));
-  const normalized: LocalDocFolder[] = [];
-
-  for (const folder of preliminary) {
-    if (!folder.parentId) {
-      normalized.push({ ...folder, parentId: null });
-      continue;
-    }
-    const parent = byId.get(folder.parentId);
-    if (!parent) {
-      normalized.push({ ...folder, parentId: null });
-      continue;
-    }
-    // Enforce strict 2-level cap on load (parent must be a root depth-1 folder)
-    if (parent.parentId !== null) {
-      const rootAncestor = byId.get(parent.parentId);
-      normalized.push({
-        ...folder,
-        parentId:
-          rootAncestor && rootAncestor.parentId === null ? rootAncestor.id : null
-      });
-      continue;
-    }
-    normalized.push(folder);
-  }
-
-  return sortFoldersByName(normalized);
+  return sortFoldersByName(
+    preliminary.map((folder) => {
+      const parent = folder.parentId ? byId.get(folder.parentId) : undefined;
+      if (!parent) return { ...folder, parentId: null };
+      if (parent.parentId !== null) {
+        const root = byId.get(parent.parentId);
+        return { ...folder, parentId: root && root.parentId === null ? root.id : null };
+      }
+      return folder;
+    })
+  );
 }
 
 export async function initFoldersCache(): Promise<readonly LocalDocFolder[]> {
@@ -164,22 +145,13 @@ export function hasChildSubfolders(folderId: string): boolean {
  * Returns 0 for ROOT (`null`), 1 for top-level FOLDER, and 2 for SUBFOLDER.
  */
 export function getFolderDepth(folderId: string | null | undefined): number {
-  if (!folderId) return 0;
-  let depth = 0;
-  let cursor = getDocFolderById(folderId);
-  const visited = new Set<string>();
-  while (cursor && !visited.has(cursor.id)) {
-    visited.add(cursor.id);
-    depth += 1;
-    cursor = cursor.parentId ? getDocFolderById(cursor.parentId) : undefined;
-  }
-  return depth;
+  return getFolderBreadcrumb(folderId ?? null).length;
 }
 
 export function canCreateSubfolder(parentId: string | null): boolean {
   if (parentId === null) return true;
   const parent = getDocFolderById(parentId);
-  if (!parent) return false;
+  if (!parent || hasCompanyPackOwnership(parent)) return false;
   return getFolderDepth(parent.id) < MAX_FOLDER_DEPTH;
 }
 
@@ -192,6 +164,7 @@ export function findSiblingFolderByName(
   if (!targetKey) return undefined;
   return foldersCache.find(
     (f) =>
+      !hasCompanyPackOwnership(f) &&
       f.parentId === parentId &&
       !excludeFolderIds.has(f.id) &&
       normalizeFolderKey(f.name) === targetKey
@@ -202,45 +175,21 @@ export function canMoveFolderToParent(
   folderId: string,
   targetParentId: string | null
 ): { readonly ok: boolean; readonly error?: string } {
+  const fail = (error: string) => ({ ok: false as const, error });
   const folder = getDocFolderById(folderId);
-  if (!folder) {
-    return { ok: false, error: "FOLDER NOT FOUND" };
-  }
-  if (folder.parentId === targetParentId) {
-    return { ok: true };
-  }
+  if (!folder) return fail("FOLDER NOT FOUND");
+  if (hasCompanyPackOwnership(folder)) return fail("COMPANY PACK FOLDER IS READ-ONLY");
+  if (folder.parentId === targetParentId) return { ok: true };
   if (targetParentId !== null) {
-    if (targetParentId === folder.id) {
-      return { ok: false, error: "CANNOT MOVE A FOLDER INTO ITSELF" };
-    }
+    if (targetParentId === folder.id) return fail("CANNOT MOVE A FOLDER INTO ITSELF");
     const target = getDocFolderById(targetParentId);
-    if (!target) {
-      return { ok: false, error: "DESTINATION FOLDER NOT FOUND" };
-    }
-    if (getFolderDepth(target.id) >= MAX_FOLDER_DEPTH) {
-      return {
-        ok: false,
-        error: "MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)"
-      };
-    }
-    if (hasChildSubfolders(folder.id)) {
-      return {
-        ok: false,
-        error: "CANNOT MOVE A FOLDER WITH SUBFOLDERS INTO ANOTHER FOLDER"
-      };
-    }
+    if (!target) return fail("DESTINATION FOLDER NOT FOUND");
+    if (hasCompanyPackOwnership(target)) return fail("CANNOT MOVE PERSONAL FOLDERS INTO A COMPANY PACK FOLDER");
+    if (getFolderDepth(target.id) >= MAX_FOLDER_DEPTH) return fail("MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)");
+    if (hasChildSubfolders(folder.id)) return fail("CANNOT MOVE A FOLDER WITH SUBFOLDERS INTO ANOTHER FOLDER");
   }
-
-  const collision = findSiblingFolderByName(
-    targetParentId,
-    folder.name,
-    new Set([folder.id])
-  );
-  if (collision) {
-    return {
-      ok: false,
-      error: "A FOLDER WITH THAT NAME ALREADY EXISTS IN DESTINATION"
-    };
+  if (findSiblingFolderByName(targetParentId, folder.name, new Set([folder.id]))) {
+    return fail("A FOLDER WITH THAT NAME ALREADY EXISTS IN DESTINATION");
   }
   return { ok: true };
 }
@@ -281,6 +230,11 @@ export async function createDocFolder(input: {
     if (!parent) {
       throw new Error("PARENT FOLDER NOT FOUND");
     }
+    if (hasCompanyPackOwnership(parent)) {
+      throw new CompanyPackLockError(
+        "CANNOT CREATE FOLDERS INSIDE A COMPANY PACK FOLDER"
+      );
+    }
     if (getFolderDepth(parent.id) >= MAX_FOLDER_DEPTH) {
       throw new Error("MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)");
     }
@@ -305,34 +259,32 @@ export async function createDocFolder(input: {
   return record;
 }
 
+async function replaceCachedFolder(
+  updated: LocalDocFolder,
+  emit = true
+): Promise<LocalDocFolder> {
+  foldersCache = sortFoldersByName([
+    ...foldersCache.filter((f) => f.id !== updated.id),
+    updated
+  ]);
+  await idbPut(IDB_STORES.DOC_FOLDERS, updated);
+  if (emit) emitAppEvent("library_changed", { scope: "docs" });
+  return updated;
+}
+
 export async function renameDocFolder(
   folderId: string,
   nextNameRaw: string
 ): Promise<LocalDocFolder> {
   const existing = getDocFolderById(folderId);
-  if (!existing) {
-    throw new Error("FOLDER NOT FOUND");
-  }
+  if (!existing) throw new Error("FOLDER NOT FOUND");
+  assertNotCompanyPackOwned(existing, "FOLDER");
   const name = normalizeFolderName(nextNameRaw);
-  if (!name) {
-    throw new Error("FOLDER NAME IS REQUIRED");
-  }
+  if (!name) throw new Error("FOLDER NAME IS REQUIRED");
   if (findSiblingFolderByName(existing.parentId, name, new Set([existing.id]))) {
     throw new Error("A FOLDER WITH THAT NAME ALREADY EXISTS HERE");
   }
-
-  const updated: LocalDocFolder = {
-    ...existing,
-    name,
-    updatedAt: Date.now()
-  };
-  foldersCache = sortFoldersByName([
-    ...foldersCache.filter((f) => f.id !== existing.id),
-    updated
-  ]);
-  await idbPut(IDB_STORES.DOC_FOLDERS, updated);
-  emitAppEvent("library_changed", { scope: "docs" });
-  return updated;
+  return replaceCachedFolder({ ...existing, name, updatedAt: Date.now() });
 }
 
 export async function moveDocFolder(
@@ -340,29 +292,16 @@ export async function moveDocFolder(
   targetParentId: string | null
 ): Promise<LocalDocFolder> {
   const existing = getDocFolderById(folderId);
-  if (!existing) {
-    throw new Error("FOLDER NOT FOUND");
-  }
+  if (!existing) throw new Error("FOLDER NOT FOUND");
+  assertNotCompanyPackOwned(existing, "FOLDER");
   const check = canMoveFolderToParent(folderId, targetParentId);
-  if (!check.ok) {
-    throw new Error(check.error ?? "CANNOT MOVE FOLDER");
-  }
-  if (existing.parentId === targetParentId) {
-    return existing;
-  }
-
-  const updated: LocalDocFolder = {
+  if (!check.ok) throw new Error(check.error ?? "CANNOT MOVE FOLDER");
+  if (existing.parentId === targetParentId) return existing;
+  return replaceCachedFolder({
     ...existing,
     parentId: targetParentId,
     updatedAt: Date.now()
-  };
-  foldersCache = sortFoldersByName([
-    ...foldersCache.filter((f) => f.id !== existing.id),
-    updated
-  ]);
-  await idbPut(IDB_STORES.DOC_FOLDERS, updated);
-  emitAppEvent("library_changed", { scope: "docs" });
-  return updated;
+  });
 }
 
 export async function reparentFolderRecordRaw(
@@ -371,16 +310,10 @@ export async function reparentFolderRecordRaw(
 ): Promise<void> {
   const existing = getDocFolderById(folderId);
   if (!existing) return;
-  const updated: LocalDocFolder = {
-    ...existing,
-    parentId: nextParentId,
-    updatedAt: Date.now()
-  };
-  foldersCache = sortFoldersByName([
-    ...foldersCache.filter((f) => f.id !== existing.id),
-    updated
-  ]);
-  await idbPut(IDB_STORES.DOC_FOLDERS, updated);
+  await replaceCachedFolder(
+    { ...existing, parentId: nextParentId, updatedAt: Date.now() },
+    false
+  );
 }
 
 export async function removeFolderRecordRaw(folderId: string): Promise<void> {
@@ -471,40 +404,16 @@ export function planImportedFoldersMerge(
   const working: LocalDocFolder[] = [...existingFolders];
   const newlyCreated: LocalDocFolder[] = [];
 
-  const findInWorking = (
-    parentId: string | null,
-    nameKey: string
-  ): LocalDocFolder | undefined =>
-    working.find(
-      (f) => f.parentId === parentId && normalizeFolderKey(f.name) === nameKey
+  const upsertImp = (imp: CleanedImpFolder, localParentId: string | null): void => {
+    const existing = working.find(
+      (f) =>
+        f.parentId === localParentId &&
+        (f.packId ?? "") === (imp.packId ?? "") &&
+        normalizeFolderKey(f.name) === normalizeFolderKey(imp.name)
     );
-
-  for (const imp of depth1Imports) {
-    const existing = findInWorking(null, normalizeFolderKey(imp.name));
     if (existing) {
       remap.set(imp.id, existing.id);
-      continue;
-    }
-    const created: LocalDocFolder = {
-      id: makeId("fld"),
-      name: imp.name,
-      parentId: null,
-      ...(imp.packId ? { packId: imp.packId } : {}),
-      ...(imp.packItemId ? { packItemId: imp.packItemId } : {}),
-      createdAt: nowMs,
-      updatedAt: nowMs
-    };
-    working.push(created);
-    newlyCreated.push(created);
-    remap.set(imp.id, created.id);
-  }
-
-  for (const { folder: imp, impParentId } of depth2Imports) {
-    const localParentId = remap.get(impParentId) ?? null;
-    const existing = findInWorking(localParentId, normalizeFolderKey(imp.name));
-    if (existing) {
-      remap.set(imp.id, existing.id);
-      continue;
+      return;
     }
     const created: LocalDocFolder = {
       id: makeId("fld"),
@@ -518,6 +427,11 @@ export function planImportedFoldersMerge(
     working.push(created);
     newlyCreated.push(created);
     remap.set(imp.id, created.id);
+  };
+
+  for (const imp of depth1Imports) upsertImp(imp, null);
+  for (const { folder: imp, impParentId } of depth2Imports) {
+    upsertImp(imp, remap.get(impParentId) ?? null);
   }
 
   return {
@@ -525,15 +439,4 @@ export function planImportedFoldersMerge(
     newlyCreated,
     nextFolders: sortFoldersByName(working)
   };
-}
-
-export async function mergeImportedFolders(
-  importedRaw: readonly Partial<LocalDocFolder>[] | undefined
-): Promise<ReadonlyMap<string, string>> {
-  const planned = planImportedFoldersMerge(foldersCache, importedRaw, Date.now());
-  if (planned.newlyCreated.length > 0) {
-    await idbPutMany(IDB_STORES.DOC_FOLDERS, planned.newlyCreated);
-    foldersCache = [...planned.nextFolders];
-  }
-  return planned.remap;
 }

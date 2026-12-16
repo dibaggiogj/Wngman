@@ -216,6 +216,34 @@ export function openDamagedBackupErrorModal(errorMessage: string): void {
   });
 }
 
+function openSettledPreviewModal(
+  id: string,
+  title: string,
+  renderModal: (
+    bodyEl: HTMLElement,
+    handle: { readonly close: () => void },
+    finish: (res: BackupRestoreSummary | null, closeFn?: () => void) => void
+  ) => void
+): Promise<BackupRestoreSummary | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (res: BackupRestoreSummary | null, closeFn?: () => void): void => {
+      if (settled) return;
+      settled = true;
+      closeFn?.();
+      resolve(res);
+    };
+    openCustomModal({
+      id,
+      title,
+      size: "md",
+      closeOnBackdrop: false,
+      onClose: () => finish(null),
+      render: (bodyEl, handle) => renderModal(bodyEl, handle, finish)
+    });
+  });
+}
+
 export async function openCompanyPackPreviewModal(
   pkg: InspectedBackupPackage
 ): Promise<BackupRestoreSummary | null> {
@@ -225,25 +253,10 @@ export async function openCompanyPackPreviewModal(
   const verClean = diff.version.trim();
   const verLabel = /^[vV]/.test(verClean) ? verClean.toUpperCase() : `V${verClean.toUpperCase()}`;
 
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (
-      res: BackupRestoreSummary | null,
-      closeFn?: () => void
-    ): void => {
-      if (settled) return;
-      settled = true;
-      closeFn?.();
-      resolve(res);
-    };
-
-    openCustomModal({
-      id: "company-pack-preview-modal",
-      title: "COMPANY PACK PREVIEW",
-      size: "md",
-      closeOnBackdrop: false,
-      onClose: () => finish(null),
-      render: (bodyEl, handle) => {
+  return openSettledPreviewModal(
+    "company-pack-preview-modal",
+    "COMPANY PACK PREVIEW",
+    (bodyEl, handle, finish) => {
         const renderPreviewStage = (): void => {
           bodyEl.textContent = "";
           const headBanner = mkDiv("backup-preview-summary slashed-nums", "company-pack-preview-header");
@@ -327,56 +340,35 @@ export async function openCompanyPackPreviewModal(
             certCardsCount: 0,
             profileUnlocked: isProfileUnlocked()
           };
-
-          const completeBanner = document.createElement("div");
-          completeBanner.id = "company-pack-complete-banner";
-          completeBanner.className = "backup-complete-banner slashed-nums";
+          const completeBanner = mkDiv("backup-complete-banner slashed-nums", "company-pack-complete-banner");
           setTwoDisplayHeading(
             completeBanner,
             `PACK INSTALLED: ${res.packName}`,
             `+${res.newCount} NEW • ~${res.updatedCount} UPDATED • -${res.retiredCount} RETIRED`,
             " — "
           );
-
-          const actions = document.createElement("div");
-          actions.className = "modal-actions";
-          actions.appendChild(
-            makeModalBtn("btn-company-pack-done", "btn-secondary", "DONE", () =>
-              finish(summary, handle.close)
-            )
-          );
-          actions.appendChild(
-            makeModalBtn(
-              "btn-company-pack-view-release-notes",
-              "btn-secondary",
-              "VIEW RELEASE NOTES",
-              () => {
-                finish(summary, handle.close);
-                void openInstalledCompanyPackReleaseNotesModal(res.packId);
-              }
-            )
+          const actions = mkDiv("modal-actions");
+          actions.append(
+            makeModalBtn("btn-company-pack-done", "btn-secondary", "DONE", () => finish(summary, handle.close)),
+            makeModalBtn("btn-company-pack-view-release-notes", "btn-secondary", "VIEW RELEASE NOTES", () => {
+              finish(summary, handle.close);
+              void openInstalledCompanyPackReleaseNotesModal(res.packId);
+            })
           );
           if (!isCrewUnlocked()) {
             actions.appendChild(
-              makeModalBtn(
-                "btn-company-pack-activate-crew",
-                "btn-primary",
-                "ACTIVATE CREW ACCESS",
-                () => {
-                  finish(summary, handle.close);
-                  launchPostRestoreCrewHandoff();
-                }
-              )
+              makeModalBtn("btn-company-pack-activate-crew", "btn-primary", "ACTIVATE CREW ACCESS", () => {
+                finish(summary, handle.close);
+                launchPostRestoreCrewHandoff();
+              })
             );
           }
-
           bodyEl.append(completeBanner, actions);
         };
 
         renderPreviewStage();
-      }
-    });
-  });
+    }
+  );
 }
 
 export function openBackupPreviewModal(
@@ -385,25 +377,10 @@ export function openBackupPreviewModal(
   if (pkg.kind === "company_pack_zip") {
     return openCompanyPackPreviewModal(pkg);
   }
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (
-      res: BackupRestoreSummary | null,
-      closeFn?: () => void
-    ): void => {
-      if (settled) return;
-      settled = true;
-      closeFn?.();
-      resolve(res);
-    };
-
-    openCustomModal({
-      id: "backup-preview-modal",
-      title: "BACKUP PREVIEW",
-      size: "md",
-      closeOnBackdrop: false,
-      onClose: () => finish(null),
-      render: (bodyEl, handle) => {
+  return openSettledPreviewModal(
+    "backup-preview-modal",
+    "BACKUP PREVIEW",
+    (bodyEl, handle, finish) => {
         const renderPreviewStage = (): void => {
           bodyEl.textContent = "";
           const actions = mkDiv("modal-actions");
@@ -456,55 +433,39 @@ export function openBackupPreviewModal(
         };
 
         const renderCompletionStage = (res: BackupRestoreSummary): void => {
-          bodyEl.innerHTML = "";
-
-          const completeBanner = document.createElement("div");
-          completeBanner.id = "backup-restore-complete-banner";
-          completeBanner.className = "backup-complete-banner slashed-nums";
+          bodyEl.textContent = "";
+          const completeBanner = mkDiv("backup-complete-banner slashed-nums", "backup-restore-complete-banner");
           setTwoDisplayHeading(
             completeBanner,
             "WORKSPACE RESTORED",
             `${res.docsImported} DOCS • ${res.tasksImported} TASKS • ${res.certCardsCount} CERT CARDS`,
             " — "
           );
-
-          const actions = document.createElement("div");
-          actions.className = "modal-actions";
-
+          const actions = mkDiv("modal-actions");
           const goHomeBtn = makeModalBtn(
             "btn-post-restore-go-home",
             "btn-primary",
             isProfileUnlocked() ? "DONE — GO TO HOME" : "DONE",
             () => {
-              if (isProfileUnlocked()) {
-                emitAppEvent("navigate", { page: "home" });
-              }
+              if (isProfileUnlocked()) emitAppEvent("navigate", { page: "home" });
               finish(res, handle.close);
             }
           );
-
           if (!isCrewUnlocked()) {
-            const crewBtn = makeModalBtn(
-              "btn-post-restore-crew-access",
-              "btn-secondary",
-              "RESTORE CREW / PASS ACCESS",
-              () => {
+            actions.appendChild(
+              makeModalBtn("btn-post-restore-crew-access", "btn-secondary", "RESTORE CREW / PASS ACCESS", () => {
                 finish(res, handle.close);
                 launchPostRestoreCrewHandoff();
-              }
+              })
             );
-            actions.append(crewBtn, goHomeBtn);
-          } else {
-            actions.appendChild(goHomeBtn);
           }
-
+          actions.appendChild(goHomeBtn);
           bodyEl.append(completeBanner, actions);
         };
 
         renderPreviewStage();
-      }
-    });
-  });
+    }
+  );
 }
 
 export async function openGuidedBackupRestoreFlow(

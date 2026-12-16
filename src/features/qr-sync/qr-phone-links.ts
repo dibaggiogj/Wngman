@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   buildSafeTelHref,
+  findCollidingCompanyPhoneContacts,
+  findCollidingCompanyQuickLinks,
   formatPhoneDisplay,
   MAX_LINK_TITLE_LEN,
   MAX_LINK_URL_LEN,
@@ -21,6 +23,10 @@ import {
   type PhoneContactDraft,
   type QuickLinkDraft
 } from "@entities/docs/phone-links";
+import {
+  buildBlindReachAsyncActions,
+  openQrCompanyCollisionModal
+} from "@features/qr-sync/qr-pack-collision";
 import {
   getUtf8ByteLength,
   unpackCompressedJson
@@ -145,41 +151,44 @@ export function decodePhoneOrLinksQrPayload(
     };
   };
 
+  const baseEnvelope = { category, stations, ...(packId ? { packId } : {}) };
+  const extract = (item: (typeof rawItems)[number]) => {
+    const a = Array.isArray(item);
+    return {
+      first: a ? item[0] : (isPhone ? item.name : item.title),
+      second: a ? item[1] : (isPhone ? item.number : item.url),
+      description: sanitizeProseDescription(a ? item[2] : item.description),
+      ...optMeta(a ? item[3] : item.packItemId)
+    };
+  };
+
   if (isPhone) {
     const entries: PhoneContactDraft[] = [];
     for (const item of rawItems) {
-      const a = Array.isArray(item);
-      const name = sanitizeUpperTitleField(a ? item[0] : item.name, MAX_PHONE_NAME_LEN);
-      const number = formatPhoneDisplay((a ? item[1] : item.number) ?? "");
+      const x = extract(item);
+      const name = sanitizeUpperTitleField(x.first, MAX_PHONE_NAME_LEN);
+      const number = formatPhoneDisplay(x.second ?? "");
       if (!name || !number || !buildSafeTelHref(number)) {
         return { ok: false, error: "INVALID PHONE NUMBER IN QR" };
       }
-      entries.push({
-        name,
-        number,
-        description: sanitizeProseDescription(a ? item[2] : item.description),
-        ...optMeta(a ? item[3] : item.packItemId)
-      });
+      const { first: _f, second: _s, ...meta } = x;
+      entries.push({ name, number, ...meta });
     }
-    return { ok: true, payload: { kind: "phone_qr", category, stations, ...(packId ? { packId } : {}), entries } };
+    return { ok: true, payload: { kind: "phone_qr", ...baseEnvelope, entries } };
   }
 
   const entries: QuickLinkDraft[] = [];
   for (const item of rawItems) {
-    const a = Array.isArray(item);
-    const title = sanitizeUpperTitleField(a ? item[0] : item.title, MAX_LINK_TITLE_LEN);
-    const checked = normalizeAndValidateQuickLinkUrl(a ? item[1] : item.url);
+    const x = extract(item);
+    const title = sanitizeUpperTitleField(x.first, MAX_LINK_TITLE_LEN);
+    const checked = normalizeAndValidateQuickLinkUrl(x.second);
     if (!title || !checked.ok) {
       return { ok: false, error: checked.ok ? "INVALID LINK TITLE IN QR" : checked.error };
     }
-    entries.push({
-      title,
-      url: checked.url,
-      description: sanitizeProseDescription(a ? item[2] : item.description),
-      ...optMeta(a ? item[3] : item.packItemId)
-    });
+    const { first: _f, second: _s, ...meta } = x;
+    entries.push({ title, url: checked.url, ...meta });
   }
-  return { ok: true, payload: { kind: "links_qr", category, stations, ...(packId ? { packId } : {}), entries } };
+  return { ok: true, payload: { kind: "links_qr", ...baseEnvelope, entries } };
 }
 
 export function openPhoneOrLinksQrPreviewModal(
@@ -189,6 +198,27 @@ export function openPhoneOrLinksQrPreviewModal(
   const isPhone = payload.kind === "phone_qr";
   const count = payload.entries.length;
   const noun = (n: number): string => (isPhone ? (n === 1 ? "CONTACT" : "CONTACTS") : n === 1 ? "LINK" : "LINKS");
+
+  const collisions = isPhone
+    ? findCollidingCompanyPhoneContacts(payload.entries)
+    : findCollidingCompanyQuickLinks(payload.entries);
+  if (collisions.length > 0) {
+    openQrCompanyCollisionModal({
+      kindLabel: isPhone ? "COMPANY PHONE CONTACT" : "COMPANY QUICK LINK",
+      itemSummary: collisions
+        .map((c) => ("name" in c ? c.name : c.title))
+        .slice(0, 3)
+        .join(", "),
+      onSavePersonalCopy: async () => {
+        const applied = isPhone
+          ? await mergeQrPhoneContacts(payload.entries, true)
+          : await mergeQrQuickLinks(payload.entries, true);
+        onImported?.(applied);
+        showToast(`SAVED ${applied} PERSONAL ${noun(applied)}`, "success");
+      }
+    });
+    return;
+  }
 
   openCustomModal({
     id: isPhone ? "modal_import_phone_qr" : "modal_import_links_qr",
@@ -224,23 +254,15 @@ export function openPhoneOrLinksQrPreviewModal(
         listBox.appendChild(row);
       }
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions lib-blind-reach-actions";
-      const mk = (id: string, cls: string, txt: string, fn: () => void) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.id = id;
-        b.className = cls;
-        b.textContent = txt;
-        b.addEventListener("click", fn);
-        return b;
-      };
-      const cancelBtn = mk("btn-qr-phone-links-cancel", "btn-secondary", "CANCEL", handle.close);
-      const importBtn = mk("btn-qr-phone-links-import", "btn-primary", "IMPORT", () => {
-        importBtn.disabled = true;
-        cancelBtn.disabled = true;
-        void (async () => {
-          try {
+      bodyEl.append(
+        metaBanner,
+        listBox,
+        buildBlindReachAsyncActions(
+          "btn-qr-phone-links-cancel",
+          "btn-qr-phone-links-import",
+          "IMPORT",
+          handle.close,
+          async () => {
             if (payload.packId) {
               await upsertPhoneLinksPackMeta({
                 packId: payload.packId,
@@ -254,16 +276,10 @@ export function openPhoneOrLinksQrPreviewModal(
             handle.close();
             onImported?.(applied);
             showToast(`IMPORTED ${applied} ${noun(applied)}`, "success");
-          } catch (err: unknown) {
-            importBtn.disabled = false;
-            cancelBtn.disabled = false;
-            showToast(err instanceof Error ? err.message : "QR IMPORT FAILED", "error");
-          }
-        })();
-      });
-
-      actions.append(cancelBtn, importBtn);
-      bodyEl.append(metaBanner, listBox, actions);
+          },
+          "QR IMPORT FAILED"
+        )
+      );
     }
   });
 }

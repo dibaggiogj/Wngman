@@ -20,12 +20,15 @@ export function canCopyQrImageToClipboard(): boolean {
   );
 }
 
-export function qrCanvasToPngBlob(
-  canvas: HTMLCanvasElement
-): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob ?? null), "image/png");
-  });
+export function toQrSlug(raw: string, fallback = "downlock"): string {
+  return (
+    raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 44) ||
+    fallback
+  );
+}
+
+export function qrCanvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? null), "image/png"));
 }
 
 export async function qrCanvasToPngFile(
@@ -33,33 +36,20 @@ export async function qrCanvasToPngFile(
   slugBase: string
 ): Promise<File | null> {
   const blob = await qrCanvasToPngBlob(canvas);
-  if (!blob) return null;
-  const slug =
-    slugBase
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 40) || "downlock-crew";
-  return new File([blob], `${slug}-qr.png`, { type: "image/png" });
+  return blob ? new File([blob], `${toQrSlug(slugBase, "downlock-crew")}-qr.png`, { type: "image/png" }) : null;
 }
 
-export async function copyQrCanvasImage(
-  canvas: HTMLCanvasElement
-): Promise<boolean> {
+export async function copyQrCanvasImage(canvas: HTMLCanvasElement): Promise<boolean> {
   if (!canCopyQrImageToClipboard()) {
     showToast("CLIPBOARD IMAGE COPY NOT SUPPORTED ON THIS BROWSER", "error");
     return false;
   }
   try {
-    // Pass Promise<Blob> synchronously into ClipboardItem so Safari preserves user activation
     const pngPromise = qrCanvasToPngBlob(canvas).then((blob) => {
       if (!blob) throw new Error("PNG_BLOB_EMPTY");
       return blob;
     });
-    await navigator.clipboard.write([
-      new ClipboardItem({ "image/png": pngPromise })
-    ]);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": pngPromise })]);
     showToast("COPIED QR IMAGE TO CLIPBOARD", "success");
     return true;
   } catch {
@@ -68,20 +58,10 @@ export async function copyQrCanvasImage(
   }
 }
 
-export function downloadQrCanvasPng(
-  canvas: HTMLCanvasElement,
-  titleRaw: string
-): void {
+export function downloadQrCanvasPng(canvas: HTMLCanvasElement, titleRaw: string): void {
   canvas.toBlob((blob) => {
     if (!blob) return;
-    const slug =
-      titleRaw
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 40) || "downlock";
-    downloadBlobWithTtl(blob, `${slug}-qr.png`);
+    downloadBlobWithTtl(blob, `${toQrSlug(titleRaw)}-qr.png`);
     showToast("SAVED QR PNG FOR PRINTING / SHARING", "success");
   }, "image/png");
 }
@@ -100,79 +80,59 @@ export function mountAndTriggerQrPrint(params: {
   readonly includeBackupCode: boolean;
 }): () => void {
   cleanupQrPrintSheet();
-  if (typeof document === "undefined" || typeof window === "undefined") {
-    return cleanupQrPrintSheet;
-  }
+  if (typeof document === "undefined" || typeof window === "undefined") return cleanupQrPrintSheet;
 
-  const sheet = document.createElement("div");
+  const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, txt?: string): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (txt !== undefined) e.textContent = txt;
+    return e;
+  };
+  const sheet = mk("div", "qr-print-sheet");
   sheet.id = PRINT_SHEET_ID;
-  sheet.className = "qr-print-sheet";
-
-  const heading = document.createElement("h1");
-  heading.className = "qr-print-title";
-  heading.textContent =
-    params.printMeta?.headerTitle ??
-    (params.printMeta?.isCrewAccessQr
-      ? "DOWNLOCK HUD — CREW ACCESS QR"
-      : `DOWNLOCK HUD — ${params.title.trim().toUpperCase()}`);
-  sheet.appendChild(heading);
-
+  sheet.appendChild(
+    mk(
+      "h1",
+      "qr-print-title",
+      params.printMeta?.headerTitle ??
+        (params.printMeta?.isCrewAccessQr
+          ? "DOWNLOCK HUD — CREW ACCESS QR"
+          : `DOWNLOCK HUD — ${params.title.trim().toUpperCase()}`)
+    )
+  );
   if (typeof params.printMeta?.revNumber === "number") {
-    const revEl = document.createElement("div");
-    revEl.className = "qr-print-rev";
-    revEl.textContent = `REV #${params.printMeta.revNumber}`;
-    sheet.appendChild(revEl);
+    sheet.appendChild(mk("div", "qr-print-rev", `REV #${params.printMeta.revNumber}`));
   }
-
-  const qrBox = document.createElement("div");
-  qrBox.className = "qr-print-box";
+  const qrBox = mk("div", "qr-print-box");
   const printCanvas = document.createElement("canvas");
   renderQrToCanvas(params.qrText, printCanvas, 420);
   qrBox.appendChild(printCanvas);
   sheet.appendChild(qrBox);
 
   if (params.printMeta?.isCrewAccessQr) {
-    const stepsWrap = document.createElement("div");
-    stepsWrap.className = "qr-print-steps";
-    for (const stepText of [
+    const stepsWrap = mk("div", "qr-print-steps");
+    for (const s of [
       "1. OPEN DOWNLOCKHUD.APP → CREW LOBBIES",
       "2. TAP SCAN CREW QR",
       "3. SCAN CODE TO UNLOCK"
     ]) {
-      const row = document.createElement("div");
-      row.className = "qr-print-step";
-      row.textContent = stepText;
-      stepsWrap.appendChild(row);
+      stepsWrap.appendChild(mk("div", "qr-print-step", s));
     }
     sheet.appendChild(stepsWrap);
   } else if (params.subtitle) {
-    const sub = document.createElement("div");
-    sub.className = "qr-print-subtitle";
-    sub.textContent = params.subtitle;
-    sheet.appendChild(sub);
+    sheet.appendChild(mk("div", "qr-print-subtitle", params.subtitle));
   }
-
   if (params.includeBackupCode && params.printMeta?.backupCode) {
-    const codeBox = document.createElement("div");
-    codeBox.className = "qr-print-backup";
-    codeBox.textContent = `BACKUP TEXT CODE: ${params.printMeta.backupCode}`;
-    sheet.appendChild(codeBox);
+    sheet.appendChild(mk("div", "qr-print-backup", `BACKUP TEXT CODE: ${params.printMeta.backupCode}`));
   }
 
   document.body.appendChild(sheet);
   document.body.classList.add(PRINT_BODY_CLASS);
-
-  const onAfterPrint = (): void => {
-    cleanupQrPrintSheet();
-  };
-  window.addEventListener("afterprint", onAfterPrint, { once: true });
-
-  if (typeof window.print === "function") {
-    window.print();
-  }
+  window.addEventListener("afterprint", cleanupQrPrintSheet, { once: true });
+  if (typeof window.print === "function") window.print();
 
   return (): void => {
-    window.removeEventListener("afterprint", onAfterPrint);
+    window.removeEventListener("afterprint", cleanupQrPrintSheet);
     cleanupQrPrintSheet();
   };
 }

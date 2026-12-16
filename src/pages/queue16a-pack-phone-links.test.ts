@@ -22,10 +22,12 @@ import {
 import { initLotoConfigStore } from "@entities/loto-config/store";
 import { initStorageHealthStore } from "@entities/profile/storage-health";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
+import { duplicateTaskToPersonal } from "@entities/docs/pack-detach";
 import {
   getAllTaskTemplates,
   initTasksStore,
-  saveTaskTemplate
+  saveTaskTemplate,
+  type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
   applyCompanyPackRestore,
@@ -50,7 +52,8 @@ import { compileMasterPackZipBytes } from "@pages/studio/studio-zip";
 import type { StudioWorkspacePack } from "@pages/studio/studio-state";
 import { IDB_STORES } from "@shared/config/constants";
 import { sha256Hex } from "@shared/lib/format";
-import { idbClear } from "@shared/storage/idb";
+import { CompanyPackLockError } from "@shared/lib/pack-ownership";
+import { idbClear, idbPut } from "@shared/storage/idb";
 import { deleteLocalPrefix, readLocalBinary } from "@shared/storage/opfs";
 
 function makeMinimalPdfBytes(tag: string): Uint8Array {
@@ -316,14 +319,27 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     expect(deiceDocV1.opfsPath).toBeTruthy();
     expect(await readDocumentBinary(deiceDocV1.id)).not.toBeNull();
 
-    // Place a personal PDF inside the company's "WINTER OPS" folder BEFORE v2 retires that folder!
+    // Strict Folder Containment (Q16G.1): personal files cannot be saved inside company folders; save at root instead
     const winterFolder = getAllDocFolders().find((f) => f.packItemId === "fld_temp")!;
-    const personalPdfInCompanyFolder = await saveBinaryDocument({
+    await expect(
+      saveBinaryDocument({
+        title: "BLOCKED WINTER CHART",
+        ataChapter: "30 ICE / RAIN",
+        isGeneral: true,
+        effectivity: [],
+        folderId: winterFolder.id,
+        fileName: "blocked-winter.pdf",
+        mimeType: "application/pdf",
+        data: makeMinimalPdfBytes("BLOCKED_WINTER")
+      })
+    ).rejects.toThrow(CompanyPackLockError);
+
+    const personalPdfAtRoot = await saveBinaryDocument({
       title: "PERSONAL WINTER CHART",
       ataChapter: "30 ICE / RAIN",
       isGeneral: true,
       effectivity: [],
-      folderId: winterFolder.id,
+      folderId: null,
       fileName: "personal-winter.pdf",
       mimeType: "application/pdf",
       data: makeMinimalPdfBytes("PERSONAL_WINTER")
@@ -341,20 +357,16 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     const previewV2 = await computeCompanyPackDiffPreview(inspectedV2.companyPack!);
     expect(previewV2.newCount).toBe(0);
     expect(previewV2.retiredCount).toBe(5);
-    expect(previewV2.personalUntouchedCount).toBe(6); // 5 initial + personalPdfInCompanyFolder
+    expect(previewV2.personalUntouchedCount).toBe(6); // 5 initial + personalPdfAtRoot
 
     await applyCompanyPackRestore(inspectedV2.companyPack!);
 
-    // Retired doc metadata AND its OPFS binary are gone; personal PDF & active pack PDF remain intact
+    // Retired doc metadata, retired empty company folder, AND retired OPFS binary are gone; personal PDF & active pack PDF remain intact
     expect(getAllDocuments().some((d) => d.packItemId === "doc_deice_bulletin")).toBe(false);
     expect(await readLocalBinary(deiceDocV1.opfsPath)).toBeNull();
-    expect(await readDocumentBinary(personalPdfInCompanyFolder.id)).not.toBeNull();
+    expect(await readDocumentBinary(personalPdfAtRoot.id)).not.toBeNull();
     expect(getAllDocuments().some((d) => d.title === "MY TORQUE NOTES")).toBe(true);
-
-    // WINTER OPS folder was NOT deleted because it still holds personalPdfInCompanyFolder (converted to personal folder)
-    const survivingWinterFolder = getAllDocFolders().find((f) => f.id === winterFolder.id);
-    expect(survivingWinterFolder).toBeDefined();
-    expect(survivingWinterFolder?.packId).toBeUndefined();
+    expect(getAllDocFolders().find((f) => f.id === winterFolder.id)).toBeUndefined();
 
     // Retired task/phone/link removed while personal items remain untouched
     expect(getAllTaskTemplates().map((t) => t.title)).toEqual([
@@ -384,20 +396,33 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     const pkgV1 = await inspectBackupFile(v1File);
     await applyCompanyPackRestore(pkgV1.companyPack!);
 
-    // Mechanic locally edits the imported company task
+    // Direct saveTaskTemplate mutation on a packId task is blocked (Q16G.1); DUPLICATE TO PERSONAL detaches cleanly
     const importedTask = getAllTaskTemplates().find(
       (t) => t.packItemId === "tsk_hyd_depress"
     )!;
-    await saveTaskTemplate({
-      id: importedTask.id,
-      title: importedTask.title,
-      ataChapter: importedTask.ataChapter,
-      allFleets: importedTask.allFleets,
-      effectivity: importedTask.effectivity,
-      lotoSteps: importedTask.lotoSteps,
-      cowlSteps: importedTask.cowlSteps,
+    await expect(
+      saveTaskTemplate({
+        id: importedTask.id,
+        title: importedTask.title,
+        ataChapter: importedTask.ataChapter,
+        allFleets: importedTask.allFleets,
+        effectivity: importedTask.effectivity,
+        lotoSteps: importedTask.lotoSteps,
+        cowlSteps: importedTask.cowlSteps,
+        noteSteps: [{ id: "local_edit", text: "MECHANIC CUSTOM LOCAL NOTE" }]
+      })
+    ).rejects.toThrow(CompanyPackLockError);
+
+    const detachedPersonal = await duplicateTaskToPersonal(importedTask.id);
+    expect(detachedPersonal.packId).toBeUndefined();
+
+    // Seed a legacy pre-Q16G locally-edited pack task in IDB to verify v2 KEEP MINE vs REPLACE WITH PACK migration safety
+    const legacyModified: TaskTemplateRecord = {
+      ...importedTask,
       noteSteps: [{ id: "local_edit", text: "MECHANIC CUSTOM LOCAL NOTE" }]
-    });
+    };
+    await idbPut(IDB_STORES.TASK_TEMPLATES, legacyModified);
+    await initTasksStore();
 
     const v2File = await buildPackFixture({
       version: "2.0",

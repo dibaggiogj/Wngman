@@ -1,21 +1,19 @@
 import {
   ensurePhoneBookLoaded, ensurePhoneLinksPackMetaLoaded, ensureQuickLinksLoaded,
-  getPhoneContacts, getPhoneLinksPackMeta, getQuickLinks, initPhoneBookStore,
-  initPhoneLinksPackMetaStore, initQuickLinksStore, isPersonalPhoneOrLinkEntry,
-  MAX_PHONE_CONTACTS, MAX_QUICK_LINKS, PHONE_BOOK_IDB_KEY, PHONE_LINKS_PACK_META_IDB_KEY,
-  QUICK_LINKS_IDB_KEY, sanitizePhoneLinksPackMetaForRestore, sortPhoneContactsAz,
-  sortQuickLinksAz, type PhoneContactRecord, type QuickLinkRecord,
-  type StoredPhoneBookRecord, type StoredPhoneLinksPackMetaRecord, type StoredQuickLinksRecord
+  getPhoneContacts, getPhoneLinksPackMeta, getQuickLinks, isPersonalPhoneOrLinkEntry,
+  MAX_PHONE_CONTACTS, MAX_QUICK_LINKS, sanitizePhoneLinksPackMetaForRestore,
+  sortPhoneContactsAz, sortQuickLinksAz, type PhoneContactRecord, type QuickLinkRecord
 } from "@entities/docs/phone-links";
+import { getRawCompanyDocPackPinned } from "@entities/docs/local-doc-prefs";
 import {
-  getAllDocFolders, getAllDocuments, initDocsStore, normalizeFolderKey,
+  getAllDocFolders, getAllDocuments, normalizeFolderKey,
   normalizeFolderName, type LocalDocFolder, type LocalDocumentMeta
 } from "@entities/docs/store";
-import { getLotoConfig, initLotoConfigStore, planMergedLotoConfig } from "@entities/loto-config/store";
+import { getLotoConfig } from "@entities/loto-config/store";
 import { getCompanyEtopsPrefs } from "@entities/profile/company-pack-prefs";
 import { markDurableUnsavedChange, runWithUnsavedTrackingSuspended } from "@entities/profile/storage-health";
 import {
-  computeCanonicalTaskFingerprint, getAllTaskTemplates, initTasksStore,
+  computeCanonicalTaskFingerprint, getAllTaskTemplates,
   sanitizeTaskRecord, type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
@@ -24,21 +22,17 @@ import {
 } from "@features/backup-io/pack-changelog";
 import {
   applyFirstRunCompanyPackProfilePrefill, areDocEtopsScopesEqual,
-  computeCompanyPackProfilePreviewInfo, initCompanyPackPrefsStore,
-  normalizePackAta, planCompanyPackRosterAndPrefs, resolveNormalizedDocEtopsScope,
-  stageCompanyPackDocsAndFolders,
-  type CompanyPackProfilePreviewInfo
+  commitCompanyPackStoresTx, computeCompanyPackProfilePreviewInfo,
+  normalizePackAta, planCompanyPackLotoConfig, planCompanyPackRosterAndPrefs,
+  reloadCompanyPackStoresAndBroadcast, resolveNormalizedDocEtopsScope,
+  stageCompanyPackDocsAndFolders, type CompanyPackProfilePreviewInfo
 } from "@features/backup-io/pack-company-restore";
 import {
   resolveActivePackItemIdSet, validateAndBuildMasterPackPayload,
   type InspectedCompanyPackPayload, type ValidatedPackTaskEntry
 } from "@features/backup-io/pack-schemas";
-import { IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
-import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
-import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
-import { idbRunReadwriteTransaction } from "@shared/storage/idb";
 
 export { validateAndBuildMasterPackPayload, type InspectedCompanyPackPayload };
 
@@ -146,6 +140,25 @@ async function buildPackPlan(
   let retiredCount = 0;
   const modifiedTaskTitles: string[] = [];
   const liveDeltaItems: CompanyPackLiveDeltaItem[] = [];
+  const pushDelta = (
+    change: CompanyPackLiveDeltaItem["change"],
+    section: CompanyPackLiveDeltaItem["section"],
+    label: string,
+    detail: string,
+    extra?: { readonly fleets?: readonly string[]; readonly stations?: readonly string[] }
+  ): void => {
+    if (change === "added") newCount += 1;
+    else if (change === "updated") updatedCount += 1;
+    else retiredCount += 1;
+    liveDeltaItems.push({
+      change,
+      section,
+      label,
+      detail,
+      ...(extra?.fleets?.length ? { fleets: extra.fleets } : {}),
+      ...(extra?.stations?.length ? { stations: extra.stations } : {})
+    });
+  };
   const prevMeta = getPhoneLinksPackMeta().find((m) => m.packId === packId);
   const isUpdateInstall = Boolean(
     prevMeta ||
@@ -165,9 +178,8 @@ async function buildPackPlan(
     if (f.packId !== packId) continue;
     if (f.packItemId && activeFolderSet.has(f.packItemId)) prevPackFolders.set(f.packItemId, f);
     else {
-      retiredCount += 1;
       retiredPackFolders.push(f);
-      liveDeltaItems.push({ change: "retired", section: "documents", label: f.name, detail: "FOLDER" });
+      pushDelta("retired", "documents", f.name, "FOLDER");
     }
   }
   const activeIncFolders = manifest.folders.filter((f) => activeFolderSet.has(f.packItemId));
@@ -186,8 +198,7 @@ async function buildPackPlan(
     const prev = prevPackFolders.get(imp.packItemId);
     if (prev) {
       if (prev.name !== cleanName || prev.parentId !== localParentId) {
-        updatedCount += 1;
-        liveDeltaItems.push({ change: "updated", section: "documents", label: cleanName, detail: "FOLDER" });
+        pushDelta("updated", "documents", cleanName, "FOLDER");
       }
       const rec: LocalDocFolder = {
         ...prev, name: cleanName, parentId: localParentId, packId, packItemId: imp.packItemId, updatedAt: nowMs
@@ -197,10 +208,12 @@ async function buildPackPlan(
       folderRemap.set(imp.packItemId, rec.id);
       return;
     }
-    newCount += 1;
-    liveDeltaItems.push({ change: "added", section: "documents", label: cleanName, detail: "FOLDER" });
-    const sibling = [...untouchedFolders, ...activePackFolders].find(
-      (f) => f.parentId === localParentId && normalizeFolderKey(f.name) === normalizeFolderKey(cleanName)
+    pushDelta("added", "documents", cleanName, "FOLDER");
+    const sibling = activePackFolders.find(
+      (f) =>
+        f.packId === packId &&
+        f.parentId === localParentId &&
+        normalizeFolderKey(f.name) === normalizeFolderKey(cleanName)
     );
     if (sibling) {
       folderRemap.set(imp.id, sibling.id);
@@ -234,14 +247,9 @@ async function buildPackPlan(
     if (d.packId !== packId) continue;
     if (d.packItemId && activeDocSet.has(d.packItemId)) prevPackDocs.set(d.packItemId, d);
     else {
-      retiredCount += 1;
       retiredPackDocs.push(d);
-      liveDeltaItems.push({
-        change: "retired",
-        section: "documents",
-        label: d.title,
-        detail: `${d.kind.toUpperCase()} • ${d.ataChapter}`,
-        ...(!d.isGeneral && d.effectivity.length > 0 ? { fleets: d.effectivity } : {})
+      pushDelta("retired", "documents", d.title, `${d.kind.toUpperCase()} • ${d.ataChapter}`, {
+        ...(!d.isGeneral ? { fleets: d.effectivity } : {})
       });
     }
   }
@@ -256,14 +264,7 @@ async function buildPackPlan(
     const docDetail = `${d.meta.kind.toUpperCase()} • ${cleanAta}${isGen ? "" : ` • ${eff.join(", ")}`}`;
     const ex = prevPackDocs.get(d.packItemId);
     if (!ex) {
-      newCount += 1;
-      liveDeltaItems.push({
-        change: "added",
-        section: "documents",
-        label: cleanTitle,
-        detail: docDetail,
-        ...(eff.length > 0 ? { fleets: eff } : {})
-      });
+      pushDelta("added", "documents", cleanTitle, docDetail, { fleets: eff });
       continue;
     }
     const incScope = resolveNormalizedDocEtopsScope(isGen, d.meta.etopsScope);
@@ -276,16 +277,9 @@ async function buildPackPlan(
       JSON.stringify(ex.effectivity) !== JSON.stringify(eff) ||
       !areDocEtopsScopesEqual(ex.etopsScope, incScope) ||
       (ex.folderId ?? null) !== mappedFid ||
-      Boolean(ex.pinned) !== Boolean(d.meta.pinned)
+      getRawCompanyDocPackPinned(ex) !== Boolean(d.meta.pinned)
     ) {
-      updatedCount += 1;
-      liveDeltaItems.push({
-        change: "updated",
-        section: "documents",
-        label: cleanTitle,
-        detail: docDetail,
-        ...(eff.length > 0 ? { fleets: eff } : {})
-      });
+      pushDelta("updated", "documents", cleanTitle, docDetail, { fleets: eff });
     }
   }
 
@@ -297,13 +291,8 @@ async function buildPackPlan(
     if (t.packItemId && activeTaskSet.has(t.packItemId)) {
       prevPackTasks.set(t.packItemId, t);
     } else {
-      retiredCount += 1;
-      liveDeltaItems.push({
-        change: "retired",
-        section: "tasks",
-        label: t.title,
-        detail: `TASK • ${t.ataChapter}`,
-        ...(!t.allFleets && t.effectivity.length > 0 ? { fleets: t.effectivity } : {})
+      pushDelta("retired", "tasks", t.title, `TASK • ${t.ataChapter}`, {
+        ...(!t.allFleets ? { fleets: t.effectivity } : {})
       });
       if (isTaskEditedLocally(t)) {
         modifiedTaskTitles.push(t.title);
@@ -321,27 +310,13 @@ async function buildPackPlan(
     const taskFleets = built.allFleets ? undefined : built.effectivity;
     const taskDetail = `TASK • ${built.ataChapter}${taskFleets?.length ? ` • ${taskFleets.join(", ")}` : ""}`;
     if (!prev) {
-      newCount += 1;
-      liveDeltaItems.push({
-        change: "added",
-        section: "tasks",
-        label: built.title,
-        detail: taskDetail,
-        ...(taskFleets?.length ? { fleets: taskFleets } : {})
-      });
+      pushDelta("added", "tasks", built.title, taskDetail, { ...(taskFleets ? { fleets: taskFleets } : {}) });
       nextTasks.push(built);
       continue;
     }
     const sameFp = computeCanonicalTaskFingerprint(prev) === computeCanonicalTaskFingerprint(built);
     if (!sameFp) {
-      updatedCount += 1;
-      liveDeltaItems.push({
-        change: "updated",
-        section: "tasks",
-        label: built.title,
-        detail: taskDetail,
-        ...(taskFleets?.length ? { fleets: taskFleets } : {})
-      });
+      pushDelta("updated", "tasks", built.title, taskDetail, { ...(taskFleets ? { fleets: taskFleets } : {}) });
       const edited = prev.packBaselineFingerprint ? isTaskEditedLocally(prev) : true;
       if (edited) {
         modifiedTaskTitles.push(prev.title);
@@ -389,13 +364,8 @@ async function buildPackPlan(
       if (x.packId !== packId) continue;
       if (x.packItemId && activeSet.has(x.packItemId)) prevMap.set(x.packItemId, x);
       else {
-        retiredCount += 1;
-        liveDeltaItems.push({
-          change: "retired",
-          section: "phone_links",
-          label: labelRec(x),
-          detail: `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`,
-          ...(x.stations?.length ? { stations: x.stations } : {})
+        pushDelta("retired", "phone_links", labelRec(x), `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`, {
+          ...(x.stations ? { stations: x.stations } : {})
         });
       }
     }
@@ -405,28 +375,14 @@ async function buildPackPlan(
       const prev = prevMap.get(inc.packItemId);
       const det = `${kindTag} • ${inc.category} • ${inc.stations.join(", ")}`;
       if (!prev) {
-        newCount += 1;
-        liveDeltaItems.push({
-          change: "added",
-          section: "phone_links",
-          label: labelInc(inc),
-          detail: det,
-          stations: inc.stations
-        });
+        pushDelta("added", "phone_links", labelInc(inc), det, { stations: inc.stations });
       } else if (
         coreDiffer(prev, inc) ||
         prev.description !== inc.description ||
         (prev.category ?? "") !== inc.category ||
         JSON.stringify(prev.stations ?? []) !== JSON.stringify(inc.stations)
       ) {
-        updatedCount += 1;
-        liveDeltaItems.push({
-          change: "updated",
-          section: "phone_links",
-          label: labelInc(inc),
-          detail: det,
-          stations: inc.stations
-        });
+        pushDelta("updated", "phone_links", labelInc(inc), det, { stations: inc.stations });
       }
       if (untouched.length + built.length < maxCap) {
         built.push({
@@ -559,63 +515,35 @@ export async function applyCompanyPackRestore(
       }
     ]);
     const companyPlanned = planCompanyPackRosterAndPrefs(payload, nowMs);
-    const nextLotoConfig = planMergedLotoConfig(
+    const nextLotoConfig = planCompanyPackLotoConfig(
       getLotoConfig(),
-      {
-        cbDisplayFormat: manifest.lotoConfig.cbFormatMode,
-        lotoTypes: manifest.lotoConfig.customTypes,
-        customFields: manifest.lotoConfig.customFields,
-        doorDefinitions: manifest.lotoConfig.customDoors
-      },
+      manifest.packId,
+      manifest.lotoConfig,
       nowMs
     );
 
     try {
-      await idbRunReadwriteTransaction(
-        [
-          IDB_STORES.PROFILE_PREFS,
-          IDB_STORES.LOTO_CONFIG,
-          IDB_STORES.TASK_TEMPLATES,
-          IDB_STORES.DOC_FOLDERS,
-          IDB_STORES.DOCS_META
-        ],
-        (tx) => {
-          const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
-          profStore.put({ key: PHONE_BOOK_IDB_KEY, items: plan.nextPhoneBook, updatedAt: nowMs } satisfies StoredPhoneBookRecord);
-          profStore.put({ key: QUICK_LINKS_IDB_KEY, items: plan.nextQuickLinks, updatedAt: nowMs } satisfies StoredQuickLinksRecord);
-          profStore.put({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: nextPackMeta, updatedAt: nowMs } satisfies StoredPhoneLinksPackMetaRecord);
-          profStore.put(companyPlanned.rosterRecord);
-          profStore.put(companyPlanned.prefsRecord);
-          tx.objectStore(IDB_STORES.LOTO_CONFIG).put(nextLotoConfig);
-          const taskStore = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
-          taskStore.clear();
-          for (const t of plan.nextTasks) taskStore.put(t);
-          const fldStore = tx.objectStore(IDB_STORES.DOC_FOLDERS);
-          fldStore.clear();
-          for (const f of staged.nextFolders) fldStore.put(f);
-          const docStore = tx.objectStore(IDB_STORES.DOCS_META);
-          docStore.clear();
-          for (const d of staged.nextDocs) docStore.put(d);
-        }
-      );
+      await commitCompanyPackStoresTx({
+        phones: plan.nextPhoneBook,
+        links: plan.nextQuickLinks,
+        packs: nextPackMeta,
+        rosterRecord: companyPlanned.rosterRecord,
+        prefsRecord: companyPlanned.prefsRecord,
+        lotoConfig: nextLotoConfig,
+        tasks: plan.nextTasks,
+        folders: staged.nextFolders,
+        docs: staged.nextDocs,
+        nowMs
+      });
     } catch (txErr: unknown) {
       await staged.rollbackOpfs();
       throw txErr;
     }
 
     await staged.cleanupOrphanOpfs();
-    await Promise.all([
-      initCompanyPackPrefsStore(),
-      initLotoConfigStore(),
-      initTasksStore(),
-      initPhoneBookStore(),
-      initQuickLinksStore(),
-      initPhoneLinksPackMetaStore(),
-      initDocsStore()
-    ]);
-    await applyFirstRunCompanyPackProfilePrefill(manifest);
-    emitAppEvent("library_changed", { scope: "all" });
-    broadcastTabStoreMutation("all");
+    await reloadCompanyPackStoresAndBroadcast(async () => {
+      await applyFirstRunCompanyPackProfilePrefill(manifest);
+    });
   });
 
   await markDurableUnsavedChange(1);

@@ -1,18 +1,15 @@
 import { strToU8, zipSync } from "fflate";
 import jsQR from "jsqr";
+import { ensurePhoneBookLoaded, ensureQuickLinksLoaded } from "@entities/docs/phone-links";
 import type { LocalDocumentMeta } from "@entities/docs/store";
 import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import {
-  decodeCustomCalcQrPayload,
-  isCustomCalcQrText,
-  openImportFormulaPreviewModal,
-  openShareFormulaQrById
+  decodeCustomCalcQrPayload, isCustomCalcQrText, openImportFormulaPreviewModal, openShareFormulaQrById
 } from "@features/qr-sync/qr-calc";
+import { openDecodedQrCollisionModal } from "@features/qr-sync/qr-pack-collision";
 import {
-  decodePhoneOrLinksQrPayload,
-  isPhoneOrLinksQrText,
-  openPhoneOrLinksQrPreviewModal
+  decodePhoneOrLinksQrPayload, isPhoneOrLinksQrText, openPhoneOrLinksQrPreviewModal
 } from "@features/qr-sync/qr-phone-links";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
 import {
@@ -22,7 +19,7 @@ import {
 } from "@features/qr-sync/qr-payloads";
 import {
   canCopyQrImageToClipboard, cleanupQrPrintSheet, copyQrCanvasImage,
-  downloadQrCanvasPng, mountAndTriggerQrPrint, qrCanvasToPngFile, type QrPrintMeta
+  downloadQrCanvasPng, mountAndTriggerQrPrint, qrCanvasToPngFile, toQrSlug, type QrPrintMeta
 } from "@features/qr-sync/qr-print";
 import { openExternalZipUrlConfirmModal, parseSafeLibraryZipUrl } from "@features/qr-sync/qr-zip-url";
 import { APP_VERSION, LIMITS } from "@shared/config/constants";
@@ -65,12 +62,7 @@ function stopCameraTracks(stream: MediaStream | null): void {
   }
 }
 
-function makeSafeSlug(fileBaseName: string): string {
-  return (
-    fileBaseName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) ||
-    "downlock-item"
-  );
-}
+const makeSafeSlug = (fileBaseName: string): string => toQrSlug(fileBaseName, "downlock-item");
 
 export async function shareSingleItemLibraryZipFallback(
   fileBaseName: string,
@@ -179,52 +171,45 @@ export function openQrShareCodeModal(options: {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions qr-modal-actions";
+      const mkQrBtn = (id: string | undefined, txt: string, fn: () => void): HTMLButtonElement => {
+        const b = document.createElement("button");
+        b.type = "button";
+        if (id) b.id = id;
+        b.className = "btn-secondary";
+        b.textContent = txt;
+        b.addEventListener("click", fn);
+        return b;
+      };
 
-      const printBtn = document.createElement("button");
-      printBtn.type = "button";
-      printBtn.className = "btn-secondary";
-      printBtn.textContent = "PRINT QR";
-      printBtn.addEventListener("click", () => {
-        activePrintCleanup = mountAndTriggerQrPrint({
-          qrText: options.qrText,
-          title: options.title,
-          ...(options.subtitle ? { subtitle: options.subtitle } : {}),
-          ...(options.printMeta ? { printMeta: options.printMeta } : {}),
-          includeBackupCode: Boolean(includeBackupChk?.checked)
-        });
-      });
-      actions.appendChild(printBtn);
+      actions.appendChild(
+        mkQrBtn(undefined, "PRINT QR", () => {
+          activePrintCleanup = mountAndTriggerQrPrint({
+            qrText: options.qrText,
+            title: options.title,
+            ...(options.subtitle ? { subtitle: options.subtitle } : {}),
+            ...(options.printMeta ? { printMeta: options.printMeta } : {}),
+            includeBackupCode: Boolean(includeBackupChk?.checked)
+          });
+        })
+      );
 
       if (options.alwaysShowCopyImage || canCopyQrImageToClipboard()) {
-        const copyImgBtn = document.createElement("button");
-        copyImgBtn.type = "button";
-        copyImgBtn.id = "btn-qr-copy-image";
-        copyImgBtn.className = "btn-secondary";
-        copyImgBtn.textContent = "COPY QR IMAGE";
-        copyImgBtn.addEventListener("click", () => {
-          void copyQrCanvasImage(canvas);
-        });
-        actions.appendChild(copyImgBtn);
+        actions.appendChild(
+          mkQrBtn("btn-qr-copy-image", "COPY QR IMAGE", () => {
+            void copyQrCanvasImage(canvas);
+          })
+        );
       }
 
       if (options.allowSavePng !== false) {
-        const savePngBtn = document.createElement("button");
-        savePngBtn.type = "button";
-        savePngBtn.id = "btn-qr-save-png";
-        savePngBtn.className = "btn-secondary";
-        savePngBtn.textContent = "SAVE QR PNG";
-        savePngBtn.addEventListener("click", () => {
-          downloadQrCanvasPng(canvas, options.title);
-        });
-        actions.appendChild(savePngBtn);
+        actions.appendChild(
+          mkQrBtn("btn-qr-save-png", "SAVE QR PNG", () => {
+            downloadQrCanvasPng(canvas, options.title);
+          })
+        );
       }
 
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "DONE";
-      closeBtn.addEventListener("click", handle.close);
-      actions.appendChild(closeBtn);
+      actions.appendChild(mkQrBtn(undefined, "DONE", handle.close));
       bodyEl.appendChild(actions);
     }
   });
@@ -365,25 +350,14 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
     }
     const currentStream = stream;
     stream = null;
-    await torchCtrl.reset();
-    stopCameraTracks(currentStream);
-  };
-
-  const stopAllSyncOrSettle = (): void => {
-    stopped = true;
-    if (scanTimer) {
-      clearTimeout(scanTimer);
-      scanTimer = null;
-    }
-    if (workCanvasRef) {
-      workCanvasRef.width = 0;
-      workCanvasRef.height = 0;
-    }
-    const currentStream = stream;
-    stream = null;
-    void torchCtrl.reset().finally(() => {
+    try {
+      await torchCtrl.reset();
+    } finally {
       stopCameraTracks(currentStream);
-    });
+    }
+  };
+  const stopAllSyncOrSettle = (): void => {
+    void stopAllAsync();
   };
 
   let closeModalRef: (() => void) | null = null;
@@ -527,6 +501,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
               rejectScan(plRes.error);
               return;
             }
+            await Promise.all([ensurePhoneBookLoaded(), ensureQuickLinksLoaded()]);
             await stopAllAsync();
             handle.close();
             openPhoneOrLinksQrPreviewModal(plRes.payload);
@@ -536,6 +511,20 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
 
         const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
+          if (decoded.packCollision && options.expectedKind !== "crew_unlock") {
+            await stopAllAsync();
+            handle.close();
+            openDecodedQrCollisionModal({
+              ...(decoded.collisionKindLabel ? { kindLabel: decoded.collisionKindLabel } : {}),
+              ...(decoded.collisionSummary ? { itemSummary: decoded.collisionSummary } : {}),
+              applyPersonalCopy: async () => {
+                const res = await decodeAndApplyQrPayload(trimmedVal, { onPackCollision: "save_personal_copy" });
+                if (res.ok) options.onDecoded?.(res);
+                return res;
+              }
+            });
+            return;
+          }
           rejectScan(decoded.error);
           return;
         }

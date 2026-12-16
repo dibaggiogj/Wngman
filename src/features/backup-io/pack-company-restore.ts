@@ -1,17 +1,41 @@
+import type { StoredLocalDocPrefsRecord } from "@entities/docs/local-doc-prefs";
+import { buildDetachedPersonalLabel } from "@entities/docs/pack-detach";
 import {
+  initPhoneBookStore,
+  initPhoneLinksPackMetaStore,
+  initQuickLinksStore,
+  PHONE_BOOK_IDB_KEY,
+  PHONE_LINKS_PACK_META_IDB_KEY,
+  QUICK_LINKS_IDB_KEY,
+  type PhoneContactRecord,
+  type PhoneLinksPackCategoryMeta,
+  type QuickLinkRecord,
+  type StoredPhoneBookRecord,
+  type StoredPhoneLinksPackMetaRecord,
+  type StoredQuickLinksRecord
+} from "@entities/docs/phone-links";
+import {
+  initDocsStore,
   LIB_DOCS_DIR,
   normalizeQuickRefCardBody,
   type LocalDocFolder,
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
+  initLotoConfigStore,
+  planMergedLotoConfig,
+  type LotoConfigRecord
+} from "@entities/loto-config/store";
+import {
   COMPANY_ETOPS_PREFS_IDB_KEY,
   COMPANY_FLEET_ROSTER_IDB_KEY,
   getCompanyEtopsPrefs,
+  getCompanyFleetRoster,
   initCompanyPackPrefsStore,
-  planPackRosterAndEtopsRecords,
   sanitizeCompanyEtopsPrefsRecord,
   sanitizeCompanyFleetRosterEntries,
+  sanitizeOptionalPackName,
+  sanitizeOptionalPackVersion,
   type CompanyFleetRosterEntry,
   type StoredCompanyEtopsPrefsRecord,
   type StoredCompanyFleetRosterRecord
@@ -21,6 +45,13 @@ import {
   isProfileUnlocked,
   updateProfile
 } from "@entities/profile/store";
+import {
+  computeCanonicalTaskFingerprint,
+  initTasksStore,
+  sanitizeTaskRecord,
+  type TaskConflictResolution,
+  type TaskTemplateRecord
+} from "@entities/tasks/store";
 import { sanitizeKnownCompanyFleets } from "@features/backup-io/pack-etops-roster";
 import type {
   InspectedCompanyPackPayload,
@@ -30,21 +61,30 @@ import {
   getCarrierOptionByCode,
   sanitizeCarrierFilterCodes
 } from "@shared/config/carriers";
-import { ATA_CHAPTERS } from "@shared/config/constants";
+import {
+  ATA_CHAPTERS,
+  IDB_STORES
+} from "@shared/config/constants";
 import {
   COMMERCIAL_OEM_GROUPS,
   GA_OEM_GROUPS,
-  normalizeFleetCode
+  normalizeFleetCode,
+  sortFleetCodes
 } from "@shared/config/fleets";
 import {
   DEFAULT_ETOPS_ATA_PRESET,
   isDefaultAllEtopsScope,
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
+  type EtopsControlVisibility,
   type EtopsMode,
   type EtopsScopeValue
 } from "@shared/lib/etops-rules";
+import { emitAppEvent } from "@shared/lib/events";
 import { makeId } from "@shared/lib/format";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
+import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
+import { idbRunReadwriteTransaction } from "@shared/storage/idb";
 import { deleteLocalBinary, readLocalBinary, writeLocalBinary } from "@shared/storage/opfs";
 
 const COMMERCIAL_FLEET_SET = new Set<string>(
@@ -198,15 +238,100 @@ export function planCompanyPackRosterAndPrefs(
     packId: manifest.packId
   }));
 
-  return planPackRosterAndEtopsRecords({
-    packId: manifest.packId,
-    incomingRoster,
-    incomingMode: etopsMode,
-    incomingAtaChapters,
-    incomingCompanyFleets: companyFleets,
-    incomingCarrierFilter: carrierCodes[0] ?? null,
+  const retainedOtherPacks = getCompanyFleetRoster().filter(
+    (r) => r.packId && r.packId !== manifest.packId
+  );
+  const mergedRoster = sanitizeCompanyFleetRosterEntries([
+    ...retainedOtherPacks,
+    ...sanitizeCompanyFleetRosterEntries(incomingRoster, manifest.packId)
+  ]);
+
+  const prevPrefs = getCompanyEtopsPrefs();
+  const wasEtopsLocked = Boolean(
+    prevPrefs.activePackId && prevPrefs.etopsMode === "by_tail"
+  );
+  const samePackAndMode =
+    prevPrefs.activePackId === manifest.packId &&
+    prevPrefs.etopsMode === etopsMode;
+  const etopsControl: EtopsControlVisibility =
+    etopsMode === "by_tail"
+      ? "show"
+      : wasEtopsLocked
+        ? "show"
+        : samePackAndMode && prevPrefs.etopsControlManualOverride
+          ? prevPrefs.etopsControl
+          : "hide";
+
+  return {
+    rosterRecord: {
+      key: COMPANY_FLEET_ROSTER_IDB_KEY,
+      entries: mergedRoster,
+      updatedAt: nowMs
+    },
+    prefsRecord: {
+      key: COMPANY_ETOPS_PREFS_IDB_KEY,
+      etopsControl,
+      etopsControlManualOverride:
+        etopsMode !== "by_tail" &&
+        samePackAndMode &&
+        prevPrefs.etopsControlManualOverride,
+      activePackId: manifest.packId,
+      activePackName:
+        sanitizeOptionalPackName(manifest.packName) ??
+        manifest.packId.toUpperCase(),
+      activePackVersion: sanitizeOptionalPackVersion(manifest.version) ?? "1.0",
+      etopsMode,
+      etopsAtaChapters:
+        etopsMode === "by_tail"
+          ? normalizeEtopsAtaChaptersList(incomingAtaChapters)
+          : [],
+      companyFleets: sortFleetCodes(companyFleets),
+      carrierFilter: carrierCodes[0] ?? null,
+      updatedAt: nowMs
+    }
+  };
+}
+
+export function planCompanyPackLotoConfig(
+  baseConfig: LotoConfigRecord,
+  packId: string,
+  packLoto: ValidatedMasterPackManifest["lotoConfig"],
+  nowMs: number
+): LotoConfigRecord {
+  const keptBase: LotoConfigRecord = {
+    ...baseConfig,
+    lotoTypes: baseConfig.lotoTypes.filter(
+      (t) => t.isBuiltIn || t.packId !== packId
+    ),
+    customFields: baseConfig.customFields.filter((f) => f.packId !== packId),
+    doorDefinitions: baseConfig.doorDefinitions.filter(
+      (d) => d.isBuiltIn || d.packId !== packId
+    )
+  };
+  return planMergedLotoConfig(
+    {
+      ...keptBase,
+      lotoTypes: keptBase.lotoTypes.filter((t) => Boolean(t.isBuiltIn)),
+      customFields: [],
+      doorDefinitions: keptBase.doorDefinitions.filter((d) => Boolean(d.isBuiltIn))
+    },
+    {
+      cbDisplayFormat: packLoto.cbFormatMode,
+      lotoTypes: [
+        ...packLoto.customTypes.map((t) => ({ ...t, packId })),
+        ...keptBase.lotoTypes.filter((t) => !t.isBuiltIn)
+      ],
+      customFields: [
+        ...packLoto.customFields.map((f) => ({ ...f, packId })),
+        ...keptBase.customFields
+      ],
+      doorDefinitions: [
+        ...packLoto.customDoors.map((d) => ({ ...d, packId })),
+        ...keptBase.doorDefinitions.filter((d) => !d.isBuiltIn)
+      ]
+    },
     nowMs
-  });
+  );
 }
 
 export async function applyFirstRunCompanyPackProfilePrefill(
@@ -241,23 +366,46 @@ export async function applyFirstRunCompanyPackProfilePrefill(
 export function sanitizeBackupCompanyRecords(
   rawRoster: unknown,
   rawPrefs: unknown,
-  nowMs: number
+  nowMs: number,
+  rawPackMeta?: readonly {
+    readonly packId?: string;
+    readonly packName?: string;
+    readonly version?: string;
+  }[]
 ): {
   readonly rosterRecord: StoredCompanyFleetRosterRecord | null;
   readonly prefsRecord: StoredCompanyEtopsPrefsRecord | null;
 } {
+  const primaryMeta = rawPackMeta?.[0];
   const rosterRecord: StoredCompanyFleetRosterRecord | null =
     rawRoster !== undefined
       ? {
           key: COMPANY_FLEET_ROSTER_IDB_KEY,
-          entries: sanitizeCompanyFleetRosterEntries(rawRoster),
+          entries: sanitizeCompanyFleetRosterEntries(
+            rawRoster,
+            primaryMeta?.packId
+          ),
           updatedAt: nowMs
         }
       : null;
   const prefsRecord: StoredCompanyEtopsPrefsRecord | null =
     rawPrefs !== undefined
-      ? sanitizeCompanyEtopsPrefsRecord(rawPrefs, nowMs)
-      : null;
+      ? sanitizeCompanyEtopsPrefsRecord(rawPrefs, nowMs, {
+          packId: primaryMeta?.packId ?? null,
+          packName: primaryMeta?.packName ?? null,
+          version: primaryMeta?.version ?? null
+        })
+      : primaryMeta?.packId
+        ? sanitizeCompanyEtopsPrefsRecord(
+            { activePackId: primaryMeta.packId },
+            nowMs,
+            {
+              packId: primaryMeta.packId,
+              packName: primaryMeta.packName ?? null,
+              version: primaryMeta.version ?? null
+            }
+          )
+        : null;
   return { rosterRecord, prefsRecord };
 }
 
@@ -384,23 +532,18 @@ export async function stageCompanyPackDocsAndFolders(
   const survivingOpfs = new Set(nextDocs.map((d) => d.opfsPath).filter(Boolean));
 
   const usedFolders = new Set(nextDocs.map((d) => d.folderId).filter(Boolean));
-  const keptRetired: LocalDocFolder[] = [];
-  for (const sub of plan.retiredPackFolders.filter((f) => f.parentId !== null)) {
-    if (usedFolders.has(sub.id)) {
-      keptRetired.push({ id: sub.id, name: sub.name, parentId: sub.parentId, createdAt: sub.createdAt, updatedAt: nowMs });
-    }
-  }
+  const keptRetiredSub = plan.retiredPackFolders
+    .filter((f) => f.parentId !== null && usedFolders.has(f.id))
+    .map((f) => ({ id: f.id, name: f.name, parentId: f.parentId, createdAt: f.createdAt, updatedAt: nowMs }));
   const subParents = new Set(
-    [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetired]
+    [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetiredSub]
       .map((f) => f.parentId)
       .filter(Boolean)
   );
-  for (const root of plan.retiredPackFolders.filter((f) => f.parentId === null)) {
-    if (usedFolders.has(root.id) || subParents.has(root.id)) {
-      keptRetired.push({ id: root.id, name: root.name, parentId: null, createdAt: root.createdAt, updatedAt: nowMs });
-    }
-  }
-  const nextFolders = [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetired];
+  const keptRetiredRoot = plan.retiredPackFolders
+    .filter((f) => f.parentId === null && (usedFolders.has(f.id) || subParents.has(f.id)))
+    .map((f) => ({ id: f.id, name: f.name, parentId: null, createdAt: f.createdAt, updatedAt: nowMs }));
+  const nextFolders = [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetiredSub, ...keptRetiredRoot];
 
   return {
     nextDocs,
@@ -412,6 +555,130 @@ export async function stageCompanyPackDocsAndFolders(
       }
     }
   };
+}
+
+export function planTaskTemplatesRestore(
+  incoming: readonly Partial<TaskTemplateRecord>[],
+  existing: readonly TaskTemplateRecord[],
+  resolution: TaskConflictResolution = "keep_both"
+): {
+  readonly nextTasks: readonly TaskTemplateRecord[];
+  readonly importedCount: number;
+  readonly autoMergedIdenticalCount: number;
+  readonly conflictingTitles: readonly string[];
+} {
+  const byId = new Map<string, TaskTemplateRecord>();
+  const byTitle = new Map<string, TaskTemplateRecord>();
+  for (const loc of existing) {
+    byId.set(loc.id, loc);
+    if (!byTitle.has(loc.title)) byTitle.set(loc.title, loc);
+  }
+  let importedCount = 0;
+  let autoMergedIdenticalCount = 0;
+  const conflictingTitles: string[] = [];
+
+  for (const raw of incoming) {
+    if (!raw || typeof raw.title !== "string" || !raw.title.trim()) continue;
+    const clean = sanitizeTaskRecord({ ...raw, title: raw.title });
+    if (!clean) continue;
+
+    const localMatch = byId.get(clean.id) ?? byTitle.get(clean.title);
+    if (!localMatch) {
+      byId.set(clean.id, clean);
+      byTitle.set(clean.title, clean);
+      importedCount += 1;
+      continue;
+    }
+    if (computeCanonicalTaskFingerprint(localMatch) === computeCanonicalTaskFingerprint(clean)) {
+      autoMergedIdenticalCount += 1;
+      continue;
+    }
+    conflictingTitles.push(localMatch.title);
+    const cannotOverwriteCompany =
+      hasCompanyPackOwnership(localMatch) && !hasCompanyPackOwnership(clean);
+    if (resolution === "overwrite" && !cannotOverwriteCompany) {
+      const overwritten: TaskTemplateRecord = { ...clean, id: localMatch.id };
+      byId.set(localMatch.id, overwritten);
+      byTitle.set(overwritten.title, overwritten);
+    } else {
+      let freshId = makeId("task");
+      while (byId.has(freshId)) freshId = makeId("task");
+      const title = cannotOverwriteCompany
+        ? buildDetachedPersonalLabel(clean.title, new Set(byTitle.keys()), 72)
+        : clean.title;
+      const copy: TaskTemplateRecord = { ...clean, id: freshId, title };
+      byId.set(freshId, copy);
+      byTitle.set(title, copy);
+    }
+    importedCount += 1;
+  }
+
+  return {
+    nextTasks: Array.from(byId.values()).sort((a, b) => a.title.localeCompare(b.title)),
+    importedCount,
+    autoMergedIdenticalCount,
+    conflictingTitles: Array.from(new Set(conflictingTitles))
+  };
+}
+
+export async function commitCompanyPackStoresTx(params: {
+  readonly phones: readonly PhoneContactRecord[];
+  readonly links: readonly QuickLinkRecord[];
+  readonly packs: readonly PhoneLinksPackCategoryMeta[];
+  readonly localDocPrefs?: StoredLocalDocPrefsRecord;
+  readonly rosterRecord: StoredCompanyFleetRosterRecord;
+  readonly prefsRecord: StoredCompanyEtopsPrefsRecord;
+  readonly lotoConfig: LotoConfigRecord;
+  readonly tasks: readonly TaskTemplateRecord[];
+  readonly folders: readonly LocalDocFolder[];
+  readonly docs: readonly LocalDocumentMeta[];
+  readonly nowMs: number;
+}): Promise<void> {
+  await idbRunReadwriteTransaction(
+    [
+      IDB_STORES.PROFILE_PREFS,
+      IDB_STORES.LOTO_CONFIG,
+      IDB_STORES.TASK_TEMPLATES,
+      IDB_STORES.DOC_FOLDERS,
+      IDB_STORES.DOCS_META
+    ],
+    (tx) => {
+      const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
+      profStore.put({ key: PHONE_BOOK_IDB_KEY, items: params.phones, updatedAt: params.nowMs } satisfies StoredPhoneBookRecord);
+      profStore.put({ key: QUICK_LINKS_IDB_KEY, items: params.links, updatedAt: params.nowMs } satisfies StoredQuickLinksRecord);
+      profStore.put({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: params.packs, updatedAt: params.nowMs } satisfies StoredPhoneLinksPackMetaRecord);
+      if (params.localDocPrefs) profStore.put(params.localDocPrefs);
+      profStore.put(params.rosterRecord);
+      profStore.put(params.prefsRecord);
+      tx.objectStore(IDB_STORES.LOTO_CONFIG).put(params.lotoConfig);
+      const taskStore = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
+      taskStore.clear();
+      for (const t of params.tasks) taskStore.put(t);
+      const fldStore = tx.objectStore(IDB_STORES.DOC_FOLDERS);
+      fldStore.clear();
+      for (const f of params.folders) fldStore.put(f);
+      const docStore = tx.objectStore(IDB_STORES.DOCS_META);
+      docStore.clear();
+      for (const d of params.docs) docStore.put(d);
+    }
+  );
+}
+
+export async function reloadCompanyPackStoresAndBroadcast(
+  beforeBroadcast?: () => Promise<void>
+): Promise<void> {
+  await Promise.all([
+    initCompanyPackPrefsStore(),
+    initLotoConfigStore(),
+    initTasksStore(),
+    initPhoneBookStore(),
+    initQuickLinksStore(),
+    initPhoneLinksPackMetaStore(),
+    initDocsStore()
+  ]);
+  await beforeBroadcast?.();
+  emitAppEvent("library_changed", { scope: "all" });
+  broadcastTabStoreMutation("all");
 }
 
 export {
