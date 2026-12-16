@@ -23,6 +23,7 @@ import {
   formatTime24,
   getStationTimezone
 } from "@shared/lib/format";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -42,31 +43,23 @@ export function createPermissionsCard(): {
     disclosureMode: "chevron"
   });
 
-  const statusRow = document.createElement("div");
-  statusRow.className = "perm-status-row";
-
-  const micPill = document.createElement("span");
-  micPill.className = "perm-pill perm-prompt";
-  const camPill = document.createElement("span");
-  camPill.className = "perm-pill perm-prompt";
+  const statusRow = createDomEl("div", "perm-status-row");
+  const micPill = createDomEl("span", "perm-pill perm-prompt");
+  const camPill = createDomEl("span", "perm-pill perm-prompt");
   statusRow.append(micPill, camPill);
 
-  const checkBtn = document.createElement("button");
-  checkBtn.type = "button";
-  checkBtn.className = "btn-secondary btn-full";
-  checkBtn.textContent = "PRE-CHECK MIC & CAMERA";
+  const checkBtn = createDomBtn(
+    "btn-secondary btn-full",
+    "PRE-CHECK MIC & CAMERA"
+  );
 
-  const permGuideWrap = document.createElement("div");
-  permGuideWrap.className = "perm-guide-tip-wrap";
+  const permGuideWrap = createDomEl("div", "perm-guide-tip-wrap");
   permGuideWrap.style.display = "flex";
   permGuideWrap.style.flexDirection = "column";
   permGuideWrap.style.gap = "8px";
 
-  const guideHead = document.createElement("div");
-  guideHead.className = "doc-bucket-head";
-
-  const stepsWrap = document.createElement("div");
-  stepsWrap.className = "guide-steps-list";
+  const guideHead = createDomEl("div", "doc-bucket-head");
+  const stepsWrap = createDomEl("div", "guide-steps-list");
 
   permGuideWrap.append(guideHead, stepsWrap);
   tagOptionalWorkTipBlock(permGuideWrap, { appendFooter: true });
@@ -82,14 +75,11 @@ export function createPermissionsCard(): {
         );
         stepsWrap.innerHTML = "";
         guideInfo.steps.forEach((step, idx) => {
-          const row = document.createElement("div");
-          row.className = "guide-step";
-          const num = document.createElement("span");
-          num.className = "guide-step-num";
-          num.textContent = String(idx + 1);
-          const txt = document.createElement("span");
-          txt.textContent = step;
-          row.append(num, txt);
+          const row = createDomEl("div", "guide-step");
+          row.append(
+            createDomEl("span", "guide-step-num", String(idx + 1)),
+            createDomEl("span", undefined, step)
+          );
           stepsWrap.appendChild(row);
         });
       })
@@ -186,20 +176,15 @@ function createRecapFieldRow(
   value: string,
   slashed = false
 ): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "history-recap-row";
-
-  const lbl = document.createElement("span");
-  lbl.className = "history-recap-label";
-  lbl.textContent = label;
-
-  const val = document.createElement("span");
-  val.className = slashed
-    ? "history-recap-val slashed-nums"
-    : "history-recap-val";
-  val.textContent = value;
-
-  row.append(lbl, val);
+  const row = createDomEl("div", "history-recap-row");
+  row.append(
+    createDomEl("span", "history-recap-label", label),
+    createDomEl(
+      "span",
+      slashed ? "history-recap-val slashed-nums" : "history-recap-val",
+      value
+    )
+  );
   return row;
 }
 
@@ -225,19 +210,12 @@ async function copyRecapPlainTextWithFallback(
     title: `${tail} SHIFT RECAP`,
     size: "sm",
     render: (bodyEl, handle) => {
-      const pre = document.createElement("pre");
-      pre.className = "doc-card-pre slashed-nums";
-      pre.textContent = plainText;
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      actions.appendChild(closeBtn);
-      bodyEl.append(pre, actions);
+      const actions = createDomEl("div", "modal-actions");
+      actions.appendChild(createDomBtn("btn-secondary", "CLOSE", handle.close));
+      bodyEl.append(
+        createDomEl("pre", "doc-card-pre slashed-nums", plainText),
+        actions
+      );
     }
   });
 }
@@ -256,78 +234,82 @@ export function createWorkHistoryCard(): {
     disclosureMode: "chevron"
   });
 
-  const actionsBar = document.createElement("div");
-  actionsBar.className = "history-actions-bar";
-
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "btn-secondary btn-xs";
-  clearBtn.textContent = "CLEAR HISTORY";
-  clearBtn.addEventListener("click", () => {
-    void (async () => {
-      const ok = await openConfirmModal({
-        message: "CLEAR ALL 30-DAY LOCAL WORK HISTORY ON THIS DEVICE?",
-        confirmLabel: "DELETE",
-        cancelLabel: "CANCEL",
-        tone: "danger",
-        closeOnBackdrop: false
-      });
-      if (!ok) return;
-      await Promise.all([clearWorkHistory(), clearWorkHistoryShiftRecaps()]);
-      expandedDates.clear();
-      expandedEntryIds.clear();
-      refresh(false);
-      showToast("WORK HISTORY CLEARED", "info");
-    })();
-  });
+  const actionsBar = createDomEl("div", "history-actions-bar");
+  const clearBtn = createDomBtn(
+    "btn-secondary btn-xs",
+    "CLEAR HISTORY",
+    () => {
+      void (async () => {
+        const ok = await openConfirmModal({
+          message: "CLEAR ALL 30-DAY LOCAL WORK HISTORY ON THIS DEVICE?",
+          confirmLabel: "DELETE",
+          cancelLabel: "CANCEL",
+          tone: "danger",
+          closeOnBackdrop: false
+        });
+        if (!ok) return;
+        await Promise.all([clearWorkHistory(), clearWorkHistoryShiftRecaps()]);
+        expandedDates.clear();
+        expandedEntryIds.clear();
+        refresh(false);
+        showToast("WORK HISTORY CLEARED", "info");
+      })();
+    }
+  );
   actionsBar.appendChild(clearBtn);
 
-  const listEl = document.createElement("div");
-  listEl.className = "history-accordion-list";
-
+  const listEl = createDomEl("div", "history-accordion-list");
   shell.bodyEl.append(actionsBar, listEl);
 
   const buildEntryAccordionEl = (entry: WorkHistoryEntry): HTMLElement => {
     const recap = getShiftRecapByHistoryId(entry.id);
     const isEntryOpen = expandedEntryIds.has(entry.id);
 
-    const itemWrap = document.createElement("div");
-    itemWrap.className = isEntryOpen
-      ? "history-entry-card is-open"
-      : "history-entry-card";
+    const itemWrap = createDomEl(
+      "div",
+      isEntryOpen ? "history-entry-card is-open" : "history-entry-card"
+    );
     itemWrap.dataset.historyId = entry.id;
 
-    const headBtn = document.createElement("button");
-    headBtn.type = "button";
-    headBtn.className = "history-entry-head history-tail-chip";
+    const headBtn = createDomBtn(
+      "history-entry-head history-tail-chip",
+      undefined,
+      () => {
+        if (expandedEntryIds.has(entry.id)) expandedEntryIds.delete(entry.id);
+        else expandedEntryIds.add(entry.id);
+        refresh(false);
+      }
+    );
     headBtn.setAttribute("aria-expanded", String(isEntryOpen));
 
-    const leftLead = document.createElement("span");
-    leftLead.className = "history-entry-lead";
-    leftLead.appendChild(
-      createUiIcon(isEntryOpen ? "chevronUp" : "chevronDown")
+    const leftLead = createDomEl("span", "history-entry-lead");
+    leftLead.append(
+      createUiIcon(isEntryOpen ? "chevronUp" : "chevronDown"),
+      createDomEl(
+        "span",
+        "history-entry-tail",
+        `${entry.tail} • ${entry.station}`
+      )
     );
-    const tailTxt = document.createElement("span");
-    tailTxt.className = "history-entry-tail";
-    tailTxt.textContent = `${entry.tail} • ${entry.station}`;
-    leftLead.appendChild(tailTxt);
 
     const entryTz = getStationTimezone(entry.station || getHomeStation3());
-    const rightMeta = document.createElement("span");
-    rightMeta.className = "history-entry-meta slashed-nums";
-    rightMeta.textContent = recap
-      ? `${recap.area} • ${formatTime24(recap.closedAt, entryTz)}`
-      : formatTime24(entry.closedAt, entryTz);
+    headBtn.append(
+      leftLead,
+      createDomEl(
+        "span",
+        "history-entry-meta slashed-nums",
+        recap
+          ? `${recap.area} • ${formatTime24(recap.closedAt, entryTz)}`
+          : formatTime24(entry.closedAt, entryTz)
+      )
+    );
 
-    headBtn.append(leftLead, rightMeta);
+    const recapBody = createDomEl(
+      "div",
+      isEntryOpen ? "history-recap-body" : "history-recap-body hidden"
+    );
 
-    const recapBody = document.createElement("div");
-    recapBody.className = isEntryOpen
-      ? "history-recap-body"
-      : "history-recap-body hidden";
-
-    const fieldsGrid = document.createElement("div");
-    fieldsGrid.className = "history-recap-fields";
+    const fieldsGrid = createDomEl("div", "history-recap-fields");
     fieldsGrid.append(
       createRecapFieldRow("TAIL", recap?.tail ?? entry.tail, true),
       createRecapFieldRow("FLEET", recap?.fleet ?? "---"),
@@ -345,53 +327,44 @@ export function createWorkHistoryCard(): {
       )
     );
 
-    const checklistBox = document.createElement("div");
-    checklistBox.className = "history-recap-checklist";
-    const checklistLbl = document.createElement("div");
-    checklistLbl.className = "history-recap-label";
-    checklistLbl.textContent = "NOTEPAD CHECKLIST";
-    checklistBox.appendChild(checklistLbl);
+    const checklistBox = createDomEl("div", "history-recap-checklist");
+    checklistBox.appendChild(
+      createDomEl("div", "history-recap-label", "NOTEPAD CHECKLIST")
+    );
 
     if (!recap || recap.checklist.length === 0) {
-      const noneEl = document.createElement("div");
-      noneEl.className = "history-recap-empty";
-      noneEl.textContent = "NONE";
-      checklistBox.appendChild(noneEl);
+      checklistBox.appendChild(
+        createDomEl("div", "history-recap-empty", "NONE")
+      );
     } else {
-      const ul = document.createElement("div");
-      ul.className = "history-recap-notes";
+      const ul = createDomEl("div", "history-recap-notes");
       for (const note of recap.checklist) {
-        const line = document.createElement("div");
-        line.className = note.done
-          ? "history-recap-note is-done"
-          : "history-recap-note";
-        line.textContent = `${note.done ? "[x]" : "[ ]"} ${note.text}`;
-        ul.appendChild(line);
+        ul.appendChild(
+          createDomEl(
+            "div",
+            note.done ? "history-recap-note is-done" : "history-recap-note",
+            `${note.done ? "[x]" : "[ ]"} ${note.text}`
+          )
+        );
       }
       checklistBox.appendChild(ul);
     }
 
-    const actionsRow = document.createElement("div");
-    actionsRow.className = "history-recap-actions";
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "btn-secondary history-recap-copy-btn";
-    copyBtn.textContent = "COPY";
-    copyBtn.setAttribute("aria-label", `COPY ${entry.tail} SHIFT RECAP`);
-    copyBtn.addEventListener("click", () => {
-      const plain = formatLocalShiftRecapPlainText(entry, recap);
-      void copyRecapPlainTextWithFallback(entry.tail, plain);
-    });
-    actionsRow.appendChild(copyBtn);
+    const actionsRow = createDomEl("div", "history-recap-actions");
+    actionsRow.appendChild(
+      createDomBtn(
+        "btn-secondary history-recap-copy-btn",
+        "COPY",
+        () => {
+          const plain = formatLocalShiftRecapPlainText(entry, recap);
+          void copyRecapPlainTextWithFallback(entry.tail, plain);
+        },
+        undefined,
+        `COPY ${entry.tail} SHIFT RECAP`
+      )
+    );
 
     recapBody.append(fieldsGrid, checklistBox, actionsRow);
-
-    headBtn.addEventListener("click", () => {
-      if (expandedEntryIds.has(entry.id)) expandedEntryIds.delete(entry.id);
-      else expandedEntryIds.add(entry.id);
-      refresh(false);
-    });
-
     itemWrap.append(headBtn, recapBody);
     return itemWrap;
   };
@@ -408,49 +381,53 @@ export function createWorkHistoryCard(): {
     listEl.innerHTML = "";
 
     if (groups.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      empty.textContent = "NO CLOSED-OUT AIRCRAFT IN THE LAST 30 DAYS";
-      listEl.appendChild(empty);
+      listEl.appendChild(
+        createDomEl(
+          "div",
+          "empty-note",
+          "NO CLOSED-OUT AIRCRAFT IN THE LAST 30 DAYS"
+        )
+      );
       return;
     }
 
     for (const grp of groups) {
-      const box = document.createElement("div");
-      box.className = "history-date-group";
+      const box = createDomEl("div", "history-date-group");
       const isOpen = expandedDates.has(grp.dateKey);
 
-      const dateHead = document.createElement("button");
-      dateHead.type = "button";
-      dateHead.className = "history-date-head slashed-nums";
+      const dateHead = createDomBtn(
+        "history-date-head slashed-nums",
+        undefined,
+        () => {
+          if (expandedDates.has(grp.dateKey)) expandedDates.delete(grp.dateKey);
+          else expandedDates.add(grp.dateKey);
+          refresh(false);
+        }
+      );
       dateHead.setAttribute("aria-expanded", String(isOpen));
 
-      const left = document.createElement("span");
-      left.className = "history-date-lead";
-      left.appendChild(createUiIcon(isOpen ? "chevronUp" : "chevronDown"));
-      const dateTxt = document.createElement("span");
-      dateTxt.textContent = grp.dateKey;
-      left.appendChild(dateTxt);
+      const left = createDomEl("span", "history-date-lead");
+      left.append(
+        createUiIcon(isOpen ? "chevronUp" : "chevronDown"),
+        createDomEl("span", undefined, grp.dateKey)
+      );
 
-      const right = document.createElement("span");
-      right.className = "toolbox-placement-tag slashed-nums";
-      right.textContent = `${grp.entries.length} A/C`;
-      dateHead.append(left, right);
+      dateHead.append(
+        left,
+        createDomEl(
+          "span",
+          "toolbox-placement-tag slashed-nums",
+          `${grp.entries.length} A/C`
+        )
+      );
 
-      const body = document.createElement("div");
-      body.className = isOpen
-        ? "history-date-body"
-        : "history-date-body hidden";
-
+      const body = createDomEl(
+        "div",
+        isOpen ? "history-date-body" : "history-date-body hidden"
+      );
       for (const entry of grp.entries) {
         body.appendChild(buildEntryAccordionEl(entry));
       }
-
-      dateHead.addEventListener("click", () => {
-        if (expandedDates.has(grp.dateKey)) expandedDates.delete(grp.dateKey);
-        else expandedDates.add(grp.dateKey);
-        refresh(false);
-      });
 
       box.append(dateHead, body);
       listEl.appendChild(box);

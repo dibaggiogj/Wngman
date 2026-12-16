@@ -10,7 +10,7 @@ import {
   releaseOffscreenCanvas
 } from "@shared/lib/media-file";
 
-export function resolvePhotoCaptureUtcMs(
+function resolvePhotoCaptureUtcMs(
   context: Pick<PhotoStampContext, "capturedAtMs" | "createdAtMs">,
   fallbackMs = Date.now()
 ): number {
@@ -31,7 +31,7 @@ export function resolvePhotoCaptureUtcMs(
   return Number.isFinite(fallbackMs) && fallbackMs > 0 ? fallbackMs : Date.now();
 }
 
-export function formatLocalStampDateTime(
+function formatLocalStampDateTime(
   tsMs: number,
   stationRaw = ""
 ): string {
@@ -58,8 +58,6 @@ export function formatPhotoLocalWatermark(
     .join(" • ");
 }
 
-export const formatPhotoUtcWatermark = formatPhotoLocalWatermark;
-
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -82,7 +80,7 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
-export function drawWatermarkStripOnContext(
+function drawWatermarkStripOnContext(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,

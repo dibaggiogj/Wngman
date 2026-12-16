@@ -18,6 +18,7 @@ import {
 } from "@features/doc-viewer/pdf-search-engine";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
 
 export const NO_SEARCHABLE_PDF_TEXT_MSG = "NO SEARCHABLE TEXT IN THIS PDF";
@@ -114,24 +115,13 @@ export function mountPdfViewerPane(
     }
   };
 
-  const mkEl = <K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    cls?: string,
+  const mkEl = createDomEl;
+  const mkBtn = (
+    cls: string,
     txt?: string,
-    id?: string
-  ): HTMLElementTagNameMap[K] => {
-    const n = document.createElement(tag);
-    if (id) n.id = id;
-    if (cls) n.className = cls;
-    if (txt !== undefined) n.textContent = txt;
-    return n;
-  };
-  const mkBtn = (cls: string, txt?: string, id?: string, aria?: string): HTMLButtonElement => {
-    const b = mkEl("button", cls, txt, id);
-    b.type = "button";
-    if (aria) b.setAttribute("aria-label", aria);
-    return b;
-  };
+    id?: string,
+    aria?: string
+  ): HTMLButtonElement => createDomBtn(cls, txt, undefined, id, aria);
 
   // 1. PDF Navigation Row (PG X / N pill + Inline Jump + Return-to-Top + Search)
   const navRow = mkEl("div", "pdf-nav-row");

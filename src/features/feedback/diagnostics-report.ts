@@ -335,11 +335,6 @@ export function formatDiagnosticsReportText(
   ].join("\n");
 }
 
-export async function buildDiagnosticsReport(): Promise<string> {
-  const snap = await assembleTechnicalDiagnostics();
-  return formatDiagnosticsReportText(snap);
-}
-
 export async function copyDiagnosticsToClipboard(
   precomputed?: TechnicalDiagnosticsSnapshot
 ): Promise<{

@@ -1,5 +1,6 @@
 import { UNDO_TOAST_MS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import { dismissToast } from "@shared/ui/toast-modal";
 
@@ -58,52 +59,49 @@ function ensureUndoToastDom(): void {
   const existing = document.getElementById("downlock-undo-toast-host");
   if (existing) existing.remove();
 
-  hostEl = document.createElement("div");
-  hostEl.id = "downlock-undo-toast-host";
-  hostEl.className = "undo-toast-host hidden";
+  hostEl = createDomEl(
+    "div",
+    "undo-toast-host hidden",
+    undefined,
+    "downlock-undo-toast-host"
+  );
 
-  pillEl = document.createElement("div");
-  pillEl.id = "downlock-undo-toast";
-  pillEl.className = "undo-toast-pill";
+  pillEl = createDomEl(
+    "div",
+    "undo-toast-pill",
+    undefined,
+    "downlock-undo-toast"
+  );
   pillEl.setAttribute("role", "status");
   pillEl.setAttribute("aria-live", "polite");
 
-  const rowEl = document.createElement("div");
-  rowEl.className = "undo-toast-row";
+  const rowEl = createDomEl("div", "undo-toast-row");
+  const copyEl = createDomEl("div", "undo-toast-copy");
 
-  const copyEl = document.createElement("div");
-  copyEl.className = "undo-toast-copy";
-
-  statusLineEl = document.createElement("div");
-  statusLineEl.className = "undo-toast-status slashed-nums";
-
-  titleLineEl = document.createElement("div");
-  titleLineEl.className = "undo-toast-title";
-
+  statusLineEl = createDomEl("div", "undo-toast-status slashed-nums");
+  titleLineEl = createDomEl("div", "undo-toast-title");
   copyEl.append(statusLineEl, titleLineEl);
 
-  undoBtnEl = document.createElement("button");
-  undoBtnEl.type = "button";
-  undoBtnEl.id = "btn-global-undo-toast";
-  undoBtnEl.className = "undo-toast-btn";
-  undoBtnEl.setAttribute("aria-label", "UNDO");
-  undoBtnEl.appendChild(createUiIcon("undo", { className: "undo-toast-svg" }));
-  const btnText = document.createElement("span");
-  btnText.textContent = "UNDO";
-  undoBtnEl.appendChild(btnText);
-
-  undoBtnEl.addEventListener("click", () => {
-    void triggerGlobalUndoRestore();
-  });
+  undoBtnEl = createDomBtn(
+    "undo-toast-btn",
+    undefined,
+    () => {
+      void triggerGlobalUndoRestore();
+    },
+    "btn-global-undo-toast",
+    "UNDO"
+  );
+  undoBtnEl.append(
+    createUiIcon("undo", { className: "undo-toast-svg" }),
+    createDomEl("span", undefined, "UNDO")
+  );
 
   rowEl.append(copyEl, undoBtnEl);
 
-  const barTrack = document.createElement("div");
-  barTrack.className = "undo-toast-bar-track";
+  const barTrack = createDomEl("div", "undo-toast-bar-track");
   barTrack.setAttribute("aria-hidden", "true");
 
-  barFillEl = document.createElement("div");
-  barFillEl.className = "undo-toast-bar-fill";
+  barFillEl = createDomEl("div", "undo-toast-bar-fill");
   barTrack.appendChild(barFillEl);
 
   pillEl.append(rowEl, barTrack);

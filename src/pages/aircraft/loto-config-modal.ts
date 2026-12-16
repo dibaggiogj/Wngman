@@ -26,6 +26,11 @@ import {
   sortFleetCodes
 } from "@shared/config/fleets";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
+import {
+  createDomBtn,
+  createDomEl as lcEl,
+  createDomFieldGroup
+} from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -40,39 +45,20 @@ import {
 
 export type LotoConfigTab = "items" | "doors";
 
-function lcEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-  id?: string
-): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (id) n.id = id;
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
 function lcBtn(
   className: string,
   label: string,
   onClick?: () => void,
   id?: string
 ): HTMLButtonElement {
-  const b = lcEl("button", className, label || undefined, id);
-  b.type = "button";
-  if (onClick) b.addEventListener("click", onClick);
-  return b;
+  return createDomBtn(className, label || undefined, onClick, id);
 }
 
-function lcField<T extends HTMLElement>(lblTxt: string, id: string, ctrl: T): HTMLDivElement {
-  const grp = lcEl("div", "field-group");
-  const lbl = lcEl("label", undefined, lblTxt);
-  lbl.htmlFor = id;
-  ctrl.id = id;
-  grp.append(lbl, ctrl);
-  return grp;
-}
+const lcField = <T extends HTMLElement>(
+  lblTxt: string,
+  id: string,
+  ctrl: T
+): HTMLDivElement => createDomFieldGroup(lblTxt, ctrl, id);
 
 function lcItemRow(
   title: string,

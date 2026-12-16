@@ -16,6 +16,10 @@ import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatByteSize } from "@shared/lib/format";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import {
+  createDomBtn,
+  createDomEl as mkVEl
+} from "@shared/ui/dom";
+import {
   downloadBlobWithTtl,
   shareOrDownloadGeneratedFile
 } from "@shared/ui/file-share";
@@ -50,31 +54,22 @@ async function readDocExportBlob(doc: LocalDocumentMeta): Promise<Blob | null> {
   return blob;
 }
 
-function mkVEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
 function mkViewerBtn(
   className: string,
   label: string,
   onClick?: () => void,
   ariaLabel?: string
 ): HTMLButtonElement {
-  const b = mkVEl("button", className, label || undefined);
-  b.type = "button";
-  if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
-  if (onClick) b.addEventListener("click", onClick);
-  return b;
+  return createDomBtn(
+    className,
+    label || undefined,
+    onClick,
+    undefined,
+    ariaLabel
+  );
 }
 
-export async function saveLocalDocumentToDevice(
+async function saveLocalDocumentToDevice(
   doc: LocalDocumentMeta
 ): Promise<void> {
   try {

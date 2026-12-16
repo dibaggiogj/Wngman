@@ -16,6 +16,11 @@ import {
 } from "@features/feedback/pending-reports";
 import { APP_BUILD_ID, resolveAppEnv } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import {
+  createDomBtn,
+  createDomEl,
+  createDomFieldGroup
+} from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -26,18 +31,11 @@ function openDiagnosticsReportFallbackModal(report: string): void {
     title: "DIAGNOSTICS REPORT",
     size: "md",
     render: (bodyEl, handle) => {
-      const pre = document.createElement("pre");
-      pre.className = "doc-card-pre";
-      pre.textContent = report;
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "btn-secondary btn-full";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      actions.appendChild(closeBtn);
-      bodyEl.append(pre, actions);
+      const actions = createDomEl("div", "modal-actions");
+      actions.appendChild(
+        createDomBtn("btn-secondary btn-full", "CLOSE", handle.close)
+      );
+      bodyEl.append(createDomEl("pre", "doc-card-pre", report), actions);
     }
   });
 }
@@ -55,197 +53,182 @@ export function mountFeedbackPage(container: HTMLElement): void {
   let flushingPending = false;
 
   // Top Bar: Far-Left Crisp White `[ ← PROFILE ] | FEEDBACK & SUPPORT`
-  const header = document.createElement("div");
-  header.className = "lib-subview-bar fb-top-bar";
+  const header = createDomEl("div", "lib-subview-bar fb-top-bar");
   header.dataset.singleRow = "true";
 
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.id = "btn-feedback-back-profile";
-  backBtn.className = "btn-secondary lib-subview-back-btn";
-  const backLabel = document.createElement("span");
-  backLabel.textContent = "PROFILE";
-  backBtn.append(createUiIcon("arrowLeft"), backLabel);
-  backBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "profile" })
+  const backBtn = createDomBtn(
+    "btn-secondary lib-subview-back-btn",
+    undefined,
+    () => emitAppEvent("navigate", { page: "profile" }),
+    "btn-feedback-back-profile"
+  );
+  backBtn.append(
+    createUiIcon("arrowLeft"),
+    createDomEl("span", undefined, "PROFILE")
   );
 
-  const titleWrap = document.createElement("div");
-  titleWrap.className = "fb-title-cluster";
-  const titleEl = document.createElement("h1");
-  titleEl.className = "lib-subview-title fb-page-title";
-  titleEl.textContent = "FEEDBACK & SUPPORT";
-  const buildMetaEl = document.createElement("span");
-  buildMetaEl.id = "fb-build-identity";
-  buildMetaEl.className = "fb-build-meta slashed-nums";
-  buildMetaEl.textContent = `V${APP_BUILD_ID} • ${resolveAppEnv().toUpperCase()}`;
-  titleWrap.append(titleEl, buildMetaEl);
+  const titleWrap = createDomEl("div", "fb-title-cluster");
+  titleWrap.append(
+    createDomEl("h1", "lib-subview-title fb-page-title", "FEEDBACK & SUPPORT"),
+    createDomEl(
+      "span",
+      "fb-build-meta slashed-nums",
+      `V${APP_BUILD_ID} • ${resolveAppEnv().toUpperCase()}`,
+      "fb-build-identity"
+    )
+  );
   header.append(backBtn, titleWrap);
 
   // Offline Pending Queue Banner (`SAVED OFFLINE • <N> PENDING` + `SEND PENDING`)
-  const pendingBanner = document.createElement("div");
-  pendingBanner.id = "fb-pending-banner";
-  pendingBanner.className = "fb-pending-banner hidden";
-
-  const pendingLabel = document.createElement("span");
-  pendingLabel.id = "fb-pending-label";
-  pendingLabel.className = "fb-pending-label slashed-nums";
-
-  const sendPendingBtn = document.createElement("button");
-  sendPendingBtn.type = "button";
-  sendPendingBtn.id = "btn-feedback-send-pending";
-  sendPendingBtn.className = "btn-secondary fb-send-pending-btn";
-  sendPendingBtn.textContent = "SEND PENDING";
+  const pendingBanner = createDomEl(
+    "div",
+    "fb-pending-banner hidden",
+    undefined,
+    "fb-pending-banner"
+  );
+  const pendingLabel = createDomEl(
+    "span",
+    "fb-pending-label slashed-nums",
+    undefined,
+    "fb-pending-label"
+  );
+  const sendPendingBtn = createDomBtn(
+    "btn-secondary fb-send-pending-btn",
+    "SEND PENDING",
+    undefined,
+    "btn-feedback-send-pending"
+  );
   pendingBanner.append(pendingLabel, sendPendingBtn);
 
   // Unboxed G-5 Standardized Form Stack
-  const formCard = document.createElement("div");
-  formCard.className = "fb-form-stack";
+  const formCard = createDomEl("div", "fb-form-stack");
 
   // 1. Type Chips (Flat G-1 Pills: BUG | SUGGESTION)
-  const typeGroup = document.createElement("div");
-  typeGroup.className = "field-group";
-  const typeLbl = document.createElement("label");
-  typeLbl.textContent = "REPORT TYPE";
-  const typeRow = document.createElement("div");
-  typeRow.className = "fb-tabs-bar";
+  const typeRow = createDomEl("div", "fb-tabs-bar");
   typeRow.dataset.singleRow = "true";
-
-  const bugTypeBtn = document.createElement("button");
-  bugTypeBtn.type = "button";
-  bugTypeBtn.id = "btn-fb-type-bug";
-  bugTypeBtn.className = "fb-tab-btn active";
-  bugTypeBtn.textContent = "BUG";
-
-  const sugTypeBtn = document.createElement("button");
-  sugTypeBtn.type = "button";
-  sugTypeBtn.id = "btn-fb-type-suggestion";
-  sugTypeBtn.className = "fb-tab-btn";
-  sugTypeBtn.textContent = "SUGGESTION";
-
+  const bugTypeBtn = createDomBtn(
+    "fb-tab-btn active",
+    "BUG",
+    undefined,
+    "btn-fb-type-bug"
+  );
+  const sugTypeBtn = createDomBtn(
+    "fb-tab-btn",
+    "SUGGESTION",
+    undefined,
+    "btn-fb-type-suggestion"
+  );
   typeRow.append(bugTypeBtn, sugTypeBtn);
-  typeGroup.append(typeLbl, typeRow);
+  const typeGroup = createDomFieldGroup("REPORT TYPE", typeRow);
 
   // 2. Area Chips (Manual 1-Tap, No Default Required)
-  const areaGroup = document.createElement("div");
-  areaGroup.className = "field-group";
-  const areaLbl = document.createElement("label");
-  areaLbl.textContent = "AREA (OPTIONAL)";
-  const areaGrid = document.createElement("div");
-  areaGrid.className = "fb-chip-grid";
-
+  const areaGrid = createDomEl("div", "fb-chip-grid");
   const areaButtons = new Map<FeedbackAreaId, HTMLButtonElement>();
   for (const area of FEEDBACK_AREAS) {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "fb-chip-btn";
-    chip.dataset.fbArea = area;
-    chip.textContent = area;
-    chip.setAttribute("aria-pressed", "false");
-    chip.addEventListener("click", () => {
+    const chip = createDomBtn("fb-chip-btn", area, () => {
       selectedArea = selectedArea === area ? null : area;
       syncChipStates();
     });
+    chip.dataset.fbArea = area;
+    chip.setAttribute("aria-pressed", "false");
     areaButtons.set(area, chip);
     areaGrid.appendChild(chip);
   }
-  areaGroup.append(areaLbl, areaGrid);
+  const areaGroup = createDomFieldGroup("AREA (OPTIONAL)", areaGrid);
 
   // 3. Optional Context Toggle Chips
-  const flagsGroup = document.createElement("div");
-  flagsGroup.className = "field-group";
-  const flagsLbl = document.createElement("label");
-  flagsLbl.textContent = "CONTEXT (OPTIONAL)";
-  const flagsRow = document.createElement("div");
-  flagsRow.className = "fb-chip-row";
-
-  const offlineFlagBtn = document.createElement("button");
-  offlineFlagBtn.type = "button";
-  offlineFlagBtn.id = "btn-fb-flag-offline";
-  offlineFlagBtn.className = "fb-chip-btn";
-  offlineFlagBtn.textContent = "HAPPENED OFFLINE";
+  const flagsRow = createDomEl("div", "fb-chip-row");
+  const offlineFlagBtn = createDomBtn(
+    "fb-chip-btn",
+    "HAPPENED OFFLINE",
+    undefined,
+    "btn-fb-flag-offline"
+  );
   offlineFlagBtn.setAttribute("aria-pressed", "false");
-
-  const alwaysFlagBtn = document.createElement("button");
-  alwaysFlagBtn.type = "button";
-  alwaysFlagBtn.id = "btn-fb-flag-always";
-  alwaysFlagBtn.className = "fb-chip-btn";
-  alwaysFlagBtn.textContent = "HAPPENS EVERY TIME";
+  const alwaysFlagBtn = createDomBtn(
+    "fb-chip-btn",
+    "HAPPENS EVERY TIME",
+    undefined,
+    "btn-fb-flag-always"
+  );
   alwaysFlagBtn.setAttribute("aria-pressed", "false");
-
   flagsRow.append(offlineFlagBtn, alwaysFlagBtn);
-  flagsGroup.append(flagsLbl, flagsRow);
+  const flagsGroup = createDomFieldGroup("CONTEXT (OPTIONAL)", flagsRow);
 
   // 4. Single Anonymous Prose Description Textarea (Standard #2 autocorrect preserved)
-  const msgGroup = document.createElement("div");
-  msgGroup.className = "field-group";
-  const msgLbl = document.createElement("label");
-  msgLbl.htmlFor = "inp-feedback-description";
-  msgLbl.textContent = "DESCRIPTION";
-  const msgTextarea = document.createElement("textarea");
-  msgTextarea.id = "inp-feedback-description";
-  msgTextarea.className = "prose-free-text";
+  const msgTextarea = createDomEl("textarea", "prose-free-text");
   msgTextarea.rows = 5;
   msgTextarea.maxLength = 2_000;
   msgTextarea.placeholder = "What happened, and what did you tap right before?";
-  msgGroup.append(msgLbl, msgTextarea);
+  const msgGroup = createDomFieldGroup(
+    "DESCRIPTION",
+    msgTextarea,
+    "inp-feedback-description"
+  );
 
   // 5. INCLUDE TECHNICAL DIAGNOSTICS Toggle + Collapsible PREVIEW DIAGNOSTICS + Anonymous Notice
-  const diagSection = document.createElement("div");
-  diagSection.className = "fb-diag-section";
+  const diagSection = createDomEl("div", "fb-diag-section");
+  const diagTopRow = createDomEl("div", "fb-diag-top-row");
 
-  const diagTopRow = document.createElement("div");
-  diagTopRow.className = "fb-diag-top-row";
-
-  const diagLabel = document.createElement("label");
-  diagLabel.className = "backup-cert-toggle-row fb-diag-checkbox";
-  const diagCheckbox = document.createElement("input");
+  const diagLabel = createDomEl(
+    "label",
+    "backup-cert-toggle-row fb-diag-checkbox"
+  );
+  const diagCheckbox = createDomEl(
+    "input",
+    undefined,
+    undefined,
+    "chk-feedback-attach-diagnostics"
+  );
   diagCheckbox.type = "checkbox";
-  diagCheckbox.id = "chk-feedback-attach-diagnostics";
   diagCheckbox.checked = attachDiagnostics;
-  const diagText = document.createElement("span");
-  diagText.textContent = "INCLUDE TECHNICAL DIAGNOSTICS";
-  diagLabel.append(diagCheckbox, diagText);
+  diagLabel.append(
+    diagCheckbox,
+    createDomEl("span", undefined, "INCLUDE TECHNICAL DIAGNOSTICS")
+  );
 
-  const previewToggleBtn = document.createElement("button");
-  previewToggleBtn.type = "button";
-  previewToggleBtn.id = "btn-feedback-preview-toggle";
-  previewToggleBtn.className = "btn-secondary fb-preview-toggle-btn";
-  previewToggleBtn.textContent = "PREVIEW DIAGNOSTICS";
+  const previewToggleBtn = createDomBtn(
+    "btn-secondary fb-preview-toggle-btn",
+    "PREVIEW DIAGNOSTICS",
+    undefined,
+    "btn-feedback-preview-toggle"
+  );
   previewToggleBtn.setAttribute("aria-expanded", "false");
-
   diagTopRow.append(diagLabel, previewToggleBtn);
 
-  const anonNotice = document.createElement("div");
-  anonNotice.id = "fb-anonymous-notice";
-  anonNotice.className = "fb-anon-notice";
+  const anonNotice = createDomEl(
+    "div",
+    "fb-anon-notice",
+    undefined,
+    "fb-anonymous-notice"
+  );
   setNonDanglingText(
     anonNotice,
     "ANONYMOUS — NO NAME, TAIL #, OR NOTES SENT"
   );
 
-  const previewPre = document.createElement("pre");
-  previewPre.id = "fb-diagnostics-preview";
-  previewPre.className = "fb-diag-preview-pre hidden";
-
+  const previewPre = createDomEl(
+    "pre",
+    "fb-diag-preview-pre hidden",
+    undefined,
+    "fb-diagnostics-preview"
+  );
   diagSection.append(diagTopRow, anonNotice, previewPre);
 
   // 6. Actions (Standard #6 Explicit Verbs: SEND REPORT + COPY DIAGNOSTICS)
-  const actionsRow = document.createElement("div");
-  actionsRow.className = "fb-actions-row";
-
-  const sendBtn = document.createElement("button");
-  sendBtn.type = "button";
-  sendBtn.id = "btn-feedback-send";
-  sendBtn.className = "btn-primary fb-action-btn";
-  sendBtn.textContent = "SEND REPORT";
-
-  const copyDiagBtn = document.createElement("button");
-  copyDiagBtn.type = "button";
-  copyDiagBtn.id = "btn-feedback-copy-diagnostics";
-  copyDiagBtn.className = "btn-secondary fb-action-btn";
-  copyDiagBtn.textContent = "COPY DIAGNOSTICS";
-
+  const actionsRow = createDomEl("div", "fb-actions-row");
+  const sendBtn = createDomBtn(
+    "btn-primary fb-action-btn",
+    "SEND REPORT",
+    undefined,
+    "btn-feedback-send"
+  );
+  const copyDiagBtn = createDomBtn(
+    "btn-secondary fb-action-btn",
+    "COPY DIAGNOSTICS",
+    undefined,
+    "btn-feedback-copy-diagnostics"
+  );
   actionsRow.append(sendBtn, copyDiagBtn);
 
   formCard.append(
@@ -277,22 +260,19 @@ export function mountFeedbackPage(container: HTMLElement): void {
     }
   };
 
+  const setChipPressed = (btn: HTMLButtonElement, active: boolean): void => {
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  };
+
   const syncChipStates = (): void => {
-    bugTypeBtn.classList.toggle("active", reportType === "bug");
-    bugTypeBtn.setAttribute("aria-pressed", String(reportType === "bug"));
-    sugTypeBtn.classList.toggle("active", reportType === "suggestion");
-    sugTypeBtn.setAttribute("aria-pressed", String(reportType === "suggestion"));
-
+    setChipPressed(bugTypeBtn, reportType === "bug");
+    setChipPressed(sugTypeBtn, reportType === "suggestion");
     for (const [area, btn] of areaButtons.entries()) {
-      const active = selectedArea === area;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
+      setChipPressed(btn, selectedArea === area);
     }
-
-    offlineFlagBtn.classList.toggle("active", flagOffline);
-    offlineFlagBtn.setAttribute("aria-pressed", String(flagOffline));
-    alwaysFlagBtn.classList.toggle("active", flagAlways);
-    alwaysFlagBtn.setAttribute("aria-pressed", String(flagAlways));
+    setChipPressed(offlineFlagBtn, flagOffline);
+    setChipPressed(alwaysFlagBtn, flagAlways);
 
     diagCheckbox.checked = attachDiagnostics;
     previewToggleBtn.setAttribute("aria-expanded", String(previewExpanded));
@@ -308,7 +288,6 @@ export function mountFeedbackPage(container: HTMLElement): void {
     reportType = "suggestion";
     syncChipStates();
   });
-
   offlineFlagBtn.addEventListener("click", () => {
     flagOffline = !flagOffline;
     syncChipStates();
@@ -317,25 +296,19 @@ export function mountFeedbackPage(container: HTMLElement): void {
     flagAlways = !flagAlways;
     syncChipStates();
   });
-
   diagCheckbox.addEventListener("change", () => {
     attachDiagnostics = diagCheckbox.checked;
   });
-
   previewToggleBtn.addEventListener("click", () => {
     previewExpanded = !previewExpanded;
     syncChipStates();
-    if (previewExpanded) {
-      void refreshDiagnosticsPreview();
-    }
+    if (previewExpanded) void refreshDiagnosticsPreview();
   });
 
   copyDiagBtn.addEventListener("click", () => {
     void (async () => {
       const res = await copyDiagnosticsToClipboard();
-      if (previewExpanded) {
-        previewPre.textContent = res.report;
-      }
+      if (previewExpanded) previewPre.textContent = res.report;
       if (res.ok) {
         showToast("SANITIZED DIAGNOSTICS COPIED", "success");
       } else {
@@ -475,9 +448,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   onAppEvent("navigate", ({ page }) => {
     if (page === "feedback") {
       void refreshPendingState();
-      if (previewExpanded) {
-        void refreshDiagnosticsPreview();
-      }
+      if (previewExpanded) void refreshDiagnosticsPreview();
     }
   });
 

@@ -4,6 +4,7 @@ import {
   redeemCrewInviteCode
 } from "@features/crew-comms/comms-client";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -13,18 +14,15 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const copy = document.createElement("div");
-      copy.className = "muted";
+      const copy = createDomEl(
+        "div",
+        "muted",
+        "SCAN AN UPDATED CREW QR OR ENTER A GROUP BACKUP CODE. SWITCHING GROUPS PRESERVES 100% OF LOCAL AIRCRAFT, LOTO, AND LIBRARY DATA."
+      );
       copy.style.fontSize = "0.76rem";
       copy.style.fontWeight = "800";
-      copy.textContent =
-        "SCAN AN UPDATED CREW QR OR ENTER A GROUP BACKUP CODE. SWITCHING GROUPS PRESERVES 100% OF LOCAL AIRCRAFT, LOTO, AND LIBRARY DATA.";
 
-      const scanBtn = document.createElement("button");
-      scanBtn.type = "button";
-      scanBtn.className = "btn-primary btn-full";
-      scanBtn.textContent = "SCAN CREW QR";
-      scanBtn.addEventListener("click", () => {
+      const scanBtn = createDomBtn("btn-primary btn-full", "SCAN CREW QR", () => {
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           showToast("CONNECT TO INTERNET TO UNLOCK CREW COMMS", "error");
           return;
@@ -48,9 +46,8 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
           });
       });
 
-      const codeRow = document.createElement("div");
-      codeRow.className = "lobby-search-row";
-      const codeInput = document.createElement("input");
+      const codeRow = createDomEl("div", "lobby-search-row");
+      const codeInput = createDomEl("input");
       codeInput.type = "text";
       codeInput.placeholder = "ENTER BACKUP CODE...";
       codeInput.autocomplete = "off";
@@ -58,13 +55,8 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
       codeInput.setAttribute("autocapitalize", "characters");
       codeInput.setAttribute("enterkeyhint", "go");
 
-      const unlockBtn = document.createElement("button");
-      unlockBtn.type = "button";
-      unlockBtn.className = "btn-secondary";
-      unlockBtn.textContent = "UNLOCK";
-
-      const errNote = document.createElement("div");
-      errNote.className = "admin-error hidden";
+      const unlockBtn = createDomBtn("btn-secondary", "UNLOCK");
+      const errNote = createDomEl("div", "admin-error hidden");
 
       let redeeming = false;
       const submitCode = (): void => {
@@ -106,14 +98,8 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
 
       codeRow.append(codeInput, unlockBtn);
 
-      const closeRow = document.createElement("div");
-      closeRow.className = "modal-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-      closeRow.appendChild(cancelBtn);
+      const closeRow = createDomEl("div", "modal-actions");
+      closeRow.appendChild(createDomBtn("btn-secondary", "CANCEL", handle.close));
 
       bodyEl.append(copy, scanBtn, codeRow, errNote, closeRow);
     }
@@ -127,10 +113,9 @@ export function buildCrewGraceBanner(params: {
   const grace = getCrewGraceState();
   if (!grace.inGrace) return null;
 
-  const banner = document.createElement("div");
-  banner.className = "crew-grace-banner";
+  const banner = createDomEl("div", "crew-grace-banner");
 
-  const copy = document.createElement("span");
+  const copy = createDomEl("span");
   const dayWord = grace.daysRemaining === 1 ? "DAY" : "DAYS";
   setTwoDisplayHeading(
     copy,
@@ -141,14 +126,11 @@ export function buildCrewGraceBanner(params: {
   banner.appendChild(copy);
 
   if (params.includeScanButton) {
-    const scanBtn = document.createElement("button");
-    scanBtn.type = "button";
-    scanBtn.className = "btn-primary btn-xs";
-    scanBtn.textContent = "SCAN NEW QR";
-    scanBtn.addEventListener("click", () => {
-      openCrewAccessSwitchModal(params.onUpdated);
-    });
-    banner.appendChild(scanBtn);
+    banner.appendChild(
+      createDomBtn("btn-primary btn-xs", "SCAN NEW QR", () => {
+        openCrewAccessSwitchModal(params.onUpdated);
+      })
+    );
   }
 
   return banner;

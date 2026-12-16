@@ -1,3 +1,4 @@
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -31,7 +32,7 @@ const PHONE_CANDIDATE_RE =
 const AVIATION_PART_PREFIX_RE =
   /\b(?:P\/N|PN|PART(?:\s*(?:NO\.?|NUM(?:BER)?|#))?|S\/N|SN|SERIAL|ATA|CH(?:APTER)?|SEC(?:TION)?|AMM|FIM|IPC|CMM|SRM|TSM|WDM|SSM|SWPM|AIPC|SB|SL|AD|EO|TASK|SUBTASK|FIG(?:URE)?|ITEM|SPEC|MIL|BMS|BAC|NAS|AN|MS|DOC(?:UMENT)?|REV(?:ISION)?|DWG|DRAWING)\s*(?:[:#=-]\s*)?$/i;
 
-export function sanitizeLinkDisplayLabel(raw: string): string {
+function sanitizeLinkDisplayLabel(raw: string): string {
   return raw.replace(BIDI_AND_ZERO_WIDTH_RE, "").trim();
 }
 
@@ -321,7 +322,7 @@ export function tokenizeQuickRefCardBody(rawBody: string): LinkedCardToken[] {
   return merged;
 }
 
-export function openPhoneNumberActionModal(
+function openPhoneNumberActionModal(
   displayPhone: string,
   telHref: string
 ): void {
@@ -331,62 +332,59 @@ export function openPhoneNumberActionModal(
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const box = document.createElement("div");
-      box.className = "qr-zip-meta-box";
+      const box = createDomEl("div", "qr-zip-meta-box");
+      box.append(
+        createDomEl("div", "qr-zip-meta-label", "NUMBER"),
+        createDomEl(
+          "div",
+          "qr-zip-meta-value slashed-nums",
+          displayPhone,
+          "card-phone-confirm-number"
+        )
+      );
 
-      const lbl = document.createElement("div");
-      lbl.className = "qr-zip-meta-label";
-      lbl.textContent = "NUMBER";
-
-      const val = document.createElement("div");
-      val.className = "qr-zip-meta-value slashed-nums";
-      val.id = "card-phone-confirm-number";
-      val.textContent = displayPhone;
-
-      box.append(lbl, val);
-
-      const hint = document.createElement("div");
-      hint.className = "qr-zip-instructions";
+      const hint = createDomEl("div", "qr-zip-instructions");
       setNonDanglingText(
         hint,
         "COPY FOR WI-FI TABLETS OR TAP CALL ON CELLULAR DEVICES"
       );
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions card-link-modal-actions";
+      const actions = createDomEl(
+        "div",
+        "modal-actions card-link-modal-actions"
+      );
 
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.id = "btn-card-phone-cancel";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
+      const cancelBtn = createDomBtn(
+        "btn-secondary",
+        "CANCEL",
+        handle.close,
+        "btn-card-phone-cancel"
+      );
+      const copyBtn = createDomBtn(
+        "btn-secondary",
+        "COPY NUMBER",
+        () => {
+          void (async () => {
+            try {
+              await navigator.clipboard.writeText(displayPhone);
+              handle.close();
+              showToast("PHONE NUMBER COPIED", "success");
+            } catch {
+              showToast("CLIPBOARD UNAVAILABLE", "error");
+            }
+          })();
+        },
+        "btn-card-phone-copy"
+      );
 
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "btn-secondary";
-      copyBtn.id = "btn-card-phone-copy";
-      copyBtn.textContent = "COPY NUMBER";
-      copyBtn.addEventListener("click", () => {
-        void (async () => {
-          try {
-            await navigator.clipboard.writeText(displayPhone);
-            handle.close();
-            showToast("PHONE NUMBER COPIED", "success");
-          } catch {
-            showToast("CLIPBOARD UNAVAILABLE", "error");
-          }
-        })();
-      });
-
-      const callLink = document.createElement("a");
-      callLink.className = "btn-primary card-phone-call-link";
-      callLink.id = "btn-card-phone-call";
+      const callLink = createDomEl(
+        "a",
+        "btn-primary card-phone-call-link",
+        "CALL",
+        "btn-card-phone-call"
+      );
       callLink.href = telHref;
-      callLink.textContent = "CALL";
-      callLink.addEventListener("click", () => {
-        handle.close();
-      });
+      callLink.addEventListener("click", () => handle.close());
 
       actions.append(cancelBtn, copyBtn, callLink);
       bodyEl.append(box, hint, actions);
@@ -394,7 +392,7 @@ export function openPhoneNumberActionModal(
   });
 }
 
-export function handleExternalHttpsLinkTap(urlToken: {
+function handleExternalHttpsLinkTap(urlToken: {
   readonly label: string;
   readonly href: string;
   readonly host: string;
@@ -410,63 +408,62 @@ export function handleExternalHttpsLinkTap(urlToken: {
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const details = document.createElement("div");
-      details.className = "qr-zip-confirm-details";
+      const makeMetaBox = (
+        label: string,
+        valCls: string,
+        val: string,
+        id: string
+      ): HTMLElement => {
+        const b = createDomEl("div", "qr-zip-meta-box");
+        b.append(
+          createDomEl("div", "qr-zip-meta-label", label),
+          createDomEl("div", valCls, val, id)
+        );
+        return b;
+      };
 
-      const hostBox = document.createElement("div");
-      hostBox.className = "qr-zip-meta-box";
-      const hostLbl = document.createElement("div");
-      hostLbl.className = "qr-zip-meta-label";
-      hostLbl.textContent = "DESTINATION HOST";
-      const hostVal = document.createElement("div");
-      hostVal.className = "qr-zip-meta-value";
-      hostVal.id = "card-url-confirm-host";
-      hostVal.textContent = urlToken.host;
-      hostBox.append(hostLbl, hostVal);
+      const details = createDomEl("div", "qr-zip-confirm-details");
+      details.append(
+        makeMetaBox(
+          "DESTINATION HOST",
+          "qr-zip-meta-value",
+          urlToken.host,
+          "card-url-confirm-host"
+        ),
+        makeMetaBox(
+          "TARGET URL",
+          "qr-zip-meta-value card-url-target-preview",
+          sanitizeLinkDisplayLabel(urlToken.href),
+          "card-url-confirm-target"
+        )
+      );
 
-      const targetBox = document.createElement("div");
-      targetBox.className = "qr-zip-meta-box";
-      const targetLbl = document.createElement("div");
-      targetLbl.className = "qr-zip-meta-label";
-      targetLbl.textContent = "TARGET URL";
-      const targetVal = document.createElement("div");
-      targetVal.className = "qr-zip-meta-value card-url-target-preview";
-      targetVal.id = "card-url-confirm-target";
-      targetVal.textContent = sanitizeLinkDisplayLabel(urlToken.href);
-      targetBox.append(targetLbl, targetVal);
-
-      details.append(hostBox, targetBox);
-
-      const note = document.createElement("div");
-      note.className = "qr-zip-instructions";
+      const note = createDomEl("div", "qr-zip-instructions");
       setNonDanglingText(note, "OPENS IN A NEW EXTERNAL BROWSER TAB");
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions qr-modal-actions";
-
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.id = "btn-card-url-cancel";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", handle.close);
-
-      const openBtn = document.createElement("button");
-      openBtn.type = "button";
-      openBtn.className = "btn-primary";
-      openBtn.id = "btn-card-url-open";
-      openBtn.textContent = "OPEN LINK";
-      openBtn.addEventListener("click", () => {
-        if (typeof navigator !== "undefined" && navigator.onLine === false) {
-          handle.close();
-          showToast("CONNECT TO INTERNET TO OPEN EXTERNAL LINK", "info");
-          return;
-        }
-        handle.close();
-        window.open(urlToken.href, "_blank", "noopener,noreferrer");
-      });
-
-      actions.append(cancelBtn, openBtn);
+      const actions = createDomEl("div", "modal-actions qr-modal-actions");
+      actions.append(
+        createDomBtn(
+          "btn-secondary",
+          "CANCEL",
+          handle.close,
+          "btn-card-url-cancel"
+        ),
+        createDomBtn(
+          "btn-primary",
+          "OPEN LINK",
+          () => {
+            if (typeof navigator !== "undefined" && navigator.onLine === false) {
+              handle.close();
+              showToast("CONNECT TO INTERNET TO OPEN EXTERNAL LINK", "info");
+              return;
+            }
+            handle.close();
+            window.open(urlToken.href, "_blank", "noopener,noreferrer");
+          },
+          "btn-card-url-open"
+        )
+      );
       bodyEl.append(details, note, actions);
     }
   });
@@ -489,35 +486,35 @@ export function renderLinkedQuickRefCardBody(
     }
 
     if (token.kind === "phone") {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "card-link-chip card-phone-chip slashed-nums";
+      const chip = createDomBtn(
+        "card-link-chip card-phone-chip slashed-nums",
+        undefined,
+        () => openPhoneNumberActionModal(token.display, token.telHref),
+        undefined,
+        `PHONE ${token.display}`
+      );
       chip.dataset.telHref = token.telHref;
-      chip.setAttribute("aria-label", `PHONE ${token.display}`);
-      chip.appendChild(createUiIcon("phone"));
-      const txt = document.createElement("span");
-      txt.textContent = token.display;
-      chip.appendChild(txt);
-      chip.addEventListener("click", () => {
-        openPhoneNumberActionModal(token.display, token.telHref);
-      });
+      chip.append(
+        createUiIcon("phone"),
+        createDomEl("span", undefined, token.display)
+      );
       containerEl.appendChild(chip);
       continue;
     }
 
-    const urlChip = document.createElement("button");
-    urlChip.type = "button";
-    urlChip.className = "card-link-chip card-url-chip";
+    const urlChip = createDomBtn(
+      "card-link-chip card-url-chip",
+      undefined,
+      () => handleExternalHttpsLinkTap(token),
+      undefined,
+      `OPEN EXTERNAL LINK ${token.label}`
+    );
     urlChip.dataset.urlHost = token.host;
     urlChip.dataset.urlHref = token.href;
-    urlChip.setAttribute("aria-label", `OPEN EXTERNAL LINK ${token.label}`);
-    urlChip.appendChild(createUiIcon("externalLink"));
-    const txt = document.createElement("span");
-    txt.textContent = token.label;
-    urlChip.appendChild(txt);
-    urlChip.addEventListener("click", () => {
-      handleExternalHttpsLinkTap(token);
-    });
+    urlChip.append(
+      createUiIcon("externalLink"),
+      createDomEl("span", undefined, token.label)
+    );
     containerEl.appendChild(urlChip);
   }
 }

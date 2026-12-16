@@ -23,6 +23,7 @@ import {
 } from "@entities/profile/store";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -34,34 +35,32 @@ function createCowlDoorCardNode(
   aircraftIsEtops: boolean,
   stationRaw: string
 ): HTMLElement {
-  const wrap = document.createElement("div");
-  wrap.className = "cowl-card-wrap";
+  const wrap = createDomEl("div", "cowl-card-wrap");
 
-  const cardBtn = document.createElement("button");
-  cardBtn.type = "button";
-  cardBtn.className = "cowl-card";
-
-  if (view.lockedByCore) {
-    cardBtn.classList.add("state-locked");
-  } else if (view.state === "open") {
-    cardBtn.classList.add("state-open");
-  } else if (view.state === "latched") {
-    cardBtn.classList.add("state-latched");
-  }
+  const stateCls = view.lockedByCore
+    ? " state-locked"
+    : view.state === "open"
+      ? " state-open"
+      : view.state === "latched"
+        ? " state-latched"
+        : "";
+  const cardBtn = createDomBtn(`cowl-card${stateCls}`, undefined, () => {
+    void (async () => {
+      const res = await tapAircraftCowlDoorCard(aircraftId, view.card.id);
+      if (res.lockedMessage) showToast(res.lockedMessage, "info");
+    })();
+  });
 
   if (view.card.groupLabel) {
-    const sub = document.createElement("span");
-    sub.className = "cowl-card-sub";
+    const sub = createDomEl("span", "cowl-card-sub");
     setNonDanglingText(sub, view.card.groupLabel);
     cardBtn.appendChild(sub);
   }
 
-  const title = document.createElement("span");
-  title.className = "cowl-card-title";
+  const title = createDomEl("span", "cowl-card-title");
   setNonDanglingText(title, view.card.title);
 
-  const stateSpan = document.createElement("span");
-  stateSpan.className = "cowl-card-state";
+  const stateSpan = createDomEl("span", "cowl-card-state");
   if (view.lockedByCore) {
     setNonDanglingText(stateSpan, "LOCKED BY FAN / CORE COWLS");
   } else if (view.state === "open") {
@@ -89,35 +88,28 @@ function createCowlDoorCardNode(
       stationRaw
     });
     if (stamp) {
-      const stampEl = document.createElement("span");
-      stampEl.className = "cowl-card-stamp slashed-nums";
-      stampEl.textContent = stamp;
+      const stampEl = createDomEl(
+        "span",
+        "cowl-card-stamp slashed-nums",
+        stamp
+      );
       stampEl.title = stamp;
       cardBtn.appendChild(stampEl);
     }
   }
 
-  cardBtn.addEventListener("click", () => {
-    void (async () => {
-      const res = await tapAircraftCowlDoorCard(aircraftId, view.card.id);
-      if (res.lockedMessage) {
-        showToast(res.lockedMessage, "info");
-      }
-    })();
-  });
-
   wrap.appendChild(cardBtn);
 
   if (!view.lockedByCore && view.state !== "untouched") {
-    const resetX = document.createElement("button");
-    resetX.type = "button";
-    resetX.className = "cowl-reset-x cowl-reset-btn";
+    const resetX = createDomBtn(
+      "cowl-reset-x cowl-reset-btn",
+      undefined,
+      undefined,
+      undefined,
+      `RESET ${view.card.fullLabel}`
+    );
     resetX.title = "RESET ACCIDENTAL TAP";
-    resetX.setAttribute("aria-label", `RESET ${view.card.fullLabel}`);
-    const badge = document.createElement("span");
-    badge.className = "cowl-reset-x-badge";
-    badge.textContent = "✕";
-    resetX.appendChild(badge);
+    resetX.appendChild(createDomEl("span", "cowl-reset-x-badge", "✕"));
     resetX.addEventListener("click", (ev: MouseEvent) => {
       ev.stopPropagation();
       void stageAircraftCowlResetWithUndo(aircraftId, view.card.id);
@@ -131,60 +123,55 @@ function createCowlDoorCardNode(
 export function mountCowlsPage(container: HTMLElement): void {
   container.innerHTML = "";
 
-  const topBar = document.createElement("div");
-  topBar.className = "subpage-top-bar";
+  const topBar = createDomEl("div", "subpage-top-bar");
   topBar.dataset.singleRow = "true";
 
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "btn-back-ov";
-  const backArrow = document.createElement("span");
-  backArrow.className = "btn-back-arrow";
-  backArrow.setAttribute("aria-hidden", "true");
-  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
-  const backTail = document.createElement("span");
-  backTail.className = "btn-back-tail";
-  backTail.textContent = "AIRCRAFT";
-  backBtn.append(backArrow, backTail);
-  backBtn.addEventListener("click", () =>
+  const backBtn = createDomBtn("btn-back-ov", undefined, () =>
     emitAppEvent("navigate", { page: "overview" })
   );
+  const backArrow = createDomEl("span", "btn-back-arrow");
+  backArrow.setAttribute("aria-hidden", "true");
+  backArrow.appendChild(
+    createUiIcon("arrowLeft", { className: "back-arrow-svg" })
+  );
+  const backTail = createDomEl("span", "btn-back-tail", "AIRCRAFT");
+  backBtn.append(backArrow, backTail);
 
-  const pageTitle = document.createElement("span");
-  pageTitle.className = "subpage-quiet-title";
-  pageTitle.textContent = "COWLS / DOORS";
-
-  const cfgBtn = document.createElement("button");
-  cfgBtn.type = "button";
-  cfgBtn.className = "btn-secondary btn-with-icon subpage-cfg-btn";
-  cfgBtn.setAttribute("aria-label", "DOOR & PANEL CONFIG");
+  const cfgBtn = createDomBtn(
+    "btn-secondary btn-with-icon subpage-cfg-btn",
+    undefined,
+    () => {
+      void loadLazyChunk("COWLS_CONFIG_MODAL", () =>
+        import("@pages/aircraft/loto-config-modal")
+      )
+        .then(({ openLotoConfigModal }) => openLotoConfigModal("doors"))
+        .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
+    },
+    undefined,
+    "DOOR & PANEL CONFIG"
+  );
   cfgBtn.title = "DOOR & PANEL CONFIG";
-  const cfgLabel = document.createElement("span");
-  cfgLabel.className = "subpage-cfg-label";
-  cfgLabel.textContent = "CONFIG";
-  cfgBtn.append(createUiIcon("gear"), cfgLabel);
-  cfgBtn.addEventListener("click", () => {
-    void loadLazyChunk("COWLS_CONFIG_MODAL", () =>
-      import("@pages/aircraft/loto-config-modal")
-    )
-      .then(({ openLotoConfigModal }) => openLotoConfigModal("doors"))
-      .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
-  });
+  cfgBtn.append(
+    createUiIcon("gear"),
+    createDomEl("span", "subpage-cfg-label", "CONFIG")
+  );
 
-  topBar.append(backBtn, pageTitle, cfgBtn);
+  topBar.append(
+    backBtn,
+    createDomEl("span", "subpage-quiet-title", "COWLS / DOORS"),
+    cfgBtn
+  );
 
   const etopsSigBannerEl = createEtopsSignificantBannerEl(
     "cowls-etops-significant"
   );
 
-  const sectionsHost = document.createElement("div");
+  const sectionsHost = createDomEl("div");
   sectionsHost.style.display = "flex";
   sectionsHost.style.flexDirection = "column";
   sectionsHost.style.gap = "10px";
 
-  const verifyAllBtn = document.createElement("button");
-  verifyAllBtn.type = "button";
-  verifyAllBtn.className = "btn-success btn-full";
+  const verifyAllBtn = createDomBtn("btn-success btn-full");
   setNonDanglingText(verifyAllBtn, "VERIFY ALL COWLS / DOORS LATCHED");
 
   container.append(topBar, etopsSigBannerEl, sectionsHost, verifyAllBtn);
@@ -206,53 +193,48 @@ export function mountCowlsPage(container: HTMLElement): void {
     const crewUnlocked = isCrewUnlocked();
     const stationRaw = ac.arrivalStation || getHomeStation3();
     const cards = getResolvedAircraftCowlCards(ac);
-    const engineCards = cards.filter((c) => c.card.section === "ENGINES");
-    const doorCards = cards.filter((c) => c.card.section === "DOORS");
-    const unlistedCards = cards.filter((c) => c.card.section === "UNLISTED");
 
     sectionsHost.innerHTML = "";
 
-    if (unlistedCards.length > 0) {
-      const unlistedLbl = document.createElement("div");
-      unlistedLbl.className = "cowl-section-label";
-      setNonDanglingText(unlistedLbl, "UNLISTED / PREVIOUS FLEET");
-      const unlistedGrid = document.createElement("div");
-      unlistedGrid.className = "cowl-grid";
-      for (const view of unlistedCards) {
-        unlistedGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw)
+    const appendCowlSection = (
+      secCards: readonly EffectiveCowlCardView[],
+      heading: string,
+      nonDangling: boolean
+    ): void => {
+      if (secCards.length === 0) return;
+      const lbl = createDomEl("div", "cowl-section-label");
+      if (nonDangling) setNonDanglingText(lbl, heading);
+      else lbl.textContent = heading;
+      const grid = createDomEl("div", "cowl-grid");
+      for (const view of secCards) {
+        grid.appendChild(
+          createCowlDoorCardNode(
+            ac.id,
+            view,
+            crewUnlocked,
+            ac.etops,
+            stationRaw
+          )
         );
       }
-      sectionsHost.append(unlistedLbl, unlistedGrid);
-    }
+      sectionsHost.append(lbl, grid);
+    };
 
-    if (engineCards.length > 0) {
-      const engLbl = document.createElement("div");
-      engLbl.className = "cowl-section-label";
-      engLbl.textContent = "ENGINE COWLS";
-      const engGrid = document.createElement("div");
-      engGrid.className = "cowl-grid";
-      for (const view of engineCards) {
-        engGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw)
-        );
-      }
-      sectionsHost.append(engLbl, engGrid);
-    }
-
-    if (doorCards.length > 0) {
-      const doorLbl = document.createElement("div");
-      doorLbl.className = "cowl-section-label";
-      setNonDanglingText(doorLbl, "DOORS & ACCESS PANELS");
-      const doorGrid = document.createElement("div");
-      doorGrid.className = "cowl-grid";
-      for (const view of doorCards) {
-        doorGrid.appendChild(
-          createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw)
-        );
-      }
-      sectionsHost.append(doorLbl, doorGrid);
-    }
+    appendCowlSection(
+      cards.filter((c) => c.card.section === "UNLISTED"),
+      "UNLISTED / PREVIOUS FLEET",
+      true
+    );
+    appendCowlSection(
+      cards.filter((c) => c.card.section === "ENGINES"),
+      "ENGINE COWLS",
+      false
+    );
+    appendCowlSection(
+      cards.filter((c) => c.card.section === "DOORS"),
+      "DOORS & ACCESS PANELS",
+      true
+    );
 
     const { openCowlCount } = computeAircraftSafetyCounts(ac);
     verifyAllBtn.disabled = openCowlCount === 0;

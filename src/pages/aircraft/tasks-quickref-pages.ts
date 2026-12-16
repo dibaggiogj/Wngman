@@ -22,6 +22,10 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
+import {
+  createDomBtn,
+  createDomEl as tqEl
+} from "@shared/ui/dom";
 import { createUiIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import {
@@ -31,29 +35,13 @@ import {
 
 export { mountCowlsPage } from "@pages/aircraft/cowls-page";
 
-function tqEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-  id?: string
-): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (id) n.id = id;
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
 function tqBtn(
   className: string,
   label: string,
   onClick?: () => void,
   id?: string
 ): HTMLButtonElement {
-  const b = tqEl("button", className, label || undefined, id);
-  b.type = "button";
-  if (onClick) b.addEventListener("click", onClick);
-  return b;
+  return createDomBtn(className, label || undefined, onClick, id);
 }
 
 const createAcCompanyTag = (): HTMLSpanElement =>

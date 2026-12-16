@@ -30,6 +30,7 @@ import {
   removeInstalledMasterPack
 } from "@features/backup-io/pack-remove";
 import { emitAppEvent } from "@shared/lib/events";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   appendAtomicCommaList,
@@ -49,31 +50,18 @@ export {
   type InspectedBackupPackage
 };
 
-function makeModalBtn(
+const makeModalBtn = (
   id: string | undefined,
   className: string,
   label: string,
   onClick?: () => void
-): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  if (id) btn.id = id;
-  btn.className = className;
-  btn.textContent = label;
-  if (onClick) btn.addEventListener("click", onClick);
-  return btn;
-}
+): HTMLButtonElement => createDomBtn(className, label, onClick, id);
 
-function mkSpan(className: string, text: string): HTMLSpanElement {
-  const s = document.createElement("span");
-  s.className = className;
-  s.textContent = text;
-  return s;
-}
+const mkSpan = (className: string, text: string): HTMLSpanElement =>
+  createDomEl("span", className, text);
+
 function mkDiv(className: string, id?: string, text?: string): HTMLDivElement {
-  const d = document.createElement("div");
-  if (id) d.id = id;
-  d.className = className;
+  const d = createDomEl("div", className, undefined, id);
   if (text !== undefined) setNonDanglingText(d, text);
   return d;
 }
@@ -134,7 +122,7 @@ const renderConflictingTasksList = (lead: string, titles: readonly string[]) => 
   appendAtomicCommaList(msg, titles.slice(0, 5));
 };
 
-export function openTaskRestoreConflictModal(
+function openTaskRestoreConflictModal(
   conflictingTitles: readonly string[]
 ): Promise<TaskConflictResolution | "cancel"> {
   return openThreeChoiceConflictModal({
@@ -150,7 +138,7 @@ export function openTaskRestoreConflictModal(
   });
 }
 
-export function openAircraftRestoreConflictModal(
+function openAircraftRestoreConflictModal(
   conflictReasons: readonly string[]
 ): Promise<AircraftConflictResolution | "cancel"> {
   return openThreeChoiceConflictModal({
@@ -170,7 +158,7 @@ export function openAircraftRestoreConflictModal(
   });
 }
 
-export function openCompanyPackTaskConflictModal(
+function openCompanyPackTaskConflictModal(
   conflictingTitles: readonly string[]
 ): Promise<CompanyPackTaskConflictResolution | "cancel"> {
   return openThreeChoiceConflictModal({
@@ -195,7 +183,7 @@ export function createInteractiveBackupRestoreOptions(): BackupRestoreOptions {
   };
 }
 
-export function openDamagedBackupErrorModal(errorMessage: string): void {
+function openDamagedBackupErrorModal(errorMessage: string): void {
   openCustomModal({
     id: "backup-damaged-error-modal",
     title: "UNABLE TO READ BACKUP FILE",
@@ -392,7 +380,7 @@ export async function openCompanyPackPreviewModal(
   );
 }
 
-export function openBackupPreviewModal(
+function openBackupPreviewModal(
   pkg: InspectedBackupPackage
 ): Promise<BackupRestoreSummary | null> {
   if (pkg.kind === "company_pack_zip") {

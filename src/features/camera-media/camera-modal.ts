@@ -6,6 +6,7 @@ import {
 } from "@shared/lib/media-file";
 import { createTorchToggleController } from "@shared/lib/torch";
 import { isQuotaExceededError } from "@shared/storage/opfs";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -250,13 +251,12 @@ function launchCameraViewfinder(params: {
     render: (bodyEl, handle) => {
       modalRefClose = handle.close;
 
-      const stage = document.createElement("div");
-      stage.className = params.walletSideLabel
-        ? "wallet-scan-stage"
-        : "cam-stage";
+      const stage = createDomEl(
+        "div",
+        params.walletSideLabel ? "wallet-scan-stage" : "cam-stage"
+      );
 
-      const video = document.createElement("video");
-      video.className = "cam-video";
+      const video = createDomEl("video", "cam-video");
       video.autoplay = true;
       video.muted = true;
       video.playsInline = true;
@@ -266,37 +266,35 @@ function launchCameraViewfinder(params: {
 
       let guideEl: HTMLElement | null = null;
       if (params.walletSideLabel) {
-        guideEl = document.createElement("div");
-        guideEl.className = "wallet-scan-guide";
-        const tag = document.createElement("span");
-        tag.className = "wallet-scan-guide-tag";
+        guideEl = createDomEl("div", "wallet-scan-guide");
         const cardTitle = (params.walletCardLabel || "RUN / TAXI")
           .trim()
           .toUpperCase();
-        tag.textContent = `ALIGN ${cardTitle} CARD — ${params.walletSideLabel}`;
-        guideEl.appendChild(tag);
+        guideEl.appendChild(
+          createDomEl(
+            "span",
+            "wallet-scan-guide-tag",
+            `ALIGN ${cardTitle} CARD — ${params.walletSideLabel}`
+          )
+        );
         stage.appendChild(guideEl);
       }
 
-      const controls = document.createElement("div");
-      controls.className = "cam-controls-rail";
-
-      const shutterBtn = document.createElement("button");
-      shutterBtn.type = "button";
-      shutterBtn.className = "cam-shutter-btn";
-      shutterBtn.setAttribute("aria-label", "CAPTURE PHOTO");
-
-      const chooseBtn = document.createElement("button");
-      chooseBtn.type = "button";
-      chooseBtn.id = "btn-camera-choose-photo";
-      chooseBtn.className = "btn-primary hidden";
-      chooseBtn.textContent = "CHOOSE PHOTO";
-
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "cam-close-btn";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
+      const controls = createDomEl("div", "cam-controls-rail");
+      const shutterBtn = createDomBtn(
+        "cam-shutter-btn",
+        undefined,
+        undefined,
+        undefined,
+        "CAPTURE PHOTO"
+      );
+      const chooseBtn = createDomBtn(
+        "btn-primary hidden",
+        "CHOOSE PHOTO",
+        undefined,
+        "btn-camera-choose-photo"
+      );
+      const closeBtn = createDomBtn("cam-close-btn", "CLOSE", handle.close);
 
       chooseBtn.addEventListener("click", () => {
         if (capturing) return;
@@ -382,8 +380,7 @@ function launchCameraViewfinder(params: {
           video.classList.add("hidden");
           guideEl?.classList.add("hidden");
 
-          const deniedCard = document.createElement("div");
-          deniedCard.className = "empty-note";
+          const deniedCard = createDomEl("div", "empty-note");
           deniedCard.style.maxWidth = "420px";
           deniedCard.style.margin = "auto";
           setNonDanglingText(

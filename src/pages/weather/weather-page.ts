@@ -26,6 +26,7 @@ import {
 } from "@features/weather-radar/radar-controller";
 import { onAppEvent } from "@shared/lib/events";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -35,11 +36,9 @@ const WEATHER_STALE_MS = 60 * 60_000;
 function createWindArrowElement(deg: number | null): HTMLSpanElement | null {
   const rot = computeWindArrowRotation(deg);
   if (rot === null) return null;
-  const arrow = document.createElement("span");
-  arrow.className = "wx-wind-arrow";
+  const arrow = createDomEl("span", "wx-wind-arrow", "↑");
   arrow.style.transform = `rotate(${rot}deg)`;
   arrow.title = `WIND FROM ${Math.round(deg ?? 0)}°`;
-  arrow.textContent = "↑";
   return arrow;
 }
 
@@ -50,17 +49,12 @@ function makeMetricCard(
   readonly card: HTMLElement;
   readonly valEl: HTMLElement;
 } {
-  const card = document.createElement("div");
-  card.className = extraClass
-    ? `wx-metric-card ${extraClass}`
-    : "wx-metric-card";
-  const lbl = document.createElement("div");
-  lbl.className = "wx-metric-label";
-  lbl.textContent = labelText;
-  const valEl = document.createElement("div");
-  valEl.className = "wx-metric-val";
-  valEl.textContent = "--";
-  card.append(lbl, valEl);
+  const card = createDomEl(
+    "div",
+    extraClass ? `wx-metric-card ${extraClass}` : "wx-metric-card"
+  );
+  const valEl = createDomEl("div", "wx-metric-val", "--");
+  card.append(createDomEl("div", "wx-metric-label", labelText), valEl);
   return { card, valEl };
 }
 
@@ -72,59 +66,51 @@ export function mountWeatherPage(container: HTMLElement): void {
   let activeFetchStation = "";
 
   // 1. Compact Header (3-letter STATION, LAST UPDATED badge, subdued °F / MPH toggles & refresh)
-  const header = document.createElement("div");
-  header.className = "wx-header";
-
-  const titleCol = document.createElement("div");
-  titleCol.className = "wx-header-left";
-
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "WEATHER";
-
-  const updatedBadge = document.createElement("span");
-  updatedBadge.className = "wx-offline-badge hidden";
-
+  const header = createDomEl("div", "wx-header");
+  const titleCol = createDomEl("div", "wx-header-left");
+  const titleEl = createDomEl("h1", undefined, "WEATHER");
+  const updatedBadge = createDomEl("span", "wx-offline-badge hidden");
   titleCol.append(titleEl, updatedBadge);
 
-  const controlsRow = document.createElement("div");
-  controlsRow.className = "wx-controls-row";
+  const controlsRow = createDomEl("div", "wx-controls-row");
   controlsRow.dataset.singleRow = "true";
 
-  const tempBtn = document.createElement("button");
-  tempBtn.type = "button";
-  tempBtn.className = "btn-unit-amber";
-  tempBtn.id = "btn-wx-temp-unit";
-
-  const windBtn = document.createElement("button");
-  windBtn.type = "button";
-  windBtn.className = "btn-unit-amber";
-  windBtn.id = "btn-wx-wind-unit";
-
-  const refreshBtn = document.createElement("button");
-  refreshBtn.type = "button";
-  refreshBtn.className = "btn-icon-refresh";
-  refreshBtn.id = "btn-wx-refresh";
+  const tempBtn = createDomBtn(
+    "btn-unit-amber",
+    undefined,
+    undefined,
+    "btn-wx-temp-unit"
+  );
+  const windBtn = createDomBtn(
+    "btn-unit-amber",
+    undefined,
+    undefined,
+    "btn-wx-wind-unit"
+  );
+  const refreshBtn = createDomBtn(
+    "btn-icon-refresh",
+    undefined,
+    undefined,
+    "btn-wx-refresh"
+  );
   setButtonIcon(refreshBtn, "refresh", "REFRESH WEATHER");
 
-  const wxGuideBtn = document.createElement("button");
-  wxGuideBtn.type = "button";
-  wxGuideBtn.className = "btn-help-q wx-guide-btn";
-  wxGuideBtn.id = "btn-wx-guide";
+  const wxGuideBtn = createDomBtn(
+    "btn-help-q wx-guide-btn",
+    undefined,
+    () => openMechanicAppGuidePreview("weather"),
+    "btn-wx-guide"
+  );
   setButtonIcon(wxGuideBtn, "helpQuestion", "WEATHER GUIDE");
-  wxGuideBtn.addEventListener("click", () => {
-    openMechanicAppGuidePreview("weather");
-  });
 
   controlsRow.append(tempBtn, windBtn, refreshBtn);
   header.append(titleCol, controlsRow, wxGuideBtn);
 
   // 2. Severe / Aviation WX Alert Banner
-  const alertBanner = document.createElement("div");
-  alertBanner.className = "wx-alert-banner hidden";
+  const alertBanner = createDomEl("div", "wx-alert-banner hidden");
 
   // 3. 5 Compact Read-Only Telemetry Cards (TEMPERATURE | HUMIDITY | WIND | GUST | ALTIMETER)
-  const metricsGrid = document.createElement("div");
-  metricsGrid.className = "wx-metrics-grid";
+  const metricsGrid = createDomEl("div", "wx-metrics-grid");
   const tempMetric = makeMetricCard("TEMPERATURE", "wx-metric-temp");
   const humMetric = makeMetricCard("HUMIDITY", "wx-metric-hum");
   const windMetric = makeMetricCard("WIND", "wx-metric-wind");
@@ -139,52 +125,45 @@ export function mountWeatherPage(container: HTMLElement): void {
   );
 
   // 4. 12-Hour Forecast Strip Section (Flattened, Zero Box-in-Box Nesting — W-3 / G-5)
-  const forecastCard = document.createElement("div");
-  forecastCard.className = "wx-forecast-section";
-  const forecastTitle = document.createElement("h2");
-  forecastTitle.className = "wx-section-title";
-  forecastTitle.textContent = "12-HOUR FORECAST";
-  const hourlyStrip = document.createElement("div");
-  hourlyStrip.className = "wx-hourly-strip";
-  forecastCard.append(forecastTitle, hourlyStrip);
+  const forecastCard = createDomEl("div", "wx-forecast-section");
+  const hourlyStrip = createDomEl("div", "wx-hourly-strip");
+  forecastCard.append(
+    createDomEl("h2", "wx-section-title", "12-HOUR FORECAST"),
+    hourlyStrip
+  );
 
   // 5. Interactive NEXRAD Radar Section (Unboxed G-5 Canvas + Icon-Only RE-CENTER + PAUSE/PLAY)
-  const radarCard = document.createElement("div");
-  radarCard.className = "wx-radar-section";
-
-  const radarControls = document.createElement("div");
-  radarControls.className = "radar-controls";
+  const radarCard = createDomEl("div", "wx-radar-section");
+  const radarControls = createDomEl("div", "radar-controls");
   radarControls.dataset.singleRow = "true";
 
-  const radarTimeLabel = document.createElement("div");
-  radarTimeLabel.className = "radar-time-label";
-  radarTimeLabel.textContent = "LIVE NEXRAD • LIVE";
+  const radarTimeLabel = createDomEl(
+    "div",
+    "radar-time-label",
+    "LIVE NEXRAD • LIVE"
+  );
+  const radarBtnGroup = createDomEl("div", "radar-btn-group");
 
-  const radarBtnGroup = document.createElement("div");
-  radarBtnGroup.className = "radar-btn-group";
-
-  const recenterBtn = document.createElement("button");
-  recenterBtn.type = "button";
-  recenterBtn.className = "btn-secondary btn-icon-sq";
-  recenterBtn.id = "btn-radar-recenter";
+  const recenterBtn = createDomBtn(
+    "btn-secondary btn-icon-sq",
+    undefined,
+    () => recenterWeatherRadar(),
+    "btn-radar-recenter"
+  );
   setButtonIcon(recenterBtn, "recenter", "RE-CENTER RADAR ON STATION");
-  recenterBtn.addEventListener("click", () => recenterWeatherRadar());
 
-  const playPauseBtn = document.createElement("button");
-  playPauseBtn.type = "button";
-  playPauseBtn.className = "btn-secondary btn-icon-sq";
-  playPauseBtn.id = "btn-radar-play-pause";
+  const playPauseBtn = createDomBtn(
+    "btn-secondary btn-icon-sq",
+    undefined,
+    () => toggleWeatherRadarPlayback(),
+    "btn-radar-play-pause"
+  );
   setButtonIcon(playPauseBtn, "pause", "PAUSE RADAR LOOP");
-  playPauseBtn.addEventListener("click", () => {
-    toggleWeatherRadarPlayback();
-  });
 
   radarBtnGroup.append(recenterBtn, playPauseBtn);
   radarControls.append(radarTimeLabel, radarBtnGroup);
 
-  const radarMapEl = document.createElement("div");
-  radarMapEl.id = "radar-map";
-
+  const radarMapEl = createDomEl("div", undefined, undefined, "radar-map");
   radarCard.append(radarControls, radarMapEl);
 
   container.append(header, alertBanner, metricsGrid, forecastCard, radarCard);
@@ -228,8 +207,7 @@ export function mountWeatherPage(container: HTMLElement): void {
     if (snap && snap.alerts.length > 0) {
       alertBanner.classList.remove("hidden");
       for (const a of snap.alerts) {
-        const line = document.createElement("div");
-        line.className = "wx-alert-line";
+        const line = createDomEl("div", "wx-alert-line");
         line.append(
           createUiIcon("warningOutline"),
           document.createTextNode(a.event || a.headline)
@@ -240,7 +218,6 @@ export function mountWeatherPage(container: HTMLElement): void {
       alertBanner.classList.add("hidden");
     }
 
-    // 5 Telemetry Cards (Crisp white nominal values; amber strictly on real advisories/freezing/high gusts — W-2 / G-9)
     tempMetric.valEl.textContent = formatTempValue(
       snap?.tempC ?? null,
       prof.tempUnit
@@ -262,13 +239,17 @@ export function mountWeatherPage(container: HTMLElement): void {
         ? createWindArrowElement(snap?.windDirDeg ?? null)
         : null;
     if (arrowEl) windMetric.valEl.appendChild(arrowEl);
-    const windSpan = document.createElement("span");
-    windSpan.textContent = formatSustainedWindValue(
-      snap?.windSpeedKt ?? null,
-      prof.windUnit,
-      isVar
+    windMetric.valEl.appendChild(
+      createDomEl(
+        "span",
+        undefined,
+        formatSustainedWindValue(
+          snap?.windSpeedKt ?? null,
+          prof.windUnit,
+          isVar
+        )
+      )
     );
-    windMetric.valEl.appendChild(windSpan);
     windMetric.valEl.classList.toggle(
       "is-advisory",
       (snap?.windSpeedKt ?? 0) >= 25
@@ -290,61 +271,67 @@ export function mountWeatherPage(container: HTMLElement): void {
       snap?.altimeterInHg ?? null
     );
 
-    // 12-Hour Strip
     hourlyStrip.innerHTML = "";
     const hourly = snap?.hourly ?? [];
     if (hourly.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      empty.textContent = isOfflineView
-        ? "NO CACHED FORECAST ON THIS DEVICE YET"
-        : fetchingNow
-          ? "LOADING 12-HOUR FORECAST..."
-          : "NO HOURLY FORECAST AVAILABLE";
-      hourlyStrip.appendChild(empty);
+      hourlyStrip.appendChild(
+        createDomEl(
+          "div",
+          "empty-note",
+          isOfflineView
+            ? "NO CACHED FORECAST ON THIS DEVICE YET"
+            : fetchingNow
+              ? "LOADING 12-HOUR FORECAST..."
+              : "NO HOURLY FORECAST AVAILABLE"
+        )
+      );
     } else {
       const tz = getStationTimezone(sta3);
       for (const h of hourly.slice(0, 12)) {
-        const chip = document.createElement("div");
-        chip.className = "wx-hour-chip";
-
-        const timeDiv = document.createElement("div");
-        timeDiv.className = "wx-hour-time";
+        const chip = createDomEl("div", "wx-hour-chip");
         const parsedMs = Date.parse(h.timeIso);
-        timeDiv.textContent = Number.isFinite(parsedMs)
+        const timeText = Number.isFinite(parsedMs)
           ? formatTime24(parsedMs, tz)
           : h.timeIso.slice(11, 16);
 
-        const tempDiv = document.createElement("div");
-        tempDiv.className =
-          h.tempC <= 0 ? "wx-hour-temp is-advisory" : "wx-hour-temp";
-        tempDiv.textContent = formatTempValue(h.tempC, prof.tempUnit);
-
-        const windDiv = document.createElement("div");
-        windDiv.className = "wx-hour-meta";
+        const windDiv = createDomEl("div", "wx-hour-meta");
         const hArrow = createWindArrowElement(h.windDirDeg);
         if (hArrow) {
           hArrow.style.marginRight = "3px";
           windDiv.appendChild(hArrow);
         }
-        const hSpd = convertKnotsToUnit(h.windSpeedKt, prof.windUnit);
-        const wTxt = document.createElement("span");
-        wTxt.textContent = `${hSpd} ${prof.windUnit}`;
-        windDiv.appendChild(wTxt);
+        windDiv.appendChild(
+          createDomEl(
+            "span",
+            undefined,
+            `${convertKnotsToUnit(h.windSpeedKt, prof.windUnit)} ${prof.windUnit}`
+          )
+        );
 
-        const popDiv = document.createElement("div");
-        popDiv.className = "wx-hour-meta wx-hour-pop";
+        const popDiv = createDomEl("div", "wx-hour-meta wx-hour-pop");
         popDiv.append(
           createUiIcon("waterDrop"),
           document.createTextNode(`${Math.round(h.popPct)}%`)
         );
 
-        const condDiv = document.createElement("div");
-        condDiv.className = "wx-hour-meta";
+        const condDiv = createDomEl(
+          "div",
+          "wx-hour-meta",
+          h.shortForecast.toUpperCase()
+        );
         condDiv.style.color = "var(--text-muted)";
-        condDiv.textContent = h.shortForecast.toUpperCase();
 
-        chip.append(timeDiv, tempDiv, windDiv, popDiv, condDiv);
+        chip.append(
+          createDomEl("div", "wx-hour-time", timeText),
+          createDomEl(
+            "div",
+            h.tempC <= 0 ? "wx-hour-temp is-advisory" : "wx-hour-temp",
+            formatTempValue(h.tempC, prof.tempUnit)
+          ),
+          windDiv,
+          popDiv,
+          condDiv
+        );
         hourlyStrip.appendChild(chip);
       }
     }
@@ -377,9 +364,7 @@ export function mountWeatherPage(container: HTMLElement): void {
     renderSnapshot(getCachedWeather(icao));
 
     const res = await fetchStationWeather(icao, force);
-    if (seq !== fetchRequestSeq || getHomeStationIcao() !== icao) {
-      return;
-    }
+    if (seq !== fetchRequestSeq || getHomeStationIcao() !== icao) return;
     fetchingNow = false;
     refreshBtn.disabled = false;
     isOfflineView = res.fromOfflineCache;
@@ -428,9 +413,7 @@ export function mountWeatherPage(container: HTMLElement): void {
   onAppEvent("profile_changed", () => {
     const cached = getCachedWeather(getHomeStationIcao());
     renderSnapshot(cached);
-    if (!container.classList.contains("hidden")) {
-      void triggerFetch(false);
-    }
+    if (!container.classList.contains("hidden")) void triggerFetch(false);
   });
 
   const initialCached = getCachedWeather(getHomeStationIcao());

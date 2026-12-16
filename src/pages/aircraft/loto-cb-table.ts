@@ -20,19 +20,14 @@ import {
 } from "@entities/loto-config/oem-formats";
 import { getActiveFormatForFleet } from "@entities/loto-config/store";
 import { getHomeStation3, isCrewUnlocked } from "@entities/profile/store";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-function getVisibleColumns(
-  format: LotoFormatProfile
-): LotoFormatColumnDef[] {
-  const cols = format.columns.filter((c) => {
-    if (c.role === "panel" && format.layoutMode === "panel_grouped") return false;
-    return true;
-  });
-
-  if (cols.length === 0) {
-    return [{ role: "name", header: "NAME" }];
-  }
+function getVisibleColumns(format: LotoFormatProfile): LotoFormatColumnDef[] {
+  const cols = format.columns.filter(
+    (c) => !(c.role === "panel" && format.layoutMode === "panel_grouped")
+  );
+  if (cols.length === 0) return [{ role: "name", header: "NAME" }];
   if (!cols.some((c) => c.role === "name")) {
     return [...cols, { role: "name", header: "NAME" }];
   }
@@ -72,66 +67,58 @@ function resolveCellText(
   hasSeparateGridCol: boolean
 ): { readonly text: string; readonly muted: boolean } {
   switch (col.role) {
-    case "panel": {
-      const val = hasSeparateGridCol
-        ? coords.panel || item.location || "GENERAL"
-        : coords.canonicalLocation || item.location || "GENERAL";
-      return { text: val, muted: false };
-    }
-    case "row": {
+    case "panel":
+      return {
+        text: hasSeparateGridCol
+          ? coords.panel || item.location || "GENERAL"
+          : coords.canonicalLocation || item.location || "GENERAL",
+        muted: false
+      };
+    case "row":
       if (coords.gridRow) return { text: coords.gridRow, muted: false };
-      if (!hasBothRowAndColCols && coords.gridLoc) {
+      if (
+        (!hasBothRowAndColCols && coords.gridLoc) ||
+        (coords.gridLoc && !coords.gridCol)
+      ) {
         return { text: coords.gridLoc, muted: false };
       }
-      if (coords.gridLoc && !coords.gridCol) {
-        return { text: coords.gridLoc, muted: false };
-      }
       return { text: "—", muted: true };
-    }
-    case "col": {
-      if (coords.gridCol) return { text: coords.gridCol, muted: false };
-      return { text: "—", muted: true };
-    }
-    case "grid": {
-      if (coords.gridLoc) return { text: coords.gridLoc, muted: false };
-      return { text: "—", muted: true };
-    }
+    case "col":
+      return coords.gridCol
+        ? { text: coords.gridCol, muted: false }
+        : { text: "—", muted: true };
+    case "grid":
+      return coords.gridLoc
+        ? { text: coords.gridLoc, muted: false }
+        : { text: "—", muted: true };
     case "name":
-    default: {
+    default:
       return { text: item.description || item.location || "C/B", muted: false };
-    }
   }
 }
 
 function buildTableColumnHeaderStrip(
   cols: readonly LotoFormatColumnDef[]
 ): HTMLElement {
-  const wrap = document.createElement("div");
-  wrap.className = "cb-table-head-wrap";
-
-  const delSpacer = document.createElement("div");
-  delSpacer.className = "cb-head-del-spacer";
+  const wrap = createDomEl("div", "cb-table-head-wrap");
+  const delSpacer = createDomEl("div", "cb-head-del-spacer");
   delSpacer.setAttribute("aria-hidden", "true");
 
-  const headInner = document.createElement("div");
-  headInner.className = "cb-table-head-inner";
-
-  const headGrid = document.createElement("div");
-  headGrid.className = "cb-table-head-grid";
-
+  const headInner = createDomEl("div", "cb-table-head-inner");
+  const headGrid = createDomEl("div", "cb-table-head-grid");
   for (const col of cols) {
-    const span = document.createElement("span");
-    span.className =
-      col.role === "name" ? "cb-head-cell cb-head-name" : "cb-head-cell";
-    span.textContent = col.header;
-    headGrid.appendChild(span);
+    headGrid.appendChild(
+      createDomEl(
+        "span",
+        col.role === "name" ? "cb-head-cell cb-head-name" : "cb-head-cell",
+        col.header
+      )
+    );
   }
-
-  const stateHdr = document.createElement("span");
-  stateHdr.className = "cb-head-cell cb-head-state";
-  stateHdr.textContent = "STATE";
-
-  headInner.append(headGrid, stateHdr);
+  headInner.append(
+    headGrid,
+    createDomEl("span", "cb-head-cell cb-head-state", "STATE")
+  );
   wrap.append(delSpacer, headInner);
   return wrap;
 }
@@ -145,29 +132,31 @@ function buildCbDataRow(
   aircraftIsEtops: boolean,
   stationRaw: string
 ): HTMLElement {
-  const rowWrap = document.createElement("div");
-  rowWrap.className = "loto-row-wrap cb-row-wrap";
+  const rowWrap = createDomEl("div", "loto-row-wrap cb-row-wrap");
 
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "loto-del-x";
+  const delBtn = createDomBtn(
+    "loto-del-x",
+    "✕",
+    undefined,
+    undefined,
+    `DELETE ${item.location} ${item.description}`
+  );
   delBtn.title = "DELETE MISTAKEN C/B ITEM";
-  delBtn.setAttribute("aria-label", `DELETE ${item.location} ${item.description}`);
-  delBtn.textContent = "✕";
   delBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
     void stageAircraftLotoDeleteWithUndo(aircraftId, item.id);
   });
 
-  const rowBtn = document.createElement("button");
-  rowBtn.type = "button";
-  rowBtn.className = item.done ? "loto-card cb-row-btn done" : "loto-card cb-row-btn";
+  const rowBtn = createDomBtn(
+    item.done ? "loto-card cb-row-btn done" : "loto-card cb-row-btn",
+    undefined,
+    () => {
+      void toggleAircraftLotoItem(aircraftId, item.id);
+    }
+  );
 
-  const topWrap = document.createElement("div");
-  topWrap.className = "cb-row-top-wrap";
-
-  const mainGrid = document.createElement("div");
-  mainGrid.className = "cb-row-main-grid";
+  const topWrap = createDomEl("div", "cb-row-top-wrap");
+  const mainGrid = createDomEl("div", "cb-row-main-grid");
 
   const hasBothRowAndColCols =
     cols.some((c) => c.role === "row") && cols.some((c) => c.role === "col");
@@ -176,7 +165,6 @@ function buildCbDataRow(
   );
 
   for (const col of cols) {
-    const cell = document.createElement("span");
     const resolved = resolveCellText(
       col,
       item,
@@ -184,23 +172,23 @@ function buildCbDataRow(
       hasBothRowAndColCols,
       hasSeparateGridCol
     );
-    const classes = ["cb-cell"];
-    if (col.role === "name") classes.push("cb-cell-name");
-    else classes.push("cb-cell-code");
-    if (resolved.muted) classes.push("cb-cell-muted");
-    cell.className = classes.join(" ");
-    cell.textContent = resolved.text;
-    mainGrid.appendChild(cell);
+    const baseCls =
+      col.role === "name" ? "cb-cell cb-cell-name" : "cb-cell cb-cell-code";
+    mainGrid.appendChild(
+      createDomEl(
+        "span",
+        resolved.muted ? `${baseCls} cb-cell-muted` : baseCls,
+        resolved.text
+      )
+    );
   }
 
-  const stateSlot = document.createElement("span");
-  stateSlot.className = "cb-state-slot cb-state-desktop";
-  const stateBadgeDesktop = document.createElement("span");
-  stateBadgeDesktop.className = item.done
-    ? "loto-state-badge verified"
-    : "loto-state-badge open";
-  stateBadgeDesktop.textContent = item.done ? "VERIFIED" : "OPEN";
-  stateSlot.appendChild(stateBadgeDesktop);
+  const stateSlot = createDomEl("span", "cb-state-slot cb-state-desktop");
+  const badgeWord = item.done ? "VERIFIED" : "OPEN";
+  const badgeTone = item.done ? "verified" : "open";
+  stateSlot.appendChild(
+    createDomEl("span", `loto-state-badge ${badgeTone}`, badgeWord)
+  );
 
   topWrap.append(mainGrid, stateSlot);
   rowBtn.appendChild(topWrap);
@@ -209,16 +197,12 @@ function buildCbDataRow(
   const showItemEtopsSig =
     !item.done && aircraftIsEtops && isLotoItemEtopsSignificant(item);
   if (customEntries.length > 0 || showItemEtopsSig) {
-    const tagsRow = document.createElement("div");
-    tagsRow.className = "loto-custom-tags";
-    if (showItemEtopsSig) {
-      tagsRow.appendChild(createEtopsSignificantTagEl());
-    }
+    const tagsRow = createDomEl("div", "loto-custom-tags");
+    if (showItemEtopsSig) tagsRow.appendChild(createEtopsSignificantTagEl());
     for (const [label, val] of customEntries) {
-      const tag = document.createElement("span");
-      tag.className = "loto-custom-tag";
-      tag.textContent = `${label}: ${val}`;
-      tagsRow.appendChild(tag);
+      tagsRow.appendChild(
+        createDomEl("span", "loto-custom-tag", `${label}: ${val}`)
+      );
     }
     rowBtn.appendChild(tagsRow);
   }
@@ -227,28 +211,26 @@ function buildCbDataRow(
     allowCrewName: crewUnlocked,
     stationRaw
   });
-  const footerRow = document.createElement("div");
-  footerRow.className = stamp ? "cb-row-footer" : "cb-row-footer is-stamp-empty";
+  const footerRow = createDomEl(
+    "div",
+    stamp ? "cb-row-footer" : "cb-row-footer is-stamp-empty"
+  );
+  const metaLine = createDomEl(
+    "span",
+    "item-passive-stamp cb-row-meta slashed-nums",
+    stamp
+  );
+  if (stamp) metaLine.title = stamp;
 
-  const metaLine = document.createElement("span");
-  metaLine.className = "item-passive-stamp cb-row-meta slashed-nums";
-  metaLine.textContent = stamp;
-  if (stamp) {
-    metaLine.title = stamp;
-  }
-
-  const stateBadgeMobile = document.createElement("span");
-  stateBadgeMobile.className = item.done
-    ? "loto-state-badge verified cb-state-mobile"
-    : "loto-state-badge open cb-state-mobile";
-  stateBadgeMobile.textContent = item.done ? "VERIFIED" : "OPEN";
-
-  footerRow.append(metaLine, stateBadgeMobile);
+  footerRow.append(
+    metaLine,
+    createDomEl(
+      "span",
+      `loto-state-badge ${badgeTone} cb-state-mobile`,
+      badgeWord
+    )
+  );
   rowBtn.appendChild(footerRow);
-
-  rowBtn.addEventListener("click", () => {
-    void toggleAircraftLotoItem(aircraftId, item.id);
-  });
 
   rowWrap.append(delBtn, rowBtn);
   return rowWrap;
@@ -265,25 +247,21 @@ export function renderTaskCardCbSection(
   const crewUnlocked = isCrewUnlocked();
   const stationRaw = ac.arrivalStation || getHomeStation3();
   const aircraftIsEtops = Boolean(ac.etops);
-  const section = document.createElement("div");
-  section.className = "cb-section-host";
+  const section = createDomEl("div", "cb-section-host");
 
   const activeFormat = getActiveFormatForFleet(ac.fleet);
   const visibleCols = getVisibleColumns(activeFormat);
   const gridTemplate = buildCbGridTemplate(visibleCols);
 
-  const headRow = document.createElement("div");
-  headRow.className = "loto-section-bar";
-
-  const heading = document.createElement("div");
-  heading.className = "loto-group-title loto-group-title-lg";
-  heading.textContent = `C/B (${cbItems.length})`;
-
-  const fmtPill = document.createElement("span");
-  fmtPill.className = "pill cb-format-pill";
-  fmtPill.textContent = activeFormat.name;
-
-  headRow.append(heading, fmtPill);
+  const headRow = createDomEl("div", "loto-section-bar");
+  headRow.append(
+    createDomEl(
+      "div",
+      "loto-group-title loto-group-title-lg",
+      `C/B (${cbItems.length})`
+    ),
+    createDomEl("span", "pill cb-format-pill", activeFormat.name)
+  );
   section.appendChild(headRow);
 
   const enriched = cbItems.map((item) => ({
@@ -301,8 +279,7 @@ export function renderTaskCardCbSection(
           : -1
         : a.item.createdAt - b.item.createdAt
     );
-    const stack = document.createElement("div");
-    stack.className = "cb-panel-rows";
+    const stack = createDomEl("div", "cb-panel-rows");
     for (const entry of sorted) {
       stack.appendChild(
         buildCbDataRow(
@@ -324,16 +301,18 @@ export function renderTaskCardCbSection(
       string,
       {
         readonly firstCreatedAt: number;
-        readonly rows: { item: AircraftLotoItem; coords: ResolvedCbCoordinates }[];
+        readonly rows: {
+          item: AircraftLotoItem;
+          coords: ResolvedCbCoordinates;
+        }[];
       }
     >();
 
     for (const entry of enriched) {
       const panelKey = entry.coords.panel || "GENERAL";
       const existing = groups.get(panelKey);
-      if (existing) {
-        existing.rows.push(entry);
-      } else {
+      if (existing) existing.rows.push(entry);
+      else {
         groups.set(panelKey, {
           firstCreatedAt: entry.item.createdAt,
           rows: [entry]
@@ -346,24 +325,19 @@ export function renderTaskCardCbSection(
     );
 
     for (const [panelKey, group] of orderedPanels) {
-      const panelBlock = document.createElement("div");
-      panelBlock.className = "cb-panel-group";
+      const panelBlock = createDomEl("div", "cb-panel-group");
       panelBlock.style.setProperty("--cb-grid-cols", gridTemplate);
 
-      const panelHdr = document.createElement("div");
-      panelHdr.className = "cb-panel-header";
-
-      const panelTitle = document.createElement("span");
-      panelTitle.className = "cb-panel-title";
-      panelTitle.textContent = panelKey;
-
-      const panelMeta = document.createElement("span");
-      panelMeta.className = "cb-panel-sub";
+      const panelHdr = createDomEl("div", "cb-panel-header");
+      const panelMeta = createDomEl("span", "cb-panel-sub");
       setNonDanglingText(
         panelMeta,
         `${activeFormat.panelGroupLabel || "PANEL"} • ${group.rows.length}`
       );
-      panelHdr.append(panelTitle, panelMeta);
+      panelHdr.append(
+        createDomEl("span", "cb-panel-title", panelKey),
+        panelMeta
+      );
 
       panelBlock.append(
         panelHdr,
@@ -376,8 +350,7 @@ export function renderTaskCardCbSection(
     return section;
   }
 
-  const tableBlock = document.createElement("div");
-  tableBlock.className = "cb-panel-group cb-inline-group";
+  const tableBlock = createDomEl("div", "cb-panel-group cb-inline-group");
   tableBlock.style.setProperty("--cb-grid-cols", gridTemplate);
   tableBlock.append(
     buildTableColumnHeaderStrip(visibleCols),

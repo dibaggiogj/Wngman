@@ -21,6 +21,11 @@ import {
   truncateFileNamePreservingExt
 } from "@shared/lib/media-file";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
+import {
+  createDomBtn as makeLibBtn,
+  createDomEl as makeLibEl,
+  createDomFieldGroup as makeLibFieldGroup
+} from "@shared/ui/dom";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
@@ -29,45 +34,7 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export function makeLibEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-  id?: string
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (id) node.id = id;
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-export function makeLibBtn(
-  className: string,
-  label: string,
-  onClick?: () => void,
-  id?: string
-): HTMLButtonElement {
-  const b = makeLibEl("button", className, label || undefined, id);
-  b.type = "button";
-  if (onClick) b.addEventListener("click", onClick);
-  return b;
-}
-
-export function makeLibFieldGroup<T extends HTMLElement>(
-  labelText: string,
-  ctrl: T,
-  ctrlId?: string
-): HTMLDivElement {
-  const grp = makeLibEl("div", "field-group");
-  const lbl = makeLibEl("label", undefined, labelText);
-  if (ctrlId) {
-    lbl.htmlFor = ctrlId;
-    ctrl.id = ctrlId;
-  }
-  grp.append(lbl, ctrl);
-  return grp;
-}
+export { makeLibBtn, makeLibEl, makeLibFieldGroup };
 
 export function buildAtaSelect(initialAta: string): HTMLSelectElement {
   const select = makeLibEl("select");

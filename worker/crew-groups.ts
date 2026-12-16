@@ -1,85 +1,26 @@
 import type { z } from "zod";
-import { timingSafeEqualStrings } from "./auth";
 import {
-  formatBackupCodeDisplay,
-  generateOpaqueGroupId,
-  generateReadableBackupCode,
-  hashNormalizedBackupCode,
-  isValidManualBackupCode,
-  normalizeBackupCode,
-  type AdminCreateGroupSchema,
-  type AdminUpdateGroupSchema
+  formatBackupCodeDisplay, generateOpaqueGroupId, generateReadableBackupCode,
+  hashNormalizedBackupCode, isValidManualBackupCode, normalizeBackupCode,
+  type AdminCreateGroupSchema, type AdminUpdateGroupSchema
 } from "./crew-group-policy";
 import {
-  ACTIVE_DEVICE_WINDOW_MS,
-  type AdminCrewGroupRecord,
-  type CompactGroupPolicy,
-  type CompactPolicyMapDto,
-  type CrewGroupStatus
+  createCrewGroupUnlockState, executeRedeemCrewUnlock, pruneExpiredGroupDevices,
+  queryCrewGroupRow, queryGroupDeviceCountsMap, recordGroupDeviceCheckin,
+  type CrewGroupSqlRow, type CrewGroupUnlockState, type RedeemUnlockParams,
+  type RedeemUnlockResult, type SingleCountSqlRow
+} from "./crew-groups-unlock";
+import type {
+  AdminCrewGroupRecord, CompactGroupPolicy, CompactPolicyMapDto, CrewGroupStatus
 } from "./types";
 
 export * from "./crew-group-policy";
-
-export interface CrewGroupSqlRow extends Record<string, SqlStorageValue> {
-  group_id: string;
-  is_default: number;
-  label: string;
-  notes: string;
-  contacts_json: string;
-  active_version: number;
-  grace_version: number | null;
-  grace_expires_at: number | null;
-  grace_days: number;
-  rotated_at: number;
-  backup_code: string;
-  backup_code_norm: string;
-  backup_code_hash: string | null;
-  headcount_limit: number;
-  block_over_limit: number;
-  status: string;
-  created_at: number;
-  updated_at: number;
-}
-
-interface DeviceCountSqlRow extends Record<string, SqlStorageValue> {
-  group_id: string;
-  c: number;
-}
-
-interface SingleCountRow extends Record<string, SqlStorageValue> {
-  c: number;
-}
-
-export type RedeemUnlockResult =
-  | {
-      readonly ok: true;
-      readonly requiresSwitchConfirm: true;
-      readonly groupId: string;
-    }
-  | {
-      readonly ok: true;
-      readonly requiresSwitchConfirm: false;
-      readonly groupId: string;
-      readonly version: number;
-      readonly isGrace: boolean;
-      readonly graceExpiresAt: number | null;
-    }
-  | {
-      readonly ok: false;
-      readonly status: number;
-      readonly code: string;
-      readonly error: string;
-    };
-
-const DEVICE_PRUNE_THROTTLE_MS = 10 * 60 * 1000;
-const DO_BACKUP_CODE_FAIL_WINDOW_MS = 15 * 60 * 1000;
-const DO_BACKUP_CODE_FAIL_MAX = 25;
+export type { CrewGroupSqlRow, RedeemUnlockParams, RedeemUnlockResult };
 
 export class CrewGroupsRepo {
   private readonly sql: SqlStorage;
   private memoizedDefaultRow: CrewGroupSqlRow | null = null;
-  private lastPrunedDevicesAt = 0;
-  private backupCodeFailureTs: number[] = [];
+  private readonly unlockState: CrewGroupUnlockState = createCrewGroupUnlockState();
 
   public constructor(sql: SqlStorage) {
     this.sql = sql;
@@ -143,9 +84,7 @@ export class CrewGroupsRepo {
     legacyEnvCode?: string,
     nowMs = Date.now()
   ): CrewGroupSqlRow {
-    if (this.memoizedDefaultRow) {
-      return this.memoizedDefaultRow;
-    }
+    if (this.memoizedDefaultRow) return this.memoizedDefaultRow;
     const existingDefault = this.sql
       .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups WHERE is_default = 1 LIMIT 1")
       .toArray()[0];
@@ -199,7 +138,7 @@ export class CrewGroupsRepo {
     for (let i = 0; i < 20; i++) {
       const candidate = generateOpaqueGroupId();
       const exists = this.sql
-        .exec<SingleCountRow>("SELECT COUNT(*) as c FROM crew_groups WHERE group_id = ?", candidate)
+        .exec<SingleCountSqlRow>("SELECT COUNT(*) as c FROM crew_groups WHERE group_id = ?", candidate)
         .toArray()[0]?.c;
       if (!exists) return candidate;
     }
@@ -209,13 +148,9 @@ export class CrewGroupsRepo {
   private generateUniqueBackupCode(): string {
     for (let i = 0; i < 30; i++) {
       const candidate = generateReadableBackupCode();
-      const norm = normalizeBackupCode(candidate);
-      const hash = hashNormalizedBackupCode(norm);
+      const hash = hashNormalizedBackupCode(normalizeBackupCode(candidate));
       const exists = this.sql
-        .exec<SingleCountRow>(
-          "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?",
-          hash
-        )
+        .exec<SingleCountSqlRow>("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?", hash)
         .toArray()[0]?.c;
       if (!exists) return candidate;
     }
@@ -223,24 +158,11 @@ export class CrewGroupsRepo {
   }
 
   public pruneExpiredDevices(nowMs = Date.now(), force = false): void {
-    if (
-      !force &&
-      this.lastPrunedDevicesAt > 0 &&
-      Math.abs(nowMs - this.lastPrunedDevicesAt) < DEVICE_PRUNE_THROTTLE_MS
-    ) {
-      return;
-    }
-    this.lastPrunedDevicesAt = nowMs;
-    this.sql.exec(
-      "DELETE FROM crew_group_devices WHERE last_seen_at < ?",
-      nowMs - ACTIVE_DEVICE_WINDOW_MS
-    );
+    pruneExpiredGroupDevices(this.sql, this.unlockState, nowMs, force);
   }
 
   public getGroupRow(groupId: string): CrewGroupSqlRow | undefined {
-    return this.sql
-      .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups WHERE group_id = ?", groupId)
-      .toArray()[0];
+    return queryCrewGroupRow(this.sql, groupId);
   }
 
   private formatAdminRecord(
@@ -279,20 +201,8 @@ export class CrewGroupsRepo {
     };
   }
 
-  private getDeviceCountsMap(nowMs = Date.now()): Map<string, number> {
-    this.pruneExpiredDevices(nowMs);
-    const rows = this.sql
-      .exec<DeviceCountSqlRow>(
-        "SELECT group_id, COUNT(*) as c FROM crew_group_devices GROUP BY group_id"
-      )
-      .toArray();
-    const map = new Map<string, number>();
-    for (const r of rows) map.set(r.group_id, Number(r.c) || 0);
-    return map;
-  }
-
   public listAdminGroups(nowMs = Date.now()): AdminCrewGroupRecord[] {
-    const counts = this.getDeviceCountsMap(nowMs);
+    const counts = queryGroupDeviceCountsMap(this.sql, this.unlockState, nowMs);
     const rows = this.sql
       .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups ORDER BY is_default DESC, created_at ASC")
       .toArray();
@@ -302,7 +212,8 @@ export class CrewGroupsRepo {
   public getAdminGroup(groupId: string, nowMs = Date.now()): AdminCrewGroupRecord | null {
     const row = this.getGroupRow(groupId);
     if (!row) return null;
-    return this.formatAdminRecord(row, this.getDeviceCountsMap(nowMs), nowMs);
+    const counts = queryGroupDeviceCountsMap(this.sql, this.unlockState, nowMs);
+    return this.formatAdminRecord(row, counts, nowMs);
   }
 
   public getCompactPolicyMap(nowMs = Date.now()): CompactPolicyMapDto {
@@ -341,13 +252,9 @@ export class CrewGroupsRepo {
           error: "BACKUP CODE MUST BE AT LEAST 8 ALPHANUMERIC CHARACTERS"
         };
       }
-      const norm = normalizeBackupCode(input.backupCode);
-      const hash = hashNormalizedBackupCode(norm);
+      const hash = hashNormalizedBackupCode(normalizeBackupCode(input.backupCode));
       const dup = this.sql
-        .exec<SingleCountRow>(
-          "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?",
-          hash
-        )
+        .exec<SingleCountSqlRow>("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?", hash)
         .toArray()[0]?.c;
       if (dup) {
         return {
@@ -411,7 +318,7 @@ export class CrewGroupsRepo {
       const candidateHash = hashNormalizedBackupCode(candidateNorm);
       if (candidateNorm !== cur.backup_code_norm) {
         const dup = this.sql
-          .exec<SingleCountRow>(
+          .exec<SingleCountSqlRow>(
             "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ? AND group_id != ?",
             candidateHash,
             groupId
@@ -474,13 +381,10 @@ export class CrewGroupsRepo {
         ? Math.max(0, Math.min(90, Math.floor(overrideGraceDays)))
         : cur.grace_days;
     const storedGraceDays =
-      persistGraceSetting && overrideGraceDays !== undefined
-        ? effectiveGraceDays
-        : cur.grace_days;
+      persistGraceSetting && overrideGraceDays !== undefined ? effectiveGraceDays : cur.grace_days;
     const nextActive = cur.active_version + 1;
     const graceVersion = effectiveGraceDays > 0 ? cur.active_version : null;
-    const graceExpiresAt =
-      effectiveGraceDays > 0 ? nowMs + effectiveGraceDays * 86_400_000 : null;
+    const graceExpiresAt = effectiveGraceDays > 0 ? nowMs + effectiveGraceDays * 86_400_000 : null;
     const freshCode = this.generateUniqueBackupCode();
     const freshNorm = normalizeBackupCode(freshCode);
 
@@ -520,161 +424,10 @@ export class CrewGroupsRepo {
   }
 
   public recordDeviceCheckin(groupId: string, deviceIdRaw: string, nowMs = Date.now()): void {
-    const deviceId = deviceIdRaw.trim().slice(0, 64);
-    if (!groupId || !deviceId) return;
-    this.pruneExpiredDevices(nowMs);
-    this.sql.exec(
-      "INSERT OR REPLACE INTO crew_group_devices (group_id, device_id, last_seen_at) VALUES (?, ?, ?)",
-      groupId,
-      deviceId,
-      nowMs
-    );
+    recordGroupDeviceCheckin(this.sql, this.unlockState, groupId, deviceIdRaw, nowMs);
   }
 
-  public redeemUnlock(params: {
-    readonly mode: "qr" | "code";
-    readonly groupId?: string;
-    readonly tokenVersion?: number;
-    readonly backupCode?: string;
-    readonly deviceId?: string;
-    readonly currentGroupId?: string;
-    readonly confirmSwitch?: boolean;
-    readonly nowMs?: number;
-  }): RedeemUnlockResult {
-    const now = params.nowMs ?? Date.now();
-    this.pruneExpiredDevices(now);
-
-    let targetRow: CrewGroupSqlRow | undefined;
-    let issuedVersion = 1;
-    let isGrace = false;
-    let graceExpiresAt: number | null = null;
-
-    if (params.mode === "code") {
-      this.backupCodeFailureTs = this.backupCodeFailureTs.filter(
-        (ts) => now - ts < DO_BACKUP_CODE_FAIL_WINDOW_MS
-      );
-      if (this.backupCodeFailureTs.length >= DO_BACKUP_CODE_FAIL_MAX) {
-        return {
-          ok: false,
-          status: 429,
-          code: "RATE_LIMITED",
-          error: "TOO MANY BACKUP CODE ATTEMPTS — SCAN CREW QR OR WAIT 15 MINUTES"
-        };
-      }
-      const submittedNorm = normalizeBackupCode(params.backupCode ?? "");
-      if (!submittedNorm) {
-        this.backupCodeFailureTs.push(now);
-        return { ok: false, status: 403, code: "CREW_ACCESS_DENIED", error: "INVALID CREW INVITE CODE" };
-      }
-      const submittedHash = hashNormalizedBackupCode(submittedNorm);
-      const indexedCandidate = this.sql
-        .exec<CrewGroupSqlRow>(
-          "SELECT * FROM crew_groups WHERE backup_code_hash = ? LIMIT 1",
-          submittedHash
-        )
-        .toArray()[0];
-      if (
-        indexedCandidate &&
-        timingSafeEqualStrings(submittedNorm, indexedCandidate.backup_code_norm)
-      ) {
-        targetRow = indexedCandidate;
-      }
-      if (!targetRow) {
-        this.backupCodeFailureTs.push(now);
-        return { ok: false, status: 403, code: "CREW_ACCESS_DENIED", error: "INVALID CREW INVITE CODE" };
-      }
-      if (targetRow.status === "SUSPENDED") {
-        return { ok: false, status: 403, code: "CREW_GROUP_SUSPENDED", error: "CREW ACCESS SUSPENDED" };
-      }
-      if (targetRow.status !== "ACTIVE") {
-        return { ok: false, status: 403, code: "CREW_ACCESS_DENIED", error: "CREW ACCESS ARCHIVED" };
-      }
-      issuedVersion = targetRow.active_version;
-    } else {
-      const requestedGroupId = (params.groupId ?? "").trim().toUpperCase();
-      targetRow = requestedGroupId
-        ? this.getGroupRow(requestedGroupId)
-        : this.sql
-            .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups WHERE is_default = 1 LIMIT 1")
-            .toArray()[0];
-      if (!targetRow) {
-        return { ok: false, status: 403, code: "CREW_TOKEN_INVALID", error: "INVALID CREW ACCESS TOKEN" };
-      }
-      if (targetRow.status === "SUSPENDED") {
-        return { ok: false, status: 403, code: "CREW_GROUP_SUSPENDED", error: "CREW ACCESS SUSPENDED" };
-      }
-      if (targetRow.status !== "ACTIVE") {
-        return { ok: false, status: 403, code: "CREW_TOKEN_REVOKED", error: "CREW ACCESS REVOKED" };
-      }
-      const tokVer = params.tokenVersion ?? 1;
-      if (tokVer === targetRow.active_version) {
-        issuedVersion = targetRow.active_version;
-      } else if (
-        targetRow.grace_version !== null &&
-        tokVer === targetRow.grace_version &&
-        targetRow.grace_expires_at !== null &&
-        now < targetRow.grace_expires_at
-      ) {
-        issuedVersion = targetRow.grace_version;
-        isGrace = true;
-        graceExpiresAt = targetRow.grace_expires_at;
-      } else {
-        return {
-          ok: false,
-          status: 403,
-          code: "CREW_TOKEN_REVOKED",
-          error: "CREW QR ROTATED — SCAN UPDATED CREW QR"
-        };
-      }
-    }
-
-    const cleanDeviceId = (params.deviceId ?? "").trim().slice(0, 64);
-    const alreadyKnownDevice =
-      cleanDeviceId.length > 0 &&
-      Boolean(
-        this.sql
-          .exec<SingleCountRow>(
-            "SELECT COUNT(*) as c FROM crew_group_devices WHERE group_id = ? AND device_id = ?",
-            targetRow.group_id,
-            cleanDeviceId
-          )
-          .toArray()[0]?.c
-      );
-
-    if (!alreadyKnownDevice && targetRow.block_over_limit === 1 && targetRow.headcount_limit > 0) {
-      const currentActive =
-        this.sql
-          .exec<SingleCountRow>(
-            "SELECT COUNT(*) as c FROM crew_group_devices WHERE group_id = ?",
-            targetRow.group_id
-          )
-          .toArray()[0]?.c ?? 0;
-      if (Number(currentActive) >= targetRow.headcount_limit) {
-        return {
-          ok: false,
-          status: 403,
-          code: "GROUP_OVER_LIMIT",
-          error: "CREW GROUP HEADCOUNT LIMIT REACHED"
-        };
-      }
-    }
-
-    const currentGroupId = (params.currentGroupId ?? "").trim().toUpperCase();
-    if (currentGroupId && currentGroupId !== targetRow.group_id && !params.confirmSwitch) {
-      return { ok: true, requiresSwitchConfirm: true, groupId: targetRow.group_id };
-    }
-
-    if (cleanDeviceId) {
-      this.recordDeviceCheckin(targetRow.group_id, cleanDeviceId, now);
-    }
-
-    return {
-      ok: true,
-      requiresSwitchConfirm: false,
-      groupId: targetRow.group_id,
-      version: issuedVersion,
-      isGrace,
-      graceExpiresAt
-    };
+  public redeemUnlock(params: RedeemUnlockParams): RedeemUnlockResult {
+    return executeRedeemCrewUnlock(this.sql, this.unlockState, params);
   }
 }

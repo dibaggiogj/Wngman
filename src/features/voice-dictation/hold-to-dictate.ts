@@ -11,9 +11,24 @@ import {
   type DictationLotoDraft,
   type Stage1HudSessionHandle
 } from "@features/voice-dictation/dictation-hud-stage1";
+import {
+  CANCEL_PROMPT_TEXT,
+  createLocalAudioPauseGuard,
+  evaluateSlideToCancelMove,
+  getSpeechRecognitionConstructor,
+  reportSpeechRecognitionError,
+  SPEECH_FINALIZE_FALLBACK_MS,
+  SPEECH_SHORT_TAP_GUARD_MS,
+  SPEECH_SLIDE_CANCEL_PX,
+  SPEECH_STARTUP_WATCHDOG_MS,
+  type SlideCancelDragState,
+  type SpeechRecognitionErrorEventLike,
+  type SpeechRecognitionEventLike,
+  type SpeechRecognitionLike
+} from "@features/voice-dictation/speech-audio-guard";
 import { mergeSpeechSegments } from "@features/voice-dictation/speech-segments";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
-import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import {
   armHoldGhostClickShield,
@@ -25,59 +40,15 @@ export {
   closeActiveDictationHud,
   DICTATION_HUD_ROOT_ID,
   mergeSpeechSegments,
+  SPEECH_FINALIZE_FALLBACK_MS,
+  SPEECH_SHORT_TAP_GUARD_MS,
+  SPEECH_SLIDE_CANCEL_PX,
   SPEECH_STAGE1_REVEAL_DELAY_MS,
+  SPEECH_STARTUP_WATCHDOG_MS,
   type DictationHudReviewConfig,
-  type DictationLotoDraft
+  type DictationLotoDraft,
+  type SpeechRecognitionLike
 };
-
-export const SPEECH_SHORT_TAP_GUARD_MS = 350;
-export const SPEECH_FINALIZE_FALLBACK_MS = 900;
-export const SPEECH_STARTUP_WATCHDOG_MS = 2_500;
-export const SPEECH_SLIDE_CANCEL_PX = 60;
-
-const CANCEL_PROMPT_TEXT = "RELEASE TO CANCEL";
-
-interface SpeechRecognitionAlternativeLike {
-  readonly transcript: string;
-}
-
-interface SpeechRecognitionResultLike {
-  readonly isFinal: boolean;
-  readonly length: number;
-  readonly [index: number]: SpeechRecognitionAlternativeLike | undefined;
-}
-
-interface SpeechRecognitionResultListLike {
-  readonly length: number;
-  readonly [index: number]: SpeechRecognitionResultLike | undefined;
-}
-
-interface SpeechRecognitionEventLike extends Event {
-  readonly resultIndex: number;
-  readonly results: SpeechRecognitionResultListLike;
-}
-
-interface SpeechRecognitionErrorEventLike extends Event {
-  readonly error: string;
-}
-
-export interface SpeechRecognitionLike extends EventTarget {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onstart?: (() => void) | null;
-  onaudiostart?: (() => void) | null;
-  onspeechstart?: (() => void) | null;
-  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-  abort(): void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
 export interface HoldToDictateOptions {
   readonly button: HTMLButtonElement;
@@ -95,20 +66,12 @@ export function resetVoiceDictationStateForTests(): void {
   closeActiveDictationHud();
 }
 
-function getSpeechRecognitionConstructor(): SpeechRecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  const win = window as Window & {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-}
-
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   const { button, idleLabel, context } = options;
   const recordingLabel =
     options.recordingLabel ?? "LISTENING — RELEASE TO REVIEW...";
   const platform = detectDevicePlatform();
+  const audioGuard = createLocalAudioPauseGuard();
 
   let activeRec: SpeechRecognitionLike | null = null;
   let activePointerId: number | null = null;
@@ -116,13 +79,14 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   let isHolding = false;
   let keyboardHolding = false;
   let isFinalizing = false;
-  let isSlideCancelArmed = false;
-  let armedWhileOutside = false;
-  let audioPausedForSession = false;
   let pressStartedAt = 0;
-  let startX = 0;
-  let startY = 0;
-  let maxDragDist = 0;
+  const dragState: SlideCancelDragState = {
+    startX: 0,
+    startY: 0,
+    maxDragDist: 0,
+    isSlideCancelArmed: false,
+    armedWhileOutside: false
+  };
   let latestRawTranscript = "";
   let currentPassRawTranscript = "";
   let committedHoldChunks: string[] = [];
@@ -130,7 +94,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   let finalizedCommitted = false;
   let startupWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
   let finalizeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  let pausedDomAudioEls: HTMLAudioElement[] = [];
 
   const clearStartupWatchdog = (): void => {
     if (startupWatchdogTimer !== null) {
@@ -145,38 +108,6 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       clearTimeout(finalizeFallbackTimer);
       finalizeFallbackTimer = null;
     }
-  };
-
-  const pauseNonCriticalLocalAudio = (): void => {
-    if (audioPausedForSession) return;
-    audioPausedForSession = true;
-    pausedDomAudioEls = [];
-
-    if (typeof document !== "undefined") {
-      const allAudio = document.querySelectorAll("audio");
-      allAudio.forEach((el) => {
-        if (el.closest("#comms-audio-sink")) return;
-        if (!el.paused && !el.ended && !el.muted) {
-          el.pause();
-          pausedDomAudioEls.push(el);
-        }
-      });
-    }
-    emitAppEvent("voice_dictation_active", { active: true });
-  };
-
-  const resumeNonCriticalLocalAudio = (): void => {
-    if (!audioPausedForSession) return;
-    audioPausedForSession = false;
-
-    const toResume = pausedDomAudioEls;
-    pausedDomAudioEls = [];
-    for (const el of toResume) {
-      if (el.isConnected && !el.muted) {
-        void el.play().catch(() => {});
-      }
-    }
-    emitAppEvent("voice_dictation_active", { active: false });
   };
 
   const setButtonLabel = (label: string): void => {
@@ -196,10 +127,12 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   const syncStage1AndButtonVisual = (): void => {
     if (!isHolding && !isFinalizing) return;
     button.classList.add("recording");
-    button.classList.toggle("is-cancel-armed", isSlideCancelArmed);
-    setButtonLabel(isSlideCancelArmed ? CANCEL_PROMPT_TEXT : recordingLabel);
+    button.classList.toggle("is-cancel-armed", dragState.isSlideCancelArmed);
+    setButtonLabel(
+      dragState.isSlideCancelArmed ? CANCEL_PROMPT_TEXT : recordingLabel
+    );
     if (isHolding) {
-      hudHandle?.updateLiveState(latestPreviewText, isSlideCancelArmed);
+      hudHandle?.updateLiveState(latestPreviewText, dragState.isSlideCancelArmed);
     }
   };
 
@@ -219,11 +152,8 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     rec.onerror = null;
     rec.onend = null;
     try {
-      if (abortHard) {
-        rec.abort();
-      } else {
-        rec.stop();
-      }
+      if (abortHard) rec.abort();
+      else rec.stop();
     } catch {
       // Ignore already-stopped recognizer errors
     }
@@ -235,12 +165,12 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     isHolding = false;
     keyboardHolding = false;
     isFinalizing = false;
-    isSlideCancelArmed = false;
-    armedWhileOutside = false;
+    dragState.isSlideCancelArmed = false;
+    dragState.armedWhileOutside = false;
     activePointerId = null;
     detachActiveRecognizer(abortHard);
     resetButtonVisual();
-    resumeNonCriticalLocalAudio();
+    audioGuard.resumeNonCriticalLocalAudio();
   };
 
   const abortSessionCleanly = (notifyCancel = false): void => {
@@ -248,9 +178,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     resetSessionCore(true);
     hudHandle?.teardownIfOwned();
     hudHandle = null;
-    if (notifyCancel) {
-      options.onCancelTranscript?.();
-    }
+    if (notifyCancel) options.onCancelTranscript?.();
   };
 
   const completeFinalizingSession = (fromTimeoutFallback: boolean): void => {
@@ -270,66 +198,28 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     if (!options.reviewConfig) {
       currentHud?.teardownIfOwned();
       hudHandle = null;
-      if (normalized) {
-        options.onFinalTranscript?.(normalized);
-      }
+      if (normalized) options.onFinalTranscript?.(normalized);
       return;
     }
 
-    if (normalized) {
-      options.onFinalTranscript?.(normalized);
-    }
+    if (normalized) options.onFinalTranscript?.(normalized);
     currentHud?.transitionToStage2(normalized, options.onCancelTranscript);
   };
 
+  const matchesActivePtr = (ev: PointerEvent): boolean =>
+    activePointerId === null ||
+    ev.pointerId === undefined ||
+    ev.pointerId === activePointerId;
+
   function onPointerMove(ev: PointerEvent): void {
     if (!isHolding || !matchesActivePtr(ev)) return;
-
-    const dragDist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-    if (dragDist > maxDragDist) {
-      maxDragDist = dragDist;
-    }
-
-    const rect = button.getBoundingClientRect();
-    const hasRect = rect.width > 0 && rect.height > 0;
-    const isInsideButton = hasRect
-      ? ev.clientX >= rect.left &&
-        ev.clientX <= rect.right &&
-        ev.clientY >= rect.top &&
-        ev.clientY <= rect.bottom
-      : dragDist < SPEECH_SLIDE_CANCEL_PX;
-
-    if (!isSlideCancelArmed && dragDist >= SPEECH_SLIDE_CANCEL_PX) {
-      isSlideCancelArmed = true;
-      armedWhileOutside = hasRect ? !isInsideButton : true;
+    if (evaluateSlideToCancelMove(button, ev, dragState)) {
       syncStage1AndButtonVisual();
-      return;
-    }
-
-    if (isSlideCancelArmed) {
-      if (hasRect && !isInsideButton) {
-        armedWhileOutside = true;
-      }
-      const returnedOntoButton = hasRect
-        ? armedWhileOutside
-          ? isInsideButton || dragDist <= 24
-          : dragDist < SPEECH_SLIDE_CANCEL_PX
-        : dragDist < SPEECH_SLIDE_CANCEL_PX;
-
-      if (returnedOntoButton) {
-        isSlideCancelArmed = false;
-        armedWhileOutside = false;
-        startX = ev.clientX;
-        startY = ev.clientY;
-        syncStage1AndButtonVisual();
-      }
     }
   }
 
   const startSession = (ev: PointerEvent): void => {
-    if (isHolding || isFinalizing) {
-      abortSessionCleanly(false);
-    }
+    if (isHolding || isFinalizing) abortSessionCleanly(false);
     const Ctor = getSpeechRecognitionConstructor();
     if (!Ctor) {
       showToast("VOICE DICTATION NOT SUPPORTED IN THIS BROWSER", "error");
@@ -338,13 +228,13 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
 
     isHolding = true;
     isFinalizing = false;
-    isSlideCancelArmed = false;
-    armedWhileOutside = false;
+    dragState.isSlideCancelArmed = false;
+    dragState.armedWhileOutside = false;
+    dragState.startX = ev.clientX ?? 0;
+    dragState.startY = ev.clientY ?? 0;
+    dragState.maxDragDist = 0;
     activePointerId = ev.pointerId ?? null;
     pressStartedAt = Date.now();
-    startX = ev.clientX ?? 0;
-    startY = ev.clientY ?? 0;
-    maxDragDist = 0;
     latestRawTranscript = "";
     currentPassRawTranscript = "";
     committedHoldChunks = [];
@@ -383,11 +273,8 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         clearStartupWatchdog();
         const parts: string[] = [];
         for (let i = 0; i < event.results.length; i++) {
-          const res = event.results[i];
-          const alt = res?.[0];
-          if (alt?.transcript) {
-            parts.push(alt.transcript);
-          }
+          const alt = event.results[i]?.[0];
+          if (alt?.transcript) parts.push(alt.transcript);
         }
         currentPassRawTranscript = mergeSpeechSegments(parts, platform.isAndroid);
         latestRawTranscript = [...committedHoldChunks, currentPassRawTranscript]
@@ -396,7 +283,10 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         const preview = normalizeMxTranscript(latestRawTranscript, context);
         if (preview) {
           latestPreviewText = preview;
-          hudHandle?.updateLiveState(latestPreviewText, isSlideCancelArmed);
+          hudHandle?.updateLiveState(
+            latestPreviewText,
+            dragState.isSlideCancelArmed
+          );
           options.onPartialTranscript?.(preview);
         }
       };
@@ -404,50 +294,24 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
       rec.onerror = (event: SpeechRecognitionErrorEventLike): void => {
         if (activeRec !== rec) return;
         const errCode = String(event.error || "UNKNOWN").toUpperCase();
-
         // On Android mid-hold pause ("NO-SPEECH"), keep holding session alive until thumb release
-        if (errCode === "NO-SPEECH" && isHolding && !isFinalizing) {
-          return;
-        }
+        if (errCode === "NO-SPEECH" && isHolding && !isFinalizing) return;
 
-        if (errCode === "NOT-ALLOWED" || errCode === "SERVICE-NOT-ALLOWED") {
-          recordDiagnosticError("SPEECH", "PERMISSION_DENIED");
-          showToast(
-            "MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE",
-            "error"
-          );
-        } else if (
-          errCode === "NETWORK" ||
-          errCode === "SERVICE-NOT-AVAILABLE" ||
-          errCode === "LANGUAGE-NOT-SUPPORTED"
-        ) {
-          recordDiagnosticError("SPEECH", errCode);
-          showToast(
-            "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL",
-            "info"
-          );
-        } else if (errCode === "NO-SPEECH") {
-          if (
-            options.reviewConfig &&
-            (isFinalizing ||
-              Date.now() - pressStartedAt >= SPEECH_SHORT_TAP_GUARD_MS)
-          ) {
-            showToast("NO SPEECH DETECTED", "info");
-          }
-        } else if (errCode !== "ABORTED") {
-          recordDiagnosticError("SPEECH", errCode);
-        }
+        reportSpeechRecognitionError(errCode, {
+          hasReviewConfig: Boolean(options.reviewConfig),
+          isFinalizing,
+          heldMs: Date.now() - pressStartedAt
+        });
         abortSessionCleanly(true);
       };
 
       rec.onend = (): void => {
         if (activeRec !== rec) return;
-        if (isSlideCancelArmed) {
+        if (dragState.isSlideCancelArmed) {
           abortSessionCleanly(true);
           return;
         }
-        // Guard Android non-continuous onend while user is still holding button down:
-        // carry committed transcript and restart (or wait for thumb release) instead of opening Stage 2 mid-hold.
+        // Guard Android non-continuous onend while user is still holding button down
         if (isHolding && !isFinalizing) {
           if (currentPassRawTranscript.trim()) {
             committedHoldChunks.push(currentPassRawTranscript.trim());
@@ -455,9 +319,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
             latestRawTranscript = committedHoldChunks.join(" ");
           }
           activeRec = null;
-          if (button.isConnected) {
-            spawnRecognizerPass(false);
-          }
+          if (button.isConnected) spawnRecognizerPass(false);
           return;
         }
         completeFinalizingSession(false);
@@ -481,14 +343,12 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         rec.start();
         return true;
       } catch {
-        if (activeRec === rec) {
-          activeRec = null;
-        }
+        if (activeRec === rec) activeRec = null;
         return false;
       }
     };
 
-    pauseNonCriticalLocalAudio();
+    audioGuard.pauseNonCriticalLocalAudio();
 
     if (!spawnRecognizerPass(true)) {
       recordDiagnosticError("SPEECH", "START_FAILED");
@@ -508,8 +368,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   const onKeyDown = (ev: KeyboardEvent): void => {
-    if (ev.key !== " " && ev.key !== "Enter") return;
-    if (button.disabled) return;
+    if ((ev.key !== " " && ev.key !== "Enter") || button.disabled) return;
     ev.preventDefault();
     if (ev.repeat || isHolding || isFinalizing) return;
     keyboardHolding = true;
@@ -524,27 +383,21 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
   };
 
-  const matchesActivePtr = (ev: PointerEvent): boolean =>
-    activePointerId === null ||
-    ev.pointerId === undefined ||
-    ev.pointerId === activePointerId;
-
   const onPointerRelease = (ev: PointerEvent): void => {
     if (!isHolding || !matchesActivePtr(ev)) return;
 
     detachWindowDragListeners();
 
-    if (maxDragDist >= 10 || isSlideCancelArmed) {
+    if (dragState.maxDragDist >= 10 || dragState.isSlideCancelArmed) {
       armHoldGhostClickShield();
     }
 
-    if (!button.isConnected || isSlideCancelArmed) {
+    if (!button.isConnected || dragState.isSlideCancelArmed) {
       abortSessionCleanly(true);
       return;
     }
 
-    const heldMs = Date.now() - pressStartedAt;
-    if (heldMs < SPEECH_SHORT_TAP_GUARD_MS) {
+    if (Date.now() - pressStartedAt < SPEECH_SHORT_TAP_GUARD_MS) {
       abortSessionCleanly(true);
       showToast("HOLD BUTTON DOWN WHILE SPEAKING", "info");
       return;
@@ -565,9 +418,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     }
 
     finalizeFallbackTimer = setTimeout(() => {
-      if (isFinalizing) {
-        completeFinalizingSession(true);
-      }
+      if (isFinalizing) completeFinalizingSession(true);
     }, SPEECH_FINALIZE_FALLBACK_MS);
 
     try {
@@ -590,9 +441,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   const onWindowBlur = (): void => {
-    if (isHolding || isFinalizing || activeRec) {
-      abortSessionCleanly(true);
-    }
+    if (isHolding || isFinalizing || activeRec) abortSessionCleanly(true);
   };
 
   const onVisibilityChange = (): void => {
@@ -605,9 +454,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   const unbindNav = onAppEvent("navigate", () => {
-    if (isHolding || isFinalizing || activeRec) {
-      abortSessionCleanly(true);
-    }
+    if (isHolding || isFinalizing || activeRec) abortSessionCleanly(true);
   });
 
   let disconnectObserver: MutationObserver | null = null;

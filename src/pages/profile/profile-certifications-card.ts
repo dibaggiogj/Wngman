@@ -2,12 +2,10 @@ import {
   BUILT_IN_RUN_TAXI_CARD_ID,
   computeCertificationStatus,
   deleteCertificationWalletImage,
-  deleteCustomCertificationCard,
   getCertificationCards,
   getProfile,
   MAX_CERTIFICATION_CARDS,
   readCertificationWalletImage,
-  saveCertificationWalletImage,
   updateCertificationCardMeta,
   type CertificationCardRecord,
   type WalletCardSide
@@ -15,12 +13,13 @@ import {
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import {
   createStatusSilhouette,
   setButtonIcon,
   setDisclosureChevron
 } from "@shared/ui/icons";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 
 export function createCertificationsCard(): {
   readonly cardEl: HTMLElement;
@@ -36,86 +35,78 @@ export function createCertificationsCard(): {
     title: "CERTIFICATIONS"
   });
 
-  const topBar = document.createElement("div");
-  topBar.className = "cert-wallet-top-bar";
+  const topBar = createDomEl("div", "cert-wallet-top-bar");
   topBar.dataset.singleRow = "true";
 
-  const countLabel = document.createElement("span");
-  countLabel.className = "cert-wallet-count slashed-nums";
-
-  const addCardBtn = document.createElement("button");
-  addCardBtn.type = "button";
+  const countLabel = createDomEl("span", "cert-wallet-count slashed-nums");
+  const addCardBtn = createDomBtn(
+    "btn-secondary cert-add-card-btn",
+    "+ ADD CARD"
+  );
   addCardBtn.id = "btn-cert-add-card";
-  addCardBtn.className = "btn-secondary cert-add-card-btn";
-  addCardBtn.textContent = "+ ADD CARD";
-
   topBar.append(countLabel, addCardBtn);
 
-  const runTaxiBox = document.createElement("div");
-  runTaxiBox.className = "cert-wallet-subcard is-built-in";
+  const runTaxiBox = createDomEl("div", "cert-wallet-subcard is-built-in");
   runTaxiBox.dataset.certId = BUILT_IN_RUN_TAXI_CARD_ID;
 
-  const rtLbl = document.createElement("div");
-  rtLbl.className = "cert-subcard-label";
-  rtLbl.textContent = "RUN / TAXI";
-
-  const rtExpSubLbl = document.createElement("label");
+  const rtLbl = createDomEl("div", "cert-subcard-label", "RUN / TAXI");
+  const rtExpSubLbl = createDomEl(
+    "label",
+    "cert-exp-sublabel",
+    "EXPIRATION DATE (OPTIONAL)"
+  );
   rtExpSubLbl.htmlFor = "inp-run-taxi-exp";
-  rtExpSubLbl.className = "cert-exp-sublabel";
-  rtExpSubLbl.textContent = "EXPIRATION DATE (OPTIONAL)";
 
-  const inputRow = document.createElement("div");
-  inputRow.className = "run-taxi-input-row";
-
-  const dateInput = document.createElement("input");
+  const inputRow = createDomEl("div", "run-taxi-input-row");
+  const dateInput = createDomEl("input");
   dateInput.id = "inp-run-taxi-exp";
   dateInput.type = "text";
   dateInput.placeholder = "TAP TO SET EXPIRATION DATE";
   dateInput.autocomplete = "off";
 
-  const inlineStatusEl = document.createElement("span");
-  inlineStatusEl.className = "run-taxi-inline-status hidden";
+  const inlineStatusEl = createDomEl("span", "run-taxi-inline-status hidden");
   inlineStatusEl.id = "run-taxi-inline-status";
   inlineStatusEl.setAttribute("role", "status");
-  const flagIconHost = document.createElement("span");
-  flagIconHost.className = "cert-status-silhouette";
-  const statusTextSpan = document.createElement("span");
-  statusTextSpan.className = "run-taxi-status-text";
+  const flagIconHost = createDomEl("span", "cert-status-silhouette");
+  const statusTextSpan = createDomEl("span", "run-taxi-status-text");
   inlineStatusEl.append(flagIconHost, statusTextSpan);
 
-  const rtCamBtn = document.createElement("button");
-  rtCamBtn.type = "button";
-  rtCamBtn.className = "btn-notepad-cam";
+  const rtCamBtn = createDomBtn("btn-notepad-cam");
   setButtonIcon(rtCamBtn, "camera", "SCAN RUN / TAXI CARD", {
     title: "SCAN RUN / TAXI WALLET CARD"
   });
 
   inputRow.append(dateInput, inlineStatusEl, rtCamBtn);
 
-  const rtThumbsRow = document.createElement("div");
-  rtThumbsRow.className = "wallet-thumbs-row";
+  const rtThumbsRow = createDomEl("div", "wallet-thumbs-row");
   rtThumbsRow.dataset.singleRow = "true";
-
   runTaxiBox.append(rtLbl, rtExpSubLbl, inputRow, rtThumbsRow);
 
-  const additionalToggleBtn = document.createElement("button");
-  additionalToggleBtn.type = "button";
+  const additionalToggleBtn = createDomBtn(
+    "oem-acc-head cert-additional-toggle-btn hidden"
+  );
   additionalToggleBtn.id = "btn-cert-additional-toggle";
-  additionalToggleBtn.className = "oem-acc-head cert-additional-toggle-btn hidden";
-  const additionalToggleLeft = document.createElement("span");
-  const additionalToggleChev = document.createElement("span");
+  const additionalToggleLeft = createDomEl("span");
+  const additionalToggleChev = createDomEl("span");
   additionalToggleBtn.append(additionalToggleLeft, additionalToggleChev);
 
-  const additionalListEl = document.createElement("div");
-  additionalListEl.className = "cert-additional-list hidden";
+  const additionalListEl = createDomEl("div", "cert-additional-list hidden");
   additionalListEl.id = "cert-additional-list";
 
-  shell.bodyEl.append(topBar, runTaxiBox, additionalToggleBtn, additionalListEl);
+  shell.bodyEl.append(
+    topBar,
+    runTaxiBox,
+    additionalToggleBtn,
+    additionalListEl
+  );
+
+  const loadCertModalModule = () =>
+    loadLazyChunk("CERT_MODAL_CHUNK_ERR", () =>
+      import("@pages/profile/certifications-modal")
+    );
 
   const launchLazyCertModal = (existingCard?: CertificationCardRecord): void => {
-    void loadLazyChunk("CERT_MODAL_CHUNK_ERR", () =>
-      import("@pages/profile/certifications-modal")
-    )
+    void loadCertModalModule()
       .then(({ openCertificationCardModal }) => {
         openCertificationCardModal({ existingCard });
       })
@@ -147,7 +138,9 @@ export function createCertificationsCard(): {
       const cur = getProfile().runTaxiExp;
       if (cur) dateInput.value = cur;
     }
-    const withPicker = dateInput as HTMLInputElement & { showPicker?: () => void };
+    const withPicker = dateInput as HTMLInputElement & {
+      showPicker?: () => void;
+    };
     if (typeof withPicker.showPicker === "function") {
       try {
         withPicker.showPicker();
@@ -177,30 +170,16 @@ export function createCertificationsCard(): {
     });
   });
 
-  const openScannerForCard = (card: CertificationCardRecord): void => {
-    const targetSide: WalletCardSide = !card.hasFront ? "front" : "back";
-    const sideLabel = targetSide === "front" ? "FRONT" : "BACK";
-    void loadLazyChunk("CAMERA_MODAL_CERT", () =>
-      import("@features/camera-media/camera-modal")
-    )
-      .then(({ openWalletCardScannerModal }) => {
-        openWalletCardScannerModal({
-          sideLabel,
-          cardLabel: card.label,
-          onCapture: async (captured) => {
-            await saveCertificationWalletImage(card.id, targetSide, captured.blob);
-            showToast(`SAVED ${card.label} ${sideLabel} ON THIS DEVICE`, "success");
-          }
-        });
+  rtCamBtn.addEventListener("click", () => {
+    const rtCard = getCertificationCards()[0];
+    if (!rtCard) return;
+    void loadCertModalModule()
+      .then(({ openWalletScannerForCertificationCard }) => {
+        openWalletScannerForCertificationCard(rtCard);
       })
       .catch(() => {
         showToast("CAMERA MODULE UNAVAILABLE", "error");
       });
-  };
-
-  rtCamBtn.addEventListener("click", () => {
-    const rtCard = getCertificationCards()[0];
-    if (rtCard) openScannerForCard(rtCard);
   });
 
   const revokeThumbUrls = (): void => {
@@ -221,23 +200,16 @@ export function createCertificationsCard(): {
     labelText: string,
     seq: number
   ): void => {
-    const thumbCard = document.createElement("div");
-    thumbCard.className = "wallet-thumb-card";
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "wallet-thumb-btn";
+    const thumbCard = createDomEl("div", "wallet-thumb-card");
+    const btn = createDomBtn("wallet-thumb-btn");
     btn.setAttribute("aria-label", `VIEW ${card.label} ${labelText}`);
 
-    const img = document.createElement("img");
+    const img = createDomEl("img");
     img.alt = `${card.label} ${labelText}`;
     img.draggable = false;
     btn.appendChild(img);
 
-    const sideLbl = document.createElement("div");
-    sideLbl.className = "wallet-thumb-label";
-    sideLbl.textContent = labelText;
-
+    const sideLbl = createDomEl("div", "wallet-thumb-label", labelText);
     const slug = card.label
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -282,15 +254,13 @@ export function createCertificationsCard(): {
       badgeEl.removeAttribute("title");
       return;
     }
-    if (st.state === "expired") {
-      iconHost.appendChild(
-        createStatusSilhouette("warning", { cutoutBang: true })
-      );
-    } else if (st.state === "expiring") {
-      iconHost.appendChild(createStatusSilhouette("caution"));
-    } else {
-      iconHost.appendChild(createStatusSilhouette("verified"));
-    }
+    iconHost.appendChild(
+      st.state === "expired"
+        ? createStatusSilhouette("warning", { cutoutBang: true })
+        : st.state === "expiring"
+          ? createStatusSilhouette("caution")
+          : createStatusSilhouette("verified")
+    );
     const statusWord =
       st.state === "valid"
         ? "CURRENT"
@@ -302,105 +272,6 @@ export function createCertificationsCard(): {
     textSpan.textContent = statusWord;
     badgeEl.setAttribute("aria-label", accessibleLabel);
     badgeEl.title = `${accessibleLabel} (${expDate})`;
-  };
-
-  const renderCustomCard = (
-    card: CertificationCardRecord,
-    seq: number
-  ): HTMLElement => {
-    const sub = document.createElement("div");
-    sub.className = "cert-wallet-subcard";
-    sub.dataset.certId = card.id;
-
-    const head = document.createElement("div");
-    head.className = "cert-subcard-head";
-    head.dataset.singleRow = "true";
-
-    const titleWrap = document.createElement("div");
-    titleWrap.className = "cert-subcard-title-wrap";
-
-    const titleSpan = document.createElement("span");
-    titleSpan.className = "cert-subcard-title";
-    titleSpan.textContent = card.label;
-
-    const statusBadge = document.createElement("span");
-    statusBadge.className = "run-taxi-inline-status hidden";
-    statusBadge.setAttribute("role", "status");
-    const statusIconHost = document.createElement("span");
-    statusIconHost.className = "cert-status-silhouette";
-    const statusWord = document.createElement("span");
-    statusWord.className = "run-taxi-status-text";
-    statusBadge.append(statusIconHost, statusWord);
-    applyExpiryStatusBadge(
-      statusBadge,
-      statusIconHost,
-      statusWord,
-      card.label,
-      card.expDate
-    );
-
-    titleWrap.append(titleSpan, statusBadge);
-
-    const actions = document.createElement("div");
-    actions.className = "cert-subcard-actions";
-
-    if (!(card.hasFront && card.hasBack)) {
-      const camBtn = document.createElement("button");
-      camBtn.type = "button";
-      camBtn.className = "btn-notepad-cam";
-      setButtonIcon(camBtn, "camera", `SCAN ${card.label} CARD`);
-      camBtn.addEventListener("click", () => openScannerForCard(card));
-      actions.appendChild(camBtn);
-    }
-
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "btn-secondary btn-icon-sq cert-edit-btn";
-    setButtonIcon(editBtn, "pen", `EDIT ${card.label} CARD`);
-    editBtn.addEventListener("click", () => launchLazyCertModal(card));
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "loto-del-x cert-del-btn";
-    delBtn.textContent = "✕";
-    delBtn.title = `DELETE ${card.label} CARD`;
-    delBtn.setAttribute("aria-label", `DELETE ${card.label} CARD`);
-    delBtn.addEventListener("click", () => {
-      void (async () => {
-        const ok = await openConfirmModal({
-          message: `DELETE ${card.label} CARD AND ANY SAVED BADGE PHOTOS ON THIS DEVICE?`,
-          confirmLabel: "DELETE CARD",
-          cancelLabel: "CANCEL",
-          tone: "danger",
-          closeOnBackdrop: false
-        });
-        if (!ok) return;
-        const res = await deleteCustomCertificationCard(card.id);
-        if (res.ok) {
-          showToast(`${card.label} CARD DELETED`, "info");
-        }
-      })();
-    });
-
-    actions.append(editBtn, delBtn);
-    head.append(titleWrap, actions);
-    sub.appendChild(head);
-
-    if (card.expDate) {
-      const expMeta = document.createElement("div");
-      expMeta.className = "cert-subcard-exp slashed-nums";
-      expMeta.textContent = `EXP ${card.expDate}`;
-      sub.appendChild(expMeta);
-    }
-
-    const thumbs = document.createElement("div");
-    thumbs.className = "wallet-thumbs-row";
-    thumbs.dataset.singleRow = "true";
-    if (card.hasFront) appendSideThumb(thumbs, card, "front", "FRONT", seq);
-    if (card.hasBack) appendSideThumb(thumbs, card, "back", "BACK", seq);
-    sub.appendChild(thumbs);
-
-    return sub;
   };
 
   const refresh = (): void => {
@@ -455,13 +326,28 @@ export function createCertificationsCard(): {
     additionalToggleLeft.textContent = `ADDITIONAL CARDS (${extraCards.length})`;
     setDisclosureChevron(additionalToggleChev, additionalExpanded);
 
-    additionalListEl.classList.toggle("hidden", !additionalExpanded);
-    additionalListEl.innerHTML = "";
-    if (additionalExpanded) {
-      for (const extra of extraCards) {
-        additionalListEl.appendChild(renderCustomCard(extra, seq));
-      }
+    if (!additionalExpanded) {
+      additionalListEl.classList.add("hidden");
+      additionalListEl.innerHTML = "";
+      return;
     }
+
+    void loadCertModalModule()
+      .then(({ renderAdditionalCertificationCards }) => {
+        if (seq !== renderSeq || !additionalExpanded) return;
+        additionalListEl.innerHTML = "";
+        renderAdditionalCertificationCards(additionalListEl, {
+          cards: extraCards,
+          seq,
+          appendSideThumb,
+          applyExpiryStatusBadge,
+          onOpenEditModal: launchLazyCertModal
+        });
+        additionalListEl.classList.remove("hidden");
+      })
+      .catch(() => {
+        showToast("CERTIFICATION EDITOR UNAVAILABLE", "error");
+      });
   };
 
   return {

@@ -21,6 +21,7 @@ import {
 } from "@features/toolkit/registry";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -35,12 +36,10 @@ export function openAircraftToolBagModal(
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const topRow = document.createElement("div");
-      topRow.className = "tool-bag-top-bar";
+      const topRow = createDomEl("div", "tool-bag-top-bar");
       topRow.dataset.singleRow = "true";
 
-      const hintSpan = document.createElement("span");
-      hintSpan.className = "tool-bag-top-hint";
+      const hintSpan = createDomEl("span", "tool-bag-top-hint");
       setNonDanglingText(
         hintSpan,
         partition.overflowBarIds.length > 0
@@ -48,86 +47,80 @@ export function openAircraftToolBagModal(
           : "QUICK-ACCESS BAG & OVERFLOW BAR TOOLS"
       );
 
-      const cfgShortcutBtn = document.createElement("button");
-      cfgShortcutBtn.type = "button";
-      cfgShortcutBtn.id = "btn-tool-bag-config";
-      cfgShortcutBtn.className = "btn-secondary btn-icon-sq";
+      const cfgShortcutBtn = createDomBtn(
+        "btn-secondary btn-icon-sq",
+        undefined,
+        () => {
+          handle.close();
+          requestLibraryTab("toolbox", { toolboxConfig: true });
+          emitAppEvent("navigate", { page: "library" });
+        },
+        "btn-tool-bag-config"
+      );
       setButtonIcon(cfgShortcutBtn, "gear", "CONFIGURE TOOL BOX");
-      cfgShortcutBtn.addEventListener("click", () => {
-        handle.close();
-        requestLibraryTab("toolbox", { toolboxConfig: true });
-        emitAppEvent("navigate", { page: "library" });
-      });
 
       topRow.append(hintSpan, cfgShortcutBtn);
       bodyEl.appendChild(topRow);
 
       if (partition.bagModalEntries.length === 0) {
-        const emptyBox = document.createElement("div");
-        emptyBox.className = "tool-bag-empty-box";
-
-        const emptyTitle = document.createElement("div");
-        emptyTitle.className = "tool-bag-empty-title";
+        const emptyBox = createDomEl("div", "tool-bag-empty-box");
+        const emptyTitle = createDomEl("div", "tool-bag-empty-title");
         setNonDanglingText(emptyTitle, "NO TOOLS IN YOUR BAG YET");
-
-        const emptySub = document.createElement("div");
-        emptySub.className = "tool-bag-empty-sub";
+        const emptySub = createDomEl("div", "tool-bag-empty-sub");
         setNonDanglingText(
           emptySub,
           "CONFIGURE YOUR TOOL BAR & TOOL BAG IN LIBRARY → TOOL BOX"
         );
 
-        const openBoxBtn = document.createElement("button");
-        openBoxBtn.type = "button";
-        openBoxBtn.id = "btn-tool-bag-open-toolbox";
-        openBoxBtn.className = "btn-primary";
-        openBoxBtn.textContent = "OPEN TOOL BOX";
-        openBoxBtn.addEventListener("click", () => {
-          handle.close();
-          requestLibraryTab("toolbox", { toolboxConfig: false });
-          emitAppEvent("navigate", { page: "library" });
-        });
-
-        emptyBox.append(emptyTitle, emptySub, openBoxBtn);
+        emptyBox.append(
+          emptyTitle,
+          emptySub,
+          createDomBtn(
+            "btn-primary",
+            "OPEN TOOL BOX",
+            () => {
+              handle.close();
+              requestLibraryTab("toolbox", { toolboxConfig: false });
+              emitAppEvent("navigate", { page: "library" });
+            },
+            "btn-tool-bag-open-toolbox"
+          )
+        );
         bodyEl.appendChild(emptyBox);
         return;
       }
 
-      const grid = document.createElement("div");
-      grid.className = "tool-bag-grid";
+      const grid = createDomEl("div", "tool-bag-grid");
 
       for (const item of partition.bagModalEntries) {
         const entry = getToolRegistryEntry(item.id);
         if (!entry) continue;
 
-        const tile = document.createElement("button");
-        tile.type = "button";
-        tile.className = "tool-bag-tile";
+        const tile = createDomBtn(
+          "tool-bag-tile",
+          undefined,
+          () => {
+            handle.close();
+            void openToolModal(entry.id);
+          },
+          undefined,
+          `OPEN ${entry.label}`
+        );
         tile.dataset.toolId = entry.id;
         tile.dataset.toolSource = item.source;
-        tile.setAttribute("aria-label", `OPEN ${entry.label}`);
 
-        const iconSpan = document.createElement("span");
-        iconSpan.className = "tool-bag-tile-icon";
+        const iconSpan = createDomEl("span", "tool-bag-tile-icon");
         iconSpan.appendChild(createUiIcon(entry.icon));
-        tile.appendChild(iconSpan);
-
-        const labelSpan = document.createElement("span");
-        labelSpan.className = "tool-bag-tile-label";
-        labelSpan.textContent = entry.label;
-        tile.appendChild(labelSpan);
+        tile.append(
+          iconSpan,
+          createDomEl("span", "tool-bag-tile-label", entry.label)
+        );
 
         if (item.source === "bar-overflow" && item.barRank !== undefined) {
-          const badge = document.createElement("span");
-          badge.className = "tool-bag-overflow-tag";
-          badge.textContent = `BAR #${item.barRank}`;
-          tile.appendChild(badge);
+          tile.appendChild(
+            createDomEl("span", "tool-bag-overflow-tag", `BAR #${item.barRank}`)
+          );
         }
-
-        tile.addEventListener("click", () => {
-          handle.close();
-          void openToolModal(entry.id);
-        });
 
         grid.appendChild(tile);
       }
@@ -157,83 +150,75 @@ export function openAircraftTimersModal(aircraftId: string): void {
       unsubTick = null;
     },
     render: (bodyEl, handle) => {
-      const stack = document.createElement("div");
-      stack.className = "timers-modal-stack";
+      const stack = createDomEl("div", "timers-modal-stack");
 
       // 1. Compact Single Add Row: [HH] : [MM] [DESCRIPTION...] [+] (G-10 / WT-4)
-      const addRow = document.createElement("div");
-      addRow.className = "timer-add-row";
+      const addRow = createDomEl("div", "timer-add-row");
       addRow.dataset.singleRow = "true";
 
-      const addBtn = document.createElement("button");
-      addBtn.type = "button";
-      addBtn.id = "btn-timer-add";
-      addBtn.className = "btn-primary btn-icon-sq timer-add-btn";
+      const addBtn = createDomBtn(
+        "btn-primary btn-icon-sq timer-add-btn",
+        undefined,
+        undefined,
+        "btn-timer-add"
+      );
       setButtonIcon(addBtn, "plus", "ADD TIMER");
 
-      const hhInput = document.createElement("input");
-      hhInput.type = "text";
-      hhInput.id = "timer-input-hh";
-      hhInput.className = "timer-hm-input slashed-nums";
-      hhInput.inputMode = "numeric";
-      hhInput.setAttribute("pattern", "[0-9]*");
-      hhInput.maxLength = 2;
-      hhInput.placeholder = "HH";
-      hhInput.autocomplete = "off";
-      hhInput.setAttribute("aria-label", "TIMER HOURS");
+      const makeHmInput = (
+        id: string,
+        placeholder: string,
+        aria: string
+      ): HTMLInputElement => {
+        const inp = createDomEl("input", "timer-hm-input slashed-nums", undefined, id);
+        inp.type = "text";
+        inp.inputMode = "numeric";
+        inp.setAttribute("pattern", "[0-9]*");
+        inp.maxLength = 2;
+        inp.placeholder = placeholder;
+        inp.autocomplete = "off";
+        inp.setAttribute("aria-label", aria);
+        inp.addEventListener("input", () => {
+          const cleaned = inp.value.replace(/\D+/g, "").slice(0, 2);
+          if (inp.value !== cleaned) inp.value = cleaned;
+        });
+        return inp;
+      };
 
-      const sepSpan = document.createElement("span");
-      sepSpan.className = "timer-hm-sep";
-      sepSpan.textContent = ":";
+      const hhInput = makeHmInput("timer-input-hh", "HH", "TIMER HOURS");
+      const sepSpan = createDomEl("span", "timer-hm-sep", ":");
       sepSpan.setAttribute("aria-hidden", "true");
+      const mmInput = makeHmInput("timer-input-mm", "MM", "TIMER MINUTES");
 
-      const mmInput = document.createElement("input");
-      mmInput.type = "text";
-      mmInput.id = "timer-input-mm";
-      mmInput.className = "timer-hm-input slashed-nums";
-      mmInput.inputMode = "numeric";
-      mmInput.setAttribute("pattern", "[0-9]*");
-      mmInput.maxLength = 2;
-      mmInput.placeholder = "MM";
-      mmInput.autocomplete = "off";
-      mmInput.setAttribute("aria-label", "TIMER MINUTES");
-
-      const descInput = document.createElement("input");
+      const descInput = createDomEl(
+        "input",
+        "timer-desc-input",
+        undefined,
+        "timer-input-desc"
+      );
       descInput.type = "text";
-      descInput.id = "timer-input-desc";
-      descInput.className = "timer-desc-input";
       descInput.maxLength = 40;
       descInput.placeholder = "DESCRIPTION...";
       descInput.autocomplete = "off";
       descInput.setAttribute("aria-label", "TIMER DESCRIPTION");
 
-      const enforceDigits2 = (inp: HTMLInputElement): void => {
-        const cleaned = inp.value.replace(/\D+/g, "").slice(0, 2);
-        if (inp.value !== cleaned) {
-          inp.value = cleaned;
-        }
-      };
-
-      hhInput.addEventListener("input", () => enforceDigits2(hhInput));
-      mmInput.addEventListener("input", () => enforceDigits2(mmInput));
-
       addRow.append(hhInput, sepSpan, mmInput, descInput, addBtn);
 
-      // 2. Active Timer Rows Host (up to 5, sorted soonest-expiring / most-overdue first)
-      const listEl = document.createElement("div");
-      listEl.className = "timers-active-list";
-      listEl.id = "timers-active-list";
+      const listEl = createDomEl(
+        "div",
+        "timers-active-list",
+        undefined,
+        "timers-active-list"
+      );
 
-      // 3. Explicit CLOSE Footer Action
-      const actionsEl = document.createElement("div");
-      actionsEl.className = "modal-actions";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.id = "btn-timers-modal-close";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-      actionsEl.appendChild(closeBtn);
+      const actionsEl = createDomEl("div", "modal-actions");
+      actionsEl.appendChild(
+        createDomBtn(
+          "btn-secondary",
+          "CLOSE",
+          handle.close,
+          "btn-timers-modal-close"
+        )
+      );
 
       stack.append(addRow, listEl, actionsEl);
       bodyEl.appendChild(stack);
@@ -248,11 +233,6 @@ export function openAircraftTimersModal(aircraftId: string): void {
         }
       >();
 
-      const syncCapButtonVisual = (count: number): void => {
-        const atCap = count >= LIMITS.MAX_AIRCRAFT_TIMERS;
-        addBtn.classList.toggle("is-at-cap", atCap);
-      };
-
       const renderRows = (nowMs = Date.now()): void => {
         const ac = getAircraftById(aircraftId);
         if (!ac) {
@@ -261,13 +241,15 @@ export function openAircraftTimersModal(aircraftId: string): void {
         }
 
         const sorted = sortAircraftTimers(ac.timers);
-        syncCapButtonVisual(sorted.length);
+        addBtn.classList.toggle(
+          "is-at-cap",
+          sorted.length >= LIMITS.MAX_AIRCRAFT_TIMERS
+        );
 
         if (sorted.length === 0) {
           boundRowMap.clear();
           listEl.innerHTML = "";
-          const empty = document.createElement("div");
-          empty.className = "empty-note";
+          const empty = createDomEl("div", "empty-note");
           setNonDanglingText(empty, `NO ACTIVE TIMERS FOR ${ac.tail}`);
           listEl.appendChild(empty);
           return;
@@ -299,60 +281,70 @@ export function openAircraftTimersModal(aircraftId: string): void {
             continue;
           }
 
-          const rowEl = document.createElement("div");
-          rowEl.className = disp.isOverdue ? "timer-row is-overdue" : "timer-row";
+          const rowEl = createDomEl(
+            "div",
+            disp.isOverdue ? "timer-row is-overdue" : "timer-row"
+          );
           rowEl.dataset.timerId = timer.id;
 
-          const labelEl = document.createElement("span");
-          labelEl.className = "timer-row-label";
-          labelEl.textContent = timer.label;
+          const labelEl = createDomEl("span", "timer-row-label", timer.label);
           labelEl.title = timer.label;
 
-          const connectorEl = document.createElement("span");
-          connectorEl.className = "timer-row-connector";
+          const connectorEl = createDomEl("span", "timer-row-connector");
           connectorEl.setAttribute("aria-hidden", "true");
 
-          const timeEl = document.createElement("span");
-          timeEl.className = "timer-row-time slashed-nums";
-          timeEl.textContent = disp.text;
+          const timeEl = createDomEl(
+            "span",
+            "timer-row-time slashed-nums",
+            disp.text
+          );
 
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "timer-del-x";
-          delBtn.textContent = "✕";
+          const delBtn = createDomBtn(
+            "timer-del-x",
+            "✕",
+            () => {
+              void (async () => {
+                const staged = await stageAircraftTimerDelete(
+                  aircraftId,
+                  timer.id
+                );
+                if (!staged) return;
+                showGlobalUndoToast({
+                  actionLabel: "REMOVING",
+                  itemTitle: staged.timer.label,
+                  originTailId: aircraftId,
+                  onCommit: async () => {
+                    await commitStagedAircraftTimerDelete(
+                      aircraftId,
+                      staged.turnId,
+                      staged.tail,
+                      staged.timer.id
+                    );
+                  },
+                  onUndo: async () => {
+                    await restoreStagedAircraftTimer(
+                      aircraftId,
+                      staged.turnId,
+                      staged.tail,
+                      staged.timer
+                    );
+                  }
+                });
+              })();
+            },
+            undefined,
+            `REMOVE ${timer.label} TIMER`
+          );
           delBtn.title = `REMOVE ${timer.label}`;
-          delBtn.setAttribute("aria-label", `REMOVE ${timer.label} TIMER`);
-          delBtn.addEventListener("click", () => {
-            void (async () => {
-              const staged = await stageAircraftTimerDelete(aircraftId, timer.id);
-              if (!staged) return;
-              showGlobalUndoToast({
-                actionLabel: "REMOVING",
-                itemTitle: staged.timer.label,
-                originTailId: aircraftId,
-                onCommit: async () => {
-                  await commitStagedAircraftTimerDelete(
-                    aircraftId,
-                    staged.turnId,
-                    staged.tail,
-                    staged.timer.id
-                  );
-                },
-                onUndo: async () => {
-                  await restoreStagedAircraftTimer(
-                    aircraftId,
-                    staged.turnId,
-                    staged.tail,
-                    staged.timer
-                  );
-                }
-              });
-            })();
-          });
 
           rowEl.append(labelEl, connectorEl, timeEl, delBtn);
           listEl.appendChild(rowEl);
-          boundRowMap.set(timer.id, { endsAt: timer.endsAt, rowEl, labelEl, timeEl });
+          boundRowMap.set(timer.id, {
+            endsAt: timer.endsAt,
+            rowEl,
+            labelEl,
+            timeEl
+          });
         }
       };
 
@@ -393,9 +385,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
             mmRaw,
             descRaw
           });
-          if (!res.ok) {
-            showToast(res.error, "info");
-          }
+          if (!res.ok) showToast(res.error, "info");
         });
       };
 

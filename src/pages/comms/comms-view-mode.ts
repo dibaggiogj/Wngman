@@ -1,4 +1,5 @@
 import type { VoiceSnapshot } from "@features/crew-comms/sfu-voice";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createStatusSilhouette } from "@shared/ui/icons";
 import { isCompactDisplayViewport } from "@shared/ui/two-display-text";
 
@@ -34,52 +35,62 @@ export function createCommsViewModeController(params: {
   let lastVoice: VoiceSnapshot | null = null;
   let lastTalkers: readonly string[] = [];
 
-  const compactTabsEl = document.createElement("div");
-  compactTabsEl.id = "comms-compact-tabs";
-  compactTabsEl.className = "mode-tabs comms-compact-tabs";
+  const compactTabsEl = createDomEl(
+    "div",
+    "mode-tabs comms-compact-tabs",
+    undefined,
+    "comms-compact-tabs"
+  );
   compactTabsEl.dataset.singleRow = "true";
 
-  const voiceTabBtn = document.createElement("button");
-  voiceTabBtn.type = "button";
-  voiceTabBtn.id = "tab-comms-voice";
-  voiceTabBtn.className = "mode-tab-btn active";
-  voiceTabBtn.textContent = "VOICE";
+  const voiceTabBtn = createDomBtn(
+    "mode-tab-btn active",
+    "VOICE",
+    undefined,
+    "tab-comms-voice"
+  );
 
-  const chatTabBtn = document.createElement("button");
-  chatTabBtn.type = "button";
-  chatTabBtn.id = "tab-comms-chat";
-  chatTabBtn.className = "mode-tab-btn comms-chat-tab-btn";
-  const chatTabText = document.createElement("span");
-  chatTabText.textContent = "CHAT";
-  const unreadDot = document.createElement("span");
-  unreadDot.id = "comms-chat-tab-unread-dot";
-  unreadDot.className = "comms-chat-tab-unread hidden";
+  const chatTabBtn = createDomBtn(
+    "mode-tab-btn comms-chat-tab-btn",
+    undefined,
+    undefined,
+    "tab-comms-chat"
+  );
+  const chatTabText = createDomEl("span", undefined, "CHAT");
+  const unreadDot = createDomEl(
+    "span",
+    "comms-chat-tab-unread hidden",
+    undefined,
+    "comms-chat-tab-unread-dot"
+  );
   unreadDot.setAttribute("aria-label", "UNREAD CHAT MESSAGES");
   unreadDot.appendChild(createStatusSilhouette("comms"));
   chatTabBtn.append(chatTabText, unreadDot);
 
   compactTabsEl.append(voiceTabBtn, chatTabBtn);
 
-  const liveVoiceStripEl = document.createElement("div");
-  liveVoiceStripEl.id = "comms-compact-voice-strip";
-  liveVoiceStripEl.className = "comms-compact-voice-strip hidden";
-  const liveVoiceDot = document.createElement("span");
-  liveVoiceDot.className = "comms-compact-voice-dot";
+  const liveVoiceStripEl = createDomEl(
+    "div",
+    "comms-compact-voice-strip hidden",
+    undefined,
+    "comms-compact-voice-strip"
+  );
+  const liveVoiceDot = createDomEl("span", "comms-compact-voice-dot");
   liveVoiceDot.appendChild(createStatusSilhouette("comms"));
-  const liveVoiceText = document.createElement("span");
-  liveVoiceText.className = "comms-compact-voice-text";
+  const liveVoiceText = createDomEl("span", "comms-compact-voice-text");
   liveVoiceStripEl.append(liveVoiceDot, liveVoiceText);
 
-  const columnsEl = document.createElement("div");
-  columnsEl.className = "comms-columns-layout";
+  const columnsEl = createDomEl("div", "comms-columns-layout");
 
-  const leftColEl = document.createElement("div");
-  leftColEl.className = "comms-col-voice";
+  const leftColEl = createDomEl("div", "comms-col-voice");
   leftColEl.append(params.voiceCardEl, params.rosterCardEl);
 
-  const rightColEl = document.createElement("div");
-  rightColEl.className = "comms-col-chat";
-  rightColEl.append(params.quickPingsDrawerEl, liveVoiceStripEl, params.chatCardEl);
+  const rightColEl = createDomEl("div", "comms-col-chat");
+  rightColEl.append(
+    params.quickPingsDrawerEl,
+    liveVoiceStripEl,
+    params.chatCardEl
+  );
 
   columnsEl.append(leftColEl, rightColEl);
 

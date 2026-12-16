@@ -6,6 +6,7 @@ import type {
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { registerDismissibleOverlay, showToast } from "@shared/ui/toast-modal";
 
 export type { DictationHudReviewConfig, DictationLotoDraft };
@@ -84,9 +85,12 @@ export function openStage1FloatingHud(
     };
   }
 
-  const hudEl = document.createElement("div");
-  hudEl.id = DICTATION_HUD_ROOT_ID;
-  hudEl.className = "dictation-hud is-stage1 is-reveal-pending";
+  const hudEl = createDomEl(
+    "div",
+    "dictation-hud is-stage1 is-reveal-pending",
+    undefined,
+    DICTATION_HUD_ROOT_ID
+  );
   hudEl.setAttribute("role", "status");
   hudEl.setAttribute("aria-live", "polite");
   hudEl.addEventListener("click", (ev: MouseEvent) => {
@@ -95,29 +99,32 @@ export function openStage1FloatingHud(
     }
   });
 
-  const cardEl = document.createElement("div");
-  cardEl.id = "dictation-hud-card";
-  cardEl.className = "dictation-hud-card";
+  const cardEl = createDomEl(
+    "div",
+    "dictation-hud-card",
+    undefined,
+    "dictation-hud-card"
+  );
 
-  const headEl = document.createElement("div");
-  headEl.className = "dictation-hud-head";
+  const headEl = createDomEl("div", "dictation-hud-head");
 
-  const dotEl = document.createElement("span");
-  dotEl.className = "dictation-hud-dot";
+  const dotEl = createDomEl("span", "dictation-hud-dot");
   dotEl.setAttribute("aria-hidden", "true");
 
-  const statusEl = document.createElement("span");
-  statusEl.className = "dictation-hud-status";
-  statusEl.textContent = LISTENING_HEADER_TEXT;
+  const statusEl = createDomEl(
+    "span",
+    "dictation-hud-status",
+    LISTENING_HEADER_TEXT
+  );
   headEl.append(dotEl, statusEl);
 
-  const liveTextEl = document.createElement("div");
-  liveTextEl.className = "dictation-hud-live-text is-placeholder";
-  liveTextEl.textContent = SPEAK_NOW_PLACEHOLDER;
+  const liveTextEl = createDomEl(
+    "div",
+    "dictation-hud-live-text is-placeholder",
+    SPEAK_NOW_PLACEHOLDER
+  );
 
-  const cueEl = document.createElement("div");
-  cueEl.className = "dictation-hud-cue";
-  cueEl.textContent = SLIDE_CANCEL_CUE;
+  const cueEl = createDomEl("div", "dictation-hud-cue", SLIDE_CANCEL_CUE);
 
   cardEl.append(headEl, liveTextEl, cueEl);
   hudEl.appendChild(cardEl);
@@ -197,22 +204,22 @@ export function openStage1FloatingHud(
       liveTextEl.classList.toggle("is-placeholder", !previewText);
       cueEl.classList.add("hidden");
 
-      const actionsEl = document.createElement("div");
-      actionsEl.className = "dictation-hud-actions";
+      const actionsEl = createDomEl("div", "dictation-hud-actions");
       actionsEl.dataset.singleRow = "true";
 
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.id = "btn-dictation-hud-cancel";
-      cancelBtn.className = "btn-secondary dictation-hud-btn";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", onUserCancel);
+      const cancelBtn = createDomBtn(
+        "btn-secondary dictation-hud-btn",
+        "CANCEL",
+        onUserCancel,
+        "btn-dictation-hud-cancel"
+      );
 
-      const confirmBtn = document.createElement("button");
-      confirmBtn.type = "button";
-      confirmBtn.id = "btn-dictation-hud-confirm";
-      confirmBtn.className = "btn-primary dictation-hud-btn";
-      confirmBtn.textContent = getConfirmLabelPreview(reviewConfig.mode);
+      const confirmBtn = createDomBtn(
+        "btn-primary dictation-hud-btn",
+        getConfirmLabelPreview(reviewConfig.mode),
+        undefined,
+        "btn-dictation-hud-confirm"
+      );
       confirmBtn.disabled = true;
 
       actionsEl.append(cancelBtn, confirmBtn);

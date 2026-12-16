@@ -3,23 +3,38 @@ import {
   setDiagnosticsActiveModal
 } from "@shared/lib/diagnostics";
 import { setSterileModalStackActive } from "@shared/lib/sterile-cockpit";
-import { createUiIcon } from "@shared/ui/icons";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import {
-  appendAtomicCommaList,
+  TOAST_CUE_MS,
+  TOAST_NOTICE_MS,
+  appendConfirmFlashingWarningBanner,
+  dismissToast,
+  ensureModalHost,
+  getFocusableModalDescendants,
+  resolveDefaultToastDurationMs,
+  resolveExplicitConfirmVerb,
+  restoreModalFocusAfterClose,
+  showToast,
+  type ConfirmTone,
+  type ToastTone
+} from "@shared/ui/toast";
+import {
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export type ToastTone = "info" | "success" | "error";
+export {
+  TOAST_CUE_MS,
+  TOAST_NOTICE_MS,
+  dismissToast,
+  resolveDefaultToastDurationMs,
+  resolveExplicitConfirmVerb,
+  showToast,
+  type ConfirmTone,
+  type ToastTone
+};
+
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "fullscreen";
-export type ConfirmTone = "primary" | "danger" | "success";
-
-export const TOAST_CUE_MS = 2_500;
-export const TOAST_NOTICE_MS = 4_000;
-
-const BANNED_STANDALONE_CONFIRM_VERBS = new Set<string>([
-  "", "OK", "YES", "NO", "SUBMIT", "CONFIRM"
-]);
 
 export interface ModalHandle {
   readonly id: string;
@@ -68,39 +83,9 @@ interface ActiveModalEntry {
   readonly close: () => void;
 }
 
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let keyListenerBound = false;
 let modalSeq = 0;
 const modalStack: ActiveModalEntry[] = [];
-
-const FOCUSABLE_SELECTOR = [
-  "button:not(:disabled):not([tabindex='-1'])",
-  "a[href]:not([tabindex='-1'])",
-  "input:not(:disabled):not([type='hidden']):not([tabindex='-1'])",
-  "select:not(:disabled):not([tabindex='-1'])",
-  "textarea:not(:disabled):not([tabindex='-1'])",
-  "[tabindex]:not([tabindex='-1'])"
-].join(",");
-
-function getFocusableDescendants(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el) =>
-      !el.classList.contains("hidden") &&
-      !el.classList.contains("is-boundary-hidden") &&
-      el.getAttribute("aria-hidden") !== "true"
-  );
-}
-
-function ensureModalHost(): HTMLElement {
-  let host = document.getElementById("downlock-modal-root");
-  if (!host) {
-    host = document.createElement("div");
-    host.id = "downlock-modal-root";
-    host.className = "modal-root";
-    document.body.appendChild(host);
-  }
-  return host;
-}
 
 function bindGlobalModalKeysOnce(): void {
   if (keyListenerBound || typeof window === "undefined") return;
@@ -117,7 +102,7 @@ function bindGlobalModalKeysOnce(): void {
     }
 
     if (event.key === "Tab" && top.boxEl && top.boxEl.isConnected) {
-      const focusables = getFocusableDescendants(top.boxEl);
+      const focusables = getFocusableModalDescendants(top.boxEl);
       if (focusables.length === 0) {
         event.preventDefault();
         top.boxEl.focus({ preventScroll: true });
@@ -153,90 +138,11 @@ function syncBackgroundScrollLockAndSterileState(): void {
   setSterileModalStackActive(active);
 }
 
-export function resolveDefaultToastDurationMs(
-  message: string,
-  tone: ToastTone
-): number {
-  return tone === "error" ||
-    /MAX|LIMIT|OFFLINE|BLOCKED|REQUIRED|UNAVAILABLE|FAILED/i.test(message)
-    ? TOAST_NOTICE_MS
-    : TOAST_CUE_MS;
-}
-
-export function showToast(
-  message: string,
-  tone: ToastTone = "info",
-  durationMs?: number
-): void {
-  if (typeof document === "undefined") return;
-
-  let toastEl = document.getElementById("downlock-toast");
-  if (!toastEl) {
-    toastEl = document.createElement("div");
-    toastEl.id = "downlock-toast";
-    toastEl.setAttribute("role", "status");
-    toastEl.setAttribute("aria-live", "polite");
-    toastEl.addEventListener("click", () => {
-      dismissToast();
-    });
-    document.body.appendChild(toastEl);
-  }
-
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-
-  const trimmed = message.trim();
-  const effectiveDuration =
-    durationMs ?? resolveDefaultToastDurationMs(trimmed, tone);
-
-  toastEl.className = "toast";
-  toastEl.textContent = trimmed;
-
-  if (tone === "success") {
-    toastEl.classList.add("success");
-  } else if (tone === "error") {
-    toastEl.classList.add("error");
-  }
-  toastEl.classList.add("show");
-
-  toastTimer = setTimeout(() => {
-    toastEl?.classList.remove("show");
-    toastTimer = null;
-  }, effectiveDuration);
-}
-
-export function dismissToast(): void {
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-  if (typeof document !== "undefined") {
-    document.getElementById("downlock-toast")?.classList.remove("show");
-  }
-}
-
-function restoreFocusAfterClose(previousActiveEl: HTMLElement | null): void {
-  if (typeof document === "undefined") return;
-  const nextTop = modalStack[modalStack.length - 1];
-  if (nextTop?.boxEl && nextTop.boxEl.isConnected) {
-    if (!nextTop.boxEl.contains(document.activeElement)) {
-      try {
-        nextTop.boxEl.focus({ preventScroll: true });
-      } catch {
-        // Ignore focus errors in detached synthetic DOM
-      }
-    }
-    return;
-  }
-  if (previousActiveEl && previousActiveEl.isConnected) {
-    try {
-      previousActiveEl.focus({ preventScroll: true });
-    } catch {
-      // Ignore focus errors on hidden/disabled targets
-    }
-  }
+function restoreFocusFromTop(previousActiveEl: HTMLElement | null): void {
+  restoreModalFocusAfterClose(
+    modalStack[modalStack.length - 1]?.boxEl,
+    previousActiveEl
+  );
 }
 
 function closeEntriesFromStack(entries: readonly ActiveModalEntry[], sync = true): void {
@@ -324,7 +230,7 @@ export function registerDismissibleOverlay(
       }
       syncBackgroundScrollLockAndSterileState();
       onDismiss();
-      restoreFocusAfterClose(previousActiveEl);
+      restoreFocusFromTop(previousActiveEl);
     }
   };
   modalStack.push(entry);
@@ -336,7 +242,7 @@ export function registerDismissibleOverlay(
     if (idx !== -1) {
       modalStack.splice(idx, 1);
       syncBackgroundScrollLockAndSterileState();
-      restoreFocusAfterClose(previousActiveEl);
+      restoreFocusFromTop(previousActiveEl);
     }
   };
 }
@@ -362,13 +268,13 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
       ? document.activeElement
       : null;
 
-  const overlayEl = document.createElement("div");
-  overlayEl.className =
-    size === "fullscreen" ? "modal-overlay modal-overlay-fs" : "modal-overlay";
+  const overlayEl = createDomEl(
+    "div",
+    size === "fullscreen" ? "modal-overlay modal-overlay-fs" : "modal-overlay"
+  );
   overlayEl.dataset.modalId = id;
 
-  const boxEl = document.createElement("div");
-  boxEl.className = `modal-box modal-box-${size}`;
+  const boxEl = createDomEl("div", `modal-box modal-box-${size}`);
   boxEl.setAttribute("role", "dialog");
   boxEl.setAttribute("aria-modal", "true");
   boxEl.tabIndex = -1;
@@ -376,8 +282,7 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     boxEl.setAttribute("aria-label", (options.ariaLabel ?? options.title)!);
   }
 
-  const bodyEl = document.createElement("div");
-  bodyEl.className = "modal-body";
+  const bodyEl = createDomEl("div", "modal-body");
 
   let closed = false;
   let entryRef: ActiveModalEntry | null = null;
@@ -393,15 +298,12 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     overlayEl.remove();
     syncBackgroundScrollLockAndSterileState();
     options.onClose?.();
-    restoreFocusAfterClose(previousActiveEl);
+    restoreFocusFromTop(previousActiveEl);
   };
 
   if (!options.hideHeader && options.title) {
-    const headEl = document.createElement("div");
-    headEl.className = "modal-head";
-
-    const titleEl = document.createElement("h2");
-    titleEl.className = "modal-title";
+    const headEl = createDomEl("div", "modal-head");
+    const titleEl = createDomEl("h2", "modal-title");
     if (options.titlePrimary && options.titleSecondary) {
       setTwoDisplayHeading(
         titleEl,
@@ -413,13 +315,13 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
       setNonDanglingText(titleEl, options.title);
     }
 
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "btn-secondary modal-close-x";
-    closeBtn.setAttribute("aria-label", "CLOSE");
-    closeBtn.textContent = "✕";
-    closeBtn.addEventListener("click", close);
-
+    const closeBtn = createDomBtn(
+      "btn-secondary modal-close-x",
+      "✕",
+      close,
+      undefined,
+      "CLOSE"
+    );
     headEl.append(titleEl, closeBtn);
     boxEl.appendChild(headEl);
   }
@@ -452,8 +354,6 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   const handle: ModalHandle = { id, overlayEl, boxEl, bodyEl, close };
   options.render(bodyEl, handle);
 
-  // Focus dialog container (tabIndex = -1) if render() did not explicitly focus a child;
-  // NEVER auto-focuses text inputs so iPadOS/Android soft keyboards never pop unsolicited.
   if (typeof document !== "undefined" && !boxEl.contains(document.activeElement)) {
     try {
       boxEl.focus({ preventScroll: true });
@@ -463,19 +363,6 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   }
 
   return handle;
-}
-
-export function resolveExplicitConfirmVerb(
-  confirmLabel: string | undefined,
-  tone: ConfirmTone
-): string {
-  const normalized = (confirmLabel ?? "").trim().toUpperCase();
-  if (!BANNED_STANDALONE_CONFIRM_VERBS.has(normalized)) {
-    return normalized;
-  }
-  if (tone === "danger") return "DELETE";
-  if (tone === "success") return "VERIFY";
-  return "APPLY";
 }
 
 export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean> {
@@ -498,81 +385,38 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
       hideHeader: true,
       ariaLabel: options.title ?? resolvedConfirmLabel,
       size: "sm",
-      // Class 1 Safety & Destructive Confirmations block accidental backdrop dismissal by default
       closeOnBackdrop: options.closeOnBackdrop ?? false,
       onClose: () => finish(false),
       render: (bodyEl, handle) => {
-        const atomicWarnItems = options.flashingWarningItems
-          ? Array.from(
-              new Set(
-                options.flashingWarningItems.map((s) => s.trim()).filter(Boolean)
-              )
-            )
-          : [];
+        appendConfirmFlashingWarningBanner(
+          bodyEl,
+          options.flashingWarningItems,
+          options.flashingWarningText
+        );
 
-        if (atomicWarnItems.length > 0 || options.flashingWarningText) {
-          const warnBanner = document.createElement("div");
-          warnBanner.className = "closeout-cowl-warning";
-          const makeTri = (): HTMLSpanElement => {
-            const tri = document.createElement("span");
-            tri.className = "flash-warn-tri";
-            tri.appendChild(createUiIcon("warningOutline"));
-            return tri;
-          };
-
-          const warnCopy = document.createElement("span");
-          warnCopy.className = "closeout-cowl-warning-text";
-          if (atomicWarnItems.length > 0) {
-            appendAtomicCommaList(warnCopy, atomicWarnItems);
-            warnCopy.appendChild(document.createTextNode(" "));
-            const verbSpan = document.createElement("span");
-            verbSpan.className = "atomic-modal-item";
-            verbSpan.textContent =
-              atomicWarnItems.length === 1 ? "WAS OPENED" : "WERE OPENED";
-            const sepSpan = document.createElement("span");
-            sepSpan.className = "td-head-sep";
-            sepSpan.textContent = " — ";
-            const secSpan = document.createElement("span");
-            secSpan.className = "td-head-s";
-            secSpan.textContent = "CONFIRM ALL LATCHES SECURE";
-            warnCopy.append(verbSpan, sepSpan, secSpan);
-          } else if (options.flashingWarningText) {
-            setNonDanglingText(warnCopy, options.flashingWarningText);
-          }
-
-          warnBanner.append(makeTri(), warnCopy, makeTri());
-          bodyEl.appendChild(warnBanner);
-        }
-
-        const msgEl = document.createElement("div");
-        msgEl.className = "modal-message";
+        const msgEl = createDomEl("div", "modal-message");
         if (options.renderMessage) {
           options.renderMessage(msgEl);
         } else {
           setNonDanglingText(msgEl, options.message);
         }
 
-        const actionsEl = document.createElement("div");
-        actionsEl.className = "modal-actions";
-
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "btn-secondary";
-        cancelBtn.textContent = options.cancelLabel ?? "CANCEL";
-        cancelBtn.addEventListener("click", () => finish(false, handle));
-
-        const confirmBtn = document.createElement("button");
-        confirmBtn.type = "button";
-        confirmBtn.className =
+        const actionsEl = createDomEl("div", "modal-actions");
+        const cancelBtn = createDomBtn(
+          "btn-secondary",
+          options.cancelLabel ?? "CANCEL",
+          () => finish(false, handle)
+        );
+        const confirmBtn = createDomBtn(
           tone === "danger"
             ? "btn-danger"
             : tone === "success"
               ? "btn-success"
-              : "btn-primary";
-        confirmBtn.textContent = resolvedConfirmLabel;
-        confirmBtn.addEventListener("click", () => finish(true, handle));
+              : "btn-primary",
+          resolvedConfirmLabel,
+          () => finish(true, handle)
+        );
 
-        // Blind-Reach Spatial Polarity: Safe CANCEL always Left, Action Verb always Right
         actionsEl.append(cancelBtn, confirmBtn);
         bodyEl.append(msgEl, actionsEl);
       }

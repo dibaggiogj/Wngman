@@ -1,7 +1,4 @@
-import {
-  getProfile,
-  updateProfile
-} from "@entities/profile/store";
+import { getProfile, updateProfile } from "@entities/profile/store";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import {
   formatCarrierSummaryLabel,
@@ -12,6 +9,11 @@ import {
   GA_OEM_GROUPS,
   type OemFleetGroup
 } from "@shared/config/fleets";
+import {
+  createDomBtn,
+  createDomEl,
+  createDomFieldGroup
+} from "@shared/ui/dom";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -30,49 +32,33 @@ export function createMyFleetsCard(): {
         : { ok: false, error: "SELECT AT LEAST ONE FLEET BEFORE LOCKING" }
   });
 
-  const catGrid = document.createElement("div");
-  catGrid.className = "fleet-cat-grid";
-
-  const commBtn = document.createElement("button");
-  commBtn.type = "button";
-  commBtn.className = "fleet-cat-btn";
-  commBtn.textContent = "COMMERCIAL";
-
-  const gaBtn = document.createElement("button");
-  gaBtn.type = "button";
-  gaBtn.className = "fleet-cat-btn";
-  gaBtn.textContent = "GENERAL AVIATION";
-
+  const catGrid = createDomEl("div", "fleet-cat-grid");
+  const commBtn = createDomBtn("fleet-cat-btn", "COMMERCIAL");
+  const gaBtn = createDomBtn("fleet-cat-btn", "GENERAL AVIATION");
   catGrid.append(commBtn, gaBtn);
 
-  const accHost = document.createElement("div");
-  accHost.className = "oem-accordion-list";
+  const accHost = createDomEl("div", "oem-accordion-list");
 
-  const carrierWrap = document.createElement("div");
-  carrierWrap.className = "field-group";
-  const carrierLbl = document.createElement("label");
-  carrierLbl.textContent = "CARRIER FILTER (OPTIONAL)";
-
-  const carrierAcc = document.createElement("div");
-  carrierAcc.className = "oem-accordion";
-  const carrierHeadBtn = document.createElement("button");
-  carrierHeadBtn.type = "button";
-  carrierHeadBtn.className = "oem-acc-head";
-  carrierHeadBtn.id = "btn-carrier-filter-dropdown";
-  const carrierHeadLeft = document.createElement("span");
-  const carrierHeadRight = document.createElement("span");
+  const carrierAcc = createDomEl("div", "oem-accordion");
+  const carrierHeadBtn = createDomBtn(
+    "oem-acc-head",
+    undefined,
+    () => {
+      carrierDropdownOpen = !carrierDropdownOpen;
+      refresh();
+    },
+    "btn-carrier-filter-dropdown"
+  );
+  const carrierHeadLeft = createDomEl("span");
+  const carrierHeadRight = createDomEl("span");
   carrierHeadBtn.append(carrierHeadLeft, carrierHeadRight);
 
-  const carrierBody = document.createElement("div");
-  carrierBody.className = "oem-acc-body hidden";
-
-  carrierHeadBtn.addEventListener("click", () => {
-    carrierDropdownOpen = !carrierDropdownOpen;
-    refresh();
-  });
-
+  const carrierBody = createDomEl("div", "oem-acc-body hidden");
   carrierAcc.append(carrierHeadBtn, carrierBody);
-  carrierWrap.append(carrierLbl, carrierAcc);
+  const carrierWrap = createDomFieldGroup(
+    "CARRIER FILTER (OPTIONAL)",
+    carrierAcc
+  );
 
   shell.bodyEl.append(catGrid, accHost, carrierWrap);
 
@@ -118,65 +104,59 @@ export function createMyFleetsCard(): {
     group: OemFleetGroup,
     selectedSet: ReadonlySet<string>
   ): HTMLElement => {
-    const acc = document.createElement("div");
-    acc.className = "oem-accordion";
+    const acc = createDomEl("div", "oem-accordion");
     const isOpen = expandedOems.has(group.id);
     const activeCount = group.fleets.filter((f) => selectedSet.has(f)).length;
 
-    const headBtn = document.createElement("button");
-    headBtn.type = "button";
-    headBtn.className = "oem-acc-head";
-    const leftSpan = document.createElement("span");
+    const headBtn = createDomBtn("oem-acc-head", undefined, () => {
+      if (expandedOems.has(group.id)) expandedOems.delete(group.id);
+      else expandedOems.add(group.id);
+      refresh();
+    });
+    const leftSpan = createDomEl("span");
     setNonDanglingText(
       leftSpan,
       activeCount > 0 ? `${group.label} (${activeCount})` : group.label
     );
     if (activeCount > 0) leftSpan.style.color = "var(--accent-ink)";
-    const rightSpan = document.createElement("span");
+    const rightSpan = createDomEl("span");
     setDisclosureChevron(rightSpan, isOpen);
     headBtn.append(leftSpan, rightSpan);
 
-    const body = document.createElement("div");
-    body.className = isOpen ? "oem-acc-body" : "oem-acc-body hidden";
-
+    const body = createDomEl(
+      "div",
+      isOpen ? "oem-acc-body" : "oem-acc-body hidden"
+    );
     for (const fl of group.fleets) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = selectedSet.has(fl)
-        ? "fleet-toggle-chip active"
-        : "fleet-toggle-chip";
-      chip.textContent = fl;
-      chip.addEventListener("click", () => toggleFleetCode(fl));
-      body.appendChild(chip);
+      body.appendChild(
+        createDomBtn(
+          selectedSet.has(fl) ? "fleet-toggle-chip active" : "fleet-toggle-chip",
+          fl,
+          () => toggleFleetCode(fl)
+        )
+      );
     }
-
-    headBtn.addEventListener("click", () => {
-      if (expandedOems.has(group.id)) expandedOems.delete(group.id);
-      else expandedOems.add(group.id);
-      refresh();
-    });
 
     acc.append(headBtn, body);
     return acc;
   };
 
-  const commGroupsHost = document.createElement("div");
+  const commGroupsHost = createDomEl("div");
   commGroupsHost.style.display = "contents";
 
-  const otherCommBtn = document.createElement("button");
-  otherCommBtn.type = "button";
-  otherCommBtn.id = "btn-oem-other-commercial";
-  otherCommBtn.className = "oem-direct-toggle-btn";
-  const otherCommLabel = document.createElement("span");
-  otherCommLabel.textContent = "OTHER COMMERCIAL";
-  const otherCommRight = document.createElement("span");
-  otherCommRight.className = "oem-acc-right";
-  otherCommBtn.append(otherCommLabel, otherCommRight);
-  otherCommBtn.addEventListener("click", () =>
-    toggleFleetCode("OTHER COMMERCIAL")
+  const otherCommBtn = createDomBtn(
+    "oem-direct-toggle-btn",
+    undefined,
+    () => toggleFleetCode("OTHER COMMERCIAL"),
+    "btn-oem-other-commercial"
+  );
+  const otherCommRight = createDomEl("span", "oem-acc-right");
+  otherCommBtn.append(
+    createDomEl("span", undefined, "OTHER COMMERCIAL"),
+    otherCommRight
   );
 
-  const gaGroupsHost = document.createElement("div");
+  const gaGroupsHost = createDomEl("div");
   gaGroupsHost.style.display = "contents";
 
   accHost.append(commGroupsHost, otherCommBtn, gaGroupsHost);
@@ -200,11 +180,12 @@ export function createMyFleetsCard(): {
       otherCommBtn.className = isOtherActive
         ? "oem-direct-toggle-btn active"
         : "oem-direct-toggle-btn";
-      otherCommBtn.setAttribute("aria-pressed", isOtherActive ? "true" : "false");
+      otherCommBtn.setAttribute(
+        "aria-pressed",
+        isOtherActive ? "true" : "false"
+      );
       otherCommRight.innerHTML = "";
-      if (isOtherActive) {
-        otherCommRight.appendChild(createUiIcon("check"));
-      }
+      if (isOtherActive) otherCommRight.appendChild(createUiIcon("check"));
     } else {
       otherCommBtn.className = "oem-direct-toggle-btn hidden";
     }
@@ -218,41 +199,46 @@ export function createMyFleetsCard(): {
 
     const activeCarriers = getProfile().carrierFilter;
     const activeCarrierSet = new Set(activeCarriers);
-    setNonDanglingText(carrierHeadLeft, formatCarrierSummaryLabel(activeCarriers));
-    carrierHeadLeft.style.color = activeCarriers.length > 0 ? "var(--accent-ink)" : "";
+    setNonDanglingText(
+      carrierHeadLeft,
+      formatCarrierSummaryLabel(activeCarriers)
+    );
+    carrierHeadLeft.style.color =
+      activeCarriers.length > 0 ? "var(--accent-ink)" : "";
     setDisclosureChevron(carrierHeadRight, carrierDropdownOpen);
     carrierBody.className = carrierDropdownOpen
       ? "oem-acc-body carrier-filter-body"
       : "oem-acc-body carrier-filter-body hidden";
     carrierBody.innerHTML = "";
 
-    const allCarriersChip = document.createElement("button");
-    allCarriersChip.type = "button";
-    allCarriersChip.id = "btn-carrier-all";
-    allCarriersChip.className =
-      activeCarriers.length === 0
-        ? "fleet-toggle-chip carrier-all-row-chip active"
-        : "fleet-toggle-chip carrier-all-row-chip";
-    allCarriersChip.textContent = "ALL CARRIERS";
-    allCarriersChip.addEventListener("click", () => {
-      void updateProfile({ carrierFilter: [] });
-    });
-    carrierBody.appendChild(allCarriersChip);
+    carrierBody.appendChild(
+      createDomBtn(
+        activeCarriers.length === 0
+          ? "fleet-toggle-chip carrier-all-row-chip active"
+          : "fleet-toggle-chip carrier-all-row-chip",
+        "ALL CARRIERS",
+        () => {
+          void updateProfile({ carrierFilter: [] });
+        },
+        "btn-carrier-all"
+      )
+    );
 
     for (const c of PUBLIC_US_CARRIERS) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = activeCarrierSet.has(c.code)
-        ? "fleet-toggle-chip active"
-        : "fleet-toggle-chip";
-      chip.textContent = c.label;
-      chip.addEventListener("click", () => {
-        const next = new Set(getProfile().carrierFilter);
-        if (next.has(c.code)) next.delete(c.code);
-        else next.add(c.code);
-        void updateProfile({ carrierFilter: Array.from(next) });
-      });
-      carrierBody.appendChild(chip);
+      carrierBody.appendChild(
+        createDomBtn(
+          activeCarrierSet.has(c.code)
+            ? "fleet-toggle-chip active"
+            : "fleet-toggle-chip",
+          c.label,
+          () => {
+            const next = new Set(getProfile().carrierFilter);
+            if (next.has(c.code)) next.delete(c.code);
+            else next.add(c.code);
+            void updateProfile({ carrierFilter: Array.from(next) });
+          }
+        )
+      );
     }
   };
 

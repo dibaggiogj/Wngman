@@ -1,14 +1,164 @@
 import {
   addCustomCertificationCard,
+  deleteCustomCertificationCard,
+  saveCertificationWalletImage,
   updateCertificationCardMeta,
-  type CertificationCardRecord
+  type CertificationCardRecord,
+  type WalletCardSide
 } from "@entities/profile/store";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
-import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import { setButtonIcon } from "@shared/ui/icons";
+import {
+  openConfirmModal,
+  openCustomModal,
+  showToast
+} from "@shared/ui/toast-modal";
 
 export interface OpenCertificationModalOptions {
   readonly existingCard?: CertificationCardRecord;
   readonly onSaved?: () => void;
+}
+
+export function openWalletScannerForCertificationCard(
+  card: CertificationCardRecord
+): void {
+  const targetSide: WalletCardSide = !card.hasFront ? "front" : "back";
+  const sideLabel = targetSide === "front" ? "FRONT" : "BACK";
+  void loadLazyChunk("CAMERA_MODAL_CERT", () =>
+    import("@features/camera-media/camera-modal")
+  )
+    .then(({ openWalletCardScannerModal }) => {
+      openWalletCardScannerModal({
+        sideLabel,
+        cardLabel: card.label,
+        onCapture: async (captured) => {
+          await saveCertificationWalletImage(
+            card.id,
+            targetSide,
+            captured.blob
+          );
+          showToast(
+            `SAVED ${card.label} ${sideLabel} ON THIS DEVICE`,
+            "success"
+          );
+        }
+      });
+    })
+    .catch(() => {
+      showToast("CAMERA MODULE UNAVAILABLE", "error");
+    });
+}
+
+export function renderAdditionalCertificationCards(
+  hostEl: HTMLElement,
+  params: {
+    readonly cards: readonly CertificationCardRecord[];
+    readonly seq: number;
+    readonly appendSideThumb: (
+      hostRow: HTMLElement,
+      card: CertificationCardRecord,
+      side: WalletCardSide,
+      labelText: string,
+      seq: number
+    ) => void;
+    readonly applyExpiryStatusBadge: (
+      badgeEl: HTMLElement,
+      iconHost: HTMLElement,
+      textSpan: HTMLElement,
+      cardLabel: string,
+      expDate: string
+    ) => void;
+    readonly onOpenEditModal: (card: CertificationCardRecord) => void;
+  }
+): void {
+  for (const card of params.cards) {
+    const sub = createDomEl("div", "cert-wallet-subcard");
+    sub.dataset.certId = card.id;
+
+    const head = createDomEl("div", "cert-subcard-head");
+    head.dataset.singleRow = "true";
+
+    const titleWrap = createDomEl("div", "cert-subcard-title-wrap");
+    const titleSpan = createDomEl("span", "cert-subcard-title", card.label);
+
+    const statusBadge = createDomEl("span", "run-taxi-inline-status hidden");
+    statusBadge.setAttribute("role", "status");
+    const statusIconHost = createDomEl("span", "cert-status-silhouette");
+    const statusWord = createDomEl("span", "run-taxi-status-text");
+    statusBadge.append(statusIconHost, statusWord);
+    params.applyExpiryStatusBadge(
+      statusBadge,
+      statusIconHost,
+      statusWord,
+      card.label,
+      card.expDate
+    );
+
+    titleWrap.append(titleSpan, statusBadge);
+
+    const actions = createDomEl("div", "cert-subcard-actions");
+    if (!(card.hasFront && card.hasBack)) {
+      const camBtn = createDomBtn("btn-notepad-cam", undefined, () =>
+        openWalletScannerForCertificationCard(card)
+      );
+      setButtonIcon(camBtn, "camera", `SCAN ${card.label} CARD`);
+      actions.appendChild(camBtn);
+    }
+
+    const editBtn = createDomBtn(
+      "btn-secondary btn-icon-sq cert-edit-btn",
+      undefined,
+      () => params.onOpenEditModal(card)
+    );
+    setButtonIcon(editBtn, "pen", `EDIT ${card.label} CARD`);
+
+    const delBtn = createDomBtn("loto-del-x cert-del-btn", "✕", () => {
+      void (async () => {
+        const ok = await openConfirmModal({
+          message: `DELETE ${card.label} CARD AND ANY SAVED BADGE PHOTOS ON THIS DEVICE?`,
+          confirmLabel: "DELETE CARD",
+          cancelLabel: "CANCEL",
+          tone: "danger",
+          closeOnBackdrop: false
+        });
+        if (!ok) return;
+        const res = await deleteCustomCertificationCard(card.id);
+        if (res.ok) {
+          showToast(`${card.label} CARD DELETED`, "info");
+        }
+      })();
+    });
+    delBtn.title = `DELETE ${card.label} CARD`;
+    delBtn.setAttribute("aria-label", `DELETE ${card.label} CARD`);
+
+    actions.append(editBtn, delBtn);
+    head.append(titleWrap, actions);
+    sub.appendChild(head);
+
+    if (card.expDate) {
+      sub.appendChild(
+        createDomEl(
+          "div",
+          "cert-subcard-exp slashed-nums",
+          `EXP ${card.expDate}`
+        )
+      );
+    }
+
+    const thumbs = createDomEl("div", "wallet-thumbs-row");
+    thumbs.dataset.singleRow = "true";
+    if (card.hasFront) {
+      params.appendSideThumb(thumbs, card, "front", "FRONT", params.seq);
+    }
+    if (card.hasBack) {
+      params.appendSideThumb(thumbs, card, "back", "BACK", params.seq);
+    }
+    sub.appendChild(thumbs);
+
+    hostEl.appendChild(sub);
+  }
 }
 
 export function openCertificationCardModal(
@@ -23,37 +173,26 @@ export function openCertificationCardModal(
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
-      const labelGroup = document.createElement("div");
-      labelGroup.className = "field-group";
-
-      const labelLbl = document.createElement("label");
+      const labelGroup = createDomEl("div", "field-group");
+      const labelLbl = createDomEl("label", undefined, "CARD LABEL");
       labelLbl.htmlFor = "inp-cert-card-label";
-      labelLbl.textContent = "CARD LABEL";
 
-      const labelInput = document.createElement("input");
+      const labelInput = createDomEl("input", "cert-label-input");
       labelInput.type = "text";
       labelInput.id = "inp-cert-card-label";
-      labelInput.className = "cert-label-input";
       labelInput.placeholder = "E.G., B737 RUN / TAXI";
       labelInput.maxLength = 32;
       labelInput.autocomplete = "off";
       labelInput.value = editing?.label ?? "";
-
       labelGroup.append(labelLbl, labelInput);
 
-      const expGroup = document.createElement("div");
-      expGroup.className = "field-group";
-
-      const expLbl = document.createElement("label");
+      const expGroup = createDomEl("div", "field-group");
+      const expLbl = createDomEl("label", undefined, "EXPIRATION DATE");
       expLbl.htmlFor = "inp-cert-card-exp";
-      expLbl.textContent = "EXPIRATION DATE";
 
-      const expRow = document.createElement("div");
-      expRow.className = "cert-exp-modal-row";
-
-      const expInput = document.createElement("input");
+      const expRow = createDomEl("div", "cert-exp-modal-row");
+      const expInput = createDomEl("input", "cert-label-input");
       expInput.id = "inp-cert-card-exp";
-      expInput.className = "cert-label-input";
       expInput.autocomplete = "off";
       if (editing?.expDate) {
         expInput.type = "date";
@@ -63,28 +202,23 @@ export function openCertificationCardModal(
         expInput.placeholder = "OPTIONAL — BLANK IF NON-EXPIRING";
       }
 
-      const clearExpBtn = document.createElement("button");
-      clearExpBtn.type = "button";
+      const clearExpBtn = createDomBtn(
+        editing?.expDate
+          ? "btn-secondary btn-xs cert-clear-exp-btn"
+          : "btn-secondary btn-xs cert-clear-exp-btn hidden",
+        "CLEAR"
+      );
       clearExpBtn.id = "btn-cert-clear-exp";
-      clearExpBtn.className = editing?.expDate
-        ? "btn-secondary btn-xs cert-clear-exp-btn"
-        : "btn-secondary btn-xs cert-clear-exp-btn hidden";
-      clearExpBtn.textContent = "CLEAR";
 
       const syncClearExpBtn = (): void => {
         clearExpBtn.classList.toggle("hidden", !expInput.value.trim());
       };
 
-      expInput.addEventListener("pointerdown", () => {
-        if (expInput.type !== "date") {
-          expInput.type = "date";
-        }
-      });
-      expInput.addEventListener("focus", () => {
-        if (expInput.type !== "date") {
-          expInput.type = "date";
-        }
-      });
+      const ensureDateMode = (): void => {
+        if (expInput.type !== "date") expInput.type = "date";
+      };
+      expInput.addEventListener("pointerdown", ensureDateMode);
+      expInput.addEventListener("focus", ensureDateMode);
       expInput.addEventListener("input", syncClearExpBtn);
       expInput.addEventListener("change", syncClearExpBtn);
       expInput.addEventListener("blur", () => {
@@ -105,16 +239,15 @@ export function openCertificationCardModal(
       expRow.append(expInput, clearExpBtn);
       expGroup.append(expLbl, expRow);
 
-      const localNote = document.createElement("div");
-      localNote.className = "muted";
+      const localNote = createDomEl(
+        "div",
+        "muted",
+        "STORED ON THIS DEVICE • LABELS & DATES ALWAYS BACK UP IN .ZIP; CARD PHOTOS BACK UP WHEN INCLUDE CERT WALLET PHOTOS IS CHECKED."
+      );
       localNote.style.fontSize = "0.72rem";
       localNote.style.fontWeight = "800";
-      localNote.textContent =
-        "STORED ON THIS DEVICE • LABELS & DATES ALWAYS BACK UP IN .ZIP; CARD PHOTOS BACK UP WHEN INCLUDE CERT WALLET PHOTOS IS CHECKED.";
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-
+      const actions = createDomEl("div", "modal-actions");
       const baselineLabel = (editing?.label ?? "").trim();
       const baselineExp = (editing?.expDate ?? "").trim();
       const guard = attachClass2BDirtyGuard(
@@ -124,17 +257,16 @@ export function openCertificationCardModal(
           expInput.value.trim() !== baselineExp
       );
 
-      const cancelBtn = document.createElement("button");
-      cancelBtn.type = "button";
-      cancelBtn.className = "btn-secondary";
-      cancelBtn.textContent = "CANCEL";
-      cancelBtn.addEventListener("click", guard.requestClose);
-
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
+      const cancelBtn = createDomBtn(
+        "btn-secondary",
+        "CANCEL",
+        guard.requestClose
+      );
+      const saveBtn = createDomBtn(
+        "btn-primary",
+        editing ? "SAVE CHANGES" : "ADD CARD"
+      );
       saveBtn.id = "btn-cert-modal-save";
-      saveBtn.className = "btn-primary";
-      saveBtn.textContent = editing ? "SAVE CHANGES" : "ADD CARD";
 
       const submitForm = (): void => {
         const cleanLabel = labelInput.value.trim();

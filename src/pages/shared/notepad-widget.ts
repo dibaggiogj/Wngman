@@ -14,11 +14,9 @@ import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { bindHoldAction } from "@shared/ui/hold-action";
-import {
-  setButtonIcon,
-  setDisclosureChevron
-} from "@shared/ui/icons";
+import { setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export interface NotepadWidgetConfig {
@@ -49,7 +47,10 @@ export interface NotepadWidgetHandle {
 }
 
 export function formatNotepadLocalAttribution(
-  item: { readonly updatedBy?: string; readonly updatedAt?: number } | null | undefined,
+  item:
+    | { readonly updatedBy?: string; readonly updatedAt?: number }
+    | null
+    | undefined,
   options: { readonly allowCrewName: boolean; readonly stationRaw: string }
 ): string {
   const ts = Number(item?.updatedAt);
@@ -67,46 +68,37 @@ export function createNotepadPhotosWidget(
 ): NotepadWidgetHandle {
   let isExpanded = true;
 
-  const cardEl = document.createElement("div");
-  cardEl.className = "notepad-card dl-full-bleed";
-
-  const collapseRow = document.createElement("div");
-  collapseRow.className = "notepad-collapse-head";
+  const cardEl = createDomEl("div", "notepad-card dl-full-bleed");
+  const collapseRow = createDomEl("div", "notepad-collapse-head");
   collapseRow.dataset.singleRow = "true";
 
-  const toggleBtn = document.createElement("button");
-  toggleBtn.type = "button";
-  toggleBtn.className = "notepad-collapse-btn";
+  const toggleBtn = createDomBtn("notepad-collapse-btn", undefined, () => {
+    isExpanded = !isExpanded;
+    syncCollapsedUi();
+  });
   toggleBtn.setAttribute("aria-expanded", "true");
 
-  const titleSpan = document.createElement("span");
-  titleSpan.className = "notepad-collapse-title slashed-nums";
-  titleSpan.textContent = "NOTEPAD";
-
-  const chevronSpan = document.createElement("span");
-  chevronSpan.className = "notepad-collapse-chevron";
+  const titleSpan = createDomEl(
+    "span",
+    "notepad-collapse-title slashed-nums",
+    "NOTEPAD"
+  );
+  const chevronSpan = createDomEl("span", "notepad-collapse-chevron");
   setDisclosureChevron(chevronSpan, true);
   toggleBtn.append(titleSpan, chevronSpan);
 
-  const camBtn = document.createElement("button");
-  camBtn.type = "button";
-  camBtn.className = "btn-notepad-cam";
+  const camBtn = createDomBtn("btn-notepad-cam");
   setButtonIcon(camBtn, "camera", "OPEN CAMERA", {
     title: "OPEN REAR CAMERA"
   });
   collapseRow.append(toggleBtn, camBtn);
 
-  const bodyWrap = document.createElement("div");
-  bodyWrap.className = "notepad-body";
-
-  const composerRow = document.createElement("div");
-  composerRow.className = "notepad-composer-row";
+  const bodyWrap = createDomEl("div", "notepad-body");
+  const composerRow = createDomEl("div", "notepad-composer-row");
   composerRow.dataset.singleRow = "true";
 
-  const inputRow = document.createElement("div");
-  inputRow.className = "notepad-input-row";
-
-  const noteInput = document.createElement("input");
+  const inputRow = createDomEl("div", "notepad-input-row");
+  const noteInput = createDomEl("input");
   noteInput.type = "text";
   noteInput.placeholder =
     config.titlePrefix === "AIRCRAFT"
@@ -116,37 +108,27 @@ export function createNotepadPhotosWidget(
   noteInput.setAttribute("autocapitalize", "characters");
   noteInput.setAttribute("enterkeyhint", "done");
 
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "btn-primary btn-icon-sq notepad-add-btn";
+  const addBtn = createDomBtn("btn-primary btn-icon-sq notepad-add-btn");
   setButtonIcon(addBtn, "plus", "ADD NOTE");
   inputRow.append(noteInput, addBtn);
 
-  const micBtn = document.createElement("button");
-  micBtn.type = "button";
-  micBtn.className = "btn-notepad-mic";
+  const micBtn = createDomBtn("btn-notepad-mic");
   setButtonIcon(micBtn, "mic", "HOLD: VOICE → NOTE");
   composerRow.append(inputRow, micBtn);
 
-  const checklistEl = document.createElement("ul");
-  checklistEl.className = "checklist";
+  const checklistEl = createDomEl("ul", "checklist");
+  const thumbStripEl = createDomEl("div", "photo-thumb-strip");
+  const utilityRow = createDomEl("div", "notepad-utility-row hidden");
 
-  const thumbStripEl = document.createElement("div");
-  thumbStripEl.className = "photo-thumb-strip";
-
-  const utilityRow = document.createElement("div");
-  utilityRow.className = "notepad-utility-row hidden";
-
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "btn-secondary btn-xs notepad-clear-btn hidden";
-  const clearHoldFill = document.createElement("span");
-  clearHoldFill.className = "notepad-clear-hold-fill";
+  const clearBtn = createDomBtn(
+    "btn-secondary btn-xs notepad-clear-btn hidden"
+  );
+  const clearHoldFill = createDomEl("span", "notepad-clear-hold-fill");
   clearHoldFill.setAttribute("aria-hidden", "true");
-  const clearLabel = document.createElement("span");
-  clearLabel.className = "notepad-clear-label";
-  clearLabel.textContent = "CLEAR";
-  clearBtn.append(clearHoldFill, clearLabel);
+  clearBtn.append(
+    clearHoldFill,
+    createDomEl("span", "notepad-clear-label", "CLEAR")
+  );
   utilityRow.appendChild(clearBtn);
 
   bodyWrap.append(composerRow, checklistEl, thumbStripEl, utilityRow);
@@ -161,11 +143,6 @@ export function createNotepadPhotosWidget(
     titleSpan.textContent =
       !isExpanded && totalCount > 0 ? `NOTEPAD (${totalCount})` : "NOTEPAD";
   };
-
-  toggleBtn.addEventListener("click", () => {
-    isExpanded = !isExpanded;
-    syncCollapsedUi();
-  });
 
   const submitCurrentInput = (): void => {
     const val = noteInput.value.trim();
@@ -182,19 +159,17 @@ export function createNotepadPhotosWidget(
     }
   });
 
-  const noteReviewConfig = {
-    mode: "notepad" as const,
-    onConfirmNote: (editedText: string): void => {
-      void config.onAddNote(editedText);
-    }
-  };
-
   const unbindMicVoice = bindHoldToDictate({
     button: micBtn,
     idleLabel: "HOLD: VOICE → NOTE",
     iconOnly: true,
     context: "notepad",
-    reviewConfig: noteReviewConfig
+    reviewConfig: {
+      mode: "notepad",
+      onConfirmNote: (editedText: string): void => {
+        void config.onAddNote(editedText);
+      }
+    }
   });
 
   camBtn.addEventListener("click", (ev) => {
@@ -222,8 +197,7 @@ export function createNotepadPhotosWidget(
     const photos = config.getPhotos();
     if (notes.length === 0 && photos.length === 0) return;
 
-    const shared = Boolean(config.isSharedCrewNotes?.());
-    const promptMsg = shared
+    const promptMsg = config.isSharedCrewNotes?.()
       ? "CLEAR ALL SHARED NOTES AND LOCAL PHOTOS?"
       : "CLEAR ALL NOTES AND PHOTOS?";
 
@@ -266,34 +240,28 @@ export function createNotepadPhotosWidget(
     checklistEl.innerHTML = "";
 
     for (const item of notes) {
-      const li = document.createElement("li");
-      li.className = item.done ? "note-row done" : "note-row";
-
-      const check = document.createElement("span");
-      check.className = "note-check";
-      check.textContent = item.done ? "✓" : "";
-
-      const body = document.createElement("div");
-      body.className = "note-body";
-
-      const textSpan = document.createElement("div");
-      textSpan.className = "note-text";
-      textSpan.textContent = item.text;
-      body.appendChild(textSpan);
+      const li = createDomEl("li", item.done ? "note-row done" : "note-row");
+      const body = createDomEl("div", "note-body");
+      body.appendChild(createDomEl("div", "note-text", item.text));
 
       const stamp = formatNotepadLocalAttribution(item, {
         allowCrewName,
         stationRaw
       });
       if (stamp) {
-        const metaSpan = document.createElement("div");
-        metaSpan.className = "item-passive-stamp note-meta slashed-nums";
-        metaSpan.textContent = stamp;
+        const metaSpan = createDomEl(
+          "div",
+          "item-passive-stamp note-meta slashed-nums",
+          stamp
+        );
         metaSpan.title = stamp;
         body.appendChild(metaSpan);
       }
 
-      li.append(check, body);
+      li.append(
+        createDomEl("span", "note-check", item.done ? "✓" : ""),
+        body
+      );
       li.addEventListener("click", () => {
         void config.onToggleNote(item.id);
       });

@@ -1,25 +1,12 @@
+import { openOrFocusAircraftTab } from "@entities/aircraft/store";
 import {
-  getOpenAircraftTabs,
-  openOrFocusAircraftTab
-} from "@entities/aircraft/store";
-import { getKnownTail } from "@entities/known-tails/store";
-import {
-  formatLiveBoardCrewSummary,
   loadCachedLiveBoardSnapshot,
   normalizeLiveBoardEntry,
-  partitionAndSortLiveBoard,
   saveCachedLiveBoardSnapshot,
-  type AircraftArea,
   type LiveBoardEntry
 } from "@entities/live-board/model";
+import { onCompanyPackPrefsChange } from "@entities/profile/company-pack-prefs";
 import {
-  getCompanyEtopsMode,
-  getCompanyEtopsPrefs,
-  getCompanyRosterEntryByTail,
-  onCompanyPackPrefsChange
-} from "@entities/profile/company-pack-prefs";
-import {
-  getHomeStation3,
   getHomeStationIcao,
   getProfile,
   isCrewUnlocked,
@@ -28,25 +15,13 @@ import {
 } from "@entities/profile/store";
 import { handleRevokedCrewTokenError } from "@features/crew-comms/ac-sync";
 import { isPagesPreviewHostname } from "@features/crew-comms/reconnect-guard";
-import {
-  buildLiveBoardColumnHeaderRow,
-  formatLiveBoardLocalStamp,
-  formatLiveBoardTelemetryCell,
-  isLiveBoardEtopsColumnVisible,
-  resolveLiveBoardEntryEtops,
-  stripLiveBoardRonPrefix
-} from "@pages/home/live-board-format";
+import { renderLiveBoardDom } from "@pages/home/live-board-rows";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { apiFetchJson } from "@shared/lib/http";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
+import { createDomEl } from "@shared/ui/dom";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  isCompactDisplayViewport,
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
 
 interface LiveBoardApiResponse {
   readonly aircraft?: readonly Partial<LiveBoardEntry>[];
@@ -73,8 +48,7 @@ const LIVE_BOARD_STALE_MS = 15 * 60_000;
 export function createLiveBoardPanel(
   options: LiveBoardPanelOptions = {}
 ): LiveBoardPanelHandle {
-  const rootEl = document.createElement("div");
-  rootEl.className = "live-board-panel";
+  const rootEl = createDomEl("div", "live-board-panel");
   rootEl.id = "live-board-panel";
 
   let isPanelActive = false;
@@ -90,11 +64,8 @@ export function createLiveBoardPanel(
   let hydratedKey = "";
   const unsubs: (() => void)[] = [];
 
-  const isNarrowDisplay = (): boolean => isCompactDisplayViewport();
-
   const isHomeVisible = (): boolean => {
-    if (typeof document === "undefined") return false;
-    if (document.hidden) return false;
+    if (typeof document === "undefined" || document.hidden) return false;
     const homeEl = document.getElementById("page-home");
     return Boolean(homeEl && !homeEl.classList.contains("hidden"));
   };
@@ -125,268 +96,22 @@ export function createLiveBoardPanel(
       });
   };
 
-  const resolveTailEtopsForBoard = (
-    entry: LiveBoardEntry,
-    openEtopsByTail: ReadonlyMap<string, boolean>
-  ): boolean => {
-    const known = getKnownTail(entry.tail);
-    const roster = getCompanyRosterEntryByTail(entry.tail);
-    return resolveLiveBoardEntryEtops({
-      entryEtops: entry.etops,
-      openTabEtops: openEtopsByTail.get(entry.tail),
-      knownTailEtops: known?.etops,
-      rosterEtops: roster?.etops,
-      companyEtopsMode: getCompanyEtopsMode()
-    });
-  };
-
-  const renderSection = (
-    areaLabel: AircraftArea,
-    rows: readonly LiveBoardEntry[],
-    narrow: boolean,
-    showEtops: boolean,
-    openEtopsByTail: ReadonlyMap<string, boolean>
-  ): HTMLElement => {
-    const sec = document.createElement("div");
-    sec.className = "live-board-section";
-    sec.dataset.boardArea = areaLabel;
-
-    const head = document.createElement("div");
-    head.className = "live-board-section-head";
-    const displayArea = areaLabel === "HGR" ? "HANGAR" : "LINE";
-    head.textContent = `${displayArea} (${rows.length})`;
-    sec.appendChild(head);
-
-    const list = document.createElement("div");
-    list.className = "live-board-list";
-
-    for (const entry of rows) {
-      const row = document.createElement("div");
-      row.className = `live-board-row is-${entry.status.toLowerCase()}`;
-      row.dataset.tail = entry.tail;
-      row.dataset.status = entry.status;
-
-      const openBtn = document.createElement("button");
-      openBtn.type = "button";
-      openBtn.className = "live-board-open-btn";
-      openBtn.setAttribute("aria-label", `OPEN ${entry.tail}`);
-
-      const rowGrid = document.createElement("div");
-      rowGrid.className = "live-board-row-grid";
-
-      const tailCell = document.createElement("span");
-      tailCell.className = "live-board-cell is-col-tail live-board-tail";
-      tailCell.dataset.colKey = "tail";
-      tailCell.textContent = entry.tail;
-      rowGrid.appendChild(tailCell);
-
-      const typeCell = document.createElement("span");
-      typeCell.className = "live-board-cell is-col-type live-board-fleet";
-      typeCell.dataset.colKey = "type";
-      typeCell.textContent = formatLiveBoardTelemetryCell(entry.fleet);
-      rowGrid.appendChild(typeCell);
-
-      if (showEtops) {
-        const isTailEtops = resolveTailEtopsForBoard(entry, openEtopsByTail);
-        const etCell = document.createElement("span");
-        etCell.className = "live-board-cell is-col-etops";
-        etCell.dataset.colKey = "etops";
-        etCell.dataset.etops = String(isTailEtops);
-        if (isTailEtops) {
-          const dot = document.createElement("span");
-          dot.className = "live-board-et-dot";
-          dot.setAttribute("role", "img");
-          dot.setAttribute("aria-label", "ETOPS");
-          etCell.appendChild(dot);
-        }
-        rowGrid.appendChild(etCell);
-      }
-
-      const gateCell = document.createElement("span");
-      gateCell.className = "live-board-cell is-col-gate";
-      gateCell.dataset.colKey = "gate";
-      gateCell.textContent = formatLiveBoardTelemetryCell(entry.gate);
-      rowGrid.appendChild(gateCell);
-
-      const ronCell = document.createElement("span");
-      ronCell.className = "live-board-cell is-col-ron";
-      ronCell.dataset.colKey = "ron";
-      ronCell.textContent = stripLiveBoardRonPrefix(entry.ron);
-      rowGrid.appendChild(ronCell);
-
-      const etaCell = document.createElement("span");
-      etaCell.className = "live-board-cell is-col-eta";
-      etaCell.dataset.colKey = "eta";
-      const etaText = document.createElement("span");
-      etaText.className = "live-board-eta-text";
-      etaText.textContent = formatLiveBoardTelemetryCell(entry.eta);
-      etaCell.appendChild(etaText);
-      rowGrid.appendChild(etaCell);
-
-      const crewSummary = formatLiveBoardCrewSummary(
-        entry.crewNames,
-        entry.crewCount,
-        narrow ? 2 : 3
-      );
-      const crewLine = document.createElement("div");
-      crewLine.className = "live-board-crew-box";
-      crewLine.textContent = crewSummary;
-
-      openBtn.append(rowGrid, crewLine);
-      openBtn.addEventListener("click", () => {
-        openTailIntoLeftRail(entry.tail);
-      });
-      row.appendChild(openBtn);
-
-      const isException = entry.status === "OTS" || entry.status === "HELP";
-      if (isException) {
-        const statusBtn = document.createElement("button");
-        statusBtn.type = "button";
-        statusBtn.className = `live-board-status-btn is-${entry.status.toLowerCase()}`;
-        const baseAria = `View ${entry.status} details for ${entry.tail}`;
-        statusBtn.setAttribute(
-          "aria-label",
-          entry.statusReason ? `${baseAria} — ${entry.statusReason}` : baseAria
-        );
-
-        const glyphWrap = document.createElement("span");
-        glyphWrap.className = "live-board-status-glyph";
-        glyphWrap.appendChild(
-          entry.status === "OTS"
-            ? createStatusSilhouette("warning")
-            : createStatusSilhouette("caution")
-        );
-        statusBtn.appendChild(glyphWrap);
-
-        statusBtn.addEventListener("click", (ev: MouseEvent) => {
-          ev.stopPropagation();
-          openStatusDetailLazy(entry);
-        });
-        row.appendChild(statusBtn);
-      }
-
-      list.appendChild(row);
-    }
-
-    sec.appendChild(list);
-    return sec;
-  };
-
   const renderDom = (): void => {
-    rootEl.innerHTML = "";
-
-    if (!isCrewUnlocked()) {
-      options.onEntryCountChange?.(0);
-      const promptBox = document.createElement("div");
-      promptBox.className = "empty-note live-board-unlock-prompt dl-home-spine";
-      promptBox.id = "live-board-unlock-prompt";
-
-      const msgEl = document.createElement("div");
-      setTwoDisplayHeading(
-        msgEl,
-        "UNLOCK CREW ACCESS",
-        "TO VIEW LIVE BOARD",
-        " "
-      );
-
-      const goLobbiesBtn = document.createElement("button");
-      goLobbiesBtn.type = "button";
-      goLobbiesBtn.className = "btn-secondary btn-xs live-board-unlock-btn";
-      goLobbiesBtn.id = "btn-live-board-go-lobbies";
-      setNonDanglingText(goLobbiesBtn, "OPEN CREW LOBBIES");
-      goLobbiesBtn.addEventListener("click", () => {
-        emitAppEvent("navigate", { page: "lobbies" });
-      });
-
-      promptBox.append(msgEl, goLobbiesBtn);
-      rootEl.appendChild(promptBox);
-      return;
-    }
-
-    const sta3 = getHomeStation3() || "STA";
-    const stationRaw = getHomeStationIcao() || sta3;
-    const offlineNow =
-      (typeof navigator !== "undefined" && !navigator.onLine) ||
-      usingOfflineCache;
-
-    const topBar = document.createElement("div");
-    topBar.className = "live-board-topbar dl-home-spine";
-    topBar.dataset.singleRow = "true";
-
-    const statusBadge = document.createElement("div");
-    const isOfflineStale =
-      offlineNow &&
-      currentFetchedAt > 0 &&
-      Date.now() - currentFetchedAt > LIVE_BOARD_STALE_MS;
-    statusBadge.className = offlineNow
-      ? isOfflineStale
-        ? "live-board-sync-badge is-offline is-stale"
-        : "live-board-sync-badge is-offline"
-      : "live-board-sync-badge is-live";
-    statusBadge.id = "live-board-sync-badge";
-    statusBadge.textContent = formatLiveBoardLocalStamp({
-      offline: offlineNow,
-      fetchedAt: currentFetchedAt,
-      stationRaw
+    renderLiveBoardDom(rootEl, {
+      currentEntries,
+      currentFetchedAt,
+      usingOfflineCache,
+      fetchInFlight,
+      staleMs: LIVE_BOARD_STALE_MS,
+      ...(options.onEntryCountChange
+        ? { onEntryCountChange: options.onEntryCountChange }
+        : {}),
+      onManualRefresh: () => {
+        void fetchLiveBoardFromHub(true);
+      },
+      onOpenTail: openTailIntoLeftRail,
+      onOpenStatusDetail: openStatusDetailLazy
     });
-
-    const refreshBtn = document.createElement("button");
-    refreshBtn.type = "button";
-    refreshBtn.className = fetchInFlight
-      ? "btn-icon-refresh spinning"
-      : "btn-icon-refresh";
-    refreshBtn.id = "btn-live-board-refresh";
-    refreshBtn.disabled = fetchInFlight;
-    setButtonIcon(refreshBtn, "refresh", "REFRESH LIVE BOARD");
-    refreshBtn.addEventListener("click", () => {
-      void fetchLiveBoardFromHub(true);
-    });
-
-    topBar.append(statusBadge, refreshBtn);
-    rootEl.appendChild(topBar);
-
-    const narrow = isNarrowDisplay();
-    const { line, hgr } = partitionAndSortLiveBoard(currentEntries);
-    options.onEntryCountChange?.(line.length + hgr.length);
-
-    if (line.length === 0 && hgr.length === 0) {
-      const emptyEl = document.createElement("div");
-      emptyEl.className = "empty-note live-board-empty dl-home-spine";
-      setTwoDisplayHeading(
-        emptyEl,
-        `NO ACTIVE AIRCRAFT AT ${sta3}`,
-        "ADD AN AIRCRAFT TO POPULATE LIVE BOARD",
-        " — "
-      );
-      rootEl.appendChild(emptyEl);
-      return;
-    }
-
-    const showEtops = isLiveBoardEtopsColumnVisible(getCompanyEtopsPrefs());
-    const openEtopsByTail = new Map<string, boolean>();
-    for (const tab of getOpenAircraftTabs()) {
-      openEtopsByTail.set(tab.tail, Boolean(tab.etops));
-    }
-
-    const tableWrap = document.createElement("div");
-    tableWrap.className = showEtops
-      ? "live-board-table is-cols-6"
-      : "live-board-table is-cols-5";
-    tableWrap.dataset.colCount = showEtops ? "6" : "5";
-
-    tableWrap.appendChild(buildLiveBoardColumnHeaderRow(narrow, showEtops));
-
-    if (line.length > 0) {
-      tableWrap.appendChild(
-        renderSection("LINE", line, narrow, showEtops, openEtopsByTail)
-      );
-    }
-    if (hgr.length > 0) {
-      tableWrap.appendChild(
-        renderSection("HGR", hgr, narrow, showEtops, openEtopsByTail)
-      );
-    }
-    rootEl.appendChild(tableWrap);
   };
 
   const hydrateFromIdb = async (): Promise<void> => {
@@ -578,13 +303,9 @@ export function createLiveBoardPanel(
   };
 
   unsubs.push(
-    onCompanyPackPrefsChange(() => {
-      renderDom();
-    }),
+    onCompanyPackPrefsChange(renderDom),
     onAppEvent("aircraft_changed", () => {
-      if (isPanelActive) {
-        renderDom();
-      }
+      if (isPanelActive) renderDom();
     }),
     onAppEvent("live_board_changed", () => {
       if (isPanelActive) {
@@ -632,12 +353,14 @@ export function createLiveBoardPanel(
       renderDom();
     };
     const onResize = (): void => {
-      if (isPanelActive) {
-        renderDom();
-      }
+      if (isPanelActive) renderDom();
     };
     const onVisibility = (): void => {
-      if (document.visibilityState === "visible" && isPanelActive && isHomeVisible()) {
+      if (
+        document.visibilityState === "visible" &&
+        isPanelActive &&
+        isHomeVisible()
+      ) {
         void fetchLiveBoardFromHub(false);
         scheduleNextForegroundRefresh();
       } else if (document.visibilityState === "hidden") {

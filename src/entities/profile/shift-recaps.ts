@@ -211,16 +211,6 @@ export async function clearWorkHistoryShiftRecaps(): Promise<void> {
   broadcastTabStoreMutation("profile");
 }
 
-export function formatUtcDateTimeMinute(tsMs: number): string {
-  const iso = new Date(Number.isFinite(tsMs) ? tsMs : 0).toISOString();
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z`;
-}
-
-export function formatUtcTimeMinute(tsMs: number): string {
-  const iso = new Date(Number.isFinite(tsMs) ? tsMs : 0).toISOString();
-  return `${iso.slice(11, 16)}Z`;
-}
-
 export function formatElapsedShiftDuration(
   openedAtMs: number,
   closedAtMs: number
@@ -232,53 +222,4 @@ export function formatElapsedShiftDuration(
   const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
   const mm = String(totalMinutes % 60).padStart(2, "0");
   return `${hh}H ${mm}M`;
-}
-
-export function formatShiftWindowDisplay(
-  openedAtMs: number,
-  closedAtMs: number,
-  asciiArrow = false
-): string {
-  const openFull = formatUtcDateTimeMinute(openedAtMs);
-  const closeFull = formatUtcDateTimeMinute(closedAtMs);
-  const sameUtcDay = openFull.slice(0, 10) === closeFull.slice(0, 10);
-  const closePart = sameUtcDay ? formatUtcTimeMinute(closedAtMs) : closeFull;
-  const arrow = asciiArrow ? "->" : "→";
-  const dur = formatElapsedShiftDuration(openedAtMs, closedAtMs);
-  return `${openFull} ${arrow} ${closePart} (${dur})`;
-}
-
-export function formatShiftRecapPlainText(
-  fallbackEntry: {
-    readonly tail: string;
-    readonly closedAt: number;
-  },
-  recap?: WorkHistoryShiftRecap
-): string {
-  if (!recap) {
-    return [
-      `TAIL: ${fallbackEntry.tail.trim().toUpperCase()}`,
-      "FLEET: ---",
-      "LINE / HGR: ---",
-      `OPENED AT / CLOSED AT: --- -> ${formatUtcDateTimeMinute(fallbackEntry.closedAt)}`,
-      "NOTEPAD CHECKLIST: NONE"
-    ].join("\n");
-  }
-
-  const lines = [
-    `TAIL: ${recap.tail}`,
-    `FLEET: ${recap.fleet}`,
-    `LINE / HGR: ${recap.area}`,
-    `OPENED AT / CLOSED AT: ${formatShiftWindowDisplay(recap.openedAt, recap.closedAt, true)}`
-  ];
-
-  if (recap.checklist.length === 0) {
-    lines.push("NOTEPAD CHECKLIST: NONE");
-  } else {
-    lines.push("NOTEPAD CHECKLIST:");
-    for (const item of recap.checklist) {
-      lines.push(`${item.done ? "[x]" : "[ ]"} ${item.text}`);
-    }
-  }
-  return lines.join("\n");
 }

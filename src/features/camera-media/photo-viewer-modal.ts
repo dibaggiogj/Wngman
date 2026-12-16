@@ -2,13 +2,14 @@ import {
   isPhotoStampEnabled,
   setPhotoStampEnabled
 } from "@entities/profile/store";
-import type { PhotoViewerOptions } from "@features/camera-media/photo-viewer";
 import type { MarkupEditorHandle } from "@features/camera-media/photo-markup";
+import type { PhotoViewerOptions } from "@features/camera-media/photo-viewer";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import {
   downloadBlobWithTtl,
   shareOrDownloadGeneratedFile
@@ -28,11 +29,7 @@ function extensionForMime(mimeType: string): string {
   return "webp";
 }
 
-export function downloadPhotoBlobLocally(blob: Blob, fileName: string): void {
-  downloadBlobWithTtl(blob, fileName);
-}
-
-export async function shareOrDownloadPhotoBlob(
+async function shareOrDownloadPhotoBlob(
   blob: Blob,
   fileName: string,
   gestureStartedAtMs = Date.now()
@@ -50,10 +47,8 @@ export async function shareOrDownloadPhotoBlob(
 }
 
 function getZoomBtnClasses(baseClass: string): string {
-  const platform = detectDevicePlatform();
-  const mobilePlatform =
-    platform.isIpad || platform.isIos || platform.isAndroid;
-  return mobilePlatform
+  const p = detectDevicePlatform();
+  return p.isIpad || p.isIos || p.isAndroid
     ? `${baseClass} photo-viewer-zoom-btn is-mobile-platform`
     : `${baseClass} photo-viewer-zoom-btn`;
 }
@@ -69,17 +64,27 @@ function createZoomControls(
   readonly applyZoom: (nextPct: number) => void;
 } {
   let zoomPct = 100;
-  const mk = (txt: string, aria: string): HTMLButtonElement => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = btnClass;
-    b.textContent = txt;
-    b.setAttribute("aria-label", aria);
-    return b;
-  };
-  const zoomOutBtn = mk("−", "ZOOM OUT");
-  const zoomResetBtn = mk("100%", "RESET ZOOM");
-  const zoomInBtn = mk("+", "ZOOM IN");
+  const zoomOutBtn = createDomBtn(
+    btnClass,
+    "−",
+    () => applyZoom(zoomPct - 50),
+    undefined,
+    "ZOOM OUT"
+  );
+  const zoomResetBtn = createDomBtn(
+    btnClass,
+    "100%",
+    () => applyZoom(100),
+    undefined,
+    "RESET ZOOM"
+  );
+  const zoomInBtn = createDomBtn(
+    btnClass,
+    "+",
+    () => applyZoom(zoomPct + 50),
+    undefined,
+    "ZOOM IN"
+  );
   const applyZoom = (nextPct: number): void => {
     zoomPct = Math.min(300, Math.max(100, nextPct));
     zoomResetBtn.textContent = `${zoomPct}%`;
@@ -87,9 +92,6 @@ function createZoomControls(
     img.style.maxHeight = zoomPct === 100 ? maxHAt100 : "none";
     img.style.width = zoomPct === 100 ? "" : `${zoomPct}%`;
   };
-  zoomOutBtn.addEventListener("click", () => applyZoom(zoomPct - 50));
-  zoomResetBtn.addEventListener("click", () => applyZoom(100));
-  zoomInBtn.addEventListener("click", () => applyZoom(zoomPct + 50));
   return { zoomOutBtn, zoomResetBtn, zoomInBtn, applyZoom };
 }
 
@@ -99,13 +101,12 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
     hideHeader: true,
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const stage = document.createElement("div");
-      stage.className = "cam-stage cam-stage-scroll";
+      const stage = createDomEl("div", "cam-stage cam-stage-scroll");
       stage.addEventListener("click", (ev: MouseEvent) => {
         if (ev.target === stage) handle.close();
       });
 
-      const img = document.createElement("img");
+      const img = createDomEl("img");
       img.src = imageUrl;
       img.alt = "FULL SCREEN PHOTO";
       img.draggable = false;
@@ -119,15 +120,13 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
         img
       );
 
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "cam-close-btn";
-      closeBtn.textContent = "CLOSE";
-      closeBtn.addEventListener("click", handle.close);
-
-      const controls = document.createElement("div");
-      controls.className = "cam-controls-rail";
-      controls.append(zoomInBtn, zoomResetBtn, zoomOutBtn, closeBtn);
+      const controls = createDomEl("div", "cam-controls-rail");
+      controls.append(
+        zoomInBtn,
+        zoomResetBtn,
+        zoomOutBtn,
+        createDomBtn("cam-close-btn", "CLOSE", handle.close)
+      );
       stage.append(img, controls);
       bodyEl.appendChild(stage);
     }
@@ -166,10 +165,9 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
       revokeActiveUrl();
     },
     render: (bodyEl, handle) => {
-      const loadingEl = document.createElement("div");
-      loadingEl.className = "empty-note";
-      loadingEl.textContent = "LOADING LOCAL PHOTO...";
-      bodyEl.appendChild(loadingEl);
+      bodyEl.appendChild(
+        createDomEl("div", "empty-note", "LOADING LOCAL PHOTO...")
+      );
 
       void (async () => {
         const loadedBlob = await options.loadBlob();
@@ -177,10 +175,13 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         bodyEl.innerHTML = "";
 
         if (!loadedBlob) {
-          const errNote = document.createElement("div");
-          errNote.className = "empty-note";
-          errNote.textContent = "LOCAL PHOTO NOT FOUND ON THIS DEVICE";
-          bodyEl.appendChild(errNote);
+          bodyEl.appendChild(
+            createDomEl(
+              "div",
+              "empty-note",
+              "LOCAL PHOTO NOT FOUND ON THIS DEVICE"
+            )
+          );
           return;
         }
 
@@ -195,23 +196,21 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         const getFileName = (blobForExt: Blob = currentBlob): string =>
           `${base}.${extensionForMime(blobForExt.type)}`;
 
-        const stage = document.createElement("div");
-        stage.className = "photo-viewer-stage";
+        const stage = createDomEl("div", "photo-viewer-stage");
+        const frame = createDomEl("div", "photo-viewer-img-frame");
 
-        const frame = document.createElement("div");
-        frame.className = "photo-viewer-img-frame";
-
-        const img = document.createElement("img");
-        img.className = "photo-viewer-img";
+        const img = createDomEl("img", "photo-viewer-img");
         img.src = activeUrl;
         img.alt = options.title ?? "LOCAL PHOTO";
         img.draggable = false;
-        frame.appendChild(img);
 
-        const stampPreviewEl = document.createElement("div");
-        stampPreviewEl.className = "photo-viewer-stamp-preview tabular-nums hidden";
-        stampPreviewEl.id = "photo-viewer-stamp-preview";
-        frame.appendChild(stampPreviewEl);
+        const stampPreviewEl = createDomEl(
+          "div",
+          "photo-viewer-stamp-preview tabular-nums hidden",
+          undefined,
+          "photo-viewer-stamp-preview"
+        );
+        frame.append(img, stampPreviewEl);
         stage.appendChild(frame);
 
         const syncStampPreview = (): void => {
@@ -224,7 +223,13 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             import("./photo-stamp")
           )
             .then(({ formatPhotoLocalWatermark }) => {
-              if (!frame.isConnected || !stampOn || Boolean(activeMarkupEditor)) return;
+              if (
+                !frame.isConnected ||
+                !stampOn ||
+                Boolean(activeMarkupEditor)
+              ) {
+                return;
+              }
               stampPreviewEl.textContent = formatPhotoLocalWatermark(ctx);
               stampPreviewEl.classList.remove("hidden");
             })
@@ -238,131 +243,130 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           zoomResetBtn,
           zoomInBtn,
           applyZoom: applyStageZoom
-        } = createZoomControls(getZoomBtnClasses("btn-secondary"), "68dvh", img);
+        } = createZoomControls(
+          getZoomBtnClasses("btn-secondary"),
+          "68dvh",
+          img
+        );
 
-        const actions = document.createElement("div");
-        actions.className = "photo-viewer-actions";
-
-        const markupHost = document.createElement("div");
-        markupHost.className = "photo-markup-host hidden";
-
+        const actions = createDomEl("div", "photo-viewer-actions");
+        const markupHost = createDomEl("div", "photo-markup-host hidden");
         actions.append(zoomOutBtn, zoomResetBtn, zoomInBtn);
 
         if (options.onUpdateBlob) {
-          const markupBtn = document.createElement("button");
-          markupBtn.type = "button";
-          markupBtn.id = "btn-photo-viewer-markup";
-          markupBtn.className = "btn-secondary btn-icon-sq";
-          setButtonIcon(markupBtn, "pen", "MARKUP PHOTO");
-          markupBtn.addEventListener("click", () => {
-            if (activeMarkupEditor) return;
-            applyStageZoom(100);
-            void loadLazyChunk("PHOTO_MARKUP_CHUNK_ERR", () =>
-              import("./photo-markup")
-            )
-              .then(({ mountPhotoMarkupEditor }) => {
-                if (!bodyEl.isConnected || activeMarkupEditor) return;
-                actions.classList.add("hidden");
-                stampPreviewEl.classList.add("hidden");
-                markupHost.classList.remove("hidden");
-                setSterileOverlayActive("photo-markup", true);
+          const markupBtn = createDomBtn(
+            "btn-secondary btn-icon-sq",
+            undefined,
+            () => {
+              if (activeMarkupEditor) return;
+              applyStageZoom(100);
+              void loadLazyChunk("PHOTO_MARKUP_CHUNK_ERR", () =>
+                import("./photo-markup")
+              )
+                .then(({ mountPhotoMarkupEditor }) => {
+                  if (!bodyEl.isConnected || activeMarkupEditor) return;
+                  actions.classList.add("hidden");
+                  stampPreviewEl.classList.add("hidden");
+                  markupHost.classList.remove("hidden");
+                  setSterileOverlayActive("photo-markup", true);
 
-                let discardPromptOpen = false;
-                const exitMarkupMode = (): void => {
-                  unregisterMarkupLayer?.();
-                  unregisterMarkupLayer = null;
-                  activeMarkupEditor?.destroy();
-                  activeMarkupEditor = null;
-                  setSterileOverlayActive("photo-markup", false);
-                  markupHost.classList.add("hidden");
-                  actions.classList.remove("hidden");
-                  syncStampPreview();
-                };
+                  let discardPromptOpen = false;
+                  const exitMarkupMode = (): void => {
+                    unregisterMarkupLayer?.();
+                    unregisterMarkupLayer = null;
+                    activeMarkupEditor?.destroy();
+                    activeMarkupEditor = null;
+                    setSterileOverlayActive("photo-markup", false);
+                    markupHost.classList.add("hidden");
+                    actions.classList.remove("hidden");
+                    syncStampPreview();
+                  };
 
-                const armSingleStepMarkupBack = (): void => {
-                  unregisterMarkupLayer?.();
-                  unregisterMarkupLayer = registerDismissibleOverlay(
-                    "photo_viewer_markup_layer",
-                    () => {
-                      if (!activeMarkupEditor) return;
-                      if (activeMarkupEditor.hasUnsavedStrokes()) {
-                        armSingleStepMarkupBack();
-                      }
-                      requestCancelMarkup();
-                    },
-                    { boxEl: handle.boxEl }
-                  );
-                };
+                  const armSingleStepMarkupBack = (): void => {
+                    unregisterMarkupLayer?.();
+                    unregisterMarkupLayer = registerDismissibleOverlay(
+                      "photo_viewer_markup_layer",
+                      () => {
+                        if (!activeMarkupEditor) return;
+                        if (activeMarkupEditor.hasUnsavedStrokes()) {
+                          armSingleStepMarkupBack();
+                        }
+                        requestCancelMarkup();
+                      },
+                      { boxEl: handle.boxEl }
+                    );
+                  };
 
-                const requestCancelMarkup = (): void => {
-                  if (!activeMarkupEditor) return;
-                  if (!activeMarkupEditor.hasUnsavedStrokes()) {
-                    exitMarkupMode();
-                    return;
-                  }
-                  if (discardPromptOpen) return;
-                  discardPromptOpen = true;
-                  void openConfirmModal({
-                    title: "DISCARD UNSAVED CHANGES",
-                    message: "DISCARD UNSAVED CHANGES?",
-                    cancelLabel: "KEEP EDITING",
-                    confirmLabel: "DISCARD",
-                    tone: "danger",
-                    closeOnBackdrop: false
-                  }).then((discard) => {
-                    discardPromptOpen = false;
-                    if (discard) {
+                  const requestCancelMarkup = (): void => {
+                    if (!activeMarkupEditor) return;
+                    if (!activeMarkupEditor.hasUnsavedStrokes()) {
                       exitMarkupMode();
+                      return;
+                    }
+                    if (discardPromptOpen) return;
+                    discardPromptOpen = true;
+                    void openConfirmModal({
+                      title: "DISCARD UNSAVED CHANGES",
+                      message: "DISCARD UNSAVED CHANGES?",
+                      cancelLabel: "KEEP EDITING",
+                      confirmLabel: "DISCARD",
+                      tone: "danger",
+                      closeOnBackdrop: false
+                    }).then((discard) => {
+                      discardPromptOpen = false;
+                      if (discard) exitMarkupMode();
+                    });
+                  };
+
+                  activeMarkupEditor = mountPhotoMarkupEditor({
+                    frameEl: frame,
+                    imgEl: img,
+                    toolbarHostEl: markupHost,
+                    getSourceBlob: () => currentBlob,
+                    onCancel: requestCancelMarkup,
+                    onSave: async (flattened) => {
+                      await options.onUpdateBlob?.(flattened);
+                      if (!bodyEl.isConnected) return;
+                      currentBlob = flattened.blob;
+                      const nextUrl = URL.createObjectURL(currentBlob);
+                      revokeActiveUrl();
+                      activeUrl = nextUrl;
+                      img.src = activeUrl;
+                      exitMarkupMode();
+                      showToast("PHOTO MARKUP SAVED ON THIS DEVICE", "success");
                     }
                   });
-                };
-
-                activeMarkupEditor = mountPhotoMarkupEditor({
-                  frameEl: frame,
-                  imgEl: img,
-                  toolbarHostEl: markupHost,
-                  getSourceBlob: () => currentBlob,
-                  onCancel: requestCancelMarkup,
-                  onSave: async (flattened) => {
-                    await options.onUpdateBlob?.(flattened);
-                    if (!bodyEl.isConnected) return;
-                    currentBlob = flattened.blob;
-                    const nextUrl = URL.createObjectURL(currentBlob);
-                    revokeActiveUrl();
-                    activeUrl = nextUrl;
-                    img.src = activeUrl;
-                    exitMarkupMode();
-                    showToast("PHOTO MARKUP SAVED ON THIS DEVICE", "success");
-                  }
+                  armSingleStepMarkupBack();
+                })
+                .catch(() => {
+                  recordDiagnosticError("LAZY", "PHOTO_MARKUP_CHUNK_ERR");
+                  showToast("MARKUP TOOL UNAVAILABLE", "error");
                 });
-                armSingleStepMarkupBack();
-              })
-              .catch(() => {
-                recordDiagnosticError("LAZY", "PHOTO_MARKUP_CHUNK_ERR");
-                showToast("MARKUP TOOL UNAVAILABLE", "error");
-              });
-          });
+            },
+            "btn-photo-viewer-markup"
+          );
+          setButtonIcon(markupBtn, "pen", "MARKUP PHOTO");
           actions.appendChild(markupBtn);
         }
 
         if (options.stampContext) {
-          const stampBtn = document.createElement("button");
-          stampBtn.type = "button";
-          stampBtn.id = "btn-photo-viewer-stamp";
-          stampBtn.className = stampOn
-            ? "btn-secondary photo-stamp-toggle-btn active"
-            : "btn-secondary photo-stamp-toggle-btn";
-          stampBtn.textContent = "STAMP";
+          const stampBtn = createDomBtn(
+            stampOn
+              ? "btn-secondary photo-stamp-toggle-btn active"
+              : "btn-secondary photo-stamp-toggle-btn",
+            "STAMP",
+            () => {
+              stampOn = !stampOn;
+              stampBtn.classList.toggle("active", stampOn);
+              stampBtn.setAttribute("aria-pressed", String(stampOn));
+              void setPhotoStampEnabled(stampOn);
+              syncStampPreview();
+            },
+            "btn-photo-viewer-stamp",
+            "TOGGLE EXPORT WATERMARK STAMP"
+          );
           stampBtn.title = "TOGGLE TAIL / TIME EXPORT WATERMARK";
-          stampBtn.setAttribute("aria-label", "TOGGLE EXPORT WATERMARK STAMP");
           stampBtn.setAttribute("aria-pressed", String(stampOn));
-          stampBtn.addEventListener("click", () => {
-            stampOn = !stampOn;
-            stampBtn.classList.toggle("active", stampOn);
-            stampBtn.setAttribute("aria-pressed", String(stampOn));
-            void setPhotoStampEnabled(stampOn);
-            syncStampPreview();
-          });
           actions.appendChild(stampBtn);
         }
 
@@ -375,75 +379,73 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           return renderWatermarkedPhotoCopy(currentBlob, options.stampContext);
         };
 
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "button";
-        saveBtn.className = "btn-secondary btn-icon-sq";
+        const saveBtn = createDomBtn(
+          "btn-secondary btn-icon-sq",
+          undefined,
+          () => {
+            if (exporting) return;
+            exporting = true;
+            void (async () => {
+              try {
+                const outBlob = await resolveExportBlob();
+                downloadBlobWithTtl(outBlob, getFileName(outBlob));
+                showToast("SAVED PHOTO TO DEVICE", "success");
+              } catch {
+                recordDiagnosticError("STAMP", "SAVE_EXPORT_ERR");
+                showToast("COULD NOT EXPORT PHOTO", "error");
+              } finally {
+                exporting = false;
+              }
+            })();
+          }
+        );
         setButtonIcon(saveBtn, "save", "SAVE PHOTO");
-        saveBtn.addEventListener("click", () => {
-          if (exporting) return;
-          exporting = true;
-          void (async () => {
-            try {
-              const outBlob = await resolveExportBlob();
-              downloadPhotoBlobLocally(outBlob, getFileName(outBlob));
-              showToast("SAVED PHOTO TO DEVICE", "success");
-            } catch {
-              recordDiagnosticError("STAMP", "SAVE_EXPORT_ERR");
-              showToast("COULD NOT EXPORT PHOTO", "error");
-            } finally {
-              exporting = false;
-            }
-          })();
-        });
 
-        const shareBtn = document.createElement("button");
-        shareBtn.type = "button";
-        shareBtn.className = "btn-secondary btn-icon-sq";
+        const shareBtn = createDomBtn(
+          "btn-secondary btn-icon-sq",
+          undefined,
+          () => {
+            if (exporting) return;
+            exporting = true;
+            const gestureStartedAtMs = Date.now();
+            void (async () => {
+              try {
+                const outBlob = await resolveExportBlob();
+                await shareOrDownloadPhotoBlob(
+                  outBlob,
+                  getFileName(outBlob),
+                  gestureStartedAtMs
+                );
+              } catch {
+                recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
+                showToast("COULD NOT SHARE PHOTO", "error");
+              } finally {
+                exporting = false;
+              }
+            })();
+          }
+        );
         setButtonIcon(shareBtn, "share", "SHARE PHOTO");
-        shareBtn.addEventListener("click", () => {
-          if (exporting) return;
-          exporting = true;
-          const gestureStartedAtMs = Date.now();
-          void (async () => {
-            try {
-              const outBlob = await resolveExportBlob();
-              await shareOrDownloadPhotoBlob(
-                outBlob,
-                getFileName(outBlob),
-                gestureStartedAtMs
-              );
-            } catch {
-              recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
-              showToast("COULD NOT SHARE PHOTO", "error");
-            } finally {
-              exporting = false;
-            }
-          })();
-        });
 
-        const fsBtn = document.createElement("button");
-        fsBtn.type = "button";
-        fsBtn.className = "btn-secondary btn-icon-sq";
+        const fsBtn = createDomBtn(
+          "btn-secondary btn-icon-sq",
+          undefined,
+          () => openFullscreenPhotoPreview(activeUrl)
+        );
         setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
-        fsBtn.addEventListener("click", () => {
-          openFullscreenPhotoPreview(activeUrl);
-        });
 
         actions.append(saveBtn, shareBtn, fsBtn);
 
         if (options.onDelete || options.onStageUndoDelete) {
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "btn-danger photo-viewer-del-btn";
+          const delBtn = createDomBtn("btn-danger photo-viewer-del-btn");
 
           if (options.onStageUndoDelete && !options.requireConfirmDelete) {
-            const delHoldFill = document.createElement("span");
-            delHoldFill.className = "photo-del-hold-fill";
+            const delHoldFill = createDomEl("span", "photo-del-hold-fill");
             delHoldFill.setAttribute("aria-hidden", "true");
-            const delLabel = document.createElement("span");
-            delLabel.className = "photo-del-hold-label";
-            delLabel.textContent = "DELETE";
-            delBtn.append(delHoldFill, delLabel);
+            delBtn.append(
+              delHoldFill,
+              createDomEl("span", "photo-del-hold-label", "DELETE")
+            );
 
             unbindDelHold = bindHoldAction({
               button: delBtn,

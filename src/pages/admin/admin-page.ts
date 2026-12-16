@@ -12,6 +12,7 @@ import type {
 } from "@pages/admin/desktop-admin-panels";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -51,81 +52,71 @@ export function mountAdminPage(container: HTMLElement): void {
   let viewRenderSeq = 0;
   let summarySeq = 0;
 
-  const header = document.createElement("div");
-  header.className = "page-header";
-
-  const titleCol = document.createElement("div");
-  const titleEl = document.createElement("h1");
-  titleEl.textContent = "OWNER ADMIN PANEL";
-  const emailSub = document.createElement("div");
-  emailSub.className = "muted";
+  const header = createDomEl("div", "page-header");
+  const titleCol = createDomEl("div");
+  const emailSub = createDomEl("div", "muted");
   emailSub.style.fontSize = "0.74rem";
   emailSub.style.fontWeight = "800";
-  titleCol.append(titleEl, emailSub);
+  titleCol.append(createDomEl("h1", undefined, "OWNER ADMIN PANEL"), emailSub);
 
-  const headerActions = document.createElement("div");
-  headerActions.className = "page-header-actions";
-
-  const lockBtn = document.createElement("button");
-  lockBtn.type = "button";
-  lockBtn.className = "btn-danger-sm";
-  lockBtn.textContent = "LOCK ADMIN";
-  lockBtn.addEventListener("click", () => {
+  const headerActions = createDomEl("div", "page-header-actions");
+  const lockBtn = createDomBtn("btn-danger-sm", "LOCK ADMIN", () => {
     void logoutAdminSession().finally(() => {
       showToast("ADMIN SESSION LOCKED", "info");
       emitAppEvent("navigate", { page: "profile", pushHistory: false });
     });
   });
-
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "btn-secondary";
-  backBtn.textContent = "← PROFILE";
-  backBtn.addEventListener("click", () =>
+  const backBtn = createDomBtn("btn-secondary", "← PROFILE", () =>
     emitAppEvent("navigate", { page: "profile" })
   );
-
   headerActions.append(lockBtn, backBtn);
   header.append(titleCol, headerActions);
 
-  const tabBar = document.createElement("div");
-  tabBar.className = "admin-tab-bar";
+  const tabBar = createDomEl("div", "admin-tab-bar");
 
-  const fbTabBtn = document.createElement("button");
-  fbTabBtn.type = "button";
-  fbTabBtn.id = "admin-tab-feedback";
-  fbTabBtn.className = "admin-tab-btn active";
-  const fbTabLbl = document.createElement("span");
-  fbTabLbl.textContent = "FEEDBACK INBOX";
-  const fbBadge = document.createElement("span");
-  fbBadge.className = "admin-badge hidden";
-  fbTabBtn.append(fbTabLbl, fbBadge);
+  const makeTabWithBadge = (
+    id: string,
+    label: string,
+    active = false
+  ): { readonly btn: HTMLButtonElement; readonly badge: HTMLSpanElement } => {
+    const btn = createDomBtn(
+      active ? "admin-tab-btn active" : "admin-tab-btn",
+      undefined,
+      undefined,
+      id
+    );
+    const badge = createDomEl("span", "admin-badge hidden");
+    btn.append(createDomEl("span", undefined, label), badge);
+    return { btn, badge };
+  };
 
-  const flightTabBtn = document.createElement("button");
-  flightTabBtn.type = "button";
-  flightTabBtn.id = "admin-tab-flight";
-  flightTabBtn.className = "admin-tab-btn";
+  const fbTab = makeTabWithBadge("admin-tab-feedback", "FEEDBACK INBOX", true);
+  const fbTabBtn = fbTab.btn;
+  const fbBadge = fbTab.badge;
+
+  const flightTabBtn = createDomBtn(
+    "admin-tab-btn",
+    undefined,
+    undefined,
+    "admin-tab-flight"
+  );
   setTwoDisplayHeading(flightTabBtn, "FLIGHT API", "QUOTA", " & ");
 
-  const costsTabBtn = document.createElement("button");
-  costsTabBtn.type = "button";
-  costsTabBtn.id = "admin-tab-costs";
-  costsTabBtn.className = "admin-tab-btn";
-  const costsTabLbl = document.createElement("span");
-  costsTabLbl.textContent = "COSTS LEDGER";
-  const costsBadge = document.createElement("span");
-  costsBadge.className = "admin-badge hidden";
-  costsTabBtn.append(costsTabLbl, costsBadge);
+  const costsTab = makeTabWithBadge("admin-tab-costs", "COSTS LEDGER");
+  const costsTabBtn = costsTab.btn;
+  const costsBadge = costsTab.badge;
 
-  const crewTabBtn = document.createElement("button");
-  crewTabBtn.type = "button";
-  crewTabBtn.id = "admin-tab-crew";
-  crewTabBtn.className = "admin-tab-btn";
+  const crewTabBtn = createDomBtn(
+    "admin-tab-btn",
+    undefined,
+    undefined,
+    "admin-tab-crew"
+  );
   setTwoDisplayHeading(crewTabBtn, "CREW QR", "SECURITY", " & ");
 
   tabBar.append(fbTabBtn, flightTabBtn, costsTabBtn, crewTabBtn);
 
-  const bodyHost = document.createElement("div");
+  const bodyHost = createDomEl("div");
   bodyHost.style.display = "flex";
   bodyHost.style.flexDirection = "column";
   bodyHost.style.gap = "12px";
@@ -151,9 +142,7 @@ export function mountAdminPage(container: HTMLElement): void {
           isCurrentSummaryReq: () => reqSeq === summarySeq
         });
       })
-      .catch(() => {
-        // Offline / desktop chunk unavailable — summary badges stay hidden
-      });
+      .catch(() => {});
   };
 
   const renderAdminView = (): void => {
@@ -173,20 +162,19 @@ export function mountAdminPage(container: HTMLElement): void {
 
     if (!unlocked) {
       bodyHost.innerHTML = "";
-      const lockedCard = document.createElement("div");
-      lockedCard.className = "admin-card";
-      const msg = document.createElement("div");
-      msg.textContent =
-        "UNLOCK WITH YOUR OWNER EMAIL, LASTPASS PASSWORD, AND GOOGLE AUTHENTICATOR 6-DIGIT TOTP CODE.";
+      const lockedCard = createDomEl("div", "admin-card");
+      const msg = createDomEl(
+        "div",
+        undefined,
+        "UNLOCK WITH YOUR OWNER EMAIL, LASTPASS PASSWORD, AND GOOGLE AUTHENTICATOR 6-DIGIT TOTP CODE."
+      );
       msg.style.fontWeight = "800";
-      const unlockBtn = document.createElement("button");
-      unlockBtn.type = "button";
-      unlockBtn.className = "btn-primary";
-      unlockBtn.textContent = "UNLOCK OWNER ADMIN";
-      unlockBtn.addEventListener("click", () => {
-        openOwnerUnlockModal(() => renderAdminView());
-      });
-      lockedCard.append(msg, unlockBtn);
+      lockedCard.append(
+        msg,
+        createDomBtn("btn-primary", "UNLOCK OWNER ADMIN", () => {
+          openOwnerUnlockModal(() => renderAdminView());
+        })
+      );
       bodyHost.appendChild(lockedCard);
       return;
     }
@@ -205,7 +193,14 @@ export function mountAdminPage(container: HTMLElement): void {
       typeof navigator !== "undefined" &&
       navigator.onLine === false
     ) {
-      bodyHost.innerHTML = `<div class="admin-error">CONNECT TO INTERNET TO LOAD OWNER ADMIN DATA</div>`;
+      bodyHost.innerHTML = "";
+      bodyHost.appendChild(
+        createDomEl(
+          "div",
+          "admin-error",
+          "CONNECT TO INTERNET TO LOAD OWNER ADMIN DATA"
+        )
+      );
       return;
     }
 
@@ -220,48 +215,38 @@ export function mountAdminPage(container: HTMLElement): void {
           isStillActive,
           onRefreshSummary: refreshSummaryBadges,
           onReloadFeedback: () => {
-            if (activeTab === "feedback") {
-              renderAdminView();
-            }
+            if (activeTab === "feedback") renderAdminView();
           }
         });
       })
       .catch(() => {
         if (!isStillActive()) return;
-        bodyHost.innerHTML = `<div class="admin-error">UNABLE TO LOAD OWNER ADMIN DATA</div>`;
+        bodyHost.innerHTML = "";
+        bodyHost.appendChild(
+          createDomEl("div", "admin-error", "UNABLE TO LOAD OWNER ADMIN DATA")
+        );
       });
   };
 
-  fbTabBtn.addEventListener("click", () => {
-    activeTab = "feedback";
-    renderAdminView();
-  });
-  flightTabBtn.addEventListener("click", () => {
-    activeTab = "flight";
-    renderAdminView();
-  });
-  costsTabBtn.addEventListener("click", () => {
-    activeTab = "costs";
-    renderAdminView();
-  });
-  crewTabBtn.addEventListener("click", () => {
-    activeTab = "crew";
-    renderAdminView();
-  });
+  for (const [btn, tab] of [
+    [fbTabBtn, "feedback"],
+    [flightTabBtn, "flight"],
+    [costsTabBtn, "costs"],
+    [crewTabBtn, "crew"]
+  ] as const) {
+    btn.addEventListener("click", () => {
+      activeTab = tab;
+      renderAdminView();
+    });
+  }
 
   onAppEvent("admin_session_changed", () => {
-    if (!container.classList.contains("hidden")) {
-      renderAdminView();
-    }
+    if (!container.classList.contains("hidden")) renderAdminView();
   });
 
   onAppEvent("navigate", ({ page }) => {
-    if (page === "admin") {
-      renderAdminView();
-    }
+    if (page === "admin") renderAdminView();
   });
 
-  if (!container.classList.contains("hidden")) {
-    renderAdminView();
-  }
+  if (!container.classList.contains("hidden")) renderAdminView();
 }

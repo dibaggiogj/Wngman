@@ -20,6 +20,7 @@ import type {
 } from "@pages/aircraft/timers-modal";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 
 export interface AircraftOverviewToolbarHandle {
@@ -61,52 +62,60 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
   activeToolbarCleanup?.();
   activeToolbarCleanup = null;
 
-  const cardEl = document.createElement("div");
-  cardEl.id = "ac-overview-toolbar";
-  cardEl.className = "ac-toolbar-card";
+  const cardEl = createDomEl(
+    "div",
+    "ac-toolbar-card",
+    undefined,
+    "ac-overview-toolbar"
+  );
   cardEl.dataset.singleRow = "true";
 
   // 1. Far-Left Reserved Anchor Slot for Q15.1 Quick Ramp & Cure Timers
-  const timersAnchorEl = document.createElement("div");
-  timersAnchorEl.className = "ac-toolbar-timers-slot";
+  const timersAnchorEl = createDomEl("div", "ac-toolbar-timers-slot");
   timersAnchorEl.dataset.slot = "timers-anchor";
 
-  const timersBtn = document.createElement("button");
-  timersBtn.type = "button";
-  timersBtn.id = "btn-ac-timers";
-  timersBtn.className = "ac-toolbar-timers-btn is-idle";
+  const timersBtn = createDomBtn(
+    "ac-toolbar-timers-btn is-idle",
+    undefined,
+    undefined,
+    "btn-ac-timers",
+    "OPEN TIMERS"
+  );
   timersBtn.title = "TIMERS";
-  timersBtn.setAttribute("aria-label", "OPEN TIMERS");
 
-  const timersChipTop = document.createElement("span");
-  timersChipTop.className = "ac-timers-chip-top";
+  const timersChipTop = createDomEl("span", "ac-timers-chip-top");
 
   const stopwatchSvg = createUiIcon("stopwatch", {
     className: "ac-timers-top-icon"
   });
 
-  const extraPillEl = document.createElement("span");
-  extraPillEl.className = "ac-timers-extra-pill slashed-nums hidden";
+  const extraPillEl = createDomEl(
+    "span",
+    "ac-timers-extra-pill slashed-nums hidden"
+  );
 
   timersChipTop.append(stopwatchSvg, extraPillEl);
 
-  const timersChipTime = document.createElement("span");
-  timersChipTime.className = "ac-timers-chip-time slashed-nums hidden";
+  const timersChipTime = createDomEl(
+    "span",
+    "ac-timers-chip-time slashed-nums hidden"
+  );
 
   timersBtn.append(timersChipTop, timersChipTime);
   timersAnchorEl.appendChild(timersBtn);
 
   // 2. Middle Ranked BAR Icon Buttons (strictly non-scrolling, non-wrapping)
-  const barSlotsEl = document.createElement("div");
-  barSlotsEl.className = "ac-toolbar-bar-slots";
+  const barSlotsEl = createDomEl("div", "ac-toolbar-bar-slots");
 
   // 3. Far-Right Fixed TOOL BAG Button
-  const bagBtn = document.createElement("button");
-  bagBtn.type = "button";
-  bagBtn.id = "btn-ac-tool-bag";
-  bagBtn.className = "ac-toolbar-bag-btn";
+  const bagBtn = createDomBtn(
+    "ac-toolbar-bag-btn",
+    undefined,
+    undefined,
+    "btn-ac-tool-bag",
+    "OPEN TOOL BAG"
+  );
   bagBtn.title = "TOOL BAG";
-  bagBtn.setAttribute("aria-label", "OPEN TOOL BAG");
 
   cardEl.append(timersAnchorEl, barSlotsEl, bagBtn);
 
@@ -152,24 +161,24 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
       const entry = getToolRegistryEntry(toolId);
       if (!entry) continue;
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ac-toolbar-tool-btn";
-      btn.dataset.toolId = entry.id;
-      setButtonIcon(btn, entry.icon, entry.label);
-      btn.addEventListener("click", () => {
+      const btn = createDomBtn("ac-toolbar-tool-btn", undefined, () => {
         void openToolModal(entry.id);
       });
+      btn.dataset.toolId = entry.id;
+      setButtonIcon(btn, entry.icon, entry.label);
       barSlotsEl.appendChild(btn);
     }
 
     bagBtn.innerHTML = "";
     bagBtn.appendChild(createUiIcon("toolBag"));
     if (bagCount > 0) {
-      const countSpan = document.createElement("span");
-      countSpan.className = "ac-toolbar-bag-count tabular-nums";
-      countSpan.textContent = String(bagCount);
-      bagBtn.appendChild(countSpan);
+      bagBtn.appendChild(
+        createDomEl(
+          "span",
+          "ac-toolbar-bag-count tabular-nums",
+          String(bagCount)
+        )
+      );
       bagBtn.setAttribute("aria-label", `OPEN TOOL BAG (${bagCount})`);
       bagBtn.title = `TOOL BAG (${bagCount})`;
     } else {

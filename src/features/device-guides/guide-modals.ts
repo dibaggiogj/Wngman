@@ -2,6 +2,10 @@ import type { MechanicGuideRootId } from "./device-guides";
 import { APP_NAME, WHATS_NEW_RELEASES } from "@shared/config/constants";
 import { APP_BUILD_ID, resolveAppEnv } from "@shared/lib/diagnostics";
 import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
+import {
+  createDomBtn as gmBtn,
+  createDomEl as gmEl
+} from "@shared/ui/dom";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
@@ -73,33 +77,13 @@ export function getPermanentPermissionGuideSteps(): {
   ]);
 }
 
-function gmEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-  id?: string
-): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (id) n.id = id;
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
-function gmBtn(className: string, label: string, onClick: () => void, id?: string): HTMLButtonElement {
-  const b = gmEl("button", className, label, id);
-  b.type = "button";
-  b.addEventListener("click", onClick);
-  return b;
-}
-
 function appendCloseActions(bodyEl: HTMLElement, close: () => void, closeId?: string): void {
   const actions = gmEl("div", "modal-actions");
   actions.appendChild(gmBtn("btn-secondary", "CLOSE", close, closeId));
   bodyEl.appendChild(actions);
 }
 
-export function appendGuideSteps(parent: HTMLElement, steps: readonly string[]): void {
+function appendGuideSteps(parent: HTMLElement, steps: readonly string[]): void {
   const list = gmEl("div", "guide-steps-list");
   steps.forEach((stepText, idx) => {
     const row = gmEl("div", "guide-step");

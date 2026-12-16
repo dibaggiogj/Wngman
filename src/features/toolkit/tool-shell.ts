@@ -9,6 +9,7 @@ import {
 } from "@entities/toolkit/presets";
 import { UNDO_TOAST_MS } from "@shared/config/constants";
 import { normalizeSmartInputText } from "@shared/lib/format";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createStatusSilhouette, setDisclosureChevron } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -39,11 +40,7 @@ export function mkEl<K extends keyof HTMLElementTagNameMap>(
   text?: string,
   id?: string
 ): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (id) el.id = id;
-  if (text) el.textContent = text;
-  return el;
+  return createDomEl(tag, cls, text || undefined, id);
 }
 
 export function mkNd(cls: string, text: string, id?: string): HTMLDivElement {
@@ -72,11 +69,7 @@ export function mkBtn(
   id?: string,
   aria?: string
 ): HTMLButtonElement {
-  const b = mkEl("button", cls, text || undefined, id);
-  b.type = "button";
-  if (aria) b.setAttribute("aria-label", aria);
-  if (onClick) b.addEventListener("click", onClick);
-  return b;
+  return createDomBtn(cls, text || undefined, onClick, id, aria);
 }
 
 export function setBtnActive(btn: HTMLButtonElement | undefined, on: boolean): void {

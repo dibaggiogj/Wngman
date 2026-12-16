@@ -1,27 +1,12 @@
-import type { RoomMetaRecord, StoredAircraftState } from "./do-crew-room-helpers";
+import {
+  upsertTurnParticipants,
+  type RoomMetaRecord,
+  type StoredAircraftState
+} from "./do-crew-room-helpers";
 import { hasForbiddenPrototypeKey } from "./do-crew-room-merge";
 import { errorJson, jsonResponse } from "./types";
 
-export function upsertTurnParticipants(
-  existing: readonly string[] | undefined,
-  deviceIdRaw: string
-): readonly string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const item of existing ?? []) {
-    const clean = String(item ?? "").trim().slice(0, 48);
-    if (clean && !seen.has(clean)) {
-      seen.add(clean);
-      out.push(clean);
-    }
-  }
-  const nextDev = deviceIdRaw.trim().slice(0, 48);
-  if (nextDev && !seen.has(nextDev)) {
-    seen.add(nextDev);
-    out.push(nextDev);
-  }
-  return out.slice(-120);
-}
+export { upsertTurnParticipants };
 
 export interface CrewRoomLeaveHost {
   readonly getAcStateOrNull: () => StoredAircraftState | null;

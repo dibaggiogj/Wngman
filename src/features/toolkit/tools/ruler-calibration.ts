@@ -6,7 +6,6 @@ import { onAppEvent } from "@shared/lib/events";
  */
 export const ISO_ID1_LONG_MM = 85.6;
 export const ISO_ID1_SHORT_MM = 53.98;
-export const ISO_ID1_LONG_IN = 3.37;
 
 export const DEFAULT_CSS_PX_PER_MM = 96 / 25.4;
 export const MIN_CSS_PX_PER_MM = 2.0;

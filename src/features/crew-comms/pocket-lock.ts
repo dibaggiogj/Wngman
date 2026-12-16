@@ -11,6 +11,7 @@ import {
 } from "@features/crew-comms/sfu-voice";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { bindDomListeners, bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
@@ -260,87 +261,83 @@ function ensurePocketLockDom(): PocketLockElements {
   teardownPocketLockSession();
   renderedSpeakerMuted = null;
 
-  const overlay = document.createElement("div");
-  overlay.id = "downlock-pocket-lock";
-  overlay.className = "pocket-lock-overlay hidden";
+  const overlay = createDomEl(
+    "div",
+    "pocket-lock-overlay hidden",
+    undefined,
+    "downlock-pocket-lock"
+  );
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "POCKET LOCK ACTIVE");
   overlay.tabIndex = -1;
 
-  const topStatus = document.createElement("div");
-  topStatus.className = "pl-top-status";
-
-  const topBar = document.createElement("div");
-  topBar.className = "pl-top-bar";
+  const topStatus = createDomEl("div", "pl-top-status");
+  const topBar = createDomEl("div", "pl-top-bar");
   topBar.dataset.singleRow = "true";
 
-  // Text-free colored connection flag (LIVE = Green, CONNECTING = Blue, OFFLINE = Red)
-  const connFlag = document.createElement("span");
-  connFlag.id = "pl-conn-flag";
-  connFlag.className = "pl-conn-flag is-live";
+  const connFlag = createDomEl(
+    "span",
+    "pl-conn-flag is-live",
+    undefined,
+    "pl-conn-flag"
+  );
   connFlag.setAttribute("role", "img");
   connFlag.setAttribute("aria-label", "CONNECTION: LIVE");
   connFlag.appendChild(
     createUiIcon("flag", { filled: true, className: "pl-conn-flag-svg" })
   );
 
-  const roomLabel = document.createElement("div");
-  roomLabel.className = "pl-room-label";
-  roomLabel.textContent = "CREW COMMS";
+  const roomLabel = createDomEl("div", "pl-room-label", "CREW COMMS");
 
-  // Top-right >= 44x44 px press-and-hold (700ms) SPEAKER mute toggle
-  const speakerBtn = document.createElement("button");
-  speakerBtn.type = "button";
-  speakerBtn.id = "btn-pl-speaker-mute";
-  speakerBtn.className = "pl-speaker-btn";
-  speakerBtn.setAttribute("aria-label", "HOLD TO MUTE SPEAKER");
+  const speakerBtn = createDomBtn(
+    "pl-speaker-btn",
+    undefined,
+    undefined,
+    "btn-pl-speaker-mute",
+    "HOLD TO MUTE SPEAKER"
+  );
   speakerBtn.setAttribute("aria-pressed", "false");
 
-  const speakerHoldFill = document.createElement("span");
-  speakerHoldFill.className = "pl-speaker-hold-fill";
-
-  const speakerIconHost = document.createElement("span");
-  speakerIconHost.className = "pl-speaker-icon";
+  const speakerHoldFill = createDomEl("span", "pl-speaker-hold-fill");
+  const speakerIconHost = createDomEl("span", "pl-speaker-icon");
   speakerIconHost.appendChild(createUiIcon("speakerOn"));
 
   speakerBtn.append(speakerHoldFill, speakerIconHost);
   topBar.append(connFlag, roomLabel, speakerBtn);
 
-  const speakerCue = document.createElement("div");
-  speakerCue.id = "pl-speaker-cue";
-  speakerCue.className = "pl-speaker-cue hidden";
+  const speakerCue = createDomEl(
+    "div",
+    "pl-speaker-cue hidden",
+    undefined,
+    "pl-speaker-cue"
+  );
   speakerCue.setAttribute("aria-live", "polite");
 
-  const talkerReadout = document.createElement("div");
-  talkerReadout.id = "pl-talker-readout";
-  talkerReadout.className = "pl-talker-readout";
-  talkerReadout.textContent = "LISTENING — CHANNEL QUIET";
+  const talkerReadout = createDomEl(
+    "div",
+    "pl-talker-readout",
+    "LISTENING — CHANNEL QUIET",
+    "pl-talker-readout"
+  );
 
   topStatus.append(topBar, speakerCue, talkerReadout);
 
-  const pttZone = document.createElement("button");
-  pttZone.type = "button";
-  pttZone.className = "pl-ptt-zone";
-  pttZone.textContent = "HOLD ANYWHERE HERE TO TALK (PTT)";
-
-  const unlockBtn = document.createElement("button");
-  unlockBtn.type = "button";
-  unlockBtn.className = "pl-unlock-btn";
-
-  const unlockFill = document.createElement("div");
-  unlockFill.className = "pl-unlock-fill";
-
-  const unlockThumb = document.createElement("span");
-  unlockThumb.className = "pl-unlock-thumb";
+  const pttZone = createDomBtn(
+    "pl-ptt-zone",
+    "HOLD ANYWHERE HERE TO TALK (PTT)"
+  );
+  const unlockBtn = createDomBtn("pl-unlock-btn");
+  const unlockFill = createDomEl("div", "pl-unlock-fill");
+  const unlockThumb = createDomEl("span", "pl-unlock-thumb");
   unlockThumb.setAttribute("aria-hidden", "true");
   unlockThumb.appendChild(createUiIcon("chevronRight"));
 
-  const unlockText = document.createElement("span");
-  unlockText.className = "pl-unlock-label";
-  unlockText.textContent = "SLIDE TO UNLOCK →";
-
-  unlockBtn.append(unlockFill, unlockThumb, unlockText);
+  unlockBtn.append(
+    unlockFill,
+    unlockThumb,
+    createDomEl("span", "pl-unlock-label", "SLIDE TO UNLOCK →")
+  );
   overlay.append(topStatus, pttZone, unlockBtn);
   document.body.appendChild(overlay);
 

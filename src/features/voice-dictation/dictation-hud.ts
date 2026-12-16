@@ -1,6 +1,11 @@
 import { parseSmartLotoNormalizedSpeech } from "@features/voice-dictation/loto-speech-parser";
 import { LIMITS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
+import {
+  createDomBtn,
+  createDomEl,
+  createDomFieldGroup
+} from "@shared/ui/dom";
 import { registerDismissibleOverlay } from "@shared/ui/toast-modal";
 
 export interface DictationLotoDraft {
@@ -40,30 +45,24 @@ export interface MountDictationHudStage2Params {
   readonly onDisposed: () => void;
 }
 
-export function resolveConfirmLabelForMode(
+function resolveConfirmLabelForMode(
   mode: DictationHudReviewConfig["mode"]
 ): string {
-  switch (mode) {
-    case "notepad":
-      return "ADD NOTE";
-    case "chat":
-      return "SEND CHAT";
-    case "loto":
-      return "ADD LOTO";
-  }
+  return mode === "notepad"
+    ? "ADD NOTE"
+    : mode === "chat"
+      ? "SEND CHAT"
+      : "ADD LOTO";
 }
 
 function resolveStage2HeadingForMode(
   mode: DictationHudReviewConfig["mode"]
 ): string {
-  switch (mode) {
-    case "notepad":
-      return "REVIEW VOICE NOTE";
-    case "chat":
-      return "REVIEW VOICE CHAT";
-    case "loto":
-      return "REVIEW VOICE LOTO";
-  }
+  return mode === "notepad"
+    ? "REVIEW VOICE NOTE"
+    : mode === "chat"
+      ? "REVIEW VOICE CHAT"
+      : "REVIEW VOICE LOTO";
 }
 
 export function mountDictationHudStage2(
@@ -73,7 +72,12 @@ export function mountDictationHudStage2(
   const headingText = resolveStage2HeadingForMode(reviewConfig.mode);
   const confirmLabel = resolveConfirmLabelForMode(reviewConfig.mode);
 
-  hudEl.classList.remove("is-stage1", "is-reveal-pending", "is-cancel-armed", "is-finalizing");
+  hudEl.classList.remove(
+    "is-stage1",
+    "is-reveal-pending",
+    "is-cancel-armed",
+    "is-finalizing"
+  );
   hudEl.classList.add("is-stage2");
   hudEl.removeAttribute("role");
   hudEl.removeAttribute("aria-live");
@@ -83,33 +87,25 @@ export function mountDictationHudStage2(
   cardEl.setAttribute("aria-modal", "true");
   cardEl.setAttribute("aria-label", headingText);
 
-  const headEl = document.createElement("div");
-  headEl.className = "dictation-hud-head";
+  const headEl = createDomEl("div", "dictation-hud-head");
+  headEl.appendChild(createDomEl("span", "dictation-hud-status", headingText));
 
-  const statusSpan = document.createElement("span");
-  statusSpan.className = "dictation-hud-status";
-  statusSpan.textContent = headingText;
-  headEl.appendChild(statusSpan);
-
-  const bodyEl = document.createElement("div");
-  bodyEl.className = "dictation-hud-body";
-
-  const actionsEl = document.createElement("div");
-  actionsEl.className = "dictation-hud-actions";
+  const bodyEl = createDomEl("div", "dictation-hud-body");
+  const actionsEl = createDomEl("div", "dictation-hud-actions");
   actionsEl.dataset.singleRow = "true";
 
-  const cancelBtn = document.createElement("button");
-  cancelBtn.type = "button";
-  cancelBtn.id = "btn-dictation-hud-cancel";
-  cancelBtn.className = "btn-secondary dictation-hud-btn";
-  cancelBtn.textContent = "CANCEL";
-
-  const confirmBtn = document.createElement("button");
-  confirmBtn.type = "button";
-  confirmBtn.id = "btn-dictation-hud-confirm";
-  confirmBtn.className = "btn-primary dictation-hud-btn";
-  confirmBtn.textContent = confirmLabel;
-
+  const cancelBtn = createDomBtn(
+    "btn-secondary dictation-hud-btn",
+    "CANCEL",
+    undefined,
+    "btn-dictation-hud-cancel"
+  );
+  const confirmBtn = createDomBtn(
+    "btn-primary dictation-hud-btn",
+    confirmLabel,
+    undefined,
+    "btn-dictation-hud-confirm"
+  );
   actionsEl.append(cancelBtn, confirmBtn);
 
   let disposed = false;
@@ -128,39 +124,21 @@ export function mountDictationHudStage2(
     removeWindowOnlineListeners = null;
     hudEl.remove();
     params.onDisposed();
-    if (notifyCancel) {
-      params.onCancel?.();
-    }
+    if (notifyCancel) params.onCancel?.();
   };
 
   cardEl.tabIndex = -1;
   const unregisterOverlay = registerDismissibleOverlay(
     hudId,
-    () => {
-      dispose(true);
-    },
+    () => dispose(true),
     { boxEl: cardEl }
   );
 
-  const unsubNav = onAppEvent("navigate", () => {
-    dispose(true);
-  });
-
-  cancelBtn.addEventListener("click", () => {
-    dispose(true);
-  });
+  const unsubNav = onAppEvent("navigate", () => dispose(true));
+  cancelBtn.addEventListener("click", () => dispose(true));
 
   if (reviewConfig.mode === "notepad") {
-    const fieldWrap = document.createElement("div");
-    fieldWrap.className = "field-group";
-
-    const lbl = document.createElement("label");
-    lbl.htmlFor = "dictation-hud-textarea";
-    lbl.textContent = "NOTE TEXT";
-
-    const textarea = document.createElement("textarea");
-    textarea.id = "dictation-hud-textarea";
-    textarea.className = "dictation-hud-textarea";
+    const textarea = createDomEl("textarea", "dictation-hud-textarea");
     textarea.rows = 3;
     textarea.value = normalizedText;
     textarea.placeholder = "VOICE NOTE...";
@@ -170,8 +148,9 @@ export function mountDictationHudStage2(
     };
 
     textarea.addEventListener("input", syncBtnState);
-    fieldWrap.append(lbl, textarea);
-    bodyEl.appendChild(fieldWrap);
+    bodyEl.appendChild(
+      createDomFieldGroup("NOTE TEXT", textarea, "dictation-hud-textarea")
+    );
     syncBtnState();
 
     confirmBtn.addEventListener("click", () => {
@@ -186,37 +165,23 @@ export function mountDictationHudStage2(
       void reviewConfig.onConfirmNote(cleaned);
     });
   } else if (reviewConfig.mode === "chat") {
-    const offlineBanner = document.createElement("div");
-    offlineBanner.id = "dictation-hud-offline-banner";
-    offlineBanner.className = "dictation-hud-offline-banner hidden";
-    offlineBanner.setAttribute("role", "status");
-
-    const offlinePrimary = document.createElement("span");
-    offlinePrimary.className = "dictation-hud-offline-primary";
-    offlinePrimary.textContent = "ROOM OFFLINE";
-
-    const offlineSub = document.createElement("span");
-    offlineSub.className = "dictation-hud-offline-sub";
-    offlineSub.textContent = "RECONNECT TO SEND CHAT";
-
-    offlineBanner.append(offlinePrimary, offlineSub);
-
-    const fieldWrap = document.createElement("div");
-    fieldWrap.className = "field-group";
-
-    const lbl = document.createElement("label");
-    lbl.htmlFor = "dictation-hud-textarea";
-    lbl.textContent = "CHAT MESSAGE";
-
-    const textarea = document.createElement("textarea");
-    textarea.id = "dictation-hud-textarea";
-    textarea.className = "dictation-hud-textarea";
-    textarea.rows = 3;
-    textarea.maxLength = reviewConfig.maxChars ?? LIMITS.CHAT_MAX_CHARS;
-    textarea.value = normalizedText.slice(
-      0,
-      reviewConfig.maxChars ?? LIMITS.CHAT_MAX_CHARS
+    const offlineBanner = createDomEl(
+      "div",
+      "dictation-hud-offline-banner hidden",
+      undefined,
+      "dictation-hud-offline-banner"
     );
+    offlineBanner.setAttribute("role", "status");
+    offlineBanner.append(
+      createDomEl("span", "dictation-hud-offline-primary", "ROOM OFFLINE"),
+      createDomEl("span", "dictation-hud-offline-sub", "RECONNECT TO SEND CHAT")
+    );
+
+    const maxLen = reviewConfig.maxChars ?? LIMITS.CHAT_MAX_CHARS;
+    const textarea = createDomEl("textarea", "dictation-hud-textarea");
+    textarea.rows = 3;
+    textarea.maxLength = maxLen;
+    textarea.value = normalizedText.slice(0, maxLen);
     textarea.placeholder = "CHAT MESSAGE...";
 
     const checkConnected = (): boolean =>
@@ -242,8 +207,10 @@ export function mountDictationHudStage2(
       };
     }
 
-    fieldWrap.append(lbl, textarea);
-    bodyEl.append(offlineBanner, fieldWrap);
+    bodyEl.append(
+      offlineBanner,
+      createDomFieldGroup("CHAT MESSAGE", textarea, "dictation-hud-textarea")
+    );
     syncChatState();
 
     confirmBtn.addEventListener("click", () => {
@@ -253,8 +220,7 @@ export function mountDictationHudStage2(
         syncChatState();
         return;
       }
-      const sent = reviewConfig.onSendChat(cleaned);
-      if (!sent) {
+      if (!reviewConfig.onSendChat(cleaned)) {
         syncChatState();
         return;
       }
@@ -265,55 +231,37 @@ export function mountDictationHudStage2(
     const fleet = reviewConfig.getFleet?.() ?? "";
     const parsed = parseSmartLotoNormalizedSpeech(normalizedText, { fleet });
 
-    const coordsRow = document.createElement("div");
-    coordsRow.className = "dictation-hud-loto-coords";
+    const makeLotoInput = (
+      maxLength: number,
+      placeholder: string,
+      val: string
+    ): HTMLInputElement => {
+      const inp = createDomEl("input", "dictation-hud-input");
+      inp.type = "text";
+      inp.maxLength = maxLength;
+      inp.autocomplete = "off";
+      inp.placeholder = placeholder;
+      inp.value = val;
+      return inp;
+    };
 
-    const panelGroup = document.createElement("div");
-    panelGroup.className = "field-group";
-    const panelLbl = document.createElement("label");
-    panelLbl.htmlFor = "dictation-hud-loto-panel";
-    panelLbl.textContent = "PANEL";
-    const panelInput = document.createElement("input");
-    panelInput.type = "text";
-    panelInput.id = "dictation-hud-loto-panel";
-    panelInput.className = "dictation-hud-input";
-    panelInput.maxLength = 32;
-    panelInput.autocomplete = "off";
-    panelInput.placeholder = "E.G., P18-2 OR 49VU";
-    panelInput.value = parsed.panel ?? parsed.location;
-    panelGroup.append(panelLbl, panelInput);
+    const panelInput = makeLotoInput(
+      32,
+      "E.G., P18-2 OR 49VU",
+      parsed.panel ?? parsed.location
+    );
+    const gridInput = makeLotoInput(20, "E.G., B5 OR D07", parsed.gridLoc ?? "");
+    const descInput = makeLotoInput(
+      80,
+      "BREAKER / VALVE / LOCKOUT ITEM...",
+      parsed.description
+    );
 
-    const gridGroup = document.createElement("div");
-    gridGroup.className = "field-group";
-    const gridLbl = document.createElement("label");
-    gridLbl.htmlFor = "dictation-hud-loto-grid";
-    gridLbl.textContent = "GRID";
-    const gridInput = document.createElement("input");
-    gridInput.type = "text";
-    gridInput.id = "dictation-hud-loto-grid";
-    gridInput.className = "dictation-hud-input";
-    gridInput.maxLength = 20;
-    gridInput.autocomplete = "off";
-    gridInput.placeholder = "E.G., B5 OR D07";
-    gridInput.value = parsed.gridLoc ?? "";
-    gridGroup.append(gridLbl, gridInput);
-
-    coordsRow.append(panelGroup, gridGroup);
-
-    const descGroup = document.createElement("div");
-    descGroup.className = "field-group";
-    const descLbl = document.createElement("label");
-    descLbl.htmlFor = "dictation-hud-loto-desc";
-    descLbl.textContent = "DESCRIPTION";
-    const descInput = document.createElement("input");
-    descInput.type = "text";
-    descInput.id = "dictation-hud-loto-desc";
-    descInput.className = "dictation-hud-input";
-    descInput.maxLength = 80;
-    descInput.autocomplete = "off";
-    descInput.placeholder = "BREAKER / VALVE / LOCKOUT ITEM...";
-    descInput.value = parsed.description;
-    descGroup.append(descLbl, descInput);
+    const coordsRow = createDomEl("div", "dictation-hud-loto-coords");
+    coordsRow.append(
+      createDomFieldGroup("PANEL", panelInput, "dictation-hud-loto-panel"),
+      createDomFieldGroup("GRID", gridInput, "dictation-hud-loto-grid")
+    );
 
     const syncLotoState = (): void => {
       const hasAny =
@@ -323,21 +271,23 @@ export function mountDictationHudStage2(
       confirmBtn.disabled = submitting || !hasAny;
     };
 
-    panelInput.addEventListener("input", syncLotoState);
-    gridInput.addEventListener("input", syncLotoState);
-    descInput.addEventListener("input", syncLotoState);
+    for (const inp of [panelInput, gridInput, descInput]) {
+      inp.addEventListener("input", syncLotoState);
+    }
 
-    bodyEl.append(coordsRow, descGroup);
+    bodyEl.append(
+      coordsRow,
+      createDomFieldGroup("DESCRIPTION", descInput, "dictation-hud-loto-desc")
+    );
     syncLotoState();
 
     confirmBtn.addEventListener("click", () => {
       if (submitting) return;
-      const panel = panelInput.value.replace(/\s+/g, " ").trim().toUpperCase();
-      const gridLoc = gridInput.value.replace(/\s+/g, " ").trim().toUpperCase();
-      const description = descInput.value
-        .replace(/\s+/g, " ")
-        .trim()
-        .toUpperCase();
+      const cleanVal = (inp: HTMLInputElement): string =>
+        inp.value.replace(/\s+/g, " ").trim().toUpperCase();
+      const panel = cleanVal(panelInput);
+      const gridLoc = cleanVal(gridInput);
+      const description = cleanVal(descInput);
       if (!panel && !gridLoc && !description) {
         syncLotoState();
         return;

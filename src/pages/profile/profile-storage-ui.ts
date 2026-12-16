@@ -19,6 +19,10 @@ import {
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import {
+  createDomBtn as mkProfBtn,
+  createDomEl as mkProfEl
+} from "@shared/ui/dom";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
@@ -28,30 +32,7 @@ import {
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
 
-export function mkProfEl<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string,
-  id?: string
-): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (id) n.id = id;
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
-export function mkProfBtn(
-  className: string,
-  label: string,
-  onClick?: () => void,
-  id?: string
-): HTMLButtonElement {
-  const b = mkProfEl("button", className, label || undefined, id);
-  b.type = "button";
-  if (onClick) b.addEventListener("click", onClick);
-  return b;
-}
+export { mkProfBtn, mkProfEl };
 
 const loadBackupModals = (tag: string) =>
   loadLazyChunk(tag, () => import("@features/backup-io/backup-modals"));

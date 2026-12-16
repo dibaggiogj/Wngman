@@ -31,6 +31,7 @@ import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
@@ -45,31 +46,23 @@ export function mountHomePage(container: HTMLElement): void {
   const shiftBoardWidget = createShiftBoardWidget();
 
   // 1. Flat Level 0 Aircraft Tail / Nose # Live Lookup Entry Strip + Inline Flush-Right 737 (G-4 / G-5 v2.4.1)
-  const launcherCard = document.createElement("div");
-  launcherCard.className = "tail-launcher-card dl-full-bleed dl-home-spine";
-
-  const launcherHead = document.createElement("div");
-  launcherHead.className = "tail-launcher-head";
+  const launcherCard = createDomEl(
+    "div",
+    "tail-launcher-card dl-full-bleed dl-home-spine"
+  );
+  const launcherHead = createDomEl("div", "tail-launcher-head");
   launcherHead.dataset.singleRow = "true";
 
-  const launcherTitle = document.createElement("h2");
-  launcherTitle.textContent = "ADD AIRCRAFT";
-
-  const dividerImg = document.createElement("img");
+  const dividerImg = createDomEl("img", "ac-plane-divider-img");
   dividerImg.src = "/b737-divider.png";
   dividerImg.alt = "";
   dividerImg.draggable = false;
   dividerImg.setAttribute("aria-hidden", "true");
-  dividerImg.className = "ac-plane-divider-img";
+  launcherHead.append(createDomEl("h2", undefined, "ADD AIRCRAFT"), dividerImg);
 
-  launcherHead.append(launcherTitle, dividerImg);
-
-  const launcherRow = document.createElement("div");
-  launcherRow.className = "nose-launcher-row";
-
-  const tailInput = document.createElement("input");
+  const launcherRow = createDomEl("div", "nose-launcher-row");
+  const tailInput = createDomEl("input", undefined, undefined, "home-tail-input");
   tailInput.type = "text";
-  tailInput.id = "home-tail-input";
   tailInput.placeholder = "E.G., 8918, N8918Q";
   tailInput.autocomplete = "off";
   tailInput.setAttribute("autocorrect", "off");
@@ -77,32 +70,29 @@ export function mountHomePage(container: HTMLElement): void {
   tailInput.setAttribute("enterkeyhint", "go");
   tailInput.maxLength = 12;
 
-  const addAcBtn = document.createElement("button");
-  addAcBtn.type = "button";
-  addAcBtn.className = "btn-primary btn-icon-sq";
-  addAcBtn.id = "btn-home-add-ac";
+  const addAcBtn = createDomBtn(
+    "btn-primary btn-icon-sq",
+    undefined,
+    undefined,
+    "btn-home-add-ac"
+  );
   setButtonIcon(addAcBtn, "plus", "ADD AIRCRAFT");
-
   launcherRow.append(tailInput, addAcBtn);
 
-  const matchHeadRow = document.createElement("div");
-  matchHeadRow.className = "tail-match-head-row hidden";
-
-  const matchStatusEl = document.createElement("div");
-  matchStatusEl.className = "muted tail-match-status";
+  const matchHeadRow = createDomEl("div", "tail-match-head-row hidden");
+  const matchStatusEl = createDomEl("div", "muted tail-match-status");
   matchStatusEl.style.fontSize = "0.74rem";
   matchStatusEl.style.fontWeight = "800";
 
-  const showAllCarriersBtn = document.createElement("button");
-  showAllCarriersBtn.type = "button";
-  showAllCarriersBtn.className = "btn-secondary btn-xs hidden";
-  showAllCarriersBtn.id = "btn-home-show-all-carriers";
-
+  const showAllCarriersBtn = createDomBtn(
+    "btn-secondary btn-xs hidden",
+    undefined,
+    undefined,
+    "btn-home-show-all-carriers"
+  );
   matchHeadRow.append(matchStatusEl, showAllCarriersBtn);
 
-  const matchListEl = document.createElement("div");
-  matchListEl.className = "tail-match-list hidden";
-
+  const matchListEl = createDomEl("div", "tail-match-list hidden");
   launcherCard.append(launcherHead, launcherRow, matchHeadRow, matchListEl);
 
   // 2. Unified HOME NOTEPAD / PHOTOS Workspace
@@ -233,19 +223,17 @@ export function mountHomePage(container: HTMLElement): void {
     matchListEl.classList.remove("hidden");
 
     for (const m of matches) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = m.isMyFleet ? "tail-match-btn my-fleet" : "tail-match-btn";
+      const btn = createDomBtn(
+        m.isMyFleet ? "tail-match-btn my-fleet" : "tail-match-btn",
+        undefined,
+        () => {
+          void launchAircraftTail(m.tail);
+        }
+      );
 
-      const leftCol = document.createElement("div");
-      const tailSpan = document.createElement("div");
-      tailSpan.className = "tail-match-tail";
-      tailSpan.textContent = m.tail;
-
-      const metaSpan = document.createElement("div");
-      metaSpan.className = "tail-match-meta";
+      let metaText: string;
       if (m.isCompanyRoster) {
-        metaSpan.textContent = m.rosterNose
+        metaText = m.rosterNose
           ? `${m.fleet} • NOSE ${m.rosterNose}`
           : `${m.fleet} • COMPANY ROSTER`;
       } else {
@@ -254,40 +242,31 @@ export function mountHomePage(container: HTMLElement): void {
           m.fleet && detail && detail !== m.fleet
             ? `${m.fleet} • ${detail}`
             : m.fleet || detail || "US REGISTRY";
-        metaSpan.textContent =
+        metaText =
           m.reg && m.reg !== "TRUST" ? `${baseMeta} • ${m.reg}` : baseMeta;
       }
-      leftCol.append(tailSpan, metaSpan);
 
-      const rightCol = document.createElement("div");
-      rightCol.className = "tail-match-badges";
+      const leftCol = createDomEl("div");
+      leftCol.append(
+        createDomEl("div", "tail-match-tail", m.tail),
+        createDomEl("div", "tail-match-meta", metaText)
+      );
+
+      const rightCol = createDomEl("div", "tail-match-badges");
       if (m.isCompanyRoster) {
-        const rosterPill = document.createElement("span");
-        rosterPill.className = "pill";
-        rosterPill.textContent = "ROSTER";
-        rightCol.appendChild(rosterPill);
+        rightCol.appendChild(createDomEl("span", "pill", "ROSTER"));
       } else if (m.isLeasedTrust) {
-        const trustPill = document.createElement("span");
-        trustPill.className = "pill pill-blue";
-        trustPill.textContent = "LEASED / TRUST";
-        rightCol.appendChild(trustPill);
+        rightCol.appendChild(
+          createDomEl("span", "pill pill-blue", "LEASED / TRUST")
+        );
       }
       if (m.etopsRemembered) {
-        const pill = document.createElement("span");
-        pill.className = "pill pill-amber";
-        pill.textContent = "ETOPS";
-        rightCol.appendChild(pill);
+        rightCol.appendChild(createDomEl("span", "pill pill-amber", "ETOPS"));
       } else if (m.isMyFleet && !m.isCompanyRoster) {
-        const pill = document.createElement("span");
-        pill.className = "pill";
-        pill.textContent = "MY FLEET";
-        rightCol.appendChild(pill);
+        rightCol.appendChild(createDomEl("span", "pill", "MY FLEET"));
       }
 
       btn.append(leftCol, rightCol);
-      btn.addEventListener("click", () => {
-        void launchAircraftTail(m.tail);
-      });
       matchListEl.appendChild(btn);
     }
   };
