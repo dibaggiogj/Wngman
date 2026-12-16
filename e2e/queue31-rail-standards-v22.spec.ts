@@ -86,10 +86,10 @@ function expectZeroRailCoordinateShift(
 }
 
 test.describe("DownLock HUD Build Queue #31 — UI/UX Standards v2.2: Static 3-Zone Left Rail, Compact DownLock Header & Uniform Root [ ? ] Triggers", () => {
-  test("verifies Static 3-Zone Left Rail 0px bottom-nav shift (0->6 tails, ICONS|TEXT, Crew SYNC), compact DownLock header, Airplane Mode root [ ? ] modals, 0 sub-page [ ? ], and PROFILE Work Screen Tip across viewports & themes", async ({
-    page,
-    context
-  }) => {
+  test(
+    "verifies Static 3-Zone Left Rail 0px bottom-nav shift (0->6 tails, ICONS|TEXT, Crew SYNC), compact DownLock header, Airplane Mode root [ ? ] modals, 0 sub-page [ ? ], and PROFILE Work Screen Tip across viewports & themes",
+    { tag: "@smoke" },
+    async ({ page, context }) => {
     await context.route("**/api/**", async (route) => {
       const url = route.request().url();
       const json = (body: unknown) =>

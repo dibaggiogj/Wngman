@@ -3,6 +3,7 @@ import {
   sanitizeWorkerBoardStatus,
   sanitizeWorkerStatusReason
 } from "./do-crew-room-helpers";
+import { runObservedDoFetch, runObservedDoTask } from "./observability";
 import {
   CHAT_RETENTION_MS,
   LIVE_BOARD_INACTIVITY_MS,
@@ -237,6 +238,10 @@ export class StationHubDO implements DurableObject {
   }
 
   public async fetch(request: Request): Promise<Response> {
+    return runObservedDoFetch("StationHubDO", request, () => this.handleFetch(request));
+  }
+
+  private async handleFetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const now = Date.now();
@@ -598,6 +603,10 @@ export class StationHubDO implements DurableObject {
   }
 
   public async alarm(): Promise<void> {
+    return runObservedDoTask("StationHubDO", () => this.handleAlarm());
+  }
+
+  private async handleAlarm(): Promise<void> {
     const now = Date.now();
     this.pruneExpiredRooms(now);
     const hasRemaining =

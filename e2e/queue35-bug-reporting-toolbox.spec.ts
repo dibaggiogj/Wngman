@@ -103,10 +103,10 @@ async function unlockProfile737(page: Page): Promise<void> {
 }
 
 test.describe("Queue #35 — Pruned 13-Tool Box, Zero-PII Diagnostics, Offline Feedback Queue, Chakra Petch Wordmark & Bug Triage Bridge", () => {
-  test("verifies 13-tool lineup, CALC | CUSTOM + DLCALC1:, OHM'S LAW, STOPWATCH, Chakra Petch wordmark, FEEDBACK & SUPPORT offline queue/flush, and /#admin COPY FOR BUG TRIAGE across DARK | LIGHT | STEALTH", async ({
-    page,
-    context
-  }) => {
+  test(
+    "verifies 13-tool lineup, CALC | CUSTOM + DLCALC1:, OHM'S LAW, STOPWATCH, Chakra Petch wordmark, FEEDBACK & SUPPORT offline queue/flush, and /#admin COPY FOR BUG TRIAGE across DARK | LIGHT | STEALTH",
+    { tag: "@smoke" },
+    async ({ page, context }) => {
     const externalFontRequests: string[] = [];
     page.on("request", (req) => {
       const u = req.url();

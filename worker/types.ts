@@ -1,4 +1,8 @@
 import {
+  tagObservedErrorResponse,
+  wrapObservedDoStub
+} from "./observability";
+import {
   WORKER_IATA3_BY_NON_K_ICAO,
   WORKER_NON_K_ICAO_BY_IATA3,
   normalizeWorkerAircraftTail
@@ -221,7 +225,8 @@ export function buildCorsHeaders(
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Accept, X-DownLock-Crew-Token, X-DownLock-Admin-Token, X-DownLock-Device-Id",
+      "Content-Type, Accept, X-DownLock-Crew-Token, X-DownLock-Admin-Token, X-DownLock-Device-Id, X-Request-Id",
+    "Access-Control-Expose-Headers": "X-Request-Id",
     "Access-Control-Max-Age": "86400",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
     "X-Content-Type-Options": "nosniff",
@@ -256,11 +261,17 @@ export function errorJson(
   request: Request | null = null,
   appEnv?: string
 ): Response {
-  return jsonResponse({ error, code }, status, request, appEnv);
+  return tagObservedErrorResponse(
+    jsonResponse({ error, code }, status, request, appEnv),
+    code
+  );
 }
 
 export function getAdminDoStub(env: WorkerEnv): DurableObjectStub {
-  return env.GLOBAL_ADMIN.get(env.GLOBAL_ADMIN.idFromName("global:admin"));
+  return wrapObservedDoStub(
+    env.GLOBAL_ADMIN.get(env.GLOBAL_ADMIN.idFromName("global:admin")),
+    "GlobalAdminDO"
+  );
 }
 
 export function getStationHubStub(
@@ -270,7 +281,10 @@ export function getStationHubStub(
 ): DurableObjectStub {
   const cleanGroup = groupId.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
   const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
-  return env.STATION_HUBS.get(env.STATION_HUBS.idFromName(`hub:${cleanGroup}:${icao}`));
+  return wrapObservedDoStub(
+    env.STATION_HUBS.get(env.STATION_HUBS.idFromName(`hub:${cleanGroup}:${icao}`)),
+    "StationHubDO"
+  );
 }
 
 export function buildLiveBoardEdgeCacheUrl(
@@ -291,7 +305,10 @@ export function getCrewRoomStub(
   env: WorkerEnv,
   doRoomId: string
 ): DurableObjectStub {
-  return env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(doRoomId));
+  return wrapObservedDoStub(
+    env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(doRoomId)),
+    "CrewRoomDO"
+  );
 }
 
 export function buildScopedDoRoomId(

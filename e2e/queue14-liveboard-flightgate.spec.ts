@@ -63,7 +63,7 @@ async function expectZeroDanglingConnectors(
 }
 
 async function installMockCamera(page: Page): Promise<void> {
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const makeStream = (label: string): MediaStream => {
       const c = document.createElement("canvas");
       c.width = 480;
@@ -115,14 +115,14 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     let flightApiHits = 0;
-    await page.route("**/api/faa-shard/**", async (route) => {
+    await context.route("**/api/faa-shard/**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: "{}"
       });
     });
-    await page.route("**/api/flight**", async (route) => {
+    await context.route("**/api/flight**", async (route) => {
       flightApiHits += 1;
       await route.fulfill({
         status: 401,
@@ -134,9 +134,9 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
+    await installMockCamera(page);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/");
-    await installMockCamera(page);
     await unlockProfileWithBoeingFleets(page);
 
     // 1. Q14.1: Global HOLD_CONFIRM_MS (700ms) unification on PROFILE card padlock
@@ -151,10 +151,10 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
     await expect(identityLockBtn).toHaveClass(/unlocked/);
     await expect(page.locator("#downlock-toast")).toContainText("PRESS & HOLD TO LOCK");
 
-    // 760ms hold (>= 700ms, far shorter than retired 1500ms) locks & collapses; second 760ms hold unlocks
-    await performPointerHold(page, identityLockBtn, 760);
+    // 820ms hold (>= 700ms, far shorter than retired 1500ms) locks & collapses; second 820ms hold unlocks
+    await performPointerHold(page, identityLockBtn, 820);
     await expect(identityLockBtn).toHaveClass(/locked/);
-    await performPointerHold(page, identityLockBtn, 760);
+    await performPointerHold(page, identityLockBtn, 820);
     await expect(identityLockBtn).toHaveClass(/unlocked/);
 
     // 2. Q14.3: Free/manual mode (!isCrewUnlocked) — zero /api/flight calls, offline FAA / manual fields, calm refresh toast
@@ -303,8 +303,8 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       "PRESS & HOLD TO CHANGE STATUS"
     );
 
-    // 760ms hold opens Workbox-precached AIRCRAFT STATUS MODAL in Airplane Mode
-    await performPointerHold(page, boardStatusBtn, 760);
+    // 820ms hold opens Workbox-precached AIRCRAFT STATUS MODAL in Airplane Mode
+    await performPointerHold(page, boardStatusBtn, 820);
     const statusModal = page.locator('[data-modal-id="modal-aircraft-status"]');
     await expect(statusModal).toBeVisible();
     await statusModal.locator('[data-status-choice="HELP"]').click();
@@ -313,17 +313,19 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       "TUG / GSE"
     );
     await statusModal.locator("#btn-ac-status-save").click();
+    await expect(statusModal).toBeHidden();
     await expect(boardStatusBtn).toContainText("HELP");
     await expect(boardStatusBtn).toHaveClass(/is-help/);
 
     // Re-open, type 20-char custom reason, switch back to GREEN / NORMAL -> auto-clears reason & restores quiet STATUS
-    await performPointerHold(page, boardStatusBtn, 760);
+    await performPointerHold(page, boardStatusBtn, 820);
     await expect(statusModal).toBeVisible();
     await statusModal.locator("#inp-ac-status-reason").fill("NEED AFT JACK STANDS");
     await statusModal.locator('[data-status-choice="GREEN"]').click();
     await expect(statusModal.locator("#inp-ac-status-reason")).toHaveValue("");
     await expect(statusModal.locator("#inp-ac-status-reason")).toBeDisabled();
     await statusModal.locator("#btn-ac-status-save").click();
+    await expect(statusModal).toBeHidden();
     await expect(boardStatusBtn).toHaveText("STATUS");
     await expect(boardStatusBtn).toHaveClass(/is-green/);
 
@@ -331,10 +333,10 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
     expect(pageErrors).toEqual([]);
   });
 
-  test("Q14.1: Self-Assembling HOME -> SHIFT BOARD (LIVE BOARD | BOARD PHOTO), LINE/HGR OTS->HELP->GREEN sorting, <=480px STATUS DETAIL MODAL, and Airplane Mode IndexedDB cache", async ({
-    page,
-    context
-  }) => {
+  test(
+    "Q14.1: Self-Assembling HOME -> SHIFT BOARD (LIVE BOARD | BOARD PHOTO), LINE/HGR OTS->HELP->GREEN sorting, <=480px STATUS DETAIL MODAL, and Airplane Mode IndexedDB cache",
+    { tag: "@smoke" },
+    async ({ page, context }) => {
     const now = Date.now();
     await page.addInitScript(() => {
       class MockPassiveRoomWs {
@@ -356,7 +358,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
         MockPassiveRoomWs;
     });
 
-    await page.route("**/api/faa-shard/**", async (route) => {
+    await context.route("**/api/faa-shard/**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -364,7 +366,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/aircraft/sync**", async (route) => {
+    await context.route("**/api/aircraft/sync**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -372,7 +374,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/crew/unlock", async (route) => {
+    await context.route("**/api/crew/unlock", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -386,7 +388,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/room/status**", async (route) => {
+    await context.route("**/api/room/status**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -394,7 +396,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/room/ws-ticket", async (route) => {
+    await context.route("**/api/room/ws-ticket", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -405,7 +407,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/flight**", async (route) => {
+    await context.route("**/api/flight**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -418,7 +420,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/aircraft/join", async (route) => {
+    await context.route("**/api/aircraft/join", async (route) => {
       const body = JSON.parse(route.request().postData() || "{}") as {
         aircraft?: Record<string, unknown>;
       };
@@ -429,7 +431,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
-    await page.route("**/api/aircraft/update", async (route) => {
+    await context.route("**/api/aircraft/update", async (route) => {
       const body = JSON.parse(route.request().postData() || "{}") as {
         patch?: Record<string, unknown>;
       };
@@ -469,7 +471,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       lastActionAt: now - ageMs
     });
 
-    await page.route("**/api/aircraft/board**", async (route) => {
+    await context.route("**/api/aircraft/board**", async (route) => {
       await route.fulfill({
         status: 200,
         headers: {
@@ -498,9 +500,9 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       });
     });
 
+    await installMockCamera(page);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/");
-    await installMockCamera(page);
     await unlockProfileWithBoeingFleets(page);
 
     // 1. Before Crew unlock: full-bleed LIVE BOARD | BOARD PHOTO starts collapsed; tapping LIVE BOARD expands calm unlock prompt
@@ -516,7 +518,11 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
     // BOARD PHOTO remains 100% offline/OPFS-capable without Crew QR (tab-scoped [ CAMERA ])
     await page.click("#tab-shift-board-photo");
     await page.click("#btn-shift-board-cam");
-    await page.click(".cam-shutter-btn");
+    const shutterBtn = page.locator(".cam-shutter-btn");
+    await expect(shutterBtn).toBeVisible();
+    await expect(shutterBtn).toBeEnabled();
+    await shutterBtn.click();
+    await expect(shutterBtn).toBeHidden();
     await expect(page.locator("#tab-shift-board-photo")).toHaveClass(/active/);
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(1);
 

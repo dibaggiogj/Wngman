@@ -145,10 +145,23 @@ export function getStationActiveLobbies(): readonly RoomSummaryStatus[] {
   return stationDirectoryLobbies;
 }
 
+export function resetCommsHubTimersForTests(): void {
+  if (checkinJitterTimer !== null) {
+    clearTimeout(checkinJitterTimer);
+    checkinJitterTimer = null;
+  }
+  checkinInFlight = false;
+  initialCheckinJitterUsed = false;
+}
+
 export function clearCachedHubGroupState(
   viewedRoomId: string,
   activeRoomId: string
 ): void {
+  if (checkinJitterTimer !== null) {
+    clearTimeout(checkinJitterTimer);
+    checkinJitterTimer = null;
+  }
   statusMap.clear();
   stationDirectoryLobbies = [];
   for (const ac of getOpenAircraftTabs()) {

@@ -38,9 +38,10 @@ function cowlCardButton(page: Page, groupLabel: string, titleText: string): Loca
 }
 
 test.describe("DownLock HUD Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap Online Crew Sync Regression", () => {
-  test("Q28.1: zero-delay rapid alternating #1 ENG / #2 ENG clicks retain 100% of open states across delayed/out-of-order HTTP /api/aircraft/update ACKs, WS ac_update echoes, reload, and [ ✕ ] reset + immediate sibling tap", async ({
-    page
-  }) => {
+  test(
+    "Q28.1: zero-delay rapid alternating #1 ENG / #2 ENG clicks retain 100% of open states across delayed/out-of-order HTTP /api/aircraft/update ACKs, WS ac_update echoes, reload, and [ ✕ ] reset + immediate sibling tap",
+    { tag: "@smoke" },
+    async ({ page }) => {
     test.setTimeout(60_000);
 
     await page.addInitScript(() => {

@@ -53,10 +53,10 @@ function buildMinimalPdfBuffer(pageLines: readonly string[]): Buffer {
 }
 
 test.describe("Build Queue #16F — DownLock Studio Pass 6: CREATE | AUDIT | PUBLISH 3-Role Workflow, Desktop Workbench Density, STEALTH Parity & Tamper-Evident COMPLETE AUDIT Gate", () => {
-  test("verifies 3-role landing & gated pipeline locking, fine-pointer 32-36px Desktop Density, STEALTH #000000 OLED contrast, de-cluttered AUDIT workbench (0 nested scrollbars, single-row top bar, SECTION select, ◆ ETOPS), COMPLETE AUDIT FAIL/PASS signing, PUBLISH tamper detection, 0 trace/0 network, and mechanic >=44px compatibility", async ({
-    browser,
-    page: touchMechanicPage
-  }) => {
+  test(
+    "verifies 3-role landing & gated pipeline locking, fine-pointer 32-36px Desktop Density, STEALTH #000000 OLED contrast, de-cluttered AUDIT workbench (0 nested scrollbars, single-row top bar, SECTION select, ◆ ETOPS), COMPLETE AUDIT FAIL/PASS signing, PUBLISH tamper detection, 0 trace/0 network, and mechanic >=44px compatibility",
+    { tag: "@smoke" },
+    async ({ browser, page: touchMechanicPage }) => {
     const desktopCtx = await browser.newContext({
       viewport: { width: 1280, height: 720 },
       hasTouch: false,

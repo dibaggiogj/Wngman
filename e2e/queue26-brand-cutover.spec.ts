@@ -12,10 +12,10 @@ const VIEWPORTS = [
 ] as const;
 
 test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons & Zero-Data-Loss Storage", () => {
-  test("verifies DownLock HUD brand strings, manifest, offline precached DL icons, zero-data-loss IDB/OPFS keys, and 44px targets across 4 viewports", async ({
-    page,
-    context
-  }) => {
+  test(
+    "verifies DownLock HUD brand strings, manifest, offline precached DL icons, zero-data-loss IDB/OPFS keys, and 44px targets across 4 viewports",
+    { tag: "@smoke" },
+    async ({ page, context }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 

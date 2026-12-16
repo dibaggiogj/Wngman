@@ -8,6 +8,7 @@ import {
 } from "./crew-groups";
 import { handleAdminDoAuthSubroute } from "./do-admin-helpers";
 import { handleAdminDoLedgerSubroute } from "./do-admin-ledger";
+import { runObservedDoFetch } from "./observability";
 import {
   jsonResponse,
   type SendTemplateRecord,
@@ -95,6 +96,10 @@ export class GlobalAdminDO implements DurableObject {
   }
 
   public async fetch(request: Request): Promise<Response> {
+    return runObservedDoFetch("GlobalAdminDO", request, () => this.handleFetch(request));
+  }
+
+  private async handleFetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const adminAuthRes = await handleAdminDoAuthSubroute(

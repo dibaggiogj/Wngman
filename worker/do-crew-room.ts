@@ -15,6 +15,7 @@ import {
   handleIssueWsTicketRequest, handleVerifyVoiceTracksRequest, resolveCrewRoomWsUpgradeIdentity,
   type HubChatMessageMeta, type RosterMemberPayload, type SocketAttachment
 } from "./do-crew-room-ws";
+import { runObservedDoFetch, runObservedDoTask } from "./observability";
 import {
   CREW_ROOM_POLICY_CHECK_MS, MAX_ROOM_SOCKETS, STALE_AC_RETENTION_MS,
   errorJson, getStationHubStub, type WorkerEnv
@@ -205,6 +206,10 @@ export class CrewRoomDO implements DurableObject {
   }
 
   public async fetch(request: Request): Promise<Response> {
+    return runObservedDoFetch("CrewRoomDO", request, () => this.handleFetch(request));
+  }
+
+  private async handleFetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -304,6 +309,10 @@ export class CrewRoomDO implements DurableObject {
   }
 
   public async webSocketMessage(ws: WebSocket, rawMessage: string | ArrayBuffer): Promise<void> {
+    return runObservedDoTask("CrewRoomDO", () => this.handleWsMessage(ws, rawMessage));
+  }
+
+  private async handleWsMessage(ws: WebSocket, rawMessage: string | ArrayBuffer): Promise<void> {
     if (typeof rawMessage !== "string") return;
     if (rawMessage === "ping") {
       ws.send("pong");
@@ -373,6 +382,10 @@ export class CrewRoomDO implements DurableObject {
   }
 
   public async webSocketClose(ws: WebSocket): Promise<void> {
+    return runObservedDoTask("CrewRoomDO", () => this.handleWsClose(ws));
+  }
+
+  private async handleWsClose(ws: WebSocket): Promise<void> {
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (att && !att.superseded) {
       att.superseded = true;
@@ -401,6 +414,10 @@ export class CrewRoomDO implements DurableObject {
   }
 
   public async alarm(): Promise<void> {
+    return runObservedDoTask("CrewRoomDO", () => this.handleAlarm());
+  }
+
+  private async handleAlarm(): Promise<void> {
     const now = Date.now();
     pruneExpiredRoomChatMessages(this.ctx.storage.sql, now);
     if (this.getActiveSockets().length > 0) {

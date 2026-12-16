@@ -423,6 +423,46 @@ async function loadZipBuffer(args) {
   return null;
 }
 
+function sortObjectKeys(record) {
+  const sorted = {};
+  for (const key of Object.keys(record).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    sorted[key] = record[key];
+  }
+  return sorted;
+}
+
+function resolveReusableGeneratedAt(existingPackPath, nextCommercialTails, nextGaShards) {
+  if (!existsSync(existingPackPath)) return null;
+  try {
+    const existingPack = JSON.parse(readFileSync(existingPackPath, "utf8"));
+    if (
+      typeof existingPack?.generatedAt !== "string" ||
+      !existingPack.generatedAt ||
+      JSON.stringify(existingPack.tails ?? {}) !== JSON.stringify(nextCommercialTails)
+    ) {
+      return null;
+    }
+    const existingShardFiles = existsSync(SHARDS_DIR)
+      ? readdirSync(SHARDS_DIR).filter((f) => f.endsWith(".json")).sort()
+      : [];
+    const expectedShardFiles = Object.keys(nextGaShards)
+      .map((prefix) => `${prefix}.json`)
+      .sort();
+    if (JSON.stringify(existingShardFiles) !== JSON.stringify(expectedShardFiles)) {
+      return null;
+    }
+    for (const [prefix, shardMap] of Object.entries(nextGaShards)) {
+      const shardPath = join(SHARDS_DIR, `${prefix}.json`);
+      if (!existsSync(shardPath)) return null;
+      const diskShardRaw = readFileSync(shardPath, "utf8");
+      if (diskShardRaw !== JSON.stringify(shardMap)) return null;
+    }
+    return existingPack.generatedAt;
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   mkdirSync(FAA_OUT_DIR, { recursive: true });
   mkdirSync(SHARDS_DIR, { recursive: true });
@@ -453,24 +493,44 @@ async function main() {
     );
     commercialTails = { ...SEED_COMMERCIAL_TAILS, ...parsed.commercialTails };
     gaShards = parsed.gaShards;
+  }
 
+  const sortedCommercialTails = sortObjectKeys(commercialTails);
+  const sortedGaShards = {};
+  for (const prefix of Object.keys(gaShards).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    sortedGaShards[prefix] = sortObjectKeys(gaShards[prefix]);
+  }
+
+  const preservedGeneratedAt = resolveReusableGeneratedAt(
+    existingPack,
+    sortedCommercialTails,
+    sortedGaShards
+  );
+  const generatedAt = preservedGeneratedAt ?? new Date().toISOString();
+
+  if (zipBytes) {
+    const nextShardFiles = new Set(
+      Object.keys(sortedGaShards).map((prefix) => `${prefix}.json`)
+    );
     for (const oldFile of readdirSync(SHARDS_DIR)) {
-      if (oldFile.endsWith(".json")) rmSync(join(SHARDS_DIR, oldFile), { force: true });
+      if (oldFile.endsWith(".json") && !nextShardFiles.has(oldFile)) {
+        rmSync(join(SHARDS_DIR, oldFile), { force: true });
+      }
     }
   }
 
   writeFileSync(
-    join(FAA_OUT_DIR, "commercial-pack.json"),
-    JSON.stringify({ version: 2, generatedAt: new Date().toISOString(), tails: commercialTails }),
+    existingPack,
+    JSON.stringify({ version: 2, generatedAt, tails: sortedCommercialTails }),
     "utf8"
   );
 
-  for (const [prefix, map] of Object.entries(gaShards)) {
+  for (const [prefix, map] of Object.entries(sortedGaShards)) {
     writeFileSync(join(SHARDS_DIR, `${prefix}.json`), JSON.stringify(map), "utf8");
   }
 
   console.log(
-    `DownLock HUD FAA pack written: ${Object.keys(commercialTails).length} commercial tails, ${Object.keys(gaShards).length} GA shards.`
+    `DownLock HUD FAA pack written: ${Object.keys(sortedCommercialTails).length} commercial tails, ${Object.keys(sortedGaShards).length} GA shards.`
   );
 }
 

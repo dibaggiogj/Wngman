@@ -1,0 +1,77 @@
+name: "DownLock HUD Monthly FAA Aircraft Registry Refresh"
+
+on:
+  schedule:
+    - cron: "0 9 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: downlock-monthly-faa-registry-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-faa-registry-pr:
+    name: "Refresh FAA Registry & Open Reviewable PR to staging"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: staging
+          fetch-depth: 1
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install clean dependencies
+        run: npm ci
+
+      - name: Download and normalize official FAA ReleasableAircraft.zip
+        run: node scripts/build-faa-registry.mjs --fetch
+
+      - name: Check whether normalized FAA registry files changed
+        id: faa_diff
+        run: |
+          if [ -z "$(git status --porcelain public/faa)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Normalized FAA registry pack and GA shards are byte-identical; skipping PR."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify TypeScript, Lint, CI Guards, Vitest & Bundle Budgets
+        if: steps.faa_diff.outputs.changed == 'true'
+        run: npm run check
+
+      - name: Push refresh branch and open/update reviewable PR targeting staging
+        if: steps.faa_diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PR_BRANCH="chore/monthly-faa-registry-refresh"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "${PR_BRANCH}"
+          git add public/faa
+          git commit -m "chore(faa): refresh monthly US aircraft registry pack and shards"
+          git fetch origin "${PR_BRANCH}" 2>/dev/null || true
+          git push --force-with-lease origin "${PR_BRANCH}"
+
+          EXISTING_PR="$(gh pr list --base staging --head "${PR_BRANCH}" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "${EXISTING_PR}" ]; then
+            gh pr create \
+              --base staging \
+              --head "${PR_BRANCH}" \
+              --title "chore(faa): monthly US aircraft registry refresh" \
+              --body "Automated monthly refresh of \`public/faa/commercial-pack.json\` and \`public/faa/shards/*.json\` via \`scripts/build-faa-registry.mjs --fetch\`. Targets \`staging\` only for human review (never auto-merged and never targeting \`main\`)."
+          else
+            echo "Updated existing open staging PR #${EXISTING_PR}."
+          fi

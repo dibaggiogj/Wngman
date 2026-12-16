@@ -13,6 +13,7 @@ import {
   initCrewCommsFeature,
   triggerManualCrewSync
 } from "@features/crew-comms/comms-client";
+import { resetCommsHubTimersForTests } from "@features/crew-comms/comms-hub";
 import { resetManualSyncStateForTests } from "@features/crew-comms/reconnect-guard";
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
@@ -29,6 +30,7 @@ describe("Build Queue #25 — Router Shell, Real Comms Init Wiring & Watch Socke
     closeAircraftWatchSocket();
     resetAircraftSyncLiveBindings();
     resetManualSyncStateForTests();
+    resetCommsHubTimersForTests();
     Object.defineProperty(navigator, "onLine", {
       configurable: true,
       get: () => true
@@ -40,6 +42,7 @@ describe("Build Queue #25 — Router Shell, Real Comms Init Wiring & Watch Socke
 
   afterEach(() => {
     closeAircraftWatchSocket();
+    resetCommsHubTimersForTests();
     globalThis.fetch = origFetch;
     globalThis.WebSocket = origWs;
     vi.restoreAllMocks();
@@ -155,18 +158,23 @@ describe("Build Queue #25 — Router Shell, Real Comms Init Wiring & Watch Socke
         fleets: ["737-800"]
       },
       crewToken: "tok_real_init",
-      crewGroupId: "GRP_DEFAULT"
+      crewGroupId: "GRP_DEFAULT",
+      lastDeviceCheckinAt: Date.now()
     });
     await openOrFocusAircraftTab("N8712L", { autoFetchFlight: false });
 
     initCrewCommsFeature();
-    await new Promise((r) => setTimeout(r, 25));
+    await vi.waitFor(() => {
+      expect(fetchUrls.some((u) => u.includes("/api/room/status"))).toBe(true);
+      expect(fetchUrls.some((u) => u.includes("/api/aircraft/"))).toBe(true);
+      expect(getWatchSocketSnapshot().state).toBe("live");
+    });
 
     const baselineFetches = fetchUrls.length;
     // Changing theme or UI scale MUST NOT trigger profile_changed network sync bursts!
     await updateProfile({ theme: "light" });
     await updateProfile({ uiScale: 105 });
-    await new Promise((r) => setTimeout(r, 20));
+    await Promise.resolve();
     expect(fetchUrls.length).toBe(baselineFetches);
 
     // Real manual SYNC callback wired by initCrewCommsFeature() executes cleanly
@@ -175,9 +183,10 @@ describe("Build Queue #25 — Router Shell, Real Comms Init Wiring & Watch Socke
 
     // Passive watch socket reaches live state for active aircraft
     syncPassiveAircraftWatchSocket();
-    await new Promise((r) => setTimeout(r, 25));
-    expect(getWatchSocketSnapshot().tail).toBe("N8712L");
-    expect(["connecting", "live"]).toContain(getWatchSocketSnapshot().state);
+    await vi.waitFor(() => {
+      expect(getWatchSocketSnapshot().tail).toBe("N8712L");
+      expect(getWatchSocketSnapshot().state).toBe("live");
+    });
     void sentFrames;
   });
 });
