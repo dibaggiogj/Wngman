@@ -240,39 +240,14 @@
   pointer-events: none;
 }
 .live-board-status-glyph .ui-status-silhouette { width: 0.78rem; height: 0.78rem; }
-.live-board-status-btn.is-ots .live-board-status-glyph {
-  background-color: var(--red-fill);
-  border: 1.5px solid var(--red-fill-border);
-  color: var(--red-on-fill);
-}
-.live-board-status-btn.is-help .live-board-status-glyph {
-  background-color: var(--help-fill);
-  border: 1.5px solid var(--help-border);
-  color: var(--help-on-fill);
-  animation: dl-help-pulse 1.15s ease-in-out infinite;
-}
-
-.live-board-status-pill {
-  position: relative;
-  min-height: 32px;
-  min-width: 58px;
-  padding: 6px 10px;
-  border-radius: var(--radius-ctrl);
-  border: 1.5px solid var(--border-strong);
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.live-board-status-pill .ui-status-silhouette { width: 0.88rem; height: 0.88rem; }
-.live-board-status-pill.is-green { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--green-ink); }
-.live-board-status-pill.is-help { background-color: var(--help-fill); border: 1.5px solid var(--help-border); color: var(--help-on-fill); animation: dl-help-pulse 1.15s ease-in-out infinite; }
+.live-board-status-btn.is-ots .live-board-status-glyph,
 .live-board-status-pill.is-ots { background-color: var(--red-fill); border: 1.5px solid var(--red-fill-border); color: var(--red-on-fill); }
+.live-board-status-btn.is-help .live-board-status-glyph,
+.live-board-status-pill.is-help { background-color: var(--help-fill); border: 1.5px solid var(--help-border); color: var(--help-on-fill); animation: dl-help-pulse 1.15s ease-in-out infinite; }
+
+.live-board-status-pill { position: relative; min-height: 32px; min-width: 58px; padding: 6px 10px; border-radius: var(--radius-ctrl); border: 1.5px solid var(--border-strong); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.04em; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; flex-shrink: 0; }
+.live-board-status-pill .ui-status-silhouette { width: 0.88rem; height: 0.88rem; }
+.live-board-status-pill.is-green { background-color: var(--surface-2); color: var(--green-ink); }
 
 @keyframes dl-help-pulse {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 0 0 var(--help-pulse-ring); }
@@ -312,10 +287,10 @@
 .tail-match-badges { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 
 @media (max-width: 700px) {
-  .tail-launcher-card > .tail-match-head-row:not(.hidden) { display: contents; }
-  .tail-launcher-card > .tail-match-head-row > .tail-match-status { order: 1; }
+  .tail-match-head-row:not(.hidden) { display: contents; }
+  .tail-match-status { order: 1; }
   .tail-launcher-card > .tail-match-list { order: 2; }
-  .tail-launcher-card > .tail-match-head-row > #btn-home-show-all-carriers { order: 3; width: 100%; min-height: 44px; }
+  #btn-home-show-all-carriers { order: 3; width: 100%; min-height: 44px; }
   .shift-board-tab-btn { padding: 8px 6px; font-size: 0.72rem; letter-spacing: 0.02em; gap: 4px; }
   .live-board-topbar { padding-left: 6px; }
   .live-board-table.is-cols-6 {
@@ -331,7 +306,7 @@
   .live-board-cell { padding: 5px 3px 2px; font-size: 0.74rem; }
   .live-board-cell.is-col-tail { font-size: 0.82rem; padding-left: 6px; }
   .live-board-cell.is-col-type { font-size: 0.7rem; }
-  .live-board-crew-box { height: 24px; min-height: 24px; font-size: 0.68rem; line-height: 18px; padding: 2px 6px 4px; }
+  .live-board-crew-box { font-size: 0.68rem; padding: 2px 6px 4px; }
   .live-board-row.is-ots .live-board-crew-box,
   .live-board-row.is-help .live-board-crew-box {
     padding-right: calc(var(--bleed-pad-r, 23px) + 26px);

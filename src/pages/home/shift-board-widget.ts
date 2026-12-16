@@ -304,7 +304,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     if (!active) return;
     const pageNum = idx + 1;
     openPhotoViewerModal({
-      title: `SHIFT BOARD • BOARD ${pageNum}`,
+      title: `BOARD PHOTO ${pageNum}`,
       fileBaseName: `shift-board-${pageNum}`,
       confirmDeleteMessage: "DELETE SHIFT BOARD PHOTO?",
       loadBlob: () => readShiftBoardPhotoBlob(active.id),

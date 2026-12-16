@@ -24,6 +24,7 @@ body.rail-icons-only {
   flex-direction: column;
   gap: 6px;
   overflow: hidden;
+  overscroll-behavior: contain;
   padding: calc(8px + env(safe-area-inset-top, 0px)) 6px calc(10px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -380,11 +381,13 @@ body.profile-locked .rail-btn.lockable {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding: calc(12px + env(safe-area-inset-top, 0px)) var(--main-pad-r) calc(76px + env(safe-area-inset-bottom, 0px)) var(--main-pad-l);
   scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   background-color: var(--bg);
+}
+@media (min-width: 701px) and (pointer: fine) {
+  .main-content { scrollbar-gutter: stable; }
 }
 .main-content.is-modal-locked {
   overflow: hidden !important;
@@ -507,7 +510,7 @@ html[data-theme="light"] .ac-plane-divider-img { filter: brightness(0) saturate(
 html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast(1.05); opacity: 0.78; }
 
 @media (max-width: 700px) {
-  :root, html[data-theme="dark"], html[data-theme="light"], html[data-theme="stealth"] { --rail-width: 5.9rem; }
+  :root { --rail-width: 5.9rem; }
   html.rail-icons-only, body.rail-icons-only { --rail-width: 5.9rem; }
   .main-content {
     padding: calc(10px + env(safe-area-inset-top, 0px)) var(--main-pad-r) calc(72px + env(safe-area-inset-bottom, 0px)) var(--main-pad-l);
@@ -519,11 +522,8 @@ html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast
     scroll-padding-bottom: 0;
   }
   .page { width: 100%; max-width: none; }
-  body:has(#page-home:not(.hidden)) .app-brand-bar,
-  body:has(#page-profile:not(.hidden)) .app-brand-bar {
-    display: grid;
+  .app-brand-bar {
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
     gap: 4px 8px;
     max-width: none;
     padding: 2px 13px 4px 2px;
@@ -543,22 +543,16 @@ html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast
 @media (max-height: 500px) {
   .left-rail {
     gap: 2px;
-    overflow: hidden;
     padding-top: calc(2px + env(safe-area-inset-top, 0px));
     padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px));
   }
-  html.is-soft-kb-open .left-rail {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .rail-zone-top { flex-shrink: 0; gap: 2px; }
-  .rail-zone-middle { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; gap: 2px; }
-  .rail-zone-bottom { flex-shrink: 0; gap: 2px; padding-top: 2px; }
+  html.is-soft-kb-open .left-rail { overflow-y: auto; overscroll-behavior: contain; }
+  .rail-zone-top, .rail-zone-middle, .rail-zone-bottom, .rail-ac-list { gap: 2px; }
+  .rail-zone-bottom { padding-top: 2px; }
   .rail-clock { padding: 0 2px; gap: 0; }
-  .rail-clock-date { font-size: 8.5px; line-height: 1.02; }
+  .rail-clock-date, .rail-station-badge, .rail-divider { font-size: 8.5px; line-height: 1.02; }
   .rail-clock-utc { font-size: 10px; line-height: 1.05; }
   .rail-clock-local { font-size: 9px; line-height: 1.02; }
-  .rail-station-badge { padding: 0 4px 2px; font-size: 8.5px; line-height: 1.02; }
-  .rail-divider { padding: 0; margin: 0; font-size: 8.5px; line-height: 1; }
-  .rail-ac-list { gap: 2px; }
+  .rail-station-badge { padding: 0 4px 2px; }
+  .rail-divider { padding: 0; margin: 0; }
 }

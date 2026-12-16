@@ -174,17 +174,24 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
     },
     render: (bodyEl, handle) => {
       closeModalRef = handle.close;
+      const layout = createDomEl("div", "qr-scan-layout");
       const stage = createDomEl("div", "qr-scan-stage");
       const video = createDomEl("video", "qr-scan-video");
       video.autoplay = true;
       video.muted = true;
       video.playsInline = true;
       video.setAttribute("playsinline", "true");
-      stage.append(video, createDomEl("div", "qr-scan-reticle"));
+      stage.append(
+        video,
+        createDomEl("div", "qr-scan-reticle"),
+        torchCtrl.buttonEl
+      );
 
-      const statusEl = createDomEl("div", "muted", "STARTING REAR CAMERA...");
-      statusEl.style.cssText =
-        "text-align:center;font-size:0.78rem;font-weight:800";
+      const statusEl = createDomEl("div", "muted qr-scan-caption sentence-case");
+      const setScanCaption = (msg: string): void => {
+        setNonDanglingText(statusEl, msg);
+      };
+      setScanCaption("Starting rear camera...");
 
       const actions = createDomEl("div", "modal-actions qr-scanner-actions");
       actions.dataset.singleRow = "true";
@@ -215,7 +222,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           lastRejectedRaw = trimmedVal;
           lastRejectedAt = Date.now();
           handlingDecode = false;
-          statusEl.textContent = errMsg;
+          setScanCaption(errMsg);
           showToast(toastMsg, "error");
         };
 
@@ -223,7 +230,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           options.expectedKind === "crew_unlock" &&
           !trimmedVal.startsWith("DLCREW1:")
         ) {
-          rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
+          rejectScan("Scan a Crew Access QR code.", "NOT A CREW ACCESS QR");
           return;
         }
 
@@ -236,7 +243,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             lastRejectedAt = Date.now();
             handlingDecode = false;
             if (!onlineRes.cancelled && onlineRes.error) {
-              statusEl.textContent = onlineRes.error;
+              setScanCaption(onlineRes.error);
               showToast(onlineRes.error, "error");
             }
             return;
@@ -317,7 +324,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           options.expectedKind === "crew_unlock" &&
           decoded.kind !== "crew_unlock"
         ) {
-          rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
+          rejectScan("Scan a Crew Access QR code.", "NOT A CREW ACCESS QR");
           return;
         }
         await finishScan(() => {
@@ -330,12 +337,12 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         void (async () => {
           const file = await pickLocalFile("image/*");
           if (!file || stopped) return;
-          statusEl.textContent = "ANALYZING PHOTO FOR QR...";
+          setScanCaption("Analyzing photo for QR...");
           try {
             const raw = await decodeQrFromPhotoFile(file);
             if (stopped) return;
             if (!raw) {
-              statusEl.textContent = "NO QR CODE DETECTED IN PHOTO";
+              setScanCaption("No QR code detected in photo.");
               showToast("NO QR CODE FOUND IN PHOTO", "error");
               return;
             }
@@ -348,9 +355,10 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         })();
       });
 
-      // Blind-Reach Spatial Polarity: Safe CLOSE on Left, camera actions on Right
-      actions.append(closeBtn, torchCtrl.buttonEl, photoScanBtn);
-      bodyEl.append(stage, statusEl, actions);
+      // Blind-Reach Spatial Polarity: 1fr 1fr [ CLOSE ] | [ SCAN FROM PHOTO ]
+      layout.append(stage, statusEl);
+      actions.append(closeBtn, photoScanBtn);
+      bodyEl.append(layout, actions);
 
       const workCanvas = document.createElement("canvas");
       workCanvasRef = workCanvas;
@@ -363,8 +371,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           !navigator.mediaDevices ||
           typeof navigator.mediaDevices.getUserMedia !== "function"
         ) {
-          statusEl.textContent =
-            "LIVE CAMERA UNAVAILABLE — USE SCAN FROM PHOTO";
+          setScanCaption("Live camera unavailable — use Scan from Photo.");
           return;
         }
 
@@ -385,7 +392,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           video.srcObject = media;
           torchCtrl.attachStream(media);
           await video.play().catch(() => {});
-          statusEl.textContent = "ALIGN QR CODE INSIDE THE AMBER FRAME";
+          setScanCaption("Align QR code inside the amber frame.");
 
           const tick = async (): Promise<void> => {
             if (stopped) return;
@@ -433,9 +440,8 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           void tick();
         } catch {
           recordDiagnosticError("QR", "CAMERA_PERMISSION_DENIED");
-          setNonDanglingText(
-            statusEl,
-            "CAMERA ACCESS BLOCKED — TAP SCAN FROM PHOTO OR CHECK PERMISSIONS ON PROFILE"
+          setScanCaption(
+            "Camera access blocked — tap Scan from Photo or check permissions on Profile."
           );
         }
       })();

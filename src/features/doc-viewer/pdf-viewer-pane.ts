@@ -4,6 +4,7 @@ import {
   type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
+  bindTouchPinchZoom,
   createPdfWindowedCanvasPool,
   type PdfCanvasPoolController,
   type RenderablePdfDocument
@@ -27,6 +28,7 @@ export interface MountPdfViewerOptions {
   readonly doc: LocalDocumentMeta;
   readonly toolbarEl: HTMLElement;
   readonly rightControlsEl: HTMLElement;
+  readonly searchHostEl?: HTMLElement;
   readonly contentHostEl: HTMLElement;
   readonly saveBtn: HTMLButtonElement;
   readonly shareBtn: HTMLButtonElement | null;
@@ -85,7 +87,9 @@ export function mountPdfViewerPane(
   opts: MountPdfViewerOptions
 ): MountedPdfViewerHandle {
   let disposed = false;
-  let pdfScale = 1.25;
+  let fitBaseScale = 1;
+  let zoomPct = 100;
+  let pdfScale = 1;
   let numPages = 1;
   let currentPage = Math.max(1, Math.floor(opts.doc.lastPage ?? 1));
   let pdfLoaded = false;
@@ -114,14 +118,9 @@ export function mountPdfViewerPane(
       searchDebounceTimer = null;
     }
   };
-
   const mkEl = createDomEl;
-  const mkBtn = (
-    cls: string,
-    txt?: string,
-    id?: string,
-    aria?: string
-  ): HTMLButtonElement => createDomBtn(cls, txt, undefined, id, aria);
+  const mkBtn = (cls: string, txt?: string, id?: string, aria?: string): HTMLButtonElement =>
+    createDomBtn(cls, txt, undefined, id, aria);
 
   // 1. PDF Navigation Row (PG X / N pill + Inline Jump + Return-to-Top + Search)
   const navRow = mkEl("div", "pdf-nav-row");
@@ -159,9 +158,10 @@ export function mountPdfViewerPane(
   navRow.append(pagePillBtn, jumpInlineWrap, topBtn, searchToggleBtn);
 
   // 2. Zoom + Save / Share / Fullscreen Row
-  const zoomOutBtn = mkBtn("btn-secondary btn-xs", "−", undefined, "ZOOM OUT");
-  const zoomLabelBtn = mkBtn("btn-secondary btn-xs tabular-nums", "125%", undefined, "RESET ZOOM");
-  const zoomInBtn = mkBtn("btn-secondary btn-xs", "+", undefined, "ZOOM IN");
+  const zoomOutBtn = mkBtn("btn-secondary btn-xs doc-zoom-step-btn", "−", undefined, "ZOOM OUT");
+  const zoomLabelBtn = mkBtn("btn-secondary btn-xs tabular-nums doc-zoom-reset-btn", "100%", undefined, "RESET ZOOM");
+  const zoomInBtn = mkBtn("btn-secondary btn-xs doc-zoom-step-btn", "+", undefined, "ZOOM IN");
+  const pinchResetBtn = mkBtn("btn-secondary btn-xs tabular-nums doc-pinch-reset-pill", "100%", "btn-pdf-pinch-reset", "RESET ZOOM TO 100%");
 
   opts.rightControlsEl.append(
     zoomOutBtn,
@@ -198,7 +198,11 @@ export function mountPdfViewerPane(
 
   searchControls.append(searchStatusEl, prevMatchBtn, nextMatchBtn, closeSearchBtn);
   searchStrip.append(searchInput, searchControls);
-  opts.toolbarEl.insertAdjacentElement("afterend", searchStrip);
+  if (opts.searchHostEl) {
+    opts.searchHostEl.insertBefore(searchStrip, opts.contentHostEl);
+  } else {
+    opts.toolbarEl.insertAdjacentElement("afterend", searchStrip);
+  }
 
   // 4. Canvas Scroll Stage & Optional Notes
   const scrollWrap = mkEl("div", "pdf-canvas-scroll");
@@ -216,6 +220,7 @@ export function mountPdfViewerPane(
   };
 
   const closeJumpInline = (): void => {
+    opts.toolbarEl.classList.remove("is-jump-open");
     jumpInlineWrap.classList.add("hidden");
     pagePillBtn.classList.remove("hidden");
   };
@@ -341,6 +346,7 @@ export function mountPdfViewerPane(
     if (!pdfLoaded) return;
     jumpInput.spellcheck = false;
     jumpInput.value = String(currentPage);
+    opts.toolbarEl.classList.add("is-jump-open");
     pagePillBtn.classList.add("hidden");
     jumpInlineWrap.classList.remove("hidden");
     jumpInput.focus();
@@ -485,7 +491,45 @@ export function mountPdfViewerPane(
       }
     }, 250);
   };
+  let queuedZoomPct: number | null = null;
+  const applyZoomPct = (nextPct: number): void => {
+    const clamped = Math.min(300, Math.max(50, Math.round(nextPct)));
+    zoomPct = clamped;
+    zoomLabelBtn.textContent = `${zoomPct}%`;
+    if (zoomPct !== 100) {
+      if (!pinchResetBtn.isConnected) opts.rightControlsEl.insertBefore(pinchResetBtn, opts.saveBtn);
+    } else {
+      pinchResetBtn.remove();
+    }
+    if (!canvasPool || isApplyingScale) {
+      queuedZoomPct = clamped;
+      return;
+    }
+    pdfScale = fitBaseScale * (clamped / 100);
+    isApplyingScale = true;
+    const targetPage = currentPage;
+    void canvasPool.rebuildForScale(pdfScale, targetPage).then(() => {
+      if (disposed) return;
+      if (targetPage > 1) {
+        suppressScrollTrackUntil = Date.now() + 360;
+        scrollPageIntoContainer(scrollWrap, targetPage, "auto");
+      }
+      renderVisiblePageHighlights();
+    }).finally(() => {
+      isApplyingScale = false;
+      if (!disposed && queuedZoomPct !== null) {
+        const pending = queuedZoomPct;
+        queuedZoomPct = null;
+        applyZoomPct(pending);
+      }
+    });
+  };
+  zoomOutBtn.addEventListener("click", () => applyZoomPct(zoomPct - 25));
+  zoomInBtn.addEventListener("click", () => applyZoomPct(zoomPct + 25));
+  zoomLabelBtn.addEventListener("click", () => applyZoomPct(100));
+  pinchResetBtn.addEventListener("click", () => applyZoomPct(100));
   scrollWrap.addEventListener("scroll", onScroll, { passive: true });
+  bindTouchPinchZoom(scrollWrap, () => zoomPct, applyZoomPct);
 
   const setStageMsg = (txt: string): void => {
     scrollWrap.textContent = "";
@@ -528,7 +572,6 @@ export function mountPdfViewerPane(
       canvasPool = await createPdfWindowedCanvasPool({
         pdfDoc: activePdfDoc,
         scrollWrap,
-        initialScale: pdfScale,
         onPageRendered: () => {
           if (searchOpen && activeMatches.length > 0) {
             renderVisiblePageHighlights();
@@ -537,41 +580,24 @@ export function mountPdfViewerPane(
         onFatalCanvasError: () => {
           recordDiagnosticError("PDF_VIEWER", "CANVAS_2D_NULL");
           if (scrollWrap.isConnected) {
-            setStageMsg("CANVAS GRAPHICS MEMORY UNAVAILABLE — USE SHARE TO OPEN PDF NATIVELY");
+            setStageMsg("CANVAS GRAPHICS MEMORY UNAVAILABLE — USE SAVE TO OPEN PDF NATIVELY");
           }
         }
       });
+      fitBaseScale = canvasPool.fitBaseScale;
+      zoomPct = 100;
+      pdfScale = fitBaseScale;
 
       await canvasPool.syncVisibleWindow(currentPage);
       if (currentPage > 1) {
         suppressScrollTrackUntil = Date.now() + 360;
         scrollPageIntoContainer(scrollWrap, currentPage, "auto");
       }
-
-      const updatePdfScale = (nextScale: number): void => {
-        if (!canvasPool || isApplyingScale) return;
-        pdfScale = Math.min(2.5, Math.max(0.75, nextScale));
-        zoomLabelBtn.textContent = `${Math.round(pdfScale * 100)}%`;
-        isApplyingScale = true;
-        const targetPage = currentPage;
-        void canvasPool
-          .rebuildForScale(pdfScale, targetPage)
-          .then(() => {
-            if (disposed) return;
-            if (targetPage > 1) {
-              suppressScrollTrackUntil = Date.now() + 360;
-              scrollPageIntoContainer(scrollWrap, targetPage, "auto");
-            }
-            renderVisiblePageHighlights();
-          })
-          .finally(() => {
-            isApplyingScale = false;
-          });
-      };
-
-      zoomOutBtn.addEventListener("click", () => updatePdfScale(pdfScale - 0.25));
-      zoomInBtn.addEventListener("click", () => updatePdfScale(pdfScale + 0.25));
-      zoomLabelBtn.addEventListener("click", () => updatePdfScale(1.25));
+      if (!disposed && queuedZoomPct !== null) {
+        const pending = queuedZoomPct;
+        queuedZoomPct = null;
+        if (pending !== 100) applyZoomPct(pending);
+      }
     } catch {
       recordDiagnosticError("PDF_VIEWER", "RENDER_FAILED");
       if (scrollWrap.isConnected) {

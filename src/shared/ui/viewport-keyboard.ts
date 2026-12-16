@@ -47,11 +47,7 @@ export function syncVisualViewportVars(): void {
   const layoutH =
     window.innerHeight || root.clientHeight || (vv ? vv.height : 0);
   if (!vv || !(vv.height > 0)) {
-    if (layoutH > 0) {
-      root.style.setProperty("--vvh", `${Math.round(layoutH)}px`);
-    } else {
-      root.style.removeProperty("--vvh");
-    }
+    root.style.removeProperty("--vvh");
     root.style.setProperty("--vv-kb-inset", "0px");
     root.classList.remove("is-soft-kb-open");
     return;
@@ -63,7 +59,11 @@ export function syncVisualViewportVars(): void {
     Math.round(layoutH - vv.height - (vv.offsetTop || 0))
   );
   const kbOpen = kbInsetPx >= SOFT_KEYBOARD_MIN_INSET_PX;
-  root.style.setProperty("--vvh", `${vvhPx}px`);
+  if (kbOpen) {
+    root.style.setProperty("--vvh", `${vvhPx}px`);
+  } else {
+    root.style.removeProperty("--vvh");
+  }
   root.style.setProperty("--vv-kb-inset", `${kbInsetPx}px`);
   root.classList.toggle("is-soft-kb-open", kbOpen);
   if (kbOpen) {

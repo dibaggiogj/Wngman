@@ -86,8 +86,8 @@ function normalizeHttpsUrlTargetCasing(rawHttpsUrl: string): string {
 }
 
 /**
- * Uppercases Quick Ref Card prose and `[LABEL]` text while preserving exact
- * path/query/hash casing inside `https://...` bookmark URLs.
+ * Preserves Quick Ref Card prose and `[Label]` mixed-case text while normalizing
+ * line endings and lowercasing `https://...` scheme + hostname casing.
  */
 export function normalizeQuickRefCardBody(
   rawBody: string,
@@ -99,14 +99,14 @@ export function normalizeQuickRefCardBody(
   let i = 0;
   for (const m of s.matchAll(CARD_MD_OR_HTTPS_RE)) {
     const idx = m.index ?? 0;
-    out += s.slice(i, idx).toUpperCase();
+    out += s.slice(i, idx);
     out +=
       m[1] !== undefined && m[2] !== undefined
-        ? `[${m[1].toUpperCase()}](${normalizeHttpsUrlTargetCasing(m[2])})`
+        ? `[${m[1]}](${normalizeHttpsUrlTargetCasing(m[2])})`
         : normalizeHttpsUrlTargetCasing(m[3] ?? m[0]);
     i = idx + m[0].length;
   }
-  return (out + s.slice(i).toUpperCase()).slice(0, maxChars);
+  return (out + s.slice(i)).slice(0, maxChars);
 }
 
 export function getAllDocFolders(): readonly LocalDocFolder[] {

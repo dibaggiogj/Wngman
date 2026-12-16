@@ -198,7 +198,7 @@ describe("shared station, tail, and fleet normalizers", () => {
     expect(LIMITS.UI_SCALE_MAX).toBe(120);
   });
 
-  it("renders confirmation prompts without headers and toggles camera torch capability safely", async () => {
+  it("renders Class 1 confirmation prompts with canonical confirm headers and toggles camera torch capability safely", async () => {
     const confirmPromise = openConfirmModal({
       message: "DELETE PHOTO?",
       confirmLabel: "DELETE",
@@ -206,7 +206,8 @@ describe("shared station, tail, and fleet normalizers", () => {
       tone: "danger"
     });
     expect(document.querySelector(".modal-head")).toBeNull();
-    expect(document.querySelector(".modal-close-x")).toBeNull();
+    expect(document.querySelector(".modal-confirm-head")).not.toBeNull();
+    expect(document.querySelector(".modal-close-x")).not.toBeNull();
     (
       Array.from(document.querySelectorAll(".modal-actions button")).find(
         (b) => b.textContent === "CANCEL"

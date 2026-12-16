@@ -415,9 +415,11 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         "btn-loto-cfg-reset-all"
       );
       const doneBtn = lcBtn("btn-secondary btn-full", "DONE", handle.close);
+      const footer = lcEl("div", "modal-actions");
+      footer.appendChild(doneBtn);
 
-      utilZone.append(resetAllBtn, doneBtn);
-      bodyEl.append(topTabs, ioRow, contentWrap, utilZone);
+      utilZone.appendChild(resetAllBtn);
+      bodyEl.append(topTabs, ioRow, contentWrap, utilZone, footer);
       renderContent();
     }
   });

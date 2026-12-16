@@ -8,6 +8,7 @@ import {
   tokenizeQuickRefCardBody,
   type LinkedCardToken
 } from "@features/doc-viewer/card-linkifier";
+import { bindTouchPinchZoom } from "@features/doc-viewer/pdf-canvas-pool";
 import {
   mountPdfViewerPane,
   type MountedPdfViewerHandle
@@ -20,6 +21,7 @@ import {
   createDomEl as mkVEl
 } from "@shared/ui/dom";
 import {
+  canNativeShareFile,
   downloadBlobWithTtl,
   shareOrDownloadGeneratedFile
 } from "@shared/ui/file-share";
@@ -131,7 +133,7 @@ function openDocumentFullscreenOverlay(
     render: (bodyEl, handle) => {
       const stage = mkVEl("div", "cam-stage doc-fs-stage");
       onCleanup = mountContent(stage);
-      const controls = mkVEl("div", "cam-controls-rail");
+      const controls = mkVEl("div", "fs-top-bar");
       controls.appendChild(mkViewerBtn("cam-close-btn", "CLOSE", handle.close));
       stage.appendChild(controls);
       bodyEl.appendChild(stage);
@@ -149,6 +151,7 @@ export function openDocumentViewerModal(
   let closed = false;
 
   openCustomModal({
+    id: "modal_doc_viewer",
     title: doc.title,
     size: "xl",
     closeOnBackdrop: true,
@@ -161,20 +164,37 @@ export function openDocumentViewerModal(
       pdfHandle?.destroy();
       pdfHandle = null;
     },
-    render: (bodyEl) => {
+    render: (bodyEl, handle) => {
       const isCompany = hasCompanyPackOwnership(doc);
       const effLabel = doc.isGeneral ? "GENERAL" : doc.effectivity.join(" / ");
       const toolbar = mkVEl("div", "doc-viewer-toolbar");
-      const metaSpan = mkVEl("div", "muted");
-      metaSpan.style.cssText = "font-size:0.74rem;font-weight:800";
-      const baseParts = isCompany
-        ? ["COMPANY", "STORED ON THIS DEVICE"]
-        : ["STORED ON THIS DEVICE"];
-      const metaParts =
-        doc.ataChapter === effLabel
-          ? [...baseParts, doc.ataChapter, formatByteSize(doc.fileSize)]
-          : [...baseParts, doc.ataChapter, effLabel, formatByteSize(doc.fileSize)];
-      setNonDanglingText(metaSpan, metaParts.join(" • "));
+
+      const headEl = handle.boxEl.querySelector<HTMLElement>(":scope > .modal-head");
+      const titleEl = headEl?.querySelector<HTMLElement>(":scope > .modal-title");
+      const closeX = headEl?.querySelector<HTMLElement>(":scope > .modal-close-x");
+      if (headEl && titleEl && closeX) {
+        headEl.classList.add("modal-head-archetype-c");
+        const titleCluster = mkVEl("div", "modal-title-cluster");
+        headEl.insertBefore(titleCluster, titleEl);
+        titleCluster.appendChild(titleEl);
+        const subMeta = mkVEl("div", "muted doc-viewer-submeta");
+        if (isCompany) {
+          subMeta.appendChild(
+            mkVEl("span", "toolbox-placement-tag company-pack-tag", "COMPANY")
+          );
+        }
+        const metaLabel =
+          doc.ataChapter === effLabel
+            ? doc.ataChapter
+            : `${doc.ataChapter} • ${effLabel}`;
+        const metaText = mkVEl("span");
+        setNonDanglingText(metaText, metaLabel);
+        subMeta.appendChild(metaText);
+        titleCluster.appendChild(subMeta);
+        headEl.insertBefore(toolbar, closeX);
+      } else {
+        bodyEl.appendChild(toolbar);
+      }
 
       const rightControls = mkVEl("div", "doc-viewer-zoom-row");
       rightControls.dataset.singleRow = "true";
@@ -184,7 +204,19 @@ export function openDocumentViewerModal(
       });
       setButtonIcon(saveBtn, "save", "SAVE DOCUMENT");
 
-      const shareBtn = isCompany
+      const isCardQr = Boolean(!isCompany && doc.kind === "card" && callbacks.onShareCardQr);
+      const exportFileName = buildDocumentFileName(doc);
+      const exportMime =
+        doc.mimeType ||
+        (doc.kind === "pdf"
+          ? "application/pdf"
+          : doc.kind === "card"
+            ? "text/plain"
+            : "image/webp");
+      const canShowShare =
+        !isCompany && (isCardQr || canNativeShareFile(exportMime, exportFileName));
+
+      const shareBtn = !canShowShare
         ? null
         : mkViewerBtn("btn-secondary btn-icon-sq", "", () => {
             if (doc.kind === "card" && callbacks.onShareCardQr) {
@@ -194,7 +226,6 @@ export function openDocumentViewerModal(
             }
           });
       if (shareBtn) {
-        const isCardQr = Boolean(doc.kind === "card" && callbacks.onShareCardQr);
         setButtonIcon(
           shareBtn,
           isCardQr ? "qrFinder" : "share",
@@ -205,20 +236,22 @@ export function openDocumentViewerModal(
       const fsBtn = mkViewerBtn("btn-secondary btn-icon-sq", "");
       setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
 
-      toolbar.append(metaSpan, rightControls);
+      toolbar.appendChild(rightControls);
       const contentHost = mkVEl("div", "doc-viewer-body");
-      bodyEl.append(toolbar, contentHost);
+      bodyEl.appendChild(contentHost);
 
       if (doc.kind === "card") {
         rightControls.append(saveBtn, ...(shareBtn ? [shareBtn] : []), fsBtn);
         fsBtn.addEventListener("click", () => {
           openDocumentFullscreenOverlay(doc.title, (stage) => {
+            const scrollArea = mkVEl("div", "doc-fs-card-scroll");
             const box = mkVEl("div", "doc-card-viewer");
             box.style.cssText = "max-width:860px;width:100%";
             const fsPre = mkVEl("pre", "doc-card-pre");
             renderLinkedQuickRefCardBody(fsPre, doc.cardBody);
             box.appendChild(fsPre);
-            stage.appendChild(box);
+            scrollArea.appendChild(box);
+            stage.appendChild(scrollArea);
           });
         });
 
@@ -247,9 +280,30 @@ export function openDocumentViewerModal(
 
       if (doc.kind === "image") {
         let zoomPct = 100;
-        const zoomOutBtn = mkViewerBtn("btn-secondary btn-xs", "−", undefined, "ZOOM OUT");
-        const zoomResetBtn = mkViewerBtn("btn-secondary btn-xs", "100%", undefined, "RESET ZOOM");
-        const zoomInBtn = mkViewerBtn("btn-secondary btn-xs", "+", undefined, "ZOOM IN");
+        const zoomOutBtn = mkViewerBtn(
+          "btn-secondary btn-xs doc-zoom-step-btn",
+          "−",
+          undefined,
+          "ZOOM OUT"
+        );
+        const zoomResetBtn = mkViewerBtn(
+          "btn-secondary btn-xs tabular-nums doc-zoom-reset-btn",
+          "100%",
+          undefined,
+          "RESET ZOOM"
+        );
+        const zoomInBtn = mkViewerBtn(
+          "btn-secondary btn-xs doc-zoom-step-btn",
+          "+",
+          undefined,
+          "ZOOM IN"
+        );
+        const pinchResetBtn = mkViewerBtn(
+          "btn-secondary btn-xs tabular-nums doc-pinch-reset-pill",
+          "100%",
+          undefined,
+          "RESET ZOOM TO 100%"
+        );
 
         rightControls.append(
           zoomOutBtn,
@@ -267,7 +321,7 @@ export function openDocumentViewerModal(
             fsImg.src = activeObjectUrl;
             fsImg.alt = doc.title;
             fsImg.draggable = false;
-            fsImg.style.cssText = "max-width:100%;max-height:94dvh;object-fit:contain";
+            fsImg.style.cssText = "max-width:100vw;max-height:100dvh;object-fit:contain";
             stage.appendChild(fsImg);
           });
         });
@@ -292,12 +346,21 @@ export function openDocumentViewerModal(
           const applyZoom = (nextPct: number): void => {
             zoomPct = Math.min(300, Math.max(50, nextPct));
             zoomResetBtn.textContent = `${zoomPct}%`;
+            if (zoomPct !== 100) {
+              if (!pinchResetBtn.isConnected) {
+                rightControls.insertBefore(pinchResetBtn, saveBtn);
+              }
+            } else {
+              pinchResetBtn.remove();
+            }
             img.style.maxWidth = zoomPct === 100 ? "100%" : "none";
             img.style.width = `${zoomPct}%`;
           };
           zoomOutBtn.addEventListener("click", () => applyZoom(zoomPct - 25));
           zoomInBtn.addEventListener("click", () => applyZoom(zoomPct + 25));
           zoomResetBtn.addEventListener("click", () => applyZoom(100));
+          pinchResetBtn.addEventListener("click", () => applyZoom(100));
+          bindTouchPinchZoom(imgWrap, () => zoomPct, applyZoom);
 
           imgWrap.appendChild(img);
           contentHost.appendChild(imgWrap);
@@ -312,6 +375,7 @@ export function openDocumentViewerModal(
         doc,
         toolbarEl: toolbar,
         rightControlsEl: rightControls,
+        searchHostEl: bodyEl,
         contentHostEl: contentHost,
         saveBtn,
         shareBtn,
@@ -328,11 +392,9 @@ export function openDocumentViewerModal(
             stage.style.flexDirection = "column";
             stage.style.justifyContent = "flex-start";
             stage.style.overflow = "hidden";
-            const fsH =
-              "calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))";
-            scrollWrap.style.maxHeight = fsH;
-            scrollWrap.style.height = fsH;
-            scrollWrap.style.width = "100%";
+            scrollWrap.style.maxHeight = "100dvh";
+            scrollWrap.style.height = "100dvh";
+            scrollWrap.style.width = "100vw";
             stage.appendChild(scrollWrap);
             scrollWrap.scrollTop = savedScrollTop;
 

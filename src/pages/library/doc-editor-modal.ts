@@ -143,7 +143,7 @@ export function openDocumentEditorModal(
       const dynamicZone = makeLibEl("div");
       dynamicZone.style.cssText = "display:flex;flex-direction:column;gap:8px";
 
-      const cardTextarea = makeLibEl("textarea");
+      const cardTextarea = makeLibEl("textarea", "lib-prose-textarea");
       cardTextarea.rows = 6;
       cardTextarea.maxLength = 4_000;
       cardTextarea.placeholder = "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
@@ -151,7 +151,7 @@ export function openDocumentEditorModal(
 
       const fileStatusEl = makeLibEl("div", "empty-note");
 
-      const notesInput = makeLibEl("input");
+      const notesInput = makeLibEl("input", "lib-prose-textarea");
       notesInput.type = "text";
       notesInput.maxLength = 240;
       notesInput.placeholder = "OPTIONAL CONTEXT NOTE...";

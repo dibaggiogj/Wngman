@@ -174,27 +174,36 @@
 .photo-thumb-del { position: absolute; top: -11px; right: -11px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: none; background: transparent; display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
 .photo-thumb-del-badge { width: 25px; height: 25px; border-radius: 50%; background-color: var(--red-fill); border: 2px solid var(--surface); color: var(--red-on-fill); font-size: 0.74rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--cam-badge-shadow); }
 
-/* Full-Screen 100dvh Rear Camera & Thumb-Edge Shutter */
+/* Full-Screen 100dvh Rear Camera Symmetric 3-Col Blind-Reach Bar & Top-Right Fullscreen Exit */
 .cam-stage { position: relative; width: 100%; height: 100dvh; background-color: var(--media-black); overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .cam-stage.cam-stage-scroll { overflow: auto; overscroll-behavior: contain; }
 .cam-video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cam-controls-rail { position: absolute; top: 50%; right: calc(16px + env(safe-area-inset-right, 0px)); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 18px; z-index: 5; }
+.cam-bottom-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px calc(16px + env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; background: linear-gradient(to top, var(--cam-reticle-scrim), transparent); z-index: 5; }
+.cam-bar-left, .cam-bar-center, .cam-bar-right { display: flex; align-items: center; }
+.cam-bar-center { justify-content: center; gap: 10px; }
+.cam-bar-right { justify-content: flex-end; min-height: 48px; }
+.fs-top-bar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); display: inline-flex; align-items: center; gap: 8px; z-index: 6; }
 .cam-shutter-btn { width: 76px; min-width: 76px; height: 76px; min-height: 76px; border-radius: 50%; padding: 0; background-color: var(--paper-white); border: 5px solid var(--accent); box-shadow: var(--cam-shutter-shadow); }
 .cam-close-btn, .cam-torch-btn { min-width: 48px; min-height: 48px; border-radius: var(--radius-ctrl); background-color: var(--cam-ctrl-bg); border: 1.5px solid var(--cam-ctrl-border); color: var(--cam-ctrl-ink); font-size: 0.78rem; font-weight: 900; padding: 8px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
-.cam-torch-btn { width: 48px; padding: 0; }
 .cam-torch-btn.is-on { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); box-shadow: 0 0 14px var(--accent-glow); }
 
-/* In-App Photo Viewer Modal, Markup Overlay, Hold-to-Delete & Optional Stamp Preview */
-.photo-viewer-stage { background-color: var(--media-black); border-radius: var(--radius-card); overflow: auto; overscroll-behavior: contain; max-height: 68dvh; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+/* In-App Photo Viewer Modal, 2-Col Short-Height Landscape Rail, Markup Overlay & Stage-Anchored Stamp */
+.photo-viewer-layout { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1 1 auto; }
+.photo-viewer-rail { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.photo-viewer-stage { position: relative; background-color: var(--media-black); border-radius: var(--radius-card); overflow: auto; overscroll-behavior: contain; max-height: 66dvh; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); min-height: 0; }
 .photo-viewer-img-frame { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; line-height: 0; }
-.photo-viewer-img { display: block; max-width: 100%; max-height: 68dvh; object-fit: contain; }
+.photo-viewer-img { display: block; max-width: 100%; max-height: 66dvh; object-fit: contain; }
 .photo-viewer-actions { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .photo-viewer-zoom-btn.is-mobile-platform { display: none !important; }
+@media (pointer: coarse) {
+  .photo-viewer-zoom-btn { display: none !important; }
+}
+.photo-markup-launch-btn { min-height: 44px; min-width: 44px; height: 44px; padding: 0 11px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; flex-shrink: 0; }
 .photo-viewer-del-btn { position: relative; overflow: hidden; touch-action: none; }
 .photo-del-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background-color: var(--red-soft); pointer-events: none; }
 .photo-stamp-toggle-btn { min-height: 44px; min-width: 44px; height: 44px; padding: 0 10px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; flex-shrink: 0; }
 .photo-stamp-toggle-btn.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.photo-viewer-stamp-preview { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 9px; border-radius: var(--radius-pill); background-color: var(--stamp-bg); border: 1.5px solid var(--stamp-border); color: var(--stamp-ink); font-size: 0.68rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 2; }
+.photo-viewer-stamp-preview { position: absolute; right: 8px; bottom: 8px; max-width: none; padding: 4px 9px; border-radius: var(--radius-pill); background-color: var(--stamp-bg); border: 1.5px solid var(--stamp-border); color: var(--stamp-ink); font-size: 0.68rem; font-weight: 900; letter-spacing: 0.04em; line-height: 1.25; white-space: nowrap; overflow: visible; pointer-events: none; z-index: 2; }
 
 .photo-markup-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; z-index: 3; }
 .photo-markup-host { width: 100%; }
@@ -452,8 +461,21 @@
 
 .nose-launcher-row input::placeholder { letter-spacing: 0.02em; }
 
-@media (max-width: 700px) and (orientation: portrait) {
-  .cam-controls-rail { top: auto; right: auto; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); flex-direction: row; gap: 18px; }
+@media (min-width: 720px) and (max-height: 500px) {
+  [data-modal-id="modal_photo_viewer"] > .modal-box { --modal-tier-w: 880px; height: calc(var(--vvh, 100dvh) - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  [data-modal-id="modal_photo_viewer"] > .modal-box > .modal-body { overflow: hidden; padding: 8px 10px; }
+  .photo-viewer-layout { display: grid; grid-template-columns: minmax(0, 1fr) 204px; gap: 10px; align-items: stretch; height: 100%; }
+  .photo-viewer-stage { height: 100%; max-height: none; }
+  .photo-viewer-img { max-height: calc(var(--vvh, 100dvh) - 92px); }
+  .photo-viewer-rail { justify-content: center; min-height: 0; overflow-y: auto; }
+  .photo-viewer-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; align-content: start; }
+  .photo-viewer-actions > button { width: 100%; min-width: 44px; min-height: 44px; grid-column: span 3; justify-content: center; }
+  .photo-viewer-actions > .photo-viewer-zoom-btn { grid-column: span 2; padding: 0 4px; }
+  .photo-viewer-actions > .photo-markup-launch-btn,
+  .photo-viewer-actions > .photo-viewer-del-btn { grid-column: 1 / -1; }
+  .photo-markup-toolbar { gap: 5px; }
+  .photo-markup-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  #btn-markup-save { grid-column: 1 / -1; }
 }
 
 @media (max-width: 700px) {
@@ -487,7 +509,7 @@
   .cowl-card-sub { font-size: 0.68rem; }
   .cowl-card-title { font-size: 0.82rem; line-height: 1.15; }
   .cowl-card-state { font-size: 0.68rem; line-height: 1.15; }
-  .cowl-reset-x, .cowl-reset-btn { left: 4px; top: 4px; transform: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  .cowl-reset-x, .cowl-reset-btn { left: 4px; top: 4px; transform: none; }
   .cowl-reset-x-badge { font-size: 0.9rem; }
 
   .ac-info-grid { grid-template-columns: 1fr; gap: 6px; }

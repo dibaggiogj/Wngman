@@ -204,10 +204,10 @@ export function hasAnyEtopsScopedDocuments(): boolean {
 
 function matchesDocCoreText(doc: LocalDocumentMeta, q: string): boolean {
   return (
-    doc.title.includes(q) ||
-    doc.ataChapter.includes(q) ||
-    doc.notes.includes(q) ||
-    doc.cardBody.includes(q)
+    doc.title.toUpperCase().includes(q) ||
+    doc.ataChapter.toUpperCase().includes(q) ||
+    doc.notes.toUpperCase().includes(q) ||
+    doc.cardBody.toUpperCase().includes(q)
   );
 }
 
@@ -355,7 +355,7 @@ const buildDocBase = (
   ...(prep.etopsScope ? { etopsScope: prep.etopsScope } : {}),
   folderId: prep.folderId,
   pinned: prep.pinned,
-  notes: (notesRaw ?? "").trim().toUpperCase().slice(0, 240),
+  notes: (notesRaw ?? "").trim().slice(0, 240),
   sha256,
   createdAt: prep.existing?.createdAt ?? now,
   updatedAt: now

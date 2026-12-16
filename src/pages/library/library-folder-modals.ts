@@ -256,6 +256,7 @@ export function openDeleteNonEmptyFolderModal(
   const counts = getFolderSubtreeCounts(folder.id, "ALL");
   openCustomModal({
     hideHeader: true,
+    confirmHeaderTitle: "DELETE FOLDER",
     ariaLabel: "DELETE FOLDER CONFIRMATION",
     size: "sm",
     closeOnBackdrop: false,
@@ -298,7 +299,6 @@ export function openDeleteNonEmptyFolderModal(
       );
 
       const safeCancelRow = makeLibEl("div", "modal-actions");
-      safeCancelRow.style.cssText = "justify-content:flex-start;padding-top:6px;border-top:1px solid var(--border)";
       safeCancelRow.appendChild(makeSheetBtn("btn-secondary", "CANCEL", handle.close));
 
       bodyEl.append(msg, destructiveStack, safeCancelRow);

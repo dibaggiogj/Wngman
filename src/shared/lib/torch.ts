@@ -42,7 +42,8 @@ async function applyTrackTorch(
 }
 
 export function createTorchToggleController(
-  baseClassName = "cam-torch-btn"
+  baseClassName = "cam-torch-btn",
+  options?: { readonly label?: string }
 ): TorchToggleController {
   let activeTrack: MediaStreamTrack | null = null;
   let torchOn = false;
@@ -62,6 +63,11 @@ export function createTorchToggleController(
     buttonEl.title = torchOn ? "FLASHLIGHT ON" : "FLASHLIGHT";
     buttonEl.textContent = "";
     buttonEl.appendChild(createUiIcon("torch", { filled: torchOn }));
+    if (options?.label) {
+      const lbl = document.createElement("span");
+      lbl.textContent = options.label;
+      buttonEl.appendChild(lbl);
+    }
   };
   syncUi();
 

@@ -21,6 +21,7 @@ export type RenderablePdfDocument = Omit<PdfDocumentLike, "getPage"> & {
 };
 
 export interface PdfCanvasPoolController {
+  readonly fitBaseScale: number;
   readonly rebuildForScale: (
     scale: number,
     centerPage: number
@@ -29,6 +30,54 @@ export interface PdfCanvasPoolController {
   readonly isPageCanvasRendered: (pageNum: number) => boolean;
   readonly getMountedPageNumbers: () => readonly number[];
   readonly destroy: () => void;
+}
+
+export function bindTouchPinchZoom(
+  hostEl: HTMLElement,
+  getPct: () => number,
+  onCommitPct: (nextPct: number) => void
+): void {
+  let startDist = 0;
+  let startPct = 100;
+  let pendingPct: number | null = null;
+  const dist = (t: TouchList): number =>
+    t[0] && t[1]
+      ? Math.hypot(t[1].clientX - t[0].clientX, t[1].clientY - t[0].clientY)
+      : 0;
+
+  hostEl.addEventListener(
+    "touchstart",
+    (ev: TouchEvent) => {
+      if (ev.touches.length === 2) {
+        startDist = dist(ev.touches);
+        startPct = getPct();
+        pendingPct = null;
+      }
+    },
+    { passive: true }
+  );
+  hostEl.addEventListener(
+    "touchmove",
+    (ev: TouchEvent) => {
+      if (ev.touches.length !== 2 || startDist < 8) return;
+      ev.preventDefault();
+      pendingPct = Math.min(
+        300,
+        Math.max(100, Math.round((startPct * (dist(ev.touches) / startDist)) / 5) * 5)
+      );
+    },
+    { passive: false }
+  );
+  const finish = (): void => {
+    startDist = 0;
+    if (pendingPct !== null) {
+      const next = pendingPct;
+      pendingPct = null;
+      onCommitPct(next);
+    }
+  };
+  hostEl.addEventListener("touchend", finish, { passive: true });
+  hostEl.addEventListener("touchcancel", finish, { passive: true });
 }
 
 interface PageSlotState {
@@ -73,14 +122,13 @@ function releaseSlotResources(slot: PageSlotState): void {
 export async function createPdfWindowedCanvasPool(options: {
   readonly pdfDoc: RenderablePdfDocument;
   readonly scrollWrap: HTMLElement;
-  readonly initialScale: number;
+  readonly initialScale?: number;
   readonly onPageRendered?: (pageNum: number) => void;
   readonly onFatalCanvasError?: () => void;
 }): Promise<PdfCanvasPoolController> {
   const { pdfDoc, scrollWrap } = options;
   const totalPages = Math.max(1, pdfDoc.numPages);
   let disposed = false;
-  let currentScale = options.initialScale;
   let generation = 0;
 
   const firstPage = await pdfDoc.getPage(1);
@@ -92,6 +140,10 @@ export async function createPdfWindowedCanvasPool(options: {
   } catch {
     // Ignore cleanup errors
   }
+
+  const availW = Math.max(220, (scrollWrap.clientWidth || 640) - 26);
+  const fitBaseScale = Math.min(2.0, Math.max(0.42, availW / baseUnitW));
+  let currentScale = options.initialScale ?? fitBaseScale;
 
   scrollWrap.innerHTML = "";
   const slots = new Map<number, PageSlotState>();
@@ -305,6 +357,7 @@ export async function createPdfWindowedCanvasPool(options: {
   };
 
   return {
+    fitBaseScale,
     rebuildForScale,
     syncVisibleWindow,
     isPageCanvasRendered,

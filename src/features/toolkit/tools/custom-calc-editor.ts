@@ -321,8 +321,8 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
           }
         })();
       }, "btn-cc-editor-save");
-      stack.appendChild(pairEls("modal-actions", mkBtn("btn-secondary", "CANCEL", requestClose, "btn-cc-editor-cancel"), saveBtn));
-      bodyEl.appendChild(stack);
+      const actionsRow = pairEls("modal-actions", mkBtn("btn-secondary", "CANCEL", requestClose, "btn-cc-editor-cancel"), saveBtn);
+      bodyEl.append(stack, actionsRow);
       syncUi();
       renderVars();
     }

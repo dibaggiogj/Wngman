@@ -111,6 +111,21 @@ function canNativeShareSingleFile(file: File): boolean {
   }
 }
 
+export function canNativeShareFile(
+  mimeType = "application/pdf",
+  fileName = "downlock-probe.pdf"
+): boolean {
+  if (typeof File !== "function") return false;
+  try {
+    const probe = new File(["0"], fileName, {
+      type: mimeType || "application/octet-stream"
+    });
+    return canNativeShareSingleFile(probe);
+  } catch {
+    return false;
+  }
+}
+
 async function tryImmediateNativeShare(
   file: File,
   shareTitle: string,

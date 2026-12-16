@@ -53,6 +53,7 @@ export interface CustomModalOptions {
   readonly ariaLabel?: string;
   readonly size?: ModalSize;
   readonly hideHeader?: boolean;
+  readonly confirmHeaderTitle?: string;
   readonly closeOnBackdrop?: boolean;
   readonly closeOnEscape?: boolean;
   readonly closeOnBack?: boolean;
@@ -247,6 +248,30 @@ export function registerDismissibleOverlay(
   };
 }
 
+const PROMOTABLE_FOOTER_SELECTOR =
+  ".modal-actions, .ac-status-modal-actions, .status-detail-actions, .lib-blind-reach-actions";
+
+function promoteModalStickyFooter(boxEl: HTMLElement, bodyEl: HTMLElement): void {
+  if (
+    typeof document !== "undefined" &&
+    document.body.classList.contains("studio-mode-active")
+  ) {
+    return;
+  }
+  if (bodyEl.childElementCount === 0) {
+    boxEl.querySelector(':scope > [data-promoted-modal-footer="true"]')?.remove();
+    return;
+  }
+  const last = bodyEl.lastElementChild;
+  if (!(last instanceof HTMLElement) || !last.matches(PROMOTABLE_FOOTER_SELECTOR)) {
+    return;
+  }
+  boxEl.querySelector(':scope > [data-promoted-modal-footer="true"]')?.remove();
+  last.classList.add("modal-footer");
+  last.dataset.promotedModalFooter = "true";
+  boxEl.appendChild(last);
+}
+
 export function openCustomModal(options: CustomModalOptions): ModalHandle {
   bindGlobalModalKeysOnce();
   const host = ensureModalHost();
@@ -286,9 +311,12 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
 
   let closed = false;
   let entryRef: ActiveModalEntry | null = null;
+  let footerObserver: MutationObserver | null = null;
   const close = (): void => {
     if (closed) return;
     closed = true;
+    footerObserver?.disconnect();
+    footerObserver = null;
     if (entryRef) {
       const idx = modalStack.indexOf(entryRef);
       if (idx !== -1) {
@@ -301,10 +329,18 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     restoreFocusFromTop(previousActiveEl);
   };
 
-  if (!options.hideHeader && options.title) {
-    const headEl = createDomEl("div", "modal-head");
+  const headerTitle =
+    !options.hideHeader && options.title
+      ? options.title
+      : options.confirmHeaderTitle;
+  if (headerTitle) {
+    const isConfirmHeader = Boolean(options.hideHeader && options.confirmHeaderTitle);
+    const headEl = createDomEl(
+      "div",
+      isConfirmHeader ? "modal-confirm-head" : "modal-head"
+    );
     const titleEl = createDomEl("h2", "modal-title");
-    if (options.titlePrimary && options.titleSecondary) {
+    if (!isConfirmHeader && options.titlePrimary && options.titleSecondary) {
       setTwoDisplayHeading(
         titleEl,
         options.titlePrimary,
@@ -312,7 +348,7 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
         options.titleConnector ?? " "
       );
     } else {
-      setNonDanglingText(titleEl, options.title);
+      setNonDanglingText(titleEl, headerTitle);
     }
 
     const closeBtn = createDomBtn(
@@ -353,6 +389,15 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
 
   const handle: ModalHandle = { id, overlayEl, boxEl, bodyEl, close };
   options.render(bodyEl, handle);
+  if (size !== "fullscreen") {
+    promoteModalStickyFooter(boxEl, bodyEl);
+    if (typeof MutationObserver !== "undefined") {
+      footerObserver = new MutationObserver(() => {
+        if (!closed) promoteModalStickyFooter(boxEl, bodyEl);
+      });
+      footerObserver.observe(bodyEl, { childList: true });
+    }
+  }
 
   if (typeof document !== "undefined" && !boxEl.contains(document.activeElement)) {
     try {
@@ -381,9 +426,11 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
       tone
     );
 
+    const confirmTitle = options.title ?? resolvedConfirmLabel;
     const handleRef = openCustomModal({
       hideHeader: true,
-      ariaLabel: options.title ?? resolvedConfirmLabel,
+      confirmHeaderTitle: confirmTitle,
+      ariaLabel: confirmTitle,
       size: "sm",
       closeOnBackdrop: options.closeOnBackdrop ?? false,
       onClose: () => finish(false),

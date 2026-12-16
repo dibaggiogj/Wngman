@@ -11,11 +11,12 @@ import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { setSterileOverlayActive } from "@shared/lib/sterile-cockpit";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import {
+  canNativeShareFile,
   downloadBlobWithTtl,
   shareOrDownloadGeneratedFile
 } from "@shared/ui/file-share";
 import { bindHoldAction } from "@shared/ui/hold-action";
-import { setButtonIcon } from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
   openCustomModal,
@@ -120,7 +121,7 @@ function openFullscreenPhotoPreview(imageUrl: string): void {
         img
       );
 
-      const controls = createDomEl("div", "cam-controls-rail");
+      const controls = createDomEl("div", "fs-top-bar");
       controls.append(
         zoomInBtn,
         zoomResetBtn,
@@ -151,6 +152,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
   };
 
   openCustomModal({
+    id: "modal_photo_viewer",
     title: options.title ?? "PHOTO VIEWER",
     size: "lg",
     closeOnBackdrop: true,
@@ -210,8 +212,8 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           undefined,
           "photo-viewer-stamp-preview"
         );
-        frame.append(img, stampPreviewEl);
-        stage.appendChild(frame);
+        frame.appendChild(img);
+        stage.append(frame, stampPreviewEl);
 
         const syncStampPreview = (): void => {
           const ctx = options.stampContext;
@@ -255,7 +257,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
 
         if (options.onUpdateBlob) {
           const markupBtn = createDomBtn(
-            "btn-secondary btn-icon-sq",
+            "btn-secondary btn-with-icon photo-markup-launch-btn",
             undefined,
             () => {
               if (activeMarkupEditor) return;
@@ -343,9 +345,14 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
                   showToast("MARKUP TOOL UNAVAILABLE", "error");
                 });
             },
-            "btn-photo-viewer-markup"
+            "btn-photo-viewer-markup",
+            "MARKUP PHOTO"
           );
-          setButtonIcon(markupBtn, "pen", "MARKUP PHOTO");
+          markupBtn.title = "MARKUP PHOTO";
+          markupBtn.append(
+            createUiIcon("pen"),
+            createDomEl("span", undefined, "MARKUP")
+          );
           actions.appendChild(markupBtn);
         }
 
@@ -401,31 +408,39 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         );
         setButtonIcon(saveBtn, "save", "SAVE PHOTO");
 
-        const shareBtn = createDomBtn(
-          "btn-secondary btn-icon-sq",
-          undefined,
-          () => {
-            if (exporting) return;
-            exporting = true;
-            const gestureStartedAtMs = Date.now();
-            void (async () => {
-              try {
-                const outBlob = await resolveExportBlob();
-                await shareOrDownloadPhotoBlob(
-                  outBlob,
-                  getFileName(outBlob),
-                  gestureStartedAtMs
-                );
-              } catch {
-                recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
-                showToast("COULD NOT SHARE PHOTO", "error");
-              } finally {
-                exporting = false;
-              }
-            })();
-          }
+        const canSharePhoto = canNativeShareFile(
+          currentBlob.type || "image/webp",
+          getFileName(currentBlob)
         );
-        setButtonIcon(shareBtn, "share", "SHARE PHOTO");
+        const shareBtn = !canSharePhoto
+          ? null
+          : createDomBtn(
+              "btn-secondary btn-icon-sq",
+              undefined,
+              () => {
+                if (exporting) return;
+                exporting = true;
+                const gestureStartedAtMs = Date.now();
+                void (async () => {
+                  try {
+                    const outBlob = await resolveExportBlob();
+                    await shareOrDownloadPhotoBlob(
+                      outBlob,
+                      getFileName(outBlob),
+                      gestureStartedAtMs
+                    );
+                  } catch {
+                    recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
+                    showToast("COULD NOT SHARE PHOTO", "error");
+                  } finally {
+                    exporting = false;
+                  }
+                })();
+              }
+            );
+        if (shareBtn) {
+          setButtonIcon(shareBtn, "share", "SHARE PHOTO");
+        }
 
         const fsBtn = createDomBtn(
           "btn-secondary btn-icon-sq",
@@ -434,7 +449,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         );
         setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
 
-        actions.append(saveBtn, shareBtn, fsBtn);
+        actions.append(saveBtn, ...(shareBtn ? [shareBtn] : []), fsBtn);
 
         if (options.onDelete || options.onStageUndoDelete) {
           const delBtn = createDomBtn("btn-danger photo-viewer-del-btn");
@@ -479,7 +494,11 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           actions.appendChild(delBtn);
         }
 
-        bodyEl.append(stage, actions, markupHost);
+        const layout = createDomEl("div", "photo-viewer-layout");
+        const rail = createDomEl("div", "photo-viewer-rail");
+        rail.append(actions, markupHost);
+        layout.append(stage, rail);
+        bodyEl.appendChild(layout);
         syncStampPreview();
       })();
     }

@@ -10,8 +10,7 @@
 }
 
 /* LIBRARY 3-Tab Single-Row Bar (DOCUMENTS | TASKS | TOOL BOX) */
-.mode-tabs.mode-tabs-3 { display: flex; gap: 0; }
-.mode-tabs.mode-tabs-3 .mode-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; white-space: nowrap; }
+.mode-tabs-3 .mode-tab-btn { padding: 10px 6px; white-space: nowrap; }
 
 /* LIBRARY -> TOOL BOX Browse & Config Mode */
 .toolbox-header-card { padding: 4px 0 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }

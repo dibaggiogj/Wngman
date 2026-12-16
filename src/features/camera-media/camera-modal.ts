@@ -211,7 +211,9 @@ function launchCameraViewfinder(params: {
   let videoEl: HTMLVideoElement | null = null;
   let capturing = false;
   let closed = false;
-  const torchCtrl = createTorchToggleController("cam-torch-btn");
+  const torchCtrl = createTorchToggleController("cam-torch-btn is-labeled", {
+    label: "TORCH"
+  });
 
   const cleanupHardware = (): void => {
     const streamToStop = activeStream;
@@ -280,7 +282,10 @@ function launchCameraViewfinder(params: {
         stage.appendChild(guideEl);
       }
 
-      const controls = createDomEl("div", "cam-controls-rail");
+      const controls = createDomEl("div", "cam-bottom-bar");
+      const leftSlot = createDomEl("div", "cam-bar-left");
+      const centerSlot = createDomEl("div", "cam-bar-center");
+      const rightSlot = createDomEl("div", "cam-bar-right");
       const shutterBtn = createDomBtn(
         "cam-shutter-btn",
         undefined,
@@ -350,7 +355,10 @@ function launchCameraViewfinder(params: {
         })();
       });
 
-      controls.append(torchCtrl.buttonEl, shutterBtn, chooseBtn, closeBtn);
+      leftSlot.appendChild(closeBtn);
+      centerSlot.append(shutterBtn, chooseBtn);
+      rightSlot.appendChild(torchCtrl.buttonEl);
+      controls.append(leftSlot, centerSlot, rightSlot);
       stage.appendChild(controls);
       bodyEl.appendChild(stage);
 

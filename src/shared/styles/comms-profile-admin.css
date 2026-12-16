@@ -265,3 +265,10 @@ html[data-theme="stealth"] .pl-ptt-zone.talking { background-color: var(--oled-b
   .comms-messages { min-height: 84px; }
   .comms-composer { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 }
+
+html.is-soft-kb-open .main-content:has(> #page-comms:not(.hidden)) { padding-top: 4px; }
+html.is-soft-kb-open #page-comms:not(.hidden) { gap: 4px; }
+html.is-soft-kb-open .comms-col-chat,
+html.is-soft-kb-open .comms-chat-card { gap: 4px; }
+html.is-soft-kb-open .comms-messages { min-height: 32px; }
+html.is-soft-kb-open .comms-composer { padding-bottom: 4px; }

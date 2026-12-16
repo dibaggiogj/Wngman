@@ -197,7 +197,7 @@ function sanitizeCardOrBinaryDocMeta(params: {
       : {}),
     ...(packId ? { packId } : {}),
     ...(packItemId ? { packItemId } : {}),
-    notes: String(params.rawMeta.notes ?? "").trim().toUpperCase().slice(0, 2_000),
+    notes: String(params.rawMeta.notes ?? "").trim().slice(0, 2_000),
     cardBody:
       params.kind === "card"
         ? normalizeQuickRefCardBody(String(params.rawMeta.cardBody ?? ""), 20_000)

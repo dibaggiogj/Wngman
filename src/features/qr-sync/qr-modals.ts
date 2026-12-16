@@ -125,6 +125,7 @@ export function openQrShareCodeModal(options: {
       cleanupQrPrintSheet();
     },
     render: (bodyEl, handle) => {
+      const layout = createDomEl("div", "qr-share-layout");
       const canvasWrap = createDomEl("div", "qr-canvas-wrap");
       const canvas = createDomEl("canvas");
       canvasWrap.appendChild(canvas);
@@ -137,13 +138,12 @@ export function openQrShareCodeModal(options: {
         return;
       }
 
-      bodyEl.appendChild(canvasWrap);
+      const rail = createDomEl("div", "qr-share-rail");
 
       if (options.subtitle) {
-        const subEl = createDomEl("div", "muted", options.subtitle);
-        subEl.style.cssText =
-          "font-size:0.75rem;font-weight:800;text-align:center";
-        bodyEl.appendChild(subEl);
+        rail.appendChild(
+          createDomEl("div", "muted qr-share-subtitle", options.subtitle)
+        );
       }
 
       let includeBackupChk: HTMLInputElement | null = null;
@@ -157,10 +157,10 @@ export function openQrShareCodeModal(options: {
           includeBackupChk,
           createDomEl("span", undefined, "INCLUDE BACKUP TEXT CODE ON PRINTOUT")
         );
-        bodyEl.appendChild(chkRow);
+        rail.appendChild(chkRow);
       }
 
-      const actions = createDomEl("div", "modal-actions qr-modal-actions");
+      const utilActions = createDomEl("div", "qr-modal-actions qr-share-util-actions");
       const mkQrBtn = (
         id: string | undefined,
         txt: string,
@@ -171,7 +171,7 @@ export function openQrShareCodeModal(options: {
         return b;
       };
 
-      actions.appendChild(
+      utilActions.appendChild(
         mkQrBtn(undefined, "PRINT QR", () => {
           activePrintCleanup = mountAndTriggerQrPrint({
             qrText: options.qrText,
@@ -184,7 +184,7 @@ export function openQrShareCodeModal(options: {
       );
 
       if (options.alwaysShowCopyImage || canCopyQrImageToClipboard()) {
-        actions.appendChild(
+        utilActions.appendChild(
           mkQrBtn("btn-qr-copy-image", "COPY QR IMAGE", () => {
             void copyQrCanvasImage(canvas);
           })
@@ -192,15 +192,19 @@ export function openQrShareCodeModal(options: {
       }
 
       if (options.allowSavePng !== false) {
-        actions.appendChild(
+        utilActions.appendChild(
           mkQrBtn("btn-qr-save-png", "SAVE QR PNG", () => {
             downloadQrCanvasPng(canvas, options.title);
           })
         );
       }
 
-      actions.appendChild(mkQrBtn(undefined, "DONE", handle.close));
-      bodyEl.appendChild(actions);
+      rail.appendChild(utilActions);
+      layout.append(canvasWrap, rail);
+
+      const footerActions = createDomEl("div", "modal-actions");
+      footerActions.appendChild(mkQrBtn(undefined, "DONE", handle.close));
+      bodyEl.append(layout, footerActions);
     }
   });
 
