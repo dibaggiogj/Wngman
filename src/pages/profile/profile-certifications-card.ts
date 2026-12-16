@@ -13,7 +13,11 @@ import {
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import {
   createStatusSilhouette,
   setButtonIcon,
@@ -62,7 +66,7 @@ export function createCertificationsCard(): {
   dateInput.id = "inp-run-taxi-exp";
   dateInput.type = "text";
   dateInput.placeholder = "TAP TO SET EXPIRATION DATE";
-  dateInput.autocomplete = "off";
+  setNonLoginAutofillOff(dateInput);
 
   const inlineStatusEl = createDomEl("span", "run-taxi-inline-status hidden");
   inlineStatusEl.id = "run-taxi-inline-status";

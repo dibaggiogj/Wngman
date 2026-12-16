@@ -7,7 +7,6 @@ import {
   getQuickLinks,
   isPersonalPhoneOrLinkEntry,
   matchesMechanicProfileStation,
-  normalizeAndValidateQuickLinkUrl,
   onPhoneLinksChange,
   PERSONAL_PHONE_LINK_CATEGORY,
   resolvePhoneOrLinkEntryCategory,
@@ -22,11 +21,12 @@ import {
   openPhoneContactActionsSheet,
   openPhoneContactEditorModal,
   openQuickLinkActionsSheet,
-  openQuickLinkEditorModal
+  openQuickLinkEditorModal,
+  openValidatedQuickLinkUrl
 } from "@pages/library/library-phone-links-modals";
 import { onAppEvent } from "@shared/lib/events";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
-import { registerDismissibleOverlay, showToast } from "@shared/ui/toast-modal";
+import { registerDismissibleOverlay } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export type LibraryQuickSubView = "phone" | "links";
@@ -148,18 +148,9 @@ function buildQuickLinkRow(link: QuickLinkRecord): HTMLElement {
   row.setAttribute("role", "listitem");
   row.dataset.linkId = link.id;
 
-  const mainBtn = makeLibBtn("lib-link-row-btn", "", () => {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      showToast("CONNECT TO INTERNET TO OPEN EXTERNAL LINK", "info", 4_000);
-      return;
-    }
-    const checked = normalizeAndValidateQuickLinkUrl(link.url);
-    if (!checked.ok) {
-      showToast(checked.error, "error");
-      return;
-    }
-    window.open(checked.url, "_blank", "noopener,noreferrer");
-  });
+  const mainBtn = makeLibBtn("lib-link-row-btn", "", () =>
+    openValidatedQuickLinkUrl(link.url)
+  );
   mainBtn.setAttribute("aria-label", `OPEN LINK ${link.title}`);
   mainBtn.appendChild(makeLibEl("span", "lib-link-title", link.title));
 

@@ -200,9 +200,9 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
       await assertCleanPortraitGeometry(page, `PROFILE@${vp.width}x${vp.height}`);
     }
 
-    // Switch to Mobile Landscape (844x390) -> restores saved 115% UI SCALE & reveals control
+    // Switch to Mobile Landscape (844x390) -> restores saved 115% UI SCALE while gating desktop-only UI SCALE / SPLIT controls on >=701x501 (M-30)
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.locator(".ui-scale-box")).toBeVisible();
+    await expect(page.locator(".ui-scale-box")).toBeHidden();
     const landscapeFontPx = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     expect(landscapeFontPx).toBeCloseTo(15.525, 2);
 

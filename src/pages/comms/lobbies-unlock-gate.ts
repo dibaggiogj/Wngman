@@ -11,7 +11,11 @@ import {
 } from "@features/crew-comms/comms-client";
 import { getVoiceSnapshot } from "@features/crew-comms/sfu-voice";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import {
   createStatusSilhouette,
   createUiIcon,
@@ -175,7 +179,7 @@ export function buildLobbiesUnlockGateCard(params: {
   codeInput.type = "password";
   codeInput.id = "inp-lobbies-backup-code";
   codeInput.placeholder = "ENTER BACKUP CODE...";
-  codeInput.autocomplete = "off";
+  setNonLoginAutofillOff(codeInput);
   codeInput.setAttribute("enterkeyhint", "go");
 
   const unlockBtn = createDomBtn("btn-secondary", "UNLOCK");

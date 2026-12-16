@@ -158,7 +158,7 @@ export function findSiblingFolderByName(
   );
 }
 
-const MAX_DEPTH_MSG = "MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)";
+const MAX_DEPTH_MSG = "MAXIMUM 2 FOLDER LEVELS (ROOT → FOLDER → SUBFOLDER)";
 const DUP_FOLDER_MSG = "A FOLDER WITH THAT NAME ALREADY EXISTS HERE";
 
 export function canMoveFolderToParent(

@@ -3,13 +3,14 @@ import {
   type LocalDocFolder, type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
-  deleteTaskTemplate, getAllTaskTemplates, hasAnyEtopsScopedTasks, type TaskTemplateRecord
+  getAllTaskTemplates, hasAnyEtopsScopedTasks, type TaskTemplateRecord
 } from "@entities/tasks/store";
 import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
 import { openTaskEditorModal } from "@pages/library/doc-task-modals";
 import {
   createCompanyTagEl, formatDocKindBadgeText, openCompanyTaskActionsSheet,
-  openDocRowActionsSheet, openFolderActionsSheet, openFolderNameModal
+  openDocRowActionsSheet, openFolderActionsSheet, openFolderNameModal,
+  openPersonalTaskActionsSheet
 } from "@pages/library/library-folder-modals";
 import {
   openLibraryGuideModal,
@@ -26,7 +27,7 @@ import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export { groupItemsByAta, openLibraryZipBackupModal };
@@ -79,14 +80,12 @@ export function renderLibraryFolderBar(options: {
     return;
   }
 
-  hostEl.classList.remove("hidden");
-
   if (currentFolderId === null) {
-    const rootRow = makeLibEl("div", "lib-folder-root-bar");
-    rootRow.appendChild(makeLibEl("span", "lib-folder-root-label", "FOLDERS"));
-    hostEl.appendChild(rootRow);
+    hostEl.classList.add("hidden");
     return;
   }
+
+  hostEl.classList.remove("hidden");
 
   const trail = getFolderBreadcrumb(currentFolderId);
   const bcBar = makeLibEl("nav", "lib-breadcrumb-bar");
@@ -237,6 +236,7 @@ export function buildLibraryFolderTile(
 
 export interface LibraryDocRowOptions {
   readonly showFolderChip?: boolean;
+  readonly omitAta?: boolean;
 }
 
 export function buildLibraryDocRow(
@@ -274,10 +274,11 @@ export function buildLibraryDocRow(
 
   const effLabel = doc.isGeneral ? "GENERAL" : sortFleetCodes(doc.effectivity).join(" / ");
   const etopsG2 = doc.isGeneral ? "" : formatEtopsScopeG2Label(doc.etopsScope);
+  const ataParts = options.omitAta ? [] : [doc.ataChapter];
   const summaryParts =
-    doc.ataChapter === effLabel
-      ? [doc.ataChapter, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)]
-      : [doc.ataChapter, effLabel, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)];
+    !options.omitAta && doc.ataChapter === effLabel
+      ? [...ataParts, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)]
+      : [...ataParts, effLabel, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)];
   metaLine.appendChild(makeLibEl("span", "doc-meta-summary", summaryParts.join(" • ")));
 
   const openDoc = (): void => {
@@ -325,17 +326,24 @@ export function buildLibraryDocRow(
   return row;
 }
 
-export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
+export function buildLibraryTaskRow(
+  task: TaskTemplateRecord,
+  options: { readonly omitAta?: boolean } = {}
+): HTMLElement {
   const isCompany = hasCompanyPackOwnership(task);
-  const row = makeLibEl("div", isCompany ? "doc-item-row doc-item-row-compact" : "doc-item-row");
+  const row = makeLibEl("div", "doc-item-row doc-item-row-compact");
   row.dataset.taskId = task.id;
 
   const main = makeLibEl("div", "doc-item-main");
+  main.setAttribute("role", "button");
+  main.tabIndex = 0;
+  main.setAttribute("aria-label", `${isCompany ? "VIEW" : "EDIT"} ${task.title}`);
+
   const titleLine = makeLibEl("div", "doc-item-title-line");
   titleLine.appendChild(makeLibEl("span", "doc-item-title", task.title));
   if (isCompany) titleLine.appendChild(createCompanyTagEl());
 
-  const parts: string[] = [task.ataChapter];
+  const parts: string[] = options.omitAta ? [] : [task.ataChapter];
   if (task.lotoSteps.length > 0) parts.push(`${task.lotoSteps.length} LOTO`);
   if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
   if (task.noteSteps.length > 0) parts.push(`${task.noteSteps.length} NOTE`);
@@ -344,48 +352,28 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   if (taskEtopsG2) parts.push(taskEtopsG2);
   main.append(titleLine, makeLibEl("div", "doc-item-meta", parts.join(" • ")));
 
-  if (isCompany) {
-    const openActions = (): void => openCompanyTaskActionsSheet(task);
-    main.addEventListener("click", openActions);
-    const moreBtn = makeLibBtn("btn-secondary btn-icon-sq task-row-more-btn", "");
-    setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${task.title}`);
-    moreBtn.addEventListener("click", (ev: MouseEvent) => {
-      ev.stopPropagation();
-      openActions();
-    });
-    row.append(main, moreBtn);
-    return row;
-  }
+  const onPrimaryTap = isCompany
+    ? (): void => openCompanyTaskActionsSheet(task)
+    : (): void => openTaskEditorModal(task);
+  const onOpenSheet = isCompany
+    ? (): void => openCompanyTaskActionsSheet(task)
+    : (): void => openPersonalTaskActionsSheet(task);
 
-  const openTaskEditor = (): void => openTaskEditorModal(task);
-  main.addEventListener("click", openTaskEditor);
-
-  const actions = makeLibEl("div", "doc-item-actions");
-
-  const qrBtn = makeLibBtn("btn-primary btn-xs", "", () => {
-    void loadLazyChunk("QR_SHARE_TASK", () => import("@features/qr-sync/qr-modals"))
-      .then(({ shareTaskTemplateViaQrOrFile }) => shareTaskTemplateViaQrOrFile(task))
-      .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
+  main.addEventListener("click", onPrimaryTap);
+  main.addEventListener("keydown", (ev: KeyboardEvent) => {
+    if (!ev.repeat && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      onPrimaryTap();
+    }
   });
-  setNonDanglingText(qrBtn, "QR / SHARE");
 
-  actions.append(
-    qrBtn,
-    makeLibBtn("btn-secondary btn-xs", "EDIT", openTaskEditor),
-    makeLibBtn("btn-secondary btn-xs", "DELETE", () => {
-      void openConfirmModal({
-        message: `DELETE "${task.title}"?`,
-        confirmLabel: "DELETE",
-        cancelLabel: "CANCEL",
-        tone: "danger"
-      }).then(async (ok) => {
-        if (!ok) return;
-        await deleteTaskTemplate(task.id);
-        showToast("TASK DELETED", "info");
-      });
-    })
-  );
-  row.append(main, actions);
+  const moreBtn = makeLibBtn("btn-secondary btn-icon-sq task-row-more-btn", "");
+  setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${task.title}`);
+  moreBtn.addEventListener("click", (ev: MouseEvent) => {
+    ev.stopPropagation();
+    onOpenSheet();
+  });
+  row.append(main, moreBtn);
   return row;
 }
 
@@ -467,7 +455,7 @@ export function renderLibraryTasksPane(
       isEtopsMode: sortMode === "etops",
       expandedKeys: expandedAtas,
       countClassName: "toolbox-placement-tag",
-      buildRow: buildLibraryTaskRow,
+      buildRow: (t) => buildLibraryTaskRow(t, { omitAta: sortMode === "ata" }),
       onRepopulate: populateTasksList
     });
   };

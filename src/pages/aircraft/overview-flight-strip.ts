@@ -20,7 +20,11 @@ import { openMechanicAppGuidePreview } from "@features/device-guides/device-guid
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import {
   createStatusSilhouette,
@@ -98,7 +102,7 @@ function makeLabeledInput(
   const input = createDomEl("input");
   input.type = "text";
   input.placeholder = placeholder;
-  input.autocomplete = "off";
+  setNonLoginAutofillOff(input);
   if (!readOnly) {
     input.setAttribute("autocorrect", "off");
     input.setAttribute("autocapitalize", "characters");

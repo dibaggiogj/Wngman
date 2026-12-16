@@ -26,8 +26,16 @@ import {
   createDomBtn,
   createDomEl as tqEl
 } from "@shared/ui/dom";
-import { createUiIcon, wrapInputWithClearButton } from "@shared/ui/icons";
-import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
+import {
+  createUiIcon,
+  setButtonIcon,
+  wrapInputWithClearButton
+} from "@shared/ui/icons";
+import {
+  openConfirmModal,
+  openCustomModal,
+  showToast
+} from "@shared/ui/toast-modal";
 import {
   setNonDanglingText,
   setTwoDisplayHeading
@@ -151,7 +159,8 @@ let taskStageInFlight = false;
 
 function createTaskCardElement(
   aircraftId: string,
-  task: TaskTemplateRecord
+  task: TaskTemplateRecord,
+  omitAtaInMeta = false
 ): HTMLButtonElement {
   const btn = tqBtn("routine-task-card", "", () => {
     if (taskStageInFlight) return;
@@ -183,7 +192,7 @@ function createTaskCardElement(
   titleEl.appendChild(tqEl("span", "doc-item-title", task.title));
   if (hasCompanyPackOwnership(task)) titleEl.appendChild(createAcCompanyTag());
 
-  const parts: string[] = [task.ataChapter];
+  const parts: string[] = omitAtaInMeta ? [] : [task.ataChapter];
   if (task.lotoSteps.length > 0) parts.push(`${task.lotoSteps.length} LOTO`);
   if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
   if (task.noteSteps.length > 0) parts.push(`${task.noteSteps.length} NOTE`);
@@ -278,7 +287,7 @@ export function mountTasksPage(container: HTMLElement): void {
       listHost,
       tasks,
       expandedAtas,
-      (t) => createTaskCardElement(ac.id, t),
+      (t) => createTaskCardElement(ac.id, t, true),
       renderTasks
     );
   };
@@ -288,23 +297,115 @@ export function mountTasksPage(container: HTMLElement): void {
   renderTasks();
 }
 
-function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
+function openQuickRefDocActionsSheet(
+  doc: LocalDocumentMeta,
+  onOpenDoc: () => void,
+  onShareCard: (cardDoc: LocalDocumentMeta) => void
+): void {
   const isCompany = hasCompanyPackOwnership(doc);
-  const row = tqEl("div", "doc-item-row");
+  const kindBadge =
+    doc.kind === "pdf" ? "PDF" : doc.kind === "image" ? "IMG" : "CARD";
+  openCustomModal({
+    id: "modal_quickref_doc_actions",
+    title: "DOCUMENT ACTIONS",
+    size: "sm",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const head = tqEl("div", "lib-sheet-item-head");
+      head.append(
+        tqEl(
+          "span",
+          `pill pill-${doc.kind === "pdf" ? "red" : doc.kind === "image" ? "blue" : "amber"} doc-kind-badge`,
+          kindBadge
+        ),
+        ...(isCompany ? [createAcCompanyTag()] : []),
+        tqEl("span", undefined, doc.title)
+      );
+      const list = tqEl("div", "lib-action-sheet-list");
+      list.appendChild(
+        tqBtn(
+          "btn-primary btn-full",
+          "OPEN DOCUMENT",
+          () => {
+            handle.close();
+            onOpenDoc();
+          },
+          "btn-qr-doc-sheet-open"
+        )
+      );
+      if (isCompany) {
+        if (doc.kind === "card") {
+          list.appendChild(
+            tqBtn(
+              "btn-secondary btn-full",
+              "DUPLICATE TO PERSONAL",
+              () => {
+                handle.close();
+                void loadLazyChunk("DUP_CARD_PERSONAL", () =>
+                  import("@pages/library/library-page")
+                )
+                  .then((m) => m.duplicateCompanyCardWithToast(doc.id))
+                  .catch(() => showToast("DUPLICATE FAILED", "error"));
+              },
+              "btn-qr-doc-sheet-duplicate-personal"
+            )
+          );
+        }
+      } else {
+        list.appendChild(
+          tqBtn(
+            "btn-secondary btn-full",
+            doc.kind === "card" ? "QR / SHARE" : "SHARE",
+            () => {
+              handle.close();
+              if (doc.kind === "card") {
+                onShareCard(doc);
+              } else {
+                void loadLazyChunk("DOC_VIEWER_SHARE", () =>
+                  import("@features/doc-viewer/viewer-modal")
+                )
+                  .then(({ shareOrDownloadLocalDocument }) =>
+                    shareOrDownloadLocalDocument(doc)
+                  )
+                  .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
+              }
+            },
+            "btn-qr-doc-sheet-share"
+          )
+        );
+      }
+      list.appendChild(
+        tqBtn("btn-secondary btn-full", "CANCEL", handle.close, "btn-qr-doc-sheet-cancel")
+      );
+      bodyEl.append(head, list);
+    }
+  });
+}
+
+function createQuickRefDocRow(
+  doc: LocalDocumentMeta,
+  omitAtaInMeta = false
+): HTMLElement {
+  const isCompany = hasCompanyPackOwnership(doc);
+  const kindBadge =
+    doc.kind === "pdf" ? "PDF" : doc.kind === "image" ? "IMG" : "CARD";
+  const row = tqEl("div", "doc-item-row doc-item-row-compact");
   const main = tqEl("div", "doc-item-main");
+  main.setAttribute("role", "button");
+  main.tabIndex = 0;
+  main.setAttribute("aria-label", `OPEN ${doc.title}`);
 
   const titleLine = tqEl("div", "doc-item-title-line");
   titleLine.append(
-    tqEl("span", "pill doc-kind-badge", doc.kind.toUpperCase()),
+    tqEl("span", "doc-kind-badge", kindBadge),
     tqEl("span", "doc-item-title", doc.title),
     ...(isCompany ? [createAcCompanyTag()] : [])
   );
 
-  const metaLine = tqEl("div", "doc-item-meta");
-  metaLine.append(
-    tqEl("span", "doc-cached-ok", "STORED ON THIS DEVICE"),
-    tqEl("span", undefined, `• ${doc.ataChapter} • ${formatByteSize(doc.fileSize)}`)
-  );
+  const metaParts = omitAtaInMeta
+    ? [formatByteSize(doc.fileSize)]
+    : [doc.ataChapter, formatByteSize(doc.fileSize)];
+  const metaLine = tqEl("div", "doc-item-meta", metaParts.join(" • "));
 
   const shareCardLazy = (cardDoc: LocalDocumentMeta): void => {
     void loadLazyChunk("QR_SHARE_CARD", () => import("@features/qr-sync/qr-modals"))
@@ -322,35 +423,19 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
 
   main.append(titleLine, metaLine);
   main.addEventListener("click", openDoc);
-
-  const actions = tqEl("div", "doc-item-actions");
-  actions.appendChild(tqBtn("btn-primary btn-xs", "OPEN", openDoc));
-
-  if (isCompany) {
-    if (doc.kind === "card") {
-      actions.appendChild(
-        tqBtn("btn-secondary btn-xs", "DUPLICATE TO PERSONAL", () => {
-          void loadLazyChunk("DUP_CARD_PERSONAL", () => import("@pages/library/library-page"))
-            .then((m) => m.duplicateCompanyCardWithToast(doc.id))
-            .catch(() => showToast("DUPLICATE FAILED", "error"));
-        })
-      );
+  main.addEventListener("keydown", (ev: KeyboardEvent) => {
+    if (!ev.repeat && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      openDoc();
     }
-  } else {
-    actions.appendChild(
-      tqBtn("btn-secondary btn-xs", doc.kind === "card" ? "QR / SHARE" : "SHARE", () => {
-        if (doc.kind === "card") {
-          shareCardLazy(doc);
-        } else {
-          void loadLazyChunk("DOC_VIEWER_SHARE", () => import("@features/doc-viewer/viewer-modal"))
-            .then(({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc))
-            .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
-        }
-      })
-    );
-  }
+  });
 
-  row.append(main, actions);
+  const moreBtn = tqBtn("btn-secondary btn-icon-sq doc-row-more-btn", "", () =>
+    openQuickRefDocActionsSheet(doc, openDoc, shareCardLazy)
+  );
+  setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${doc.title}`);
+
+  row.append(main, moreBtn);
   return row;
 }
 
@@ -410,7 +495,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
     }
 
     if (sortMode === "az" || searchQuery.trim().length > 0) {
-      for (const doc of docs) listHost.appendChild(createQuickRefDocRow(doc));
+      for (const doc of docs) listHost.appendChild(createQuickRefDocRow(doc, false));
       return;
     }
 
@@ -418,7 +503,7 @@ export function mountQuickRefPage(container: HTMLElement): void {
       listHost,
       docs,
       expandedAtas,
-      createQuickRefDocRow,
+      (doc) => createQuickRefDocRow(doc, true),
       renderQuickRef
     );
   };

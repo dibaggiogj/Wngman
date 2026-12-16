@@ -133,10 +133,10 @@ export function createPreLockCompanyPackOnboardingCard(): {
   const head = mkProfEl("h2");
   setTwoDisplayHeading(head, "HAVE A COMPANY MASTER PACK?", "PRE-FILL FLEETS & LIBRARY", " — ");
 
-  const copyEl = mkProfEl("div", "unified-backup-tip");
+  const copyEl = mkProfEl("div", "unified-backup-tip sentence-case");
   setNonDanglingText(
     copyEl,
-    "PRE-FILLS MY FLEETS, CARRIER FILTER, FLEET ROSTER, ETOPS, DOCS, TASKS & PHONE / LINKS. ENTER YOUR OWN LAST NAME, INITIAL & STATION ABOVE TO UNLOCK."
+    "Pre-fills My Fleets, Carrier Filter, fleet roster, ETOPS, Documents, Tasks, and Phone / Links. Enter your own Last Name, Initial, and Station above to unlock."
   );
 
   const actionPair = mkProfEl("div", "profile-action-pair");

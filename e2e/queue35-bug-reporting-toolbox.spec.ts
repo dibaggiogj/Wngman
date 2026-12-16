@@ -418,10 +418,7 @@ test.describe("Queue #35 — Pruned 13-Tool Box, Zero-PII Diagnostics, Offline F
       await expectTouch44(page.locator("#btn-fb-type-bug"), `BUG @ ${vp.name}`);
       await expectTouch44(page.locator("#btn-fb-type-suggestion"), `SUGGESTION @ ${vp.name}`);
       await expectTouch44(page.locator("#btn-feedback-send"), `SEND REPORT @ ${vp.name}`);
-      await expectTouch44(
-        page.locator("#btn-feedback-copy-diagnostics"),
-        `COPY DIAGNOSTICS @ ${vp.name}`
-      );
+      await expect(page.locator("#btn-feedback-copy-diagnostics")).toHaveCount(0);
       await expectZeroOverflow(page, `FEEDBACK @ ${vp.name}`);
     }
 
@@ -434,17 +431,11 @@ test.describe("Queue #35 — Pruned 13-Tool Box, Zero-PII Diagnostics, Offline F
     await expect(page.locator("#fb-diagnostics-preview")).toContainText(
       "DOWNLOCK HUD DIAGNOSTICS"
     );
+    await expect(page.locator("#fb-diagnostics-preview")).toContainText(
+      "TAILS=1"
+    );
     await expect(page.locator("#fb-diagnostics-preview")).not.toContainText("KOWALSKI");
     await expect(page.locator("#fb-diagnostics-preview")).not.toContainText("N8918Q");
-
-    await page.click("#btn-feedback-copy-diagnostics");
-    const copiedDiag = await waitForCopiedTextContaining(
-      page,
-      "DOWNLOCK HUD DIAGNOSTICS"
-    );
-    expect(copiedDiag).toContain("TAILS=1");
-    expect(copiedDiag).not.toContain("KOWALSKI");
-    expect(copiedDiag).not.toContain("N8918Q");
 
     // 3A. 5xx failure queues locally -> manual 1-tap SEND PENDING flushes cleanly
     failNextFeedback503 = true;

@@ -424,7 +424,11 @@ export function mountLibraryPage(container: HTMLElement): void {
           isEtopsMode: docViewMode === "etops",
           expandedKeys: expandedDocAtas,
           countClassName: "pill",
-          buildRow: (d) => buildLibraryDocRow(d, { showFolderChip: true }),
+          buildRow: (d) =>
+            buildLibraryDocRow(d, {
+              showFolderChip: true,
+              omitAta: docViewMode === "ata"
+            }),
           onRepopulate: populateDocsList
         });
       };

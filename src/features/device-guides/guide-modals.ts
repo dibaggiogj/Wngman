@@ -35,36 +35,36 @@ export function getPermanentPermissionGuideSteps(): {
   }
   if (browser === "samsung") {
     return makeResult("SAMSUNG INTERNET", [
-      "Tap the menu icon (≡) in Samsung Internet -> 'Settings' -> 'Sites and downloads' -> 'Site permissions'.",
-      "Open both 'Camera' and 'Microphone', turn them on, and ensure downlockhud.app is allowed (or tap the lock icon in the address bar -> 'Permissions').",
-      "If blocked by your phone, open Samsung 'Settings' -> 'Apps' -> 'Samsung Internet' -> 'Permissions' and set 'Camera' & 'Microphone' to 'Allow only while using the app'."
+      "Tap the menu icon (≡) in Samsung Internet → 'Settings' → 'Sites and downloads' → 'Site permissions'.",
+      "Open both 'Camera' and 'Microphone', turn them on, and ensure downlockhud.app is allowed (or tap the lock icon in the address bar → 'Permissions').",
+      "If blocked by your phone, open Samsung 'Settings' → 'Apps' → 'Samsung Internet' → 'Permissions' and set 'Camera' & 'Microphone' to 'Allow only while using the app'."
     ]);
   }
   if (platform.isAndroid) {
     if (browser === "firefox") {
       return makeResult("ANDROID FIREFOX", [
-        "Tap the lock icon next to downlockhud.app in the Firefox address bar (or menu ⋮ -> 'Settings' -> 'Site permissions').",
+        "Tap the lock icon next to downlockhud.app in the Firefox address bar (or menu ⋮ → 'Settings' → 'Site permissions').",
         "Allow both 'Camera' and 'Microphone' and check 'Remember decision for this site' when prompted.",
-        "If blocked by Android, open 'Settings' -> 'Apps' -> 'Firefox' -> 'Permissions' -> allow 'Camera' & 'Microphone'."
+        "If blocked by Android, open 'Settings' → 'Apps' → 'Firefox' → 'Permissions' → allow 'Camera' & 'Microphone'."
       ]);
     }
     if (browser === "edge" || browser === "brave" || browser === "chrome") {
       const appName = browser === "edge" ? "Edge" : browser === "brave" ? "Brave" : "Chrome";
       return makeResult(`ANDROID ${appName.toUpperCase()}`, [
-        `Tap the tune / lock icon to the left of downlockhud.app in the ${appName} address bar -> 'Permissions'.`,
+        `Tap the tune / lock icon to the left of downlockhud.app in the ${appName} address bar → 'Permissions'.`,
         "Set both 'Camera' and 'Microphone' to 'Allow'.",
-        `If blocked by Android, open 'Settings' -> 'Apps' -> '${appName}' -> 'Permissions' -> allow 'Camera' & 'Microphone'.`
+        `If blocked by Android, open 'Settings' → 'Apps' → '${appName}' → 'Permissions' → allow 'Camera' & 'Microphone'.`
       ]);
     }
     return makeResult("ANDROID BROWSER", [
-      "Tap the lock / site icon in your browser address bar (or browser menu -> 'Settings' -> 'Site permissions').",
+      "Tap the lock / site icon in your browser address bar (or browser menu → 'Settings' → 'Site permissions').",
       "Allow both 'Camera' and 'Microphone' for downlockhud.app.",
-      "In Android 'Settings' -> 'Apps' -> select your browser -> 'Permissions' -> allow 'Camera' & 'Microphone'."
+      "In Android 'Settings' → 'Apps' → select your browser → 'Permissions' → allow 'Camera' & 'Microphone'."
     ]);
   }
   if (browser === "safari") {
     return makeResult("MACOS SAFARI", [
-      "Open 'Safari' -> 'Settings for downlockhud.app...' (or right-click the address bar).",
+      "Open 'Safari' → 'Settings for downlockhud.app...' (or right-click the address bar).",
       "Set both 'Camera' and 'Microphone' to 'Allow' so Safari does not re-prompt."
     ]);
   }
@@ -106,16 +106,16 @@ export function openInstallAppModalBody(options: {
         bodyEl.appendChild(
           gmEl(
             "div",
-            "modal-message",
-            "DOWNLOCK HUD IS ALREADY RUNNING IN FULL-SCREEN STANDALONE APP MODE ON THIS DEVICE."
+            "modal-message sentence-case",
+            "DownLock HUD is already running in full-screen standalone app mode on this device."
           )
         );
       } else if (platform.isIpad || platform.isIos) {
         bodyEl.appendChild(
           gmEl(
             "div",
-            "install-container-warning",
-            "ALREADY SET UP DOWNLOCK HUD IN SAFARI? EXPORT A BACKUP FIRST — THE HOME SCREEN ICON STARTS WITH SEPARATE STORAGE."
+            "install-container-warning sentence-case",
+            "Already set up DownLock HUD in Safari? Export a backup first — the Home Screen icon starts with separate storage."
           )
         );
         appendGuideSteps(bodyEl, [
@@ -133,7 +133,7 @@ export function openInstallAppModalBody(options: {
       } else if (options.isSamsung) {
         appendGuideSteps(bodyEl, [
           "Tap the menu icon (≡) in Samsung Internet (or tap the '+' install icon in the address bar).",
-          "Select 'Add page to' -> 'Home screen'.",
+          "Select 'Add page to' → 'Home screen'.",
           "Confirm 'Install' to launch DownLock HUD in full-screen standalone mode."
         ]);
       } else {

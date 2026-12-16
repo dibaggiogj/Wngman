@@ -95,8 +95,8 @@ export function tagOptionalWorkTipBlock(
   el.dataset.workTip = "true";
   if (options?.appendFooter && !el.querySelector(".work-tips-footer")) {
     const footer = document.createElement("div");
-    footer.className = "work-tips-footer";
-    footer.textContent = "HIDE TIPS IN PROFILE → DISPLAY";
+    footer.className = "work-tips-footer sentence-case";
+    footer.textContent = "Hide tips in Display & Experience above.";
     el.appendChild(footer);
   }
 }

@@ -126,10 +126,12 @@ export function mountWeatherPage(container: HTMLElement): void {
 
   // 4. 12-Hour Forecast Strip Section (Flattened, Zero Box-in-Box Nesting — W-3 / G-5)
   const forecastCard = createDomEl("div", "wx-forecast-section");
+  const hourlyWrap = createDomEl("div", "wx-hourly-scroll-wrap");
   const hourlyStrip = createDomEl("div", "wx-hourly-strip");
+  hourlyWrap.appendChild(hourlyStrip);
   forecastCard.append(
     createDomEl("h2", "wx-section-title", "12-HOUR FORECAST"),
-    hourlyStrip
+    hourlyWrap
   );
 
   // 5. Interactive NEXRAD Radar Section (Unboxed G-5 Canvas + Icon-Only RE-CENTER + PAUSE/PLAY)
@@ -308,10 +310,14 @@ export function mountWeatherPage(container: HTMLElement): void {
           )
         );
 
-        const popDiv = createDomEl("div", "wx-hour-meta wx-hour-pop");
+        const popRounded = Math.round(h.popPct);
+        const popDiv = createDomEl(
+          "div",
+          popRounded === 0 ? "wx-hour-meta wx-hour-pop is-dry" : "wx-hour-meta wx-hour-pop"
+        );
         popDiv.append(
           createUiIcon("waterDrop"),
-          document.createTextNode(`${Math.round(h.popPct)}%`)
+          document.createTextNode(`${popRounded}%`)
         );
 
         const condDiv = createDomEl(

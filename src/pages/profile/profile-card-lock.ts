@@ -21,42 +21,6 @@ export interface CollapsibleProfileCardHandle {
   readonly syncState: (forceIncompleteRed?: boolean) => void;
 }
 
-function createPadlockSvgIcon(locked: boolean): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", "18");
-  svg.setAttribute("height", "18");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2.2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-
-  const rect = document.createElementNS(ns, "rect");
-  rect.setAttribute("x", "5");
-  rect.setAttribute("y", "11");
-  rect.setAttribute("width", "14");
-  rect.setAttribute("height", "10");
-  rect.setAttribute("rx", "2");
-
-  const shackle = document.createElementNS(ns, "path");
-  shackle.setAttribute(
-    "d",
-    locked ? "M8 11V7a4 4 0 0 1 8 0v4" : "M8 11V6a4 4 0 0 1 8 0v1"
-  );
-
-  const keyhole = document.createElementNS(ns, "circle");
-  keyhole.setAttribute("cx", "12");
-  keyhole.setAttribute("cy", "16");
-  keyhole.setAttribute("r", "1.15");
-  keyhole.setAttribute("fill", "currentColor");
-
-  svg.append(rect, shackle, keyhole);
-  return svg;
-}
-
 export function createCollapsibleProfileCard(options: {
   readonly cardId: ProfileCardId;
   readonly title: string;
@@ -151,7 +115,7 @@ export function createCollapsibleProfileCard(options: {
           : `UNLOCKED — HOLD TO LOCK ${options.title}`;
         lockBtn.title = actionLabel;
         lockBtn.setAttribute("aria-label", actionLabel);
-        iconHost.appendChild(createPadlockSvgIcon(locked));
+        iconHost.appendChild(createUiIcon(locked ? "lockClosed" : "lockOpen"));
       }
     }
   };

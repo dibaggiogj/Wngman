@@ -14,7 +14,11 @@ import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -104,7 +108,7 @@ export function createNotepadPhotosWidget(
     config.titlePrefix === "AIRCRAFT"
       ? "AIRCRAFT NOTE..."
       : "PERSONAL NOTE...";
-  noteInput.autocomplete = "off";
+  setNonLoginAutofillOff(noteInput);
   noteInput.setAttribute("autocapitalize", "sentences");
   noteInput.setAttribute("enterkeyhint", "done");
 

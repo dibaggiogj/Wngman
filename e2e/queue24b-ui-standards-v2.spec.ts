@@ -313,7 +313,11 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     }
     for (const vp of WIDE_VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await expect(page.locator(".ui-scale-box")).toBeVisible();
+      if (vp.height > 500) {
+        await expect(page.locator(".ui-scale-box")).toBeVisible();
+      } else {
+        await expect(page.locator(".ui-scale-box")).toBeHidden();
+      }
       await expectNoOverflow(page, `PROFILE@${vp.name}`);
     }
     await page.locator(".ui-scale-box button", { hasText: "RESET" }).click();

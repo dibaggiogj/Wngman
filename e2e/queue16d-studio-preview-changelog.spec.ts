@@ -549,7 +549,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await expect(previewModal).toBeVisible();
     // Stacks BOTH v3.0 and skipped v2.0 release notes (excluding already-installed v1.0)
     const stackedNotes = page.locator("#company-pack-release-notes");
-    await expect(stackedNotes).toContainText("RELEASE NOTES (V1.0 -> V3.0)");
+    await expect(stackedNotes).toContainText("RELEASE NOTES (V1.0 → V3.0)");
     await expect(stackedNotes).toContainText(
       "Added B737 Cold Weather Deice card for DFW winter ops."
     );

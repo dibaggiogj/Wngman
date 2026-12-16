@@ -145,8 +145,8 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click("#btn-lib-open-links");
     await page.click("#btn-lib-subview-add");
     const linkModal = page.locator('[data-modal-id="modal_lib_link_editor"]');
-    await expect(linkModal.locator("#inp-link-title")).toHaveAttribute("placeholder", "FAA DRS PORTAL");
-    await expect(linkModal.locator("#inp-link-url")).toHaveAttribute("placeholder", "https://drs.faa.gov");
+    await expect(linkModal.locator("#inp-link-title")).toHaveAttribute("placeholder", "E.G., FAA DRS PORTAL");
+    await expect(linkModal.locator("#inp-link-url")).toHaveAttribute("placeholder", "E.G., https://drs.faa.gov");
     await linkModal.locator("#inp-link-title").fill("FAA DRS");
     await linkModal.locator("#inp-link-url").fill("https://drs.faa.gov");
     await linkModal.locator("#btn-link-editor-save").click();

@@ -201,9 +201,9 @@ function openDamagedBackupErrorModal(errorMessage: string): void {
       bodyEl.append(
         mkDiv("admin-error", undefined, errorMessage),
         mkDiv(
-          "modal-message",
+          "modal-message sentence-case",
           undefined,
-          "PICK DOWNLOCK-BACKUP.ZIP OR A DOWNLOCK HUD WORKSPACE .JSON FILE. NOTHING ON THIS DEVICE WAS CHANGED."
+          "Pick downlock-backup.zip or a DownLock HUD workspace .json file. Nothing on this device was changed."
         ),
         actions
       );
@@ -533,9 +533,7 @@ export function openClearLocalStorageConfirmModal(options: {
   readonly onExportBackupFirst: () => Promise<void> | void;
   readonly onPurgeStorage: () => Promise<void>;
 }): void {
-  const certCardsCount = getCertificationCards().filter(
-    (c) => !c.isBuiltIn || Boolean(c.expDate || c.hasFront || c.hasBack)
-  ).length;
+  const certCardsCount = getCertificationCards().length;
   openCustomModal({
     id: "clear-local-storage-modal",
     title: "CLEAR LOCAL STORAGE",

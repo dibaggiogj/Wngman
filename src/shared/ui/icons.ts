@@ -1,3 +1,4 @@
+import { setNonLoginAutofillOff } from "@shared/ui/dom";
 import {
   appendExtendedUiIconPaths,
   createStatusSilhouette,
@@ -414,6 +415,7 @@ export function wrapInputWithClearButton(
   inputEl: HTMLInputElement,
   clearLabel = "CLEAR INPUT"
 ): ClearableInputHandle {
+  setNonLoginAutofillOff(inputEl);
   const wrapEl = document.createElement("div");
   wrapEl.className = "input-clear-wrap";
 

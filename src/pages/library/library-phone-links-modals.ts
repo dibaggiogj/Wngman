@@ -7,6 +7,7 @@ import {
   MAX_PHONE_NAME_LEN,
   MAX_PHONE_NUMBER_LEN,
   MAX_QUICK_ITEM_DESC_LEN,
+  normalizeAndValidateQuickLinkUrl,
   savePhoneContact,
   saveQuickLink,
   type PhoneContactRecord,
@@ -19,6 +20,7 @@ import {
 } from "@pages/library/doc-editor-modal";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
+import { setNonLoginAutofillOff } from "@shared/ui/dom";
 import {
   openConfirmModal,
   openCustomModal,
@@ -40,6 +42,19 @@ function createProseDescriptionTextarea(id: string, initialValue: string, placeh
   ta.setAttribute("autocorrect", "on");
   ta.value = initialValue;
   return ta;
+}
+
+export function openValidatedQuickLinkUrl(rawUrl: string): void {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    showToast("CONNECT TO INTERNET TO OPEN EXTERNAL LINK", "info", 4_000);
+    return;
+  }
+  const checked = normalizeAndValidateQuickLinkUrl(rawUrl);
+  if (!checked.ok) {
+    showToast(checked.error, "error");
+    return;
+  }
+  window.open(checked.url, "_blank", "noopener,noreferrer");
 }
 
 export async function copyTextWithFallbackModal(options: {
@@ -72,6 +87,7 @@ export async function copyTextWithFallbackModal(options: {
       );
       inp.type = "text";
       inp.readOnly = true;
+      setNonLoginAutofillOff(inp);
       inp.value = options.text;
       const sel = (): void => inp.select();
       inp.addEventListener("focus", sel);
@@ -134,7 +150,7 @@ function openQuickEntryEditorModal(
       primaryInput.type = "text";
       primaryInput.maxLength = isPhone ? MAX_PHONE_NAME_LEN : MAX_LINK_TITLE_LEN;
       primaryInput.autocomplete = "off";
-      primaryInput.placeholder = isPhone ? "DAL MCC DESK" : "FAA DRS PORTAL";
+      primaryInput.placeholder = isPhone ? "E.G., DAL MCC DESK" : "E.G., FAA DRS PORTAL";
       primaryInput.value = primaryInit;
 
       const secondaryInput = makeLibEl(
@@ -152,7 +168,7 @@ function openQuickEntryEditorModal(
         secondaryInput.spellcheck = false;
         secondaryInput.setAttribute("autocorrect", "off");
       }
-      secondaryInput.placeholder = isPhone ? "(214) 555-0199" : "https://drs.faa.gov";
+      secondaryInput.placeholder = isPhone ? "E.G., (214) 555-0199" : "E.G., https://drs.faa.gov";
       secondaryInput.value = secondaryInit;
 
       const descInput = createProseDescriptionTextarea(
@@ -288,6 +304,23 @@ function openQuickItemActionsSheet(
       }
 
       const list = makeLibEl("div", "lib-action-sheet-list");
+      if (isPhone) {
+        const telHref = buildSafeTelHref(secondary);
+        if (telHref.startsWith("tel:")) {
+          const callLink = makeLibEl("a", "btn-primary btn-full lib-sheet-call-link", "CALL", "btn-phone-sheet-call");
+          callLink.href = telHref;
+          callLink.addEventListener("click", handle.close);
+          list.appendChild(callLink);
+        }
+      } else {
+        list.appendChild(
+          makeBtn("btn-link-sheet-open", "btn-primary btn-full", "OPEN LINK", () => {
+            handle.close();
+            openValidatedQuickLinkUrl(secondary);
+          })
+        );
+      }
+
       list.appendChild(
         makeBtn(
           `btn-${prefix}-sheet-copy`,
@@ -304,16 +337,6 @@ function openQuickItemActionsSheet(
           }
         )
       );
-
-      if (isPhone) {
-        const telHref = buildSafeTelHref(secondary);
-        if (telHref.startsWith("tel:")) {
-          const callLink = makeLibEl("a", "btn-primary btn-full lib-sheet-call-link", "CALL", "btn-phone-sheet-call");
-          callLink.href = telHref;
-          callLink.addEventListener("click", handle.close);
-          list.appendChild(callLink);
-        }
-      }
 
       if (!isCompany) {
         list.append(

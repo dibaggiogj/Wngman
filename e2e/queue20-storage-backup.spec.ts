@@ -79,7 +79,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     // Soft-gate renders inline above Identity WITHOUT hiding #prof-last-name..#prof-station
     await expect(page.locator("#profile-install-soft-gate")).toBeVisible();
     await expect(page.locator("#profile-soft-gate-copy")).toContainText(
-      "7 DAYS"
+      /7 days/i
     );
     await expect(page.locator("#prof-last-name")).toBeVisible();
     await expect(page.locator("#prof-first-initial")).toBeVisible();
@@ -94,7 +94,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     await page.click("#btn-soft-gate-install");
     await expect(page.locator(".install-container-warning")).toBeVisible();
     await expect(page.locator(".install-container-warning")).toContainText(
-      "SEPARATE STORAGE"
+      /separate storage/i
     );
     await page
       .locator(".modal-box button", { hasText: /DONE|CLOSE/ })

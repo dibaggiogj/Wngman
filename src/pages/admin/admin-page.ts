@@ -166,7 +166,7 @@ export function mountAdminPage(container: HTMLElement): void {
       const msg = createDomEl(
         "div",
         undefined,
-        "UNLOCK WITH YOUR OWNER EMAIL, LASTPASS PASSWORD, AND GOOGLE AUTHENTICATOR 6-DIGIT TOTP CODE."
+        "UNLOCK WITH YOUR OWNER EMAIL, ADMIN PASSWORD, AND 6-DIGIT AUTHENTICATOR CODE."
       );
       msg.style.fontWeight = "800";
       lockedCard.append(

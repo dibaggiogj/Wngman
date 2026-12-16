@@ -13,7 +13,10 @@ export type ExtendedUiIconName =
   | "check"
   | "archive"
   | "helpQuestion"
-  | "camera";
+  | "camera"
+  | "lockOpen"
+  | "lockClosed"
+  | "leakRate";
 
 export interface StatusSilhouetteOptions {
   readonly cutoutBang?: boolean;
@@ -186,6 +189,49 @@ export function appendExtendedUiIconPaths(
     lens.setAttribute("cy", "13");
     lens.setAttribute("r", "3.5");
     svg.append(body, lens);
+    return true;
+  }
+
+  if (name === "lockOpen" || name === "lockClosed") {
+    svg.setAttribute("stroke-width", "2.15");
+    const rect = document.createElementNS(SVG_NS, "rect");
+    rect.setAttribute("x", "5");
+    rect.setAttribute("y", "11");
+    rect.setAttribute("width", "14");
+    rect.setAttribute("height", "10");
+    rect.setAttribute("rx", "2");
+    const shackle = document.createElementNS(SVG_NS, "path");
+    shackle.setAttribute(
+      "d",
+      name === "lockClosed"
+        ? "M8 11V7a4 4 0 0 1 8 0v4"
+        : "M8 11V6.5a4 4 0 0 1 7.6-1.7"
+    );
+    const keyhole = document.createElementNS(SVG_NS, "circle");
+    keyhole.setAttribute("cx", "12");
+    keyhole.setAttribute("cy", "16");
+    keyhole.setAttribute("r", "1.15");
+    keyhole.setAttribute("fill", "currentColor");
+    svg.append(rect, shackle, keyhole);
+    return true;
+  }
+
+  if (name === "leakRate") {
+    const dial = document.createElementNS(SVG_NS, "path");
+    dial.setAttribute("d", "M16.8 18.2A7.5 7.5 0 1 1 19.4 11");
+    const needle = document.createElementNS(SVG_NS, "path");
+    needle.setAttribute("d", "m11.5 12.5-2.8-2.8");
+    const hub = document.createElementNS(SVG_NS, "circle");
+    hub.setAttribute("cx", "11.5");
+    hub.setAttribute("cy", "12.5");
+    hub.setAttribute("r", "1.2");
+    hub.setAttribute("fill", "currentColor");
+    const drop = document.createElementNS(SVG_NS, "path");
+    drop.setAttribute(
+      "d",
+      "M18.5 12.8c-1.8 2.3-2.7 3.8-2.7 5.2a2.7 2.7 0 0 0 5.4 0c0-1.4-.9-2.9-2.7-5.2Z"
+    );
+    svg.append(dial, needle, hub, drop);
     return true;
   }
 

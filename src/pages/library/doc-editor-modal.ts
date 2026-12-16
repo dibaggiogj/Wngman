@@ -24,7 +24,8 @@ import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import {
   createDomBtn as makeLibBtn,
   createDomEl as makeLibEl,
-  createDomFieldGroup as makeLibFieldGroup
+  createDomFieldGroup as makeLibFieldGroup,
+  setNonLoginAutofillOff
 } from "@shared/ui/dom";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon } from "@shared/ui/icons";
@@ -146,7 +147,8 @@ export function openDocumentEditorModal(
       const cardTextarea = makeLibEl("textarea", "lib-prose-textarea");
       cardTextarea.rows = 6;
       cardTextarea.maxLength = 4_000;
-      cardTextarea.placeholder = "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
+      cardTextarea.placeholder = "E.G., QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
+      setNonLoginAutofillOff(cardTextarea);
       cardTextarea.value = existing?.cardBody ?? "";
 
       const fileStatusEl = makeLibEl("div", "empty-note");
@@ -154,7 +156,7 @@ export function openDocumentEditorModal(
       const notesInput = makeLibEl("input", "lib-prose-textarea");
       notesInput.type = "text";
       notesInput.maxLength = 240;
-      notesInput.placeholder = "OPTIONAL CONTEXT NOTE...";
+      notesInput.placeholder = "E.G., REVISED PER FLEET BULLETIN...";
       notesInput.value = existing?.notes ?? "";
       const notesGroup = makeLibFieldGroup("OPTIONAL LOCAL NOTE", notesInput);
 

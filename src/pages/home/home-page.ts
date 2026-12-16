@@ -31,7 +31,11 @@ import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import {
@@ -64,7 +68,7 @@ export function mountHomePage(container: HTMLElement): void {
   const tailInput = createDomEl("input", undefined, undefined, "home-tail-input");
   tailInput.type = "text";
   tailInput.placeholder = "E.G., 8918, N8918Q";
-  tailInput.autocomplete = "off";
+  setNonLoginAutofillOff(tailInput);
   tailInput.setAttribute("autocorrect", "off");
   tailInput.setAttribute("autocapitalize", "characters");
   tailInput.setAttribute("enterkeyhint", "go");

@@ -67,14 +67,14 @@ export function createInstallSoftGateCard(options: {
   );
   const privateWarnEl = mkProfEl(
     "div",
-    "profile-private-session-banner hidden",
+    "profile-private-session-banner sentence-case hidden",
     undefined,
     "profile-private-session-warning"
   );
   privateWarnEl.setAttribute("role", "alert");
   setNonDanglingText(
     privateWarnEl,
-    "TEMPORARY / PRIVATE SESSION — PRIVATE TABS WIPE LOCAL PHOTOS, PDFS, AND SETTINGS WHEN CLOSED. SWITCH TO A NORMAL WINDOW OR INSTALL BEFORE SETUP."
+    "Temporary or private session — private tabs wipe local photos, PDFs, and settings when closed. Switch to a normal window or install before setup."
   );
 
   const gateBox = mkProfEl("div", "profile-soft-gate-body");
@@ -83,7 +83,7 @@ export function createInstallSoftGateCard(options: {
   setTwoDisplayHeading(titleEl, "INSTALL FULL SCREEN APP FIRST", "DOWNLOCK HUD", " — ");
   headRow.append(createUiIcon("save"), titleEl);
 
-  const copyEl = mkProfEl("div", "profile-soft-gate-copy", undefined, "profile-soft-gate-copy");
+  const copyEl = mkProfEl("div", "profile-soft-gate-copy sentence-case", undefined, "profile-soft-gate-copy");
   const actionsEl = mkProfEl("div", "profile-soft-gate-actions");
   const installBtn = mkProfBtn(
     "btn-primary btn-full",
@@ -119,12 +119,12 @@ export function createInstallSoftGateCard(options: {
     setNonDanglingText(
       copyEl,
       isApple && env.browser !== "safari"
-        ? "OPEN IN SAFARI TO INSTALL — APPLE WIPES UNINSTALLED BROWSER TABS AFTER 7 DAYS IDLE. OPEN DOWNLOCKHUD.APP IN SAFARI AND TAP SHARE -> ADD TO HOME SCREEN FIRST."
+        ? "Open in Safari to install — Apple wipes uninstalled browser tabs after 7 days idle. Open downlockhud.app in Safari and tap Share → Add to Home Screen first."
         : isApple
-          ? "APPLE SAFARI WIPES UNINSTALLED BROWSER TABS AFTER 7 DAYS OF INACTIVITY. ADD DOWNLOCK HUD TO YOUR HOME SCREEN FIRST FOR PROTECTED OFFLINE STORAGE."
+          ? "Apple Safari wipes uninstalled browser tabs after 7 days of inactivity. Add DownLock HUD to your Home Screen first for protected offline storage."
           : env.browser === "samsung"
-            ? "INSTALL DOWNLOCK HUD FROM SAMSUNG INTERNET (MENU -> ADD PAGE TO -> HOME SCREEN) FOR A SINGLE APP ICON AND PROTECTED OFFLINE STORAGE."
-            : "INSTALL DOWNLOCK HUD TO YOUR HOME SCREEN FOR A SINGLE FULL-SCREEN APP ICON AND PROTECTED OFFLINE STORAGE."
+            ? "Install DownLock HUD from Samsung Internet (Menu → Add page to → Home screen) for a single app icon and protected offline storage."
+            : "Install DownLock HUD to your Home Screen for a single full-screen app icon and protected offline storage."
     );
   };
 
@@ -201,9 +201,9 @@ export function createBlankProfileQuickRestoreCard(): {
 
   const stepsEl = mkProfEl("div", "guide-steps-list");
   for (const [idx, stepText] of [
-    [1, "TAP RESTORE FROM BACKUP BELOW"],
-    [2, "PICK DOWNLOCK-BACKUP.ZIP FROM FILES"],
-    [3, "EVERYTHING LOADS AUTOMATICALLY"]
+    [1, "Tap Restore from Backup below."],
+    [2, "Pick downlock-backup.zip from Files."],
+    [3, "Everything loads automatically."]
   ] as const) {
     const row = mkProfEl("div", "guide-step");
     const copy = mkProfEl("span");
@@ -249,8 +249,8 @@ export function createUnifiedWorkspaceBackupControls(): {
   );
   backupPair.append(saveZipBtn, restoreBtn);
 
-  const tipEl = mkProfEl("div", "unified-backup-tip");
-  setNonDanglingText(tipEl, "SAVE TO THE SAME FOLDER AND TAP REPLACE TO KEEP JUST ONE COPY.");
+  const tipEl = mkProfEl("div", "unified-backup-tip sentence-case");
+  setNonDanglingText(tipEl, "Save to the same folder and tap Replace to keep just one copy.");
 
   let exporting = false;
   saveZipBtn.addEventListener("click", () => {

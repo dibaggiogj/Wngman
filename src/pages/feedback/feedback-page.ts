@@ -1,6 +1,5 @@
 import {
   assembleTechnicalDiagnostics,
-  copyDiagnosticsToClipboard,
   formatDiagnosticsReportText
 } from "@features/feedback/diagnostics-report";
 import {
@@ -22,23 +21,8 @@ import {
   createDomFieldGroup
 } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
-import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
-
-function openDiagnosticsReportFallbackModal(report: string): void {
-  openCustomModal({
-    id: "modal_diagnostics_report_fallback",
-    title: "DIAGNOSTICS REPORT",
-    size: "md",
-    render: (bodyEl, handle) => {
-      const actions = createDomEl("div", "modal-actions");
-      actions.appendChild(
-        createDomBtn("btn-secondary btn-full", "CLOSE", handle.close)
-      );
-      bodyEl.append(createDomEl("pre", "doc-card-pre", report), actions);
-    }
-  });
-}
 
 export function mountFeedbackPage(container: HTMLElement): void {
   container.replaceChildren();
@@ -157,8 +141,11 @@ export function mountFeedbackPage(container: HTMLElement): void {
 
   // 4. Single Anonymous Prose Description Textarea (Standard #2 autocorrect preserved)
   const msgTextarea = createDomEl("textarea", "prose-free-text");
-  msgTextarea.rows = 5;
+  msgTextarea.rows = 3;
   msgTextarea.maxLength = 2_000;
+  msgTextarea.spellcheck = true;
+  msgTextarea.autocapitalize = "sentences";
+  msgTextarea.setAttribute("autocorrect", "on");
   msgTextarea.placeholder = "What happened, and what did you tap right before?";
   const msgGroup = createDomFieldGroup(
     "DESCRIPTION",
@@ -215,7 +202,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   );
   diagSection.append(diagTopRow, anonNotice, previewPre);
 
-  // 6. Actions (Standard #6 Explicit Verbs: SEND REPORT + COPY DIAGNOSTICS)
+  // 6. Action (Single Full-Width Primary CTA: SEND REPORT)
   const actionsRow = createDomEl("div", "fb-actions-row");
   const sendBtn = createDomBtn(
     "btn-primary fb-action-btn",
@@ -223,13 +210,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
     undefined,
     "btn-feedback-send"
   );
-  const copyDiagBtn = createDomBtn(
-    "btn-secondary fb-action-btn",
-    "COPY DIAGNOSTICS",
-    undefined,
-    "btn-feedback-copy-diagnostics"
-  );
-  actionsRow.append(sendBtn, copyDiagBtn);
+  actionsRow.appendChild(sendBtn);
 
   formCard.append(
     typeGroup,
@@ -266,13 +247,18 @@ export function mountFeedbackPage(container: HTMLElement): void {
   };
 
   const syncChipStates = (): void => {
-    setChipPressed(bugTypeBtn, reportType === "bug");
-    setChipPressed(sugTypeBtn, reportType === "suggestion");
+    const isSuggestion = reportType === "suggestion";
+    setChipPressed(bugTypeBtn, !isSuggestion);
+    setChipPressed(sugTypeBtn, isSuggestion);
     for (const [area, btn] of areaButtons.entries()) {
       setChipPressed(btn, selectedArea === area);
     }
     setChipPressed(offlineFlagBtn, flagOffline);
     setChipPressed(alwaysFlagBtn, flagAlways);
+    flagsGroup.classList.toggle("hidden", isSuggestion);
+    msgTextarea.placeholder = isSuggestion
+      ? "What would make this faster or easier on the ramp?"
+      : "What happened, and what did you tap right before?";
 
     diagCheckbox.checked = attachDiagnostics;
     previewToggleBtn.setAttribute("aria-expanded", String(previewExpanded));
@@ -303,18 +289,6 @@ export function mountFeedbackPage(container: HTMLElement): void {
     previewExpanded = !previewExpanded;
     syncChipStates();
     if (previewExpanded) void refreshDiagnosticsPreview();
-  });
-
-  copyDiagBtn.addEventListener("click", () => {
-    void (async () => {
-      const res = await copyDiagnosticsToClipboard();
-      if (previewExpanded) previewPre.textContent = res.report;
-      if (res.ok) {
-        showToast("SANITIZED DIAGNOSTICS COPIED", "success");
-      } else {
-        openDiagnosticsReportFallbackModal(res.report);
-      }
-    })();
   });
 
   sendPendingBtn.addEventListener("click", () => {
@@ -370,7 +344,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
     const capturedType = reportType;
     const capturedArea = selectedArea ?? undefined;
     const capturedFlags =
-      flagOffline || flagAlways
+      capturedType === "bug" && (flagOffline || flagAlways)
         ? {
             ...(flagOffline ? { offline: true } : {}),
             ...(flagAlways ? { always: true } : {})

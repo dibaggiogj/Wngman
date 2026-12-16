@@ -137,11 +137,11 @@ export function openLibraryZipBackupModal(): void {
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const note = makeLibEl("div", "muted");
-      note.style.cssText = "font-size:0.78rem;font-weight:800;line-height:1.45;text-align:center";
+      const note = makeLibEl("div", "muted sentence-case");
+      note.style.cssText = "font-size:0.8rem;font-weight:700;line-height:1.45;text-align:center";
       setNonDanglingText(
         note,
-        "EXPORT OR IMPORT ALL LOCAL DOCUMENTS, 2-LEVEL FOLDERS, PERSONAL TASKS & LOTO CONFIG."
+        "Export or import all local documents, 2-level folders, personal tasks, and LOTO config."
       );
 
       const packHost = makeLibEl("div");

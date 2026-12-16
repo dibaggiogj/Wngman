@@ -331,7 +331,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
 
     const notesText =
       document.querySelector("#company-pack-release-notes")?.textContent ?? "";
-    expect(notesText).toContain("V1.0 -> V3.0");
+    expect(notesText).toContain("V1.0 → V3.0");
     expect(notesText).toContain("v3 added DFW MOC phone and B737 standby hyd task.");
     expect(notesText).toContain("v2 added KORD phone desk and A320 hydraulic task.");
     expect(notesText).not.toContain("Initial v1 baseline pack");

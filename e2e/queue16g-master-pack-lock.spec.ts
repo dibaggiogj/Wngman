@@ -298,14 +298,23 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
     const qrCoPdfRow = page.locator("#page-quickref .doc-item-row", { hasText: "COMPANY MEL PDF" }).first();
     await expect(qrCoPdfRow.locator(".company-pack-tag")).toHaveText("COMPANY");
-    await expect(qrCoPdfRow.locator("button", { hasText: /SHARE/ })).toHaveCount(0);
-    await expect(qrCoPdfRow.locator("button", { hasText: "DUPLICATE TO PERSONAL" })).toHaveCount(0);
+    await qrCoPdfRow.locator(".doc-row-more-btn").click();
+    const qrPdfSheet = page.locator('[data-modal-id="modal_quickref_doc_actions"]');
+    await expect(qrPdfSheet.locator("#btn-qr-doc-sheet-open")).toBeVisible();
+    await expect(qrPdfSheet.locator("button", { hasText: /SHARE/ })).toHaveCount(0);
+    await expect(qrPdfSheet.locator("#btn-qr-doc-sheet-duplicate-personal")).toHaveCount(0);
+    await qrPdfSheet.locator("#btn-qr-doc-sheet-cancel").click();
+
     const qrCoCardRow = page
       .locator("#page-quickref .doc-item-row")
       .filter({ hasText: "COMPANY HYD ISOLATION CARD" })
       .filter({ has: page.locator(".company-pack-tag") });
-    await expect(qrCoCardRow.locator("button", { hasText: /SHARE/ })).toHaveCount(0);
-    await expect(qrCoCardRow.locator("button", { hasText: "DUPLICATE TO PERSONAL" })).toBeVisible();
+    await qrCoCardRow.locator(".doc-row-more-btn").click();
+    const qrCardSheet = page.locator('[data-modal-id="modal_quickref_doc_actions"]');
+    await expect(qrCardSheet.locator("#btn-qr-doc-sheet-open")).toBeVisible();
+    await expect(qrCardSheet.locator("button", { hasText: /SHARE/ })).toHaveCount(0);
+    await expect(qrCardSheet.locator("#btn-qr-doc-sheet-duplicate-personal")).toBeVisible();
+    await qrCardSheet.locator("#btn-qr-doc-sheet-cancel").click();
     await page.click("#page-quickref .btn-back-ov");
 
     // 10. downlock-backup.zip round-trip preserves packId locks, local PIN ★, locked ETOPS CONTROL & open aircraft

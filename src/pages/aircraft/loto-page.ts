@@ -35,7 +35,8 @@ import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import {
   createDomBtn,
   createDomEl,
-  createDomFieldGroup
+  createDomFieldGroup,
+  setNonLoginAutofillOff
 } from "@shared/ui/dom";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -218,7 +219,7 @@ export function mountLotoPage(container: HTMLElement): void {
   locInput.type = "text";
   locInput.placeholder = "E.G., P18-2 B5 OR 49VU A03";
   locInput.maxLength = 32;
-  locInput.autocomplete = "off";
+  setNonLoginAutofillOff(locInput);
   locInput.setAttribute("autocorrect", "off");
   locInput.setAttribute("autocapitalize", "characters");
   locInput.setAttribute("enterkeyhint", "done");

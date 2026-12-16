@@ -186,7 +186,7 @@ export function renderCompanyPackChangelogSection(params: {
     );
     appendReleaseNotesBox(
       params.installedVersion && stacked.length > 1
-        ? `RELEASE NOTES (${formatVerBadge(params.installedVersion)} -> ${formatVerBadge(params.incomingVersion)})`
+        ? `RELEASE NOTES (${formatVerBadge(params.installedVersion)} → ${formatVerBadge(params.incomingVersion)})`
         : null,
       stacked
         .filter((s) => Boolean(s.releaseNotes))

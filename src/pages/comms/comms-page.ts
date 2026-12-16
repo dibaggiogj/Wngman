@@ -33,7 +33,11 @@ import { createQuickPingsDrawerController } from "@pages/comms/quick-pings-drawe
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { getStationTimezone } from "@shared/lib/format";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { bindDomListeners } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import {
@@ -152,7 +156,7 @@ export function mountCommsPage(container: HTMLElement): void {
   chatInput.type = "text";
   chatInput.maxLength = LIMITS.CHAT_MAX_CHARS;
   chatInput.placeholder = "CHAT MESSAGE...";
-  chatInput.autocomplete = "off";
+  setNonLoginAutofillOff(chatInput);
   chatInput.setAttribute("autocapitalize", "sentences");
 
   const micChatBtn = createDomBtn("btn-comms-mic");

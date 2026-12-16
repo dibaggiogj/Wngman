@@ -30,6 +30,16 @@ export function createDomBtn(
   return btn;
 }
 
+export function setNonLoginAutofillOff(
+  el: HTMLInputElement | HTMLTextAreaElement
+): void {
+  el.autocomplete = "off";
+  el.dataset.lpignore = "true";
+  el.dataset.bwignore = "true";
+  el.dataset.formType = "other";
+  el.setAttribute("data-1p-ignore", "true");
+}
+
 export function createDomFieldGroup<T extends HTMLElement>(
   labelText: string,
   ctrl: T,
@@ -41,6 +51,15 @@ export function createDomFieldGroup<T extends HTMLElement>(
   if (ctrlId) {
     lbl.htmlFor = ctrlId;
     ctrl.id = ctrlId;
+  }
+  if (
+    ctrl instanceof HTMLTextAreaElement ||
+    (ctrl instanceof HTMLInputElement &&
+      ctrl.type !== "checkbox" &&
+      ctrl.type !== "radio" &&
+      ctrl.type !== "range")
+  ) {
+    setNonLoginAutofillOff(ctrl);
   }
   grp.append(lbl, ctrl);
   return grp;

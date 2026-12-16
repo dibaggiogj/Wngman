@@ -4,7 +4,11 @@ import {
   redeemCrewInviteCode
 } from "@features/crew-comms/comms-client";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -16,11 +20,11 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
     render: (bodyEl, handle) => {
       const copy = createDomEl(
         "div",
-        "muted",
-        "SCAN AN UPDATED CREW QR OR ENTER A GROUP BACKUP CODE. SWITCHING GROUPS PRESERVES 100% OF LOCAL AIRCRAFT, LOTO, AND LIBRARY DATA."
+        "muted sentence-case",
+        "Scan an updated Crew QR or enter a group backup code. Switching groups preserves 100% of local aircraft, LOTO, and library data."
       );
-      copy.style.fontSize = "0.76rem";
-      copy.style.fontWeight = "800";
+      copy.style.fontSize = "0.78rem";
+      copy.style.fontWeight = "700";
 
       const scanBtn = createDomBtn("btn-primary btn-full", "SCAN CREW QR", () => {
         if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -50,7 +54,7 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
       const codeInput = createDomEl("input");
       codeInput.type = "text";
       codeInput.placeholder = "ENTER BACKUP CODE...";
-      codeInput.autocomplete = "off";
+      setNonLoginAutofillOff(codeInput);
       codeInput.setAttribute("autocorrect", "off");
       codeInput.setAttribute("autocapitalize", "characters");
       codeInput.setAttribute("enterkeyhint", "go");

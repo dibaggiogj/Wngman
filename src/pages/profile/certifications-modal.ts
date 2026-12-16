@@ -8,7 +8,11 @@ import {
 } from "@entities/profile/store";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -182,7 +186,7 @@ export function openCertificationCardModal(
       labelInput.id = "inp-cert-card-label";
       labelInput.placeholder = "E.G., B737 RUN / TAXI";
       labelInput.maxLength = 32;
-      labelInput.autocomplete = "off";
+      setNonLoginAutofillOff(labelInput);
       labelInput.value = editing?.label ?? "";
       labelGroup.append(labelLbl, labelInput);
 
@@ -193,7 +197,7 @@ export function openCertificationCardModal(
       const expRow = createDomEl("div", "cert-exp-modal-row");
       const expInput = createDomEl("input", "cert-label-input");
       expInput.id = "inp-cert-card-exp";
-      expInput.autocomplete = "off";
+      setNonLoginAutofillOff(expInput);
       if (editing?.expDate) {
         expInput.type = "date";
         expInput.value = editing.expDate;
@@ -241,11 +245,11 @@ export function openCertificationCardModal(
 
       const localNote = createDomEl(
         "div",
-        "muted",
-        "STORED ON THIS DEVICE • LABELS & DATES ALWAYS BACK UP IN .ZIP; CARD PHOTOS BACK UP WHEN INCLUDE CERT WALLET PHOTOS IS CHECKED."
+        "muted sentence-case",
+        "Stored on this device. Labels and dates always back up in .zip; card photos back up when Include Cert Wallet Photos is checked."
       );
-      localNote.style.fontSize = "0.72rem";
-      localNote.style.fontWeight = "800";
+      localNote.style.fontSize = "0.74rem";
+      localNote.style.fontWeight = "700";
 
       const actions = createDomEl("div", "modal-actions");
       const baselineLabel = (editing?.label ?? "").trim();

@@ -186,6 +186,13 @@ export function createMyFleetsCard(): {
       );
       otherCommRight.innerHTML = "";
       if (isOtherActive) otherCommRight.appendChild(createUiIcon("check"));
+      otherCommRight.appendChild(
+        createDomEl(
+          "span",
+          isOtherActive ? "pill pill-amber" : "pill",
+          isOtherActive ? "SELECTED" : "OFF"
+        )
+      );
     } else {
       otherCommBtn.className = "oem-direct-toggle-btn hidden";
     }

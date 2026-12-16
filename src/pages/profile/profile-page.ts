@@ -38,19 +38,18 @@ import {
   createStorageHealthIndicatorEl,
   createUnifiedWorkspaceBackupControls
 } from "@pages/profile/profile-storage-ui";
-import {
-  APP_BUILD_DATE,
-  APP_VERSION,
-  COMMON_STATIONS_3,
-  LIMITS
-} from "@shared/config/constants";
+import { COMMON_STATIONS_3, LIMITS } from "@shared/config/constants";
+import { APP_BUILD_ID } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform, normalizeStation3 } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  isCompactDisplayViewport,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonLoginAutofillOff } from "@shared/ui/dom";
+import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
+
+const isDesktopDisplayGate = (): boolean =>
+  typeof window !== "undefined" &&
+  window.innerWidth >= 701 &&
+  window.innerHeight >= 501;
 
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -93,7 +92,7 @@ export function mountProfilePage(container: HTMLElement): void {
   lastInput.id = "prof-last-name";
   lastInput.placeholder = "E.G., SMITH";
   lastInput.maxLength = 32;
-  lastInput.autocomplete = "off";
+  setNonLoginAutofillOff(lastInput);
   lastInput.setAttribute("autocorrect", "off");
   lastInput.setAttribute("autocapitalize", "characters");
   lastInput.setAttribute("enterkeyhint", "next");
@@ -107,9 +106,9 @@ export function mountProfilePage(container: HTMLElement): void {
   const initInput = document.createElement("input");
   initInput.type = "text";
   initInput.id = "prof-first-initial";
-  initInput.placeholder = "J";
+  initInput.placeholder = "E.G. J";
   initInput.maxLength = 1;
-  initInput.autocomplete = "off";
+  setNonLoginAutofillOff(initInput);
   initInput.setAttribute("autocorrect", "off");
   initInput.setAttribute("autocapitalize", "characters");
   initInput.setAttribute("enterkeyhint", "next");
@@ -128,7 +127,7 @@ export function mountProfilePage(container: HTMLElement): void {
   staInput.setAttribute("list", "downlock-stations-datalist");
   staInput.placeholder = "E.G., DAL, DEN, ANC";
   staInput.maxLength = 4;
-  staInput.autocomplete = "off";
+  setNonLoginAutofillOff(staInput);
   staInput.setAttribute("autocorrect", "off");
   staInput.setAttribute("autocapitalize", "characters");
   staInput.setAttribute("enterkeyhint", "done");
@@ -329,14 +328,20 @@ export function mountProfilePage(container: HTMLElement): void {
     emitAppEvent("navigate", { page: "admin" })
   );
 
+  const togglesGrid = document.createElement("div");
+  togglesGrid.className = "profile-toggles-grid";
+  togglesGrid.append(
+    leftRailCtrl.boxEl,
+    etopsControlBox.boxEl,
+    workTipsCtrl.boxEl
+  );
+
   supportRow.append(feedbackBtn, openAdminBtn);
   displayShell.bodyEl.append(
     modePair,
     themeBox,
-    leftRailCtrl.boxEl,
+    togglesGrid,
     scaleBox,
-    etopsControlBox.boxEl,
-    workTipsCtrl.boxEl,
     supportRow
   );
 
@@ -396,7 +401,7 @@ export function mountProfilePage(container: HTMLElement): void {
   const versionFooter = document.createElement("button");
   versionFooter.type = "button";
   versionFooter.className = "profile-version-footer";
-  versionFooter.textContent = `DOWNLOCK HUD™ V${APP_VERSION} • BUILD ${APP_BUILD_DATE}`;
+  versionFooter.textContent = `DOWNLOCK HUD™ V${APP_BUILD_ID.toUpperCase()}`;
 
   let tapCount = 0;
   let tapResetTimer: ReturnType<typeof setTimeout> | null = null;
@@ -423,10 +428,10 @@ export function mountProfilePage(container: HTMLElement): void {
     gateBanner,
     softGateSection.rootEl,
     idShell.cardEl,
-    certificationsSection.cardEl,
-    myFleetsSection.cardEl,
     companyPackOnboardingCard.cardEl,
     quickRestoreCard.cardEl,
+    myFleetsSection.cardEl,
+    certificationsSection.cardEl,
     displayShell.cardEl,
     permsSection.cardEl,
     dataShell.cardEl,
@@ -545,10 +550,10 @@ export function mountProfilePage(container: HTMLElement): void {
     }
 
     const standalone = detectDevicePlatform().isStandalone;
-    const compact = isCompactDisplayViewport();
+    const hideDesktopOnly = !isDesktopDisplayGate();
     installBtn.classList.toggle("hidden", standalone);
-    modePair.classList.toggle("hidden", standalone && compact);
-    modePair.classList.toggle("single-col", standalone || compact);
+    modePair.classList.toggle("hidden", standalone && hideDesktopOnly);
+    modePair.classList.toggle("single-col", standalone || hideDesktopOnly);
 
     if (document.activeElement !== lastInput) lastInput.value = prof.lastName;
     if (document.activeElement !== initInput) initInput.value = prof.firstInitial;
@@ -582,9 +587,9 @@ export function mountProfilePage(container: HTMLElement): void {
   if (typeof window !== "undefined") {
     window.addEventListener("resize", () => {
       const standalone = detectDevicePlatform().isStandalone;
-      const compact = isCompactDisplayViewport();
-      modePair.classList.toggle("hidden", standalone && compact);
-      modePair.classList.toggle("single-col", standalone || compact);
+      const hideDesktopOnly = !isDesktopDisplayGate();
+      modePair.classList.toggle("hidden", standalone && hideDesktopOnly);
+      modePair.classList.toggle("single-col", standalone || hideDesktopOnly);
     });
   }
 

@@ -21,13 +21,19 @@ import {
   type LocalDocKind,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import type { TaskTemplateRecord } from "@entities/tasks/store";
+import {
+  deleteTaskTemplate,
+  type TaskTemplateRecord
+} from "@entities/tasks/store";
 import {
   makeLibBtn,
   makeLibEl,
   makeLibFieldGroup
 } from "@pages/library/doc-editor-modal";
-import { openDocumentEditorModal } from "@pages/library/doc-task-modals";
+import {
+  openDocumentEditorModal,
+  openTaskEditorModal
+} from "@pages/library/doc-task-modals";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
@@ -372,6 +378,65 @@ export function duplicateCompanyCardWithToast(docId: string): void {
     .catch((err: unknown) =>
       showToast(err instanceof Error ? err.message : "DUPLICATE FAILED", "error")
     );
+}
+
+export function openPersonalTaskActionsSheet(task: TaskTemplateRecord): void {
+  openCustomModal({
+    id: "modal_lib_task_actions",
+    title: "TASK ACTIONS",
+    size: "sm",
+    closeOnBackdrop: true,
+    render: (bodyEl, handle) => {
+      const head = makeLibEl("div", "lib-sheet-item-head", task.title);
+      const list = makeLibEl("div", "lib-action-sheet-list");
+      list.append(
+        makeSheetBtn(
+          "btn-primary btn-full",
+          "QR / SHARE",
+          () => {
+            handle.close();
+            void loadLazyChunk("QR_SHARE_TASK", () =>
+              import("@features/qr-sync/qr-modals")
+            )
+              .then(({ shareTaskTemplateViaQrOrFile }) =>
+                shareTaskTemplateViaQrOrFile(task)
+              )
+              .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
+          },
+          "btn-task-sheet-share"
+        ),
+        makeSheetBtn(
+          "btn-secondary btn-full",
+          "EDIT",
+          () => {
+            handle.close();
+            openTaskEditorModal(task);
+          },
+          "btn-task-sheet-edit"
+        ),
+        makeSheetBtn(
+          "btn-danger btn-full",
+          "DELETE",
+          () => {
+            handle.close();
+            void openConfirmModal({
+              message: `DELETE "${task.title}"?`,
+              confirmLabel: "DELETE",
+              cancelLabel: "CANCEL",
+              tone: "danger"
+            }).then(async (ok) => {
+              if (!ok) return;
+              await deleteTaskTemplate(task.id);
+              showToast("TASK DELETED", "info");
+            });
+          },
+          "btn-task-sheet-delete"
+        ),
+        makeSheetBtn("btn-secondary btn-full", "CANCEL", handle.close, "btn-task-sheet-cancel")
+      );
+      bodyEl.append(head, list);
+    }
+  });
 }
 
 export function openCompanyTaskActionsSheet(task: TaskTemplateRecord): void {

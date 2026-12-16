@@ -11,7 +11,11 @@ import {
   type QuickPingColor
 } from "@entities/profile/quick-pings";
 import { makeId } from "@shared/lib/format";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -174,7 +178,8 @@ export function openEditQuickPingsModal(): void {
           const input = createDomEl("input", "qp-edit-input");
           input.type = "text";
           input.maxLength = QUICK_PING_MAX_CHARS;
-          input.placeholder = "PING LABEL (MAX 18)";
+          input.placeholder = "E.G., CHOCKS IN";
+          setNonLoginAutofillOff(input);
           input.value = chip.label;
           input.setAttribute("aria-label", `QUICK-PING ${idx + 1} LABEL`);
           input.addEventListener("input", () => {
