@@ -92,110 +92,93 @@ export {
   type ValidatedQuickLinkUrlResult
 };
 
-let phoneCache: PhoneContactRecord[] = [];
-let linksCache: QuickLinkRecord[] = [];
-let packMetaCache: PhoneLinksPackCategoryMeta[] = [];
-let phoneHydrated = false;
-let linksHydrated = false;
-let packMetaHydrated = false;
-let phoneInitPromise: Promise<readonly PhoneContactRecord[]> | null = null;
-let linksInitPromise: Promise<readonly QuickLinkRecord[]> | null = null;
-let packMetaInitPromise: Promise<readonly PhoneLinksPackCategoryMeta[]> | null = null;
 const changeListeners = new Set<() => void>();
 
 function notifyPhoneLinksChanged(): void {
   for (const fn of [...changeListeners]) {
-    try {
-      fn();
-    } catch {
-      // Isolate listener exceptions
-    }
+    try { fn(); } catch { /* Isolate listener exceptions */ }
   }
 }
 
+function createPrefListSlot<TRec>(
+  idbKey: string,
+  field: "items" | "packs",
+  sanitize: (raw: readonly unknown[]) => TRec[]
+) {
+  let cache: TRec[] = [];
+  let hydrated = false;
+  let inflight: Promise<readonly TRec[]> | null = null;
+  const init = async (): Promise<readonly TRec[]> => {
+    const s = await idbGet<Record<string, unknown>>(IDB_STORES.PROFILE_PREFS, idbKey);
+    const raw = s?.[field];
+    cache = Array.isArray(raw) ? sanitize(raw) : [];
+    hydrated = true;
+    notifyPhoneLinksChanged();
+    return cache;
+  };
+  return {
+    get: (): readonly TRec[] => cache,
+    snap: (): TRec[] => [...cache],
+    set: (next: TRec[]): void => {
+      cache = next;
+      hydrated = true;
+    },
+    reset: (): void => {
+      cache = [];
+      hydrated = false;
+      inflight = null;
+    },
+    reloadIfHydrated: (): void => {
+      if (hydrated) void init();
+    },
+    init,
+    ensure: (): Promise<readonly TRec[]> =>
+      hydrated
+        ? Promise.resolve(cache)
+        : (inflight ??= init().finally(() => { inflight = null; }))
+  };
+}
+
+const phoneSlot = createPrefListSlot(PHONE_BOOK_IDB_KEY, "items", sanitizePhoneBookForRestore);
+const linksSlot = createPrefListSlot(QUICK_LINKS_IDB_KEY, "items", sanitizeQuickLinksForRestore);
+const packMetaSlot = createPrefListSlot(PHONE_LINKS_PACK_META_IDB_KEY, "packs", sanitizePhoneLinksPackMetaForRestore);
+
 onAppEvent("storage_reset_pre_teardown", () => {
-  phoneCache = [];
-  linksCache = [];
-  packMetaCache = [];
-  phoneHydrated = false;
-  linksHydrated = false;
-  packMetaHydrated = false;
-  phoneInitPromise = null;
-  linksInitPromise = null;
-  packMetaInitPromise = null;
+  phoneSlot.reset();
+  linksSlot.reset();
+  packMetaSlot.reset();
   notifyPhoneLinksChanged();
 });
 
 onAppEvent("library_changed", ({ scope }) => {
   if (scope !== "docs" && scope !== "all") return;
-  if (phoneHydrated) {
-    void initPhoneBookStore();
-  }
-  if (linksHydrated) {
-    void initQuickLinksStore();
-  }
-  if (packMetaHydrated) {
-    void initPhoneLinksPackMetaStore();
-  }
+  phoneSlot.reloadIfHydrated();
+  linksSlot.reloadIfHydrated();
+  packMetaSlot.reloadIfHydrated();
 });
 
 export function onPhoneLinksChange(fn: () => void): () => void {
   changeListeners.add(fn);
-  return () => {
-    changeListeners.delete(fn);
-  };
+  return () => { changeListeners.delete(fn); };
 }
 
-export async function initPhoneBookStore(): Promise<readonly PhoneContactRecord[]> {
-  const stored = await idbGet<Partial<StoredPhoneBookRecord>>(IDB_STORES.PROFILE_PREFS, PHONE_BOOK_IDB_KEY);
-  phoneCache = stored?.items ? sanitizePhoneBookForRestore(stored.items) : [];
-  phoneHydrated = true;
-  notifyPhoneLinksChanged();
-  return phoneCache;
-}
-
-export async function initQuickLinksStore(): Promise<readonly QuickLinkRecord[]> {
-  const stored = await idbGet<Partial<StoredQuickLinksRecord>>(IDB_STORES.PROFILE_PREFS, QUICK_LINKS_IDB_KEY);
-  linksCache = stored?.items ? sanitizeQuickLinksForRestore(stored.items) : [];
-  linksHydrated = true;
-  notifyPhoneLinksChanged();
-  return linksCache;
-}
-
-export async function initPhoneLinksPackMetaStore(): Promise<readonly PhoneLinksPackCategoryMeta[]> {
-  const stored = await idbGet<Partial<StoredPhoneLinksPackMetaRecord>>(IDB_STORES.PROFILE_PREFS, PHONE_LINKS_PACK_META_IDB_KEY);
-  packMetaCache = stored?.packs ? sanitizePhoneLinksPackMetaForRestore(stored.packs) : [];
-  packMetaHydrated = true;
-  notifyPhoneLinksChanged();
-  return packMetaCache;
-}
-
-export async function ensurePhoneBookLoaded(): Promise<readonly PhoneContactRecord[]> {
-  if (phoneHydrated) return phoneCache;
-  return (phoneInitPromise ??= initPhoneBookStore().finally(() => { phoneInitPromise = null; }));
-}
-
-export async function ensureQuickLinksLoaded(): Promise<readonly QuickLinkRecord[]> {
-  if (linksHydrated) return linksCache;
-  return (linksInitPromise ??= initQuickLinksStore().finally(() => { linksInitPromise = null; }));
-}
-
-export async function ensurePhoneLinksPackMetaLoaded(): Promise<readonly PhoneLinksPackCategoryMeta[]> {
-  if (packMetaHydrated) return packMetaCache;
-  return (packMetaInitPromise ??= initPhoneLinksPackMetaStore().finally(() => { packMetaInitPromise = null; }));
-}
-
-export const getPhoneContacts = (): readonly PhoneContactRecord[] => phoneCache;
-export const getQuickLinks = (): readonly QuickLinkRecord[] => linksCache;
-export const exportPhoneBookSnapshot = (): PhoneContactRecord[] => [...phoneCache];
-export const exportQuickLinksSnapshot = (): QuickLinkRecord[] => [...linksCache];
-export const getPhoneLinksPackMeta = (): readonly PhoneLinksPackCategoryMeta[] => packMetaCache;
-export const exportPhoneLinksPackMetaSnapshot = (): PhoneLinksPackCategoryMeta[] => [...packMetaCache];
+export const initPhoneBookStore = phoneSlot.init;
+export const initQuickLinksStore = linksSlot.init;
+export const initPhoneLinksPackMetaStore = packMetaSlot.init;
+export const ensurePhoneBookLoaded = phoneSlot.ensure;
+export const ensureQuickLinksLoaded = linksSlot.ensure;
+export const ensurePhoneLinksPackMetaLoaded = packMetaSlot.ensure;
+export const getPhoneContacts = phoneSlot.get;
+export const getQuickLinks = linksSlot.get;
+export const exportPhoneBookSnapshot = phoneSlot.snap;
+export const exportQuickLinksSnapshot = linksSlot.snap;
+export const getPhoneLinksPackMeta = packMetaSlot.get;
+export const exportPhoneLinksPackMetaSnapshot = packMetaSlot.snap;
 
 export function getOrderedCompanyCategories(): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const pack of packMetaCache) {
+  for (const pack of packMetaSlot.get()) {
     for (const cat of pack.categories) {
       const clean = sanitizeOptionalEntryCategory(cat);
       if (!clean || clean === PERSONAL_PHONE_LINK_CATEGORY || seen.has(clean)) continue;
@@ -213,31 +196,27 @@ export async function upsertPhoneLinksPackMeta(entry: {
   readonly version?: string;
   readonly releaseHistory?: readonly StoredPackReleaseNoteEntry[];
 }): Promise<void> {
-  await ensurePhoneLinksPackMetaLoaded();
-  const prev = packMetaCache.find((p) => p.packId === entry.packId);
-  const nextRaw = [
-    ...packMetaCache.filter((p) => p.packId !== entry.packId),
+  const cur = await ensurePhoneLinksPackMetaLoaded();
+  const prev = cur.find((p) => p.packId === entry.packId);
+  const ver = entry.version ?? prev?.version;
+  const hist = entry.releaseHistory ?? prev?.releaseHistory;
+  const sanitized = sanitizePhoneLinksPackMetaForRestore([
+    ...cur.filter((p) => p.packId !== entry.packId),
     {
       packId: entry.packId,
       packName: entry.packName,
       categories: [...(prev?.categories ?? []), ...entry.categories],
-      ...((entry.version ?? prev?.version)
-        ? { version: entry.version ?? prev?.version }
-        : {}),
-      ...((entry.releaseHistory ?? prev?.releaseHistory)
-        ? { releaseHistory: entry.releaseHistory ?? prev?.releaseHistory }
-        : {}),
+      ...(ver ? { version: ver } : {}),
+      ...(hist ? { releaseHistory: hist } : {}),
       updatedAt: Date.now()
     }
-  ];
-  const sanitized = sanitizePhoneLinksPackMetaForRestore(nextRaw);
+  ]);
   await idbPut(IDB_STORES.PROFILE_PREFS, {
     key: PHONE_LINKS_PACK_META_IDB_KEY,
     packs: sanitized,
     updatedAt: Date.now()
   } satisfies StoredPhoneLinksPackMetaRecord);
-  packMetaCache = sanitized;
-  packMetaHydrated = true;
+  packMetaSlot.set(sanitized);
   notifyPhoneLinksChanged();
   broadcastTabStoreMutation("docs");
 }
@@ -254,19 +233,11 @@ async function persistDirItems<T>(
   broadcastTabStoreMutation("docs");
 }
 
-async function persistPhoneBook(next: PhoneContactRecord[]): Promise<void> {
-  return persistDirItems(PHONE_BOOK_IDB_KEY, sortPhoneContactsAz(next), (s) => {
-    phoneCache = s;
-    phoneHydrated = true;
-  });
-}
+const persistPhoneBook = (next: PhoneContactRecord[]): Promise<void> =>
+  persistDirItems(PHONE_BOOK_IDB_KEY, sortPhoneContactsAz(next), phoneSlot.set);
 
-async function persistQuickLinks(next: QuickLinkRecord[]): Promise<void> {
-  return persistDirItems(QUICK_LINKS_IDB_KEY, sortQuickLinksAz(next), (s) => {
-    linksCache = s;
-    linksHydrated = true;
-  });
-}
+const persistQuickLinks = (next: QuickLinkRecord[]): Promise<void> =>
+  persistDirItems(QUICK_LINKS_IDB_KEY, sortQuickLinksAz(next), linksSlot.set);
 
 async function savePersonalDirEntry<TRec extends { readonly id: string; readonly packId?: string }>(
   ensure: () => Promise<readonly TRec[]>,
@@ -311,18 +282,29 @@ export async function savePhoneContact(
   const number = formatPhoneDisplay(draft.number ?? "");
   if (!number || !buildSafeTelHref(number)) return { ok: false, error: "ENTER A VALID PHONE NUMBER" };
   return savePersonalDirEntry(
-    ensurePhoneBookLoaded, () => phoneCache, persistPhoneBook,
+    ensurePhoneBookLoaded, getPhoneContacts, persistPhoneBook,
     "CONTACT", MAX_PHONE_CONTACTS, "phn", { name, number }, draft.description, existingId
   );
 }
 
-export async function deletePhoneContact(contactId: string): Promise<boolean> {
-  await ensurePhoneBookLoaded();
-  const target = phoneCache.find((c) => c.id === contactId);
+async function deletePersonalDirEntry<TRec extends { readonly id: string; readonly packId?: string }>(
+  ensure: () => Promise<readonly TRec[]>,
+  getCache: () => readonly TRec[],
+  persist: (next: TRec[]) => Promise<void>,
+  noun: string,
+  id: string
+): Promise<boolean> {
+  await ensure();
+  const cache = getCache();
+  const target = cache.find((x) => x.id === id);
   if (!target) return false;
-  assertNotCompanyPackOwned(target, "CONTACT");
-  await persistPhoneBook(phoneCache.filter((c) => c.id !== contactId));
+  assertNotCompanyPackOwned(target, noun);
+  await persist(cache.filter((x) => x.id !== id));
   return true;
+}
+
+export function deletePhoneContact(contactId: string): Promise<boolean> {
+  return deletePersonalDirEntry(ensurePhoneBookLoaded, getPhoneContacts, persistPhoneBook, "CONTACT", contactId);
 }
 
 export async function saveQuickLink(
@@ -337,18 +319,13 @@ export async function saveQuickLink(
   const checkedUrl = normalizeAndValidateQuickLinkUrl(draft.url);
   if (!checkedUrl.ok) return { ok: false, error: checkedUrl.error };
   return savePersonalDirEntry(
-    ensureQuickLinksLoaded, () => linksCache, persistQuickLinks,
+    ensureQuickLinksLoaded, getQuickLinks, persistQuickLinks,
     "LINK", MAX_QUICK_LINKS, "lnk", { title, url: checkedUrl.url }, draft.description, existingId
   );
 }
 
-export async function deleteQuickLink(linkId: string): Promise<boolean> {
-  await ensureQuickLinksLoaded();
-  const target = linksCache.find((l) => l.id === linkId);
-  if (!target) return false;
-  assertNotCompanyPackOwned(target, "LINK");
-  await persistQuickLinks(linksCache.filter((l) => l.id !== linkId));
-  return true;
+export function deleteQuickLink(linkId: string): Promise<boolean> {
+  return deletePersonalDirEntry(ensureQuickLinksLoaded, getQuickLinks, persistQuickLinks, "LINK", linkId);
 }
 
 function findCollidingDir<TDraft, TRec extends { readonly id: string; readonly packItemId?: string; readonly packId?: string }>(
@@ -371,7 +348,7 @@ function findCollidingDir<TDraft, TRec extends { readonly id: string; readonly p
 export function findCollidingCompanyPhoneContacts(
   drafts: readonly PhoneContactDraft[]
 ): PhoneContactRecord[] {
-  return findCollidingDir(drafts, phoneCache, (d, ex) => {
+  return findCollidingDir(drafts, getPhoneContacts(), (d, ex) => {
     const n = sanitizeUpperTitleField(d.name, MAX_PHONE_NAME_LEN);
     return Boolean(n) && ex.name === n;
   });
@@ -380,7 +357,7 @@ export function findCollidingCompanyPhoneContacts(
 export function findCollidingCompanyQuickLinks(
   drafts: readonly QuickLinkDraft[]
 ): QuickLinkRecord[] {
-  return findCollidingDir(drafts, linksCache, (d, ex) => {
+  return findCollidingDir(drafts, getQuickLinks(), (d, ex) => {
     const t = sanitizeUpperTitleField(d.title, MAX_LINK_TITLE_LEN);
     const u = normalizeAndValidateQuickLinkUrl(d.url);
     return (Boolean(t) && ex.title === t) || (u.ok && ex.url === u.url);
@@ -445,7 +422,7 @@ export async function mergeQrPhoneContacts(
   asPersonalCopy = false
 ): Promise<number> {
   return mergeQrDirPositional(
-    ensurePhoneBookLoaded, () => phoneCache, persistPhoneBook,
+    ensurePhoneBookLoaded, getPhoneContacts, persistPhoneBook,
     findCollidingCompanyPhoneContacts, "COMPANY PACK CONTACT IS READ-ONLY",
     MAX_PHONE_CONTACTS, MAX_PHONE_NAME_LEN, "phn", "name",
     (d) => {
@@ -463,7 +440,7 @@ export async function mergeQrQuickLinks(
   asPersonalCopy = false
 ): Promise<number> {
   return mergeQrDirPositional(
-    ensureQuickLinksLoaded, () => linksCache, persistQuickLinks,
+    ensureQuickLinksLoaded, getQuickLinks, persistQuickLinks,
     findCollidingCompanyQuickLinks, "COMPANY PACK LINK IS READ-ONLY",
     MAX_QUICK_LINKS, MAX_LINK_TITLE_LEN, "lnk", "title",
     (d) => {

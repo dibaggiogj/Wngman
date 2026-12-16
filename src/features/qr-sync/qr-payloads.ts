@@ -59,6 +59,8 @@ interface CompactCrewPayloadV2 {
 }
 
 const MAX_INFLATED_QR_BYTES = 32 * 1024;
+const ERR_CREW_INV = "INVALID CREW INVITE QR";
+const ERR_CREW_NET = "CONNECT TO INTERNET TO UNLOCK CREW COMMS";
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let bin = "";
@@ -310,21 +312,20 @@ function validateDecodedLotoConfigPayload(raw: unknown): Partial<LotoConfigRecor
   ) {
     return null;
   }
-  const stripPack = <T>(arr: unknown): T[] =>
-    (arr as Record<string, unknown>[]).map(({ packId: _p, ...rest }) => rest as unknown as T);
+  const stripPack = <T>(arr: unknown): T[] | undefined =>
+    Array.isArray(arr)
+      ? (arr as Record<string, unknown>[]).map(({ packId: _p, ...rest }) => rest as unknown as T)
+      : undefined;
+  const lt = stripPack<LotoConfigRecord["lotoTypes"][number]>(obj.lotoTypes);
+  const cf = stripPack<LotoConfigRecord["customFields"][number]>(obj.customFields);
+  const dd = stripPack<LotoConfigRecord["doorDefinitions"][number]>(obj.doorDefinitions);
   return {
     ...(obj.cbDisplayFormat !== undefined
       ? { cbDisplayFormat: obj.cbDisplayFormat as LotoConfigRecord["cbDisplayFormat"] }
       : {}),
-    ...(Array.isArray(obj.lotoTypes)
-      ? { lotoTypes: stripPack<LotoConfigRecord["lotoTypes"][number]>(obj.lotoTypes) }
-      : {}),
-    ...(Array.isArray(obj.customFields)
-      ? { customFields: stripPack<LotoConfigRecord["customFields"][number]>(obj.customFields) }
-      : {}),
-    ...(Array.isArray(obj.doorDefinitions)
-      ? { doorDefinitions: stripPack<LotoConfigRecord["doorDefinitions"][number]>(obj.doorDefinitions) }
-      : {})
+    ...(lt ? { lotoTypes: lt } : {}),
+    ...(cf ? { customFields: cf } : {}),
+    ...(dd ? { doorDefinitions: dd } : {})
   };
 }
 
@@ -338,13 +339,17 @@ export async function decodeAndApplyQrPayload(
   }
 
   try {
+    const unpackObj = (prefix: string): Record<string, unknown> | null => {
+      const r = unpackCompressedJson(trimmed.slice(prefix.length));
+      return r && typeof r === "object" && !Array.isArray(r) ? (r as Record<string, unknown>) : null;
+    };
+    const strArr = (v: unknown): string[] =>
+      Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 128) : [];
+
     if (trimmed.startsWith("DLTASK1:")) {
       const bad = { ok: false as const, error: "INVALID TASK QR PAYLOAD" };
-      const parsedRaw = unpackCompressedJson(trimmed.slice("DLTASK1:".length));
-      if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) return bad;
-      const parsed = parsedRaw as Record<string, unknown>;
-      if (Object.keys(parsed).some((k) => !ALLOWED_TASK_QR_KEYS.has(k))) return bad;
-
+      const parsed = unpackObj("DLTASK1:");
+      if (!parsed || Object.keys(parsed).some((k) => !ALLOWED_TASK_QR_KEYS.has(k))) return bad;
       const rawTitle = parsed.t ?? parsed.title;
       if (typeof rawTitle !== "string" || !rawTitle.trim()) return bad;
 
@@ -388,9 +393,7 @@ export async function decodeAndApplyQrPayload(
         noteSteps.push({ id: `qr_n_${i}`, text: txt });
       }
 
-      const effectivity = Array.isArray(parsed.e)
-        ? parsed.e.filter((x): x is string => typeof x === "string").slice(0, 128)
-        : [];
+      const effectivity = strArr(parsed.e);
       const taskTitleRes = resolveQrCompanyTitle(
         getAllTaskTemplates(), rawTitle, parsed.id, 72, "COMPANY TASK", options?.onPackCollision
       );
@@ -409,39 +412,20 @@ export async function decodeAndApplyQrPayload(
     }
 
     if (trimmed.startsWith("DLDOC1:")) {
-      const body = trimmed.slice("DLDOC1:".length);
-      const parsedRaw = unpackCompressedJson(body);
-      if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
-        return { ok: false, error: "INVALID QUICK REF QR PAYLOAD" };
-      }
-      const parsed = parsedRaw as Record<string, unknown>;
-      const rawTitle = parsed.t ?? parsed.title;
-      if (typeof rawTitle !== "string" || !rawTitle.trim()) {
-        return { ok: false, error: "INVALID QUICK REF QR PAYLOAD" };
-      }
-      const eff = Array.isArray(parsed.e)
-        ? parsed.e.filter((x): x is string => typeof x === "string").slice(0, 128)
-        : [];
-      const isGeneral = parsed.g === 1 || Boolean(parsed.isGeneral);
-
+      const bad = { ok: false as const, error: "INVALID QUICK REF QR PAYLOAD" };
+      const parsed = unpackObj("DLDOC1:");
+      const rawTitle = parsed?.t ?? parsed?.title;
+      if (!parsed || typeof rawTitle !== "string" || !rawTitle.trim()) return bad;
+      const eff = strArr(parsed.e);
       const docTitleRes = resolveQrCompanyTitle(
-        getAllDocuments(),
-        rawTitle,
-        parsed.id,
-        80,
-        "COMPANY DOCUMENT",
-        options?.onPackCollision
+        getAllDocuments(), rawTitle, parsed.id, 80, "COMPANY DOCUMENT", options?.onPackCollision
       );
       if (docTitleRes.blocked) return docTitleRes.blocked;
-      const resolvedDocTitle = docTitleRes.title;
 
       const savedDoc = await saveTextCardDocument({
-        title: resolvedDocTitle,
-        ataChapter:
-          typeof (parsed.a ?? parsed.ataChapter) === "string"
-            ? String(parsed.a ?? parsed.ataChapter)
-            : "GENERAL",
-        isGeneral: isGeneral || eff.length === 0,
+        title: docTitleRes.title,
+        ataChapter: typeof (parsed.a ?? parsed.ataChapter) === "string" ? String(parsed.a ?? parsed.ataChapter) : "GENERAL",
+        isGeneral: parsed.g === 1 || Boolean(parsed.isGeneral) || eff.length === 0,
         effectivity: eff,
         folderId: null,
         cardBody: String(parsed.b ?? parsed.cardBody ?? ""),
@@ -475,14 +459,7 @@ export async function decodeAndApplyQrPayload(
     }
 
     if (trimmed.startsWith("DLCREW1:")) {
-      const crewInfo = extractCrewQrUnlockInfo(trimmed);
-      if (!crewInfo) {
-        return { ok: false, error: "INVALID CREW INVITE QR" };
-      }
-      return {
-        ok: false,
-        error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS"
-      };
+      return { ok: false, error: extractCrewQrUnlockInfo(trimmed) ? ERR_CREW_NET : ERR_CREW_INV };
     }
 
     return { ok: false, error: "UNRECOGNIZED DOWNLOCK HUD QR CODE" };
@@ -506,9 +483,9 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
   | { readonly ok: false; readonly cancelled?: boolean; readonly error: string }
 > {
   const parsedCrew = extractCrewQrUnlockInfo(rawQrText);
-  if (!parsedCrew) return { ok: false, error: "INVALID CREW INVITE QR" };
+  if (!parsedCrew) return { ok: false, error: ERR_CREW_INV };
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    return { ok: false, error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS" };
+    return { ok: false, error: ERR_CREW_NET };
   }
 
   const prof = getProfile();
@@ -548,7 +525,7 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
       res = await requestUnlock(true);
     }
 
-    if (!res.ok || !res.crewToken) return { ok: false, error: "INVALID CREW INVITE QR" };
+    if (!res.ok || !res.crewToken) return { ok: false, error: ERR_CREW_INV };
 
     const nextGroupId = (res.groupId ?? parsedCrew.groupId ?? "").toUpperCase();
     if (alreadyUnlocked && currentGroupId && nextGroupId && currentGroupId !== nextGroupId) {
@@ -568,7 +545,7 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
     };
   } catch (err: unknown) {
     if (err instanceof ApiError && (err.code === "NETWORK_OFFLINE" || err.code === "FETCH_TIMEOUT")) {
-      return { ok: false, error: "CONNECT TO INTERNET TO UNLOCK CREW COMMS" };
+      return { ok: false, error: ERR_CREW_NET };
     }
     return { ok: false, error: err instanceof Error ? err.message : "CREW UNLOCK FAILED" };
   }

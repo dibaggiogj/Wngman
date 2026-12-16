@@ -25,6 +25,7 @@ import {
   normalizeFleetCode,
   sortFleetCodes
 } from "@shared/config/fleets";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { createUiIcon } from "@shared/ui/icons";
 import {
   openConfirmModal,
@@ -71,6 +72,31 @@ function lcField<T extends HTMLElement>(lblTxt: string, id: string, ctrl: T): HT
   ctrl.id = id;
   grp.append(lbl, ctrl);
   return grp;
+}
+
+function lcItemRow(
+  title: string,
+  meta: string | null,
+  item: { readonly packId?: string; readonly isBuiltIn?: boolean },
+  onDelete: () => void
+): HTMLDivElement {
+  const row = lcEl("div", "doc-item-row");
+  let left: HTMLElement;
+  if (meta !== null) {
+    left = lcEl("div");
+    left.append(lcEl("div", "doc-item-title", title), lcEl("div", "doc-item-meta", meta));
+  } else {
+    left = lcEl("div", "doc-item-title", title);
+  }
+  row.append(
+    left,
+    item.isBuiltIn
+      ? lcEl("span", "toolbox-placement-tag", "DEFAULT")
+      : hasCompanyPackOwnership(item)
+        ? lcEl("span", "toolbox-placement-tag company-pack-tag", "COMPANY")
+        : lcBtn("btn-secondary btn-xs", "DELETE", onDelete)
+  );
+  return row;
 }
 
 function syncActiveTailCustomDoors(): void {
@@ -174,21 +200,14 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
 
         const typesList = lcEl("div", "doc-items-stack");
         for (const t of cfg.lotoTypes) {
-          const row = lcEl("div", "doc-item-row");
-          const left = lcEl("div");
-          left.append(
-            lcEl("div", "doc-item-title", t.label),
-            lcEl("div", "doc-item-meta", t.category === "cb" ? "LISTS UNDER: C/B" : "LISTS UNDER: LOTO")
+          typesList.appendChild(
+            lcItemRow(
+              t.label,
+              t.category === "cb" ? "LISTS UNDER: C/B" : "LISTS UNDER: LOTO",
+              t,
+              () => void removeLotoType(t.id).then(renderContent)
+            )
           );
-          row.append(
-            left,
-            !t.isBuiltIn
-              ? lcBtn("btn-secondary btn-xs", "DELETE", () => {
-                  void removeLotoType(t.id).then(renderContent);
-                })
-              : lcEl("span", "toolbox-placement-tag", "DEFAULT")
-          );
-          typesList.appendChild(row);
         }
         typesCard.appendChild(typesList);
 
@@ -211,10 +230,14 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const addTypeBtn = lcBtn("btn-secondary", "+ ADD TYPE", () => {
           const val = typeInput.value.trim();
           if (!val) return;
-          void addCustomLotoType(val, catSelect.value as LotoCategory).then(() => {
-            typeInput.value = "";
-            renderContent();
-          });
+          void addCustomLotoType(val, catSelect.value as LotoCategory)
+            .then(() => {
+              typeInput.value = "";
+              renderContent();
+            })
+            .catch((err: unknown) =>
+              showToast(err instanceof Error ? err.message : "SAVE FAILED", "error")
+            );
         });
         addTypeGrid.append(
           lcField("TYPE LABEL", "inp-loto-cfg-new-type", typeInput),
@@ -229,14 +252,9 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         if (cfg.customFields.length > 0) {
           const fStack = lcEl("div", "doc-items-stack");
           for (const f of cfg.customFields) {
-            const row = lcEl("div", "doc-item-row");
-            row.append(
-              lcEl("div", "doc-item-title", f.label),
-              lcBtn("btn-secondary btn-xs", "DELETE", () => {
-                void removeLotoCustomField(f.id).then(renderContent);
-              })
+            fStack.appendChild(
+              lcItemRow(f.label, null, f, () => void removeLotoCustomField(f.id).then(renderContent))
             );
-            fStack.appendChild(row);
           }
           fieldsCard.appendChild(fStack);
         }
@@ -250,10 +268,14 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         fieldGroup.style.flex = "1";
         const addFieldBtn = lcBtn("btn-secondary", "+ ADD FIELD", () => {
           if (!fieldInput.value.trim()) return;
-          void addLotoCustomField({ label: fieldInput.value }).then(() => {
-            fieldInput.value = "";
-            renderContent();
-          });
+          void addLotoCustomField({ label: fieldInput.value })
+            .then(() => {
+              fieldInput.value = "";
+              renderContent();
+            })
+            .catch((err: unknown) =>
+              showToast(err instanceof Error ? err.message : "SAVE FAILED", "error")
+            );
         });
         addFieldRow.append(fieldGroup, addFieldBtn);
         fieldsCard.appendChild(addFieldRow);
@@ -271,22 +293,18 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
           doorStack.appendChild(lcEl("div", "empty-note", "NO DOOR / ACCESS PANEL CARDS CONFIGURED"));
         } else {
           for (const d of cfg.doorDefinitions) {
-            const row = lcEl("div", "doc-item-row");
-            const info = lcEl("div");
-            info.append(
-              lcEl("div", "doc-item-title", d.label),
-              lcEl("div", "doc-item-meta", d.allFleets ? "ALL FLEETS" : sortFleetCodes(d.fleets).join(" / "))
+            doorStack.appendChild(
+              lcItemRow(
+                d.label,
+                d.allFleets ? "ALL FLEETS" : sortFleetCodes(d.fleets).join(" / "),
+                d,
+                () =>
+                  void removeDoorDefinition(d.id).then(() => {
+                    syncActiveTailCustomDoors();
+                    renderContent();
+                  })
+              )
             );
-            row.append(
-              info,
-              lcBtn("btn-secondary btn-xs", "DELETE", () => {
-                void removeDoorDefinition(d.id).then(() => {
-                  syncActiveTailCustomDoors();
-                  renderContent();
-                });
-              })
-            );
-            doorStack.appendChild(row);
           }
         }
         listCard.appendChild(doorStack);
@@ -329,14 +347,18 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
             label: lbl,
             allFleets: doorAllFleets,
             fleets: Array.from(selectedDoorFleets)
-          }).then((created) => {
-            if (created) {
-              labelInput.value = "";
-              syncActiveTailCustomDoors();
-              showToast(`ADDED ${created.label}`, "success");
-              renderContent();
-            }
-          });
+          })
+            .then((created) => {
+              if (created) {
+                labelInput.value = "";
+                syncActiveTailCustomDoors();
+                showToast(`ADDED ${created.label}`, "success");
+                renderContent();
+              }
+            })
+            .catch((err: unknown) =>
+              showToast(err instanceof Error ? err.message : "SAVE FAILED", "error")
+            );
         });
         setNonDanglingText(addDoorBtn, "+ ADD DOOR / PANEL");
 
@@ -350,6 +372,16 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
       };
 
       const renderContent = (): void => {
+        const cfg = getLotoConfig();
+        const hasCompanyLoto =
+          cfg.lotoTypes.some(hasCompanyPackOwnership) ||
+          cfg.customFields.some(hasCompanyPackOwnership) ||
+          cfg.doorDefinitions.some(hasCompanyPackOwnership);
+        const hasPersonalCustomLoto =
+          cfg.lotoTypes.some((t) => !t.isBuiltIn && !hasCompanyPackOwnership(t)) ||
+          cfg.customFields.some((f) => !hasCompanyPackOwnership(f)) ||
+          cfg.doorDefinitions.some((d) => !hasCompanyPackOwnership(d));
+        shareQrBtn.classList.toggle("hidden", hasCompanyLoto && !hasPersonalCustomLoto);
         itemsTabBtn.classList.toggle("active", activeTab === "items");
         doorsTabBtn.classList.toggle("active", activeTab === "doors");
         contentWrap.innerHTML = "";
@@ -366,45 +398,37 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         renderContent();
       });
 
-      const utilZone = document.createElement("div");
-      utilZone.className = "loto-cfg-bottom-util";
-
-      const resetAllBtn = document.createElement("button");
-      resetAllBtn.type = "button";
-      resetAllBtn.className = "btn-danger btn-full";
-      resetAllBtn.id = "btn-loto-cfg-reset-all";
-      resetAllBtn.textContent = "RESET TO DEFAULTS";
-      resetAllBtn.addEventListener("click", () => {
-        void (async () => {
-          const ok = await openConfirmModal({
-            message:
-              "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
-            renderMessage: (msgEl) => {
-              msgEl.appendChild(document.createTextNode("RESET "));
-              appendAtomicCommaList(msgEl, [
-                "ALL LOTO ITEMS",
-                "DISPLAY FORMAT",
-                "AND CUSTOM DOORS"
-              ]);
-              appendNonDanglingText(msgEl, " TO DEFAULTS?");
-            },
-            confirmLabel: "RESET ALL",
-            cancelLabel: "CANCEL",
-            tone: "danger"
-          });
-          if (!ok) return;
-          await resetAllLotoConfigToDefault();
-          syncActiveTailCustomDoors();
-          showToast("ALL LOTO & DOOR SETTINGS RESET TO DEFAULTS", "info");
-          renderContent();
-        })();
-      });
-
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "btn-secondary btn-full";
-      doneBtn.textContent = "DONE";
-      doneBtn.addEventListener("click", handle.close);
+      const utilZone = lcEl("div", "loto-cfg-bottom-util");
+      const resetAllBtn = lcBtn(
+        "btn-danger btn-full",
+        "RESET TO DEFAULTS",
+        () => {
+          void (async () => {
+            const ok = await openConfirmModal({
+              message: "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
+              renderMessage: (msgEl) => {
+                msgEl.appendChild(document.createTextNode("RESET "));
+                appendAtomicCommaList(msgEl, [
+                  "ALL LOTO ITEMS",
+                  "DISPLAY FORMAT",
+                  "AND CUSTOM DOORS"
+                ]);
+                appendNonDanglingText(msgEl, " TO DEFAULTS?");
+              },
+              confirmLabel: "RESET ALL",
+              cancelLabel: "CANCEL",
+              tone: "danger"
+            });
+            if (!ok) return;
+            await resetAllLotoConfigToDefault();
+            syncActiveTailCustomDoors();
+            showToast("ALL LOTO & DOOR SETTINGS RESET TO DEFAULTS", "info");
+            renderContent();
+          })();
+        },
+        "btn-loto-cfg-reset-all"
+      );
+      const doneBtn = lcBtn("btn-secondary btn-full", "DONE", handle.close);
 
       utilZone.append(resetAllBtn, doneBtn);
       bodyEl.append(topTabs, ioRow, contentWrap, utilZone);

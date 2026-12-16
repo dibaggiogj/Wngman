@@ -62,7 +62,37 @@ function stopCameraTracks(stream: MediaStream | null): void {
   }
 }
 
-const makeSafeSlug = (fileBaseName: string): string => toQrSlug(fileBaseName, "downlock-item");
+function mkQrEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function decodeScaledJsQrSource(
+  source: CanvasImageSource,
+  srcW: number,
+  srcH: number,
+  maxSide: number,
+  canvas = document.createElement("canvas"),
+  ctx = canvas.getContext("2d", { willReadFrequently: true })
+): string | null {
+  if (!ctx) return null;
+  const scale = Math.min(1, maxSide / Math.max(srcW, srcH, 1));
+  const w = Math.max(1, Math.round(srcW * scale));
+  const h = Math.max(1, Math.round(srcH * scale));
+  canvas.width = w;
+  canvas.height = h;
+  ctx.drawImage(source, 0, 0, w, h);
+  const hit = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, {
+    inversionAttempts: "attemptBoth"
+  });
+  return hit?.data ? hit.data.trim() : null;
+}
 
 export async function shareSingleItemLibraryZipFallback(
   fileBaseName: string,
@@ -72,7 +102,7 @@ export async function shareSingleItemLibraryZipFallback(
     | { readonly kind: "loto_config"; readonly lotoConfig: LotoConfigRecord },
   gestureStartedAtMs = Date.now()
 ): Promise<void> {
-  const safeBase = makeSafeSlug(fileBaseName);
+  const safeBase = toQrSlug(fileBaseName, "downlock-item");
   const fileName = `${safeBase}.zip`;
   const manifest = {
     schema: "downlock_library_zip_v2" as const,
@@ -130,9 +160,8 @@ export function openQrShareCodeModal(options: {
       cleanupQrPrintSheet();
     },
     render: (bodyEl, handle) => {
-      const canvasWrap = document.createElement("div");
-      canvasWrap.className = "qr-canvas-wrap";
-      const canvas = document.createElement("canvas");
+      const canvasWrap = mkQrEl("div", "qr-canvas-wrap");
+      const canvas = mkQrEl("canvas");
       canvasWrap.appendChild(canvas);
 
       try {
@@ -146,37 +175,27 @@ export function openQrShareCodeModal(options: {
       bodyEl.appendChild(canvasWrap);
 
       if (options.subtitle) {
-        const subEl = document.createElement("div");
-        subEl.className = "muted";
-        subEl.style.fontSize = "0.75rem";
-        subEl.style.fontWeight = "800";
-        subEl.style.textAlign = "center";
-        subEl.textContent = options.subtitle;
+        const subEl = mkQrEl("div", "muted", options.subtitle);
+        subEl.style.cssText = "font-size:0.75rem;font-weight:800;text-align:center";
         bodyEl.appendChild(subEl);
       }
 
       let includeBackupChk: HTMLInputElement | null = null;
       if (options.printMeta?.backupCode) {
-        const chkRow = document.createElement("label");
-        chkRow.className = "qr-print-code-toggle";
-        includeBackupChk = document.createElement("input");
+        const chkRow = mkQrEl("label", "qr-print-code-toggle");
+        includeBackupChk = mkQrEl("input");
         includeBackupChk.type = "checkbox";
         includeBackupChk.checked = false;
         includeBackupChk.id = "chk-qr-print-backup-code";
-        const chkSpan = document.createElement("span");
-        chkSpan.textContent = "INCLUDE BACKUP TEXT CODE ON PRINTOUT";
-        chkRow.append(includeBackupChk, chkSpan);
+        chkRow.append(includeBackupChk, mkQrEl("span", undefined, "INCLUDE BACKUP TEXT CODE ON PRINTOUT"));
         bodyEl.appendChild(chkRow);
       }
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions qr-modal-actions";
+      const actions = mkQrEl("div", "modal-actions qr-modal-actions");
       const mkQrBtn = (id: string | undefined, txt: string, fn: () => void): HTMLButtonElement => {
-        const b = document.createElement("button");
+        const b = mkQrEl("button", "btn-secondary", txt);
         b.type = "button";
         if (id) b.id = id;
-        b.className = "btn-secondary";
-        b.textContent = txt;
         b.addEventListener("click", fn);
         return b;
       };
@@ -315,16 +334,7 @@ export async function decodeQrTextFromImageData(imageData: ImageData): Promise<s
 async function decodeQrFromPhotoFile(file: File): Promise<string | null> {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height, 1));
-    const w = Math.max(1, Math.round(bitmap.width * scale));
-    const h = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    return await decodeQrTextFromImageData(ctx.getImageData(0, 0, w, h));
+    return decodeScaledJsQrSource(bitmap, bitmap.width, bitmap.height, 1600);
   } finally {
     bitmap.close();
   }
@@ -384,50 +394,39 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
     },
     render: (bodyEl, handle) => {
       closeModalRef = handle.close;
-      const stage = document.createElement("div");
-      stage.className = "qr-scan-stage";
-
-      const video = document.createElement("video");
-      video.className = "qr-scan-video";
+      const stage = mkQrEl("div", "qr-scan-stage");
+      const video = mkQrEl("video", "qr-scan-video");
       video.autoplay = true;
       video.muted = true;
       video.playsInline = true;
       video.setAttribute("playsinline", "true");
+      stage.append(video, mkQrEl("div", "qr-scan-reticle"));
 
-      const reticle = document.createElement("div");
-      reticle.className = "qr-scan-reticle";
-      stage.append(video, reticle);
+      const statusEl = mkQrEl("div", "muted", "STARTING REAR CAMERA...");
+      statusEl.style.cssText = "text-align:center;font-size:0.78rem;font-weight:800";
 
-      const statusEl = document.createElement("div");
-      statusEl.className = "muted";
-      statusEl.style.textAlign = "center";
-      statusEl.style.fontSize = "0.78rem";
-      statusEl.style.fontWeight = "800";
-      statusEl.textContent = "STARTING REAR CAMERA...";
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions qr-scanner-actions";
+      const actions = mkQrEl("div", "modal-actions qr-scanner-actions");
       actions.dataset.singleRow = "true";
 
-      const photoScanBtn = document.createElement("button");
+      const photoScanBtn = mkQrEl("button", "btn-secondary", "SCAN FROM PHOTO");
       photoScanBtn.type = "button";
-      photoScanBtn.className = "btn-secondary";
-      photoScanBtn.textContent = "SCAN FROM PHOTO";
-
-      const closeBtn = document.createElement("button");
+      const closeBtn = mkQrEl("button", "btn-secondary", "CLOSE");
       closeBtn.type = "button";
-      closeBtn.className = "btn-secondary";
-      closeBtn.textContent = "CLOSE";
       closeBtn.addEventListener("click", handle.close);
 
       let lastRejectedRaw = "";
       let lastRejectedAt = 0;
 
+      const finishScan = async (afterClose: () => void): Promise<void> => {
+        await stopAllAsync();
+        handle.close();
+        afterClose();
+      };
+
       const applyRawText = async (rawValue: string): Promise<void> => {
         if (handlingDecode) return;
         const trimmedVal = rawValue.trim();
-        if (!trimmedVal) return;
-        if (trimmedVal === lastRejectedRaw && Date.now() - lastRejectedAt < 1_800) {
+        if (!trimmedVal || (trimmedVal === lastRejectedRaw && Date.now() - lastRejectedAt < 1_800)) {
           return;
         }
         const rejectScan = (errMsg: string, toastMsg = errMsg): void => {
@@ -438,11 +437,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           showToast(toastMsg, "error");
         };
 
-        // Pre-decode prefix gate: NEVER write non-DLCREW1 payloads to IDB inside SCAN CREW QR
-        if (
-          options.expectedKind === "crew_unlock" &&
-          !trimmedVal.startsWith("DLCREW1:")
-        ) {
+        if (options.expectedKind === "crew_unlock" && !trimmedVal.startsWith("DLCREW1:")) {
           rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
           return;
         }
@@ -461,13 +456,9 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
             }
             return;
           }
-          await stopAllAsync();
-          handle.close();
-          showToast(onlineRes.title, "success");
-          options.onDecoded?.({
-            ok: true,
-            kind: "crew_unlock",
-            title: onlineRes.title
+          await finishScan(() => {
+            showToast(onlineRes.title, "success");
+            options.onDecoded?.({ ok: true, kind: "crew_unlock", title: onlineRes.title });
           });
           return;
         }
@@ -475,9 +466,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         if (options.expectedKind !== "crew_unlock") {
           const zipUrlCheck = parseSafeLibraryZipUrl(trimmedVal);
           if (zipUrlCheck.kind === "valid_zip_url") {
-            await stopAllAsync();
-            handle.close();
-            openExternalZipUrlConfirmModal(zipUrlCheck);
+            await finishScan(() => openExternalZipUrlConfirmModal(zipUrlCheck));
             return;
           }
           if (zipUrlCheck.kind === "rejected_url") {
@@ -490,9 +479,9 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
               rejectScan(calcRes.error);
               return;
             }
-            await stopAllAsync();
-            handle.close();
-            void openImportFormulaPreviewModal(calcRes.draft);
+            await finishScan(() => {
+              void openImportFormulaPreviewModal(calcRes.draft);
+            });
             return;
           }
           if (isPhoneOrLinksQrText(trimmedVal)) {
@@ -502,9 +491,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
               return;
             }
             await Promise.all([ensurePhoneBookLoaded(), ensureQuickLinksLoaded()]);
-            await stopAllAsync();
-            handle.close();
-            openPhoneOrLinksQrPreviewModal(plRes.payload);
+            await finishScan(() => openPhoneOrLinksQrPreviewModal(plRes.payload));
             return;
           }
         }
@@ -512,17 +499,17 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         const decoded = await decodeAndApplyQrPayload(trimmedVal);
         if (!decoded.ok) {
           if (decoded.packCollision && options.expectedKind !== "crew_unlock") {
-            await stopAllAsync();
-            handle.close();
-            openDecodedQrCollisionModal({
-              ...(decoded.collisionKindLabel ? { kindLabel: decoded.collisionKindLabel } : {}),
-              ...(decoded.collisionSummary ? { itemSummary: decoded.collisionSummary } : {}),
-              applyPersonalCopy: async () => {
-                const res = await decodeAndApplyQrPayload(trimmedVal, { onPackCollision: "save_personal_copy" });
-                if (res.ok) options.onDecoded?.(res);
-                return res;
-              }
-            });
+            await finishScan(() =>
+              openDecodedQrCollisionModal({
+                ...(decoded.collisionKindLabel ? { kindLabel: decoded.collisionKindLabel } : {}),
+                ...(decoded.collisionSummary ? { itemSummary: decoded.collisionSummary } : {}),
+                applyPersonalCopy: async () => {
+                  const res = await decodeAndApplyQrPayload(trimmedVal, { onPackCollision: "save_personal_copy" });
+                  if (res.ok) options.onDecoded?.(res);
+                  return res;
+                }
+              })
+            );
             return;
           }
           rejectScan(decoded.error);
@@ -532,10 +519,10 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           rejectScan("SCAN A CREW ACCESS QR CODE", "NOT A CREW ACCESS QR");
           return;
         }
-        await stopAllAsync();
-        handle.close();
-        showToast(`IMPORTED: ${decoded.title}`, "success");
-        options.onDecoded?.(decoded);
+        await finishScan(() => {
+          showToast(`IMPORTED: ${decoded.title}`, "success");
+          options.onDecoded?.(decoded);
+        });
       };
 
       photoScanBtn.addEventListener("click", () => {
@@ -621,22 +608,15 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
               }
               if (!frameDetected && !stopped && !handlingDecode && workCtx) {
                 try {
-                  const scale = Math.min(
-                    1,
-                    1024 / Math.max(video.videoWidth, video.videoHeight)
+                  const hit = decodeScaledJsQrSource(
+                    video,
+                    video.videoWidth,
+                    video.videoHeight,
+                    1024,
+                    workCanvas,
+                    workCtx
                   );
-                  const sw = Math.max(1, Math.round(video.videoWidth * scale));
-                  const sh = Math.max(1, Math.round(video.videoHeight * scale));
-                  workCanvas.width = sw;
-                  workCanvas.height = sh;
-                  workCtx.drawImage(video, 0, 0, sw, sh);
-                  const frame = workCtx.getImageData(0, 0, sw, sh);
-                  const jsQrHit = jsQR(frame.data, sw, sh, {
-                    inversionAttempts: "attemptBoth"
-                  });
-                  if (jsQrHit?.data) {
-                    await applyRawText(jsQrHit.data);
-                  }
+                  if (hit) await applyRawText(hit);
                 } catch {
                   // Continue scanning next frame
                 }

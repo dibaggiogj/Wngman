@@ -94,11 +94,14 @@ import {
   buildUnifiedFullBackupZipBytes,
   inspectBackupFile
 } from "@features/backup-io/backup-io";
+import { openRemoveMasterPackConfirmModal } from "@features/backup-io/backup-modals";
 import {
   getInstalledCompanyPackCounts,
   removeInstalledMasterPack
 } from "@features/backup-io/pack-remove";
 import { purgeAllLocalDeviceStorage } from "@features/device-guides/device-guides";
+import { createEtopsControlExperienceBox } from "@pages/profile/profile-pack-onboarding";
+import { createHardenedClearStorageButton } from "@pages/profile/profile-storage-ui";
 import {
   decodeAndApplyQrPayload,
   encodeDocCardQrPayload,
@@ -578,5 +581,70 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
     expect(openAc.loto).toHaveLength(1);
     expect(getLotoTypeById("ltype_co_sleeve").category).toBe("device");
     expect(openAc.cowlDoorStates["door_co_fwd_ee"]).toBe("open");
+  });
+
+  it("wires locked ETOPS CONTROL UI, v2 NO ETOPS unlock keeping SHOW, and PROFILE -> BACKUP & STORAGE -> REMOVE MASTER PACK modal", async () => {
+    const etopsUi = createEtopsControlExperienceBox();
+    const storageFrag = createHardenedClearStorageButton({ onExportBackupFirst: () => {} });
+    document.body.append(etopsUi.boxEl, storageFrag);
+
+    const showBtn = document.getElementById("btn-etops-control-show") as HTMLButtonElement;
+    const hideBtn = document.getElementById("btn-etops-control-hide") as HTMLButtonElement;
+    const lockNote = document.getElementById("profile-etops-pack-lock-note")!;
+    const removeBlock = document.getElementById("profile-remove-pack-block")!;
+    const summaryEl = document.getElementById("profile-installed-pack-summary")!;
+
+    // 1. Pre-install: ETOPS CONTROL unlocked & REMOVE MASTER PACK block state-inapplicable hidden
+    expect(removeBlock.classList.contains("hidden")).toBe(true);
+    expect(hideBtn.getAttribute("aria-disabled")).toBeNull();
+    expect(lockNote.classList.contains("hidden")).toBe(true);
+    await setEtopsControlVisibility("hide");
+    expect(getEtopsControlVisibility()).toBe("hide");
+
+    // 2. Install ETOPS-enabled pack: forces SHOW, recesses HIDE (aria-disabled="true", not .disabled), reveals REMOVE MASTER PACK
+    const pkgV1 = await inspectBackupFile(await buildQ16gPackFile({ version: "1.4", etopsMode: "by_tail" }));
+    await applyCompanyPackRestore(pkgV1.companyPack!);
+
+    expect(showBtn.classList.contains("active")).toBe(true);
+    expect(hideBtn.classList.contains("is-locked")).toBe(true);
+    expect(hideBtn.disabled).toBe(false);
+    expect(hideBtn.getAttribute("aria-disabled")).toBe("true");
+    expect(lockNote.classList.contains("hidden")).toBe(false);
+    expect(lockNote.textContent).toBe("MANAGED BY COMPANY PACK");
+    expect(removeBlock.classList.contains("hidden")).toBe(false);
+    expect(summaryEl.textContent).toBe("INSTALLED PACK: APEX MAINT STANDARD • v1.4");
+
+    // Tapping recessed HIDE keeps SHOW and renders calm neutral toast
+    hideBtn.click();
+    expect(getEtopsControlVisibility()).toBe("show");
+    expect(document.body.textContent).toContain("ETOPS REQUIRED BY COMPANY PACK");
+
+    // 3. v2 pack switching to ETOPS DISABLED releases lock while keeping SHOW active
+    const pkgV2 = await inspectBackupFile(await buildQ16gPackFile({ version: "2.0", etopsMode: "none" }));
+    await applyCompanyPackRestore(pkgV2.companyPack!);
+    expect(isCompanyPackEtopsLocked()).toBe(false);
+    expect(getEtopsControlVisibility()).toBe("show");
+    expect(showBtn.classList.contains("active")).toBe(true);
+    expect(hideBtn.getAttribute("aria-disabled")).toBeNull();
+    expect(lockNote.classList.contains("hidden")).toBe(true);
+    expect(summaryEl.textContent).toBe("INSTALLED PACK: APEX MAINT STANDARD • v2.0");
+
+    // 4. Class 1 REMOVE MASTER PACK? modal renders exact counts + Blind-Reach buttons and removes pack
+    await openRemoveMasterPackConfirmModal();
+    expect(document.getElementById("remove-pack-counts-summary")?.textContent).toBe(
+      "2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS"
+    );
+    expect(document.getElementById("remove-pack-reassurance-copy")?.textContent).toContain(
+      "PERSONAL ITEMS, WORK HISTORY & OPEN AIRCRAFT STAY UNTOUCHED"
+    );
+    const cancelBtn = document.getElementById("btn-remove-pack-cancel") as HTMLButtonElement;
+    const confirmBtn = document.getElementById("btn-remove-pack-confirm") as HTMLButtonElement;
+    expect(cancelBtn.nextElementSibling).toBe(confirmBtn);
+    confirmBtn.click();
+    await new Promise((r) => setTimeout(r, 40));
+
+    expect(getInstalledCompanyPackSummary()).toBeNull();
+    expect(removeBlock.classList.contains("hidden")).toBe(true);
+    expect(getEtopsControlVisibility()).toBe("show");
   });
 });

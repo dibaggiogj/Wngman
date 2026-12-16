@@ -1,4 +1,5 @@
 import { getProfile } from "@entities/profile/store";
+import { ATA_CHAPTERS } from "@shared/config/constants";
 import {
   ALL_OEM_GROUPS,
   compareFleetModelNames,
@@ -12,6 +13,25 @@ import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export type LibrarySortMode = "ata" | "az" | "etops";
 export type LibraryDocViewMode = "folders" | "ata" | "az" | "etops";
+
+export function groupItemsByAta<T extends { readonly ataChapter: string }>(
+  items: readonly T[]
+): [string, T[]][] {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const key = item.ataChapter || "GENERAL";
+    const list = map.get(key) ?? [];
+    list.push(item);
+    map.set(key, list);
+  }
+  return Array.from(map.keys())
+    .sort((a, b) => {
+      const ia = ATA_CHAPTERS.indexOf(a);
+      const ib = ATA_CHAPTERS.indexOf(b);
+      return ia !== -1 && ib !== -1 ? ia - ib : ia !== -1 ? -1 : ib !== -1 ? 1 : a.localeCompare(b);
+    })
+    .map((k) => [k, map.get(k) ?? []]);
+}
 
 export function formatSortToggleLabel(mode: LibrarySortMode): string {
   if (mode === "etops") return "SORT: ETOPS";
@@ -138,6 +158,58 @@ export interface MultiFleetManufacturerSelectorOptions {
   readonly onRefresh: () => void;
 }
 
+function mkFmBtn(cls: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  b.textContent = text;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function appendOemAccordionList(
+  container: HTMLElement,
+  groups: readonly ActiveManufacturerFleetGroup[],
+  expandedOems: Set<string>,
+  onRefresh: () => void,
+  headTextOf: (grp: ActiveManufacturerFleetGroup) => { readonly label: string; readonly lit: boolean },
+  isFleetLit: (fl: string) => boolean,
+  onClickFleet: (fl: string) => void
+): void {
+  const accList = document.createElement("div");
+  accList.className = "oem-accordion-list";
+  for (const grp of groups) {
+    const isOpen = expandedOems.has(grp.id);
+    const acc = document.createElement("div");
+    acc.className = "oem-accordion";
+    const headInfo = headTextOf(grp);
+    const headBtn = mkFmBtn("oem-acc-head", "", () => {
+      if (expandedOems.has(grp.id)) expandedOems.delete(grp.id);
+      else expandedOems.add(grp.id);
+      onRefresh();
+    });
+    const leftSpan = document.createElement("span");
+    setNonDanglingText(leftSpan, headInfo.label);
+    if (headInfo.lit) leftSpan.style.color = "var(--accent-ink)";
+    const rightSpan = document.createElement("span");
+    setDisclosureChevron(rightSpan, isOpen);
+    headBtn.append(leftSpan, rightSpan);
+
+    const body = document.createElement("div");
+    body.className = isOpen ? "oem-acc-body" : "oem-acc-body hidden";
+    for (const fl of grp.fleets) {
+      body.appendChild(
+        mkFmBtn(isFleetLit(fl) ? "fleet-toggle-chip active" : "fleet-toggle-chip", fl, () =>
+          onClickFleet(fl)
+        )
+      );
+    }
+    acc.append(headBtn, body);
+    accList.appendChild(acc);
+  }
+  container.appendChild(accList);
+}
+
 export function renderMultiFleetManufacturerSelector(
   options: MultiFleetManufacturerSelectorOptions
 ): void {
@@ -146,91 +218,47 @@ export function renderMultiFleetManufacturerSelector(
 
   const topRow = document.createElement("div");
   topRow.className = "fleet-pill-row";
-
-  const allChip = document.createElement("button");
-  allChip.type = "button";
-  allChip.className = isAllSelected
-    ? "fleet-toggle-chip active"
-    : "fleet-toggle-chip";
-  allChip.textContent = options.allLabel;
-  allChip.addEventListener("click", () => {
-    options.onSetAllSelected(!isAllSelected);
-  });
-  topRow.appendChild(allChip);
+  topRow.appendChild(
+    mkFmBtn(
+      isAllSelected ? "fleet-toggle-chip active" : "fleet-toggle-chip",
+      options.allLabel,
+      () => options.onSetAllSelected(!isAllSelected)
+    )
+  );
   container.appendChild(topRow);
 
   const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
-
   if (groups.length === 0) {
     const empty = document.createElement("div");
     empty.className = "muted";
-    empty.style.fontSize = "0.74rem";
-    empty.style.fontWeight = "800";
+    empty.style.cssText = "font-size:0.74rem;font-weight:800";
     empty.textContent = "SELECT FLEETS IN PROFILE → MY FLEETS";
     container.appendChild(empty);
     return;
   }
 
-  const accList = document.createElement("div");
-  accList.className = "oem-accordion-list";
-
-  for (const grp of groups) {
-    const activeCount = isAllSelected
-      ? 0
-      : grp.fleets.filter((fl) => selectedFleets.has(fl)).length;
-    const isOpen = expandedOems.has(grp.id);
-
-    const acc = document.createElement("div");
-    acc.className = "oem-accordion";
-
-    const headBtn = document.createElement("button");
-    headBtn.type = "button";
-    headBtn.className = "oem-acc-head";
-    const leftSpan = document.createElement("span");
-    setNonDanglingText(
-      leftSpan,
-      activeCount > 0 ? `${grp.label} (${activeCount})` : grp.label
-    );
-    if (activeCount > 0) leftSpan.style.color = "var(--accent-ink)";
-
-    const rightSpan = document.createElement("span");
-    setDisclosureChevron(rightSpan, isOpen);
-    headBtn.append(leftSpan, rightSpan);
-
-    const body = document.createElement("div");
-    body.className = isOpen ? "oem-acc-body" : "oem-acc-body hidden";
-
-    for (const fl of grp.fleets) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      const isLit = !isAllSelected && selectedFleets.has(fl);
-      chip.className = isLit ? "fleet-toggle-chip active" : "fleet-toggle-chip";
-      chip.textContent = fl;
-      chip.addEventListener("click", () => {
-        if (isAllSelected) {
-          selectedFleets.clear();
-          selectedFleets.add(fl);
-          options.onSetAllSelected(false);
-          return;
-        }
-        if (selectedFleets.has(fl)) selectedFleets.delete(fl);
-        else selectedFleets.add(fl);
-        options.onRefresh();
-      });
-      body.appendChild(chip);
-    }
-
-    headBtn.addEventListener("click", () => {
-      if (expandedOems.has(grp.id)) expandedOems.delete(grp.id);
-      else expandedOems.add(grp.id);
+  appendOemAccordionList(
+    container,
+    groups,
+    expandedOems,
+    options.onRefresh,
+    (grp) => {
+      const cnt = isAllSelected ? 0 : grp.fleets.filter((fl) => selectedFleets.has(fl)).length;
+      return { label: cnt > 0 ? `${grp.label} (${cnt})` : grp.label, lit: cnt > 0 };
+    },
+    (fl) => !isAllSelected && selectedFleets.has(fl),
+    (fl) => {
+      if (isAllSelected) {
+        selectedFleets.clear();
+        selectedFleets.add(fl);
+        options.onSetAllSelected(false);
+        return;
+      }
+      if (selectedFleets.has(fl)) selectedFleets.delete(fl);
+      else selectedFleets.add(fl);
       options.onRefresh();
-    });
-
-    acc.append(headBtn, body);
-    accList.appendChild(acc);
-  }
-
-  container.appendChild(accList);
+    }
+  );
 }
 
 export interface LibraryDocFleetFilterOptions {
@@ -248,7 +276,6 @@ export function renderLibraryDocFleetFilterTabs(
   container.innerHTML = "";
 
   const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
-
   const validFleetSet = new Set<string>(groups.flatMap((g) => g.fleets));
   const resolvedPill =
     activePill === "ALL" || activePill === "GENERAL" || validFleetSet.has(activePill)
@@ -257,70 +284,28 @@ export function renderLibraryDocFleetFilterTabs(
 
   const topRow = document.createElement("div");
   topRow.className = "docs-filter-row";
-
   for (const topLabel of ["ALL", "GENERAL"] as const) {
-    const pBtn = document.createElement("button");
-    pBtn.type = "button";
-    pBtn.className =
-      resolvedPill === topLabel ? "doc-filter-pill active" : "doc-filter-pill";
-    pBtn.textContent = topLabel;
-    pBtn.addEventListener("click", () => {
-      options.onSelectPill(topLabel);
-    });
-    topRow.appendChild(pBtn);
+    topRow.appendChild(
+      mkFmBtn(
+        resolvedPill === topLabel ? "doc-filter-pill active" : "doc-filter-pill",
+        topLabel,
+        () => options.onSelectPill(topLabel)
+      )
+    );
   }
   container.appendChild(topRow);
-
   if (groups.length === 0) return;
 
-  const accList = document.createElement("div");
-  accList.className = "oem-accordion-list";
-
-  for (const grp of groups) {
-    const activeInGroup = grp.fleets.includes(resolvedPill) ? resolvedPill : "";
-    const isOpen = expandedOems.has(grp.id);
-
-    const acc = document.createElement("div");
-    acc.className = "oem-accordion";
-
-    const headBtn = document.createElement("button");
-    headBtn.type = "button";
-    headBtn.className = "oem-acc-head";
-    const leftSpan = document.createElement("span");
-    setNonDanglingText(
-      leftSpan,
-      activeInGroup ? `${grp.label} (${activeInGroup})` : grp.label
-    );
-    if (activeInGroup) leftSpan.style.color = "var(--accent-ink)";
-
-    const rightSpan = document.createElement("span");
-    setDisclosureChevron(rightSpan, isOpen);
-    headBtn.append(leftSpan, rightSpan);
-
-    const body = document.createElement("div");
-    body.className = isOpen ? "oem-acc-body" : "oem-acc-body hidden";
-
-    for (const fl of grp.fleets) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className =
-        resolvedPill === fl ? "fleet-toggle-chip active" : "fleet-toggle-chip";
-      chip.textContent = fl;
-      chip.addEventListener("click", () => {
-        options.onSelectPill(fl);
-      });
-      body.appendChild(chip);
-    }
-
-    headBtn.addEventListener("click", () => {
-      if (expandedOems.has(grp.id)) expandedOems.delete(grp.id);
-      else expandedOems.add(grp.id);
-      options.onRefresh();
-    });
-
-    acc.append(headBtn, body);
-    accList.appendChild(acc);
-  }
-
-  container.appendChild(accList);
+  appendOemAccordionList(
+    container,
+    groups,
+    expandedOems,
+    options.onRefresh,
+    (grp) => {
+      const hit = grp.fleets.includes(resolvedPill) ? resolvedPill : "";
+      return { label: hit ? `${grp.label} (${hit})` : grp.label, lit: Boolean(hit) };
+    },
+    (fl) => resolvedPill === fl,
+    (fl) => options.onSelectPill(fl)
+  );
 }

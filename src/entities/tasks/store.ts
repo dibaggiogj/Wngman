@@ -71,44 +71,45 @@ function normalizeAtaChapter(raw: string): string {
   return upper.slice(0, 36) || "GENERAL";
 }
 
+const upStr = (raw: unknown, max: number): string =>
+  String(raw ?? "").trim().toUpperCase().slice(0, max);
+
 export function sanitizeTaskRecord(
   input: Partial<TaskTemplateRecord> & { readonly title: string }
 ): TaskTemplateRecord | null {
-  const title = input.title.trim().toUpperCase().slice(0, 72);
+  const title = upStr(input.title, 72);
   if (!title) return null;
 
   const effectivity = Array.from(
-    new Set(
-      (input.effectivity ?? []).map((f) => normalizeFleetCode(f)).filter(Boolean)
-    )
+    new Set((input.effectivity ?? []).map((f) => normalizeFleetCode(f)).filter(Boolean))
   );
   const allFleets =
     input.allFleets !== undefined ? Boolean(input.allFleets) : effectivity.length === 0;
 
   const lotoSteps: TaskLotoStep[] = [];
   for (const s of input.lotoSteps ?? []) {
-    const rawLoc = String(s?.location ?? "").trim().toUpperCase().slice(0, 32);
-    const desc = String(s?.description ?? "").trim().toUpperCase().slice(0, 80);
+    const rawLoc = upStr(s?.location, 32);
+    const desc = upStr(s?.description, 80);
     if (!rawLoc && !desc && !s?.panel && !s?.gridLoc) continue;
 
     const typeId = String(s?.type || "cb");
-    const isCb = getLotoTypeById(typeId).category === "cb";
-    const cbCoords = isCb
-      ? resolveStructuredCbFields({
-          location: rawLoc,
-          panel: s?.panel,
-          gridRow: s?.gridRow,
-          gridCol: s?.gridCol,
-          gridLoc: s?.gridLoc
-        })
-      : null;
+    const cbCoords =
+      getLotoTypeById(typeId).category === "cb"
+        ? resolveStructuredCbFields({
+            location: rawLoc,
+            panel: s?.panel,
+            gridRow: s?.gridRow,
+            gridCol: s?.gridCol,
+            gridLoc: s?.gridLoc
+          })
+        : null;
     const loc = (cbCoords ? cbCoords.canonicalLocation : rawLoc).slice(0, 32) || "GENERAL";
 
     const customMap: Record<string, string> = {};
     if (s?.custom && typeof s.custom === "object") {
       for (const [k, v] of Object.entries(s.custom)) {
-        if (k.trim().toUpperCase() === "_ETOPS_SIG") continue;
-        const cleanVal = String(v ?? "").trim().toUpperCase().slice(0, 48);
+        if (upStr(k, 32) === "_ETOPS_SIG") continue;
+        const cleanVal = upStr(v, 48);
         if (cleanVal) customMap[k] = cleanVal;
       }
     }
@@ -128,39 +129,22 @@ export function sanitizeTaskRecord(
   const cowlSteps: TaskCowlDoorStep[] = [];
   for (const c of input.cowlSteps ?? []) {
     const cardId = String(c?.cardId ?? "").trim();
-    const label = String(c?.label ?? "").trim().toUpperCase().slice(0, 48);
-    if (!cardId || !label) continue;
-    if (cowlSteps.some((existing) => existing.cardId === cardId)) continue;
-    cowlSteps.push({
-      id: c?.id || makeId("tcowl"),
-      cardId,
-      label
-    });
+    const label = upStr(c?.label, 48);
+    if (cardId && label && !cowlSteps.some((ex) => ex.cardId === cardId)) {
+      cowlSteps.push({ id: c?.id || makeId("tcowl"), cardId, label });
+    }
   }
 
   const noteSteps: TaskNoteStep[] = [];
   for (const n of input.noteSteps ?? []) {
-    // Preserve intentional multi-line note text as a single checkable checklist row
-    const text = String(n?.text ?? "")
-      .replace(/\r\n/g, "\n")
-      .trim()
-      .toUpperCase()
-      .slice(0, 400);
-    if (!text) continue;
-    noteSteps.push({
-      id: n?.id || makeId("tnote"),
-      text
-    });
+    const text = String(n?.text ?? "").replace(/\r\n/g, "\n").trim().toUpperCase().slice(0, 400);
+    if (text) noteSteps.push({ id: n?.id || makeId("tnote"), text });
   }
 
   const packId = sanitizeOptionalPackId(input.packId);
   const packItemId = sanitizeOptionalPackItemId(input.packItemId);
-  const packBaselineFingerprint =
-    typeof input.packBaselineFingerprint === "string" &&
-    input.packBaselineFingerprint.trim().length > 0 &&
-    input.packBaselineFingerprint.length <= 65_536
-      ? input.packBaselineFingerprint.trim()
-      : undefined;
+  const rawFp = typeof input.packBaselineFingerprint === "string" ? input.packBaselineFingerprint.trim() : "";
+  const packBaselineFingerprint = rawFp && rawFp.length <= 65_536 ? rawFp : undefined;
 
   const resolvedScope =
     input.etopsScope && !isDefaultAllEtopsScope(input.etopsScope)
@@ -246,15 +230,20 @@ export function countFleetSpecificTasksHiddenWhenUnset(
   return tasksCache.filter((t) => !t.allFleets && matchesTaskSearch(t, q)).length;
 }
 
+function notifyTasksMutated(): void {
+  emitAppEvent("library_changed", { scope: "tasks" });
+  broadcastTabStoreMutation("tasks");
+}
+
 export async function saveTaskTemplate(
   draft: Omit<TaskTemplateRecord, "id" | "updatedAt"> & { readonly id?: string }
 ): Promise<TaskTemplateRecord | null> {
-  const prev = draft.id ? tasksCache.find((t) => t.id === draft.id) : undefined;
+  const prev = draft.id ? getTaskTemplateById(draft.id) : undefined;
   assertNotCompanyPackOwned(prev, "TASK");
   const {
-    packId: _ignorePackId,
-    packItemId: _ignorePackItemId,
-    packBaselineFingerprint: _ignorePackFp,
+    packId: _a,
+    packItemId: _b,
+    packBaselineFingerprint: _c,
     ...personalDraft
   } = draft;
   const record = sanitizeTaskRecord({
@@ -268,56 +257,20 @@ export async function saveTaskTemplate(
   if (!record) return null;
 
   await idbPut(IDB_STORES.TASK_TEMPLATES, record);
-  const existingIdx = tasksCache.findIndex((t) => t.id === record.id);
-  if (existingIdx !== -1) {
-    tasksCache = tasksCache.map((t, idx) => (idx === existingIdx ? record : t));
-  } else {
-    tasksCache = [...tasksCache, record];
-  }
-  emitAppEvent("library_changed", { scope: "tasks" });
-  broadcastTabStoreMutation("tasks");
+  tasksCache = [...tasksCache.filter((t) => t.id !== record.id), record];
+  notifyTasksMutated();
   return record;
 }
 
 export async function deleteTaskTemplate(taskId: string): Promise<void> {
-  const target = tasksCache.find((t) => t.id === taskId);
-  assertNotCompanyPackOwned(target, "TASK");
+  assertNotCompanyPackOwned(getTaskTemplateById(taskId), "TASK");
   await idbDelete(IDB_STORES.TASK_TEMPLATES, taskId);
   tasksCache = tasksCache.filter((t) => t.id !== taskId);
-  emitAppEvent("library_changed", { scope: "tasks" });
-  broadcastTabStoreMutation("tasks");
+  notifyTasksMutated();
 }
 
 export function exportTaskTemplatesSnapshot(): readonly TaskTemplateRecord[] {
   return [...tasksCache];
-}
-
-export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): string {
-  const scope = normalizeItemEtopsScope(task.etopsScope);
-  const override = task.etopsSignificantOverride ?? "auto";
-  return JSON.stringify({
-    title: task.title,
-    ataChapter: task.ataChapter,
-    allFleets: task.allFleets,
-    effectivity: [...task.effectivity].sort(),
-    ...(scope.etops && scope.nonEtops ? {} : { etopsScope: scope }),
-    ...(override !== "auto" ? { etopsSignificantOverride: override } : {}),
-    lotoSteps: task.lotoSteps.map((s) => ({
-      type: s.type,
-      location: s.location,
-      description: s.description,
-      panel: s.panel ?? "",
-      gridRow: s.gridRow ?? "",
-      gridCol: s.gridCol ?? "",
-      gridLoc: s.gridLoc ?? "",
-      custom: Object.keys(s.custom)
-        .filter((k) => k.trim().toUpperCase() !== "_ETOPS_SIG")
-        .sort()
-        .map((k) => [k, s.custom[k]])
-    })),
-    cowlSteps: task.cowlSteps.map((c) => [c.cardId, c.label]),
-    noteSteps: task.noteSteps.map((n) => n.text)
-  });
 }
 
 export type TaskConflictResolution = "keep_both" | "overwrite";

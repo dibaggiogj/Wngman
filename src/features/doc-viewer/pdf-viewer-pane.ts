@@ -28,7 +28,7 @@ export interface MountPdfViewerOptions {
   readonly rightControlsEl: HTMLElement;
   readonly contentHostEl: HTMLElement;
   readonly saveBtn: HTMLButtonElement;
-  readonly shareBtn: HTMLButtonElement;
+  readonly shareBtn: HTMLButtonElement | null;
   readonly fsBtn: HTMLButtonElement;
   readonly onOpenFullscreen: (scrollWrap: HTMLElement) => void;
 }
@@ -114,19 +114,27 @@ export function mountPdfViewerPane(
     }
   };
 
+  const mkEl = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    cls?: string,
+    txt?: string,
+    id?: string
+  ): HTMLElementTagNameMap[K] => {
+    const n = document.createElement(tag);
+    if (id) n.id = id;
+    if (cls) n.className = cls;
+    if (txt !== undefined) n.textContent = txt;
+    return n;
+  };
   const mkBtn = (cls: string, txt?: string, id?: string, aria?: string): HTMLButtonElement => {
-    const b = document.createElement("button");
+    const b = mkEl("button", cls, txt, id);
     b.type = "button";
-    if (id) b.id = id;
-    b.className = cls;
-    if (txt) b.textContent = txt;
     if (aria) b.setAttribute("aria-label", aria);
     return b;
   };
 
   // 1. PDF Navigation Row (PG X / N pill + Inline Jump + Return-to-Top + Search)
-  const navRow = document.createElement("div");
-  navRow.className = "pdf-nav-row";
+  const navRow = mkEl("div", "pdf-nav-row");
   navRow.dataset.singleRow = "true";
 
   const pagePillBtn = mkBtn(
@@ -138,24 +146,15 @@ export function mountPdfViewerPane(
   pagePillBtn.title = "JUMP TO PDF PAGE";
   pagePillBtn.disabled = true;
 
-  const jumpInlineWrap = document.createElement("div");
-  jumpInlineWrap.className = "pdf-jump-inline hidden";
-
-  const jumpInput = document.createElement("input");
+  const jumpInlineWrap = mkEl("div", "pdf-jump-inline hidden");
+  const jumpInput = mkEl("input", "pdf-jump-input tabular-nums", undefined, "inp-pdf-page-jump");
   jumpInput.type = "text";
-  jumpInput.id = "inp-pdf-page-jump";
-  jumpInput.className = "pdf-jump-input tabular-nums";
   jumpInput.inputMode = "numeric";
   jumpInput.setAttribute("autocorrect", "off");
   jumpInput.placeholder = "PG #";
   jumpInput.setAttribute("aria-label", "TARGET PDF PAGE NUMBER");
 
-  const jumpGoBtn = mkBtn(
-    "btn-primary pdf-jump-go-btn",
-    "GO TO PAGE",
-    "btn-pdf-page-go",
-    "GO TO PAGE"
-  );
+  const jumpGoBtn = mkBtn("btn-primary pdf-jump-go-btn", "GO TO PAGE", "btn-pdf-page-go", "GO TO PAGE");
   jumpGoBtn.title = "GO TO PAGE";
   jumpInlineWrap.append(jumpInput, jumpGoBtn);
 
@@ -179,32 +178,22 @@ export function mountPdfViewerPane(
     zoomLabelBtn,
     zoomInBtn,
     opts.saveBtn,
-    opts.shareBtn,
+    ...(opts.shareBtn ? [opts.shareBtn] : []),
     opts.fsBtn
   );
   opts.toolbarEl.insertBefore(navRow, opts.rightControlsEl);
 
   // 3. Slim Slide-Open PDF Search Strip
-  const searchStrip = document.createElement("div");
-  searchStrip.id = "pdf-search-strip";
-  searchStrip.className = "pdf-search-strip hidden";
-
-  const searchInput = document.createElement("input");
+  const searchStrip = mkEl("div", "pdf-search-strip hidden", undefined, "pdf-search-strip");
+  const searchInput = mkEl("input", "pdf-search-input", undefined, "inp-pdf-search");
   searchInput.type = "text";
-  searchInput.id = "inp-pdf-search";
-  searchInput.className = "pdf-search-input";
   searchInput.placeholder = "SEARCH PDF (2+ CHARS)...";
   searchInput.autocomplete = "off";
   searchInput.setAttribute("aria-label", "SEARCH PDF");
 
-  const searchControls = document.createElement("div");
-  searchControls.className = "pdf-search-controls";
+  const searchControls = mkEl("div", "pdf-search-controls");
   searchControls.dataset.singleRow = "true";
-
-  const searchStatusEl = document.createElement("span");
-  searchStatusEl.id = "pdf-search-status";
-  searchStatusEl.className = "pdf-search-status tabular-nums";
-  searchStatusEl.textContent = "0 / 0";
+  const searchStatusEl = mkEl("span", "pdf-search-status tabular-nums", "0 / 0", "pdf-search-status");
 
   const prevMatchBtn = mkBtn("btn-secondary btn-icon-sq", undefined, "btn-pdf-search-prev");
   setButtonIcon(prevMatchBtn, "chevronUp", "PREVIOUS MATCH");
@@ -214,35 +203,20 @@ export function mountPdfViewerPane(
   setButtonIcon(nextMatchBtn, "chevronDown", "NEXT MATCH");
   nextMatchBtn.disabled = true;
 
-  const closeSearchBtn = mkBtn(
-    "btn-secondary btn-icon-sq",
-    "✕",
-    "btn-pdf-search-close",
-    "CLOSE PDF SEARCH"
-  );
+  const closeSearchBtn = mkBtn("btn-secondary btn-icon-sq", "✕", "btn-pdf-search-close", "CLOSE PDF SEARCH");
   closeSearchBtn.title = "CLOSE PDF SEARCH";
 
-  searchControls.append(
-    searchStatusEl,
-    prevMatchBtn,
-    nextMatchBtn,
-    closeSearchBtn
-  );
+  searchControls.append(searchStatusEl, prevMatchBtn, nextMatchBtn, closeSearchBtn);
   searchStrip.append(searchInput, searchControls);
   opts.toolbarEl.insertAdjacentElement("afterend", searchStrip);
 
   // 4. Canvas Scroll Stage & Optional Notes
-  const scrollWrap = document.createElement("div");
-  scrollWrap.className = "pdf-canvas-scroll";
+  const scrollWrap = mkEl("div", "pdf-canvas-scroll");
   opts.contentHostEl.appendChild(scrollWrap);
-
   opts.fsBtn.addEventListener("click", () => opts.onOpenFullscreen(scrollWrap));
 
   if (opts.doc.notes) {
-    const noteBox = document.createElement("div");
-    noteBox.className = "doc-viewer-notes";
-    noteBox.textContent = `NOTES: ${opts.doc.notes}`;
-    opts.contentHostEl.appendChild(noteBox);
+    opts.contentHostEl.appendChild(mkEl("div", "doc-viewer-notes", `NOTES: ${opts.doc.notes}`));
   }
 
   const syncPagePillText = (): void => {
@@ -352,6 +326,27 @@ export function mountPdfViewerPane(
     void saveDocumentLastPage(opts.doc.id, targetPage);
   };
 
+  const resetSearchMatchesUi = (statusText: string): void => {
+    activeMatches = [];
+    activeMatchIdx = -1;
+    prevMatchBtn.disabled = true;
+    nextMatchBtn.disabled = true;
+    searchStatusEl.textContent = statusText;
+    clearHighlightOverlays();
+  };
+
+  const stepSearchMatch = (delta: 1 | -1): void => {
+    if (activeMatches.length === 0) return;
+    activeMatchIdx = stepPdfMatchIndex(activeMatchIdx, activeMatches.length, delta);
+    searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
+    void focusActiveSearchMatch(true);
+  };
+
+  const commitJumpInput = (): void => {
+    const parsed = Number.parseInt(jumpInput.value, 10);
+    commitPageJump(Number.isFinite(parsed) ? parsed : currentPage);
+  };
+
   pagePillBtn.addEventListener("click", () => {
     if (!pdfLoaded) return;
     jumpInput.spellcheck = false;
@@ -363,16 +358,12 @@ export function mountPdfViewerPane(
   });
 
   jumpGoBtn.addEventListener("pointerdown", (ev) => ev.preventDefault());
-  jumpGoBtn.addEventListener("click", () => {
-    const parsed = Number.parseInt(jumpInput.value, 10);
-    commitPageJump(Number.isFinite(parsed) ? parsed : currentPage);
-  });
+  jumpGoBtn.addEventListener("click", commitJumpInput);
 
   jumpInput.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") {
       ev.preventDefault();
-      const parsed = Number.parseInt(jumpInput.value, 10);
-      commitPageJump(Number.isFinite(parsed) ? parsed : currentPage);
+      commitJumpInput();
     } else if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
@@ -387,22 +378,16 @@ export function mountPdfViewerPane(
   });
 
   topBtn.addEventListener("click", () => {
-    if (!pdfLoaded) return;
-    commitPageJump(1, "auto");
+    if (pdfLoaded) commitPageJump(1, "auto");
   });
 
   const ensureSearchIndex = async (): Promise<PdfSearchIndex | null> => {
     if (cachedSearchIndex) return cachedSearchIndex;
     if (!activePdfDoc) return null;
-    if (!searchIndexPromise) {
-      searchIndexPromise = extractPdfDocumentSearchIndex(
-        activePdfDoc,
-        () => disposed
-      ).then((idx) => {
-        if (!disposed) cachedSearchIndex = idx;
-        return idx;
-      });
-    }
+    searchIndexPromise ??= extractPdfDocumentSearchIndex(activePdfDoc, () => disposed).then((idx) => {
+      if (!disposed) cachedSearchIndex = idx;
+      return idx;
+    });
     return searchIndexPromise;
   };
 
@@ -412,33 +397,19 @@ export function mountPdfViewerPane(
     if (disposed || !searchOpen || !index) return;
 
     if (!index.hasExtractableText) {
-      activeMatches = [];
-      activeMatchIdx = -1;
-      prevMatchBtn.disabled = true;
-      nextMatchBtn.disabled = true;
-      searchStatusEl.textContent = NO_SEARCHABLE_PDF_TEXT_MSG;
-      clearHighlightOverlays();
+      resetSearchMatchesUi(NO_SEARCHABLE_PDF_TEXT_MSG);
       return;
     }
 
     const q = searchInput.value.trim();
     if (q.length < 2) {
-      activeMatches = [];
-      activeMatchIdx = -1;
-      prevMatchBtn.disabled = true;
-      nextMatchBtn.disabled = true;
-      searchStatusEl.textContent = q.length === 1 ? "TYPE 2+ CHARS" : "0 / 0";
-      clearHighlightOverlays();
+      resetSearchMatchesUi(q.length === 1 ? "TYPE 2+ CHARS" : "0 / 0");
       return;
     }
 
     activeMatches = findPdfSearchMatches(index, q);
     if (activeMatches.length === 0) {
-      activeMatchIdx = -1;
-      prevMatchBtn.disabled = true;
-      nextMatchBtn.disabled = true;
-      searchStatusEl.textContent = "0 / 0";
-      clearHighlightOverlays();
+      resetSearchMatchesUi("0 / 0");
       return;
     }
 
@@ -460,12 +431,7 @@ export function mountPdfViewerPane(
     searchToggleBtn.classList.remove("active-chip");
     searchStrip.classList.add("hidden");
     searchInput.value = "";
-    activeMatches = [];
-    activeMatchIdx = -1;
-    prevMatchBtn.disabled = true;
-    nextMatchBtn.disabled = true;
-    searchStatusEl.textContent = "0 / 0";
-    clearHighlightOverlays();
+    resetSearchMatchesUi("0 / 0");
   };
 
   searchToggleBtn.addEventListener("click", () => {
@@ -484,9 +450,7 @@ export function mountPdfViewerPane(
   closeSearchBtn.addEventListener("click", closeSearchStrip);
 
   searchInput.addEventListener("input", () => {
-    if (searchDebounceTimer !== null) {
-      clearTimeout(searchDebounceTimer);
-    }
+    if (searchDebounceTimer !== null) clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(() => {
       searchDebounceTimer = null;
       activeMatchIdx = 0;
@@ -497,15 +461,7 @@ export function mountPdfViewerPane(
   searchInput.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") {
       ev.preventDefault();
-      if (activeMatches.length > 0) {
-        activeMatchIdx = stepPdfMatchIndex(
-          activeMatchIdx,
-          activeMatches.length,
-          ev.shiftKey ? -1 : 1
-        );
-        searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-        void focusActiveSearchMatch(true);
-      }
+      stepSearchMatch(ev.shiftKey ? -1 : 1);
     } else if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
@@ -513,19 +469,8 @@ export function mountPdfViewerPane(
     }
   });
 
-  prevMatchBtn.addEventListener("click", () => {
-    if (activeMatches.length === 0) return;
-    activeMatchIdx = stepPdfMatchIndex(activeMatchIdx, activeMatches.length, -1);
-    searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-    void focusActiveSearchMatch(true);
-  });
-
-  nextMatchBtn.addEventListener("click", () => {
-    if (activeMatches.length === 0) return;
-    activeMatchIdx = stepPdfMatchIndex(activeMatchIdx, activeMatches.length, 1);
-    searchStatusEl.textContent = `${activeMatchIdx + 1} / ${activeMatches.length}`;
-    void focusActiveSearchMatch(true);
-  });
+  prevMatchBtn.addEventListener("click", () => stepSearchMatch(-1));
+  nextMatchBtn.addEventListener("click", () => stepSearchMatch(1));
 
   const onScroll = (): void => {
     if (disposed || !pdfLoaded || isApplyingScale) return;
@@ -552,8 +497,12 @@ export function mountPdfViewerPane(
   };
   scrollWrap.addEventListener("scroll", onScroll, { passive: true });
 
+  const setStageMsg = (txt: string): void => {
+    scrollWrap.textContent = "";
+    scrollWrap.appendChild(mkEl("div", "empty-note", txt));
+  };
   void (async () => {
-    scrollWrap.innerHTML = `<div class="empty-note">RENDERING LOCAL PDF...</div>`;
+    setStageMsg("RENDERING LOCAL PDF...");
     try {
       const [buffer, pdfjs] = await Promise.all([
         readDocumentBinary(opts.doc.id),
@@ -561,7 +510,7 @@ export function mountPdfViewerPane(
       ]);
       if (disposed || !scrollWrap.isConnected) return;
       if (!buffer) {
-        scrollWrap.innerHTML = `<div class="empty-note">LOCAL PDF NOT FOUND</div>`;
+        setStageMsg("LOCAL PDF NOT FOUND");
         return;
       }
 
@@ -598,7 +547,7 @@ export function mountPdfViewerPane(
         onFatalCanvasError: () => {
           recordDiagnosticError("PDF_VIEWER", "CANVAS_2D_NULL");
           if (scrollWrap.isConnected) {
-            scrollWrap.innerHTML = `<div class="empty-note">CANVAS GRAPHICS MEMORY UNAVAILABLE — USE SHARE TO OPEN PDF NATIVELY</div>`;
+            setStageMsg("CANVAS GRAPHICS MEMORY UNAVAILABLE — USE SHARE TO OPEN PDF NATIVELY");
           }
         }
       });
@@ -636,7 +585,7 @@ export function mountPdfViewerPane(
     } catch {
       recordDiagnosticError("PDF_VIEWER", "RENDER_FAILED");
       if (scrollWrap.isConnected) {
-        scrollWrap.innerHTML = `<div class="empty-note">COULD NOT RENDER PDF — USE SHARE TO OPEN NATIVELY</div>`;
+        setStageMsg("COULD NOT RENDER PDF — USE SHARE TO OPEN NATIVELY");
       }
     }
   })();

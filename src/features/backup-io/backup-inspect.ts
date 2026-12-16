@@ -86,6 +86,23 @@ function formatProfilePreviewSummary(safePatch: SafeProfilePreferencePatch): str
   return icao ? `${namePart} (${icao})` : namePart;
 }
 
+function buildWorkspaceFields(ws: ValidatedWorkspaceJson) {
+  const { safePatch, certifications } = pickSafeImportedProfilePreferences(ws.profile);
+  const tasks = ws.tasks ?? [];
+  return {
+    summary: formatProfilePreviewSummary(safePatch),
+    fields: {
+      includesProfile: Boolean(ws.profile),
+      tasksCount: tasks.length,
+      certCardsCount: countConfiguredPortableCerts(certifications, safePatch.runTaxiExp),
+      openAircraftCount: ws.openAircraft?.length ?? 0,
+      workspace: ws,
+      tasks,
+      lotoConfig: ws.lotoConfig ?? null
+    }
+  };
+}
+
 function countConfiguredPortableCerts(
   certs: readonly CertificationCardPortable[] | undefined,
   runTaxiExp: string | undefined
@@ -218,33 +235,19 @@ async function inspectZipBackupBytes(
     const wsParsed = WorkspaceBackupJsonSchema.safeParse(
       parseJsonStrict(strFromU8(wsBytes), "WORKSPACE")
     );
-    if (!wsParsed.success) {
-      throw new Error("INVALID WORKSPACE.JSON INSIDE FULL BACKUP .ZIP");
-    }
-    const ws = wsParsed.data;
-    const { safePatch, certifications } = pickSafeImportedProfilePreferences(ws.profile);
+    if (!wsParsed.success) throw new Error("INVALID WORKSPACE.JSON INSIDE FULL BACKUP .ZIP");
+    const { summary, fields } = buildWorkspaceFields(wsParsed.data);
     const preparedDocs = unpackManifestDocs(fm.documents);
-    const preparedWallet: PreparedWalletPhoto[] = [];
-    for (const wp of fm.walletPhotos) {
-      const bytes = files[wp.zipEntryPath];
-      if (bytes && bytes.byteLength > 0) {
-        preparedWallet.push({ cardId: wp.cardId, side: wp.side, bytes });
-      }
-    }
-    const tasks = ws.tasks ?? [];
-    return makeInspectedPkg(fileName, "full_zip", formatProfilePreviewSummary(safePatch), {
+    const preparedWallet = fm.walletPhotos
+      .map((wp) => ({ cardId: wp.cardId, side: wp.side, bytes: files[wp.zipEntryPath]! }))
+      .filter((wp) => Boolean(wp.bytes && wp.bytes.byteLength > 0));
+    return makeInspectedPkg(fileName, "full_zip", summary, {
+      ...fields,
       isFullZipBackup: true,
-      includesProfile: Boolean(ws.profile),
       docsCount: preparedDocs.length,
-      tasksCount: tasks.length,
-      certCardsCount: countConfiguredPortableCerts(certifications, safePatch.runTaxiExp),
       walletPhotosCount: preparedWallet.length,
-      openAircraftCount: ws.openAircraft?.length ?? 0,
-      workspace: ws,
       folders: fm.folders,
       docs: preparedDocs,
-      tasks,
-      lotoConfig: ws.lotoConfig ?? null,
       walletPhotos: preparedWallet
     });
   }
@@ -288,18 +291,8 @@ function inspectJsonBackupText(
   if (obj.schema === "downlock_workspace_v2") {
     const wsCheck = WorkspaceBackupJsonSchema.safeParse(obj);
     if (!wsCheck.success) throw new Error("INVALID DOWNLOCK HUD WORKSPACE .JSON STRUCTURE");
-    const ws = wsCheck.data;
-    const { safePatch, certifications } = pickSafeImportedProfilePreferences(ws.profile);
-    const tasks = ws.tasks ?? [];
-    return makeInspectedPkg(fileName, "workspace_json", formatProfilePreviewSummary(safePatch), {
-      includesProfile: Boolean(ws.profile),
-      tasksCount: tasks.length,
-      certCardsCount: countConfiguredPortableCerts(certifications, safePatch.runTaxiExp),
-      openAircraftCount: ws.openAircraft?.length ?? 0,
-      workspace: ws,
-      tasks,
-      lotoConfig: ws.lotoConfig ?? null
-    });
+    const { summary, fields } = buildWorkspaceFields(wsCheck.data);
+    return makeInspectedPkg(fileName, "workspace_json", summary, fields);
   }
 
   if (obj.kind === "downlock_card_v2" && obj.doc) {

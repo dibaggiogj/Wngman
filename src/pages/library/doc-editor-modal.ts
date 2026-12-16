@@ -70,11 +70,10 @@ export function makeLibFieldGroup<T extends HTMLElement>(
 }
 
 export function buildAtaSelect(initialAta: string): HTMLSelectElement {
-  const select = document.createElement("select");
+  const select = makeLibEl("select");
   for (const ch of ATA_CHAPTERS) {
-    const opt = document.createElement("option");
+    const opt = makeLibEl("option", undefined, ch);
     opt.value = ch;
-    opt.textContent = ch;
     select.appendChild(opt);
   }
   if (ATA_CHAPTERS.includes(initialAta)) select.value = initialAta;
@@ -134,14 +133,13 @@ export function openDocumentEditorModal(
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
-      const modeTabs = document.createElement("div");
-      modeTabs.className = "mode-tabs";
+      const modeTabs = makeLibEl("div", "mode-tabs");
       const fileTabBtn = makeLibBtn("mode-tab-btn", "");
       setNonDanglingText(fileTabBtn, "PDF / IMAGE FILE");
       const cardTabBtn = makeLibBtn("mode-tab-btn", "QUICK REF CARD");
       modeTabs.append(fileTabBtn, cardTabBtn);
 
-      const titleInput = document.createElement("input");
+      const titleInput = makeLibEl("input");
       titleInput.type = "text";
       titleInput.maxLength = 80;
       titleInput.placeholder = "737NG PANEL BOOK";
@@ -151,11 +149,10 @@ export function openDocumentEditorModal(
       const ataSelect = buildAtaSelect(existing?.ataChapter ?? "GENERAL");
       const ataGroup = makeLibFieldGroup("ATA CHAPTER", ataSelect);
 
-      const folderSelect = document.createElement("select");
+      const folderSelect = makeLibEl("select");
       for (const fOpt of buildOrderedFolderSelectOptions()) {
-        const optEl = document.createElement("option");
+        const optEl = makeLibEl("option", undefined, fOpt.label);
         optEl.value = fOpt.id;
-        optEl.textContent = fOpt.label;
         folderSelect.appendChild(optEl);
       }
       folderSelect.value =
@@ -164,32 +161,30 @@ export function openDocumentEditorModal(
           : "";
       const folderGroup = makeLibFieldGroup("LIBRARY FOLDER", folderSelect, "sel-doc-folder");
 
-      const effGroup = document.createElement("div");
-      effGroup.className = "field-group";
-      const effLbl = document.createElement("label");
+      const effGroup = makeLibEl("div", "field-group");
+      const effLbl = makeLibEl("label");
       setTwoDisplayHeading(
         effLbl,
         "FLEET EFFECTIVITY",
         "(NOTE: GENERAL DOCS STAY IN LIBRARY ONLY, NOT QUICK REF)",
         " "
       );
-      const effHost = document.createElement("div");
+      const effHost = makeLibEl("div");
       effHost.style.cssText = "display:flex;flex-direction:column;gap:8px";
       effGroup.append(effLbl, effHost);
 
-      const dynamicZone = document.createElement("div");
+      const dynamicZone = makeLibEl("div");
       dynamicZone.style.cssText = "display:flex;flex-direction:column;gap:8px";
 
-      const cardTextarea = document.createElement("textarea");
+      const cardTextarea = makeLibEl("textarea");
       cardTextarea.rows = 6;
       cardTextarea.maxLength = 4_000;
       cardTextarea.placeholder = "ENTER QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
       cardTextarea.value = existing?.cardBody ?? "";
 
-      const fileStatusEl = document.createElement("div");
-      fileStatusEl.className = "empty-note";
+      const fileStatusEl = makeLibEl("div", "empty-note");
 
-      const notesInput = document.createElement("input");
+      const notesInput = makeLibEl("input");
       notesInput.type = "text";
       notesInput.maxLength = 240;
       notesInput.placeholder = "OPTIONAL CONTEXT NOTE...";
@@ -233,18 +228,10 @@ export function openDocumentEditorModal(
         dynamicZone.innerHTML = "";
 
         if (docMode === "file") {
-          const btnRow = document.createElement("div");
-          btnRow.className = "lib-io-bar";
-          const pickBtn = document.createElement("button");
-          pickBtn.type = "button";
-          pickBtn.className = "btn-secondary";
-          pickBtn.id = "btn-doc-add-file";
-          setNonDanglingText(pickBtn, "ADD PDF / IMAGE");
-          pickBtn.addEventListener("click", () => {
+          const btnRow = makeLibEl("div", "lib-io-bar");
+          const pickBtn = makeLibBtn("btn-secondary", "", () => {
             void (async () => {
-              const file = await pickLocalFile(
-                "application/pdf,image/*,.heic,.heif"
-              );
+              const file = await pickLocalFile("application/pdf,image/*,.heic,.heif");
               if (!file) return;
 
               let chosenBlob: Blob = file;
@@ -253,13 +240,10 @@ export function openDocumentEditorModal(
 
               const lowerName = chosenName.toLowerCase();
               const isHeicLike =
-                lowerName.endsWith(".heic") ||
-                lowerName.endsWith(".heif") ||
-                chosenMime.toLowerCase().includes("heic") ||
-                chosenMime.toLowerCase().includes("heif");
+                /\.hei[cf]$/i.test(lowerName) || /hei[cf]/i.test(chosenMime);
 
               if (isHeicLike) {
-                const canvas = document.createElement("canvas");
+                const canvas = makeLibEl("canvas");
                 let tempUrl = "";
                 try {
                   const bitmap =
@@ -269,27 +253,24 @@ export function openDocumentEditorModal(
                           tempUrl = URL.createObjectURL(file);
                           const img = new Image();
                           img.onload = (): void => resolve(img);
-                          img.onerror = (): void =>
-                            reject(new Error("HEIC_DECODE_UNSUPPORTED"));
+                          img.onerror = (): void => reject(new Error("HEIC_DECODE_UNSUPPORTED"));
                           img.src = tempUrl;
                         });
-                  const scale = Math.min(
-                    1,
-                    2048 / Math.max(bitmap.width, bitmap.height, 1)
-                  );
+                  const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height, 1));
                   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
                   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
                   const ctx = canvas.getContext("2d");
                   if (!ctx) throw new Error("CANVAS_2D_UNAVAILABLE");
                   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-                  if ("close" in bitmap && typeof bitmap.close === "function") {
-                    bitmap.close();
-                  }
+                  if ("close" in bitmap && typeof bitmap.close === "function") bitmap.close();
                   const encoded = await encodeCanvasToImageBlob(canvas);
                   chosenBlob = encoded.blob;
                   chosenMime = encoded.mimeType;
-                  const outExt = chosenMime.includes("webp") ? "webp" : "jpg";
-                  chosenName = truncateFileNamePreservingExt(chosenName, outExt, 64);
+                  chosenName = truncateFileNamePreservingExt(
+                    chosenName,
+                    chosenMime.includes("webp") ? "webp" : "jpg",
+                    64
+                  );
                 } catch {
                   showToast("UNSUPPORTED IMAGE FORMAT ON THIS BROWSER", "error");
                   return;
@@ -313,51 +294,48 @@ export function openDocumentEditorModal(
               pendingMime = chosenMime;
               pendingByteSize = chosenBlob.size;
               if (!titleInput.value.trim()) {
-                titleInput.value = file.name
-                  .replace(/\.[^.]+$/, "")
-                  .toUpperCase()
-                  .slice(0, 80);
+                titleInput.value = file.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 80);
               }
               updateFileStatusText();
             })();
-          });
+          }, "btn-doc-add-file");
+          setNonDanglingText(pickBtn, "ADD PDF / IMAGE");
 
-          const snapBtn = document.createElement("button");
-          snapBtn.type = "button";
-          snapBtn.className = "btn-notepad-cam";
-          snapBtn.id = "btn-doc-snap-photo";
+          const snapBtn = makeLibBtn(
+            "btn-notepad-cam",
+            "",
+            () => {
+              void loadLazyChunk("CAMERA_MODAL_DOC", () =>
+                import("@features/camera-media/camera-modal")
+              )
+                .then(({ openFullscreenCameraModal }) => {
+                  openFullscreenCameraModal({
+                    onCapture: (photo) => {
+                      pendingBytes = photo.blob;
+                      pendingMime = photo.mimeType;
+                      pendingByteSize = photo.blob.size;
+                      const ext = photo.mimeType.includes("png")
+                        ? "png"
+                        : photo.mimeType.includes("webp")
+                          ? "webp"
+                          : "jpg";
+                      pendingFileName = `diagram-${Date.now()}.${ext}`;
+                      updateFileStatusText();
+                    }
+                  });
+                })
+                .catch(() => showToast("CAMERA MODULE UNAVAILABLE", "error"));
+            },
+            "btn-doc-snap-photo"
+          );
           snapBtn.setAttribute("aria-label", "SNAP DIAGRAM PHOTO");
           snapBtn.appendChild(createUiIcon("camera"));
-          snapBtn.addEventListener("click", () => {
-            void loadLazyChunk("CAMERA_MODAL_DOC", () =>
-              import("@features/camera-media/camera-modal")
-            )
-              .then(({ openFullscreenCameraModal }) => {
-                openFullscreenCameraModal({
-                  onCapture: (photo) => {
-                    pendingBytes = photo.blob;
-                    pendingMime = photo.mimeType;
-                    pendingByteSize = photo.blob.size;
-                    const ext = photo.mimeType.includes("png")
-                      ? "png"
-                      : photo.mimeType.includes("webp")
-                        ? "webp"
-                        : "jpg";
-                    pendingFileName = `diagram-${Date.now()}.${ext}`;
-                    updateFileStatusText();
-                  }
-                });
-              })
-              .catch(() => showToast("CAMERA MODULE UNAVAILABLE", "error"));
-          });
           btnRow.append(pickBtn, snapBtn);
           updateFileStatusText();
           dynamicZone.append(btnRow, fileStatusEl);
         } else {
-          const cardLbl = document.createElement("label");
-          cardLbl.style.fontSize = "0.72rem";
-          cardLbl.style.fontWeight = "900";
-          cardLbl.className = "muted";
+          const cardLbl = makeLibEl("label", "muted");
+          cardLbl.style.cssText = "font-size:0.72rem;font-weight:900";
           setTwoDisplayHeading(
             cardLbl,
             "QUICK REF CARD BODY",
@@ -390,8 +368,7 @@ export function openDocumentEditorModal(
           hasPendingFile: pendingBytes !== null
         });
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
+      const actions = makeLibEl("div", "modal-actions");
       const cancelBtn = makeLibBtn("btn-secondary", "CANCEL");
       const saveBtn = makeLibBtn("btn-primary", "SAVE ON DEVICE");
 

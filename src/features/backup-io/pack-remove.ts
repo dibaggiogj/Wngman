@@ -1,8 +1,5 @@
 import {
-  getCompanyDocLocalPrefKey,
-  getRawLocalDocPrefsMaps,
   LOCAL_DOC_PREFS_IDB_KEY,
-  type StoredLocalDocLastPage,
   type StoredLocalDocPrefsRecord
 } from "@entities/docs/local-doc-prefs";
 import {
@@ -104,24 +101,10 @@ export async function removeInstalledMasterPack(): Promise<InstalledCompanyPackC
         : d
     );
 
-  const removedPrefKeys = new Set(
-    removedDocs
-      .map((d) => getCompanyDocLocalPrefKey(d))
-      .filter((k): k is string => Boolean(k))
-  );
-  const rawPrefs = getRawLocalDocPrefsMaps();
-  const nextPinned: Record<string, boolean> = {};
-  for (const [k, v] of Object.entries(rawPrefs.pinnedByKey)) {
-    if (!removedPrefKeys.has(k)) nextPinned[k] = v;
-  }
-  const nextLastPage: Record<string, StoredLocalDocLastPage> = {};
-  for (const [k, v] of Object.entries(rawPrefs.lastPageByKey)) {
-    if (!removedPrefKeys.has(k)) nextLastPage[k] = v;
-  }
   const prunedLocalDocPrefs: StoredLocalDocPrefsRecord = {
     key: LOCAL_DOC_PREFS_IDB_KEY,
-    pinnedByKey: nextPinned,
-    lastPageByKey: nextLastPage,
+    pinnedByKey: {},
+    lastPageByKey: {},
     updatedAt: nowMs
   };
 

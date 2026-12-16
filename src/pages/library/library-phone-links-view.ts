@@ -16,6 +16,7 @@ import {
   type QuickLinkRecord
 } from "@entities/docs/phone-links";
 import { getHomeStationIcao } from "@entities/profile/store";
+import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
 import {
   copyTextWithFallbackModal,
   openPhoneContactActionsSheet,
@@ -117,27 +118,12 @@ export interface LibraryPhoneLinksController {
 }
 
 function buildPhoneRow(contact: PhoneContactRecord): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "lib-quick-row lib-phone-row";
+  const row = makeLibEl("div", "lib-quick-row lib-phone-row");
   row.setAttribute("role", "listitem");
   row.dataset.contactId = contact.id;
 
-  const main = document.createElement("div");
-  main.className = "lib-phone-main";
-
-  const nameSpan = document.createElement("span");
-  nameSpan.className = "lib-phone-name";
-  nameSpan.textContent = contact.name;
-
-  const numBtn = document.createElement("button");
-  numBtn.type = "button";
-  numBtn.className = "lib-phone-num-btn slashed-nums";
-  numBtn.setAttribute("aria-label", `COPY NUMBER ${contact.number}`);
-  const numDigits = document.createElement("span");
-  numDigits.className = "lib-phone-num-digits slashed-nums";
-  numDigits.textContent = contact.number;
-  numBtn.appendChild(numDigits);
-  numBtn.addEventListener("click", () => {
+  const main = makeLibEl("div", "lib-phone-main");
+  const numBtn = makeLibBtn("lib-phone-num-btn slashed-nums", "", () => {
     void copyTextWithFallbackModal({
       text: contact.number,
       toastText: "NUMBER COPIED",
@@ -145,39 +131,24 @@ function buildPhoneRow(contact: PhoneContactRecord): HTMLElement {
       isNumeric: true
     });
   });
+  numBtn.setAttribute("aria-label", `COPY NUMBER ${contact.number}`);
+  numBtn.appendChild(makeLibEl("span", "lib-phone-num-digits slashed-nums", contact.number));
+  main.append(makeLibEl("span", "lib-phone-name", contact.name), numBtn);
 
-  main.append(nameSpan, numBtn);
-
-  const moreBtn = document.createElement("button");
-  moreBtn.type = "button";
-  moreBtn.className = "btn-secondary btn-icon-sq lib-quick-more-btn";
+  const moreBtn = makeLibBtn("btn-secondary btn-icon-sq lib-quick-more-btn", "", () =>
+    openPhoneContactActionsSheet(contact)
+  );
   setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${contact.name}`);
-  moreBtn.addEventListener("click", () => {
-    openPhoneContactActionsSheet(contact);
-  });
-
   row.append(main, moreBtn);
   return row;
 }
 
 function buildQuickLinkRow(link: QuickLinkRecord): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "lib-quick-row lib-link-row";
+  const row = makeLibEl("div", "lib-quick-row lib-link-row");
   row.setAttribute("role", "listitem");
   row.dataset.linkId = link.id;
 
-  const mainBtn = document.createElement("button");
-  mainBtn.type = "button";
-  mainBtn.className = "lib-link-row-btn";
-  mainBtn.setAttribute("aria-label", `OPEN LINK ${link.title}`);
-
-  const titleSpan = document.createElement("span");
-  titleSpan.className = "lib-link-title";
-  titleSpan.textContent = link.title;
-  mainBtn.appendChild(titleSpan);
-
-  // Synchronous click handler: 0 await before window.open so iOS/iPadOS pop-up blocker never trips
-  mainBtn.addEventListener("click", () => {
+  const mainBtn = makeLibBtn("lib-link-row-btn", "", () => {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       showToast("CONNECT TO INTERNET TO OPEN EXTERNAL LINK", "info", 4_000);
       return;
@@ -189,15 +160,13 @@ function buildQuickLinkRow(link: QuickLinkRecord): HTMLElement {
     }
     window.open(checked.url, "_blank", "noopener,noreferrer");
   });
+  mainBtn.setAttribute("aria-label", `OPEN LINK ${link.title}`);
+  mainBtn.appendChild(makeLibEl("span", "lib-link-title", link.title));
 
-  const moreBtn = document.createElement("button");
-  moreBtn.type = "button";
-  moreBtn.className = "btn-secondary btn-icon-sq lib-quick-more-btn";
+  const moreBtn = makeLibBtn("btn-secondary btn-icon-sq lib-quick-more-btn", "", () =>
+    openQuickLinkActionsSheet(link)
+  );
   setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${link.title}`);
-  moreBtn.addEventListener("click", () => {
-    openQuickLinkActionsSheet(link);
-  });
-
   row.append(mainBtn, moreBtn);
   return row;
 }
@@ -232,29 +201,29 @@ export function createLibraryPhoneLinksController(options: {
     tabs: readonly string[],
     activeTab: string | null
   ): HTMLElement => {
-    const bar = document.createElement("div");
-    bar.className = "lib-quick-cat-tabs";
-    bar.id = activeMode === "phone" ? "lib-phone-cat-tabs" : "lib-links-cat-tabs";
-    bar.setAttribute("role", "tablist");
-    bar.setAttribute(
-      "aria-label",
-      activeMode === "phone" ? "PHONE CATEGORIES" : "LINK CATEGORIES"
+    const bar = makeLibEl(
+      "div",
+      "lib-quick-cat-tabs",
+      undefined,
+      activeMode === "phone" ? "lib-phone-cat-tabs" : "lib-links-cat-tabs"
     );
+    bar.setAttribute("role", "tablist");
+    bar.setAttribute("aria-label", activeMode === "phone" ? "PHONE CATEGORIES" : "LINK CATEGORIES");
 
     for (const cat of tabs) {
-      const btn = document.createElement("button");
-      btn.type = "button";
       const isSelected = cat === activeTab;
-      btn.className = isSelected ? "lib-quick-cat-tab active" : "lib-quick-cat-tab";
+      const btn = makeLibBtn(
+        isSelected ? "lib-quick-cat-tab active" : "lib-quick-cat-tab",
+        cat,
+        () => {
+          if (selectedCategory === cat) return;
+          selectedCategory = cat;
+          render();
+        }
+      );
       btn.dataset.category = cat;
       btn.setAttribute("role", "tab");
       btn.setAttribute("aria-selected", isSelected ? "true" : "false");
-      btn.textContent = cat;
-      btn.addEventListener("click", () => {
-        if (selectedCategory === cat) return;
-        selectedCategory = cat;
-        render();
-      });
       bar.appendChild(btn);
     }
     return bar;
@@ -270,51 +239,31 @@ export function createLibraryPhoneLinksController(options: {
       mountedTopBarMode === activeMode &&
       mountedTopBar.parentElement === options.hostEl
     ) {
-      while (mountedTopBar.nextSibling) {
-        mountedTopBar.nextSibling.remove();
-      }
+      while (mountedTopBar.nextSibling) mountedTopBar.nextSibling.remove();
     } else {
       options.hostEl.textContent = "";
-      const topBar = document.createElement("div");
-      topBar.className = "lib-subview-bar";
+      const topBar = makeLibEl("div", "lib-subview-bar");
       topBar.dataset.singleRow = "true";
 
-      const backBtn = document.createElement("button");
-      backBtn.type = "button";
-      backBtn.id = "btn-lib-subview-back";
-      backBtn.className = "btn-secondary lib-subview-back-btn";
+      const backBtn = makeLibBtn("btn-secondary lib-subview-back-btn", "", close, "btn-lib-subview-back");
       backBtn.setAttribute("aria-label", "BACK TO LIBRARY");
-      backBtn.append(
-        createUiIcon("arrowLeft"),
-        Object.assign(document.createElement("span"), { textContent: "LIBRARY" })
-      );
-      backBtn.addEventListener("click", close);
-
-      const heading = document.createElement("h2");
-      heading.className = "lib-subview-title";
-      heading.textContent = isPhone ? "PHONE" : "LINKS";
+      backBtn.append(createUiIcon("arrowLeft"), makeLibEl("span", undefined, "LIBRARY"));
 
       const switchToPersonalAfterAdd = (): void => {
         selectedCategory = PERSONAL_PHONE_LINK_CATEGORY;
         render();
       };
+      const addBtn = makeLibBtn(
+        "btn-primary lib-subview-add-btn",
+        "+ ADD",
+        () => {
+          if (isPhone) openPhoneContactEditorModal(undefined, switchToPersonalAfterAdd);
+          else openQuickLinkEditorModal(undefined, switchToPersonalAfterAdd);
+        },
+        "btn-lib-subview-add"
+      );
 
-      const openAddModal = (): void => {
-        if (isPhone) {
-          openPhoneContactEditorModal(undefined, switchToPersonalAfterAdd);
-        } else {
-          openQuickLinkEditorModal(undefined, switchToPersonalAfterAdd);
-        }
-      };
-
-      const addBtn = document.createElement("button");
-      addBtn.type = "button";
-      addBtn.id = "btn-lib-subview-add";
-      addBtn.className = "btn-primary lib-subview-add-btn";
-      addBtn.textContent = "+ ADD";
-      addBtn.addEventListener("click", openAddModal);
-
-      topBar.append(backBtn, heading, addBtn);
+      topBar.append(backBtn, makeLibEl("h2", "lib-subview-title", isPhone ? "PHONE" : "LINKS"), addBtn);
       options.hostEl.appendChild(topBar);
       mountedTopBar = topBar;
       mountedTopBarMode = activeMode;
@@ -338,15 +287,11 @@ export function createLibraryPhoneLinksController(options: {
       });
       selectedCategory = derived.activeCategory;
       if (derived.showCategoryTabs) {
-        options.hostEl.appendChild(
-          buildCategoryTabBar(derived.categoryTabs, derived.activeCategory)
-        );
+        options.hostEl.appendChild(buildCategoryTabBar(derived.categoryTabs, derived.activeCategory));
       }
       if (derived.activeEntries.length === 0) {
-        const emptyBox = document.createElement("div");
-        emptyBox.className = "empty-note lib-quick-empty";
-        const line = document.createElement("div");
-        line.className = "lib-quick-empty-line";
+        const emptyBox = makeLibEl("div", "empty-note lib-quick-empty");
+        const line = makeLibEl("div", "lib-quick-empty-line");
         setTwoDisplayHeading(
           line,
           derived.totalStoredCount > 0 && stationIcao
@@ -359,13 +304,9 @@ export function createLibraryPhoneLinksController(options: {
         options.hostEl.appendChild(emptyBox);
         return;
       }
-      const table = document.createElement("div");
-      table.className = "lib-quick-table";
-      table.id = tableId;
+      const table = makeLibEl("div", "lib-quick-table", undefined, tableId);
       table.setAttribute("role", "list");
-      for (const item of derived.activeEntries) {
-        table.appendChild(buildRowFn(item));
-      }
+      for (const item of derived.activeEntries) table.appendChild(buildRowFn(item));
       options.hostEl.appendChild(table);
     };
 

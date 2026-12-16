@@ -1,6 +1,12 @@
 import type { AircraftConflictResolution } from "@entities/aircraft/aircraft-restore";
-import { isCrewUnlocked, isProfileUnlocked } from "@entities/profile/store";
-import type { TaskConflictResolution } from "@entities/tasks/store";
+import { getAllDocuments } from "@entities/docs/store";
+import { getInstalledCompanyPackSummary } from "@entities/profile/company-pack-prefs";
+import {
+  getCertificationCards,
+  isCrewUnlocked,
+  isProfileUnlocked
+} from "@entities/profile/store";
+import { getAllTaskTemplates, type TaskConflictResolution } from "@entities/tasks/store";
 import {
   applyCompanyPackRestore,
   applyInspectedBackup,
@@ -19,10 +25,15 @@ import {
   openInstalledCompanyPackReleaseNotesModal,
   renderCompanyPackChangelogSection
 } from "@features/backup-io/pack-changelog";
+import {
+  getInstalledCompanyPackCounts,
+  removeInstalledMasterPack
+} from "@features/backup-io/pack-remove";
 import { emitAppEvent } from "@shared/lib/events";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   appendAtomicCommaList,
+  appendNonDanglingText,
   setNonDanglingText,
   setTwoDisplayHeading
 } from "@shared/ui/two-display-text";
@@ -53,6 +64,12 @@ function makeModalBtn(
   return btn;
 }
 
+function mkSpan(className: string, text: string): HTMLSpanElement {
+  const s = document.createElement("span");
+  s.className = className;
+  s.textContent = text;
+  return s;
+}
 function mkDiv(className: string, id?: string, text?: string): HTMLDivElement {
   const d = document.createElement("div");
   if (id) d.id = id;
@@ -97,8 +114,7 @@ function openThreeChoiceConflictModal<T extends string>(cfg: {
       closeOnBackdrop: false,
       onClose: () => finish("cancel"),
       render: (bodyEl, handle) => {
-        const msg = document.createElement("div");
-        msg.className = "modal-message";
+        const msg = mkDiv("modal-message");
         cfg.renderMessage(msg);
 
         const actions = mkDiv("modal-actions");
@@ -113,20 +129,18 @@ function openThreeChoiceConflictModal<T extends string>(cfg: {
   });
 }
 
+const renderConflictingTasksList = (lead: string, titles: readonly string[]) => (msg: HTMLElement): void => {
+  msg.appendChild(document.createTextNode(`${titles.length} ${lead}: `));
+  appendAtomicCommaList(msg, titles.slice(0, 5));
+};
+
 export function openTaskRestoreConflictModal(
   conflictingTitles: readonly string[]
 ): Promise<TaskConflictResolution | "cancel"> {
   return openThreeChoiceConflictModal({
     modalId: "backup-task-conflict-modal",
     title: "MODIFIED LOCAL TASKS FOUND",
-    renderMessage: (msg) => {
-      msg.appendChild(
-        document.createTextNode(
-          `${conflictingTitles.length} LOCAL TASK(S) DIFFER FROM THIS BACKUP: `
-        )
-      );
-      appendAtomicCommaList(msg, conflictingTitles.slice(0, 5));
-    },
+    renderMessage: renderConflictingTasksList("LOCAL TASK(S) DIFFER FROM THIS BACKUP", conflictingTitles),
     primaryId: "btn-task-conflict-keep-both",
     primaryLabel: "KEEP BOTH",
     primaryValue: "keep_both",
@@ -162,14 +176,7 @@ export function openCompanyPackTaskConflictModal(
   return openThreeChoiceConflictModal({
     modalId: "company-pack-task-conflict-modal",
     title: "MODIFIED LOCAL TASKS FOUND",
-    renderMessage: (msg) => {
-      msg.appendChild(
-        document.createTextNode(
-          `${conflictingTitles.length} LOCALLY EDITED TASK(S) DIFFER FROM THIS PACK: `
-        )
-      );
-      appendAtomicCommaList(msg, conflictingTitles.slice(0, 5));
-    },
+    renderMessage: renderConflictingTasksList("LOCALLY EDITED TASK(S) DIFFER FROM THIS PACK", conflictingTitles),
     cancelId: "btn-pack-task-cancel",
     primaryId: "btn-pack-task-keep-mine",
     primaryLabel: "KEEP MINE",
@@ -244,6 +251,29 @@ function openSettledPreviewModal(
   });
 }
 
+function bindGuardedPrimaryPair(
+  cancelBtn: HTMLButtonElement,
+  primaryBtn: HTMLButtonElement,
+  run: () => Promise<boolean>,
+  onErr: (err: unknown) => void
+): HTMLDivElement {
+  const actions = mkDiv("modal-actions");
+  primaryBtn.addEventListener("click", () => {
+    primaryBtn.disabled = true;
+    cancelBtn.disabled = true;
+    void run()
+      .then((keepDisabled) => {
+        if (!keepDisabled) {
+          primaryBtn.disabled = false;
+          cancelBtn.disabled = false;
+        }
+      })
+      .catch(onErr);
+  });
+  actions.append(cancelBtn, primaryBtn);
+  return actions;
+}
+
 export async function openCompanyPackPreviewModal(
   pkg: InspectedBackupPackage
 ): Promise<BackupRestoreSummary | null> {
@@ -284,32 +314,26 @@ export async function openCompanyPackPreviewModal(
             `FILE: ${pkg.fileName.toUpperCase()} • ${diff.activeDocsCount} DOCS • ${diff.activeTasksCount} TASKS • ${diff.activePhonesCount} PHONE • ${diff.activeLinksCount} LINKS`
           );
 
-          const actions = mkDiv("modal-actions");
           const cancelBtn = makeModalBtn("btn-company-pack-cancel", "btn-secondary", "CANCEL", () =>
             finish(null, handle.close)
           );
-          const installBtn = makeModalBtn("btn-company-pack-install", "btn-primary", "INSTALL PACK", () => {
-            installBtn.disabled = true;
-            cancelBtn.disabled = true;
-            void (async () => {
-              try {
-                const res = await applyCompanyPackRestore(companyPack, {
-                  resolveCompanyPackTaskConflict: openCompanyPackTaskConflictModal
-                });
-                if (res.cancelled) {
-                  installBtn.disabled = false;
-                  cancelBtn.disabled = false;
-                  return;
-                }
-                renderCompletionStage(res);
-              } catch (err: unknown) {
-                handle.close();
-                openDamagedBackupErrorModal(
-                  err instanceof Error ? err.message : "COMPANY PACK INSTALL FAILED"
-                );
-              }
-            })();
-          });
+          const installBtn = makeModalBtn("btn-company-pack-install", "btn-primary", "INSTALL PACK");
+          const actions = bindGuardedPrimaryPair(
+            cancelBtn,
+            installBtn,
+            async () => {
+              const res = await applyCompanyPackRestore(companyPack, {
+                resolveCompanyPackTaskConflict: openCompanyPackTaskConflictModal
+              });
+              if (res.cancelled) return false;
+              renderCompletionStage(res);
+              return true;
+            },
+            (err) => {
+              handle.close();
+              openDamagedBackupErrorModal(err instanceof Error ? err.message : "COMPANY PACK INSTALL FAILED");
+            }
+          );
 
           const changelogSection = renderCompanyPackChangelogSection({
             isUpdateInstall: diff.isUpdateInstall,
@@ -319,12 +343,9 @@ export async function openCompanyPackPreviewModal(
             payload: companyPack
           });
 
-          actions.append(cancelBtn, installBtn);
           bodyEl.append(headBanner, profileBanner);
           if (p.v2DeltaNotice) {
-            bodyEl.appendChild(
-              mkDiv("backup-preview-file-meta slashed-nums", "company-pack-preview-delta", p.v2DeltaNotice)
-            );
+            bodyEl.appendChild(mkDiv("backup-preview-file-meta slashed-nums", "company-pack-preview-delta", p.v2DeltaNotice));
           }
           bodyEl.appendChild(diffBanner);
           if (changelogSection.childElementCount > 0) bodyEl.appendChild(changelogSection);
@@ -383,38 +404,26 @@ export function openBackupPreviewModal(
     (bodyEl, handle, finish) => {
         const renderPreviewStage = (): void => {
           bodyEl.textContent = "";
-          const actions = mkDiv("modal-actions");
           const cancelBtn = makeModalBtn("btn-backup-preview-cancel", "btn-secondary", "CANCEL", () =>
             finish(null, handle.close)
           );
-          const restoreBtn = makeModalBtn(
-            "btn-restore-my-workspace",
-            "btn-primary",
-            "RESTORE MY WORKSPACE",
-            () => {
-              restoreBtn.disabled = true;
-              cancelBtn.disabled = true;
-              void (async () => {
-                try {
-                  const res = await applyInspectedBackup(pkg, createInteractiveBackupRestoreOptions());
-                  if (res.cancelled) {
-                    restoreBtn.disabled = false;
-                    cancelBtn.disabled = false;
-                    return;
-                  }
-                  if (isProfileUnlocked()) emitAppEvent("navigate", { page: "home" });
-                  renderCompletionStage(res);
-                } catch (err: unknown) {
-                  handle.close();
-                  openDamagedBackupErrorModal(
-                    err instanceof Error ? err.message : "BACKUP RESTORE FAILED"
-                  );
-                }
-              })();
+          const restoreBtn = makeModalBtn("btn-restore-my-workspace", "btn-primary", "RESTORE MY WORKSPACE");
+          const actions = bindGuardedPrimaryPair(
+            cancelBtn,
+            restoreBtn,
+            async () => {
+              const res = await applyInspectedBackup(pkg, createInteractiveBackupRestoreOptions());
+              if (res.cancelled) return false;
+              if (isProfileUnlocked()) emitAppEvent("navigate", { page: "home" });
+              renderCompletionStage(res);
+              return true;
+            },
+            (err) => {
+              handle.close();
+              openDamagedBackupErrorModal(err instanceof Error ? err.message : "BACKUP RESTORE FAILED");
             }
           );
 
-          actions.append(cancelBtn, restoreBtn);
           bodyEl.append(
             mkDiv(
               "backup-preview-summary slashed-nums",
@@ -484,4 +493,126 @@ export async function openGuidedBackupRestoreFlow(
     );
     return null;
   }
+}
+
+export async function openRemoveMasterPackConfirmModal(): Promise<void> {
+  const summary = getInstalledCompanyPackSummary();
+  if (!summary) return;
+  const counts = await getInstalledCompanyPackCounts();
+
+  openCustomModal({
+    id: "remove-master-pack-modal",
+    title: "REMOVE MASTER PACK?",
+    size: "sm",
+    closeOnBackdrop: false,
+    render: (bodyEl, handle) => {
+      const countsEl = mkDiv(
+        "backup-preview-summary slashed-nums",
+        "remove-pack-counts-summary"
+      );
+      countsEl.textContent = `${counts.docs} DOCS, ${counts.tasks} TASKS, ${counts.lotoItems} LOTO ITEMS, ${counts.contactsAndLinks} CONTACTS/LINKS, ${counts.tails} TAILS`;
+
+      const reassureEl = mkDiv(
+        "modal-message",
+        "remove-pack-reassurance-copy",
+        "PERSONAL ITEMS, WORK HISTORY & OPEN AIRCRAFT STAY UNTOUCHED"
+      );
+
+      const cancelBtn = makeModalBtn("btn-remove-pack-cancel", "btn-secondary", "CANCEL", handle.close);
+      const confirmBtn = makeModalBtn("btn-remove-pack-confirm", "btn-primary", "REMOVE MASTER PACK");
+      const actionsEl = bindGuardedPrimaryPair(
+        cancelBtn,
+        confirmBtn,
+        async () => {
+          await removeInstalledMasterPack();
+          handle.close();
+          showToast("COMPANY MASTER PACK REMOVED", "info");
+          return true;
+        },
+        (err) => {
+          confirmBtn.disabled = false;
+          cancelBtn.disabled = false;
+          showToast(err instanceof Error ? err.message : "REMOVE MASTER PACK FAILED", "error");
+        }
+      );
+      actionsEl.classList.add("lib-blind-reach-actions");
+      bodyEl.append(countsEl, reassureEl, actionsEl);
+    }
+  });
+}
+
+export function openClearLocalStorageConfirmModal(options: {
+  readonly onExportBackupFirst: () => Promise<void> | void;
+  readonly onPurgeStorage: () => Promise<void>;
+}): void {
+  const certCardsCount = getCertificationCards().filter(
+    (c) => !c.isBuiltIn || Boolean(c.expDate || c.hasFront || c.hasBack)
+  ).length;
+  openCustomModal({
+    id: "clear-local-storage-modal",
+    title: "CLEAR LOCAL STORAGE",
+    size: "sm",
+    closeOnBackdrop: false,
+    render: (bodyEl, handle) => {
+      const msgEl = mkDiv("modal-message");
+      msgEl.appendChild(document.createTextNode("ERASE "));
+      appendAtomicCommaList(msgEl, [
+        "ALL LOCAL PHOTOS",
+        "DOCUMENTS",
+        "TASKS",
+        "CERT CARDS",
+        "ETOPS MEMORY",
+        "AND SETTINGS"
+      ]);
+      appendNonDanglingText(msgEl, " ON THIS DEVICE?");
+
+      const countsGrid = mkDiv("clear-storage-counts-grid slashed-nums");
+      for (const [lbl, val] of [
+        ["DOCS", String(getAllDocuments().length)],
+        ["TASKS", String(getAllTaskTemplates().length)],
+        ["CERT CARDS", String(certCardsCount)],
+        ["CREW ACCESS", isCrewUnlocked() ? "ACTIVE" : "NONE"]
+      ] as const) {
+        const cell = mkDiv("clear-storage-count-box");
+        cell.append(
+          mkSpan(
+            val === "0" || val === "NONE"
+              ? "clear-storage-count-val is-zero"
+              : "clear-storage-count-val",
+            val
+          ),
+          mkSpan("clear-storage-count-lbl", lbl)
+        );
+        countsGrid.appendChild(cell);
+      }
+
+      const exportFirstBtn = makeModalBtn(
+        "btn-clear-modal-export-first",
+        "btn-secondary btn-full",
+        "SAVE BACKUP (.ZIP) FIRST",
+        () => {
+          void options.onExportBackupFirst();
+        }
+      );
+      const cancelBtn = makeModalBtn("btn-clear-modal-cancel", "btn-secondary", "CANCEL", handle.close);
+      const eraseBtn = makeModalBtn("btn-clear-modal-erase", "btn-danger", "ERASE LOCAL STORAGE");
+      const actionsEl = bindGuardedPrimaryPair(
+        cancelBtn,
+        eraseBtn,
+        async () => {
+          exportFirstBtn.disabled = true;
+          await options.onPurgeStorage();
+          handle.close();
+          showToast("LOCAL STORAGE RESET COMPLETE", "info");
+          return true;
+        },
+        () => {
+          exportFirstBtn.disabled = false;
+          eraseBtn.disabled = false;
+          cancelBtn.disabled = false;
+        }
+      );
+      bodyEl.append(msgEl, countsGrid, exportFirstBtn, actionsEl);
+    }
+  });
 }

@@ -145,6 +145,15 @@ function matchesFleetPill(doc: LocalDocumentMeta, pillUpper: string): boolean {
   return true;
 }
 
+function cleanDocScope(
+  isGeneral: boolean,
+  rawScope: EtopsScopeValue | undefined
+): EtopsScopeValue | undefined {
+  return !isGeneral && rawScope && !isDefaultAllEtopsScope(rawScope)
+    ? normalizeItemEtopsScope(rawScope)
+    : undefined;
+}
+
 export async function initDocsStore(): Promise<readonly LocalDocumentMeta[]> {
   await Promise.all([initFoldersCache(), initLocalDocPrefsStore()]);
   const stored = await idbGetAll<Partial<LocalDocumentMeta>>(IDB_STORES.DOCS_META);
@@ -159,10 +168,7 @@ export async function initDocsStore(): Promise<readonly LocalDocumentMeta[]> {
           ? Math.floor(d.lastPage)
           : undefined;
       const { lastPage: _rawLastPage, etopsScope: rawScope, ...rest } = d;
-      const cleanScope =
-        !d.isGeneral && rawScope && !isDefaultAllEtopsScope(rawScope)
-          ? normalizeItemEtopsScope(rawScope)
-          : undefined;
+      const cleanScope = cleanDocScope(Boolean(d.isGeneral), rawScope);
       const base: LocalDocumentMeta = {
         ...rest,
         ...(cleanScope ? { etopsScope: cleanScope } : {}),
@@ -295,6 +301,14 @@ function upsertCachedDoc(record: LocalDocumentMeta, emit = true): LocalDocumentM
   return record;
 }
 
+async function putAndCacheDoc(
+  updated: LocalDocumentMeta,
+  emit = true
+): Promise<LocalDocumentMeta> {
+  await idbPut(IDB_STORES.DOCS_META, updated);
+  return upsertCachedDoc(updated, emit);
+}
+
 function preparePersonalDocWrite(input: {
   readonly id?: string;
   readonly isGeneral: boolean;
@@ -308,27 +322,44 @@ function preparePersonalDocWrite(input: {
     throw new Error("SELECT GENERAL OR AT LEAST ONE FLEET");
   }
   const id = input.id || makeId("doc");
-  const existing = docsCache.find((d) => d.id === id);
+  const existing = getDocumentById(id);
   assertNotCompanyPackOwned(existing, "DOCUMENT");
-  const folderId =
-    input.folderId !== undefined
-      ? resolveValidFolderId(input.folderId)
-      : resolveValidFolderId(existing?.folderId);
+  const folderId = resolveValidFolderId(
+    input.folderId !== undefined ? input.folderId : existing?.folderId
+  );
   assertPersonalDestinationFolder(folderId);
-  const rawScope = input.etopsScope ?? existing?.etopsScope;
-  const etopsScope =
-    !input.isGeneral && rawScope && !isDefaultAllEtopsScope(rawScope)
-      ? normalizeItemEtopsScope(rawScope)
-      : undefined;
   return {
     id,
     existing,
     effectivity,
     folderId,
-    etopsScope,
-    pinned: input.pinned !== undefined ? Boolean(input.pinned) : Boolean(existing?.pinned)
+    etopsScope: cleanDocScope(input.isGeneral, input.etopsScope ?? existing?.etopsScope),
+    pinned: Boolean(input.pinned !== undefined ? input.pinned : existing?.pinned)
   };
 }
+
+const buildDocBase = (
+  prep: ReturnType<typeof preparePersonalDocWrite>,
+  title: string,
+  ataRaw: string,
+  isGeneral: boolean,
+  notesRaw: string | undefined,
+  sha256: string,
+  now: number
+) => ({
+  id: prep.id,
+  title,
+  ataChapter: normalizeAta(ataRaw),
+  isGeneral,
+  effectivity: prep.effectivity,
+  ...(prep.etopsScope ? { etopsScope: prep.etopsScope } : {}),
+  folderId: prep.folderId,
+  pinned: prep.pinned,
+  notes: (notesRaw ?? "").trim().toUpperCase().slice(0, 240),
+  sha256,
+  createdAt: prep.existing?.createdAt ?? now,
+  updatedAt: now
+});
 
 export async function saveBinaryDocument(
   input: SaveBinaryDocInput
@@ -346,41 +377,23 @@ export async function saveBinaryDocument(
   const opfsPath = `${LIB_DOCS_DIR}/${prep.id}.${ext}`;
   await writeLocalBinary(opfsPath, buffer);
 
-  const now = Date.now();
-  const safeFileName = truncateFileNamePreservingExt(
-    input.fileName.trim() || `${prep.id}.${ext}`,
-    ext,
-    64
-  );
   const preservedLastPage =
     kind === "pdf" &&
     prep.existing?.kind === "pdf" &&
     prep.existing.sha256 === digest &&
-    typeof prep.existing.lastPage === "number" &&
-    prep.existing.lastPage >= 1
+    (prep.existing.lastPage ?? 0) >= 1
       ? prep.existing.lastPage
       : undefined;
 
   const record: LocalDocumentMeta = {
-    id: prep.id,
+    ...buildDocBase(prep, title, input.ataChapter, input.isGeneral, input.notes, digest, Date.now()),
     kind,
-    title,
-    ataChapter: normalizeAta(input.ataChapter),
-    isGeneral: input.isGeneral,
-    effectivity: prep.effectivity,
-    ...(prep.etopsScope ? { etopsScope: prep.etopsScope } : {}),
-    folderId: prep.folderId,
-    pinned: prep.pinned,
     ...(preservedLastPage !== undefined ? { lastPage: preservedLastPage } : {}),
-    notes: (input.notes ?? "").trim().toUpperCase().slice(0, 240),
     cardBody: "",
-    fileName: safeFileName,
+    fileName: truncateFileNamePreservingExt(input.fileName.trim() || `${prep.id}.${ext}`, ext, 64),
     mimeType,
     fileSize: buffer.byteLength,
-    sha256: digest,
-    opfsPath,
-    createdAt: prep.existing?.createdAt ?? now,
-    updatedAt: now
+    opfsPath
   };
 
   try {
@@ -404,40 +417,26 @@ export async function saveTextCardDocument(
   const prep = preparePersonalDocWrite(input);
 
   const bodyBytes = new TextEncoder().encode(cardBody);
-  const digest = await sha256Hex(bodyBytes);
-  const now = Date.now();
-
   const record: LocalDocumentMeta = {
-    id: prep.id,
+    ...buildDocBase(prep, title, input.ataChapter, input.isGeneral, input.notes, await sha256Hex(bodyBytes), Date.now()),
     kind: "card",
-    title,
-    ataChapter: normalizeAta(input.ataChapter),
-    isGeneral: input.isGeneral,
-    effectivity: prep.effectivity,
-    ...(prep.etopsScope ? { etopsScope: prep.etopsScope } : {}),
-    folderId: prep.folderId,
-    pinned: prep.pinned,
-    notes: (input.notes ?? "").trim().toUpperCase().slice(0, 240),
     cardBody,
     fileName: "",
     mimeType: "text/plain",
     fileSize: bodyBytes.byteLength,
-    sha256: digest,
-    opfsPath: "",
-    createdAt: prep.existing?.createdAt ?? now,
-    updatedAt: now
+    opfsPath: ""
   };
 
-  await idbPut(IDB_STORES.DOCS_META, record);
+  await putAndCacheDoc(record);
   if (prep.existing?.opfsPath) await deleteLocalBinary(prep.existing.opfsPath).catch(() => {});
-  return upsertCachedDoc(record);
+  return record;
 }
 
 export async function moveDocumentToFolder(
   docId: string,
   targetFolderId: string | null
 ): Promise<LocalDocumentMeta | null> {
-  const existing = docsCache.find((d) => d.id === docId);
+  const existing = getDocumentById(docId);
   if (!existing) return null;
   assertNotCompanyPackOwned(existing, "DOCUMENT");
   if (targetFolderId !== null && !getDocFolderById(targetFolderId)) {
@@ -445,44 +444,22 @@ export async function moveDocumentToFolder(
   }
   assertPersonalDestinationFolder(targetFolderId);
   if ((existing.folderId ?? null) === targetFolderId) return existing;
-
-  const updated: LocalDocumentMeta = {
-    ...existing,
-    folderId: targetFolderId,
-    updatedAt: Date.now()
-  };
-  await idbPut(IDB_STORES.DOCS_META, updated);
-  return upsertCachedDoc(updated);
+  return putAndCacheDoc({ ...existing, folderId: targetFolderId, updatedAt: Date.now() });
 }
 
 export async function toggleDocumentPinned(
   docId: string
 ): Promise<LocalDocumentMeta | null> {
-  const existing = docsCache.find((d) => d.id === docId);
+  const existing = getDocumentById(docId);
   if (!existing) return null;
   const nextPinned = !existing.pinned;
-
   if (hasCompanyPackOwnership(existing)) {
     await setLocalCompanyDocPinned(existing, nextPinned);
     return upsertCachedDoc({ ...existing, pinned: nextPinned });
   }
-
-  const updated: LocalDocumentMeta = {
-    ...existing,
-    pinned: nextPinned,
-    updatedAt: Date.now()
-  };
-  await idbPut(IDB_STORES.DOCS_META, updated);
-  return upsertCachedDoc(updated);
+  return putAndCacheDoc({ ...existing, pinned: nextPinned, updatedAt: Date.now() });
 }
 
-/**
- * Deletes ONLY the target folder, moving direct documents and any child
- * subfolders up one level to `target.parentId` (preserving 100% of OPFS files).
- * If a promoted depth-2 subfolder collides by normalized name with an existing
- * depth-1 folder at `target.parentId`, its documents merge cleanly into that
- * surviving folder rather than throwing or creating duplicate siblings.
- */
 export async function deleteDocFolderOnly(folderId: string): Promise<void> {
   const target = getDocFolderById(folderId);
   if (!target) return;
@@ -492,13 +469,8 @@ export async function deleteDocFolderOnly(folderId: string): Promise<void> {
   const now = Date.now();
   const folderRemap = new Map<string, string | null>([[target.id, destParentId]]);
 
-  const childSubfolders = getChildDocFolders(target.id);
-  for (const sub of childSubfolders) {
-    const collision = findSiblingFolderByName(
-      destParentId,
-      sub.name,
-      new Set([target.id, sub.id])
-    );
+  for (const sub of getChildDocFolders(target.id)) {
+    const collision = findSiblingFolderByName(destParentId, sub.name, new Set([target.id, sub.id]));
     if (collision) {
       folderRemap.set(sub.id, collision.id);
       await removeFolderRecordRaw(sub.id);
@@ -510,9 +482,7 @@ export async function deleteDocFolderOnly(folderId: string): Promise<void> {
   const modifiedDocs: LocalDocumentMeta[] = [];
   docsCache = docsCache
     .map((doc) => {
-      if (!doc.folderId || !folderRemap.has(doc.folderId)) {
-        return doc;
-      }
+      if (!doc.folderId || !folderRemap.has(doc.folderId)) return doc;
       const nextDoc: LocalDocumentMeta = {
         ...doc,
         folderId: folderRemap.get(doc.folderId) ?? null,
@@ -523,17 +493,16 @@ export async function deleteDocFolderOnly(folderId: string): Promise<void> {
     })
     .sort(compareLibraryDocs);
 
-  if (modifiedDocs.length > 0) {
-    await idbPutMany(IDB_STORES.DOCS_META, modifiedDocs);
-  }
+  if (modifiedDocs.length > 0) await idbPutMany(IDB_STORES.DOCS_META, modifiedDocs);
   await removeFolderRecordRaw(target.id);
   emitAppEvent("library_changed", { scope: "docs" });
 }
 
-/**
- * Deletes the target folder, all nested subfolders, all document metadata in
- * that subtree, AND every linked OPFS binary blob with zero orphan files.
- */
+async function purgeDocRecord(doc: LocalDocumentMeta): Promise<void> {
+  if (doc.opfsPath) await deleteLocalBinary(doc.opfsPath);
+  await idbDelete(IDB_STORES.DOCS_META, doc.id);
+}
+
 export async function deleteDocFolderAndDocs(folderId: string): Promise<void> {
   const target = getDocFolderById(folderId);
   if (!target) return;
@@ -541,10 +510,7 @@ export async function deleteDocFolderAndDocs(folderId: string): Promise<void> {
 
   const subtreeIds = new Set<string>([target.id, ...getChildDocFolders(target.id).map((s) => s.id)]);
   for (const doc of docsCache) {
-    if (doc.folderId && subtreeIds.has(doc.folderId)) {
-      if (doc.opfsPath) await deleteLocalBinary(doc.opfsPath);
-      await idbDelete(IDB_STORES.DOCS_META, doc.id);
-    }
+    if (doc.folderId && subtreeIds.has(doc.folderId)) await purgeDocRecord(doc);
   }
   docsCache = docsCache.filter((d) => !d.folderId || !subtreeIds.has(d.folderId));
   for (const fid of subtreeIds) await removeFolderRecordRaw(fid);
@@ -552,12 +518,12 @@ export async function deleteDocFolderAndDocs(folderId: string): Promise<void> {
 }
 
 export async function readDocumentBinary(docId: string): Promise<ArrayBuffer | null> {
-  const p = docsCache.find((d) => d.id === docId)?.opfsPath;
+  const p = getDocumentById(docId)?.opfsPath;
   return p ? readLocalBinary(p) : null;
 }
 
 export async function readDocumentBlob(docId: string): Promise<Blob | null> {
-  const doc = docsCache.find((d) => d.id === docId);
+  const doc = getDocumentById(docId);
   if (!doc) return null;
   if (doc.kind === "card") return new Blob([doc.cardBody], { type: "text/plain;charset=utf-8" });
   return doc.opfsPath ? readLocalBlob(doc.opfsPath, doc.mimeType) : null;
@@ -567,40 +533,28 @@ export async function saveDocumentLastPage(
   docId: string,
   pageNum: number
 ): Promise<LocalDocumentMeta | null> {
-  const existing = docsCache.find((d) => d.id === docId);
+  const existing = getDocumentById(docId);
   if (!existing || existing.kind !== "pdf") return null;
 
-  const normalized =
-    Number.isFinite(pageNum) && pageNum >= 1 ? Math.floor(pageNum) : 1;
-  if ((existing.lastPage ?? 1) === normalized) {
-    return existing;
-  }
+  const normalized = Number.isFinite(pageNum) && pageNum >= 1 ? Math.floor(pageNum) : 1;
+  if ((existing.lastPage ?? 1) === normalized) return existing;
 
   if (hasCompanyPackOwnership(existing)) {
     await setLocalCompanyDocLastPage(existing, normalized);
     return upsertCachedDoc({ ...existing, lastPage: normalized }, false);
   }
-
-  const updated: LocalDocumentMeta = {
-    ...existing,
-    lastPage: normalized
-  };
   try {
-    await idbPut(IDB_STORES.DOCS_META, updated);
+    return await putAndCacheDoc({ ...existing, lastPage: normalized }, false);
   } catch {
     return existing;
   }
-  return upsertCachedDoc(updated, false);
 }
 
 export async function deleteDocument(docId: string): Promise<void> {
-  const target = docsCache.find((d) => d.id === docId);
+  const target = getDocumentById(docId);
   if (!target) return;
   assertNotCompanyPackOwned(target, "DOCUMENT");
-  if (target.opfsPath) {
-    await deleteLocalBinary(target.opfsPath);
-  }
+  await purgeDocRecord(target);
   docsCache = docsCache.filter((d) => d.id !== docId);
-  await idbDelete(IDB_STORES.DOCS_META, docId);
   emitAppEvent("library_changed", { scope: "docs" });
 }

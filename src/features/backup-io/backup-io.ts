@@ -212,26 +212,25 @@ async function collectLibraryDocZipEntries(): Promise<{
   return { zipEntries, manifestDocs };
 }
 
-export async function buildLibraryZipBytes(): Promise<Uint8Array> {
-  const folders = getAllDocFolders();
-  const tasks = exportTaskTemplatesSnapshot();
-  const lotoConfig = getLotoConfig();
-  const { zipEntries, manifestDocs } = await collectLibraryDocZipEntries();
+const mkJsonZipEntry = (path: string, obj: unknown): ZipBuildEntryInput => ({
+  path,
+  data: strToU8(JSON.stringify(obj, null, 2)),
+  compress: true
+});
 
-  const manifest = {
-    schema: "downlock_library_zip_v2" as const,
-    appVersion: APP_VERSION,
-    exportedAt: new Date().toISOString(),
-    folders,
-    documents: manifestDocs,
-    tasks,
-    lotoConfig
-  };
-  zipEntries.push({
-    path: "manifest.json",
-    data: strToU8(JSON.stringify(manifest, null, 2)),
-    compress: true
-  });
+export async function buildLibraryZipBytes(): Promise<Uint8Array> {
+  const { zipEntries, manifestDocs } = await collectLibraryDocZipEntries();
+  zipEntries.push(
+    mkJsonZipEntry("manifest.json", {
+      schema: "downlock_library_zip_v2" as const,
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      folders: getAllDocFolders(),
+      documents: manifestDocs,
+      tasks: exportTaskTemplatesSnapshot(),
+      lotoConfig: getLotoConfig()
+    })
+  );
   return buildZipArchiveAsync(zipEntries);
 }
 
@@ -300,10 +299,9 @@ export function buildWorkspaceBackupPayload(options?: {
   };
 }
 
-export async function buildUnifiedFullBackupZipBytes(options?: {
-  readonly includeCertPhotos?: boolean;
-}): Promise<Uint8Array> {
-  const includeCertPhotos = Boolean(options?.includeCertPhotos);
+async function loadAndBuildWorkspacePayload(
+  excludeWorkHistory = false
+): Promise<WorkspaceBackupJson> {
   const [customCalcs, toolPresets] = await Promise.all([
     readStoredCustomCalcs(),
     readStoredToolPresets(),
@@ -314,11 +312,18 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
     ensureQuickLinksLoaded(),
     ensurePhoneLinksPackMetaLoaded()
   ]);
-  const workspacePayload = buildWorkspaceBackupPayload({
-    excludeWorkHistory: true,
+  return buildWorkspaceBackupPayload({
+    excludeWorkHistory,
     ...(customCalcs ? { customCalcs } : {}),
     ...(toolPresets ? { toolPresets } : {})
   });
+}
+
+export async function buildUnifiedFullBackupZipBytes(options?: {
+  readonly includeCertPhotos?: boolean;
+}): Promise<Uint8Array> {
+  const includeCertPhotos = Boolean(options?.includeCertPhotos);
+  const workspacePayload = await loadAndBuildWorkspacePayload(true);
   const folders = getAllDocFolders();
   const { zipEntries, manifestDocs } = await collectLibraryDocZipEntries();
 
@@ -356,28 +361,19 @@ export async function buildUnifiedFullBackupZipBytes(options?: {
     }
   }
 
-  zipEntries.push({
-    path: "workspace.json",
-    data: strToU8(JSON.stringify(workspacePayload, null, 2)),
-    compress: true
-  });
-
-  const manifest = {
-    schema: "downlock_full_backup_zip_v1" as const,
-    appVersion: APP_VERSION,
-    exportedAt: new Date().toISOString(),
-    workspaceEntryPath: "workspace.json" as const,
-    includeCertPhotos,
-    folders,
-    documents: manifestDocs,
-    walletPhotos
-  };
-
-  zipEntries.push({
-    path: "manifest.json",
-    data: strToU8(JSON.stringify(manifest, null, 2)),
-    compress: true
-  });
+  zipEntries.push(
+    mkJsonZipEntry("workspace.json", workspacePayload),
+    mkJsonZipEntry("manifest.json", {
+      schema: "downlock_full_backup_zip_v1" as const,
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      workspaceEntryPath: "workspace.json" as const,
+      includeCertPhotos,
+      folders,
+      documents: manifestDocs,
+      walletPhotos
+    })
+  );
 
   return buildZipArchiveAsync(zipEntries);
 }
@@ -412,6 +408,11 @@ async function runBackupShareExport(params: {
   }
 }
 
+const mkZipBlob = (u8: Uint8Array): Blob =>
+  new Blob([u8 as BlobPart], { type: "application/zip" });
+const mkDatedBackupName = (stem: string, ext: string): string =>
+  `downlock-hud-${stem}-${formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-")}.${ext}`;
+
 export async function exportUnifiedFullBackupZip(options?: {
   readonly includeCertPhotos?: boolean;
   readonly gestureStartedAtMs?: number;
@@ -423,15 +424,14 @@ export async function exportUnifiedFullBackupZip(options?: {
     successToast: "FULL BACKUP SAVED (DOWNLOCK-BACKUP.ZIP)",
     shareTitle: "DOWNLOCK HUD FULL BACKUP",
     onSaved: recordCompletedFullBackup,
-    buildArtifact: async () => {
-      const zipped = await buildUnifiedFullBackupZipBytes({
-        includeCertPhotos: options?.includeCertPhotos ?? false
-      });
-      return {
-        blob: new Blob([zipped as BlobPart], { type: "application/zip" }),
-        fileName: BACKUP_LIMITS.UNIFIED_BACKUP_FILENAME
-      };
-    }
+    buildArtifact: async () => ({
+      blob: mkZipBlob(
+        await buildUnifiedFullBackupZipBytes({
+          includeCertPhotos: options?.includeCertPhotos ?? false
+        })
+      ),
+      fileName: BACKUP_LIMITS.UNIFIED_BACKUP_FILENAME
+    })
   });
 }
 
@@ -444,14 +444,10 @@ export async function exportLibraryZipArchive(
     fallbackErrMsg: "LIBRARY EXPORT FAILED",
     successToast: "LIBRARY .ZIP READY",
     shareTitle: "DOWNLOCK HUD LIBRARY BACKUP",
-    buildArtifact: async () => {
-      const zipped = await buildLibraryZipBytes();
-      const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
-      return {
-        blob: new Blob([zipped as BlobPart], { type: "application/zip" }),
-        fileName: `downlock-hud-library-${dateStamp}.zip`
-      };
-    }
+    buildArtifact: async () => ({
+      blob: mkZipBlob(await buildLibraryZipBytes()),
+      fileName: mkDatedBackupName("library", "zip")
+    })
   });
 }
 
@@ -464,26 +460,12 @@ export async function exportWorkspaceJsonBackup(
     fallbackErrMsg: "WORKSPACE EXPORT FAILED",
     successToast: "WORKSPACE .JSON READY",
     shareTitle: "DOWNLOCK HUD WORKSPACE BACKUP",
-    buildArtifact: async () => {
-      const [customCalcs, toolPresets] = await Promise.all([
-        readStoredCustomCalcs(),
-        readStoredToolPresets(),
-        initWorkScreenTipsStore(),
-        initQuickPingsStore(),
-        initLocalDocPrefsStore(),
-        ensurePhoneBookLoaded(),
-        ensureQuickLinksLoaded()
-      ]);
-      const payload = buildWorkspaceBackupPayload({
-        ...(customCalcs ? { customCalcs } : {}),
-        ...(toolPresets ? { toolPresets } : {})
-      });
-      const dateStamp = formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-");
-      return {
-        blob: new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
-        fileName: `downlock-hud-workspace-${dateStamp}.json`
-      };
-    }
+    buildArtifact: async () => ({
+      blob: new Blob([JSON.stringify(await loadAndBuildWorkspacePayload(false), null, 2)], {
+        type: "application/json"
+      }),
+      fileName: mkDatedBackupName("workspace", "json")
+    })
   });
 }
 
@@ -494,18 +476,13 @@ export async function importLibraryZipArchive(
   readonly docsImported: number;
   readonly tasksImported: number;
 }> {
-  const pkg = await inspectBackupFile(file);
-  const res = await applyInspectedBackup(pkg, options);
-  return {
-    docsImported: res.docsImported,
-    tasksImported: res.tasksImported
-  };
+  const res = await applyInspectedBackup(await inspectBackupFile(file), options);
+  return { docsImported: res.docsImported, tasksImported: res.tasksImported };
 }
 
 export async function importWorkspaceJsonBackup(
   file: File,
   options?: BackupRestoreOptions
 ): Promise<void> {
-  const pkg = await inspectBackupFile(file);
-  await applyInspectedBackup(pkg, options);
+  await importLibraryZipArchive(file, options);
 }

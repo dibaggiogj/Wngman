@@ -7,7 +7,7 @@ import {
 } from "./helpers/q24-api-mocks";
 
 test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company Profile, Unified Fleet (TAIL ROSTER | ETOPS), Pre-Lock Onboarding, Priority-1 Lookup & Live ETOPS SIGNIFICANT", () => {
-  test("authors 7-tab Company Master Pack in /#studio (COMPANY PROFILE, CSV/TSV TAIL ROSTER with C-FGDT, ETOPS preset, ETOPS-scoped Doc & ETOPS SIGNIFICANT Task), installs pre-lock on blank PROFILE, verifies Priority-1 HOME lookup, QUICK REF/TASKS filtering, LIBRARY SORT: ETOPS, deferred 5s UNDO ETOPS SIGNIFICANT across 5 viewports x 3 themes, and NO ETOPS HIDE default", async ({
+  test("authors 7-tab Company Master Pack in /#studio (COMPANY PROFILE, CSV/TSV TAIL ROSTER with C-FGDT, ETOPS preset, ETOPS-scoped Doc & ETOPS SIGNIFICANT Task), installs pre-lock on blank PROFILE, verifies Priority-1 HOME lookup, QUICK REF/TASKS filtering, LIBRARY SORT: ETOPS, deferred 5s UNDO ETOPS SIGNIFICANT across 5 viewports x 3 themes, and NO ETOPS v2 unlock preserving SHOW", async ({
     page
   }) => {
     const pageErrors: string[] = [];
@@ -571,8 +571,13 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.click("#page-loto .btn-back-ov");
     await expect(page.locator("#ac-overview-etops-significant")).toBeHidden();
 
-    // 2D. Install NO ETOPS v2 pack: preserves mechanic identity & defaults ETOPS CONTROL to HIDE (manually overridable)
+    // 2D. Install NO ETOPS v2 pack over ETOPS v1 pack: preserves mechanic identity & releases ETOPS lock while keeping SHOW active (freely toggleable)
     await page.click("#rail-btn-profile");
+    await expect(page.locator("#btn-etops-control-hide")).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    await expect(page.locator("#profile-etops-pack-lock-note")).toBeVisible();
     const v2ChooserPromise = page.waitForEvent("filechooser");
     await page.click("#btn-workspace-restore-backup");
     const v2Chooser = await v2ChooserPromise;
@@ -587,8 +592,19 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#prof-last-name")).toHaveValue("MORGAN");
     await expect(page.locator("#prof-first-initial")).toHaveValue("K");
     await expect(page.locator("#prof-station")).toHaveValue("DFW");
-    await expect(page.locator("#btn-etops-control-hide")).toHaveClass(/active/);
+    await expect(page.locator("#btn-etops-control-show")).toHaveClass(/active/);
+    await expect(page.locator("#btn-etops-control-hide")).not.toHaveAttribute(
+      "aria-disabled"
+    );
+    await expect(page.locator("#profile-etops-pack-lock-note")).toBeHidden();
 
+    // Active ETOPS tail keeps chip visible until mechanic manually toggles HIDE
+    await page.locator("#rail-ac-list .rail-ac-btn", { hasText: "C-FGDT" }).click();
+    await expect(etopsChip).toBeVisible();
+
+    await page.click("#rail-btn-profile");
+    await page.click("#btn-etops-control-hide");
+    await expect(page.locator("#btn-etops-control-hide")).toHaveClass(/active/);
     await page.locator("#rail-ac-list .rail-ac-btn", { hasText: "C-FGDT" }).click();
     await expect(etopsChip).toBeHidden();
 

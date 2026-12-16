@@ -63,6 +63,12 @@ function packDirectoryQr(
   return encoded;
 }
 
+function finishDirTuple(a: string, b: string, entry: { readonly description?: string; readonly packItemId?: string }): string[] {
+  const desc = sanitizeProseDescription(entry.description);
+  const itemId = sanitizeOptionalPackItemId(entry.packItemId);
+  return itemId ? [a, b, desc, itemId] : desc ? [a, b, desc] : [a, b];
+}
+
 export function encodePhoneQrPayload(input: {
   readonly category: string;
   readonly stations: readonly string[];
@@ -75,21 +81,9 @@ export function encodePhoneQrPayload(input: {
     if (!name || !num || !buildSafeTelHref(num)) {
       throw new Error(`INVALID PHONE NUMBER FOR "${entry.name}"`);
     }
-    const desc = sanitizeProseDescription(entry.description);
-    const itemId = sanitizeOptionalPackItemId(entry.packItemId);
-    return itemId
-      ? [name, num, desc, itemId]
-      : desc
-        ? [name, num, desc]
-        : [name, num];
+    return finishDirTuple(name, num, entry);
   });
-  return packDirectoryQr(
-    PHONE_QR_PREFIX,
-    input.category,
-    input.stations,
-    input.packId,
-    tuples
-  );
+  return packDirectoryQr(PHONE_QR_PREFIX, input.category, input.stations, input.packId, tuples);
 }
 
 export function encodeLinksQrPayload(input: {
@@ -104,19 +98,7 @@ export function encodeLinksQrPayload(input: {
     if (!title || !checked.ok) {
       throw new Error(checked.ok ? "LINK TITLE IS REQUIRED" : checked.error);
     }
-    const desc = sanitizeProseDescription(entry.description);
-    const itemId = sanitizeOptionalPackItemId(entry.packItemId);
-    return itemId
-      ? [title, checked.url, desc, itemId]
-      : desc
-        ? [title, checked.url, desc]
-        : [title, checked.url];
+    return finishDirTuple(title, checked.url, entry);
   });
-  return packDirectoryQr(
-    LINKS_QR_PREFIX,
-    input.category,
-    input.stations,
-    input.packId,
-    tuples
-  );
+  return packDirectoryQr(LINKS_QR_PREFIX, input.category, input.stations, input.packId, tuples);
 }

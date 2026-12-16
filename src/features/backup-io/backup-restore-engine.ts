@@ -14,10 +14,7 @@ import {
   sanitizeOptionalPackItemId,
   sanitizePhoneBookForRestore,
   sanitizePhoneLinksPackMetaForRestore,
-  sanitizeQuickLinksForRestore,
-  type StoredPhoneBookRecord,
-  type StoredPhoneLinksPackMetaRecord,
-  type StoredQuickLinksRecord
+  sanitizeQuickLinksForRestore
 } from "@entities/docs/phone-links";
 import {
   LOCAL_DOC_PREFS_IDB_KEY,
@@ -61,8 +58,7 @@ import {
 import {
   initQuickPingsStore,
   QUICK_PINGS_IDB_KEY,
-  sanitizeQuickPingList,
-  type StoredQuickPingsRecord
+  sanitizeQuickPingList
 } from "@entities/profile/quick-pings";
 import {
   recordCompletedFullBackup,
@@ -78,8 +74,7 @@ import {
 import {
   initWorkScreenTipsStore,
   sanitizeWorkScreenTipsMode,
-  WORK_TIPS_IDB_KEY,
-  type StoredWorkScreenTipsRecord
+  WORK_TIPS_IDB_KEY
 } from "@entities/profile/work-tips";
 import {
   getAllTaskTemplates,
@@ -96,8 +91,7 @@ import {
 import {
   initToolPresetsStore,
   sanitizeToolPresetsSnapshot,
-  TOOL_PRESETS_IDB_KEY,
-  type StoredToolPresetsRecord
+  TOOL_PRESETS_IDB_KEY
 } from "@entities/toolkit/presets";
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
@@ -237,6 +231,13 @@ export async function applyInspectedBackup(
     };
   }
 
+  const cancelledSummary: BackupRestoreSummary = {
+    cancelled: true,
+    docsImported: 0,
+    tasksImported: 0,
+    certCardsCount: 0,
+    profileUnlocked: false
+  };
   const nowMs = Date.now();
   const existingTasks = getAllTaskTemplates();
   const existingTabs = getOpenAircraftTabs();
@@ -246,9 +247,7 @@ export async function applyInspectedBackup(
   const probeTasks = planTaskTemplatesRestore(rawIncomingTasks, existingTasks, "keep_both");
   if (probeTasks.conflictingTitles.length > 0 && options.resolveTaskConflict) {
     const choice = await options.resolveTaskConflict(probeTasks.conflictingTitles);
-    if (choice === "cancel") {
-      return { cancelled: true, docsImported: 0, tasksImported: 0, certCardsCount: 0, profileUnlocked: false };
-    }
+    if (choice === "cancel") return cancelledSummary;
     taskResolution = choice;
   }
 
@@ -258,9 +257,7 @@ export async function applyInspectedBackup(
     const probeAc = planAircraftTabsRestore(pkg.workspace!.openAircraft!, existingTabs, "keep_both", nowMs);
     if (probeAc.requiresConfirm && options.resolveAircraftConflict) {
       const choice = await options.resolveAircraftConflict(probeAc.conflictReasons);
-      if (choice === "cancel") {
-        return { cancelled: true, docsImported: 0, tasksImported: 0, certCardsCount: 0, profileUnlocked: false };
-      }
+      if (choice === "cancel") return cancelledSummary;
       aircraftResolution = choice;
     }
   }
@@ -306,9 +303,14 @@ export async function applyInspectedBackup(
       });
     }
 
+    const docKey = (
+      m: { readonly packId?: string | undefined; readonly kind: string; readonly title: string },
+      sha: string
+    ): string => `${m.packId ?? ""}|${m.kind === "card" ? m.title.trim().toUpperCase() : ""}|${sha}`;
+
     const existingBySha = new Map<string, LocalDocumentMeta>();
     for (const d of getAllDocuments()) {
-      if (d.sha256) existingBySha.set(d.sha256, d);
+      if (d.sha256) existingBySha.set(docKey(d, d.sha256), d);
     }
 
     const docsToPut: LocalDocumentMeta[] = [];
@@ -324,7 +326,7 @@ export async function applyInspectedBackup(
     try {
       const adoptExistingDup = (dup: LocalDocumentMeta | undefined): boolean => {
         if (!dup) return false;
-        if ((dup.folderId ?? null) === null && mappedFolderId !== null) {
+        if ((dup.folderId ?? null) === null && mappedFolderId !== null && !dup.packId) {
           docsToPut.push({ ...dup, folderId: mappedFolderId, updatedAt: nowMs });
         }
         return true;
@@ -351,21 +353,26 @@ export async function applyInspectedBackup(
           });
           const rawSha = typeof item.meta.sha256 === "string" ? item.meta.sha256.trim() : "";
           const cardDigest = rawSha || (await sha256Hex(new TextEncoder().encode(baseCard.cardBody)));
-          if (adoptExistingDup(existingBySha.get(cardDigest))) continue;
+          const key = docKey(baseCard, cardDigest);
+          if (adoptExistingDup(existingBySha.get(key))) continue;
           const finalizedCard: LocalDocumentMeta = {
             ...baseCard,
             fileSize: baseCard.cardBody.length,
             sha256: cardDigest
           };
           docsToPut.push(finalizedCard);
-          existingBySha.set(cardDigest, finalizedCard);
+          existingBySha.set(key, finalizedCard);
           docsImported += 1;
           continue;
         }
 
         if (!item.bytes) continue;
         const digest = await sha256Hex(item.bytes);
-        if (adoptExistingDup(existingBySha.get(digest))) continue;
+        const binKey = docKey(
+          { packId: sanitizeOptionalPackId(item.meta.packId), kind: item.meta.kind, title: item.meta.title },
+          digest
+        );
+        if (adoptExistingDup(existingBySha.get(binKey))) continue;
 
         const { kind, ext, mimeType } = resolveBackupDocExtAndMime(
           item.meta.kind,
@@ -389,7 +396,7 @@ export async function applyInspectedBackup(
 
         const finalizedDoc: LocalDocumentMeta = { ...docRecord, opfsPath };
         docsToPut.push(finalizedDoc);
-        existingBySha.set(digest, finalizedDoc);
+        existingBySha.set(binKey, finalizedDoc);
         docsImported += 1;
       }
 
@@ -478,71 +485,51 @@ export async function applyInspectedBackup(
         }
       : null;
 
-    const profilePrefRecords: unknown[] = [];
-    if (nextProfileSingleton) profilePrefRecords.push(nextProfileSingleton);
-    if (ws?.toolLayout !== undefined) {
-      profilePrefRecords.push({ key: "tool_layout_v1", ...sanitizeToolLayout(ws.toolLayout), updatedAt: nowMs });
-    }
-    if (ws?.workScreenTips !== undefined) {
-      profilePrefRecords.push({ key: WORK_TIPS_IDB_KEY, mode: sanitizeWorkScreenTipsMode(ws.workScreenTips), updatedAt: nowMs } satisfies StoredWorkScreenTipsRecord);
-    }
-    if (ws?.quickPings !== undefined) {
-      profilePrefRecords.push({ key: QUICK_PINGS_IDB_KEY, chips: sanitizeQuickPingList(ws.quickPings, true), updatedAt: nowMs } satisfies StoredQuickPingsRecord);
-    }
-    if (ws?.customCalcs !== undefined) {
-      profilePrefRecords.push({ key: CUSTOM_CALCS_IDB_KEY, items: sanitizeCustomCalcList(ws.customCalcs), updatedAt: nowMs } satisfies StoredCustomCalcsRecord);
-    }
-    if (ws?.toolPresets !== undefined) {
-      profilePrefRecords.push({ key: TOOL_PRESETS_IDB_KEY, ...sanitizeToolPresetsSnapshot(ws.toolPresets, false), updatedAt: nowMs } satisfies StoredToolPresetsRecord);
-    }
-    if (ws?.phoneBook !== undefined) {
-      profilePrefRecords.push({ key: PHONE_BOOK_IDB_KEY, items: sanitizePhoneBookForRestore(ws.phoneBook), updatedAt: nowMs } satisfies StoredPhoneBookRecord);
-    }
-    if (ws?.quickLinks !== undefined) {
-      profilePrefRecords.push({ key: QUICK_LINKS_IDB_KEY, items: sanitizeQuickLinksForRestore(ws.quickLinks), updatedAt: nowMs } satisfies StoredQuickLinksRecord);
-    }
-    if (ws?.phoneLinksPackMeta !== undefined) {
-      profilePrefRecords.push({ key: PHONE_LINKS_PACK_META_IDB_KEY, packs: sanitizePhoneLinksPackMetaForRestore(ws.phoneLinksPackMeta), updatedAt: nowMs } satisfies StoredPhoneLinksPackMetaRecord);
-    }
-    if (nextCompanyRoster) profilePrefRecords.push(nextCompanyRoster);
-    if (nextCompanyEtopsPrefs) profilePrefRecords.push(nextCompanyEtopsPrefs);
-    if (nextLocalDocPrefs) profilePrefRecords.push(nextLocalDocPrefs);
+    const prefRec = <T extends object>(present: boolean, key: string, body: () => T) =>
+      present ? { key, ...body(), updatedAt: nowMs } : null;
+    const profilePrefRecords: unknown[] = [
+      nextProfileSingleton,
+      prefRec(ws?.toolLayout !== undefined, "tool_layout_v1", () => sanitizeToolLayout(ws!.toolLayout!)),
+      prefRec(ws?.workScreenTips !== undefined, WORK_TIPS_IDB_KEY, () => ({ mode: sanitizeWorkScreenTipsMode(ws!.workScreenTips!) })),
+      prefRec(ws?.quickPings !== undefined, QUICK_PINGS_IDB_KEY, () => ({ chips: sanitizeQuickPingList(ws!.quickPings!, true) })),
+      prefRec(ws?.customCalcs !== undefined, CUSTOM_CALCS_IDB_KEY, () => ({ items: sanitizeCustomCalcList(ws!.customCalcs!) })),
+      prefRec(ws?.toolPresets !== undefined, TOOL_PRESETS_IDB_KEY, () => sanitizeToolPresetsSnapshot(ws!.toolPresets!, false)),
+      prefRec(ws?.phoneBook !== undefined, PHONE_BOOK_IDB_KEY, () => ({ items: sanitizePhoneBookForRestore(ws!.phoneBook!) })),
+      prefRec(ws?.quickLinks !== undefined, QUICK_LINKS_IDB_KEY, () => ({ items: sanitizeQuickLinksForRestore(ws!.quickLinks!) })),
+      prefRec(ws?.phoneLinksPackMeta !== undefined, PHONE_LINKS_PACK_META_IDB_KEY, () => ({ packs: sanitizePhoneLinksPackMetaForRestore(ws!.phoneLinksPackMeta!) })),
+      nextCompanyRoster,
+      nextCompanyEtopsPrefs,
+      nextLocalDocPrefs
+    ].filter((r): r is NonNullable<typeof r> => r !== null);
 
-    const storesToMutate: IdbStoreName[] = [];
-    if (profilePrefRecords.length > 0) storesToMutate.push(IDB_STORES.PROFILE_PREFS);
-    if (nextKnownTails) storesToMutate.push(IDB_STORES.KNOWN_TAILS);
-    if (nextLotoConfig) storesToMutate.push(IDB_STORES.LOTO_CONFIG);
-    if (nextHomeRecord) storesToMutate.push(IDB_STORES.HOME_WORKSPACE);
-    if (plannedTasks) storesToMutate.push(IDB_STORES.TASK_TEMPLATES);
-    if (plannedFolders.newlyCreated.length > 0) storesToMutate.push(IDB_STORES.DOC_FOLDERS);
-    if (docsToPut.length > 0) storesToMutate.push(IDB_STORES.DOCS_META);
-    if (plannedAircraft) storesToMutate.push(IDB_STORES.AIRCRAFT_TABS);
-    if (nextFavorites !== null) storesToMutate.push(IDB_STORES.LOBBY_FAVORITES);
-    if (nextWorkHistory !== null) storesToMutate.push(IDB_STORES.WORK_HISTORY);
+    const rawTxJobs: readonly (readonly [IdbStoreName, readonly unknown[] | null, boolean])[] = [
+      [IDB_STORES.PROFILE_PREFS, profilePrefRecords, false],
+      [IDB_STORES.KNOWN_TAILS, nextKnownTails ?? [], false],
+      [IDB_STORES.LOTO_CONFIG, nextLotoConfig ? [nextLotoConfig] : [], false],
+      [IDB_STORES.HOME_WORKSPACE, nextHomeRecord ? [nextHomeRecord] : [], false],
+      [IDB_STORES.TASK_TEMPLATES, plannedTasks ? plannedTasks.nextTasks : null, true],
+      [IDB_STORES.DOC_FOLDERS, plannedFolders.newlyCreated, false],
+      [IDB_STORES.DOCS_META, docsToPut, false],
+      [IDB_STORES.AIRCRAFT_TABS, plannedAircraft ? plannedAircraft.nextTabs : null, true],
+      [IDB_STORES.LOBBY_FAVORITES, nextFavorites, true],
+      [IDB_STORES.WORK_HISTORY, nextWorkHistory, true]
+    ];
+    const txJobs = rawTxJobs.filter(
+      (j): j is readonly [IdbStoreName, readonly unknown[], boolean] =>
+        j[1] !== null && (j[2] || j[1].length > 0)
+    );
 
     try {
-      await idbRunReadwriteTransaction(storesToMutate, (tx) => {
-        const replaceAll = (storeName: IdbStoreName, items: readonly unknown[]): void => {
-          const st = tx.objectStore(storeName);
-          st.clear();
-          for (const it of items) st.put(it);
-        };
-        if (profilePrefRecords.length > 0) {
-          const profStore = tx.objectStore(IDB_STORES.PROFILE_PREFS);
-          for (const rec of profilePrefRecords) profStore.put(rec);
+      await idbRunReadwriteTransaction(
+        txJobs.map((j) => j[0]),
+        (tx) => {
+          for (const [storeName, items, clearFirst] of txJobs) {
+            const st = tx.objectStore(storeName);
+            if (clearFirst) st.clear();
+            for (const it of items) st.put(it);
+          }
         }
-        if (nextKnownTails) for (const rec of nextKnownTails) tx.objectStore(IDB_STORES.KNOWN_TAILS).put(rec);
-        if (nextLotoConfig) tx.objectStore(IDB_STORES.LOTO_CONFIG).put(nextLotoConfig);
-        if (nextHomeRecord) tx.objectStore(IDB_STORES.HOME_WORKSPACE).put(nextHomeRecord);
-        if (plannedTasks) replaceAll(IDB_STORES.TASK_TEMPLATES, plannedTasks.nextTasks);
-        if (plannedFolders.newlyCreated.length > 0) {
-          for (const f of plannedFolders.newlyCreated) tx.objectStore(IDB_STORES.DOC_FOLDERS).put(f);
-        }
-        if (docsToPut.length > 0) for (const d of docsToPut) tx.objectStore(IDB_STORES.DOCS_META).put(d);
-        if (plannedAircraft) replaceAll(IDB_STORES.AIRCRAFT_TABS, plannedAircraft.nextTabs);
-        if (nextFavorites !== null) replaceAll(IDB_STORES.LOBBY_FAVORITES, nextFavorites);
-        if (nextWorkHistory !== null) replaceAll(IDB_STORES.WORK_HISTORY, nextWorkHistory);
-      });
+      );
     } catch (txErr: unknown) {
       await rollbackStagedOpfs();
       throw txErr;

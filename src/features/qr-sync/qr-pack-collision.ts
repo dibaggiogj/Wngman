@@ -13,72 +13,37 @@ import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-function detachCollidingLotoEntry(
-  id: string,
-  rawLabel: unknown,
-  maxLen: number,
+function detachList<
+  TIn extends { readonly id: string; readonly label: string; readonly isBuiltIn?: boolean },
+  TOut
+>(
+  incoming: readonly TIn[] | undefined,
   existing: readonly { readonly id: string; readonly label: string; readonly packId?: string }[],
-  usedLabels: Set<string>,
-  idPrefix: string
-): { readonly id: string; readonly label: string } | null {
-  const raw = String(rawLabel ?? "").trim().toUpperCase().slice(0, maxLen);
-  if (!raw) return null;
-  const collides = existing.some(
-    (ex) => hasCompanyPackOwnership(ex) && (ex.id === id || ex.label === raw)
-  );
-  const label = collides ? buildDetachedPersonalLabel(raw, usedLabels, maxLen) : raw;
-  usedLabels.add(label);
-  return { id: collides ? makeId(idPrefix) : id, label };
+  maxLen: number,
+  prefix: string,
+  skipBuiltIn: boolean,
+  build: (hit: { readonly id: string; readonly label: string }, raw: TIn) => TOut
+): TOut[] {
+  const used = new Set(existing.map((e) => e.label));
+  const out: TOut[] = [];
+  for (const raw of incoming ?? []) {
+    if (!raw || (skipBuiltIn && raw.isBuiltIn)) continue;
+    const clean = String(raw.label ?? "").trim().toUpperCase().slice(0, maxLen);
+    if (!clean) continue;
+    const collides = existing.some(
+      (ex) => hasCompanyPackOwnership(ex) && (ex.id === raw.id || ex.label === clean)
+    );
+    const label = collides ? buildDetachedPersonalLabel(clean, used, maxLen) : clean;
+    used.add(label);
+    out.push(build({ id: collides ? makeId(prefix) : raw.id, label }, raw));
+  }
+  return out;
 }
 
 export async function saveQrLotoConfigAsPersonalCopy(
   incoming: Partial<LotoConfigRecord>
 ): Promise<LotoConfigRecord> {
   const cur = getLotoConfig();
-  const typeLabels = new Set(cur.lotoTypes.map((t) => t.label));
-  const fieldLabels = new Set(cur.customFields.map((f) => f.label));
-  const doorLabels = new Set(cur.doorDefinitions.map((d) => d.label));
-
-  const detachedTypes: LotoActionTypeDef[] = [];
-  for (const t of incoming.lotoTypes ?? []) {
-    if (!t || t.isBuiltIn) continue;
-    const hit = detachCollidingLotoEntry(t.id, t.label, 36, cur.lotoTypes, typeLabels, "ltype");
-    if (hit) {
-      detachedTypes.push({
-        ...hit,
-        category: t.category === "cb" ? "cb" : "device",
-        isBuiltIn: false
-      });
-    }
-  }
-
-  const detachedFields: LotoCustomFieldDef[] = [];
-  for (const f of incoming.customFields ?? []) {
-    if (!f) continue;
-    const hit = detachCollidingLotoEntry(f.id, f.label, 28, cur.customFields, fieldLabels, "lfield");
-    if (hit) {
-      detachedFields.push({
-        ...hit,
-        placeholder: f.placeholder ?? hit.label,
-        appliesToTypes: f.appliesToTypes ?? []
-      });
-    }
-  }
-
-  const detachedDoors: DoorCardDefinition[] = [];
-  for (const d of incoming.doorDefinitions ?? []) {
-    if (!d || d.isBuiltIn) continue;
-    const hit = detachCollidingLotoEntry(d.id, d.label, 36, cur.doorDefinitions, doorLabels, "door");
-    if (hit) {
-      detachedDoors.push({
-        ...hit,
-        allFleets: Boolean(d.allFleets),
-        fleets: d.fleets ?? [],
-        isBuiltIn: false
-      });
-    }
-  }
-
   return applyPlannedLotoConfig(
     planMergedLotoConfig(
       cur,
@@ -86,14 +51,38 @@ export async function saveQrLotoConfigAsPersonalCopy(
         ...(incoming.cbDisplayFormat !== undefined
           ? { cbDisplayFormat: incoming.cbDisplayFormat }
           : {}),
-        lotoTypes: detachedTypes,
-        customFields: detachedFields,
-        doorDefinitions: detachedDoors
+        lotoTypes: detachList<LotoActionTypeDef, LotoActionTypeDef>(
+          incoming.lotoTypes, cur.lotoTypes, 36, "ltype", true,
+          (hit, t) => ({ ...hit, category: t.category === "cb" ? "cb" : "device", isBuiltIn: false })
+        ),
+        customFields: detachList<LotoCustomFieldDef, LotoCustomFieldDef>(
+          incoming.customFields, cur.customFields, 28, "lfield", false,
+          (hit, f) => ({ ...hit, placeholder: f.placeholder ?? hit.label, appliesToTypes: f.appliesToTypes ?? [] })
+        ),
+        doorDefinitions: detachList<DoorCardDefinition, DoorCardDefinition>(
+          incoming.doorDefinitions, cur.doorDefinitions, 36, "door", true,
+          (hit, d) => ({ ...hit, allFleets: Boolean(d.allFleets), fleets: d.fleets ?? [], isBuiltIn: false })
+        )
       },
       Date.now()
     )
   );
 }
+
+function mkQrNode<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+  id?: string
+): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (id) n.id = id;
+  n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+export { mkQrNode };
 
 export function buildBlindReachAsyncActions(
   cancelId: string,
@@ -103,19 +92,12 @@ export function buildBlindReachAsyncActions(
   runAsync: () => Promise<void>,
   fallbackErr: string
 ): HTMLDivElement {
-  const actions = document.createElement("div");
-  actions.className = "modal-actions lib-blind-reach-actions";
-  const mk = (id: string, cls: string, txt: string): HTMLButtonElement => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.id = id;
-    b.className = cls;
-    b.textContent = txt;
-    return b;
-  };
-  const cancelBtn = mk(cancelId, "btn-secondary", "CANCEL");
+  const actions = mkQrNode("div", "modal-actions lib-blind-reach-actions");
+  const cancelBtn = mkQrNode("button", "btn-secondary", "CANCEL", cancelId);
+  cancelBtn.type = "button";
   cancelBtn.addEventListener("click", onClose);
-  const confirmBtn = mk(confirmId, "btn-primary", confirmText);
+  const confirmBtn = mkQrNode("button", "btn-primary", confirmText, confirmId);
+  confirmBtn.type = "button";
   confirmBtn.addEventListener("click", () => {
     confirmBtn.disabled = true;
     cancelBtn.disabled = true;
@@ -140,13 +122,10 @@ export function openQrCompanyCollisionModal(params: {
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const summaryEl = document.createElement("div");
-      summaryEl.id = "qr-company-collision-summary";
-      summaryEl.className = "backup-preview-summary slashed-nums";
+      const summaryEl = mkQrNode("div", "backup-preview-summary slashed-nums", undefined, "qr-company-collision-summary");
       setTwoDisplayHeading(summaryEl, params.kindLabel, params.itemSummary || "COMPANY RECORD", " — ");
 
-      const copyEl = document.createElement("p");
-      copyEl.className = "confirm-modal-msg";
+      const copyEl = mkQrNode("p", "confirm-modal-msg");
       setNonDanglingText(
         copyEl,
         "COMPANY MASTER PACK ITEMS ARE READ-ONLY AND CANNOT BE REPLACED. SAVE AN EDITABLE COPY TO YOUR PERSONAL LIBRARY INSTEAD?"

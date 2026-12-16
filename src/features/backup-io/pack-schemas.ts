@@ -44,6 +44,7 @@ import {
   parsePackChangelogStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
+  Sha256HexSchema,
   type ValidatedFleetRosterEntry,
   type ValidatedPackAuditApproval,
   type ValidatedPackChangelogEntry,
@@ -74,6 +75,7 @@ export {
   parsePackChangelogStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
+  Sha256HexSchema,
   type ValidatedFleetRosterEntry,
   type ValidatedPackAuditApproval,
   type ValidatedPackChangelogEntry,
@@ -169,12 +171,6 @@ export const PackItemIdSchema = z
   .min(1)
   .max(96)
   .regex(/^[A-Za-z0-9][A-Za-z0-9.:/_-]*$/);
-
-export const Sha256HexSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[0-9a-f]{64}$/);
 
 export const PackDownloadUrlSchema = z
   .string()
@@ -288,6 +284,18 @@ function assertNonPersonalPackCat(categoryRaw: string, noun: string, ctx: z.Refi
   }
 }
 
+const finishPackDirMeta = (entry: {
+  readonly packItemId: string;
+  readonly description: string;
+  readonly category: string;
+  readonly stations: readonly string[];
+}) => ({
+  packItemId: entry.packItemId,
+  description: sanitizeProseDescription(entry.description),
+  category: normalizeCompanyCategoryName(entry.category),
+  stations: normalizePackStationsList(entry.stations)
+});
+
 export const PackPhoneEntrySchema = z
   .object({
     ...packDirBaseShape,
@@ -297,20 +305,14 @@ export const PackPhoneEntrySchema = z
   .superRefine((entry, ctx) => {
     const formatted = formatPhoneDisplay(entry.number);
     if (!formatted || !buildSafeTelHref(formatted)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `INVALID PHONE NUMBER FOR "${entry.name}"`
-      });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `INVALID PHONE NUMBER FOR "${entry.name}"` });
     }
     assertNonPersonalPackCat(entry.category, "PHONE", ctx);
   })
   .transform((entry) => ({
-    packItemId: entry.packItemId,
+    ...finishPackDirMeta(entry),
     name: sanitizeUpperTitleField(entry.name, MAX_PHONE_NAME_LEN),
-    number: formatPhoneDisplay(entry.number),
-    description: sanitizeProseDescription(entry.description),
-    category: normalizeCompanyCategoryName(entry.category),
-    stations: normalizePackStationsList(entry.stations)
+    number: formatPhoneDisplay(entry.number)
   }));
 
 export const PackLinkEntrySchema = z
@@ -322,22 +324,16 @@ export const PackLinkEntrySchema = z
   .superRefine((entry, ctx) => {
     const checked = normalizeAndValidateQuickLinkUrl(entry.url);
     if (!checked.ok) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `INVALID HTTPS LINK FOR "${entry.title}": ${checked.error}`
-      });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `INVALID HTTPS LINK FOR "${entry.title}": ${checked.error}` });
     }
     assertNonPersonalPackCat(entry.category, "LINK", ctx);
   })
   .transform((entry) => {
     const checked = normalizeAndValidateQuickLinkUrl(entry.url);
     return {
-      packItemId: entry.packItemId,
+      ...finishPackDirMeta(entry),
       title: sanitizeUpperTitleField(entry.title, MAX_LINK_TITLE_LEN),
-      url: checked.ok ? checked.url : entry.url,
-      description: sanitizeProseDescription(entry.description),
-      category: normalizeCompanyCategoryName(entry.category),
-      stations: normalizePackStationsList(entry.stations)
+      url: checked.ok ? checked.url : entry.url
     };
   });
 

@@ -14,6 +14,7 @@ import {
 } from "@features/doc-viewer/pdf-viewer-pane";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatByteSize } from "@shared/lib/format";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import {
   downloadBlobWithTtl,
   shareOrDownloadGeneratedFile
@@ -49,16 +50,25 @@ async function readDocExportBlob(doc: LocalDocumentMeta): Promise<Blob | null> {
   return blob;
 }
 
+function mkVEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
 function mkViewerBtn(
   className: string,
   label: string,
   onClick?: () => void,
   ariaLabel?: string
 ): HTMLButtonElement {
-  const b = document.createElement("button");
+  const b = mkVEl("button", className, label || undefined);
   b.type = "button";
-  b.className = className;
-  if (label) b.textContent = label;
   if (ariaLabel) b.setAttribute("aria-label", ariaLabel);
   if (onClick) b.addEventListener("click", onClick);
   return b;
@@ -124,14 +134,10 @@ function openDocumentFullscreenOverlay(
       onCleanup = undefined;
     },
     render: (bodyEl, handle) => {
-      const stage = document.createElement("div");
-      stage.className = "cam-stage doc-fs-stage";
+      const stage = mkVEl("div", "cam-stage doc-fs-stage");
       onCleanup = mountContent(stage);
-
-      const controls = document.createElement("div");
-      controls.className = "cam-controls-rail";
+      const controls = mkVEl("div", "cam-controls-rail");
       controls.appendChild(mkViewerBtn("cam-close-btn", "CLOSE", handle.close));
-
       stage.appendChild(controls);
       bodyEl.appendChild(stage);
     }
@@ -161,22 +167,21 @@ export function openDocumentViewerModal(
       pdfHandle = null;
     },
     render: (bodyEl) => {
+      const isCompany = hasCompanyPackOwnership(doc);
       const effLabel = doc.isGeneral ? "GENERAL" : doc.effectivity.join(" / ");
-      const toolbar = document.createElement("div");
-      toolbar.className = "doc-viewer-toolbar";
-
-      const metaSpan = document.createElement("div");
-      metaSpan.className = "muted";
-      metaSpan.style.fontSize = "0.74rem";
-      metaSpan.style.fontWeight = "800";
+      const toolbar = mkVEl("div", "doc-viewer-toolbar");
+      const metaSpan = mkVEl("div", "muted");
+      metaSpan.style.cssText = "font-size:0.74rem;font-weight:800";
+      const baseParts = isCompany
+        ? ["COMPANY", "STORED ON THIS DEVICE"]
+        : ["STORED ON THIS DEVICE"];
       const metaParts =
         doc.ataChapter === effLabel
-          ? ["STORED ON THIS DEVICE", doc.ataChapter, formatByteSize(doc.fileSize)]
-          : ["STORED ON THIS DEVICE", doc.ataChapter, effLabel, formatByteSize(doc.fileSize)];
+          ? [...baseParts, doc.ataChapter, formatByteSize(doc.fileSize)]
+          : [...baseParts, doc.ataChapter, effLabel, formatByteSize(doc.fileSize)];
       setNonDanglingText(metaSpan, metaParts.join(" • "));
 
-      const rightControls = document.createElement("div");
-      rightControls.className = "doc-viewer-zoom-row";
+      const rightControls = mkVEl("div", "doc-viewer-zoom-row");
       rightControls.dataset.singleRow = "true";
 
       const saveBtn = mkViewerBtn("btn-secondary btn-icon-sq", "", () => {
@@ -184,77 +189,62 @@ export function openDocumentViewerModal(
       });
       setButtonIcon(saveBtn, "save", "SAVE DOCUMENT");
 
-      const shareBtn = mkViewerBtn("btn-secondary btn-icon-sq", "", () => {
-        if (doc.kind === "card" && callbacks.onShareCardQr) {
-          void callbacks.onShareCardQr(doc);
-        } else {
-          void shareOrDownloadLocalDocument(doc, Date.now());
-        }
-      });
-      setButtonIcon(
-        shareBtn,
-        doc.kind === "card" && callbacks.onShareCardQr ? "qrFinder" : "share",
-        doc.kind === "card" && callbacks.onShareCardQr
-          ? "QR / SHARE QUICK REF CARD"
-          : "SHARE DOCUMENT"
-      );
+      const shareBtn = isCompany
+        ? null
+        : mkViewerBtn("btn-secondary btn-icon-sq", "", () => {
+            if (doc.kind === "card" && callbacks.onShareCardQr) {
+              void callbacks.onShareCardQr(doc);
+            } else {
+              void shareOrDownloadLocalDocument(doc, Date.now());
+            }
+          });
+      if (shareBtn) {
+        const isCardQr = Boolean(doc.kind === "card" && callbacks.onShareCardQr);
+        setButtonIcon(
+          shareBtn,
+          isCardQr ? "qrFinder" : "share",
+          isCardQr ? "QR / SHARE QUICK REF CARD" : "SHARE DOCUMENT"
+        );
+      }
 
       const fsBtn = mkViewerBtn("btn-secondary btn-icon-sq", "");
       setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
 
       toolbar.append(metaSpan, rightControls);
-      bodyEl.appendChild(toolbar);
-
-      const contentHost = document.createElement("div");
-      contentHost.className = "doc-viewer-body";
-      bodyEl.appendChild(contentHost);
+      const contentHost = mkVEl("div", "doc-viewer-body");
+      bodyEl.append(toolbar, contentHost);
 
       if (doc.kind === "card") {
-        rightControls.append(saveBtn, shareBtn, fsBtn);
+        rightControls.append(saveBtn, ...(shareBtn ? [shareBtn] : []), fsBtn);
         fsBtn.addEventListener("click", () => {
           openDocumentFullscreenOverlay(doc.title, (stage) => {
-            const box = document.createElement("div");
-            box.className = "doc-card-viewer";
-            box.style.maxWidth = "860px";
-            box.style.width = "100%";
-            const fsPre = document.createElement("pre");
-            fsPre.className = "doc-card-pre";
+            const box = mkVEl("div", "doc-card-viewer");
+            box.style.cssText = "max-width:860px;width:100%";
+            const fsPre = mkVEl("pre", "doc-card-pre");
             renderLinkedQuickRefCardBody(fsPre, doc.cardBody);
             box.appendChild(fsPre);
             stage.appendChild(box);
           });
         });
 
-        const cardWrap = document.createElement("div");
-        cardWrap.className = "doc-card-viewer";
-        const pre = document.createElement("pre");
-        pre.className = "doc-card-pre";
+        const cardWrap = mkVEl("div", "doc-card-viewer");
+        const pre = mkVEl("pre", "doc-card-pre");
         renderLinkedQuickRefCardBody(pre, doc.cardBody);
         cardWrap.appendChild(pre);
 
         if (doc.notes) {
-          const noteBox = document.createElement("div");
-          noteBox.className = "doc-viewer-notes";
+          const noteBox = mkVEl("div", "doc-viewer-notes", `NOTES: ${doc.notes}`);
           noteBox.style.marginTop = "10px";
-          noteBox.textContent = `NOTES: ${doc.notes}`;
           cardWrap.appendChild(noteBox);
         }
 
-        const copyBtn = document.createElement("button");
-        copyBtn.type = "button";
-        copyBtn.className = "btn-secondary btn-xs";
-        copyBtn.style.marginTop = "10px";
-        copyBtn.textContent = "COPY TEXT";
-        copyBtn.addEventListener("click", () => {
-          void (async () => {
-            try {
-              await navigator.clipboard.writeText(doc.cardBody);
-              showToast("COPIED QUICK REF CARD", "success");
-            } catch {
-              showToast("CLIPBOARD UNAVAILABLE", "error");
-            }
-          })();
+        const copyBtn = mkViewerBtn("btn-secondary btn-xs", "COPY TEXT", () => {
+          void navigator.clipboard
+            .writeText(doc.cardBody)
+            .then(() => showToast("COPIED QUICK REF CARD", "success"))
+            .catch(() => showToast("CLIPBOARD UNAVAILABLE", "error"));
         });
+        copyBtn.style.marginTop = "10px";
         cardWrap.appendChild(copyBtn);
         contentHost.appendChild(cardWrap);
         return;
@@ -271,42 +261,35 @@ export function openDocumentViewerModal(
           zoomResetBtn,
           zoomInBtn,
           saveBtn,
-          shareBtn,
+          ...(shareBtn ? [shareBtn] : []),
           fsBtn
         );
 
         fsBtn.addEventListener("click", () => {
           if (!activeObjectUrl) return;
           openDocumentFullscreenOverlay(doc.title, (stage) => {
-            const fsImg = document.createElement("img");
+            const fsImg = mkVEl("img");
             fsImg.src = activeObjectUrl;
             fsImg.alt = doc.title;
             fsImg.draggable = false;
-            fsImg.style.maxWidth = "100%";
-            fsImg.style.maxHeight = "94dvh";
-            fsImg.style.objectFit = "contain";
+            fsImg.style.cssText = "max-width:100%;max-height:94dvh;object-fit:contain";
             stage.appendChild(fsImg);
           });
         });
 
-        const loading = document.createElement("div");
-        loading.className = "empty-note";
-        loading.textContent = "LOADING LOCAL IMAGE...";
-        contentHost.appendChild(loading);
+        contentHost.appendChild(mkVEl("div", "empty-note", "LOADING LOCAL IMAGE..."));
 
         void (async () => {
           const blob = await readDocumentBlob(doc.id);
           if (closed || !contentHost.isConnected) return;
           contentHost.innerHTML = "";
           if (!blob) {
-            contentHost.innerHTML = `<div class="empty-note">LOCAL IMAGE FILE NOT FOUND</div>`;
+            contentHost.appendChild(mkVEl("div", "empty-note", "LOCAL IMAGE FILE NOT FOUND"));
             return;
           }
           activeObjectUrl = URL.createObjectURL(blob);
-          const imgWrap = document.createElement("div");
-          imgWrap.className = "doc-img-wrap";
-          const img = document.createElement("img");
-          img.className = "doc-img-preview";
+          const imgWrap = mkVEl("div", "doc-img-wrap");
+          const img = mkVEl("img", "doc-img-preview");
           img.src = activeObjectUrl;
           img.alt = doc.title;
           img.draggable = false;
@@ -324,10 +307,7 @@ export function openDocumentViewerModal(
           imgWrap.appendChild(img);
           contentHost.appendChild(imgWrap);
           if (doc.notes) {
-            const noteBox = document.createElement("div");
-            noteBox.className = "doc-viewer-notes";
-            noteBox.textContent = `NOTES: ${doc.notes}`;
-            contentHost.appendChild(noteBox);
+            contentHost.appendChild(mkVEl("div", "doc-viewer-notes", `NOTES: ${doc.notes}`));
           }
         })();
         return;

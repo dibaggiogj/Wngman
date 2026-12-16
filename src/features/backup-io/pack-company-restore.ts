@@ -46,7 +46,6 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import {
-  computeCanonicalTaskFingerprint,
   initTasksStore,
   sanitizeTaskRecord,
   type TaskConflictResolution,
@@ -146,20 +145,26 @@ export function resolveBackupDocExtAndMime(
   return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
 }
 
+function extractPackProfileHeader(manifest: ValidatedMasterPackManifest) {
+  const operatedFleets = sanitizeKnownCompanyFleets(manifest.companyProfile?.companyFleets);
+  const carrierCodes = manifest.companyProfile?.carrierFilter
+    ? sanitizeCarrierFilterCodes([manifest.companyProfile.carrierFilter])
+    : [];
+  return {
+    operatedFleets,
+    carrierCodes,
+    carrierFilter: carrierCodes[0] ?? null,
+    etopsMode: (manifest.etopsConfig?.mode === "by_tail" ? "by_tail" : "none") as EtopsMode
+  };
+}
+
 export function computeCompanyPackProfilePreviewInfo(
   payload: InspectedCompanyPackPayload
 ): CompanyPackProfilePreviewInfo {
   const { manifest, fleetRoster } = payload;
-  const operatedFleets = sanitizeKnownCompanyFleets(manifest.companyProfile?.companyFleets);
-  const carrierFilter = manifest.companyProfile?.carrierFilter
-    ? (sanitizeCarrierFilterCodes([manifest.companyProfile.carrierFilter])[0] ?? null)
-    : null;
+  const { operatedFleets, carrierFilter, etopsMode } = extractPackProfileHeader(manifest);
   const carrierDisplayLabel =
     (carrierFilter && getCarrierOptionByCode(carrierFilter)?.label) || carrierFilter || "NONE";
-
-  const etopsMode: EtopsMode =
-    manifest.etopsConfig?.mode === "by_tail" ? "by_tail" : "none";
-  const fleetRosterCount = fleetRoster.length;
   const etopsTailCount =
     etopsMode === "by_tail" ? fleetRoster.filter((e) => Boolean(e.etops)).length : 0;
 
@@ -176,13 +181,9 @@ export function computeCompanyPackProfilePreviewInfo(
     ) {
       const missingFromMine = operatedFleets.filter((fl) => !prof.myFleets.fleets.includes(fl));
       if (missingFromMine.length > 0) {
-        notices.push(
-          `PACK FLEETS INCLUDE ${missingFromMine.join(", ")} (YOUR MY FLEETS STAY UNCHANGED)`
-        );
+        notices.push(`PACK FLEETS INCLUDE ${missingFromMine.join(", ")} (YOUR MY FLEETS STAY UNCHANGED)`);
       } else if (prevPrefs.activePackId === manifest.packId) {
-        notices.push(
-          `PACK OPERATED FLEETS: ${operatedFleets.join(", ")} (YOUR MY FLEETS STAY UNCHANGED)`
-        );
+        notices.push(`PACK OPERATED FLEETS: ${operatedFleets.join(", ")} (YOUR MY FLEETS STAY UNCHANGED)`);
       }
     }
     if (
@@ -190,9 +191,7 @@ export function computeCompanyPackProfilePreviewInfo(
       prevPrefs.carrierFilter !== carrierFilter &&
       !prof.carrierFilter.includes(carrierFilter)
     ) {
-      notices.push(
-        `PACK CARRIER FILTER: ${carrierDisplayLabel} (YOUR CARRIER FILTER STAYS UNCHANGED)`
-      );
+      notices.push(`PACK CARRIER FILTER: ${carrierDisplayLabel} (YOUR CARRIER FILTER STAYS UNCHANGED)`);
     }
     if (notices.length > 0) v2DeltaNotice = notices.join(" • ");
   }
@@ -201,7 +200,7 @@ export function computeCompanyPackProfilePreviewInfo(
     operatedFleets,
     carrierFilter,
     carrierDisplayLabel,
-    fleetRosterCount,
+    fleetRosterCount: fleetRoster.length,
     etopsMode,
     etopsTailCount,
     isFirstRunPreLock,
@@ -217,76 +216,50 @@ export function planCompanyPackRosterAndPrefs(
   readonly prefsRecord: StoredCompanyEtopsPrefsRecord;
 } {
   const { manifest, fleetRoster } = payload;
-  const etopsMode: EtopsMode =
-    manifest.etopsConfig?.mode === "by_tail" ? "by_tail" : "none";
-  const rawChapters = manifest.etopsConfig?.etopsAtaChapters;
-  const incomingAtaChapters =
+  const { operatedFleets, carrierFilter, etopsMode } = extractPackProfileHeader(manifest);
+  const etopsAtaChapters =
     etopsMode === "by_tail"
-      ? rawChapters !== undefined
-        ? normalizeEtopsAtaChaptersList(rawChapters)
-        : [...DEFAULT_ETOPS_ATA_PRESET]
+      ? normalizeEtopsAtaChaptersList(manifest.etopsConfig?.etopsAtaChapters ?? [...DEFAULT_ETOPS_ATA_PRESET])
       : [];
-  const companyFleets = sanitizeKnownCompanyFleets(manifest.companyProfile?.companyFleets);
-  const carrierCodes = manifest.companyProfile?.carrierFilter
-    ? sanitizeCarrierFilterCodes([manifest.companyProfile.carrierFilter])
-    : [];
   const incomingRoster: CompanyFleetRosterEntry[] = fleetRoster.map((entry) => ({
     tail: entry.tail,
     ...(entry.nose ? { nose: entry.nose } : {}),
     fleet: entry.fleet,
-    etops: etopsMode === "by_tail" ? Boolean(entry.etops) : false,
+    etops: etopsMode === "by_tail" && Boolean(entry.etops),
     packId: manifest.packId
   }));
-
-  const retainedOtherPacks = getCompanyFleetRoster().filter(
-    (r) => r.packId && r.packId !== manifest.packId
-  );
   const mergedRoster = sanitizeCompanyFleetRosterEntries([
-    ...retainedOtherPacks,
+    ...getCompanyFleetRoster().filter((r) => r.packId && r.packId !== manifest.packId),
     ...sanitizeCompanyFleetRosterEntries(incomingRoster, manifest.packId)
   ]);
 
   const prevPrefs = getCompanyEtopsPrefs();
-  const wasEtopsLocked = Boolean(
-    prevPrefs.activePackId && prevPrefs.etopsMode === "by_tail"
-  );
-  const samePackAndMode =
+  const wasEtopsLocked = Boolean(prevPrefs.activePackId && prevPrefs.etopsMode === "by_tail");
+  const keepManual =
+    etopsMode !== "by_tail" &&
     prevPrefs.activePackId === manifest.packId &&
-    prevPrefs.etopsMode === etopsMode;
+    prevPrefs.etopsMode === etopsMode &&
+    prevPrefs.etopsControlManualOverride;
   const etopsControl: EtopsControlVisibility =
-    etopsMode === "by_tail"
+    etopsMode === "by_tail" || wasEtopsLocked
       ? "show"
-      : wasEtopsLocked
-        ? "show"
-        : samePackAndMode && prevPrefs.etopsControlManualOverride
-          ? prevPrefs.etopsControl
-          : "hide";
+      : keepManual
+        ? prevPrefs.etopsControl
+        : "hide";
 
   return {
-    rosterRecord: {
-      key: COMPANY_FLEET_ROSTER_IDB_KEY,
-      entries: mergedRoster,
-      updatedAt: nowMs
-    },
+    rosterRecord: { key: COMPANY_FLEET_ROSTER_IDB_KEY, entries: mergedRoster, updatedAt: nowMs },
     prefsRecord: {
       key: COMPANY_ETOPS_PREFS_IDB_KEY,
       etopsControl,
-      etopsControlManualOverride:
-        etopsMode !== "by_tail" &&
-        samePackAndMode &&
-        prevPrefs.etopsControlManualOverride,
+      etopsControlManualOverride: keepManual,
       activePackId: manifest.packId,
-      activePackName:
-        sanitizeOptionalPackName(manifest.packName) ??
-        manifest.packId.toUpperCase(),
+      activePackName: sanitizeOptionalPackName(manifest.packName) ?? manifest.packId.toUpperCase(),
       activePackVersion: sanitizeOptionalPackVersion(manifest.version) ?? "1.0",
       etopsMode,
-      etopsAtaChapters:
-        etopsMode === "by_tail"
-          ? normalizeEtopsAtaChaptersList(incomingAtaChapters)
-          : [],
-      companyFleets: sortFleetCodes(companyFleets),
-      carrierFilter: carrierCodes[0] ?? null,
+      etopsAtaChapters,
+      companyFleets: sortFleetCodes(operatedFleets),
+      carrierFilter,
       updatedAt: nowMs
     }
   };
@@ -532,9 +505,16 @@ export async function stageCompanyPackDocsAndFolders(
   const survivingOpfs = new Set(nextDocs.map((d) => d.opfsPath).filter(Boolean));
 
   const usedFolders = new Set(nextDocs.map((d) => d.folderId).filter(Boolean));
+  const detachRetired = (f: LocalDocFolder, parentId: string | null): LocalDocFolder => ({
+    id: f.id,
+    name: f.name,
+    parentId,
+    createdAt: f.createdAt,
+    updatedAt: nowMs
+  });
   const keptRetiredSub = plan.retiredPackFolders
     .filter((f) => f.parentId !== null && usedFolders.has(f.id))
-    .map((f) => ({ id: f.id, name: f.name, parentId: f.parentId, createdAt: f.createdAt, updatedAt: nowMs }));
+    .map((f) => detachRetired(f, f.parentId));
   const subParents = new Set(
     [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetiredSub]
       .map((f) => f.parentId)
@@ -542,7 +522,7 @@ export async function stageCompanyPackDocsAndFolders(
   );
   const keptRetiredRoot = plan.retiredPackFolders
     .filter((f) => f.parentId === null && (usedFolders.has(f.id) || subParents.has(f.id)))
-    .map((f) => ({ id: f.id, name: f.name, parentId: null, createdAt: f.createdAt, updatedAt: nowMs }));
+    .map((f) => detachRetired(f, null));
   const nextFolders = [...plan.untouchedFolders, ...plan.activePackFolders, ...keptRetiredSub, ...keptRetiredRoot];
 
   return {
@@ -555,6 +535,34 @@ export async function stageCompanyPackDocsAndFolders(
       }
     }
   };
+}
+
+export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): string {
+  const scope = normalizeItemEtopsScope(task.etopsScope);
+  const override = task.etopsSignificantOverride ?? "auto";
+  return JSON.stringify({
+    title: task.title,
+    ataChapter: task.ataChapter,
+    allFleets: task.allFleets,
+    effectivity: [...task.effectivity].sort(),
+    ...(scope.etops && scope.nonEtops ? {} : { etopsScope: scope }),
+    ...(override !== "auto" ? { etopsSignificantOverride: override } : {}),
+    lotoSteps: task.lotoSteps.map((s) => ({
+      type: s.type,
+      location: s.location,
+      description: s.description,
+      panel: s.panel ?? "",
+      gridRow: s.gridRow ?? "",
+      gridCol: s.gridCol ?? "",
+      gridLoc: s.gridLoc ?? "",
+      custom: Object.keys(s.custom)
+        .filter((k) => k.trim().toUpperCase() !== "_ETOPS_SIG")
+        .sort()
+        .map((k) => [k, s.custom[k]])
+    })),
+    cowlSteps: task.cowlSteps.map((c) => [c.cardId, c.label]),
+    noteSteps: task.noteSteps.map((n) => n.text)
+  });
 }
 
 export function planTaskTemplatesRestore(
@@ -651,15 +659,15 @@ export async function commitCompanyPackStoresTx(params: {
       profStore.put(params.rosterRecord);
       profStore.put(params.prefsRecord);
       tx.objectStore(IDB_STORES.LOTO_CONFIG).put(params.lotoConfig);
-      const taskStore = tx.objectStore(IDB_STORES.TASK_TEMPLATES);
-      taskStore.clear();
-      for (const t of params.tasks) taskStore.put(t);
-      const fldStore = tx.objectStore(IDB_STORES.DOC_FOLDERS);
-      fldStore.clear();
-      for (const f of params.folders) fldStore.put(f);
-      const docStore = tx.objectStore(IDB_STORES.DOCS_META);
-      docStore.clear();
-      for (const d of params.docs) docStore.put(d);
+      for (const [name, rows] of [
+        [IDB_STORES.TASK_TEMPLATES, params.tasks],
+        [IDB_STORES.DOC_FOLDERS, params.folders],
+        [IDB_STORES.DOCS_META, params.docs]
+      ] as const) {
+        const st = tx.objectStore(name);
+        st.clear();
+        for (const r of rows) st.put(r);
+      }
     }
   );
 }

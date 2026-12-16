@@ -7,13 +7,13 @@ import {
 import { getRawCompanyDocPackPinned } from "@entities/docs/local-doc-prefs";
 import {
   getAllDocFolders, getAllDocuments, normalizeFolderKey,
-  normalizeFolderName, type LocalDocFolder, type LocalDocumentMeta
+  normalizeFolderName, type LocalDocFolder
 } from "@entities/docs/store";
 import { getLotoConfig } from "@entities/loto-config/store";
 import { getCompanyEtopsPrefs } from "@entities/profile/company-pack-prefs";
 import { markDurableUnsavedChange, runWithUnsavedTrackingSuspended } from "@entities/profile/storage-health";
 import {
-  computeCanonicalTaskFingerprint, getAllTaskTemplates,
+  getAllTaskTemplates,
   sanitizeTaskRecord, type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
@@ -22,7 +22,7 @@ import {
 } from "@features/backup-io/pack-changelog";
 import {
   applyFirstRunCompanyPackProfilePrefill, areDocEtopsScopesEqual,
-  commitCompanyPackStoresTx, computeCompanyPackProfilePreviewInfo,
+  commitCompanyPackStoresTx, computeCanonicalTaskFingerprint, computeCompanyPackProfilePreviewInfo,
   normalizePackAta, planCompanyPackLotoConfig, planCompanyPackRosterAndPrefs,
   reloadCompanyPackStoresAndBroadcast, resolveNormalizedDocEtopsScope,
   stageCompanyPackDocsAndFolders, type CompanyPackProfilePreviewInfo
@@ -170,18 +170,33 @@ async function buildPackPlan(
       allLinks.some((l) => l.packId === packId)
   );
 
-  // 1. Folders
-  const untouchedFolders = allFolders.filter((f) => f.packId !== packId);
-  const prevPackFolders = new Map<string, LocalDocFolder>();
-  const retiredPackFolders: LocalDocFolder[] = [];
-  for (const f of allFolders) {
-    if (f.packId !== packId) continue;
-    if (f.packItemId && activeFolderSet.has(f.packItemId)) prevPackFolders.set(f.packItemId, f);
-    else {
-      retiredPackFolders.push(f);
-      pushDelta("retired", "documents", f.name, "FOLDER");
+  const partitionPackItems = <T extends { readonly packId?: string; readonly packItemId?: string }>(
+    all: readonly T[],
+    activeSet: ReadonlySet<string>,
+    onRetired: (item: T) => void
+  ): { readonly untouched: T[]; readonly prevMap: Map<string, T>; readonly retired: T[] } => {
+    const untouched: T[] = [];
+    const prevMap = new Map<string, T>();
+    const retired: T[] = [];
+    for (const item of all) {
+      if (item.packId !== packId) untouched.push(item);
+      else if (item.packItemId && activeSet.has(item.packItemId)) prevMap.set(item.packItemId, item);
+      else {
+        retired.push(item);
+        onRetired(item);
+      }
     }
-  }
+    return { untouched, prevMap, retired };
+  };
+
+  // 1. Folders
+  const {
+    untouched: untouchedFolders,
+    prevMap: prevPackFolders,
+    retired: retiredPackFolders
+  } = partitionPackItems(allFolders, activeFolderSet, (f) =>
+    pushDelta("retired", "documents", f.name, "FOLDER")
+  );
   const activeIncFolders = manifest.folders.filter((f) => activeFolderSet.has(f.packItemId));
   const incById = new Map(activeIncFolders.map((f) => [f.id, f]));
   const incByItem = new Map(activeIncFolders.map((f) => [f.packItemId, f]));
@@ -191,6 +206,10 @@ async function buildPackPlan(
     return p && !p.parentId ? p : null;
   };
   const folderRemap = new Map<string, string>();
+  const mapFolder = (imp: (typeof activeIncFolders)[number], id: string): void => {
+    folderRemap.set(imp.id, id);
+    folderRemap.set(imp.packItemId, id);
+  };
   const activePackFolders: LocalDocFolder[] = [];
   const planFolder = (imp: (typeof activeIncFolders)[number], localParentId: string | null) => {
     const cleanName = normalizeFolderName(imp.name);
@@ -204,8 +223,7 @@ async function buildPackPlan(
         ...prev, name: cleanName, parentId: localParentId, packId, packItemId: imp.packItemId, updatedAt: nowMs
       };
       activePackFolders.push(rec);
-      folderRemap.set(imp.id, rec.id);
-      folderRemap.set(imp.packItemId, rec.id);
+      mapFolder(imp, rec.id);
       return;
     }
     pushDelta("added", "documents", cleanName, "FOLDER");
@@ -216,8 +234,7 @@ async function buildPackPlan(
         normalizeFolderKey(f.name) === normalizeFolderKey(cleanName)
     );
     if (sibling) {
-      folderRemap.set(imp.id, sibling.id);
-      folderRemap.set(imp.packItemId, sibling.id);
+      mapFolder(imp, sibling.id);
       return;
     }
     const created: LocalDocFolder = {
@@ -230,29 +247,24 @@ async function buildPackPlan(
       updatedAt: nowMs
     };
     activePackFolders.push(created);
-    folderRemap.set(imp.id, created.id);
-    folderRemap.set(imp.packItemId, created.id);
+    mapFolder(imp, created.id);
   };
-  for (const imp of activeIncFolders.filter((f) => !resolveParent(f.parentId))) planFolder(imp, null);
-  for (const imp of activeIncFolders.filter((f) => Boolean(resolveParent(f.parentId)))) {
-    const p = resolveParent(imp.parentId)!;
-    planFolder(imp, folderRemap.get(p.packItemId) ?? folderRemap.get(p.id) ?? null);
+  for (const imp of activeIncFolders) if (!resolveParent(imp.parentId)) planFolder(imp, null);
+  for (const imp of activeIncFolders) {
+    const p = resolveParent(imp.parentId);
+    if (p) planFolder(imp, folderRemap.get(p.packItemId) ?? folderRemap.get(p.id) ?? null);
   }
 
   // 2. Documents diff
-  const untouchedDocs = allDocs.filter((d) => d.packId !== packId);
-  const prevPackDocs = new Map<string, LocalDocumentMeta>();
-  const retiredPackDocs: LocalDocumentMeta[] = [];
-  for (const d of allDocs) {
-    if (d.packId !== packId) continue;
-    if (d.packItemId && activeDocSet.has(d.packItemId)) prevPackDocs.set(d.packItemId, d);
-    else {
-      retiredPackDocs.push(d);
-      pushDelta("retired", "documents", d.title, `${d.kind.toUpperCase()} • ${d.ataChapter}`, {
-        ...(!d.isGeneral ? { fleets: d.effectivity } : {})
-      });
-    }
-  }
+  const {
+    untouched: untouchedDocs,
+    prevMap: prevPackDocs,
+    retired: retiredPackDocs
+  } = partitionPackItems(allDocs, activeDocSet, (d) =>
+    pushDelta("retired", "documents", d.title, `${d.kind.toUpperCase()} • ${d.ataChapter}`, {
+      ...(!d.isGeneral ? { fleets: d.effectivity } : {})
+    })
+  );
   const activeIncDocs = manifest.documents.filter((d) => activeDocSet.has(d.packItemId));
   for (const d of activeIncDocs) {
     const eff = d.meta.isGeneral
@@ -284,13 +296,10 @@ async function buildPackPlan(
   }
 
   // 3. Tasks
-  const nextTasks: TaskTemplateRecord[] = allTasks.filter((t) => t.packId !== packId);
-  const prevPackTasks = new Map<string, TaskTemplateRecord>();
-  for (const t of allTasks) {
-    if (t.packId !== packId) continue;
-    if (t.packItemId && activeTaskSet.has(t.packItemId)) {
-      prevPackTasks.set(t.packItemId, t);
-    } else {
+  const { untouched: nextTasks, prevMap: prevPackTasks } = partitionPackItems(
+    allTasks,
+    activeTaskSet,
+    (t) => {
       pushDelta("retired", "tasks", t.title, `TASK • ${t.ataChapter}`, {
         ...(!t.allFleets ? { fleets: t.effectivity } : {})
       });
@@ -302,7 +311,7 @@ async function buildPackPlan(
         }
       }
     }
-  }
+  );
   const activeIncTasks = manifest.tasks.filter((t) => activeTaskSet.has(t.packItemId));
   for (const incTask of activeIncTasks) {
     const prev = prevPackTasks.get(incTask.packItemId);
@@ -358,17 +367,11 @@ async function buildPackPlan(
     coreDiffer: (a: TRec, b: TInc) => boolean,
     toCore: (b: TInc) => Record<string, string>
   ): { readonly activeCount: number; readonly merged: TRec[] } => {
-    const untouched = all.filter((x) => x.packId !== packId);
-    const prevMap = new Map<string, TRec>();
-    for (const x of all) {
-      if (x.packId !== packId) continue;
-      if (x.packItemId && activeSet.has(x.packItemId)) prevMap.set(x.packItemId, x);
-      else {
-        pushDelta("retired", "phone_links", labelRec(x), `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`, {
-          ...(x.stations ? { stations: x.stations } : {})
-        });
-      }
-    }
+    const { untouched, prevMap } = partitionPackItems(all, activeSet, (x) =>
+      pushDelta("retired", "phone_links", labelRec(x), `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`, {
+        ...(x.stations ? { stations: x.stations } : {})
+      })
+    );
     const activeInc = incList.filter((x) => activeSet.has(x.packItemId));
     const built: TRec[] = [];
     for (const inc of activeInc) {

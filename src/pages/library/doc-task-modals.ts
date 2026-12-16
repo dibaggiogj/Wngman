@@ -17,6 +17,7 @@ import {
   buildAtaSelect,
   computeInitialExpandedOems,
   makeLibBtn,
+  makeLibEl,
   makeLibFieldGroup,
   openDocumentEditorModal,
   type DocumentEditorModalOptions
@@ -67,7 +68,7 @@ export function openTaskEditorModal(
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
-      const titleInput = document.createElement("input");
+      const titleInput = makeLibEl("input");
       titleInput.type = "text";
       titleInput.maxLength = 72;
       titleInput.placeholder = "E.G., IDG OIL FILTER REPLACEMENT...";
@@ -77,19 +78,17 @@ export function openTaskEditorModal(
       const ataSelect = buildAtaSelect(existing?.ataChapter ?? "GENERAL");
       const ataGroup = makeLibFieldGroup("ATA CHAPTER", ataSelect);
 
-      const effHost = document.createElement("div");
+      const effHost = makeLibEl("div");
       effHost.style.cssText = "display:flex;flex-direction:column;gap:8px";
       const effGroup = makeLibFieldGroup("FLEET EFFECTIVITY", effHost);
 
-      const stepPillBar = document.createElement("div");
-      stepPillBar.className = "step-pill-3";
+      const stepPillBar = makeLibEl("div", "step-pill-3");
       const lotoTabBtn = makeLibBtn("step-pill-btn", "");
       const cowlTabBtn = makeLibBtn("step-pill-btn", "");
       const noteTabBtn = makeLibBtn("step-pill-btn", "");
       stepPillBar.append(lotoTabBtn, cowlTabBtn, noteTabBtn);
 
-      const stepBody = document.createElement("div");
-      stepBody.className = "task-step-section";
+      const stepBody = makeLibEl("div", "task-step-section");
 
       const refreshFleetUi = (): void => {
         renderMultiFleetManufacturerSelector({
@@ -124,78 +123,63 @@ export function openTaskEditorModal(
           const cfg = getLotoConfig();
 
           for (const step of lotoSteps) {
-            const row = document.createElement("div");
-            row.className = "doc-item-row";
-            const info = document.createElement("div");
-            info.className = "doc-item-title-line";
-            const typeBadge = document.createElement("span");
-            typeBadge.className = "pill loto-type-pill";
-            typeBadge.textContent = getLotoTypeById(step.type).label;
-            const txtSpan = document.createElement("span");
+            const row = makeLibEl("div", "doc-item-row");
+            const info = makeLibEl("div", "doc-item-title-line");
+            const txtSpan = makeLibEl("span");
             setTwoDisplayHeading(txtSpan, step.location, step.description, " — ");
             txtSpan.style.fontWeight = "800";
-            info.append(typeBadge, txtSpan);
-            const rmBtn = document.createElement("button");
-            rmBtn.type = "button";
-            rmBtn.className = "loto-del-x";
-            rmBtn.textContent = "✕";
-            rmBtn.addEventListener("click", () => {
-              lotoSteps = lotoSteps.filter((s) => s.id !== step.id);
-              renderStepPanel();
-            });
-            row.append(info, rmBtn);
+            info.append(
+              makeLibEl("span", "pill loto-type-pill", getLotoTypeById(step.type).label),
+              txtSpan
+            );
+            row.append(
+              info,
+              makeLibBtn("loto-del-x", "✕", () => {
+                lotoSteps = lotoSteps.filter((s) => s.id !== step.id);
+                renderStepPanel();
+              })
+            );
             stepBody.appendChild(row);
           }
 
-          const typeSel = document.createElement("select");
+          const typeSel = makeLibEl("select");
           for (const t of cfg.lotoTypes) {
-            const opt = document.createElement("option");
+            const opt = makeLibEl("option", undefined, t.label);
             opt.value = t.id;
-            opt.textContent = t.label;
             typeSel.appendChild(opt);
           }
-          const locIn = document.createElement("input");
+          const locIn = makeLibEl("input");
           locIn.type = "text";
-          locIn.placeholder = "E.G., P18-2 B5 OR 49VU A03";
           locIn.maxLength = 32;
 
-          const descIn = document.createElement("input");
+          const descIn = makeLibEl("input");
           descIn.type = "text";
           descIn.placeholder = "E.G., GEN 1 CTRL";
           descIn.maxLength = 80;
 
-          const customHost = document.createElement("div");
-          customHost.className = "loto-custom-fields-wrap";
+          const customHost = makeLibEl("div", "loto-custom-fields-wrap");
           const customRefs = new Map<string, HTMLInputElement>();
 
           const syncCustomInputs = (): void => {
             const isCb = getLotoTypeById(typeSel.value).category === "cb";
-            locIn.placeholder = isCb
-              ? "E.G., P18-2 B5 OR 49VU A03"
-              : "E.G., FLT DECK, LH ENG";
+            locIn.placeholder = isCb ? "E.G., P18-2 B5 OR 49VU A03" : "E.G., FLT DECK, LH ENG";
             customHost.innerHTML = "";
             customRefs.clear();
             let cIdx = 0;
             for (const f of getCustomFieldsForLotoType(typeSel.value)) {
               cIdx += 1;
-              const inp = document.createElement("input");
+              const inp = makeLibEl("input");
               inp.type = "text";
               inp.placeholder = f.placeholder || f.label;
               inp.maxLength = 48;
-              customHost.appendChild(
-                makeLibFieldGroup(f.label, inp, `inp-task-loto-custom-${cIdx}`)
-              );
+              customHost.appendChild(makeLibFieldGroup(f.label, inp, `inp-task-loto-custom-${cIdx}`));
               customRefs.set(f.label, inp);
             }
           };
           typeSel.addEventListener("change", syncCustomInputs);
           syncCustomInputs();
 
-          const addBtn = document.createElement("button");
-          addBtn.type = "button";
-          addBtn.className = "btn-secondary";
-          addBtn.textContent = "+ ADD LOTO STEP";
-          addBtn.addEventListener("click", () => {
+          const addBtn = makeLibBtn("btn-secondary", "+ ADD LOTO STEP", () => {
             if (!locIn.value.trim() && !descIn.value.trim()) {
               showToast("ENTER LOTO LOCATION OR DESCRIPTION", "error");
               return;
@@ -205,9 +189,8 @@ export function openTaskEditorModal(
               if (inp.value.trim()) customObj[k] = inp.value.trim().toUpperCase();
             }
             const cleanLoc = locIn.value.trim().toUpperCase() || "GENERAL";
-            const typeDef = getLotoTypeById(typeSel.value);
             const coords =
-              typeDef.category === "cb"
+              getLotoTypeById(typeSel.value).category === "cb"
                 ? resolveStructuredCbFields({ location: cleanLoc })
                 : null;
             lotoSteps = [
@@ -239,60 +222,48 @@ export function openTaskEditorModal(
         }
 
         if (activeStepTab === "cowls") {
-          const previewFleet = allFleets
-            ? "737-800"
-            : sortFleetCodes(selectedFleets)[0] ?? "737-800";
-          const hint = document.createElement("div");
-          hint.className = "muted";
-          hint.style.fontSize = "0.74rem";
-          hint.style.fontWeight = "800";
-          hint.textContent =
-            "TAP ANY COWL OR DOOR CARD BELOW TO MARK IT OPEN AUTOMATICALLY WHEN THIS TASK LOADS:";
-          stepBody.appendChild(hint);
-
-          const chipGrid = document.createElement("div");
-          chipGrid.className = "fleet-pill-row";
+          const previewFleet = allFleets ? "737-800" : sortFleetCodes(selectedFleets)[0] ?? "737-800";
+          const hint = makeLibEl(
+            "div",
+            "muted",
+            "TAP ANY COWL OR DOOR CARD BELOW TO MARK IT OPEN AUTOMATICALLY WHEN THIS TASK LOADS:"
+          );
+          hint.style.cssText = "font-size:0.74rem;font-weight:800";
+          const chipGrid = makeLibEl("div", "fleet-pill-row");
           for (const card of getCowlAndDoorCardsForFleet(previewFleet)) {
             const active = cowlSteps.some((c) => c.cardId === card.id);
-            const chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = active ? "fleet-toggle-chip active" : "fleet-toggle-chip";
+            const chip = makeLibBtn(
+              active ? "fleet-toggle-chip active" : "fleet-toggle-chip",
+              "",
+              () => {
+                cowlSteps = active
+                  ? cowlSteps.filter((c) => c.cardId !== card.id)
+                  : [...cowlSteps, { id: makeId("tcowl"), cardId: card.id, label: card.fullLabel }];
+                renderStepPanel();
+              }
+            );
             setNonDanglingText(chip, card.fullLabel);
-            chip.addEventListener("click", () => {
-              cowlSteps = active
-                ? cowlSteps.filter((c) => c.cardId !== card.id)
-                : [
-                    ...cowlSteps,
-                    { id: makeId("tcowl"), cardId: card.id, label: card.fullLabel }
-                  ];
-              renderStepPanel();
-            });
             chipGrid.appendChild(chip);
           }
-          stepBody.appendChild(chipGrid);
+          stepBody.append(hint, chipGrid);
           return;
         }
 
         for (const n of noteSteps) {
-          const row = document.createElement("div");
-          row.className = "doc-item-row";
-          const txt = document.createElement("div");
-          txt.style.whiteSpace = "pre-wrap";
-          txt.style.fontWeight = "800";
-          txt.textContent = n.text;
-          const rmBtn = document.createElement("button");
-          rmBtn.type = "button";
-          rmBtn.className = "loto-del-x";
-          rmBtn.textContent = "✕";
-          rmBtn.addEventListener("click", () => {
-            noteSteps = noteSteps.filter((x) => x.id !== n.id);
-            renderStepPanel();
-          });
-          row.append(txt, rmBtn);
+          const row = makeLibEl("div", "doc-item-row");
+          const txt = makeLibEl("div", undefined, n.text);
+          txt.style.cssText = "white-space:pre-wrap;font-weight:800";
+          row.append(
+            txt,
+            makeLibBtn("loto-del-x", "✕", () => {
+              noteSteps = noteSteps.filter((x) => x.id !== n.id);
+              renderStepPanel();
+            })
+          );
           stepBody.appendChild(row);
         }
 
-        const noteArea = document.createElement("textarea");
+        const noteArea = makeLibEl("textarea");
         noteArea.rows = 3;
         noteArea.maxLength = 400;
         noteArea.placeholder =
@@ -309,18 +280,16 @@ export function openTaskEditorModal(
         stepBody.append(noteGroup, addNoteBtn);
       };
 
-      lotoTabBtn.addEventListener("click", () => {
-        activeStepTab = "loto";
-        renderStepPanel();
-      });
-      cowlTabBtn.addEventListener("click", () => {
-        activeStepTab = "cowls";
-        renderStepPanel();
-      });
-      noteTabBtn.addEventListener("click", () => {
-        activeStepTab = "note";
-        renderStepPanel();
-      });
+      for (const [btn, tab] of [
+        [lotoTabBtn, "loto"],
+        [cowlTabBtn, "cowls"],
+        [noteTabBtn, "note"]
+      ] as const) {
+        btn.addEventListener("click", () => {
+          activeStepTab = tab;
+          renderStepPanel();
+        });
+      }
 
       const computeTaskSig = (): string =>
         JSON.stringify({
@@ -333,8 +302,7 @@ export function openTaskEditorModal(
           noteSteps
         });
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
+      const actions = makeLibEl("div", "modal-actions");
       const cancelBtn = makeLibBtn("btn-secondary", "CANCEL");
       const saveBtn = makeLibBtn("btn-primary", "SAVE TASK");
 

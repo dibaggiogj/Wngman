@@ -1,14 +1,14 @@
 import {
   formatFolderPathLabel, getFolderBreadcrumb, getFolderSubtreeCounts,
-  type LocalDocFolder, type LocalDocKind, type LocalDocumentMeta
+  type LocalDocFolder, type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
   deleteTaskTemplate, getAllTaskTemplates, hasAnyEtopsScopedTasks, type TaskTemplateRecord
 } from "@entities/tasks/store";
-import { makeLibBtn } from "@pages/library/doc-editor-modal";
+import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
 import { openTaskEditorModal } from "@pages/library/doc-task-modals";
 import {
-  formatDocKindBadgeText,
+  createCompanyTagEl, formatDocKindBadgeText, openCompanyTaskActionsSheet,
   openDocRowActionsSheet, openFolderActionsSheet, openFolderNameModal
 } from "@pages/library/library-folder-modals";
 import {
@@ -16,20 +16,20 @@ import {
   openLibraryZipBackupModal
 } from "@pages/library/library-guide-modal";
 import {
-  createSortModeToggleButton, type LibraryDocViewMode, type LibrarySortMode
+  createSortModeToggleButton, groupItemsByAta, type LibraryDocViewMode, type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
-import { ATA_CHAPTERS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import {
   formatEtopsScopeG2Label, getEtopsScopeSortRank, type EtopsScopeValue
 } from "@shared/lib/etops-rules";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-export { openLibraryZipBackupModal };
+export { groupItemsByAta, openLibraryZipBackupModal };
 
 const DOC_VIEW_STORAGE_KEY = "downlock_lib_doc_view";
 
@@ -70,10 +70,7 @@ export function renderLibraryFolderBar(options: {
 
   if (isSearching) {
     hostEl.classList.remove("hidden");
-    const scopeNote = document.createElement("div");
-    scopeNote.className = "lib-search-scope-note";
-    scopeNote.textContent = "SEARCHING ALL FOLDERS";
-    hostEl.appendChild(scopeNote);
+    hostEl.appendChild(makeLibEl("div", "lib-search-scope-note", "SEARCHING ALL FOLDERS"));
     return;
   }
 
@@ -85,78 +82,44 @@ export function renderLibraryFolderBar(options: {
   hostEl.classList.remove("hidden");
 
   if (currentFolderId === null) {
-    const rootRow = document.createElement("div");
-    rootRow.className = "lib-folder-root-bar";
-    const rootLbl = document.createElement("span");
-    rootLbl.className = "lib-folder-root-label";
-    rootLbl.textContent = "FOLDERS";
-    rootRow.appendChild(rootLbl);
+    const rootRow = makeLibEl("div", "lib-folder-root-bar");
+    rootRow.appendChild(makeLibEl("span", "lib-folder-root-label", "FOLDERS"));
     hostEl.appendChild(rootRow);
     return;
   }
 
   const trail = getFolderBreadcrumb(currentFolderId);
-  const bcBar = document.createElement("nav");
-  bcBar.className = "lib-breadcrumb-bar";
+  const bcBar = makeLibEl("nav", "lib-breadcrumb-bar");
   bcBar.setAttribute("aria-label", "FOLDER BREADCRUMB");
 
-  const rootBtn = document.createElement("button");
-  rootBtn.type = "button";
-  rootBtn.className = "btn-secondary lib-bc-btn";
-  rootBtn.id = "btn-lib-bc-root";
-  const arrowWrap = document.createElement("span");
-  arrowWrap.className = "lib-bc-arrow";
+  const rootBtn = makeLibBtn(
+    "btn-secondary lib-bc-btn",
+    "",
+    () => options.onNavigateFolder(null),
+    "btn-lib-bc-root"
+  );
+  const arrowWrap = makeLibEl("span", "lib-bc-arrow");
   arrowWrap.appendChild(createUiIcon("arrowLeft"));
-  const rootText = document.createElement("span");
-  rootText.textContent = "FOLDERS";
-  rootBtn.append(arrowWrap, rootText);
-  rootBtn.addEventListener("click", () => options.onNavigateFolder(null));
+  rootBtn.append(arrowWrap, makeLibEl("span", undefined, "FOLDERS"));
   bcBar.appendChild(rootBtn);
 
   trail.forEach((crumb, idx) => {
-    const sep = document.createElement("span");
-    sep.className = "lib-bc-sep";
+    const sep = makeLibEl("span", "lib-bc-sep", "/");
     sep.setAttribute("aria-hidden", "true");
-    sep.textContent = "/";
     bcBar.appendChild(sep);
 
     if (idx < trail.length - 1) {
-      const parentBtn = document.createElement("button");
-      parentBtn.type = "button";
-      parentBtn.className = "btn-secondary lib-bc-btn";
-      parentBtn.textContent = crumb.name;
-      parentBtn.addEventListener("click", () => options.onNavigateFolder(crumb.id));
-      bcBar.appendChild(parentBtn);
+      bcBar.appendChild(
+        makeLibBtn("btn-secondary lib-bc-btn", crumb.name, () =>
+          options.onNavigateFolder(crumb.id)
+        )
+      );
     } else {
-      const activeCrumb = document.createElement("span");
-      activeCrumb.className = "lib-bc-current";
-      activeCrumb.textContent = crumb.name;
-      bcBar.appendChild(activeCrumb);
+      bcBar.appendChild(makeLibEl("span", "lib-bc-current", crumb.name));
     }
   });
 
   hostEl.appendChild(bcBar);
-}
-
-export function groupItemsByAta<T extends { readonly ataChapter: string }>(
-  items: readonly T[]
-): [string, T[]][] {
-  const map = new Map<string, T[]>();
-  for (const item of items) {
-    const key = item.ataChapter || "GENERAL";
-    const list = map.get(key) ?? [];
-    list.push(item);
-    map.set(key, list);
-  }
-  const sortedKeys = Array.from(map.keys()).sort((a, b) => {
-    const ia = ATA_CHAPTERS.indexOf(a);
-    const ib = ATA_CHAPTERS.indexOf(b);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return a.localeCompare(b);
-  });
-  return sortedKeys.map((k) => [k, map.get(k) ?? []]);
 }
 
 export function groupItemsByEtopsScope<T extends { readonly title: string }>(
@@ -182,10 +145,6 @@ export function groupItemsByEtopsScope<T extends { readonly title: string }>(
   return out;
 }
 
-function getDocKindBadgeClass(_kind: LocalDocKind): string {
-  return "doc-kind-badge";
-}
-
 export function appendGroupedLibraryFolders<T>(options: {
   readonly hostEl: HTMLElement;
   readonly groups: readonly [string, readonly T[]][];
@@ -196,15 +155,11 @@ export function appendGroupedLibraryFolders<T>(options: {
   readonly onRepopulate: () => void;
 }): void {
   for (const [groupKey, bucket] of options.groups) {
-    const folder = document.createElement("div");
-    folder.className = "doc-folder";
+    const folder = makeLibEl("div", "doc-folder");
     const isOpen = options.isEtopsMode ? true : options.expandedKeys.has(groupKey);
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "doc-folder-toggle";
-    const s1 = document.createElement("span");
-    s1.className = "doc-folder-head-lead";
-    const ataTxt = document.createElement("span");
+    const toggle = makeLibBtn("doc-folder-toggle", "");
+    const s1 = makeLibEl("span", "doc-folder-head-lead");
+    const ataTxt = makeLibEl("span");
     setNonDanglingText(ataTxt, groupKey);
     s1.append(
       createUiIcon(isOpen ? "chevronUp" : "chevronDown", {
@@ -212,13 +167,9 @@ export function appendGroupedLibraryFolders<T>(options: {
       }),
       ataTxt
     );
-    const s2 = document.createElement("span");
-    s2.className = options.countClassName;
-    s2.textContent = String(bucket.length);
-    toggle.append(s1, s2);
+    toggle.append(s1, makeLibEl("span", options.countClassName, String(bucket.length)));
 
-    const body = document.createElement("div");
-    body.className = isOpen ? "doc-folder-body" : "doc-folder-body hidden";
+    const body = makeLibEl("div", isOpen ? "doc-folder-body" : "doc-folder-body hidden");
     for (const item of bucket) body.appendChild(options.buildRow(item));
     toggle.addEventListener("click", () => {
       if (options.isEtopsMode) {
@@ -246,52 +197,41 @@ export function buildLibraryFolderTile(
     readonly onFolderDeleted?: (fallbackParentId: string | null) => void;
   }
 ): HTMLElement {
-  const tile = document.createElement("div");
-  tile.className = "lib-folder-tile";
+  const tile = makeLibEl("div", "lib-folder-tile");
   tile.dataset.folderId = folder.id;
 
-  const mainBtn = document.createElement("button");
-  mainBtn.type = "button";
-  mainBtn.className = "lib-folder-tile-main";
+  const mainBtn = makeLibBtn("lib-folder-tile-main", "", () => callbacks.onOpenFolder(folder.id));
   mainBtn.setAttribute("aria-label", `OPEN FOLDER ${folder.name}`);
 
-  const iconWrap = document.createElement("span");
-  iconWrap.className = "lib-folder-tile-icon";
+  const iconWrap = makeLibEl("span", "lib-folder-tile-icon");
   iconWrap.appendChild(createUiIcon("folder"));
 
-  const textCol = document.createElement("span");
-  textCol.className = "lib-folder-tile-text";
-
-  const nameSpan = document.createElement("span");
-  nameSpan.className = "lib-folder-tile-name";
-  nameSpan.textContent = folder.name;
+  const textCol = makeLibEl("span", "lib-folder-tile-text");
+  const isCompany = hasCompanyPackOwnership(folder);
+  const nameSpan = makeLibEl("span", "lib-folder-tile-name", folder.name);
+  const nameHost = isCompany ? makeLibEl("span", "doc-item-title-line") : nameSpan;
+  if (isCompany) nameHost.append(nameSpan, createCompanyTagEl());
 
   const counts = getFolderSubtreeCounts(folder.id, filterPill);
-  const metaSpan = document.createElement("span");
-  metaSpan.className = "lib-folder-tile-meta";
   const docCountStr = `${counts.totalDocs} ${counts.totalDocs === 1 ? "DOC" : "DOCS"}`;
-  metaSpan.textContent =
+  const metaSpan = makeLibEl(
+    "span",
+    "lib-folder-tile-meta",
     counts.subfolderCount > 0
       ? `${counts.subfolderCount} ${counts.subfolderCount === 1 ? "SUBFOLDER" : "SUBFOLDERS"} • ${docCountStr}`
-      : docCountStr;
-
-  textCol.append(nameSpan, metaSpan);
-  mainBtn.append(iconWrap, textCol);
-  mainBtn.addEventListener("click", () => callbacks.onOpenFolder(folder.id));
-
-  const moreBtn = document.createElement("button");
-  moreBtn.type = "button";
-  moreBtn.className = "btn-secondary btn-icon-sq lib-folder-more-btn";
-  setButtonIcon(
-    moreBtn,
-    "moreHorizontal",
-    `FOLDER ACTIONS FOR ${folder.name}`
+      : docCountStr
   );
-  moreBtn.addEventListener("click", () => {
-    openFolderActionsSheet(folder, callbacks);
-  });
 
-  tile.append(mainBtn, moreBtn);
+  textCol.append(nameHost, metaSpan);
+  mainBtn.append(iconWrap, textCol);
+  tile.appendChild(mainBtn);
+  if (!isCompany) {
+    const moreBtn = makeLibBtn("btn-secondary btn-icon-sq lib-folder-more-btn", "", () =>
+      openFolderActionsSheet(folder, callbacks)
+    );
+    setButtonIcon(moreBtn, "moreHorizontal", `FOLDER ACTIONS FOR ${folder.name}`);
+    tile.appendChild(moreBtn);
+  }
   return tile;
 }
 
@@ -303,80 +243,64 @@ export function buildLibraryDocRow(
   doc: LocalDocumentMeta,
   options: LibraryDocRowOptions = {}
 ): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "doc-item-row doc-item-row-compact";
+  const row = makeLibEl("div", "doc-item-row doc-item-row-compact");
   row.dataset.docId = doc.id;
 
-  const main = document.createElement("div");
-  main.className = "doc-item-main";
+  const main = makeLibEl("div", "doc-item-main");
   main.setAttribute("role", "button");
   main.tabIndex = 0;
   main.setAttribute("aria-label", `OPEN ${doc.title}`);
 
-  const titleLine = document.createElement("div");
-  titleLine.className = "doc-item-title-line";
-
-  const kindPill = document.createElement("span");
-  kindPill.className = getDocKindBadgeClass(doc.kind);
-  kindPill.textContent = formatDocKindBadgeText(doc.kind);
-  titleLine.appendChild(kindPill);
+  const titleLine = makeLibEl("div", "doc-item-title-line");
+  const isCompany = hasCompanyPackOwnership(doc);
+  titleLine.appendChild(makeLibEl("span", "doc-kind-badge", formatDocKindBadgeText(doc.kind)));
 
   if (doc.pinned) {
-    const pinStar = document.createElement("span");
-    pinStar.className = "doc-pin-star";
+    const pinStar = makeLibEl("span", "doc-pin-star");
     pinStar.setAttribute("aria-label", "PINNED");
     pinStar.title = "PINNED";
     pinStar.appendChild(createUiIcon("star", { filled: true }));
     titleLine.appendChild(pinStar);
   }
 
-  const titleSpan = document.createElement("span");
-  titleSpan.className = "doc-item-title";
-  titleSpan.textContent = doc.title;
-  titleLine.appendChild(titleSpan);
+  titleLine.appendChild(makeLibEl("span", "doc-item-title", doc.title));
+  if (isCompany) titleLine.appendChild(createCompanyTagEl());
 
-  const metaLine = document.createElement("div");
-  metaLine.className = "doc-item-meta";
-
+  const metaLine = makeLibEl("div", "doc-item-meta");
   if (options.showFolderChip && doc.folderId) {
     const folderPath = formatFolderPathLabel(doc.folderId, " › ");
-    if (folderPath) {
-      const folderChip = document.createElement("span");
-      folderChip.className = "doc-folder-chip";
-      folderChip.textContent = folderPath;
-      metaLine.appendChild(folderChip);
-    }
+    if (folderPath) metaLine.appendChild(makeLibEl("span", "doc-folder-chip", folderPath));
   }
 
-  const effLabel = doc.isGeneral
-    ? "GENERAL"
-    : sortFleetCodes(doc.effectivity).join(" / ");
+  const effLabel = doc.isGeneral ? "GENERAL" : sortFleetCodes(doc.effectivity).join(" / ");
   const etopsG2 = doc.isGeneral ? "" : formatEtopsScopeG2Label(doc.etopsScope);
-  const detailSpan = document.createElement("span");
-  detailSpan.className = "doc-meta-summary";
   const summaryParts =
     doc.ataChapter === effLabel
       ? [doc.ataChapter, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)]
       : [doc.ataChapter, effLabel, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)];
-  detailSpan.textContent = summaryParts.join(" • ");
-  metaLine.appendChild(detailSpan);
+  metaLine.appendChild(makeLibEl("span", "doc-meta-summary", summaryParts.join(" • ")));
 
   const openDoc = (): void => {
     void loadLazyChunk("DOC_VIEWER_MODAL", () =>
       import("@features/doc-viewer/viewer-modal")
     )
       .then(({ openDocumentViewerModal }) => {
-        openDocumentViewerModal(doc, {
-          onShareCardQr: (c) => {
-            void loadLazyChunk("QR_SHARE_CARD", () =>
-              import("@features/qr-sync/qr-modals")
-            )
-              .then(({ shareQuickRefCardViaQrOrFile }) =>
-                shareQuickRefCardViaQrOrFile(c)
-              )
-              .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
-          }
-        });
+        openDocumentViewerModal(
+          doc,
+          isCompany
+            ? {}
+            : {
+                onShareCardQr: (c) => {
+                  void loadLazyChunk("QR_SHARE_CARD", () =>
+                    import("@features/qr-sync/qr-modals")
+                  )
+                    .then(({ shareQuickRefCardViaQrOrFile }) =>
+                      shareQuickRefCardViaQrOrFile(c)
+                    )
+                    .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
+                }
+              }
+        );
       })
       .catch(() => showToast("DOCUMENT VIEWER UNAVAILABLE", "error"));
   };
@@ -390,9 +314,7 @@ export function buildLibraryDocRow(
     }
   });
 
-  const moreBtn = document.createElement("button");
-  moreBtn.type = "button";
-  moreBtn.className = "btn-secondary btn-icon-sq doc-row-more-btn";
+  const moreBtn = makeLibBtn("btn-secondary btn-icon-sq doc-row-more-btn", "");
   setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${doc.title}`);
   moreBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
@@ -404,17 +326,15 @@ export function buildLibraryDocRow(
 }
 
 export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
-  const row = document.createElement("div");
-  row.className = "doc-item-row";
+  const isCompany = hasCompanyPackOwnership(task);
+  const row = makeLibEl("div", isCompany ? "doc-item-row doc-item-row-compact" : "doc-item-row");
+  row.dataset.taskId = task.id;
 
-  const main = document.createElement("div");
-  main.className = "doc-item-main";
-  const titleSpan = document.createElement("div");
-  titleSpan.className = "doc-item-title";
-  titleSpan.textContent = task.title;
+  const main = makeLibEl("div", "doc-item-main");
+  const titleLine = makeLibEl("div", "doc-item-title-line");
+  titleLine.appendChild(makeLibEl("span", "doc-item-title", task.title));
+  if (isCompany) titleLine.appendChild(createCompanyTagEl());
 
-  const metaLine = document.createElement("div");
-  metaLine.className = "doc-item-meta";
   const parts: string[] = [task.ataChapter];
   if (task.lotoSteps.length > 0) parts.push(`${task.lotoSteps.length} LOTO`);
   if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
@@ -422,17 +342,25 @@ export function buildLibraryTaskRow(task: TaskTemplateRecord): HTMLElement {
   parts.push(task.allFleets ? "ALL FLEETS" : sortFleetCodes(task.effectivity).join(" / "));
   const taskEtopsG2 = formatEtopsScopeG2Label(task.etopsScope);
   if (taskEtopsG2) parts.push(taskEtopsG2);
-  metaLine.textContent = parts.join(" • ");
+  main.append(titleLine, makeLibEl("div", "doc-item-meta", parts.join(" • ")));
 
-  const openTaskEditor = (): void => {
-    openTaskEditorModal(task);
-  };
+  if (isCompany) {
+    const openActions = (): void => openCompanyTaskActionsSheet(task);
+    main.addEventListener("click", openActions);
+    const moreBtn = makeLibBtn("btn-secondary btn-icon-sq task-row-more-btn", "");
+    setButtonIcon(moreBtn, "moreHorizontal", `ACTIONS FOR ${task.title}`);
+    moreBtn.addEventListener("click", (ev: MouseEvent) => {
+      ev.stopPropagation();
+      openActions();
+    });
+    row.append(main, moreBtn);
+    return row;
+  }
 
-  main.append(titleSpan, metaLine);
+  const openTaskEditor = (): void => openTaskEditorModal(task);
   main.addEventListener("click", openTaskEditor);
 
-  const actions = document.createElement("div");
-  actions.className = "doc-item-actions";
+  const actions = makeLibEl("div", "doc-item-actions");
 
   const qrBtn = makeLibBtn("btn-primary btn-xs", "", () => {
     void loadLazyChunk("QR_SHARE_TASK", () => import("@features/qr-sync/qr-modals"))
@@ -475,23 +403,15 @@ export function renderLibraryTasksPane(
 ): void {
   const { hostEl, expandedAtas } = options;
 
-  const tbCard = document.createElement("div");
-  tbCard.className = "lib-tasks-toolbar";
-
-  const searchRow = document.createElement("div");
-  searchRow.className = "docs-search-row";
-  const searchInput = document.createElement("input");
+  const tbCard = makeLibEl("div", "lib-tasks-toolbar");
+  const searchRow = makeLibEl("div", "docs-search-row");
+  const searchInput = makeLibEl("input");
   searchInput.type = "text";
   searchInput.placeholder = "SEARCH TASKS...";
   searchInput.value = options.getSearch();
-  const taskSearchClear = wrapInputWithClearButton(
-    searchInput,
-    "CLEAR TASK SEARCH"
-  );
-  searchRow.appendChild(taskSearchClear.wrapEl);
+  searchRow.appendChild(wrapInputWithClearButton(searchInput, "CLEAR TASK SEARCH").wrapEl);
 
-  const tbTop = document.createElement("div");
-  tbTop.className = "lib-tasks-action-row";
+  const tbTop = makeLibEl("div", "lib-tasks-action-row");
   tbTop.dataset.singleRow = "true";
 
   const newBtn = makeLibBtn(
@@ -509,8 +429,7 @@ export function renderLibraryTasksPane(
   });
   cfgBtn.append(createUiIcon("gear"), document.createTextNode("LOTO CONFIG"));
 
-  const tasksListHost = document.createElement("div");
-  tasksListHost.className = "doc-items-stack";
+  const tasksListHost = makeLibEl("div", "doc-items-stack");
 
   const populateTasksList = (): void => {
     if (options.getSort() === "etops" && !hasAnyEtopsScopedTasks()) {
@@ -526,14 +445,8 @@ export function renderLibraryTasksPane(
         formatEtopsScopeG2Label(t.etopsScope).includes(q)
     );
     if (filtered.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "empty-note";
-      setTwoDisplayHeading(
-        empty,
-        "NO PERSONAL TASKS YET",
-        "TAP + NEW TASK OR SCAN QR",
-        " — "
-      );
+      const empty = makeLibEl("div", "empty-note");
+      setTwoDisplayHeading(empty, "NO PERSONAL TASKS YET", "TAP + NEW TASK OR SCAN QR", " — ");
       tasksListHost.appendChild(empty);
       return;
     }

@@ -55,25 +55,23 @@ export function getCompanyDocLocalPrefKey(doc: {
 export function sanitizeLocalDocPrefsSnapshot(raw: unknown): LocalDocPrefsSnapshot {
   const pinnedByKey: Record<string, boolean> = {};
   const lastPageByKey: Record<string, StoredLocalDocLastPage> = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { pinnedByKey, lastPageByKey };
-  }
-  const obj = raw as Record<string, unknown>;
-  if (obj.pinnedByKey && typeof obj.pinnedByKey === "object" && !Array.isArray(obj.pinnedByKey)) {
-    for (const [k, v] of Object.entries(obj.pinnedByKey as Record<string, unknown>).slice(0, 1_000)) {
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  const eachMap = (src: unknown, fn: (ck: string, val: unknown) => void): void => {
+    if (!src || typeof src !== "object" || Array.isArray(src)) return;
+    for (const [k, v] of Object.entries(src as Record<string, unknown>).slice(0, 1_000)) {
       const ck = k.trim();
-      if (ck && ck.length <= 180 && typeof v === "boolean") pinnedByKey[ck] = v;
+      if (ck && ck.length <= 180) fn(ck, v);
     }
-  }
-  if (obj.lastPageByKey && typeof obj.lastPageByKey === "object" && !Array.isArray(obj.lastPageByKey)) {
-    for (const [k, v] of Object.entries(obj.lastPageByKey as Record<string, unknown>).slice(0, 1_000)) {
-      const ck = k.trim();
-      const e = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
-      const p = typeof e?.page === "number" && Number.isFinite(e.page) && e.page >= 1 ? Math.min(10_000, Math.floor(e.page)) : 0;
-      const s = typeof e?.sha256 === "string" ? e.sha256.trim().slice(0, 128) : "";
-      if (ck && ck.length <= 180 && p >= 1 && s) lastPageByKey[ck] = { page: p, sha256: s };
-    }
-  }
+  };
+  eachMap(obj?.pinnedByKey, (ck, v) => {
+    if (typeof v === "boolean") pinnedByKey[ck] = v;
+  });
+  eachMap(obj?.lastPageByKey, (ck, v) => {
+    const e = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+    const p = typeof e?.page === "number" && Number.isFinite(e.page) && e.page >= 1 ? Math.min(10_000, Math.floor(e.page)) : 0;
+    const s = typeof e?.sha256 === "string" ? e.sha256.trim().slice(0, 128) : "";
+    if (p >= 1 && s) lastPageByKey[ck] = { page: p, sha256: s };
+  });
   return { pinnedByKey, lastPageByKey };
 }
 

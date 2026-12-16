@@ -158,35 +158,21 @@ export function formatPhoneDisplay(raw: string): string {
   if (!cleaned || !/\d/.test(cleaned)) return "";
 
   const { base, extDigits } = splitPhoneBaseAndExtension(cleaned);
-  const extSuffix = extDigits ? ` EXT ${extDigits}` : "";
+  const clip = (s: string): string =>
+    `${s}${extDigits ? ` EXT ${extDigits}` : ""}`.slice(0, MAX_PHONE_NUMBER_LEN).trim();
 
   if (base.startsWith("+")) {
     const plusNanp = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(base);
-    const intl = plusNanp
-      ? `+1 (${plusNanp[1]}) ${plusNanp[2]}-${plusNanp[3]}`
-      : base.toUpperCase();
-    return `${intl}${extSuffix}`.slice(0, MAX_PHONE_NUMBER_LEN).trim();
+    return clip(plusNanp ? `+1 (${plusNanp[1]}) ${plusNanp[2]}-${plusNanp[3]}` : base.toUpperCase());
   }
 
-  const digits = base.replace(/\D/g, "");
+  const d = base.replace(/\D/g, "");
   if (/^[0-9()\s.-]+$/.test(base)) {
-    if (digits.length === 10) {
-      return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}${extSuffix}`
-        .slice(0, MAX_PHONE_NUMBER_LEN)
-        .trim();
-    }
-    if (digits.length === 11 && digits.startsWith("1")) {
-      return `1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}${extSuffix}`
-        .slice(0, MAX_PHONE_NUMBER_LEN)
-        .trim();
-    }
-    if (digits.length === 7) {
-      return `${digits.slice(0, 3)}-${digits.slice(3)}${extSuffix}`
-        .slice(0, MAX_PHONE_NUMBER_LEN)
-        .trim();
-    }
+    if (d.length === 10) return clip(`(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`);
+    if (d.length === 11 && d.startsWith("1")) return clip(`1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`);
+    if (d.length === 7) return clip(`${d.slice(0, 3)}-${d.slice(3)}`);
   }
-  return `${base.toUpperCase()}${extSuffix}`.slice(0, MAX_PHONE_NUMBER_LEN).trim();
+  return clip(base.toUpperCase());
 }
 
 export function buildSafeTelHref(rawPhone: string): string {
@@ -209,45 +195,31 @@ export function buildSafeTelHref(rawPhone: string): string {
 
 function isDisallowedLinkHost(hostnameLower: string): boolean {
   const raw = hostnameLower.trim();
-  if (!raw || raw.startsWith("[") || raw.endsWith("]") || raw.includes(":")) return true;
   if (
-    raw === "localhost" ||
-    raw.endsWith(".localhost") ||
-    raw.endsWith(".local") ||
-    raw.endsWith(".localdomain") ||
-    raw.endsWith(".internal") ||
-    raw.endsWith(".intranet") ||
-    raw.endsWith(".corp") ||
-    raw.endsWith(".home") ||
-    raw.endsWith(".home.arpa") ||
-    raw.endsWith(".lan")
+    !raw ||
+    /[[:\]]|^\.|\.$|\.\./.test(raw) ||
+    !raw.includes(".") ||
+    /(?:^|\.)(?:localhost|local(?:domain)?|internal|intranet|corp|home(?:\.arpa)?|lan)$/.test(raw)
   ) {
-    return true;
-  }
-  if (!raw.includes(".") || raw.startsWith(".") || raw.endsWith(".") || raw.includes("..")) {
     return true;
   }
 
   const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
   if (ipv4Match) {
-    const octets = [
-      Number(ipv4Match[1]),
-      Number(ipv4Match[2]),
-      Number(ipv4Match[3]),
-      Number(ipv4Match[4])
-    ];
-    if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const octets = ipv4Match.slice(1, 5).map(Number);
+    if (octets.some((n) => n < 0 || n > 255)) return true;
     const [a, b] = [octets[0]!, octets[1]!];
-    if (a === 10 || a === 127 || a === 0 || a >= 224) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
+    return (
+      a === 10 || a === 127 || a === 0 || a >= 224 ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 100 && b >= 64 && b <= 127)
+    );
   }
 
-  const labels = raw.split(".");
-  const tld = labels[labels.length - 1] ?? "";
-  return /^\d+$/.test(tld) && !ipv4Match;
+  const tld = raw.split(".").pop() ?? "";
+  return /^\d+$/.test(tld);
 }
 
 const urlFail = (error: string, reason: string): ValidatedQuickLinkUrlResult => ({
@@ -255,80 +227,56 @@ const urlFail = (error: string, reason: string): ValidatedQuickLinkUrlResult => 
   error,
   reason
 });
+const FAIL_HTTPS = () => urlFail("ONLY HTTPS:// LINKS ARE ALLOWED", "NON_HTTPS_SCHEME");
+const FAIL_CRED = () => urlFail("URLS WITH CREDENTIALS ARE NOT ALLOWED", "URL_CREDENTIALS_FORBIDDEN");
+const FAIL_HOST = () => urlFail("PRIVATE, INTRANET, AND IPV6 HOSTS ARE BLOCKED", "DISALLOWED_HOST");
+const FAIL_PORT = () => urlFail("ONLY STANDARD HTTPS PORT 443 IS ALLOWED", "NON_443_PORT");
+const FAIL_URL = () => urlFail("ENTER A VALID HTTPS URL", "INVALID_URL");
 
 export function normalizeAndValidateQuickLinkUrl(
   rawCandidate: unknown
 ): ValidatedQuickLinkUrlResult {
-  if (typeof rawCandidate !== "string") return urlFail("ENTER AN HTTPS URL", "EMPTY_URL");
-  const cleaned = rawCandidate.replace(BIDI_AND_INLINE_CTRL_RE, "").trim();
+  const cleaned = typeof rawCandidate === "string" ? rawCandidate.replace(BIDI_AND_INLINE_CTRL_RE, "").trim() : "";
   if (!cleaned) return urlFail("ENTER AN HTTPS URL", "EMPTY_URL");
-  if (cleaned.length > MAX_LINK_URL_LEN) {
-    return urlFail("URL EXCEEDS 2,000 CHARACTER LIMIT", "TOO_LONG");
-  }
+  if (cleaned.length > MAX_LINK_URL_LEN) return urlFail("URL EXCEEDS 2,000 CHARACTER LIMIT", "TOO_LONG");
   if (/\s/.test(cleaned)) return urlFail("URL CANNOT CONTAIN SPACES", "WHITESPACE");
-  if (cleaned.startsWith("//")) {
-    return urlFail("ONLY HTTPS:// LINKS ARE ALLOWED", "NON_HTTPS_SCHEME");
-  }
+  if (cleaned.startsWith("//")) return FAIL_HTTPS();
 
   let candidate: string;
   const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\//.exec(cleaned);
   if (schemeMatch) {
-    if ((schemeMatch[1] ?? "").toLowerCase() !== "https") {
-      return urlFail("ONLY HTTPS:// LINKS ARE ALLOWED", "NON_HTTPS_SCHEME");
-    }
+    if ((schemeMatch[1] ?? "").toLowerCase() !== "https") return FAIL_HTTPS();
     candidate = cleaned;
   } else {
     const head = cleaned.split(/[/?#]/, 1)[0] ?? "";
-    if (head.includes("@")) {
-      return urlFail("URLS WITH CREDENTIALS ARE NOT ALLOWED", "URL_CREDENTIALS_FORBIDDEN");
-    }
-    if (head.includes("[") || head.includes("]")) {
-      return urlFail("PRIVATE, INTRANET, AND IPV6 HOSTS ARE BLOCKED", "DISALLOWED_HOST");
-    }
+    if (head.includes("@")) return FAIL_CRED();
+    if (head.includes("[") || head.includes("]")) return FAIL_HOST();
     if (head.includes(":")) {
       const barePort = /^[A-Za-z0-9.-]+\.[A-Za-z0-9-]+:(\d+)$/.exec(head);
-      if (!barePort) return urlFail("ONLY HTTPS:// LINKS ARE ALLOWED", "NON_HTTPS_SCHEME");
-      if (barePort[1] !== "443") {
-        return urlFail("ONLY STANDARD HTTPS PORT 443 IS ALLOWED", "NON_443_PORT");
-      }
+      if (!barePort) return FAIL_HTTPS();
+      if (barePort[1] !== "443") return FAIL_PORT();
     }
     candidate = `https://${cleaned}`;
   }
 
   const rawAuthority = /^https:\/\/([^/?#]+)/i.exec(candidate)?.[1] ?? "";
-  if (!rawAuthority || rawAuthority.includes("\\")) {
-    return urlFail("ENTER A VALID HTTPS URL", "INVALID_URL");
-  }
-  if (rawAuthority.includes("@")) {
-    return urlFail("URLS WITH CREDENTIALS ARE NOT ALLOWED", "URL_CREDENTIALS_FORBIDDEN");
-  }
-  if (rawAuthority.includes("[") || rawAuthority.includes("]")) {
-    return urlFail("PRIVATE, INTRANET, AND IPV6 HOSTS ARE BLOCKED", "DISALLOWED_HOST");
-  }
+  if (!rawAuthority || rawAuthority.includes("\\")) return FAIL_URL();
+  if (rawAuthority.includes("@")) return FAIL_CRED();
+  if (rawAuthority.includes("[") || rawAuthority.includes("]")) return FAIL_HOST();
   const portMatch = /:(\d*)$/.exec(rawAuthority);
-  if (portMatch && portMatch[1] !== "443") {
-    return urlFail("ONLY STANDARD HTTPS PORT 443 IS ALLOWED", "NON_443_PORT");
-  }
+  if (portMatch && portMatch[1] !== "443") return FAIL_PORT();
 
   let parsed: URL;
   try {
     parsed = new URL(candidate);
   } catch {
-    return urlFail("ENTER A VALID HTTPS URL", "INVALID_URL");
+    return FAIL_URL();
   }
 
-  if (parsed.protocol !== "https:" || !parsed.hostname) {
-    return urlFail("ONLY HTTPS:// LINKS ARE ALLOWED", "NON_HTTPS_SCHEME");
-  }
-  if (parsed.port !== "" && parsed.port !== "443") {
-    return urlFail("ONLY STANDARD HTTPS PORT 443 IS ALLOWED", "NON_443_PORT");
-  }
-  if (parsed.username || parsed.password) {
-    return urlFail("URLS WITH CREDENTIALS ARE NOT ALLOWED", "URL_CREDENTIALS_FORBIDDEN");
-  }
-  if (isDisallowedLinkHost(parsed.hostname.toLowerCase())) {
-    return urlFail("PRIVATE, INTRANET, AND IPV6 HOSTS ARE BLOCKED", "DISALLOWED_HOST");
-  }
+  if (parsed.protocol !== "https:" || !parsed.hostname) return FAIL_HTTPS();
+  if (parsed.port !== "" && parsed.port !== "443") return FAIL_PORT();
+  if (parsed.username || parsed.password) return FAIL_CRED();
+  if (isDisallowedLinkHost(parsed.hostname.toLowerCase())) return FAIL_HOST();
 
   return { ok: true, url: parsed.toString(), host: parsed.hostname.toLowerCase() };
 }
@@ -460,7 +408,7 @@ export function sanitizeQuickLinksForRestore(raw: unknown): QuickLinkRecord[] {
   );
 }
 
-const FORBIDDEN_META_AUTH_RE =
+export const FORBIDDEN_META_AUTH_RE =
   /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 const cleanInlineTok = (v: unknown, max: number): string =>

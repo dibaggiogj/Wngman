@@ -242,14 +242,17 @@ export function renderCompanyPackChangelogSection(params: {
   }
 
   const { manifest, fleetRoster } = params.payload;
-  const docSet = resolveActivePackItemIdSet(manifest.activeDocIds, manifest.documents);
-  const taskSet = resolveActivePackItemIdSet(manifest.activeTaskIds, manifest.tasks);
-  const phoneSet = resolveActivePackItemIdSet(manifest.activePhoneIds, manifest.phoneBook);
-  const linkSet = resolveActivePackItemIdSet(manifest.activeLinkIds, manifest.links);
-  const docs = manifest.documents.filter((d) => docSet.has(d.packItemId));
-  const tasks = manifest.tasks.filter((t) => taskSet.has(t.packItemId));
-  const phoneCnt = manifest.phoneBook.filter((p) => phoneSet.has(p.packItemId)).length;
-  const linkCnt = manifest.links.filter((l) => linkSet.has(l.packItemId)).length;
+  const pickActive = <T extends { readonly packItemId: string }>(
+    ids: readonly string[],
+    arr: readonly T[]
+  ): T[] => {
+    const s = resolveActivePackItemIdSet(ids, arr);
+    return arr.filter((x) => s.has(x.packItemId));
+  };
+  const docs = pickActive(manifest.activeDocIds, manifest.documents);
+  const tasks = pickActive(manifest.activeTaskIds, manifest.tasks);
+  const phoneCnt = pickActive(manifest.activePhoneIds, manifest.phoneBook).length;
+  const linkCnt = pickActive(manifest.activeLinkIds, manifest.links).length;
 
   if (docs.length + tasks.length + fleetRoster.length + phoneCnt + linkCnt > 0) {
     const inside = el("details", "pack-changelog-details", undefined, "company-pack-whats-inside");

@@ -7,7 +7,6 @@ import {
 } from "@shared/lib/format";
 import {
   assertNotCompanyPackOwned,
-  CompanyPackLockError,
   hasCompanyPackOwnership
 } from "@shared/lib/pack-ownership";
 import { idbDelete, idbGetAll, idbPut } from "@shared/storage/idb";
@@ -38,6 +37,7 @@ function sortFoldersByName(list: readonly LocalDocFolder[]): LocalDocFolder[] {
 
 function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFolder[] {
   const preliminary: LocalDocFolder[] = [];
+  const now = Date.now();
   for (const item of rawList) {
     const id = typeof item?.id === "string" ? item.id.trim() : "";
     const name = normalizeFolderName(typeof item?.name === "string" ? item.name : "");
@@ -51,8 +51,8 @@ function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFold
       parentId: rawParent === id ? null : rawParent,
       ...(packId ? { packId } : {}),
       ...(packItemId ? { packItemId } : {}),
-      createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
-      updatedAt: typeof item.updatedAt === "number" ? item.updatedAt : Date.now()
+      createdAt: typeof item.createdAt === "number" ? item.createdAt : now,
+      updatedAt: typeof item.updatedAt === "number" ? item.updatedAt : now
     });
   }
 
@@ -93,33 +93,20 @@ export function normalizeQuickRefCardBody(
   rawBody: string,
   maxChars = 4_000
 ): string {
-  const normalizedLines = rawBody.replace(/\r\n/g, "\n").trim();
-  if (!normalizedLines) return "";
-
+  const s = rawBody.replace(/\r\n/g, "\n").trim();
+  if (!s) return "";
   let out = "";
-  let cursor = 0;
-  CARD_MD_OR_HTTPS_RE.lastIndex = 0;
-  let match = CARD_MD_OR_HTTPS_RE.exec(normalizedLines);
-
-  while (match) {
-    if (match.index > cursor) {
-      out += normalizedLines.slice(cursor, match.index).toUpperCase();
-    }
-    if (match[1] !== undefined && match[2] !== undefined) {
-      out += `[${match[1].toUpperCase()}](${normalizeHttpsUrlTargetCasing(match[2])})`;
-    } else if (match[3] !== undefined) {
-      out += normalizeHttpsUrlTargetCasing(match[3]);
-    } else {
-      out += match[0].toUpperCase();
-    }
-    cursor = match.index + match[0].length;
-    match = CARD_MD_OR_HTTPS_RE.exec(normalizedLines);
+  let i = 0;
+  for (const m of s.matchAll(CARD_MD_OR_HTTPS_RE)) {
+    const idx = m.index ?? 0;
+    out += s.slice(i, idx).toUpperCase();
+    out +=
+      m[1] !== undefined && m[2] !== undefined
+        ? `[${m[1].toUpperCase()}](${normalizeHttpsUrlTargetCasing(m[2])})`
+        : normalizeHttpsUrlTargetCasing(m[3] ?? m[0]);
+    i = idx + m[0].length;
   }
-
-  if (cursor < normalizedLines.length) {
-    out += normalizedLines.slice(cursor).toUpperCase();
-  }
-  return out.slice(0, maxChars);
+  return (out + s.slice(i).toUpperCase()).slice(0, maxChars);
 }
 
 export function getAllDocFolders(): readonly LocalDocFolder[] {
@@ -171,6 +158,9 @@ export function findSiblingFolderByName(
   );
 }
 
+const MAX_DEPTH_MSG = "MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)";
+const DUP_FOLDER_MSG = "A FOLDER WITH THAT NAME ALREADY EXISTS HERE";
+
 export function canMoveFolderToParent(
   folderId: string,
   targetParentId: string | null
@@ -183,26 +173,24 @@ export function canMoveFolderToParent(
   if (targetParentId !== null) {
     if (targetParentId === folder.id) return fail("CANNOT MOVE A FOLDER INTO ITSELF");
     const target = getDocFolderById(targetParentId);
-    if (!target) return fail("DESTINATION FOLDER NOT FOUND");
-    if (hasCompanyPackOwnership(target)) return fail("CANNOT MOVE PERSONAL FOLDERS INTO A COMPANY PACK FOLDER");
-    if (getFolderDepth(target.id) >= MAX_FOLDER_DEPTH) return fail("MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)");
+    if (!target) return fail("FOLDER NOT FOUND");
+    if (hasCompanyPackOwnership(target)) return fail("COMPANY PACK FOLDER IS READ-ONLY");
+    if (getFolderDepth(target.id) >= MAX_FOLDER_DEPTH) return fail(MAX_DEPTH_MSG);
     if (hasChildSubfolders(folder.id)) return fail("CANNOT MOVE A FOLDER WITH SUBFOLDERS INTO ANOTHER FOLDER");
   }
-  if (findSiblingFolderByName(targetParentId, folder.name, new Set([folder.id]))) {
-    return fail("A FOLDER WITH THAT NAME ALREADY EXISTS IN DESTINATION");
-  }
-  return { ok: true };
+  return findSiblingFolderByName(targetParentId, folder.name, new Set([folder.id]))
+    ? fail(DUP_FOLDER_MSG)
+    : { ok: true };
 }
 
 export function getFolderBreadcrumb(folderId: string | null): LocalDocFolder[] {
-  if (!folderId) return [];
   const trail: LocalDocFolder[] = [];
   const visited = new Set<string>();
   let cursor = getDocFolderById(folderId);
   while (cursor && !visited.has(cursor.id)) {
     visited.add(cursor.id);
     trail.unshift(cursor);
-    cursor = cursor.parentId ? getDocFolderById(cursor.parentId) : undefined;
+    cursor = getDocFolderById(cursor.parentId);
   }
   return trail;
 }
@@ -211,9 +199,7 @@ export function formatFolderPathLabel(
   folderId: string | null | undefined,
   separator = " › "
 ): string {
-  const trail = getFolderBreadcrumb(folderId ?? null);
-  if (trail.length === 0) return "";
-  return trail.map((f) => f.name).join(separator);
+  return getFolderBreadcrumb(folderId ?? null).map((f) => f.name).join(separator);
 }
 
 export async function createDocFolder(input: {
@@ -221,42 +207,17 @@ export async function createDocFolder(input: {
   readonly parentId?: string | null;
 }): Promise<LocalDocFolder> {
   const name = normalizeFolderName(input.name);
-  if (!name) {
-    throw new Error("FOLDER NAME IS REQUIRED");
-  }
+  if (!name) throw new Error("FOLDER NAME IS REQUIRED");
   const parentId = input.parentId ?? null;
   if (parentId !== null) {
     const parent = getDocFolderById(parentId);
-    if (!parent) {
-      throw new Error("PARENT FOLDER NOT FOUND");
-    }
-    if (hasCompanyPackOwnership(parent)) {
-      throw new CompanyPackLockError(
-        "CANNOT CREATE FOLDERS INSIDE A COMPANY PACK FOLDER"
-      );
-    }
-    if (getFolderDepth(parent.id) >= MAX_FOLDER_DEPTH) {
-      throw new Error("MAXIMUM 2 FOLDER LEVELS (ROOT -> FOLDER -> SUBFOLDER)");
-    }
+    if (!parent) throw new Error("FOLDER NOT FOUND");
+    assertNotCompanyPackOwned(parent, "FOLDER");
+    if (getFolderDepth(parent.id) >= MAX_FOLDER_DEPTH) throw new Error(MAX_DEPTH_MSG);
   }
-
-  if (findSiblingFolderByName(parentId, name)) {
-    throw new Error("A FOLDER WITH THAT NAME ALREADY EXISTS HERE");
-  }
-
+  if (findSiblingFolderByName(parentId, name)) throw new Error(DUP_FOLDER_MSG);
   const now = Date.now();
-  const record: LocalDocFolder = {
-    id: makeId("fld"),
-    name,
-    parentId,
-    createdAt: now,
-    updatedAt: now
-  };
-
-  foldersCache = sortFoldersByName([...foldersCache, record]);
-  await idbPut(IDB_STORES.DOC_FOLDERS, record);
-  emitAppEvent("library_changed", { scope: "docs" });
-  return record;
+  return replaceCachedFolder({ id: makeId("fld"), name, parentId, createdAt: now, updatedAt: now });
 }
 
 async function replaceCachedFolder(
@@ -282,7 +243,7 @@ export async function renameDocFolder(
   const name = normalizeFolderName(nextNameRaw);
   if (!name) throw new Error("FOLDER NAME IS REQUIRED");
   if (findSiblingFolderByName(existing.parentId, name, new Set([existing.id]))) {
-    throw new Error("A FOLDER WITH THAT NAME ALREADY EXISTS HERE");
+    throw new Error(DUP_FOLDER_MSG);
   }
   return replaceCachedFolder({ ...existing, name, updatedAt: Date.now() });
 }
@@ -351,59 +312,37 @@ export function planImportedFoldersMerge(
 
   const cleaned: CleanedImpFolder[] = [];
   for (const item of importedRaw) {
-    if (!item || typeof item.id !== "string" || !item.id.trim()) continue;
-    const name = normalizeFolderName(typeof item.name === "string" ? item.name : "");
-    if (!name) continue;
-    const rawParentId =
-      typeof item.parentId === "string" &&
-      item.parentId.trim() &&
-      item.parentId.trim() !== item.id.trim()
-        ? item.parentId.trim()
-        : null;
+    const id = typeof item?.id === "string" ? item.id.trim() : "";
+    const name = normalizeFolderName(typeof item?.name === "string" ? item.name : "");
+    if (!id || !name) continue;
+    const rp = typeof item.parentId === "string" ? item.parentId.trim() : "";
     const packId = sanitizeOptionalPackId(item.packId);
     const packItemId = sanitizeOptionalPackItemId(item.packItemId);
     cleaned.push({
-      id: item.id.trim(),
+      id,
       name,
-      rawParentId,
+      rawParentId: rp && rp !== id ? rp : null,
       ...(packId ? { packId } : {}),
       ...(packItemId ? { packItemId } : {})
     });
   }
 
   const byImpId = new Map<string, CleanedImpFolder>(cleaned.map((f) => [f.id, f]));
-
-  const resolveEffectiveRootOrParent = (f: CleanedImpFolder): string | null => {
-    if (!f.rawParentId) return null;
-    const parent = byImpId.get(f.rawParentId);
-    if (!parent) return null;
-    if (!parent.rawParentId) return parent.id;
-    let cursor: CleanedImpFolder | undefined = parent;
+  const effParentOf = (f: CleanedImpFolder): string | null => {
+    let cur = f.rawParentId ? byImpId.get(f.rawParentId) : undefined;
+    if (!cur) return null;
     const seen = new Set<string>([f.id]);
-    while (cursor && cursor.rawParentId && !seen.has(cursor.id)) {
-      seen.add(cursor.id);
-      const next = byImpId.get(cursor.rawParentId);
+    while (cur.rawParentId && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      const next = byImpId.get(cur.rawParentId);
       if (!next) break;
-      cursor = next;
+      cur = next;
     }
-    return cursor && cursor.id !== f.id ? cursor.id : null;
+    return cur.id !== f.id ? cur.id : null;
   };
-
-  const depth1Imports: CleanedImpFolder[] = [];
-  const depth2Imports: { readonly folder: CleanedImpFolder; readonly impParentId: string }[] = [];
-
-  for (const f of cleaned) {
-    const effParent = resolveEffectiveRootOrParent(f);
-    if (effParent === null) {
-      depth1Imports.push(f);
-    } else {
-      depth2Imports.push({ folder: f, impParentId: effParent });
-    }
-  }
 
   const working: LocalDocFolder[] = [...existingFolders];
   const newlyCreated: LocalDocFolder[] = [];
-
   const upsertImp = (imp: CleanedImpFolder, localParentId: string | null): void => {
     const existing = working.find(
       (f) =>
@@ -429,14 +368,9 @@ export function planImportedFoldersMerge(
     remap.set(imp.id, created.id);
   };
 
-  for (const imp of depth1Imports) upsertImp(imp, null);
-  for (const { folder: imp, impParentId } of depth2Imports) {
-    upsertImp(imp, remap.get(impParentId) ?? null);
-  }
+  const resolved = cleaned.map((f) => ({ f, parent: effParentOf(f) }));
+  for (const { f, parent } of resolved) if (parent === null) upsertImp(f, null);
+  for (const { f, parent } of resolved) if (parent !== null) upsertImp(f, remap.get(parent) ?? null);
 
-  return {
-    remap,
-    newlyCreated,
-    nextFolders: sortFoldersByName(working)
-  };
+  return { remap, newlyCreated, nextFolders: sortFoldersByName(working) };
 }

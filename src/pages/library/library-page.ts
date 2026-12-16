@@ -1,4 +1,8 @@
-import { openDocumentEditorModal } from "@pages/library/doc-task-modals";
+import {
+  makeLibBtn,
+  makeLibEl,
+  openDocumentEditorModal
+} from "@pages/library/doc-editor-modal";
 import {
   canCreateSubfolder,
   getChildDocFolders,
@@ -43,6 +47,7 @@ import {
 import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import {
   createUiIcon,
   setButtonIcon,
@@ -51,7 +56,8 @@ import {
 import { showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-export { requestLibraryTab, type LibraryTab };
+import { duplicateCompanyCardWithToast } from "@pages/library/library-folder-modals";
+export { duplicateCompanyCardWithToast, requestLibraryTab, type LibraryTab };
 
 export function mountLibraryPage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -78,49 +84,40 @@ export function mountLibraryPage(container: HTMLElement): void {
   let toolboxHiddenOpen = false;
 
   // 1. Single-Row Top Header: LIBRARY + .ZIP BACKUP + SCAN QR + ?
-  const header = document.createElement("div");
-  header.className = "page-header lib-top-header";
+  const header = makeLibEl("div", "page-header lib-top-header");
   header.dataset.singleRow = "true";
+  const headerActions = makeLibEl("div", "page-header-actions lib-header-icons");
 
-  const h1 = document.createElement("h1");
-  h1.textContent = "LIBRARY";
-
-  const headerActions = document.createElement("div");
-  headerActions.className = "page-header-actions lib-header-icons";
-
-  const zipBackupBtn = document.createElement("button");
-  zipBackupBtn.type = "button";
-  zipBackupBtn.className = "btn-secondary btn-icon-sq";
-  zipBackupBtn.id = "btn-lib-zip-backup";
+  const zipBackupBtn = makeLibBtn(
+    "btn-secondary btn-icon-sq",
+    "",
+    openLibraryZipBackupModal,
+    "btn-lib-zip-backup"
+  );
   setButtonIcon(zipBackupBtn, "archive", "LIBRARY .ZIP BACKUP");
-  zipBackupBtn.addEventListener("click", openLibraryZipBackupModal);
 
-  const scanQrBtn = document.createElement("button");
-  scanQrBtn.type = "button";
-  scanQrBtn.className = "btn-secondary btn-icon-sq";
-  scanQrBtn.id = "btn-lib-scan-qr";
+  const scanQrBtn = makeLibBtn(
+    "btn-secondary btn-icon-sq",
+    "",
+    () => {
+      void loadLazyChunk("QR_MODALS_LIB_SCAN", () =>
+        import("@features/qr-sync/qr-modals")
+      )
+        .then(({ openQrScannerModal }) => openQrScannerModal())
+        .catch(() => showToast("QR SCANNER UNAVAILABLE", "error"));
+    },
+    "btn-lib-scan-qr"
+  );
   setButtonIcon(scanQrBtn, "qrFinder", "SCAN QR");
-  scanQrBtn.addEventListener("click", () => {
-    void loadLazyChunk("QR_MODALS_LIB_SCAN", () =>
-      import("@features/qr-sync/qr-modals")
-    )
-      .then(({ openQrScannerModal }) => openQrScannerModal())
-      .catch(() => showToast("QR SCANNER UNAVAILABLE", "error"));
-  });
 
-  const qrHelpBtn = document.createElement("button");
-  qrHelpBtn.type = "button";
-  qrHelpBtn.className = "btn-help-q";
-  qrHelpBtn.id = "btn-lib-guide";
+  const qrHelpBtn = makeLibBtn("btn-help-q", "", openQrHelpModal, "btn-lib-guide");
   setButtonIcon(qrHelpBtn, "helpQuestion", "LIBRARY GUIDE");
-  qrHelpBtn.addEventListener("click", openQrHelpModal);
 
   headerActions.append(zipBackupBtn, scanQrBtn, qrHelpBtn);
-  header.append(h1, headerActions);
+  header.append(makeLibEl("h1", undefined, "LIBRARY"), headerActions);
 
   // 1B. Equal-Width Quick-Access Launchers: PHONE | LINKS (directly below LIBRARY title)
-  const quickLaunchersRow = document.createElement("div");
-  quickLaunchersRow.className = "lib-quick-launchers";
+  const quickLaunchersRow = makeLibEl("div", "lib-quick-launchers");
   quickLaunchersRow.dataset.singleRow = "true";
 
   const makeQuickLauncherBtn = (
@@ -128,51 +125,26 @@ export function mountLibraryPage(container: HTMLElement): void {
     iconName: "phone" | "externalLink",
     label: string
   ): HTMLButtonElement => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = id;
-    btn.className = "btn-secondary lib-quick-launcher-btn";
-    const textSpan = document.createElement("span");
-    textSpan.textContent = label;
-    btn.append(createUiIcon(iconName), textSpan);
+    const btn = makeLibBtn("btn-secondary lib-quick-launcher-btn", "", undefined, id);
+    btn.append(createUiIcon(iconName), makeLibEl("span", undefined, label));
     return btn;
   };
 
   const phoneLauncherBtn = makeQuickLauncherBtn("btn-lib-open-phone", "phone", "PHONE");
-  const linksLauncherBtn = makeQuickLauncherBtn(
-    "btn-lib-open-links",
-    "externalLink",
-    "LINKS"
-  );
+  const linksLauncherBtn = makeQuickLauncherBtn("btn-lib-open-links", "externalLink", "LINKS");
   quickLaunchersRow.append(phoneLauncherBtn, linksLauncherBtn);
 
   // 3. Mode Tabs: DOCUMENTS | TASKS | TOOL BOX
-  const modeTabs = document.createElement("div");
-  modeTabs.className = "mode-tabs mode-tabs-3";
+  const modeTabs = makeLibEl("div", "mode-tabs mode-tabs-3");
   modeTabs.dataset.singleRow = "true";
-  const docsTabBtn = document.createElement("button");
-  docsTabBtn.type = "button";
-  docsTabBtn.id = "btn-lib-tab-docs";
-  docsTabBtn.className = "mode-tab-btn active";
-  docsTabBtn.textContent = "DOCUMENTS";
-  const tasksTabBtn = document.createElement("button");
-  tasksTabBtn.type = "button";
-  tasksTabBtn.id = "btn-lib-tab-tasks";
-  tasksTabBtn.className = "mode-tab-btn";
-  tasksTabBtn.textContent = "TASKS";
-  const toolboxTabBtn = document.createElement("button");
-  toolboxTabBtn.type = "button";
-  toolboxTabBtn.id = "btn-lib-tab-toolbox";
-  toolboxTabBtn.className = "mode-tab-btn";
-  toolboxTabBtn.textContent = "TOOL BOX";
+  const docsTabBtn = makeLibBtn("mode-tab-btn active", "DOCUMENTS", undefined, "btn-lib-tab-docs");
+  const tasksTabBtn = makeLibBtn("mode-tab-btn", "TASKS", undefined, "btn-lib-tab-tasks");
+  const toolboxTabBtn = makeLibBtn("mode-tab-btn", "TOOL BOX", undefined, "btn-lib-tab-toolbox");
   modeTabs.append(docsTabBtn, tasksTabBtn, toolboxTabBtn);
 
   const backupStrip = createRiskBasedBackupStrip("library");
-  const tabContentHost = document.createElement("div");
-  tabContentHost.className = "lib-tab-content-host";
-  const subViewHost = document.createElement("div");
-  subViewHost.id = "lib-subview-host";
-  subViewHost.className = "lib-subview-host hidden";
+  const tabContentHost = makeLibEl("div", "lib-tab-content-host");
+  const subViewHost = makeLibEl("div", "lib-subview-host hidden", undefined, "lib-subview-host");
 
   container.append(
     backupStrip.stripEl,
@@ -239,8 +211,7 @@ export function mountLibraryPage(container: HTMLElement): void {
 
     if (activeTab === "docs") {
       // A. Borderless Fleet Filter Strip (outside sticky wrapper; single flat row on Wide > 700px)
-      const filterCard = document.createElement("div");
-      filterCard.className = "lib-docs-filter-card";
+      const filterCard = makeLibEl("div", "lib-docs-filter-card");
 
       const ensureValidFilterPill = (): void => {
         if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
@@ -276,35 +247,24 @@ export function mountLibraryPage(container: HTMLElement): void {
       refreshDocFilterBar();
 
       // B. Compact Borderless Sticky Search + Single-Row Action Bar + Dedicated FOLDERS Row
-      const stickyCard = document.createElement("div");
-      stickyCard.className = "lib-docs-sticky-bar";
-
-      const topRow = document.createElement("div");
-      topRow.className = "docs-search-row";
-
-      const searchInput = document.createElement("input");
+      const stickyCard = makeLibEl("div", "lib-docs-sticky-bar");
+      const topRow = makeLibEl("div", "docs-search-row");
+      const searchInput = makeLibEl("input", undefined, undefined, "inp-lib-doc-search");
       searchInput.type = "text";
-      searchInput.id = "inp-lib-doc-search";
       searchInput.placeholder = "SEARCH DOCUMENTS...";
       searchInput.value = docSearch;
-      const docSearchClear = wrapInputWithClearButton(
-        searchInput,
-        "CLEAR DOCUMENT SEARCH"
-      );
-      topRow.appendChild(docSearchClear.wrapEl);
+      topRow.appendChild(wrapInputWithClearButton(searchInput, "CLEAR DOCUMENT SEARCH").wrapEl);
 
-      const actionRow = document.createElement("div");
-      actionRow.className = "lib-docs-action-row";
+      const actionRow = makeLibEl("div", "lib-docs-action-row");
       actionRow.dataset.singleRow = "true";
 
-      const addDocBtn = document.createElement("button");
-      addDocBtn.type = "button";
-      addDocBtn.className = "btn-primary btn-icon-sq lib-docs-add-btn";
-      addDocBtn.id = "btn-lib-add-doc";
+      const addDocBtn = makeLibBtn(
+        "btn-primary btn-icon-sq lib-docs-add-btn",
+        "",
+        () => openDocEditor(docViewMode === "folders" ? currentFolderId : null),
+        "btn-lib-add-doc"
+      );
       setButtonIcon(addDocBtn, "plus", "ADD DOCUMENT");
-      addDocBtn.addEventListener("click", () => {
-        openDocEditor(docViewMode === "folders" ? currentFolderId : null);
-      });
 
       const docViewCtrl = createDocViewModeToggleButton(
         () => docViewMode,
@@ -320,16 +280,20 @@ export function mountLibraryPage(container: HTMLElement): void {
       const newFolderBtn = createLibraryNewFolderButton(() => currentFolderId);
       actionRow.append(addDocBtn, docViewCtrl.buttonEl);
 
-      const folderBarHost = document.createElement("div");
-      folderBarHost.className = "lib-folder-bar-host";
+      const folderBarHost = makeLibEl("div", "lib-folder-bar-host");
       stickyCard.append(topRow, actionRow, folderBarHost);
 
-      const docsListHost = document.createElement("div");
-      docsListHost.className = "doc-items-stack";
+      const docsListHost = makeLibEl("div", "doc-items-stack");
       tabContentHost.append(filterCard, stickyCard, docsListHost);
 
       const syncFolderBar = (): void => {
         const isSearching = docSearch.trim().length > 0;
+        const activeFolder = currentFolderId ? getDocFolderById(currentFolderId) : undefined;
+        const inCompanyFolder =
+          !isSearching &&
+          docViewMode === "folders" &&
+          hasCompanyPackOwnership(activeFolder);
+        addDocBtn.classList.toggle("hidden", inCompanyFolder);
         const canAddFolder =
           !isSearching &&
           docViewMode === "folders" &&
@@ -359,36 +323,31 @@ export function mountLibraryPage(container: HTMLElement): void {
         if (isSearching) {
           const matches = getLibraryDocsFiltered(docFilterPill, docSearch);
           if (matches.length === 0) {
-            const empty = document.createElement("div");
-            empty.className = "empty-note";
-            empty.textContent = "NO MATCHING LOCAL DOCUMENTS FOUND";
-            docsListHost.appendChild(empty);
+            docsListHost.appendChild(makeLibEl("div", "empty-note", "NO MATCHING LOCAL DOCUMENTS FOUND"));
             return;
           }
-          for (const d of matches) {
-            docsListHost.appendChild(
-              buildLibraryDocRow(d, { showFolderChip: true })
-            );
-          }
+          for (const d of matches) docsListHost.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
           return;
         }
 
         if (docViewMode === "folders") {
           const childFolders = getChildDocFolders(currentFolderId);
-          const folderDocs = getLibraryDocsFiltered(
-            docFilterPill,
-            "",
-            currentFolderId
-          );
+          const folderDocs = getLibraryDocsFiltered(docFilterPill, "", currentFolderId);
 
           if (childFolders.length === 0 && folderDocs.length === 0) {
-            const empty = document.createElement("div");
-            empty.className = "empty-note";
+            const empty = makeLibEl("div", "empty-note");
             if (currentFolderId === null) {
               setTwoDisplayHeading(
                 empty,
                 "NO LOCAL DOCUMENTS IN THIS VIEW",
                 "TAP +, + NEW FOLDER, OR IMPORT LIBRARY",
+                " — "
+              );
+            } else if (hasCompanyPackOwnership(getDocFolderById(currentFolderId))) {
+              setTwoDisplayHeading(
+                empty,
+                "THIS COMPANY FOLDER IS EMPTY",
+                "MANAGED BY COMPANY PACK",
                 " — "
               );
             } else {
@@ -432,8 +391,7 @@ export function mountLibraryPage(container: HTMLElement): void {
 
         const filteredFlat = getLibraryDocsFiltered(docFilterPill, "");
         if (filteredFlat.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "empty-note";
+          const empty = makeLibEl("div", "empty-note");
           setTwoDisplayHeading(
             empty,
             "NO LOCAL DOCUMENTS IN THIS VIEW",

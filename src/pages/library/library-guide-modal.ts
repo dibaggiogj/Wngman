@@ -2,7 +2,8 @@ import {
   ensurePhoneLinksPackMetaLoaded,
   getPhoneLinksPackMeta
 } from "@entities/docs/phone-links";
-import { makeLibBtn } from "@pages/library/doc-editor-modal";
+import { getInstalledCompanyPackSummary } from "@entities/profile/company-pack-prefs";
+import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
@@ -60,24 +61,14 @@ function renderLibraryGuideSteps(
   parent: HTMLElement,
   steps: readonly string[]
 ): void {
-  const list = document.createElement("div");
-  list.className = "guide-steps-list";
-
+  const list = makeLibEl("div", "guide-steps-list");
   steps.forEach((stepText, idx) => {
-    const row = document.createElement("div");
-    row.className = "guide-step";
-
-    const num = document.createElement("span");
-    num.className = "guide-step-num";
-    num.textContent = String(idx + 1);
-
-    const copy = document.createElement("span");
+    const row = makeLibEl("div", "guide-step");
+    const copy = makeLibEl("span");
     setNonDanglingText(copy, stepText);
-
-    row.append(num, copy);
+    row.append(makeLibEl("span", "guide-step-num", String(idx + 1)), copy);
     list.appendChild(row);
   });
-
   parent.appendChild(list);
 }
 
@@ -91,15 +82,12 @@ export function openLibraryGuideModal(
     size: "lg",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const tabsBar = document.createElement("div");
-      tabsBar.className = "wn-tabs-bar wn-tabs-bar-4";
+      const tabsBar = makeLibEl("div", "wn-tabs-bar wn-tabs-bar-4");
       tabsBar.dataset.singleRow = "true";
       tabsBar.setAttribute("role", "tablist");
       tabsBar.setAttribute("aria-label", "LIBRARY GUIDE SECTIONS");
 
-      const contentHost = document.createElement("div");
-      contentHost.className = "wn-body";
-
+      const contentHost = makeLibEl("div", "wn-body");
       const tabButtons = new Map<LibraryGuideTabId, HTMLButtonElement>();
 
       const renderActiveTab = (): void => {
@@ -109,9 +97,7 @@ export function openLibraryGuideModal(
           btn.setAttribute("aria-selected", String(isSelected));
         }
         contentHost.innerHTML = "";
-        const current =
-          LIBRARY_GUIDE_TABS.find((t) => t.id === activeTab) ??
-          LIBRARY_GUIDE_TABS[0]!;
+        const current = LIBRARY_GUIDE_TABS.find((t) => t.id === activeTab) ?? LIBRARY_GUIDE_TABS[0]!;
         renderLibraryGuideSteps(contentHost, current.steps);
       };
 
@@ -130,8 +116,7 @@ export function openLibraryGuideModal(
         tabsBar.appendChild(btn);
       }
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
+      const actions = makeLibEl("div", "modal-actions");
       actions.appendChild(makeLibBtn("btn-secondary", "CLOSE", handle.close));
 
       bodyEl.append(tabsBar, contentHost, actions);
@@ -152,44 +137,39 @@ export function openLibraryZipBackupModal(): void {
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const note = document.createElement("div");
-      note.className = "muted";
+      const note = makeLibEl("div", "muted");
       note.style.cssText = "font-size:0.78rem;font-weight:800;line-height:1.45;text-align:center";
       setNonDanglingText(
         note,
         "EXPORT OR IMPORT ALL LOCAL DOCUMENTS, 2-LEVEL FOLDERS, PERSONAL TASKS & LOTO CONFIG."
       );
 
-      const packHost = document.createElement("div");
+      const packHost = makeLibEl("div");
       const syncInstalledPackStrip = (): void => {
         packHost.textContent = "";
+        const activeSummary = getInstalledCompanyPackSummary();
         const installed = [...getPhoneLinksPackMeta()]
           .filter((p) => Boolean(p.version || p.releaseHistory?.length))
           .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-        if (!installed) return;
-        const strip = document.createElement("div");
-        strip.id = "lib-installed-pack-strip";
-        strip.className = "lib-installed-pack-strip";
-        const meta = document.createElement("span");
-        meta.className = "lib-installed-pack-meta slashed-nums";
-        const ver = installed.version
-          ? /^[vV]/.test(installed.version)
-            ? installed.version.toUpperCase()
-            : `V${installed.version.toUpperCase()}`
+        if (!installed && !activeSummary) return;
+        const packId = installed?.packId ?? activeSummary!.packId;
+        const packName = installed?.packName ?? activeSummary!.packName;
+        const rawVer = installed?.version ?? activeSummary?.version ?? "";
+        const strip = makeLibEl("div", "lib-installed-pack-strip", undefined, "lib-installed-pack-strip");
+        const ver = rawVer
+          ? /^[vV]/.test(rawVer)
+            ? rawVer.toUpperCase()
+            : `V${rawVer.toUpperCase()}`
           : "";
-        meta.textContent = ver ? `${installed.packName} • ${ver}` : installed.packName;
-        const relBtn = mkBtn(
-          "btn-lib-view-pack-release-notes",
-          "btn-secondary",
-          "VIEW RELEASE NOTES",
-          () => {
+        strip.append(
+          makeLibEl("span", "lib-installed-pack-meta slashed-nums", ver ? `${packName} • ${ver}` : packName),
+          mkBtn("btn-lib-view-pack-release-notes", "btn-secondary", "VIEW RELEASE NOTES", () => {
             handle.close();
             void loadBackupModals()
-              .then((m) => m.openInstalledCompanyPackReleaseNotesModal(installed.packId))
+              .then((m) => m.openInstalledCompanyPackReleaseNotesModal(packId))
               .catch(() => showToast("RELEASE NOTES UNAVAILABLE", "error"));
-          }
+          })
         );
-        strip.append(meta, relBtn);
         packHost.appendChild(strip);
       };
       syncInstalledPackStrip();
@@ -197,8 +177,7 @@ export function openLibraryZipBackupModal(): void {
         if (packHost.isConnected) syncInstalledPackStrip();
       });
 
-      const list = document.createElement("div");
-      list.className = "lib-action-sheet-list";
+      const list = makeLibEl("div", "lib-action-sheet-list");
       list.append(
         mkBtn("btn-lib-export-zip", "btn-primary", "EXPORT LIBRARY (.ZIP)", () => {
           handle.close();
@@ -230,8 +209,7 @@ export function openLibraryZipBackupModal(): void {
         })
       );
 
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
+      const actions = makeLibEl("div", "modal-actions");
       actions.appendChild(mkBtn("", "btn-secondary", "CLOSE", handle.close));
 
       bodyEl.append(note, packHost, list, actions);

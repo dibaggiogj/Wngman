@@ -23,8 +23,10 @@ import {
   type PhoneContactDraft,
   type QuickLinkDraft
 } from "@entities/docs/phone-links";
+import { FORBIDDEN_META_AUTH_RE } from "@entities/docs/phone-links-validators";
 import {
   buildBlindReachAsyncActions,
+  mkQrNode,
   openQrCompanyCollisionModal
 } from "@features/qr-sync/qr-pack-collision";
 import {
@@ -65,31 +67,36 @@ export type DecodePhoneOrLinksQrResult =
   | { readonly ok: true; readonly payload: DecodedPhoneOrLinksQr }
   | { readonly ok: false; readonly error: string };
 
+const sOpt = (n: number) => z.string().max(n).optional();
+const staArr = z.array(z.string().min(2).max(8)).min(1).max(64).optional();
+
 const QrItemSchema = z.union([
   z.array(z.string().max(MAX_LINK_URL_LEN)).min(2).max(4),
   z
     .object({
-      name: z.string().max(MAX_PHONE_NAME_LEN).optional(),
-      number: z.string().max(MAX_PHONE_NUMBER_LEN).optional(),
-      title: z.string().max(MAX_LINK_TITLE_LEN).optional(),
-      url: z.string().max(MAX_LINK_URL_LEN).optional(),
-      description: z.string().max(MAX_QUICK_ITEM_DESC_LEN).optional(),
-      packItemId: z.string().max(96).optional()
+      name: sOpt(MAX_PHONE_NAME_LEN),
+      number: sOpt(MAX_PHONE_NUMBER_LEN),
+      title: sOpt(MAX_LINK_TITLE_LEN),
+      url: sOpt(MAX_LINK_URL_LEN),
+      description: sOpt(MAX_QUICK_ITEM_DESC_LEN),
+      packItemId: sOpt(96)
     })
     .strict()
 ]);
+
+const entArr = z.array(QrItemSchema).min(1).max(25).optional();
 
 const QrDirectoryEnvelopeSchema = z
   .object({
     v: z.literal(1).optional().default(1),
     c: z.string().min(1).max(32).optional(),
     category: z.string().min(1).max(32).optional(),
-    s: z.array(z.string().min(2).max(8)).min(1).max(64).optional(),
-    stations: z.array(z.string().min(2).max(8)).min(1).max(64).optional(),
-    p: z.string().max(64).optional(),
-    packId: z.string().max(64).optional(),
-    e: z.array(QrItemSchema).min(1).max(25).optional(),
-    entries: z.array(QrItemSchema).min(1).max(25).optional()
+    s: staArr,
+    stations: staArr,
+    p: sOpt(64),
+    packId: sOpt(64),
+    e: entArr,
+    entries: entArr
   })
   .strict();
 
@@ -97,9 +104,6 @@ export function isPhoneOrLinksQrText(raw: string): boolean {
   const t = raw.trim();
   return t.startsWith(PHONE_QR_PREFIX) || t.startsWith(LINKS_QR_PREFIX);
 }
-
-const FORBIDDEN_QR_TOKEN_VALUE_RE =
-  /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
 
 export function decodePhoneOrLinksQrPayload(
   rawScannedText: string,
@@ -122,7 +126,7 @@ export function decodePhoneOrLinksQrPayload(
       body.startsWith("Z:") || body.startsWith("J:")
         ? unpackCompressedJson(body, 8_192)
         : JSON.parse(body);
-    if (FORBIDDEN_QR_TOKEN_VALUE_RE.test(JSON.stringify(rawObj))) {
+    if (FORBIDDEN_META_AUTH_RE.test(JSON.stringify(rawObj))) {
       return { ok: false, error: "CREW CREDENTIALS FORBIDDEN IN LIBRARY QR" };
     }
   } catch {
@@ -152,43 +156,39 @@ export function decodePhoneOrLinksQrPayload(
   };
 
   const baseEnvelope = { category, stations, ...(packId ? { packId } : {}) };
-  const extract = (item: (typeof rawItems)[number]) => {
+  const phoneEntries: PhoneContactDraft[] = [];
+  const linkEntries: QuickLinkDraft[] = [];
+
+  for (const item of rawItems) {
     const a = Array.isArray(item);
-    return {
-      first: a ? item[0] : (isPhone ? item.name : item.title),
-      second: a ? item[1] : (isPhone ? item.number : item.url),
+    const first = a ? item[0] : isPhone ? item.name : item.title;
+    const second = a ? item[1] : isPhone ? item.number : item.url;
+    const meta = {
       description: sanitizeProseDescription(a ? item[2] : item.description),
       ...optMeta(a ? item[3] : item.packItemId)
     };
-  };
-
-  if (isPhone) {
-    const entries: PhoneContactDraft[] = [];
-    for (const item of rawItems) {
-      const x = extract(item);
-      const name = sanitizeUpperTitleField(x.first, MAX_PHONE_NAME_LEN);
-      const number = formatPhoneDisplay(x.second ?? "");
+    if (isPhone) {
+      const name = sanitizeUpperTitleField(first, MAX_PHONE_NAME_LEN);
+      const number = formatPhoneDisplay(second ?? "");
       if (!name || !number || !buildSafeTelHref(number)) {
         return { ok: false, error: "INVALID PHONE NUMBER IN QR" };
       }
-      const { first: _f, second: _s, ...meta } = x;
-      entries.push({ name, number, ...meta });
+      phoneEntries.push({ name, number, ...meta });
+    } else {
+      const title = sanitizeUpperTitleField(first, MAX_LINK_TITLE_LEN);
+      const checked = normalizeAndValidateQuickLinkUrl(second);
+      if (!title || !checked.ok) {
+        return { ok: false, error: checked.ok ? "INVALID LINK TITLE IN QR" : checked.error };
+      }
+      linkEntries.push({ title, url: checked.url, ...meta });
     }
-    return { ok: true, payload: { kind: "phone_qr", ...baseEnvelope, entries } };
   }
-
-  const entries: QuickLinkDraft[] = [];
-  for (const item of rawItems) {
-    const x = extract(item);
-    const title = sanitizeUpperTitleField(x.first, MAX_LINK_TITLE_LEN);
-    const checked = normalizeAndValidateQuickLinkUrl(x.second);
-    if (!title || !checked.ok) {
-      return { ok: false, error: checked.ok ? "INVALID LINK TITLE IN QR" : checked.error };
-    }
-    const { first: _f, second: _s, ...meta } = x;
-    entries.push({ title, url: checked.url, ...meta });
-  }
-  return { ok: true, payload: { kind: "links_qr", ...baseEnvelope, entries } };
+  return {
+    ok: true,
+    payload: isPhone
+      ? { kind: "phone_qr", ...baseEnvelope, entries: phoneEntries }
+      : { kind: "links_qr", ...baseEnvelope, entries: linkEntries }
+  };
 }
 
 export function openPhoneOrLinksQrPreviewModal(
@@ -226,9 +226,7 @@ export function openPhoneOrLinksQrPreviewModal(
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const metaBanner = document.createElement("div");
-      metaBanner.id = "qr-phone-links-preview-meta";
-      metaBanner.className = "backup-preview-summary slashed-nums";
+      const metaBanner = mkQrNode("div", "backup-preview-summary slashed-nums", undefined, "qr-phone-links-preview-meta");
       setTwoDisplayHeading(
         metaBanner,
         `${count} ${noun(count)}`,
@@ -236,14 +234,10 @@ export function openPhoneOrLinksQrPreviewModal(
         " — "
       );
 
-      const listBox = document.createElement("div");
-      listBox.id = "qr-phone-links-preview-list";
-      listBox.className = "lib-quick-table";
+      const listBox = mkQrNode("div", "lib-quick-table", undefined, "qr-phone-links-preview-list");
       for (const item of payload.entries.slice(0, 8)) {
-        const row = document.createElement("div");
-        row.className = "lib-quick-row slashed-nums";
-        const label = document.createElement("span");
-        label.className = "lib-phone-name";
+        const row = mkQrNode("div", "lib-quick-row slashed-nums");
+        const label = mkQrNode("span", "lib-phone-name");
         setNonDanglingText(
           label,
           isPhone

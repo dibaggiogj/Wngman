@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  FORBIDDEN_META_AUTH_RE,
   sanitizeProseDescription,
   sanitizeUpperTitleField
 } from "@entities/docs/phone-links-validators";
@@ -71,17 +72,12 @@ const FORBIDDEN_ROSTER_AUTH_KEY_NORM = new Set<string>([
   "authorization"
 ]);
 
-const FORBIDDEN_ROSTER_TOKEN_VALUE_RE =
-  /(?:DLCREW1:|DLSPACE1:|\bdl_(?:eyJ[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{12,}))/i;
-
 export function findPackAuthViolation(value: unknown, depth = 0): string | null {
   if (depth > 16 || value === null || value === undefined) return null;
   if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (FORBIDDEN_ROSTER_TOKEN_VALUE_RE.test(trimmed)) {
-      return "LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN IN COMPANY PACKS";
-    }
-    return null;
+    return FORBIDDEN_META_AUTH_RE.test(value.trim())
+      ? "LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN IN COMPANY PACKS"
+      : null;
   }
   if (Array.isArray(value)) {
     for (const item of value) {
@@ -269,16 +265,12 @@ export function serializeFleetRosterJson(
 
 const trimStr = (max: number, min = 1) => z.string().trim().min(min).max(max);
 const countInt = z.number().int().nonnegative().max(50_000);
-const auditSha256Hex = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[0-9a-f]{64}$/);
+export const Sha256HexSchema = z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/);
 
 export const PackAuditApprovalSchema = z
   .object({
     status: z.literal("passed"),
-    contentHash: auditSha256Hex,
+    contentHash: Sha256HexSchema,
     auditedBy: trimStr(80)
       .transform((s) => sanitizeUpperTitleField(s, 80))
       .refine((s) => s.length > 0, { message: "AUDITED BY IS REQUIRED" }),
