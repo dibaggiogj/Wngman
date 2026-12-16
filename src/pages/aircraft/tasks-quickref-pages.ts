@@ -338,7 +338,7 @@ function createQuickRefDocRow(doc: LocalDocumentMeta): HTMLElement {
     }
   } else {
     actions.appendChild(
-      tqBtn("btn-secondary btn-xs", doc.kind === "card" ? "QR / SHARE" : "SHARE / AIRDROP", () => {
+      tqBtn("btn-secondary btn-xs", doc.kind === "card" ? "QR / SHARE" : "SHARE", () => {
         if (doc.kind === "card") {
           shareCardLazy(doc);
         } else {

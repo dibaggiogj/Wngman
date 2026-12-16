@@ -10,11 +10,8 @@
   font-variant-numeric: slashed-zero tabular-nums;
 }
 
-/* G-1 Flat Vertical-Divider Segmented Switchers inside Tool Modals (Neutral Active) */
-.q19-tabs-2 { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border-subtle); }
-.q19-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 8px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.75rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.q19-tab-btn + .q19-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--border-strong); pointer-events: none; }
-.q19-tab-btn.active { background: transparent; border-bottom-color: var(--text); color: var(--text); }
+/* G-1 Flat Vertical-Divider Segmented Switchers inside Tool Modals (Consolidated onto Amber Accent in shell.css) */
+.q19-tabs-2 { border-bottom-color: var(--border-subtle); }
 
 /* Dark Cockpit Quiet Neutral (Borderless G-2) vs Conditional Amber Caution Banners */
 .q19-neutral-banner { padding: 2px 0; background: transparent; border: none; color: var(--text-muted); font-size: 0.73rem; font-weight: 800; letter-spacing: 0.03em; line-height: 1.35; text-align: left; }

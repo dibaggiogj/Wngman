@@ -65,6 +65,7 @@ import {
 import { initResponsivePlaceholders } from "@shared/ui/responsive-placeholder";
 import { initReturnToTopControl } from "@shared/ui/return-to-top";
 import { openCustomModal } from "@shared/ui/toast-modal";
+import { initViewportKeyboardLift } from "@shared/ui/viewport-keyboard";
 
 function mountIfPresent(
   elementId: string,
@@ -424,6 +425,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 
   initRouterAndShell();
   initReturnToTopControl();
+  initViewportKeyboardLift();
   ensureLazyPageMounted(getActivePageId());
   prewarmWeatherModuleAfterUnlock();
   onAppEvent("profile_changed", () => {

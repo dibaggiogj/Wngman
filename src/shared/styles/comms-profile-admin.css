@@ -17,7 +17,7 @@
 
 /* Dark Cockpit Neutral Noise Filter Guide Trigger */
 .btn-noise-filter { padding: 8px 12px; font-size: 0.74rem; font-weight: 900; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn-noise-filter:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 
@@ -33,7 +33,7 @@
 .lobby-card-wrap { position: relative; display: flex; align-items: stretch; border-bottom: 1px solid var(--border); }
 .lobby-card { flex: 1; min-width: 0; text-align: left; padding: 10px 46px 10px 4px; border-radius: 0; background: transparent; border: none; display: flex; flex-direction: column; gap: 5px; }
 .lobby-card.lobby-card-ac { padding-right: 6px; border-bottom: 1px solid var(--border); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lobby-card:hover:not(:disabled) { background-color: var(--surface-hover); }
 }
 .lobby-card.has-unread { background-color: var(--blue-tint); }
@@ -56,7 +56,7 @@
 /* CREW COMMS: Headerless Top Row (Crisp White ← [LOBBY] vs Amber ← [TAIL] + Borderless LIVE Readout + PINGS) */
 .comms-top-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; width: 100%; }
 .btn-comms-leave-back { justify-self: start; max-width: 100%; min-height: 46px; min-width: 44px; padding: 6px 12px 6px 10px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--text); display: inline-flex; align-items: center; gap: 8px; text-align: left; overflow: hidden; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn-comms-leave-back:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 .comms-back-arrow { line-height: 0; color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -196,7 +196,7 @@
 .comms-send-btn { min-height: 44px; flex-shrink: 0; }
 .btn-comms-mic { display: inline-flex; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-ctrl); align-items: center; justify-content: center; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .btn-comms-mic.recording { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn-comms-mic:hover:not(:disabled):not(.recording) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 

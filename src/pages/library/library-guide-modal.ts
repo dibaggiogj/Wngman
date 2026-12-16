@@ -43,7 +43,7 @@ const LIBRARY_GUIDE_TABS: readonly LibraryGuideTabDef[] = [
     steps: [
       "Tap the LIBRARY .ZIP BACKUP archive icon in the LIBRARY header and select EXPORT LIBRARY (.ZIP) to bundle all local documents, 2-level folders, personal tasks, and LOTO config into one versioned .zip pack.",
       "Tap ••• › SHARE on any compact Quick Ref card (or QR / SHARE on any task) to generate an offline QR code with PRINT QR, COPY QR IMAGE, and SAVE QR PNG options.",
-      "Large PDF and IMG documents export natively through your device Share Sheet, AirDrop, Quick Share, or .zip library packs."
+      "Large PDF and IMG documents export natively through your device Share Sheet, nearby wireless sharing, or .zip library packs."
     ]
   },
   {

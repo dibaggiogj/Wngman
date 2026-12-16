@@ -37,7 +37,7 @@ button.profile-card-lock-btn.unlocked:active:not(:disabled) { background-color: 
 button.profile-card-lock-btn.locked,
 button.profile-card-lock-btn.locked:active:not(:disabled) { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text-muted); }
 button.profile-card-chevron-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: -4px 0; padding: 0; border-radius: var(--radius-ctrl); background: transparent; border: 1px solid transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   button.profile-card-lock-btn.unlocked:hover:not(:disabled) { background-color: var(--surface); border: 1.5px solid var(--accent); color: var(--accent-ink); }
   button.profile-card-lock-btn.locked:hover:not(:disabled) { background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text-muted); }
   button.profile-card-chevron-btn:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
@@ -63,11 +63,8 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .ui-scale-meta { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: slashed-zero tabular-nums; }
 .ui-scale-readout { padding: 0; border: none; background: transparent; color: var(--text-muted); font-size: 0.8rem; font-weight: 900; }
 
-/* G-1 Flat Vertical-Divider Tabs: COMMERCIAL | GENERAL AVIATION */
-.fleet-cat-grid { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
-.fleet-cat-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; margin-bottom: -1px; padding: 8px 8px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.8rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.fleet-cat-btn + .fleet-cat-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
-.fleet-cat-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
+/* G-1 Flat Vertical-Divider Tabs: COMMERCIAL | GENERAL AVIATION (Base Consolidated in shell.css) */
+.fleet-cat-btn { margin-bottom: -1px; padding: 8px 8px; font-size: 0.8rem; }
 .card.profile-collapsible-card.is-padlocked .profile-card-body .fleet-cat-btn { background: transparent !important; border-color: transparent !important; }
 .card.profile-collapsible-card.is-padlocked .profile-card-body .fleet-cat-btn.active { border-bottom-color: var(--accent) !important; }
 
@@ -77,7 +74,7 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .oem-acc-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 .oem-direct-toggle-btn { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.82rem; font-weight: 900; text-align: left; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .oem-direct-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
 }
 .oem-direct-toggle-btn.active { border-color: var(--accent); background-color: var(--accent-tint); color: var(--accent-ink); }
@@ -100,7 +97,7 @@ input.input-req-missing { border-color: var(--red) !important; box-shadow: 0 0 0
 .cert-subcard-label { font-size: 0.8rem; font-weight: 900; color: var(--text); letter-spacing: 0.05em; }
 .cert-exp-sublabel { margin: 0; font-size: 0.68rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.05em; }
 .cert-additional-toggle-btn { border: 1px solid var(--border-strong) !important; border-radius: var(--radius-ctrl) !important; background-color: var(--surface-2) !important; color: var(--text); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .cert-additional-toggle-btn:hover:not(:disabled) { background-color: var(--surface-hover) !important; border-color: var(--accent) !important; }
 }
 .cert-additional-list { display: flex; flex-direction: column; gap: 8px; }
@@ -201,7 +198,7 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 .history-entry-card { border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; overflow: hidden; }
 .history-entry-card:last-child { border-bottom: none; }
 .history-tail-chip, .history-entry-head { width: 100%; min-height: 44px; padding: 8px 6px; border: none; border-radius: 0; background-color: transparent; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; font-weight: 900; color: var(--accent-ink); text-align: left; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .history-entry-head:hover:not(:disabled) { background-color: var(--surface-hover); }
 }
 .history-entry-tail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -233,15 +230,10 @@ button.clear-storage-hold-btn { position: relative; overflow: hidden; display: i
 
 .fb-form-stack { display: flex; flex-direction: column; gap: 12px; padding: 0; background: transparent; border: none; }
 
-.fb-tabs-bar { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
-.fb-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 10px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.78rem; font-weight: 900; position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.fb-tab-btn + .fb-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
-.fb-tab-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
-
 .fb-chip-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .fb-chip-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .fb-chip-btn { min-height: 44px; padding: 8px 8px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.74rem; font-weight: 900; line-height: 1.2; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .fb-chip-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); background-color: var(--surface-hover); }
 }
 .fb-chip-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
@@ -312,7 +304,7 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .admin-triage-actions { justify-content: space-between; padding-top: 2px; }
 .admin-copy-triage-btn { min-height: 44px; padding: 8px 14px; font-size: 0.76rem; font-weight: 900; }
 .admin-group-row-btn { width: 100%; min-height: 56px; text-align: left; padding: 12px 14px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .admin-group-row-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 .admin-group-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -334,7 +326,7 @@ button.is-locked { opacity: 1; background-color: var(--recessed-bg); border-colo
 .pack-changelog-prose { margin: 0; font-size: 0.82rem; font-weight: 700; line-height: 1.45; color: var(--text); white-space: pre-wrap; word-break: break-word; text-transform: none; }
 .pack-changelog-details { border: 1px solid var(--border); border-radius: var(--radius-ctrl); background-color: var(--surface-2); overflow: hidden; }
 .pack-changelog-summary { min-height: 44px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 900; color: var(--text); user-select: none; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pack-changelog-summary:hover { background-color: var(--surface-hover); }
 }
 .pack-changelog-details[open] > .pack-changelog-summary { border-bottom: 1px solid var(--border); }

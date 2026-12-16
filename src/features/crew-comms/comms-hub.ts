@@ -189,13 +189,11 @@ export function broadcastHubRailBadges(viewedRoomId: string, activeRoomId: strin
   const starred = station ? getStarredLobbiesForStation(station) : [];
   let hasLobbyUnread = false;
   let totalVoiceCount = 0;
-  let remoteHotMic = false;
 
   for (const fav of starred) {
     if (isHubRoomUnread(fav.roomId, viewedRoomId)) hasLobbyUnread = true;
     const st = getRoomSummaryStatus(fav.roomId);
     totalVoiceCount += st.voiceCount;
-    if ((st.hotMicCount ?? 0) > 0) remoteHotMic = true;
   }
 
   for (const ac of getOpenAircraftTabs()) {
@@ -205,11 +203,13 @@ export function broadcastHubRailBadges(viewedRoomId: string, activeRoomId: strin
   }
 
   const voice = getVoiceSnapshot();
-  const localHotMic = Boolean(voice.hotMic && (voice.joined || voice.desiredJoined) && activeRoomId);
+  const localVoiceActive = Boolean((voice.joined || voice.desiredJoined) && activeRoomId);
+  const localHotMic = Boolean(voice.hotMic && localVoiceActive);
   emitAppEvent("lobbies_status_changed", {
     hasUnread: hasLobbyUnread,
     totalVoiceCount,
-    hotMicActive: localHotMic || remoteHotMic
+    localVoiceActive,
+    hotMicActive: localHotMic
   });
 }
 

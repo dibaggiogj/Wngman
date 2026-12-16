@@ -472,25 +472,30 @@ export function initRouterAndShell(): void {
     updateWeatherRailBadge();
   });
 
-  onAppEvent("lobbies_status_changed", ({ hasUnread, totalVoiceCount, hotMicActive }) => {
-    const dotEl = document.getElementById("rail-lobbies-dot");
-    const voiceEl = document.getElementById("rail-lobbies-voice");
-    const lobbiesBtn = document.getElementById("rail-btn-lobbies");
+  onAppEvent(
+    "lobbies_status_changed",
+    ({ hasUnread, totalVoiceCount, localVoiceActive, hotMicActive }) => {
+      const dotEl = document.getElementById("rail-lobbies-dot");
+      const voiceEl = document.getElementById("rail-lobbies-voice");
+      const lobbiesBtn = document.getElementById("rail-btn-lobbies");
+      const selfVoiceOn = Boolean(localVoiceActive);
 
-    dotEl?.classList.toggle("hidden", !hasUnread);
-    if (voiceEl) {
-      voiceEl.innerHTML = "";
-      if (totalVoiceCount > 0) {
-        voiceEl.append(
-          createUiIcon("speakerOn"),
-          document.createTextNode(String(totalVoiceCount))
-        );
+      dotEl?.classList.toggle("hidden", !hasUnread);
+      if (voiceEl) {
+        voiceEl.textContent = "";
+        const displayVoiceCount = selfVoiceOn ? Math.max(1, totalVoiceCount) : 0;
+        if (displayVoiceCount > 0) {
+          voiceEl.append(
+            createUiIcon("speakerOn"),
+            document.createTextNode(String(displayVoiceCount))
+          );
+        }
+        voiceEl.classList.toggle("hidden", displayVoiceCount <= 0);
       }
-      voiceEl.classList.toggle("hidden", totalVoiceCount <= 0);
+      lobbiesBtn?.classList.toggle("has-live-voice", selfVoiceOn);
+      lobbiesBtn?.classList.toggle("hotmic-flash", selfVoiceOn && hotMicActive);
     }
-    lobbiesBtn?.classList.toggle("has-live-voice", totalVoiceCount > 0);
-    lobbiesBtn?.classList.toggle("hotmic-flash", hotMicActive);
-  });
+  );
 
   // Seed 2-level history sentinel so Back never exits standalone PWA mode
   const bootPage: PageId = isProfileUnlocked() ? "home" : "profile";

@@ -351,11 +351,217 @@ export function checkZeroOsEmojisInAppChrome(file, content, violations) {
     for (const ch of line) {
       const cp = ch.codePointAt(0) || 0;
       if (cp <= 127) continue;
-      if (!APPROVED_CLIENT_GLYPHS.has(ch)) {
+      if (! APPROVED_CLIENT_GLYPHS.has(ch)) {
         violations.push(
           `[ZERO OS EMOJI GUARD] ${file.rel}:${i + 1}: unapproved glyph "${ch}" (U+${cp.toString(16).toUpperCase().padStart(4, "0")}) in app chrome (use monochrome 24x24 2px inline SVG from icons.ts / status-icons.ts).`
         );
       }
     }
+  }
+}
+
+const ALLOWED_CIRCULAR_SELECTOR_RE =
+  /\.(?:rail-sync-dot|rail-unread-dot|whats-new-dot|live-board-et-dot|dictation-hud-dot|guide-mic-dot|guide-live-pill|guide-step-num|photo-thumb-del-badge|photo-markup-color-dot|quota-bar-track|cam-shutter-btn)\b/;
+
+const CIRCULAR_BORDER_RADIUS_DECL_RE =
+  /\bborder(?:-(?:top|bottom)-(?:left|right))?-radius\s*:\s*(?:50%|999\d*px)(?=\s*[;!}]|$)/i;
+
+export function checkStylesheetCircularButtonGuard(file, content, violations) {
+  if (!file.rel.startsWith("src/shared/styles/") || file.ext !== ".css") {
+    return;
+  }
+  const stripped = content.replace(/\/\*[\s\S]*?\*\//g, (c) =>
+    c.replace(/[^\r\n]/g, " ")
+  );
+  const blockStack = [];
+  let headerBuf = "";
+  let headerLine = 1;
+  let lineNum = 1;
+  let quote = "";
+
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === "\n") lineNum += 1;
+    if (quote) {
+      if (ch === "\\" && i + 1 < stripped.length) {
+        i += 1;
+        if (stripped[i] === "\n") lineNum += 1;
+      } else if (ch === quote) {
+        quote = "";
+      }
+      const top = blockStack[blockStack.length - 1];
+      if (top && !top.isAtRule) top.declBuf += ch;
+      else headerBuf += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      if (!headerBuf.trim()) headerLine = lineNum;
+      quote = ch;
+      const top = blockStack[blockStack.length - 1];
+      if (top && !top.isAtRule) top.declBuf += ch;
+      else headerBuf += ch;
+      continue;
+    }
+    if (ch === "{") {
+      const header = headerBuf.trim();
+      const ruleLine = header ? headerLine : lineNum;
+      headerBuf = "";
+      if (header.startsWith("@")) {
+        blockStack.push({ isAtRule: true, selectors: [], ruleLine, declBuf: "" });
+      } else {
+        blockStack.push({
+          isAtRule: false,
+          selectors: splitTopLevelSelectors(header),
+          ruleLine,
+          declBuf: ""
+        });
+      }
+      continue;
+    }
+    if (ch === "}") {
+      headerBuf = "";
+      const closed = blockStack.pop();
+      if (closed && !closed.isAtRule && CIRCULAR_BORDER_RADIUS_DECL_RE.test(closed.declBuf)) {
+        for (const rawSel of closed.selectors) {
+          const sel = rawSel.trim().replace(/\s+/g, " ");
+          if (!sel) continue;
+          const isExplicitButtonTag =
+            /\bbutton\b/i.test(sel) && !/\.cam-shutter-btn\b/.test(sel);
+          if (isExplicitButtonTag || !ALLOWED_CIRCULAR_SELECTOR_RE.test(sel)) {
+            violations.push(
+              `[CSS CIRCULAR BUTTON GUARD] ${file.rel}:${closed.ruleLine}: selector "${sel}" uses circular border-radius (use var(--radius-ctrl) on square icon/toolbar action buttons).`
+            );
+          }
+        }
+      }
+      continue;
+    }
+    const top = blockStack[blockStack.length - 1];
+    if (top && !top.isAtRule) {
+      top.declBuf += ch;
+    } else {
+      if (ch === ";") {
+        headerBuf = "";
+        continue;
+      }
+      if (!headerBuf.trim() && !/\s/.test(ch)) {
+        headerLine = lineNum;
+      }
+      headerBuf += ch;
+    }
+  }
+}
+
+const MECHANIC_VENDOR_JARGON_RE =
+  /\b(?:airdrop|lastpass|opfs|cdns?)\b|google\s+logins?\b/i;
+
+export function checkNoMechanicVendorJargon(file, content, violations) {
+  const isHtml = file.rel === "index.html";
+  const isMechanicTs =
+    file.rel.startsWith("src/") &&
+    file.ext === ".ts" &&
+    !file.rel.endsWith(".test.ts") &&
+    !file.rel.startsWith("src/pages/admin/") &&
+    !file.rel.startsWith("src/pages/studio/") &&
+    !file.rel.startsWith("src/shared/storage/opfs") &&
+    file.rel !== "src/features/feedback/diagnostics-report.ts";
+
+  if (!isHtml && !isMechanicTs) return;
+
+  if (isHtml) {
+    const strippedHtml = content.replace(/<!--[\s\S]*?-->/g, (c) =>
+      c.replace(/[^\r\n]/g, " ")
+    );
+    const lines = strippedHtml.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const m = MECHANIC_VENDOR_JARGON_RE.exec(lines[i] || "");
+      if (m) {
+        violations.push(
+          `[MECHANIC JARGON GUARD] ${file.rel}:${i + 1}: banned vendor/jargon term "${m[0]}" in mechanic UI copy.`
+        );
+      }
+    }
+    return;
+  }
+
+  let lineNum = 1;
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    const next = content[i + 1];
+    if (ch === "\n") {
+      lineNum += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      i += 2;
+      while (i < content.length && content[i] !== "\n") i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < content.length && !(content[i] === "*" && content[i + 1] === "/")) {
+        if (content[i] === "\n") lineNum += 1;
+        i += 1;
+      }
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      const quote = ch;
+      const startLine = lineNum;
+      let buf = "";
+      i += 1;
+      while (i < content.length && content[i] !== quote) {
+        if (content[i] === "\\" && i + 1 < content.length) {
+          if (content[i + 1] === "\n") lineNum += 1;
+          buf += " ";
+          i += 2;
+          continue;
+        }
+        if (quote === "`" && content[i] === "$" && content[i + 1] === "{") {
+          i += 2;
+          let braceDepth = 1;
+          while (i < content.length && braceDepth > 0) {
+            if (content[i] === "\n") {
+              lineNum += 1;
+              buf += "\n";
+            } else if (content[i] === "{") {
+              braceDepth += 1;
+            } else if (content[i] === "}") {
+              braceDepth -= 1;
+            }
+            i += 1;
+          }
+          buf += " ";
+          continue;
+        }
+        if (content[i] === "\n") lineNum += 1;
+        buf += content[i];
+        i += 1;
+      }
+      i += 1;
+      const trimmed = buf.trim();
+      if (
+        trimmed === "@shared/storage/opfs" ||
+        trimmed === "@shared/storage/opfs.worker" ||
+        trimmed.startsWith("./opfs") ||
+        trimmed.startsWith("../storage/opfs")
+      ) {
+        continue;
+      }
+      const subLines = buf.split(/\r?\n/);
+      for (let s = 0; s < subLines.length; s++) {
+        const m = MECHANIC_VENDOR_JARGON_RE.exec(subLines[s] || "");
+        if (m) {
+          violations.push(
+            `[MECHANIC JARGON GUARD] ${file.rel}:${startLine + s}: banned vendor/jargon term "${m[0]}" in mechanic UI copy.`
+          );
+        }
+      }
+      continue;
+    }
+    i += 1;
   }
 }

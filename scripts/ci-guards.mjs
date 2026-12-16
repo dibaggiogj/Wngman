@@ -7,7 +7,9 @@ import {
   checkComponentCssZeroHardcodedColors,
   checkDownwardSliceAndWorkerIsolation,
   checkNoGlobalContextMenuListeners,
+  checkNoMechanicVendorJargon,
   checkPublicHeadersSecurityBaseline,
+  checkStylesheetCircularButtonGuard,
   checkStylesheetHoverAndFocusHygiene,
   checkZeroOsEmojisInAppChrome
 } from "./ci-guards-code-css.mjs";
@@ -15,6 +17,8 @@ import {
 export {
   checkBannedNumericAndSearchInputs,
   checkNoGlobalContextMenuListeners,
+  checkNoMechanicVendorJargon,
+  checkStylesheetCircularButtonGuard,
   checkStylesheetHoverAndFocusHygiene
 };
 
@@ -333,10 +337,12 @@ function runGuards() {
     // 6. Standard #4 Zero OS Emojis in App Chrome (allowing approved monochrome glyphs including ↩ U+21A9)
     checkZeroOsEmojisInAppChrome(file, content, violations);
 
-    // 7. Standard #2 & #7 v2.3 Guards (Banned number/search inputs, @media(hover:hover) + button:focus, 0 global contextmenu)
+    // 7. Standard #2, #4 & #7 v3.0 Guards (Banned number/search inputs, @media(hover:hover) + button:focus, 0 global contextmenu, 0 circular square buttons, 0 mechanic vendor/jargon copy)
     checkBannedNumericAndSearchInputs(file, content, violations);
     checkStylesheetHoverAndFocusHygiene(file, content, violations);
     checkNoGlobalContextMenuListeners(file, content, violations);
+    checkStylesheetCircularButtonGuard(file, content, violations);
+    checkNoMechanicVendorJargon(file, content, violations);
   }
 
   if (violations.length > 0) {

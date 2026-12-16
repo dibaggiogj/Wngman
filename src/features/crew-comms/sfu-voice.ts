@@ -421,6 +421,7 @@ export async function leaveVoiceChannel(silent = false): Promise<void> {
   micBackgroundedWhileJoined = false;
 
   teardownTransportOnly();
+  notifyVoiceListeners();
   await mediaMod?.teardownVoiceAudioContext();
   await mediaMod?.releaseWakeAndKeepAlive();
   mediaMod?.setAudioSessionMode("auto");

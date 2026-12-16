@@ -2,16 +2,8 @@
    DownLock HUD — Library, Tasks, Quick Ref, PDF/Image/QR Viewers & Weather
    ========================================================================== */
 
-/* G-1 Flat Vertical-Divider Tabs & Amber-Bordered Segmented Choices */
-.mode-tabs { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
-.mode-tab-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 8px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.82rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.mode-tab-btn + .mode-tab-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
-.mode-tab-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
-
-.step-pill-3 { display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border); }
-.step-pill-3 > .step-pill-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 8px 6px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.76rem; font-weight: 900; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.step-pill-3 > .step-pill-btn + .step-pill-btn::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
-.step-pill-3 > .step-pill-btn.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
+/* G-1 Amber-Bordered Segmented Choices (Flat Vertical-Divider Tabs Consolidated in shell.css) */
+.step-pill-3 > .step-pill-btn { font-size: 0.76rem; }
 .step-pill-btn { min-height: 44px; padding: 8px 6px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
 .step-pill-btn.active { background-color: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
 
@@ -23,7 +15,7 @@
 
 .lib-quick-launchers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .lib-quick-launcher-btn { min-width: 0; width: 100%; min-height: 44px; height: 44px; padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 0.82rem; font-weight: 900; letter-spacing: 0.05em; background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text); white-space: nowrap; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lib-quick-launcher-btn:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 .lib-quick-launcher-btn .ui-svg-icon { width: 1.15rem; height: 1.15rem; stroke-width: 2; color: var(--text); flex-shrink: 0; }
@@ -38,7 +30,7 @@
 .lib-quick-cat-tabs { display: flex; align-items: stretch; gap: 0; flex-wrap: nowrap; width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; border-bottom: 1px solid var(--border); }
 .lib-quick-cat-tab { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 8px 12px; border: none; border-bottom: 2.5px solid transparent; border-radius: 0; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; background: transparent; color: var(--text-muted); position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .lib-quick-cat-tab + .lib-quick-cat-tab::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background-color: var(--border-strong); pointer-events: none; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lib-quick-cat-tab:hover:not(:disabled) { color: var(--text); background-color: var(--surface-hover); }
 }
 .lib-quick-cat-tab.active { background: transparent; border-bottom-color: var(--accent); color: var(--text); }
@@ -58,7 +50,7 @@
 
 .lib-link-row-btn { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 4px; border: none !important; border-radius: var(--radius-pill); background: transparent !important; box-shadow: none !important; color: var(--text); font-size: 0.86rem; font-weight: 900; display: flex; align-items: center; justify-content: flex-start; text-align: left; }
 .lib-link-row-btn:active:not(:disabled) { background-color: var(--accent-soft) !important; color: var(--accent-ink); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lib-phone-num-btn:hover:not(:disabled) { background: transparent !important; color: var(--accent-ink); text-decoration: underline; }
   .lib-link-row-btn:hover:not(:disabled) { background: transparent !important; color: var(--accent-ink); }
 }
@@ -119,7 +111,7 @@
 /* Dark Cockpit Quiet Neutral Sort & Unit Mode Toggles */
 .btn-sort-amber,
 .btn-unit-amber { min-height: 44px; min-width: 44px; padding: 8px 11px; border-radius: var(--radius-ctrl); font-size: 0.76rem; font-weight: 900; letter-spacing: 0.04em; background-color: var(--surface-2); border: 1.5px solid var(--border-strong); color: var(--text); white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .btn-sort-amber:hover:not(:disabled),
   .btn-unit-amber:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
@@ -140,7 +132,7 @@
 .doc-items-stack:has(> .empty-note:only-child) { border-top: none; }
 .doc-item-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 8px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); }
 .doc-item-row-compact { flex-wrap: nowrap; padding: 8px 6px; gap: 8px; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .doc-folder-toggle:hover:not(:disabled) { background-color: var(--surface-hover); }
   .doc-item-row-compact:hover { background-color: var(--surface-hover); }
 }
@@ -158,7 +150,7 @@
 
 .lib-folder-tile { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); }
 .lib-folder-tile-main { flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 6px 8px; border: none; border-radius: var(--radius-ctrl); background-color: transparent; color: var(--text); display: flex; align-items: center; gap: 10px; text-align: left; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .lib-folder-tile-main:hover:not(:disabled) { background-color: var(--surface-hover); }
 }
 .lib-folder-tile-icon { color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -195,7 +187,7 @@
 .doc-viewer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 0 6px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); font-variant-numeric: slashed-zero tabular-nums; }
 .pdf-nav-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-left: auto; }
 .pdf-page-pill { min-height: 44px; min-width: 88px; padding: 8px 11px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; color: var(--text); border-color: var(--border-strong); background-color: var(--surface); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .routine-task-card:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
   .pdf-page-pill:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
@@ -229,7 +221,7 @@
 
 /* Q17.3: Auto-Linked Phone (tel:) & External Web URL (https://) Chips Inside Text Quick Ref Cards */
 .card-link-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; max-width: 100%; margin: 3px 2px; padding: 6px 11px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1.5px solid var(--border-strong); color: var(--accent-ink); font-size: 0.82rem; font-weight: 900; line-height: 1.25; text-align: left; vertical-align: middle; word-break: break-word; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .card-link-chip:hover:not(:disabled) { border-color: var(--accent); background-color: var(--surface-hover); }
 }
 .card-link-chip .ui-svg-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
@@ -253,7 +245,7 @@
 .qr-scan-reticle { position: absolute; inset: 16%; border: 2.5px solid var(--accent); border-radius: var(--radius-card); box-shadow: 0 0 0 999px var(--cam-reticle-scrim); pointer-events: none; }
 .qr-torch-btn { display: inline-flex; align-items: center; justify-content: center; }
 .qr-torch-btn.is-on { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .qr-torch-btn.is-on:hover:not(:disabled) { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 }
 
@@ -310,7 +302,7 @@
 #radar-map .leaflet-bar { border: 1.5px solid var(--border-strong); border-radius: var(--radius-ctrl); overflow: hidden; box-shadow: var(--shadow); }
 #radar-map .leaflet-bar a { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; line-height: 42px !important; background-color: var(--surface) !important; color: var(--text) !important; border-bottom: 1px solid var(--border-strong) !important; font-size: 1.2rem !important; font-weight: 900 !important; text-decoration: none !important; }
 #radar-map .leaflet-bar a:last-child { border-bottom: none !important; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   #radar-map .leaflet-bar a:hover { background-color: var(--surface-hover) !important; color: var(--accent-ink) !important; }
 }
 

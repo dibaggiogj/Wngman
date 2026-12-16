@@ -39,6 +39,7 @@ export interface AppEventMap {
   readonly lobbies_status_changed: {
     readonly hasUnread: boolean;
     readonly totalVoiceCount: number;
+    readonly localVoiceActive?: boolean;
     readonly hotMicActive: boolean;
   };
   readonly comms_room_changed: {

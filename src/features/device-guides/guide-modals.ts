@@ -227,7 +227,7 @@ export function openPrivacyAndArchitectureModal(): void {
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       appendGuideSteps(bodyEl, [
-        `${APP_NAME}™ runs on a single origin (downlockhud.app) with zero third-party CDNs, zero analytics trackers, and zero airline or Google logins.`,
+        `${APP_NAME}™ runs on a single origin (downlockhud.app) with zero third-party script hosts, zero analytics trackers, and zero airline or cloud provider logins.`,
         "All photos, certification card scans, local LIBRARY PDFs and quick reference cards, and ETOPS tail memory stay stored strictly on this device.",
         "Public FAA Registry, NWS/NOAA weather, and flight arrival data route through stateless edge caching without storing personal data.",
         "CREW COMMS rooms are station-isolated and Crew-QR gated: audio uses encrypted WebRTC over port 443 and text chat auto-wipes after 10 hours."

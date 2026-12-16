@@ -21,6 +21,16 @@ interface CiGuardsQ34Exports {
     content: string,
     violations: string[]
   ) => void;
+  readonly checkStylesheetCircularButtonGuard: (
+    file: GuardFileDescriptor,
+    content: string,
+    violations: string[]
+  ) => void;
+  readonly checkNoMechanicVendorJargon: (
+    file: GuardFileDescriptor,
+    content: string,
+    violations: string[]
+  ) => void;
 }
 
 async function loadCiGuards(): Promise<CiGuardsQ34Exports> {
@@ -139,5 +149,83 @@ describe("Q34.3 Permanent Static CI Guards (Standards v2.3 #2 & #7)", () => {
     expect(errs).toHaveLength(2);
     expect(errs[0]).toContain("[GLOBAL CONTEXTMENU GUARD] src/pages/comms/comms-page.ts:3");
     expect(errs[1]).toContain("[GLOBAL CONTEXTMENU GUARD] src/pages/comms/comms-page.ts:4");
+  });
+
+  it("4. checkStylesheetCircularButtonGuard: blocks border-radius 50% / 9999px on square toolbar/icon buttons while allowlisting status dots and camera shutter", async () => {
+    const { checkStylesheetCircularButtonGuard } = await loadCiGuards();
+    const cssFile: GuardFileDescriptor = {
+      rel: "src/shared/styles/workspace.css",
+      ext: ".css"
+    };
+
+    const allowed: string[] = [];
+    checkStylesheetCircularButtonGuard(
+      cssFile,
+      [
+        "/* .btn-icon-refresh { border-radius: 50%; } */",
+        ".rail-unread-dot, .live-board-et-dot, .dictation-hud-dot { border-radius: 50%; }",
+        ".cam-shutter-btn { border-radius: 50%; }",
+        ".quota-bar-track, .guide-live-pill { border-radius: 999px; }",
+        ".btn-icon-refresh, .return-to-top-btn { border-radius: var(--radius-ctrl); }"
+      ].join("\n"),
+      allowed
+    );
+    expect(allowed).toEqual([]);
+
+    const blocked: string[] = [];
+    checkStylesheetCircularButtonGuard(
+      cssFile,
+      [
+        ".btn-icon-refresh { border-radius: 50%; }",
+        ".return-to-top-btn { border-radius: 999px; }",
+        "@media (max-width: 480px) {",
+        "  .cam-torch-btn, .cam-shutter-btn { border-radius: 9999px; }",
+        "}"
+      ].join("\n"),
+      blocked
+    );
+    expect(blocked).toHaveLength(3);
+    expect(blocked[0]).toContain('selector ".btn-icon-refresh"');
+    expect(blocked[1]).toContain('selector ".return-to-top-btn"');
+    expect(blocked[2]).toContain('selector ".cam-torch-btn"');
+  });
+
+  it("5. checkNoMechanicVendorJargon: blocks AIRDROP, LASTPASS, Google logins, OPFS, and CDN in mechanic UI copy while ignoring comments, @shared/storage/opfs imports, and /#admin", async () => {
+    const { checkNoMechanicVendorJargon } = await loadCiGuards();
+    const termAirdrop = ["AIR", "DROP"].join("");
+    const termGoogle = ["Google", "logins"].join(" ");
+    const termOpfs = ["OP", "FS"].join("");
+    const termCdn = ["CD", "Ns"].join("");
+    const termLastPass = ["LAST", "PASS"].join("");
+
+    const clean: string[] = [];
+    checkNoMechanicVendorJargon(
+      { rel: "src/pages/library/library-page.ts", ext: ".ts" },
+      [
+        `import { readLocalBinary } from "@shared/storage/opfs";`,
+        `// Internal ${termOpfs} & ${termAirdrop} comment ignored`,
+        `const copy = "https://downlockhud.app uses zero third-party script hosts and zero cloud provider logins.";`
+      ].join("\n"),
+      clean
+    );
+    checkNoMechanicVendorJargon(
+      { rel: "src/pages/admin/admin-page.ts", ext: ".ts" },
+      `const adminHint = "${termLastPass}";`,
+      clean
+    );
+    expect(clean).toEqual([]);
+
+    const bad: string[] = [];
+    checkNoMechanicVendorJargon(
+      { rel: "src/features/device-guides/guide-modals.ts", ext: ".ts" },
+      [
+        `const a = "SHARE / ${termAirdrop}";`,
+        `const b = \`https://downlockhud.app has zero ${termCdn} and zero ${termGoogle}.\`;`,
+        `const c = "LOCAL ${termOpfs} PHOTOS";`
+      ].join("\n"),
+      bad
+    );
+    expect(bad.length).toBeGreaterThanOrEqual(3);
+    expect(bad[0]).toContain("[MECHANIC JARGON GUARD]");
   });
 });

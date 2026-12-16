@@ -4,6 +4,7 @@ import { isCompactDisplayViewport } from "@shared/ui/two-display-text";
 
 export const RETURN_TO_TOP_SCROLL_THRESHOLD_PX = 320;
 export const RETURN_TO_TOP_COMPACT_IDLE_MS = 2500;
+export const RETURN_TO_TOP_BOTTOM_CLEARANCE_PX = 96;
 
 const RESTORABLE_SCROLL_PAGES = new Set<PageId>([
   "library",
@@ -72,6 +73,13 @@ function shouldShowReturnToTopButton(mainScroll: HTMLElement): boolean {
     mainScroll.scrollTop < RETURN_TO_TOP_SCROLL_THRESHOLD_PX
   ) {
     return false;
+  }
+  if (mainScroll.scrollHeight > mainScroll.clientHeight) {
+    const remainingBottomPx =
+      mainScroll.scrollHeight - mainScroll.scrollTop - mainScroll.clientHeight;
+    if (remainingBottomPx < RETURN_TO_TOP_BOTTOM_CLEARANCE_PX) {
+      return false;
+    }
   }
   if (isCompactDisplayViewport()) {
     return compactUpwardActive;
