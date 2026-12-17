@@ -423,6 +423,43 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   initViewportKeyboardLift();
   ensureLazyPageMounted(getActivePageId());
   prewarmWeatherModuleAfterUnlock();
+
+  let wxAlertsRuntimePromise: Promise<{
+    readonly initWeatherAlertsRuntime: (getPage: () => PageId) => void;
+    readonly syncWeatherAlertsRuntimeNow: () => void;
+  }> | null = null;
+  let wxAlertsRuntimeSyncFn: (() => void) | null = null;
+  const syncLazyWeatherAlertsRuntime = (): void => {
+    if (isStudioHashRoute(location.hash)) return;
+    if (wxAlertsRuntimeSyncFn) {
+      wxAlertsRuntimeSyncFn();
+      return;
+    }
+    void idbGet<{ readonly items?: readonly unknown[] }>(
+      IDB_STORES.PROFILE_PREFS,
+      "company_weather_alerts_v1"
+    )
+      .then((rec) => {
+        if (isStudioHashRoute(location.hash) || !rec?.items?.length) return;
+        if (!wxAlertsRuntimePromise) {
+          wxAlertsRuntimePromise = loadLazyChunk("WX_ALERTS_RUNTIME", () =>
+            import("@features/weather-alerts/weather-alerts-runtime")
+          );
+        }
+        return wxAlertsRuntimePromise.then((m) => {
+          wxAlertsRuntimeSyncFn = m.syncWeatherAlertsRuntimeNow;
+          m.initWeatherAlertsRuntime(getActivePageId);
+        });
+      })
+      .catch(() => {
+        wxAlertsRuntimePromise = null;
+      });
+  };
+  syncLazyWeatherAlertsRuntime();
+
+  onAppEvent("library_changed", ({ scope }) => {
+    if (scope === "all") syncLazyWeatherAlertsRuntime();
+  });
   onAppEvent("profile_changed", () => {
     prewarmWeatherModuleAfterUnlock();
   });
@@ -456,6 +493,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
       initStorageHealthStore(),
       initShiftRecapsStore()
     ]);
+    syncLazyWeatherAlertsRuntime();
   });
   regSync("aircraft", initAircraftStore);
   regSync("docs", initDocsStore, "docs");

@@ -226,7 +226,7 @@ export function openPrivacyAndArchitectureModal(): void {
       appendGuideSteps(bodyEl, [
         `${APP_NAME}™ runs on a single origin (downlockhud.app) with zero third-party script hosts, zero analytics trackers, and zero airline or cloud provider logins.`,
         "All photos, certification card scans, local LIBRARY PDFs and quick reference cards, and ETOPS tail memory stay stored strictly on this device.",
-        "Public FAA Registry, NWS/NOAA weather, and flight arrival data route through stateless edge caching without storing personal data.",
+        "Public FAA Registry, NOAA / Aviation Weather Center METAR observations, WeatherAPI.com hourly forecasts, and flight arrival data route through stateless edge caching without storing personal data. Weather and forecast data are informational only — never a sole basis for aviation or safety-critical decisions; always verify official meteorological services and approved operator manuals.",
         "CREW COMMS rooms are station-isolated and Crew-QR gated: audio uses encrypted WebRTC over port 443 and text chat auto-wipes after 10 hours."
       ]);
       appendCloseActions(bodyEl, handle.close);

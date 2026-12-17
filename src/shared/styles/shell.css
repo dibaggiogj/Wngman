@@ -251,23 +251,10 @@ body.profile-locked .rail-btn.lockable {
   pointer-events: none !important;
 }
 
-.rail-wx-alert {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  margin-top: 2px;
-  padding: 1px 4px;
-  border-radius: var(--radius-pill);
-  font-size: 0.56rem;
-  font-weight: 900;
-  background-color: var(--red-fill);
-  color: var(--red-on-fill);
-}
-.rail-wx-alert .ui-status-silhouette {
-  width: 0.62rem;
-  height: 0.62rem;
-}
+.rail-wx-alert { position: absolute; top: 4px; right: 4px; width: 0.78rem; height: 0.78rem; display: inline-flex; align-items: center; justify-content: center; background-color: transparent; pointer-events: none; }
+.rail-wx-alert.is-safety { color: var(--red-ink); }
+.rail-wx-alert.is-ops { color: var(--accent-ink); }
+.rail-wx-alert .ui-status-silhouette { width: 100%; height: 100%; }
 
 .rail-unread-dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background-color: var(--blue); box-shadow: 0 0 0 2px var(--surface); }
 .rail-voice-count {
@@ -431,6 +418,27 @@ body.profile-locked .rail-btn.lockable {
 }
 body:has(#page-home:not(.hidden)) .app-brand-bar,
 body:has(#page-profile:not(.hidden)) .app-brand-bar { display: grid; }
+
+/* Q16H.2: Dismissable Root-Page Weather Alert Banners (HOME, CREW LOBBIES, LIBRARY, PROFILE; 0 on Sterile Active Ramp Screens) */
+.wx-root-alert-host { display: none; flex-direction: column; gap: 6px; max-width: var(--page-max-w); width: 100%; margin: 0 auto 10px; }
+body:has(#page-home:not(.hidden)) .wx-root-alert-host:not(.hidden),
+body:has(#page-lobbies:not(.hidden)) .wx-root-alert-host:not(.hidden),
+body:has(#page-library:not(.hidden) > .lib-top-header:not(.hidden)) .wx-root-alert-host:not(.hidden),
+body:has(#page-profile:not(.hidden)) .wx-root-alert-host:not(.hidden) { display: flex; }
+.wx-root-banner-row { display: flex; align-items: stretch; min-height: 44px; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border-strong); border-left-width: 3px; overflow: hidden; }
+.wx-root-banner-row.is-safety { border-left-color: var(--red); }
+.wx-root-banner-row.is-ops { border-left-color: var(--accent); }
+.wx-root-banner-main { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 10px; border: none; border-radius: 0; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.02em; }
+.wx-root-banner-icon { width: 0.96rem; height: 0.96rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wx-root-banner-row.is-safety .wx-root-banner-icon { color: var(--red-ink); }
+.wx-root-banner-row.is-ops .wx-root-banner-icon { color: var(--accent-ink); }
+.wx-root-banner-icon .ui-status-silhouette { width: 100%; height: 100%; }
+.wx-root-banner-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-root-more-btn { min-width: 44px; min-height: 44px; padding: 0 10px; border: none; border-left: 1px solid var(--border); border-radius: 0; background-color: var(--surface-2); color: var(--text); font-size: 0.72rem; font-weight: 900; flex-shrink: 0; white-space: nowrap; }
+.wx-root-dismiss-btn { width: 44px; min-width: 44px; min-height: 44px; padding: 0; border: none; border-left: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.92rem; font-weight: 900; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+@media (hover: hover) and (pointer: fine) {
+  .wx-root-banner-main:hover:not(:disabled), .wx-root-more-btn:hover:not(:disabled), .wx-root-dismiss-btn:hover:not(:disabled) { background-color: var(--surface-hover); color: var(--text); }
+}
 
 .app-brand-wordmark {
   grid-column: 1;

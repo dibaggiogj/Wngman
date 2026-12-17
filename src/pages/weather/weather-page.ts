@@ -18,6 +18,10 @@ import {
 } from "@entities/weather/store";
 import { openMechanicAppGuidePreview } from "@features/device-guides/device-guides";
 import {
+  getWeatherPageAlertsBridge,
+  subscribeWeatherPageAlertsBridge
+} from "@features/weather-alerts/weather-page-bridge";
+import {
   computeWindArrowRotation,
   mountOrUpdateWeatherRadar,
   pauseWeatherRadarLoop,
@@ -107,8 +111,13 @@ export function mountWeatherPage(container: HTMLElement): void {
   controlsRow.append(tempBtn, windBtn, refreshBtn);
   header.append(titleCol, controlsRow, wxGuideBtn);
 
-  // 2. Severe / Aviation WX Alert Banner
-  const alertBanner = createDomEl("div", "wx-alert-banner hidden");
+  // 2. Persistent Company Pack Weather Alerts Block (Flat G-5 Hairlines, Non-Dismissable)
+  const companyAlertsBlock = createDomEl(
+    "div",
+    "wx-company-alerts-block hidden",
+    undefined,
+    "wx-company-alerts-block"
+  );
 
   // 3. 5 Compact Read-Only Telemetry Cards (TEMPERATURE | HUMIDITY | WIND | GUST | ALTIMETER)
   const metricsGrid = createDomEl("div", "wx-metrics-grid");
@@ -169,7 +178,35 @@ export function mountWeatherPage(container: HTMLElement): void {
   const radarMapEl = createDomEl("div", undefined, undefined, "radar-map");
   radarCard.append(radarControls, radarMapEl);
 
-  container.append(header, alertBanner, metricsGrid, forecastCard, radarCard);
+  // 6. Quiet Muted-Neutral Weather Informational Notice & Conditional WeatherAPI.com Attribution
+  const tosFooter = createDomEl(
+    "footer",
+    "wx-tos-footer sentence-case",
+    undefined,
+    "wx-tos-footer"
+  );
+  const tosNoticeSpan = createDomEl(
+    "span",
+    "wx-tos-notice",
+    "Weather observations and forecasts are informational only and must not be used as a sole basis for aviation or safety-critical decisions. Always verify official meteorological services and approved operator manuals.",
+    "wx-tos-disclaimer"
+  );
+  const tosAttrSpan = createDomEl(
+    "span",
+    "wx-tos-attribution hidden",
+    " Forecast data powered by WeatherAPI.com.",
+    "wx-tos-attribution"
+  );
+  tosFooter.append(tosNoticeSpan, tosAttrSpan);
+
+  container.append(
+    header,
+    companyAlertsBlock,
+    metricsGrid,
+    forecastCard,
+    radarCard,
+    tosFooter
+  );
 
   const renderSnapshot = (snap: WeatherStationSnapshot | null): void => {
     const prof = getProfile();
@@ -206,20 +243,15 @@ export function mountWeatherPage(container: HTMLElement): void {
       updatedBadge.classList.add("hidden");
     }
 
-    alertBanner.innerHTML = "";
-    if (snap && snap.alerts.length > 0) {
-      alertBanner.classList.remove("hidden");
-      for (const a of snap.alerts) {
-        const line = createDomEl("div", "wx-alert-line");
-        line.append(
-          createUiIcon("warningOutline"),
-          document.createTextNode(a.event || a.headline)
-        );
-        alertBanner.appendChild(line);
-      }
+    const alertsBridge = getWeatherPageAlertsBridge();
+    if (alertsBridge) {
+      alertsBridge.syncCompanyAlertsBlock(companyAlertsBlock);
     } else {
-      alertBanner.classList.add("hidden");
+      companyAlertsBlock.textContent = "";
+      companyAlertsBlock.classList.add("hidden");
     }
+
+    tosAttrSpan.classList.toggle("hidden", snap?.attributionEnabled !== true);
 
     tempMetric.valEl.textContent = formatTempValue(
       snap?.tempC ?? null,
@@ -290,12 +322,13 @@ export function mountWeatherPage(container: HTMLElement): void {
       );
     } else {
       const tz = getStationTimezone(sta3);
-      for (const h of hourly.slice(0, 12)) {
+      hourly.slice(0, 12).forEach((h, hourIdx) => {
         const chip = createDomEl("div", "wx-hour-chip");
         const parsedMs = Date.parse(h.timeIso);
         const timeText = Number.isFinite(parsedMs)
           ? formatTime24(parsedMs, tz)
           : h.timeIso.slice(11, 16);
+        const timeEl = createDomEl("div", "wx-hour-time", timeText);
 
         const windDiv = createDomEl("div", "wx-hour-meta");
         const hArrow = createWindArrowElement(h.windDirDeg);
@@ -329,7 +362,7 @@ export function mountWeatherPage(container: HTMLElement): void {
         condDiv.style.color = "var(--text-muted)";
 
         chip.append(
-          createDomEl("div", "wx-hour-time", timeText),
+          timeEl,
           createDomEl(
             "div",
             h.tempC <= 0 ? "wx-hour-temp is-advisory" : "wx-hour-temp",
@@ -339,8 +372,9 @@ export function mountWeatherPage(container: HTMLElement): void {
           popDiv,
           condDiv
         );
+        alertsBridge?.decorateForecastHourChip(chip, timeEl, hourIdx);
         hourlyStrip.appendChild(chip);
-      }
+      });
     }
   };
 
@@ -421,6 +455,16 @@ export function mountWeatherPage(container: HTMLElement): void {
     const cached = getCachedWeather(getHomeStationIcao());
     renderSnapshot(cached);
     if (!container.classList.contains("hidden")) void triggerFetch(false);
+  });
+
+  onAppEvent("weather_changed", () => {
+    if (!fetchingNow) {
+      renderSnapshot(getCachedWeather(getHomeStationIcao()));
+    }
+  });
+
+  subscribeWeatherPageAlertsBridge(() => {
+    renderSnapshot(getCachedWeather(getHomeStationIcao()));
   });
 
   const initialCached = getCachedWeather(getHomeStationIcao());

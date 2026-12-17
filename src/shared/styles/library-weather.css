@@ -289,9 +289,20 @@
 .wx-controls-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 .wx-guide-btn { flex-shrink: 0; }
 
-.wx-alert-banner { padding: 11px 14px; border-radius: var(--radius-card); background-color: var(--red-soft); border: 1.5px solid var(--red); color: var(--red-ink); font-size: 0.84rem; font-weight: 900; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
-.wx-alert-line { display: flex; align-items: center; gap: 6px; }
-.wx-alert-line .ui-svg-icon { width: 1.05rem; height: 1.05rem; flex-shrink: 0; }
+.wx-company-alerts-block { display: flex; flex-direction: column; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: transparent; border-radius: 0; }
+.wx-company-alert-row { width: 100%; min-height: 44px; padding: 8px 10px; border: none; border-bottom: 1px solid var(--border); border-left: 3px solid transparent; border-radius: 0; background: transparent; color: var(--text); display: flex; align-items: center; gap: 8px; text-align: left; font-size: 0.78rem; font-weight: 900; }
+.wx-company-alert-row:last-child { border-bottom: none; }
+.wx-company-alert-row.is-safety { border-left-color: var(--red); }
+.wx-company-alert-row.is-ops { border-left-color: var(--accent); }
+.wx-company-alert-icon { width: 0.96rem; height: 0.96rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wx-company-alert-row.is-safety .wx-company-alert-icon { color: var(--red-ink); }
+.wx-company-alert-row.is-ops .wx-company-alert-icon { color: var(--accent-ink); }
+.wx-company-alert-icon .ui-status-silhouette { width: 100%; height: 100%; }
+.wx-company-alert-headline { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-company-pill { display: inline-flex; align-items: center; justify-content: center; padding: 2px 6px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.62rem; font-weight: 900; letter-spacing: 0.06em; flex-shrink: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .wx-company-alert-row:hover:not(:disabled) { background-color: var(--surface-hover); }
+}
 
 /* Dark Cockpit LAST UPDATED: Borderless readout while fresh (G-2); shifts amber text when > 60m stale or offline */
 .wx-offline-badge { display: inline-block; width: fit-content; padding: 0; border-radius: 0; background: transparent; border: none; color: var(--text-muted); font-size: 0.7rem; font-weight: 900; font-variant-numeric: slashed-zero tabular-nums; }
@@ -316,7 +327,18 @@
 }
 .wx-hour-chip { background: transparent; border: none; border-right: 1px solid var(--border); border-radius: 0; padding: 9px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; }
 .wx-hour-chip:last-child { border-right: none; }
-.wx-hour-time { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); }
+.wx-hour-chip.has-wx-alert { cursor: pointer; }
+.wx-hour-chip.has-wx-alert.is-safety { box-shadow: inset 0 2px 0 0 var(--red); }
+.wx-hour-chip.has-wx-alert.is-ops { box-shadow: inset 0 2px 0 0 var(--accent); }
+.wx-hour-chip.has-wx-alert:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .wx-hour-chip.has-wx-alert:hover { background-color: var(--surface-hover); }
+}
+.wx-hour-time { font-size: 0.72rem; font-weight: 900; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; white-space: nowrap; }
+.wx-hour-badge-icon { width: 0.62rem; height: 0.62rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wx-hour-chip.is-safety .wx-hour-badge-icon { color: var(--red-ink); }
+.wx-hour-chip.is-ops .wx-hour-badge-icon { color: var(--accent-ink); }
+.wx-hour-badge-icon .ui-status-silhouette { width: 100%; height: 100%; }
 .wx-hour-temp { font-size: 0.94rem; font-weight: 900; color: var(--text); }
 .wx-hour-temp.is-advisory { color: var(--accent-ink); }
 .wx-hour-meta { font-size: 0.67rem; font-weight: 800; color: var(--text); line-height: 1.25; }
@@ -350,6 +372,25 @@ html[data-theme="dark"] .base-map-tiles { filter: invert(100%) hue-rotate(180deg
 html[data-theme="light"] .base-map-tiles { filter: none; }
 html[data-theme="stealth"] .base-map-tiles { filter: invert(100%) hue-rotate(180deg) grayscale(25%) brightness(76%) contrast(96%); }
 html[data-theme="stealth"] .nexrad-map-tiles { filter: none; }
+
+.wx-tos-footer { margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.71rem; font-weight: 700; line-height: 1.45; }
+
+/* Class 2A Weather Alert Detail Modal (G-5 Stacked List, Zero Disclaimer) */
+.wx-alert-modal-stack { display: flex; flex-direction: column; gap: 0; }
+.wx-alert-modal-stale { margin-bottom: 8px; font-size: 0.72rem; font-weight: 900; color: var(--accent-ink); letter-spacing: 0.04em; }
+.wx-alert-modal-item { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.wx-alert-modal-item:first-child { padding-top: 2px; }
+.wx-alert-modal-item:last-child { padding-bottom: 4px; border-bottom: none; }
+.wx-alert-modal-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wx-alert-sev-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; font-weight: 900; letter-spacing: 0.04em; }
+.wx-alert-sev-badge.is-safety { color: var(--red-ink); }
+.wx-alert-sev-badge.is-ops { color: var(--accent-ink); }
+.wx-alert-sev-badge .ui-status-silhouette { width: 0.95rem; height: 0.95rem; flex-shrink: 0; }
+.wx-alert-modal-title { margin: 0; font-size: 0.98rem; font-weight: 900; color: var(--text); letter-spacing: 0.02em; }
+.wx-alert-modal-telemetry { font-size: 0.8rem; font-weight: 900; color: var(--text); }
+.wx-alert-modal-trigger { font-size: 0.73rem; font-weight: 800; color: var(--text-muted); }
+.wx-alert-modal-instructions { margin: 2px 0 0; padding: 10px 12px; border-radius: var(--radius-ctrl); background-color: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-family: inherit; font-size: 0.86rem; font-weight: 700; line-height: 1.55; white-space: pre-wrap; word-break: break-word; text-transform: none; }
+.wx-alert-modal-ref { font-size: 0.74rem; font-weight: 900; color: var(--text-muted); letter-spacing: 0.03em; }
 
 @media (max-width: 700px) {
   .wx-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

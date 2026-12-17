@@ -3,6 +3,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export type StatusSilhouetteKind =
   | "warning"
   | "caution"
+  | "warningHollow"
+  | "cautionHollow"
   | "comms"
   | "verified";
 
@@ -67,6 +69,28 @@ export function createStatusSilhouette(
     path.setAttribute("d", "M12 2.4 21.6 12 12 21.6 2.4 12 12 2.4Z");
     path.setAttribute("fill", "currentColor");
     path.setAttribute("stroke", "none");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  if (kind === "warningHollow") {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", "M12 3.4 21.1 19.6H2.9L12 3.4Z");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  if (kind === "cautionHollow") {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", "M12 3.1 20.9 12 12 20.9 3.1 12 12 3.1Z");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("stroke-linejoin", "round");
     svg.appendChild(path);
     return svg;
   }
