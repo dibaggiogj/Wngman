@@ -151,7 +151,8 @@ async function buildQ16gPackFile(): Promise<File> {
         category: "COMPANY",
         stations: ["ALL"]
       }
-    ]
+    ],
+    weatherAlerts: []
   };
   const zipBytes = await compileMasterPackZipBytes(pack);
   return new File([zipBytes as BlobPart], "apex-pack.zip", { type: "application/zip" });

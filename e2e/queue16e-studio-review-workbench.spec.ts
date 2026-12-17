@@ -112,6 +112,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
+      "WEATHER ALERTS",
       "PACKAGE"
     ]);
 

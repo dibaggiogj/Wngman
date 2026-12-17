@@ -241,6 +241,7 @@ export async function compileMasterPackZipWithChangelog(
     activeTaskIds: exportedTasks.map((t) => t.packItemId),
     activePhoneIds: pack.phoneBook.map((p) => p.packItemId),
     activeLinkIds: pack.links.map((l) => l.packItemId),
+    activeWeatherAlertIds: pack.weatherAlerts.map((w) => w.packItemId),
     folders: pack.folders.map((f) => ({
       id: f.id,
       packItemId: f.packItemId,
@@ -251,7 +252,8 @@ export async function compileMasterPackZipWithChangelog(
     lotoConfig: pack.lotoConfig,
     tasks: exportedTasks,
     phoneBook: pack.phoneBook,
-    links: pack.links
+    links: pack.links,
+    weatherAlerts: pack.weatherAlerts
   };
 
   const validatedManifest = parseStudioMasterManifestStrict(rawManifest);
@@ -470,6 +472,7 @@ export async function loadStudioPackFromZipBytes(
     lotoConfig: m.lotoConfig,
     phoneBook: [...m.phoneBook],
     links: [...m.links],
+    weatherAlerts: [...m.weatherAlerts],
     changelogEntries,
     autoBaseline: null
   };

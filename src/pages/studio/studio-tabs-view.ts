@@ -18,6 +18,7 @@ import {
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { renderStudioTasksTab } from "@pages/studio/studio-tasks-tab";
+import { renderStudioWeatherAlertsTab } from "@pages/studio/studio-weather-alerts-tab";
 import type * as StudioReviewNamespace from "@pages/studio/desktop-studio-review";
 import type { MountStudioReviewOptions } from "@pages/studio/desktop-studio-review";
 import { ATA_CHAPTERS } from "@shared/config/constants";
@@ -95,11 +96,12 @@ export const STUDIO_TABS: readonly {
   { id: "tasks", btnId: "btn-studio-tab-tasks", label: "TASKS" },
   { id: "loto", btnId: "btn-studio-tab-loto", label: "LOTO CONFIG" },
   { id: "phone_links", btnId: "btn-studio-tab-phone-links", label: "PHONE & LINKS" },
+  { id: "weather_alerts", btnId: "btn-studio-tab-weather-alerts", label: "WEATHER ALERTS" },
   { id: "package", btnId: "btn-studio-tab-package", label: "PACKAGE" }
 ];
 
 const STUDIO_GUIDE_PREVIEW_STEPS: readonly string[] = [
-  "CREATE: Open a shared company folder, load an existing Master Pack .zip, or start a new pack across Company Profile, Fleet, Documents, Tasks, LOTO Config, Phone & Links, and Package in volatile memory.",
+  "CREATE: Open a shared company folder, load an existing Master Pack .zip, or start a new pack across Company Profile, Fleet, Documents, Tasks, LOTO Config, Phone & Links, Weather Alerts, and Package in volatile memory.",
   "AUDIT: Step through every added, modified, or retired item in the split-pane QA workbench and sign off via Complete Audit to embed a tamper-evident canonical SHA-256 approval digest.",
   "PUBLISH: Verify the QA-approved .zip integrity in volatile memory and print or save a 1- or 2-step Breakroom Onboarding Flyer."
 ];
@@ -509,5 +511,6 @@ export function renderActiveStudioTabPane(
   if (activeTab === "tasks") return void renderStudioTasksTab(paneHost, pack, statReadout);
   if (activeTab === "loto") return void renderStudioLotoConfigTab(paneHost, pack, statStrip, statReadout);
   if (activeTab === "phone_links") return void renderStudioDirectoryTab(paneHost, pack, statReadout);
+  if (activeTab === "weather_alerts") return void renderStudioWeatherAlertsTab(paneHost, pack, statReadout);
   renderStudioPackageTab(paneHost, pack, statReadout);
 }

@@ -17,7 +17,8 @@ export const STUDIO_REVIEW_SECTION_ORDER: readonly StudioReviewSectionId[] = [
   "docs",
   "tasks",
   "loto",
-  "phone_links"
+  "phone_links",
+  "weather_alerts"
 ];
 
 export function formatStudioReviewSectionLabel(
@@ -29,6 +30,7 @@ export function formatStudioReviewSectionLabel(
   if (section === "docs") return "DOCUMENTS";
   if (section === "tasks") return "TASKS";
   if (section === "loto") return "LOTO CONFIG";
+  if (section === "weather_alerts") return "WEATHER ALERTS";
   return "PHONE & LINKS";
 }
 

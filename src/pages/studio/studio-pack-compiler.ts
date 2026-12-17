@@ -11,7 +11,8 @@ import {
 import { detectStudioTaskDoorFleetMismatch } from "@pages/studio/studio-loto-modals";
 import {
   findForbiddenAuthViolation,
-  PackIdSchema
+  PackIdSchema,
+  PackWeatherAlertEntrySchema
 } from "@pages/studio/studio-schemas";
 import {
   flushStudioReadWriteSyncNow,
@@ -40,6 +41,7 @@ export interface StudioPackCompileSummary {
   readonly customLotoItemsCount: number;
   readonly phoneCount: number;
   readonly linksCount: number;
+  readonly weatherAlertsCount: number;
   readonly categoriesCount: number;
   readonly stationsCount: number;
   readonly totalBinaryBytes: number;
@@ -134,6 +136,21 @@ export function inspectStudioPackPreCompile(
     }
   }
 
+  const seenWxIds = new Set<string>();
+  for (const wx of pack.weatherAlerts) {
+    if (seenWxIds.has(wx.packItemId)) {
+      errors.push(`DUPLICATE WEATHER ALERT ID "${wx.packItemId}"`);
+    }
+    seenWxIds.add(wx.packItemId);
+    const parsedWx = PackWeatherAlertEntrySchema.safeParse(wx);
+    if (!parsedWx.success) {
+      errors.push(
+        parsedWx.error.issues[0]?.message ??
+          `WEATHER ALERT "${wx.title || wx.packItemId}" HAS INVALID FIELDS`
+      );
+    }
+  }
+
   const authViolation = findForbiddenAuthViolation({
     packId: pack.packId,
     packName: pack.packName,
@@ -150,7 +167,8 @@ export function inspectStudioPackPreCompile(
     lotoConfig: pack.lotoConfig,
     tasks: pack.tasks,
     phoneBook: pack.phoneBook,
-    links: pack.links
+    links: pack.links,
+    weatherAlerts: pack.weatherAlerts
   });
   if (authViolation) {
     errors.push(authViolation);
@@ -179,6 +197,7 @@ export function inspectStudioPackPreCompile(
     customLotoItemsCount,
     phoneCount: pack.phoneBook.length,
     linksCount: pack.links.length,
+    weatherAlertsCount: pack.weatherAlerts.length,
     categoriesCount: pack.categories.length,
     stationsCount: pack.stations.length,
     totalBinaryBytes,

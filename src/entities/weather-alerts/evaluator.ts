@@ -252,34 +252,38 @@ function advancePhaseAntiFlap(
   nowMs: number
 ): boolean {
   if (phase === "active") {
+    if (
+      rec.dismissedActive &&
+      rec.activeClearedAtMs !== null &&
+      nowMs - rec.activeClearedAtMs >= WEATHER_ALERT_COOLDOWN_MS
+    ) {
+      rec.dismissedActive = false;
+      rec.activeClearedAtMs = null;
+    }
     if (currentlyMatched) {
       rec.activeClearedAtMs = null;
       return rec.dismissedActive;
     }
-    if (rec.dismissedActive) {
-      if (rec.activeClearedAtMs === null) {
-        rec.activeClearedAtMs = nowMs;
-      }
-      if (nowMs - rec.activeClearedAtMs >= WEATHER_ALERT_COOLDOWN_MS) {
-        rec.dismissedActive = false;
-        rec.activeClearedAtMs = null;
-      }
+    if (rec.dismissedActive && rec.activeClearedAtMs === null) {
+      rec.activeClearedAtMs = nowMs;
     }
     return false;
   }
 
+  if (
+    rec.dismissedUpcoming &&
+    rec.upcomingClearedAtMs !== null &&
+    nowMs - rec.upcomingClearedAtMs >= WEATHER_ALERT_COOLDOWN_MS
+  ) {
+    rec.dismissedUpcoming = false;
+    rec.upcomingClearedAtMs = null;
+  }
   if (currentlyMatched) {
     rec.upcomingClearedAtMs = null;
     return rec.dismissedUpcoming;
   }
-  if (rec.dismissedUpcoming) {
-    if (rec.upcomingClearedAtMs === null) {
-      rec.upcomingClearedAtMs = nowMs;
-    }
-    if (nowMs - rec.upcomingClearedAtMs >= WEATHER_ALERT_COOLDOWN_MS) {
-      rec.dismissedUpcoming = false;
-      rec.upcomingClearedAtMs = null;
-    }
+  if (rec.dismissedUpcoming && rec.upcomingClearedAtMs === null) {
+    rec.upcomingClearedAtMs = nowMs;
   }
   return false;
 }

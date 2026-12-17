@@ -12,7 +12,9 @@ import {
   FLEET_ROSTER_FILENAME,
   PACK_CHANGELOG_FILENAME,
   serializeFleetRosterJson,
-  serializeStudioJsonConfig
+  serializeStudioJsonConfig,
+  serializeWeatherAlertsJson,
+  WEATHER_ALERTS_FILENAME
 } from "@pages/studio/studio-schemas";
 import type {
   FileSystemDirectoryHandleLike,
@@ -141,6 +143,7 @@ export function serializeStudioPackToFolderTextFiles(
   out["loto-config.json"] = JSON.stringify(pack.lotoConfig, null, 2);
   out["phone-book.json"] = JSON.stringify({ entries: pack.phoneBook }, null, 2);
   out["links.json"] = JSON.stringify({ entries: pack.links }, null, 2);
+  out[WEATHER_ALERTS_FILENAME] = serializeWeatherAlertsJson(pack.weatherAlerts);
 
   for (const task of pack.tasks) {
     const safeFile = task.packItemId.replace(/[^A-Za-z0-9._-]/g, "_");

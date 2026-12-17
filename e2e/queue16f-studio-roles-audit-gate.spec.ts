@@ -158,6 +158,7 @@ test.describe("Build Queue #16F — DownLock Studio Pass 6: CREATE | AUDIT | PUB
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
+      "WEATHER ALERTS",
       "PACKAGE"
     ]);
 

@@ -390,19 +390,12 @@ describe("Q16H.1: Weather Alerts Schema, ΔT Evaluator, Anti-Flap Cooldown & 8th
       tracker,
       nowMs: clearAt
     });
-    evaluateStationWeatherAlerts({
-      rules: [opsRule, safetyRule],
-      snapshot: snapClear,
-      stationRaw: "KDAL",
-      tracker,
-      nowMs: clearAt + WEATHER_ALERT_COOLDOWN_MS + 1_000
-    });
     const evalFreshIncident = evaluateStationWeatherAlerts({
       rules: [opsRule, safetyRule],
       snapshot: snapActive,
       stationRaw: "KDAL",
       tracker,
-      nowMs: clearAt + WEATHER_ALERT_COOLDOWN_MS + 2_000
+      nowMs: clearAt + WEATHER_ALERT_COOLDOWN_MS + 1_000
     });
     expect(evalFreshIncident.undismissedRootAlerts).toHaveLength(1);
 

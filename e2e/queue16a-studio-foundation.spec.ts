@@ -78,6 +78,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
       "TASKS",
       "LOTO CONFIG",
       "PHONE & LINKS",
+      "WEATHER ALERTS",
       "PACKAGE"
     ]);
 

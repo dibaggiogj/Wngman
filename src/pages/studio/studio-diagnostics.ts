@@ -25,6 +25,7 @@ const STUDIO_TAB_LABELS: Readonly<Record<StudioTabId, string>> = {
   tasks: "PAIN-POINT TASKS",
   loto: "LOTO CONFIG",
   phone_links: "PHONE & LINKS",
+  weather_alerts: "WEATHER ALERTS",
   package: "PACKAGE"
 };
 

@@ -43,7 +43,8 @@ export const CHANGELOG_CATEGORY_ORDER = [
   "tasks",
   "tail_roster",
   "loto_config",
-  "phone_links"
+  "phone_links",
+  "weather_alerts"
 ] as const;
 
 export type PackChangelogCategoryId = (typeof CHANGELOG_CATEGORY_ORDER)[number];
@@ -56,7 +57,8 @@ export const CHANGELOG_CATEGORY_LABELS: Readonly<
   tasks: "TASKS",
   tail_roster: "TAIL ROSTER",
   loto_config: "LOTO CONFIG",
-  phone_links: "PHONE & LINKS"
+  phone_links: "PHONE & LINKS",
+  weather_alerts: "WEATHER ALERTS"
 };
 
 export function sanitizeReleaseNotesText(raw: unknown): string {

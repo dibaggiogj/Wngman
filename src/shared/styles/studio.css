@@ -508,6 +508,23 @@ body.studio-mode-active .modal-box button[aria-disabled="true"] {
   .studio-theme-btn { min-width: 50px; padding: 8px 9px; font-size: 0.72rem; }
 }
 
+/* Q16H.3: CREATE -> WEATHER ALERTS Workbench Controls */
+.studio-wx-list-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.studio-wx-list-item > .studio-select-row { flex: 1 1 0; min-width: 0; }
+.studio-wx-row-head { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.studio-wx-sev-icon { width: 0.88rem; height: 0.88rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.studio-wx-sev-icon.is-safety { color: var(--red-ink); }
+.studio-wx-sev-icon.is-ops { color: var(--accent-ink); }
+.studio-wx-sev-icon .ui-status-silhouette { width: 100%; height: 100%; }
+.studio-wx-type-chip { display: inline-flex; align-items: center; gap: 6px; }
+.studio-wx-type-chip .ui-status-silhouette { width: 0.86rem; height: 0.86rem; flex-shrink: 0; }
+.studio-wx-type-chip.is-safety.active { border-color: var(--red); background-color: var(--red-soft); color: var(--red-ink); }
+.studio-wx-conditions-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.studio-wx-cond-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.studio-wx-cond-row > select:first-child { flex: 1 1 180px; min-width: 150px; }
+.studio-wx-cond-row > input[type="text"] { width: 96px; flex: 0 0 96px; }
+.studio-wx-op-is-pill, .studio-wx-unit-pct { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: var(--radius-ctrl); border: 1px solid var(--border); background-color: var(--surface-2); color: var(--text-muted); font-size: 0.75rem; font-weight: 900; }
+
 @media print {
   body.studio-printing-flyer > *:not(#studio-flyer-print-sheet) { display: none !important; }
   body.studio-printing-flyer #studio-flyer-print-sheet {

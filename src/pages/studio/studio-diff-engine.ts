@@ -43,7 +43,8 @@ export type StudioReviewSectionId =
   | "docs"
   | "tasks"
   | "loto"
-  | "phone_links";
+  | "phone_links"
+  | "weather_alerts";
 
 export type StudioReviewChangeKind = "added" | "modified" | "retired";
 
@@ -68,7 +69,8 @@ export type StudioReviewEntityKind =
   | "loto_door"
   | "phone"
   | "link"
-  | "dir_config";
+  | "dir_config"
+  | "weather_alert";
 
 export interface StudioReviewDiffItem {
   readonly id: string;
@@ -289,7 +291,8 @@ export function computeStudioPackDiff(
     ["tasks", current.tasks, baseline?.tasks ?? null, false],
     ["tail_roster", current.tailRoster, baseline?.tailRoster ?? null, false],
     ["loto_config", current.lotoConfig, baseline?.lotoConfig ?? null, true],
-    ["phone_links", current.phoneLinks, baseline?.phoneLinks ?? null, false]
+    ["phone_links", current.phoneLinks, baseline?.phoneLinks ?? null, false],
+    ["weather_alerts", current.weatherAlerts, baseline?.weatherAlerts ?? null, false]
   ] as const) {
     forEachComparableMapDiff(curMap, baseMap, compareEtops, skipFmt, (chg, _id, cur, prev) => {
       const e = (cur ?? prev)!;
@@ -493,6 +496,17 @@ export function computeStudioReviewDiff(
     id.startsWith("phone:")
       ? { kind: "phone", key: id.slice("phone:".length) }
       : { kind: "link", key: id.slice("link:".length) }
+  );
+
+  // 7. WEATHER ALERTS (company-wide broadcast weather alert rules)
+  diffComparableSection(
+    "weather_alerts",
+    proposed.weatherAlerts,
+    baseline?.weatherAlerts ?? null,
+    (id) => ({
+      kind: "weather_alert",
+      key: id.slice("wx:".length)
+    })
   );
 
   let addedCount = 0;

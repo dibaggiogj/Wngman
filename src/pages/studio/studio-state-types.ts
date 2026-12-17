@@ -5,6 +5,7 @@ import type {
 } from "@pages/studio/studio-changelog";
 import {
   DEFAULT_STUDIO_CATEGORIES,
+  type PackWeatherAlertEntry,
   type ValidatedFleetRosterEntry,
   type ValidatedPackCompanyProfile,
   type ValidatedPackEtopsConfig,
@@ -26,6 +27,7 @@ export type StudioTabId =
   | "tasks"
   | "loto"
   | "phone_links"
+  | "weather_alerts"
   | "package";
 export type StudioDirectorySubTab = "phone" | "links" | "config";
 export type StudioFleetSubTab = "roster" | "etops";
@@ -109,6 +111,7 @@ export interface StudioWorkspacePack {
   lotoConfig: ValidatedPackLotoConfig;
   phoneBook: ValidatedPackPhoneEntry[];
   links: ValidatedPackLinkEntry[];
+  weatherAlerts: PackWeatherAlertEntry[];
   changelogEntries?: PackChangelogReleaseEntry[];
   autoBaseline?: StudioComparablePackSnapshot | null;
   folderSessionBaseline?: StudioComparablePackSnapshot | null;
@@ -242,6 +245,7 @@ export function createBlankStudioPack(packNameRaw = "COMPANY MASTER PACK"): Stud
     lotoConfig: { cbFormatMode: "oem", customTypes: [], customFields: [], customDoors: [] },
     phoneBook: [],
     links: [],
+    weatherAlerts: [],
     changelogEntries: [],
     autoBaseline: null
   };

@@ -1,3 +1,8 @@
+import { formatWeatherAlertTriggerSummary } from "@entities/weather-alerts/schema";
+import {
+  openWeatherAlertDetailModal,
+  synthesizePreviewSampleForRule
+} from "@features/weather-alerts/weather-alert-modal";
 import {
   mountStudioDocumentRamPreview,
   mountStudioTaskRamPreview,
@@ -25,7 +30,12 @@ import {
   TOAST_CUE_MS
 } from "@shared/ui/toast-modal";
 
-type SimulatorSectionId = "documents" | "quick_ref" | "tasks" | "phone_links";
+type SimulatorSectionId =
+  | "documents"
+  | "quick_ref"
+  | "tasks"
+  | "phone_links"
+  | "weather_alerts";
 type DrillTarget =
   | { readonly kind: "doc"; readonly doc: StudioDocumentItem }
   | { readonly kind: "task"; readonly task: ValidatedPackTaskEntry };
@@ -277,6 +287,10 @@ export function openStudioPreviewAsMechanicModal(
           [
             "phone_links",
             `PHONE & LINKS (${stationPhones.length + stationLinks.length})`
+          ],
+          [
+            "weather_alerts",
+            `WEATHER ALERTS (${pack.weatherAlerts.length})`
           ]
         ] as const) {
           const b = document.createElement("button");
@@ -434,6 +448,62 @@ export function openStudioPreviewAsMechanicModal(
                 false,
                 false
               );
+            }
+          }
+        }
+
+        if (activeSection === "weather_alerts") {
+          listEl.textContent = "";
+          if (pack.weatherAlerts.length === 0) {
+            listEl.appendChild(
+              studioEl(
+                "div",
+                "studio-g2-note",
+                "NO COMPANY WEATHER ALERTS CONFIGURED IN THIS PACK."
+              )
+            );
+          } else {
+            for (const w of pack.weatherAlerts) {
+              const row = studioEl("div", "studio-list-row");
+              row.dataset.packItemId = w.packItemId;
+              const body = studioEl("div", "studio-row-body");
+              body.append(
+                studioEl(
+                  "div",
+                  "studio-row-primary",
+                  `${w.alertType} • ${w.title}`
+                ),
+                studioEl(
+                  "div",
+                  "studio-row-meta slashed-nums",
+                  `COMPANY-WIDE • ${w.matchMode} • ${formatWeatherAlertTriggerSummary(w)}${w.manualRef ? ` • ${w.manualRef}` : ""}`
+                )
+              );
+              const testBtn = studioBtn(
+                "TEST MODAL",
+                "btn-secondary btn-xs",
+                () => {
+                  openWeatherAlertDetailModal({
+                    entries: [
+                      {
+                        rule: w,
+                        phase: "active",
+                        upcomingTime24: null,
+                        sample: synthesizePreviewSampleForRule(w)
+                      }
+                    ],
+                    tempUnit: "F",
+                    windUnit: "MPH",
+                    stationRaw:
+                      selectedStation !== "ALL" ? selectedStation : "DAL",
+                    fetchedAt: Date.now(),
+                    isStale: false
+                  });
+                }
+              );
+              testBtn.dataset.testWxModal = w.packItemId;
+              row.append(body, testBtn);
+              listEl.appendChild(row);
             }
           }
         }

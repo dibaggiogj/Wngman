@@ -9,7 +9,8 @@ import {
   findForbiddenAuthViolation,
   FLEET_ROSTER_FILENAME,
   isDefaultAllEtopsScope,
-  PACK_CHANGELOG_FILENAME
+  PACK_CHANGELOG_FILENAME,
+  WEATHER_ALERTS_FILENAME
 } from "@pages/studio/studio-schemas";
 import { readBlobTextCompat } from "@shared/lib/format";
 import type {
@@ -73,6 +74,7 @@ export async function syncStudioPackToDirectoryHandle(
     lotoConfig: pack.lotoConfig,
     phoneBook: pack.phoneBook,
     links: pack.links,
+    weatherAlerts: pack.weatherAlerts,
     tasks: pack.tasks
   });
   if (authCheck) {
@@ -101,6 +103,13 @@ export async function syncStudioPackToDirectoryHandle(
   await writeHandleFile(root, "loto-config.json", textFiles["loto-config.json"]!);
   await writeHandleFile(root, "phone-book.json", textFiles["phone-book.json"]!);
   await writeHandleFile(root, "links.json", textFiles["links.json"]!);
+  if (textFiles[WEATHER_ALERTS_FILENAME]) {
+    await writeHandleFile(
+      root,
+      WEATHER_ALERTS_FILENAME,
+      textFiles[WEATHER_ALERTS_FILENAME]!
+    );
+  }
 
   const tasksDir = await root.getDirectoryHandle("TASKS", { create: true });
   const keepTasks = new Set<string>();

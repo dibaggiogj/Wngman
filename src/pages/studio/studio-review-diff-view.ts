@@ -1,3 +1,4 @@
+import { formatWeatherAlertConditionText } from "@entities/weather-alerts/schema";
 import type {
   StudioComparablePackSnapshot,
   StudioComputedReviewDiff,
@@ -433,6 +434,38 @@ export function renderStudioReviewEntityInspector(
 
     case "dir_config": {
       visibleRows += renderAlignedCategoriesAndStations({ host: bodyHost, baselineSnap, proposedSnap, changedOnly });
+      break;
+    }
+
+    case "weather_alert": {
+      const l = baselineSnap?.weatherAlertsMap.get(item.entityKey) ?? null;
+      const r = proposedSnap.weatherAlertsMap.get(item.entityKey) ?? null;
+      field("ALERT TYPE", l?.alertType ?? null, r?.alertType ?? null);
+      field("BANNER TITLE", l?.title ?? null, r?.title ?? null);
+      field(
+        "MATCH MODE",
+        l ? `${l.matchMode} (${l.matchMode === "ALL" ? "AND" : "OR"})` : null,
+        r ? `${r.matchMode} (${r.matchMode === "ALL" ? "AND" : "OR"})` : null
+      );
+      visibleRows += appendAlignedOrderedSection({
+        host: bodyHost,
+        groupTitle: "TRIGGER CONDITIONS",
+        leftExists: Boolean(l),
+        rightExists: Boolean(r),
+        leftItems: l ? l.conditions.map(formatWeatherAlertConditionText) : [],
+        rightItems: r ? r.conditions.map(formatWeatherAlertConditionText) : [],
+        changedOnly,
+        exactKeyFn: (c) => c,
+        pairIdentityFn: () => true,
+        formatItem: (c) => c,
+        rowPrefix: "CONDITION"
+      });
+      field("INSTRUCTIONS", l?.instructions ?? null, r?.instructions ?? null);
+      field(
+        "MANUAL REF",
+        l ? (l.manualRef || "NONE") : null,
+        r ? (r.manualRef || "NONE") : null
+      );
       break;
     }
   }

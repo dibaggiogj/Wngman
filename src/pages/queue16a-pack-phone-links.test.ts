@@ -237,7 +237,8 @@ async function buildPackFixture(params: {
       customDoors: []
     },
     phoneBook,
-    links
+    links,
+    weatherAlerts: []
   };
 
   const zipBytes = await compileMasterPackZipBytes(pack);

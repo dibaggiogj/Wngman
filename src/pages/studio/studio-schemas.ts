@@ -18,6 +18,7 @@ import {
   isDefaultAllEtopsScope,
   MASTER_PACK_ZIP_SCHEMA,
   MasterPackZipManifestSchema,
+  MAX_WEATHER_ALERTS,
   normalizeEtopsAtaChapterCode,
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
@@ -33,11 +34,16 @@ import {
   PackLotoConfigSchema,
   PackPhoneEntrySchema,
   PackTaskEntrySchema,
+  PackWeatherAlertEntrySchema,
   parseFleetRosterJsonStrict,
   parseMasterPackManifestStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   Sha256HexSchema,
+  WEATHER_ALERTS_FILE_SCHEMA,
+  WEATHER_ALERTS_FILENAME,
+  WeatherAlertsFileEnvelopeSchema,
+  type PackWeatherAlertEntry,
   type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest,
   type ValidatedPackAuditApproval,
@@ -62,6 +68,7 @@ export {
   isDefaultAllEtopsScope,
   MASTER_PACK_ZIP_SCHEMA,
   MasterPackZipManifestSchema,
+  MAX_WEATHER_ALERTS,
   normalizeEtopsAtaChapterCode,
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
@@ -76,11 +83,16 @@ export {
   PackLotoConfigSchema,
   PackPhoneEntrySchema,
   PackTaskEntrySchema,
+  PackWeatherAlertEntrySchema,
   parseFleetRosterJsonStrict,
   parseMasterPackManifestStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   Sha256HexSchema,
+  WEATHER_ALERTS_FILE_SCHEMA,
+  WEATHER_ALERTS_FILENAME,
+  WeatherAlertsFileEnvelopeSchema,
+  type PackWeatherAlertEntry,
   type ValidatedFleetRosterEntry,
   type ValidatedMasterPackManifest,
   type ValidatedPackAuditApproval,
@@ -347,6 +359,11 @@ export function parseStudioJsonFile(
         "CHANGELOG MUST BE STORED IN STANDALONE CHANGELOG.JSON OUTSIDE STUDIO.JSON"
       );
     }
+    if ("weatherAlerts" in raw) {
+      throw new Error(
+        "WEATHER ALERTS MUST BE STORED IN STANDALONE WEATHER-ALERTS.JSON OUTSIDE STUDIO.JSON"
+      );
+    }
   }
   return parseWithAuthGuard(
     StudioProjectConfigSchema,
@@ -411,6 +428,31 @@ export function parseStudioLinksFile(
     raw,
     "INVALID LINKS.JSON FILE"
   ).entries;
+}
+
+export function parseStudioWeatherAlertsFile(
+  raw: unknown
+): PackWeatherAlertEntry[] {
+  return [
+    ...parseWithAuthGuard(
+      WeatherAlertsFileEnvelopeSchema,
+      raw,
+      "INVALID WEATHER-ALERTS.JSON FILE"
+    ).entries
+  ];
+}
+
+export function serializeWeatherAlertsJson(
+  entries: readonly PackWeatherAlertEntry[]
+): string {
+  return JSON.stringify(
+    {
+      schema: WEATHER_ALERTS_FILE_SCHEMA,
+      entries
+    },
+    null,
+    2
+  );
 }
 
 /**

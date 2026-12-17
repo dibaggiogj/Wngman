@@ -383,7 +383,7 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await holdButtonMs(page, removeBtn, 820);
     const removeModal = page.locator('[data-modal-id="remove-master-pack-modal"]');
     await expect(removeModal).toBeVisible();
-    await expect(page.locator("#remove-pack-counts-summary")).toHaveText("2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS");
+    await expect(page.locator("#remove-pack-counts-summary")).toHaveText("2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS, 0 WEATHER ALERTS");
     await expect(page.locator("#remove-pack-reassurance-copy")).toContainText("PERSONAL ITEMS, WORK HISTORY & OPEN AIRCRAFT STAY UNTOUCHED");
     await page.mouse.click(8, 8);
     await expect(removeModal).toBeVisible();

@@ -415,7 +415,10 @@ export function mountStudioPage(
       tabsBar.appendChild(btn);
     }
 
-    const isSplitCreateTab = state.activeTab === "documents" || state.activeTab === "tasks";
+    const isSplitCreateTab =
+      state.activeTab === "documents" ||
+      state.activeTab === "tasks" ||
+      state.activeTab === "weather_alerts";
     const paneHost = studioEl(
       "section",
       isSplitCreateTab ? "studio-pane is-split-workbench" : "studio-pane",

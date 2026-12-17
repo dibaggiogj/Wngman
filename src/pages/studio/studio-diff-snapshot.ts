@@ -1,5 +1,9 @@
 import { strFromU8 } from "fflate";
 import { normalizeQuickRefCardBody } from "@entities/docs/folders";
+import {
+  computeCanonicalWeatherAlertFingerprint,
+  formatWeatherAlertTriggerSummary
+} from "@entities/weather-alerts/schema";
 import { isSafeRelativeZipEntryPath } from "@features/backup-io/backup-schemas";
 import {
   executeUnzipPass1ManifestSync,
@@ -17,6 +21,7 @@ import {
   parseFleetRosterJsonStrict,
   parseStudioMasterManifestStrict,
   resolveTaskEtopsSignificant,
+  type PackWeatherAlertEntry,
   type ValidatedFleetRosterEntry,
   type ValidatedPackLinkEntry,
   type ValidatedPackPhoneEntry,
@@ -154,11 +159,13 @@ export interface StudioComparablePackSnapshot {
   readonly lotoDoorsMap: ReadonlyMap<string, NormalizedStudioLotoDoorSnap>;
   readonly phonesMap: ReadonlyMap<string, ValidatedPackPhoneEntry>;
   readonly linksMap: ReadonlyMap<string, ValidatedPackLinkEntry>;
+  readonly weatherAlertsMap: ReadonlyMap<string, PackWeatherAlertEntry>;
   readonly documents: ReadonlyMap<string, StudioComparableItemEntry>;
   readonly tasks: ReadonlyMap<string, StudioComparableItemEntry>;
   readonly tailRoster: ReadonlyMap<string, StudioComparableItemEntry>;
   readonly lotoConfig: ReadonlyMap<string, StudioComparableItemEntry>;
   readonly phoneLinks: ReadonlyMap<string, StudioComparableItemEntry>;
+  readonly weatherAlerts: ReadonlyMap<string, StudioComparableItemEntry>;
   readonly binaryHolder: StudioMutableBinaryHolder;
 }
 
@@ -420,6 +427,19 @@ export function snapshotFromStudioPack(
     });
   }
 
+  const weatherAlertsMap = new Map<string, PackWeatherAlertEntry>();
+  const weatherAlerts = new Map<string, StudioComparableItemEntry>();
+  for (const w of pack.weatherAlerts) {
+    weatherAlertsMap.set(w.packItemId, w);
+    weatherAlerts.set(`wx:${w.packItemId}`, {
+      id: `wx:${w.packItemId}`,
+      label: w.title,
+      detail: `${w.alertType} • ${formatWeatherAlertTriggerSummary(w)}`,
+      baseFingerprint: computeCanonicalWeatherAlertFingerprint(w),
+      etopsFingerprint: ""
+    });
+  }
+
   return {
     packId: pack.packId,
     packName: pack.packName,
@@ -442,11 +462,13 @@ export function snapshotFromStudioPack(
     lotoDoorsMap,
     phonesMap,
     linksMap,
+    weatherAlertsMap,
     documents,
     tasks,
     tailRoster,
     lotoConfig,
     phoneLinks,
+    weatherAlerts,
     binaryHolder: { archiveBytes: meta?.archiveBytes ?? null, locators }
   };
 }
@@ -503,6 +525,7 @@ export function snapshotFromManifestAndRoster(
       lotoConfig: manifest.lotoConfig,
       phoneBook: [...manifest.phoneBook],
       links: [...manifest.links],
+      weatherAlerts: [...manifest.weatherAlerts],
       changelogEntries: [],
       autoBaseline: null
     },

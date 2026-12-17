@@ -238,7 +238,8 @@ export function renderStudioPackageTab(
       buildSummaryRow(
         "PHONE & HTTPS LINKS",
         `${s.phoneCount} CONTACTS • ${s.linksCount} LINKS (${s.categoriesCount} CATEGORIES)`
-      )
+      ),
+      buildSummaryRow("WEATHER ALERTS", `${s.weatherAlertsCount} WEATHER ALERTS`)
     );
 
     const baseline = getEffectiveStudioReviewBaseline(pack);

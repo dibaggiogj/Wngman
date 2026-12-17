@@ -23,6 +23,9 @@ import {
   parseStudioPhoneBookFile,
   parseStudioQuickRefCard,
   parseStudioTaskFile,
+  parseStudioWeatherAlertsFile,
+  WEATHER_ALERTS_FILENAME,
+  type PackWeatherAlertEntry,
   type ValidatedFleetRosterEntry,
   type ValidatedPackLinkEntry,
   type ValidatedPackLotoConfig,
@@ -124,6 +127,7 @@ export async function parseStudioFolderVirtualFiles(
   };
   let phoneBook: ValidatedPackPhoneEntry[] = [];
   let links: ValidatedPackLinkEntry[] = [];
+  let weatherAlerts: PackWeatherAlertEntry[] = [];
   let fleetRoster: ValidatedFleetRosterEntry[] = [];
   let changelogEntries: PackChangelogReleaseEntry[] = [];
   let archiveFileBlob: Blob | File | null = null;
@@ -177,6 +181,10 @@ export async function parseStudioFolderVirtualFiles(
         ];
       } else if (leafLower === "links.json") {
         links = [...parseStudioLinksFile(await readVirtualJsonStrict(item.file, "LINKS.JSON"))];
+      } else if (leafLower === WEATHER_ALERTS_FILENAME) {
+        weatherAlerts = parseStudioWeatherAlertsFile(
+          await readVirtualJsonStrict(item.file, "WEATHER-ALERTS.JSON")
+        );
       } else if (leafLower === FLEET_ROSTER_FILENAME) {
         fleetRoster = parseFleetRosterJsonStrict(
           await readVirtualJsonStrict(item.file, "FLEET-ROSTER.JSON")
@@ -406,6 +414,7 @@ export async function parseStudioFolderVirtualFiles(
     lotoConfig,
     phoneBook,
     links,
+    weatherAlerts,
     changelogEntries,
     autoBaseline
   };
@@ -416,7 +425,8 @@ export async function parseStudioFolderVirtualFiles(
       tasks.length > 0 ||
       fleetRoster.length > 0 ||
       phoneBook.length > 0 ||
-      links.length > 0)
+      links.length > 0 ||
+      weatherAlerts.length > 0)
   ) {
     builtPack.folderSessionBaseline = snapshotFromStudioPack(builtPack);
   }
