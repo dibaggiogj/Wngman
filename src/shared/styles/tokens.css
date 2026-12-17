@@ -599,9 +599,8 @@ textarea::placeholder {
   .input-clear-x:active:not(:disabled) { transform: translateY(-50%); }
   /* Static Double-Ring Alert Parity Under Reduced Motion */
   .rail-ac-btn.has-overdue-timer:not(.has-open-safety),
+  .rail-ac-dropdown-btn.has-overdue-timer:not(.has-open-safety),
   .ac-board-status-btn.is-help,
-  .live-board-status-btn.is-help .live-board-status-glyph,
-  .live-board-status-pill.is-help,
   .ac-toolbar-timers-btn.is-overdue,
   .rail-btn.hotmic-flash,
   .lobby-card.hotmic-flash {

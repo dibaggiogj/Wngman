@@ -250,7 +250,7 @@ export function registerDismissibleOverlay(
 }
 
 const PROMOTABLE_FOOTER_SELECTOR =
-  ".modal-actions, .ac-status-modal-actions, .status-detail-actions, .lib-blind-reach-actions";
+  ".modal-actions, .ac-status-modal-actions, .lib-blind-reach-actions";
 
 function promoteModalStickyFooter(boxEl: HTMLElement, bodyEl: HTMLElement): void {
   if (

@@ -26,7 +26,7 @@ import {
 } from "@pages/home/live-board-format";
 import { emitAppEvent } from "@shared/lib/events";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import { createStatusSilhouette, setButtonIcon } from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import {
   isCompactDisplayViewport,
   setNonDanglingText,
@@ -55,7 +55,6 @@ function renderLiveBoardSection(params: {
   readonly showEtops: boolean;
   readonly openEtopsByTail: ReadonlyMap<string, boolean>;
   readonly onOpenTail: (tail: string) => void;
-  readonly onOpenStatusDetail: (entry: LiveBoardEntry) => void;
 }): HTMLElement {
   const {
     areaLabel,
@@ -63,8 +62,7 @@ function renderLiveBoardSection(params: {
     narrow,
     showEtops,
     openEtopsByTail,
-    onOpenTail,
-    onOpenStatusDetail
+    onOpenTail
   } = params;
   const sec = createDomEl("div", "live-board-section");
   sec.dataset.boardArea = areaLabel;
@@ -128,11 +126,22 @@ function renderLiveBoardSection(params: {
       formatLiveBoardTelemetryCell(entry.fleet)
     );
 
-    appendTextCell(
-      "is-col-gate",
-      "gate",
-      formatLiveBoardTelemetryCell(entry.gate)
+    const gateCell = createDomEl("span", "live-board-cell is-col-gate");
+    gateCell.dataset.colKey = "gate";
+    gateCell.appendChild(
+      createDomEl(
+        "span",
+        "live-board-gate-text",
+        formatLiveBoardTelemetryCell(entry.gate)
+      )
     );
+    const seamArrow = createDomEl("span", "live-board-seam-arrow");
+    seamArrow.setAttribute("aria-hidden", "true");
+    seamArrow.appendChild(
+      createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" })
+    );
+    gateCell.appendChild(seamArrow);
+    rowGrid.appendChild(gateCell);
     appendTextCell("is-col-ron", "ron", stripLiveBoardRonPrefix(entry.ron));
 
     const etaCell = createDomEl("span", "live-board-cell is-col-eta");
@@ -157,30 +166,6 @@ function renderLiveBoardSection(params: {
     );
     openBtn.append(rowGrid, crewLine);
     row.appendChild(openBtn);
-
-    if (entry.status === "OTS" || entry.status === "HELP") {
-      const statusBtn = createDomBtn(
-        `live-board-status-btn is-${entry.status.toLowerCase()}`
-      );
-      const baseAria = `View ${entry.status} details for ${entry.tail}`;
-      statusBtn.setAttribute(
-        "aria-label",
-        entry.statusReason ? `${baseAria} — ${entry.statusReason}` : baseAria
-      );
-
-      const glyphWrap = createDomEl("span", "live-board-status-glyph");
-      glyphWrap.appendChild(
-        createStatusSilhouette(entry.status === "OTS" ? "warning" : "caution")
-      );
-      statusBtn.appendChild(glyphWrap);
-
-      statusBtn.addEventListener("click", (ev: MouseEvent) => {
-        ev.stopPropagation();
-        onOpenStatusDetail(entry);
-      });
-      row.appendChild(statusBtn);
-    }
-
     list.appendChild(row);
   }
 
@@ -199,7 +184,6 @@ export function renderLiveBoardDom(
     readonly onEntryCountChange?: (count: number) => void;
     readonly onManualRefresh: () => void;
     readonly onOpenTail: (tail: string) => void;
-    readonly onOpenStatusDetail: (entry: LiveBoardEntry) => void;
   }
 ): void {
   rootEl.innerHTML = "";
@@ -316,8 +300,7 @@ export function renderLiveBoardDom(
           narrow,
           showEtops,
           openEtopsByTail,
-          onOpenTail: params.onOpenTail,
-          onOpenStatusDetail: params.onOpenStatusDetail
+          onOpenTail: params.onOpenTail
         })
       );
     }

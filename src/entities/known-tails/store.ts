@@ -2,7 +2,8 @@ import { normalizeAircraftLaunchTail } from "@entities/aircraft/store-helpers";
 import {
   getCompanyEtopsMode,
   getCompanyFleetRoster,
-  getCompanyRosterEntryByTail
+  getCompanyRosterEntryByTail,
+  getInstalledCompanyPackSummary
 } from "@entities/profile/company-pack-prefs";
 import { markDurableUnsavedChange } from "@entities/profile/storage-health";
 import { IDB_STORES } from "@shared/config/constants";
@@ -338,6 +339,13 @@ export function normalizeUnifiedTailLookupPrefix(
   return null;
 }
 
+export function isManagedCompanyRosterActive(): boolean {
+  return (
+    Boolean(getInstalledCompanyPackSummary()) &&
+    getCompanyFleetRoster().length > 0
+  );
+}
+
 export async function searchTailsUnified(
   rawQuery: string,
   myFleets: readonly string[],
@@ -363,6 +371,7 @@ export async function searchTailsUnified(
   const selectedCarriers = new Set(
     (options.carrierFilter ?? []).map((c) => c.trim().toUpperCase()).filter(Boolean)
   );
+  const managedRosterActive = isManagedCompanyRosterActive();
   const filterActive = selectedCarriers.size > 0;
   const etopsByTailActive = getCompanyEtopsMode() === "by_tail";
 
@@ -480,7 +489,9 @@ export async function searchTailsUnified(
       const isLeasedTrust = reg === "TRUST";
 
       let tier: NoseMatchTier = 1;
-      if (filterActive) {
+      if (managedRosterActive) {
+        tier = 3;
+      } else if (filterActive) {
         if (isKnownTail || (reg && selectedCarriers.has(reg))) {
           tier = 1;
         } else if (isLeasedTrust && isMyFleet) {
@@ -517,7 +528,7 @@ export async function searchTailsUnified(
     return a.tail.localeCompare(b.tail);
   });
 
-  if (!filterActive) {
+  if (!filterActive && !managedRosterActive) {
     options.onHiddenCarrierCount?.(0);
     return [...rosterMatches, ...allMatches].slice(0, MAX_NOSE_MATCH_RESULTS);
   }

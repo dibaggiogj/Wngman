@@ -3,11 +3,27 @@
    ========================================================================== */
 
 /* CREW LOBBIES: Crew QR Gate, Root [ ? ] Header, FIND LOBBY Search/Create & Favorites */
-.lobbies-page-header { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+#page-lobbies { container-type: inline-size; }
+.lobbies-page-header { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .lobbies-page-header > h1 { margin-right: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lobbies-page-header > .page-header-actions { flex-wrap: nowrap; flex-shrink: 0; }
-.lobbies-page-header > .page-header-actions:not(:has(> :not(.hidden))) { display: none; }
+.lobbies-qr-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+.lobbies-qr-actions:not(:has(> :not(.hidden))) { display: none; }
+.lobbies-top-icons { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
 .lobbies-guide-btn { flex-shrink: 0; }
+
+@container (min-width: 560px) and (max-width: 779px) {
+  .lobbies-page-header:has(> .btn-noise-filter) { flex-wrap: wrap; }
+  .lobbies-page-header:has(> .btn-noise-filter) > .btn-noise-filter { order: 4; width: 100%; justify-content: center; }
+}
+
+@container (max-width: 559px) {
+  .lobbies-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .lobbies-page-header > h1 { grid-column: 1; grid-row: 1; margin-right: 0; }
+  .lobbies-top-icons { grid-column: 2; grid-row: 1; justify-self: end; gap: 6px; }
+  .lobbies-qr-actions { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .lobbies-qr-actions > button { width: 100%; min-height: 44px; justify-content: center; }
+  .lobbies-page-header > .btn-noise-filter { grid-column: 1 / -1; grid-row: 3; width: 100%; justify-content: center; }
+}
 
 .crew-unlock-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-card); background-color: var(--accent-soft); border: 1.5px solid var(--accent); }
 .crew-unlock-gate { display: flex; flex-direction: column; gap: 10px; }
@@ -248,7 +264,6 @@ html[data-theme="stealth"] .pl-ptt-zone.talking { background-color: var(--oled-b
 
 @media (max-width: 700px) {
   .lobbies-page-header > h1 { font-size: 1.02rem; letter-spacing: 0.03em; }
-  .lobbies-page-header > .page-header-actions { gap: 6px; }
   .lobby-grid { grid-template-columns: 1fr; }
   .comms-compact-tabs { display: flex; width: 100%; flex-shrink: 0; }
   .comms-columns-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; width: 100%; max-width: none; gap: 10px; }
@@ -275,14 +290,11 @@ html[data-theme="stealth"] .pl-ptt-zone.talking { background-color: var(--oled-b
 }
 
 @media (max-width: 480px) {
-  .lobbies-page-header { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 6px 8px; }
-  .lobbies-page-header > h1 { grid-column: 1; grid-row: 1; margin-right: 0; }
-  .lobbies-guide-btn { grid-column: 2; grid-row: 1; justify-self: end; }
-  .lobbies-page-header > .page-header-actions { grid-column: 1 / -1; grid-row: 2; width: 100%; flex-wrap: wrap; }
-  .comms-top-bar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 5px; }
-  .btn-comms-leave-back { padding: 5px 7px 5px 6px; gap: 4px; }
+  .comms-top-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px; }
+  .btn-comms-leave-back { max-width: calc(100vw - var(--rail-width) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 2 * var(--page-pad-x) - 150px); padding: 5px 7px 5px 6px; gap: 4px; }
   .comms-back-primary { font-size: 0.82rem; letter-spacing: 0.02em; }
   .comms-back-sub { font-size: 0.58rem; letter-spacing: 0.04em; }
+  .comms-conn-pill { justify-self: center; }
   .comms-qp-toggle-btn { padding: 8px 6px; gap: 3px; font-size: 0.68rem; }
   .comms-talker-banner,
   .comms-ptt-btn { white-space: normal; }

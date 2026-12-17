@@ -147,19 +147,23 @@ body.rail-icons-only {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .rail-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
+  .rail-btn:hover:not(:disabled),
+  .rail-ac-btn:hover:not(:disabled),
+  .rail-ac-dropdown-btn:hover:not(:disabled) { background-color: var(--surface-hover); }
 }
 
 /* G-3: Uniform Left Rail Active State (All Nav Tabs & Active A/C Tail Tabs) */
 .rail-btn.active,
-.rail-ac-btn.active {
+.rail-ac-btn.active,
+.rail-ac-dropdown-btn.active {
   background-color: var(--accent-tint);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
 
 .rail-btn.active::before,
-.rail-ac-btn.active::before {
+.rail-ac-btn.active::before,
+.rail-ac-dropdown-btn.active::before {
   content: "";
   position: absolute;
   left: 0;
@@ -244,7 +248,9 @@ body.rail-icons-only .rail-btn.has-icon .rail-btn-label { display: none; }
 html.rail-icons-only .rail-btn.has-icon .rail-btn-icon,
 body.rail-icons-only .rail-btn.has-icon .rail-btn-icon { display: inline-flex; }
 
-body.profile-locked .rail-btn.lockable {
+body.profile-locked .rail-btn.lockable,
+body.profile-locked .rail-ac-btn.lockable,
+body.profile-locked .rail-ac-dropdown-btn.lockable {
   background-color: var(--recessed-bg) !important;
   border-color: var(--recessed-border) !important;
   color: var(--recessed-text) !important;
@@ -273,6 +279,10 @@ body.profile-locked .rail-btn.lockable {
 
 .rail-divider { display: flex; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 2; background-color: var(--bg-elev); padding: 1px 0 2px; margin: 0; color: var(--text-muted); font-size: 0.66rem; font-weight: 900; letter-spacing: 0.08em; flex-shrink: 0; user-select: none; }
 .rail-divider::before, .rail-divider::after { content: ""; flex: 1; height: 1px; background-color: var(--border); }
+
+.rail-ac-dropdown-btn {
+  display: none !important;
+}
 
 .rail-ac-list { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 
@@ -325,25 +335,30 @@ body.profile-locked .rail-btn.lockable {
 }
 
 .rail-loto-dot.open,
-.rail-ac-btn.active .rail-loto-dot.open {
+.rail-ac-btn.active .rail-loto-dot.open,
+.rail-ac-dropdown-btn.active .rail-loto-dot.open {
   color: var(--red-ink);
 }
 
-.rail-ac-btn.has-overdue-timer:not(.has-open-safety):not(.active) {
+.rail-ac-btn.has-overdue-timer:not(.has-open-safety):not(.active),
+.rail-ac-dropdown-btn.has-overdue-timer:not(.has-open-safety):not(.active) {
   border-color: var(--accent);
   animation: dl-rail-overdue-tab 1.25s ease-in-out infinite;
 }
 .rail-loto-dot.timer-overdue,
-.rail-ac-btn.active .rail-loto-dot.timer-overdue {
+.rail-ac-btn.active .rail-loto-dot.timer-overdue,
+.rail-ac-dropdown-btn.active .rail-loto-dot.timer-overdue {
   color: var(--accent-ink);
   animation: dl-rail-overdue-dot 1.25s ease-in-out infinite;
 }
-.rail-ac-btn.active.has-overdue-timer:not(.has-open-safety) {
+.rail-ac-btn.active.has-overdue-timer:not(.has-open-safety),
+.rail-ac-dropdown-btn.active.has-overdue-timer:not(.has-open-safety) {
   animation: dl-rail-overdue-active-tab 1.25s ease-in-out infinite;
 }
 
 .rail-loto-dot.has-unread,
-.rail-ac-btn.active .rail-loto-dot.has-unread {
+.rail-ac-btn.active .rail-loto-dot.has-unread,
+.rail-ac-dropdown-btn.active .rail-loto-dot.has-unread {
   color: var(--blue-ink);
 }
 
@@ -565,4 +580,13 @@ html[data-theme="stealth"] .ac-plane-divider-img { filter: grayscale(1) contrast
   .rail-clock-local { font-size: 9px; line-height: 1.02; }
   .rail-station-badge { padding: 0 4px 2px; }
   .rail-divider { padding: 0; margin: 0; }
+  .rail-ac-dropdown-btn { position: relative; width: 100%; height: 44px; min-height: 44px; flex-shrink: 0; padding: 0 0.28rem 0 1.18rem; border-radius: var(--radius-ctrl); background-color: var(--surface); border: 1px solid var(--border-strong); color: var(--text); font-size: 0.72rem; font-weight: 900; line-height: 1; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; overflow: hidden; }
+  .rail-ac-dropdown-btn[data-alert-tier="nominal"] { padding-left: 0.28rem; }
+  .rail-ac-dropdown-chevron { display: inline-flex; align-items: center; justify-content: center; line-height: 0; flex-shrink: 0; }
+  .rail-ac-dropdown-chevron .ui-svg-icon { width: 0.86rem; height: 0.86rem; }
+  .left-rail.has-multi-ac .rail-ac-dropdown-btn:not(.hidden) { display: flex !important; }
+  .left-rail.has-multi-ac #rail-ac-divider, .left-rail.has-multi-ac:not(.is-ac-dropdown-open) #rail-ac-list { display: none; }
+  .left-rail.has-multi-ac.is-ac-dropdown-open .rail-zone-middle { overflow: hidden; }
+  .left-rail.has-multi-ac.is-ac-dropdown-open #rail-ac-list { display: flex; flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+  .left-rail.has-multi-ac.is-ac-dropdown-open #rail-ac-list::-webkit-scrollbar, .left-rail.has-multi-ac.is-ac-dropdown-open .rail-zone-bottom { display: none !important; }
 }

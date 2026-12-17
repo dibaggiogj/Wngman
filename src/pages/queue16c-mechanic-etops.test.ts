@@ -368,18 +368,38 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     );
     await applyCompanyPackRestore(inspected.companyPack!);
 
-    // "891" matches N891SW in Company TAIL ROSTER (737-MAX 8, ETOPS) AND overrides stale FAA 737-800 TRUST entry!
+    // "891" matches N891SW in Company TAIL ROSTER (737-MAX 8, ETOPS), overrides stale FAA 737-800 TRUST entry, and partitions non-roster registry matches under OTHER CARRIERS!
+    let hiddenOtherCarriers = 0;
     const matches891 = await searchTailsUnified(
       "891",
       ["737-800", "737-MAX 8"],
       false,
-      { carrierFilter: ["WN"] }
+      {
+        carrierFilter: ["WN"],
+        onHiddenCarrierCount: (cnt) => {
+          hiddenOtherCarriers = cnt;
+        }
+      }
     );
-    expect(matches891.map((m) => m.tail)).toEqual(["N891SW", "N8918Q"]);
+    expect(matches891.map((m) => m.tail)).toEqual(["N891SW"]);
+    expect(hiddenOtherCarriers).toBeGreaterThan(0);
     expect(matches891[0]?.isCompanyRoster).toBe(true);
     expect(matches891[0]?.isLeasedTrust).toBe(false);
     expect(matches891[0]?.fleet).toBe("737-MAX 8");
     expect(matches891[0]?.etopsRemembered).toBe(true);
+
+    const expanded891 = await searchTailsUnified(
+      "891",
+      ["737-800", "737-MAX 8"],
+      false,
+      { carrierFilter: ["WN"], showAllCarriers: true }
+    );
+    expect(expanded891.map((m) => m.tail).slice(0, 2)).toEqual([
+      "N891SW",
+      "N8918Q"
+    ]);
+    expect(expanded891[1]?.isCompanyRoster).toBeFalsy();
+    expect(expanded891[1]?.tier).toBe(3);
 
     // Non-matching airline nose # "963" finds N8712M in Company TAIL ROSTER
     const matchesNose = await searchTailsUnified("963", ["737-800"], false);

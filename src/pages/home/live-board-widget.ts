@@ -19,7 +19,6 @@ import { renderLiveBoardDom } from "@pages/home/live-board-rows";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { apiFetchJson } from "@shared/lib/http";
-import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createDomEl } from "@shared/ui/dom";
 import { showToast } from "@shared/ui/toast-modal";
 
@@ -56,7 +55,6 @@ export function createLiveBoardPanel(
   let fetchRequestSeq = 0;
   let inFlightContextKey = "";
   let activeAbortController: AbortController | null = null;
-  let statusDetailLoading = false;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   let currentEntries: readonly LiveBoardEntry[] = [];
   let currentFetchedAt = 0;
@@ -81,21 +79,6 @@ export function createLiveBoardPanel(
     })();
   };
 
-  const openStatusDetailLazy = (entry: LiveBoardEntry): void => {
-    if (statusDetailLoading) return;
-    statusDetailLoading = true;
-    void loadLazyChunk("STATUS_DETAIL_CHUNK_ERR", () =>
-      import("@pages/home/status-detail-modal")
-    )
-      .then(({ openLiveBoardStatusDetailModal }) => {
-        openLiveBoardStatusDetailModal(entry, openTailIntoLeftRail);
-      })
-      .catch(() => {})
-      .finally(() => {
-        statusDetailLoading = false;
-      });
-  };
-
   const renderDom = (): void => {
     renderLiveBoardDom(rootEl, {
       currentEntries,
@@ -109,8 +92,7 @@ export function createLiveBoardPanel(
       onManualRefresh: () => {
         void fetchLiveBoardFromHub(true);
       },
-      onOpenTail: openTailIntoLeftRail,
-      onOpenStatusDetail: openStatusDetailLazy
+      onOpenTail: openTailIntoLeftRail
     });
   };
 

@@ -11,6 +11,8 @@
 .nose-launcher-row input { font-size: max(1rem, 16px); letter-spacing: 0.05em; font-variant-numeric: slashed-zero tabular-nums; }
 
 .tail-match-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 4px; }
+.tail-match-group-head { grid-column: 1 / -1; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+.tail-match-group-head:first-child { padding-top: 0; border-top: none; }
 .tail-match-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: var(--radius-card); background-color: var(--surface-2); border: 1px solid var(--border-strong); text-align: left; }
 .tail-match-btn.my-fleet { border-color: var(--accent); background-color: var(--accent-soft); }
 .tail-match-tail { font-size: 0.92rem; font-weight: 900; color: var(--accent-ink); font-variant-numeric: slashed-zero tabular-nums; }
@@ -291,12 +293,10 @@
 .ac-info-grid .field-group.ac-field-gate label,
 .ac-info-grid .field-group.ac-field-ron label { position: relative; width: 100%; text-align: center; }
 .ac-gate-ron-arrow { position: absolute; right: calc(-0.5 * var(--ac-row1-gap)); top: 50%; transform: translate(50%, -50%); color: var(--text-muted); pointer-events: none; display: inline-flex; align-items: center; justify-content: center; z-index: 1; }
-.ac-info-grid .field-group input[type="text"] { height: 44px; min-height: 44px; padding: 4px 5px; font-size: max(0.92rem, 16px); line-height: 1.15; border-radius: var(--radius-ctrl); font-variant-numeric: slashed-zero tabular-nums; }
+.ac-info-grid .field-group input[type="text"] { height: 44px; min-height: 44px; padding: 4px 5px; font-size: max(0.92rem, 16px); line-height: 1.15; border-radius: var(--radius-ctrl); text-align: left; font-variant-numeric: slashed-zero tabular-nums; }
 .ac-info-grid .field-group input[type="text"]::placeholder { font-size: 0.8rem; letter-spacing: 0.01em; }
-.ac-info-grid .field-group.ac-field-sta input[type="text"],
 .ac-info-grid .field-group.ac-field-gate input[type="text"],
-.ac-info-grid .field-group.ac-field-ron input[type="text"],
-.ac-info-grid .field-group.ac-field-eta input[type="text"] { text-align: center; padding-left: 3px; padding-right: 3px; }
+.ac-info-grid .field-group.ac-field-ron input[type="text"] { text-align: center; padding-left: 3px; padding-right: 3px; }
 .ac-info-grid .field-group.ac-field-status input[type="text"] { font-size: max(0.84rem, 16px); letter-spacing: 0.01em; padding-left: 5px; padding-right: 5px; }
 
 .btn-icon-refresh { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: var(--radius-ctrl); font-size: 1.15rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; background-color: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); align-self: end; flex-shrink: 0; }
@@ -545,7 +545,7 @@
 }
 
 @media (max-width: 480px) {
-  .ac-flight-row-secondary { grid-template-columns: 58px minmax(0, 1fr) 44px; gap: 4px; }
+  .ac-flight-row-secondary { grid-template-columns: 62px minmax(0, 1fr) 44px; gap: 4px; }
   .ac-info-grid .field-group.ac-field-status input[type="text"] { padding-inline: 3px; letter-spacing: -0.025em; font-weight: 800; }
   .ac-status-modal-choices { grid-template-columns: 1fr; gap: 6px; }
   .loto-form-grid { grid-template-columns: 1fr; }

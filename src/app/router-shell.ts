@@ -1,14 +1,10 @@
 import {
-  computeLeftRailTabAlertTier,
-  type LeftRailAlertTier
-} from "@entities/aircraft/model";
-import {
-  getActiveAircraft,
-  getActiveAircraftId,
-  getAircraftById,
-  getOpenAircraftTabs,
-  setActiveAircraft
-} from "@entities/aircraft/store";
+  collapseLeftRailAcDropdown,
+  initLeftRailAcPocket,
+  renderLeftRailAircraftPocket,
+  updateLeftRailTimerAlertsInPlace
+} from "@app/rail-ac-pocket";
+import { getActiveAircraft } from "@entities/aircraft/store";
 import { subscribeAircraftTimerTicks } from "@entities/aircraft/timers-attribution";
 import {
   getHomeStation3,
@@ -42,11 +38,7 @@ import {
 } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
-import {
-  createStatusSilhouette,
-  createUiIcon,
-  setButtonIcon
-} from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import {
   resolveInitialScrollForNavigation,
   syncReturnToTopVisibility
@@ -207,49 +199,6 @@ function updateLeftRailSyncAndPreviewBanner(): void {
   }
 }
 
-function applyLeftRailTabAlertTier(
-  btn: HTMLButtonElement,
-  dot: HTMLElement,
-  tier: LeftRailAlertTier
-): void {
-  btn.dataset.alertTier = tier;
-  btn.classList.toggle("has-open-safety", tier === "red");
-  btn.classList.toggle("has-overdue-timer", tier === "amber");
-
-  dot.innerHTML = "";
-  if (tier === "red") {
-    dot.className = "rail-loto-dot open";
-    dot.appendChild(createStatusSilhouette("warning"));
-  } else if (tier === "amber") {
-    dot.className = "rail-loto-dot timer-overdue";
-    dot.appendChild(createStatusSilhouette("caution"));
-  } else if (tier === "blue") {
-    dot.className = "rail-loto-dot has-unread";
-    dot.appendChild(createStatusSilhouette("comms"));
-  } else {
-    dot.className = "rail-loto-dot";
-  }
-}
-
-function updateLeftRailTimerAlertsInPlace(nowMs = Date.now()): void {
-  const acListEl = document.getElementById("rail-ac-list");
-  if (!acListEl) return;
-  const buttons = acListEl.querySelectorAll<HTMLButtonElement>(
-    ".rail-ac-btn[data-ac-id]"
-  );
-  buttons.forEach((btn) => {
-    const acId = btn.dataset.acId;
-    if (!acId) return;
-    const ac = getAircraftById(acId);
-    if (!ac) return;
-    const nextTier = computeLeftRailTabAlertTier(ac, nowMs);
-    if (btn.dataset.alertTier === nextTier) return;
-    const dot = btn.querySelector<HTMLElement>(".rail-loto-dot");
-    if (dot) {
-      applyLeftRailTabAlertTier(btn, dot, nextTier);
-    }
-  });
-}
 function renderLeftRailActiveStatesAndAircraft(): void {
   const unlocked = isProfileUnlocked();
   document.body.classList.toggle("profile-locked", !unlocked);
@@ -275,46 +224,19 @@ function renderLeftRailActiveStatesAndAircraft(): void {
     btn.classList.toggle("active", navPage === navHighlightTarget);
   });
 
-  const acListEl = document.getElementById("rail-ac-list");
-  if (!acListEl) return;
-  acListEl.innerHTML = "";
-
-  const tabs = getOpenAircraftTabs();
-  const activeAcId = getActiveAircraftId();
   const isAcContext =
     AIRCRAFT_SUBPAGES.has(currentActivePage) ||
     (currentActivePage === "comms" && getActiveCommsRoom().roomType === "ac");
 
-  const nowMs = Date.now();
-  for (const ac of tabs) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "rail-ac-btn lockable";
-    btn.dataset.acId = ac.id;
-    if (isAcContext && ac.id === activeAcId) {
-      btn.classList.add("active");
-    }
-
-    const dot = document.createElement("span");
-    const tier = computeLeftRailTabAlertTier(ac, nowMs);
-    applyLeftRailTabAlertTier(btn, dot, tier);
-
-    const tailSpan = document.createElement("span");
-    tailSpan.className = "rail-ac-tail";
-    tailSpan.textContent = ac.tail;
-
-    btn.append(dot, tailSpan);
-    btn.addEventListener("click", () => {
-      if (!isProfileUnlocked()) return;
-      setActiveAircraft(ac.id);
+  renderLeftRailAircraftPocket({
+    isAcContext,
+    onSelectAircraft: () => {
       navigateToPage("overview", true);
       const mainScroll = document.getElementById("main-scroll");
       if (mainScroll) mainScroll.scrollTop = 0;
       syncReturnToTopVisibility("overview");
-    });
-
-    acListEl.appendChild(btn);
-  }
+    }
+  });
 }
 
 export function navigateToPage(
@@ -351,6 +273,7 @@ export function navigateToPage(
     }
     syncReturnToTopVisibility(target);
 
+    collapseLeftRailAcDropdown();
     renderLeftRailActiveStatesAndAircraft();
     updateWhatsNewHeaderState();
 
@@ -371,6 +294,8 @@ export function navigateToPage(
 }
 
 export function initRouterAndShell(): void {
+  initLeftRailAcPocket();
+
   // Bind static Left Rail buttons
   const railButtons = document.querySelectorAll<HTMLButtonElement>(
     ".left-rail .rail-btn[data-nav]"
@@ -447,7 +372,8 @@ export function initRouterAndShell(): void {
       closePageScopedModals();
       navigateToPage("profile", false);
     } else {
-      renderLeftRailActiveStatesAndAircraft();
+      collapseLeftRailAcDropdown();
+    renderLeftRailActiveStatesAndAircraft();
     }
   });
 
@@ -460,6 +386,7 @@ export function initRouterAndShell(): void {
       navigateToPage(isProfileUnlocked() ? "home" : "profile", false);
       return;
     }
+    collapseLeftRailAcDropdown();
     renderLeftRailActiveStatesAndAircraft();
   });
 

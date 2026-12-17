@@ -12,6 +12,7 @@ import {
   updateHomePhotoBlob
 } from "@entities/home-workspace/store";
 import {
+  isManagedCompanyRosterActive,
   normalizeUnifiedTailLookupPrefix,
   searchTailsUnified,
   type TailLookupMatch
@@ -49,11 +50,8 @@ export function mountHomePage(container: HTMLElement): void {
   // 0. Collapsible Multi-Photo SHIFT BOARD Card (Top of HOME)
   const shiftBoardWidget = createShiftBoardWidget();
 
-  // 1. Flat Level 0 Aircraft Tail / Nose # Live Lookup Entry Strip + Inline Flush-Right 737 (G-4 / G-5 v2.4.1)
-  const launcherCard = createDomEl(
-    "div",
-    "tail-launcher-card dl-full-bleed dl-home-spine"
-  );
+  // 1. Flat Level 0 Aircraft Tail / Nose # Live Lookup Entry Strip + Inline Flush-Right 737 (G-4 / G-5 v3.0)
+  const launcherCard = createDomEl("div", "tail-launcher-card");
   const launcherHead = createDomEl("div", "tail-launcher-head");
   launcherHead.dataset.singleRow = "true";
 
@@ -193,18 +191,32 @@ export function mountHomePage(container: HTMLElement): void {
     matches: readonly TailLookupMatch[]
   ): void => {
     matchListEl.innerHTML = "";
-    const filterActive = getProfile().carrierFilter.length > 0;
-    const canToggleCarriers = filterActive && (hiddenCarrierCount > 0 || showAllCarriers);
+    const managedRosterActive = isManagedCompanyRosterActive();
+    const filterActive =
+      managedRosterActive || getProfile().carrierFilter.length > 0;
+    const hasOtherCarrierRows = matches.some((m) => !m.isCompanyRoster);
+    const canToggleCarriers = managedRosterActive
+      ? hiddenCarrierCount > 0 || (showAllCarriers && hasOtherCarrierRows)
+      : filterActive && (hiddenCarrierCount > 0 || showAllCarriers);
 
     showAllCarriersBtn.classList.toggle("hidden", !canToggleCarriers);
     if (canToggleCarriers) {
-      showAllCarriersBtn.textContent = showAllCarriers
-        ? "FILTER MY CARRIERS"
-        : `SHOW ALL CARRIERS (+${hiddenCarrierCount})`;
+      showAllCarriersBtn.textContent = managedRosterActive
+        ? showAllCarriers
+          ? "HIDE OTHER CARRIERS"
+          : `SHOW OTHER CARRIERS (+${hiddenCarrierCount})`
+        : showAllCarriers
+          ? "FILTER MY CARRIERS"
+          : `SHOW ALL CARRIERS (+${hiddenCarrierCount})`;
     }
 
     if (matches.length === 0) {
-      if (filterActive && hiddenCarrierCount > 0) {
+      if (managedRosterActive && hiddenCarrierCount > 0) {
+        setNonDanglingText(
+          matchStatusEl,
+          `0 COMPANY ROSTER MATCHES FOR ${targetPrefix}*`
+        );
+      } else if (filterActive && hiddenCarrierCount > 0) {
         setNonDanglingText(
           matchStatusEl,
           `0 MATCHES IN SELECTED CARRIER(S) FOR ${targetPrefix}*`
@@ -226,9 +238,12 @@ export function mountHomePage(container: HTMLElement): void {
     matchHeadRow.classList.remove("hidden");
     matchListEl.classList.remove("hidden");
 
-    for (const m of matches) {
+    const appendMatchRow = (m: TailLookupMatch): void => {
+      const highlight = managedRosterActive
+        ? Boolean(m.isCompanyRoster)
+        : m.isMyFleet;
       const btn = createDomBtn(
-        m.isMyFleet ? "tail-match-btn my-fleet" : "tail-match-btn",
+        highlight ? "tail-match-btn my-fleet" : "tail-match-btn",
         undefined,
         () => {
           void launchAircraftTail(m.tail);
@@ -258,7 +273,7 @@ export function mountHomePage(container: HTMLElement): void {
 
       const rightCol = createDomEl("div", "tail-match-badges");
       if (m.isCompanyRoster) {
-        rightCol.appendChild(createDomEl("span", "pill", "ROSTER"));
+        rightCol.appendChild(createDomEl("span", "pill", "COMPANY"));
       } else if (m.isLeasedTrust) {
         rightCol.appendChild(
           createDomEl("span", "pill pill-blue", "LEASED / TRUST")
@@ -266,12 +281,29 @@ export function mountHomePage(container: HTMLElement): void {
       }
       if (m.etopsRemembered) {
         rightCol.appendChild(createDomEl("span", "pill pill-amber", "ETOPS"));
-      } else if (m.isMyFleet && !m.isCompanyRoster) {
+      } else if (!managedRosterActive && m.isMyFleet && !m.isCompanyRoster) {
         rightCol.appendChild(createDomEl("span", "pill", "MY FLEET"));
       }
 
       btn.append(leftCol, rightCol);
       matchListEl.appendChild(btn);
+    };
+
+    if (managedRosterActive) {
+      const companyMatches = matches.filter((m) => m.isCompanyRoster);
+      const otherMatches = matches.filter((m) => !m.isCompanyRoster);
+      for (const m of companyMatches) appendMatchRow(m);
+      if (otherMatches.length > 0) {
+        matchListEl.appendChild(
+          createDomEl("div", "tail-match-group-head", "OTHER CARRIERS")
+        );
+        for (const m of otherMatches) appendMatchRow(m);
+      }
+      return;
+    }
+
+    for (const m of matches) {
+      appendMatchRow(m);
     }
   };
 

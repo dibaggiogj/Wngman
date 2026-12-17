@@ -53,7 +53,8 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
   const header = createDomEl("div", "page-header lobbies-page-header");
   const titleEl = createDomEl("h1", undefined, "CREW LOBBIES");
-  const headerActions = createDomEl("div", "page-header-actions");
+  const qrActionsEl = createDomEl("div", "page-header-actions lobbies-qr-actions");
+  const topIconsEl = createDomEl("div", "lobbies-top-icons");
 
   const noiseFilterBtn = createDomBtn(
     "btn-noise-filter",
@@ -126,8 +127,9 @@ export function mountLobbiesPage(container: HTMLElement): void {
   lobbiesGuideBtn.id = "btn-lobbies-guide";
   setButtonIcon(lobbiesGuideBtn, "helpQuestion", "CREW COMMS GUIDE");
 
-  headerActions.append(shareCrewQrBtn, switchQrBtn, refreshBtn);
-  header.append(titleEl, headerActions, lobbiesGuideBtn);
+  qrActionsEl.append(shareCrewQrBtn, switchQrBtn);
+  topIconsEl.append(refreshBtn, lobbiesGuideBtn);
+  header.append(titleEl, qrActionsEl, topIconsEl);
 
   const bodyHost = createDomEl("div");
   bodyHost.style.display = "flex";
@@ -145,12 +147,14 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
     const platform = detectDevicePlatform();
     if (platform.isIos) {
-      if (!noiseFilterBtn.isConnected) headerActions.prepend(noiseFilterBtn);
+      if (!noiseFilterBtn.isConnected) {
+        header.insertBefore(noiseFilterBtn, qrActionsEl);
+      }
     } else if (noiseFilterBtn.isConnected) {
       noiseFilterBtn.remove();
     }
 
-    setNonDanglingText(titleEl, `CREW LOBBIES — ${sta3}`);
+    setNonDanglingText(titleEl, "CREW LOBBIES");
     shareCrewQrBtn.classList.toggle("hidden", !unlocked);
     switchQrBtn.classList.toggle("hidden", !unlocked);
     refreshBtn.classList.toggle("hidden", !unlocked);
@@ -283,12 +287,12 @@ export function mountLobbiesPage(container: HTMLElement): void {
       }
       resultsHost.appendChild(favCard);
 
-      // ACTIVE AT [STATION]
+      // ACTIVE
       const filteredActive = uniqueActiveNames.filter(
         (name) => !normQuery || name.includes(normQuery)
       );
       const actCard = createDomEl("div", "lobby-section");
-      actCard.appendChild(createDomEl("h2", undefined, `ACTIVE AT ${sta3}`));
+      actCard.appendChild(createDomEl("h2", undefined, "ACTIVE"));
 
       if (filteredActive.length === 0) {
         const emptyAct = createDomEl("div", "empty-note");
