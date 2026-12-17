@@ -28,6 +28,10 @@ import {
   verifyPortalRequest
 } from "./routes-portal-auth";
 import {
+  handlePortalAdminSsoRoutes,
+  handlePortalPublicSsoRoutes
+} from "./routes-portal-sso";
+import {
   errorJson,
   getAdminDoStub,
   jsonResponse,
@@ -94,6 +98,9 @@ export async function handlePortalRoutes(
 ): Promise<Response> {
   const path = url.pathname.replace(/\/+$/, "");
 
+  const publicSsoRes = await handlePortalPublicSsoRoutes(path, request, url, env);
+  if (publicSsoRes) return publicSsoRes;
+
   const authSubRes = await handlePortalAuthSubroutes(path, request, url, env);
   if (authSubRes) return authSubRes;
 
@@ -114,6 +121,15 @@ export async function handlePortalRoutes(
   }
 
   const stub = getAdminDoStub(env);
+  const adminSsoRes = await handlePortalAdminSsoRoutes({
+    path,
+    request,
+    env,
+    stub,
+    user
+  });
+  if (adminSsoRes) return adminSsoRes;
+
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
 
   if (path === "/api/portal/bootstrap" && request.method === "GET") {
@@ -130,6 +146,7 @@ export async function handlePortalRoutes(
       user: PortalUserDto;
       spaces: readonly PortalSpaceSummaryDto[];
       team: readonly PortalUserDto[];
+      sso?: unknown;
     };
     let spacesWithTokens: Array<PortalSpaceSummaryDto & { readonly crewToken?: string }> = [];
     if (user.role !== "PACK_AUDITOR" && data.spaces.length > 0) {
@@ -162,7 +179,8 @@ export async function handlePortalRoutes(
         org: data.org,
         user: data.user,
         spaces: spacesWithTokens,
-        team: data.team
+        team: data.team,
+        ...(data.sso ? { sso: data.sso } : {})
       },
       200,
       request,

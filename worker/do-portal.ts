@@ -12,6 +12,11 @@ import {
   type OrgAuditEventDto
 } from "./do-portal-keys";
 import {
+  formatAdminOrgSsoSummaryDto,
+  initPortalSsoTables,
+  type AdminOrgSsoSummaryDto
+} from "./do-portal-sso";
+import {
   executeAcceptPortalInvite,
   executeAuthenticatePortalUser,
   executeBreakGlassResetUser,
@@ -158,6 +163,7 @@ export class PortalRepo {
       CREATE INDEX IF NOT EXISTS idx_org_spaces_org ON org_spaces(org_id);
     `);
     initPortalKeyAndAuditTables(this.sql);
+    initPortalSsoTables(this.sql);
   }
 
   private userCtx(): PortalUserOpsContext {
@@ -228,11 +234,19 @@ export class PortalRepo {
     };
   }
 
-  public listAllOrgs(): Array<{ readonly org: PortalOrgDto; readonly users: readonly PortalUserDto[] }> {
+  public listAllOrgs(): Array<{
+    readonly org: PortalOrgDto;
+    readonly users: readonly PortalUserDto[];
+    readonly sso: AdminOrgSsoSummaryDto;
+  }> {
     return this.sql
       .exec<OrgSqlRow>("SELECT * FROM orgs ORDER BY created_at ASC")
       .toArray()
-      .map((r) => ({ org: this.formatOrgDto(r), users: this.listOrgUsers(r.org_id) }));
+      .map((r) => ({
+        org: this.formatOrgDto(r),
+        users: this.listOrgUsers(r.org_id),
+        sso: formatAdminOrgSsoSummaryDto(this.sql, r.org_id)
+      }));
   }
 
   public getOrgTrustByGroupIdMap(): Map<
@@ -395,7 +409,15 @@ export class PortalRepo {
 
   public purgeOrgOffboard(orgId: string): boolean {
     if (!this.getOrgRow(orgId)) return false;
-    for (const tbl of ["org_audit_log", "org_signing_keys", "org_spaces", "portal_users", "orgs"]) {
+    for (const tbl of [
+      "sso_handoff_tickets",
+      "org_sso_configs",
+      "org_audit_log",
+      "org_signing_keys",
+      "org_spaces",
+      "portal_users",
+      "orgs"
+    ]) {
       this.sql.exec(`DELETE FROM ${tbl} WHERE org_id = ?`, orgId);
     }
     return true;

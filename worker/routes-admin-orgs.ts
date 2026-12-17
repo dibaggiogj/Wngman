@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { invalidateGroupPolicyCache } from "./crew-groups";
 import type { PortalOrgDto, PortalUserDto } from "./do-portal";
 import {
@@ -110,7 +111,7 @@ export async function handleAdminOrgSubroutes(params: {
   }
 
   const orgMatch =
-    /^\/api\/admin\/orgs\/(ORG_[A-Za-z0-9]{6,16})(?:\/(invite)|\/users\/(USR_[A-Za-z0-9]{6,16})\/reset)?$/.exec(
+    /^\/api\/admin\/orgs\/(ORG_[A-Za-z0-9]{6,16})(?:\/(invite|sso-break-glass)|\/users\/(USR_[A-Za-z0-9]{6,16})\/reset)?$/.exec(
       path
     );
   if (!orgMatch) {
@@ -118,8 +119,25 @@ export async function handleAdminOrgSubroutes(params: {
   }
 
   const orgId = orgMatch[1]!.toUpperCase();
-  const subInvite = orgMatch[2];
+  const subInvite = orgMatch[2]?.toLowerCase();
   const resetUserId = orgMatch[3]?.toUpperCase();
+
+  if (subInvite === "sso-break-glass" && request.method === "POST") {
+    const raw = await request.json().catch(() => ({}));
+    const parsed = z.object({}).strict().safeParse(raw ?? {});
+    if (!parsed.success) {
+      return errorJson("INVALID SSO BREAK-GLASS PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+    }
+    const r = await stub.fetch(`https://internal/admin-orgs/${orgId}/sso-break-glass`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ownerEmail })
+    });
+    if (!r.ok) {
+      return relayDoFailure(r, "SSO BREAK-GLASS OVERRIDE FAILED", request, env.APP_ENV);
+    }
+    return jsonResponse(await r.json(), 200, request, env.APP_ENV);
+  }
 
   if (!subInvite && !resetUserId && request.method === "PUT") {
     const raw = await request.json().catch(() => null);

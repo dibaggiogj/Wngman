@@ -6,6 +6,8 @@ export interface PortalSqlTablesStore {
   readonly orgSpaces: Map<string, SqlRowObj>;
   readonly orgSigningKeys: Map<string, SqlRowObj>;
   readonly orgAuditLog: Map<string, SqlRowObj>;
+  readonly orgSsoConfigs: Map<string, SqlRowObj>;
+  readonly ssoHandoffTickets: Map<string, SqlRowObj>;
 }
 
 export function createPortalSqlTablesStore(): PortalSqlTablesStore {
@@ -14,7 +16,9 @@ export function createPortalSqlTablesStore(): PortalSqlTablesStore {
     portalUsers: new Map(),
     orgSpaces: new Map(),
     orgSigningKeys: new Map(),
-    orgAuditLog: new Map()
+    orgAuditLog: new Map(),
+    orgSsoConfigs: new Map(),
+    ssoHandoffTickets: new Map()
   };
 }
 
@@ -248,6 +252,27 @@ export function tryExecPortalSqlQuery(
     }
     return [];
   }
+  if (
+    q.startsWith(
+      "UPDATE portal_users SET status = 'ACTIVE', role = ?, display_name = ?, auth_provider = 'oidc_sso', external_subject_id = ?, fail_count = 0, locked_until = 0, session_version = ?, invite_token_hash = '', invite_expires_at = 0, updated_at = ? WHERE user_id = ?"
+    )
+  ) {
+    const r = store.portalUsers.get(String(b[5]));
+    if (r) {
+      r.status = "ACTIVE";
+      r.role = b[0]!;
+      r.display_name = b[1]!;
+      r.auth_provider = "oidc_sso";
+      r.external_subject_id = b[2]!;
+      r.fail_count = 0;
+      r.locked_until = 0;
+      r.session_version = b[3]!;
+      r.invite_token_hash = "";
+      r.invite_expires_at = 0;
+      r.updated_at = b[4]!;
+    }
+    return [];
+  }
   if (q.startsWith("DELETE FROM portal_users WHERE org_id = ?")) {
     const oid = String(b[0]);
     for (const [uid, r] of store.portalUsers.entries()) {
@@ -383,6 +408,68 @@ export function tryExecPortalSqlQuery(
     const oid = String(b[0]);
     for (const [eid, r] of store.orgAuditLog.entries()) {
       if (r.org_id === oid) store.orgAuditLog.delete(eid);
+    }
+    return [];
+  }
+
+  // 6. org_sso_configs & sso_handoff_tickets
+  if (q === "SELECT * FROM org_sso_configs") {
+    return Array.from(store.orgSsoConfigs.values()).map((r) => ({ ...r }));
+  }
+  if (q.startsWith("SELECT * FROM org_sso_configs WHERE org_id = ?")) {
+    const r = store.orgSsoConfigs.get(String(b[0]));
+    return r ? [{ ...r }] : [];
+  }
+  if (q.startsWith("INSERT OR REPLACE INTO org_sso_configs")) {
+    store.orgSsoConfigs.set(String(b[0]), {
+      org_id: b[0]!,
+      enabled: b[1]!,
+      enforce_sso: b[2]!,
+      verified_domains_json: b[3]!,
+      pending_domains_json: b[4]!,
+      issuer_url: b[5]!,
+      client_id: b[6]!,
+      encrypted_client_secret: b[7]!,
+      secret_expires_at: b[8]!,
+      role_group_map_json: b[9]!,
+      last_tested_at: b[10]!,
+      updated_at: b[11]!
+    });
+    return [];
+  }
+  if (q.startsWith("DELETE FROM org_sso_configs WHERE org_id = ?")) {
+    store.orgSsoConfigs.delete(String(b[0]));
+    return [];
+  }
+  if (q.startsWith("SELECT * FROM sso_handoff_tickets WHERE ticket_hash = ?")) {
+    const r = store.ssoHandoffTickets.get(String(b[0]));
+    return r ? [{ ...r }] : [];
+  }
+  if (q.startsWith("INSERT INTO sso_handoff_tickets")) {
+    store.ssoHandoffTickets.set(String(b[0]), {
+      ticket_hash: b[0]!,
+      org_id: b[1]!,
+      user_id: b[2]!,
+      ttl_hours: b[3]!,
+      expires_at: b[4]!
+    });
+    return [];
+  }
+  if (q.startsWith("DELETE FROM sso_handoff_tickets WHERE expires_at < ?")) {
+    const cutoff = Number(b[0]);
+    for (const [th, r] of store.ssoHandoffTickets.entries()) {
+      if (Number(r.expires_at) < cutoff) store.ssoHandoffTickets.delete(th);
+    }
+    return [];
+  }
+  if (q.startsWith("DELETE FROM sso_handoff_tickets WHERE ticket_hash = ?")) {
+    store.ssoHandoffTickets.delete(String(b[0]));
+    return [];
+  }
+  if (q.startsWith("DELETE FROM sso_handoff_tickets WHERE org_id = ?")) {
+    const oid = String(b[0]);
+    for (const [th, r] of store.ssoHandoffTickets.entries()) {
+      if (r.org_id === oid) store.ssoHandoffTickets.delete(th);
     }
     return [];
   }

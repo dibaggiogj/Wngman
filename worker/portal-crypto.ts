@@ -139,6 +139,14 @@ export function buildOrgSigningKeyAad(orgId: string, keyId: string): string {
   return `downlock-org-ecdsa-p256:v1:${orgId.trim().toUpperCase()}:${keyId.trim().toUpperCase()}`;
 }
 
+export function buildOrgSsoSecretAad(orgId: string): string {
+  return `downlock-org-sso-secret:v1:${orgId.trim().toUpperCase()}`;
+}
+
+export function buildSsoTxnCookieAad(): string {
+  return "downlock-sso-txn-cookie:v1";
+}
+
 export function generatePortalTotpSecretBase32(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(20));
   return encodeBase32(bytes);

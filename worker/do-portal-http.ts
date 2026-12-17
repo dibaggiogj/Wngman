@@ -1,5 +1,11 @@
 import { AdminSendTemplateSchema, type CrewGroupsRepo } from "./crew-groups";
 import { appendOrgAuditEvent } from "./do-portal-keys";
+import {
+  formatOrgSsoConfigDto,
+  handleAdminDoPortalSsoSubroute,
+  isOrgSsoEnforcedForEmail,
+  isOrgSsoEnforcedForInviteToken
+} from "./do-portal-sso";
 import type { PortalOrgDto, PortalRepo, PortalUserDto } from "./do-portal";
 import { resolveSsoEncryptionKey } from "./portal-crypto";
 import {
@@ -79,6 +85,16 @@ export async function handleAdminDoPortalSubroute(params: {
   const { path, request, env, portalRepo, groupsRepo } = params;
   if (!path.startsWith("/portal/") && !path.startsWith("/admin-orgs")) {
     return null;
+  }
+
+  if (path.startsWith("/portal/sso-public/") || path.endsWith("/sso-break-glass")) {
+    const pubOrBreakSso = await handleAdminDoPortalSsoSubroute({
+      path,
+      request,
+      env,
+      portalRepo
+    });
+    if (pubOrBreakSso) return pubOrBreakSso;
   }
 
   // 1. Owner /admin-orgs* internal subroutes
@@ -249,6 +265,16 @@ export async function handleAdminDoPortalSubroute(params: {
       password: string;
       totpCode: string;
     };
+    if (isOrgSsoEnforcedForEmail(portalRepo.sql, String(body.email ?? ""))) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "ORGANIZATION ENFORCES COMPANY SSO — SIGN IN WITH COMPANY SSO",
+          code: "SSO_ENFORCED"
+        },
+        403
+      );
+    }
     const auth = await portalRepo.authenticateUser({
       email: body.email,
       password: body.password,
@@ -276,6 +302,16 @@ export async function handleAdminDoPortalSubroute(params: {
       displayName?: string;
       employeeNumber?: string;
     };
+    if (await isOrgSsoEnforcedForInviteToken(portalRepo.sql, String(body.inviteToken ?? ""))) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "ORGANIZATION ENFORCES COMPANY SSO — SIGN IN DIRECTLY WITH COMPANY SSO",
+          code: "SSO_ENFORCED"
+        },
+        403
+      );
+    }
     const res = await portalRepo.acceptInvite({
       inviteToken: body.inviteToken,
       password: body.password,
@@ -297,6 +333,22 @@ export async function handleAdminDoPortalSubroute(params: {
   if (!actorCheck.ok) return actorCheck.response;
   const { user, org } = actorCheck;
 
+  if (path.startsWith("/portal/sso/")) {
+    const ssoRes = await handleAdminDoPortalSsoSubroute({
+      path,
+      request: new Request(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: JSON.stringify(body)
+      }),
+      env,
+      portalRepo,
+      actorUser: user,
+      actorOrg: org
+    });
+    if (ssoRes) return ssoRes;
+  }
+
   if (path === "/portal/session-check" && request.method === "POST") {
     return jsonResponse({ ok: true, user, org });
   }
@@ -313,7 +365,10 @@ export async function handleAdminDoPortalSubroute(params: {
       org,
       user,
       spaces,
-      team: user.role === "ORG_ADMIN" ? portalRepo.listOrgUsers(org.orgId) : []
+      team: user.role === "ORG_ADMIN" ? portalRepo.listOrgUsers(org.orgId) : [],
+      ...(user.role === "ORG_ADMIN"
+        ? { sso: formatOrgSsoConfigDto(portalRepo.sql, org.orgId) }
+        : {})
     });
   }
 

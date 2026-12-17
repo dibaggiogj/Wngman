@@ -50,6 +50,7 @@ const swSource = `/* DownLock HUD — Generated Single-Origin Offline Service Wo
 
 const PRECACHE_NAME = "downlock-precache-v1-${hash}";
 const FAA_SHARD_CACHE = "downlock-faa-shards-v1";
+const navigateFallbackDenylist = [/^\\/api\\//];
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 
 function isUnexpectedHtmlForAsset(pathname, contentType) {
@@ -171,14 +172,20 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.startsWith("/api/")) {
-    if (url.pathname.startsWith("/api/faa-shard/")) {
+  if (
+    url.pathname === "/api" ||
+    navigateFallbackDenylist.some((pattern) => pattern.test(url.pathname))
+  ) {
+    if (request.mode !== "navigate" && url.pathname.startsWith("/api/faa-shard/")) {
       event.respondWith(handleFaaShardFetch(request));
     }
     return;
   }
 
-  if (request.mode === "navigate") {
+  if (
+    request.mode === "navigate" &&
+    !navigateFallbackDenylist.some((pattern) => pattern.test(url.pathname))
+  ) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(PRECACHE_NAME);

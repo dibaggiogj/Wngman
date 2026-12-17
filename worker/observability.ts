@@ -61,6 +61,16 @@ const EXACT_ALLOWED_ROUTES = new Set<string>([
   "/api/admin/orgs",
   "/api/portal/login",
   "/api/portal/logout",
+  "/api/portal/auth/discover",
+  "/api/portal/auth/sso/login",
+  "/api/portal/auth/sso/start",
+  "/api/portal/auth/sso/callback",
+  "/api/portal/auth/sso/exchange",
+  "/api/portal/sso/config",
+  "/api/portal/sso/domains/challenge",
+  "/api/portal/sso/domains/verify",
+  "/api/portal/sso/domains/remove",
+  "/api/portal/sso/test-connection",
   "/api/portal/invite/inspect",
   "/api/portal/invite/accept",
   "/api/portal/bootstrap",
@@ -122,6 +132,10 @@ const PARAMETERIZED_ROUTE_RULES: ReadonlyArray<{
   {
     pattern: /^\/api\/admin\/orgs\/[^/]+\/users\/[^/]+\/reset$/i,
     template: "/api/admin/orgs/:orgId/users/:userId/reset"
+  },
+  {
+    pattern: /^\/api\/admin\/orgs\/[^/]+\/sso-break-glass$/i,
+    template: "/api/admin/orgs/:orgId/sso-break-glass"
   },
   {
     pattern: /^\/api\/admin\/orgs\/[^/]+\/invite$/i,
