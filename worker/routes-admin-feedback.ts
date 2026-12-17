@@ -13,11 +13,15 @@ import {
   AdminCostEntryBodySchema,
   AdminFeedbackStatusUpdateSchema
 } from "./do-admin-helpers";
+import { AdminTrialSettingsUpdateSchema } from "./do-passes";
 import {
   MAX_FEEDBACK_BODY_BYTES,
   parseAndNormalizePublicFeedback
 } from "./feedback-diagnostics";
-import { invalidateApiSettingsCache } from "./flight-settings-cache";
+import {
+  invalidateApiSettingsCache,
+  invalidateTrialSettingsCache
+} from "./flight-settings-cache";
 import { handleAdminCrewGroupSubroutes } from "./routes-admin-groups";
 import {
   errorJson,
@@ -307,6 +311,42 @@ export async function handleAdminRoutes(
       return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
     }
     return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
+  }
+
+  if (path === "/api/admin/trial-settings") {
+    if (request.method === "GET") {
+      const r = await stub.fetch("https://internal/trial-settings");
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
+    if (request.method === "POST" || request.method === "PUT") {
+      const raw = await request.json().catch(() => null);
+      const parsed = AdminTrialSettingsUpdateSchema.safeParse(raw);
+      if (!parsed.success) {
+        return errorJson(
+          "INVALID TRIAL SETTINGS",
+          "BAD_REQUEST",
+          400,
+          request,
+          env.APP_ENV
+        );
+      }
+      const r = await stub.fetch("https://internal/trial-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data)
+      });
+      if (r.ok) {
+        await invalidateTrialSettingsCache(env.APP_ENV);
+      }
+      return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
+    }
+    return errorJson(
+      "METHOD NOT ALLOWED",
+      "METHOD_NOT_ALLOWED",
+      405,
+      request,
+      env.APP_ENV
+    );
   }
 
   if (path === "/api/admin/costs" && request.method === "GET") {

@@ -13,7 +13,9 @@ import {
   renderAdminFeedbackInboxPanel,
   type AdminFeedbackItem
 } from "@pages/admin/desktop-admin-feedback";
+import { renderAdminTrialsPanel } from "@pages/admin/desktop-admin-trials";
 import { apiFetchJson } from "@shared/lib/http";
+import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import {
   openCustomModal,
   showToast
@@ -91,7 +93,60 @@ export async function renderAdminActiveTabPanel(options: {
     );
     return;
   }
-  await renderAdminCrewSecurityTab(options.bodyHost, options.isStillActive);
+
+  options.bodyHost.innerHTML = "";
+  let crewPanelMode: "groups" | "trials" = "groups";
+  let crewPanelSeq = 0;
+
+  const modeBar = createDomEl("div", "admin-subtab-bar");
+  const groupsModeBtn = createDomBtn(
+    "mode-tab-btn active",
+    "CREW GROUPS & QR",
+    undefined,
+    "btn-admin-mode-groups"
+  );
+  const trialsModeBtn = createDomBtn(
+    "mode-tab-btn",
+    "PASS & TRIALS",
+    undefined,
+    "btn-admin-mode-trials"
+  );
+  modeBar.append(groupsModeBtn, trialsModeBtn);
+
+  const subViewHost = createDomEl("div");
+  subViewHost.style.display = "flex";
+  subViewHost.style.flexDirection = "column";
+  subViewHost.style.gap = "12px";
+
+  options.bodyHost.append(modeBar, subViewHost);
+
+  const syncCrewOrTrialsMode = async (): Promise<void> => {
+    crewPanelSeq += 1;
+    const expected = crewPanelSeq;
+    const isModeActive = (): boolean =>
+      options.isStillActive() && expected === crewPanelSeq;
+    groupsModeBtn.classList.toggle("active", crewPanelMode === "groups");
+    trialsModeBtn.classList.toggle("active", crewPanelMode === "trials");
+    if (crewPanelMode === "groups") {
+      await renderAdminCrewSecurityTab(subViewHost, isModeActive);
+    } else {
+      await renderAdminTrialsPanel(subViewHost, isModeActive);
+    }
+  };
+
+  groupsModeBtn.addEventListener("click", () => {
+    if (crewPanelMode === "groups") return;
+    crewPanelMode = "groups";
+    void syncCrewOrTrialsMode();
+  });
+
+  trialsModeBtn.addEventListener("click", () => {
+    if (crewPanelMode === "trials") return;
+    crewPanelMode = "trials";
+    void syncCrewOrTrialsMode();
+  });
+
+  await syncCrewOrTrialsMode();
 }
 
 export function openOwnerUnlockModalImpl(onUnlocked?: () => void): void {
