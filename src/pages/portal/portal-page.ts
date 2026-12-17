@@ -2,6 +2,7 @@ import "@shared/styles/portal.css";
 
 import { renderPortalAuthView } from "@pages/portal/portal-auth-view";
 import { renderPortalSpacesTab } from "@pages/portal/portal-spaces-tab";
+import { renderPortalSsoTab } from "@pages/portal/portal-sso-tab";
 import {
   renderPortalAuditLogTab,
   renderPortalGovernanceTab,
@@ -38,7 +39,7 @@ export interface MountPortalPageOptions {
 }
 
 function resolveAllowedTabsForRole(role: string): PortalTabId[] {
-  if (role === "ORG_ADMIN") return ["spaces", "team", "governance", "audit"];
+  if (role === "ORG_ADMIN") return ["spaces", "team", "governance", "sso", "audit"];
   if (role === "STATION_ADMIN") return ["spaces", "audit"];
   return ["governance", "audit"];
 }
@@ -63,7 +64,19 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
       reassertPortalVolatileTheme();
     }
   };
+  const onPortalHashChange = (): void => {
+    if (
+      mounted &&
+      !getVolatilePortalSession() &&
+      (location.hash.includes("sso=") ||
+        location.hash.includes("sso_error=") ||
+        location.hash.includes("invite="))
+    ) {
+      void refreshPortalWorkspace();
+    }
+  };
   window.addEventListener("focus", onWindowFocus);
+  window.addEventListener("hashchange", onPortalHashChange);
   document.addEventListener("visibilitychange", onVisChange);
 
   hostEl.textContent = "";
@@ -195,6 +208,7 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
       spaces: "CREW SPACES & QR",
       team: "TEAM & ROLES",
       governance: "PACK GOVERNANCE",
+      sso: "ENTERPRISE SSO",
       audit: "AUDIT LOG"
     };
     for (const tabId of allowedTabs) {
@@ -240,6 +254,13 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
       });
     } else if (activeTab === "governance") {
       renderPortalGovernanceTab({
+        host: contentHost,
+        boot,
+        onReload,
+        onSessionExpired
+      });
+    } else if (activeTab === "sso") {
+      renderPortalSsoTab({
         host: contentHost,
         boot,
         onReload,
@@ -318,6 +339,7 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
       if (!mounted) return;
       mounted = false;
       window.removeEventListener("focus", onWindowFocus);
+      window.removeEventListener("hashchange", onPortalHashChange);
       document.removeEventListener("visibilitychange", onVisChange);
       document.body.classList.remove("portal-mode-active", "portal-printing-flyer");
       document.title = prevDocTitle;

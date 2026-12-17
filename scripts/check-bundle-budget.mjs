@@ -20,7 +20,7 @@ const BUDGETS_GZIP_KB = {
   coreJsTotal: 120,
   lazyJsTotal: 204,
   desktopRouteJsTotal: 99,
-  portalRouteJsTotal: 11,
+  portalRouteJsTotal: 14,
   portalCssTotal: 3,
   cssTotal: 50,
   vendorMapChunk: 120,

@@ -1,5 +1,9 @@
 import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
 import type { AdminCrewGroupItem } from "@pages/admin/admin-send-template";
+import {
+  renderAdminOrgSsoBreakGlassRow,
+  type AdminOrgSsoSummary
+} from "@pages/admin/desktop-admin-sso";
 import { apiFetchJson } from "@shared/lib/http";
 import type {
   PortalOrgSessionInfo,
@@ -18,6 +22,7 @@ import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 interface AdminOrgBundle {
   readonly org: PortalOrgSessionInfo;
   readonly users: readonly PortalUserSessionInfo[];
+  readonly sso?: AdminOrgSsoSummary;
 }
 
 interface AdminOrgsGetResponse {
@@ -535,7 +540,8 @@ export async function renderAdminOrgsPanel(
         userList.appendChild(uRow);
       }
 
-      card.append(head, spacesLine, actionRow, userList);
+      const ssoRow = renderAdminOrgSsoBreakGlassRow(org, bundle.sso, reload);
+      card.append(head, spacesLine, ssoRow, actionRow, userList);
       host.appendChild(card);
     }
   } catch (err: unknown) {

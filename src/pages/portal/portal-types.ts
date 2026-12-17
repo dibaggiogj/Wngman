@@ -15,7 +15,29 @@ export type {
 };
 
 export type PortalThemeMode = "dark" | "light" | "stealth";
-export type PortalTabId = "spaces" | "team" | "governance" | "audit";
+export type PortalTabId = "spaces" | "team" | "governance" | "sso" | "audit";
+
+export interface PortalSsoPendingDomainDto {
+  readonly domain: string;
+  readonly txtHost: string;
+  readonly txtValue: string;
+  readonly createdAt: number;
+}
+
+export interface PortalSsoConfigDto {
+  readonly orgId: string;
+  readonly enabled: boolean;
+  readonly enforceSso: boolean;
+  readonly verifiedDomains: readonly string[];
+  readonly pendingDomains: readonly PortalSsoPendingDomainDto[];
+  readonly issuerUrl: string;
+  readonly clientId: string;
+  readonly hasClientSecret: boolean;
+  readonly secretExpiresAt: number;
+  readonly roleGroupMap: Readonly<Record<string, PortalUserRole>>;
+  readonly lastTestedAt: number;
+  readonly updatedAt: number;
+}
 
 export interface PortalSendTemplateDto {
   readonly subject: string;
@@ -51,6 +73,7 @@ export interface PortalBootstrapResponse {
   readonly user: PortalUserSessionInfo;
   readonly spaces: readonly PortalSpaceDto[];
   readonly team: readonly PortalUserSessionInfo[];
+  readonly sso?: PortalSsoConfigDto;
 }
 
 export interface PortalAuditEventDto {
@@ -173,13 +196,17 @@ export function formatPortalUtcCompact(ms: number): string {
   return new Date(ms).toISOString().slice(0, 16).replace("T", " ") + "Z";
 }
 
-export function extractPortalInviteTokenFromHash(rawHash: string): string {
+export function extractPortalHashQueryParam(rawHash: string, key: string): string {
   const trimmed = rawHash.trim();
   const qIdx = trimmed.indexOf("?");
   if (qIdx < 0 || !/^#\/?portal(?:\?|$)/i.test(trimmed)) return "";
   try {
-    return (new URLSearchParams(trimmed.slice(qIdx + 1)).get("invite") ?? "").trim();
+    return (new URLSearchParams(trimmed.slice(qIdx + 1)).get(key) ?? "").trim();
   } catch {
     return "";
   }
+}
+
+export function extractPortalInviteTokenFromHash(rawHash: string): string {
+  return extractPortalHashQueryParam(rawHash, "invite");
 }

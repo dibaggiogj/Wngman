@@ -288,6 +288,16 @@
   font-weight: 700;
 }
 
+.portal-pill-verified {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--green);
+  background: var(--green-surface);
+  color: var(--green-surface-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .portal-list {
   display: flex;
   flex-direction: column;
@@ -324,11 +334,13 @@
   .portal-root input[type="text"],
   .portal-root input[type="email"],
   .portal-root input[type="password"],
+  .portal-root input[type="date"],
   body.portal-mode-active .modal-box button,
   body.portal-mode-active .modal-box select,
   body.portal-mode-active .modal-box input[type="text"],
   body.portal-mode-active .modal-box input[type="email"],
-  body.portal-mode-active .modal-box input[type="password"] {
+  body.portal-mode-active .modal-box input[type="password"],
+  body.portal-mode-active .modal-box input[type="date"] {
     min-height: 36px;
     font-size: 13px;
   }
