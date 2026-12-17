@@ -17,6 +17,16 @@ import {
   sanitizeTaskRecord, type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
+  computeCanonicalWeatherAlertFingerprint,
+  formatWeatherAlertTriggerSummary,
+  toCompanyWeatherAlertRule
+} from "@entities/weather-alerts/schema";
+import {
+  ensureCompanyWeatherAlertsLoaded,
+  getCompanyWeatherAlerts,
+  type CompanyWeatherAlertRule
+} from "@entities/weather-alerts/store";
+import {
   buildStoredReleaseHistory,
   type CompanyPackLiveDeltaItem
 } from "@features/backup-io/pack-changelog";
@@ -50,6 +60,7 @@ export interface CompanyPackDiffPreview {
   readonly activeTasksCount: number;
   readonly activePhonesCount: number;
   readonly activeLinksCount: number;
+  readonly activeWeatherAlertsCount: number;
   readonly modifiedTaskTitles: readonly string[];
   readonly profilePreview: CompanyPackProfilePreviewInfo;
   readonly isUpdateInstall: boolean;
@@ -112,7 +123,8 @@ async function buildPackPlan(
   await Promise.all([
     ensurePhoneBookLoaded(),
     ensureQuickLinksLoaded(),
-    ensurePhoneLinksPackMetaLoaded()
+    ensurePhoneLinksPackMetaLoaded(),
+    ensureCompanyWeatherAlertsLoaded()
   ]);
   const { manifest } = payload;
   const packId = manifest.packId;
@@ -121,12 +133,17 @@ async function buildPackPlan(
   const activeTaskSet = resolveActivePackItemIdSet(manifest.activeTaskIds, manifest.tasks);
   const activePhoneSet = resolveActivePackItemIdSet(manifest.activePhoneIds, manifest.phoneBook);
   const activeLinkSet = resolveActivePackItemIdSet(manifest.activeLinkIds, manifest.links);
+  const activeWeatherAlertSet = resolveActivePackItemIdSet(
+    manifest.activeWeatherAlertIds,
+    manifest.weatherAlerts
+  );
 
   const allFolders = getAllDocFolders();
   const allDocs = getAllDocuments();
   const allTasks = getAllTaskTemplates();
   const allPhones = getPhoneContacts();
   const allLinks = getQuickLinks();
+  const allWeatherAlerts = getCompanyWeatherAlerts();
 
   const personalUntouchedCount =
     allFolders.filter((f) => !f.packId).length +
@@ -167,7 +184,8 @@ async function buildPackPlan(
       allDocs.some((d) => d.packId === packId) ||
       allTasks.some((t) => t.packId === packId) ||
       allPhones.some((p) => p.packId === packId) ||
-      allLinks.some((l) => l.packId === packId)
+      allLinks.some((l) => l.packId === packId) ||
+      allWeatherAlerts.some((w) => w.packId === packId)
   );
 
   const partitionPackItems = <T extends { readonly packId?: string; readonly packItemId?: string }>(
@@ -417,6 +435,45 @@ async function buildPackPlan(
     (b) => ({ title: b.title, url: b.url })
   );
 
+  // 5. Weather Alerts (8th packId-owned store)
+  const { untouched: untouchedWeatherAlerts, prevMap: prevPackWeatherAlerts } =
+    partitionPackItems(allWeatherAlerts, activeWeatherAlertSet, (w) =>
+      pushDelta(
+        "retired",
+        "weather_alerts",
+        w.title,
+        `${w.alertType} • ${formatWeatherAlertTriggerSummary(w)}`
+      )
+    );
+  const activeIncWeatherAlerts = manifest.weatherAlerts.filter((w) =>
+    activeWeatherAlertSet.has(w.packItemId)
+  );
+  const nextPackWeatherAlerts: CompanyWeatherAlertRule[] = [];
+  for (const incWx of activeIncWeatherAlerts) {
+    const prev = prevPackWeatherAlerts.get(incWx.packItemId);
+    const built = toCompanyWeatherAlertRule(
+      incWx,
+      packId,
+      prev?.id,
+      prev?.createdAt ?? nowMs,
+      nowMs
+    );
+    const detail = `${built.alertType} • ${formatWeatherAlertTriggerSummary(built)}`;
+    if (!prev) {
+      pushDelta("added", "weather_alerts", built.title, detail);
+    } else if (
+      computeCanonicalWeatherAlertFingerprint(prev) !==
+      built.packBaselineFingerprint
+    ) {
+      pushDelta("updated", "weather_alerts", built.title, detail);
+    }
+    nextPackWeatherAlerts.push(built);
+  }
+  const nextWeatherAlerts = [
+    ...untouchedWeatherAlerts,
+    ...nextPackWeatherAlerts
+  ];
+
   const diff: CompanyPackDiffPreview = {
     packId,
     packName: manifest.packName,
@@ -429,6 +486,7 @@ async function buildPackPlan(
     activeTasksCount: activeIncTasks.length,
     activePhonesCount: phoneMerged.activeCount,
     activeLinksCount: linksMerged.activeCount,
+    activeWeatherAlertsCount: activeIncWeatherAlerts.length,
     modifiedTaskTitles: Array.from(new Set(modifiedTaskTitles)),
     profilePreview: computeCompanyPackProfilePreviewInfo(payload),
     isUpdateInstall,
@@ -448,7 +506,8 @@ async function buildPackPlan(
     activeIncDocs,
     nextTasks,
     nextPhoneBook: sortPhoneContactsAz(phoneMerged.merged),
-    nextQuickLinks: sortQuickLinksAz(linksMerged.merged)
+    nextQuickLinks: sortQuickLinksAz(linksMerged.merged),
+    nextWeatherAlerts
   };
 }
 
@@ -536,6 +595,7 @@ export async function applyCompanyPackRestore(
         tasks: plan.nextTasks,
         folders: staged.nextFolders,
         docs: staged.nextDocs,
+        weatherAlerts: plan.nextWeatherAlerts,
         nowMs
       });
     } catch (txErr: unknown) {

@@ -32,6 +32,10 @@ import {
 } from "@entities/profile/storage-health";
 import { getAllTaskTemplates } from "@entities/tasks/store";
 import {
+  ensureCompanyWeatherAlertsLoaded,
+  getCompanyWeatherAlerts
+} from "@entities/weather-alerts/store";
+import {
   commitCompanyPackStoresTx,
   reloadCompanyPackStoresAndBroadcast
 } from "@features/backup-io/pack-company-restore";
@@ -45,13 +49,15 @@ export interface InstalledCompanyPackCounts {
   readonly lotoItems: number;
   readonly contactsAndLinks: number;
   readonly tails: number;
+  readonly weatherAlerts: number;
 }
 
 export async function getInstalledCompanyPackCounts(): Promise<InstalledCompanyPackCounts> {
   await Promise.all([
     ensurePhoneBookLoaded(),
     ensureQuickLinksLoaded(),
-    ensurePhoneLinksPackMetaLoaded()
+    ensurePhoneLinksPackMetaLoaded(),
+    ensureCompanyWeatherAlertsLoaded()
   ]);
   const loto = getLotoConfig();
   const lotoItems =
@@ -70,7 +76,8 @@ export async function getInstalledCompanyPackCounts(): Promise<InstalledCompanyP
     contactsAndLinks:
       getPhoneContacts().filter(hasCompanyPackOwnership).length +
       getQuickLinks().filter(hasCompanyPackOwnership).length,
-    tails: getCompanyFleetRoster().length
+    tails: getCompanyFleetRoster().length,
+    weatherAlerts: getCompanyWeatherAlerts().filter(hasCompanyPackOwnership).length
   };
 }
 
@@ -140,6 +147,9 @@ export async function removeInstalledMasterPack(): Promise<InstalledCompanyPackC
     updatedAt: nowMs
   };
   const prefsRecord = createDefaultCompanyEtopsPrefs(nowMs);
+  const keptWeatherAlerts = getCompanyWeatherAlerts().filter(
+    (w) => !hasCompanyPackOwnership(w)
+  );
 
   await runWithUnsavedTrackingSuspended(async () => {
     await commitCompanyPackStoresTx({
@@ -153,6 +163,7 @@ export async function removeInstalledMasterPack(): Promise<InstalledCompanyPackC
       tasks: keptTasks,
       folders: keptFolders,
       docs: keptDocs,
+      weatherAlerts: keptWeatherAlerts,
       nowMs
     });
 

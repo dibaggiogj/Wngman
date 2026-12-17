@@ -15,6 +15,14 @@ import {
 } from "@entities/docs/phone-links-validators";
 import { normalizeQuickRefCardBody } from "@entities/docs/folders";
 import {
+  MAX_WEATHER_ALERTS,
+  PackWeatherAlertEntrySchema,
+  WEATHER_ALERTS_FILENAME,
+  WEATHER_ALERTS_FILE_SCHEMA,
+  WeatherAlertsFileEnvelopeSchema,
+  type PackWeatherAlertEntry
+} from "@entities/weather-alerts/schema";
+import {
   EtopsScopeSchema,
   EtopsSignificantOverrideSchema,
   LocalDocMetaSchema,
@@ -64,6 +72,7 @@ export {
   FLEET_ROSTER_SCHEMA,
   FleetRosterEntrySchema,
   isDefaultAllEtopsScope,
+  MAX_WEATHER_ALERTS,
   normalizeEtopsAtaChapterCode,
   normalizeEtopsAtaChaptersList,
   normalizeItemEtopsScope,
@@ -71,11 +80,16 @@ export {
   PackAuditApprovalSchema,
   PackCompanyProfileSchema,
   PackEtopsConfigSchema,
+  PackWeatherAlertEntrySchema,
   parseFleetRosterJsonStrict,
   parsePackChangelogStrict,
   resolveTaskEtopsSignificant,
   serializeFleetRosterJson,
   Sha256HexSchema,
+  WEATHER_ALERTS_FILENAME,
+  WEATHER_ALERTS_FILE_SCHEMA,
+  WeatherAlertsFileEnvelopeSchema,
+  type PackWeatherAlertEntry,
   type ValidatedFleetRosterEntry,
   type ValidatedPackAuditApproval,
   type ValidatedPackChangelogEntry,
@@ -379,6 +393,7 @@ export const MasterPackZipManifestSchema = z.object({
   activeTaskIds: z.array(PackItemIdSchema).max(500).default([]),
   activePhoneIds: z.array(PackItemIdSchema).max(500).default([]),
   activeLinkIds: z.array(PackItemIdSchema).max(500).default([]),
+  activeWeatherAlertIds: z.array(PackItemIdSchema).max(MAX_WEATHER_ALERTS).default([]),
   folders: z.array(PackFolderEntrySchema).max(200).default([]),
   documents: z.array(PackManifestDocEntrySchema).max(500).default([]),
   lotoConfig: PackLotoConfigSchema.optional().default({
@@ -389,7 +404,8 @@ export const MasterPackZipManifestSchema = z.object({
   }),
   tasks: z.array(PackTaskEntrySchema).max(500).default([]),
   phoneBook: z.array(PackPhoneEntrySchema).max(MAX_PHONE_CONTACTS).default([]),
-  links: z.array(PackLinkEntrySchema).max(MAX_QUICK_LINKS).default([])
+  links: z.array(PackLinkEntrySchema).max(MAX_QUICK_LINKS).default([]),
+  weatherAlerts: z.array(PackWeatherAlertEntrySchema).max(MAX_WEATHER_ALERTS).default([])
 });
 
 export type ValidatedMasterPackManifest = z.infer<

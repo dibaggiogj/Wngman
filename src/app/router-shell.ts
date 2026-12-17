@@ -12,11 +12,9 @@ import {
 import { subscribeAircraftTimerTicks } from "@entities/aircraft/timers-attribution";
 import {
   getHomeStation3,
-  getHomeStationIcao,
   hasCrewAccess,
   isProfileUnlocked
 } from "@entities/profile/store";
-import { getCachedWeather } from "@entities/weather/store";
 import {
   getActiveCommsRoom,
   isPagesPreviewHostname,
@@ -148,14 +146,6 @@ function updateRailClockAndStation(): void {
   if (utcEl) utcEl.textContent = utcTime;
   if (localEl) localEl.textContent = localTime;
   if (staEl) staEl.textContent = stationDisplay;
-}
-
-function updateWeatherRailBadge(): void {
-  const wxAlertEl = document.getElementById("rail-wx-alert");
-  if (!wxAlertEl) return;
-  const cached = getCachedWeather(getHomeStationIcao());
-  const hasAlert = Boolean(cached && cached.alerts.length > 0);
-  wxAlertEl.classList.toggle("hidden", !hasAlert);
 }
 
 function updateWhatsNewHeaderState(): void {
@@ -468,10 +458,6 @@ export function initRouterAndShell(): void {
     renderLeftRailActiveStatesAndAircraft();
   });
 
-  onAppEvent("weather_changed", () => {
-    updateWeatherRailBadge();
-  });
-
   onAppEvent(
     "lobbies_status_changed",
     ({ hasUnread, totalVoiceCount, localVoiceActive, hotMicActive }) => {
@@ -538,7 +524,6 @@ export function initRouterAndShell(): void {
 
   // Dual UTC + Local Station Clock tick
   updateRailClockAndStation();
-  updateWeatherRailBadge();
   if (clockInterval) clearInterval(clockInterval);
   clockInterval = setInterval(updateRailClockAndStation, 10_000);
 

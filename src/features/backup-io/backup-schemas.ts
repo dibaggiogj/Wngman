@@ -24,6 +24,7 @@ import {
   QUICK_PING_MAX_CHARS,
   MAX_QUICK_PINGS
 } from "@entities/profile/quick-pings";
+import { MAX_WEATHER_ALERTS } from "@entities/weather-alerts/schema";
 import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
 import { LIMITS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
@@ -339,6 +340,7 @@ export const WorkspaceBackupJsonSchema = z.object({
   phoneLinksPackMeta: oArr(PhoneLinksPackMetaBackupEntrySchema, 32),
   companyFleetRoster: oArr(unkRec(), 10_000),
   companyEtopsPrefs: unkRec().optional(),
+  companyWeatherAlerts: oArr(unkRec(), MAX_WEATHER_ALERTS),
   localDocPrefs: LocalDocPrefsBackupSchema.optional(),
   favorites: oArr(FavoriteLobbySchema, 50),
   workHistory: oArr(WorkHistorySchema, 500)
@@ -378,7 +380,7 @@ export function isSafeRelativeZipEntryPath(entryPath: string): boolean {
     const code = entryPath.charCodeAt(i);
     if (code < 0x20 || code === 0x7f) return false;
   }
-  return /^(?:workspace\.json|fleet-roster\.json|changelog\.json|files\/[A-Za-z0-9._-]+|wallet\/[A-Za-z0-9_-]+\/(?:front|back)\.[A-Za-z0-9]+)$/.test(
+  return /^(?:workspace\.json|fleet-roster\.json|changelog\.json|weather-alerts\.json|files\/[A-Za-z0-9._-]+|wallet\/[A-Za-z0-9_-]+\/(?:front|back)\.[A-Za-z0-9]+)$/.test(
     entryPath
   );
 }

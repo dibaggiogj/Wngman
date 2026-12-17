@@ -253,8 +253,20 @@ export function renderCompanyPackChangelogSection(params: {
   const tasks = pickActive(manifest.activeTaskIds, manifest.tasks);
   const phoneCnt = pickActive(manifest.activePhoneIds, manifest.phoneBook).length;
   const linkCnt = pickActive(manifest.activeLinkIds, manifest.links).length;
+  const weatherAlerts = pickActive(
+    manifest.activeWeatherAlertIds,
+    manifest.weatherAlerts
+  );
 
-  if (docs.length + tasks.length + fleetRoster.length + phoneCnt + linkCnt > 0) {
+  if (
+    docs.length +
+      tasks.length +
+      fleetRoster.length +
+      phoneCnt +
+      linkCnt +
+      weatherAlerts.length >
+    0
+  ) {
     const inside = el("details", "pack-changelog-details", undefined, "company-pack-whats-inside");
     const tree = el("div", "pack-changelog-rows");
     for (const [title, rows] of [
@@ -262,7 +274,11 @@ export function renderCompanyPackChangelogSection(params: {
         `DOCUMENTS (${docs.length})`,
         docs.map((d) => `${d.meta.title.toUpperCase()} (${d.meta.kind.toUpperCase()} • ${d.meta.ataChapter})`)
       ],
-      [`TASKS (${tasks.length})`, tasks.map((t) => `${t.title.toUpperCase()} (${t.ata})`)]
+      [`TASKS (${tasks.length})`, tasks.map((t) => `${t.title.toUpperCase()} (${t.ata})`)],
+      [
+        `WEATHER ALERTS (${weatherAlerts.length})`,
+        weatherAlerts.map((w) => `${w.alertType} • ${w.title}`)
+      ]
     ] as const) {
       if (rows.length === 0) continue;
       const sub = el("details", "pack-changelog-subdetails");
@@ -288,11 +304,13 @@ export function renderCompanyPackChangelogSection(params: {
         )
       );
     }
+    const wxPart =
+      weatherAlerts.length > 0 ? ` • ${weatherAlerts.length} WEATHER ALERTS` : "";
     inside.append(
       el(
         "summary",
         "pack-changelog-summary slashed-nums",
-        `WHAT'S INSIDE (${docs.length} DOCS • ${tasks.length} TASKS • ${fleetRoster.length} TAILS)`
+        `WHAT'S INSIDE (${docs.length} DOCS • ${tasks.length} TASKS • ${fleetRoster.length} TAILS${wxPart})`
       ),
       tree
     );

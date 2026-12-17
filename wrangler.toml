@@ -13,6 +13,7 @@ workers_dev = false
 # - ADMIN_TOTP_SECRET      : Base32 RFC 6238 secret for Google Authenticator
 # - AERODATABOX_API_KEY    : AeroDataBox upstream key
 # - FLIGHTAWARE_API_KEY    : Optional FlightAware AeroAPI fallback key
+# - WEATHERAPI_API_KEY     : Commercial WeatherAPI.com 12-hour hourly forecast & fallback key
 # - REALTIME_APP_ID        : Cloudflare Realtime / Calls SFU App ID
 # - REALTIME_APP_TOKEN     : Cloudflare Realtime / Calls SFU Bearer token
 # - TURN_TOKEN_ID          : Cloudflare TURN key ID
@@ -22,6 +23,7 @@ workers_dev = false
 APP_ENV = "development"
 AERODATABOX_PROVIDER = "apimarket"
 FLIGHT_API_MIN_INTERVAL_MS = "1100"
+WEATHERAPI_ATTRIBUTION_ENABLED = "true"
 
 [[durable_objects.bindings]]
 name = "CREW_ROOMS"
@@ -56,6 +58,7 @@ routes = [
 APP_ENV = "staging"
 AERODATABOX_PROVIDER = "apimarket"
 FLIGHT_API_MIN_INTERVAL_MS = "1100"
+WEATHERAPI_ATTRIBUTION_ENABLED = "true"
 
 [[env.staging.durable_objects.bindings]]
 name = "CREW_ROOMS"
@@ -84,6 +87,7 @@ routes = [
 APP_ENV = "production"
 AERODATABOX_PROVIDER = "apimarket"
 FLIGHT_API_MIN_INTERVAL_MS = "1100"
+WEATHERAPI_ATTRIBUTION_ENABLED = "true"
 
 [[env.production.durable_objects.bindings]]
 name = "CREW_ROOMS"

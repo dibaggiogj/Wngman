@@ -21,14 +21,12 @@ import {
   runWithUnsavedTrackingSuspended
 } from "@entities/profile/storage-health";
 import {
-  getHomeStationIcao,
   initProfileStore,
   isProfileUnlocked
 } from "@entities/profile/store";
 import { initWorkScreenTipsStore } from "@entities/profile/work-tips";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
-import { initWeatherStore } from "@entities/weather/store";
 import { initCrewCommsFeature } from "@features/crew-comms/comms-client";
 import {
   getVoiceSnapshot,
@@ -271,9 +269,6 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   ];
   await Promise.all(parallelStores.map(([code, fn]) => safeInitStore(code, fn)));
   await safeInitStore("AIRCRAFT_INIT_ERR", initAircraftStore);
-  await safeInitStore("WEATHER_INIT_ERR", () =>
-    initWeatherStore(getHomeStationIcao())
-  );
 
   initDeviceGuidesFeature();
   initResponsivePlaceholders();

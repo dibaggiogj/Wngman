@@ -17,7 +17,6 @@ import {
 } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
-import { clearWeatherMemoryCache } from "@entities/weather/store";
 import {
   APP_VERSION,
   FAA_SHARDS_CACHE_NAME,
@@ -282,7 +281,6 @@ export function openWhatsNewModal(): void {
 
 export async function purgeAllLocalDeviceStorage(): Promise<void> {
   emitAppEvent("storage_reset_pre_teardown", {});
-  clearWeatherMemoryCache();
 
   if (typeof caches !== "undefined" && typeof caches.delete === "function") {
     try {

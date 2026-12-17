@@ -1,6 +1,6 @@
 import type { TempUnit, WindUnit } from "@entities/profile/store";
 import { IDB_STORES } from "@shared/config/constants";
-import { emitAppEvent } from "@shared/lib/events";
+import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import {
   formatTime24,
   getStationTimezone,
@@ -10,13 +10,29 @@ import {
 import { apiFetchJson } from "@shared/lib/http";
 import { idbGet, idbPut } from "@shared/storage/idb";
 
+export const WEATHER_CONDITION_VALUES = [
+  "THUNDERSTORM / LIGHTNING",
+  "FREEZING PRECIP",
+  "SNOW / SLEET",
+  "RAIN / SHOWERS",
+  "FOG / LOW VISIBILITY"
+] as const;
+
+export type WeatherConditionCode = (typeof WEATHER_CONDITION_VALUES)[number];
+
+const WEATHER_CONDITION_SET = new Set<string>(WEATHER_CONDITION_VALUES);
+
 export interface WeatherHourlyPoint {
   readonly timeIso: string;
   readonly tempC: number;
+  readonly dewPointC?: number | null;
+  readonly humidityPct?: number | null;
   readonly windSpeedKt: number;
+  readonly windGustKt?: number | null;
   readonly windDirDeg: number | null;
   readonly popPct: number;
   readonly shortForecast: string;
+  readonly conditionCodes?: readonly WeatherConditionCode[];
 }
 
 export interface WeatherAlertItem {
@@ -32,6 +48,7 @@ export interface WeatherStationSnapshot {
   readonly lat: number;
   readonly lon: number;
   readonly tempC: number | null;
+  readonly dewPointC?: number | null;
   readonly humidityPct: number | null;
   readonly windDirDeg: number | null;
   readonly windVariable?: boolean;
@@ -39,6 +56,8 @@ export interface WeatherStationSnapshot {
   readonly windGustKt: number | null;
   readonly altimeterInHg: number | null;
   readonly rawMetar: string;
+  readonly conditionCodes?: readonly WeatherConditionCode[];
+  readonly attributionEnabled?: boolean;
   readonly alerts: readonly WeatherAlertItem[];
   readonly hourly: readonly WeatherHourlyPoint[];
   readonly fetchedAt: number;
@@ -114,6 +133,8 @@ export function clearWeatherMemoryCache(): void {
   memWeather.clear();
   emitAppEvent("weather_changed", { station: "", hasAlert: false });
 }
+
+onAppEvent("storage_reset_pre_teardown", clearWeatherMemoryCache);
 
 export function getDefaultStationCoords(
   stationRaw: string
@@ -207,6 +228,38 @@ function sanitizeSnapshot(
   const numOrNull = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
 
+  const sanitizeConditions = (v: unknown): WeatherConditionCode[] =>
+    Array.isArray(v)
+      ? v.filter(
+          (item): item is WeatherConditionCode =>
+            typeof item === "string" && WEATHER_CONDITION_SET.has(item)
+        )
+      : [];
+
+  const sanitizeHourly = (v: unknown): WeatherHourlyPoint[] => {
+    if (!Array.isArray(v)) return [];
+    const out: WeatherHourlyPoint[] = [];
+    for (const item of v.slice(0, 12)) {
+      if (!item || typeof item !== "object") continue;
+      const obj = item as Record<string, unknown>;
+      const tempC = numOrNull(obj.tempC);
+      if (tempC === null) continue;
+      out.push({
+        timeIso: String(obj.timeIso ?? ""),
+        tempC,
+        dewPointC: numOrNull(obj.dewPointC),
+        humidityPct: numOrNull(obj.humidityPct),
+        windSpeedKt: numOrNull(obj.windSpeedKt) ?? 0,
+        windGustKt: numOrNull(obj.windGustKt),
+        windDirDeg: numOrNull(obj.windDirDeg),
+        popPct: numOrNull(obj.popPct) ?? 0,
+        shortForecast: String(obj.shortForecast ?? "").toUpperCase(),
+        conditionCodes: sanitizeConditions(obj.conditionCodes)
+      });
+    }
+    return out;
+  };
+
   const rawMetar = typeof raw.rawMetar === "string" ? raw.rawMetar.toUpperCase() : "";
   const windVariable =
     Boolean(raw.windVariable) || /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar);
@@ -217,6 +270,7 @@ function sanitizeSnapshot(
     lat: typeof raw.lat === "number" && Number.isFinite(raw.lat) ? raw.lat : defLat,
     lon: typeof raw.lon === "number" && Number.isFinite(raw.lon) ? raw.lon : defLon,
     tempC: numOrNull(raw.tempC),
+    dewPointC: numOrNull(raw.dewPointC),
     humidityPct: numOrNull(raw.humidityPct),
     windDirDeg: windVariable ? null : numOrNull(raw.windDirDeg),
     windVariable,
@@ -224,8 +278,12 @@ function sanitizeSnapshot(
     windGustKt: numOrNull(raw.windGustKt),
     altimeterInHg: numOrNull(raw.altimeterInHg),
     rawMetar,
+    conditionCodes: sanitizeConditions(raw.conditionCodes),
+    ...(typeof raw.attributionEnabled === "boolean"
+      ? { attributionEnabled: raw.attributionEnabled }
+      : {}),
     alerts: Array.isArray(raw.alerts) ? raw.alerts : [],
-    hourly: Array.isArray(raw.hourly) ? raw.hourly.slice(0, 12) : [],
+    hourly: sanitizeHourly(raw.hourly),
     fetchedAt:
       typeof raw.fetchedAt === "number" && Number.isFinite(raw.fetchedAt)
         ? raw.fetchedAt

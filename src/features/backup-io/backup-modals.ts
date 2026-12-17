@@ -299,7 +299,7 @@ export async function openCompanyPackPreviewModal(
           const fileNote = mkDiv(
             "backup-preview-file-meta slashed-nums",
             "company-pack-preview-meta",
-            `FILE: ${pkg.fileName.toUpperCase()} • ${diff.activeDocsCount} DOCS • ${diff.activeTasksCount} TASKS • ${diff.activePhonesCount} PHONE • ${diff.activeLinksCount} LINKS`
+            `FILE: ${pkg.fileName.toUpperCase()} • ${diff.activeDocsCount} DOCS • ${diff.activeTasksCount} TASKS • ${diff.activePhonesCount} PHONE • ${diff.activeLinksCount} LINKS • ${diff.activeWeatherAlertsCount} WEATHER ALERTS`
           );
 
           const cancelBtn = makeModalBtn("btn-company-pack-cancel", "btn-secondary", "CANCEL", () =>
@@ -498,7 +498,7 @@ export async function openRemoveMasterPackConfirmModal(): Promise<void> {
         "backup-preview-summary slashed-nums",
         "remove-pack-counts-summary"
       );
-      countsEl.textContent = `${counts.docs} DOCS, ${counts.tasks} TASKS, ${counts.lotoItems} LOTO ITEMS, ${counts.contactsAndLinks} CONTACTS/LINKS, ${counts.tails} TAILS`;
+      countsEl.textContent = `${counts.docs} DOCS, ${counts.tasks} TASKS, ${counts.lotoItems} LOTO ITEMS, ${counts.contactsAndLinks} CONTACTS/LINKS, ${counts.tails} TAILS, ${counts.weatherAlerts} WEATHER ALERTS`;
 
       const reassureEl = mkDiv(
         "modal-message",

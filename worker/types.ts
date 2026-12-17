@@ -18,6 +18,7 @@ export interface WorkerEnv {
   readonly APP_ENV?: string;
   readonly AERODATABOX_PROVIDER?: string;
   readonly FLIGHT_API_MIN_INTERVAL_MS?: string;
+  readonly WEATHERAPI_ATTRIBUTION_ENABLED?: string;
 
   readonly JWT_SECRET?: string;
   readonly ADMIN_JWT_SECRET?: string;
@@ -28,6 +29,7 @@ export interface WorkerEnv {
 
   readonly AERODATABOX_API_KEY?: string;
   readonly FLIGHTAWARE_API_KEY?: string;
+  readonly WEATHERAPI_API_KEY?: string;
   readonly REALTIME_APP_ID?: string;
   readonly REALTIME_APP_TOKEN?: string;
   readonly TURN_TOKEN_ID?: string;

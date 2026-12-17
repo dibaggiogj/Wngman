@@ -247,7 +247,8 @@ describe("Build Queue #16G (Q16G.1) — ETOPS Lock Release, REMOVE MASTER PACK P
       tasks: 1,
       lotoItems: 3,
       contactsAndLinks: 2,
-      tails: 2
+      tails: 2,
+      weatherAlerts: 0
     });
 
     await removeInstalledMasterPack();
@@ -331,7 +332,7 @@ describe("Build Queue #16G (Q16G.1) — ETOPS Lock Release, REMOVE MASTER PACK P
     // 4. Class 1 REMOVE MASTER PACK? modal renders exact counts + Blind-Reach buttons and removes pack
     await openRemoveMasterPackConfirmModal();
     expect(document.getElementById("remove-pack-counts-summary")?.textContent).toBe(
-      "2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS"
+      "2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS, 0 WEATHER ALERTS"
     );
     expect(document.getElementById("remove-pack-reassurance-copy")?.textContent).toContain(
       "PERSONAL ITEMS, WORK HISTORY & OPEN AIRCRAFT STAY UNTOUCHED"

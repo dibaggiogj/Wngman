@@ -36,6 +36,12 @@ import {
   type TaskConflictResolution,
   type TaskTemplateRecord
 } from "@entities/tasks/store";
+import {
+  COMPANY_WEATHER_ALERTS_IDB_KEY,
+  initCompanyWeatherAlertsStore,
+  type CompanyWeatherAlertRule,
+  type StoredCompanyWeatherAlertsRecord
+} from "@entities/weather-alerts/store";
 import type {
   InspectedCompanyPackPayload,
   ValidatedMasterPackManifest
@@ -406,6 +412,7 @@ export async function commitCompanyPackStoresTx(params: {
   readonly tasks: readonly TaskTemplateRecord[];
   readonly folders: readonly LocalDocFolder[];
   readonly docs: readonly LocalDocumentMeta[];
+  readonly weatherAlerts?: readonly CompanyWeatherAlertRule[];
   readonly nowMs: number;
 }): Promise<void> {
   await idbRunReadwriteTransaction(
@@ -436,6 +443,11 @@ export async function commitCompanyPackStoresTx(params: {
       if (params.localDocPrefs) profStore.put(params.localDocPrefs);
       profStore.put(params.rosterRecord);
       profStore.put(params.prefsRecord);
+      profStore.put({
+        key: COMPANY_WEATHER_ALERTS_IDB_KEY,
+        items: params.weatherAlerts ?? [],
+        updatedAt: params.nowMs
+      } satisfies StoredCompanyWeatherAlertsRecord);
       tx.objectStore(IDB_STORES.LOTO_CONFIG).put(params.lotoConfig);
       for (const [name, rows] of [
         [IDB_STORES.TASK_TEMPLATES, params.tasks],
@@ -455,6 +467,7 @@ export async function reloadCompanyPackStoresAndBroadcast(
 ): Promise<void> {
   await Promise.all([
     initCompanyPackPrefsStore(),
+    initCompanyWeatherAlertsStore(),
     initLotoConfigStore(),
     initTasksStore(),
     initPhoneBookStore(),

@@ -95,6 +95,11 @@ import {
 } from "@entities/toolkit/presets";
 import { initToolLayoutStore, sanitizeToolLayout } from "@entities/toolkit/store";
 import {
+  COMPANY_WEATHER_ALERTS_IDB_KEY,
+  initCompanyWeatherAlertsStore,
+  sanitizeCompanyWeatherAlertsForRestore
+} from "@entities/weather-alerts/store";
+import {
   initCompanyPackPrefsStore,
   normalizePackAta,
   planTaskTemplatesRestore,
@@ -497,6 +502,9 @@ export async function applyInspectedBackup(
       prefRec(ws?.phoneBook !== undefined, PHONE_BOOK_IDB_KEY, () => ({ items: sanitizePhoneBookForRestore(ws!.phoneBook!) })),
       prefRec(ws?.quickLinks !== undefined, QUICK_LINKS_IDB_KEY, () => ({ items: sanitizeQuickLinksForRestore(ws!.quickLinks!) })),
       prefRec(ws?.phoneLinksPackMeta !== undefined, PHONE_LINKS_PACK_META_IDB_KEY, () => ({ packs: sanitizePhoneLinksPackMetaForRestore(ws!.phoneLinksPackMeta!) })),
+      prefRec(ws?.companyWeatherAlerts !== undefined, COMPANY_WEATHER_ALERTS_IDB_KEY, () => ({
+        items: sanitizeCompanyWeatherAlertsForRestore(ws!.companyWeatherAlerts!, ws?.phoneLinksPackMeta?.[0]?.packId, nowMs)
+      })),
       nextCompanyRoster,
       nextCompanyEtopsPrefs,
       nextLocalDocPrefs
@@ -547,6 +555,7 @@ export async function applyInspectedBackup(
     }
     await Promise.all([
       initCompanyPackPrefsStore(),
+      initCompanyWeatherAlertsStore(),
       initWorkScreenTipsStore(),
       initKnownTailsStore(),
       initLotoConfigStore(),

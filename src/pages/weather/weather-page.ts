@@ -13,6 +13,7 @@ import {
   formatWeatherLastUpdated,
   formatWindGustValue,
   getCachedWeather,
+  initWeatherStore,
   type WeatherStationSnapshot
 } from "@entities/weather/store";
 import { openMechanicAppGuidePreview } from "@features/device-guides/device-guides";
@@ -424,6 +425,14 @@ export function mountWeatherPage(container: HTMLElement): void {
 
   const initialCached = getCachedWeather(getHomeStationIcao());
   renderSnapshot(initialCached);
+  if (!initialCached) {
+    void initWeatherStore(getHomeStationIcao()).then((hydrated) => {
+      if (hydrated && !fetchingNow) {
+        renderSnapshot(hydrated);
+        syncRadarIfVisible(hydrated);
+      }
+    });
+  }
   if (!container.classList.contains("hidden")) {
     syncRadarIfVisible(initialCached);
     resumeWeatherRadarLoop();

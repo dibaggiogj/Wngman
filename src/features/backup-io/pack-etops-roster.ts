@@ -44,7 +44,8 @@ export const PACK_DELTA_SECTIONS = [
   "tasks",
   "tail_roster",
   "loto_config",
-  "phone_links"
+  "phone_links",
+  "weather_alerts"
 ] as const;
 export type PackDeltaSectionId = (typeof PACK_DELTA_SECTIONS)[number];
 export type PackDeltaChangeKind = "added" | "updated" | "retired";

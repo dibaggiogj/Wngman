@@ -84,6 +84,11 @@ import {
   type ToolLayoutSnapshot
 } from "@entities/toolkit/store";
 import {
+  ensureCompanyWeatherAlertsLoaded,
+  exportCompanyWeatherAlertsSnapshot,
+  type CompanyWeatherAlertRule
+} from "@entities/weather-alerts/store";
+import {
   applyCompanyPackRestore,
   computeCompanyPackDiffPreview,
   type CompanyPackDiffPreview,
@@ -159,6 +164,7 @@ export interface WorkspaceBackupJson {
   readonly phoneLinksPackMeta?: readonly PhoneLinksPackCategoryMeta[];
   readonly companyFleetRoster?: readonly CompanyFleetRosterEntry[];
   readonly companyEtopsPrefs?: StoredCompanyEtopsPrefsRecord;
+  readonly companyWeatherAlerts?: readonly CompanyWeatherAlertRule[];
   readonly localDocPrefs?: LocalDocPrefsSnapshot;
   readonly favorites?: readonly FavoriteLobbyRecord[];
   readonly workHistory?: readonly WorkHistoryEntry[];
@@ -267,6 +273,7 @@ export function buildWorkspaceBackupPayload(options?: {
   const packMeta = exportPhoneLinksPackMetaSnapshot();
   const roster = getCompanyFleetRoster();
   const etopsPrefs = getCompanyEtopsPrefs();
+  const weatherAlerts = exportCompanyWeatherAlertsSnapshot();
 
   return {
     schema: "downlock_workspace_v2",
@@ -293,6 +300,7 @@ export function buildWorkspaceBackupPayload(options?: {
     ...(etopsPrefs.activePackId !== null || etopsPrefs.etopsControlManualOverride
       ? { companyEtopsPrefs: etopsPrefs }
       : {}),
+    ...(weatherAlerts.length ? { companyWeatherAlerts: weatherAlerts } : {}),
     ...(localDocPrefs ? { localDocPrefs } : {}),
     favorites,
     ...(options?.excludeWorkHistory ? {} : { workHistory: history })
@@ -310,7 +318,8 @@ async function loadAndBuildWorkspacePayload(
     initLocalDocPrefsStore(),
     ensurePhoneBookLoaded(),
     ensureQuickLinksLoaded(),
-    ensurePhoneLinksPackMetaLoaded()
+    ensurePhoneLinksPackMetaLoaded(),
+    ensureCompanyWeatherAlertsLoaded()
   ]);
   return buildWorkspaceBackupPayload({
     excludeWorkHistory,
