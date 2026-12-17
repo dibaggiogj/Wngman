@@ -224,9 +224,10 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     const otsRow = page.locator('.live-board-row[data-tail="N505DL"]');
     const helpRow = page.locator('.live-board-row[data-tail="N401AA"]');
     const greenRow = page.locator('.live-board-row[data-tail="N737SW"]');
-    await expect(otsRow.locator('.live-board-status-btn.is-ots [data-status-silhouette="warning"]')).toBeVisible();
-    await expect(helpRow.locator('.live-board-status-btn.is-help [data-status-silhouette="caution"]')).toBeVisible();
-    await expect(greenRow.locator(".live-board-status-btn")).toHaveCount(0);
+    await expect(otsRow).toHaveClass(/is-ots/);
+    await expect(helpRow).toHaveClass(/is-help/);
+    await expect(greenRow).toHaveClass(/is-green/);
+    await expect(page.locator("#live-board-panel .live-board-status-btn")).toHaveCount(0);
 
     // 3. WEATHER 44x44 Leaflet zoom controls & >60m staleness validity flag
     await page.click("#rail-btn-weather");

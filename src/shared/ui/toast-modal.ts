@@ -50,6 +50,7 @@ export interface CustomModalOptions {
   readonly titlePrimary?: string;
   readonly titleSecondary?: string;
   readonly titleConnector?: string;
+  readonly titleMeta?: string;
   readonly ariaLabel?: string;
   readonly size?: ModalSize;
   readonly hideHeader?: boolean;
@@ -356,6 +357,10 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
       setNonDanglingText(titleEl, headerTitle);
     }
 
+    const metaEl =
+      !isConfirmHeader && options.titleMeta
+        ? createDomEl("span", "modal-title-meta slashed-nums", options.titleMeta)
+        : null;
     const closeBtn = createDomBtn(
       "btn-secondary modal-close-x",
       "✕",
@@ -365,9 +370,14 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
     );
     if (!isConfirmHeader && options.headerActionsEl) {
       options.headerActionsEl.classList.add("modal-head-util-slot");
-      headEl.append(titleEl, options.headerActionsEl, closeBtn);
+      headEl.append(
+        titleEl,
+        ...(metaEl ? [metaEl] : []),
+        options.headerActionsEl,
+        closeBtn
+      );
     } else {
-      headEl.append(titleEl, closeBtn);
+      headEl.append(titleEl, ...(metaEl ? [metaEl] : []), closeBtn);
     }
     boxEl.appendChild(headEl);
   }

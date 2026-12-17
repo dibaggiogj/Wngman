@@ -372,6 +372,9 @@ input, select, textarea { accent-color: var(--accent); }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-ctrl); border: 1px solid var(--border-strong); background-color: var(--surface-2); color: var(--text); font-family: inherit; font-size: max(1rem, 16px); font-weight: 800; text-transform: uppercase; outline: none; transition: border-color var(--t-fast), background-color var(--t-fast); }
 textarea { min-height: 92px; resize: vertical; line-height: 1.4; }
 input[type="email"], input[type="password"] { text-transform: none; }
+body:not(.studio-mode-active) :is(textarea, .notepad-input-row input, .comms-input-row input, .ac-status-reason-input, .timer-desc-input, #loto-desc-input, #dictation-hud-loto-desc, #inp-task-loto-desc, .pdf-search-input, #inp-lib-doc-search, .lib-tasks-toolbar .docs-search-row input, .subpage-search-strip input, .lib-subview-host .docs-search-row input) { text-transform: none; }
+body:not(.studio-mode-active) input:not(.prose-free-text):not(.lib-url-input):not(.lib-copy-fallback-input)::placeholder,
+body:not(.studio-mode-active) textarea:not(.prose-free-text)::placeholder { text-transform: uppercase; }
 input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); cursor: pointer; }
 input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; filter: var(--date-picker-filter); }
 ::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
@@ -471,6 +474,9 @@ button:disabled { opacity: 1; cursor: not-allowed; background-color: var(--reces
 .modal-head-archetype-c > .modal-head-util-slot { margin-left: auto; padding-right: 12px; margin-right: 4px; border-right: 1px solid var(--border); display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .modal-head-util-btn { min-height: 44px; min-width: 44px; padding: 8px 11px; font-size: 0.74rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; }
 .modal-title { margin: 0; font-size: 0.98rem; font-weight: 900; letter-spacing: 0.05em; text-wrap: balance; min-width: 0; }
+.modal-head:has(> .modal-title-meta) { justify-content: flex-start; }
+.modal-title-meta { margin-right: auto; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.03em; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+.modal-head:has(> .modal-title-meta) > .modal-close-x { margin-left: auto; }
 .modal-close-x { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 1rem; flex-shrink: 0; }
 .modal-body { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; }
 .modal-box-fullscreen > .modal-body { padding: 0; overflow: hidden; }

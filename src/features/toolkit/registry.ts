@@ -47,7 +47,7 @@ const TOOL_DEFS: readonly (readonly [ToolId, string, UiIconName, string])[] = [
   ["electrical", "OHM'S LAW", "boltZap", "28V DC / 115V AC voltage, current, resistance & power solver (V/I/R/P)"],
   ["timer-stopwatch", "STOPWATCH", "stopwatch", "UTC drift-free split stopwatch with lap history & clipboard export"],
   ["ruler", "RULER", "ruler", "ID-card-calibrated on-screen inch (1/16\") & MM ruler"],
-  ["magnifier", "MAGNIFIER", "magnifier", "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze"]
+  ["magnifier", "MAGNIFIER", "magnifier", "1\u00d7\u20138\u00d7 rear-camera zoom with flashlight & freeze"]
 ];
 
 export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = TOOL_DEFS.map(

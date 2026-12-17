@@ -192,10 +192,10 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     });
     expect(toggles3Col).toBe(true);
 
-    // 2. CREW LOBBIES — DAL, unclipped [ UNLOCK ], compact room header @ 384px, SPEAKER: OFF, POCKET LOCK & SFU 410
+    // 2. CREW LOBBIES, unclipped [ UNLOCK ], compact room header @ 384px, SPEAKER: OFF, POCKET LOCK & SFU 410
     await page.setViewportSize({ width: 384, height: 744 });
     await page.click("#rail-btn-lobbies");
-    await expect(page.locator("#page-lobbies .lobbies-page-header h1")).toHaveText("CREW LOBBIES — DAL");
+    await expect(page.locator("#page-lobbies .lobbies-page-header h1")).toHaveText("CREW LOBBIES");
     const unlockBtn = page.locator("#btn-lobbies-unlock-code");
     await expectTouch44(unlockBtn, "CREW LOBBIES UNLOCK @ 384px");
     expect(await unlockBtn.evaluate((b) => b.scrollWidth > b.clientWidth + 1)).toBe(false);

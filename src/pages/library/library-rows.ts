@@ -17,13 +17,15 @@ import {
   openLibraryZipBackupModal
 } from "@pages/library/library-guide-modal";
 import {
-  createSortModeToggleButton, groupItemsByAta, type LibraryDocViewMode, type LibrarySortMode
+  createSortModeToggleButton,
+  groupItemsByAta,
+  renderLibraryFleetFilterTabs,
+  type LibraryDocViewMode,
+  type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
-import { sortFleetCodes } from "@shared/config/fleets";
 import {
   formatEtopsScopeG2Label, getEtopsScopeSortRank, type EtopsScopeValue
 } from "@shared/lib/etops-rules";
-import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
@@ -272,14 +274,14 @@ export function buildLibraryDocRow(
     if (folderPath) metaLine.appendChild(makeLibEl("span", "doc-folder-chip", folderPath));
   }
 
-  const effLabel = doc.isGeneral ? "GENERAL" : sortFleetCodes(doc.effectivity).join(" / ");
   const etopsG2 = doc.isGeneral ? "" : formatEtopsScopeG2Label(doc.etopsScope);
-  const ataParts = options.omitAta ? [] : [doc.ataChapter];
-  const summaryParts =
-    !options.omitAta && doc.ataChapter === effLabel
-      ? [...ataParts, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)]
-      : [...ataParts, effLabel, ...(etopsG2 ? [etopsG2] : []), formatByteSize(doc.fileSize)];
-  metaLine.appendChild(makeLibEl("span", "doc-meta-summary", summaryParts.join(" • ")));
+  const summaryParts = [
+    ...(options.omitAta ? [] : [doc.ataChapter]),
+    ...(etopsG2 ? [etopsG2] : [])
+  ];
+  if (summaryParts.length > 0) {
+    metaLine.appendChild(makeLibEl("span", "doc-meta-summary", summaryParts.join(" • ")));
+  }
 
   const openDoc = (): void => {
     void loadLazyChunk("DOC_VIEWER_MODAL", () =>
@@ -306,7 +308,8 @@ export function buildLibraryDocRow(
       .catch(() => showToast("DOCUMENT VIEWER UNAVAILABLE", "error"));
   };
 
-  main.append(titleLine, metaLine);
+  main.appendChild(titleLine);
+  if (metaLine.childElementCount > 0) main.appendChild(metaLine);
   main.addEventListener("click", openDoc);
   main.addEventListener("keydown", (ev: KeyboardEvent) => {
     if (!ev.repeat && (ev.key === "Enter" || ev.key === " ")) {
@@ -344,13 +347,12 @@ export function buildLibraryTaskRow(
   if (isCompany) titleLine.appendChild(createCompanyTagEl());
 
   const parts: string[] = options.omitAta ? [] : [task.ataChapter];
-  if (task.lotoSteps.length > 0) parts.push(`${task.lotoSteps.length} LOTO`);
-  if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
-  if (task.noteSteps.length > 0) parts.push(`${task.noteSteps.length} NOTE`);
-  parts.push(task.allFleets ? "ALL FLEETS" : sortFleetCodes(task.effectivity).join(" / "));
   const taskEtopsG2 = formatEtopsScopeG2Label(task.etopsScope);
   if (taskEtopsG2) parts.push(taskEtopsG2);
-  main.append(titleLine, makeLibEl("div", "doc-item-meta", parts.join(" • ")));
+  main.appendChild(titleLine);
+  if (parts.length > 0) {
+    main.appendChild(makeLibEl("div", "doc-item-meta", parts.join(" • ")));
+  }
 
   const onPrimaryTap = isCompany
     ? (): void => openCompanyTaskActionsSheet(task)
@@ -379,6 +381,9 @@ export function buildLibraryTaskRow(
 
 export interface RenderLibraryTasksPaneOptions {
   readonly hostEl: HTMLElement;
+  readonly getFilterPill: () => string;
+  readonly setFilterPill: (next: string) => void;
+  readonly expandedFilterOems: Set<string>;
   readonly getSearch: () => string;
   readonly setSearch: (next: string) => void;
   readonly getSort: () => LibrarySortMode;
@@ -390,6 +395,23 @@ export function renderLibraryTasksPane(
   options: RenderLibraryTasksPaneOptions
 ): void {
   const { hostEl, expandedAtas } = options;
+
+  const filterCard = makeLibEl("div", "lib-docs-filter-card");
+  const refreshTaskFilterBar = (): void => {
+    renderLibraryFleetFilterTabs({
+      container: filterCard,
+      activePill: options.getFilterPill(),
+      expandedOems: options.expandedFilterOems,
+      topPills: ["ALL"],
+      onSelectPill: (nextPill) => {
+        options.setFilterPill(nextPill);
+        refreshTaskFilterBar();
+        populateTasksList();
+      },
+      onRefresh: refreshTaskFilterBar
+    });
+  };
+  refreshTaskFilterBar();
 
   const tbCard = makeLibEl("div", "lib-tasks-toolbar");
   const searchRow = makeLibEl("div", "docs-search-row");
@@ -425,12 +447,16 @@ export function renderLibraryTasksPane(
     }
     tasksListHost.innerHTML = "";
     const q = options.getSearch().trim().toUpperCase();
+    const activeFleetPill = options.getFilterPill();
     const filtered = getAllTaskTemplates().filter(
       (t) =>
-        !q ||
-        t.title.includes(q) ||
-        t.ataChapter.includes(q) ||
-        formatEtopsScopeG2Label(t.etopsScope).includes(q)
+        (activeFleetPill === "ALL" ||
+          t.allFleets ||
+          t.effectivity.includes(activeFleetPill)) &&
+        (!q ||
+          t.title.includes(q) ||
+          t.ataChapter.includes(q) ||
+          formatEtopsScopeG2Label(t.etopsScope).includes(q))
     );
     if (filtered.length === 0) {
       const empty = makeLibEl("div", "empty-note");
@@ -454,7 +480,7 @@ export function renderLibraryTasksPane(
       groups: groupedTasks,
       isEtopsMode: sortMode === "etops",
       expandedKeys: expandedAtas,
-      countClassName: "toolbox-placement-tag",
+      countClassName: "pill",
       buildRow: (t) => buildLibraryTaskRow(t, { omitAta: sortMode === "ata" }),
       onRepopulate: populateTasksList
     });
@@ -472,7 +498,7 @@ export function renderLibraryTasksPane(
   taskSortCtrl.buttonEl.id = "btn-lib-task-sort";
   tbTop.append(newBtn, taskSortCtrl.buttonEl, cfgBtn);
   tbCard.append(searchRow, tbTop);
-  hostEl.append(tbCard, tasksListHost);
+  hostEl.append(filterCard, tbCard, tasksListHost);
 
   searchInput.addEventListener("input", () => {
     options.setSearch(searchInput.value);

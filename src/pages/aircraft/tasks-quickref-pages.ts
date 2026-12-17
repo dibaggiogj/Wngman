@@ -18,6 +18,7 @@ import {
   groupItemsByAta,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
+import { sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
@@ -192,12 +193,10 @@ function createTaskCardElement(
   titleEl.appendChild(tqEl("span", "doc-item-title", task.title));
   if (hasCompanyPackOwnership(task)) titleEl.appendChild(createAcCompanyTag());
 
-  const parts: string[] = omitAtaInMeta ? [] : [task.ataChapter];
-  if (task.lotoSteps.length > 0) parts.push(`${task.lotoSteps.length} LOTO`);
-  if (task.cowlSteps.length > 0) parts.push(`${task.cowlSteps.length} COWL/DOOR`);
-  if (task.noteSteps.length > 0) parts.push(`${task.noteSteps.length} NOTE`);
-  parts.push(task.allFleets ? "ALL FLEETS" : task.effectivity.join(" / "));
-  btn.append(titleEl, tqEl("div", "doc-item-meta", parts.join(" • ")));
+  btn.appendChild(titleEl);
+  if (!omitAtaInMeta) {
+    btn.appendChild(tqEl("div", "doc-item-meta", task.ataChapter));
+  }
   return btn;
 }
 
@@ -308,18 +307,27 @@ function openQuickRefDocActionsSheet(
   openCustomModal({
     id: "modal_quickref_doc_actions",
     title: "DOCUMENT ACTIONS",
+    ...(doc.kind !== "card" ? { titleMeta: formatByteSize(doc.fileSize) } : {}),
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const head = tqEl("div", "lib-sheet-item-head");
-      head.append(
+      const titleRow = tqEl("div", "doc-item-title-line");
+      titleRow.append(
         tqEl(
           "span",
           `pill pill-${doc.kind === "pdf" ? "red" : doc.kind === "image" ? "blue" : "amber"} doc-kind-badge`,
           kindBadge
         ),
         ...(isCompany ? [createAcCompanyTag()] : []),
-        tqEl("span", undefined, doc.title)
+        tqEl("span", "doc-item-title", doc.title)
+      );
+      const fleetsLine = doc.isGeneral
+        ? "GENERAL"
+        : sortFleetCodes(doc.effectivity).join(" / ") || "GENERAL";
+      head.append(
+        titleRow,
+        tqEl("div", "lib-sheet-item-fleets", fleetsLine)
       );
       const list = tqEl("div", "lib-action-sheet-list");
       list.appendChild(
@@ -402,11 +410,6 @@ function createQuickRefDocRow(
     ...(isCompany ? [createAcCompanyTag()] : [])
   );
 
-  const metaParts = omitAtaInMeta
-    ? [formatByteSize(doc.fileSize)]
-    : [doc.ataChapter, formatByteSize(doc.fileSize)];
-  const metaLine = tqEl("div", "doc-item-meta", metaParts.join(" • "));
-
   const shareCardLazy = (cardDoc: LocalDocumentMeta): void => {
     void loadLazyChunk("QR_SHARE_CARD", () => import("@features/qr-sync/qr-modals"))
       .then(({ shareQuickRefCardViaQrOrFile }) => shareQuickRefCardViaQrOrFile(cardDoc))
@@ -421,7 +424,10 @@ function createQuickRefDocRow(
       .catch(() => showToast("DOCUMENT VIEWER UNAVAILABLE", "error"));
   };
 
-  main.append(titleLine, metaLine);
+  main.appendChild(titleLine);
+  if (!omitAtaInMeta) {
+    main.appendChild(tqEl("div", "doc-item-meta", doc.ataChapter));
+  }
   main.addEventListener("click", openDoc);
   main.addEventListener("keydown", (ev: KeyboardEvent) => {
     if (!ev.repeat && (ev.key === "Enter" || ev.key === " ")) {

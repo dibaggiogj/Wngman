@@ -563,29 +563,20 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       }
     ]);
 
-    // 3. Compact display (<= 700px, 360x800): static 6-col grid + single-line crew "BROWN J, JONES M (6)" + >=44px icon-only ◆ opens STATUS DETAIL MODAL
+    // 3. Compact display (<= 700px, 360x800): static 5-col grid + single-line crew "BROWN J, JONES M (6)" + centered → arrow + 0 right-edge status buttons (row tap opens AIRCRAFT OVERVIEW directly)
     const n401Row = page.locator('.live-board-row[data-tail="N401AA"]');
     await expect(n401Row.locator(".live-board-crew-box")).toHaveText(
       "BROWN J, JONES M (6)"
     );
     await expect(n401Row.locator('[data-col-key="gate"]')).toHaveText("C19");
+    await expect(
+      n401Row.locator('[data-col-key="gate"] .live-board-seam-arrow svg.gate-ron-arrow-svg')
+    ).toBeVisible();
     await expect(n401Row.locator('[data-col-key="eta"]')).toHaveText("21:45");
-    const n401StatusBtn = n401Row.locator(".live-board-status-btn");
-    await expectTouch44(n401StatusBtn, "N401AA compact status btn");
+    await expect(page.locator("#live-board-panel .live-board-status-btn")).toHaveCount(0);
 
-    await n401StatusBtn.click();
-    const detailModal = page.locator(
-      '[data-modal-id="modal-live-board-status-detail"]'
-    );
-    await expect(detailModal).toBeVisible();
-    await expect(detailModal).toContainText("N401AA");
-    await expect(detailModal).toContainText("TUG / GSE");
-    await expect(detailModal).toContainText("BROWN J");
-    await expectTouch44(detailModal.locator("#btn-status-detail-close"));
-    await expectTouch44(detailModal.locator("#btn-status-detail-open-ac"));
-
-    // OPEN AIRCRAFT opens N401AA directly into Left Rail and triggers Crew-authenticated /api/flight
-    await detailModal.locator("#btn-status-detail-open-ac").click();
+    // Tapping anywhere on N401AA row opens AIRCRAFT OVERVIEW directly into Left Rail and triggers Crew-authenticated /api/flight
+    await n401Row.locator(".live-board-open-btn").click();
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
       "N401AA"
     );
@@ -594,7 +585,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       page.locator("#page-overview .ac-field-flight input")
     ).toHaveValue("AA1420");
 
-    // 4. Wide Display (> 700px: 844x390 & 834x1194): GATE / ETA columns + right-aligned icon-only ◆ button opening STATUS DETAIL MODAL
+    // 4. Wide Display (> 700px: 844x390 & 834x1194): GATE / ETA columns + centered → data arrow + 0 right-edge status buttons
     await page.click("#rail-btn-home");
     await expect(page.locator("#btn-live-board-refresh")).toBeEnabled();
     for (const wideVp of [
@@ -607,7 +598,7 @@ test.describe("DownLock HUD Build Queue #14 — LIVE BOARD, 700ms Hold Unificati
       ).toHaveText("GATE");
       await expect(n401Row.locator('[data-col-key="gate"]')).toHaveText("C19");
       await expect(n401Row.locator('[data-col-key="eta"]')).toHaveText("21:45");
-      await expectTouch44(n401StatusBtn, "N401AA wide status btn");
+      await expect(n401Row.locator(".live-board-status-btn")).toHaveCount(0);
     }
 
     // 5. Airplane Mode at 360x800: IndexedDB cached LIVE BOARD renders local 24h "OFFLINE - HH:MM"

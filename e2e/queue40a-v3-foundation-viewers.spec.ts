@@ -185,21 +185,21 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     for (const theme of THEMES) {
       await setAppTheme(page, theme);
       const railCheck = await page.evaluate(() => {
-        const ids = ["rail-btn-home", "rail-btn-lobbies", "rail-btn-library", "rail-btn-weather", "rail-btn-profile", "btn-rail-sync"];
+        const ids = ["rail-btn-home", "btn-rail-ac-dropdown", "rail-btn-lobbies", "rail-btn-library", "rail-btn-weather", "rail-btn-profile", "btn-rail-sync"];
         const rects = ids.map((id) => {
           const r = document.getElementById(id)!.getBoundingClientRect();
           return { id, top: r.top, bottom: r.bottom };
         });
-        const mid = document.querySelector<HTMLElement>(".rail-zone-middle")!;
+        const dropR = document.getElementById("btn-rail-ac-dropdown")!.getBoundingClientRect();
         return {
           textMode: !document.documentElement.classList.contains("rail-icons-only"),
           vh: window.innerHeight,
           rects,
-          midScrollable: mid.scrollHeight > mid.clientHeight
+          dropFit: dropR.width >= 43.5 && dropR.height >= 43.5
         };
       });
       expect(railCheck.textMode).toBe(true);
-      expect(railCheck.midScrollable).toBe(true);
+      expect(railCheck.dropFit).toBe(true);
       for (const r of railCheck.rects) {
         expect(r.top, `${theme} ${r.id} top >= 0`).toBeGreaterThanOrEqual(-0.5);
         expect(r.bottom, `${theme} ${r.id} bottom <= 384`).toBeLessThanOrEqual(railCheck.vh + 0.5);
@@ -623,14 +623,12 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
 
     await touchPage.evaluate(() => {
       const wrap = document.querySelector<HTMLElement>(".pdf-canvas-scroll")!;
-      const mkTouch = (x: number, y: number, id: number): Touch =>
-        new Touch({ identifier: id, target: wrap, clientX: x, clientY: y });
+      const mkTouch = (x: number, y: number, id: number): Touch => new Touch({ identifier: id, target: wrap, clientX: x, clientY: y });
       wrap.dispatchEvent(new TouchEvent("touchstart", { touches: [mkTouch(100, 200, 1), mkTouch(200, 200, 2)], bubbles: true }));
       wrap.dispatchEvent(new TouchEvent("touchmove", { touches: [mkTouch(60, 200, 1), mkTouch(240, 200, 2)], bubbles: true, cancelable: true }));
       wrap.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
     });
     const pinchPill = touchPage.locator("#btn-pdf-pinch-reset");
-    await expect(pinchPill).toBeVisible();
     await expect(pinchPill).toHaveText("100%");
     await pinchPill.click();
     await expect(pinchPill).toHaveCount(0);

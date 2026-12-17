@@ -34,6 +34,8 @@ import {
   openDocumentEditorModal,
   openTaskEditorModal
 } from "@pages/library/doc-task-modals";
+import { sortFleetCodes } from "@shared/config/fleets";
+import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
@@ -60,6 +62,20 @@ export const formatDocKindBadgeText = (kind: LocalDocKind): string =>
 export function createCompanyTagEl(): HTMLSpanElement {
   return makeLibEl("span", "toolbox-placement-tag company-pack-tag", "COMPANY");
 }
+
+function formatTaskStepSummary(t: TaskTemplateRecord): string | undefined {
+  const parts: string[] = [];
+  if (t.lotoSteps.length > 0) parts.push(`${t.lotoSteps.length} LOTO`);
+  if (t.cowlSteps.length > 0) parts.push(`${t.cowlSteps.length} COWL/DOOR`);
+  if (t.noteSteps.length > 0) parts.push(`${t.noteSteps.length} NOTE`);
+  return parts.join(" • ") || undefined;
+}
+
+const formatTaskFleetsLine = (t: TaskTemplateRecord): string =>
+  t.allFleets ? "ALL FLEETS" : sortFleetCodes(t.effectivity).join(" / ") || "ALL FLEETS";
+
+const formatDocFleetsLine = (d: LocalDocumentMeta): string =>
+  d.isGeneral ? "GENERAL" : sortFleetCodes(d.effectivity).join(" / ") || "GENERAL";
 
 export function buildOrderedFolderSelectOptions(): FolderSelectOption[] {
   const options: FolderSelectOption[] = [
@@ -381,13 +397,21 @@ export function duplicateCompanyCardWithToast(docId: string): void {
 }
 
 export function openPersonalTaskActionsSheet(task: TaskTemplateRecord): void {
+  const stepMeta = formatTaskStepSummary(task);
   openCustomModal({
     id: "modal_lib_task_actions",
     title: "TASK ACTIONS",
+    ...(stepMeta ? { titleMeta: stepMeta } : {}),
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const head = makeLibEl("div", "lib-sheet-item-head", task.title);
+      const head = makeLibEl("div", "lib-sheet-item-head");
+      const titleRow = makeLibEl("div", "doc-item-title-line");
+      titleRow.appendChild(makeLibEl("span", "doc-item-title", task.title));
+      head.append(
+        titleRow,
+        makeLibEl("div", "lib-sheet-item-fleets", formatTaskFleetsLine(task))
+      );
       const list = makeLibEl("div", "lib-action-sheet-list");
       list.append(
         makeSheetBtn(
@@ -440,14 +464,24 @@ export function openPersonalTaskActionsSheet(task: TaskTemplateRecord): void {
 }
 
 export function openCompanyTaskActionsSheet(task: TaskTemplateRecord): void {
+  const stepMeta = formatTaskStepSummary(task);
   openCustomModal({
     id: "modal_lib_company_task_actions",
     title: "TASK ACTIONS",
+    ...(stepMeta ? { titleMeta: stepMeta } : {}),
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const head = makeLibEl("div", "lib-sheet-item-head");
-      head.append(createCompanyTagEl(), makeLibEl("span", undefined, task.title));
+      const titleRow = makeLibEl("div", "doc-item-title-line");
+      titleRow.append(
+        createCompanyTagEl(),
+        makeLibEl("span", "doc-item-title", task.title)
+      );
+      head.append(
+        titleRow,
+        makeLibEl("div", "lib-sheet-item-fleets", formatTaskFleetsLine(task))
+      );
       const list = makeLibEl("div", "lib-action-sheet-list");
       list.append(
         makeSheetBtn(
@@ -474,18 +508,24 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
   const isCompany = hasCompanyPackOwnership(doc);
   openCustomModal({
     title: "DOCUMENT ACTIONS",
+    ...(doc.kind !== "card" ? { titleMeta: formatByteSize(doc.fileSize) } : {}),
     size: "sm",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
       const head = makeLibEl("div", "lib-sheet-item-head");
-      head.append(
+      const titleRow = makeLibEl("div", "doc-item-title-line");
+      titleRow.append(
         makeLibEl(
           "span",
           `pill pill-${doc.kind === "pdf" ? "red" : doc.kind === "image" ? "blue" : "amber"} doc-kind-badge`,
           formatDocKindBadgeText(doc.kind)
         ),
         ...(isCompany ? [createCompanyTagEl()] : []),
-        makeLibEl("span", undefined, doc.title)
+        makeLibEl("span", "doc-item-title", doc.title)
+      );
+      head.append(
+        titleRow,
+        makeLibEl("div", "lib-sheet-item-fleets", formatDocFleetsLine(doc))
       );
 
       const list = makeLibEl("div", "lib-action-sheet-list");

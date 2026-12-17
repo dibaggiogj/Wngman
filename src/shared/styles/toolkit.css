@@ -176,7 +176,20 @@
 
 /* CALC -> CUSTOM Tab, Dual-Mode Workspace, Editor & QR Preview */
 [data-modal-id="modal_tool_calc"] { align-items: flex-start; padding-top: max(14px, env(safe-area-inset-top, 0px)); }
-[data-modal-id="modal_tool_calc"] > .modal-box { min-height: min(512px, calc(92dvh - 24px)); }
+[data-modal-id="modal_tool_calc"] > .modal-box { min-height: min(476px, calc(92dvh - 24px)); }
+[data-modal-id="modal_tool_calc"] > .modal-box > .modal-body { gap: 8px; padding-top: 8px; padding-bottom: 10px; }
+
+/* DRILL / FRAC Locked Flex-Column Reference Table Scroll (>= 501px Height; Single Outer Scroll <= 500px) */
+@media (min-height: 501px) {
+  [data-modal-id="modal_tool_drill-frac"] > .modal-box { max-height: min(680px, 92dvh, calc(var(--vvh, 100dvh) - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
+  [data-modal-id="modal_tool_drill-frac"] > .modal-box > .modal-body { overflow: hidden; }
+  [data-modal-id="modal_tool_drill-frac"] > .modal-box > .modal-body > .tool-modal-stack { flex: 1 1 auto; flex-shrink: 1 !important; min-height: 0; overflow: hidden; }
+  [data-modal-id="modal_tool_drill-frac"] .tool-inputs-section,
+  [data-modal-id="modal_tool_drill-frac"] .tool-output-card { flex-shrink: 0; }
+  [data-modal-id="modal_tool_drill-frac"] .tool-results-col,
+  [data-modal-id="modal_tool_drill-frac"] .tool-diagrams-slot { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  [data-modal-id="modal_tool_drill-frac"] .tool-ref-table-wrap { flex: 1 1 auto; min-height: 96px; max-height: none; overflow-y: auto; }
+}
 .cc-gs, .cc-th, .cc-es { display: flex; flex-direction: column; gap: 10px; }
 .cc-wa { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; flex-shrink: 0; }
 .cc-hb, .cc-wab { min-width: 44px; min-height: 44px; height: 44px; padding: 0 10px; font-size: 0.75rem; font-weight: 900; white-space: nowrap; }
@@ -238,6 +251,7 @@
 @media (min-width: 720px) {
   [data-modal-id^="modal_tool_"]:not([data-modal-id="modal_tool_ruler"]) > .modal-box { --modal-tier-w: 780px; }
   .tool-modal-stack.is-two-col, .tool-two-col-bespoke { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 10px 14px; align-items: start; }
+  [data-modal-id="modal_tool_drill-frac"] .tool-modal-stack.is-two-col { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   [data-modal-id="modal_tool_spread-avg"] .tool-modal-stack.is-two-col { grid-template-columns: minmax(0, 1.32fr) minmax(210px, 0.78fr); }
   .tool-slot-top, .tool-slot-full { grid-column: 1 / -1; }
   .tool-inputs-section, .tool-results-col, .tool-col-stack { min-width: 0; }
@@ -249,6 +263,7 @@
 
 @media (max-height: 500px) {
   [data-modal-id="modal_tool_calc"] > .modal-box { min-height: 0; }
+  [data-modal-id="modal_tool_drill-frac"] .tool-ref-table-wrap { max-height: none; overflow-y: visible; }
   .tool-modal-stack, .tool-results-col, .tool-inputs-section, .tool-two-col-bespoke, .tool-col-stack { gap: 7px; }
   .tool-output-card { padding: 9px 10px; }
 }

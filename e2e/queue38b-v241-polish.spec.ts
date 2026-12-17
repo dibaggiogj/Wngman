@@ -11,14 +11,6 @@ const VIEWPORTS = [
 
 const THEMES = ["dark", "light", "stealth"] as const;
 
-function rectsOverlap2D(
-  a: { left: number; right: number; top: number; bottom: number },
-  b: { left: number; right: number; top: number; bottom: number },
-  tol = 0.75
-): boolean {
-  return a.left < b.right - tol && a.right > b.left + tol && a.top < b.bottom - tol && a.bottom > b.top + tol;
-}
-
 async function setAppTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
   await page.evaluate((t) => {
     document.documentElement.setAttribute("data-theme", t);
@@ -242,13 +234,7 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
               cellEtaAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-eta")!).textAlign
             };
 
-            const refreshRight = document.getElementById("btn-live-board-refresh")!.getBoundingClientRect().right;
             const n963 = document.querySelector<HTMLElement>('.live-board-row[data-tail="N963WN"]')!;
-            const n963Eta = n963.querySelector<HTMLElement>(".live-board-eta-text")!.getBoundingClientRect();
-            const n963Btn = n963.querySelector<HTMLElement>(".live-board-status-btn")!.getBoundingClientRect();
-            const n963Glyph = n963.querySelector<HTMLElement>(".live-board-status-glyph")!.getBoundingClientRect();
-            const n963Crew = n963.querySelector<HTMLElement>(".live-board-crew-box")!.getBoundingClientRect();
-
             const launcherSt = getComputedStyle(document.querySelector<HTMLElement>("#page-home .tail-launcher-card")!);
             const planeImg = document.querySelector<HTMLElement>("#page-home .ac-plane-divider-img")!.getBoundingClientRect();
             const sbBottom = document.getElementById("shift-board-card")!.getBoundingClientRect().bottom;
@@ -256,6 +242,10 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
             const npSt = getComputedStyle(document.querySelector<HTMLElement>("#page-home .notepad-card")!);
             const arrowBox = seamArrow!.getBoundingClientRect();
             const gateHeadBox = gateHead.getBoundingClientRect();
+            const rowCount = document.querySelectorAll(".live-board-row").length;
+            const rowArrowsAligned = Array.from(document.querySelectorAll<SVGElement>(".live-board-row .gate-ron-arrow-svg")).every(
+              (svg) => Math.abs((svg.getBoundingClientRect().left + svg.getBoundingClientRect().right) / 2 - (arrowBox.left + arrowBox.right) / 2) <= 1
+            );
 
             return {
               freshnessToAcDelta: Math.abs(syncLeft - (acHead.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(acHead).paddingLeft))),
@@ -271,11 +261,10 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
               seamArrowAriaHidden: seamArrowWrap.getAttribute("aria-hidden"),
               seamArrowCenterDelta: Math.abs((arrowBox.left + arrowBox.right) / 2 - gateHeadBox.right),
               dataRowArrowCount: document.querySelectorAll(".live-board-row .gate-ron-arrow-svg").length,
+              rowCount,
+              rowArrowsAligned,
+              hasRightStatusBtn: Boolean(n963.querySelector(".live-board-status-btn")),
               alignCheck,
-              n963RightSpineDelta: Math.abs(n963Btn.right - refreshRight),
-              n963GlyphCrewCenterDelta: Math.abs((n963Glyph.top + n963Glyph.bottom) / 2 - (n963Crew.top + n963Crew.bottom) / 2),
-              n963EtaRect: { left: n963Eta.left, right: n963Eta.right, top: n963Eta.top, bottom: n963Eta.bottom },
-              n963GlyphRect: { left: n963Glyph.left, right: n963Glyph.right, top: n963Glyph.top, bottom: n963Glyph.bottom },
               launcherFlat:
                 launcherSt.borderTopWidth === "0px" &&
                 launcherSt.borderLeftWidth === "0px" &&
@@ -300,7 +289,8 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           expect(boardAndHome.seamArrowPointerEvents).toBe("none");
           expect(boardAndHome.seamArrowAriaHidden).toBe("true");
           expect(boardAndHome.seamArrowCenterDelta, `GT->RON seam arrow centered @ ${ctx}`).toBeLessThanOrEqual(1.5);
-          expect(boardAndHome.dataRowArrowCount).toBe(0);
+          expect(boardAndHome.dataRowArrowCount).toBe(boardAndHome.rowCount);
+          expect(boardAndHome.rowArrowsAligned).toBe(true);
           expect(["left", "start"]).toContain(boardAndHome.alignCheck.tailAlign);
           expect(["left", "start"]).toContain(boardAndHome.alignCheck.typeAlign);
           expect(boardAndHome.alignCheck.gateJustify).toBe("center");
@@ -309,9 +299,7 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           expect(boardAndHome.alignCheck.cellGateAlign).toBe("center");
           expect(boardAndHome.alignCheck.cellRonAlign).toBe("center");
           expect(boardAndHome.alignCheck.cellEtaAlign).toBe("center");
-          expect(boardAndHome.n963RightSpineDelta, `alert right spine @ ${ctx}`).toBeLessThanOrEqual(1.5);
-          expect(boardAndHome.n963GlyphCrewCenterDelta, `alert vertical band center @ ${ctx}`).toBeLessThanOrEqual(2);
-          expect(rectsOverlap2D(boardAndHome.n963EtaRect, boardAndHome.n963GlyphRect)).toBe(false);
+          expect(boardAndHome.hasRightStatusBtn).toBe(false);
           expect(boardAndHome.launcherFlat).toBe(true);
           expect(boardAndHome.legacyDividers).toBe(0);
           expect(boardAndHome.planeRightDelta, `HOME inline 737 flush-right @ ${ctx}`).toBeLessThanOrEqual(1.5);
@@ -417,12 +405,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await page.click(".modal-close-x");
 
     await page.click("#tab-shift-board-live");
-    await page.locator('.live-board-row[data-tail="N963WN"] .live-board-status-btn').click();
-    const statusModal = page.locator('[data-modal-id="modal-live-board-status-detail"]');
-    await expect(statusModal).toContainText("DIBAGGIO G • 00:05");
-    await expect(statusModal).not.toContainText("00:05Z");
-    await expect(statusModal).not.toContainText("24:05");
-    await page.click("#btn-status-detail-close");
+    await expect(page.locator("#live-board-panel .live-board-status-btn")).toHaveCount(0);
+    await page.locator('.live-board-row[data-tail="N963WN"] .live-board-open-btn').click();
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N963WN");
 
     await page.click("#rail-btn-weather");
     await expect(page.locator("#page-weather .wx-offline-badge")).toHaveText(/^UPDATED • \d{2}:\d{2}$/);

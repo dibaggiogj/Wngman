@@ -19,8 +19,10 @@ import {
   cycleLibraryDocViewMode,
   formatDocViewToggleLabel,
   formatSortToggleLabel,
+  getLibraryFilterableFleets,
   groupActiveFleetsByManufacturer,
   renderLibraryDocFleetFilterTabs,
+  renderLibraryFleetFilterTabs,
   renderMultiFleetManufacturerSelector,
   toggleLibrarySortMode,
   type LibraryDocViewMode,
@@ -168,6 +170,23 @@ describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Tog
     crj700Btn.click();
     expect(isAll).toBe(false);
     expect(Array.from(selected)).toEqual(["CRJ-700"]);
+
+    // 4. Shared renderLibraryFleetFilterTabs supports TASKS (ALL-only top pill)
+    const taskFilterHost = document.createElement("div");
+    renderLibraryFleetFilterTabs({
+      container: taskFilterHost,
+      activePill: "GENERAL",
+      expandedOems: expanded,
+      topPills: ["ALL"],
+      onSelectPill: () => {},
+      onRefresh: () => {}
+    });
+    expect(
+      Array.from(taskFilterHost.querySelectorAll(".doc-filter-pill")).map((b) =>
+        b.textContent?.trim()
+      )
+    ).toEqual(["ALL"]);
+    expect(getLibraryFilterableFleets()).toEqual(["CRJ-700"]);
   });
 
   it("toggles single amber sort button between SORT: ATA and SORT: A-Z", () => {

@@ -373,9 +373,12 @@ test.describe("DownLock HUD Build Queue #31 — UI/UX Standards v2.2: Static 3-Z
     );
 
     await page.setViewportSize({ width: 844, height: 390 });
+    await expectTouch44(page.locator("#btn-rail-ac-dropdown"), "Landscape A/C dropdown @ 844x390");
+    await page.click("#btn-rail-ac-dropdown");
     const lastTailBtn = page.locator("#rail-ac-list .rail-ac-btn").nth(5);
     await lastTailBtn.scrollIntoViewIfNeeded();
     await expectTouch44(lastTailBtn, "6th tail reachable @ 844x390");
+    await page.click("#btn-rail-ac-dropdown");
 
     // 6. Engage Airplane Mode -> verify uniform 44x44px 2px-stroke [ ? ] triggers, zero 360px truncation, Class 2A dismissal, & 0 sub-page [ ? ]
     await page.setViewportSize({ width: 360, height: 800 });

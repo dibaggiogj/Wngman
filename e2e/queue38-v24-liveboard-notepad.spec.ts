@@ -15,19 +15,6 @@ const VIEWPORTS = [
 
 const THEMES = ["dark", "light", "stealth"] as const;
 
-function rectsOverlap2D(
-  a: { left: number; right: number; top: number; bottom: number },
-  b: { left: number; right: number; top: number; bottom: number },
-  tol = 0.75
-): boolean {
-  return (
-    a.left < b.right - tol &&
-    a.right > b.left + tol &&
-    a.top < b.bottom - tol &&
-    a.bottom > b.top + tol
-  );
-}
-
 async function setAppTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
   await page.evaluate((t) => {
     document.documentElement.setAttribute("data-theme", t);
@@ -306,23 +293,16 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
               document.querySelectorAll<HTMLElement>(".live-board-section-head")
             ).every((el) => Math.abs(el.getBoundingClientRect().width - sb.width) <= 2);
 
-            const box = (el: HTMLElement) => {
-              const b = el.getBoundingClientRect();
-              return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height };
-            };
+            const headArrow = document.querySelector<SVGElement>(".live-board-col-head .gate-ron-arrow-svg")!.getBoundingClientRect();
             const alertChecks = ["N8918Q", "N8710M"].map((tail) => {
               const row = document.querySelector<HTMLElement>(`.live-board-row[data-tail="${tail}"]`)!;
               const etaEl = row.querySelector<HTMLElement>(".live-board-eta-text")!;
-              const btnEl = row.querySelector<HTMLElement>(".live-board-status-btn")!;
-              const glyphEl = row.querySelector<HTMLElement>(".live-board-status-glyph")!;
+              const rowArrow = row.querySelector<SVGElement>(".gate-ron-arrow-svg")!.getBoundingClientRect();
               return {
                 tail,
-                btnText: btnEl.textContent?.trim() ?? "",
-                aria: btnEl.getAttribute("aria-label") ?? "",
+                hasRightStatusBtn: Boolean(row.querySelector(".live-board-status-btn")),
                 etaTruncated: etaEl.scrollWidth > etaEl.clientWidth + 1,
-                etaRect: box(etaEl),
-                btnRect: box(btnEl),
-                glyphRect: box(glyphEl)
+                arrowDeltaX: Math.abs((rowArrow.left + rowArrow.right) / 2 - (headArrow.left + headArrow.right) / 2)
               };
             });
 
@@ -347,13 +327,9 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
           expect(geo.livePanelMaxHeight).toBe("none");
 
           for (const ac of geo.alertChecks) {
-            expect(ac.btnText).toBe("");
-            expect(ac.aria).toContain(`details for ${ac.tail}`);
-            expect(ac.btnRect.width).toBeGreaterThanOrEqual(43.5);
-            expect(ac.btnRect.height).toBeGreaterThanOrEqual(43.5);
+            expect(ac.hasRightStatusBtn, `${ac.tail} retired right-edge status btn @ ${ctxLabel}`).toBe(false);
             expect(ac.etaTruncated, `${ac.tail} ETA untruncated @ ${ctxLabel}`).toBe(false);
-            expect(ac.glyphRect.top >= ac.etaRect.bottom - 0.5, `${ac.tail} glyph sits below ETA band @ ${ctxLabel}`).toBe(true);
-            expect(rectsOverlap2D(ac.etaRect, ac.glyphRect), `${ac.tail} zero ETA vs glyph overlap @ ${ctxLabel}`).toBe(false);
+            expect(ac.arrowDeltaX, `${ac.tail} Gate->RON arrow aligned @ ${ctxLabel}`).toBeLessThanOrEqual(1);
           }
         }
       }
@@ -383,12 +359,9 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     }
     await setAppTheme(page, "dark");
 
-    await page.locator('.live-board-row[data-tail="N8918Q"] .live-board-status-btn').click();
-    await expect(
-      page.locator('[data-modal-id="modal-live-board-status-detail"]')
-    ).toContainText("IDG #1 OIL FILTER");
-    await expect(page.locator("#page-home")).not.toHaveClass(/hidden/);
-    await page.click("#btn-status-detail-close");
+    await page.locator('.live-board-row[data-tail="N8918Q"] .live-board-open-btn').click();
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N8918Q");
+    await page.click("#rail-btn-home");
 
     // 5. Offline local 24h OFFLINE - HH:MM stamp + dynamic 5-column ETOPS CONTROL: HIDE switch
     await context.setOffline(true);

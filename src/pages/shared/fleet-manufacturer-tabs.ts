@@ -1,3 +1,4 @@
+import { getCompanyEtopsPrefs } from "@entities/profile/company-pack-prefs";
 import { getProfile } from "@entities/profile/store";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import {
@@ -261,30 +262,41 @@ export function renderMultiFleetManufacturerSelector(
   );
 }
 
-export interface LibraryDocFleetFilterOptions {
+export function getLibraryFilterableFleets(): readonly string[] {
+  const prefs = getCompanyEtopsPrefs();
+  return prefs.activePackId !== null && prefs.companyFleets.length > 0
+    ? prefs.companyFleets
+    : getProfile().myFleets.fleets;
+}
+
+export interface LibraryFleetFilterOptions {
   readonly container: HTMLElement;
   readonly activePill: string;
   readonly expandedOems: Set<string>;
+  readonly topPills?: readonly string[];
   readonly onSelectPill: (nextPill: string) => void;
   readonly onRefresh: () => void;
 }
 
-export function renderLibraryDocFleetFilterTabs(
-  options: LibraryDocFleetFilterOptions
+export type LibraryDocFleetFilterOptions = LibraryFleetFilterOptions;
+
+export function renderLibraryFleetFilterTabs(
+  options: LibraryFleetFilterOptions
 ): void {
   const { container, activePill, expandedOems } = options;
+  const topPills = options.topPills ?? ["ALL", "GENERAL"];
   container.innerHTML = "";
 
-  const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
+  const groups = groupActiveFleetsByManufacturer(getLibraryFilterableFleets());
   const validFleetSet = new Set<string>(groups.flatMap((g) => g.fleets));
   const resolvedPill =
-    activePill === "ALL" || activePill === "GENERAL" || validFleetSet.has(activePill)
+    topPills.includes(activePill) || validFleetSet.has(activePill)
       ? activePill
-      : "ALL";
+      : (topPills[0] ?? "ALL");
 
   const topRow = document.createElement("div");
   topRow.className = "docs-filter-row";
-  for (const topLabel of ["ALL", "GENERAL"] as const) {
+  for (const topLabel of topPills) {
     topRow.appendChild(
       mkFmBtn(
         resolvedPill === topLabel ? "doc-filter-pill active" : "doc-filter-pill",
@@ -309,3 +321,5 @@ export function renderLibraryDocFleetFilterTabs(
     (fl) => options.onSelectPill(fl)
   );
 }
+
+export const renderLibraryDocFleetFilterTabs = renderLibraryFleetFilterTabs;

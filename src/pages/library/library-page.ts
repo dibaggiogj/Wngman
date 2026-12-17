@@ -10,7 +10,7 @@ import {
   getLibraryDocsFiltered,
   hasAnyEtopsScopedDocuments
 } from "@entities/docs/store";
-import { getProfile } from "@entities/profile/store";
+import { onCompanyPackPrefsChange } from "@entities/profile/company-pack-prefs";
 import {
   consumeRequestedLibraryTab,
   requestLibraryTab,
@@ -39,8 +39,9 @@ import { renderLibraryToolboxPane } from "@pages/library/toolbox-tab";
 import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import {
   createDocViewModeToggleButton,
+  getLibraryFilterableFleets,
   groupActiveFleetsByManufacturer,
-  renderLibraryDocFleetFilterTabs,
+  renderLibraryFleetFilterTabs,
   type LibraryDocViewMode,
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
@@ -75,6 +76,8 @@ export function mountLibraryPage(container: HTMLElement): void {
 
   let taskSearch = "";
   let taskSort: LibrarySortMode = "ata";
+  let taskFilterPill = "ALL";
+  const expandedTaskFilterOems = new Set<string>();
   const expandedTaskAtas = new Set<string>([
     "71/72 POWERPLANT / ENG",
     "24 ELEC",
@@ -216,7 +219,7 @@ export function mountLibraryPage(container: HTMLElement): void {
       const ensureValidFilterPill = (): void => {
         if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
         const groups = groupActiveFleetsByManufacturer(
-          getProfile().myFleets.fleets
+          getLibraryFilterableFleets()
         );
         const validFleets = new Set<string>(groups.flatMap((g) => g.fleets));
         if (!validFleets.has(docFilterPill)) {
@@ -229,10 +232,11 @@ export function mountLibraryPage(container: HTMLElement): void {
       ensureValidFilterPill();
 
       const refreshDocFilterBar = (): void => {
-        renderLibraryDocFleetFilterTabs({
+        renderLibraryFleetFilterTabs({
           container: filterCard,
           activePill: docFilterPill,
           expandedOems: expandedDocFilterOems,
+          topPills: ["ALL", "GENERAL"],
           onSelectPill: (nextPill) => {
             docFilterPill = nextPill;
             if (nextPill !== "ALL" && nextPill !== "GENERAL") {
@@ -461,8 +465,33 @@ export function mountLibraryPage(container: HTMLElement): void {
       return;
     }
 
+    if (taskFilterPill !== "ALL") {
+      const validTaskFleets = new Set<string>(
+        groupActiveFleetsByManufacturer(getLibraryFilterableFleets()).flatMap(
+          (g) => g.fleets
+        )
+      );
+      if (!validTaskFleets.has(taskFilterPill)) {
+        taskFilterPill = "ALL";
+      } else {
+        expandedTaskFilterOems.add(
+          getFleetManufacturerId(taskFilterPill) || "OTHER_COMMERCIAL"
+        );
+      }
+    }
+
     renderLibraryTasksPane({
       hostEl: tabContentHost,
+      getFilterPill: () => taskFilterPill,
+      setFilterPill: (nextPill) => {
+        taskFilterPill = nextPill;
+        if (nextPill !== "ALL") {
+          expandedTaskFilterOems.add(
+            getFleetManufacturerId(nextPill) || "OTHER_COMMERCIAL"
+          );
+        }
+      },
+      expandedFilterOems: expandedTaskFilterOems,
       getSearch: () => taskSearch,
       setSearch: (next) => {
         taskSearch = next;
@@ -520,6 +549,7 @@ export function mountLibraryPage(container: HTMLElement): void {
     phoneLinksCtrl?.close();
   });
 
+  onCompanyPackPrefsChange(renderLibrary);
   onAppEvent("library_changed", renderLibrary);
   onAppEvent("profile_changed", renderLibrary);
   applyRequestedTabIfAny();
