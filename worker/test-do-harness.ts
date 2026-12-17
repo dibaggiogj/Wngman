@@ -1,6 +1,7 @@
 import { hashAdminPasswordPbkdf2 } from "./auth";
 import { GlobalAdminDO } from "./do-admin";
 import { CrewRoomDO } from "./do-crew-room";
+import { CrewSpaceDO } from "./do-crew-space";
 import { StationHubDO } from "./do-station-hub";
 import { InMemorySqlStorage } from "./test-sql-storage";
 import type { WorkerEnv } from "./types";
@@ -33,6 +34,7 @@ export class MockHibernatingSocket {
 
 export interface InspectableDoState {
   readonly state: DurableObjectState;
+  readonly sql: InMemorySqlStorage;
   readonly getAlarm: () => number | null;
   readonly getSockets: () => MockHibernatingSocket[];
   readonly flushWaitUntil: () => Promise<void>;
@@ -65,6 +67,7 @@ export function createMockDoState(): InspectableDoState {
 
   return {
     state,
+    sql,
     getAlarm: () => scheduledAlarm,
     getSockets: () => sockets,
     flushWaitUntil: async (): Promise<void> => {
@@ -196,11 +199,14 @@ export async function createStatefulWorkerEnv(options?: {
   readonly stats: {
     policyMapFetches: number;
     adminDoRequests: number;
+    adminDoWrites: number;
+    spaceDoRequests: number;
     apiSettingsReads: number;
     hubLiveBoardReads: number;
   };
   readonly hubsByName: Map<string, StationHubDO>;
   readonly roomsByName: Map<string, { do: CrewRoomDO; inspect: InspectableDoState }>;
+  readonly spacesByName: Map<string, { do: CrewSpaceDO; inspect: InspectableDoState }>;
 }> {
   const passwordHash = await hashAdminPasswordPbkdf2(
     "StrongLastPass!2026",
@@ -211,6 +217,8 @@ export async function createStatefulWorkerEnv(options?: {
   const stats = {
     policyMapFetches: 0,
     adminDoRequests: 0,
+    adminDoWrites: 0,
+    spaceDoRequests: 0,
     apiSettingsReads: 0,
     hubLiveBoardReads: 0
   };
@@ -219,15 +227,21 @@ export async function createStatefulWorkerEnv(options?: {
     string,
     { do: CrewRoomDO; inspect: InspectableDoState }
   >();
+  const spacesByName = new Map<
+    string,
+    { do: CrewSpaceDO; inspect: InspectableDoState }
+  >();
   let adminDoInstance: GlobalAdminDO | null = null;
+  let adminInspect: InspectableDoState | null = null;
   const envHolder: { current: WorkerEnv | null } = { current: null };
 
   const adminNs = {
     idFromName: (name: string) => ({ toString: () => name }),
     get: () => ({
       fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-        if (!adminDoInstance) {
-          adminDoInstance = new GlobalAdminDO(createMockDoState().state, envHolder.current!);
+        if (!adminDoInstance || !adminInspect) {
+          adminInspect = createMockDoState();
+          adminDoInstance = new GlobalAdminDO(adminInspect.state, envHolder.current!);
         }
         const req = input instanceof Request ? input : new Request(input.toString(), init);
         const p = new URL(req.url).pathname;
@@ -238,7 +252,28 @@ export async function createStatefulWorkerEnv(options?: {
         if (p === "/api-settings" && req.method === "GET") {
           stats.apiSettingsReads += 1;
         }
-        return adminDoInstance.fetch(req);
+        const writesBefore = adminInspect.sql.writeCount;
+        const res = await adminDoInstance.fetch(req);
+        stats.adminDoWrites += Math.max(0, adminInspect.sql.writeCount - writesBefore);
+        return res;
+      }
+    })
+  } as unknown as DurableObjectNamespace;
+
+  const spacesNs = {
+    idFromName: (name: string) => ({ toString: () => name }),
+    get: (id: { toString: () => string }) => ({
+      fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const key = id.toString();
+        let entry = spacesByName.get(key);
+        if (!entry) {
+          const inspect = createMockDoState();
+          entry = { do: new CrewSpaceDO(inspect.state, envHolder.current!), inspect };
+          spacesByName.set(key, entry);
+        }
+        const req = input instanceof Request ? input : new Request(input.toString(), init);
+        stats.spaceDoRequests += 1;
+        return entry.do.fetch(req);
       }
     })
   } as unknown as DurableObjectNamespace;
@@ -283,6 +318,7 @@ export async function createStatefulWorkerEnv(options?: {
     CREW_ROOMS: roomNs,
     STATION_HUBS: hubNs,
     GLOBAL_ADMIN: adminNs,
+    CREW_SPACES: spacesNs,
     APP_ENV: options?.appEnv ?? "production",
     JWT_SECRET: TEST_JWT_SECRET,
     ADMIN_JWT_SECRET: options?.adminJwtSecret ?? TEST_ADMIN_JWT_SECRET,
@@ -296,5 +332,5 @@ export async function createStatefulWorkerEnv(options?: {
   };
   envHolder.current = env;
 
-  return { env, stats, hubsByName, roomsByName };
+  return { env, stats, hubsByName, roomsByName, spacesByName };
 }

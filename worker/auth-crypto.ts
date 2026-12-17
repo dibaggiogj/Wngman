@@ -1,4 +1,9 @@
-import { normalizeAppEnv, type SignedTokenPayload } from "./types";
+import {
+  normalizeAppEnv,
+  type CrewSpaceType,
+  type PassType,
+  type SignedTokenPayload
+} from "./types";
 
 export const MAX_WORKERS_PBKDF2_ITERATIONS = 100_000;
 export const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -48,6 +53,19 @@ export function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
     diff |= a[i]! ^ b[i]!;
   }
   return diff === 0;
+}
+
+export async function sha256HexWebCrypto(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    toArrayBuffer(new TextEncoder().encode(input))
+  );
+  const bytes = new Uint8Array(digest);
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i]!.toString(16).padStart(2, "0");
+  }
+  return hex;
 }
 
 export async function importHmacSigningKey(jwtSecret: string): Promise<CryptoKey> {
@@ -136,6 +154,18 @@ export async function verifyDownLockToken(
       parsed.typ === "admin_session"
         ? parsed.typ
         : undefined;
+    const validPassType: PassType | undefined =
+      parsed.passType === "AUTO_TRIAL" ||
+      parsed.passType === "INDIVIDUAL" ||
+      parsed.passType === "SPONSORED"
+        ? parsed.passType
+        : undefined;
+    const validSpaceType: CrewSpaceType | undefined =
+      parsed.spaceType === "PERSONAL" ||
+      parsed.spaceType === "BYOP" ||
+      parsed.spaceType === "SPONSORED"
+        ? parsed.spaceType
+        : undefined;
     return {
       role: parsed.role,
       ...(validTyp ? { typ: validTyp } : {}),
@@ -147,6 +177,16 @@ export async function verifyDownLockToken(
         ? { g: parsed.g.trim().toUpperCase() }
         : {}),
       ...(typeof parsed.v === "number" ? { v: parsed.v } : {}),
+      ...(typeof parsed.passId === "string" && parsed.passId.trim()
+        ? { passId: parsed.passId.trim().toUpperCase() }
+        : {}),
+      ...(typeof parsed.passVer === "number" ? { passVer: parsed.passVer } : {}),
+      ...(validPassType ? { passType: validPassType } : {}),
+      ...(typeof parsed.spaceId === "string" && parsed.spaceId.trim()
+        ? { spaceId: parsed.spaceId.trim() }
+        : {}),
+      ...(typeof parsed.spaceVer === "number" ? { spaceVer: parsed.spaceVer } : {}),
+      ...(validSpaceType ? { spaceType: validSpaceType } : {}),
       ...(typeof parsed.email === "string" ? { email: parsed.email } : {}),
       ...(typeof parsed.deviceId === "string" ? { deviceId: parsed.deviceId } : {}),
       iat: typeof parsed.iat === "number" ? parsed.iat : 0,

@@ -14,6 +14,7 @@ export interface WorkerEnv {
   readonly CREW_ROOMS: DurableObjectNamespace;
   readonly STATION_HUBS: DurableObjectNamespace;
   readonly GLOBAL_ADMIN: DurableObjectNamespace;
+  readonly CREW_SPACES?: DurableObjectNamespace;
 
   readonly APP_ENV?: string;
   readonly AERODATABOX_PROVIDER?: string;
@@ -37,6 +38,34 @@ export interface WorkerEnv {
 }
 
 export type CrewGroupStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+export type PassType = "AUTO_TRIAL" | "INDIVIDUAL" | "SPONSORED";
+export type PassStatus = "active" | "expired" | "revoked";
+export type CrewSpaceType = "PERSONAL" | "BYOP" | "SPONSORED";
+export type TrialDurationDays = 90 | 60 | 30 | 14 | 0;
+
+export interface TrialSettingsRecord {
+  readonly durationDays: TrialDurationDays;
+  readonly spaceJoinVelocityCap30d: number;
+  readonly paidFirstThresholdPct: number;
+  readonly updatedAt: number;
+}
+
+export interface PassCountsSummary {
+  readonly AUTO_TRIAL: number;
+  readonly INDIVIDUAL: number;
+  readonly SPONSORED: number;
+}
+
+export interface CompactCrewSpacePolicy {
+  readonly spaceId: string;
+  readonly spaceType: "BYOP";
+  readonly creatorPassId: string;
+  readonly activeVersion: number;
+  readonly graceVersion: number | null;
+  readonly graceExpiresAt: number | null;
+  readonly frozen: boolean;
+  readonly unavailable?: boolean;
+}
 
 export interface SignedTokenPayload {
   readonly role: "crew" | "admin";
@@ -45,6 +74,12 @@ export interface SignedTokenPayload {
   readonly sv?: number;
   readonly g?: string;
   readonly v?: number;
+  readonly passId?: string;
+  readonly passVer?: number;
+  readonly passType?: PassType;
+  readonly spaceId?: string;
+  readonly spaceVer?: number;
+  readonly spaceType?: CrewSpaceType;
   readonly email?: string;
   readonly deviceId?: string;
   readonly iat: number;
@@ -131,6 +166,11 @@ export const STALE_AC_RETENTION_MS = 14 * 60 * 60 * 1000;
 export const LOBBY_IDLE_PRUNE_MS = 30 * 24 * 60 * 60 * 1000;
 export const ACTIVE_DEVICE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const GROUP_POLICY_CACHE_TTL_MS = 30 * 1000;
+export const SPACE_POLICY_CACHE_TTL_MS = 30 * 1000;
+export const PASS_INSPECT_CACHE_TTL_MS = 30 * 1000;
+export const TRIAL_SETTINGS_CACHE_TTL_MS = 60 * 1000;
+export const PASS_LINK_TTL_MS = 10 * 60 * 1000;
+export const DEV_ANCHOR_MAX_AGE_SEC = 34_560_000;
 export const API_SETTINGS_CACHE_TTL_MS = 60 * 1000;
 export const CREW_ROOM_POLICY_CHECK_MS = 30 * 1000;
 export const DEVICE_CHECKIN_THROTTLE_MS = 24 * 60 * 60 * 1000;
@@ -273,6 +313,41 @@ export function getAdminDoStub(env: WorkerEnv): DurableObjectStub {
   return wrapObservedDoStub(
     env.GLOBAL_ADMIN.get(env.GLOBAL_ADMIN.idFromName("global:admin")),
     "GlobalAdminDO"
+  );
+}
+
+export function getCrewSpaceStub(
+  env: WorkerEnv,
+  shardName: string
+): DurableObjectStub | null {
+  if (!env.CREW_SPACES) return null;
+  return wrapObservedDoStub(
+    env.CREW_SPACES.get(env.CREW_SPACES.idFromName(shardName)),
+    "CrewSpaceDO"
+  );
+}
+
+export function spaceIdToOperationalGroupId(
+  spaceIdRaw: string,
+  spaceType?: CrewSpaceType
+): string {
+  const trimmed = spaceIdRaw.trim();
+  if (
+    spaceType === "PERSONAL" ||
+    trimmed.toLowerCase().startsWith("personal:")
+  ) {
+    const rawPass = trimmed.replace(/^personal:/i, "").trim().toUpperCase();
+    const core = rawPass
+      .replace(/^PS_/, "")
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 20);
+    return core ? `P_${core}` : "P_PERSONAL";
+  }
+  return (
+    trimmed
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "")
+      .slice(0, 24) || "DEFAULT"
   );
 }
 

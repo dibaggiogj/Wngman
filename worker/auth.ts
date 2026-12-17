@@ -1,13 +1,21 @@
 import { timingSafeEqualStrings, verifyDownLockToken } from "./auth-crypto";
 import {
+  clearPassSpaceAuthCachesForTests,
+  evaluateSpacePolicyAccess,
+  getCachedCrewSpacePolicy,
+  getCachedPassInspection
+} from "./auth-space-policy";
+import {
   getAdminDoStub,
   normalizeAppEnv,
+  spaceIdToOperationalGroupId,
   type CompactPolicyMapDto,
   type SignedTokenPayload,
   type WorkerEnv
 } from "./types";
 
 export * from "./auth-crypto";
+export * from "./auth-space-policy";
 
 interface RateBucket {
   count: number;
@@ -98,6 +106,45 @@ export function evaluateGroupTokenAccess(
     return { ok: true, groupId: policy.groupId, isGrace: true, graceExpiresAt: policy.graceExpiresAt };
   }
   return { ok: false, status: 403, code: "CREW_TOKEN_REVOKED", error: "CREW QR ROTATED — SCAN UPDATED CREW QR" };
+}
+
+export async function evaluateUnifiedTenantPolicy(
+  env: WorkerEnv,
+  loadGroupPolicyMap: () => Promise<CompactPolicyMapDto>,
+  groupIdRaw: string,
+  tokenVersion: number | undefined,
+  nowMs = Date.now()
+): Promise<
+  | {
+      readonly ok: true;
+      readonly groupId: string;
+      readonly isGrace: boolean;
+      readonly graceExpiresAt: number | null;
+    }
+  | {
+      readonly ok: false;
+      readonly status: number;
+      readonly code: string;
+      readonly error: string;
+    }
+> {
+  const cleanGroup = groupIdRaw.trim().toUpperCase();
+  if (cleanGroup.startsWith("P_")) {
+    return { ok: true, groupId: cleanGroup, isGrace: false, graceExpiresAt: null };
+  }
+  if (cleanGroup.startsWith("SPC_")) {
+    const spacePolicy = await getCachedCrewSpacePolicy(env, cleanGroup, nowMs);
+    const check = evaluateSpacePolicyAccess(spacePolicy, tokenVersion, nowMs);
+    if (!check.ok) return check;
+    return {
+      ok: true,
+      groupId: check.spaceId,
+      isGrace: check.isGrace,
+      graceExpiresAt: check.graceExpiresAt
+    };
+  }
+  const policyMap = await loadGroupPolicyMap();
+  return evaluateGroupTokenAccess(policyMap, cleanGroup, tokenVersion, nowMs);
 }
 
 export async function verifyCrewRequest(
@@ -192,6 +239,80 @@ export async function verifyCrewRequest(
       status: 403,
       code: "CREW_TOKEN_INVALID",
       error: "INVALID OR EXPIRED CREW SESSION"
+    };
+  }
+
+  if (verified.passId) {
+    const inspect = await getCachedPassInspection(
+      env,
+      verified.passId,
+      pinnedDeviceId,
+      nowMs
+    );
+    if (inspect.unavailable) {
+      return {
+        ok: false,
+        status: 503,
+        code: "AUTH_UNAVAILABLE",
+        error: "PASS POLICY TEMPORARILY UNAVAILABLE"
+      };
+    }
+    if (
+      !inspect.found ||
+      !inspect.pass ||
+      !inspect.deviceBound ||
+      inspect.pass.status !== "active" ||
+      nowMs >= inspect.pass.expiresAt ||
+      (verified.passVer ?? 1) !== inspect.pass.passVer
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        code: "CREW_TOKEN_REVOKED",
+        error: "PASS EXPIRED OR REVOKED"
+      };
+    }
+
+    const spaceId = verified.spaceId || `personal:${verified.passId}`;
+    const spaceType = verified.spaceType ?? "PERSONAL";
+    if (spaceType === "BYOP") {
+      const spacePolicy = await getCachedCrewSpacePolicy(env, spaceId, nowMs);
+      const spaceCheck = evaluateSpacePolicyAccess(
+        spacePolicy,
+        verified.spaceVer,
+        nowMs
+      );
+      if (!spaceCheck.ok) return spaceCheck;
+      return {
+        ok: true,
+        payload: { ...verified, v: verified.spaceVer ?? 1 },
+        groupId: spaceIdToOperationalGroupId(spaceCheck.spaceId, "BYOP"),
+        isGrace: spaceCheck.isGrace,
+        graceExpiresAt: spaceCheck.graceExpiresAt
+      };
+    }
+    if (spaceType === "SPONSORED") {
+      const sponsoredCheck = evaluateGroupTokenAccess(
+        policyMap,
+        spaceId,
+        verified.spaceVer ?? verified.v,
+        nowMs
+      );
+      if (!sponsoredCheck.ok) return sponsoredCheck;
+      return {
+        ok: true,
+        payload: { ...verified, v: verified.spaceVer ?? verified.v ?? 1 },
+        groupId: sponsoredCheck.groupId,
+        isGrace: sponsoredCheck.isGrace,
+        graceExpiresAt: sponsoredCheck.graceExpiresAt
+      };
+    }
+    return {
+      ok: true,
+      payload: { ...verified, v: 1 },
+      groupId: spaceIdToOperationalGroupId(spaceId, "PERSONAL"),
+      isGrace: false,
+      graceExpiresAt: null
     };
   }
 
@@ -357,4 +478,5 @@ export function recordRateBucketFailure(
 
 export function clearEdgeRateLimitsForTests(): void {
   rateBuckets.clear();
+  clearPassSpaceAuthCachesForTests();
 }

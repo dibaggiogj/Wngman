@@ -1,4 +1,4 @@
-import { evaluateGroupTokenAccess } from "./auth";
+import { evaluateUnifiedTenantPolicy } from "./auth";
 import { sha256HexSync } from "./crew-group-policy";
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
@@ -192,9 +192,9 @@ export async function resolveCrewRoomWsUpgradeIdentity(
         )
       };
     }
-    const policyMap = await getCachedGroupPolicyMap(env, nowMs);
-    const access = evaluateGroupTokenAccess(
-      policyMap,
+    const access = await evaluateUnifiedTenantPolicy(
+      env,
+      () => getCachedGroupPolicyMap(env, nowMs),
       redeemed.groupId,
       redeemed.tokenVersion,
       nowMs

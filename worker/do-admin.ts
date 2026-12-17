@@ -8,6 +8,7 @@ import {
 } from "./crew-groups";
 import { handleAdminDoAuthSubroute } from "./do-admin-helpers";
 import { handleAdminDoLedgerSubroute } from "./do-admin-ledger";
+import { PassesRepo, handleAdminDoPassSubroute } from "./do-passes";
 import { runObservedDoFetch } from "./observability";
 import {
   jsonResponse,
@@ -28,6 +29,7 @@ export class GlobalAdminDO implements DurableObject {
   private readonly ctx: DurableObjectState;
   private readonly env: WorkerEnv;
   private readonly groupsRepo: CrewGroupsRepo;
+  private readonly passesRepo: PassesRepo;
 
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
@@ -61,6 +63,7 @@ export class GlobalAdminDO implements DurableObject {
       );
     `);
     this.groupsRepo = new CrewGroupsRepo(this.ctx.storage.sql);
+    this.passesRepo = new PassesRepo(this.ctx.storage.sql);
     this.groupsRepo.ensureDefaultGroupSeeded(
       this.getInviteMeta(),
       this.env.CREW_INVITE_CODE
@@ -297,6 +300,16 @@ export class GlobalAdminDO implements DurableObject {
         version: rotated.activeVersion,
         rotatedAt
       });
+    }
+
+    const passRes = await handleAdminDoPassSubroute(
+      path,
+      url,
+      request,
+      this.passesRepo
+    );
+    if (passRes) {
+      return passRes;
     }
 
     // 2. Flight API Quota Settings, Feedback Inbox, Cost Ledger & Summary

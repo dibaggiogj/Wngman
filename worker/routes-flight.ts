@@ -19,8 +19,10 @@ import {
 import {
   FlightLookupQuerySchema,
   getCachedApiSettings,
+  getCachedTrialSettings,
   type CompactApiSettingsDto
 } from "./flight-settings-cache";
+import { tagObservedErrorResponse } from "./observability";
 import { isAllowedFlightLookupStationIcao } from "./station-fleet-catalog";
 import {
   buildEnvCacheUrl,
@@ -263,6 +265,47 @@ export async function handleFlightLookupRoute(
   const force = parsedQuery.data.force === "1";
   const nowMs = Date.now();
   const envKey = normalizeAppEnv(env.APP_ENV);
+
+  // Paid-First AeroDataBox priority guard: degrade AUTO_TRIAL before monthly cap while INDIVIDUAL/SPONSORED/Queue #8 stay live
+  if (crewAuth.payload.passType === "AUTO_TRIAL") {
+    const trialSettings = await getCachedTrialSettings(env, nowMs);
+    const adminStub = getAdminDoStub(env);
+    const trialQuotaCheck = await adminStub
+      .fetch("https://internal/api-usage/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          units: 2,
+          groupId: crewAuth.groupId,
+          paidFirstThresholdPct: trialSettings.paidFirstThresholdPct
+        })
+      })
+      .then((r) => r.json() as Promise<{ allowed?: boolean; reason?: string }>)
+      .catch(() => ({ allowed: true, reason: "" }));
+    if (
+      !trialQuotaCheck.allowed &&
+      (trialQuotaCheck.reason === "trial_paid_first_threshold" ||
+        trialQuotaCheck.reason === "monthly_cap")
+    ) {
+      return tagObservedErrorResponse(
+        jsonResponse(
+          {
+            error:
+              "TRIAL LIVE FLIGHT LOOKUP PAUSED TO PRESERVE PAID QUOTA — ENTER FLIGHT DETAILS MANUALLY",
+            code: "TRIAL_FLIGHT_QUOTA_DEGRADED",
+            degradedToManual: true,
+            tail,
+            arrivalStation: toWorkerStation3(stationIcao),
+            status: "PARKED / MANUAL"
+          },
+          402,
+          request,
+          env.APP_ENV
+        ),
+        "TRIAL_FLIGHT_QUOTA_DEGRADED"
+      );
+    }
+  }
 
   // Warm / read 60s api-settings cache ahead of cooldown/cache checks
   const settings = await getCachedApiSettings(env, nowMs);

@@ -1,5 +1,6 @@
 import { GlobalAdminDO } from "./do-admin";
 import { CrewRoomDO } from "./do-crew-room";
+import { CrewSpaceDO } from "./do-crew-space";
 import { StationHubDO } from "./do-station-hub";
 import {
   emitWorkerErrorLog,
@@ -16,6 +17,8 @@ import {
   handleCrewUnlockRoute
 } from "./routes-comms";
 import { handleFlightLookupRoute } from "./routes-flight";
+import { handlePassRoutes } from "./routes-passes";
+import { handleCrewSpacesRoutes } from "./routes-spaces";
 import {
   handleFaaShardRoute,
   handleTileProxyRoute,
@@ -31,7 +34,7 @@ import {
   type WorkerEnv
 } from "./types";
 
-export { CrewRoomDO, GlobalAdminDO, StationHubDO };
+export { CrewRoomDO, CrewSpaceDO, GlobalAdminDO, StationHubDO };
 
 const MAX_JSON_BODY_BYTES = 65_536;
 
@@ -182,6 +185,14 @@ async function dispatchHttpRequest(
 
   if (path === "/api/crew/checkin" && request.method === "POST") {
     return await handleCrewCheckinRoute(request, url, env, ctx);
+  }
+
+  if (path.startsWith("/api/pass/")) {
+    return await handlePassRoutes(request, url, env);
+  }
+
+  if (path.startsWith("/api/spaces/")) {
+    return await handleCrewSpacesRoutes(request, url, env);
   }
 
   if (path.startsWith("/api/admin/")) {

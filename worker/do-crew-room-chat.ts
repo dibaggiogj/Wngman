@@ -1,5 +1,6 @@
-import { evaluateGroupTokenAccess } from "./auth";
+import { evaluateUnifiedTenantPolicy } from "./auth";
 import { getCachedGroupPolicyMap } from "./crew-groups";
+import type { CompactPolicyMapDto } from "./types";
 import {
   upsertCrewContributors,
   type StoredAircraftState
@@ -335,10 +336,13 @@ export async function ejectRevokedRoomSockets(params: {
     return { ejectedAny: false, lastGroup: "", lastRoom: "", lastStation: "" };
   }
 
-  const policyMap = await getCachedGroupPolicyMap(params.env, nowMs);
-  if (policyMap.unavailable) {
-    return { ejectedAny: false, lastGroup: "", lastRoom: "", lastStation: "" };
-  }
+  let lazyPolicyMap: CompactPolicyMapDto | null = null;
+  const loadGroupPolicyMap = async (): Promise<CompactPolicyMapDto> => {
+    if (!lazyPolicyMap) {
+      lazyPolicyMap = await getCachedGroupPolicyMap(params.env, nowMs);
+    }
+    return lazyPolicyMap;
+  };
   let ejectedAny = false;
   let lastGroup = "";
   let lastRoom = "";
@@ -347,12 +351,16 @@ export async function ejectRevokedRoomSockets(params: {
   for (const ws of params.sockets) {
     const att = ws.deserializeAttachment() as SocketAttachment | null;
     if (!att || att.superseded) continue;
-    const check = evaluateGroupTokenAccess(
-      policyMap,
+    const check = await evaluateUnifiedTenantPolicy(
+      params.env,
+      loadGroupPolicyMap,
       att.groupId,
       att.tokenVersion,
       nowMs
     );
+    if (!check.ok && check.status === 503) {
+      continue;
+    }
     if (!check.ok) {
       const revokedSfuSessionId = att.sfuSessionId;
       att.superseded = true;

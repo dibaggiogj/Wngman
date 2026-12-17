@@ -4,6 +4,7 @@ export type ObservedDoClass =
   | "CrewRoomDO"
   | "StationHubDO"
   | "GlobalAdminDO"
+  | "CrewSpaceDO"
   | null;
 
 export interface WorkerErrorLogEvent {
@@ -55,14 +56,25 @@ const EXACT_ALLOWED_ROUTES = new Set<string>([
   "/api/admin/crew-groups",
   "/api/admin/send-template",
   "/api/admin/crew-qr",
-  "/api/admin/rotate-crew"
+  "/api/admin/rotate-crew",
+  "/api/admin/trial-settings",
+  "/api/pass/challenge",
+  "/api/pass/trial",
+  "/api/pass/rehydrate",
+  "/api/pass/link-device",
+  "/api/pass/refresh",
+  "/api/spaces/create",
+  "/api/spaces/join",
+  "/api/spaces/rotate",
+  "/api/spaces/leave"
 ]);
 
 const SYNTHETIC_INTERNAL_ROUTES = new Set<string>([
   "scheduled:gridpoint_refresh",
   "do:crew_room",
   "do:station_hub",
-  "do:global_admin"
+  "do:global_admin",
+  "do:crew_space"
 ]);
 
 const PARAMETERIZED_ROUTE_RULES: ReadonlyArray<{
@@ -94,6 +106,14 @@ const PARAMETERIZED_ROUTE_RULES: ReadonlyArray<{
   {
     pattern: /^\/api\/admin\/costs\/[^/]+$/i,
     template: "/api/admin/costs/:id"
+  },
+  {
+    pattern: /^\/api\/pass\/[^/]+$/i,
+    template: "/api/pass/:action"
+  },
+  {
+    pattern: /^\/api\/spaces\/[^/]+$/i,
+    template: "/api/spaces/:action"
   }
 ];
 
@@ -223,6 +243,8 @@ export function defaultErrorCodeForStatus(status: number): string {
       return "BAD_REQUEST";
     case 401:
       return "UNAUTHORIZED";
+    case 402:
+      return "PAYMENT_REQUIRED";
     case 403:
       return "FORBIDDEN";
     case 404:
@@ -279,6 +301,7 @@ export function inferObservedDoClass(
   if (route === "do:crew_room") return "CrewRoomDO";
   if (route === "do:station_hub") return "StationHubDO";
   if (route === "do:global_admin") return "GlobalAdminDO";
+  if (route === "do:crew_space") return "CrewSpaceDO";
 
   if (
     errorCode === "FORBIDDEN_ORIGIN" ||
@@ -292,11 +315,15 @@ export function inferObservedDoClass(
   }
   if (
     route.startsWith("/api/admin/") ||
+    route.startsWith("/api/pass/") ||
     route === "/api/crew/unlock" ||
     route === "/api/crew/checkin" ||
     (route === "/api/feedback" && status >= 500)
   ) {
     return "GlobalAdminDO";
+  }
+  if (route.startsWith("/api/spaces/")) {
+    return "CrewSpaceDO";
   }
   if (
     route === "/api/room/status" ||
@@ -427,7 +454,8 @@ const DO_SYNTHETIC_ROUTE: Readonly<
 > = {
   CrewRoomDO: "do:crew_room",
   StationHubDO: "do:station_hub",
-  GlobalAdminDO: "do:global_admin"
+  GlobalAdminDO: "do:global_admin",
+  CrewSpaceDO: "do:crew_space"
 };
 
 export async function runObservedDoFetch(

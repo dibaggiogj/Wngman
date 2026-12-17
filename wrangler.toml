@@ -37,9 +37,17 @@ class_name = "StationHubDO"
 name = "GLOBAL_ADMIN"
 class_name = "GlobalAdminDO"
 
+[[durable_objects.bindings]]
+name = "CREW_SPACES"
+class_name = "CrewSpaceDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["CrewRoomDO", "StationHubDO", "GlobalAdminDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CrewSpaceDO"]
 
 [triggers]
 crons = ["0 8 * * 1"]
@@ -72,6 +80,10 @@ class_name = "StationHubDO"
 name = "GLOBAL_ADMIN"
 class_name = "GlobalAdminDO"
 
+[[env.staging.durable_objects.bindings]]
+name = "CREW_SPACES"
+class_name = "CrewSpaceDO"
+
 # ==========================================================================
 # PRODUCTION ENVIRONMENT (https://downlockhud.app/api/*)
 # ==========================================================================
@@ -100,3 +112,7 @@ class_name = "StationHubDO"
 [[env.production.durable_objects.bindings]]
 name = "GLOBAL_ADMIN"
 class_name = "GlobalAdminDO"
+
+[[env.production.durable_objects.bindings]]
+name = "CREW_SPACES"
+class_name = "CrewSpaceDO"

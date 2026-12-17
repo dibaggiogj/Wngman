@@ -135,6 +135,7 @@ export async function handleAdminDoLedgerSubroute(
       units?: number;
       kind?: "board" | "tail";
       groupId?: string;
+      paidFirstThresholdPct?: number;
     };
     const month = currentUtcMonthKey();
     const day = currentUtcDayKey();
@@ -167,6 +168,23 @@ export async function handleAdminDoLedgerSubroute(
         usage,
         settings
       });
+    }
+    if (
+      path === "/api-usage/check" &&
+      typeof body.paidFirstThresholdPct === "number"
+    ) {
+      const pct = Math.max(10, Math.min(100, body.paidFirstThresholdPct));
+      const trialUnitCeiling = Math.floor(
+        settings.monthlyUnitCap * (pct / 100)
+      );
+      if (usage.units + addUnits > trialUnitCeiling) {
+        return jsonResponse({
+          allowed: false,
+          reason: "trial_paid_first_threshold",
+          usage,
+          settings
+        });
+      }
     }
     if (groupDayUsage.units + addUnits > dailyBudget) {
       return jsonResponse({

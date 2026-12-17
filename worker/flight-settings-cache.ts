@@ -1,11 +1,15 @@
 import { z } from "zod";
+import { DEFAULT_TRIAL_SETTINGS } from "./do-passes";
 import {
   API_SETTINGS_CACHE_TTL_MS,
+  TRIAL_SETTINGS_CACHE_TTL_MS,
   buildEnvCacheUrl,
   getAdminDoStub,
   normalizeAppEnv,
   normalizeWorkerAircraftTail,
   type ApiSettingsRecord,
+  type TrialDurationDays,
+  type TrialSettingsRecord,
   type WorkerEnv
 } from "./types";
 
@@ -189,4 +193,138 @@ export async function invalidateApiSettingsCache(appEnv?: string): Promise<void>
 export function clearApiSettingsCacheForTests(): void {
   isolateApiSettingsByEnv.clear();
   inflightSettingsByEnv.clear();
+  isolateTrialSettingsByEnv.clear();
+  inflightTrialSettingsByEnv.clear();
+}
+
+const isolateTrialSettingsByEnv = new Map<
+  string,
+  {
+    readonly data: TrialSettingsRecord;
+    readonly expiresAt: number;
+  }
+>();
+const inflightTrialSettingsByEnv = new Map<
+  string,
+  Promise<TrialSettingsRecord>
+>();
+
+function normalizeTrialSettingsDto(
+  raw?: Partial<TrialSettingsRecord> | null
+): TrialSettingsRecord {
+  if (!raw) return DEFAULT_TRIAL_SETTINGS;
+  const dur = Number(raw.durationDays);
+  const validDur: TrialDurationDays =
+    dur === 90 || dur === 60 || dur === 30 || dur === 14 || dur === 0
+      ? dur
+      : 90;
+  return {
+    durationDays: validDur,
+    spaceJoinVelocityCap30d: Math.max(
+      2,
+      Math.min(500, Number(raw.spaceJoinVelocityCap30d) || 25)
+    ),
+    paidFirstThresholdPct: Math.max(
+      10,
+      Math.min(100, Number(raw.paidFirstThresholdPct) || 80)
+    ),
+    updatedAt: Number(raw.updatedAt) || 0
+  };
+}
+
+export async function getCachedTrialSettings(
+  env: WorkerEnv,
+  nowMs = Date.now()
+): Promise<TrialSettingsRecord> {
+  const envKey = normalizeAppEnv(env.APP_ENV);
+  const memHit = isolateTrialSettingsByEnv.get(envKey);
+  if (memHit && nowMs < memHit.expiresAt) {
+    return memHit.data;
+  }
+  const inflight = inflightTrialSettingsByEnv.get(envKey);
+  if (inflight) return inflight;
+
+  const fetchPromise = (async (): Promise<TrialSettingsRecord> => {
+    const edgeCache = getEdgeCache();
+    const cacheReq = new Request(
+      buildEnvCacheUrl(env.APP_ENV, "trial-settings/v1")
+    );
+    if (edgeCache) {
+      const hit = await edgeCache.match(cacheReq);
+      if (hit) {
+        const parsed = (await hit.json().catch(() => null)) as
+          | (Partial<TrialSettingsRecord> & { readonly cachedAt?: number })
+          | null;
+        if (parsed && typeof parsed === "object") {
+          const normalized = normalizeTrialSettingsDto(parsed);
+          isolateTrialSettingsByEnv.set(envKey, {
+            data: normalized,
+            expiresAt: nowMs + TRIAL_SETTINGS_CACHE_TTL_MS
+          });
+          return normalized;
+        }
+      }
+    }
+
+    const adminStub = getAdminDoStub(env);
+    const res = await adminStub
+      .fetch("https://internal/trial-settings")
+      .then((r) =>
+        r.ok
+          ? (r.json() as Promise<{ settings?: TrialSettingsRecord }>)
+          : null
+      )
+      .catch(() => null);
+    const normalized = normalizeTrialSettingsDto(res?.settings);
+    isolateTrialSettingsByEnv.set(envKey, {
+      data: normalized,
+      expiresAt: nowMs + TRIAL_SETTINGS_CACHE_TTL_MS
+    });
+    if (edgeCache && res?.settings) {
+      const maxAgeSec = Math.floor(TRIAL_SETTINGS_CACHE_TTL_MS / 1000);
+      await edgeCache
+        .put(
+          cacheReq,
+          new Response(JSON.stringify({ ...normalized, cachedAt: nowMs }), {
+            headers: {
+              "Content-Type": "application/json",
+              "Cache-Control": `public, max-age=${maxAgeSec}`
+            }
+          })
+        )
+        .catch(() => {});
+    }
+    return normalized;
+  })();
+
+  inflightTrialSettingsByEnv.set(envKey, fetchPromise);
+  try {
+    return await fetchPromise;
+  } finally {
+    if (inflightTrialSettingsByEnv.get(envKey) === fetchPromise) {
+      inflightTrialSettingsByEnv.delete(envKey);
+    }
+  }
+}
+
+export async function invalidateTrialSettingsCache(
+  appEnv?: string
+): Promise<void> {
+  if (appEnv !== undefined) {
+    isolateTrialSettingsByEnv.delete(normalizeAppEnv(appEnv));
+  } else {
+    isolateTrialSettingsByEnv.clear();
+  }
+  const edgeCache = getEdgeCache();
+  if (edgeCache) {
+    const envs =
+      appEnv !== undefined ? [appEnv] : ["production", "staging", "dev"];
+    await Promise.all(
+      envs.map((e) =>
+        edgeCache
+          .delete(new Request(buildEnvCacheUrl(e, "trial-settings/v1")))
+          .catch(() => {})
+      )
+    );
+  }
 }

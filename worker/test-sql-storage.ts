@@ -1,6 +1,11 @@
 import { tryExecAdminSqlQuery, type SqlRowObj } from "./test-sql-admin-tables";
+import {
+  createPassSpaceSqlTablesStore,
+  tryExecPassSpaceSqlQuery
+} from "./test-sql-pass-space-tables";
 
 export class InMemorySqlStorage {
+  public writeCount = 0;
   private readonly kv = new Map<string, string>();
   private readonly meta = new Map<string, string>();
   private readonly groups = new Map<string, SqlRowObj>();
@@ -11,6 +16,7 @@ export class InMemorySqlStorage {
   private readonly messagePings = new Map<string, SqlRowObj>();
   private readonly feedback = new Map<string, SqlRowObj>();
   private readonly costs = new Map<string, SqlRowObj>();
+  private readonly passSpace = createPassSpaceSqlTablesStore();
 
   public exec<T extends Record<string, SqlStorageValue>>(
     queryRaw: string,
@@ -28,6 +34,13 @@ export class InMemorySqlStorage {
       q.startsWith("ALTER TABLE")
     ) {
       return [];
+    }
+    if (
+      q.startsWith("INSERT ") ||
+      q.startsWith("UPDATE ") ||
+      q.startsWith("DELETE ")
+    ) {
+      this.writeCount += 1;
     }
 
     // kv_store & meta
@@ -61,6 +74,11 @@ export class InMemorySqlStorage {
     });
     if (adminResult !== null) {
       return adminResult;
+    }
+
+    const passSpaceResult = tryExecPassSpaceSqlQuery(q, b, this.passSpace);
+    if (passSpaceResult !== null) {
+      return passSpaceResult;
     }
 
     // room_summary (StationHubDO)
