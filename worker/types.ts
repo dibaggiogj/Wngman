@@ -23,6 +23,9 @@ export interface WorkerEnv {
 
   readonly JWT_SECRET?: string;
   readonly ADMIN_JWT_SECRET?: string;
+  readonly PORTAL_JWT_SECRET?: string;
+  readonly SSO_ENCRYPTION_KEY?: string;
+  readonly POSTMARK_SERVER_TOKEN?: string;
   readonly CREW_INVITE_CODE?: string;
   readonly ADMIN_EMAILS?: string;
   readonly ADMIN_PASSWORD_HASH?: string;
@@ -42,6 +45,27 @@ export type PassType = "AUTO_TRIAL" | "INDIVIDUAL" | "SPONSORED";
 export type PassStatus = "active" | "expired" | "revoked";
 export type CrewSpaceType = "PERSONAL" | "BYOP" | "SPONSORED";
 export type TrialDurationDays = 90 | 60 | 30 | 14 | 0;
+
+export type PortalRole = "ORG_ADMIN" | "STATION_ADMIN" | "PACK_AUDITOR";
+export type PortalUserStatus = "INVITED" | "ACTIVE" | "DISABLED";
+export type PortalAuthProvider = "password_totp" | "oidc_sso";
+export type OrgStatus = "ACTIVE" | "SUSPENDED";
+export type PackReleasePolicy = "STRICT_QA_AUDIT" | "STREAMLINED";
+
+export interface OrgPublicSigningKeyDto {
+  readonly keyId: string;
+  readonly publicKeySpkiB64: string;
+  readonly createdAt: number;
+  readonly retiredAt?: number | null;
+}
+
+export interface OrgTrustAnchorDto {
+  readonly orgId: string;
+  readonly orgName: string;
+  readonly packReleasePolicy: PackReleasePolicy;
+  readonly activeKey: OrgPublicSigningKeyDto | null;
+  readonly retiredKeys: readonly OrgPublicSigningKeyDto[];
+}
 
 export interface TrialSettingsRecord {
   readonly durationDays: TrialDurationDays;
@@ -68,8 +92,12 @@ export interface CompactCrewSpacePolicy {
 }
 
 export interface SignedTokenPayload {
-  readonly role: "crew" | "admin";
-  readonly typ?: "crew_invite" | "crew_session" | "admin_session";
+  readonly role: "crew" | "admin" | "portal";
+  readonly typ?:
+    | "crew_invite"
+    | "crew_session"
+    | "admin_session"
+    | "portal_session";
   readonly env?: string;
   readonly sv?: number;
   readonly g?: string;
@@ -80,6 +108,9 @@ export interface SignedTokenPayload {
   readonly spaceId?: string;
   readonly spaceVer?: number;
   readonly spaceType?: CrewSpaceType;
+  readonly uid?: string;
+  readonly orgId?: string;
+  readonly pRole?: PortalRole;
   readonly email?: string;
   readonly deviceId?: string;
   readonly iat: number;
@@ -93,6 +124,7 @@ export interface CompactGroupPolicy {
   readonly graceVersion: number | null;
   readonly graceExpiresAt: number | null;
   readonly status: CrewGroupStatus;
+  readonly orgTrust?: OrgTrustAnchorDto | null;
 }
 
 export interface CompactPolicyMapDto {
@@ -267,7 +299,7 @@ export function buildCorsHeaders(
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers":
-      "Content-Type, Accept, X-DownLock-Crew-Token, X-DownLock-Admin-Token, X-DownLock-Device-Id, X-Request-Id",
+      "Content-Type, Accept, X-DownLock-Crew-Token, X-DownLock-Admin-Token, X-DownLock-Portal-Token, X-DownLock-Device-Id, X-Request-Id",
     "Access-Control-Expose-Headers": "X-Request-Id",
     "Access-Control-Max-Age": "86400",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",

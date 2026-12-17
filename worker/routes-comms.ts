@@ -27,6 +27,7 @@ import {
   jsonResponse,
   normalizeAppEnv,
   normalizeWorkerStationIcao,
+  type OrgTrustAnchorDto,
   type WorkerEnv
 } from "./types";
 
@@ -145,7 +146,9 @@ export async function handleCrewUnlockRoute(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(doPayload)
   });
-  const result = (await doRes.json()) as RedeemUnlockResult;
+  const result = (await doRes.json()) as RedeemUnlockResult & {
+    readonly orgTrust?: OrgTrustAnchorDto | null;
+  };
 
   if (!result.ok) {
     if (
@@ -207,7 +210,8 @@ export async function handleCrewUnlockRoute(
       groupId: result.groupId,
       version: result.version,
       isGrace: result.isGrace,
-      graceExpiresAt: result.graceExpiresAt
+      graceExpiresAt: result.graceExpiresAt,
+      orgTrust: result.orgTrust ?? null
     },
     200,
     request,
@@ -239,6 +243,8 @@ export async function handleCrewCheckinRoute(
     return errorJson("CHECKIN RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
+  const orgTrust = policyMap.groups[auth.groupId]?.orgTrust ?? null;
+
   if (
     await shouldThrottleDeviceCheckin(
       auth.groupId,
@@ -248,7 +254,12 @@ export async function handleCrewCheckinRoute(
       ctx
     )
   ) {
-    return jsonResponse({ ok: true, throttled: true }, 200, request, env.APP_ENV);
+    return jsonResponse(
+      { ok: true, throttled: true, ...(orgTrust ? { orgTrust } : {}) },
+      200,
+      request,
+      env.APP_ENV
+    );
   }
 
   const adminStub = getAdminDoStub(env);
@@ -264,7 +275,12 @@ export async function handleCrewCheckinRoute(
   } else {
     await checkinWrite;
   }
-  return jsonResponse({ ok: true, throttled: false }, 200, request, env.APP_ENV);
+  return jsonResponse(
+    { ok: true, throttled: false, ...(orgTrust ? { orgTrust } : {}) },
+    200,
+    request,
+    env.APP_ENV
+  );
 }
 
 export async function handleCommsAndVoiceRoutes(

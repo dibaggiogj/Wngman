@@ -3,6 +3,10 @@ import {
   createPassSpaceSqlTablesStore,
   tryExecPassSpaceSqlQuery
 } from "./test-sql-pass-space-tables";
+import {
+  createPortalSqlTablesStore,
+  tryExecPortalSqlQuery
+} from "./test-sql-portal-tables";
 
 export class InMemorySqlStorage {
   public writeCount = 0;
@@ -17,6 +21,7 @@ export class InMemorySqlStorage {
   private readonly feedback = new Map<string, SqlRowObj>();
   private readonly costs = new Map<string, SqlRowObj>();
   private readonly passSpace = createPassSpaceSqlTablesStore();
+  private readonly portal = createPortalSqlTablesStore();
 
   public exec<T extends Record<string, SqlStorageValue>>(
     queryRaw: string,
@@ -79,6 +84,11 @@ export class InMemorySqlStorage {
     const passSpaceResult = tryExecPassSpaceSqlQuery(q, b, this.passSpace);
     if (passSpaceResult !== null) {
       return passSpaceResult;
+    }
+
+    const portalResult = tryExecPortalSqlQuery(q, b, this.portal);
+    if (portalResult !== null) {
+      return portalResult;
     }
 
     // room_summary (StationHubDO)

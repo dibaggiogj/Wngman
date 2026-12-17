@@ -9,9 +9,12 @@ import {
 import { handleAdminDoAuthSubroute } from "./do-admin-helpers";
 import { handleAdminDoLedgerSubroute } from "./do-admin-ledger";
 import { PassesRepo, handleAdminDoPassSubroute } from "./do-passes";
+import { PortalRepo } from "./do-portal";
+import { handleAdminDoPortalSubroute } from "./do-portal-http";
 import { runObservedDoFetch } from "./observability";
 import {
   jsonResponse,
+  type CompactGroupPolicy,
   type SendTemplateRecord,
   type WorkerEnv
 } from "./types";
@@ -30,6 +33,7 @@ export class GlobalAdminDO implements DurableObject {
   private readonly env: WorkerEnv;
   private readonly groupsRepo: CrewGroupsRepo;
   private readonly passesRepo: PassesRepo;
+  private readonly portalRepo: PortalRepo;
 
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
@@ -64,6 +68,7 @@ export class GlobalAdminDO implements DurableObject {
     `);
     this.groupsRepo = new CrewGroupsRepo(this.ctx.storage.sql);
     this.passesRepo = new PassesRepo(this.ctx.storage.sql);
+    this.portalRepo = new PortalRepo(this.ctx.storage.sql);
     this.groupsRepo.ensureDefaultGroupSeeded(
       this.getInviteMeta(),
       this.env.CREW_INVITE_CODE
@@ -122,7 +127,24 @@ export class GlobalAdminDO implements DurableObject {
 
     // 1. Multi-Group Crew Access, Policy Map, Check-In & Send Template
     if (path === "/groups/policy-map" && request.method === "GET") {
-      return jsonResponse(this.groupsRepo.getCompactPolicyMap());
+      const baseMap = this.groupsRepo.getCompactPolicyMap();
+      const orgMap = this.portalRepo.getOrgTrustByGroupIdMap();
+      if (orgMap.size === 0) return jsonResponse(baseMap);
+      const mergedGroups: Record<string, CompactGroupPolicy> = {};
+      for (const [gid, gp] of Object.entries(baseMap.groups)) {
+        const orgInfo = orgMap.get(gid);
+        mergedGroups[gid] = orgInfo
+          ? {
+              ...gp,
+              status: orgInfo.orgStatus === "SUSPENDED" ? "SUSPENDED" : gp.status,
+              orgTrust: orgInfo.trust
+            }
+          : gp;
+      }
+      return jsonResponse({
+        defaultGroupId: baseMap.defaultGroupId,
+        groups: mergedGroups
+      });
     }
 
     if (path === "/groups/unlock" && request.method === "POST") {
@@ -136,6 +158,19 @@ export class GlobalAdminDO implements DurableObject {
         confirmSwitch?: boolean;
         nowMs?: number;
       };
+      const candidateGroupId =
+        body.mode === "qr"
+          ? (body.groupId ?? defRow.group_id).trim().toUpperCase()
+          : this.groupsRepo.findGroupIdByBackupCode(body.backupCode);
+      if (candidateGroupId) {
+        const orgGate = this.portalRepo.checkGroupOrgUnlockGate(
+          candidateGroupId,
+          body.deviceId
+        );
+        if (!orgGate.ok) {
+          return jsonResponse(orgGate, orgGate.status);
+        }
+      }
       const res = this.groupsRepo.redeemUnlock({
         mode: body.mode === "qr" ? "qr" : "code",
         ...(body.groupId !== undefined ? { groupId: body.groupId } : {}),
@@ -146,7 +181,17 @@ export class GlobalAdminDO implements DurableObject {
         ...(body.confirmSwitch !== undefined ? { confirmSwitch: body.confirmSwitch } : {}),
         ...(body.nowMs !== undefined ? { nowMs: body.nowMs } : {})
       });
-      return jsonResponse(res, res.ok ? 200 : res.status);
+      if (!res.ok || res.requiresSwitchConfirm) {
+        return jsonResponse(res, res.ok ? 200 : res.status);
+      }
+      const resolvedGate = this.portalRepo.checkGroupOrgUnlockGate(
+        res.groupId,
+        body.deviceId
+      );
+      return jsonResponse({
+        ...res,
+        orgTrust: resolvedGate.ok ? resolvedGate.orgTrust : null
+      });
     }
 
     if (path === "/groups/checkin" && request.method === "POST") {
@@ -300,6 +345,17 @@ export class GlobalAdminDO implements DurableObject {
         version: rotated.activeVersion,
         rotatedAt
       });
+    }
+
+    const portalRes = await handleAdminDoPortalSubroute({
+      path,
+      request,
+      env: this.env,
+      portalRepo: this.portalRepo,
+      groupsRepo: this.groupsRepo
+    });
+    if (portalRes) {
+      return portalRes;
     }
 
     const passRes = await handleAdminDoPassSubroute(

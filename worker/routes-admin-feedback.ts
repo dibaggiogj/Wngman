@@ -23,6 +23,7 @@ import {
   invalidateTrialSettingsCache
 } from "./flight-settings-cache";
 import { handleAdminCrewGroupSubroutes } from "./routes-admin-groups";
+import { handleAdminOrgSubroutes } from "./routes-admin-orgs";
 import {
   errorJson,
   getAdminDoStub,
@@ -404,6 +405,18 @@ export async function handleAdminRoutes(
   });
   if (groupRes) {
     return groupRes;
+  }
+
+  // Delegated Airline Organization Provisioning & Break-Glass Subroutes
+  const orgRes = await handleAdminOrgSubroutes({
+    path,
+    request,
+    env,
+    stub,
+    ownerEmail: adminCheck.email
+  });
+  if (orgRes) {
+    return orgRes;
   }
 
   return errorJson("ADMIN ROUTE NOT FOUND", "NOT_FOUND", 404, request, env.APP_ENV);

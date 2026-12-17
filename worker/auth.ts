@@ -355,6 +355,14 @@ export async function verifyAdminRequest(
 
   const token = request.headers.get("X-DownLock-Admin-Token")?.trim() ?? "";
   if (!token) {
+    if (request.headers.get("X-DownLock-Portal-Token")?.trim()) {
+      return {
+        ok: false,
+        status: 403,
+        code: "PORTAL_FORBIDDEN_ON_ADMIN",
+        error: "PORTAL SESSION FORBIDDEN ON OWNER ADMIN ROUTES"
+      };
+    }
     return {
       ok: false,
       status: 401,

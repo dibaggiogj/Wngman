@@ -2,6 +2,7 @@ import {
   normalizeAppEnv,
   type CrewSpaceType,
   type PassType,
+  type PortalRole,
   type SignedTokenPayload
 } from "./types";
 
@@ -142,7 +143,11 @@ export async function verifyDownLockToken(
       new TextDecoder().decode(base64UrlDecode(payloadB64))
     ) as Partial<SignedTokenPayload>;
 
-    if (parsed.role !== "crew" && parsed.role !== "admin") {
+    if (
+      parsed.role !== "crew" &&
+      parsed.role !== "admin" &&
+      parsed.role !== "portal"
+    ) {
       return null;
     }
     if (typeof parsed.exp === "number" && nowMs > parsed.exp) {
@@ -151,8 +156,15 @@ export async function verifyDownLockToken(
     const validTyp =
       parsed.typ === "crew_invite" ||
       parsed.typ === "crew_session" ||
-      parsed.typ === "admin_session"
+      parsed.typ === "admin_session" ||
+      parsed.typ === "portal_session"
         ? parsed.typ
+        : undefined;
+    const validPortalRole: PortalRole | undefined =
+      parsed.pRole === "ORG_ADMIN" ||
+      parsed.pRole === "STATION_ADMIN" ||
+      parsed.pRole === "PACK_AUDITOR"
+        ? parsed.pRole
         : undefined;
     const validPassType: PassType | undefined =
       parsed.passType === "AUTO_TRIAL" ||
@@ -187,6 +199,13 @@ export async function verifyDownLockToken(
         : {}),
       ...(typeof parsed.spaceVer === "number" ? { spaceVer: parsed.spaceVer } : {}),
       ...(validSpaceType ? { spaceType: validSpaceType } : {}),
+      ...(typeof parsed.uid === "string" && parsed.uid.trim()
+        ? { uid: parsed.uid.trim() }
+        : {}),
+      ...(typeof parsed.orgId === "string" && parsed.orgId.trim()
+        ? { orgId: parsed.orgId.trim().toUpperCase() }
+        : {}),
+      ...(validPortalRole ? { pRole: validPortalRole } : {}),
       ...(typeof parsed.email === "string" ? { email: parsed.email } : {}),
       ...(typeof parsed.deviceId === "string" ? { deviceId: parsed.deviceId } : {}),
       iat: typeof parsed.iat === "number" ? parsed.iat : 0,
@@ -273,6 +292,25 @@ export async function verifyAdminPasswordPbkdf2(
   } catch {
     return false;
   }
+}
+
+export function encodeBase32(bytes: Uint8Array): string {
+  if (bytes.length === 0) return "";
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    value = (value << 8) | bytes[i]!;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out += BASE32_ALPHABET[(value >>> bits) & 31]!;
+    }
+  }
+  if (bits > 0) {
+    out += BASE32_ALPHABET[(value << (5 - bits)) & 31]!;
+  }
+  return out;
 }
 
 export function decodeBase32(base32Raw: string): Uint8Array {

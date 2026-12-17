@@ -8,6 +8,8 @@ import type { WorkerEnv } from "./types";
 
 export const TEST_JWT_SECRET = "downlock_unit_test_hmac_secret_key_2026_v1";
 export const TEST_ADMIN_JWT_SECRET = "downlock_admin_unit_test_hmac_secret_2026_v2";
+export const TEST_PORTAL_JWT_SECRET = "downlock_portal_unit_test_hmac_secret_2026_v3";
+export const TEST_SSO_ENCRYPTION_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"; // 32 bytes ("0123456789abcdef0123456789abcdef")
 export const TEST_TOTP_BASE32 = "JBSWY3DPEHPK3PXP";
 export const TEST_CREW_CODE = "RAMP-CREW-737";
 
@@ -194,8 +196,12 @@ export async function createStatefulWorkerEnv(options?: {
   readonly aeroDataBoxApiKey?: string;
   readonly appEnv?: string;
   readonly adminJwtSecret?: string;
+  readonly portalJwtSecret?: string;
+  readonly ssoEncryptionKey?: string;
+  readonly postmarkServerToken?: string;
 }): Promise<{
   readonly env: WorkerEnv;
+  readonly getAdminInspect: () => InspectableDoState | null;
   readonly stats: {
     policyMapFetches: number;
     adminDoRequests: number;
@@ -322,6 +328,11 @@ export async function createStatefulWorkerEnv(options?: {
     APP_ENV: options?.appEnv ?? "production",
     JWT_SECRET: TEST_JWT_SECRET,
     ADMIN_JWT_SECRET: options?.adminJwtSecret ?? TEST_ADMIN_JWT_SECRET,
+    PORTAL_JWT_SECRET: options?.portalJwtSecret ?? TEST_PORTAL_JWT_SECRET,
+    SSO_ENCRYPTION_KEY: options?.ssoEncryptionKey ?? TEST_SSO_ENCRYPTION_KEY,
+    ...(options?.postmarkServerToken
+      ? { POSTMARK_SERVER_TOKEN: options.postmarkServerToken }
+      : {}),
     CREW_INVITE_CODE: options?.crewInviteCode ?? TEST_CREW_CODE,
     ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",
     ADMIN_PASSWORD_HASH: passwordHash,
@@ -332,5 +343,12 @@ export async function createStatefulWorkerEnv(options?: {
   };
   envHolder.current = env;
 
-  return { env, stats, hubsByName, roomsByName, spacesByName };
+  return {
+    env,
+    getAdminInspect: () => adminInspect,
+    stats,
+    hubsByName,
+    roomsByName,
+    spacesByName
+  };
 }

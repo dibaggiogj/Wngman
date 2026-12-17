@@ -58,6 +58,18 @@ const EXACT_ALLOWED_ROUTES = new Set<string>([
   "/api/admin/crew-qr",
   "/api/admin/rotate-crew",
   "/api/admin/trial-settings",
+  "/api/admin/orgs",
+  "/api/portal/login",
+  "/api/portal/logout",
+  "/api/portal/invite/inspect",
+  "/api/portal/invite/accept",
+  "/api/portal/bootstrap",
+  "/api/portal/send-template",
+  "/api/portal/users/invite",
+  "/api/portal/governance",
+  "/api/portal/keys/rotate",
+  "/api/portal/audit-sign",
+  "/api/portal/audit-log",
   "/api/pass/challenge",
   "/api/pass/trial",
   "/api/pass/rehydrate",
@@ -106,6 +118,38 @@ const PARAMETERIZED_ROUTE_RULES: ReadonlyArray<{
   {
     pattern: /^\/api\/admin\/costs\/[^/]+$/i,
     template: "/api/admin/costs/:id"
+  },
+  {
+    pattern: /^\/api\/admin\/orgs\/[^/]+\/users\/[^/]+\/reset$/i,
+    template: "/api/admin/orgs/:orgId/users/:userId/reset"
+  },
+  {
+    pattern: /^\/api\/admin\/orgs\/[^/]+\/invite$/i,
+    template: "/api/admin/orgs/:orgId/invite"
+  },
+  {
+    pattern: /^\/api\/admin\/orgs\/[^/]+$/i,
+    template: "/api/admin/orgs/:orgId"
+  },
+  {
+    pattern: /^\/api\/portal\/spaces\/[^/]+\/rotate$/i,
+    template: "/api/portal/spaces/:spaceId/rotate"
+  },
+  {
+    pattern: /^\/api\/portal\/spaces\/[^/]+\/end-grace$/i,
+    template: "/api/portal/spaces/:spaceId/end-grace"
+  },
+  {
+    pattern: /^\/api\/portal\/spaces\/[^/]+\/freeze$/i,
+    template: "/api/portal/spaces/:spaceId/freeze"
+  },
+  {
+    pattern: /^\/api\/portal\/spaces\/[^/]+$/i,
+    template: "/api/portal/spaces/:spaceId"
+  },
+  {
+    pattern: /^\/api\/portal\/users\/[^/]+$/i,
+    template: "/api/portal/users/:userId"
   },
   {
     pattern: /^\/api\/pass\/[^/]+$/i,
@@ -315,6 +359,7 @@ export function inferObservedDoClass(
   }
   if (
     route.startsWith("/api/admin/") ||
+    route.startsWith("/api/portal/") ||
     route.startsWith("/api/pass/") ||
     route === "/api/crew/unlock" ||
     route === "/api/crew/checkin" ||

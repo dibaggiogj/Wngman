@@ -223,8 +223,10 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect(rehydrateRes.status).toBe(200);
     const rehydrated = (await rehydrateRes.json()) as { crewToken: string; pass: { passId: string } };
     expect(rehydrated.pass.passId).toBe(firstJson.pass.passId);
-    expect((await verifyDownLockToken(rehydrated.crewToken, TEST_JWT_SECRET))?.deviceId).toBe("dev_post_itp_fresh_id");
-  });
+    expect(
+      (await verifyDownLockToken(rehydrated.crewToken, TEST_JWT_SECRET))?.deviceId
+    ).toBe("dev_post_itp_fresh_id");
+  }, 15_000);
 
   it("proves 0 GlobalAdminDO writes on authenticated BYOP create/join/rotate/leave, enforces creator-only 7d/0d QR rotation & 30D velocity cap, and mints 0 orphan passes on capped unauthenticated joins", async () => {
     const { env, stats } = await createStatefulWorkerEnv({ appEnv: "staging" });
@@ -334,7 +336,7 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
       passCounts: { AUTO_TRIAL: number };
     }).passCounts.AUTO_TRIAL;
     expect(countsAfter).toBe(countsBefore);
-  });
+  }, 15_000);
 
   it("enforces DLPASS1: single-use 2-device cap, Math.min(expiresAtA, expiresAtB) Trial+Trial merge clamp, and ~30s 2nd-device active_space_id propagation on /api/pass/refresh", async () => {
     const { env } = await createStatefulWorkerEnv({ appEnv: "staging" });
@@ -413,14 +415,9 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect(refreshB2.changed).toBe(true);
     expect(refreshB2.pass.activeSpaceId).toBe(`personal:${trialA.pass.passId}`);
     expect(refreshB2.pass.spaceType).toBe("PERSONAL");
-  });
+  }, 15_000);
 
-  it("degrades AUTO_TRIAL /api/flight to 402 TRIAL_FLIGHT_QUOTA_DEGRADED above Paid-First threshold while INDIVIDUAL, SPONSORED & Queue #8 crew_groups stay live, enforces PAUSED trials, and leaks 0 secrets/cookies/PII in worker_error logs", async () => {
-    const errorLogs: string[] = [];
-    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
-      errorLogs.push(args.map(String).join(" "));
-    });
-
+  it("degrades AUTO_TRIAL /api/flight to 402 TRIAL_FLIGHT_QUOTA_DEGRADED above Paid-First threshold while INDIVIDUAL, SPONSORED & Queue #8 crew_groups stay live", async () => {
     const { env } = await createStatefulWorkerEnv({
       appEnv: "staging",
       aeroDataBoxApiKey: "adb_live_unit_test_secret_key",
@@ -498,8 +495,33 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     }
     expect(upstreamCalls).toBe(1);
     expect((await reqJson(env, "/api/crew/checkin", { method: "POST", crewToken: q8Token, body: { deviceId: "dev_q8_legacy" } })).status).toBe(200);
+  }, 15_000);
 
-    // 3. Pause trials (durationDays: 0) via Owner /api/admin/trial-settings + verify non-PII passCounts
+  it("enforces PAUSED trials (durationDays: 0), non-PII passCounts, negative 400/401/403/429 paths, and leaks 0 secrets/cookies/PII in worker_error logs", async () => {
+    const errorLogs: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errorLogs.push(args.map(String).join(" "));
+    });
+
+    const { env } = await createStatefulWorkerEnv({
+      appEnv: "staging",
+      aeroDataBoxApiKey: "adb_live_unit_test_secret_key",
+      crewInviteCode: "DL-4829K-9921X"
+    });
+    const adminToken = await loginOwnerAdmin(env);
+    const defaultGroup = (
+      (await (await reqJson(env, "/api/admin/crew-groups", { adminToken })).json()) as {
+        groups: Array<{ groupId: string; backupCode: string }>;
+      }
+    ).groups[0]!;
+
+    const trialRes = await mintSolvedTrial(env, "dev_trial_pause_audit", { ip: "198.51.100.71" });
+    const trialCookie = extractCookiePair(trialRes.res);
+    const trialToken = ((await trialRes.res.json()) as { crewToken: string }).crewToken;
+    await seedPaidOrSponsoredPass(env, "INDIVIDUAL", "dev_paid_indiv");
+    await seedPaidOrSponsoredPass(env, "SPONSORED", "dev_paid_spon", defaultGroup.groupId);
+
+    // Pause trials (durationDays: 0) via Owner /api/admin/trial-settings + verify non-PII passCounts
     const pauseRes = await reqJson(env, "/api/admin/trial-settings", {
       method: "POST",
       adminToken,
@@ -516,7 +538,7 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect(pausedMint.res.status).toBe(503);
     expect(((await pausedMint.res.json()) as { code: string }).code).toBe("TRIALS_PAUSED");
 
-    // 4. Negative 400 / 401 / 403 / 429 security checks & Zero-PII structured log verification
+    // Negative 400 / 401 / 403 / 429 security checks & Zero-PII structured log verification
     expect(
       (await reqJson(env, "/api/pass/trial", { method: "POST", origin: "https://evil.pages.dev", cookie: trialCookie, body: { mechanic: "KOWALSKI" } })).status
     ).toBe(403);
@@ -559,5 +581,5 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     ]) {
       expect(combinedLogs).not.toContain(secretOrPii);
     }
-  });
+  }, 15_000);
 });

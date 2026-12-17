@@ -165,6 +165,18 @@ export class CrewGroupsRepo {
     return queryCrewGroupRow(this.sql, groupId);
   }
 
+  public findGroupIdByBackupCode(rawCode: string | undefined): string | null {
+    const norm = normalizeBackupCode(rawCode ?? "");
+    if (!norm) return null;
+    const row = this.sql
+      .exec<CrewGroupSqlRow>(
+        "SELECT * FROM crew_groups WHERE backup_code_hash = ? LIMIT 1",
+        hashNormalizedBackupCode(norm)
+      )
+      .toArray()[0];
+    return row && row.backup_code_norm === norm ? row.group_id : null;
+  }
+
   private formatAdminRecord(
     row: CrewGroupSqlRow,
     countsByGroup: ReadonlyMap<string, number>,

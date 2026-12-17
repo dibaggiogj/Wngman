@@ -18,6 +18,7 @@ import {
 } from "./routes-comms";
 import { handleFlightLookupRoute } from "./routes-flight";
 import { handlePassRoutes } from "./routes-passes";
+import { handlePortalRoutes } from "./routes-portal";
 import { handleCrewSpacesRoutes } from "./routes-spaces";
 import {
   handleFaaShardRoute,
@@ -197,6 +198,10 @@ async function dispatchHttpRequest(
 
   if (path.startsWith("/api/admin/")) {
     return await handleAdminRoutes(request, url, env);
+  }
+
+  if (path.startsWith("/api/portal/")) {
+    return await handlePortalRoutes(request, url, env);
   }
 
   if (
