@@ -35,7 +35,12 @@ import {
   setDiagnosticsActivePage
 } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
-import { formatDualClock, isStudioHashRoute } from "@shared/lib/format";
+import {
+  formatDualClock,
+  isPortalHashRoute,
+  isStudioHashRoute
+} from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
 import {
   createStatusSilhouette,
@@ -491,7 +496,9 @@ export function initRouterAndShell(): void {
     window.history.pushState({ downlockPage: bootPage }, "", bootUrl);
 
     window.addEventListener("popstate", () => {
-      if (isStudioHashRoute(window.location.hash)) return;
+      if (isStudioHashRoute(window.location.hash) || isPortalHashRoute(window.location.hash)) {
+        return;
+      }
       if (isPocketLockActive()) {
         window.history.pushState(
           { downlockPage: currentActivePage },
@@ -536,4 +543,93 @@ export function initRouterAndShell(): void {
   }
 
   navigateToPage(bootPage, false);
+}
+
+let standaloneHashBound = false;
+let activeStandaloneSurface: "studio" | "portal" | null = null;
+let activeStandaloneCtrl: { readonly unmount: () => void } | null = null;
+
+function ensureStandaloneHost(id: string, cls: string): HTMLElement {
+  let el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = id;
+    el.className = `${cls} hidden`;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+export async function syncStandaloneHashRouteOrMechanicBoot(
+  bootMechanicFn: () => Promise<void>
+): Promise<void> {
+  const resolveTarget = (): "studio" | "portal" | null =>
+    isStudioHashRoute(location.hash) ? "studio" : isPortalHashRoute(location.hash) ? "portal" : null;
+
+  const applyVisibility = (surface: "studio" | "portal" | null): void => {
+    document.querySelector<HTMLElement>(".app-shell")?.classList.toggle("hidden", surface !== null);
+    ensureStandaloneHost("studio-root", "studio-root").classList.toggle("hidden", surface !== "studio");
+    ensureStandaloneHost("portal-host", "portal-host").classList.toggle("hidden", surface !== "portal");
+  };
+
+  const unmountCurrent = (): void => {
+    const ctrl = activeStandaloneCtrl;
+    activeStandaloneCtrl = null;
+    activeStandaloneSurface = null;
+    ctrl?.unmount();
+  };
+
+  const exitToMechanicApp = async (): Promise<void> => {
+    unmountCurrent();
+    applyVisibility(null);
+    if (resolveTarget() !== null) {
+      history.replaceState(history.state, "", `${location.pathname}${location.search}`);
+    }
+    await bootMechanicFn();
+  };
+
+  const syncRoute = async (): Promise<void> => {
+    const target = resolveTarget();
+    if (!target) {
+      if (activeStandaloneCtrl) await exitToMechanicApp();
+      return;
+    }
+    if (activeStandaloneSurface === target && activeStandaloneCtrl) return;
+    unmountCurrent();
+    applyVisibility(target);
+    if (target === "studio") {
+      const { mountStudioPage } = await loadLazyChunk("STUDIO_CHUNK_ERR", () =>
+        import("@pages/studio/desktop-studio-page")
+      );
+      if (resolveTarget() !== "studio") return;
+      activeStandaloneSurface = "studio";
+      activeStandaloneCtrl = mountStudioPage({
+        hostEl: ensureStandaloneHost("studio-root", "studio-root"),
+        onExitToMechanicApp: () => void exitToMechanicApp()
+      });
+      return;
+    }
+    const { mountPortalPage } = await loadLazyChunk("PORTAL_CHUNK_ERR", () =>
+      import("@pages/portal/portal-page")
+    );
+    if (resolveTarget() !== "portal") return;
+    activeStandaloneSurface = "portal";
+    activeStandaloneCtrl = mountPortalPage({
+      hostEl: ensureStandaloneHost("portal-host", "portal-host"),
+      onExitToMechanicApp: () => void exitToMechanicApp()
+    });
+  };
+
+  if (!standaloneHashBound) {
+    standaloneHashBound = true;
+    window.addEventListener("hashchange", () => {
+      void syncRoute().catch(() => {});
+    });
+  }
+
+  if (resolveTarget() !== null) {
+    await syncRoute();
+    return;
+  }
+  await bootMechanicFn();
 }

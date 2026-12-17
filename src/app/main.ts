@@ -8,7 +8,11 @@ import "@shared/styles/smart-workflows.css";
 import "@shared/styles/toolkit.css";
 import "@shared/styles/toolkit-tools.css";
 
-import { getActivePageId, initRouterAndShell } from "@app/router-shell";
+import {
+  getActivePageId,
+  initRouterAndShell,
+  syncStandaloneHashRouteOrMechanicBoot
+} from "@app/router-shell";
 import { initAircraftStore } from "@entities/aircraft/store";
 import { initDocsStore } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
@@ -44,7 +48,10 @@ import {
   recordDiagnosticError
 } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
-import { isStudioHashRoute } from "@shared/lib/format";
+import {
+  isPortalHashRoute,
+  isStudioHashRoute
+} from "@shared/lib/format";
 import { idbGet } from "@shared/storage/idb";
 import {
   bindVitePreloadErrorHandler,
@@ -234,19 +241,6 @@ function registerPoliteServiceWorker(): void {
 }
 
 let mechanicAppBootstrapped = false;
-let hashRouteListenerBound = false;
-let activeStudioCtrl: { readonly unmount: () => void } | null = null;
-
-function ensureStudioHostElement(): HTMLElement {
-  let el = document.getElementById("studio-root");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "studio-root";
-    el.className = "studio-root hidden";
-    document.body.appendChild(el);
-  }
-  return el;
-}
 
 async function bootstrapMechanicWorkspace(): Promise<void> {
   if (mechanicAppBootstrapped) return;
@@ -430,7 +424,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   }> | null = null;
   let wxAlertsRuntimeSyncFn: (() => void) | null = null;
   const syncLazyWeatherAlertsRuntime = (): void => {
-    if (isStudioHashRoute(location.hash)) return;
+    if (isStudioHashRoute(location.hash) || isPortalHashRoute(location.hash)) return;
     if (wxAlertsRuntimeSyncFn) {
       wxAlertsRuntimeSyncFn();
       return;
@@ -440,7 +434,13 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
       "company_weather_alerts_v1"
     )
       .then((rec) => {
-        if (isStudioHashRoute(location.hash) || !rec?.items?.length) return;
+        if (
+          isStudioHashRoute(location.hash) ||
+          isPortalHashRoute(location.hash) ||
+          !rec?.items?.length
+        ) {
+          return;
+        }
         if (!wxAlertsRuntimePromise) {
           wxAlertsRuntimePromise = loadLazyChunk("WX_ALERTS_RUNTIME", () =>
             import("@features/weather-alerts/weather-alerts-runtime")
@@ -524,68 +524,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 export async function bootstrapDownLockApp(): Promise<void> {
   bindVitePreloadErrorHandler();
   bindGlobalDiagnosticsHooks();
-
-  const toggleStudioShell = (studio: boolean): HTMLElement => {
-    document
-      .querySelector<HTMLElement>(".app-shell")
-      ?.classList.toggle("hidden", studio);
-    const h = ensureStudioHostElement();
-    h.classList.toggle("hidden", !studio);
-    return h;
-  };
-
-  const enterStudioRoute = async (): Promise<void> => {
-    const hostEl = toggleStudioShell(true);
-    if (activeStudioCtrl) return;
-    const { mountStudioPage } = await loadLazyChunk("STUDIO_CHUNK_ERR", () =>
-      import("@pages/studio/desktop-studio-page")
-    );
-    if (!isStudioHashRoute(location.hash)) {
-      toggleStudioShell(false);
-      return;
-    }
-    activeStudioCtrl = mountStudioPage({
-      hostEl,
-      onExitToMechanicApp: () => {
-        void exitStudioRoute();
-      }
-    });
-  };
-
-  const exitStudioRoute = async (): Promise<void> => {
-    if (activeStudioCtrl) {
-      const ctrl = activeStudioCtrl;
-      activeStudioCtrl = null;
-      ctrl.unmount();
-    }
-    toggleStudioShell(false);
-    if (isStudioHashRoute(location.hash)) {
-      history.replaceState(
-        history.state,
-        "",
-        `${location.pathname}${location.search}`
-      );
-    }
-    await bootstrapMechanicWorkspace();
-  };
-
-  if (!hashRouteListenerBound) {
-    hashRouteListenerBound = true;
-    window.addEventListener("hashchange", () => {
-      if (isStudioHashRoute(location.hash)) {
-        void enterStudioRoute().catch(() => {});
-      } else if (activeStudioCtrl) {
-        void exitStudioRoute().catch(() => {});
-      }
-    });
-  }
-
-  if (isStudioHashRoute(location.hash)) {
-    await enterStudioRoute();
-    return;
-  }
-
-  await bootstrapMechanicWorkspace();
+  await syncStandaloneHashRouteOrMechanicBoot(bootstrapMechanicWorkspace);
 }
 
 if (typeof document !== "undefined") {

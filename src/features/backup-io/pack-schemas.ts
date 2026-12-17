@@ -15,6 +15,14 @@ import {
 } from "@entities/docs/phone-links-validators";
 import { normalizeQuickRefCardBody } from "@entities/docs/folders";
 import {
+  computeCanonicalPackContentHashFromParts,
+  loadTrustedOrgSigningPolicy,
+  UNVERIFIED_ORG_PACK_RESULT,
+  verifyMasterPackOrgTrustOffline,
+  type CanonicalBinaryEntryDigest,
+  type OfflineOrgPackVerificationResult
+} from "@features/backup-io/pack-ecdsa-verify";
+import {
   MAX_WEATHER_ALERTS,
   PackWeatherAlertEntrySchema,
   WEATHER_ALERTS_FILENAME,
@@ -450,6 +458,8 @@ export interface InspectedCompanyPackPayload {
   readonly binaryByEntryPath: Readonly<Record<string, Uint8Array>>;
   readonly fleetRoster: readonly ValidatedFleetRosterEntry[];
   readonly changelog?: readonly ValidatedPackChangelogEntry[];
+  readonly canonicalContentHash?: string;
+  readonly orgVerification?: OfflineOrgPackVerificationResult;
 }
 
 export function resolveActivePackItemIdSet<
@@ -464,22 +474,27 @@ export async function validateAndBuildMasterPackPayload(
   rawManifestObj: unknown,
   files: Readonly<Record<string, Uint8Array>>
 ): Promise<InspectedCompanyPackPayload> {
+  const trustedOrg = await loadTrustedOrgSigningPolicy();
   const manifest = parseMasterPackManifestStrict(rawManifestObj);
   const activeDocSet = resolveActivePackItemIdSet(
     manifest.activeDocIds,
     manifest.documents
   );
   const binaryByEntryPath: Record<string, Uint8Array> = {};
+  const binaryDigests: CanonicalBinaryEntryDigest[] = [];
+  const needFullCanonicalDigest = Boolean(manifest.auditApproval || trustedOrg);
 
   for (const entry of manifest.documents) {
-    if (!activeDocSet.has(entry.packItemId)) continue;
+    const isActive = activeDocSet.has(entry.packItemId);
+    if (!isActive && !needFullCanonicalDigest) continue;
     if (entry.meta.kind === "card") {
       const normalizedBody = normalizeQuickRefCardBody(
         entry.meta.cardBody,
         40_000
       );
+      const normBytes = new TextEncoder().encode(normalizedBody);
       const [cardSha, rawSha] = await Promise.all([
-        sha256Hex(new TextEncoder().encode(normalizedBody)),
+        sha256Hex(normBytes),
         sha256Hex(new TextEncoder().encode(entry.meta.cardBody))
       ]);
       if (cardSha !== entry.sha256 && rawSha !== entry.sha256) {
@@ -487,6 +502,13 @@ export async function validateAndBuildMasterPackPayload(
           `CHECKSUM MISMATCH FOR QUICK REF CARD "${entry.meta.title}"`
         );
       }
+      binaryDigests.push({
+        packItemId: entry.packItemId,
+        kind: "card",
+        zipEntryPath: "",
+        sha256: cardSha,
+        byteLength: normBytes.byteLength
+      });
       continue;
     }
     const bytes = entry.zipEntryPath ? files[entry.zipEntryPath] : undefined;
@@ -499,10 +521,20 @@ export async function validateAndBuildMasterPackPayload(
         `MISSING OR OVERSIZED DOCUMENT BINARY FOR "${entry.meta.title}"`
       );
     }
-    if ((await sha256Hex(bytes)) !== entry.sha256) {
+    const actualSha = await sha256Hex(bytes);
+    if (actualSha !== entry.sha256) {
       throw new Error(`CHECKSUM MISMATCH FOR "${entry.meta.title}"`);
     }
-    binaryByEntryPath[entry.zipEntryPath] = bytes;
+    if (isActive) {
+      binaryByEntryPath[entry.zipEntryPath] = bytes;
+    }
+    binaryDigests.push({
+      packItemId: entry.packItemId,
+      kind: entry.meta.kind,
+      zipEntryPath: entry.zipEntryPath,
+      sha256: actualSha,
+      byteLength: bytes.byteLength
+    });
   }
 
   const loadJsonSidecar = async <T>(
@@ -542,5 +574,31 @@ export async function validateAndBuildMasterPackPayload(
     parsePackChangelogStrict
   );
 
-  return { manifest, binaryByEntryPath, fleetRoster, changelog };
+  let canonicalContentHash: string | undefined;
+  let orgVerification = UNVERIFIED_ORG_PACK_RESULT;
+
+  if (needFullCanonicalDigest) {
+    canonicalContentHash = await computeCanonicalPackContentHashFromParts({
+      manifest,
+      binaryDigests,
+      fleetRoster,
+      changelogEntries: changelog
+    });
+    orgVerification = await verifyMasterPackOrgTrustOffline({
+      packId: manifest.packId,
+      version: manifest.version,
+      computedCanonicalHash: canonicalContentHash,
+      auditApproval: manifest.auditApproval,
+      trustedOrg
+    });
+  }
+
+  return {
+    manifest,
+    binaryByEntryPath,
+    fleetRoster,
+    changelog,
+    ...(canonicalContentHash ? { canonicalContentHash } : {}),
+    orgVerification
+  };
 }

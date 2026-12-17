@@ -1,5 +1,5 @@
 import { APP_VERSION } from "@shared/config/constants";
-import { isStudioHashRoute } from "@shared/lib/format";
+import { isPortalHashRoute, isStudioHashRoute } from "@shared/lib/format";
 
 declare const __APP_GIT_SHA__: string | undefined;
 declare const __APP_BUILD_ENV__: "prod" | "staging" | undefined;
@@ -83,7 +83,15 @@ export function normalizeDiagnosticPath(rawPath: string): string {
     const prev = (parts[i - 1] ?? "").toLowerCase();
     if (prev === "aircraft") out.push(":tail");
     else if (prev === "faa-shard") out.push(":shard");
-    else if (prev === "groups" || prev === "crew-groups" || prev === "lobbies" || prev === "rooms") out.push(":id");
+    else if (
+      prev === "groups" ||
+      prev === "crew-groups" ||
+      prev === "lobbies" ||
+      prev === "rooms" ||
+      prev === "orgs" ||
+      prev === "users" ||
+      prev === "spaces"
+    ) out.push(":id");
     else if (/^[0-9a-f-]{10,}$/i.test(seg) || seg.length > 28) out.push(":id");
     else if (scrubDiagnosticText(seg, 64) === "[REDACTED]") out.push(":tail");
     else out.push(seg.replace(/[^A-Za-z0-9._:-]/g, "_"));
@@ -92,7 +100,9 @@ export function normalizeDiagnosticPath(rawPath: string): string {
 }
 
 const nowUtc = (): string => new Date().toISOString().slice(11, 19) + "Z";
-const isStudioNow = (): boolean => typeof location !== "undefined" && isStudioHashRoute(location.hash);
+const isStudioNow = (): boolean =>
+  typeof location !== "undefined" &&
+  (isStudioHashRoute(location.hash) || isPortalHashRoute(location.hash));
 
 function sanitizeToken(raw: string, maxLen = 40): string {
   return (

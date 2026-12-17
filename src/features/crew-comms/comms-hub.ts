@@ -31,7 +31,8 @@ import {
   syncRemoteVoicePeers,
   type RemoteVoicePeer
 } from "@features/crew-comms/sfu-voice";
-import { LIMITS } from "@shared/config/constants";
+import { IDB_STORES, LIMITS } from "@shared/config/constants";
+import { idbPut } from "@shared/storage/idb";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import {
@@ -100,6 +101,7 @@ interface CrewUnlockApiResponse {
   readonly groupId?: string;
   readonly isGrace?: boolean;
   readonly graceExpiresAt?: number | null;
+  readonly orgTrust?: unknown;
 }
 
 const CHECKIN_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -154,6 +156,9 @@ export function resetCommsHubTimersForTests(): void {
   initialCheckinJitterUsed = false;
 }
 
+const saveOrgTrust = (orgTrust: unknown = null): Promise<void> =>
+  idbPut(IDB_STORES.PROFILE_PREFS, { key: "company_org_trust_v1", orgTrust, updatedAt: Date.now() });
+
 export function clearCachedHubGroupState(
   viewedRoomId: string,
   activeRoomId: string
@@ -164,6 +169,7 @@ export function clearCachedHubGroupState(
   }
   statusMap.clear();
   stationDirectoryLobbies = [];
+  void saveOrgTrust(null);
   for (const ac of getOpenAircraftTabs()) {
     if (ac.hasUnreadComms) void setAircraftUnreadComms(ac.tail, false);
   }
@@ -248,13 +254,16 @@ function maybeSendDailyDeviceCheckin(): void {
     const p = getProfile();
     if (checkinInFlight || !p.crewToken || !p.deviceId || Date.now() - p.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
     checkinInFlight = true;
-    void apiFetchJson("/api/crew/checkin", {
+    void apiFetchJson<{ readonly orgTrust?: unknown }>("/api/crew/checkin", {
       method: "POST",
       auth: "crew",
       body: { deviceId: p.deviceId },
       diagnosticScope: "CREW_CHECKIN"
     })
-      .then(() => updateProfile({ lastDeviceCheckinAt: Date.now() }))
+      .then(async (res) => {
+        await updateProfile({ lastDeviceCheckinAt: Date.now() });
+        await saveOrgTrust(res?.orgTrust ?? null);
+      })
       .catch(() => {})
       .finally(() => {
         checkinInFlight = false;
@@ -405,6 +414,7 @@ export async function redeemCrewInviteCodeOnHub(
       crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
       lastDeviceCheckinAt: Date.now()
     });
+    await saveOrgTrust(res.orgTrust ?? null);
     resetReconnectGuardState();
     await pollHubRoomStatuses(viewedRoomId, switched ? "" : activeRoomId, true);
     void joinOrSyncAllOpenAircraft();

@@ -332,6 +332,16 @@ export async function openCompanyPackPreviewModal(
           });
 
           bodyEl.append(headBanner, profileBanner);
+          const orgTrustBannerText = companyPack.orgVerification?.trustBannerText ?? null;
+          if (orgTrustBannerText) {
+            bodyEl.appendChild(
+              mkDiv(
+                "backup-preview-file-meta slashed-nums",
+                "company-pack-preview-org-trust",
+                orgTrustBannerText
+              )
+            );
+          }
           if (p.v2DeltaNotice) {
             bodyEl.appendChild(mkDiv("backup-preview-file-meta slashed-nums", "company-pack-preview-delta", p.v2DeltaNotice));
           }

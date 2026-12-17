@@ -56,10 +56,11 @@ function rememberLearnedNonKIcao(sta3: string, icao4: string): void {
   learnedNonKIcaoBySta3.set(sta3, icao4);
 }
 
-export function isStudioHashRoute(rawHash: string): boolean {
-  const norm = rawHash.trim().toLowerCase();
-  return norm === "#studio" || norm === "#/studio";
-}
+export const isStudioHashRoute = (rawHash: string): boolean =>
+  /^#\/?studio$/i.test(rawHash.trim());
+
+export const isPortalHashRoute = (rawHash: string): boolean =>
+  /^#\/?portal(?:\?|$)/i.test(rawHash.trim());
 
 export function escHtml(value: unknown): string {
   const str = value === null || value === undefined ? "" : String(value);

@@ -463,6 +463,7 @@ export function checkNoMechanicVendorJargon(file, content, violations) {
     !file.rel.endsWith(".test.ts") &&
     !file.rel.startsWith("src/pages/admin/") &&
     !file.rel.startsWith("src/pages/studio/") &&
+    !file.rel.startsWith("src/pages/portal/") &&
     !file.rel.startsWith("src/shared/storage/opfs") &&
     file.rel !== "src/features/feedback/diagnostics-report.ts";
 

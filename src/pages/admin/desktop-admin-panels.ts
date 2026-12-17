@@ -13,6 +13,7 @@ import {
   renderAdminFeedbackInboxPanel,
   type AdminFeedbackItem
 } from "@pages/admin/desktop-admin-feedback";
+import { renderAdminOrgsPanel } from "@pages/admin/desktop-admin-orgs";
 import { renderAdminTrialsPanel } from "@pages/admin/desktop-admin-trials";
 import { apiFetchJson } from "@shared/lib/http";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
@@ -95,7 +96,7 @@ export async function renderAdminActiveTabPanel(options: {
   }
 
   options.bodyHost.innerHTML = "";
-  let crewPanelMode: "groups" | "trials" = "groups";
+  let crewPanelMode: "groups" | "trials" | "orgs" = "groups";
   let crewPanelSeq = 0;
 
   const modeBar = createDomEl("div", "admin-subtab-bar");
@@ -111,7 +112,13 @@ export async function renderAdminActiveTabPanel(options: {
     undefined,
     "btn-admin-mode-trials"
   );
-  modeBar.append(groupsModeBtn, trialsModeBtn);
+  const orgsModeBtn = createDomBtn(
+    "mode-tab-btn",
+    "AIRLINE ORGS & PORTAL",
+    undefined,
+    "btn-admin-mode-orgs"
+  );
+  modeBar.append(groupsModeBtn, trialsModeBtn, orgsModeBtn);
 
   const subViewHost = createDomEl("div");
   subViewHost.style.display = "flex";
@@ -127,10 +134,13 @@ export async function renderAdminActiveTabPanel(options: {
       options.isStillActive() && expected === crewPanelSeq;
     groupsModeBtn.classList.toggle("active", crewPanelMode === "groups");
     trialsModeBtn.classList.toggle("active", crewPanelMode === "trials");
+    orgsModeBtn.classList.toggle("active", crewPanelMode === "orgs");
     if (crewPanelMode === "groups") {
       await renderAdminCrewSecurityTab(subViewHost, isModeActive);
-    } else {
+    } else if (crewPanelMode === "trials") {
       await renderAdminTrialsPanel(subViewHost, isModeActive);
+    } else {
+      await renderAdminOrgsPanel(subViewHost, isModeActive);
     }
   };
 
@@ -143,6 +153,12 @@ export async function renderAdminActiveTabPanel(options: {
   trialsModeBtn.addEventListener("click", () => {
     if (crewPanelMode === "trials") return;
     crewPanelMode = "trials";
+    void syncCrewOrTrialsMode();
+  });
+
+  orgsModeBtn.addEventListener("click", () => {
+    if (crewPanelMode === "orgs") return;
+    crewPanelMode = "orgs";
     void syncCrewOrTrialsMode();
   });
 

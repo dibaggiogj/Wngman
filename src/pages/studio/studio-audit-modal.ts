@@ -2,6 +2,11 @@ import {
   embedAuditApprovalIntoPackZip,
   verifyApprovedMasterPackZipBytes
 } from "@pages/studio/studio-audit-approval";
+import {
+  buildStudioPortalSigningStatusBar,
+  handlePortalAuthFailure,
+  requestPortalHashOnlyAuditSign
+} from "@pages/studio/studio-portal-sign";
 import { sanitizeReleaseNotesText } from "@pages/studio/studio-changelog";
 import { copyStudioPlainTextToClipboard } from "@pages/studio/studio-changes-modals";
 import type { StudioComparablePackSnapshot } from "@pages/studio/studio-diff-engine";
@@ -151,6 +156,10 @@ export function openStudioCompleteAuditModal(
         "E.G., J. CARTER • EMP #48210"
       );
 
+      const portalStatus = buildStudioPortalSigningStatusBar(auditedByIn, () =>
+        syncFormState()
+      );
+
       const findingsIn = studioEl("textarea", "sentence-case", undefined, "inp-studio-audit-findings");
       findingsIn.rows = 3;
       findingsIn.maxLength = 600;
@@ -261,6 +270,15 @@ export function openStudioCompleteAuditModal(
             setInlineError("ENTER AUDIT FINDINGS TO RECORD REJECTION.");
             return;
           }
+          void requestPortalHashOnlyAuditSign({
+            archiveBytes,
+            packId: proposedSnap.packId || packId,
+            version: proposedSnap.version,
+            verdict: "FAIL",
+            findingsSummary: cleanFindings
+          }).catch((e: unknown) => {
+            handlePortalAuthFailure(e);
+          });
           recordStudioAuditRejection({
             status: "failed",
             auditedBy: cleanBy,
@@ -286,9 +304,28 @@ export function openStudioCompleteAuditModal(
         isSubmitting = true;
         syncFormState();
         try {
+          const signRes = await requestPortalHashOnlyAuditSign({
+            archiveBytes,
+            packId: proposedSnap.packId || packId,
+            version: proposedSnap.version,
+            verdict: "PASS",
+            ...(cleanFindings ? { findingsSummary: cleanFindings } : {})
+          });
+          if (signRes && (!signRes.ok || !signRes.signature)) {
+            throw new Error("ORG PORTAL ECDSA SIGNING RETURNED EMPTY SIGNATURE");
+          }
+
           const signed = await embedAuditApprovalIntoPackZip(archiveBytes, {
-            auditedBy: cleanBy,
-            ...(cleanFindings ? { findings: cleanFindings } : {})
+            auditedBy: signRes?.auditedBy || cleanBy,
+            ...(signRes?.signedAt ? { auditedAt: signRes.signedAt } : {}),
+            ...(cleanFindings ? { findings: cleanFindings } : {}),
+            ...(signRes?.signature
+              ? {
+                  signature: signRes.signature,
+                  keyId: signRes.keyId,
+                  orgId: signRes.orgId
+                }
+              : {})
           });
           const approvedFileName = formatMasterPackReleaseFilename({
             packId: proposedSnap.packId || packId || "company-pack",
@@ -356,6 +393,8 @@ export function openStudioCompleteAuditModal(
             TOAST_NOTICE_MS
           );
         } catch (err: unknown) {
+          handlePortalAuthFailure(err);
+          portalStatus.refresh();
           isSubmitting = false;
           syncFormState();
           setInlineError(
@@ -379,6 +418,7 @@ export function openStudioCompleteAuditModal(
       const formWrap = studioEl("div", "studio-detail-pane");
       formWrap.append(
         summaryNote,
+        portalStatus.barEl,
         resultField,
         unreviewedNotice,
         buildStudioLabeledField(

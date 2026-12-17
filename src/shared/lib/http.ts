@@ -6,7 +6,7 @@ import {
   recordDiagnosticError
 } from "@shared/lib/diagnostics";
 
-export type ApiAuthMode = "public" | "crew" | "admin";
+export type ApiAuthMode = "public" | "crew" | "admin" | "portal";
 
 export interface SafeParseSchema<T> {
   safeParse(
@@ -29,6 +29,7 @@ export interface ApiRequestOptions<T> {
 export interface AuthTokenProviders {
   readonly getCrewToken?: () => string | null;
   readonly getAdminToken?: () => string | null;
+  readonly getPortalToken?: () => string | null;
   readonly getDeviceId?: () => string | null;
 }
 
@@ -148,18 +149,16 @@ async function executeJsonRequest<T>(
     }
   }
 
-  if (auth === "crew") {
-    const token = authProviders.getCrewToken?.() ?? "";
-    if (!token) {
-      throw new ApiError("CREW INVITE REQUIRED", "CREW_TOKEN_MISSING", 401, false);
-    }
-    headers["X-DownLock-Crew-Token"] = token;
-  } else if (auth === "admin") {
-    const token = authProviders.getAdminToken?.() ?? "";
-    if (!token) {
-      throw new ApiError("ADMIN UNLOCK REQUIRED", "ADMIN_TOKEN_MISSING", 401, false);
-    }
-    headers["X-DownLock-Admin-Token"] = token;
+  const authMap = {
+    crew: [authProviders.getCrewToken, "X-DownLock-Crew-Token", "CREW INVITE REQUIRED", "CREW_TOKEN_MISSING"],
+    admin: [authProviders.getAdminToken, "X-DownLock-Admin-Token", "ADMIN UNLOCK REQUIRED", "ADMIN_TOKEN_MISSING"],
+    portal: [authProviders.getPortalToken, "X-DownLock-Portal-Token", "PORTAL SIGN-IN REQUIRED", "PORTAL_TOKEN_MISSING"]
+  } as const;
+  if (auth !== "public") {
+    const [getter, hdr, msg, errCode] = authMap[auth];
+    const token = getter?.() ?? "";
+    if (!token) throw new ApiError(msg, errCode, 401, false);
+    headers[hdr] = token;
   }
 
   let serializedBody: string | undefined;

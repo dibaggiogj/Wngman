@@ -9,10 +9,12 @@ import {
 } from "@entities/profile/store";
 import { getAllTaskTemplates, saveTaskTemplate, type TaskTemplateRecord } from "@entities/tasks/store";
 import { saveQrLotoConfigAsPersonalCopy } from "@features/qr-sync/qr-pack-collision";
+import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
 import { normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
+import { idbPut } from "@shared/storage/idb";
 import { openConfirmModal } from "@shared/ui/toast-modal";
 
 export type DecodedQrResult =
@@ -476,6 +478,7 @@ interface CrewUnlockHttpResponse {
   readonly groupId?: string;
   readonly isGrace?: boolean;
   readonly graceExpiresAt?: number | null;
+  readonly orgTrust?: unknown;
 }
 
 export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
@@ -538,6 +541,11 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
       crewSharePayload: res.isGrace ? "" : (res.inviteToken || parsedCrew.rawPayload),
       crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
       lastDeviceCheckinAt: Date.now()
+    });
+    await idbPut(IDB_STORES.PROFILE_PREFS, {
+      key: "company_org_trust_v1",
+      orgTrust: res.orgTrust ?? null,
+      updatedAt: Date.now()
     });
     return {
       ok: true,
