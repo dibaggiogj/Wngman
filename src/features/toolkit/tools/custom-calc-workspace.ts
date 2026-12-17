@@ -120,9 +120,8 @@ export function openCustomCalcWorkspaceModal(
       );
       const backCheckEl = mkEl("div", "cc-bc slashed-nums hidden", undefined, "cc-solver-backcheck");
       shell.formulaBoxEl.appendChild(backCheckEl);
-      shell.rootEl.prepend(navRow, titleRow);
-      shell.purposeEl.after(disclosureBox);
-      shell.formulaDrawer?.wrapEl.before(multiRootBanner);
+      shell.topTabsSlotEl.append(navRow, titleRow, disclosureBox);
+      shell.diagramsSlotEl.appendChild(multiRootBanner);
 
       let resetClearBtn: HTMLButtonElement | null = null;
       let solverDrawer: CollapsibleDrawerHandle | null = null;
@@ -243,7 +242,7 @@ export function openCustomCalcWorkspaceModal(
         titleText.textContent = currentCalc.name;
         modePill.textContent = `${isSolver ? "SOLVER" : "FORMULA"}${expressionUsesTrig(currentCalc.expression) ? ` \u2022 ${currentCalc.angleUnit.toUpperCase()}` : ""}`;
 
-        shell.purposeEl.className = currentCalc.purpose ? "tool-notice-banner" : "hidden";
+        shell.purposeEl.className = currentCalc.purpose ? "tool-notice-banner tool-slot-full" : "hidden";
         if (currentCalc.purpose) setNonDanglingText(shell.purposeEl, toAviationSentenceCase(currentCalc.purpose));
         else shell.purposeEl.textContent = "";
 

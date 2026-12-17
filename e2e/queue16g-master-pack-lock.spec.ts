@@ -112,6 +112,7 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
       await expect(page.locator("#profile-etops-pack-lock-note")).toHaveText("MANAGED BY COMPANY PACK");
 
       const styleMetrics = await hideBtn.evaluate((el) => {
+        el.getAnimations().forEach((a) => a.finish());
         const parseRgb = (raw: string): [number, number, number] => {
           const m = raw.match(/\d+(\.\d+)?/g) ?? ["0", "0", "0"];
           return [Number(m[0]), Number(m[1]), Number(m[2])];

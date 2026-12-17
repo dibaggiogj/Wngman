@@ -1,6 +1,7 @@
+import type { ModalHandle } from "@shared/ui/toast-modal";
 import {
+  attachArchetypeCHeaderAction,
   createFourPartToolShell,
-  createSectionHeadWithAction,
   mkBtn,
   mkEl,
   numFld,
@@ -62,13 +63,13 @@ export function computeLeakRate(input: LeakRateInput): LeakRateResult {
   };
 }
 
-export function renderTool(bodyEl: HTMLElement): () => void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "collapsed" });
 
   let timerStartUtcMs: number | null = null;
   let timerAccSec = 0;
 
-  const psiHead = createSectionHeadWithAction("GAUGE READINGS", "inp-tool-leak-start", "CLEAR", "btn-leak-clear", () => {
+  const clearBtn = mkBtn("btn-secondary btn-xs tool-min44", "CLEAR", () => {
     stopTimer();
     timerAccSec = 0;
     startField.inputEl.value = "";
@@ -77,18 +78,19 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     secField.inputEl.value = "";
     recalc();
     startField.inputEl.focus();
-  });
+  }, "btn-leak-clear");
+  const headSlot = attachArchetypeCHeaderAction(handle, clearBtn);
 
-  const startField = numFld("inp-tool-leak-start", "START PSI", "45.0");
-  const endField = numFld("inp-tool-leak-end", "END PSI", "42.5");
+  const startField = numFld("inp-tool-leak-start", "START PSI", "E.G. 45.0");
+  const endField = numFld("inp-tool-leak-end", "END PSI", "E.G. 42.5");
   const psiRow = pairEls("tool-pair-2", startField.wrapEl, endField.wrapEl);
 
   const timeLbl = mkEl("label", undefined, "ELAPSED TIME (MIN : SEC)");
   timeLbl.htmlFor = "inp-tool-leak-min";
 
-  const minField = numFld("inp-tool-leak-min", "", "MM", "", false, undefined, true);
+  const minField = numFld("inp-tool-leak-min", "", "E.G. 05", "", false, undefined, true);
   minField.inputEl.setAttribute("aria-label", "ELAPSED MINUTES");
-  const secField = numFld("inp-tool-leak-sec", "", "SS", "", false, undefined, true);
+  const secField = numFld("inp-tool-leak-sec", "", "E.G. 00", "", false, undefined, true);
   secField.inputEl.setAttribute("aria-label", "ELAPSED SECONDS");
 
   const timerBtn = mkBtn("btn-secondary tool-min44", "START", undefined, "btn-leak-timer");
@@ -108,7 +110,10 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     timeChips.appendChild(btn);
   }
 
-  shell.inputsEl.append(psiHead.rowEl, psiRow, timeWrap, timeChips);
+  if (!headSlot) {
+    shell.inputsEl.appendChild(clearBtn);
+  }
+  shell.inputsEl.append(psiRow, timeWrap, timeChips);
 
   const syncTimerDigits = (): void => {
     if (timerStartUtcMs === null) return;
@@ -118,14 +123,18 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     recalc();
   };
 
+  const setTimerVisual = (on: boolean): void => {
+    timerBtn.textContent = on ? "STOP" : "START";
+    timerBtn.classList.toggle("btn-primary", on);
+    timerBtn.classList.toggle("btn-secondary", !on);
+  };
+
   const stopTimer = (): void => {
     if (timerStartUtcMs !== null) {
       timerAccSec = Math.max(0, timerAccSec + Math.floor((Date.now() - timerStartUtcMs) / 1000));
       timerStartUtcMs = null;
     }
-    timerBtn.textContent = "START";
-    timerBtn.classList.remove("btn-primary");
-    timerBtn.classList.add("btn-secondary");
+    setTimerVisual(false);
   };
 
   timerBtn.addEventListener("click", () => {
@@ -138,9 +147,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       timerAccSec = (Number.isFinite(curM) && curM > 0 ? Math.floor(curM) * 60 : 0) +
         (Number.isFinite(curS) && curS > 0 ? Math.floor(curS) : 0);
       timerStartUtcMs = Date.now();
-      timerBtn.textContent = "STOP";
-      timerBtn.classList.remove("btn-secondary");
-      timerBtn.classList.add("btn-primary");
+      setTimerVisual(true);
       syncTimerDigits();
     }
   });

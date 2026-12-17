@@ -24,7 +24,10 @@ export function formatStopwatchHhMmSsTenths(elapsedMs: number): string {
   const min = totalMin % 60;
   const hr = Math.floor(totalMin / 60);
   const pad2 = (n: number): string => String(n).padStart(2, "0");
-  return `${pad2(hr)}:${pad2(min)}:${pad2(sec)}.${tenths}`;
+  if (hr > 0) return `${hr}:${pad2(min)}:${pad2(sec)}.${tenths}`;
+  if (min >= 10) return `${pad2(min)}:${pad2(sec)}.${tenths}`;
+  if (min >= 1) return `${min}:${pad2(sec)}.${tenths}`;
+  return `${pad2(sec)}.${tenths}`;
 }
 
 export function formatStopwatchSplitsClipboard(

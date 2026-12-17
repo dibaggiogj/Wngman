@@ -86,7 +86,8 @@
 .comms-qp-toggle-icon .ui-svg-icon { width: 1.02rem; height: 1.02rem; color: currentColor; }
 .comms-qp-toggle-chevron .ui-svg-icon { width: 0.96rem; height: 0.96rem; }
 
-.comms-qp-drawer { flex: 0 0 auto; max-height: min(38dvh, 210px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 0 0 10px; background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; width: 100%; }
+.comms-qp-drawer { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 0 0 10px; background: transparent; border: none; border-bottom: 1px solid var(--border); border-radius: 0; width: 100%; }
+:where(#page-comms:has(.comms-col-chat:not(.is-compact-hidden))) .comms-qp-drawer { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 .comms-qp-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; min-width: 0; }
 .comms-qp-head-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .comms-qp-title { margin: 0; font-size: 0.88rem; font-weight: 900; letter-spacing: 0.05em; color: var(--text); }
@@ -250,8 +251,9 @@ html[data-theme="stealth"] .pl-ptt-zone.talking { background-color: var(--oled-b
   .lobbies-page-header > .page-header-actions { gap: 6px; }
   .lobby-grid { grid-template-columns: 1fr; }
   .comms-compact-tabs { display: flex; width: 100%; flex-shrink: 0; }
-  .comms-columns-layout { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; width: 100%; max-width: none; gap: 10px; }
-  .comms-col-voice { overflow-y: auto; padding-bottom: 0; }
+  .comms-columns-layout { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; width: 100%; max-width: none; gap: 10px; }
+  .comms-columns-layout:has(.comms-col-chat:not(.is-compact-hidden)) { flex: 1 1 0; }
+  .comms-col-voice { overflow-y: visible; padding-bottom: 0; }
   .comms-col-chat { flex: 1 1 0; min-height: 0; }
   .comms-composer { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
   .comms-col-voice, .comms-col-chat, .comms-voice-panel, .comms-roster-card, .comms-qp-drawer, .comms-chat-card { width: 100%; max-width: none; }

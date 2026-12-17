@@ -14,8 +14,8 @@ export const BUILT_IN_TOOL_IDS = [
   "spread-avg",
   "electrical",
   "timer-stopwatch",
-  "magnifier",
-  "ruler"
+  "ruler",
+  "magnifier"
 ] as const;
 
 export type ToolId = (typeof BUILT_IN_TOOL_IDS)[number];

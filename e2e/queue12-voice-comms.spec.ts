@@ -38,7 +38,7 @@ async function verifyCommsRoomAllParts(
       "#page-comms .comms-roster-head",
       `${roomLabel}@${vp.name}:roster-head`
     );
-    await expect(page.locator("#page-comms .comms-roster-sub")).toBeVisible();
+    await expect(page.locator("#page-comms .comms-roster-sub")).toBeHidden();
     await expect(page.locator("#page-comms .comms-roster-count")).toHaveText("CREW ROSTER (12)");
 
     if (isCompact) {
@@ -113,6 +113,7 @@ async function verifyCommsRoomAllParts(
 
   await joinBtn.click();
   await expect(joinBtn).toHaveText("LEAVE VOICE");
+  await expect(page.locator("#page-comms .comms-roster-sub")).toBeVisible();
   await expect(pocketBtn).toBeEnabled();
   await expect(lobbySpeakerBtn).toBeEnabled();
   await expect(lobbySpeakerBtn).toHaveText("SPEAKER: ON");
@@ -252,6 +253,7 @@ async function verifyCommsRoomAllParts(
   await joinBtn.click();
   await expect(pocketBtn).toBeDisabled();
   await expect(joinBtn).toHaveText("JOIN VOICE");
+  await expect(page.locator("#page-comms .comms-roster-sub")).toBeHidden();
   await page.waitForTimeout(60);
 }
 

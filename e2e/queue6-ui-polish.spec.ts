@@ -68,14 +68,15 @@ test.describe("DownLock HUD Build Queue #6 — UI Polish, Unified Lookup, Weathe
     await page.getByRole("button", { name: "737-MAX 8", exact: true }).click();
     await expect(page.locator("#btn-rail-sync")).toBeHidden();
 
-    // Q6.9: OTHER COMMERCIAL is a direct >=44x44 toggle button (zero ▾, zero (1) badge)
+    // Q6.9 & M-30: OTHER COMMERCIAL is a direct >=44x44 toggle button with clear OFF/SELECTED state pill (zero ▾, zero (1) badge)
     const otherCommBtn = page.locator("#btn-oem-other-commercial");
     await expect(otherCommBtn).toBeVisible();
-    await expect(otherCommBtn).toHaveText("OTHER COMMERCIAL");
+    await expect(otherCommBtn).toContainText("OTHER COMMERCIAL");
+    await expect(otherCommBtn.locator(".pill")).toHaveText("OFF");
     await expectTouchTarget44(otherCommBtn);
     await otherCommBtn.click();
     await expect(otherCommBtn).toHaveClass(/active/);
-    await expect(otherCommBtn).toHaveText("OTHER COMMERCIAL");
+    await expect(otherCommBtn.locator(".pill")).toHaveText("SELECTED");
     await otherCommBtn.click();
     await expect(otherCommBtn).not.toHaveClass(/active/);
 

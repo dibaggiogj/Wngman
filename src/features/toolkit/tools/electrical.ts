@@ -1,5 +1,6 @@
 import type { ElectricalPreset } from "@entities/toolkit/presets";
 import { normalizeSmartInputText } from "@shared/lib/format";
+import type { ModalHandle } from "@shared/ui/toast-modal";
 import {
   createFourPartToolShell,
   createSegmentedPillBar,
@@ -30,6 +31,7 @@ export function parseElectricalValue(raw: string): ParsedElectricalToken {
 }
 
 const fmtScalar = (n: number): string => formatLeadingZero(n, 4);
+const fmtSolved = (n: number): string => formatLeadingZero(n, 2);
 
 export interface OhmsLawInput {
   readonly v?: number | null;
@@ -106,7 +108,7 @@ export function solveOhmsLaw(input: OhmsLawInput): OhmsLawResult {
   return { ok: true, v, i, r, p, equation: eq, substituted: sub };
 }
 
-export function renderTool(bodyEl: HTMLElement): () => void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "collapsed" });
   let activePresetId = "";
 
@@ -115,17 +117,17 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     return parsed.state === "blank" ? null : parsed.state === "invalid" ? Number.NaN : parsed.value;
   };
 
-  const vF = numFld("inp-elec-v", "VOLTAGE (V)", "SOLVE", "", true);
-  const iF = numFld("inp-elec-i", "CURRENT (A)", "SOLVE", "", true);
-  const rF = numFld("inp-elec-r", "RESISTANCE (\u03a9)", "SOLVE \u2022 4.7K OK", "", true);
-  const pF = numFld("inp-elec-p", "POWER (W)", "SOLVE", "", true);
-  const grid1 = pairEls("tool-pair-2", vF.wrapEl, iF.wrapEl);
-  const grid2 = pairEls("tool-pair-2", rF.wrapEl, pF.wrapEl);
+  const vF = numFld("inp-elec-v", "VOLTAGE (V)", "E.G. 28", "", true);
+  const iF = numFld("inp-elec-i", "CURRENT (A)", "E.G. 5.4", "", true);
+  const rF = numFld("inp-elec-r", "RESISTANCE (\u03a9)", "E.G. 4.7K", "", true);
+  const pF = numFld("inp-elec-p", "POWER (W)", "E.G. 100", "", true);
+  const varsGrid = pairEls("tool-pair-2", vF.wrapEl, iF.wrapEl, rF.wrapEl, pF.wrapEl);
 
   const presetBar = createUnifiedPresetBar({
     kind: "electrical",
     modalTitle: "VOLTAGE PRESET",
     clearBtnId: "btn-elec-clear",
+    headerHandle: handle,
     isActive: (p) => {
       const vNum = toNullableNum(vF.inputEl.value);
       if (activePresetId) return p.id === activePresetId && vNum === p.voltage;
@@ -216,18 +218,17 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       [pNum !== null, "P", res.p, "W"]
     ];
     for (const [isKnown, sym, val, unit] of specs) {
-      const formatted = `${fmtScalar(val)} ${unit}`;
-      if (isKnown) knownParts.push(formatted);
-      else solvedParts.push(`${sym} = ${formatted}`);
+      if (isKnown) knownParts.push(`${fmtScalar(val)} ${unit}`);
+      else solvedParts.push(`${sym} = ${fmtSolved(val)} ${unit}`);
     }
 
     if (res.i > 0 && res.i < 1) {
-      secondary.push({ label: "CURRENT (MA)", value: `${fmtScalar(res.i * 1000)} MA` });
+      secondary.push({ label: "CURRENT (MA)", value: `${fmtSolved(res.i * 1000)} MA` });
     }
     if (res.r >= 1_000_000) {
-      secondary.push({ label: "RESISTANCE (M\u03a9)", value: `${fmtScalar(res.r / 1_000_000)} M\u03a9` });
+      secondary.push({ label: "RESISTANCE (M\u03a9)", value: `${fmtSolved(res.r / 1_000_000)} M\u03a9` });
     } else if (res.r >= 1_000) {
-      secondary.push({ label: "RESISTANCE (K\u03a9)", value: `${fmtScalar(res.r / 1_000)} K\u03a9` });
+      secondary.push({ label: "RESISTANCE (K\u03a9)", value: `${fmtSolved(res.r / 1_000)} K\u03a9` });
     }
 
     shell.setOutput({
@@ -238,7 +239,8 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     });
   };
 
-  shell.inputsEl.append(presetBar.rootEl, grid1, grid2);
+  shell.presetSlotEl.appendChild(presetBar.rootEl);
+  shell.inputsEl.appendChild(varsGrid);
   vF.inputEl.addEventListener("input", () => {
     activePresetId = "";
     presetBar.refresh();

@@ -1,4 +1,5 @@
 import {
+  createBorderedPillToggle,
   createFourPartToolShell,
   createSegmentedPillBar,
   selFld
@@ -47,7 +48,7 @@ export function renderTool(bodyEl: HTMLElement): void {
     }
   );
 
-  const matTabs = createSegmentedPillBar<"standard" | "tough">(
+  const matTabs = createBorderedPillToggle<"standard" | "tough">(
     [
       { value: "standard", label: "STANDARD (75%)", id: "btn-tap-mat-std" },
       { value: "tough", label: "TOUGH / SS-TI (55\u201365%)", id: "btn-tap-mat-tough" }
@@ -59,7 +60,8 @@ export function renderTool(bodyEl: HTMLElement): void {
     }
   );
 
-  shell.inputsEl.append(sysTabs.rowEl, sizeField.wrapEl, matTabs.rowEl);
+  shell.topTabsSlotEl.appendChild(sysTabs.rowEl);
+  shell.inputsEl.append(sizeField.wrapEl, matTabs.rowEl);
 
   const fmtIn = (v: number): string => `${formatFixedLeadingZero(v, 4)}"`;
   const fmtMm = (v: number): string => `${formatFixedLeadingZero(v, 2)} MM`;

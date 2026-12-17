@@ -5,7 +5,7 @@
 .toolbox-placement-tag, .toolbox-rank-num, .ac-toolbar-bag-btn, .ac-toolbar-timers-btn,
 .ac-timers-chip-time, .ac-timers-extra-pill, .timer-hm-input, .timer-row-time,
 .tool-bag-overflow-tag, .tool-chip-btn, .tool-output-card, .tool-output-primary,
-.tool-output-kv-v, .tool-formula-box, .tool-formula-sub, .tool-ref-row {
+.tool-output-kv-v, .tool-formula-sub, .tool-ref-row {
   font-variant-numeric: slashed-zero tabular-nums;
 }
 
@@ -35,7 +35,7 @@
 .toolbox-hidden-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius-ctrl); background: var(--surface); border: 1px solid var(--border); }
 .toolbox-hidden-actions { display: inline-flex; align-items: center; gap: 6px; }
 
-/* CONFIG Mode */
+/* CONFIG Mode (Unified 13-Row Bar Order + Placement List) */
 .toolbox-order-card { display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px; background: transparent; border: none; border-bottom: 1px solid var(--border); }
 .toolbox-order-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .toolbox-reset-hold-btn { position: relative; overflow: hidden; touch-action: none; }
@@ -43,18 +43,16 @@
 .toolbox-reset-hold-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--red-soft); pointer-events: none; }
 .toolbox-reset-hold-label { position: relative; z-index: 1; pointer-events: none; }
 
-.toolbox-order-list, .toolbox-cfg-list { display: flex; flex-direction: column; gap: 0; }
-.toolbox-order-list { border-top: 1px solid var(--border); }
-.toolbox-order-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); }
-.toolbox-order-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.toolbox-cfg-list { display: flex; flex-direction: column; gap: 0; }
 .toolbox-order-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .toolbox-rank-num { font-size: 0.78rem; font-weight: 900; color: var(--text-muted); flex-shrink: 0; }
-.toolbox-mobile-badge { font-size: 0.64rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-muted); padding: 0; border: none; background: transparent; white-space: nowrap; flex-shrink: 0; }
+.toolbox-mobile-badge { font-size: 0.64rem; font-weight: 900; letter-spacing: 0.04em; color: var(--text-muted); padding: 0; border: none; background: transparent; white-space: nowrap; flex-shrink: 0; align-self: flex-start; }
 .toolbox-order-arrows { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
 
 .toolbox-cfg-row { padding: 10px 2px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
 .toolbox-cfg-row:last-child { border-bottom: none; }
-.toolbox-cfg-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.toolbox-cfg-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.toolbox-cfg-info { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }
 .toolbox-seg-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .toolbox-seg-btn { min-width: 44px; min-height: 44px; padding: 8px 4px; font-size: 0.75rem; font-weight: 900; letter-spacing: 0.03em; white-space: nowrap; background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); }
 .toolbox-seg-btn.active { background: var(--accent-tint); border-color: var(--accent); color: var(--accent-ink); }
@@ -81,8 +79,10 @@
 .ac-timers-extra-pill { order: 3; padding: 1px 4px; border-radius: var(--radius-pill); background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent-ink); font-size: 0.64rem; font-weight: 900; line-height: 1.05; white-space: nowrap; }
 .ac-toolbar-timers-btn.is-overdue .ac-timers-extra-pill { background: transparent; border-color: currentColor; color: currentColor; }
 
-/* Lazy TIMERS MODAL */
-.timers-modal-stack, .tool-modal-stack { display: flex; flex-direction: column; gap: 10px; }
+/* Lazy TIMERS MODAL & 2-Column Tool Shell */
+.timers-modal-stack, .tool-modal-stack, .tool-results-col, .tool-two-col-bespoke, .tool-col-stack { display: flex; flex-direction: column; gap: 10px; }
+.tool-slot-top:empty, .tool-diagrams-slot:empty { display: none; }
+.tool-slot-top, .tool-diagrams-slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .timer-add-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .timer-add-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; flex-shrink: 0; }
 .timer-add-btn.is-at-cap { opacity: 1; background: var(--recessed-bg); border-color: var(--recessed-border); color: var(--recessed-text); }
@@ -164,9 +164,7 @@
 
 .tool-drawer { border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; }
 .tool-drawer-btn { width: 100%; min-height: 44px; padding: 8px 2px; border: none; border-radius: 0; background: transparent; color: var(--text-muted); font-size: 0.7rem; font-weight: 900; letter-spacing: 0.06em; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tool-drawer-body, .tool-formula-box { padding: 4px 0 6px; display: flex; flex-direction: column; gap: 5px; }
-.tool-formula-box { padding: 10px 0 0; border-top: 1px solid var(--border-subtle); }
-.tool-formula-head { font-size: 0.66rem; font-weight: 900; letter-spacing: 0.06em; color: var(--text-muted); }
+.tool-drawer-body { padding: 4px 0 6px; display: flex; flex-direction: column; gap: 5px; }
 .tool-formula-eq { font-size: 0.75rem; font-weight: 900; color: var(--text); text-transform: none; word-break: break-word; }
 .tool-formula-sub { font-size: 0.74rem; font-weight: 800; color: var(--text-muted); text-transform: none; word-break: break-word; line-height: 1.35; }
 
@@ -237,10 +235,27 @@
   .timer-del-x:hover:not(:disabled) { background: var(--red-soft); border-color: var(--red); color: var(--red-ink); }
 }
 
+@media (min-width: 720px) {
+  [data-modal-id^="modal_tool_"]:not([data-modal-id="modal_tool_ruler"]) > .modal-box { --modal-tier-w: 780px; }
+  .tool-modal-stack.is-two-col, .tool-two-col-bespoke { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 10px 14px; align-items: start; }
+  [data-modal-id="modal_tool_spread-avg"] .tool-modal-stack.is-two-col { grid-template-columns: minmax(0, 1.32fr) minmax(210px, 0.78fr); }
+  .tool-slot-top, .tool-slot-full { grid-column: 1 / -1; }
+  .tool-inputs-section, .tool-results-col, .tool-col-stack { min-width: 0; }
+}
+
+@media (min-width: 901px) {
+  [data-modal-id^="modal_tool_"]:not([data-modal-id="modal_tool_ruler"]) > .modal-box { --modal-tier-w: 880px; }
+}
+
+@media (max-height: 500px) {
+  [data-modal-id="modal_tool_calc"] > .modal-box { min-height: 0; }
+  .tool-modal-stack, .tool-results-col, .tool-inputs-section, .tool-two-col-bespoke, .tool-col-stack { gap: 7px; }
+  .tool-output-card { padding: 9px 10px; }
+}
+
 @media (max-width: 700px) {
   .mode-tabs.mode-tabs-3 .mode-tab-btn { padding: 8px 4px; font-size: 0.72rem; letter-spacing: 0.01em; }
   .toolbox-grid { grid-template-columns: 1fr; }
-  .toolbox-order-left { flex-direction: column; align-items: flex-start; gap: 2px; }
   .toolbox-order-title-line .toolbox-tool-name { white-space: normal; overflow: visible; text-overflow: clip; }
   .toolbox-seg-4 { gap: 5px; }
   .toolbox-seg-btn { padding: 8px 2px; font-size: 0.71rem; letter-spacing: 0.01em; }

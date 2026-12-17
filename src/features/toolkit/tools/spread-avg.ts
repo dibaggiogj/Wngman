@@ -1,8 +1,16 @@
 import { onAppEvent } from "@shared/lib/events";
-import { createFourPartToolShell, mkBtn, mkEl, numFld, pairEls, setHidden } from "../tool-shell";
+import type { ModalHandle } from "@shared/ui/toast-modal";
+import {
+  attachArchetypeCHeaderAction,
+  createFourPartToolShell,
+  mkBtn,
+  mkEl,
+  numFld,
+  pairEls,
+  setHidden
+} from "../tool-shell";
 import {
   formatLeadingZero,
-  formatSignedDelta,
   normalizeZero,
   parseSignedDecimal
 } from "./calc-math";
@@ -60,18 +68,21 @@ export function computeSpreadStats(values: readonly number[]): SpreadStatsOutcom
 let sessionReadings: string[] = ["", ""];
 onAppEvent("storage_reset_pre_teardown", () => { sessionReadings = ["", ""]; });
 
-export function renderTool(bodyEl: HTMLElement): void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "none" });
   let readings: string[] =
     sessionReadings.length >= MIN_SPREAD_READINGS ? [...sessionReadings] : ["", ""];
 
-  const addBtn = mkBtn("btn-secondary tool-min44", "", undefined, "btn-spread-add");
-  const resetBtn = mkBtn("btn-secondary tool-min44", "RESET", undefined, "btn-spread-reset");
+  const addBtn = mkBtn("btn-secondary btn-full tool-min44", "", undefined, "btn-spread-add");
+  const resetBtn = mkBtn("btn-secondary btn-xs tool-min44", "RESET", undefined, "btn-spread-reset");
+  const headSlot = attachArchetypeCHeaderAction(handle, resetBtn);
   const rowsStack = mkEl("div", "spread-rows-stack", undefined, "spread-readings-list");
-  shell.inputsEl.append(pairEls("spread-ctrl-row", addBtn, resetBtn), rowsStack);
+  shell.inputsEl.append(
+    headSlot ? addBtn : pairEls("tsw-actions-2", addBtn, resetBtn),
+    rowsStack
+  );
 
   let inputEls: HTMLInputElement[] = [];
-  let deltaEls: HTMLSpanElement[] = [];
   let minMaxBadgeEls: HTMLSpanElement[] = [];
 
   const recalc = (): void => {
@@ -84,9 +95,7 @@ export function renderTool(bodyEl: HTMLElement): void {
     let hasInvalid = false;
 
     readings.forEach((raw, idx) => {
-      const dEl = deltaEls[idx];
       const bEl = minMaxBadgeEls[idx];
-      if (dEl) { dEl.textContent = "\u0394 ---"; dEl.classList.add("is-idle"); }
       if (bEl) { bEl.textContent = ""; setHidden(bEl, true); }
       if (!raw.trim()) return;
       const num = parseSignedDecimal(raw);
@@ -107,13 +116,7 @@ export function renderTool(bodyEl: HTMLElement): void {
     }
 
     const hasDistinctMinMax = res.spread > 1e-12;
-    res.deltas.forEach((d, pIdx) => {
-      const rowIdx = populatedIndices[pIdx]!;
-      const tag = deltaEls[rowIdx];
-      if (tag) {
-        tag.textContent = `\u0394 ${formatSignedDelta(d, 4)}`;
-        tag.classList.remove("is-idle");
-      }
+    populatedIndices.forEach((rowIdx, pIdx) => {
       const badge = minMaxBadgeEls[rowIdx];
       const val = populatedValues[pIdx]!;
       if (badge && hasDistinctMinMax) {
@@ -142,20 +145,15 @@ export function renderTool(bodyEl: HTMLElement): void {
   const renderRows = (): void => {
     rowsStack.replaceChildren();
     inputEls = [];
-    deltaEls = [];
     minMaxBadgeEls = [];
 
     readings.forEach((val, idx) => {
       const mmBadge = mkEl("span", "spread-minmax-tag hidden");
       mmBadge.dataset.minmaxIndex = String(idx);
-      const idxWrap = pairEls("spread-idx-wrap", mkEl("span", "spread-idx-pill", `#${idx + 1}`), mmBadge);
 
-      const inp = numFld(`inp-spread-r-${idx + 1}`, "", `READING #${idx + 1}`, val, true).inputEl;
+      const inp = numFld(`inp-spread-r-${idx + 1}`, "", "E.G. 10.2", val, true).inputEl;
       inp.setAttribute("aria-label", `READING ${idx + 1}`);
       inp.addEventListener("input", () => { readings[idx] = inp.value; recalc(); });
-
-      const deltaTag = mkEl("span", "spread-delta-tag is-idle");
-      deltaTag.dataset.deltaIndex = String(idx);
 
       const delBtn = mkBtn("btn-secondary btn-icon-sq", "\u2715", () => {
         if (readings.length <= MIN_SPREAD_READINGS) return;
@@ -166,9 +164,13 @@ export function renderTool(bodyEl: HTMLElement): void {
       delBtn.disabled = readings.length <= MIN_SPREAD_READINGS;
 
       inputEls.push(inp);
-      deltaEls.push(deltaTag);
       minMaxBadgeEls.push(mmBadge);
-      const row = pairEls("spread-reading-row", idxWrap, inp, deltaTag, delBtn);
+      const row = pairEls(
+        "spread-reading-row",
+        mkEl("span", "spread-idx-pill", `#${idx + 1}`),
+        pairEls("spread-input-shell", inp, mmBadge),
+        delBtn
+      );
       row.dataset.readingIndex = String(idx);
       rowsStack.appendChild(row);
     });

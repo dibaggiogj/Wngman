@@ -1,4 +1,5 @@
 import { normalizeSmartInputText } from "@shared/lib/format";
+import type { ModalHandle } from "@shared/ui/toast-modal";
 import {
   createClearableInputField,
   createFourPartToolShell,
@@ -150,7 +151,7 @@ function findNeighbors(refIn: number): { readonly smaller: string; readonly larg
   };
 }
 
-export function renderTool(bodyEl: HTMLElement): void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "none" });
 
   const searchField = createClearableInputField({
@@ -159,7 +160,8 @@ export function renderTool(bodyEl: HTMLElement): void {
     placeholder: "E.G. 3/16, 0.1285, 4.8MM, #30, F",
     clearId: "btn-drill-clear",
     onClear: () => recalc(),
-    textInputMode: true
+    textInputMode: true,
+    headerHandle: handle
   });
   const input = searchField.inputEl;
 
@@ -188,7 +190,7 @@ export function renderTool(bodyEl: HTMLElement): void {
   }
 
   shell.inputsEl.append(searchField.wrapEl, chips);
-  shell.rootEl.appendChild(tableWrap);
+  shell.diagramsSlotEl.appendChild(tableWrap);
 
   const syncTableHighlight = (highlightLabel: string | null): void => {
     for (const [lbl, btn] of rowButtons.entries()) {

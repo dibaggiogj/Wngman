@@ -9,7 +9,10 @@ import {
   TOOL_REGISTRY
 } from "@features/toolkit/registry";
 import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
-import { renderToolboxConfigPane } from "@pages/library/toolbox-config";
+import {
+  orderToolsByBarRank,
+  renderToolboxConfigPane
+} from "@pages/library/toolbox-config";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import {
   isCompactDisplayViewport,
@@ -88,7 +91,10 @@ export function renderLibraryToolboxPane(
   opts.hostEl.appendChild(headerCard);
 
   const hiddenSet = new Set(layout.hiddenIds);
-  const activeEntries = TOOL_REGISTRY.filter((e) => !hiddenSet.has(e.id));
+  const activeEntries = orderToolsByBarRank(
+    TOOL_REGISTRY.filter((e) => !hiddenSet.has(e.id)),
+    layout
+  );
   const hiddenEntries = TOOL_REGISTRY.filter((e) => hiddenSet.has(e.id));
 
   if (activeEntries.length === 0) {

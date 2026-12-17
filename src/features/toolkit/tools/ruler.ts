@@ -1,11 +1,11 @@
 import {
+  attachArchetypeCHeaderAction,
   bindPointerDrag,
   createCautionBanner,
   mkBtn,
   mkEl,
   mkRow,
   pairEls,
-  setBtnActive,
   setHidden
 } from "../tool-shell";
 import { formatFixedLeadingZero } from "./calc-math";
@@ -72,13 +72,11 @@ function formatSnappedInchFraction(inches: number, subdiv: RulerInchSubdiv): str
 }
 
 function readCssToken(name: string): string {
-  return typeof window !== "undefined" && typeof document !== "undefined"
-    ? getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-    : "";
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
 export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => void {
-  let inchSubdiv: RulerInchSubdiv = 16;
+  const inchSubdiv: RulerInchSubdiv = 16;
   let calOpen = false;
   let caliperMm: number | null = null;
   let draftPxPerMm = readRulerCalibration()?.pxPerMm ?? DEFAULT_CSS_PX_PER_MM;
@@ -86,11 +84,6 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const root = mkEl("div", "tool-modal-stack");
   const refNotice = mkEl("div", "ruler-status-row", undefined, "ruler-ref-notice");
   const driftBanner = createCautionBanner("DISPLAY CHANGED \u2014 RECALIBRATE", "ruler-drift-banner");
-
-  const sub16Btn = mkBtn("q19-tab-btn active", "1/16\" + MM", undefined, "btn-ruler-sub-16");
-  const sub32Btn = mkBtn("q19-tab-btn", "1/32\" + MM", undefined, "btn-ruler-sub-32");
-  const subTabs = mkRow("q19-tabs-2", sub16Btn, sub32Btn);
-  const bodyTabsAnchor = mkEl("div");
 
   const canvas = mkEl("canvas", "ruler-canvas", undefined, "ruler-canvas");
   canvas.setAttribute("aria-label", "ON-SCREEN INCH AND MILLIMETER RULER");
@@ -106,14 +99,13 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const caliperBar = pairEls("ruler-caliper-bar is-idle", caliperText, caliperClearBtn);
   caliperBar.id = "ruler-caliper-bar";
 
-  const calOpenBtn = mkBtn("btn-secondary btn-full", "CALIBRATE WITH ID CARD", undefined, "btn-ruler-calibrate");
-  const calToggleRow = pairEls("interp-add-row", calOpenBtn);
-  const headControls = mkEl("div", "ruler-head-controls");
+  const calOpenBtn = mkBtn("btn-secondary btn-xs tool-min44", "CALIBRATE", undefined, "btn-ruler-calibrate");
+  const calHeadSlot = attachArchetypeCHeaderAction(handle, calOpenBtn);
 
-  // In-place ISO/IEC 7810 ID-1 calibration swap (2-col in landscape, stacked in portrait)
+  // Decoupled fixed-height top ID-1 stage above stationary - slider + & 1fr 1fr footer (M-13)
   const cardGuide = mkEl("div", "ruler-id-card-guide", undefined, "ruler-id-card-guide");
   const calStage = pairEls("ruler-cal-stage", cardGuide);
-  const calHint = mkEl("div", "q19-neutral-banner", undefined, "ruler-cal-hint");
+  const calHint = mkEl("div", "q19-neutral-banner sentence-case", undefined, "ruler-cal-hint");
 
   const minusBtn = mkBtn("btn-secondary btn-icon-sq", "\u2212", undefined, "btn-ruler-cal-minus", "SHRINK CARD GUIDE");
   const calSlider = mkEl("input", undefined, undefined, "inp-ruler-cal-slider");
@@ -135,35 +127,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const calPanel = pairEls("ruler-cal-panel hidden", calStage, calControls);
   calPanel.id = "ruler-cal-panel";
 
-  root.append(driftBanner, bodyTabsAnchor, canvasShell, caliperBar, calPanel, refNotice, calToggleRow);
+  root.append(driftBanner, canvasShell, caliperBar, calPanel, refNotice);
+  if (!calHeadSlot) {
+    root.appendChild(calOpenBtn);
+  }
   bodyEl.appendChild(root);
 
   const getActivePxPerMm = (): number =>
     calOpen ? clampPxPerMm(draftPxPerMm) : (readRulerCalibration()?.pxPerMm ?? DEFAULT_CSS_PX_PER_MM);
-
-  const syncLayoutPlacement = (): boolean => {
-    const isLandscape = typeof window !== "undefined" && window.innerWidth > window.innerHeight && window.innerWidth >= 560;
-    const modalHead = handle?.boxEl?.querySelector(".modal-head");
-    const closeX = modalHead?.querySelector(".modal-close-x");
-    if (isLandscape && modalHead && closeX) {
-      calOpenBtn.textContent = "CALIBRATE";
-      calOpenBtn.className = "btn-secondary btn-xs tool-min44";
-      headControls.append(subTabs, calOpenBtn);
-      if (headControls.parentElement !== modalHead) modalHead.insertBefore(headControls, closeX);
-      setHidden(bodyTabsAnchor, true);
-      setHidden(calToggleRow, true);
-      setHidden(headControls, calOpen);
-      return true;
-    }
-    if (headControls.parentElement) headControls.remove();
-    calOpenBtn.textContent = "CALIBRATE WITH ID CARD";
-    calOpenBtn.className = "btn-secondary btn-full";
-    bodyTabsAnchor.appendChild(subTabs);
-    calToggleRow.appendChild(calOpenBtn);
-    setHidden(bodyTabsAnchor, calOpen);
-    setHidden(calToggleRow, calOpen);
-    return false;
-  };
 
   const syncCaliperBar = (): void => {
     if (caliperMm === null) {
@@ -182,8 +153,8 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const drawRuler = (): void => {
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(240, Math.round(rect.width || 320));
-    const dpr = typeof window !== "undefined" && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
-    const geom = computeRulerTickGeometry(cssW, getActivePxPerMm(), inchSubdiv, dpr);
+    const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+    const geom = computeRulerTickGeometry(cssW, getActivePxPerMm(), 16, dpr);
 
     canvas.width = Math.round(geom.cssWidthPx * geom.dpr);
     canvas.height = Math.round(geom.cssHeightPx * geom.dpr);
@@ -227,21 +198,21 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
     for (let step = 0; step <= maxInchSteps; step += 1) {
       const xDev = Math.round((ORIGIN_OFFSET_CSS_PX + step * geom.inchSubdivStepPx) * geom.dpr) + 0.5;
-      const isWhole = step % inchSubdiv === 0;
-      const isQuarter = step % (inchSubdiv / 4) === 0;
-      const tickCssH = isWhole ? 30 : step % (inchSubdiv / 2) === 0 ? 22 : isQuarter ? 17 : step % (inchSubdiv / 8) === 0 ? 13 : (inchSubdiv === 32 ? step % 2 === 0 : true) ? 9 : 6;
+      const isWhole = step % 16 === 0;
+      const isQuarter = step % 4 === 0;
+      const tickCssH = isWhole ? 30 : step % 8 === 0 ? 22 : isQuarter ? 17 : step % 2 === 0 ? 13 : 9;
       strokeSeg(xDev, 0, xDev, Math.round(tickCssH * geom.dpr), isWhole ? accentCol : isQuarter ? textCol : mutedCol, isWhole ? majorW : 1);
       if (isWhole) {
         ctx.fillStyle = accentCol || textCol;
         ctx.textAlign = "center";
-        ctx.fillText(`${step / inchSubdiv}"`, xDev, Math.round(33 * geom.dpr));
+        ctx.fillText(`${step / 16}"`, xDev, Math.round(33 * geom.dpr));
       }
     }
 
     ctx.fillStyle = mutedCol || textCol;
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
-    ctx.fillText(`1/${inchSubdiv}"`, canvas.width - Math.round(8 * geom.dpr), midY - Math.round(5 * geom.dpr));
+    ctx.fillText("1/16\"", canvas.width - Math.round(8 * geom.dpr), midY - Math.round(5 * geom.dpr));
 
     const maxMmSteps = Math.floor(usableCssPx / geom.mmStepPx);
     const botDev = canvas.height;
@@ -273,13 +244,11 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     const drifted = stored !== null && hasDisplayMetricsDrifted(stored);
     setHidden(driftBanner, !drifted);
 
-    setBtnActive(sub16Btn, inchSubdiv === 16);
-    setBtnActive(sub32Btn, inchSubdiv === 32);
-
-    syncLayoutPlacement();
+    setHidden(calHeadSlot ?? calOpenBtn, calOpen);
     setHidden(canvasShell, calOpen);
     setHidden(caliperBar, calOpen);
     setHidden(calPanel, !calOpen);
+    setHidden(refNotice, calOpen);
     setHidden(resetCalBtn, stored === null);
 
     refNotice.replaceChildren();
@@ -297,13 +266,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       calSlider.value = draftPxPerMm.toFixed(2);
       const longCssPx = computeCardCssPxFromPxPerMm(draftPxPerMm);
       const shortCssPx = clampPxPerMm(draftPxPerMm) * ISO_ID1_SHORT_MM;
-      const isVert = typeof window !== "undefined" && window.innerWidth <= 480;
+      const isVert = window.innerWidth <= 480;
       const axis = isVert ? "HEIGHT" : "WIDTH";
+      const maxHorizH = window.innerHeight <= 500 ? 124 : 180;
       cardGuide.style.width = isVert ? `${Math.min(240, Math.round(shortCssPx))}px` : `${longCssPx.toFixed(2)}px`;
-      cardGuide.style.height = isVert ? `${longCssPx.toFixed(2)}px` : `${Math.min(180, Math.round(shortCssPx))}px`;
+      cardGuide.style.height = isVert ? `${longCssPx.toFixed(2)}px` : `${Math.min(maxHorizH, Math.round(shortCssPx))}px`;
       cardGuide.dataset.orientation = isVert ? "vertical" : "horizontal";
       cardGuide.textContent = `ID-1 ${axis}: 3.370" / 85.60 MM (${formatFixedLeadingZero(longCssPx, 1)} PX)`;
-      setNonDanglingText(calHint, `MATCH ID BADGE ${axis} (3.370" / 85.60 MM).`);
+      setNonDanglingText(calHint, `Match ID badge ${axis.toLowerCase()} (3.370" / 85.60 MM).`);
       calReadout.textContent = `${formatFixedLeadingZero(ISO_ID1_LONG_MM, 2)} MM = ${formatFixedLeadingZero(longCssPx, 1)} PX (${formatFixedLeadingZero(draftPxPerMm, 3)} PX/MM)`;
     }
 
@@ -328,8 +298,6 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     (ev) => setCaliperFromClientX(ev.clientX)
   );
 
-  sub16Btn.addEventListener("click", () => { inchSubdiv = 16; syncCalibrationGuide(); });
-  sub32Btn.addEventListener("click", () => { inchSubdiv = 32; syncCalibrationGuide(); });
   calOpenBtn.addEventListener("click", () => {
     draftPxPerMm = readRulerCalibration()?.pxPerMm ?? DEFAULT_CSS_PX_PER_MM;
     calOpen = true;
@@ -375,7 +343,6 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
   return () => {
     dragCtrl.dispose();
-    if (headControls.parentElement) headControls.remove();
     window.removeEventListener("resize", onResize);
     resizeObs?.disconnect();
     resizeObs = null;

@@ -21,111 +21,106 @@ import {
 } from "@features/toolkit/registry";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import { createDomBtn, createDomEl } from "@shared/ui/dom";
+import {
+  createDomBtn,
+  createDomEl,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 import { showGlobalUndoToast } from "@shared/ui/undo-toast";
 
 export function openAircraftToolBagModal(
-  partition: ToolbarPartitionResult
+  partitionOrGetter: ToolbarPartitionResult | (() => ToolbarPartitionResult)
 ): void {
+  let closeBag = (): void => {};
+  let teardown = (): void => {};
+
+  const cfgShortcutBtn = createDomBtn(
+    "btn-secondary btn-icon-sq",
+    undefined,
+    () => {
+      closeBag();
+      requestLibraryTab("toolbox", { toolboxConfig: true });
+      emitAppEvent("navigate", { page: "library" });
+    },
+    "btn-tool-bag-config"
+  );
+  setButtonIcon(cfgShortcutBtn, "gear", "CONFIGURE TOOL BOX");
+
   openCustomModal({
     id: "modal_ac_tool_bag",
     title: "TOOL BAG",
     size: "md",
+    headerActionsEl: cfgShortcutBtn,
     closeOnBackdrop: true,
+    onClose: () => teardown(),
     render: (bodyEl, handle) => {
-      const topRow = createDomEl("div", "tool-bag-top-bar");
-      topRow.dataset.singleRow = "true";
+      closeBag = handle.close;
+      const renderBagBody = (): void => {
+        if (!bodyEl.isConnected) return;
+        const partition = typeof partitionOrGetter === "function" ? partitionOrGetter() : partitionOrGetter;
+        bodyEl.replaceChildren();
 
-      const hintSpan = createDomEl("span", "tool-bag-top-hint");
-      setNonDanglingText(
-        hintSpan,
-        partition.overflowBarIds.length > 0
-          ? "INCLUDES OVERFLOW BAR TOOLS FOR THIS SCREEN WIDTH"
-          : "QUICK-ACCESS BAG & OVERFLOW BAR TOOLS"
-      );
-
-      const cfgShortcutBtn = createDomBtn(
-        "btn-secondary btn-icon-sq",
-        undefined,
-        () => {
-          handle.close();
-          requestLibraryTab("toolbox", { toolboxConfig: true });
-          emitAppEvent("navigate", { page: "library" });
-        },
-        "btn-tool-bag-config"
-      );
-      setButtonIcon(cfgShortcutBtn, "gear", "CONFIGURE TOOL BOX");
-
-      topRow.append(hintSpan, cfgShortcutBtn);
-      bodyEl.appendChild(topRow);
-
-      if (partition.bagModalEntries.length === 0) {
-        const emptyBox = createDomEl("div", "tool-bag-empty-box");
-        const emptyTitle = createDomEl("div", "tool-bag-empty-title");
-        setNonDanglingText(emptyTitle, "NO TOOLS IN YOUR BAG YET");
-        const emptySub = createDomEl("div", "tool-bag-empty-sub");
+        const hintSpan = createDomEl("span", "tool-bag-top-hint");
         setNonDanglingText(
-          emptySub,
-          "CONFIGURE YOUR TOOL BAR & TOOL BAG IN LIBRARY → TOOL BOX"
+          hintSpan,
+          partition.overflowBarIds.length > 0
+            ? "INCLUDES OVERFLOW BAR TOOLS FOR THIS SCREEN WIDTH"
+            : "QUICK-ACCESS BAG & OVERFLOW BAR TOOLS"
         );
+        const topRow = createDomEl("div", "tool-bag-top-bar");
+        topRow.appendChild(hintSpan);
+        bodyEl.appendChild(topRow);
 
-        emptyBox.append(
-          emptyTitle,
-          emptySub,
-          createDomBtn(
-            "btn-primary",
-            "OPEN TOOL BOX",
-            () => {
+        if (partition.bagModalEntries.length === 0) {
+          const emptyBox = createDomEl("div", "tool-bag-empty-box");
+          const emptyTitle = createDomEl("div", "tool-bag-empty-title");
+          setNonDanglingText(emptyTitle, "NO TOOLS IN YOUR BAG YET");
+          const emptySub = createDomEl("div", "tool-bag-empty-sub");
+          setNonDanglingText(emptySub, "CONFIGURE YOUR TOOL BAR & TOOL BAG IN LIBRARY → TOOL BOX");
+          emptyBox.append(
+            emptyTitle,
+            emptySub,
+            createDomBtn("btn-primary", "OPEN TOOL BOX", () => {
               handle.close();
               requestLibraryTab("toolbox", { toolboxConfig: false });
               emitAppEvent("navigate", { page: "library" });
-            },
-            "btn-tool-bag-open-toolbox"
-          )
-        );
-        bodyEl.appendChild(emptyBox);
-        return;
-      }
-
-      const grid = createDomEl("div", "tool-bag-grid");
-
-      for (const item of partition.bagModalEntries) {
-        const entry = getToolRegistryEntry(item.id);
-        if (!entry) continue;
-
-        const tile = createDomBtn(
-          "tool-bag-tile",
-          undefined,
-          () => {
-            handle.close();
-            void openToolModal(entry.id);
-          },
-          undefined,
-          `OPEN ${entry.label}`
-        );
-        tile.dataset.toolId = entry.id;
-        tile.dataset.toolSource = item.source;
-
-        const iconSpan = createDomEl("span", "tool-bag-tile-icon");
-        iconSpan.appendChild(createUiIcon(entry.icon));
-        tile.append(
-          iconSpan,
-          createDomEl("span", "tool-bag-tile-label", entry.label)
-        );
-
-        if (item.source === "bar-overflow" && item.barRank !== undefined) {
-          tile.appendChild(
-            createDomEl("span", "tool-bag-overflow-tag", `BAR #${item.barRank}`)
+            }, "btn-tool-bag-open-toolbox")
           );
+          bodyEl.appendChild(emptyBox);
+          return;
         }
 
-        grid.appendChild(tile);
-      }
+        const grid = createDomEl("div", "tool-bag-grid");
+        for (const item of partition.bagModalEntries) {
+          const entry = getToolRegistryEntry(item.id);
+          if (!entry) continue;
+          const tile = createDomBtn("tool-bag-tile", undefined, () => {
+            handle.close();
+            void openToolModal(entry.id);
+          }, undefined, `OPEN ${entry.label}`);
+          tile.dataset.toolId = entry.id;
+          tile.dataset.toolSource = item.source;
+          const iconSpan = createDomEl("span", "tool-bag-tile-icon");
+          iconSpan.appendChild(createUiIcon(entry.icon));
+          tile.append(iconSpan, createDomEl("span", "tool-bag-tile-label", entry.label));
+          if (item.source === "bar-overflow" && item.barRank !== undefined) {
+            tile.appendChild(createDomEl("span", "tool-bag-overflow-tag", `BAR #${item.barRank}`));
+          }
+          grid.appendChild(tile);
+        }
+        bodyEl.appendChild(grid);
+      };
 
-      bodyEl.appendChild(grid);
+      renderBagBody();
+      window.addEventListener("resize", renderBagBody);
+      const unsubLib = onAppEvent("library_changed", renderBagBody);
+      teardown = () => {
+        window.removeEventListener("resize", renderBagBody);
+        unsubLib();
+      };
     }
   });
 }
@@ -175,7 +170,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
         inp.setAttribute("pattern", "[0-9]*");
         inp.maxLength = 2;
         inp.placeholder = placeholder;
-        inp.autocomplete = "off";
+        setNonLoginAutofillOff(inp);
         inp.setAttribute("aria-label", aria);
         inp.addEventListener("input", () => {
           const cleaned = inp.value.replace(/\D+/g, "").slice(0, 2);
@@ -197,8 +192,8 @@ export function openAircraftTimersModal(aircraftId: string): void {
       );
       descInput.type = "text";
       descInput.maxLength = 40;
-      descInput.placeholder = "DESCRIPTION...";
-      descInput.autocomplete = "off";
+      descInput.placeholder = "E.G. B-2 SEALANT CURE";
+      setNonLoginAutofillOff(descInput);
       descInput.setAttribute("aria-label", "TIMER DESCRIPTION");
 
       addRow.append(hhInput, sepSpan, mmInput, descInput, addBtn);

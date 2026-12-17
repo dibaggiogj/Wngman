@@ -29,6 +29,8 @@ import {
   setBtnActive,
   setHidden
 } from "@features/toolkit/tool-shell";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
+import { setNonLoginAutofillOff } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -55,7 +57,7 @@ export function makeCcInput(
   }
   inp.setAttribute("autocorrect", "off");
   if (aria) inp.setAttribute("aria-label", aria);
-  inp.autocomplete = "off";
+  setNonLoginAutofillOff(inp);
   inp.spellcheck = false;
   inp.value = val;
   if (onInput) inp.addEventListener("input", () => onInput(inp.value));
@@ -96,8 +98,6 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
     ]);
 
   const baseSig = sig();
-  let allowClose = false;
-  let guardOpen = false;
 
   openCustomModal({
     id: "modal_custom_calc_editor",
@@ -105,38 +105,15 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
     size: "md",
     closeOnBackdrop: false,
     closeOnEscape: false,
+    closeOnBack: false,
     render: (bodyEl, handle) => {
-      const onKey = (ev: KeyboardEvent): void => {
-        if (ev.key === "Escape" && handle.overlayEl.isConnected && !guardOpen) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          requestClose();
-        }
-      };
-      const closeNow = (): void => {
-        allowClose = true;
-        window.removeEventListener("keydown", onKey, true);
-        handle.close();
-      };
+      const guard = attachClass2BDirtyGuard(handle, () => sig() !== baseSig, {
+        message: "DISCARD UNSAVED FORMULA CHANGES?",
+        keepLabel: "KEEP EDITING",
+        discardLabel: "DISCARD CHANGES"
+      });
       const askDanger = (title: string, message: string, cancelLabel: string, confirmLabel: string) =>
         openConfirmModal({ title, message, cancelLabel, confirmLabel, tone: "danger", closeOnBackdrop: false });
-
-      const requestClose = (): void => {
-        if (allowClose || sig() === baseSig) return closeNow();
-        if (guardOpen) return;
-        guardOpen = true;
-        void askDanger("DISCARD UNSAVED FORMULA", "DISCARD UNSAVED FORMULA CHANGES?", "KEEP EDITING", "DISCARD CHANGES")
-          .then((ok) => { guardOpen = false; if (ok) closeNow(); });
-      };
-
-      handle.boxEl.querySelector(".modal-close-x")?.addEventListener("click", (ev) => {
-        ev.stopImmediatePropagation();
-        requestClose();
-      }, true);
-      handle.overlayEl.addEventListener("click", (ev) => {
-        if (ev.target === handle.overlayEl && sig() === baseSig) closeNow();
-      });
-      window.addEventListener("keydown", onKey, true);
 
       const stack = mkEl("div", "cc-es");
       const errBanner = mkEl("div", "cc-err hidden");
@@ -289,7 +266,7 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
               void askDanger("DELETE FORMULA", `DELETE "${existing.name}"?`, "CANCEL", "DELETE FORMULA").then(async (ok) => {
                 if (!ok) return;
                 await deleteCustomCalc(existing.id);
-                closeNow();
+                guard.closeCleanly();
                 showToast("FORMULA DELETED", "info");
               });
             }, "btn-cc-delete-formula")
@@ -314,14 +291,14 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
               setHidden(errBanner, false);
               return showToast(res.error, "error");
             }
-            closeNow();
+            guard.closeCleanly();
             showToast("FORMULA SAVED", "success");
           } finally {
             saveBtn.disabled = false;
           }
         })();
       }, "btn-cc-editor-save");
-      const actionsRow = pairEls("modal-actions", mkBtn("btn-secondary", "CANCEL", requestClose, "btn-cc-editor-cancel"), saveBtn);
+      const actionsRow = pairEls("modal-actions", mkBtn("btn-secondary", "CANCEL", guard.requestClose, "btn-cc-editor-cancel"), saveBtn);
       bodyEl.append(stack, actionsRow);
       syncUi();
       renderVars();

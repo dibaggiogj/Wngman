@@ -231,26 +231,32 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
       expect(std.freeFit.decimalIn).toBeGreaterThanOrEqual(std.closeFit.decimalIn);
     }
 
-    // STOPWATCH UTC elapsed + drift-free lap splits
+    // STOPWATCH UTC elapsed + progressive adaptive formatting + drift-free lap splits
     expect(computeUtcElapsedMs(1500, 10_000, 12_350)).toBe(3850);
-    expect(formatStopwatchHhMmSsTenths(3850)).toBe("00:00:03.8");
+    expect(formatStopwatchHhMmSsTenths(0)).toBe("00.0");
+    expect(formatStopwatchHhMmSsTenths(3850)).toBe("03.8");
+    expect(formatStopwatchHhMmSsTenths(65_200)).toBe("1:05.2");
+    expect(formatStopwatchHhMmSsTenths(754_500)).toBe("12:34.5");
+    expect(formatStopwatchHhMmSsTenths(3_723_400)).toBe("1:02:03.4");
     expect(
       formatStopwatchSplitsClipboard([{ lapNumber: 1, lapMs: 1200, totalMs: 1200 }])
-    ).toContain("00:00:01.2");
+    ).toContain("01.2");
 
     await openToolModal("timer-stopwatch");
     const tswModal = document.querySelector('[data-modal-id="modal_tool_timer-stopwatch"]')!;
     expect(tswModal.querySelector("#inp-tmr-hh")).toBeNull();
-    expect(tswModal.querySelector("#sw-clock-readout")!.textContent).toBe("00:00:00.0");
+    expect(tswModal.querySelector("#sw-clock-readout")!.textContent).toBe("00.0");
     expect((tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).disabled).toBe(true);
     expect((tswModal.querySelector("#btn-sw-lap") as HTMLButtonElement).disabled).toBe(true);
     expect(tswModal.querySelector("#sw-splits-wrap")!.classList.contains("hidden")).toBe(true);
     (tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).click();
+    expect((tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).disabled).toBe(true);
     (tswModal.querySelector("#btn-sw-lap") as HTMLButtonElement).click();
     expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(1);
     expect(tswModal.querySelector("#sw-split-sub")!.classList.contains("hidden")).toBe(false);
     (tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).click();
     expect((tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).textContent).toBe("RESUME");
+    expect((tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).disabled).toBe(false);
     expect(tswModal.querySelector("#sw-state-kicker")!.classList.contains("hidden")).toBe(false);
     (tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).click();
     expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(0);

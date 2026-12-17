@@ -1,5 +1,7 @@
 import type { InterpolatorPreset } from "@entities/toolkit/presets";
+import type { ModalHandle } from "@shared/ui/toast-modal";
 import {
+  createBorderedPillToggle,
   createCautionBanner,
   createFourPartToolShell,
   createSegmentedPillBar,
@@ -180,21 +182,15 @@ function renderLinearPlotSvg(
     );
   }
 
-  svg.append(
-    svgEl("circle", { cx: px1.toFixed(1), cy: py1.toFixed(1), r: "3.6", fill: "var(--text)" }),
-    svgEl("circle", { cx: px2.toFixed(1), cy: py2.toFixed(1), r: "3.6", fill: "var(--text)" })
-  );
+  const mkDot = (cx: number, cy: number, r: string, fill: string, extra?: Record<string, string>) =>
+    svgEl("circle", { cx: cx.toFixed(1), cy: cy.toFixed(1), r, fill, ...extra });
+  svg.append(mkDot(px1, py1, "3.6", "var(--text)"), mkDot(px2, py2, "3.6", "var(--text)"));
   if (solvedX !== undefined && solvedY !== undefined) {
-    svg.appendChild(
-      svgEl("circle", {
-        cx: mapX(solvedX).toFixed(1), cy: mapY(solvedY).toFixed(1),
-        r: "4.6", fill: "var(--accent)", stroke: "var(--bg-elev)", "stroke-width": "1.4"
-      })
-    );
+    svg.appendChild(mkDot(mapX(solvedX), mapY(solvedY), "4.6", "var(--accent)", { stroke: "var(--bg-elev)", "stroke-width": "1.4" }));
   }
 }
 
-export function renderTool(bodyEl: HTMLElement): () => void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "collapsed" });
 
   let direction: InterpolatorDirection = "x_to_y";
@@ -215,6 +211,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     kind: "interpolator",
     modalTitle: "INTERPOLATOR PRESET",
     clearBtnId: "btn-interp-clear",
+    headerHandle: handle,
     isActive: (p) => p.id === activePresetId,
     onSelect: (p) => {
       activePresetId = p.id;
@@ -248,14 +245,10 @@ export function renderTool(bodyEl: HTMLElement): () => void {
         : curHasPts ? "fixed" : "axes_only";
 
       const ptsBox = mkEl("div", "tool-pair-2");
-      const ptSpecs = [
-        ["x1", "PT 1 — X1", existing?.x1, inpX1.value, "E.G. 0"],
-        ["y1", "PT 1 — Y1", existing?.y1, inpY1.value, "E.G. 0"],
-        ["x2", "PT 2 — X2", existing?.x2, inpX2.value, "E.G. 100"],
-        ["y2", "PT 2 — Y2", existing?.y2, inpY2.value, "E.G. 50"]
-      ] as const;
-      const eFields = ptSpecs.map(([key, lbl, exVal, curVal, ph]) => {
-        const f = txtField(`inp-preset-interp-${key}`, lbl, exVal !== undefined ? formatLeadingZero(exVal, 6) : curVal, ph);
+      const exVals = [existing?.x1, existing?.y1, existing?.x2, existing?.y2];
+      const eFields = (["X1", "Y1", "X2", "Y2"] as const).map((k, i) => {
+        const exVal = exVals[i];
+        const f = txtField(`inp-preset-interp-${k.toLowerCase()}`, `PT ${i < 2 ? 1 : 2} — ${k}`, exVal !== undefined ? formatLeadingZero(exVal, 6) : ptInputs[i]!.value, ptInputs[i]!.placeholder);
         ptsBox.appendChild(f.wrapEl);
         return f;
       });
@@ -294,7 +287,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     makeSpanCell("PT 2", "interp-pt-rowlbl"), inpX2, inpY2
   );
 
-  const dirBar = createSegmentedPillBar<InterpolatorDirection>(
+  const dirBar = createBorderedPillToggle<InterpolatorDirection>(
     [
       { value: "x_to_y", label: "FIND Y (X \u2192 Y)", id: "btn-interp-dir-y" },
       { value: "y_to_x", label: "FIND X (Y \u2192 X)", id: "btn-interp-dir-x" }
@@ -316,13 +309,16 @@ export function renderTool(bodyEl: HTMLElement): () => void {
 
   const plotSvg = svgEl("svg", { id: "interp-svg-plot", viewBox: "0 0 360 116", role: "img", "aria-label": "2-POINT LINEAR INTERPOLATION PLOT" });
   const extrapBanner = createCautionBanner("EXTRAPOLATING", "interp-extrap-banner");
-  shell.inputsEl.append(presetBar.rootEl, matrixWrap, dirBar.rowEl, fLookup.wrapEl, pairEls("tool-svg-diagram", plotSvg), extrapBanner);
+  shell.presetSlotEl.appendChild(presetBar.rootEl);
+  shell.inputsEl.append(matrixWrap, dirBar.rowEl, fLookup.wrapEl);
 
-  const pctInput = makeSignedInput("inp-interp-custom-pct", "CUSTOM SPAN PERCENT", "CUSTOM % (E.G. 10)");
+  const pctInput = makeSignedInput("inp-interp-custom-pct", "CUSTOM SPAN PERCENT", "E.G. 10");
   pctInput.className = "interp-pct-input";
   const addPctBtn = mkBtn("btn-secondary tool-min44", "+ ADD %", undefined, "btn-interp-add-pct");
   const spanTableHost = mkEl("div", "interp-span-table", undefined, "interp-span-table");
-  shell.rootEl.appendChild(
+  shell.diagramsSlotEl.append(
+    extrapBanner,
+    pairEls("tool-svg-diagram", plotSvg),
     pairEls(
       "tool-formula-box",
       mkEl("div", "tool-formula-head", "SPAN CHECKPOINTS"),

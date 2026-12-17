@@ -94,7 +94,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   videoEl.setAttribute("playsinline", "true");
 
   const freezeCanvas = mkEl("canvas", "mag-freeze-canvas hidden", undefined, "mag-freeze-canvas");
-  const fallbackMsg = mkEl("div", "q19-neutral-banner", undefined, "mag-fallback-msg");
+  const fallbackMsg = mkEl("div", "q19-neutral-banner sentence-case", undefined, "mag-fallback-msg");
   const retryBtn = mkBtn("btn-primary", "RETRY CAMERA", () => { void startLiveCamera(); }, "btn-mag-retry");
   const fallbackBox = pairEls("mag-fallback-box hidden", fallbackMsg, retryBtn);
   fallbackBox.id = "mag-fallback-box";
@@ -134,8 +134,14 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   invertBtn.setAttribute("aria-pressed", "false");
   const controlsRow = pairEls("mag-controls-row", torchCtrl.buttonEl, freezeBtn, invertBtn);
 
-  const noteBanner = mkNd("q19-neutral-banner", "ZERO PHOTOS SAVED \u2022 FREEZE STOPS CAMERA & TORCH", "mag-safety-footer");
-  bodyEl.appendChild(pairEls("tool-modal-stack", viewport, zoomRow, presetRow, controlsRow, noteBanner));
+  const noteBanner = mkNd("q19-neutral-banner sentence-case", "Zero photos saved \u2022 Freeze stops camera", "mag-safety-footer");
+  bodyEl.appendChild(
+    pairEls(
+      "tool-two-col-bespoke",
+      viewport,
+      pairEls("tool-col-stack", zoomRow, presetRow, controlsRow, noteBanner)
+    )
+  );
 
   const getFrozenScale = (): number => Math.max(1, targetZoom / Math.max(1, frozenBaseHwZoom));
 
@@ -172,24 +178,32 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   };
 
   const syncVisualState = (): void => {
+    const cssFilter =
+      filterMode === "hicon"
+        ? "grayscale(1) contrast(2.05)"
+        : filterMode === "invert"
+          ? "grayscale(1) invert(1) contrast(1.85)"
+          : "";
     viewport.classList.toggle("is-hicon", filterMode === "hicon");
     viewport.classList.toggle("is-invert", filterMode === "invert");
     viewport.classList.toggle("is-frozen", isFrozen);
+    freezeCanvas.style.filter = cssFilter;
     invertBtn.textContent = FILTER_BTN_LABELS[filterMode];
     setBtnActive(invertBtn, filterMode !== "off");
+    setNonDanglingText(
+      noteBanner,
+      hasTorchHw
+        ? "Zero photos saved \u2022 Freeze stops camera & torch"
+        : "Zero photos saved \u2022 Freeze stops camera"
+    );
 
     if (isFrozen) {
       clampFrozenPan();
-      const fScale = getFrozenScale();
-      freezeCanvas.style.transform = `translate(${panX.toFixed(1)}px, ${panY.toFixed(1)}px) scale(${fScale.toFixed(3)})`;
-      if (hasTorchHw) {
-        setHidden(torchCtrl.buttonEl, false);
-        torchCtrl.buttonEl.disabled = true;
-        torchCtrl.buttonEl.classList.remove("is-on");
-        torchCtrl.buttonEl.setAttribute("aria-pressed", "false");
-      } else {
-        setHidden(torchCtrl.buttonEl, true);
-      }
+      freezeCanvas.style.transform = `translate(${panX.toFixed(1)}px, ${panY.toFixed(1)}px) scale(${getFrozenScale().toFixed(3)})`;
+      setHidden(torchCtrl.buttonEl, !hasTorchHw);
+      torchCtrl.buttonEl.disabled = true;
+      torchCtrl.buttonEl.classList.remove("is-on");
+      torchCtrl.buttonEl.setAttribute("aria-pressed", "false");
     } else {
       torchCtrl.buttonEl.disabled = false;
       const { digitalZoom } = splitHardwareAndDigitalZoom(targetZoom, appliedHwZoom > 1 ? hwMaxZoom : null);
@@ -207,7 +221,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     setHidden(fallbackBox, !showFallback);
 
     if (pausedByBackground) {
-      setNonDanglingText(fallbackMsg, "CAMERA PAUSED \u2014 TAP RESUME CAMERA.");
+      setNonDanglingText(fallbackMsg, "Camera paused \u2014 tap Resume Camera.");
       retryBtn.textContent = "RESUME CAMERA";
     } else if (cameraDeniedMsg) {
       setNonDanglingText(fallbackMsg, cameraDeniedMsg);
@@ -250,7 +264,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     cameraDeniedMsg = null;
 
     if (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function") {
-      cameraDeniedMsg = "CAMERA API UNAVAILABLE \u2014 OPEN IN SAFARI OR INSTALLED APP.";
+      cameraDeniedMsg = "Camera API unavailable \u2014 open in Safari or installed app.";
       syncVisualState();
       return;
     }
@@ -279,7 +293,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     } catch {
       if (disposed || mySeq !== streamSeq) return;
       recordDiagnosticError("TOOLKIT", "MAGNIFIER_CAM_DENIED");
-      cameraDeniedMsg = "CAMERA BLOCKED \u2014 ENABLE CAMERA IN SETTINGS, THEN TAP RETRY CAMERA.";
+      cameraDeniedMsg = "Camera blocked \u2014 enable camera in Settings, then tap Retry Camera.";
       syncVisualState();
     }
   };

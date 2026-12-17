@@ -513,17 +513,17 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await expect(rulerModal.locator("#ruler-ref-notice")).toHaveText(
       "REFERENCE ONLY • CALIBRATED"
     );
-    await expect(rulerModal.locator(".modal-head .ruler-head-controls")).toBeVisible();
-    await expectTouch44(rulerModal.locator("#btn-ruler-sub-16"), "844x390 RULER 1/16 tab");
-    await expectTouch44(rulerModal.locator("#btn-ruler-calibrate"), "844x390 RULER CALIBRATE");
+    await expect(rulerModal.locator("#btn-ruler-sub-32")).toHaveCount(0);
+    await expectTouch44(rulerModal.locator(".modal-head #btn-ruler-calibrate"), "844x390 RULER CALIBRATE");
 
     await page.click("#btn-ruler-calibrate");
-    const cal2Col = await rulerModal.evaluate((box) => {
+    await expect(rulerModal.locator("#ruler-ref-notice")).toBeHidden();
+    const calDecoupled = await rulerModal.evaluate((box) => {
       const stage = box.querySelector(".ruler-cal-stage")!.getBoundingClientRect();
       const ctrls = box.querySelector(".ruler-cal-controls")!.getBoundingClientRect();
-      return stage.right <= ctrls.left + 4;
+      return stage.bottom <= ctrls.top + 4;
     });
-    expect(cal2Col).toBe(true);
+    expect(calDecoupled).toBe(true);
     await expectNoHorizontalOverflow(page, "844x390 LIGHT RULER CALIBRATE");
     await page.click("#btn-ruler-cal-cancel");
 
@@ -540,7 +540,7 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await expect(rulerModal.locator("#ruler-drift-banner")).toBeHidden();
     await page.setViewportSize({ width: 834, height: 1194 });
     await expect(rulerModal.locator("#ruler-drift-banner")).toBeHidden();
-    await expectTouch44(rulerModal.locator("#btn-ruler-sub-32"), "834x1194 STEALTH RULER 1/32 tab");
+    await expectTouch44(rulerModal.locator(".modal-head #btn-ruler-calibrate"), "834x1194 STEALTH RULER CALIBRATE");
     await expectNoHorizontalOverflow(page, "834x1194 STEALTH RULER");
     await rulerModal.locator(".modal-close-x").click();
 

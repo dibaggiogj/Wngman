@@ -375,8 +375,7 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
       expect(nfBox.height).toBeGreaterThanOrEqual(43.5);
       expect(Math.abs(addBox.y - viewBox.y), `DOCUMENTS row aligned @ ${vp.name}`).toBeLessThanOrEqual(2);
       expect(Math.abs(addBox.y - nfBox.y), `NEW FOLDER aligned @ ${vp.name}`).toBeLessThanOrEqual(2);
-      const folderRootBox = (await page.locator(".lib-folder-root-bar").boundingBox())!;
-      expect(folderRootBox.y).toBeGreaterThanOrEqual(addBox.y + addBox.height - 1);
+      await expect(page.locator("#page-library .lib-folder-bar-host")).toBeHidden();
       await expectNoOverflow(page, `LIB_DOCS@${vp.name}`);
     }
 
@@ -436,7 +435,9 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     await page.click("#btn-lib-tab-toolbox");
     await page.click("#btn-toolbox-config-toggle");
     for (const id of ["torque", "units", "drill-frac", "electrical"]) {
-      await page.click(`[data-cfg-tool-id="${id}"] button[data-placement="bar"]`);
+      const btn = page.locator(`[data-cfg-tool-id="${id}"] button[data-placement="bar"]`);
+      await btn.click();
+      await expect(btn).toHaveAttribute("aria-pressed", "true");
     }
     await page.click("#btn-toolbox-config-back");
     await page.setViewportSize({ width: 360, height: 800 });

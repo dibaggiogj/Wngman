@@ -278,15 +278,14 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
   let openingBagModal = false;
   bagBtn.addEventListener("click", () => {
     if (openingBagModal) return;
-    const partition = measureCurrentPartition();
     if (cachedTimersModalMod) {
-      cachedTimersModalMod.openAircraftToolBagModal(partition);
+      cachedTimersModalMod.openAircraftToolBagModal(measureCurrentPartition);
       return;
     }
     openingBagModal = true;
     void warmTimersModalChunk()
       .then((mod) => {
-        if (mod) mod.openAircraftToolBagModal(partition);
+        if (mod) mod.openAircraftToolBagModal(measureCurrentPartition);
       })
       .finally(() => {
         openingBagModal = false;

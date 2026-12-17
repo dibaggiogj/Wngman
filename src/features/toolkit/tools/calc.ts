@@ -42,7 +42,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   const clearTapeBtn = mkBtn("btn-secondary btn-xs tool-min44 hidden", "CLEAR", undefined, "btn-calc-clear-tape");
   const tapeList = mkEl("div", "calc-tape-list", undefined, "calc-history-tape");
   const calcPane = pairEls(
-    "tool-modal-stack",
+    "tool-modal-stack calc-std-grid",
     readoutBox,
     keypadEl,
     pairEls("calc-tape-wrap", pairEls("calc-tape-head", mkEl("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn), tapeList)
@@ -67,7 +67,7 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     setHidden(clearTapeBtn, historyTape.length === 0);
     tapeList.replaceChildren();
     if (historyTape.length === 0) {
-      tapeList.appendChild(mkEl("div", "q19-neutral-banner", "TAP = TO LOG CALCULATIONS (TAP ROW TO REUSE)"));
+      tapeList.appendChild(mkEl("div", "q19-neutral-banner sentence-case", "Tap = to log calculations (tap row to reuse)."));
     } else {
       historyTape.forEach((entry, idx) => {
         const rowBtn = mkBtn("calc-tape-item", "", () => {

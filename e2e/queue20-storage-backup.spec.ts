@@ -309,24 +309,21 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     expect(zipPath).toBeTruthy();
     const rawZipBytes = new Uint8Array(readFileSync(zipPath!));
 
-    // Verify COPY DIAGNOSTICS moved into FEEDBACK & SUPPORT and includes DISPLAY_MODE, STORAGE_PERSISTED, USED_MB, and LAST_BACKUP_DAYS_AGO
+    // Verify PREVIEW DIAGNOSTICS inside FEEDBACK & SUPPORT includes DISPLAY_MODE, STORAGE_PERSISTED, USED_MB, and LAST_BACKUP_DAYS_AGO (with [ COPY DIAGNOSTICS ] retired per W-103)
     await expect(
       page.locator("#page-profile button", { hasText: "COPY DIAGNOSTICS" })
     ).toHaveCount(0);
     await page
       .locator("#page-profile button", { hasText: "FEEDBACK & SUPPORT" })
       .click();
-    await page.click("#btn-feedback-copy-diagnostics");
-    const diagDialog = page.locator(".modal-box", {
-      hasText: "DIAGNOSTICS REPORT"
-    });
-    await expect(diagDialog).toBeVisible();
-    await expect(diagDialog).toContainText("DISPLAY_MODE:");
-    await expect(diagDialog).toContainText("STORAGE_PERSISTED:");
-    await expect(diagDialog).toContainText("USED_MB:");
-    await expect(diagDialog).toContainText("LAST_BACKUP_DAYS_AGO: 0");
-    await diagDialog.locator(".modal-close-x").click();
-    await expect(diagDialog).toHaveCount(0);
+    await expect(page.locator("#btn-feedback-copy-diagnostics")).toHaveCount(0);
+    await page.click("#btn-feedback-preview-toggle");
+    const diagPreview = page.locator("#fb-diagnostics-preview");
+    await expect(diagPreview).toBeVisible();
+    await expect(diagPreview).toContainText("DISPLAY_MODE:");
+    await expect(diagPreview).toContainText("STORAGE_PERSISTED:");
+    await expect(diagPreview).toContainText("USED_MB:");
+    await expect(diagPreview).toContainText("LAST_BACKUP_DAYS_AGO: 0");
     await page.click("#btn-feedback-back-profile");
 
     // 4. Verify 700ms CLEAR LOCAL STORAGE hold guard & Class 1 confirmation modal (closeOnBackdrop: false)
@@ -436,7 +433,7 @@ test.describe("DownLock HUD Build Queue #20 — Storage Persistence, Soft-Gate, 
     });
     const damagedModal = page.locator('[data-modal-id="backup-damaged-error-modal"]');
     await expect(damagedModal).toBeVisible();
-    await expect(damagedModal).toContainText("NOTHING ON THIS DEVICE WAS CHANGED.");
+    await expect(damagedModal).toContainText("Nothing on this device was changed.");
     await damagedModal.locator(".modal-actions button", { hasText: "CLOSE" }).click();
     await expect(damagedModal).toHaveCount(0);
 

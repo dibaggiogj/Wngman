@@ -21,7 +21,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   const swSplits: StopwatchLapSplit[] = [];
 
   const stateKicker = mkEl("div", "tsw-state-kicker hidden", "PAUSED", "sw-state-kicker");
-  const swClock = mkEl("div", "tsw-big-clock tabular-nums", "00:00:00.0", "sw-clock-readout");
+  const swClock = mkEl("div", "tsw-big-clock tabular-nums", "00.0", "sw-clock-readout");
   const splitSub = mkEl("div", "tsw-split-sub tabular-nums hidden", undefined, "sw-split-sub");
   const clockCard = pairEls("tsw-clock-card is-idle", stateKicker, swClock, splitSub);
   clockCard.id = "sw-clock-card";
@@ -85,7 +85,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     setHidden(stateKicker, !isPaused);
     swStartPauseBtn.textContent = running ? "PAUSE" : isPaused ? "RESUME" : "START";
     swLapBtn.disabled = !running;
-    swResetBtn.disabled = isIdle;
+    swResetBtn.disabled = isIdle || running;
     renderSplits();
     tickClock();
   };
@@ -128,7 +128,9 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   document.addEventListener("visibilitychange", onVisChange);
   const tickTimer = setInterval(() => { if (!disposed && swStartUtcMs !== null) tickClock(); }, 100);
 
-  bodyEl.appendChild(pairEls("tool-modal-stack", clockCard, swActions, splitsWrap));
+  bodyEl.appendChild(
+    pairEls("tool-two-col-bespoke", clockCard, pairEls("tool-col-stack", swActions, splitsWrap))
+  );
   syncSwUi();
 
   return () => {

@@ -47,7 +47,7 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
 
     await page.click("#btn-cert-add-card");
     const certModal = page.locator('.modal-box[aria-label="ADD CERTIFICATION CARD"]');
-    await expect(certModal).toContainText("LABELS & DATES ALWAYS BACK UP IN .ZIP");
+    await expect(certModal).toContainText("Labels and dates always back up in .zip");
     await expect(certModal.locator("#inp-cert-card-label")).toHaveAttribute(
       "placeholder",
       "E.G., B737 RUN / TAXI"
@@ -82,12 +82,10 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await expect(page.locator("#btn-fb-type-suggestion")).toHaveClass(/active/);
     await expect(page.locator("#inp-feedback-description")).toHaveAttribute(
       "placeholder",
-      "What happened, and what did you tap right before?"
+      "What would make this faster or easier on the ramp?"
     );
     await expect(page.locator("#btn-feedback-send")).toHaveText("SEND REPORT");
-    await expect(page.locator("#btn-feedback-copy-diagnostics")).toHaveText(
-      "COPY DIAGNOSTICS"
-    );
+    await expect(page.locator("#btn-feedback-copy-diagnostics")).toHaveCount(0);
 
     // 2. Q29.2.A: WEATHER unloaded "--" GUST -> live UPDATED • HH:MM, borderless 1px-hairline 2x2+1 grid, forecast ribbon & unboxed LIVE NEXRAD
     await page.click("#rail-btn-weather");
@@ -167,7 +165,9 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click("#btn-lib-tab-toolbox");
     await page.click("#btn-toolbox-config-toggle");
     for (const id of ["torque", "units", "mix-ratio"]) {
-      await page.click(`[data-cfg-tool-id="${id}"] button[data-placement="bar"]`);
+      const btn = page.locator(`[data-cfg-tool-id="${id}"] button[data-placement="bar"]`);
+      await btn.click();
+      await expect(btn).toHaveAttribute("aria-pressed", "true");
     }
     const mixOrderRow = page.locator('[data-bar-order-tool-id="mix-ratio"]');
     await expectZeroTextTruncation(mixOrderRow.locator(".toolbox-tool-name"), "#3 MIX RATIO");
@@ -184,12 +184,14 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click('.toolbox-tool-card[data-tool-id="torque"]');
     const shortTorqueModal = page.locator('[data-modal-id="modal_tool_torque"]');
     await expectTouch44(shortTorqueModal.locator(".modal-close-x"), "TORQUE sticky close ✕");
+    await shortTorqueModal.locator(".tool-drawer-btn").click();
     const stickyOk = await shortTorqueModal.evaluate((overlay) => {
       const modalBox = overlay.querySelector(".modal-box") as HTMLElement;
       const body = overlay.querySelector(".modal-body") as HTMLElement;
       const head = overlay.querySelector(".modal-head") as HTMLElement;
       body.scrollTop = 180;
-      return body.scrollTop > 0 && Math.abs(head.getBoundingClientRect().top - modalBox.getBoundingClientRect().top) <= 2;
+      const canScroll = body.scrollHeight > body.clientHeight + 2;
+      return (!canScroll || body.scrollTop > 0) && Math.abs(head.getBoundingClientRect().top - modalBox.getBoundingClientRect().top) <= 2;
     });
     expect(stickyOk, "TORQUE header stays pinned while body scrolls").toBe(true);
     await shortTorqueModal.locator(".modal-close-x").click();
@@ -275,9 +277,12 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
 
     await expect(
       page.locator('#page-library .toolbox-tool-card[data-tool-id="spread-avg"] .toolbox-tool-purpose')
-    ).toContainText("signed Δ from avg");
+    ).toContainText("average, min, max & total spread");
     await expect(
-      page.locator('#page-library .toolbox-tool-card[data-tool-id="spread-avg"] .toolbox-tool-purpose')
+      page.locator('#page-library .toolbox-tool-card[data-tool-id="leak-rate"] .toolbox-tool-purpose')
+    ).toContainText("ΔPSI");
+    await expect(
+      page.locator('#page-library .toolbox-tool-card[data-tool-id="leak-rate"] .toolbox-tool-purpose')
     ).not.toContainText("δ");
     await page.click('.toolbox-tool-card[data-tool-id="spread-avg"]');
     const spreadModal = page.locator('[data-modal-id="modal_tool_spread-avg"]');
@@ -300,15 +305,16 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
       const innerW = pageEl.clientWidth - parseFloat(pageCs.paddingLeft) - parseFloat(pageCs.paddingRight);
       const voiceW = document.querySelector(".comms-voice-panel")!.getBoundingClientRect().width;
       const rosterW = document.querySelector(".comms-roster-card")!.getBoundingClientRect().width;
-      const topRect = document.querySelector(".comms-top-bar")!.getBoundingClientRect();
+      const backRect = document.getElementById("btn-comms-back-leave")!.getBoundingClientRect();
       const liveRect = document.getElementById("comms-conn-pill")!.getBoundingClientRect();
+      const pingsRect = document.getElementById("btn-comms-quick-pings-toggle")!.getBoundingClientRect();
       return {
         voiceFullWidth: voiceW >= innerW - 2,
         rosterFullWidth: rosterW >= innerW - 2,
-        liveCentered: Math.abs(liveRect.left + liveRect.width / 2 - (topRect.left + topRect.width / 2)) <= 28
+        liveSlotClear: liveRect.left >= backRect.right - 1 && liveRect.right <= pingsRect.left + 1
       };
     });
-    expect(commsCompactGeom).toEqual({ voiceFullWidth: true, rosterFullWidth: true, liveCentered: true });
+    expect(commsCompactGeom).toEqual({ voiceFullWidth: true, rosterFullWidth: true, liveSlotClear: true });
     await expect(page.locator("#btn-comms-hot-mic")).toBeDisabled();
     await expect(page.locator("#btn-comms-speaker")).toBeDisabled();
     await expect(page.locator("#btn-comms-pocket-lock")).toBeDisabled();

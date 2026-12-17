@@ -40,14 +40,14 @@ const TOOL_DEFS: readonly (readonly [ToolId, string, UiIconName, string])[] = [
   ["units", "UNITS", "unitSwap", "Torque, pressure, temp, length, weight & volume converter"],
   ["drill-frac", "DRILL / FRAC", "drillBit", "Fraction, decimal inch, MM, number (#1–#60) & letter (A–Z) chart"],
   ["tap-clear", "TAP & CLEAR", "tapThread", "UNC / UNF (#4\u20131\") & metric (M3\u2013M16) tap & clearance drill guide"],
-  ["leak-rate", "LEAK RATE", "pressureGauge", "Pneumatic, hydraulic & cabin pressure drop (\u0394PSI, PSI/MIN, PSI/HR)"],
+  ["leak-rate", "LEAK RATE", "leakRate", "Pneumatic, hydraulic & cabin pressure drop (\u0394PSI, PSI/MIN, PSI/HR)"],
   ["mix-ratio", "MIX RATIO", "mixScale", "Sealant, paint & potting two-part weight mix calculator"],
   ["interpolator", "INTERPOLATOR", "interpolator", "2-point linear X \u2194 Y interpolator & span percentage table"],
-  ["spread-avg", "SPREAD / AVG", "spreadAvg", "2\u201312 reading average, min, max, spread & signed \u0394 from avg"],
+  ["spread-avg", "AVG / SPREAD", "spreadAvg", "2\u201312 reading average, min, max & total spread"],
   ["electrical", "OHM'S LAW", "boltZap", "28V DC / 115V AC voltage, current, resistance & power solver (V/I/R/P)"],
   ["timer-stopwatch", "STOPWATCH", "stopwatch", "UTC drift-free split stopwatch with lap history & clipboard export"],
-  ["magnifier", "MAGNIFIER", "magnifier", "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze"],
-  ["ruler", "RULER", "ruler", "ID-card-calibrated on-screen inch (1/16\" / 1/32\") & MM ruler"]
+  ["ruler", "RULER", "ruler", "ID-card-calibrated on-screen inch (1/16\") & MM ruler"],
+  ["magnifier", "MAGNIFIER", "magnifier", "1\u00d7\u20138\u00d7 rear-camera data-plate loupe with flashlight & freeze"]
 ];
 
 export const TOOL_REGISTRY: readonly ToolRegistryEntry[] = TOOL_DEFS.map(

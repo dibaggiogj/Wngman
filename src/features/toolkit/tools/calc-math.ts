@@ -47,14 +47,6 @@ export function formatFixedLeadingZero(val: number, decimals: number): string {
   return raw;
 }
 
-export function formatSignedDelta(val: number, maxDecimals = 4): string {
-  if (!Number.isFinite(val)) return "---";
-  const clean = normalizeZero(val);
-  if (clean === 0) return "0";
-  const formatted = formatLeadingZero(Math.abs(clean), maxDecimals);
-  return clean > 0 ? `+${formatted}` : `\u2212${formatted}`;
-}
-
 export function parseSignedDecimal(raw: string): number | null {
   const normalized = normalizeSmartInputText(raw).trim();
   if (!normalized) return null;

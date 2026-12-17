@@ -1,4 +1,5 @@
 import { createUiIcon } from "@shared/ui/icons";
+import type { ModalHandle } from "@shared/ui/toast-modal";
 import {
   createClearableInputField,
   createFourPartToolShell,
@@ -65,7 +66,7 @@ export function convertAviationUnits(
   };
 }
 
-export function renderTool(bodyEl: HTMLElement): void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "none" });
   let activeCat: UnitCategory = "torque";
 
@@ -92,7 +93,8 @@ export function renderTool(bodyEl: HTMLElement): void {
     placeholder: "E.G. 120",
     clearId: "btn-units-clear",
     onClear: () => recalc(),
-    textInputMode: true
+    textInputMode: true,
+    headerHandle: handle
   });
   const valInp = valField.inputEl;
 
@@ -107,10 +109,11 @@ export function renderTool(bodyEl: HTMLElement): void {
     fromSelect.selectEl.replaceChildren();
     toSelect.selectEl.replaceChildren();
     for (const [code] of units) {
-      const o1 = document.createElement("option");
-      o1.value = o1.textContent = code;
+      const o1 = mkEl("option", undefined, code);
+      const o2 = mkEl("option", undefined, code);
+      o1.value = o2.value = code;
       fromSelect.selectEl.appendChild(o1);
-      toSelect.selectEl.appendChild(o1.cloneNode(true));
+      toSelect.selectEl.appendChild(o2);
     }
     fromSelect.selectEl.value = units[0]![0];
     toSelect.selectEl.value = (units[1] ?? units[0]!)[0];

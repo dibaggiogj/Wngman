@@ -336,11 +336,11 @@ test.describe("Queue #35 — Pruned 13-Tool Box, Zero-PII Diagnostics, Offline F
       "LEAK RATE",
       "MIX RATIO",
       "INTERPOLATOR",
-      "SPREAD / AVG",
+      "AVG / SPREAD",
       "OHM'S LAW",
       "STOPWATCH",
-      "MAGNIFIER",
-      "RULER"
+      "RULER",
+      "MAGNIFIER"
     ]);
     for (const retired of ["hardware", "sheet-metal", "density-alt", "custom-calc"]) {
       await expect(

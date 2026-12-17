@@ -19,6 +19,7 @@ import {
   svgEl,
   svgLine
 } from "../tool-shell";
+import type { ModalHandle } from "@shared/ui/toast-modal";
 import { formatLeadingZero } from "./calc-math";
 
 export type TorqueMode = "set_wrench" | "check_applied";
@@ -137,17 +138,18 @@ function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
   const [px, py, armR] = [226, 70, 52];
   const [ex, ey] = [px + armR * Math.cos(rad), py - armR * Math.sin(rad)];
 
+  const [acc, mut] = ["var(--accent)", "var(--text-muted)"];
   const beam = svgLine(36, py, px, py, "currentColor", "6");
   beam.setAttribute("stroke-linecap", "round");
-  const arm = svgLine(px, py, ex, ey, "var(--accent)", "4");
+  const arm = svgLine(px, py, ex, ey, acc, "4");
   arm.setAttribute("stroke-linecap", "round");
   svg.append(
     beam,
-    svgEl("rect", { x: "28", y: String(py - 8), width: "34", height: "16", rx: "4", fill: "var(--accent)" }),
-    svgLine(px, py, 312, py, "var(--text-muted)", "1.5", "4 3"),
-    svgEl("circle", { cx: String(px), cy: String(py), r: "7.5", fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": "3" }),
+    svgEl("rect", { x: "28", y: String(py - 8), width: "34", height: "16", rx: "4", fill: acc }),
+    svgLine(px, py, 312, py, mut, "1.5", "4 3"),
+    svgEl("circle", { cx: String(px), cy: String(py), r: "7.5", fill: "var(--surface)", stroke: acc, "stroke-width": "3" }),
     arm,
-    svgEl("circle", { cx: ex.toFixed(1), cy: ey.toFixed(1), r: "6.5", fill: "var(--accent)" })
+    svgEl("circle", { cx: ex.toFixed(1), cy: ey.toFixed(1), r: "6.5", fill: acc })
   );
 
   if (deg >= 4) {
@@ -155,19 +157,19 @@ function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
     svg.append(
       svgEl("path", {
         d: `M ${px + arcR} ${py} A ${arcR} ${arcR} 0 0 0 ${(px + arcR * Math.cos(rad)).toFixed(1)} ${(py - arcR * Math.sin(rad)).toFixed(1)}`,
-        fill: "none", stroke: "var(--accent)", "stroke-width": "1.8"
+        fill: "none", stroke: acc, "stroke-width": "1.8"
       }),
-      sText((px + (arcR + 11) * Math.cos(rad / 2)).toFixed(1), (py - (arcR + 8) * Math.sin(rad / 2) + 3).toFixed(1), "var(--accent)", "11", "900", "\u03b8")
+      sText((px + (arcR + 11) * Math.cos(rad / 2)).toFixed(1), (py - (arcR + 8) * Math.sin(rad / 2) + 3).toFixed(1), acc, "11", "900", "\u03b8")
     );
   }
 
   // L dimension callout + labels (FASTENER strictly last <text> node)
   svg.append(
-    svgLine(45, 92, px, 92, "var(--text-muted)", "1.4"),
-    svgLine(45, 87, 45, 97, "var(--text-muted)", "1.4"),
-    svgLine(px, 87, px, 97, "var(--text-muted)", "1.4"),
+    svgLine(45, 92, px, 92, mut, "1.4"),
+    svgLine(45, 87, 45, 97, mut, "1.4"),
+    svgLine(px, 87, px, 97, mut, "1.4"),
     sText(135, 106, "currentColor", "10.5", "900", "L (GRIP TO DRIVE)", "middle"),
-    sText(306, 18, "var(--accent)", "10.5", "900", `E (ADAPTER \u2022 ${formatLeadingZero(deg, 1)}\u00b0)`, "middle"),
+    sText(306, 18, acc, "10.5", "900", `E (ADAPTER \u2022 ${formatLeadingZero(deg, 1)}\u00b0)`, "middle"),
     sText(
       deg > 120 ? (ex - 10).toFixed(1) : (ex + 11).toFixed(1),
       Math.max(14, Math.min(82, ey + 4)).toFixed(1),
@@ -176,7 +178,7 @@ function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
   );
 }
 
-export function renderTool(bodyEl: HTMLElement): () => void {
+export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "collapsed" });
 
   const initLast = getToolPresetsSnapshot().torqueLast;
@@ -198,7 +200,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
 
   const angleLbl = mkEl("label", undefined, "ADAPTER ANGLE \u03b8");
   angleLbl.htmlFor = "inp-tool-torque-angle";
-  const angleInp = numFld("inp-tool-torque-angle", "", "0\u2013180", "0").inputEl;
+  const angleInp = numFld("inp-tool-torque-angle", "", "E.G. 0", "0").inputEl;
   const angleRow = pairEls("torque-angle-row", angleInp);
 
   const quickAngles = [0, 90, 180] as const;
@@ -224,6 +226,7 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     kind: "torque",
     modalTitle: "WRENCH PRESET",
     clearBtnId: "btn-torque-clear",
+    headerHandle: handle,
     isActive: (p) => p.id === activePresetId,
     onSelect: (p) => {
       activePresetId = p.id;
@@ -290,7 +293,10 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     "aria-label": "TORQUE WRENCH L, E, AND ANGLE THETA DIAGRAM"
   });
 
-  shell.inputsEl.append(presetBar.rootEl, modeSeg.rowEl, pairEls("tool-svg-diagram is-torque", svg), row1, lenHead, row2, angleWrap);
+  shell.topTabsSlotEl.appendChild(modeSeg.rowEl);
+  shell.presetSlotEl.appendChild(presetBar.rootEl);
+  shell.inputsEl.append(row1, lenHead, row2, angleWrap);
+  shell.diagramsSlotEl.appendChild(pairEls("tool-svg-diagram is-torque", svg));
 
   const recalc = (): void => {
     setBtnActive(btnIn, lengthUnit === "IN");
@@ -350,10 +356,9 @@ export function renderTool(bodyEl: HTMLElement): () => void {
       return;
     }
 
-    const otherUnits: { readonly label: string; readonly value: string }[] = [];
-    if (tUnit !== "IN-LBS") otherUnits.push({ label: "IN-LBS", value: `${formatLeadingZero(res.equivalents.inLbs, 1)} IN-LBS` });
-    if (tUnit !== "FT-LBS") otherUnits.push({ label: "FT-LBS", value: `${formatLeadingZero(res.equivalents.ftLbs, 2)} FT-LBS` });
-    if (tUnit !== "N·M") otherUnits.push({ label: "N·M", value: `${formatLeadingZero(res.equivalents.nm, 2)} N·M` });
+    const otherUnits = (
+      [["IN-LBS", res.equivalents.inLbs, 1], ["FT-LBS", res.equivalents.ftLbs, 2], ["N·M", res.equivalents.nm, 2]] as const
+    ).filter(([u]) => u !== tUnit).map(([u, v, d]) => ({ label: u, value: `${formatLeadingZero(v, d)} ${u}` }));
 
     const outStr = res.outputTorque.toFixed(2);
     shell.setOutput({

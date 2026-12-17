@@ -51,11 +51,11 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
       "LEAK RATE",
       "MIX RATIO",
       "INTERPOLATOR",
-      "SPREAD / AVG",
+      "AVG / SPREAD",
       "OHM'S LAW",
       "STOPWATCH",
-      "MAGNIFIER",
-      "RULER"
+      "RULER",
+      "MAGNIFIER"
     ]);
 
     for (const entry of TOOL_REGISTRY) {

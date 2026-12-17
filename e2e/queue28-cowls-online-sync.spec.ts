@@ -366,7 +366,7 @@ test.describe("DownLock HUD Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap 
     await expect(railTailBtn).toBeVisible();
     await railTailBtn.click();
     await expect(page.locator("#page-overview")).toBeVisible();
-    await expect(ovCowlsBtn).toContainText(/COWLS\s*\/\s*DOORS:\s*2\s*OPEN/);
+    await expect(ovCowlsBtn).toContainText(/COWLS\s*\/\s*DOORS\s*•\s*2\s*OPEN/);
     await ovCowlsBtn.click();
     await expect(page.locator("#page-cowls")).toBeVisible();
     await expect(eng1Core).toHaveClass(/state-open/);
@@ -385,7 +385,7 @@ test.describe("DownLock HUD Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap 
     // Navigate back to OVERVIEW (triggers flush-on-proceed for the 5s undo toast!)
     await page.locator("#page-cowls .btn-back-ov").click();
     await expect(page.locator("#page-overview")).toBeVisible();
-    await expect(ovCowlsBtn).toContainText(/COWLS\s*\/\s*DOORS:\s*1\s*OPEN/);
+    await expect(ovCowlsBtn).toContainText(/COWLS\s*\/\s*DOORS\s*•\s*1\s*OPEN/);
 
     await expect
       .poll(() => serverState.cowlDoorStates, { timeout: 6_000 })
