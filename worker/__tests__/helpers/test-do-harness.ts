@@ -4,7 +4,7 @@ import { CrewRoomDO } from "../../do-crew-room";
 import { CrewSpaceDO } from "../../do-crew-space";
 import { StationHubDO } from "../../do-station-hub";
 import type { WorkerEnv } from "../../types";
-import { NodeSqliteStorage } from "./node-sqlite-storage";
+import { NodeSqliteStorage, registerPreCloseSqliteHook } from "./node-sqlite-storage";
 
 export const TEST_JWT_SECRET = "downlock_unit_test_hmac_secret_key_2026_v1";
 export const TEST_ADMIN_JWT_SECRET = "downlock_admin_unit_test_hmac_secret_2026_v2";
@@ -46,6 +46,16 @@ export interface InspectableDoState {
   readonly waitForBlockConcurrency: () => Promise<void>;
   readonly close: () => void;
 }
+
+const openMockDoStates = new Set<InspectableDoState>();
+
+registerPreCloseSqliteHook(async () => {
+  for (const st of Array.from(openMockDoStates)) {
+    await st.flushWaitUntil();
+    await st.waitForBlockConcurrency();
+  }
+  openMockDoStates.clear();
+});
 
 export function createMockDoState(): InspectableDoState {
   const sql = new NodeSqliteStorage();
@@ -109,7 +119,7 @@ export function createMockDoState(): InspectableDoState {
     }
   } as unknown as DurableObjectState;
 
-  return {
+  const inspectable: InspectableDoState = {
     state,
     storage,
     sql,
@@ -128,9 +138,12 @@ export function createMockDoState(): InspectableDoState {
       }
     },
     close: (): void => {
+      openMockDoStates.delete(inspectable);
       sql.close();
     }
   };
+  openMockDoStates.add(inspectable);
+  return inspectable;
 }
 
 export interface InspectableExecutionContext extends ExecutionContext {

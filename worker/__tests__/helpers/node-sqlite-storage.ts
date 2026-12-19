@@ -2,6 +2,11 @@ import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from "node:sqli
 import { afterEach } from "vitest";
 
 const openStorages = new Set<NodeSqliteStorage>();
+const preCloseHooks = new Set<() => Promise<void>>();
+
+export function registerPreCloseSqliteHook(hook: () => Promise<void>): void {
+  preCloseHooks.add(hook);
+}
 
 export function closeAllOpenNodeSqliteStorages(): number {
   let closedCount = 0;
@@ -17,7 +22,10 @@ export function getOpenNodeSqliteStorageCount(): number {
 }
 
 try {
-  afterEach(() => {
+  afterEach(async () => {
+    for (const hook of preCloseHooks) {
+      await hook();
+    }
     closeAllOpenNodeSqliteStorages();
   });
 } catch {

@@ -588,7 +588,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
 
   it("Q40B.1: treats HTTP 410 on /api/voice/sfu/tracks/close as idempotent already-closed with 0 VOICE_SFU:SFU_HTTP_410 diagnostic error logs", async () => {
     clearDiagnosticEvents();
-    const origFetch = globalThis.fetch;
+    const baseFetchImpl = vi.mocked(globalThis.fetch).getMockImplementation()!;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes("/api/voice/sfu/tracks/close")) {
@@ -601,7 +601,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
           { status: 410, headers: { "Content-Type": "application/json" } }
         );
       }
-      return origFetch(input, init);
+      return baseFetchImpl(input, init);
     });
 
     await joinVoiceChannel("KDAL:LINE");
