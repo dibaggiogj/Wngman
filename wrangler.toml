@@ -1,0 +1,118 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "downlock-api-dev"
+main = "worker/index.ts"
+compatibility_date = "2025-02-04"
+workers_dev = false
+
+# Encrypted Worker secrets (set via Cloudflare Dashboard or `wrangler secret put` — NEVER place values here):
+# - JWT_SECRET             : HMAC-SHA256 signing key for Crew invite/session tokens (MUST be distinct per env)
+# - ADMIN_JWT_SECRET       : Dedicated HMAC-SHA256 signing key for 3FA Owner Admin sessions (MUST differ from JWT_SECRET)
+# - CREW_INVITE_CODE       : Revocable backup Crew Comms invite code
+# - ADMIN_EMAILS           : Comma-separated Owner allowlist
+# - ADMIN_PASSWORD_HASH    : PBKDF2-SHA256 salted hash (`pbkdf2$<10000..100000>$<saltB64>$<hashB64>`)
+# - ADMIN_TOTP_SECRET      : Base32 RFC 6238 secret for Google Authenticator
+# - AERODATABOX_API_KEY    : AeroDataBox upstream key
+# - FLIGHTAWARE_API_KEY    : Optional FlightAware AeroAPI fallback key
+# - WEATHERAPI_API_KEY     : Commercial WeatherAPI.com 12-hour hourly forecast & fallback key
+# - REALTIME_APP_ID        : Cloudflare Realtime / Calls SFU App ID
+# - REALTIME_APP_TOKEN     : Cloudflare Realtime / Calls SFU Bearer token
+# - TURN_TOKEN_ID          : Cloudflare TURN key ID
+# - TURN_API_TOKEN         : Cloudflare TURN API token
+
+[vars]
+APP_ENV = "development"
+AERODATABOX_PROVIDER = "apimarket"
+FLIGHT_API_MIN_INTERVAL_MS = "1100"
+WEATHERAPI_ATTRIBUTION_ENABLED = "true"
+
+[[durable_objects.bindings]]
+name = "CREW_ROOMS"
+class_name = "CrewRoomDO"
+
+[[durable_objects.bindings]]
+name = "STATION_HUBS"
+class_name = "StationHubDO"
+
+[[durable_objects.bindings]]
+name = "GLOBAL_ADMIN"
+class_name = "GlobalAdminDO"
+
+[[durable_objects.bindings]]
+name = "CREW_SPACES"
+class_name = "CrewSpaceDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CrewRoomDO", "StationHubDO", "GlobalAdminDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CrewSpaceDO"]
+
+[triggers]
+crons = ["0 8 * * 1"]
+
+# ==========================================================================
+# STAGING ENVIRONMENT (https://staging.downlockhud.app/api/*)
+# ==========================================================================
+[env.staging]
+name = "downlock-api-staging"
+workers_dev = false
+routes = [
+  { pattern = "staging.downlockhud.app/api/*", zone_name = "downlockhud.app" }
+]
+
+[env.staging.vars]
+APP_ENV = "staging"
+AERODATABOX_PROVIDER = "apimarket"
+FLIGHT_API_MIN_INTERVAL_MS = "1100"
+WEATHERAPI_ATTRIBUTION_ENABLED = "true"
+
+[[env.staging.durable_objects.bindings]]
+name = "CREW_ROOMS"
+class_name = "CrewRoomDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "STATION_HUBS"
+class_name = "StationHubDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "GLOBAL_ADMIN"
+class_name = "GlobalAdminDO"
+
+[[env.staging.durable_objects.bindings]]
+name = "CREW_SPACES"
+class_name = "CrewSpaceDO"
+
+# ==========================================================================
+# PRODUCTION ENVIRONMENT (https://downlockhud.app/api/*)
+# ==========================================================================
+[env.production]
+name = "downlock-api"
+workers_dev = false
+routes = [
+  { pattern = "downlockhud.app/api/*", zone_name = "downlockhud.app" },
+  { pattern = "www.downlockhud.app/api/*", zone_name = "downlockhud.app" }
+]
+
+[env.production.vars]
+APP_ENV = "production"
+AERODATABOX_PROVIDER = "apimarket"
+FLIGHT_API_MIN_INTERVAL_MS = "1100"
+WEATHERAPI_ATTRIBUTION_ENABLED = "true"
+
+[[env.production.durable_objects.bindings]]
+name = "CREW_ROOMS"
+class_name = "CrewRoomDO"
+
+[[env.production.durable_objects.bindings]]
+name = "STATION_HUBS"
+class_name = "StationHubDO"
+
+[[env.production.durable_objects.bindings]]
+name = "GLOBAL_ADMIN"
+class_name = "GlobalAdminDO"
+
+[[env.production.durable_objects.bindings]]
+name = "CREW_SPACES"
+class_name = "CrewSpaceDO"

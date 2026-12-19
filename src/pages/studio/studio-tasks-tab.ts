@@ -1,0 +1,532 @@
+import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
+import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
+import {
+  buildStudioEtopsScopeChipsEl,
+  buildStudioTaskEtopsSignificantControlEl,
+  formatStudioItemEtopsMetaSuffix,
+  makeStudioStepDeleteBtn,
+  moveStudioArrayItem,
+  renderStudioTaskCowlStepsSection,
+  renderStudioTaskNoteStepsSection
+} from "@pages/studio/studio-etops-controls";
+import {
+  detectStudioTaskDoorFleetMismatch,
+  getLiveStudioCowlDoorPickerOptions,
+  getLiveStudioLotoActionTypes,
+  type StudioCowlDoorOption
+} from "@pages/studio/studio-loto-modals";
+import { openStudioTaskPreviewModal } from "@pages/studio/studio-preview-modal";
+import {
+  buildStudioTaskQrPayload,
+  openStudioInContextQrModal
+} from "@pages/studio/studio-qr-export";
+import {
+  resolveTaskEtopsSignificant,
+  type ValidatedPackTaskEntry
+} from "@pages/studio/studio-schemas";
+import {
+  commitStudioPackMutation,
+  getStudioState,
+  updateStudioSelection,
+  type StudioWorkspacePack
+} from "@pages/studio/studio-state";
+import {
+  buildStudioAtaSelect,
+  buildStudioLabeledField,
+  buildStudioReorderButtons,
+  findOrphanFleetsForPack,
+  renderStudioCanonicalFleetsSelector,
+  studioBtn,
+  studioEl,
+  studioTextInput
+} from "@pages/studio/studio-tabs-view";
+import { sortFleetCodes } from "@shared/config/fleets";
+import { makeId } from "@shared/lib/format";
+import { createUiIcon } from "@shared/ui/icons";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
+
+export {
+  detectStudioTaskDoorFleetMismatch,
+  getLiveStudioCowlDoorPickerOptions,
+  getLiveStudioLotoActionTypes,
+  type StudioCowlDoorOption
+};
+
+export function formatStudioTasksStatText(pack: StudioWorkspacePack): string {
+  const lotoCount = pack.tasks.reduce((s, t) => s + t.lotoSteps.length, 0);
+  const cowlCount = pack.tasks.reduce((s, t) => s + t.cowlSteps.length, 0);
+  const noteCount = pack.tasks.reduce((s, t) => s + t.noteSteps.length, 0);
+  return `${pack.tasks.length} TASKS • ${lotoCount} LOTO STEPS • ${cowlCount} COWLS / DOORS • ${noteCount} NOTES`;
+}
+
+export function renderStudioTasksTab(
+  paneHost: HTMLElement,
+  pack: StudioWorkspacePack,
+  statReadout: HTMLElement
+): void {
+  const syncStat = (): void => {
+    statReadout.textContent = formatStudioTasksStatText(pack);
+  };
+  syncStat();
+
+  const sel = getStudioState().selection;
+  const selectedTask =
+    pack.tasks.find((t) => t.packItemId === sel.selectedTaskId) ?? pack.tasks[0] ?? null;
+
+  const grid = document.createElement("div");
+  grid.className = "studio-workbench-grid";
+  const master = document.createElement("div");
+  master.className = "studio-master-pane";
+
+  const actionBar = document.createElement("div");
+  actionBar.className = "studio-action-bar";
+  const newTaskBtn = document.createElement("button");
+  newTaskBtn.type = "button";
+  newTaskBtn.id = "btn-studio-new-task";
+  newTaskBtn.className = "btn-primary btn-with-icon";
+  newTaskBtn.append(createUiIcon("plus"), document.createTextNode("NEW TASK"));
+  newTaskBtn.addEventListener("click", () => {
+    const id = makeId("tsk_item").slice(0, 96);
+    const created: ValidatedPackTaskEntry = {
+      packItemId: id,
+      title: "NEW LOTO TASK",
+      ata: "GENERAL",
+      fleets: [],
+      allFleets: true,
+      lotoSteps: [],
+      cowlSteps: [],
+      noteSteps: []
+    };
+    pack.tasks = [...pack.tasks, created];
+    updateStudioSelection({ selectedTaskId: created.packItemId }, true);
+    commitStudioPackMutation();
+    showToast("TASK CREATED", "success");
+  });
+  actionBar.appendChild(newTaskBtn);
+  master.appendChild(actionBar);
+
+  const taskList = document.createElement("div");
+  taskList.id = "studio-tasks-list";
+  taskList.className = "studio-divided-list";
+  const rowTitleSpans = new Map<string, HTMLElement>();
+
+  if (pack.tasks.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-note";
+    empty.textContent = "NO TASKS LOADED IN THIS PACK";
+    taskList.appendChild(empty);
+  } else {
+    for (const task of pack.tasks) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className =
+        selectedTask?.packItemId === task.packItemId
+          ? "studio-select-row active"
+          : "studio-select-row";
+      btn.dataset.taskId = task.packItemId;
+
+      const left = document.createElement("span");
+      left.className = "studio-row-primary";
+      left.textContent = task.title;
+      rowTitleSpans.set(task.packItemId, left);
+
+      const scope = task.allFleets ? "ALL FLEETS" : task.fleets.join(" / ") || "ALL FLEETS";
+      const etopsSuffix = formatStudioItemEtopsMetaSuffix(
+        pack.etopsConfig.mode,
+        false,
+        task.etopsScope
+      );
+      const sigSuffix =
+        pack.etopsConfig.mode === "by_tail" &&
+        resolveTaskEtopsSignificant({
+          etopsScope: task.etopsScope,
+          etopsSignificantOverride: task.etopsSignificantOverride,
+          ata: task.ata,
+          etopsAtaChapters: pack.etopsConfig.etopsAtaChapters
+        }).effective
+          ? " • ETOPS SIGNIFICANT"
+          : "";
+      const orphanSuffix =
+        findOrphanFleetsForPack(pack, task.allFleets, task.fleets).length > 0
+          ? " • NOT IN OPERATED FLEETS"
+          : "";
+      const right = document.createElement("span");
+      right.className = "studio-row-meta slashed-nums";
+      right.textContent = `${task.ata} • ${scope}${orphanSuffix}${etopsSuffix}${sigSuffix} • ${task.lotoSteps.length}L / ${task.cowlSteps.length}C / ${task.noteSteps.length}N`;
+
+      btn.append(left, right);
+      btn.addEventListener("click", () => {
+        updateStudioSelection({ selectedTaskId: task.packItemId });
+      });
+      taskList.appendChild(btn);
+    }
+  }
+  master.appendChild(taskList);
+
+  const detail = document.createElement("div");
+  detail.id = "studio-task-detail-pane";
+  detail.className = "studio-detail-pane";
+
+  if (!selectedTask) {
+    const empty = document.createElement("div");
+    empty.className = "empty-note";
+    empty.textContent = "SELECT A TASK OR CREATE A NEW TASK";
+    detail.appendChild(empty);
+    grid.append(master, detail);
+    paneHost.appendChild(grid);
+    return;
+  }
+
+  const updateTask = (
+    mutator: (cur: ValidatedPackTaskEntry) => ValidatedPackTaskEntry,
+    silentRender = false
+  ): ValidatedPackTaskEntry => {
+    let updated = selectedTask;
+    pack.tasks = pack.tasks.map((t) => {
+      if (t.packItemId !== selectedTask.packItemId) return t;
+      updated = mutator(t);
+      return updated;
+    });
+    syncStat();
+    commitStudioPackMutation({ silentRender });
+    return updated;
+  };
+
+  const detailBar = studioEl("div", "studio-detail-bar");
+  const stepReadout = studioEl(
+    "span",
+    "studio-stat-readout",
+    `${selectedTask.lotoSteps.length} LOTO • ${selectedTask.cowlSteps.length} COWL / DOOR • ${selectedTask.noteSteps.length} NOTE`
+  );
+  const detailActions = studioEl("div", "studio-inline-actions");
+  const latestTask = (): ValidatedPackTaskEntry =>
+    pack.tasks.find((t) => t.packItemId === selectedTask.packItemId) ?? selectedTask;
+
+  const qrBtn = studioBtn(
+    "",
+    "btn-secondary btn-with-icon",
+    () => {
+      const latest = latestTask();
+      openStudioInContextQrModal({
+        modalId: "modal_studio_task_qr",
+        title: latest.title,
+        subtitle: "SCAN IN DOWNLOCK HUD LIBRARY TO IMPORT TASK",
+        result: buildStudioTaskQrPayload(latest)
+      });
+    },
+    "btn-studio-task-export-qr"
+  );
+  qrBtn.append(createUiIcon("qrFinder"), document.createTextNode("EXPORT QR"));
+
+  detailActions.append(
+    studioBtn(
+      "PREVIEW",
+      "btn-secondary",
+      () => openStudioTaskPreviewModal(pack, latestTask()),
+      "btn-studio-task-preview"
+    ),
+    studioBtn(
+      "DUPLICATE",
+      "btn-secondary",
+      () => {
+        const latest = latestTask();
+        const cloned: ValidatedPackTaskEntry = {
+          ...latest,
+          packItemId: makeId("tsk_copy").slice(0, 96),
+          title: `${latest.title} COPY`.slice(0, 72),
+          fleets: [...latest.fleets],
+          lotoSteps: latest.lotoSteps.map((s) => ({ ...s, id: makeId("tloto") })),
+          cowlSteps: latest.cowlSteps.map((c) => ({ ...c, id: makeId("tcowl") })),
+          noteSteps: latest.noteSteps.map((n) => ({ ...n, id: makeId("tnote") }))
+        };
+        pack.tasks = [...pack.tasks, cloned];
+        updateStudioSelection({ selectedTaskId: cloned.packItemId }, true);
+        commitStudioPackMutation();
+        showToast("TASK DUPLICATED", "success");
+      },
+      "btn-studio-task-duplicate"
+    ),
+    qrBtn,
+    studioBtn(
+      "DELETE TASK",
+      "btn-secondary",
+      () => {
+        const latest = latestTask();
+        void openConfirmModal({
+          title: "DELETE TASK",
+          message: `DELETE TASK "${latest.title}" FROM THIS PACK?`,
+          cancelLabel: "CANCEL",
+          confirmLabel: "DELETE TASK",
+          tone: "danger",
+          closeOnBackdrop: false
+        }).then((ok) => {
+          if (!ok) return;
+          pack.tasks = pack.tasks.filter((t) => t.packItemId !== latest.packItemId);
+          updateStudioSelection({ selectedTaskId: pack.tasks[0]?.packItemId ?? null }, true);
+          commitStudioPackMutation();
+          showToast("TASK DELETED", "info");
+        });
+      },
+      "btn-studio-task-delete"
+    )
+  );
+  detailBar.append(stepReadout, detailActions);
+  detail.appendChild(detailBar);
+
+  const titleIn = studioTextInput(
+    "inp-studio-task-title",
+    72,
+    "HYDRAULIC PUMP ISOLATION",
+    selectedTask.title
+  );
+  titleIn.addEventListener("input", () => {
+    const clean = sanitizeUpperTitleField(titleIn.value, 72) || selectedTask.title;
+    const updated = updateTask((t) => ({ ...t, title: clean }), true);
+    const span = rowTitleSpans.get(updated.packItemId);
+    if (span) span.textContent = updated.title;
+  });
+
+  const ataSel = buildStudioAtaSelect("sel-studio-task-ata", selectedTask.ata);
+  ataSel.addEventListener("change", () => {
+    updateTask((t) => ({ ...t, ata: ataSel.value }));
+  });
+
+  const topMetaRow = document.createElement("div");
+  topMetaRow.className = "studio-field-row-2";
+  topMetaRow.append(
+    buildStudioLabeledField("TASK TITLE", "inp-studio-task-title", titleIn),
+    buildStudioLabeledField("ATA CHAPTER", "sel-studio-task-ata", ataSel)
+  );
+
+  const fleetHost = document.createElement("div");
+  renderStudioCanonicalFleetsSelector({
+    hostEl: fleetHost,
+    idPrefix: "task-eff",
+    allowGeneralNonFleet: false,
+    isGeneralNonFleet: selectedTask.allFleets,
+    selectedFleets: selectedTask.fleets,
+    onChange: (next) => {
+      const nextFleets = sortFleetCodes(next.fleets);
+      const nextAll = next.isGeneralNonFleet || nextFleets.length === 0;
+      updateTask((t) => ({
+        ...t,
+        allFleets: nextAll,
+        fleets: nextAll ? [] : nextFleets
+      }));
+    }
+  });
+  detail.append(
+    topMetaRow,
+    buildStudioLabeledField("FLEET EFFECTIVITY", "task-eff-group", fleetHost)
+  );
+
+  if (pack.etopsConfig.mode === "by_tail") {
+    const scopeEl = buildStudioEtopsScopeChipsEl({
+      idPrefix: "studio-task",
+      currentScope: selectedTask.etopsScope,
+      onChange: (nextScope) => {
+        updateTask((t) => {
+          const copy = { ...t };
+          if (nextScope.etops && nextScope.nonEtops) {
+            delete copy.etopsScope;
+          } else {
+            copy.etopsScope = nextScope;
+          }
+          return copy;
+        });
+      }
+    });
+    detail.appendChild(
+      buildStudioLabeledField("ETOPS APPLICABILITY", "studio-task-etops-scope-group", scopeEl)
+    );
+
+    const sigBox = buildStudioTaskEtopsSignificantControlEl({
+      ata: selectedTask.ata,
+      etopsAtaChapters: pack.etopsConfig.etopsAtaChapters,
+      etopsScope: selectedTask.etopsScope,
+      override: selectedTask.etopsSignificantOverride,
+      onChange: (nextOverride) => {
+        updateTask((t) => {
+          const copy = { ...t };
+          if (nextOverride === "auto") {
+            delete copy.etopsSignificantOverride;
+          } else {
+            copy.etopsSignificantOverride = nextOverride;
+          }
+          return copy;
+        });
+      }
+    });
+    if (sigBox) {
+      detail.appendChild(sigBox);
+    }
+  }
+
+  // 1. LOTO STEPS
+  const liveTypes = getLiveStudioLotoActionTypes(pack.lotoConfig);
+  const typeById = new Map(liveTypes.map((t) => [t.id, t]));
+  const lotoSec = document.createElement("div");
+  lotoSec.className = "studio-section";
+  const lotoHead = document.createElement("h3");
+  lotoHead.className = "studio-section-title";
+  lotoHead.textContent = `LOTO STEPS (${selectedTask.lotoSteps.length})`;
+  lotoSec.appendChild(lotoHead);
+
+  if (selectedTask.lotoSteps.length > 0) {
+    const list = document.createElement("div");
+    list.id = "studio-task-loto-steps";
+    list.className = "studio-divided-list";
+    selectedTask.lotoSteps.forEach((step, idx) => {
+      const row = document.createElement("div");
+      row.className = "studio-list-row";
+      row.dataset.lotoStepIndex = String(idx);
+      const typeLabel = typeById.get(step.type)?.label ?? step.type.toUpperCase();
+      const customPairs = Object.entries(step.custom ?? {})
+        .filter(([k, v]) => Boolean(v) && k.trim().toUpperCase() !== "_ETOPS_SIG")
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(" • ");
+      const left = document.createElement("div");
+      left.className = "studio-row-stack";
+      const p = document.createElement("span");
+      p.className = "studio-row-primary slashed-nums";
+      p.textContent = `[${typeLabel}] ${step.location} — ${step.description}`;
+      left.appendChild(p);
+      if (customPairs) {
+        const m = document.createElement("span");
+        m.className = "studio-row-meta";
+        m.textContent = customPairs;
+        left.appendChild(m);
+      }
+      const tools = document.createElement("div");
+      tools.className = "studio-row-tools";
+      tools.append(
+        buildStudioReorderButtons({
+          index: idx,
+          total: selectedTask.lotoSteps.length,
+          itemLabel: `LOTO STEP ${idx + 1}`,
+          idPrefix: `btn-studio-loto-step-${idx}`,
+          onMove: (delta) => {
+            updateTask((t) => ({
+              ...t,
+              lotoSteps: moveStudioArrayItem(t.lotoSteps, idx, delta)
+            }));
+          }
+        }),
+        makeStudioStepDeleteBtn(`DELETE LOTO STEP ${idx + 1}`, () => {
+          updateTask((t) => ({
+            ...t,
+            lotoSteps: t.lotoSteps.filter((_, i) => i !== idx)
+          }));
+        })
+      );
+      row.append(left, tools);
+      list.appendChild(row);
+    });
+    lotoSec.appendChild(list);
+  }
+
+  const lotoTypeSel = document.createElement("select");
+  lotoTypeSel.id = "sel-studio-task-loto-type";
+  for (const lt of liveTypes) {
+    const opt = document.createElement("option");
+    opt.value = lt.id;
+    opt.textContent = lt.label;
+    lotoTypeSel.appendChild(opt);
+  }
+  const lotoLocIn = document.createElement("input");
+  lotoLocIn.type = "text";
+  lotoLocIn.id = "inp-studio-task-loto-loc";
+  lotoLocIn.maxLength = 32;
+  lotoLocIn.placeholder = "PANEL & GRID OR ZONE";
+  const lotoDescIn = document.createElement("input");
+  lotoDescIn.type = "text";
+  lotoDescIn.id = "inp-studio-task-loto-desc";
+  lotoDescIn.maxLength = 80;
+  lotoDescIn.placeholder = "BREAKER OR ISOLATION ACTION";
+
+  const customFieldInputs = new Map<string, HTMLInputElement>();
+  const customFieldsGrid = document.createElement("div");
+  customFieldsGrid.className = "studio-field-row-2";
+  pack.lotoConfig.customFields.forEach((cf, idx) => {
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.maxLength = 48;
+    inp.placeholder = cf.placeholder || cf.label;
+    const id = `inp-studio-task-cf-${idx}`;
+    inp.id = id;
+    customFieldInputs.set(cf.label, inp);
+    customFieldsGrid.appendChild(buildStudioLabeledField(cf.label, id, inp));
+  });
+
+  const addLotoBtn = document.createElement("button");
+  addLotoBtn.type = "button";
+  addLotoBtn.id = "btn-studio-add-loto-step";
+  addLotoBtn.className = "btn-secondary";
+  addLotoBtn.textContent = "+ ADD LOTO STEP";
+  addLotoBtn.addEventListener("click", () => {
+    const rawLoc = sanitizeUpperTitleField(lotoLocIn.value, 32);
+    const rawDesc = sanitizeUpperTitleField(lotoDescIn.value, 80);
+    if (!rawLoc && !rawDesc) {
+      showToast("ENTER LOCATION / PANEL OR NOMENCLATURE", "error", TOAST_NOTICE_MS);
+      return;
+    }
+    const chosenType = typeById.get(lotoTypeSel.value) ?? liveTypes[0]!;
+    const coords =
+      chosenType.category === "cb"
+        ? resolveStructuredCbFields({ location: rawLoc || "GENERAL" })
+        : null;
+    const customObj: Record<string, string> = {};
+    for (const [label, inp] of customFieldInputs.entries()) {
+      const val = sanitizeUpperTitleField(inp.value, 48);
+      if (val) customObj[label] = val;
+    }
+    updateTask((t) => ({
+      ...t,
+      lotoSteps: [
+        ...t.lotoSteps,
+        {
+          id: makeId("tloto"),
+          type: chosenType.id,
+          location: (coords ? coords.canonicalLocation : rawLoc) || "GENERAL",
+          description: rawDesc || rawLoc || "ISOLATE",
+          ...(coords?.panel ? { panel: coords.panel } : {}),
+          ...(coords?.gridRow ? { gridRow: coords.gridRow } : {}),
+          ...(coords?.gridCol ? { gridCol: coords.gridCol } : {}),
+          ...(coords?.gridLoc ? { gridLoc: coords.gridLoc } : {}),
+          custom: customObj
+        }
+      ]
+    }));
+  });
+
+  const lotoAddRow = document.createElement("div");
+  lotoAddRow.className = "studio-field-row-3";
+  lotoAddRow.append(
+    buildStudioLabeledField("ACTION TYPE", "sel-studio-task-loto-type", lotoTypeSel),
+    buildStudioLabeledField("LOCATION / PANEL", "inp-studio-task-loto-loc", lotoLocIn),
+    buildStudioLabeledField("NOMENCLATURE / ACTION", "inp-studio-task-loto-desc", lotoDescIn)
+  );
+  lotoSec.appendChild(lotoAddRow);
+  if (pack.lotoConfig.customFields.length > 0) {
+    lotoSec.appendChild(customFieldsGrid);
+  }
+  lotoSec.appendChild(addLotoBtn);
+  detail.appendChild(lotoSec);
+
+  // 2. COWL / DOOR STEPS
+  detail.appendChild(
+    renderStudioTaskCowlStepsSection(selectedTask, pack.lotoConfig, (mutator) => {
+      updateTask(mutator);
+    })
+  );
+
+  // 3. NOTE STEPS
+  detail.appendChild(
+    renderStudioTaskNoteStepsSection(selectedTask, (mutator) => {
+      updateTask(mutator);
+    })
+  );
+
+  grid.append(master, detail);
+  paneHost.appendChild(grid);
+}

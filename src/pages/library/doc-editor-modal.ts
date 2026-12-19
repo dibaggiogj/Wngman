@@ -1,0 +1,416 @@
+import {
+  readDocumentBinary,
+  saveBinaryDocument,
+  saveTextCardDocument,
+  type LocalDocumentMeta
+} from "@entities/docs/store";
+import { getProfile } from "@entities/profile/store";
+import { buildOrderedFolderSelectOptions } from "@pages/library/library-folder-modals";
+import {
+  groupActiveFleetsByManufacturer,
+  renderMultiFleetManufacturerSelector
+} from "@pages/shared/fleet-manufacturer-tabs";
+import { ATA_CHAPTERS, LIMITS } from "@shared/config/constants";
+import { getFleetManufacturerId, sortFleetCodes } from "@shared/config/fleets";
+import { formatByteSize } from "@shared/lib/format";
+import { loadLazyChunk } from "@shared/lib/lazy-chunk";
+import {
+  encodeCanvasToImageBlob,
+  releaseOffscreenCanvas,
+  sniffBinaryMediaFormat,
+  truncateFileNamePreservingExt
+} from "@shared/lib/media-file";
+import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
+import {
+  createDomBtn as makeLibBtn,
+  createDomEl as makeLibEl,
+  createDomFieldGroup as makeLibFieldGroup,
+  setNonLoginAutofillOff
+} from "@shared/ui/dom";
+import { pickLocalFile } from "@shared/ui/file-share";
+import { createUiIcon } from "@shared/ui/icons";
+import { openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
+
+export { makeLibBtn, makeLibEl, makeLibFieldGroup };
+
+export function buildAtaSelect(initialAta: string): HTMLSelectElement {
+  const select = makeLibEl("select");
+  for (const ch of ATA_CHAPTERS) {
+    const opt = makeLibEl("option", undefined, ch);
+    opt.value = ch;
+    select.appendChild(opt);
+  }
+  if (ATA_CHAPTERS.includes(initialAta)) select.value = initialAta;
+  return select;
+}
+
+export function computeInitialExpandedOems(selectedFleets: Iterable<string>): Set<string> {
+  const groups = groupActiveFleetsByManufacturer(getProfile().myFleets.fleets);
+  const myGroupIds = new Set<string>(groups.map((g) => g.id));
+  const expanded = new Set<string>();
+  for (const fl of selectedFleets) {
+    const mfr = getFleetManufacturerId(fl) || "OTHER_COMMERCIAL";
+    if (myGroupIds.has(mfr)) {
+      expanded.add(mfr);
+    }
+  }
+  if (expanded.size === 0 && groups.length === 1 && groups[0]) {
+    expanded.add(groups[0].id);
+  }
+  return expanded;
+}
+
+export interface DocumentEditorModalOptions {
+  readonly initialFolderId?: string | null;
+}
+
+export function openDocumentEditorModal(
+  existing?: LocalDocumentMeta,
+  options: DocumentEditorModalOptions = {}
+): void {
+  let docMode: "file" | "card" = existing?.kind === "card" ? "card" : "file";
+  let isGeneral = existing ? existing.isGeneral : false;
+  const selectedFleets = new Set<string>(existing?.effectivity ?? []);
+  const initialFolderId = existing
+    ? (existing.folderId ?? null)
+    : (options.initialFolderId ?? null);
+
+  let pendingBytes: ArrayBuffer | Blob | null = null;
+  let pendingFileName = existing?.fileName ?? "";
+  let pendingMime = existing?.mimeType ?? "";
+  let pendingByteSize = existing?.fileSize ?? 0;
+
+  if (!existing && selectedFleets.size === 0) {
+    const firstFleet = getProfile().myFleets.fleets[0];
+    if (firstFleet) selectedFleets.add(firstFleet);
+    else isGeneral = true;
+  }
+
+  const expandedOems = computeInitialExpandedOems(selectedFleets);
+
+  openCustomModal({
+    title: existing ? "EDIT LOCAL DOCUMENT" : "ADD LOCAL DOCUMENT",
+    size: "lg",
+    closeOnBackdrop: false,
+    closeOnEscape: false,
+    closeOnBack: false,
+    render: (bodyEl, handle) => {
+      const modeTabs = makeLibEl("div", "mode-tabs");
+      const fileTabBtn = makeLibBtn("mode-tab-btn", "");
+      setNonDanglingText(fileTabBtn, "PDF / IMAGE FILE");
+      const cardTabBtn = makeLibBtn("mode-tab-btn", "QUICK REF CARD");
+      modeTabs.append(fileTabBtn, cardTabBtn);
+
+      const titleInput = makeLibEl("input");
+      titleInput.type = "text";
+      titleInput.maxLength = 80;
+      titleInput.placeholder = "737NG PANEL BOOK";
+      titleInput.value = existing?.title ?? "";
+      const titleGroup = makeLibFieldGroup("DOCUMENT TITLE", titleInput, "inp-doc-title");
+
+      const ataSelect = buildAtaSelect(existing?.ataChapter ?? "GENERAL");
+      const ataGroup = makeLibFieldGroup("ATA CHAPTER", ataSelect);
+
+      const folderSelect = makeLibEl("select");
+      for (const fOpt of buildOrderedFolderSelectOptions()) {
+        const optEl = makeLibEl("option", undefined, fOpt.label);
+        optEl.value = fOpt.id;
+        folderSelect.appendChild(optEl);
+      }
+      folderSelect.value =
+        initialFolderId && Array.from(folderSelect.options).some((o) => o.value === initialFolderId)
+          ? initialFolderId
+          : "";
+      const folderGroup = makeLibFieldGroup("LIBRARY FOLDER", folderSelect, "sel-doc-folder");
+
+      const effGroup = makeLibEl("div", "field-group");
+      const effLbl = makeLibEl("label");
+      setTwoDisplayHeading(
+        effLbl,
+        "FLEET EFFECTIVITY",
+        "(NOTE: GENERAL DOCS STAY IN LIBRARY ONLY, NOT QUICK REF)",
+        " "
+      );
+      const effHost = makeLibEl("div");
+      effHost.style.cssText = "display:flex;flex-direction:column;gap:8px";
+      effGroup.append(effLbl, effHost);
+
+      const dynamicZone = makeLibEl("div");
+      dynamicZone.style.cssText = "display:flex;flex-direction:column;gap:8px";
+
+      const cardTextarea = makeLibEl("textarea", "lib-prose-textarea");
+      cardTextarea.rows = 6;
+      cardTextarea.maxLength = 4_000;
+      cardTextarea.placeholder = "E.G., QUICK REF CHECKLIST, LIMITS, OR PINOUTS...";
+      setNonLoginAutofillOff(cardTextarea);
+      cardTextarea.value = existing?.cardBody ?? "";
+
+      const fileStatusEl = makeLibEl("div", "empty-note");
+
+      const notesInput = makeLibEl("input", "lib-prose-textarea");
+      notesInput.type = "text";
+      notesInput.maxLength = 240;
+      notesInput.placeholder = "E.G., REVISED PER FLEET BULLETIN...";
+      notesInput.value = existing?.notes ?? "";
+      const notesGroup = makeLibFieldGroup("OPTIONAL LOCAL NOTE", notesInput);
+
+      const refreshFleetUi = (): void => {
+        renderMultiFleetManufacturerSelector({
+          container: effHost,
+          allLabel: "GENERAL (NON-FLEET)",
+          isAllSelected: isGeneral,
+          selectedFleets,
+          expandedOems,
+          onSetAllSelected: (nextGeneral) => {
+            isGeneral = nextGeneral;
+            refreshFleetUi();
+          },
+          onRefresh: refreshFleetUi
+        });
+      };
+
+      const updateFileStatusText = (): void => {
+        if (pendingFileName) {
+          setNonDanglingText(
+            fileStatusEl,
+            `SELECTED: ${pendingFileName.toUpperCase()} (${formatByteSize(pendingByteSize)}) • STORED ON THIS DEVICE`
+          );
+        } else {
+          setTwoDisplayHeading(
+            fileStatusEl,
+            "NO FILE SELECTED YET",
+            "ADD A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO",
+            " — "
+          );
+        }
+      };
+
+      const refreshModeUi = (): void => {
+        fileTabBtn.classList.toggle("active", docMode === "file");
+        cardTabBtn.classList.toggle("active", docMode === "card");
+        dynamicZone.innerHTML = "";
+
+        if (docMode === "file") {
+          const btnRow = makeLibEl("div", "lib-io-bar");
+          const pickBtn = makeLibBtn(
+            "btn-secondary",
+            "",
+            () => {
+              void (async () => {
+                const file = await pickLocalFile("application/pdf,image/*,.heic,.heif");
+                if (!file) return;
+
+                let chosenBlob: Blob = file;
+                let chosenName = file.name || "document";
+                let chosenMime = file.type || "application/octet-stream";
+
+                const lowerName = chosenName.toLowerCase();
+                const isHeicLike = /\.hei[cf]$/i.test(lowerName) || /hei[cf]/i.test(chosenMime);
+
+                if (isHeicLike) {
+                  const canvas = makeLibEl("canvas");
+                  let tempUrl = "";
+                  try {
+                    const bitmap =
+                      typeof createImageBitmap === "function"
+                        ? await createImageBitmap(file)
+                        : await new Promise<HTMLImageElement>((resolve, reject) => {
+                            tempUrl = URL.createObjectURL(file);
+                            const img = new Image();
+                            img.onload = (): void => resolve(img);
+                            img.onerror = (): void => reject(new Error("HEIC_DECODE_UNSUPPORTED"));
+                            img.src = tempUrl;
+                          });
+                    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height, 1));
+                    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                    const ctx = canvas.getContext("2d");
+                    if (!ctx) throw new Error("CANVAS_2D_UNAVAILABLE");
+                    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                    if ("close" in bitmap && typeof bitmap.close === "function") bitmap.close();
+                    const encoded = await encodeCanvasToImageBlob(canvas);
+                    chosenBlob = encoded.blob;
+                    chosenMime = encoded.mimeType;
+                    chosenName = truncateFileNamePreservingExt(
+                      chosenName,
+                      chosenMime.includes("webp") ? "webp" : "jpg",
+                      64
+                    );
+                  } catch {
+                    showToast("UNSUPPORTED IMAGE FORMAT ON THIS BROWSER", "error");
+                    return;
+                  } finally {
+                    if (tempUrl) URL.revokeObjectURL(tempUrl);
+                    releaseOffscreenCanvas(canvas);
+                  }
+                } else {
+                  const headSlice = await file
+                    .slice(0, 16)
+                    .arrayBuffer()
+                    .catch(() => new ArrayBuffer(0));
+                  const sniffed = sniffBinaryMediaFormat(headSlice, chosenName, chosenMime);
+                  chosenMime = sniffed.mimeType;
+                  chosenName = truncateFileNamePreservingExt(chosenName, sniffed.ext, 64);
+                }
+
+                if (chosenBlob.size > LIMITS.MAX_DOC_BYTES) {
+                  showToast("FILE EXCEEDS 15 MB LOCAL LIMIT", "error");
+                  return;
+                }
+                pendingBytes = chosenBlob;
+                pendingFileName = chosenName;
+                pendingMime = chosenMime;
+                pendingByteSize = chosenBlob.size;
+                if (!titleInput.value.trim()) {
+                  titleInput.value = file.name
+                    .replace(/\.[^.]+$/, "")
+                    .toUpperCase()
+                    .slice(0, 80);
+                }
+                updateFileStatusText();
+              })();
+            },
+            "btn-doc-add-file"
+          );
+          setNonDanglingText(pickBtn, "ADD PDF / IMAGE");
+
+          const snapBtn = makeLibBtn(
+            "btn-notepad-cam",
+            "",
+            () => {
+              void loadLazyChunk(
+                "CAMERA_MODAL_DOC",
+                () => import("@features/camera-media/camera-modal")
+              )
+                .then(({ openFullscreenCameraModal }) => {
+                  openFullscreenCameraModal({
+                    onCapture: (photo) => {
+                      pendingBytes = photo.blob;
+                      pendingMime = photo.mimeType;
+                      pendingByteSize = photo.blob.size;
+                      const ext = photo.mimeType.includes("png")
+                        ? "png"
+                        : photo.mimeType.includes("webp")
+                          ? "webp"
+                          : "jpg";
+                      pendingFileName = `diagram-${Date.now()}.${ext}`;
+                      updateFileStatusText();
+                    }
+                  });
+                })
+                .catch(() => showToast("CAMERA MODULE UNAVAILABLE", "error"));
+            },
+            "btn-doc-snap-photo"
+          );
+          snapBtn.setAttribute("aria-label", "SNAP DIAGRAM PHOTO");
+          snapBtn.appendChild(createUiIcon("camera"));
+          btnRow.append(pickBtn, snapBtn);
+          updateFileStatusText();
+          dynamicZone.append(btnRow, fileStatusEl);
+        } else {
+          const cardLbl = makeLibEl("label", "muted");
+          cardLbl.style.cssText = "font-size:0.72rem;font-weight:900";
+          setTwoDisplayHeading(
+            cardLbl,
+            "QUICK REF CARD BODY",
+            "(COMPACT CARDS SHARE VIA OFFLINE QR)",
+            " "
+          );
+          dynamicZone.append(cardLbl, cardTextarea);
+        }
+      };
+
+      fileTabBtn.addEventListener("click", () => {
+        docMode = "file";
+        refreshModeUi();
+      });
+      cardTabBtn.addEventListener("click", () => {
+        docMode = "card";
+        refreshModeUi();
+      });
+
+      const computeFormSig = (): string =>
+        JSON.stringify({
+          docMode,
+          title: titleInput.value.trim(),
+          ata: ataSelect.value,
+          folder: folderSelect.value,
+          isGeneral,
+          fleets: sortFleetCodes(selectedFleets),
+          notes: notesInput.value.trim(),
+          card: cardTextarea.value.trim(),
+          hasPendingFile: pendingBytes !== null
+        });
+
+      const actions = makeLibEl("div", "modal-actions");
+      const cancelBtn = makeLibBtn("btn-secondary", "CANCEL");
+      const saveBtn = makeLibBtn("btn-primary", "SAVE ON DEVICE");
+
+      refreshFleetUi();
+      refreshModeUi();
+      const baselineSig = computeFormSig();
+      const guard = attachClass2BDirtyGuard(handle, () => computeFormSig() !== baselineSig);
+      cancelBtn.addEventListener("click", guard.requestClose);
+
+      saveBtn.addEventListener("click", () => {
+        void (async () => {
+          try {
+            const chosenFolderId = folderSelect.value.trim() || null;
+            if (docMode === "card") {
+              await saveTextCardDocument({
+                id: existing?.id,
+                title: titleInput.value,
+                ataChapter: ataSelect.value,
+                isGeneral,
+                effectivity: sortFleetCodes(selectedFleets),
+                folderId: chosenFolderId,
+                pinned: existing?.pinned,
+                notes: notesInput.value,
+                cardBody: cardTextarea.value
+              });
+            } else {
+              let dataToSave: ArrayBuffer | Blob | null = pendingBytes;
+              if (!dataToSave && existing && existing.kind !== "card") {
+                dataToSave = await readDocumentBinary(existing.id);
+              }
+              if (!dataToSave) {
+                showToast("ADD A PDF OR IMAGE FILE FIRST", "error");
+                return;
+              }
+              await saveBinaryDocument({
+                id: existing?.id,
+                title: titleInput.value,
+                ataChapter: ataSelect.value,
+                isGeneral,
+                effectivity: sortFleetCodes(selectedFleets),
+                folderId: chosenFolderId,
+                pinned: existing?.pinned,
+                notes: notesInput.value,
+                fileName: pendingFileName || "document.pdf",
+                mimeType: pendingMime || "application/pdf",
+                data: dataToSave
+              });
+            }
+            guard.closeCleanly();
+            showToast("DOCUMENT SAVED ON THIS DEVICE", "success");
+          } catch (err: unknown) {
+            showToast(err instanceof Error ? err.message : "SAVE FAILED", "error");
+          }
+        })();
+      });
+
+      actions.append(cancelBtn, saveBtn);
+      bodyEl.append(
+        modeTabs,
+        titleGroup,
+        ataGroup,
+        folderGroup,
+        effGroup,
+        dynamicZone,
+        notesGroup,
+        actions
+      );
+    }
+  });
+}

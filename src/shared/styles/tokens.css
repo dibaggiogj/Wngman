@@ -1,0 +1,393 @@
+/* ==========================================================================
+   DownLock HUD — Design Tokens, Base Controls, Icons, Modals & Toasts
+   ========================================================================== */
+
+@font-face {
+  font-family: "DownLockWordmark";
+  src: url("/fonts/chakra-petch-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --vvh: 100dvh;
+  --vv-kb-inset: 0px;
+  --rail-width: 6.5rem;
+  --page-max-w: 960px;
+  --page-pad-x: 16px;
+}
+
+:root,
+html[data-theme="dark"],
+body[data-theme="dark"] {
+  --ui-scale: 1;
+  /* Standard #8: Spacing (4/8/12/16px), Radii (6/10/14px) & Z-Index Ladder */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: var(--radius-sm);
+  --radius-ctrl: var(--radius-md);
+  --radius-card: var(--radius-lg);
+  --z-base: 1;
+  --z-sticky: 12;
+  --z-return-top: 2150;
+  --z-modal: 2200;
+  --z-modal-top: 2250;
+  --z-dictation: 2400;
+  --z-pocket-lock: 2600;
+  --z-undo-toast: 2650;
+  --z-toast: 3000;
+  --t-fast: 120ms ease;
+  --t-med: 180ms ease;
+  color-scheme: only dark !important;
+  forced-color-adjust: none !important;
+  /* 4-Level Elevation Ladder: Base Canvas -> Card Surface -> Recessed Well -> Elevated Overlay */
+  --bg: #0b111a;
+  --bg-elev: #111927;
+  --surface: #151f2e;
+  --surface-2: #1c283b;
+  --surface-hover: #24334b;
+  --elev-0-canvas: var(--bg);
+  --elev-1-card: var(--surface);
+  --elev-2-well: var(--surface-2);
+  --elev-3-overlay: #182334;
+  --border: #2e415c;
+  --border-subtle: var(--border);
+  --border-strong: #5b789e;
+  --text: #f1f5f9;
+  --text-primary: var(--text);
+  --text-muted: #9cb0c9;
+  --text-dim: #7d93af;
+  --placeholder-ink: var(--text-muted);
+  /* Standard #5 Recessed Unavailable Tokens (>= 3.0:1 UI border, >= 4.5:1 text) */
+  --recessed-bg: #0f1724;
+  --surface-recessed: var(--recessed-bg);
+  --recessed-border: #4f698b;
+  --recessed-text: #869bb5;
+  --calc-digit-bg: #1c283b;
+  --calc-op-bg: #101724;
+  --cowl-reset-bg: #1c283b;
+  --cowl-reset-border: #5b789e;
+  --cowl-reset-ink: #f1f5f9;
+  /* EICAS Semantic Colors & WCAG AA Fill/Ink Pairs */
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-text: #0b111a;
+  --accent-ink: #fbbf24;
+  --accent-tint: #28231d;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-glow: rgba(245, 158, 11, 0.5);
+  --etops-dot: #f59e0b;
+  --green: #22c55e;
+  --green-fill: #22c55e;
+  --green-fill-border: #4ade80;
+  --green-on-fill: #051b0d;
+  --green-ink: #4ade80;
+  --green-surface: #0d281b;
+  --green-surface-ink: #86efac;
+  --green-soft: rgba(34, 197, 94, 0.16);
+  --red: #dc2626;
+  --red-fill: #dc2626;
+  --red-fill-border: #f87171;
+  --red-on-fill: #ffffff;
+  --red-ink: #ff7b7b;
+  --red-soft: rgba(220, 38, 38, 0.18);
+  --red-ring: rgba(239, 68, 68, 0.28);
+  --blue: #1d6feb;
+  --blue-fill: #1d6feb;
+  --blue-on-fill: #ffffff;
+  --blue-ink: #60a5fa;
+  --blue-tint: #132540;
+  --blue-soft: rgba(29, 111, 235, 0.18);
+  --purple: #9333ea;
+  --purple-soft: rgba(147, 51, 234, 0.18);
+  --help-fill: #f59e0b;
+  --help-border: #fbbf24;
+  --help-on-fill: #0b111a;
+  --help-pulse-ring: rgba(245, 158, 11, 0.36);
+  --neutral-flag-bg: #1e293b;
+  --neutral-flag-text: #cbd5e1;
+  --hold-fill-overlay: rgba(255, 255, 255, 0.26);
+  --modal-scrim: rgba(5, 9, 16, 0.76);
+  --hud-scrim: rgba(5, 9, 16, 0.58);
+  --status-bar-scrim: transparent;
+  --rail-active-dot-bg: rgba(11, 17, 26, 0.45);
+  --rail-active-dot-ring: rgba(11, 17, 26, 0.78);
+  /* Dark-Cockpit Studio Diff Tokens (WCAG AA >= 4.5:1 text, >= 3.0:1 3px bar) */
+  --diff-mod-bar: #f59e0b;
+  --diff-mod-bg: #261e12;
+  --diff-mod-ink: #fcd34d;
+  --diff-add-bar: #22c55e;
+  --diff-add-bg: #0d2619;
+  --diff-add-ink: #86efac;
+  --diff-del-bar: #ef4444;
+  --diff-del-bg: #2a1215;
+  --diff-del-ink: #fca5a5;
+  --diff-spacer-ink: #8da2be;
+  /* Media, Document, Camera, Print & OLED Pocket Lock Surfaces */
+  --media-black: #000000;
+  --paper-white: #ffffff;
+  --paper-ink: #0f172a;
+  --print-black: #000000;
+  --map-canvas-bg: #0b111a;
+  --cam-ctrl-bg: rgba(15, 23, 42, 0.86);
+  --cam-ctrl-border: rgba(255, 255, 255, 0.48);
+  --cam-ctrl-ink: #ffffff;
+  --cam-reticle-scrim: rgba(0, 0, 0, 0.46);
+  --cam-badge-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --cam-shutter-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+  --stamp-bg: rgba(11, 17, 26, 0.88);
+  --stamp-border: #f59e0b;
+  --stamp-ink: #f8fafc;
+  --markup-red: #ef4444;
+  --markup-amber: #f59e0b;
+  --markup-dot-ring: rgba(255, 255, 255, 0.78);
+  --pdf-well-bg: #0f172a;
+  --pdf-well-label: #cbd5e1;
+  --pdf-page-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --pdf-hl-bg: rgba(245, 158, 11, 0.36);
+  --pdf-hl-border: #d97706;
+  --pdf-hl-active-bg: rgba(245, 158, 11, 0.56);
+  --pdf-hl-active-border: #b45309;
+  --pdf-hl-active-ring: rgba(245, 158, 11, 0.45);
+  --guide-mic-orange: #f97316;
+  --guide-mic-glow: rgba(249, 115, 22, 0.85);
+  --oled-bg: #000000;
+  --oled-surface: #0f172a;
+  --oled-well: #05080f;
+  --oled-border: #475569;
+  --oled-border-strong: #64748b;
+  --oled-text: #e2e8f0;
+  --oled-muted: #94a3b8;
+  --oled-accent: #f59e0b;
+  --oled-green: #22c55e;
+  --oled-green-soft: rgba(34, 197, 94, 0.15);
+  --oled-blue: #60a5fa;
+  --oled-blue-soft: rgba(59, 130, 246, 0.18);
+  --oled-red: #f87171;
+  --oled-red-soft: rgba(239, 68, 68, 0.18);
+  --oled-hold-fill: rgba(245, 158, 11, 0.34);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --date-picker-filter: none;
+  --sb-thumb: rgba(148, 163, 184, 0.34);
+  --sb-thumb-hover: rgba(148, 163, 184, 0.56);
+  --modal-scrim-nested: rgba(2, 5, 10, 0.88);
+}
+
+html[data-theme="light"],
+body[data-theme="light"] {
+  color-scheme: only light !important;
+  forced-color-adjust: none !important;
+  --bg: #eef2f7;
+  --bg-elev: #e2e8f0;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-hover: #e2e8f0;
+  --elev-0-canvas: var(--bg);
+  --elev-1-card: var(--surface);
+  --elev-2-well: var(--surface-2);
+  --elev-3-overlay: #ffffff;
+  --border: #94a3b8;
+  --border-subtle: var(--border);
+  --border-strong: #64748b;
+  --text: #0f172a;
+  --text-primary: var(--text);
+  --text-muted: #334155;
+  --text-dim: #475569;
+  --placeholder-ink: #56667d;
+  --recessed-bg: #e2e8f0;
+  --surface-recessed: var(--recessed-bg);
+  --recessed-border: #64748b;
+  --recessed-text: #475569;
+  --calc-digit-bg: #f1f5f9;
+  --calc-op-bg: #e2e8f0;
+  --cowl-reset-bg: #ffffff;
+  --cowl-reset-border: #64748b;
+  --cowl-reset-ink: #0f172a;
+  --accent: #d97706;
+  --accent-hover: #e6840a;
+  --accent-text: #0f172a;
+  --accent-ink: #6b2e08;
+  --accent-tint: #fdf3dc;
+  --accent-soft: rgba(217, 119, 6, 0.14);
+  --accent-glow: rgba(217, 119, 6, 0.4);
+  --etops-dot: #b45309;
+  --green: #15803d;
+  --green-fill: #15803d;
+  --green-fill-border: #166534;
+  --green-on-fill: #ffffff;
+  --green-ink: #166534;
+  --green-surface: #e6f6ec;
+  --green-surface-ink: #14532d;
+  --green-soft: rgba(21, 128, 61, 0.13);
+  --red: #b91c1c;
+  --red-fill: #b91c1c;
+  --red-fill-border: #991b1b;
+  --red-on-fill: #ffffff;
+  --red-ink: #991b1b;
+  --red-soft: rgba(185, 28, 28, 0.13);
+  --red-ring: rgba(185, 28, 28, 0.24);
+  --blue: #1d4ed8;
+  --blue-fill: #1d4ed8;
+  --blue-on-fill: #ffffff;
+  --blue-ink: #1e40af;
+  --blue-tint: #e0ebff;
+  --blue-soft: rgba(29, 78, 216, 0.13);
+  --purple: #7e22ce;
+  --purple-soft: rgba(126, 34, 206, 0.13);
+  --help-fill: #fbbf24;
+  --help-border: #b45309;
+  --help-on-fill: #0f172a;
+  --help-pulse-ring: rgba(180, 83, 9, 0.28);
+  --neutral-flag-bg: #e2e8f0;
+  --neutral-flag-text: #334155;
+  --hold-fill-overlay: rgba(15, 23, 42, 0.18);
+  --modal-scrim: rgba(15, 23, 42, 0.56);
+  --hud-scrim: rgba(15, 23, 42, 0.42);
+  --status-bar-scrim: rgba(15, 23, 42, 0.72);
+  --rail-active-dot-bg: rgba(15, 23, 42, 0.35);
+  --rail-active-dot-ring: rgba(15, 23, 42, 0.75);
+  --diff-mod-bar: #b45309;
+  --diff-mod-bg: #fef3c7;
+  --diff-mod-ink: #78350f;
+  --diff-add-bar: #15803d;
+  --diff-add-bg: #e6f6ec;
+  --diff-add-ink: #14532d;
+  --diff-del-bar: #b91c1c;
+  --diff-del-bg: #fee2e2;
+  --diff-del-ink: #7f1d1d;
+  --diff-spacer-ink: #334155;
+  --map-canvas-bg: #cbd5e1;
+  --date-picker-filter: none;
+  --shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  --sb-thumb: rgba(71, 85, 105, 0.36);
+  --sb-thumb-hover: rgba(71, 85, 105, 0.58);
+  --modal-scrim-nested: rgba(15, 23, 42, 0.78);
+}
+
+html[data-theme="light"] body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background-color: var(--status-bar-scrim);
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+
+html:is([data-theme="dark"], [data-theme="stealth"])
+  :is(
+    .app-shell,
+    .left-rail,
+    .main-content,
+    .card,
+    .modal-box,
+    .dictation-hud-card,
+    .undo-toast-pill,
+    input,
+    select,
+    textarea,
+    button
+  ) {
+  color-scheme: only dark !important;
+  forced-color-adjust: none !important;
+}
+
+html[data-theme="light"]
+  :is(
+    .app-shell,
+    .left-rail,
+    .main-content,
+    .card,
+    .modal-box,
+    .dictation-hud-card,
+    .undo-toast-pill,
+    input,
+    select,
+    textarea,
+    button
+  ) {
+  color-scheme: only light !important;
+  forced-color-adjust: none !important;
+}
+
+html[data-theme="stealth"],
+body[data-theme="stealth"] {
+  color-scheme: only dark !important;
+  forced-color-adjust: none !important;
+  --bg: #000000;
+  --bg-elev: #050608;
+  --surface: #090b0f;
+  --surface-2: #040507;
+  --surface-hover: #141820;
+  --elev-0-canvas: var(--bg);
+  --elev-1-card: var(--surface);
+  --elev-2-well: var(--surface-2);
+  --elev-3-overlay: #101319;
+  --border: #262c36;
+  --border-subtle: var(--border);
+  --border-strong: #647084;
+  --text: #e6ecf2;
+  --text-primary: var(--text);
+  --text-muted: #96a3b5;
+  --text-dim: #7e8b9d;
+  --placeholder-ink: #8b98aa;
+  --recessed-bg: #040507;
+  --surface-recessed: var(--recessed-bg);
+  --recessed-border: #586375;
+  --recessed-text: #8592a4;
+  --calc-digit-bg: #040507;
+  --calc-op-bg: #12161d;
+  --cowl-reset-bg: #090b0f;
+  --cowl-reset-border: #7c899b;
+  --cowl-reset-ink: #e6ecf2;
+  --accent-text: #000000;
+  --accent-tint: #1b160c;
+  --accent-glow: rgba(245, 158, 11, 0.48);
+  --green-on-fill: #031409;
+  --green-surface: #071b10;
+  --blue-tint: #0b1829;
+  --help-on-fill: #000000;
+  --neutral-flag-bg: #101319;
+  --modal-scrim: rgba(0, 0, 0, 0.86);
+  --modal-scrim-nested: rgba(0, 0, 0, 0.94);
+  --hud-scrim: rgba(0, 0, 0, 0.78);
+  --rail-active-dot-bg: rgba(0, 0, 0, 0.55);
+  --rail-active-dot-ring: rgba(0, 0, 0, 0.85);
+  --diff-mod-bg: #1c150a;
+  --diff-add-bg: #071b10;
+  --diff-del-bg: #220c0f;
+  --diff-spacer-ink: #8b98aa;
+  --map-canvas-bg: #000000;
+  --pdf-well-bg: #050608;
+  --oled-surface: #090b0f;
+  --oled-well: #000000;
+  --oled-border: #586375;
+  --oled-border-strong: #647084;
+  --oled-text: #e6ecf2;
+  --oled-muted: #96a3b5;
+  --oled-green-soft: #000000;
+  --oled-blue-soft: rgba(29, 111, 235, 0.18);
+  --oled-red-soft: rgba(220, 38, 38, 0.18);
+  --sb-thumb: rgba(139, 152, 170, 0.32);
+  --sb-thumb-hover: rgba(139, 152, 170, 0.54);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.88);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sb-thumb) transparent;
+}

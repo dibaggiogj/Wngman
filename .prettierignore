@@ -1,0 +1,22 @@
+# Dependencies, build & test outputs
+node_modules/
+dist/
+.wrangler/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Static vendor, FAA shards & protected headers
+public/vendor/
+public/faa/
+public/_headers
+
+# Scope Prettier strictly to .ts, .mjs, .css, and .html
+.prettierrc
+**/*.md
+**/*.yml
+**/*.yaml
+**/*.json
+**/*.webmanifest
+public/theme-init.js

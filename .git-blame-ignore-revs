@@ -1,0 +1,5 @@
+# DownLock HUD — Formatting-Only Revisions Ignored by `git blame`
+# Configure locally via: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Q0.95-1.2 — Pure Prettier baseline across .ts, .mjs, .css & .html (0 logic edits)
+4b13bd3d1102a1743255cb04cda785c5a34dfdd8

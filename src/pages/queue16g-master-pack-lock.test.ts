@@ -1,0 +1,501 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { initAircraftStore } from "@entities/aircraft/store";
+import { duplicateCardDocToPersonal, duplicateTaskToPersonal } from "@entities/docs/pack-detach";
+import {
+  deletePhoneContact,
+  deleteQuickLink,
+  getPhoneContacts,
+  getQuickLinks,
+  initPhoneBookStore,
+  initPhoneLinksPackMetaStore,
+  initQuickLinksStore,
+  mergeQrPhoneContacts,
+  mergeQrQuickLinks,
+  savePhoneContact,
+  saveQuickLink
+} from "@entities/docs/phone-links";
+import {
+  canCreateSubfolder,
+  canMoveFolderToParent,
+  createDocFolder,
+  deleteDocFolderAndDocs,
+  deleteDocFolderOnly,
+  deleteDocument,
+  getAllDocFolders,
+  getAllDocuments,
+  getDocumentById,
+  initDocsStore,
+  moveDocFolder,
+  moveDocumentToFolder,
+  renameDocFolder,
+  saveDocumentLastPage,
+  saveTextCardDocument,
+  toggleDocumentPinned,
+  type LocalDocumentMeta
+} from "@entities/docs/store";
+import {
+  addCustomDoorDefinition,
+  addCustomLotoType,
+  addLotoCustomField,
+  getLotoConfig,
+  initLotoConfigStore,
+  removeDoorDefinition,
+  removeLotoCustomField,
+  removeLotoType,
+  resetAllLotoConfigToDefault,
+  setCbDisplayFormat
+} from "@entities/loto-config/store";
+import {
+  getInstalledCompanyPackSummary,
+  initCompanyPackPrefsStore,
+  isCompanyPackEtopsLocked,
+  setEtopsControlVisibility
+} from "@entities/profile/company-pack-prefs";
+import { initStorageHealthStore } from "@entities/profile/storage-health";
+import { initProfileStore, updateProfile } from "@entities/profile/store";
+import {
+  deleteTaskTemplate,
+  getAllTaskTemplates,
+  initTasksStore,
+  saveTaskTemplate
+} from "@entities/tasks/store";
+import { initCustomCalcsStore } from "@entities/toolkit/custom-calcs";
+import { initToolPresetsStore } from "@entities/toolkit/presets";
+import {
+  applyCompanyPackRestore,
+  applyInspectedBackup,
+  buildUnifiedFullBackupZipBytes,
+  inspectBackupFile
+} from "@features/backup-io/backup-io";
+import { purgeAllLocalDeviceStorage } from "@features/device-guides/device-guides";
+import {
+  decodeAndApplyQrPayload,
+  encodeDocCardQrPayload,
+  encodeLotoConfigQrPayload,
+  encodeTaskQrPayload,
+  packCompressedJson
+} from "@features/qr-sync/qr-payloads";
+import {
+  decodePhoneOrLinksQrPayload,
+  encodeLinksQrPayload,
+  encodePhoneQrPayload,
+  openPhoneOrLinksQrPreviewModal
+} from "@features/qr-sync/qr-phone-links";
+import type { StudioWorkspacePack } from "@pages/studio/studio-state";
+import { compileMasterPackZipBytes } from "@pages/studio/studio-zip";
+import { IDB_STORES } from "@shared/config/constants";
+import { sha256Hex } from "@shared/lib/format";
+import { CompanyPackLockError, hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
+import { idbClear, idbGet } from "@shared/storage/idb";
+import { deleteLocalPrefix } from "@shared/storage/opfs";
+import { closeAllModals } from "@shared/ui/toast-modal";
+
+function makePdfBytes(tag: string): Uint8Array {
+  return new TextEncoder().encode(`%PDF-1.4\n% ${tag}\n1 0 obj <<>> endobj\n%%EOF\n`);
+}
+
+async function buildQ16gPackFile(): Promise<File> {
+  const pdf = makePdfBytes("Q16G_PDF_1.0");
+  const sha = await sha256Hex(pdf);
+  const pack: StudioWorkspacePack = {
+    sourceMode: "zip_memory",
+    dirHandle: null,
+    packId: "apex-maint-std",
+    packName: "APEX MAINT STANDARD",
+    version: "2026.12.15",
+    categories: ["STATION", "COMPANY"],
+    stations: ["KDFW", "ALL"],
+    companyProfile: { companyFleets: ["737-800", "737-MAX 8"], carrierFilter: "AA" },
+    etopsConfig: { mode: "by_tail", etopsAtaChapters: ["24", "29", "49"] },
+    fleetRoster: [
+      { tail: "N8918Q", nose: "891", fleet: "737-800", etops: true },
+      { tail: "C-FGDT", nose: "3501", fleet: "737-MAX 8", etops: true }
+    ],
+    folders: [
+      { id: "fld_company_ops", packItemId: "fld_company_ops", name: "COMPANY OPS", parentId: null }
+    ],
+    documents: [
+      {
+        packItemId: "doc_company_pdf",
+        kind: "pdf",
+        title: "COMPANY MEL DISPATCH PDF",
+        ata: "GENERAL",
+        fleets: [],
+        allFleets: true,
+        folderId: "fld_company_ops",
+        pinned: false,
+        notes: "",
+        cardBody: "",
+        fileName: "company-mel.pdf",
+        mimeType: "application/pdf",
+        fileSize: pdf.byteLength,
+        sha256: sha,
+        binaryBytes: pdf
+      },
+      {
+        packItemId: "doc_company_card",
+        kind: "card",
+        title: "COMPANY HYD ISOLATION CARD",
+        ata: "29 HYD",
+        fleets: ["737-800"],
+        allFleets: false,
+        folderId: "fld_company_ops",
+        pinned: false,
+        notes: "REF AMM 29-11",
+        cardBody: "VERIFY RESERVOIR PRESSURE ZERO PSI",
+        fileName: "",
+        mimeType: "text/plain",
+        fileSize: 34,
+        sha256: await sha256Hex(new TextEncoder().encode("VERIFY RESERVOIR PRESSURE ZERO PSI")),
+        binaryBytes: null
+      }
+    ],
+    tasks: [
+      {
+        packItemId: "tsk_company_hyd",
+        title: "COMPANY B737 HYD LOTO",
+        ata: "29 HYD",
+        fleets: ["737-800"],
+        allFleets: false,
+        lotoSteps: [
+          {
+            id: "ls1",
+            type: "ltype_co_sleeve",
+            location: "FLT DECK",
+            description: "HYD SLEEVE",
+            custom: {}
+          }
+        ],
+        cowlSteps: [{ id: "cs1", cardId: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS" }],
+        noteSteps: [{ id: "ns1", text: "INSTALL WARNING TAG" }]
+      }
+    ],
+    lotoConfig: {
+      cbFormatMode: "oem",
+      customTypes: [
+        { id: "ltype_co_sleeve", label: "COMPANY SLEEVE", category: "device", isBuiltIn: false }
+      ],
+      customFields: [
+        { id: "lfield_co_seal", label: "SEAL #", placeholder: "SEAL #", appliesToTypes: [] }
+      ],
+      customDoors: [
+        {
+          id: "door_co_fwd_ee",
+          label: "COMPANY FWD E&E ACCESS",
+          allFleets: false,
+          fleets: ["737-800"],
+          isBuiltIn: false
+        }
+      ]
+    },
+    phoneBook: [
+      {
+        packItemId: "phn_co_mcc",
+        name: "APEX MCC DESK",
+        number: "800-555-0190",
+        description: "24/7 MCC",
+        category: "COMPANY",
+        stations: ["ALL"]
+      }
+    ],
+    links: [
+      {
+        packItemId: "lnk_co_portal",
+        title: "APEX TECH PORTAL",
+        url: "https://tech.example.com/manuals",
+        description: "Manuals",
+        category: "COMPANY",
+        stations: ["ALL"]
+      }
+    ],
+    weatherAlerts: []
+  };
+  const zipBytes = await compileMasterPackZipBytes(pack);
+  return new File([zipBytes as BlobPart], "apex-pack.zip", { type: "application/zip" });
+}
+
+describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containment, QR Collisions, Detach & Backup Round-Trip", () => {
+  beforeEach(async () => {
+    closeAllModals();
+    document.body.innerHTML = "";
+    await deleteLocalPrefix("downlock");
+    for (const storeName of Object.values(IDB_STORES)) {
+      await idbClear(storeName);
+    }
+    await initProfileStore();
+    await updateProfile({
+      lastName: "MORGAN",
+      firstInitial: "K",
+      station: "DFW",
+      myFleets: { commercialEnabled: true, gaEnabled: false, fleets: ["737-800"] },
+      carrierFilter: ["WN"],
+      crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjF9.sig",
+      crewGroupId: "KR9X2P4M"
+    });
+    await Promise.all([
+      initStorageHealthStore(),
+      initCompanyPackPrefsStore(),
+      initLotoConfigStore(),
+      initDocsStore(),
+      initTasksStore(),
+      initPhoneBookStore(),
+      initQuickLinksStore(),
+      initPhoneLinksPackMetaStore(),
+      initCustomCalcsStore(),
+      initToolPresetsStore(),
+      initAircraftStore()
+    ]);
+  });
+
+  it("enforces store-level write guards, strict folder containment, separate local PIN/lastPage prefs, and DUPLICATE TO PERSONAL", async () => {
+    const pkg = await inspectBackupFile(await buildQ16gPackFile());
+    await applyCompanyPackRestore(pkg.companyPack!);
+
+    const companyFolder = getAllDocFolders().find((f) => hasCompanyPackOwnership(f))!;
+    const companyPdf = getAllDocuments().find(
+      (d) => d.kind === "pdf" && hasCompanyPackOwnership(d)
+    )!;
+    const companyCard = getAllDocuments().find(
+      (d) => d.kind === "card" && hasCompanyPackOwnership(d)
+    )!;
+    const companyTask = getAllTaskTemplates().find(hasCompanyPackOwnership)!;
+    const companyPhone = getPhoneContacts().find(hasCompanyPackOwnership)!;
+    const companyLink = getQuickLinks().find(hasCompanyPackOwnership)!;
+
+    // 1. Direct edit/rename/move/delete rejected across all 6 mutable stores
+    await expect(renameDocFolder(companyFolder.id, "HACKED")).rejects.toThrow(CompanyPackLockError);
+    await expect(deleteDocFolderOnly(companyFolder.id)).rejects.toThrow(CompanyPackLockError);
+    await expect(deleteDocFolderAndDocs(companyFolder.id)).rejects.toThrow(CompanyPackLockError);
+    await expect(
+      saveTextCardDocument({
+        id: companyCard.id,
+        title: "HACKED",
+        ataChapter: "29 HYD",
+        isGeneral: true,
+        effectivity: [],
+        cardBody: "X"
+      })
+    ).rejects.toThrow(CompanyPackLockError);
+    await expect(moveDocumentToFolder(companyCard.id, null)).rejects.toThrow(CompanyPackLockError);
+    await expect(deleteDocument(companyPdf.id)).rejects.toThrow(CompanyPackLockError);
+    await expect(
+      saveTaskTemplate({ ...companyTask, id: companyTask.id, title: "HACKED" })
+    ).rejects.toThrow(CompanyPackLockError);
+    await expect(deleteTaskTemplate(companyTask.id)).rejects.toThrow(CompanyPackLockError);
+    await expect(removeLotoType("ltype_co_sleeve")).rejects.toThrow(CompanyPackLockError);
+    await expect(removeLotoCustomField("lfield_co_seal")).rejects.toThrow(CompanyPackLockError);
+    await expect(removeDoorDefinition("door_co_fwd_ee")).rejects.toThrow(CompanyPackLockError);
+    await expect(addCustomLotoType("COMPANY SLEEVE", "device")).rejects.toThrow(
+      CompanyPackLockError
+    );
+    await expect(addLotoCustomField({ label: "SEAL #" })).rejects.toThrow(CompanyPackLockError);
+    await expect(
+      addCustomDoorDefinition({ label: "COMPANY FWD E&E ACCESS", allFleets: true, fleets: [] })
+    ).rejects.toThrow(CompanyPackLockError);
+    await expect(
+      savePhoneContact({ name: "X", number: "2145550100" }, companyPhone.id)
+    ).rejects.toThrow(CompanyPackLockError);
+    await expect(deletePhoneContact(companyPhone.id)).rejects.toThrow(CompanyPackLockError);
+    await expect(
+      saveQuickLink({ title: "X", url: "https://example.com" }, companyLink.id)
+    ).rejects.toThrow(CompanyPackLockError);
+    await expect(deleteQuickLink(companyLink.id)).rejects.toThrow(CompanyPackLockError);
+
+    // 2. Strict folder containment: personal folders/files cannot nest inside company folders, but same-named personal folder at root is allowed
+    expect(canCreateSubfolder(companyFolder.id)).toBe(false);
+    await expect(createDocFolder({ name: "SUB", parentId: companyFolder.id })).rejects.toThrow(
+      CompanyPackLockError
+    );
+    const personalSameNameFolder = await createDocFolder({ name: "COMPANY OPS", parentId: null });
+    expect(hasCompanyPackOwnership(personalSameNameFolder)).toBe(false);
+    expect(canMoveFolderToParent(personalSameNameFolder.id, companyFolder.id).ok).toBe(false);
+    await expect(moveDocFolder(personalSameNameFolder.id, companyFolder.id)).rejects.toThrow();
+
+    const personalCard = await saveTextCardDocument({
+      title: "MY PERSONAL CARD",
+      ataChapter: "GENERAL",
+      isGeneral: true,
+      effectivity: [],
+      folderId: personalSameNameFolder.id,
+      cardBody: "PERSONAL BODY"
+    });
+    await expect(moveDocumentToFolder(personalCard.id, companyFolder.id)).rejects.toThrow(
+      CompanyPackLockError
+    );
+
+    // 3. Separate local PIN ★ and PDF lastPage never mutate raw DOCS_META in IndexedDB
+    const rawBefore = await idbGet<LocalDocumentMeta>(IDB_STORES.DOCS_META, companyPdf.id);
+    await toggleDocumentPinned(companyPdf.id);
+    await saveDocumentLastPage(companyPdf.id, 4);
+    const rawAfter = await idbGet<LocalDocumentMeta>(IDB_STORES.DOCS_META, companyPdf.id);
+    expect(rawAfter).toEqual(rawBefore);
+    expect(getDocumentById(companyPdf.id)?.pinned).toBe(true);
+    expect(getDocumentById(companyPdf.id)?.lastPage).toBe(4);
+
+    // 4. DUPLICATE TO PERSONAL works on Tasks & Quick Ref Cards (root, zero packId), blocked on PDFs
+    await expect(duplicateCardDocToPersonal(companyPdf.id)).rejects.toThrow(CompanyPackLockError);
+    const dupCard = await duplicateCardDocToPersonal(companyCard.id);
+    expect(hasCompanyPackOwnership(dupCard)).toBe(false);
+    expect(dupCard.folderId).toBeNull();
+    expect(dupCard.title).toBe("COMPANY HYD ISOLATION CARD (PERSONAL)");
+
+    const dupTask = await duplicateTaskToPersonal(companyTask.id);
+    expect(hasCompanyPackOwnership(dupTask)).toBe(false);
+    expect(dupTask.title).toBe("COMPANY B737 HYD LOTO (PERSONAL)");
+
+    // 5. Personal LOTO + cbDisplayFormat remain writable & resetAllLotoConfigToDefault preserves company LOTO items
+    await setCbDisplayFormat("generic");
+    await addCustomLotoType("PERSONAL PIN", "device");
+    await resetAllLotoConfigToDefault();
+    expect(getLotoConfig().lotoTypes.some((t) => t.id === "ltype_co_sleeve")).toBe(true);
+    expect(getLotoConfig().lotoTypes.some((t) => t.label === "PERSONAL PIN")).toBe(false);
+  });
+
+  it("blocks 5-prefix DL* QR overwrites on company items, offers strictly SAVE AS PERSONAL COPY, and round-trips locks via downlock-backup.zip", async () => {
+    const pkg = await inspectBackupFile(await buildQ16gPackFile());
+    await applyCompanyPackRestore(pkg.companyPack!);
+
+    const companyCard = getAllDocuments().find(
+      (d) => d.kind === "card" && hasCompanyPackOwnership(d)
+    )!;
+    const companyTask = getAllTaskTemplates().find(hasCompanyPackOwnership)!;
+
+    // 1. DLTASK1:, DLDOC1:, DLLOTO1: reject overwrite by default and save detached personal copy when requested
+    const taskQr = encodeTaskQrPayload(companyTask);
+    const taskBlocked = await decodeAndApplyQrPayload(taskQr);
+    expect(taskBlocked.ok).toBe(false);
+    if (!taskBlocked.ok) expect(taskBlocked.packCollision).toBe(true);
+    const taskSavedCopy = await decodeAndApplyQrPayload(taskQr, {
+      onPackCollision: "save_personal_copy"
+    });
+    expect(taskSavedCopy).toEqual({
+      ok: true,
+      kind: "task",
+      title: "COMPANY B737 HYD LOTO (PERSONAL)"
+    });
+
+    const docQr = encodeDocCardQrPayload(companyCard);
+    const docBlocked = await decodeAndApplyQrPayload(docQr);
+    expect(docBlocked.ok).toBe(false);
+    const docSavedCopy = await decodeAndApplyQrPayload(docQr, {
+      onPackCollision: "save_personal_copy"
+    });
+    expect(docSavedCopy).toEqual({
+      ok: true,
+      kind: "doc",
+      title: "COMPANY HYD ISOLATION CARD (PERSONAL)"
+    });
+
+    // encodeLotoConfigQrPayload strips company LOTO entries; forged DLLOTO1 colliding with company label is blocked
+    const exportedLotoQr = encodeLotoConfigQrPayload(getLotoConfig());
+    expect(exportedLotoQr.startsWith("DLLOTO1:")).toBe(true);
+    const forgedCollidingLotoQr = packCompressedJson("DLLOTO1:", {
+      lotoTypes: [{ id: "ltype_co_sleeve", label: "COMPANY SLEEVE", category: "device" }]
+    });
+    const lotoBlocked = await decodeAndApplyQrPayload(forgedCollidingLotoQr);
+    expect(lotoBlocked.ok).toBe(false);
+    const lotoPersonal = await decodeAndApplyQrPayload(forgedCollidingLotoQr, {
+      onPackCollision: "save_personal_copy"
+    });
+    expect(lotoPersonal.ok).toBe(true);
+    expect(
+      getLotoConfig().lotoTypes.some(
+        (t) => t.label === "COMPANY SLEEVE (PERSONAL)" && !hasCompanyPackOwnership(t)
+      )
+    ).toBe(true);
+
+    // 2. DLPHONE1: & DLLINKS1: direct store overwrite blocked; modal renders strictly CANCEL + SAVE AS PERSONAL COPY
+    await expect(
+      mergeQrPhoneContacts([
+        { name: "APEX MCC DESK", number: "800-555-9999", category: "COMPANY", stations: ["ALL"] }
+      ])
+    ).rejects.toThrow(CompanyPackLockError);
+    await expect(
+      mergeQrQuickLinks([
+        {
+          title: "APEX TECH PORTAL",
+          url: "https://tech.example.com/manuals",
+          category: "COMPANY",
+          stations: ["ALL"]
+        }
+      ])
+    ).rejects.toThrow(CompanyPackLockError);
+
+    const collidingPhoneQr = encodePhoneQrPayload({
+      category: "COMPANY",
+      stations: ["ALL"],
+      entries: [{ name: "APEX MCC DESK", number: "800-555-9999", description: "Updated" }]
+    });
+    const parsedPhoneQr = decodePhoneOrLinksQrPayload(collidingPhoneQr, "any");
+    expect(parsedPhoneQr.ok).toBe(true);
+    if (parsedPhoneQr.ok) {
+      openPhoneOrLinksQrPreviewModal(parsedPhoneQr.payload);
+      expect(document.getElementById("btn-qr-phone-links-import")).toBeNull();
+      const savePersonalBtn = document.getElementById(
+        "btn-qr-collision-save-personal"
+      ) as HTMLButtonElement | null;
+      expect(savePersonalBtn).not.toBeNull();
+      savePersonalBtn!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    expect(
+      getPhoneContacts().some((c) => c.name === "APEX MCC DESK" && hasCompanyPackOwnership(c))
+    ).toBe(true);
+    expect(
+      getPhoneContacts().some(
+        (c) => c.name === "APEX MCC DESK (PERSONAL)" && !hasCompanyPackOwnership(c)
+      )
+    ).toBe(true);
+
+    const collidingLinksQr = encodeLinksQrPayload({
+      category: "COMPANY",
+      stations: ["ALL"],
+      entries: [{ title: "APEX TECH PORTAL", url: "https://tech.example.com/manuals" }]
+    });
+    const parsedLinksQr = decodePhoneOrLinksQrPayload(collidingLinksQr, "any");
+    expect(parsedLinksQr.ok).toBe(true);
+    if (parsedLinksQr.ok) {
+      openPhoneOrLinksQrPreviewModal(parsedLinksQr.payload);
+      document.querySelector<HTMLButtonElement>("#btn-qr-collision-save-personal")!.click();
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    expect(
+      getQuickLinks().some(
+        (l) => l.title === "APEX TECH PORTAL (PERSONAL)" && !hasCompanyPackOwnership(l)
+      )
+    ).toBe(true);
+
+    // 3. Pin + lastPage + ETOPS lock + packId round-trip intact through downlock-backup.zip
+    const companyPdf = getAllDocuments().find(
+      (d) => d.kind === "pdf" && hasCompanyPackOwnership(d)
+    )!;
+    await toggleDocumentPinned(companyPdf.id);
+    await saveDocumentLastPage(companyPdf.id, 7);
+    expect(isCompanyPackEtopsLocked()).toBe(true);
+    await expect(setEtopsControlVisibility("hide")).rejects.toThrow(CompanyPackLockError);
+
+    const fullBackupBytes = await buildUnifiedFullBackupZipBytes();
+    await purgeAllLocalDeviceStorage();
+    expect(getInstalledCompanyPackSummary()).toBeNull();
+
+    const restored = await inspectBackupFile(
+      new File([fullBackupBytes as BlobPart], "downlock-backup.zip", { type: "application/zip" })
+    );
+    await applyInspectedBackup(restored);
+
+    expect(getInstalledCompanyPackSummary()).toEqual({
+      packId: "apex-maint-std",
+      packName: "APEX MAINT STANDARD",
+      version: "2026.12.15",
+      etopsEnabled: true
+    });
+    expect(isCompanyPackEtopsLocked()).toBe(true);
+    const restoredPdf = getAllDocuments().find((d) => d.packItemId === "doc_company_pdf")!;
+    expect(hasCompanyPackOwnership(restoredPdf)).toBe(true);
+    expect(restoredPdf.pinned).toBe(true);
+    expect(restoredPdf.lastPage).toBe(7);
+    expect(getLotoConfig().lotoTypes.find((t) => t.id === "ltype_co_sleeve")?.packId).toBe(
+      "apex-maint-std"
+    );
+  });
+});

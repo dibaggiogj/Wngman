@@ -1,0 +1,32 @@
+name: "DownLock HUD Weekly Security Audit"
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downlock-weekly-security-audit
+  cancel-in-progress: true
+
+jobs:
+  production-dependency-audit:
+    name: "Audit Production Dependencies (staging)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: staging
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Run npm audit --omit=dev against staging lockfile
+        run: npm audit --omit=dev

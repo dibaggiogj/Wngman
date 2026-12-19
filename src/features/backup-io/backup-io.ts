@@ -1,0 +1,473 @@
+import { strToU8 } from "fflate";
+import type { AircraftSyncedSnapshot } from "@entities/aircraft/model";
+import { exportOpenAircraftSnapshot } from "@entities/aircraft/store";
+import {
+  ensurePhoneBookLoaded,
+  ensurePhoneLinksPackMetaLoaded,
+  ensureQuickLinksLoaded,
+  exportPhoneBookSnapshot,
+  exportPhoneLinksPackMetaSnapshot,
+  exportQuickLinksSnapshot,
+  type PhoneContactRecord,
+  type PhoneLinksPackCategoryMeta,
+  type QuickLinkRecord
+} from "@entities/docs/phone-links";
+import {
+  getRawCompanyDocPackPinned,
+  getRawLocalDocPrefsMaps,
+  initLocalDocPrefsStore,
+  type LocalDocPrefsSnapshot
+} from "@entities/docs/local-doc-prefs";
+import {
+  getAllDocFolders,
+  getAllDocuments,
+  readDocumentBinary,
+  type LocalDocumentMeta
+} from "@entities/docs/store";
+import { exportHomeNotesSnapshot, type ChecklistNoteItem } from "@entities/home-workspace/store";
+import { getAllKnownTails, type KnownTailRecord } from "@entities/known-tails/store";
+import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
+import {
+  readCertificationWalletImage,
+  toPortableCertificationCards,
+  type CertificationCardPortable,
+  type WalletCardSide
+} from "@entities/profile/certifications";
+import {
+  getCompanyEtopsPrefs,
+  getCompanyFleetRoster,
+  type CompanyFleetRosterEntry,
+  type StoredCompanyEtopsPrefsRecord
+} from "@entities/profile/company-pack-prefs";
+import {
+  exportQuickPingsSnapshot,
+  initQuickPingsStore,
+  type QuickPingChip
+} from "@entities/profile/quick-pings";
+import { recordCompletedFullBackup } from "@entities/profile/storage-health";
+import {
+  exportFavoritesAndHistorySnapshot,
+  getProfile,
+  type FavoriteLobbyRecord,
+  type WorkHistoryEntry
+} from "@entities/profile/store";
+import {
+  getWorkScreenTipsMode,
+  initWorkScreenTipsStore,
+  type WorkScreenTipsMode
+} from "@entities/profile/work-tips";
+import { exportTaskTemplatesSnapshot, type TaskTemplateRecord } from "@entities/tasks/store";
+import {
+  exportCustomCalcsSnapshot,
+  initCustomCalcsStore,
+  type CustomCalcRecord
+} from "@entities/toolkit/custom-calcs";
+import {
+  exportToolPresetsForBackup,
+  initToolPresetsStore,
+  type ToolPresetsSnapshot
+} from "@entities/toolkit/presets";
+import { exportToolLayoutSnapshot, type ToolLayoutSnapshot } from "@entities/toolkit/store";
+import {
+  ensureCompanyWeatherAlertsLoaded,
+  exportCompanyWeatherAlertsSnapshot,
+  type CompanyWeatherAlertRule
+} from "@entities/weather-alerts/store";
+import {
+  applyCompanyPackRestore,
+  computeCompanyPackDiffPreview,
+  type CompanyPackDiffPreview,
+  type CompanyPackInstallResult,
+  type CompanyPackTaskConflictResolution,
+  type InspectedCompanyPackPayload
+} from "@features/backup-io/pack-restore";
+import { readBlobBytesCompat } from "@features/backup-io/backup-inspect";
+import {
+  applyInspectedBackup,
+  inspectBackupFile,
+  resolveBackupDocExtAndMime,
+  type BackupRestoreOptions,
+  type BackupRestoreSummary,
+  type InspectedBackupPackage
+} from "@features/backup-io/backup-restore-engine";
+import type { SafeProfilePreferencePatch } from "@features/backup-io/backup-schemas";
+import { buildZipArchiveAsync } from "@features/backup-io/backup-zip-client";
+import type { ZipBuildEntryInput } from "@features/backup-io/backup-zip.worker";
+import { APP_VERSION, BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
+import { recordDiagnosticError } from "@shared/lib/diagnostics";
+import { formatDateKeyMmDdYy } from "@shared/lib/format";
+import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
+import {
+  downloadBlobWithTtl,
+  pickLocalFile,
+  shareOrDownloadGeneratedFile,
+  type FileShareResult
+} from "@shared/ui/file-share";
+import { showToast } from "@shared/ui/toast-modal";
+
+export {
+  applyCompanyPackRestore,
+  applyInspectedBackup,
+  computeCompanyPackDiffPreview,
+  downloadBlobWithTtl,
+  inspectBackupFile,
+  pickLocalFile,
+  shareOrDownloadGeneratedFile,
+  type BackupRestoreOptions,
+  type BackupRestoreSummary,
+  type CompanyPackDiffPreview,
+  type CompanyPackInstallResult,
+  type CompanyPackTaskConflictResolution,
+  type FileShareResult,
+  type InspectedBackupPackage,
+  type InspectedCompanyPackPayload
+};
+
+export interface WorkspaceBackupJson {
+  readonly schema: "downlock_workspace_v2";
+  readonly appVersion: string;
+  readonly exportedAt: string;
+  readonly profile: SafeProfilePreferencePatch & {
+    readonly certifications?: readonly CertificationCardPortable[];
+  };
+  readonly knownTails: readonly KnownTailRecord[];
+  readonly openAircraft: readonly AircraftSyncedSnapshot[];
+  readonly homeNotes: readonly ChecklistNoteItem[];
+  readonly tasks: readonly TaskTemplateRecord[];
+  readonly lotoConfig: LotoConfigRecord;
+  readonly toolLayout?: ToolLayoutSnapshot;
+  readonly workScreenTips?: WorkScreenTipsMode;
+  readonly quickPings?: readonly QuickPingChip[];
+  readonly customCalcs?: readonly CustomCalcRecord[];
+  readonly toolPresets?: ToolPresetsSnapshot;
+  readonly phoneBook?: readonly PhoneContactRecord[];
+  readonly quickLinks?: readonly QuickLinkRecord[];
+  readonly phoneLinksPackMeta?: readonly PhoneLinksPackCategoryMeta[];
+  readonly companyFleetRoster?: readonly CompanyFleetRosterEntry[];
+  readonly companyEtopsPrefs?: StoredCompanyEtopsPrefsRecord;
+  readonly companyWeatherAlerts?: readonly CompanyWeatherAlertRule[];
+  readonly localDocPrefs?: LocalDocPrefsSnapshot;
+  readonly favorites?: readonly FavoriteLobbyRecord[];
+  readonly workHistory?: readonly WorkHistoryEntry[];
+}
+
+async function readStoredCustomCalcs(): Promise<readonly CustomCalcRecord[] | undefined> {
+  await initCustomCalcsStore();
+  const snap = exportCustomCalcsSnapshot();
+  return snap.length > 0 ? snap : undefined;
+}
+
+async function readStoredToolPresets(): Promise<ToolPresetsSnapshot | undefined> {
+  await initToolPresetsStore();
+  return exportToolPresetsForBackup();
+}
+
+async function collectLibraryDocZipEntries(): Promise<{
+  readonly zipEntries: ZipBuildEntryInput[];
+  readonly manifestDocs: { readonly meta: LocalDocumentMeta; readonly zipEntryPath: string }[];
+}> {
+  const docs = getAllDocuments();
+  const zipEntries: ZipBuildEntryInput[] = [];
+  const manifestDocs: { readonly meta: LocalDocumentMeta; readonly zipEntryPath: string }[] = [];
+
+  for (const rawDoc of docs) {
+    const doc: LocalDocumentMeta = hasCompanyPackOwnership(rawDoc)
+      ? (() => {
+          const { lastPage: _lp, ...rest } = rawDoc;
+          return { ...rest, pinned: getRawCompanyDocPackPinned(rawDoc) };
+        })()
+      : rawDoc;
+    if (doc.kind === "card") {
+      manifestDocs.push({ meta: doc, zipEntryPath: "" });
+      continue;
+    }
+    const buf = await readDocumentBinary(doc.id);
+    if (!buf) continue;
+    const { ext } = resolveBackupDocExtAndMime(doc.kind, doc.fileName, doc.mimeType);
+    const entryPath = `files/${doc.id}.${ext}`;
+    zipEntries.push({
+      path: entryPath,
+      data: new Uint8Array(buf),
+      compress: false
+    });
+    manifestDocs.push({ meta: doc, zipEntryPath: entryPath });
+  }
+  return { zipEntries, manifestDocs };
+}
+
+const mkJsonZipEntry = (path: string, obj: unknown): ZipBuildEntryInput => ({
+  path,
+  data: strToU8(JSON.stringify(obj, null, 2)),
+  compress: true
+});
+
+export async function buildLibraryZipBytes(): Promise<Uint8Array> {
+  const { zipEntries, manifestDocs } = await collectLibraryDocZipEntries();
+  zipEntries.push(
+    mkJsonZipEntry("manifest.json", {
+      schema: "downlock_library_zip_v2" as const,
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      folders: getAllDocFolders(),
+      documents: manifestDocs,
+      tasks: exportTaskTemplatesSnapshot(),
+      lotoConfig: getLotoConfig()
+    })
+  );
+  return buildZipArchiveAsync(zipEntries);
+}
+
+export function buildWorkspaceBackupPayload(options?: {
+  readonly excludeWorkHistory?: boolean;
+  readonly customCalcs?: readonly CustomCalcRecord[];
+  readonly toolPresets?: ToolPresetsSnapshot;
+  readonly phoneBook?: readonly PhoneContactRecord[];
+  readonly quickLinks?: readonly QuickLinkRecord[];
+}): WorkspaceBackupJson {
+  const prof = getProfile();
+  const {
+    key: _k,
+    deviceId: _d,
+    crewToken: _ct,
+    crewGroupId: _cg,
+    crewSharePayload: _cs,
+    crewGraceExpiresAt: _ce,
+    lastDeviceCheckinAt: _lc,
+    hasRunTaxiFront: _hf,
+    hasRunTaxiBack: _hb,
+    updatedAt: _ua,
+    certifications,
+    ...safeProfileFields
+  } = prof;
+  const { favorites, history } = exportFavoritesAndHistorySnapshot();
+  const toolPresets = options?.toolPresets ?? exportToolPresetsForBackup();
+  const rawDocPrefs = getRawLocalDocPrefsMaps();
+  const localDocPrefs =
+    Object.keys(rawDocPrefs.pinnedByKey).length > 0 ||
+    Object.keys(rawDocPrefs.lastPageByKey).length > 0
+      ? rawDocPrefs
+      : undefined;
+  const packMeta = exportPhoneLinksPackMetaSnapshot();
+  const roster = getCompanyFleetRoster();
+  const etopsPrefs = getCompanyEtopsPrefs();
+  const weatherAlerts = exportCompanyWeatherAlertsSnapshot();
+
+  return {
+    schema: "downlock_workspace_v2",
+    appVersion: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    profile: {
+      ...safeProfileFields,
+      certifications: toPortableCertificationCards(certifications)
+    },
+    knownTails: getAllKnownTails(),
+    openAircraft: exportOpenAircraftSnapshot(),
+    homeNotes: exportHomeNotesSnapshot(),
+    tasks: exportTaskTemplatesSnapshot(),
+    lotoConfig: getLotoConfig(),
+    toolLayout: exportToolLayoutSnapshot(),
+    workScreenTips: getWorkScreenTipsMode(),
+    quickPings: exportQuickPingsSnapshot(),
+    ...(options?.customCalcs?.length ? { customCalcs: options.customCalcs } : {}),
+    ...(toolPresets ? { toolPresets } : {}),
+    phoneBook: options?.phoneBook ?? exportPhoneBookSnapshot(),
+    quickLinks: options?.quickLinks ?? exportQuickLinksSnapshot(),
+    ...(packMeta.length ? { phoneLinksPackMeta: packMeta } : {}),
+    ...(roster.length ? { companyFleetRoster: roster } : {}),
+    ...(etopsPrefs.activePackId !== null || etopsPrefs.etopsControlManualOverride
+      ? { companyEtopsPrefs: etopsPrefs }
+      : {}),
+    ...(weatherAlerts.length ? { companyWeatherAlerts: weatherAlerts } : {}),
+    ...(localDocPrefs ? { localDocPrefs } : {}),
+    favorites,
+    ...(options?.excludeWorkHistory ? {} : { workHistory: history })
+  };
+}
+
+async function loadAndBuildWorkspacePayload(
+  excludeWorkHistory = false
+): Promise<WorkspaceBackupJson> {
+  const [customCalcs, toolPresets] = await Promise.all([
+    readStoredCustomCalcs(),
+    readStoredToolPresets(),
+    initWorkScreenTipsStore(),
+    initQuickPingsStore(),
+    initLocalDocPrefsStore(),
+    ensurePhoneBookLoaded(),
+    ensureQuickLinksLoaded(),
+    ensurePhoneLinksPackMetaLoaded(),
+    ensureCompanyWeatherAlertsLoaded()
+  ]);
+  return buildWorkspaceBackupPayload({
+    excludeWorkHistory,
+    ...(customCalcs ? { customCalcs } : {}),
+    ...(toolPresets ? { toolPresets } : {})
+  });
+}
+
+export async function buildUnifiedFullBackupZipBytes(options?: {
+  readonly includeCertPhotos?: boolean;
+}): Promise<Uint8Array> {
+  const includeCertPhotos = Boolean(options?.includeCertPhotos);
+  const workspacePayload = await loadAndBuildWorkspacePayload(true);
+  const folders = getAllDocFolders();
+  const { zipEntries, manifestDocs } = await collectLibraryDocZipEntries();
+
+  const walletPhotos: {
+    readonly cardId: string;
+    readonly side: WalletCardSide;
+    readonly mimeType: string;
+    readonly zipEntryPath: string;
+  }[] = [];
+
+  if (includeCertPhotos) {
+    for (const card of getProfile().certifications) {
+      for (const side of ["front", "back"] as const) {
+        const hasSide = side === "front" ? card.hasFront : card.hasBack;
+        if (!hasSide) continue;
+        const blob = await readCertificationWalletImage(card.id, side);
+        if (!blob) continue;
+        const bytes = await readBlobBytesCompat(blob);
+        if (bytes.byteLength === 0 || bytes.byteLength > LIMITS.MAX_DOC_BYTES) {
+          continue;
+        }
+        const entryPath = `wallet/${card.id}/${side}.webp`;
+        zipEntries.push({
+          path: entryPath,
+          data: bytes,
+          compress: false
+        });
+        walletPhotos.push({
+          cardId: card.id,
+          side,
+          mimeType: "image/webp",
+          zipEntryPath: entryPath
+        });
+      }
+    }
+  }
+
+  zipEntries.push(
+    mkJsonZipEntry("workspace.json", workspacePayload),
+    mkJsonZipEntry("manifest.json", {
+      schema: "downlock_full_backup_zip_v1" as const,
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      workspaceEntryPath: "workspace.json" as const,
+      includeCertPhotos,
+      folders,
+      documents: manifestDocs,
+      walletPhotos
+    })
+  );
+
+  return buildZipArchiveAsync(zipEntries);
+}
+
+async function runBackupShareExport(params: {
+  readonly gestureStartedAtMs: number;
+  readonly diagCode: string;
+  readonly fallbackErrMsg: string;
+  readonly successToast: string;
+  readonly shareTitle: string;
+  readonly buildArtifact: () => Promise<{ readonly blob: Blob; readonly fileName: string }>;
+  readonly onSaved?: () => Promise<void>;
+}): Promise<FileShareResult> {
+  try {
+    const { blob, fileName } = await params.buildArtifact();
+    const res = await shareOrDownloadGeneratedFile({
+      blob,
+      fileName,
+      shareTitle: params.shareTitle,
+      gestureStartedAtMs: params.gestureStartedAtMs,
+      preferSaveFilePicker: true
+    });
+    if (res.outcome !== "cancelled") {
+      await params.onSaved?.();
+      showToast(params.successToast, "success");
+    }
+    return res;
+  } catch (err: unknown) {
+    recordDiagnosticError("BACKUP_IO", params.diagCode);
+    showToast(err instanceof Error ? err.message : params.fallbackErrMsg, "error");
+    return { outcome: "cancelled" };
+  }
+}
+
+const mkZipBlob = (u8: Uint8Array): Blob => new Blob([u8 as BlobPart], { type: "application/zip" });
+const mkDatedBackupName = (stem: string, ext: string): string =>
+  `downlock-hud-${stem}-${formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-")}.${ext}`;
+
+export async function exportUnifiedFullBackupZip(options?: {
+  readonly includeCertPhotos?: boolean;
+  readonly gestureStartedAtMs?: number;
+}): Promise<FileShareResult> {
+  return runBackupShareExport({
+    gestureStartedAtMs: options?.gestureStartedAtMs ?? Date.now(),
+    diagCode: "FULL_ZIP_EXPORT_ERR",
+    fallbackErrMsg: "FULL BACKUP EXPORT FAILED",
+    successToast: "FULL BACKUP SAVED (DOWNLOCK-BACKUP.ZIP)",
+    shareTitle: "DOWNLOCK HUD FULL BACKUP",
+    onSaved: recordCompletedFullBackup,
+    buildArtifact: async () => ({
+      blob: mkZipBlob(
+        await buildUnifiedFullBackupZipBytes({
+          includeCertPhotos: options?.includeCertPhotos ?? false
+        })
+      ),
+      fileName: BACKUP_LIMITS.UNIFIED_BACKUP_FILENAME
+    })
+  });
+}
+
+export async function exportLibraryZipArchive(
+  gestureStartedAtMs = Date.now()
+): Promise<FileShareResult> {
+  return runBackupShareExport({
+    gestureStartedAtMs,
+    diagCode: "LIBRARY_ZIP_EXPORT_ERR",
+    fallbackErrMsg: "LIBRARY EXPORT FAILED",
+    successToast: "LIBRARY .ZIP READY",
+    shareTitle: "DOWNLOCK HUD LIBRARY BACKUP",
+    buildArtifact: async () => ({
+      blob: mkZipBlob(await buildLibraryZipBytes()),
+      fileName: mkDatedBackupName("library", "zip")
+    })
+  });
+}
+
+export async function exportWorkspaceJsonBackup(
+  gestureStartedAtMs = Date.now()
+): Promise<FileShareResult> {
+  return runBackupShareExport({
+    gestureStartedAtMs,
+    diagCode: "WORKSPACE_EXPORT_ERR",
+    fallbackErrMsg: "WORKSPACE EXPORT FAILED",
+    successToast: "WORKSPACE .JSON READY",
+    shareTitle: "DOWNLOCK HUD WORKSPACE BACKUP",
+    buildArtifact: async () => ({
+      blob: new Blob([JSON.stringify(await loadAndBuildWorkspacePayload(false), null, 2)], {
+        type: "application/json"
+      }),
+      fileName: mkDatedBackupName("workspace", "json")
+    })
+  });
+}
+
+export async function importLibraryZipArchive(
+  file: File,
+  options?: BackupRestoreOptions
+): Promise<{
+  readonly docsImported: number;
+  readonly tasksImported: number;
+}> {
+  const res = await applyInspectedBackup(await inspectBackupFile(file), options);
+  return { docsImported: res.docsImported, tasksImported: res.tasksImported };
+}
+
+export async function importWorkspaceJsonBackup(
+  file: File,
+  options?: BackupRestoreOptions
+): Promise<void> {
+  await importLibraryZipArchive(file, options);
+}
