@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  clearEdgeRateLimitsForTests,
-  computeTotpCode,
-  signDownLockToken
-} from "./auth";
-import {
-  clearCrewGroupCachesForTests,
-  generateReadableBackupCode
-} from "./crew-groups";
+import { clearEdgeRateLimitsForTests, computeTotpCode, signDownLockToken } from "./auth";
+import { clearCrewGroupCachesForTests, generateReadableBackupCode } from "./crew-groups";
 import { clearApiSettingsCacheForTests } from "./flight-settings-cache";
 import workerEntry from "./index";
 import { clearFlightRouteCachesForTests } from "./routes-flight";
@@ -182,11 +175,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
     const realFetch = globalThis.fetch;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const u =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (u.includes("aviationweather.gov") || u.includes("api.weather.gov")) {
         return new Response("upstream outage", { status: 503 });
       }

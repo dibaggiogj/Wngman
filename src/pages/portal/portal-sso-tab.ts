@@ -313,7 +313,10 @@ export function renderPortalSsoTab(params: {
             if (ssoState.hasClientSecret) {
               secretIn.placeholder = "SAVED AT REST (LEAVE BLANK TO KEEP CURRENT SECRET)";
             }
-            showToast(`OIDC VERIFIED (${res.jwksKeyCount} SIGNING KEY${res.jwksKeyCount > 1 ? "S" : ""})`, "success");
+            showToast(
+              `OIDC VERIFIED (${res.jwksKeyCount} SIGNING KEY${res.jwksKeyCount > 1 ? "S" : ""})`,
+              "success"
+            );
           })
           .catch((e: unknown) => onApiErr(e, "OIDC CONNECTION TEST FAILED", testBtn));
       },
@@ -356,7 +359,11 @@ export function renderPortalSsoTab(params: {
     // Optional Immutable Group-GUID -> Role Mapping
     const groupSection = portalEl("div", "portal-list", undefined, "portal-sso-group-map-section");
     groupSection.appendChild(
-      portalEl("div", "portal-meta-note", "OPTIONAL IMMUTABLE DIRECTORY GROUP GUID / ID -> PORTAL ROLE MAPPING:")
+      portalEl(
+        "div",
+        "portal-meta-note",
+        "OPTIONAL IMMUTABLE DIRECTORY GROUP GUID / ID -> PORTAL ROLE MAPPING:"
+      )
     );
     const groupEntriesHost = portalEl("div", "portal-list", undefined, "portal-sso-group-map-list");
     const renderGroupEntries = (): void => {

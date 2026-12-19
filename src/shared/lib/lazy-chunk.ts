@@ -5,19 +5,13 @@ import { isSterileCockpitActive } from "@shared/lib/sterile-cockpit";
 let boundSwRegistration: ServiceWorkerRegistration | null = null;
 let preloadListenerBound = false;
 
-export function registerSwRegistrationForLazyChunks(
-  reg: ServiceWorkerRegistration | null
-): void {
+export function registerSwRegistrationForLazyChunks(reg: ServiceWorkerRegistration | null): void {
   boundSwRegistration = reg;
 }
 
 export function isLikelyStaleChunkLoadError(err: unknown): boolean {
   const msg =
-    err instanceof Error
-      ? `${err.name} ${err.message}`
-      : typeof err === "string"
-        ? err
-        : "";
+    err instanceof Error ? `${err.name} ${err.message}` : typeof err === "string" ? err : "";
   return /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|chunkloaderror|unable to preload css/i.test(
     msg
   );
@@ -46,10 +40,7 @@ export function bindVitePreloadErrorHandler(): void {
   });
 }
 
-export async function loadLazyChunk<T>(
-  scope: string,
-  loader: () => Promise<T>
-): Promise<T> {
+export async function loadLazyChunk<T>(scope: string, loader: () => Promise<T>): Promise<T> {
   try {
     return await loader();
   } catch (err: unknown) {

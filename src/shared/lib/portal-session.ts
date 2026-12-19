@@ -99,12 +99,18 @@ export function formatVolatilePortalAuditorLabel(
     return `${disp} • EMP #${emp.replace(/^#+/, "")}`;
   }
   if (disp) return disp;
-  if (emp) return `${user.email.split("@")[0]?.toUpperCase() ?? "AUDITOR"} • EMP #${emp.replace(/^#+/, "")}`;
+  if (emp)
+    return `${user.email.split("@")[0]?.toUpperCase() ?? "AUDITOR"} • EMP #${emp.replace(/^#+/, "")}`;
   return user.email.toUpperCase();
 }
 
 export function handlePortalAuthFailure(err: unknown): boolean {
-  if (err instanceof ApiError && (err.status === 401 || err.code === "PORTAL_TOKEN_REVOKED" || err.code === "PORTAL_TOKEN_INVALID")) {
+  if (
+    err instanceof ApiError &&
+    (err.status === 401 ||
+      err.code === "PORTAL_TOKEN_REVOKED" ||
+      err.code === "PORTAL_TOKEN_INVALID")
+  ) {
     clearVolatilePortalSession();
     return true;
   }

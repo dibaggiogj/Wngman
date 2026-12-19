@@ -69,23 +69,16 @@ function scrollPageIntoContainer(
     scrollEl.scrollTo({ top: 0, behavior });
     return;
   }
-  const target = scrollEl.querySelector<HTMLElement>(
-    `.pdf-page-wrap[data-page-num="${pageNum}"]`
-  );
+  const target = scrollEl.querySelector<HTMLElement>(`.pdf-page-wrap[data-page-num="${pageNum}"]`);
   if (!target) return;
 
   const parentRect = scrollEl.getBoundingClientRect();
   const targetRect = target.getBoundingClientRect();
-  const nextTop = Math.max(
-    0,
-    scrollEl.scrollTop + (targetRect.top - parentRect.top) - 6
-  );
+  const nextTop = Math.max(0, scrollEl.scrollTop + (targetRect.top - parentRect.top) - 6);
   scrollEl.scrollTo({ top: nextTop, behavior });
 }
 
-export function mountPdfViewerPane(
-  opts: MountPdfViewerOptions
-): MountedPdfViewerHandle {
+export function mountPdfViewerPane(opts: MountPdfViewerOptions): MountedPdfViewerHandle {
   let disposed = false;
   let fitBaseScale = 1;
   let zoomPct = 100;
@@ -143,7 +136,12 @@ export function mountPdfViewerPane(
   jumpInput.placeholder = "PG #";
   jumpInput.setAttribute("aria-label", "TARGET PDF PAGE NUMBER");
 
-  const jumpGoBtn = mkBtn("btn-primary pdf-jump-go-btn", "GO TO PAGE", "btn-pdf-page-go", "GO TO PAGE");
+  const jumpGoBtn = mkBtn(
+    "btn-primary pdf-jump-go-btn",
+    "GO TO PAGE",
+    "btn-pdf-page-go",
+    "GO TO PAGE"
+  );
   jumpGoBtn.title = "GO TO PAGE";
   jumpInlineWrap.append(jumpInput, jumpGoBtn);
 
@@ -159,9 +157,19 @@ export function mountPdfViewerPane(
 
   // 2. Zoom + Save / Share / Fullscreen Row
   const zoomOutBtn = mkBtn("btn-secondary btn-xs doc-zoom-step-btn", "−", undefined, "ZOOM OUT");
-  const zoomLabelBtn = mkBtn("btn-secondary btn-xs tabular-nums doc-zoom-reset-btn", "100%", undefined, "RESET ZOOM");
+  const zoomLabelBtn = mkBtn(
+    "btn-secondary btn-xs tabular-nums doc-zoom-reset-btn",
+    "100%",
+    undefined,
+    "RESET ZOOM"
+  );
   const zoomInBtn = mkBtn("btn-secondary btn-xs doc-zoom-step-btn", "+", undefined, "ZOOM IN");
-  const pinchResetBtn = mkBtn("btn-secondary btn-xs tabular-nums doc-pinch-reset-pill", "100%", "btn-pdf-pinch-reset", "RESET ZOOM TO 100%");
+  const pinchResetBtn = mkBtn(
+    "btn-secondary btn-xs tabular-nums doc-pinch-reset-pill",
+    "100%",
+    "btn-pdf-pinch-reset",
+    "RESET ZOOM TO 100%"
+  );
 
   opts.rightControlsEl.append(
     zoomOutBtn,
@@ -183,7 +191,12 @@ export function mountPdfViewerPane(
 
   const searchControls = mkEl("div", "pdf-search-controls");
   searchControls.dataset.singleRow = "true";
-  const searchStatusEl = mkEl("span", "pdf-search-status tabular-nums", "0 / 0", "pdf-search-status");
+  const searchStatusEl = mkEl(
+    "span",
+    "pdf-search-status tabular-nums",
+    "0 / 0",
+    "pdf-search-status"
+  );
 
   const prevMatchBtn = mkBtn("btn-secondary btn-icon-sq", undefined, "btn-pdf-search-prev");
   setButtonIcon(prevMatchBtn, "chevronUp", "PREVIOUS MATCH");
@@ -193,7 +206,12 @@ export function mountPdfViewerPane(
   setButtonIcon(nextMatchBtn, "chevronDown", "NEXT MATCH");
   nextMatchBtn.disabled = true;
 
-  const closeSearchBtn = mkBtn("btn-secondary btn-icon-sq", "✕", "btn-pdf-search-close", "CLOSE PDF SEARCH");
+  const closeSearchBtn = mkBtn(
+    "btn-secondary btn-icon-sq",
+    "✕",
+    "btn-pdf-search-close",
+    "CLOSE PDF SEARCH"
+  );
   closeSearchBtn.title = "CLOSE PDF SEARCH";
 
   searchControls.append(searchStatusEl, prevMatchBtn, nextMatchBtn, closeSearchBtn);
@@ -214,9 +232,7 @@ export function mountPdfViewerPane(
   }
 
   const syncPagePillText = (): void => {
-    pagePillBtn.textContent = pdfLoaded
-      ? `PG ${currentPage} / ${numPages}`
-      : "PG -- / --";
+    pagePillBtn.textContent = pdfLoaded ? `PG ${currentPage} / ${numPages}` : "PG -- / --";
   };
 
   const closeJumpInline = (): void => {
@@ -252,9 +268,7 @@ export function mountPdfViewerPane(
 
       for (const rect of match.rects) {
         const mark = document.createElement("div");
-        mark.className = isCurrent
-          ? "pdf-search-highlight is-active"
-          : "pdf-search-highlight";
+        mark.className = isCurrent ? "pdf-search-highlight is-active" : "pdf-search-highlight";
         mark.style.left = `${(rect.leftPct * 100).toFixed(3)}%`;
         mark.style.top = `${(rect.topPct * 100).toFixed(3)}%`;
         mark.style.width = `${(rect.widthPct * 100).toFixed(3)}%`;
@@ -289,9 +303,7 @@ export function mountPdfViewerPane(
         const markRect = activeHighlightEl.getBoundingClientRect();
         const targetTop = Math.max(
           0,
-          scrollWrap.scrollTop +
-            (markRect.top - containerRect.top) -
-            containerRect.height * 0.35
+          scrollWrap.scrollTop + (markRect.top - containerRect.top) - containerRect.height * 0.35
         );
         scrollWrap.scrollTo({ top: targetTop, behavior: "auto" });
       } else {
@@ -300,10 +312,7 @@ export function mountPdfViewerPane(
     }
   };
 
-  const commitPageJump = (
-    rawTarget: number,
-    behavior: ScrollBehavior = "auto"
-  ): void => {
+  const commitPageJump = (rawTarget: number, behavior: ScrollBehavior = "auto"): void => {
     if (!pdfLoaded) return;
     const targetPage = clampPdfPage(rawTarget, numPages);
     if (scrollDebounceTimer !== null) {
@@ -380,10 +389,12 @@ export function mountPdfViewerPane(
   const ensureSearchIndex = async (): Promise<PdfSearchIndex | null> => {
     if (cachedSearchIndex) return cachedSearchIndex;
     if (!activePdfDoc) return null;
-    searchIndexPromise ??= extractPdfDocumentSearchIndex(activePdfDoc, () => disposed).then((idx) => {
-      if (!disposed) cachedSearchIndex = idx;
-      return idx;
-    });
+    searchIndexPromise ??= extractPdfDocumentSearchIndex(activePdfDoc, () => disposed).then(
+      (idx) => {
+        if (!disposed) cachedSearchIndex = idx;
+        return idx;
+      }
+    );
     return searchIndexPromise;
   };
 
@@ -497,7 +508,8 @@ export function mountPdfViewerPane(
     zoomPct = clamped;
     zoomLabelBtn.textContent = `${zoomPct}%`;
     if (zoomPct !== 100) {
-      if (!pinchResetBtn.isConnected) opts.rightControlsEl.insertBefore(pinchResetBtn, opts.saveBtn);
+      if (!pinchResetBtn.isConnected)
+        opts.rightControlsEl.insertBefore(pinchResetBtn, opts.saveBtn);
     } else {
       pinchResetBtn.remove();
     }
@@ -508,21 +520,24 @@ export function mountPdfViewerPane(
     pdfScale = fitBaseScale * (clamped / 100);
     isApplyingScale = true;
     const targetPage = currentPage;
-    void canvasPool.rebuildForScale(pdfScale, targetPage).then(() => {
-      if (disposed) return;
-      if (targetPage > 1) {
-        suppressScrollTrackUntil = Date.now() + 360;
-        scrollPageIntoContainer(scrollWrap, targetPage, "auto");
-      }
-      renderVisiblePageHighlights();
-    }).finally(() => {
-      isApplyingScale = false;
-      if (!disposed && queuedZoomPct !== null) {
-        const pending = queuedZoomPct;
-        queuedZoomPct = null;
-        applyZoomPct(pending);
-      }
-    });
+    void canvasPool
+      .rebuildForScale(pdfScale, targetPage)
+      .then(() => {
+        if (disposed) return;
+        if (targetPage > 1) {
+          suppressScrollTrackUntil = Date.now() + 360;
+          scrollPageIntoContainer(scrollWrap, targetPage, "auto");
+        }
+        renderVisiblePageHighlights();
+      })
+      .finally(() => {
+        isApplyingScale = false;
+        if (!disposed && queuedZoomPct !== null) {
+          const pending = queuedZoomPct;
+          queuedZoomPct = null;
+          applyZoomPct(pending);
+        }
+      });
   };
   zoomOutBtn.addEventListener("click", () => applyZoomPct(zoomPct - 25));
   zoomInBtn.addEventListener("click", () => applyZoomPct(zoomPct + 25));
@@ -613,10 +628,7 @@ export function mountPdfViewerPane(
       cancelPendingTimers();
       scrollWrap.removeEventListener("scroll", onScroll);
       if (pdfLoaded && numPages >= 1) {
-        void saveDocumentLastPage(
-          opts.doc.id,
-          clampPdfPage(currentPage, numPages)
-        );
+        void saveDocumentLastPage(opts.doc.id, clampPdfPage(currentPage, numPages));
       }
       canvasPool?.destroy();
       canvasPool = null;

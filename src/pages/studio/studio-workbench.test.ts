@@ -1,10 +1,7 @@
 import { strFromU8, unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { encodeCrewInviteQrPayload } from "@features/qr-sync/qr-payloads";
-import {
-  parseBulkLinksPaste,
-  parseBulkPhonePaste
-} from "@pages/studio/studio-directory-import";
+import { parseBulkLinksPaste, parseBulkPhonePaste } from "@pages/studio/studio-directory-import";
 import {
   renderBreakroomFlyerPreviewDom,
   validateFlyerPackDownloadUrl,
@@ -47,9 +44,7 @@ import { BACKUP_LIMITS } from "@shared/config/constants";
 import { sha256Hex } from "@shared/lib/format";
 
 function makeMinimalPdfBytes(label: string): Uint8Array {
-  return new TextEncoder().encode(
-    `%PDF-1.4\n% ${label}\n1 0 obj <<>> endobj\n%%EOF\n`
-  );
+  return new TextEncoder().encode(`%PDF-1.4\n% ${label}\n1 0 obj <<>> endobj\n%%EOF\n`);
 }
 
 class MemoryDirectoryHandle implements FileSystemDirectoryHandleLike {
@@ -79,8 +74,7 @@ class MemoryDirectoryHandle implements FileSystemDirectoryHandleLike {
       name: fileName,
       getFile: async () => {
         const raw = this.files.get(fileName) ?? "";
-        const bytes =
-          typeof raw === "string" ? new TextEncoder().encode(raw) : raw;
+        const bytes = typeof raw === "string" ? new TextEncoder().encode(raw) : raw;
         return new File([bytes as BlobPart], fileName);
       },
       createWritable: async () => {
@@ -133,9 +127,7 @@ class MemoryDirectoryHandle implements FileSystemDirectoryHandleLike {
   collectAllTextValues(): string[] {
     const out: string[] = [];
     for (const val of this.files.values()) {
-      out.push(
-        typeof val === "string" ? val : new TextDecoder().decode(val)
-      );
+      out.push(typeof val === "string" ? val : new TextDecoder().decode(val));
     }
     for (const sub of this.dirs.values()) {
       out.push(...sub.collectAllTextValues());
@@ -144,15 +136,9 @@ class MemoryDirectoryHandle implements FileSystemDirectoryHandleLike {
   }
 }
 
-function readZipLocalHeaderCompressionMethods(
-  zipBytes: Uint8Array
-): Map<string, number> {
+function readZipLocalHeaderCompressionMethods(zipBytes: Uint8Array): Map<string, number> {
   const methods = new Map<string, number>();
-  const view = new DataView(
-    zipBytes.buffer,
-    zipBytes.byteOffset,
-    zipBytes.byteLength
-  );
+  const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
   let offset = 0;
   while (offset + 30 <= zipBytes.byteLength) {
     const sig = view.getUint32(offset, true);
@@ -225,9 +211,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     const pack = createBlankStudioPack("METRO LINE PACK");
     pack.lotoConfig = {
       cbFormatMode: "oem",
-      customTypes: [
-        { id: "ltype_collar", label: "HYD COLLAR", category: "device" }
-      ],
+      customTypes: [{ id: "ltype_collar", label: "HYD COLLAR", category: "device" }],
       customFields: [
         {
           id: "lfield_seal",
@@ -318,9 +302,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     );
     const cardBody = "CALL (972) 555-0110 OR VISIT https://drs.faa.gov";
     const cardSha = await sha256Hex(new TextEncoder().encode(cardBody));
-    pack.folders = [
-      { id: "fld_hyd", packItemId: "fld_hyd", name: "HYDRAULICS", parentId: null }
-    ];
+    pack.folders = [{ id: "fld_hyd", packItemId: "fld_hyd", name: "HYDRAULICS", parentId: null }];
     pack.documents = [
       { ...ingestedPdf, folderId: "fld_hyd" },
       {
@@ -385,8 +367,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     openStudioPackInMemory(pack, "package");
 
     // Populate live Step 2 DLCREW1: Crew Access QR in volatile flyer RAM!
-    const fakeInviteToken =
-      "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9";
+    const fakeInviteToken = "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9";
     const crewQr = encodeCrewInviteQrPayload(fakeInviteToken, "DFW", "KDFW_LINE");
     setStudioVolatileFlyerCrewQr(crewQr);
     setStudioVolatileFlyerStationHeader("KDFW LINE MAINTENANCE");
@@ -417,16 +398,12 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     await syncStudioPackToDirectoryHandle(pack);
     const compiled = await executeStudioMasterPackCompile(pack);
     expect(compiled.savedToReleases).toBe(true);
-    expect(compiled.fileName).toBe(
-      "downlock-pack-metro-line-std-v2026.12.11.zip"
-    );
+    expect(compiled.fileName).toBe("downlock-pack-metro-line-std-v2026.12.11.zip");
     expect(memDir.dirs.get("RELEASES")?.files.has(compiled.fileName)).toBe(true);
 
     // Check level-0 STORE on binary PDF vs DEFLATE on manifest.json
     const methods = readZipLocalHeaderCompressionMethods(compiled.zipBytes);
-    const pdfEntryName = Array.from(methods.keys()).find((k) =>
-      k.endsWith(".pdf")
-    );
+    const pdfEntryName = Array.from(methods.keys()).find((k) => k.endsWith(".pdf"));
     expect(pdfEntryName).toBeDefined();
     expect(methods.get(pdfEntryName!)).toBe(0); // 0 = STORE
     expect(methods.get("manifest.json")).toBe(8); // 8 = DEFLATE
@@ -437,10 +414,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     const parsedManifest = JSON.parse(manifestJson) as Record<string, unknown>;
     expect(parsedManifest.schema).toBe("downlock_pack_zip_v1");
     expect(parsedManifest.activeFolderIds).toEqual(["fld_hyd"]);
-    expect(parsedManifest.activeDocIds).toEqual([
-      ingestedPdf.packItemId,
-      "card_hyd_ref"
-    ]);
+    expect(parsedManifest.activeDocIds).toEqual([ingestedPdf.packItemId, "card_hyd_ref"]);
     expect(parsedManifest.activeTaskIds).toEqual(["tsk_hyd_iso"]);
     expect(parsedManifest.activePhoneIds).toEqual(["phn_dfw"]);
     expect(parsedManifest.activeLinkIds).toEqual(["lnk_drs"]);
@@ -497,42 +471,26 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
     if (sharePointRes.ok && !sharePointRes.isBlank) {
       expect(sharePointRes.endsWithZip).toBe(false);
     }
-    expect(
-      validateFlyerPackDownloadUrl("http://packs.example.com/metro.zip").ok
-    ).toBe(false);
-    expect(
-      validateFlyerPackDownloadUrl("https://packs.example.com:8443/metro.zip").ok
-    ).toBe(false);
-    expect(
-      validateFlyerPackDownloadUrl("packs.example.com/metro.zip").ok
-    ).toBe(false);
-    expect(
-      validateFlyerPackDownloadUrl("https://192.168.1.10/metro.zip").ok
-    ).toBe(false);
-    expect(
-      validateFlyerPackDownloadUrl("https://100.64.1.10/metro.zip").ok
-    ).toBe(false);
-    expect(
-      validateFlyerPackDownloadUrl("https://[::1]/metro.zip").ok
-    ).toBe(false);
-    expect(
-      validateFlyerPackDownloadUrl("https://user:pass@packs.example.com/metro.zip").ok
-    ).toBe(false);
+    expect(validateFlyerPackDownloadUrl("http://packs.example.com/metro.zip").ok).toBe(false);
+    expect(validateFlyerPackDownloadUrl("https://packs.example.com:8443/metro.zip").ok).toBe(false);
+    expect(validateFlyerPackDownloadUrl("packs.example.com/metro.zip").ok).toBe(false);
+    expect(validateFlyerPackDownloadUrl("https://192.168.1.10/metro.zip").ok).toBe(false);
+    expect(validateFlyerPackDownloadUrl("https://100.64.1.10/metro.zip").ok).toBe(false);
+    expect(validateFlyerPackDownloadUrl("https://[::1]/metro.zip").ok).toBe(false);
+    expect(validateFlyerPackDownloadUrl("https://user:pass@packs.example.com/metro.zip").ok).toBe(
+      false
+    );
 
     const blankStep2 = validateVolatileFlyerCrewQr("");
     expect(blankStep2).toEqual({ ok: true, isBlank: true, qrPayload: "" });
-    expect(
-      validateVolatileFlyerCrewQr("https://downlockhud.app").ok
-    ).toBe(false);
+    expect(validateVolatileFlyerCrewQr("https://downlockhud.app").ok).toBe(false);
     const validCrewQr = encodeCrewInviteQrPayload(
       "dl_eyJhbGciOiJFUzI1NiJ9.eyJnIjoiS0RGV19MSU5FIiwicyI6IkRGVyJ9",
       "DFW",
       "KDFW_LINE"
     );
     expect(validateVolatileFlyerCrewQr(validCrewQr).ok).toBe(true);
-    expect(
-      validateVolatileFlyerCrewQr("DLSPACE1:KDFW_LINE_2026_INVITE").ok
-    ).toBe(false);
+    expect(validateVolatileFlyerCrewQr("DLSPACE1:KDFW_LINE_2026_INVITE").ok).toBe(false);
 
     const host = document.createElement("div");
     renderBreakroomFlyerPreviewDom(host, {
@@ -543,17 +501,13 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
       packUrl: validateFlyerPackDownloadUrl("http://insecure.example.com/bad.zip"),
       crewQr: blankStep2
     });
-    expect(host.textContent).toContain(
-      "ENTER A VALID HTTPS URL ABOVE TO GENERATE QR"
-    );
+    expect(host.textContent).toContain("ENTER A VALID HTTPS URL ABOVE TO GENERATE QR");
     renderBreakroomFlyerPreviewDom(host, {
       packName: "METRO LINE PACK",
       packId: "metro-line",
       version: "2026.12.11",
       stationHeader: "KDFW LINE MAINTENANCE",
-      packUrl: validateFlyerPackDownloadUrl(
-        "https://packs.example.com/metro-line.zip"
-      ),
+      packUrl: validateFlyerPackDownloadUrl("https://packs.example.com/metro-line.zip"),
       crewQr: blankStep2
     });
     expect(host.querySelector("#studio-flyer-step-1")).not.toBeNull();
@@ -564,9 +518,7 @@ describe("Build Queue #16B — Library Studio (#studio) Desktop Workbench, Compi
       packId: "metro-line",
       version: "2026.12.11",
       stationHeader: "KDFW LINE MAINTENANCE",
-      packUrl: validateFlyerPackDownloadUrl(
-        "https://packs.example.com/metro-line.zip"
-      ),
+      packUrl: validateFlyerPackDownloadUrl("https://packs.example.com/metro-line.zip"),
       crewQr: validateVolatileFlyerCrewQr(validCrewQr)
     });
     expect(host.querySelector("#studio-flyer-step-1")).not.toBeNull();

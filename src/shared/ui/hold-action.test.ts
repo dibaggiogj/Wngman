@@ -295,18 +295,26 @@ describe("Q12.6 Shared bindHoldAction() & HOLD_CONFIRM_MS = 700 Helper", () => {
     expect(completed).toBe(0);
 
     // Keyboard Space/Enter: ignores ev.repeat, short release cues, full hold completes once
-    btn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true, cancelable: true }));
+    btn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true, cancelable: true })
+    );
     expect(btn.classList.contains("is-holding")).toBe(false);
 
-    btn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: false, bubbles: true, cancelable: true }));
+    btn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: " ", repeat: false, bubbles: true, cancelable: true })
+    );
     expect(btn.classList.contains("is-holding")).toBe(true);
     vi.advanceTimersByTime(250);
     btn.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true, cancelable: true }));
     expect(shortCues).toBe(1);
     expect(completed).toBe(0);
 
-    btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: false, bubbles: true, cancelable: true }));
-    btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }));
+    btn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", repeat: false, bubbles: true, cancelable: true })
+    );
+    btn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true })
+    );
     vi.advanceTimersByTime(HOLD_CONFIRM_MS + 10);
     expect(completed).toBe(1);
 

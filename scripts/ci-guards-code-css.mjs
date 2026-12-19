@@ -17,10 +17,45 @@ const SLICE_RANK = {
 // Approved monochrome UI, mathematical, and typographic non-ASCII glyphs (Standard #4).
 // Any other non-ASCII glyph or OS emoji in index.html or src/**/*.ts (non-test) fails CI.
 const APPROVED_CLIENT_GLYPHS = new Set([
-  "✓", "✕", "←", "→", "↑", "↓", "↔", "↩", "•", "—", "–", "−",
-  "×", "÷", "±", "°", "Ω", "Δ", "Σ", "π", "ρ", "θ", "√", "≈",
-  "≤", "≥", "∈", "≡", "⋮", "⋯", "²", "³", "₁", "₂", "…", "›",
-  "»", "™", "·"
+  "✓",
+  "✕",
+  "←",
+  "→",
+  "↑",
+  "↓",
+  "↔",
+  "↩",
+  "•",
+  "—",
+  "–",
+  "−",
+  "×",
+  "÷",
+  "±",
+  "°",
+  "Ω",
+  "Δ",
+  "Σ",
+  "π",
+  "ρ",
+  "θ",
+  "√",
+  "≈",
+  "≤",
+  "≥",
+  "∈",
+  "≡",
+  "⋮",
+  "⋯",
+  "²",
+  "³",
+  "₁",
+  "₂",
+  "…",
+  "›",
+  "»",
+  "™",
+  "·"
 ]);
 
 const COMPONENT_CSS_COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/g;
@@ -139,11 +174,7 @@ function unquoteStaticStringOrTemplate(tok) {
 }
 
 export function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
-  if (
-    !file.rel.startsWith("src/") ||
-    file.ext !== ".ts" ||
-    file.rel.endsWith(".test.ts")
-  ) {
+  if (!file.rel.startsWith("src/") || file.ext !== ".ts" || file.rel.endsWith(".test.ts")) {
     return;
   }
   const { stripped, tokens } = lexCodeAndStripComments(content);
@@ -191,10 +222,7 @@ export function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
         continue;
       }
 
-      if (
-        prop === "outerHTML" &&
-        (afterProp?.value === "=" || afterProp?.value === "+=")
-      ) {
+      if (prop === "outerHTML" && (afterProp?.value === "=" || afterProp?.value === "+=")) {
         violations.push(
           `[XSS INNERHTML GUARD] ${file.rel}:${propLine}: .outerHTML assignment is forbidden (use DOM APIs and textContent).`
         );
@@ -211,13 +239,9 @@ export function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
         if (afterProp?.value === "=") {
           const rhs = tokens[idx + 3];
           const follow = tokens[idx + 4];
-          const isStaticLiteral =
-            rhs &&
-            (rhs.type === "string" || rhs.type === "template_static");
+          const isStaticLiteral = rhs && (rhs.type === "string" || rhs.type === "template_static");
           const hasContinuation =
-            follow &&
-            follow.type === "punct" &&
-            HTML_RHS_CONTINUATION_OPS.has(follow.value);
+            follow && follow.type === "punct" && HTML_RHS_CONTINUATION_OPS.has(follow.value);
 
           if (!isStaticLiteral || hasContinuation) {
             violations.push(
@@ -288,9 +312,7 @@ function splitTopLevelSelectors(header) {
 export function checkBannedNumericAndSearchInputs(file, content, violations) {
   const isTarget =
     file.rel === "index.html" ||
-    (file.rel.startsWith("src/") &&
-      file.ext === ".ts" &&
-      !file.rel.endsWith(".test.ts"));
+    (file.rel.startsWith("src/") && file.ext === ".ts" && !file.rel.endsWith(".test.ts"));
   if (!isTarget) return;
 
   const stripped =
@@ -316,9 +338,7 @@ export function checkStylesheetHoverAndFocusHygiene(file, content, violations) {
   if (!file.rel.startsWith("src/shared/styles/") || file.ext !== ".css") {
     return;
   }
-  const stripped = content.replace(/\/\*[\s\S]*?\*\//g, (c) =>
-    c.replace(/[^\r\n]/g, " ")
-  );
+  const stripped = content.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\r\n]/g, " "));
   const blockStack = [];
   let headerBuf = "";
   let headerLine = 1;
@@ -414,9 +434,7 @@ export function checkNoGlobalContextMenuListeners(file, content, violations) {
 export function checkZeroOsEmojisInAppChrome(file, content, violations) {
   const isChromeSource =
     file.rel === "index.html" ||
-    (file.rel.startsWith("src/") &&
-      file.ext === ".ts" &&
-      !file.rel.endsWith(".test.ts"));
+    (file.rel.startsWith("src/") && file.ext === ".ts" && !file.rel.endsWith(".test.ts"));
   if (!isChromeSource) return;
 
   const lines = content.split(/\r?\n/);
@@ -425,7 +443,7 @@ export function checkZeroOsEmojisInAppChrome(file, content, violations) {
     for (const ch of line) {
       const cp = ch.codePointAt(0) || 0;
       if (cp <= 127) continue;
-      if (! APPROVED_CLIENT_GLYPHS.has(ch)) {
+      if (!APPROVED_CLIENT_GLYPHS.has(ch)) {
         violations.push(
           `[ZERO OS EMOJI GUARD] ${file.rel}:${i + 1}: unapproved glyph "${ch}" (U+${cp.toString(16).toUpperCase().padStart(4, "0")}) in app chrome (use monochrome 24x24 2px inline SVG from icons.ts / status-icons.ts).`
         );
@@ -444,9 +462,7 @@ export function checkStylesheetCircularButtonGuard(file, content, violations) {
   if (!file.rel.startsWith("src/shared/styles/") || file.ext !== ".css") {
     return;
   }
-  const stripped = content.replace(/\/\*[\s\S]*?\*\//g, (c) =>
-    c.replace(/[^\r\n]/g, " ")
-  );
+  const stripped = content.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\r\n]/g, " "));
   const blockStack = [];
   let headerBuf = "";
   let headerLine = 1;
@@ -499,8 +515,7 @@ export function checkStylesheetCircularButtonGuard(file, content, violations) {
         for (const rawSel of closed.selectors) {
           const sel = rawSel.trim().replace(/\s+/g, " ");
           if (!sel) continue;
-          const isExplicitButtonTag =
-            /\bbutton\b/i.test(sel) && !/\.cam-shutter-btn\b/.test(sel);
+          const isExplicitButtonTag = /\bbutton\b/i.test(sel) && !/\.cam-shutter-btn\b/.test(sel);
           if (isExplicitButtonTag || !ALLOWED_CIRCULAR_SELECTOR_RE.test(sel)) {
             violations.push(
               `[CSS CIRCULAR BUTTON GUARD] ${file.rel}:${closed.ruleLine}: selector "${sel}" uses circular border-radius (use var(--radius-ctrl) on square icon/toolbar action buttons).`
@@ -526,8 +541,7 @@ export function checkStylesheetCircularButtonGuard(file, content, violations) {
   }
 }
 
-const MECHANIC_VENDOR_JARGON_RE =
-  /\b(?:airdrop|lastpass|opfs|cdns?)\b|google\s+logins?\b/i;
+const MECHANIC_VENDOR_JARGON_RE = /\b(?:airdrop|lastpass|opfs|cdns?)\b|google\s+logins?\b/i;
 
 export function checkNoMechanicVendorJargon(file, content, violations) {
   const isHtml = file.rel === "index.html";
@@ -544,9 +558,7 @@ export function checkNoMechanicVendorJargon(file, content, violations) {
   if (!isHtml && !isMechanicTs) return;
 
   if (isHtml) {
-    const strippedHtml = content.replace(/<!--[\s\S]*?-->/g, (c) =>
-      c.replace(/[^\r\n]/g, " ")
-    );
+    const strippedHtml = content.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\r\n]/g, " "));
     const lines = strippedHtml.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       const m = MECHANIC_VENDOR_JARGON_RE.exec(lines[i] || "");

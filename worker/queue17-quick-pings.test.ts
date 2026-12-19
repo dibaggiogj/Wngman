@@ -66,9 +66,9 @@ describe("Worker Q17.1 — CrewRoomDO Tactical Quick-Pings Validation, Rate Limi
     });
 
     for (const color of ["neutral", "green", "amber", "red"] as const) {
-      expect(
-        sanitizeWorkerQuickPingPayload({ kind: "quick_ping", text: "CLEAR", color }).ok
-      ).toBe(true);
+      expect(sanitizeWorkerQuickPingPayload({ kind: "quick_ping", text: "CLEAR", color }).ok).toBe(
+        true
+      );
     }
 
     // Invalid colors rejected
@@ -199,9 +199,9 @@ describe("Worker Q17.1 — CrewRoomDO Tactical Quick-Pings Validation, Rate Limi
         text: "normal shift chat check"
       })
     );
-    const normalChat = JSON.parse(
-      senderWs.sentMessages[senderWs.sentMessages.length - 1]!
-    ) as { message: Record<string, unknown> };
+    const normalChat = JSON.parse(senderWs.sentMessages[senderWs.sentMessages.length - 1]!) as {
+      message: Record<string, unknown>;
+    };
     expect(normalChat.message.text).toBe("NORMAL SHIFT CHAT CHECK");
     expect(normalChat.message.kind).toBeUndefined();
 
@@ -223,9 +223,10 @@ describe("Worker Q17.1 — CrewRoomDO Tactical Quick-Pings Validation, Rate Limi
         })
       );
     }
-    const lastFloodReply = JSON.parse(
-      floodWs.sentMessages[floodWs.sentMessages.length - 1]!
-    ) as { type: string; code?: string };
+    const lastFloodReply = JSON.parse(floodWs.sentMessages[floodWs.sentMessages.length - 1]!) as {
+      type: string;
+      code?: string;
+    };
     expect(lastFloodReply).toEqual({ type: "error", code: "RATE_LIMITED" });
 
     // 5. 10-hour auto-clear prunes both messages and message_pings

@@ -1,4 +1,10 @@
-import { computeContrastRatio, expect, holdElementWithMouse, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
+import {
+  computeContrastRatio,
+  expect,
+  holdElementWithMouse,
+  test,
+  waitForServiceWorkerController
+} from "./helpers/q24-api-mocks";
 import {
   THEMES,
   VIEWPORTS,
@@ -31,7 +37,11 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
 
     const landingGeo = await page.evaluate(() => {
       const st = getComputedStyle(document.getElementById("studio-landing-screen")!);
-      return { borderTop: st.borderTopWidth, borderLeft: st.borderLeftWidth, bg: st.backgroundColor };
+      return {
+        borderTop: st.borderTopWidth,
+        borderLeft: st.borderLeftWidth,
+        bg: st.backgroundColor
+      };
     });
     expect(landingGeo).toEqual({ borderTop: "0px", borderLeft: "0px", bg: "rgba(0, 0, 0, 0)" });
     await expect(page.locator("#btn-studio-theme-stealth")).toBeVisible();
@@ -56,26 +66,42 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     await page.fill("#inp-studio-profile-pack-name", "hangar ops master");
     await expect(page.locator("#studio-pack-name-readout")).toHaveText("HANGAR OPS MASTER");
 
-    await page.locator("#studio-company-fleets-section").getByRole("button", { name: "737-800", exact: true }).click();
+    await page
+      .locator("#studio-company-fleets-section")
+      .getByRole("button", { name: "737-800", exact: true })
+      .click();
     await expect(page.locator("#btn-studio-clear-company-fleets")).toBeVisible();
-    const studioLightChipContrast = await computeContrastRatio(page, "#studio-company-fleets-section .studio-choice-chip.active");
+    const studioLightChipContrast = await computeContrastRatio(
+      page,
+      "#studio-company-fleets-section .studio-choice-chip.active"
+    );
     expect(studioLightChipContrast).toBeGreaterThanOrEqual(7);
 
     await page.click("#btn-studio-profile-etops-enabled");
-    await expect(page.locator("#btn-studio-profile-etops-enabled")).toHaveClass(/studio-choice-chip/);
+    await expect(page.locator("#btn-studio-profile-etops-enabled")).toHaveClass(
+      /studio-choice-chip/
+    );
     await page.click("#btn-studio-tab-fleet");
     await expect(page.locator("#btn-studio-add-roster-aircraft")).not.toContainText("+");
     await page.fill("#inp-studio-roster-tail", "N8712M");
     await page.click("#btn-studio-add-roster-aircraft");
     await expect(page.locator("#btn-studio-clear-roster")).toHaveClass(/btn-secondary/);
     await page.click("#btn-studio-fleet-subtab-etops");
-    await expect(page.locator(".studio-utility-footer-row #btn-studio-reset-etops-preset")).toBeVisible();
+    await expect(
+      page.locator(".studio-utility-footer-row #btn-studio-reset-etops-preset")
+    ).toBeVisible();
 
     await page.click("#btn-studio-tab-documents");
-    for (const sel of ["#btn-studio-add-doc-file", "#btn-studio-new-card", "#btn-studio-new-folder"]) {
+    for (const sel of [
+      "#btn-studio-add-doc-file",
+      "#btn-studio-new-card",
+      "#btn-studio-new-folder"
+    ]) {
       await expect(page.locator(sel)).not.toContainText("+");
     }
-    const docsSidebarPos = await page.locator("#studio-tab-panel .studio-master-pane").evaluate((el) => getComputedStyle(el).position);
+    const docsSidebarPos = await page
+      .locator("#studio-tab-panel .studio-master-pane")
+      .evaluate((el) => getComputedStyle(el).position);
     expect(docsSidebarPos).toBe("sticky");
 
     await page.click("#btn-studio-new-card");
@@ -85,16 +111,28 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     await expect(page.locator("#btn-studio-doc-delete")).toHaveClass(/btn-secondary/);
     const autoLinkGeo = await page.locator("#studio-card-autolink-preview").evaluate((el) => {
       const st = getComputedStyle(el);
-      return { left: st.borderLeftWidth, right: st.borderRightWidth, bottom: st.borderBottomWidth, bg: st.backgroundColor };
+      return {
+        left: st.borderLeftWidth,
+        right: st.borderRightWidth,
+        bottom: st.borderBottomWidth,
+        bg: st.backgroundColor
+      };
     });
-    expect(autoLinkGeo).toEqual({ left: "0px", right: "0px", bottom: "0px", bg: "rgba(0, 0, 0, 0)" });
+    expect(autoLinkGeo).toEqual({
+      left: "0px",
+      right: "0px",
+      bottom: "0px",
+      bg: "rgba(0, 0, 0, 0)"
+    });
     await page.fill("#inp-studio-card-body", "VERIFY HYD RESERVOIR QTY");
 
     await page.click("#btn-studio-tab-tasks");
     await expect(page.locator("#btn-studio-new-task")).not.toContainText("+");
     await page.click("#btn-studio-new-task");
     await expect(page.locator("#btn-studio-task-delete")).toHaveClass(/btn-secondary/);
-    const doorOptionTexts = await page.locator("#sel-studio-task-door-picker option").allTextContents();
+    const doorOptionTexts = await page
+      .locator("#sel-studio-task-door-picker option")
+      .allTextContents();
     expect(doorOptionTexts.some((t) => t.includes("BUILT-IN"))).toBe(false);
     expect(doorOptionTexts).toContain("#1 ENG FAN COWLS");
 
@@ -109,7 +147,9 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     await page.click("#btn-studio-download-zip");
     await draftDl;
     await page.click("#btn-studio-proceed-to-audit");
-    const itemCount = await page.locator("#studio-review-queue-list .studio-review-queue-row").count();
+    const itemCount = await page
+      .locator("#studio-review-queue-list .studio-review-queue-row")
+      .count();
     for (let i = 0; i < itemCount; i += 1) {
       await page.locator("#studio-review-queue-list .studio-review-queue-row").nth(i).click();
       await page.click("#btn-studio-review-inspector-mark");
@@ -128,19 +168,35 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     expect(step2Ph ?? "").not.toContain("DLSPACE1");
 
     await expect(page.locator("#btn-studio-print-flyer")).toHaveAttribute("aria-disabled", "true");
-    await expect(page.locator("#studio-flyer-preview")).toContainText("ENTER A VALID HTTPS URL ABOVE TO GENERATE QR");
+    await expect(page.locator("#studio-flyer-preview")).toContainText(
+      "ENTER A VALID HTTPS URL ABOVE TO GENERATE QR"
+    );
 
-    await page.fill("#inp-studio-flyer-pack-url", "https://contoso.sharepoint.com/sites/mx/Shared%20Documents/MasterPack?download=1");
+    await page.fill(
+      "#inp-studio-flyer-pack-url",
+      "https://contoso.sharepoint.com/sites/mx/Shared%20Documents/MasterPack?download=1"
+    );
     await expect(page.locator("#studio-flyer-pack-url-error")).toHaveText("");
     await expect(page.locator("#studio-flyer-pack-url-hint")).toBeVisible();
-    await expect(page.locator("#studio-flyer-pack-url-hint")).toContainText("Link opens in browser");
+    await expect(page.locator("#studio-flyer-pack-url-hint")).toContainText(
+      "Link opens in browser"
+    );
     await expect(page.locator("#studio-flyer-preview canvas")).toHaveCount(1);
-    await expect(page.locator("#btn-studio-print-flyer")).not.toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator("#btn-studio-print-flyer")).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
 
-    await page.fill("#inp-studio-flyer-pack-url", "https://intranet.airline-ops.example/packs/hangar-ops.zip");
+    await page.fill(
+      "#inp-studio-flyer-pack-url",
+      "https://intranet.airline-ops.example/packs/hangar-ops.zip"
+    );
     await expect(page.locator("#studio-flyer-pack-url-hint")).toBeHidden();
 
-    await page.fill("#inp-studio-flyer-pack-url", "http://intranet.airline-ops.example/packs/hangar-ops.zip");
+    await page.fill(
+      "#inp-studio-flyer-pack-url",
+      "http://intranet.airline-ops.example/packs/hangar-ops.zip"
+    );
     await expect(page.locator("#studio-flyer-pack-url-error")).not.toHaveText("");
     await expect(page.locator("#btn-studio-print-flyer")).toHaveAttribute("aria-disabled", "true");
 
@@ -199,7 +255,10 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     await checkMyFleetsUnderline("MY FLEETS unlocked underline");
     await holdElementWithMouse(
       page,
-      page.locator(".profile-collapsible-card").filter({ hasText: "MY FLEETS" }).locator(".profile-card-lock-btn")
+      page
+        .locator(".profile-collapsible-card")
+        .filter({ hasText: "MY FLEETS" })
+        .locator(".profile-card-lock-btn")
     );
     await checkMyFleetsUnderline("MY FLEETS padlocked underline");
 
@@ -228,12 +287,15 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
           noSvgMask: !before.maskImage || before.maskImage === "none",
           inkColor: cs.color,
           expectedInk,
-          alignedRow: Math.abs((wmRect.top + wmRect.bottom) / 2 - (qRect.top + qRect.bottom) / 2) <= 3
+          alignedRow:
+            Math.abs((wmRect.top + wmRect.bottom) / 2 - (qRect.top + qRect.bottom) / 2) <= 3
         };
       });
       expect(wordmarkInfo.hasWordmarkFont, `Chakra Petch DownLockWordmark @ ${theme}`).toBe(true);
       expect(wordmarkInfo.noSvgMask, `no retired SVG mask @ ${theme}`).toBe(true);
-      expect(wordmarkInfo.inkColor, `monochrome var(--text-primary) @ ${theme}`).toBe(wordmarkInfo.expectedInk);
+      expect(wordmarkInfo.inkColor, `monochrome var(--text-primary) @ ${theme}`).toBe(
+        wordmarkInfo.expectedInk
+      );
       expect(wordmarkInfo.alignedRow, `360px alignment @ ${theme}`).toBe(true);
       await expect(page.locator("#page-home .ac-plane-divider-img")).toBeVisible();
       await expectZeroOverflow(page, `HOME 360x800 @ ${theme}`);
@@ -243,8 +305,13 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
     await page.click("#btn-theme-light");
     await page.click("#rail-btn-home");
     const lightPhInfo = await page.evaluate(() => {
-      const inp = document.querySelector<HTMLInputElement>("#page-home .notepad-composer-row input")!;
-      return { phColor: getComputedStyle(inp, "::placeholder").color, valColor: getComputedStyle(inp).color };
+      const inp = document.querySelector<HTMLInputElement>(
+        "#page-home .notepad-composer-row input"
+      )!;
+      return {
+        phColor: getComputedStyle(inp, "::placeholder").color,
+        valColor: getComputedStyle(inp).color
+      };
     });
     expect(lightPhInfo.phColor).not.toBe(lightPhInfo.valColor);
 
@@ -260,19 +327,28 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
 
     await page.click("#rail-btn-home");
     await page.click("#page-home .notepad-collapse-head .btn-notepad-cam");
-    await page.waitForFunction(() => (document.querySelector(".cam-video") as HTMLVideoElement | null)?.videoWidth);
+    await page.waitForFunction(
+      () => (document.querySelector(".cam-video") as HTMLVideoElement | null)?.videoWidth
+    );
     await page.click(".cam-shutter-btn");
     await page.locator("#page-home .photo-thumb-btn").first().click();
-    const photoFilter = await page.locator(".photo-viewer-img").evaluate((el) => getComputedStyle(el).filter);
+    const photoFilter = await page
+      .locator(".photo-viewer-img")
+      .evaluate((el) => getComputedStyle(el).filter);
     expect(photoFilter).toBe("none");
     await page.click(".modal-close-x");
 
-    const qrPng = await buildQrPngBuffer(page, "https://contoso.sharepoint.com/sites/mx/Shared%20Documents/MasterPack?download=1");
+    const qrPng = await buildQrPngBuffer(
+      page,
+      "https://contoso.sharepoint.com/sites/mx/Shared%20Documents/MasterPack?download=1"
+    );
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-scan-qr");
     const fcPromise = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "SCAN FROM PHOTO", exact: true }).click();
-    await (await fcPromise).setFiles({ name: "pack-url.png", mimeType: "image/png", buffer: qrPng });
+    await (
+      await fcPromise
+    ).setFiles({ name: "pack-url.png", mimeType: "image/png", buffer: qrPng });
     await expect(page.locator(".modal-title").last()).toHaveText("EXTERNAL LIBRARY .ZIP");
     await expect(page.locator(".qr-zip-confirm-details")).toContainText("contoso.sharepoint.com");
     await page.locator(".modal-box button", { hasText: "CANCEL" }).last().click();
@@ -287,7 +363,10 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       await page.click('.toolbox-tool-card[data-tool-id="units"]');
       const torqueChipSel = '[data-unit-category="torque"].tool-chip-btn.active';
       await expect(page.locator(torqueChipSel)).toBeVisible();
-      expect(await computeContrastRatio(page, torqueChipSel), `TORQUE >= 7:1 @ ${theme}`).toBeGreaterThanOrEqual(7);
+      expect(
+        await computeContrastRatio(page, torqueChipSel),
+        `TORQUE >= 7:1 @ ${theme}`
+      ).toBeGreaterThanOrEqual(7);
       await page.click(".modal-close-x");
 
       await page.click('.toolbox-tool-card[data-tool-id="calc"]');
@@ -297,8 +376,12 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
           const st = getComputedStyle(document.querySelector(`[data-calc-key="${k}"]`)!);
           return `${st.backgroundColor}|${st.color}`;
         };
-        const digitSet = new Set(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "."].map(readKey));
-        const opSet = new Set(["C", "BKSP", "%", "\u00f7", "\u00d7", "\u2212", "+", "SIGN"].map(readKey));
+        const digitSet = new Set(
+          ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "."].map(readKey)
+        );
+        const opSet = new Set(
+          ["C", "BKSP", "%", "\u00f7", "\u00d7", "\u2212", "+", "SIGN"].map(readKey)
+        );
         return {
           digits: digitSet.size,
           ops: opSet.size,
@@ -351,7 +434,9 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       const colDelta = await page.evaluate(() => {
         const heads = Array.from(document.querySelectorAll(".cb-table-head-grid > .cb-head-cell"));
         const cells = Array.from(document.querySelectorAll(".cb-row-main-grid > .cb-cell"));
-        return heads.map((h, i) => Math.abs(h.getBoundingClientRect().left - cells[i]!.getBoundingClientRect().left));
+        return heads.map((h, i) =>
+          Math.abs(h.getBoundingClientRect().left - cells[i]!.getBoundingClientRect().left)
+        );
       });
       expect(colDelta.length).toBeGreaterThanOrEqual(3);
       for (const d of colDelta) {
@@ -371,7 +456,9 @@ test.describe("Build Queue #37 — Studio DARK/LIGHT Polish, STEALTH OLED Swap &
       await page.setViewportSize({ width: vp.width, height: vp.height });
       if (vp.compact) await page.click("#tab-comms-chat");
       const zeroMsgGeo = await page.evaluate(
-        () => window.innerHeight - document.querySelector("#page-comms .comms-composer")!.getBoundingClientRect().bottom
+        () =>
+          window.innerHeight -
+          document.querySelector("#page-comms .comms-composer")!.getBoundingClientRect().bottom
       );
       expect(zeroMsgGeo, `0-msg bottom pin @ ${vp.name}`).toBeGreaterThanOrEqual(0);
       expect(zeroMsgGeo, `0-msg bottom pin tight @ ${vp.name}`).toBeLessThanOrEqual(28);

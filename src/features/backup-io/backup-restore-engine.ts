@@ -111,20 +111,14 @@ import {
   applyCompanyPackRestore,
   type CompanyPackTaskConflictResolution
 } from "@features/backup-io/pack-restore";
-import {
-  inspectBackupFile,
-  type InspectedBackupPackage
-} from "@features/backup-io/backup-inspect";
+import { inspectBackupFile, type InspectedBackupPackage } from "@features/backup-io/backup-inspect";
 import {
   pickSafeImportedProfilePreferences,
   sanitizeFavoritesForRestore,
   sanitizeWorkHistoryForRestore,
   type SafeProfilePreferencePatch
 } from "@features/backup-io/backup-schemas";
-import {
-  IDB_STORES,
-  type IdbStoreName
-} from "@shared/config/constants";
+import { IDB_STORES, type IdbStoreName } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId, sha256Hex } from "@shared/lib/format";
@@ -202,7 +196,9 @@ function sanitizeCardOrBinaryDocMeta(params: {
       : {}),
     ...(packId ? { packId } : {}),
     ...(packItemId ? { packItemId } : {}),
-    notes: String(params.rawMeta.notes ?? "").trim().slice(0, 2_000),
+    notes: String(params.rawMeta.notes ?? "")
+      .trim()
+      .slice(0, 2_000),
     cardBody:
       params.kind === "card"
         ? normalizeQuickRefCardBody(String(params.rawMeta.cardBody ?? ""), 20_000)
@@ -259,7 +255,12 @@ export async function applyInspectedBackup(
   let aircraftResolution: AircraftConflictResolution = "keep_both";
   const hasIncomingOpenAircraft = Array.isArray(pkg.workspace?.openAircraft);
   if (hasIncomingOpenAircraft) {
-    const probeAc = planAircraftTabsRestore(pkg.workspace!.openAircraft!, existingTabs, "keep_both", nowMs);
+    const probeAc = planAircraftTabsRestore(
+      pkg.workspace!.openAircraft!,
+      existingTabs,
+      "keep_both",
+      nowMs
+    );
     if (probeAc.requiresConfirm && options.resolveAircraftConflict) {
       const choice = await options.resolveAircraftConflict(probeAc.conflictReasons);
       if (choice === "cancel") return cancelledSummary;
@@ -274,7 +275,12 @@ export async function applyInspectedBackup(
         ? planTaskTemplatesRestore(rawIncomingTasks, existingTasks, taskResolution)
         : null;
     const plannedAircraft = hasIncomingOpenAircraft
-      ? planAircraftTabsRestore(pkg.workspace!.openAircraft!, existingTabs, aircraftResolution, nowMs)
+      ? planAircraftTabsRestore(
+          pkg.workspace!.openAircraft!,
+          existingTabs,
+          aircraftResolution,
+          nowMs
+        )
       : null;
 
     const currentProfile = getProfile();
@@ -284,13 +290,19 @@ export async function applyInspectedBackup(
 
     let nextCertCards: CertificationCardRecord[] = [...currentProfile.certifications];
     let droppedCertIds: string[] = [];
-    if (pkg.workspace?.profile && (incomingCerts !== undefined || safePatch.runTaxiExp !== undefined)) {
+    if (
+      pkg.workspace?.profile &&
+      (incomingCerts !== undefined || safePatch.runTaxiExp !== undefined)
+    ) {
       nextCertCards = mergeImportedCertificationCards(
         currentProfile.certifications,
         incomingCerts,
         safePatch.runTaxiExp
       );
-      droppedCertIds = collectDroppedCustomCertCardIds(currentProfile.certifications, nextCertCards);
+      droppedCertIds = collectDroppedCustomCertCardIds(
+        currentProfile.certifications,
+        nextCertCards
+      );
     }
 
     if (pkg.walletPhotos.length > 0) {
@@ -303,7 +315,11 @@ export async function applyInspectedBackup(
       nextCertCards = nextCertCards.map((card) => {
         const sides = photoSides.get(card.id);
         return sides
-          ? { ...card, hasFront: card.hasFront || sides.has("front"), hasBack: card.hasBack || sides.has("back") }
+          ? {
+              ...card,
+              hasFront: card.hasFront || sides.has("front"),
+              hasBack: card.hasBack || sides.has("back")
+            }
           : card;
       });
     }
@@ -311,7 +327,8 @@ export async function applyInspectedBackup(
     const docKey = (
       m: { readonly packId?: string | undefined; readonly kind: string; readonly title: string },
       sha: string
-    ): string => `${m.packId ?? ""}|${m.kind === "card" ? m.title.trim().toUpperCase() : ""}|${sha}`;
+    ): string =>
+      `${m.packId ?? ""}|${m.kind === "card" ? m.title.trim().toUpperCase() : ""}|${sha}`;
 
     const existingBySha = new Map<string, LocalDocumentMeta>();
     for (const d of getAllDocuments()) {
@@ -325,7 +342,8 @@ export async function applyInspectedBackup(
 
     const rollbackStagedOpfs = async (): Promise<void> => {
       for (const p of stagedNewOpfsPaths) await deleteLocalBinary(p).catch(() => {});
-      for (const b of overwrittenOpfsBackups) await writeLocalBinary(b.path, b.prevBytes).catch(() => {});
+      for (const b of overwrittenOpfsBackups)
+        await writeLocalBinary(b.path, b.prevBytes).catch(() => {});
     };
 
     try {
@@ -341,7 +359,7 @@ export async function applyInspectedBackup(
         const item = pkg.docs[i]!;
         mappedFolderId =
           typeof item.meta.folderId === "string" && item.meta.folderId
-            ? plannedFolders.remap.get(item.meta.folderId) ?? null
+            ? (plannedFolders.remap.get(item.meta.folderId) ?? null)
             : null;
 
         if (item.meta.kind === "card") {
@@ -357,7 +375,8 @@ export async function applyInspectedBackup(
             nowMs: nowMs + i
           });
           const rawSha = typeof item.meta.sha256 === "string" ? item.meta.sha256.trim() : "";
-          const cardDigest = rawSha || (await sha256Hex(new TextEncoder().encode(baseCard.cardBody)));
+          const cardDigest =
+            rawSha || (await sha256Hex(new TextEncoder().encode(baseCard.cardBody)));
           const key = docKey(baseCard, cardDigest);
           if (adoptExistingDup(existingBySha.get(key))) continue;
           const finalizedCard: LocalDocumentMeta = {
@@ -374,7 +393,11 @@ export async function applyInspectedBackup(
         if (!item.bytes) continue;
         const digest = await sha256Hex(item.bytes);
         const binKey = docKey(
-          { packId: sanitizeOptionalPackId(item.meta.packId), kind: item.meta.kind, title: item.meta.title },
+          {
+            packId: sanitizeOptionalPackId(item.meta.packId),
+            kind: item.meta.kind,
+            title: item.meta.title
+          },
           digest
         );
         if (adoptExistingDup(existingBySha.get(binKey))) continue;
@@ -466,11 +489,18 @@ export async function applyInspectedBackup(
           doneAt: inc.doneAt > 0 ? Math.floor(inc.doneAt) : 0
         });
       }
-      nextHomeRecord = { ...curHome, id: "home", notes: Array.from(noteMap.values()), updatedAt: nowMs };
+      nextHomeRecord = {
+        ...curHome,
+        id: "home",
+        notes: Array.from(noteMap.values()),
+        updatedAt: nowMs
+      };
     }
 
-    const nextFavorites = ws?.favorites !== undefined ? sanitizeFavoritesForRestore(ws.favorites) : null;
-    const nextWorkHistory = ws?.workHistory !== undefined ? sanitizeWorkHistoryForRestore(ws.workHistory) : null;
+    const nextFavorites =
+      ws?.favorites !== undefined ? sanitizeFavoritesForRestore(ws.favorites) : null;
+    const nextWorkHistory =
+      ws?.workHistory !== undefined ? sanitizeWorkHistoryForRestore(ws.workHistory) : null;
     const nextProfileSingleton: ProfilePreferences | null = ws?.profile
       ? {
           ...currentProfile,
@@ -494,16 +524,36 @@ export async function applyInspectedBackup(
       present ? { key, ...body(), updatedAt: nowMs } : null;
     const profilePrefRecords: unknown[] = [
       nextProfileSingleton,
-      prefRec(ws?.toolLayout !== undefined, "tool_layout_v1", () => sanitizeToolLayout(ws!.toolLayout!)),
-      prefRec(ws?.workScreenTips !== undefined, WORK_TIPS_IDB_KEY, () => ({ mode: sanitizeWorkScreenTipsMode(ws!.workScreenTips!) })),
-      prefRec(ws?.quickPings !== undefined, QUICK_PINGS_IDB_KEY, () => ({ chips: sanitizeQuickPingList(ws!.quickPings!, true) })),
-      prefRec(ws?.customCalcs !== undefined, CUSTOM_CALCS_IDB_KEY, () => ({ items: sanitizeCustomCalcList(ws!.customCalcs!) })),
-      prefRec(ws?.toolPresets !== undefined, TOOL_PRESETS_IDB_KEY, () => sanitizeToolPresetsSnapshot(ws!.toolPresets!, false)),
-      prefRec(ws?.phoneBook !== undefined, PHONE_BOOK_IDB_KEY, () => ({ items: sanitizePhoneBookForRestore(ws!.phoneBook!) })),
-      prefRec(ws?.quickLinks !== undefined, QUICK_LINKS_IDB_KEY, () => ({ items: sanitizeQuickLinksForRestore(ws!.quickLinks!) })),
-      prefRec(ws?.phoneLinksPackMeta !== undefined, PHONE_LINKS_PACK_META_IDB_KEY, () => ({ packs: sanitizePhoneLinksPackMetaForRestore(ws!.phoneLinksPackMeta!) })),
+      prefRec(ws?.toolLayout !== undefined, "tool_layout_v1", () =>
+        sanitizeToolLayout(ws!.toolLayout!)
+      ),
+      prefRec(ws?.workScreenTips !== undefined, WORK_TIPS_IDB_KEY, () => ({
+        mode: sanitizeWorkScreenTipsMode(ws!.workScreenTips!)
+      })),
+      prefRec(ws?.quickPings !== undefined, QUICK_PINGS_IDB_KEY, () => ({
+        chips: sanitizeQuickPingList(ws!.quickPings!, true)
+      })),
+      prefRec(ws?.customCalcs !== undefined, CUSTOM_CALCS_IDB_KEY, () => ({
+        items: sanitizeCustomCalcList(ws!.customCalcs!)
+      })),
+      prefRec(ws?.toolPresets !== undefined, TOOL_PRESETS_IDB_KEY, () =>
+        sanitizeToolPresetsSnapshot(ws!.toolPresets!, false)
+      ),
+      prefRec(ws?.phoneBook !== undefined, PHONE_BOOK_IDB_KEY, () => ({
+        items: sanitizePhoneBookForRestore(ws!.phoneBook!)
+      })),
+      prefRec(ws?.quickLinks !== undefined, QUICK_LINKS_IDB_KEY, () => ({
+        items: sanitizeQuickLinksForRestore(ws!.quickLinks!)
+      })),
+      prefRec(ws?.phoneLinksPackMeta !== undefined, PHONE_LINKS_PACK_META_IDB_KEY, () => ({
+        packs: sanitizePhoneLinksPackMetaForRestore(ws!.phoneLinksPackMeta!)
+      })),
       prefRec(ws?.companyWeatherAlerts !== undefined, COMPANY_WEATHER_ALERTS_IDB_KEY, () => ({
-        items: sanitizeCompanyWeatherAlertsForRestore(ws!.companyWeatherAlerts!, ws?.phoneLinksPackMeta?.[0]?.packId, nowMs)
+        items: sanitizeCompanyWeatherAlertsForRestore(
+          ws!.companyWeatherAlerts!,
+          ws?.phoneLinksPackMeta?.[0]?.packId,
+          nowMs
+        )
       })),
       nextCompanyRoster,
       nextCompanyEtopsPrefs,

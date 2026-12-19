@@ -84,9 +84,7 @@ export class CrewSpaceDO implements DurableObject {
   }
 
   public async fetch(request: Request): Promise<Response> {
-    return runObservedDoFetch("CrewSpaceDO", request, () =>
-      this.handleFetch(request)
-    );
+    return runObservedDoFetch("CrewSpaceDO", request, () => this.handleFetch(request));
   }
 
   private getMeta(): CrewSpaceMetaSqlRow | undefined {
@@ -151,12 +149,9 @@ export class CrewSpaceDO implements DurableObject {
 
     const alreadyCounted = Boolean(
       passId &&
-        this.ctx.storage.sql
-          .exec<SpaceJoinEventSqlRow>(
-            "SELECT * FROM space_join_events WHERE pass_id = ?",
-            passId
-          )
-          .toArray()[0]
+      this.ctx.storage.sql
+        .exec<SpaceJoinEventSqlRow>("SELECT * FROM space_join_events WHERE pass_id = ?", passId)
+        .toArray()[0]
     );
     if (!alreadyCounted) {
       const joins30d =
@@ -207,10 +202,7 @@ export class CrewSpaceDO implements DurableObject {
     if (path === "/member-check" && request.method === "GET") {
       const passId = (url.searchParams.get("passId") ?? "").trim().toUpperCase();
       const row = this.ctx.storage.sql
-        .exec<SpaceMemberSqlRow>(
-          "SELECT * FROM space_members WHERE pass_id = ?",
-          passId
-        )
+        .exec<SpaceMemberSqlRow>("SELECT * FROM space_members WHERE pass_id = ?", passId)
         .toArray()[0];
       return jsonResponse({ member: Boolean(row) });
     }
@@ -226,15 +218,19 @@ export class CrewSpaceDO implements DurableObject {
       };
       const existing = this.getMeta();
       if (existing) {
-        return jsonResponse(
-          { ok: false, error: "SPACE ALREADY EXISTS", code: "CONFLICT" },
-          409
-        );
+        return jsonResponse({ ok: false, error: "SPACE ALREADY EXISTS", code: "CONFLICT" }, 409);
       }
       const now = typeof b.nowMs === "number" ? b.nowMs : Date.now();
-      const spaceId = String(b.spaceId ?? "").trim().toUpperCase();
-      const name = String(b.name ?? "CREW SPACE").trim().slice(0, 48) || "CREW SPACE";
-      const creatorPassId = String(b.creatorPassId ?? "").trim().toUpperCase();
+      const spaceId = String(b.spaceId ?? "")
+        .trim()
+        .toUpperCase();
+      const name =
+        String(b.name ?? "CREW SPACE")
+          .trim()
+          .slice(0, 48) || "CREW SPACE";
+      const creatorPassId = String(b.creatorPassId ?? "")
+        .trim()
+        .toUpperCase();
       const inviteHash = String(b.inviteHash ?? "").trim();
 
       this.ctx.storage.sql.exec(
@@ -330,7 +326,9 @@ export class CrewSpaceDO implements DurableObject {
         );
       }
       const now = typeof b.nowMs === "number" ? b.nowMs : Date.now();
-      const passId = String(b.passId ?? "").trim().toUpperCase();
+      const passId = String(b.passId ?? "")
+        .trim()
+        .toUpperCase();
       this.ctx.storage.sql.exec(
         "DELETE FROM space_join_events WHERE joined_at < ?",
         now - ACTIVE_DEVICE_WINDOW_MS
@@ -354,10 +352,7 @@ export class CrewSpaceDO implements DurableObject {
         now
       );
       const existingJoin = this.ctx.storage.sql
-        .exec<SpaceJoinEventSqlRow>(
-          "SELECT * FROM space_join_events WHERE pass_id = ?",
-          passId
-        )
+        .exec<SpaceJoinEventSqlRow>("SELECT * FROM space_join_events WHERE pass_id = ?", passId)
         .toArray()[0];
       if (!existingJoin) {
         this.ctx.storage.sql.exec(
@@ -391,7 +386,9 @@ export class CrewSpaceDO implements DurableObject {
           404
         );
       }
-      const callerPassId = String(b.callerPassId ?? "").trim().toUpperCase();
+      const callerPassId = String(b.callerPassId ?? "")
+        .trim()
+        .toUpperCase();
       if (!callerPassId || callerPassId !== meta.creator_pass_id) {
         return jsonResponse(
           {
@@ -405,9 +402,7 @@ export class CrewSpaceDO implements DurableObject {
       }
       const now = typeof b.nowMs === "number" ? b.nowMs : Date.now();
       const graceDays =
-        typeof b.graceDays === "number"
-          ? Math.max(0, Math.min(90, Math.floor(b.graceDays)))
-          : 7;
+        typeof b.graceDays === "number" ? Math.max(0, Math.min(90, Math.floor(b.graceDays))) : 7;
       const nextVer = (Number(meta.space_ver) || 1) + 1;
       const prevHash = graceDays > 0 ? meta.invite_hash : null;
       const graceUntil = graceDays > 0 ? now + graceDays * 86_400_000 : null;
@@ -435,12 +430,11 @@ export class CrewSpaceDO implements DurableObject {
     // 6. Leave BYOP Space
     if (path === "/leave" && request.method === "POST") {
       const b = (await request.json().catch(() => ({}))) as { passId?: string };
-      const passId = String(b.passId ?? "").trim().toUpperCase();
+      const passId = String(b.passId ?? "")
+        .trim()
+        .toUpperCase();
       if (passId) {
-        this.ctx.storage.sql.exec(
-          "DELETE FROM space_members WHERE pass_id = ?",
-          passId
-        );
+        this.ctx.storage.sql.exec("DELETE FROM space_members WHERE pass_id = ?", passId);
       }
       return jsonResponse({ ok: true });
     }
@@ -449,18 +443,13 @@ export class CrewSpaceDO implements DurableObject {
     if (path === "/active-space" && request.method === "GET") {
       const passId = (url.searchParams.get("passId") ?? "").trim().toUpperCase();
       const row = this.ctx.storage.sql
-        .exec<PassActiveSpaceSqlRow>(
-          "SELECT * FROM pass_active_space WHERE pass_id = ?",
-          passId
-        )
+        .exec<PassActiveSpaceSqlRow>("SELECT * FROM pass_active_space WHERE pass_id = ?", passId)
         .toArray()[0];
       if (!row) {
         return jsonResponse({ found: false });
       }
       const st: CrewSpaceType =
-        row.space_type === "BYOP" || row.space_type === "SPONSORED"
-          ? row.space_type
-          : "PERSONAL";
+        row.space_type === "BYOP" || row.space_type === "SPONSORED" ? row.space_type : "PERSONAL";
       return jsonResponse({
         found: true,
         activeSpaceId: row.active_space_id,
@@ -478,12 +467,12 @@ export class CrewSpaceDO implements DurableObject {
         spaceVer?: number;
         nowMs?: number;
       };
-      const passId = String(b.passId ?? "").trim().toUpperCase();
+      const passId = String(b.passId ?? "")
+        .trim()
+        .toUpperCase();
       const activeSpaceId = String(b.activeSpaceId ?? `personal:${passId}`).trim();
       const spaceType: CrewSpaceType =
-        b.spaceType === "BYOP" || b.spaceType === "SPONSORED"
-          ? b.spaceType
-          : "PERSONAL";
+        b.spaceType === "BYOP" || b.spaceType === "SPONSORED" ? b.spaceType : "PERSONAL";
       const spaceVer = Math.max(1, Math.floor(Number(b.spaceVer) || 1));
       const now = typeof b.nowMs === "number" ? b.nowMs : Date.now();
 

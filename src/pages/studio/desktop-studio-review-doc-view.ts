@@ -134,8 +134,8 @@ export function renderStudioReviewDocBody(params: {
   }
   addDocRow(
     "NOTES",
-    leftDoc ? (leftDoc.notes || "NONE") : null,
-    rightDoc ? (rightDoc.notes || "NONE") : null
+    leftDoc ? leftDoc.notes || "NONE" : null,
+    rightDoc ? rightDoc.notes || "NONE" : null
   );
 
   if (refDoc.kind === "card") {
@@ -155,7 +155,12 @@ export function renderStudioReviewDocBody(params: {
       rowPrefix: "LINE"
     });
 
-    const chipHost = studioEl("div", "studio-detail-pane", undefined, "studio-review-card-chips-host");
+    const chipHost = studioEl(
+      "div",
+      "studio-detail-pane",
+      undefined,
+      "studio-review-card-chips-host"
+    );
     const renderChipsWith = (tokenize: (raw: string) => LinkedCardToken[]): boolean => {
       chipHost.textContent = "";
       return appendSplitChipSetRow({
@@ -233,8 +238,18 @@ export function renderStudioReviewDocBody(params: {
       ? "btn-studio-review-preview-pdf"
       : "btn-studio-review-preview-image";
 
-  const actionBar = studioEl("div", "studio-inline-actions", undefined, "studio-review-binary-action-bar");
-  const stageHost = studioEl("div", "studio-detail-pane", undefined, "studio-review-binary-stage-host");
+  const actionBar = studioEl(
+    "div",
+    "studio-inline-actions",
+    undefined,
+    "studio-review-binary-action-bar"
+  );
+  const stageHost = studioEl(
+    "div",
+    "studio-detail-pane",
+    undefined,
+    "studio-review-binary-stage-host"
+  );
   const launchBtn = studioBtn(
     actionLabel,
     isDualCompare ? "btn-primary" : "btn-secondary",

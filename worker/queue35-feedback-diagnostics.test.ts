@@ -182,9 +182,7 @@ describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard,
       reportCode: string;
     };
     expect(okJson.ok).toBe(true);
-    expect(okJson.reportCode).toMatch(
-      /^DL-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/
-    );
+    expect(okJson.reportCode).toMatch(/^DL-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
 
     // 4. Rate limit check (> 10 submissions/min from same IP + device -> 429)
     let hit429 = false;
@@ -211,10 +209,7 @@ describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard,
     expect(hit429).toBe(true);
 
     // 5. Unlock Owner Admin (3FA) and verify stored item was scrubbed server-side
-    const totp = await computeTotpCode(
-      TEST_TOTP_BASE32,
-      Math.floor(fakeNow / 30_000)
-    );
+    const totp = await computeTotpCode(TEST_TOTP_BASE32, Math.floor(fakeNow / 30_000));
     const loginRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/login", {
         method: "POST",
@@ -250,9 +245,7 @@ describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard,
     const inboxData = (await inboxRes.json()) as {
       items: Array<Record<string, unknown>>;
     };
-    const storedBug = inboxData.items.find(
-      (it) => it.reportCode === okJson.reportCode
-    );
+    const storedBug = inboxData.items.find((it) => it.reportCode === okJson.reportCode);
     expect(storedBug).toBeDefined();
     const serialized = JSON.stringify(storedBug);
     for (const secret of [
@@ -327,8 +320,6 @@ describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard,
       items: Array<{ description?: string }>;
     };
     expect(p2.items).toHaveLength(50);
-    expect(p2.items[p2.items.length - 1]?.description).toBe(
-      "RETENTION_ENTRY_11"
-    );
+    expect(p2.items[p2.items.length - 1]?.description).toBe("RETENTION_ENTRY_11");
   });
 });

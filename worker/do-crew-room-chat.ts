@@ -1,10 +1,7 @@
 import { evaluateUnifiedTenantPolicy } from "./auth";
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import type { CompactPolicyMapDto } from "./types";
-import {
-  upsertCrewContributors,
-  type StoredAircraftState
-} from "./do-crew-room-helpers";
+import { upsertCrewContributors, type StoredAircraftState } from "./do-crew-room-helpers";
 import {
   checkRoomMessageRateLimit,
   sanitizeWorkerQuickPingPayload,
@@ -16,11 +13,7 @@ import {
   type HubChatMessageMeta,
   type SocketAttachment
 } from "./do-crew-room-ws";
-import {
-  CHAT_RETENTION_MS,
-  MAX_ROOM_STORED_MESSAGES,
-  type WorkerEnv
-} from "./types";
+import { CHAT_RETENTION_MS, MAX_ROOM_STORED_MESSAGES, type WorkerEnv } from "./types";
 
 export interface ChatRow extends Record<string, SqlStorageValue> {
   id: string;
@@ -68,19 +61,13 @@ export function initCrewRoomSqlTables(sql: SqlStorage): void {
   `);
 }
 
-export function pruneExpiredRoomChatMessages(
-  sql: SqlStorage,
-  nowMs = Date.now()
-): void {
+export function pruneExpiredRoomChatMessages(sql: SqlStorage, nowMs = Date.now()): void {
   const cutoff = nowMs - CHAT_RETENTION_MS;
   sql.exec("DELETE FROM messages WHERE ts < ?", cutoff);
   sql.exec("DELETE FROM message_pings WHERE ts < ?", cutoff);
 }
 
-export function readRecentRoomMessages(
-  sql: SqlStorage,
-  nowMs = Date.now()
-): RoomChatMessageDto[] {
+export function readRecentRoomMessages(sql: SqlStorage, nowMs = Date.now()): RoomChatMessageDto[] {
   pruneExpiredRoomChatMessages(sql, nowMs);
   const rows = sql
     .exec<ChatRow>(
@@ -88,17 +75,10 @@ export function readRecentRoomMessages(
     )
     .toArray()
     .reverse();
-  const pingRows = sql
-    .exec<PingRow>("SELECT id, color FROM message_pings")
-    .toArray();
+  const pingRows = sql.exec<PingRow>("SELECT id, color FROM message_pings").toArray();
   const pingMap = new Map<string, WorkerQuickPingColor>();
   for (const p of pingRows) {
-    if (
-      p.color === "neutral" ||
-      p.color === "green" ||
-      p.color === "amber" ||
-      p.color === "red"
-    ) {
+    if (p.color === "neutral" || p.color === "green" || p.color === "amber" || p.color === "red") {
       pingMap.set(p.id, p.color);
     }
   }
@@ -149,7 +129,10 @@ export function persistIncomingRoomChatMessage(params: {
     cleanText = validated.text;
     pingColor = validated.color;
   } else {
-    cleanText = String(msg.text ?? "").trim().toUpperCase().slice(0, 800);
+    cleanText = String(msg.text ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 800);
     if (!cleanText) {
       return { status: "ignored" };
     }
@@ -177,9 +160,7 @@ export function persistIncomingRoomChatMessage(params: {
     "DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY ts DESC LIMIT ?)",
     MAX_ROOM_STORED_MESSAGES
   );
-  sql.exec(
-    "DELETE FROM message_pings WHERE id NOT IN (SELECT id FROM messages)"
-  );
+  sql.exec("DELETE FROM message_pings WHERE id NOT IN (SELECT id FROM messages)");
 
   return {
     status: "persisted",
@@ -375,9 +356,7 @@ export async function ejectRevokedRoomSockets(params: {
       lastStation = att.station;
       ejectedAny = true;
       if (revokedSfuSessionId) {
-        params.waitUntil(
-          teardownRevokedSfuSession(params.env, revokedSfuSessionId)
-        );
+        params.waitUntil(teardownRevokedSfuSession(params.env, revokedSfuSessionId));
       }
       try {
         ws.close(4403, check.code.toLowerCase());

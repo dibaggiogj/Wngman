@@ -1,8 +1,5 @@
 import { strToU8 } from "fflate";
-import {
-  MAX_FOLDER_DEPTH,
-  normalizeQuickRefCardBody
-} from "@entities/docs/folders";
+import { MAX_FOLDER_DEPTH, normalizeQuickRefCardBody } from "@entities/docs/folders";
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
 import {
   formatStudioFolderTrail,
@@ -43,11 +40,7 @@ import { ALL_KNOWN_FLEETS, sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize, makeId, sha256Hex } from "@shared/lib/format";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export function formatStudioDocsStatText(pack: StudioWorkspacePack): string {
   const pdfImgCount = pack.documents.filter((d) => d.kind !== "card").length;
@@ -69,9 +62,7 @@ export function renderStudioDocumentsTab(
   const sel = getStudioState().selection;
   const validFolderIds = new Set(pack.folders.map((f) => f.id));
   const activeFolderId =
-    sel.selectedFolderId && validFolderIds.has(sel.selectedFolderId)
-      ? sel.selectedFolderId
-      : null;
+    sel.selectedFolderId && validFolderIds.has(sel.selectedFolderId) ? sel.selectedFolderId : null;
   const activeFolderDepth = getStudioFolderDepth(pack.folders, activeFolderId);
 
   const visibleDocs =
@@ -79,9 +70,7 @@ export function renderStudioDocumentsTab(
       ? pack.documents
       : pack.documents.filter((d) => d.folderId === activeFolderId);
   const selectedDoc =
-    pack.documents.find((d) => d.packItemId === sel.selectedDocId) ??
-    visibleDocs[0] ??
-    null;
+    pack.documents.find((d) => d.packItemId === sel.selectedDocId) ?? visibleDocs[0] ?? null;
 
   const grid = studioEl("div", "studio-workbench-grid");
   const master = studioEl("div", "studio-master-pane");
@@ -93,12 +82,7 @@ export function renderStudioDocumentsTab(
     let lastAddedId: string | null = null;
     for (const file of files) {
       try {
-        const doc = await ingestStudioBinaryFile(
-          pack,
-          file,
-          file.name,
-          activeFolderId
-        );
+        const doc = await ingestStudioBinaryFile(pack, file, file.name, activeFolderId);
         pack.documents = [...pack.documents, doc];
         lastAddedId = doc.packItemId;
         added += 1;
@@ -113,10 +97,7 @@ export function renderStudioDocumentsTab(
     if (added > 0) {
       updateStudioSelection({ selectedDocId: lastAddedId }, true);
       commitStudioPackMutation();
-      showToast(
-        added === 1 ? "ADDED 1 DOCUMENT" : `ADDED ${added} DOCUMENTS`,
-        "success"
-      );
+      showToast(added === 1 ? "ADDED 1 DOCUMENT" : `ADDED ${added} DOCUMENTS`, "success");
     }
   };
 
@@ -253,8 +234,8 @@ export function renderStudioDocumentsTab(
   );
   for (const r of roots) {
     appendFolderRow(r, 1);
-    const subs = [...pack.folders.filter((f) => f.parentId === r.id)].sort(
-      (a, b) => a.name.localeCompare(b.name)
+    const subs = [...pack.folders.filter((f) => f.parentId === r.id)].sort((a, b) =>
+      a.name.localeCompare(b.name)
     );
     for (const s of subs) appendFolderRow(s, 2);
   }
@@ -264,16 +245,24 @@ export function renderStudioDocumentsTab(
   const rowTitleSpans = new Map<string, HTMLElement>();
 
   if (visibleDocs.length === 0) {
-    docsList.appendChild(studioEl("div", "empty-note", "NO DOCUMENTS OR QUICK REF CARDS IN THIS VIEW"));
+    docsList.appendChild(
+      studioEl("div", "empty-note", "NO DOCUMENTS OR QUICK REF CARDS IN THIS VIEW")
+    );
   } else {
     for (const doc of visibleDocs) {
       const btn = studioBtn(
         "",
-        selectedDoc?.packItemId === doc.packItemId ? "studio-select-row active" : "studio-select-row",
+        selectedDoc?.packItemId === doc.packItemId
+          ? "studio-select-row active"
+          : "studio-select-row",
         () => updateStudioSelection({ selectedDocId: doc.packItemId })
       );
       btn.dataset.docId = doc.packItemId;
-      const left = studioEl("span", "studio-row-primary", doc.pinned ? `${doc.title} • PINNED` : doc.title);
+      const left = studioEl(
+        "span",
+        "studio-row-primary",
+        doc.pinned ? `${doc.title} • PINNED` : doc.title
+      );
       rowTitleSpans.set(doc.packItemId, left);
 
       const scopeLabel = doc.allFleets
@@ -290,7 +279,8 @@ export function renderStudioDocumentsTab(
         doc.allFleets,
         doc.etopsScope
       );
-      const ataAndScope = doc.allFleets && doc.ata === "GENERAL" ? "GENERAL" : `${doc.ata} • ${scopeLabel}`;
+      const ataAndScope =
+        doc.allFleets && doc.ata === "GENERAL" ? "GENERAL" : `${doc.ata} • ${scopeLabel}`;
       const right = studioEl(
         "span",
         "studio-row-meta slashed-nums",
@@ -304,7 +294,9 @@ export function renderStudioDocumentsTab(
 
   const detail = studioEl("div", "studio-detail-pane", undefined, "studio-doc-detail-pane");
   if (!selectedDoc) {
-    detail.appendChild(studioEl("div", "empty-note", "SELECT A DOCUMENT OR CREATE A NEW QUICK REF CARD"));
+    detail.appendChild(
+      studioEl("div", "empty-note", "SELECT A DOCUMENT OR CREATE A NEW QUICK REF CARD")
+    );
     grid.append(master, detail);
     paneHost.appendChild(grid);
     return;
@@ -355,7 +347,12 @@ export function renderStudioDocumentsTab(
           ).then(async (file) => {
             if (!file) return;
             try {
-              const ingested = await ingestStudioBinaryFile(pack, file, file.name, latestDoc().folderId);
+              const ingested = await ingestStudioBinaryFile(
+                pack,
+                file,
+                file.name,
+                latestDoc().folderId
+              );
               updateDoc((d) => ({
                 ...d,
                 kind: ingested.kind,
@@ -367,7 +364,11 @@ export function renderStudioDocumentsTab(
               }));
               showToast(`REPLACED FILE FOR ${latestDoc().title}`, "success");
             } catch (err: unknown) {
-              showToast(err instanceof Error ? err.message : "INVALID DOCUMENT FILE", "error", TOAST_NOTICE_MS);
+              showToast(
+                err instanceof Error ? err.message : "INVALID DOCUMENT FILE",
+                "error",
+                TOAST_NOTICE_MS
+              );
             }
           });
         },
@@ -430,14 +431,11 @@ export function renderStudioDocumentsTab(
     selectedDoc.title
   );
   titleInput.addEventListener("input", () => {
-    const clean =
-      sanitizeUpperTitleField(titleInput.value, 80) || selectedDoc.title;
+    const clean = sanitizeUpperTitleField(titleInput.value, 80) || selectedDoc.title;
     const updated = updateDoc((d) => ({ ...d, title: clean }), true);
     const rowSpan = rowTitleSpans.get(updated.packItemId);
     if (rowSpan) {
-      rowSpan.textContent = updated.pinned
-        ? `${updated.title} • PINNED`
-        : updated.title;
+      rowSpan.textContent = updated.pinned ? `${updated.title} • PINNED` : updated.title;
     }
   });
 
@@ -447,16 +445,24 @@ export function renderStudioDocumentsTab(
   });
 
   const folderSelect = studioEl("select", undefined, undefined, "sel-studio-doc-folder");
-  folderSelect.appendChild(Object.assign(studioEl("option", undefined, "DOCUMENTS (ROOT)"), { value: "" }));
+  folderSelect.appendChild(
+    Object.assign(studioEl("option", undefined, "DOCUMENTS (ROOT)"), { value: "" })
+  );
   for (const r of roots) {
     folderSelect.appendChild(Object.assign(studioEl("option", undefined, r.name), { value: r.id }));
-    const subs = [...pack.folders.filter((f) => f.parentId === r.id)].sort((a, b) => a.name.localeCompare(b.name));
+    const subs = [...pack.folders.filter((f) => f.parentId === r.id)].sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
     for (const s of subs) {
-      folderSelect.appendChild(Object.assign(studioEl("option", undefined, `${r.name} › ${s.name}`), { value: s.id }));
+      folderSelect.appendChild(
+        Object.assign(studioEl("option", undefined, `${r.name} › ${s.name}`), { value: s.id })
+      );
     }
   }
   folderSelect.value = selectedDoc.folderId ?? "";
-  folderSelect.addEventListener("change", () => updateDoc((d) => ({ ...d, folderId: folderSelect.value || null })));
+  folderSelect.addEventListener("change", () =>
+    updateDoc((d) => ({ ...d, folderId: folderSelect.value || null }))
+  );
 
   const pinBtn = studioBtn(
     selectedDoc.pinned ? "PINNED" : "OFF",
@@ -518,11 +524,7 @@ export function renderStudioDocumentsTab(
       }
     });
     detail.appendChild(
-      buildStudioLabeledField(
-        "ETOPS APPLICABILITY",
-        "studio-doc-etops-scope-group",
-        scopeEl
-      )
+      buildStudioLabeledField("ETOPS APPLICABILITY", "studio-doc-etops-scope-group", scopeEl)
     );
   }
 
@@ -567,12 +569,14 @@ export function renderStudioDocumentsTab(
     );
   }
 
-  const notesInput = studioTextInput("inp-studio-doc-notes", 240, "REVISION OR APPLICABILITY NOTE", selectedDoc.notes);
+  const notesInput = studioTextInput(
+    "inp-studio-doc-notes",
+    240,
+    "REVISION OR APPLICABILITY NOTE",
+    selectedDoc.notes
+  );
   notesInput.addEventListener("input", () => {
-    updateDoc(
-      (d) => ({ ...d, notes: sanitizeUpperTitleField(notesInput.value, 240) }),
-      true
-    );
+    updateDoc((d) => ({ ...d, notes: sanitizeUpperTitleField(notesInput.value, 240) }), true);
   });
   detail.appendChild(
     buildStudioLabeledField("NOTES (OPTIONAL)", "inp-studio-doc-notes", notesInput)

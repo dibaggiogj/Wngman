@@ -16,17 +16,9 @@ import {
   buildStudioLabeledField,
   buildStudioOrphanFleetBadgeEl
 } from "@pages/studio/studio-tabs-view";
-import {
-  ALL_KNOWN_FLEETS,
-  normalizeFleetCode,
-  sortFleetCodes
-} from "@shared/config/fleets";
+import { ALL_KNOWN_FLEETS, normalizeFleetCode, sortFleetCodes } from "@shared/config/fleets";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 let editingTailKey: string | null = null;
 let addRowEtopsDraft = false;
@@ -40,10 +32,7 @@ export function formatStudioFleetStatText(pack: StudioWorkspacePack): string {
   return `${total} ROSTER TAILS`;
 }
 
-function renderFleetRosterSubTab(
-  host: HTMLElement,
-  pack: StudioWorkspacePack
-): void {
+function renderFleetRosterSubTab(host: HTMLElement, pack: StudioWorkspacePack): void {
   const sel = getStudioState().selection;
   const isByTail = pack.etopsConfig.mode === "by_tail";
   const operatedFleets = sortFleetCodes(pack.companyProfile.companyFleets);
@@ -66,10 +55,7 @@ function renderFleetRosterSubTab(
   bulkBtn.type = "button";
   bulkBtn.id = "btn-studio-roster-bulk-import";
   bulkBtn.className = "btn-secondary btn-with-icon";
-  bulkBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("BULK IMPORT")
-  );
+  bulkBtn.append(createUiIcon("save"), document.createTextNode("BULK IMPORT"));
   bulkBtn.addEventListener("click", () => {
     openStudioBulkFleetImportModal(pack);
   });
@@ -119,22 +105,16 @@ function renderFleetRosterSubTab(
     const newEtopsBtn = document.createElement("button");
     newEtopsBtn.type = "button";
     newEtopsBtn.id = "btn-studio-roster-new-etops";
-    newEtopsBtn.className = addRowEtopsDraft
-      ? "studio-choice-chip active"
-      : "studio-choice-chip";
+    newEtopsBtn.className = addRowEtopsDraft ? "studio-choice-chip active" : "studio-choice-chip";
     newEtopsBtn.textContent = addRowEtopsDraft ? "ETOPS: YES" : "ETOPS: NO";
     newEtopsBtn.setAttribute("aria-pressed", String(addRowEtopsDraft));
     newEtopsBtn.addEventListener("click", () => {
       addRowEtopsDraft = !addRowEtopsDraft;
-      newEtopsBtn.className = addRowEtopsDraft
-        ? "studio-choice-chip active"
-        : "studio-choice-chip";
+      newEtopsBtn.className = addRowEtopsDraft ? "studio-choice-chip active" : "studio-choice-chip";
       newEtopsBtn.textContent = addRowEtopsDraft ? "ETOPS: YES" : "ETOPS: NO";
       newEtopsBtn.setAttribute("aria-pressed", String(addRowEtopsDraft));
     });
-    addGrid.appendChild(
-      buildStudioLabeledField("ETOPS", newEtopsBtn.id, newEtopsBtn)
-    );
+    addGrid.appendChild(buildStudioLabeledField("ETOPS", newEtopsBtn.id, newEtopsBtn));
   }
 
   const addBtn = document.createElement("button");
@@ -142,10 +122,7 @@ function renderFleetRosterSubTab(
   addBtn.id = "btn-studio-add-roster-aircraft";
   addBtn.className = "btn-primary btn-with-icon";
   addBtn.disabled = operatedFleets.length === 0;
-  addBtn.append(
-    createUiIcon("plus"),
-    document.createTextNode("ADD AIRCRAFT")
-  );
+  addBtn.append(createUiIcon("plus"), document.createTextNode("ADD AIRCRAFT"));
   addBtn.addEventListener("click", () => {
     const tail = normalizeAircraftLaunchTail(tailIn.value);
     if (!tail || !/^[A-Z0-9][A-Z0-9-]{1,11}$/.test(tail)) {
@@ -174,18 +151,13 @@ function renderFleetRosterSubTab(
     noseIn.value = "";
     addRowEtopsDraft = false;
     commitStudioPackMutation();
-    showToast(
-      existed ? `UPDATED ${tail} IN ROSTER` : `ADDED ${tail} TO ROSTER`,
-      "success"
-    );
+    showToast(existed ? `UPDATED ${tail} IN ROSTER` : `ADDED ${tail} TO ROSTER`, "success");
   });
   addGrid.appendChild(addBtn);
 
   addSec.append(headBar, addGrid);
   if (operatedFleets.length === 0) {
-    addSec.appendChild(
-      buildEmptyOperatedFleetsHintEl("btn-studio-roster-jump-profile")
-    );
+    addSec.appendChild(buildEmptyOperatedFleetsHintEl("btn-studio-roster-jump-profile"));
   }
   host.appendChild(addSec);
 
@@ -259,11 +231,7 @@ function renderFleetRosterSubTab(
       if (flFilter !== "ALL" && entry.fleet !== flFilter) return false;
       if (etopsOnly && !entry.etops) return false;
       if (!q) return true;
-      return (
-        entry.tail.includes(q) ||
-        (entry.nose ?? "").includes(q) ||
-        entry.fleet.includes(q)
-      );
+      return entry.tail.includes(q) || (entry.nose ?? "").includes(q) || entry.fleet.includes(q);
     });
 
     if (filtered.length === 0) {
@@ -293,9 +261,7 @@ function renderFleetRosterSubTab(
 
     for (const entry of filtered) {
       const row = document.createElement("div");
-      row.className = isByTail
-        ? "studio-roster-grid-row has-etops"
-        : "studio-roster-grid-row";
+      row.className = isByTail ? "studio-roster-grid-row has-etops" : "studio-roster-grid-row";
       row.dataset.rosterTail = entry.tail;
 
       if (editingTailKey === entry.tail) {
@@ -319,9 +285,7 @@ function renderFleetRosterSubTab(
         for (const fl of rowFleets) {
           const opt = document.createElement("option");
           opt.value = fl;
-          opt.textContent = operatedSet.has(fl)
-            ? fl
-            : `${fl} (NOT IN OPERATED FLEETS)`;
+          opt.textContent = operatedSet.has(fl) ? fl : `${fl} (NOT IN OPERATED FLEETS)`;
           editFleetSel.appendChild(opt);
         }
         editFleetSel.value = entry.fleet;
@@ -332,15 +296,11 @@ function renderFleetRosterSubTab(
         if (isByTail) {
           const editEtopsBtn = document.createElement("button");
           editEtopsBtn.type = "button";
-          editEtopsBtn.className = editEtops
-            ? "studio-choice-chip active"
-            : "studio-choice-chip";
+          editEtopsBtn.className = editEtops ? "studio-choice-chip active" : "studio-choice-chip";
           editEtopsBtn.textContent = editEtops ? "ETOPS" : "NON-ETOPS";
           editEtopsBtn.addEventListener("click", () => {
             editEtops = !editEtops;
-            editEtopsBtn.className = editEtops
-              ? "studio-choice-chip active"
-              : "studio-choice-chip";
+            editEtopsBtn.className = editEtops ? "studio-choice-chip active" : "studio-choice-chip";
             editEtopsBtn.textContent = editEtops ? "ETOPS" : "NON-ETOPS";
           });
           row.appendChild(editEtopsBtn);
@@ -377,9 +337,7 @@ function renderFleetRosterSubTab(
             showToast("SELECT A VALID FLEET TYPE", "error", TOAST_NOTICE_MS);
             return;
           }
-          const withoutOld = pack.fleetRoster.filter(
-            (r) => r.tail !== entry.tail
-          );
+          const withoutOld = pack.fleetRoster.filter((r) => r.tail !== entry.tail);
           pack.fleetRoster = dedupeAndSortFleetRoster([
             ...withoutOld,
             {
@@ -422,9 +380,7 @@ function renderFleetRosterSubTab(
       if (isByTail) {
         const etopsToggle = document.createElement("button");
         etopsToggle.type = "button";
-        etopsToggle.className = entry.etops
-          ? "studio-choice-chip active"
-          : "studio-choice-chip";
+        etopsToggle.className = entry.etops ? "studio-choice-chip active" : "studio-choice-chip";
         etopsToggle.dataset.toggleEtopsTail = entry.tail;
         etopsToggle.textContent = entry.etops ? "ETOPS" : "NON-ETOPS";
         etopsToggle.setAttribute("aria-pressed", String(Boolean(entry.etops)));
@@ -455,9 +411,7 @@ function renderFleetRosterSubTab(
       delBtn.textContent = "DELETE";
       delBtn.setAttribute("aria-label", `DELETE ${entry.tail}`);
       delBtn.addEventListener("click", () => {
-        pack.fleetRoster = pack.fleetRoster.filter(
-          (r) => r.tail !== entry.tail
-        );
+        pack.fleetRoster = pack.fleetRoster.filter((r) => r.tail !== entry.tail);
         commitStudioPackMutation();
       });
       tools.append(editBtn, delBtn);
@@ -532,10 +486,7 @@ export function renderStudioFleetTab(
       const btn = document.createElement("button");
       btn.type = "button";
       btn.id = btnId;
-      btn.className =
-        activeSubTab === subId
-          ? "studio-subtab-btn active"
-          : "studio-subtab-btn";
+      btn.className = activeSubTab === subId ? "studio-subtab-btn active" : "studio-subtab-btn";
       btn.textContent = label;
       btn.setAttribute("aria-selected", String(activeSubTab === subId));
       btn.addEventListener("click", () => {

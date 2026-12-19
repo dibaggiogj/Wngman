@@ -110,7 +110,12 @@ export function shouldSuppressOwnTabAircraftEcho(params: {
   if (!params.senderDeviceId || params.senderDeviceId !== params.myDeviceId) return false;
   const key = makeOpKey(params.tail, params.stationIcao);
   for (const entry of outgoingAircraftOps.values()) {
-    if (!entry.consumedFallback && entry.key === key && entry.kind === params.kind && (entry.inFlight || entry.expiresAt > now)) {
+    if (
+      !entry.consumedFallback &&
+      entry.key === key &&
+      entry.kind === params.kind &&
+      (entry.inFlight || entry.expiresAt > now)
+    ) {
       entry.consumedFallback = true;
       return true;
     }
@@ -123,10 +128,7 @@ export function clearOutgoingTabAircraftOpsForTests(): void {
 }
 
 async function runScopeRehydration(scope: TabSyncScope): Promise<void> {
-  if (
-    rehydrating ||
-    (typeof window !== "undefined" && isStudioHashRoute(window.location.hash))
-  ) {
+  if (rehydrating || (typeof window !== "undefined" && isStudioHashRoute(window.location.hash))) {
     return;
   }
   rehydrating = true;

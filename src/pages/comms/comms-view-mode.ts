@@ -43,12 +43,7 @@ export function createCommsViewModeController(params: {
   );
   compactTabsEl.dataset.singleRow = "true";
 
-  const voiceTabBtn = createDomBtn(
-    "mode-tab-btn active",
-    "VOICE",
-    undefined,
-    "tab-comms-voice"
-  );
+  const voiceTabBtn = createDomBtn("mode-tab-btn active", "VOICE", undefined, "tab-comms-voice");
 
   const chatTabBtn = createDomBtn(
     "mode-tab-btn comms-chat-tab-btn",
@@ -86,11 +81,7 @@ export function createCommsViewModeController(params: {
   leftColEl.append(params.voiceCardEl, params.rosterCardEl);
 
   const rightColEl = createDomEl("div", "comms-col-chat");
-  rightColEl.append(
-    params.quickPingsDrawerEl,
-    liveVoiceStripEl,
-    params.chatCardEl
-  );
+  rightColEl.append(params.quickPingsDrawerEl, liveVoiceStripEl, params.chatCardEl);
 
   columnsEl.append(leftColEl, rightColEl);
 

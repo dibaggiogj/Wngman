@@ -55,7 +55,8 @@ export function getCompanyDocLocalPrefKey(doc: {
 export function sanitizeLocalDocPrefsSnapshot(raw: unknown): LocalDocPrefsSnapshot {
   const pinnedByKey: Record<string, boolean> = {};
   const lastPageByKey: Record<string, StoredLocalDocLastPage> = {};
-  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+  const obj =
+    raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
   const eachMap = (src: unknown, fn: (ck: string, val: unknown) => void): void => {
     if (!src || typeof src !== "object" || Array.isArray(src)) return;
     for (const [k, v] of Object.entries(src as Record<string, unknown>).slice(0, 1_000)) {
@@ -68,7 +69,10 @@ export function sanitizeLocalDocPrefsSnapshot(raw: unknown): LocalDocPrefsSnapsh
   });
   eachMap(obj?.lastPageByKey, (ck, v) => {
     const e = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
-    const p = typeof e?.page === "number" && Number.isFinite(e.page) && e.page >= 1 ? Math.min(10_000, Math.floor(e.page)) : 0;
+    const p =
+      typeof e?.page === "number" && Number.isFinite(e.page) && e.page >= 1
+        ? Math.min(10_000, Math.floor(e.page))
+        : 0;
     const s = typeof e?.sha256 === "string" ? e.sha256.trim().slice(0, 128) : "";
     if (p >= 1 && s) lastPageByKey[ck] = { page: p, sha256: s };
   });
@@ -94,7 +98,10 @@ export function recordRawCompanyDocPackPinned(docId: string, packPinned: boolean
   rawPackPinnedBaselineById.set(docId, packPinned);
 }
 
-export function getRawCompanyDocPackPinned(doc: { readonly id: string; readonly pinned?: boolean }): boolean {
+export function getRawCompanyDocPackPinned(doc: {
+  readonly id: string;
+  readonly pinned?: boolean;
+}): boolean {
   return rawPackPinnedBaselineById.get(doc.id) ?? Boolean(doc.pinned);
 }
 
@@ -104,9 +111,7 @@ export function overlayCompanyDocLocalPrefs<T extends CompanyDocLike>(doc: T): T
   const lp = cachedLastPageByKey[prefKey];
   const resolvedPinned = cachedPinnedByKey[prefKey] ?? Boolean(doc.pinned);
   const resolvedLastPage =
-    doc.kind === "pdf" && lp && lp.sha256 === doc.sha256 && lp.page >= 1
-      ? lp.page
-      : doc.lastPage;
+    doc.kind === "pdf" && lp && lp.sha256 === doc.sha256 && lp.page >= 1 ? lp.page : doc.lastPage;
   const copy = { ...doc, pinned: resolvedPinned };
   if (resolvedLastPage !== undefined) {
     (copy as { lastPage?: number }).lastPage = resolvedLastPage;
@@ -125,7 +130,10 @@ async function persistPrefs(): Promise<void> {
   } satisfies StoredLocalDocPrefsRecord);
 }
 
-export async function setLocalCompanyDocPinned(doc: CompanyDocLike, nextPinned: boolean): Promise<void> {
+export async function setLocalCompanyDocPinned(
+  doc: CompanyDocLike,
+  nextPinned: boolean
+): Promise<void> {
   const prefKey = getCompanyDocLocalPrefKey(doc);
   if (!prefKey) return;
   cachedPinnedByKey = { ...cachedPinnedByKey, [prefKey]: Boolean(nextPinned) };
@@ -133,9 +141,15 @@ export async function setLocalCompanyDocPinned(doc: CompanyDocLike, nextPinned: 
   broadcastTabStoreMutation("docs");
 }
 
-export async function setLocalCompanyDocLastPage(doc: CompanyDocLike, pageNum: number): Promise<void> {
+export async function setLocalCompanyDocLastPage(
+  doc: CompanyDocLike,
+  pageNum: number
+): Promise<void> {
   const prefKey = getCompanyDocLocalPrefKey(doc);
   if (!prefKey || doc.kind !== "pdf" || !doc.sha256) return;
-  cachedLastPageByKey = { ...cachedLastPageByKey, [prefKey]: { page: pageNum, sha256: doc.sha256 } };
+  cachedLastPageByKey = {
+    ...cachedLastPageByKey,
+    [prefKey]: { page: pageNum, sha256: doc.sha256 }
+  };
   await persistPrefs().catch(() => {});
 }

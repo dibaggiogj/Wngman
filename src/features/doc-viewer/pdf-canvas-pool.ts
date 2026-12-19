@@ -1,7 +1,4 @@
-import type {
-  PdfDocumentLike,
-  PdfPageLike
-} from "@features/doc-viewer/pdf-search-engine";
+import type { PdfDocumentLike, PdfPageLike } from "@features/doc-viewer/pdf-search-engine";
 
 export interface PdfRenderTaskLike {
   readonly promise: Promise<void>;
@@ -22,10 +19,7 @@ export type RenderablePdfDocument = Omit<PdfDocumentLike, "getPage"> & {
 
 export interface PdfCanvasPoolController {
   readonly fitBaseScale: number;
-  readonly rebuildForScale: (
-    scale: number,
-    centerPage: number
-  ) => Promise<void>;
+  readonly rebuildForScale: (scale: number, centerPage: number) => Promise<void>;
   readonly syncVisibleWindow: (centerPage: number) => Promise<void>;
   readonly isPageCanvasRendered: (pageNum: number) => boolean;
   readonly getMountedPageNumbers: () => readonly number[];
@@ -41,9 +35,7 @@ export function bindTouchPinchZoom(
   let startPct = 100;
   let pendingPct: number | null = null;
   const dist = (t: TouchList): number =>
-    t[0] && t[1]
-      ? Math.hypot(t[1].clientX - t[0].clientX, t[1].clientY - t[0].clientY)
-      : 0;
+    t[0] && t[1] ? Math.hypot(t[1].clientX - t[0].clientX, t[1].clientY - t[0].clientY) : 0;
 
   hostEl.addEventListener(
     "touchstart",
@@ -194,11 +186,7 @@ export async function createPdfWindowedCanvasPool(options: {
     gen: number
   ): Promise<void> => {
     if (disposed || gen !== generation) return;
-    if (
-      slot.canvasEl.width > 0 &&
-      slot.renderedScale === scaleVal &&
-      !slot.renderTask
-    ) {
+    if (slot.canvasEl.width > 0 && slot.renderedScale === scaleVal && !slot.renderTask) {
       return;
     }
 
@@ -221,15 +209,10 @@ export async function createPdfWindowedCanvasPool(options: {
     slot.stageEl.style.width = `${cssW}px`;
     slot.stageEl.style.height = `${cssH}px`;
 
-    const rawDpr = Math.min(
-      typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1,
-      2
-    );
+    const rawDpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
     const rawArea = cssW * rawDpr * (cssH * rawDpr);
     const areaClampRatio =
-      rawArea > MAX_CANVAS_PIXEL_AREA
-        ? Math.sqrt(MAX_CANVAS_PIXEL_AREA / rawArea)
-        : 1;
+      rawArea > MAX_CANVAS_PIXEL_AREA ? Math.sqrt(MAX_CANVAS_PIXEL_AREA / rawArea) : 1;
     const effectiveDpr = Math.max(0.5, rawDpr * areaClampRatio);
 
     const canvas = slot.canvasEl;
@@ -312,10 +295,7 @@ export async function createPdfWindowedCanvasPool(options: {
     }
   };
 
-  const rebuildForScale = async (
-    nextScale: number,
-    centerPage: number
-  ): Promise<void> => {
+  const rebuildForScale = async (nextScale: number, centerPage: number): Promise<void> => {
     if (disposed) return;
     generation += 1;
     currentScale = nextScale;
@@ -333,9 +313,7 @@ export async function createPdfWindowedCanvasPool(options: {
 
   const isPageCanvasRendered = (pageNum: number): boolean => {
     const slot = slots.get(pageNum);
-    return Boolean(
-      slot && slot.canvasEl.width > 0 && slot.renderedScale === currentScale
-    );
+    return Boolean(slot && slot.canvasEl.width > 0 && slot.renderedScale === currentScale);
   };
 
   const getMountedPageNumbers = (): readonly number[] => {

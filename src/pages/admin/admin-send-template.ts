@@ -10,10 +10,7 @@ import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
 import { apiFetchJson } from "@shared/lib/http";
 import { shareOrDownloadGeneratedFile } from "@shared/ui/file-share";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
-import {
-  appendAtomicCommaList,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { appendAtomicCommaList, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export type AdminCrewGroupStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
@@ -108,15 +105,13 @@ export function substituteSendTemplateTokens(
   };
 }
 
-export async function renderAdminSendTemplateSubTab(
-  host: HTMLElement
-): Promise<void> {
+export async function renderAdminSendTemplateSubTab(host: HTMLElement): Promise<void> {
   host.innerHTML = `<div class="empty-note">LOADING SEND TEMPLATE...</div>`;
   try {
-    const res = await apiFetchJson<{ template: AdminSendTemplateDto }>(
-      "/api/admin/send-template",
-      { auth: "admin", diagnosticScope: "ADMIN_SEND_TPL" }
-    );
+    const res = await apiFetchJson<{ template: AdminSendTemplateDto }>("/api/admin/send-template", {
+      auth: "admin",
+      diagnosticScope: "ADMIN_SEND_TPL"
+    });
     const tpl = res.template ?? FALLBACK_TEMPLATE;
     host.innerHTML = "";
 
@@ -221,15 +216,13 @@ export async function renderAdminSendTemplateSubTab(
   }
 }
 
-export async function openSendGroupToContactsModal(
-  group: AdminCrewGroupItem
-): Promise<void> {
+export async function openSendGroupToContactsModal(group: AdminCrewGroupItem): Promise<void> {
   let tpl = FALLBACK_TEMPLATE;
   try {
-    const res = await apiFetchJson<{ template: AdminSendTemplateDto }>(
-      "/api/admin/send-template",
-      { auth: "admin", diagnosticScope: "ADMIN_SEND_TPL" }
-    );
+    const res = await apiFetchJson<{ template: AdminSendTemplateDto }>("/api/admin/send-template", {
+      auth: "admin",
+      diagnosticScope: "ADMIN_SEND_TPL"
+    });
     if (res.template) tpl = res.template;
   } catch {
     // Fall back to default carrier-neutral template
@@ -243,11 +236,7 @@ export async function openSendGroupToContactsModal(
     appUrl: resolveCurrentAppOrigin()
   });
 
-  const qrPayload = encodeCrewInviteQrPayload(
-    group.crewToken,
-    "",
-    group.groupId
-  );
+  const qrPayload = encodeCrewInviteQrPayload(group.crewToken, "", group.groupId);
 
   openCustomModal({
     title: `SEND TO CONTACTS — REV #${group.activeVersion}`,
@@ -266,9 +255,7 @@ export async function openSendGroupToContactsModal(
       const recipsNote = document.createElement("div");
       recipsNote.className = "admin-helper-callout";
       if (group.contacts.length > 0) {
-        recipsNote.appendChild(
-          document.createTextNode(`RECIPIENTS (${group.contacts.length}): `)
-        );
+        recipsNote.appendChild(document.createTextNode(`RECIPIENTS (${group.contacts.length}): `));
         appendAtomicCommaList(recipsNote, group.contacts);
       } else {
         setTwoDisplayHeading(

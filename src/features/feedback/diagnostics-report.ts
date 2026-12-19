@@ -4,10 +4,7 @@ import {
 } from "@entities/aircraft/outbox-merge";
 import { getOpenAircraftTabs } from "@entities/aircraft/store";
 import { getAllDocuments } from "@entities/docs/store";
-import {
-  getCompanyEtopsPrefs,
-  getCompanyFleetRoster
-} from "@entities/profile/company-pack-prefs";
+import { getCompanyEtopsPrefs, getCompanyFleetRoster } from "@entities/profile/company-pack-prefs";
 import { isLikelyPrivateModeQuota } from "@entities/profile/storage-health";
 import { getProfile } from "@entities/profile/store";
 import { getAllTaskTemplates } from "@entities/tasks/store";
@@ -113,7 +110,9 @@ export function resolveViewportSummary(): string {
   const h = Math.max(0, Math.round(window.innerHeight || 0));
   const orient = h >= w ? "portrait" : "landscape";
   const rawDpr = Number(window.devicePixelRatio) || 1;
-  const dpr = Number.isInteger(rawDpr) ? String(rawDpr) : rawDpr.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  const dpr = Number.isInteger(rawDpr)
+    ? String(rawDpr)
+    : rawDpr.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
   return `${w}x${h} ${orient} @${dpr}x`;
 }
 
@@ -143,9 +142,7 @@ async function querySwDiagnostics(): Promise<{
         clearTimeout(timer);
         const raw = (ev.data as { buildHash?: unknown } | null)?.buildHash;
         resolve(
-          typeof raw === "string" && /^[a-z0-9_-]{3,24}$/i.test(raw)
-            ? raw.toLowerCase()
-            : "unknown"
+          typeof raw === "string" && /^[a-z0-9_-]{3,24}$/i.test(raw) ? raw.toLowerCase() : "unknown"
         );
       };
       try {
@@ -181,9 +178,7 @@ async function queryDirectStorageFallback(): Promise<{
         if (typeof est.quota === "number" && est.quota > 0) {
           privateMode = isLikelyPrivateModeQuota(est.quota);
           if (typeof est.usage === "number" && est.usage >= 0) {
-            quotaPct = Number(
-              Math.min(100, Math.max(0, (est.usage / est.quota) * 100)).toFixed(1)
-            );
+            quotaPct = Number(Math.min(100, Math.max(0, (est.usage / est.quota) * 100)).toFixed(1));
           }
         }
       } catch {
@@ -228,9 +223,7 @@ export async function assembleTechnicalDiagnostics(): Promise<TechnicalDiagnosti
 
   const prof = getProfile();
   const themeAttr =
-    typeof document !== "undefined"
-      ? document.documentElement.dataset.theme
-      : undefined;
+    typeof document !== "undefined" ? document.documentElement.dataset.theme : undefined;
   const theme: "dark" | "light" | "stealth" =
     themeAttr === "light" || themeAttr === "stealth" || themeAttr === "dark"
       ? themeAttr
@@ -253,20 +246,14 @@ export async function assembleTechnicalDiagnostics(): Promise<TechnicalDiagnosti
     swCacheVersion: swInfo.swCacheVersion,
     platform: coarsePlat.label,
     displayMode:
-      storageSnap?.displayMode ??
-      (coarsePlat.isStandalone ? "STANDALONE" : "BROWSER_TAB"),
+      storageSnap?.displayMode ?? (coarsePlat.isStandalone ? "STANDALONE" : "BROWSER_TAB"),
     viewport: resolveViewportSummary(),
     uiScale: prof.uiScale,
     theme,
     online: typeof navigator !== "undefined" ? Boolean(navigator.onLine) : true,
     storageBackend: opfsBacked ? "opfs" : "idb_fallback",
-    storagePersisted: storageSnap
-      ? storageSnap.storagePersisted
-      : directStorage.persisted,
-    quotaPct:
-      storageSnap?.quotaPct !== undefined
-        ? storageSnap.quotaPct
-        : directStorage.quotaPct,
+    storagePersisted: storageSnap ? storageSnap.storagePersisted : directStorage.persisted,
+    quotaPct: storageSnap?.quotaPct !== undefined ? storageSnap.quotaPct : directStorage.quotaPct,
     usedMb: storageSnap?.usedMb ?? directStorage.usedMb,
     privateMode: storageSnap?.privateMode ?? directStorage.privateMode,
     lastBackupDaysAgo: parsedDays,
@@ -276,33 +263,23 @@ export async function assembleTechnicalDiagnostics(): Promise<TechnicalDiagnosti
     libraryDocsCount: getAllDocuments().length,
     tasksCount: getAllTaskTemplates().length,
     pendingOutboxCount:
-      getAllDirtyDurableOutboxPatches().length +
-      getAllPendingDurableCloseouts().length,
+      getAllDirtyDurableOutboxPatches().length + getAllPendingDurableCloseouts().length,
     commsState: commsSnap.commsState,
     voiceMode: commsSnap.voiceMode,
     companyPackInstalled,
     companyPackSchemaVersion: companyPackInstalled ? 1 : null,
-    etopsEnabled:
-      companyPrefs.etopsMode === "by_tail" ||
-      companyPrefs.etopsControl === "show",
+    etopsEnabled: companyPrefs.etopsMode === "by_tail" || companyPrefs.etopsControl === "show",
     breadcrumbs: getDiagnosticBreadcrumbs(),
     errors: getDiagnosticEvents(),
     apiCorrelation: getLastApiCorrelation()
   };
 }
 
-export function formatDiagnosticsReportText(
-  snap: TechnicalDiagnosticsSnapshot
-): string {
+export function formatDiagnosticsReportText(snap: TechnicalDiagnosticsSnapshot): string {
   const persistedStr =
-    snap.storagePersisted === null
-      ? "UNKNOWN"
-      : snap.storagePersisted
-        ? "YES"
-        : "NO";
+    snap.storagePersisted === null ? "UNKNOWN" : snap.storagePersisted ? "YES" : "NO";
   const quotaStr = snap.quotaPct !== null ? `${snap.quotaPct}%` : "UNKNOWN";
-  const backupStr =
-    snap.lastBackupDaysAgo !== null ? String(snap.lastBackupDaysAgo) : "NEVER";
+  const backupStr = snap.lastBackupDaysAgo !== null ? String(snap.lastBackupDaysAgo) : "NEVER";
   const corrStr = snap.apiCorrelation
     ? `${snap.apiCorrelation.path} (${snap.apiCorrelation.status}) CF_RAY=${snap.apiCorrelation.cfRay ?? "none"} REQ_ID=${snap.apiCorrelation.requestId ?? "none"} @${snap.apiCorrelation.atUtc}`
     : "NONE";

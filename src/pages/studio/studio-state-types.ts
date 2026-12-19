@@ -58,10 +58,7 @@ export interface FileSystemDirectoryHandleLike {
     name: string,
     options?: { readonly create?: boolean }
   ): Promise<FileSystemFileHandleLike>;
-  removeEntry?(
-    name: string,
-    options?: { readonly recursive?: boolean }
-  ): Promise<void>;
+  removeEntry?(name: string, options?: { readonly recursive?: boolean }): Promise<void>;
 }
 
 export interface StudioFolderItem {

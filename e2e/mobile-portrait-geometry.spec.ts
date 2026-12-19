@@ -15,7 +15,9 @@ async function installMockCamera(page: Page): Promise<void> {
       ctx.fillText(label, 18, 108);
       const stream = c.captureStream(15);
       for (const tr of stream.getVideoTracks()) {
-        (tr as MediaStreamTrack & { getCapabilities?: () => Record<string, unknown> }).getCapabilities = () => ({ torch: true });
+        (
+          tr as MediaStreamTrack & { getCapabilities?: () => Record<string, unknown> }
+        ).getCapabilities = () => ({ torch: true });
         tr.applyConstraints = async () => {};
       }
       return stream;
@@ -121,7 +123,9 @@ async function assertCleanPortraitGeometry(page: Page, contextName: string): Pro
         const lineText = lines[i]!.text.trim().toUpperCase();
         if (!lineText) continue;
         if (badEndRe.test(lineText)) {
-          danglingViolations.push(`"${(el.textContent ?? "").trim()}" -> line ${i + 1}/${lines.length} ended with "${lineText}"`);
+          danglingViolations.push(
+            `"${(el.textContent ?? "").trim()}" -> line ${i + 1}/${lines.length} ended with "${lineText}"`
+          );
         }
       }
     }
@@ -180,14 +184,21 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await expect(uiScaleSlider).toBeVisible();
     await uiScaleSlider.fill("115");
     await uiScaleSlider.dispatchEvent("input");
-    const wideFontPx = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const wideFontPx = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize)
+    );
     expect(wideFontPx).toBeCloseTo(15.525, 2);
 
     // Switch to 360x800 & 390x844 Mobile Portrait -> UI SCALE hidden & root locked to 13.5px
-    for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 360, height: 800 }
+    ]) {
       await page.setViewportSize(vp);
       await expect(page.locator(".ui-scale-box")).toBeHidden();
-      const portraitFontPx = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+      const portraitFontPx = await page.evaluate(() =>
+        parseFloat(getComputedStyle(document.documentElement).fontSize)
+      );
       expect(portraitFontPx).toBe(13.5);
 
       // Q9.3(2): FRONT & BACK wallet-card thumbnails side-by-side on 1 row
@@ -203,7 +214,9 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     // Switch to Mobile Landscape (844x390) -> restores saved 115% UI SCALE while gating desktop-only UI SCALE / SPLIT controls on >=701x501 (M-30)
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(page.locator(".ui-scale-box")).toBeHidden();
-    const landscapeFontPx = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const landscapeFontPx = await page.evaluate(() =>
+      parseFloat(getComputedStyle(document.documentElement).fontSize)
+    );
     expect(landscapeFontPx).toBeCloseTo(15.525, 2);
 
     // Return to 360x800 (strictest mobile-portrait width) for full HOME/A/C/LIBRARY/MODALS audit
@@ -272,7 +285,10 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
       { openLabel: "TASKS", pageSel: "#page-routines" },
       { openLabel: "QUICK REF", pageSel: "#page-quickref" }
     ]) {
-      await page.locator("#page-overview .ac-action-btn", { hasText: sub.openLabel }).first().click();
+      await page
+        .locator("#page-overview .ac-action-btn", { hasText: sub.openLabel })
+        .first()
+        .click();
       const backBtn = page.locator(`${sub.pageSel} .btn-back-ov`);
       await expectTouch44(backBtn);
       const svgBox = await backBtn.locator("svg.back-arrow-svg").boundingBox();
@@ -319,10 +335,12 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await expect(page.locator(".closeout-cowl-warning")).toBeVisible();
 
     const atomicItemRectCounts = await page.evaluate(() =>
-      Array.from(document.querySelectorAll(".closeout-cowl-warning .atomic-modal-item")).map((el) => ({
-        text: el.textContent ?? "",
-        lines: el.getClientRects().length
-      }))
+      Array.from(document.querySelectorAll(".closeout-cowl-warning .atomic-modal-item")).map(
+        (el) => ({
+          text: el.textContent ?? "",
+          lines: el.getClientRects().length
+        })
+      )
     );
     expect(atomicItemRectCounts.length).toBeGreaterThanOrEqual(4);
     for (const item of atomicItemRectCounts) {

@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-portrait", width: 390, height: 844 },
@@ -124,9 +120,7 @@ test.describe("DownLock HUD Build Queue #6 — UI Polish, Unified Lookup, Weathe
 
     // Q6.4, Q6.12 & Q9.3(7): Unified HOME lookup (871, N871, 8712, N8712), "+" icon button & zero inline "✕" clear
     await page.click("#rail-btn-home");
-    await expect(page.locator("#page-home .tail-launcher-card h2")).toHaveText(
-      "ADD AIRCRAFT"
-    );
+    await expect(page.locator("#page-home .tail-launcher-card h2")).toHaveText("ADD AIRCRAFT");
     const homeAddBtn = page.locator("#btn-home-add-ac");
     const homeClearBtn = page.locator("#page-home .nose-launcher-row .input-clear-x");
     await expectTouchTarget44(homeAddBtn);
@@ -176,7 +170,9 @@ test.describe("DownLock HUD Build Queue #6 — UI Polish, Unified Lookup, Weathe
       const backOv = subPage.locator(".btn-back-ov");
       await expect(backOv).toContainText("C-FGDT");
       await expectTouchTarget44(backOv);
-      const pos = await subPage.locator(".subpage-top-bar").evaluate((el) => getComputedStyle(el).position);
+      const pos = await subPage
+        .locator(".subpage-top-bar")
+        .evaluate((el) => getComputedStyle(el).position);
       expect(pos).not.toBe("sticky");
       expect(pos).not.toBe("fixed");
 
@@ -243,7 +239,8 @@ test.describe("DownLock HUD Build Queue #6 — UI Polish, Unified Lookup, Weathe
           body: JSON.stringify({
             ok: true,
             crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
-            inviteToken: "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
+            inviteToken:
+              "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
             groupId: "KR9X2P4M",
             isGrace: false,
             graceExpiresAt: null
@@ -334,7 +331,9 @@ test.describe("DownLock HUD Build Queue #6 — UI Polish, Unified Lookup, Weathe
     await ipadPage.locator("#page-lobbies button", { hasText: /\+ CREATE/ }).click();
     await expect(ipadPage.locator("#page-comms")).toBeVisible();
     await expect(ipadPage.locator("#page-comms h1")).toHaveCount(0);
-    await expect(ipadPage.locator("#page-comms .btn-danger-sm", { hasText: "LEAVE ROOM" })).toHaveCount(0);
+    await expect(
+      ipadPage.locator("#page-comms .btn-danger-sm", { hasText: "LEAVE ROOM" })
+    ).toHaveCount(0);
 
     const leaveBackBtn = ipadPage.locator("#btn-comms-back-leave");
     const connPill = ipadPage.locator("#comms-conn-pill");

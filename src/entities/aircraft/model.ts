@@ -22,10 +22,7 @@ import {
   synthesizeOrphanedCowlTitle,
   type AircraftDeletedIdsInput
 } from "@entities/aircraft/outbox-merge";
-import {
-   type ChecklistNoteItem,
-  type LocalPhotoMeta
-} from "@entities/home-workspace/store";
+import { type ChecklistNoteItem, type LocalPhotoMeta } from "@entities/home-workspace/store";
 import {
   BOARD_STATUS_PRESET_REASONS,
   normalizeAircraftArea,
@@ -180,7 +177,13 @@ export function getResolvedAircraftCowlCards(
     const title = synthesizeOrphanedCowlTitle(cardId, ac.syncedDoors);
     views.push(
       mkView(
-        { id: cardId, section: "UNLISTED", groupLabel: "UNLISTED / PREVIOUS FLEET", title, fullLabel: title },
+        {
+          id: cardId,
+          section: "UNLISTED",
+          groupLabel: "UNLISTED / PREVIOUS FLEET",
+          title,
+          fullLabel: title
+        },
         rawState,
         false
       )
@@ -205,7 +208,9 @@ function applyLatchedMeta(
       updatedAt: nowMs
     };
   } else if (prev?.etopsSignificant) {
-    const copy: { -readonly [K in keyof SyncedItemAttribution]?: SyncedItemAttribution[K] } = { ...prev };
+    const copy: { -readonly [K in keyof SyncedItemAttribution]?: SyncedItemAttribution[K] } = {
+      ...prev
+    };
     delete copy.etopsSignificant;
     if (Object.keys(copy).length > 0) nextMeta[id] = copy;
     else delete nextMeta[id];
@@ -213,10 +218,7 @@ function applyLatchedMeta(
 }
 
 export function applyCowlDoorCardTap(
-  ac: Pick<
-    AircraftTabRecord,
-    "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory"
-  > & {
+  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory"> & {
     readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
   },
   cardId: string,
@@ -300,10 +302,7 @@ export function applyCowlDoorCardTap(
 }
 
 export function applyCowlDoorCardReset(
-  ac: Pick<
-    AircraftTabRecord,
-    "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory"
-  > & {
+  ac: Pick<AircraftTabRecord, "fleet" | "syncedDoors" | "cowlDoorStates" | "openedHistory"> & {
     readonly cowlDoorMeta?: Readonly<Record<string, SyncedItemAttribution>>;
   },
   cardId: string

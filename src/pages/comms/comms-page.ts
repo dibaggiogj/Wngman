@@ -1,9 +1,5 @@
 import { getActiveAircraft } from "@entities/aircraft/store";
-import {
-  getCrewGraceState,
-  getHomeStation3,
-  getProfile
-} from "@entities/profile/store";
+import { getCrewGraceState, getHomeStation3, getProfile } from "@entities/profile/store";
 import {
   getActiveCommsRoom,
   getPocketLockContext,
@@ -33,17 +29,10 @@ import { createQuickPingsDrawerController } from "@pages/comms/quick-pings-drawe
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { getStationTimezone } from "@shared/lib/format";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { bindDomListeners } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  isCompactDisplayViewport,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { isCompactDisplayViewport, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 let activeCommsTeardown: (() => void) | null = null;
 
@@ -66,9 +55,7 @@ export function mountCommsPage(container: HTMLElement): void {
 
   const backArrow = createDomEl("span", "comms-back-arrow");
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.appendChild(
-    createUiIcon("arrowLeft", { className: "back-arrow-svg" })
-  );
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
 
   const backStack = createDomEl("span", "comms-back-stack");
   const backPrimary = createDomEl("span", "comms-back-primary", "CREW COMMS");
@@ -82,38 +69,21 @@ export function mountCommsPage(container: HTMLElement): void {
   // 2. SFU Voice & PTT Section (G-5 Unboxed Canvas Section)
   const voiceCard = createDomEl("div", "comms-voice-panel");
   const talkerBanner = createDomEl("div", "comms-talker-banner");
-  setTwoDisplayHeading(
-    talkerBanner,
-    "VOICE STANDBY",
-    "TAP JOIN VOICE FOR LIVE AUDIO",
-    " — "
-  );
+  setTwoDisplayHeading(talkerBanner, "VOICE STANDBY", "TAP JOIN VOICE FOR LIVE AUDIO", " — ");
 
   const voiceBtnRow = createDomEl("div", "comms-voice-btn-row");
-  const joinVoiceBtn = createDomBtn(
-    "btn-primary comms-voice-btn",
-    "JOIN VOICE"
-  );
+  const joinVoiceBtn = createDomBtn("btn-primary comms-voice-btn", "JOIN VOICE");
   joinVoiceBtn.id = "btn-comms-join-voice";
 
-  const hotMicBtn = createDomBtn(
-    "btn-secondary comms-voice-btn",
-    "HOT MIC: OFF"
-  );
+  const hotMicBtn = createDomBtn("btn-secondary comms-voice-btn", "HOT MIC: OFF");
   hotMicBtn.id = "btn-comms-hot-mic";
   hotMicBtn.disabled = true;
 
-  const speakerBtn = createDomBtn(
-    "btn-secondary comms-voice-btn",
-    "SPEAKER: ON"
-  );
+  const speakerBtn = createDomBtn("btn-secondary comms-voice-btn", "SPEAKER: ON");
   speakerBtn.id = "btn-comms-speaker";
   speakerBtn.disabled = true;
 
-  const pocketBtn = createDomBtn(
-    "btn-secondary comms-voice-btn",
-    "POCKET LOCK"
-  );
+  const pocketBtn = createDomBtn("btn-secondary comms-voice-btn", "POCKET LOCK");
   pocketBtn.id = "btn-comms-pocket-lock";
   pocketBtn.disabled = true;
 
@@ -129,11 +99,7 @@ export function mountCommsPage(container: HTMLElement): void {
   const rosterCard = createDomEl("div", "comms-roster-card");
   const rosterHead = createDomEl("h2", "comms-roster-head");
   rosterHead.dataset.singleRow = "true";
-  const rosterCountSpan = createDomEl(
-    "span",
-    "comms-roster-count",
-    "CREW ROSTER (0)"
-  );
+  const rosterCountSpan = createDomEl("span", "comms-roster-count", "CREW ROSTER (0)");
   const rosterSub = createDomEl("span", "comms-roster-sub", "TAP TO MUTE");
   rosterHead.append(rosterCountSpan, rosterSub);
   const rosterList = createDomEl("div", "roster-list");
@@ -143,9 +109,7 @@ export function mountCommsPage(container: HTMLElement): void {
   const chatCard = createDomEl("div", "comms-chat-card");
   const chatHead = createDomEl("h2", "comms-chat-head");
   chatHead.dataset.singleRow = "true";
-  chatHead.appendChild(
-    createDomEl("span", "comms-chat-head-text", "SHIFT CHAT (CLEARS IN 10H)")
-  );
+  chatHead.appendChild(createDomEl("span", "comms-chat-head-text", "SHIFT CHAT (CLEARS IN 10H)"));
 
   const messagesEl = createDomEl("div", "comms-messages");
   const composer = createDomEl("div", "comms-composer");
@@ -169,8 +133,7 @@ export function mountCommsPage(container: HTMLElement): void {
   composer.append(inputRow);
   chatCard.append(chatHead, messagesEl, composer);
 
-  let viewModeCtrl: ReturnType<typeof createCommsViewModeController> | null =
-    null;
+  let viewModeCtrl: ReturnType<typeof createCommsViewModeController> | null = null;
   const quickPingsCtrl = createQuickPingsDrawerController({
     onToggleExpanded: (expanded) => {
       if (expanded && isCompactDisplayViewport()) {
@@ -198,18 +161,11 @@ export function mountCommsPage(container: HTMLElement): void {
     }
   });
 
-  container.append(
-    topBar,
-    graceBanner,
-    viewModeCtrl.compactTabsEl,
-    viewModeCtrl.columnsEl
-  );
+  container.append(topBar, graceBanner, viewModeCtrl.compactTabsEl, viewModeCtrl.columnsEl);
 
   const resolveBackTarget = (): "overview" | "lobbies" => {
     const room = getActiveCommsRoom();
-    return room.roomType === "ac" && getActiveAircraft()
-      ? "overview"
-      : "lobbies";
+    return room.roomType === "ac" && getActiveAircraft() ? "overview" : "lobbies";
   };
 
   let leavingNow = false;
@@ -331,8 +287,7 @@ export function mountCommsPage(container: HTMLElement): void {
       maxChars: LIMITS.CHAT_MAX_CHARS,
       isOnline: (): boolean => getActiveCommsRoom().connected,
       subscribeOnlineChange: onCommsUiUpdate,
-      onSendChat: (editedText: string): boolean =>
-        sendCommsChatMessage(editedText)
+      onSendChat: (editedText: string): boolean => sendCommsChatMessage(editedText)
     }
   });
 
@@ -391,9 +346,7 @@ export function mountCommsPage(container: HTMLElement): void {
     micChatBtn.disabled = wsDisconnected;
 
     const voice = getVoiceSnapshot();
-    const activeTalkers = room.roster
-      .filter((m) => m.voiceJoined && m.talking)
-      .map((m) => m.name);
+    const activeTalkers = room.roster.filter((m) => m.voiceJoined && m.talking).map((m) => m.name);
 
     syncCommsTalkerAndVoiceControls({
       roomConnected: room.connected,
@@ -425,9 +378,7 @@ export function mountCommsPage(container: HTMLElement): void {
       roomId: room.roomId,
       messageCount: room.messages.length,
       latestMessageId: latestMsg?.id ?? "",
-      latestMessageFromSelf: Boolean(
-        latestMsg && latestMsg.deviceId === myDeviceId
-      ),
+      latestMessageFromSelf: Boolean(latestMsg && latestMsg.deviceId === myDeviceId),
       voice,
       activeTalkers
     });

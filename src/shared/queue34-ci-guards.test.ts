@@ -142,8 +142,8 @@ describe("Q34.3 Permanent Static CI Guards (Standards v2.3 #2 & #7)", () => {
     expect(badViolations[0]).toContain('selector ".ungated-btn:hover"');
     expect(badViolations[1]).toContain('selector ".width-only:hover"');
     expect(badViolations[2]).toContain('selector ".coarse-hover:hover"');
-    expect(badViolations[3]).toContain('bare button:focus');
-    expect(badViolations[4]).toContain('bare button:focus');
+    expect(badViolations[3]).toContain("bare button:focus");
+    expect(badViolations[4]).toContain("bare button:focus");
   });
 
   it("3. checkNoGlobalContextMenuListeners: blocks global window/document contextmenu listeners while allowing element-scoped listeners", async () => {
@@ -365,10 +365,7 @@ describe("Q34.3 Permanent Static CI Guards (Standards v2.3 #2 & #7)", () => {
       /* @vite-ignore */ budgetModPath
     )) as {
       isAllowedLicenseExpression: (lic: string) => boolean;
-      verifyPermissiveLicenses: (
-        failures: string[],
-        rootDir?: string
-      ) => { verifiedCount: number };
+      verifyPermissiveLicenses: (failures: string[], rootDir?: string) => { verifiedCount: number };
     };
 
     expect(isAllowedLicenseExpression("MIT")).toBe(true);

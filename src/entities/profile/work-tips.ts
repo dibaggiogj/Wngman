@@ -15,9 +15,7 @@ export interface StoredWorkScreenTipsRecord {
 let cachedMode: WorkScreenTipsMode = "show";
 const changeListeners = new Set<(mode: WorkScreenTipsMode) => void>();
 
-export function sanitizeWorkScreenTipsMode(
-  raw: unknown
-): WorkScreenTipsMode {
+export function sanitizeWorkScreenTipsMode(raw: unknown): WorkScreenTipsMode {
   return raw === "hide" ? "hide" : "show";
 }
 
@@ -57,9 +55,7 @@ export function areWorkScreenTipsShown(): boolean {
   return cachedMode === "show";
 }
 
-export async function setWorkScreenTipsMode(
-  nextRaw: unknown
-): Promise<WorkScreenTipsMode> {
+export async function setWorkScreenTipsMode(nextRaw: unknown): Promise<WorkScreenTipsMode> {
   const mode = sanitizeWorkScreenTipsMode(nextRaw);
   const record: StoredWorkScreenTipsRecord = {
     key: WORK_TIPS_IDB_KEY,
@@ -74,9 +70,7 @@ export async function setWorkScreenTipsMode(
   return mode;
 }
 
-export function onWorkScreenTipsChange(
-  listener: (mode: WorkScreenTipsMode) => void
-): () => void {
+export function onWorkScreenTipsChange(listener: (mode: WorkScreenTipsMode) => void): () => void {
   changeListeners.add(listener);
   return (): void => {
     changeListeners.delete(listener);

@@ -1,20 +1,37 @@
 import {
-  ensurePhoneBookLoaded, ensurePhoneLinksPackMetaLoaded, ensureQuickLinksLoaded,
-  getPhoneContacts, getPhoneLinksPackMeta, getQuickLinks, isPersonalPhoneOrLinkEntry,
-  MAX_PHONE_CONTACTS, MAX_QUICK_LINKS, sanitizePhoneLinksPackMetaForRestore,
-  sortPhoneContactsAz, sortQuickLinksAz, type PhoneContactRecord, type QuickLinkRecord
+  ensurePhoneBookLoaded,
+  ensurePhoneLinksPackMetaLoaded,
+  ensureQuickLinksLoaded,
+  getPhoneContacts,
+  getPhoneLinksPackMeta,
+  getQuickLinks,
+  isPersonalPhoneOrLinkEntry,
+  MAX_PHONE_CONTACTS,
+  MAX_QUICK_LINKS,
+  sanitizePhoneLinksPackMetaForRestore,
+  sortPhoneContactsAz,
+  sortQuickLinksAz,
+  type PhoneContactRecord,
+  type QuickLinkRecord
 } from "@entities/docs/phone-links";
 import { getRawCompanyDocPackPinned } from "@entities/docs/local-doc-prefs";
 import {
-  getAllDocFolders, getAllDocuments, normalizeFolderKey,
-  normalizeFolderName, type LocalDocFolder
+  getAllDocFolders,
+  getAllDocuments,
+  normalizeFolderKey,
+  normalizeFolderName,
+  type LocalDocFolder
 } from "@entities/docs/store";
 import { getLotoConfig } from "@entities/loto-config/store";
 import { getCompanyEtopsPrefs } from "@entities/profile/company-pack-prefs";
-import { markDurableUnsavedChange, runWithUnsavedTrackingSuspended } from "@entities/profile/storage-health";
+import {
+  markDurableUnsavedChange,
+  runWithUnsavedTrackingSuspended
+} from "@entities/profile/storage-health";
 import {
   getAllTaskTemplates,
-  sanitizeTaskRecord, type TaskTemplateRecord
+  sanitizeTaskRecord,
+  type TaskTemplateRecord
 } from "@entities/tasks/store";
 import {
   computeCanonicalWeatherAlertFingerprint,
@@ -31,15 +48,24 @@ import {
   type CompanyPackLiveDeltaItem
 } from "@features/backup-io/pack-changelog";
 import {
-  applyFirstRunCompanyPackProfilePrefill, areDocEtopsScopesEqual,
-  commitCompanyPackStoresTx, computeCanonicalTaskFingerprint, computeCompanyPackProfilePreviewInfo,
-  normalizePackAta, planCompanyPackLotoConfig, planCompanyPackRosterAndPrefs,
-  reloadCompanyPackStoresAndBroadcast, resolveNormalizedDocEtopsScope,
-  stageCompanyPackDocsAndFolders, type CompanyPackProfilePreviewInfo
+  applyFirstRunCompanyPackProfilePrefill,
+  areDocEtopsScopesEqual,
+  commitCompanyPackStoresTx,
+  computeCanonicalTaskFingerprint,
+  computeCompanyPackProfilePreviewInfo,
+  normalizePackAta,
+  planCompanyPackLotoConfig,
+  planCompanyPackRosterAndPrefs,
+  reloadCompanyPackStoresAndBroadcast,
+  resolveNormalizedDocEtopsScope,
+  stageCompanyPackDocsAndFolders,
+  type CompanyPackProfilePreviewInfo
 } from "@features/backup-io/pack-company-restore";
 import {
-  resolveActivePackItemIdSet, validateAndBuildMasterPackPayload,
-  type InspectedCompanyPackPayload, type ValidatedPackTaskEntry
+  resolveActivePackItemIdSet,
+  validateAndBuildMasterPackPayload,
+  type InspectedCompanyPackPayload,
+  type ValidatedPackTaskEntry
 } from "@features/backup-io/pack-schemas";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
@@ -87,31 +113,30 @@ function toPackTaskRecord(
   existingId: string | undefined,
   nowMs: number
 ): TaskTemplateRecord {
-  const base =
-    sanitizeTaskRecord({
-      ...(existingId ? { id: existingId } : {}),
-      title: entry.title || "TASK",
-      ataChapter: entry.ata,
-      allFleets: entry.allFleets,
-      effectivity: entry.fleets,
-      ...(entry.etopsScope ? { etopsScope: entry.etopsScope } : {}),
-      ...(entry.etopsSignificantOverride
-        ? { etopsSignificantOverride: entry.etopsSignificantOverride }
-        : {}),
-      lotoSteps: entry.lotoSteps as unknown as TaskTemplateRecord["lotoSteps"],
-      cowlSteps: entry.cowlSteps as unknown as TaskTemplateRecord["cowlSteps"],
-      noteSteps: entry.noteSteps as unknown as TaskTemplateRecord["noteSteps"],
-      packId,
-      packItemId: entry.packItemId,
-      updatedAt: nowMs
-    })!;
+  const base = sanitizeTaskRecord({
+    ...(existingId ? { id: existingId } : {}),
+    title: entry.title || "TASK",
+    ataChapter: entry.ata,
+    allFleets: entry.allFleets,
+    effectivity: entry.fleets,
+    ...(entry.etopsScope ? { etopsScope: entry.etopsScope } : {}),
+    ...(entry.etopsSignificantOverride
+      ? { etopsSignificantOverride: entry.etopsSignificantOverride }
+      : {}),
+    lotoSteps: entry.lotoSteps as unknown as TaskTemplateRecord["lotoSteps"],
+    cowlSteps: entry.cowlSteps as unknown as TaskTemplateRecord["cowlSteps"],
+    noteSteps: entry.noteSteps as unknown as TaskTemplateRecord["noteSteps"],
+    packId,
+    packItemId: entry.packItemId,
+    updatedAt: nowMs
+  })!;
   return { ...base, packBaselineFingerprint: computeCanonicalTaskFingerprint(base) };
 }
 
 function isTaskEditedLocally(existing: TaskTemplateRecord): boolean {
   return Boolean(
     existing.packBaselineFingerprint &&
-      computeCanonicalTaskFingerprint(existing) !== existing.packBaselineFingerprint
+    computeCanonicalTaskFingerprint(existing) !== existing.packBaselineFingerprint
   );
 }
 
@@ -179,13 +204,13 @@ async function buildPackPlan(
   const prevMeta = getPhoneLinksPackMeta().find((m) => m.packId === packId);
   const isUpdateInstall = Boolean(
     prevMeta ||
-      getCompanyEtopsPrefs().activePackId === packId ||
-      allFolders.some((f) => f.packId === packId) ||
-      allDocs.some((d) => d.packId === packId) ||
-      allTasks.some((t) => t.packId === packId) ||
-      allPhones.some((p) => p.packId === packId) ||
-      allLinks.some((l) => l.packId === packId) ||
-      allWeatherAlerts.some((w) => w.packId === packId)
+    getCompanyEtopsPrefs().activePackId === packId ||
+    allFolders.some((f) => f.packId === packId) ||
+    allDocs.some((d) => d.packId === packId) ||
+    allTasks.some((t) => t.packId === packId) ||
+    allPhones.some((p) => p.packId === packId) ||
+    allLinks.some((l) => l.packId === packId) ||
+    allWeatherAlerts.some((w) => w.packId === packId)
   );
 
   const partitionPackItems = <T extends { readonly packId?: string; readonly packItemId?: string }>(
@@ -198,7 +223,8 @@ async function buildPackPlan(
     const retired: T[] = [];
     for (const item of all) {
       if (item.packId !== packId) untouched.push(item);
-      else if (item.packItemId && activeSet.has(item.packItemId)) prevMap.set(item.packItemId, item);
+      else if (item.packItemId && activeSet.has(item.packItemId))
+        prevMap.set(item.packItemId, item);
       else {
         retired.push(item);
         onRetired(item);
@@ -238,7 +264,12 @@ async function buildPackPlan(
         pushDelta("updated", "documents", cleanName, "FOLDER");
       }
       const rec: LocalDocFolder = {
-        ...prev, name: cleanName, parentId: localParentId, packId, packItemId: imp.packItemId, updatedAt: nowMs
+        ...prev,
+        name: cleanName,
+        parentId: localParentId,
+        packId,
+        packItemId: imp.packItemId,
+        updatedAt: nowMs
       };
       activePackFolders.push(rec);
       mapFolder(imp, rec.id);
@@ -337,13 +368,17 @@ async function buildPackPlan(
     const taskFleets = built.allFleets ? undefined : built.effectivity;
     const taskDetail = `TASK • ${built.ataChapter}${taskFleets?.length ? ` • ${taskFleets.join(", ")}` : ""}`;
     if (!prev) {
-      pushDelta("added", "tasks", built.title, taskDetail, { ...(taskFleets ? { fleets: taskFleets } : {}) });
+      pushDelta("added", "tasks", built.title, taskDetail, {
+        ...(taskFleets ? { fleets: taskFleets } : {})
+      });
       nextTasks.push(built);
       continue;
     }
     const sameFp = computeCanonicalTaskFingerprint(prev) === computeCanonicalTaskFingerprint(built);
     if (!sameFp) {
-      pushDelta("updated", "tasks", built.title, taskDetail, { ...(taskFleets ? { fleets: taskFleets } : {}) });
+      pushDelta("updated", "tasks", built.title, taskDetail, {
+        ...(taskFleets ? { fleets: taskFleets } : {})
+      });
       const edited = prev.packBaselineFingerprint ? isTaskEditedLocally(prev) : true;
       if (edited) {
         modifiedTaskTitles.push(prev.title);
@@ -386,9 +421,15 @@ async function buildPackPlan(
     toCore: (b: TInc) => Record<string, string>
   ): { readonly activeCount: number; readonly merged: TRec[] } => {
     const { untouched, prevMap } = partitionPackItems(all, activeSet, (x) =>
-      pushDelta("retired", "phone_links", labelRec(x), `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`, {
-        ...(x.stations ? { stations: x.stations } : {})
-      })
+      pushDelta(
+        "retired",
+        "phone_links",
+        labelRec(x),
+        `${kindTag} • ${(x.stations ?? ["ALL"]).join(", ")}`,
+        {
+          ...(x.stations ? { stations: x.stations } : {})
+        }
+      )
     );
     const activeInc = incList.filter((x) => activeSet.has(x.packItemId));
     const built: TRec[] = [];
@@ -423,28 +464,42 @@ async function buildPackPlan(
   };
 
   const phoneMerged = mergePackDir<PhoneContactRecord, (typeof manifest.phoneBook)[number]>(
-    allPhones, manifest.phoneBook, activePhoneSet, MAX_PHONE_CONTACTS, "phn", "PHONE",
-    (a) => a.name, (b) => b.name,
+    allPhones,
+    manifest.phoneBook,
+    activePhoneSet,
+    MAX_PHONE_CONTACTS,
+    "phn",
+    "PHONE",
+    (a) => a.name,
+    (b) => b.name,
     (a, b) => a.name !== b.name || a.number !== b.number,
     (b) => ({ name: b.name, number: b.number })
   );
   const linksMerged = mergePackDir<QuickLinkRecord, (typeof manifest.links)[number]>(
-    allLinks, manifest.links, activeLinkSet, MAX_QUICK_LINKS, "lnk", "LINK",
-    (a) => a.title, (b) => b.title,
+    allLinks,
+    manifest.links,
+    activeLinkSet,
+    MAX_QUICK_LINKS,
+    "lnk",
+    "LINK",
+    (a) => a.title,
+    (b) => b.title,
     (a, b) => a.title !== b.title || a.url !== b.url,
     (b) => ({ title: b.title, url: b.url })
   );
 
   // 5. Weather Alerts (8th packId-owned store)
-  const { untouched: untouchedWeatherAlerts, prevMap: prevPackWeatherAlerts } =
-    partitionPackItems(allWeatherAlerts, activeWeatherAlertSet, (w) =>
+  const { untouched: untouchedWeatherAlerts, prevMap: prevPackWeatherAlerts } = partitionPackItems(
+    allWeatherAlerts,
+    activeWeatherAlertSet,
+    (w) =>
       pushDelta(
         "retired",
         "weather_alerts",
         w.title,
         `${w.alertType} • ${formatWeatherAlertTriggerSummary(w)}`
       )
-    );
+  );
   const activeIncWeatherAlerts = manifest.weatherAlerts.filter((w) =>
     activeWeatherAlertSet.has(w.packItemId)
   );
@@ -461,18 +516,12 @@ async function buildPackPlan(
     const detail = `${built.alertType} • ${formatWeatherAlertTriggerSummary(built)}`;
     if (!prev) {
       pushDelta("added", "weather_alerts", built.title, detail);
-    } else if (
-      computeCanonicalWeatherAlertFingerprint(prev) !==
-      built.packBaselineFingerprint
-    ) {
+    } else if (computeCanonicalWeatherAlertFingerprint(prev) !== built.packBaselineFingerprint) {
       pushDelta("updated", "weather_alerts", built.title, detail);
     }
     nextPackWeatherAlerts.push(built);
   }
-  const nextWeatherAlerts = [
-    ...untouchedWeatherAlerts,
-    ...nextPackWeatherAlerts
-  ];
+  const nextWeatherAlerts = [...untouchedWeatherAlerts, ...nextPackWeatherAlerts];
 
   const diff: CompanyPackDiffPreview = {
     packId,

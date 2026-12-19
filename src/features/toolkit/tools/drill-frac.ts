@@ -33,14 +33,14 @@ export interface DrillQueryInspection {
   readonly error?: string;
 }
 
-export const DRILL_FRAC_CHART: readonly DrillChartEntry[] = US_STANDARD_DRILLS
-  .filter((d) => d.decimalIn <= 1.0001)
-  .map((d): DrillChartEntry => ({
-    label: d.label,
-    kind: d.label.startsWith("#") ? "number" : d.label.startsWith("LETTER") ? "letter" : "fraction",
-    decimalIn: d.decimalIn,
-    mm: d.mm
-  }));
+export const DRILL_FRAC_CHART: readonly DrillChartEntry[] = US_STANDARD_DRILLS.filter(
+  (d) => d.decimalIn <= 1.0001
+).map((d): DrillChartEntry => ({
+  label: d.label,
+  kind: d.label.startsWith("#") ? "number" : d.label.startsWith("LETTER") ? "letter" : "fraction",
+  decimalIn: d.decimalIn,
+  mm: d.mm
+}));
 
 const FRAC_ONLY_CHART = DRILL_FRAC_CHART.filter((e) => e.kind === "fraction");
 const DRILL_ONLY_CHART = DRILL_FRAC_CHART.filter((e) => e.kind !== "fraction");
@@ -58,7 +58,11 @@ function findNearest(list: readonly DrillChartEntry[], targetIn: number): DrillC
   return best;
 }
 
-function buildDrillResult(queryNormalized: string, targetIn: number, forcedExact?: DrillChartEntry): DrillQueryInspection {
+function buildDrillResult(
+  queryNormalized: string,
+  targetIn: number,
+  forcedExact?: DrillChartEntry
+): DrillQueryInspection {
   const nearestOverall = forcedExact ?? findNearest(DRILL_FRAC_CHART, targetIn);
   const deltaIn = forcedExact ? 0 : nearestOverall.decimalIn - targetIn;
   return {
@@ -97,7 +101,7 @@ export function inspectDrillOrFractionQuery(rawQuery: string): DrillQueryInspect
   }
 
   if (/^(\d+)(?:\s+|-)(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.test(q)) {
-    return { result: null, error: "MIXED FRACTIONS EXCEED 1\" CHART RANGE" };
+    return { result: null, error: 'MIXED FRACTIONS EXCEED 1" CHART RANGE' };
   }
 
   const fracMatch = /^(\d+)\s*\/\s*(\d+)\s*(?:IN|")?$/.exec(q);
@@ -108,12 +112,13 @@ export function inspectDrillOrFractionQuery(rawQuery: string): DrillQueryInspect
     const num = Number(fracMatch[1]!);
     const den = Number(fracMatch[2]!);
     if (den <= 0 || num <= 0) return { result: null, error: "FRACTION MUST BE > 0" };
-    if (num / den > 1.0001) return { result: null, error: "FRACTION EXCEEDS 1\" CHART RANGE" };
+    if (num / den > 1.0001) return { result: null, error: 'FRACTION EXCEEDS 1" CHART RANGE' };
     targetIn = num / den;
     queryNorm = `${num}/${den}"`;
   } else {
     const decMatch = /^(\d+(?:\.\d+)?|\.\d+)\s*(MM|IN|")?$/.exec(q);
-    if (!decMatch) return { result: null, error: "ENTER FRACTION, DECIMAL, MM, #1\u2013#60 OR A\u2013Z" };
+    if (!decMatch)
+      return { result: null, error: "ENTER FRACTION, DECIMAL, MM, #1\u2013#60 OR A\u2013Z" };
     const dec = Number(decMatch[1]!);
     const unit = decMatch[2];
     if (Number.isFinite(dec) && dec > 0) {
@@ -146,8 +151,8 @@ function findNeighbors(refIn: number): { readonly smaller: string; readonly larg
     }
   }
   return {
-    smaller: smaller ? `${smaller.label} (${smaller.decimalIn.toFixed(4)}")` : "NONE (< 1/64\")",
-    larger: larger ? `${larger.label} (${larger.decimalIn.toFixed(4)}")` : "NONE (> 1\")"
+    smaller: smaller ? `${smaller.label} (${smaller.decimalIn.toFixed(4)}")` : 'NONE (< 1/64")',
+    larger: larger ? `${larger.label} (${larger.decimalIn.toFixed(4)}")` : 'NONE (> 1")'
   };
 }
 
@@ -168,7 +173,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const chips = mkEl("div", "tool-grid-4x2");
   const presetBtns: [string, HTMLButtonElement][] = [];
   for (const preset of ["#40", "#30", "#21", "#10", "3/32", "1/8", "3/16", "1/4"]) {
-    const btn = mkBtn("tool-chip-btn", preset, () => { input.value = preset; recalc(); });
+    const btn = mkBtn("tool-chip-btn", preset, () => {
+      input.value = preset;
+      recalc();
+    });
     presetBtns.push([preset.includes("/") ? `${preset}"` : preset, btn]);
     chips.appendChild(btn);
   }
@@ -180,7 +188,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
 
   const rowButtons = new Map<string, HTMLButtonElement>();
   for (const row of DRILL_FRAC_CHART) {
-    const rowBtn = mkBtn("tool-ref-row", "", () => { input.value = row.label; recalc(); });
+    const rowBtn = mkBtn("tool-ref-row", "", () => {
+      input.value = row.label;
+      recalc();
+    });
     rowBtn.dataset.drillLabel = row.label;
     for (const txt of [row.label, `${row.decimalIn.toFixed(4)}"`, `${row.mm.toFixed(3)} MM`]) {
       rowBtn.appendChild(mkEl("span", undefined, txt));
@@ -240,7 +251,9 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
     } else {
       const nb = findNeighbors(res.targetIn);
       const isMmQuery = res.queryNormalized.endsWith("MM");
-      const convStr = isMmQuery ? `${res.targetIn.toFixed(4)}"` : `${(res.targetIn * 25.4).toFixed(3)} MM`;
+      const convStr = isMmQuery
+        ? `${res.targetIn.toFixed(4)}"`
+        : `${(res.targetIn * 25.4).toFixed(3)} MM`;
       const sign = res.deltaIn >= 0 ? "+" : "\u2212";
       shell.setOutput({
         label: `CLOSEST TO ${res.queryNormalized} (${convStr})`,

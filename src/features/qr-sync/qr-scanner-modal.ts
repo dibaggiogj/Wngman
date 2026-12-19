@@ -1,8 +1,5 @@
 import jsQR from "jsqr";
-import {
-  ensurePhoneBookLoaded,
-  ensureQuickLinksLoaded
-} from "@entities/docs/phone-links";
+import { ensurePhoneBookLoaded, ensureQuickLinksLoaded } from "@entities/docs/phone-links";
 import {
   decodeCustomCalcQrPayload,
   isCustomCalcQrText,
@@ -35,9 +32,7 @@ interface BarcodeDetectorResultLike {
   readonly rawValue?: string;
 }
 interface BarcodeDetectorLike {
-  detect(
-    source: ImageBitmapSource
-  ): Promise<readonly BarcodeDetectorResultLike[]>;
+  detect(source: ImageBitmapSource): Promise<readonly BarcodeDetectorResultLike[]>;
 }
 interface BarcodeDetectorCtorLike {
   new (options?: { formats: string[] }): BarcodeDetectorLike;
@@ -87,8 +82,7 @@ async function createNativeBarcodeDetector(): Promise<BarcodeDetectorLike | null
     return null;
   }
   try {
-    const Ctor = (window as Window & { BarcodeDetector?: BarcodeDetectorCtorLike })
-      .BarcodeDetector;
+    const Ctor = (window as Window & { BarcodeDetector?: BarcodeDetectorCtorLike }).BarcodeDetector;
     if (!Ctor) return null;
     if (typeof Ctor.getSupportedFormats === "function") {
       const supported = await Ctor.getSupportedFormats();
@@ -100,9 +94,7 @@ async function createNativeBarcodeDetector(): Promise<BarcodeDetectorLike | null
   }
 }
 
-export async function decodeQrTextFromImageData(
-  imageData: ImageData
-): Promise<string | null> {
+export async function decodeQrTextFromImageData(imageData: ImageData): Promise<string | null> {
   const hit = jsQR(imageData.data, imageData.width, imageData.height, {
     inversionAttempts: "attemptBoth"
   });
@@ -123,9 +115,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
   let scanTimer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
   let handlingDecode = false;
-  const torchCtrl = createTorchToggleController(
-    "btn-secondary btn-icon-sq qr-torch-btn"
-  );
+  const torchCtrl = createTorchToggleController("btn-secondary btn-icon-sq qr-torch-btn");
 
   let workCanvasRef: HTMLCanvasElement | null = null;
   const stopAllAsync = async (): Promise<void> => {
@@ -181,11 +171,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
       video.muted = true;
       video.playsInline = true;
       video.setAttribute("playsinline", "true");
-      stage.append(
-        video,
-        createDomEl("div", "qr-scan-reticle"),
-        torchCtrl.buttonEl
-      );
+      stage.append(video, createDomEl("div", "qr-scan-reticle"), torchCtrl.buttonEl);
 
       const statusEl = createDomEl("div", "muted qr-scan-caption sentence-case");
       const setScanCaption = (msg: string): void => {
@@ -213,8 +199,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
         const trimmedVal = rawValue.trim();
         if (
           !trimmedVal ||
-          (trimmedVal === lastRejectedRaw &&
-            Date.now() - lastRejectedAt < 1_800)
+          (trimmedVal === lastRejectedRaw && Date.now() - lastRejectedAt < 1_800)
         ) {
           return;
         }
@@ -226,10 +211,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           showToast(toastMsg, "error");
         };
 
-        if (
-          options.expectedKind === "crew_unlock" &&
-          !trimmedVal.startsWith("DLCREW1:")
-        ) {
+        if (options.expectedKind === "crew_unlock" && !trimmedVal.startsWith("DLCREW1:")) {
           rejectScan("Scan a Crew Access QR code.", "NOT A CREW ACCESS QR");
           return;
         }
@@ -286,10 +268,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
               rejectScan(plRes.error);
               return;
             }
-            await Promise.all([
-              ensurePhoneBookLoaded(),
-              ensureQuickLinksLoaded()
-            ]);
+            await Promise.all([ensurePhoneBookLoaded(), ensureQuickLinksLoaded()]);
             await finishScan(() => openPhoneOrLinksQrPreviewModal(plRes.payload));
             return;
           }
@@ -300,12 +279,8 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           if (decoded.packCollision && options.expectedKind !== "crew_unlock") {
             await finishScan(() =>
               openDecodedQrCollisionModal({
-                ...(decoded.collisionKindLabel
-                  ? { kindLabel: decoded.collisionKindLabel }
-                  : {}),
-                ...(decoded.collisionSummary
-                  ? { itemSummary: decoded.collisionSummary }
-                  : {}),
+                ...(decoded.collisionKindLabel ? { kindLabel: decoded.collisionKindLabel } : {}),
+                ...(decoded.collisionSummary ? { itemSummary: decoded.collisionSummary } : {}),
                 applyPersonalCopy: async () => {
                   const res = await decodeAndApplyQrPayload(trimmedVal, {
                     onPackCollision: "save_personal_copy"
@@ -320,10 +295,7 @@ export function openQrScannerModal(options: QrScannerModalOptions = {}): void {
           rejectScan(decoded.error);
           return;
         }
-        if (
-          options.expectedKind === "crew_unlock" &&
-          decoded.kind !== "crew_unlock"
-        ) {
+        if (options.expectedKind === "crew_unlock" && decoded.kind !== "crew_unlock") {
           rejectScan("Scan a Crew Access QR code.", "NOT A CREW ACCESS QR");
           return;
         }

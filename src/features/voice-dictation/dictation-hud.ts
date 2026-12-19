@@ -1,11 +1,7 @@
 import { parseSmartLotoNormalizedSpeech } from "@features/voice-dictation/loto-speech-parser";
 import { LIMITS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
-import {
-  createDomBtn,
-  createDomEl,
-  createDomFieldGroup
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, createDomFieldGroup } from "@shared/ui/dom";
 import { registerDismissibleOverlay } from "@shared/ui/toast-modal";
 
 export interface DictationLotoDraft {
@@ -30,9 +26,7 @@ export type DictationHudReviewConfig =
   | {
       readonly mode: "loto";
       readonly getFleet?: () => string;
-      readonly onConfirmLoto: (
-        draft: DictationLotoDraft
-      ) => void | Promise<void>;
+      readonly onConfirmLoto: (draft: DictationLotoDraft) => void | Promise<void>;
     };
 
 export interface MountDictationHudStage2Params {
@@ -45,19 +39,11 @@ export interface MountDictationHudStage2Params {
   readonly onDisposed: () => void;
 }
 
-function resolveConfirmLabelForMode(
-  mode: DictationHudReviewConfig["mode"]
-): string {
-  return mode === "notepad"
-    ? "ADD NOTE"
-    : mode === "chat"
-      ? "SEND CHAT"
-      : "ADD LOTO";
+function resolveConfirmLabelForMode(mode: DictationHudReviewConfig["mode"]): string {
+  return mode === "notepad" ? "ADD NOTE" : mode === "chat" ? "SEND CHAT" : "ADD LOTO";
 }
 
-function resolveStage2HeadingForMode(
-  mode: DictationHudReviewConfig["mode"]
-): string {
+function resolveStage2HeadingForMode(mode: DictationHudReviewConfig["mode"]): string {
   return mode === "notepad"
     ? "REVIEW VOICE NOTE"
     : mode === "chat"
@@ -65,19 +51,12 @@ function resolveStage2HeadingForMode(
       : "REVIEW VOICE LOTO";
 }
 
-export function mountDictationHudStage2(
-  params: MountDictationHudStage2Params
-): () => void {
+export function mountDictationHudStage2(params: MountDictationHudStage2Params): () => void {
   const { hudId, hudEl, cardEl, normalizedText, reviewConfig } = params;
   const headingText = resolveStage2HeadingForMode(reviewConfig.mode);
   const confirmLabel = resolveConfirmLabelForMode(reviewConfig.mode);
 
-  hudEl.classList.remove(
-    "is-stage1",
-    "is-reveal-pending",
-    "is-cancel-armed",
-    "is-finalizing"
-  );
+  hudEl.classList.remove("is-stage1", "is-reveal-pending", "is-cancel-armed", "is-finalizing");
   hudEl.classList.add("is-stage2");
   hudEl.removeAttribute("role");
   hudEl.removeAttribute("aria-live");
@@ -128,11 +107,9 @@ export function mountDictationHudStage2(
   };
 
   cardEl.tabIndex = -1;
-  const unregisterOverlay = registerDismissibleOverlay(
-    hudId,
-    () => dispose(true),
-    { boxEl: cardEl }
-  );
+  const unregisterOverlay = registerDismissibleOverlay(hudId, () => dispose(true), {
+    boxEl: cardEl
+  });
 
   const unsubNav = onAppEvent("navigate", () => dispose(true));
   cancelBtn.addEventListener("click", () => dispose(true));
@@ -148,9 +125,7 @@ export function mountDictationHudStage2(
     };
 
     textarea.addEventListener("input", syncBtnState);
-    bodyEl.appendChild(
-      createDomFieldGroup("NOTE TEXT", textarea, "dictation-hud-textarea")
-    );
+    bodyEl.appendChild(createDomFieldGroup("NOTE TEXT", textarea, "dictation-hud-textarea"));
     syncBtnState();
 
     confirmBtn.addEventListener("click", () => {
@@ -184,14 +159,12 @@ export function mountDictationHudStage2(
     textarea.value = normalizedText.slice(0, maxLen);
     textarea.placeholder = "CHAT MESSAGE...";
 
-    const checkConnected = (): boolean =>
-      reviewConfig.isOnline ? reviewConfig.isOnline() : true;
+    const checkConnected = (): boolean => (reviewConfig.isOnline ? reviewConfig.isOnline() : true);
 
     const syncChatState = (): void => {
       const online = checkConnected();
       offlineBanner.classList.toggle("hidden", online);
-      confirmBtn.disabled =
-        submitting || !online || textarea.value.trim().length === 0;
+      confirmBtn.disabled = submitting || !online || textarea.value.trim().length === 0;
     };
 
     textarea.addEventListener("input", syncChatState);
@@ -245,17 +218,9 @@ export function mountDictationHudStage2(
       return inp;
     };
 
-    const panelInput = makeLotoInput(
-      32,
-      "E.G., P18-2 OR 49VU",
-      parsed.panel ?? parsed.location
-    );
+    const panelInput = makeLotoInput(32, "E.G., P18-2 OR 49VU", parsed.panel ?? parsed.location);
     const gridInput = makeLotoInput(20, "E.G., B5 OR D07", parsed.gridLoc ?? "");
-    const descInput = makeLotoInput(
-      80,
-      "BREAKER / VALVE / LOCKOUT ITEM...",
-      parsed.description
-    );
+    const descInput = makeLotoInput(80, "BREAKER / VALVE / LOCKOUT ITEM...", parsed.description);
 
     const coordsRow = createDomEl("div", "dictation-hud-loto-coords");
     coordsRow.append(

@@ -10,11 +10,7 @@ import {
   stageShiftBoardPhotoDeleteWithUndo,
   updateShiftBoardPhotoBlob
 } from "@entities/home-workspace/store";
-import {
-  getHomeStation3,
-  getHomeStationIcao,
-  isCrewUnlocked
-} from "@entities/profile/store";
+import { getHomeStation3, getHomeStationIcao, isCrewUnlocked } from "@entities/profile/store";
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import type { LiveBoardPanelHandle } from "@pages/home/live-board-widget";
 import { onAppEvent } from "@shared/lib/events";
@@ -63,11 +59,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     return btn;
   };
 
-  const cardEl = mkEl(
-    "div",
-    "shift-board-workspace dl-full-bleed is-slim",
-    "shift-board-card"
-  );
+  const cardEl = mkEl("div", "shift-board-workspace dl-full-bleed is-slim", "shift-board-card");
 
   // Full-bleed edge-to-edge 50/50 G-1 vertical-divider collapsible tabs: LIVE BOARD | BOARD PHOTO
   const tabsBar = mkEl("div", "shift-board-tabs");
@@ -100,22 +92,13 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   const pagesBar = mkEl("div", "shift-board-pages-bar");
   pagesBar.dataset.singleRow = "true";
 
-  const photoEmptyNote = mkEl(
-    "div",
-    "empty-note shift-board-photo-empty sentence-case"
-  );
-  setNonDanglingText(
-    photoEmptyNote,
-    "No board photos saved — tap camera to snap whiteboard."
-  );
+  const photoEmptyNote = mkEl("div", "empty-note shift-board-photo-empty sentence-case");
+  setNonDanglingText(photoEmptyNote, "No board photos saved — tap camera to snap whiteboard.");
 
   const pagesGroup = mkEl("div", "shift-board-pages-group hidden");
   const metaRight = mkEl("div", "shift-board-meta-right");
 
-  const deleteSingleBtn = mkBtn(
-    "loto-del-x shift-board-del-x hidden",
-    "btn-shift-board-del-photo"
-  );
+  const deleteSingleBtn = mkBtn("loto-del-x shift-board-del-x hidden", "btn-shift-board-del-photo");
   deleteSingleBtn.title = "DELETE ACTIVE SHIFT BOARD PHOTO";
   deleteSingleBtn.setAttribute("aria-label", "DELETE SHIFT BOARD PHOTO");
   deleteSingleBtn.textContent = "✕";
@@ -126,10 +109,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   metaRight.append(deleteSingleBtn, camBtn);
   pagesBar.append(photoEmptyNote, pagesGroup, metaRight);
 
-  const previewBtn = mkBtn(
-    "shift-board-preview-btn hidden",
-    "btn-shift-board-preview"
-  );
+  const previewBtn = mkBtn("shift-board-preview-btn hidden", "btn-shift-board-preview");
   previewBtn.setAttribute("aria-label", "OPEN SHIFT BOARD PHOTO FULL SCREEN");
 
   const previewImg = mkEl("img", "shift-board-preview-img");
@@ -138,10 +118,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   previewBtn.appendChild(previewImg);
 
   const utilityRow = mkEl("div", "shift-board-utility-row hidden");
-  const clearBtn = mkBtn(
-    "btn-secondary btn-xs hidden",
-    "btn-shift-board-clear"
-  );
+  const clearBtn = mkBtn("btn-secondary btn-xs hidden", "btn-shift-board-clear");
   clearBtn.textContent = "CLEAR ALL";
   utilityRow.appendChild(clearBtn);
 
@@ -161,11 +138,8 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     const liveActive = isExpanded && activeTab === "live";
     const photoActive = isExpanded && activeTab === "photo";
     const liveWithCount =
-      liveAircraftCount > 0
-        ? `LIVE BOARD (${liveAircraftCount})`
-        : "LIVE BOARD";
-    const photoWithCount =
-      photoCount > 0 ? `BOARD PHOTO (${photoCount})` : "BOARD PHOTO";
+      liveAircraftCount > 0 ? `LIVE BOARD (${liveAircraftCount})` : "LIVE BOARD";
+    const photoWithCount = photoCount > 0 ? `BOARD PHOTO (${photoCount})` : "BOARD PHOTO";
 
     const applyTab = (
       t: typeof liveTab,
@@ -194,8 +168,9 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   const ensureLiveBoardMounted = (): Promise<LiveBoardPanelHandle | null> => {
     if (liveBoardHandle) return Promise.resolve(liveBoardHandle);
     if (!liveBoardPromise) {
-      liveBoardPromise = loadLazyChunk("LIVE_BOARD_CHUNK_ERR", () =>
-        import("@pages/home/live-board-widget")
+      liveBoardPromise = loadLazyChunk(
+        "LIVE_BOARD_CHUNK_ERR",
+        () => import("@pages/home/live-board-widget")
       )
         .then(({ createLiveBoardPanel }) => {
           liveBoardHandle = createLiveBoardPanel({
@@ -207,8 +182,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
           livePane.innerHTML = "";
           livePane.appendChild(liveBoardHandle.rootEl);
           const ws = getHomeWorkspace();
-          const shouldBeActive =
-            ws.boardExpanded && ws.boardActiveTab === "live";
+          const shouldBeActive = ws.boardExpanded && ws.boardActiveTab === "live";
           liveBoardHandle.setActive(shouldBeActive);
           if (!shouldBeActive && isCrewUnlocked()) {
             liveBoardHandle.refresh(false);
@@ -224,9 +198,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
   };
 
   const launchShiftBoardCamera = (): void => {
-    void loadLazyChunk("CAMERA_MODAL_BOARD", () =>
-      import("@features/camera-media/camera-modal")
-    )
+    void loadLazyChunk("CAMERA_MODAL_BOARD", () => import("@features/camera-media/camera-modal"))
       .then(({ openFullscreenCameraModal }) => {
         openFullscreenCameraModal({
           onCapture: async (captured) => {
@@ -245,10 +217,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
       });
   };
 
-  const bindTabClick = (
-    btn: HTMLButtonElement,
-    tab: "live" | "photo"
-  ): void => {
+  const bindTabClick = (btn: HTMLButtonElement, tab: "live" | "photo"): void => {
     btn.addEventListener("click", () => {
       const ws = getHomeWorkspace();
       const cur = ws.boardActiveTab === "photo" ? "photo" : "live";
@@ -282,9 +251,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
 
   deleteSingleBtn.addEventListener("click", () => {
     const ws = getHomeWorkspace();
-    const active =
-      ws.boardPhotos.find((p) => p.id === ws.boardActivePhotoId) ??
-      ws.boardPhotos[0];
+    const active = ws.boardPhotos.find((p) => p.id === ws.boardActivePhotoId) ?? ws.boardPhotos[0];
     if (!active) return;
     void stageShiftBoardPhotoDeleteWithUndo(active.id);
   });
@@ -358,9 +325,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
     if (liveVisible || isCrewUnlocked()) {
       void ensureLiveBoardMounted().then((handle) => {
         const latest = getHomeWorkspace();
-        handle?.setActive(
-          latest.boardExpanded && latest.boardActiveTab === "live"
-        );
+        handle?.setActive(latest.boardExpanded && latest.boardActiveTab === "live");
       });
     } else if (liveBoardHandle) {
       liveBoardHandle.setActive(false);
@@ -394,9 +359,7 @@ export function createShiftBoardWidget(): ShiftBoardWidgetHandle {
       const pageBtn = document.createElement("button");
       pageBtn.type = "button";
       pageBtn.className =
-        idx === activeIdx
-          ? "shift-board-page-pill active"
-          : "shift-board-page-pill";
+        idx === activeIdx ? "shift-board-page-pill active" : "shift-board-page-pill";
       pageBtn.textContent = `BOARD ${idx + 1}`;
       pageBtn.addEventListener("click", () => {
         void setShiftBoardActivePhoto(photo.id);

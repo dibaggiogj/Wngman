@@ -32,17 +32,10 @@ import { createRiskBasedBackupStrip } from "@pages/shared/backup-nudge-strip";
 import { createNotepadPhotosWidget } from "@pages/shared/notepad-widget";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { parseTailOrNoseInput } from "@shared/lib/format";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function mountHomePage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -72,12 +65,7 @@ export function mountHomePage(container: HTMLElement): void {
   tailInput.setAttribute("enterkeyhint", "go");
   tailInput.maxLength = 12;
 
-  const addAcBtn = createDomBtn(
-    "btn-primary btn-icon-sq",
-    undefined,
-    undefined,
-    "btn-home-add-ac"
-  );
+  const addAcBtn = createDomBtn("btn-primary btn-icon-sq", undefined, undefined, "btn-home-add-ac");
   setButtonIcon(addAcBtn, "plus", "ADD AIRCRAFT");
   launcherRow.append(tailInput, addAcBtn);
 
@@ -110,12 +98,7 @@ export function mountHomePage(container: HTMLElement): void {
       await toggleHomeNote(noteId, getActorStamp());
     },
     onCapturePhoto: async (captured) => {
-      await addHomePhoto(
-        captured.blob,
-        captured.width,
-        captured.height,
-        captured.mimeType
-      );
+      await addHomePhoto(captured.blob, captured.width, captured.height, captured.mimeType);
     },
     onLoadPhotoBlob: (photoId) => readHomePhotoBlob(photoId),
     onUpdatePhotoBlob: async (photoId, updated) => {
@@ -186,14 +169,10 @@ export function mountHomePage(container: HTMLElement): void {
     }
   };
 
-  const renderMatches = (
-    targetPrefix: string,
-    matches: readonly TailLookupMatch[]
-  ): void => {
+  const renderMatches = (targetPrefix: string, matches: readonly TailLookupMatch[]): void => {
     matchListEl.innerHTML = "";
     const managedRosterActive = isManagedCompanyRosterActive();
-    const filterActive =
-      managedRosterActive || getProfile().carrierFilter.length > 0;
+    const filterActive = managedRosterActive || getProfile().carrierFilter.length > 0;
     const hasOtherCarrierRows = matches.some((m) => !m.isCompanyRoster);
     const canToggleCarriers = managedRosterActive
       ? hiddenCarrierCount > 0 || (showAllCarriers && hasOtherCarrierRows)
@@ -212,15 +191,9 @@ export function mountHomePage(container: HTMLElement): void {
 
     if (matches.length === 0) {
       if (managedRosterActive && hiddenCarrierCount > 0) {
-        setNonDanglingText(
-          matchStatusEl,
-          `0 COMPANY ROSTER MATCHES FOR ${targetPrefix}*`
-        );
+        setNonDanglingText(matchStatusEl, `0 COMPANY ROSTER MATCHES FOR ${targetPrefix}*`);
       } else if (filterActive && hiddenCarrierCount > 0) {
-        setNonDanglingText(
-          matchStatusEl,
-          `0 MATCHES IN SELECTED CARRIER(S) FOR ${targetPrefix}*`
-        );
+        setNonDanglingText(matchStatusEl, `0 MATCHES IN SELECTED CARRIER(S) FOR ${targetPrefix}*`);
       } else {
         setTwoDisplayHeading(
           matchStatusEl,
@@ -239,9 +212,7 @@ export function mountHomePage(container: HTMLElement): void {
     matchListEl.classList.remove("hidden");
 
     const appendMatchRow = (m: TailLookupMatch): void => {
-      const highlight = managedRosterActive
-        ? Boolean(m.isCompanyRoster)
-        : m.isMyFleet;
+      const highlight = managedRosterActive ? Boolean(m.isCompanyRoster) : m.isMyFleet;
       const btn = createDomBtn(
         highlight ? "tail-match-btn my-fleet" : "tail-match-btn",
         undefined,
@@ -261,8 +232,7 @@ export function mountHomePage(container: HTMLElement): void {
           m.fleet && detail && detail !== m.fleet
             ? `${m.fleet} • ${detail}`
             : m.fleet || detail || "US REGISTRY";
-        metaText =
-          m.reg && m.reg !== "TRUST" ? `${baseMeta} • ${m.reg}` : baseMeta;
+        metaText = m.reg && m.reg !== "TRUST" ? `${baseMeta} • ${m.reg}` : baseMeta;
       }
 
       const leftCol = createDomEl("div");
@@ -275,9 +245,7 @@ export function mountHomePage(container: HTMLElement): void {
       if (m.isCompanyRoster) {
         rightCol.appendChild(createDomEl("span", "pill", "COMPANY"));
       } else if (m.isLeasedTrust) {
-        rightCol.appendChild(
-          createDomEl("span", "pill pill-blue", "LEASED / TRUST")
-        );
+        rightCol.appendChild(createDomEl("span", "pill pill-blue", "LEASED / TRUST"));
       }
       if (m.etopsRemembered) {
         rightCol.appendChild(createDomEl("span", "pill pill-amber", "ETOPS"));
@@ -294,9 +262,7 @@ export function mountHomePage(container: HTMLElement): void {
       const otherMatches = matches.filter((m) => !m.isCompanyRoster);
       for (const m of companyMatches) appendMatchRow(m);
       if (otherMatches.length > 0) {
-        matchListEl.appendChild(
-          createDomEl("div", "tail-match-group-head", "OTHER CARRIERS")
-        );
+        matchListEl.appendChild(createDomEl("div", "tail-match-group-head", "OTHER CARRIERS"));
         for (const m of otherMatches) appendMatchRow(m);
       }
       return;
@@ -313,8 +279,7 @@ export function mountHomePage(container: HTMLElement): void {
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "");
-    const hasRosterQuery =
-      getCompanyFleetRoster().length > 0 && rawAlnum.length >= 3;
+    const hasRosterQuery = getCompanyFleetRoster().length > 0 && rawAlnum.length >= 3;
     if (!unified && !hasRosterQuery) {
       searchSeq += 1;
       lastSearchedNose = "";
@@ -323,8 +288,7 @@ export function mountHomePage(container: HTMLElement): void {
       return;
     }
 
-    const displayPrefix =
-      unified?.targetPrefix ?? tailInput.value.trim().toUpperCase();
+    const displayPrefix = unified?.targetPrefix ?? tailInput.value.trim().toUpperCase();
     if (!preserveShowAll && displayPrefix !== lastSearchedNose) {
       showAllCarriers = false;
     }

@@ -48,9 +48,23 @@ async function buildPackZipFixture(params: {
   readonly companyFleets: readonly string[];
   readonly stations: readonly string[];
   readonly etopsMode: "none" | "by_tail";
-  readonly cards: readonly { readonly id: string; readonly title: string; readonly fleet: string; readonly body: string }[];
-  readonly tasks: readonly { readonly id: string; readonly title: string; readonly fleet: string }[];
-  readonly phones: readonly { readonly id: string; readonly name: string; readonly number: string; readonly station: string }[];
+  readonly cards: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly fleet: string;
+    readonly body: string;
+  }[];
+  readonly tasks: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly fleet: string;
+  }[];
+  readonly phones: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly number: string;
+    readonly station: string;
+  }[];
   readonly changelog: readonly ValidatedPackChangelogEntry[];
 }): Promise<Uint8Array> {
   const clBytes = strToU8(
@@ -199,9 +213,9 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
       ),
       [PACK_CHANGELOG_FILENAME]: clBytes
     });
-    await expect(
-      inspectBackupFile(wrapZipAsFile(badShaZip, "tampered.zip"))
-    ).rejects.toThrow(/CHECKSUM MISMATCH FOR CHANGELOG\.JSON/i);
+    await expect(inspectBackupFile(wrapZipAsFile(badShaZip, "tampered.zip"))).rejects.toThrow(
+      /CHECKSUM MISMATCH FOR CHANGELOG\.JSON/i
+    );
 
     const legacyCardBody = "LEGACY CHECKLIST STEP 1";
     const legacyZip = zipSync({
@@ -231,9 +245,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
         })
       )
     });
-    const inspectedLegacy = await inspectBackupFile(
-      wrapZipAsFile(legacyZip, "legacy-16c.zip")
-    );
+    const inspectedLegacy = await inspectBackupFile(wrapZipAsFile(legacyZip, "legacy-16c.zip"));
     expect(inspectedLegacy.companyPack?.changelog).toEqual([]);
     const legacyRes = await applyCompanyPackRestore(inspectedLegacy.companyPack!);
     expect(legacyRes.docsImported).toBe(1);
@@ -263,7 +275,14 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
       companyFleets: ["737-800", "A320"],
       stations: ["KDFW", "KORD"],
       etopsMode: "none",
-      cards: [{ id: "card_b737", title: "B737 HYD QUICK CARD", fleet: "737-800", body: "STEP 1: CHECK HYD QTY" }],
+      cards: [
+        {
+          id: "card_b737",
+          title: "B737 HYD QUICK CARD",
+          fleet: "737-800",
+          body: "STEP 1: CHECK HYD QTY"
+        }
+      ],
       tasks: [],
       phones: [],
       changelog: [entryV1]
@@ -273,20 +292,18 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
     const v1ModalPromise = openCompanyPackPreviewModal(v1Pkg);
     await new Promise((r) => setTimeout(r, 15));
 
-    expect(
-      document.querySelector("#company-pack-preview-profile")?.textContent
-    ).not.toContain("ETOPS");
-    expect(
-      document.querySelector("#company-pack-release-notes")?.textContent
-    ).toContain("Initial v1 baseline pack for KDFW & KORD.");
+    expect(document.querySelector("#company-pack-preview-profile")?.textContent).not.toContain(
+      "ETOPS"
+    );
+    expect(document.querySelector("#company-pack-release-notes")?.textContent).toContain(
+      "Initial v1 baseline pack for KDFW & KORD."
+    );
     expect(document.querySelector("#company-pack-whats-inside")).not.toBeNull();
     expect(document.querySelector("#company-pack-delta-matching")).toBeNull();
 
     (document.querySelector("#btn-company-pack-install") as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 40));
-    expect(
-      document.querySelector("#btn-company-pack-view-release-notes")
-    ).not.toBeNull();
+    expect(document.querySelector("#btn-company-pack-view-release-notes")).not.toBeNull();
     (document.querySelector("#btn-company-pack-done") as HTMLButtonElement).click();
     await v1ModalPromise;
 
@@ -313,7 +330,14 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
       companyFleets: ["737-800", "A320"],
       stations: ["KDFW", "KORD"],
       etopsMode: "none",
-      cards: [{ id: "card_b737", title: "B737 HYD QUICK CARD", fleet: "737-800", body: "STEP 1: CHECK HYD QTY" }],
+      cards: [
+        {
+          id: "card_b737",
+          title: "B737 HYD QUICK CARD",
+          fleet: "737-800",
+          body: "STEP 1: CHECK HYD QTY"
+        }
+      ],
       tasks: [
         { id: "tsk_a320", title: "A320 YELLOW ELEC PUMP", fleet: "A320" },
         { id: "tsk_b737", title: "B737 STANDBY HYD ISOLATION", fleet: "737-800" }
@@ -329,19 +353,14 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
     const v3ModalPromise = openCompanyPackPreviewModal(v3Pkg);
     await new Promise((r) => setTimeout(r, 15));
 
-    const notesText =
-      document.querySelector("#company-pack-release-notes")?.textContent ?? "";
+    const notesText = document.querySelector("#company-pack-release-notes")?.textContent ?? "";
     expect(notesText).toContain("V1.0 → V3.0");
     expect(notesText).toContain("v3 added DFW MOC phone and B737 standby hyd task.");
     expect(notesText).toContain("v2 added KORD phone desk and A320 hydraulic task.");
     expect(notesText).not.toContain("Initial v1 baseline pack");
 
-    const matchingDet = document.querySelector<HTMLDetailsElement>(
-      "#company-pack-delta-matching"
-    );
-    const otherDet = document.querySelector<HTMLDetailsElement>(
-      "#company-pack-delta-other"
-    );
+    const matchingDet = document.querySelector<HTMLDetailsElement>("#company-pack-delta-matching");
+    const otherDet = document.querySelector<HTMLDetailsElement>("#company-pack-delta-other");
     expect(matchingDet?.open).toBe(true);
     expect(matchingDet?.textContent).toContain("DFW MOC DESK");
     expect(matchingDet?.textContent).toContain("B737 STANDBY HYD ISOLATION");
@@ -351,11 +370,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
 
     (document.querySelector("#btn-company-pack-install") as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 40));
-    (
-      document.querySelector(
-        "#btn-company-pack-view-release-notes"
-      ) as HTMLButtonElement
-    ).click();
+    (document.querySelector("#btn-company-pack-view-release-notes") as HTMLButtonElement).click();
     await v3ModalPromise;
     await new Promise((r) => setTimeout(r, 15));
 
@@ -364,9 +379,7 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
     );
     expect(recallModal).not.toBeNull();
     expect(recallModal?.textContent).toContain("METRO LINE OPS • V3.0");
-    expect(recallModal?.textContent).toContain(
-      "v3 added DFW MOC phone and B737 standby hyd task."
-    );
+    expect(recallModal?.textContent).toContain("v3 added DFW MOC phone and B737 standby hyd task.");
     closeAllModals();
 
     const fullBackupBytes = await buildUnifiedFullBackupZipBytes();
@@ -381,8 +394,8 @@ describe("Queue #16D.2 — Mechanic Living Changelog, Skipped-Version Stacking, 
     );
     await applyInspectedBackup(inspectedFull);
     await openInstalledCompanyPackReleaseNotesModal("metro-line-ops");
-    expect(
-      document.querySelector("#pack-release-notes-header")?.textContent
-    ).toBe("METRO LINE OPS • V3.0");
+    expect(document.querySelector("#pack-release-notes-header")?.textContent).toBe(
+      "METRO LINE OPS • V3.0"
+    );
   });
 });

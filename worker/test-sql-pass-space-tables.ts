@@ -114,9 +114,7 @@ export function tryExecPassSpaceSqlQuery(
     return [];
   }
   if (
-    q.startsWith(
-      "UPDATE passes SET status = ?, pass_ver = ?, updated_at = ? WHERE pass_id = ?"
-    )
+    q.startsWith("UPDATE passes SET status = ?, pass_ver = ?, updated_at = ? WHERE pass_id = ?")
   ) {
     const r = store.passes.get(String(b[3]));
     if (r) {
@@ -126,11 +124,7 @@ export function tryExecPassSpaceSqlQuery(
     }
     return [];
   }
-  if (
-    q.startsWith(
-      "UPDATE passes SET expires_at = ?, updated_at = ? WHERE pass_id = ?"
-    )
-  ) {
+  if (q.startsWith("UPDATE passes SET expires_at = ?, updated_at = ? WHERE pass_id = ?")) {
     const r = store.passes.get(String(b[2]));
     if (r) {
       r.expires_at = b[0]!;
@@ -167,11 +161,7 @@ export function tryExecPassSpaceSqlQuery(
     });
     return [];
   }
-  if (
-    q.startsWith(
-      "DELETE FROM pass_devices WHERE pass_id = ? AND device_id = ?"
-    )
-  ) {
+  if (q.startsWith("DELETE FROM pass_devices WHERE pass_id = ? AND device_id = ?")) {
     store.passDevices.delete(`${String(b[0])}:${String(b[1])}`);
     return [];
   }
@@ -184,11 +174,7 @@ export function tryExecPassSpaceSqlQuery(
   }
 
   // 5. pass_link_tokens
-  if (
-    q.startsWith(
-      "DELETE FROM pass_link_tokens WHERE expires_at < ? AND used_at IS NULL"
-    )
-  ) {
+  if (q.startsWith("DELETE FROM pass_link_tokens WHERE expires_at < ? AND used_at IS NULL")) {
     const cutoff = Number(b[0]);
     for (const [k, r] of store.passLinkTokens.entries()) {
       if (r.used_at === null && Number(r.expires_at) < cutoff) {
@@ -211,9 +197,7 @@ export function tryExecPassSpaceSqlQuery(
     });
     return [];
   }
-  if (
-    q.startsWith("UPDATE pass_link_tokens SET used_at = ? WHERE token_hash = ?")
-  ) {
+  if (q.startsWith("UPDATE pass_link_tokens SET used_at = ? WHERE token_hash = ?")) {
     const r = store.passLinkTokens.get(String(b[1]));
     if (r) r.used_at = b[0]!;
     return [];

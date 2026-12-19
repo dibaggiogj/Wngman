@@ -248,7 +248,12 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
       itemTitle: staged2!.timer.label,
       originTailId: acA.id,
       onCommit: async () => {
-        await commitStagedAircraftTimerDelete(acA.id, staged2!.turnId, staged2!.tail, staged2!.timer.id);
+        await commitStagedAircraftTimerDelete(
+          acA.id,
+          staged2!.turnId,
+          staged2!.tail,
+          staged2!.timer.id
+        );
       },
       onUndo: async () => {
         await restoreStagedAircraftTimer(acA.id, staged2!.turnId, staged2!.tail, staged2!.timer);
@@ -278,7 +283,12 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
       itemTitle: reStaged2.timer.label,
       originTailId: acA.id,
       onCommit: async () => {
-        await commitStagedAircraftTimerDelete(acA.id, reStaged2.turnId, reStaged2.tail, reStaged2.timer.id);
+        await commitStagedAircraftTimerDelete(
+          acA.id,
+          reStaged2.turnId,
+          reStaged2.tail,
+          reStaged2.timer.id
+        );
       },
       onUndo: async () => {
         await restoreStagedAircraftTimer(acA.id, reStaged2.turnId, reStaged2.tail, reStaged2.timer);
@@ -291,7 +301,12 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
       itemTitle: staged1.timer.label,
       originTailId: acA.id,
       onCommit: async () => {
-        await commitStagedAircraftTimerDelete(acA.id, staged1.turnId, staged1.tail, staged1.timer.id);
+        await commitStagedAircraftTimerDelete(
+          acA.id,
+          staged1.turnId,
+          staged1.tail,
+          staged1.timer.id
+        );
       },
       onUndo: async () => {
         await restoreStagedAircraftTimer(acA.id, staged1.turnId, staged1.tail, staged1.timer);
@@ -338,7 +353,9 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
 
     // Legacy item without updatedAt renders zero stamp (never 1970 or 00:00Z)
     expect(formatPassiveAttribution({ updatedBy: "SMITH J" }, { allowCrewName: true })).toBe("");
-    expect(formatPassiveAttribution({ updatedBy: "SMITH J", updatedAt: 0 }, { allowCrewName: false })).toBe("");
+    expect(
+      formatPassiveAttribution({ updatedBy: "SMITH J", updatedAt: 0 }, { allowCrewName: false })
+    ).toBe("");
 
     const ac = (await openOrFocusAircraftTab("N737SW", { autoFetchFlight: false })).aircraft!;
     await setAircraftFleet(ac.id, "737-800");
@@ -404,10 +421,7 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
       peerNames: ["SMITH J", "BROWN K"]
     });
 
-    const peerCowlSummary = summarizeAircraftOpenCowlPeers(
-      getAircraftById(ac.id)!,
-      "JONES M"
-    );
+    const peerCowlSummary = summarizeAircraftOpenCowlPeers(getAircraftById(ac.id)!, "JONES M");
     expect(peerCowlSummary).toEqual({
       openCount: 1,
       peerOpenCount: 1,
@@ -435,15 +449,11 @@ describe("Build Queue #15 — Quick Ramp & Cure Timers, Global 5s Undo Toast & P
     const updatedLoto1 = afterJones.loto.find((l) => l.id === loto1!.id)!;
     expect(updatedLoto1.openedBy).toBe("SMITH J");
     expect(updatedLoto1.updatedBy).toBe("JONES M");
-    expect(formatPassiveAttribution(updatedLoto1, { allowCrewName: true })).toBe(
-      "JONES M • 23:45"
-    );
+    expect(formatPassiveAttribution(updatedLoto1, { allowCrewName: true })).toBe("JONES M • 23:45");
 
     const updatedNote1 = afterJones.notes.find((n) => n.id === note1!.id)!;
     expect(updatedNote1.openedBy).toBe("SMITH J");
     expect(updatedNote1.updatedBy).toBe("JONES M");
-    expect(formatPassiveAttribution(updatedNote1, { allowCrewName: true })).toBe(
-      "JONES M • 23:45"
-    );
+    expect(formatPassiveAttribution(updatedNote1, { allowCrewName: true })).toBe("JONES M • 23:45");
   });
 });

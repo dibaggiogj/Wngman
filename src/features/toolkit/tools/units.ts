@@ -15,12 +15,38 @@ import { formatLeadingZero } from "./calc-math";
 export type UnitCategory = "torque" | "pressure" | "temp" | "length" | "weight" | "volume";
 
 const UNIT_CATEGORIES: Readonly<Record<UnitCategory, readonly (readonly [string, number?])[]>> = {
-  torque: [["IN-LBS", 1 / 12], ["FT-LBS", 1], ["N·M", 1 / 1.35581795]],
-  pressure: [["PSI", 6.89475729], ["BAR", 100], ["KPA", 1], ["INHG", 3.386389]],
+  torque: [
+    ["IN-LBS", 1 / 12],
+    ["FT-LBS", 1],
+    ["N·M", 1 / 1.35581795]
+  ],
+  pressure: [
+    ["PSI", 6.89475729],
+    ["BAR", 100],
+    ["KPA", 1],
+    ["INHG", 3.386389]
+  ],
   temp: [["°F"], ["°C"]],
-  length: [["IN", 25.4], ["MM", 1], ["CM", 10], ["FT", 304.8], ["M", 1000]],
-  weight: [["LBS", 0.45359237], ["KG", 1], ["OZ", 0.45359237 / 16], ["G", 0.001]],
-  volume: [["US GAL", 3.78541178], ["L", 1], ["QTS", 0.946352946], ["FL OZ", 3.78541178 / 128], ["ML", 0.001]]
+  length: [
+    ["IN", 25.4],
+    ["MM", 1],
+    ["CM", 10],
+    ["FT", 304.8],
+    ["M", 1000]
+  ],
+  weight: [
+    ["LBS", 0.45359237],
+    ["KG", 1],
+    ["OZ", 0.45359237 / 16],
+    ["G", 0.001]
+  ],
+  volume: [
+    ["US GAL", 3.78541178],
+    ["L", 1],
+    ["QTS", 0.946352946],
+    ["FL OZ", 3.78541178 / 128],
+    ["ML", 0.001]
+  ]
 };
 
 export interface UnitConversionResult {
@@ -71,7 +97,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   let activeCat: UnitCategory = "torque";
 
   const catGrid = mkEl("div", "tool-grid-3x2");
-  const catOrder: readonly UnitCategory[] = ["torque", "pressure", "temp", "length", "weight", "volume"];
+  const catOrder: readonly UnitCategory[] = [
+    "torque",
+    "pressure",
+    "temp",
+    "length",
+    "weight",
+    "volume"
+  ];
   const catButtons = new Map<UnitCategory, HTMLButtonElement>();
 
   for (const catKey of catOrder) {
@@ -99,10 +132,20 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const valInp = valField.inputEl;
 
   const fromSelect = selFld<string>("sel-tool-units-from", "FROM", [], "");
-  const swapBtn = mkBtn("btn-secondary btn-icon-sq tool-min44", "", undefined, "btn-units-swap", "SWAP UNITS");
+  const swapBtn = mkBtn(
+    "btn-secondary btn-icon-sq tool-min44",
+    "",
+    undefined,
+    "btn-units-swap",
+    "SWAP UNITS"
+  );
   swapBtn.appendChild(createUiIcon("unitSwap"));
   const toSelect = selFld<string>("sel-tool-units-to", "TO", [], "");
-  shell.inputsEl.append(catGrid, valField.wrapEl, pairEls("units-swap-row", fromSelect.wrapEl, swapBtn, toSelect.wrapEl));
+  shell.inputsEl.append(
+    catGrid,
+    valField.wrapEl,
+    pairEls("units-swap-row", fromSelect.wrapEl, swapBtn, toSelect.wrapEl)
+  );
 
   const populateUnitSelects = (): void => {
     const units = UNIT_CATEGORIES[activeCat];

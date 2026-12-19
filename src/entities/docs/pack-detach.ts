@@ -33,15 +33,11 @@ export function buildDetachedPersonalLabel(
   return cleanStem.slice(0, maxLen);
 }
 
-export async function duplicateCardDocToPersonal(
-  docId: string
-): Promise<LocalDocumentMeta> {
+export async function duplicateCardDocToPersonal(docId: string): Promise<LocalDocumentMeta> {
   const src = getDocumentById(docId);
   if (!src) throw new Error("DOCUMENT NOT FOUND");
   if (src.kind !== "card") {
-    throw new CompanyPackLockError(
-      "ONLY QUICK REF CARDS CAN BE DUPLICATED TO PERSONAL"
-    );
+    throw new CompanyPackLockError("ONLY QUICK REF CARDS CAN BE DUPLICATED TO PERSONAL");
   }
   const taken = new Set(getAllDocuments().map((d) => d.title.toUpperCase()));
   return saveTextCardDocument({
@@ -57,9 +53,7 @@ export async function duplicateCardDocToPersonal(
   });
 }
 
-export async function duplicateTaskToPersonal(
-  taskId: string
-): Promise<TaskTemplateRecord> {
+export async function duplicateTaskToPersonal(taskId: string): Promise<TaskTemplateRecord> {
   const src = getTaskTemplateById(taskId);
   if (!src) throw new Error("TASK NOT FOUND");
   const taken = new Set(getAllTaskTemplates().map((t) => t.title.toUpperCase()));

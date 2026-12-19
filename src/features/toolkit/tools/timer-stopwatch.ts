@@ -1,11 +1,4 @@
-import {
-  copyTextWithToast,
-  mkBtn,
-  mkEl,
-  mkRow,
-  pairEls,
-  setHidden
-} from "../tool-shell";
+import { copyTextWithToast, mkBtn, mkEl, mkRow, pairEls, setHidden } from "../tool-shell";
 import {
   computeUtcElapsedMs,
   formatStopwatchHhMmSsTenths,
@@ -37,7 +30,12 @@ export function renderTool(bodyEl: HTMLElement): () => void {
   const swActions = mkRow("tsw-actions-3", swStartPauseBtn, swLapBtn, swResetBtn);
 
   const lapsTitle = mkEl("label", undefined, "LAPS");
-  const copySplitsBtn = mkBtn("btn-secondary btn-xs tool-min44", "COPY SPLITS", undefined, "btn-sw-copy-splits");
+  const copySplitsBtn = mkBtn(
+    "btn-secondary btn-xs tool-min44",
+    "COPY SPLITS",
+    undefined,
+    "btn-sw-copy-splits"
+  );
   const splitsHeadRow = mkRow("tool-head-row", lapsTitle, copySplitsBtn);
   const colHead = pairEls(
     "tsw-split-head",
@@ -124,9 +122,13 @@ export function renderTool(bodyEl: HTMLElement): () => void {
     if (text) copyTextWithToast(text, "SPLITS COPIED TO CLIPBOARD");
   });
 
-  const onVisChange = (): void => { if (!disposed) tickClock(); };
+  const onVisChange = (): void => {
+    if (!disposed) tickClock();
+  };
   document.addEventListener("visibilitychange", onVisChange);
-  const tickTimer = setInterval(() => { if (!disposed && swStartUtcMs !== null) tickClock(); }, 100);
+  const tickTimer = setInterval(() => {
+    if (!disposed && swStartUtcMs !== null) tickClock();
+  }, 100);
 
   bodyEl.appendChild(
     pairEls("tool-two-col-bespoke", clockCard, pairEls("tool-col-stack", swActions, splitsWrap))

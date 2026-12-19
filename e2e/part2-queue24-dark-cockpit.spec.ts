@@ -105,7 +105,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     await page.keyboard.press("Escape");
     const discardDialog = page.locator(".modal-box", { hasText: "DISCARD UNSAVED CHANGES?" });
     await expect(discardDialog).toBeVisible();
-    const keepBox = (await discardDialog.locator("button", { hasText: "KEEP EDITING" }).boundingBox())!;
+    const keepBox = (await discardDialog
+      .locator("button", { hasText: "KEEP EDITING" })
+      .boundingBox())!;
     const discBox = (await discardDialog.locator("button", { hasText: "DISCARD" }).boundingBox())!;
     expect(keepBox.x, "Blind-Reach: KEEP EDITING left of DISCARD").toBeLessThan(discBox.x);
     await discardDialog.locator("button", { hasText: "KEEP EDITING" }).click();
@@ -113,10 +115,14 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     await page.locator(".modal-box .fleet-toggle-chip", { hasText: "ALL FLEETS" }).click();
     await page.locator(".modal-box button", { hasText: /^NOTE \(\d+\)$/ }).click();
-    await page.locator(".modal-box textarea[placeholder*='CHECKLIST']").fill("VERIFY IDG FILTER BYPASS POP");
+    await page
+      .locator(".modal-box textarea[placeholder*='CHECKLIST']")
+      .fill("VERIFY IDG FILTER BYPASS POP");
     await page.locator(".modal-box button", { hasText: "+ ADD NOTE STEP" }).click();
     await page.locator(".modal-box button", { hasText: "SAVE TASK" }).click();
-    await expect(page.locator("#page-library .doc-item-title", { hasText: "B737 IDG FILTER CHECK" })).toBeVisible();
+    await expect(
+      page.locator("#page-library .doc-item-title", { hasText: "B737 IDG FILTER CHECK" })
+    ).toBeVisible();
 
     // 2. Vertical Fixed-Slot TOOL BAR ORDER Arrows + 700ms Hold RESET DEFAULTS -> 5s ↩ UNDO
     await page.click("#btn-lib-tab-toolbox");
@@ -128,7 +134,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     const arrowMetrics = await page.evaluate(() => {
       const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-bar-order-tool-id]"));
-      const firstBtns = rows[0]!.querySelectorAll<HTMLButtonElement>(".toolbox-order-arrows button");
+      const firstBtns = rows[0]!.querySelectorAll<HTMLButtonElement>(
+        ".toolbox-order-arrows button"
+      );
       const midBtns = rows[1]!.querySelectorAll<HTMLButtonElement>(".toolbox-order-arrows button");
       const lastBtns = rows[2]!.querySelectorAll<HTMLButtonElement>(".toolbox-order-arrows button");
       return {
@@ -153,14 +161,18 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     await holdElementWithMouse(page, page.locator("#btn-toolbox-reset-defaults"), 760);
     await expect(page.locator("[data-bar-order-tool-id]")).toHaveCount(0);
-    await expect(page.locator("#downlock-undo-toast .undo-toast-title")).toHaveText("TOOL BOX LAYOUT");
+    await expect(page.locator("#downlock-undo-toast .undo-toast-title")).toHaveText(
+      "TOOL BOX LAYOUT"
+    );
 
     // Verify :has() auto-lifts standard #downlock-toast above active #downlock-undo-toast & right-of-rail geometry
     await holdElementWithMouse(page, page.locator("#btn-toolbox-reset-defaults"), 180);
     await expect(page.locator("#downlock-toast")).toHaveClass(/show/);
     const toastStackGeo = await page.evaluate(() => {
       const rail = document.querySelector<HTMLElement>(".left-rail")!.getBoundingClientRect();
-      const undo = document.querySelector<HTMLElement>("#downlock-undo-toast")!.getBoundingClientRect();
+      const undo = document
+        .querySelector<HTMLElement>("#downlock-undo-toast")!
+        .getBoundingClientRect();
       const std = document.querySelector<HTMLElement>("#downlock-toast")!.getBoundingClientRect();
       return {
         undoRightOfRail: undo.left >= rail.right,
@@ -185,9 +197,13 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await page.locator("#page-routines button", { hasText: "SORT: ATA" }).click();
-    await page.locator("#page-routines .routine-task-card", { hasText: "B737 IDG FILTER CHECK" }).click();
+    await page
+      .locator("#page-routines .routine-task-card", { hasText: "B737 IDG FILTER CHECK" })
+      .click();
     await expect(page.locator("#page-overview")).toBeVisible();
-    await expect(page.locator("#downlock-undo-toast .undo-toast-status")).toContainText(/LOADING • [1-5]S/);
+    await expect(page.locator("#downlock-undo-toast .undo-toast-status")).toContainText(
+      /LOADING • [1-5]S/
+    );
     await expect(page.locator("#page-overview .note-row")).toHaveCount(0);
 
     // [↩ UNDO] aborts deferred task load with zero mutation
@@ -196,7 +212,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
 
     // Load again -> open LOTO STATUS -> Flush-on-Proceed commits immediately to N8712L!
     await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
-    await page.locator("#page-routines .routine-task-card", { hasText: "B737 IDG FILTER CHECK" }).click();
+    await page
+      .locator("#page-routines .routine-task-card", { hasText: "B737 IDG FILTER CHECK" })
+      .click();
     await expect(page.locator("#downlock-undo-toast")).toBeVisible();
     await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
     await expect(page.locator("#downlock-undo-toast-host")).toHaveClass(/hidden/);

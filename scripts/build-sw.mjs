@@ -14,9 +14,7 @@ if (!existsSync(DIST_DIR)) {
 
 const { manifestEntries, count, size, warnings } = await getManifest({
   globDirectory: DIST_DIR,
-  globPatterns: [
-    "**/*.{html,js,mjs,css,json,webmanifest,png,jpg,svg,ico,woff2}"
-  ],
+  globPatterns: ["**/*.{html,js,mjs,css,json,webmanifest,png,jpg,svg,ico,woff2}"],
   globIgnores: [
     "sw.js",
     "404.html",
@@ -38,11 +36,7 @@ const hash = createHash("sha256")
   .slice(0, 12);
 
 const precacheUrls = Array.from(
-  new Set(
-    manifestEntries.map((entry) =>
-      entry.url.startsWith("/") ? entry.url : `/${entry.url}`
-    )
-  )
+  new Set(manifestEntries.map((entry) => (entry.url.startsWith("/") ? entry.url : `/${entry.url}`)))
 ).sort();
 
 const swSource = `/* DownLock HUD — Generated Single-Origin Offline Service Worker (${hash}) */
@@ -221,4 +215,6 @@ self.addEventListener("fetch", (event) => {
 
 writeFileSync(join(DIST_DIR, "sw.js"), swSource, "utf8");
 const kb = (size / 1024).toFixed(1);
-console.log(`DownLock HUD SW generated -> dist/sw.js (${count} precached files, ${kb} KB, hash ${hash}).`);
+console.log(
+  `DownLock HUD SW generated -> dist/sw.js (${count} precached files, ${kb} KB, hash ${hash}).`
+);

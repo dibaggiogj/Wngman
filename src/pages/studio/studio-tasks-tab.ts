@@ -43,11 +43,7 @@ import {
 import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export {
   detectStudioTaskDoorFleetMismatch,
@@ -75,9 +71,7 @@ export function renderStudioTasksTab(
 
   const sel = getStudioState().selection;
   const selectedTask =
-    pack.tasks.find((t) => t.packItemId === sel.selectedTaskId) ??
-    pack.tasks[0] ??
-    null;
+    pack.tasks.find((t) => t.packItemId === sel.selectedTaskId) ?? pack.tasks[0] ?? null;
 
   const grid = document.createElement("div");
   grid.className = "studio-workbench-grid";
@@ -136,9 +130,7 @@ export function renderStudioTasksTab(
       left.textContent = task.title;
       rowTitleSpans.set(task.packItemId, left);
 
-      const scope = task.allFleets
-        ? "ALL FLEETS"
-        : task.fleets.join(" / ") || "ALL FLEETS";
+      const scope = task.allFleets ? "ALL FLEETS" : task.fleets.join(" / ") || "ALL FLEETS";
       const etopsSuffix = formatStudioItemEtopsMetaSuffix(
         pack.etopsConfig.mode,
         false,
@@ -288,8 +280,7 @@ export function renderStudioTasksTab(
     selectedTask.title
   );
   titleIn.addEventListener("input", () => {
-    const clean =
-      sanitizeUpperTitleField(titleIn.value, 72) || selectedTask.title;
+    const clean = sanitizeUpperTitleField(titleIn.value, 72) || selectedTask.title;
     const updated = updateTask((t) => ({ ...t, title: clean }), true);
     const span = rowTitleSpans.get(updated.packItemId);
     if (span) span.textContent = updated.title;
@@ -346,11 +337,7 @@ export function renderStudioTasksTab(
       }
     });
     detail.appendChild(
-      buildStudioLabeledField(
-        "ETOPS APPLICABILITY",
-        "studio-task-etops-scope-group",
-        scopeEl
-      )
+      buildStudioLabeledField("ETOPS APPLICABILITY", "studio-task-etops-scope-group", scopeEl)
     );
 
     const sigBox = buildStudioTaskEtopsSignificantControlEl({
@@ -393,8 +380,7 @@ export function renderStudioTasksTab(
       const row = document.createElement("div");
       row.className = "studio-list-row";
       row.dataset.lotoStepIndex = String(idx);
-      const typeLabel =
-        typeById.get(step.type)?.label ?? step.type.toUpperCase();
+      const typeLabel = typeById.get(step.type)?.label ?? step.type.toUpperCase();
       const customPairs = Object.entries(step.custom ?? {})
         .filter(([k, v]) => Boolean(v) && k.trim().toUpperCase() !== "_ETOPS_SIG")
         .map(([k, v]) => `${k}: ${v}`)
@@ -481,11 +467,7 @@ export function renderStudioTasksTab(
     const rawLoc = sanitizeUpperTitleField(lotoLocIn.value, 32);
     const rawDesc = sanitizeUpperTitleField(lotoDescIn.value, 80);
     if (!rawLoc && !rawDesc) {
-      showToast(
-        "ENTER LOCATION / PANEL OR NOMENCLATURE",
-        "error",
-        TOAST_NOTICE_MS
-      );
+      showToast("ENTER LOCATION / PANEL OR NOMENCLATURE", "error", TOAST_NOTICE_MS);
       return;
     }
     const chosenType = typeById.get(lotoTypeSel.value) ?? liveTypes[0]!;
@@ -520,21 +502,9 @@ export function renderStudioTasksTab(
   const lotoAddRow = document.createElement("div");
   lotoAddRow.className = "studio-field-row-3";
   lotoAddRow.append(
-    buildStudioLabeledField(
-      "ACTION TYPE",
-      "sel-studio-task-loto-type",
-      lotoTypeSel
-    ),
-    buildStudioLabeledField(
-      "LOCATION / PANEL",
-      "inp-studio-task-loto-loc",
-      lotoLocIn
-    ),
-    buildStudioLabeledField(
-      "NOMENCLATURE / ACTION",
-      "inp-studio-task-loto-desc",
-      lotoDescIn
-    )
+    buildStudioLabeledField("ACTION TYPE", "sel-studio-task-loto-type", lotoTypeSel),
+    buildStudioLabeledField("LOCATION / PANEL", "inp-studio-task-loto-loc", lotoLocIn),
+    buildStudioLabeledField("NOMENCLATURE / ACTION", "inp-studio-task-loto-desc", lotoDescIn)
   );
   lotoSec.appendChild(lotoAddRow);
   if (pack.lotoConfig.customFields.length > 0) {
@@ -545,13 +515,9 @@ export function renderStudioTasksTab(
 
   // 2. COWL / DOOR STEPS
   detail.appendChild(
-    renderStudioTaskCowlStepsSection(
-      selectedTask,
-      pack.lotoConfig,
-      (mutator) => {
-        updateTask(mutator);
-      }
-    )
+    renderStudioTaskCowlStepsSection(selectedTask, pack.lotoConfig, (mutator) => {
+      updateTask(mutator);
+    })
   );
 
   // 3. NOTE STEPS

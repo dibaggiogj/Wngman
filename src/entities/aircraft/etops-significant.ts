@@ -12,10 +12,7 @@ import { createStatusSilhouette } from "@shared/ui/icons";
 export const INTERNAL_LOTO_ETOPS_SIG_KEY = "_ETOPS_SIG" as const;
 const ETOPS_SIG_PULSE_DURATION_MS = 2_400;
 
-const pulseTimersByAircraftId = new Map<
-  string,
-  ReturnType<typeof setTimeout>
->();
+const pulseTimersByAircraftId = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function isInternalLotoMetaKey(rawKey: string): boolean {
   return rawKey.trim().toUpperCase() === INTERNAL_LOTO_ETOPS_SIG_KEY;
@@ -49,17 +46,11 @@ export function isLotoItemEtopsSignificant(
     readonly etopsSignificant?: boolean;
   }
 ): boolean {
-  return Boolean(
-    item.etopsSignificant ||
-      item.custom?.[INTERNAL_LOTO_ETOPS_SIG_KEY] === "1"
-  );
+  return Boolean(item.etopsSignificant || item.custom?.[INTERNAL_LOTO_ETOPS_SIG_KEY] === "1");
 }
 
 export function isTaskTemplateEtopsSignificant(
-  template: Pick<
-    TaskTemplateRecord,
-    "ataChapter" | "etopsScope" | "etopsSignificantOverride"
-  >
+  template: Pick<TaskTemplateRecord, "ataChapter" | "etopsScope" | "etopsSignificantOverride">
 ): boolean {
   return resolveTaskEtopsSignificant({
     etopsScope: template.etopsScope,
@@ -71,10 +62,7 @@ export function isTaskTemplateEtopsSignificant(
 
 export function hasActiveAircraftEtopsSignificantItems(
   ac:
-    | (Pick<
-        AircraftTabRecord,
-        "etops" | "fleet" | "syncedDoors" | "cowlDoorStates" | "loto"
-      > & {
+    | (Pick<AircraftTabRecord, "etops" | "fleet" | "syncedDoors" | "cowlDoorStates" | "loto"> & {
         readonly cowlDoorMeta?: AircraftTabRecord["cowlDoorMeta"];
       })
     | null
@@ -86,8 +74,7 @@ export function hasActiveAircraftEtopsSignificantItems(
   }
   const cowlViews = getResolvedAircraftCowlCards(ac);
   return cowlViews.some(
-    (view) =>
-      view.state === "open" && Boolean(view.attribution?.etopsSignificant)
+    (view) => view.state === "open" && Boolean(view.attribution?.etopsSignificant)
   );
 }
 
@@ -116,19 +103,13 @@ export function triggerAircraftEtopsSignificantPulse(aircraftId: string): void {
   pulseTimersByAircraftId.set(aircraftId, timer);
 }
 
-export function isAircraftEtopsSignificantPulsing(
-  aircraftId: string
-): boolean {
+export function isAircraftEtopsSignificantPulsing(aircraftId: string): boolean {
   return pulseTimersByAircraftId.has(aircraftId);
 }
 
-export function createEtopsSignificantTagEl(
-  extraClass = ""
-): HTMLSpanElement {
+export function createEtopsSignificantTagEl(extraClass = ""): HTMLSpanElement {
   const tag = document.createElement("span");
-  tag.className = extraClass
-    ? `etops-significant-tag ${extraClass}`
-    : "etops-significant-tag";
+  tag.className = extraClass ? `etops-significant-tag ${extraClass}` : "etops-significant-tag";
   const textSpan = document.createElement("span");
   textSpan.textContent = "ETOPS SIGNIFICANT";
   tag.append(createStatusSilhouette("caution"), textSpan);

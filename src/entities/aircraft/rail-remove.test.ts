@@ -231,11 +231,7 @@ describe("Build Queue #27 — Q27.1 REMOVE FROM RAIL 3-Tier Interlocks, 5s UNDO 
 
     await tapAircraftCowlDoorCard(acId, "eng_1_fan");
     const outbox = getDurableOutboxEntry("N737SW")!;
-    acknowledgeDurableOutboxPatchSent(
-      "N737SW",
-      outbox.mutationSeq,
-      opened.aircraft!.turnId ?? ""
-    );
+    acknowledgeDurableOutboxPatchSent("N737SW", outbox.mutationSeq, opened.aircraft!.turnId ?? "");
     await markAircraftTabSyncedClean("N737SW", opened.aircraft!.turnId ?? "");
 
     const selfSafetyPolicy = evaluateRailRemovePolicy(getAircraftById(acId)!, {
@@ -268,11 +264,7 @@ describe("Build Queue #27 — Q27.1 REMOVE FROM RAIL 3-Tier Interlocks, 5s UNDO 
       descRaw: "SEALANT CURE"
     });
     const outbox2 = getDurableOutboxEntry("N320AA")!;
-    acknowledgeDurableOutboxPatchSent(
-      "N320AA",
-      outbox2.mutationSeq,
-      second.aircraft!.turnId ?? ""
-    );
+    acknowledgeDurableOutboxPatchSent("N320AA", outbox2.mutationSeq, second.aircraft!.turnId ?? "");
     await markAircraftTabSyncedClean("N320AA", second.aircraft!.turnId ?? "");
 
     const richPolicy = evaluateRailRemovePolicy(getAircraftById(ac2Id)!, {
@@ -332,9 +324,7 @@ describe("Build Queue #27 — Q27.1 REMOVE FROM RAIL 3-Tier Interlocks, 5s UNDO 
     expect(hasPendingOutboxForTail(ac.id)).toBe(false);
     expect(getWorkHistoryGroupedByDate()).toHaveLength(0);
     expect(await idbGetAll(IDB_STORES.WORK_HISTORY)).toHaveLength(0);
-    expect(leftCalls).toEqual([
-      { tail: "N8918Q", station: "KDAL", turnId: ac.turnId ?? "" }
-    ]);
+    expect(leftCalls).toEqual([{ tail: "N8918Q", station: "KDAL", turnId: ac.turnId ?? "" }]);
 
     const storedRows = await idbGetAll(IDB_STORES.AIRCRAFT_TABS);
     expect(storedRows).toHaveLength(0);
@@ -353,19 +343,12 @@ describe("Build Queue #27 — Q27.1 REMOVE FROM RAIL 3-Tier Interlocks, 5s UNDO 
       autoFetchFlight: false
     });
     await openOrFocusAircraftTab("N303CC", { autoFetchFlight: false });
-    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual([
-      "N101AA",
-      "N202BB",
-      "N303CC"
-    ]);
+    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual(["N101AA", "N202BB", "N303CC"]);
 
     const stagedOk = await stageAircraftRailRemoveWithUndo(middle.aircraft!.id);
     expect(stagedOk).toBe(true);
     expect(hasActiveGlobalUndo()).toBe(true);
-    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual([
-      "N101AA",
-      "N303CC"
-    ]);
+    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual(["N101AA", "N303CC"]);
 
     // Redundant navigate -> home MUST NOT flush the pending rail-remove undo toast
     emitAppEvent("navigate", { page: "home", pushHistory: false });
@@ -374,11 +357,7 @@ describe("Build Queue #27 — Q27.1 REMOVE FROM RAIL 3-Tier Interlocks, 5s UNDO 
     // Tapping UNDO restores N202BB in its exact middle rail slot (index 1)
     await triggerGlobalUndoRestore();
     expect(hasActiveGlobalUndo()).toBe(false);
-    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual([
-      "N101AA",
-      "N202BB",
-      "N303CC"
-    ]);
+    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual(["N101AA", "N202BB", "N303CC"]);
 
     // Stage again, then re-open same tail (as from LIVE BOARD / ADD AIRCRAFT) during 5s window
     await stageAircraftRailRemoveWithUndo(middle.aircraft!.id);
@@ -389,25 +368,16 @@ describe("Build Queue #27 — Q27.1 REMOVE FROM RAIL 3-Tier Interlocks, 5s UNDO 
     expect(reopened.ok).toBe(true);
     expect(reopened.aircraft!.id).toBe(middle.aircraft!.id);
     expect(hasActiveGlobalUndo()).toBe(false);
-    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual([
-      "N101AA",
-      "N202BB",
-      "N303CC"
-    ]);
+    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual(["N101AA", "N202BB", "N303CC"]);
 
     // Stage a third time and verify matching remote closeout flushes pending detach immediately
     await stageAircraftRailRemoveWithUndo(middle.aircraft!.id);
-    const flushedByCloseout = await handleRemoteAircraftCloseout(
-      "N202BB",
-      "KDAL",
-      { closedTurnId: middle.aircraft!.turnId }
-    );
+    const flushedByCloseout = await handleRemoteAircraftCloseout("N202BB", "KDAL", {
+      closedTurnId: middle.aircraft!.turnId
+    });
     expect(flushedByCloseout).toBe(true);
     await flushPendingGlobalUndo();
-    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual([
-      "N101AA",
-      "N303CC"
-    ]);
+    expect(getOpenAircraftTabs().map((t) => t.tail)).toEqual(["N101AA", "N303CC"]);
     expect(getWorkHistoryGroupedByDate()).toHaveLength(0);
     expect(await idbGetAll(IDB_STORES.WORK_HISTORY)).toHaveLength(0);
   });

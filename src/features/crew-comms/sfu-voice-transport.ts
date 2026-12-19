@@ -1,8 +1,5 @@
 import { getSfuAudioHelpersHooks } from "@features/crew-comms/pocket-lock-bridge";
-import type {
-  SfuTracksResponse,
-  VoiceRoomBindingContext
-} from "@features/crew-comms/sfu-media";
+import type { SfuTracksResponse, VoiceRoomBindingContext } from "@features/crew-comms/sfu-media";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
@@ -10,9 +7,7 @@ import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 export interface SfuMediaRuntime {
   readonly acquireWakeAndKeepAlive: (roomTitle: string) => Promise<void>;
   readonly captureRampMicrophone: () => Promise<MediaStream>;
-  readonly fetchTurnIceServers: (
-    roomCtx?: VoiceRoomBindingContext
-  ) => Promise<RTCIceServer[]>;
+  readonly fetchTurnIceServers: (roomCtx?: VoiceRoomBindingContext) => Promise<RTCIceServer[]>;
   readonly formatVoiceJoinFailure: (err: unknown) => string;
   readonly isWakeLockActive: () => boolean;
   readonly publishLocalMicTrackToSfu: (
@@ -35,9 +30,7 @@ export const MAX_VOICE_HANDOFF_ATTEMPTS = 3;
 export const VOICE_HANDOFF_BACKOFF_MS = [250, 1_100, 2_400] as const;
 
 export function loadSfuMediaRuntime(): Promise<SfuMediaRuntime> {
-  return loadLazyChunk("SFU_AUDIO_HELPERS", () =>
-    import("@features/crew-comms/sfu-audio-helpers")
-  );
+  return loadLazyChunk("SFU_AUDIO_HELPERS", () => import("@features/crew-comms/sfu-audio-helpers"));
 }
 
 export function stopMediaTrackAndStream(
@@ -116,10 +109,7 @@ export interface NegotiateSfuJoinParams {
   readonly onClearExistingPc: () => void;
   readonly onBindTrack: (stream: MediaStream, track: MediaStreamTrack) => void;
   readonly onStopLocalMic: () => void;
-  readonly onRemoteTrack: (
-    peerConn: RTCPeerConnection,
-    ev: RTCTrackEvent
-  ) => void;
+  readonly onRemoteTrack: (peerConn: RTCPeerConnection, ev: RTCTrackEvent) => void;
   readonly onSustainedDisconnectOrFail: (peerConn: RTCPeerConnection) => void;
   readonly setIceTimer: (t: ReturnType<typeof setTimeout> | null) => void;
   readonly getIceTimer: () => ReturnType<typeof setTimeout> | null;
@@ -213,10 +203,7 @@ export async function negotiateSfuVoiceConnection(
     if (isStale()) return;
     const iceState = peerConn.iceConnectionState;
     const connState = (peerConn as { connectionState?: string }).connectionState;
-    if (
-      (iceState === "connected" || iceState === "completed") &&
-      connState !== "failed"
-    ) {
+    if ((iceState === "connected" || iceState === "completed") && connState !== "failed") {
       clearIceTimer();
       return;
     }
@@ -231,13 +218,8 @@ export async function negotiateSfuVoiceConnection(
           params.setIceTimer(null);
           if (isStale()) return;
           const latestIce = peerConn.iceConnectionState;
-          const latestConn = (peerConn as { connectionState?: string })
-            .connectionState;
-          if (
-            latestIce === "disconnected" ||
-            latestIce === "failed" ||
-            latestConn === "failed"
-          ) {
+          const latestConn = (peerConn as { connectionState?: string }).connectionState;
+          if (latestIce === "disconnected" || latestIce === "failed" || latestConn === "failed") {
             params.onSustainedDisconnectOrFail(peerConn);
           }
         }, ICE_DISCONNECT_SUSTAINED_MS)
@@ -260,22 +242,14 @@ export async function negotiateSfuVoiceConnection(
   );
   if (isStale()) {
     audioHelpers.detachAndClosePeerConnection(peerConn);
-    audioHelpers.closeUpstreamSfuSessionBestEffort(
-      sessionId,
-      sessionProof,
-      "0"
-    );
+    audioHelpers.closeUpstreamSfuSessionBestEffort(sessionId, sessionProof, "0");
     return null;
   }
 
   await media.acquireWakeAndKeepAlive(params.roomTitle);
   if (isStale()) {
     audioHelpers.detachAndClosePeerConnection(peerConn);
-    audioHelpers.closeUpstreamSfuSessionBestEffort(
-      sessionId,
-      sessionProof,
-      "0"
-    );
+    audioHelpers.closeUpstreamSfuSessionBestEffort(sessionId, sessionProof, "0");
     return null;
   }
 

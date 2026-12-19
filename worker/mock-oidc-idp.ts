@@ -56,13 +56,23 @@ export interface MockOidcIdpHandle {
   readonly keysByIssuer: Map<string, MockOidcSigningKey[]>;
   readonly dnsTxtRecords: Map<string, string[]>;
   registerProvider(profile: MockOidcProviderProfile): Promise<MockOidcSigningKey>;
-  rotateSigningKey(issuerUrl: string, alg: "RS256" | "ES256", newKid: string, keepOldPublic?: boolean): Promise<MockOidcSigningKey>;
+  rotateSigningKey(
+    issuerUrl: string,
+    alg: "RS256" | "ES256",
+    newKid: string,
+    keepOldPublic?: boolean
+  ): Promise<MockOidcSigningKey>;
   setDnsTxt(fqdn: string, values: readonly string[]): void;
   issueAuthorizationCode(params: {
     readonly authorizeUrl: string;
     readonly claimsOverride?: Readonly<Record<string, unknown>>;
     readonly customIdToken?: string;
-  }): { readonly code: string; readonly state: string; readonly redirectUri: string; readonly nonce: string };
+  }): {
+    readonly code: string;
+    readonly state: string;
+    readonly redirectUri: string;
+    readonly nonce: string;
+  };
   mintSignedIdToken(params: {
     readonly issuerUrl: string;
     readonly claims: Readonly<Record<string, unknown>>;
@@ -79,7 +89,10 @@ export interface MockOidcIdpHandle {
   handleFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response | null>;
 }
 
-async function generateMockSigningKey(alg: "RS256" | "ES256", kid: string): Promise<MockOidcSigningKey> {
+async function generateMockSigningKey(
+  alg: "RS256" | "ES256",
+  kid: string
+): Promise<MockOidcSigningKey> {
   if (alg === "RS256") {
     const pair = (await crypto.subtle.generateKey(
       {
@@ -99,11 +112,10 @@ async function generateMockSigningKey(alg: "RS256" | "ES256", kid: string): Prom
       publicJwk: { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", use: "sig", kid }
     };
   }
-  const pair = (await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"]
-  )) as CryptoKeyPair;
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify"
+  ])) as CryptoKeyPair;
   const jwk = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey;
   return {
     kid,
@@ -132,7 +144,8 @@ export function createMockOidcIdp(): MockOidcIdpHandle {
     const hB64 = b64UrlEncode(new TextEncoder().encode(JSON.stringify(header)));
     const pB64 = b64UrlEncode(new TextEncoder().encode(JSON.stringify(params.claims)));
     const signingInput = new TextEncoder().encode(`${hB64}.${pB64}`);
-    const signAlg = key.alg === "RS256" ? "RSASSA-PKCS1-v1_5" : ({ name: "ECDSA", hash: "SHA-256" } as const);
+    const signAlg =
+      key.alg === "RS256" ? "RSASSA-PKCS1-v1_5" : ({ name: "ECDSA", hash: "SHA-256" } as const);
     const sigBuf = await crypto.subtle.sign(signAlg, key.privateKey, toAb(signingInput));
     return `${hB64}.${pB64}.${b64UrlEncode(new Uint8Array(sigBuf))}`;
   };
@@ -140,20 +153,40 @@ export function createMockOidcIdp(): MockOidcIdpHandle {
   const mintForgedOrAttackToken: MockOidcIdpHandle["mintForgedOrAttackToken"] = async (params) => {
     const pB64 = b64UrlEncode(new TextEncoder().encode(JSON.stringify(params.claims)));
     if (params.mode === "alg_none") {
-      const hB64 = b64UrlEncode(new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "none", kid: params.kid })));
+      const hB64 = b64UrlEncode(
+        new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "none", kid: params.kid }))
+      );
       return `${hB64}.${pB64}.`;
     }
     if (params.mode === "alg_hs256") {
-      const hB64 = b64UrlEncode(new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "HS256", kid: params.kid })));
-      const secretBytes = new TextEncoder().encode(params.hsSecret ?? "client_secret_confusion_key");
-      const hKey = await crypto.subtle.importKey("raw", toAb(secretBytes), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      const sig = await crypto.subtle.sign("HMAC", hKey, toAb(new TextEncoder().encode(`${hB64}.${pB64}`)));
+      const hB64 = b64UrlEncode(
+        new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "HS256", kid: params.kid }))
+      );
+      const secretBytes = new TextEncoder().encode(
+        params.hsSecret ?? "client_secret_confusion_key"
+      );
+      const hKey = await crypto.subtle.importKey(
+        "raw",
+        toAb(secretBytes),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const sig = await crypto.subtle.sign(
+        "HMAC",
+        hKey,
+        toAb(new TextEncoder().encode(`${hB64}.${pB64}`))
+      );
       return `${hB64}.${pB64}.${b64UrlEncode(new Uint8Array(sig))}`;
     }
     const hB64 = b64UrlEncode(
-      new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: params.algHeader ?? "ES256", kid: params.kid }))
+      new TextEncoder().encode(
+        JSON.stringify({ typ: "JWT", alg: params.algHeader ?? "ES256", kid: params.kid })
+      )
     );
-    const badSig = crypto.getRandomValues(new Uint8Array((params.algHeader ?? "ES256") === "RS256" ? 256 : 64));
+    const badSig = crypto.getRandomValues(
+      new Uint8Array((params.algHeader ?? "ES256") === "RS256" ? 256 : 64)
+    );
     return `${hB64}.${pB64}.${b64UrlEncode(badSig)}`;
   };
 
@@ -164,7 +197,10 @@ export function createMockOidcIdp(): MockOidcIdpHandle {
     async registerProvider(profile) {
       const iss = profile.issuerUrl.replace(/\/+$/, "");
       providers.set(iss, { ...profile, issuerUrl: iss });
-      const key = await generateMockSigningKey(profile.defaultAlg, `kid_${profile.defaultAlg.toLowerCase()}_v1`);
+      const key = await generateMockSigningKey(
+        profile.defaultAlg,
+        `kid_${profile.defaultAlg.toLowerCase()}_v1`
+      );
       keysByIssuer.set(iss, [key]);
       activeKeyByIssuer.set(iss, key);
       return key;
@@ -195,9 +231,12 @@ export function createMockOidcIdp(): MockOidcIdpHandle {
         }
       }
       if (!matchedIss) throw new Error(`Unregistered Mock IdP authorize URL: ${authorizeUrl}`);
-      if (u.searchParams.get("response_type") !== "code") throw new Error("Expected response_type=code");
-      if (u.searchParams.get("response_mode") !== "query") throw new Error("Expected response_mode=query");
-      if (u.searchParams.get("code_challenge_method") !== "S256") throw new Error("Expected PKCE S256");
+      if (u.searchParams.get("response_type") !== "code")
+        throw new Error("Expected response_type=code");
+      if (u.searchParams.get("response_mode") !== "query")
+        throw new Error("Expected response_mode=query");
+      if (u.searchParams.get("code_challenge_method") !== "S256")
+        throw new Error("Expected PKCE S256");
 
       const clientId = u.searchParams.get("client_id") ?? "";
       const redirectUri = u.searchParams.get("redirect_uri") ?? "";
@@ -223,7 +262,8 @@ export function createMockOidcIdp(): MockOidcIdpHandle {
     mintForgedOrAttackToken,
 
     async handleFetch(input, init) {
-      const urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const urlStr =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const u = new URL(urlStr);
 
       // 1. Simulated Cloudflare DoH TXT Responder

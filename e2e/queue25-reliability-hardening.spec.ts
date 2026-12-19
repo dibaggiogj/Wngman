@@ -174,9 +174,7 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
     }
 
     // 3. Open a cowl card -> verify mid-turn fleet switch to 737-700 is BLOCKED by safety interlock!
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: /COWLS \/ DOORS/ })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: /COWLS \/ DOORS/ }).click();
     await expect(page.locator("#page-cowls")).toBeVisible();
     const firstCowlCard = page.locator("#page-cowls .cowl-card").first();
     await expectTouchTarget44(firstCowlCard);
@@ -243,12 +241,8 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
       return turnId;
     });
 
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: /COWLS \/ DOORS/ })
-      .click();
-    await expect(page.locator("#page-cowls")).toContainText(
-      "UNLISTED / PREVIOUS FLEET"
-    );
+    await page.locator("#page-overview .ac-action-btn", { hasText: /COWLS \/ DOORS/ }).click();
+    await expect(page.locator("#page-cowls")).toContainText("UNLISTED / PREVIOUS FLEET");
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -302,15 +296,11 @@ test.describe("DownLock HUD Build Queue #25 — Real-Time Comms, Safety Interloc
     // 6. Pre-Q25 CREW_INVITE_NOT_SESSION (403) cutover clears only obsolete Crew token while preserving local aircraft data
     await page.fill("#page-overview .notepad-input-row input", "LOCAL OFFLINE SAFETY NOTE");
     await page.click("#page-overview .notepad-add-btn");
-    await expect(page.locator("#page-overview")).toContainText(
-      "LOCAL OFFLINE SAFETY NOTE"
-    );
+    await expect(page.locator("#page-overview")).toContainText("LOCAL OFFLINE SAFETY NOTE");
 
     statusShouldRejectNonSession = true;
     await page.click("#btn-rail-sync");
     await expect(page.locator("#btn-rail-sync")).toBeHidden();
-    await expect(page.locator("#page-overview")).toContainText(
-      "LOCAL OFFLINE SAFETY NOTE"
-    );
+    await expect(page.locator("#page-overview")).toContainText("LOCAL OFFLINE SAFETY NOTE");
   });
 });

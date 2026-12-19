@@ -19,10 +19,7 @@ function buildMinimalPdfBuffer(pageLines: readonly string[]): Buffer {
     const contentId = nextId++;
     pageObjNums.push(pageId);
 
-    const escaped = text
-      .replace(/\\/g, "\\\\")
-      .replace(/\(/g, "\\(")
-      .replace(/\)/g, "\\)");
+    const escaped = text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
     const streamBody = text
       ? `BT /F1 18 Tf 48 520 Td (${escaped}) Tj ET`
       : "q 0.9 0.9 0.9 rg 40 40 200 200 re f Q";
@@ -39,9 +36,7 @@ function buildMinimalPdfBuffer(pageLines: readonly string[]): Buffer {
   objects.push(
     `2 0 obj\n<< /Type /Pages /Kids [${kidsRef}] /Count ${pageObjNums.length} >>\nendobj\n`
   );
-  objects.push(
-    "3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-  );
+  objects.push("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
   objects.push(...pageAndContentObjs);
 
   let pdf = "%PDF-1.4\n";
@@ -102,9 +97,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
 
     // Verify 7-sub-tab G-1 CREATE navigation bar order
-    const tabLabels = await page
-      .locator("#studio-tabs-bar .studio-tab-btn")
-      .allTextContents();
+    const tabLabels = await page.locator("#studio-tabs-bar .studio-tab-btn").allTextContents();
     expect(tabLabels).toEqual([
       "COMPANY PROFILE",
       "FLEET",
@@ -139,7 +132,9 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     const pdf1Chooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-add-doc-file");
-    await (await pdf1Chooser).setFiles({
+    await (
+      await pdf1Chooser
+    ).setFiles({
       name: "b737-hyd-v1.pdf",
       mimeType: "application/pdf",
       buffer: buildMinimalPdfBuffer(["HYD V1 PAGE 1", "HYD V1 PAGE 2"])
@@ -150,7 +145,9 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     const pdf2Chooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-add-doc-file");
-    await (await pdf2Chooser).setFiles({
+    await (
+      await pdf2Chooser
+    ).setFiles({
       name: "a320-bleed.pdf",
       mimeType: "application/pdf",
       buffer: buildMinimalPdfBuffer(["A320 BLEED PAGE 1"])
@@ -161,7 +158,9 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     const pngChooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-add-doc-file");
-    await (await pngChooser).setFiles({
+    await (
+      await pngChooser
+    ).setFiles({
       name: "legacy-pinout.png",
       mimeType: "image/png",
       buffer: ONE_BY_ONE_PNG
@@ -172,10 +171,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.click("#btn-studio-new-card");
     await expect(page.locator("#studio-docs-list .studio-select-row")).toHaveCount(4);
     await page.fill("#inp-studio-doc-title", "DFW RAMP CARD");
-    await page.fill(
-      "#inp-studio-card-body",
-      "STEP 1 CHECK HYD QTY\nCALL MCC 214-555-0140"
-    );
+    await page.fill("#inp-studio-card-body", "STEP 1 CHECK HYD QTY\nCALL MCC 214-555-0140");
     await expect(page.locator("#studio-card-autolink-preview")).toContainText("214-555-0140");
 
     // Section 4: TASKS (2 ordered LOTO steps so we can insert/modify and test spacer alignment)
@@ -234,14 +230,12 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       .click();
     const replacePdfChooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-doc-replace-file");
-    await (await replacePdfChooser).setFiles({
+    await (
+      await replacePdfChooser
+    ).setFiles({
       name: "b737-hyd-v2-3pages.pdf",
       mimeType: "application/pdf",
-      buffer: buildMinimalPdfBuffer([
-        "HYD V2 PAGE 1",
-        "HYD V2 PAGE 2",
-        "HYD V2 PAGE 3 ADDED"
-      ])
+      buffer: buildMinimalPdfBuffer(["HYD V2 PAGE 1", "HYD V2 PAGE 2", "HYD V2 PAGE 3 ADDED"])
     });
     await expect(page.getByRole("status")).toContainText("REPLACED FILE");
 
@@ -309,9 +303,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await expect(page.locator("#studio-review-counts-readout")).toHaveText(
       "+1 ADDED • ~7 MODIFIED • -1 RETIRED"
     );
-    await expect(page.locator("#studio-review-progress-readout")).toHaveText(
-      "REVIEWED: 0 / 9"
-    );
+    await expect(page.locator("#studio-review-progress-readout")).toHaveText("REVIEWED: 0 / 9");
 
     // Verify >= 44px touch targets on AUDIT controls under coarse-pointer default test context
     for (const sel of [
@@ -333,9 +325,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     // Filter TASKS via SECTION <select> -> verify LCS step spacer ("— NOT IN BASELINE —") + ALL FIELDS | CHANGED ONLY toggle
     await page.selectOption("#sel-studio-review-section", "tasks");
-    await expect(page.locator("#studio-review-split-body")).toContainText(
-      "— NOT IN BASELINE —"
-    );
+    await expect(page.locator("#studio-review-split-body")).toContainText("— NOT IN BASELINE —");
     await expect(page.locator("#studio-review-split-body")).toContainText("STBY PWR");
     const allTaskRows = await page.locator(".studio-review-split-row").count();
     await page.click("#btn-studio-review-fields-changed");
@@ -346,9 +336,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     // Test [ MARK REVIEWED ] + return edit in CREATE -> relocks AUDIT & resets reviewed count on re-compile!
     await page.click("#btn-studio-review-inspector-mark");
-    await expect(page.locator("#studio-review-progress-readout")).toHaveText(
-      "REVIEWED: 1 / 9"
-    );
+    await expect(page.locator("#studio-review-progress-readout")).toHaveText("REVIEWED: 1 / 9");
     await page.click("#btn-studio-role-create");
     await page.click("#btn-studio-tab-tasks");
     await page.fill("#inp-studio-task-title", "B737 IDG OIL & FILTER SERVICE");
@@ -358,9 +346,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await page.click("#btn-studio-download-zip");
     await reDraftDl;
     await page.click("#btn-studio-proceed-to-audit");
-    await expect(page.locator("#studio-review-progress-readout")).toHaveText(
-      "REVIEWED: 0 / 9"
-    );
+    await expect(page.locator("#studio-review-progress-readout")).toHaveText("REVIEWED: 0 / 9");
 
     // Filter DOCS -> test Quick Ref Card non-navigating chips (0 <a> tags) & Metadata-First PDF
     await page.selectOption("#sel-studio-review-section", "docs");
@@ -380,9 +366,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
         hasText: "A320 BLEED CHART REV B"
       })
       .click();
-    await expect(page.locator("#studio-review-split-body")).toContainText(
-      "FILE UNCHANGED"
-    );
+    await expect(page.locator("#studio-review-split-body")).toContainText("FILE UNCHANGED");
     await expect(page.locator("#btn-studio-review-preview-pdf")).toBeVisible();
 
     // =========================================================================
@@ -393,9 +377,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
         hasText: "B737 HYD SCHEMATIC"
       })
       .click();
-    await expect(page.locator("#studio-review-split-body")).toContainText(
-      "FILE REPLACED"
-    );
+    await expect(page.locator("#studio-review-split-body")).toContainText("FILE REPLACED");
     // Strictly 0 <canvas> elements before clicking COMPARE PDF PAGES
     await expect(page.locator("#studio-review-inspector-pane canvas")).toHaveCount(0);
 
@@ -404,9 +386,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
     await expect(page.locator("#studio-review-pdf-canvas-right")).toBeVisible();
     await expect
       .poll(async () =>
-        page
-          .locator("#studio-review-pdf-canvas-left")
-          .evaluate((el: HTMLCanvasElement) => el.width)
+        page.locator("#studio-review-pdf-canvas-left").evaluate((el: HTMLCanvasElement) => el.width)
       )
       .toBeGreaterThan(0);
     await expect
@@ -417,31 +397,21 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
       )
       .toBeGreaterThan(0);
 
-    await expect(page.locator("#studio-review-pdf-page-readout")).toHaveText(
-      "PAGE 1 / 3"
-    );
+    await expect(page.locator("#studio-review-pdf-page-readout")).toHaveText("PAGE 1 / 3");
     // Step synced to Page 3 (left doc has 2 pages -> calm END OF DOCUMENT panel on left!)
     await page.click("#btn-studio-review-pdf-next");
     await page.click("#btn-studio-review-pdf-next");
-    await expect(page.locator("#studio-review-pdf-page-readout")).toHaveText(
-      "PAGE 3 / 3"
-    );
+    await expect(page.locator("#studio-review-pdf-page-readout")).toHaveText("PAGE 3 / 3");
     await expect(page.locator("#studio-review-pdf-eof-left")).toHaveText(
       "— END OF DOCUMENT (2 PAGES) —"
     );
 
     // Toggle SYNC PAGES OFF -> independent left & right steppers
     await page.click("#btn-studio-review-pdf-sync");
-    await expect(page.locator("#studio-review-pdf-left-readout")).toHaveText(
-      "PAGE 2 / 2"
-    );
-    await expect(page.locator("#studio-review-pdf-right-readout")).toHaveText(
-      "PAGE 3 / 3"
-    );
+    await expect(page.locator("#studio-review-pdf-left-readout")).toHaveText("PAGE 2 / 2");
+    await expect(page.locator("#studio-review-pdf-right-readout")).toHaveText("PAGE 3 / 3");
     await page.click("#btn-studio-review-pdf-left-prev");
-    await expect(page.locator("#studio-review-pdf-left-readout")).toHaveText(
-      "PAGE 1 / 2"
-    );
+    await expect(page.locator("#studio-review-pdf-left-readout")).toHaveText("PAGE 1 / 2");
 
     // Zoom + -> 125%, then CLOSE PDF COMPARE -> deterministic teardown (0 canvases left)
     await page.click("#btn-studio-review-zoom-in");
@@ -451,18 +421,12 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     // Test PREV / NEXT stepping across all items
     await page.selectOption("#sel-studio-review-section", "all");
-    const firstTitle = await page
-      .locator(".studio-review-inspector-title")
-      .textContent();
+    const firstTitle = await page.locator(".studio-review-inspector-title").textContent();
     await page.click("#btn-studio-review-next");
-    const secondTitle = await page
-      .locator(".studio-review-inspector-title")
-      .textContent();
+    const secondTitle = await page.locator(".studio-review-inspector-title").textContent();
     expect(secondTitle).not.toBe(firstTitle);
     await page.click("#btn-studio-review-prev");
-    await expect(page.locator(".studio-review-inspector-title")).toHaveText(
-      firstTitle!
-    );
+    await expect(page.locator(".studio-review-inspector-title")).toHaveText(firstTitle!);
 
     // Return to CREATE -> enable ETOPS -> re-compile in PACKAGE -> verify FLEET / ETOPS & ◆ ETOPS badge, plus LIGHT/STEALTH themes + COPY/PRINT QA
     await page.click("#btn-studio-role-create");
@@ -487,9 +451,7 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
         hasText: "COMPANY PROFILE"
       })
       .click();
-    await expect(page.locator("#studio-review-inspector-etops-badge")).toHaveText(
-      "ETOPS"
-    );
+    await expect(page.locator("#studio-review-inspector-etops-badge")).toHaveText("ETOPS");
 
     // Stub window.print so PRINT QA REPORT executes cleanly without blocking headless/headed runner
     await page.evaluate(() => {
@@ -511,7 +473,9 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     const baseAuditChooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-audit-pick-base");
-    await (await baseAuditChooser).setFiles({
+    await (
+      await baseAuditChooser
+    ).setFiles({
       name: "metro-line-pack-v1.0.zip",
       mimeType: "application/zip",
       buffer: v1Buffer
@@ -519,7 +483,9 @@ test.describe("DownLock HUD Build Queue #16E — DownLock Studio Pass 5 (8th REV
 
     const propAuditChooser = page.waitForEvent("filechooser");
     await page.click("#btn-studio-audit-pick-proposed");
-    await (await propAuditChooser).setFiles({
+    await (
+      await propAuditChooser
+    ).setFiles({
       name: "metro-line-pack-v2.0.zip",
       mimeType: "application/zip",
       buffer: v2Buffer

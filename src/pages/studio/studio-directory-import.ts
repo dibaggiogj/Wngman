@@ -9,27 +9,13 @@ import {
   sanitizeUpperTitleField
 } from "@entities/docs/phone-links-validators";
 import { normalizeCompanyCategoryName } from "@features/backup-io/pack-schemas";
-import type {
-  ValidatedPackLinkEntry,
-  ValidatedPackPhoneEntry
-} from "@pages/studio/studio-schemas";
-import {
-  commitStudioPackMutation,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
-import {
-  buildStudioLabeledField,
-  studioBtn,
-  studioEl
-} from "@pages/studio/studio-tabs-view";
+import type { ValidatedPackLinkEntry, ValidatedPackPhoneEntry } from "@pages/studio/studio-schemas";
+import { commitStudioPackMutation, type StudioWorkspacePack } from "@pages/studio/studio-state";
+import { buildStudioLabeledField, studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
 import { makeId, toIcaoStation } from "@shared/lib/format";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createStatusSilhouette } from "@shared/ui/icons";
-import {
-  openCustomModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export interface ParsedBulkPhoneRow {
   readonly lineNumber: number;
@@ -49,7 +35,12 @@ export interface ParsedBulkLinkRow {
 
 function splitCsvOrTsvCells(line: string): string[] {
   if (line.includes("\t")) {
-    return line.split("\t").map((c) => c.trim().replace(/^"(.*)"$/, "$1").trim());
+    return line.split("\t").map((c) =>
+      c
+        .trim()
+        .replace(/^"(.*)"$/, "$1")
+        .trim()
+    );
   }
   const cells: string[] = [];
   let cur = "";
@@ -76,10 +67,7 @@ function splitCsvOrTsvCells(line: string): string[] {
   return cells;
 }
 
-function isOptionalHeaderRow(
-  cells: readonly string[],
-  kind: "phone" | "links"
-): boolean {
+function isOptionalHeaderRow(cells: readonly string[], kind: "phone" | "links"): boolean {
   const c0 = (cells[0] ?? "").trim().toUpperCase();
   const c1 = (cells[1] ?? "").trim().toUpperCase();
   if (kind === "phone") {
@@ -96,7 +84,9 @@ function isOptionalHeaderRow(
 
 function parseStationsCell(
   rawCell: string
-): { readonly ok: true; readonly stations: string[] } | { readonly ok: false; readonly error: string } {
+):
+  | { readonly ok: true; readonly stations: string[] }
+  | { readonly ok: false; readonly error: string } {
   const trimmed = rawCell.trim().toUpperCase();
   if (!trimmed || trimmed === "ALL" || trimmed === "ALL STATIONS") {
     return { ok: true, stations: ["ALL"] };
@@ -123,15 +113,15 @@ function parseStationsCell(
       out.push(icao);
     }
   }
-  return out.length > 0
-    ? { ok: true, stations: out }
-    : { ok: true, stations: ["ALL"] };
+  return out.length > 0 ? { ok: true, stations: out } : { ok: true, stations: ["ALL"] };
 }
 
 function resolveRowCategory(
   rawCat: string,
   allowedCategories: readonly string[]
-): { readonly ok: true; readonly category: string } | { readonly ok: false; readonly error: string } {
+):
+  | { readonly ok: true; readonly category: string }
+  | { readonly ok: false; readonly error: string } {
   const fallback = allowedCategories[0] ?? "STATION";
   if (!rawCat.trim()) {
     return { ok: true, category: fallback };
@@ -159,7 +149,8 @@ function parseBulkRowsGeneric<TEntry>(
     category: string,
     stations: string[],
     description: string
-  ) => { readonly ok: true; readonly entry: TEntry } | { readonly ok: false; readonly error: string }
+  ) =>
+    { readonly ok: true; readonly entry: TEntry } | { readonly ok: false; readonly error: string }
 ): {
   readonly lineNumber: number;
   readonly rawLine: string;
@@ -303,10 +294,7 @@ export function openStudioBulkDirectoryImportModal(
       previewList.id = "studio-bulk-preview-list";
       previewList.className = "studio-bulk-preview-list";
 
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () => pasteArea.value.trim().length > 0
-      );
+      const guard = attachClass2BDirtyGuard(handle, () => pasteArea.value.trim().length > 0);
 
       const confirmBtn = document.createElement("button");
       confirmBtn.type = "button";
@@ -325,22 +313,15 @@ export function openStudioBulkDirectoryImportModal(
         const errCount = rows.filter((r) => !r.ok).length;
         validEntries = rows
           .map((r) => r.entry)
-          .filter((e): e is ValidatedPackPhoneEntry | ValidatedPackLinkEntry =>
-            Boolean(e)
-          );
+          .filter((e): e is ValidatedPackPhoneEntry | ValidatedPackLinkEntry => Boolean(e));
         const noun = isPhone ? "CONTACT" : "LINK";
         statusReadout.textContent = `${validEntries.length} VALID • ${errCount} ERROR(S)`;
         confirmBtn.disabled = validEntries.length === 0 || errCount > 0;
         confirmBtn.textContent =
-          validEntries.length > 0
-            ? `IMPORT ${validEntries.length} ${noun}(S)`
-            : `IMPORT ${noun}S`;
+          validEntries.length > 0 ? `IMPORT ${validEntries.length} ${noun}(S)` : `IMPORT ${noun}S`;
 
         for (const row of rows) {
-          const item = studioEl(
-            "div",
-            row.ok ? "studio-bulk-row" : "studio-bulk-row has-error"
-          );
+          const item = studioEl("div", row.ok ? "studio-bulk-row" : "studio-bulk-row has-error");
           if (row.ok && row.entry) {
             if ("number" in row.entry) {
               item.append(
@@ -373,9 +354,7 @@ export function openStudioBulkDirectoryImportModal(
             const errSpan = studioEl("span", "studio-inline-error-flag");
             errSpan.append(
               createStatusSilhouette("warning"),
-              document.createTextNode(
-                `LINE ${row.lineNumber}: ${row.error ?? "INVALID ROW"}`
-              )
+              document.createTextNode(`LINE ${row.lineNumber}: ${row.error ?? "INVALID ROW"}`)
             );
             item.append(
               errSpan,
@@ -404,19 +383,13 @@ export function openStudioBulkDirectoryImportModal(
           }
         }
         if (isPhone) {
-          pack.phoneBook = [
-            ...pack.phoneBook,
-            ...(validEntries as ValidatedPackPhoneEntry[])
-          ];
+          pack.phoneBook = [...pack.phoneBook, ...(validEntries as ValidatedPackPhoneEntry[])];
         } else {
           pack.links = [...pack.links, ...(validEntries as ValidatedPackLinkEntry[])];
         }
         guard.closeCleanly();
         commitStudioPackMutation();
-        showToast(
-          `IMPORTED ${validEntries.length} ${isPhone ? "CONTACT" : "LINK"}(S)`,
-          "success"
-        );
+        showToast(`IMPORTED ${validEntries.length} ${isPhone ? "CONTACT" : "LINK"}(S)`, "success");
       });
 
       const actions = studioEl("div", "modal-actions studio-modal-blind-reach");
@@ -427,11 +400,7 @@ export function openStudioBulkDirectoryImportModal(
 
       bodyEl.append(
         formatHint,
-        buildStudioLabeledField(
-          "CSV OR TAB-SEPARATED PASTE",
-          "inp-studio-bulk-paste",
-          pasteArea
-        ),
+        buildStudioLabeledField("CSV OR TAB-SEPARATED PASTE", "inp-studio-bulk-paste", pasteArea),
         statusReadout,
         previewList,
         actions

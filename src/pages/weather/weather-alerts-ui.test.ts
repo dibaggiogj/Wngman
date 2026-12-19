@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
-import {
-  initWeatherStore,
-  type WeatherStationSnapshot
-} from "@entities/weather/store";
+import { initWeatherStore, type WeatherStationSnapshot } from "@entities/weather/store";
 import {
   COMPANY_WEATHER_ALERTS_IDB_KEY,
   PackWeatherAlertEntrySchema,
@@ -188,12 +185,8 @@ describe("Q16H.2: Mechanic 4-Surface Weather Alert UI, Sterile Screens & Zero-Di
     expect(rootHost.classList.contains("hidden")).toBe(false);
 
     // 4. Dismissing root banners hides them on HOME, while LEFT RAIL badge and WEATHER page rows persist
-    rootHost
-      .querySelectorAll<HTMLButtonElement>(".wx-root-dismiss-btn")
-      .forEach((b) => b.click());
-    rootHost
-      .querySelectorAll<HTMLButtonElement>(".wx-root-dismiss-btn")
-      .forEach((b) => b.click());
+    rootHost.querySelectorAll<HTMLButtonElement>(".wx-root-dismiss-btn").forEach((b) => b.click());
+    rootHost.querySelectorAll<HTMLButtonElement>(".wx-root-dismiss-btn").forEach((b) => b.click());
     expect(rootHost.classList.contains("hidden")).toBe(true);
     expect(railBadge.dataset.wxBadge).toBe("active_ops");
 

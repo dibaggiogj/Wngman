@@ -29,7 +29,10 @@ export function formatLeadingZero(val: number, maxDecimals = 6): string {
   } else if (abs >= 1e-8 && abs < 1e-4) {
     body = abs.toFixed(8).replace(/\.?0+$/, "");
   } else {
-    body = abs.toExponential(4).replace(/\.?0+(e)/i, "$1").toUpperCase();
+    body = abs
+      .toExponential(4)
+      .replace(/\.?0+(e)/i, "$1")
+      .toUpperCase();
   }
   if (!body || body === "0") return "0";
   if (body.startsWith(".")) body = `0${body}`;
@@ -40,7 +43,8 @@ export function formatFixedLeadingZero(val: number, decimals: number): string {
   if (!Number.isFinite(val)) return "---";
   const places = Math.max(0, Math.min(8, decimals));
   const rounded = Number(val.toFixed(places));
-  const clean = Object.is(rounded, -0) || Math.abs(rounded) < Math.pow(10, -places) * 0.5 ? 0 : rounded;
+  const clean =
+    Object.is(rounded, -0) || Math.abs(rounded) < Math.pow(10, -places) * 0.5 ? 0 : rounded;
   const raw = clean.toFixed(places);
   if (raw.startsWith(".")) return `0${raw}`;
   if (raw.startsWith("-.")) return `-0${raw.slice(1)}`;
@@ -80,13 +84,15 @@ function opSymbol(op: "+" | "-" | "*" | "/"): string {
   return op === "*" ? "\u00d7" : op === "/" ? "\u00f7" : op === "-" ? "\u2212" : "+";
 }
 
-export function tokenizeShopCalc(exprRaw: string): {
-  readonly ok: true;
-  readonly tokens: readonly CalcToken[];
-} | {
-  readonly ok: false;
-  readonly error: string;
-} {
+export function tokenizeShopCalc(exprRaw: string):
+  | {
+      readonly ok: true;
+      readonly tokens: readonly CalcToken[];
+    }
+  | {
+      readonly ok: false;
+      readonly error: string;
+    } {
   const s = normalizeSmartInputText(exprRaw).trim();
   if (!s) return { ok: false, error: "ENTER NUMBER" };
 

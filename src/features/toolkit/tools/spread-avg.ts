@@ -9,11 +9,7 @@ import {
   pairEls,
   setHidden
 } from "../tool-shell";
-import {
-  formatLeadingZero,
-  normalizeZero,
-  parseSignedDecimal
-} from "./calc-math";
+import { formatLeadingZero, normalizeZero, parseSignedDecimal } from "./calc-math";
 
 export const MIN_SPREAD_READINGS = 2;
 export const MAX_SPREAD_READINGS = 12;
@@ -29,13 +25,13 @@ export interface SpreadStatsResult {
   readonly deltas: readonly number[];
 }
 
-export type SpreadStatsOutcome =
-  | SpreadStatsResult
-  | { readonly ok: false; readonly error: string };
+export type SpreadStatsOutcome = SpreadStatsResult | { readonly ok: false; readonly error: string };
 
 export function computeSpreadStats(values: readonly number[]): SpreadStatsOutcome {
-  if (values.length < MIN_SPREAD_READINGS) return { ok: false, error: "ENTER AT LEAST 2 NUMERIC READINGS" };
-  if (values.length > MAX_SPREAD_READINGS) return { ok: false, error: `MAXIMUM ${MAX_SPREAD_READINGS} READINGS` };
+  if (values.length < MIN_SPREAD_READINGS)
+    return { ok: false, error: "ENTER AT LEAST 2 NUMERIC READINGS" };
+  if (values.length > MAX_SPREAD_READINGS)
+    return { ok: false, error: `MAXIMUM ${MAX_SPREAD_READINGS} READINGS` };
   for (const v of values) {
     if (!Number.isFinite(v)) return { ok: false, error: "ENTER VALID NUMERIC READINGS" };
   }
@@ -66,7 +62,9 @@ export function computeSpreadStats(values: readonly number[]): SpreadStatsOutcom
 }
 
 let sessionReadings: string[] = ["", ""];
-onAppEvent("storage_reset_pre_teardown", () => { sessionReadings = ["", ""]; });
+onAppEvent("storage_reset_pre_teardown", () => {
+  sessionReadings = ["", ""];
+});
 
 export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const shell = createFourPartToolShell(bodyEl, { formulaMode: "none" });
@@ -77,10 +75,7 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
   const resetBtn = mkBtn("btn-secondary btn-xs tool-min44", "RESET", undefined, "btn-spread-reset");
   const headSlot = attachArchetypeCHeaderAction(handle, resetBtn);
   const rowsStack = mkEl("div", "spread-rows-stack", undefined, "spread-readings-list");
-  shell.inputsEl.append(
-    headSlot ? addBtn : pairEls("tsw-actions-2", addBtn, resetBtn),
-    rowsStack
-  );
+  shell.inputsEl.append(headSlot ? addBtn : pairEls("tsw-actions-2", addBtn, resetBtn), rowsStack);
 
   let inputEls: HTMLInputElement[] = [];
   let minMaxBadgeEls: HTMLSpanElement[] = [];
@@ -96,11 +91,17 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
 
     readings.forEach((raw, idx) => {
       const bEl = minMaxBadgeEls[idx];
-      if (bEl) { bEl.textContent = ""; setHidden(bEl, true); }
+      if (bEl) {
+        bEl.textContent = "";
+        setHidden(bEl, true);
+      }
       if (!raw.trim()) return;
       const num = parseSignedDecimal(raw);
       if (num === null) hasInvalid = true;
-      else { populatedIndices.push(idx); populatedValues.push(num); }
+      else {
+        populatedIndices.push(idx);
+        populatedValues.push(num);
+      }
     });
 
     if (hasInvalid) {
@@ -153,14 +154,23 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): void {
 
       const inp = numFld(`inp-spread-r-${idx + 1}`, "", "E.G. 10.2", val, true).inputEl;
       inp.setAttribute("aria-label", `READING ${idx + 1}`);
-      inp.addEventListener("input", () => { readings[idx] = inp.value; recalc(); });
-
-      const delBtn = mkBtn("btn-secondary btn-icon-sq", "\u2715", () => {
-        if (readings.length <= MIN_SPREAD_READINGS) return;
-        readings.splice(idx, 1);
-        renderRows();
+      inp.addEventListener("input", () => {
+        readings[idx] = inp.value;
         recalc();
-      }, undefined, `REMOVE READING ${idx + 1}`);
+      });
+
+      const delBtn = mkBtn(
+        "btn-secondary btn-icon-sq",
+        "\u2715",
+        () => {
+          if (readings.length <= MIN_SPREAD_READINGS) return;
+          readings.splice(idx, 1);
+          renderRows();
+          recalc();
+        },
+        undefined,
+        `REMOVE READING ${idx + 1}`
+      );
       delBtn.disabled = readings.length <= MIN_SPREAD_READINGS;
 
       inputEls.push(inp);

@@ -64,9 +64,7 @@ function createDefaultHomeWorkspace(): HomeWorkspaceRecord {
 
 let cachedHome: HomeWorkspaceRecord = createDefaultHomeWorkspace();
 
-export function sortChecklistNotes(
-  notes: readonly ChecklistNoteItem[]
-): ChecklistNoteItem[] {
+export function sortChecklistNotes(notes: readonly ChecklistNoteItem[]): ChecklistNoteItem[] {
   return [...notes].sort((a, b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
     if (!a.done) return a.createdAt - b.createdAt;
@@ -86,29 +84,19 @@ function resolveValidActiveBoardId(
 }
 
 export async function initHomeWorkspaceStore(): Promise<HomeWorkspaceRecord> {
-  const stored = await idbGet<Partial<HomeWorkspaceRecord>>(
-    IDB_STORES.HOME_WORKSPACE,
-    "home"
-  );
+  const stored = await idbGet<Partial<HomeWorkspaceRecord>>(IDB_STORES.HOME_WORKSPACE, "home");
   if (stored) {
-    const boardPhotos = Array.isArray(stored.boardPhotos)
-      ? stored.boardPhotos
-      : [];
+    const boardPhotos = Array.isArray(stored.boardPhotos) ? stored.boardPhotos : [];
     cachedHome = {
       id: "home",
       notes: Array.isArray(stored.notes) ? stored.notes : [],
       photos: Array.isArray(stored.photos) ? stored.photos : [],
       boardPhotos,
-      boardExpanded:
-        typeof stored.boardExpanded === "boolean"
-          ? stored.boardExpanded
-          : false,
+      boardExpanded: typeof stored.boardExpanded === "boolean" ? stored.boardExpanded : false,
       boardActiveTab: stored.boardActiveTab === "photo" ? "photo" : "live",
       boardActivePhotoId: resolveValidActiveBoardId(
         boardPhotos,
-        typeof stored.boardActivePhotoId === "string"
-          ? stored.boardActivePhotoId
-          : ""
+        typeof stored.boardActivePhotoId === "string" ? stored.boardActivePhotoId : ""
       ),
       updatedAt: stored.updatedAt || Date.now()
     };
@@ -161,17 +149,11 @@ export async function addHomeNote(
     doneAt: 0
   };
 
-  await persistHome(
-    { ...cachedHome, notes: [...cachedHome.notes, note] },
-    "note_added"
-  );
+  await persistHome({ ...cachedHome, notes: [...cachedHome.notes, note] }, "note_added");
   return note;
 }
 
-export async function toggleHomeNote(
-  noteId: string,
-  actorStamp: string
-): Promise<void> {
+export async function toggleHomeNote(noteId: string, actorStamp: string): Promise<void> {
   const now = Date.now();
   let changed = false;
   const updatedNotes = cachedHome.notes.map((item) => {
@@ -221,10 +203,7 @@ export async function addHomePhoto(
   };
 
   try {
-    await persistHome(
-      { ...cachedHome, photos: [...cachedHome.photos, meta] },
-      "photo_added"
-    );
+    await persistHome({ ...cachedHome, photos: [...cachedHome.photos, meta] }, "photo_added");
   } catch (err: unknown) {
     await deleteLocalBinary(opfsPath).catch(() => {});
     throw err;
@@ -280,9 +259,7 @@ export async function updateHomePhotoBlob(
   return updated;
 }
 
-export async function stageHomePhotoDeleteWithUndo(
-  photoId: string
-): Promise<boolean> {
+export async function stageHomePhotoDeleteWithUndo(photoId: string): Promise<boolean> {
   const idx = cachedHome.photos.findIndex((p) => p.id === photoId);
   if (idx === -1) return false;
   const target = cachedHome.photos[idx]!;
@@ -306,10 +283,7 @@ export async function stageHomePhotoDeleteWithUndo(
       const restored = [...cachedHome.photos];
       const insertAt = Math.min(Math.max(0, idx), restored.length);
       restored.splice(insertAt, 0, target);
-      await persistHome(
-        { ...cachedHome, photos: restored },
-        "photo_delete_undone"
-      );
+      await persistHome({ ...cachedHome, photos: restored }, "photo_delete_undone");
     }
   });
   return true;
@@ -383,9 +357,7 @@ export async function addShiftBoardPhoto(
   return meta;
 }
 
-export async function readShiftBoardPhotoBlob(
-  photoId: string
-): Promise<Blob | null> {
+export async function readShiftBoardPhotoBlob(photoId: string): Promise<Blob | null> {
   const target = cachedHome.boardPhotos.find((p) => p.id === photoId);
   if (!target) return null;
   return readLocalBlob(target.opfsPath, target.mimeType);
@@ -417,9 +389,7 @@ export async function updateShiftBoardPhotoBlob(
     await persistHome(
       {
         ...cachedHome,
-        boardPhotos: cachedHome.boardPhotos.map((p) =>
-          p.id === photoId ? updated : p
-        )
+        boardPhotos: cachedHome.boardPhotos.map((p) => (p.id === photoId ? updated : p))
       },
       "board_photo_updated"
     );
@@ -438,10 +408,7 @@ export async function updateShiftBoardPhotoBlob(
 export async function setShiftBoardExpanded(expanded: boolean): Promise<void> {
   const nextExpanded = Boolean(expanded);
   if (cachedHome.boardExpanded === nextExpanded) return;
-  await persistHome(
-    { ...cachedHome, boardExpanded: nextExpanded },
-    "board_expanded_changed"
-  );
+  await persistHome({ ...cachedHome, boardExpanded: nextExpanded }, "board_expanded_changed");
 }
 
 export async function setShiftBoardActiveTab(
@@ -449,12 +416,8 @@ export async function setShiftBoardActiveTab(
   expanded?: boolean
 ): Promise<void> {
   const nextTab: ShiftBoardTabId = tab === "photo" ? "photo" : "live";
-  const nextExp =
-    typeof expanded === "boolean" ? expanded : cachedHome.boardExpanded;
-  if (
-    cachedHome.boardActiveTab === nextTab &&
-    cachedHome.boardExpanded === nextExp
-  ) {
+  const nextExp = typeof expanded === "boolean" ? expanded : cachedHome.boardExpanded;
+  if (cachedHome.boardActiveTab === nextTab && cachedHome.boardExpanded === nextExp) {
     return;
   }
   await persistHome(
@@ -466,15 +429,10 @@ export async function setShiftBoardActiveTab(
 export async function setShiftBoardActivePhoto(photoId: string): Promise<void> {
   if (!cachedHome.boardPhotos.some((p) => p.id === photoId)) return;
   if (cachedHome.boardActivePhotoId === photoId) return;
-  await persistHome(
-    { ...cachedHome, boardActivePhotoId: photoId },
-    "board_page_changed"
-  );
+  await persistHome({ ...cachedHome, boardActivePhotoId: photoId }, "board_page_changed");
 }
 
-export async function stageShiftBoardPhotoDeleteWithUndo(
-  photoId: string
-): Promise<boolean> {
+export async function stageShiftBoardPhotoDeleteWithUndo(photoId: string): Promise<boolean> {
   const idx = cachedHome.boardPhotos.findIndex((p) => p.id === photoId);
   if (idx === -1) return false;
   const target = cachedHome.boardPhotos[idx]!;
@@ -484,10 +442,7 @@ export async function stageShiftBoardPhotoDeleteWithUndo(
   let nextActiveId = cachedHome.boardActivePhotoId;
   if (remaining.length === 0) {
     nextActiveId = "";
-  } else if (
-    nextActiveId === photoId ||
-    !remaining.some((p) => p.id === nextActiveId)
-  ) {
+  } else if (nextActiveId === photoId || !remaining.some((p) => p.id === nextActiveId)) {
     const neighborIdx = Math.min(idx, remaining.length - 1);
     nextActiveId = remaining[neighborIdx]!.id;
   }
@@ -585,13 +540,9 @@ export async function importHomeNotesSnapshot(
     if (!incoming?.id || !incoming?.text) continue;
     const rawUpdatedAt = Number(incoming.updatedAt);
     const cleanUpdatedBy =
-      typeof incoming.updatedBy === "string"
-        ? incoming.updatedBy.trim().toUpperCase()
-        : "";
+      typeof incoming.updatedBy === "string" ? incoming.updatedBy.trim().toUpperCase() : "";
     const cleanOpenedBy =
-      typeof incoming.openedBy === "string"
-        ? incoming.openedBy.trim().toUpperCase()
-        : "";
+      typeof incoming.openedBy === "string" ? incoming.openedBy.trim().toUpperCase() : "";
     map.set(incoming.id, {
       id: incoming.id,
       text: String(incoming.text).trim().toUpperCase(),
@@ -599,16 +550,11 @@ export async function importHomeNotesSnapshot(
       by: String(incoming.by || "MECH").toUpperCase(),
       doneBy: String(incoming.doneBy || "").toUpperCase(),
       createdAt: Number(incoming.createdAt) || Date.now(),
-      ...(Number.isFinite(rawUpdatedAt) && rawUpdatedAt > 0
-        ? { updatedAt: rawUpdatedAt }
-        : {}),
+      ...(Number.isFinite(rawUpdatedAt) && rawUpdatedAt > 0 ? { updatedAt: rawUpdatedAt } : {}),
       ...(cleanUpdatedBy ? { updatedBy: cleanUpdatedBy } : {}),
       ...(cleanOpenedBy ? { openedBy: cleanOpenedBy } : {}),
       doneAt: Number(incoming.doneAt) || 0
     });
   }
-  await persistHome(
-    { ...cachedHome, notes: Array.from(map.values()) },
-    "notes_imported"
-  );
+  await persistHome({ ...cachedHome, notes: Array.from(map.values()) }, "notes_imported");
 }

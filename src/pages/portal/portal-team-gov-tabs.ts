@@ -76,7 +76,12 @@ function openTeamInviteModal(
       const empIn = portalInput("inp-portal-team-emp", 32, "E.G., 44201");
 
       const selectedSpaces = new Set<string>(boot.spaces.map((s) => s.groupId));
-      const spaceChips = portalEl("div", "portal-actions-row", undefined, "portal-team-space-chips");
+      const spaceChips = portalEl(
+        "div",
+        "portal-actions-row",
+        undefined,
+        "portal-team-space-chips"
+      );
       for (const sp of boot.spaces) {
         const chip = portalBtn(`${sp.label} (${sp.groupId})`, "portal-tab-btn active", () => {
           if (selectedSpaces.has(sp.groupId)) selectedSpaces.delete(sp.groupId);
@@ -217,9 +222,7 @@ export function renderPortalTeamTab(params: {
       ? `${u.email} (${u.displayName}${u.employeeNumber ? ` • EMP #${u.employeeNumber}` : ""})`
       : u.email;
     const scopeStr =
-      u.role === "STATION_ADMIN"
-        ? ` • STATIONS: ${u.assignedSpaceIds.join(", ") || "NONE"}`
-        : "";
+      u.role === "STATION_ADMIN" ? ` • STATIONS: ${u.assignedSpaceIds.join(", ") || "NONE"}` : "";
     const info = portalEl(
       "div",
       "slashed-nums",
@@ -417,11 +420,7 @@ export async function renderPortalAuditLogTab(params: {
     const card = portalEl("div", "portal-card", undefined, "portal-audit-log-card");
     const head = portalEl("div", "portal-card-head");
     head.appendChild(
-      portalEl(
-        "h3",
-        "portal-card-title",
-        "APPEND-ONLY COMPLIANCE AUDIT LOG (18-MONTH RETENTION)"
-      )
+      portalEl("h3", "portal-card-title", "APPEND-ONLY COMPLIANCE AUDIT LOG (18-MONTH RETENTION)")
     );
     const acts = portalEl("div", "portal-actions-row");
     acts.append(
@@ -437,10 +436,10 @@ export async function renderPortalAuditLogTab(params: {
         "EXPORT CSV",
         "btn-primary",
         () => {
-          void apiFetchJson<{ readonly csv?: string }>(
-            "/api/portal/audit-log?format=csv",
-            { auth: "portal", diagnosticScope: "PORTAL_AUDIT_CSV" }
-          )
+          void apiFetchJson<{ readonly csv?: string }>("/api/portal/audit-log?format=csv", {
+            auth: "portal",
+            diagnosticScope: "PORTAL_AUDIT_CSV"
+          })
             .then((csvRes) => {
               if (!csvRes.csv) return;
               downloadBlobWithTtl(
@@ -475,11 +474,7 @@ export async function renderPortalAuditLogTab(params: {
             undefined,
             `${formatPortalUtcCompact(ev.createdAt)} • ${ev.action} • ${ev.targetId}`
           ),
-          portalEl(
-            "span",
-            "portal-meta-note",
-            `${ev.actorEmail} (${ev.actorRole})`
-          )
+          portalEl("span", "portal-meta-note", `${ev.actorEmail} (${ev.actorRole})`)
         );
         list.appendChild(row);
       }

@@ -11,21 +11,11 @@ import {
   stageAircraftTimerDelete
 } from "@entities/aircraft/store";
 import { subscribeAircraftTimerTicks } from "@entities/aircraft/timers-attribution";
-import {
-  requestLibraryTab,
-  type ToolbarPartitionResult
-} from "@entities/toolkit/store";
-import {
-  getToolRegistryEntry,
-  openToolModal
-} from "@features/toolkit/registry";
+import { requestLibraryTab, type ToolbarPartitionResult } from "@entities/toolkit/store";
+import { getToolRegistryEntry, openToolModal } from "@features/toolkit/registry";
 import { LIMITS } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -60,7 +50,8 @@ export function openAircraftToolBagModal(
       closeBag = handle.close;
       const renderBagBody = (): void => {
         if (!bodyEl.isConnected) return;
-        const partition = typeof partitionOrGetter === "function" ? partitionOrGetter() : partitionOrGetter;
+        const partition =
+          typeof partitionOrGetter === "function" ? partitionOrGetter() : partitionOrGetter;
         bodyEl.replaceChildren();
 
         const hintSpan = createDomEl("span", "tool-bag-top-hint");
@@ -83,11 +74,16 @@ export function openAircraftToolBagModal(
           emptyBox.append(
             emptyTitle,
             emptySub,
-            createDomBtn("btn-primary", "OPEN TOOL BOX", () => {
-              handle.close();
-              requestLibraryTab("toolbox", { toolboxConfig: false });
-              emitAppEvent("navigate", { page: "library" });
-            }, "btn-tool-bag-open-toolbox")
+            createDomBtn(
+              "btn-primary",
+              "OPEN TOOL BOX",
+              () => {
+                handle.close();
+                requestLibraryTab("toolbox", { toolboxConfig: false });
+                emitAppEvent("navigate", { page: "library" });
+              },
+              "btn-tool-bag-open-toolbox"
+            )
           );
           bodyEl.appendChild(emptyBox);
           return;
@@ -97,10 +93,16 @@ export function openAircraftToolBagModal(
         for (const item of partition.bagModalEntries) {
           const entry = getToolRegistryEntry(item.id);
           if (!entry) continue;
-          const tile = createDomBtn("tool-bag-tile", undefined, () => {
-            handle.close();
-            void openToolModal(entry.id);
-          }, undefined, `OPEN ${entry.label}`);
+          const tile = createDomBtn(
+            "tool-bag-tile",
+            undefined,
+            () => {
+              handle.close();
+              void openToolModal(entry.id);
+            },
+            undefined,
+            `OPEN ${entry.label}`
+          );
           tile.dataset.toolId = entry.id;
           tile.dataset.toolSource = item.source;
           const iconSpan = createDomEl("span", "tool-bag-tile-icon");
@@ -159,11 +161,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
       );
       setButtonIcon(addBtn, "plus", "ADD TIMER");
 
-      const makeHmInput = (
-        id: string,
-        placeholder: string,
-        aria: string
-      ): HTMLInputElement => {
+      const makeHmInput = (id: string, placeholder: string, aria: string): HTMLInputElement => {
         const inp = createDomEl("input", "timer-hm-input slashed-nums", undefined, id);
         inp.type = "text";
         inp.inputMode = "numeric";
@@ -184,12 +182,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
       sepSpan.setAttribute("aria-hidden", "true");
       const mmInput = makeHmInput("timer-input-mm", "MM", "TIMER MINUTES");
 
-      const descInput = createDomEl(
-        "input",
-        "timer-desc-input",
-        undefined,
-        "timer-input-desc"
-      );
+      const descInput = createDomEl("input", "timer-desc-input", undefined, "timer-input-desc");
       descInput.type = "text";
       descInput.maxLength = 40;
       descInput.placeholder = "E.G. B-2 SEALANT CURE";
@@ -198,21 +191,11 @@ export function openAircraftTimersModal(aircraftId: string): void {
 
       addRow.append(hhInput, sepSpan, mmInput, descInput, addBtn);
 
-      const listEl = createDomEl(
-        "div",
-        "timers-active-list",
-        undefined,
-        "timers-active-list"
-      );
+      const listEl = createDomEl("div", "timers-active-list", undefined, "timers-active-list");
 
       const actionsEl = createDomEl("div", "modal-actions");
       actionsEl.appendChild(
-        createDomBtn(
-          "btn-secondary",
-          "CLOSE",
-          handle.close,
-          "btn-timers-modal-close"
-        )
+        createDomBtn("btn-secondary", "CLOSE", handle.close, "btn-timers-modal-close")
       );
 
       stack.append(addRow, listEl, actionsEl);
@@ -236,10 +219,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
         }
 
         const sorted = sortAircraftTimers(ac.timers);
-        addBtn.classList.toggle(
-          "is-at-cap",
-          sorted.length >= LIMITS.MAX_AIRCRAFT_TIMERS
-        );
+        addBtn.classList.toggle("is-at-cap", sorted.length >= LIMITS.MAX_AIRCRAFT_TIMERS);
 
         if (sorted.length === 0) {
           boundRowMap.clear();
@@ -276,10 +256,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
             continue;
           }
 
-          const rowEl = createDomEl(
-            "div",
-            disp.isOverdue ? "timer-row is-overdue" : "timer-row"
-          );
+          const rowEl = createDomEl("div", disp.isOverdue ? "timer-row is-overdue" : "timer-row");
           rowEl.dataset.timerId = timer.id;
 
           const labelEl = createDomEl("span", "timer-row-label", timer.label);
@@ -288,21 +265,14 @@ export function openAircraftTimersModal(aircraftId: string): void {
           const connectorEl = createDomEl("span", "timer-row-connector");
           connectorEl.setAttribute("aria-hidden", "true");
 
-          const timeEl = createDomEl(
-            "span",
-            "timer-row-time slashed-nums",
-            disp.text
-          );
+          const timeEl = createDomEl("span", "timer-row-time slashed-nums", disp.text);
 
           const delBtn = createDomBtn(
             "timer-del-x",
             "✕",
             () => {
               void (async () => {
-                const staged = await stageAircraftTimerDelete(
-                  aircraftId,
-                  timer.id
-                );
+                const staged = await stageAircraftTimerDelete(aircraftId, timer.id);
                 if (!staged) return;
                 showGlobalUndoToast({
                   actionLabel: "REMOVING",
@@ -361,12 +331,7 @@ export function openAircraftTimersModal(aircraftId: string): void {
         const hhRaw = hhInput.value;
         const mmRaw = mmInput.value;
         const descRaw = descInput.value;
-        const check = validateAndParseTimerInput(
-          hhRaw,
-          mmRaw,
-          descRaw,
-          ac.timers
-        );
+        const check = validateAndParseTimerInput(hhRaw, mmRaw, descRaw, ac.timers);
         if (!check.ok) {
           showToast(check.error, "info");
           return;

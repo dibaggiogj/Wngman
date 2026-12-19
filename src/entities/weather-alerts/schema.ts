@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
-import {
-  WEATHER_CONDITION_VALUES,
-  type WeatherConditionCode
-} from "@entities/weather/store";
+import { WEATHER_CONDITION_VALUES, type WeatherConditionCode } from "@entities/weather/store";
 import {
   makeId,
   normalizeSmartInputText,
@@ -15,8 +12,7 @@ export { WEATHER_CONDITION_VALUES, type WeatherConditionCode };
 
 export const WEATHER_ALERTS_FILENAME = "weather-alerts.json" as const;
 export const WEATHER_ALERTS_FILE_SCHEMA = "downlock_weather_alerts_v1" as const;
-export const COMPANY_WEATHER_ALERTS_IDB_KEY =
-  "company_weather_alerts_v1" as const;
+export const COMPANY_WEATHER_ALERTS_IDB_KEY = "company_weather_alerts_v1" as const;
 
 export const MAX_WEATHER_ALERTS = 100;
 export const MAX_WEATHER_ALERT_TITLE_LEN = 80;
@@ -40,8 +36,7 @@ export const WEATHER_ALERT_METRICS = [
 export type WeatherAlertMetric = (typeof WEATHER_ALERT_METRICS)[number];
 
 export const WEATHER_ALERT_NUMERIC_OPERATORS = ["<", "<=", ">", ">="] as const;
-export type WeatherAlertNumericOperator =
-  (typeof WEATHER_ALERT_NUMERIC_OPERATORS)[number];
+export type WeatherAlertNumericOperator = (typeof WEATHER_ALERT_NUMERIC_OPERATORS)[number];
 
 export const WEATHER_ALERT_OPERATORS = ["<", "<=", ">", ">=", "IS"] as const;
 export type WeatherAlertOperator = (typeof WEATHER_ALERT_OPERATORS)[number];
@@ -130,9 +125,7 @@ export function sanitizeWeatherAlertInstructions(
   maxLen = MAX_WEATHER_ALERT_INSTRUCTIONS_LEN
 ): string {
   if (typeof raw !== "string") return "";
-  return stripControlCharacters(raw.replace(/\r\n?/g, "\n"), true)
-    .trim()
-    .slice(0, maxLen);
+  return stripControlCharacters(raw.replace(/\r\n?/g, "\n"), true).trim().slice(0, maxLen);
 }
 
 export function sanitizeWeatherAlertManualRef(
@@ -319,10 +312,7 @@ export const PackWeatherAlertEntrySchema: z.ZodType<PackWeatherAlertEntry> = z
     }
   })
   .transform((entry): PackWeatherAlertEntry => {
-    const title = sanitizeUpperTitleField(
-      entry.title,
-      MAX_WEATHER_ALERT_TITLE_LEN
-    );
+    const title = sanitizeUpperTitleField(entry.title, MAX_WEATHER_ALERT_TITLE_LEN);
     const instructions = sanitizeWeatherAlertInstructions(entry.instructions);
     const manualRef = sanitizeWeatherAlertManualRef(entry.manualRef);
     const packId = sanitizeOptionalPackId(entry.packId);
@@ -358,8 +348,7 @@ export function toCompanyWeatherAlertRule(
   updatedAt = createdAt
 ): CompanyWeatherAlertRule {
   const packId = sanitizeOptionalPackId(packIdRaw) ?? "company-pack";
-  const packItemId =
-    sanitizeOptionalPackItemId(entry.packItemId) ?? makeId("wxalrt");
+  const packItemId = sanitizeOptionalPackItemId(entry.packItemId) ?? makeId("wxalrt");
   const fp = computeCanonicalWeatherAlertFingerprint(entry);
   return {
     id: existingId || entry.id || makeId("wxa"),
@@ -389,9 +378,7 @@ export function formatWeatherAlertMetricLabel(metric: WeatherAlertMetric): strin
   return metric;
 }
 
-export function formatWeatherAlertConditionText(
-  cond: WeatherAlertCondition
-): string {
+export function formatWeatherAlertConditionText(cond: WeatherAlertCondition): string {
   if (cond.metric === "WEATHER_CONDITION") {
     return `WEATHER CONDITION IS ${cond.value}`;
   }

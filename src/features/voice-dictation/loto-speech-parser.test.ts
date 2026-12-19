@@ -165,24 +165,17 @@ describe("Q12.3 Dash-Less OEM VOICE -> LOTO & Restored v1 Aviation Guards", () =
   });
 
   it("scopes post-panel grid homophones strictly to Stage 2 so descriptions, NOTEPAD, and SHIFT CHAT are never mangled", () => {
-    const loto = extractSmartLotoFromSpeech(
-      "P6 2 be for transfer valve to center tank for fuel",
-      { fleet: "737-800" }
-    );
+    const loto = extractSmartLotoFromSpeech("P6 2 be for transfer valve to center tank for fuel", {
+      fleet: "737-800"
+    });
     expect(loto.panel).toBe("P6-2");
     expect(loto.gridLoc).toBe("B4");
     expect(loto.description).toBe("TRANSFER VALVE TO CENTER TANK FOR FUEL");
 
-    const notepad = normalizeMxTranscript(
-      "Walk to bravo gate for hotel van oh see bee",
-      "notepad"
-    );
+    const notepad = normalizeMxTranscript("Walk to bravo gate for hotel van oh see bee", "notepad");
     expect(notepad).toBe("WALK TO BRAVO GATE FOR HOTEL VAN OH SEE BEE");
 
-    const chat = normalizeMxTranscript(
-      "Need parts for delta tail to clear Mel",
-      "chat"
-    );
+    const chat = normalizeMxTranscript("Need parts for delta tail to clear Mel", "chat");
     expect(chat).toBe("NEED PARTS FOR DELTA TAIL TO CLEAR MEL");
   });
 
@@ -205,46 +198,36 @@ describe("Q12.3 Dash-Less OEM VOICE -> LOTO & Restored v1 Aviation Guards", () =
 
     expect(extractSmartLotoFromSpeech("NLG tow pin installed").location).toBe("NLG");
     expect(extractSmartLotoFromSpeech("MLG downlock pin").location).toBe("MLG");
-    expect(
-      extractSmartLotoFromSpeech("number one engine start valve tagged").location
-    ).toBe("#1 ENG");
-    expect(
-      extractSmartLotoFromSpeech("number two engine bleed valve").location
-    ).toBe("#2 ENG");
-    expect(extractSmartLotoFromSpeech("APU fuel shutoff switch").location).toBe(
-      "APU"
+    expect(extractSmartLotoFromSpeech("number one engine start valve tagged").location).toBe(
+      "#1 ENG"
     );
-    expect(
-      extractSmartLotoFromSpeech("forward E and E cooling fan switch").location
-    ).toBe("FWD E/E");
-    expect(
-      extractSmartLotoFromSpeech("main E and E equipment cooling collar").location
-    ).toBe("MAIN E/E");
-    expect(
-      extractSmartLotoFromSpeech("flight deck flap lever collar").location
-    ).toBe("FLT DECK");
+    expect(extractSmartLotoFromSpeech("number two engine bleed valve").location).toBe("#2 ENG");
+    expect(extractSmartLotoFromSpeech("APU fuel shutoff switch").location).toBe("APU");
+    expect(extractSmartLotoFromSpeech("forward E and E cooling fan switch").location).toBe(
+      "FWD E/E"
+    );
+    expect(extractSmartLotoFromSpeech("main E and E equipment cooling collar").location).toBe(
+      "MAIN E/E"
+    );
+    expect(extractSmartLotoFromSpeech("flight deck flap lever collar").location).toBe("FLT DECK");
   });
 
   it("restores proven v1 aviation dictionary guards (LOTO, fuller RADOME, T/R, BORESCOPE, #5–#12, context-safe AFT, and WORN protection list)", () => {
     expect(normalizeMxTranscript("verify low toe and lock out tag out")).toBe(
       "VERIFY LOTO AND LOTO"
     );
-    expect(
-      normalizeMxTranscript(
-        "inspect raid dome latches and red dome lightning strips"
-      )
-    ).toBe("INSPECT RADOME LATCHES AND RADOME LIGHTNING STRIPS");
-    expect(
-      normalizeMxTranscript("left hand T R sleeve and number two tee ar pin")
-    ).toBe("LH T/R SLEEVE AND #2 T/R PIN");
-    expect(
-      normalizeMxTranscript("board scope and boar scope inspection complete")
-    ).toBe("BORESCOPE AND BORESCOPE INSPECTION COMPLETE");
-    expect(
-      normalizeMxTranscript(
-        "check number five spoiler through number twelve tire"
-      )
-    ).toBe("CHECK #5 SPOILER THROUGH #12 TIRE");
+    expect(normalizeMxTranscript("inspect raid dome latches and red dome lightning strips")).toBe(
+      "INSPECT RADOME LATCHES AND RADOME LIGHTNING STRIPS"
+    );
+    expect(normalizeMxTranscript("left hand T R sleeve and number two tee ar pin")).toBe(
+      "LH T/R SLEEVE AND #2 T/R PIN"
+    );
+    expect(normalizeMxTranscript("board scope and boar scope inspection complete")).toBe(
+      "BORESCOPE AND BORESCOPE INSPECTION COMPLETE"
+    );
+    expect(normalizeMxTranscript("check number five spoiler through number twelve tire")).toBe(
+      "CHECK #5 SPOILER THROUGH #12 TIRE"
+    );
 
     // Context-safe AFT before physical aircraft nouns vs temporal AFTER preservation
     expect(
@@ -252,15 +235,13 @@ describe("Q12.3 Dash-Less OEM VOICE -> LOTO & Restored v1 Aviation Guards", () =
     ).toBe("INSPECT AFT CARGO DOOR AND AFT GALLEY DRAIN AFTER FLIGHT");
 
     // WORN rescue vs thermal/warning protection list
-    expect(
-      normalizeMxTranscript("inboard tire tread warm to limits and warn brake pads")
-    ).toBe("IB TIRE TREAD WORN TO LIMITS AND WORN BRAKE PADS");
+    expect(normalizeMxTranscript("inboard tire tread warm to limits and warn brake pads")).toBe(
+      "IB TIRE TREAD WORN TO LIMITS AND WORN BRAKE PADS"
+    );
     expect(
       normalizeMxTranscript(
         "let engine warm up check brake temp warm tire warm to touch and fire warn light"
       )
-    ).toBe(
-      "LET ENGINE WARM UP CHECK BRAKE TEMP WARM TIRE WARM TO TOUCH AND FIRE WARN LIGHT"
-    );
+    ).toBe("LET ENGINE WARM UP CHECK BRAKE TEMP WARM TIRE WARM TO TOUCH AND FIRE WARN LIGHT");
   });
 });

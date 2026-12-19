@@ -107,13 +107,12 @@ test.describe("Queue #21A — Owner /#admin Trial Shield, 30D Space Velocity & P
           const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
           postedUpdates.push(body);
           storedSettings = {
-            durationDays: (body.durationDays as 90 | 60 | 30 | 14 | 0) ?? storedSettings.durationDays,
+            durationDays:
+              (body.durationDays as 90 | 60 | 30 | 14 | 0) ?? storedSettings.durationDays,
             spaceJoinVelocityCap30d:
-              Number(body.spaceJoinVelocityCap30d) ||
-              storedSettings.spaceJoinVelocityCap30d,
+              Number(body.spaceJoinVelocityCap30d) || storedSettings.spaceJoinVelocityCap30d,
             paidFirstThresholdPct:
-              Number(body.paidFirstThresholdPct) ||
-              storedSettings.paidFirstThresholdPct,
+              Number(body.paidFirstThresholdPct) || storedSettings.paidFirstThresholdPct,
             updatedAt: Date.now()
           };
           await route.fulfill({
@@ -259,8 +258,7 @@ test.describe("Queue #21A — Owner /#admin Trial Shield, 30D Space Velocity & P
 
         return {
           cardBgMatchesSurface: getComputedStyle(card).backgroundColor === expectedSurface,
-          activeBorderMatchesAccent:
-            getComputedStyle(activeBtn).borderTopColor === expectedAccent,
+          activeBorderMatchesAccent: getComputedStyle(activeBtn).borderTopColor === expectedAccent,
           overflow: document.documentElement.scrollWidth > window.innerWidth + 1
         };
       });

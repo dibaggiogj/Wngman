@@ -10,10 +10,7 @@ import {
 } from "@features/voice-dictation/hold-to-dictate";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 
-class MockSpeechRecognition
-  extends EventTarget
-  implements SpeechRecognitionLike
-{
+class MockSpeechRecognition extends EventTarget implements SpeechRecognitionLike {
   static instances: MockSpeechRecognition[] = [];
   static hangOnStart = false;
 
@@ -106,16 +103,14 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     MockSpeechRecognition.hangOnStart = false;
     resetVoiceDictationStateForTests();
     document.body.innerHTML = "";
-    (
-      window as Window & { webkitSpeechRecognition?: unknown }
-    ).webkitSpeechRecognition = MockSpeechRecognition;
+    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
+      MockSpeechRecognition;
   });
 
   afterEach(() => {
     resetVoiceDictationStateForTests();
     vi.useRealTimers();
-    delete (window as Window & { webkitSpeechRecognition?: unknown })
-      .webkitSpeechRecognition;
+    delete (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
 
   it("commits on onend after release without clipping tail words while leaving processLocally untouched", () => {
@@ -221,9 +216,7 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     const btn = document.createElement("button");
     document.body.appendChild(btn);
     const events: boolean[] = [];
-    const unsubEvt = onAppEvent("voice_dictation_active", ({ active }) =>
-      events.push(active)
-    );
+    const unsubEvt = onAppEvent("voice_dictation_active", ({ active }) => events.push(active));
 
     const unbind = bindHoldToDictate({
       button: btn,
@@ -263,11 +256,9 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     const pauseSpy = vi.spyOn(playingAudio, "pause").mockImplementation(() => {
       playingPaused = true;
     });
-    const playSpy = vi
-      .spyOn(playingAudio, "play")
-      .mockImplementation(async () => {
-        playingPaused = false;
-      });
+    const playSpy = vi.spyOn(playingAudio, "play").mockImplementation(async () => {
+      playingPaused = false;
+    });
 
     Object.defineProperty(mutedAudio, "paused", {
       get: () => false,
@@ -329,10 +320,7 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     });
 
     let processLocallyMutated = false;
-    class SamsungBlinkSpeechRecognition
-      extends EventTarget
-      implements SpeechRecognitionLike
-    {
+    class SamsungBlinkSpeechRecognition extends EventTarget implements SpeechRecognitionLike {
       static last: SamsungBlinkSpeechRecognition | null = null;
       lang = "en-US";
       continuous = true;
@@ -420,8 +408,7 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
       expect(finals).toEqual(["CHECK NOSE TIRE"]);
       unbind();
     } finally {
-      delete (window as Window & { SpeechRecognition?: unknown })
-        .SpeechRecognition;
+      delete (window as Window & { SpeechRecognition?: unknown }).SpeechRecognition;
       Object.defineProperty(navigator, "userAgent", {
         value: origUa,
         configurable: true
@@ -430,15 +417,12 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
   });
 
   it("Q20.3: replaces revised Android interim prefixes in mergeSpeechSegments and guards Android rec.onend while button is still held", () => {
-    expect(
-      mergeSpeechSegments(
-        ["check", "check left", "check right main tire"],
-        true
-      )
-    ).toBe("check right main tire");
-    expect(
-      mergeSpeechSegments(["inspect", "inspecting nose gear"], true)
-    ).toBe("inspecting nose gear");
+    expect(mergeSpeechSegments(["check", "check left", "check right main tire"], true)).toBe(
+      "check right main tire"
+    );
+    expect(mergeSpeechSegments(["inspect", "inspecting nose gear"], true)).toBe(
+      "inspecting nose gear"
+    );
 
     const origUa = navigator.userAgent;
     Object.defineProperty(navigator, "userAgent", {
@@ -516,7 +500,9 @@ describe("Q12.1 & Q12.7 — Capture Reliability, iPadOS Watchdog & Samsung Blink
     }
 
     // Keyboard ev.repeat ignored
-    btn.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true, cancelable: true }));
+    btn.dispatchEvent(
+      new KeyboardEvent("keydown", { key: " ", repeat: true, bubbles: true, cancelable: true })
+    );
     expect(btn.classList.contains("recording")).toBe(false);
 
     // window blur aborts active dictation and closes Stage 1 HUD

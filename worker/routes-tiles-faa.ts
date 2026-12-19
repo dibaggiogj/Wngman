@@ -55,13 +55,7 @@ export async function handleTileProxyRoute(
     !checkEdgeRateLimit(`tile-ip:${ip}`, 360, 60_000) ||
     !checkEdgeRateLimit(`tile-global:${normalizeAppEnv(env.APP_ENV)}`, 3_000, 60_000)
   ) {
-    return errorJson(
-      "TILE RATE LIMIT EXCEEDED",
-      "RATE_LIMITED",
-      429,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("TILE RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
   const baseMatch = url.pathname.match(
@@ -81,13 +75,7 @@ export async function handleTileProxyRoute(
     const maxTile = 1 << z;
     // Clamp base map tiles strictly to z <= 12 to prevent OSM tile scraping
     if (z < 0 || z > 12 || x >= maxTile || y >= maxTile) {
-      return errorJson(
-        "INVALID TILE COORDS",
-        "INVALID_TILE_PARAMS",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID TILE COORDS", "INVALID_TILE_PARAMS", 400, request, env.APP_ENV);
     }
     upstreamUrl = `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
     ttlSec = 604_800;
@@ -98,13 +86,7 @@ export async function handleTileProxyRoute(
     const y = Number(nexradMatch[4]);
     const maxTile = 1 << z;
     if (!ALLOWED_NEXRAD_LAYERS.has(layer) || z < 0 || z > 12 || x >= maxTile || y >= maxTile) {
-      return errorJson(
-        "INVALID RADAR TILE",
-        "INVALID_TILE_PARAMS",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID RADAR TILE", "INVALID_TILE_PARAMS", 400, request, env.APP_ENV);
     }
     upstreamUrl = `https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/${layer}/${z}/${x}/${y}.png`;
     ttlSec = layer === "nexrad-n0q-900913" ? 90 : 300;
@@ -115,9 +97,7 @@ export async function handleTileProxyRoute(
   const staleTtlSec = Math.max(ttlSec * 4, 86_400);
   const edgeCache = getEdgeCache();
   const cacheKeyReq = new Request(buildEnvCacheUrl(env.APP_ENV, `tiles/v2${url.pathname}`));
-  const staleKeyReq = new Request(
-    buildEnvCacheUrl(env.APP_ENV, `tiles-stale/v2${url.pathname}`)
-  );
+  const staleKeyReq = new Request(buildEnvCacheUrl(env.APP_ENV, `tiles-stale/v2${url.pathname}`));
 
   if (edgeCache) {
     const cachedTile = await edgeCache.match(cacheKeyReq);
@@ -203,24 +183,12 @@ export async function handleFaaShardRoute(
     !checkEdgeRateLimit(`shard-ip:${ip}`, 60, 60_000) ||
     !checkEdgeRateLimit(`shard-global:${normalizeAppEnv(env.APP_ENV)}`, 600, 60_000)
   ) {
-    return errorJson(
-      "FAA SHARD RATE LIMIT EXCEEDED",
-      "RATE_LIMITED",
-      429,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("FAA SHARD RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
   const match = url.pathname.match(/^\/api\/faa-shard\/([A-Za-z0-9_]{2})$/);
   if (!match?.[1]) {
-    return errorJson(
-      "INVALID FAA SHARD PREFIX",
-      "INVALID_SHARD_PREFIX",
-      400,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("INVALID FAA SHARD PREFIX", "INVALID_SHARD_PREFIX", 400, request, env.APP_ENV);
   }
 
   const prefix = match[1].toUpperCase();
@@ -253,13 +221,7 @@ export async function handleFaaShardRoute(
 
   const payload = (await assetRes.json().catch(() => null)) as unknown;
   if (!payload || typeof payload !== "object") {
-    return errorJson(
-      "INVALID FAA SHARD JSON",
-      "FAA_SHARD_UNAVAILABLE",
-      502,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("INVALID FAA SHARD JSON", "FAA_SHARD_UNAVAILABLE", 502, request, env.APP_ENV);
   }
 
   if (edgeCache) {

@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AircraftLotoItem } from "@entities/aircraft/model";
 import { resolveStructuredCbFields } from "@entities/loto-config/oem-formats";
-import {
-  initLotoConfigStore,
-  setCbDisplayFormat
-} from "@entities/loto-config/store";
+import { initLotoConfigStore, setCbDisplayFormat } from "@entities/loto-config/store";
 import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
-import {
-  buildCbGridTemplate,
-  renderTaskCardCbSection
-} from "@pages/aircraft/loto-cb-table";
+import { buildCbGridTemplate, renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
 
@@ -154,10 +148,7 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
   it("renders CRJ CBP-2 5E5 into CBP-2 panel header + 5E5 GRID cell (OEM) and CBP-2 • 5E5 LOCATION cell (GENERIC)", async () => {
     const crjCb = makeCbItem("CBP-2 5E5", "L FUEL BOOST PUMP");
 
-    const oemDom = renderTaskCardCbSection(
-      { id: "ac_crj", fleet: "CRJ-700" },
-      [crjCb]
-    );
+    const oemDom = renderTaskCardCbSection({ id: "ac_crj", fleet: "CRJ-700" }, [crjCb]);
     expect(oemDom.querySelector(".cb-panel-title")?.textContent).toBe("CBP-2");
     const oemCells = Array.from(oemDom.querySelectorAll(".cb-cell")).map((c) =>
       c.textContent?.trim()
@@ -166,10 +157,7 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
     expect(oemCells).not.toContain("—");
 
     await setCbDisplayFormat("generic");
-    const genDom = renderTaskCardCbSection(
-      { id: "ac_crj", fleet: "CRJ-700" },
-      [crjCb]
-    );
+    const genDom = renderTaskCardCbSection({ id: "ac_crj", fleet: "CRJ-700" }, [crjCb]);
     const genCells = Array.from(genDom.querySelectorAll(".cb-cell")).map((c) =>
       c.textContent?.trim()
     );
@@ -177,39 +165,33 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
   });
 
   it("hands off Q12.3 dash-less Boeing, Airbus, and CRJ spoken breakers cleanly into OEM C/B table DOM", () => {
-    const boeingSpeech = extractSmartLotoFromSpeech(
-      "P18 2 bravo 5 weather radar",
-      { fleet: "737-800" }
-    );
-    const boeingDom = renderTaskCardCbSection(
-      { id: "ac_b738", fleet: "737-800" },
-      [makeCbItem(boeingSpeech.location, boeingSpeech.description)]
-    );
+    const boeingSpeech = extractSmartLotoFromSpeech("P18 2 bravo 5 weather radar", {
+      fleet: "737-800"
+    });
+    const boeingDom = renderTaskCardCbSection({ id: "ac_b738", fleet: "737-800" }, [
+      makeCbItem(boeingSpeech.location, boeingSpeech.description)
+    ]);
     expect(boeingDom.querySelector(".cb-panel-title")?.textContent).toBe("P18-2");
     expect(
       Array.from(boeingDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
     ).toEqual(["B", "5", "WEATHER RADAR"]);
 
-    const airbusSpeech = extractSmartLotoFromSpeech(
-      "121 view alpha oh 3 flap sys 1",
-      { fleet: "A321" }
-    );
-    const airbusDom = renderTaskCardCbSection(
-      { id: "ac_a321", fleet: "A321" },
-      [makeCbItem(airbusSpeech.location, airbusSpeech.description)]
-    );
+    const airbusSpeech = extractSmartLotoFromSpeech("121 view alpha oh 3 flap sys 1", {
+      fleet: "A321"
+    });
+    const airbusDom = renderTaskCardCbSection({ id: "ac_a321", fleet: "A321" }, [
+      makeCbItem(airbusSpeech.location, airbusSpeech.description)
+    ]);
     expect(
       Array.from(airbusDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
     ).toEqual(["121VU", "FLAP SYS 1", "A03"]);
 
-    const crjSpeech = extractSmartLotoFromSpeech(
-      "CBP 2 5 echo 5 left fuel boost pump",
-      { fleet: "CRJ-700" }
-    );
-    const crjDom = renderTaskCardCbSection(
-      { id: "ac_crj7", fleet: "CRJ-700" },
-      [makeCbItem(crjSpeech.location, crjSpeech.description)]
-    );
+    const crjSpeech = extractSmartLotoFromSpeech("CBP 2 5 echo 5 left fuel boost pump", {
+      fleet: "CRJ-700"
+    });
+    const crjDom = renderTaskCardCbSection({ id: "ac_crj7", fleet: "CRJ-700" }, [
+      makeCbItem(crjSpeech.location, crjSpeech.description)
+    ]);
     expect(crjDom.querySelector(".cb-panel-title")?.textContent).toBe("CBP-2");
     expect(
       Array.from(crjDom.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
@@ -262,10 +244,7 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
       ...makeCbItem("P18-2 A16", "STBY HYDRAULIC PUMP"),
       done: true
     };
-    const dom = renderTaskCardCbSection(
-      { id: "ac_b738_q38", fleet: "737-800" },
-      [cbB6, cbA16]
-    );
+    const dom = renderTaskCardCbSection({ id: "ac_b738_q38", fleet: "737-800" }, [cbB6, cbA16]);
     const panelGroup = dom.querySelector<HTMLElement>(".cb-panel-group");
     expect(panelGroup).not.toBeNull();
     expect(panelGroup!.style.getPropertyValue("--cb-grid-cols")).toBe(
@@ -276,17 +255,11 @@ describe("Q9.5 All-OEM C/B Coordinate Parser & Task-Card Table Rendering", () =>
     expect(cards).toHaveLength(2);
     expect(dom.querySelectorAll(".loto-del-x")).toHaveLength(2);
     expect(
-      Array.from(cards[0]!.querySelectorAll(".cb-cell")).map((c) =>
-        c.textContent?.trim()
-      )
+      Array.from(cards[0]!.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
     ).toEqual(["B", "6", "WEATHER RADAR"]);
     expect(
-      Array.from(cards[1]!.querySelectorAll(".cb-cell")).map((c) =>
-        c.textContent?.trim()
-      )
+      Array.from(cards[1]!.querySelectorAll(".cb-cell")).map((c) => c.textContent?.trim())
     ).toEqual(["A", "16", "STBY HYDRAULIC PUMP"]);
-    expect(dom.querySelector(".cb-row-meta")?.textContent).toMatch(
-      /^\d{2}:\d{2}$/
-    );
+    expect(dom.querySelector(".cb-row-meta")?.textContent).toMatch(/^\d{2}:\d{2}$/);
   });
 });

@@ -53,9 +53,7 @@ export interface StudioQaSummaryModel {
   readonly isReviewedFn: (item: StudioReviewDiffItem) => boolean;
 }
 
-export function formatStudioReviewQaSummaryText(
-  model: StudioQaSummaryModel
-): string {
+export function formatStudioReviewQaSummaryText(model: StudioQaSummaryModel): string {
   const titleName = model.packName.trim() || "UNTITLED PACK";
   const verLabel = model.proposedVersion.trim()
     ? `V${model.proposedVersion.trim().toUpperCase()}`
@@ -101,19 +99,12 @@ export function formatStudioReviewQaSummaryText(
   for (const sec of STUDIO_REVIEW_SECTION_ORDER) {
     const bucket = model.diff.items.filter((it) => it.section === sec);
     if (bucket.length === 0) continue;
-    lines.push(
-      "",
-      `[${formatStudioReviewSectionLabel(sec, model.diff.etopsEnabledAnywhere)}]`
-    );
+    lines.push("", `[${formatStudioReviewSectionLabel(sec, model.diff.etopsEnabledAnywhere)}]`);
     for (const item of bucket) {
       const check = model.isReviewedFn(item) ? "[X]" : "[ ]";
-      const sym =
-        item.change === "added" ? "+" : item.change === "modified" ? "~" : "-";
-      const etopsTag =
-        model.diff.etopsEnabledAnywhere && item.etopsChanged ? " [ETOPS]" : "";
-      lines.push(
-        `  ${check} ${sym} ${item.title}${item.meta ? ` (${item.meta})` : ""}${etopsTag}`
-      );
+      const sym = item.change === "added" ? "+" : item.change === "modified" ? "~" : "-";
+      const etopsTag = model.diff.etopsEnabledAnywhere && item.etopsChanged ? " [ETOPS]" : "";
+      lines.push(`  ${check} ${sym} ${item.title}${item.meta ? ` (${item.meta})` : ""}${etopsTag}`);
     }
   }
 
@@ -176,16 +167,12 @@ export function buildStudioReviewQaPrintDom(
 
   const cleanFindings = sanitizeReleaseNotesText(outcome?.findings);
   if (cleanFindings) {
-    hostEl.appendChild(
-      studioEl("p", "studio-qa-print-notes", `AUDIT FINDINGS: ${cleanFindings}`)
-    );
+    hostEl.appendChild(studioEl("p", "studio-qa-print-notes", `AUDIT FINDINGS: ${cleanFindings}`));
   }
 
   const cleanNotes = sanitizeReleaseNotesText(model.releaseNotes);
   if (cleanNotes) {
-    hostEl.appendChild(
-      studioEl("p", "studio-qa-print-notes", `RELEASE NOTES: ${cleanNotes}`)
-    );
+    hostEl.appendChild(studioEl("p", "studio-qa-print-notes", `RELEASE NOTES: ${cleanNotes}`));
   }
 
   if (total === 0) {
@@ -212,10 +199,7 @@ export function buildStudioReviewQaPrintDom(
             : item.change === "modified"
               ? "~ MODIFIED"
               : "- RETIRED";
-        const etopsTag =
-          model.diff.etopsEnabledAnywhere && item.etopsChanged
-            ? " • ETOPS"
-            : "";
+        const etopsTag = model.diff.etopsEnabledAnywhere && item.etopsChanged ? " • ETOPS" : "";
         secWrap.appendChild(
           studioEl(
             "div",

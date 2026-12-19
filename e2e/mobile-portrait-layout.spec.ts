@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 async function installMockCamera(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -175,9 +171,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await page.click("#rail-btn-home");
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
-    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
-      "N8712L"
-    );
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N8712L");
 
     await page.click("#page-overview .btn-closeout");
     await page.locator(".modal-box button", { hasText: "CLOSE OUT" }).click();
@@ -185,20 +179,14 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
 
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
-    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
-      "N8712L"
-    );
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N8712L");
     await page.waitForTimeout(450);
-    await expect(
-      page.locator(".rail-ac-btn.active", { hasText: "N8712L" })
-    ).toBeVisible();
+    await expect(page.locator(".rail-ac-btn.active", { hasText: "N8712L" })).toBeVisible();
 
     // Verify 30-day LOCAL WORK HISTORY preserved prior closeout
     await page.click("#rail-btn-profile");
     await page.locator(".history-date-head").first().click();
-    await expect(
-      page.locator(".history-tail-chip", { hasText: "N8712L" })
-    ).toBeVisible();
+    await expect(page.locator(".history-tail-chip", { hasText: "N8712L" })).toBeVisible();
 
     // Repeat closeout -> immediate re-add while Full Offline
     await waitForServiceWorkerController(page);
@@ -211,9 +199,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
     await page.waitForTimeout(350);
-    await expect(
-      page.locator(".rail-ac-btn.active", { hasText: "N8712L" })
-    ).toBeVisible();
+    await expect(page.locator(".rail-ac-btn.active", { hasText: "N8712L" })).toBeVisible();
   });
 
   test("Q9.3(3) Guardrail #2: PHOTO VIEWER hides zoom buttons on touch phones/iPads while retaining them on Windows touchscreen laptops (pointer: fine)", async ({
@@ -236,12 +222,8 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await touchPage.click("#btn-shift-board-preview");
     await expect(touchPage.locator(".photo-viewer-stage")).toBeVisible();
     await expect(touchPage.locator(".photo-viewer-zoom-btn").first()).toBeHidden();
-    await expectTouch44(
-      touchPage.locator(".photo-viewer-actions button[aria-label='SAVE PHOTO']")
-    );
-    await expectTouch44(
-      touchPage.locator(".photo-viewer-actions button", { hasText: "DELETE" })
-    );
+    await expectTouch44(touchPage.locator(".photo-viewer-actions button[aria-label='SAVE PHOTO']"));
+    await expectTouch44(touchPage.locator(".photo-viewer-actions button", { hasText: "DELETE" }));
     await touchCtx.close();
 
     // 2. Windows touchscreen laptop context (mouse/trackpad fine pointer + maxTouchPoints=10) -> zoom buttons retained
@@ -266,9 +248,7 @@ test.describe("DownLock HUD Build Queue #9 — Field QA Hotfixes & Two-Display M
     await hybridPage.click(".cam-shutter-btn");
     await hybridPage.click("#btn-shift-board-preview");
     await expect(hybridPage.locator(".photo-viewer-stage")).toBeVisible();
-    await expect(
-      hybridPage.locator(".photo-viewer-zoom-btn", { hasText: "100%" })
-    ).toBeVisible();
+    await expect(hybridPage.locator(".photo-viewer-zoom-btn", { hasText: "100%" })).toBeVisible();
     await hybridCtx.close();
   });
 });

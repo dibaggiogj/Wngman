@@ -59,19 +59,9 @@ function ensureUndoToastDom(): void {
   const existing = document.getElementById("downlock-undo-toast-host");
   if (existing) existing.remove();
 
-  hostEl = createDomEl(
-    "div",
-    "undo-toast-host hidden",
-    undefined,
-    "downlock-undo-toast-host"
-  );
+  hostEl = createDomEl("div", "undo-toast-host hidden", undefined, "downlock-undo-toast-host");
 
-  pillEl = createDomEl(
-    "div",
-    "undo-toast-pill",
-    undefined,
-    "downlock-undo-toast"
-  );
+  pillEl = createDomEl("div", "undo-toast-pill", undefined, "downlock-undo-toast");
   pillEl.setAttribute("role", "status");
   pillEl.setAttribute("aria-live", "polite");
 
@@ -155,11 +145,7 @@ function bindUndoLifecycleOnce(): void {
       return;
     }
     if (activeEntry.exemptHomeRedirect) {
-      if (
-        reason === "focus" ||
-        reason === "closed_out" ||
-        reason === "remote_closeout"
-      ) {
+      if (reason === "focus" || reason === "closed_out" || reason === "remote_closeout") {
         void flushPendingGlobalUndo();
       }
       return;
@@ -200,13 +186,10 @@ export function getActiveGlobalUndoOriginId(): string {
  * flushes strictly if `activeEntry.originTailId === matchOriginTailId`
  * while awaiting any already-in-flight commit in the serialized queue.
  */
-export async function flushPendingGlobalUndo(
-  matchOriginTailId?: string
-): Promise<void> {
+export async function flushPendingGlobalUndo(matchOriginTailId?: string): Promise<void> {
   if (
     activeEntry &&
-    (matchOriginTailId === undefined ||
-      activeEntry.originTailId === matchOriginTailId)
+    (matchOriginTailId === undefined || activeEntry.originTailId === matchOriginTailId)
   ) {
     const cur = teardownActiveEntryDomAndTimers();
     if (cur) {

@@ -145,10 +145,7 @@ export function hardenOpusSdp(sdp: string): string {
   }
 
   const rtpmapRegex = new RegExp(`(a=rtpmap:${pt}\\s+[^\\r\\n]+\\r?\\n)`, "i");
-  return sdp.replace(
-    rtpmapRegex,
-    `$1a=fmtp:${pt} minptime=10;useinbandfec=1;usedtx=1\r\n`
-  );
+  return sdp.replace(rtpmapRegex, `$1a=fmtp:${pt} minptime=10;useinbandfec=1;usedtx=1\r\n`);
 }
 
 export function setAudioSessionMode(mode: "auto" | "play-and-record"): void {
@@ -409,37 +406,30 @@ export async function publishLocalMicTrackToSfu(
   const offer = await peerConn.createOffer();
   await setHardenedLocalOfferOrAnswer(peerConn, offer);
 
-  const trackRes = await apiFetchJson<SfuTracksResponse>(
-    "/api/voice/sfu/tracks/new",
-    {
-      method: "POST",
-      auth: "crew",
-      body: {
-        sessionId,
-        ...(sessionProof ? { sessionProof } : {}),
-        sessionDescription: {
-          type: "offer",
-          sdp: peerConn.localDescription?.sdp ?? offer.sdp ?? ""
-        },
-        tracks: [
-          {
-            location: "local",
-            mid: transceiver.mid ?? "0",
-            trackName
-          } satisfies SfuTrackDescriptor
-        ]
+  const trackRes = await apiFetchJson<SfuTracksResponse>("/api/voice/sfu/tracks/new", {
+    method: "POST",
+    auth: "crew",
+    body: {
+      sessionId,
+      ...(sessionProof ? { sessionProof } : {}),
+      sessionDescription: {
+        type: "offer",
+        sdp: peerConn.localDescription?.sdp ?? offer.sdp ?? ""
       },
-      diagnosticScope: "VOICE_SFU"
-    }
-  );
+      tracks: [
+        {
+          location: "local",
+          mid: transceiver.mid ?? "0",
+          trackName
+        } satisfies SfuTrackDescriptor
+      ]
+    },
+    diagnosticScope: "VOICE_SFU"
+  });
 
   const trackErr = trackRes.tracks?.find((t) => Boolean(t.errorCode));
   if (trackErr?.errorCode) {
-    throw new ApiError(
-      trackErr.errorDescription ?? trackErr.errorCode,
-      trackErr.errorCode,
-      400
-    );
+    throw new ApiError(trackErr.errorDescription ?? trackErr.errorCode, trackErr.errorCode, 400);
   }
   if (trackRes.sessionDescription?.sdp) {
     await setHardenedRemoteDescription(peerConn, trackRes.sessionDescription);
@@ -460,37 +450,25 @@ export async function pullRemoteTracksAndRenegotiate<
     assigned: readonly { readonly peer: TPeer; readonly mid: string }[]
   ) => void;
 }): Promise<void> {
-  const {
-    peerConn,
-    localSessionId,
-    sessionProof,
-    roomId,
-    stationIcao,
-    toPull,
-    onCommitted
-  } = params;
+  const { peerConn, localSessionId, sessionProof, roomId, stationIcao, toPull, onCommitted } =
+    params;
 
-  const pullRes = await apiFetchJson<SfuTracksResponse>(
-    "/api/voice/sfu/tracks/new",
-    {
-      method: "POST",
-      auth: "crew",
-      body: {
-        sessionId: localSessionId,
-        ...(sessionProof ? { sessionProof } : {}),
-        ...(roomId ? { roomId } : {}),
-        ...(stationIcao ? { station: stationIcao } : {}),
-        tracks: toPull.map(
-          (p): SfuTrackDescriptor => ({
-            location: "remote",
-            sessionId: p.sfuSessionId,
-            trackName: p.audioTrackName
-          })
-        )
-      },
-      diagnosticScope: "VOICE_SFU"
-    }
-  );
+  const pullRes = await apiFetchJson<SfuTracksResponse>("/api/voice/sfu/tracks/new", {
+    method: "POST",
+    auth: "crew",
+    body: {
+      sessionId: localSessionId,
+      ...(sessionProof ? { sessionProof } : {}),
+      ...(roomId ? { roomId } : {}),
+      ...(stationIcao ? { station: stationIcao } : {}),
+      tracks: toPull.map((p): SfuTrackDescriptor => ({
+        location: "remote",
+        sessionId: p.sfuSessionId,
+        trackName: p.audioTrackName
+      }))
+    },
+    diagnosticScope: "VOICE_SFU"
+  });
 
   const returnedTracks = pullRes.tracks ?? [];
   const assigned = toPull.map((peer, idx) => ({

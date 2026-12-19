@@ -56,9 +56,9 @@ describe("Q36A.2 — Zero-PII Structured Worker Error Observability (worker/obse
         "https://staging.downlockhud.app/api/tiles/nexrad/n0q/7/31/48.png?key=secret"
       )
     ).toBe("/api/tiles/:layer/:z/:x/:y");
-    expect(
-      normalizeObservedRoute("https://staging.downlockhud.app/api/faa-shard/89")
-    ).toBe("/api/faa-shard/:prefix");
+    expect(normalizeObservedRoute("https://staging.downlockhud.app/api/faa-shard/89")).toBe(
+      "/api/faa-shard/:prefix"
+    );
     expect(
       normalizeObservedRoute(
         "https://staging.downlockhud.app/api/admin/crew-groups/GRP_DAL_LINE/rotate"
@@ -70,35 +70,25 @@ describe("Q36A.2 — Zero-PII Structured Worker Error Observability (worker/obse
       )
     ).toBe("/api/admin/crew-groups/:groupId/end-grace");
     expect(
-      normalizeObservedRoute(
-        "https://staging.downlockhud.app/api/admin/crew-groups/GRP_DAL_LINE"
-      )
+      normalizeObservedRoute("https://staging.downlockhud.app/api/admin/crew-groups/GRP_DAL_LINE")
     ).toBe("/api/admin/crew-groups/:groupId");
     expect(
-      normalizeObservedRoute(
-        "https://staging.downlockhud.app/api/admin/feedback/fb_98127_smith"
-      )
+      normalizeObservedRoute("https://staging.downlockhud.app/api/admin/feedback/fb_98127_smith")
     ).toBe("/api/admin/feedback/:id");
+    expect(normalizeObservedRoute("https://staging.downlockhud.app/api/admin/costs/entry")).toBe(
+      "/api/admin/costs/entry"
+    );
     expect(
-      normalizeObservedRoute(
-        "https://staging.downlockhud.app/api/admin/costs/entry"
-      )
-    ).toBe("/api/admin/costs/entry");
-    expect(
-      normalizeObservedRoute(
-        "https://staging.downlockhud.app/api/admin/costs/inv_2026_09"
-      )
+      normalizeObservedRoute("https://staging.downlockhud.app/api/admin/costs/inv_2026_09")
     ).toBe("/api/admin/costs/:id");
     expect(
       normalizeObservedRoute(
         "https://staging.downlockhud.app/api/aircraft/N8918Q/KOWALSKI?note=HYD_LEAK"
       )
     ).toBe("/api/*");
-    expect(
-      normalizeObservedRoute(
-        "https://staging.downlockhud.app/N8918Q/dl_secret_token"
-      )
-    ).toBe("/*");
+    expect(normalizeObservedRoute("https://staging.downlockhud.app/N8918Q/dl_secret_token")).toBe(
+      "/*"
+    );
     expect(normalizeObservedRoute("scheduled:gridpoint_refresh")).toBe(
       "scheduled:gridpoint_refresh"
     );
@@ -115,21 +105,13 @@ describe("Q36A.2 — Zero-PII Structured Worker Error Observability (worker/obse
     expect(computeLatencyBucket(1_000)).toBe("200-1000ms");
     expect(computeLatencyBucket(1_001)).toBe(">1000ms");
 
-    expect(sanitizeObservedErrorCode("FORBIDDEN_ORIGIN", 403)).toBe(
-      "FORBIDDEN_ORIGIN"
-    );
-    expect(sanitizeObservedErrorCode("CREW_TOKEN_INVALID", 403)).toBe(
-      "CREW_TOKEN_INVALID"
-    );
-    expect(sanitizeObservedErrorCode("dl_eyJhbGciOiJIUzI1NiJ9.sig", 403)).toBe(
-      "FORBIDDEN"
-    );
+    expect(sanitizeObservedErrorCode("FORBIDDEN_ORIGIN", 403)).toBe("FORBIDDEN_ORIGIN");
+    expect(sanitizeObservedErrorCode("CREW_TOKEN_INVALID", 403)).toBe("CREW_TOKEN_INVALID");
+    expect(sanitizeObservedErrorCode("dl_eyJhbGciOiJIUzI1NiJ9.sig", 403)).toBe("FORBIDDEN");
     expect(sanitizeObservedErrorCode("DL_4829K_9921X", 403)).toBe("FORBIDDEN");
     expect(sanitizeObservedErrorCode("KOWALSKI", 400)).toBe("BAD_REQUEST");
     expect(sanitizeObservedErrorCode("N8918Q", 404)).toBe("NOT_FOUND");
-    expect(sanitizeObservedErrorCode("tech@airline.com", 401)).toBe(
-      "UNAUTHORIZED"
-    );
+    expect(sanitizeObservedErrorCode("tech@airline.com", 401)).toBe("UNAUTHORIZED");
   });
 
   it("correlates cf-ray and validated UUID/hex X-Request-Id while rejecting untrusted PII headers and preserving 101 WebSocket upgrades", () => {
@@ -141,26 +123,18 @@ describe("Q36A.2 — Zero-PII Structured Worker Error Observability (worker/obse
     });
     expect(resolveObservedRequestId(withCfRay)).toBe("8f29c1a04d1b2e3a-DFW");
 
-    const withValidUuid = new Request(
-      "https://staging.downlockhud.app/api/health",
-      {
-        headers: {
-          "X-Request-Id": "550e8400-e29b-41d4-a716-446655440000"
-        }
+    const withValidUuid = new Request("https://staging.downlockhud.app/api/health", {
+      headers: {
+        "X-Request-Id": "550e8400-e29b-41d4-a716-446655440000"
       }
-    );
-    expect(resolveObservedRequestId(withValidUuid)).toBe(
-      "550e8400-e29b-41d4-a716-446655440000"
-    );
+    });
+    expect(resolveObservedRequestId(withValidUuid)).toBe("550e8400-e29b-41d4-a716-446655440000");
 
-    const withSpoofedPiiHeader = new Request(
-      "https://staging.downlockhud.app/api/health",
-      {
-        headers: {
-          "X-Request-Id": "SMITH_J_N8918Q_dl_secret_203.0.113.42"
-        }
+    const withSpoofedPiiHeader = new Request("https://staging.downlockhud.app/api/health", {
+      headers: {
+        "X-Request-Id": "SMITH_J_N8918Q_dl_secret_203.0.113.42"
       }
-    );
+    });
     const minted = resolveObservedRequestId(withSpoofedPiiHeader);
     expect(minted).toMatch(/^req_[0-9a-f]{24}$/);
     expect(minted).not.toContain("SMITH");
@@ -203,9 +177,7 @@ describe("Q36A.2 — Zero-PII Structured Worker Error Observability (worker/obse
     );
     expect(okRes.status).toBe(200);
     expect(okRes.headers.get("X-Request-Id")).toBe("9123456789abcdef-DAL");
-    expect(okRes.headers.get("Access-Control-Expose-Headers")).toContain(
-      "X-Request-Id"
-    );
+    expect(okRes.headers.get("Access-Control-Expose-Headers")).toContain("X-Request-Id");
     expect(errorLogs).toHaveLength(0);
 
     // 2. Disallowed origin + PII-stuffed URL/headers/body -> 403 FORBIDDEN_ORIGIN with 0 PII in log

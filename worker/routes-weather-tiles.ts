@@ -118,13 +118,7 @@ export async function handleWeatherRoute(
     !checkEdgeRateLimit(`wx-ip:${ip}`, 60, 60_000) ||
     !checkEdgeRateLimit(`wx-global:${normalizeAppEnv(env.APP_ENV)}`, 600, 60_000)
   ) {
-    return errorJson(
-      "WEATHER RATE LIMIT EXCEEDED",
-      "RATE_LIMITED",
-      429,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("WEATHER RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
   const parsedQuery = WeatherQuerySchema.safeParse({
@@ -156,9 +150,7 @@ export async function handleWeatherRoute(
 
   const nowMs = Date.now();
   const envKey = normalizeAppEnv(env.APP_ENV);
-  const attributionEnabled = isWeatherApiAttributionEnabled(
-    env.WEATHERAPI_ATTRIBUTION_ENABLED
-  );
+  const attributionEnabled = isWeatherApiAttributionEnabled(env.WEATHERAPI_ATTRIBUTION_ENABLED);
   const requestedForce = parsedQuery.data.force === "1";
   const forceKey = `${envKey}:${station}`;
   const lastForcedAt = wxForceCooldownMap.get(forceKey) ?? 0;
@@ -166,26 +158,16 @@ export async function handleWeatherRoute(
     requestedForce && (lastForcedAt === 0 || nowMs - lastForcedAt >= WX_FORCE_COOLDOWN_MS);
 
   const edgeCache = getEdgeCache();
-  const wxCacheReq = new Request(
-    buildEnvCacheUrl(env.APP_ENV, `weather/v5/${station}`)
-  );
-  const wxStaleReq = new Request(
-    buildEnvCacheUrl(env.APP_ENV, `weather-stale/v5/${station}`)
-  );
+  const wxCacheReq = new Request(buildEnvCacheUrl(env.APP_ENV, `weather/v5/${station}`));
+  const wxStaleReq = new Request(buildEnvCacheUrl(env.APP_ENV, `weather-stale/v5/${station}`));
 
   if (!allowForceBypass && edgeCache) {
     const cached = await edgeCache.match(wxCacheReq);
     if (cached) {
       const data = (await cached.json()) as Record<string, unknown>;
-      return jsonResponse(
-        { ...data, attributionEnabled },
-        200,
-        request,
-        env.APP_ENV,
-        {
-          "Cache-Control": `public, max-age=${WX_FRESH_TTL_SEC}, stale-if-error=${WX_STALE_TTL_SEC}`
-        }
-      );
+      return jsonResponse({ ...data, attributionEnabled }, 200, request, env.APP_ENV, {
+        "Cache-Control": `public, max-age=${WX_FRESH_TTL_SEC}, stale-if-error=${WX_STALE_TTL_SEC}`
+      });
     }
   }
 
@@ -215,10 +197,8 @@ export async function handleWeatherRoute(
       ? (metarArr[0] as Record<string, unknown>)
       : null;
 
-  const metarLat =
-    typeof m0?.lat === "number" && Number.isFinite(m0.lat) ? m0.lat : null;
-  const metarLon =
-    typeof m0?.lon === "number" && Number.isFinite(m0.lon) ? m0.lon : null;
+  const metarLat = typeof m0?.lat === "number" && Number.isFinite(m0.lat) ? m0.lat : null;
+  const metarLon = typeof m0?.lon === "number" && Number.isFinite(m0.lon) ? m0.lon : null;
 
   let wxApi = initialWxApi;
   if (!wxApi && wxApiKey && metarLat !== null && metarLon !== null) {
@@ -268,24 +248,18 @@ export async function handleWeatherRoute(
   const rawMetar = String(m0?.rawOb ?? "").toUpperCase();
   const rawWdir = m0?.wdir;
   const windVariable = m0
-    ? String(rawWdir ?? "").trim().toUpperCase() === "VRB" ||
-      /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar)
+    ? String(rawWdir ?? "")
+        .trim()
+        .toUpperCase() === "VRB" || /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar)
     : false;
   const metarWindDir =
-    !windVariable && typeof rawWdir === "number" && Number.isFinite(rawWdir)
-      ? rawWdir
-      : null;
+    !windVariable && typeof rawWdir === "number" && Number.isFinite(rawWdir) ? rawWdir : null;
 
-  const metarTempC =
-    typeof m0?.temp === "number" && Number.isFinite(m0.temp) ? m0.temp : null;
-  const metarDewC =
-    typeof m0?.dewp === "number" && Number.isFinite(m0.dewp) ? m0.dewp : null;
-  const metarWspd =
-    typeof m0?.wspd === "number" && Number.isFinite(m0.wspd) ? m0.wspd : null;
+  const metarTempC = typeof m0?.temp === "number" && Number.isFinite(m0.temp) ? m0.temp : null;
+  const metarDewC = typeof m0?.dewp === "number" && Number.isFinite(m0.dewp) ? m0.dewp : null;
+  const metarWspd = typeof m0?.wspd === "number" && Number.isFinite(m0.wspd) ? m0.wspd : null;
   const metarWgst =
-    typeof m0?.wgst === "number" && Number.isFinite(m0.wgst) && m0.wgst > 0
-      ? m0.wgst
-      : null;
+    typeof m0?.wgst === "number" && Number.isFinite(m0.wgst) && m0.wgst > 0 ? m0.wgst : null;
 
   const tempC = metarTempC ?? wxApi?.current?.tempC ?? null;
   const dewPointC = metarDewC ?? wxApi?.current?.dewPointC ?? null;
@@ -295,16 +269,11 @@ export async function handleWeatherRoute(
     calcMagnusHumidityPct(tempC, dewPointC);
   const windDirDeg = m0 ? metarWindDir : (wxApi?.current?.windDirDeg ?? null);
   const windSpeedKt = metarWspd ?? wxApi?.current?.windSpeedKt ?? null;
-  const windGustKt = m0
-    ? metarWgst
-    : (wxApi?.current?.windGustKt ?? null);
-  const altimeterInHg =
-    parseAltimeterInHg(m0) ?? wxApi?.current?.altimeterInHg ?? null;
+  const windGustKt = m0 ? metarWgst : (wxApi?.current?.windGustKt ?? null);
+  const altimeterInHg = parseAltimeterInHg(m0) ?? wxApi?.current?.altimeterInHg ?? null;
 
   const metarConditions = normalizeMetarWeatherConditions(m0);
-  const conditionCodes = m0
-    ? metarConditions
-    : (wxApi?.current?.conditionCodes ?? []);
+  const conditionCodes = m0 ? metarConditions : (wxApi?.current?.conditionCodes ?? []);
 
   const forecastDegraded = Boolean(wxApiKey && !wxApi);
 

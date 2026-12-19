@@ -22,19 +22,14 @@ const SLIDE_CANCEL_CUE = "SLIDE AWAY TO CANCEL";
 const SLIDE_RESUME_CUE = "SLIDE BACK TO RESUME";
 
 interface DictationHudStage2Chunk {
-  readonly mountDictationHudStage2: (
-    params: MountDictationHudStage2Params
-  ) => () => void;
+  readonly mountDictationHudStage2: (params: MountDictationHudStage2Params) => () => void;
 }
 
 export interface Stage1HudSessionHandle {
   readonly sessionId: number;
   updateLiveState(previewText: string, isCancelArmed: boolean): void;
   enterFinalizing(previewText: string, onUserCancel: () => void): void;
-  transitionToStage2(
-    normalizedText: string,
-    onCancelTranscript?: () => void
-  ): void;
+  transitionToStage2(normalizedText: string, onCancelTranscript?: () => void): void;
   teardownIfOwned(): void;
 }
 
@@ -53,9 +48,7 @@ export function closeActiveDictationHud(): void {
   }
 }
 
-function getConfirmLabelPreview(
-  mode: DictationHudReviewConfig["mode"]
-): string {
+function getConfirmLabelPreview(mode: DictationHudReviewConfig["mode"]): string {
   switch (mode) {
     case "notepad":
       return "ADD NOTE";
@@ -99,23 +92,14 @@ export function openStage1FloatingHud(
     }
   });
 
-  const cardEl = createDomEl(
-    "div",
-    "dictation-hud-card",
-    undefined,
-    "dictation-hud-card"
-  );
+  const cardEl = createDomEl("div", "dictation-hud-card", undefined, "dictation-hud-card");
 
   const headEl = createDomEl("div", "dictation-hud-head");
 
   const dotEl = createDomEl("span", "dictation-hud-dot");
   dotEl.setAttribute("aria-hidden", "true");
 
-  const statusEl = createDomEl(
-    "span",
-    "dictation-hud-status",
-    LISTENING_HEADER_TEXT
-  );
+  const statusEl = createDomEl("span", "dictation-hud-status", LISTENING_HEADER_TEXT);
   headEl.append(dotEl, statusEl);
 
   const liveTextEl = createDomEl(
@@ -161,12 +145,12 @@ export function openStage1FloatingHud(
     hudEl.remove();
   };
 
-  const hudModulePromise: Promise<DictationHudStage2Chunk | null> | null =
-    reviewConfig
-      ? loadLazyChunk("DICTATION_HUD_STAGE2", () =>
-          import("@features/voice-dictation/dictation-hud")
-        ).catch(() => null)
-      : null;
+  const hudModulePromise: Promise<DictationHudStage2Chunk | null> | null = reviewConfig
+    ? loadLazyChunk(
+        "DICTATION_HUD_STAGE2",
+        () => import("@features/voice-dictation/dictation-hud")
+      ).catch(() => null)
+    : null;
 
   const teardownIfOwned = (): void => {
     if (activeHudOwnerSession === sessionId) {
@@ -187,9 +171,7 @@ export function openStage1FloatingHud(
         return;
       }
       hudEl.classList.toggle("is-cancel-armed", isCancelArmed);
-      statusEl.textContent = isCancelArmed
-        ? CANCEL_PROMPT_TEXT
-        : LISTENING_HEADER_TEXT;
+      statusEl.textContent = isCancelArmed ? CANCEL_PROMPT_TEXT : LISTENING_HEADER_TEXT;
       liveTextEl.textContent = previewText || SPEAK_NOW_PLACEHOLDER;
       liveTextEl.classList.toggle("is-placeholder", !previewText);
       cueEl.textContent = isCancelArmed ? SLIDE_RESUME_CUE : SLIDE_CANCEL_CUE;
@@ -236,10 +218,7 @@ export function openStage1FloatingHud(
         onUserCancel();
       });
     },
-    transitionToStage2(
-      normalizedText: string,
-      onCancelTranscript?: () => void
-    ): void {
+    transitionToStage2(normalizedText: string, onCancelTranscript?: () => void): void {
       if (!reviewConfig) {
         teardownIfOwned();
         return;
@@ -275,16 +254,13 @@ export function openStage1FloatingHud(
 
       const chunkPromise =
         hudModulePromise ??
-        loadLazyChunk("DICTATION_HUD_STAGE2", () =>
-          import("@features/voice-dictation/dictation-hud")
+        loadLazyChunk(
+          "DICTATION_HUD_STAGE2",
+          () => import("@features/voice-dictation/dictation-hud")
         ).catch(() => null);
 
       void chunkPromise.then((mod) => {
-        if (
-          navigatedDuringHandoff ||
-          activeHudSessionSeq !== sessionId ||
-          !hudEl.isConnected
-        ) {
+        if (navigatedDuringHandoff || activeHudSessionSeq !== sessionId || !hudEl.isConnected) {
           clearFinalizingGuards();
           return;
         }

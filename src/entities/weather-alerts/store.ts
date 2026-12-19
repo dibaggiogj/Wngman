@@ -33,9 +33,7 @@ function notifyWeatherAlertsChanged(): void {
   }
 }
 
-export function onCompanyWeatherAlertsChange(
-  listener: () => void
-): () => void {
+export function onCompanyWeatherAlertsChange(listener: () => void): () => void {
   alertStoreListeners.add(listener);
   return (): void => {
     alertStoreListeners.delete(listener);
@@ -66,9 +64,7 @@ export function sanitizeCompanyWeatherAlertsForRestore(
     const parsed = PackWeatherAlertEntrySchema.safeParse(obj);
     if (!parsed.success) continue;
 
-    const packId =
-      sanitizeOptionalPackId(obj.packId) ??
-      sanitizeOptionalPackId(fallbackPackId);
+    const packId = sanitizeOptionalPackId(obj.packId) ?? sanitizeOptionalPackId(fallbackPackId);
     if (!packId) continue;
 
     const dedupeKey = `${packId}:${parsed.data.packItemId}`;

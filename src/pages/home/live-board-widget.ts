@@ -44,9 +44,7 @@ const LIVE_BOARD_REFRESH_BASE_MS = 15_000;
 const LIVE_BOARD_REFRESH_JITTER_MS = 5_000;
 const LIVE_BOARD_STALE_MS = 15 * 60_000;
 
-export function createLiveBoardPanel(
-  options: LiveBoardPanelOptions = {}
-): LiveBoardPanelHandle {
+export function createLiveBoardPanel(options: LiveBoardPanelOptions = {}): LiveBoardPanelHandle {
   const rootEl = createDomEl("div", "live-board-panel");
   rootEl.id = "live-board-panel";
 
@@ -86,9 +84,7 @@ export function createLiveBoardPanel(
       usingOfflineCache,
       fetchInFlight,
       staleMs: LIVE_BOARD_STALE_MS,
-      ...(options.onEntryCountChange
-        ? { onEntryCountChange: options.onEntryCountChange }
-        : {}),
+      ...(options.onEntryCountChange ? { onEntryCountChange: options.onEntryCountChange } : {}),
       onManualRefresh: () => {
         void fetchLiveBoardFromHub(true);
       },
@@ -139,8 +135,7 @@ export function createLiveBoardPanel(
       return;
     }
     const delay =
-      LIVE_BOARD_REFRESH_BASE_MS +
-      Math.floor(Math.random() * LIVE_BOARD_REFRESH_JITTER_MS);
+      LIVE_BOARD_REFRESH_BASE_MS + Math.floor(Math.random() * LIVE_BOARD_REFRESH_JITTER_MS);
     pollTimer = setTimeout(() => {
       pollTimer = null;
       void fetchLiveBoardFromHub(false).finally(() => {
@@ -154,10 +149,7 @@ export function createLiveBoardPanel(
       renderDom();
       return;
     }
-    if (
-      (typeof navigator !== "undefined" && !navigator.onLine) ||
-      isPagesPreviewHostname()
-    ) {
+    if ((typeof navigator !== "undefined" && !navigator.onLine) || isPagesPreviewHostname()) {
       usingOfflineCache = true;
       await hydrateFromIdb();
       if (manualTap) {
@@ -205,9 +197,7 @@ export function createLiveBoardPanel(
       }
 
       const nextGraceExp =
-        res.isGrace && typeof res.graceExpiresAt === "number"
-          ? res.graceExpiresAt
-          : null;
+        res.isGrace && typeof res.graceExpiresAt === "number" ? res.graceExpiresAt : null;
       if (prof.crewGraceExpiresAt !== nextGraceExp) {
         await updateProfile({
           crewGraceExpiresAt: nextGraceExp,
@@ -338,11 +328,7 @@ export function createLiveBoardPanel(
       if (isPanelActive) renderDom();
     };
     const onVisibility = (): void => {
-      if (
-        document.visibilityState === "visible" &&
-        isPanelActive &&
-        isHomeVisible()
-      ) {
+      if (document.visibilityState === "visible" && isPanelActive && isHomeVisible()) {
         void fetchLiveBoardFromHub(false);
         scheduleNextForegroundRefresh();
       } else if (document.visibilityState === "hidden") {

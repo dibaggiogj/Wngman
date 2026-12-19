@@ -22,10 +22,7 @@ import {
   openIpadNoiseFilterModal,
   openMechanicAppGuidePreview
 } from "@features/device-guides/device-guides";
-import {
-  buildCrewGraceBanner,
-  openCrewAccessSwitchModal
-} from "@pages/comms/crew-access-modal";
+import { buildCrewGraceBanner, openCrewAccessSwitchModal } from "@pages/comms/crew-access-modal";
 import {
   buildLobbiesUnlockGateCard,
   buildLobbyCardNode,
@@ -36,16 +33,9 @@ import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import {
-  createUiIcon,
-  setButtonIcon,
-  wrapInputWithClearButton
-} from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function mountLobbiesPage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -56,47 +46,32 @@ export function mountLobbiesPage(container: HTMLElement): void {
   const qrActionsEl = createDomEl("div", "page-header-actions lobbies-qr-actions");
   const topIconsEl = createDomEl("div", "lobbies-top-icons");
 
-  const noiseFilterBtn = createDomBtn(
-    "btn-noise-filter",
-    undefined,
-    openIpadNoiseFilterModal
-  );
+  const noiseFilterBtn = createDomBtn("btn-noise-filter", undefined, openIpadNoiseFilterModal);
   noiseFilterBtn.id = "btn-lobbies-noise-filter";
-  setTwoDisplayHeading(
-    noiseFilterBtn,
-    "NOISE FILTER",
-    "(VOICE ISOLATION)",
-    " "
-  );
+  setTwoDisplayHeading(noiseFilterBtn, "NOISE FILTER", "(VOICE ISOLATION)", " ");
 
-  const shareCrewQrBtn = createDomBtn(
-    "btn-secondary btn-xs btn-with-icon",
-    undefined,
-    () => {
-      const prof = getProfile();
-      if (!prof.crewToken) return;
-      if (getCrewGraceState(prof).inGrace) {
-        showToast("SCAN NEW QR TO SHARE", "error");
-        return;
-      }
-      const shareInvite = (prof.crewSharePayload ?? "").trim();
-      if (!shareInvite) {
-        showToast("RE-SCAN CREW QR ONCE TO ENABLE SHARING", "info");
-        return;
-      }
-      void loadLazyChunk("QR_MODALS_INVITE", () =>
-        import("@features/qr-sync/qr-modals")
-      )
-        .then(({ openCrewInviteQrModal }) => {
-          openCrewInviteQrModal(shareInvite, prof.station, {
-            groupId: prof.crewGroupId
-          });
-        })
-        .catch(() => {
-          showToast("QR MODULE UNAVAILABLE", "error");
-        });
+  const shareCrewQrBtn = createDomBtn("btn-secondary btn-xs btn-with-icon", undefined, () => {
+    const prof = getProfile();
+    if (!prof.crewToken) return;
+    if (getCrewGraceState(prof).inGrace) {
+      showToast("SCAN NEW QR TO SHARE", "error");
+      return;
     }
-  );
+    const shareInvite = (prof.crewSharePayload ?? "").trim();
+    if (!shareInvite) {
+      showToast("RE-SCAN CREW QR ONCE TO ENABLE SHARING", "info");
+      return;
+    }
+    void loadLazyChunk("QR_MODALS_INVITE", () => import("@features/qr-sync/qr-modals"))
+      .then(({ openCrewInviteQrModal }) => {
+        openCrewInviteQrModal(shareInvite, prof.station, {
+          groupId: prof.crewGroupId
+        });
+      })
+      .catch(() => {
+        showToast("QR MODULE UNAVAILABLE", "error");
+      });
+  });
   shareCrewQrBtn.id = "btn-lobbies-share-crew-qr";
   shareCrewQrBtn.setAttribute("aria-label", "SHARE CREW QR");
   const shareCrewQrLbl = createDomEl("span", undefined, "SHARE QR");
@@ -105,10 +80,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
   const switchQrBtn = createDomBtn("btn-secondary btn-xs btn-with-icon");
   switchQrBtn.id = "btn-lobbies-switch-qr";
   switchQrBtn.setAttribute("aria-label", "SCAN / SWITCH CREW QR");
-  switchQrBtn.append(
-    createUiIcon("qrFinder"),
-    createDomEl("span", undefined, "SCAN QR")
-  );
+  switchQrBtn.append(createUiIcon("qrFinder"), createDomEl("span", undefined, "SCAN QR"));
 
   const refreshBtn = createDomBtn("btn-icon-refresh", undefined, () => {
     refreshBtn.classList.add("spinning");
@@ -119,10 +91,8 @@ export function mountLobbiesPage(container: HTMLElement): void {
   refreshBtn.id = "btn-lobbies-refresh";
   setButtonIcon(refreshBtn, "refresh", "REFRESH LOBBY STATUS");
 
-  const lobbiesGuideBtn = createDomBtn(
-    "btn-help-q lobbies-guide-btn",
-    undefined,
-    () => openMechanicAppGuidePreview("lobbies")
+  const lobbiesGuideBtn = createDomBtn("btn-help-q lobbies-guide-btn", undefined, () =>
+    openMechanicAppGuidePreview("lobbies")
   );
   lobbiesGuideBtn.id = "btn-lobbies-guide";
   setButtonIcon(lobbiesGuideBtn, "helpQuestion", "CREW COMMS GUIDE");
@@ -161,10 +131,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
 
     shareCrewQrLbl.textContent = grace.inGrace ? "SCAN NEW QR" : "SHARE QR";
     shareCrewQrBtn.classList.toggle("is-locked", grace.inGrace);
-    shareCrewQrBtn.setAttribute(
-      "aria-disabled",
-      grace.inGrace ? "true" : "false"
-    );
+    shareCrewQrBtn.setAttribute("aria-disabled", grace.inGrace ? "true" : "false");
 
     bodyHost.innerHTML = "";
 
@@ -225,19 +192,14 @@ export function mountLobbiesPage(container: HTMLElement): void {
       const favNames = new Set(favorites.map((f) => f.lobbyName));
 
       const activeFromServer = getStationActiveLobbies()
-        .map((r) =>
-          normalizeLobbyName(
-            r.lobbyName || r.roomId.split(":").slice(2).join(":")
-          )
-        )
+        .map((r) => normalizeLobbyName(r.lobbyName || r.roomId.split(":").slice(2).join(":")))
         .filter((name) => Boolean(name) && !favNames.has(name));
 
-      const uniqueActiveNames = Array.from(new Set(activeFromServer)).sort(
-        (a, b) => a.localeCompare(b)
+      const uniqueActiveNames = Array.from(new Set(activeFromServer)).sort((a, b) =>
+        a.localeCompare(b)
       );
 
-      const exactExists =
-        favNames.has(normQuery) || uniqueActiveNames.includes(normQuery);
+      const exactExists = favNames.has(normQuery) || uniqueActiveNames.includes(normQuery);
 
       if (normQuery.length >= LIMITS.LOBBY_NAME_MIN_LEN && !exactExists) {
         createBtn.textContent = `+ CREATE "${normQuery}"`;
@@ -247,9 +209,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
       }
 
       // FAVORITE LOBBIES
-      const filteredFavs = favorites.filter(
-        (f) => !normQuery || f.lobbyName.includes(normQuery)
-      );
+      const filteredFavs = favorites.filter((f) => !normQuery || f.lobbyName.includes(normQuery));
       const favCard = createDomEl("div", "lobby-section");
       const favTitle = createDomEl("h2", "lobby-fav-heading");
       const favTxt = createDomEl("span");
@@ -340,9 +300,7 @@ export function mountLobbiesPage(container: HTMLElement): void {
           const unread = isRoomUnread(acRoomId);
 
           const btn = createDomBtn(
-            unread
-              ? "lobby-card lobby-card-ac has-unread"
-              : "lobby-card lobby-card-ac",
+            unread ? "lobby-card lobby-card-ac has-unread" : "lobby-card lobby-card-ac",
             undefined,
             () => {
               openAircraftCommsRoom(ac);

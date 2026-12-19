@@ -10,7 +10,8 @@ import {
   setBtnActive
 } from "../tool-shell";
 
-const LEAK_EQ = "\u0394PSI = PSI_start \u2212 PSI_end   |   PSI/MIN = \u0394PSI / (T_sec / 60)   |   PSI/HR = PSI/MIN \u00d7 60";
+const LEAK_EQ =
+  "\u0394PSI = PSI_start \u2212 PSI_end   |   PSI/MIN = \u0394PSI / (T_sec / 60)   |   PSI/HR = PSI/MIN \u00d7 60";
 
 export interface LeakRateInput {
   readonly startPsi: number;
@@ -35,11 +36,20 @@ export interface LeakRateResult {
 export function computeLeakRate(input: LeakRateInput): LeakRateResult {
   const { startPsi, endPsi, minutes, seconds } = input;
   const fail = (error: string, substituted: string, deltaPsi = 0): LeakRateResult => ({
-    ok: false, isPressureRise: false, error, deltaPsi,
-    elapsedSeconds: 0, elapsedMinutes: 0, psiPerMin: 0, psiPerHr: 0, equation: LEAK_EQ, substituted
+    ok: false,
+    isPressureRise: false,
+    error,
+    deltaPsi,
+    elapsedSeconds: 0,
+    elapsedMinutes: 0,
+    psiPerMin: 0,
+    psiPerHr: 0,
+    equation: LEAK_EQ,
+    substituted
   });
 
-  if (!Number.isFinite(startPsi) || !Number.isFinite(endPsi)) return fail("ENTER START & END PSI", "START & END PSI");
+  if (!Number.isFinite(startPsi) || !Number.isFinite(endPsi))
+    return fail("ENTER START & END PSI", "START & END PSI");
   const mins = Number.isFinite(minutes) ? minutes : 0;
   const secs = Number.isFinite(seconds) ? seconds : 0;
   if (mins < 0 || secs < 0) return fail("TIME CANNOT BE NEGATIVE", "MIN & SEC \u2265 0");
@@ -69,16 +79,21 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   let timerStartUtcMs: number | null = null;
   let timerAccSec = 0;
 
-  const clearBtn = mkBtn("btn-secondary btn-xs tool-min44", "CLEAR", () => {
-    stopTimer();
-    timerAccSec = 0;
-    startField.inputEl.value = "";
-    endField.inputEl.value = "";
-    minField.inputEl.value = "";
-    secField.inputEl.value = "";
-    recalc();
-    startField.inputEl.focus();
-  }, "btn-leak-clear");
+  const clearBtn = mkBtn(
+    "btn-secondary btn-xs tool-min44",
+    "CLEAR",
+    () => {
+      stopTimer();
+      timerAccSec = 0;
+      startField.inputEl.value = "";
+      endField.inputEl.value = "";
+      minField.inputEl.value = "";
+      secField.inputEl.value = "";
+      recalc();
+      startField.inputEl.focus();
+    },
+    "btn-leak-clear"
+  );
   const headSlot = attachArchetypeCHeaderAction(handle, clearBtn);
 
   const startField = numFld("inp-tool-leak-start", "START PSI", "E.G. 45.0");
@@ -94,7 +109,17 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   secField.inputEl.setAttribute("aria-label", "ELAPSED SECONDS");
 
   const timerBtn = mkBtn("btn-secondary tool-min44", "START", undefined, "btn-leak-timer");
-  const timeWrap = pairEls("field-group", timeLbl, pairEls("leak-time-row", minField.inputEl, mkEl("span", "tool-colon-sep", ":"), secField.inputEl, timerBtn));
+  const timeWrap = pairEls(
+    "field-group",
+    timeLbl,
+    pairEls(
+      "leak-time-row",
+      minField.inputEl,
+      mkEl("span", "tool-colon-sep", ":"),
+      secField.inputEl,
+      timerBtn
+    )
+  );
 
   const timeChips = mkEl("div", "tool-grid-3x2");
   const presetBtns: [number, HTMLButtonElement][] = [];
@@ -142,9 +167,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       syncTimerDigits();
       stopTimer();
     } else {
-      const curM = minField.inputEl.value.trim() ? parseStrictToolDecimal(minField.inputEl.value) : 0;
-      const curS = secField.inputEl.value.trim() ? parseStrictToolDecimal(secField.inputEl.value) : 0;
-      timerAccSec = (Number.isFinite(curM) && curM > 0 ? Math.floor(curM) * 60 : 0) +
+      const curM = minField.inputEl.value.trim()
+        ? parseStrictToolDecimal(minField.inputEl.value)
+        : 0;
+      const curS = secField.inputEl.value.trim()
+        ? parseStrictToolDecimal(secField.inputEl.value)
+        : 0;
+      timerAccSec =
+        (Number.isFinite(curM) && curM > 0 ? Math.floor(curM) * 60 : 0) +
         (Number.isFinite(curS) && curS > 0 ? Math.floor(curS) : 0);
       timerStartUtcMs = Date.now();
       setTimerVisual(true);

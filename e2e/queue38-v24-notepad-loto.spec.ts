@@ -82,9 +82,14 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     await page.click("#rail-btn-home");
 
     await expect(page.locator("#page-home .notepad-clear-btn")).toBeHidden();
-    await page.fill("#page-home .notepad-input-row input", "STAGE NITROGEN SERVICE CART AT GATE C12");
+    await page.fill(
+      "#page-home .notepad-input-row input",
+      "STAGE NITROGEN SERVICE CART AT GATE C12"
+    );
     await page.click("#page-home .notepad-add-btn");
-    await expect(page.locator("#page-home .note-row .item-passive-stamp")).toHaveText(/^\d{2}:\d{2}$/);
+    await expect(page.locator("#page-home .note-row .item-passive-stamp")).toHaveText(
+      /^\d{2}:\d{2}$/
+    );
 
     await page.click("#tab-shift-board-live");
     await expect(page.locator("#btn-live-board-refresh")).toBeVisible();
@@ -100,16 +105,22 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
         const nr = document.querySelector<HTMLElement>("#page-home .note-row")!;
         const npSt = getComputedStyle(np);
         const nrSt = getComputedStyle(nr);
-        const npBodySt = getComputedStyle(document.querySelector<HTMLElement>("#page-home .notepad-body")!);
+        const npBodySt = getComputedStyle(
+          document.querySelector<HTMLElement>("#page-home .notepad-body")!
+        );
         const rights = [
           document.getElementById("btn-brand-guide")!,
           document.getElementById("btn-live-board-refresh")!,
           document.getElementById("btn-home-add-ac")!,
-          document.querySelector<HTMLElement>("#page-home .notepad-collapse-head .btn-notepad-cam")!,
+          document.querySelector<HTMLElement>(
+            "#page-home .notepad-collapse-head .btn-notepad-cam"
+          )!,
           document.querySelector<HTMLElement>("#page-home .notepad-add-btn")!,
           document.querySelector<HTMLElement>("#page-home .notepad-clear-btn")!
         ].map((el) => el.getBoundingClientRect().right);
-        const addCardSt = getComputedStyle(document.querySelector<HTMLElement>(".tail-launcher-card")!);
+        const addCardSt = getComputedStyle(
+          document.querySelector<HTMLElement>(".tail-launcher-card")!
+        );
 
         return {
           npBleedL: Math.abs(np.getBoundingClientRect().left - railR),
@@ -145,12 +156,11 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
 
     await page.click("#tab-shift-board-photo");
     await expect(page.locator("#btn-shift-board-cam")).toBeVisible();
-    const photoCamDelta = await page.evaluate(
-      () =>
-        Math.abs(
-          document.getElementById("btn-brand-guide")!.getBoundingClientRect().right -
-            document.getElementById("btn-shift-board-cam")!.getBoundingClientRect().right
-        )
+    const photoCamDelta = await page.evaluate(() =>
+      Math.abs(
+        document.getElementById("btn-brand-guide")!.getBoundingClientRect().right -
+          document.getElementById("btn-shift-board-cam")!.getBoundingClientRect().right
+      )
     );
     expect(photoCamDelta).toBeLessThanOrEqual(1.5);
 
@@ -166,10 +176,18 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     );
 
     const ovAudit = await page.evaluate(() => {
-      const npSt = getComputedStyle(document.querySelector<HTMLElement>("#page-overview .notepad-card")!);
-      const tileSt = getComputedStyle(document.querySelector<HTMLElement>("#page-overview .ac-action-btn")!);
-      const noteText = document.querySelector<HTMLElement>("#page-overview .note-text")!.getBoundingClientRect();
-      const noteMeta = document.querySelector<HTMLElement>("#page-overview .note-meta")!.getBoundingClientRect();
+      const npSt = getComputedStyle(
+        document.querySelector<HTMLElement>("#page-overview .notepad-card")!
+      );
+      const tileSt = getComputedStyle(
+        document.querySelector<HTMLElement>("#page-overview .ac-action-btn")!
+      );
+      const noteText = document
+        .querySelector<HTMLElement>("#page-overview .note-text")!
+        .getBoundingClientRect();
+      const noteMeta = document
+        .querySelector<HTMLElement>("#page-overview .note-meta")!
+        .getBoundingClientRect();
       return {
         npTopBorder: npSt.borderTopWidth,
         npRadius: npSt.borderRadius,
@@ -188,7 +206,9 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     const cowlBounded = await page.evaluate(() => {
       const st = getComputedStyle(document.querySelector<HTMLElement>("#page-cowls .cowl-card")!);
-      return Number.parseFloat(st.borderLeftWidth) >= 1 && Number.parseFloat(st.borderTopLeftRadius) > 0;
+      return (
+        Number.parseFloat(st.borderLeftWidth) >= 1 && Number.parseFloat(st.borderTopLeftRadius) > 0
+      );
     });
     expect(cowlBounded).toBe(true);
     await page.click("#page-cowls .btn-back-ov");
@@ -210,7 +230,10 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       for (const scale of vp.width === 834 ? ["1", "1.2"] : ["1"]) {
-        await page.evaluate((s) => document.documentElement.style.setProperty("--ui-scale", s), scale);
+        await page.evaluate(
+          (s) => document.documentElement.style.setProperty("--ui-scale", s),
+          scale
+        );
         await expectZeroOverflow(page, `LOTO @ ${vp.name} scale=${scale}`);
 
         const cbGeo = await page.evaluate(() => {
@@ -218,36 +241,53 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
           const heads = Array.from(
             document.querySelectorAll<HTMLElement>("#page-loto .cb-head-cell:not(.cb-head-state)")
           ).map((el) => el.getBoundingClientRect());
-          const cards = Array.from(document.querySelectorAll<HTMLElement>("#page-loto .loto-card.cb-row-btn"));
+          const cards = Array.from(
+            document.querySelectorAll<HTMLElement>("#page-loto .loto-card.cb-row-btn")
+          );
           const cardCells = cards.map((card) =>
-            Array.from(card.querySelectorAll<HTMLElement>(".cb-cell")).map((c) => c.getBoundingClientRect())
+            Array.from(card.querySelectorAll<HTMLElement>(".cb-cell")).map((c) =>
+              c.getBoundingClientRect()
+            )
           );
           const maxColDrift = [0, 1, 2].reduce(
-            (acc, i) => Math.max(acc, Math.abs(heads[i]!.left - cardCells[0]![i]!.left), Math.abs(cardCells[0]![i]!.left - cardCells[1]![i]!.left)),
+            (acc, i) =>
+              Math.max(
+                acc,
+                Math.abs(heads[i]!.left - cardCells[0]![i]!.left),
+                Math.abs(cardCells[0]![i]!.left - cardCells[1]![i]!.left)
+              ),
             0
           );
-          const collisions = Array.from(document.querySelectorAll<HTMLElement>("#page-loto .cb-row-wrap")).some(
-            (wrap) => {
-              const del = wrap.querySelector<HTMLElement>(".loto-del-x")!.getBoundingClientRect();
-              const card = wrap.querySelector<HTMLElement>(".loto-card")!.getBoundingClientRect();
-              const nm = wrap.querySelector<HTMLElement>(".cb-cell-name")!.getBoundingClientRect();
-              const badges = Array.from(wrap.querySelectorAll<HTMLElement>(".loto-state-badge"))
-                .filter((b) => getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 0)
-                .map((b) => b.getBoundingClientRect());
-              return (
-                del.right > card.left + 0.5 ||
-                badges.some(
-                  (b) => nm.left < b.right - 0.5 && nm.right > b.left + 0.5 && nm.top < b.bottom - 0.5 && nm.bottom > b.top + 0.5
-                )
-              );
-            }
-          );
+          const collisions = Array.from(
+            document.querySelectorAll<HTMLElement>("#page-loto .cb-row-wrap")
+          ).some((wrap) => {
+            const del = wrap.querySelector<HTMLElement>(".loto-del-x")!.getBoundingClientRect();
+            const card = wrap.querySelector<HTMLElement>(".loto-card")!.getBoundingClientRect();
+            const nm = wrap.querySelector<HTMLElement>(".cb-cell-name")!.getBoundingClientRect();
+            const badges = Array.from(wrap.querySelectorAll<HTMLElement>(".loto-state-badge"))
+              .filter(
+                (b) => getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 0
+              )
+              .map((b) => b.getBoundingClientRect());
+            return (
+              del.right > card.left + 0.5 ||
+              badges.some(
+                (b) =>
+                  nm.left < b.right - 0.5 &&
+                  nm.right > b.left + 0.5 &&
+                  nm.top < b.bottom - 0.5 &&
+                  nm.bottom > b.top + 0.5
+              )
+            );
+          });
           const cardSt = getComputedStyle(cards[0]!);
           return {
             addToLotoBounded:
-              Number.parseFloat(toggleSt.borderLeftWidth) >= 1 && Number.parseFloat(toggleSt.borderTopLeftRadius) > 0,
+              Number.parseFloat(toggleSt.borderLeftWidth) >= 1 &&
+              Number.parseFloat(toggleSt.borderTopLeftRadius) > 0,
             cbCardBounded:
-              Number.parseFloat(cardSt.borderLeftWidth) >= 1 && Number.parseFloat(cardSt.borderTopLeftRadius) > 0,
+              Number.parseFloat(cardSt.borderLeftWidth) >= 1 &&
+              Number.parseFloat(cardSt.borderTopLeftRadius) > 0,
             maxColDrift,
             collisions
           };
@@ -255,7 +295,10 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
 
         expect(cbGeo.addToLotoBounded).toBe(true);
         expect(cbGeo.cbCardBounded).toBe(true);
-        expect(cbGeo.maxColDrift, `ROW|COL|NAME lock @ ${vp.name} scale=${scale}`).toBeLessThanOrEqual(1.2);
+        expect(
+          cbGeo.maxColDrift,
+          `ROW|COL|NAME lock @ ${vp.name} scale=${scale}`
+        ).toBeLessThanOrEqual(1.2);
         expect(cbGeo.collisions, `Zero [✕]/pill collision @ ${vp.name} scale=${scale}`).toBe(false);
       }
     }
@@ -264,7 +307,9 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     await page.click("#page-loto .btn-back-ov");
     for (const theme of THEMES) {
       await setAppTheme(page, theme);
-      expect(await computeBorderContrastRatio(page, "#page-overview .notepad-input-row input")).toBeGreaterThanOrEqual(3.0);
+      expect(
+        await computeBorderContrastRatio(page, "#page-overview .notepad-input-row input")
+      ).toBeGreaterThanOrEqual(3.0);
     }
     await setAppTheme(page, "dark");
 
@@ -283,7 +328,9 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
       const st = getComputedStyle(document.querySelector<HTMLElement>("#page-profile .card")!);
       const meta = document.querySelector("#page-profile .history-entry-meta")?.textContent ?? "";
       return {
-        bounded: Number.parseFloat(st.borderLeftWidth) >= 1 && Number.parseFloat(st.borderTopLeftRadius) > 0,
+        bounded:
+          Number.parseFloat(st.borderLeftWidth) >= 1 &&
+          Number.parseFloat(st.borderTopLeftRadius) > 0,
         hasLocalCloseoutStamp: /\b\d{2}:\d{2}\b/.test(meta) && !/Z\b/.test(meta)
       };
     });

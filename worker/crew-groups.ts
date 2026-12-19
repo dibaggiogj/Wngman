@@ -1,17 +1,32 @@
 import type { z } from "zod";
 import {
-  formatBackupCodeDisplay, generateOpaqueGroupId, generateReadableBackupCode,
-  hashNormalizedBackupCode, isValidManualBackupCode, normalizeBackupCode,
-  type AdminCreateGroupSchema, type AdminUpdateGroupSchema
+  formatBackupCodeDisplay,
+  generateOpaqueGroupId,
+  generateReadableBackupCode,
+  hashNormalizedBackupCode,
+  isValidManualBackupCode,
+  normalizeBackupCode,
+  type AdminCreateGroupSchema,
+  type AdminUpdateGroupSchema
 } from "./crew-group-policy";
 import {
-  createCrewGroupUnlockState, executeRedeemCrewUnlock, pruneExpiredGroupDevices,
-  queryCrewGroupRow, queryGroupDeviceCountsMap, recordGroupDeviceCheckin,
-  type CrewGroupSqlRow, type CrewGroupUnlockState, type RedeemUnlockParams,
-  type RedeemUnlockResult, type SingleCountSqlRow
+  createCrewGroupUnlockState,
+  executeRedeemCrewUnlock,
+  pruneExpiredGroupDevices,
+  queryCrewGroupRow,
+  queryGroupDeviceCountsMap,
+  recordGroupDeviceCheckin,
+  type CrewGroupSqlRow,
+  type CrewGroupUnlockState,
+  type RedeemUnlockParams,
+  type RedeemUnlockResult,
+  type SingleCountSqlRow
 } from "./crew-groups-unlock";
 import type {
-  AdminCrewGroupRecord, CompactGroupPolicy, CompactPolicyMapDto, CrewGroupStatus
+  AdminCrewGroupRecord,
+  CompactGroupPolicy,
+  CompactPolicyMapDto,
+  CrewGroupStatus
 } from "./types";
 
 export * from "./crew-group-policy";
@@ -54,9 +69,7 @@ export class CrewGroupsRepo {
       CREATE INDEX IF NOT EXISTS idx_crew_devices_seen ON crew_group_devices(last_seen_at);
     `);
     try {
-      this.sql.exec(
-        "ALTER TABLE crew_groups ADD COLUMN backup_code_hash TEXT NOT NULL DEFAULT ''"
-      );
+      this.sql.exec("ALTER TABLE crew_groups ADD COLUMN backup_code_hash TEXT NOT NULL DEFAULT ''");
     } catch {
       // Column already exists on initialized SQLite tables
     }
@@ -97,7 +110,10 @@ export class CrewGroupsRepo {
       .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups ORDER BY created_at ASC LIMIT 1")
       .toArray()[0];
     if (anyExisting) {
-      this.sql.exec("UPDATE crew_groups SET is_default = 1 WHERE group_id = ?", anyExisting.group_id);
+      this.sql.exec(
+        "UPDATE crew_groups SET is_default = 1 WHERE group_id = ?",
+        anyExisting.group_id
+      );
       const promoted = { ...anyExisting, is_default: 1 };
       this.memoizedDefaultRow = promoted;
       return promoted;
@@ -138,7 +154,10 @@ export class CrewGroupsRepo {
     for (let i = 0; i < 20; i++) {
       const candidate = generateOpaqueGroupId();
       const exists = this.sql
-        .exec<SingleCountSqlRow>("SELECT COUNT(*) as c FROM crew_groups WHERE group_id = ?", candidate)
+        .exec<SingleCountSqlRow>(
+          "SELECT COUNT(*) as c FROM crew_groups WHERE group_id = ?",
+          candidate
+        )
         .toArray()[0]?.c;
       if (!exists) return candidate;
     }
@@ -150,7 +169,10 @@ export class CrewGroupsRepo {
       const candidate = generateReadableBackupCode();
       const hash = hashNormalizedBackupCode(normalizeBackupCode(candidate));
       const exists = this.sql
-        .exec<SingleCountSqlRow>("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?", hash)
+        .exec<SingleCountSqlRow>(
+          "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?",
+          hash
+        )
         .toArray()[0]?.c;
       if (!exists) return candidate;
     }
@@ -185,7 +207,8 @@ export class CrewGroupsRepo {
     let contacts: string[] = [];
     try {
       const parsed = JSON.parse(row.contacts_json) as unknown;
-      if (Array.isArray(parsed)) contacts = parsed.filter((x): x is string => typeof x === "string");
+      if (Array.isArray(parsed))
+        contacts = parsed.filter((x): x is string => typeof x === "string");
     } catch {
       contacts = [];
     }
@@ -266,7 +289,10 @@ export class CrewGroupsRepo {
       }
       const hash = hashNormalizedBackupCode(normalizeBackupCode(input.backupCode));
       const dup = this.sql
-        .exec<SingleCountSqlRow>("SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?", hash)
+        .exec<SingleCountSqlRow>(
+          "SELECT COUNT(*) as c FROM crew_groups WHERE backup_code_hash = ?",
+          hash
+        )
         .toArray()[0]?.c;
       if (dup) {
         return {
@@ -311,7 +337,12 @@ export class CrewGroupsRepo {
     nowMs = Date.now()
   ):
     | { readonly ok: true; readonly group: AdminCrewGroupRecord }
-    | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string } {
+    | {
+        readonly ok: false;
+        readonly status: number;
+        readonly code: string;
+        readonly error: string;
+      } {
     const cur = this.getGroupRow(groupId);
     if (!cur) return { ok: false, status: 404, code: "GROUP_NOT_FOUND", error: "GROUP NOT FOUND" };
 

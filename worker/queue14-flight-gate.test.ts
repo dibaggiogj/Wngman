@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  clearEdgeRateLimitsForTests,
-  computeTotpCode
-} from "./auth";
+import { clearEdgeRateLimitsForTests, computeTotpCode } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import { clearApiSettingsCacheForTests } from "./flight-settings-cache";
 import workerEntry from "./index";
@@ -46,9 +43,7 @@ async function callWorker(
     new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
-      ...(options?.body !== undefined
-        ? { body: JSON.stringify(options.body) }
-        : {})
+      ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {})
     }),
     env,
     ctx
@@ -58,10 +53,7 @@ async function callWorker(
 }
 
 async function loginOwnerAdmin(env: WorkerEnv): Promise<string> {
-  const validTotp = await computeTotpCode(
-    TEST_TOTP_BASE32,
-    Math.floor(Date.now() / 30_000)
-  );
+  const validTotp = await computeTotpCode(TEST_TOTP_BASE32, Math.floor(Date.now() / 30_000));
   const res = await callWorker(env, "/api/admin/login", {
     method: "POST",
     body: {
@@ -120,37 +112,21 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
-    const tokV1 = await unlockSessionToken(
-      env,
-      grpV1.crewToken,
-      "dev_grace_flight"
-    );
+    const tokV1 = await unlockSessionToken(env, grpV1.crewToken, "dev_grace_flight");
 
-    const rot1Res = await callWorker(
-      env,
-      `/api/admin/crew-groups/${grpV1.groupId}/rotate`,
-      { method: "POST", adminToken, body: { graceDays: 7 } }
-    );
+    const rot1Res = await callWorker(env, `/api/admin/crew-groups/${grpV1.groupId}/rotate`, {
+      method: "POST",
+      adminToken,
+      body: { graceDays: 7 }
+    });
     const grpV2 = (
       (await rot1Res.json()) as {
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
-    const tokV2 = await unlockSessionToken(
-      env,
-      grpV2.crewToken,
-      "dev_flight_1"
-    );
-    const tokNoisy = await unlockSessionToken(
-      env,
-      grpV2.crewToken,
-      "dev_noisy_ipad"
-    );
-    const tokQuiet = await unlockSessionToken(
-      env,
-      grpV2.crewToken,
-      "dev_quiet_ipad"
-    );
+    const tokV2 = await unlockSessionToken(env, grpV2.crewToken, "dev_flight_1");
+    const tokNoisy = await unlockSessionToken(env, grpV2.crewToken, "dev_noisy_ipad");
+    const tokQuiet = await unlockSessionToken(env, grpV2.crewToken, "dev_quiet_ipad");
 
     const gSuspRes = await callWorker(env, "/api/admin/crew-groups", {
       method: "POST",
@@ -162,11 +138,7 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         group: AdminCrewGroupRecord & { crewToken: string };
       }
     ).group;
-    const tokSusp = await unlockSessionToken(
-      env,
-      grpSusp.crewToken,
-      "dev_susp_1"
-    );
+    const tokSusp = await unlockSessionToken(env, grpSusp.crewToken, "dev_susp_1");
     await callWorker(env, `/api/admin/crew-groups/${grpSusp.groupId}`, {
       method: "PUT",
       adminToken,
@@ -182,11 +154,7 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
     const origFetch = globalThis.fetch;
     globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
       const u =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       upstreamUrls.push(u);
       if (u.includes("aviationweather.gov")) {
         return new Response(
@@ -208,10 +176,10 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
         );
       }
       if (u.includes("api.weather.gov")) {
-        return new Response(
-          JSON.stringify({ features: [], properties: { periods: [] } }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify({ features: [], properties: { periods: [] } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
       }
       if (u.includes("tile.openstreetmap.org")) {
         return new Response(new Uint8Array([137, 80, 78, 71]), {
@@ -245,30 +213,23 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       stats.apiSettingsReads = 0;
       upstreamUrls.length = 0;
 
-      const missingRes = await callWorker(
-        env,
-        "/api/flight?tail=N8712L&station=KDAL"
-      );
+      const missingRes = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL");
       expect(missingRes.status).toBe(401);
       expect(await missingRes.json()).toMatchObject({
         code: "CREW_ACCESS_REQUIRED"
       });
 
-      const forgedRes = await callWorker(
-        env,
-        "/api/flight?tail=N8712L&station=KDAL",
-        { crewToken: "dl_tampered.signature" }
-      );
+      const forgedRes = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL", {
+        crewToken: "dl_tampered.signature"
+      });
       expect(forgedRes.status).toBe(401);
       expect(await forgedRes.json()).toMatchObject({
         code: "CREW_ACCESS_REQUIRED"
       });
 
-      const suspendedRes = await callWorker(
-        env,
-        "/api/flight?tail=N8712L&station=KDAL",
-        { crewToken: tokSusp }
-      );
+      const suspendedRes = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL", {
+        crewToken: tokSusp
+      });
       expect(suspendedRes.status).toBe(403);
       expect(await suspendedRes.json()).toMatchObject({
         code: "CREW_TOKEN_REVOKED"
@@ -279,11 +240,10 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       expect(upstreamUrls).toEqual([]);
 
       // (b) Active + in-window grace token acceptance + (d) 60s api-settings cache reuse
-      const activeFlightRes = await callWorker(
-        env,
-        "/api/flight?tail=N8712L&station=KDAL",
-        { crewToken: tokV2, deviceId: "dev_flight_1" }
-      );
+      const activeFlightRes = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL", {
+        crewToken: tokV2,
+        deviceId: "dev_flight_1"
+      });
       expect(activeFlightRes.status).toBe(200);
       expect(await activeFlightRes.json()).toMatchObject({
         tail: "N8712L",
@@ -295,42 +255,35 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       expect(upstreamUrls[0]).toContain("prod.api.market");
 
       fakeNow += 10_000;
-      const graceFlightRes = await callWorker(
-        env,
-        "/api/flight?tail=N8712L&station=KDAL&force=1",
-        { crewToken: tokV1, deviceId: "dev_grace_flight" }
-      );
+      const graceFlightRes = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL&force=1", {
+        crewToken: tokV1,
+        deviceId: "dev_grace_flight"
+      });
       expect(graceFlightRes.status).toBe(200);
       expect(stats.apiSettingsReads).toBe(1);
 
       // Instant bust on Admin PUT /api/admin/api-settings (provider -> RAPIDAPI)
       upstreamUrls.length = 0;
-      const updateSettingsRes = await callWorker(
-        env,
-        "/api/admin/api-settings",
-        {
-          method: "PUT",
-          adminToken,
-          body: { provider: "RAPIDAPI", monthlyUnitCap: 12_000 }
-        }
-      );
+      const updateSettingsRes = await callWorker(env, "/api/admin/api-settings", {
+        method: "PUT",
+        adminToken,
+        body: { provider: "RAPIDAPI", monthlyUnitCap: 12_000 }
+      });
       expect(updateSettingsRes.status).toBe(200);
 
-      const postBustRes = await callWorker(
-        env,
-        "/api/flight?tail=N702WN&station=KDEN&force=1",
-        { crewToken: tokV2, deviceId: "dev_flight_1" }
-      );
+      const postBustRes = await callWorker(env, "/api/flight?tail=N702WN&station=KDEN&force=1", {
+        crewToken: tokV2,
+        deviceId: "dev_flight_1"
+      });
       expect(postBustRes.status).toBe(200);
       expect(stats.apiSettingsReads).toBe(2);
       expect(upstreamUrls[0]).toContain("aerodatabox.p.rapidapi.com");
 
       // Ended grace rejected with 403 CREW_TOKEN_REVOKED and 0 upstream calls
-      await callWorker(
-        env,
-        `/api/admin/crew-groups/${grpV1.groupId}/end-grace`,
-        { method: "POST", adminToken }
-      );
+      await callWorker(env, `/api/admin/crew-groups/${grpV1.groupId}/end-grace`, {
+        method: "POST",
+        adminToken
+      });
       await callWorker(env, "/api/room/status?station=KDAL", {
         crewToken: tokV2
       });
@@ -351,15 +304,11 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       // (c) NAT-safe groupId:deviceId rate limiting across shared airport IP
       let hit429 = false;
       for (let i = 0; i < 50; i++) {
-        const r = await callWorker(
-          env,
-          "/api/flight?tail=N8712L&station=KDAL",
-          {
-            crewToken: tokNoisy,
-            deviceId: "dev_noisy_ipad",
-            ip: "198.51.100.75"
-          }
-        );
+        const r = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL", {
+          crewToken: tokNoisy,
+          deviceId: "dev_noisy_ipad",
+          ip: "198.51.100.75"
+        });
         if (r.status === 429) {
           hit429 = true;
           break;
@@ -367,24 +316,16 @@ describe("Build Queue #14 — Q14.3 /api/flight Crew QR Edge Gate, 60s api-setti
       }
       expect(hit429).toBe(true);
 
-      const peerSameIpRes = await callWorker(
-        env,
-        "/api/flight?tail=N8712L&station=KDAL",
-        {
-          crewToken: tokQuiet,
-          deviceId: "dev_quiet_ipad",
-          ip: "198.51.100.75"
-        }
-      );
+      const peerSameIpRes = await callWorker(env, "/api/flight?tail=N8712L&station=KDAL", {
+        crewToken: tokQuiet,
+        deviceId: "dev_quiet_ipad",
+        ip: "198.51.100.75"
+      });
       expect(peerSameIpRes.status).toBe(200);
 
       // (e) Public routes stay 100% open without Crew token
-      expect(
-        (await callWorker(env, "/api/weather?station=KDAL&force=1")).status
-      ).toBe(200);
-      expect(
-        (await callWorker(env, "/api/tiles/base/5/7/12.png")).status
-      ).toBe(200);
+      expect((await callWorker(env, "/api/weather?station=KDAL&force=1")).status).toBe(200);
+      expect((await callWorker(env, "/api/tiles/base/5/7/12.png")).status).toBe(200);
       expect(
         (
           await callWorker(env, "/api/feedback", {

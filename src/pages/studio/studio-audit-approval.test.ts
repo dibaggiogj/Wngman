@@ -51,12 +51,8 @@ async function buildRichCandidateZip(): Promise<Uint8Array> {
   pack.packDownloadUrl = "https://packs.example.com/metro-tech-ops.zip";
   pack.companyProfile = { companyFleets: ["737-800"], carrierFilter: "AA" };
   pack.stations = ["KDFW"];
-  pack.fleetRoster = [
-    { tail: "N801DL", nose: "801", fleet: "737-800", etops: false }
-  ];
-  pack.folders = [
-    { id: "fld_hyd", packItemId: "fld_hyd", name: "HYDRAULICS", parentId: null }
-  ];
+  pack.fleetRoster = [{ tail: "N801DL", nose: "801", fleet: "737-800", etops: false }];
+  pack.folders = [{ id: "fld_hyd", packItemId: "fld_hyd", name: "HYDRAULICS", parentId: null }];
   const pdfSha = await sha256Hex(MIN_PDF);
   pack.documents = [
     {
@@ -107,9 +103,7 @@ async function buildRichCandidateZip(): Promise<Uint8Array> {
       ata: "29 HYD",
       fleets: ["737-800"],
       allFleets: false,
-      lotoSteps: [
-        { id: "s1", type: "cb", location: "P6-2 C4", description: "HYD A", custom: {} }
-      ],
+      lotoSteps: [{ id: "s1", type: "cb", location: "P6-2 C4", description: "HYD A", custom: {} }],
       cowlSteps: [],
       noteSteps: [{ id: "n1", text: "VERIFY ZERO PSI" }]
     }
@@ -189,28 +183,21 @@ describe("Queue #16F — Canonical SHA-256 Audit Digest, Tamper-Evident PUBLISH 
     expect(signed.auditApproval.signature).toBe("sig_reserved_v1");
 
     // 4. PUBLISH verifies approved .ZIP cleanly with identical canonical hash
-    const pubVer = await verifyApprovedMasterPackZipBytes(
-      signed.zipBytes,
-      "approved.zip"
-    );
+    const pubVer = await verifyApprovedMasterPackZipBytes(signed.zipBytes, "approved.zip");
     expect(pubVer.gateStatus).toBe("approved");
     expect(pubVer.auditApproval?.auditedBy).toBe("J. CARTER • EMP #48210");
     expect(pubVer.releaseNotes).toBe("Initial QA candidate.");
 
     // 5. Mechanic import schema (validateAndBuildMasterPackPayload) validates updated changelogSha256 & manifest cleanly!
     const signedEntries = unzipSync(signed.zipBytes);
-    const signedManifestObj = JSON.parse(
-      strFromU8(signedEntries["manifest.json"]!)
-    ) as unknown;
+    const signedManifestObj = JSON.parse(strFromU8(signedEntries["manifest.json"]!)) as unknown;
     const mechanicPayload = await validateAndBuildMasterPackPayload(
       signedManifestObj,
       signedEntries
     );
     expect(mechanicPayload.manifest.auditApproval?.status).toBe("passed");
     expect(mechanicPayload.manifest.auditApproval?.contentHash).toBe(preSignHash);
-    expect(mechanicPayload.changelog?.[0]?.auditApproval?.auditedBy).toBe(
-      "J. CARTER • EMP #48210"
-    );
+    expect(mechanicPayload.changelog?.[0]?.auditApproval?.auditedBy).toBe("J. CARTER • EMP #48210");
 
     // 6. Empty changelog.json (entries: []) and absent changelog.json both sign, verify & import cleanly
     const emptyClBytes = strToU8(
@@ -448,7 +435,9 @@ describe("Queue #16F — Canonical SHA-256 Audit Digest, Tamper-Evident PUBLISH 
       diff,
       isReviewedFn: () => false
     });
-    expect(document.getElementById("studio-qa-print-sheet")?.querySelectorAll("script")).toHaveLength(0);
+    expect(
+      document.getElementById("studio-qa-print-sheet")?.querySelectorAll("script")
+    ).toHaveLength(0);
     window.dispatchEvent(new Event("afterprint"));
     printSpy.mockRestore();
 

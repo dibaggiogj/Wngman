@@ -47,9 +47,7 @@ function enforceOpticalLimit(qrText: string): StudioQrBuildResult {
   return { ok: true, qrText, byteLength };
 }
 
-export function buildStudioCardQrPayload(
-  card: StudioDocumentItem
-): StudioQrBuildResult {
+export function buildStudioCardQrPayload(card: StudioDocumentItem): StudioQrBuildResult {
   if (card.kind !== "card") {
     return {
       ok: false,
@@ -116,9 +114,7 @@ export function buildStudioLotoConfigQrPayload(
   return enforceOpticalLimit(encodeLotoConfigQrPayload(syntheticCfg));
 }
 
-export function buildStudioTaskQrPayload(
-  task: ValidatedPackTaskEntry
-): StudioQrBuildResult {
+export function buildStudioTaskQrPayload(task: ValidatedPackTaskEntry): StudioQrBuildResult {
   const syntheticTask: TaskTemplateRecord = {
     id: task.packItemId,
     title: task.title || "TASK",

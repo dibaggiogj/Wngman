@@ -1,7 +1,4 @@
-import {
-  getActiveAircraft,
-  type AircraftTabRecord
-} from "@entities/aircraft/store";
+import { getActiveAircraft, type AircraftTabRecord } from "@entities/aircraft/store";
 import { purgeCachedLiveBoards } from "@entities/live-board/model";
 import {
   getHomeStation3,
@@ -68,10 +65,7 @@ import {
   shouldShowRailSyncIndicatorDot,
   triggerManualCrewSync
 } from "@features/crew-comms/reconnect-guard";
-import {
-  getVoiceSnapshot,
-  onVoiceStateChange
-} from "@features/crew-comms/sfu-voice";
+import { getVoiceSnapshot, onVoiceStateChange } from "@features/crew-comms/sfu-voice";
 import { LIMITS } from "@shared/config/constants";
 import { registerCommsDiagnosticsProvider } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -144,8 +138,7 @@ function scheduleNextPoll(): void {
   const delay =
     getCurrentCommsPage() === "lobbies"
       ? LIMITS.LOBBY_POLL_ACTIVE_MS + Math.floor(Math.random() * 2_000)
-      : LIMITS.LOBBY_POLL_IDLE_MS +
-        Math.floor(Math.random() * LIMITS.LOBBY_POLL_JITTER_MS);
+      : LIMITS.LOBBY_POLL_IDLE_MS + Math.floor(Math.random() * LIMITS.LOBBY_POLL_JITTER_MS);
 
   pollTimer = setTimeout(() => {
     pollTimer = null;
@@ -153,9 +146,7 @@ function scheduleNextPoll(): void {
   }, delay);
 }
 
-export async function createOrOpenStationLobby(
-  rawLobbyName: string
-): Promise<boolean> {
+export async function createOrOpenStationLobby(rawLobbyName: string): Promise<boolean> {
   if (!isProfileUnlocked()) {
     showToast("COMPLETE PROFILE UNLOCK FIRST", "error");
     return false;
@@ -232,8 +223,7 @@ export function initCrewCommsFeature(): void {
     const targetRoomId = makeAircraftRoomId(stationIcao, tail);
     if (
       roomState.roomType === "ac" &&
-      (roomState.roomId === targetRoomId ||
-        roomState.tail.toUpperCase() === tail)
+      (roomState.roomId === targetRoomId || roomState.tail.toUpperCase() === tail)
     ) {
       await leaveActiveCommsRoom();
     }
@@ -244,12 +234,7 @@ export function initCrewCommsFeature(): void {
     pollRoomStatuses: () => pollStationRoomStatuses(true),
     reconnectSockets: () => {
       const roomState = getActiveCommsRoom();
-      if (
-        roomState.roomId &&
-        roomState.roomType &&
-        !roomState.connected &&
-        !roomState.connecting
-      ) {
+      if (roomState.roomId && roomState.roomType && !roomState.connected && !roomState.connecting) {
         connectActiveCommsRoom({
           roomId: roomState.roomId,
           roomType: roomState.roomType,
@@ -289,11 +274,7 @@ export function initCrewCommsFeature(): void {
     const offline =
       (typeof navigator !== "undefined" && !navigator.onLine) ||
       (!roomState.connected && getWatchSocketSnapshot().state === "offline");
-    const commsState = !isCrewUnlocked()
-      ? "locked"
-      : offline
-        ? "offline"
-        : "live";
+    const commsState = !isCrewUnlocked() ? "locked" : offline ? "offline" : "live";
     return { commsState, voiceMode };
   });
   registerCommsRoomBridge({
@@ -303,18 +284,11 @@ export function initCrewCommsFeature(): void {
         active: roomState.roomId === roomId,
         connected: roomState.roomId === roomId && roomState.connected,
         connecting: roomState.roomId === roomId && roomState.connecting,
-        crewCount: new Set(
-          roomState.roster.map((r) => r.deviceId || r.clientId)
-        ).size
+        crewCount: new Set(roomState.roster.map((r) => r.deviceId || r.clientId)).size
       };
     },
     recordChatSummary: (roomId, meta) => {
-      recordHubChatSummary(
-        roomId,
-        viewedRoomId(),
-        getActiveCommsRoom().roomId,
-        meta
-      );
+      recordHubChatSummary(roomId, viewedRoomId(), getActiveCommsRoom().roomId, meta);
       notifyCommsUiListeners();
     }
   });

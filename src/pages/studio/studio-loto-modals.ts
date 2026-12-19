@@ -5,14 +5,8 @@ import {
   type LotoActionTypeDef,
   type LotoCategory
 } from "@entities/loto-config/store";
-import type {
-  ValidatedPackLotoConfig,
-  ValidatedPackTaskEntry
-} from "@pages/studio/studio-schemas";
-import {
-  commitStudioPackMutation,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import type { ValidatedPackLotoConfig, ValidatedPackTaskEntry } from "@pages/studio/studio-schemas";
+import { commitStudioPackMutation, type StudioWorkspacePack } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
   renderStudioCanonicalFleetsSelector,
@@ -22,11 +16,7 @@ import {
 } from "@pages/studio/studio-tabs-view";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
-import {
-  openCustomModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export interface StudioCowlDoorOption {
   readonly cardId: string;
@@ -35,13 +25,7 @@ export interface StudioCowlDoorOption {
   readonly group: "ENGINE COWLS" | "CUSTOM DOORS / PANELS";
 }
 
-const REPRESENTATIVE_ENGINE_FLEETS = [
-  "737-800",
-  "MD-11",
-  "747-8",
-  "ATR 72",
-  "CESSNA 172"
-] as const;
+const REPRESENTATIVE_ENGINE_FLEETS = ["737-800", "MD-11", "747-8", "ATR 72", "CESSNA 172"] as const;
 
 export function getLiveStudioLotoActionTypes(
   lotoConfig: ValidatedPackLotoConfig
@@ -81,9 +65,7 @@ export function getLiveStudioCowlDoorPickerOptions(
   for (const door of lotoConfig.customDoors) {
     if (seenIds.has(door.id)) continue;
     seenIds.add(door.id);
-    const scope = door.allFleets
-      ? "ALL FLEETS"
-      : sortFleetCodes(door.fleets).join(" / ");
+    const scope = door.allFleets ? "ALL FLEETS" : sortFleetCodes(door.fleets).join(" / ");
     out.push({
       cardId: door.id,
       label: door.label,
@@ -106,9 +88,7 @@ export function detectStudioTaskDoorFleetMismatch(
     if (task.allFleets) {
       return `FLEET MISMATCH: "${customDoor.label}" APPLIES TO ${doorFleets.join(" / ")} ONLY (TASK IS ALL FLEETS)`;
     }
-    const missing = sortFleetCodes(task.fleets).filter(
-      (fl) => !doorFleets.includes(fl)
-    );
+    const missing = sortFleetCodes(task.fleets).filter((fl) => !doorFleets.includes(fl));
     if (missing.length > 0) {
       return `FLEET MISMATCH: "${customDoor.label}" APPLIES TO ${doorFleets.join(" / ")} (NOT ${missing.join(" / ")})`;
     }
@@ -315,8 +295,11 @@ export function openEditLotoDoorModal(
       const baseSig = JSON.stringify([door.label, door.allFleets, sortFleetCodes(door.fleets)]);
       return {
         isDirty: () =>
-          JSON.stringify([labelIn.value.trim().toUpperCase(), editAll, sortFleetCodes(editFleets)]) !==
-          baseSig,
+          JSON.stringify([
+            labelIn.value.trim().toUpperCase(),
+            editAll,
+            sortFleetCodes(editFleets)
+          ]) !== baseSig,
         onSave: (closeCleanly) => {
           const clean = sanitizeUpperTitleField(labelIn.value, 36);
           if (!clean) {

@@ -37,9 +37,7 @@ export async function expectSingleRowNoOverflow(
       return r.width > 0 && r.height > 0;
     };
     const items = Array.from(row.children)
-      .flatMap((c) =>
-        getComputedStyle(c).display === "contents" ? Array.from(c.children) : [c]
-      )
+      .flatMap((c) => (getComputedStyle(c).display === "contents" ? Array.from(c.children) : [c]))
       .filter(isVis);
     if (items.length <= 1) return { overflow, found: true, maxDeltaY: 0 };
     const r0 = items[0]!.getBoundingClientRect();

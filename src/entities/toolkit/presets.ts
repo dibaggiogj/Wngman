@@ -82,7 +82,14 @@ export interface StoredToolPresetsRecord extends ToolPresetsSnapshot {
 export type ToolPresetKind = "interpolator" | "torque" | "mixRatio" | "electrical";
 
 export const STARTER_MIX_PRESETS: readonly MixRatioPreset[] = (
-  [[100, 10], [100, 12], [1, 1], [2, 1], [4, 1], [10, 1]] as const
+  [
+    [100, 10],
+    [100, 12],
+    [1, 1],
+    [2, 1],
+    [4, 1],
+    [10, 1]
+  ] as const
 ).map(([a, b]) => ({ id: `mix_${a}_${b}`, name: `${a}:${b}`, ratioA: a, ratioB: b }));
 
 export const STARTER_ELECTRICAL_PRESETS: readonly ElectricalPreset[] = [
@@ -96,12 +103,23 @@ const MIX_UNITS = new Set<string>(["G", "OZ", "LBS", "KG"]);
 
 export function cleanToolkitUpper(raw: unknown, maxLen: number): string {
   return typeof raw === "string"
-    ? normalizeSmartInputText(stripCalcCtrl(raw)).trim().toUpperCase().replace(/\s+/g, " ").slice(0, maxLen).trim()
+    ? normalizeSmartInputText(stripCalcCtrl(raw))
+        .trim()
+        .toUpperCase()
+        .replace(/\s+/g, " ")
+        .slice(0, maxLen)
+        .trim()
     : "";
 }
 
 export function cleanToolkitRecordId(raw: unknown, prefix: string, seen: Set<string>): string {
-  const s = typeof raw === "string" ? raw.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48) : "";
+  const s =
+    typeof raw === "string"
+      ? raw
+          .trim()
+          .replace(/[^A-Za-z0-9_-]/g, "")
+          .slice(0, 48)
+      : "";
   const id = !s || seen.has(s) ? makeId(prefix) : s;
   seen.add(id);
   return id;
@@ -147,7 +165,8 @@ export const sanitizeInterpolatorPresets = (raw: unknown): InterpolatorPreset[] 
     const xLabel = cleanUp(o.xLabel, MAX_TOOL_AXIS_LABEL_LEN);
     const yLabel = cleanUp(o.yLabel, MAX_TOOL_AXIS_LABEL_LEN);
     const pts = [fin(o.x1), fin(o.y1), fin(o.x2), fin(o.y2)];
-    const anyPt = o.x1 !== undefined || o.y1 !== undefined || o.x2 !== undefined || o.y2 !== undefined;
+    const anyPt =
+      o.x1 !== undefined || o.y1 !== undefined || o.x2 !== undefined || o.y2 !== undefined;
     const allPt = pts.every((v): v is number => v !== null);
     if (anyPt && !allPt) return null;
     return {
@@ -163,7 +182,8 @@ export const sanitizeTorquePresets = (raw: unknown): TorquePreset[] =>
   sanitizeList<TorquePreset>(raw, "tq", null, (o, id, name) => {
     const lengthL = fin(o.lengthL);
     const lu = cleanUp(o.lengthUnit, 8);
-    if (lengthL === null || lengthL <= 0 || lengthL > 10_000 || !TORQUE_LEN_UNITS.has(lu)) return null;
+    if (lengthL === null || lengthL <= 0 || lengthL > 10_000 || !TORQUE_LEN_UNITS.has(lu))
+      return null;
     const tu = cleanUp(o.torqueUnit, 12);
     return {
       id,
@@ -190,11 +210,16 @@ export const sanitizeMixRatioPresets = (raw: unknown, fb: boolean): MixRatioPres
   });
 
 export const sanitizeElectricalPresets = (raw: unknown, fb: boolean): ElectricalPreset[] =>
-  sanitizeList<ElectricalPreset>(raw, "el", fb ? STARTER_ELECTRICAL_PRESETS : null, (o, id, name) => {
-    const v = fin(o.voltage);
-    if (v === null || v <= 0 || v > 1_000_000) return null;
-    return { id, name, voltage: rnd4(v), ...(o.ac === true ? { ac: true } : {}) };
-  });
+  sanitizeList<ElectricalPreset>(
+    raw,
+    "el",
+    fb ? STARTER_ELECTRICAL_PRESETS : null,
+    (o, id, name) => {
+      const v = fin(o.voltage);
+      if (v === null || v <= 0 || v > 1_000_000) return null;
+      return { id, name, voltage: rnd4(v), ...(o.ac === true ? { ac: true } : {}) };
+    }
+  );
 
 function sanitizeTorqueLast(raw: unknown): TorqueLastState | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -228,8 +253,12 @@ function sanitizeMixLast(raw: unknown): MixRatioLastState | undefined {
   };
 }
 
-export function sanitizeToolPresetsSnapshot(raw: unknown, fallbackStarters = true): ToolPresetsSnapshot {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return createDefaultToolPresetsSnapshot();
+export function sanitizeToolPresetsSnapshot(
+  raw: unknown,
+  fallbackStarters = true
+): ToolPresetsSnapshot {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    return createDefaultToolPresetsSnapshot();
   const o = raw as Record<string, unknown>;
   const torqueLast = sanitizeTorqueLast(o.torqueLast);
   const mixLast = sanitizeMixLast(o.mixLast);
@@ -263,7 +292,15 @@ export function createToolkitPrefsStore<TRec extends { readonly key: string }, T
   let persisted = false;
   let inflight: Promise<TVal> | null = null;
   const subs = new Set<() => void>();
-  const notify = (): void => { for (const fn of [...subs]) { try { fn(); } catch { /* isolate */ } } };
+  const notify = (): void => {
+    for (const fn of [...subs]) {
+      try {
+        fn();
+      } catch {
+        /* isolate */
+      }
+    }
+  };
 
   onAppEvent("storage_reset_pre_teardown", () => {
     cached = createEmpty();
@@ -287,9 +324,19 @@ export function createToolkitPrefsStore<TRec extends { readonly key: string }, T
   return {
     get: () => cached,
     hasRecord: () => persisted,
-    onChange: (fn) => { subs.add(fn); return () => { subs.delete(fn); }; },
+    onChange: (fn) => {
+      subs.add(fn);
+      return () => {
+        subs.delete(fn);
+      };
+    },
     init,
-    ensure: () => (hydrated ? Promise.resolve(cached) : (inflight ??= init().finally(() => { inflight = null; }))),
+    ensure: () =>
+      hydrated
+        ? Promise.resolve(cached)
+        : (inflight ??= init().finally(() => {
+            inflight = null;
+          })),
     persist: async (next, bumpUnsaved = true) => {
       await idbPut(IDB_STORES.PROFILE_PREFS, toStored(next, Date.now()));
       cached = next;
@@ -304,7 +351,11 @@ export function createToolkitPrefsStore<TRec extends { readonly key: string }, T
 const presetsStore = createToolkitPrefsStore<StoredToolPresetsRecord, ToolPresetsSnapshot>(
   TOOL_PRESETS_IDB_KEY,
   createDefaultToolPresetsSnapshot,
-  (stored) => sanitizeToolPresetsSnapshot(stored, stored.mixRatio === undefined && stored.electrical === undefined),
+  (stored) =>
+    sanitizeToolPresetsSnapshot(
+      stored,
+      stored.mixRatio === undefined && stored.electrical === undefined
+    ),
   (val, updatedAt) => ({ key: TOOL_PRESETS_IDB_KEY, ...val, updatedAt })
 );
 
@@ -333,7 +384,10 @@ export async function upsertToolPreset<K extends ToolPresetKind>(
   kind: K,
   draft: Omit<ToolPresetsSnapshot[K][number], "id">,
   existingId?: string
-): Promise<{ readonly ok: true; readonly preset: ToolPresetsSnapshot[K][number] } | { readonly ok: false; readonly error: string }> {
+): Promise<
+  | { readonly ok: true; readonly preset: ToolPresetsSnapshot[K][number] }
+  | { readonly ok: false; readonly error: string }
+> {
   const snap = await ensureToolPresetsLoaded();
   const list = [...snap[kind]] as ToolPresetsSnapshot[K][number][];
   const raw = [{ ...draft, id: existingId || makeId(kind.slice(0, 2)) }];
@@ -353,7 +407,8 @@ export async function upsertToolPreset<K extends ToolPresetKind>(
     if (idx < 0) return { ok: false, error: "PRESET NOT FOUND" };
     list[idx] = valid;
   } else {
-    if (list.length >= MAX_TOOL_PRESETS_PER_KIND) return { ok: false, error: `MAX ${MAX_TOOL_PRESETS_PER_KIND} PRESETS` };
+    if (list.length >= MAX_TOOL_PRESETS_PER_KIND)
+      return { ok: false, error: `MAX ${MAX_TOOL_PRESETS_PER_KIND} PRESETS` };
     list.push(valid);
   }
   await persistPresets({ ...snap, [kind]: list }, true);

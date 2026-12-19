@@ -11,15 +11,8 @@ import {
   sortPhoneContactsAz,
   sortQuickLinksAz
 } from "@entities/docs/phone-links";
-import {
-  getAllDocFolders,
-  getAllDocuments,
-  type LocalDocumentMeta
-} from "@entities/docs/store";
-import {
-  getLotoConfig,
-  type LotoConfigRecord
-} from "@entities/loto-config/store";
+import { getAllDocFolders, getAllDocuments, type LocalDocumentMeta } from "@entities/docs/store";
+import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import {
   COMPANY_FLEET_ROSTER_IDB_KEY,
   createDefaultCompanyEtopsPrefs,
@@ -61,12 +54,9 @@ export async function getInstalledCompanyPackCounts(): Promise<InstalledCompanyP
   ]);
   const loto = getLotoConfig();
   const lotoItems =
-    loto.lotoTypes.filter((t) => !t.isBuiltIn && hasCompanyPackOwnership(t))
-      .length +
+    loto.lotoTypes.filter((t) => !t.isBuiltIn && hasCompanyPackOwnership(t)).length +
     loto.customFields.filter(hasCompanyPackOwnership).length +
-    loto.doorDefinitions.filter(
-      (d) => !d.isBuiltIn && hasCompanyPackOwnership(d)
-    ).length;
+    loto.doorDefinitions.filter((d) => !d.isBuiltIn && hasCompanyPackOwnership(d)).length;
 
   return {
     docs: getAllDocuments().filter(hasCompanyPackOwnership).length,
@@ -93,9 +83,7 @@ export async function removeInstalledMasterPack(): Promise<InstalledCompanyPackC
   const nowMs = Date.now();
 
   const allFolders = getAllDocFolders();
-  const removedFolderIds = new Set(
-    allFolders.filter(hasCompanyPackOwnership).map((f) => f.id)
-  );
+  const removedFolderIds = new Set(allFolders.filter(hasCompanyPackOwnership).map((f) => f.id));
   const keptFolders = allFolders.filter((f) => !hasCompanyPackOwnership(f));
 
   const allDocs = getAllDocuments();
@@ -115,20 +103,14 @@ export async function removeInstalledMasterPack(): Promise<InstalledCompanyPackC
     updatedAt: nowMs
   };
 
-  const keptTasks = getAllTaskTemplates().filter(
-    (t) => !hasCompanyPackOwnership(t)
-  );
+  const keptTasks = getAllTaskTemplates().filter((t) => !hasCompanyPackOwnership(t));
 
   const curLoto = getLotoConfig();
   const keptLoto: LotoConfigRecord = {
     ...curLoto,
     id: "singleton",
-    lotoTypes: curLoto.lotoTypes.filter(
-      (t) => t.isBuiltIn || !hasCompanyPackOwnership(t)
-    ),
-    customFields: curLoto.customFields.filter(
-      (f) => !hasCompanyPackOwnership(f)
-    ),
+    lotoTypes: curLoto.lotoTypes.filter((t) => t.isBuiltIn || !hasCompanyPackOwnership(t)),
+    customFields: curLoto.customFields.filter((f) => !hasCompanyPackOwnership(f)),
     doorDefinitions: curLoto.doorDefinitions.filter(
       (d) => d.isBuiltIn || !hasCompanyPackOwnership(d)
     ),
@@ -138,18 +120,14 @@ export async function removeInstalledMasterPack(): Promise<InstalledCompanyPackC
   const keptPhones = sortPhoneContactsAz(
     getPhoneContacts().filter((p) => !hasCompanyPackOwnership(p))
   );
-  const keptLinks = sortQuickLinksAz(
-    getQuickLinks().filter((l) => !hasCompanyPackOwnership(l))
-  );
+  const keptLinks = sortQuickLinksAz(getQuickLinks().filter((l) => !hasCompanyPackOwnership(l)));
   const rosterRecord: StoredCompanyFleetRosterRecord = {
     key: COMPANY_FLEET_ROSTER_IDB_KEY,
     entries: [],
     updatedAt: nowMs
   };
   const prefsRecord = createDefaultCompanyEtopsPrefs(nowMs);
-  const keptWeatherAlerts = getCompanyWeatherAlerts().filter(
-    (w) => !hasCompanyPackOwnership(w)
-  );
+  const keptWeatherAlerts = getCompanyWeatherAlerts().filter((w) => !hasCompanyPackOwnership(w));
 
   await runWithUnsavedTrackingSuspended(async () => {
     await commitCompanyPackStoresTx({

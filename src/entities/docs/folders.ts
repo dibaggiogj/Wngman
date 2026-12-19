@@ -1,14 +1,7 @@
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
-import {
-  makeId,
-  sanitizeOptionalPackId,
-  sanitizeOptionalPackItemId
-} from "@shared/lib/format";
-import {
-  assertNotCompanyPackOwned,
-  hasCompanyPackOwnership
-} from "@shared/lib/pack-ownership";
+import { makeId, sanitizeOptionalPackId, sanitizeOptionalPackItemId } from "@shared/lib/format";
+import { assertNotCompanyPackOwned, hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { idbDelete, idbGetAll, idbPut } from "@shared/storage/idb";
 
 export const MAX_FOLDER_DEPTH = 2;
@@ -42,7 +35,8 @@ function sanitizeStoredFolders(rawList: readonly LocalDocFolder[]): LocalDocFold
     const id = typeof item?.id === "string" ? item.id.trim() : "";
     const name = normalizeFolderName(typeof item?.name === "string" ? item.name : "");
     if (!id || !name) continue;
-    const rawParent = typeof item.parentId === "string" && item.parentId.trim() ? item.parentId.trim() : null;
+    const rawParent =
+      typeof item.parentId === "string" && item.parentId.trim() ? item.parentId.trim() : null;
     const packId = sanitizeOptionalPackId(item.packId);
     const packItemId = sanitizeOptionalPackItemId(item.packItemId);
     preliminary.push({
@@ -89,10 +83,7 @@ function normalizeHttpsUrlTargetCasing(rawHttpsUrl: string): string {
  * Preserves Quick Ref Card prose and `[Label]` mixed-case text while normalizing
  * line endings and lowercasing `https://...` scheme + hostname casing.
  */
-export function normalizeQuickRefCardBody(
-  rawBody: string,
-  maxChars = 4_000
-): string {
+export function normalizeQuickRefCardBody(rawBody: string, maxChars = 4_000): string {
   const s = rawBody.replace(/\r\n/g, "\n").trim();
   if (!s) return "";
   let out = "";
@@ -113,9 +104,7 @@ export function getAllDocFolders(): readonly LocalDocFolder[] {
   return sortFoldersByName(foldersCache);
 }
 
-export function getDocFolderById(
-  folderId: string | null | undefined
-): LocalDocFolder | undefined {
+export function getDocFolderById(folderId: string | null | undefined): LocalDocFolder | undefined {
   if (!folderId) return undefined;
   return foldersCache.find((f) => f.id === folderId);
 }
@@ -176,7 +165,8 @@ export function canMoveFolderToParent(
     if (!target) return fail("FOLDER NOT FOUND");
     if (hasCompanyPackOwnership(target)) return fail("COMPANY PACK FOLDER IS READ-ONLY");
     if (getFolderDepth(target.id) >= MAX_FOLDER_DEPTH) return fail(MAX_DEPTH_MSG);
-    if (hasChildSubfolders(folder.id)) return fail("CANNOT MOVE A FOLDER WITH SUBFOLDERS INTO ANOTHER FOLDER");
+    if (hasChildSubfolders(folder.id))
+      return fail("CANNOT MOVE A FOLDER WITH SUBFOLDERS INTO ANOTHER FOLDER");
   }
   return findSiblingFolderByName(targetParentId, folder.name, new Set([folder.id]))
     ? fail(DUP_FOLDER_MSG)
@@ -199,7 +189,9 @@ export function formatFolderPathLabel(
   folderId: string | null | undefined,
   separator = " › "
 ): string {
-  return getFolderBreadcrumb(folderId ?? null).map((f) => f.name).join(separator);
+  return getFolderBreadcrumb(folderId ?? null)
+    .map((f) => f.name)
+    .join(separator);
 }
 
 export async function createDocFolder(input: {
@@ -220,14 +212,8 @@ export async function createDocFolder(input: {
   return replaceCachedFolder({ id: makeId("fld"), name, parentId, createdAt: now, updatedAt: now });
 }
 
-async function replaceCachedFolder(
-  updated: LocalDocFolder,
-  emit = true
-): Promise<LocalDocFolder> {
-  foldersCache = sortFoldersByName([
-    ...foldersCache.filter((f) => f.id !== updated.id),
-    updated
-  ]);
+async function replaceCachedFolder(updated: LocalDocFolder, emit = true): Promise<LocalDocFolder> {
+  foldersCache = sortFoldersByName([...foldersCache.filter((f) => f.id !== updated.id), updated]);
   await idbPut(IDB_STORES.DOC_FOLDERS, updated);
   if (emit) emitAppEvent("library_changed", { scope: "docs" });
   return updated;
@@ -271,10 +257,7 @@ export async function reparentFolderRecordRaw(
 ): Promise<void> {
   const existing = getDocFolderById(folderId);
   if (!existing) return;
-  await replaceCachedFolder(
-    { ...existing, parentId: nextParentId, updatedAt: Date.now() },
-    false
-  );
+  await replaceCachedFolder({ ...existing, parentId: nextParentId, updatedAt: Date.now() }, false);
 }
 
 export async function removeFolderRecordRaw(folderId: string): Promise<void> {
@@ -370,7 +353,8 @@ export function planImportedFoldersMerge(
 
   const resolved = cleaned.map((f) => ({ f, parent: effParentOf(f) }));
   for (const { f, parent } of resolved) if (parent === null) upsertImp(f, null);
-  for (const { f, parent } of resolved) if (parent !== null) upsertImp(f, remap.get(parent) ?? null);
+  for (const { f, parent } of resolved)
+    if (parent !== null) upsertImp(f, remap.get(parent) ?? null);
 
   return { remap, newlyCreated, nextFolders: sortFoldersByName(working) };
 }

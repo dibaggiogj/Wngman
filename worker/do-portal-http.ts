@@ -37,10 +37,7 @@ function resolveAuthenticatedActor(
   if (!orgRow || orgRow.status !== "ACTIVE") {
     return {
       ok: false,
-      response: jsonResponse(
-        { error: "ORGANIZATION SUSPENDED", code: "ORG_SUSPENDED" },
-        403
-      )
+      response: jsonResponse({ error: "ORGANIZATION SUSPENDED", code: "ORG_SUSPENDED" }, 403)
     };
   }
   return {
@@ -137,7 +134,9 @@ export async function handleAdminDoPortalSubroute(params: {
         email: body.initialAdminEmail,
         role: "ORG_ADMIN",
         ...(body.initialAdminDisplayName ? { displayName: body.initialAdminDisplayName } : {}),
-        ...(body.initialAdminEmployeeNumber ? { employeeNumber: body.initialAdminEmployeeNumber } : {}),
+        ...(body.initialAdminEmployeeNumber
+          ? { employeeNumber: body.initialAdminEmployeeNumber }
+          : {}),
         aesKey: keyRes.key,
         actorId: "OWNER",
         actorEmail: body.ownerEmail ?? "OWNER",
@@ -179,7 +178,9 @@ export async function handleAdminDoPortalSubroute(params: {
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.status !== undefined ? { status: body.status } : {}),
         ...(body.billingHold !== undefined ? { billingHold: body.billingHold } : {}),
-        ...(body.packReleasePolicy !== undefined ? { packReleasePolicy: body.packReleasePolicy } : {}),
+        ...(body.packReleasePolicy !== undefined
+          ? { packReleasePolicy: body.packReleasePolicy }
+          : {}),
         ...(body.spaceIds !== undefined ? { spaceIds: body.spaceIds } : {}),
         groupsRepo,
         ownerEmail: body.ownerEmail ?? "OWNER"
@@ -388,8 +389,9 @@ export async function handleAdminDoPortalSubroute(params: {
   const holdErr = assertNoBillingHold(org);
   if (holdErr) return holdErr;
 
-  const spaceActionMatch =
-    /^\/portal\/spaces\/([A-Z0-9_-]{2,24})\/(rotate|end-grace|freeze)$/.exec(path);
+  const spaceActionMatch = /^\/portal\/spaces\/([A-Z0-9_-]{2,24})\/(rotate|end-grace|freeze)$/.exec(
+    path
+  );
   if (spaceActionMatch) {
     const spaceId = spaceActionMatch[1]!;
     const action = spaceActionMatch[2]!;
@@ -489,7 +491,10 @@ export async function handleAdminDoPortalSubroute(params: {
   if (path === "/portal/audit-sign" && request.method === "POST") {
     if (user.role !== "ORG_ADMIN" && user.role !== "PACK_AUDITOR") {
       return jsonResponse(
-        { error: "PACK AUDIT SIGNING REQUIRES PACK_AUDITOR OR ORG_ADMIN", code: "PORTAL_ROLE_FORBIDDEN" },
+        {
+          error: "PACK AUDIT SIGNING REQUIRES PACK_AUDITOR OR ORG_ADMIN",
+          code: "PORTAL_ROLE_FORBIDDEN"
+        },
         403
       );
     }
@@ -502,7 +507,9 @@ export async function handleAdminDoPortalSubroute(params: {
       version: String(body.version ?? ""),
       canonicalSha256: String(body.canonicalSha256 ?? ""),
       verdict: body.verdict === "FAIL" ? "FAIL" : "PASS",
-      ...(typeof body.findingsSummary === "string" ? { findingsSummary: body.findingsSummary } : {}),
+      ...(typeof body.findingsSummary === "string"
+        ? { findingsSummary: body.findingsSummary }
+        : {}),
       aesKey: keyRes.key
     });
     return jsonResponse(signed, signed.ok ? 200 : signed.status);
@@ -510,10 +517,7 @@ export async function handleAdminDoPortalSubroute(params: {
 
   // Remaining Portal endpoints strictly require ORG_ADMIN
   if (user.role !== "ORG_ADMIN") {
-    return jsonResponse(
-      { error: "ORG_ADMIN ROLE REQUIRED", code: "PORTAL_ROLE_FORBIDDEN" },
-      403
-    );
+    return jsonResponse({ error: "ORG_ADMIN ROLE REQUIRED", code: "PORTAL_ROLE_FORBIDDEN" }, 403);
   }
 
   if (path === "/portal/send-template" && request.method === "PUT") {

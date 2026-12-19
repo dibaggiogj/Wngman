@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  PublicFeedbackRatingsSchema,
-  RATING_KEYS
-} from "./do-admin-helpers";
+import { PublicFeedbackRatingsSchema, RATING_KEYS } from "./do-admin-helpers";
 
 export const MAX_FEEDBACK_BODY_BYTES = 12_288;
 export const FEEDBACK_RETENTION_CAP = 150;
@@ -109,9 +106,7 @@ export const StructuredDiagnosticsSchema = z
   })
   .strict();
 
-export type ValidatedStructuredDiagnostics = z.infer<
-  typeof StructuredDiagnosticsSchema
->;
+export type ValidatedStructuredDiagnostics = z.infer<typeof StructuredDiagnosticsSchema>;
 
 export function scrubStructuredDiagnostics(
   diag: ValidatedStructuredDiagnostics
@@ -124,9 +119,7 @@ export function scrubStructuredDiagnostics(
     viewport: scrubServerFeedbackText(diag.viewport, 48),
     ...(diag.usedMb ? { usedMb: scrubServerFeedbackText(diag.usedMb, 24) } : {}),
     activePage: scrubServerFeedbackText(diag.activePage, 40),
-    activeModal: diag.activeModal
-      ? scrubServerFeedbackText(diag.activeModal, 48)
-      : null,
+    activeModal: diag.activeModal ? scrubServerFeedbackText(diag.activeModal, 48) : null,
     breadcrumbs: diag.breadcrumbs.map((b) => ({
       event: scrubServerFeedbackText(b.event, 120),
       atUtc: scrubServerFeedbackText(b.atUtc, 24)
@@ -146,9 +139,7 @@ export function scrubStructuredDiagnostics(
             ? diag.apiCorrelation.cfRay.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48)
             : null,
           requestId: diag.apiCorrelation.requestId
-            ? diag.apiCorrelation.requestId
-                .replace(/[^A-Za-z0-9_-]/g, "")
-                .slice(0, 48)
+            ? diag.apiCorrelation.requestId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48)
             : null,
           atUtc: scrubServerFeedbackText(diag.apiCorrelation.atUtc, 24)
         }
@@ -168,9 +159,7 @@ const StructuredFeedbackBodySchema = z
       .strict()
       .optional(),
     description: z.string().trim().min(1).max(2_000),
-    diagnostics: z
-      .union([StructuredDiagnosticsSchema, z.string().max(6_000)])
-      .optional(),
+    diagnostics: z.union([StructuredDiagnosticsSchema, z.string().max(6_000)]).optional(),
     deviceId: z.string().max(64).optional()
   })
   .strict();
@@ -210,9 +199,7 @@ export type FeedbackParseOutcome =
       readonly error: string;
     };
 
-export function parseAndNormalizePublicFeedback(
-  rawBody: unknown
-): FeedbackParseOutcome {
+export function parseAndNormalizePublicFeedback(rawBody: unknown): FeedbackParseOutcome {
   if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
     return {
       ok: false,
@@ -251,9 +238,7 @@ export function parseAndNormalizePublicFeedback(
           ? scrubServerFeedbackText(data.diagnostics, 4_000)
           : scrubStructuredDiagnostics(data.diagnostics);
     const buildId =
-      typeof scrubbedDiag === "object" && scrubbedDiag?.build
-        ? scrubbedDiag.build
-        : "2.0.0";
+      typeof scrubbedDiag === "object" && scrubbedDiag?.build ? scrubbedDiag.build : "2.0.0";
     const flags =
       data.flags && (data.flags.offline || data.flags.always)
         ? {

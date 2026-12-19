@@ -54,24 +54,40 @@ export interface OhmsLawResult {
 export function solveOhmsLaw(input: OhmsLawInput): OhmsLawResult {
   const baseEq = "V = I \u00d7 R   |   P = V \u00d7 I = I\u00b2 \u00d7 R = V\u00b2 / R";
   const fail = (error: string, substituted: string): OhmsLawResult => ({
-    ok: false, error, v: 0, i: 0, r: 0, p: 0, equation: baseEq, substituted
+    ok: false,
+    error,
+    v: 0,
+    i: 0,
+    r: 0,
+    p: 0,
+    equation: baseEq,
+    substituted
   });
 
   const entries: readonly [string, number | null | undefined][] = [
-    ["V", input.v], ["I", input.i], ["R", input.r], ["P", input.p]
+    ["V", input.v],
+    ["I", input.i],
+    ["R", input.r],
+    ["P", input.p]
   ];
 
   for (const [name, val] of entries) {
     if (val === null || val === undefined) continue;
     if (!Number.isFinite(val)) return fail(`INVALID ${name} VALUE`, `CHECK ${name}`);
-    if (name === "R" && val === 0) return fail("0 \u03a9 DEAD SHORT \u2014 ENTER R > 0", "R = 0 \u03a9");
+    if (name === "R" && val === 0)
+      return fail("0 \u03a9 DEAD SHORT \u2014 ENTER R > 0", "R = 0 \u03a9");
     if (val <= 0) return fail(`${name} MUST BE > 0`, `${name} > 0`);
   }
 
-  const [hasV, hasI, hasR, hasP] = [input.v, input.i, input.r, input.p].map((x) => typeof x === "number" && Number.isFinite(x) && x > 0);
+  const [hasV, hasI, hasR, hasP] = [input.v, input.i, input.r, input.p].map(
+    (x) => typeof x === "number" && Number.isFinite(x) && x > 0
+  );
   const count = [hasV, hasI, hasR, hasP].filter(Boolean).length;
   if (count !== 2) {
-    return fail(count < 2 ? "ENTER ANY 2 POSITIVE VALUES" : "ENTER EXACTLY 2 VALUES", `${count} ENTERED`);
+    return fail(
+      count < 2 ? "ENTER ANY 2 POSITIVE VALUES" : "ENTER EXACTLY 2 VALUES",
+      `${count} ENTERED`
+    );
   }
 
   let v = input.v ?? 0;
@@ -82,27 +98,65 @@ export function solveOhmsLaw(input: OhmsLawInput): OhmsLawResult {
   let sub = "";
 
   const f = fmtScalar;
-  const subPair = (s1: string, lhs1: string, v1: number, u1: string, s2: string, lhs2: string, v2: number, u2: string): string =>
-    `${s1} = ${lhs1} = ${f(v1)} ${u1}   |   ${s2} = ${lhs2} = ${f(v2)} ${u2}`;
+  const subPair = (
+    s1: string,
+    lhs1: string,
+    v1: number,
+    u1: string,
+    s2: string,
+    lhs2: string,
+    v2: number,
+    u2: string
+  ): string => `${s1} = ${lhs1} = ${f(v1)} ${u1}   |   ${s2} = ${lhs2} = ${f(v2)} ${u2}`;
 
   if (hasV && hasI) {
-    r = v / i; p = v * i; eq = "R = V / I   |   P = V \u00d7 I";
+    r = v / i;
+    p = v * i;
+    eq = "R = V / I   |   P = V \u00d7 I";
     sub = subPair("R", `${f(v)} / ${f(i)}`, r, "\u03a9", "P", `${f(v)} \u00d7 ${f(i)}`, p, "W");
   } else if (hasV && hasR) {
-    i = v / r; p = (v * v) / r; eq = "I = V / R   |   P = V\u00b2 / R";
+    i = v / r;
+    p = (v * v) / r;
+    eq = "I = V / R   |   P = V\u00b2 / R";
     sub = subPair("I", `${f(v)} / ${f(r)}`, i, "A", "P", `${f(v)}\u00b2 / ${f(r)}`, p, "W");
   } else if (hasV && hasP) {
-    i = p / v; r = (v * v) / p; eq = "I = P / V   |   R = V\u00b2 / P";
+    i = p / v;
+    r = (v * v) / p;
+    eq = "I = P / V   |   R = V\u00b2 / P";
     sub = subPair("I", `${f(p)} / ${f(v)}`, i, "A", "R", `${f(v)}\u00b2 / ${f(p)}`, r, "\u03a9");
   } else if (hasI && hasR) {
-    v = i * r; p = i * i * r; eq = "V = I \u00d7 R   |   P = I\u00b2 \u00d7 R";
-    sub = subPair("V", `${f(i)} \u00d7 ${f(r)}`, v, "V", "P", `${f(i)}\u00b2 \u00d7 ${f(r)}`, p, "W");
+    v = i * r;
+    p = i * i * r;
+    eq = "V = I \u00d7 R   |   P = I\u00b2 \u00d7 R";
+    sub = subPair(
+      "V",
+      `${f(i)} \u00d7 ${f(r)}`,
+      v,
+      "V",
+      "P",
+      `${f(i)}\u00b2 \u00d7 ${f(r)}`,
+      p,
+      "W"
+    );
   } else if (hasI && hasP) {
-    v = p / i; r = p / (i * i); eq = "V = P / I   |   R = P / I\u00b2";
+    v = p / i;
+    r = p / (i * i);
+    eq = "V = P / I   |   R = P / I\u00b2";
     sub = subPair("V", `${f(p)} / ${f(i)}`, v, "V", "R", `${f(p)} / ${f(i)}\u00b2`, r, "\u03a9");
   } else {
-    v = Math.sqrt(p * r); i = Math.sqrt(p / r); eq = "V = \u221a(P \u00d7 R)   |   I = \u221a(P / R)";
-    sub = subPair("V", `\u221a(${f(p)} \u00d7 ${f(r)})`, v, "V", "I", `\u221a(${f(p)} / ${f(r)})`, i, "A");
+    v = Math.sqrt(p * r);
+    i = Math.sqrt(p / r);
+    eq = "V = \u221a(P \u00d7 R)   |   I = \u221a(P / R)";
+    sub = subPair(
+      "V",
+      `\u221a(${f(p)} \u00d7 ${f(r)})`,
+      v,
+      "V",
+      "I",
+      `\u221a(${f(p)} / ${f(r)})`,
+      i,
+      "A"
+    );
   }
 
   return { ok: true, v, i, r, p, equation: eq, substituted: sub };
@@ -139,7 +193,9 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       presetBar.refresh();
       recalcOhms();
     },
-    onDeleted: (deletedId) => { if (activePresetId === deletedId) activePresetId = ""; },
+    onDeleted: (deletedId) => {
+      if (activePresetId === deletedId) activePresetId = "";
+    },
     onClear: () => {
       activePresetId = "";
       vF.inputEl.value = "";
@@ -151,15 +207,29 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     },
     renderEditorFields: (host, existing) => {
       let isAc = existing?.ac === true;
-      const fName = numFld("inp-preset-elec-name", "BUS / PRESET NAME", "E.G. 270V DC", existing?.name ?? "", true, 32);
-      const fVolt = numFld("inp-preset-elec-v", "VOLTAGE (V)", "E.G. 28", existing ? fmtScalar(existing.voltage) : vF.inputEl.value);
+      const fName = numFld(
+        "inp-preset-elec-name",
+        "BUS / PRESET NAME",
+        "E.G. 270V DC",
+        existing?.name ?? "",
+        true,
+        32
+      );
+      const fVolt = numFld(
+        "inp-preset-elec-v",
+        "VOLTAGE (V)",
+        "E.G. 28",
+        existing ? fmtScalar(existing.voltage) : vF.inputEl.value
+      );
       const acSeg = createSegmentedPillBar<"dc" | "ac">(
         [
           { value: "dc", label: "DC BUS", id: "btn-preset-elec-dc" },
           { value: "ac", label: "AC (PF = 1.0)", id: "btn-preset-elec-ac" }
         ],
         isAc ? "ac" : "dc",
-        (next) => { isAc = next === "ac"; }
+        (next) => {
+          isAc = next === "ac";
+        }
       );
       host.append(fName.wrapEl, fVolt.wrapEl, acSeg.rowEl);
       return (): Omit<ElectricalPreset, "id"> | { readonly error: string } => {
@@ -183,9 +253,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     const enteredCount = vals.filter((x) => x !== null && Number.isFinite(x) && x > 0).length;
 
     const activePreset = presetBar.getActivePreset();
-    const acNote = activePreset?.ac || (vNum !== null && Math.abs(vNum - 115) < 1e-6)
-      ? "   [RESISTIVE LOAD / PF = 1.0]"
-      : "";
+    const acNote =
+      activePreset?.ac || (vNum !== null && Math.abs(vNum - 115) < 1e-6)
+        ? "   [RESISTIVE LOAD / PF = 1.0]"
+        : "";
 
     const res = solveOhmsLaw({ v: vNum, i: iNum, r: rNum, p: pNum });
     shell.setFormula(`${res.equation}${acNote}`, res.substituted);
@@ -226,9 +297,15 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       secondary.push({ label: "CURRENT (MA)", value: `${fmtSolved(res.i * 1000)} MA` });
     }
     if (res.r >= 1_000_000) {
-      secondary.push({ label: "RESISTANCE (M\u03a9)", value: `${fmtSolved(res.r / 1_000_000)} M\u03a9` });
+      secondary.push({
+        label: "RESISTANCE (M\u03a9)",
+        value: `${fmtSolved(res.r / 1_000_000)} M\u03a9`
+      });
     } else if (res.r >= 1_000) {
-      secondary.push({ label: "RESISTANCE (K\u03a9)", value: `${fmtSolved(res.r / 1_000)} K\u03a9` });
+      secondary.push({
+        label: "RESISTANCE (K\u03a9)",
+        value: `${fmtSolved(res.r / 1_000)} K\u03a9`
+      });
     }
 
     shell.setOutput({

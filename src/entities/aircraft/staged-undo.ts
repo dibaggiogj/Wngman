@@ -1,12 +1,23 @@
 import {
-  applyCowlDoorCardReset, getResolvedAircraftCowlCards, sortAircraftTimers,
-  type AircraftLotoItem, type AircraftSyncedSnapshot, type AircraftTabRecord,
-  type AircraftTimer, type CowlDoorState, type SyncedItemAttribution
+  applyCowlDoorCardReset,
+  getResolvedAircraftCowlCards,
+  sortAircraftTimers,
+  type AircraftLotoItem,
+  type AircraftSyncedSnapshot,
+  type AircraftTabRecord,
+  type AircraftTimer,
+  type CowlDoorState,
+  type SyncedItemAttribution
 } from "@entities/aircraft/model";
-import { nextMonotonicCowlKeyTs, type AircraftDeletedIdsInput } from "@entities/aircraft/outbox-merge";
+import {
+  nextMonotonicCowlKeyTs,
+  type AircraftDeletedIdsInput
+} from "@entities/aircraft/outbox-merge";
 import { removeAircraftPhotoBinary } from "@entities/aircraft/store-helpers";
 import {
-  clearSuppressedTimersForTail, stageSuppressedTimerId, unstageSuppressedTimerId
+  clearSuppressedTimersForTail,
+  stageSuppressedTimerId,
+  unstageSuppressedTimerId
 } from "@entities/aircraft/timers-attribution";
 import { LIMITS } from "@shared/config/constants";
 import { showToast } from "@shared/ui/toast-modal";
@@ -69,7 +80,10 @@ export function getStagedUndoAdapter(): StagedUndoStoreAdapter {
 
 const norm = (s: string): string => s.trim().toUpperCase();
 
-function getOrCreateTailBucket<V>(outer: Map<string, Map<string, V>>, tailRaw: string): Map<string, V> {
+function getOrCreateTailBucket<V>(
+  outer: Map<string, Map<string, V>>,
+  tailRaw: string
+): Map<string, V> {
   const tail = norm(tailRaw);
   let bucket = outer.get(tail);
   if (!bucket) {
@@ -79,7 +93,11 @@ function getOrCreateTailBucket<V>(outer: Map<string, Map<string, V>>, tailRaw: s
   return bucket;
 }
 
-function removeFromTailBucket<V>(outer: Map<string, Map<string, V>>, tailRaw: string, key: string): V | undefined {
+function removeFromTailBucket<V>(
+  outer: Map<string, Map<string, V>>,
+  tailRaw: string,
+  key: string
+): V | undefined {
   const tail = norm(tailRaw);
   const bucket = outer.get(tail);
   if (!bucket) return undefined;
@@ -147,7 +165,10 @@ export function retainStagedItemsInOutboundSnapshot(
     for (const entry of timerBucket.values()) {
       if (!matchTurn(entry.turnId)) continue;
       entry.syncedMidWindow = true;
-      if (!timers.some((t) => t.id === entry.timer.id) && timers.length < LIMITS.MAX_AIRCRAFT_TIMERS) {
+      if (
+        !timers.some((t) => t.id === entry.timer.id) &&
+        timers.length < LIMITS.MAX_AIRCRAFT_TIMERS
+      ) {
         timers.push(entry.timer);
       }
     }
@@ -159,7 +180,8 @@ export function retainStagedItemsInOutboundSnapshot(
     for (const entry of lotoBucket.values()) {
       if (!matchTurn(entry.turnId)) continue;
       entry.syncedMidWindow = true;
-      if (!loto.some((i) => i.id === entry.item.id)) loto = insertClamped(loto, entry.index, entry.item);
+      if (!loto.some((i) => i.id === entry.item.id))
+        loto = insertClamped(loto, entry.index, entry.item);
     }
   }
 
@@ -173,7 +195,11 @@ export function retainStagedItemsInOutboundSnapshot(
       if (!cowlDoorStates[cardId] || cowlDoorStates[cardId] === "untouched") {
         cowlDoorStates[cardId] = entry.prevState;
         if (entry.prevMeta) cowlDoorMeta[cardId] = entry.prevMeta;
-        if (entry.hadOpenedHistory && entry.openedHistoryLabel && !openedHistory.includes(entry.openedHistoryLabel)) {
+        if (
+          entry.hadOpenedHistory &&
+          entry.openedHistoryLabel &&
+          !openedHistory.includes(entry.openedHistoryLabel)
+        ) {
           openedHistory.push(entry.openedHistoryLabel);
         }
       }
@@ -250,8 +276,14 @@ const getAdapter = getStagedUndoAdapter;
 export async function stageAircraftTimerDelete(
   aircraftId: string,
   timerId: string
-): Promise<{ readonly timer: AircraftTimer; readonly tail: string; readonly turnId: string } | null> {
-  const box: { v: { readonly timer: AircraftTimer; readonly tail: string; readonly turnId: string } | null } = {
+): Promise<{
+  readonly timer: AircraftTimer;
+  readonly tail: string;
+  readonly turnId: string;
+} | null> {
+  const box: {
+    v: { readonly timer: AircraftTimer; readonly tail: string; readonly turnId: string } | null;
+  } = {
     v: null
   };
   await getAdapter().persistTab(
@@ -261,7 +293,11 @@ export async function stageAircraftTimerDelete(
       if (!timer) return null;
       const turnId = ac.turnId ?? "";
       stageSuppressedTimerId(ac.tail, timerId);
-      getOrCreateTailBucket(stagedTimersByTail, ac.tail).set(timerId, { timer, turnId, syncedMidWindow: false });
+      getOrCreateTailBucket(stagedTimersByTail, ac.tail).set(timerId, {
+        timer,
+        turnId,
+        syncedMidWindow: false
+      });
       box.v = { timer, tail: ac.tail, turnId };
       return { ...ac, timers: ac.timers.filter((t) => t.id !== timerId) };
     },
@@ -275,7 +311,10 @@ const isSameTurn = (ac: AircraftTabRecord, expectedTurnId: string): boolean =>
   !expectedTurnId || !ac.turnId || ac.turnId === expectedTurnId;
 
 export async function restoreStagedAircraftTimer(
-  aircraftId: string, expectedTurnId: string, tailRaw: string, timer: AircraftTimer
+  aircraftId: string,
+  expectedTurnId: string,
+  tailRaw: string,
+  timer: AircraftTimer
 ): Promise<boolean> {
   const { getById, persistTab } = getAdapter();
   unstageSuppressedTimerId(tailRaw, timer.id);
@@ -303,7 +342,10 @@ export async function restoreStagedAircraftTimer(
 }
 
 export async function commitStagedAircraftTimerDelete(
-  aircraftId: string, expectedTurnId: string, tailRaw: string, timerId: string
+  aircraftId: string,
+  expectedTurnId: string,
+  tailRaw: string,
+  timerId: string
 ): Promise<void> {
   unstageSuppressedTimerId(tailRaw, timerId);
   removeFromTailBucket(stagedTimersByTail, tailRaw, timerId);
@@ -313,7 +355,12 @@ export async function commitStagedAircraftTimerDelete(
       if (!isSameTurn(ac, expectedTurnId)) return null;
       const now = Date.now();
       return {
-        tab: { ...ac, timers: ac.timers.filter((t) => t.id !== timerId), lastActionAt: now, updatedAt: now },
+        tab: {
+          ...ac,
+          timers: ac.timers.filter((t) => t.id !== timerId),
+          lastActionAt: now,
+          updatedAt: now
+        },
         deletedIds: { timers: [timerId] }
       };
     },
@@ -322,7 +369,10 @@ export async function commitStagedAircraftTimerDelete(
   );
 }
 
-export async function stageAircraftLotoDeleteWithUndo(aircraftId: string, lotoId: string): Promise<boolean> {
+export async function stageAircraftLotoDeleteWithUndo(
+  aircraftId: string,
+  lotoId: string
+): Promise<boolean> {
   const { getById, persistTab } = getAdapter();
   const ac = getById(aircraftId);
   const idx = ac ? ac.loto.findIndex((i) => i.id === lotoId) : -1;
@@ -330,12 +380,24 @@ export async function stageAircraftLotoDeleteWithUndo(aircraftId: string, lotoId
   const item = ac.loto[idx]!;
   const tail = ac.tail;
   const expectedTurnId = ac.turnId ?? "";
-  getOrCreateTailBucket(stagedLotoByTail, tail).set(item.id, { item, index: idx, turnId: expectedTurnId, syncedMidWindow: false });
-  await persistTab(aircraftId, (cur) => ({ ...cur, loto: cur.loto.filter((i) => i.id !== lotoId) }), "loto_delete_staged", false);
+  getOrCreateTailBucket(stagedLotoByTail, tail).set(item.id, {
+    item,
+    index: idx,
+    turnId: expectedTurnId,
+    syncedMidWindow: false
+  });
+  await persistTab(
+    aircraftId,
+    (cur) => ({ ...cur, loto: cur.loto.filter((i) => i.id !== lotoId) }),
+    "loto_delete_staged",
+    false
+  );
 
   showGlobalUndoToast({
     actionLabel: "REMOVING",
-    itemTitle: item.location ? `${item.location} — ${item.description}` : item.description || "LOTO ITEM",
+    itemTitle: item.location
+      ? `${item.location} — ${item.description}`
+      : item.description || "LOTO ITEM",
     originTailId: aircraftId,
     onCommit: async () => {
       removeFromTailBucket(stagedLotoByTail, tail, item.id);
@@ -345,7 +407,12 @@ export async function stageAircraftLotoDeleteWithUndo(aircraftId: string, lotoId
           if (!isSameTurn(latest, expectedTurnId)) return null;
           const now = Date.now();
           return {
-            tab: { ...latest, loto: latest.loto.filter((i) => i.id !== item.id), lastActionAt: now, updatedAt: now },
+            tab: {
+              ...latest,
+              loto: latest.loto.filter((i) => i.id !== item.id),
+              lastActionAt: now,
+              updatedAt: now
+            },
             deletedIds: { loto: [item.id] }
           };
         },
@@ -369,7 +436,10 @@ export async function stageAircraftLotoDeleteWithUndo(aircraftId: string, lotoId
   return true;
 }
 
-export async function stageAircraftCowlResetWithUndo(aircraftId: string, cardId: string): Promise<boolean> {
+export async function stageAircraftCowlResetWithUndo(
+  aircraftId: string,
+  cardId: string
+): Promise<boolean> {
   const { persistTab } = getAdapter();
   const box: { v: StagedCowlEntry | null } = { v: null };
   await persistTab(
@@ -390,7 +460,12 @@ export async function stageAircraftCowlResetWithUndo(aircraftId: string, cardId:
       getOrCreateTailBucket(stagedCowlsByTail, ac.tail).set(cardId, entry);
       box.v = entry;
       const r = applyCowlDoorCardReset(ac, cardId);
-      return { ...ac, cowlDoorStates: r.nextStates, cowlDoorMeta: r.nextMeta, openedHistory: r.nextOpenedHistory };
+      return {
+        ...ac,
+        cowlDoorStates: r.nextStates,
+        cowlDoorMeta: r.nextMeta,
+        openedHistory: r.nextOpenedHistory
+      };
     },
     "cowl_reset_staged",
     false
@@ -407,7 +482,8 @@ export async function stageAircraftCowlResetWithUndo(aircraftId: string, cardId:
     return cur;
   };
   const canApply = (latest: AircraftTabRecord): boolean =>
-    isSameTurn(latest, staged.turnId) && (latest.cowlDoorStates[cardId] ?? "untouched") === "untouched";
+    isSameTurn(latest, staged.turnId) &&
+    (latest.cowlDoorStates[cardId] ?? "untouched") === "untouched";
 
   showGlobalUndoToast({
     actionLabel: "RESETTING",
@@ -419,10 +495,21 @@ export async function stageAircraftCowlResetWithUndo(aircraftId: string, cardId:
         aircraftId,
         (latest) => {
           if (!canApply(latest)) return null;
-          const now = nextMonotonicCowlKeyTs(latest, [cardId], Math.max(Date.now(), Number(staged.prevMeta?.updatedAt) || 0));
+          const now = nextMonotonicCowlKeyTs(
+            latest,
+            [cardId],
+            Math.max(Date.now(), Number(staged.prevMeta?.updatedAt) || 0)
+          );
           const r = applyCowlDoorCardReset(latest, cardId);
           return {
-            tab: { ...latest, cowlDoorStates: r.nextStates, cowlDoorMeta: r.nextMeta, openedHistory: r.nextOpenedHistory, lastActionAt: now, updatedAt: now },
+            tab: {
+              ...latest,
+              cowlDoorStates: r.nextStates,
+              cowlDoorMeta: r.nextMeta,
+              openedHistory: r.nextOpenedHistory,
+              lastActionAt: now,
+              updatedAt: now
+            },
             deletedIds: { cowls: { [cardId]: now } }
           };
         },
@@ -459,14 +546,26 @@ export async function stageAircraftCowlResetWithUndo(aircraftId: string, cardId:
   return true;
 }
 
-export async function stageAircraftPhotoDeleteWithUndo(aircraftId: string, photoId: string): Promise<boolean> {
+export async function stageAircraftPhotoDeleteWithUndo(
+  aircraftId: string,
+  photoId: string
+): Promise<boolean> {
   const { getById, persistTab } = getAdapter();
   const ac = getById(aircraftId);
   const idx = ac ? ac.photos.findIndex((p) => p.id === photoId) : -1;
   if (!ac || idx === -1) return false;
   const meta = ac.photos[idx]!;
   const expectedTurnId = ac.turnId ?? "";
-  await persistTab(aircraftId, (cur) => ({ ...cur, photos: cur.photos.filter((p) => p.id !== photoId), updatedAt: Date.now() }), "ac_photo_delete_staged", false);
+  await persistTab(
+    aircraftId,
+    (cur) => ({
+      ...cur,
+      photos: cur.photos.filter((p) => p.id !== photoId),
+      updatedAt: Date.now()
+    }),
+    "ac_photo_delete_staged",
+    false
+  );
 
   showGlobalUndoToast({
     actionLabel: "REMOVING",
@@ -483,7 +582,11 @@ export async function stageAircraftPhotoDeleteWithUndo(aircraftId: string, photo
             ? null
             : latest.photos.some((p) => p.id === meta.id)
               ? latest
-              : { ...latest, photos: insertClamped(latest.photos, idx, meta), updatedAt: Date.now() },
+              : {
+                  ...latest,
+                  photos: insertClamped(latest.photos, idx, meta),
+                  updatedAt: Date.now()
+                },
         "ac_photo_delete_undone",
         false
       );

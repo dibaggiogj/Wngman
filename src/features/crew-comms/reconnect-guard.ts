@@ -184,11 +184,7 @@ async function runSingleHttpConnectivityProbe(): Promise<{
       }
 
       haltedByProbe = true;
-      if (
-        err instanceof ApiError &&
-        err.code === "CAPTIVE_PORTAL_HTML" &&
-        !captiveToastShown
-      ) {
+      if (err instanceof ApiError && err.code === "CAPTIVE_PORTAL_HTML" && !captiveToastShown) {
         captiveToastShown = true;
         showToast("NETWORK SIGN-IN DETECTED — LOCAL DATA SAFE", "info");
       }
@@ -228,10 +224,12 @@ export async function evaluateWebSocketCloseRetry(
   return { shouldScheduleRetry: true, retryDelayMs: delayMs };
 }
 
-export async function triggerManualCrewSync(options: {
-  readonly nowMs?: number;
-  readonly instantSpinStop?: boolean;
-} = {}): Promise<ManualSyncResult> {
+export async function triggerManualCrewSync(
+  options: {
+    readonly nowMs?: number;
+    readonly instantSpinStop?: boolean;
+  } = {}
+): Promise<ManualSyncResult> {
   if (!isProfileUnlocked() || !hasCrewAccess()) {
     return { executed: false, reason: "locked" };
   }
@@ -266,19 +264,14 @@ export async function triggerManualCrewSync(options: {
   try {
     if (callbacks) {
       await callbacks.flushPatches();
-      await Promise.allSettled([
-        callbacks.syncOpenAircraft(),
-        callbacks.pollRoomStatuses()
-      ]);
+      await Promise.allSettled([callbacks.syncOpenAircraft(), callbacks.pollRoomStatuses()]);
       if (hasCrewAccess()) {
         callbacks.reconnectSockets();
       }
     }
   } finally {
     const elapsed = Date.now() - startedAt;
-    const remaining = options.instantSpinStop
-      ? 0
-      : Math.max(0, MIN_SPIN_FEEDBACK_MS - elapsed);
+    const remaining = options.instantSpinStop ? 0 : Math.max(0, MIN_SPIN_FEEDBACK_MS - elapsed);
     if (remaining <= 0) {
       syncSpinning = false;
       notifySyncUiStateChanged();

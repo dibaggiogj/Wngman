@@ -1,10 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company Profile, Unified Fleet (TAIL ROSTER | ETOPS), Pre-Lock Onboarding, Priority-1 Lookup & Live ETOPS SIGNIFICANT", () => {
   test("authors 7-tab Company Master Pack in /#studio (COMPANY PROFILE, CSV/TSV TAIL ROSTER with C-FGDT, ETOPS preset, ETOPS-scoped Doc & ETOPS SIGNIFICANT Task), installs pre-lock on blank PROFILE, verifies Priority-1 HOME lookup, QUICK REF/TASKS filtering, LIBRARY SORT: ETOPS, deferred 5s UNDO ETOPS SIGNIFICANT across 5 viewports x 3 themes, and NO ETOPS v2 unlock preserving SHOW", async ({
@@ -39,17 +35,13 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#btn-studio-theme-dark")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-light")).toBeVisible();
     await expect(page.locator("#btn-studio-theme-stealth")).toBeVisible();
-    await expect(
-      page.locator("#studio-root").getByRole("button", { name: "RED" })
-    ).toHaveCount(0);
+    await expect(page.locator("#studio-root").getByRole("button", { name: "RED" })).toHaveCount(0);
 
     await page.click("#btn-studio-start-new");
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
 
     // Verify all 7 CREATE sub-tabs in exact order
-    const tabLabels = await page
-      .locator("#studio-tabs-bar .studio-tab-btn")
-      .allTextContents();
+    const tabLabels = await page.locator("#studio-tabs-bar .studio-tab-btn").allTextContents();
     expect(tabLabels).toEqual([
       "COMPANY PROFILE",
       "FLEET",
@@ -62,27 +54,17 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     ]);
 
     // 1A. Tab 1 — COMPANY PROFILE: PACK NAME, PACK ID, MY FLEETS, CARRIER FILTER
-    await expect(
-      page.locator("#studio-company-meta-section")
-    ).toBeVisible();
+    await expect(page.locator("#studio-company-meta-section")).toBeVisible();
     await page.fill("#inp-studio-profile-pack-name", "apex line etops");
     await page.fill("#inp-studio-profile-pack-id", "apex-line-etops");
     await page.locator("#inp-studio-profile-pack-id").dispatchEvent("change");
-    await expect(page.locator("#studio-pack-name-readout")).toHaveText(
-      "APEX LINE ETOPS"
-    );
+    await expect(page.locator("#studio-pack-name-readout")).toHaveText("APEX LINE ETOPS");
 
     await page.selectOption("#sel-studio-carrier-filter", "AA");
     const profileFleetsSec = page.locator("#studio-company-fleets-section");
-    await profileFleetsSec
-      .getByRole("button", { name: "737-800", exact: true })
-      .click();
-    await profileFleetsSec
-      .getByRole("button", { name: "737-MAX 8", exact: true })
-      .click();
-    await expect(page.locator("#studio-root")).toContainText(
-      "Last Name, First Initial, Station"
-    );
+    await profileFleetsSec.getByRole("button", { name: "737-800", exact: true }).click();
+    await profileFleetsSec.getByRole("button", { name: "737-MAX 8", exact: true }).click();
+    await expect(page.locator("#studio-root")).toContainText("Last Name, First Initial, Station");
 
     // 1B. Verify FLEET hides ETOPS sub-tab bar & ETOPS controls while ETOPS DISABLED, then enable ETOPS in COMPANY PROFILE
     await page.click("#btn-studio-tab-fleet");
@@ -99,9 +81,10 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#studio-etops-preset-notice")).toHaveText(
       "COMMON ETOPS ATA PRESET — EDIT TO MATCH OPERATOR ESSL / CMP"
     );
-    await expect(
-      page.locator('#studio-etops-ata-grid [data-etops-ata="79"]')
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('#studio-etops-ata-grid [data-etops-ata="79"]')).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
 
     await page.click("#btn-studio-fleet-subtab-roster");
     // Verify FLEET TYPE dropdown is scoped to companyFleets[] (737-800, 737-MAX 8)
@@ -114,10 +97,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.click("#btn-studio-roster-bulk-import");
     const bulkModal = page.locator('[data-modal-id="modal_studio_bulk_fleet"]');
     await expect(bulkModal).toBeVisible();
-    await page.fill(
-      "#inp-studio-fleet-bulk-paste",
-      "N11111, 111, UNKNOWN-FLEET, YES"
-    );
+    await page.fill("#inp-studio-fleet-bulk-paste", "N11111, 111, UNKNOWN-FLEET, YES");
     await expect(page.locator("#btn-studio-fleet-bulk-confirm")).toBeDisabled();
 
     await page.fill(
@@ -129,9 +109,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
         "C-FGDT, 3501, 737-MAX 8, Y"
       ].join("\n")
     );
-    await expect(page.locator("#studio-fleet-bulk-status")).toContainText(
-      "3 VALID • 0 ERROR(S)"
-    );
+    await expect(page.locator("#studio-fleet-bulk-status")).toContainText("3 VALID • 0 ERROR(S)");
     await page.click("#btn-studio-fleet-bulk-confirm");
     await expect(bulkModal).toHaveCount(0);
 
@@ -146,9 +124,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       "2 OF 3 ROSTER TAILS FLAGGED ETOPS"
     );
     await page.click("#btn-studio-view-etops-tails");
-    await expect(
-      page.locator("#studio-fleet-roster-table [data-roster-tail]")
-    ).toHaveCount(2);
+    await expect(page.locator("#studio-fleet-roster-table [data-roster-tail]")).toHaveCount(2);
 
     // 1C. Tab 3 — DOCUMENTS: ETOPS-only card, NON-ETOPS-only card, and GENERAL (NON-FLEET) card
     await page.click("#btn-studio-tab-documents");
@@ -156,25 +132,20 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await page.fill("#inp-studio-doc-title", "ETOPS FUEL CROSSFEED CHECK");
     await page.selectOption("#sel-studio-doc-ata", "28 FUEL");
     // GENERAL (NON-FLEET) hides ETOPS scope chips; selecting 737-MAX 8 reveals them (both ON by default)
-    await expect(
-      page.locator("#studio-doc-etops-scope-group")
-    ).toHaveCount(0);
+    await expect(page.locator("#studio-doc-etops-scope-group")).toHaveCount(0);
     await page
       .locator(".studio-fleet-selector")
       .getByRole("button", { name: "737-MAX 8", exact: true })
       .click();
-    await expect(
-      page.locator("#studio-doc-etops-scope-group")
-    ).toBeVisible();
+    await expect(page.locator("#studio-doc-etops-scope-group")).toBeVisible();
     // Never render ETOPS SIGNIFICANT on DOCUMENTS
-    await expect(
-      page.locator("#studio-task-etops-significant-box")
-    ).toHaveCount(0);
+    await expect(page.locator("#studio-task-etops-significant-box")).toHaveCount(0);
     // Uncheck NON-ETOPS -> ETOPS ONLY; attempting to also uncheck ETOPS is blocked with toast
     await page.click("#btn-studio-doc-scope-non-etops");
-    await expect(
-      page.locator("#btn-studio-doc-scope-non-etops")
-    ).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#btn-studio-doc-scope-non-etops")).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
     await page.click("#btn-studio-doc-scope-etops");
     await expect(page.locator("#btn-studio-doc-scope-etops")).toHaveAttribute(
       "aria-pressed",
@@ -194,10 +165,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       .getByRole("button", { name: "737-MAX 8", exact: true })
       .click();
     await page.click("#btn-studio-doc-scope-etops");
-    await page.fill(
-      "#inp-studio-card-body",
-      "STANDARD NON-ETOPS TURNAROUND SERVICING CHECK."
-    );
+    await page.fill("#inp-studio-card-body", "STANDARD NON-ETOPS TURNAROUND SERVICING CHECK.");
 
     // 1D. Tab 4 — TASKS: shared ETOPS SIGNIFICANT task (ATA 79) + ETOPS ONLY task
     await page.click("#btn-studio-tab-tasks");
@@ -210,21 +178,15 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       .click();
 
     // Full-text ETOPS SIGNIFICANT visible with live AUTO: YES (ATA 79)
-    await expect(
-      page.locator("#studio-task-etops-significant-box")
-    ).toContainText("ETOPS SIGNIFICANT");
-    await expect(page.locator("#studio-task-etops-sig-status")).toContainText(
-      "AUTO: YES (ATA 79)"
+    await expect(page.locator("#studio-task-etops-significant-box")).toContainText(
+      "ETOPS SIGNIFICANT"
     );
+    await expect(page.locator("#studio-task-etops-sig-status")).toContainText("AUTO: YES (ATA 79)");
     // Unchecking [ ETOPS ] hides ETOPS SIGNIFICANT completely; re-checking restores it
     await page.click("#btn-studio-task-scope-etops");
-    await expect(
-      page.locator("#studio-task-etops-significant-box")
-    ).toHaveCount(0);
+    await expect(page.locator("#studio-task-etops-significant-box")).toHaveCount(0);
     await page.click("#btn-studio-task-scope-etops");
-    await expect(
-      page.locator("#studio-task-etops-significant-box")
-    ).toBeVisible();
+    await expect(page.locator("#studio-task-etops-significant-box")).toBeVisible();
 
     await page.selectOption("#sel-studio-task-loto-type", "cb");
     await page.fill("#inp-studio-task-loto-loc", "P6-2 A1");
@@ -291,10 +253,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     }
 
     const studioTrace = await page.evaluate(async () => {
-      const dbs =
-        typeof indexedDB.databases === "function"
-          ? await indexedDB.databases()
-          : [];
+      const dbs = typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
       return {
         ls: Object.keys(localStorage),
         ss: Object.keys(sessionStorage),
@@ -329,9 +288,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#prof-first-initial")).toBeVisible();
     await expect(page.locator("#prof-station")).toBeVisible();
     await expect(page.locator("#profile-company-pack-card")).toBeVisible();
-    await expect(
-      page.locator("#btn-profile-scan-company-pack-qr")
-    ).toBeVisible();
+    await expect(page.locator("#btn-profile-scan-company-pack-qr")).toBeVisible();
 
     const packChooserPromise = page.waitForEvent("filechooser");
     await page.click("#btn-profile-import-company-pack");
@@ -342,22 +299,20 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
       buffer: zipBuffer
     });
 
-    const previewModal = page.locator(
-      '[data-modal-id="company-pack-preview-modal"]'
-    );
+    const previewModal = page.locator('[data-modal-id="company-pack-preview-modal"]');
     await expect(previewModal).toBeVisible();
-    await expect(
-      page.locator("#company-pack-preview-profile")
-    ).toContainText("OPERATED FLEETS: 737-800, 737-MAX 8");
-    await expect(
-      page.locator("#company-pack-preview-profile")
-    ).toContainText("AMERICAN AIRLINES (AA)");
-    await expect(
-      page.locator("#company-pack-preview-profile")
-    ).toContainText("FLEET ROSTER: 3 TAILS");
-    await expect(
-      page.locator("#company-pack-preview-profile")
-    ).toContainText("ETOPS BY TAIL NUMBER (2 FLAGGED)");
+    await expect(page.locator("#company-pack-preview-profile")).toContainText(
+      "OPERATED FLEETS: 737-800, 737-MAX 8"
+    );
+    await expect(page.locator("#company-pack-preview-profile")).toContainText(
+      "AMERICAN AIRLINES (AA)"
+    );
+    await expect(page.locator("#company-pack-preview-profile")).toContainText(
+      "FLEET ROSTER: 3 TAILS"
+    );
+    await expect(page.locator("#company-pack-preview-profile")).toContainText(
+      "ETOPS BY TAIL NUMBER (2 FLAGGED)"
+    );
 
     await page.click("#btn-company-pack-install");
     await expect(page.locator("#company-pack-complete-banner")).toBeVisible();
@@ -380,17 +335,11 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     // 2A. Priority-1 HOME search: non-matching nose "963" & foreign "C-FGDT" / "3501"
     await page.click("#rail-btn-home");
     await page.fill("#home-tail-input", "963");
-    await expect(
-      page.locator(".tail-match-btn").first()
-    ).toContainText("N8712M");
-    await expect(
-      page.locator(".tail-match-btn").first()
-    ).toContainText("NOSE 963");
+    await expect(page.locator(".tail-match-btn").first()).toContainText("N8712M");
+    await expect(page.locator(".tail-match-btn").first()).toContainText("NOSE 963");
 
     await page.fill("#home-tail-input", "3501");
-    await expect(
-      page.locator(".tail-match-btn").first()
-    ).toContainText("C-FGDT");
+    await expect(page.locator(".tail-match-btn").first()).toContainText("C-FGDT");
     await page.fill("#home-tail-input", "C-FGDT");
     const cfgdtMatch = page.locator(".tail-match-btn").first();
     await expect(cfgdtMatch).toContainText("C-FGDT");
@@ -399,12 +348,8 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await cfgdtMatch.click();
 
     // Auto-initialized FLEET TYPE (737-MAX 8) + ETOPS on AIRCRAFT OVERVIEW (still 1-tap overridable)
-    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
-      "C-FGDT"
-    );
-    await expect(page.locator("#btn-ac-identity-fleet")).toHaveText(
-      "737-MAX 8"
-    );
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("C-FGDT");
+    await expect(page.locator("#btn-ac-identity-fleet")).toHaveText("737-MAX 8");
     const etopsChip = page.locator("#page-overview .etops-flag");
     await expect(etopsChip).toHaveText("ETOPS");
     await etopsChip.click();
@@ -413,29 +358,17 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(etopsChip).toHaveText("ETOPS");
 
     // 2B. Automatic QUICK REF & Aircraft TASKS filtering + main LIBRARY SORT: ETOPS
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
     await page.click("#btn-ac-quickref-sort"); // SORT: A-Z flat view
-    await expect(page.locator("#page-quickref")).toContainText(
-      "ETOPS FUEL CROSSFEED CHECK"
-    );
-    await expect(page.locator("#page-quickref")).not.toContainText(
-      "DOMESTIC FLUID CHECK"
-    );
+    await expect(page.locator("#page-quickref")).toContainText("ETOPS FUEL CROSSFEED CHECK");
+    await expect(page.locator("#page-quickref")).not.toContainText("DOMESTIC FLUID CHECK");
     await page.click("#page-quickref .btn-back-ov");
 
     // Toggle to NON-ETOPS -> QUICK REF automatically swaps to NON-ETOPS ONLY + ALL
     await etopsChip.click();
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" })
-      .click();
-    await expect(page.locator("#page-quickref")).toContainText(
-      "DOMESTIC FLUID CHECK"
-    );
-    await expect(page.locator("#page-quickref")).not.toContainText(
-      "ETOPS FUEL CROSSFEED CHECK"
-    );
+    await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
+    await expect(page.locator("#page-quickref")).toContainText("DOMESTIC FLUID CHECK");
+    await expect(page.locator("#page-quickref")).not.toContainText("ETOPS FUEL CROSSFEED CHECK");
     await page.click("#page-quickref .btn-back-ov");
     await etopsChip.click();
     await expect(etopsChip).toHaveText("ETOPS");
@@ -456,16 +389,10 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
 
     // 2C. Live ETOPS SIGNIFICANT task load: deferred 5s UNDO abort, then Flush-on-Proceed commit
     await page.locator("#rail-ac-list .rail-ac-btn", { hasText: "C-FGDT" }).click();
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "TASKS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await page.click("#btn-ac-tasks-sort"); // SORT: A-Z flat view
-    await expect(page.locator("#page-routines")).toContainText(
-      "ENG #1 IDG OIL FILTER"
-    );
-    await expect(page.locator("#page-routines")).toContainText(
-      "ETOPS APU AUTO-START"
-    );
+    await expect(page.locator("#page-routines")).toContainText("ENG #1 IDG OIL FILTER");
+    await expect(page.locator("#page-routines")).toContainText("ETOPS APU AUTO-START");
 
     // Tap task -> returns to OVERVIEW with 5s UNDO toast; ETOPS SIGNIFICANT not committed yet!
     await page
@@ -478,29 +405,21 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#ac-overview-etops-significant")).toBeHidden();
 
     // Load again and commit via Flush-on-Proceed by tapping LOTO button
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "TASKS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await page
       .locator("#page-routines .routine-task-card", {
         hasText: "ENG #1 IDG OIL FILTER"
       })
       .click();
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "LOTO" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
 
     await expect(page.locator("#loto-etops-significant")).toBeVisible();
-    await expect(page.locator("#loto-etops-significant")).toContainText(
-      "ETOPS SIGNIFICANT"
-    );
+    await expect(page.locator("#loto-etops-significant")).toContainText("ETOPS SIGNIFICANT");
     await expect(page.locator("#page-loto")).not.toContainText("_ETOPS_SIG");
 
     await page.click("#page-loto .btn-back-ov");
     await expect(page.locator("#ac-overview-etops-significant")).toBeVisible();
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await expect(page.locator("#cowls-etops-significant")).toBeVisible();
     await page.click("#page-cowls .btn-back-ov");
 
@@ -508,9 +427,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     for (const theme of ["dark", "light", "stealth"] as const) {
       await page.click("#rail-btn-profile");
       await page.click(`#btn-theme-${theme}`);
-      await page
-        .locator("#rail-ac-list .rail-ac-btn", { hasText: "C-FGDT" })
-        .click();
+      await page.locator("#rail-ac-list .rail-ac-btn", { hasText: "C-FGDT" }).click();
       for (const vp of [
         { width: 360, height: 800 },
         { width: 390, height: 844 },
@@ -538,17 +455,13 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
 
     // Auto-clear back to calm ETOPS once stamped LOTO & Cowl/Door items are verified/closed
     await page.setViewportSize({ width: 834, height: 1194 });
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "LOTO" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
     await page.click("#page-loto .btn-success.btn-full");
     await page.getByRole("button", { name: "VERIFY ALL", exact: true }).click();
     // Cowl is still open -> ETOPS SIGNIFICANT stays active until cowl is also latched
     await expect(page.locator("#ac-overview-etops-significant")).toBeVisible();
 
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await page.click("#page-cowls .btn-success.btn-full");
     await page.getByRole("button", { name: "VERIFY ALL", exact: true }).click();
     await expect(page.locator("#ac-overview-etops-significant")).toBeHidden();
@@ -557,27 +470,20 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     // Shared task on NON-ETOPS tail stays 100% quiet/unlit
     await etopsChip.click();
     await expect(etopsChip).toHaveText("NON-ETOPS");
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "TASKS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await page
       .locator("#page-routines .routine-task-card", {
         hasText: "ENG #1 IDG OIL FILTER"
       })
       .click();
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "LOTO" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
     await expect(page.locator("#loto-etops-significant")).toBeHidden();
     await page.click("#page-loto .btn-back-ov");
     await expect(page.locator("#ac-overview-etops-significant")).toBeHidden();
 
     // 2D. Install NO ETOPS v2 pack over ETOPS v1 pack: preserves mechanic identity & releases ETOPS lock while keeping SHOW active (freely toggleable)
     await page.click("#rail-btn-profile");
-    await expect(page.locator("#btn-etops-control-hide")).toHaveAttribute(
-      "aria-disabled",
-      "true"
-    );
+    await expect(page.locator("#btn-etops-control-hide")).toHaveAttribute("aria-disabled", "true");
     await expect(page.locator("#profile-etops-pack-lock-note")).toBeVisible();
     const v2ChooserPromise = page.waitForEvent("filechooser");
     await page.click("#btn-workspace-restore-backup");
@@ -594,9 +500,7 @@ test.describe("DownLock HUD Build Queue #16C — DownLock Studio 7-Tab Company P
     await expect(page.locator("#prof-first-initial")).toHaveValue("K");
     await expect(page.locator("#prof-station")).toHaveValue("DFW");
     await expect(page.locator("#btn-etops-control-show")).toHaveClass(/active/);
-    await expect(page.locator("#btn-etops-control-hide")).not.toHaveAttribute(
-      "aria-disabled"
-    );
+    await expect(page.locator("#btn-etops-control-hide")).not.toHaveAttribute("aria-disabled");
     await expect(page.locator("#profile-etops-pack-lock-note")).toBeHidden();
 
     // Active ETOPS tail keeps chip visible until mechanic manually toggles HIDE

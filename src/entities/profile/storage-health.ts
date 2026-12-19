@@ -1,8 +1,4 @@
-import {
-  getProfile,
-  isProfileUnlocked,
-  type ProfilePreferences
-} from "@entities/profile/store";
+import { getProfile, isProfileUnlocked, type ProfilePreferences } from "@entities/profile/store";
 import { IDB_STORES } from "@shared/config/constants";
 import {
   registerStorageDiagnosticsProvider,
@@ -161,8 +157,7 @@ export async function probeStorageEnvironment(): Promise<StorageEnvironmentSnaps
     }
   }
 
-  const usedMb =
-    usageBytes !== null ? (usageBytes / (1024 * 1024)).toFixed(1) : "UNKNOWN";
+  const usedMb = usageBytes !== null ? (usageBytes / (1024 * 1024)).toFixed(1) : "UNKNOWN";
   const quotaRatio =
     usageBytes !== null && quotaBytes !== null && quotaBytes > 0
       ? Math.min(1, Math.max(0, usageBytes / quotaBytes))
@@ -254,9 +249,7 @@ export async function markDurableUnsavedChange(delta = 1): Promise<void> {
   });
 }
 
-export async function runWithUnsavedTrackingSuspended<T>(
-  fn: () => Promise<T>
-): Promise<T> {
+export async function runWithUnsavedTrackingSuspended<T>(fn: () => Promise<T>): Promise<T> {
   trackingSuspendedCount += 1;
   try {
     return await fn();
@@ -268,9 +261,7 @@ export async function runWithUnsavedTrackingSuspended<T>(
   }
 }
 
-export async function recordCompletedFullBackup(
-  nowMs = Date.now()
-): Promise<void> {
+export async function recordCompletedFullBackup(nowMs = Date.now()): Promise<void> {
   lastDurableProfileSig = computeDurableProfileSignature(getProfile());
   await persistRecord({
     ...cachedRecord,
@@ -281,10 +272,7 @@ export async function recordCompletedFullBackup(
   });
 }
 
-export function computeEndOfLocalStationDayMs(
-  stationRaw: string,
-  nowMs = Date.now()
-): number {
+export function computeEndOfLocalStationDayMs(stationRaw: string, nowMs = Date.now()): number {
   const tz = getStationTimezone(stationRaw);
   if (tz) {
     try {
@@ -314,17 +302,12 @@ export function computeEndOfLocalStationDayMs(
   return endLocal.getTime();
 }
 
-export function computeGraveyardShiftSilenceUntil(
-  stationRaw: string,
-  nowMs = Date.now()
-): number {
+export function computeGraveyardShiftSilenceUntil(stationRaw: string, nowMs = Date.now()): number {
   const endOfStationDay = computeEndOfLocalStationDayMs(stationRaw, nowMs);
   return Math.max(endOfStationDay, nowMs + GRAVEYARD_SHIFT_MIN_SILENCE_MS);
 }
 
-export async function dismissBackupStripForShift(
-  nowMs = Date.now()
-): Promise<number> {
+export async function dismissBackupStripForShift(nowMs = Date.now()): Promise<number> {
   const untilMs = computeGraveyardShiftSilenceUntil(getProfile().station, nowMs);
   await persistRecord({
     ...cachedRecord,
@@ -350,8 +333,7 @@ export function shouldShowInstallSoftGate(
   env: StorageEnvironmentSnapshot = getCachedStorageEnvironment()
 ): boolean {
   const { platform } = env;
-  const isMobileOrTablet =
-    platform.isIos || platform.isIpad || platform.isAndroid;
+  const isMobileOrTablet = platform.isIos || platform.isIpad || platform.isAndroid;
   if (!isMobileOrTablet || platform.isStandalone) return false;
   if (isProfileUnlocked()) return false;
   return !cachedRecord.softGateBypassed;
@@ -377,10 +359,7 @@ export function shouldShowRiskBasedBackupStrip(
   return nowMs - cachedRecord.lastBackupAt >= BACKUP_NUDGE_INTERVAL_MS;
 }
 
-export function formatLastBackupDaysAgo(
-  lastBackupAt: number,
-  nowMs = Date.now()
-): string {
+export function formatLastBackupDaysAgo(lastBackupAt: number, nowMs = Date.now()): string {
   if (!Number.isFinite(lastBackupAt) || lastBackupAt <= 0) return "NEVER";
   const days = Math.max(0, Math.floor((nowMs - lastBackupAt) / 86_400_000));
   return String(days);
@@ -390,11 +369,13 @@ export function computeStorageHealthIndicator(
   env: StorageEnvironmentSnapshot = getCachedStorageEnvironment(),
   record: StorageHealthRecord = cachedRecord
 ): StorageHealthIndicator {
-  const ind = (
-    tone: StorageHealthTone,
-    label: string,
-    detail: string
-  ): StorageHealthIndicator => ({ tone, label, detail, env, record });
+  const ind = (tone: StorageHealthTone, label: string, detail: string): StorageHealthIndicator => ({
+    tone,
+    label,
+    detail,
+    env,
+    record
+  });
 
   if (env.isLikelyPrivateMode) {
     return ind(
@@ -404,8 +385,7 @@ export function computeStorageHealthIndicator(
     );
   }
   if (env.isNearlyFull) {
-    const pct =
-      env.quotaRatio !== null ? `${(env.quotaRatio * 100).toFixed(0)}%` : ">80%";
+    const pct = env.quotaRatio !== null ? `${(env.quotaRatio * 100).toFixed(0)}%` : ">80%";
     return ind(
       "amber",
       "STORAGE NEARLY FULL",
@@ -420,9 +400,7 @@ export function computeStorageHealthIndicator(
     );
   }
   const neutralDetail =
-    env.usedMb !== "UNKNOWN"
-      ? `${env.usedMb} MB ON THIS DEVICE`
-      : "STORED ON THIS DEVICE";
+    env.usedMb !== "UNKNOWN" ? `${env.usedMb} MB ON THIS DEVICE` : "STORED ON THIS DEVICE";
   return ind(
     "neutral",
     env.platform.isStandalone
@@ -464,8 +442,7 @@ async function buildLiveStorageDiagnostics(): Promise<StorageDiagnosticsSnapshot
     cachedRecord.lastBackupAt > 0
       ? Math.max(0, Math.floor((Date.now() - cachedRecord.lastBackupAt) / 86_400_000))
       : null;
-  const quotaPct =
-    env.quotaRatio !== null ? Number((env.quotaRatio * 100).toFixed(1)) : null;
+  const quotaPct = env.quotaRatio !== null ? Number((env.quotaRatio * 100).toFixed(1)) : null;
   return {
     storagePersisted: cachedRecord.storagePersisted,
     displayMode: env.platform.isStandalone ? "STANDALONE" : "BROWSER_TAB",
@@ -487,9 +464,7 @@ export async function initStorageHealthStore(): Promise<StorageHealthRecord> {
     IDB_STORES.PROFILE_PREFS,
     STORAGE_HEALTH_PREFS_KEY
   );
-  cachedRecord = stored
-    ? sanitizeStorageHealthRecord(stored)
-    : createDefaultStorageHealthRecord();
+  cachedRecord = stored ? sanitizeStorageHealthRecord(stored) : createDefaultStorageHealthRecord();
 
   await probeStorageEnvironment();
   void requestSilentPersistentStorage();

@@ -23,11 +23,7 @@ import {
   getLotoConfig,
   getLotoTypeById
 } from "@entities/loto-config/store";
-import {
-  getActorStamp,
-  getHomeStation3,
-  isCrewUnlocked
-} from "@entities/profile/store";
+import { getActorStamp, getHomeStation3, isCrewUnlocked } from "@entities/profile/store";
 import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import type { renderTaskCardCbSection } from "@pages/aircraft/loto-cb-table";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
@@ -56,9 +52,7 @@ function buildLotoRowElement(
     "✕",
     undefined,
     undefined,
-    item.location
-      ? `DELETE ${item.location} ${item.description}`
-      : `DELETE ${item.description}`
+    item.location ? `DELETE ${item.location} ${item.description}` : `DELETE ${item.description}`
   );
   delBtn.title = "DELETE MISTAKEN LOTO ITEM";
   delBtn.addEventListener("click", (ev: MouseEvent) => {
@@ -66,13 +60,9 @@ function buildLotoRowElement(
     void stageAircraftLotoDeleteWithUndo(aircraftId, item.id);
   });
 
-  const cardBtn = createDomBtn(
-    item.done ? "loto-card done" : "loto-card",
-    undefined,
-    () => {
-      void toggleAircraftLotoItem(aircraftId, item.id);
-    }
-  );
+  const cardBtn = createDomBtn(item.done ? "loto-card done" : "loto-card", undefined, () => {
+    void toggleAircraftLotoItem(aircraftId, item.id);
+  });
 
   const topLine = createDomEl("div", "loto-card-top");
   const locSpan = createDomEl("span", "loto-card-loc slashed-nums");
@@ -88,15 +78,12 @@ function buildLotoRowElement(
   cardBtn.append(topLine, titleSpan);
 
   const customEntries = stripInternalLotoCustomEntries(item.custom);
-  const showItemEtopsSig =
-    !item.done && aircraftIsEtops && isLotoItemEtopsSignificant(item);
+  const showItemEtopsSig = !item.done && aircraftIsEtops && isLotoItemEtopsSignificant(item);
   if (customEntries.length > 0 || showItemEtopsSig) {
     const tagsRow = createDomEl("div", "loto-custom-tags");
     if (showItemEtopsSig) tagsRow.appendChild(createEtopsSignificantTagEl());
     for (const [label, val] of customEntries) {
-      tagsRow.appendChild(
-        createDomEl("span", "loto-custom-tag", `${label}: ${val}`)
-      );
+      tagsRow.appendChild(createDomEl("span", "loto-custom-tag", `${label}: ${val}`));
     }
     cardBtn.appendChild(tagsRow);
   }
@@ -106,11 +93,7 @@ function buildLotoRowElement(
     stationRaw
   });
   const footerRow = createDomEl("div", "loto-card-footer");
-  const metaLine = createDomEl(
-    "span",
-    "item-passive-stamp loto-card-meta slashed-nums",
-    stamp
-  );
+  const metaLine = createDomEl("span", "item-passive-stamp loto-card-meta slashed-nums", stamp);
   if (stamp) metaLine.title = stamp;
 
   footerRow.append(
@@ -138,9 +121,7 @@ export function mountLotoPage(container: HTMLElement): void {
   );
   const backArrow = createDomEl("span", "btn-back-arrow");
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.appendChild(
-    createUiIcon("arrowLeft", { className: "back-arrow-svg" })
-  );
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
   const backTail = createDomEl("span", "btn-back-tail", "AIRCRAFT");
   backBtn.append(backArrow, backTail);
 
@@ -148,9 +129,7 @@ export function mountLotoPage(container: HTMLElement): void {
     "btn-secondary btn-with-icon subpage-cfg-btn",
     undefined,
     () => {
-      void loadLazyChunk("LOTO_CONFIG_MODAL", () =>
-        import("@pages/aircraft/loto-config-modal")
-      )
+      void loadLazyChunk("LOTO_CONFIG_MODAL", () => import("@pages/aircraft/loto-config-modal"))
         .then(({ openLotoConfigModal }) => openLotoConfigModal("items"))
         .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
     },
@@ -158,16 +137,9 @@ export function mountLotoPage(container: HTMLElement): void {
     "LOTO & COWLS CONFIG"
   );
   cfgBtn.title = "LOTO & COWLS CONFIG";
-  cfgBtn.append(
-    createUiIcon("gear"),
-    createDomEl("span", "subpage-cfg-label", "CONFIG")
-  );
+  cfgBtn.append(createUiIcon("gear"), createDomEl("span", "subpage-cfg-label", "CONFIG"));
 
-  topBar.append(
-    backBtn,
-    createDomEl("span", "subpage-quiet-title", "LOTO STATUS"),
-    cfgBtn
-  );
+  topBar.append(backBtn, createDomEl("span", "subpage-quiet-title", "LOTO STATUS"), cfgBtn);
 
   // Borderless Collapsible Single-Row [ ADD TO LOTO ] + Right-Aligned [ MIC ] (G-5)
   const formCard = createDomEl("div", "loto-entry-card is-collapsed");
@@ -184,10 +156,7 @@ export function mountLotoPage(container: HTMLElement): void {
   toggleFormBtn.setAttribute("aria-controls", "loto-entry-drawer");
   const toggleFormChevron = createDomEl("span");
   setDisclosureChevron(toggleFormChevron, false);
-  toggleFormBtn.append(
-    createDomEl("span", undefined, "ADD TO LOTO"),
-    toggleFormChevron
-  );
+  toggleFormBtn.append(createDomEl("span", undefined, "ADD TO LOTO"), toggleFormChevron);
 
   const voiceBtn = createDomBtn(
     "btn-loto-mic",
@@ -261,19 +230,14 @@ export function mountLotoPage(container: HTMLElement): void {
     setFormExpanded(!isFormExpanded);
   });
 
-  const etopsSigBannerEl = createEtopsSignificantBannerEl(
-    "loto-etops-significant"
-  );
+  const etopsSigBannerEl = createEtopsSignificantBannerEl("loto-etops-significant");
 
   const listsHost = createDomEl("div");
   listsHost.style.display = "flex";
   listsHost.style.flexDirection = "column";
   listsHost.style.gap = "10px";
 
-  const verifyAllBtn = createDomBtn(
-    "btn-success btn-full",
-    "VERIFY ALL LOTO RESTORED"
-  );
+  const verifyAllBtn = createDomBtn("btn-success btn-full", "VERIFY ALL LOTO RESTORED");
 
   container.append(topBar, etopsSigBannerEl, formCard, listsHost, verifyAllBtn);
 
@@ -282,9 +246,7 @@ export function mountLotoPage(container: HTMLElement): void {
   const renderCustomFieldInputs = (): void => {
     const selectedType = typeSelect.value || "cb";
     const isCb = getLotoTypeById(selectedType).category === "cb";
-    locInput.placeholder = isCb
-      ? "E.G., P18-2 B5 OR 49VU A03"
-      : "E.G., FLT DECK, LH ENG";
+    locInput.placeholder = isCb ? "E.G., P18-2 B5 OR 49VU A03" : "E.G., FLT DECK, LH ENG";
 
     const fields = getCustomFieldsForLotoType(selectedType);
     customFieldsWrap.innerHTML = "";
@@ -385,9 +347,7 @@ export function mountLotoPage(container: HTMLElement): void {
       onConfirmLoto: (draft) => {
         const ac = getActiveAircraft();
         if (!ac) return;
-        const combinedLoc = [draft.panel, draft.gridLoc]
-          .filter(Boolean)
-          .join(" ");
+        const combinedLoc = [draft.panel, draft.gridLoc].filter(Boolean).join(" ");
         if (!combinedLoc && !draft.description) return;
         void addAircraftLotoItem(ac.id, {
           type: draft.type,
@@ -401,9 +361,7 @@ export function mountLotoPage(container: HTMLElement): void {
         }).then((added) => {
           if (added) {
             showToast(
-              added.location
-                ? `VOICE LOTO ADDED: ${added.location}`
-                : "VOICE LOTO ADDED",
+              added.location ? `VOICE LOTO ADDED: ${added.location}` : "VOICE LOTO ADDED",
               "success"
             );
           }
@@ -428,9 +386,7 @@ export function mountLotoPage(container: HTMLElement): void {
       const peerLine =
         peerSummary.peerOpenCount > 0
           ? `\n(${peerSummary.peerOpenCount} OPENED BY ${
-              peerSummary.peerNames.length === 1
-                ? peerSummary.peerNames[0]!
-                : "CREW"
+              peerSummary.peerNames.length === 1 ? peerSummary.peerNames[0]! : "CREW"
             })`
           : "";
       const ok = await openConfirmModal({
@@ -447,18 +403,13 @@ export function mountLotoPage(container: HTMLElement): void {
   });
 
   let cbRenderFn: typeof renderTaskCardCbSection | null = null;
-  let cbLoadPromise: Promise<typeof renderTaskCardCbSection | null> | null =
-    null;
+  let cbLoadPromise: Promise<typeof renderTaskCardCbSection | null> | null = null;
   let lotoRenderSeq = 0;
 
-  const ensureCbRenderer = (): Promise<
-    typeof renderTaskCardCbSection | null
-  > => {
+  const ensureCbRenderer = (): Promise<typeof renderTaskCardCbSection | null> => {
     if (cbRenderFn) return Promise.resolve(cbRenderFn);
     if (!cbLoadPromise) {
-      cbLoadPromise = loadLazyChunk("LOTO_CB_TABLE", () =>
-        import("@pages/aircraft/loto-cb-table")
-      )
+      cbLoadPromise = loadLazyChunk("LOTO_CB_TABLE", () => import("@pages/aircraft/loto-cb-table"))
         .then((mod) => {
           cbRenderFn = mod.renderTaskCardCbSection;
           return cbRenderFn;
@@ -498,22 +449,14 @@ export function mountLotoPage(container: HTMLElement): void {
       return a.createdAt - b.createdAt;
     });
 
-    const cbItems = sorted.filter(
-      (item) => getLotoTypeById(item.type).category === "cb"
-    );
-    const devItems = sorted.filter(
-      (item) => getLotoTypeById(item.type).category !== "cb"
-    );
+    const cbItems = sorted.filter((item) => getLotoTypeById(item.type).category === "cb");
+    const devItems = sorted.filter((item) => getLotoTypeById(item.type).category !== "cb");
 
     listsHost.innerHTML = "";
 
     if (sorted.length === 0) {
       listsHost.appendChild(
-        createDomEl(
-          "div",
-          "empty-note",
-          "NO LOTO ITEMS LOGGED FOR THIS AIRCRAFT"
-        )
+        createDomEl("div", "empty-note", "NO LOTO ITEMS LOGGED FOR THIS AIRCRAFT")
       );
     } else {
       if (cbItems.length > 0) {

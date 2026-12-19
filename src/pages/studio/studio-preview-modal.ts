@@ -4,25 +4,14 @@ import {
 } from "@pages/studio/studio-docs-folders";
 import { getLiveStudioLotoActionTypes } from "@pages/studio/studio-loto-modals";
 import type { ValidatedPackTaskEntry } from "@pages/studio/studio-schemas";
-import type {
-  StudioDocumentItem,
-  StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import type { StudioDocumentItem, StudioWorkspacePack } from "@pages/studio/studio-state";
 import { studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
-import {
-  formatEtopsScopeG2Label,
-  resolveTaskEtopsSignificant
-} from "@shared/lib/etops-rules";
+import { formatEtopsScopeG2Label, resolveTaskEtopsSignificant } from "@shared/lib/etops-rules";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createStatusSilhouette } from "@shared/ui/icons";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import type * as PdfJsNamespace from "pdfjs-dist";
-import type {
-  PDFDocumentLoadingTask,
-  PDFDocumentProxy,
-  PDFWorker,
-  RenderTask
-} from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFWorker, RenderTask } from "pdfjs-dist";
 
 type PdfJsModule = typeof PdfJsNamespace;
 type PdfWorkerInstance = PDFWorker;
@@ -77,65 +66,55 @@ export function prewarmStudioPdfEngine(): Promise<PdfJsModule> {
   if (raw.port) {
     studioPdfWorkerPort = raw.port;
   }
-  pdfPrewarmPromise = loadLazyChunk(
-    "STUDIO_PDFJS_DIST",
-    () => import("pdfjs-dist")
-  ).then(async (pdfjs) => {
-    pdfjs.GlobalWorkerOptions.workerSrc = STUDIO_PDF_WORKER_SRC;
-    cachedPdfjs = pdfjs;
-    if (
-      typeof Worker !== "undefined" &&
-      (!studioPdfWorker || studioPdfWorker.destroyed)
-    ) {
-      try {
-        const portReady =
-          raw.port !== null &&
-          (await raw.ready) &&
-          studioPdfWorkerPort === raw.port;
-        if (portReady && raw.port) {
-          const w = pdfjs.PDFWorker.create({
-            name: "studio-pdf-worker",
-            port: raw.port
-          });
-          await w.promise;
-          studioPdfWorker = w;
-        } else {
+  pdfPrewarmPromise = loadLazyChunk("STUDIO_PDFJS_DIST", () => import("pdfjs-dist")).then(
+    async (pdfjs) => {
+      pdfjs.GlobalWorkerOptions.workerSrc = STUDIO_PDF_WORKER_SRC;
+      cachedPdfjs = pdfjs;
+      if (typeof Worker !== "undefined" && (!studioPdfWorker || studioPdfWorker.destroyed)) {
+        try {
+          const portReady =
+            raw.port !== null && (await raw.ready) && studioPdfWorkerPort === raw.port;
+          if (portReady && raw.port) {
+            const w = pdfjs.PDFWorker.create({
+              name: "studio-pdf-worker",
+              port: raw.port
+            });
+            await w.promise;
+            studioPdfWorker = w;
+          } else {
+            raw.port?.terminate();
+            if (studioPdfWorkerPort === raw.port) {
+              studioPdfWorkerPort = null;
+            }
+            if (pdfPrewarmPromise !== null) {
+              const w = pdfjs.PDFWorker.create({ name: "studio-pdf-worker" });
+              await w.promise;
+              studioPdfWorker = w;
+            }
+          }
+        } catch {
+          studioPdfWorker?.destroy();
+          studioPdfWorker = null;
           raw.port?.terminate();
           if (studioPdfWorkerPort === raw.port) {
             studioPdfWorkerPort = null;
           }
-          if (pdfPrewarmPromise !== null) {
-            const w = pdfjs.PDFWorker.create({ name: "studio-pdf-worker" });
-            await w.promise;
-            studioPdfWorker = w;
-          }
-        }
-      } catch {
-        studioPdfWorker?.destroy();
-        studioPdfWorker = null;
-        raw.port?.terminate();
-        if (studioPdfWorkerPort === raw.port) {
-          studioPdfWorkerPort = null;
         }
       }
+      return pdfjs;
     }
-    return pdfjs;
-  });
+  );
   return pdfPrewarmPromise;
 }
 
-export async function openStudioPdfDocumentInRam(
-  pdfBytes: Uint8Array
-): Promise<{
+export async function openStudioPdfDocumentInRam(pdfBytes: Uint8Array): Promise<{
   readonly loadingTask: PdfLoadingTask;
   readonly pdfDoc: PdfDocumentProxy;
 }> {
   const pdfjs = await prewarmStudioPdfEngine();
   const loadingTask = pdfjs.getDocument({
     data: pdfBytes.slice(),
-    ...(studioPdfWorker && !studioPdfWorker.destroyed
-      ? { worker: studioPdfWorker }
-      : {}),
+    ...(studioPdfWorker && !studioPdfWorker.destroyed ? { worker: studioPdfWorker } : {}),
     disableWorkerRendering: true,
     useWorkerFetch: false,
     useWasm: false
@@ -215,22 +194,16 @@ export function mountStudioDocumentRamPreview(
   };
 
   const etopsEnabled = pack.etopsConfig.mode === "by_tail";
-  const scopeText = doc.allFleets
-    ? "GENERAL (NON-FLEET)"
-    : doc.fleets.join(", ") || "ALL FLEETS";
+  const scopeText = doc.allFleets ? "GENERAL (NON-FLEET)" : doc.fleets.join(", ") || "ALL FLEETS";
   const etopsSuffix =
     etopsEnabled && !doc.allFleets && formatEtopsScopeG2Label(doc.etopsScope)
       ? ` • ${formatEtopsScopeG2Label(doc.etopsScope)}`
       : "";
   const ataAndScope =
-    doc.allFleets && doc.ata === "GENERAL"
-      ? scopeText
-      : `${doc.ata} • ${scopeText}`;
+    doc.allFleets && doc.ata === "GENERAL" ? scopeText : `${doc.ata} • ${scopeText}`;
   const trail = formatStudioFolderTrail(pack.folders, doc.folderId);
   hostEl.appendChild(
-    buildMetaStripEl(
-      `${doc.kind.toUpperCase()} • ${ataAndScope}${etopsSuffix} • ${trail}`
-    )
+    buildMetaStripEl(`${doc.kind.toUpperCase()} • ${ataAndScope}${etopsSuffix} • ${trail}`)
   );
 
   if (doc.kind === "card") {
@@ -258,10 +231,25 @@ export function mountStudioDocumentRamPreview(
   if (doc.kind === "image") {
     let scalePct = 100;
     const bar = studioEl("div", "studio-preview-toolbar");
-    const outBtn = studioBtn("−", "btn-secondary btn-icon-sq", () => applyZoom(scalePct - 25), "btn-studio-img-zoom-out");
+    const outBtn = studioBtn(
+      "−",
+      "btn-secondary btn-icon-sq",
+      () => applyZoom(scalePct - 25),
+      "btn-studio-img-zoom-out"
+    );
     outBtn.setAttribute("aria-label", "ZOOM OUT");
-    const resetBtn = studioBtn("100%", "btn-secondary slashed-nums", () => applyZoom(100), "btn-studio-img-zoom-reset");
-    const inBtn = studioBtn("+", "btn-secondary btn-icon-sq", () => applyZoom(scalePct + 25), "btn-studio-img-zoom-in");
+    const resetBtn = studioBtn(
+      "100%",
+      "btn-secondary slashed-nums",
+      () => applyZoom(100),
+      "btn-studio-img-zoom-reset"
+    );
+    const inBtn = studioBtn(
+      "+",
+      "btn-secondary btn-icon-sq",
+      () => applyZoom(scalePct + 25),
+      "btn-studio-img-zoom-in"
+    );
     inBtn.setAttribute("aria-label", "ZOOM IN");
     bar.append(outBtn, resetBtn, inBtn);
 
@@ -290,39 +278,74 @@ export function mountStudioDocumentRamPreview(
   let scale = 1.25;
 
   const bar = studioEl("div", "studio-preview-toolbar");
-  const prevBtn = studioBtn("PREV", "btn-secondary", () => {
-    if (currentPage > 1) {
-      currentPage -= 1;
-      void renderPage();
-    }
-  }, "btn-studio-pdf-prev");
+  const prevBtn = studioBtn(
+    "PREV",
+    "btn-secondary",
+    () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        void renderPage();
+      }
+    },
+    "btn-studio-pdf-prev"
+  );
   prevBtn.disabled = true;
-  const pageReadout = studioEl("span", "studio-stat-readout slashed-nums", "LOADING PDF...", "studio-pdf-page-readout");
-  const nextBtn = studioBtn("NEXT", "btn-secondary", () => {
-    if (currentPage < totalPages) {
-      currentPage += 1;
-      void renderPage();
-    }
-  }, "btn-studio-pdf-next");
+  const pageReadout = studioEl(
+    "span",
+    "studio-stat-readout slashed-nums",
+    "LOADING PDF...",
+    "studio-pdf-page-readout"
+  );
+  const nextBtn = studioBtn(
+    "NEXT",
+    "btn-secondary",
+    () => {
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        void renderPage();
+      }
+    },
+    "btn-studio-pdf-next"
+  );
   nextBtn.disabled = true;
-  const zoomOutBtn = studioBtn("−", "btn-secondary btn-icon-sq", () => {
-    scale = Math.max(0.75, scale - 0.25);
-    void renderPage();
-  }, "btn-studio-pdf-zoom-out");
+  const zoomOutBtn = studioBtn(
+    "−",
+    "btn-secondary btn-icon-sq",
+    () => {
+      scale = Math.max(0.75, scale - 0.25);
+      void renderPage();
+    },
+    "btn-studio-pdf-zoom-out"
+  );
   zoomOutBtn.setAttribute("aria-label", "ZOOM OUT");
-  const zoomResetBtn = studioBtn("125%", "btn-secondary slashed-nums", () => {
-    scale = 1.25;
-    void renderPage();
-  }, "btn-studio-pdf-zoom-reset");
-  const zoomInBtn = studioBtn("+", "btn-secondary btn-icon-sq", () => {
-    scale = Math.min(2.5, scale + 0.25);
-    void renderPage();
-  }, "btn-studio-pdf-zoom-in");
+  const zoomResetBtn = studioBtn(
+    "125%",
+    "btn-secondary slashed-nums",
+    () => {
+      scale = 1.25;
+      void renderPage();
+    },
+    "btn-studio-pdf-zoom-reset"
+  );
+  const zoomInBtn = studioBtn(
+    "+",
+    "btn-secondary btn-icon-sq",
+    () => {
+      scale = Math.min(2.5, scale + 0.25);
+      void renderPage();
+    },
+    "btn-studio-pdf-zoom-in"
+  );
   zoomInBtn.setAttribute("aria-label", "ZOOM IN");
   bar.append(prevBtn, pageReadout, nextBtn, zoomOutBtn, zoomResetBtn, zoomInBtn);
 
   const stage = studioEl("div", "studio-preview-stage");
-  const canvas = studioEl("canvas", "studio-preview-pdf-canvas", undefined, "studio-preview-pdf-canvas");
+  const canvas = studioEl(
+    "canvas",
+    "studio-preview-pdf-canvas",
+    undefined,
+    "studio-preview-pdf-canvas"
+  );
   activeCanvas = canvas;
   stage.appendChild(canvas);
   hostEl.append(bar, stage);
@@ -369,9 +392,7 @@ export function mountStudioDocumentRamPreview(
       if (disposed) return;
       const loadingTask = pdfjs.getDocument({
         data: pdfBytesCopy,
-        ...(studioPdfWorker && !studioPdfWorker.destroyed
-          ? { worker: studioPdfWorker }
-          : {}),
+        ...(studioPdfWorker && !studioPdfWorker.destroyed ? { worker: studioPdfWorker } : {}),
         disableWorkerRendering: true,
         useWorkerFetch: false,
         useWasm: false
@@ -402,16 +423,12 @@ export function mountStudioTaskRamPreview(
 ): StudioRamPreviewHandle {
   hostEl.textContent = "";
   const etopsEnabled = pack.etopsConfig.mode === "by_tail";
-  const scopeText = task.allFleets
-    ? "ALL FLEETS"
-    : task.fleets.join(", ") || "ALL FLEETS";
+  const scopeText = task.allFleets ? "ALL FLEETS" : task.fleets.join(", ") || "ALL FLEETS";
   const etopsSuffix =
     etopsEnabled && formatEtopsScopeG2Label(task.etopsScope)
       ? ` • ${formatEtopsScopeG2Label(task.etopsScope)}`
       : "";
-  hostEl.appendChild(
-    buildMetaStripEl(`TASK • ${task.ata} • ${scopeText}${etopsSuffix}`)
-  );
+  hostEl.appendChild(buildMetaStripEl(`TASK • ${task.ata} • ${scopeText}${etopsSuffix}`));
 
   if (etopsEnabled) {
     const resolved = resolveTaskEtopsSignificant({
@@ -420,9 +437,7 @@ export function mountStudioTaskRamPreview(
       ata: task.ata,
       etopsAtaChapters: pack.etopsConfig.etopsAtaChapters
     });
-    const showSig =
-      resolved.effective &&
-      (simulatedEtopsTail === undefined || simulatedEtopsTail);
+    const showSig = resolved.effective && (simulatedEtopsTail === undefined || simulatedEtopsTail);
     if (showSig) {
       const sigBanner = document.createElement("div");
       sigBanner.id = "studio-preview-task-etops-banner";

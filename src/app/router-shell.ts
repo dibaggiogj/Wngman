@@ -6,11 +6,7 @@ import {
 } from "@app/rail-ac-pocket";
 import { getActiveAircraft } from "@entities/aircraft/store";
 import { subscribeAircraftTimerTicks } from "@entities/aircraft/timers-attribution";
-import {
-  getHomeStation3,
-  hasCrewAccess,
-  isProfileUnlocked
-} from "@entities/profile/store";
+import { getHomeStation3, hasCrewAccess, isProfileUnlocked } from "@entities/profile/store";
 import {
   getActiveCommsRoom,
   isPagesPreviewHostname,
@@ -26,16 +22,9 @@ import {
   openWhatsNewModal
 } from "@features/device-guides/device-guides";
 import { isAdminSessionUnlocked } from "@pages/admin/admin-auth";
-import {
-  recordBreadcrumb,
-  setDiagnosticsActivePage
-} from "@shared/lib/diagnostics";
+import { recordBreadcrumb, setDiagnosticsActivePage } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
-import {
-  formatDualClock,
-  isPortalHashRoute,
-  isStudioHashRoute
-} from "@shared/lib/format";
+import { formatDualClock, isPortalHashRoute, isStudioHashRoute } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { syncSterileActivePage } from "@shared/lib/sterile-cockpit";
 import { createUiIcon, setButtonIcon } from "@shared/ui/icons";
@@ -66,13 +55,7 @@ const ALL_PAGES: readonly PageId[] = [
   "admin"
 ];
 
-const AIRCRAFT_SUBPAGES = new Set<PageId>([
-  "overview",
-  "cowls",
-  "loto",
-  "routines",
-  "quickref"
-]);
+const AIRCRAFT_SUBPAGES = new Set<PageId>(["overview", "cowls", "loto", "routines", "quickref"]);
 
 let currentActivePage: PageId = "home";
 let handlingNavigation = false;
@@ -134,10 +117,7 @@ function updateRailClockAndStation(): void {
   const staEl = document.getElementById("rail-station-badge");
 
   const sta3 = getHomeStation3();
-  const { utcDate, utcTime, localTime, stationDisplay } = formatDualClock(
-    Date.now(),
-    sta3
-  );
+  const { utcDate, utcTime, localTime, stationDisplay } = formatDualClock(Date.now(), sta3);
 
   if (dateEl) dateEl.textContent = utcDate;
   if (utcEl) utcEl.textContent = utcTime;
@@ -169,9 +149,7 @@ function updateWhatsNewHeaderState(): void {
 }
 
 function updateLeftRailSyncAndPreviewBanner(): void {
-  const syncBtn = document.getElementById(
-    "btn-rail-sync"
-  ) as HTMLButtonElement | null;
+  const syncBtn = document.getElementById("btn-rail-sync") as HTMLButtonElement | null;
   const syncDot = document.getElementById("rail-sync-dot");
   const previewBanner = document.getElementById("preview-host-banner");
 
@@ -189,10 +167,7 @@ function updateLeftRailSyncAndPreviewBanner(): void {
     }
   }
   if (syncDot) {
-    syncDot.classList.toggle(
-      "hidden",
-      !showSync || !shouldShowRailSyncIndicatorDot()
-    );
+    syncDot.classList.toggle("hidden", !showSync || !shouldShowRailSyncIndicatorDot());
   }
   if (previewBanner) {
     previewBanner.classList.toggle("hidden", !isPagesPreviewHostname());
@@ -204,9 +179,7 @@ function renderLeftRailActiveStatesAndAircraft(): void {
   document.body.classList.toggle("profile-locked", !unlocked);
   updateLeftRailSyncAndPreviewBanner();
 
-  const navHighlightTarget: PageId | "" = AIRCRAFT_SUBPAGES.has(
-    currentActivePage
-  )
+  const navHighlightTarget: PageId | "" = AIRCRAFT_SUBPAGES.has(currentActivePage)
     ? ""
     : currentActivePage === "comms"
       ? getActiveCommsRoom().roomType === "ac"
@@ -239,10 +212,7 @@ function renderLeftRailActiveStatesAndAircraft(): void {
   });
 }
 
-export function navigateToPage(
-  requestedPage: PageId,
-  pushHistory = true
-): void {
+export function navigateToPage(requestedPage: PageId, pushHistory = true): void {
   if (handlingNavigation) return;
   handlingNavigation = true;
 
@@ -279,11 +249,7 @@ export function navigateToPage(
 
     if (typeof window !== "undefined" && window.history?.pushState) {
       if (pushHistory && !isStudioHashRoute(window.location.hash)) {
-        window.history.pushState(
-          { downlockPage: target },
-          "",
-          window.location.pathname
-        );
+        window.history.pushState({ downlockPage: target }, "", window.location.pathname);
       }
     }
 
@@ -332,15 +298,11 @@ export function initRouterAndShell(): void {
     );
   }
 
-  const brandGuideBtn = document.getElementById(
-    "btn-brand-guide"
-  ) as HTMLButtonElement | null;
+  const brandGuideBtn = document.getElementById("btn-brand-guide") as HTMLButtonElement | null;
   if (brandGuideBtn) {
     setButtonIcon(brandGuideBtn, "helpQuestion", "HOME GUIDE");
     brandGuideBtn.addEventListener("click", () => {
-      openMechanicAppGuidePreview(
-        currentActivePage === "profile" ? "profile" : "home"
-      );
+      openMechanicAppGuidePreview(currentActivePage === "profile" ? "profile" : "home");
     });
   }
 
@@ -373,7 +335,7 @@ export function initRouterAndShell(): void {
       navigateToPage("profile", false);
     } else {
       collapseLeftRailAcDropdown();
-    renderLeftRailActiveStatesAndAircraft();
+      renderLeftRailActiveStatesAndAircraft();
     }
   });
 
@@ -427,19 +389,11 @@ export function initRouterAndShell(): void {
         return;
       }
       if (isPocketLockActive()) {
-        window.history.pushState(
-          { downlockPage: currentActivePage },
-          "",
-          window.location.pathname
-        );
+        window.history.pushState({ downlockPage: currentActivePage }, "", window.location.pathname);
         return;
       }
       if (requestBackDismissTopModal()) {
-        window.history.pushState(
-          { downlockPage: currentActivePage },
-          "",
-          window.location.pathname
-        );
+        window.history.pushState({ downlockPage: currentActivePage }, "", window.location.pathname);
         return;
       }
 
@@ -448,11 +402,7 @@ export function initRouterAndShell(): void {
         navigateToPage(backTarget, false);
       }
       // Replenish sentinel entry with resolved active page so repeated Back taps stay inside PWA
-      window.history.pushState(
-        { downlockPage: currentActivePage },
-        "",
-        window.location.pathname
-      );
+      window.history.pushState({ downlockPage: currentActivePage }, "", window.location.pathname);
     });
   }
 
@@ -491,12 +441,22 @@ export async function syncStandaloneHashRouteOrMechanicBoot(
   bootMechanicFn: () => Promise<void>
 ): Promise<void> {
   const resolveTarget = (): "studio" | "portal" | null =>
-    isStudioHashRoute(location.hash) ? "studio" : isPortalHashRoute(location.hash) ? "portal" : null;
+    isStudioHashRoute(location.hash)
+      ? "studio"
+      : isPortalHashRoute(location.hash)
+        ? "portal"
+        : null;
 
   const applyVisibility = (surface: "studio" | "portal" | null): void => {
     document.querySelector<HTMLElement>(".app-shell")?.classList.toggle("hidden", surface !== null);
-    ensureStandaloneHost("studio-root", "studio-root").classList.toggle("hidden", surface !== "studio");
-    ensureStandaloneHost("portal-host", "portal-host").classList.toggle("hidden", surface !== "portal");
+    ensureStandaloneHost("studio-root", "studio-root").classList.toggle(
+      "hidden",
+      surface !== "studio"
+    );
+    ensureStandaloneHost("portal-host", "portal-host").classList.toggle(
+      "hidden",
+      surface !== "portal"
+    );
   };
 
   const unmountCurrent = (): void => {
@@ -525,8 +485,9 @@ export async function syncStandaloneHashRouteOrMechanicBoot(
     unmountCurrent();
     applyVisibility(target);
     if (target === "studio") {
-      const { mountStudioPage } = await loadLazyChunk("STUDIO_CHUNK_ERR", () =>
-        import("@pages/studio/desktop-studio-page")
+      const { mountStudioPage } = await loadLazyChunk(
+        "STUDIO_CHUNK_ERR",
+        () => import("@pages/studio/desktop-studio-page")
       );
       if (resolveTarget() !== "studio") return;
       activeStandaloneSurface = "studio";
@@ -536,8 +497,9 @@ export async function syncStandaloneHashRouteOrMechanicBoot(
       });
       return;
     }
-    const { mountPortalPage } = await loadLazyChunk("PORTAL_CHUNK_ERR", () =>
-      import("@pages/portal/portal-page")
+    const { mountPortalPage } = await loadLazyChunk(
+      "PORTAL_CHUNK_ERR",
+      () => import("@pages/portal/portal-page")
     );
     if (resolveTarget() !== "portal") return;
     activeStandaloneSurface = "portal";

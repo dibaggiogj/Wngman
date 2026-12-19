@@ -18,11 +18,7 @@ import type {
   StudioWorkspacePack
 } from "@pages/studio/studio-state";
 
-const IGNORED_OS_FILENAMES = new Set<string>([
-  ".ds_store",
-  "thumbs.db",
-  "desktop.ini"
-]);
+const IGNORED_OS_FILENAMES = new Set<string>([".ds_store", "thumbs.db", "desktop.ini"]);
 
 async function writeHandleFile(
   dir: FileSystemDirectoryHandleLike,
@@ -46,11 +42,7 @@ async function pruneDirectoryUnexpectedEntries(
   const toDelete: string[] = [];
   for await (const [entryName] of dir.entries()) {
     const lower = entryName.toLowerCase();
-    if (
-      entryName.startsWith(".") ||
-      IGNORED_OS_FILENAMES.has(lower) ||
-      keepNamesLower.has(lower)
-    ) {
+    if (entryName.startsWith(".") || IGNORED_OS_FILENAMES.has(lower) || keepNamesLower.has(lower)) {
       continue;
     }
     toDelete.push(entryName);
@@ -83,20 +75,12 @@ export async function syncStudioPackToDirectoryHandle(
 
   await writeHandleFile(root, "studio.json", textFiles["studio.json"]!);
   if (textFiles[FLEET_ROSTER_FILENAME]) {
-    await writeHandleFile(
-      root,
-      FLEET_ROSTER_FILENAME,
-      textFiles[FLEET_ROSTER_FILENAME]!
-    );
+    await writeHandleFile(root, FLEET_ROSTER_FILENAME, textFiles[FLEET_ROSTER_FILENAME]!);
   } else if (typeof root.removeEntry === "function") {
     await root.removeEntry(FLEET_ROSTER_FILENAME).catch(() => {});
   }
   if (textFiles[PACK_CHANGELOG_FILENAME]) {
-    await writeHandleFile(
-      root,
-      PACK_CHANGELOG_FILENAME,
-      textFiles[PACK_CHANGELOG_FILENAME]!
-    );
+    await writeHandleFile(root, PACK_CHANGELOG_FILENAME, textFiles[PACK_CHANGELOG_FILENAME]!);
   } else if (typeof root.removeEntry === "function") {
     await root.removeEntry(PACK_CHANGELOG_FILENAME).catch(() => {});
   }
@@ -104,11 +88,7 @@ export async function syncStudioPackToDirectoryHandle(
   await writeHandleFile(root, "phone-book.json", textFiles["phone-book.json"]!);
   await writeHandleFile(root, "links.json", textFiles["links.json"]!);
   if (textFiles[WEATHER_ALERTS_FILENAME]) {
-    await writeHandleFile(
-      root,
-      WEATHER_ALERTS_FILENAME,
-      textFiles[WEATHER_ALERTS_FILENAME]!
-    );
+    await writeHandleFile(root, WEATHER_ALERTS_FILENAME, textFiles[WEATHER_ALERTS_FILENAME]!);
   }
 
   const tasksDir = await root.getDirectoryHandle("TASKS", { create: true });
@@ -337,12 +317,7 @@ export function verifyStrictBinaryMagicBytes(bytes: Uint8Array): {
   ) {
     return { kind: "image", ext: "png", mimeType: "image/png" };
   }
-  if (
-    bytes.length >= 3 &&
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff
-  ) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
   }
   if (

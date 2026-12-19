@@ -104,9 +104,7 @@ export async function sendTransactionalEmail(
 
 export function resolvePortalOriginBase(appEnv?: string): string {
   const clean = (appEnv ?? "production").trim().toLowerCase();
-  return clean === "staging"
-    ? "https://staging.downlockhud.app"
-    : "https://downlockhud.app";
+  return clean === "staging" ? "https://staging.downlockhud.app" : "https://downlockhud.app";
 }
 
 export function buildPortalInviteEmail(params: {

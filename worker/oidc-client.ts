@@ -14,14 +14,33 @@ export const OIDC_CLOCK_SKEW_SEC = 60;
 export const DOH_CLOUDFLARE_URL = "https://cloudflare-dns.com/dns-query";
 
 export const CONSUMER_FREEMAIL_DOMAINS = new Set<string>([
-  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
-  "yahoo.com", "ymail.com", "icloud.com", "me.com", "mac.com", "proton.me",
-  "protonmail.com", "pm.me", "aol.com", "downlockhud.app", "downlockhud.com"
+  "gmail.com",
+  "googlemail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "yahoo.com",
+  "ymail.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "proton.me",
+  "protonmail.com",
+  "pm.me",
+  "aol.com",
+  "downlockhud.app",
+  "downlockhud.com"
 ]);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
-const ENTRA_HOSTS = new Set<string>(["login.microsoftonline.com", "login.microsoftonline.us", "sts.windows.net"]);
+const DOMAIN_LABEL_RE =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const ENTRA_HOSTS = new Set<string>([
+  "login.microsoftonline.com",
+  "login.microsoftonline.us",
+  "sts.windows.net"
+]);
 
 export interface OidcErrorResult {
   readonly ok: false;
@@ -30,7 +49,12 @@ export interface OidcErrorResult {
   readonly error: string;
 }
 
-const failOidc = (status: number, code: string, error: string): OidcErrorResult => ({ ok: false, status, code, error });
+const failOidc = (status: number, code: string, error: string): OidcErrorResult => ({
+  ok: false,
+  status,
+  code,
+  error
+});
 
 export interface ValidatedIssuerInfo {
   readonly ok: true;
@@ -58,8 +82,14 @@ export interface VerifiedOidcIdentity {
   readonly kid: string;
 }
 
-const discoveryCache = new Map<string, { readonly value: OidcDiscoveryMetadata; readonly expiresAt: number }>();
-const jwksByOrgCache = new Map<string, { readonly value: readonly JsonWebKey[]; readonly expiresAt: number }>();
+const discoveryCache = new Map<
+  string,
+  { readonly value: OidcDiscoveryMetadata; readonly expiresAt: number }
+>();
+const jwksByOrgCache = new Map<
+  string,
+  { readonly value: readonly JsonWebKey[]; readonly expiresAt: number }
+>();
 const jwksRefreshAtByOrg = new Map<string, number>();
 
 export function clearOidcCachesForTests(): void {
@@ -73,17 +103,31 @@ export function normalizeAndValidateCorporateDomain(
 ): { readonly ok: true; readonly domain: string } | OidcErrorResult {
   const clean = rawDomain.trim().toLowerCase();
   if (
-    !clean || clean.length > 253 || !DOMAIN_LABEL_RE.test(clean) ||
-    /^\d+(?:\.\d+)+$/.test(clean) || clean === "localhost" ||
-    clean.endsWith(".localhost") || clean.endsWith(".local") ||
-    clean.endsWith(".internal") || clean.endsWith(".home.arpa")
+    !clean ||
+    clean.length > 253 ||
+    !DOMAIN_LABEL_RE.test(clean) ||
+    /^\d+(?:\.\d+)+$/.test(clean) ||
+    clean === "localhost" ||
+    clean.endsWith(".localhost") ||
+    clean.endsWith(".local") ||
+    clean.endsWith(".internal") ||
+    clean.endsWith(".home.arpa")
   ) {
-    return failOidc(400, "INVALID_DOMAIN", "ENTER A VALID CORPORATE DNS DOMAIN (E.G., AIRLINE.COM)");
+    return failOidc(
+      400,
+      "INVALID_DOMAIN",
+      "ENTER A VALID CORPORATE DNS DOMAIN (E.G., AIRLINE.COM)"
+    );
   }
   const parts = clean.split(".");
-  const registrable = parts.length >= 2 ? `${parts[parts.length - 2]}.${parts[parts.length - 1]}` : clean;
+  const registrable =
+    parts.length >= 2 ? `${parts[parts.length - 2]}.${parts[parts.length - 1]}` : clean;
   if (CONSUMER_FREEMAIL_DOMAINS.has(clean) || CONSUMER_FREEMAIL_DOMAINS.has(registrable)) {
-    return failOidc(400, "CONSUMER_DOMAIN_FORBIDDEN", "CONSUMER EMAIL DOMAINS CANNOT BE CLAIMED FOR ENTERPRISE SSO");
+    return failOidc(
+      400,
+      "CONSUMER_DOMAIN_FORBIDDEN",
+      "CONSUMER EMAIL DOMAINS CANNOT BE CLAIMED FOR ENTERPRISE SSO"
+    );
   }
   return { ok: true, domain: clean };
 }
@@ -94,13 +138,19 @@ function isBlockedSsrfHost(rawHostname: string): boolean {
   if (host.startsWith("[") || host.includes(":")) return true;
   if (/^\d+(?:\.\d+){0,3}$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return true;
   return (
-    host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-    host.endsWith(".internal") || host.endsWith(".home.arpa") ||
-    !host.includes(".") || !DOMAIN_LABEL_RE.test(host)
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".home.arpa") ||
+    !host.includes(".") ||
+    !DOMAIN_LABEL_RE.test(host)
   );
 }
 
-export function validateSafeOidcHttpsUrl(rawUrl: string): { readonly ok: true; readonly url: URL } | OidcErrorResult {
+export function validateSafeOidcHttpsUrl(
+  rawUrl: string
+): { readonly ok: true; readonly url: URL } | OidcErrorResult {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
@@ -108,8 +158,11 @@ export function validateSafeOidcHttpsUrl(rawUrl: string): { readonly ok: true; r
     return failOidc(400, "OIDC_URL_INVALID", "INVALID OIDC HTTPS URL");
   }
   if (
-    parsed.protocol !== "https:" || parsed.username !== "" || parsed.password !== "" ||
-    (parsed.port !== "" && parsed.port !== "443") || parsed.hash !== "" ||
+    parsed.protocol !== "https:" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    (parsed.port !== "" && parsed.port !== "443") ||
+    parsed.hash !== "" ||
     isBlockedSsrfHost(parsed.hostname)
   ) {
     return failOidc(400, "OIDC_SSRF_BLOCKED", "OIDC ENDPOINT MUST USE PUBLIC HTTPS ON PORT 443");
@@ -117,12 +170,18 @@ export function validateSafeOidcHttpsUrl(rawUrl: string): { readonly ok: true; r
   return { ok: true, url: parsed };
 }
 
-export function normalizeAndValidateOidcIssuerUrl(rawIssuerUrl: string): ValidatedIssuerInfo | OidcErrorResult {
+export function normalizeAndValidateOidcIssuerUrl(
+  rawIssuerUrl: string
+): ValidatedIssuerInfo | OidcErrorResult {
   const trimmed = rawIssuerUrl.trim().replace(/\/+$/, "");
   const safe = validateSafeOidcHttpsUrl(trimmed);
   if (!safe.ok) return safe;
   if (safe.url.search !== "") {
-    return failOidc(400, "OIDC_ISSUER_INVALID", "OIDC ISSUER URL MUST NOT CONTAIN QUERY PARAMETERS");
+    return failOidc(
+      400,
+      "OIDC_ISSUER_INVALID",
+      "OIDC ISSUER URL MUST NOT CONTAIN QUERY PARAMETERS"
+    );
   }
   if (ENTRA_HOSTS.has(safe.url.hostname.toLowerCase())) {
     const tenantSeg = (safe.url.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
@@ -150,11 +209,20 @@ async function fetchBoundedJson(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OIDC_FETCH_TIMEOUT_MS);
   try {
-    const res = await fetchImpl(safe.url.toString(), { ...init, redirect: "error", signal: controller.signal });
-    if (!res.ok) return failOidc(502, "OIDC_UPSTREAM_ERROR", "IDENTITY PROVIDER RETURNED AN ERROR RESPONSE");
+    const res = await fetchImpl(safe.url.toString(), {
+      ...init,
+      redirect: "error",
+      signal: controller.signal
+    });
+    if (!res.ok)
+      return failOidc(502, "OIDC_UPSTREAM_ERROR", "IDENTITY PROVIDER RETURNED AN ERROR RESPONSE");
     const ct = (res.headers.get("content-type") ?? "").toLowerCase();
     if (!expectedContentTypes.some((allowed) => ct.includes(allowed))) {
-      return failOidc(502, "OIDC_INVALID_CONTENT_TYPE", "IDENTITY PROVIDER RETURNED UNEXPECTED CONTENT TYPE");
+      return failOidc(
+        502,
+        "OIDC_INVALID_CONTENT_TYPE",
+        "IDENTITY PROVIDER RETURNED UNEXPECTED CONTENT TYPE"
+      );
     }
     const reader = res.body?.getReader();
     if (!reader) return { ok: true, data: await res.json() };
@@ -168,7 +236,11 @@ async function fetchBoundedJson(
         total += value.byteLength;
         if (total > OIDC_MAX_RESPONSE_BYTES) {
           await reader.cancel().catch(() => {});
-          return failOidc(502, "OIDC_RESPONSE_TOO_LARGE", "IDENTITY PROVIDER RESPONSE EXCEEDED 128 KB LIMIT");
+          return failOidc(
+            502,
+            "OIDC_RESPONSE_TOO_LARGE",
+            "IDENTITY PROVIDER RESPONSE EXCEEDED 128 KB LIMIT"
+          );
         }
         chunks.push(value);
       }
@@ -181,7 +253,11 @@ async function fetchBoundedJson(
     }
     return { ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown };
   } catch {
-    return failOidc(502, "OIDC_UPSTREAM_UNREACHABLE", "UNABLE TO REACH IDENTITY PROVIDER HTTPS ENDPOINT");
+    return failOidc(
+      502,
+      "OIDC_UPSTREAM_UNREACHABLE",
+      "UNABLE TO REACH IDENTITY PROVIDER HTTPS ENDPOINT"
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -209,19 +285,31 @@ export async function fetchOidcDiscovery(
   const doc = (fetched.data ?? {}) as Record<string, unknown>;
   const docIssuer = typeof doc.issuer === "string" ? doc.issuer.trim().replace(/\/+$/, "") : "";
   if (!docIssuer || !timingSafeEqualStrings(docIssuer, validIssuer.issuerUrl)) {
-    return failOidc(400, "OIDC_ISSUER_MISMATCH", "DISCOVERY DOCUMENT ISSUER DOES NOT MATCH CONFIGURED ISSUER URL");
+    return failOidc(
+      400,
+      "OIDC_ISSUER_MISMATCH",
+      "DISCOVERY DOCUMENT ISSUER DOES NOT MATCH CONFIGURED ISSUER URL"
+    );
   }
   const authEp = validateSafeOidcHttpsUrl(String(doc.authorization_endpoint ?? ""));
   const tokEp = validateSafeOidcHttpsUrl(String(doc.token_endpoint ?? ""));
   const jwksEp = validateSafeOidcHttpsUrl(String(doc.jwks_uri ?? ""));
   if (!authEp.ok || !tokEp.ok || !jwksEp.ok) {
-    return failOidc(400, "OIDC_SSRF_BLOCKED", "DISCOVERY ENDPOINTS MUST ALL BE VALID PUBLIC HTTPS URLS");
+    return failOidc(
+      400,
+      "OIDC_SSRF_BLOCKED",
+      "DISCOVERY ENDPOINTS MUST ALL BE VALID PUBLIC HTTPS URLS"
+    );
   }
   const rawAlgs = Array.isArray(doc.id_token_signing_alg_values_supported)
     ? doc.id_token_signing_alg_values_supported.filter((x): x is string => typeof x === "string")
     : ["RS256", "ES256"];
   if (!rawAlgs.includes("RS256") && !rawAlgs.includes("ES256")) {
-    return failOidc(400, "OIDC_ALG_UNSUPPORTED", "IDENTITY PROVIDER MUST SUPPORT RS256 OR ES256 ASYMMETRIC SIGNING");
+    return failOidc(
+      400,
+      "OIDC_ALG_UNSUPPORTED",
+      "IDENTITY PROVIDER MUST SUPPORT RS256 OR ES256 ASYMMETRIC SIGNING"
+    );
   }
   const discovery: OidcDiscoveryMetadata = {
     issuer: validIssuer.issuerUrl,
@@ -230,7 +318,10 @@ export async function fetchOidcDiscovery(
     jwksUri: jwksEp.url.toString(),
     supportedAlgs: rawAlgs
   };
-  discoveryCache.set(validIssuer.issuerUrl, { value: discovery, expiresAt: nowMs + OIDC_DISCOVERY_CACHE_TTL_MS });
+  discoveryCache.set(validIssuer.issuerUrl, {
+    value: discovery,
+    expiresAt: nowMs + OIDC_DISCOVERY_CACHE_TTL_MS
+  });
   return { ok: true, discovery };
 }
 
@@ -252,8 +343,12 @@ export async function importValidatedPublicJwk(
       );
     }
     if (
-      jwk.kty !== "EC" || jwk.crv !== "P-256" || typeof jwk.x !== "string" || typeof jwk.y !== "string" ||
-      base64UrlDecode(jwk.x).byteLength !== 32 || base64UrlDecode(jwk.y).byteLength !== 32
+      jwk.kty !== "EC" ||
+      jwk.crv !== "P-256" ||
+      typeof jwk.x !== "string" ||
+      typeof jwk.y !== "string" ||
+      base64UrlDecode(jwk.x).byteLength !== 32 ||
+      base64UrlDecode(jwk.y).byteLength !== 32
     ) {
       return null;
     }
@@ -283,7 +378,11 @@ export async function fetchOrgJwksKeys(
   } else {
     const lastForce = jwksRefreshAtByOrg.get(cleanOrg) ?? 0;
     if (nowMs - lastForce < OIDC_JWKS_FORCE_REFRESH_COOLDOWN_MS) {
-      return failOidc(403, "OIDC_JWKS_KID_UNKNOWN", "UNKNOWN SIGNING KEY ID (JWKS REFRESH RATE-LIMITED)");
+      return failOidc(
+        403,
+        "OIDC_JWKS_KID_UNKNOWN",
+        "UNKNOWN SIGNING KEY ID (JWKS REFRESH RATE-LIMITED)"
+      );
     }
     jwksRefreshAtByOrg.set(cleanOrg, nowMs);
   }
@@ -298,7 +397,9 @@ export async function fetchOrgJwksKeys(
   if (!Array.isArray(rawKeys) || rawKeys.length === 0) {
     return failOidc(502, "OIDC_JWKS_EMPTY", "IDENTITY PROVIDER JWKS CONTAINS NO SIGNING KEYS");
   }
-  const keys = rawKeys.slice(0, 24).filter((k): k is JsonWebKey => Boolean(k && typeof k === "object"));
+  const keys = rawKeys
+    .slice(0, 24)
+    .filter((k): k is JsonWebKey => Boolean(k && typeof k === "object"));
   jwksByOrgCache.set(cleanOrg, { value: keys, expiresAt: nowMs + OIDC_JWKS_CACHE_TTL_MS });
   return { ok: true, keys };
 }
@@ -312,8 +413,16 @@ export async function createOidcPkceTransaction(): Promise<{
   const state = base64UrlEncode(crypto.getRandomValues(new Uint8Array(24)));
   const nonce = base64UrlEncode(crypto.getRandomValues(new Uint8Array(24)));
   const codeVerifier = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)));
-  const challengeBuf = await crypto.subtle.digest("SHA-256", toArrayBuffer(new TextEncoder().encode(codeVerifier)));
-  return { state, nonce, codeVerifier, codeChallenge: base64UrlEncode(new Uint8Array(challengeBuf)) };
+  const challengeBuf = await crypto.subtle.digest(
+    "SHA-256",
+    toArrayBuffer(new TextEncoder().encode(codeVerifier))
+  );
+  return {
+    state,
+    nonce,
+    codeVerifier,
+    codeChallenge: base64UrlEncode(new Uint8Array(challengeBuf))
+  };
 }
 
 export async function exchangeAuthorizationCodePkce(params: {
@@ -352,7 +461,11 @@ export async function exchangeAuthorizationCodePkce(params: {
   }
   const idToken = (res.data as { id_token?: unknown })?.id_token;
   if (typeof idToken !== "string" || idToken.split(".").length !== 3) {
-    return failOidc(403, "OIDC_ID_TOKEN_MISSING", "IDENTITY PROVIDER RESPONSE DID NOT INCLUDE A VALID ID TOKEN");
+    return failOidc(
+      403,
+      "OIDC_ID_TOKEN_MISSING",
+      "IDENTITY PROVIDER RESPONSE DID NOT INCLUDE A VALID ID TOKEN"
+    );
   }
   return { ok: true, idToken };
 }
@@ -380,24 +493,44 @@ export async function verifyOidcIdTokenAndExtractIdentity(params: {
   let claims: Record<string, unknown>;
   let sigBytes: Uint8Array;
   try {
-    header = JSON.parse(new TextDecoder().decode(base64UrlDecode(headerB64))) as { alg?: unknown; kid?: unknown };
-    claims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64))) as Record<string, unknown>;
+    header = JSON.parse(new TextDecoder().decode(base64UrlDecode(headerB64))) as {
+      alg?: unknown;
+      kid?: unknown;
+    };
+    claims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64))) as Record<
+      string,
+      unknown
+    >;
     sigBytes = base64UrlDecode(sigB64);
   } catch {
     return failOidc(403, "OIDC_JWS_MALFORMED", "INVALID OIDC ID TOKEN ENCODING");
   }
 
   if (header.alg !== "RS256" && header.alg !== "ES256") {
-    return failOidc(403, "OIDC_ALG_FORBIDDEN", "ONLY ASYMMETRIC RS256 AND ES256 ID TOKENS ARE PERMITTED");
+    return failOidc(
+      403,
+      "OIDC_ALG_FORBIDDEN",
+      "ONLY ASYMMETRIC RS256 AND ES256 ID TOKENS ARE PERMITTED"
+    );
   }
   const alg = header.alg;
   const kid = typeof header.kid === "string" ? header.kid.trim() : "";
-  if (!kid || kid.length > 128) return failOidc(403, "OIDC_KID_MISSING", "ID TOKEN MISSING SIGNING KEY ID");
-  if ((alg === "ES256" && sigBytes.byteLength !== 64) || (alg === "RS256" && sigBytes.byteLength < 256)) {
+  if (!kid || kid.length > 128)
+    return failOidc(403, "OIDC_KID_MISSING", "ID TOKEN MISSING SIGNING KEY ID");
+  if (
+    (alg === "ES256" && sigBytes.byteLength !== 64) ||
+    (alg === "RS256" && sigBytes.byteLength < 256)
+  ) {
     return failOidc(403, "OIDC_SIGNATURE_INVALID", "INVALID ID TOKEN SIGNATURE LENGTH");
   }
 
-  let jwksRes = await fetchOrgJwksKeys(params.orgId, params.jwksUri, nowMs, false, params.fetchImpl);
+  let jwksRes = await fetchOrgJwksKeys(
+    params.orgId,
+    params.jwksUri,
+    nowMs,
+    false,
+    params.fetchImpl
+  );
   if (!jwksRes.ok) return jwksRes;
   let matchedJwk = jwksRes.keys.find((k) => (k as { kid?: unknown }).kid === kid);
   if (!matchedJwk) {
@@ -411,9 +544,16 @@ export async function verifyOidcIdTokenAndExtractIdentity(params: {
   if (!pubKey) return failOidc(403, "OIDC_JWK_INVALID", "INVALID SIGNING JWK PARAMETERS");
 
   const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
-  const verifyAlg = alg === "RS256" ? "RSASSA-PKCS1-v1_5" : ({ name: "ECDSA", hash: "SHA-256" } as const);
-  const sigValid = await crypto.subtle.verify(verifyAlg, pubKey, toArrayBuffer(sigBytes), toArrayBuffer(signingInput));
-  if (!sigValid) return failOidc(403, "OIDC_SIGNATURE_INVALID", "ID TOKEN SIGNATURE VERIFICATION FAILED");
+  const verifyAlg =
+    alg === "RS256" ? "RSASSA-PKCS1-v1_5" : ({ name: "ECDSA", hash: "SHA-256" } as const);
+  const sigValid = await crypto.subtle.verify(
+    verifyAlg,
+    pubKey,
+    toArrayBuffer(sigBytes),
+    toArrayBuffer(signingInput)
+  );
+  if (!sigValid)
+    return failOidc(403, "OIDC_SIGNATURE_INVALID", "ID TOKEN SIGNATURE VERIFICATION FAILED");
 
   const nowSec = Math.floor(nowMs / 1_000);
   const claimIss = typeof claims.iss === "string" ? claims.iss.trim().replace(/\/+$/, "") : "";
@@ -423,23 +563,34 @@ export async function verifyOidcIdTokenAndExtractIdentity(params: {
   const aud = claims.aud;
   const audMatches =
     (typeof aud === "string" && timingSafeEqualStrings(aud, params.clientId)) ||
-    (Array.isArray(aud) && aud.some((a) => typeof a === "string" && timingSafeEqualStrings(a, params.clientId)));
+    (Array.isArray(aud) &&
+      aud.some((a) => typeof a === "string" && timingSafeEqualStrings(a, params.clientId)));
   if (!audMatches) return failOidc(403, "OIDC_AUDIENCE_MISMATCH", "ID TOKEN AUDIENCE MISMATCH");
   if ((Array.isArray(aud) && aud.length > 1) || claims.azp !== undefined) {
     if (typeof claims.azp !== "string" || !timingSafeEqualStrings(claims.azp, params.clientId)) {
       return failOidc(403, "OIDC_AZP_MISMATCH", "ID TOKEN AUTHORIZED PARTY MISMATCH");
     }
   }
-  if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp) || nowSec > claims.exp + OIDC_CLOCK_SKEW_SEC) {
+  if (
+    typeof claims.exp !== "number" ||
+    !Number.isFinite(claims.exp) ||
+    nowSec > claims.exp + OIDC_CLOCK_SKEW_SEC
+  ) {
     return failOidc(403, "OIDC_TOKEN_EXPIRED", "ID TOKEN HAS EXPIRED");
   }
-  if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || nowSec + OIDC_CLOCK_SKEW_SEC < claims.nbf)) {
+  if (
+    claims.nbf !== undefined &&
+    (typeof claims.nbf !== "number" || nowSec + OIDC_CLOCK_SKEW_SEC < claims.nbf)
+  ) {
     return failOidc(403, "OIDC_TOKEN_NOT_YET_VALID", "ID TOKEN NOT YET VALID");
   }
   if (typeof claims.iat === "number" && claims.iat > nowSec + OIDC_CLOCK_SKEW_SEC) {
     return failOidc(403, "OIDC_IAT_INVALID", "ID TOKEN ISSUED IN THE FUTURE");
   }
-  if (typeof claims.nonce !== "string" || !timingSafeEqualStrings(claims.nonce, params.expectedNonce)) {
+  if (
+    typeof claims.nonce !== "string" ||
+    !timingSafeEqualStrings(claims.nonce, params.expectedNonce)
+  ) {
     return failOidc(403, "OIDC_NONCE_MISMATCH", "ID TOKEN NONCE MISMATCH");
   }
 
@@ -450,17 +601,28 @@ export async function verifyOidcIdTokenAndExtractIdentity(params: {
   if (validIssuer.isEntraId && validIssuer.entraTenantId) {
     const tid = typeof claims.tid === "string" ? claims.tid.trim().toLowerCase() : "";
     const oid = typeof claims.oid === "string" ? claims.oid.trim().toLowerCase() : "";
-    if (!UUID_RE.test(tid) || !UUID_RE.test(oid) || !timingSafeEqualStrings(tid, validIssuer.entraTenantId)) {
+    if (
+      !UUID_RE.test(tid) ||
+      !UUID_RE.test(oid) ||
+      !timingSafeEqualStrings(tid, validIssuer.entraTenantId)
+    ) {
       return failOidc(403, "OIDC_TENANT_MISMATCH", "ENTRA TENANT OR OBJECT ID MISMATCH");
     }
     if (typeof claims.idp === "string" && claims.idp !== claims.iss) {
-      return failOidc(403, "OIDC_EXTERNAL_GUEST_FORBIDDEN", "EXTERNAL GUEST IDENTITY PASS-THROUGH TOKENS ARE FORBIDDEN");
+      return failOidc(
+        403,
+        "OIDC_EXTERNAL_GUEST_FORBIDDEN",
+        "EXTERNAL GUEST IDENTITY PASS-THROUGH TOKENS ARE FORBIDDEN"
+      );
     }
     if (claims.xms_edov === false || claims.email_verified === false) {
       return failOidc(403, "OIDC_EMAIL_UNVERIFIED", "ENTRA DIRECTORY EMAIL IS NOT VERIFIED");
     }
     const rawEmail = typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "";
-    const rawUpn = typeof claims.preferred_username === "string" ? claims.preferred_username.trim().toLowerCase() : "";
+    const rawUpn =
+      typeof claims.preferred_username === "string"
+        ? claims.preferred_username.trim().toLowerCase()
+        : "";
     const emailExplicitlyVerified = claims.xms_edov === true || claims.email_verified === true;
     if (rawEmail && emailExplicitlyVerified) {
       resolvedEmail = rawEmail;
@@ -472,7 +634,8 @@ export async function verifyOidcIdTokenAndExtractIdentity(params: {
     externalSubjectId = `entra:${tid}:${oid}`;
   } else {
     const sub = typeof claims.sub === "string" ? claims.sub.trim() : "";
-    if (!sub || sub.length > 255) return failOidc(403, "OIDC_SUB_MISSING", "ID TOKEN MISSING SUBJECT CLAIM");
+    if (!sub || sub.length > 255)
+      return failOidc(403, "OIDC_SUB_MISSING", "ID TOKEN MISSING SUBJECT CLAIM");
     if (claims.email_verified !== true || typeof claims.email !== "string") {
       return failOidc(403, "OIDC_EMAIL_UNVERIFIED", "OIDC EMAIL_VERIFIED=TRUE REQUIRED");
     }
@@ -482,15 +645,35 @@ export async function verifyOidcIdTokenAndExtractIdentity(params: {
 
   const atIdx = resolvedEmail.lastIndexOf("@");
   const emailDomain = atIdx > 0 ? resolvedEmail.slice(atIdx + 1) : "";
-  if (!emailDomain || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail) || !verifiedSet.has(emailDomain)) {
-    return failOidc(403, "OIDC_DOMAIN_UNVERIFIED", "IDENTITY EMAIL DOMAIN IS NOT DNS-VERIFIED FOR THIS ORGANIZATION");
+  if (
+    !emailDomain ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resolvedEmail) ||
+    !verifiedSet.has(emailDomain)
+  ) {
+    return failOidc(
+      403,
+      "OIDC_DOMAIN_UNVERIFIED",
+      "IDENTITY EMAIL DOMAIN IS NOT DNS-VERIFIED FOR THIS ORGANIZATION"
+    );
   }
 
   const groups = Array.isArray(claims.groups)
-    ? claims.groups.filter((g): g is string => typeof g === "string" && /^[A-Za-z0-9._:-]{2,128}$/.test(g)).slice(0, 100)
+    ? claims.groups
+        .filter((g): g is string => typeof g === "string" && /^[A-Za-z0-9._:-]{2,128}$/.test(g))
+        .slice(0, 100)
     : [];
-  const displayName = typeof claims.name === "string" ? claims.name.trim().toUpperCase().slice(0, 80) : "";
-  return { ok: true, email: resolvedEmail, domain: emailDomain, externalSubjectId, displayName, groups, alg, kid };
+  const displayName =
+    typeof claims.name === "string" ? claims.name.trim().toUpperCase().slice(0, 80) : "";
+  return {
+    ok: true,
+    email: resolvedEmail,
+    domain: emailDomain,
+    externalSubjectId,
+    displayName,
+    groups,
+    alg,
+    kid
+  };
 }
 
 export async function verifyDnsTxtChallengeViaDoh(
@@ -506,13 +689,17 @@ export async function verifyDnsTxtChallengeViaDoh(
     ["application/dns-json", "application/json"],
     fetchImpl
   );
-  if (!res.ok) return failOidc(502, "DNS_DOH_UNAVAILABLE", "UNABLE TO QUERY AUTHORITATIVE DNS TXT RECORDS");
+  if (!res.ok)
+    return failOidc(502, "DNS_DOH_UNAVAILABLE", "UNABLE TO QUERY AUTHORITATIVE DNS TXT RECORDS");
   const answers = (res.data as { Answer?: unknown })?.Answer;
   if (Array.isArray(answers)) {
     for (const ans of answers) {
       const rec = ans as { type?: unknown; data?: unknown };
       if (rec.type !== 16 || typeof rec.data !== "string") continue;
-      const normalized = rec.data.trim().replace(/^"+|"+$/g, "").replace(/"\s*"/g, "");
+      const normalized = rec.data
+        .trim()
+        .replace(/^"+|"+$/g, "")
+        .replace(/"\s*"/g, "");
       if (timingSafeEqualStrings(normalized, expectedTxtValue)) return { ok: true };
     }
   }

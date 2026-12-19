@@ -96,7 +96,11 @@ const changeListeners = new Set<() => void>();
 
 function notifyPhoneLinksChanged(): void {
   for (const fn of [...changeListeners]) {
-    try { fn(); } catch { /* Isolate listener exceptions */ }
+    try {
+      fn();
+    } catch {
+      /* Isolate listener exceptions */
+    }
   }
 }
 
@@ -135,13 +139,19 @@ function createPrefListSlot<TRec>(
     ensure: (): Promise<readonly TRec[]> =>
       hydrated
         ? Promise.resolve(cache)
-        : (inflight ??= init().finally(() => { inflight = null; }))
+        : (inflight ??= init().finally(() => {
+            inflight = null;
+          }))
   };
 }
 
 const phoneSlot = createPrefListSlot(PHONE_BOOK_IDB_KEY, "items", sanitizePhoneBookForRestore);
 const linksSlot = createPrefListSlot(QUICK_LINKS_IDB_KEY, "items", sanitizeQuickLinksForRestore);
-const packMetaSlot = createPrefListSlot(PHONE_LINKS_PACK_META_IDB_KEY, "packs", sanitizePhoneLinksPackMetaForRestore);
+const packMetaSlot = createPrefListSlot(
+  PHONE_LINKS_PACK_META_IDB_KEY,
+  "packs",
+  sanitizePhoneLinksPackMetaForRestore
+);
 
 onAppEvent("storage_reset_pre_teardown", () => {
   phoneSlot.reset();
@@ -159,7 +169,9 @@ onAppEvent("library_changed", ({ scope }) => {
 
 export function onPhoneLinksChange(fn: () => void): () => void {
   changeListeners.add(fn);
-  return () => { changeListeners.delete(fn); };
+  return () => {
+    changeListeners.delete(fn);
+  };
 }
 
 export const initPhoneBookStore = phoneSlot.init;
@@ -249,7 +261,9 @@ async function savePersonalDirEntry<TRec extends { readonly id: string; readonly
   core: Record<string, string>,
   rawDesc: string | undefined,
   existingId?: string
-): Promise<{ readonly ok: true; readonly record: TRec } | { readonly ok: false; readonly error: string }> {
+): Promise<
+  { readonly ok: true; readonly record: TRec } | { readonly ok: false; readonly error: string }
+> {
   await ensure();
   const cache = getCache();
   const description = sanitizeProseDescription(rawDesc);
@@ -265,7 +279,13 @@ async function savePersonalDirEntry<TRec extends { readonly id: string; readonly
   if (cache.length >= maxCap) {
     return { ok: false, error: `MAXIMUM ${maxCap} ${noun}S REACHED` };
   }
-  const record = { id: makeId(idPrefix), ...core, description, createdAt: now, updatedAt: now } as unknown as TRec;
+  const record = {
+    id: makeId(idPrefix),
+    ...core,
+    description,
+    createdAt: now,
+    updatedAt: now
+  } as unknown as TRec;
   await persist([...cache, record]);
   return { ok: true, record };
 }
@@ -280,14 +300,24 @@ export async function savePhoneContact(
   const name = sanitizeUpperTitleField(draft.name, MAX_PHONE_NAME_LEN);
   if (!name) return { ok: false, error: "CONTACT NAME IS REQUIRED" };
   const number = formatPhoneDisplay(draft.number ?? "");
-  if (!number || !buildSafeTelHref(number)) return { ok: false, error: "ENTER A VALID PHONE NUMBER" };
+  if (!number || !buildSafeTelHref(number))
+    return { ok: false, error: "ENTER A VALID PHONE NUMBER" };
   return savePersonalDirEntry(
-    ensurePhoneBookLoaded, getPhoneContacts, persistPhoneBook,
-    "CONTACT", MAX_PHONE_CONTACTS, "phn", { name, number }, draft.description, existingId
+    ensurePhoneBookLoaded,
+    getPhoneContacts,
+    persistPhoneBook,
+    "CONTACT",
+    MAX_PHONE_CONTACTS,
+    "phn",
+    { name, number },
+    draft.description,
+    existingId
   );
 }
 
-async function deletePersonalDirEntry<TRec extends { readonly id: string; readonly packId?: string }>(
+async function deletePersonalDirEntry<
+  TRec extends { readonly id: string; readonly packId?: string }
+>(
   ensure: () => Promise<readonly TRec[]>,
   getCache: () => readonly TRec[],
   persist: (next: TRec[]) => Promise<void>,
@@ -304,7 +334,13 @@ async function deletePersonalDirEntry<TRec extends { readonly id: string; readon
 }
 
 export function deletePhoneContact(contactId: string): Promise<boolean> {
-  return deletePersonalDirEntry(ensurePhoneBookLoaded, getPhoneContacts, persistPhoneBook, "CONTACT", contactId);
+  return deletePersonalDirEntry(
+    ensurePhoneBookLoaded,
+    getPhoneContacts,
+    persistPhoneBook,
+    "CONTACT",
+    contactId
+  );
 }
 
 export async function saveQuickLink(
@@ -319,16 +355,32 @@ export async function saveQuickLink(
   const checkedUrl = normalizeAndValidateQuickLinkUrl(draft.url);
   if (!checkedUrl.ok) return { ok: false, error: checkedUrl.error };
   return savePersonalDirEntry(
-    ensureQuickLinksLoaded, getQuickLinks, persistQuickLinks,
-    "LINK", MAX_QUICK_LINKS, "lnk", { title, url: checkedUrl.url }, draft.description, existingId
+    ensureQuickLinksLoaded,
+    getQuickLinks,
+    persistQuickLinks,
+    "LINK",
+    MAX_QUICK_LINKS,
+    "lnk",
+    { title, url: checkedUrl.url },
+    draft.description,
+    existingId
   );
 }
 
 export function deleteQuickLink(linkId: string): Promise<boolean> {
-  return deletePersonalDirEntry(ensureQuickLinksLoaded, getQuickLinks, persistQuickLinks, "LINK", linkId);
+  return deletePersonalDirEntry(
+    ensureQuickLinksLoaded,
+    getQuickLinks,
+    persistQuickLinks,
+    "LINK",
+    linkId
+  );
 }
 
-function findCollidingDir<TDraft, TRec extends { readonly id: string; readonly packItemId?: string; readonly packId?: string }>(
+function findCollidingDir<
+  TDraft,
+  TRec extends { readonly id: string; readonly packItemId?: string; readonly packId?: string }
+>(
   drafts: readonly TDraft[],
   cache: readonly TRec[],
   matches: (d: TDraft, ex: TRec) => boolean
@@ -365,7 +417,11 @@ export function findCollidingCompanyQuickLinks(
 }
 
 async function mergeQrDirPositional<
-  TDraft extends { readonly description?: string; readonly category?: string; readonly stations?: readonly string[] },
+  TDraft extends {
+    readonly description?: string;
+    readonly category?: string;
+    readonly stations?: readonly string[];
+  },
   TRec extends { readonly id: string; readonly category?: string; readonly packId?: string }
 >(
   ensure: () => Promise<readonly TRec[]>,
@@ -395,15 +451,29 @@ async function mergeQrDirPositional<
     if (asPersonal) {
       if (working.length >= maxCap) break;
       const rawLbl = core[labelKey]!;
-      const lbl = taken.has(rawLbl) ? buildDetachedPersonalLabel(rawLbl, taken, maxLabelLen) : rawLbl;
+      const lbl = taken.has(rawLbl)
+        ? buildDetachedPersonalLabel(rawLbl, taken, maxLabelLen)
+        : rawLbl;
       taken.add(lbl);
-      working.push({ id: makeId(idPrefix), ...core, [labelKey]: lbl, description, createdAt: now, updatedAt: now } as unknown as TRec);
+      working.push({
+        id: makeId(idPrefix),
+        ...core,
+        [labelKey]: lbl,
+        description,
+        createdAt: now,
+        updatedAt: now
+      } as unknown as TRec);
       applied += 1;
       continue;
     }
     const category = sanitizeOptionalEntryCategory(d.category) ?? "STATION";
     const stations = sanitizeOptionalEntryStations(d.stations) ?? ["ALL"];
-    const idx = working.findIndex((r) => !hasCompanyPackOwnership(r) && !isPersonalPhoneOrLinkEntry(r) && sameEntry(r, core, category));
+    const idx = working.findIndex(
+      (r) =>
+        !hasCompanyPackOwnership(r) &&
+        !isPersonalPhoneOrLinkEntry(r) &&
+        sameEntry(r, core, category)
+    );
     const patch = { ...core, description, category, stations, updatedAt: now };
     if (idx !== -1) {
       working[idx] = { ...working[idx]!, ...patch };
@@ -422,16 +492,26 @@ export async function mergeQrPhoneContacts(
   asPersonalCopy = false
 ): Promise<number> {
   return mergeQrDirPositional(
-    ensurePhoneBookLoaded, getPhoneContacts, persistPhoneBook,
-    findCollidingCompanyPhoneContacts, "COMPANY PACK CONTACT IS READ-ONLY",
-    MAX_PHONE_CONTACTS, MAX_PHONE_NAME_LEN, "phn", "name",
+    ensurePhoneBookLoaded,
+    getPhoneContacts,
+    persistPhoneBook,
+    findCollidingCompanyPhoneContacts,
+    "COMPANY PACK CONTACT IS READ-ONLY",
+    MAX_PHONE_CONTACTS,
+    MAX_PHONE_NAME_LEN,
+    "phn",
+    "name",
     (d) => {
       const name = sanitizeUpperTitleField(d.name, MAX_PHONE_NAME_LEN);
       const number = formatPhoneDisplay(d.number ?? "");
       return name && number && buildSafeTelHref(number) ? { name, number } : null;
     },
-    (c, core, cat) => c.name === core.name && c.number === core.number && resolvePhoneOrLinkEntryCategory(c) === cat,
-    drafts, asPersonalCopy
+    (c, core, cat) =>
+      c.name === core.name &&
+      c.number === core.number &&
+      resolvePhoneOrLinkEntryCategory(c) === cat,
+    drafts,
+    asPersonalCopy
   );
 }
 
@@ -440,15 +520,22 @@ export async function mergeQrQuickLinks(
   asPersonalCopy = false
 ): Promise<number> {
   return mergeQrDirPositional(
-    ensureQuickLinksLoaded, getQuickLinks, persistQuickLinks,
-    findCollidingCompanyQuickLinks, "COMPANY PACK LINK IS READ-ONLY",
-    MAX_QUICK_LINKS, MAX_LINK_TITLE_LEN, "lnk", "title",
+    ensureQuickLinksLoaded,
+    getQuickLinks,
+    persistQuickLinks,
+    findCollidingCompanyQuickLinks,
+    "COMPANY PACK LINK IS READ-ONLY",
+    MAX_QUICK_LINKS,
+    MAX_LINK_TITLE_LEN,
+    "lnk",
+    "title",
     (d) => {
       const title = sanitizeUpperTitleField(d.title, MAX_LINK_TITLE_LEN);
       const checked = normalizeAndValidateQuickLinkUrl(d.url);
       return title && checked.ok ? { title, url: checked.url } : null;
     },
     (l, core, cat) => l.url === core.url && resolvePhoneOrLinkEntryCategory(l) === cat,
-    drafts, asPersonalCopy
+    drafts,
+    asPersonalCopy
   );
 }

@@ -51,9 +51,7 @@ async function callWorker(
     new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
-      ...(options?.body !== undefined
-        ? { body: JSON.stringify(options.body) }
-        : {})
+      ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {})
     }),
     env,
     ctx
@@ -64,10 +62,7 @@ async function callWorker(
   return res;
 }
 
-async function unlockCrewDevice(
-  env: WorkerEnv,
-  deviceId: string
-): Promise<string> {
+async function unlockCrewDevice(env: WorkerEnv, deviceId: string): Promise<string> {
   const res = await callWorker(env, "/api/crew/unlock", {
     method: "POST",
     body: { inviteCode: TEST_CREW_CODE, deviceId }
@@ -210,11 +205,10 @@ describe("Build Queue #15 — CrewRoomDO Timers, Passive Attribution Sanitizatio
     // 2. Advance 6 hours + 5 minutes (past LIVE_BOARD_INACTIVITY_MS) -> committed timer delete by Jones bumps lastActionAt & restores tail to LIVE BOARD
     fakeNow += LIVE_BOARD_INACTIVITY_MS + 5 * 60_000;
 
-    const prunedBoardRes = await callWorker(
-      env,
-      "/api/aircraft/board?station=KDAL",
-      { crewToken: tokenJones, deviceId: "dev_jones_15" }
-    );
+    const prunedBoardRes = await callWorker(env, "/api/aircraft/board?station=KDAL", {
+      crewToken: tokenJones,
+      deviceId: "dev_jones_15"
+    });
     const prunedBoard = (await prunedBoardRes.json()) as { aircraft: unknown[] };
     expect(prunedBoard.aircraft).toHaveLength(0);
 
@@ -265,11 +259,10 @@ describe("Build Queue #15 — CrewRoomDO Timers, Passive Attribution Sanitizatio
       updatedAt: fakeNow
     });
 
-    const restoredBoardRes = await callWorker(
-      env,
-      "/api/aircraft/board?station=KDAL",
-      { crewToken: tokenJones, deviceId: "dev_jones_15" }
-    );
+    const restoredBoardRes = await callWorker(env, "/api/aircraft/board?station=KDAL", {
+      crewToken: tokenJones,
+      deviceId: "dev_jones_15"
+    });
     const restoredBoard = (await restoredBoardRes.json()) as {
       aircraft: { tail: string }[];
     };

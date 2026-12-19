@@ -30,17 +30,11 @@ import { LIMITS } from "@shared/config/constants";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { normalizeStation3 } from "@shared/lib/format";
 
-export const FULL_BACKUP_SCHEMAS = [
-  "downlock_full_backup_zip_v1"
-] as const;
+export const FULL_BACKUP_SCHEMAS = ["downlock_full_backup_zip_v1"] as const;
 
-export const LIBRARY_ZIP_SCHEMAS = [
-  "downlock_library_zip_v2"
-] as const;
+export const LIBRARY_ZIP_SCHEMAS = ["downlock_library_zip_v2"] as const;
 
-export const WORKSPACE_JSON_SCHEMAS = [
-  "downlock_workspace_v2"
-] as const;
+export const WORKSPACE_JSON_SCHEMAS = ["downlock_workspace_v2"] as const;
 
 const FORBIDDEN_PROFILE_KEYS = new Set<string>([
   "key",
@@ -88,7 +82,8 @@ const bDef = (d = false) => z.boolean().optional().default(d);
 const nPos = (m: number) => z.number().finite().positive().max(m);
 const nFin = () => z.number().finite().optional();
 const oArr = <T extends z.ZodTypeAny>(s: T, cap: number) => z.array(s).max(cap).optional();
-const dArr = <T extends z.ZodTypeAny>(s: T, cap: number) => z.array(s).max(cap).optional().default([]);
+const dArr = <T extends z.ZodTypeAny>(s: T, cap: number) =>
+  z.array(s).max(cap).optional().default([]);
 
 export const PortableCertCardSchema = z.object({
   id: sReq(64),
@@ -189,9 +184,27 @@ const lotoItemBase = { id: sReq(64), label: sReq(64), packId: sMax(64).optional(
 export const LotoConfigSchema = z.object({
   id: sMax(32).optional(),
   cbDisplayFormat: z.enum(["oem", "generic"]).optional(),
-  lotoTypes: oArr(z.object({ ...lotoItemBase, category: z.enum(["cb", "device"]), isBuiltIn: z.boolean().optional() }), 64),
-  customFields: oArr(z.object({ ...lotoItemBase, placeholder: sDef(80), appliesToTypes: dArr(sMax(64), 64) }), 32),
-  doorDefinitions: oArr(z.object({ ...lotoItemBase, allFleets: bDef(false), fleets: dArr(sMax(32), 128), isBuiltIn: z.boolean().optional() }), 64),
+  lotoTypes: oArr(
+    z.object({
+      ...lotoItemBase,
+      category: z.enum(["cb", "device"]),
+      isBuiltIn: z.boolean().optional()
+    }),
+    64
+  ),
+  customFields: oArr(
+    z.object({ ...lotoItemBase, placeholder: sDef(80), appliesToTypes: dArr(sMax(64), 64) }),
+    32
+  ),
+  doorDefinitions: oArr(
+    z.object({
+      ...lotoItemBase,
+      allFleets: bDef(false),
+      fleets: dArr(sMax(32), 128),
+      isBuiltIn: z.boolean().optional()
+    }),
+    64
+  ),
   updatedAt: nFin()
 });
 
@@ -258,20 +271,49 @@ const mixUnitEnum = z.enum(["G", "OZ", "LBS", "KG"]);
 const presetArr = <T extends z.ZodRawShape>(shape: T) =>
   oArr(z.object({ ...presetBase, ...shape }).strict(), 24);
 
-export const ToolPresetsBackupSchema = z.object({
-  interpolator: presetArr({ xLabel: sMax(16).optional(), yLabel: sMax(16).optional(), x1: nFin(), y1: nFin(), x2: nFin(), y2: nFin() }),
-  torque: presetArr({ lengthL: nPos(10_000), lengthUnit: lenUnitEnum, torqueUnit: tqUnitEnum.optional() }),
-  mixRatio: presetArr({ ratioA: nPos(100_000), ratioB: nPos(100_000), unit: mixUnitEnum.optional() }),
-  electrical: presetArr({ voltage: nPos(1_000_000), ac: z.boolean().optional() }),
-  torqueLast: z.object({
-    activePresetId: sMax(48).optional(), lengthL: sMax(16).optional(),
-    lengthUnit: lenUnitEnum, torqueUnit: tqUnitEnum, mode: z.enum(["set_wrench", "check_applied"]).optional()
-  }).strict().optional(),
-  mixLast: z.object({
-    activePresetId: sMax(48).optional(), ratioA: sMax(16), ratioB: sMax(16),
-    unit: mixUnitEnum, mode: z.enum(["target_total", "given_part_a"]).optional()
-  }).strict().optional()
-}).strict();
+export const ToolPresetsBackupSchema = z
+  .object({
+    interpolator: presetArr({
+      xLabel: sMax(16).optional(),
+      yLabel: sMax(16).optional(),
+      x1: nFin(),
+      y1: nFin(),
+      x2: nFin(),
+      y2: nFin()
+    }),
+    torque: presetArr({
+      lengthL: nPos(10_000),
+      lengthUnit: lenUnitEnum,
+      torqueUnit: tqUnitEnum.optional()
+    }),
+    mixRatio: presetArr({
+      ratioA: nPos(100_000),
+      ratioB: nPos(100_000),
+      unit: mixUnitEnum.optional()
+    }),
+    electrical: presetArr({ voltage: nPos(1_000_000), ac: z.boolean().optional() }),
+    torqueLast: z
+      .object({
+        activePresetId: sMax(48).optional(),
+        lengthL: sMax(16).optional(),
+        lengthUnit: lenUnitEnum,
+        torqueUnit: tqUnitEnum,
+        mode: z.enum(["set_wrench", "check_applied"]).optional()
+      })
+      .strict()
+      .optional(),
+    mixLast: z
+      .object({
+        activePresetId: sMax(48).optional(),
+        ratioA: sMax(16),
+        ratioB: sMax(16),
+        unit: mixUnitEnum,
+        mode: z.enum(["target_total", "given_part_a"]).optional()
+      })
+      .strict()
+      .optional()
+  })
+  .strict();
 
 const dirBackupMetaShape = {
   id: sReq(80).optional(),
@@ -407,7 +449,11 @@ export function pickSafeImportedProfilePreferences(rawProfile: unknown): {
     if (key === "lastName" && typeof val === "string") {
       patch.lastName = val.trim().toUpperCase().slice(0, 32);
     } else if (key === "firstInitial" && typeof val === "string") {
-      patch.firstInitial = val.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1);
+      patch.firstInitial = val
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z]/g, "")
+        .slice(0, 1);
     } else if (key === "station" && typeof val === "string") {
       patch.station = normalizeStation3(val);
     } else if (key === "myFleets" && val && typeof val === "object" && !Array.isArray(val)) {
@@ -423,7 +469,10 @@ export function pickSafeImportedProfilePreferences(rawProfile: unknown): {
       patch.carrierFilter = sanitizeCarrierFilterCodes(val);
     } else if (key === "runTaxiExp" && typeof val === "string") {
       patch.runTaxiExp = val.trim().slice(0, 16);
-    } else if ((key === "photoStampEnabled" || key === "railIconsOnly") && typeof val === "boolean") {
+    } else if (
+      (key === "photoStampEnabled" || key === "railIconsOnly") &&
+      typeof val === "boolean"
+    ) {
       patch[key] = val;
     } else if (
       key === "theme" &&
@@ -451,10 +500,7 @@ export function pickSafeImportedProfilePreferences(rawProfile: unknown): {
 
   let certifications: readonly CertificationCardPortable[] | undefined;
   if (Array.isArray(src.certifications)) {
-    const parsedCerts = z
-      .array(PortableCertCardSchema)
-      .max(16)
-      .safeParse(src.certifications);
+    const parsedCerts = z.array(PortableCertCardSchema).max(16).safeParse(src.certifications);
     if (parsedCerts.success) {
       certifications = parsedCerts.data;
     }

@@ -62,18 +62,16 @@ export function computeOpaqueRoomMemberId(
   roomId: string,
   deviceId: string
 ): string {
-  return `mbr_${sha256HexSync(
-    `room-member:v1:${jwtSecret}:${groupId}:${roomId}:${deviceId}`
-  ).slice(0, 16)}`;
+  return `mbr_${sha256HexSync(`room-member:v1:${jwtSecret}:${groupId}:${roomId}:${deviceId}`).slice(
+    0,
+    16
+  )}`;
 }
 
 export class WsTicketStore {
   private readonly pending = new Map<string, WsTicketRecord>();
 
-  public issueTicket(
-    params: Omit<WsTicketRecord, "expiresAt">,
-    nowMs = Date.now()
-  ): string | null {
+  public issueTicket(params: Omit<WsTicketRecord, "expiresAt">, nowMs = Date.now()): string | null {
     const cleanClientId = params.clientId.trim().slice(0, 48);
     const cleanDeviceId = params.deviceId.trim().slice(0, 48);
     if (cleanClientId.length < 2 || cleanDeviceId.length < 3) return null;
@@ -134,17 +132,20 @@ export async function handleIssueWsTicketRequest(
   if (request.method !== "POST") {
     return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405);
   }
-  const body = (await request.json().catch(() => null)) as Record<
-    string,
-    unknown
-  > | null;
-  const groupId = String(body?.groupId ?? "").trim().toUpperCase();
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const groupId = String(body?.groupId ?? "")
+    .trim()
+    .toUpperCase();
   const tokenVersion = Math.max(1, Number(body?.tokenVersion) || 1);
   const roomId = String(body?.roomId ?? "").trim();
-  const station = String(body?.station ?? "").trim().toUpperCase();
+  const station = String(body?.station ?? "")
+    .trim()
+    .toUpperCase();
   const clientId = String(body?.clientId ?? "").trim();
   const deviceId = String(body?.deviceId ?? "").trim();
-  const name = String(body?.name ?? "MECH").trim().toUpperCase();
+  const name = String(body?.name ?? "MECH")
+    .trim()
+    .toUpperCase();
   const inView = body?.inView !== false;
 
   if (clientId.length < 2) {
@@ -185,11 +186,7 @@ export async function resolveCrewRoomWsUpgradeIdentity(
     if (!redeemed) {
       return {
         ok: false,
-        response: errorJson(
-          "INVALID OR EXPIRED WS TICKET",
-          "INVALID_WS_TICKET",
-          403
-        )
+        response: errorJson("INVALID OR EXPIRED WS TICKET", "INVALID_WS_TICKET", 403)
       };
     }
     const access = await evaluateUnifiedTenantPolicy(
@@ -226,20 +223,10 @@ export async function resolveCrewRoomWsUpgradeIdentity(
       response: errorJson("CLIENT ID REQUIRED", "MISSING_CLIENT_ID", 400)
     };
   }
-  const groupId = (url.searchParams.get("groupId") ?? "DEFAULT")
-    .trim()
-    .toUpperCase();
-  const tokenVersion = Math.max(
-    1,
-    Number(url.searchParams.get("tokenVersion")) || 1
-  );
-  const deviceId =
-    (url.searchParams.get("deviceId") ?? "").trim().slice(0, 48) || clientId;
-  const name =
-    (url.searchParams.get("name") ?? "MECH")
-      .trim()
-      .toUpperCase()
-      .slice(0, 32) || "MECH";
+  const groupId = (url.searchParams.get("groupId") ?? "DEFAULT").trim().toUpperCase();
+  const tokenVersion = Math.max(1, Number(url.searchParams.get("tokenVersion")) || 1);
+  const deviceId = (url.searchParams.get("deviceId") ?? "").trim().slice(0, 48) || clientId;
+  const name = (url.searchParams.get("name") ?? "MECH").trim().toUpperCase().slice(0, 32) || "MECH";
   const inView = url.searchParams.get("inView") !== "0";
   return {
     ok: true,
@@ -252,12 +239,7 @@ export async function resolveCrewRoomWsUpgradeIdentity(
       deviceId,
       name,
       inView,
-      memberId: computeOpaqueRoomMemberId(
-        env.JWT_SECRET ?? "",
-        groupId,
-        roomId,
-        deviceId
-      )
+      memberId: computeOpaqueRoomMemberId(env.JWT_SECRET ?? "", groupId, roomId, deviceId)
     }
   };
 }
@@ -277,7 +259,9 @@ export function checkWsFrameGuard(
   socketKey: string,
   rawMessage: string,
   nowMs: number
-): { readonly ok: true } | { readonly ok: false; readonly code: "FRAME_TOO_LARGE" | "RATE_LIMITED" } {
+):
+  | { readonly ok: true }
+  | { readonly ok: false; readonly code: "FRAME_TOO_LARGE" | "RATE_LIMITED" } {
   if (
     rawMessage.length > MAX_WS_FRAME_BYTES ||
     new TextEncoder().encode(rawMessage).byteLength > MAX_WS_FRAME_BYTES
@@ -462,7 +446,16 @@ export class StationHubNotifyCoalescer {
     const sig = `${groupId}:${roomId}:${station}:${voiceCount}:${crewCount}:${hotMicCount}`;
 
     if (msgMeta) {
-      await this.postNow(env, groupId, roomId, station, voiceCount, crewCount, hotMicCount, msgMeta);
+      await this.postNow(
+        env,
+        groupId,
+        roomId,
+        station,
+        voiceCount,
+        crewCount,
+        hotMicCount,
+        msgMeta
+      );
       return;
     }
     if (sig === this.lastSig) return;
@@ -525,16 +518,10 @@ export async function handleVerifyVoiceTracksRequest(
   }
 
   const callerPresent = activeAttachments.some(
-    (att) =>
-      !att.superseded &&
-      (att.deviceId === callerDeviceId || att.clientId === callerDeviceId)
+    (att) => !att.superseded && (att.deviceId === callerDeviceId || att.clientId === callerDeviceId)
   );
   if (!callerPresent) {
-    return errorJson(
-      "VOICE ROOM CONNECTION REQUIRED",
-      "VOICE_CALLER_NOT_IN_ROOM",
-      403
-    );
+    return errorJson("VOICE ROOM CONNECTION REQUIRED", "VOICE_CALLER_NOT_IN_ROOM", 403);
   }
 
   const rawTracks = Array.isArray(body?.tracks) ? body.tracks : [];
@@ -555,11 +542,7 @@ export async function handleVerifyVoiceTracksRequest(
     const sessionId = String(pair?.sessionId ?? "").trim();
     const trackName = String(pair?.trackName ?? "").trim();
     if (!sessionId || !trackName || !rosterVoicePairs.has(`${sessionId}:${trackName}`)) {
-      return errorJson(
-        "REMOTE VOICE TRACK NOT IN ACTIVE ROOM ROSTER",
-        "SFU_TRACK_FORBIDDEN",
-        403
-      );
+      return errorJson("REMOTE VOICE TRACK NOT IN ACTIVE ROOM ROSTER", "SFU_TRACK_FORBIDDEN", 403);
     }
   }
 
@@ -602,9 +585,7 @@ export async function teardownRevokedSfuSession(
   if (!/^[a-zA-Z0-9_-]{6,128}$/.test(sessionId)) return;
 
   const realtimeAppId = (env.REALTIME_APP_ID ?? "").trim();
-  const realtimeAppToken = (env.REALTIME_APP_TOKEN ?? "")
-    .trim()
-    .replace(/^Bearer\s+/i, "");
+  const realtimeAppToken = (env.REALTIME_APP_TOKEN ?? "").trim().replace(/^Bearer\s+/i, "");
   if (!realtimeAppId || !realtimeAppToken) return;
 
   const closeUrl = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(
@@ -613,8 +594,6 @@ export async function teardownRevokedSfuSession(
 
   // Close published mic track ("0") first, then any pulled remote peer mids ("1".."25")
   await closeSfuTracksBatch(closeUrl, realtimeAppToken, ["0"]);
-  const remoteMids = Array.from({ length: MAX_REVOKE_CLOSE_MIDS }, (_, idx) =>
-    String(idx + 1)
-  );
+  const remoteMids = Array.from({ length: MAX_REVOKE_CLOSE_MIDS }, (_, idx) => String(idx + 1));
   await closeSfuTracksBatch(closeUrl, realtimeAppToken, remoteMids);
 }

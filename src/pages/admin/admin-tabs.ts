@@ -3,10 +3,7 @@ import { renderAdminCrewGroupsSubTab } from "@pages/admin/admin-crew-groups";
 import { renderAdminSendTemplateSubTab } from "@pages/admin/admin-send-template";
 import { apiFetchJson } from "@shared/lib/http";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 interface AdminApiSettingsPayload {
   readonly settings: {
@@ -61,10 +58,10 @@ export async function renderAdminFlightQuotaTab(
   const seq = adminSubViewSeq;
   host.innerHTML = `<div class="empty-note">LOADING FLIGHT API QUOTA...</div>`;
   try {
-    const data = await apiFetchJson<AdminApiSettingsPayload>(
-      "/api/admin/api-settings",
-      { auth: "admin", diagnosticScope: "ADMIN_QUOTA" }
-    );
+    const data = await apiFetchJson<AdminApiSettingsPayload>("/api/admin/api-settings", {
+      auth: "admin",
+      diagnosticScope: "ADMIN_QUOTA"
+    });
     if (seq !== adminSubViewSeq || !isParentActive()) return;
     host.innerHTML = "";
 
@@ -72,12 +69,7 @@ export async function renderAdminFlightQuotaTab(
     quotaCard.className = "admin-card";
 
     const head = document.createElement("h2");
-    setTwoDisplayHeading(
-      head,
-      "FLIGHT API MONTHLY QUOTA",
-      `(${data.usage.month})`,
-      " "
-    );
+    setTwoDisplayHeading(head, "FLIGHT API MONTHLY QUOTA", `(${data.usage.month})`, " ");
 
     const cap = Math.max(1, data.settings.monthlyUnitCap || 4800);
     const pct = Math.min(100, Math.round((data.usage.units / cap) * 100));
@@ -94,11 +86,7 @@ export async function renderAdminFlightQuotaTab(
     barTrack.className = "quota-bar-track";
     const barFill = document.createElement("div");
     barFill.className =
-      pct >= 90
-        ? "quota-bar-fill danger"
-        : pct >= 75
-          ? "quota-bar-fill warn"
-          : "quota-bar-fill";
+      pct >= 90 ? "quota-bar-fill danger" : pct >= 75 ? "quota-bar-fill warn" : "quota-bar-fill";
     barFill.style.width = `${pct}%`;
     barTrack.appendChild(barFill);
 
@@ -107,12 +95,7 @@ export async function renderAdminFlightQuotaTab(
     const cfgCard = document.createElement("div");
     cfgCard.className = "admin-card";
     const cfgHead = document.createElement("h2");
-    setTwoDisplayHeading(
-      cfgHead,
-      "UPSTREAM PROVIDER",
-      "EDGE CACHE TUNING",
-      " & "
-    );
+    setTwoDisplayHeading(cfgHead, "UPSTREAM PROVIDER", "EDGE CACHE TUNING", " & ");
 
     const formGrid = document.createElement("div");
     formGrid.className = "admin-form-grid";
@@ -166,10 +149,7 @@ export async function renderAdminFlightQuotaTab(
             auth: "admin",
             body: {
               provider: provSelect.value,
-              monthlyUnitCap: Math.max(
-                100,
-                Math.min(5_000_000, Number(capInput.value) || 4800)
-              ),
+              monthlyUnitCap: Math.max(100, Math.min(5_000_000, Number(capInput.value) || 4800)),
               fidsCacheMinutes: Number(fidsInput.value) || 15,
               tailCacheMinutes: Number(tailInput.value) || 5
             },
@@ -288,12 +268,7 @@ export async function renderAdminCostsTab(
       top.className = "admin-item-head";
       const title = document.createElement("span");
       title.className = "admin-item-title";
-      setTwoDisplayHeading(
-        title,
-        entry.vendor,
-        `$${Number(entry.amount).toFixed(2)}`,
-        " — "
-      );
+      setTwoDisplayHeading(title, entry.vendor, `$${Number(entry.amount).toFixed(2)}`, " — ");
       const dateSpan = document.createElement("span");
       dateSpan.className = "muted";
       dateSpan.textContent = `${entry.billing_date} ${entry.invoice_ref ? `• ${entry.invoice_ref}` : ""}`;
@@ -331,10 +306,11 @@ export async function renderAdminCostsTab(
       delBtn.className = "btn-danger-sm";
       delBtn.textContent = "DELETE";
       delBtn.addEventListener("click", () => {
-        void apiFetchJson(
-          `/api/admin/costs/entry?id=${encodeURIComponent(entry.id)}`,
-          { method: "DELETE", auth: "admin", diagnosticScope: "ADMIN_COSTS" }
-        )
+        void apiFetchJson(`/api/admin/costs/entry?id=${encodeURIComponent(entry.id)}`, {
+          method: "DELETE",
+          auth: "admin",
+          diagnosticScope: "ADMIN_COSTS"
+        })
           .then(() => {
             onSummaryChanged();
             void renderAdminCostsTab(host, onSummaryChanged, isParentActive);

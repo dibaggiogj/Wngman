@@ -14,11 +14,7 @@ const MAX_TOMBSTONES_PER_BUCKET = 128;
 const TIMER_CLOCK_SKEW_REBASE_THRESHOLD_MS = 15_000;
 const MAX_REBASE_SKEW_MS = 24 * 3_600 * 1_000;
 
-const FORBIDDEN_PROTO_KEYS = new Set<string>([
-  "__proto__",
-  "constructor",
-  "prototype"
-]);
+const FORBIDDEN_PROTO_KEYS = new Set<string>(["__proto__", "constructor", "prototype"]);
 
 export function isForbiddenProtoKey(key: string): boolean {
   return FORBIDDEN_PROTO_KEYS.has(key);
@@ -141,9 +137,7 @@ export const WorkerAircraftPatchSchema = z
   })
   .strip();
 
-export type ValidatedWorkerAircraftPatch = z.infer<
-  typeof WorkerAircraftPatchSchema
->;
+export type ValidatedWorkerAircraftPatch = z.infer<typeof WorkerAircraftPatchSchema>;
 
 export function parseValidatedAircraftPatch(raw: unknown):
   | { readonly ok: true; readonly data: ValidatedWorkerAircraftPatch }
@@ -186,7 +180,9 @@ function capIdArray(list: Iterable<string>): readonly string[] {
   const unique: string[] = [];
   const seen = new Set<string>();
   for (const raw of list) {
-    const clean = String(raw ?? "").trim().slice(0, 64);
+    const clean = String(raw ?? "")
+      .trim()
+      .slice(0, 64);
     if (!clean || isForbiddenProtoKey(clean) || seen.has(clean)) continue;
     seen.add(clean);
     unique.push(clean);
@@ -215,19 +211,22 @@ export function mergeDeletedIds(
   }
   if (Array.isArray(incoming.cowls)) {
     for (const rawKey of incoming.cowls) {
-      const clean = rawKey.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 48);
+      const clean = rawKey
+        .trim()
+        .replace(/[^A-Za-z0-9_:-]/g, "")
+        .slice(0, 48);
       if (clean && !isForbiddenProtoKey(clean)) {
         cowlOut[clean] = Math.max(cowlOut[clean] ?? 0, nowMs);
       }
     }
   } else if (incoming.cowls && typeof incoming.cowls === "object") {
     for (const [rawKey, rawTs] of Object.entries(incoming.cowls)) {
-      const clean = rawKey.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 48);
+      const clean = rawKey
+        .trim()
+        .replace(/[^A-Za-z0-9_:-]/g, "")
+        .slice(0, 48);
       if (clean && !isForbiddenProtoKey(clean) && Number.isFinite(rawTs)) {
-        cowlOut[clean] = Math.max(
-          cowlOut[clean] ?? 0,
-          Math.min(nowMs + 60_000, Math.floor(rawTs))
-        );
+        cowlOut[clean] = Math.max(cowlOut[clean] ?? 0, Math.min(nowMs + 60_000, Math.floor(rawTs)));
       }
     }
   }
@@ -327,9 +326,7 @@ export function mergeCautionBiasedList(
 export function mergeCautionBiasedCowls(params: {
   readonly currentStatesRaw: unknown;
   readonly currentMetaRaw: unknown;
-  readonly incomingStates:
-    | Readonly<Record<string, "untouched" | "open" | "latched">>
-    | undefined;
+  readonly incomingStates: Readonly<Record<string, "untouched" | "open" | "latched">> | undefined;
   readonly incomingMetaRaw: unknown;
   readonly cowlTombstones: Readonly<Record<string, number>>;
   readonly nowMs: number;
@@ -359,7 +356,10 @@ export function mergeCautionBiasedCowls(params: {
   const outMeta: Record<string, StoredItemAttribution> = {};
 
   for (const rawKey of allKeys) {
-    const key = rawKey.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 48);
+    const key = rawKey
+      .trim()
+      .replace(/[^A-Za-z0-9_:-]/g, "")
+      .slice(0, 48);
     if (!key || isForbiddenProtoKey(key)) continue;
 
     const curS = curStatesObj[key];
@@ -380,8 +380,7 @@ export function mergeCautionBiasedCowls(params: {
       if (bState === "untouched") {
         // Explicit untouched clears only when incoming carries a strictly newer timestamp (or tombstone below)
         const canClear =
-          aState === "untouched" ||
-          (tsB > 0 && (aState === "open" ? tsB > tsA : tsB >= tsA));
+          aState === "untouched" || (tsB > 0 && (aState === "open" ? tsB > tsA : tsB >= tsA));
         if (canClear) {
           finalState = "untouched";
           finalMeta = undefined;
@@ -415,14 +414,13 @@ export function mergeCautionBiasedCowls(params: {
 
     if (finalState === "open" || finalState === "latched") {
       outStates[key] = finalState;
-      const mergedOpenedBy =
-        finalMeta?.openedBy || metaA?.openedBy || metaB?.openedBy;
+      const mergedOpenedBy = finalMeta?.openedBy || metaA?.openedBy || metaB?.openedBy;
       const etopsSignificant =
         finalState === "open" &&
         Boolean(
           finalMeta?.etopsSignificant ||
-            (aState === "open" && metaA?.etopsSignificant) ||
-            (bState === "open" && metaB?.etopsSignificant)
+          (aState === "open" && metaA?.etopsSignificant) ||
+          (bState === "open" && metaB?.etopsSignificant)
         );
       const { etopsSignificant: _dropSig, ...restFinalMeta } = finalMeta ?? {};
       void _dropSig;
@@ -453,10 +451,9 @@ export function rebaseAndMergeWorkerTimers(params: {
   readonly clientNowMs: number | undefined;
   readonly nowMs: number;
 }): readonly StoredAircraftTimer[] {
-  const curTimers = sanitizeWorkerAircraftTimers(
-    params.currentTimersRaw,
-    params.nowMs
-  ).filter((t) => !params.deletedTimerIds.has(t.id));
+  const curTimers = sanitizeWorkerAircraftTimers(params.currentTimersRaw, params.nowMs).filter(
+    (t) => !params.deletedTimerIds.has(t.id)
+  );
 
   if (params.incomingTimersRaw === undefined) {
     return curTimers;
@@ -465,8 +462,7 @@ export function rebaseAndMergeWorkerTimers(params: {
   const skewOffsetMs =
     typeof params.clientNowMs === "number" &&
     Number.isFinite(params.clientNowMs) &&
-    Math.abs(params.nowMs - params.clientNowMs) >
-      TIMER_CLOCK_SKEW_REBASE_THRESHOLD_MS &&
+    Math.abs(params.nowMs - params.clientNowMs) > TIMER_CLOCK_SKEW_REBASE_THRESHOLD_MS &&
     Math.abs(params.nowMs - params.clientNowMs) <= MAX_REBASE_SKEW_MS
       ? Math.round(params.nowMs - params.clientNowMs)
       : 0;
@@ -493,10 +489,7 @@ export function rebaseAndMergeWorkerTimers(params: {
       })
     : [];
 
-  const sanitizedIncoming = sanitizeWorkerAircraftTimers(
-    preRebasedRaw,
-    params.nowMs
-  )
+  const sanitizedIncoming = sanitizeWorkerAircraftTimers(preRebasedRaw, params.nowMs)
     .filter((t) => !params.deletedTimerIds.has(t.id))
     .map((t) => curById.get(t.id) ?? t);
 
@@ -550,9 +543,7 @@ export function sanitizeAndMergeSyncedDoors(
         ...(groupLabel ? { groupLabel } : {}),
         fleets,
         allFleets: Boolean(obj.allFleets),
-        ...(obj.isBuiltIn !== undefined
-          ? { isBuiltIn: Boolean(obj.isBuiltIn) }
-          : {})
+        ...(obj.isBuiltIn !== undefined ? { isBuiltIn: Boolean(obj.isBuiltIn) } : {})
       });
       if (byId.size >= 48) break;
     }

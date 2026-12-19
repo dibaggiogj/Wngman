@@ -43,11 +43,7 @@ import {
   type StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { LIMITS } from "@shared/config/constants";
-import {
-  readBlobBytesCompat,
-  readBlobTextCompat,
-  sha256Hex
-} from "@shared/lib/format";
+import { readBlobBytesCompat, readBlobTextCompat, sha256Hex } from "@shared/lib/format";
 import { sniffBinaryMediaFormat } from "@shared/lib/media-file";
 
 export {
@@ -90,10 +86,7 @@ function makeFolderPackItemId(segments: readonly string[]): string {
   return `fld_${slug || "folder"}`.slice(0, 96);
 }
 
-function makeFallbackDocPackItemId(
-  folderSegments: readonly string[],
-  fileName: string
-): string {
+function makeFallbackDocPackItemId(folderSegments: readonly string[], fileName: string): string {
   const stem = fileName.replace(/\.card\.json$|\.[A-Za-z0-9]+$/i, "");
   const raw = [...folderSegments, stem]
     .join("_")
@@ -147,7 +140,11 @@ export async function parseStudioFolderVirtualFiles(
     const segs = item.relativePathSegments.map((s) => s.trim()).filter(Boolean);
     if (segs.length === 0) continue;
     const leafLower = segs[segs.length - 1]!.toLowerCase();
-    if (IGNORED_OS_FILENAMES.has(leafLower) || leafLower.startsWith("~$") || segs[0]!.startsWith(".")) {
+    if (
+      IGNORED_OS_FILENAMES.has(leafLower) ||
+      leafLower.startsWith("~$") ||
+      segs[0]!.startsWith(".")
+    ) {
       continue;
     }
     const topUpper = segs[0]!.toUpperCase();
@@ -198,9 +195,7 @@ export async function parseStudioFolderVirtualFiles(
     }
 
     if (topUpper === "TASKS" && segs.length === 2 && leafLower.endsWith(".task.json")) {
-      tasks.push(
-        parseStudioTaskFile(await readVirtualJsonStrict(item.file, `TASKS/${segs[1]}`))
-      );
+      tasks.push(parseStudioTaskFile(await readVirtualJsonStrict(item.file, `TASKS/${segs[1]}`)));
       continue;
     }
 
@@ -327,10 +322,7 @@ export async function parseStudioFolderVirtualFiles(
     }
     const sniffed = sniffBinaryMediaFormat(bytes, docEntry.fileName, docEntry.file.type);
     const sha256 = await sha256Hex(bytes);
-    const stemTitle = sanitizeUpperTitleField(
-      docEntry.fileName.replace(/\.[A-Za-z0-9]+$/, ""),
-      80
-    );
+    const stemTitle = sanitizeUpperTitleField(docEntry.fileName.replace(/\.[A-Za-z0-9]+$/, ""), 80);
     const packItemId = dedupePackItemId(
       sidecar?.packItemId ?? makeFallbackDocPackItemId(docEntry.folderSegments, docEntry.fileName)
     );

@@ -37,11 +37,22 @@ import {
   updateProfile
 } from "@entities/profile/store";
 import { getAllTaskTemplates, initTasksStore } from "@entities/tasks/store";
-import { getCustomCalcs, initCustomCalcsStore, saveCustomCalc } from "@entities/toolkit/custom-calcs";
-import { exportToolPresetsForBackup, initToolPresetsStore, upsertToolPreset } from "@entities/toolkit/presets";
+import {
+  getCustomCalcs,
+  initCustomCalcsStore,
+  saveCustomCalc
+} from "@entities/toolkit/custom-calcs";
+import {
+  exportToolPresetsForBackup,
+  initToolPresetsStore,
+  upsertToolPreset
+} from "@entities/toolkit/presets";
 import { applyCompanyPackRestore, inspectBackupFile } from "@features/backup-io/backup-io";
 import { openRemoveMasterPackConfirmModal } from "@features/backup-io/backup-modals";
-import { getInstalledCompanyPackCounts, removeInstalledMasterPack } from "@features/backup-io/pack-remove";
+import {
+  getInstalledCompanyPackCounts,
+  removeInstalledMasterPack
+} from "@features/backup-io/pack-remove";
 import { createEtopsControlExperienceBox } from "@pages/profile/profile-pack-onboarding";
 import { createHardenedClearStorageButton } from "@pages/profile/profile-storage-ui";
 import type { StudioWorkspacePack } from "@pages/studio/studio-state";
@@ -127,7 +138,13 @@ async function buildQ16gPackFile(params?: {
         fleets: ["737-800"],
         allFleets: false,
         lotoSteps: [
-          { id: "ls1", type: "ltype_co_sleeve", location: "FLT DECK", description: "HYD SLEEVE", custom: {} }
+          {
+            id: "ls1",
+            type: "ltype_co_sleeve",
+            location: "FLT DECK",
+            description: "HYD SLEEVE",
+            custom: {}
+          }
         ],
         cowlSteps: [{ id: "cs1", cardId: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS" }],
         noteSteps: [{ id: "ns1", text: "INSTALL WARNING TAG" }]
@@ -142,7 +159,13 @@ async function buildQ16gPackFile(params?: {
         { id: "lfield_co_seal", label: "SEAL #", placeholder: "SEAL #", appliesToTypes: [] }
       ],
       customDoors: [
-        { id: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS", allFleets: false, fleets: ["737-800"], isBuiltIn: false }
+        {
+          id: "door_co_fwd_ee",
+          label: "COMPANY FWD E&E ACCESS",
+          allFleets: false,
+          fleets: ["737-800"],
+          isBuiltIn: false
+        }
       ]
     },
     phoneBook: [
@@ -205,7 +228,9 @@ describe("Build Queue #16G (Q16G.1) — ETOPS Lock Release, REMOVE MASTER PACK P
   });
 
   it("releases ETOPS lock while keeping SHOW on v2 NO ETOPS or REMOVE MASTER PACK, and preserves all personal/profile/aircraft state", async () => {
-    const pkgV1 = await inspectBackupFile(await buildQ16gPackFile({ version: "1.0", etopsMode: "by_tail" }));
+    const pkgV1 = await inspectBackupFile(
+      await buildQ16gPackFile({ version: "1.0", etopsMode: "by_tail" })
+    );
     await applyCompanyPackRestore(pkgV1.companyPack!);
     expect(isCompanyPackEtopsLocked()).toBe(true);
 
@@ -303,7 +328,9 @@ describe("Build Queue #16G (Q16G.1) — ETOPS Lock Release, REMOVE MASTER PACK P
     expect(getEtopsControlVisibility()).toBe("hide");
 
     // 2. Install ETOPS-enabled pack: forces SHOW, recesses HIDE (aria-disabled="true", not .disabled), reveals REMOVE MASTER PACK
-    const pkgV1 = await inspectBackupFile(await buildQ16gPackFile({ version: "1.4", etopsMode: "by_tail" }));
+    const pkgV1 = await inspectBackupFile(
+      await buildQ16gPackFile({ version: "1.4", etopsMode: "by_tail" })
+    );
     await applyCompanyPackRestore(pkgV1.companyPack!);
 
     expect(showBtn.classList.contains("active")).toBe(true);
@@ -321,7 +348,9 @@ describe("Build Queue #16G (Q16G.1) — ETOPS Lock Release, REMOVE MASTER PACK P
     expect(document.body.textContent).toContain("ETOPS REQUIRED BY COMPANY PACK");
 
     // 3. v2 pack switching to ETOPS DISABLED releases lock while keeping SHOW active
-    const pkgV2 = await inspectBackupFile(await buildQ16gPackFile({ version: "2.0", etopsMode: "none" }));
+    const pkgV2 = await inspectBackupFile(
+      await buildQ16gPackFile({ version: "2.0", etopsMode: "none" })
+    );
     await applyCompanyPackRestore(pkgV2.companyPack!);
     expect(isCompanyPackEtopsLocked()).toBe(false);
     expect(getEtopsControlVisibility()).toBe("show");

@@ -1,7 +1,4 @@
-import {
-  tagObservedErrorResponse,
-  wrapObservedDoStub
-} from "./observability";
+import { tagObservedErrorResponse, wrapObservedDoStub } from "./observability";
 import {
   WORKER_IATA3_BY_NON_K_ICAO,
   WORKER_NON_K_ICAO_BY_IATA3,
@@ -93,11 +90,7 @@ export interface CompactCrewSpacePolicy {
 
 export interface SignedTokenPayload {
   readonly role: "crew" | "admin" | "portal";
-  readonly typ?:
-    | "crew_invite"
-    | "crew_session"
-    | "admin_session"
-    | "portal_session";
+  readonly typ?: "crew_invite" | "crew_session" | "admin_session" | "portal_session";
   readonly env?: string;
   readonly sv?: number;
   readonly g?: string;
@@ -232,24 +225,27 @@ export function normalizeAppEnv(rawEnv?: string): string {
   return clean || "production";
 }
 
-export function buildEnvCacheUrl(
-  appEnv: string | undefined,
-  subPath: string
-): string {
+export function buildEnvCacheUrl(appEnv: string | undefined, subPath: string): string {
   const envSlug = normalizeAppEnv(appEnv);
   const cleanSub = subPath.replace(/^\/+/, "");
   return `https://cache.downlockhud.internal/${envSlug}/${cleanSub}`;
 }
 
 export function normalizeWorkerStationIcao(raw: string): string {
-  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
   if (clean.length < 3) return "";
   if (clean.length >= 4) return clean.slice(0, 4);
   return WORKER_NON_K_ICAO_BY_IATA3[clean] ?? `K${clean}`;
 }
 
 export function toWorkerStation3(raw: string): string {
-  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
   if (clean.length < 3) return "";
   if (clean.length === 3) return clean;
   const trimmed4 = clean.slice(0, 4);
@@ -285,15 +281,10 @@ export function isAllowedOrigin(originHeader: string | null, appEnv?: string): b
   }
 }
 
-export function buildCorsHeaders(
-  request: Request | null,
-  appEnv?: string
-): Record<string, string> {
+export function buildCorsHeaders(request: Request | null, appEnv?: string): Record<string, string> {
   const reqOrigin = request?.headers.get("Origin") ?? null;
   const allowOrigin =
-    reqOrigin && isAllowedOrigin(reqOrigin, appEnv)
-      ? reqOrigin
-      : "https://downlockhud.app";
+    reqOrigin && isAllowedOrigin(reqOrigin, appEnv) ? reqOrigin : "https://downlockhud.app";
 
   return {
     "Access-Control-Allow-Origin": allowOrigin,
@@ -335,10 +326,7 @@ export function errorJson(
   request: Request | null = null,
   appEnv?: string
 ): Response {
-  return tagObservedErrorResponse(
-    jsonResponse({ error, code }, status, request, appEnv),
-    code
-  );
+  return tagObservedErrorResponse(jsonResponse({ error, code }, status, request, appEnv), code);
 }
 
 export function getAdminDoStub(env: WorkerEnv): DurableObjectStub {
@@ -348,10 +336,7 @@ export function getAdminDoStub(env: WorkerEnv): DurableObjectStub {
   );
 }
 
-export function getCrewSpaceStub(
-  env: WorkerEnv,
-  shardName: string
-): DurableObjectStub | null {
+export function getCrewSpaceStub(env: WorkerEnv, shardName: string): DurableObjectStub | null {
   if (!env.CREW_SPACES) return null;
   return wrapObservedDoStub(
     env.CREW_SPACES.get(env.CREW_SPACES.idFromName(shardName)),
@@ -359,16 +344,13 @@ export function getCrewSpaceStub(
   );
 }
 
-export function spaceIdToOperationalGroupId(
-  spaceIdRaw: string,
-  spaceType?: CrewSpaceType
-): string {
+export function spaceIdToOperationalGroupId(spaceIdRaw: string, spaceType?: CrewSpaceType): string {
   const trimmed = spaceIdRaw.trim();
-  if (
-    spaceType === "PERSONAL" ||
-    trimmed.toLowerCase().startsWith("personal:")
-  ) {
-    const rawPass = trimmed.replace(/^personal:/i, "").trim().toUpperCase();
+  if (spaceType === "PERSONAL" || trimmed.toLowerCase().startsWith("personal:")) {
+    const rawPass = trimmed
+      .replace(/^personal:/i, "")
+      .trim()
+      .toUpperCase();
     const core = rawPass
       .replace(/^PS_/, "")
       .replace(/[^A-Z0-9]/g, "")
@@ -388,7 +370,11 @@ export function getStationHubStub(
   groupId: string,
   stationRaw: string
 ): DurableObjectStub {
-  const cleanGroup = groupId.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
+  const cleanGroup =
+    groupId
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
   const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
   return wrapObservedDoStub(
     env.STATION_HUBS.get(env.STATION_HUBS.idFromName(`hub:${cleanGroup}:${icao}`)),
@@ -402,22 +388,16 @@ export function buildLiveBoardEdgeCacheUrl(
   appEnv?: string
 ): string {
   const cleanGroup =
-    groupIdRaw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
+    groupIdRaw
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, "") || "DEFAULT";
   const icao = normalizeWorkerStationIcao(stationRaw) || "KDAL";
-  return buildEnvCacheUrl(
-    appEnv,
-    `live-board/v2/${encodeURIComponent(cleanGroup)}/${icao}`
-  );
+  return buildEnvCacheUrl(appEnv, `live-board/v2/${encodeURIComponent(cleanGroup)}/${icao}`);
 }
 
-export function getCrewRoomStub(
-  env: WorkerEnv,
-  doRoomId: string
-): DurableObjectStub {
-  return wrapObservedDoStub(
-    env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(doRoomId)),
-    "CrewRoomDO"
-  );
+export function getCrewRoomStub(env: WorkerEnv, doRoomId: string): DurableObjectStub {
+  return wrapObservedDoStub(env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(doRoomId)), "CrewRoomDO");
 }
 
 export function buildScopedDoRoomId(
@@ -425,7 +405,10 @@ export function buildScopedDoRoomId(
   stationIcao: string,
   rawRoomId: string
 ): { readonly clientRoomId: string; readonly doRoomId: string } | null {
-  const groupId = groupIdRaw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  const groupId = groupIdRaw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "");
   if (!groupId || stationIcao.length !== 4 || !rawRoomId || rawRoomId.length > 96) {
     return null;
   }

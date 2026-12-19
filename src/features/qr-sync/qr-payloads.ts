@@ -1,13 +1,26 @@
 import { deflateSync, inflateSync } from "fflate";
 import { buildDetachedPersonalLabel } from "@entities/docs/pack-detach";
-import { getAllDocuments, saveTextCardDocument, type LocalDocumentMeta } from "@entities/docs/store";
 import {
-  findCollidingCompanyLotoLabels, mergeImportedLotoConfig, type LotoConfigRecord
+  getAllDocuments,
+  saveTextCardDocument,
+  type LocalDocumentMeta
+} from "@entities/docs/store";
+import {
+  findCollidingCompanyLotoLabels,
+  mergeImportedLotoConfig,
+  type LotoConfigRecord
 } from "@entities/loto-config/store";
 import {
-  getProfile, isCrewUnlocked, parseUnsignedCrewTokenClaims, updateProfile
+  getProfile,
+  isCrewUnlocked,
+  parseUnsignedCrewTokenClaims,
+  updateProfile
 } from "@entities/profile/store";
-import { getAllTaskTemplates, saveTaskTemplate, type TaskTemplateRecord } from "@entities/tasks/store";
+import {
+  getAllTaskTemplates,
+  saveTaskTemplate,
+  type TaskTemplateRecord
+} from "@entities/tasks/store";
 import { saveQrLotoConfigAsPersonalCopy } from "@features/qr-sync/qr-pack-collision";
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent } from "@shared/lib/events";
@@ -35,12 +48,7 @@ interface CompactTaskPayloadV2 {
   readonly a?: string;
   readonly g?: 1;
   readonly e?: readonly string[];
-  readonly l?: readonly [
-    string,
-    string,
-    string,
-    Readonly<Record<string, string>>?
-  ][];
+  readonly l?: readonly [string, string, string, Readonly<Record<string, string>>?][];
   readonly c?: readonly [string, string][];
   readonly n?: readonly string[];
 }
@@ -131,12 +139,8 @@ export function encodeTaskQrPayload(task: TaskTemplateRecord): string {
           })
         }
       : {}),
-    ...(task.cowlSteps.length > 0
-      ? { c: task.cowlSteps.map((c) => [c.cardId, c.label]) }
-      : {}),
-    ...(task.noteSteps.length > 0
-      ? { n: task.noteSteps.map((n) => n.text) }
-      : {})
+    ...(task.cowlSteps.length > 0 ? { c: task.cowlSteps.map((c) => [c.cardId, c.label]) } : {}),
+    ...(task.noteSteps.length > 0 ? { n: task.noteSteps.map((n) => n.text) } : {})
   };
   return packCompressedJson("DLTASK1:", compact);
 }
@@ -153,12 +157,8 @@ export function encodeDocCardQrPayload(doc: LocalDocumentMeta): string {
 }
 
 export function encodeLotoConfigQrPayload(config: LotoConfigRecord): string {
-  const customTypes = config.lotoTypes.filter(
-    (t) => !t.isBuiltIn && !hasCompanyPackOwnership(t)
-  );
-  const customFields = config.customFields.filter(
-    (f) => !hasCompanyPackOwnership(f)
-  );
+  const customTypes = config.lotoTypes.filter((t) => !t.isBuiltIn && !hasCompanyPackOwnership(t));
+  const customFields = config.customFields.filter((f) => !hasCompanyPackOwnership(f));
   const customDoors = config.doorDefinitions.filter(
     (d) => !d.isBuiltIn && !hasCompanyPackOwnership(d)
   );
@@ -180,11 +180,7 @@ export function encodeCrewInviteQrPayload(
   const cleanTok = rawTok.startsWith("DLCREW1:")
     ? (extractCrewQrUnlockInfo(rawTok)?.inviteToken ?? rawTok)
     : rawTok;
-  const groupId = (
-    groupIdRaw.trim() ||
-    parseUnsignedCrewTokenClaims(cleanTok)?.g ||
-    ""
-  )
+  const groupId = (groupIdRaw.trim() || parseUnsignedCrewTokenClaims(cleanTok)?.g || "")
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, "");
   const compact: CompactCrewPayloadV2 = {
@@ -244,10 +240,31 @@ function sanitizeCustomKeyMap(raw: unknown): Readonly<Record<string, string>> {
   return out;
 }
 
-const ALLOWED_TASK_QR_KEYS = new Set(["id", "t", "title", "a", "ataChapter", "g", "e", "l", "s", "c", "n"]);
-const ALLOWED_LOTO_QR_KEYS = new Set(["id", "cbDisplayFormat", "lotoTypes", "customFields", "doorDefinitions", "updatedAt"]);
+const ALLOWED_TASK_QR_KEYS = new Set([
+  "id",
+  "t",
+  "title",
+  "a",
+  "ataChapter",
+  "g",
+  "e",
+  "l",
+  "s",
+  "c",
+  "n"
+]);
+const ALLOWED_LOTO_QR_KEYS = new Set([
+  "id",
+  "cbDisplayFormat",
+  "lotoTypes",
+  "customFields",
+  "doorDefinitions",
+  "updatedAt"
+]);
 
-function resolveQrCompanyTitle<T extends { readonly id: string; readonly title: string; readonly packId?: string }>(
+function resolveQrCompanyTitle<
+  T extends { readonly id: string; readonly title: string; readonly packId?: string }
+>(
   items: readonly T[],
   rawTitle: string,
   rawId: unknown,
@@ -290,8 +307,12 @@ function validLotoArr(
     if (!item || typeof item !== "object" || Array.isArray(item)) return false;
     const o = item as Record<string, unknown>;
     if (
-      typeof o.id !== "string" || !o.id.trim() || o.id.length > 48 ||
-      typeof o.label !== "string" || !o.label.trim() || o.label.length > 48 ||
+      typeof o.id !== "string" ||
+      !o.id.trim() ||
+      o.id.length > 48 ||
+      typeof o.label !== "string" ||
+      !o.label.trim() ||
+      o.label.length > 48 ||
       (extra && !extra(o))
     ) {
       return false;
@@ -307,10 +328,16 @@ function validateDecodedLotoConfigPayload(raw: unknown): Partial<LotoConfigRecor
     if (!ALLOWED_LOTO_QR_KEYS.has(key)) return null;
   }
   if (
-    (obj.cbDisplayFormat !== undefined && obj.cbDisplayFormat !== "oem" && obj.cbDisplayFormat !== "generic") ||
+    (obj.cbDisplayFormat !== undefined &&
+      obj.cbDisplayFormat !== "oem" &&
+      obj.cbDisplayFormat !== "generic") ||
     !validLotoArr(obj.lotoTypes, 64, (t) => t.category === "cb" || t.category === "device") ||
     !validLotoArr(obj.customFields, 32) ||
-    !validLotoArr(obj.doorDefinitions, 64, (d) => d.fleets === undefined || (Array.isArray(d.fleets) && d.fleets.length <= 128))
+    !validLotoArr(
+      obj.doorDefinitions,
+      64,
+      (d) => d.fleets === undefined || (Array.isArray(d.fleets) && d.fleets.length <= 128)
+    )
   ) {
     return null;
   }
@@ -343,7 +370,9 @@ export async function decodeAndApplyQrPayload(
   try {
     const unpackObj = (prefix: string): Record<string, unknown> | null => {
       const r = unpackCompressedJson(trimmed.slice(prefix.length));
-      return r && typeof r === "object" && !Array.isArray(r) ? (r as Record<string, unknown>) : null;
+      return r && typeof r === "object" && !Array.isArray(r)
+        ? (r as Record<string, unknown>)
+        : null;
     };
     const strArr = (v: unknown): string[] =>
       Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 128) : [];
@@ -355,13 +384,19 @@ export async function decodeAndApplyQrPayload(
       const rawTitle = parsed.t ?? parsed.title;
       if (typeof rawTitle !== "string" || !rawTitle.trim()) return bad;
 
-      const rawLotoRows = Array.isArray(parsed.l) ? parsed.l : Array.isArray(parsed.s) ? parsed.s : [];
+      const rawLotoRows = Array.isArray(parsed.l)
+        ? parsed.l
+        : Array.isArray(parsed.s)
+          ? parsed.s
+          : [];
       const rawCowlRows = parsed.c ?? [];
       const rawNotes = parsed.n ?? [];
       if (
         rawLotoRows.length > 120 ||
-        !Array.isArray(rawCowlRows) || rawCowlRows.length > 64 ||
-        !Array.isArray(rawNotes) || rawNotes.length > 120
+        !Array.isArray(rawCowlRows) ||
+        rawCowlRows.length > 64 ||
+        !Array.isArray(rawNotes) ||
+        rawNotes.length > 120
       ) {
         return bad;
       }
@@ -382,7 +417,13 @@ export async function decodeAndApplyQrPayload(
       const cowlSteps = [];
       for (let i = 0; i < rawCowlRows.length; i++) {
         const r = rawCowlRows[i];
-        if (!Array.isArray(r) || typeof r[0] !== "string" || !r[0].trim() || typeof r[1] !== "string" || !r[1].trim()) {
+        if (
+          !Array.isArray(r) ||
+          typeof r[0] !== "string" ||
+          !r[0].trim() ||
+          typeof r[1] !== "string" ||
+          !r[1].trim()
+        ) {
           return bad;
         }
         cowlSteps.push({ id: `qr_c_${i}`, cardId: r[0].trim(), label: r[1].trim() });
@@ -397,13 +438,21 @@ export async function decodeAndApplyQrPayload(
 
       const effectivity = strArr(parsed.e);
       const taskTitleRes = resolveQrCompanyTitle(
-        getAllTaskTemplates(), rawTitle, parsed.id, 72, "COMPANY TASK", options?.onPackCollision
+        getAllTaskTemplates(),
+        rawTitle,
+        parsed.id,
+        72,
+        "COMPANY TASK",
+        options?.onPackCollision
       );
       if (taskTitleRes.blocked) return taskTitleRes.blocked;
 
       const saved = await saveTaskTemplate({
         title: taskTitleRes.title,
-        ataChapter: typeof (parsed.a ?? parsed.ataChapter) === "string" ? String(parsed.a ?? parsed.ataChapter) : "GENERAL",
+        ataChapter:
+          typeof (parsed.a ?? parsed.ataChapter) === "string"
+            ? String(parsed.a ?? parsed.ataChapter)
+            : "GENERAL",
         allFleets: parsed.g === 1 || effectivity.length === 0,
         effectivity,
         lotoSteps,
@@ -420,13 +469,21 @@ export async function decodeAndApplyQrPayload(
       if (!parsed || typeof rawTitle !== "string" || !rawTitle.trim()) return bad;
       const eff = strArr(parsed.e);
       const docTitleRes = resolveQrCompanyTitle(
-        getAllDocuments(), rawTitle, parsed.id, 80, "COMPANY DOCUMENT", options?.onPackCollision
+        getAllDocuments(),
+        rawTitle,
+        parsed.id,
+        80,
+        "COMPANY DOCUMENT",
+        options?.onPackCollision
       );
       if (docTitleRes.blocked) return docTitleRes.blocked;
 
       const savedDoc = await saveTextCardDocument({
         title: docTitleRes.title,
-        ataChapter: typeof (parsed.a ?? parsed.ataChapter) === "string" ? String(parsed.a ?? parsed.ataChapter) : "GENERAL",
+        ataChapter:
+          typeof (parsed.a ?? parsed.ataChapter) === "string"
+            ? String(parsed.a ?? parsed.ataChapter)
+            : "GENERAL",
         isGeneral: parsed.g === 1 || Boolean(parsed.isGeneral) || eff.length === 0,
         effectivity: eff,
         folderId: null,
@@ -481,7 +538,9 @@ interface CrewUnlockHttpResponse {
   readonly orgTrust?: unknown;
 }
 
-export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
+export async function redeemScannedCrewQrOnline(
+  rawQrText: string
+): Promise<
   | { readonly ok: true; readonly title: string }
   | { readonly ok: false; readonly cancelled?: boolean; readonly error: string }
 > {
@@ -517,7 +576,12 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
         tone: "primary"
       });
     let confirmed = false;
-    if (alreadyUnlocked && currentGroupId && parsedCrew.groupId && currentGroupId !== parsedCrew.groupId) {
+    if (
+      alreadyUnlocked &&
+      currentGroupId &&
+      parsedCrew.groupId &&
+      currentGroupId !== parsedCrew.groupId
+    ) {
       if (!(await askSwitch())) return { ok: false, cancelled: true, error: "" };
       confirmed = true;
     }
@@ -538,7 +602,7 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
     await updateProfile({
       crewToken: res.crewToken,
       crewGroupId: nextGroupId,
-      crewSharePayload: res.isGrace ? "" : (res.inviteToken || parsedCrew.rawPayload),
+      crewSharePayload: res.isGrace ? "" : res.inviteToken || parsedCrew.rawPayload,
       crewGraceExpiresAt: res.isGrace ? (res.graceExpiresAt ?? null) : null,
       lastDeviceCheckinAt: Date.now()
     });
@@ -552,7 +616,10 @@ export async function redeemScannedCrewQrOnline(rawQrText: string): Promise<
       title: confirmed || res.requiresSwitchConfirm ? "CREW GROUP SWITCHED" : "CREW COMMS UNLOCKED"
     };
   } catch (err: unknown) {
-    if (err instanceof ApiError && (err.code === "NETWORK_OFFLINE" || err.code === "FETCH_TIMEOUT")) {
+    if (
+      err instanceof ApiError &&
+      (err.code === "NETWORK_OFFLINE" || err.code === "FETCH_TIMEOUT")
+    ) {
       return { ok: false, error: ERR_CREW_NET };
     }
     return { ok: false, error: err instanceof Error ? err.message : "CREW UNLOCK FAILED" };

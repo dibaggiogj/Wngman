@@ -39,45 +39,24 @@ export function syncCommsTalkerAndVoiceControls(params: {
   } = params;
 
   if (voice.reconnecting) {
-    setTwoDisplayHeading(
-      talkerBanner,
-      "VOICE RECONNECTING",
-      "HOLDING CHANNEL FOR SIGNAL",
-      " — "
-    );
+    setTwoDisplayHeading(talkerBanner, "VOICE RECONNECTING", "HOLDING CHANNEL FOR SIGNAL", " — ");
   } else if (voice.joining) {
     talkerBanner.textContent = "CONNECTING ENCRYPTED SFU VOICE...";
   } else if (!voice.joined) {
-    setTwoDisplayHeading(
-      talkerBanner,
-      "VOICE STANDBY",
-      "TAP JOIN VOICE FOR LIVE AUDIO",
-      " — "
-    );
+    setTwoDisplayHeading(talkerBanner, "VOICE STANDBY", "TAP JOIN VOICE FOR LIVE AUDIO", " — ");
   } else if (voice.needsGestureMicRecovery || voice.micPausedByOs) {
-    setTwoDisplayHeading(
-      talkerBanner,
-      "MIC PAUSED BY DEVICE",
-      "HOLD PTT TO RESUME",
-      " — "
-    );
+    setTwoDisplayHeading(talkerBanner, "MIC PAUSED BY DEVICE", "HOLD PTT TO RESUME", " — ");
   } else if (activeTalkers.length > 0) {
     talkerBanner.textContent = "";
     talkerBanner.appendChild(document.createTextNode("TRANSMITTING: "));
     appendAtomicCommaList(talkerBanner, activeTalkers);
   } else if (voice.hotMic) {
-    setTwoDisplayHeading(
-      talkerBanner,
-      "HOT MIC LIVE",
-      "HANDS-FREE TRANSMITTING",
-      " — "
-    );
+    setTwoDisplayHeading(talkerBanner, "HOT MIC LIVE", "HANDS-FREE TRANSMITTING", " — ");
   } else {
     talkerBanner.textContent = "CHANNEL QUIET";
   }
 
-  joinVoiceBtn.disabled =
-    voice.joining || (!roomConnected && !voice.joined && !voice.reconnecting);
+  joinVoiceBtn.disabled = voice.joining || (!roomConnected && !voice.joined && !voice.reconnecting);
   if (voice.joining) {
     joinVoiceBtn.className = "btn-secondary comms-voice-btn";
     joinVoiceBtn.textContent = "JOINING...";
@@ -136,15 +115,8 @@ export function renderCommsRosterList(params: {
   readonly rosterList: HTMLElement;
   readonly onMuteToggled: () => void;
 }): void {
-  const {
-    room,
-    myDeviceId,
-    voiceJoined,
-    rosterCountSpan,
-    rosterSub,
-    rosterList,
-    onMuteToggled
-  } = params;
+  const { room, myDeviceId, voiceJoined, rosterCountSpan, rosterSub, rosterList, onMuteToggled } =
+    params;
   rosterCountSpan.textContent = `CREW ROSTER (${room.roster.length})`;
   const hasRemotePeer = room.roster.some((member) => {
     const isSelf =
@@ -160,9 +132,7 @@ export function renderCommsRosterList(params: {
     const emptyRoster = createDomEl(
       "div",
       "empty-note",
-      room.connected
-        ? "NO OTHER CREW IN ROOM YET"
-        : "WAITING FOR ROOM CONNECTION..."
+      room.connected ? "NO OTHER CREW IN ROOM YET" : "WAITING FOR ROOM CONNECTION..."
     );
     emptyRoster.style.width = "100%";
     rosterList.appendChild(emptyRoster);
@@ -198,10 +168,7 @@ export function renderCommsRosterList(params: {
     if (!isSelf) {
       chip.addEventListener("click", () => {
         const nowMuted = togglePeerLocalMute(muteKey);
-        showToast(
-          nowMuted ? `MUTED ${member.name}` : `UNMUTED ${member.name}`,
-          "info"
-        );
+        showToast(nowMuted ? `MUTED ${member.name}` : `UNMUTED ${member.name}`, "info");
         onMuteToggled();
       });
     } else {

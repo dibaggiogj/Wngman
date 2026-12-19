@@ -1,10 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -170,7 +166,9 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
     // Silent backdrop block when dirty: clicking backdrop does NOT close modal or pop confirm
     await page.mouse.click(4, 4);
     await expect(page.locator("#inp-phone-name")).toBeVisible();
-    await expect(page.locator(".modal-box", { hasText: "DISCARD UNSAVED CHANGES?" })).toHaveCount(0);
+    await expect(page.locator(".modal-box", { hasText: "DISCARD UNSAVED CHANGES?" })).toHaveCount(
+      0
+    );
 
     // Explicit CANCEL prompts DISCARD UNSAVED CHANGES? (KEEP EDITING left | DISCARD right, closeOnBackdrop: false)
     await page.click("#btn-phone-editor-cancel");
@@ -216,13 +214,22 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
     expect(numStyles.digitLines).toBe(1);
 
     // Portrait (360x800 <= 480px): 2-line left stack; Wide (834x1194 > 480px): right-aligned number
-    const portraitNameBox = (await page.locator("#lib-phone-table .lib-phone-name").first().boundingBox())!;
+    const portraitNameBox = (await page
+      .locator("#lib-phone-table .lib-phone-name")
+      .first()
+      .boundingBox())!;
     const portraitNumBox = (await firstNumBtn.boundingBox())!;
     expect(portraitNumBox.y).toBeGreaterThan(portraitNameBox.y + 8);
 
     await page.setViewportSize({ width: 834, height: 1194 });
-    const wideNameBox = (await page.locator("#lib-phone-table .lib-phone-name").nth(1).boundingBox())!;
-    const wideNumBox = (await page.locator("#lib-phone-table .lib-phone-num-btn").nth(1).boundingBox())!;
+    const wideNameBox = (await page
+      .locator("#lib-phone-table .lib-phone-name")
+      .nth(1)
+      .boundingBox())!;
+    const wideNumBox = (await page
+      .locator("#lib-phone-table .lib-phone-num-btn")
+      .nth(1)
+      .boundingBox())!;
     expect(wideNumBox.x).toBeGreaterThan(wideNameBox.x + 80);
     await page.setViewportSize({ width: 360, height: 800 });
 
@@ -325,11 +332,7 @@ test.describe("DownLock HUD Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHON
           .__openedExternalCalls ?? []
     );
     expect(openedCalls).toEqual([
-      [
-        "https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9",
-        "_blank",
-        "noopener,noreferrer"
-      ]
+      ["https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9", "_blank", "noopener,noreferrer"]
     ]);
 
     // Airplane Mode: tapping link shows calm offline toast with zero additional window.open calls

@@ -43,9 +43,7 @@ export function normalizeEtopsAtaChapterCode(raw: unknown): string | null {
   return String(num).padStart(2, "0");
 }
 
-export function normalizeEtopsAtaChaptersList(
-  rawList: readonly string[] | undefined
-): string[] {
+export function normalizeEtopsAtaChaptersList(rawList: readonly string[] | undefined): string[] {
   const seen = new Set<string>();
   for (const item of rawList ?? []) {
     const code = normalizeEtopsAtaChapterCode(item);
@@ -78,18 +76,14 @@ export function findMatchedEtopsAtaChapter(
   return null;
 }
 
-export function normalizeItemEtopsScope(
-  scope?: EtopsScopeValue | null
-): EtopsScopeValue {
+export function normalizeItemEtopsScope(scope?: EtopsScopeValue | null): EtopsScopeValue {
   if (!scope || (!scope.etops && !scope.nonEtops)) {
     return { etops: true, nonEtops: true };
   }
   return { etops: Boolean(scope.etops), nonEtops: Boolean(scope.nonEtops) };
 }
 
-export function isDefaultAllEtopsScope(
-  scope?: EtopsScopeValue | null
-): boolean {
+export function isDefaultAllEtopsScope(scope?: EtopsScopeValue | null): boolean {
   const norm = normalizeItemEtopsScope(scope);
   return norm.etops && norm.nonEtops;
 }
@@ -102,9 +96,7 @@ export function doesEtopsScopeMatchAircraft(
   return isAircraftEtops ? norm.etops !== false : norm.nonEtops !== false;
 }
 
-export function formatEtopsScopeG2Label(
-  scope?: EtopsScopeValue | null
-): string {
+export function formatEtopsScopeG2Label(scope?: EtopsScopeValue | null): string {
   const norm = normalizeItemEtopsScope(scope);
   if (norm.etops && !norm.nonEtops) return "ETOPS ONLY";
   if (!norm.etops && norm.nonEtops) return "NON-ETOPS ONLY";
@@ -130,14 +122,10 @@ export function resolveTaskEtopsSignificant(params: {
 } {
   const scope = normalizeItemEtopsScope(params.etopsScope);
   const override: EtopsSignificantOverrideMode =
-    params.etopsSignificantOverride === "on" ||
-    params.etopsSignificantOverride === "off"
+    params.etopsSignificantOverride === "on" || params.etopsSignificantOverride === "off"
       ? params.etopsSignificantOverride
       : "auto";
-  const autoMatchedAta = findMatchedEtopsAtaChapter(
-    params.ata,
-    params.etopsAtaChapters
-  );
+  const autoMatchedAta = findMatchedEtopsAtaChapter(params.ata, params.etopsAtaChapters);
   if (!scope.etops) {
     return { effective: false, autoMatchedAta, override };
   }

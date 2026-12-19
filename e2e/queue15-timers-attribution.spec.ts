@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800, narrow: true },
@@ -142,9 +138,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.click("#btn-lib-tab-toolbox");
     await page.click("#btn-toolbox-config-toggle");
     for (const toolId of ["torque", "units", "mix-ratio", "leak-rate"]) {
-      await page
-        .locator(`[data-cfg-tool-id="${toolId}"] button[data-placement="bar"]`)
-        .click();
+      await page.locator(`[data-cfg-tool-id="${toolId}"] button[data-placement="bar"]`).click();
     }
     await page.click("#btn-toolbox-config-toggle");
 
@@ -220,33 +214,21 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     await page.click("#btn-timer-add");
 
     await expect(page.locator("#timers-active-list .timer-row")).toHaveCount(5);
-    await expect(
-      page.locator("#timers-active-list .timer-row-label").nth(0)
-    ).toHaveText("TIMER 1");
-    await expect(
-      page.locator("#timers-active-list .timer-row-label").nth(1)
-    ).toHaveText("TIMER 2");
+    await expect(page.locator("#timers-active-list .timer-row-label").nth(0)).toHaveText("TIMER 1");
+    await expect(page.locator("#timers-active-list .timer-row-label").nth(1)).toHaveText("TIMER 2");
 
     // 6th timer rejected calmly
     await page.fill("#timer-input-mm", "10");
     await page.click("#btn-timer-add");
-    await expect(page.locator("#downlock-toast")).toHaveText(
-      "MAXIMUM 5 TIMERS PER AIRCRAFT"
-    );
+    await expect(page.locator("#downlock-toast")).toHaveText("MAXIMUM 5 TIMERS PER AIRCRAFT");
 
     // Delete 3 timers to leave 2 timers ("TIMER 1" and "SEALANT CURE TIME"), testing Global 5s Undo Toast geometry & restore
-    await page
-      .locator(".timer-row", { hasText: "IDG OIL SETTLE" })
-      .locator(".timer-del-x")
-      .click();
+    await page.locator(".timer-row", { hasText: "IDG OIL SETTLE" }).locator(".timer-del-x").click();
     await page
       .locator(".timer-row", { hasText: "FUEL SUMP CHECK" })
       .locator(".timer-del-x")
       .click();
-    await page
-      .locator(".timer-row", { hasText: "TIMER 2" })
-      .locator(".timer-del-x")
-      .click();
+    await page.locator(".timer-row", { hasText: "TIMER 2" }).locator(".timer-del-x").click();
 
     // Only 1 undo toast exists (single-level queue), transient #downlock-toast is cleared
     await expect(page.locator("#downlock-undo-toast")).toHaveCount(1);
@@ -289,9 +271,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
           barH: Math.round(bar.getBoundingClientRect().height)
         };
       });
-      expect(geo.toastLeft, `${vp.name} toast right of rail`).toBeGreaterThanOrEqual(
-        geo.railRight
-      );
+      expect(geo.toastLeft, `${vp.name} toast right of rail`).toBeGreaterThanOrEqual(geo.railRight);
       expect(geo.toastRight).toBeLessThanOrEqual(geo.winW + 0.5);
       expect(geo.hostZ).toBeGreaterThan(geo.modalZ);
       expect(geo.barH).toBe(3);
@@ -360,9 +340,9 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
       await expect(page.locator("#btn-ac-timers .ac-timers-chip-time")).toHaveText(
         /^\+00:02:(?:1[5-9]|2\d)$/
       );
-      await expect(
-        page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")
-      ).toHaveCount(vp.narrow ? 3 : 4);
+      await expect(page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")).toHaveCount(
+        vp.narrow ? 3 : 4
+      );
 
       const barMetrics = await page.evaluate(() => {
         const bar = document.querySelector<HTMLElement>("#ac-overview-toolbar")!;
@@ -410,9 +390,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
     // Verify DARK / LIGHT (Samsung lock) / STEALTH theme rendering on active overdue timer
     for (const theme of ["LIGHT", "STEALTH", "DARK"] as const) {
       await page.click("#rail-btn-profile");
-      await page
-        .locator("#page-profile button", { hasText: new RegExp(`^${theme}$`) })
-        .click();
+      await page.locator("#page-profile button", { hasText: new RegExp(`^${theme}$`) }).click();
       await n737RailTab.click();
       const themeInfo = await page.evaluate(() => ({
         theme: document.documentElement.dataset.theme,
@@ -538,9 +516,7 @@ test.describe("DownLock HUD Build Queue #15 — Quick Ramp & Cure Timers, Global
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await page.locator("#page-cowls .cowl-card").nth(0).click();
-    await expect(page.locator("#page-cowls .cowl-card-stamp").first()).toHaveText(
-      /^\d{2}:\d{2}$/
-    );
+    await expect(page.locator("#page-cowls .cowl-card-stamp").first()).toHaveText(/^\d{2}:\d{2}$/);
     await page.click("#page-cowls .btn-back-ov");
 
     await page.locator("#page-overview .ac-action-btn", { hasText: /LOTO/ }).click();

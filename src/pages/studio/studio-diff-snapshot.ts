@@ -200,9 +200,7 @@ export function snapshotFromStudioPack(
 ): StudioComparablePackSnapshot {
   const etopsMode = pack.etopsConfig.mode === "by_tail" ? "by_tail" : "none";
   const etopsAtaChapters =
-    etopsMode === "by_tail"
-      ? normalizeEtopsAtaChaptersList(pack.etopsConfig.etopsAtaChapters)
-      : [];
+    etopsMode === "by_tail" ? normalizeEtopsAtaChaptersList(pack.etopsConfig.etopsAtaChapters) : [];
 
   const foldersMap = new Map<string, NormalizedStudioFolderSnap>();
   const documents = new Map<string, StudioComparableItemEntry>();
@@ -235,9 +233,7 @@ export function snapshotFromStudioPack(
     const normCard = d.kind === "card" ? normalizeQuickRefCardBody(d.cardBody, 20_000) : "";
     const cleanSha = d.sha256.trim().toLowerCase();
     const contentKey =
-      d.kind === "card"
-        ? normCard
-        : cleanSha || fallbackBytesContentKey(d.binaryBytes, d.fileSize);
+      d.kind === "card" ? normCard : cleanSha || fallbackBytesContentKey(d.binaryBytes, d.fileSize);
     const folderTrail = formatStudioFolderTrail(pack.folders, d.folderId);
     docsMap.set(d.packItemId, {
       packItemId: d.packItemId,
@@ -276,7 +272,15 @@ export function snapshotFromStudioPack(
       label: d.title,
       detail: `${d.kind.toUpperCase()} • ${d.ata} • ${d.allFleets ? "GENERAL" : formatScopeDetail(false, fl)}`,
       baseFingerprint: JSON.stringify([
-        d.kind, d.title, d.ata, d.allFleets, fl, d.folderId ?? null, d.pinned, d.notes, contentKey
+        d.kind,
+        d.title,
+        d.ata,
+        d.allFleets,
+        fl,
+        d.folderId ?? null,
+        d.pinned,
+        d.notes,
+        contentKey
       ]),
       etopsFingerprint: `${s.etops}:${s.nonEtops}`,
       ...(fl.length > 0 ? { fleets: fl } : {})
@@ -290,7 +294,9 @@ export function snapshotFromStudioPack(
   for (const t of pack.tasks) {
     const fl = t.allFleets ? [] : sortFleetCodes(t.fleets);
     const s =
-      etopsMode === "by_tail" ? normalizeItemEtopsScope(t.etopsScope) : { etops: true, nonEtops: true };
+      etopsMode === "by_tail"
+        ? normalizeItemEtopsScope(t.etopsScope)
+        : { etops: true, nonEtops: true };
     const sig = etopsMode === "by_tail" ? (t.etopsSignificantOverride ?? "auto") : "auto";
     const resolvedSig =
       etopsMode === "by_tail"
@@ -335,7 +341,13 @@ export function snapshotFromStudioPack(
       label: t.title,
       detail: `${t.ata} • ${formatScopeDetail(t.allFleets, fl)}`,
       baseFingerprint: JSON.stringify([
-        t.title, t.ata, t.allFleets, fl, t.lotoSteps, t.cowlSteps, t.noteSteps
+        t.title,
+        t.ata,
+        t.allFleets,
+        fl,
+        t.lotoSteps,
+        t.cowlSteps,
+        t.noteSteps
       ]),
       etopsFingerprint: `${s.etops}:${s.nonEtops}:${sig}`,
       ...(fl.length > 0 ? { fleets: fl } : {})
@@ -501,7 +513,10 @@ export function snapshotFromManifestAndRoster(
       etopsConfig: manifest.etopsConfig ?? { mode: "none", etopsAtaChapters: [] },
       fleetRoster: [...fleetRoster],
       folders: manifest.folders.map((f) => ({
-        id: f.id, packItemId: f.packItemId, name: f.name, parentId: f.parentId
+        id: f.id,
+        packItemId: f.packItemId,
+        name: f.name,
+        parentId: f.parentId
       })),
       documents: manifest.documents.map((d) => ({
         packItemId: d.packItemId,

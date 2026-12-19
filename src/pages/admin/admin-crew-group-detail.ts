@@ -62,11 +62,7 @@ export function renderAdminGroupDetailView(params: {
   qrThumbBtn.title = "EXPAND & PRINT CREW QR";
   qrThumbBtn.setAttribute("aria-label", "EXPAND CREW ACCESS QR");
   const thumbCanvas = document.createElement("canvas");
-  renderQrToCanvas(
-    encodeCrewInviteQrPayload(group.crewToken, "", group.groupId),
-    thumbCanvas,
-    132
-  );
+  renderQrToCanvas(encodeCrewInviteQrPayload(group.crewToken, "", group.groupId), thumbCanvas, 132);
   const thumbHint = document.createElement("span");
   thumbHint.className = "admin-qr-thumb-hint";
   thumbHint.textContent = "TAP TO EXPAND / PRINT";
@@ -140,9 +136,7 @@ export function renderAdminGroupDetailView(params: {
   statsCol.append(groupTitle, metaGrid, backupRow);
 
   const graceActive =
-    group.graceVersion !== null &&
-    group.graceExpiresAt !== null &&
-    group.graceExpiresAt > now;
+    group.graceVersion !== null && group.graceExpiresAt !== null && group.graceExpiresAt > now;
 
   if (graceActive) {
     const graceBar = document.createElement("div");
@@ -264,9 +258,7 @@ export function renderAdminGroupDetailView(params: {
   const blockToggleBtn = document.createElement("button");
   blockToggleBtn.type = "button";
   const syncBlockBtn = (): void => {
-    blockToggleBtn.className = blockOverLimit
-      ? "btn-danger btn-full"
-      : "btn-secondary btn-full";
+    blockToggleBtn.className = blockOverLimit ? "btn-danger btn-full" : "btn-secondary btn-full";
     blockToggleBtn.textContent = `BLOCK NEW SCANS WHEN OVER LIMIT: ${blockOverLimit ? "ON" : "OFF"}`;
   };
   syncBlockBtn();
@@ -376,10 +368,7 @@ export function renderAdminGroupDetailView(params: {
         onGroupMutated(res.group);
       } catch (err: unknown) {
         if (!handleAdminAuthFailure(err)) {
-          showToast(
-            err instanceof Error ? err.message : "SAVE GROUP FAILED",
-            "error"
-          );
+          showToast(err instanceof Error ? err.message : "SAVE GROUP FAILED", "error");
         }
       } finally {
         saveBtn.disabled = false;
@@ -391,12 +380,10 @@ export function renderAdminGroupDetailView(params: {
     const archBtn = document.createElement("button");
     archBtn.type = "button";
     archBtn.className = "btn-secondary";
-    archBtn.textContent =
-      group.status === "ARCHIVED" ? "RESTORE ACTIVE" : "ARCHIVE";
+    archBtn.textContent = group.status === "ARCHIVED" ? "RESTORE ACTIVE" : "ARCHIVE";
     archBtn.addEventListener("click", () => {
       void (async () => {
-        const targetSt: AdminCrewGroupStatus =
-          group.status === "ARCHIVED" ? "ACTIVE" : "ARCHIVED";
+        const targetSt: AdminCrewGroupStatus = group.status === "ARCHIVED" ? "ACTIVE" : "ARCHIVED";
         if (targetSt === "ARCHIVED") {
           const ok = await openConfirmModal({
             message: "ARCHIVE THIS GROUP AND REVOKE ITS CREW ACCESS?",
@@ -424,15 +411,7 @@ export function renderAdminGroupDetailView(params: {
     saveBar.appendChild(saveBtn);
   }
 
-  formCard.append(
-    formHead,
-    formGrid,
-    capWrap,
-    blockToggleBtn,
-    contactsWrap,
-    notesGroup,
-    saveBar
-  );
+  formCard.append(formHead, formGrid, capWrap, blockToggleBtn, contactsWrap, notesGroup, saveBar);
 
   // 3. Actions Bar Card (ROTATE CODE & SEND TO CONTACTS)
   const actionsCard = document.createElement("div");

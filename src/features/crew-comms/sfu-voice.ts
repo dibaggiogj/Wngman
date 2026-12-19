@@ -92,12 +92,7 @@ export function getVoiceSnapshot(): VoiceSnapshot {
     joined,
     joining,
     reconnecting,
-    talking:
-      joined &&
-      talking &&
-      !dictationActive &&
-      !micPausedByOs &&
-      !needsGestureMicRecovery,
+    talking: joined && talking && !dictationActive && !micPausedByOs && !needsGestureMicRecovery,
     hotMic,
     speakerMuted,
     micPausedByOs,
@@ -134,9 +129,7 @@ function notifyVoiceListeners(): void {
   }
 }
 
-export function onVoiceStateChange(
-  listener: (snap: VoiceSnapshot) => void
-): () => void {
+export function onVoiceStateChange(listener: (snap: VoiceSnapshot) => void): () => void {
   stateListeners.add(listener);
   return (): void => {
     stateListeners.delete(listener);
@@ -190,11 +183,7 @@ function bindMicTrackLifecycle(track: MediaStreamTrack): void {
     if (localTrack !== track || !desiredJoined) return;
     micPausedByOs = true;
     notifyVoiceListeners();
-    if (
-      typeof document !== "undefined" &&
-      !document.hidden &&
-      !recoveringMic
-    ) {
+    if (typeof document !== "undefined" && !document.hidden && !recoveringMic) {
       setTimeout(() => {
         if (desiredJoined && !document.hidden) void recoverMicIfNeeded(true);
       }, 400);
@@ -202,9 +191,7 @@ function bindMicTrackLifecycle(track: MediaStreamTrack): void {
   };
 }
 
-export async function recoverMicIfNeeded(
-  forceFreshTrack = false
-): Promise<void> {
+export async function recoverMicIfNeeded(forceFreshTrack = false): Promise<void> {
   if (!desiredJoined || !pc || !localSender || recoveringMic) return;
   if (
     !forceFreshTrack &&
@@ -222,8 +209,7 @@ export async function recoverMicIfNeeded(
     const res = await reacquireSenderMicTrack({
       media: mediaMod,
       sender: localSender,
-      isStale: () =>
-        !desiredJoined || !localSender || attemptGuard !== joinAttemptSeq,
+      isStale: () => !desiredJoined || !localSender || attemptGuard !== joinAttemptSeq,
       initialEnabled: !dictationActive && (hotMic || talking),
       onStopLocalMic: stopLocalMicrophoneTracksOnly
     });
@@ -259,9 +245,7 @@ function teardownTransportOnly(): void {
   audioTrackName = "";
 }
 
-async function executeSingleVoiceJoinAttempt(
-  isHandoff: boolean
-): Promise<boolean> {
+async function executeSingleVoiceJoinAttempt(isHandoff: boolean): Promise<boolean> {
   const attemptId = ++joinAttemptSeq;
   const isStale = (): boolean => !desiredJoined || attemptId !== joinAttemptSeq;
 
@@ -343,11 +327,7 @@ async function triggerVoiceHandoffRebuild(): Promise<void> {
   joining = false;
   teardownTransportOnly();
   notifyVoiceListeners();
-  getSfuAudioHelpersHooks()?.closeUpstreamSfuSessionBestEffort(
-    prevSession,
-    prevProof,
-    prevMid
-  );
+  getSfuAudioHelpersHooks()?.closeUpstreamSfuSessionBestEffort(prevSession, prevProof, prevMid);
 
   try {
     const guardSeq = joinAttemptSeq;
@@ -398,9 +378,7 @@ export async function joinVoiceChannel(
     desiredJoined = joined = joining = reconnecting = talking = hotMic = false;
     notifyVoiceListeners();
     showToast(
-      mediaMod
-        ? mediaMod.formatVoiceJoinFailure(err)
-        : "VOICE CHANNEL UNAVAILABLE",
+      mediaMod ? mediaMod.formatVoiceJoinFailure(err) : "VOICE CHANNEL UNAVAILABLE",
       "error"
     );
     return false;
@@ -427,11 +405,7 @@ export async function leaveVoiceChannel(silent = false): Promise<void> {
   mediaMod?.setAudioSessionMode("auto");
   notifyVoiceListeners();
 
-  getSfuAudioHelpersHooks()?.closeUpstreamSfuSessionBestEffort(
-    prevSession,
-    prevProof,
-    prevMid
-  );
+  getSfuAudioHelpersHooks()?.closeUpstreamSfuSessionBestEffort(prevSession, prevProof, prevMid);
   if (!silent) showToast("LEFT VOICE CHANNEL", "info");
 }
 
@@ -486,10 +460,7 @@ export function toggleSpeakerMute(): boolean {
 
 export function togglePeerLocalMute(peerKey: string): boolean {
   const res =
-    getSfuAudioHelpersHooks()?.toggleRemotePeerMuteChip(
-      peerKey,
-      getMuteContext()
-    ) ?? false;
+    getSfuAudioHelpersHooks()?.toggleRemotePeerMuteChip(peerKey, getMuteContext()) ?? false;
   notifyVoiceListeners();
   return res;
 }
@@ -556,11 +527,7 @@ onAppEvent("voice_dictation_active", ({ active }) => {
     muteContext: getMuteContext()
   });
   notifyVoiceListeners();
-  if (
-    !active &&
-    joined &&
-    (micPausedByOs || !localTrack || localTrack.readyState !== "live")
-  ) {
+  if (!active && joined && (micPausedByOs || !localTrack || localTrack.readyState !== "live")) {
     void recoverMicIfNeeded(false);
   }
 });
@@ -574,10 +541,7 @@ bindVoiceEnvironmentLifecycle({
     if (!desiredJoined) return;
     void mediaMod?.acquireWakeAndKeepAlive(activeRoomTitle);
     if (joined) void recoverMicIfNeeded(micBackgroundedWhileJoined);
-    else if (
-      reconnecting &&
-      (typeof navigator === "undefined" || navigator.onLine !== false)
-    ) {
+    else if (reconnecting && (typeof navigator === "undefined" || navigator.onLine !== false)) {
       void triggerVoiceHandoffRebuild();
     }
   },

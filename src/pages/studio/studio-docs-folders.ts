@@ -1,9 +1,5 @@
 import type { LinkedCardToken } from "@features/doc-viewer/viewer-modal";
-import {
-  MAX_FOLDER_DEPTH,
-  normalizeFolderKey,
-  normalizeFolderName
-} from "@entities/docs/folders";
+import { MAX_FOLDER_DEPTH, normalizeFolderKey, normalizeFolderName } from "@entities/docs/folders";
 import {
   commitStudioPackMutation,
   getStudioState,
@@ -26,18 +22,15 @@ import {
 
 let cachedCardTokenizer: ((body: string) => LinkedCardToken[]) | null = null;
 
-export function getPrewarmedStudioCardTokenizer():
-  | ((body: string) => LinkedCardToken[])
-  | null {
+export function getPrewarmedStudioCardTokenizer(): ((body: string) => LinkedCardToken[]) | null {
   return cachedCardTokenizer;
 }
 
-export function prewarmStudioCardTokenizer(): Promise<
-  (body: string) => LinkedCardToken[]
-> {
+export function prewarmStudioCardTokenizer(): Promise<(body: string) => LinkedCardToken[]> {
   if (cachedCardTokenizer) return Promise.resolve(cachedCardTokenizer);
-  return loadLazyChunk("STUDIO_CARD_LINKIFIER", () =>
-    import("@features/doc-viewer/viewer-modal")
+  return loadLazyChunk(
+    "STUDIO_CARD_LINKIFIER",
+    () => import("@features/doc-viewer/viewer-modal")
   ).then((mod) => {
     cachedCardTokenizer = mod.tokenizeQuickRefCardBody;
     return cachedCardTokenizer;
@@ -85,15 +78,8 @@ export function openStudioFolderModal(params: {
   readonly existing?: StudioFolderItem;
 }): void {
   const { pack, mode, parentId, existing } = params;
-  const parentFolder = parentId
-    ? pack.folders.find((f) => f.id === parentId)
-    : undefined;
-  const title =
-    mode === "rename"
-      ? "RENAME FOLDER"
-      : parentFolder
-        ? "NEW SUBFOLDER"
-        : "NEW FOLDER";
+  const parentFolder = parentId ? pack.folders.find((f) => f.id === parentId) : undefined;
+  const title = mode === "rename" ? "RENAME FOLDER" : parentFolder ? "NEW SUBFOLDER" : "NEW FOLDER";
 
   openCustomModal({
     id: "modal_studio_folder_editor",
@@ -118,10 +104,7 @@ export function openStudioFolderModal(params: {
       input.value = existing?.name ?? "";
 
       const baseVal = (existing?.name ?? "").trim();
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () => input.value.trim() !== baseVal
-      );
+      const guard = attachClass2BDirtyGuard(handle, () => input.value.trim() !== baseVal);
 
       let submitting = false;
       const submit = (): void => {
@@ -131,10 +114,7 @@ export function openStudioFolderModal(params: {
           showToast("ENTER A FOLDER NAME", "error", TOAST_NOTICE_MS);
           return;
         }
-        if (
-          mode === "create" &&
-          getStudioFolderDepth(pack.folders, parentId) >= MAX_FOLDER_DEPTH
-        ) {
+        if (mode === "create" && getStudioFolderDepth(pack.folders, parentId) >= MAX_FOLDER_DEPTH) {
           showToast("MAXIMUM 2 FOLDER LEVELS ALLOWED", "error", TOAST_NOTICE_MS);
           return;
         }
@@ -145,11 +125,7 @@ export function openStudioFolderModal(params: {
             normalizeFolderKey(f.name) === normalizeFolderKey(cleanName)
         );
         if (siblingDup) {
-          showToast(
-            "A FOLDER WITH THAT NAME ALREADY EXISTS HERE",
-            "error",
-            TOAST_NOTICE_MS
-          );
+          showToast("A FOLDER WITH THAT NAME ALREADY EXISTS HERE", "error", TOAST_NOTICE_MS);
           return;
         }
         submitting = true;
@@ -220,9 +196,7 @@ export function requestDeleteStudioFolder(
 ): void {
   const childSubs = pack.folders.filter((f) => f.parentId === folder.id);
   const subIds = new Set<string>([folder.id, ...childSubs.map((s) => s.id)]);
-  const containedDocs = pack.documents.filter(
-    (d) => d.folderId !== null && subIds.has(d.folderId)
-  );
+  const containedDocs = pack.documents.filter((d) => d.folderId !== null && subIds.has(d.folderId));
 
   if (childSubs.length === 0 && containedDocs.length === 0) {
     void openConfirmModal({
@@ -356,20 +330,14 @@ export function renderNonNavigatingAutoLinkPreview(
       if (chip instanceof HTMLButtonElement) {
         chip.type = "button";
         chip.addEventListener("click", () => {
-          showToast(
-            "PREVIEW ONLY — OPENS CONFIRMATION ON MECHANIC DEVICE",
-            "info",
-            TOAST_CUE_MS
-          );
+          showToast("PREVIEW ONLY — OPENS CONFIRMATION ON MECHANIC DEVICE", "info", TOAST_CUE_MS);
         });
       }
       chip.className =
         token.kind === "phone"
           ? "studio-autolink-chip is-phone slashed-nums"
           : "studio-autolink-chip is-url";
-      chip.appendChild(
-        createUiIcon(token.kind === "phone" ? "phone" : "externalLink")
-      );
+      chip.appendChild(createUiIcon(token.kind === "phone" ? "phone" : "externalLink"));
       const txt = document.createElement("span");
       txt.textContent = token.kind === "phone" ? token.display : token.label;
       chip.appendChild(txt);

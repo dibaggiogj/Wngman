@@ -91,9 +91,7 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     ).toThrow(/FORBIDDEN CREDENTIAL FIELD/i);
 
     expect(() =>
-      parseFleetRosterJsonStrict([
-        { tail: "DLCREW1:SECRET", fleet: "737-800", etops: false }
-      ])
+      parseFleetRosterJsonStrict([{ tail: "DLCREW1:SECRET", fleet: "737-800", etops: false }])
     ).toThrow(/LIVE CREW ACCESS TOKEN VALUE IS FORBIDDEN/i);
 
     // Rejects fleetRoster embedded inside manifest.json or studio.json
@@ -298,9 +296,10 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     const unzipped = unzipSync(zipBytes);
     expect(unzipped[FLEET_ROSTER_FILENAME]).toBeDefined();
 
-    const manifestRaw = JSON.parse(
-      strFromU8(unzipped["manifest.json"]!)
-    ) as Record<string, unknown>;
+    const manifestRaw = JSON.parse(strFromU8(unzipped["manifest.json"]!)) as Record<
+      string,
+      unknown
+    >;
     expect(manifestRaw.fleetRosterFile).toBe(FLEET_ROSTER_FILENAME);
     expect(manifestRaw.fleetRosterCount).toBe(3);
     expect(manifestRaw.etopsTailCount).toBe(2);
@@ -334,11 +333,7 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
   });
 
   it("renders DownLock Studio CREATE | AUDIT | PUBLISH 3-role bar, 7-tab CREATE pipeline, and gates DOCUMENTS/TASKS ETOPS controls strictly by ETOPS BY TAIL NUMBER & [ ETOPS ] state", () => {
-    expect(STUDIO_ROLES.map((r) => r.label)).toEqual([
-      "CREATE",
-      "AUDIT",
-      "PUBLISH"
-    ]);
+    expect(STUDIO_ROLES.map((r) => r.label)).toEqual(["CREATE", "AUDIT", "PUBLISH"]);
     expect(STUDIO_TABS.map((t) => t.label)).toEqual([
       "COMPANY PROFILE",
       "FLEET",
@@ -375,29 +370,21 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     openStudioPackInMemory(pack, "tasks");
     // Under ETOPS DISABLED, FLEET -> ETOPS sub-tab bar & downstream ETOPS controls are completely hidden
     expect(hostEl.querySelector("#btn-studio-task-scope-etops")).toBeNull();
-    expect(
-      hostEl.querySelector("#studio-task-etops-significant-box")
-    ).toBeNull();
+    expect(hostEl.querySelector("#studio-task-etops-significant-box")).toBeNull();
     setStudioActiveTab("fleet");
     expect(hostEl.querySelector("#studio-fleet-subtabs")).toBeNull();
     expect(hostEl.querySelector("#btn-studio-fleet-subtab-etops")).toBeNull();
 
     // Enable ETOPS via COMPANY PROFILE -> ETOPS ENABLED
     setStudioActiveTab("company_profile");
-    (
-      hostEl.querySelector(
-        "#btn-studio-profile-etops-enabled"
-      ) as HTMLButtonElement
-    )?.click();
+    (hostEl.querySelector("#btn-studio-profile-etops-enabled") as HTMLButtonElement)?.click();
     expect(getStudioState().pack?.etopsConfig.etopsAtaChapters).toEqual([
       ...DEFAULT_ETOPS_ATA_PRESET
     ]);
 
     setStudioActiveTab("fleet");
     expect(hostEl.querySelector("#studio-fleet-subtabs")).not.toBeNull();
-    (
-      hostEl.querySelector("#btn-studio-fleet-subtab-etops") as HTMLButtonElement
-    )?.click();
+    (hostEl.querySelector("#btn-studio-fleet-subtab-etops") as HTMLButtonElement)?.click();
     expect(hostEl.textContent).toContain(
       "COMMON ETOPS ATA PRESET — EDIT TO MATCH OPERATOR ESSL / CMP"
     );
@@ -405,18 +392,14 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     // Switch back to TASKS -> [ ETOPS ], [ NON-ETOPS ], and ETOPS SIGNIFICANT (AUTO: YES (ATA 79)) appear
     setStudioActiveTab("tasks");
     expect(hostEl.querySelector("#btn-studio-task-scope-etops")).not.toBeNull();
-    expect(
-      hostEl.querySelector("#studio-task-etops-sig-status")?.textContent
-    ).toBe("AUTO: YES (ATA 79)");
+    expect(hostEl.querySelector("#studio-task-etops-sig-status")?.textContent).toBe(
+      "AUTO: YES (ATA 79)"
+    );
     expect(hostEl.textContent).not.toContain("ETOPS SIG ");
 
     // Uncheck [ ETOPS ] -> ETOPS SIGNIFICANT control hides completely
-    (
-      hostEl.querySelector("#btn-studio-task-scope-etops") as HTMLButtonElement
-    )?.click();
-    expect(
-      hostEl.querySelector("#studio-task-etops-significant-box")
-    ).toBeNull();
+    (hostEl.querySelector("#btn-studio-task-scope-etops") as HTMLButtonElement)?.click();
+    expect(hostEl.querySelector("#studio-task-etops-significant-box")).toBeNull();
 
     // DOCUMENTS tab NEVER renders ETOPS SIGNIFICANT
     pack.documents = [
@@ -440,9 +423,7 @@ describe("Queue #16C.1 — DownLock Studio 7-Tab Shell, Company Profile, Fleet R
     ];
     setStudioActiveTab("documents");
     expect(hostEl.querySelector("#btn-studio-doc-scope-etops")).not.toBeNull();
-    expect(
-      hostEl.querySelector("#studio-task-etops-significant-box")
-    ).toBeNull();
+    expect(hostEl.querySelector("#studio-task-etops-significant-box")).toBeNull();
     expect(hostEl.textContent).not.toContain("ETOPS SIGNIFICANT");
 
     ctrl.unmount();

@@ -112,9 +112,19 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          station: "KDAL", station3: "DAL", lat: 32.8471, lon: -96.8518, tempC: 23, humidityPct: 45,
-          windDirDeg: 170, windSpeedKt: 11, windGustKt: null, altimeterInHg: 29.99,
-          rawMetar: "KDAL 151853Z 17011KT 10SM CLR 23/10 A2999", alerts: [], hourly: []
+          station: "KDAL",
+          station3: "DAL",
+          lat: 32.8471,
+          lon: -96.8518,
+          tempC: 23,
+          humidityPct: 45,
+          windDirDeg: 170,
+          windSpeedKt: 11,
+          windGustKt: null,
+          altimeterInHg: 29.99,
+          rawMetar: "KDAL 151853Z 17011KT 10SM CLR 23/10 A2999",
+          alerts: [],
+          hourly: []
         })
       });
     });
@@ -128,22 +138,61 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           serverNow: nowMs,
           aircraft: [
             {
-              tail: "N963WN", turnId: "turn_963", stationIcao: "KDAL", fleet: "737-800", etops: true, area: "LINE",
-              status: "OTS", statusReason: "HYD #1 CASE DRAIN", statusUpdatedBy: "DIBAGGIO G",
-              statusUpdatedAt: Date.UTC(2026, 11, 9, 6, 5, 0), flight: "WN963", gate: "C12", ron: "RON 6C",
-              eta: "14:30", crewNames: [], crewCount: 0, lastActionAt: nowMs - 30_000
+              tail: "N963WN",
+              turnId: "turn_963",
+              stationIcao: "KDAL",
+              fleet: "737-800",
+              etops: true,
+              area: "LINE",
+              status: "OTS",
+              statusReason: "HYD #1 CASE DRAIN",
+              statusUpdatedBy: "DIBAGGIO G",
+              statusUpdatedAt: Date.UTC(2026, 11, 9, 6, 5, 0),
+              flight: "WN963",
+              gate: "C12",
+              ron: "RON 6C",
+              eta: "14:30",
+              crewNames: [],
+              crewCount: 0,
+              lastActionAt: nowMs - 30_000
             },
             {
-              tail: "N8710M", turnId: "turn_8710", stationIcao: "KDAL", fleet: "737-MAX8", etops: true, area: "LINE",
-              status: "HELP", statusReason: "NEED TUG", statusUpdatedBy: "ADAMS R", statusUpdatedAt: nowMs - 60_000,
-              flight: "WN871", gate: "", ron: "RON", eta: "00:15", crewNames: ["ADAMS R", "DIBAGGIO G"],
-              crewCount: 2, lastActionAt: nowMs - 45_000
+              tail: "N8710M",
+              turnId: "turn_8710",
+              stationIcao: "KDAL",
+              fleet: "737-MAX8",
+              etops: true,
+              area: "LINE",
+              status: "HELP",
+              statusReason: "NEED TUG",
+              statusUpdatedBy: "ADAMS R",
+              statusUpdatedAt: nowMs - 60_000,
+              flight: "WN871",
+              gate: "",
+              ron: "RON",
+              eta: "00:15",
+              crewNames: ["ADAMS R", "DIBAGGIO G"],
+              crewCount: 2,
+              lastActionAt: nowMs - 45_000
             },
             {
-              tail: "N8918Q", turnId: "turn_8918", stationIcao: "KDAL", fleet: "737-MAX8", etops: false, area: "LINE",
-              status: "GREEN", statusReason: "", statusUpdatedBy: "DIBAGGIO G", statusUpdatedAt: nowMs - 90_000,
-              flight: "WN411", gate: "A8", ron: "", eta: "18:10", crewNames: ["DIBAGGIO G"],
-              crewCount: 1, lastActionAt: nowMs - 50_000
+              tail: "N8918Q",
+              turnId: "turn_8918",
+              stationIcao: "KDAL",
+              fleet: "737-MAX8",
+              etops: false,
+              area: "LINE",
+              status: "GREEN",
+              statusReason: "",
+              statusUpdatedBy: "DIBAGGIO G",
+              statusUpdatedAt: nowMs - 90_000,
+              flight: "WN411",
+              gate: "A8",
+              ron: "",
+              eta: "18:10",
+              crewNames: ["DIBAGGIO G"],
+              crewCount: 1,
+              lastActionAt: nowMs - 50_000
             }
           ]
         })
@@ -163,42 +212,69 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         getComputedStyle(document.getElementById("tab-shift-board-live")!).backgroundColor,
         getComputedStyle(document.getElementById("tab-shift-board-photo")!).backgroundColor
       ]);
-      expect(collapsedTabBgs, `collapsed tab idle bg in ${theme}`).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
+      expect(collapsedTabBgs, `collapsed tab idle bg in ${theme}`).toEqual([
+        "rgba(0, 0, 0, 0)",
+        "rgba(0, 0, 0, 0)"
+      ]);
     }
     await setAppTheme(page, "dark");
 
     await page.click("#tab-shift-board-live");
     await expect(page.locator("#shift-board-pane-live")).toBeVisible();
     await expect(page.locator("#live-board-sync-badge")).toHaveText(/^LIVE - \d{2}:\d{2}$/);
-    await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-type')).toHaveText("737-MAX8");
+    await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-type')).toHaveText(
+      "737-MAX8"
+    );
 
     await page.fill("#page-home .notepad-input-row input", "CHECK HYD CART");
     await page.click("#page-home .notepad-add-btn");
-    await expect(page.locator("#page-home .note-row .item-passive-stamp")).toHaveText(/^\d{2}:\d{2}$/);
+    await expect(page.locator("#page-home .note-row .item-passive-stamp")).toHaveText(
+      /^\d{2}:\d{2}$/
+    );
 
     // 2. 5-Viewport Matrix (incl. 120% UI SCALE & ICONS/TEXT rail): LIVE BOARD G-5B + GT->RON Addendum + Flat ADD AIRCRAFT + Inline 737
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      const railModes: readonly ("icons" | "text")[] = vp.width === 360 || vp.width === 390 ? ["icons", "text"] : ["text"];
+      const railModes: readonly ("icons" | "text")[] =
+        vp.width === 360 || vp.width === 390 ? ["icons", "text"] : ["text"];
       const scales: readonly string[] = vp.width === 834 ? ["1", "1.2"] : ["1"];
 
       for (const railMode of railModes) {
         await setRailMode(page, railMode);
         for (const scale of scales) {
-          await page.evaluate((s) => document.documentElement.style.setProperty("--ui-scale", s), scale);
+          await page.evaluate(
+            (s) => document.documentElement.style.setProperty("--ui-scale", s),
+            scale
+          );
           const ctx = `${vp.name} rail=${railMode} scale=${scale}`;
           await expectZeroOverflow(page, ctx);
 
           const boardAndHome = await page.evaluate(() => {
-            const syncLeft = document.getElementById("live-board-sync-badge")!.getBoundingClientRect().left;
-            const acHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-tail")!;
-            const typeHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-type")!;
+            const syncLeft = document
+              .getElementById("live-board-sync-badge")!
+              .getBoundingClientRect().left;
+            const acHead = document.querySelector<HTMLElement>(
+              ".live-board-head-cell.is-col-tail"
+            )!;
+            const typeHead = document.querySelector<HTMLElement>(
+              ".live-board-head-cell.is-col-type"
+            )!;
             const secHead = document.querySelector<HTMLElement>(".live-board-section-head")!;
-            const lineHeadTextLeft = secHead.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(secHead).paddingLeft);
-            const gateHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-gate")!;
-            const ronHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-ron")!;
-            const etaHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-eta")!;
-            const seamArrow = gateHead.querySelector<SVGElement>(".live-board-seam-arrow svg.gate-ron-arrow-svg");
+            const lineHeadTextLeft =
+              secHead.getBoundingClientRect().left +
+              Number.parseFloat(getComputedStyle(secHead).paddingLeft);
+            const gateHead = document.querySelector<HTMLElement>(
+              ".live-board-head-cell.is-col-gate"
+            )!;
+            const ronHead = document.querySelector<HTMLElement>(
+              ".live-board-head-cell.is-col-ron"
+            )!;
+            const etaHead = document.querySelector<HTMLElement>(
+              ".live-board-head-cell.is-col-eta"
+            )!;
+            const seamArrow = gateHead.querySelector<SVGElement>(
+              ".live-board-seam-arrow svg.gate-ron-arrow-svg"
+            );
             const seamArrowWrap = gateHead.querySelector<HTMLElement>(".live-board-seam-arrow")!;
 
             const rows = Array.from(document.querySelectorAll<HTMLElement>(".live-board-row"));
@@ -212,15 +288,21 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
               return t.scrollWidth > t.clientWidth + 1;
             });
             const gateRowBordersZero = rows.every(
-              (r) => getComputedStyle(r.querySelector<HTMLElement>(".is-col-gate")!).borderRightWidth === "0px"
+              (r) =>
+                getComputedStyle(r.querySelector<HTMLElement>(".is-col-gate")!).borderRightWidth ===
+                "0px"
             );
             const outerBordersOne =
               Number.parseFloat(getComputedStyle(typeHead).borderRightWidth) >= 1 &&
               Number.parseFloat(getComputedStyle(ronHead).borderRightWidth) >= 1 &&
               rows.every(
                 (r) =>
-                  Number.parseFloat(getComputedStyle(r.querySelector<HTMLElement>(".is-col-type")!).borderRightWidth) >= 1 &&
-                  Number.parseFloat(getComputedStyle(r.querySelector<HTMLElement>(".is-col-ron")!).borderRightWidth) >= 1
+                  Number.parseFloat(
+                    getComputedStyle(r.querySelector<HTMLElement>(".is-col-type")!).borderRightWidth
+                  ) >= 1 &&
+                  Number.parseFloat(
+                    getComputedStyle(r.querySelector<HTMLElement>(".is-col-ron")!).borderRightWidth
+                  ) >= 1
               );
 
             const alignCheck = {
@@ -229,26 +311,54 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
               gateJustify: getComputedStyle(gateHead).justifyContent,
               ronJustify: getComputedStyle(ronHead).justifyContent,
               etaJustify: getComputedStyle(etaHead).justifyContent,
-              cellGateAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-gate")!).textAlign,
-              cellRonAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-ron")!).textAlign,
-              cellEtaAlign: getComputedStyle(document.querySelector<HTMLElement>(".live-board-cell.is-col-eta")!).textAlign
+              cellGateAlign: getComputedStyle(
+                document.querySelector<HTMLElement>(".live-board-cell.is-col-gate")!
+              ).textAlign,
+              cellRonAlign: getComputedStyle(
+                document.querySelector<HTMLElement>(".live-board-cell.is-col-ron")!
+              ).textAlign,
+              cellEtaAlign: getComputedStyle(
+                document.querySelector<HTMLElement>(".live-board-cell.is-col-eta")!
+              ).textAlign
             };
 
-            const n963 = document.querySelector<HTMLElement>('.live-board-row[data-tail="N963WN"]')!;
-            const launcherSt = getComputedStyle(document.querySelector<HTMLElement>("#page-home .tail-launcher-card")!);
-            const planeImg = document.querySelector<HTMLElement>("#page-home .ac-plane-divider-img")!.getBoundingClientRect();
-            const sbBottom = document.getElementById("shift-board-card")!.getBoundingClientRect().bottom;
-            const addBtnRight = document.getElementById("btn-home-add-ac")!.getBoundingClientRect().right;
-            const npSt = getComputedStyle(document.querySelector<HTMLElement>("#page-home .notepad-card")!);
+            const n963 = document.querySelector<HTMLElement>(
+              '.live-board-row[data-tail="N963WN"]'
+            )!;
+            const launcherSt = getComputedStyle(
+              document.querySelector<HTMLElement>("#page-home .tail-launcher-card")!
+            );
+            const planeImg = document
+              .querySelector<HTMLElement>("#page-home .ac-plane-divider-img")!
+              .getBoundingClientRect();
+            const sbBottom = document
+              .getElementById("shift-board-card")!
+              .getBoundingClientRect().bottom;
+            const addBtnRight = document
+              .getElementById("btn-home-add-ac")!
+              .getBoundingClientRect().right;
+            const npSt = getComputedStyle(
+              document.querySelector<HTMLElement>("#page-home .notepad-card")!
+            );
             const arrowBox = seamArrow!.getBoundingClientRect();
             const gateHeadBox = gateHead.getBoundingClientRect();
             const rowCount = document.querySelectorAll(".live-board-row").length;
-            const rowArrowsAligned = Array.from(document.querySelectorAll<SVGElement>(".live-board-row .gate-ron-arrow-svg")).every(
-              (svg) => Math.abs((svg.getBoundingClientRect().left + svg.getBoundingClientRect().right) / 2 - (arrowBox.left + arrowBox.right) / 2) <= 1
+            const rowArrowsAligned = Array.from(
+              document.querySelectorAll<SVGElement>(".live-board-row .gate-ron-arrow-svg")
+            ).every(
+              (svg) =>
+                Math.abs(
+                  (svg.getBoundingClientRect().left + svg.getBoundingClientRect().right) / 2 -
+                    (arrowBox.left + arrowBox.right) / 2
+                ) <= 1
             );
 
             return {
-              freshnessToAcDelta: Math.abs(syncLeft - (acHead.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(acHead).paddingLeft))),
+              freshnessToAcDelta: Math.abs(
+                syncLeft -
+                  (acHead.getBoundingClientRect().left +
+                    Number.parseFloat(getComputedStyle(acHead).paddingLeft))
+              ),
               freshnessToLineDelta: Math.abs(syncLeft - lineHeadTextLeft),
               maxTailClip,
               maxTypeClip,
@@ -259,8 +369,11 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
               hasSeamArrow: Boolean(seamArrow),
               seamArrowPointerEvents: getComputedStyle(seamArrowWrap).pointerEvents,
               seamArrowAriaHidden: seamArrowWrap.getAttribute("aria-hidden"),
-              seamArrowCenterDelta: Math.abs((arrowBox.left + arrowBox.right) / 2 - gateHeadBox.right),
-              dataRowArrowCount: document.querySelectorAll(".live-board-row .gate-ron-arrow-svg").length,
+              seamArrowCenterDelta: Math.abs(
+                (arrowBox.left + arrowBox.right) / 2 - gateHeadBox.right
+              ),
+              dataRowArrowCount: document.querySelectorAll(".live-board-row .gate-ron-arrow-svg")
+                .length,
               rowCount,
               rowArrowsAligned,
               hasRightStatusBtn: Boolean(n963.querySelector(".live-board-status-btn")),
@@ -277,18 +390,30 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
             };
           });
 
-          expect(boardAndHome.freshnessToAcDelta, `freshness left axis @ ${ctx}`).toBeLessThanOrEqual(1.5);
-          expect(boardAndHome.freshnessToLineDelta, `freshness vs LINE (N) @ ${ctx}`).toBeLessThanOrEqual(1.5);
+          expect(
+            boardAndHome.freshnessToAcDelta,
+            `freshness left axis @ ${ctx}`
+          ).toBeLessThanOrEqual(1.5);
+          expect(
+            boardAndHome.freshnessToLineDelta,
+            `freshness vs LINE (N) @ ${ctx}`
+          ).toBeLessThanOrEqual(1.5);
           expect(boardAndHome.maxTailClip, `Tail + [ET] untruncated @ ${ctx}`).toBe(false);
           expect(boardAndHome.maxTypeClip, `737-MAX8 untruncated @ ${ctx}`).toBe(false);
-          expect(boardAndHome.maxRowHeightDelta, `0px alert row delta @ ${ctx}`).toBeLessThanOrEqual(1.5);
+          expect(
+            boardAndHome.maxRowHeightDelta,
+            `0px alert row delta @ ${ctx}`
+          ).toBeLessThanOrEqual(1.5);
           expect(boardAndHome.gateHeadBorderR).toBe("0px");
           expect(boardAndHome.gateRowBordersZero).toBe(true);
           expect(boardAndHome.outerBordersOne).toBe(true);
           expect(boardAndHome.hasSeamArrow).toBe(true);
           expect(boardAndHome.seamArrowPointerEvents).toBe("none");
           expect(boardAndHome.seamArrowAriaHidden).toBe("true");
-          expect(boardAndHome.seamArrowCenterDelta, `GT->RON seam arrow centered @ ${ctx}`).toBeLessThanOrEqual(1.5);
+          expect(
+            boardAndHome.seamArrowCenterDelta,
+            `GT->RON seam arrow centered @ ${ctx}`
+          ).toBeLessThanOrEqual(1.5);
           expect(boardAndHome.dataRowArrowCount).toBe(boardAndHome.rowCount);
           expect(boardAndHome.rowArrowsAligned).toBe(true);
           expect(["left", "start"]).toContain(boardAndHome.alignCheck.tailAlign);
@@ -302,7 +427,10 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           expect(boardAndHome.hasRightStatusBtn).toBe(false);
           expect(boardAndHome.launcherFlat).toBe(true);
           expect(boardAndHome.legacyDividers).toBe(0);
-          expect(boardAndHome.planeRightDelta, `HOME inline 737 flush-right @ ${ctx}`).toBeLessThanOrEqual(1.5);
+          expect(
+            boardAndHome.planeRightDelta,
+            `HOME inline 737 flush-right @ ${ctx}`
+          ).toBeLessThanOrEqual(1.5);
           expect(boardAndHome.planeClearsBoard, `HOME 737 fin clears board @ ${ctx}`).toBe(true);
           expect(boardAndHome.homeNpBorders).toEqual(["1px", "1px"]);
         }
@@ -321,11 +449,17 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         document.body.appendChild(probe);
         const expectedMuted = getComputedStyle(probe).color;
         probe.remove();
-        const arrowColor = getComputedStyle(document.querySelector<HTMLElement>(".live-board-seam-arrow")!).color;
-        const liveTabBg = getComputedStyle(document.getElementById("tab-shift-board-live")!).backgroundColor;
+        const arrowColor = getComputedStyle(
+          document.querySelector<HTMLElement>(".live-board-seam-arrow")!
+        ).color;
+        const liveTabBg = getComputedStyle(
+          document.getElementById("tab-shift-board-live")!
+        ).backgroundColor;
         return { arrowColor, expectedMuted, liveTabBg };
       });
-      expect(liveTheme.arrowColor, `seam arrow var(--text-muted) in ${theme}`).toBe(liveTheme.expectedMuted);
+      expect(liveTheme.arrowColor, `seam arrow var(--text-muted) in ${theme}`).toBe(
+        liveTheme.expectedMuted
+      );
       expect(liveTheme.liveTabBg).toBe("rgba(0, 0, 0, 0)");
     }
     await setAppTheme(page, "dark");
@@ -333,7 +467,10 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     // 5-col ETOPS CONTROL: HIDE check on Compact 360x800 (outer .is-col-type border 1px, inner .is-col-gate border 0px, GT->RON arrow centered)
     await page.click("#rail-btn-profile");
     if (!(await page.locator("#btn-etops-control-hide").isVisible())) {
-      await page.locator("#page-profile button", { hasText: /DISPLAY/ }).first().click();
+      await page
+        .locator("#page-profile button", { hasText: /DISPLAY/ })
+        .first()
+        .click();
     }
     await page.click("#btn-etops-control-hide");
     await page.click("#rail-btn-home");
@@ -342,7 +479,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
       const typeHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-type")!;
       const gateHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-gate")!;
       const ronHead = document.querySelector<HTMLElement>(".live-board-head-cell.is-col-ron")!;
-      const arrow = gateHead.querySelector<SVGElement>(".live-board-seam-arrow svg.gate-ron-arrow-svg")!.getBoundingClientRect();
+      const arrow = gateHead
+        .querySelector<SVGElement>(".live-board-seam-arrow svg.gate-ron-arrow-svg")!
+        .getBoundingClientRect();
       return {
         typeBorderR: Number.parseFloat(getComputedStyle(typeHead).borderRightWidth) >= 1,
         gateBorderR: getComputedStyle(gateHead).borderRightWidth,
@@ -369,7 +508,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     for (const theme of THEMES) {
       await setAppTheme(page, theme);
       const photoAndBtns = await page.evaluate(() => {
-        const photoTabBg = getComputedStyle(document.getElementById("tab-shift-board-photo")!).backgroundColor;
+        const photoTabBg = getComputedStyle(
+          document.getElementById("tab-shift-board-photo")!
+        ).backgroundColor;
         const previewBtn = document.getElementById("btn-shift-board-preview")!;
         const previewImg = previewBtn.querySelector<HTMLElement>(".shift-board-preview-img")!;
         const probe = document.createElement("div");
@@ -378,7 +519,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         const expectedRecessed = getComputedStyle(probe).backgroundColor;
         probe.remove();
         const addAcSt = getComputedStyle(document.getElementById("btn-home-add-ac")!);
-        const addNoteSt = getComputedStyle(document.querySelector<HTMLElement>("#page-home .notepad-add-btn")!);
+        const addNoteSt = getComputedStyle(
+          document.querySelector<HTMLElement>("#page-home .notepad-add-btn")!
+        );
         return {
           photoTabBg,
           previewBg: getComputedStyle(previewBtn).backgroundColor,
@@ -394,14 +537,18 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         expect(photoAndBtns.previewBg).not.toBe("rgb(0, 0, 0)");
       }
       expect(photoAndBtns.imgFit).toBe("contain");
-      expect(photoAndBtns.addAcAccent, `[+] accent parity in ${theme}`).toEqual(photoAndBtns.addNoteAccent);
+      expect(photoAndBtns.addAcAccent, `[+] accent parity in ${theme}`).toEqual(
+        photoAndBtns.addNoteAccent
+      );
     }
     await setAppTheme(page, "dark");
 
     // PHOTO VIEWER -> STAMP, STATUS DETAIL MODAL (midnight 00:05 h23), and WEATHER local 24h checks
     await page.click("#btn-shift-board-preview");
     await page.click("#btn-photo-viewer-stamp");
-    await expect(page.locator("#photo-viewer-stamp-preview")).toHaveText(/^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(page.locator("#photo-viewer-stamp-preview")).toHaveText(
+      /^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
+    );
     await page.click(".modal-close-x");
 
     await page.click("#tab-shift-board-live");
@@ -410,6 +557,8 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N963WN");
 
     await page.click("#rail-btn-weather");
-    await expect(page.locator("#page-weather .wx-offline-badge")).toHaveText(/^UPDATED • \d{2}:\d{2}$/);
+    await expect(page.locator("#page-weather .wx-offline-badge")).toHaveText(
+      /^UPDATED • \d{2}:\d{2}$/
+    );
   });
 });

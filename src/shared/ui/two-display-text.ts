@@ -101,8 +101,7 @@ export function appendNonDanglingText(container: HTMLElement, text: string): voi
     }
 
     const tokens = groupInlineNonDanglingTokens(trimmed);
-    const needsInlineWrap =
-      tokens.length > 1 && tokens.some((tok) => tok.includes(" "));
+    const needsInlineWrap = tokens.length > 1 && tokens.some((tok) => tok.includes(" "));
     const host: HTMLElement = needsInlineWrap
       ? (() => {
           const wrap = document.createElement("span");
@@ -172,10 +171,7 @@ export function setTwoDisplayHeading(
  * (plus its trailing comma) is wrapped in `.atomic-modal-item` so individual
  * items never split mid-name across visual lines.
  */
-export function appendAtomicCommaList(
-  container: HTMLElement,
-  items: readonly string[]
-): void {
+export function appendAtomicCommaList(container: HTMLElement, items: readonly string[]): void {
   items.forEach((item, idx) => {
     if (idx > 0) {
       container.appendChild(document.createTextNode(" "));

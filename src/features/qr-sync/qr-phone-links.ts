@@ -29,10 +29,7 @@ import {
   mkQrNode,
   openQrCompanyCollisionModal
 } from "@features/qr-sync/qr-pack-collision";
-import {
-  getUtf8ByteLength,
-  unpackCompressedJson
-} from "@features/qr-sync/qr-payloads";
+import { getUtf8ByteLength, unpackCompressedJson } from "@features/qr-sync/qr-payloads";
 import {
   encodeLinksQrPayload,
   encodePhoneQrPayload
@@ -140,7 +137,8 @@ export function decodePhoneOrLinksQrPayload(
     return { ok: false, error: "QR REQUIRES A COMPANY CATEGORY" };
   }
   const stations = sanitizeOptionalEntryStations(parsed.data.s ?? parsed.data.stations);
-  if (!stations || stations.length === 0) return { ok: false, error: "QR REQUIRES VALID STATION(S)" };
+  if (!stations || stations.length === 0)
+    return { ok: false, error: "QR REQUIRES VALID STATION(S)" };
   const packId = sanitizeOptionalPackId(parsed.data.p ?? parsed.data.packId);
   const rawItems = parsed.data.e ?? parsed.data.entries ?? [];
   if (rawItems.length === 0) return { ok: false, error: "QR CONTAINS NO ENTRIES" };
@@ -197,7 +195,8 @@ export function openPhoneOrLinksQrPreviewModal(
 ): void {
   const isPhone = payload.kind === "phone_qr";
   const count = payload.entries.length;
-  const noun = (n: number): string => (isPhone ? (n === 1 ? "CONTACT" : "CONTACTS") : n === 1 ? "LINK" : "LINKS");
+  const noun = (n: number): string =>
+    isPhone ? (n === 1 ? "CONTACT" : "CONTACTS") : n === 1 ? "LINK" : "LINKS";
 
   const collisions = isPhone
     ? findCollidingCompanyPhoneContacts(payload.entries)
@@ -226,7 +225,12 @@ export function openPhoneOrLinksQrPreviewModal(
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const metaBanner = mkQrNode("div", "backup-preview-summary slashed-nums", undefined, "qr-phone-links-preview-meta");
+      const metaBanner = mkQrNode(
+        "div",
+        "backup-preview-summary slashed-nums",
+        undefined,
+        "qr-phone-links-preview-meta"
+      );
       setTwoDisplayHeading(
         metaBanner,
         `${count} ${noun(count)}`,

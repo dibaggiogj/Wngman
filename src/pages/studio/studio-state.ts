@@ -335,8 +335,7 @@ export function getEffectiveStudioReviewBaseline(
       : lastApprovedBaseline;
   }
   if (pack.autoBaseline) {
-    return pack.autoBaseline.version === pack.version &&
-      pack.previousBaseline !== undefined
+    return pack.autoBaseline.version === pack.version && pack.previousBaseline !== undefined
       ? (pack.previousBaseline ?? initialSessionBaseline ?? pack.folderSessionBaseline ?? null)
       : pack.autoBaseline;
   }
@@ -431,11 +430,7 @@ export function setStudioAuditZipSlot(
   next: StudioAuditZipSlot | null
 ): void {
   const cur = which === "base" ? auditBaseSlot : auditProposedSlot;
-  if (
-    cur &&
-    cur.snapshot !== next?.snapshot &&
-    !isActivePackBaselineSnapshot(cur.snapshot)
-  ) {
+  if (cur && cur.snapshot !== next?.snapshot && !isActivePackBaselineSnapshot(cur.snapshot)) {
     releaseStudioSnapshotBinaries(cur.snapshot);
   }
   if (which === "base") auditBaseSlot = next;
@@ -471,11 +466,14 @@ export function updateStudioSelection(
   if ("selectedDocId" in patch) selectedDocId = patch.selectedDocId ?? null;
   if ("selectedTaskId" in patch) selectedTaskId = patch.selectedTaskId ?? null;
   if (patch.directorySubTab) directorySubTab = patch.directorySubTab;
-  if (patch.directoryStationFilter !== undefined) directoryStationFilter = patch.directoryStationFilter;
-  if (patch.directoryCategoryFilter !== undefined) directoryCategoryFilter = patch.directoryCategoryFilter;
+  if (patch.directoryStationFilter !== undefined)
+    directoryStationFilter = patch.directoryStationFilter;
+  if (patch.directoryCategoryFilter !== undefined)
+    directoryCategoryFilter = patch.directoryCategoryFilter;
   if (patch.fleetSubTab) fleetSubTab = patch.fleetSubTab;
   if (patch.fleetRosterSearch !== undefined) fleetRosterSearch = patch.fleetRosterSearch;
-  if (patch.fleetRosterFleetFilter !== undefined) fleetRosterFleetFilter = patch.fleetRosterFleetFilter;
+  if (patch.fleetRosterFleetFilter !== undefined)
+    fleetRosterFleetFilter = patch.fleetRosterFleetFilter;
   if (patch.fleetRosterEtopsOnly !== undefined) fleetRosterEtopsOnly = patch.fleetRosterEtopsOnly;
   if (!silentRender) notifyStudioStateChanged();
 }

@@ -40,10 +40,7 @@ import {
   removeInstalledMasterPack
 } from "@features/backup-io/pack-remove";
 import { IDB_STORES } from "@shared/config/constants";
-import {
-  COMPANY_PACK_OWNED_STORES,
-  CompanyPackLockError
-} from "@shared/lib/pack-ownership";
+import { COMPANY_PACK_OWNED_STORES, CompanyPackLockError } from "@shared/lib/pack-ownership";
 import { idbClear } from "@shared/storage/idb";
 
 async function clearAllStores(): Promise<void> {
@@ -55,15 +52,12 @@ async function clearAllStores(): Promise<void> {
 function wrapZipBytesAsFile(bytes: Uint8Array, name: string): File {
   const f = new File([bytes as BlobPart], name, { type: "application/zip" });
   Object.defineProperty(f, "arrayBuffer", {
-    value: async () =>
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    value: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
   });
   return f;
 }
 
-function makeSnapshot(
-  overrides: Partial<WeatherStationSnapshot> = {}
-): WeatherStationSnapshot {
+function makeSnapshot(overrides: Partial<WeatherStationSnapshot> = {}): WeatherStationSnapshot {
   const baseMs = Date.UTC(2026, 11, 16, 18, 0, 0);
   return {
     station: "KDAL",
@@ -520,20 +514,20 @@ describe("Q16H.1: Weather Alerts Schema, ΔT Evaluator, Anti-Flap Cooldown & 8th
     const previewPromise = openCompanyPackPreviewModal(inspectedPack);
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(
-      document.getElementById("company-pack-preview-meta")?.textContent
-    ).toContain("2 WEATHER ALERTS");
-    expect(
-      document.getElementById("company-pack-whats-inside")?.textContent
-    ).toContain("2 WEATHER ALERTS");
+    expect(document.getElementById("company-pack-preview-meta")?.textContent).toContain(
+      "2 WEATHER ALERTS"
+    );
+    expect(document.getElementById("company-pack-whats-inside")?.textContent).toContain(
+      "2 WEATHER ALERTS"
+    );
     (document.getElementById("btn-company-pack-cancel") as HTMLButtonElement).click();
     await previewPromise;
 
     await applyCompanyPackRestore(inspectedPack.companyPack!);
     expect(getCompanyWeatherAlerts()).toHaveLength(2);
-    expect(() =>
-      assertCompanyWeatherAlertReadOnly(getCompanyWeatherAlerts()[0])
-    ).toThrow(CompanyPackLockError);
+    expect(() => assertCompanyWeatherAlertReadOnly(getCompanyWeatherAlerts()[0])).toThrow(
+      CompanyPackLockError
+    );
 
     // Full downlock-backup.zip round-trip preserves weather alerts cleanly
     const backupZipBytes = await buildUnifiedFullBackupZipBytes();
@@ -553,9 +547,9 @@ describe("Q16H.1: Weather Alerts Schema, ΔT Evaluator, Anti-Flap Cooldown & 8th
     const counts = await getInstalledCompanyPackCounts();
     expect(counts.weatherAlerts).toBe(2);
     await openRemoveMasterPackConfirmModal();
-    expect(
-      document.getElementById("remove-pack-counts-summary")?.textContent
-    ).toContain("2 WEATHER ALERTS");
+    expect(document.getElementById("remove-pack-counts-summary")?.textContent).toContain(
+      "2 WEATHER ALERTS"
+    );
     (document.getElementById("btn-remove-pack-cancel") as HTMLButtonElement).click();
 
     await removeInstalledMasterPack();

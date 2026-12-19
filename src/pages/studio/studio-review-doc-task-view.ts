@@ -22,10 +22,17 @@ export function buildDiffValueCell(params: {
   readonly numeric?: boolean;
 }): HTMLElement {
   const { label, value, state, numeric } = params;
-  const cell = studioEl("div", state === "unchanged" ? "studio-review-cell" : `studio-review-cell is-${state}`);
+  const cell = studioEl(
+    "div",
+    state === "unchanged" ? "studio-review-cell" : `studio-review-cell is-${state}`
+  );
   const top = studioEl("div", "studio-review-cell-top");
   top.appendChild(
-    studioEl("span", numeric ? "studio-review-field-label slashed-nums" : "studio-review-field-label", label)
+    studioEl(
+      "span",
+      numeric ? "studio-review-field-label slashed-nums" : "studio-review-field-label",
+      label
+    )
   );
   if (state !== "unchanged") {
     const cue = state === "modified" ? "~ MODIFIED" : state === "added" ? "+ ADDED" : "- REMOVED";
@@ -34,7 +41,11 @@ export function buildDiffValueCell(params: {
   cell.appendChild(top);
   cell.appendChild(
     typeof value === "string"
-      ? studioEl("div", numeric ? "studio-review-field-val slashed-nums" : "studio-review-field-val", value)
+      ? studioEl(
+          "div",
+          numeric ? "studio-review-field-val slashed-nums" : "studio-review-field-val",
+          value
+        )
       : value
   );
   return cell;
@@ -51,7 +62,17 @@ export function appendSplitFieldRow(params: {
   readonly numeric?: boolean;
   readonly forceModified?: boolean;
 }): boolean {
-  const { host, label, leftValue, rightValue, changedOnly, compareLeft, compareRight, numeric, forceModified } = params;
+  const {
+    host,
+    label,
+    leftValue,
+    rightValue,
+    changedOnly,
+    compareLeft,
+    compareRight,
+    numeric,
+    forceModified
+  } = params;
   const hasLeft = leftValue !== null;
   const hasRight = rightValue !== null;
   if (!hasLeft && !hasRight) return false;
@@ -140,25 +161,49 @@ export function appendSplitChipSetRow(params: {
   if (hasLeft && hasRight) {
     if (isSame) {
       row.append(
-        buildDiffValueCell({ label, value: buildChipListEl(leftChips, null, "unchanged", emptyLabel), state: "unchanged" }),
-        buildDiffValueCell({ label, value: buildChipListEl(rightChips, null, "unchanged", emptyLabel), state: "unchanged" })
+        buildDiffValueCell({
+          label,
+          value: buildChipListEl(leftChips, null, "unchanged", emptyLabel),
+          state: "unchanged"
+        }),
+        buildDiffValueCell({
+          label,
+          value: buildChipListEl(rightChips, null, "unchanged", emptyLabel),
+          state: "unchanged"
+        })
       );
     } else {
       const leftSet = new Set(leftChips);
       const rightSet = new Set(rightChips);
       row.append(
-        buildDiffValueCell({ label, value: buildChipListEl(leftChips, rightSet, "compare_left", emptyLabel), state: "modified" }),
-        buildDiffValueCell({ label, value: buildChipListEl(rightChips, leftSet, "compare_right", emptyLabel), state: "modified" })
+        buildDiffValueCell({
+          label,
+          value: buildChipListEl(leftChips, rightSet, "compare_left", emptyLabel),
+          state: "modified"
+        }),
+        buildDiffValueCell({
+          label,
+          value: buildChipListEl(rightChips, leftSet, "compare_right", emptyLabel),
+          state: "modified"
+        })
       );
     }
   } else if (!hasLeft && hasRight) {
     row.append(
       buildDiffSpacerCell("— NOT IN BASELINE —"),
-      buildDiffValueCell({ label, value: buildChipListEl(rightChips, null, "added", emptyLabel), state: "added" })
+      buildDiffValueCell({
+        label,
+        value: buildChipListEl(rightChips, null, "added", emptyLabel),
+        state: "added"
+      })
     );
   } else if (hasLeft && !hasRight) {
     row.append(
-      buildDiffValueCell({ label, value: buildChipListEl(leftChips, null, "removed", emptyLabel), state: "removed" }),
+      buildDiffValueCell({
+        label,
+        value: buildChipListEl(leftChips, null, "removed", emptyLabel),
+        state: "removed"
+      }),
       buildDiffSpacerCell("— REMOVED —")
     );
   }
@@ -330,7 +375,16 @@ export function renderStudioReviewTaskBody(params: {
 
   addRow("TITLE", leftTask?.title ?? null, rightTask?.title ?? null);
   addRow("ATA CHAPTER", leftTask?.ata ?? null, rightTask?.ata ?? null, true);
-  if (appendSplitChipSetRow({ host, label: "FLEET EFFECTIVITY", leftChips: effChips(leftTask), rightChips: effChips(rightTask), changedOnly })) count += 1;
+  if (
+    appendSplitChipSetRow({
+      host,
+      label: "FLEET EFFECTIVITY",
+      leftChips: effChips(leftTask),
+      rightChips: effChips(rightTask),
+      changedOnly
+    })
+  )
+    count += 1;
 
   if (showItemEtops) {
     addRow(
@@ -343,8 +397,12 @@ export function renderStudioReviewTaskBody(params: {
       leftTask ? formatTaskEtopsSignificantReadout(leftTask) : null,
       rightTask ? formatTaskEtopsSignificantReadout(rightTask) : null,
       true,
-      leftTask ? `${leftTask.etopsSignificantOverride}:${leftTask.effectiveEtopsSignificant}` : null,
-      rightTask ? `${rightTask.etopsSignificantOverride}:${rightTask.effectiveEtopsSignificant}` : null
+      leftTask
+        ? `${leftTask.etopsSignificantOverride}:${leftTask.effectiveEtopsSignificant}`
+        : null,
+      rightTask
+        ? `${rightTask.etopsSignificantOverride}:${rightTask.effectiveEtopsSignificant}`
+        : null
     );
   }
 

@@ -9,19 +9,16 @@ import {
   mockCrewAndVoiceApis
 } from "./helpers/q12-voice-mocks";
 
-async function verifyCommsRoomAllParts(
-  page: Page,
-  roomLabel: string
-): Promise<void> {
+async function verifyCommsRoomAllParts(page: Page, roomLabel: string): Promise<void> {
   await expect(page.locator("#page-comms")).toBeVisible();
   await expect(page.locator("#comms-conn-pill")).toHaveText("LIVE");
 
   if (await page.locator("#tab-comms-chat").isVisible()) {
     await page.click("#tab-comms-chat");
   }
-  await expect(
-    page.locator("#page-comms .comms-messages .empty-note")
-  ).toHaveText("NO MESSAGES IN THE LAST 10 HOURS");
+  await expect(page.locator("#page-comms .comms-messages .empty-note")).toHaveText(
+    "NO MESSAGES IN THE LAST 10 HOURS"
+  );
 
   const chatInput = page.locator("#page-comms .comms-input-row input");
   await expect(chatInput).toHaveAttribute("placeholder", "CHAT MESSAGE...");
@@ -316,7 +313,9 @@ test.describe("DownLock HUD Build Queue #12 — Voice Engine Phase 1, Headerless
     await page.mouse.up();
     await expect(page.locator("#dictation-hud-textarea")).toHaveValue("INSPECT AFT CARGO DOOR");
     await page.click("#btn-dictation-hud-confirm");
-    await expect(page.locator("#page-home .note-text", { hasText: "INSPECT AFT CARGO DOOR" })).toBeVisible();
+    await expect(
+      page.locator("#page-home .note-text", { hasText: "INSPECT AFT CARGO DOOR" })
+    ).toBeVisible();
 
     const homeClear = page.locator("#page-home .notepad-clear-btn");
     await expectTouch44(homeClear);
@@ -332,7 +331,11 @@ test.describe("DownLock HUD Build Queue #12 — Voice Engine Phase 1, Headerless
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await expect(page.locator("#page-overview .notepad-collapse-title")).toContainText("NOTEPAD");
       await expect(page.locator("#page-overview .notepad-clear-btn")).toBeHidden();
-      await expectSingleRowNoOverflow(page, "#page-overview .notepad-composer-row", `OVERVIEW@${vp.name}`);
+      await expectSingleRowNoOverflow(
+        page,
+        "#page-overview .notepad-composer-row",
+        `OVERVIEW@${vp.name}`
+      );
     }
 
     await page.click("#page-overview .notepad-card .btn-notepad-cam");
@@ -350,7 +353,9 @@ test.describe("DownLock HUD Build Queue #12 — Voice Engine Phase 1, Headerless
     await page.mouse.move(lvBox.x + lvBox.width / 2, lvBox.y + lvBox.height / 2);
     await page.mouse.down();
     await page.evaluate(() => {
-      (window as unknown as TestWindowHooks).__lastSpeechRec?.pushText("P18 2 bravo 5 weather radar");
+      (window as unknown as TestWindowHooks).__lastSpeechRec?.pushText(
+        "P18 2 bravo 5 weather radar"
+      );
     });
     await page.waitForTimeout(420);
     await page.mouse.up();

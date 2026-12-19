@@ -9,10 +9,7 @@ import {
   getWatchSocketSnapshot,
   syncPassiveAircraftWatchSocket
 } from "@features/crew-comms/ac-watch-socket";
-import {
-  initCrewCommsFeature,
-  triggerManualCrewSync
-} from "@features/crew-comms/comms-client";
+import { initCrewCommsFeature, triggerManualCrewSync } from "@features/crew-comms/comms-client";
 import { resetCommsHubTimersForTests } from "@features/crew-comms/comms-hub";
 import { resetManualSyncStateForTests } from "@features/crew-comms/reconnect-guard";
 import { IDB_STORES } from "@shared/config/constants";
@@ -107,11 +104,7 @@ describe("Build Queue #25 — Router Shell, Real Comms Init Wiring & Watch Socke
     const fetchUrls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       fetchUrls.push(url);
       if (url.includes("/api/room/ws-ticket")) {
         return new Response(JSON.stringify({ ok: true, ticket: "wst_test_1" }), {

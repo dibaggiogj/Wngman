@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  NON_K_US_ICAO_MAP,
-  STATION_TIMEZONES
-} from "@shared/config/constants";
+import { NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
 import { ALL_KNOWN_FLEETS } from "@shared/config/fleets";
 import { normalizeStation3, parseTailOrNoseInput } from "@shared/lib/format";
 import {
@@ -35,11 +32,7 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
     const sampleIso = "2026-12-10T18:30:00Z";
     const dalEta = formatEtaInStationTz(sampleIso, "KDAL", normalizeStation3);
     expect(dalEta).toBe("12:30");
-    const unknownEta = formatEtaInStationTz(
-      sampleIso,
-      "ZZZZ",
-      normalizeStation3
-    );
+    const unknownEta = formatEtaInStationTz(sampleIso, "ZZZZ", normalizeStation3);
     expect(unknownEta).toBe("18:30Z");
   });
 
@@ -145,9 +138,7 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
       "ac_1",
       "p1.webp"
     ]);
-    expect(() => normalizeDownLockSegments("../secret.txt")).toThrow(
-      "INVALID_OPFS_PATH_SEGMENT"
-    );
+    expect(() => normalizeDownLockSegments("../secret.txt")).toThrow("INVALID_OPFS_PATH_SEGMENT");
     expect(() => normalizeDownLockSegments("downlock/../../etc/passwd")).toThrow(
       "INVALID_OPFS_PATH_SEGMENT"
     );
@@ -160,10 +151,7 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
     class MemDir {
       public readonly dirs = new Map<string, MemDir>();
       public readonly files = new Map<string, Uint8Array>();
-      public async getDirectoryHandle(
-        name: string,
-        opts?: { create?: boolean }
-      ): Promise<MemDir> {
+      public async getDirectoryHandle(name: string, opts?: { create?: boolean }): Promise<MemDir> {
         let sub = this.dirs.get(name);
         if (!sub) {
           if (!opts?.create) {
@@ -210,10 +198,7 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
           }
         };
       }
-      public async removeEntry(
-        name: string,
-        _opts?: { recursive?: boolean }
-      ): Promise<void> {
+      public async removeEntry(name: string, _opts?: { recursive?: boolean }): Promise<void> {
         const hadFile = this.files.delete(name);
         const hadDir = this.dirs.delete(name);
         if (!hadFile && !hadDir) {
@@ -238,26 +223,15 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
       { id: "op_w1", op: "write", path: "downlock/library-docs/test.bin", buffer: payload },
       post
     );
-    await handleRequest(
-      { id: "op_r1", op: "read", path: "downlock/library-docs/test.bin" },
-      post
-    );
-    await handleRequest(
-      { id: "op_d1", op: "deletePrefix", prefix: "downlock/library-docs" },
-      post
-    );
-    await handleRequest(
-      { id: "op_r2", op: "read", path: "downlock/library-docs/test.bin" },
-      post
-    );
+    await handleRequest({ id: "op_r1", op: "read", path: "downlock/library-docs/test.bin" }, post);
+    await handleRequest({ id: "op_d1", op: "deletePrefix", prefix: "downlock/library-docs" }, post);
+    await handleRequest({ id: "op_r2", op: "read", path: "downlock/library-docs/test.bin" }, post);
 
     expect(replies[0]).toEqual({ id: "op_w1", ok: true });
     expect(replies[1]?.ok).toBe(true);
     if (replies[1]?.ok) {
       expect(replies[1].exists).toBe(true);
-      expect(Array.from(new Uint8Array(replies[1].buffer!))).toEqual([
-        10, 20, 30, 40
-      ]);
+      expect(Array.from(new Uint8Array(replies[1].buffer!))).toEqual([10, 20, 30, 40]);
     }
     expect(replies[2]).toEqual({ id: "op_d1", ok: true });
     expect(replies[3]).toEqual({ id: "op_r2", ok: true, exists: false });

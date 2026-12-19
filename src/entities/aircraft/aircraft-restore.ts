@@ -14,11 +14,7 @@ import {
 import { normalizeAircraftLaunchTail } from "@entities/aircraft/store-helpers";
 import type { ChecklistNoteItem } from "@entities/home-workspace/store";
 import { LIMITS } from "@shared/config/constants";
-import {
-  normalizeFleetCode,
-  sortFleetCodes,
-  type DoorCardDefinition
-} from "@shared/config/fleets";
+import { normalizeFleetCode, sortFleetCodes, type DoorCardDefinition } from "@shared/config/fleets";
 import { makeId, normalizeStation3, toIcaoStation } from "@shared/lib/format";
 
 export type AircraftConflictResolution = "keep_both" | "replace_tabs";
@@ -78,10 +74,22 @@ function sanitizeLotoItems(raw: unknown, nowMs: number): AircraftLotoItem[] {
       .trim()
       .toUpperCase()
       .slice(0, 80);
-    const panel = String(obj.panel ?? "").trim().toUpperCase().slice(0, 24);
-    const gridRow = String(obj.gridRow ?? "").trim().toUpperCase().slice(0, 12);
-    const gridCol = String(obj.gridCol ?? "").trim().toUpperCase().slice(0, 12);
-    const gridLoc = String(obj.gridLoc ?? "").trim().toUpperCase().slice(0, 16);
+    const panel = String(obj.panel ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 24);
+    const gridRow = String(obj.gridRow ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12);
+    const gridCol = String(obj.gridCol ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12);
+    const gridLoc = String(obj.gridLoc ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 16);
     if (!location && !description && !panel && !gridLoc) continue;
 
     const customOut: Record<string, string> = {};
@@ -90,7 +98,10 @@ function sanitizeLotoItems(raw: unknown, nowMs: number): AircraftLotoItem[] {
       for (const [ck, cv] of Object.entries(obj.custom as Record<string, unknown>)) {
         if (cCount >= 16) break;
         const cleanK = ck.trim().toUpperCase().slice(0, 32);
-        const cleanV = String(cv ?? "").trim().toUpperCase().slice(0, 48);
+        const cleanV = String(cv ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 48);
         if (cleanK && cleanV) {
           customOut[cleanK] = cleanV;
           cCount += 1;
@@ -100,15 +111,15 @@ function sanitizeLotoItems(raw: unknown, nowMs: number): AircraftLotoItem[] {
 
     const createdNum = Number(obj.createdAt);
     const attr = sanitizeAttribution(obj, nowMs);
-    const isEtopsSig =
-      obj.etopsSignificant === true || customOut._ETOPS_SIG === "1";
+    const isEtopsSig = obj.etopsSignificant === true || customOut._ETOPS_SIG === "1";
     seen.add(id);
     out.push({
       id,
-      type: String(obj.type ?? "cb")
-        .trim()
-        .replace(/[^A-Za-z0-9_-]/g, "")
-        .slice(0, 32) || "cb",
+      type:
+        String(obj.type ?? "cb")
+          .trim()
+          .replace(/[^A-Za-z0-9_-]/g, "")
+          .slice(0, 32) || "cb",
       location,
       description: description || location,
       ...(panel ? { panel } : {}),
@@ -120,10 +131,7 @@ function sanitizeLotoItems(raw: unknown, nowMs: number): AircraftLotoItem[] {
       done: Boolean(obj.done),
       pulledBy: cleanMechanicCallsign(String(obj.pulledBy ?? "")),
       verifiedBy: cleanMechanicCallsign(String(obj.verifiedBy ?? "")),
-      createdAt:
-        Number.isFinite(createdNum) && createdNum > 0
-          ? Math.floor(createdNum)
-          : nowMs,
+      createdAt: Number.isFinite(createdNum) && createdNum > 0 ? Math.floor(createdNum) : nowMs,
       ...attr
     });
   }
@@ -143,7 +151,10 @@ function sanitizeNoteItems(raw: unknown, nowMs: number): ChecklistNoteItem[] {
       .trim()
       .replace(/[^A-Za-z0-9_-]/g, "")
       .slice(0, 64);
-    const text = String(obj.text ?? "").trim().toUpperCase().slice(0, 400);
+    const text = String(obj.text ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 400);
     if (!id || !text || seen.has(id)) continue;
 
     const createdNum = Number(obj.createdAt);
@@ -156,27 +167,24 @@ function sanitizeNoteItems(raw: unknown, nowMs: number): ChecklistNoteItem[] {
       done: Boolean(obj.done),
       by: cleanMechanicCallsign(String(obj.by ?? "")) || "MECH",
       doneBy: cleanMechanicCallsign(String(obj.doneBy ?? "")),
-      createdAt:
-        Number.isFinite(createdNum) && createdNum > 0
-          ? Math.floor(createdNum)
-          : nowMs,
-      doneAt:
-        Number.isFinite(doneAtNum) && doneAtNum > 0 ? Math.floor(doneAtNum) : 0,
+      createdAt: Number.isFinite(createdNum) && createdNum > 0 ? Math.floor(createdNum) : nowMs,
+      doneAt: Number.isFinite(doneAtNum) && doneAtNum > 0 ? Math.floor(doneAtNum) : 0,
       ...attr
     });
   }
   return out;
 }
 
-function sanitizeCowlStates(
-  raw: unknown
-): Readonly<Record<string, CowlDoorState>> {
+function sanitizeCowlStates(raw: unknown): Readonly<Record<string, CowlDoorState>> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out: Record<string, CowlDoorState> = {};
   let count = 0;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (count >= 64) break;
-    const cleanKey = k.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 48);
+    const cleanKey = k
+      .trim()
+      .replace(/[^A-Za-z0-9_:-]/g, "")
+      .slice(0, 48);
     if (!cleanKey) continue;
     if (v === "open" || v === "latched" || v === "untouched") {
       out[cleanKey] = v;
@@ -198,13 +206,14 @@ function sanitizeSyncedDoors(raw: unknown): DoorCardDefinition[] {
       .trim()
       .replace(/[^A-Za-z0-9_-]/g, "")
       .slice(0, 48);
-    const label = String(d.label ?? "").trim().toUpperCase().slice(0, 36);
+    const label = String(d.label ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 36);
     if (!id || !label || seen.has(id)) continue;
     seen.add(id);
     const allFleets = Boolean(d.allFleets);
-    const fleets = Array.isArray(d.fleets)
-      ? sortFleetCodes(d.fleets.map((f) => String(f)))
-      : [];
+    const fleets = Array.isArray(d.fleets) ? sortFleetCodes(d.fleets.map((f) => String(f))) : [];
     out.push({
       id,
       label,
@@ -228,16 +237,15 @@ export function sanitizeImportedAircraftSnapshot(
 
   const stationIcao = toIcaoStation(String(obj.stationIcao ?? "")) || "KDAL";
   const arrivalStation =
-    normalizeStation3(String(obj.arrivalStation ?? "")) ||
-    normalizeStation3(stationIcao);
+    normalizeStation3(String(obj.arrivalStation ?? "")) || normalizeStation3(stationIcao);
   const boardStatus = normalizeAircraftBoardStatus(obj.boardStatus as string);
-  const statusReason = sanitizeAircraftStatusReason(
-    String(obj.statusReason ?? ""),
-    boardStatus
-  );
+  const statusReason = sanitizeAircraftStatusReason(String(obj.statusReason ?? ""), boardStatus);
   const turnId =
     typeof obj.turnId === "string"
-      ? obj.turnId.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 64)
+      ? obj.turnId
+          .trim()
+          .replace(/[^A-Za-z0-9_:-]/g, "")
+          .slice(0, 64)
       : "";
   const updatedNum = Number(obj.updatedAt);
   const updatedAt =
@@ -273,15 +281,28 @@ export function sanitizeImportedAircraftSnapshot(
     statusReason,
     statusUpdatedBy: cleanMechanicCallsign(String(obj.statusUpdatedBy ?? "")),
     statusUpdatedAt:
-      Number.isFinite(statusUpdatedNum) && statusUpdatedNum > 0
-        ? Math.floor(statusUpdatedNum)
-        : 0,
-    flight: String(obj.flight ?? "").trim().toUpperCase().slice(0, 16),
+      Number.isFinite(statusUpdatedNum) && statusUpdatedNum > 0 ? Math.floor(statusUpdatedNum) : 0,
+    flight: String(obj.flight ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 16),
     arrivalStation,
-    gate: String(obj.gate ?? "").trim().toUpperCase().slice(0, 10),
-    ron: String(obj.ron ?? "").trim().toUpperCase().slice(0, 16),
-    eta: String(obj.eta ?? "").trim().toUpperCase().slice(0, 12),
-    status: String(obj.status ?? "").trim().toUpperCase().slice(0, 32),
+    gate: String(obj.gate ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 10),
+    ron: String(obj.ron ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 16),
+    eta: String(obj.eta ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12),
+    status: String(obj.status ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 32),
     timers: sanitizeAircraftTimers(obj.timers as never),
     loto: sanitizeLotoItems(obj.loto, nowMs),
     cowlDoorStates: sanitizeCowlStates(obj.cowlDoorStates),
@@ -290,9 +311,7 @@ export function sanitizeImportedAircraftSnapshot(
     syncedDoors: sanitizeSyncedDoors(obj.syncedDoors),
     notes: sanitizeNoteItems(obj.notes, nowMs),
     lastActionAt:
-      Number.isFinite(lastActionNum) && lastActionNum > 0
-        ? Math.floor(lastActionNum)
-        : updatedAt,
+      Number.isFinite(lastActionNum) && lastActionNum > 0 ? Math.floor(lastActionNum) : updatedAt,
     updatedAt
   };
 }
@@ -371,9 +390,7 @@ export function planAircraftTabsRestore(
   }
 
   if (existingTabs.length + unmatchedIncomingCount > LIMITS.MAX_OPEN_AIRCRAFT) {
-    conflictReasons.push(
-      `COMBINED TABS EXCEED ${LIMITS.MAX_OPEN_AIRCRAFT}-AIRCRAFT LIMIT`
-    );
+    conflictReasons.push(`COMBINED TABS EXCEED ${LIMITS.MAX_OPEN_AIRCRAFT}-AIRCRAFT LIMIT`);
   }
 
   const requiresConfirm = conflictReasons.length > 0 && sanitizedIncoming.length > 0;

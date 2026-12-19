@@ -12,10 +12,7 @@ import {
   studioEl,
   studioTextInput
 } from "@pages/studio/studio-tabs-view";
-import {
-  getCarrierOptionByCode,
-  PUBLIC_US_CARRIERS
-} from "@shared/config/carriers";
+import { getCarrierOptionByCode, PUBLIC_US_CARRIERS } from "@shared/config/carriers";
 import {
   COMMERCIAL_OEM_GROUPS,
   GA_OEM_GROUPS,
@@ -27,9 +24,7 @@ import { setDisclosureChevron } from "@shared/ui/icons";
 let profileActiveCat: FleetCategory = "COMMERCIAL";
 const profileExpandedOems = new Set<string>(["BOEING", "AIRBUS"]);
 
-export function formatStudioCompanyProfileStatText(
-  pack: StudioWorkspacePack
-): string {
+export function formatStudioCompanyProfileStatText(pack: StudioWorkspacePack): string {
   const fleetsCount = pack.companyProfile.companyFleets.length;
   const carrierOpt = pack.companyProfile.carrierFilter
     ? getCarrierOptionByCode(pack.companyProfile.carrierFilter)
@@ -55,11 +50,26 @@ export function renderStudioCompanyProfileTab(
   };
   syncStat();
 
-  const metaSec = studioEl("section", "studio-detail-pane", undefined, "studio-company-meta-section");
+  const metaSec = studioEl(
+    "section",
+    "studio-detail-pane",
+    undefined,
+    "studio-company-meta-section"
+  );
   const metaHead = studioEl("h2", "studio-section-title", "PACK IDENTITY");
-  const packNameIn = studioTextInput("inp-studio-profile-pack-name", 80, "COMPANY MASTER PACK", pack.packName);
+  const packNameIn = studioTextInput(
+    "inp-studio-profile-pack-name",
+    80,
+    "COMPANY MASTER PACK",
+    pack.packName
+  );
   packNameIn.autocomplete = "off";
-  const packIdIn = studioTextInput("inp-studio-profile-pack-id", 48, "COMPANY-MASTER-PACK", pack.packId);
+  const packIdIn = studioTextInput(
+    "inp-studio-profile-pack-id",
+    48,
+    "COMPANY-MASTER-PACK",
+    pack.packId
+  );
   packIdIn.autocomplete = "off";
 
   packNameIn.addEventListener("input", () => {
@@ -132,7 +142,12 @@ export function renderStudioCompanyProfileTab(
   etopsSec.append(etopsHead, etopsBar, etopsHint);
   paneHost.appendChild(etopsSec);
 
-  const carrierSec = studioEl("section", "studio-section", undefined, "studio-company-carrier-section");
+  const carrierSec = studioEl(
+    "section",
+    "studio-section",
+    undefined,
+    "studio-company-carrier-section"
+  );
   const carrierHead = studioEl("h2", "studio-section-title", "CARRIER FILTER (OPTIONAL)");
   const carrierNote = studioEl(
     "p",
@@ -165,15 +180,16 @@ export function renderStudioCompanyProfileTab(
   carrierSec.append(
     carrierHead,
     carrierNote,
-    buildStudioLabeledField(
-      "CARRIER FILTER (OPTIONAL)",
-      carrierSel.id,
-      carrierSel
-    )
+    buildStudioLabeledField("CARRIER FILTER (OPTIONAL)", carrierSel.id, carrierSel)
   );
   paneHost.appendChild(carrierSec);
 
-  const fleetsSec = studioEl("section", "studio-section", undefined, "studio-company-fleets-section");
+  const fleetsSec = studioEl(
+    "section",
+    "studio-section",
+    undefined,
+    "studio-company-fleets-section"
+  );
   const fleetsBar = studioEl("div", "studio-detail-bar");
   fleetsBar.appendChild(studioEl("h2", "studio-section-title", "OPERATED FLEETS (MY FLEETS)"));
 
@@ -207,10 +223,7 @@ export function renderStudioCompanyProfileTab(
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = `btn-studio-profile-cat-${cat.toLowerCase()}`;
-    btn.className =
-      profileActiveCat === cat
-        ? "studio-subtab-btn active"
-        : "studio-subtab-btn";
+    btn.className = profileActiveCat === cat ? "studio-subtab-btn active" : "studio-subtab-btn";
     btn.textContent = lbl;
     btn.addEventListener("click", () => {
       profileActiveCat = cat;
@@ -221,8 +234,7 @@ export function renderStudioCompanyProfileTab(
   }
 
   const selectedSet = new Set(pack.companyProfile.companyFleets);
-  const groups =
-    profileActiveCat === "COMMERCIAL" ? COMMERCIAL_OEM_GROUPS : GA_OEM_GROUPS;
+  const groups = profileActiveCat === "COMMERCIAL" ? COMMERCIAL_OEM_GROUPS : GA_OEM_GROUPS;
   const accWrap = document.createElement("div");
   accWrap.id = "studio-company-fleets-picker";
   accWrap.className = "studio-divided-list";
@@ -240,8 +252,7 @@ export function renderStudioCompanyProfileTab(
       activeCount > 0
         ? "studio-oem-label has-selected slashed-nums"
         : "studio-oem-label slashed-nums";
-    lblSpan.textContent =
-      activeCount > 0 ? `${grp.label} (${activeCount})` : grp.label;
+    lblSpan.textContent = activeCount > 0 ? `${grp.label} (${activeCount})` : grp.label;
     const chevSpan = document.createElement("span");
     setDisclosureChevron(chevSpan, isOpen);
     headBtn.append(lblSpan, chevSpan);
@@ -260,9 +271,7 @@ export function renderStudioCompanyProfileTab(
         const isChecked = selectedSet.has(fl);
         const chip = document.createElement("button");
         chip.type = "button";
-        chip.className = isChecked
-          ? "studio-choice-chip active"
-          : "studio-choice-chip";
+        chip.className = isChecked ? "studio-choice-chip active" : "studio-choice-chip";
         chip.dataset.companyFleet = fl;
         chip.textContent = fl;
         chip.setAttribute("aria-pressed", String(isChecked));

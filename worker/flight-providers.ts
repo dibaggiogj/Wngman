@@ -1,7 +1,4 @@
-import {
-  formatEtaInStationTz,
-  mapApiModelToFleet
-} from "./station-fleet-catalog";
+import { formatEtaInStationTz, mapApiModelToFleet } from "./station-fleet-catalog";
 import {
   WORKER_USER_AGENT,
   normalizeWorkerStationIcao,
@@ -63,9 +60,7 @@ export function resolveAeroDataBoxConfig(
 ): AeroDataBoxConfig | null {
   const key = (env.AERODATABOX_API_KEY ?? "").trim();
   if (!key) return null;
-  const prov = (providerPref || env.AERODATABOX_PROVIDER || "APIMARKET")
-    .trim()
-    .toUpperCase();
+  const prov = (providerPref || env.AERODATABOX_PROVIDER || "APIMARKET").trim().toUpperCase();
 
   if (prov === "RAPIDAPI") {
     return {
@@ -111,12 +106,8 @@ export function normalizeAdbLeg(
   const arrAirport = (arr.airport as Record<string, unknown> | undefined) ?? {};
   const aircraft = (raw.aircraft as Record<string, unknown> | undefined) ?? {};
 
-  const depIcao = normalizeWorkerStationIcao(
-    String(depAirport.icao ?? depAirport.iata ?? "")
-  );
-  const arrIcao = normalizeWorkerStationIcao(
-    String(arrAirport.icao ?? arrAirport.iata ?? "")
-  );
+  const depIcao = normalizeWorkerStationIcao(String(depAirport.icao ?? depAirport.iata ?? ""));
+  const arrIcao = normalizeWorkerStationIcao(String(arrAirport.icao ?? arrAirport.iata ?? ""));
   const arrivesAtStation = Boolean(arrIcao && arrIcao === targetStationIcao);
   const departsAtStation = Boolean(depIcao && depIcao === targetStationIcao);
 
@@ -129,7 +120,7 @@ export function normalizeAdbLeg(
   };
 
   const rawGate = String(
-    (arrivesAtStation ? arr.gate : departsAtStation ? dep.gate : arr.gate ?? dep.gate) ?? ""
+    (arrivesAtStation ? arr.gate : departsAtStation ? dep.gate : (arr.gate ?? dep.gate)) ?? ""
   )
     .trim()
     .toUpperCase()
@@ -238,15 +229,13 @@ export async function fetchFlightAwareTailFallback(params: {
   }
 
   await deductQuotaAfter2xx(adminStub, 2, "tail", groupId);
-  const flights =
-    (faRes.data as { flights?: Record<string, unknown>[] }).flights ?? [];
+  const flights = (faRes.data as { flights?: Record<string, unknown>[] }).flights ?? [];
   const first = flights[0];
   if (!first) {
     return { matched: null, capExceeded: false };
   }
 
-  const dest =
-    (first.destination as { code_icao?: string } | undefined)?.code_icao ?? "";
+  const dest = (first.destination as { code_icao?: string } | undefined)?.code_icao ?? "";
   const etaIso = String(first.estimated_in ?? first.scheduled_in ?? "");
   return {
     capExceeded: false,

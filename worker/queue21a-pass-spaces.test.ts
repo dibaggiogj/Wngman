@@ -67,7 +67,11 @@ async function mintSolvedTrial(
   env: WorkerEnv,
   deviceId: string,
   opts: { readonly cookie?: string; readonly ip?: string } = {}
-): Promise<{ readonly res: Response; readonly challenge: PowChallengeDto; readonly nonce: string }> {
+): Promise<{
+  readonly res: Response;
+  readonly challenge: PowChallengeDto;
+  readonly nonce: string;
+}> {
   const ip = opts.ip ?? "198.51.100.10";
   const chRes = await reqJson(env, "/api/pass/challenge", { ip });
   expect(chRes.status).toBe(200);
@@ -113,7 +117,8 @@ async function seedPaidOrSponsoredPass(
   });
   const { pass } = (await seedRes.json()) as { pass: PassDto };
   const spaceType = passType === "SPONSORED" ? "SPONSORED" : "PERSONAL";
-  const spaceId = passType === "SPONSORED" && sponsoredGroupId ? sponsoredGroupId : `personal:${pass.passId}`;
+  const spaceId =
+    passType === "SPONSORED" && sponsoredGroupId ? sponsoredGroupId : `personal:${pass.passId}`;
   const crewToken = await mintDecoupledPassSessionToken({
     pass,
     deviceId,
@@ -150,7 +155,14 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     const first = await mintSolvedTrial(env, "dev_ipad_001");
     expect(first.res.status).toBe(200);
     const setCookieHeader = first.res.headers.get("Set-Cookie") ?? "";
-    for (const part of ["dl_dev_anchor=dla_", "HttpOnly", "Secure", "SameSite=Lax", "Path=/api;", "Max-Age=34560000"]) {
+    for (const part of [
+      "dl_dev_anchor=dla_",
+      "HttpOnly",
+      "Secure",
+      "SameSite=Lax",
+      "Path=/api;",
+      "Max-Age=34560000"
+    ]) {
       expect(setCookieHeader).toContain(part);
     }
 
@@ -181,7 +193,9 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect(((await replaySql.json()) as { code: string }).code).toBe("POW_CHALLENGE_REPLAYED");
 
     // Invalid PoW rejected with 403
-    const freshCh = ((await (await reqJson(env, "/api/pass/challenge")).json()) as { challenge: PowChallengeDto }).challenge;
+    const freshCh = (
+      (await (await reqJson(env, "/api/pass/challenge")).json()) as { challenge: PowChallengeDto }
+    ).challenge;
     const badPow = await reqJson(env, "/api/pass/trial", {
       method: "POST",
       body: { deviceId: "dev_bad_pow", pow: { ...freshCh, difficulty: 24, nonce: "wrong" } }
@@ -190,7 +204,10 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
 
     // Repeat trial blocked via dl_dev_anchor cookie on BOTH /api/pass/trial AND unauthenticated /api/spaces/join
     const anchorCookie = extractCookiePair(first.res);
-    const repeatTrial = await mintSolvedTrial(env, "dev_wiped_idb_999", { cookie: anchorCookie, ip: "198.51.100.20" });
+    const repeatTrial = await mintSolvedTrial(env, "dev_wiped_idb_999", {
+      cookie: anchorCookie,
+      ip: "198.51.100.20"
+    });
     expect(repeatTrial.res.status).toBe(409);
     expect(((await repeatTrial.res.json()) as { code: string }).code).toBe("TRIAL_ALREADY_CLAIMED");
 
@@ -203,16 +220,26 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     });
     const { spaceQrPayload } = (await spaceCreateRes.json()) as { spaceQrPayload: string };
 
-    const joinCh = ((await (await reqJson(env, "/api/pass/challenge", { ip: "198.51.100.21" })).json()) as { challenge: PowChallengeDto }).challenge;
+    const joinCh = (
+      (await (await reqJson(env, "/api/pass/challenge", { ip: "198.51.100.21" })).json()) as {
+        challenge: PowChallengeDto;
+      }
+    ).challenge;
     const joinNonce = await solvePowChallengeForClient(joinCh);
     const bypassJoinAttempt = await reqJson(env, "/api/spaces/join", {
       method: "POST",
       ip: "198.51.100.21",
       cookie: anchorCookie,
-      body: { qrPayload: spaceQrPayload, deviceId: "dev_bypass_attempt_777", pow: { ...joinCh, nonce: joinNonce } }
+      body: {
+        qrPayload: spaceQrPayload,
+        deviceId: "dev_bypass_attempt_777",
+        pow: { ...joinCh, nonce: joinNonce }
+      }
     });
     expect(bypassJoinAttempt.status).toBe(409);
-    expect(((await bypassJoinAttempt.json()) as { code: string }).code).toBe("TRIAL_ALREADY_CLAIMED");
+    expect(((await bypassJoinAttempt.json()) as { code: string }).code).toBe(
+      "TRIAL_ALREADY_CLAIMED"
+    );
 
     // Silent Safari 7-day ITP wipe restoration via /api/pass/rehydrate
     const rehydrateRes = await reqJson(env, "/api/pass/rehydrate", {
@@ -221,11 +248,14 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
       body: { deviceId: "dev_post_itp_fresh_id" }
     });
     expect(rehydrateRes.status).toBe(200);
-    const rehydrated = (await rehydrateRes.json()) as { crewToken: string; pass: { passId: string } };
+    const rehydrated = (await rehydrateRes.json()) as {
+      crewToken: string;
+      pass: { passId: string };
+    };
     expect(rehydrated.pass.passId).toBe(firstJson.pass.passId);
-    expect(
-      (await verifyDownLockToken(rehydrated.crewToken, TEST_JWT_SECRET))?.deviceId
-    ).toBe("dev_post_itp_fresh_id");
+    expect((await verifyDownLockToken(rehydrated.crewToken, TEST_JWT_SECRET))?.deviceId).toBe(
+      "dev_post_itp_fresh_id"
+    );
   }, 15_000);
 
   it("proves 0 GlobalAdminDO writes on authenticated BYOP create/join/rotate/leave, enforces creator-only 7d/0d QR rotation & 30D velocity cap, and mints 0 orphan passes on capped unauthenticated joins", async () => {
@@ -238,15 +268,21 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
       body: { spaceJoinVelocityCap30d: 2 }
     });
 
-    const p1 = (await (await mintSolvedTrial(env, "dev_p1", { ip: "198.51.100.41" })).res.json()) as {
+    const p1 = (await (
+      await mintSolvedTrial(env, "dev_p1", { ip: "198.51.100.41" })
+    ).res.json()) as {
       crewToken: string;
       pass: { passId: string };
     };
-    const p2 = (await (await mintSolvedTrial(env, "dev_p2", { ip: "198.51.100.42" })).res.json()) as {
+    const p2 = (await (
+      await mintSolvedTrial(env, "dev_p2", { ip: "198.51.100.42" })
+    ).res.json()) as {
       crewToken: string;
       pass: { passId: string };
     };
-    const p3 = (await (await mintSolvedTrial(env, "dev_p3", { ip: "198.51.100.43" })).res.json()) as {
+    const p3 = (await (
+      await mintSolvedTrial(env, "dev_p3", { ip: "198.51.100.43" })
+    ).res.json()) as {
       crewToken: string;
       pass: { passId: string };
     };
@@ -272,7 +308,9 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     });
     expect(join2Res.status).toBe(200);
     const joined2 = (await join2Res.json()) as { crewToken: string };
-    expect((await reqJson(env, "/api/room/status?station=KDAL", { crewToken: joined2.crewToken })).status).toBe(200);
+    expect(
+      (await reqJson(env, "/api/room/status?station=KDAL", { crewToken: joined2.crewToken })).status
+    ).toBe(200);
 
     // 3. Non-creator p2 rejected on rotate (403 SPACE_CREATOR_REQUIRED)
     const nonCreatorRot = await reqJson(env, "/api/spaces/rotate", {
@@ -285,24 +323,41 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
 
     // 4. Creator rotates with 7-day grace -> p2 v1 continues working with isGrace: true
     const graceRot = (await (
-      await reqJson(env, "/api/spaces/rotate", { method: "POST", crewToken: created.crewToken, body: { graceDays: 7 } })
+      await reqJson(env, "/api/spaces/rotate", {
+        method: "POST",
+        crewToken: created.crewToken,
+        body: { graceDays: 7 }
+      })
     ).json()) as { crewToken: string };
-    const p2Grace = await reqJson(env, "/api/room/status?station=KDAL", { crewToken: joined2.crewToken });
+    const p2Grace = await reqJson(env, "/api/room/status?station=KDAL", {
+      crewToken: joined2.crewToken
+    });
     expect(p2Grace.status).toBe(200);
     expect(((await p2Grace.json()) as { isGrace: boolean }).isGrace).toBe(true);
 
     // 5. Creator rotates with 0-day immediate kill -> p2 v1 rejected with 403 SPACE_QR_ROTATED
     const killRot = (await (
-      await reqJson(env, "/api/spaces/rotate", { method: "POST", crewToken: graceRot.crewToken, body: { graceDays: 0 } })
+      await reqJson(env, "/api/spaces/rotate", {
+        method: "POST",
+        crewToken: graceRot.crewToken,
+        body: { graceDays: 0 }
+      })
     ).json()) as { spaceQrPayload: string };
-    const p2Killed = await reqJson(env, "/api/room/status?station=KDAL", { crewToken: joined2.crewToken });
+    const p2Killed = await reqJson(env, "/api/room/status?station=KDAL", {
+      crewToken: joined2.crewToken
+    });
     expect(p2Killed.status).toBe(403);
     expect(((await p2Killed.json()) as { code: string }).code).toBe("SPACE_QR_ROTATED");
 
     // 6. p2 leaves -> returns to personal:<passId>
-    const leaveRes = await reqJson(env, "/api/spaces/leave", { method: "POST", crewToken: joined2.crewToken });
+    const leaveRes = await reqJson(env, "/api/spaces/leave", {
+      method: "POST",
+      crewToken: joined2.crewToken
+    });
     expect(leaveRes.status).toBe(200);
-    expect(((await leaveRes.json()) as { activeSpaceId: string }).activeSpaceId).toBe(`personal:${p2.pass.passId}`);
+    expect(((await leaveRes.json()) as { activeSpaceId: string }).activeSpaceId).toBe(
+      `personal:${p2.pass.passId}`
+    );
 
     // 7. 3rd distinct pass p3 hits rolling 30D velocity cap (429 SPACE_VELOCITY_CAP_REACHED)
     const join3 = await reqJson(env, "/api/spaces/join", {
@@ -317,24 +372,34 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect(stats.adminDoWrites - writesBeforeByop).toBe(0);
 
     // 8. Unauthenticated join against velocity-capped space preflights CrewSpaceDO FIRST and mints 0 orphan passes
-    const countsBefore = ((await (await reqJson(env, "/api/admin/trial-settings", { adminToken })).json()) as {
-      passCounts: { AUTO_TRIAL: number };
-    }).passCounts.AUTO_TRIAL;
+    const countsBefore = (
+      (await (await reqJson(env, "/api/admin/trial-settings", { adminToken })).json()) as {
+        passCounts: { AUTO_TRIAL: number };
+      }
+    ).passCounts.AUTO_TRIAL;
 
-    const ch = ((await (await reqJson(env, "/api/pass/challenge", { ip: "198.51.100.49" })).json()) as {
-      challenge: PowChallengeDto;
-    }).challenge;
+    const ch = (
+      (await (await reqJson(env, "/api/pass/challenge", { ip: "198.51.100.49" })).json()) as {
+        challenge: PowChallengeDto;
+      }
+    ).challenge;
     const nonce = await solvePowChallengeForClient(ch);
     const unauthCapped = await reqJson(env, "/api/spaces/join", {
       method: "POST",
       ip: "198.51.100.49",
-      body: { qrPayload: killRot.spaceQrPayload, deviceId: "dev_unauth_capped", pow: { ...ch, nonce } }
+      body: {
+        qrPayload: killRot.spaceQrPayload,
+        deviceId: "dev_unauth_capped",
+        pow: { ...ch, nonce }
+      }
     });
     expect(unauthCapped.status).toBe(429);
 
-    const countsAfter = ((await (await reqJson(env, "/api/admin/trial-settings", { adminToken })).json()) as {
-      passCounts: { AUTO_TRIAL: number };
-    }).passCounts.AUTO_TRIAL;
+    const countsAfter = (
+      (await (await reqJson(env, "/api/admin/trial-settings", { adminToken })).json()) as {
+        passCounts: { AUTO_TRIAL: number };
+      }
+    ).passCounts.AUTO_TRIAL;
     expect(countsAfter).toBe(countsBefore);
   }, 15_000);
 
@@ -342,11 +407,17 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     const { env } = await createStatefulWorkerEnv({ appEnv: "staging" });
     const adminToken = await loginOwnerAdmin(env);
 
-    const trialA = (await (await mintSolvedTrial(env, "dev_ipad_A", { ip: "198.51.100.61" })).res.json()) as {
+    const trialA = (await (
+      await mintSolvedTrial(env, "dev_ipad_A", { ip: "198.51.100.61" })
+    ).res.json()) as {
       crewToken: string;
       pass: { passId: string; expiresAt: number };
     };
-    await reqJson(env, "/api/admin/trial-settings", { method: "POST", adminToken, body: { durationDays: 14 } });
+    await reqJson(env, "/api/admin/trial-settings", {
+      method: "POST",
+      adminToken,
+      body: { durationDays: 14 }
+    });
 
     const trialBRes = await mintSolvedTrial(env, "dev_iphone_B", { ip: "198.51.100.62" });
     const cookieB = extractCookiePair(trialBRes.res);
@@ -398,12 +469,20 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
 
     // Device A creates BYOP space -> Device B refreshes and propagates activeSpaceId; Device A leaves -> Device B returns to personal:<passId>
     const createdSpace = (await (
-      await reqJson(env, "/api/spaces/create", { method: "POST", crewToken: trialA.crewToken, body: { name: "AOG TEAM" } })
+      await reqJson(env, "/api/spaces/create", {
+        method: "POST",
+        crewToken: trialA.crewToken,
+        body: { name: "AOG TEAM" }
+      })
     ).json()) as { crewToken: string; space: { spaceId: string } };
 
     const refreshB1 = (await (
       await reqJson(env, "/api/pass/refresh", { method: "POST", crewToken: redeemed.crewToken })
-    ).json()) as { crewToken: string; changed: boolean; pass: { activeSpaceId: string; spaceType: string } };
+    ).json()) as {
+      crewToken: string;
+      changed: boolean;
+      pass: { activeSpaceId: string; spaceType: string };
+    };
     expect(refreshB1.changed).toBe(true);
     expect(refreshB1.pass.activeSpaceId).toBe(createdSpace.space.spaceId);
     expect(refreshB1.pass.spaceType).toBe("BYOP");
@@ -427,7 +506,8 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
 
     let upstreamCalls = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const u = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const u =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (u.includes("aerodatabox")) {
         upstreamCalls += 1;
         return new Response(
@@ -437,7 +517,11 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
                 number: "WN 1422",
                 status: "EnRoute",
                 departure: { airport: { icao: "KHOU" } },
-                arrival: { airport: { icao: "KDAL" }, gate: "14", revisedTime: { utc: "2026-12-17T08:45:00Z" } },
+                arrival: {
+                  airport: { icao: "KDAL" },
+                  gate: "14",
+                  revisedTime: { utc: "2026-12-17T08:45:00Z" }
+                },
                 aircraft: { reg: "N8918Q", model: "Boeing 737-800" }
               }
             ],
@@ -449,8 +533,16 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
       return new Response("not mocked", { status: 500 });
     });
 
-    await reqJson(env, "/api/admin/api-settings", { method: "PUT", adminToken, body: { monthlyUnitCap: 100 } });
-    await reqJson(env, "/api/admin/trial-settings", { method: "POST", adminToken, body: { paidFirstThresholdPct: 80 } });
+    await reqJson(env, "/api/admin/api-settings", {
+      method: "PUT",
+      adminToken,
+      body: { monthlyUnitCap: 100 }
+    });
+    await reqJson(env, "/api/admin/trial-settings", {
+      method: "POST",
+      adminToken,
+      body: { paidFirstThresholdPct: 80 }
+    });
 
     const adminStub = env.GLOBAL_ADMIN.get(env.GLOBAL_ADMIN.idFromName("global:admin"));
     await adminStub.fetch("https://internal/api-usage/consume", {
@@ -470,7 +562,12 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     ).groups[0]!;
 
     const individual = await seedPaidOrSponsoredPass(env, "INDIVIDUAL", "dev_paid_indiv");
-    const sponsored = await seedPaidOrSponsoredPass(env, "SPONSORED", "dev_paid_spon", defaultGroup.groupId);
+    const sponsored = await seedPaidOrSponsoredPass(
+      env,
+      "SPONSORED",
+      "dev_paid_spon",
+      defaultGroup.groupId
+    );
     const q8UnlockRes = await reqJson(env, "/api/crew/unlock", {
       method: "POST",
       body: { inviteCode: defaultGroup.backupCode, deviceId: "dev_q8_legacy" }
@@ -485,16 +582,28 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     });
     expect(trialFlightRes.status).toBe(402);
     expect(upstreamCalls).toBe(0);
-    expect(((await trialFlightRes.json()) as { code: string }).code).toBe("TRIAL_FLIGHT_QUOTA_DEGRADED");
+    expect(((await trialFlightRes.json()) as { code: string }).code).toBe(
+      "TRIAL_FLIGHT_QUOTA_DEGRADED"
+    );
 
     // 2. INDIVIDUAL, SPONSORED, and Queue #8 stay 100% live (200 OK)
     for (const liveToken of [individual.crewToken, sponsored.crewToken, q8Token]) {
-      const liveRes = await reqJson(env, "/api/flight?tail=N8918Q&station=KDAL", { crewToken: liveToken });
+      const liveRes = await reqJson(env, "/api/flight?tail=N8918Q&station=KDAL", {
+        crewToken: liveToken
+      });
       expect(liveRes.status).toBe(200);
       expect(((await liveRes.json()) as { flight: string }).flight).toBe("WN1422");
     }
     expect(upstreamCalls).toBe(1);
-    expect((await reqJson(env, "/api/crew/checkin", { method: "POST", crewToken: q8Token, body: { deviceId: "dev_q8_legacy" } })).status).toBe(200);
+    expect(
+      (
+        await reqJson(env, "/api/crew/checkin", {
+          method: "POST",
+          crewToken: q8Token,
+          body: { deviceId: "dev_q8_legacy" }
+        })
+      ).status
+    ).toBe(200);
   }, 15_000);
 
   it("enforces PAUSED trials (durationDays: 0), non-PII passCounts, negative 400/401/403/429 paths, and leaks 0 secrets/cookies/PII in worker_error logs", async () => {
@@ -540,15 +649,35 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
 
     // Negative 400 / 401 / 403 / 429 security checks & Zero-PII structured log verification
     expect(
-      (await reqJson(env, "/api/pass/trial", { method: "POST", origin: "https://evil.pages.dev", cookie: trialCookie, body: { mechanic: "KOWALSKI" } })).status
+      (
+        await reqJson(env, "/api/pass/trial", {
+          method: "POST",
+          origin: "https://evil.pages.dev",
+          cookie: trialCookie,
+          body: { mechanic: "KOWALSKI" }
+        })
+      ).status
     ).toBe(403);
     expect(
-      (await reqJson(env, `/api/spaces/create?token=${encodeURIComponent(trialToken)}`, { method: "POST", body: { name: "LEAK" } })).status
+      (
+        await reqJson(env, `/api/spaces/create?token=${encodeURIComponent(trialToken)}`, {
+          method: "POST",
+          body: { name: "LEAK" }
+        })
+      ).status
     ).toBe(401);
     expect(
-      (await reqJson(env, "/api/admin/trial-settings", { method: "POST", adminToken, body: { durationDays: 45 } })).status
+      (
+        await reqJson(env, "/api/admin/trial-settings", {
+          method: "POST",
+          adminToken,
+          body: { durationDays: 45 }
+        })
+      ).status
     ).toBe(400);
-    expect((await reqJson(env, "/api/admin/trial-settings", { crewToken: trialToken })).status).toBe(401);
+    expect(
+      (await reqJson(env, "/api/admin/trial-settings", { crewToken: trialToken })).status
+    ).toBe(401);
 
     let hit429 = false;
     for (let i = 0; i < 25; i++) {

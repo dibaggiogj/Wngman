@@ -1,9 +1,5 @@
 import { type Page } from "@playwright/test";
-import {
-  expect,
-  installTypedWorkerApiMocks,
-  test
-} from "./helpers/q24-api-mocks";
+import { expect, installTypedWorkerApiMocks, test } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "compact-360x800", width: 360, height: 800 },
@@ -83,8 +79,7 @@ async function installMockCameraAndVoiceWebRtc(page: Page): Promise<void> {
       }
     }
 
-    (window as unknown as { RTCPeerConnection: unknown }).RTCPeerConnection =
-      MockE2ePeerConnection;
+    (window as unknown as { RTCPeerConnection: unknown }).RTCPeerConnection = MockE2ePeerConnection;
 
     class MockE2eRoomWebSocket {
       static readonly CONNECTING = 0;
@@ -239,10 +234,7 @@ async function setTheme(page: Page, theme: "dark" | "light" | "stealth"): Promis
   }, theme);
 }
 
-async function dispatchContextMenuPrevented(
-  page: Page,
-  selector: string
-): Promise<boolean> {
+async function dispatchContextMenuPrevented(page: Page, selector: string): Promise<boolean> {
   return page.evaluate((sel) => {
     const el = sel === "body" ? document.body : document.querySelector(sel);
     if (!el) throw new Error(`Missing selector: ${sel}`);
@@ -279,7 +271,9 @@ test.describe("DownLock HUD Build Queue #34 — Touch, Hold, Input, Overscroll &
           const midSt = getComputedStyle(document.querySelector(".rail-zone-middle")!);
           const btnEl = document.getElementById("rail-btn-home") as HTMLButtonElement;
           const svgEl = btnEl.querySelector("svg")!;
-          const inpEl = document.querySelector<HTMLInputElement>("#page-home .nose-launcher-row input")!;
+          const inpEl = document.querySelector<HTMLInputElement>(
+            "#page-home .nose-launcher-row input"
+          )!;
           const inpSt = getComputedStyle(inpEl);
 
           const dummyColor = document.createElement("span");
@@ -330,7 +324,8 @@ test.describe("DownLock HUD Build Queue #34 — Touch, Hold, Input, Overscroll &
     await page.keyboard.press("Tab");
     const kbOutline = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
-      if (!el || el.tagName !== "BUTTON") return { matchesFocusVisible: false, style: "", color: "", accent: "" };
+      if (!el || el.tagName !== "BUTTON")
+        return { matchesFocusVisible: false, style: "", color: "", accent: "" };
       const st = getComputedStyle(el);
       const probe = document.createElement("span");
       probe.style.color = "var(--accent)";
@@ -402,7 +397,9 @@ test.describe("DownLock HUD Build Queue #34 — Touch, Hold, Input, Overscroll &
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#page-home .photo-thumb-img")).toBeVisible();
     expect(
-      await page.locator("#page-home .photo-thumb-img").evaluate((el: HTMLImageElement) => el.draggable)
+      await page
+        .locator("#page-home .photo-thumb-img")
+        .evaluate((el: HTMLImageElement) => el.draggable)
     ).toBe(false);
 
     await page.click("#page-home .photo-thumb-btn");
@@ -462,7 +459,9 @@ test.describe("DownLock HUD Build Queue #34 — Touch, Hold, Input, Overscroll &
       () => getComputedStyle(document.querySelector(".comms-messages")!).overscrollBehavior
     );
     expect(commsMessagesOverscroll).toBe("contain");
-    expect(await page.locator(".comms-input-row input").getAttribute("autocorrect")).not.toBe("off");
+    expect(await page.locator(".comms-input-row input").getAttribute("autocorrect")).not.toBe(
+      "off"
+    );
     expect(await dispatchContextMenuPrevented(page, ".comms-input-row input")).toBe(false);
 
     await page.click("#btn-comms-join-voice");

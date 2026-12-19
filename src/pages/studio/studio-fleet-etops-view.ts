@@ -11,15 +11,9 @@ import {
 import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
 import { ATA_CHAPTERS } from "@shared/config/constants";
 import { extractLeadingAtaChapterCodes } from "@shared/lib/etops-rules";
-import {
-  openConfirmModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
-function buildStandardAtaGridCodes(
-  activeChapters: readonly string[]
-): string[] {
+function buildStandardAtaGridCodes(activeChapters: readonly string[]): string[] {
   const set = new Set<string>([...DEFAULT_ETOPS_ATA_PRESET, ...activeChapters]);
   for (const ch of ATA_CHAPTERS) {
     for (const code of extractLeadingAtaChapterCodes(ch)) {
@@ -29,10 +23,7 @@ function buildStandardAtaGridCodes(
   return Array.from(set).sort((a, b) => a.localeCompare(b));
 }
 
-export function renderStudioFleetEtopsSubTab(
-  host: HTMLElement,
-  pack: StudioWorkspacePack
-): void {
+export function renderStudioFleetEtopsSubTab(host: HTMLElement, pack: StudioWorkspacePack): void {
   const summarySec = document.createElement("section");
   summarySec.id = "studio-etops-summary-section";
   summarySec.className = "studio-detail-pane";
@@ -74,8 +65,7 @@ export function renderStudioFleetEtopsSubTab(
   const presetNotice = document.createElement("div");
   presetNotice.id = "studio-etops-preset-notice";
   presetNotice.className = "studio-g2-note";
-  presetNotice.textContent =
-    "COMMON ETOPS ATA PRESET — EDIT TO MATCH OPERATOR ESSL / CMP";
+  presetNotice.textContent = "COMMON ETOPS ATA PRESET — EDIT TO MATCH OPERATOR ESSL / CMP";
 
   const activeSet = new Set(pack.etopsConfig.etopsAtaChapters);
   const allCodes = buildStandardAtaGridCodes(pack.etopsConfig.etopsAtaChapters);
@@ -122,19 +112,12 @@ export function renderStudioFleetEtopsSubTab(
   addAtaBtn.addEventListener("click", () => {
     const code = normalizeEtopsAtaChapterCode(addAtaIn.value);
     if (!code) {
-      showToast(
-        "ENTER A 2-DIGIT ATA CHAPTER (01–99)",
-        "error",
-        TOAST_NOTICE_MS
-      );
+      showToast("ENTER A 2-DIGIT ATA CHAPTER (01–99)", "error", TOAST_NOTICE_MS);
       return;
     }
     pack.etopsConfig = {
       ...pack.etopsConfig,
-      etopsAtaChapters: normalizeEtopsAtaChaptersList([
-        ...pack.etopsConfig.etopsAtaChapters,
-        code
-      ])
+      etopsAtaChapters: normalizeEtopsAtaChaptersList([...pack.etopsConfig.etopsAtaChapters, code])
     };
     addAtaIn.value = "";
     commitStudioPackMutation();

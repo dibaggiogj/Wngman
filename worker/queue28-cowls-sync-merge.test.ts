@@ -248,9 +248,7 @@ describe("Build Queue #28 (Q28.1) — CrewRoomDO Per-Key Cowl Merge, opId Saniti
     const wsMessages = serverSock.sentMessages
       .filter((raw) => raw !== "pong")
       .map((raw) => JSON.parse(raw) as Record<string, unknown>);
-    const echoedOpIds = wsMessages
-      .filter((m) => m.type === "ac_update")
-      .map((m) => m.opId);
+    const echoedOpIds = wsMessages.filter((m) => m.type === "ac_update").map((m) => m.opId);
     expect(echoedOpIds).toContain("acop_peerb_eng2");
     expect(echoedOpIds).toContain("acop_peera_eng1_core");
     serverSock.close();

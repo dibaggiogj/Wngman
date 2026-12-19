@@ -29,10 +29,7 @@ function isLikelyRevisedAndroidUtterance(prev: string, cur: string): boolean {
  * Deduplicates cumulative & revised single-shot chunks emitted by Android OEM
  * speech engines (e.g., ["CHECK", "CHECK LEFT", "CHECK RIGHT TIRE"] -> "CHECK RIGHT TIRE").
  */
-export function mergeSpeechSegments(
-  segments: readonly string[],
-  isAndroid: boolean
-): string {
+export function mergeSpeechSegments(segments: readonly string[], isAndroid: boolean): string {
   const cleaned = segments.map((s) => s.trim()).filter(Boolean);
   if (cleaned.length === 0) return "";
   if (!isAndroid) {
@@ -51,10 +48,7 @@ export function mergeSpeechSegments(
     if (curUp === prevUp || prevUp.startsWith(curUp)) {
       continue;
     }
-    if (
-      curUp.startsWith(prevUp) ||
-      isLikelyRevisedAndroidUtterance(prevUp, curUp)
-    ) {
+    if (curUp.startsWith(prevUp) || isLikelyRevisedAndroidUtterance(prevUp, curUp)) {
       deduped[deduped.length - 1] = current;
       continue;
     }

@@ -86,7 +86,8 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
   it("blocks manual SYNC while Crew-locked, enforces 3s cooldown when unlocked, and fires ZERO Flight or Weather requests", async () => {
     const requestedUrls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       requestedUrls.push(url);
       return new Response(JSON.stringify({ ok: true, statuses: {}, stationLobbies: [] }), {
         status: 200,
@@ -176,7 +177,8 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
 
     const probedUrls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       probedUrls.push(url);
       return new Response(
         JSON.stringify({ error: "CREW TOKEN REVOKED", code: "CREW_TOKEN_REVOKED" }),
@@ -258,15 +260,9 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     const serverBox: { state: Record<string, unknown> | null } = { state: null };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const bodyObj =
-        typeof init?.body === "string"
-          ? (JSON.parse(init.body) as Record<string, unknown>)
-          : {};
+        typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
 
       if (url.includes("/api/aircraft/join")) {
         if (!serverBox.state || serverBox.state.closed) {
@@ -276,29 +272,26 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
             updatedAt: Date.now()
           };
         }
-        return new Response(
-          JSON.stringify({ aircraft: serverBox.state, crewCount: 1 }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify({ aircraft: serverBox.state, crewCount: 1 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
       }
 
       if (url.includes("/api/aircraft/sync")) {
-        return new Response(
-          JSON.stringify({ aircraft: serverBox.state, crewCount: 1 }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify({ aircraft: serverBox.state, crewCount: 1 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
       }
 
       if (url.includes("/api/aircraft/update")) {
         const patch = (bodyObj.patch ?? {}) as Record<string, unknown>;
-        if (
-          serverBox.state?.closed &&
-          (!patch.turnId || patch.turnId === serverBox.state.turnId)
-        ) {
-          return new Response(
-            JSON.stringify({ aircraft: serverBox.state, closed: true }),
-            { status: 200, headers: { "Content-Type": "application/json" } }
-          );
+        if (serverBox.state?.closed && (!patch.turnId || patch.turnId === serverBox.state.turnId)) {
+          return new Response(JSON.stringify({ aircraft: serverBox.state, closed: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          });
         }
         serverBox.state = {
           ...(serverBox.state?.closed ? {} : serverBox.state),
@@ -323,10 +316,10 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
           closedBy: "SMITH J.",
           closedAt: Date.now()
         };
-        return new Response(
-          JSON.stringify({ ok: true, aircraft: serverBox.state }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
+        return new Response(JSON.stringify({ ok: true, aircraft: serverBox.state }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
       }
 
       return new Response(JSON.stringify({ ok: true }), {
@@ -344,12 +337,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     expect(turn1.turnId).toBeTruthy();
 
     await toggleAircraftEtops(turn1.id);
-    await addAircraftPhoto(
-      turn1.id,
-      new Blob(["turn-1-photo"], { type: "image/webp" }),
-      100,
-      100
-    );
+    await addAircraftPhoto(turn1.id, new Blob(["turn-1-photo"], { type: "image/webp" }), 100, 100);
     await flushPendingAircraftPatches();
     expect(serverBox.state?.closed).toBe(false);
     expect(serverBox.state?.turnId).toBe(turn1.turnId);
@@ -377,15 +365,11 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     });
     expect(staleByTurn).toBe(false);
 
-    const staleLegacyTombstone = await handleRemoteAircraftCloseout(
-      "N737SW",
-      "KDAL",
-      {
-        closedAt: Date.now() - 1000,
-        isLiveEvent: false,
-        wasSyncedToRoom: false
-      }
-    );
+    const staleLegacyTombstone = await handleRemoteAircraftCloseout("N737SW", "KDAL", {
+      closedAt: Date.now() - 1000,
+      isLiveEvent: false,
+      wasSyncedToRoom: false
+    });
     expect(staleLegacyTombstone).toBe(false);
 
     // Full sync cycle + patch flush keeps turn2 open and flips server state back to closed: false
@@ -401,9 +385,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
 
     // Prior closeout entry remains preserved in 30-day LOCAL WORK HISTORY
     const historyGroups = getWorkHistoryGroupedByDate();
-    expect(historyGroups[0]?.entries.some((e) => e.tail === "N737SW")).toBe(
-      true
-    );
+    expect(historyGroups[0]?.entries.some((e) => e.tail === "N737SW")).toBe(true);
 
     // Active peer closeout matching turn2.turnId DOES close turn2 cleanly
     const peerCloseTurn2 = await handleRemoteAircraftCloseout("N737SW", "KDAL", {
@@ -436,11 +418,7 @@ describe("Q6.3 — Contextual Left Rail SYNC & WebSocket Reconnect Guardrails", 
     const calledPaths: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       calledPaths.push(url);
       return new Response(
         JSON.stringify({ ok: true, statuses: {}, stationLobbies: [], aircraft: null }),

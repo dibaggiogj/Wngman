@@ -93,7 +93,9 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     wxState.unloaded = false;
     await page.click("#btn-wx-refresh");
     await expect(page.locator("#page-weather .wx-offline-badge")).toContainText("UPDATED • ");
-    await expect(page.locator("#page-weather .wx-offline-badge")).not.toContainText("LAST UPDATED -");
+    await expect(page.locator("#page-weather .wx-offline-badge")).not.toContainText(
+      "LAST UPDATED -"
+    );
     await expect(page.locator("#page-weather .wx-metric-gust .wx-metric-val")).toHaveText("NONE");
 
     const wxGeometry = await page.evaluate(() => {
@@ -143,8 +145,14 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click("#btn-lib-open-links");
     await page.click("#btn-lib-subview-add");
     const linkModal = page.locator('[data-modal-id="modal_lib_link_editor"]');
-    await expect(linkModal.locator("#inp-link-title")).toHaveAttribute("placeholder", "E.G., FAA DRS PORTAL");
-    await expect(linkModal.locator("#inp-link-url")).toHaveAttribute("placeholder", "E.G., https://drs.faa.gov");
+    await expect(linkModal.locator("#inp-link-title")).toHaveAttribute(
+      "placeholder",
+      "E.G., FAA DRS PORTAL"
+    );
+    await expect(linkModal.locator("#inp-link-url")).toHaveAttribute(
+      "placeholder",
+      "E.G., https://drs.faa.gov"
+    );
     await linkModal.locator("#inp-link-title").fill("FAA DRS");
     await linkModal.locator("#inp-link-url").fill("https://drs.faa.gov");
     await linkModal.locator("#btn-link-editor-save").click();
@@ -158,7 +166,9 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await page.click("#btn-lib-new-task");
     const taskModal = page.locator('.modal-box[aria-label="NEW PERSONAL TASK"]');
     await expect(taskModal.locator('label[for="sel-task-loto-type"]')).toHaveText("LOTO TYPE");
-    await expect(taskModal.locator('label[for="inp-task-loto-loc"]')).toHaveText("PANEL / LOCATION");
+    await expect(taskModal.locator('label[for="inp-task-loto-loc"]')).toHaveText(
+      "PANEL / LOCATION"
+    );
     await expect(taskModal.locator('label[for="inp-task-loto-desc"]')).toHaveText("DESCRIPTION");
     await taskModal.locator(".modal-close-x").click();
 
@@ -191,7 +201,10 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
       const head = overlay.querySelector(".modal-head") as HTMLElement;
       body.scrollTop = 180;
       const canScroll = body.scrollHeight > body.clientHeight + 2;
-      return (!canScroll || body.scrollTop > 0) && Math.abs(head.getBoundingClientRect().top - modalBox.getBoundingClientRect().top) <= 2;
+      return (
+        (!canScroll || body.scrollTop > 0) &&
+        Math.abs(head.getBoundingClientRect().top - modalBox.getBoundingClientRect().top) <= 2
+      );
     });
     expect(stickyOk, "TORQUE header stays pinned while body scrolls").toBe(true);
     await shortTorqueModal.locator(".modal-close-x").click();
@@ -214,7 +227,10 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     const customActionsGeom = await calcModal.evaluate((box) => {
       const newRect = box.querySelector("#btn-cc-new")!.getBoundingClientRect();
       const scanRect = box.querySelector("#btn-cc-scan-qr")!.getBoundingClientRect();
-      return { gap: scanRect.left - newRect.right, equalWidth: Math.abs(newRect.width - scanRect.width) <= 2 };
+      return {
+        gap: scanRect.left - newRect.right,
+        equalWidth: Math.abs(newRect.width - scanRect.width) <= 2
+      };
     });
     expect(customActionsGeom.gap).toBeGreaterThanOrEqual(7.5);
     expect(customActionsGeom.equalWidth).toBe(true);
@@ -225,7 +241,9 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     const torqueChipOrder = await torqueModal.evaluate((box) => {
       const lenRect = box.querySelector("#btn-torque-unit-in")!.getBoundingClientRect();
       const angleRect = box.querySelector("#inp-tool-torque-angle")!.getBoundingClientRect();
-      const chip0Rect = box.querySelector('.torque-angle-row .tool-chip-btn')!.getBoundingClientRect();
+      const chip0Rect = box
+        .querySelector(".torque-angle-row .tool-chip-btn")!
+        .getBoundingClientRect();
       return lenRect.bottom <= angleRect.top + 2 && angleRect.right <= chip0Rect.left + 2;
     });
     expect(torqueChipOrder).toBe(true);
@@ -244,24 +262,34 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     const drillModal = page.locator('[data-modal-id="modal_tool_drill-frac"]');
     await expect(drillModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
     await drillModal.getByRole("button", { name: "#30", exact: true }).click();
-    await expect(drillModal.getByRole("button", { name: "#30", exact: true })).toHaveClass(/active/);
+    await expect(drillModal.getByRole("button", { name: "#30", exact: true })).toHaveClass(
+      /active/
+    );
     await drillModal.getByRole("button", { name: "3/16", exact: true }).click();
-    await expect(drillModal.getByRole("button", { name: "3/16", exact: true })).toHaveClass(/active/);
+    await expect(drillModal.getByRole("button", { name: "3/16", exact: true })).toHaveClass(
+      /active/
+    );
     await drillModal.locator(".modal-close-x").click();
 
     await page.click('.toolbox-tool-card[data-tool-id="leak-rate"]');
     const leakModal = page.locator('[data-modal-id="modal_tool_leak-rate"]');
     await expect(leakModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
     await leakModal.getByRole("button", { name: "5 MIN", exact: true }).click();
-    await expect(leakModal.getByRole("button", { name: "5 MIN", exact: true })).toHaveClass(/active/);
+    await expect(leakModal.getByRole("button", { name: "5 MIN", exact: true })).toHaveClass(
+      /active/
+    );
     await leakModal.getByRole("button", { name: "15 MIN", exact: true }).click();
-    await expect(leakModal.getByRole("button", { name: "15 MIN", exact: true })).toHaveClass(/active/);
+    await expect(leakModal.getByRole("button", { name: "15 MIN", exact: true })).toHaveClass(
+      /active/
+    );
     await leakModal.locator(".modal-close-x").click();
 
     await page.click('.toolbox-tool-card[data-tool-id="ruler"]');
     const rulerModal = page.locator('[data-modal-id="modal_tool_ruler"]');
     expect(
-      await rulerModal.locator("#ruler-canvas").evaluate((c: HTMLCanvasElement) => c.width > 200 && c.height > 100)
+      await rulerModal
+        .locator("#ruler-canvas")
+        .evaluate((c: HTMLCanvasElement) => c.width > 200 && c.height > 100)
     ).toBe(true);
     await rulerModal.locator(".modal-close-x").click();
 
@@ -271,18 +299,27 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     await expect(nowrapSpans.filter({ hasText: "(6.53 MM)" }).first()).toBeVisible();
     await expect(nowrapSpans.filter({ hasText: "(6.76 MM)" }).first()).toBeVisible();
     expect(
-      await nowrapSpans.filter({ hasText: "(6.53 MM)" }).first().evaluate((el) => getComputedStyle(el).whiteSpace)
+      await nowrapSpans
+        .filter({ hasText: "(6.53 MM)" })
+        .first()
+        .evaluate((el) => getComputedStyle(el).whiteSpace)
     ).toBe("nowrap");
     await tapModal.locator(".modal-close-x").click();
 
     await expect(
-      page.locator('#page-library .toolbox-tool-card[data-tool-id="spread-avg"] .toolbox-tool-purpose')
+      page.locator(
+        '#page-library .toolbox-tool-card[data-tool-id="spread-avg"] .toolbox-tool-purpose'
+      )
     ).toContainText("average, min, max & total spread");
     await expect(
-      page.locator('#page-library .toolbox-tool-card[data-tool-id="leak-rate"] .toolbox-tool-purpose')
+      page.locator(
+        '#page-library .toolbox-tool-card[data-tool-id="leak-rate"] .toolbox-tool-purpose'
+      )
     ).toContainText("ΔPSI");
     await expect(
-      page.locator('#page-library .toolbox-tool-card[data-tool-id="leak-rate"] .toolbox-tool-purpose')
+      page.locator(
+        '#page-library .toolbox-tool-card[data-tool-id="leak-rate"] .toolbox-tool-purpose'
+      )
     ).not.toContainText("δ");
     await page.click('.toolbox-tool-card[data-tool-id="spread-avg"]');
     const spreadModal = page.locator('[data-modal-id="modal_tool_spread-avg"]');
@@ -302,19 +339,26 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     const commsCompactGeom = await page.evaluate(() => {
       const pageEl = document.getElementById("page-comms")!;
       const pageCs = window.getComputedStyle(pageEl);
-      const innerW = pageEl.clientWidth - parseFloat(pageCs.paddingLeft) - parseFloat(pageCs.paddingRight);
+      const innerW =
+        pageEl.clientWidth - parseFloat(pageCs.paddingLeft) - parseFloat(pageCs.paddingRight);
       const voiceW = document.querySelector(".comms-voice-panel")!.getBoundingClientRect().width;
       const rosterW = document.querySelector(".comms-roster-card")!.getBoundingClientRect().width;
       const backRect = document.getElementById("btn-comms-back-leave")!.getBoundingClientRect();
       const liveRect = document.getElementById("comms-conn-pill")!.getBoundingClientRect();
-      const pingsRect = document.getElementById("btn-comms-quick-pings-toggle")!.getBoundingClientRect();
+      const pingsRect = document
+        .getElementById("btn-comms-quick-pings-toggle")!
+        .getBoundingClientRect();
       return {
         voiceFullWidth: voiceW >= innerW - 2,
         rosterFullWidth: rosterW >= innerW - 2,
         liveSlotClear: liveRect.left >= backRect.right - 1 && liveRect.right <= pingsRect.left + 1
       };
     });
-    expect(commsCompactGeom).toEqual({ voiceFullWidth: true, rosterFullWidth: true, liveSlotClear: true });
+    expect(commsCompactGeom).toEqual({
+      voiceFullWidth: true,
+      rosterFullWidth: true,
+      liveSlotClear: true
+    });
     await expect(page.locator("#btn-comms-hot-mic")).toBeDisabled();
     await expect(page.locator("#btn-comms-speaker")).toBeDisabled();
     await expect(page.locator("#btn-comms-pocket-lock")).toBeDisabled();
@@ -326,7 +370,9 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     const slideBox = (await page.locator("#downlock-pocket-lock button").last().boundingBox())!;
     await page.mouse.move(slideBox.x + 20, slideBox.y + slideBox.height / 2);
     await page.mouse.down();
-    await page.mouse.move(slideBox.x + slideBox.width - 8, slideBox.y + slideBox.height / 2, { steps: 8 });
+    await page.mouse.move(slideBox.x + slideBox.width - 8, slideBox.y + slideBox.height / 2, {
+      steps: 8
+    });
     await page.mouse.up();
     await expect(page.locator("#downlock-pocket-lock")).toBeHidden();
     await page.click("#btn-comms-back-leave");
@@ -353,7 +399,10 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     expect(actionableRemoveInk.color).toBe(actionableRemoveInk.primaryInk);
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
-    await expectZeroTextTruncation(page.locator("#page-cowls .subpage-quiet-title"), "Compact COWLS / DOORS");
+    await expectZeroTextTruncation(
+      page.locator("#page-cowls .subpage-quiet-title"),
+      "Compact COWLS / DOORS"
+    );
     const cowlCfgBtn = page.locator("#page-cowls .subpage-cfg-btn");
     await expectTouch44(cowlCfgBtn, "Compact COWLS [ ⚙ ]");
     expect((await cowlCfgBtn.boundingBox())!.width).toBeLessThanOrEqual(48);
@@ -380,14 +429,23 @@ test.describe("DownLock HUD Build Queue #29 — UI/UX Standards v2.1, Global G-5
     expect(blockedCloseoutInk).not.toBe(actionableRemoveInk.color);
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
-    await expectZeroTextTruncation(page.locator("#page-loto .subpage-quiet-title"), "Compact LOTO STATUS");
+    await expectZeroTextTruncation(
+      page.locator("#page-loto .subpage-quiet-title"),
+      "Compact LOTO STATUS"
+    );
     const lotoCfgBtn = page.locator("#page-loto .subpage-cfg-btn");
     await expectTouch44(lotoCfgBtn, "Compact LOTO [ ⚙ ]");
     await lotoCfgBtn.click();
     const lotoCfgModal = page.locator('.modal-box[aria-label="LOTO & COWLS CONFIG"]');
-    await expect(lotoCfgModal.getByRole("button", { name: "+ ADD TYPE" })).toHaveClass(/btn-secondary/);
-    await expect(lotoCfgModal.locator(".modal-head-archetype-c #btn-loto-cfg-reset-all")).toHaveText("RESET");
-    await expect(lotoCfgModal.getByRole("button", { name: "DONE", exact: true })).toHaveClass(/btn-secondary/);
+    await expect(lotoCfgModal.getByRole("button", { name: "+ ADD TYPE" })).toHaveClass(
+      /btn-secondary/
+    );
+    await expect(
+      lotoCfgModal.locator(".modal-head-archetype-c #btn-loto-cfg-reset-all")
+    ).toHaveText("RESET");
+    await expect(lotoCfgModal.getByRole("button", { name: "DONE", exact: true })).toHaveClass(
+      /btn-secondary/
+    );
     await lotoCfgModal.locator("button", { hasText: "SHARE QR" }).click();
     await expect(page.locator(".modal-title").last()).toHaveText("SHARE LOTO & DOOR CONFIG");
     await page.locator(".modal-close-x").last().click();

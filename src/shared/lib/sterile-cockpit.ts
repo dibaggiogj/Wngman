@@ -33,9 +33,7 @@ function ensureLifecycleBound(): void {
   });
 }
 
-export function registerSterileVoiceStateProvider(
-  provider: () => boolean
-): void {
+export function registerSterileVoiceStateProvider(provider: () => boolean): void {
   ensureLifecycleBound();
   activeVoiceProvider = provider;
   recomputeAndNotify();
@@ -53,10 +51,7 @@ export function setSterileModalStackActive(active: boolean): void {
   recomputeAndNotify();
 }
 
-export function setSterileOverlayActive(
-  overlayKey: string,
-  active: boolean
-): void {
+export function setSterileOverlayActive(overlayKey: string, active: boolean): void {
   ensureLifecycleBound();
   const changed = active
     ? !activeOverlays.has(overlayKey) && Boolean(activeOverlays.add(overlayKey))

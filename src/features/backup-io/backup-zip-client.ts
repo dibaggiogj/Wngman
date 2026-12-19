@@ -25,9 +25,7 @@ export async function buildZipArchiveAsync(
  */
 export async function extractZipTwoPassAsync(params: {
   readonly archiveBytes: Uint8Array;
-  readonly resolveAllowedPathsFromManifest: (
-    manifestBytes: Uint8Array
-  ) => readonly string[];
+  readonly resolveAllowedPathsFromManifest: (manifestBytes: Uint8Array) => readonly string[];
 }): Promise<{
   readonly manifestBytes: Uint8Array;
   readonly files: Readonly<Record<string, Uint8Array>>;

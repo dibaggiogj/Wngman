@@ -1,10 +1,7 @@
 import type { z } from "zod";
 import { strFromU8 } from "fflate";
 import type { LocalDocFolder, LocalDocumentMeta } from "@entities/docs/store";
-import type {
-  CertificationCardPortable,
-  WalletCardSide
-} from "@entities/profile/certifications";
+import type { CertificationCardPortable, WalletCardSide } from "@entities/profile/certifications";
 import {
   MASTER_PACK_ZIP_SCHEMA,
   parseMasterPackManifestStrict,
@@ -53,11 +50,7 @@ export interface PreparedWalletPhoto {
 
 export interface InspectedBackupPackage {
   readonly kind:
-    | "full_zip"
-    | "library_zip"
-    | "company_pack_zip"
-    | "workspace_json"
-    | "single_item_json";
+    "full_zip" | "library_zip" | "company_pack_zip" | "workspace_json" | "single_item_json";
   readonly isFullZipBackup: boolean;
   readonly fileName: string;
   readonly includesProfile: boolean;
@@ -175,7 +168,9 @@ async function inspectZipBackupBytes(
         }
         paths.push(p);
       };
-      const addDocPaths = (docs: readonly { readonly meta: { readonly kind: string }; readonly zipEntryPath: string }[]): string[] => {
+      const addDocPaths = (
+        docs: readonly { readonly meta: { readonly kind: string }; readonly zipEntryPath: string }[]
+      ): string[] => {
         for (const d of docs) {
           if (d.meta.kind !== "card" && d.zipEntryPath) addCheckedPath(d.zipEntryPath);
         }
@@ -278,10 +273,7 @@ async function inspectZipBackupBytes(
   });
 }
 
-function inspectJsonBackupText(
-  fileName: string,
-  rawText: string
-): InspectedBackupPackage {
+function inspectJsonBackupText(fileName: string, rawText: string): InspectedBackupPackage {
   const raw = parseJsonStrict(rawText, "BACKUP");
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("INVALID DOWNLOCK HUD .JSON BACKUP FILE");
@@ -308,9 +300,7 @@ function inspectJsonBackupText(
 
   if (
     typeof obj.title === "string" &&
-    (Array.isArray(obj.lotoSteps) ||
-      Array.isArray(obj.cowlSteps) ||
-      Array.isArray(obj.noteSteps))
+    (Array.isArray(obj.lotoSteps) || Array.isArray(obj.cowlSteps) || Array.isArray(obj.noteSteps))
   ) {
     const taskCheck = TaskTemplateSchema.safeParse(obj);
     if (!taskCheck.success) throw new Error("INVALID TASK TEMPLATE .JSON FILE");
@@ -332,20 +322,14 @@ function inspectJsonBackupText(
 }
 
 export async function inspectBackupFile(file: File): Promise<InspectedBackupPackage> {
-  const safeName =
-    typeof file.name === "string" && file.name.trim()
-      ? file.name.trim()
-      : "backup";
+  const safeName = typeof file.name === "string" && file.name.trim() ? file.name.trim() : "backup";
   const lowerName = safeName.toLowerCase();
   let isZip = lowerName.endsWith(".zip");
   if (!isZip && !lowerName.endsWith(".json")) {
     if (typeof file.slice === "function") {
       const head = await readBlobBytesCompat(file.slice(0, 4));
       isZip = head.length >= 2 && head[0] === 0x50 && head[1] === 0x4b;
-    } else if (
-      typeof file.arrayBuffer === "function" &&
-      typeof file.text !== "function"
-    ) {
+    } else if (typeof file.arrayBuffer === "function" && typeof file.text !== "function") {
       isZip = true;
     }
   }

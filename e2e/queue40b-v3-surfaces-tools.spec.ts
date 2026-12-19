@@ -28,7 +28,9 @@ async function expectTouch44(loc: Locator, label: string): Promise<void> {
 }
 
 async function expectNoOverflow(page: Page, label: string): Promise<void> {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth + 1
+  );
   expect(overflow, `${label}: unexpected horizontal overflow`).toBe(false);
 }
 
@@ -49,8 +51,11 @@ async function expectArchetypeBHeader(page: Page, sel: string, label: string): P
 
 async function expectNonLoginAutofill(loc: Locator, label: string): Promise<void> {
   for (const [attr, val] of [
-    ["autocomplete", "off"], ["data-lpignore", "true"], ["data-1p-ignore", "true"],
-    ["data-bwignore", "true"], ["data-form-type", "other"]
+    ["autocomplete", "off"],
+    ["data-lpignore", "true"],
+    ["data-1p-ignore", "true"],
+    ["data-bwignore", "true"],
+    ["data-form-type", "other"]
   ] as const) {
     await expect(loc, `${label} ${attr}`).toHaveAttribute(attr, val);
   }
@@ -72,32 +77,69 @@ async function mockQ40bApis(page: Page, state: { sfuClose410Count: number }): Pr
     }
     if (url.includes("/api/crew/unlock")) {
       return json({
-        ok: true, crewToken: "dl_q40b_sess.sig", inviteToken: "dl_q40b_inv.sig",
-        groupId: "GRP_Q40B", version: 1, isGrace: false, graceExpiresAt: null
+        ok: true,
+        crewToken: "dl_q40b_sess.sig",
+        inviteToken: "dl_q40b_inv.sig",
+        groupId: "GRP_Q40B",
+        version: 1,
+        isGrace: false,
+        graceExpiresAt: null
       });
     }
     if (url.includes("/api/flight")) {
       return json({
-        tail: "N8718Q", flight: "WN1420", arrivalStation: "DAL",
-        gate: "14", eta: "21:45", status: "PARKED / MANUAL", fleet: "737-MAX8"
+        tail: "N8718Q",
+        flight: "WN1420",
+        arrivalStation: "DAL",
+        gate: "14",
+        eta: "21:45",
+        status: "PARKED / MANUAL",
+        fleet: "737-MAX8"
       });
     }
     if (url.includes("/api/aircraft/board")) {
       const now = Date.now();
       return json({
-        stationIcao: "KDAL", serverNow: now,
+        stationIcao: "KDAL",
+        serverNow: now,
         aircraft: [
           {
-            tail: "N8718Q", turnId: "turn_8718", stationIcao: "KDAL", fleet: "737-MAX8",
-            etops: true, area: "LINE", status: "OTS", statusReason: "Waiting on #2 starter valve",
-            statusUpdatedBy: "SMITH J", statusUpdatedAt: now - 120_000, flight: "WN1420",
-            gate: "14", ron: "RON B3", eta: "21:45", crewNames: ["SMITH J"], crewCount: 1, lastActionAt: now - 60_000
+            tail: "N8718Q",
+            turnId: "turn_8718",
+            stationIcao: "KDAL",
+            fleet: "737-MAX8",
+            etops: true,
+            area: "LINE",
+            status: "OTS",
+            statusReason: "Waiting on #2 starter valve",
+            statusUpdatedBy: "SMITH J",
+            statusUpdatedAt: now - 120_000,
+            flight: "WN1420",
+            gate: "14",
+            ron: "RON B3",
+            eta: "21:45",
+            crewNames: ["SMITH J"],
+            crewCount: 1,
+            lastActionAt: now - 60_000
           },
           {
-            tail: "N737SW", turnId: "turn_737", stationIcao: "KDAL", fleet: "737-800",
-            etops: false, area: "LINE", status: "GREEN", statusReason: "",
-            statusUpdatedBy: "CLARK R", statusUpdatedAt: now - 90_000, flight: "WN411",
-            gate: "8", ron: "TURN", eta: "22:10", crewNames: ["CLARK R"], crewCount: 1, lastActionAt: now - 90_000
+            tail: "N737SW",
+            turnId: "turn_737",
+            stationIcao: "KDAL",
+            fleet: "737-800",
+            etops: false,
+            area: "LINE",
+            status: "GREEN",
+            statusReason: "",
+            statusUpdatedBy: "CLARK R",
+            statusUpdatedAt: now - 90_000,
+            flight: "WN411",
+            gate: "8",
+            ron: "TURN",
+            eta: "22:10",
+            crewNames: ["CLARK R"],
+            crewCount: 1,
+            lastActionAt: now - 90_000
           }
         ]
       });
@@ -106,35 +148,62 @@ async function mockQ40bApis(page: Page, state: { sfuClose410Count: number }): Pr
       const baseMs = Date.now();
       const hourly = Array.from({ length: 12 }, (_, idx) => ({
         timeIso: new Date(baseMs + idx * 3_600_000).toISOString(),
-        tempC: 22 + idx, windSpeedKt: 17.4, windDirDeg: 220,
-        popPct: idx === 3 ? 40 : 0, shortForecast: idx === 3 ? "SHRA" : "CLR"
+        tempC: 22 + idx,
+        windSpeedKt: 17.4,
+        windDirDeg: 220,
+        popPct: idx === 3 ? 40 : 0,
+        shortForecast: idx === 3 ? "SHRA" : "CLR"
       }));
       return json({
-        station: "KDAL", station3: "DAL", lat: 32.8471, lon: -96.8518,
-        tempC: 22, humidityPct: 48, windDirDeg: 220, windSpeedKt: 14,
-        windGustKt: null, altimeterInHg: 29.98,
+        station: "KDAL",
+        station3: "DAL",
+        lat: 32.8471,
+        lon: -96.8518,
+        tempC: 22,
+        humidityPct: 48,
+        windDirDeg: 220,
+        windSpeedKt: 14,
+        windGustKt: null,
+        altimeterInHg: 29.98,
         rawMetar: "KDAL 161853Z 22014KT 10SM CLR 22/11 A2998",
-        alerts: [], hourly, fetchedAt: baseMs
+        alerts: [],
+        hourly,
+        fetchedAt: baseMs
       });
     }
     if (url.includes("/api/room/status")) {
       return json({
-        statuses: { "lobby:KDAL:LINE HANGAR BAY 14": { crewCount: 1, voiceCount: 0, lastMsgTs: 0 } },
-        stationLobbies: [{ roomId: "lobby:KDAL:LINE HANGAR BAY 14", lobbyName: "LINE HANGAR BAY 14", crewCount: 1, voiceCount: 0, lastMsgTs: 0 }]
+        statuses: {
+          "lobby:KDAL:LINE HANGAR BAY 14": { crewCount: 1, voiceCount: 0, lastMsgTs: 0 }
+        },
+        stationLobbies: [
+          {
+            roomId: "lobby:KDAL:LINE HANGAR BAY 14",
+            lobbyName: "LINE HANGAR BAY 14",
+            crewCount: 1,
+            voiceCount: 0,
+            lastMsgTs: 0
+          }
+        ]
       });
     }
     if (url.includes("/api/room/ws-ticket")) {
       return json({ ok: true, ticket: "GRP_Q40B.0123456789abcdef0123456789abcdef" });
     }
     if (url.includes("/api/voice/turn")) {
-      return json({ iceServers: [{ urls: ["turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "c" }] });
+      return json({
+        iceServers: [
+          { urls: ["turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "c" }
+        ]
+      });
     }
     if (url.includes("/api/voice/sfu/session")) {
       return json({ sessionId: "sfu_q40b", sessionProof: "b".repeat(64) });
     }
     if (url.includes("/api/voice/sfu/tracks/new")) {
       return json({
-        sessionId: "sfu_q40b", tracks: [{ mid: "0", trackName: "mic_local" }],
+        sessionId: "sfu_q40b",
+        tracks: [{ mid: "0", trackName: "mic_local" }],
         sessionDescription: { type: "answer", sdp: "v=0\r\na=rtpmap:111 opus/48000/2\r\n" }
       });
     }
@@ -163,8 +232,9 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     const restoreAboveFleets = await page.evaluate(() => {
       const pack = document.getElementById("profile-company-pack-card")!;
       const restore = document.getElementById("profile-quick-restore-card")!;
-      const fleets = Array.from(document.querySelectorAll<HTMLElement>("#page-profile .profile-collapsible-card"))
-        .find((c) => c.querySelector("h2")?.textContent?.includes("MY FLEETS"))!;
+      const fleets = Array.from(
+        document.querySelectorAll<HTMLElement>("#page-profile .profile-collapsible-card")
+      ).find((c) => c.querySelector("h2")?.textContent?.includes("MY FLEETS"))!;
       return (
         pack.getBoundingClientRect().bottom <= fleets.getBoundingClientRect().top + 2 &&
         restore.getBoundingClientRect().bottom <= fleets.getBoundingClientRect().top + 2
@@ -188,7 +258,11 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await expect(page.locator("#page-profile .ui-scale-box")).toBeVisible();
     const toggles3Col = await page.locator("#page-profile .profile-toggles-grid").evaluate((el) => {
       const kids = Array.from(el.children).map((c) => c.getBoundingClientRect());
-      return kids.length === 3 && Math.abs(kids[0]!.top - kids[1]!.top) <= 2 && Math.abs(kids[1]!.top - kids[2]!.top) <= 2;
+      return (
+        kids.length === 3 &&
+        Math.abs(kids[0]!.top - kids[1]!.top) <= 2 &&
+        Math.abs(kids[1]!.top - kids[2]!.top) <= 2
+      );
     });
     expect(toggles3Col).toBe(true);
 
@@ -233,12 +307,17 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
 
     await page.fill("#page-comms .comms-input-row input", "Starter valve ready at Gate 14");
     await page.click("#page-comms .comms-send-btn");
-    await expect(page.locator("#page-comms .comms-messages")).toContainText("Starter valve ready at Gate 14");
+    await expect(page.locator("#page-comms .comms-messages")).toContainText(
+      "Starter valve ready at Gate 14"
+    );
 
     await page.click("#btn-comms-quick-pings-toggle");
     await page.click("#btn-comms-quick-pings-edit");
     const qpModal = page.locator('[data-modal-id="modal_edit_quick_pings"]');
-    await expectTouch44(qpModal.locator(".modal-head #btn-qp-reset-defaults"), "EDIT QUICK-PINGS Archetype C RESET");
+    await expectTouch44(
+      qpModal.locator(".modal-head #btn-qp-reset-defaults"),
+      "EDIT QUICK-PINGS Archetype C RESET"
+    );
     await qpModal.locator(".modal-close-x").click();
 
     await page.click("#btn-comms-join-voice");
@@ -254,15 +333,30 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
       await setTheme(page, THEMES[idx % THEMES.length]!);
       const lbMetrics = await page.evaluate(() => {
         const cols = getComputedStyle(document.querySelector(".live-board-col-head")!)
-          .gridTemplateColumns.trim().split(/\s+/).length;
-        const etBadge = document.querySelector('.live-board-row[data-tail="N8718Q"] .live-board-tail-et');
-        const nonEtBadge = document.querySelector('.live-board-row[data-tail="N737SW"] .live-board-tail-et');
-        const fleetCell = document.querySelector<HTMLElement>('.live-board-row[data-tail="N8718Q"] .is-col-type')!;
-        const tailCell = document.querySelector<HTMLElement>('.live-board-row[data-tail="N8718Q"] .is-col-tail')!;
-        const rAlert = document.querySelector('.live-board-row[data-tail="N8718Q"]')!.getBoundingClientRect().height;
-        const rNom = document.querySelector('.live-board-row[data-tail="N737SW"]')!.getBoundingClientRect().height;
+          .gridTemplateColumns.trim()
+          .split(/\s+/).length;
+        const etBadge = document.querySelector(
+          '.live-board-row[data-tail="N8718Q"] .live-board-tail-et'
+        );
+        const nonEtBadge = document.querySelector(
+          '.live-board-row[data-tail="N737SW"] .live-board-tail-et'
+        );
+        const fleetCell = document.querySelector<HTMLElement>(
+          '.live-board-row[data-tail="N8718Q"] .is-col-type'
+        )!;
+        const tailCell = document.querySelector<HTMLElement>(
+          '.live-board-row[data-tail="N8718Q"] .is-col-tail'
+        )!;
+        const rAlert = document
+          .querySelector('.live-board-row[data-tail="N8718Q"]')!
+          .getBoundingClientRect().height;
+        const rNom = document
+          .querySelector('.live-board-row[data-tail="N737SW"]')!
+          .getBoundingClientRect().height;
         return {
-          cols, hasEt: Boolean(etBadge && etBadge.textContent === "ET"), hasNonEt: Boolean(nonEtBadge),
+          cols,
+          hasEt: Boolean(etBadge && etBadge.textContent === "ET"),
+          hasNonEt: Boolean(nonEtBadge),
           fleetTrunc: fleetCell.scrollWidth > fleetCell.clientWidth + 1,
           tailTrunc: tailCell.scrollWidth > tailCell.clientWidth + 1,
           rowDelta: Math.abs(rAlert - rNom)
@@ -285,11 +379,15 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await page.setViewportSize({ width: 384, height: 744 });
     await page.fill("#home-tail-input", "N8718Q");
     await page.click("#btn-home-add-ac");
-    await expect(page.locator("#page-overview .ac-field-status input")).toHaveValue("PARKED / MANUAL");
-    const statusUnclipped = await page.locator("#page-overview .ac-field-status input").evaluate((el) => {
-      const inp = el as HTMLInputElement;
-      return inp.scrollWidth <= inp.clientWidth + 2;
-    });
+    await expect(page.locator("#page-overview .ac-field-status input")).toHaveValue(
+      "PARKED / MANUAL"
+    );
+    const statusUnclipped = await page
+      .locator("#page-overview .ac-field-status input")
+      .evaluate((el) => {
+        const inp = el as HTMLInputElement;
+        return inp.scrollWidth <= inp.clientWidth + 2;
+      });
     expect(statusUnclipped).toBe(true);
 
     await holdElementWithMouse(page, page.locator("#btn-ac-board-status"), 760);
@@ -297,7 +395,10 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await expect(statusModal).toContainText("NORMAL");
     await expect(statusModal).not.toContainText("GREEN / NORMAL");
     await statusModal.locator('[data-status-choice="HELP"]').click();
-    await expect(statusModal.locator("#inp-ac-status-reason")).toHaveAttribute("placeholder", "E.G., WAITING ON PART");
+    await expect(statusModal.locator("#inp-ac-status-reason")).toHaveAttribute(
+      "placeholder",
+      "E.G., WAITING ON PART"
+    );
     await page.fill("#inp-ac-status-reason", "Waiting on hyd cart");
     await page.click("#btn-ac-status-save");
     await holdElementWithMouse(page, page.locator("#btn-ac-board-status"), 760);
@@ -310,9 +411,17 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await page.click("#btn-loto-form-toggle");
     await page.setViewportSize({ width: 747, height: 384 });
     const loto2Row = await page.evaluate(() => {
-      const groups = Array.from(document.querySelectorAll<HTMLElement>("#loto-entry-drawer .loto-form-grid > .field-group"));
+      const groups = Array.from(
+        document.querySelectorAll<HTMLElement>("#loto-entry-drawer .loto-form-grid > .field-group")
+      );
       const [typeBox, locBox, descBox] = groups.map((g) => g.getBoundingClientRect());
-      return Boolean(typeBox && locBox && descBox && Math.abs(typeBox.top - locBox.top) <= 4 && descBox.top >= typeBox.bottom - 2);
+      return Boolean(
+        typeBox &&
+        locBox &&
+        descBox &&
+        Math.abs(typeBox.top - locBox.top) <= 4 &&
+        descBox.top >= typeBox.bottom - 2
+      );
     });
     expect(loto2Row, "747x384 2-row ADD TO LOTO").toBe(true);
 
@@ -323,17 +432,28 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
 
     for (const theme of THEMES) {
       await setTheme(page, theme);
-      const openBorder = await page.locator("#page-loto .loto-card:not(.done)").evaluate((el) => getComputedStyle(el).borderColor);
+      const openBorder = await page
+        .locator("#page-loto .loto-card:not(.done)")
+        .evaluate((el) => getComputedStyle(el).borderColor);
       await page.click("#page-loto .loto-card:not(.done)");
-      const verBorder = await page.locator("#page-loto .loto-card.done").evaluate((el) => getComputedStyle(el).borderColor);
-      expect(openBorder, `${theme}: OPEN red border differs from calm VERIFIED`).not.toBe(verBorder);
+      const verBorder = await page
+        .locator("#page-loto .loto-card.done")
+        .evaluate((el) => getComputedStyle(el).borderColor);
+      expect(openBorder, `${theme}: OPEN red border differs from calm VERIFIED`).not.toBe(
+        verBorder
+      );
       await page.click("#page-loto .loto-card.done");
     }
 
     await page.click("#page-loto .subpage-cfg-btn");
     const lotoCfgBox = page.locator(".modal-box", { hasText: "LOTO & COWLS CONFIG" });
-    await expectTouch44(lotoCfgBox.locator(".modal-head #btn-loto-cfg-reset-all"), "LOTO CONFIG Archetype C RESET");
-    await expect(lotoCfgBox.locator(".modal-body button", { hasText: "RESET TO DEFAULTS" })).toHaveCount(0);
+    await expectTouch44(
+      lotoCfgBox.locator(".modal-head #btn-loto-cfg-reset-all"),
+      "LOTO CONFIG Archetype C RESET"
+    );
+    await expect(
+      lotoCfgBox.locator(".modal-body button", { hasText: "RESET TO DEFAULTS" })
+    ).toHaveCount(0);
     await lotoCfgBox.locator(".modal-close-x").click();
 
     // 5. Unified 1-tap + [ ••• ] rows across DOCUMENTS, TASKS & LINKS
@@ -349,9 +469,16 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await page.fill(".modal-box textarea.lib-prose-textarea", "Reservoir pressure check 45 PSI");
     await page.locator(".modal-box button", { hasText: "SAVE ON DEVICE" }).click();
 
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "B737 HYD SERVICE" })).toBeVisible();
-    await expect(page.locator("#page-library .doc-item-row button", { hasText: /^OPEN$/ })).toHaveCount(0);
-    await expectTouch44(page.locator("#page-library .doc-row-more-btn").first(), "DOCUMENTS [ ••• ]");
+    await expect(
+      page.locator("#page-library .doc-item-row", { hasText: "B737 HYD SERVICE" })
+    ).toBeVisible();
+    await expect(
+      page.locator("#page-library .doc-item-row button", { hasText: /^OPEN$/ })
+    ).toHaveCount(0);
+    await expectTouch44(
+      page.locator("#page-library .doc-row-more-btn").first(),
+      "DOCUMENTS [ ••• ]"
+    );
 
     await page.click("#btn-lib-tab-tasks");
     await page.click("#btn-lib-new-task");
@@ -403,7 +530,10 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
 
     await page.click("#btn-fb-type-suggestion");
     await expect(page.locator("#btn-fb-flag-offline")).toBeHidden();
-    await expect(page.locator("#inp-feedback-description")).toHaveAttribute("placeholder", /faster or easier on the ramp/i);
+    await expect(page.locator("#inp-feedback-description")).toHaveAttribute(
+      "placeholder",
+      /faster or easier on the ramp/i
+    );
 
     await page.click("#btn-feedback-preview-toggle");
     await expect(page.locator("#fb-diagnostics-preview")).not.toContainText("SFU_HTTP_410");
@@ -430,9 +560,15 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
             const vTrack = base.getVideoTracks()[0]!;
             Object.defineProperty(vTrack, "getCapabilities", {
               configurable: true,
-              value: () => (win.__mockHasTorch ? { torch: true, zoom: { min: 1, max: 4 } } : { zoom: { min: 1, max: 4 } })
+              value: () =>
+                win.__mockHasTorch
+                  ? { torch: true, zoom: { min: 1, max: 4 } }
+                  : { zoom: { min: 1, max: 4 } }
             });
-            Object.defineProperty(vTrack, "applyConstraints", { configurable: true, value: async () => {} });
+            Object.defineProperty(vTrack, "applyConstraints", {
+              configurable: true,
+              value: async () => {}
+            });
             return base;
           }
         }
@@ -452,18 +588,34 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-toolbox");
 
-    const defaultLabels = await page.locator(".toolbox-tool-card .toolbox-tool-name").allTextContents();
-    expect(defaultLabels.slice(-5)).toEqual(["AVG / SPREAD", "OHM'S LAW", "STOPWATCH", "RULER", "MAGNIFIER"]);
+    const defaultLabels = await page
+      .locator(".toolbox-tool-card .toolbox-tool-name")
+      .allTextContents();
+    expect(defaultLabels.slice(-5)).toEqual([
+      "AVG / SPREAD",
+      "OHM'S LAW",
+      "STOPWATCH",
+      "RULER",
+      "MAGNIFIER"
+    ]);
 
     const iconsDistinct = await page.evaluate(() => {
-      const leakSvg = document.querySelector('.toolbox-tool-card[data-tool-id="leak-rate"] svg')!.innerHTML;
-      const swSvg = document.querySelector('.toolbox-tool-card[data-tool-id="timer-stopwatch"] svg')!.innerHTML;
+      const leakSvg = document.querySelector(
+        '.toolbox-tool-card[data-tool-id="leak-rate"] svg'
+      )!.innerHTML;
+      const swSvg = document.querySelector(
+        '.toolbox-tool-card[data-tool-id="timer-stopwatch"] svg'
+      )!.innerHTML;
       return leakSvg !== swSvg;
     });
     expect(iconsDistinct).toBe(true);
 
     await page.click("#btn-toolbox-config-toggle");
-    await expectArchetypeBHeader(page, "#page-library .lib-subview-bar", "TOOL BOX CONFIG Archetype B");
+    await expectArchetypeBHeader(
+      page,
+      "#page-library .lib-subview-bar",
+      "TOOL BOX CONFIG Archetype B"
+    );
     await expect(page.locator("[data-cfg-tool-id]")).toHaveCount(13);
     await expect(page.locator(".toolbox-order-item")).toHaveCount(0);
 
@@ -488,7 +640,10 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
     await page.click("#btn-ac-tool-bag");
     const bagModal = page.locator('[data-modal-id="modal_ac_tool_bag"]');
-    await expectTouch44(bagModal.locator(".modal-head #btn-tool-bag-config"), "TOOL BAG Archetype C [ ⚙ ]");
+    await expectTouch44(
+      bagModal.locator(".modal-head #btn-tool-bag-config"),
+      "TOOL BAG Archetype C [ ⚙ ]"
+    );
     await expect(bagModal.locator(".tool-bag-tile")).toHaveCount(0);
 
     await page.setViewportSize({ width: 384, height: 744 });
@@ -597,7 +752,10 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     await page.click('.toolbox-tool-card[data-tool-id="ruler"]');
     const rulerModal = page.locator('[data-modal-id="modal_tool_ruler"]');
     await expect(rulerModal.locator("#btn-ruler-sub-32")).toHaveCount(0);
-    await expectTouch44(rulerModal.locator(".modal-head #btn-ruler-calibrate"), "RULER Archetype C CALIBRATE");
+    await expectTouch44(
+      rulerModal.locator(".modal-head #btn-ruler-calibrate"),
+      "RULER Archetype C CALIBRATE"
+    );
     await expect(rulerModal.locator("#ruler-ref-notice")).toBeVisible();
     await page.click("#btn-ruler-calibrate");
     await expect(rulerModal.locator("#ruler-ref-notice")).toBeHidden();
@@ -619,16 +777,24 @@ test.describe("Queue #40B — Global UI Standards v3.0 Part 2 (Surfaces, Unified
     // MAGNIFIER: torch-less footer copy -> torch-enabled footer copy + frozen <canvas> FILTER: INVERT sync
     await page.click('.toolbox-tool-card[data-tool-id="magnifier"]');
     const magModal = page.locator('[data-modal-id="modal_tool_magnifier"]');
-    await expect(magModal.locator("#mag-safety-footer")).toHaveText("Zero photos saved • Freeze stops camera");
+    await expect(magModal.locator("#mag-safety-footer")).toHaveText(
+      "Zero photos saved • Freeze stops camera"
+    );
     await magModal.locator(".modal-close-x").click();
 
-    await page.evaluate(() => { (window as Window & { __mockHasTorch?: boolean }).__mockHasTorch = true; });
+    await page.evaluate(() => {
+      (window as Window & { __mockHasTorch?: boolean }).__mockHasTorch = true;
+    });
     await page.click('.toolbox-tool-card[data-tool-id="magnifier"]');
-    await expect(magModal.locator("#mag-safety-footer")).toHaveText("Zero photos saved • Freeze stops camera & torch");
+    await expect(magModal.locator("#mag-safety-footer")).toHaveText(
+      "Zero photos saved • Freeze stops camera & torch"
+    );
     await page.click("#btn-mag-freeze");
     await page.click("#btn-mag-invert");
     await page.click("#btn-mag-invert");
-    const frozenFilter = await magModal.locator("#mag-freeze-canvas").evaluate((el) => getComputedStyle(el).filter);
+    const frozenFilter = await magModal
+      .locator("#mag-freeze-canvas")
+      .evaluate((el) => getComputedStyle(el).filter);
     expect(frozenFilter).toContain("invert(1)");
     await magModal.locator(".modal-close-x").click();
   });

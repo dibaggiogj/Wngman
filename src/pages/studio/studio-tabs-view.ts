@@ -40,8 +40,9 @@ let reviewPrewarmPromise: Promise<StudioReviewModule> | null = null;
 export function prewarmStudioReviewWorkbench(): Promise<StudioReviewModule> {
   if (cachedReviewMod) return Promise.resolve(cachedReviewMod);
   if (reviewPrewarmPromise) return reviewPrewarmPromise;
-  reviewPrewarmPromise = loadLazyChunk("DESKTOP_STUDIO_REVIEW", () =>
-    import("@pages/studio/desktop-studio-review")
+  reviewPrewarmPromise = loadLazyChunk(
+    "DESKTOP_STUDIO_REVIEW",
+    () => import("@pages/studio/desktop-studio-review")
   ).then((mod) => {
     cachedReviewMod = mod;
     return mod;
@@ -53,9 +54,7 @@ export function teardownLazyStudioReviewWorkbench(): void {
   cachedReviewMod?.teardownActiveStudioReviewInspector();
 }
 
-export function renderLazyStudioReviewWorkbench(
-  options: MountStudioReviewOptions
-): void {
+export function renderLazyStudioReviewWorkbench(options: MountStudioReviewOptions): void {
   if (cachedReviewMod) {
     cachedReviewMod.mountStudioReviewWorkbench(options);
     return;
@@ -335,7 +334,10 @@ export function buildStudioReorderButtons(options: {
     }
     return btn;
   };
-  wrap.append(makeDirBtn(-1, options.index === 0), makeDirBtn(1, options.index >= options.total - 1));
+  wrap.append(
+    makeDirBtn(-1, options.index === 0),
+    makeDirBtn(1, options.index >= options.total - 1)
+  );
   return wrap;
 }
 
@@ -349,9 +351,7 @@ export function findOrphanFleetsForPack(
   return sortFleetCodes(fleets).filter((fl) => !operatedSet.has(fl));
 }
 
-export function buildStudioOrphanFleetBadgeEl(
-  orphanFleets: readonly string[]
-): HTMLElement | null {
+export function buildStudioOrphanFleetBadgeEl(orphanFleets: readonly string[]): HTMLElement | null {
   if (orphanFleets.length === 0) return null;
   const badge = studioEl("span", "studio-orphan-fleet-badge slashed-nums");
   badge.append(
@@ -395,9 +395,7 @@ export function renderStudioCanonicalFleetsSelector(options: StudioFleetSelector
   hostEl.textContent = "";
   hostEl.className = "studio-fleet-selector";
 
-  const companyFleets = sortFleetCodes(
-    getStudioState().pack?.companyProfile.companyFleets ?? []
-  );
+  const companyFleets = sortFleetCodes(getStudioState().pack?.companyProfile.companyFleets ?? []);
   const companySet = new Set<string>(companyFleets);
   const rawSelected = sortFleetCodes(options.selectedFleets);
 
@@ -505,12 +503,16 @@ export function renderActiveStudioTabPane(
   statStrip.appendChild(statReadout);
   paneHost.appendChild(statStrip);
 
-  if (activeTab === "company_profile") return void renderStudioCompanyProfileTab(paneHost, pack, statReadout);
+  if (activeTab === "company_profile")
+    return void renderStudioCompanyProfileTab(paneHost, pack, statReadout);
   if (activeTab === "fleet") return void renderStudioFleetTab(paneHost, pack, statReadout);
   if (activeTab === "documents") return void renderStudioDocumentsTab(paneHost, pack, statReadout);
   if (activeTab === "tasks") return void renderStudioTasksTab(paneHost, pack, statReadout);
-  if (activeTab === "loto") return void renderStudioLotoConfigTab(paneHost, pack, statStrip, statReadout);
-  if (activeTab === "phone_links") return void renderStudioDirectoryTab(paneHost, pack, statReadout);
-  if (activeTab === "weather_alerts") return void renderStudioWeatherAlertsTab(paneHost, pack, statReadout);
+  if (activeTab === "loto")
+    return void renderStudioLotoConfigTab(paneHost, pack, statStrip, statReadout);
+  if (activeTab === "phone_links")
+    return void renderStudioDirectoryTab(paneHost, pack, statReadout);
+  if (activeTab === "weather_alerts")
+    return void renderStudioWeatherAlertsTab(paneHost, pack, statReadout);
   renderStudioPackageTab(paneHost, pack, statReadout);
 }

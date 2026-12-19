@@ -27,18 +27,13 @@ import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export { openDocumentEditorModal, type DocumentEditorModalOptions };
 
 export function openTaskEditorModal(
   existing?: TaskTemplateRecord,
-  initialDraft?: Partial<
-    Pick<TaskTemplateRecord, "lotoSteps" | "cowlSteps" | "noteSteps">
-  >
+  initialDraft?: Partial<Pick<TaskTemplateRecord, "lotoSteps" | "cowlSteps" | "noteSteps">>
 ): void {
   let allFleets = existing ? existing.allFleets : false;
   const selectedFleets = new Set<string>(existing?.effectivity ?? []);
@@ -51,15 +46,9 @@ export function openTaskEditorModal(
   const expandedOems = computeInitialExpandedOems(selectedFleets);
 
   let activeStepTab: "loto" | "cowls" | "note" = "loto";
-  let lotoSteps: TaskLotoStep[] = [
-    ...(existing?.lotoSteps ?? initialDraft?.lotoSteps ?? [])
-  ];
-  let cowlSteps: TaskCowlDoorStep[] = [
-    ...(existing?.cowlSteps ?? initialDraft?.cowlSteps ?? [])
-  ];
-  let noteSteps: TaskNoteStep[] = [
-    ...(existing?.noteSteps ?? initialDraft?.noteSteps ?? [])
-  ];
+  let lotoSteps: TaskLotoStep[] = [...(existing?.lotoSteps ?? initialDraft?.lotoSteps ?? [])];
+  let cowlSteps: TaskCowlDoorStep[] = [...(existing?.cowlSteps ?? initialDraft?.cowlSteps ?? [])];
+  let noteSteps: TaskNoteStep[] = [...(existing?.noteSteps ?? initialDraft?.noteSteps ?? [])];
 
   openCustomModal({
     title: existing ? "EDIT PERSONAL TASK" : "NEW PERSONAL TASK",
@@ -172,7 +161,9 @@ export function openTaskEditorModal(
               inp.type = "text";
               inp.placeholder = f.placeholder || f.label;
               inp.maxLength = 48;
-              customHost.appendChild(makeLibFieldGroup(f.label, inp, `inp-task-loto-custom-${cIdx}`));
+              customHost.appendChild(
+                makeLibFieldGroup(f.label, inp, `inp-task-loto-custom-${cIdx}`)
+              );
               customRefs.set(f.label, inp);
             }
           };
@@ -222,7 +213,9 @@ export function openTaskEditorModal(
         }
 
         if (activeStepTab === "cowls") {
-          const previewFleet = allFleets ? "737-800" : sortFleetCodes(selectedFleets)[0] ?? "737-800";
+          const previewFleet = allFleets
+            ? "737-800"
+            : (sortFleetCodes(selectedFleets)[0] ?? "737-800");
           const hint = makeLibEl(
             "div",
             "muted",
@@ -309,10 +302,7 @@ export function openTaskEditorModal(
       refreshFleetUi();
       renderStepPanel();
       const baselineSig = computeTaskSig();
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () => computeTaskSig() !== baselineSig
-      );
+      const guard = attachClass2BDirtyGuard(handle, () => computeTaskSig() !== baselineSig);
       cancelBtn.addEventListener("click", guard.requestClose);
 
       saveBtn.addEventListener("click", () => {
@@ -320,11 +310,7 @@ export function openTaskEditorModal(
           showToast("ENTER A TASK TITLE", "error");
           return;
         }
-        if (
-          lotoSteps.length === 0 &&
-          cowlSteps.length === 0 &&
-          noteSteps.length === 0
-        ) {
+        if (lotoSteps.length === 0 && cowlSteps.length === 0 && noteSteps.length === 0) {
           showToast("ADD AT LEAST ONE LOTO, COWL/DOOR, OR NOTE STEP", "error");
           return;
         }

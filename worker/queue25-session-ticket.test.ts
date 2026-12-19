@@ -221,9 +221,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
         aircraft: { crewContributors: { deviceId: string }[] };
       }
     ).aircraft;
-    expect(joinedAc.crewContributors.map((c) => c.deviceId)).toEqual([
-      "dev_real_ipad_99"
-    ]);
+    expect(joinedAc.crewContributors.map((c) => c.deviceId)).toEqual(["dev_real_ipad_99"]);
 
     // 8. Empty clientId rejected (400 MISSING_CLIENT_ID) & single-use 30s WS ticket minting + replay block + opaque mbr_* roster IDs
     const emptyClientTicket = await workerEntry.fetch(
@@ -340,9 +338,7 @@ describe("Build Queue #25 — Q25.7 Invite/Session Token Split, Pinned deviceId,
     expect(wsExpired.status).toBe(403);
 
     // Inspect init frame sent to accepted socket -> roster contains opaque mbr_* memberId and ZERO raw deviceId
-    const roomInspect = roomsByName.get(
-      `ac:${unlocked.groupId}:KDAL:N8712L`
-    )!;
+    const roomInspect = roomsByName.get(`ac:${unlocked.groupId}:KDAL:N8712L`)!;
     const acceptedSocket = roomInspect.inspect.getSockets()[0]!;
     const initPayload = JSON.parse(acceptedSocket.sentMessages[0]!) as {
       selfMemberId: string;

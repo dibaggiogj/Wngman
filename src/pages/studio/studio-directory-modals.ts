@@ -15,14 +15,8 @@ import {
   normalizeCompanyCategoryName,
   normalizePackStationsList
 } from "@features/backup-io/pack-schemas";
-import type {
-  ValidatedPackLinkEntry,
-  ValidatedPackPhoneEntry
-} from "@pages/studio/studio-schemas";
-import {
-  commitStudioPackMutation,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import type { ValidatedPackLinkEntry, ValidatedPackPhoneEntry } from "@pages/studio/studio-schemas";
+import { commitStudioPackMutation, type StudioWorkspacePack } from "@pages/studio/studio-state";
 import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
 import { makeId } from "@shared/lib/format";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
@@ -77,21 +71,15 @@ export function openStudioDirectoryEntryModal(params: {
     closeOnEscape: false,
     closeOnBack: false,
     render: (bodyEl, handle) => {
-      const primaryId = isPhone
-        ? "inp-studio-phone-name"
-        : "inp-studio-link-title";
+      const primaryId = isPhone ? "inp-studio-phone-name" : "inp-studio-link-title";
       const primaryIn = document.createElement("input");
       primaryIn.type = "text";
       primaryIn.id = primaryId;
       primaryIn.maxLength = isPhone ? MAX_PHONE_NAME_LEN : MAX_LINK_TITLE_LEN;
-      primaryIn.placeholder = isPhone
-        ? "LINE MAINTENANCE CONTROL"
-        : "REGULATORY PORTAL";
+      primaryIn.placeholder = isPhone ? "LINE MAINTENANCE CONTROL" : "REGULATORY PORTAL";
       primaryIn.value = initialPrimary;
 
-      const secondaryId = isPhone
-        ? "inp-studio-phone-number"
-        : "inp-studio-link-url";
+      const secondaryId = isPhone ? "inp-studio-phone-number" : "inp-studio-link-url";
       const secondaryIn = document.createElement("input");
       secondaryIn.type = isPhone ? "tel" : "url";
       secondaryIn.inputMode = isPhone ? "tel" : "url";
@@ -102,9 +90,7 @@ export function openStudioDirectoryEntryModal(params: {
         secondaryIn.autocapitalize = "none";
         secondaryIn.spellcheck = false;
       }
-      secondaryIn.placeholder = isPhone
-        ? "(800) 555-0199"
-        : "https://drs.faa.gov";
+      secondaryIn.placeholder = isPhone ? "(800) 555-0199" : "https://drs.faa.gov";
       secondaryIn.value = initialSecondary;
 
       const liveErr = document.createElement("div");
@@ -141,10 +127,7 @@ export function openStudioDirectoryEntryModal(params: {
       catSel.value = initialCategory;
 
       const knownStations = Array.from(
-        new Set<string>([
-          ...pack.stations,
-          ...Array.from(selectedStations)
-        ])
+        new Set<string>([...pack.stations, ...Array.from(selectedStations)])
       ).sort();
 
       const stationWrap = document.createElement("div");
@@ -154,9 +137,7 @@ export function openStudioDirectoryEntryModal(params: {
         const allBtn = document.createElement("button");
         allBtn.type = "button";
         allBtn.id = "btn-studio-entry-station-all";
-        allBtn.className = isAllStations
-          ? "studio-choice-chip active"
-          : "studio-choice-chip";
+        allBtn.className = isAllStations ? "studio-choice-chip active" : "studio-choice-chip";
         allBtn.textContent = "ALL STATIONS";
         allBtn.addEventListener("click", () => {
           isAllStations = true;
@@ -170,9 +151,7 @@ export function openStudioDirectoryEntryModal(params: {
           const chip = document.createElement("button");
           chip.type = "button";
           chip.dataset.stationChip = icao;
-          chip.className = active
-            ? "studio-choice-chip active"
-            : "studio-choice-chip";
+          chip.className = active ? "studio-choice-chip active" : "studio-choice-chip";
           chip.textContent = icao;
           chip.addEventListener("click", () => {
             if (isAllStations) {
@@ -209,10 +188,7 @@ export function openStudioDirectoryEntryModal(params: {
           descIn.value.trim()
         ]);
       const baseSig = computeSig();
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () => computeSig() !== baseSig
-      );
+      const guard = attachClass2BDirtyGuard(handle, () => computeSig() !== baseSig);
 
       const saveBtn = document.createElement("button");
       saveBtn.type = "button";
@@ -224,8 +200,7 @@ export function openStudioDirectoryEntryModal(params: {
           ? ["ALL"]
           : normalizePackStationsList(Array.from(selectedStations));
         const category =
-          normalizeCompanyCategoryName(catSel.value) ||
-          (pack.categories[0] ?? "STATION");
+          normalizeCompanyCategoryName(catSel.value) || (pack.categories[0] ?? "STATION");
         const description = sanitizeProseDescription(descIn.value);
 
         if (isPhone) {
@@ -248,9 +223,7 @@ export function openStudioDirectoryEntryModal(params: {
             description
           };
           pack.phoneBook = existing
-            ? pack.phoneBook.map((p) =>
-                p.packItemId === existing.packItemId ? rec : p
-              )
+            ? pack.phoneBook.map((p) => (p.packItemId === existing.packItemId ? rec : p))
             : [...pack.phoneBook, rec];
           guard.closeCleanly();
           commitStudioPackMutation();
@@ -267,10 +240,7 @@ export function openStudioDirectoryEntryModal(params: {
         if (!checked.ok) {
           liveErr.textContent = "";
           liveErr.classList.remove("hidden");
-          liveErr.append(
-            createStatusSilhouette("warning"),
-            document.createTextNode(checked.error)
-          );
+          liveErr.append(createStatusSilhouette("warning"), document.createTextNode(checked.error));
           showToast(checked.error, "error", TOAST_NOTICE_MS);
           return;
         }
@@ -283,9 +253,7 @@ export function openStudioDirectoryEntryModal(params: {
           description
         };
         pack.links = existing
-          ? pack.links.map((l) =>
-              l.packItemId === existing.packItemId ? rec : l
-            )
+          ? pack.links.map((l) => (l.packItemId === existing.packItemId ? rec : l))
           : [...pack.links, rec];
         guard.closeCleanly();
         commitStudioPackMutation();
@@ -303,42 +271,19 @@ export function openStudioDirectoryEntryModal(params: {
       actions.append(cancelBtn, saveBtn);
 
       bodyEl.append(
-        buildStudioLabeledField(
-          isPhone ? "CONTACT NAME" : "LINK TITLE",
-          primaryId,
-          primaryIn
-        ),
-        buildStudioLabeledField(
-          isPhone ? "PHONE NUMBER" : "HTTPS URL",
-          secondaryId,
-          secondaryIn
-        ),
+        buildStudioLabeledField(isPhone ? "CONTACT NAME" : "LINK TITLE", primaryId, primaryIn),
+        buildStudioLabeledField(isPhone ? "PHONE NUMBER" : "HTTPS URL", secondaryId, secondaryIn),
         liveErr,
-        buildStudioLabeledField(
-          "COMPANY CATEGORY",
-          "sel-studio-entry-category",
-          catSel
-        ),
-        buildStudioLabeledField(
-          "STATION SCOPING",
-          "btn-studio-entry-station-all",
-          stationWrap
-        ),
-        buildStudioLabeledField(
-          "DESCRIPTION (OPTIONAL)",
-          "inp-studio-entry-desc",
-          descIn
-        ),
+        buildStudioLabeledField("COMPANY CATEGORY", "sel-studio-entry-category", catSel),
+        buildStudioLabeledField("STATION SCOPING", "btn-studio-entry-station-all", stationWrap),
+        buildStudioLabeledField("DESCRIPTION (OPTIONAL)", "inp-studio-entry-desc", descIn),
         actions
       );
     }
   });
 }
 
-export function openRenameStudioCategoryModal(
-  pack: StudioWorkspacePack,
-  oldCat: string
-): void {
+export function openRenameStudioCategoryModal(pack: StudioWorkspacePack, oldCat: string): void {
   openCustomModal({
     id: "modal_studio_rename_category",
     title: "RENAME CATEGORY",
@@ -367,11 +312,7 @@ export function openRenameStudioCategoryModal(
       saveBtn.addEventListener("click", () => {
         const rawUpper = inp.value.trim().toUpperCase();
         if (rawUpper === PERSONAL_PHONE_LINK_CATEGORY || rawUpper === "ALL") {
-          showToast(
-            `"${rawUpper}" IS RESERVED FOR MECHANIC DEVICES`,
-            "error",
-            TOAST_NOTICE_MS
-          );
+          showToast(`"${rawUpper}" IS RESERVED FOR MECHANIC DEVICES`, "error", TOAST_NOTICE_MS);
           return;
         }
         const nextCat = normalizeCompanyCategoryName(inp.value);
@@ -383,9 +324,7 @@ export function openRenameStudioCategoryModal(
           showToast("CATEGORY ALREADY EXISTS", "error", TOAST_NOTICE_MS);
           return;
         }
-        pack.categories = pack.categories.map((c) =>
-          c === oldCat ? nextCat : c
-        );
+        pack.categories = pack.categories.map((c) => (c === oldCat ? nextCat : c));
         pack.phoneBook = pack.phoneBook.map((p) =>
           p.category === oldCat ? { ...p, category: nextCat } : p
         );
@@ -407,27 +346,16 @@ export function openRenameStudioCategoryModal(
       actions.append(cancelBtn, saveBtn);
 
       bodyEl.append(
-        buildStudioLabeledField(
-          "CATEGORY NAME",
-          "inp-studio-rename-category",
-          inp
-        ),
+        buildStudioLabeledField("CATEGORY NAME", "inp-studio-rename-category", inp),
         actions
       );
     }
   });
 }
 
-export function requestDeleteStudioCategory(
-  pack: StudioWorkspacePack,
-  cat: string
-): void {
+export function requestDeleteStudioCategory(pack: StudioWorkspacePack, cat: string): void {
   if (pack.categories.length <= 1) {
-    showToast(
-      "AT LEAST ONE COMPANY CATEGORY IS REQUIRED",
-      "error",
-      TOAST_NOTICE_MS
-    );
+    showToast("AT LEAST ONE COMPANY CATEGORY IS REQUIRED", "error", TOAST_NOTICE_MS);
     return;
   }
   const remaining = pack.categories.filter((c) => c !== cat);
@@ -495,20 +423,13 @@ export function requestDeleteStudioCategory(
         );
         handle.close();
         commitStudioPackMutation();
-        showToast(
-          `DELETED "${cat}" — REASSIGNED TO ${targetCat}`,
-          "info"
-        );
+        showToast(`DELETED "${cat}" — REASSIGNED TO ${targetCat}`, "info");
       });
 
       actions.append(cancelBtn, delBtn);
       bodyEl.append(
         msg,
-        buildStudioLabeledField(
-          "REASSIGN ENTRIES TO",
-          "sel-studio-reassign-category",
-          sel
-        ),
+        buildStudioLabeledField("REASSIGN ENTRIES TO", "sel-studio-reassign-category", sel),
         actions
       );
     }

@@ -1,7 +1,4 @@
-import {
-  getOpenAircraftTabs,
-  setAircraftUnreadComms
-} from "@entities/aircraft/store";
+import { getOpenAircraftTabs, setAircraftUnreadComms } from "@entities/aircraft/store";
 import {
   getHomeStationIcao,
   getProfile,
@@ -35,11 +32,7 @@ import { IDB_STORES, LIMITS } from "@shared/config/constants";
 import { idbPut } from "@shared/storage/idb";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
-import {
-  TOAST_NOTICE_MS,
-  openConfirmModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { TOAST_NOTICE_MS, openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 export interface RoomSummaryStatus {
   readonly roomId: string;
@@ -157,12 +150,13 @@ export function resetCommsHubTimersForTests(): void {
 }
 
 const saveOrgTrust = (orgTrust: unknown = null): Promise<void> =>
-  idbPut(IDB_STORES.PROFILE_PREFS, { key: "company_org_trust_v1", orgTrust, updatedAt: Date.now() });
+  idbPut(IDB_STORES.PROFILE_PREFS, {
+    key: "company_org_trust_v1",
+    orgTrust,
+    updatedAt: Date.now()
+  });
 
-export function clearCachedHubGroupState(
-  viewedRoomId: string,
-  activeRoomId: string
-): void {
+export function clearCachedHubGroupState(viewedRoomId: string, activeRoomId: string): void {
   if (checkinJitterTimer !== null) {
     clearTimeout(checkinJitterTimer);
     checkinJitterTimer = null;
@@ -247,12 +241,23 @@ export function recordHubChatSummary(
 function maybeSendDailyDeviceCheckin(): void {
   if (checkinInFlight || checkinJitterTimer !== null) return;
   const prof = getProfile();
-  if (!prof.crewToken || !prof.deviceId || Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
+  if (
+    !prof.crewToken ||
+    !prof.deviceId ||
+    Date.now() - prof.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS
+  )
+    return;
 
   const send = (): void => {
     checkinJitterTimer = null;
     const p = getProfile();
-    if (checkinInFlight || !p.crewToken || !p.deviceId || Date.now() - p.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS) return;
+    if (
+      checkinInFlight ||
+      !p.crewToken ||
+      !p.deviceId ||
+      Date.now() - p.lastDeviceCheckinAt < CHECKIN_INTERVAL_MS
+    )
+      return;
     checkinInFlight = true;
     void apiFetchJson<{ readonly orgTrust?: unknown }>("/api/crew/checkin", {
       method: "POST",
@@ -272,7 +277,10 @@ function maybeSendDailyDeviceCheckin(): void {
 
   if (!initialCheckinJitterUsed) {
     initialCheckinJitterUsed = true;
-    checkinJitterTimer = setTimeout(send, Math.floor(Math.random() * CHECKIN_STARTUP_JITTER_MAX_MS));
+    checkinJitterTimer = setTimeout(
+      send,
+      Math.floor(Math.random() * CHECKIN_STARTUP_JITTER_MAX_MS)
+    );
     return;
   }
   send();
@@ -289,7 +297,10 @@ export async function pollHubRoomStatuses(
     broadcastHubRailBadges(viewedRoomId, activeRoomId);
     return;
   }
-  if (!canPerformOnlineCrewSync() || (typeof document !== "undefined" && document.hidden && !force)) {
+  if (
+    !canPerformOnlineCrewSync() ||
+    (typeof document !== "undefined" && document.hidden && !force)
+  ) {
     return;
   }
 
@@ -314,9 +325,7 @@ export async function pollHubRoomStatuses(
 
     const prof = getProfile();
     const nextGraceExp =
-      res.isGrace && typeof res.graceExpiresAt === "number"
-        ? res.graceExpiresAt
-        : null;
+      res.isGrace && typeof res.graceExpiresAt === "number" ? res.graceExpiresAt : null;
     if (prof.crewGraceExpiresAt !== nextGraceExp) {
       await updateProfile({
         crewGraceExpiresAt: nextGraceExp,
@@ -458,9 +467,9 @@ export function applyIncomingRoomSocketMessage(params: {
 
   if (msg.type === "init") {
     const roster = Array.isArray(msg.roster) ? (msg.roster as CommsRosterMember[]) : [];
-    const messages = (Array.isArray(msg.messages) ? (msg.messages as CommsChatMessage[]) : []).filter(
-      (m) => m.ts >= cutoff
-    );
+    const messages = (
+      Array.isArray(msg.messages) ? (msg.messages as CommsChatMessage[]) : []
+    ).filter((m) => m.ts >= cutoff);
     const selfMemberId =
       typeof msg.selfMemberId === "string" && msg.selfMemberId
         ? msg.selfMemberId
@@ -515,7 +524,10 @@ export function applyIncomingRoomSocketMessage(params: {
     const chatMsg = msg.message as CommsChatMessage;
     const nextState: ActiveCommsRoomSnapshot = {
       ...params.roomState,
-      messages: [...params.roomState.messages.filter((m) => m.ts >= cutoff && m.id !== chatMsg.id), chatMsg]
+      messages: [
+        ...params.roomState.messages.filter((m) => m.ts >= cutoff && m.id !== chatMsg.id),
+        chatMsg
+      ]
     };
     recordHubChatSummary(target.roomId, viewedRoomId, nextState.roomId, {
       ts: chatMsg.ts,

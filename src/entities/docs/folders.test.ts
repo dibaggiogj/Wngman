@@ -21,13 +21,7 @@ import {
   toggleDocumentPinned
 } from "@entities/docs/store";
 import { IDB_NAME, IDB_STORES, IDB_VERSION } from "@shared/config/constants";
-import {
-  closeAndResetIdb,
-  idbClear,
-  idbGet,
-  idbPut,
-  openDownLockDb
-} from "@shared/storage/idb";
+import { closeAndResetIdb, idbClear, idbGet, idbPut, openDownLockDb } from "@shared/storage/idb";
 import { deleteLocalPrefix, readLocalBinary } from "@shared/storage/opfs";
 
 describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & Clean-Slate IDB v1", () => {
@@ -102,33 +96,27 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & Clea
     expect(canCreateSubfolder(f2.id)).toBe(false);
 
     // Reject creating depth-3 folder
-    await expect(
-      createDocFolder({ name: "System A", parentId: f2.id })
-    ).rejects.toThrow(/MAXIMUM 2 FOLDER LEVELS/);
+    await expect(createDocFolder({ name: "System A", parentId: f2.id })).rejects.toThrow(
+      /MAXIMUM 2 FOLDER LEVELS/
+    );
 
     // Reject moving a depth-1 folder that already contains subfolders into another folder
     expect(canMoveFolderToParent(f1.id, otherRoot.id).ok).toBe(false);
-    await expect(moveDocFolder(f1.id, otherRoot.id)).rejects.toThrow(
-      /SUBFOLDERS/
-    );
+    await expect(moveDocFolder(f1.id, otherRoot.id)).rejects.toThrow(/SUBFOLDERS/);
 
     // Reject moving a folder into a depth-2 subfolder
     expect(canMoveFolderToParent(otherRoot.id, f2.id).ok).toBe(false);
-    await expect(moveDocFolder(otherRoot.id, f2.id)).rejects.toThrow(
-      /MAXIMUM 2 FOLDER LEVELS/
-    );
+    await expect(moveDocFolder(otherRoot.id, f2.id)).rejects.toThrow(/MAXIMUM 2 FOLDER LEVELS/);
 
     // Moving a leaf depth-1 folder (without subfolders) into another depth-1 folder is allowed (becomes depth 2)
     const movedLeaf = await moveDocFolder(otherRoot.id, f1.id);
     expect(getFolderDepth(movedLeaf.id)).toBe(2);
 
     // Duplicate sibling name check (case-insensitive trimmed)
-    await expect(
-      createDocFolder({ name: "  hydraulics ", parentId: f1.id })
-    ).rejects.toThrow(/ALREADY EXISTS/);
-    await expect(renameDocFolder(movedLeaf.id, "hydraulics")).rejects.toThrow(
+    await expect(createDocFolder({ name: "  hydraulics ", parentId: f1.id })).rejects.toThrow(
       /ALREADY EXISTS/
     );
+    await expect(renameDocFolder(movedLeaf.id, "hydraulics")).rejects.toThrow(/ALREADY EXISTS/);
   });
 
   it("keeps Aircraft QUICK REF strictly fleet-matched regardless of folder placement while global SEARCH flattens and pinned docs sort first", async () => {
@@ -161,9 +149,7 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & Clea
     });
 
     // Folder path chip formatting
-    expect(formatFolderPathLabel(b737Nested.folderId)).toBe(
-      "BOEING PACK › 29 HYD"
-    );
+    expect(formatFolderPathLabel(b737Nested.folderId)).toBe("BOEING PACK › 29 HYD");
 
     // Aircraft QUICK REF for 737-800 strictly returns only 737-800 doc (excludes GENERAL and A320 even in same folder)
     const qr737 = getQuickRefDocsForFleet("737-800");
@@ -176,14 +162,18 @@ describe("Q10.1 — 2-Level Scope-Agnostic Custom Folders, Deletion Paths & Clea
     // Pinning sorts pinned document above alphabetically earlier unpinned document
     await moveDocumentToFolder(b737Nested.id, f1.id);
     await moveDocumentToFolder(generalNested.id, f1.id);
-    expect(
-      getLibraryDocsFiltered("ALL", "", f1.id).map((d) => d.title)
-    ).toEqual(["A1 RAMP TORQUE CHART", "A320 PTU VALVE REF", "B737 STBY HYD PINOUT"]);
+    expect(getLibraryDocsFiltered("ALL", "", f1.id).map((d) => d.title)).toEqual([
+      "A1 RAMP TORQUE CHART",
+      "A320 PTU VALVE REF",
+      "B737 STBY HYD PINOUT"
+    ]);
 
     await toggleDocumentPinned(b737Nested.id);
-    expect(
-      getLibraryDocsFiltered("ALL", "", f1.id).map((d) => d.title)
-    ).toEqual(["B737 STBY HYD PINOUT", "A1 RAMP TORQUE CHART", "A320 PTU VALVE REF"]);
+    expect(getLibraryDocsFiltered("ALL", "", f1.id).map((d) => d.title)).toEqual([
+      "B737 STBY HYD PINOUT",
+      "A1 RAMP TORQUE CHART",
+      "A320 PTU VALVE REF"
+    ]);
   });
 
   it("DELETE FOLDER ONLY promotes child docs/subfolders intact and cleanly merges collision names without duplicates", async () => {

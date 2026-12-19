@@ -8,9 +8,18 @@ interface TapeEntry {
   readonly result: string;
 }
 
-const KEYPAD_SPECS = "C:C:o BKSP:\u232b:o %:%:o \u00f7:\u00f7:o 7 8 9 \u00d7:\u00d7:o 4 5 6 \u2212:\u2212:o 1 2 3 +:+:o SIGN:\u00b1:o 0 . =:=:e".split(" ");
+const KEYPAD_SPECS =
+  "C:C:o BKSP:\u232b:o %:%:o \u00f7:\u00f7:o 7 8 9 \u00d7:\u00d7:o 4 5 6 \u2212:\u2212:o 1 2 3 +:+:o SIGN:\u00b1:o 0 . =:=:e".split(
+    " "
+  );
 const KEY_ALIAS: Readonly<Record<string, string>> = {
-  ".": ".", "+": "+", "-": "\u2212", "*": "\u00d7", "%": "%", Backspace: "BKSP", Delete: "C"
+  ".": ".",
+  "+": "+",
+  "-": "\u2212",
+  "*": "\u00d7",
+  "%": "%",
+  Backspace: "BKSP",
+  Delete: "C"
 };
 
 const isOpToken = (tok: string): boolean =>
@@ -31,26 +40,47 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   const historyTape: TapeEntry[] = [];
 
   const exprLine = mkEl("div", "calc-expr-line", undefined, "calc-expr-readout");
-  const mainLine = mkEl("div", "calc-main-line tool-output-primary", undefined, "calc-primary-readout");
+  const mainLine = mkEl(
+    "div",
+    "calc-main-line tool-output-primary",
+    undefined,
+    "calc-primary-readout"
+  );
   const readoutBox = pairEls("calc-readout-box tool-output-card", exprLine, mainLine);
   readoutBox.title = "TAP TO COPY";
   readoutBox.addEventListener("click", () => {
-    if (errorText === null && mainLine.textContent) copyTextWithToast(mainLine.textContent, "COPIED");
+    if (errorText === null && mainLine.textContent)
+      copyTextWithToast(mainLine.textContent, "COPIED");
   });
 
   const keypadEl = mkEl("div", "calc-keypad-4");
-  const clearTapeBtn = mkBtn("btn-secondary btn-xs tool-min44 hidden", "CLEAR", undefined, "btn-calc-clear-tape");
+  const clearTapeBtn = mkBtn(
+    "btn-secondary btn-xs tool-min44 hidden",
+    "CLEAR",
+    undefined,
+    "btn-calc-clear-tape"
+  );
   const tapeList = mkEl("div", "calc-tape-list", undefined, "calc-history-tape");
   const calcPane = pairEls(
     "tool-modal-stack calc-std-grid",
     readoutBox,
     keypadEl,
-    pairEls("calc-tape-wrap", pairEls("calc-tape-head", mkEl("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn), tapeList)
+    pairEls(
+      "calc-tape-wrap",
+      pairEls("calc-tape-head", mkEl("span", "calc-tape-title", "HISTORY TAPE"), clearTapeBtn),
+      tapeList
+    )
   );
 
   const lastTok = (): string => tokens[tokens.length - 1] ?? "0";
-  const setLast = (v: string): void => { tokens[tokens.length - 1] = v; };
-  const resetTok = (v = "0"): void => { tokens = [v]; errorText = null; justEvaluated = false; };
+  const setLast = (v: string): void => {
+    tokens[tokens.length - 1] = v;
+  };
+  const resetTok = (v = "0"): void => {
+    tokens = [v];
+    errorText = null;
+    justEvaluated = false;
+  };
 
   const syncCalcUi = (): void => {
     const exprJoined = tokens.join(" ");
@@ -67,7 +97,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     setHidden(clearTapeBtn, historyTape.length === 0);
     tapeList.replaceChildren();
     if (historyTape.length === 0) {
-      tapeList.appendChild(mkEl("div", "q19-neutral-banner sentence-case", "Tap = to log calculations (tap row to reuse)."));
+      tapeList.appendChild(
+        mkEl(
+          "div",
+          "q19-neutral-banner sentence-case",
+          "Tap = to log calculations (tap row to reuse)."
+        )
+      );
     } else {
       historyTape.forEach((entry, idx) => {
         const rowBtn = mkBtn("calc-tape-item", "", () => {
@@ -82,14 +118,20 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
           syncCalcUi();
         });
         rowBtn.dataset.tapeIndex = String(idx);
-        rowBtn.append(mkEl("span", undefined, `${entry.expr} =`), mkEl("span", "calc-tape-res", entry.result));
+        rowBtn.append(
+          mkEl("span", undefined, `${entry.expr} =`),
+          mkEl("span", "calc-tape-res", entry.result)
+        );
         tapeList.appendChild(rowBtn);
       });
     }
   };
 
   const handleCalcKey = (keyId: string): void => {
-    if (keyId === "C") { resetTok(); return syncCalcUi(); }
+    if (keyId === "C") {
+      resetTok();
+      return syncCalcUi();
+    }
     if (keyId === "BKSP") {
       if (errorText !== null || justEvaluated) resetTok();
       else {
@@ -130,7 +172,8 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       else {
         const last = lastTok();
         if (isOpToken(last)) tokens.push("-0");
-        else if (last !== "0" && last !== "0.") setLast(last.startsWith("-") ? last.slice(1) : `-${last}`);
+        else if (last !== "0" && last !== "0.")
+          setLast(last.startsWith("-") ? last.slice(1) : `-${last}`);
         justEvaluated = false;
       }
       return syncCalcUi();
@@ -146,8 +189,10 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       return;
     }
     if (isOpToken(keyId)) {
-      if (errorText !== null) { tokens = ["0", keyId]; errorText = null; }
-      else {
+      if (errorText !== null) {
+        tokens = ["0", keyId];
+        errorText = null;
+      } else {
         const last = lastTok();
         if (isOpToken(last)) setLast(keyId);
         else {
@@ -192,7 +237,10 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     if (id === ".") btn.appendChild(mkEl("span", "calc-dot-glyph", "."));
     keypadEl.appendChild(btn);
   }
-  clearTapeBtn.addEventListener("click", () => { historyTape.length = 0; syncCalcUi(); });
+  clearTapeBtn.addEventListener("click", () => {
+    historyTape.length = 0;
+    syncCalcUi();
+  });
 
   // TAB 2: CUSTOM (mounted strictly on first CUSTOM tab tap)
   const customPane = mkEl("div", "tool-modal-stack hidden", undefined, "calc-custom-pane");
@@ -229,8 +277,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     const mapped = KEY_ALIAS[ev.key];
     if (ev.key >= "0" && ev.key <= "9") handleCalcKey(ev.key);
     else if (mapped) handleCalcKey(mapped);
-    else if (ev.key === "/") { ev.preventDefault(); handleCalcKey("\u00f7"); }
-    else if (ev.key === "Enter" || ev.key === "=") { ev.preventDefault(); handleCalcKey("="); }
+    else if (ev.key === "/") {
+      ev.preventDefault();
+      handleCalcKey("\u00f7");
+    } else if (ev.key === "Enter" || ev.key === "=") {
+      ev.preventDefault();
+      handleCalcKey("=");
+    }
   };
   window.addEventListener("keydown", onKeyDown);
 

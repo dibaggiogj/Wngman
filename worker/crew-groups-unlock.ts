@@ -1,8 +1,5 @@
 import { timingSafeEqualStrings } from "./auth-crypto";
-import {
-  hashNormalizedBackupCode,
-  normalizeBackupCode
-} from "./crew-group-policy";
+import { hashNormalizedBackupCode, normalizeBackupCode } from "./crew-group-policy";
 import { ACTIVE_DEVICE_WINDOW_MS } from "./types";
 
 export interface CrewGroupSqlRow extends Record<string, SqlStorageValue> {
@@ -83,15 +80,9 @@ export function createCrewGroupUnlockState(): CrewGroupUnlockState {
   };
 }
 
-export function queryCrewGroupRow(
-  sql: SqlStorage,
-  groupId: string
-): CrewGroupSqlRow | undefined {
+export function queryCrewGroupRow(sql: SqlStorage, groupId: string): CrewGroupSqlRow | undefined {
   return sql
-    .exec<CrewGroupSqlRow>(
-      "SELECT * FROM crew_groups WHERE group_id = ?",
-      groupId
-    )
+    .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups WHERE group_id = ?", groupId)
     .toArray()[0];
 }
 
@@ -173,8 +164,7 @@ export function executeRedeemCrewUnlock(
         ok: false,
         status: 429,
         code: "RATE_LIMITED",
-        error:
-          "TOO MANY BACKUP CODE ATTEMPTS — SCAN CREW QR OR WAIT 15 MINUTES"
+        error: "TOO MANY BACKUP CODE ATTEMPTS — SCAN CREW QR OR WAIT 15 MINUTES"
       };
     }
     const submittedNorm = normalizeBackupCode(params.backupCode ?? "");
@@ -231,9 +221,7 @@ export function executeRedeemCrewUnlock(
     targetRow = requestedGroupId
       ? queryCrewGroupRow(sql, requestedGroupId)
       : sql
-          .exec<CrewGroupSqlRow>(
-            "SELECT * FROM crew_groups WHERE is_default = 1 LIMIT 1"
-          )
+          .exec<CrewGroupSqlRow>("SELECT * FROM crew_groups WHERE is_default = 1 LIMIT 1")
           .toArray()[0];
     if (!targetRow) {
       return {
@@ -294,11 +282,7 @@ export function executeRedeemCrewUnlock(
         .toArray()[0]?.c
     );
 
-  if (
-    !alreadyKnownDevice &&
-    targetRow.block_over_limit === 1 &&
-    targetRow.headcount_limit > 0
-  ) {
+  if (!alreadyKnownDevice && targetRow.block_over_limit === 1 && targetRow.headcount_limit > 0) {
     const currentActive =
       sql
         .exec<SingleCountSqlRow>(
@@ -317,11 +301,7 @@ export function executeRedeemCrewUnlock(
   }
 
   const currentGroupId = (params.currentGroupId ?? "").trim().toUpperCase();
-  if (
-    currentGroupId &&
-    currentGroupId !== targetRow.group_id &&
-    !params.confirmSwitch
-  ) {
+  if (currentGroupId && currentGroupId !== targetRow.group_id && !params.confirmSwitch) {
     return {
       ok: true,
       requiresSwitchConfirm: true,

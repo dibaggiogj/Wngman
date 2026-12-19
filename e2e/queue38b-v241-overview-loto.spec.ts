@@ -1,5 +1,10 @@
 import { type Locator, type Page } from "@playwright/test";
-import { expect, holdElementWithMouse, installTypedWorkerApiMocks, test } from "./helpers/q24-api-mocks";
+import {
+  expect,
+  holdElementWithMouse,
+  installTypedWorkerApiMocks,
+  test
+} from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "compact-360x800", width: 360, height: 800, compact: true },
@@ -77,7 +82,14 @@ async function installPortraitCameraWsAndClipboard(page: Page): Promise<void> {
           this.onmessage?.({
             data: JSON.stringify({
               type: "snapshot",
-              members: [{ memberId: "mbr_self", name: u.searchParams.get("name") || "DIBAGGIO G", inVoice: false, hotMic: false }],
+              members: [
+                {
+                  memberId: "mbr_self",
+                  name: u.searchParams.get("name") || "DIBAGGIO G",
+                  inVoice: false,
+                  hotMic: false
+                }
+              ],
               messages: []
             })
           });
@@ -89,7 +101,12 @@ async function installPortraitCameraWsAndClipboard(page: Page): Promise<void> {
           return;
         }
         try {
-          const parsed = JSON.parse(raw) as { type?: string; kind?: string; text?: string; color?: string };
+          const parsed = JSON.parse(raw) as {
+            type?: string;
+            kind?: string;
+            text?: string;
+            color?: string;
+          };
           if (parsed.type === "chat" && parsed.text) {
             const u = new URL(this.url);
             this.onmessage?.({
@@ -101,7 +118,9 @@ async function installPortraitCameraWsAndClipboard(page: Page): Promise<void> {
                   deviceId: u.searchParams.get("deviceId") || "dev_self",
                   text: parsed.text,
                   ts: Date.UTC(2026, 11, 9, 4, 12, 8),
-                  ...(parsed.kind === "quick_ping" ? { kind: "quick_ping", color: parsed.color || "neutral" } : {})
+                  ...(parsed.kind === "quick_ping"
+                    ? { kind: "quick_ping", color: parsed.color || "neutral" }
+                    : {})
                 }
               })
             });
@@ -141,13 +160,23 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await page.route("**/api/flight**", async (route) => {
       const tail = (new URL(route.request().url()).searchParams.get("tail") ?? "").toUpperCase();
       if (tail === "N991MN") {
-        await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "NOT_FOUND" }) });
+        await route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "NOT_FOUND" })
+        });
         return;
       }
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ flight: "WN1420", gate: "C12", ron: "6C", eta: "14:30", status: "ON TIME" })
+        body: JSON.stringify({
+          flight: "WN1420",
+          gate: "C12",
+          ron: "6C",
+          eta: "14:30",
+          status: "ON TIME"
+        })
       });
     });
 
@@ -169,19 +198,33 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
       await expectZeroOverflow(page, `OVERVIEW @ ${vp.name}`);
 
       const ovGeo = await page.evaluate(() => {
-        const fltLbl = document.querySelector<HTMLElement>("#page-overview .ac-field-flight label")!;
+        const fltLbl = document.querySelector<HTMLElement>(
+          "#page-overview .ac-field-flight label"
+        )!;
         const staLbl = document.querySelector<HTMLElement>("#page-overview .ac-field-sta label")!;
         const gateLbl = document.querySelector<HTMLElement>("#page-overview .ac-field-gate label")!;
         const ronLbl = document.querySelector<HTMLElement>("#page-overview .ac-field-ron label")!;
-        const staBox = document.querySelector<HTMLElement>("#page-overview .ac-field-sta input")!.getBoundingClientRect();
+        const staBox = document
+          .querySelector<HTMLElement>("#page-overview .ac-field-sta input")!
+          .getBoundingClientRect();
         const gateInp = document.querySelector<HTMLElement>("#page-overview .ac-field-gate input")!;
         const gateBox = gateInp.getBoundingClientRect();
-        const ronBox = document.querySelector<HTMLElement>("#page-overview .ac-field-ron input")!.getBoundingClientRect();
-        const arrowBox = gateLbl.querySelector<SVGElement>(".ac-gate-ron-arrow svg.gate-ron-arrow-svg")!.getBoundingClientRect();
+        const ronBox = document
+          .querySelector<HTMLElement>("#page-overview .ac-field-ron input")!
+          .getBoundingClientRect();
+        const arrowBox = gateLbl
+          .querySelector<SVGElement>(".ac-gate-ron-arrow svg.gate-ron-arrow-svg")!
+          .getBoundingClientRect();
         const freshness = document.getElementById("ac-flight-freshness")!.getBoundingClientRect();
-        const plane = document.querySelector<HTMLElement>("#page-overview .ac-plane-divider-img")!.getBoundingClientRect();
-        const infoRight = document.querySelector<HTMLElement>("#page-overview .ac-info-grid")!.getBoundingClientRect().right;
-        const gridBottom = document.querySelector<HTMLElement>("#page-overview .ac-action-grid")!.getBoundingClientRect().bottom;
+        const plane = document
+          .querySelector<HTMLElement>("#page-overview .ac-plane-divider-img")!
+          .getBoundingClientRect();
+        const infoRight = document
+          .querySelector<HTMLElement>("#page-overview .ac-info-grid")!
+          .getBoundingClientRect().right;
+        const gridBottom = document
+          .querySelector<HTMLElement>("#page-overview .ac-action-grid")!
+          .getBoundingClientRect().bottom;
         const tbRect = document.getElementById("ac-overview-toolbar")!.getBoundingClientRect();
         const np = document.querySelector<HTMLElement>("#page-overview .notepad-card")!;
         const npRect = np.getBoundingClientRect();
@@ -192,11 +235,20 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
           gateAlign: getComputedStyle(gateLbl).textAlign,
           ronAlign: getComputedStyle(ronLbl).textAlign,
           gateFontPx: Number.parseFloat(getComputedStyle(gateInp).fontSize),
-          widthDiffs: [Math.abs(gateBox.width - staBox.width), Math.abs(ronBox.width - staBox.width)],
-          arrowGapCenterDelta: Math.abs((arrowBox.left + arrowBox.right) / 2 - (gateBox.right + ronBox.left) / 2),
-          inlineRowYDelta: Math.abs((freshness.top + freshness.bottom) / 2 - (plane.top + plane.bottom) / 2),
+          widthDiffs: [
+            Math.abs(gateBox.width - staBox.width),
+            Math.abs(ronBox.width - staBox.width)
+          ],
+          arrowGapCenterDelta: Math.abs(
+            (arrowBox.left + arrowBox.right) / 2 - (gateBox.right + ronBox.left) / 2
+          ),
+          inlineRowYDelta: Math.abs(
+            (freshness.top + freshness.bottom) / 2 - (plane.top + plane.bottom) / 2
+          ),
           planeRightDelta: Math.abs(plane.right - infoRight),
-          topFlightBorderB: getComputedStyle(document.querySelector<HTMLElement>("#page-overview .ac-top-flight-block")!).borderBottomWidth,
+          topFlightBorderB: getComputedStyle(
+            document.querySelector<HTMLElement>("#page-overview .ac-top-flight-block")!
+          ).borderBottomWidth,
           toolbarGapDiff: Math.abs(tbRect.top - gridBottom - (npRect.top - tbRect.bottom)),
           expandedNpBottomBorder: getComputedStyle(np).borderBottomWidth
         };
@@ -209,11 +261,16 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
       expect(ovGeo.gateFontPx).toBeGreaterThanOrEqual(16);
       expect(ovGeo.widthDiffs[0]).toBeLessThanOrEqual(1.5);
       expect(ovGeo.widthDiffs[1]).toBeLessThanOrEqual(1.5);
-      expect(ovGeo.arrowGapCenterDelta, `OVERVIEW GATE->RON arrow @ ${vp.name}`).toBeLessThanOrEqual(1.5);
+      expect(
+        ovGeo.arrowGapCenterDelta,
+        `OVERVIEW GATE->RON arrow @ ${vp.name}`
+      ).toBeLessThanOrEqual(1.5);
       expect(ovGeo.inlineRowYDelta).toBeLessThanOrEqual(3);
       expect(ovGeo.planeRightDelta).toBeLessThanOrEqual(2);
       expect(ovGeo.topFlightBorderB).toBe("0px");
-      expect(ovGeo.toolbarGapDiff, `balanced TOOL BAR margins @ ${vp.name}`).toBeLessThanOrEqual(2.5);
+      expect(ovGeo.toolbarGapDiff, `balanced TOOL BAR margins @ ${vp.name}`).toBeLessThanOrEqual(
+        2.5
+      );
       expect(ovGeo.expandedNpBottomBorder).toBe("1px");
     }
 
@@ -225,8 +282,12 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await expect(page.locator("#ac-flight-freshness")).toBeHidden();
     const manualPlaneDelta = await page.evaluate(() =>
       Math.abs(
-        document.querySelector<HTMLElement>("#page-overview .ac-plane-divider-img")!.getBoundingClientRect().right -
-          document.querySelector<HTMLElement>("#page-overview .ac-field-ron input")!.getBoundingClientRect().right
+        document
+          .querySelector<HTMLElement>("#page-overview .ac-plane-divider-img")!
+          .getBoundingClientRect().right -
+          document
+            .querySelector<HTMLElement>("#page-overview .ac-field-ron input")!
+            .getBoundingClientRect().right
       )
     );
     expect(manualPlaneDelta).toBeLessThanOrEqual(2);
@@ -235,7 +296,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await page.locator(".rail-ac-btn", { hasText: "N8918Q" }).click();
     await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await page.locator("#page-cowls .cowl-card").first().click();
-    await expect(page.locator("#page-cowls .cowl-card-stamp").first()).toHaveText(/^DIBAGGIO G • \d{2}:\d{2}$/);
+    await expect(page.locator("#page-cowls .cowl-card-stamp").first()).toHaveText(
+      /^DIBAGGIO G • \d{2}:\d{2}$/
+    );
     await page.locator("#page-cowls .cowl-card").first().click();
     await page.click("#page-cowls .btn-back-ov");
 
@@ -245,8 +308,14 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await page.fill("#page-comms .comms-input-row input", "HYD SERVICE COMPLETE");
     await page.click("#page-comms .comms-send-btn");
     await expect(page.locator("#page-comms .chat-msg .chat-meta span").first()).toHaveText("22:12");
-    await holdElementWithMouse(page, page.locator("#comms-quick-pings-drawer .comms-qp-chip").first(), 780);
-    await expect(page.locator("#page-comms .chat-quick-ping").first()).toHaveText("DIBAGGIO G • 22:12:08 • CLEAR");
+    await holdElementWithMouse(
+      page,
+      page.locator("#comms-quick-pings-drawer .comms-qp-chip").first(),
+      780
+    );
+    await expect(page.locator("#page-comms .chat-quick-ping").first()).toHaveText(
+      "DIBAGGIO G • 22:12:08 • CLEAR"
+    );
     await page.click("#btn-comms-back-leave");
 
     // 6. LOTO STATUS: 3-row non-C/B cards, right-rail [OPEN]/[VERIFIED] alignment with C/B cards, centered 48-56px [✕], blank-location Row 1 pill, and matching LOTO (N) hairline
@@ -259,7 +328,10 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await page.click("#btn-loto-form-toggle");
     await page.selectOption("#page-loto select", "valve");
     await page.fill("#loto-location-input", "LEFT W/W");
-    await page.fill("#loto-desc-input", "THRUST REVERSER ISOLATION VALVE LOCKOUT PIN AND HYDRAULIC SHUTOFF COLLAR INSTALLED FOR BORESCOPE ACCESS");
+    await page.fill(
+      "#loto-desc-input",
+      "THRUST REVERSER ISOLATION VALVE LOCKOUT PIN AND HYDRAULIC SHUTOFF COLLAR INSTALLED FOR BORESCOPE ACCESS"
+    );
     await page.click("#btn-loto-save");
 
     await page.click("#btn-loto-form-toggle");
@@ -280,7 +352,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         )
           .find((b) => b.getBoundingClientRect().width > 0)!
           .getBoundingClientRect();
-        const nonCbWraps = Array.from(document.querySelectorAll<HTMLElement>("#page-loto .loto-row-wrap:not(.cb-row-wrap)"));
+        const nonCbWraps = Array.from(
+          document.querySelectorAll<HTMLElement>("#page-loto .loto-row-wrap:not(.cb-row-wrap)")
+        );
         const [valveWrap, tagWrap] = [nonCbWraps[0]!, nonCbWraps[1]!];
         const vCard = valveWrap.querySelector<HTMLElement>(".loto-card")!;
         const vDel = valveWrap.querySelector<HTMLElement>(".loto-del-x")!.getBoundingClientRect();
@@ -288,17 +362,27 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
         const vTop = vCard.querySelector<HTMLElement>(".loto-card-top")!.getBoundingClientRect();
         const vPill = vCard.querySelector<HTMLElement>(".loto-type-pill")!.getBoundingClientRect();
         const vDesc = vCard.querySelector<HTMLElement>(".loto-card-title")!.getBoundingClientRect();
-        const vFoot = vCard.querySelector<HTMLElement>(".loto-card-footer")!.getBoundingClientRect();
+        const vFoot = vCard
+          .querySelector<HTMLElement>(".loto-card-footer")!
+          .getBoundingClientRect();
         const vMeta = vCard.querySelector<HTMLElement>(".loto-card-meta")!;
-        const vBadge = vCard.querySelector<HTMLElement>(".loto-state-badge")!.getBoundingClientRect();
-        const tagPill = tagWrap.querySelector<HTMLElement>(".loto-type-pill")!.getBoundingClientRect();
-        const tagBadge = tagWrap.querySelector<HTMLElement>(".loto-state-badge")!.getBoundingClientRect();
+        const vBadge = vCard
+          .querySelector<HTMLElement>(".loto-state-badge")!
+          .getBoundingClientRect();
+        const tagPill = tagWrap
+          .querySelector<HTMLElement>(".loto-type-pill")!
+          .getBoundingClientRect();
+        const tagBadge = tagWrap
+          .querySelector<HTMLElement>(".loto-state-badge")!
+          .getBoundingClientRect();
 
         return {
           threeRowOrder: vTop.bottom <= vDesc.top + 2 && vDesc.bottom <= vFoot.top + 2,
           valveTallMultiLine: vCardRect.height > 72,
           delHeight: vDel.height,
-          delCenterDelta: Math.abs((vDel.top + vDel.bottom) / 2 - (vCardRect.top + vCardRect.bottom) / 2),
+          delCenterDelta: Math.abs(
+            (vDel.top + vDel.bottom) / 2 - (vCardRect.top + vCardRect.bottom) / 2
+          ),
           rightRailScanDelta: Math.max(
             Math.abs(vBadge.right - cbBadge.right),
             Math.abs(tagBadge.right - cbBadge.right),
@@ -306,7 +390,9 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
             Math.abs(tagPill.right - tagBadge.right)
           ),
           metaText: vMeta.textContent ?? "",
-          devHeadBorderB: getComputedStyle(document.querySelector<HTMLElement>("#page-loto .loto-dev-group-head")!).borderBottomWidth
+          devHeadBorderB: getComputedStyle(
+            document.querySelector<HTMLElement>("#page-loto .loto-dev-group-head")!
+          ).borderBottomWidth
         };
       });
 
@@ -328,16 +414,21 @@ test.describe("DownLock HUD Build Queue #38B — UI/UX Standards v2.4.1 & Locked
     await page.click("#btn-ac-closeout");
     await page.locator(".modal-box button", { hasText: "CLOSE OUT" }).click();
     await page.click("#rail-btn-profile");
-    const historyCard = page.locator(".profile-collapsible-card", { hasText: "LOCAL WORK HISTORY" });
+    const historyCard = page.locator(".profile-collapsible-card", {
+      hasText: "LOCAL WORK HISTORY"
+    });
     await historyCard.locator(".history-date-head").first().click();
-    const entryMeta = (await historyCard.locator(".history-entry-meta").first().textContent()) ?? "";
+    const entryMeta =
+      (await historyCard.locator(".history-entry-meta").first().textContent()) ?? "";
     expect(entryMeta).toMatch(/\b\d{2}:\d{2}\b/);
     expect(entryMeta).not.toMatch(/Z\b/);
     await historyCard.locator(".history-entry-head", { hasText: "N8918Q" }).click();
     const recapBody = historyCard.locator(".history-recap-body").first();
     await expect(recapBody).not.toContainText(/\bUTC\b/);
     await recapBody.locator(".history-recap-copy-btn").click();
-    const copiedText = await page.evaluate(() => (window as Window & { __lastCopiedText?: string }).__lastCopiedText ?? "");
+    const copiedText = await page.evaluate(
+      () => (window as Window & { __lastCopiedText?: string }).__lastCopiedText ?? ""
+    );
     expect(copiedText).toMatch(/OPENED AT \/ CLOSED AT: \d{4}-\d{2}-\d{2} \d{2}:\d{2} ->/);
     expect(copiedText).not.toMatch(/\d{2}:\d{2}Z/);
     expect(copiedText).not.toMatch(/\bUTC\b/);

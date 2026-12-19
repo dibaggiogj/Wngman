@@ -1,17 +1,25 @@
 import {
-  cleanMechanicCallsign, getSuppressedTimerIdsForTail, sanitizeAircraftTimers,
-  sanitizeCowlDoorMetaMap, type SyncedItemAttribution
+  cleanMechanicCallsign,
+  getSuppressedTimerIdsForTail,
+  sanitizeAircraftTimers,
+  sanitizeCowlDoorMetaMap,
+  type SyncedItemAttribution
 } from "@entities/aircraft/timers-attribution";
 import { sortChecklistNotes, type ChecklistNoteItem } from "@entities/home-workspace/store";
 import {
-  normalizeAircraftArea, normalizeAircraftBoardStatus, sanitizeAircraftStatusReason
+  normalizeAircraftArea,
+  normalizeAircraftBoardStatus,
+  sanitizeAircraftStatusReason
 } from "@entities/live-board/model";
 import { IDB_STORES } from "@shared/config/constants";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { idbGet, idbPut } from "@shared/storage/idb";
 import type {
-  AircraftLotoItem, AircraftSyncedSnapshot, AircraftTabRecord, CowlDoorState
+  AircraftLotoItem,
+  AircraftSyncedSnapshot,
+  AircraftTabRecord,
+  CowlDoorState
 } from "./model";
 
 export const OUTBOX_PREFS_KEY = "ac_sync_outbox_v1";
@@ -69,7 +77,8 @@ let outboxLoadPromise: Promise<void> | null = null;
 let persistChain: Promise<void> = Promise.resolve();
 
 const emptyDeleted = (): AircraftDeletedIds => ({ loto: [], timers: [], notes: [], cowls: {} });
-const isProto = (k: string): boolean => k === "__proto__" || k === "constructor" || k === "prototype";
+const isProto = (k: string): boolean =>
+  k === "__proto__" || k === "constructor" || k === "prototype";
 const normTail = (t: string): string => t.trim().toUpperCase();
 
 export function clearAircraftOutboxMemory(): void {
@@ -128,12 +137,16 @@ function mergeIds(base: readonly string[], delta?: readonly string[]): readonly 
   return out.slice(-MAX_TOMBSTONES);
 }
 
-function mergeDeleted(base: AircraftDeletedIds, delta?: AircraftDeletedIdsInput): AircraftDeletedIds {
+function mergeDeleted(
+  base: AircraftDeletedIds,
+  delta?: AircraftDeletedIdsInput
+): AircraftDeletedIds {
   if (!delta) return base;
   const cowls: Record<string, number> = { ...base.cowls };
   for (const [k, ts] of Object.entries(delta.cowls ?? {})) {
     const c = k.trim().slice(0, 48);
-    if (c && !isProto(c) && Number.isFinite(ts) && ts > 0) cowls[c] = Math.max(cowls[c] ?? 0, Math.floor(ts));
+    if (c && !isProto(c) && Number.isFinite(ts) && ts > 0)
+      cowls[c] = Math.max(cowls[c] ?? 0, Math.floor(ts));
   }
   return {
     loto: mergeIds(base.loto, delta.loto),
@@ -149,7 +162,9 @@ function persistOutbox(): void {
   const run = async (): Promise<void> => {
     try {
       await idbPut(IDB_STORES.PROFILE_PREFS, { key: OUTBOX_PREFS_KEY, entries });
-    } catch { /* ignore teardown race */ }
+    } catch {
+      /* ignore teardown race */
+    }
   };
   persistChain = persistChain.then(run, run);
 }
@@ -161,7 +176,11 @@ export async function loadDurableAircraftOutbox(): Promise<void> {
       for (const [k, entry] of Object.entries(stored?.entries ?? {})) {
         const tail = normTail(k);
         if (tail && !isProto(tail) && entry && !outboxByTail.has(tail)) {
-          outboxByTail.set(tail, { ...entry, tail, deletedIds: entry.deletedIds ?? emptyDeleted() });
+          outboxByTail.set(tail, {
+            ...entry,
+            tail,
+            deletedIds: entry.deletedIds ?? emptyDeleted()
+          });
         }
       }
     })
@@ -195,7 +214,9 @@ export const getAllDirtyDurableOutboxPatches = (): readonly DurableTailOutboxEnt
   Array.from(outboxByTail.values()).filter((e) => Boolean(e.dirtyPatch));
 
 export const getAllPendingDurableCloseouts = (): readonly DurablePendingCloseout[] =>
-  Array.from(outboxByTail.values()).map((e) => e.pendingCloseout).filter((c): c is DurablePendingCloseout => Boolean(c));
+  Array.from(outboxByTail.values())
+    .map((e) => e.pendingCloseout)
+    .filter((c): c is DurablePendingCloseout => Boolean(c));
 
 export function recordDurableOutboxPatch(
   snapshot: AircraftSyncedSnapshot,
@@ -224,7 +245,9 @@ export function recordDurableOutboxPatch(
 }
 
 export function acknowledgeDurableOutboxPatchSent(
-  tailRaw: string, sentMutationSeq: number, sentTurnId: string
+  tailRaw: string,
+  sentMutationSeq: number,
+  sentTurnId: string
 ): boolean {
   const tail = normTail(tailRaw);
   const cur = outboxByTail.get(tail);
@@ -264,10 +287,16 @@ export function recordDurableOutboxCloseout(closeout: DurablePendingCloseout): v
 export function acknowledgeDurableOutboxCloseoutSent(tailRaw: string, turnId: string): void {
   const tail = normTail(tailRaw);
   const cur = outboxByTail.get(tail);
-  if (!cur?.pendingCloseout || (turnId && cur.pendingCloseout.turnId && cur.pendingCloseout.turnId !== turnId)) return;
+  if (
+    !cur?.pendingCloseout ||
+    (turnId && cur.pendingCloseout.turnId && cur.pendingCloseout.turnId !== turnId)
+  )
+    return;
   if (!cur.dirtyPatch) outboxByTail.delete(tail);
   else {
-    const next: { -readonly [K in keyof DurableTailOutboxEntry]?: DurableTailOutboxEntry[K] } = { ...cur };
+    const next: { -readonly [K in keyof DurableTailOutboxEntry]?: DurableTailOutboxEntry[K] } = {
+      ...cur
+    };
     delete next.pendingCloseout;
     outboxByTail.set(tail, next as DurableTailOutboxEntry);
   }
@@ -292,7 +321,10 @@ export function clearDurableOutboxForTail(tailOrAircraftId: string): void {
   if (changed) persistOutbox();
 }
 
-export function synthesizeOrphanedCowlTitle(cardId: string, syncedDoors: readonly DoorCardDefinition[]): string {
+export function synthesizeOrphanedCowlTitle(
+  cardId: string,
+  syncedDoors: readonly DoorCardDefinition[]
+): string {
   const matched = syncedDoors.find((d) => d.id === cardId)?.label;
   if (matched) return matched.trim().toUpperCase();
   const eng = /^eng_?(\d+)_(fan_core|core|fan|single)$/i.exec(cardId);
@@ -300,16 +332,27 @@ export function synthesizeOrphanedCowlTitle(cardId: string, syncedDoors: readonl
     const r = eng[2]!.toLowerCase();
     return `ENG #${eng[1]} ${r === "fan" ? "FAN COWLS" : r === "single" ? "COWLS" : "FAN / CORE COWLS"}`;
   }
-  return cardId.replace(/^door_(?:custom_)?/i, "").replace(/[_-]+/g, " ").trim().toUpperCase() || cardId.toUpperCase();
+  return (
+    cardId
+      .replace(/^door_(?:custom_)?/i, "")
+      .replace(/[_-]+/g, " ")
+      .trim()
+      .toUpperCase() || cardId.toUpperCase()
+  );
 }
 
 const num = (v: unknown): number => Number(v) || 0;
 const asCowlState = (v: unknown): CowlDoorState =>
   v === "open" || v === "latched" ? v : "untouched";
 
-function pickCautionItem<T extends { readonly id: string; readonly done: boolean; readonly updatedAt?: number; readonly openedBy?: string }>(
-  l: T, r: T
-): T {
+function pickCautionItem<
+  T extends {
+    readonly id: string;
+    readonly done: boolean;
+    readonly updatedAt?: number;
+    readonly openedBy?: string;
+  }
+>(l: T, r: T): T {
   let win = num(r.updatedAt) >= num(l.updatedAt) ? r : l;
   let lose = win === r ? l : r;
   if (l.done !== r.done) {
@@ -323,8 +366,18 @@ function pickCautionItem<T extends { readonly id: string; readonly done: boolean
   return openedBy && !win.openedBy ? { ...win, openedBy } : win;
 }
 
-function mergeList<T extends { readonly id: string; readonly done: boolean; readonly updatedAt?: number; readonly openedBy?: string }>(
-  localList: readonly T[], remoteList: readonly T[] | undefined, deleted: ReadonlySet<string>, preferUnion: boolean
+function mergeList<
+  T extends {
+    readonly id: string;
+    readonly done: boolean;
+    readonly updatedAt?: number;
+    readonly openedBy?: string;
+  }
+>(
+  localList: readonly T[],
+  remoteList: readonly T[] | undefined,
+  deleted: ReadonlySet<string>,
+  preferUnion: boolean
 ): T[] {
   if (!Array.isArray(remoteList)) return localList.filter((i) => !deleted.has(i.id));
   const lMap = new Map(localList.map((i) => [i.id, i] as const));
@@ -348,21 +401,28 @@ function mergeList<T extends { readonly id: string; readonly done: boolean; read
 }
 
 export function mergeClientSnapshotWithCautionBias(
-  local: AircraftTabRecord, remote: Partial<AircraftSyncedSnapshot>
+  local: AircraftTabRecord,
+  remote: Partial<AircraftSyncedSnapshot>
 ): AircraftTabRecord {
   const outbox = getDurableOutboxEntry(local.tail);
-  const sameTurn = Boolean(outbox && (!outbox.turnId || !local.turnId || outbox.turnId === local.turnId));
+  const sameTurn = Boolean(
+    outbox && (!outbox.turnId || !local.turnId || outbox.turnId === local.turnId)
+  );
   const remoteTurnStr = typeof remote.turnId === "string" ? remote.turnId.trim() : "";
   const remoteSameTurn = !remoteTurnStr || !local.turnId || remoteTurnStr === local.turnId;
   const localTomb = sameTurn && outbox ? outbox.deletedIds : emptyDeleted();
-  const tomb = remoteSameTurn && remote.deletedIds ? mergeDeleted(localTomb, remote.deletedIds) : localTomb;
+  const tomb =
+    remoteSameTurn && remote.deletedIds ? mergeDeleted(localTomb, remote.deletedIds) : localTomb;
   const dirty = Boolean(local.dirtySync || (sameTurn && outbox?.dirtyPatch));
   const doorMap = new Map<string, DoorCardDefinition>();
   for (const d of local.syncedDoors) doorMap.set(d.id, d);
   for (const d of remote.syncedDoors ?? []) if (d?.id && d?.label) doorMap.set(d.id, d);
 
   const boardStatus = normalizeAircraftBoardStatus(remote.boardStatus ?? local.boardStatus);
-  const supTimers = new Set<string>([...(getSuppressedTimerIdsForTail(local.tail) ?? []), ...tomb.timers]);
+  const supTimers = new Set<string>([
+    ...(getSuppressedTimerIdsForTail(local.tail) ?? []),
+    ...tomb.timers
+  ]);
   let timers = sanitizeAircraftTimers(local.timers, supTimers);
   if (Array.isArray(remote.timers)) {
     const rTimers = sanitizeAircraftTimers(remote.timers, supTimers);
@@ -374,11 +434,15 @@ export function mergeClientSnapshotWithCautionBias(
   }
 
   const lMetaMap = sanitizeCowlDoorMetaMap(local.cowlDoorMeta);
-  const rMetaMap = remote.cowlDoorMeta && typeof remote.cowlDoorMeta === "object" ? sanitizeCowlDoorMetaMap(remote.cowlDoorMeta) : {};
+  const rMetaMap =
+    remote.cowlDoorMeta && typeof remote.cowlDoorMeta === "object"
+      ? sanitizeCowlDoorMetaMap(remote.cowlDoorMeta)
+      : {};
   const cowlDoorStates: Record<string, CowlDoorState> = {};
   const cowlDoorMeta: Record<string, SyncedItemAttribution> = {};
 
-  const rCowls = remote.cowlDoorStates && typeof remote.cowlDoorStates === "object" ? remote.cowlDoorStates : {};
+  const rCowls =
+    remote.cowlDoorStates && typeof remote.cowlDoorStates === "object" ? remote.cowlDoorStates : {};
   for (const k of new Set([...Object.keys(local.cowlDoorStates), ...Object.keys(rCowls)])) {
     if (!k || isProto(k)) continue;
     const lS = asCowlState(local.cowlDoorStates[k]);
@@ -399,7 +463,12 @@ export function mergeClientSnapshotWithCautionBias(
         meta = (latchedWins ? !lOpen : lOpen) ? (lM ?? rM) : (rM ?? lM);
       } else meta = tsR >= tsL ? (rM ?? lM) : (lM ?? rM);
     } else if (lS !== "untouched" && rS === "untouched") {
-      if (!(hasRemoteKey && rRaw === "untouched" && tsR > 0 && (lS === "open" ? tsR > tsL : tsR >= tsL))) {
+      if (!(
+        hasRemoteKey &&
+        rRaw === "untouched" &&
+        tsR > 0 &&
+        (lS === "open" ? tsR > tsL : tsR >= tsL)
+      )) {
         state = lS;
         meta = lM;
       } else meta = undefined;
@@ -410,26 +479,42 @@ export function mergeClientSnapshotWithCautionBias(
       cowlDoorStates[k] = state;
       const openedBy = meta?.openedBy || lM?.openedBy || rM?.openedBy;
       const etopsSignificant =
-        state === "open" && Boolean(meta?.etopsSignificant || lM?.etopsSignificant || rM?.etopsSignificant);
-      const attr: { -readonly [K in keyof SyncedItemAttribution]?: SyncedItemAttribution[K] } = { ...meta };
+        state === "open" &&
+        Boolean(meta?.etopsSignificant || lM?.etopsSignificant || rM?.etopsSignificant);
+      const attr: { -readonly [K in keyof SyncedItemAttribution]?: SyncedItemAttribution[K] } = {
+        ...meta
+      };
       delete attr.etopsSignificant;
       if (openedBy) attr.openedBy = openedBy;
       if (etopsSignificant) attr.etopsSignificant = true;
-      if (attr.openedBy || attr.updatedBy || attr.updatedAt !== undefined || attr.etopsSignificant) {
+      if (
+        attr.openedBy ||
+        attr.updatedBy ||
+        attr.updatedAt !== undefined ||
+        attr.etopsSignificant
+      ) {
         cowlDoorMeta[k] = attr;
       }
     }
   }
 
   const localLotoById = new Map(local.loto.map((i) => [i.id, i] as const));
-  const mergedLoto = mergeList<AircraftLotoItem>(local.loto, remote.loto, new Set(tomb.loto), dirty).map((item) =>
-    !item.etopsSignificant && (item.custom?._ETOPS_SIG === "1" || localLotoById.get(item.id)?.etopsSignificant)
+  const mergedLoto = mergeList<AircraftLotoItem>(
+    local.loto,
+    remote.loto,
+    new Set(tomb.loto),
+    dirty
+  ).map((item) =>
+    !item.etopsSignificant &&
+    (item.custom?._ETOPS_SIG === "1" || localLotoById.get(item.id)?.etopsSignificant)
       ? { ...item, etopsSignificant: true }
       : item
   );
 
-  const up = (v: string | undefined, fb: string): string => (v !== undefined ? String(v).toUpperCase() : fb);
-  const turnId = typeof remote.turnId === "string" && remote.turnId.trim() ? remote.turnId.trim() : local.turnId;
+  const up = (v: string | undefined, fb: string): string =>
+    v !== undefined ? String(v).toUpperCase() : fb;
+  const turnId =
+    typeof remote.turnId === "string" && remote.turnId.trim() ? remote.turnId.trim() : local.turnId;
   return {
     ...local,
     ...(turnId ? { turnId } : {}),
@@ -437,9 +522,15 @@ export function mergeClientSnapshotWithCautionBias(
     etops: remote.etops !== undefined ? Boolean(remote.etops) : local.etops,
     area: normalizeAircraftArea(remote.area ?? local.area),
     boardStatus,
-    statusReason: sanitizeAircraftStatusReason(remote.statusReason ?? local.statusReason, boardStatus),
+    statusReason: sanitizeAircraftStatusReason(
+      remote.statusReason ?? local.statusReason,
+      boardStatus
+    ),
     statusUpdatedBy: up(remote.statusUpdatedBy, local.statusUpdatedBy ?? ""),
-    statusUpdatedAt: remote.statusUpdatedAt !== undefined ? num(remote.statusUpdatedAt) : num(local.statusUpdatedAt),
+    statusUpdatedAt:
+      remote.statusUpdatedAt !== undefined
+        ? num(remote.statusUpdatedAt)
+        : num(local.statusUpdatedAt),
     flight: up(remote.flight, local.flight),
     arrivalStation: up(remote.arrivalStation, local.arrivalStation),
     gate: up(remote.gate, local.gate),
@@ -452,7 +543,9 @@ export function mergeClientSnapshotWithCautionBias(
     cowlDoorMeta,
     openedHistory: Array.from(new Set([...local.openedHistory, ...(remote.openedHistory ?? [])])),
     syncedDoors: Array.from(doorMap.values()),
-    notes: sortChecklistNotes(mergeList<ChecklistNoteItem>(local.notes, remote.notes, new Set(tomb.notes), dirty)),
+    notes: sortChecklistNotes(
+      mergeList<ChecklistNoteItem>(local.notes, remote.notes, new Set(tomb.notes), dirty)
+    ),
     lastActionAt: Math.max(num(local.lastActionAt), num(remote.lastActionAt)) || local.updatedAt,
     updatedAt: Math.max(local.updatedAt, num(remote.updatedAt) || Date.now())
   };

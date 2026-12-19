@@ -16,9 +16,7 @@ import { downloadBlobWithTtl } from "@shared/ui/file-share";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
 
 function buildSpaceQrPayload(space: PortalSpaceDto): string {
-  return space.crewToken
-    ? encodeCrewInviteQrPayload(space.crewToken, "", space.groupId)
-    : "";
+  return space.crewToken ? encodeCrewInviteQrPayload(space.crewToken, "", space.groupId) : "";
 }
 
 function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
@@ -75,11 +73,7 @@ async function exportHighResSpaceQrPng(
   showToast("IMAGE CLIPBOARD BLOCKED — USE SAVE QR PNG", "info");
 }
 
-function printBwWallFlyer(
-  flyerSheet: HTMLElement,
-  orgName: string,
-  space: PortalSpaceDto
-): void {
+function printBwWallFlyer(flyerSheet: HTMLElement, orgName: string, space: PortalSpaceDto): void {
   const payload = buildSpaceQrPayload(space);
   if (!payload) {
     showToast("QR TOKEN UNAVAILABLE", "error");
@@ -87,11 +81,7 @@ function printBwWallFlyer(
   }
   flyerSheet.textContent = "";
   const heading = portalEl("h1", undefined, `${orgName} — DOWNLOCK HUD CREW ACCESS`);
-  const sub = portalEl(
-    "h2",
-    "slashed-nums",
-    `${space.label} • REV #${space.activeVersion}`
-  );
+  const sub = portalEl("h2", "slashed-nums", `${space.label} • REV #${space.activeVersion}`);
   const qrCanvas = document.createElement("canvas");
   renderQrToCanvas(payload, qrCanvas, 320);
   const steps = portalEl(
@@ -99,11 +89,7 @@ function printBwWallFlyer(
     undefined,
     "1. OPEN DOWNLOCKHUD.APP  •  2. TAP CREW LOBBIES -> SCAN CREW QR"
   );
-  const codeLine = portalEl(
-    "div",
-    "slashed-nums",
-    `MANUAL BACKUP CODE: ${space.backupCode}`
-  );
+  const codeLine = portalEl("div", "slashed-nums", `MANUAL BACKUP CODE: ${space.backupCode}`);
   flyerSheet.append(heading, sub, qrCanvas, steps, codeLine);
 
   document.body.classList.add("portal-printing-flyer");
@@ -134,11 +120,7 @@ export function renderPortalSpacesTab(params: {
 
   if (boot.spaces.length === 0) {
     host.appendChild(
-      portalEl(
-        "div",
-        "portal-card",
-        "NO STATION CREW SPACES ASSIGNED TO YOUR PORTAL ACCOUNT."
-      )
+      portalEl("div", "portal-card", "NO STATION CREW SPACES ASSIGNED TO YOUR PORTAL ACCOUNT.")
     );
   } else {
     const grid = portalEl("div", "portal-grid-cards", undefined, "portal-spaces-grid");
@@ -147,20 +129,14 @@ export function renderPortalSpacesTab(params: {
       card.dataset.spaceId = sp.groupId;
 
       const head = portalEl("div", "portal-card-head");
-      head.appendChild(
-        portalEl("h3", "portal-card-title", `${sp.label} (${sp.groupId})`)
-      );
+      head.appendChild(portalEl("h3", "portal-card-title", `${sp.label} (${sp.groupId})`));
 
       const pillWrap = portalEl("div", "portal-actions-row");
       if (sp.freezeNewScans) {
         pillWrap.appendChild(portalEl("span", "portal-pill-frozen", "NEW SCANS BLOCKED"));
       } else if (sp.graceVersion && sp.graceExpiresAt && sp.graceExpiresAt > Date.now()) {
         pillWrap.appendChild(
-          portalEl(
-            "span",
-            "portal-pill-grace slashed-nums",
-            `7D GRACE (REV #${sp.graceVersion})`
-          )
+          portalEl("span", "portal-pill-grace slashed-nums", `7D GRACE (REV #${sp.graceVersion})`)
         );
       } else {
         pillWrap.appendChild(portalEl("span", "portal-pill-nominal", sp.status));
@@ -274,10 +250,7 @@ export function renderPortalSpacesTab(params: {
             diagnosticScope: "PORTAL_SPACE_FREEZE"
           })
             .then(() => {
-              showToast(
-                nextFrozen ? "NEW QR SCANS BLOCKED" : "NEW QR SCANS ENABLED",
-                "success"
-              );
+              showToast(nextFrozen ? "NEW QR SCANS BLOCKED" : "NEW QR SCANS ENABLED", "success");
               onReload();
             })
             .catch((err: unknown) => {

@@ -13,19 +13,11 @@ import {
   type PhoneContactRecord,
   type QuickLinkRecord
 } from "@entities/docs/phone-links";
-import {
-  makeLibBtn,
-  makeLibEl,
-  makeLibFieldGroup
-} from "@pages/library/doc-editor-modal";
+import { makeLibBtn, makeLibEl, makeLibFieldGroup } from "@pages/library/doc-editor-modal";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { setNonLoginAutofillOff } from "@shared/ui/dom";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 const makeBtn = (id: string, cls: string, label: string, onClick: () => void) =>
@@ -33,7 +25,11 @@ const makeBtn = (id: string, cls: string, label: string, onClick: () => void) =>
 const makeFieldGroup = <T extends HTMLElement>(lbl: string, id: string, ctrl: T) =>
   makeLibFieldGroup(lbl, ctrl, id);
 
-function createProseDescriptionTextarea(id: string, initialValue: string, placeholder: string): HTMLTextAreaElement {
+function createProseDescriptionTextarea(
+  id: string,
+  initialValue: string,
+  placeholder: string
+): HTMLTextAreaElement {
   const ta = makeLibEl("textarea", "lib-prose-textarea", undefined, id);
   ta.maxLength = MAX_QUICK_ITEM_DESC_LEN;
   ta.placeholder = placeholder;
@@ -177,12 +173,18 @@ function openQuickEntryEditorModal(
         isPhone ? "E.G., 24/7 MX CONTROL & PARTS DESK" : "E.G., ADS, MMEL & REGULATORY LOOKUP"
       );
 
-      const errEl = makeLibEl("div", "lib-form-err hidden", undefined, isPhone ? "phone-editor-err" : "link-editor-err");
+      const errEl = makeLibEl(
+        "div",
+        "lib-form-err hidden",
+        undefined,
+        isPhone ? "phone-editor-err" : "link-editor-err"
+      );
       const clearErr = (): void => {
         errEl.classList.add("hidden");
         errEl.textContent = "";
       };
-      for (const el of [primaryInput, secondaryInput, descInput]) el.addEventListener("input", clearErr);
+      for (const el of [primaryInput, secondaryInput, descInput])
+        el.addEventListener("input", clearErr);
 
       const sigOf = (a: string, b: string, c: string) =>
         JSON.stringify([a.trim().toUpperCase(), b.trim(), c.trim()]);
@@ -202,11 +204,19 @@ function openQuickEntryEditorModal(
             try {
               const res = isPhone
                 ? await savePhoneContact(
-                    { name: primaryInput.value, number: secondaryInput.value, description: descInput.value },
+                    {
+                      name: primaryInput.value,
+                      number: secondaryInput.value,
+                      description: descInput.value
+                    },
                     existing?.id
                   )
                 : await saveQuickLink(
-                    { title: primaryInput.value, url: secondaryInput.value, description: descInput.value },
+                    {
+                      title: primaryInput.value,
+                      url: secondaryInput.value,
+                      description: descInput.value
+                    },
                     existing?.id
                   );
               if (!res.ok) {
@@ -251,18 +261,22 @@ export function openPhoneContactEditorModal(
   existing?: PhoneContactRecord,
   onSaved?: (record: PhoneContactRecord) => void
 ): void {
-  openQuickEntryEditorModal("phone", existing, onSaved as
-    | ((record: PhoneContactRecord | QuickLinkRecord) => void)
-    | undefined);
+  openQuickEntryEditorModal(
+    "phone",
+    existing,
+    onSaved as ((record: PhoneContactRecord | QuickLinkRecord) => void) | undefined
+  );
 }
 
 export function openQuickLinkEditorModal(
   existing?: QuickLinkRecord,
   onSaved?: (record: QuickLinkRecord) => void
 ): void {
-  openQuickEntryEditorModal("link", existing, onSaved as
-    | ((record: PhoneContactRecord | QuickLinkRecord) => void)
-    | undefined);
+  openQuickEntryEditorModal(
+    "link",
+    existing,
+    onSaved as ((record: PhoneContactRecord | QuickLinkRecord) => void) | undefined
+  );
 }
 
 function openQuickItemActionsSheet(
@@ -307,7 +321,12 @@ function openQuickItemActionsSheet(
       if (isPhone) {
         const telHref = buildSafeTelHref(secondary);
         if (telHref.startsWith("tel:")) {
-          const callLink = makeLibEl("a", "btn-primary btn-full lib-sheet-call-link", "CALL", "btn-phone-sheet-call");
+          const callLink = makeLibEl(
+            "a",
+            "btn-primary btn-full lib-sheet-call-link",
+            "CALL",
+            "btn-phone-sheet-call"
+          );
           callLink.href = telHref;
           callLink.addEventListener("click", handle.close);
           list.appendChild(callLink);

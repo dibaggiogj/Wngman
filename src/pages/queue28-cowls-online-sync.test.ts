@@ -144,15 +144,9 @@ describe("Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap Online Crew Sync L
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const body =
-        typeof init?.body === "string"
-          ? (JSON.parse(init.body) as Record<string, unknown>)
-          : {};
+        typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
 
       if (url.includes("/api/room/ws-ticket")) {
         return new Response(
@@ -382,8 +376,7 @@ describe("Build Queue #28 (Q28.1) — COWLS / DOORS Rapid-Tap Online Crew Sync L
     await updateProfile({
       myFleets: { commercialEnabled: true, gaEnabled: false, fleets: ["737-800"] }
     });
-    const etopsAc = (await openOrFocusAircraftTab("N801ET", { autoFetchFlight: false }))
-      .aircraft!;
+    const etopsAc = (await openOrFocusAircraftTab("N801ET", { autoFetchFlight: false })).aircraft!;
     await applyRemoteAircraftPatch("N801ET", "KDAL", {
       turnId: etopsAc.turnId,
       fleet: "737-800",

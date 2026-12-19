@@ -31,9 +31,7 @@ export function notifyWeatherPageAlertsBridgeChanged(): void {
   }
 }
 
-export function subscribeWeatherPageAlertsBridge(
-  listener: () => void
-): () => void {
+export function subscribeWeatherPageAlertsBridge(listener: () => void): () => void {
   bridgeListeners.add(listener);
   return (): void => {
     bridgeListeners.delete(listener);

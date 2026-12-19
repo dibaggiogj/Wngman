@@ -37,11 +37,7 @@ import {
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { downloadBlobWithTtl } from "@shared/ui/file-share";
 import { createStatusSilhouette } from "@shared/ui/icons";
-import {
-  openCustomModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export interface OpenStudioCompleteAuditModalOptions {
   readonly proposedSlot: StudioAuditZipSlot;
@@ -57,9 +53,7 @@ export interface OpenStudioCompleteAuditModalOptions {
 
 type AuditResultChoice = "pass" | "fail" | null;
 
-export function openStudioCompleteAuditModal(
-  options: OpenStudioCompleteAuditModalOptions
-): void {
+export function openStudioCompleteAuditModal(options: OpenStudioCompleteAuditModalOptions): void {
   const {
     proposedSlot,
     proposedSnap,
@@ -70,8 +64,7 @@ export function openStudioCompleteAuditModal(
     reviewedCount,
     activePack
   } = options;
-  const archiveBytes =
-    proposedSlot.archiveBytes ?? proposedSnap.binaryHolder.archiveBytes;
+  const archiveBytes = proposedSlot.archiveBytes ?? proposedSnap.binaryHolder.archiveBytes;
   if (!archiveBytes) {
     showToast("RELOAD PROPOSED .ZIP BEFORE COMPLETING AUDIT", "error", TOAST_NOTICE_MS);
     return;
@@ -156,14 +149,18 @@ export function openStudioCompleteAuditModal(
         "E.G., J. CARTER • EMP #48210"
       );
 
-      const portalStatus = buildStudioPortalSigningStatusBar(auditedByIn, () =>
-        syncFormState()
-      );
+      const portalStatus = buildStudioPortalSigningStatusBar(auditedByIn, () => syncFormState());
 
-      const findingsIn = studioEl("textarea", "sentence-case", undefined, "inp-studio-audit-findings");
+      const findingsIn = studioEl(
+        "textarea",
+        "sentence-case",
+        undefined,
+        "inp-studio-audit-findings"
+      );
       findingsIn.rows = 3;
       findingsIn.maxLength = 600;
-      findingsIn.placeholder = "Optional approval notes, or required defect punch list when rejecting...";
+      findingsIn.placeholder =
+        "Optional approval notes, or required defect punch list when rejecting...";
 
       const findingsCue = studioEl(
         "div",
@@ -212,13 +209,10 @@ export function openStudioCompleteAuditModal(
         const cleanFindings = sanitizeReleaseNotesText(findingsIn.value);
 
         if (selectedResult === "pass") {
-          submitBtn.textContent = isSubmitting
-            ? "SIGNING .ZIP..."
-            : "APPROVE & EXPORT .ZIP";
+          submitBtn.textContent = isSubmitting ? "SIGNING .ZIP..." : "APPROVE & EXPORT .ZIP";
           submitBtn.className = "btn-primary";
           findingsCue.textContent = "Findings note is optional on PASS — APPROVE.";
-          const passReady =
-            !isSubmitting && canPassByReviewGate && cleanBy.length >= 2;
+          const passReady = !isSubmitting && canPassByReviewGate && cleanBy.length >= 2;
           submitBtn.disabled = !passReady;
           if (passReady) submitBtn.removeAttribute("aria-disabled");
           else submitBtn.setAttribute("aria-disabled", "true");
@@ -227,8 +221,7 @@ export function openStudioCompleteAuditModal(
           submitBtn.className = "btn-danger";
           findingsCue.textContent =
             "Findings are required on FAIL — REJECT so the defect punch list returns clearly to the Creator.";
-          const failReady =
-            !isSubmitting && cleanBy.length >= 2 && cleanFindings.length >= 3;
+          const failReady = !isSubmitting && cleanBy.length >= 2 && cleanFindings.length >= 3;
           submitBtn.disabled = !failReady;
           if (failReady) submitBtn.removeAttribute("aria-disabled");
           else submitBtn.setAttribute("aria-disabled", "true");
@@ -237,8 +230,7 @@ export function openStudioCompleteAuditModal(
           submitBtn.className = "btn-primary";
           submitBtn.disabled = true;
           submitBtn.setAttribute("aria-disabled", "true");
-          findingsCue.textContent =
-            "Select PASS — APPROVE or FAIL — REJECT above.";
+          findingsCue.textContent = "Select PASS — APPROVE or FAIL — REJECT above.";
         }
       };
 
@@ -249,10 +241,7 @@ export function openStudioCompleteAuditModal(
           return;
         }
         inlineErr.classList.remove("hidden");
-        inlineErr.append(
-          createStatusSilhouette("warning"),
-          document.createTextNode(msg)
-        );
+        inlineErr.append(createStatusSilhouette("warning"), document.createTextNode(msg));
       };
 
       const handleSubmit = async (): Promise<void> => {
@@ -387,19 +376,13 @@ export function openStudioCompleteAuditModal(
           );
 
           guard.closeCleanly();
-          showToast(
-            `AUDIT APPROVED • EXPORTED ${approvedFileName}`,
-            "success",
-            TOAST_NOTICE_MS
-          );
+          showToast(`AUDIT APPROVED • EXPORTED ${approvedFileName}`, "success", TOAST_NOTICE_MS);
         } catch (err: unknown) {
           handlePortalAuthFailure(err);
           portalStatus.refresh();
           isSubmitting = false;
           syncFormState();
-          setInlineError(
-            err instanceof Error ? err.message : "UNABLE TO SIGN APPROVED .ZIP"
-          );
+          setInlineError(err instanceof Error ? err.message : "UNABLE TO SIGN APPROVED .ZIP");
         }
       };
 
@@ -421,11 +404,7 @@ export function openStudioCompleteAuditModal(
         portalStatus.barEl,
         resultField,
         unreviewedNotice,
-        buildStudioLabeledField(
-          "AUDITED BY (NAME / EMP #)",
-          auditedByIn.id,
-          auditedByIn
-        ),
+        buildStudioLabeledField("AUDITED BY (NAME / EMP #)", auditedByIn.id, auditedByIn),
         buildStudioLabeledField("FINDINGS", findingsIn.id, findingsIn),
         findingsCue,
         inlineErr,

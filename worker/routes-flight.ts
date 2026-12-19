@@ -1,8 +1,4 @@
-import {
-  checkEdgeRateLimit,
-  verifyCrewRequest,
-  verifyDownLockToken
-} from "./auth";
+import { checkEdgeRateLimit, verifyCrewRequest, verifyDownLockToken } from "./auth";
 import { getCachedGroupPolicyMap } from "./crew-groups";
 import {
   checkQuotaBeforeFetch,
@@ -88,9 +84,7 @@ async function getOrFetchCoalescedFidsBoard(params: {
 }> {
   const { env, ctx, adminStub, adbCfg, settings, stationIcao, groupId, force } = params;
   const edgeCache = getEdgeCache();
-  const boardCacheReq = new Request(
-    buildEnvCacheUrl(env.APP_ENV, `fids-board/v3/${stationIcao}`)
-  );
+  const boardCacheReq = new Request(buildEnvCacheUrl(env.APP_ENV, `fids-board/v3/${stationIcao}`));
 
   if (!force && edgeCache) {
     const cachedBoard = await edgeCache.match(boardCacheReq);
@@ -214,25 +208,13 @@ export async function handleFlightLookupRoute(
       crewAuth.status === 503 || crewAuth.code === "CREW_INVITE_NOT_SESSION"
         ? crewAuth.code
         : "CREW_TOKEN_REVOKED";
-    return errorJson(
-      crewAuth.error,
-      code,
-      crewAuth.status,
-      request,
-      env.APP_ENV
-    );
+    return errorJson(crewAuth.error, code, crewAuth.status, request, env.APP_ENV);
   }
 
   const actorDevice = crewAuth.payload.deviceId!.trim().slice(0, 48);
   const rateKey = `flight:crew:${crewAuth.groupId}:${actorDevice}`;
   if (!checkEdgeRateLimit(rateKey, 45, 60_000)) {
-    return errorJson(
-      "RATE LIMIT EXCEEDED",
-      "RATE_LIMITED",
-      429,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
   const parsedQuery = FlightLookupQuerySchema.safeParse({
@@ -241,13 +223,7 @@ export async function handleFlightLookupRoute(
     force: url.searchParams.get("force") ?? undefined
   });
   if (!parsedQuery.success) {
-    return errorJson(
-      "INVALID US TAIL NUMBER",
-      "INVALID_TAIL",
-      400,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("INVALID US TAIL NUMBER", "INVALID_TAIL", 400, request, env.APP_ENV);
   }
 
   const tail = parsedQuery.data.tail;
@@ -311,10 +287,7 @@ export async function handleFlightLookupRoute(
   const settings = await getCachedApiSettings(env, nowMs);
   const edgeCache = getEdgeCache();
   const tailCacheReq = new Request(
-    buildEnvCacheUrl(
-      env.APP_ENV,
-      `flight/v3/${settings.provider}/${stationIcao}/${tail}`
-    )
+    buildEnvCacheUrl(env.APP_ENV, `flight/v3/${settings.provider}/${stationIcao}/${tail}`)
   );
   const forceKey = `${envKey}:${settings.provider}:${stationIcao}:${tail}`;
   const lastForcedAt = tailForceCooldownMap.get(forceKey) ?? 0;
@@ -324,16 +297,9 @@ export async function handleFlightLookupRoute(
   if ((!force || withinForceCooldown) && edgeCache) {
     const hit = await edgeCache.match(tailCacheReq);
     if (hit) {
-      const cachedPayload = (await hit.json().catch(() => null)) as
-        | Record<string, unknown>
-        | null;
+      const cachedPayload = (await hit.json().catch(() => null)) as Record<string, unknown> | null;
       if (cachedPayload && typeof cachedPayload === "object") {
-        return jsonResponse(
-          { ...cachedPayload, cached: true },
-          200,
-          request,
-          env.APP_ENV
-        );
+        return jsonResponse({ ...cachedPayload, cached: true }, 200, request, env.APP_ENV);
       }
     }
   }
@@ -375,11 +341,7 @@ export async function handleFlightLookupRoute(
           if (boardRes.fetchedUpstream && minIntervalMs > 0) {
             await sleepMs(minIntervalMs);
           }
-          const allowedTail = await checkQuotaBeforeFetch(
-            adminStub,
-            2,
-            crewAuth.groupId
-          );
+          const allowedTail = await checkQuotaBeforeFetch(adminStub, 2, crewAuth.groupId);
           if (!allowedTail) {
             capExceeded = true;
           } else {
@@ -388,12 +350,7 @@ export async function handleFlightLookupRoute(
             )}?withAircraftImage=false&withLocation=false`;
             const upTail = await fetchTimedJson(regUrl, adbCfg.headers);
             if (upTail.ok && Array.isArray(upTail.data)) {
-              await deductQuotaAfter2xx(
-                adminStub,
-                2,
-                "tail",
-                crewAuth.groupId
-              );
+              await deductQuotaAfter2xx(adminStub, 2, "tail", crewAuth.groupId);
               const legs = (upTail.data as Record<string, unknown>[]).map((f) =>
                 normalizeAdbLeg(f, stationIcao)
               );
@@ -429,8 +386,7 @@ export async function handleFlightLookupRoute(
   const responsePayload = {
     tail,
     flight: outcome.matched?.flight ?? "",
-    arrivalStation:
-      outcome.matched?.arrivalStation || toWorkerStation3(stationIcao),
+    arrivalStation: outcome.matched?.arrivalStation || toWorkerStation3(stationIcao),
     gate: outcome.matched?.gate ?? "",
     eta: outcome.matched?.eta ?? "",
     status:

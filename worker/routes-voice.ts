@@ -78,7 +78,9 @@ const SfuCloseTracksArraySchema = z
 
 function sanitizeSessionDescription(
   raw: unknown
-): { readonly ok: true; readonly value: SanitizedSdp | null } | { readonly ok: false; readonly code: string; readonly error: string } {
+):
+  | { readonly ok: true; readonly value: SanitizedSdp | null }
+  | { readonly ok: false; readonly code: string; readonly error: string } {
   if (raw === undefined || raw === null) {
     return { ok: true, value: null };
   }
@@ -131,11 +133,7 @@ export async function signSfuSessionProof(
     false,
     ["sign"]
   );
-  const sig = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    enc.encode(`sfu:${actorKey}:${sessionId}`)
-  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`sfu:${actorKey}:${sessionId}`));
   return bytesToHex(new Uint8Array(sig));
 }
 
@@ -145,16 +143,16 @@ export async function verifySfuSessionProof(
   sessionId: string,
   providedProof: unknown
 ): Promise<boolean> {
-  const candidate = String(providedProof ?? "").trim().toLowerCase();
+  const candidate = String(providedProof ?? "")
+    .trim()
+    .toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(candidate)) return false;
   const expected = await signSfuSessionProof(secret, actorKey, sessionId);
   if (!expected) return false;
   return timingSafeEqualStrings(candidate, expected);
 }
 
-export function normalizeHangarTurnIceServers(
-  rawIceServers: unknown
-): TurnIceServerEntry[] {
+export function normalizeHangarTurnIceServers(rawIceServers: unknown): TurnIceServerEntry[] {
   const entries = Array.isArray(rawIceServers)
     ? rawIceServers
     : rawIceServers && typeof rawIceServers === "object"
@@ -174,10 +172,8 @@ export function normalizeHangarTurnIceServers(
       : typeof item.urls === "string"
         ? [item.urls]
         : [];
-    const username =
-      typeof item.username === "string" ? item.username.trim() : "";
-    const credential =
-      typeof item.credential === "string" ? item.credential.trim() : "";
+    const username = typeof item.username === "string" ? item.username.trim() : "";
+    const credential = typeof item.credential === "string" ? item.credential.trim() : "";
 
     const tls443Urls = new Set<string>();
     for (const u of rawUrls) {
@@ -234,7 +230,10 @@ async function verifyRoomVoiceMembershipAndTracks(
   rawStation: unknown,
   rawRoomId: unknown,
   remoteTracks: readonly { readonly sessionId: string; readonly trackName: string }[]
-): Promise<{ readonly ok: true } | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string }> {
+): Promise<
+  | { readonly ok: true }
+  | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string }
+> {
   const station = normalizeWorkerStationIcao(String(rawStation ?? ""));
   const roomId = String(rawRoomId ?? "").trim();
   const scoped = buildScopedDoRoomId(actor.groupId, station, roomId);
@@ -263,12 +262,8 @@ async function verifyRoomVoiceMembershipAndTracks(
     return {
       ok: false,
       status: doRes.status || 403,
-      code:
-        typeof errBody.code === "string" ? errBody.code : "SFU_TRACK_FORBIDDEN",
-      error:
-        typeof errBody.error === "string"
-          ? errBody.error
-          : "VOICE ROOM AUTHORIZATION FAILED"
+      code: typeof errBody.code === "string" ? errBody.code : "SFU_TRACK_FORBIDDEN",
+      error: typeof errBody.error === "string" ? errBody.error : "VOICE ROOM AUTHORIZATION FAILED"
     };
   }
   return { ok: true };
@@ -317,13 +312,7 @@ export async function handleVoiceProxySubroutes(
   env: WorkerEnv
 ): Promise<Response> {
   if (!checkEdgeRateLimit(`voice:${actor.actorKey}`, 80, 60_000)) {
-    return errorJson(
-      "VOICE RATE LIMIT EXCEEDED",
-      "RATE_LIMITED",
-      429,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("VOICE RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
   }
 
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -352,9 +341,7 @@ export async function handleVoiceProxySubroutes(
     if (!roomCheck.ok) {
       return errorJson(
         roomCheck.error,
-        roomCheck.code === "VOICE_CALLER_NOT_IN_ROOM"
-          ? "TURN_ROOM_REQUIRED"
-          : roomCheck.code,
+        roomCheck.code === "VOICE_CALLER_NOT_IN_ROOM" ? "TURN_ROOM_REQUIRED" : roomCheck.code,
         roomCheck.status,
         request,
         env.APP_ENV
@@ -362,9 +349,7 @@ export async function handleVoiceProxySubroutes(
     }
 
     const turnTokenId = (env.TURN_TOKEN_ID ?? "").trim();
-    const turnApiToken = (env.TURN_API_TOKEN ?? "")
-      .trim()
-      .replace(/^Bearer\s+/i, "");
+    const turnApiToken = (env.TURN_API_TOKEN ?? "").trim().replace(/^Bearer\s+/i, "");
 
     if (!turnTokenId || !turnApiToken) {
       return jsonResponse({ iceServers: [] }, 200, request, env.APP_ENV);
@@ -394,24 +379,14 @@ export async function handleVoiceProxySubroutes(
   }
 
   const realtimeAppId = (env.REALTIME_APP_ID ?? "").trim();
-  const realtimeAppToken = (env.REALTIME_APP_TOKEN ?? "")
-    .trim()
-    .replace(/^Bearer\s+/i, "");
+  const realtimeAppToken = (env.REALTIME_APP_TOKEN ?? "").trim().replace(/^Bearer\s+/i, "");
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
 
   if (!realtimeAppId || !realtimeAppToken || jwtSecret.length < 16) {
-    return errorJson(
-      "VOICE SERVICE UNAVAILABLE",
-      "SFU_UNCONFIGURED",
-      503,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("VOICE SERVICE UNAVAILABLE", "SFU_UNCONFIGURED", 503, request, env.APP_ENV);
   }
 
-  const sfuBase = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(
-    realtimeAppId
-  )}`;
+  const sfuBase = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(realtimeAppId)}`;
   const authOnlyHeaders = { Authorization: `Bearer ${realtimeAppToken}` };
   const authJsonHeaders = {
     ...authOnlyHeaders,
@@ -421,13 +396,7 @@ export async function handleVoiceProxySubroutes(
   if (path === "/api/voice/sfu/session" && request.method === "POST") {
     const parsedSd = sanitizeSessionDescription(body.sessionDescription);
     if (!parsedSd.ok) {
-      return errorJson(
-        parsedSd.error,
-        parsedSd.code,
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson(parsedSd.error, parsedSd.code, 400, request, env.APP_ENV);
     }
     const up = await fetchRtcUpstream(
       `${sfuBase}/sessions/new`,
@@ -456,18 +425,12 @@ export async function handleVoiceProxySubroutes(
         env.APP_ENV
       );
     }
-    const sessionProof = await signSfuSessionProof(
-      jwtSecret,
-      actor.actorKey,
-      mintedSessionId
-    );
+    const sessionProof = await signSfuSessionProof(jwtSecret, actor.actorKey, mintedSessionId);
     return jsonResponse(
       {
         sessionId: mintedSessionId,
         sessionProof,
-        ...(payload.sessionDescription
-          ? { sessionDescription: payload.sessionDescription }
-          : {})
+        ...(payload.sessionDescription ? { sessionDescription: payload.sessionDescription } : {})
       },
       200,
       request,
@@ -477,13 +440,7 @@ export async function handleVoiceProxySubroutes(
 
   const sessionId = sanitizeSfuSessionId(body.sessionId);
   if (!sessionId) {
-    return errorJson(
-      "INVALID SFU SESSION ID",
-      "BAD_REQUEST",
-      400,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("INVALID SFU SESSION ID", "BAD_REQUEST", 400, request, env.APP_ENV);
   }
 
   const proofOk = await verifySfuSessionProof(
@@ -505,23 +462,11 @@ export async function handleVoiceProxySubroutes(
   if (path === "/api/voice/sfu/tracks/new" && request.method === "POST") {
     const parsedSd = sanitizeSessionDescription(body.sessionDescription);
     if (!parsedSd.ok) {
-      return errorJson(
-        parsedSd.error,
-        parsedSd.code,
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson(parsedSd.error, parsedSd.code, 400, request, env.APP_ENV);
     }
     const parsedTracks = SfuNewTracksArraySchema.safeParse(body.tracks);
     if (!parsedTracks.success) {
-      return errorJson(
-        "INVALID SFU TRACK DESCRIPTORS",
-        "BAD_REQUEST",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID SFU TRACK DESCRIPTORS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
     const tracks = parsedTracks.data;
     const remoteTracks = tracks.filter(
@@ -594,23 +539,11 @@ export async function handleVoiceProxySubroutes(
   ) {
     const parsedSd = sanitizeSessionDescription(body.sessionDescription);
     if (!parsedSd.ok) {
-      return errorJson(
-        parsedSd.error,
-        parsedSd.code,
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson(parsedSd.error, parsedSd.code, 400, request, env.APP_ENV);
     }
     const parsedTracks = SfuCloseTracksArraySchema.safeParse(body.tracks);
     if (!parsedTracks.success) {
-      return errorJson(
-        "INVALID SFU CLOSE TRACKS",
-        "BAD_REQUEST",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID SFU CLOSE TRACKS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
     const up = await fetchRtcUpstream(
       `${sfuBase}/sessions/${encodeURIComponent(sessionId)}/tracks/close`,

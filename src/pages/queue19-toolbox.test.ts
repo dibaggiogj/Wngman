@@ -7,10 +7,7 @@ import {
 } from "@features/backup-io/backup-io";
 import { purgeAllLocalDeviceStorage } from "@features/device-guides/device-guides";
 import { openToolModal } from "@features/toolkit/registry";
-import {
-  evaluateShopCalcExpression,
-  formatLeadingZero
-} from "@features/toolkit/tools/calc-math";
+import { evaluateShopCalcExpression, formatLeadingZero } from "@features/toolkit/tools/calc-math";
 import { computeLinearInterpolation } from "@features/toolkit/tools/interpolator";
 import { splitHardwareAndDigitalZoom } from "@features/toolkit/tools/magnifier";
 import { computeRulerTickGeometry } from "@features/toolkit/tools/ruler";
@@ -24,10 +21,7 @@ import {
   saveRulerCalibration
 } from "@features/toolkit/tools/ruler-calibration";
 import { computeSpreadStats } from "@features/toolkit/tools/spread-avg";
-import {
-  calculateTapAndClearance,
-  THREAD_CATALOG
-} from "@features/toolkit/tools/tap-clear-data";
+import { calculateTapAndClearance, THREAD_CATALOG } from "@features/toolkit/tools/tap-clear-data";
 import {
   computeUtcElapsedMs,
   formatStopwatchHhMmSsTenths,
@@ -157,7 +151,8 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
       computeLinearInterpolation({ x1: 5, y1: 0, x2: 5, y2: 10, lookup: 5, direction: "x_to_y" }).ok
     ).toBe(false);
     expect(
-      computeLinearInterpolation({ x1: 0, y1: 10, x2: 5, y2: 10, lookup: 10, direction: "y_to_x" }).ok
+      computeLinearInterpolation({ x1: 0, y1: 10, x2: 5, y2: 10, lookup: 10, direction: "y_to_x" })
+        .ok
     ).toBe(false);
 
     await openToolModal("interpolator");
@@ -255,7 +250,9 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     expect(tswModal.querySelectorAll("#sw-splits-list .tsw-split-row")).toHaveLength(1);
     expect(tswModal.querySelector("#sw-split-sub")!.classList.contains("hidden")).toBe(false);
     (tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).click();
-    expect((tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).textContent).toBe("RESUME");
+    expect((tswModal.querySelector("#btn-sw-start-pause") as HTMLButtonElement).textContent).toBe(
+      "RESUME"
+    );
     expect((tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).disabled).toBe(false);
     expect(tswModal.querySelector("#sw-state-kicker")!.classList.contains("hidden")).toBe(false);
     (tswModal.querySelector("#btn-sw-reset") as HTMLButtonElement).click();
@@ -348,7 +345,9 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     document.dispatchEvent(new Event("visibilitychange"));
     await new Promise((r) => setTimeout(r, 10));
     expect(events).toEqual(["torch_off", "track_stop"]);
-    expect((modal2.querySelector("#btn-mag-retry") as HTMLButtonElement).textContent).toBe("RESUME CAMERA");
+    expect((modal2.querySelector("#btn-mag-retry") as HTMLButtonElement).textContent).toBe(
+      "RESUME CAMERA"
+    );
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     closeAllModals();
 
@@ -384,7 +383,11 @@ describe("Build Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utiliti
     const pxPerMm = computePxPerMmFromCardCssPx(428);
     expect(pxPerMm).toBeCloseTo(428 / ISO_ID1_LONG_MM, 5);
 
-    const saved = saveRulerCalibration(pxPerMm, { dpr: 2, screenW: 834, screenH: 1194 }, 1_700_000_000_000);
+    const saved = saveRulerCalibration(
+      pxPerMm,
+      { dpr: 2, screenW: 834, screenH: 1194 },
+      1_700_000_000_000
+    );
     expect(localStorage.getItem(RULER_CAL_STORAGE_KEY)).toContain("834");
     expect(readRulerCalibration()?.pxPerMm).toBeCloseTo(5.0, 4);
 

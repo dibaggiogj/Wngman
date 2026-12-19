@@ -9,22 +9,16 @@ import {
 } from "@entities/toolkit/presets";
 import { UNDO_TOAST_MS } from "@shared/config/constants";
 import { normalizeSmartInputText } from "@shared/lib/format";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { createStatusSilhouette, setDisclosureChevron } from "@shared/ui/icons";
-import {
-  openCustomModal,
-  showToast,
-  type ModalHandle
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, type ModalHandle } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 import { showGlobalUndoToast } from "@shared/ui/undo-toast";
 
 const AVIATION_MIXED_TOKENS: Readonly<Record<string, string>> = {
-  "ohm's": "Ohm's", "part a": "Part A", "part b": "Part B"
+  "ohm's": "Ohm's",
+  "part a": "Part A",
+  "part b": "Part B"
 };
 
 export function toAviationSentenceCase(raw: string): string {
@@ -119,13 +113,23 @@ export function bindPointerDrag(
     if (pid === null || (matchPid !== undefined && matchPid !== pid)) return;
     const old = pid;
     pid = null;
-    try { el.releasePointerCapture(old); } catch { /* ignore */ }
+    try {
+      el.releasePointerCapture(old);
+    } catch {
+      /* ignore */
+    }
   };
-  el.addEventListener("contextmenu", (ev) => { if (canDrag()) ev.preventDefault(); });
+  el.addEventListener("contextmenu", (ev) => {
+    if (canDrag()) ev.preventDefault();
+  });
   el.addEventListener("pointerdown", (ev) => {
     if (!canDrag() || (ev.pointerType === "mouse" && ev.button !== 0)) return;
     pid = ev.pointerId;
-    try { el.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+    try {
+      el.setPointerCapture(ev.pointerId);
+    } catch {
+      /* ignore */
+    }
     onStart(ev);
   });
   el.addEventListener("pointermove", (ev) => {
@@ -136,11 +140,19 @@ export function bindPointerDrag(
   el.addEventListener("lostpointercapture", () => end());
   const onBlur = (): void => end();
   window.addEventListener("blur", onBlur);
-  return { end, dispose: () => { end(); window.removeEventListener("blur", onBlur); } };
+  return {
+    end,
+    dispose: () => {
+      end();
+      window.removeEventListener("blur", onBlur);
+    }
+  };
 }
 
 export function svgEl<K extends keyof SVGElementTagNameMap>(
-  tag: K, attrs: Readonly<Record<string, string>>, text?: string
+  tag: K,
+  attrs: Readonly<Record<string, string>>,
+  text?: string
 ): SVGElementTagNameMap[K] {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -148,19 +160,39 @@ export function svgEl<K extends keyof SVGElementTagNameMap>(
   return el;
 }
 
-export function svgLine(x1: number, y1: number, x2: number, y2: number, stroke: string, w: string, dash?: string): SVGLineElement {
+export function svgLine(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  stroke: string,
+  w: string,
+  dash?: string
+): SVGLineElement {
   return svgEl("line", {
-    x1: x1.toFixed(1), y1: y1.toFixed(1), x2: x2.toFixed(1), y2: y2.toFixed(1),
-    stroke, "stroke-width": w, ...(dash ? { "stroke-dasharray": dash } : {})
+    x1: x1.toFixed(1),
+    y1: y1.toFixed(1),
+    x2: x2.toFixed(1),
+    y2: y2.toFixed(1),
+    stroke,
+    "stroke-width": w,
+    ...(dash ? { "stroke-dasharray": dash } : {})
   });
 }
 
 export function setAtomicParenText(el: HTMLElement, text: string): void {
-  if (!text.includes("(")) { el.textContent = text; return; }
+  if (!text.includes("(")) {
+    el.textContent = text;
+    return;
+  }
   el.replaceChildren();
   for (const part of text.split(/(\([^()]+\))/g)) {
     if (!part) continue;
-    el.appendChild(part.startsWith("(") && part.endsWith(")") ? mkEl("span", "u-nowrap", part) : document.createTextNode(part));
+    el.appendChild(
+      part.startsWith("(") && part.endsWith(")")
+        ? mkEl("span", "u-nowrap", part)
+        : document.createTextNode(part)
+    );
   }
 }
 
@@ -174,14 +206,23 @@ export function copyTextWithToast(text: string, toastMsg = "COPIED"): void {
   void navigator.clipboard.writeText(clean).then(() => showToast(toastMsg, "success"), failClip);
 }
 
-export interface ToolKeyValueReadout { readonly label: string; readonly value: string; }
+export interface ToolKeyValueReadout {
+  readonly label: string;
+  readonly value: string;
+}
 export type ToolFormulaMode = "collapsed" | "expanded" | "none";
 export type ToolHeroState = "solved" | "idle" | "caution" | "warning";
-export interface ToolShellOptions { readonly noticeBannerText?: string; readonly formulaMode?: ToolFormulaMode; }
+export interface ToolShellOptions {
+  readonly noticeBannerText?: string;
+  readonly formulaMode?: ToolFormulaMode;
+}
 
 export interface CollapsibleDrawerHandle {
-  readonly wrapEl: HTMLDivElement; readonly buttonEl: HTMLButtonElement; readonly bodyEl: HTMLDivElement;
-  readonly isExpanded: () => boolean; readonly setExpanded: (expanded: boolean) => void;
+  readonly wrapEl: HTMLDivElement;
+  readonly buttonEl: HTMLButtonElement;
+  readonly bodyEl: HTMLDivElement;
+  readonly isExpanded: () => boolean;
+  readonly setExpanded: (expanded: boolean) => void;
 }
 
 export function createCollapsibleDrawer(
@@ -192,10 +233,15 @@ export function createCollapsibleDrawer(
   let expanded = initiallyExpanded;
   const wrapEl = mkEl("div", "tool-drawer");
   const chev = mkEl("span");
-  const buttonEl = mkBtn("tool-drawer-btn", "", () => {
-    expanded = !expanded;
-    sync();
-  }, buttonId);
+  const buttonEl = mkBtn(
+    "tool-drawer-btn",
+    "",
+    () => {
+      expanded = !expanded;
+      sync();
+    },
+    buttonId
+  );
   buttonEl.append(mkEl("span", undefined, title), chev);
   const bodyEl = mkEl("div", "tool-drawer-body tabular-nums");
 
@@ -211,7 +257,10 @@ export function createCollapsibleDrawer(
     buttonEl,
     bodyEl,
     isExpanded: () => expanded,
-    setExpanded: (next) => { expanded = next; sync(); }
+    setExpanded: (next) => {
+      expanded = next;
+      sync();
+    }
   };
 }
 
@@ -311,7 +360,9 @@ export function createFourPartToolShell(
       for (const kv of secondary) {
         const vEl = mkEl("span", "tool-output-kv-v tabular-nums");
         setAtomicParenText(vEl, kv.value);
-        outputSubgridEl.appendChild(pairEls("tool-output-kv", mkEl("span", "tool-output-kv-k", kv.label), vEl));
+        outputSubgridEl.appendChild(
+          pairEls("tool-output-kv", mkEl("span", "tool-output-kv-k", kv.label), vEl)
+        );
       }
     },
     setFormula: (equation, substituted) => {
@@ -341,10 +392,15 @@ function mkToggleGroup<T extends string>(
     for (const [k, b] of btns.entries()) setBtnActive(b, k === val);
   };
   for (const item of items) {
-    const btn = mkBtn(btnCls, item.label, () => {
-      setActive(item.value);
-      onSelect(item.value);
-    }, item.id);
+    const btn = mkBtn(
+      btnCls,
+      item.label,
+      () => {
+        setActive(item.value);
+        onSelect(item.value);
+      },
+      item.id
+    );
     btns.set(item.value, btn);
     rowEl.appendChild(btn);
   }
@@ -409,7 +465,12 @@ export function createUnifiedPresetBar<K extends ToolPresetKind>(params: {
   saveBtn.dataset.presetAction = "save";
   actions.append(editBtn, saveBtn);
   if (params.onClear) {
-    const clearBtn = mkBtn("btn-secondary btn-xs tool-min44", "CLEAR", params.onClear, params.clearBtnId);
+    const clearBtn = mkBtn(
+      "btn-secondary btn-xs tool-min44",
+      "CLEAR",
+      params.onClear,
+      params.clearBtnId
+    );
     if (!attachArchetypeCHeaderAction(params.headerHandle, clearBtn)) {
       actions.appendChild(clearBtn);
     }
@@ -431,43 +492,55 @@ export function createUnifiedPresetBar<K extends ToolPresetKind>(params: {
         if (existing) {
           const delWrap = mkEl("div", "cc-dz");
           delWrap.appendChild(
-            mkBtn("btn-secondary btn-full", "DELETE PRESET", () => {
-              void deleteToolPresetWithUndo(params.kind, existing.id).then((res) => {
-                mHandle.close();
-                if (!res) return;
-                params.onDeleted?.(existing.id);
-                showGlobalUndoToast({
-                  actionLabel: "REMOVING",
-                  itemTitle: res.name,
-                  durationMs: UNDO_TOAST_MS,
-                  onCommit: () => {},
-                  onUndo: async () => { await res.restore(); }
+            mkBtn(
+              "btn-secondary btn-full",
+              "DELETE PRESET",
+              () => {
+                void deleteToolPresetWithUndo(params.kind, existing.id).then((res) => {
+                  mHandle.close();
+                  if (!res) return;
+                  params.onDeleted?.(existing.id);
+                  showGlobalUndoToast({
+                    actionLabel: "REMOVING",
+                    itemTitle: res.name,
+                    durationMs: UNDO_TOAST_MS,
+                    onCommit: () => {},
+                    onUndo: async () => {
+                      await res.restore();
+                    }
+                  });
                 });
-              });
-            }, "btn-tool-preset-delete")
+              },
+              "btn-tool-preset-delete"
+            )
           );
           stack.appendChild(delWrap);
         }
         const footer = mkEl("div", "modal-actions");
         footer.append(
           mkBtn("btn-secondary", "CANCEL", mHandle.close),
-          mkBtn("btn-primary", "SAVE", () => {
-            const draftOrErr = readDraft();
-            if ("error" in draftOrErr && typeof draftOrErr.error === "string") {
-              showToast(draftOrErr.error, "error");
-              return;
-            }
-            void upsertToolPreset(
-              params.kind,
-              draftOrErr as Omit<ToolPresetsSnapshot[K][number], "id">,
-              existing?.id
-            ).then((saved) => {
-              if (!saved.ok) return showToast(saved.error, "error");
-              mHandle.close();
-              params.onSelect(saved.preset);
-              showToast("PRESET SAVED", "success");
-            });
-          }, "btn-tool-preset-save")
+          mkBtn(
+            "btn-primary",
+            "SAVE",
+            () => {
+              const draftOrErr = readDraft();
+              if ("error" in draftOrErr && typeof draftOrErr.error === "string") {
+                showToast(draftOrErr.error, "error");
+                return;
+              }
+              void upsertToolPreset(
+                params.kind,
+                draftOrErr as Omit<ToolPresetsSnapshot[K][number], "id">,
+                existing?.id
+              ).then((saved) => {
+                if (!saved.ok) return showToast(saved.error, "error");
+                mHandle.close();
+                params.onSelect(saved.preset);
+                showToast("PRESET SAVED", "success");
+              });
+            },
+            "btn-tool-preset-save"
+          )
         );
         stack.appendChild(footer);
         mBody.appendChild(stack);
@@ -496,7 +569,9 @@ export function createUnifiedPresetBar<K extends ToolPresetKind>(params: {
 
   const unsub = onToolPresetsChange(refresh);
   refresh();
-  void ensureToolPresetsLoaded().then(() => { if (rootEl.isConnected) refresh(); });
+  void ensureToolPresetsLoaded().then(() => {
+    if (rootEl.isConnected) refresh();
+  });
   return { rootEl, refresh, getActivePreset, destroy: unsub };
 }
 
@@ -510,16 +585,31 @@ export function parseStrictToolDecimal(raw: string): number {
 }
 
 export function ensureLeadingZeroText(raw: string): string {
-  return raw.trim().replace(/^([+-]?)\.(\d)/, "$10.$2").replace(/^-0(?:\.0+)?$/, "0");
+  return raw
+    .trim()
+    .replace(/^([+-]?)\.(\d)/, "$10.$2")
+    .replace(/^-0(?:\.0+)?$/, "0");
 }
 
 export function numFld(
-  id: string, label: string, placeholder: string, initialValue = "",
-  textInputMode = false, maxLength?: number, numericOnly = false
-): { readonly wrapEl: HTMLDivElement; readonly labelEl: HTMLLabelElement; readonly inputEl: HTMLInputElement } {
+  id: string,
+  label: string,
+  placeholder: string,
+  initialValue = "",
+  textInputMode = false,
+  maxLength?: number,
+  numericOnly = false
+): {
+  readonly wrapEl: HTMLDivElement;
+  readonly labelEl: HTMLLabelElement;
+  readonly inputEl: HTMLInputElement;
+} {
   const wrapEl = mkEl("div", "field-group");
   const labelEl = mkEl("label", undefined, label || undefined);
-  if (label) { labelEl.htmlFor = id; wrapEl.appendChild(labelEl); }
+  if (label) {
+    labelEl.htmlFor = id;
+    wrapEl.appendChild(labelEl);
+  }
   const inputEl = mkEl("input", undefined, undefined, id);
   inputEl.type = "text";
   inputEl.inputMode = numericOnly ? "numeric" : textInputMode ? "text" : "decimal";
@@ -535,22 +625,44 @@ export function numFld(
 }
 
 export function createClearableInputField(params: {
-  readonly id: string; readonly label: string; readonly placeholder: string;
-  readonly clearId: string; readonly onClear: () => void;
-  readonly textInputMode?: boolean; readonly headerHandle?: ModalHandle;
-}): { readonly wrapEl: HTMLDivElement; readonly labelEl: HTMLLabelElement; readonly inputEl: HTMLInputElement } {
-  const { wrapEl, labelEl, inputEl } = numFld(params.id, params.label, params.placeholder, "", Boolean(params.textInputMode));
-  const clearBtn = mkBtn("btn-secondary btn-xs tool-min44", "CLEAR", () => {
-    inputEl.value = "";
-    params.onClear();
-    inputEl.focus();
-  }, params.clearId);
+  readonly id: string;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly clearId: string;
+  readonly onClear: () => void;
+  readonly textInputMode?: boolean;
+  readonly headerHandle?: ModalHandle;
+}): {
+  readonly wrapEl: HTMLDivElement;
+  readonly labelEl: HTMLLabelElement;
+  readonly inputEl: HTMLInputElement;
+} {
+  const { wrapEl, labelEl, inputEl } = numFld(
+    params.id,
+    params.label,
+    params.placeholder,
+    "",
+    Boolean(params.textInputMode)
+  );
+  const clearBtn = mkBtn(
+    "btn-secondary btn-xs tool-min44",
+    "CLEAR",
+    () => {
+      inputEl.value = "";
+      params.onClear();
+      inputEl.focus();
+    },
+    params.clearId
+  );
   if (!attachArchetypeCHeaderAction(params.headerHandle, clearBtn)) wrapEl.prepend(clearBtn);
   return { wrapEl, labelEl, inputEl };
 }
 
 export function selFld<T extends string>(
-  id: string, label: string, options: readonly { readonly value: T; readonly label: string }[], initialValue: T
+  id: string,
+  label: string,
+  options: readonly { readonly value: T; readonly label: string }[],
+  initialValue: T
 ): { readonly wrapEl: HTMLDivElement; readonly selectEl: HTMLSelectElement } {
   const wrapEl = mkEl("div", "field-group");
   const lbl = mkEl("label", undefined, label);

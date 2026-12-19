@@ -54,10 +54,7 @@ function makeMetricCard(
   readonly card: HTMLElement;
   readonly valEl: HTMLElement;
 } {
-  const card = createDomEl(
-    "div",
-    extraClass ? `wx-metric-card ${extraClass}` : "wx-metric-card"
-  );
+  const card = createDomEl("div", extraClass ? `wx-metric-card ${extraClass}` : "wx-metric-card");
   const valEl = createDomEl("div", "wx-metric-val", "--");
   card.append(createDomEl("div", "wx-metric-label", labelText), valEl);
   return { card, valEl };
@@ -80,24 +77,9 @@ export function mountWeatherPage(container: HTMLElement): void {
   const controlsRow = createDomEl("div", "wx-controls-row");
   controlsRow.dataset.singleRow = "true";
 
-  const tempBtn = createDomBtn(
-    "btn-unit-amber",
-    undefined,
-    undefined,
-    "btn-wx-temp-unit"
-  );
-  const windBtn = createDomBtn(
-    "btn-unit-amber",
-    undefined,
-    undefined,
-    "btn-wx-wind-unit"
-  );
-  const refreshBtn = createDomBtn(
-    "btn-icon-refresh",
-    undefined,
-    undefined,
-    "btn-wx-refresh"
-  );
+  const tempBtn = createDomBtn("btn-unit-amber", undefined, undefined, "btn-wx-temp-unit");
+  const windBtn = createDomBtn("btn-unit-amber", undefined, undefined, "btn-wx-wind-unit");
+  const refreshBtn = createDomBtn("btn-icon-refresh", undefined, undefined, "btn-wx-refresh");
   setButtonIcon(refreshBtn, "refresh", "REFRESH WEATHER");
 
   const wxGuideBtn = createDomBtn(
@@ -139,21 +121,14 @@ export function mountWeatherPage(container: HTMLElement): void {
   const hourlyWrap = createDomEl("div", "wx-hourly-scroll-wrap");
   const hourlyStrip = createDomEl("div", "wx-hourly-strip");
   hourlyWrap.appendChild(hourlyStrip);
-  forecastCard.append(
-    createDomEl("h2", "wx-section-title", "12-HOUR FORECAST"),
-    hourlyWrap
-  );
+  forecastCard.append(createDomEl("h2", "wx-section-title", "12-HOUR FORECAST"), hourlyWrap);
 
   // 5. Interactive NEXRAD Radar Section (Unboxed G-5 Canvas + Icon-Only RE-CENTER + PAUSE/PLAY)
   const radarCard = createDomEl("div", "wx-radar-section");
   const radarControls = createDomEl("div", "radar-controls");
   radarControls.dataset.singleRow = "true";
 
-  const radarTimeLabel = createDomEl(
-    "div",
-    "radar-time-label",
-    "LIVE NEXRAD • LIVE"
-  );
+  const radarTimeLabel = createDomEl("div", "radar-time-label", "LIVE NEXRAD • LIVE");
   const radarBtnGroup = createDomEl("div", "radar-btn-group");
 
   const recenterBtn = createDomBtn(
@@ -199,14 +174,7 @@ export function mountWeatherPage(container: HTMLElement): void {
   );
   tosFooter.append(tosNoticeSpan, tosAttrSpan);
 
-  container.append(
-    header,
-    companyAlertsBlock,
-    metricsGrid,
-    forecastCard,
-    radarCard,
-    tosFooter
-  );
+  container.append(header, companyAlertsBlock, metricsGrid, forecastCard, radarCard, tosFooter);
 
   const renderSnapshot = (snap: WeatherStationSnapshot | null): void => {
     const prof = getProfile();
@@ -231,10 +199,7 @@ export function mountWeatherPage(container: HTMLElement): void {
 
     if (snap?.fetchedAt) {
       const isStale = Date.now() - snap.fetchedAt > WEATHER_STALE_MS;
-      setNonDanglingText(
-        updatedBadge,
-        formatWeatherLastUpdated(snap.fetchedAt, sta3)
-      );
+      setNonDanglingText(updatedBadge, formatWeatherLastUpdated(snap.fetchedAt, sta3));
       updatedBadge.classList.toggle("is-stale", isStale);
       updatedBadge.classList.toggle("is-offline", isOfflineView);
       updatedBadge.classList.remove("hidden");
@@ -253,10 +218,7 @@ export function mountWeatherPage(container: HTMLElement): void {
 
     tosAttrSpan.classList.toggle("hidden", snap?.attributionEnabled !== true);
 
-    tempMetric.valEl.textContent = formatTempValue(
-      snap?.tempC ?? null,
-      prof.tempUnit
-    );
+    tempMetric.valEl.textContent = formatTempValue(snap?.tempC ?? null, prof.tempUnit);
     tempMetric.valEl.classList.toggle(
       "is-advisory",
       snap?.tempC !== null && snap?.tempC !== undefined && snap.tempC <= 0
@@ -269,42 +231,26 @@ export function mountWeatherPage(container: HTMLElement): void {
     windMetric.valEl.innerHTML = "";
     const isVar = Boolean(snap?.windVariable);
     const hasPosWind = (snap?.windSpeedKt ?? 0) > 0;
-    const arrowEl =
-      !isVar && hasPosWind
-        ? createWindArrowElement(snap?.windDirDeg ?? null)
-        : null;
+    const arrowEl = !isVar && hasPosWind ? createWindArrowElement(snap?.windDirDeg ?? null) : null;
     if (arrowEl) windMetric.valEl.appendChild(arrowEl);
     windMetric.valEl.appendChild(
       createDomEl(
         "span",
         undefined,
-        formatSustainedWindValue(
-          snap?.windSpeedKt ?? null,
-          prof.windUnit,
-          isVar
-        )
+        formatSustainedWindValue(snap?.windSpeedKt ?? null, prof.windUnit, isVar)
       )
     );
-    windMetric.valEl.classList.toggle(
-      "is-advisory",
-      (snap?.windSpeedKt ?? 0) >= 25
-    );
+    windMetric.valEl.classList.toggle("is-advisory", (snap?.windSpeedKt ?? 0) >= 25);
 
     gustMetric.valEl.textContent = formatWindGustValue(
       snap?.windGustKt ?? null,
       snap?.windSpeedKt ?? null,
       prof.windUnit,
-      snap !== null &&
-        (snap.windSpeedKt !== null || snap.windGustKt !== null)
+      snap !== null && (snap.windSpeedKt !== null || snap.windGustKt !== null)
     );
-    gustMetric.valEl.classList.toggle(
-      "is-advisory",
-      (snap?.windGustKt ?? 0) >= 25
-    );
+    gustMetric.valEl.classList.toggle("is-advisory", (snap?.windGustKt ?? 0) >= 25);
 
-    altimMetric.valEl.textContent = formatAltimeterValue(
-      snap?.altimeterInHg ?? null
-    );
+    altimMetric.valEl.textContent = formatAltimeterValue(snap?.altimeterInHg ?? null);
 
     hourlyStrip.innerHTML = "";
     const hourly = snap?.hourly ?? [];
@@ -349,16 +295,9 @@ export function mountWeatherPage(container: HTMLElement): void {
           "div",
           popRounded === 0 ? "wx-hour-meta wx-hour-pop is-dry" : "wx-hour-meta wx-hour-pop"
         );
-        popDiv.append(
-          createUiIcon("waterDrop"),
-          document.createTextNode(`${popRounded}%`)
-        );
+        popDiv.append(createUiIcon("waterDrop"), document.createTextNode(`${popRounded}%`));
 
-        const condDiv = createDomEl(
-          "div",
-          "wx-hour-meta",
-          h.shortForecast.toUpperCase()
-        );
+        const condDiv = createDomEl("div", "wx-hour-meta", h.shortForecast.toUpperCase());
         condDiv.style.color = "var(--text-muted)";
 
         chip.append(

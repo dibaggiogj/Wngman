@@ -1,7 +1,4 @@
-import {
-  computeLeftRailTabAlertTier,
-  type LeftRailAlertTier
-} from "@entities/aircraft/model";
+import { computeLeftRailTabAlertTier, type LeftRailAlertTier } from "@entities/aircraft/model";
 import {
   getActiveAircraftId,
   getAircraftById,
@@ -9,10 +6,7 @@ import {
   setActiveAircraft
 } from "@entities/aircraft/store";
 import { isProfileUnlocked } from "@entities/profile/store";
-import {
-  createStatusSilhouette,
-  setDisclosureChevron
-} from "@shared/ui/icons";
+import { createStatusSilhouette, setDisclosureChevron } from "@shared/ui/icons";
 
 const ALERT_PRECEDENCE: Readonly<Record<LeftRailAlertTier, number>> = {
   nominal: 0,
@@ -58,9 +52,7 @@ export function applyLeftRailTabAlertTier(
 
 function syncDropdownExpansionDom(hasMulti: boolean): void {
   const railEl = document.getElementById("left-rail");
-  const dropdownBtn = document.getElementById(
-    "btn-rail-ac-dropdown"
-  ) as HTMLButtonElement | null;
+  const dropdownBtn = document.getElementById("btn-rail-ac-dropdown") as HTMLButtonElement | null;
   const chevEl = document.getElementById("rail-ac-dropdown-chevron");
 
   if (!hasMulti || !isShortLandscapeViewport()) {
@@ -85,9 +77,7 @@ export function collapseLeftRailAcDropdown(): void {
 }
 
 export function initLeftRailAcPocket(): void {
-  const dropdownBtn = document.getElementById(
-    "btn-rail-ac-dropdown"
-  ) as HTMLButtonElement | null;
+  const dropdownBtn = document.getElementById("btn-rail-ac-dropdown") as HTMLButtonElement | null;
   const chevEl = document.getElementById("rail-ac-dropdown-chevron");
   if (chevEl && chevEl.childElementCount === 0) {
     setDisclosureChevron(chevEl, false, "rail-ac-chevron-svg");
@@ -122,9 +112,7 @@ export function initLeftRailAcPocket(): void {
 export function updateLeftRailTimerAlertsInPlace(nowMs = Date.now()): void {
   const acListEl = document.getElementById("rail-ac-list");
   if (!acListEl) return;
-  const buttons = acListEl.querySelectorAll<HTMLButtonElement>(
-    ".rail-ac-btn[data-ac-id]"
-  );
+  const buttons = acListEl.querySelectorAll<HTMLButtonElement>(".rail-ac-btn[data-ac-id]");
   let highestTier: LeftRailAlertTier = "nominal";
 
   buttons.forEach((btn) => {
@@ -143,9 +131,7 @@ export function updateLeftRailTimerAlertsInPlace(nowMs = Date.now()): void {
     }
   });
 
-  const dropdownBtn = document.getElementById(
-    "btn-rail-ac-dropdown"
-  ) as HTMLButtonElement | null;
+  const dropdownBtn = document.getElementById("btn-rail-ac-dropdown") as HTMLButtonElement | null;
   const dropdownDot = document.getElementById("rail-ac-dropdown-dot");
   if (
     dropdownBtn &&
@@ -202,17 +188,11 @@ export function renderLeftRailAircraftPocket(params: {
   }
 
   const hasMulti = tabs.length > 1;
-  const dropdownBtn = document.getElementById(
-    "btn-rail-ac-dropdown"
-  ) as HTMLButtonElement | null;
+  const dropdownBtn = document.getElementById("btn-rail-ac-dropdown") as HTMLButtonElement | null;
   const dropdownDot = document.getElementById("rail-ac-dropdown-dot");
   if (dropdownBtn && dropdownDot) {
     dropdownBtn.classList.toggle("active", hasMulti && params.isAcContext);
-    applyLeftRailTabAlertTier(
-      dropdownBtn,
-      dropdownDot,
-      hasMulti ? highestTier : "nominal"
-    );
+    applyLeftRailTabAlertTier(dropdownBtn, dropdownDot, hasMulti ? highestTier : "nominal");
   }
   syncDropdownExpansionDom(hasMulti);
 }

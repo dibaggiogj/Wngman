@@ -26,8 +26,7 @@ const lineCapPlugin = {
       meta: {
         type: "problem",
         docs: {
-          description:
-            "Enforce 1000-line hard ceiling on production .ts and .mjs files."
+          description: "Enforce 1000-line hard ceiling on production .ts and .mjs files."
         },
         schema: [
           {
@@ -155,7 +154,16 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["@entities/**", "@features/**", "@pages/**", "@app/**", "**/entities/**", "**/features/**", "**/pages/**", "**/app/**"],
+              group: [
+                "@entities/**",
+                "@features/**",
+                "@pages/**",
+                "@app/**",
+                "**/entities/**",
+                "**/features/**",
+                "**/pages/**",
+                "**/app/**"
+              ],
               message: "src/shared cannot import from entities, features, pages, or app."
             }
           ]
@@ -171,7 +179,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["@features/**", "@pages/**", "@app/**", "**/features/**", "**/pages/**", "**/app/**"],
+              group: [
+                "@features/**",
+                "@pages/**",
+                "@app/**",
+                "**/features/**",
+                "**/pages/**",
+                "**/app/**"
+              ],
               message: "src/entities can only import from entities or shared."
             }
           ]
@@ -219,7 +234,14 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["@app/**", "@pages/**", "@features/**", "@entities/**", "@shared/**", "**/src/**"],
+              group: [
+                "@app/**",
+                "@pages/**",
+                "@features/**",
+                "@entities/**",
+                "@shared/**",
+                "**/src/**"
+              ],
               message: "worker modules must remain isolated from browser src slices."
             }
           ]

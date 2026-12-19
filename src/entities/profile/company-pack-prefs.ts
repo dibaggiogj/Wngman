@@ -1,11 +1,7 @@
 import { normalizeAircraftLaunchTail } from "@entities/aircraft/store-helpers";
 import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
 import { IDB_STORES } from "@shared/config/constants";
-import {
-  ALL_KNOWN_FLEETS,
-  normalizeFleetCode,
-  sortFleetCodes
-} from "@shared/config/fleets";
+import { ALL_KNOWN_FLEETS, normalizeFleetCode, sortFleetCodes } from "@shared/config/fleets";
 import {
   DEFAULT_ETOPS_ATA_PRESET,
   normalizeEtopsAtaChaptersList,
@@ -57,7 +53,9 @@ export interface InstalledCompanyPackSummary {
 }
 
 export const sanitizeOptionalPackName = (raw: unknown): string | null =>
-  typeof raw === "string" ? raw.trim().replace(/\s+/g, " ").toUpperCase().slice(0, 80) || null : null;
+  typeof raw === "string"
+    ? raw.trim().replace(/\s+/g, " ").toUpperCase().slice(0, 80) || null
+    : null;
 
 export const sanitizeOptionalPackVersion = (raw: unknown): string | null =>
   typeof raw === "string" ? raw.trim().replace(/\s+/g, "").slice(0, 32) || null : null;
@@ -83,17 +81,23 @@ const prefsListeners = new Set<() => void>();
 
 function notifyCompanyPrefsChanged(): void {
   for (const fn of Array.from(prefsListeners)) {
-    try { fn(); } catch { /* Isolate subscriber errors */ }
+    try {
+      fn();
+    } catch {
+      /* Isolate subscriber errors */
+    }
   }
 }
 
 export function onCompanyPackPrefsChange(listener: () => void): () => void {
   prefsListeners.add(listener);
-  return (): void => { prefsListeners.delete(listener); };
+  return (): void => {
+    prefsListeners.delete(listener);
+  };
 }
 
-  const sortByTail = (m: ReadonlyMap<string, CompanyFleetRosterEntry>) =>
-    Array.from(m.values()).sort((a, b) => a.tail.localeCompare(b.tail));
+const sortByTail = (m: ReadonlyMap<string, CompanyFleetRosterEntry>) =>
+  Array.from(m.values()).sort((a, b) => a.tail.localeCompare(b.tail));
 
 function rebuildRosterMemory(entries: readonly CompanyFleetRosterEntry[]): void {
   const byTail = new Map<string, CompanyFleetRosterEntry>();
@@ -124,7 +128,9 @@ export function sanitizeCompanyFleetRosterEntries(
     if (!tail || !/^[A-Z0-9][A-Z0-9-]{1,11}$/.test(tail)) continue;
     const fleet = normalizeFleetCode(String(obj.fleet ?? ""));
     if (!fleet || !ALL_KNOWN_FLEETS.includes(fleet)) continue;
-    const noseRaw = String(obj.nose ?? "").trim().toUpperCase();
+    const noseRaw = String(obj.nose ?? "")
+      .trim()
+      .toUpperCase();
     const nose = noseRaw && /^[A-Z0-9][A-Z0-9-]{0,11}$/.test(noseRaw) ? noseRaw : undefined;
     const packId = sanitizeOptionalPackId(obj.packId) ?? sanitizeOptionalPackId(fallbackPackId);
     byTail.set(tail, {
@@ -168,17 +174,18 @@ export function sanitizeCompanyEtopsPrefsRecord(
     etopsControlManualOverride: isLocked ? false : Boolean(obj.etopsControlManualOverride),
     activePackId,
     activePackName: activePackId
-      ? sanitizeOptionalPackName(obj.activePackName) ??
+      ? (sanitizeOptionalPackName(obj.activePackName) ??
         sanitizeOptionalPackName(fallbackMeta?.packName) ??
-        activePackId.toUpperCase()
+        activePackId.toUpperCase())
       : null,
     activePackVersion: activePackId
-      ? sanitizeOptionalPackVersion(obj.activePackVersion) ??
+      ? (sanitizeOptionalPackVersion(obj.activePackVersion) ??
         sanitizeOptionalPackVersion(fallbackMeta?.version) ??
-        "1.0"
+        "1.0")
       : null,
     etopsMode,
-    etopsAtaChapters: normChapters.length > 0 || isLocked ? normChapters : [...DEFAULT_ETOPS_ATA_PRESET],
+    etopsAtaChapters:
+      normChapters.length > 0 || isLocked ? normChapters : [...DEFAULT_ETOPS_ATA_PRESET],
     companyFleets: Array.isArray(obj.companyFleets)
       ? sortFleetCodes(
           obj.companyFleets
@@ -186,19 +193,28 @@ export function sanitizeCompanyEtopsPrefsRecord(
             .filter((f) => ALL_KNOWN_FLEETS.includes(f))
         )
       : [],
-    carrierFilter: (obj.carrierFilter ? sanitizeCarrierFilterCodes([String(obj.carrierFilter)]) : [])[0] ?? null,
-    updatedAt: typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) ? Math.floor(obj.updatedAt) : nowMs
+    carrierFilter:
+      (obj.carrierFilter ? sanitizeCarrierFilterCodes([String(obj.carrierFilter)]) : [])[0] ?? null,
+    updatedAt:
+      typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
+        ? Math.floor(obj.updatedAt)
+        : nowMs
   };
 }
 
 export async function initCompanyPackPrefsStore(): Promise<void> {
   const [storedRoster, storedPrefs, storedMeta] = await Promise.all([
-    idbGet<Partial<StoredCompanyFleetRosterRecord>>(IDB_STORES.PROFILE_PREFS, COMPANY_FLEET_ROSTER_IDB_KEY),
-    idbGet<Partial<StoredCompanyEtopsPrefsRecord>>(IDB_STORES.PROFILE_PREFS, COMPANY_ETOPS_PREFS_IDB_KEY),
-    idbGet<{ readonly packs?: readonly { readonly packName?: string; readonly version?: string }[] }>(
+    idbGet<Partial<StoredCompanyFleetRosterRecord>>(
       IDB_STORES.PROFILE_PREFS,
-      "phone_links_pack_meta_v1"
-    )
+      COMPANY_FLEET_ROSTER_IDB_KEY
+    ),
+    idbGet<Partial<StoredCompanyEtopsPrefsRecord>>(
+      IDB_STORES.PROFILE_PREFS,
+      COMPANY_ETOPS_PREFS_IDB_KEY
+    ),
+    idbGet<{
+      readonly packs?: readonly { readonly packName?: string; readonly version?: string }[];
+    }>(IDB_STORES.PROFILE_PREFS, "phone_links_pack_meta_v1")
   ]);
   const meta = storedMeta?.packs?.[0];
   rebuildRosterMemory(sanitizeCompanyFleetRosterEntries(storedRoster?.entries ?? []));

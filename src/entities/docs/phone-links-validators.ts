@@ -124,10 +124,7 @@ export function sanitizeUpperTitleField(raw: unknown, maxLen: number): string {
     .trim();
 }
 
-export function sanitizeProseDescription(
-  raw: unknown,
-  maxLen = MAX_QUICK_ITEM_DESC_LEN
-): string {
+export function sanitizeProseDescription(raw: unknown, maxLen = MAX_QUICK_ITEM_DESC_LEN): string {
   if (typeof raw !== "string") return "";
   return raw
     .replace(/\r\n?/g, "\n")
@@ -142,9 +139,7 @@ function splitPhoneBaseAndExtension(cleaned: string): {
   readonly base: string;
   readonly extDigits: string;
 } {
-  const m = /^(.*\d.*)(?:\s*(?:;ext=|ext\.?|extension|x)\s*(\d{1,8}))$/i.exec(
-    cleaned
-  );
+  const m = /^(.*\d.*)(?:\s*(?:;ext=|ext\.?|extension|x)\s*(\d{1,8}))$/i.exec(cleaned);
   if (!m) return { base: cleaned, extDigits: "" };
   const baseCandidate = (m[1] ?? "").replace(/[,;\s-]+$/, "").trim();
   if (baseCandidate.replace(/\D/g, "").length < 7) {
@@ -163,13 +158,16 @@ export function formatPhoneDisplay(raw: string): string {
 
   if (base.startsWith("+")) {
     const plusNanp = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(base);
-    return clip(plusNanp ? `+1 (${plusNanp[1]}) ${plusNanp[2]}-${plusNanp[3]}` : base.toUpperCase());
+    return clip(
+      plusNanp ? `+1 (${plusNanp[1]}) ${plusNanp[2]}-${plusNanp[3]}` : base.toUpperCase()
+    );
   }
 
   const d = base.replace(/\D/g, "");
   if (/^[0-9()\s.-]+$/.test(base)) {
     if (d.length === 10) return clip(`(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`);
-    if (d.length === 11 && d.startsWith("1")) return clip(`1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`);
+    if (d.length === 11 && d.startsWith("1"))
+      return clip(`1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`);
     if (d.length === 7) return clip(`${d.slice(0, 3)}-${d.slice(3)}`);
   }
   return clip(base.toUpperCase());
@@ -210,7 +208,10 @@ function isDisallowedLinkHost(hostnameLower: string): boolean {
     if (octets.some((n) => n < 0 || n > 255)) return true;
     const [a, b] = [octets[0]!, octets[1]!];
     return (
-      a === 10 || a === 127 || a === 0 || a >= 224 ||
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      a >= 224 ||
       (a === 192 && b === 168) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
@@ -228,7 +229,8 @@ const urlFail = (error: string, reason: string): ValidatedQuickLinkUrlResult => 
   reason
 });
 const FAIL_HTTPS = () => urlFail("ONLY HTTPS:// LINKS ARE ALLOWED", "NON_HTTPS_SCHEME");
-const FAIL_CRED = () => urlFail("URLS WITH CREDENTIALS ARE NOT ALLOWED", "URL_CREDENTIALS_FORBIDDEN");
+const FAIL_CRED = () =>
+  urlFail("URLS WITH CREDENTIALS ARE NOT ALLOWED", "URL_CREDENTIALS_FORBIDDEN");
 const FAIL_HOST = () => urlFail("PRIVATE, INTRANET, AND IPV6 HOSTS ARE BLOCKED", "DISALLOWED_HOST");
 const FAIL_PORT = () => urlFail("ONLY STANDARD HTTPS PORT 443 IS ALLOWED", "NON_443_PORT");
 const FAIL_URL = () => urlFail("ENTER A VALID HTTPS URL", "INVALID_URL");
@@ -236,9 +238,13 @@ const FAIL_URL = () => urlFail("ENTER A VALID HTTPS URL", "INVALID_URL");
 export function normalizeAndValidateQuickLinkUrl(
   rawCandidate: unknown
 ): ValidatedQuickLinkUrlResult {
-  const cleaned = typeof rawCandidate === "string" ? rawCandidate.replace(BIDI_AND_INLINE_CTRL_RE, "").trim() : "";
+  const cleaned =
+    typeof rawCandidate === "string"
+      ? rawCandidate.replace(BIDI_AND_INLINE_CTRL_RE, "").trim()
+      : "";
   if (!cleaned) return urlFail("ENTER AN HTTPS URL", "EMPTY_URL");
-  if (cleaned.length > MAX_LINK_URL_LEN) return urlFail("URL EXCEEDS 2,000 CHARACTER LIMIT", "TOO_LONG");
+  if (cleaned.length > MAX_LINK_URL_LEN)
+    return urlFail("URL EXCEEDS 2,000 CHARACTER LIMIT", "TOO_LONG");
   if (/\s/.test(cleaned)) return urlFail("URL CANNOT CONTAIN SPACES", "WHITESPACE");
   if (cleaned.startsWith("//")) return FAIL_HTTPS();
 
@@ -284,9 +290,7 @@ export function normalizeAndValidateQuickLinkUrl(
 const cmpCi = (a: string, b: string): number =>
   a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
-export function sortPhoneContactsAz(
-  list: readonly PhoneContactRecord[]
-): PhoneContactRecord[] {
+export function sortPhoneContactsAz(list: readonly PhoneContactRecord[]): PhoneContactRecord[] {
   return [...list].sort(
     (a, b) => cmpCi(a.name, b.name) || a.number.localeCompare(b.number) || a.id.localeCompare(b.id)
   );
@@ -301,7 +305,10 @@ export function sortQuickLinksAz(list: readonly QuickLinkRecord[]): QuickLinkRec
 function cleanRecordId(rawId: unknown, prefix: string, seen: Set<string>): string {
   const cleaned =
     typeof rawId === "string"
-      ? rawId.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64)
+      ? rawId
+          .trim()
+          .replace(/[^A-Za-z0-9_-]/g, "")
+          .slice(0, 64)
       : "";
   const id = !cleaned || seen.has(cleaned) ? makeId(prefix) : cleaned;
   seen.add(id);
@@ -314,9 +321,7 @@ export function sanitizeOptionalEntryCategory(raw: unknown): string | undefined 
   return clean;
 }
 
-export function sanitizeOptionalEntryStations(
-  raw: unknown
-): readonly string[] | undefined {
+export function sanitizeOptionalEntryStations(raw: unknown): readonly string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: string[] = [];
   const seen = new Set<string>();
@@ -414,9 +419,7 @@ export const FORBIDDEN_META_AUTH_RE =
 const cleanInlineTok = (v: unknown, max: number): string =>
   typeof v === "string" ? v.replace(BIDI_AND_INLINE_CTRL_RE, "").trim().slice(0, max) : "";
 
-function sanitizeStoredReleaseHistory(
-  raw: unknown
-): StoredPackReleaseNoteEntry[] | undefined {
+function sanitizeStoredReleaseHistory(raw: unknown): StoredPackReleaseNoteEntry[] | undefined {
   if (!Array.isArray(raw) || raw.length === 0) return undefined;
   const out: StoredPackReleaseNoteEntry[] = [];
   const clamp = (v: unknown): number =>
@@ -446,9 +449,7 @@ function sanitizeStoredReleaseHistory(
   return out.length > 0 ? out : undefined;
 }
 
-export function sanitizePhoneLinksPackMetaForRestore(
-  raw: unknown
-): PhoneLinksPackCategoryMeta[] {
+export function sanitizePhoneLinksPackMetaForRestore(raw: unknown): PhoneLinksPackCategoryMeta[] {
   if (!Array.isArray(raw)) return [];
   const byPackId = new Map<string, PhoneLinksPackCategoryMeta>();
   const now = Date.now();

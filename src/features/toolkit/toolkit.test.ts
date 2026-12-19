@@ -11,19 +11,10 @@ import {
   setToolPlacement
 } from "@entities/toolkit/store";
 import { openToolModal, TOOL_REGISTRY } from "@features/toolkit/registry";
-import {
-  parseStrictToolDecimal,
-  toAviationSentenceCase
-} from "@features/toolkit/tool-shell";
-import {
-  parseSignedDecimal,
-  tokenizeShopCalc
-} from "@features/toolkit/tools/calc-math";
+import { parseStrictToolDecimal, toAviationSentenceCase } from "@features/toolkit/tool-shell";
+import { parseSignedDecimal, tokenizeShopCalc } from "@features/toolkit/tools/calc-math";
 import { lookupDrillOrFraction } from "@features/toolkit/tools/drill-frac";
-import {
-  parseElectricalValue,
-  solveOhmsLaw
-} from "@features/toolkit/tools/electrical";
+import { parseElectricalValue, solveOhmsLaw } from "@features/toolkit/tools/electrical";
 import { computeLeakRate } from "@features/toolkit/tools/leak-rate";
 import { computeMixRatioWeights } from "@features/toolkit/tools/mix-ratio";
 import { computeTorqueExtension } from "@features/toolkit/tools/torque";
@@ -87,7 +78,12 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
         expect(modal!.querySelector("#mag-viewport")).not.toBeNull();
       } else if (entry.id === "ruler") {
         expect(modal!.querySelector("#ruler-canvas")).not.toBeNull();
-      } else if (entry.id === "spread-avg" || entry.id === "units" || entry.id === "drill-frac" || entry.id === "tap-clear") {
+      } else if (
+        entry.id === "spread-avg" ||
+        entry.id === "units" ||
+        entry.id === "drill-frac" ||
+        entry.id === "tap-clear"
+      ) {
         expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
         expect(modal!.querySelector(".tool-output-card")).not.toBeNull();
         expect(modal!.querySelector(".tool-output-card.is-warning")).toBeNull();
@@ -97,7 +93,9 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
         expect(modal!.querySelector(".tool-inputs-section")).not.toBeNull();
         expect(modal!.querySelector(".tool-output-card.is-idle")).not.toBeNull();
         expect(modal!.querySelector(".tool-output-card.is-warning")).toBeNull();
-        expect(modal!.querySelector(".tool-drawer-btn")?.getAttribute("aria-expanded")).toBe("false");
+        expect(modal!.querySelector(".tool-drawer-btn")?.getAttribute("aria-expanded")).toBe(
+          "false"
+        );
         if (entry.id === "mix-ratio") {
           const notice = modal!.querySelector(".tool-notice-banner") as HTMLElement | null;
           expect(notice?.textContent).toContain("BY WEIGHT ONLY");
@@ -121,12 +119,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
 
     // Reorder mix-ratio (#3) -> (#2)
     await moveToolInBarOrder("mix-ratio", -1);
-    expect(getToolLayout().barIds).toEqual([
-      "torque",
-      "mix-ratio",
-      "units",
-      "leak-rate"
-    ]);
+    expect(getToolLayout().barIds).toEqual(["torque", "mix-ratio", "units", "leak-rate"]);
 
     // Persist & reload from IndexedDB
     await initToolLayoutStore();
@@ -300,7 +293,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(letterF?.targetIn).toBeCloseTo(0.257, 4);
 
     const frac = lookupDrillOrFraction("3/16");
-    expect(frac?.exactMatch?.label).toBe("3/16\"");
+    expect(frac?.exactMatch?.label).toBe('3/16"');
     expect(frac?.targetIn).toBeCloseTo(0.1875, 4);
 
     const mmQuery = lookupDrillOrFraction("3.2MM");
@@ -344,9 +337,7 @@ describe("Q11.2 — Extensible TOOL_REGISTRY, Layout/Overflow Store & 9 Self-Exp
     expect(leak.psiPerMin).toBeCloseTo(1.2, 4);
     expect(leak.psiPerHr).toBeCloseTo(72, 4);
 
-    expect(
-      computeLeakRate({ startPsi: 45, endPsi: 42, minutes: 0, seconds: 0 }).ok
-    ).toBe(false);
+    expect(computeLeakRate({ startPsi: 45, endPsi: 42, minutes: 0, seconds: 0 }).ok).toBe(false);
 
     const rise = computeLeakRate({
       startPsi: 40,

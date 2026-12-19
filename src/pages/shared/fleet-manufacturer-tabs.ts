@@ -39,10 +39,7 @@ export function formatSortToggleLabel(mode: LibrarySortMode): string {
   return mode === "ata" ? "SORT: ATA" : "SORT: A-Z";
 }
 
-export function toggleLibrarySortMode(
-  mode: LibrarySortMode,
-  allowEtops = false
-): LibrarySortMode {
+export function toggleLibrarySortMode(mode: LibrarySortMode, allowEtops = false): LibrarySortMode {
   if (mode === "ata") return "az";
   if (mode === "az") return allowEtops ? "etops" : "ata";
   return "ata";
@@ -78,10 +75,7 @@ export function createDocViewModeToggleButton(
   };
   syncLabel();
   btn.addEventListener("click", () => {
-    const next = cycleLibraryDocViewMode(
-      getMode(),
-      Boolean(options?.allowEtopsSort?.())
-    );
+    const next = cycleLibraryDocViewMode(getMode(), Boolean(options?.allowEtopsSort?.()));
     onCycle(next);
   });
   return { buttonEl: btn, syncLabel };
@@ -100,10 +94,7 @@ export function createSortModeToggleButton(
   };
   syncLabel();
   btn.addEventListener("click", () => {
-    const next = toggleLibrarySortMode(
-      getMode(),
-      Boolean(options?.allowEtopsSort?.())
-    );
+    const next = toggleLibrarySortMode(getMode(), Boolean(options?.allowEtopsSort?.()));
     onToggle(next);
   });
   return { buttonEl: btn, syncLabel };
@@ -173,7 +164,10 @@ function appendOemAccordionList(
   groups: readonly ActiveManufacturerFleetGroup[],
   expandedOems: Set<string>,
   onRefresh: () => void,
-  headTextOf: (grp: ActiveManufacturerFleetGroup) => { readonly label: string; readonly lit: boolean },
+  headTextOf: (grp: ActiveManufacturerFleetGroup) => {
+    readonly label: string;
+    readonly lit: boolean;
+  },
   isFleetLit: (fl: string) => boolean,
   onClickFleet: (fl: string) => void
 ): void {
@@ -280,9 +274,7 @@ export interface LibraryFleetFilterOptions {
 
 export type LibraryDocFleetFilterOptions = LibraryFleetFilterOptions;
 
-export function renderLibraryFleetFilterTabs(
-  options: LibraryFleetFilterOptions
-): void {
+export function renderLibraryFleetFilterTabs(options: LibraryFleetFilterOptions): void {
   const { container, activePill, expandedOems } = options;
   const topPills = options.topPills ?? ["ALL", "GENERAL"];
   container.innerHTML = "";

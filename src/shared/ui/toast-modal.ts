@@ -1,7 +1,4 @@
-import {
-  recordBreadcrumb,
-  setDiagnosticsActiveModal
-} from "@shared/lib/diagnostics";
+import { recordBreadcrumb, setDiagnosticsActiveModal } from "@shared/lib/diagnostics";
 import { setSterileModalStackActive } from "@shared/lib/sterile-cockpit";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import {
@@ -18,10 +15,7 @@ import {
   type ConfirmTone,
   type ToastTone
 } from "@shared/ui/toast";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export {
   TOAST_CUE_MS,
@@ -113,8 +107,7 @@ function bindGlobalModalKeysOnce(): void {
       }
       const first = focusables[0]!;
       const last = focusables[focusables.length - 1]!;
-      const active =
-        typeof document !== "undefined" ? document.activeElement : null;
+      const active = typeof document !== "undefined" ? document.activeElement : null;
 
       if (event.shiftKey) {
         if (active === first || active === top.boxEl || !top.boxEl.contains(active)) {
@@ -134,18 +127,13 @@ function syncBackgroundScrollLockAndSterileState(): void {
   const top = modalStack[modalStack.length - 1];
   setDiagnosticsActiveModal(top ? top.id : null);
   if (typeof document !== "undefined") {
-    document
-      .getElementById("main-scroll")
-      ?.classList.toggle("is-modal-locked", active);
+    document.getElementById("main-scroll")?.classList.toggle("is-modal-locked", active);
   }
   setSterileModalStackActive(active);
 }
 
 function restoreFocusFromTop(previousActiveEl: HTMLElement | null): void {
-  restoreModalFocusAfterClose(
-    modalStack[modalStack.length - 1]?.boxEl,
-    previousActiveEl
-  );
+  restoreModalFocusAfterClose(modalStack[modalStack.length - 1]?.boxEl, previousActiveEl);
 }
 
 function closeEntriesFromStack(entries: readonly ActiveModalEntry[], sync = true): void {
@@ -207,8 +195,7 @@ export function registerDismissibleOverlay(
   closeExistingModalsWithId(id);
 
   const previousActiveEl =
-    typeof document !== "undefined" &&
-    document.activeElement instanceof HTMLElement
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
 
@@ -254,10 +241,7 @@ const PROMOTABLE_FOOTER_SELECTOR =
   ".modal-actions, .ac-status-modal-actions, .lib-blind-reach-actions";
 
 function promoteModalStickyFooter(boxEl: HTMLElement, bodyEl: HTMLElement): void {
-  if (
-    typeof document !== "undefined" &&
-    document.body.classList.contains("studio-mode-active")
-  ) {
+  if (typeof document !== "undefined" && document.body.classList.contains("studio-mode-active")) {
     return;
   }
   if (bodyEl.childElementCount === 0) {
@@ -290,8 +274,7 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   }
 
   const previousActiveEl =
-    typeof document !== "undefined" &&
-    document.activeElement instanceof HTMLElement
+    typeof document !== "undefined" && document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
 
@@ -332,9 +315,7 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
   };
 
   const headerTitle =
-    !options.hideHeader && options.title
-      ? options.title
-      : options.confirmHeaderTitle;
+    !options.hideHeader && options.title ? options.title : options.confirmHeaderTitle;
   if (headerTitle) {
     const isConfirmHeader = Boolean(options.hideHeader && options.confirmHeaderTitle);
     const headEl = createDomEl(
@@ -361,21 +342,10 @@ export function openCustomModal(options: CustomModalOptions): ModalHandle {
       !isConfirmHeader && options.titleMeta
         ? createDomEl("span", "modal-title-meta slashed-nums", options.titleMeta)
         : null;
-    const closeBtn = createDomBtn(
-      "btn-secondary modal-close-x",
-      "✕",
-      close,
-      undefined,
-      "CLOSE"
-    );
+    const closeBtn = createDomBtn("btn-secondary modal-close-x", "✕", close, undefined, "CLOSE");
     if (!isConfirmHeader && options.headerActionsEl) {
       options.headerActionsEl.classList.add("modal-head-util-slot");
-      headEl.append(
-        titleEl,
-        ...(metaEl ? [metaEl] : []),
-        options.headerActionsEl,
-        closeBtn
-      );
+      headEl.append(titleEl, ...(metaEl ? [metaEl] : []), options.headerActionsEl, closeBtn);
     } else {
       headEl.append(titleEl, ...(metaEl ? [metaEl] : []), closeBtn);
     }
@@ -441,10 +411,7 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
     };
 
     const tone = options.tone ?? "danger";
-    const resolvedConfirmLabel = resolveExplicitConfirmVerb(
-      options.confirmLabel,
-      tone
-    );
+    const resolvedConfirmLabel = resolveExplicitConfirmVerb(options.confirmLabel, tone);
 
     const confirmTitle = options.title ?? resolvedConfirmLabel;
     const handleRef = openCustomModal({
@@ -469,17 +436,11 @@ export function openConfirmModal(options: ConfirmModalOptions): Promise<boolean>
         }
 
         const actionsEl = createDomEl("div", "modal-actions");
-        const cancelBtn = createDomBtn(
-          "btn-secondary",
-          options.cancelLabel ?? "CANCEL",
-          () => finish(false, handle)
+        const cancelBtn = createDomBtn("btn-secondary", options.cancelLabel ?? "CANCEL", () =>
+          finish(false, handle)
         );
         const confirmBtn = createDomBtn(
-          tone === "danger"
-            ? "btn-danger"
-            : tone === "success"
-              ? "btn-success"
-              : "btn-primary",
+          tone === "danger" ? "btn-danger" : tone === "success" ? "btn-success" : "btn-primary",
           resolvedConfirmLabel,
           () => finish(true, handle)
         );
@@ -501,7 +462,11 @@ export interface Class2BDirtyGuardHandle {
 export function attachClass2BDirtyGuard(
   handle: ModalHandle,
   isDirty: () => boolean,
-  options?: { readonly message?: string; readonly keepLabel?: string; readonly discardLabel?: string }
+  options?: {
+    readonly message?: string;
+    readonly keepLabel?: string;
+    readonly discardLabel?: string;
+  }
 ): Class2BDirtyGuardHandle {
   let allowClose = false;
   let promptOpen = false;

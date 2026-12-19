@@ -1,15 +1,6 @@
 import { z } from "zod";
-import {
-  base64UrlDecode,
-  base64UrlEncode,
-  sha256HexWebCrypto,
-  toArrayBuffer
-} from "./auth-crypto";
-import {
-  DEV_ANCHOR_MAX_AGE_SEC,
-  PASS_LINK_TTL_MS,
-  normalizeAppEnv
-} from "./types";
+import { base64UrlDecode, base64UrlEncode, sha256HexWebCrypto, toArrayBuffer } from "./auth-crypto";
+import { DEV_ANCHOR_MAX_AGE_SEC, PASS_LINK_TTL_MS, normalizeAppEnv } from "./types";
 
 export const DEFAULT_POW_DIFFICULTY = 14;
 export const POW_CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -56,10 +47,7 @@ export function markPowChallengeUsedInIsolate(
   usedPowIsolateMap.set(challengeId, expiresAt);
 }
 
-async function importHmacKey(
-  secret: string,
-  usage: "sign" | "verify"
-): Promise<CryptoKey> {
+async function importHmacKey(secret: string, usage: "sign" | "verify"): Promise<CryptoKey> {
   return crypto.subtle.importKey(
     "raw",
     toArrayBuffer(new TextEncoder().encode(secret.trim())),
@@ -197,10 +185,7 @@ export async function solvePowChallengeForClient(challenge: {
   const prefix = `${challenge.challengeId}:${challenge.salt}:`;
   for (let n = 0; n < 5_000_000; n++) {
     const nonce = n.toString(36);
-    const digest = await crypto.subtle.digest(
-      "SHA-256",
-      toArrayBuffer(enc.encode(prefix + nonce))
-    );
+    const digest = await crypto.subtle.digest("SHA-256", toArrayBuffer(enc.encode(prefix + nonce)));
     if (hasLeadingZeroBits(new Uint8Array(digest), challenge.difficulty)) {
       return nonce;
     }
@@ -224,9 +209,7 @@ export async function mintDevAnchorCookie(
   const aid = base64UrlEncode(crypto.getRandomValues(new Uint8Array(16)));
   const envSlug = normalizeAppEnv(appEnv);
   const payloadB64 = base64UrlEncode(
-    new TextEncoder().encode(
-      JSON.stringify({ typ: "dev_anchor", env: envSlug, aid, iat: nowMs })
-    )
+    new TextEncoder().encode(JSON.stringify({ typ: "dev_anchor", env: envSlug, aid, iat: nowMs }))
   );
   const key = await importHmacKey(jwtSecret, "sign");
   const sigBuf = await crypto.subtle.sign(
@@ -287,9 +270,11 @@ export async function extractAndVerifyDevAnchor(
     );
     if (!valid) return { ok: false };
 
-    const parsed = JSON.parse(
-      new TextDecoder().decode(base64UrlDecode(payloadB64))
-    ) as { typ?: string; env?: string; aid?: string };
+    const parsed = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64))) as {
+      typ?: string;
+      env?: string;
+      aid?: string;
+    };
     const expectedEnv = normalizeAppEnv(appEnv);
     if (
       parsed.typ !== "dev_anchor" ||
@@ -299,9 +284,7 @@ export async function extractAndVerifyDevAnchor(
     ) {
       return { ok: false };
     }
-    const anchorHash = await sha256HexWebCrypto(
-      `downlock-dev-anchor:v1:${parsed.aid}`
-    );
+    const anchorHash = await sha256HexWebCrypto(`downlock-dev-anchor:v1:${parsed.aid}`);
     return {
       ok: true,
       token: rawToken,
@@ -410,9 +393,7 @@ export async function verifyPassLinkQrPayload(
         error: "DEVICE LINK QR EXPIRED — GENERATE A NEW QR"
       };
     }
-    const tokenHash = await sha256HexWebCrypto(
-      `downlock-pass-link-hash:v1:${parsed.t}`
-    );
+    const tokenHash = await sha256HexWebCrypto(`downlock-pass-link-hash:v1:${parsed.t}`);
     return {
       ok: true,
       passId: parsed.p.trim().toUpperCase(),
@@ -434,9 +415,7 @@ export async function mintSpaceInviteSecretAndQr(
   spaceVer: number
 ): Promise<{ readonly qrPayload: string; readonly inviteHash: string }> {
   const k = base64UrlEncode(crypto.getRandomValues(new Uint8Array(16)));
-  const inviteHash = await sha256HexWebCrypto(
-    `downlock-space-invite:v1:${spaceId}:${k}`
-  );
+  const inviteHash = await sha256HexWebCrypto(`downlock-space-invite:v1:${spaceId}:${k}`);
   const encoded = base64UrlEncode(
     new TextEncoder().encode(JSON.stringify({ s: spaceId, v: spaceVer, k }))
   );
@@ -461,8 +440,7 @@ export async function unpackSpaceInviteQrPayload(rawQr: string): Promise<
     const parsed = JSON.parse(
       new TextDecoder().decode(base64UrlDecode(trimmed.slice("DLSPACE1:".length)))
     ) as { s?: unknown; v?: unknown; k?: unknown };
-    const spaceId =
-      typeof parsed.s === "string" ? parsed.s.trim().toUpperCase() : "";
+    const spaceId = typeof parsed.s === "string" ? parsed.s.trim().toUpperCase() : "";
     const spaceVer = Number(parsed.v);
     const k = typeof parsed.k === "string" ? parsed.k.trim() : "";
     if (
@@ -473,9 +451,7 @@ export async function unpackSpaceInviteQrPayload(rawQr: string): Promise<
     ) {
       return { ok: false };
     }
-    const inviteHash = await sha256HexWebCrypto(
-      `downlock-space-invite:v1:${spaceId}:${k}`
-    );
+    const inviteHash = await sha256HexWebCrypto(`downlock-space-invite:v1:${spaceId}:${k}`);
     return { ok: true, spaceId, spaceVer, inviteHash };
   } catch {
     return { ok: false };

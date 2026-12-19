@@ -19,8 +19,7 @@ function resolveBuildGitSha(): string {
 }
 
 function resolveBuildAppEnv(): "prod" | "staging" {
-  return process.env.APP_ENV === "production" ||
-    process.env.CF_PAGES_BRANCH === "main"
+  return process.env.APP_ENV === "production" || process.env.CF_PAGES_BRANCH === "main"
     ? "prod"
     : "staging";
 }

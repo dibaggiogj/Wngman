@@ -22,8 +22,12 @@ export function canCopyQrImageToClipboard(): boolean {
 
 export function toQrSlug(raw: string, fallback = "downlock"): string {
   return (
-    raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 44) ||
-    fallback
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 44) || fallback
   );
 }
 
@@ -36,7 +40,9 @@ export async function qrCanvasToPngFile(
   slugBase: string
 ): Promise<File | null> {
   const blob = await qrCanvasToPngBlob(canvas);
-  return blob ? new File([blob], `${toQrSlug(slugBase, "downlock-crew")}-qr.png`, { type: "image/png" }) : null;
+  return blob
+    ? new File([blob], `${toQrSlug(slugBase, "downlock-crew")}-qr.png`, { type: "image/png" })
+    : null;
 }
 
 export async function copyQrCanvasImage(canvas: HTMLCanvasElement): Promise<boolean> {
@@ -82,7 +88,11 @@ export function mountAndTriggerQrPrint(params: {
   cleanupQrPrintSheet();
   if (typeof document === "undefined" || typeof window === "undefined") return cleanupQrPrintSheet;
 
-  const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, txt?: string): HTMLElementTagNameMap[K] => {
+  const mk = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    cls: string,
+    txt?: string
+  ): HTMLElementTagNameMap[K] => {
     const e = document.createElement(tag);
     e.className = cls;
     if (txt !== undefined) e.textContent = txt;
@@ -123,7 +133,9 @@ export function mountAndTriggerQrPrint(params: {
     sheet.appendChild(mk("div", "qr-print-subtitle", params.subtitle));
   }
   if (params.includeBackupCode && params.printMeta?.backupCode) {
-    sheet.appendChild(mk("div", "qr-print-backup", `BACKUP TEXT CODE: ${params.printMeta.backupCode}`));
+    sheet.appendChild(
+      mk("div", "qr-print-backup", `BACKUP TEXT CODE: ${params.printMeta.backupCode}`)
+    );
   }
 
   document.body.appendChild(sheet);

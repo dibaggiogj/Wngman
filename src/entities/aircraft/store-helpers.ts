@@ -27,11 +27,7 @@ import {
 } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { normalizeFleetCode, type DoorCardDefinition } from "@shared/config/fleets";
-import {
-  makeId,
-  normalizeSmartInputText,
-  normalizeStation3
-} from "@shared/lib/format";
+import { makeId, normalizeSmartInputText, normalizeStation3 } from "@shared/lib/format";
 import { ApiError, apiFetchJson } from "@shared/lib/http";
 import {
   deleteLocalBinary,
@@ -275,10 +271,10 @@ export function buildLotoItemRecord(
   const isCb = getLotoTypeById(typeId).category === "cb";
   const hasAnyCbLoc = Boolean(
     rawLoc ||
-      (input.panel ?? "").trim() ||
-      (input.gridLoc ?? "").trim() ||
-      (input.gridRow ?? "").trim() ||
-      (input.gridCol ?? "").trim()
+    (input.panel ?? "").trim() ||
+    (input.gridLoc ?? "").trim() ||
+    (input.gridRow ?? "").trim() ||
+    (input.gridCol ?? "").trim()
   );
   const cbCoords =
     isCb && hasAnyCbLoc
@@ -323,8 +319,7 @@ export function buildToggledLotoList(
   return list.map((item) => {
     if (item.id !== lotoId) return item;
     const nextDone = !item.done;
-    const preservedOpener =
-      item.openedBy || cleanMechanicCallsign(item.pulledBy) || "";
+    const preservedOpener = item.openedBy || cleanMechanicCallsign(item.pulledBy) || "";
     const nextOpenedBy = nextDone ? preservedOpener : cleanActor || preservedOpener;
     return {
       ...item,

@@ -99,9 +99,7 @@ export function sha256HexSync(input: string): string {
     h7 = (h7 + h) >>> 0;
   }
 
-  return [h0, h1, h2, h3, h4, h5, h6, h7]
-    .map((n) => n.toString(16).padStart(8, "0"))
-    .join("");
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((n) => n.toString(16).padStart(8, "0")).join("");
 }
 
 export function hashNormalizedBackupCode(normalizedCode: string): string {
@@ -193,16 +191,14 @@ function getEdgeCache(): Cache | null {
 }
 
 export function normalizeBackupCode(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[\s-]+/g, "");
-}
-
-export function formatBackupCodeDisplay(raw: string): string {
   return raw
     .trim()
     .toUpperCase()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
+    .replace(/[\s-]+/g, "");
+}
+
+export function formatBackupCodeDisplay(raw: string): string {
+  return raw.trim().toUpperCase().replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
 export function isValidManualBackupCode(raw: string): boolean {
@@ -278,15 +274,12 @@ export async function getCachedGroupPolicyMap(
 
   const fetchPromise = (async (): Promise<CompactPolicyMapDto> => {
     const edgeCache = getEdgeCache();
-    const cacheReq = new Request(
-      buildEnvCacheUrl(env.APP_ENV, "crew-policy-map/v2")
-    );
+    const cacheReq = new Request(buildEnvCacheUrl(env.APP_ENV, "crew-policy-map/v2"));
     if (edgeCache) {
       const hit = await edgeCache.match(cacheReq);
       if (hit) {
         const parsed = (await hit.json().catch(() => null)) as
-          | (CompactPolicyMapDto & { readonly cachedAt?: number })
-          | null;
+          (CompactPolicyMapDto & { readonly cachedAt?: number }) | null;
         if (parsed && parsed.groups && Object.keys(parsed.groups).length > 0) {
           const ageHeaderMs = Math.max(0, Number(hit.headers.get("Age") ?? "0")) * 1_000;
           const embeddedAgeMs =
@@ -294,10 +287,7 @@ export async function getCachedGroupPolicyMap(
               ? Math.max(0, nowMs - parsed.cachedAt)
               : 0;
           const effectiveAgeMs = Math.max(ageHeaderMs, embeddedAgeMs);
-          const remainingMs = Math.max(
-            1_000,
-            GROUP_POLICY_CACHE_TTL_MS - effectiveAgeMs
-          );
+          const remainingMs = Math.max(1_000, GROUP_POLICY_CACHE_TTL_MS - effectiveAgeMs);
           const cleanMap: CompactPolicyMapDto = {
             defaultGroupId: parsed.defaultGroupId,
             groups: parsed.groups
@@ -358,9 +348,7 @@ export async function getCachedGroupPolicyMap(
             new Response(JSON.stringify({ ...normalized, cachedAt: nowMs }), {
               headers: {
                 "Content-Type": "application/json",
-                "Cache-Control": `public, max-age=${Math.floor(
-                  GROUP_POLICY_CACHE_TTL_MS / 1000
-                )}`
+                "Cache-Control": `public, max-age=${Math.floor(GROUP_POLICY_CACHE_TTL_MS / 1000)}`
               }
             })
           )
@@ -396,9 +384,7 @@ export async function invalidateGroupPolicyCache(appEnv?: string): Promise<void>
     const envs = appEnv !== undefined ? [appEnv] : ["production", "staging", "dev"];
     await Promise.all(
       envs.map((e) =>
-        edgeCache
-          .delete(new Request(buildEnvCacheUrl(e, "crew-policy-map/v2")))
-          .catch(() => {})
+        edgeCache.delete(new Request(buildEnvCacheUrl(e, "crew-policy-map/v2"))).catch(() => {})
       )
     );
   }
@@ -448,9 +434,7 @@ export async function shouldThrottleDeviceCheckin(
         new Response(JSON.stringify({ ok: true, ts: nowMs }), {
           headers: {
             "Content-Type": "application/json",
-            "Cache-Control": `public, max-age=${Math.floor(
-              DEVICE_CHECKIN_THROTTLE_MS / 1000
-            )}`
+            "Cache-Control": `public, max-age=${Math.floor(DEVICE_CHECKIN_THROTTLE_MS / 1000)}`
           }
         })
       )

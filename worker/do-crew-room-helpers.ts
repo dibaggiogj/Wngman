@@ -80,7 +80,9 @@ export function upsertTurnParticipants(
   const seen = new Set<string>();
   const out: string[] = [];
   for (const item of existing ?? []) {
-    const clean = String(item ?? "").trim().slice(0, 48);
+    const clean = String(item ?? "")
+      .trim()
+      .slice(0, 48);
     if (clean && !seen.has(clean)) {
       seen.add(clean);
       out.push(clean);
@@ -95,11 +97,17 @@ export function upsertTurnParticipants(
 }
 
 export function sanitizeWorkerBoardArea(raw: unknown): WorkerAircraftArea {
-  return String(raw ?? "").trim().toUpperCase() === "HGR" ? "HGR" : "LINE";
+  return String(raw ?? "")
+    .trim()
+    .toUpperCase() === "HGR"
+    ? "HGR"
+    : "LINE";
 }
 
 export function sanitizeWorkerBoardStatus(raw: unknown): WorkerAircraftBoardStatus {
-  const up = String(raw ?? "").trim().toUpperCase();
+  const up = String(raw ?? "")
+    .trim()
+    .toUpperCase();
   if (up === "OTS") return "OTS";
   if (up === "HELP") return "HELP";
   return "GREEN";
@@ -110,7 +118,12 @@ export function sanitizeWorkerStatusReason(
   boardStatus: WorkerAircraftBoardStatus
 ): string {
   if (boardStatus === "GREEN") return "";
-  return String(raw ?? "").trim().toUpperCase().replace(/\s+/g, " ").slice(0, 20).trim();
+  return String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .slice(0, 20)
+    .trim();
 }
 
 export function cleanCrewShortName(raw: unknown): string {
@@ -148,7 +161,9 @@ export function upsertCrewContributors(
       cleanName && cleanName !== "MECH" ? cleanName : prev?.name || cleanName || "MECH";
     map.set(deviceId, { deviceId, name: resolvedName, seenAt: nowMs });
   }
-  return Array.from(map.values()).sort((a, b) => a.seenAt - b.seenAt).slice(-24);
+  return Array.from(map.values())
+    .sort((a, b) => a.seenAt - b.seenAt)
+    .slice(-24);
 }
 
 export function upgradeOpenTurnState(
@@ -227,7 +242,10 @@ export function mergeStoredAircraftSnapshot(params: {
     .toUpperCase()
     .slice(0, 48);
   const cleanFlightStatus = rawFlightStatus.includes("LOOKING UP")
-    ? String(current.status ?? "").trim().toUpperCase().slice(0, 48)
+    ? String(current.status ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 48)
     : rawFlightStatus;
 
   const patchTurn = typeof patch.turnId === "string" ? patch.turnId.trim().slice(0, 64) : "";
@@ -330,7 +348,12 @@ export function mergeStoredAircraftSnapshot(params: {
     tail: resolvedTail,
     stationIcao: resolvedStationIcao,
     fleet: pickStr(patch.fleet, isFreshTurn ? "" : current.fleet, 24),
-    etops: patch.etops !== undefined ? Boolean(patch.etops) : isFreshTurn ? false : Boolean(current.etops),
+    etops:
+      patch.etops !== undefined
+        ? Boolean(patch.etops)
+        : isFreshTurn
+          ? false
+          : Boolean(current.etops),
     area,
     boardStatus,
     statusReason,
@@ -347,7 +370,10 @@ export function mergeStoredAircraftSnapshot(params: {
     cowlDoorStates,
     cowlDoorMeta,
     openedHistory: mergeOpenedHistory(current.openedHistory, patch.openedHistory, isFreshTurn),
-    syncedDoors: sanitizeAndMergeSyncedDoors(isFreshTurn ? [] : current.syncedDoors, patch.syncedDoors),
+    syncedDoors: sanitizeAndMergeSyncedDoors(
+      isFreshTurn ? [] : current.syncedDoors,
+      patch.syncedDoors
+    ),
     notes,
     deletedIds,
     closed: false,
@@ -395,22 +421,40 @@ export function buildLiveBoardRollupFromState(
     }
   }
   const namedList = Array.from(byDevice.values()).filter((n) => Boolean(n) && n !== "MECH");
-  const fallbackList = namedList.length > 0 ? namedList : Array.from(byDevice.values()).filter(Boolean);
+  const fallbackList =
+    namedList.length > 0 ? namedList : Array.from(byDevice.values()).filter(Boolean);
 
   return {
     tail,
-    turnId: String(state.turnId ?? "").trim().slice(0, 64),
+    turnId: String(state.turnId ?? "")
+      .trim()
+      .slice(0, 64),
     stationIcao,
-    fleet: String(state.fleet ?? "").trim().toUpperCase().slice(0, 24),
+    fleet: String(state.fleet ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 24),
     area: sanitizeWorkerBoardArea(state.area),
     status: boardStatus,
     statusReason,
     statusUpdatedBy: cleanCrewShortName(state.statusUpdatedBy ?? ""),
     statusUpdatedAt: Math.max(0, Number(state.statusUpdatedAt) || 0),
-    flight: String(state.flight ?? "").trim().toUpperCase().slice(0, 16),
-    gate: String(state.gate ?? "").trim().toUpperCase().slice(0, 10),
-    ron: String(state.ron ?? "").trim().toUpperCase().slice(0, 16),
-    eta: String(state.eta ?? "").trim().toUpperCase().slice(0, 12),
+    flight: String(state.flight ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 16),
+    gate: String(state.gate ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 10),
+    ron: String(state.ron ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 16),
+    eta: String(state.eta ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12),
     crewNames: fallbackList.slice(0, 12),
     crewCount: Math.max(1, byDevice.size),
     lastActionAt

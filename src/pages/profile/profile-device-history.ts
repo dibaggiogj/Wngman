@@ -18,18 +18,10 @@ import {
   type DevicePermissionSnapshot
 } from "@features/device-guides/device-guides";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
-import {
-  formatIsoDateTime24,
-  formatTime24,
-  getStationTimezone
-} from "@shared/lib/format";
+import { formatIsoDateTime24, formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function createPermissionsCard(): {
@@ -48,10 +40,7 @@ export function createPermissionsCard(): {
   const camPill = createDomEl("span", "perm-pill perm-prompt");
   statusRow.append(micPill, camPill);
 
-  const checkBtn = createDomBtn(
-    "btn-secondary btn-full",
-    "PRE-CHECK MIC & CAMERA"
-  );
+  const checkBtn = createDomBtn("btn-secondary btn-full", "PRE-CHECK MIC & CAMERA");
 
   const permGuideWrap = createDomEl("div", "perm-guide-tip-wrap");
   permGuideWrap.style.display = "flex";
@@ -67,12 +56,7 @@ export function createPermissionsCard(): {
   const populateGuideSteps = (): void => {
     void loadPermanentPermissionGuideSteps()
       .then((guideInfo) => {
-        setTwoDisplayHeading(
-          guideHead,
-          guideInfo.osPrimary,
-          guideInfo.osSecondary,
-          " "
-        );
+        setTwoDisplayHeading(guideHead, guideInfo.osPrimary, guideInfo.osSecondary, " ");
         stepsWrap.innerHTML = "";
         guideInfo.steps.forEach((step, idx) => {
           const row = createDomEl("div", "guide-step");
@@ -171,27 +155,16 @@ export function formatLocalShiftRecapPlainText(
   return lines.join("\n");
 }
 
-function createRecapFieldRow(
-  label: string,
-  value: string,
-  slashed = false
-): HTMLElement {
+function createRecapFieldRow(label: string, value: string, slashed = false): HTMLElement {
   const row = createDomEl("div", "history-recap-row");
   row.append(
     createDomEl("span", "history-recap-label", label),
-    createDomEl(
-      "span",
-      slashed ? "history-recap-val slashed-nums" : "history-recap-val",
-      value
-    )
+    createDomEl("span", slashed ? "history-recap-val slashed-nums" : "history-recap-val", value)
   );
   return row;
 }
 
-async function copyRecapPlainTextWithFallback(
-  tail: string,
-  plainText: string
-): Promise<void> {
+async function copyRecapPlainTextWithFallback(tail: string, plainText: string): Promise<void> {
   try {
     if (
       typeof navigator !== "undefined" &&
@@ -212,10 +185,7 @@ async function copyRecapPlainTextWithFallback(
     render: (bodyEl, handle) => {
       const actions = createDomEl("div", "modal-actions");
       actions.appendChild(createDomBtn("btn-secondary", "CLOSE", handle.close));
-      bodyEl.append(
-        createDomEl("pre", "doc-card-pre slashed-nums", plainText),
-        actions
-      );
+      bodyEl.append(createDomEl("pre", "doc-card-pre slashed-nums", plainText), actions);
     }
   });
 }
@@ -235,27 +205,23 @@ export function createWorkHistoryCard(): {
   });
 
   const actionsBar = createDomEl("div", "history-actions-bar");
-  const clearBtn = createDomBtn(
-    "btn-secondary btn-xs",
-    "CLEAR HISTORY",
-    () => {
-      void (async () => {
-        const ok = await openConfirmModal({
-          message: "CLEAR ALL 30-DAY LOCAL WORK HISTORY ON THIS DEVICE?",
-          confirmLabel: "DELETE",
-          cancelLabel: "CANCEL",
-          tone: "danger",
-          closeOnBackdrop: false
-        });
-        if (!ok) return;
-        await Promise.all([clearWorkHistory(), clearWorkHistoryShiftRecaps()]);
-        expandedDates.clear();
-        expandedEntryIds.clear();
-        refresh(false);
-        showToast("WORK HISTORY CLEARED", "info");
-      })();
-    }
-  );
+  const clearBtn = createDomBtn("btn-secondary btn-xs", "CLEAR HISTORY", () => {
+    void (async () => {
+      const ok = await openConfirmModal({
+        message: "CLEAR ALL 30-DAY LOCAL WORK HISTORY ON THIS DEVICE?",
+        confirmLabel: "DELETE",
+        cancelLabel: "CANCEL",
+        tone: "danger",
+        closeOnBackdrop: false
+      });
+      if (!ok) return;
+      await Promise.all([clearWorkHistory(), clearWorkHistoryShiftRecaps()]);
+      expandedDates.clear();
+      expandedEntryIds.clear();
+      refresh(false);
+      showToast("WORK HISTORY CLEARED", "info");
+    })();
+  });
   actionsBar.appendChild(clearBtn);
 
   const listEl = createDomEl("div", "history-accordion-list");
@@ -271,25 +237,17 @@ export function createWorkHistoryCard(): {
     );
     itemWrap.dataset.historyId = entry.id;
 
-    const headBtn = createDomBtn(
-      "history-entry-head history-tail-chip",
-      undefined,
-      () => {
-        if (expandedEntryIds.has(entry.id)) expandedEntryIds.delete(entry.id);
-        else expandedEntryIds.add(entry.id);
-        refresh(false);
-      }
-    );
+    const headBtn = createDomBtn("history-entry-head history-tail-chip", undefined, () => {
+      if (expandedEntryIds.has(entry.id)) expandedEntryIds.delete(entry.id);
+      else expandedEntryIds.add(entry.id);
+      refresh(false);
+    });
     headBtn.setAttribute("aria-expanded", String(isEntryOpen));
 
     const leftLead = createDomEl("span", "history-entry-lead");
     leftLead.append(
       createUiIcon(isEntryOpen ? "chevronUp" : "chevronDown"),
-      createDomEl(
-        "span",
-        "history-entry-tail",
-        `${entry.tail} • ${entry.station}`
-      )
+      createDomEl("span", "history-entry-tail", `${entry.tail} • ${entry.station}`)
     );
 
     const entryTz = getStationTimezone(entry.station || getHomeStation3());
@@ -317,25 +275,17 @@ export function createWorkHistoryCard(): {
       createRecapFieldRow(
         "OPENED AT / CLOSED AT",
         recap
-          ? formatLocalHistoryWindowDisplay(
-              recap.openedAt,
-              recap.closedAt,
-              entry.station
-            )
+          ? formatLocalHistoryWindowDisplay(recap.openedAt, recap.closedAt, entry.station)
           : `--- → ${formatIsoDateTime24(entry.closedAt, entryTz)}`,
         true
       )
     );
 
     const checklistBox = createDomEl("div", "history-recap-checklist");
-    checklistBox.appendChild(
-      createDomEl("div", "history-recap-label", "NOTEPAD CHECKLIST")
-    );
+    checklistBox.appendChild(createDomEl("div", "history-recap-label", "NOTEPAD CHECKLIST"));
 
     if (!recap || recap.checklist.length === 0) {
-      checklistBox.appendChild(
-        createDomEl("div", "history-recap-empty", "NONE")
-      );
+      checklistBox.appendChild(createDomEl("div", "history-recap-empty", "NONE"));
     } else {
       const ul = createDomEl("div", "history-recap-notes");
       for (const note of recap.checklist) {
@@ -382,11 +332,7 @@ export function createWorkHistoryCard(): {
 
     if (groups.length === 0) {
       listEl.appendChild(
-        createDomEl(
-          "div",
-          "empty-note",
-          "NO CLOSED-OUT AIRCRAFT IN THE LAST 30 DAYS"
-        )
+        createDomEl("div", "empty-note", "NO CLOSED-OUT AIRCRAFT IN THE LAST 30 DAYS")
       );
       return;
     }
@@ -395,15 +341,11 @@ export function createWorkHistoryCard(): {
       const box = createDomEl("div", "history-date-group");
       const isOpen = expandedDates.has(grp.dateKey);
 
-      const dateHead = createDomBtn(
-        "history-date-head slashed-nums",
-        undefined,
-        () => {
-          if (expandedDates.has(grp.dateKey)) expandedDates.delete(grp.dateKey);
-          else expandedDates.add(grp.dateKey);
-          refresh(false);
-        }
-      );
+      const dateHead = createDomBtn("history-date-head slashed-nums", undefined, () => {
+        if (expandedDates.has(grp.dateKey)) expandedDates.delete(grp.dateKey);
+        else expandedDates.add(grp.dateKey);
+        refresh(false);
+      });
       dateHead.setAttribute("aria-expanded", String(isOpen));
 
       const left = createDomEl("span", "history-date-lead");
@@ -414,17 +356,10 @@ export function createWorkHistoryCard(): {
 
       dateHead.append(
         left,
-        createDomEl(
-          "span",
-          "toolbox-placement-tag slashed-nums",
-          `${grp.entries.length} A/C`
-        )
+        createDomEl("span", "toolbox-placement-tag slashed-nums", `${grp.entries.length} A/C`)
       );
 
-      const body = createDomEl(
-        "div",
-        isOpen ? "history-date-body" : "history-date-body hidden"
-      );
+      const body = createDomEl("div", isOpen ? "history-date-body" : "history-date-body hidden");
       for (const entry of grp.entries) {
         body.appendChild(buildEntryAccordionEl(entry));
       }

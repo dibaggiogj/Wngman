@@ -53,10 +53,7 @@ async function postJson(
   );
 }
 
-async function unlockCrewDevice(
-  env: WorkerEnv,
-  deviceId: string
-): Promise<UnlockedCrewTokens> {
+async function unlockCrewDevice(env: WorkerEnv, deviceId: string): Promise<UnlockedCrewTokens> {
   const ctx = createMockExecutionContext();
   const res = await postJson(env, ctx, "/api/crew/unlock", {
     inviteCode: TEST_CREW_CODE,
@@ -214,9 +211,9 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
       ok: true,
       action: "detached"
     });
-    expect(
-      (await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)
-    ).toContain("N8918Q");
+    expect((await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)).toContain(
+      "N8918Q"
+    );
 
     // 6. Rate-limit guard (429 after 120 ac-sync calls/min for actorKey)
     let hit429 = false;
@@ -237,8 +234,7 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
   });
 
   it("auto-prunes empty sole-creator GREEN turns off LIVE BOARD without ac_closed broadcast, while keeping multi-peer turns live with opaque mbr_* peer_left_turn", async () => {
-    (globalThis as { WebSocketPair?: unknown }).WebSocketPair =
-      TestWebSocketPair;
+    (globalThis as { WebSocketPair?: unknown }).WebSocketPair = TestWebSocketPair;
     const { env, roomsByName } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
     const creator = await unlockCrewDevice(env, "dev_creator_1");
@@ -258,9 +254,9 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
       creator.crewToken
     );
     await ctx.flushWaitUntil();
-    expect(
-      (await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)
-    ).toContain("N8918Q");
+    expect((await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)).toContain(
+      "N8918Q"
+    );
 
     const pruneRes = await postJson(
       env,
@@ -275,9 +271,9 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
       ok: true,
       action: "pruned_empty_turn"
     });
-    expect(
-      (await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)
-    ).not.toContain("N8918Q");
+    expect((await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)).not.toContain(
+      "N8918Q"
+    );
 
     // 2. Creator opens N737SW with live WebSocket, spectator joins & leaves -> detached + opaque peer_left_turn
     await postJson(
@@ -344,16 +340,14 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
       ok: true,
       action: "detached"
     });
-    expect(
-      (await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)
-    ).toContain("N737SW");
+    expect((await fetchLiveBoardTails(env, creator.crewToken)).map((r) => r.tail)).toContain(
+      "N737SW"
+    );
 
     const parsedFrames = creatorServerSock.sentMessages.map(
       (raw) => JSON.parse(raw) as Record<string, unknown>
     );
-    const peerLeftFrame = parsedFrames.find(
-      (f) => f.type === "peer_left_turn"
-    );
+    const peerLeftFrame = parsedFrames.find((f) => f.type === "peer_left_turn");
     expect(peerLeftFrame).toBeDefined();
     expect(String(peerLeftFrame!.memberId)).toMatch(/^mbr_[0-9a-f]{16}$/);
     expect(JSON.stringify(peerLeftFrame)).not.toContain("dev_spectator_2");
@@ -361,8 +355,7 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
   });
 
   it("never prunes turns with open LOTO, open Cowls, OTS/HELP status, or Shift Chat, handles stale turnId as noop_stale, guards StationHubDO /aircraft-remove, and re-attaches cleanly via GET /api/aircraft/sync", async () => {
-    (globalThis as { WebSocketPair?: unknown }).WebSocketPair =
-      TestWebSocketPair;
+    (globalThis as { WebSocketPair?: unknown }).WebSocketPair = TestWebSocketPair;
     const { env, hubsByName, roomsByName } = await createStatefulWorkerEnv();
     const ctx = createMockExecutionContext();
     const mech = await unlockCrewDevice(env, "dev_solo_mech");
@@ -484,9 +477,7 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
       });
     }
 
-    const boardTails = (await fetchLiveBoardTails(env, mech.crewToken)).map(
-      (r) => r.tail
-    );
+    const boardTails = (await fetchLiveBoardTails(env, mech.crewToken)).map((r) => r.tail);
     for (const c of cases) {
       expect(boardTails).toContain(c.tail);
     }
@@ -563,8 +554,6 @@ describe("Build Queue #27 — Q27.2 POST /api/aircraft/leave, CrewRoomDO Detach 
       ok: true,
       ignoredStaleTurn: true
     });
-    expect(
-      (await fetchLiveBoardTails(env, mech.crewToken)).map((r) => r.tail)
-    ).toContain("N202BB");
+    expect((await fetchLiveBoardTails(env, mech.crewToken)).map((r) => r.tail)).toContain("N202BB");
   });
 });

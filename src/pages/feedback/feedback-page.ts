@@ -15,11 +15,7 @@ import {
 } from "@features/feedback/pending-reports";
 import { APP_BUILD_ID, resolveAppEnv } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import {
-  createDomBtn,
-  createDomEl,
-  createDomFieldGroup
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, createDomFieldGroup } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
@@ -46,10 +42,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
     () => emitAppEvent("navigate", { page: "profile" }),
     "btn-feedback-back-profile"
   );
-  backBtn.append(
-    createUiIcon("arrowLeft"),
-    createDomEl("span", undefined, "PROFILE")
-  );
+  backBtn.append(createUiIcon("arrowLeft"), createDomEl("span", undefined, "PROFILE"));
 
   const titleWrap = createDomEl("div", "fb-title-cluster");
   titleWrap.append(
@@ -90,18 +83,8 @@ export function mountFeedbackPage(container: HTMLElement): void {
   // 1. Type Chips (Flat G-1 Pills: BUG | SUGGESTION)
   const typeRow = createDomEl("div", "fb-tabs-bar");
   typeRow.dataset.singleRow = "true";
-  const bugTypeBtn = createDomBtn(
-    "fb-tab-btn active",
-    "BUG",
-    undefined,
-    "btn-fb-type-bug"
-  );
-  const sugTypeBtn = createDomBtn(
-    "fb-tab-btn",
-    "SUGGESTION",
-    undefined,
-    "btn-fb-type-suggestion"
-  );
+  const bugTypeBtn = createDomBtn("fb-tab-btn active", "BUG", undefined, "btn-fb-type-bug");
+  const sugTypeBtn = createDomBtn("fb-tab-btn", "SUGGESTION", undefined, "btn-fb-type-suggestion");
   typeRow.append(bugTypeBtn, sugTypeBtn);
   const typeGroup = createDomFieldGroup("REPORT TYPE", typeRow);
 
@@ -147,20 +130,13 @@ export function mountFeedbackPage(container: HTMLElement): void {
   msgTextarea.autocapitalize = "sentences";
   msgTextarea.setAttribute("autocorrect", "on");
   msgTextarea.placeholder = "What happened, and what did you tap right before?";
-  const msgGroup = createDomFieldGroup(
-    "DESCRIPTION",
-    msgTextarea,
-    "inp-feedback-description"
-  );
+  const msgGroup = createDomFieldGroup("DESCRIPTION", msgTextarea, "inp-feedback-description");
 
   // 5. INCLUDE TECHNICAL DIAGNOSTICS Toggle + Collapsible PREVIEW DIAGNOSTICS + Anonymous Notice
   const diagSection = createDomEl("div", "fb-diag-section");
   const diagTopRow = createDomEl("div", "fb-diag-top-row");
 
-  const diagLabel = createDomEl(
-    "label",
-    "backup-cert-toggle-row fb-diag-checkbox"
-  );
+  const diagLabel = createDomEl("label", "backup-cert-toggle-row fb-diag-checkbox");
   const diagCheckbox = createDomEl(
     "input",
     undefined,
@@ -169,10 +145,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   );
   diagCheckbox.type = "checkbox";
   diagCheckbox.checked = attachDiagnostics;
-  diagLabel.append(
-    diagCheckbox,
-    createDomEl("span", undefined, "INCLUDE TECHNICAL DIAGNOSTICS")
-  );
+  diagLabel.append(diagCheckbox, createDomEl("span", undefined, "INCLUDE TECHNICAL DIAGNOSTICS"));
 
   const previewToggleBtn = createDomBtn(
     "btn-secondary fb-preview-toggle-btn",
@@ -183,16 +156,8 @@ export function mountFeedbackPage(container: HTMLElement): void {
   previewToggleBtn.setAttribute("aria-expanded", "false");
   diagTopRow.append(diagLabel, previewToggleBtn);
 
-  const anonNotice = createDomEl(
-    "div",
-    "fb-anon-notice",
-    undefined,
-    "fb-anonymous-notice"
-  );
-  setNonDanglingText(
-    anonNotice,
-    "ANONYMOUS — NO NAME, TAIL #, OR NOTES SENT"
-  );
+  const anonNotice = createDomEl("div", "fb-anon-notice", undefined, "fb-anonymous-notice");
+  setNonDanglingText(anonNotice, "ANONYMOUS — NO NAME, TAIL #, OR NOTES SENT");
 
   const previewPre = createDomEl(
     "pre",
@@ -212,14 +177,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
   );
   actionsRow.appendChild(sendBtn);
 
-  formCard.append(
-    typeGroup,
-    areaGroup,
-    flagsGroup,
-    msgGroup,
-    diagSection,
-    actionsRow
-  );
+  formCard.append(typeGroup, areaGroup, flagsGroup, msgGroup, diagSection, actionsRow);
   container.append(header, pendingBanner, formCard);
 
   const syncPendingBanner = (count: number): void => {
@@ -353,9 +311,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
     const capturedIncludeDiag = attachDiagnostics;
 
     void (async () => {
-      const frozenDiag = capturedIncludeDiag
-        ? await assembleTechnicalDiagnostics()
-        : undefined;
+      const frozenDiag = capturedIncludeDiag ? await assembleTechnicalDiagnostics() : undefined;
 
       const queueOfflineFallback = async (): Promise<void> => {
         const queued = await enqueuePendingBugReport({
@@ -392,9 +348,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
 
         resetComposerAfterAccept();
         showToast(
-          res.reportCode
-            ? `REPORT SENT • ${res.reportCode}`
-            : "REPORT SENT — THANK YOU",
+          res.reportCode ? `REPORT SENT • ${res.reportCode}` : "REPORT SENT — THANK YOU",
           "success"
         );
         void flushPendingBugReports();
@@ -402,10 +356,7 @@ export function mountFeedbackPage(container: HTMLElement): void {
         if (isQueueableFeedbackFailure(err)) {
           await queueOfflineFallback();
         } else {
-          showToast(
-            err instanceof Error ? err.message : "UNABLE TO SEND REPORT",
-            "error"
-          );
+          showToast(err instanceof Error ? err.message : "UNABLE TO SEND REPORT", "error");
         }
       } finally {
         submitting = false;

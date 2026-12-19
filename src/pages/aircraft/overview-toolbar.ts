@@ -10,10 +10,7 @@ import {
   getToolLayout,
   type ToolbarPartitionResult
 } from "@entities/toolkit/store";
-import {
-  getToolRegistryEntry,
-  openToolModal
-} from "@features/toolkit/registry";
+import { getToolRegistryEntry, openToolModal } from "@features/toolkit/registry";
 import type {
   openAircraftTimersModal as OpenTimersModalFn,
   openAircraftToolBagModal as OpenToolBagModalFn
@@ -43,8 +40,9 @@ function warmTimersModalChunk(): Promise<TimersModalModule | null> {
     return Promise.resolve(cachedTimersModalMod);
   }
   if (!timersModalLoadPromise) {
-    timersModalLoadPromise = loadLazyChunk("AC_TIMERS_MODAL_CHUNK_ERR", () =>
-      import("@pages/aircraft/timers-modal")
+    timersModalLoadPromise = loadLazyChunk(
+      "AC_TIMERS_MODAL_CHUNK_ERR",
+      () => import("@pages/aircraft/timers-modal")
     )
       .then((mod) => {
         cachedTimersModalMod = mod;
@@ -62,12 +60,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
   activeToolbarCleanup?.();
   activeToolbarCleanup = null;
 
-  const cardEl = createDomEl(
-    "div",
-    "ac-toolbar-card",
-    undefined,
-    "ac-overview-toolbar"
-  );
+  const cardEl = createDomEl("div", "ac-toolbar-card", undefined, "ac-overview-toolbar");
   cardEl.dataset.singleRow = "true";
 
   // 1. Far-Left Reserved Anchor Slot for Q15.1 Quick Ramp & Cure Timers
@@ -89,17 +82,11 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     className: "ac-timers-top-icon"
   });
 
-  const extraPillEl = createDomEl(
-    "span",
-    "ac-timers-extra-pill slashed-nums hidden"
-  );
+  const extraPillEl = createDomEl("span", "ac-timers-extra-pill slashed-nums hidden");
 
   timersChipTop.append(stopwatchSvg, extraPillEl);
 
-  const timersChipTime = createDomEl(
-    "span",
-    "ac-timers-chip-time slashed-nums hidden"
-  );
+  const timersChipTime = createDomEl("span", "ac-timers-chip-time slashed-nums hidden");
 
   timersBtn.append(timersChipTop, timersChipTime);
   timersAnchorEl.appendChild(timersBtn);
@@ -140,13 +127,9 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
           : 46;
       const barGap = isCompactScale ? 4 : 8;
       const bagFallbackW = isCompactScale ? 52 : 64;
-      const timersW =
-        (measuredTimersW > 0 ? measuredTimersW : fallbackTimersW) + barGap;
+      const timersW = (measuredTimersW > 0 ? measuredTimersW : fallbackTimersW) + barGap;
       if (cardWidth > 0) {
-        availableMiddleWidthPx = Math.max(
-          0,
-          cardWidth - timersW - barGap - bagFallbackW
-        );
+        availableMiddleWidthPx = Math.max(0, cardWidth - timersW - barGap - bagFallbackW);
       } else {
         availableMiddleWidthPx = Math.max(140, winW - 190 - timersW);
       }
@@ -186,11 +169,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     bagBtn.appendChild(createUiIcon("toolBag"));
     if (bagCount > 0) {
       bagBtn.appendChild(
-        createDomEl(
-          "span",
-          "ac-toolbar-bag-count tabular-nums",
-          String(bagCount)
-        )
+        createDomEl("span", "ac-toolbar-bag-count tabular-nums", String(bagCount))
       );
       bagBtn.setAttribute("aria-label", `OPEN TOOL BAG (${bagCount})`);
       bagBtn.title = `TOOL BAG (${bagCount})`;
@@ -240,10 +219,7 @@ export function createAircraftOverviewToolbar(): AircraftOverviewToolbarHandle {
     }
 
     const extraLabel = extraCount >= 1 ? ` (+${extraCount} MORE)` : "";
-    timersBtn.setAttribute(
-      "aria-label",
-      `TIMERS: ${lead.label} ${disp.text}${extraLabel}`
-    );
+    timersBtn.setAttribute("aria-label", `TIMERS: ${lead.label} ${disp.text}${extraLabel}`);
     timersBtn.title = `${lead.label}: ${disp.text}${extraLabel}`;
 
     const nextShape = `${anyOverdue ? "over" : "act"}:${extraCount}`;

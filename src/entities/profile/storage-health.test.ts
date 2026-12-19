@@ -183,9 +183,7 @@ describe("Q20.1 — Storage Persistence, Soft-Gate, Dark Cockpit Health & Clear 
     await markDurableUnsavedChange(1);
     expect(shouldShowRiskBasedBackupStrip(nowMs + 86_400_000, ipadTab)).toBe(true);
     expect(shouldShowRiskBasedBackupStrip(nowMs + 86_400_000, installedPwa)).toBe(false);
-    expect(
-      shouldShowRiskBasedBackupStrip(nowMs + 31 * 86_400_000, installedPwa)
-    ).toBe(true);
+    expect(shouldShowRiskBasedBackupStrip(nowMs + 31 * 86_400_000, installedPwa)).toBe(true);
 
     // Dismissing silences for Math.max(endOfLocalStationDayMs, nowMs + 12h)
     const silenceAt = Date.UTC(2026, 11, 10, 4, 30, 0); // 22:30 local CST -> <12h to midnight, so +12h wins
@@ -195,9 +193,7 @@ describe("Q20.1 — Storage Persistence, Soft-Gate, Dark Cockpit Health & Clear 
     );
     const untilMs = await dismissBackupStripForShift(silenceAt);
     expect(untilMs).toBeGreaterThanOrEqual(expectedMinUntil);
-    expect(shouldShowRiskBasedBackupStrip(silenceAt + 6 * 3_600_000, ipadTab)).toBe(
-      false
-    );
+    expect(shouldShowRiskBasedBackupStrip(silenceAt + 6 * 3_600_000, ipadTab)).toBe(false);
     expect(shouldShowRiskBasedBackupStrip(untilMs + 1_000, ipadTab)).toBe(true);
 
     const provider = getStorageDiagnosticsProvider();

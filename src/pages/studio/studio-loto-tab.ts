@@ -1,8 +1,5 @@
 import { sanitizeUpperTitleField } from "@entities/docs/phone-links-validators";
-import {
-  DEFAULT_LOTO_TYPES,
-  type LotoCategory
-} from "@entities/loto-config/store";
+import { DEFAULT_LOTO_TYPES, type LotoCategory } from "@entities/loto-config/store";
 import {
   openEditLotoDoorModal,
   openEditLotoFieldModal,
@@ -12,10 +9,7 @@ import {
   buildStudioLotoConfigQrPayload,
   openStudioInContextQrModal
 } from "@pages/studio/studio-qr-export";
-import {
-  commitStudioPackMutation,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import { commitStudioPackMutation, type StudioWorkspacePack } from "@pages/studio/studio-state";
 import {
   buildStudioLabeledField,
   buildStudioOrphanFleetBadgeEl,
@@ -25,19 +19,12 @@ import {
 import { sortFleetCodes } from "@shared/config/fleets";
 import { makeId } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 let draftDoorAllFleets = true;
 let draftDoorFleets: string[] = [];
 
-function buildRowActionPair(
-  onEdit: () => void,
-  onDelete: () => void
-): HTMLDivElement {
+function buildRowActionPair(onEdit: () => void, onDelete: () => void): HTMLDivElement {
   const tools = document.createElement("div");
   tools.className = "studio-row-tools";
   const editBtn = document.createElement("button");
@@ -96,8 +83,7 @@ export function renderStudioLotoConfigTab(
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = `btn-studio-cb-fmt-${mode}`;
-    btn.className =
-      cfg.cbFormatMode === mode ? "studio-choice-chip active" : "studio-choice-chip";
+    btn.className = cfg.cbFormatMode === mode ? "studio-choice-chip active" : "studio-choice-chip";
     btn.textContent = label;
     btn.setAttribute("aria-pressed", String(cfg.cbFormatMode === mode));
     btn.addEventListener("click", () => {
@@ -156,8 +142,7 @@ export function renderStudioLotoConfigTab(
             (n, t) => n + t.lotoSteps.filter((s) => s.type === ct.id).length,
             0
           );
-          const suffix =
-            refCount > 0 ? ` (${refCount} TASK STEP(S) USE THIS TYPE)` : "";
+          const suffix = refCount > 0 ? ` (${refCount} TASK STEP(S) USE THIS TYPE)` : "";
           void openConfirmModal({
             title: "DELETE ACTION TYPE",
             message: `DELETE CUSTOM ACTION TYPE "${ct.label}"${suffix}?`,
@@ -169,9 +154,7 @@ export function renderStudioLotoConfigTab(
             if (!ok) return;
             pack.lotoConfig = {
               ...pack.lotoConfig,
-              customTypes: pack.lotoConfig.customTypes.filter(
-                (x) => x.id !== ct.id
-              )
+              customTypes: pack.lotoConfig.customTypes.filter((x) => x.id !== ct.id)
             };
             commitStudioPackMutation();
             showToast("ACTION TYPE DELETED", "info");
@@ -238,11 +221,7 @@ export function renderStudioLotoConfigTab(
   const addTypeRow = document.createElement("div");
   addTypeRow.className = "studio-add-inline-grid";
   addTypeRow.append(
-    buildStudioLabeledField(
-      "TYPE LABEL",
-      "inp-studio-loto-type-label",
-      typeLabelIn
-    ),
+    buildStudioLabeledField("TYPE LABEL", "inp-studio-loto-type-label", typeLabelIn),
     buildStudioLabeledField("LISTS UNDER", "sel-studio-loto-type-cat", typeCatSel),
     addTypeBtn
   );
@@ -289,9 +268,7 @@ export function renderStudioLotoConfigTab(
               if (!ok) return;
               pack.lotoConfig = {
                 ...pack.lotoConfig,
-                customFields: pack.lotoConfig.customFields.filter(
-                  (x) => x.id !== cf.id
-                )
+                customFields: pack.lotoConfig.customFields.filter((x) => x.id !== cf.id)
               };
               commitStudioPackMutation();
               showToast("CUSTOM FIELD DELETED", "info");
@@ -347,16 +324,8 @@ export function renderStudioLotoConfigTab(
   const addFieldRow = document.createElement("div");
   addFieldRow.className = "studio-add-inline-grid";
   addFieldRow.append(
-    buildStudioLabeledField(
-      "FIELD LABEL",
-      "inp-studio-loto-field-label",
-      fieldLabelIn
-    ),
-    buildStudioLabeledField(
-      "PLACEHOLDER (OPTIONAL)",
-      "inp-studio-loto-field-ph",
-      fieldPhIn
-    ),
+    buildStudioLabeledField("FIELD LABEL", "inp-studio-loto-field-label", fieldLabelIn),
+    buildStudioLabeledField("PLACEHOLDER (OPTIONAL)", "inp-studio-loto-field-ph", fieldPhIn),
     addFieldBtn
   );
   fieldsSec.appendChild(addFieldRow);
@@ -389,9 +358,7 @@ export function renderStudioLotoConfigTab(
       t.textContent = cd.label;
       const m = document.createElement("span");
       m.className = "studio-row-meta";
-      m.textContent = cd.allFleets
-        ? "ALL FLEETS"
-        : sortFleetCodes(cd.fleets).join(" / ");
+      m.textContent = cd.allFleets ? "ALL FLEETS" : sortFleetCodes(cd.fleets).join(" / ");
       left.append(t, m);
       const orphanEl = buildStudioOrphanFleetBadgeEl(
         findOrphanFleetsForPack(pack, cd.allFleets, cd.fleets)
@@ -413,9 +380,7 @@ export function renderStudioLotoConfigTab(
               if (!ok) return;
               pack.lotoConfig = {
                 ...pack.lotoConfig,
-                customDoors: pack.lotoConfig.customDoors.filter(
-                  (x) => x.id !== cd.id
-                )
+                customDoors: pack.lotoConfig.customDoors.filter((x) => x.id !== cd.id)
               };
               commitStudioPackMutation();
               showToast("DOOR / PANEL DELETED", "info");
@@ -462,11 +427,7 @@ export function renderStudioLotoConfigTab(
       return;
     }
     if (!draftDoorAllFleets && draftDoorFleets.length === 0) {
-      showToast(
-        "SELECT ALL FLEETS OR AT LEAST ONE FLEET",
-        "error",
-        TOAST_NOTICE_MS
-      );
+      showToast("SELECT ALL FLEETS OR AT LEAST ONE FLEET", "error", TOAST_NOTICE_MS);
       return;
     }
     pack.lotoConfig = {
@@ -490,16 +451,8 @@ export function renderStudioLotoConfigTab(
   doorsSec.append(
     doorsHead,
     doorsList,
-    buildStudioLabeledField(
-      "DOOR / PANEL LABEL",
-      "inp-studio-loto-door-label",
-      doorLabelIn
-    ),
-    buildStudioLabeledField(
-      "FLEET EFFECTIVITY",
-      "new-door-eff-group",
-      doorFleetsHost
-    ),
+    buildStudioLabeledField("DOOR / PANEL LABEL", "inp-studio-loto-door-label", doorLabelIn),
+    buildStudioLabeledField("FLEET EFFECTIVITY", "new-door-eff-group", doorFleetsHost),
     addDoorBtn
   );
   paneHost.appendChild(doorsSec);

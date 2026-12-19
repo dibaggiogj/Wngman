@@ -21,18 +21,12 @@ import { LIMITS } from "@shared/config/constants";
 import { sha256Hex } from "@shared/lib/format";
 
 const MIN_PDF_V1 = strToU8("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n");
-const MIN_PDF_V2 = strToU8(
-  "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n%%EOF\n"
-);
+const MIN_PDF_V2 = strToU8("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n%%EOF\n");
 const VALID_PNG_1X1 = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
-  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
   0x42, 0x60, 0x82
 ]);
 
@@ -104,9 +98,7 @@ describe("Queue #16E — Studio REVIEW 6-Entity Diff Engine, LCS Alignment & Pas
         ata: "29 HYD",
         fleets: ["737-800"],
         allFleets: false,
-        lotoSteps: [
-          { type: "cb", location: "P6-2 A1", description: "EDP 1", custom: {} }
-        ],
+        lotoSteps: [{ type: "cb", location: "P6-2 A1", description: "EDP 1", custom: {} }],
         cowlSteps: [{ cardId: "lh_eng_cowl", label: "LH FAN COWL" }],
         noteSteps: [{ text: "VERIFY ZERO PSI" }]
       }
@@ -150,10 +142,7 @@ describe("Queue #16E — Studio REVIEW 6-Entity Diff Engine, LCS Alignment & Pas
     // Version-only bump stays 100% quiet in REVIEW queue
     const versionBumpPack = structuredClone(basePack);
     versionBumpPack.version = "2026.12.02";
-    const quietDiff = computeStudioReviewDiff(
-      snapshotFromStudioPack(versionBumpPack),
-      baseSnap
-    );
+    const quietDiff = computeStudioReviewDiff(snapshotFromStudioPack(versionBumpPack), baseSnap);
     expect(quietDiff.items).toHaveLength(0);
 
     // Mutate across all 6 entity families
@@ -172,14 +161,12 @@ describe("Queue #16E — Studio REVIEW 6-Entity Diff Engine, LCS Alignment & Pas
       {
         ...revPack.documents[0]!,
         pinned: true,
-        cardBody: "STEP 1 CHECK RESERVOIR QTY\nCALL MCC 214-555-2400\nPORTAL https://downlockhud.app/hyd"
+        cardBody:
+          "STEP 1 CHECK RESERVOIR QTY\nCALL MCC 214-555-2400\nPORTAL https://downlockhud.app/hyd"
       }
       // doc_pdf_retire removed -> retired
     ];
-    revPack.tasks[0]!.noteSteps = [
-      { text: "CHOCK WHEELS" },
-      { text: "VERIFY ZERO PSI" }
-    ];
+    revPack.tasks[0]!.noteSteps = [{ text: "CHOCK WHEELS" }, { text: "VERIFY ZERO PSI" }];
     revPack.lotoConfig.cbFormatMode = "generic";
     revPack.phoneBook[0]!.number = "214-555-2499";
     revPack.links.push({
@@ -220,9 +207,21 @@ describe("Queue #16E — Studio REVIEW 6-Entity Diff Engine, LCS Alignment & Pas
     );
 
     expect(aligned).toEqual([
-      { status: "unchanged", left: "ISOLATE CB A1", right: "ISOLATE CB A1", leftIndex: 0, rightIndex: 0 },
+      {
+        status: "unchanged",
+        left: "ISOLATE CB A1",
+        right: "ISOLATE CB A1",
+        leftIndex: 0,
+        rightIndex: 0
+      },
       { status: "added", left: null, right: "INSTALL SAFETY LOCK", leftIndex: null, rightIndex: 1 },
-      { status: "unchanged", left: "OPEN LH COWL", right: "OPEN LH COWL", leftIndex: 1, rightIndex: 2 },
+      {
+        status: "unchanged",
+        left: "OPEN LH COWL",
+        right: "OPEN LH COWL",
+        leftIndex: 1,
+        rightIndex: 2
+      },
       {
         status: "modified",
         left: "TORQUE FILTER",
@@ -230,7 +229,13 @@ describe("Queue #16E — Studio REVIEW 6-Entity Diff Engine, LCS Alignment & Pas
         leftIndex: 2,
         rightIndex: 3
       },
-      { status: "unchanged", left: "CLOSE LH COWL", right: "CLOSE LH COWL", leftIndex: 3, rightIndex: 4 }
+      {
+        status: "unchanged",
+        left: "CLOSE LH COWL",
+        right: "CLOSE LH COWL",
+        leftIndex: 3,
+        rightIndex: 4
+      }
     ]);
   });
 

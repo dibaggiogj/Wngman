@@ -53,11 +53,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
 
       if (url.includes("/turn/keys/")) {
         const reqBody = JSON.parse(String(init?.body ?? "{}")) as { ttl?: number };
@@ -200,9 +196,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
 
     // 2. Connect Alpha & Bravo to CrewRoomDO directly via DO stub upgrade
     const roomKey = `lobby:${groupId}:KDAL:LINE MX`;
-    const alphaWsRes = await env.CREW_ROOMS.get(
-      env.CREW_ROOMS.idFromName(roomKey)
-    ).fetch(
+    const alphaWsRes = await env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(roomKey)).fetch(
       new Request(
         `https://internal/ws?groupId=${groupId}&tokenVersion=1&roomId=${encodeURIComponent(
           roomId
@@ -212,9 +206,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
     );
     expect(alphaWsRes.status).toBe(101);
 
-    const bravoWsRes = await env.CREW_ROOMS.get(
-      env.CREW_ROOMS.idFromName(roomKey)
-    ).fetch(
+    const bravoWsRes = await env.CREW_ROOMS.get(env.CREW_ROOMS.idFromName(roomKey)).fetch(
       new Request(
         `https://internal/ws?groupId=${groupId}&tokenVersion=1&roomId=${encodeURIComponent(
           roomId
@@ -293,9 +285,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
       ctx
     );
     expect(hijackClose.status).toBe(403);
-    expect(((await hijackClose.json()) as { code: string }).code).toBe(
-      "SFU_SESSION_FORBIDDEN"
-    );
+    expect(((await hijackClose.json()) as { code: string }).code).toBe("SFU_SESSION_FORBIDDEN");
 
     // 5. Reject non-audio video SDP on /tracks/new
     const videoSdpRes = await workerEntry.fetch(
@@ -320,9 +310,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
       ctx
     );
     expect(videoSdpRes.status).toBe(400);
-    expect(((await videoSdpRes.json()) as { code: string }).code).toBe(
-      "AUDIO_ONLY_SDP_REQUIRED"
-    );
+    expect(((await videoSdpRes.json()) as { code: string }).code).toBe("AUDIO_ONLY_SDP_REQUIRED");
 
     // 6. Reject cross-room / unregistered remote track pull before Bravo announces voice_state
     const unregPull = await workerEntry.fetch(
@@ -351,9 +339,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
       ctx
     );
     expect(unregPull.status).toBe(403);
-    expect(((await unregPull.json()) as { code: string }).code).toBe(
-      "SFU_TRACK_FORBIDDEN"
-    );
+    expect(((await unregPull.json()) as { code: string }).code).toBe("SFU_TRACK_FORBIDDEN");
 
     // Bravo registers active voice_state in CrewRoomDO -> Alpha's roster-bound pull succeeds!
     const roomEntry = roomsByName.get(roomKey)!;
@@ -445,9 +431,9 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
     await new Promise((r) => setTimeout(r, 30));
 
     expect(bravoServerWs.closedCode).toBe(4403);
-    expect(
-      sfuCloseCalls.some((c) => c.url.includes("/sessions/sfu_bravo_live/tracks/close"))
-    ).toBe(true);
+    expect(sfuCloseCalls.some((c) => c.url.includes("/sessions/sfu_bravo_live/tracks/close"))).toBe(
+      true
+    );
   });
 
   it("Q25.2: enforces zero-wake WS frame handling, frame-size & rate guards, newest-120 Shift Chat ordering + 200-cap, 25-peer voice cap, 120-socket 4429 cap, and 50-lobby / 120-board StationHubDO caps", async () => {
@@ -460,12 +446,8 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
     // 1. buildScopedDoRoomId rejects malformed/oversized/1-char lobby labels
     expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", "lobby:KDAL:A")).toBeNull();
     expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", "lobby:KDAL:BAD!NAME")).toBeNull();
-    expect(
-      buildScopedDoRoomId("GRP_DEFAULT", "KDAL", `lobby:KDAL:${"X".repeat(25)}`)
-    ).toBeNull();
-    expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", roomId)?.clientRoomId).toBe(
-      roomId
-    );
+    expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", `lobby:KDAL:${"X".repeat(25)}`)).toBeNull();
+    expect(buildScopedDoRoomId("GRP_DEFAULT", "KDAL", roomId)?.clientRoomId).toBe(roomId);
 
     // 2. Connect 26 peers; verify 25 join voice and 26th gets voice_cap_reached while chat stays live
     for (let i = 1; i <= MAX_ROOM_VOICE_PEERS + 1; i++) {
@@ -489,9 +471,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
       activeSockets[0]! as unknown as WebSocket,
       `{"type":"chat","text":"${"A".repeat(4200)}"}`
     );
-    expect(
-      activeSockets[0]!.sentMessages.some((m) => m.includes("FRAME_TOO_LARGE"))
-    ).toBe(true);
+    expect(activeSockets[0]!.sentMessages.some((m) => m.includes("FRAME_TOO_LARGE"))).toBe(true);
     expect(stats.policyMapFetches).toBe(policyFetchesBeforeFrames);
 
     for (let i = 0; i < MAX_ROOM_VOICE_PEERS; i++) {
@@ -520,9 +500,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
         audioTrackName: "mic_26"
       })
     );
-    expect(
-      peer26.sentMessages.some((m) => m.includes('"type":"voice_cap_reached"'))
-    ).toBe(true);
+    expect(peer26.sentMessages.some((m) => m.includes('"type":"voice_cap_reached"'))).toBe(true);
     expect(peer26.closedCode).toBeNull();
     expect(stats.policyMapFetches).toBe(policyFetchesBeforeFrames);
 
@@ -579,9 +557,7 @@ describe("Q25.1 SFU Session Proof, Roster-Bound Audio Track Pulls, Post-4403 Tea
     expect(overflowSocket.closedCode).toBe(4429);
 
     // 5. StationHubDO /notify enforces 50-lobby cap & /aircraft-upsert enforces 120-aircraft board cap
-    const hubStub = env.STATION_HUBS.get(
-      env.STATION_HUBS.idFromName("hub:GRP_DEFAULT:KHOU")
-    );
+    const hubStub = env.STATION_HUBS.get(env.STATION_HUBS.idFromName("hub:GRP_DEFAULT:KHOU"));
     for (let l = 1; l <= MAX_STATION_CUSTOM_LOBBIES; l++) {
       const label = `BAY ${l}`;
       const notifyOk = await hubStub.fetch("https://internal/notify", {

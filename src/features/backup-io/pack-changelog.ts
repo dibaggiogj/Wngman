@@ -201,7 +201,9 @@ export function renderCompanyPackChangelogSection(params: {
       const hasFilter = Boolean(stationIcao || fleetSet.size > 0);
       const matching: CompanyPackLiveDeltaItem[] = [];
       const other: CompanyPackLiveDeltaItem[] = [];
-      for (const item of [...params.liveDeltaItems].sort((a, b) => RANK[a.change] - RANK[b.change])) {
+      for (const item of [...params.liveDeltaItems].sort(
+        (a, b) => RANK[a.change] - RANK[b.change]
+      )) {
         const staOk =
           !stationIcao ||
           !item.stations?.length ||
@@ -238,7 +240,9 @@ export function renderCompanyPackChangelogSection(params: {
   }
 
   if (changelog[0]?.releaseNotes) {
-    appendReleaseNotesBox(null, [{ version: params.incomingVersion, text: changelog[0].releaseNotes }]);
+    appendReleaseNotesBox(null, [
+      { version: params.incomingVersion, text: changelog[0].releaseNotes }
+    ]);
   }
 
   const { manifest, fleetRoster } = params.payload;
@@ -253,18 +257,10 @@ export function renderCompanyPackChangelogSection(params: {
   const tasks = pickActive(manifest.activeTaskIds, manifest.tasks);
   const phoneCnt = pickActive(manifest.activePhoneIds, manifest.phoneBook).length;
   const linkCnt = pickActive(manifest.activeLinkIds, manifest.links).length;
-  const weatherAlerts = pickActive(
-    manifest.activeWeatherAlertIds,
-    manifest.weatherAlerts
-  );
+  const weatherAlerts = pickActive(manifest.activeWeatherAlertIds, manifest.weatherAlerts);
 
   if (
-    docs.length +
-      tasks.length +
-      fleetRoster.length +
-      phoneCnt +
-      linkCnt +
-      weatherAlerts.length >
+    docs.length + tasks.length + fleetRoster.length + phoneCnt + linkCnt + weatherAlerts.length >
     0
   ) {
     const inside = el("details", "pack-changelog-details", undefined, "company-pack-whats-inside");
@@ -272,7 +268,10 @@ export function renderCompanyPackChangelogSection(params: {
     for (const [title, rows] of [
       [
         `DOCUMENTS (${docs.length})`,
-        docs.map((d) => `${d.meta.title.toUpperCase()} (${d.meta.kind.toUpperCase()} • ${d.meta.ataChapter})`)
+        docs.map(
+          (d) =>
+            `${d.meta.title.toUpperCase()} (${d.meta.kind.toUpperCase()} • ${d.meta.ataChapter})`
+        )
       ],
       [`TASKS (${tasks.length})`, tasks.map((t) => `${t.title.toUpperCase()} (${t.ata})`)],
       [
@@ -292,7 +291,11 @@ export function renderCompanyPackChangelogSection(params: {
     }
     if (fleetRoster.length > 0) {
       tree.appendChild(
-        el("div", "pack-changelog-row-text slashed-nums", `TAIL ROSTER: ${fleetRoster.length} AIRCRAFT`)
+        el(
+          "div",
+          "pack-changelog-row-text slashed-nums",
+          `TAIL ROSTER: ${fleetRoster.length} AIRCRAFT`
+        )
       );
     }
     if (phoneCnt > 0 || linkCnt > 0) {
@@ -304,8 +307,7 @@ export function renderCompanyPackChangelogSection(params: {
         )
       );
     }
-    const wxPart =
-      weatherAlerts.length > 0 ? ` • ${weatherAlerts.length} WEATHER ALERTS` : "";
+    const wxPart = weatherAlerts.length > 0 ? ` • ${weatherAlerts.length} WEATHER ALERTS` : "";
     inside.append(
       el(
         "summary",
@@ -319,9 +321,7 @@ export function renderCompanyPackChangelogSection(params: {
   return wrap;
 }
 
-export async function openInstalledCompanyPackReleaseNotesModal(
-  packId?: string
-): Promise<void> {
+export async function openInstalledCompanyPackReleaseNotesModal(packId?: string): Promise<void> {
   await ensurePhoneLinksPackMetaLoaded();
   const packs = [...getPhoneLinksPackMeta()].sort((a, b) => b.updatedAt - a.updatedAt);
   const target = packId

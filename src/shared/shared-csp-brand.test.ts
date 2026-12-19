@@ -58,37 +58,27 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
     expect(manifest.description).toContain("DownLock HUD");
 
     expect(indexHtmlRaw).toContain("<title>DownLock HUD</title>");
-    expect(indexHtmlRaw).toContain(
-      '<meta name="apple-mobile-web-app-title" content="DownLock" />'
-    );
+    expect(indexHtmlRaw).toContain('<meta name="apple-mobile-web-app-title" content="DownLock" />');
     expect(indexHtmlRaw).not.toMatch(/[\u00A9\u00AE]/);
 
     expect(APP_BUILD_ID).toMatch(/^2\.0\.0\+([0-9a-f]{7}|dev)$/);
 
     // Verify monochrome 192x192 DL placeholder PNG has valid PNG header/IHDR, zero amber pixels, and renders D + L strokes
     const prepModPath = "../../scripts/prepare-static-assets.mjs";
-    const { buildMonogramPng } = (await import(
-      /* @vite-ignore */ prepModPath
-    )) as { buildMonogramPng: (size: number) => Uint8Array };
+    const { buildMonogramPng } = (await import(/* @vite-ignore */ prepModPath)) as {
+      buildMonogramPng: (size: number) => Uint8Array;
+    };
 
     const png192 = new Uint8Array(buildMonogramPng(192));
-    const view = new DataView(
-      png192.buffer,
-      png192.byteOffset,
-      png192.byteLength
-    );
-    expect(Array.from(png192.subarray(0, 8))).toEqual([
-      137, 80, 78, 71, 13, 10, 26, 10
-    ]);
+    const view = new DataView(png192.buffer, png192.byteOffset, png192.byteLength);
+    expect(Array.from(png192.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     expect(view.getUint32(16, false)).toBe(192);
     expect(view.getUint32(20, false)).toBe(192);
 
     const idatOff = 8 + 4 + 4 + 13 + 4;
     const idatLen = view.getUint32(idatOff, false);
     // Strip 2-byte zlib header + 4-byte Adler32 trailer for raw DEFLATE inflateSync
-    const rawScanlines = inflateSync(
-      png192.subarray(idatOff + 8 + 2, idatOff + 8 + idatLen - 4)
-    );
+    const rawScanlines = inflateSync(png192.subarray(idatOff + 8 + 2, idatOff + 8 + idatLen - 4));
     const stride = 1 + 192 * 3;
     let leftBrightPixels = 0;
     let rightBrightPixels = 0;
@@ -155,9 +145,17 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
       { rel: "src/sample.ts", ext: ".ts", line: 'const a = "' + "Down" + 'lock";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'const b = "' + "Down" + 'LOck HUD";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'const c = "DownLock ' + "Hud" + '";' },
-      { rel: "src/sample.ts", ext: ".ts", line: 'const d = "Welcome to ' + "DOWNLOCK" + ' HUD app.";' },
+      {
+        rel: "src/sample.ts",
+        ext: ".ts",
+        line: 'const d = "Welcome to ' + "DOWNLOCK" + ' HUD app.";'
+      },
       { rel: "public/404.html", ext: ".html", line: "<title>404 — " + "DOWNLOCK" + " HUD</title>" },
-      { rel: "public/manifest.webmanifest", ext: ".webmanifest", line: '"name": "' + "DOWNLOCK" + ' HUD"' }
+      {
+        rel: "public/manifest.webmanifest",
+        ext: ".webmanifest",
+        line: '"name": "' + "DOWNLOCK" + ' HUD"'
+      }
     ];
     for (const s of badSamples) {
       const errs: string[] = [];
@@ -168,12 +166,28 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
     const goodSamples = [
       { rel: "src/sample.ts", ext: ".ts", line: 'export const APP_NAME = "DownLock HUD";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'export const SHORT = "DownLock";' },
-      { rel: "src/sample.ts", ext: ".ts", line: 'const hdr = "' + "DOWNLOCK" + ' HUD — CREW ACCESS QR";' },
+      {
+        rel: "src/sample.ts",
+        ext: ".ts",
+        line: 'const hdr = "' + "DOWNLOCK" + ' HUD — CREW ACCESS QR";'
+      },
       { rel: "src/sample.ts", ext: ".ts", line: 'const schema = "downlock_workspace_v2";' },
       { rel: "worker/types.ts", ext: ".ts", line: 'const url = "https://downlockhud.app";' },
-      { rel: "src/features/voice-dictation/dictionary.ts", ext: ".ts", line: 'const phrase = "verify gear downlock pin and downlock spring";' },
-      { rel: "public/404.html", ext: ".html", line: '<div class="wordmark">' + "DOWNLOCK" + "</div>" },
-      { rel: "docs/sample.md", ext: ".md", line: "Welcome to " + "DOWNLOCK" + " HUD and " + "down" + "lock prose notes." },
+      {
+        rel: "src/features/voice-dictation/dictionary.ts",
+        ext: ".ts",
+        line: 'const phrase = "verify gear downlock pin and downlock spring";'
+      },
+      {
+        rel: "public/404.html",
+        ext: ".html",
+        line: '<div class="wordmark">' + "DOWNLOCK" + "</div>"
+      },
+      {
+        rel: "docs/sample.md",
+        ext: ".md",
+        line: "Welcome to " + "DOWNLOCK" + " HUD and " + "down" + "lock prose notes."
+      },
       { rel: "docs/sample.md", ext: ".md", line: "NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)" }
     ];
     for (const s of goodSamples) {
@@ -181,7 +195,9 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
       validateDownLockBrandLine({ rel: s.rel, ext: s.ext }, s.line, 1, errs);
       expect(errs).toEqual([]);
     }
-    expect(findForbiddenLegacyBrandMatch("docs/sample.md legacy " + "wng" + "man prose")).not.toBeNull();
+    expect(
+      findForbiddenLegacyBrandMatch("docs/sample.md legacy " + "wng" + "man prose")
+    ).not.toBeNull();
 
     // Verify Post-Deploy Pages Integrity Smoke Check (retry backoff on stale edge hash + fail-closed HTML fallback rejection)
     const verifyModPath = "../../scripts/verify-pages-deploy.mjs";
@@ -214,42 +230,39 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
     });
 
     let swCallCount = 0;
-    const passResult = await verifyPagesDeployIntegrity(
-      "https://staging.downlockhud.app",
-      {
-        expectedPrecacheName: "downlock-precache-v1-aabbcc112233",
-        backoffDelaysMs: [1, 1],
-        sleepFn: async () => {},
-        fetchImpl: async (url) => {
-          if (url.endsWith("/sw.js")) {
-            swCallCount += 1;
-            return new Response(swCallCount === 1 ? sampleSwStale : sampleSwNew, {
-              status: 200,
-              headers: {
-                "Content-Type": "application/javascript; charset=utf-8",
-                "Cache-Control": "no-cache, no-store, must-revalidate"
-              }
-            });
-          }
-          if (url.endsWith("/assets/index-111.js")) {
-            return new Response("export {};", {
-              status: 200,
-              headers: { "Content-Type": "text/javascript" }
-            });
-          }
-          if (url.endsWith("/assets/index-222.css")) {
-            return new Response("body{}", {
-              status: 200,
-              headers: { "Content-Type": "text/css" }
-            });
-          }
-          return new Response("Not Found", {
-            status: 404,
-            headers: { "Content-Type": "text/html" }
+    const passResult = await verifyPagesDeployIntegrity("https://staging.downlockhud.app", {
+      expectedPrecacheName: "downlock-precache-v1-aabbcc112233",
+      backoffDelaysMs: [1, 1],
+      sleepFn: async () => {},
+      fetchImpl: async (url) => {
+        if (url.endsWith("/sw.js")) {
+          swCallCount += 1;
+          return new Response(swCallCount === 1 ? sampleSwStale : sampleSwNew, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/javascript; charset=utf-8",
+              "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
           });
         }
+        if (url.endsWith("/assets/index-111.js")) {
+          return new Response("export {};", {
+            status: 200,
+            headers: { "Content-Type": "text/javascript" }
+          });
+        }
+        if (url.endsWith("/assets/index-222.css")) {
+          return new Response("body{}", {
+            status: 200,
+            headers: { "Content-Type": "text/css" }
+          });
+        }
+        return new Response("Not Found", {
+          status: 404,
+          headers: { "Content-Type": "text/html" }
+        });
       }
-    );
+    });
     expect(passResult).toMatchObject({ attempts: 2, verifiedAssetCount: 2 });
 
     await expect(

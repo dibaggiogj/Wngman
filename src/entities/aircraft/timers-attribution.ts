@@ -49,9 +49,7 @@ export function formatUtcHhMmZ(tsMs: number): string {
   return `${hh}:${mm}Z`;
 }
 
-export function sanitizeItemAttribution(
-  raw: unknown
-): SyncedItemAttribution | null {
+export function sanitizeItemAttribution(raw: unknown): SyncedItemAttribution | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as {
     readonly updatedBy?: unknown;
@@ -62,8 +60,7 @@ export function sanitizeItemAttribution(
   const updatedBy = cleanMechanicCallsign(obj.updatedBy);
   const openedBy = cleanMechanicCallsign(obj.openedBy);
   const tsNum = Number(obj.updatedAt);
-  const updatedAt =
-    Number.isFinite(tsNum) && tsNum > 0 ? Math.floor(tsNum) : undefined;
+  const updatedAt = Number.isFinite(tsNum) && tsNum > 0 ? Math.floor(tsNum) : undefined;
   const etopsSignificant = obj.etopsSignificant === true;
 
   if (!updatedBy && !openedBy && updatedAt === undefined && !etopsSignificant) {
@@ -166,12 +163,8 @@ export function summarizeOpenPeerAttribution(
   };
 }
 
-export function sortAircraftTimers(
-  timers: readonly AircraftTimer[]
-): AircraftTimer[] {
-  return [...timers].sort(
-    (a, b) => a.endsAt - b.endsAt || a.id.localeCompare(b.id)
-  );
+export function sortAircraftTimers(timers: readonly AircraftTimer[]): AircraftTimer[] {
+  return [...timers].sort((a, b) => a.endsAt - b.endsAt || a.id.localeCompare(b.id));
 }
 
 export function sanitizeAircraftTimers(
@@ -220,9 +213,7 @@ export function sanitizeAircraftTimers(
 export function nextSequentialTimerLabel(
   existingTimers: readonly Pick<AircraftTimer, "label">[]
 ): string {
-  const used = new Set(
-    existingTimers.map((t) => t.label.trim().toUpperCase())
-  );
+  const used = new Set(existingTimers.map((t) => t.label.trim().toUpperCase()));
   for (let n = 1; n <= 99; n += 1) {
     const candidate = `TIMER ${n}`;
     if (!used.has(candidate)) {
@@ -265,11 +256,7 @@ export function validateAndParseTimerInput(
     return { ok: false, error: "ENTER HOURS OR MINUTES" };
   }
 
-  const cleanDesc = rawDesc
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, " ")
-    .slice(0, 40);
+  const cleanDesc = rawDesc.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 40);
   const label = cleanDesc || nextSequentialTimerLabel(existingTimers);
 
   return { ok: true, durationSec, label };
@@ -344,9 +331,7 @@ export function clearSuppressedTimersForTail(tailRaw: string): void {
   suppressedTimersByTail.delete(tailRaw.trim().toUpperCase());
 }
 
-export function getSuppressedTimerIdsForTail(
-  tailRaw: string
-): ReadonlySet<string> | undefined {
+export function getSuppressedTimerIdsForTail(tailRaw: string): ReadonlySet<string> | undefined {
   return suppressedTimersByTail.get(tailRaw.trim().toUpperCase());
 }
 
@@ -404,9 +389,7 @@ export function syncAircraftTimerTickLoop(): void {
   }
 }
 
-export function subscribeAircraftTimerTicks(
-  listener: TimerTickListener
-): () => void {
+export function subscribeAircraftTimerTicks(listener: TimerTickListener): () => void {
   tickListeners.add(listener);
   syncAircraftTimerTickLoop();
   return (): void => {

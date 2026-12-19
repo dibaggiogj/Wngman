@@ -45,10 +45,7 @@ function createVirtualDirHandle(
   readonly handle: FileSystemDirectoryHandleLike;
   readonly backing: VirtualFsDir;
 } {
-  const makeHandle = (
-    dirName: string,
-    node: VirtualFsDir
-  ): FileSystemDirectoryHandleLike => ({
+  const makeHandle = (dirName: string, node: VirtualFsDir): FileSystemDirectoryHandleLike => ({
     kind: "directory",
     name: dirName,
     async *entries() {
@@ -203,9 +200,10 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     const pack = createBlankStudioPack("PRE 16D PACK");
     const compiled = await compileMasterPackZipWithChangelog(pack);
     const unzipped = unzipSync(compiled.zipBytes);
-    const legacyManifest = JSON.parse(
-      strFromU8(unzipped["manifest.json"]!)
-    ) as Record<string, unknown>;
+    const legacyManifest = JSON.parse(strFromU8(unzipped["manifest.json"]!)) as Record<
+      string,
+      unknown
+    >;
     delete legacyManifest.changelogFile;
     delete legacyManifest.changelogSha256;
     delete legacyManifest.changelogCount;
@@ -250,9 +248,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     expect(archiveEntries[0]?.releaseNotes).toBe("Release note #1");
 
     // Verify compiled #13 .zip excludes RELEASES/changelog-archive.json and caps changelog.json at 12
-    const latestZipBytes = releasesNode!.files.get(
-      "downlock-pack-metro-rw-v2026.12.13.zip"
-    );
+    const latestZipBytes = releasesNode!.files.get("downlock-pack-metro-rw-v2026.12.13.zip");
     expect(latestZipBytes).toBeDefined();
     const unzipped = unzipSync(latestZipBytes!);
     expect(unzipped["RELEASES/changelog-archive.json"]).toBeUndefined();
@@ -304,9 +300,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
       mode: "none",
       etopsAtaChapters: [...DEFAULT_ETOPS_ATA_PRESET]
     };
-    basePack.fleetRoster = [
-      { tail: "N8712M", nose: "8712", fleet: "737-800", etops: true }
-    ];
+    basePack.fleetRoster = [{ tail: "N8712M", nose: "8712", fleet: "737-800", etops: true }];
     basePack.tasks = [
       {
         packItemId: "tsk_1",
@@ -332,17 +326,18 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     });
 
     const v1Unzipped = unzipSync(v1Compiled.zipBytes);
-    const v1Manifest = JSON.parse(
-      strFromU8(v1Unzipped["manifest.json"]!)
-    ) as Record<string, unknown>;
+    const v1Manifest = JSON.parse(strFromU8(v1Unzipped["manifest.json"]!)) as Record<
+      string,
+      unknown
+    >;
     expect(v1Manifest.etopsTailCount).toBe(0);
     expect(v1Manifest.etopsConfig).toEqual({
       mode: "none",
       etopsAtaChapters: []
     });
-    const v1Roster = JSON.parse(
-      strFromU8(v1Unzipped[FLEET_ROSTER_FILENAME]!)
-    ) as { entries: { etops: boolean }[] };
+    const v1Roster = JSON.parse(strFromU8(v1Unzipped[FLEET_ROSTER_FILENAME]!)) as {
+      entries: { etops: boolean }[];
+    };
     expect(v1Roster.entries[0]?.etops).toBe(false);
     const v1Docs = v1Manifest.documents as {
       meta: { etopsScope?: unknown };
@@ -360,13 +355,8 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     expect(pass1.snapshot.version).toBe("1.0.0");
 
     // Mutating hidden RAM ETOPS flags while ETOPS DISABLED produces 0 diff lines
-    basePack.fleetRoster = [
-      { tail: "N8712M", nose: "8712", fleet: "737-800", etops: false }
-    ];
-    const quietDiff = computeStudioPackDiff(
-      snapshotFromStudioPack(basePack),
-      pass1.snapshot
-    );
+    basePack.fleetRoster = [{ tail: "N8712M", nose: "8712", fleet: "737-800", etops: false }];
+    const quietDiff = computeStudioPackDiff(snapshotFromStudioPack(basePack), pass1.snapshot);
     expect(quietDiff.items).toEqual([]);
 
     // Flipping ETOPS DISABLED -> ETOPS ENABLED emits strictly 1 COMPANY PROFILE diff line
@@ -374,10 +364,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
       mode: "by_tail",
       etopsAtaChapters: [...DEFAULT_ETOPS_ATA_PRESET]
     };
-    const flipDiff = computeStudioPackDiff(
-      snapshotFromStudioPack(basePack),
-      pass1.snapshot
-    );
+    const flipDiff = computeStudioPackDiff(snapshotFromStudioPack(basePack), pass1.snapshot);
     expect(flipDiff.items).toEqual([
       {
         id: "profile:etops",
@@ -415,35 +402,23 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     // 1. Empty OPERATED FLEETS guard: zero OEM accordions, zero COMMERCIAL | GENERAL AVIATION tabs, shows jump link + orphan chip
     expect(hostEl.querySelector(".studio-oem-head-btn")).toBeNull();
     expect(hostEl.textContent).not.toContain("GENERAL AVIATION");
-    expect(hostEl.textContent).toContain(
-      "Select operated fleets in COMPANY PROFILE"
-    );
+    expect(hostEl.textContent).toContain("Select operated fleets in COMPANY PROFILE");
     expect(hostEl.textContent).toContain("A330-300 • NOT IN OPERATED FLEETS");
 
     // Clicking jump link routes directly to Tab 1 (COMPANY PROFILE), where full COMMERCIAL | GENERAL AVIATION + OEM accordions live
-    (
-      hostEl.querySelector(
-        "#btn-task-eff-jump-company-profile"
-      ) as HTMLButtonElement
-    ).click();
+    (hostEl.querySelector("#btn-task-eff-jump-company-profile") as HTMLButtonElement).click();
     expect(getStudioState().activeTab).toBe("company_profile");
     expect(hostEl.querySelector(".studio-oem-head-btn")).not.toBeNull();
     expect(hostEl.textContent).toContain("GENERAL AVIATION");
 
     // Select 737-800 and A320 in COMPANY PROFILE -> downstream TASKS renders flat [ ALL FLEETS ] + [ 737-800 ] + [ A320 ] + preserved orphan [ A330-300 ]
-    (
-      hostEl.querySelector('[data-company-fleet="737-800"]') as HTMLButtonElement
-    ).click();
-    (
-      hostEl.querySelector('[data-company-fleet="A320"]') as HTMLButtonElement
-    ).click();
+    (hostEl.querySelector('[data-company-fleet="737-800"]') as HTMLButtonElement).click();
+    (hostEl.querySelector('[data-company-fleet="A320"]') as HTMLButtonElement).click();
 
     setStudioActiveTab("tasks");
     expect(hostEl.querySelector(".studio-oem-head-btn")).toBeNull();
     const chipButtons = Array.from(
-      hostEl.querySelectorAll<HTMLButtonElement>(
-        ".studio-fleet-selector .studio-choice-chip"
-      )
+      hostEl.querySelectorAll<HTMLButtonElement>(".studio-fleet-selector .studio-choice-chip")
     ).map((b) => b.textContent?.trim() ?? "");
     expect(chipButtons).toEqual([
       "ALL FLEETS",
@@ -453,21 +428,15 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     ]);
 
     // Click orphan chip to clear it -> falls back cleanly to [ ALL FLEETS ]
-    (
-      hostEl.querySelector('[data-orphan-fleet="A330-300"]') as HTMLButtonElement
-    ).click();
+    (hostEl.querySelector('[data-orphan-fleet="A330-300"]') as HTMLButtonElement).click();
     expect(pack.tasks[0]?.allFleets).toBe(true);
     expect(pack.tasks[0]?.fleets).toEqual([]);
 
     // Select 737-800 + A320, then uncheck both -> last chip uncheck falls back cleanly to [ ALL FLEETS ]
-    (
-      hostEl.querySelector('[data-fleet-chip="737-800"]') as HTMLButtonElement
-    ).click();
+    (hostEl.querySelector('[data-fleet-chip="737-800"]') as HTMLButtonElement).click();
     expect(pack.tasks[0]?.allFleets).toBe(false);
     expect(pack.tasks[0]?.fleets).toEqual(["737-800"]);
-    (
-      hostEl.querySelector('[data-fleet-chip="737-800"]') as HTMLButtonElement
-    ).click();
+    (hostEl.querySelector('[data-fleet-chip="737-800"]') as HTMLButtonElement).click();
     expect(pack.tasks[0]?.allFleets).toBe(true);
     expect(pack.tasks[0]?.fleets).toEqual([]);
 
@@ -494,9 +463,7 @@ describe("Queue #16D.1 — Studio Previews, Rolling-12 Changelog, ETOPS Master T
     setStudioActiveTab("documents");
     expect(hostEl.querySelector(".studio-oem-head-btn")).toBeNull();
     // Unchecking the last selected fleet chip on DOCUMENTS falls back to [ ALL FLEETS ] (not GENERAL)
-    (
-      hostEl.querySelector('[data-fleet-chip="737-800"]') as HTMLButtonElement
-    ).click();
+    (hostEl.querySelector('[data-fleet-chip="737-800"]') as HTMLButtonElement).click();
     expect(pack.documents[0]?.allFleets).toBe(false);
     expect(pack.documents[0]?.fleets).toHaveLength(ALL_KNOWN_FLEETS.length);
 

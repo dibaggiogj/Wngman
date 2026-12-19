@@ -63,7 +63,11 @@ function packDirectoryQr(
   return encoded;
 }
 
-function finishDirTuple(a: string, b: string, entry: { readonly description?: string; readonly packItemId?: string }): string[] {
+function finishDirTuple(
+  a: string,
+  b: string,
+  entry: { readonly description?: string; readonly packItemId?: string }
+): string[] {
   const desc = sanitizeProseDescription(entry.description);
   const itemId = sanitizeOptionalPackItemId(entry.packItemId);
   return itemId ? [a, b, desc, itemId] : desc ? [a, b, desc] : [a, b];

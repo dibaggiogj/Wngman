@@ -32,13 +32,8 @@ export interface CompanyPackOwnedLike {
   readonly packId?: unknown;
 }
 
-export function hasCompanyPackOwnership(
-  record: CompanyPackOwnedLike | null | undefined
-): boolean {
-  return (
-    typeof record?.packId === "string" &&
-    Boolean(sanitizeOptionalPackId(record.packId))
-  );
+export function hasCompanyPackOwnership(record: CompanyPackOwnedLike | null | undefined): boolean {
+  return typeof record?.packId === "string" && Boolean(sanitizeOptionalPackId(record.packId));
 }
 
 export function assertNotCompanyPackOwned(

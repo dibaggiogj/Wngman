@@ -74,10 +74,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
         const verified = await verifyApprovedMasterPackZipBytes(bytes, file.name);
         setStudioPublishLoadedRecord(verified);
         if (verified.gateStatus === "approved") {
-          showToast(
-            `VERIFIED QA-APPROVED PACK V${verified.version.toUpperCase()}`,
-            "success"
-          );
+          showToast(`VERIFIED QA-APPROVED PACK V${verified.version.toUpperCase()}`, "success");
         } else {
           showToast(
             verified.gateStatus === "tampered"
@@ -117,10 +114,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
       handlePickApprovedZip,
       "btn-studio-publish-load-zip"
     );
-    loadBtn.append(
-      createUiIcon("archive"),
-      document.createTextNode("LOAD APPROVED .ZIP")
-    );
+    loadBtn.append(createUiIcon("archive"), document.createTextNode("LOAD APPROVED .ZIP"));
     actions.appendChild(loadBtn);
     landing.append(intro, actions);
     paneHost.appendChild(landing);
@@ -139,10 +133,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     handlePickApprovedZip,
     "btn-studio-publish-load-zip"
   );
-  loadAnotherBtn.append(
-    createUiIcon("archive"),
-    document.createTextNode("LOAD APPROVED .ZIP")
-  );
+  loadAnotherBtn.append(createUiIcon("archive"), document.createTextNode("LOAD APPROVED .ZIP"));
   statStrip.append(statReadout, loadAnotherBtn);
   paneHost.appendChild(statStrip);
 
@@ -242,10 +233,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
       `AUDIT VERIFIED • SHA-256 ${approval.contentHash.slice(0, 12).toUpperCase()}`
     )
   );
-  summaryBar.append(
-    studioEl("h2", "studio-section-title", "APPROVED MASTER PACK"),
-    verifiedPill
-  );
+  summaryBar.append(studioEl("h2", "studio-section-title", "APPROVED MASTER PACK"), verifiedPill);
 
   const metaGrid = studioEl("div", "studio-field-row-3");
   metaGrid.append(
@@ -254,12 +242,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
       record.packName || "UNTITLED PACK",
       "studio-publish-pack-name-readout"
     ),
-    buildG2ReadoutGroup(
-      "PACK ID",
-      record.packId,
-      "studio-publish-pack-id-readout",
-      true
-    ),
+    buildG2ReadoutGroup("PACK ID", record.packId, "studio-publish-pack-id-readout", true),
     buildG2ReadoutGroup(
       "VERSION",
       `V${record.version.toUpperCase()}`,
@@ -270,11 +253,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
 
   const auditGrid = studioEl("div", "studio-field-row-2");
   auditGrid.append(
-    buildG2ReadoutGroup(
-      "AUDITED BY",
-      approval.auditedBy,
-      "studio-publish-audited-by-readout"
-    ),
+    buildG2ReadoutGroup("AUDITED BY", approval.auditedBy, "studio-publish-audited-by-readout"),
     buildG2ReadoutGroup(
       "AUDIT TIMESTAMP (UTC)",
       formatAuditUtcStamp(approval.auditedAt),
@@ -305,14 +284,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     "The QA-approved .zip remains byte-for-byte intact. Configure your hosted download link and optional station Crew Access QR below to print or save the Breakroom Onboarding Flyer."
   );
 
-  summaryCol.append(
-    summaryBar,
-    metaGrid,
-    auditGrid,
-    notesGroup,
-    findingsGroup,
-    intactNote
-  );
+  summaryCol.append(summaryBar, metaGrid, auditGrid, notesGroup, findingsGroup, intactNote);
 
   // RIGHT COLUMN: BREAKROOM ONBOARDING FLYER (100% VOLATILE RAM)
   const flyerCol = studioEl(
@@ -322,9 +294,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     "studio-publish-flyer-section"
   );
   const flyerBar = studioEl("div", "studio-detail-bar");
-  flyerBar.appendChild(
-    studioEl("h2", "studio-section-title", "BREAKROOM ONBOARDING FLYER")
-  );
+  flyerBar.appendChild(studioEl("h2", "studio-section-title", "BREAKROOM ONBOARDING FLYER"));
 
   const volatileInit = getStudioVolatileFlyerState();
   const stationHeaderInput = studioTextInput(
@@ -334,23 +304,13 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     volatileInit.stationHeader
   );
 
-  const packUrlInput = studioEl(
-    "input",
-    "sentence-case",
-    undefined,
-    "inp-studio-flyer-pack-url"
-  );
+  const packUrlInput = studioEl("input", "sentence-case", undefined, "inp-studio-flyer-pack-url");
   packUrlInput.type = "url";
   packUrlInput.maxLength = 512;
   packUrlInput.placeholder = "https://packs.example.com/downlock-pack.zip";
   packUrlInput.value = volatileInit.packUrlDraft;
 
-  const packUrlErrorEl = studioEl(
-    "div",
-    undefined,
-    undefined,
-    "studio-flyer-pack-url-error"
-  );
+  const packUrlErrorEl = studioEl("div", undefined, undefined, "studio-flyer-pack-url-error");
   const packUrlHintEl = studioEl(
     "p",
     "studio-prose-sub hidden",
@@ -377,18 +337,8 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     document.createTextNode("NOT SAVED TO FOLDER OR .ZIP")
   );
 
-  const crewQrErrorEl = studioEl(
-    "div",
-    undefined,
-    undefined,
-    "studio-flyer-crew-qr-error"
-  );
-  const flyerPreviewEl = studioEl(
-    "div",
-    "studio-flyer-preview",
-    undefined,
-    "studio-flyer-preview"
-  );
+  const crewQrErrorEl = studioEl("div", undefined, undefined, "studio-flyer-crew-qr-error");
+  const flyerPreviewEl = studioEl("div", "studio-flyer-preview", undefined, "studio-flyer-preview");
 
   const flyerActions = studioEl("div", "studio-action-bar");
   const buildCurrentFlyerModel = (): BreakroomFlyerRenderModel => {
@@ -419,10 +369,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     },
     "btn-studio-save-flyer-png"
   );
-  savePngBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("SAVE FLYER PNG")
-  );
+  savePngBtn.append(createUiIcon("save"), document.createTextNode("SAVE FLYER PNG"));
   const copyImgBtn = studioBtn(
     "",
     "btn-secondary btn-with-icon",
@@ -431,10 +378,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
     },
     "btn-studio-copy-flyer-image"
   );
-  copyImgBtn.append(
-    createUiIcon("share"),
-    document.createTextNode("COPY QR IMAGE")
-  );
+  copyImgBtn.append(createUiIcon("share"), document.createTextNode("COPY QR IMAGE"));
   flyerActions.append(printBtn, savePngBtn, copyImgBtn);
 
   const refreshFlyerPreview = (): void => {
@@ -449,8 +393,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
       );
       packUrlErrorEl.appendChild(errSpan);
     }
-    const showNonZipHint =
-      model.packUrl.ok && !model.packUrl.isBlank && !model.packUrl.endsWithZip;
+    const showNonZipHint = model.packUrl.ok && !model.packUrl.isBlank && !model.packUrl.endsWithZip;
     packUrlHintEl.classList.toggle("hidden", !showNonZipHint);
 
     crewQrErrorEl.textContent = "";
@@ -464,8 +407,7 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
       crewQrErrorEl.appendChild(errSpan);
     }
 
-    const flyerExportReady =
-      model.packUrl.ok && !model.packUrl.isBlank && model.crewQr.ok;
+    const flyerExportReady = model.packUrl.ok && !model.packUrl.isBlank && model.crewQr.ok;
     for (const btn of [printBtn, savePngBtn, copyImgBtn]) {
       if (flyerExportReady) {
         btn.removeAttribute("aria-disabled");
@@ -494,16 +436,8 @@ export function renderStudioPublishRoleView(paneHost: HTMLElement): void {
 
   flyerCol.append(
     flyerBar,
-    buildStudioLabeledField(
-      "STATION HEADER",
-      stationHeaderInput.id,
-      stationHeaderInput
-    ),
-    buildStudioLabeledField(
-      "STEP 1 — MASTER PACK DOWNLOAD URL",
-      packUrlInput.id,
-      packUrlInput
-    ),
+    buildStudioLabeledField("STATION HEADER", stationHeaderInput.id, stationHeaderInput),
+    buildStudioLabeledField("STEP 1 — MASTER PACK DOWNLOAD URL", packUrlInput.id, packUrlInput),
     packUrlErrorEl,
     packUrlHintEl,
     buildStudioLabeledField(

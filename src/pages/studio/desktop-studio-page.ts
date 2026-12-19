@@ -12,10 +12,7 @@ import {
   loadStudioPackFromZipBytes,
   syncStudioPackToDirectoryHandle
 } from "@pages/studio/studio-fs";
-import {
-  destroyStudioPdfEngine,
-  prewarmStudioPdfEngine
-} from "@pages/studio/studio-preview-modal";
+import { destroyStudioPdfEngine, prewarmStudioPdfEngine } from "@pages/studio/studio-preview-modal";
 import { renderStudioPublishRoleView } from "@pages/studio/studio-publish-tab";
 import {
   clearActiveStudioPackSource,
@@ -50,11 +47,7 @@ import {
 import { readBlobBytesCompat } from "@shared/lib/format";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { isCompactDisplayViewport } from "@shared/ui/two-display-text";
 
 export interface MountStudioPageOptions {
@@ -72,9 +65,7 @@ interface WindowWithDirectoryPicker extends Window {
   }) => Promise<FileSystemDirectoryHandleLike>;
 }
 
-function triggerWebkitDirectoryPicker(
-  onLoaded: (pack: StudioWorkspacePack) => void
-): void {
+function triggerWebkitDirectoryPicker(onLoaded: (pack: StudioWorkspacePack) => void): void {
   const input = document.createElement("input");
   input.type = "file";
   input.multiple = true;
@@ -100,10 +91,7 @@ function triggerWebkitDirectoryPicker(
         })
         .catch((err: unknown) => {
           recordStudioDiagnosticError("FOLDER_RO", err);
-          showToast(
-            err instanceof Error ? err.message : "UNABLE TO READ FOLDER",
-            "error"
-          );
+          showToast(err instanceof Error ? err.message : "UNABLE TO READ FOLDER", "error");
         });
     },
     { once: true }
@@ -111,9 +99,7 @@ function triggerWebkitDirectoryPicker(
   input.click();
 }
 
-function openReadOnlyFolderFallbackModal(
-  onLoaded: (pack: StudioWorkspacePack) => void
-): void {
+function openReadOnlyFolderFallbackModal(onLoaded: (pack: StudioWorkspacePack) => void): void {
   openCustomModal({
     id: "modal_studio_readonly_fallback",
     title: "READ-ONLY FOLDER ACCESS",
@@ -142,9 +128,7 @@ function openReadOnlyFolderFallbackModal(
   });
 }
 
-export function mountStudioPage(
-  options: MountStudioPageOptions
-): StudioPageController {
+export function mountStudioPage(options: MountStudioPageOptions): StudioPageController {
   const { hostEl, onExitToMechanicApp } = options;
   document.body.classList.add("studio-mode-active");
   enterStudioVolatileTheme();
@@ -212,10 +196,7 @@ export function mountStudioPage(
         showToast(`LOADED ${pack.packName}`, "success");
       } catch (err: unknown) {
         recordStudioDiagnosticError("ZIP_OPEN", err);
-        showToast(
-          err instanceof Error ? err.message : "INVALID MASTER PACK .ZIP",
-          "error"
-        );
+        showToast(err instanceof Error ? err.message : "INVALID MASTER PACK .ZIP", "error");
       }
     })();
   };
@@ -241,8 +222,7 @@ export function mountStudioPage(
   const render = (): void => {
     if (unmounted) return;
     const state = getStudioState();
-    const showCompactNotice =
-      isCompactDisplayViewport() && !state.compactNoticeDismissed;
+    const showCompactNotice = isCompactDisplayViewport() && !state.compactNoticeDismissed;
 
     hostEl.textContent = "";
     const shell = studioEl("div", "studio-shell");
@@ -255,11 +235,21 @@ export function mountStudioPage(
       topActions.append(buildThemeSwitchEl(state.theme), buildStudioGuideButtonEl());
       topBar.append(brandCluster, topActions);
 
-      const notice = studioEl("section", "studio-compact-notice", undefined, "studio-compact-notice");
+      const notice = studioEl(
+        "section",
+        "studio-compact-notice",
+        undefined,
+        "studio-compact-notice"
+      );
       const actions = studioEl("div", "studio-notice-actions");
       actions.append(
         studioBtn("BACK TO APP", "btn-secondary", onExitToMechanicApp, "btn-studio-back-to-app"),
-        studioBtn("CONTINUE ANYWAY", "btn-primary", dismissStudioCompactNotice, "btn-studio-continue-anyway")
+        studioBtn(
+          "CONTINUE ANYWAY",
+          "btn-primary",
+          dismissStudioCompactNotice,
+          "btn-studio-continue-anyway"
+        )
       );
       notice.append(
         studioEl("h2", "studio-compact-title", "DESKTOP SCREEN RECOMMENDED"),
@@ -276,10 +266,7 @@ export function mountStudioPage(
     }
 
     const hasLoadedSource = Boolean(
-      state.pack ||
-        state.audit.baseSlot ||
-        state.audit.proposedSlot ||
-        state.publishRecord
+      state.pack || state.audit.baseSlot || state.audit.proposedSlot || state.publishRecord
     );
 
     if (state.pack) {
@@ -307,7 +294,12 @@ export function mountStudioPage(
 
       const actionsCol = studioEl("div", "studio-ws-actions");
       actionsCol.append(
-        studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source"),
+        studioBtn(
+          "SWITCH SOURCE",
+          "btn-secondary",
+          handleRequestSwitchSource,
+          "btn-studio-switch-source"
+        ),
         buildStudioCopyDiagnosticsButtonEl(),
         buildThemeSwitchEl(state.theme),
         buildStudioGuideButtonEl()
@@ -326,7 +318,12 @@ export function mountStudioPage(
       const topActions = studioEl("div", "studio-topbar-actions");
       if (hasLoadedSource) {
         topActions.appendChild(
-          studioBtn("SWITCH SOURCE", "btn-secondary", handleRequestSwitchSource, "btn-studio-switch-source")
+          studioBtn(
+            "SWITCH SOURCE",
+            "btn-secondary",
+            handleRequestSwitchSource,
+            "btn-studio-switch-source"
+          )
         );
       }
       topActions.append(
@@ -341,7 +338,12 @@ export function mountStudioPage(
     shell.appendChild(buildStudioRolesBarEl(state.activeRole));
 
     if (state.activeRole === "audit") {
-      const paneHost = studioEl("section", "studio-pane is-split-workbench", undefined, "studio-tab-panel");
+      const paneHost = studioEl(
+        "section",
+        "studio-pane is-split-workbench",
+        undefined,
+        "studio-tab-panel"
+      );
       renderLazyStudioReviewWorkbench({ paneHost, auditMode: true, pack: state.pack });
       shell.appendChild(paneHost);
       hostEl.appendChild(shell);

@@ -57,9 +57,7 @@ function utf8Len(text: string): number {
   return new TextEncoder().encode(text).byteLength;
 }
 
-export function validateFlyerPackDownloadUrl(
-  rawUrl: string
-): FlyerPackUrlValidation {
+export function validateFlyerPackDownloadUrl(rawUrl: string): FlyerPackUrlValidation {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return {
@@ -112,9 +110,7 @@ export function validateFlyerPackDownloadUrl(
   };
 }
 
-export function validateVolatileFlyerCrewQr(
-  rawQr: string
-): VolatileCrewQrValidation {
+export function validateVolatileFlyerCrewQr(rawQr: string): VolatileCrewQrValidation {
   const trimmed = rawQr.trim();
   if (!trimmed) {
     return { ok: true, isBlank: true, qrPayload: "" };
@@ -252,11 +248,7 @@ function assertFlyerReadyForExport(
     return false;
   }
   if (model.packUrl.isBlank) {
-    showToast(
-      "ENTER STEP 1 HTTPS URL BEFORE EXPORTING FLYER",
-      "error",
-      TOAST_NOTICE_MS
-    );
+    showToast("ENTER STEP 1 HTTPS URL BEFORE EXPORTING FLYER", "error", TOAST_NOTICE_MS);
     return false;
   }
   if (!model.crewQr.ok) {
@@ -272,9 +264,7 @@ export function cleanupStudioFlyerPrintSheet(): void {
   document.body?.classList.remove(FLYER_PRINT_BODY_CLASS);
 }
 
-export function printBreakroomOnboardingFlyer(
-  model: BreakroomFlyerRenderModel
-): boolean {
+export function printBreakroomOnboardingFlyer(model: BreakroomFlyerRenderModel): boolean {
   if (!assertFlyerReadyForExport(model)) return false;
   cleanupStudioFlyerPrintSheet();
   if (typeof document === "undefined" || typeof window === "undefined") {
@@ -314,13 +304,9 @@ export function renderBreakroomFlyerToCanvas(
   if (!ctx) return null;
 
   const rootStyle =
-    typeof document !== "undefined"
-      ? getComputedStyle(document.documentElement)
-      : null;
-  const paperWhite =
-    rootStyle?.getPropertyValue("--paper-white").trim() || "white";
-  const printBlack =
-    rootStyle?.getPropertyValue("--print-black").trim() || "black";
+    typeof document !== "undefined" ? getComputedStyle(document.documentElement) : null;
+  const paperWhite = rootStyle?.getPropertyValue("--paper-white").trim() || "white";
+  const printBlack = rootStyle?.getPropertyValue("--print-black").trim() || "black";
 
   ctx.fillStyle = paperWhite;
   ctx.fillRect(0, 0, width, height);
@@ -371,15 +357,10 @@ export function renderBreakroomFlyerToCanvas(
   ]);
 
   if (hasStep2) {
-    drawStepColumn(
-      760,
-      "STEP 2 — ACTIVATE CREW ACCESS",
-      model.crewQr.qrPayload,
-      [
-        "1. OPEN DOWNLOCKHUD.APP → CREW LOBBIES",
-        "2. TAP SCAN CREW QR TO UNLOCK STATION COMMS"
-      ]
-    );
+    drawStepColumn(760, "STEP 2 — ACTIVATE CREW ACCESS", model.crewQr.qrPayload, [
+      "1. OPEN DOWNLOCKHUD.APP → CREW LOBBIES",
+      "2. TAP SCAN CREW QR TO UNLOCK STATION COMMS"
+    ]);
   }
 
   return canvas;
@@ -397,9 +378,7 @@ export function saveBreakroomFlyerPng(model: BreakroomFlyerRenderModel): boolean
   return true;
 }
 
-export async function copyBreakroomFlyerImage(
-  model: BreakroomFlyerRenderModel
-): Promise<boolean> {
+export async function copyBreakroomFlyerImage(model: BreakroomFlyerRenderModel): Promise<boolean> {
   const canvas = renderBreakroomFlyerToCanvas(model);
   if (!canvas) return false;
   return copyQrCanvasImage(canvas);

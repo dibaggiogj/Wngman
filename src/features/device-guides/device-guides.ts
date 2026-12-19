@@ -10,18 +10,10 @@ import {
   requestSilentPersistentStorage,
   runWithUnsavedTrackingSuspended
 } from "@entities/profile/storage-health";
-import {
-  getProfile,
-  initProfileStore,
-  updateProfile
-} from "@entities/profile/store";
+import { getProfile, initProfileStore, updateProfile } from "@entities/profile/store";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
-import {
-  APP_VERSION,
-  FAA_SHARDS_CACHE_NAME,
-  IDB_STORES
-} from "@shared/config/constants";
+import { APP_VERSION, FAA_SHARDS_CACHE_NAME, IDB_STORES } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
 import { detectBrowserFamily } from "@shared/lib/format";
@@ -88,9 +80,7 @@ export async function loadPermanentPermissionGuideSteps(): Promise<{
   readonly osSecondary: string;
   readonly steps: readonly string[];
 }> {
-  const mod = await loadLazyChunk("GUIDE_MODAL_CHUNK_ERR", () =>
-    import("./guide-modals")
-  );
+  const mod = await loadLazyChunk("GUIDE_MODAL_CHUNK_ERR", () => import("./guide-modals"));
   return mod.getPermanentPermissionGuideSteps();
 }
 
@@ -117,7 +107,11 @@ async function formatLocalQuotaSummary(): Promise<string> {
 }
 
 export async function queryPassiveMediaPermissions(): Promise<DevicePermissionSnapshot> {
-  if (typeof navigator !== "undefined" && "permissions" in navigator && navigator.permissions?.query) {
+  if (
+    typeof navigator !== "undefined" &&
+    "permissions" in navigator &&
+    navigator.permissions?.query
+  ) {
     const checkOne = async (
       name: "microphone" | "camera",
       fallback: MediaPermissionLevel
@@ -243,19 +237,10 @@ export function openPrivacyAndArchitectureModal(): void {
     });
 }
 
-export type MechanicGuideRootId =
-  | "home"
-  | "overview"
-  | "lobbies"
-  | "weather"
-  | "profile";
+export type MechanicGuideRootId = "home" | "overview" | "lobbies" | "weather" | "profile";
 
-export function openMechanicAppGuidePreview(
-  rootId: MechanicGuideRootId
-): void {
-  void loadLazyChunk("APP_GUIDE_PREVIEW_CHUNK_ERR", () =>
-    import("./guide-modals")
-  )
+export function openMechanicAppGuidePreview(rootId: MechanicGuideRootId): void {
+  void loadLazyChunk("APP_GUIDE_PREVIEW_CHUNK_ERR", () => import("./guide-modals"))
     .then((m) => m.openMechanicAppGuidePreviewBody(rootId))
     .catch(() => {
       recordDiagnosticError("LAZY", "APP_GUIDE_PREVIEW_CHUNK_ERR");
@@ -270,9 +255,7 @@ export function openWhatsNewModal(): void {
   if (hasUnseenWhatsNew()) {
     void updateProfile({ lastSeenWhatsNew: APP_VERSION });
   }
-  void loadLazyChunk("WHATS_NEW_MODAL_CHUNK_ERR", () =>
-    import("./guide-modals")
-  )
+  void loadLazyChunk("WHATS_NEW_MODAL_CHUNK_ERR", () => import("./guide-modals"))
     .then((m) => m.openWhatsNewModalBody())
     .catch(() => {
       recordDiagnosticError("LAZY", "WHATS_NEW_MODAL_CHUNK_ERR");

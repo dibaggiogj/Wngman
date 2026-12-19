@@ -3,10 +3,7 @@ import {
   inspectTaskCowlLayoutCompatibility,
   stageDeferredAircraftTaskLoad
 } from "@entities/aircraft/store";
-import {
-  getQuickRefDocsForFleet,
-  type LocalDocumentMeta
-} from "@entities/docs/store";
+import { getQuickRefDocsForFleet, type LocalDocumentMeta } from "@entities/docs/store";
 import {
   countFleetSpecificTasksHiddenWhenUnset,
   getTasksForAircraftFleet,
@@ -23,24 +20,10 @@ import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
-import {
-  createDomBtn,
-  createDomEl as tqEl
-} from "@shared/ui/dom";
-import {
-  createUiIcon,
-  setButtonIcon,
-  wrapInputWithClearButton
-} from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { createDomBtn, createDomEl as tqEl } from "@shared/ui/dom";
+import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export { mountCowlsPage } from "@pages/aircraft/cowls-page";
 
@@ -250,8 +233,9 @@ export function mountTasksPage(container: HTMLElement): void {
           "btn-primary btn-full",
           "SET AIRCRAFT FLEET",
           () => {
-            void loadLazyChunk("AC_FLEET_MODAL_TASKS", () =>
-              import("@pages/aircraft/aircraft-status-modal")
+            void loadLazyChunk(
+              "AC_FLEET_MODAL_TASKS",
+              () => import("@pages/aircraft/aircraft-status-modal")
             ).then(({ openAircraftFleetPickerModal }) =>
               openAircraftFleetPickerModal(ac.id, ac.fleet)
             );
@@ -269,7 +253,9 @@ export function mountTasksPage(container: HTMLElement): void {
         const fleetName = ac.fleet.trim();
         appendOpenLibraryEmptyState(
           listHost,
-          fleetName ? `NO PERSONAL TASKS FOR ${fleetName} YET` : "NO PERSONAL TASKS FOR THIS FLEET YET",
+          fleetName
+            ? `NO PERSONAL TASKS FOR ${fleetName} YET`
+            : "NO PERSONAL TASKS FOR THIS FLEET YET",
           "BUILD OR SCAN ONE IN LIBRARY",
           "tasks"
         );
@@ -302,8 +288,7 @@ function openQuickRefDocActionsSheet(
   onShareCard: (cardDoc: LocalDocumentMeta) => void
 ): void {
   const isCompany = hasCompanyPackOwnership(doc);
-  const kindBadge =
-    doc.kind === "pdf" ? "PDF" : doc.kind === "image" ? "IMG" : "CARD";
+  const kindBadge = doc.kind === "pdf" ? "PDF" : doc.kind === "image" ? "IMG" : "CARD";
   openCustomModal({
     id: "modal_quickref_doc_actions",
     title: "DOCUMENT ACTIONS",
@@ -325,10 +310,7 @@ function openQuickRefDocActionsSheet(
       const fleetsLine = doc.isGeneral
         ? "GENERAL"
         : sortFleetCodes(doc.effectivity).join(" / ") || "GENERAL";
-      head.append(
-        titleRow,
-        tqEl("div", "lib-sheet-item-fleets", fleetsLine)
-      );
+      head.append(titleRow, tqEl("div", "lib-sheet-item-fleets", fleetsLine));
       const list = tqEl("div", "lib-action-sheet-list");
       list.appendChild(
         tqBtn(
@@ -349,9 +331,7 @@ function openQuickRefDocActionsSheet(
               "DUPLICATE TO PERSONAL",
               () => {
                 handle.close();
-                void loadLazyChunk("DUP_CARD_PERSONAL", () =>
-                  import("@pages/library/library-page")
-                )
+                void loadLazyChunk("DUP_CARD_PERSONAL", () => import("@pages/library/library-page"))
                   .then((m) => m.duplicateCompanyCardWithToast(doc.id))
                   .catch(() => showToast("DUPLICATE FAILED", "error"));
               },
@@ -369,12 +349,11 @@ function openQuickRefDocActionsSheet(
               if (doc.kind === "card") {
                 onShareCard(doc);
               } else {
-                void loadLazyChunk("DOC_VIEWER_SHARE", () =>
-                  import("@features/doc-viewer/viewer-modal")
+                void loadLazyChunk(
+                  "DOC_VIEWER_SHARE",
+                  () => import("@features/doc-viewer/viewer-modal")
                 )
-                  .then(({ shareOrDownloadLocalDocument }) =>
-                    shareOrDownloadLocalDocument(doc)
-                  )
+                  .then(({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc))
                   .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
               }
             },
@@ -390,13 +369,9 @@ function openQuickRefDocActionsSheet(
   });
 }
 
-function createQuickRefDocRow(
-  doc: LocalDocumentMeta,
-  omitAtaInMeta = false
-): HTMLElement {
+function createQuickRefDocRow(doc: LocalDocumentMeta, omitAtaInMeta = false): HTMLElement {
   const isCompany = hasCompanyPackOwnership(doc);
-  const kindBadge =
-    doc.kind === "pdf" ? "PDF" : doc.kind === "image" ? "IMG" : "CARD";
+  const kindBadge = doc.kind === "pdf" ? "PDF" : doc.kind === "image" ? "IMG" : "CARD";
   const row = tqEl("div", "doc-item-row doc-item-row-compact");
   const main = tqEl("div", "doc-item-main");
   main.setAttribute("role", "button");

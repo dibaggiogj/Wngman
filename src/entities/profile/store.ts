@@ -26,13 +26,7 @@ export type ThemeMode = "dark" | "light" | "stealth";
 export type TempUnit = "F" | "C";
 export type WindUnit = "MPH" | "KT";
 export type ProfileCardId =
-  | "identity"
-  | "certifications"
-  | "fleets"
-  | "display"
-  | "permissions"
-  | "workspace"
-  | "history";
+  "identity" | "certifications" | "fleets" | "display" | "permissions" | "workspace" | "history";
 
 const VALID_PROFILE_CARD_IDS = new Set<ProfileCardId>([
   "identity",
@@ -115,8 +109,7 @@ export function sanitizeThemeMode(raw: unknown): ThemeMode {
 }
 
 function sanitizeUiScale(raw: unknown): number {
-  const num =
-    typeof raw === "number" && Number.isFinite(raw) ? raw : LIMITS.UI_SCALE_DEFAULT;
+  const num = typeof raw === "number" && Number.isFinite(raw) ? raw : LIMITS.UI_SCALE_DEFAULT;
   const snapped = Math.round(num / LIMITS.UI_SCALE_STEP) * LIMITS.UI_SCALE_STEP;
   return Math.min(LIMITS.UI_SCALE_MAX, Math.max(LIMITS.UI_SCALE_MIN, snapped));
 }
@@ -151,8 +144,7 @@ export function parseUnsignedCrewTokenClaims(tokenRaw: string): {
   if (dotIdx <= 0) return null;
   const b64Url = body.slice(0, dotIdx);
   try {
-    const padded =
-      b64Url.length % 4 === 0 ? b64Url : b64Url + "=".repeat(4 - (b64Url.length % 4));
+    const padded = b64Url.length % 4 === 0 ? b64Url : b64Url + "=".repeat(4 - (b64Url.length % 4));
     const jsonText = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
     const parsed = JSON.parse(jsonText) as Record<string, unknown>;
     return {
@@ -223,9 +215,7 @@ export function getCertificationCards(
   return prof.certifications;
 }
 
-export function isPhotoStampEnabled(
-  prof: ProfilePreferences = cachedProfile
-): boolean {
+export function isPhotoStampEnabled(prof: ProfilePreferences = cachedProfile): boolean {
   return Boolean(prof.photoStampEnabled);
 }
 
@@ -300,9 +290,7 @@ export function getHomeStationIcao(prof: ProfilePreferences = cachedProfile): st
   return toIcaoStation(prof.station);
 }
 
-export function applyProfileDomPreferences(
-  prof: ProfilePreferences = cachedProfile
-): void {
+export function applyProfileDomPreferences(prof: ProfilePreferences = cachedProfile): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const body = document.body;
@@ -347,14 +335,10 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
     const mergedFleets: MyFleetsSelection = {
       commercialEnabled: stored.myFleets?.commercialEnabled ?? true,
       gaEnabled: stored.myFleets?.gaEnabled ?? false,
-      fleets: Array.isArray(stored.myFleets?.fleets)
-        ? sortFleetCodes(stored.myFleets.fleets)
-        : []
+      fleets: Array.isArray(stored.myFleets?.fleets) ? sortFleetCodes(stored.myFleets.fleets) : []
     };
     const fallbackProf = createDefaultProfile();
-    const inferredClaims = stored.crewToken
-      ? parseUnsignedCrewTokenClaims(stored.crewToken)
-      : null;
+    const inferredClaims = stored.crewToken ? parseUnsignedCrewTokenClaims(stored.crewToken) : null;
     const certs = normalizeCertificationCards(stored.certifications, {
       runTaxiExp: stored.runTaxiExp,
       hasRunTaxiFront: stored.hasRunTaxiFront,
@@ -375,16 +359,11 @@ export async function initProfileStore(): Promise<ProfilePreferences> {
       photoStampEnabled: Boolean(stored.photoStampEnabled),
       theme: sanitizeThemeMode(stored.theme),
       uiScale: sanitizeUiScale(stored.uiScale),
-      crewGroupId:
-        stored.crewGroupId?.trim().toUpperCase() || inferredClaims?.g || "",
+      crewGroupId: stored.crewGroupId?.trim().toUpperCase() || inferredClaims?.g || "",
       crewGraceExpiresAt:
-        typeof stored.crewGraceExpiresAt === "number"
-          ? stored.crewGraceExpiresAt
-          : null,
+        typeof stored.crewGraceExpiresAt === "number" ? stored.crewGraceExpiresAt : null,
       lastDeviceCheckinAt:
-        typeof stored.lastDeviceCheckinAt === "number"
-          ? stored.lastDeviceCheckinAt
-          : 0
+        typeof stored.lastDeviceCheckinAt === "number" ? stored.lastDeviceCheckinAt : 0
     };
     cachedProfile = {
       ...tempProf,
@@ -424,12 +403,14 @@ export async function updateProfile(
       : cachedProfile.lastName;
   const cleanInit =
     patch.firstInitial !== undefined
-      ? patch.firstInitial.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 1)
+      ? patch.firstInitial
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z]/g, "")
+          .slice(0, 1)
       : cachedProfile.firstInitial;
   const cleanSta =
-    patch.station !== undefined
-      ? normalizeStation3(patch.station)
-      : cachedProfile.station;
+    patch.station !== undefined ? normalizeStation3(patch.station) : cachedProfile.station;
 
   const cleanScale = sanitizeUiScale(patch.uiScale ?? cachedProfile.uiScale);
   const cleanTheme = sanitizeThemeMode(patch.theme ?? cachedProfile.theme);
@@ -440,8 +421,7 @@ export async function updateProfile(
     gaEnabled: Boolean(rawFleets.gaEnabled),
     fleets: sortFleetCodes(rawFleets.fleets ?? [])
   };
-  const idReady =
-    cleanLast.length > 0 && /^[A-Z]$/.test(cleanInit) && cleanSta.length === 3;
+  const idReady = cleanLast.length > 0 && /^[A-Z]$/.test(cleanInit) && cleanSta.length === 3;
   const cleanLockedCards = sanitizeLockedCards(
     patch.lockedCards ?? cachedProfile.lockedCards,
     idReady,
@@ -464,22 +444,15 @@ export async function updateProfile(
                     ? sanitizeCertificationExpDate(patch.runTaxiExp)
                     : c.expDate,
                 hasFront:
-                  patch.hasRunTaxiFront !== undefined
-                    ? Boolean(patch.hasRunTaxiFront)
-                    : c.hasFront,
+                  patch.hasRunTaxiFront !== undefined ? Boolean(patch.hasRunTaxiFront) : c.hasFront,
                 hasBack:
-                  patch.hasRunTaxiBack !== undefined
-                    ? Boolean(patch.hasRunTaxiBack)
-                    : c.hasBack
+                  patch.hasRunTaxiBack !== undefined ? Boolean(patch.hasRunTaxiBack) : c.hasBack
               }
         );
   const runTaxiCard = nextCerts[0]!;
 
-  const nextToken =
-    patch.crewToken !== undefined ? patch.crewToken : cachedProfile.crewToken;
-  const inferredGroup = nextToken
-    ? parseUnsignedCrewTokenClaims(nextToken)?.g ?? ""
-    : "";
+  const nextToken = patch.crewToken !== undefined ? patch.crewToken : cachedProfile.crewToken;
+  const inferredGroup = nextToken ? (parseUnsignedCrewTokenClaims(nextToken)?.g ?? "") : "";
   const nextGroupId =
     patch.crewGroupId !== undefined
       ? patch.crewGroupId.trim().toUpperCase()
@@ -571,7 +544,7 @@ export async function markRoomRead(roomId: string, tsMs = Date.now()): Promise<v
   const parts = roomId.split(":");
   const updated: FavoriteLobbyRecord = {
     roomId,
-    station: existing?.station ?? (parts[1] ?? ""),
+    station: existing?.station ?? parts[1] ?? "",
     lobbyName: existing?.lobbyName ?? (parts.slice(2).join(":") || roomId),
     starred: existing?.starred ?? false,
     lastReadTs: Math.max(existing?.lastReadTs ?? 0, tsMs),

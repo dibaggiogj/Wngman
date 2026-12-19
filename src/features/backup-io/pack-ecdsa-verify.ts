@@ -28,21 +28,28 @@ export interface TrustedOrgSigningPolicy {
 function sanitizeKey(raw: unknown): TrustedOrgPublicSigningKey | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  const keyId = String(o.keyId ?? "").trim().toUpperCase();
+  const keyId = String(o.keyId ?? "")
+    .trim()
+    .toUpperCase();
   const spki = String(o.publicKeySpkiB64 ?? "").trim();
   if (!/^KEY_[A-Z0-9]{4,24}$/.test(keyId) || spki.length < 40 || spki.length > 512) return null;
   return {
     keyId,
     publicKeySpkiB64: spki,
-    createdAt: typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? Math.floor(o.createdAt) : 0,
-    ...(typeof o.retiredAt === "number" && Number.isFinite(o.retiredAt) ? { retiredAt: Math.floor(o.retiredAt) } : {})
+    createdAt:
+      typeof o.createdAt === "number" && Number.isFinite(o.createdAt) ? Math.floor(o.createdAt) : 0,
+    ...(typeof o.retiredAt === "number" && Number.isFinite(o.retiredAt)
+      ? { retiredAt: Math.floor(o.retiredAt) }
+      : {})
   };
 }
 
 export function sanitizeTrustedOrgSigningPolicy(raw: unknown): TrustedOrgSigningPolicy | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
-  const orgId = String(o.orgId ?? "").trim().toUpperCase();
+  const orgId = String(o.orgId ?? "")
+    .trim()
+    .toUpperCase();
   const orgName = sanitizeOptionalPackName(o.orgName) ?? "";
   if (!/^ORG_[A-Z0-9]{4,24}$/.test(orgId) || !orgName) return null;
   const activeKey = sanitizeKey(o.activeKey);
@@ -105,11 +112,9 @@ export interface CanonicalChangelogEntryInput {
   }[];
 }
 
-export const CANONICAL_PACK_DIGEST_SCHEMA =
-  "downlock_pack_canonical_digest_v1" as const;
+export const CANONICAL_PACK_DIGEST_SCHEMA = "downlock_pack_canonical_digest_v1" as const;
 
-export const ORG_AUDIT_SIGNATURE_DOMAIN =
-  "downlock_pack_org_sig_v1" as const;
+export const ORG_AUDIT_SIGNATURE_DOMAIN = "downlock_pack_org_sig_v1" as const;
 
 export interface CanonicalBinaryEntryDigest {
   readonly packItemId: string;

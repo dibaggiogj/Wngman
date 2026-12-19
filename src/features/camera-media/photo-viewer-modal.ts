@@ -1,7 +1,4 @@
-import {
-  isPhotoStampEnabled,
-  setPhotoStampEnabled
-} from "@entities/profile/store";
+import { isPhotoStampEnabled, setPhotoStampEnabled } from "@entities/profile/store";
 import type { MarkupEditorHandle } from "@features/camera-media/photo-markup";
 import type { PhotoViewerOptions } from "@features/camera-media/photo-viewer";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
@@ -167,9 +164,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
       revokeActiveUrl();
     },
     render: (bodyEl, handle) => {
-      bodyEl.appendChild(
-        createDomEl("div", "empty-note", "LOADING LOCAL PHOTO...")
-      );
+      bodyEl.appendChild(createDomEl("div", "empty-note", "LOADING LOCAL PHOTO..."));
 
       void (async () => {
         const loadedBlob = await options.loadBlob();
@@ -178,11 +173,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
 
         if (!loadedBlob) {
           bodyEl.appendChild(
-            createDomEl(
-              "div",
-              "empty-note",
-              "LOCAL PHOTO NOT FOUND ON THIS DEVICE"
-            )
+            createDomEl("div", "empty-note", "LOCAL PHOTO NOT FOUND ON THIS DEVICE")
           );
           return;
         }
@@ -221,15 +212,9 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             stampPreviewEl.classList.add("hidden");
             return;
           }
-          void loadLazyChunk("PHOTO_STAMP_CHUNK_ERR", () =>
-            import("./photo-stamp")
-          )
+          void loadLazyChunk("PHOTO_STAMP_CHUNK_ERR", () => import("./photo-stamp"))
             .then(({ formatPhotoLocalWatermark }) => {
-              if (
-                !frame.isConnected ||
-                !stampOn ||
-                Boolean(activeMarkupEditor)
-              ) {
+              if (!frame.isConnected || !stampOn || Boolean(activeMarkupEditor)) {
                 return;
               }
               stampPreviewEl.textContent = formatPhotoLocalWatermark(ctx);
@@ -245,11 +230,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           zoomResetBtn,
           zoomInBtn,
           applyZoom: applyStageZoom
-        } = createZoomControls(
-          getZoomBtnClasses("btn-secondary"),
-          "68dvh",
-          img
-        );
+        } = createZoomControls(getZoomBtnClasses("btn-secondary"), "68dvh", img);
 
         const actions = createDomEl("div", "photo-viewer-actions");
         const markupHost = createDomEl("div", "photo-markup-host hidden");
@@ -262,9 +243,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             () => {
               if (activeMarkupEditor) return;
               applyStageZoom(100);
-              void loadLazyChunk("PHOTO_MARKUP_CHUNK_ERR", () =>
-                import("./photo-markup")
-              )
+              void loadLazyChunk("PHOTO_MARKUP_CHUNK_ERR", () => import("./photo-markup"))
                 .then(({ mountPhotoMarkupEditor }) => {
                   if (!bodyEl.isConnected || activeMarkupEditor) return;
                   actions.classList.add("hidden");
@@ -349,10 +328,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
             "MARKUP PHOTO"
           );
           markupBtn.title = "MARKUP PHOTO";
-          markupBtn.append(
-            createUiIcon("pen"),
-            createDomEl("span", undefined, "MARKUP")
-          );
+          markupBtn.append(createUiIcon("pen"), createDomEl("span", undefined, "MARKUP"));
           actions.appendChild(markupBtn);
         }
 
@@ -386,26 +362,22 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           return renderWatermarkedPhotoCopy(currentBlob, options.stampContext);
         };
 
-        const saveBtn = createDomBtn(
-          "btn-secondary btn-icon-sq",
-          undefined,
-          () => {
-            if (exporting) return;
-            exporting = true;
-            void (async () => {
-              try {
-                const outBlob = await resolveExportBlob();
-                downloadBlobWithTtl(outBlob, getFileName(outBlob));
-                showToast("SAVED PHOTO TO DEVICE", "success");
-              } catch {
-                recordDiagnosticError("STAMP", "SAVE_EXPORT_ERR");
-                showToast("COULD NOT EXPORT PHOTO", "error");
-              } finally {
-                exporting = false;
-              }
-            })();
-          }
-        );
+        const saveBtn = createDomBtn("btn-secondary btn-icon-sq", undefined, () => {
+          if (exporting) return;
+          exporting = true;
+          void (async () => {
+            try {
+              const outBlob = await resolveExportBlob();
+              downloadBlobWithTtl(outBlob, getFileName(outBlob));
+              showToast("SAVED PHOTO TO DEVICE", "success");
+            } catch {
+              recordDiagnosticError("STAMP", "SAVE_EXPORT_ERR");
+              showToast("COULD NOT EXPORT PHOTO", "error");
+            } finally {
+              exporting = false;
+            }
+          })();
+        });
         setButtonIcon(saveBtn, "save", "SAVE PHOTO");
 
         const canSharePhoto = canNativeShareFile(
@@ -414,38 +386,28 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
         );
         const shareBtn = !canSharePhoto
           ? null
-          : createDomBtn(
-              "btn-secondary btn-icon-sq",
-              undefined,
-              () => {
-                if (exporting) return;
-                exporting = true;
-                const gestureStartedAtMs = Date.now();
-                void (async () => {
-                  try {
-                    const outBlob = await resolveExportBlob();
-                    await shareOrDownloadPhotoBlob(
-                      outBlob,
-                      getFileName(outBlob),
-                      gestureStartedAtMs
-                    );
-                  } catch {
-                    recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
-                    showToast("COULD NOT SHARE PHOTO", "error");
-                  } finally {
-                    exporting = false;
-                  }
-                })();
-              }
-            );
+          : createDomBtn("btn-secondary btn-icon-sq", undefined, () => {
+              if (exporting) return;
+              exporting = true;
+              const gestureStartedAtMs = Date.now();
+              void (async () => {
+                try {
+                  const outBlob = await resolveExportBlob();
+                  await shareOrDownloadPhotoBlob(outBlob, getFileName(outBlob), gestureStartedAtMs);
+                } catch {
+                  recordDiagnosticError("STAMP", "SHARE_EXPORT_ERR");
+                  showToast("COULD NOT SHARE PHOTO", "error");
+                } finally {
+                  exporting = false;
+                }
+              })();
+            });
         if (shareBtn) {
           setButtonIcon(shareBtn, "share", "SHARE PHOTO");
         }
 
-        const fsBtn = createDomBtn(
-          "btn-secondary btn-icon-sq",
-          undefined,
-          () => openFullscreenPhotoPreview(activeUrl)
+        const fsBtn = createDomBtn("btn-secondary btn-icon-sq", undefined, () =>
+          openFullscreenPhotoPreview(activeUrl)
         );
         setButtonIcon(fsBtn, "fullscreen", "FULL SCREEN");
 
@@ -457,10 +419,7 @@ export function openPhotoViewerModalImpl(options: PhotoViewerOptions): void {
           if (options.onStageUndoDelete && !options.requireConfirmDelete) {
             const delHoldFill = createDomEl("span", "photo-del-hold-fill");
             delHoldFill.setAttribute("aria-hidden", "true");
-            delBtn.append(
-              delHoldFill,
-              createDomEl("span", "photo-del-hold-label", "DELETE")
-            );
+            delBtn.append(delHoldFill, createDomEl("span", "photo-del-hold-label", "DELETE"));
 
             unbindDelHold = bindHoldAction({
               button: delBtn,

@@ -7,10 +7,7 @@ import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export const PROFILE_PADLOCK_HOLD_MS = HOLD_CONFIRM_MS;
 let lastHoldHintToastAt = 0;
@@ -52,9 +49,7 @@ export function createCollapsibleProfileCard(options: {
   const lockBtn = document.createElement("button");
   lockBtn.type = "button";
   lockBtn.className =
-    mode === "chevron"
-      ? "profile-card-chevron-btn"
-      : "profile-card-lock-btn unlocked";
+    mode === "chevron" ? "profile-card-chevron-btn" : "profile-card-lock-btn unlocked";
 
   const holdFill = document.createElement("span");
   holdFill.className = "profile-lock-hold-fill";
@@ -77,9 +72,7 @@ export function createCollapsibleProfileCard(options: {
   let renderedLocked: boolean | null = null;
 
   const syncState = (forceIncompleteRed = false): void => {
-    const locked = forceIncompleteRed
-      ? false
-      : isProfileCardLocked(options.cardId);
+    const locked = forceIncompleteRed ? false : isProfileCardLocked(options.cardId);
 
     cardEl.classList.toggle("card-req-missing", forceIncompleteRed);
     if (mode === "chevron") {
@@ -99,14 +92,10 @@ export function createCollapsibleProfileCard(options: {
       lockBtn.setAttribute("aria-expanded", String(mode === "chevron" ? !locked : true));
       iconHost.innerHTML = "";
       if (mode === "chevron") {
-        const actionLabel = locked
-          ? `EXPAND ${options.title}`
-          : `COLLAPSE ${options.title}`;
+        const actionLabel = locked ? `EXPAND ${options.title}` : `COLLAPSE ${options.title}`;
         lockBtn.title = actionLabel;
         lockBtn.setAttribute("aria-label", actionLabel);
-        iconHost.appendChild(
-          createUiIcon(locked ? "chevronDown" : "chevronUp")
-        );
+        iconHost.appendChild(createUiIcon(locked ? "chevronDown" : "chevronUp"));
       } else {
         lockBtn.classList.toggle("locked", locked);
         lockBtn.classList.toggle("unlocked", !locked);
@@ -126,9 +115,7 @@ export function createCollapsibleProfileCard(options: {
       if (ev.target instanceof Node && lockBtn.contains(ev.target)) return;
       const bodyRect = bodyEl.getBoundingClientRect();
       if (
-        (bodyRect.height > 0 &&
-          ev.clientY >= bodyRect.top &&
-          ev.clientY <= bodyRect.bottom) ||
+        (bodyRect.height > 0 && ev.clientY >= bodyRect.top && ev.clientY <= bodyRect.bottom) ||
         ev.target === cardEl
       ) {
         if (Date.now() - lastHoldHintToastAt > 1200) {
@@ -164,9 +151,7 @@ export function createCollapsibleProfileCard(options: {
         if (Date.now() - lastHoldHintToastAt > 1800) {
           lastHoldHintToastAt = Date.now();
           showToast(
-            isProfileCardLocked(options.cardId)
-              ? "PRESS & HOLD TO UNLOCK"
-              : "PRESS & HOLD TO LOCK",
+            isProfileCardLocked(options.cardId) ? "PRESS & HOLD TO UNLOCK" : "PRESS & HOLD TO LOCK",
             "info"
           );
         }

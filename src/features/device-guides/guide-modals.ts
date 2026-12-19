@@ -2,10 +2,7 @@ import type { MechanicGuideRootId } from "./device-guides";
 import { APP_NAME, WHATS_NEW_RELEASES } from "@shared/config/constants";
 import { APP_BUILD_ID, resolveAppEnv } from "@shared/lib/diagnostics";
 import { detectBrowserFamily, detectDevicePlatform } from "@shared/lib/format";
-import {
-  createDomBtn as gmBtn,
-  createDomEl as gmEl
-} from "@shared/ui/dom";
+import { createDomBtn as gmBtn, createDomEl as gmEl } from "@shared/ui/dom";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -349,9 +346,7 @@ const MECHANIC_ROOT_GUIDE_PREVIEWS: Record<
   }
 };
 
-export function openMechanicAppGuidePreviewBody(
-  rootId: MechanicGuideRootId
-): void {
+export function openMechanicAppGuidePreviewBody(rootId: MechanicGuideRootId): void {
   const def = MECHANIC_ROOT_GUIDE_PREVIEWS[rootId];
   openCustomModal({
     id: "modal_app_guide_preview",

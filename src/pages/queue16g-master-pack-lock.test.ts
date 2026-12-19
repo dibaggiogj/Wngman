@@ -2,40 +2,84 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { initAircraftStore } from "@entities/aircraft/store";
 import { duplicateCardDocToPersonal, duplicateTaskToPersonal } from "@entities/docs/pack-detach";
 import {
-  deletePhoneContact, deleteQuickLink, getPhoneContacts, getQuickLinks,
-  initPhoneBookStore, initPhoneLinksPackMetaStore, initQuickLinksStore,
-  mergeQrPhoneContacts, mergeQrQuickLinks, savePhoneContact, saveQuickLink
+  deletePhoneContact,
+  deleteQuickLink,
+  getPhoneContacts,
+  getQuickLinks,
+  initPhoneBookStore,
+  initPhoneLinksPackMetaStore,
+  initQuickLinksStore,
+  mergeQrPhoneContacts,
+  mergeQrQuickLinks,
+  savePhoneContact,
+  saveQuickLink
 } from "@entities/docs/phone-links";
 import {
-  canCreateSubfolder, canMoveFolderToParent, createDocFolder, deleteDocFolderAndDocs,
-  deleteDocFolderOnly, deleteDocument, getAllDocFolders, getAllDocuments, getDocumentById,
-  initDocsStore, moveDocFolder, moveDocumentToFolder, renameDocFolder,
-  saveDocumentLastPage, saveTextCardDocument, toggleDocumentPinned, type LocalDocumentMeta
+  canCreateSubfolder,
+  canMoveFolderToParent,
+  createDocFolder,
+  deleteDocFolderAndDocs,
+  deleteDocFolderOnly,
+  deleteDocument,
+  getAllDocFolders,
+  getAllDocuments,
+  getDocumentById,
+  initDocsStore,
+  moveDocFolder,
+  moveDocumentToFolder,
+  renameDocFolder,
+  saveDocumentLastPage,
+  saveTextCardDocument,
+  toggleDocumentPinned,
+  type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
-  addCustomDoorDefinition, addCustomLotoType, addLotoCustomField, getLotoConfig,
-  initLotoConfigStore, removeDoorDefinition, removeLotoCustomField, removeLotoType,
-  resetAllLotoConfigToDefault, setCbDisplayFormat
+  addCustomDoorDefinition,
+  addCustomLotoType,
+  addLotoCustomField,
+  getLotoConfig,
+  initLotoConfigStore,
+  removeDoorDefinition,
+  removeLotoCustomField,
+  removeLotoType,
+  resetAllLotoConfigToDefault,
+  setCbDisplayFormat
 } from "@entities/loto-config/store";
 import {
-  getInstalledCompanyPackSummary, initCompanyPackPrefsStore,
-  isCompanyPackEtopsLocked, setEtopsControlVisibility
+  getInstalledCompanyPackSummary,
+  initCompanyPackPrefsStore,
+  isCompanyPackEtopsLocked,
+  setEtopsControlVisibility
 } from "@entities/profile/company-pack-prefs";
 import { initStorageHealthStore } from "@entities/profile/storage-health";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
-import { deleteTaskTemplate, getAllTaskTemplates, initTasksStore, saveTaskTemplate } from "@entities/tasks/store";
+import {
+  deleteTaskTemplate,
+  getAllTaskTemplates,
+  initTasksStore,
+  saveTaskTemplate
+} from "@entities/tasks/store";
 import { initCustomCalcsStore } from "@entities/toolkit/custom-calcs";
 import { initToolPresetsStore } from "@entities/toolkit/presets";
 import {
-  applyCompanyPackRestore, applyInspectedBackup, buildUnifiedFullBackupZipBytes, inspectBackupFile
+  applyCompanyPackRestore,
+  applyInspectedBackup,
+  buildUnifiedFullBackupZipBytes,
+  inspectBackupFile
 } from "@features/backup-io/backup-io";
 import { purgeAllLocalDeviceStorage } from "@features/device-guides/device-guides";
 import {
-  decodeAndApplyQrPayload, encodeDocCardQrPayload, encodeLotoConfigQrPayload,
-  encodeTaskQrPayload, packCompressedJson
+  decodeAndApplyQrPayload,
+  encodeDocCardQrPayload,
+  encodeLotoConfigQrPayload,
+  encodeTaskQrPayload,
+  packCompressedJson
 } from "@features/qr-sync/qr-payloads";
 import {
-  decodePhoneOrLinksQrPayload, encodeLinksQrPayload, encodePhoneQrPayload, openPhoneOrLinksQrPreviewModal
+  decodePhoneOrLinksQrPayload,
+  encodeLinksQrPayload,
+  encodePhoneQrPayload,
+  openPhoneOrLinksQrPreviewModal
 } from "@features/qr-sync/qr-phone-links";
 import type { StudioWorkspacePack } from "@pages/studio/studio-state";
 import { compileMasterPackZipBytes } from "@pages/studio/studio-zip";
@@ -114,7 +158,13 @@ async function buildQ16gPackFile(): Promise<File> {
         fleets: ["737-800"],
         allFleets: false,
         lotoSteps: [
-          { id: "ls1", type: "ltype_co_sleeve", location: "FLT DECK", description: "HYD SLEEVE", custom: {} }
+          {
+            id: "ls1",
+            type: "ltype_co_sleeve",
+            location: "FLT DECK",
+            description: "HYD SLEEVE",
+            custom: {}
+          }
         ],
         cowlSteps: [{ id: "cs1", cardId: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS" }],
         noteSteps: [{ id: "ns1", text: "INSTALL WARNING TAG" }]
@@ -129,7 +179,13 @@ async function buildQ16gPackFile(): Promise<File> {
         { id: "lfield_co_seal", label: "SEAL #", placeholder: "SEAL #", appliesToTypes: [] }
       ],
       customDoors: [
-        { id: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS", allFleets: false, fleets: ["737-800"], isBuiltIn: false }
+        {
+          id: "door_co_fwd_ee",
+          label: "COMPANY FWD E&E ACCESS",
+          allFleets: false,
+          fleets: ["737-800"],
+          isBuiltIn: false
+        }
       ]
     },
     phoneBook: [
@@ -196,8 +252,12 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
     await applyCompanyPackRestore(pkg.companyPack!);
 
     const companyFolder = getAllDocFolders().find((f) => hasCompanyPackOwnership(f))!;
-    const companyPdf = getAllDocuments().find((d) => d.kind === "pdf" && hasCompanyPackOwnership(d))!;
-    const companyCard = getAllDocuments().find((d) => d.kind === "card" && hasCompanyPackOwnership(d))!;
+    const companyPdf = getAllDocuments().find(
+      (d) => d.kind === "pdf" && hasCompanyPackOwnership(d)
+    )!;
+    const companyCard = getAllDocuments().find(
+      (d) => d.kind === "card" && hasCompanyPackOwnership(d)
+    )!;
     const companyTask = getAllTaskTemplates().find(hasCompanyPackOwnership)!;
     const companyPhone = getPhoneContacts().find(hasCompanyPackOwnership)!;
     const companyLink = getQuickLinks().find(hasCompanyPackOwnership)!;
@@ -225,14 +285,16 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
     await expect(removeLotoType("ltype_co_sleeve")).rejects.toThrow(CompanyPackLockError);
     await expect(removeLotoCustomField("lfield_co_seal")).rejects.toThrow(CompanyPackLockError);
     await expect(removeDoorDefinition("door_co_fwd_ee")).rejects.toThrow(CompanyPackLockError);
-    await expect(addCustomLotoType("COMPANY SLEEVE", "device")).rejects.toThrow(CompanyPackLockError);
+    await expect(addCustomLotoType("COMPANY SLEEVE", "device")).rejects.toThrow(
+      CompanyPackLockError
+    );
     await expect(addLotoCustomField({ label: "SEAL #" })).rejects.toThrow(CompanyPackLockError);
     await expect(
       addCustomDoorDefinition({ label: "COMPANY FWD E&E ACCESS", allFleets: true, fleets: [] })
     ).rejects.toThrow(CompanyPackLockError);
-    await expect(savePhoneContact({ name: "X", number: "2145550100" }, companyPhone.id)).rejects.toThrow(
-      CompanyPackLockError
-    );
+    await expect(
+      savePhoneContact({ name: "X", number: "2145550100" }, companyPhone.id)
+    ).rejects.toThrow(CompanyPackLockError);
     await expect(deletePhoneContact(companyPhone.id)).rejects.toThrow(CompanyPackLockError);
     await expect(
       saveQuickLink({ title: "X", url: "https://example.com" }, companyLink.id)
@@ -293,7 +355,9 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
     const pkg = await inspectBackupFile(await buildQ16gPackFile());
     await applyCompanyPackRestore(pkg.companyPack!);
 
-    const companyCard = getAllDocuments().find((d) => d.kind === "card" && hasCompanyPackOwnership(d))!;
+    const companyCard = getAllDocuments().find(
+      (d) => d.kind === "card" && hasCompanyPackOwnership(d)
+    )!;
     const companyTask = getAllTaskTemplates().find(hasCompanyPackOwnership)!;
 
     // 1. DLTASK1:, DLDOC1:, DLLOTO1: reject overwrite by default and save detached personal copy when requested
@@ -342,10 +406,19 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
 
     // 2. DLPHONE1: & DLLINKS1: direct store overwrite blocked; modal renders strictly CANCEL + SAVE AS PERSONAL COPY
     await expect(
-      mergeQrPhoneContacts([{ name: "APEX MCC DESK", number: "800-555-9999", category: "COMPANY", stations: ["ALL"] }])
+      mergeQrPhoneContacts([
+        { name: "APEX MCC DESK", number: "800-555-9999", category: "COMPANY", stations: ["ALL"] }
+      ])
     ).rejects.toThrow(CompanyPackLockError);
     await expect(
-      mergeQrQuickLinks([{ title: "APEX TECH PORTAL", url: "https://tech.example.com/manuals", category: "COMPANY", stations: ["ALL"] }])
+      mergeQrQuickLinks([
+        {
+          title: "APEX TECH PORTAL",
+          url: "https://tech.example.com/manuals",
+          category: "COMPANY",
+          stations: ["ALL"]
+        }
+      ])
     ).rejects.toThrow(CompanyPackLockError);
 
     const collidingPhoneQr = encodePhoneQrPayload({
@@ -365,9 +438,13 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
       savePersonalBtn!.click();
       await new Promise((r) => setTimeout(r, 30));
     }
-    expect(getPhoneContacts().some((c) => c.name === "APEX MCC DESK" && hasCompanyPackOwnership(c))).toBe(true);
     expect(
-      getPhoneContacts().some((c) => c.name === "APEX MCC DESK (PERSONAL)" && !hasCompanyPackOwnership(c))
+      getPhoneContacts().some((c) => c.name === "APEX MCC DESK" && hasCompanyPackOwnership(c))
+    ).toBe(true);
+    expect(
+      getPhoneContacts().some(
+        (c) => c.name === "APEX MCC DESK (PERSONAL)" && !hasCompanyPackOwnership(c)
+      )
     ).toBe(true);
 
     const collidingLinksQr = encodeLinksQrPayload({
@@ -383,11 +460,15 @@ describe("Build Queue #16G (Q16G.1) — packId Ownership Guards, Folder Containm
       await new Promise((r) => setTimeout(r, 30));
     }
     expect(
-      getQuickLinks().some((l) => l.title === "APEX TECH PORTAL (PERSONAL)" && !hasCompanyPackOwnership(l))
+      getQuickLinks().some(
+        (l) => l.title === "APEX TECH PORTAL (PERSONAL)" && !hasCompanyPackOwnership(l)
+      )
     ).toBe(true);
 
     // 3. Pin + lastPage + ETOPS lock + packId round-trip intact through downlock-backup.zip
-    const companyPdf = getAllDocuments().find((d) => d.kind === "pdf" && hasCompanyPackOwnership(d))!;
+    const companyPdf = getAllDocuments().find(
+      (d) => d.kind === "pdf" && hasCompanyPackOwnership(d)
+    )!;
     await toggleDocumentPinned(companyPdf.id);
     await saveDocumentLastPage(companyPdf.id, 7);
     expect(isCompanyPackEtopsLocked()).toBe(true);

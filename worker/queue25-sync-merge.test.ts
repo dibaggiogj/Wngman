@@ -64,9 +64,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
       ctx
     );
     expect(redirectRes.status).toBe(308);
-    expect(redirectRes.headers.get("Location")).toBe(
-      "https://downlockhud.app/api/health"
-    );
+    expect(redirectRes.headers.get("Location")).toBe("https://downlockhud.app/api/health");
 
     const healthRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/health", {
@@ -75,9 +73,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
       env,
       ctx
     );
-    expect(healthRes.headers.get("Strict-Transport-Security")).toContain(
-      "max-age=31536000"
-    );
+    expect(healthRes.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
     expect(healthRes.headers.get("X-Frame-Options")).toBe("DENY");
     expect(healthRes.headers.get("Referrer-Policy")).toBe("no-referrer");
     expect(healthRes.headers.get("Cache-Control")).toBe("private, no-store");
@@ -95,9 +91,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
       ctx
     );
     expect(protoRes.status).toBe(400);
-    expect(((await protoRes.json()) as { code: string }).code).toBe(
-      "INVALID_PATCH_KEYS"
-    );
+    expect(((await protoRes.json()) as { code: string }).code).toBe("INVALID_PATCH_KEYS");
 
     // 3. Reject invalid cowlDoorStates enum value (400 INVALID_AIRCRAFT_PATCH)
     const badEnumRes = await workerEntry.fetch(
@@ -214,9 +208,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
       };
     };
     expect(cautionData.aircraft.loto).toHaveLength(2);
-    expect(
-      cautionData.aircraft.loto.find((l) => l.id === "loto_1")?.done
-    ).toBe(false);
+    expect(cautionData.aircraft.loto.find((l) => l.id === "loto_1")?.done).toBe(false);
     expect(cautionData.aircraft.cowlDoorStates.eng_1_core).toBe("open");
 
     // 6. Verify explicitly newer close succeeds, then close Turn 1 and open Turn 2 -> offline Turn 1 /update MUST be rejected with 409 STALE_TURN_CONFLICT!
@@ -290,9 +282,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
       ctx
     );
     expect(hijackAttempt.status).toBe(409);
-    expect(((await hijackAttempt.json()) as { code: string }).code).toBe(
-      "STALE_TURN_CONFLICT"
-    );
+    expect(((await hijackAttempt.json()) as { code: string }).code).toBe("STALE_TURN_CONFLICT");
   });
 
   it("Q25.6: enforces /api/aircraft/close turnId + zero-open-safety interlock, rebases ±5m clock-skewed timer endsAt, enforces /api/room/ws Origin, and paginates /api/admin/feedback + /api/admin/costs with true SQL GROUP BY totals", async () => {
@@ -403,10 +393,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
       vi.spyOn(Date, "now").mockImplementation(() => fakeNow + (i + 1) * 1_000);
     }
 
-    const totp = await computeTotpCode(
-      TEST_TOTP_BASE32,
-      Math.floor((fakeNow + 3_000) / 30_000)
-    );
+    const totp = await computeTotpCode(TEST_TOTP_BASE32, Math.floor((fakeNow + 3_000) / 30_000));
     const loginRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/login", {
         method: "POST",

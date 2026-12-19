@@ -99,12 +99,9 @@ function sanitizeStoredItems(raw: unknown): PendingFeedbackReportItem[] {
   for (const entry of raw) {
     if (!entry || typeof entry !== "object") continue;
     const obj = entry as Partial<PendingFeedbackReportItem>;
-    const type: FeedbackReportType =
-      obj.type === "suggestion" ? "suggestion" : "bug";
+    const type: FeedbackReportType = obj.type === "suggestion" ? "suggestion" : "bug";
     const description =
-      typeof obj.description === "string"
-        ? obj.description.trim().slice(0, 2_000)
-        : "";
+      typeof obj.description === "string" ? obj.description.trim().slice(0, 2_000) : "";
     if (!description) continue;
     const area =
       typeof obj.area === "string" && validAreas.has(obj.area)
@@ -120,10 +117,7 @@ function sanitizeStoredItems(raw: unknown): PendingFeedbackReportItem[] {
         : undefined;
     const includeDiagnostics = Boolean(obj.includeDiagnostics);
     out.push({
-      id:
-        typeof obj.id === "string" && obj.id.trim()
-          ? obj.id.trim().slice(0, 48)
-          : makeId("fbr"),
+      id: typeof obj.id === "string" && obj.id.trim() ? obj.id.trim().slice(0, 48) : makeId("fbr"),
       createdAt:
         typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt)
           ? obj.createdAt
@@ -141,9 +135,7 @@ function sanitizeStoredItems(raw: unknown): PendingFeedbackReportItem[] {
   return out.slice(-MAX_PENDING_BUG_REPORTS);
 }
 
-export async function loadPendingBugReports(): Promise<
-  readonly PendingFeedbackReportItem[]
-> {
+export async function loadPendingBugReports(): Promise<readonly PendingFeedbackReportItem[]> {
   if (isStudioRoute()) return [];
   try {
     const stored = await idbGet<StoredPendingBugReportsRecord>(
@@ -158,17 +150,12 @@ export async function loadPendingBugReports(): Promise<
   return [...cachedPendingItems];
 }
 
-async function persistPendingBugReports(
-  next: readonly PendingFeedbackReportItem[]
-): Promise<void> {
+async function persistPendingBugReports(next: readonly PendingFeedbackReportItem[]): Promise<void> {
   if (isStudioRoute()) return;
   cachedPendingItems = [...next].slice(-MAX_PENDING_BUG_REPORTS);
   hydratedOnce = true;
   if (cachedPendingItems.length === 0) {
-    await idbDelete(
-      IDB_STORES.PROFILE_PREFS,
-      PENDING_BUG_REPORTS_PREFS_KEY
-    ).catch(() => {});
+    await idbDelete(IDB_STORES.PROFILE_PREFS, PENDING_BUG_REPORTS_PREFS_KEY).catch(() => {});
   } else {
     const record: StoredPendingBugReportsRecord = {
       key: PENDING_BUG_REPORTS_PREFS_KEY,
@@ -232,14 +219,10 @@ export async function enqueuePendingBugReport(input: {
     createdAt: Date.now(),
     type: input.type,
     ...(input.area ? { area: input.area } : {}),
-    ...(input.flags && (input.flags.offline || input.flags.always)
-      ? { flags: input.flags }
-      : {}),
+    ...(input.flags && (input.flags.offline || input.flags.always) ? { flags: input.flags } : {}),
     description: scrubDiagnosticText(input.description, 2_000),
     includeDiagnostics: input.includeDiagnostics,
-    ...(input.includeDiagnostics && input.diagnostics
-      ? { diagnostics: input.diagnostics }
-      : {})
+    ...(input.includeDiagnostics && input.diagnostics ? { diagnostics: input.diagnostics } : {})
   };
   const combined = [...existing, item];
   const droppedOldest = combined.length > MAX_PENDING_BUG_REPORTS;
@@ -290,9 +273,7 @@ export async function flushPendingBugReports(): Promise<{
           ...(head.area ? { area: head.area } : {}),
           ...(head.flags ? { flags: head.flags } : {}),
           description: head.description,
-          ...(head.includeDiagnostics && head.diagnostics
-            ? { diagnostics: head.diagnostics }
-            : {})
+          ...(head.includeDiagnostics && head.diagnostics ? { diagnostics: head.diagnostics } : {})
         });
         remaining.shift();
         sentCount += 1;

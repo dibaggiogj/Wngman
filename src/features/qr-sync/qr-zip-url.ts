@@ -59,8 +59,7 @@ export function parseSafeLibraryZipUrl(rawText: string): LibraryZipUrlParseResul
     }
   }
 
-  const cleanSegment =
-    stripUnsafeFilenameChars(decodedSegment).split(/[\\/]/).pop()?.trim() ?? "";
+  const cleanSegment = stripUnsafeFilenameChars(decodedSegment).split(/[\\/]/).pop()?.trim() ?? "";
   if (cleanSegment.toLowerCase() === ".zip" || cleanSegment.length > 160) {
     return { kind: "rejected_url", error: "INVALID TARGET PATH IN QR URL" };
   }
@@ -101,10 +100,19 @@ export function openExternalZipUrlConfirmModal(zipUrl: ValidLibraryZipUrl): void
       };
       detailsWrap.append(
         mkMeta("SOURCE HOST", zipUrl.hostname, "qr-zip-confirm-host"),
-        mkMeta(isDirectZip ? ".ZIP FILE" : "TARGET PATH / FILE", zipUrl.fileName, "qr-zip-confirm-filename")
+        mkMeta(
+          isDirectZip ? ".ZIP FILE" : "TARGET PATH / FILE",
+          zipUrl.fileName,
+          "qr-zip-confirm-filename"
+        )
       );
 
-      const instructionBanner = mk("div", "qr-zip-instructions", undefined, "qr-zip-confirm-instructions");
+      const instructionBanner = mk(
+        "div",
+        "qr-zip-instructions",
+        undefined,
+        "qr-zip-confirm-instructions"
+      );
       setNonDanglingText(instructionBanner, "DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY");
 
       const actions = mk("div", "modal-actions qr-modal-actions");

@@ -103,12 +103,8 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
     expect(createDefaultQuickPings().some((c) => c.label.includes("NEED HANDS"))).toBe(false);
 
     // 18-char uppercase sanitizer + bidi/control stripping + 10-chip max
-    expect(sanitizeQuickPingLabel("  \u202Ehyd   pressurized now!! ")).toBe(
-      "HYD PRESSURIZED NO"
-    );
-    expect(sanitizeQuickPingLabel("12345678901234567890").length).toBe(
-      QUICK_PING_MAX_CHARS
-    );
+    expect(sanitizeQuickPingLabel("  \u202Ehyd   pressurized now!! ")).toBe("HYD PRESSURIZED NO");
+    expect(sanitizeQuickPingLabel("12345678901234567890").length).toBe(QUICK_PING_MAX_CHARS);
 
     const twelveInputs = Array.from({ length: 12 }, (_, idx) => ({
       id: `qp_custom_${idx}`,
@@ -297,9 +293,7 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
 
     const remoteRecap = getShiftRecapByHistoryId(remoteHist.id)!;
     expect(remoteRecap.tail).toBe("N963WN");
-    expect(remoteRecap.checklist).toEqual([
-      { text: "REMOTE PEER TURN NOTE", done: false }
-    ]);
+    expect(remoteRecap.checklist).toEqual([{ text: "REMOTE PEER TURN NOTE", done: false }]);
 
     // 4. Verify recaps are strictly EXCLUDED from Workspace .json and unified downlock-backup.zip
     const wsJsonString = JSON.stringify(buildWorkspaceBackupPayload());
@@ -413,9 +407,7 @@ describe("Build Queue #17 — Quick-Pings (Q17.1), Shift Recaps (Q17.2) & Librar
       "https://[fe80::1]/linklocal",
       "https://[fd00::1]/ula"
     ]) {
-      expect(validateSafeExternalHttpsUrl(blocked).ok, `Expected blocked: ${blocked}`).toBe(
-        false
-      );
+      expect(validateSafeExternalHttpsUrl(blocked).ok, `Expected blocked: ${blocked}`).toBe(false);
     }
 
     const host = document.createElement("pre");

@@ -1,8 +1,4 @@
-import {
-  importHmacSigningKey,
-  signDownLockToken,
-  signDownLockTokenWithKey
-} from "./auth";
+import { importHmacSigningKey, signDownLockToken, signDownLockTokenWithKey } from "./auth";
 import {
   AdminCreateGroupSchema,
   AdminRotateGroupSchema,
@@ -116,9 +112,7 @@ export async function handleAdminCrewGroupSubroutes(params: {
   }
 
   const groupRouteMatch =
-    /^\/api\/admin\/crew-groups\/([A-Za-z0-9_-]{2,24})(?:\/(rotate|end-grace))?$/.exec(
-      path
-    );
+    /^\/api\/admin\/crew-groups\/([A-Za-z0-9_-]{2,24})(?:\/(rotate|end-grace))?$/.exec(path);
   if (groupRouteMatch) {
     const groupId = groupRouteMatch[1]!.toUpperCase();
     const subAction = groupRouteMatch[2];

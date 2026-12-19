@@ -128,15 +128,11 @@ export function compareOemGroups(
   return a.label.localeCompare(b.label);
 }
 
-function buildSortedOemGroups(
-  groups: readonly OemFleetGroup[]
-): readonly OemFleetGroup[] {
-  return [...groups]
-    .sort(compareOemGroups)
-    .map((group) => ({
-      ...group,
-      fleets: [...group.fleets].sort(compareFleetModelNames)
-    }));
+function buildSortedOemGroups(groups: readonly OemFleetGroup[]): readonly OemFleetGroup[] {
+  return [...groups].sort(compareOemGroups).map((group) => ({
+    ...group,
+    fleets: [...group.fleets].sort(compareFleetModelNames)
+  }));
 }
 
 const RAW_COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = [
@@ -332,22 +328,17 @@ const RAW_GA_OEM_GROUPS: readonly OemFleetGroup[] = [
   }
 ];
 
-export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] = buildSortedOemGroups(
-  RAW_COMMERCIAL_OEM_GROUPS
-);
+export const COMMERCIAL_OEM_GROUPS: readonly OemFleetGroup[] =
+  buildSortedOemGroups(RAW_COMMERCIAL_OEM_GROUPS);
 
-export const GA_OEM_GROUPS: readonly OemFleetGroup[] = buildSortedOemGroups(
-  RAW_GA_OEM_GROUPS
-);
+export const GA_OEM_GROUPS: readonly OemFleetGroup[] = buildSortedOemGroups(RAW_GA_OEM_GROUPS);
 
 export const ALL_OEM_GROUPS: readonly OemFleetGroup[] = [
   ...COMMERCIAL_OEM_GROUPS,
   ...GA_OEM_GROUPS
 ];
 
-export const ALL_KNOWN_FLEETS: readonly string[] = ALL_OEM_GROUPS.flatMap(
-  (g) => g.fleets
-);
+export const ALL_KNOWN_FLEETS: readonly string[] = ALL_OEM_GROUPS.flatMap((g) => g.fleets);
 
 const FLEET_TO_MFR_ID: ReadonlyMap<string, string> = new Map(
   ALL_OEM_GROUPS.flatMap((group) => group.fleets.map((fl) => [fl, group.id] as const))
@@ -373,7 +364,12 @@ export function normalizeManufacturerId(rawInput: string): string {
   if (clean.includes("CRJ") || clean.includes("MHIRJ")) return "CRJ";
   if (clean.includes("LEARJET") || clean.includes("BOMBARDIER")) return "BOMBARDIER_GA";
   if (clean === "MD" || clean.includes("DOUGLAS") || clean.includes("MCDONNELL")) return "MD";
-  if (clean.includes("ATR") || clean.includes("HAVILLAND") || clean.includes("DASH") || clean.includes("SAAB")) {
+  if (
+    clean.includes("ATR") ||
+    clean.includes("HAVILLAND") ||
+    clean.includes("DASH") ||
+    clean.includes("SAAB")
+  ) {
     return "TURBOPROP_COMM";
   }
   return "";
@@ -498,7 +494,11 @@ export function getFleetEngineSpec(fleetRaw: string): FleetEngineSpec {
     };
   }
 
-  if (SINGLE_ENGINE_PISTON_TURBOPROP.has(fleet) || fleet.startsWith("CESSNA 1") || fleet.startsWith("PC-12")) {
+  if (
+    SINGLE_ENGINE_PISTON_TURBOPROP.has(fleet) ||
+    fleet.startsWith("CESSNA 1") ||
+    fleet.startsWith("PC-12")
+  ) {
     return {
       engineCount: 1,
       cowlMode: "SINGLE_ENGINE_COWL",

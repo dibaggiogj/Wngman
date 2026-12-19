@@ -36,11 +36,7 @@ function tryScanSameLineRegexEnd(source, slashIdx) {
     const ch = source[i];
     if (ch === "\r" || ch === "\n") return -1;
     if (ch === "\\") {
-      if (
-        i + 1 >= source.length ||
-        source[i + 1] === "\r" ||
-        source[i + 1] === "\n"
-      ) {
+      if (i + 1 >= source.length || source[i + 1] === "\r" || source[i + 1] === "\n") {
         return -1;
       }
       i += 2;
@@ -229,9 +225,7 @@ export function lexCodeAndStripComments(source) {
     }
     if (ch === "/") {
       const prevTok = tokens[tokens.length - 1];
-      const regexEnd = canFollowWithRegexLiteral(prevTok)
-        ? tryScanSameLineRegexEnd(source, i)
-        : -1;
+      const regexEnd = canFollowWithRegexLiteral(prevTok) ? tryScanSameLineRegexEnd(source, i) : -1;
       if (regexEnd > i) {
         const rawRe = source.slice(i, regexEnd);
         out.push(rawRe);

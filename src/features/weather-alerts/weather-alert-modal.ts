@@ -1,8 +1,5 @@
 import type { TempUnit, WindUnit } from "@entities/profile/store";
-import {
-  formatWeatherLastUpdated,
-  type WeatherConditionCode
-} from "@entities/weather/store";
+import { formatWeatherLastUpdated, type WeatherConditionCode } from "@entities/weather/store";
 import {
   formatSampleReadingsForRule,
   type WeatherAlertPhase,
@@ -14,10 +11,7 @@ import {
   type WeatherAlertType
 } from "@entities/weather-alerts/schema";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import {
-  createStatusSilhouette,
-  type StatusSilhouetteKind
-} from "@shared/ui/icons";
+import { createStatusSilhouette, type StatusSilhouetteKind } from "@shared/ui/icons";
 import { openCustomModal } from "@shared/ui/toast-modal";
 
 export interface WeatherAlertModalEntry {
@@ -122,9 +116,7 @@ export function synthesizePreviewSampleForRule(
  * Class 2A Read-Only Weather Alert Detail Modal (Global UI Standards v3.0).
  * Strictly zero weather disclaimers appear inside this company-authored modal.
  */
-export function openWeatherAlertDetailModal(
-  options: OpenWeatherAlertDetailModalOptions
-): void {
+export function openWeatherAlertDetailModal(options: OpenWeatherAlertDetailModalOptions): void {
   if (options.entries.length === 0) return;
 
   const sorted = [...options.entries].sort((a, b) => {
@@ -143,12 +135,7 @@ export function openWeatherAlertDetailModal(
     size: "md",
     closeOnBackdrop: true,
     render: (bodyEl, handle) => {
-      const stack = createDomEl(
-        "div",
-        "wx-alert-modal-stack",
-        undefined,
-        "wx-alert-modal-stack"
-      );
+      const stack = createDomEl("div", "wx-alert-modal-stack", undefined, "wx-alert-modal-stack");
 
       if (options.isStale && options.fetchedAt !== null) {
         const staleRow = createDomEl(
@@ -175,9 +162,7 @@ export function openWeatherAlertDetailModal(
           `wx-alert-sev-badge is-${entry.rule.alertType.toLowerCase()} slashed-nums`
         );
         const phaseText =
-          entry.phase === "active"
-            ? "ACTIVE"
-            : `UPCOMING ${entry.upcomingTime24 ?? "--:--"}`;
+          entry.phase === "active" ? "ACTIVE" : `UPCOMING ${entry.upcomingTime24 ?? "--:--"}`;
         sevBadge.append(
           createStatusSilhouette(
             resolveWeatherAlertSilhouetteKind(entry.rule.alertType, entry.phase)
@@ -188,11 +173,7 @@ export function openWeatherAlertDetailModal(
         const companyPill = createDomEl("span", "wx-company-pill", "COMPANY");
         metaRow.append(sevBadge, companyPill);
 
-        const titleEl = createDomEl(
-          "h3",
-          "wx-alert-modal-title",
-          entry.rule.title
-        );
+        const titleEl = createDomEl("h3", "wx-alert-modal-title", entry.rule.title);
 
         const readingLabel =
           entry.phase === "active"
@@ -216,10 +197,7 @@ export function openWeatherAlertDetailModal(
           `TRIGGER (${entry.rule.matchMode}): ${formatWeatherAlertTriggerSummary(entry.rule)}`
         );
 
-        const instrEl = createDomEl(
-          "pre",
-          "wx-alert-modal-instructions sentence-case"
-        );
+        const instrEl = createDomEl("pre", "wx-alert-modal-instructions sentence-case");
         instrEl.textContent = entry.rule.instructions;
 
         itemEl.append(metaRow, titleEl, readingRow, triggerRow, instrEl);

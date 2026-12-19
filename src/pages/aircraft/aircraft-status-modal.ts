@@ -22,32 +22,17 @@ import { ALL_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
 import { emitAppEvent } from "@shared/lib/events";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import {
-  createStatusSilhouette,
-  setDisclosureChevron
-} from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
-import {
-  appendAtomicCommaList,
-  setNonDanglingText
-} from "@shared/ui/two-display-text";
+import { createStatusSilhouette, setDisclosureChevron } from "@shared/ui/icons";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
+import { appendAtomicCommaList, setNonDanglingText } from "@shared/ui/two-display-text";
 import { flushPendingGlobalUndo } from "@shared/ui/undo-toast";
 
 export function openAircraftStatusModal(aircraftId: string): void {
   const ac = getAircraftById(aircraftId);
   if (!ac) return;
 
-  let selectedStatus: AircraftBoardStatus = normalizeAircraftBoardStatus(
-    ac.boardStatus
-  );
-  let draftReason = sanitizeAircraftStatusReason(
-    ac.statusReason,
-    selectedStatus
-  );
+  let selectedStatus: AircraftBoardStatus = normalizeAircraftBoardStatus(ac.boardStatus);
+  let draftReason = sanitizeAircraftStatusReason(ac.statusReason, selectedStatus);
 
   const baselineStatus = selectedStatus;
   const baselineReason = draftReason;
@@ -67,8 +52,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
         handle,
         () =>
           selectedStatus !== baselineStatus ||
-          sanitizeAircraftStatusReason(draftReason, selectedStatus) !==
-            baselineReason
+          sanitizeAircraftStatusReason(draftReason, selectedStatus) !== baselineReason
       );
       const choicesGrid = createDomEl("div", "ac-status-modal-choices");
 
@@ -89,11 +73,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
         setNonDanglingText(btn, def.label);
         btn.prepend(
           createStatusSilhouette(
-            def.status === "OTS"
-              ? "warning"
-              : def.status === "HELP"
-                ? "caution"
-                : "verified"
+            def.status === "OTS" ? "warning" : def.status === "HELP" ? "caution" : "verified"
           )
         );
         statusButtons.set(def.status, btn);
@@ -177,23 +157,12 @@ export function openAircraftStatusModal(aircraftId: string): void {
       });
 
       saveBtn.addEventListener("click", () => {
-        const finalReason = sanitizeAircraftStatusReason(
-          draftReason,
-          selectedStatus
-        );
-        void setAircraftBoardStatus(
-          aircraftId,
-          selectedStatus,
-          finalReason
-        ).then(() => {
+        const finalReason = sanitizeAircraftStatusReason(draftReason, selectedStatus);
+        void setAircraftBoardStatus(aircraftId, selectedStatus, finalReason).then(() => {
           const suffix = finalReason ? ` • ${finalReason}` : "";
           showToast(
             `${ac.tail} STATUS: ${selectedStatus}${suffix}`,
-            selectedStatus === "OTS"
-              ? "error"
-              : selectedStatus === "HELP"
-                ? "info"
-                : "success"
+            selectedStatus === "OTS" ? "error" : selectedStatus === "HELP" ? "info" : "success"
           );
           guard.closeCleanly();
         });
@@ -204,10 +173,7 @@ export function openAircraftStatusModal(aircraftId: string): void {
   });
 }
 
-export function openAircraftFleetPickerModal(
-  aircraftId: string,
-  currentFleet: string
-): void {
+export function openAircraftFleetPickerModal(aircraftId: string, currentFleet: string): void {
   const prof = getProfile();
   const myFleets = sortFleetCodes(prof.myFleets.fleets);
   const myFleetSet = new Set(myFleets);
@@ -243,9 +209,7 @@ export function openAircraftFleetPickerModal(
         bodyEl.appendChild(myRow);
       }
 
-      bodyEl.appendChild(
-        createDomEl("div", "doc-bucket-head", "ALL OTHER FLEETS")
-      );
+      bodyEl.appendChild(createDomEl("div", "doc-bucket-head", "ALL OTHER FLEETS"));
       const accList = createDomEl("div", "oem-accordion-list");
 
       for (const group of ALL_OEM_GROUPS) {
@@ -264,9 +228,7 @@ export function openAircraftFleetPickerModal(
         const body = createDomEl("div", "oem-acc-body hidden");
         for (const fleet of remaining) {
           const chip = createDomBtn(
-            fleet === currentFleet
-              ? "fleet-toggle-chip active"
-              : "fleet-toggle-chip",
+            fleet === currentFleet ? "fleet-toggle-chip active" : "fleet-toggle-chip",
             fleet
           );
           bindSelectFleet(chip, fleet);
@@ -316,9 +278,7 @@ export function openRemoveFromRailConfirmModal(
       }
       if (discardItems.length > 0) {
         const discardEl = createDomEl("div", "remove-rail-modal-line is-caution");
-        discardEl.appendChild(
-          document.createTextNode("DISCARDS ON THIS DEVICE: ")
-        );
+        discardEl.appendChild(document.createTextNode("DISCARDS ON THIS DEVICE: "));
         appendAtomicCommaList(discardEl, discardItems);
         stackEl.appendChild(discardEl);
       }
@@ -341,9 +301,7 @@ export function openRemoveFromRailConfirmModal(
         );
       }
       if (policy.hasUnsyncedOutbox) {
-        appendCautionLine(
-          "UNSYNCED LOCAL EDITS ON THIS DEVICE WILL BE DISCARDED."
-        );
+        appendCautionLine("UNSYNCED LOCAL EDITS ON THIS DEVICE WILL BE DISCARDED.");
       }
 
       const actionsEl = createDomEl("div", "modal-actions");
@@ -378,9 +336,7 @@ export function openRemoveFromRailConfirmModal(
   handleRef.overlayEl.classList.add("is-top-confirm");
 }
 
-export async function executeCloseoutAircraftConfirmFlow(
-  ac: AircraftTabRecord
-): Promise<void> {
+export async function executeCloseoutAircraftConfirmFlow(ac: AircraftTabRecord): Promise<void> {
   await flushPendingGlobalUndo(ac.id);
   const latest = getActiveAircraft();
   if (!latest || latest.id !== ac.id) return;

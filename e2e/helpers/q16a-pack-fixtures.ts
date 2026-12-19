@@ -4,7 +4,10 @@ import { strToU8, zipSync } from "fflate";
 import { encodeQrMatrix } from "../../src/features/qr-sync/qr-encoder";
 import { expect } from "./q24-api-mocks";
 
-export function toQrJsonPayload(prefix: "DLPHONE1:" | "DLLINKS1:", obj: Record<string, unknown>): string {
+export function toQrJsonPayload(
+  prefix: "DLPHONE1:" | "DLLINKS1:",
+  obj: Record<string, unknown>
+): string {
   const b64Url = Buffer.from(JSON.stringify(obj), "utf8")
     .toString("base64")
     .replace(/\+/g, "-")

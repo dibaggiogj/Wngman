@@ -52,10 +52,7 @@ const MULTI_WORD_PHRASES: readonly [RegExp, string][] = [
   [/\bE\s+TOPS\b|\bEXTENDED\s+OPS\b/g, "ETOPS"],
   [/\bTHRUST\s+REVERSERS?\b/g, "T/R"],
   [/\bT\s*\/\s*R\b/g, "T/R"],
-  [
-    /(?<=(?:^|\s)(?:#[1-4]|LH|RH|LEFT|RIGHT|ENG|ENGINE)\s+)(?:T[\s-]+R|TEE\s+AR)\b/g,
-    "T/R"
-  ],
+  [/(?<=(?:^|\s)(?:#[1-4]|LH|RH|LEFT|RIGHT|ENG|ENGINE)\s+)(?:T[\s-]+R|TEE\s+AR)\b/g, "T/R"],
   [
     /\b(?:T[\s-]+R|TEE\s+AR)\b(?=\s+(?:COWLS?|SLEEVES?|LATCH(?:ES)?|ACTUATORS?|BLOCKERS?|STOW(?:ED)?|DEPLOY(?:ED)?|LOCKS?|PINS?|VALVES?|DEACTIVATION)\b)/g,
     "T/R"
@@ -93,64 +90,101 @@ const AFT_AIRCRAFT_NOUN_RE =
 
 const CONTEXTUAL_HOMOPHONES: readonly [RegExp, string][] = [
   [AFT_AIRCRAFT_NOUN_RE, "AFT"],
-  [
-    /(?<=\b(?:FWD|MID|CARGO|GALLEY|LAV|BULKHEAD|DOOR)\s+)(?:AFTER|ADD|HALF)\b/g,
-    "AFT"
-  ],
-  [
-    /\b(?:COW|CAL)S?\b(?=\s+(?:OPEN|CLOSED|LATCH|LATCHED|DOOR|FAN|CORE|ENG|ENGINE))/g,
-    "COWL"
-  ],
-  [
-    /(?<=(?:^|\s)(?:FAN|CORE|ENGINE|ENG|LH|RH|#[1-4])\s+)(?:COW|CAL)(S)?\b/g,
-    "COWL$1"
-  ],
+  [/(?<=\b(?:FWD|MID|CARGO|GALLEY|LAV|BULKHEAD|DOOR)\s+)(?:AFTER|ADD|HALF)\b/g, "AFT"],
+  [/\b(?:COW|CAL)S?\b(?=\s+(?:OPEN|CLOSED|LATCH|LATCHED|DOOR|FAN|CORE|ENG|ENGINE))/g, "COWL"],
+  [/(?<=(?:^|\s)(?:FAN|CORE|ENGINE|ENG|LH|RH|#[1-4])\s+)(?:COW|CAL)(S)?\b/g, "COWL$1"],
   [
     /\bBREAK(S|ING)?\b(?=\s+(?:WEAR|PIN|PINS|TEMP|PRESS|PRESSURE|ACCUM|PEDAL|PACK|UNIT|ASSY))/g,
     "BRAKE$1"
   ],
-  [
-    /(?<=\b(?:PARKING|SPEED|LANDING|AUTO|CARBON|ROTOR|WHEEL)\s+)BREAK(S)?\b/g,
-    "BRAKE$1"
-  ],
-  [
-    /\b(?:FLAT|FLOP)(S)?\b(?=\s+(?:TRACK|FAIRING|ASYM|LOAD|LEVER|POS|POSITION|HANDLE))/g,
-    "FLAP$1"
-  ],
-  [
-    /(?<=\b(?:TRAILING\s+EDGE|TE|INBOARD|IB|OUTBOARD|OB|WING)\s+)(?:FLAT|FLOP)(S)?\b/g,
-    "FLAP$1"
-  ],
-  [
-    /\b(?:SLOT|SLAB|SLAP)(S)?\b(?=\s+(?:ACTUATOR|TRACK|CAN|SEAL|VALVE|EDGE))/g,
-    "SLAT$1"
-  ],
-  [
-    /(?<=(?:^|\s)(?:LEADING\s+EDGE|LE|#[1-9]|#1[0-2])\s+)(?:SLOT|SLAB|SLAP)(S)?\b/g,
-    "SLAT$1"
-  ]
+  [/(?<=\b(?:PARKING|SPEED|LANDING|AUTO|CARBON|ROTOR|WHEEL)\s+)BREAK(S)?\b/g, "BRAKE$1"],
+  [/\b(?:FLAT|FLOP)(S)?\b(?=\s+(?:TRACK|FAIRING|ASYM|LOAD|LEVER|POS|POSITION|HANDLE))/g, "FLAP$1"],
+  [/(?<=\b(?:TRAILING\s+EDGE|TE|INBOARD|IB|OUTBOARD|OB|WING)\s+)(?:FLAT|FLOP)(S)?\b/g, "FLAP$1"],
+  [/\b(?:SLOT|SLAB|SLAP)(S)?\b(?=\s+(?:ACTUATOR|TRACK|CAN|SEAL|VALVE|EDGE))/g, "SLAT$1"],
+  [/(?<=(?:^|\s)(?:LEADING\s+EDGE|LE|#[1-9]|#1[0-2])\s+)(?:SLOT|SLAB|SLAP)(S)?\b/g, "SLAT$1"]
 ];
 
 const WORN_PROTECTED_AFTER = new Set([
-  "UP", "AIR", "PACK", "CABIN", "DUCT", "BLEED", "OIL", "FUEL",
-  "ENGINE", "ENG", "APU", "ENOUGH", "WEATHER", "SOAK",
-  "LIGHT", "LIGHTS", "HORN", "BELL", "CHIME", "FLAG", "MSG",
-  "MESSAGE", "ANNUNCIATOR", "CREW", "PILOT", "SYSTEM", "SYS",
-  "PROX", "STALL", "FIRE", "GPWS", "TCAS"
+  "UP",
+  "AIR",
+  "PACK",
+  "CABIN",
+  "DUCT",
+  "BLEED",
+  "OIL",
+  "FUEL",
+  "ENGINE",
+  "ENG",
+  "APU",
+  "ENOUGH",
+  "WEATHER",
+  "SOAK",
+  "LIGHT",
+  "LIGHTS",
+  "HORN",
+  "BELL",
+  "CHIME",
+  "FLAG",
+  "MSG",
+  "MESSAGE",
+  "ANNUNCIATOR",
+  "CREW",
+  "PILOT",
+  "SYSTEM",
+  "SYS",
+  "PROX",
+  "STALL",
+  "FIRE",
+  "GPWS",
+  "TCAS"
 ]);
 
 const WORN_PROTECTED_BEFORE = new Set([
-  "TEMP", "TEMPERATURE", "FEELS", "FELT", "RUNNING", "RAN",
-  "GETTING", "STILL", "MASTER"
+  "TEMP",
+  "TEMPERATURE",
+  "FEELS",
+  "FELT",
+  "RUNNING",
+  "RAN",
+  "GETTING",
+  "STILL",
+  "MASTER"
 ]);
 
 const WORN_WEAR_CONTEXT = new Set([
-  "TIRE", "TIRES", "TREAD", "CHORD", "CORD", "BRAKE", "BRAKES",
-  "PAD", "PADS", "LINING", "LININGS", "SEAL", "SEALS",
-  "BUSHING", "BUSHINGS", "BEARING", "BEARINGS", "SPLINE", "SPLINES",
-  "PIN", "PINS", "TRACK", "TRACKS", "BRUSH", "BRUSHES",
-  "CARBON", "ROTOR", "STATOR", "CABLE", "LIMIT", "LIMITS",
-  "BEYOND", "THROUGH"
+  "TIRE",
+  "TIRES",
+  "TREAD",
+  "CHORD",
+  "CORD",
+  "BRAKE",
+  "BRAKES",
+  "PAD",
+  "PADS",
+  "LINING",
+  "LININGS",
+  "SEAL",
+  "SEALS",
+  "BUSHING",
+  "BUSHINGS",
+  "BEARING",
+  "BEARINGS",
+  "SPLINE",
+  "SPLINES",
+  "PIN",
+  "PINS",
+  "TRACK",
+  "TRACKS",
+  "BRUSH",
+  "BRUSHES",
+  "CARBON",
+  "ROTOR",
+  "STATOR",
+  "CABLE",
+  "LIMIT",
+  "LIMITS",
+  "BEYOND",
+  "THROUGH"
 ]);
 
 function applyWornWithProtection(text: string): string {

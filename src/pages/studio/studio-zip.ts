@@ -27,10 +27,7 @@ import {
   type ValidatedPackTaskEntry,
   type ValidatedStudioMasterManifest
 } from "@pages/studio/studio-schemas";
-import type {
-  StudioDocumentItem,
-  StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import type { StudioDocumentItem, StudioWorkspacePack } from "@pages/studio/studio-state";
 import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
 import { sha256Hex } from "@shared/lib/format";
 
@@ -45,7 +42,7 @@ function parseJsonTextStrict(raw: string, fileLabel: string): unknown {
 export function formatMasterPackReleaseFilename(pack: {
   readonly packId: string;
   readonly version: string;
-  }): string {
+}): string {
   const safeId = pack.packId.replace(/[^A-Za-z0-9._-]/g, "-");
   const safeVer = pack.version.replace(/[^A-Za-z0-9._-]/g, ".");
   return `downlock-pack-${safeId}-v${safeVer}.zip`;
@@ -173,11 +170,7 @@ export async function compileMasterPackZipWithChangelog(
   const exportedTasks: ValidatedPackTaskEntry[] = etopsEnabled
     ? pack.tasks
     : pack.tasks.map((t) => {
-        const {
-          etopsScope: _scope,
-          etopsSignificantOverride: _sig,
-          ...rest
-        } = t;
+        const { etopsScope: _scope, etopsSignificantOverride: _sig, ...rest } = t;
         return rest;
       });
 
@@ -197,9 +190,7 @@ export async function compileMasterPackZipWithChangelog(
     existingActiveEntries: pack.changelogEntries ?? []
   });
 
-  const changelogBytes = strToU8(
-    serializePackChangelogJson(pack.packId, planned.activeEntries)
-  );
+  const changelogBytes = strToU8(serializePackChangelogJson(pack.packId, planned.activeEntries));
   const changelogSha256 = await sha256Hex(changelogBytes);
   zipEntries.push({
     path: PACK_CHANGELOG_FILENAME,
@@ -208,11 +199,8 @@ export async function compileMasterPackZipWithChangelog(
   });
 
   const hasCompanyProfile =
-    pack.companyProfile.companyFleets.length > 0 ||
-    pack.companyProfile.carrierFilter !== null;
-  const etopsTailCount = etopsEnabled
-    ? exportedRoster.filter((r) => r.etops).length
-    : 0;
+    pack.companyProfile.companyFleets.length > 0 || pack.companyProfile.carrierFilter !== null;
+  const etopsTailCount = etopsEnabled ? exportedRoster.filter((r) => r.etops).length : 0;
 
   const rawManifest = {
     schema: MASTER_PACK_ZIP_SCHEMA,
@@ -332,9 +320,7 @@ export async function loadStudioPackFromZipBytes(
   })(manifestBytes);
 
   const files =
-    allowedPaths.length > 0
-      ? executeUnzipPass2EntriesSync(archiveBytes, allowedPaths)
-      : {};
+    allowedPaths.length > 0 ? executeUnzipPass2EntriesSync(archiveBytes, allowedPaths) : {};
 
   const m: ValidatedStudioMasterManifest = parsedMaster!;
   const docs: StudioDocumentItem[] = [];
@@ -411,10 +397,7 @@ export async function loadStudioPackFromZipBytes(
     ) {
       throw new Error("MISSING OR OVERSIZED FLEET-ROSTER.JSON IN MASTER PACK");
     }
-    if (
-      m.fleetRosterSha256 &&
-      (await sha256Hex(rosterBytes)) !== m.fleetRosterSha256
-    ) {
+    if (m.fleetRosterSha256 && (await sha256Hex(rosterBytes)) !== m.fleetRosterSha256) {
       throw new Error("CHECKSUM MISMATCH FOR FLEET-ROSTER.JSON");
     }
     fleetRoster = parseFleetRosterJsonStrict(
@@ -432,10 +415,7 @@ export async function loadStudioPackFromZipBytes(
     ) {
       throw new Error("MISSING OR OVERSIZED CHANGELOG.JSON IN MASTER PACK");
     }
-    if (
-      m.changelogSha256 &&
-      (await sha256Hex(clBytes)) !== m.changelogSha256
-    ) {
+    if (m.changelogSha256 && (await sha256Hex(clBytes)) !== m.changelogSha256) {
       throw new Error("CHECKSUM MISMATCH FOR CHANGELOG.JSON");
     }
     changelogEntries = parsePackChangelogJsonStrict(

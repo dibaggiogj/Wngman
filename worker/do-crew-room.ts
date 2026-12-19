@@ -1,24 +1,48 @@
 import { handleCrewRoomAircraftHttp } from "./do-crew-room-aircraft-http";
 import {
-  broadcastRoomSocketsJson, ejectRevokedRoomSockets, handleCrewRoomChatFrame,
-  initCrewRoomSqlTables, pruneExpiredRoomChatMessages, readRecentRoomMessages,
-  rejectRoomAtCapacityUpgrade, supersedePriorDeviceSockets, type RoomChatMessageDto
+  broadcastRoomSocketsJson,
+  ejectRevokedRoomSockets,
+  handleCrewRoomChatFrame,
+  initCrewRoomSqlTables,
+  pruneExpiredRoomChatMessages,
+  readRecentRoomMessages,
+  rejectRoomAtCapacityUpgrade,
+  supersedePriorDeviceSockets,
+  type RoomChatMessageDto
 } from "./do-crew-room-chat";
 import {
-  buildLiveBoardRollupFromState, upgradeOpenTurnState, upsertTurnParticipants,
-  type ActiveSocketActor, type RoomMetaRecord, type StoredAircraftState
+  buildLiveBoardRollupFromState,
+  upgradeOpenTurnState,
+  upsertTurnParticipants,
+  type ActiveSocketActor,
+  type RoomMetaRecord,
+  type StoredAircraftState
 } from "./do-crew-room-helpers";
 import {
-  StationHubNotifyCoalescer, WsTicketStore, applySocketVoiceStateTransition,
-  buildRosterFromSockets, buildWebSocketUpgradeResponse, checkWsFrameGuard,
-  computeOpaqueRoomMemberId, countUniqueSocketDevices, ensureCrewRoomAlarmScheduled,
-  handleIssueWsTicketRequest, handleVerifyVoiceTracksRequest, resolveCrewRoomWsUpgradeIdentity,
-  type HubChatMessageMeta, type RosterMemberPayload, type SocketAttachment
+  StationHubNotifyCoalescer,
+  WsTicketStore,
+  applySocketVoiceStateTransition,
+  buildRosterFromSockets,
+  buildWebSocketUpgradeResponse,
+  checkWsFrameGuard,
+  computeOpaqueRoomMemberId,
+  countUniqueSocketDevices,
+  ensureCrewRoomAlarmScheduled,
+  handleIssueWsTicketRequest,
+  handleVerifyVoiceTracksRequest,
+  resolveCrewRoomWsUpgradeIdentity,
+  type HubChatMessageMeta,
+  type RosterMemberPayload,
+  type SocketAttachment
 } from "./do-crew-room-ws";
 import { runObservedDoFetch, runObservedDoTask } from "./observability";
 import {
-  CREW_ROOM_POLICY_CHECK_MS, MAX_ROOM_SOCKETS, STALE_AC_RETENTION_MS,
-  errorJson, getStationHubStub, type WorkerEnv
+  CREW_ROOM_POLICY_CHECK_MS,
+  MAX_ROOM_SOCKETS,
+  STALE_AC_RETENTION_MS,
+  errorJson,
+  getStationHubStub,
+  type WorkerEnv
 } from "./types";
 
 interface MetaRow extends Record<string, SqlStorageValue> {
@@ -37,9 +61,7 @@ export class CrewRoomDO implements DurableObject {
     this.ctx = ctx;
     this.env = env;
     try {
-      this.ctx.setWebSocketAutoResponse(
-        new WebSocketRequestResponsePair("ping", "pong")
-      );
+      this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     } catch {
       // Fallback handled in webSocketMessage when running in local mocks
     }
@@ -88,11 +110,7 @@ export class CrewRoomDO implements DurableObject {
   }
 
   private async scheduleRoomAlarm(nowMs = Date.now()): Promise<void> {
-    await ensureCrewRoomAlarmScheduled(
-      this.ctx.storage,
-      this.getActiveSockets().length,
-      nowMs
-    );
+    await ensureCrewRoomAlarmScheduled(this.ctx.storage, this.getActiveSockets().length, nowMs);
   }
 
   private async syncStationHubLiveBoard(
@@ -231,9 +249,21 @@ export class CrewRoomDO implements DurableObject {
 
       this.ctx.acceptWebSocket(serverWs);
       const attachment: SocketAttachment = {
-        groupId, tokenVersion, roomId, station, clientId, deviceId, memberId, name, inView,
-        superseded: false, voiceJoined: false, talking: false, hotMic: false,
-        sfuSessionId: "", audioTrackName: ""
+        groupId,
+        tokenVersion,
+        roomId,
+        station,
+        clientId,
+        deviceId,
+        memberId,
+        name,
+        inView,
+        superseded: false,
+        voiceJoined: false,
+        talking: false,
+        hotMic: false,
+        sfuSessionId: "",
+        audioTrackName: ""
       };
       serverWs.serializeAttachment(attachment);
       this.setMeta("room_meta", { groupId, roomId, station });
@@ -251,8 +281,12 @@ export class CrewRoomDO implements DurableObject {
 
       serverWs.send(
         JSON.stringify({
-          type: "init", roomId, selfMemberId: memberId,
-          roster: this.getActiveRoster(), messages: this.getRecentMessages(), aircraft: currentAc
+          type: "init",
+          roomId,
+          selfMemberId: memberId,
+          roster: this.getActiveRoster(),
+          messages: this.getRecentMessages(),
+          aircraft: currentAc
         })
       );
       this.broadcastJson({ type: "roster", roster: this.getActiveRoster() }, serverWs);
@@ -289,7 +323,8 @@ export class CrewRoomDO implements DurableObject {
       activeSocketCount: () => this.getActiveSockets().length,
       countTurnChatMessages: (turnOpenedAtMs) =>
         this.getRecentMessages().filter((m) => m.ts >= turnOpenedAtMs).length,
-      computeMemberId: (g, r, dev) => computeOpaqueRoomMemberId(this.env.JWT_SECRET ?? "", g, r, dev),
+      computeMemberId: (g, r, dev) =>
+        computeOpaqueRoomMemberId(this.env.JWT_SECRET ?? "", g, r, dev),
       broadcastJson: (payload) => this.broadcastJson(payload),
       syncLiveBoard: (g, s, ac, nowMs) => this.syncStationHubLiveBoard(g, s, ac, nowMs),
       removeLiveBoard: (g, s, t, turn) => this.removeStationHubLiveBoard(g, s, t, turn),

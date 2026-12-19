@@ -12,11 +12,7 @@ import type {
   PortalUserSessionInfo
 } from "@shared/lib/portal-session";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 interface AdminOrgBundle {
@@ -71,7 +67,12 @@ function showSingleUseInviteLinkModal(
       urlIn.value = inviteUrl;
 
       const actions = createDomEl("div", "modal-actions");
-      const closeBtn = createDomBtn("btn-secondary", "DONE", handle.close, "btn-close-admin-org-invite");
+      const closeBtn = createDomBtn(
+        "btn-secondary",
+        "DONE",
+        handle.close,
+        "btn-close-admin-org-invite"
+      );
       const copyBtn = createDomBtn(
         "btn-primary",
         "COPY INVITE LINK",
@@ -98,10 +99,7 @@ function makeLabeledField(label: string, control: HTMLElement): HTMLElement {
   return wrap;
 }
 
-function openCreateOrgModal(
-  groups: readonly AdminCrewGroupItem[],
-  onCreated: () => void
-): void {
+function openCreateOrgModal(groups: readonly AdminCrewGroupItem[], onCreated: () => void): void {
   openCustomModal({
     id: "modal-admin-create-org",
     title: "NEW AIRLINE ORGANIZATION",
@@ -127,21 +125,24 @@ function openCreateOrgModal(
       }
 
       const selectedSpaces = new Set<string>();
-      const spaceBoxWrap = createDomEl("div", "admin-btn-row", undefined, "admin-org-space-checkboxes");
+      const spaceBoxWrap = createDomEl(
+        "div",
+        "admin-btn-row",
+        undefined,
+        "admin-org-space-checkboxes"
+      );
       const assignable = groups.filter((g) => g.status !== "ARCHIVED");
       if (assignable.length === 0) {
-        spaceBoxWrap.appendChild(createDomEl("span", "muted", "NO OFFICIAL CREW GROUPS CREATED YET"));
+        spaceBoxWrap.appendChild(
+          createDomEl("span", "muted", "NO OFFICIAL CREW GROUPS CREATED YET")
+        );
       } else {
         for (const grp of assignable) {
-          const chip = createDomBtn(
-            "mode-tab-btn",
-            `${grp.label} (${grp.groupId})`,
-            () => {
-              if (selectedSpaces.has(grp.groupId)) selectedSpaces.delete(grp.groupId);
-              else selectedSpaces.add(grp.groupId);
-              chip.classList.toggle("active", selectedSpaces.has(grp.groupId));
-            }
-          );
+          const chip = createDomBtn("mode-tab-btn", `${grp.label} (${grp.groupId})`, () => {
+            if (selectedSpaces.has(grp.groupId)) selectedSpaces.delete(grp.groupId);
+            else selectedSpaces.add(grp.groupId);
+            chip.classList.toggle("active", selectedSpaces.has(grp.groupId));
+          });
           chip.dataset.spaceId = grp.groupId;
           spaceBoxWrap.appendChild(chip);
         }
@@ -228,10 +229,7 @@ function openCreateOrgModal(
   });
 }
 
-function openOwnerInviteUserModal(
-  org: PortalOrgSessionInfo,
-  onInvited: () => void
-): void {
+function openOwnerInviteUserModal(org: PortalOrgSessionInfo, onInvited: () => void): void {
   openCustomModal({
     id: "modal-admin-org-invite-user",
     title: `INVITE PORTAL USER — ${org.name}`,
@@ -277,21 +275,18 @@ function openOwnerInviteUserModal(
             return;
           }
           sendB.disabled = true;
-          void apiFetchJson<AdminInviteOrResetResponse>(
-            `/api/admin/orgs/${org.orgId}/invite`,
-            {
-              method: "POST",
-              auth: "admin",
-              body: {
-                email,
-                role: roleSel.value as PortalUserRole,
-                ...(dispIn.value.trim() ? { displayName: dispIn.value.trim() } : {}),
-                ...(empIn.value.trim() ? { employeeNumber: empIn.value.trim() } : {}),
-                assignedSpaceIds: [...org.spaceIds]
-              },
-              diagnosticScope: "ADMIN_ORGS_INVITE"
-            }
-          )
+          void apiFetchJson<AdminInviteOrResetResponse>(`/api/admin/orgs/${org.orgId}/invite`, {
+            method: "POST",
+            auth: "admin",
+            body: {
+              email,
+              role: roleSel.value as PortalUserRole,
+              ...(dispIn.value.trim() ? { displayName: dispIn.value.trim() } : {}),
+              ...(empIn.value.trim() ? { employeeNumber: empIn.value.trim() } : {}),
+              assignedSpaceIds: [...org.spaceIds]
+            },
+            diagnosticScope: "ADMIN_ORGS_INVITE"
+          })
             .then((res) => {
               handle.close();
               onInvited();
@@ -362,11 +357,7 @@ export async function renderAdminOrgsPanel(
 
     if (data.orgs.length === 0) {
       host.appendChild(
-        createDomEl(
-          "div",
-          "empty-note",
-          "NO DELEGATED AIRLINE ORGANIZATIONS PROVISIONED YET."
-        )
+        createDomEl("div", "empty-note", "NO DELEGATED AIRLINE ORGANIZATIONS PROVISIONED YET.")
       );
       return;
     }
@@ -380,9 +371,7 @@ export async function renderAdminOrgsPanel(
 
       const head = createDomEl("div", "admin-item-head");
       const title = createDomEl("span", "admin-item-title");
-      const statusSuffix = org.billingHold
-        ? `${org.status} • BILLING HOLD`
-        : org.status;
+      const statusSuffix = org.billingHold ? `${org.status} • BILLING HOLD` : org.status;
       setTwoDisplayHeading(title, org.name, `(${statusSuffix})`, " ");
       const keyMeta = createDomEl(
         "span",
@@ -393,15 +382,9 @@ export async function renderAdminOrgsPanel(
 
       const spaceText =
         org.spaceIds.length > 0
-          ? org.spaceIds
-              .map((id) => `${groupLabelById.get(id) ?? id} (${id})`)
-              .join(" • ")
+          ? org.spaceIds.map((id) => `${groupLabelById.get(id) ?? id} (${id})`).join(" • ")
           : "NO CREW GROUPS ASSIGNED";
-      const spacesLine = createDomEl(
-        "div",
-        "muted slashed-nums",
-        `ASSIGNED SPACES: ${spaceText}`
-      );
+      const spacesLine = createDomEl("div", "muted slashed-nums", `ASSIGNED SPACES: ${spaceText}`);
 
       const actionRow = createDomEl("div", "admin-btn-row");
       const inviteBtn = createDomBtn("btn-secondary btn-xs", "+ INVITE USER", () =>

@@ -42,9 +42,7 @@ import { readLocalBinary, resetOpfsClientForTests } from "@shared/storage/opfs";
 
 function readBlobBytes(blob: Blob): Promise<number[]> {
   if (typeof blob.arrayBuffer === "function") {
-    return blob
-      .arrayBuffer()
-      .then((ab) => Array.from(new Uint8Array(ab)));
+    return blob.arrayBuffer().then((ab) => Array.from(new Uint8Array(ab)));
   }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -257,9 +255,7 @@ describe("Q13.1 — In-App Photo Markup engine, canvas flattening & OPFS update"
     const acRead = await readAircraftPhotoBlob(acId, acPhoto!.id);
     expect(await readBlobBytes(acRead!)).toEqual(Array.from(markedBytes));
     // capturedAt must be preserved untouched across Q13.1 markup saves
-    expect(getAircraftById(acId)?.photos[0]?.capturedAt).toBe(
-      acPhoto!.capturedAt
-    );
+    expect(getAircraftById(acId)?.photos[0]?.capturedAt).toBe(acPhoto!.capturedAt);
   });
 
   it("Q13.4 / Q38B.1: formats A/C & HOME local 24h (h23) watermarks without trailing Z or dangling separators, handles 00:xx midnight rollover & legacy fallback, and composites non-destructively", async () => {
@@ -313,11 +309,7 @@ describe("Q13.1 — In-App Photo Markup engine, canvas flattening & OPFS update"
     // 6. Non-destructive watermark export composites onto an exported copy without mutating OPFS
     const origBytes = new Uint8Array([10, 20, 30, 40]);
     const stampedBytes = new Uint8Array([91, 92, 93, 94, 95, 96]);
-    const homePhoto = await addHomePhoto(
-      new Blob([origBytes], { type: "image/webp" }),
-      1000,
-      750
-    );
+    const homePhoto = await addHomePhoto(new Blob([origBytes], { type: "image/webp" }), 1000, 750);
     expect(typeof homePhoto.capturedAt).toBe("number");
 
     const drawnTexts: string[] = [];
@@ -351,9 +343,7 @@ describe("Q13.1 — In-App Photo Markup engine, canvas flattening & OPFS update"
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       mockCtx as unknown as RenderingContext
     );
-    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (
-      cb: BlobCallback
-    ) {
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (cb: BlobCallback) {
       cb(new Blob([stampedBytes], { type: "image/webp" }));
     });
 

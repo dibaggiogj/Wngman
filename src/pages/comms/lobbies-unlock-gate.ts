@@ -11,25 +11,14 @@ import {
 } from "@features/crew-comms/comms-client";
 import { getVoiceSnapshot } from "@features/crew-comms/sfu-voice";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
-import {
-  createStatusSilhouette,
-  createUiIcon,
-  setButtonIcon
-} from "@shared/ui/icons";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
+import { createStatusSilhouette, createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function buildUnreadBadgeNode(): HTMLSpanElement {
   const urPill = createDomEl("span", "unread-pill");
-  urPill.append(
-    createStatusSilhouette("comms"),
-    createDomEl("span", undefined, "NEW MSG")
-  );
+  urPill.append(createStatusSilhouette("comms"), createDomEl("span", undefined, "NEW MSG"));
   return urPill;
 }
 
@@ -46,8 +35,7 @@ export function buildLobbyCardNode(params: {
 
   const activeRoom = getActiveCommsRoom();
   const voiceSnap = getVoiceSnapshot();
-  const localHotMicHere =
-    activeRoom.roomId === roomId && voiceSnap.joined && voiceSnap.hotMic;
+  const localHotMicHere = activeRoom.roomId === roomId && voiceSnap.joined && voiceSnap.hotMic;
   const hotMicActive = localHotMicHere || (status.hotMicCount ?? 0) > 0;
 
   const wrap = createDomEl("div", "lobby-card-wrap");
@@ -62,11 +50,7 @@ export function buildLobbyCardNode(params: {
 
   const metaLine = createDomEl("div", "lobby-card-meta");
   metaLine.appendChild(
-    createDomEl(
-      "span",
-      undefined,
-      `${status.voiceCount} IN VOICE • ${status.crewCount} ONLINE`
-    )
+    createDomEl("span", undefined, `${status.voiceCount} IN VOICE • ${status.crewCount} ONLINE`)
   );
 
   if (hotMicActive) {
@@ -78,9 +62,7 @@ export function buildLobbyCardNode(params: {
 
   cardBtn.append(topLine, metaLine);
 
-  const starBtn = createDomBtn(
-    starred ? "lobby-star-btn starred" : "lobby-star-btn"
-  );
+  const starBtn = createDomBtn(starred ? "lobby-star-btn starred" : "lobby-star-btn");
   setButtonIcon(
     starBtn,
     "star",
@@ -91,10 +73,7 @@ export function buildLobbyCardNode(params: {
   starBtn.addEventListener("click", (ev: MouseEvent) => {
     ev.stopPropagation();
     void (async () => {
-      const res = await toggleFavoriteLobby(
-        params.stationIcao,
-        params.lobbyName
-      );
+      const res = await toggleFavoriteLobby(params.stationIcao, params.lobbyName);
       if (!res.ok) {
         showToast(res.error ?? "FAVORITE LIMIT REACHED", "error");
         return;
@@ -119,12 +98,7 @@ export function buildLobbiesUnlockGateCard(params: {
   const head = createDomEl("div");
   head.style.fontWeight = "900";
   head.style.fontSize = "0.88rem";
-  setTwoDisplayHeading(
-    head,
-    "CREW ACCESS REQUIRED",
-    "FOR LIVE VOICE & CHAT",
-    " "
-  );
+  setTwoDisplayHeading(head, "CREW ACCESS REQUIRED", "FOR LIVE VOICE & CHAT", " ");
   const sub = createDomEl(
     "div",
     "muted sentence-case",
@@ -148,9 +122,7 @@ export function buildLobbiesUnlockGateCard(params: {
       showToast("CONNECT TO INTERNET TO UNLOCK CREW COMMS", "error");
       return;
     }
-    void loadLazyChunk("QR_MODALS_SCAN", () =>
-      import("@features/qr-sync/qr-modals")
-    )
+    void loadLazyChunk("QR_MODALS_SCAN", () => import("@features/qr-sync/qr-modals"))
       .then(({ openQrScannerModal }) => {
         openQrScannerModal({
           title: "SCAN CREW ACCESS QR",
@@ -167,10 +139,7 @@ export function buildLobbiesUnlockGateCard(params: {
   });
   scanBtn.id = "btn-lobbies-scan-crew-qr";
   scanBtn.setAttribute("aria-label", "SCAN CREW QR");
-  scanBtn.append(
-    createUiIcon("qrFinder"),
-    createDomEl("span", undefined, "SCAN QR")
-  );
+  scanBtn.append(createUiIcon("qrFinder"), createDomEl("span", undefined, "SCAN QR"));
 
   banner.append(copy, scanBtn);
 

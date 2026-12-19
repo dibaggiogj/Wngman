@@ -136,9 +136,7 @@ export function clearWeatherMemoryCache(): void {
 
 onAppEvent("storage_reset_pre_teardown", clearWeatherMemoryCache);
 
-export function getDefaultStationCoords(
-  stationRaw: string
-): readonly [number, number] {
+export function getDefaultStationCoords(stationRaw: string): readonly [number, number] {
   const sta3 = normalizeStation3(stationRaw);
   return DEFAULT_STATION_COORDS[sta3] ?? [39.8283, -98.5795];
 }
@@ -177,8 +175,7 @@ export function formatWindGustValue(
   isLoaded = true
 ): string {
   const hasWindTelemetry =
-    (speedKt !== null && Number.isFinite(speedKt)) ||
-    (gustKt !== null && Number.isFinite(gustKt));
+    (speedKt !== null && Number.isFinite(speedKt)) || (gustKt !== null && Number.isFinite(gustKt));
   if (!isLoaded || !hasWindTelemetry) {
     return "--";
   }
@@ -209,10 +206,7 @@ export function formatAltimeterValue(altimInHg: number | null): string {
   return `${altimInHg.toFixed(2)} IN HG`;
 }
 
-export function formatWeatherLastUpdated(
-  fetchedAt: number,
-  stationRaw: string
-): string {
+export function formatWeatherLastUpdated(fetchedAt: number, stationRaw: string): string {
   const tz = getStationTimezone(stationRaw);
   return `UPDATED • ${formatTime24(fetchedAt, tz)}`;
 }
@@ -261,8 +255,7 @@ function sanitizeSnapshot(
   };
 
   const rawMetar = typeof raw.rawMetar === "string" ? raw.rawMetar.toUpperCase() : "";
-  const windVariable =
-    Boolean(raw.windVariable) || /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar);
+  const windVariable = Boolean(raw.windVariable) || /\bVRB\d{2,3}(?:G\d{2,3})?KT\b/.test(rawMetar);
 
   return {
     station,
@@ -297,10 +290,7 @@ export async function initWeatherStore(
   const icao = toIcaoStation(homeStationRaw);
   if (!icao) return null;
 
-  const stored = await idbGet<WeatherStationSnapshot>(
-    IDB_STORES.WEATHER_CACHE,
-    icao
-  );
+  const stored = await idbGet<WeatherStationSnapshot>(IDB_STORES.WEATHER_CACHE, icao);
   if (!stored) return null;
 
   const clean = sanitizeSnapshot(stored, icao);
@@ -312,9 +302,7 @@ export async function initWeatherStore(
   return clean;
 }
 
-export function getCachedWeather(
-  stationRaw: string
-): WeatherStationSnapshot | null {
+export function getCachedWeather(stationRaw: string): WeatherStationSnapshot | null {
   const icao = toIcaoStation(stationRaw);
   if (!icao) return null;
   return memWeather.get(icao) ?? null;
@@ -331,10 +319,7 @@ export async function fetchStationWeather(
 
   let cached = memWeather.get(icao);
   if (!cached) {
-    const fromIdb = await idbGet<WeatherStationSnapshot>(
-      IDB_STORES.WEATHER_CACHE,
-      icao
-    );
+    const fromIdb = await idbGet<WeatherStationSnapshot>(IDB_STORES.WEATHER_CACHE, icao);
     if (fromIdb) {
       cached = sanitizeSnapshot(fromIdb, icao);
       memWeather.set(icao, cached);
@@ -354,10 +339,7 @@ export async function fetchStationWeather(
       `/api/weather?${qs.toString()}`,
       { auth: "public", diagnosticScope: "WEATHER" }
     );
-    const clean = sanitizeSnapshot(
-      { ...remote, fetchedAt: Date.now() },
-      icao
-    );
+    const clean = sanitizeSnapshot({ ...remote, fetchedAt: Date.now() }, icao);
     memWeather.set(icao, clean);
     try {
       await idbPut(IDB_STORES.WEATHER_CACHE, clean);

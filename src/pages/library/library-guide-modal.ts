@@ -1,7 +1,4 @@
-import {
-  ensurePhoneLinksPackMetaLoaded,
-  getPhoneLinksPackMeta
-} from "@entities/docs/phone-links";
+import { ensurePhoneLinksPackMetaLoaded, getPhoneLinksPackMeta } from "@entities/docs/phone-links";
 import { getInstalledCompanyPackSummary } from "@entities/profile/company-pack-prefs";
 import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
@@ -57,10 +54,7 @@ const LIBRARY_GUIDE_TABS: readonly LibraryGuideTabDef[] = [
   }
 ];
 
-function renderLibraryGuideSteps(
-  parent: HTMLElement,
-  steps: readonly string[]
-): void {
+function renderLibraryGuideSteps(parent: HTMLElement, steps: readonly string[]): void {
   const list = makeLibEl("div", "guide-steps-list");
   steps.forEach((stepText, idx) => {
     const row = makeLibEl("div", "guide-step");
@@ -72,9 +66,7 @@ function renderLibraryGuideSteps(
   parent.appendChild(list);
 }
 
-export function openLibraryGuideModal(
-  initialTab: LibraryGuideTabId = "create"
-): void {
+export function openLibraryGuideModal(initialTab: LibraryGuideTabId = "create"): void {
   let activeTab: LibraryGuideTabId = initialTab;
 
   openCustomModal({
@@ -97,7 +89,8 @@ export function openLibraryGuideModal(
           btn.setAttribute("aria-selected", String(isSelected));
         }
         contentHost.innerHTML = "";
-        const current = LIBRARY_GUIDE_TABS.find((t) => t.id === activeTab) ?? LIBRARY_GUIDE_TABS[0]!;
+        const current =
+          LIBRARY_GUIDE_TABS.find((t) => t.id === activeTab) ?? LIBRARY_GUIDE_TABS[0]!;
         renderLibraryGuideSteps(contentHost, current.steps);
       };
 
@@ -155,14 +148,23 @@ export function openLibraryZipBackupModal(): void {
         const packId = installed?.packId ?? activeSummary!.packId;
         const packName = installed?.packName ?? activeSummary!.packName;
         const rawVer = installed?.version ?? activeSummary?.version ?? "";
-        const strip = makeLibEl("div", "lib-installed-pack-strip", undefined, "lib-installed-pack-strip");
+        const strip = makeLibEl(
+          "div",
+          "lib-installed-pack-strip",
+          undefined,
+          "lib-installed-pack-strip"
+        );
         const ver = rawVer
           ? /^[vV]/.test(rawVer)
             ? rawVer.toUpperCase()
             : `V${rawVer.toUpperCase()}`
           : "";
         strip.append(
-          makeLibEl("span", "lib-installed-pack-meta slashed-nums", ver ? `${packName} • ${ver}` : packName),
+          makeLibEl(
+            "span",
+            "lib-installed-pack-meta slashed-nums",
+            ver ? `${packName} • ${ver}` : packName
+          ),
           mkBtn("btn-lib-view-pack-release-notes", "btn-secondary", "VIEW RELEASE NOTES", () => {
             handle.close();
             void loadBackupModals()
@@ -201,7 +203,10 @@ export function openLibraryZipBackupModal(): void {
                 pkg,
                 modals.createInteractiveBackupRestoreOptions()
               );
-              showToast(`IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`, "success");
+              showToast(
+                `IMPORTED ${res.docsImported} DOC(S) & ${res.tasksImported} TASK(S)`,
+                "success"
+              );
             } catch (err: unknown) {
               showToast(err instanceof Error ? err.message : "LIBRARY .ZIP IMPORT FAILED", "error");
             }

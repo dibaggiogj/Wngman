@@ -1,7 +1,4 @@
-import {
-  getCowlsButtonVisual,
-  getLotoButtonVisual
-} from "@entities/aircraft/model";
+import { getCowlsButtonVisual, getLotoButtonVisual } from "@entities/aircraft/model";
 import {
   addAircraftNote,
   addAircraftPhoto,
@@ -14,11 +11,7 @@ import {
   updateAircraftPhotoBlob
 } from "@entities/aircraft/store";
 import { onCompanyPackPrefsChange } from "@entities/profile/company-pack-prefs";
-import {
-  getHomeStation3,
-  getHomeStationIcao,
-  isCrewUnlocked
-} from "@entities/profile/store";
+import { getHomeStation3, getHomeStationIcao, isCrewUnlocked } from "@entities/profile/store";
 import { getAircraftCommsVisualState } from "@features/crew-comms/ac-sync";
 import { openAircraftCommsRoom } from "@features/crew-comms/comms-client";
 import {
@@ -46,10 +39,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   const quickRefBtn = createDomBtn("ac-action-btn", "QUICK REF");
   const lotoBtn = createDomBtn("ac-action-btn", "LOTO • CLEAR");
   const tasksBtn = createDomBtn("ac-action-btn ac-tasks-btn", "TASKS");
-  const commsBtn = createDomBtn(
-    "ac-action-btn btn-comms-ac sync-offline",
-    "CREW COMMS"
-  );
+  const commsBtn = createDomBtn("ac-action-btn btn-comms-ac sync-offline", "CREW COMMS");
 
   actionGrid.append(cowlsBtn, quickRefBtn, lotoBtn, tasksBtn, commsBtn);
 
@@ -59,8 +49,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   // 4. Tail-Scoped NOTEPAD / PHOTOS Widget
   const notepadWidget = createNotepadPhotosWidget({
     titlePrefix: "AIRCRAFT",
-    stationForClock: () =>
-      getActiveAircraft()?.arrivalStation || getHomeStation3(),
+    stationForClock: () => getActiveAircraft()?.arrivalStation || getHomeStation3(),
     getNotes: () => getActiveAircraft()?.notes ?? [],
     getPhotos: () => getActiveAircraft()?.photos ?? [],
     isSharedCrewNotes: () => {
@@ -111,8 +100,7 @@ export function mountOverviewPage(container: HTMLElement): void {
       const ac = getActiveAircraft();
       return {
         tail: ac?.tail,
-        stationRaw:
-          ac?.arrivalStation || ac?.stationIcao || getHomeStationIcao(),
+        stationRaw: ac?.arrivalStation || ac?.stationIcao || getHomeStationIcao(),
         capturedAtMs: photo.capturedAt,
         createdAtMs: photo.createdAt
       };
@@ -132,9 +120,7 @@ export function mountOverviewPage(container: HTMLElement): void {
   });
 
   // 5. Bottom Utility Zone (REMOVE FROM RAIL + Safety-Gated CLOSE OUT & ARCHIVE LOCALLY)
-  const bottomUtilityBar = createOverviewBottomUtilityBar(
-    setOverviewButtonLabel
-  );
+  const bottomUtilityBar = createOverviewBottomUtilityBar(setOverviewButtonLabel);
 
   container.append(
     flightBlock.infoCard,
@@ -184,10 +170,7 @@ export function mountOverviewPage(container: HTMLElement): void {
     const commsVis = getAircraftCommsVisualState(ac);
     commsBtn.className = `ac-action-btn btn-comms-ac ${commsVis.tone}`;
     setOverviewButtonLabel(commsBtn, commsVis.label);
-    if (
-      commsVis.tone === "sync-live" &&
-      /\b[1-9]\d*\s+ACTIVE\b/.test(commsVis.label)
-    ) {
+    if (commsVis.tone === "sync-live" && /\b[1-9]\d*\s+ACTIVE\b/.test(commsVis.label)) {
       const commsDot = createDomEl("span", "ac-comms-active-dot");
       commsDot.appendChild(createStatusSilhouette("comms"));
       commsBtn.prepend(commsDot);
@@ -205,17 +188,13 @@ export function mountOverviewPage(container: HTMLElement): void {
       emitAppEvent("navigate", { page: "cowls" });
     });
   });
-  quickRefBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "quickref" })
-  );
+  quickRefBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "quickref" }));
   lotoBtn.addEventListener("click", () => {
     void flushPendingGlobalUndo().finally(() => {
       emitAppEvent("navigate", { page: "loto" });
     });
   });
-  tasksBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "routines" })
-  );
+  tasksBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "routines" }));
 
   commsBtn.addEventListener("click", () => {
     const ac = getActiveAircraft();

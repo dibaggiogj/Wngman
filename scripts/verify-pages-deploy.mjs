@@ -2,9 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const THIS_FILE = import.meta.url.startsWith("file:")
-  ? fileURLToPath(import.meta.url)
-  : "";
+const THIS_FILE = import.meta.url.startsWith("file:") ? fileURLToPath(import.meta.url) : "";
 const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 const DEFAULT_DIST_SW_PATH = join(ROOT, "dist", "sw.js");
 
@@ -32,9 +30,7 @@ export function extractSwPrecacheMetadata(swSource) {
   if (!Array.isArray(precacheUrls) || precacheUrls.length === 0) {
     throw new Error("PRECACHE_URLS in sw.js is empty");
   }
-  const assetUrls = precacheUrls.filter(
-    (u) => typeof u === "string" && u.startsWith("/assets/")
-  );
+  const assetUrls = precacheUrls.filter((u) => typeof u === "string" && u.startsWith("/assets/"));
   if (assetUrls.length === 0) {
     throw new Error("No /assets/* entries found in sw.js PRECACHE_URLS");
   }
@@ -68,17 +64,13 @@ function assertExpectedAssetContentType(assetPath, contentType) {
   }
   if (assetPath.endsWith(".js") || assetPath.endsWith(".mjs")) {
     if (!JS_CONTENT_TYPE_RE.test(contentType)) {
-      throw new Error(
-        `Unexpected JS Content-Type on ${assetPath}: "${contentType}"`
-      );
+      throw new Error(`Unexpected JS Content-Type on ${assetPath}: "${contentType}"`);
     }
     return;
   }
   if (assetPath.endsWith(".css")) {
     if (!CSS_CONTENT_TYPE_RE.test(contentType)) {
-      throw new Error(
-        `Unexpected CSS Content-Type on ${assetPath}: "${contentType}"`
-      );
+      throw new Error(`Unexpected CSS Content-Type on ${assetPath}: "${contentType}"`);
     }
   }
 }
@@ -99,9 +91,7 @@ async function runSingleIntegrityAttempt(origin, options) {
   }
   const swCc = swRes.headers.get("cache-control") ?? "";
   if (!/\bno-store\b/i.test(swCc)) {
-    throw new Error(
-      `/sw.js Cache-Control "${swCc}" is missing mandatory "no-store"`
-    );
+    throw new Error(`/sw.js Cache-Control "${swCc}" is missing mandatory "no-store"`);
   }
 
   const swText = await swRes.text();
@@ -117,15 +107,9 @@ async function runSingleIntegrityAttempt(origin, options) {
     const batch = assetUrls.slice(i, i + ASSET_VERIFY_BATCH_SIZE);
     await Promise.all(
       batch.map(async (assetPath) => {
-        const res = await fetchWithTimeout(
-          fetchImpl,
-          `${origin}${assetPath}`,
-          timeoutMs
-        );
+        const res = await fetchWithTimeout(fetchImpl, `${origin}${assetPath}`, timeoutMs);
         if (res.status !== 200) {
-          throw new Error(
-            `${assetPath} returned HTTP ${res.status} (expected 200)`
-          );
+          throw new Error(`${assetPath} returned HTTP ${res.status} (expected 200)`);
         }
         const ct = res.headers.get("content-type") ?? "";
         assertExpectedAssetContentType(assetPath, ct);
@@ -144,9 +128,7 @@ async function runSingleIntegrityAttempt(origin, options) {
     );
   }
   if (probeRes.status !== 404) {
-    throw new Error(
-      `${MISSING_ASSET_PROBE_PATH} returned HTTP ${probeRes.status} (expected 404)`
-    );
+    throw new Error(`${MISSING_ASSET_PROBE_PATH} returned HTTP ${probeRes.status} (expected 404)`);
   }
 
   return {
@@ -158,14 +140,17 @@ async function runSingleIntegrityAttempt(origin, options) {
 
 export async function verifyPagesDeployIntegrity(rawBaseUrl, options = {}) {
   const parsed = new URL(rawBaseUrl);
-  if (parsed.protocol !== "https:" && parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
+  if (
+    parsed.protocol !== "https:" &&
+    parsed.hostname !== "127.0.0.1" &&
+    parsed.hostname !== "localhost"
+  ) {
     throw new Error(`Refusing non-HTTPS deploy target: ${rawBaseUrl}`);
   }
   const origin = parsed.origin;
   const delays = options.backoffDelaysMs ?? DEFAULT_BACKOFF_DELAYS_MS;
   const maxAttempts = delays.length + 1;
-  const sleepFn =
-    options.sleepFn ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleepFn = options.sleepFn ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const logFn = options.logFn ?? (() => {});
 
   let lastError = null;

@@ -1,14 +1,7 @@
 import { getHomeStation3 } from "@entities/profile/store";
 import type { PhotoStampContext } from "@features/camera-media/photo-viewer";
-import {
-  formatIsoDateTime24,
-  getStationTimezone,
-  toIcaoStation
-} from "@shared/lib/format";
-import {
-  encodeCanvasToImageBlob,
-  releaseOffscreenCanvas
-} from "@shared/lib/media-file";
+import { formatIsoDateTime24, getStationTimezone, toIcaoStation } from "@shared/lib/format";
+import { encodeCanvasToImageBlob, releaseOffscreenCanvas } from "@shared/lib/media-file";
 
 function resolvePhotoCaptureUtcMs(
   context: Pick<PhotoStampContext, "capturedAtMs" | "createdAtMs">,
@@ -31,10 +24,7 @@ function resolvePhotoCaptureUtcMs(
   return Number.isFinite(fallbackMs) && fallbackMs > 0 ? fallbackMs : Date.now();
 }
 
-function formatLocalStampDateTime(
-  tsMs: number,
-  stationRaw = ""
-): string {
+function formatLocalStampDateTime(tsMs: number, stationRaw = ""): string {
   const safeMs = Number.isFinite(tsMs) ? tsMs : Date.now();
   const tz = getStationTimezone(stationRaw || getHomeStation3());
   return formatIsoDateTime24(safeMs, tz);
@@ -53,9 +43,7 @@ export function formatPhotoLocalWatermark(
   const captureMs = resolvePhotoCaptureUtcMs(context, fallbackMs);
   const localStr = formatLocalStampDateTime(captureMs, context.stationRaw ?? "");
 
-  return [cleanTail, cleanIcao, localStr]
-    .filter((segment) => segment.length > 0)
-    .join(" • ");
+  return [cleanTail, cleanIcao, localStr].filter((segment) => segment.length > 0).join(" • ");
 }
 
 function drawRoundedRectPath(
@@ -103,10 +91,7 @@ function drawWatermarkStripOnContext(
     typeof ctx.measureText === "function"
       ? ctx.measureText(text).width
       : text.length * fontSize * 0.62;
-  const boxW = Math.min(
-    Math.max(1, width - margin * 2),
-    Math.ceil(measuredWidth + padX * 2)
-  );
+  const boxW = Math.min(Math.max(1, width - margin * 2), Math.ceil(measuredWidth + padX * 2));
   const boxH = Math.ceil(fontSize + padY * 2);
   const boxX = Math.max(margin, width - margin - boxW);
   const boxY = Math.max(margin, height - margin - boxH);
@@ -179,11 +164,7 @@ export async function renderWatermarkedPhotoCopy(
     }
     ctx.drawImage(decoded.source, 0, 0, outW, outH);
     drawWatermarkStripOnContext(ctx, outW, outH, stampText);
-    const encoded = await encodeCanvasToImageBlob(
-      canvas,
-      sourceBlob.type || "image/webp",
-      0.88
-    );
+    const encoded = await encodeCanvasToImageBlob(canvas, sourceBlob.type || "image/webp", 0.88);
     return encoded.blob;
   } finally {
     decoded.dispose();

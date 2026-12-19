@@ -21,11 +21,7 @@ import {
   parseTailOrNoseInput,
   toIcaoStation
 } from "@shared/lib/format";
-import {
-  ApiError,
-  apiFetchJson,
-  registerAuthTokenProviders
-} from "@shared/lib/http";
+import { ApiError, apiFetchJson, registerAuthTokenProviders } from "@shared/lib/http";
 import { createTorchToggleController } from "@shared/lib/torch";
 import { idbClear, idbGet, idbPut } from "@shared/storage/idb";
 import {
@@ -35,11 +31,7 @@ import {
   resetOpfsClientForTests,
   writeLocalBinary
 } from "@shared/storage/opfs";
-import {
-  closeAllModals,
-  openConfirmModal,
-  openCustomModal
-} from "@shared/ui/toast-modal";
+import { closeAllModals, openConfirmModal, openCustomModal } from "@shared/ui/toast-modal";
 
 describe("shared station, tail, and fleet normalizers", () => {
   it("converts 3-letter and 4-letter US/AK/HI/PR station codes accurately", () => {
@@ -147,9 +139,7 @@ describe("shared station, tail, and fleet normalizers", () => {
       "MD / DOUGLAS",
       "OTHER COMMERCIAL"
     ]);
-    expect(GA_OEM_GROUPS[GA_OEM_GROUPS.length - 1]?.label).toBe(
-      "OTHER GENERAL AVIATION"
-    );
+    expect(GA_OEM_GROUPS[GA_OEM_GROUPS.length - 1]?.label).toBe("OTHER GENERAL AVIATION");
 
     const boeing = COMMERCIAL_OEM_GROUPS.find((g) => g.id === "BOEING")!;
     expect(boeing.fleets.slice(0, 11)).toEqual([
@@ -179,21 +169,9 @@ describe("shared station, tail, and fleet normalizers", () => {
       "A321"
     ]);
 
-    expect(
-      sortFleetCodes([
-        "MD-80",
-        "OTHER COMMERCIAL",
-        "737-800",
-        "A320",
-        "737-CLASSIC"
-      ])
-    ).toEqual([
-      "A320",
-      "737-CLASSIC",
-      "737-800",
-      "MD-80",
-      "OTHER COMMERCIAL"
-    ]);
+    expect(sortFleetCodes(["MD-80", "OTHER COMMERCIAL", "737-800", "A320", "737-CLASSIC"])).toEqual(
+      ["A320", "737-CLASSIC", "737-800", "MD-80", "OTHER COMMERCIAL"]
+    );
     expect(LIMITS.UI_SCALE_MIN).toBe(80);
     expect(LIMITS.UI_SCALE_MAX).toBe(120);
   });
@@ -260,9 +238,9 @@ describe("single-origin HTTP client security and captive-portal guards", () => {
   });
 
   it("blocks external URLs and non-/api paths before issuing network requests", async () => {
-    await expect(
-      apiFetchJson("https://evil.example.com/api/weather")
-    ).rejects.toMatchObject({ code: "EXTERNAL_URL_FORBIDDEN" });
+    await expect(apiFetchJson("https://evil.example.com/api/weather")).rejects.toMatchObject({
+      code: "EXTERNAL_URL_FORBIDDEN"
+    });
 
     await expect(apiFetchJson("/manifest.webmanifest")).rejects.toMatchObject({
       code: "NON_API_PATH_FORBIDDEN"
@@ -287,17 +265,13 @@ describe("single-origin HTTP client security and captive-portal guards", () => {
       })
     );
 
-    await expect(
-      apiFetchJson("/api/weather?station=KDAL")
-    ).rejects.toBeInstanceOf(ApiError);
+    await expect(apiFetchJson("/api/weather?station=KDAL")).rejects.toBeInstanceOf(ApiError);
 
     const events = getDiagnosticEvents();
     expect(events.some((e) => e.code === "CAPTIVE_PORTAL_HTML")).toBe(true);
     expect(JSON.stringify(events)).not.toContain("Hotel Wi-Fi");
     expect(
-      getDiagnosticBreadcrumbs().some((b) =>
-        b.event.includes("HTTP:GET /api/weather -> 200")
-      )
+      getDiagnosticBreadcrumbs().some((b) => b.event.includes("HTTP:GET /api/weather -> 200"))
     ).toBe(true);
   });
 });
@@ -322,21 +296,15 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
   });
 
   it("blocks path traversal and round-trips local photo binaries cleanly", async () => {
-    expect(() => canonicalizeOpfsPath("../secret.txt")).toThrow(
-      "INVALID_OPFS_PATH_SEGMENT"
-    );
-    expect(canonicalizeOpfsPath("ac-photos/ac_1/p1.webp")).toBe(
-      "downlock/ac-photos/ac_1/p1.webp"
-    );
+    expect(() => canonicalizeOpfsPath("../secret.txt")).toThrow("INVALID_OPFS_PATH_SEGMENT");
+    expect(canonicalizeOpfsPath("ac-photos/ac_1/p1.webp")).toBe("downlock/ac-photos/ac_1/p1.webp");
 
     const sample = new Uint8Array([10, 20, 30, 40]);
     await writeLocalBinary("ac-photos/ac_1/p1.webp", sample);
 
     const out = await readLocalBinary("ac-photos/ac_1/p1.webp");
     expect(out).not.toBeNull();
-    expect(Array.from(new Uint8Array(out ?? new ArrayBuffer(0)))).toEqual([
-      10, 20, 30, 40
-    ]);
+    expect(Array.from(new Uint8Array(out ?? new ArrayBuffer(0)))).toEqual([10, 20, 30, 40]);
 
     await deleteLocalPrefix("ac-photos/ac_1");
     const afterPurge = await readLocalBinary("ac-photos/ac_1/p1.webp");
@@ -352,8 +320,8 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
     expect(events[0]?.code).toContain("[REDACTED]");
     expect(events[0]?.code).not.toContain("GMAIL");
     expect(events[0]?.status).toBe(403);
-    expect(
-      scrubDiagnosticText("Bearer dl_secret123 tail N8918Q user@corp.com")
-    ).toBe("[REDACTED] tail [REDACTED] [REDACTED]");
+    expect(scrubDiagnosticText("Bearer dl_secret123 tail N8918Q user@corp.com")).toBe(
+      "[REDACTED] tail [REDACTED] [REDACTED]"
+    );
   });
 });

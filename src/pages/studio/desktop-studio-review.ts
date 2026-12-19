@@ -5,13 +5,25 @@ import {
   type ReviewSectionFilter,
   type ReviewStatusFilter
 } from "@pages/studio/desktop-studio-review-rail";
-import { buildStudioAuditOutcomeStripEl, openStudioCompleteAuditModal } from "@pages/studio/studio-audit-modal";
-import { extractPass1ComparableBaselineFromZipBytes, snapshotFromStudioPack } from "@pages/studio/studio-changelog";
-import { computeStudioReviewDiff, type StudioComparablePackSnapshot } from "@pages/studio/studio-diff-engine";
+import {
+  buildStudioAuditOutcomeStripEl,
+  openStudioCompleteAuditModal
+} from "@pages/studio/studio-audit-modal";
+import {
+  extractPass1ComparableBaselineFromZipBytes,
+  snapshotFromStudioPack
+} from "@pages/studio/studio-changelog";
+import {
+  computeStudioReviewDiff,
+  type StudioComparablePackSnapshot
+} from "@pages/studio/studio-diff-engine";
 import { releaseStudioSnapshotBinaries } from "@pages/studio/studio-diff-snapshot";
 import { loadStudioPackFromZipBytes } from "@pages/studio/studio-fs";
 import { renderStudioReviewEntityInspector } from "@pages/studio/studio-review-diff-view";
-import { cleanupStudioReviewQaPrintSheet, type StudioQaSummaryModel } from "@pages/studio/studio-review-print";
+import {
+  cleanupStudioReviewQaPrintSheet,
+  type StudioQaSummaryModel
+} from "@pages/studio/studio-review-print";
 import { openStudioPreviewAsMechanicModal } from "@pages/studio/studio-simulator-modal";
 import {
   countStudioReviewedDiffItems,
@@ -153,7 +165,11 @@ export function mountStudioReviewWorkbench(options: MountStudioReviewOptions): v
     : "OPTIONAL BASE .ZIP — LOAD PRIOR RELEASE OR LEAVE EMPTY FOR V1.0 AUDIT";
   basePickBtn.append(
     createUiIcon("archive"),
-    studioEl("span", "studio-audit-slot-pill-text slashed-nums", formatCompactSlotButtonText("base", baseSlot))
+    studioEl(
+      "span",
+      "studio-audit-slot-pill-text slashed-nums",
+      formatCompactSlotButtonText("base", baseSlot)
+    )
   );
   slotsCluster.appendChild(basePickBtn);
 
@@ -196,7 +212,11 @@ export function mountStudioReviewWorkbench(options: MountStudioReviewOptions): v
     : "LOAD PROPOSED MASTER PACK .ZIP TO AUDIT";
   propPickBtn.append(
     createUiIcon("archive"),
-    studioEl("span", "studio-audit-slot-pill-text slashed-nums", formatCompactSlotButtonText("proposed", propSlot))
+    studioEl(
+      "span",
+      "studio-audit-slot-pill-text slashed-nums",
+      formatCompactSlotButtonText("proposed", propSlot)
+    )
   );
   slotsCluster.append(swapBtn, propPickBtn);
 
@@ -210,7 +230,11 @@ export function mountStudioReviewWorkbench(options: MountStudioReviewOptions): v
         return;
       }
       void launchAuditPreviewAsMechanicInVolatileRam(propSlot).catch((err: unknown) => {
-        showToast(err instanceof Error ? err.message : "UNABLE TO PREVIEW .ZIP", "error", TOAST_NOTICE_MS);
+        showToast(
+          err instanceof Error ? err.message : "UNABLE TO PREVIEW .ZIP",
+          "error",
+          TOAST_NOTICE_MS
+        );
       });
     },
     "btn-studio-audit-preview-mechanic"
@@ -249,7 +273,12 @@ export function mountStudioReviewWorkbench(options: MountStudioReviewOptions): v
   root.appendChild(topBar);
 
   if (!propSlot || !proposedSnap) {
-    const landing = studioEl("section", "studio-landing-panel", undefined, "studio-audit-landing-panel");
+    const landing = studioEl(
+      "section",
+      "studio-landing-panel",
+      undefined,
+      "studio-audit-landing-panel"
+    );
     const note = studioEl(
       "p",
       "studio-prose-sub",
@@ -257,10 +286,26 @@ export function mountStudioReviewWorkbench(options: MountStudioReviewOptions): v
       "studio-review-empty-audit"
     );
     const btnRow = studioEl("div", "studio-landing-actions");
-    const loadPropLandingBtn = studioBtn("", "btn-primary btn-with-icon", () => handlePickSlot("proposed"), "btn-studio-audit-landing-proposed");
-    loadPropLandingBtn.append(createUiIcon("archive"), document.createTextNode("LOAD PROPOSED .ZIP"));
-    const loadBaseLandingBtn = studioBtn("", "btn-secondary btn-with-icon", () => handlePickSlot("base"), "btn-studio-audit-landing-base");
-    loadBaseLandingBtn.append(createUiIcon("archive"), document.createTextNode("LOAD OPTIONAL BASE .ZIP"));
+    const loadPropLandingBtn = studioBtn(
+      "",
+      "btn-primary btn-with-icon",
+      () => handlePickSlot("proposed"),
+      "btn-studio-audit-landing-proposed"
+    );
+    loadPropLandingBtn.append(
+      createUiIcon("archive"),
+      document.createTextNode("LOAD PROPOSED .ZIP")
+    );
+    const loadBaseLandingBtn = studioBtn(
+      "",
+      "btn-secondary btn-with-icon",
+      () => handlePickSlot("base"),
+      "btn-studio-audit-landing-base"
+    );
+    loadBaseLandingBtn.append(
+      createUiIcon("archive"),
+      document.createTextNode("LOAD OPTIONAL BASE .ZIP")
+    );
     btnRow.append(loadPropLandingBtn, loadBaseLandingBtn);
     landing.append(note, btnRow);
     root.appendChild(landing);
@@ -357,7 +402,12 @@ export function mountStudioReviewWorkbench(options: MountStudioReviewOptions): v
     }
   });
 
-  const inspectorHost = studioEl("section", "studio-review-inspector-pane", undefined, "studio-review-inspector-pane");
+  const inspectorHost = studioEl(
+    "section",
+    "studio-review-inspector-pane",
+    undefined,
+    "studio-review-inspector-pane"
+  );
   if (!activeItem) {
     inspectorHost.appendChild(
       studioEl(

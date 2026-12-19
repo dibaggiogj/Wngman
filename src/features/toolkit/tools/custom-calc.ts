@@ -4,14 +4,7 @@ import {
   getCustomCalcs,
   onCustomCalcsChange
 } from "@entities/toolkit/custom-calcs";
-import {
-  mkBtn,
-  mkEl,
-  mkNd,
-  mkRow,
-  pairEls,
-  setHidden
-} from "@features/toolkit/tool-shell";
+import { mkBtn, mkEl, mkNd, mkRow, pairEls, setHidden } from "@features/toolkit/tool-shell";
 import { openCustomCalcEditorModal } from "@features/toolkit/tools/custom-calc-editor";
 import { openCustomCalcWorkspaceModal } from "@features/toolkit/tools/custom-calc-workspace";
 import { emitAppEvent } from "@shared/lib/events";
@@ -19,16 +12,18 @@ import { createUiIcon } from "@shared/ui/icons";
 import type { ModalHandle } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-export function mountCustomCalcTabPane(
-  hostEl: HTMLElement,
-  handle: ModalHandle
-): () => void {
+export function mountCustomCalcTabPane(hostEl: HTMLElement, handle: ModalHandle): () => void {
   hostEl.replaceChildren();
 
   const actionsRow = mkRow(
     "tsw-actions-2 cc-tab-actions",
     mkBtn("btn-primary cc-hb", "+ NEW", () => openCustomCalcEditorModal(), "btn-cc-new"),
-    mkBtn("btn-secondary cc-hb", "SCAN QR", () => emitAppEvent("open_custom_calc_qr_scanner", {}), "btn-cc-scan-qr")
+    mkBtn(
+      "btn-secondary cc-hb",
+      "SCAN QR",
+      () => emitAppEvent("open_custom_calc_qr_scanner", {}),
+      "btn-cc-scan-qr"
+    )
   );
 
   const gridHost = mkEl("div", "cc-th");
@@ -66,7 +61,8 @@ export function mountCustomCalcTabPane(
       const tile = mkBtn(
         "tool-bag-tile cc-tile",
         "",
-        () => openCustomCalcWorkspaceModal(calc.id, (hidden) => setHidden(handle.overlayEl, hidden)),
+        () =>
+          openCustomCalcWorkspaceModal(calc.id, (hidden) => setHidden(handle.overlayEl, hidden)),
         undefined,
         `OPEN ${calc.name}`
       );

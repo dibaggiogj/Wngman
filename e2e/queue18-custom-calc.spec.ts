@@ -1,10 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { encodeQrMatrix } from "../src/features/qr-sync/qr-encoder";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -110,17 +106,11 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
 
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-toolbox");
-    await expect(
-      page.locator('.toolbox-tool-card[data-tool-id="calc"]')
-    ).toBeVisible();
-    await expect(
-      page.locator('.toolbox-tool-card[data-tool-id="custom-calc"]')
-    ).toHaveCount(0);
+    await expect(page.locator('.toolbox-tool-card[data-tool-id="calc"]')).toBeVisible();
+    await expect(page.locator('.toolbox-tool-card[data-tool-id="custom-calc"]')).toHaveCount(0);
 
     await page.click("#btn-toolbox-config-toggle");
-    const barBtn = page.locator(
-      '[data-cfg-tool-id="calc"] button[data-placement="bar"]'
-    );
+    const barBtn = page.locator('[data-cfg-tool-id="calc"] button[data-placement="bar"]');
     await expectTouch44(barBtn, "CALC -> BAR");
     await barBtn.click();
     await page.click("#btn-toolbox-config-toggle");
@@ -144,12 +134,8 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expectTouch44(page.locator("#btn-cc-scan-qr"), "SCAN QR button");
     await expectTouch44(ccModal.locator(".modal-close-x"), "CLOSE X button");
     await expectNoHorizontalOverflow(page, "360x800 empty CUSTOM tab");
-    await expect(page.locator("#cc-empty-state")).toContainText(
-      "NO CUSTOM EQUATIONS YET"
-    );
-    await expect(page.locator("#cc-empty-state")).toContainText(
-      "TAP + NEW OR SCAN QR TO ADD ONE"
-    );
+    await expect(page.locator("#cc-empty-state")).toContainText("NO CUSTOM EQUATIONS YET");
+    await expect(page.locator("#cc-empty-state")).toContainText("TAP + NEW OR SCAN QR TO ADD ONE");
     // Strict no-scratchpad check: zero freeform input fields inside tile grid modal
     await expect(ccModal.locator("input")).toHaveCount(0);
     await ccModal.locator(".modal-close-x").click();
@@ -197,9 +183,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await expect(ccModal).toHaveClass(/hidden/);
 
     const disclosure = wsModal.locator("#cc-user-disclosure");
-    await expect(disclosure).toContainText(
-      "USER FORMULA — VERIFY MATH & APPROVED DATA"
-    );
+    await expect(disclosure).toContainText("USER FORMULA — VERIFY MATH & APPROVED DATA");
     const isNeutralNotAmber = await disclosure.evaluate((el) => {
       const mainEl = el.firstElementChild as HTMLElement;
       const mutedColor = getComputedStyle(document.documentElement)
@@ -220,15 +204,11 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     await page.fill("#inp-cc-var-STEP", "1");
     await page.fill("#inp-cc-var-GAP", "4");
     await expect(wsModal.locator(".tool-output-primary")).toHaveText("0.25");
-    await expect(wsModal.locator(".tool-formula-sub")).toContainText(
-      "OUTPUT = (1 / 4) = 0.25"
-    );
+    await expect(wsModal.locator(".tool-formula-sub")).toContainText("OUTPUT = (1 / 4) = 0.25");
 
     await page.fill("#inp-cc-var-GAP", "0");
     await expect(wsModal.locator(".tool-output-card")).toHaveClass(/is-warning/);
-    await expect(wsModal.locator(".tool-output-primary")).toContainText(
-      "DIVISION BY ZERO"
-    );
+    await expect(wsModal.locator(".tool-output-primary")).toContainText("DIVISION BY ZERO");
     await page.fill("#inp-cc-var-GAP", "4");
     await expect(wsModal.locator(".tool-output-primary")).toHaveText("0.25");
 
@@ -369,15 +349,11 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
     );
     await page.click("#btn-cc-import-save");
 
-    const collisionModal = page.locator(
-      '[data-modal-id="modal_import_formula_collision"]'
-    );
+    const collisionModal = page.locator('[data-modal-id="modal_import_formula_collision"]');
     await expect(collisionModal).toBeVisible();
     await page.click("#btn-cc-collision-copy");
     await expect(ccModal.locator(".cc-tile")).toHaveCount(3);
-    await expect(
-      ccModal.locator(".cc-tile", { hasText: "SMOOTHNESS (2)" })
-    ).toBeVisible();
+    await expect(ccModal.locator(".cc-tile", { hasText: "SMOOTHNESS (2)" })).toBeVisible();
     await ccModal.locator(".modal-close-x").click();
 
     // Scan DLCALC1: from LIBRARY -> SCAN QR + REPLACE EXISTING on DLCALC1:
@@ -392,10 +368,7 @@ test.describe("Queue #18 — CUSTOM CALC Dual-Mode Engine, Tile Grid & DLCALC1 Q
       .replace(/\+/g, "-")
       .replace(/\//g, "_")
       .replace(/=+$/, "");
-    const secondaryPngBuf = await buildQrPngBuffer(
-      page,
-      `DLCALC1:J:${secondaryB64Url}`
-    );
+    const secondaryPngBuf = await buildQrPngBuffer(page, `DLCALC1:J:${secondaryB64Url}`);
 
     await page.click("#btn-lib-scan-qr");
     const fc2Promise = page.waitForEvent("filechooser");

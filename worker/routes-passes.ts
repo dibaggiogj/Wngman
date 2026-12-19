@@ -59,17 +59,29 @@ export function checkHangarSafeTrialMintRateLimit(
   ip: string,
   deviceId: string,
   nowMs = Date.now()
-):
-  | { readonly ok: true }
-  | { readonly ok: false; readonly code: string; readonly error: string } {
-  if (!checkEdgeRateLimit(`pass-trial-dev:${ip}:${deviceId}`, TRIAL_DEVICE_MAX, TRIAL_DEVICE_WINDOW_MS, nowMs)) {
+): { readonly ok: true } | { readonly ok: false; readonly code: string; readonly error: string } {
+  if (
+    !checkEdgeRateLimit(
+      `pass-trial-dev:${ip}:${deviceId}`,
+      TRIAL_DEVICE_MAX,
+      TRIAL_DEVICE_WINDOW_MS,
+      nowMs
+    )
+  ) {
     return {
       ok: false,
       code: "RATE_LIMITED",
       error: "TOO MANY TRIAL ATTEMPTS ON THIS DEVICE — WAIT 15 MINUTES"
     };
   }
-  if (!checkEdgeRateLimit(`pass-trial-nat:${ip}`, TRIAL_HANGAR_NAT_MAX, TRIAL_HANGAR_NAT_WINDOW_MS, nowMs)) {
+  if (
+    !checkEdgeRateLimit(
+      `pass-trial-nat:${ip}`,
+      TRIAL_HANGAR_NAT_MAX,
+      TRIAL_HANGAR_NAT_WINDOW_MS,
+      nowMs
+    )
+  ) {
     return {
       ok: false,
       code: "TRIAL_NAT_BURST_LIMIT",
@@ -134,10 +146,22 @@ export async function handlePassRoutes(
   const path = url.pathname.replace(/\/+$/, "");
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
   if (jwtSecret.length < 16) {
-    return errorJson("PASS AUTHENTICATION NOT CONFIGURED", "AUTH_UNCONFIGURED", 503, request, env.APP_ENV);
+    return errorJson(
+      "PASS AUTHENTICATION NOT CONFIGURED",
+      "AUTH_UNCONFIGURED",
+      503,
+      request,
+      env.APP_ENV
+    );
   }
   if (url.searchParams.has("token")) {
-    return errorJson("QUERY TOKEN FORBIDDEN — USE HEADER AUTH", "CREW_QUERY_TOKEN_FORBIDDEN", 401, request, env.APP_ENV);
+    return errorJson(
+      "QUERY TOKEN FORBIDDEN — USE HEADER AUTH",
+      "CREW_QUERY_TOKEN_FORBIDDEN",
+      401,
+      request,
+      env.APP_ENV
+    );
   }
 
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
@@ -217,7 +241,11 @@ export async function handlePassRoutes(
     });
 
     return jsonResponse(
-      { ok: true, crewToken, pass: formatPublicPassDto(doJson.pass, personalSpaceId, "PERSONAL", 1) },
+      {
+        ok: true,
+        crewToken,
+        pass: formatPublicPassDto(doJson.pass, personalSpaceId, "PERSONAL", 1)
+      },
       200,
       request,
       env.APP_ENV,
@@ -236,7 +264,13 @@ export async function handlePassRoutes(
     }
     const anchor = await extractAndVerifyDevAnchor(request, jwtSecret, env.APP_ENV);
     if (!anchor.ok) {
-      return errorJson("VALID DEVICE ANCHOR COOKIE REQUIRED", "PASS_ANCHOR_MISSING", 401, request, env.APP_ENV);
+      return errorJson(
+        "VALID DEVICE ANCHOR COOKIE REQUIRED",
+        "PASS_ANCHOR_MISSING",
+        401,
+        request,
+        env.APP_ENV
+      );
     }
 
     const cleanDeviceId = parsed.data.deviceId.trim().slice(0, 48);
@@ -279,7 +313,12 @@ export async function handlePassRoutes(
       {
         ok: true,
         crewToken,
-        pass: formatPublicPassDto(doJson.pass, binding.activeSpaceId, binding.spaceType, binding.spaceVer)
+        pass: formatPublicPassDto(
+          doJson.pass,
+          binding.activeSpaceId,
+          binding.spaceType,
+          binding.spaceVer
+        )
       },
       200,
       request,
@@ -291,7 +330,13 @@ export async function handlePassRoutes(
   // 4. 10-Min Single-Use DLPASS1: Device Link Issue & Redeem (2-Device Cap + min(expiresAt) Clamp)
   if (path === "/api/pass/link-device" && request.method === "POST") {
     if (!checkEdgeRateLimit(`pass-link:${ip}`, 20, 60_000, now)) {
-      return errorJson("DEVICE LINK RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "DEVICE LINK RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
     const parsed = LinkDeviceBodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -334,9 +379,20 @@ export async function handlePassRoutes(
       );
     }
 
-    const verifiedLink = await verifyPassLinkQrPayload(parsed.data.linkQrPayload, jwtSecret, env.APP_ENV, now);
+    const verifiedLink = await verifyPassLinkQrPayload(
+      parsed.data.linkQrPayload,
+      jwtSecret,
+      env.APP_ENV,
+      now
+    );
     if (!verifiedLink.ok) {
-      return errorJson(verifiedLink.error, verifiedLink.code, verifiedLink.status, request, env.APP_ENV);
+      return errorJson(
+        verifiedLink.error,
+        verifiedLink.code,
+        verifiedLink.status,
+        request,
+        env.APP_ENV
+      );
     }
 
     const cleanDeviceId = parsed.data.deviceId.trim().slice(0, 48);
@@ -397,7 +453,12 @@ export async function handlePassRoutes(
         ok: true,
         crewToken,
         clampedTrialMerge: doJson.clampedTrialMerge,
-        pass: formatPublicPassDto(doJson.pass, binding.activeSpaceId, binding.spaceType, binding.spaceVer)
+        pass: formatPublicPassDto(
+          doJson.pass,
+          binding.activeSpaceId,
+          binding.spaceType,
+          binding.spaceVer
+        )
       },
       200,
       request,

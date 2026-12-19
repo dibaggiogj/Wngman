@@ -1,9 +1,4 @@
-import type {
-  PassDeviceSqlRow,
-  PassDto,
-  PassLinkTokenSqlRow,
-  PassSqlRow
-} from "./do-passes";
+import type { PassDeviceSqlRow, PassDto, PassLinkTokenSqlRow, PassSqlRow } from "./do-passes";
 
 export function rowToPassDto(row: PassSqlRow): PassDto {
   return {
@@ -12,10 +7,7 @@ export function rowToPassDto(row: PassSqlRow): PassDto {
       row.pass_type === "INDIVIDUAL" || row.pass_type === "SPONSORED"
         ? row.pass_type
         : "AUTO_TRIAL",
-    status:
-      row.status === "expired" || row.status === "revoked"
-        ? row.status
-        : "active",
+    status: row.status === "expired" || row.status === "revoked" ? row.status : "active",
     activeSpaceId: row.active_space_id,
     passVer: Number(row.pass_ver) || 1,
     expiresAt: Number(row.expires_at) || 0,
@@ -33,10 +25,7 @@ export function findPassRowByAnchorHash(
     .toArray()[0];
   if (direct) return direct;
   const devRow = sql
-    .exec<PassDeviceSqlRow>(
-      "SELECT * FROM pass_devices WHERE anchor_hash = ? LIMIT 1",
-      anchorHash
-    )
+    .exec<PassDeviceSqlRow>("SELECT * FROM pass_devices WHERE anchor_hash = ? LIMIT 1", anchorHash)
     .toArray()[0];
   if (!devRow) return undefined;
   return sql
@@ -189,7 +178,12 @@ export function executeRedeemDeviceLinkToken(
     )
     .toArray()[0];
   if (!linkRow) {
-    return { ok: false, status: 403, code: "PASS_LINK_INVALID", error: "INVALID DEVICE LINK TOKEN" };
+    return {
+      ok: false,
+      status: 403,
+      code: "PASS_LINK_INVALID",
+      error: "INVALID DEVICE LINK TOKEN"
+    };
   }
   if (linkRow.used_at !== null && linkRow.used_at !== undefined) {
     return {
@@ -209,7 +203,12 @@ export function executeRedeemDeviceLinkToken(
     .exec<PassSqlRow>("SELECT * FROM passes WHERE pass_id = ?", linkRow.pass_id)
     .toArray()[0];
   if (!passA || passA.status !== "active" || now >= Number(passA.expires_at)) {
-    return { ok: false, status: 403, code: "PASS_INACTIVE", error: "TARGET PASS IS NO LONGER ACTIVE" };
+    return {
+      ok: false,
+      status: 403,
+      code: "PASS_INACTIVE",
+      error: "TARGET PASS IS NO LONGER ACTIVE"
+    };
   }
 
   const devicesA = sql

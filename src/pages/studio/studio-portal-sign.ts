@@ -51,8 +51,18 @@ export function openInlinePortalSignModal(onConnected: () => void): void {
       passIn.type = "password";
       const totpIn = studioTextInput("inp-studio-portal-totp", 6, "6-DIGIT TOTP");
       totpIn.inputMode = "numeric";
-      const errEl = studioEl("div", "studio-inline-error-flag hidden", "", "studio-portal-login-err");
-      const cancelB = studioBtn("CANCEL", "btn-secondary", () => subHandle.close(), "btn-studio-portal-cancel");
+      const errEl = studioEl(
+        "div",
+        "studio-inline-error-flag hidden",
+        "",
+        "studio-portal-login-err"
+      );
+      const cancelB = studioBtn(
+        "CANCEL",
+        "btn-secondary",
+        () => subHandle.close(),
+        "btn-studio-portal-cancel"
+      );
       const loginB = studioBtn(
         "SIGN IN",
         "btn-primary",
@@ -174,9 +184,7 @@ export async function requestPortalHashOnlyAuditSign(params: {
   readonly findingsSummary?: string;
 }): Promise<PortalAuditSignHttpResponse | null> {
   if (!getActiveAuditorPortalSession()) return null;
-  const canonicalSha256 = await computeMasterPackCanonicalContentHash(
-    params.archiveBytes
-  );
+  const canonicalSha256 = await computeMasterPackCanonicalContentHash(params.archiveBytes);
   return apiFetchJson<PortalAuditSignHttpResponse>("/api/portal/audit-sign", {
     method: "POST",
     auth: "portal",

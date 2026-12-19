@@ -3,10 +3,7 @@ import {
   createPassSpaceSqlTablesStore,
   tryExecPassSpaceSqlQuery
 } from "./test-sql-pass-space-tables";
-import {
-  createPortalSqlTablesStore,
-  tryExecPortalSqlQuery
-} from "./test-sql-portal-tables";
+import { createPortalSqlTablesStore, tryExecPortalSqlQuery } from "./test-sql-portal-tables";
 
 export class InMemorySqlStorage {
   public writeCount = 0;
@@ -40,11 +37,7 @@ export class InMemorySqlStorage {
     ) {
       return [];
     }
-    if (
-      q.startsWith("INSERT ") ||
-      q.startsWith("UPDATE ") ||
-      q.startsWith("DELETE ")
-    ) {
+    if (q.startsWith("INSERT ") || q.startsWith("UPDATE ") || q.startsWith("DELETE ")) {
       this.writeCount += 1;
     }
 
@@ -191,9 +184,7 @@ export class InMemorySqlStorage {
       return [];
     }
     if (
-      q.startsWith(
-        "DELETE FROM aircraft_board WHERE station_icao = ? AND tail = ? AND turn_id = ?"
-      )
+      q.startsWith("DELETE FROM aircraft_board WHERE station_icao = ? AND tail = ? AND turn_id = ?")
     ) {
       const stationIcao = String(b[0]);
       const tail = String(b[1]);
@@ -284,9 +275,7 @@ export class InMemorySqlStorage {
       const limitMatch = /LIMIT (\d+)/i.exec(q);
       const limit = limitMatch ? Number(limitMatch[1]) : 120;
       return Array.from(this.messages.values())
-        .sort((x, y) =>
-          desc ? Number(y.ts) - Number(x.ts) : Number(x.ts) - Number(y.ts)
-        )
+        .sort((x, y) => (desc ? Number(y.ts) - Number(x.ts) : Number(x.ts) - Number(y.ts)))
         .slice(0, limit)
         .map((r) => ({ ...r }));
     }

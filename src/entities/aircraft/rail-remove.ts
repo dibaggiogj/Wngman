@@ -14,10 +14,7 @@ import { clearAllStagedSuppressionsForTail } from "@entities/aircraft/staged-und
 import { syncAircraftTimerTickLoop } from "@entities/aircraft/timers-attribution";
 import { IDB_STORES } from "@shared/config/constants";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
-import {
-  broadcastTabStoreMutation,
-  recordOutgoingTabAircraftOp
-} from "@shared/lib/tab-sync";
+import { broadcastTabStoreMutation, recordOutgoingTabAircraftOp } from "@shared/lib/tab-sync";
 import { idbDelete } from "@shared/storage/idb";
 import { deleteLocalPrefix } from "@shared/storage/opfs";
 import {
@@ -61,11 +58,7 @@ export interface RailRemoveStoreAdapter {
     stationIcao: string,
     aircraftId: string
   ) => void | Promise<void>;
-  readonly onNotifyLeaveTurn: (
-    tail: string,
-    stationIcao: string,
-    turnId: string
-  ) => void;
+  readonly onNotifyLeaveTurn: (tail: string, stationIcao: string, turnId: string) => void;
 }
 
 interface PendingRailRemoveEntry {
@@ -94,10 +87,7 @@ export function markRemovedAircraftTab(aircraftId: string, tailRaw: string): voi
   set.add(aircraftId);
 }
 
-export function clearRemovedAircraftTabForTail(
-  tailRaw: string,
-  nextId?: string
-): void {
+export function clearRemovedAircraftTabForTail(tailRaw: string, nextId?: string): void {
   if (nextId) removedTabIds.delete(nextId);
   const tail = tailRaw.trim().toUpperCase();
   const prev = removedIdsByTail.get(tail);
@@ -157,26 +147,15 @@ function isSafetyItemAttributedToSelf(params: {
   readonly selfDeviceId: string;
   readonly selfCallsign: string;
 }): boolean {
-  const itemDev =
-    typeof params.itemDeviceId === "string" ? params.itemDeviceId.trim() : "";
+  const itemDev = typeof params.itemDeviceId === "string" ? params.itemDeviceId.trim() : "";
   if (params.selfDeviceId && itemDev && itemDev === params.selfDeviceId) {
     return true;
   }
-  const opener =
-    cleanMechanicCallsign(params.openedBy) ||
-    cleanMechanicCallsign(params.fallbackBy);
-  if (
-    params.selfCallsign &&
-    params.selfCallsign !== "MECH" &&
-    opener === params.selfCallsign
-  ) {
+  const opener = cleanMechanicCallsign(params.openedBy) || cleanMechanicCallsign(params.fallbackBy);
+  if (params.selfCallsign && params.selfCallsign !== "MECH" && opener === params.selfCallsign) {
     return true;
   }
-  if (
-    params.selfDeviceId &&
-    opener &&
-    opener === cleanMechanicCallsign(params.selfDeviceId)
-  ) {
+  if (params.selfDeviceId && opener && opener === cleanMechanicCallsign(params.selfDeviceId)) {
     return true;
   }
   return false;
@@ -190,17 +169,13 @@ export function evaluateRailRemovePolicy(
   const openSafetyCount = safety.openLotoCount + safety.openCowlCount;
   const isCrewSynced = Boolean(
     ctx.crewUnlocked &&
-      ctx.online &&
-      (ac.turnId ?? "").trim().length > 0 &&
-      (ctx.tailSynced ?? true)
+    ctx.online &&
+    (ac.turnId ?? "").trim().length > 0 &&
+    (ctx.tailSynced ?? true)
   );
   const hasUnsyncedOutbox =
     ctx.hasUnsyncedOutboxOverride ??
-    Boolean(
-      ac.dirtySync ||
-        hasPendingOutboxForTail(ac.id) ||
-        hasPendingOutboxForTail(ac.tail)
-    );
+    Boolean(ac.dirtySync || hasPendingOutboxForTail(ac.id) || hasPendingOutboxForTail(ac.tail));
 
   const localNoteCount = (ac.notes ?? []).filter(
     (n) => !(n as { readonly deleted?: boolean }).deleted
@@ -239,12 +214,12 @@ export function evaluateRailRemovePolicy(
   for (const view of getResolvedAircraftCowlCards(ac)) {
     if (view.state !== "open") continue;
     const meta = ac.cowlDoorMeta?.[view.card.id] as
-      | ({
+      | {
           readonly openedBy?: string;
           readonly updatedBy?: string;
           readonly deviceId?: unknown;
           readonly openedByDeviceId?: unknown;
-        })
+        }
       | undefined;
     if (
       isSafetyItemAttributedToSelf({
@@ -289,16 +264,11 @@ export function evaluateRailRemovePolicy(
   };
 }
 
-export function getPendingRailRemoveTab(
-  tailOrId?: string
-): AircraftTabRecord | null {
+export function getPendingRailRemoveTab(tailOrId?: string): AircraftTabRecord | null {
   if (!pendingRailRemove) return null;
   if (!tailOrId) return pendingRailRemove.tab;
   const clean = tailOrId.trim().toUpperCase();
-  if (
-    pendingRailRemove.tab.id === tailOrId ||
-    pendingRailRemove.tab.tail.toUpperCase() === clean
-  ) {
+  if (pendingRailRemove.tab.id === tailOrId || pendingRailRemove.tab.tail.toUpperCase() === clean) {
     return pendingRailRemove.tab;
   }
   return null;
@@ -315,16 +285,11 @@ export function applyRemotePatchToPendingRailRemove(
   if (stationIcao && pendingRailRemove.tab.stationIcao !== stationIcao) {
     return false;
   }
-  pendingRailRemove.tab = mergeRemoteAircraftSnapshot(
-    pendingRailRemove.tab,
-    remotePatch
-  );
+  pendingRailRemove.tab = mergeRemoteAircraftSnapshot(pendingRailRemove.tab, remotePatch);
   return true;
 }
 
-export function restorePendingRailRemoveById(
-  aircraftId: string
-): AircraftTabRecord | null {
+export function restorePendingRailRemoveById(aircraftId: string): AircraftTabRecord | null {
   if (!pendingRailRemove || pendingRailRemove.tab.id !== aircraftId) {
     return null;
   }
@@ -348,9 +313,7 @@ export function restorePendingRailRemoveById(
   return entry.tab;
 }
 
-export function cancelPendingRailRemoveForReopen(
-  normalizedTail: string
-): AircraftTabRecord | null {
+export function cancelPendingRailRemoveForReopen(normalizedTail: string): AircraftTabRecord | null {
   if (
     !pendingRailRemove ||
     pendingRailRemove.tab.tail.toUpperCase() !== normalizedTail.toUpperCase()
@@ -362,9 +325,7 @@ export function cancelPendingRailRemoveForReopen(
   return restorePendingRailRemoveById(targetId);
 }
 
-export async function stageAircraftRailRemoveWithUndo(
-  aircraftId: string
-): Promise<boolean> {
+export async function stageAircraftRailRemoveWithUndo(aircraftId: string): Promise<boolean> {
   await flushPendingGlobalUndo();
   const host = getAdapter();
   const tabs = host.getTabs();

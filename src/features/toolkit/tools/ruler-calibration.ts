@@ -71,8 +71,12 @@ function sanitizeCalibrationRecord(raw: unknown): RulerCalibrationRecord | null 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const o = raw as Partial<RulerCalibrationRecord>;
   if (
-    !posNum(o.pxPerMm) || o.pxPerMm < MIN_CSS_PX_PER_MM || o.pxPerMm > MAX_CSS_PX_PER_MM ||
-    !posNum(o.dpr) || !posNum(o.screenW) || !posNum(o.screenH)
+    !posNum(o.pxPerMm) ||
+    o.pxPerMm < MIN_CSS_PX_PER_MM ||
+    o.pxPerMm > MAX_CSS_PX_PER_MM ||
+    !posNum(o.dpr) ||
+    !posNum(o.screenW) ||
+    !posNum(o.screenH)
   ) {
     return null;
   }

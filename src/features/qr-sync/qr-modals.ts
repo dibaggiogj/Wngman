@@ -1,9 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import type { LocalDocumentMeta } from "@entities/docs/store";
-import {
-  getLotoConfig,
-  type LotoConfigRecord
-} from "@entities/loto-config/store";
+import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import type { TaskTemplateRecord } from "@entities/tasks/store";
 import { openShareFormulaQrById } from "@features/qr-sync/qr-calc";
 import { renderQrToCanvas } from "@features/qr-sync/qr-encoder";
@@ -70,11 +67,9 @@ async function shareSingleItemLibraryZipFallback(
     appVersion: APP_VERSION,
     exportedAt: new Date().toISOString(),
     folders: [],
-    documents:
-      item.kind === "card" ? [{ meta: item.doc, zipEntryPath: "" }] : [],
+    documents: item.kind === "card" ? [{ meta: item.doc, zipEntryPath: "" }] : [],
     tasks: item.kind === "task" ? [item.task] : [],
-    lotoConfig:
-      item.kind === "loto_config" ? item.lotoConfig : getLotoConfig()
+    lotoConfig: item.kind === "loto_config" ? item.lotoConfig : getLotoConfig()
   };
   const zipped = zipSync({
     "manifest.json": [strToU8(JSON.stringify(manifest, null, 2)), { level: 6 }]
@@ -113,9 +108,7 @@ export function openQrShareCodeModal(options: {
       ? {
           titlePrimary: options.titlePrimary,
           titleSecondary: options.titleSecondary,
-          ...(options.titleConnector
-            ? { titleConnector: options.titleConnector }
-            : {})
+          ...(options.titleConnector ? { titleConnector: options.titleConnector } : {})
         }
       : {}),
     size: "sm",
@@ -141,9 +134,7 @@ export function openQrShareCodeModal(options: {
       const rail = createDomEl("div", "qr-share-rail");
 
       if (options.subtitle) {
-        rail.appendChild(
-          createDomEl("div", "muted qr-share-subtitle", options.subtitle)
-        );
+        rail.appendChild(createDomEl("div", "muted qr-share-subtitle", options.subtitle));
       }
 
       let includeBackupChk: HTMLInputElement | null = null;
@@ -161,11 +152,7 @@ export function openQrShareCodeModal(options: {
       }
 
       const utilActions = createDomEl("div", "qr-modal-actions qr-share-util-actions");
-      const mkQrBtn = (
-        id: string | undefined,
-        txt: string,
-        fn: () => void
-      ): HTMLButtonElement => {
+      const mkQrBtn = (id: string | undefined, txt: string, fn: () => void): HTMLButtonElement => {
         const b = createDomBtn("btn-secondary", txt, fn);
         if (id) b.id = id;
         return b;
@@ -227,16 +214,10 @@ async function shareViaQrOrLibraryZipFallback(
     return;
   }
   if (largeToast) showToast(largeToast, "info");
-  await shareSingleItemLibraryZipFallback(
-    fallbackName,
-    fallbackSpec,
-    gestureStartedAtMs
-  );
+  await shareSingleItemLibraryZipFallback(fallbackName, fallbackSpec, gestureStartedAtMs);
 }
 
-export function shareTaskTemplateViaQrOrFile(
-  task: TaskTemplateRecord
-): Promise<void> {
+export function shareTaskTemplateViaQrOrFile(task: TaskTemplateRecord): Promise<void> {
   return shareViaQrOrLibraryZipFallback(
     task.title,
     encodeTaskQrPayload(task),
@@ -247,9 +228,7 @@ export function shareTaskTemplateViaQrOrFile(
   );
 }
 
-export function shareQuickRefCardViaQrOrFile(
-  doc: LocalDocumentMeta
-): Promise<void> {
+export function shareQuickRefCardViaQrOrFile(doc: LocalDocumentMeta): Promise<void> {
   return shareViaQrOrLibraryZipFallback(
     doc.title,
     encodeDocCardQrPayload(doc),
@@ -260,9 +239,7 @@ export function shareQuickRefCardViaQrOrFile(
   );
 }
 
-export function shareLotoConfigViaQrOrFile(
-  config: LotoConfigRecord
-): Promise<void> {
+export function shareLotoConfigViaQrOrFile(config: LotoConfigRecord): Promise<void> {
   return shareViaQrOrLibraryZipFallback(
     "SHARE LOTO & DOOR CONFIG",
     encodeLotoConfigQrPayload(config),
@@ -283,19 +260,12 @@ export function openCrewInviteQrModal(
 ): void {
   openQrShareCodeModal({
     title: "CREW ACCESS QR",
-    qrText: encodeCrewInviteQrPayload(
-      crewToken,
-      stationRaw,
-      adminMeta?.groupId
-    ),
-    subtitle:
-      "COWORKERS CAN SCAN THIS QR (OR PRINT FOR READY ROOM) TO UNLOCK CREW COMMS",
+    qrText: encodeCrewInviteQrPayload(crewToken, stationRaw, adminMeta?.groupId),
+    subtitle: "COWORKERS CAN SCAN THIS QR (OR PRINT FOR READY ROOM) TO UNLOCK CREW COMMS",
     printMeta: {
       headerTitle: "DOWNLOCK HUD — CREW ACCESS QR",
       isCrewAccessQr: true,
-      ...(adminMeta?.revNumber !== undefined
-        ? { revNumber: adminMeta.revNumber }
-        : {}),
+      ...(adminMeta?.revNumber !== undefined ? { revNumber: adminMeta.revNumber } : {}),
       ...(adminMeta?.backupCode ? { backupCode: adminMeta.backupCode } : {})
     }
   });

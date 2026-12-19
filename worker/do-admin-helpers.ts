@@ -1,13 +1,7 @@
 import { z } from "zod";
 import { errorJson, jsonResponse } from "./types";
 
-export const RATING_KEYS = [
-  "overall",
-  "safety",
-  "voice",
-  "library",
-  "speed"
-] as const;
+export const RATING_KEYS = ["overall", "safety", "voice", "library", "speed"] as const;
 
 const RatingScoreSchema = z.number().int().min(1).max(5);
 
@@ -52,14 +46,9 @@ export const AdminFeedbackStatusUpdateSchema = z
       .string()
       .trim()
       .transform((s) => s.toUpperCase())
-      .refine(
-        (s) =>
-          s === "OPEN" ||
-          s === "IN_PROGRESS" ||
-          s === "RESOLVED" ||
-          s === "ARCHIVED",
-        { message: "INVALID FEEDBACK STATUS" }
-      )
+      .refine((s) => s === "OPEN" || s === "IN_PROGRESS" || s === "RESOLVED" || s === "ARCHIVED", {
+        message: "INVALID FEEDBACK STATUS"
+      })
   })
   .strict();
 
@@ -88,11 +77,7 @@ export const AdminCostEntryBodySchema = z
       .trim()
       .transform((s) => s.toUpperCase())
       .refine(
-        (s) =>
-          s === "UNSUBMITTED" ||
-          s === "SUBMITTED" ||
-          s === "REIMBURSED" ||
-          s === "PAID",
+        (s) => s === "UNSUBMITTED" || s === "SUBMITTED" || s === "REIMBURSED" || s === "PAID",
         { message: "INVALID COST STATUS" }
       )
       .optional(),
@@ -142,11 +127,7 @@ export async function handleAdminDoAuthSubroute(
 
   if (path === "/admin-auth/record-failure" && request.method === "POST") {
     if (state.lockedUntil > now) {
-      return errorJson(
-        "TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES",
-        "RATE_LIMITED",
-        429
-      );
+      return errorJson("TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES", "RATE_LIMITED", 429);
     }
     const nextFails = state.failCount + 1;
     const nextLockedUntil =
@@ -158,22 +139,14 @@ export async function handleAdminDoAuthSubroute(
     };
     setKv(ADMIN_SECURITY_KV_KEY, updated);
     if (nextLockedUntil > 0) {
-      return errorJson(
-        "TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES",
-        "RATE_LIMITED",
-        429
-      );
+      return errorJson("TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES", "RATE_LIMITED", 429);
     }
     return jsonResponse({ ok: true, failCount: nextFails });
   }
 
   if (path === "/admin-auth/complete-login" && request.method === "POST") {
     if (state.lockedUntil > now) {
-      return errorJson(
-        "TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES",
-        "RATE_LIMITED",
-        429
-      );
+      return errorJson("TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES", "RATE_LIMITED", 429);
     }
     const body = (await request.json().catch(() => ({}))) as {
       totpStep?: unknown;

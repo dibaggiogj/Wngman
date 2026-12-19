@@ -6,10 +6,7 @@ import {
   initAircraftStore,
   openOrFocusAircraftTab
 } from "@entities/aircraft/store";
-import {
-  initDocsStore,
-  saveBinaryDocument
-} from "@entities/docs/store";
+import { initDocsStore, saveBinaryDocument } from "@entities/docs/store";
 import { initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initKnownTailsStore } from "@entities/known-tails/store";
 import { initLotoConfigStore } from "@entities/loto-config/store";
@@ -32,11 +29,7 @@ import {
   toggleFavoriteLobby,
   updateProfile
 } from "@entities/profile/store";
-import {
-  getAllTaskTemplates,
-  initTasksStore,
-  saveTaskTemplate
-} from "@entities/tasks/store";
+import { getAllTaskTemplates, initTasksStore, saveTaskTemplate } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
 import {
   applyInspectedBackup,
@@ -47,11 +40,7 @@ import {
 } from "@features/backup-io/backup-io";
 import { APP_VERSION, IDB_STORES } from "@shared/config/constants";
 import { idbClear } from "@shared/storage/idb";
-import {
-  deleteLocalPrefix,
-  readLocalBinary,
-  resetOpfsClientForTests
-} from "@shared/storage/opfs";
+import { deleteLocalPrefix, readLocalBinary, resetOpfsClientForTests } from "@shared/storage/opfs";
 import { closeAllModals } from "@shared/ui/toast-modal";
 
 function wrapZipBytesAsFile(bytes: Uint8Array, name = "downlock-backup.zip"): File {
@@ -216,9 +205,7 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
       await readLocalBinary(getWalletCardOpfsPath(extraDropped.card!.id, "front"))
     ).not.toBeNull();
 
-    const inspectedOff = await inspectBackupFile(
-      wrapZipBytesAsFile(zipOff, "downlock-backup.zip")
-    );
+    const inspectedOff = await inspectBackupFile(wrapZipBytesAsFile(zipOff, "downlock-backup.zip"));
     expect(inspectedOff.profileSummary).toBe("CARTER R (KDEN)");
     expect(inspectedOff.docsCount).toBe(1);
     expect(inspectedOff.walletPhotosCount).toBe(0);
@@ -226,16 +213,9 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
     await applyInspectedBackup(inspectedOff);
 
     // Surviving Run/Taxi wallet photo is preserved, while dropped TEMP PASS folder is purged!
-    expect(
-      await readCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, "front")
-    ).not.toBeNull();
-    expect(
-      await readLocalBinary(getWalletCardOpfsPath(extraDropped.card!.id, "front"))
-    ).toBeNull();
-    expect(getCertificationCards().map((c) => c.label)).toEqual([
-      "RUN / TAXI",
-      "SIDA BADGE"
-    ]);
+    expect(await readCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, "front")).not.toBeNull();
+    expect(await readLocalBinary(getWalletCardOpfsPath(extraDropped.card!.id, "front"))).toBeNull();
+    expect(getCertificationCards().map((c) => c.label)).toEqual(["RUN / TAXI", "SIDA BADGE"]);
   });
 
   it("auto-merges byte-identical Tasks & matching tail+turnId tabs silently, and non-destructively keeps modified Tasks & live open aircraft by default", async () => {
@@ -336,11 +316,12 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
   it("enforces 2-pass fflate unzip safety caps (manifest > 1 MB rejected, unsafe paths blocked)", async () => {
     const hugeManifest = " ".repeat(1_050_000);
     const badManifestZip = zipSync({
-      "manifest.json": [strToU8(`{"schema":"downlock_library_zip_v2","pad":"${hugeManifest}"}`), { level: 9 }]
+      "manifest.json": [
+        strToU8(`{"schema":"downlock_library_zip_v2","pad":"${hugeManifest}"}`),
+        { level: 9 }
+      ]
     });
-    await expect(
-      inspectBackupFile(wrapZipBytesAsFile(badManifestZip))
-    ).rejects.toThrow(/1 MB/);
+    await expect(inspectBackupFile(wrapZipBytesAsFile(badManifestZip))).rejects.toThrow(/1 MB/);
 
     const traversalZip = zipSync({
       "manifest.json": strToU8(
@@ -364,9 +345,9 @@ describe("Q20.2 — Unified downlock-backup.zip, Allowlist, 2-Pass Zip, Conflict
       ),
       "../outside/evil.pdf": new Uint8Array([1, 2, 3])
     });
-    await expect(
-      inspectBackupFile(wrapZipBytesAsFile(traversalZip))
-    ).rejects.toThrow(/UNSAFE FILE PATH/);
+    await expect(inspectBackupFile(wrapZipBytesAsFile(traversalZip))).rejects.toThrow(
+      /UNSAFE FILE PATH/
+    );
   });
 
   it("does NOT stamp lastBackupAt or clear unsavedChanges when iOS Share Sheet is cancelled (AbortError), and surfaces synchronous SHARE NOW modal on >= 800ms prep", async () => {

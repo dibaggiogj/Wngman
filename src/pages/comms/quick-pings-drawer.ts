@@ -20,10 +20,7 @@ import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-export function formatQuickPingLocalTimestamp(
-  tsMs: number,
-  stationRaw?: string
-): string {
+export function formatQuickPingLocalTimestamp(tsMs: number, stationRaw?: string): string {
   const safeTs = Number.isFinite(tsMs) && tsMs > 0 ? tsMs : Date.now();
   const tz = getStationTimezone(
     stationRaw || getHomeStation3() || getActiveCommsRoom()?.stationIcao || ""
@@ -40,28 +37,18 @@ export function createQuickPingTacticalStripEl(
   isMine: boolean
 ): HTMLElement {
   const tone: QuickPingColor =
-    msg.color === "green" ||
-    msg.color === "amber" ||
-    msg.color === "red" ||
-    msg.color === "neutral"
+    msg.color === "green" || msg.color === "amber" || msg.color === "red" || msg.color === "neutral"
       ? msg.color
       : "neutral";
 
-  const strip = createDomEl(
-    "div",
-    `chat-quick-ping qp-strip-${tone}${isMine ? " mine" : ""}`
-  );
+  const strip = createDomEl("div", `chat-quick-ping qp-strip-${tone}${isMine ? " mine" : ""}`);
   strip.setAttribute("role", "status");
 
   const line = createDomEl("div", "chat-qp-line slashed-nums");
   line.append(
     createDomEl("span", "chat-qp-sender", formatQuickPingCallsign(msg.sender)),
     createDomEl("span", "chat-qp-sep", " • "),
-    createDomEl(
-      "span",
-      "chat-qp-time slashed-nums",
-      formatQuickPingLocalTimestamp(msg.ts)
-    ),
+    createDomEl("span", "chat-qp-time slashed-nums", formatQuickPingLocalTimestamp(msg.ts)),
     createDomEl("span", "chat-qp-sep", " • "),
     createDomEl("strong", "chat-qp-label", msg.text)
   );
@@ -144,14 +131,9 @@ export function createQuickPingsDrawerController(
   };
 
   const applyChipOnlineVisuals = (): void => {
-    setNonDanglingText(
-      hintEl,
-      roomIsLive ? "PRESS & HOLD TO SEND" : "OFFLINE — REQUIRES SIGNAL"
-    );
+    setNonDanglingText(hintEl, roomIsLive ? "PRESS & HOLD TO SEND" : "OFFLINE — REQUIRES SIGNAL");
     hintEl.classList.toggle("is-offline", !roomIsLive);
-    for (const btn of Array.from(
-      gridEl.querySelectorAll<HTMLButtonElement>(".comms-qp-chip")
-    )) {
+    for (const btn of Array.from(gridEl.querySelectorAll<HTMLButtonElement>(".comms-qp-chip"))) {
       btn.classList.toggle("is-offline", !roomIsLive);
       btn.setAttribute("aria-disabled", String(!roomIsLive));
     }
@@ -210,9 +192,7 @@ export function createQuickPingsDrawerController(
     toggleBtnEl.setAttribute("aria-expanded", String(expanded));
     toggleBtnEl.classList.toggle("active", expanded);
     toggleChevronWrap.innerHTML = "";
-    toggleChevronWrap.appendChild(
-      createUiIcon(expanded ? "chevronUp" : "chevronDown")
-    );
+    toggleChevronWrap.appendChild(createUiIcon(expanded ? "chevronUp" : "chevronDown"));
     drawerEl.classList.toggle("hidden", !expanded);
   };
 

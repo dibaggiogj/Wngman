@@ -1,8 +1,4 @@
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 import {
   THEMES,
   VIEWPORTS,
@@ -119,7 +115,9 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
 
     await expect(page.locator("#studio-workspace-header")).toBeVisible();
     await expect(page.locator("#studio-pack-name-readout")).toHaveText("FLEET STANDARD PACK");
-    await expect(page.locator("#studio-tab-panel")).toContainText("1 FOLDERS • 2 PDF / IMAGES • 1 QUICK REF CARDS");
+    await expect(page.locator("#studio-tab-panel")).toContainText(
+      "1 FOLDERS • 2 PDF / IMAGES • 1 QUICK REF CARDS"
+    );
 
     await page.click("#btn-studio-tab-tasks");
     await expect(page.locator("#studio-tab-panel")).toContainText("2 TASKS");
@@ -139,8 +137,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
     const storageTrace = await page.evaluate(async () => {
       const lsKeys = Object.keys(localStorage);
       const ssKeys = Object.keys(sessionStorage);
-      const dbs =
-        typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
+      const dbs = typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
       return {
         lsKeys,
         ssKeys,
@@ -208,9 +205,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
 
     const previewModal = page.locator('[data-modal-id="company-pack-preview-modal"]');
     await expect(previewModal).toBeVisible();
-    await expect(page.locator("#company-pack-preview-header")).toContainText(
-      "FLEET STANDARD PACK"
-    );
+    await expect(page.locator("#company-pack-preview-header")).toContainText("FLEET STANDARD PACK");
     await expect(page.locator("#company-pack-preview-diff")).toContainText(
       "+15 NEW • ~0 UPDATED • -0 RETIRED COMPANY ITEMS • 2 PERSONAL ITEMS UNTOUCHED"
     );
@@ -220,10 +215,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
     await page.click("#btn-company-pack-install");
     await expect(page.locator("#company-pack-complete-banner")).toBeVisible();
     await expectTouch44(page.locator("#btn-company-pack-done"), "DONE");
-    await expectTouch44(
-      page.locator("#btn-company-pack-activate-crew"),
-      "ACTIVATE CREW ACCESS"
-    );
+    await expectTouch44(page.locator("#btn-company-pack-activate-crew"), "ACTIVATE CREW ACCESS");
     await page.click("#btn-company-pack-done");
     await expect(previewModal).toHaveCount(0);
 
@@ -237,9 +229,9 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
       "EMERGENCY",
       "PERSONAL"
     ]);
-    await expect(
-      page.locator("#lib-phone-cat-tabs .lib-quick-cat-tab.active")
-    ).toHaveText("STATION");
+    await expect(page.locator("#lib-phone-cat-tabs .lib-quick-cat-tab.active")).toHaveText(
+      "STATION"
+    );
     // Station DFW shows DFW LINE CONTROL and hides ORD LINE CONTROL; 0 station-switcher controls
     await expect(page.locator("#lib-phone-table")).toContainText("DFW LINE CONTROL");
     await expect(page.locator("#lib-phone-table")).not.toContainText("ORD LINE CONTROL");
@@ -344,9 +336,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
 
     const phoneQrModal = page.locator('[data-modal-id="modal_import_phone_qr"]');
     await expect(phoneQrModal).toBeVisible();
-    await expect(page.locator("#qr-phone-links-preview-meta")).toContainText(
-      "EMERGENCY • KORD"
-    );
+    await expect(page.locator("#qr-phone-links-preview-meta")).toContainText("EMERGENCY • KORD");
     await page.click("#btn-qr-phone-links-import");
     await expect(phoneQrModal).toHaveCount(0);
 
@@ -371,9 +361,7 @@ test.describe("DownLock HUD Build Queue #16A — Zero-Trace #studio Foundation &
 
     const linksQrModal = page.locator('[data-modal-id="modal_import_links_qr"]');
     await expect(linksQrModal).toBeVisible();
-    await expect(page.locator("#qr-phone-links-preview-meta")).toContainText(
-      "EMERGENCY • ALL"
-    );
+    await expect(page.locator("#qr-phone-links-preview-meta")).toContainText("EMERGENCY • ALL");
     await page.click("#btn-qr-phone-links-import");
     await expect(linksQrModal).toHaveCount(0);
 

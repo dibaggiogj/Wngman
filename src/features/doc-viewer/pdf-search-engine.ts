@@ -164,8 +164,7 @@ export function buildIndexedPdfPage(
     const rawHeight = typeof raw.height === "number" ? raw.height : 0;
     const pdfHeight = rawHeight > 0 ? rawHeight : matrixHeight > 0 ? matrixHeight : 10;
     const rawWidth = typeof raw.width === "number" ? raw.width : 0;
-    const pdfWidth =
-      rawWidth > 0 ? rawWidth : Math.max(4, str.length * pdfHeight * 0.55);
+    const pdfWidth = rawWidth > 0 ? rawWidth : Math.max(4, str.length * pdfHeight * 0.55);
 
     spans.push({
       str,
@@ -207,11 +206,7 @@ export async function extractPdfDocumentSearchIndex(
       const textContent = await page.getTextContent();
       if (isCancelled()) return null;
 
-      const indexedPage = buildIndexedPdfPage(
-        pageNum,
-        textContent.items,
-        viewport
-      );
+      const indexedPage = buildIndexedPdfPage(pageNum, textContent.items, viewport);
       nonWhitespaceChars += indexedPage.fullText.replace(/\s+/g, "").length;
       pages.push(indexedPage);
     } finally {
@@ -252,10 +247,7 @@ export function findPdfSearchMatches(
       if (hitStart === -1) break;
       const hitEnd = hitStart + qLen;
 
-      while (
-        spanHint < page.spans.length &&
-        page.spans[spanHint]!.charEnd <= hitStart
-      ) {
+      while (spanHint < page.spans.length && page.spans[spanHint]!.charEnd <= hitStart) {
         spanHint += 1;
       }
 
@@ -266,9 +258,7 @@ export function findPdfSearchMatches(
         const overlapStart = Math.max(hitStart, span.charStart) - span.charStart;
         const overlapEnd = Math.min(hitEnd, span.charEnd) - span.charStart;
         if (overlapEnd > overlapStart) {
-          rects.push(
-            computeSpanSliceRect(span, page.viewport, overlapStart, overlapEnd)
-          );
+          rects.push(computeSpanSliceRect(span, page.viewport, overlapStart, overlapEnd));
         }
       }
 

@@ -7,9 +7,7 @@ export interface ZipBuildEntryInput {
   readonly compress: boolean;
 }
 
-export function executeZipBuildSync(
-  entries: readonly ZipBuildEntryInput[]
-): Uint8Array {
+export function executeZipBuildSync(entries: readonly ZipBuildEntryInput[]): Uint8Array {
   let rawTotal = 0;
   const zippable: Zippable = {};
   for (const item of entries) {

@@ -11,11 +11,7 @@ import {
   getCompanyEtopsPrefs,
   getCompanyRosterEntryByTail
 } from "@entities/profile/company-pack-prefs";
-import {
-  getHomeStation3,
-  getHomeStationIcao,
-  isCrewUnlocked
-} from "@entities/profile/store";
+import { getHomeStation3, getHomeStationIcao, isCrewUnlocked } from "@entities/profile/store";
 import {
   buildLiveBoardColumnHeaderRow,
   formatLiveBoardLocalStamp,
@@ -56,33 +52,17 @@ function renderLiveBoardSection(params: {
   readonly openEtopsByTail: ReadonlyMap<string, boolean>;
   readonly onOpenTail: (tail: string) => void;
 }): HTMLElement {
-  const {
-    areaLabel,
-    rows,
-    narrow,
-    showEtops,
-    openEtopsByTail,
-    onOpenTail
-  } = params;
+  const { areaLabel, rows, narrow, showEtops, openEtopsByTail, onOpenTail } = params;
   const sec = createDomEl("div", "live-board-section");
   sec.dataset.boardArea = areaLabel;
 
   const displayArea = areaLabel === "HGR" ? "HANGAR" : "LINE";
-  sec.appendChild(
-    createDomEl(
-      "div",
-      "live-board-section-head",
-      `${displayArea} (${rows.length})`
-    )
-  );
+  sec.appendChild(createDomEl("div", "live-board-section-head", `${displayArea} (${rows.length})`));
 
   const list = createDomEl("div", "live-board-list");
 
   for (const entry of rows) {
-    const row = createDomEl(
-      "div",
-      `live-board-row is-${entry.status.toLowerCase()}`
-    );
+    const row = createDomEl("div", `live-board-row is-${entry.status.toLowerCase()}`);
     row.dataset.tail = entry.tail;
     row.dataset.status = entry.status;
 
@@ -93,25 +73,18 @@ function renderLiveBoardSection(params: {
 
     const rowGrid = createDomEl("div", "live-board-row-grid");
 
-    const appendTextCell = (
-      cls: string,
-      colKey: string,
-      text: string
-    ): HTMLSpanElement => {
+    const appendTextCell = (cls: string, colKey: string, text: string): HTMLSpanElement => {
       const cell = createDomEl("span", `live-board-cell ${cls}`, text);
       cell.dataset.colKey = colKey;
       rowGrid.appendChild(cell);
       return cell;
     };
 
-    const isTailEtops =
-      showEtops && resolveTailEtopsForBoard(entry, openEtopsByTail);
+    const isTailEtops = showEtops && resolveTailEtopsForBoard(entry, openEtopsByTail);
     const tailCell = createDomEl("span", "live-board-cell is-col-tail live-board-tail");
     tailCell.dataset.colKey = "tail";
     tailCell.dataset.etops = String(isTailEtops);
-    tailCell.appendChild(
-      createDomEl("span", "live-board-tail-num", entry.tail)
-    );
+    tailCell.appendChild(createDomEl("span", "live-board-tail-num", entry.tail));
     if (isTailEtops) {
       const etBadge = createDomEl("span", "live-board-tail-et", "ET");
       etBadge.setAttribute("role", "img");
@@ -129,17 +102,11 @@ function renderLiveBoardSection(params: {
     const gateCell = createDomEl("span", "live-board-cell is-col-gate");
     gateCell.dataset.colKey = "gate";
     gateCell.appendChild(
-      createDomEl(
-        "span",
-        "live-board-gate-text",
-        formatLiveBoardTelemetryCell(entry.gate)
-      )
+      createDomEl("span", "live-board-gate-text", formatLiveBoardTelemetryCell(entry.gate))
     );
     const seamArrow = createDomEl("span", "live-board-seam-arrow");
     seamArrow.setAttribute("aria-hidden", "true");
-    seamArrow.appendChild(
-      createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" })
-    );
+    seamArrow.appendChild(createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" }));
     gateCell.appendChild(seamArrow);
     rowGrid.appendChild(gateCell);
     appendTextCell("is-col-ron", "ron", stripLiveBoardRonPrefix(entry.ron));
@@ -147,22 +114,14 @@ function renderLiveBoardSection(params: {
     const etaCell = createDomEl("span", "live-board-cell is-col-eta");
     etaCell.dataset.colKey = "eta";
     etaCell.appendChild(
-      createDomEl(
-        "span",
-        "live-board-eta-text",
-        formatLiveBoardTelemetryCell(entry.eta)
-      )
+      createDomEl("span", "live-board-eta-text", formatLiveBoardTelemetryCell(entry.eta))
     );
     rowGrid.appendChild(etaCell);
 
     const crewLine = createDomEl(
       "div",
       "live-board-crew-box",
-      formatLiveBoardCrewSummary(
-        entry.crewNames,
-        entry.crewCount,
-        narrow ? 2 : 3
-      )
+      formatLiveBoardCrewSummary(entry.crewNames, entry.crewCount, narrow ? 2 : 3)
     );
     openBtn.append(rowGrid, crewLine);
     row.appendChild(openBtn);
@@ -190,24 +149,14 @@ export function renderLiveBoardDom(
 
   if (!isCrewUnlocked()) {
     params.onEntryCountChange?.(0);
-    const promptBox = createDomEl(
-      "div",
-      "empty-note live-board-unlock-prompt dl-home-spine"
-    );
+    const promptBox = createDomEl("div", "empty-note live-board-unlock-prompt dl-home-spine");
     promptBox.id = "live-board-unlock-prompt";
 
     const msgEl = createDomEl("div");
-    setTwoDisplayHeading(
-      msgEl,
-      "UNLOCK CREW ACCESS",
-      "TO VIEW LIVE BOARD",
-      " "
-    );
+    setTwoDisplayHeading(msgEl, "UNLOCK CREW ACCESS", "TO VIEW LIVE BOARD", " ");
 
-    const goLobbiesBtn = createDomBtn(
-      "btn-secondary btn-xs live-board-unlock-btn",
-      undefined,
-      () => emitAppEvent("navigate", { page: "lobbies" })
+    const goLobbiesBtn = createDomBtn("btn-secondary btn-xs live-board-unlock-btn", undefined, () =>
+      emitAppEvent("navigate", { page: "lobbies" })
     );
     goLobbiesBtn.id = "btn-live-board-go-lobbies";
     setNonDanglingText(goLobbiesBtn, "OPEN CREW LOBBIES");
@@ -220,8 +169,7 @@ export function renderLiveBoardDom(
   const sta3 = getHomeStation3() || "STA";
   const stationRaw = getHomeStationIcao() || sta3;
   const offlineNow =
-    (typeof navigator !== "undefined" && !navigator.onLine) ||
-    params.usingOfflineCache;
+    (typeof navigator !== "undefined" && !navigator.onLine) || params.usingOfflineCache;
 
   const topBar = createDomEl("div", "live-board-topbar dl-home-spine");
   topBar.dataset.singleRow = "true";
@@ -258,16 +206,12 @@ export function renderLiveBoardDom(
   rootEl.appendChild(topBar);
 
   const narrow = isCompactDisplayViewport();
-  const compactGate =
-    typeof window !== "undefined" ? window.innerWidth <= 480 : narrow;
+  const compactGate = typeof window !== "undefined" ? window.innerWidth <= 480 : narrow;
   const { line, hgr } = partitionAndSortLiveBoard(params.currentEntries);
   params.onEntryCountChange?.(line.length + hgr.length);
 
   if (line.length === 0 && hgr.length === 0) {
-    const emptyEl = createDomEl(
-      "div",
-      "empty-note live-board-empty dl-home-spine"
-    );
+    const emptyEl = createDomEl("div", "empty-note live-board-empty dl-home-spine");
     setTwoDisplayHeading(
       emptyEl,
       `NO ACTIVE AIRCRAFT AT ${sta3}`,

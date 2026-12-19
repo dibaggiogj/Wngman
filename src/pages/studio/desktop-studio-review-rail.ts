@@ -72,12 +72,7 @@ export function buildStudioReviewQueueRail(
     onSelectItem
   } = options;
 
-  const rail = studioEl(
-    "aside",
-    "studio-review-queue-rail",
-    undefined,
-    "studio-review-queue-rail"
-  );
+  const rail = studioEl("aside", "studio-review-queue-rail", undefined, "studio-review-queue-rail");
 
   const g2Summary = studioEl("div", "studio-review-g2-summary");
   g2Summary.append(
@@ -103,18 +98,9 @@ export function buildStudioReviewQueueRail(
     sectionCounts.set(it.section, (sectionCounts.get(it.section) ?? 0) + 1);
   }
 
-  const sectionSelect = studioEl(
-    "select",
-    "slashed-nums",
-    undefined,
-    "sel-studio-review-section"
-  );
+  const sectionSelect = studioEl("select", "slashed-nums", undefined, "sel-studio-review-section");
   sectionSelect.setAttribute("aria-label", "PACK SECTION FILTER");
-  const allOpt = studioEl(
-    "option",
-    undefined,
-    `ALL SECTIONS (${diff.items.length})`
-  );
+  const allOpt = studioEl("option", undefined, `ALL SECTIONS (${diff.items.length})`);
   allOpt.value = "all";
   sectionSelect.appendChild(allOpt);
   for (const sec of STUDIO_REVIEW_SECTION_ORDER) {
@@ -150,9 +136,7 @@ export function buildStudioReviewQueueRail(
   ] as const) {
     const chip = studioBtn(
       lbl,
-      activeStatusFilter === id
-        ? "studio-review-filter-chip active"
-        : "studio-review-filter-chip",
+      activeStatusFilter === id ? "studio-review-filter-chip active" : "studio-review-filter-chip",
       () => {
         if (activeStatusFilter === id) return;
         onChangeStatusFilter(id);
@@ -172,10 +156,7 @@ export function buildStudioReviewQueueRail(
     "btn-studio-review-prev"
   );
   prevBtn.disabled = activeIndex <= 0;
-  prevBtn.append(
-    createReviewHorizChevronSvg("left"),
-    document.createTextNode("PREV")
-  );
+  prevBtn.append(createReviewHorizChevronSvg("left"), document.createTextNode("PREV"));
 
   const nextBtn = studioBtn(
     "",
@@ -184,10 +165,7 @@ export function buildStudioReviewQueueRail(
     "btn-studio-review-next"
   );
   nextBtn.disabled = activeIndex < 0 || activeIndex >= filteredItems.length - 1;
-  nextBtn.append(
-    document.createTextNode("NEXT"),
-    createReviewHorizChevronSvg("right")
-  );
+  nextBtn.append(document.createTextNode("NEXT"), createReviewHorizChevronSvg("right"));
   stepperBar.append(prevBtn, nextBtn);
   rail.appendChild(stepperBar);
 

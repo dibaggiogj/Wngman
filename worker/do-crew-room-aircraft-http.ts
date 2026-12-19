@@ -74,9 +74,15 @@ export async function handleCrewRoomAircraftHttp(
     if (!parsedAc.ok) return errorJson(parsedAc.error, parsedAc.code, 400);
 
     const now = Date.now();
-    const groupId = String(body.groupId ?? "DEFAULT").trim().toUpperCase();
-    const station = String(body.station ?? "").trim().toUpperCase();
-    const pinnedTail = String(body.tail ?? "").trim().toUpperCase();
+    const groupId = String(body.groupId ?? "DEFAULT")
+      .trim()
+      .toUpperCase();
+    const station = String(body.station ?? "")
+      .trim()
+      .toUpperCase();
+    const pinnedTail = String(body.tail ?? "")
+      .trim()
+      .toUpperCase();
     const cur = host.getAcState();
     const reopenedOrCreated = !cur.tail || Boolean(cur.closed);
 
@@ -186,7 +192,10 @@ export async function handleCrewRoomAircraftHttp(
     } else if (cur.tail) {
       const ensured = host.ensureOpenTurnState(cur) ?? cur;
       const activeTurn = typeof ensured.turnId === "string" ? ensured.turnId.trim() : "";
-      if (closedHistory.includes(patchTurn) || (activeTurn && (!patchTurn || patchTurn !== activeTurn))) {
+      if (
+        closedHistory.includes(patchTurn) ||
+        (activeTurn && (!patchTurn || patchTurn !== activeTurn))
+      ) {
         return jsonResponse(
           {
             error: "STALE OR MISMATCHED AIRCRAFT TURN",
@@ -199,9 +208,15 @@ export async function handleCrewRoomAircraftHttp(
     }
 
     const meta = host.getRoomMeta();
-    const groupId = String(body.groupId || meta?.groupId || "DEFAULT").trim().toUpperCase();
-    const station = String(body.station || meta?.station || cur.stationIcao || "").trim().toUpperCase();
-    const pinnedTail = String(body.tail || cur.tail || "").trim().toUpperCase();
+    const groupId = String(body.groupId || meta?.groupId || "DEFAULT")
+      .trim()
+      .toUpperCase();
+    const station = String(body.station || meta?.station || cur.stationIcao || "")
+      .trim()
+      .toUpperCase();
+    const pinnedTail = String(body.tail || cur.tail || "")
+      .trim()
+      .toUpperCase();
 
     const baseState = cur.closed ? {} : (host.ensureOpenTurnState(cur) ?? cur);
     const next = mergeStoredAircraftSnapshot({
@@ -250,7 +265,8 @@ export async function handleCrewRoomAircraftHttp(
       return errorJson("TURN ID REQUIRED TO CLOSE AIRCRAFT", "MISSING_TURN_ID", 400);
     }
     const ensuredOpen = !cur.closed && cur.tail ? (host.ensureOpenTurnState(cur) ?? cur) : cur;
-    const curTurn = typeof ensuredOpen.turnId === "string" ? ensuredOpen.turnId.trim().slice(0, 64) : "";
+    const curTurn =
+      typeof ensuredOpen.turnId === "string" ? ensuredOpen.turnId.trim().slice(0, 64) : "";
     if (!ensuredOpen.closed && curTurn && reqTurn !== curTurn) {
       return jsonResponse({ ok: true, ignoredStaleTurn: true, aircraft: ensuredOpen });
     }
@@ -282,15 +298,23 @@ export async function handleCrewRoomAircraftHttp(
       ...(nextClosedHistory.length > 0 ? { closedTurnIds: nextClosedHistory } : {}),
       timers: [],
       closed: true,
-      closedBy: String(body.actorName ?? "CREW").toUpperCase().slice(0, 32),
+      closedBy: String(body.actorName ?? "CREW")
+        .toUpperCase()
+        .slice(0, 32),
       closedAt: Date.now()
     };
     host.setAcState(closedState);
 
     const meta = host.getRoomMeta();
-    const groupId = String(body.groupId || meta?.groupId || "DEFAULT").trim().toUpperCase();
-    const station = String(body.station || meta?.station || cur.stationIcao || "").trim().toUpperCase();
-    const tail = String(body.tail || cur.tail || "").trim().toUpperCase();
+    const groupId = String(body.groupId || meta?.groupId || "DEFAULT")
+      .trim()
+      .toUpperCase();
+    const station = String(body.station || meta?.station || cur.stationIcao || "")
+      .trim()
+      .toUpperCase();
+    const tail = String(body.tail || cur.tail || "")
+      .trim()
+      .toUpperCase();
     await host.removeLiveBoard(groupId, station, tail, resolvedTurn);
 
     host.broadcastJson({

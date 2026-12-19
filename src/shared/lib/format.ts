@@ -1,19 +1,9 @@
-import {
-  COMMON_STATIONS_3,
-  NON_K_US_ICAO_MAP,
-  STATION_TIMEZONES
-} from "@shared/config/constants";
+import { COMMON_STATIONS_3, NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
 
 export type OsPlatformKind = "ipados" | "ios" | "android" | "desktop";
 
 export type DetectedBrowserFamily =
-  | "samsung"
-  | "firefox"
-  | "edge"
-  | "brave"
-  | "chrome"
-  | "safari"
-  | "generic";
+  "samsung" | "firefox" | "edge" | "brave" | "chrome" | "safari" | "generic";
 
 export interface DevicePlatformInfo {
   readonly os: OsPlatformKind;
@@ -56,8 +46,7 @@ function rememberLearnedNonKIcao(sta3: string, icao4: string): void {
   learnedNonKIcaoBySta3.set(sta3, icao4);
 }
 
-export const isStudioHashRoute = (rawHash: string): boolean =>
-  /^#\/?studio$/i.test(rawHash.trim());
+export const isStudioHashRoute = (rawHash: string): boolean => /^#\/?studio$/i.test(rawHash.trim());
 
 export const isPortalHashRoute = (rawHash: string): boolean =>
   /^#\/?portal(?:\?|$)/i.test(rawHash.trim());
@@ -94,7 +83,10 @@ export function makeId(prefix = "id"): string {
  * (e.g., KDAL -> DAL, PANC -> ANC, PHNL -> HNL, TJSJ -> SJU).
  */
 export function normalizeStation3(raw: string): string {
-  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
   if (clean.length < 3) return "";
   if (clean.length === 3) return clean;
 
@@ -120,7 +112,10 @@ export function normalizeStation3(raw: string): string {
  * flight/weather/room routing (e.g., DAL -> KDAL, ANC -> PANC, CYYZ -> CYYZ, EGLL -> EGLL).
  */
 export function toIcaoStation(raw: string): string {
-  const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  const clean = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
   if (clean.length < 3) return "";
   if (clean.length >= 4) return clean.slice(0, 4);
 
@@ -196,8 +191,14 @@ export function formatIsoDateTime24(tsMs: number, timeZone?: string): string {
     const hh = get("hour") === "24" ? "00" : get("hour");
     return `${get("year")}-${get("month")}-${get("day")} ${hh}:${get("minute")}`;
   } catch {
-    const yyyy = String(timeZone === "UTC" ? date.getUTCFullYear() : date.getFullYear()).padStart(4, "0");
-    const mm = String((timeZone === "UTC" ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, "0");
+    const yyyy = String(timeZone === "UTC" ? date.getUTCFullYear() : date.getFullYear()).padStart(
+      4,
+      "0"
+    );
+    const mm = String((timeZone === "UTC" ? date.getUTCMonth() : date.getMonth()) + 1).padStart(
+      2,
+      "0"
+    );
     const dd = String(timeZone === "UTC" ? date.getUTCDate() : date.getDate()).padStart(2, "0");
     return `${yyyy}-${mm}-${dd} ${formatTime24(tsMs, timeZone)}`;
   }
@@ -270,10 +271,7 @@ const SMART_DOUBLE_QUOTE_RE = /[\u201c\u201d\u2033]/g;
 const SMART_SINGLE_QUOTE_RE = /[\u2018\u2019]/g;
 const ALL_SMART_QUOTE_RE = /[\u2018\u2019\u201c\u201d\u2033]/g;
 
-export function normalizeSmartInputText(
-  raw: string,
-  preserveInchDoubleQuote = false
-): string {
+export function normalizeSmartInputText(raw: string, preserveInchDoubleQuote = false): string {
   const dashed = raw.replace(SMART_DASH_RE, "-");
   return preserveInchDoubleQuote
     ? dashed.replace(SMART_DOUBLE_QUOTE_RE, '"').replace(SMART_SINGLE_QUOTE_RE, "")
@@ -348,12 +346,10 @@ export function detectDevicePlatform(): DevicePlatformInfo {
   }
 
   const ua = navigator.userAgent || "";
-  const navPlatform =
-    typeof navigator.platform === "string" ? navigator.platform : "";
+  const navPlatform = typeof navigator.platform === "string" ? navigator.platform : "";
   const maxTouch = navigator.maxTouchPoints || 0;
   const isIpad =
-    /iPad/i.test(ua) ||
-    ((/Macintosh/i.test(ua) || navPlatform === "MacIntel") && maxTouch > 1);
+    /iPad/i.test(ua) || ((/Macintosh/i.test(ua) || navPlatform === "MacIntel") && maxTouch > 1);
   const isIphoneOrIpod = /iPhone|iPod/i.test(ua);
   const isIos = isIpad || isIphoneOrIpod;
   const isAndroid = !isIos && /Android/i.test(ua);
@@ -366,13 +362,7 @@ export function detectDevicePlatform(): DevicePlatformInfo {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(display-mode: standalone)").matches;
 
-  const os: OsPlatformKind = isIpad
-    ? "ipados"
-    : isIos
-      ? "ios"
-      : isAndroid
-        ? "android"
-        : "desktop";
+  const os: OsPlatformKind = isIpad ? "ipados" : isIos ? "ios" : isAndroid ? "android" : "desktop";
 
   return {
     os,
@@ -422,9 +412,7 @@ export async function readBlobBytesCompat(blob: Blob | File): Promise<Uint8Array
     const reader = new FileReader();
     reader.onload = (): void => {
       resolve(
-        reader.result instanceof ArrayBuffer
-          ? new Uint8Array(reader.result)
-          : new Uint8Array(0)
+        reader.result instanceof ArrayBuffer ? new Uint8Array(reader.result) : new Uint8Array(0)
       );
     };
     reader.onerror = (): void => {

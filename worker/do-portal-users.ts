@@ -15,11 +15,7 @@ import {
   generatePortalTotpSecretBase32,
   hashPortalInviteToken
 } from "./portal-crypto";
-import type {
-  PortalAuthProvider,
-  PortalRole,
-  PortalUserStatus
-} from "./types";
+import type { PortalAuthProvider, PortalRole, PortalUserStatus } from "./types";
 
 const PORTAL_LOGIN_MAX_FAILS = 5;
 const PORTAL_LOCKOUT_MS = 15 * 60 * 1000;
@@ -123,10 +119,7 @@ export interface PortalUserOpsContext {
   readonly listOrgSpaceIds: (orgId: string) => string[];
 }
 
-export function queryPortalUserById(
-  sql: SqlStorage,
-  userId: string
-): PortalUserSqlRow | undefined {
+export function queryPortalUserById(sql: SqlStorage, userId: string): PortalUserSqlRow | undefined {
   return sql
     .exec<PortalUserSqlRow>("SELECT * FROM portal_users WHERE user_id = ?", userId)
     .toArray()[0];
@@ -259,20 +252,45 @@ export async function executeInspectPortalInvite(
     .exec<PortalUserSqlRow>("SELECT * FROM portal_users WHERE invite_token_hash = ? LIMIT 1", hash)
     .toArray()[0];
   if (!row || !row.invite_token_hash || !timingSafeEqualStrings(row.invite_token_hash, hash)) {
-    return { ok: false, status: 403, code: "INVITE_INVALID", error: "INVALID OR ALREADY-USED PORTAL INVITE LINK" };
+    return {
+      ok: false,
+      status: 403,
+      code: "INVITE_INVALID",
+      error: "INVALID OR ALREADY-USED PORTAL INVITE LINK"
+    };
   }
   if (row.status === "DISABLED" || nowMs > row.invite_expires_at) {
-    return { ok: false, status: 403, code: "INVITE_EXPIRED", error: "PORTAL INVITE LINK HAS EXPIRED — REQUEST A FRESH INVITE" };
+    return {
+      ok: false,
+      status: 403,
+      code: "INVITE_EXPIRED",
+      error: "PORTAL INVITE LINK HAS EXPIRED — REQUEST A FRESH INVITE"
+    };
   }
   const orgRow = ctx.getOrgRow(row.org_id);
   if (!orgRow || orgRow.status !== "ACTIVE") {
-    return { ok: false, status: 403, code: "ORG_SUSPENDED", error: "ORGANIZATION ACCESS IS CURRENTLY SUSPENDED" };
+    return {
+      ok: false,
+      status: 403,
+      code: "ORG_SUSPENDED",
+      error: "ORGANIZATION ACCESS IS CURRENTLY SUSPENDED"
+    };
   }
-  const totpBytes = await decryptAesGcmAtRest(row.totp_secret_enc, aesKey, buildTotpAad(row.org_id, row.user_id));
+  const totpBytes = await decryptAesGcmAtRest(
+    row.totp_secret_enc,
+    aesKey,
+    buildTotpAad(row.org_id, row.user_id)
+  );
   const totpSecretBase32 = new TextDecoder().decode(totpBytes);
   totpBytes.fill(0);
   const otpauthUri = `otpauth://totp/${encodeURIComponent(`DownLock HUD:${row.email}`)}?secret=${totpSecretBase32}&issuer=${encodeURIComponent("DownLock HUD Portal")}&algorithm=SHA1&digits=6&period=30`;
-  return { ok: true, user: formatPortalUserDto(row), orgName: orgRow.name, totpSecretBase32, otpauthUri };
+  return {
+    ok: true,
+    user: formatPortalUserDto(row),
+    orgName: orgRow.name,
+    totpSecretBase32,
+    otpauthUri
+  };
 }
 
 export async function executeAcceptPortalInvite(
@@ -293,9 +311,18 @@ export async function executeAcceptPortalInvite(
   const now = params.nowMs ?? Date.now();
   const inspected = await executeInspectPortalInvite(ctx, params.inviteToken, params.aesKey, now);
   if (!inspected.ok) return inspected;
-  const totpStep = await verifyTotpCodeReturningStep(params.totpCode, inspected.totpSecretBase32, now);
+  const totpStep = await verifyTotpCodeReturningStep(
+    params.totpCode,
+    inspected.totpSecretBase32,
+    now
+  );
   if (totpStep === null) {
-    return { ok: false, status: 403, code: "PORTAL_TOTP_INVALID", error: "INVALID 6-DIGIT AUTHENTICATOR CODE" };
+    return {
+      ok: false,
+      status: 403,
+      code: "PORTAL_TOTP_INVALID",
+      error: "INVALID 6-DIGIT AUTHENTICATOR CODE"
+    };
   }
   const row = queryPortalUserById(ctx.sql, inspected.user.userId)!;
   const passHash = await hashAdminPasswordPbkdf2(params.password);
@@ -352,16 +379,35 @@ export async function executeAuthenticatePortalUser(
   const now = params.nowMs ?? Date.now();
   const row = queryPortalUserByEmail(ctx.sql, params.email);
   if (!row || row.status !== "ACTIVE" || !row.password_hash || !row.totp_secret_enc) {
-    return { ok: false, status: 403, code: "PORTAL_AUTH_FAILED", error: "INVALID CORPORATE CREDENTIALS OR AUTHENTICATOR CODE" };
+    return {
+      ok: false,
+      status: 403,
+      code: "PORTAL_AUTH_FAILED",
+      error: "INVALID CORPORATE CREDENTIALS OR AUTHENTICATOR CODE"
+    };
   }
   if (row.locked_until > now) {
-    return { ok: false, status: 429, code: "RATE_LIMITED", error: "TOO MANY PORTAL LOGIN FAILURES — WAIT 15 MINUTES" };
+    return {
+      ok: false,
+      status: 429,
+      code: "RATE_LIMITED",
+      error: "TOO MANY PORTAL LOGIN FAILURES — WAIT 15 MINUTES"
+    };
   }
   const orgRow = ctx.getOrgRow(row.org_id);
   if (!orgRow || orgRow.status !== "ACTIVE") {
-    return { ok: false, status: 403, code: "ORG_SUSPENDED", error: "ORGANIZATION PORTAL ACCESS IS SUSPENDED" };
+    return {
+      ok: false,
+      status: 403,
+      code: "ORG_SUSPENDED",
+      error: "ORGANIZATION PORTAL ACCESS IS SUSPENDED"
+    };
   }
-  const totpBytes = await decryptAesGcmAtRest(row.totp_secret_enc, params.aesKey, buildTotpAad(row.org_id, row.user_id));
+  const totpBytes = await decryptAesGcmAtRest(
+    row.totp_secret_enc,
+    params.aesKey,
+    buildTotpAad(row.org_id, row.user_id)
+  );
   const totpSecretBase32 = new TextDecoder().decode(totpBytes);
   totpBytes.fill(0);
 
@@ -380,11 +426,26 @@ export async function executeAuthenticatePortalUser(
       row.user_id
     );
     return lockedUntil > 0
-      ? { ok: false, status: 429, code: "RATE_LIMITED", error: "TOO MANY PORTAL LOGIN FAILURES — WAIT 15 MINUTES" }
-      : { ok: false, status: 403, code: "PORTAL_AUTH_FAILED", error: "INVALID CORPORATE CREDENTIALS OR AUTHENTICATOR CODE" };
+      ? {
+          ok: false,
+          status: 429,
+          code: "RATE_LIMITED",
+          error: "TOO MANY PORTAL LOGIN FAILURES — WAIT 15 MINUTES"
+        }
+      : {
+          ok: false,
+          status: 403,
+          code: "PORTAL_AUTH_FAILED",
+          error: "INVALID CORPORATE CREDENTIALS OR AUTHENTICATOR CODE"
+        };
   }
   if (totpStep <= row.last_totp_step) {
-    return { ok: false, status: 403, code: "PORTAL_TOTP_REPLAYED", error: "AUTHENTICATOR CODE ALREADY USED — WAIT FOR NEXT 30S CODE" };
+    return {
+      ok: false,
+      status: 403,
+      code: "PORTAL_TOTP_REPLAYED",
+      error: "AUTHENTICATOR CODE ALREADY USED — WAIT FOR NEXT 30S CODE"
+    };
   }
   ctx.sql.exec(
     "UPDATE portal_users SET last_totp_step = ?, fail_count = 0, locked_until = 0, updated_at = ? WHERE user_id = ?",
@@ -422,21 +483,45 @@ export function executeUpdateUserByOrgAdmin(
     return { ok: false, status: 404, code: "USER_NOT_FOUND", error: "PORTAL USER NOT FOUND" };
   }
   const nextRole = params.role ?? (cur.role as PortalRole);
-  const nextStatus = params.status ?? (cur.status === "INVITED" ? "INVITED" : (cur.status as "ACTIVE" | "DISABLED"));
-  if (cur.role === "ORG_ADMIN" && cur.status === "ACTIVE" && (nextRole !== "ORG_ADMIN" || nextStatus !== "ACTIVE")) {
-    const activeAdmins = listPortalOrgUsers(ctx.sql, params.orgId).filter((u) => u.role === "ORG_ADMIN" && u.status === "ACTIVE");
+  const nextStatus =
+    params.status ?? (cur.status === "INVITED" ? "INVITED" : (cur.status as "ACTIVE" | "DISABLED"));
+  if (
+    cur.role === "ORG_ADMIN" &&
+    cur.status === "ACTIVE" &&
+    (nextRole !== "ORG_ADMIN" || nextStatus !== "ACTIVE")
+  ) {
+    const activeAdmins = listPortalOrgUsers(ctx.sql, params.orgId).filter(
+      (u) => u.role === "ORG_ADMIN" && u.status === "ACTIVE"
+    );
     if (activeAdmins.length <= 1) {
-      return { ok: false, status: 409, code: "LAST_ORG_ADMIN_REQUIRED", error: "AT LEAST ONE ACTIVE ORG_ADMIN MUST REMAIN ASSIGNED" };
+      return {
+        ok: false,
+        status: 409,
+        code: "LAST_ORG_ADMIN_REQUIRED",
+        error: "AT LEAST ONE ACTIVE ORG_ADMIN MUST REMAIN ASSIGNED"
+      };
     }
   }
   const orgSpaceSet = new Set(ctx.listOrgSpaceIds(params.orgId));
   const curSpaces = parsePortalSpaceIdArray(cur.assigned_space_ids_json);
-  const nextSpaces = nextRole === "STATION_ADMIN"
-    ? (params.assignedSpaceIds !== undefined ? params.assignedSpaceIds : curSpaces).filter((id) => orgSpaceSet.has(id))
-    : [];
-  const nextDisplay = params.displayName !== undefined ? params.displayName.trim().toUpperCase().slice(0, 80) : cur.display_name;
-  const nextEmp = params.employeeNumber !== undefined ? params.employeeNumber.trim().toUpperCase().slice(0, 32) : cur.employee_number;
-  const shouldRevoke = nextRole !== cur.role || nextStatus !== cur.status || JSON.stringify(nextSpaces) !== JSON.stringify(curSpaces);
+  const nextSpaces =
+    nextRole === "STATION_ADMIN"
+      ? (params.assignedSpaceIds !== undefined ? params.assignedSpaceIds : curSpaces).filter((id) =>
+          orgSpaceSet.has(id)
+        )
+      : [];
+  const nextDisplay =
+    params.displayName !== undefined
+      ? params.displayName.trim().toUpperCase().slice(0, 80)
+      : cur.display_name;
+  const nextEmp =
+    params.employeeNumber !== undefined
+      ? params.employeeNumber.trim().toUpperCase().slice(0, 32)
+      : cur.employee_number;
+  const shouldRevoke =
+    nextRole !== cur.role ||
+    nextStatus !== cur.status ||
+    JSON.stringify(nextSpaces) !== JSON.stringify(curSpaces);
 
   ctx.sql.exec(
     `UPDATE portal_users
@@ -485,8 +570,15 @@ export async function executeBreakGlassResetUser(
     return { ok: false, status: 404, code: "USER_NOT_FOUND", error: "PORTAL USER NOT FOUND" };
   }
   if (params.action === "DISABLE" || params.action === "ENABLE") {
-    const nextSt = params.action === "DISABLE" ? "DISABLED" : cur.password_hash ? "ACTIVE" : "INVITED";
-    ctx.sql.exec("UPDATE portal_users SET status = ?, session_version = ?, updated_at = ? WHERE user_id = ?", nextSt, cur.session_version + 1, now, cur.user_id);
+    const nextSt =
+      params.action === "DISABLE" ? "DISABLED" : cur.password_hash ? "ACTIVE" : "INVITED";
+    ctx.sql.exec(
+      "UPDATE portal_users SET status = ?, session_version = ?, updated_at = ? WHERE user_id = ?",
+      nextSt,
+      cur.session_version + 1,
+      now,
+      cur.user_id
+    );
     appendOrgAuditEvent({
       sql: ctx.sql,
       orgId: params.orgId,
@@ -529,5 +621,9 @@ export async function executeBreakGlassResetUser(
     meta: { email: cur.email },
     nowMs: now
   });
-  return { ok: true, user: formatPortalUserDto(queryPortalUserById(ctx.sql, cur.user_id)!), inviteToken };
+  return {
+    ok: true,
+    user: formatPortalUserDto(queryPortalUserById(ctx.sql, cur.user_id)!),
+    inviteToken
+  };
 }

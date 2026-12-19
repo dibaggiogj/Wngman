@@ -44,8 +44,7 @@ export function syncVisualViewportVars(): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   const root = document.documentElement;
   const vv = window.visualViewport;
-  const layoutH =
-    window.innerHeight || root.clientHeight || (vv ? vv.height : 0);
+  const layoutH = window.innerHeight || root.clientHeight || (vv ? vv.height : 0);
   if (!vv || !(vv.height > 0)) {
     root.style.removeProperty("--vvh");
     root.style.setProperty("--vv-kb-inset", "0px");
@@ -54,10 +53,7 @@ export function syncVisualViewportVars(): void {
   }
 
   const vvhPx = Math.max(120, Math.round(vv.height));
-  const kbInsetPx = Math.max(
-    0,
-    Math.round(layoutH - vv.height - (vv.offsetTop || 0))
-  );
+  const kbInsetPx = Math.max(0, Math.round(layoutH - vv.height - (vv.offsetTop || 0)));
   const kbOpen = kbInsetPx >= SOFT_KEYBOARD_MIN_INSET_PX;
   if (kbOpen) {
     root.style.setProperty("--vvh", `${vvhPx}px`);

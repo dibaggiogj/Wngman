@@ -130,11 +130,7 @@ export function installMockCloudflareEdgeCache(
   >();
 
   const toKey = (req: RequestInfo | URL): string =>
-    typeof req === "string"
-      ? req
-      : req instanceof URL
-        ? req.toString()
-        : req.url;
+    typeof req === "string" ? req : req instanceof URL ? req.toString() : req.url;
 
   const mockDefaultCache = {
     match: async (req: RequestInfo | URL): Promise<Response | undefined> => {
@@ -229,14 +225,8 @@ export async function createStatefulWorkerEnv(options?: {
     hubLiveBoardReads: 0
   };
   const hubsByName = new Map<string, StationHubDO>();
-  const roomsByName = new Map<
-    string,
-    { do: CrewRoomDO; inspect: InspectableDoState }
-  >();
-  const spacesByName = new Map<
-    string,
-    { do: CrewSpaceDO; inspect: InspectableDoState }
-  >();
+  const roomsByName = new Map<string, { do: CrewRoomDO; inspect: InspectableDoState }>();
+  const spacesByName = new Map<string, { do: CrewSpaceDO; inspect: InspectableDoState }>();
   let adminDoInstance: GlobalAdminDO | null = null;
   let adminInspect: InspectableDoState | null = null;
   const envHolder: { current: WorkerEnv | null } = { current: null };
@@ -330,16 +320,12 @@ export async function createStatefulWorkerEnv(options?: {
     ADMIN_JWT_SECRET: options?.adminJwtSecret ?? TEST_ADMIN_JWT_SECRET,
     PORTAL_JWT_SECRET: options?.portalJwtSecret ?? TEST_PORTAL_JWT_SECRET,
     SSO_ENCRYPTION_KEY: options?.ssoEncryptionKey ?? TEST_SSO_ENCRYPTION_KEY,
-    ...(options?.postmarkServerToken
-      ? { POSTMARK_SERVER_TOKEN: options.postmarkServerToken }
-      : {}),
+    ...(options?.postmarkServerToken ? { POSTMARK_SERVER_TOKEN: options.postmarkServerToken } : {}),
     CREW_INVITE_CODE: options?.crewInviteCode ?? TEST_CREW_CODE,
     ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",
     ADMIN_PASSWORD_HASH: passwordHash,
     ADMIN_TOTP_SECRET: TEST_TOTP_BASE32,
-    ...(options?.aeroDataBoxApiKey
-      ? { AERODATABOX_API_KEY: options.aeroDataBoxApiKey }
-      : {})
+    ...(options?.aeroDataBoxApiKey ? { AERODATABOX_API_KEY: options.aeroDataBoxApiKey } : {})
   };
   envHolder.current = env;
 

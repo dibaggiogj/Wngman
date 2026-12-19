@@ -22,11 +22,7 @@ import type {
   StudioWorkspacePack
 } from "@pages/studio/studio-state";
 import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
-import {
-  makeId,
-  readBlobBytesCompat,
-  sha256Hex
-} from "@shared/lib/format";
+import { makeId, readBlobBytesCompat, sha256Hex } from "@shared/lib/format";
 import { truncateFileNamePreservingExt } from "@shared/lib/media-file";
 
 /**
@@ -90,8 +86,7 @@ export async function loadStudioPackFromWebkitDirectoryFiles(
     const f = fileList[i];
     if (!f) continue;
     const rel = (
-      (f as File & { readonly webkitRelativePath?: string })
-        .webkitRelativePath || f.name
+      (f as File & { readonly webkitRelativePath?: string }).webkitRelativePath || f.name
     )
       .replace(/\\/g, "/")
       .split("/")
@@ -114,8 +109,7 @@ export function serializeStudioPackToFolderTextFiles(
 ): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   const hasCompanyProfile =
-    pack.companyProfile.companyFleets.length > 0 ||
-    pack.companyProfile.carrierFilter !== null;
+    pack.companyProfile.companyFleets.length > 0 || pack.companyProfile.carrierFilter !== null;
   out["studio.json"] = JSON.stringify(
     serializeStudioJsonConfig({
       schema: "downlock_studio_v1",
@@ -152,9 +146,7 @@ export function serializeStudioPackToFolderTextFiles(
   return out;
 }
 
-export function computeStudioTotalPackBytes(
-  pack: StudioWorkspacePack
-): number {
+export function computeStudioTotalPackBytes(pack: StudioWorkspacePack): number {
   return pack.documents.reduce((sum, doc) => sum + doc.fileSize, 0);
 }
 
@@ -171,22 +163,14 @@ export async function ingestStudioBinaryFile(
   if (bytes.byteLength === 0 || bytes.byteLength > LIMITS.MAX_DOC_BYTES) {
     throw new Error("FILE MUST BE BETWEEN 1 BYTE AND 15 MB");
   }
-  if (
-    computeStudioTotalPackBytes(pack) + bytes.byteLength >
-    BACKUP_LIMITS.MAX_ZIP_ARCHIVE_BYTES
-  ) {
+  if (computeStudioTotalPackBytes(pack) + bytes.byteLength > BACKUP_LIMITS.MAX_ZIP_ARCHIVE_BYTES) {
     throw new Error("PACK EXCEEDS 150 MB TOTAL ARCHIVE CAP");
   }
   const magic = verifyStrictBinaryMagicBytes(bytes);
   const sha256 = await sha256Hex(bytes);
-  const cleanFileName = truncateFileNamePreservingExt(
-    rawFileName || "document",
-    magic.ext,
-    64
-  );
+  const cleanFileName = truncateFileNamePreservingExt(rawFileName || "document", magic.ext, 64);
   const stemTitle =
-    sanitizeUpperTitleField(cleanFileName.replace(/\.[A-Za-z0-9]+$/, ""), 80) ||
-    "DOCUMENT";
+    sanitizeUpperTitleField(cleanFileName.replace(/\.[A-Za-z0-9]+$/, ""), 80) || "DOCUMENT";
   const slug = stemTitle
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
@@ -213,8 +197,6 @@ export async function ingestStudioBinaryFile(
   };
 }
 
-export async function syncStudioPackToDirectoryHandle(
-  pack: StudioWorkspacePack
-): Promise<void> {
+export async function syncStudioPackToDirectoryHandle(pack: StudioWorkspacePack): Promise<void> {
   return syncPackWriter(pack, serializeStudioPackToFolderTextFiles);
 }

@@ -17,15 +17,9 @@ import { renderAdminOrgsPanel } from "@pages/admin/desktop-admin-orgs";
 import { renderAdminTrialsPanel } from "@pages/admin/desktop-admin-trials";
 import { apiFetchJson } from "@shared/lib/http";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
-import {
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 
-export {
-  formatFeedbackItemForBugTriageMarkdown,
-  type AdminFeedbackItem
-};
+export { formatFeedbackItemForBugTriageMarkdown, type AdminFeedbackItem };
 
 interface AdminLoginResponse {
   readonly ok: boolean;
@@ -60,10 +54,7 @@ export function fetchAndApplyAdminSummaryBadges(options: {
       options.fbBadge.textContent = String(sum.openFeedback);
       options.fbBadge.classList.toggle("hidden", !(sum.openFeedback > 0));
       options.costsBadge.textContent = String(sum.unsubmittedCosts);
-      options.costsBadge.classList.toggle(
-        "hidden",
-        !(sum.unsubmittedCosts > 0)
-      );
+      options.costsBadge.classList.toggle("hidden", !(sum.unsubmittedCosts > 0));
     })
     .catch((err: unknown) => {
       handleAdminAuthFailure(err);
@@ -87,11 +78,7 @@ export async function renderAdminActiveTabPanel(options: {
     return;
   }
   if (options.activeTab === "costs") {
-    await renderAdminCostsTab(
-      options.bodyHost,
-      options.onRefreshSummary,
-      options.isStillActive
-    );
+    await renderAdminCostsTab(options.bodyHost, options.onRefreshSummary, options.isStillActive);
     return;
   }
 
@@ -130,8 +117,7 @@ export async function renderAdminActiveTabPanel(options: {
   const syncCrewOrTrialsMode = async (): Promise<void> => {
     crewPanelSeq += 1;
     const expected = crewPanelSeq;
-    const isModeActive = (): boolean =>
-      options.isStillActive() && expected === crewPanelSeq;
+    const isModeActive = (): boolean => options.isStillActive() && expected === crewPanelSeq;
     groupsModeBtn.classList.toggle("active", crewPanelMode === "groups");
     trialsModeBtn.classList.toggle("active", crewPanelMode === "trials");
     orgsModeBtn.classList.toggle("active", crewPanelMode === "orgs");
@@ -249,15 +235,12 @@ export function openOwnerUnlockModalImpl(onUnlocked?: () => void): void {
 
         void (async () => {
           try {
-            const res = await apiFetchJson<AdminLoginResponse>(
-              "/api/admin/login",
-              {
-                method: "POST",
-                auth: "public",
-                body: { email, password, totpCode },
-                diagnosticScope: "ADMIN_AUTH"
-              }
-            );
+            const res = await apiFetchJson<AdminLoginResponse>("/api/admin/login", {
+              method: "POST",
+              auth: "public",
+              body: { email, password, totpCode },
+              diagnosticScope: "ADMIN_AUTH"
+            });
             if (!res.ok || !res.adminToken) {
               throw new Error("ADMIN VERIFICATION REJECTED");
             }
@@ -268,10 +251,7 @@ export function openOwnerUnlockModalImpl(onUnlocked?: () => void): void {
           } catch (err: unknown) {
             submitBtn.disabled = false;
             submitBtn.textContent = "VERIFY & UNLOCK";
-            errBox.textContent =
-              err instanceof Error
-                ? err.message
-                : "INVALID CREDENTIALS OR TOTP";
+            errBox.textContent = err instanceof Error ? err.message : "INVALID CREDENTIALS OR TOTP";
             errBox.classList.remove("hidden");
           }
         })();

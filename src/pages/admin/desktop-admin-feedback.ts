@@ -32,7 +32,9 @@ function formatUtcTimestamp(ms: number): string {
 }
 
 function resolveFeedbackTypeLabel(item: AdminFeedbackItem): "BUG" | "SUGGESTION" {
-  return item.type === "bug" || (item.category ?? "").toUpperCase() === "BUG" ? "BUG" : "SUGGESTION";
+  return item.type === "bug" || (item.category ?? "").toUpperCase() === "BUG"
+    ? "BUG"
+    : "SUGGESTION";
 }
 
 function resolveFeedbackBuildLabel(item: AdminFeedbackItem): string {
@@ -50,7 +52,8 @@ function resolveFeedbackDescription(item: AdminFeedbackItem): string {
 }
 
 function formatStructuredDiagnosticsSummaryText(diag: TechnicalDiagnosticsSnapshot): string {
-  const persisted = diag.storagePersisted === null ? "UNKNOWN" : diag.storagePersisted ? "YES" : "NO";
+  const persisted =
+    diag.storagePersisted === null ? "UNKNOWN" : diag.storagePersisted ? "YES" : "NO";
   const quota = diag.quotaPct !== null ? `${diag.quotaPct}%` : "UNKNOWN";
   const backup = diag.lastBackupDaysAgo !== null ? `${diag.lastBackupDaysAgo}d` : "NEVER";
   const pack = diag.companyPackInstalled ? `YES (v${diag.companyPackSchemaVersion ?? 1})` : "NO";
@@ -65,7 +68,10 @@ function formatStructuredDiagnosticsSummaryText(diag: TechnicalDiagnosticsSnapsh
     diag.errors.length === 0
       ? "NONE"
       : diag.errors
-          .map((e) => `${e.atUtc} ${e.scope}:${e.code}${e.status ? `(${e.status})` : ""}${e.detail ? ` [${e.detail}]` : ""}`)
+          .map(
+            (e) =>
+              `${e.atUtc} ${e.scope}:${e.code}${e.status ? `(${e.status})` : ""}${e.detail ? ` [${e.detail}]` : ""}`
+          )
           .join("\n  ");
 
   return [
@@ -207,10 +213,10 @@ export async function renderAdminFeedbackInboxPanel(options: {
   bodyHost.replaceChildren(loadingNote);
 
   try {
-    const data = await apiFetchJson<AdminFeedbackResponse>(
-      buildFeedbackQueryPath(filters),
-      { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
-    );
+    const data = await apiFetchJson<AdminFeedbackResponse>(buildFeedbackQueryPath(filters), {
+      auth: "admin",
+      diagnosticScope: "ADMIN_FEEDBACK"
+    });
     if (!isStillActive()) return;
     bodyHost.replaceChildren();
     let loadedItems: AdminFeedbackItem[] = [...data.items];
@@ -384,10 +390,10 @@ export async function renderAdminFeedbackInboxPanel(options: {
         moreBtn.addEventListener("click", () => {
           if (!nextCursor) return;
           moreBtn.disabled = true;
-          void apiFetchJson<AdminFeedbackResponse>(
-            buildFeedbackQueryPath(filters, nextCursor),
-            { auth: "admin", diagnosticScope: "ADMIN_FEEDBACK" }
-          )
+          void apiFetchJson<AdminFeedbackResponse>(buildFeedbackQueryPath(filters, nextCursor), {
+            auth: "admin",
+            diagnosticScope: "ADMIN_FEEDBACK"
+          })
             .then((page) => {
               if (!isStillActive()) return;
               const seen = new Set(loadedItems.map((i) => i.id));

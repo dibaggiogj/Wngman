@@ -83,7 +83,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
   const root = mkEl("div", "tool-modal-stack");
   const refNotice = mkEl("div", "ruler-status-row", undefined, "ruler-ref-notice");
-  const driftBanner = createCautionBanner("DISPLAY CHANGED \u2014 RECALIBRATE", "ruler-drift-banner");
+  const driftBanner = createCautionBanner(
+    "DISPLAY CHANGED \u2014 RECALIBRATE",
+    "ruler-drift-banner"
+  );
 
   const canvas = mkEl("canvas", "ruler-canvas", undefined, "ruler-canvas");
   canvas.setAttribute("aria-label", "ON-SCREEN INCH AND MILLIMETER RULER");
@@ -91,15 +94,25 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   canvasShell.id = "ruler-canvas-shell";
 
   const caliperText = mkEl("span", undefined, "TAP OR DRAG RULER FOR CALIPER READOUT");
-  const caliperClearBtn = mkBtn("btn-secondary btn-xs tool-min44 hidden", "CLEAR", () => {
-    caliperMm = null;
-    syncCaliperBar();
-    drawRuler();
-  }, "btn-ruler-caliper-clear");
+  const caliperClearBtn = mkBtn(
+    "btn-secondary btn-xs tool-min44 hidden",
+    "CLEAR",
+    () => {
+      caliperMm = null;
+      syncCaliperBar();
+      drawRuler();
+    },
+    "btn-ruler-caliper-clear"
+  );
   const caliperBar = pairEls("ruler-caliper-bar is-idle", caliperText, caliperClearBtn);
   caliperBar.id = "ruler-caliper-bar";
 
-  const calOpenBtn = mkBtn("btn-secondary btn-xs tool-min44", "CALIBRATE", undefined, "btn-ruler-calibrate");
+  const calOpenBtn = mkBtn(
+    "btn-secondary btn-xs tool-min44",
+    "CALIBRATE",
+    undefined,
+    "btn-ruler-calibrate"
+  );
   const calHeadSlot = attachArchetypeCHeaderAction(handle, calOpenBtn);
 
   // Decoupled fixed-height top ID-1 stage above stationary - slider + & 1fr 1fr footer (M-13)
@@ -107,23 +120,47 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const calStage = pairEls("ruler-cal-stage", cardGuide);
   const calHint = mkEl("div", "q19-neutral-banner sentence-case", undefined, "ruler-cal-hint");
 
-  const minusBtn = mkBtn("btn-secondary btn-icon-sq", "\u2212", undefined, "btn-ruler-cal-minus", "SHRINK CARD GUIDE");
+  const minusBtn = mkBtn(
+    "btn-secondary btn-icon-sq",
+    "\u2212",
+    undefined,
+    "btn-ruler-cal-minus",
+    "SHRINK CARD GUIDE"
+  );
   const calSlider = mkEl("input", undefined, undefined, "inp-ruler-cal-slider");
   calSlider.type = "range";
   calSlider.min = "2.4";
   calSlider.max = "8.5";
   calSlider.step = "0.01";
   calSlider.setAttribute("aria-label", "ID CARD CALIBRATION SLIDER");
-  const plusBtn = mkBtn("btn-secondary btn-icon-sq", "+", undefined, "btn-ruler-cal-plus", "EXPAND CARD GUIDE");
+  const plusBtn = mkBtn(
+    "btn-secondary btn-icon-sq",
+    "+",
+    undefined,
+    "btn-ruler-cal-plus",
+    "EXPAND CARD GUIDE"
+  );
   const nudgeRow = pairEls("ruler-nudge-row", minusBtn, calSlider, plusBtn);
 
   const calReadout = mkEl("div", "q19-neutral-banner", undefined, "ruler-cal-readout");
   const cancelCalBtn = mkBtn("btn-secondary", "CANCEL", undefined, "btn-ruler-cal-cancel");
   const saveCalBtn = mkBtn("btn-primary", "SAVE CALIBRATION", undefined, "btn-ruler-cal-save");
   const calActions = mkRow("tsw-actions-2", cancelCalBtn, saveCalBtn);
-  const resetCalBtn = mkBtn("btn-secondary btn-full hidden", "RESET CALIBRATION", undefined, "btn-ruler-cal-reset");
+  const resetCalBtn = mkBtn(
+    "btn-secondary btn-full hidden",
+    "RESET CALIBRATION",
+    undefined,
+    "btn-ruler-cal-reset"
+  );
 
-  const calControls = pairEls("ruler-cal-controls", calHint, nudgeRow, calReadout, calActions, resetCalBtn);
+  const calControls = pairEls(
+    "ruler-cal-controls",
+    calHint,
+    nudgeRow,
+    calReadout,
+    calActions,
+    resetCalBtn
+  );
   const calPanel = pairEls("ruler-cal-panel hidden", calStage, calControls);
   calPanel.id = "ruler-cal-panel";
 
@@ -134,7 +171,9 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   bodyEl.appendChild(root);
 
   const getActivePxPerMm = (): number =>
-    calOpen ? clampPxPerMm(draftPxPerMm) : (readRulerCalibration()?.pxPerMm ?? DEFAULT_CSS_PX_PER_MM);
+    calOpen
+      ? clampPxPerMm(draftPxPerMm)
+      : (readRulerCalibration()?.pxPerMm ?? DEFAULT_CSS_PX_PER_MM);
 
   const syncCaliperBar = (): void => {
     if (caliperMm === null) {
@@ -163,7 +202,11 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     canvas.dataset.caliperMm = caliperMm !== null ? caliperMm.toFixed(2) : "";
 
     let ctx: CanvasRenderingContext2D | null = null;
-    try { ctx = canvas.getContext("2d"); } catch { ctx = null; }
+    try {
+      ctx = canvas.getContext("2d");
+    } catch {
+      ctx = null;
+    }
     if (!ctx) return;
 
     const bgElev = readCssToken("--bg-elev");
@@ -178,7 +221,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    const strokeSeg = (x1: number, y1: number, x2: number, y2: number, col: string, w: number): void => {
+    const strokeSeg = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      col: string,
+      w: number
+    ): void => {
       ctx.strokeStyle = col;
       ctx.lineWidth = w;
       ctx.beginPath();
@@ -197,11 +247,27 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     ctx.font = `900 ${Math.round(11 * geom.dpr)}px ${fontFam}`;
 
     for (let step = 0; step <= maxInchSteps; step += 1) {
-      const xDev = Math.round((ORIGIN_OFFSET_CSS_PX + step * geom.inchSubdivStepPx) * geom.dpr) + 0.5;
+      const xDev =
+        Math.round((ORIGIN_OFFSET_CSS_PX + step * geom.inchSubdivStepPx) * geom.dpr) + 0.5;
       const isWhole = step % 16 === 0;
       const isQuarter = step % 4 === 0;
-      const tickCssH = isWhole ? 30 : step % 8 === 0 ? 22 : isQuarter ? 17 : step % 2 === 0 ? 13 : 9;
-      strokeSeg(xDev, 0, xDev, Math.round(tickCssH * geom.dpr), isWhole ? accentCol : isQuarter ? textCol : mutedCol, isWhole ? majorW : 1);
+      const tickCssH = isWhole
+        ? 30
+        : step % 8 === 0
+          ? 22
+          : isQuarter
+            ? 17
+            : step % 2 === 0
+              ? 13
+              : 9;
+      strokeSeg(
+        xDev,
+        0,
+        xDev,
+        Math.round(tickCssH * geom.dpr),
+        isWhole ? accentCol : isQuarter ? textCol : mutedCol,
+        isWhole ? majorW : 1
+      );
       if (isWhole) {
         ctx.fillStyle = accentCol || textCol;
         ctx.textAlign = "center";
@@ -212,7 +278,7 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     ctx.fillStyle = mutedCol || textCol;
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
-    ctx.fillText("1/16\"", canvas.width - Math.round(8 * geom.dpr), midY - Math.round(5 * geom.dpr));
+    ctx.fillText('1/16"', canvas.width - Math.round(8 * geom.dpr), midY - Math.round(5 * geom.dpr));
 
     const maxMmSteps = Math.floor(usableCssPx / geom.mmStepPx);
     const botDev = canvas.height;
@@ -225,7 +291,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       const xDev = Math.round((ORIGIN_OFFSET_CSS_PX + mm * geom.mmStepPx) * geom.dpr) + 0.5;
       const isCm = mm % 10 === 0;
       const is5Mm = mm % 5 === 0;
-      strokeSeg(xDev, botDev, xDev, botDev - Math.round((isCm ? 28 : is5Mm ? 18 : 10) * geom.dpr), isCm ? accentCol : is5Mm ? textCol : mutedCol, isCm ? majorW : 1);
+      strokeSeg(
+        xDev,
+        botDev,
+        xDev,
+        botDev - Math.round((isCm ? 28 : is5Mm ? 18 : 10) * geom.dpr),
+        isCm ? accentCol : is5Mm ? textCol : mutedCol,
+        isCm ? majorW : 1
+      );
       if (isCm) {
         ctx.fillStyle = accentCol || textCol;
         ctx.textAlign = "center";
@@ -235,7 +308,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
     if (caliperMm !== null) {
       const cxDev = Math.round((ORIGIN_OFFSET_CSS_PX + caliperMm * geom.mmStepPx) * geom.dpr) + 0.5;
-      strokeSeg(cxDev, 0, cxDev, botDev, accentCol || textCol, Math.max(1.5, Math.round(1.6 * geom.dpr)));
+      strokeSeg(
+        cxDev,
+        0,
+        cxDev,
+        botDev,
+        accentCol || textCol,
+        Math.max(1.5, Math.round(1.6 * geom.dpr))
+      );
     }
   };
 
@@ -269,8 +349,12 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       const isVert = window.innerWidth <= 480;
       const axis = isVert ? "HEIGHT" : "WIDTH";
       const maxHorizH = window.innerHeight <= 500 ? 124 : 180;
-      cardGuide.style.width = isVert ? `${Math.min(240, Math.round(shortCssPx))}px` : `${longCssPx.toFixed(2)}px`;
-      cardGuide.style.height = isVert ? `${longCssPx.toFixed(2)}px` : `${Math.min(maxHorizH, Math.round(shortCssPx))}px`;
+      cardGuide.style.width = isVert
+        ? `${Math.min(240, Math.round(shortCssPx))}px`
+        : `${longCssPx.toFixed(2)}px`;
+      cardGuide.style.height = isVert
+        ? `${longCssPx.toFixed(2)}px`
+        : `${Math.min(maxHorizH, Math.round(shortCssPx))}px`;
       cardGuide.dataset.orientation = isVert ? "vertical" : "horizontal";
       cardGuide.textContent = `ID-1 ${axis}: 3.370" / 85.60 MM (${formatFixedLeadingZero(longCssPx, 1)} PX)`;
       setNonDanglingText(calHint, `Match ID badge ${axis.toLowerCase()} (3.370" / 85.60 MM).`);
@@ -303,7 +387,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     calOpen = true;
     syncCalibrationGuide();
   });
-  cancelCalBtn.addEventListener("click", () => { calOpen = false; syncCalibrationGuide(); });
+  cancelCalBtn.addEventListener("click", () => {
+    calOpen = false;
+    syncCalibrationGuide();
+  });
   saveCalBtn.addEventListener("click", () => {
     saveRulerCalibration(draftPxPerMm);
     calOpen = false;
@@ -335,7 +422,9 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
   let resizeObs: ResizeObserver | null = null;
   if (typeof ResizeObserver === "function") {
-    resizeObs = new ResizeObserver(() => { if (!calOpen) drawRuler(); });
+    resizeObs = new ResizeObserver(() => {
+      if (!calOpen) drawRuler();
+    });
     resizeObs.observe(canvasShell);
   }
 

@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -20,10 +16,7 @@ async function expectTouch44(loc: Locator): Promise<void> {
   expect(box!.height).toBeGreaterThanOrEqual(43.5);
 }
 
-async function expectNoHorizontalOverflow(
-  page: Page,
-  label: string
-): Promise<void> {
+async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1
   );
@@ -172,7 +165,8 @@ async function mockCrewApis(page: Page): Promise<void> {
       return fulfillJson({
         ok: true,
         crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJHUFBfUTE3IiwidjoxfQ.sig",
-        inviteToken: "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IkdSUF9RMTciLCJ2IjoxfQ.sig",
+        inviteToken:
+          "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IkdSUF9RMTciLCJ2IjoxfQ.sig",
         groupId: "GRP_Q17",
         isGrace: false,
         graceExpiresAt: null
@@ -188,11 +182,7 @@ async function mockCrewApis(page: Page): Promise<void> {
   });
 }
 
-async function holdElementForMs(
-  page: Page,
-  loc: Locator,
-  durationMs: number
-): Promise<void> {
+async function holdElementForMs(page: Page, loc: Locator, durationMs: number): Promise<void> {
   const box = (await loc.boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -238,7 +228,9 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
       const leaveBox = (await page.locator("#btn-comms-back-leave").boundingBox())!;
       const pillBox = (await page.locator("#comms-conn-pill").boundingBox())!;
       const togBox = (await toggleBtn.boundingBox())!;
-      expect(Math.abs(leaveBox.y + leaveBox.height / 2 - (togBox.y + togBox.height / 2))).toBeLessThanOrEqual(10);
+      expect(
+        Math.abs(leaveBox.y + leaveBox.height / 2 - (togBox.y + togBox.height / 2))
+      ).toBeLessThanOrEqual(10);
       expect(togBox.x).toBeGreaterThanOrEqual(pillBox.x + pillBox.width - 2);
       await expectNoHorizontalOverflow(page, `COMMS_TOP@${vp.name}`);
     }
@@ -291,15 +283,25 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     expect(lastDownVis).toBe("hidden");
 
     // Verify zero horizontal shift of Delete button between row 1 and row 2
-    const delX0 = (await page.locator(".qp-edit-row").nth(0).locator(".qp-delete-btn").boundingBox())!.x;
-    const delX1 = (await page.locator(".qp-edit-row").nth(1).locator(".qp-delete-btn").boundingBox())!.x;
+    const delX0 = (await page
+      .locator(".qp-edit-row")
+      .nth(0)
+      .locator(".qp-delete-btn")
+      .boundingBox())!.x;
+    const delX1 = (await page
+      .locator(".qp-edit-row")
+      .nth(1)
+      .locator(".qp-delete-btn")
+      .boundingBox())!.x;
     expect(Math.abs(delX0 - delX1)).toBeLessThanOrEqual(1);
 
     await page.click("#btn-qp-add-chip");
     await page.locator(".qp-edit-input").last().fill("chocks installed now");
     // Class 2B dirty guard prompts before discarding
     await page.click("#btn-qp-edit-cancel");
-    await expect(page.locator(".modal-box", { hasText: "DISCARD UNSAVED QUICK-PING CHANGES?" })).toBeVisible();
+    await expect(
+      page.locator(".modal-box", { hasText: "DISCARD UNSAVED QUICK-PING CHANGES?" })
+    ).toBeVisible();
     await page.locator(".modal-box button", { hasText: "CANCEL" }).last().click();
     await page.click("#btn-qp-edit-save");
     await expect(drawer.locator(".comms-qp-chip").last()).toHaveText("CHOCKS INSTALLED N");
@@ -423,12 +425,8 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await page.click("#rail-btn-library");
     await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(0);
     await page.click("#btn-lib-add-doc");
-    await page
-      .locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" })
-      .click();
-    await page
-      .locator(".modal-box .fleet-toggle-chip", { hasText: "GENERAL (NON-FLEET)" })
-      .click();
+    await page.locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" }).click();
+    await page.locator(".modal-box .fleet-toggle-chip", { hasText: "GENERAL (NON-FLEET)" }).click();
     await page.fill("#inp-doc-title", "DAL STATION DIRECTORY");
     await page.fill(
       ".modal-box textarea",
@@ -460,10 +458,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await expectTouch44(page.locator("#btn-card-phone-cancel"));
     await expectTouch44(page.locator("#btn-card-phone-copy"));
     await expectTouch44(page.locator("#btn-card-phone-call"));
-    await expect(page.locator("#btn-card-phone-call")).toHaveAttribute(
-      "href",
-      "tel:+12145550199"
-    );
+    await expect(page.locator("#btn-card-phone-call")).toHaveAttribute("href", "tel:+12145550199");
     await page.click("#btn-card-phone-copy");
     await expect(page.locator("#downlock-toast")).toHaveText("PHONE NUMBER COPIED");
 
@@ -486,11 +481,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
           .__openedExternalCalls ?? []
     );
     expect(openedCalls).toEqual([
-      [
-        "https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9",
-        "_blank",
-        "noopener,noreferrer"
-      ]
+      ["https://drs.faa.gov/browse/excelExternalWindow?docId=AbC9", "_blank", "noopener,noreferrer"]
     ]);
 
     // Airplane Mode: tapping https:// chip shows calm offline toast without opening modal or dead tab
@@ -508,10 +499,7 @@ test.describe("DownLock HUD Build Queue #17 — Tactical Quick-Pings, Shift Reca
     await page.fill("#home-tail-input", "N963WN");
     await page.click("#btn-home-add-ac");
     await page.click("#page-overview .ac-identity-fleet");
-    await page
-      .locator(".modal-box")
-      .getByRole("button", { name: "737-800", exact: true })
-      .click();
+    await page.locator(".modal-box").getByRole("button", { name: "737-800", exact: true }).click();
     await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
     await expect(
       page.locator("#page-quickref .doc-item-title", { hasText: "DAL STATION DIRECTORY" })

@@ -8,45 +8,26 @@ import {
 } from "@entities/profile/store";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 
 export interface OpenCertificationModalOptions {
   readonly existingCard?: CertificationCardRecord;
   readonly onSaved?: () => void;
 }
 
-export function openWalletScannerForCertificationCard(
-  card: CertificationCardRecord
-): void {
+export function openWalletScannerForCertificationCard(card: CertificationCardRecord): void {
   const targetSide: WalletCardSide = !card.hasFront ? "front" : "back";
   const sideLabel = targetSide === "front" ? "FRONT" : "BACK";
-  void loadLazyChunk("CAMERA_MODAL_CERT", () =>
-    import("@features/camera-media/camera-modal")
-  )
+  void loadLazyChunk("CAMERA_MODAL_CERT", () => import("@features/camera-media/camera-modal"))
     .then(({ openWalletCardScannerModal }) => {
       openWalletCardScannerModal({
         sideLabel,
         cardLabel: card.label,
         onCapture: async (captured) => {
-          await saveCertificationWalletImage(
-            card.id,
-            targetSide,
-            captured.blob
-          );
-          showToast(
-            `SAVED ${card.label} ${sideLabel} ON THIS DEVICE`,
-            "success"
-          );
+          await saveCertificationWalletImage(card.id, targetSide, captured.blob);
+          showToast(`SAVED ${card.label} ${sideLabel} ON THIS DEVICE`, "success");
         }
       });
     })
@@ -111,10 +92,8 @@ export function renderAdditionalCertificationCards(
       actions.appendChild(camBtn);
     }
 
-    const editBtn = createDomBtn(
-      "btn-secondary btn-icon-sq cert-edit-btn",
-      undefined,
-      () => params.onOpenEditModal(card)
+    const editBtn = createDomBtn("btn-secondary btn-icon-sq cert-edit-btn", undefined, () =>
+      params.onOpenEditModal(card)
     );
     setButtonIcon(editBtn, "pen", `EDIT ${card.label} CARD`);
 
@@ -142,13 +121,7 @@ export function renderAdditionalCertificationCards(
     sub.appendChild(head);
 
     if (card.expDate) {
-      sub.appendChild(
-        createDomEl(
-          "div",
-          "cert-subcard-exp slashed-nums",
-          `EXP ${card.expDate}`
-        )
-      );
+      sub.appendChild(createDomEl("div", "cert-subcard-exp slashed-nums", `EXP ${card.expDate}`));
     }
 
     const thumbs = createDomEl("div", "wallet-thumbs-row");
@@ -165,9 +138,7 @@ export function renderAdditionalCertificationCards(
   }
 }
 
-export function openCertificationCardModal(
-  options: OpenCertificationModalOptions = {}
-): void {
+export function openCertificationCardModal(options: OpenCertificationModalOptions = {}): void {
   const editing = options.existingCard;
 
   openCustomModal({
@@ -256,20 +227,11 @@ export function openCertificationCardModal(
       const baselineExp = (editing?.expDate ?? "").trim();
       const guard = attachClass2BDirtyGuard(
         handle,
-        () =>
-          labelInput.value.trim() !== baselineLabel ||
-          expInput.value.trim() !== baselineExp
+        () => labelInput.value.trim() !== baselineLabel || expInput.value.trim() !== baselineExp
       );
 
-      const cancelBtn = createDomBtn(
-        "btn-secondary",
-        "CANCEL",
-        guard.requestClose
-      );
-      const saveBtn = createDomBtn(
-        "btn-primary",
-        editing ? "SAVE CHANGES" : "ADD CARD"
-      );
+      const cancelBtn = createDomBtn("btn-secondary", "CANCEL", guard.requestClose);
+      const saveBtn = createDomBtn("btn-primary", editing ? "SAVE CHANGES" : "ADD CARD");
       saveBtn.id = "btn-cert-modal-save";
 
       const submitForm = (): void => {

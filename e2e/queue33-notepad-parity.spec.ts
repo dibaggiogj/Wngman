@@ -93,8 +93,7 @@ async function expectPlaceholderFitsInput(
     const borderR = Number.parseFloat(inputSt.borderRightWidth) || 0;
     const padL = Number.parseFloat(inputSt.paddingLeft) || 0;
     const padR = Number.parseFloat(inputSt.paddingRight) || 0;
-    const innerWidth =
-      input.getBoundingClientRect().width - borderL - borderR - padL - padR;
+    const innerWidth = input.getBoundingClientRect().width - borderL - borderR - padL - padR;
     const scrollOverflow = input.scrollWidth > input.clientWidth + 1;
     return { placeholder, textWidth, innerWidth, scrollOverflow };
   }, selector);
@@ -107,10 +106,7 @@ async function expectPlaceholderFitsInput(
   ).toBeLessThanOrEqual(result.innerWidth + 1);
 }
 
-async function setAppTheme(
-  page: Page,
-  theme: "dark" | "light" | "stealth"
-): Promise<void> {
+async function setAppTheme(page: Page, theme: "dark" | "light" | "stealth"): Promise<void> {
   await page.evaluate((t) => {
     document.documentElement.setAttribute("data-theme", t);
     document.body.setAttribute("data-theme", t);
@@ -159,7 +155,9 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
 
       const spine = await page.evaluate(() => {
         const guideR = document.getElementById("btn-brand-guide")!.getBoundingClientRect().right;
-        const sbCamR = document.getElementById("btn-shift-board-cam")!.getBoundingClientRect().right;
+        const sbCamR = document
+          .getElementById("btn-shift-board-cam")!
+          .getBoundingClientRect().right;
         const addAcR = document.getElementById("btn-home-add-ac")!.getBoundingClientRect().right;
         const npCamR = document
           .querySelector("#page-home .notepad-collapse-head .btn-notepad-cam")!
@@ -179,7 +177,10 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
           bodyFirstClass
         };
       });
-      expect(spine.maxSpineDeltaPx, `HOME right-edge vertical spine @ ${vp.name}`).toBeLessThanOrEqual(1.5);
+      expect(
+        spine.maxSpineDeltaPx,
+        `HOME right-edge vertical spine @ ${vp.name}`
+      ).toBeLessThanOrEqual(1.5);
       expect(spine.bodyFirstClass).toBe("notepad-composer-row");
     }
 
@@ -259,8 +260,14 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
       });
 
       expect(clearMetrics.belowNotesAndPhotos, `HOME CLEAR below items (${theme})`).toBe(true);
-      expect(clearMetrics.compactWidthRatio, `HOME CLEAR compact < 50% width (${theme})`).toBeLessThan(0.5);
-      expect(clearMetrics.rightAlignedDeltaPx, `HOME CLEAR right-aligned (${theme})`).toBeLessThanOrEqual(1.5);
+      expect(
+        clearMetrics.compactWidthRatio,
+        `HOME CLEAR compact < 50% width (${theme})`
+      ).toBeLessThan(0.5);
+      expect(
+        clearMetrics.rightAlignedDeltaPx,
+        `HOME CLEAR right-aligned (${theme})`
+      ).toBeLessThanOrEqual(1.5);
       expect(clearMetrics.clearW).toBeGreaterThanOrEqual(44);
       expect(clearMetrics.clearH).toBeGreaterThanOrEqual(44);
       expect(clearMetrics.hairlineWidth).toBe("1px");
@@ -316,7 +323,8 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
           .querySelector("#page-overview .notepad-add-btn")!
           .getBoundingClientRect().right;
         const firstClass =
-          document.querySelector("#page-overview .notepad-body")?.firstElementChild?.className ?? "";
+          document.querySelector("#page-overview .notepad-body")?.firstElementChild?.className ??
+          "";
         return { deltaPx: Math.abs(camR - addR), firstClass };
       });
       expect(ovAlign.deltaPx, `OVERVIEW camera/+ spine @ ${vp.name}`).toBeLessThanOrEqual(1.5);
@@ -356,9 +364,7 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
         const camRect = document
           .querySelector("#page-overview .notepad-collapse-head .btn-notepad-cam")!
           .getBoundingClientRect();
-        const closeoutRect = document
-          .getElementById("btn-ac-closeout")!
-          .getBoundingClientRect();
+        const closeoutRect = document.getElementById("btn-ac-closeout")!.getBoundingClientRect();
         return {
           widthRatio: clearRect.width / utilRect.width,
           rightDeltaPx: Math.abs(camRect.right - clearRect.right),
@@ -366,7 +372,10 @@ test.describe("DownLock HUD Build Queue #33 — Q33.1 NOTEPAD Header Camera Pari
         };
       });
       expect(ovClearGeo.widthRatio, `OVERVIEW CLEAR compact @ ${vp.name}`).toBeLessThan(0.5);
-      expect(ovClearGeo.rightDeltaPx, `OVERVIEW CLEAR right-aligned @ ${vp.name}`).toBeLessThanOrEqual(1.5);
+      expect(
+        ovClearGeo.rightDeltaPx,
+        `OVERVIEW CLEAR right-aligned @ ${vp.name}`
+      ).toBeLessThanOrEqual(1.5);
       expect(ovClearGeo.aboveBottomUtil).toBe(true);
     }
 

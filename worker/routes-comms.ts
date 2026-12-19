@@ -40,10 +40,7 @@ function getEdgeCache(): Cache | null {
   return (caches as unknown as { default?: Cache }).default ?? null;
 }
 
-export async function handleCrewUnlockRoute(
-  request: Request,
-  env: WorkerEnv
-): Promise<Response> {
+export async function handleCrewUnlockRoute(request: Request, env: WorkerEnv): Promise<Response> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
   const coarseIpBucketKey = `crew-unlock-ip:${ip}`;
   if (isRateBucketExhausted(coarseIpBucketKey, UNLOCK_COARSE_IP_FAIL_MAX)) {
@@ -58,13 +55,7 @@ export async function handleCrewUnlockRoute(
 
   const jwtSecret = (env.JWT_SECRET ?? "").trim();
   if (jwtSecret.length < 16) {
-    return errorJson(
-      "CREW INVITE NOT CONFIGURED",
-      "AUTH_UNCONFIGURED",
-      503,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("CREW INVITE NOT CONFIGURED", "AUTH_UNCONFIGURED", 503, request, env.APP_ENV);
   }
 
   const rawBody = await request.json().catch(() => null);
@@ -100,11 +91,7 @@ export async function handleCrewUnlockRoute(
     const innerToken = unpackCrewInviteQrToken(candidateQr);
     const verified = innerToken ? await verifyDownLockToken(innerToken, jwtSecret) : null;
     const expectedEnv = normalizeAppEnv(env.APP_ENV);
-    if (
-      !verified ||
-      verified.role !== "crew" ||
-      (verified.env && verified.env !== expectedEnv)
-    ) {
+    if (!verified || verified.role !== "crew" || (verified.env && verified.env !== expectedEnv)) {
       recordRateBucketFailure(failBucketKey, UNLOCK_LOCKOUT_MS);
       recordRateBucketFailure(coarseIpBucketKey, UNLOCK_LOCKOUT_MS);
       return errorJson("INVALID CREW INVITE QR", "CREW_TOKEN_INVALID", 403, request, env.APP_ENV);
@@ -245,15 +232,7 @@ export async function handleCrewCheckinRoute(
 
   const orgTrust = policyMap.groups[auth.groupId]?.orgTrust ?? null;
 
-  if (
-    await shouldThrottleDeviceCheckin(
-      auth.groupId,
-      deviceId,
-      Date.now(),
-      env.APP_ENV,
-      ctx
-    )
-  ) {
+  if (await shouldThrottleDeviceCheckin(auth.groupId, deviceId, Date.now(), env.APP_ENV, ctx)) {
     return jsonResponse(
       { ok: true, throttled: true, ...(orgTrust ? { orgTrust } : {}) },
       200,
@@ -351,9 +330,7 @@ export async function handleCommsAndVoiceRoutes(
     doUrl.searchParams.set("station", station);
     doUrl.searchParams.set("roomId", scoped.clientRoomId);
     const stub = getCrewRoomStub(env, scoped.doRoomId);
-    return stub.fetch(
-      new Request(doUrl.toString(), { method: "GET", headers: request.headers })
-    );
+    return stub.fetch(new Request(doUrl.toString(), { method: "GET", headers: request.headers }));
   }
 
   const policyMap = await getCachedGroupPolicyMap(env);
@@ -388,19 +365,11 @@ export async function handleCommsAndVoiceRoutes(
 
     const edgeCache = getEdgeCache();
     const cacheKey = new Request(
-      buildEnvCacheUrl(
-        env.APP_ENV,
-        `hub-status/v4/${encodeURIComponent(auth.groupId)}/${station}`
-      )
+      buildEnvCacheUrl(env.APP_ENV, `hub-status/v4/${encodeURIComponent(auth.groupId)}/${station}`)
     );
 
-    const filterStationHubPayload = (
-      hubData: Record<string, unknown>
-    ): Record<string, unknown> => {
-      const allMap = (hubData.allRooms ?? hubData.statuses ?? {}) as Record<
-        string,
-        unknown
-      >;
+    const filterStationHubPayload = (hubData: Record<string, unknown>): Record<string, unknown> => {
+      const allMap = (hubData.allRooms ?? hubData.statuses ?? {}) as Record<string, unknown>;
       const statuses: Record<string, unknown> = {};
       for (const roomId of rawRooms) {
         if (allMap[roomId] !== undefined) {
@@ -409,9 +378,7 @@ export async function handleCommsAndVoiceRoutes(
       }
       return {
         statuses,
-        stationLobbies: Array.isArray(hubData.stationLobbies)
-          ? hubData.stationLobbies
-          : [],
+        stationLobbies: Array.isArray(hubData.stationLobbies) ? hubData.stationLobbies : [],
         ...graceMeta
       };
     };
@@ -420,12 +387,7 @@ export async function handleCommsAndVoiceRoutes(
       const hit = await edgeCache.match(cacheKey);
       if (hit) {
         const cachedHub = (await hit.json()) as Record<string, unknown>;
-        return jsonResponse(
-          filterStationHubPayload(cachedHub),
-          200,
-          request,
-          env.APP_ENV
-        );
+        return jsonResponse(filterStationHubPayload(cachedHub), 200, request, env.APP_ENV);
       }
     }
 
@@ -525,7 +487,11 @@ export async function handleCommsAndVoiceRoutes(
         station,
         clientId,
         deviceId: actorDevice,
-        name: String(body.name ?? "MECH").trim().toUpperCase().slice(0, 32) || "MECH",
+        name:
+          String(body.name ?? "MECH")
+            .trim()
+            .toUpperCase()
+            .slice(0, 32) || "MECH",
         inView: body.inView !== false
       })
     });

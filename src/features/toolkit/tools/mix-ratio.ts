@@ -54,7 +54,8 @@ const mixEq = (mode: MixCalcMode): string =>
   mode === "target_total"
     ? "W_A = W_total \u00d7 A / (A + B)   |   W_B = W_total \u00d7 B / (A + B)"
     : "W_B = W_A \u00d7 (B / A)   |   W_total = W_A + W_B";
-const mixWeightLbl = (mode: MixCalcMode): string => (mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A");
+const mixWeightLbl = (mode: MixCalcMode): string =>
+  mode === "target_total" ? "TARGET WEIGHT" : "POURED PART A";
 
 export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
   const { mode, ratioA, ratioB, inputWeight, unit } = input;
@@ -62,8 +63,15 @@ export function computeMixRatioWeights(input: MixRatioInput): MixRatioResult {
   const eq = mixEq(mode);
 
   const failMix = (error: string): MixRatioResult => ({
-    ok: false, error, partAWeight: 0, partBWeight: 0, totalWeight: 0,
-    cumulativeScaleTarget: 0, actionReadout: "", equation: eq, substituted: error
+    ok: false,
+    error,
+    partAWeight: 0,
+    partBWeight: 0,
+    totalWeight: 0,
+    cumulativeScaleTarget: 0,
+    actionReadout: "",
+    equation: eq,
+    substituted: error
   });
   if (!Number.isFinite(ratioA) || ratioA <= 0 || !Number.isFinite(ratioB) || ratioB <= 0) {
     return failMix("PART A & PART B MUST BE > 0");
@@ -121,12 +129,32 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   let mode: MixCalcMode = initLast?.mode ?? "target_total";
   let activePresetId = initLast?.activePresetId ?? "";
 
-  const ratioAField = numFld("inp-tool-mix-a", "PART A (BASE)", "E.G. 100", initLast?.ratioA ?? "100");
-  const ratioBField = numFld("inp-tool-mix-b", "PART B (CURING)", "E.G. 10", initLast?.ratioB ?? "10");
-  const ratioRow = pairEls("tool-colon-pair", ratioAField.wrapEl, mkEl("span", "tool-colon-sep", ":"), ratioBField.wrapEl);
+  const ratioAField = numFld(
+    "inp-tool-mix-a",
+    "PART A (BASE)",
+    "E.G. 100",
+    initLast?.ratioA ?? "100"
+  );
+  const ratioBField = numFld(
+    "inp-tool-mix-b",
+    "PART B (CURING)",
+    "E.G. 10",
+    initLast?.ratioB ?? "10"
+  );
+  const ratioRow = pairEls(
+    "tool-colon-pair",
+    ratioAField.wrapEl,
+    mkEl("span", "tool-colon-sep", ":"),
+    ratioBField.wrapEl
+  );
 
   const mixUnitOpts = (["G", "OZ", "LBS", "KG"] as const).map((v) => ({ value: v, label: v }));
-  const unitField = selFld<MixPresetWeightUnit>("sel-tool-mix-unit", "UNIT", mixUnitOpts, initLast?.unit ?? "G");
+  const unitField = selFld<MixPresetWeightUnit>(
+    "sel-tool-mix-unit",
+    "UNIT",
+    mixUnitOpts,
+    initLast?.unit ?? "G"
+  );
 
   const weightHead = createClearableInputField({
     id: "inp-tool-mix-weight",
@@ -174,10 +202,32 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       }
     },
     renderEditorFields: (host, existing) => {
-      const fName = numFld("inp-preset-mix-name", "COMPOUND / RATIO NAME", "E.G. PR-1422 B-2", existing?.name ?? "", true, 32);
-      const fA = numFld("inp-preset-mix-a", "PART A", "E.G. 100", existing ? formatLeadingZero(existing.ratioA, 4) : ratioAField.inputEl.value);
-      const fB = numFld("inp-preset-mix-b", "PART B", "E.G. 10", existing ? formatLeadingZero(existing.ratioB, 4) : ratioBField.inputEl.value);
-      const fUnit = selFld<string>("sel-preset-mix-unit", "DEFAULT UNIT (OPTIONAL)", [{ value: "", label: "KEEP CURRENT" }, ...mixUnitOpts], existing?.unit ?? "");
+      const fName = numFld(
+        "inp-preset-mix-name",
+        "COMPOUND / RATIO NAME",
+        "E.G. PR-1422 B-2",
+        existing?.name ?? "",
+        true,
+        32
+      );
+      const fA = numFld(
+        "inp-preset-mix-a",
+        "PART A",
+        "E.G. 100",
+        existing ? formatLeadingZero(existing.ratioA, 4) : ratioAField.inputEl.value
+      );
+      const fB = numFld(
+        "inp-preset-mix-b",
+        "PART B",
+        "E.G. 10",
+        existing ? formatLeadingZero(existing.ratioB, 4) : ratioBField.inputEl.value
+      );
+      const fUnit = selFld<string>(
+        "sel-preset-mix-unit",
+        "DEFAULT UNIT (OPTIONAL)",
+        [{ value: "", label: "KEEP CURRENT" }, ...mixUnitOpts],
+        existing?.unit ?? ""
+      );
       host.append(fName.wrapEl, pairEls("tool-pair-2", fA.wrapEl, fB.wrapEl), fUnit.wrapEl);
       return (): Omit<MixRatioPreset, "id"> | { readonly error: string } => {
         const name = fName.inputEl.value.trim();
@@ -222,7 +272,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     const ratioInvalid =
       !rawA || !rawB || !Number.isFinite(rA) || rA <= 0 || !Number.isFinite(rB) || rB <= 0;
     if (!rawW && !ratioInvalid) {
-      shell.setFormula(mixEq(mode), `RATIO ${formatLeadingZero(rA, 4)} : ${formatLeadingZero(rB, 4)} \u2014 ENTER WEIGHT IN ${u}`);
+      shell.setFormula(
+        mixEq(mode),
+        `RATIO ${formatLeadingZero(rA, 4)} : ${formatLeadingZero(rB, 4)} \u2014 ENTER WEIGHT IN ${u}`
+      );
       shell.setOutput({
         label: `MIX RATIO ${formatLeadingZero(rA, 4)}:${formatLeadingZero(rB, 4)}`,
         primary: "---",
@@ -272,7 +325,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       recalc();
     });
   }
-  unitField.selectEl.addEventListener("change", () => { persistMix(); recalc(); });
+  unitField.selectEl.addEventListener("change", () => {
+    persistMix();
+    recalc();
+  });
   weightInp.addEventListener("input", recalc);
 
   void ensureToolPresetsLoaded().then((snap) => {

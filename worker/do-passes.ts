@@ -141,8 +141,14 @@ export class PassesRepo {
       dur === 90 || dur === 60 || dur === 30 || dur === 14 || dur === 0 ? dur : 90;
     return {
       durationDays: validDur,
-      spaceJoinVelocityCap30d: Math.max(2, Math.min(500, Number(row.space_join_velocity_cap_30d) || 25)),
-      paidFirstThresholdPct: Math.max(10, Math.min(100, Number(row.paid_first_threshold_pct) || 80)),
+      spaceJoinVelocityCap30d: Math.max(
+        2,
+        Math.min(500, Number(row.space_join_velocity_cap_30d) || 25)
+      ),
+      paidFirstThresholdPct: Math.max(
+        10,
+        Math.min(100, Number(row.paid_first_threshold_pct) || 80)
+      ),
       updatedAt: Number(row.updated_at) || 0
     };
   }
@@ -217,7 +223,12 @@ export class PassesRepo {
     readonly nowMs?: number;
   }):
     | { readonly ok: true; readonly pass: PassDto }
-    | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string } {
+    | {
+        readonly ok: false;
+        readonly status: number;
+        readonly code: string;
+        readonly error: string;
+      } {
     const now = params.nowMs ?? Date.now();
     this.sql.exec("DELETE FROM pow_nonces WHERE expires_at < ?", now);
 
@@ -337,7 +348,9 @@ export class PassesRepo {
   public inspectPassAndDevice(
     passId: string,
     deviceId: string
-  ): { readonly found: false } | { readonly found: true; readonly pass: PassDto; readonly deviceBound: boolean } {
+  ):
+    | { readonly found: false }
+    | { readonly found: true; readonly pass: PassDto; readonly deviceBound: boolean } {
     const passRow = this.sql
       .exec<PassSqlRow>("SELECT * FROM passes WHERE pass_id = ?", passId)
       .toArray()[0];
@@ -406,7 +419,8 @@ export async function handleAdminDoPassSubroute(
   }
   if (path === "/passes/seed" && request.method === "POST") {
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const pt = b.passType === "INDIVIDUAL" || b.passType === "SPONSORED" ? b.passType : "AUTO_TRIAL";
+    const pt =
+      b.passType === "INDIVIDUAL" || b.passType === "SPONSORED" ? b.passType : "AUTO_TRIAL";
     const pass = repo.seedProvisionedPass({
       passType: pt,
       deviceId: String(b.deviceId ?? ""),

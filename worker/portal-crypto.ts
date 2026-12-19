@@ -19,7 +19,9 @@ export function generatePortalOpaqueId(prefix: string, len = 10): string {
   return out;
 }
 
-export function resolveDedicatedPortalJwtSecret(env: WorkerEnv):
+export function resolveDedicatedPortalJwtSecret(
+  env: WorkerEnv
+):
   | { readonly ok: true; readonly secret: string }
   | { readonly ok: false; readonly code: string; readonly error: string } {
   const portalSecret = (env.PORTAL_JWT_SECRET ?? "").trim();
@@ -46,7 +48,9 @@ export function resolveDedicatedPortalJwtSecret(env: WorkerEnv):
   return { ok: true, secret: portalSecret };
 }
 
-export async function resolveSsoEncryptionKey(env: WorkerEnv): Promise<
+export async function resolveSsoEncryptionKey(
+  env: WorkerEnv
+): Promise<
   | { readonly ok: true; readonly key: CryptoKey }
   | { readonly ok: false; readonly code: string; readonly error: string }
 > {
@@ -188,11 +192,10 @@ export async function generateWrappedOrgEcdsaKeypair(
   readonly publicKeySpkiB64: string;
   readonly encryptedPrivateKeyPkcs8: string;
 }> {
-  const pair = (await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"]
-  )) as CryptoKeyPair;
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify"
+  ])) as CryptoKeyPair;
   const [spkiBuf, pkcs8Buf] = await Promise.all([
     crypto.subtle.exportKey("spki", pair.publicKey) as Promise<ArrayBuffer>,
     crypto.subtle.exportKey("pkcs8", pair.privateKey) as Promise<ArrayBuffer>

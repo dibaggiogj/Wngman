@@ -5,17 +5,10 @@ import {
   setEtopsControlVisibility
 } from "@entities/profile/company-pack-prefs";
 import { isProfileUnlocked } from "@entities/profile/store";
-import {
-  launchProfileFileRestore,
-  mkProfBtn,
-  mkProfEl
-} from "@pages/profile/profile-storage-ui";
+import { launchProfileFileRestore, mkProfBtn, mkProfEl } from "@pages/profile/profile-storage-ui";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export function createProfileSegmentedBox<T extends string>(options: {
   readonly boxId: string;
@@ -151,12 +144,8 @@ export function createPreLockCompanyPackOnboardingCard(): {
       "btn-secondary",
       "SCAN COMPANY PACK QR",
       () => {
-        void loadLazyChunk("QR_MODALS_COMPANY_PACK", () =>
-          import("@features/qr-sync/qr-modals")
-        )
-          .then(({ openQrScannerModal }) =>
-            openQrScannerModal({ title: "SCAN COMPANY PACK QR" })
-          )
+        void loadLazyChunk("QR_MODALS_COMPANY_PACK", () => import("@features/qr-sync/qr-modals"))
+          .then(({ openQrScannerModal }) => openQrScannerModal({ title: "SCAN COMPANY PACK QR" }))
           .catch(() => showToast("QR SCANNER UNAVAILABLE", "error"));
       },
       "btn-profile-scan-company-pack-qr"

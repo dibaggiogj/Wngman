@@ -35,7 +35,8 @@ import { createUiIcon } from "@shared/ui/icons";
 import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-const KEYPAD_SPECS = "+ \u2212:- \u00d7:* \u00f7:/ ( ) ^ \u221a:SQRT( \u03c0:PI sin:SIN( cos:COS( tan:TAN(".split(" ");
+const KEYPAD_SPECS =
+  "+ \u2212:- \u00d7:* \u00f7:/ ( ) ^ \u221a:SQRT( \u03c0:PI sin:SIN( cos:COS( tan:TAN(".split(" ");
 
 export function makeCcInput(
   val: string,
@@ -64,7 +65,12 @@ export function makeCcInput(
   return inp;
 }
 
-export function makeCcField(labelText: string, child: HTMLElement, htmlFor?: string, cls = "field-group"): HTMLDivElement {
+export function makeCcField(
+  labelText: string,
+  child: HTMLElement,
+  htmlFor?: string,
+  cls = "field-group"
+): HTMLDivElement {
   const label = mkEl("label", undefined, labelText);
   if (htmlFor) label.htmlFor = htmlFor;
   return pairEls(cls, label, child);
@@ -83,18 +89,31 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
   const up = (s: string): string => s.trim().toUpperCase();
 
   const varMetaMap = new Map<string, [string, string, string]>();
-  for (const v of existing?.vars ?? []) varMetaMap.set(up(v.name), [v.label, v.unit, v.defaultValue ?? ""]);
+  for (const v of existing?.vars ?? [])
+    varMetaMap.set(up(v.name), [v.label, v.unit, v.defaultValue ?? ""]);
 
   const buildVars = (): CustomCalcVariableMeta[] =>
     extractPreviewVariables(exprVal, mode).map((n) => {
       const [l = "", u = "", d = ""] = varMetaMap.get(n) ?? [];
-      return { name: n, label: up(l), unit: up(u), ...(d.trim() ? { defaultValue: d.trim() } : {}) };
+      return {
+        name: n,
+        label: up(l),
+        unit: up(u),
+        ...(d.trim() ? { defaultValue: d.trim() } : {})
+      };
     });
 
   const sig = (): string =>
     JSON.stringify([
-      mode, angleUnit, icon, up(nameVal), up(purposeVal), up(normalizeFormulaExpressionText(exprVal)),
-      mode === "formula" ? up(outLabelVal) : "", mode === "formula" ? up(outUnitVal) : "", buildVars()
+      mode,
+      angleUnit,
+      icon,
+      up(nameVal),
+      up(purposeVal),
+      up(normalizeFormulaExpressionText(exprVal)),
+      mode === "formula" ? up(outLabelVal) : "",
+      mode === "formula" ? up(outUnitVal) : "",
+      buildVars()
     ]);
 
   const baseSig = sig();
@@ -112,12 +131,27 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
         keepLabel: "KEEP EDITING",
         discardLabel: "DISCARD CHANGES"
       });
-      const askDanger = (title: string, message: string, cancelLabel: string, confirmLabel: string) =>
-        openConfirmModal({ title, message, cancelLabel, confirmLabel, tone: "danger", closeOnBackdrop: false });
+      const askDanger = (
+        title: string,
+        message: string,
+        cancelLabel: string,
+        confirmLabel: string
+      ) =>
+        openConfirmModal({
+          title,
+          message,
+          cancelLabel,
+          confirmLabel,
+          tone: "danger",
+          closeOnBackdrop: false
+        });
 
       const stack = mkEl("div", "cc-es");
       const errBanner = mkEl("div", "cc-err hidden");
-      const clearErr = (): void => { setHidden(errBanner, true); errBanner.textContent = ""; };
+      const clearErr = (): void => {
+        setHidden(errBanner, true);
+        errBanner.textContent = "";
+      };
 
       const modeSeg = createSegmentedPillBar<CustomCalcMode>(
         [
@@ -125,23 +159,56 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
           { value: "solver", label: "SOLVER (A = B)", id: "btn-cc-mode-solver" }
         ],
         mode,
-        (m) => { mode = m; syncUi(); renderVars(); clearErr(); }
+        (m) => {
+          mode = m;
+          syncUi();
+          renderVars();
+          clearErr();
+        }
       );
       const modeWrap = makeCcField("MODE", modeSeg.rowEl);
 
-      const iconToggleBtn = mkBtn("btn-secondary tool-min44", "", () => {
-        iconPickerOpen = !iconPickerOpen;
-        syncUi();
-      }, "btn-cc-icon-toggle", "CHOOSE TILE ICON");
+      const iconToggleBtn = mkBtn(
+        "btn-secondary tool-min44",
+        "",
+        () => {
+          iconPickerOpen = !iconPickerOpen;
+          syncUi();
+        },
+        "btn-cc-icon-toggle",
+        "CHOOSE TILE ICON"
+      );
       const nameRow = pairEls(
         "cc-name-icon-row",
-        makeCcField("NAME", makeCcInput(nameVal, (v) => { nameVal = v; }, "E.G. AERODYNAMIC SMOOTHNESS", MAX_CUSTOM_CALC_NAME_LEN, "inp-cc-name"), "inp-cc-name"),
+        makeCcField(
+          "NAME",
+          makeCcInput(
+            nameVal,
+            (v) => {
+              nameVal = v;
+            },
+            "E.G. AERODYNAMIC SMOOTHNESS",
+            MAX_CUSTOM_CALC_NAME_LEN,
+            "inp-cc-name"
+          ),
+          "inp-cc-name"
+        ),
         iconToggleBtn
       );
 
       const iconGrid = mkEl("div", "cc-ig hidden", undefined, "cc-icon-grid");
       const iconBtns = CUSTOM_CALC_ICONS.map((ic) => {
-        const btn = mkBtn("cc-ib", "", () => { icon = ic; iconPickerOpen = false; syncUi(); }, undefined, `ICON ${ic.toUpperCase()}`);
+        const btn = mkBtn(
+          "cc-ib",
+          "",
+          () => {
+            icon = ic;
+            iconPickerOpen = false;
+            syncUi();
+          },
+          undefined,
+          `ICON ${ic.toUpperCase()}`
+        );
         btn.dataset.iconId = ic;
         btn.appendChild(createUiIcon(ic));
         iconGrid.appendChild(btn);
@@ -150,13 +217,25 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
       const nameBlock = pairEls("field-group", nameRow, iconGrid);
 
       const exprInp = makeCcInput(
-        exprVal, (v) => { exprVal = v; syncUi(); renderVars(); clearErr(); },
-        undefined, MAX_FORMULA_EXPR_LEN, "inp-cc-expr", "cc-ei slashed-nums"
+        exprVal,
+        (v) => {
+          exprVal = v;
+          syncUi();
+          renderVars();
+          clearErr();
+        },
+        undefined,
+        MAX_FORMULA_EXPR_LEN,
+        "inp-cc-expr",
+        "cc-ei slashed-nums"
       );
       const insertToken = (ins: string): void => {
         const s = exprInp.selectionStart ?? exprInp.value.length;
         const e = exprInp.selectionEnd ?? exprInp.value.length;
-        const next = `${exprInp.value.slice(0, s)}${ins}${exprInp.value.slice(e)}`.slice(0, MAX_FORMULA_EXPR_LEN);
+        const next = `${exprInp.value.slice(0, s)}${ins}${exprInp.value.slice(e)}`.slice(
+          0,
+          MAX_FORMULA_EXPR_LEN
+        );
         exprInp.value = exprVal = next;
         const c = Math.min(next.length, s + ins.length);
         exprInp.focus();
@@ -168,7 +247,12 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
 
       const exprLabel = mkEl("label", undefined, "FORMULA (Y = ...)");
       exprLabel.htmlFor = "inp-cc-expr";
-      const eqChip = mkBtn("btn-secondary btn-xs tool-min44 hidden", "INSERT =", () => insertToken(" = "), "btn-cc-chip-eq");
+      const eqChip = mkBtn(
+        "btn-secondary btn-xs tool-min44 hidden",
+        "INSERT =",
+        () => insertToken(" = "),
+        "btn-cc-chip-eq"
+      );
       eqChip.dataset.chipInsert = "=";
       const exprHead = mkRow("tool-head-row", exprLabel, eqChip);
 
@@ -188,15 +272,42 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
           { value: "rad", label: "RAD", id: "btn-cc-angle-rad" }
         ],
         angleUnit,
-        (u) => { angleUnit = u; syncUi(); }
+        (u) => {
+          angleUnit = u;
+          syncUi();
+        }
       );
       const angleWrap = makeCcField("ANGLE", angleSeg.rowEl);
       angleWrap.id = "cc-angle-field";
 
       const outMetaRow = pairEls(
         "tool-pair-2",
-        makeCcField("OUTPUT LABEL (OPTIONAL)", makeCcInput(outLabelVal, (v) => { outLabelVal = v; }, "E.G. RATIO", MAX_CUSTOM_CALC_VAR_LABEL_LEN, "inp-cc-out-label"), "inp-cc-out-label"),
-        makeCcField("OUTPUT UNIT (OPTIONAL)", makeCcInput(outUnitVal, (v) => { outUnitVal = v; }, "E.G. %", MAX_CUSTOM_CALC_VAR_UNIT_LEN, "inp-cc-out-unit"), "inp-cc-out-unit")
+        makeCcField(
+          "OUTPUT LABEL (OPTIONAL)",
+          makeCcInput(
+            outLabelVal,
+            (v) => {
+              outLabelVal = v;
+            },
+            "E.G. RATIO",
+            MAX_CUSTOM_CALC_VAR_LABEL_LEN,
+            "inp-cc-out-label"
+          ),
+          "inp-cc-out-label"
+        ),
+        makeCcField(
+          "OUTPUT UNIT (OPTIONAL)",
+          makeCcInput(
+            outUnitVal,
+            (v) => {
+              outUnitVal = v;
+            },
+            "E.G. %",
+            MAX_CUSTOM_CALC_VAR_UNIT_LEN,
+            "inp-cc-out-unit"
+          ),
+          "inp-cc-out-unit"
+        )
       );
       outMetaRow.id = "cc-output-meta-row";
 
@@ -212,7 +323,9 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
         const vars = extractPreviewVariables(exprVal, mode);
         varsListEl.replaceChildren();
         if (!vars.length) {
-          varsListEl.appendChild(mkNd("cc-vh", "TYPE VARIABLES IN FORMULA ABOVE TO ADD LABELS, UNITS & DEFAULTS"));
+          varsListEl.appendChild(
+            mkNd("cc-vh", "TYPE VARIABLES IN FORMULA ABOVE TO ADD LABELS, UNITS & DEFAULTS")
+          );
           return;
         }
         for (const vn of vars) {
@@ -222,12 +335,37 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
             pairEls(
               "cc-ver-top",
               mkEl("span", "pill cc-vp", vn),
-              makeCcInput(curL, (v) => setVarMeta(vn, 0, v), "E.G. STEP HEIGHT", MAX_CUSTOM_CALC_VAR_LABEL_LEN, undefined, "cc-vli", `${vn} LABEL`)
+              makeCcInput(
+                curL,
+                (v) => setVarMeta(vn, 0, v),
+                "E.G. STEP HEIGHT",
+                MAX_CUSTOM_CALC_VAR_LABEL_LEN,
+                undefined,
+                "cc-vli",
+                `${vn} LABEL`
+              )
             ),
             pairEls(
               "tool-pair-2",
-              makeCcInput(curU, (v) => setVarMeta(vn, 1, v), "UNIT (E.G. IN)", MAX_CUSTOM_CALC_VAR_UNIT_LEN, undefined, "cc-vui", `${vn} UNIT`),
-              makeCcInput(curD, (v) => setVarMeta(vn, 2, v), "DEFAULT (OPTIONAL)", MAX_CUSTOM_CALC_VAR_DEFAULT_LEN, undefined, "cc-vdi slashed-nums", `${vn} DEFAULT`, true)
+              makeCcInput(
+                curU,
+                (v) => setVarMeta(vn, 1, v),
+                "UNIT (E.G. IN)",
+                MAX_CUSTOM_CALC_VAR_UNIT_LEN,
+                undefined,
+                "cc-vui",
+                `${vn} UNIT`
+              ),
+              makeCcInput(
+                curD,
+                (v) => setVarMeta(vn, 2, v),
+                "DEFAULT (OPTIONAL)",
+                MAX_CUSTOM_CALC_VAR_DEFAULT_LEN,
+                undefined,
+                "cc-vdi slashed-nums",
+                `${vn} DEFAULT`,
+                true
+              )
             )
           );
           block.dataset.varName = vn;
@@ -237,7 +375,15 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
 
       const purposeField = makeCcField(
         "PURPOSE (OPTIONAL)",
-        makeCcInput(purposeVal, (v) => { purposeVal = v; }, "E.G. STEP / GAP RATIO", MAX_CUSTOM_CALC_PURPOSE_LEN, "inp-cc-purpose"),
+        makeCcInput(
+          purposeVal,
+          (v) => {
+            purposeVal = v;
+          },
+          "E.G. STEP / GAP RATIO",
+          MAX_CUSTOM_CALC_PURPOSE_LEN,
+          "inp-cc-purpose"
+        ),
         "inp-cc-purpose"
       );
 
@@ -256,49 +402,83 @@ export function openCustomCalcEditorModal(existing?: CustomCalcRecord): void {
         setHidden(angleWrap, !expressionUsesTrig(exprVal));
       };
 
-      stack.append(modeWrap, nameBlock, exprField, angleWrap, outMetaRow, varsField, purposeField, errBanner);
+      stack.append(
+        modeWrap,
+        nameBlock,
+        exprField,
+        angleWrap,
+        outMetaRow,
+        varsField,
+        purposeField,
+        errBanner
+      );
 
       if (existing) {
         stack.appendChild(
           pairEls(
             "cc-dz",
-            mkBtn("btn-secondary btn-full", "DELETE FORMULA", () => {
-              void askDanger("DELETE FORMULA", `DELETE "${existing.name}"?`, "CANCEL", "DELETE FORMULA").then(async (ok) => {
-                if (!ok) return;
-                await deleteCustomCalc(existing.id);
-                guard.closeCleanly();
-                showToast("FORMULA DELETED", "info");
-              });
-            }, "btn-cc-delete-formula")
+            mkBtn(
+              "btn-secondary btn-full",
+              "DELETE FORMULA",
+              () => {
+                void askDanger(
+                  "DELETE FORMULA",
+                  `DELETE "${existing.name}"?`,
+                  "CANCEL",
+                  "DELETE FORMULA"
+                ).then(async (ok) => {
+                  if (!ok) return;
+                  await deleteCustomCalc(existing.id);
+                  guard.closeCleanly();
+                  showToast("FORMULA DELETED", "info");
+                });
+              },
+              "btn-cc-delete-formula"
+            )
           )
         );
       }
 
-      const saveBtn = mkBtn("btn-primary", "SAVE FORMULA", () => {
-        void (async () => {
-          saveBtn.disabled = true;
-          try {
-            const res = await saveCustomCalc(
-              {
-                name: nameVal, purpose: purposeVal, icon, mode, angleUnit, expression: exprVal, vars: buildVars(),
-                ...(mode === "formula" && outLabelVal.trim() ? { outputLabel: outLabelVal } : {}),
-                ...(mode === "formula" && outUnitVal.trim() ? { outputUnit: outUnitVal } : {})
-              },
-              existing?.id
-            );
-            if (!res.ok) {
-              setNonDanglingText(errBanner, res.error);
-              setHidden(errBanner, false);
-              return showToast(res.error, "error");
+      const saveBtn = mkBtn(
+        "btn-primary",
+        "SAVE FORMULA",
+        () => {
+          void (async () => {
+            saveBtn.disabled = true;
+            try {
+              const res = await saveCustomCalc(
+                {
+                  name: nameVal,
+                  purpose: purposeVal,
+                  icon,
+                  mode,
+                  angleUnit,
+                  expression: exprVal,
+                  vars: buildVars(),
+                  ...(mode === "formula" && outLabelVal.trim() ? { outputLabel: outLabelVal } : {}),
+                  ...(mode === "formula" && outUnitVal.trim() ? { outputUnit: outUnitVal } : {})
+                },
+                existing?.id
+              );
+              if (!res.ok) {
+                setNonDanglingText(errBanner, res.error);
+                setHidden(errBanner, false);
+                return showToast(res.error, "error");
+              }
+              guard.closeCleanly();
+              showToast("FORMULA SAVED", "success");
+            } finally {
+              saveBtn.disabled = false;
             }
-            guard.closeCleanly();
-            showToast("FORMULA SAVED", "success");
-          } finally {
-            saveBtn.disabled = false;
-          }
-        })();
-      }, "btn-cc-editor-save");
-      const actionsRow = pairEls("modal-actions", mkBtn("btn-secondary", "CANCEL", guard.requestClose, "btn-cc-editor-cancel"), saveBtn);
+          })();
+        },
+        "btn-cc-editor-save"
+      );
+      const actionsRow = pairEls(
+        "modal-actions",
+        mkBtn("btn-secondary", "CANCEL", guard.requestClose, "btn-cc-editor-cancel"),
+        saveBtn
+      );
       bodyEl.append(stack, actionsRow);
       syncUi();
       renderVars();

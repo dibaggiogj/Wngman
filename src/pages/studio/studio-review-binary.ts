@@ -6,11 +6,7 @@ import { openStudioPdfDocumentInRam } from "@pages/studio/studio-preview-modal";
 import { studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
 import { LIMITS } from "@shared/config/constants";
 import { sha256Hex } from "@shared/lib/format";
-import type {
-  PDFDocumentLoadingTask,
-  PDFDocumentProxy,
-  RenderTask
-} from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 
 type PdfDocWithDestroy = PDFDocumentProxy & {
   readonly destroy?: () => Promise<void>;
@@ -52,10 +48,9 @@ export async function extractSingleSnapshotDocBinary(
     if (!isSafeRelativeZipEntryPath(locator.zipEntryPath)) {
       throw new Error("UNSAFE FILE PATH IN .ZIP MANIFEST BLOCKED");
     }
-    const extracted = executeUnzipPass2EntriesSync(
-      snapshot.binaryHolder.archiveBytes,
-      [locator.zipEntryPath]
-    );
+    const extracted = executeUnzipPass2EntriesSync(snapshot.binaryHolder.archiveBytes, [
+      locator.zipEntryPath
+    ]);
     bytes = extracted[locator.zipEntryPath];
   }
 
@@ -132,12 +127,32 @@ function buildZoomAndCloseCluster(params: {
 }): { readonly cluster: HTMLElement; readonly resetBtn: HTMLButtonElement } {
   const { closeLabel, onZoomDelta, onZoomReset, onCloseClick } = params;
   const cluster = studioEl("div", "studio-inline-actions");
-  const outBtn = studioBtn("−", "btn-secondary btn-icon-sq", () => onZoomDelta(-25), "btn-studio-review-zoom-out");
+  const outBtn = studioBtn(
+    "−",
+    "btn-secondary btn-icon-sq",
+    () => onZoomDelta(-25),
+    "btn-studio-review-zoom-out"
+  );
   outBtn.setAttribute("aria-label", "ZOOM OUT");
-  const resetBtn = studioBtn("100%", "btn-secondary slashed-nums", onZoomReset, "btn-studio-review-zoom-reset");
-  const inBtn = studioBtn("+", "btn-secondary btn-icon-sq", () => onZoomDelta(25), "btn-studio-review-zoom-in");
+  const resetBtn = studioBtn(
+    "100%",
+    "btn-secondary slashed-nums",
+    onZoomReset,
+    "btn-studio-review-zoom-reset"
+  );
+  const inBtn = studioBtn(
+    "+",
+    "btn-secondary btn-icon-sq",
+    () => onZoomDelta(25),
+    "btn-studio-review-zoom-in"
+  );
   inBtn.setAttribute("aria-label", "ZOOM IN");
-  const closeBtn = studioBtn(closeLabel, "btn-secondary", onCloseClick, "btn-studio-review-close-compare");
+  const closeBtn = studioBtn(
+    closeLabel,
+    "btn-secondary",
+    onCloseClick,
+    "btn-studio-review-close-compare"
+  );
   cluster.append(outBtn, resetBtn, inBtn, closeBtn);
   return { cluster, resetBtn };
 }
@@ -183,7 +198,12 @@ export function mountStudioReviewBinaryCompare(params: {
     hostEl.textContent = "";
   };
 
-  const wrap = studioEl("div", "studio-review-binary-wrap", undefined, "studio-review-binary-stage");
+  const wrap = studioEl(
+    "div",
+    "studio-review-binary-wrap",
+    undefined,
+    "studio-review-binary-stage"
+  );
   const statusEl = studioEl("div", "studio-g2-note", "EXTRACTING DOCUMENT IN VOLATILE MEMORY...");
   wrap.appendChild(statusEl);
   hostEl.appendChild(wrap);
@@ -269,8 +289,7 @@ export function mountStudioReviewBinaryCompare(params: {
         };
       } catch (err: unknown) {
         if (!disposed) {
-          statusEl.textContent =
-            err instanceof Error ? err.message : "UNABLE TO COMPARE IMAGES";
+          statusEl.textContent = err instanceof Error ? err.message : "UNABLE TO COMPARE IMAGES";
         }
       }
     })();
@@ -374,14 +393,19 @@ export function mountStudioReviewBinaryCompare(params: {
       const maxSyncedPages = () =>
         isSingle ? leftPdf.numPages : Math.max(leftPdf.numPages, rightPdf.numPages);
 
-      const syncPrevBtn = studioBtn("<", "btn-secondary btn-icon-sq", () => {
-        if (sharedPage > 1) {
-          sharedPage -= 1;
-          leftPdf.page = Math.min(sharedPage, leftPdf.numPages);
-          rightPdf.page = Math.min(sharedPage, rightPdf.numPages);
-          void refreshAll();
-        }
-      }, "btn-studio-review-pdf-prev");
+      const syncPrevBtn = studioBtn(
+        "<",
+        "btn-secondary btn-icon-sq",
+        () => {
+          if (sharedPage > 1) {
+            sharedPage -= 1;
+            leftPdf.page = Math.min(sharedPage, leftPdf.numPages);
+            rightPdf.page = Math.min(sharedPage, rightPdf.numPages);
+            void refreshAll();
+          }
+        },
+        "btn-studio-review-pdf-prev"
+      );
       syncPrevBtn.setAttribute("aria-label", "PREVIOUS PAGE");
 
       const syncReadout = studioEl(
@@ -391,14 +415,19 @@ export function mountStudioReviewBinaryCompare(params: {
         "studio-review-pdf-page-readout"
       );
 
-      const syncNextBtn = studioBtn(">", "btn-secondary btn-icon-sq", () => {
-        if (sharedPage < maxSyncedPages()) {
-          sharedPage += 1;
-          leftPdf.page = Math.min(sharedPage, leftPdf.numPages);
-          rightPdf.page = Math.min(sharedPage, rightPdf.numPages);
-          void refreshAll();
-        }
-      }, "btn-studio-review-pdf-next");
+      const syncNextBtn = studioBtn(
+        ">",
+        "btn-secondary btn-icon-sq",
+        () => {
+          if (sharedPage < maxSyncedPages()) {
+            sharedPage += 1;
+            leftPdf.page = Math.min(sharedPage, leftPdf.numPages);
+            rightPdf.page = Math.min(sharedPage, rightPdf.numPages);
+            void refreshAll();
+          }
+        },
+        "btn-studio-review-pdf-next"
+      );
       syncNextBtn.setAttribute("aria-label", "NEXT PAGE");
 
       const syncToggleBtn = studioBtn(
@@ -406,9 +435,7 @@ export function mountStudioReviewBinaryCompare(params: {
         "studio-choice-chip active",
         () => {
           syncPages = !syncPages;
-          syncToggleBtn.className = syncPages
-            ? "studio-choice-chip active"
-            : "studio-choice-chip";
+          syncToggleBtn.className = syncPages ? "studio-choice-chip active" : "studio-choice-chip";
           syncToggleBtn.setAttribute("aria-pressed", String(syncPages));
           if (syncPages) {
             sharedPage = Math.max(leftPdf.page, rightPdf.page);
@@ -425,7 +452,12 @@ export function mountStudioReviewBinaryCompare(params: {
       if (!isSingle) {
         leftCtrlCluster.append(syncToggleBtn);
       }
-      const syncedStepperWrap = studioEl("div", "studio-inline-actions", undefined, "studio-review-pdf-synced-stepper");
+      const syncedStepperWrap = studioEl(
+        "div",
+        "studio-inline-actions",
+        undefined,
+        "studio-review-pdf-synced-stepper"
+      );
       syncedStepperWrap.append(syncPrevBtn, syncReadout, syncNextBtn);
       leftCtrlCluster.appendChild(syncedStepperWrap);
 
@@ -452,36 +484,57 @@ export function mountStudioReviewBinaryCompare(params: {
         isSingle ? "studio-detail-pane" : "studio-review-binary-grid"
       );
 
-      const buildPdfColumn = (
-        slot: PdfSideSlot,
-        side: "left" | "right",
-        colHeading: string
-      ) => {
+      const buildPdfColumn = (slot: PdfSideSlot, side: "left" | "right", colHeading: string) => {
         const col = studioEl("div", "studio-review-binary-col");
         const head = studioEl("div", "studio-review-binary-col-head");
         head.appendChild(studioEl("span", "studio-stat-readout slashed-nums", colHeading));
 
-        const indepWrap = studioEl("div", "studio-inline-actions hidden", undefined, `studio-review-pdf-${side}-stepper`);
-        const pBtn = studioBtn("<", "btn-secondary btn-icon-sq", () => {
-          if (slot.page > 1) {
-            slot.page -= 1;
-            void refreshAll();
-          }
-        }, `btn-studio-review-pdf-${side}-prev`);
-        const rd = studioEl("span", "studio-stat-readout slashed-nums", "PAGE 1 / 1", `studio-review-pdf-${side}-readout`);
-        const nBtn = studioBtn(">", "btn-secondary btn-icon-sq", () => {
-          if (slot.page < slot.numPages) {
-            slot.page += 1;
-            void refreshAll();
-          }
-        }, `btn-studio-review-pdf-${side}-next`);
+        const indepWrap = studioEl(
+          "div",
+          "studio-inline-actions hidden",
+          undefined,
+          `studio-review-pdf-${side}-stepper`
+        );
+        const pBtn = studioBtn(
+          "<",
+          "btn-secondary btn-icon-sq",
+          () => {
+            if (slot.page > 1) {
+              slot.page -= 1;
+              void refreshAll();
+            }
+          },
+          `btn-studio-review-pdf-${side}-prev`
+        );
+        const rd = studioEl(
+          "span",
+          "studio-stat-readout slashed-nums",
+          "PAGE 1 / 1",
+          `studio-review-pdf-${side}-readout`
+        );
+        const nBtn = studioBtn(
+          ">",
+          "btn-secondary btn-icon-sq",
+          () => {
+            if (slot.page < slot.numPages) {
+              slot.page += 1;
+              void refreshAll();
+            }
+          },
+          `btn-studio-review-pdf-${side}-next`
+        );
         indepWrap.append(pBtn, rd, nBtn);
         head.appendChild(indepWrap);
 
         const well = studioEl("div", "studio-review-binary-well");
         const canvas = studioEl("canvas", undefined, undefined, `studio-review-pdf-canvas-${side}`);
         slot.canvas = canvas;
-        const eofEl = studioEl("div", "empty-note hidden slashed-nums", "", `studio-review-pdf-eof-${side}`);
+        const eofEl = studioEl(
+          "div",
+          "empty-note hidden slashed-nums",
+          "",
+          `studio-review-pdf-eof-${side}`
+        );
         well.append(canvas, eofEl);
         col.append(head, well);
         return { col, indepWrap, pBtn, rd, nBtn, eofEl };
@@ -490,16 +543,10 @@ export function mountStudioReviewBinaryCompare(params: {
       const leftUi = buildPdfColumn(
         leftPdf,
         "left",
-        isSingle
-          ? singleSourceSnap === baselineSnap
-            ? leftColLabel
-            : rightColLabel
-          : leftColLabel
+        isSingle ? (singleSourceSnap === baselineSnap ? leftColLabel : rightColLabel) : leftColLabel
       );
       stageGrid.appendChild(leftUi.col);
-      const rightUi = isSingle
-        ? null
-        : buildPdfColumn(rightPdf, "right", rightColLabel);
+      const rightUi = isSingle ? null : buildPdfColumn(rightPdf, "right", rightColLabel);
       if (rightUi) stageGrid.appendChild(rightUi.col);
       wrap.appendChild(stageGrid);
 
@@ -518,9 +565,7 @@ export function mountStudioReviewBinaryCompare(params: {
           syncNextBtn.disabled = sharedPage >= totalMax;
           await Promise.all([
             renderSlotToCanvas(leftPdf, sharedPage, leftUi.eofEl),
-            rightUi
-              ? renderSlotToCanvas(rightPdf, sharedPage, rightUi.eofEl)
-              : Promise.resolve()
+            rightUi ? renderSlotToCanvas(rightPdf, sharedPage, rightUi.eofEl) : Promise.resolve()
           ]);
         } else {
           leftUi.rd.textContent = `PAGE ${leftPdf.page} / ${leftPdf.numPages}`;
@@ -533,9 +578,7 @@ export function mountStudioReviewBinaryCompare(params: {
           }
           await Promise.all([
             renderSlotToCanvas(leftPdf, leftPdf.page, leftUi.eofEl),
-            rightUi
-              ? renderSlotToCanvas(rightPdf, rightPdf.page, rightUi.eofEl)
-              : Promise.resolve()
+            rightUi ? renderSlotToCanvas(rightPdf, rightPdf.page, rightUi.eofEl) : Promise.resolve()
           ]);
         }
       };

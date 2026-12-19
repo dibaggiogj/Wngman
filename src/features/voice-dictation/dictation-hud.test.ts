@@ -11,10 +11,7 @@ import {
 import { onAppEvent } from "@shared/lib/events";
 import { closeTopModal } from "@shared/ui/toast-modal";
 
-class HudMockSpeechRecognition
-  extends EventTarget
-  implements SpeechRecognitionLike
-{
+class HudMockSpeechRecognition extends EventTarget implements SpeechRecognitionLike {
   static instances: HudMockSpeechRecognition[] = [];
   lang = "en-US";
   continuous = true;
@@ -82,16 +79,14 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     HudMockSpeechRecognition.instances = [];
     resetVoiceDictationStateForTests();
     document.body.innerHTML = "";
-    (
-      window as Window & { webkitSpeechRecognition?: unknown }
-    ).webkitSpeechRecognition = HudMockSpeechRecognition;
+    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
+      HudMockSpeechRecognition;
   });
 
   afterEach(() => {
     resetVoiceDictationStateForTests();
     vi.useRealTimers();
-    delete (window as Window & { webkitSpeechRecognition?: unknown })
-      .webkitSpeechRecognition;
+    delete (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
 
   it("mounts fixed Stage 1 HUD, flips to red RELEASE TO CANCEL at >= 60px drag, closes immediately on release, and blocks ghost clicks", () => {
@@ -116,9 +111,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
 
     document.body.append(btn, adjacentSendBtn);
     const events: boolean[] = [];
-    const unsubEvt = onAppEvent("voice_dictation_active", ({ active }) =>
-      events.push(active)
-    );
+    const unsubEvt = onAppEvent("voice_dictation_active", ({ active }) => events.push(active));
     const sentChats: string[] = [];
     let cancelled = 0;
 
@@ -149,12 +142,8 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
 
     const rec = HudMockSpeechRecognition.instances[0]!;
     rec.emitTranscript("ready for pushback");
-    expect(hud.querySelector(".dictation-hud-status")?.textContent).toBe(
-      "LISTENING..."
-    );
-    expect(hud.querySelector(".dictation-hud-live-text")?.textContent).toBe(
-      "READY FOR PUSHBACK"
-    );
+    expect(hud.querySelector(".dictation-hud-status")?.textContent).toBe("LISTENING...");
+    expect(hud.querySelector(".dictation-hud-live-text")?.textContent).toBe("READY FOR PUSHBACK");
 
     dispatchPointer(btn, "pointermove", { clientX: 182, clientY: 122 });
     expect(hud.classList.contains("is-cancel-armed")).toBe(false);
@@ -164,9 +153,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
       clientY: 122
     });
     expect(hud.classList.contains("is-cancel-armed")).toBe(true);
-    expect(hud.querySelector(".dictation-hud-status")?.textContent).toBe(
-      "RELEASE TO CANCEL"
-    );
+    expect(hud.querySelector(".dictation-hud-status")?.textContent).toBe("RELEASE TO CANCEL");
     expect(btn.getAttribute("aria-label")).toBe("RELEASE TO CANCEL");
 
     vi.advanceTimersByTime(300);
@@ -203,9 +190,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     document.body.appendChild(btn);
 
     const events: boolean[] = [];
-    const unsubEvt = onAppEvent("voice_dictation_active", ({ active }) =>
-      events.push(active)
-    );
+    const unsubEvt = onAppEvent("voice_dictation_active", ({ active }) => events.push(active));
     const addedNotes: string[] = [];
 
     const unbind = bindHoldToDictate({
@@ -230,9 +215,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
 
     dispatchPointer(btn, "pointermove", { clientX: 130, clientY: 122 });
     expect(hud.classList.contains("is-cancel-armed")).toBe(false);
-    expect(hud.querySelector(".dictation-hud-status")?.textContent).toBe(
-      "LISTENING..."
-    );
+    expect(hud.querySelector(".dictation-hud-status")?.textContent).toBe("LISTENING...");
 
     vi.advanceTimersByTime(450);
     dispatchPointer(btn, "pointerup", { clientX: 130, clientY: 122 });
@@ -244,9 +227,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
 
     await vi.dynamicImportSettled();
 
-    const textarea = document.getElementById(
-      "dictation-hud-textarea"
-    ) as HTMLTextAreaElement;
+    const textarea = document.getElementById("dictation-hud-textarea") as HTMLTextAreaElement;
     expect(textarea).not.toBeNull();
     expect(textarea.value).toBe("INSPECT RADOME LATCH");
     expect(document.activeElement).not.toBe(textarea);
@@ -285,9 +266,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     await vi.dynamicImportSettled();
 
     expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
-    expect(document.getElementById("downlock-toast")?.textContent).toBe(
-      "NO SPEECH DETECTED"
-    );
+    expect(document.getElementById("downlock-toast")?.textContent).toBe("NO SPEECH DETECTED");
     unbind();
   });
 
@@ -317,15 +296,9 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     rec1.emitEnd();
     await vi.dynamicImportSettled();
 
-    const panelInput = document.getElementById(
-      "dictation-hud-loto-panel"
-    ) as HTMLInputElement;
-    const gridInput = document.getElementById(
-      "dictation-hud-loto-grid"
-    ) as HTMLInputElement;
-    const descInput = document.getElementById(
-      "dictation-hud-loto-desc"
-    ) as HTMLInputElement;
+    const panelInput = document.getElementById("dictation-hud-loto-panel") as HTMLInputElement;
+    const gridInput = document.getElementById("dictation-hud-loto-grid") as HTMLInputElement;
+    const descInput = document.getElementById("dictation-hud-loto-desc") as HTMLInputElement;
 
     expect(panelInput.value).toBe("P8-2");
     expect(gridInput.value).toBe("B5");
@@ -355,18 +328,13 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     rec2.emitEnd();
     await vi.dynamicImportSettled();
 
-    expect(
-      (document.getElementById("dictation-hud-loto-panel") as HTMLInputElement)
-        .value
-    ).toBe("");
-    expect(
-      (document.getElementById("dictation-hud-loto-grid") as HTMLInputElement)
-        .value
-    ).toBe("");
-    expect(
-      (document.getElementById("dictation-hud-loto-desc") as HTMLInputElement)
-        .value
-    ).toBe("GEAR DOWNLOCK PIN");
+    expect((document.getElementById("dictation-hud-loto-panel") as HTMLInputElement).value).toBe(
+      ""
+    );
+    expect((document.getElementById("dictation-hud-loto-grid") as HTMLInputElement).value).toBe("");
+    expect((document.getElementById("dictation-hud-loto-desc") as HTMLInputElement).value).toBe(
+      "GEAR DOWNLOCK PIN"
+    );
     document.getElementById("btn-dictation-hud-cancel")!.click();
     expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
     expect(confirmedLoto).toHaveLength(1);
@@ -408,9 +376,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     rec1.emitEnd();
     await vi.dynamicImportSettled();
 
-    const confirmBtn = document.getElementById(
-      "btn-dictation-hud-confirm"
-    ) as HTMLButtonElement;
+    const confirmBtn = document.getElementById("btn-dictation-hud-confirm") as HTMLButtonElement;
     const banner = document.getElementById("dictation-hud-offline-banner")!;
     expect(confirmBtn.textContent).toBe("SEND CHAT");
     expect(confirmBtn.disabled).toBe(false);
@@ -421,12 +387,12 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     expect(confirmBtn.disabled).toBe(true);
     expect(banner.classList.contains("hidden")).toBe(false);
     expect(banner.textContent).not.toContain("—");
-    expect(
-      banner.querySelector(".dictation-hud-offline-primary")?.textContent
-    ).toBe("ROOM OFFLINE");
-    expect(
-      banner.querySelector(".dictation-hud-offline-sub")?.textContent
-    ).toBe("RECONNECT TO SEND CHAT");
+    expect(banner.querySelector(".dictation-hud-offline-primary")?.textContent).toBe(
+      "ROOM OFFLINE"
+    );
+    expect(banner.querySelector(".dictation-hud-offline-sub")?.textContent).toBe(
+      "RECONNECT TO SEND CHAT"
+    );
 
     wsOnline = true;
     onlineListeners.forEach((fn) => fn());
@@ -453,9 +419,7 @@ describe("Q12.8 — Zero-Shift Two-Stage Floating Dictation HUD (Stage 1 Live Re
     dispatchPointer(btn, "pointerup");
     rec3.emitEnd();
     await vi.dynamicImportSettled();
-    window.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
-    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(document.getElementById(DICTATION_HUD_ROOT_ID)).toBeNull();
     expect(sentChats).toEqual(["HYDRAULICS PRESSURIZED"]);
 

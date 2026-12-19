@@ -9,28 +9,13 @@ import {
   verifyTotpCodeReturningStep
 } from "./auth";
 import { AdminApiSettingsUpdateSchema } from "./crew-groups";
-import {
-  AdminCostEntryBodySchema,
-  AdminFeedbackStatusUpdateSchema
-} from "./do-admin-helpers";
+import { AdminCostEntryBodySchema, AdminFeedbackStatusUpdateSchema } from "./do-admin-helpers";
 import { AdminTrialSettingsUpdateSchema } from "./do-passes";
-import {
-  MAX_FEEDBACK_BODY_BYTES,
-  parseAndNormalizePublicFeedback
-} from "./feedback-diagnostics";
-import {
-  invalidateApiSettingsCache,
-  invalidateTrialSettingsCache
-} from "./flight-settings-cache";
+import { MAX_FEEDBACK_BODY_BYTES, parseAndNormalizePublicFeedback } from "./feedback-diagnostics";
+import { invalidateApiSettingsCache, invalidateTrialSettingsCache } from "./flight-settings-cache";
 import { handleAdminCrewGroupSubroutes } from "./routes-admin-groups";
 import { handleAdminOrgSubroutes } from "./routes-admin-orgs";
-import {
-  errorJson,
-  getAdminDoStub,
-  jsonResponse,
-  normalizeAppEnv,
-  type WorkerEnv
-} from "./types";
+import { errorJson, getAdminDoStub, jsonResponse, normalizeAppEnv, type WorkerEnv } from "./types";
 
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -75,7 +60,8 @@ export async function handlePublicFeedbackRoute(
 
   const ip = request.headers.get("CF-Connecting-IP") ?? "local";
   const cleanDevice =
-    (validated.deviceId || (request.headers.get("X-DownLock-Device-Id") ?? "").trim().slice(0, 48)) ||
+    validated.deviceId ||
+    (request.headers.get("X-DownLock-Device-Id") ?? "").trim().slice(0, 48) ||
     "anon";
   if (
     !checkEdgeRateLimit(`feedback:${ip}:${cleanDevice}`, 10, 60_000) ||
@@ -120,17 +106,35 @@ export async function handleAdminRoutes(
     const passHash = (env.ADMIN_PASSWORD_HASH ?? "").trim();
     const totpSecret = (env.ADMIN_TOTP_SECRET ?? "").trim();
     if (!env.ADMIN_EMAILS?.trim() || !passHash || !totpSecret) {
-      return errorJson("OWNER ADMIN SECRETS NOT CONFIGURED", "ADMIN_UNCONFIGURED", 503, request, env.APP_ENV);
+      return errorJson(
+        "OWNER ADMIN SECRETS NOT CONFIGURED",
+        "ADMIN_UNCONFIGURED",
+        503,
+        request,
+        env.APP_ENV
+      );
     }
     if (isPbkdf2HashMisconfigured(passHash)) {
-      return errorJson("ADMIN_PASSWORD_HASH MUST USE PBKDF2 WITH 10000..100000 ITERATIONS", "ADMIN_HASH_MISCONFIGURED", 503, request, env.APP_ENV);
+      return errorJson(
+        "ADMIN_PASSWORD_HASH MUST USE PBKDF2 WITH 10000..100000 ITERATIONS",
+        "ADMIN_HASH_MISCONFIGURED",
+        503,
+        request,
+        env.APP_ENV
+      );
     }
 
     const adminStub = getAdminDoStub(env);
     const preStateRes = await adminStub.fetch("https://internal/admin-auth/state");
     const preState = (await preStateRes.json().catch(() => ({}))) as { lockedUntil?: number };
     if (typeof preState.lockedUntil === "number" && preState.lockedUntil > Date.now()) {
-      return errorJson("TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
 
     const body = (await request.json().catch(() => ({}))) as {
@@ -139,7 +143,9 @@ export async function handleAdminRoutes(
       totpCode?: unknown;
     };
 
-    const email = String(body.email ?? "").trim().toLowerCase();
+    const email = String(body.email ?? "")
+      .trim()
+      .toLowerCase();
     const password = String(body.password ?? "");
     const totpCode = String(body.totpCode ?? "").trim();
 
@@ -150,10 +156,9 @@ export async function handleAdminRoutes(
     ]);
 
     if (!emailOk || !passwordOk || totpStep === null) {
-      const failDoRes = await adminStub.fetch(
-        "https://internal/admin-auth/record-failure",
-        { method: "POST" }
-      );
+      const failDoRes = await adminStub.fetch("https://internal/admin-auth/record-failure", {
+        method: "POST"
+      });
       if (failDoRes.status === 429) {
         return errorJson(
           "TOO MANY ADMIN LOGIN FAILURES — WAIT 15 MINUTES",
@@ -172,14 +177,11 @@ export async function handleAdminRoutes(
       );
     }
 
-    const completeRes = await adminStub.fetch(
-      "https://internal/admin-auth/complete-login",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ totpStep })
-      }
-    );
+    const completeRes = await adminStub.fetch("https://internal/admin-auth/complete-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ totpStep })
+    });
     if (!completeRes.ok) {
       const errJson = (await completeRes.json().catch(() => ({}))) as {
         error?: string;
@@ -212,24 +214,13 @@ export async function handleAdminRoutes(
       adminSecretCheck.secret
     );
 
-    return jsonResponse(
-      { ok: true, adminToken, email },
-      200,
-      request,
-      env.APP_ENV
-    );
+    return jsonResponse({ ok: true, adminToken, email }, 200, request, env.APP_ENV);
   }
 
   // All remaining /api/admin/* endpoints require a verified Owner Admin session
   const adminCheck = await verifyAdminRequest(request, env);
   if (!adminCheck.ok) {
-    return errorJson(
-      adminCheck.error,
-      adminCheck.code,
-      adminCheck.status,
-      request,
-      env.APP_ENV
-    );
+    return errorJson(adminCheck.error, adminCheck.code, adminCheck.status, request, env.APP_ENV);
   }
 
   const stub = getAdminDoStub(env);
@@ -265,7 +256,13 @@ export async function handleAdminRoutes(
       const raw = await request.json().catch(() => null);
       const parsed = AdminFeedbackStatusUpdateSchema.safeParse(raw);
       if (!parsed.success) {
-        return errorJson("INVALID FEEDBACK UPDATE PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+        return errorJson(
+          "INVALID FEEDBACK UPDATE PAYLOAD",
+          "BAD_REQUEST",
+          400,
+          request,
+          env.APP_ENV
+        );
       }
       const r = await stub.fetch("https://internal/feedback", {
         method: "PUT",
@@ -280,7 +277,9 @@ export async function handleAdminRoutes(
         return errorJson("INVALID FEEDBACK ID", "BAD_REQUEST", 400, request, env.APP_ENV);
       }
     }
-    const r = await stub.fetch(`https://internal/feedback${url.search}`, { method: request.method });
+    const r = await stub.fetch(`https://internal/feedback${url.search}`, {
+      method: request.method
+    });
     return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
   }
 
@@ -293,13 +292,7 @@ export async function handleAdminRoutes(
       const raw = await request.json().catch(() => null);
       const parsed = AdminApiSettingsUpdateSchema.safeParse(raw);
       if (!parsed.success) {
-        return errorJson(
-          "INVALID API SETTINGS",
-          "BAD_REQUEST",
-          400,
-          request,
-          env.APP_ENV
-        );
+        return errorJson("INVALID API SETTINGS", "BAD_REQUEST", 400, request, env.APP_ENV);
       }
       const r = await stub.fetch("https://internal/api-settings", {
         method: request.method,
@@ -323,13 +316,7 @@ export async function handleAdminRoutes(
       const raw = await request.json().catch(() => null);
       const parsed = AdminTrialSettingsUpdateSchema.safeParse(raw);
       if (!parsed.success) {
-        return errorJson(
-          "INVALID TRIAL SETTINGS",
-          "BAD_REQUEST",
-          400,
-          request,
-          env.APP_ENV
-        );
+        return errorJson("INVALID TRIAL SETTINGS", "BAD_REQUEST", 400, request, env.APP_ENV);
       }
       const r = await stub.fetch("https://internal/trial-settings", {
         method: "POST",
@@ -341,13 +328,7 @@ export async function handleAdminRoutes(
       }
       return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
     }
-    return errorJson(
-      "METHOD NOT ALLOWED",
-      "METHOD_NOT_ALLOWED",
-      405,
-      request,
-      env.APP_ENV
-    );
+    return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
   }
 
   if (path === "/api/admin/costs" && request.method === "GET") {
@@ -357,25 +338,13 @@ export async function handleAdminRoutes(
 
   if (path === "/api/admin/costs/entry") {
     if (request.method !== "POST" && request.method !== "DELETE") {
-      return errorJson(
-        "METHOD NOT ALLOWED",
-        "METHOD_NOT_ALLOWED",
-        405,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("METHOD NOT ALLOWED", "METHOD_NOT_ALLOWED", 405, request, env.APP_ENV);
     }
     if (request.method === "POST") {
       const rawBody = await request.json().catch(() => null);
       const parsed = AdminCostEntryBodySchema.safeParse(rawBody);
       if (!parsed.success) {
-        return errorJson(
-          "INVALID COST ENTRY PAYLOAD",
-          "BAD_REQUEST",
-          400,
-          request,
-          env.APP_ENV
-        );
+        return errorJson("INVALID COST ENTRY PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
       }
       const r = await stub.fetch("https://internal/costs/entry", {
         method: "POST",
@@ -388,10 +357,9 @@ export async function handleAdminRoutes(
     if (!/^[A-Za-z0-9_-]{3,96}$/.test(id)) {
       return errorJson("INVALID COST ID", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
-    const r = await stub.fetch(
-      `https://internal/costs/entry?id=${encodeURIComponent(id)}`,
-      { method: "DELETE" }
-    );
+    const r = await stub.fetch(`https://internal/costs/entry?id=${encodeURIComponent(id)}`, {
+      method: "DELETE"
+    });
     return jsonResponse(await r.json(), r.status, request, env.APP_ENV);
   }
 

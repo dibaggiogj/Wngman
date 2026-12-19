@@ -1,14 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  initAircraftStore,
-  openOrFocusAircraftTab
-} from "@entities/aircraft/store";
-import {
-  addHomeNote,
-  initHomeWorkspaceStore
-} from "@entities/home-workspace/store";
+import { initAircraftStore, openOrFocusAircraftTab } from "@entities/aircraft/store";
+import { addHomeNote, initHomeWorkspaceStore } from "@entities/home-workspace/store";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
 import { purgeAllLocalDeviceStorage } from "@features/device-guides/device-guides";
 import {
@@ -96,13 +90,9 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
       )
     ).toBe("/api/aircraft/:tail/update");
     expect(
-      normalizeDiagnosticPath(
-        "/api/groups/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d/rotate?force=1"
-      )
+      normalizeDiagnosticPath("/api/groups/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d/rotate?force=1")
     ).toBe("/api/groups/:id/rotate");
-    expect(normalizeDiagnosticPath("/api/faa-shard/87?v=1")).toBe(
-      "/api/faa-shard/:shard"
-    );
+    expect(normalizeDiagnosticPath("/api/faa-shard/87?v=1")).toBe("/api/faa-shard/:shard");
 
     const scrubbed = scrubDiagnosticText(
       "Auth Bearer eyJhbGciOi dl_session_998877 DLCREW1:Z:abc DLSPACE1:K:xyz DL-4829-KILO pilot@carrier.com tail N8918Q C-FGDT 9V-SMA"
@@ -113,21 +103,16 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
     expect(scrubbed).toContain("[REDACTED]");
 
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({ error: "UPSTREAM WEATHER ERROR", code: "WX_502" }),
-        {
-          status: 502,
-          headers: {
-            "Content-Type": "application/json",
-            "cf-ray": "8faabbcc1122-DFW",
-            "x-request-id": "req_wx_9001"
-          }
+      new Response(JSON.stringify({ error: "UPSTREAM WEATHER ERROR", code: "WX_502" }), {
+        status: 502,
+        headers: {
+          "Content-Type": "application/json",
+          "cf-ray": "8faabbcc1122-DFW",
+          "x-request-id": "req_wx_9001"
         }
-      )
+      })
     );
-    await expect(
-      apiFetchJson("/api/weather?station=KDAL")
-    ).rejects.toBeInstanceOf(ApiError);
+    await expect(apiFetchJson("/api/weather?station=KDAL")).rejects.toBeInstanceOf(ApiError);
 
     expect(getLastApiCorrelation()).toMatchObject({
       path: "/api/weather",
@@ -156,13 +141,7 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
     const text = formatDiagnosticsReportText(snap);
     const fullBlob = JSON.stringify(snap) + "\n" + text;
 
-    for (const forbidden of [
-      "KOWALSKI",
-      "KDAL",
-      "N8918Q",
-      "IDG SERVICING",
-      "Mozilla/5.0"
-    ]) {
+    for (const forbidden of ["KOWALSKI", "KDAL", "N8918Q", "IDG SERVICING", "Mozilla/5.0"]) {
       expect(fullBlob).not.toContain(forbidden);
     }
     expect(text).toContain("DOWNLOCK HUD DIAGNOSTICS");
@@ -208,14 +187,12 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
 
     // Switch back to mechanic workspace and flush online
     window.location.hash = "";
-    fetchSpy.mockImplementation(async () =>
-      new Response(
-        JSON.stringify({ ok: true, id: "fb_1", reportCode: "DL-K7P9" }),
-        {
+    fetchSpy.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ok: true, id: "fb_1", reportCode: "DL-K7P9" }), {
           status: 200,
           headers: { "Content-Type": "application/json" }
-        }
-      )
+        })
     );
     const [flushA, flushB] = await Promise.all([
       flushPendingBugReports(),
@@ -235,9 +212,7 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
     expect(await loadPendingBugReports()).toHaveLength(1);
     await purgeAllLocalDeviceStorage();
     expect(await loadPendingBugReports()).toHaveLength(0);
-    expect(
-      await idbGet(IDB_STORES.PROFILE_PREFS, PENDING_BUG_REPORTS_PREFS_KEY)
-    ).toBeUndefined();
+    expect(await idbGet(IDB_STORES.PROFILE_PREFS, PENDING_BUG_REPORTS_PREFS_KEY)).toBeUndefined();
   });
 
   it("formats zero-trace /#studio diagnostics, bug-triage Markdown (including legacy items), and verifies Chakra Petch wOF2 font asset", () => {
@@ -296,9 +271,7 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
         companyPackSchemaVersion: null,
         etopsEnabled: true,
         breadcrumbs: [{ event: "WS:close:1006", atUtc: "04:29:50Z" }],
-        errors: [
-          { scope: "WS", code: "ABRUPT_DROP", status: 1006, atUtc: "04:29:50Z" }
-        ],
+        errors: [{ scope: "WS", code: "ABRUPT_DROP", status: 1006, atUtc: "04:29:50Z" }],
         apiCorrelation: {
           path: "/api/room/ws-ticket",
           status: 503,
@@ -336,8 +309,6 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
     const fontBytes = readFileSync(fontPath);
     expect(fontBytes.byteLength).toBeGreaterThan(500);
     expect(fontBytes.byteLength).toBeLessThan(8_000);
-    expect(Array.from(fontBytes.subarray(0, 4))).toEqual([
-      0x77, 0x4f, 0x46, 0x32
-    ]);
+    expect(Array.from(fontBytes.subarray(0, 4))).toEqual([0x77, 0x4f, 0x46, 0x32]);
   });
 });

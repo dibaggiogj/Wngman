@@ -126,9 +126,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     };
 
     const qrString = encodeTaskQrPayload(sampleTask);
-    expect(getUtf8ByteLength(qrString)).toBeLessThanOrEqual(
-      LIMITS.QR_CARD_MAX_BYTES
-    );
+    expect(getUtf8ByteLength(qrString)).toBeLessThanOrEqual(LIMITS.QR_CARD_MAX_BYTES);
 
     const imgData = rasterizeQrMatrixToImageData(qrString);
     const scannedText = await decodeQrTextFromImageData(imgData);
@@ -172,9 +170,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
       updatedAt: 1
     });
 
-    const scannedDoc = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(docQr)
-    );
+    const scannedDoc = await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(docQr));
     expect(scannedDoc).toBe(docQr);
     expect((await decodeAndApplyQrPayload(scannedDoc!)).ok).toBe(true);
     expect(getAllDocuments()[0]?.title).toBe("737 NG OXYGEN DISPATCH TABLE");
@@ -191,24 +187,17 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     await resetAllLotoConfigToDefault();
     expect(getLotoConfig().cbDisplayFormat).toBe("oem");
 
-    const scannedLoto = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(lotoQr)
-    );
+    const scannedLoto = await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(lotoQr));
     expect((await decodeAndApplyQrPayload(scannedLoto!)).ok).toBe(true);
     expect(getLotoConfig().cbDisplayFormat).toBe("generic");
-    expect(
-      getLotoConfig().doorDefinitions.some(
-        (d) => d.label === "AFT CARGO SERVICE DOOR"
-      )
-    ).toBe(true);
+    expect(getLotoConfig().doorDefinitions.some((d) => d.label === "AFT CARGO SERVICE DOOR")).toBe(
+      true
+    );
 
     // Multi-group DLCREW1 QR carries opaque 8-char groupId (zero private labels)
-    const sampleToken =
-      "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.signed_hmac_digest";
+    const sampleToken = "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.signed_hmac_digest";
     const crewQr = encodeCrewInviteQrPayload(sampleToken, "KDAL", "KR9X2P4M");
-    const scannedCrew = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(crewQr)
-    );
+    const scannedCrew = await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(crewQr));
     expect(extractCrewQrUnlockInfo(scannedCrew!)).toEqual({
       rawPayload: crewQr,
       inviteToken: sampleToken,
@@ -297,8 +286,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
   });
 
   it("renders PRINT QR flyer with unchecked-by-default Admin backup code toggle, invokes window.print(), and preserves state offline", async () => {
-    const sampleToken =
-      "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjN9.signed_hmac_digest";
+    const sampleToken = "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjN9.signed_hmac_digest";
 
     HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
       fillStyle: "",
@@ -314,9 +302,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
       groupId: "KR9X2P4M"
     });
 
-    const chk = document.getElementById(
-      "chk-qr-print-backup-code"
-    ) as HTMLInputElement | null;
+    const chk = document.getElementById("chk-qr-print-backup-code") as HTMLInputElement | null;
     expect(chk).not.toBeNull();
     expect(chk!.checked).toBe(false);
 
@@ -377,9 +363,9 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     const shortMatrix = encodeQrMatrix(shortAlpha);
     expect(shortMatrix.mode).toBe("alphanumeric");
     expect(shortMatrix.version).toBeLessThanOrEqual(9);
-    expect(
-      await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(shortAlpha))
-    ).toBe(shortAlpha);
+    expect(await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(shortAlpha))).toBe(
+      shortAlpha
+    );
 
     const maxChars26 = getQrAlphanumericMaxChars(26);
     const repeated = "BOEING 737 NG A320 LOTO CHECK 1234567890 ".repeat(50);
@@ -389,9 +375,7 @@ describe("Offline ISO 18004 QR Encoder + jsQR Optical Round-Trip & PC Print Gate
     expect(v26Matrix.mode).toBe("alphanumeric");
     expect(v26Matrix.version).toBe(26);
 
-    const scannedV26 = await decodeQrTextFromImageData(
-      rasterizeQrMatrixToImageData(v26Text)
-    );
+    const scannedV26 = await decodeQrTextFromImageData(rasterizeQrMatrixToImageData(v26Text));
     expect(scannedV26).toBe(v26Text);
   });
 });

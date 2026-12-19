@@ -77,14 +77,8 @@ export function sanitizeWorkerAircraftTimers(
         .replace(/\s+/g, " ")
         .slice(0, 40) || "TIMER";
     const createdBy = cleanWorkerCallsign(obj.createdBy) || "MECH";
-    const durationSec = Math.min(
-      MAX_TIMER_DURATION_SEC,
-      Math.max(1, Math.floor(durNum))
-    );
-    const endsAt = Math.min(
-      nowMs + MAX_TIMER_ENDS_HORIZON_MS,
-      Math.floor(endsNum)
-    );
+    const durationSec = Math.min(MAX_TIMER_DURATION_SEC, Math.max(1, Math.floor(durNum)));
+    const endsAt = Math.min(nowMs + MAX_TIMER_ENDS_HORIZON_MS, Math.floor(endsNum));
 
     seen.add(id);
     out.push({ id, label, endsAt, durationSec, createdBy });
@@ -105,7 +99,10 @@ export function sanitizeWorkerCowlDoorMeta(
 
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (count >= 64) break;
-    const cleanKey = k.trim().replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 48);
+    const cleanKey = k
+      .trim()
+      .replace(/[^A-Za-z0-9_:-]/g, "")
+      .slice(0, 48);
     if (
       !cleanKey ||
       cleanKey === "__proto__" ||
@@ -119,15 +116,8 @@ export function sanitizeWorkerCowlDoorMeta(
     const vObj = v as Record<string, unknown>;
     const baseAttr = sanitizeWorkerAttributionFields(vObj, nowMs);
     const attr: StoredItemAttribution =
-      vObj.etopsSignificant === true
-        ? { ...baseAttr, etopsSignificant: true }
-        : baseAttr;
-    if (
-      attr.updatedBy ||
-      attr.openedBy ||
-      attr.updatedAt !== undefined ||
-      attr.etopsSignificant
-    ) {
+      vObj.etopsSignificant === true ? { ...baseAttr, etopsSignificant: true } : baseAttr;
+    if (attr.updatedBy || attr.openedBy || attr.updatedAt !== undefined || attr.etopsSignificant) {
       out[cleanKey] = attr;
       count += 1;
     }
@@ -146,7 +136,9 @@ export function sanitizeWorkerLotoList(
     if (out.length >= 120) break;
     if (!entry || typeof entry !== "object") continue;
     const obj = entry as Record<string, unknown>;
-    const id = String(obj.id ?? "").trim().slice(0, 64);
+    const id = String(obj.id ?? "")
+      .trim()
+      .slice(0, 64);
     if (!id) continue;
 
     const attr = sanitizeWorkerAttributionFields(obj, nowMs);
@@ -156,7 +148,10 @@ export function sanitizeWorkerLotoList(
       for (const [ck, cv] of Object.entries(obj.custom as Record<string, unknown>)) {
         if (cCount >= 16) break;
         const cleanK = ck.trim().toUpperCase().slice(0, 32);
-        const cleanV = String(cv ?? "").trim().toUpperCase().slice(0, 48);
+        const cleanV = String(cv ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 48);
         if (
           cleanK &&
           cleanV &&
@@ -170,29 +165,52 @@ export function sanitizeWorkerLotoList(
       }
     }
 
-    const panel = String(obj.panel ?? "").trim().toUpperCase().slice(0, 24);
-    const gridRow = String(obj.gridRow ?? "").trim().toUpperCase().slice(0, 12);
-    const gridCol = String(obj.gridCol ?? "").trim().toUpperCase().slice(0, 12);
-    const gridLoc = String(obj.gridLoc ?? "").trim().toUpperCase().slice(0, 16);
+    const panel = String(obj.panel ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 24);
+    const gridRow = String(obj.gridRow ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12);
+    const gridCol = String(obj.gridCol ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12);
+    const gridLoc = String(obj.gridLoc ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 16);
     const createdNum = Number(obj.createdAt);
 
     out.push({
       id,
-      type: String(obj.type ?? "cb").trim().slice(0, 32),
-      location: String(obj.location ?? "").trim().toUpperCase().slice(0, 32),
-      description: String(obj.description ?? "").trim().toUpperCase().slice(0, 80),
+      type: String(obj.type ?? "cb")
+        .trim()
+        .slice(0, 32),
+      location: String(obj.location ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 32),
+      description: String(obj.description ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 80),
       ...(panel ? { panel } : {}),
       ...(gridRow ? { gridRow } : {}),
       ...(gridCol ? { gridCol } : {}),
       ...(gridLoc ? { gridLoc } : {}),
       custom: customOut,
       done: Boolean(obj.done),
-      pulledBy: String(obj.pulledBy ?? "").trim().toUpperCase().slice(0, 32),
-      verifiedBy: String(obj.verifiedBy ?? "").trim().toUpperCase().slice(0, 32),
-      createdAt:
-        Number.isFinite(createdNum) && createdNum > 0
-          ? Math.floor(createdNum)
-          : nowMs,
+      pulledBy: String(obj.pulledBy ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 32),
+      verifiedBy: String(obj.verifiedBy ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 32),
+      createdAt: Number.isFinite(createdNum) && createdNum > 0 ? Math.floor(createdNum) : nowMs,
       ...attr
     });
   }
@@ -210,8 +228,13 @@ export function sanitizeWorkerNotesList(
     if (out.length >= 120) break;
     if (!entry || typeof entry !== "object") continue;
     const obj = entry as Record<string, unknown>;
-    const id = String(obj.id ?? "").trim().slice(0, 64);
-    const text = String(obj.text ?? "").trim().toUpperCase().slice(0, 400);
+    const id = String(obj.id ?? "")
+      .trim()
+      .slice(0, 64);
+    const text = String(obj.text ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 400);
     if (!id || !text) continue;
 
     const attr = sanitizeWorkerAttributionFields(obj, nowMs);
@@ -222,26 +245,23 @@ export function sanitizeWorkerNotesList(
       id,
       text,
       done: Boolean(obj.done),
-      by: String(obj.by ?? "MECH").trim().toUpperCase().slice(0, 32),
-      doneBy: String(obj.doneBy ?? "").trim().toUpperCase().slice(0, 32),
-      createdAt:
-        Number.isFinite(createdNum) && createdNum > 0
-          ? Math.floor(createdNum)
-          : nowMs,
-      doneAt:
-        Number.isFinite(doneAtNum) && doneAtNum > 0 ? Math.floor(doneAtNum) : 0,
+      by: String(obj.by ?? "MECH")
+        .trim()
+        .toUpperCase()
+        .slice(0, 32),
+      doneBy: String(obj.doneBy ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 32),
+      createdAt: Number.isFinite(createdNum) && createdNum > 0 ? Math.floor(createdNum) : nowMs,
+      doneAt: Number.isFinite(doneAtNum) && doneAtNum > 0 ? Math.floor(doneAtNum) : 0,
       ...attr
     });
   }
   return out;
 }
 
-export const WORKER_QUICK_PING_COLORS = [
-  "neutral",
-  "green",
-  "amber",
-  "red"
-] as const;
+export const WORKER_QUICK_PING_COLORS = ["neutral", "green", "amber", "red"] as const;
 export type WorkerQuickPingColor = (typeof WORKER_QUICK_PING_COLORS)[number];
 export const MAX_WORKER_QUICK_PING_CHARS = 18;
 

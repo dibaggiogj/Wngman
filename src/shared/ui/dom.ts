@@ -18,21 +18,14 @@ export function createDomBtn(
   id?: string,
   ariaLabel?: string
 ): HTMLButtonElement {
-  const btn = createDomEl(
-    "button",
-    className,
-    label ? label : undefined,
-    id
-  );
+  const btn = createDomEl("button", className, label ? label : undefined, id);
   btn.type = "button";
   if (ariaLabel) btn.setAttribute("aria-label", ariaLabel);
   if (onClick) btn.addEventListener("click", onClick);
   return btn;
 }
 
-export function setNonLoginAutofillOff(
-  el: HTMLInputElement | HTMLTextAreaElement
-): void {
+export function setNonLoginAutofillOff(el: HTMLInputElement | HTMLTextAreaElement): void {
   el.autocomplete = "off";
   el.dataset.lpignore = "true";
   el.dataset.bwignore = "true";

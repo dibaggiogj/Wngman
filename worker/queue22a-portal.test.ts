@@ -120,7 +120,8 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
   it("enforces three-secret cryptographic isolation, Owner org provisioning, Postmark invite/0d-kill/freeze alerts, RBAC matrix, 3/24h rotation limit, and sessionVersion revocation", async () => {
     const sentEmails: Array<{ To: string; Subject: string; TextBody: string }> = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (url === "https://api.postmarkapp.com/email") {
         const parsed = JSON.parse(String(init?.body ?? "{}")) as {
           From: string;
@@ -141,9 +142,13 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
     });
 
     // Fail-closed 503 if PORTAL_JWT_SECRET reuses JWT_SECRET or ADMIN_JWT_SECRET
-    const badEnv1 = (await createStatefulWorkerEnv({ appEnv: "staging", portalJwtSecret: TEST_JWT_SECRET })).env;
+    const badEnv1 = (
+      await createStatefulWorkerEnv({ appEnv: "staging", portalJwtSecret: TEST_JWT_SECRET })
+    ).env;
     expect((await reqApi(badEnv1, "/api/portal/bootstrap")).status).toBe(503);
-    const badEnv2 = (await createStatefulWorkerEnv({ appEnv: "staging", portalJwtSecret: TEST_ADMIN_JWT_SECRET })).env;
+    const badEnv2 = (
+      await createStatefulWorkerEnv({ appEnv: "staging", portalJwtSecret: TEST_ADMIN_JWT_SECRET })
+    ).env;
     expect((await reqApi(badEnv2, "/api/portal/bootstrap")).status).toBe(503);
 
     const { env, getAdminInspect } = await createStatefulWorkerEnv({
@@ -159,7 +164,8 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
       body: { label: "SWA KDAL LINE" }
     });
     expect(dalRes.status).toBe(200);
-    const dalGroup = ((await dalRes.json()) as { group: { groupId: string; crewToken: string } }).group;
+    const dalGroup = ((await dalRes.json()) as { group: { groupId: string; crewToken: string } })
+      .group;
 
     const houRes = await reqApi(env, "/api/admin/crew-groups", {
       method: "POST",
@@ -167,7 +173,8 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
       body: { label: "SWA KHOU LINE" }
     });
     expect(houRes.status).toBe(200);
-    const houGroup = ((await houRes.json()) as { group: { groupId: string; crewToken: string } }).group;
+    const houGroup = ((await houRes.json()) as { group: { groupId: string; crewToken: string } })
+      .group;
 
     // Owner rejects BYOP space IDs in org_spaces
     expect(
@@ -234,7 +241,9 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
     expect([401, 403]).toContain(replayRes.status);
 
     // Query-string ?token= rejected on /api/portal/*
-    expect((await reqApi(env, `/api/portal/bootstrap?token=${orgAdmin.portalToken}`)).status).toBe(401);
+    expect((await reqApi(env, `/api/portal/bootstrap?token=${orgAdmin.portalToken}`)).status).toBe(
+      401
+    );
 
     // Portal JWT strictly rejected on ALL Owner /api/admin/* routes (401/403)
     expect([401, 403]).toContain(
@@ -329,7 +338,12 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
         await reqApi(env, "/api/portal/audit-sign", {
           method: "POST",
           portalToken: stationAdmin.portalToken,
-          body: { packId: "pack_737_dal", version: "1.0.0", canonicalSha256: "a".repeat(64), verdict: "PASS" }
+          body: {
+            packId: "pack_737_dal",
+            version: "1.0.0",
+            canonicalSha256: "a".repeat(64),
+            verdict: "PASS"
+          }
         })
       ).status
     ).toBe(403);
@@ -375,38 +389,68 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
     // STATION_ADMIN toggles BLOCK NEW SCANS on KDAL -> Postmark alert sent + unknown device blocked while enrolled device unlocks
     const emailsBeforeFreeze = sentEmails.length;
     const freezeRes = await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/freeze`, {
-      method: "PUT", portalToken: stationAdmin.portalToken, body: { frozen: true }
+      method: "PUT",
+      portalToken: stationAdmin.portalToken,
+      body: { frozen: true }
     });
     expect(freezeRes.status).toBe(200);
     expect(sentEmails.length).toBe(emailsBeforeFreeze + 1);
     expect(sentEmails[sentEmails.length - 1]?.Subject).toContain("BLOCK NEW SCANS");
 
     const unknownFrozen = await reqApi(env, "/api/crew/unlock", {
-      method: "POST", body: { qrPayload: dalGroup.crewToken, deviceId: "dev_unknown_new_ipad_99" }
+      method: "POST",
+      body: { qrPayload: dalGroup.crewToken, deviceId: "dev_unknown_new_ipad_99" }
     });
     expect(unknownFrozen.status).toBe(403);
     expect(((await unknownFrozen.json()) as { code: string }).code).toBe("SPACE_NEW_SCANS_FROZEN");
-    expect((await reqApi(env, "/api/crew/unlock", {
-      method: "POST", body: { qrPayload: dalGroup.crewToken, deviceId: "dev_enrolled_ipad_1" }
-    })).status).toBe(200);
+    expect(
+      (
+        await reqApi(env, "/api/crew/unlock", {
+          method: "POST",
+          body: { qrPayload: dalGroup.crewToken, deviceId: "dev_enrolled_ipad_1" }
+        })
+      ).status
+    ).toBe(200);
 
     // Unfreeze & test 3/24h per-space rotation rate limit + 0-day kill Postmark alert
     await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/freeze`, {
-      method: "PUT", portalToken: stationAdmin.portalToken, body: { frozen: false }
+      method: "PUT",
+      portalToken: stationAdmin.portalToken,
+      body: { frozen: false }
     });
-    expect((await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
-      method: "POST", portalToken: stationAdmin.portalToken, body: { graceDays: 7 }
-    })).status).toBe(200);
-    expect((await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
-      method: "POST", portalToken: stationAdmin.portalToken, body: { graceDays: 0 }
-    })).status).toBe(200);
+    expect(
+      (
+        await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
+          method: "POST",
+          portalToken: stationAdmin.portalToken,
+          body: { graceDays: 7 }
+        })
+      ).status
+    ).toBe(200);
+    expect(
+      (
+        await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
+          method: "POST",
+          portalToken: stationAdmin.portalToken,
+          body: { graceDays: 0 }
+        })
+      ).status
+    ).toBe(200);
     expect(sentEmails.some((m) => m.Subject.toUpperCase().includes("0-DAY"))).toBe(true);
-    expect((await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
-      method: "POST", portalToken: stationAdmin.portalToken, body: { graceDays: 7 }
-    })).status).toBe(200);
+    expect(
+      (
+        await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
+          method: "POST",
+          portalToken: stationAdmin.portalToken,
+          body: { graceDays: 7 }
+        })
+      ).status
+    ).toBe(200);
 
     const rot4 = await reqApi(env, `/api/portal/spaces/${dalGroup.groupId}/rotate`, {
-      method: "POST", portalToken: stationAdmin.portalToken, body: { graceDays: 7 }
+      method: "POST",
+      portalToken: stationAdmin.portalToken,
+      body: { graceDays: 7 }
     });
     expect(rot4.status).toBe(429);
     expect(((await rot4.json()) as { code: string }).code).toBe("ROTATION_RATE_LIMITED");
@@ -506,7 +550,10 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
 
     const keyRows =
       getAdminInspect()
-        ?.sql.exec("SELECT * FROM org_signing_keys WHERE org_id = ? ORDER BY created_at DESC", org.orgId)
+        ?.sql.exec(
+          "SELECT * FROM org_signing_keys WHERE org_id = ? ORDER BY created_at DESC",
+          org.orgId
+        )
         .toArray() ?? [];
     const retiredRow = keyRows.find((r) => r.key_id === initialKeyId);
     expect(retiredRow?.status).toBe("RETIRED");
@@ -605,7 +652,14 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
     expect(((await suspUnlock.json()) as { code: string }).code).toBe("CREW_GROUP_SUSPENDED");
 
     // Owner clean org-offboarding purge removes all 5 org tables cleanly while preserving underlying crew_groups
-    expect((await reqApi(env, `/api/admin/orgs/${org.orgId}`, { method: "DELETE", adminToken: ownerToken })).status).toBe(200);
+    expect(
+      (
+        await reqApi(env, `/api/admin/orgs/${org.orgId}`, {
+          method: "DELETE",
+          adminToken: ownerToken
+        })
+      ).status
+    ).toBe(200);
     invalidateGroupPolicyCache();
 
     const postPurgeUnlock = await reqApi(env, "/api/crew/unlock", {

@@ -1,9 +1,4 @@
-import {
-  test as base,
-  expect,
-  type Locator,
-  type Page
-} from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 export interface MockRoomStatusSummary {
   readonly crewCount: number;
@@ -88,11 +83,7 @@ export async function waitForServiceWorkerController(page: Page): Promise<void> 
  * Performs a real mouse press-and-hold gesture (replacing synthetic `dispatchEvent`)
  * so pointer capture, multi-touch palm guards, and post-release ghost-click shields are exercised.
  */
-export async function holdElementWithMouse(
-  page: Page,
-  loc: Locator,
-  holdMs = 760
-): Promise<void> {
+export async function holdElementWithMouse(page: Page, loc: Locator, holdMs = 760): Promise<void> {
   await loc.scrollIntoViewIfNeeded();
   await expect(loc).toBeVisible();
   const box = await loc.boundingBox();
@@ -113,7 +104,9 @@ export async function computeContrastRatio(page: Page, selector: string): Promis
     const el = document.querySelector<HTMLElement>(sel);
     if (!el) return 0;
     const parseRgb = (raw: string): [number, number, number, number] => {
-      const m = raw.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+      const m = raw.match(
+        /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i
+      );
       if (!m) return [0, 0, 0, 0];
       return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
     };
@@ -157,7 +150,9 @@ export async function computeBorderContrastRatio(page: Page, selector: string): 
     const el = document.querySelector<HTMLElement>(sel);
     if (!el) return 0;
     const parseRgb = (raw: string): [number, number, number, number] => {
-      const m = raw.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+      const m = raw.match(
+        /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i
+      );
       if (!m) return [0, 0, 0, 0];
       return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
     };
@@ -302,9 +297,7 @@ export async function installTypedWorkerApiMocks(
           fleet: String(rec.fleet ?? "737-800"),
           area: rec.area === "HGR" ? "HGR" : "LINE",
           status:
-            rec.boardStatus === "OTS" || rec.boardStatus === "HELP"
-              ? rec.boardStatus
-              : "GREEN",
+            rec.boardStatus === "OTS" || rec.boardStatus === "HELP" ? rec.boardStatus : "GREEN",
           statusReason: String(rec.statusReason ?? ""),
           statusUpdatedBy: String(rec.statusUpdatedBy ?? "SMITH J"),
           statusUpdatedAt: Number(rec.statusUpdatedAt ?? now),
@@ -329,7 +322,9 @@ export async function installTypedWorkerApiMocks(
       tail?: string;
       aircraft?: Record<string, unknown>;
     };
-    const tail = String(body.tail ?? body.aircraft?.tail ?? "").trim().toUpperCase();
+    const tail = String(body.tail ?? body.aircraft?.tail ?? "")
+      .trim()
+      .toUpperCase();
     lastTouchedTail = tail;
     const cur = aircraftByTail.get(tail) ?? null;
     const next =
@@ -351,8 +346,7 @@ export async function installTypedWorkerApiMocks(
   });
 
   await page.route("**/api/aircraft/update", async (route) => {
-    const body = (route.request().postDataJSON?.() ??
-      {}) as MockAircraftUpdateRequestDto;
+    const body = (route.request().postDataJSON?.() ?? {}) as MockAircraftUpdateRequestDto;
     options?.onAircraftUpdate?.(body);
     const tail = String(body.tail ?? body.patch?.tail ?? lastTouchedTail)
       .trim()
@@ -365,8 +359,7 @@ export async function installTypedWorkerApiMocks(
       ...((patch.cowlDoorStates as Record<string, unknown> | undefined) ?? {})
     };
     const deletedCowls =
-      ((patch.deletedIds as { cowls?: Record<string, unknown> } | undefined)
-        ?.cowls) ?? {};
+      (patch.deletedIds as { cowls?: Record<string, unknown> } | undefined)?.cowls ?? {};
     for (const delKey of Object.keys(deletedCowls)) {
       delete mergedCowls[delKey];
     }
@@ -389,9 +382,7 @@ export async function installTypedWorkerApiMocks(
 
   await page.route("**/api/aircraft/sync**", async (route) => {
     const reqUrl = new URL(route.request().url());
-    const tail = (reqUrl.searchParams.get("tail") ?? lastTouchedTail)
-      .trim()
-      .toUpperCase();
+    const tail = (reqUrl.searchParams.get("tail") ?? lastTouchedTail).trim().toUpperCase();
     const cur = aircraftByTail.get(tail) ?? null;
     await route.fulfill({
       status: 200,
@@ -405,9 +396,10 @@ export async function installTypedWorkerApiMocks(
   });
 
   await page.route("**/api/aircraft/leave", async (route) => {
-    const body = (route.request().postDataJSON?.() ??
-      {}) as MockAircraftLeaveRequestDto;
-    const tail = String(body.tail ?? "").trim().toUpperCase();
+    const body = (route.request().postDataJSON?.() ?? {}) as MockAircraftLeaveRequestDto;
+    const tail = String(body.tail ?? "")
+      .trim()
+      .toUpperCase();
     const cur = aircraftByTail.get(tail);
     let result: MockAircraftLeaveResponseDto;
     if (!cur || cur.closed === true || (cur.turnId && body.turnId !== cur.turnId)) {
@@ -453,7 +445,9 @@ export async function installTypedWorkerApiMocks(
       tail?: string;
       turnId?: string;
     };
-    const tail = String(body.tail ?? lastTouchedTail).trim().toUpperCase();
+    const tail = String(body.tail ?? lastTouchedTail)
+      .trim()
+      .toUpperCase();
     const cur = aircraftByTail.get(tail) ?? {};
     const next = {
       ...cur,

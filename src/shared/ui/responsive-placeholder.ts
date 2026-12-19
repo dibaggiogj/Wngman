@@ -51,11 +51,7 @@ function syncInputPlaceholder(input: HTMLInputElement, compactMode: boolean): vo
   const savedFull = input.dataset.phFull;
   let canonicalFull = savedFull ?? currentAttr;
 
-  if (
-    savedFull &&
-    currentAttr !== savedFull &&
-    currentAttr !== toCompactPlaceholder(savedFull)
-  ) {
+  if (savedFull && currentAttr !== savedFull && currentAttr !== toCompactPlaceholder(savedFull)) {
     canonicalFull = currentAttr;
   }
 

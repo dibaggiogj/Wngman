@@ -1,10 +1,6 @@
 import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
 import { apiFetchJson } from "@shared/lib/http";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -35,11 +31,7 @@ const DURATION_OPTIONS: ReadonlyArray<{
   { days: 0, label: "PAUSED" }
 ];
 
-function makeNonPiiStatBox(
-  id: string,
-  label: string,
-  value: number
-): HTMLElement {
+function makeNonPiiStatBox(id: string, label: string, value: number): HTMLElement {
   const box = createDomEl("div", "admin-stat-box");
   box.id = id;
   const lbl = createDomEl("div", "admin-stat-label", label);
@@ -77,71 +69,45 @@ export async function renderAdminTrialsPanel(
   trialsViewSeq += 1;
   const seq = trialsViewSeq;
   host.innerHTML = "";
-  host.appendChild(
-    createDomEl("div", "empty-note", "LOADING PASS & TRIAL SHIELD...")
-  );
+  host.appendChild(createDomEl("div", "empty-note", "LOADING PASS & TRIAL SHIELD..."));
 
   try {
-    const data = await apiFetchJson<AdminTrialSettingsPayload>(
-      "/api/admin/trial-settings",
-      {
-        auth: "admin",
-        diagnosticScope: "ADMIN_TRIALS"
-      }
-    );
+    const data = await apiFetchJson<AdminTrialSettingsPayload>("/api/admin/trial-settings", {
+      auth: "admin",
+      diagnosticScope: "ADMIN_TRIALS"
+    });
     if (seq !== trialsViewSeq || !isParentActive()) return;
     host.innerHTML = "";
 
     // 1. Aggregate Non-PII Pass Counts Card (Zero Names, Zero Device IDs)
     const countsCard = createDomEl("div", "admin-card");
     const countsHead = createDomEl("h2");
-    setTwoDisplayHeading(
-      countsHead,
-      "ACTIVE PASS COUNTS",
-      "(NON-PII AGGREGATE)",
-      " "
-    );
+    setTwoDisplayHeading(countsHead, "ACTIVE PASS COUNTS", "(NON-PII AGGREGATE)", " ");
     const statGrid = createDomEl("div", "admin-stat-grid");
     statGrid.append(
-      makeNonPiiStatBox(
-        "stat-admin-pass-trial",
-        "AUTO TRIAL PASSES",
-        data.passCounts.AUTO_TRIAL
-      ),
+      makeNonPiiStatBox("stat-admin-pass-trial", "AUTO TRIAL PASSES", data.passCounts.AUTO_TRIAL),
       makeNonPiiStatBox(
         "stat-admin-pass-individual",
         "INDIVIDUAL PASSES",
         data.passCounts.INDIVIDUAL
       ),
-      makeNonPiiStatBox(
-        "stat-admin-pass-sponsored",
-        "SPONSORED PASSES",
-        data.passCounts.SPONSORED
-      )
+      makeNonPiiStatBox("stat-admin-pass-sponsored", "SPONSORED PASSES", data.passCounts.SPONSORED)
     );
     countsCard.append(countsHead, statGrid);
 
     // 2. Live Trial Duration, 30D Space Velocity & Paid-First Flight Guard Card
     const policyCard = createDomEl("div", "admin-card");
     const policyHead = createDomEl("h2");
-    setTwoDisplayHeading(
-      policyHead,
-      "TRIAL ABUSE SHIELD",
-      "PAID-FIRST FLIGHT GUARD",
-      " & "
-    );
+    setTwoDisplayHeading(policyHead, "TRIAL ABUSE SHIELD", "PAID-FIRST FLIGHT GUARD", " & ");
 
-    let selectedDuration: AdminTrialDurationOption =
-      DURATION_OPTIONS.some((o) => o.days === data.settings.durationDays)
-        ? data.settings.durationDays
-        : 90;
+    let selectedDuration: AdminTrialDurationOption = DURATION_OPTIONS.some(
+      (o) => o.days === data.settings.durationDays
+    )
+      ? data.settings.durationDays
+      : 90;
 
     const durSection = createDomEl("div", "field-group");
-    const durLabel = createDomEl(
-      "label",
-      undefined,
-      "AUTO-TRIAL DURATION / ENROLLMENT POLICY"
-    );
+    const durLabel = createDomEl("label", undefined, "AUTO-TRIAL DURATION / ENROLLMENT POLICY");
     const durGrid = createDomEl("div");
     durGrid.id = "admin-trial-duration-grid";
     durGrid.style.display = "grid";
@@ -200,19 +166,11 @@ export async function renderAdminTrialsPanel(
       () => {
         const rawVel = Number(velocityField.input.value.trim());
         const rawPct = Number(paidFirstField.input.value.trim());
-        if (
-          !Number.isInteger(rawVel) ||
-          rawVel < 2 ||
-          rawVel > 500
-        ) {
+        if (!Number.isInteger(rawVel) || rawVel < 2 || rawVel > 500) {
           showToast("VELOCITY CAP MUST BE AN INTEGER FROM 2 TO 500", "error");
           return;
         }
-        if (
-          !Number.isInteger(rawPct) ||
-          rawPct < 10 ||
-          rawPct > 100
-        ) {
+        if (!Number.isInteger(rawPct) || rawPct < 10 || rawPct > 100) {
           showToast("PAID-FIRST THRESHOLD MUST BE 10% TO 100%", "error");
           return;
         }
@@ -250,11 +208,7 @@ export async function renderAdminTrialsPanel(
     if (handleAdminAuthFailure(err)) return;
     host.innerHTML = "";
     host.appendChild(
-      createDomEl(
-        "div",
-        "admin-error",
-        "UNABLE TO LOAD PASS & TRIAL SHIELD SETTINGS"
-      )
+      createDomEl("div", "admin-error", "UNABLE TO LOAD PASS & TRIAL SHIELD SETTINGS")
     );
   }
 }

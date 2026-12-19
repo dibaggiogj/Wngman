@@ -131,8 +131,7 @@ export function renderStudioReviewEntityInspector(
 
   const changedOnly = activeInspectorFieldsMode === "changed";
   const showItemEtops =
-    proposedSnap.etopsMode === "by_tail" &&
-    (!baselineSnap || baselineSnap.etopsMode === "by_tail");
+    proposedSnap.etopsMode === "by_tail" && (!baselineSnap || baselineSnap.etopsMode === "by_tail");
 
   const leftColLabel = baselineSnap
     ? `ORIGINAL — BASELINE (V${baselineSnap.version.toUpperCase()})`
@@ -151,11 +150,7 @@ export function renderStudioReviewEntityInspector(
   const sym = studioEl(
     "span",
     `studio-review-sym is-${item.change}`,
-    item.change === "added"
-      ? "+ ADDED"
-      : item.change === "modified"
-        ? "~ MODIFIED"
-        : "- RETIRED"
+    item.change === "added" ? "+ ADDED" : item.change === "modified" ? "~ MODIFIED" : "- RETIRED"
   );
   titleRow.append(sym, studioEl("h3", "studio-review-inspector-title", item.title));
   if (diff.etopsEnabledAnywhere && item.etopsChanged) {
@@ -299,10 +294,24 @@ export function renderStudioReviewEntityInspector(
 
   switch (item.entityKind) {
     case "company_profile": {
-      field("PACK NAME", baselineSnap ? baselineSnap.packName || "UNTITLED" : null, proposedSnap.packName || "UNTITLED");
+      field(
+        "PACK NAME",
+        baselineSnap ? baselineSnap.packName || "UNTITLED" : null,
+        proposedSnap.packName || "UNTITLED"
+      );
       field("PACK ID", baselineSnap ? baselineSnap.packId : null, proposedSnap.packId, true);
-      field("VERSION", baselineSnap ? `V${baselineSnap.version.toUpperCase()}` : null, `V${proposedSnap.version.toUpperCase()}`, true);
-      chips("OPERATED FLEETS", baselineSnap ? baselineSnap.companyFleets : null, proposedSnap.companyFleets, "NONE SELECTED");
+      field(
+        "VERSION",
+        baselineSnap ? `V${baselineSnap.version.toUpperCase()}` : null,
+        `V${proposedSnap.version.toUpperCase()}`,
+        true
+      );
+      chips(
+        "OPERATED FLEETS",
+        baselineSnap ? baselineSnap.companyFleets : null,
+        proposedSnap.companyFleets,
+        "NONE SELECTED"
+      );
       field(
         "CARRIER FILTER",
         baselineSnap ? formatCarrierReadout(baselineSnap.carrierFilter) : null,
@@ -311,11 +320,19 @@ export function renderStudioReviewEntityInspector(
         baselineSnap ? (baselineSnap.carrierFilter ?? "") : null,
         proposedSnap.carrierFilter ?? ""
       );
-      field("PACK DOWNLOAD URL", baselineSnap ? (baselineSnap.packDownloadUrl ?? "NONE") : null, proposedSnap.packDownloadUrl ?? "NONE");
+      field(
+        "PACK DOWNLOAD URL",
+        baselineSnap ? (baselineSnap.packDownloadUrl ?? "NONE") : null,
+        proposedSnap.packDownloadUrl ?? "NONE"
+      );
       if (diff.etopsEnabledAnywhere) {
         field(
           "ETOPS CONFIGURATION",
-          baselineSnap ? (baselineSnap.etopsMode === "by_tail" ? "ETOPS ENABLED (BY TAIL)" : "ETOPS DISABLED") : null,
+          baselineSnap
+            ? baselineSnap.etopsMode === "by_tail"
+              ? "ETOPS ENABLED (BY TAIL)"
+              : "ETOPS DISABLED"
+            : null,
           proposedSnap.etopsMode === "by_tail" ? "ETOPS ENABLED (BY TAIL)" : "ETOPS DISABLED"
         );
       }
@@ -326,10 +343,14 @@ export function renderStudioReviewEntityInspector(
       const l = baselineSnap?.rosterMap.get(item.entityKey) ?? null;
       const r = proposedSnap.rosterMap.get(item.entityKey) ?? null;
       field("TAIL NUMBER", l?.tail ?? null, r?.tail ?? null, true);
-      field("NOSE #", l ? (l.nose || "NONE") : null, r ? (r.nose || "NONE") : null, true);
+      field("NOSE #", l ? l.nose || "NONE" : null, r ? r.nose || "NONE" : null, true);
       field("FLEET TYPE", l?.fleet ?? null, r?.fleet ?? null, true);
       if (showItemEtops) {
-        field("ETOPS STATUS", l ? (l.etops ? "ETOPS QUALIFIED" : "NON-ETOPS") : null, r ? (r.etops ? "ETOPS QUALIFIED" : "NON-ETOPS") : null);
+        field(
+          "ETOPS STATUS",
+          l ? (l.etops ? "ETOPS QUALIFIED" : "NON-ETOPS") : null,
+          r ? (r.etops ? "ETOPS QUALIFIED" : "NON-ETOPS") : null
+        );
       }
       break;
     }
@@ -337,8 +358,15 @@ export function renderStudioReviewEntityInspector(
     case "etops_ata": {
       const leftSet = new Set(baselineSnap?.etopsAtaChapters ?? []);
       const rightSet = new Set(proposedSnap.etopsAtaChapters);
-      for (const ch of Array.from(new Set([...leftSet, ...rightSet])).sort((a, b) => a.localeCompare(b))) {
-        field(`ATA ${ch}`, leftSet.has(ch) ? `ATA ${ch} — ETOPS SIGNIFICANT` : null, rightSet.has(ch) ? `ATA ${ch} — ETOPS SIGNIFICANT` : null, true);
+      for (const ch of Array.from(new Set([...leftSet, ...rightSet])).sort((a, b) =>
+        a.localeCompare(b)
+      )) {
+        field(
+          `ATA ${ch}`,
+          leftSet.has(ch) ? `ATA ${ch} — ETOPS SIGNIFICANT` : null,
+          rightSet.has(ch) ? `ATA ${ch} — ETOPS SIGNIFICANT` : null,
+          true
+        );
       }
       break;
     }
@@ -379,8 +407,13 @@ export function renderStudioReviewEntityInspector(
     }
 
     case "loto_cb_fmt": {
-      const fmtLabel = (m: "oem" | "generic"): string => (m === "oem" ? "OEM PANEL / ROW / COL" : "GENERIC LOCATION");
-      field("CIRCUIT BREAKER DISPLAY MODE", baselineSnap ? fmtLabel(baselineSnap.cbFormatMode) : null, fmtLabel(proposedSnap.cbFormatMode));
+      const fmtLabel = (m: "oem" | "generic"): string =>
+        m === "oem" ? "OEM PANEL / ROW / COL" : "GENERIC LOCATION";
+      field(
+        "CIRCUIT BREAKER DISPLAY MODE",
+        baselineSnap ? fmtLabel(baselineSnap.cbFormatMode) : null,
+        fmtLabel(proposedSnap.cbFormatMode)
+      );
       break;
     }
 
@@ -417,7 +450,7 @@ export function renderStudioReviewEntityInspector(
       field("PHONE NUMBER", l?.number ?? null, r?.number ?? null, true);
       field("CATEGORY", l?.category ?? null, r?.category ?? null);
       chips("STATIONS", l ? l.stations : null, r ? r.stations : null);
-      field("DESCRIPTION", l ? (l.description || "NONE") : null, r ? (r.description || "NONE") : null);
+      field("DESCRIPTION", l ? l.description || "NONE" : null, r ? r.description || "NONE" : null);
       break;
     }
 
@@ -428,12 +461,17 @@ export function renderStudioReviewEntityInspector(
       field("HTTPS URL", l?.url ?? null, r?.url ?? null);
       field("CATEGORY", l?.category ?? null, r?.category ?? null);
       chips("STATIONS", l ? l.stations : null, r ? r.stations : null);
-      field("DESCRIPTION", l ? (l.description || "NONE") : null, r ? (r.description || "NONE") : null);
+      field("DESCRIPTION", l ? l.description || "NONE" : null, r ? r.description || "NONE" : null);
       break;
     }
 
     case "dir_config": {
-      visibleRows += renderAlignedCategoriesAndStations({ host: bodyHost, baselineSnap, proposedSnap, changedOnly });
+      visibleRows += renderAlignedCategoriesAndStations({
+        host: bodyHost,
+        baselineSnap,
+        proposedSnap,
+        changedOnly
+      });
       break;
     }
 
@@ -461,11 +499,7 @@ export function renderStudioReviewEntityInspector(
         rowPrefix: "CONDITION"
       });
       field("INSTRUCTIONS", l?.instructions ?? null, r?.instructions ?? null);
-      field(
-        "MANUAL REF",
-        l ? (l.manualRef || "NONE") : null,
-        r ? (r.manualRef || "NONE") : null
-      );
+      field("MANUAL REF", l ? l.manualRef || "NONE" : null, r ? r.manualRef || "NONE" : null);
       break;
     }
   }

@@ -97,17 +97,12 @@ describe("Q16H.3: DownLock Studio WEATHER ALERTS Sub-Tab, weather-alerts.json, 7
 
     // Shared folder text serialization & reload round-trip
     const folderFiles = serializeStudioPackToFolderTextFiles(v1);
-    expect(folderFiles[WEATHER_ALERTS_FILENAME]).toContain(
-      "downlock_weather_alerts_v1"
-    );
+    expect(folderFiles[WEATHER_ALERTS_FILENAME]).toContain("downlock_weather_alerts_v1");
     const virtualEntries = Object.entries(folderFiles).map(([rel, text]) => ({
       relativePathSegments: rel.split("/"),
       file: new Blob([text], { type: "application/json" })
     }));
-    const reloadedFolderPack = await parseStudioFolderVirtualFiles(
-      virtualEntries,
-      "folder_ro"
-    );
+    const reloadedFolderPack = await parseStudioFolderVirtualFiles(virtualEntries, "folder_ro");
     expect(reloadedFolderPack.weatherAlerts).toHaveLength(2);
     expect(reloadedFolderPack.weatherAlerts[0]?.manualRef).toBe("GMM 4.12");
 
@@ -159,28 +154,16 @@ describe("Q16H.3: DownLock Studio WEATHER ALERTS Sub-Tab, weather-alerts.json, 7
 
     const modItem = wxItems.find((i) => i.entityKey === "wx-ltg")!;
     toggleStudioReviewItemReviewed(modItem.id, modItem.reviewFingerprint);
-    expect(
-      isStudioReviewItemReviewed(modItem.id, modItem.reviewFingerprint)
-    ).toBe(true);
+    expect(isStudioReviewItemReviewed(modItem.id, modItem.reviewFingerprint)).toBe(true);
 
     // Editing wx-ltg instructions changes reviewFingerprint -> auto-invalidates MARK REVIEWED!
     v2.weatherAlerts[0] = PackWeatherAlertEntrySchema.parse({
       ...v2.weatherAlerts[0],
       instructions: "Updated instructions after QA feedback."
     });
-    const diffAfterEdit = computeStudioReviewDiff(
-      snapshotFromStudioPack(v2),
-      baseSnap
-    );
-    const modAfterEdit = diffAfterEdit.items.find(
-      (i) => i.entityKey === "wx-ltg"
-    )!;
-    expect(
-      isStudioReviewItemReviewed(
-        modAfterEdit.id,
-        modAfterEdit.reviewFingerprint
-      )
-    ).toBe(false);
+    const diffAfterEdit = computeStudioReviewDiff(snapshotFromStudioPack(v2), baseSnap);
+    const modAfterEdit = diffAfterEdit.items.find((i) => i.entityKey === "wx-ltg")!;
+    expect(isStudioReviewItemReviewed(modAfterEdit.id, modAfterEdit.reviewFingerprint)).toBe(false);
 
     const qaSummary = formatStudioReviewQaSummaryText({
       packName: v2.packName,
@@ -207,22 +190,12 @@ describe("Q16H.3: DownLock Studio WEATHER ALERTS Sub-Tab, weather-alerts.json, 7
     setStudioActiveTab("weather_alerts");
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(
-      document.getElementById("studio-weather-alert-editor")
-    ).not.toBeNull();
-    (
-      document.getElementById("btn-studio-wx-test-modal") as HTMLButtonElement
-    ).click();
-    const modal = document.querySelector(
-      '[data-modal-id="modal_weather_alert_detail"]'
-    );
+    expect(document.getElementById("studio-weather-alert-editor")).not.toBeNull();
+    (document.getElementById("btn-studio-wx-test-modal") as HTMLButtonElement).click();
+    const modal = document.querySelector('[data-modal-id="modal_weather_alert_detail"]');
     expect(modal).not.toBeNull();
-    expect(modal?.textContent).toContain(
-      "Updated instructions after QA feedback."
-    );
-    expect(modal?.textContent?.toLowerCase()).not.toContain(
-      "informational only"
-    );
+    expect(modal?.textContent).toContain("Updated instructions after QA feedback.");
+    expect(modal?.textContent?.toLowerCase()).not.toContain("informational only");
     closeAllModals();
     ctrl.unmount();
   });

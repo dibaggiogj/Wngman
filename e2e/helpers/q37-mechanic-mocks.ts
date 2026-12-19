@@ -97,7 +97,10 @@ export async function readStealthBootState(page: Page): Promise<{
       const req = indexedDB.open("downlock_db_v1");
       req.onsuccess = () => {
         const db = req.result;
-        const g = db.transaction("profile_prefs", "readonly").objectStore("profile_prefs").get("singleton");
+        const g = db
+          .transaction("profile_prefs", "readonly")
+          .objectStore("profile_prefs")
+          .get("singleton");
         g.onsuccess = () => {
           db.close();
           resolve(String(g.result?.theme ?? ""));
@@ -186,7 +189,9 @@ export async function installMechanicMocks(page: Page): Promise<void> {
             this.onmessage?.({
               data: JSON.stringify({
                 type: "init",
-                roster: [{ memberId: "mbr_q37", name: "SMITH J.", voiceJoined: false, talking: false }],
+                roster: [
+                  { memberId: "mbr_q37", name: "SMITH J.", voiceJoined: false, talking: false }
+                ],
                 messages: []
               })
             });
@@ -223,28 +228,62 @@ export async function installMechanicMocks(page: Page): Promise<void> {
   });
 
   await installTypedWorkerApiMocks(page);
-  const jsonOk = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  const jsonOk = (body: unknown) => ({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(body)
+  });
   await page.route("**/api/faa-shard/**", (r) => r.fulfill(jsonOk({})));
   await page.route("**/api/lobbies/create", (r) => r.fulfill(jsonOk({ ok: true })));
   await page.route("**/api/weather**", (r) =>
     r.fulfill(
       jsonOk({
-        station: "KDAL", station3: "DAL", lat: 32.8471, lon: -96.8518, tempC: 22, humidityPct: 45,
-        windDirDeg: 180, windSpeedKt: 10, windGustKt: null, altimeterInHg: 29.92,
-        rawMetar: "KDAL 141953Z 18010KT 10SM CLR 22/10 A2992", alerts: [],
-        hourly: [{ timeIso: "2026-12-14T20:00:00Z", tempC: 22, windSpeedKt: 10, windDirDeg: 180, popPct: 0, shortForecast: "CLEAR" }],
+        station: "KDAL",
+        station3: "DAL",
+        lat: 32.8471,
+        lon: -96.8518,
+        tempC: 22,
+        humidityPct: 45,
+        windDirDeg: 180,
+        windSpeedKt: 10,
+        windGustKt: null,
+        altimeterInHg: 29.92,
+        rawMetar: "KDAL 141953Z 18010KT 10SM CLR 22/10 A2992",
+        alerts: [],
+        hourly: [
+          {
+            timeIso: "2026-12-14T20:00:00Z",
+            tempC: 22,
+            windSpeedKt: 10,
+            windDirDeg: 180,
+            popPct: 0,
+            shortForecast: "CLEAR"
+          }
+        ],
         fetchedAt: Date.now()
       })
     )
   );
-  const tilePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
-  await page.route("**/api/tiles/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: tilePng }));
+  const tilePng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+    "base64"
+  );
+  await page.route("**/api/tiles/**", (r) =>
+    r.fulfill({ status: 200, contentType: "image/png", body: tilePng })
+  );
   await page.route("**/api/voice/**", (r) => {
     const url = r.request().url();
     if (url.includes("/api/voice/turn")) return r.fulfill(jsonOk({ iceServers: [] }));
-    if (url.includes("/api/voice/sfu/session")) return r.fulfill(jsonOk({ sessionId: "sfu_q37", sessionProof: "a".repeat(64) }));
+    if (url.includes("/api/voice/sfu/session"))
+      return r.fulfill(jsonOk({ sessionId: "sfu_q37", sessionProof: "a".repeat(64) }));
     if (url.includes("/api/voice/sfu/tracks/new")) {
-      return r.fulfill(jsonOk({ sessionId: "sfu_q37", tracks: [{ mid: "0", trackName: "mic_q37" }], sessionDescription: { type: "answer", sdp: "v=0\r\n" } }));
+      return r.fulfill(
+        jsonOk({
+          sessionId: "sfu_q37",
+          tracks: [{ mid: "0", trackName: "mic_q37" }],
+          sessionDescription: { type: "answer", sdp: "v=0\r\n" }
+        })
+      );
     }
     return r.fulfill(jsonOk({ ok: true }));
   });

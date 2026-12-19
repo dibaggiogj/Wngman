@@ -1,13 +1,5 @@
-import {
-  getHomeStation3,
-  getHomeStationIcao,
-  getProfile
-} from "@entities/profile/store";
-import {
-  fetchStationWeather,
-  getCachedWeather,
-  initWeatherStore
-} from "@entities/weather/store";
+import { getHomeStation3, getHomeStationIcao, getProfile } from "@entities/profile/store";
+import { fetchStationWeather, getCachedWeather, initWeatherStore } from "@entities/weather/store";
 import {
   createWeatherAlertRuntimeTracker,
   dismissWeatherAlertPhase,
@@ -38,12 +30,7 @@ import { createStatusSilhouette } from "@shared/ui/icons";
 export const WEATHER_ALERT_POLL_INTERVAL_MS = 15 * 60_000;
 export const WEATHER_ALERT_POLL_JITTER_MAX_MS = 30_000;
 
-const ROOT_BANNER_PAGES = new Set<PageId>([
-  "home",
-  "lobbies",
-  "library",
-  "profile"
-]);
+const ROOT_BANNER_PAGES = new Set<PageId>(["home", "lobbies", "library", "profile"]);
 
 let initialized = false;
 let getActivePageRef: (() => PageId) | null = null;
@@ -78,12 +65,7 @@ function ensureRootAlertHostEl(): HTMLElement | null {
   if (host) return host;
   const mainScroll = document.getElementById("main-scroll");
   if (!mainScroll) return null;
-  host = createDomEl(
-    "div",
-    "wx-root-alert-host hidden",
-    undefined,
-    "wx-root-alert-host"
-  );
+  host = createDomEl("div", "wx-root-alert-host hidden", undefined, "wx-root-alert-host");
   host.setAttribute("role", "region");
   host.setAttribute("aria-label", "COMPANY WEATHER ALERTS");
   const pageHome = document.getElementById("page-home");
@@ -104,9 +86,7 @@ function toModalEntry(alert: EvaluatedWeatherAlert): WeatherAlertModalEntry {
   };
 }
 
-function openDetailModalForEntries(
-  entries: readonly WeatherAlertModalEntry[]
-): void {
+function openDetailModalForEntries(entries: readonly WeatherAlertModalEntry[]): void {
   const prof = getProfile();
   openWeatherAlertDetailModal({
     entries,
@@ -168,8 +148,7 @@ function renderRootPageAlertBanners(): void {
   host.textContent = "";
   host.classList.remove("hidden");
 
-  const isPhonePortrait =
-    typeof window !== "undefined" && window.innerWidth <= 480;
+  const isPhonePortrait = typeof window !== "undefined" && window.innerWidth <= 480;
   const maxVisible = isPhonePortrait ? 1 : 2;
   const visible = undismissed.slice(0, maxVisible);
   const overflowCount = Math.max(0, undismissed.length - visible.length);
@@ -188,22 +167,14 @@ function renderRootPageAlertBanners(): void {
     });
     const iconSpan = createDomEl("span", "wx-root-banner-icon");
     iconSpan.appendChild(
-      createStatusSilhouette(
-        resolveWeatherAlertSilhouetteKind(alert.rule.alertType, alert.phase)
-      )
+      createStatusSilhouette(resolveWeatherAlertSilhouetteKind(alert.rule.alertType, alert.phase))
     );
-    const titleSpan = createDomEl(
-      "span",
-      "wx-root-banner-text slashed-nums",
-      alert.bannerHeadline
-    );
+    const titleSpan = createDomEl("span", "wx-root-banner-text slashed-nums", alert.bannerHeadline);
     mainBtn.append(iconSpan, titleSpan);
     row.appendChild(mainBtn);
 
     if (overflowCount > 0 && idx === visible.length - 1) {
-      const moreLabel = isPhonePortrait
-        ? `+${overflowCount}`
-        : `+${overflowCount} MORE`;
+      const moreLabel = isPhonePortrait ? `+${overflowCount}` : `+${overflowCount} MORE`;
       const moreBtn = createDomBtn(
         "wx-root-more-btn slashed-nums",
         moreLabel,
@@ -215,18 +186,11 @@ function renderRootPageAlertBanners(): void {
       row.appendChild(moreBtn);
     }
 
-    const dismissBtn = createDomBtn(
-      "wx-root-dismiss-btn",
-      "✕",
-      () => {
-        dismissWeatherAlertPhase(tracker, alert.rule.id, alert.phase);
-        evaluateAndRenderAllSurfaces();
-      }
-    );
-    dismissBtn.setAttribute(
-      "aria-label",
-      `DISMISS WEATHER ALERT: ${alert.rule.title}`
-    );
+    const dismissBtn = createDomBtn("wx-root-dismiss-btn", "✕", () => {
+      dismissWeatherAlertPhase(tracker, alert.rule.id, alert.phase);
+      evaluateAndRenderAllSurfaces();
+    });
+    dismissBtn.setAttribute("aria-label", `DISMISS WEATHER ALERT: ${alert.rule.title}`);
     dismissBtn.title = "DISMISS ALERT BANNER";
     row.appendChild(dismissBtn);
 
@@ -257,9 +221,7 @@ function syncCompanyAlertsBlockOnWeatherPage(blockEl: HTMLElement): void {
 
     const iconWrap = createDomEl("span", "wx-company-alert-icon");
     iconWrap.appendChild(
-      createStatusSilhouette(
-        resolveWeatherAlertSilhouetteKind(alert.rule.alertType, alert.phase)
-      )
+      createStatusSilhouette(resolveWeatherAlertSilhouetteKind(alert.rule.alertType, alert.phase))
     );
     const headlineEl = createDomEl(
       "span",
@@ -293,9 +255,7 @@ function decorateWeatherPageForecastChip(
   );
 
   const badgeIcon = createDomEl("span", "wx-hour-badge-icon");
-  badgeIcon.appendChild(
-    createStatusSilhouette(isSafety ? "warning" : "caution")
-  );
+  badgeIcon.appendChild(createStatusSilhouette(isSafety ? "warning" : "caution"));
   timeEl.prepend(badgeIcon);
 
   const openForHour = (): void => {
@@ -348,9 +308,7 @@ function clearForegroundPollTimer(): void {
 function shouldRunWeatherAlertPolling(): boolean {
   if (typeof document === "undefined") return false;
   if (isStudioHashRoute(location.hash)) return false;
-  return (
-    getCompanyWeatherAlerts().length > 0 && Boolean(getHomeStationIcao())
-  );
+  return getCompanyWeatherAlerts().length > 0 && Boolean(getHomeStationIcao());
 }
 
 async function pollStationWeatherIfDue(onlyIfOlderThan15Min: boolean): Promise<void> {
@@ -426,17 +384,14 @@ export function syncWeatherAlertsRuntimeNow(): void {
   });
 }
 
-export function initWeatherAlertsRuntime(
-  getActivePageFn?: () => PageId
-): void {
+export function initWeatherAlertsRuntime(getActivePageFn?: () => PageId): void {
   if (getActivePageFn) getActivePageRef = getActivePageFn;
   if (initialized) {
     syncWeatherAlertsRuntimeNow();
     return;
   }
   initialized = true;
-  lastPhoneBreakpoint =
-    typeof window !== "undefined" && window.innerWidth <= 480;
+  lastPhoneBreakpoint = typeof window !== "undefined" && window.innerWidth <= 480;
 
   onCompanyWeatherAlertsChange(() => {
     syncHydrationAndPollingForCurrentState();

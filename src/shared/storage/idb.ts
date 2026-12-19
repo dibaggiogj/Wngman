@@ -1,9 +1,4 @@
-import {
-  IDB_NAME,
-  IDB_STORES,
-  IDB_VERSION,
-  type IdbStoreName
-} from "@shared/config/constants";
+import { IDB_NAME, IDB_STORES, IDB_VERSION, type IdbStoreName } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
 
@@ -83,9 +78,7 @@ export function openDownLockDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-async function withDbConnectionRetry<T>(
-  op: (db: IDBDatabase) => Promise<T>
-): Promise<T> {
+async function withDbConnectionRetry<T>(op: (db: IDBDatabase) => Promise<T>): Promise<T> {
   const db = await openDownLockDb();
   try {
     return await op(db);
@@ -112,10 +105,7 @@ export async function closeAndResetIdb(): Promise<void> {
   }
 }
 
-export async function idbGet<T>(
-  storeName: IdbStoreName,
-  key: IDBValidKey
-): Promise<T | undefined> {
+export async function idbGet<T>(storeName: IdbStoreName, key: IDBValidKey): Promise<T | undefined> {
   return withDbConnectionRetry(
     (db) =>
       new Promise<T | undefined>((resolve, reject) => {
@@ -161,10 +151,7 @@ export async function idbGetAll<T>(storeName: IdbStoreName): Promise<T[]> {
   );
 }
 
-export async function idbPut<T>(
-  storeName: IdbStoreName,
-  value: T
-): Promise<void> {
+export async function idbPut<T>(storeName: IdbStoreName, value: T): Promise<void> {
   return withDbConnectionRetry(
     (db) =>
       new Promise<void>((resolve, reject) => {
@@ -185,10 +172,7 @@ export async function idbPut<T>(
   );
 }
 
-export async function idbPutMany<T>(
-  storeName: IdbStoreName,
-  values: readonly T[]
-): Promise<void> {
+export async function idbPutMany<T>(storeName: IdbStoreName, values: readonly T[]): Promise<void> {
   if (values.length === 0) return;
   return withDbConnectionRetry(
     (db) =>
@@ -212,10 +196,7 @@ export async function idbPutMany<T>(
   );
 }
 
-export async function idbDelete(
-  storeName: IdbStoreName,
-  key: IDBValidKey
-): Promise<void> {
+export async function idbDelete(storeName: IdbStoreName, key: IDBValidKey): Promise<void> {
   return withDbConnectionRetry(
     (db) =>
       new Promise<void>((resolve, reject) => {
@@ -248,10 +229,7 @@ export async function idbDeletePrefixByKeyRange(
         const store = tx.objectStore(storeName);
 
         store.delete(prefix);
-        if (
-          typeof IDBKeyRange !== "undefined" &&
-          typeof store.getAllKeys === "function"
-        ) {
+        if (typeof IDBKeyRange !== "undefined" && typeof store.getAllKeys === "function") {
           const childStart = `${prefix}/`;
           const range = IDBKeyRange.bound(childStart, `${childStart}\uffff`);
           const keysReq = store.getAllKeys(range);
@@ -265,15 +243,11 @@ export async function idbDeletePrefixByKeyRange(
         tx.oncomplete = (): void => resolve();
         tx.onerror = (): void => {
           recordDiagnosticError("IDB", "DELETE_PREFIX_FAILED");
-          reject(
-            tx.error ?? new Error(`IndexedDB deletePrefix failed on ${storeName}`)
-          );
+          reject(tx.error ?? new Error(`IndexedDB deletePrefix failed on ${storeName}`));
         };
         tx.onabort = (): void => {
           recordDiagnosticError("IDB", "DELETE_PREFIX_ABORTED");
-          reject(
-            tx.error ?? new Error(`IndexedDB deletePrefix aborted on ${storeName}`)
-          );
+          reject(tx.error ?? new Error(`IndexedDB deletePrefix aborted on ${storeName}`));
         };
       })
   );
@@ -313,15 +287,11 @@ export async function idbRunReadwriteTransaction(
         tx.oncomplete = (): void => resolve();
         tx.onerror = (): void => {
           recordDiagnosticError("IDB", "MULTI_TX_FAILED");
-          reject(
-            tx.error ?? new Error("IndexedDB multi-store transaction failed")
-          );
+          reject(tx.error ?? new Error("IndexedDB multi-store transaction failed"));
         };
         tx.onabort = (): void => {
           recordDiagnosticError("IDB", "MULTI_TX_ABORTED");
-          reject(
-            tx.error ?? new Error("IndexedDB multi-store transaction aborted")
-          );
+          reject(tx.error ?? new Error("IndexedDB multi-store transaction aborted"));
         };
         try {
           mutate(tx);
@@ -331,11 +301,7 @@ export async function idbRunReadwriteTransaction(
           } catch {
             // Ignore abort error if tx already inactive
           }
-          reject(
-            err instanceof Error
-              ? err
-              : new Error("IndexedDB transaction callback failed")
-          );
+          reject(err instanceof Error ? err : new Error("IndexedDB transaction callback failed"));
         }
       })
   );

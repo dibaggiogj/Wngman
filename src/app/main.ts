@@ -25,18 +25,12 @@ import {
   initStorageHealthStore,
   runWithUnsavedTrackingSuspended
 } from "@entities/profile/storage-health";
-import {
-  initProfileStore,
-  isProfileUnlocked
-} from "@entities/profile/store";
+import { initProfileStore, isProfileUnlocked } from "@entities/profile/store";
 import { initWorkScreenTipsStore } from "@entities/profile/work-tips";
 import { initTasksStore } from "@entities/tasks/store";
 import { initToolLayoutStore } from "@entities/toolkit/store";
 import { initCrewCommsFeature } from "@features/crew-comms/comms-client";
-import {
-  getVoiceSnapshot,
-  onVoiceStateChange
-} from "@features/crew-comms/sfu-voice";
+import { getVoiceSnapshot, onVoiceStateChange } from "@features/crew-comms/sfu-voice";
 import { initDeviceGuidesFeature } from "@features/device-guides/device-guides";
 import { mountLotoPage } from "@pages/aircraft/loto-page";
 import { mountOverviewPage } from "@pages/aircraft/overview-page";
@@ -49,20 +43,14 @@ import {
   recordDiagnosticError
 } from "@shared/lib/diagnostics";
 import { emitAppEvent, onAppEvent, type PageId } from "@shared/lib/events";
-import {
-  isPortalHashRoute,
-  isStudioHashRoute
-} from "@shared/lib/format";
+import { isPortalHashRoute, isStudioHashRoute } from "@shared/lib/format";
 import { idbGet } from "@shared/storage/idb";
 import {
   bindVitePreloadErrorHandler,
   loadLazyChunk,
   registerSwRegistrationForLazyChunks
 } from "@shared/lib/lazy-chunk";
-import {
-  initMultiTabSyncChannel,
-  registerTabSyncRehydrator
-} from "@shared/lib/tab-sync";
+import { initMultiTabSyncChannel, registerTabSyncRehydrator } from "@shared/lib/tab-sync";
 import {
   isSterileCockpitActive,
   notifySterileVoiceStateMayHaveChanged,
@@ -73,20 +61,14 @@ import { initReturnToTopControl } from "@shared/ui/return-to-top";
 import { openCustomModal } from "@shared/ui/toast-modal";
 import { initViewportKeyboardLift } from "@shared/ui/viewport-keyboard";
 
-function mountIfPresent(
-  elementId: string,
-  mountFn: (el: HTMLElement) => void
-): void {
+function mountIfPresent(elementId: string, mountFn: (el: HTMLElement) => void): void {
   const el = document.getElementById(elementId);
   if (el) {
     mountFn(el);
   }
 }
 
-async function safeInitStore(
-  code: string,
-  fn: () => Promise<unknown>
-): Promise<void> {
+async function safeInitStore(code: string, fn: () => Promise<unknown>): Promise<void> {
   try {
     await fn();
   } catch {
@@ -279,8 +261,9 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   }> | null = null;
   const prewarmWeatherModuleAfterUnlock = (): void => {
     if (weatherPrewarmPromise || !isProfileUnlocked()) return;
-    weatherPrewarmPromise = loadLazyChunk("WEATHER_CHUNK_ERR", () =>
-      import("@pages/weather/weather-page")
+    weatherPrewarmPromise = loadLazyChunk(
+      "WEATHER_CHUNK_ERR",
+      () => import("@pages/weather/weather-page")
     )
       .then((mod) => {
         cachedMountWeatherPage = mod.mountWeatherPage;
@@ -306,9 +289,7 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
       loader = () => {
         const p =
           weatherPrewarmPromise ??
-          loadLazyChunk("WEATHER_CHUNK_ERR", () =>
-            import("@pages/weather/weather-page")
-          );
+          loadLazyChunk("WEATHER_CHUNK_ERR", () => import("@pages/weather/weather-page"));
         return p.then(({ mountWeatherPage }) => {
           cachedMountWeatherPage = mountWeatherPage;
           mountIfPresent("page-weather", mountWeatherPage);
@@ -322,8 +303,9 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
     ) {
       if (lazyPageMounts.has("routines")) return;
       loader = () =>
-        loadLazyChunk("TASKS_QUICKREF_CHUNK_ERR", () =>
-          import("@pages/aircraft/tasks-quickref-pages")
+        loadLazyChunk(
+          "TASKS_QUICKREF_CHUNK_ERR",
+          () => import("@pages/aircraft/tasks-quickref-pages")
         ).then(({ mountCowlsPage, mountTasksPage, mountQuickRefPage }) => {
           mountIfPresent("page-cowls", mountCowlsPage);
           mountIfPresent("page-routines", mountTasksPage);
@@ -340,8 +322,8 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
       return;
     } else if (page === "library") {
       loader = () =>
-        loadLazyChunk("LIBRARY_CHUNK_ERR", () => import("@pages/library/library-page")).then(
-          (m) => mountIfPresent("page-library", m.mountLibraryPage)
+        loadLazyChunk("LIBRARY_CHUNK_ERR", () => import("@pages/library/library-page")).then((m) =>
+          mountIfPresent("page-library", m.mountLibraryPage)
         );
     } else if (page === "lobbies" || page === "comms") {
       loader = () =>
@@ -363,8 +345,8 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
         );
     } else if (page === "admin") {
       loader = () =>
-        loadLazyChunk("ADMIN_CHUNK_ERR", () => import("@pages/admin/admin-page")).then(
-          (m) => mountIfPresent("page-admin", m.mountAdminPage)
+        loadLazyChunk("ADMIN_CHUNK_ERR", () => import("@pages/admin/admin-page")).then((m) =>
+          mountIfPresent("page-admin", m.mountAdminPage)
         );
     }
     if (!loader) return;
@@ -395,17 +377,15 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 
   // Pre-warm lazy rail pages on finger/cursor contact (`pointerdown` / `pointerenter` / `focus`)
   // so cold boot stays < 120 KB gz while first tap mounts with zero async flicker.
-  document
-    .querySelectorAll<HTMLButtonElement>(".left-rail .rail-btn[data-nav]")
-    .forEach((btn) => {
-      const prewarm = (): void => {
-        const target = btn.dataset.nav as PageId | undefined;
-        if (target) ensureLazyPageMounted(target);
-      };
-      for (const ev of ["pointerenter", "pointerdown", "focus"] as const) {
-        btn.addEventListener(ev, prewarm, { passive: true });
-      }
-    });
+  document.querySelectorAll<HTMLButtonElement>(".left-rail .rail-btn[data-nav]").forEach((btn) => {
+    const prewarm = (): void => {
+      const target = btn.dataset.nav as PageId | undefined;
+      if (target) ensureLazyPageMounted(target);
+    };
+    for (const ev of ["pointerenter", "pointerdown", "focus"] as const) {
+      btn.addEventListener(ev, prewarm, { passive: true });
+    }
+  });
 
   registerSterileVoiceStateProvider(() => {
     const voice = getVoiceSnapshot();
@@ -443,8 +423,9 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
           return;
         }
         if (!wxAlertsRuntimePromise) {
-          wxAlertsRuntimePromise = loadLazyChunk("WX_ALERTS_RUNTIME", () =>
-            import("@features/weather-alerts/weather-alerts-runtime")
+          wxAlertsRuntimePromise = loadLazyChunk(
+            "WX_ALERTS_RUNTIME",
+            () => import("@features/weather-alerts/weather-alerts-runtime")
           );
         }
         return wxAlertsRuntimePromise.then((m) => {
@@ -467,10 +448,14 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
   const loadQrModals = () =>
     loadLazyChunk("QR_MODALS_CALC", () => import("@features/qr-sync/qr-modals"));
   onAppEvent("open_custom_calc_qr_share", ({ calcId }) => {
-    void loadQrModals().then((m) => m.openShareFormulaQrById(calcId)).catch(() => {});
+    void loadQrModals()
+      .then((m) => m.openShareFormulaQrById(calcId))
+      .catch(() => {});
   });
   onAppEvent("open_custom_calc_qr_scanner", () => {
-    void loadQrModals().then((m) => m.openQrScannerModal({ title: "SCAN FORMULA QR" })).catch(() => {});
+    void loadQrModals()
+      .then((m) => m.openQrScannerModal({ title: "SCAN FORMULA QR" }))
+      .catch(() => {});
   });
   initCrewCommsFeature();
 
@@ -507,10 +492,16 @@ async function bootstrapMechanicWorkspace(): Promise<void> {
 
   const maybeFlushQueuedBugReports = (): void => {
     if (isStudioHashRoute(location.hash) || !navigator.onLine) return;
-    void idbGet<{ readonly items?: readonly unknown[] }>(IDB_STORES.PROFILE_PREFS, "pending_bug_reports_v1")
+    void idbGet<{ readonly items?: readonly unknown[] }>(
+      IDB_STORES.PROFILE_PREFS,
+      "pending_bug_reports_v1"
+    )
       .then((rec) => {
         if (!isStudioHashRoute(location.hash) && rec?.items?.length) {
-          return loadLazyChunk("FEEDBACK_QUEUE_FLUSH", () => import("@features/feedback/pending-reports")).then((m) => m.flushPendingBugReports());
+          return loadLazyChunk(
+            "FEEDBACK_QUEUE_FLUSH",
+            () => import("@features/feedback/pending-reports")
+          ).then((m) => m.flushPendingBugReports());
         }
         return undefined;
       })

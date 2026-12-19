@@ -40,10 +40,7 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     const interpModal = page.locator('[data-modal-id="modal_tool_interpolator"]');
     await expect(interpModal.locator(".tool-purpose-banner")).toHaveCount(0);
     await expect(interpModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
-    await expect(interpModal.locator(".tool-drawer-btn")).toHaveAttribute(
-      "aria-expanded",
-      "false"
-    );
+    await expect(interpModal.locator(".tool-drawer-btn")).toHaveAttribute("aria-expanded", "false");
     await expect(interpModal.locator("#interp-svg-plot")).toBeVisible();
 
     await interpModal.getByRole("button", { name: "+ SAVE", exact: true }).click();
@@ -90,10 +87,7 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await page.click('.toolbox-tool-card[data-tool-id="torque"]');
     const torqueModal = page.locator('[data-modal-id="modal_tool_torque"]');
     await expect(torqueModal.locator(".tool-output-card")).toHaveClass(/is-idle/);
-    await expect(torqueModal.locator(".tool-drawer-btn")).toHaveAttribute(
-      "aria-expanded",
-      "false"
-    );
+    await expect(torqueModal.locator(".tool-drawer-btn")).toHaveAttribute("aria-expanded", "false");
 
     await torqueModal.getByRole("button", { name: "+ SAVE", exact: true }).click();
     await page.fill("#inp-preset-torque-name", "t000014");
@@ -263,7 +257,9 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await page.mouse.down();
     await page.waitForTimeout(820);
     await page.mouse.up();
-    await page.locator('[data-modal-id="clear-local-storage-modal"] #btn-clear-modal-erase').click();
+    await page
+      .locator('[data-modal-id="clear-local-storage-modal"] #btn-clear-modal-erase')
+      .click();
     await expect(page.locator("body")).toHaveClass(/profile-locked/);
 
     const [chooser] = await Promise.all([
@@ -302,7 +298,9 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await page.click("#btn-lib-tab-toolbox");
 
     await page.click('.toolbox-tool-card[data-tool-id="mix-ratio"]');
-    await expect(page.locator('[data-modal-id="modal_tool_mix-ratio"] .tool-notice-banner')).toBeVisible();
+    await expect(
+      page.locator('[data-modal-id="modal_tool_mix-ratio"] .tool-notice-banner')
+    ).toBeVisible();
     await page.locator('[data-modal-id="modal_tool_mix-ratio"] .modal-close-x').click();
 
     await page.click('.toolbox-tool-card[data-tool-id="calc"]');
@@ -384,7 +382,9 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await expect(drillModal.locator(".tool-output-label")).toHaveText("EXACT CHART MATCH");
     await expect(drillModal.locator(".tool-output-primary")).toContainText('1/8" — 0.1250"');
     await page.fill("#inp-tool-drill-query", "4.8MM");
-    await expect(drillModal.locator(".tool-output-label")).toHaveText('CLOSEST TO 4.8 MM (0.1890")');
+    await expect(drillModal.locator(".tool-output-label")).toHaveText(
+      'CLOSEST TO 4.8 MM (0.1890")'
+    );
     await drillModal.locator(".modal-close-x").click();
 
     // 3. LEAK RATE: inline UTC timer START / STOP fills MM : SS
@@ -485,9 +485,7 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await expect(rulerModal.locator("#ruler-canvas-shell")).toBeHidden();
     await expect(rulerModal.locator("#ruler-cal-panel")).toBeVisible();
     await page.click("#btn-ruler-cal-save");
-    await expect(rulerModal.locator("#ruler-ref-notice")).toHaveText(
-      "REFERENCE ONLY • CALIBRATED"
-    );
+    await expect(rulerModal.locator("#ruler-ref-notice")).toHaveText("REFERENCE ONLY • CALIBRATED");
 
     const rulerBox = (await rulerModal.locator("#ruler-canvas-shell").boundingBox())!;
     await page.mouse.click(rulerBox.x + 110, rulerBox.y + 40);
@@ -510,11 +508,12 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
       document.body.dataset.theme = "light";
     });
     await expect(rulerModal.locator("#ruler-drift-banner")).toBeHidden();
-    await expect(rulerModal.locator("#ruler-ref-notice")).toHaveText(
-      "REFERENCE ONLY • CALIBRATED"
-    );
+    await expect(rulerModal.locator("#ruler-ref-notice")).toHaveText("REFERENCE ONLY • CALIBRATED");
     await expect(rulerModal.locator("#btn-ruler-sub-32")).toHaveCount(0);
-    await expectTouch44(rulerModal.locator(".modal-head #btn-ruler-calibrate"), "844x390 RULER CALIBRATE");
+    await expectTouch44(
+      rulerModal.locator(".modal-head #btn-ruler-calibrate"),
+      "844x390 RULER CALIBRATE"
+    );
 
     await page.click("#btn-ruler-calibrate");
     await expect(rulerModal.locator("#ruler-ref-notice")).toBeHidden();
@@ -540,7 +539,10 @@ test.describe("Queue #39 — TOOL BOX 13-Tool UI/UX, Custom Presets & Ergonomics
     await expect(rulerModal.locator("#ruler-drift-banner")).toBeHidden();
     await page.setViewportSize({ width: 834, height: 1194 });
     await expect(rulerModal.locator("#ruler-drift-banner")).toBeHidden();
-    await expectTouch44(rulerModal.locator(".modal-head #btn-ruler-calibrate"), "834x1194 STEALTH RULER CALIBRATE");
+    await expectTouch44(
+      rulerModal.locator(".modal-head #btn-ruler-calibrate"),
+      "834x1194 STEALTH RULER CALIBRATE"
+    );
     await expectNoHorizontalOverflow(page, "834x1194 STEALTH RULER");
     await rulerModal.locator(".modal-close-x").click();
 

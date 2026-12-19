@@ -26,11 +26,7 @@ import {
 } from "@pages/studio/studio-tabs-view";
 import { toIcaoStation } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 const DIRECTORY_SUBTABS: readonly {
   readonly id: StudioDirectorySubTab;
@@ -66,9 +62,7 @@ function matchesDirectoryFilters(
     return false;
   }
   if (stationFilter !== "ALL") {
-    return (
-      entry.stations.includes("ALL") || entry.stations.includes(stationFilter)
-    );
+    return entry.stations.includes("ALL") || entry.stations.includes(stationFilter);
   }
   return true;
 }
@@ -78,8 +72,7 @@ export function renderStudioDirectoryTab(
   pack: StudioWorkspacePack,
   statReadout: HTMLElement
 ): void {
-  const stationsSummary =
-    pack.stations.length > 0 ? pack.stations.join(", ") : "ALL STATIONS";
+  const stationsSummary = pack.stations.length > 0 ? pack.stations.join(", ") : "ALL STATIONS";
   statReadout.textContent = `CATEGORIES: ${pack.categories.join(" • ")} | STATIONS: ${stationsSummary} | ${pack.phoneBook.length} CONTACTS • ${pack.links.length} HTTPS LINKS`;
 
   const sel = getStudioState().selection;
@@ -94,9 +87,7 @@ export function renderStudioDirectoryTab(
     btn.type = "button";
     btn.id = st.btnId;
     btn.className =
-      sel.directorySubTab === st.id
-        ? "studio-subtab-btn active"
-        : "studio-subtab-btn";
+      sel.directorySubTab === st.id ? "studio-subtab-btn active" : "studio-subtab-btn";
     btn.textContent = st.label;
     btn.setAttribute("aria-selected", String(sel.directorySubTab === st.id));
     btn.addEventListener("click", () => {
@@ -190,11 +181,7 @@ export function renderStudioDirectoryTab(
     addCatBtn.addEventListener("click", () => {
       const upper = newCatIn.value.trim().toUpperCase();
       if (upper === PERSONAL_PHONE_LINK_CATEGORY || upper === "ALL") {
-        showToast(
-          `"${upper}" IS RESERVED FOR MECHANIC DEVICES`,
-          "error",
-          TOAST_NOTICE_MS
-        );
+        showToast(`"${upper}" IS RESERVED FOR MECHANIC DEVICES`, "error", TOAST_NOTICE_MS);
         return;
       }
       const norm = normalizeCompanyCategoryName(newCatIn.value);
@@ -219,11 +206,7 @@ export function renderStudioDirectoryTab(
     const catAddRow = document.createElement("div");
     catAddRow.className = "studio-add-inline-grid";
     catAddRow.append(
-      buildStudioLabeledField(
-        "NEW CATEGORY NAME",
-        "inp-studio-new-category",
-        newCatIn
-      ),
+      buildStudioLabeledField("NEW CATEGORY NAME", "inp-studio-new-category", newCatIn),
       addCatBtn
     );
     catSec.append(catHead, catList, catAddRow);
@@ -241,17 +224,14 @@ export function renderStudioDirectoryTab(
     if (pack.stations.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-note";
-      empty.textContent =
-        "NO STATION ICAOS CONFIGURED — ENTRIES DEFAULT TO ALL STATIONS";
+      empty.textContent = "NO STATION ICAOS CONFIGURED — ENTRIES DEFAULT TO ALL STATIONS";
       staList.appendChild(empty);
     } else {
       for (const icao of pack.stations) {
         const row = document.createElement("div");
         row.className = "studio-list-row";
         row.dataset.stationIcao = icao;
-        const pCnt = pack.phoneBook.filter((p) =>
-          p.stations.includes(icao)
-        ).length;
+        const pCnt = pack.phoneBook.filter((p) => p.stations.includes(icao)).length;
         const lCnt = pack.links.filter((l) => l.stations.includes(icao)).length;
 
         const left = document.createElement("span");
@@ -269,12 +249,8 @@ export function renderStudioDirectoryTab(
         delBtn.textContent = "DELETE";
         delBtn.addEventListener("click", () => {
           const singleScoped =
-            pack.phoneBook.filter(
-              (p) => p.stations.length === 1 && p.stations[0] === icao
-            ).length +
-            pack.links.filter(
-              (l) => l.stations.length === 1 && l.stations[0] === icao
-            ).length;
+            pack.phoneBook.filter((p) => p.stations.length === 1 && p.stations[0] === icao).length +
+            pack.links.filter((l) => l.stations.length === 1 && l.stations[0] === icao).length;
           const note =
             singleScoped > 0
               ? ` (${singleScoped} ENTRY(IES) SCOPED ONLY TO ${icao} WILL REVERT TO ALL STATIONS)`
@@ -347,11 +323,7 @@ export function renderStudioDirectoryTab(
     const staAddRow = document.createElement("div");
     staAddRow.className = "studio-add-inline-grid";
     staAddRow.append(
-      buildStudioLabeledField(
-        "STATION ICAO",
-        "inp-studio-new-station",
-        newStaIn
-      ),
+      buildStudioLabeledField("STATION ICAO", "inp-studio-new-station", newStaIn),
       addStaBtn
     );
     staSec.append(staHead, staList, staAddRow);
@@ -363,13 +335,11 @@ export function renderStudioDirectoryTab(
   const isPhone = sel.directorySubTab === "phone";
   const allStations = collectAvailableStations(pack);
   const activeStation =
-    sel.directoryStationFilter === "ALL" ||
-    allStations.includes(sel.directoryStationFilter)
+    sel.directoryStationFilter === "ALL" || allStations.includes(sel.directoryStationFilter)
       ? sel.directoryStationFilter
       : "ALL";
   const activeCategory =
-    sel.directoryCategoryFilter === "ALL" ||
-    pack.categories.includes(sel.directoryCategoryFilter)
+    sel.directoryCategoryFilter === "ALL" || pack.categories.includes(sel.directoryCategoryFilter)
       ? sel.directoryCategoryFilter
       : "ALL";
 
@@ -411,10 +381,7 @@ export function renderStudioDirectoryTab(
   addEntryBtn.type = "button";
   addEntryBtn.id = isPhone ? "btn-studio-add-phone" : "btn-studio-add-link";
   addEntryBtn.className = "btn-primary btn-with-icon";
-  addEntryBtn.append(
-    createUiIcon("plus"),
-    document.createTextNode("ADD ENTRY")
-  );
+  addEntryBtn.append(createUiIcon("plus"), document.createTextNode("ADD ENTRY"));
   addEntryBtn.addEventListener("click", () => {
     openStudioDirectoryEntryModal({
       pack,
@@ -424,42 +391,24 @@ export function renderStudioDirectoryTab(
 
   const bulkBtn = document.createElement("button");
   bulkBtn.type = "button";
-  bulkBtn.id = isPhone
-    ? "btn-studio-bulk-import-phone"
-    : "btn-studio-bulk-import-links";
+  bulkBtn.id = isPhone ? "btn-studio-bulk-import-phone" : "btn-studio-bulk-import-links";
   bulkBtn.className = "btn-secondary btn-with-icon";
-  bulkBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("BULK IMPORT")
-  );
+  bulkBtn.append(createUiIcon("save"), document.createTextNode("BULK IMPORT"));
   bulkBtn.addEventListener("click", () => {
     openStudioBulkDirectoryImportModal(pack, isPhone ? "phone" : "links");
   });
 
   const exportQrBtn = document.createElement("button");
   exportQrBtn.type = "button";
-  exportQrBtn.id = isPhone
-    ? "btn-studio-export-phone-qr"
-    : "btn-studio-export-links-qr";
+  exportQrBtn.id = isPhone ? "btn-studio-export-phone-qr" : "btn-studio-export-links-qr";
   exportQrBtn.className = "btn-secondary btn-with-icon";
-  exportQrBtn.append(
-    createUiIcon("qrFinder"),
-    document.createTextNode("EXPORT STATION QR")
-  );
+  exportQrBtn.append(createUiIcon("qrFinder"), document.createTextNode("EXPORT STATION QR"));
 
   const filterGrid = document.createElement("div");
   filterGrid.className = "studio-add-inline-grid";
   filterGrid.append(
-    buildStudioLabeledField(
-      "FILTER STATION",
-      "sel-studio-dir-filter-station",
-      staFilterSel
-    ),
-    buildStudioLabeledField(
-      "FILTER CATEGORY",
-      "sel-studio-dir-filter-category",
-      catFilterSel
-    ),
+    buildStudioLabeledField("FILTER STATION", "sel-studio-dir-filter-station", staFilterSel),
+    buildStudioLabeledField("FILTER CATEGORY", "sel-studio-dir-filter-category", catFilterSel),
     addEntryBtn,
     bulkBtn,
     exportQrBtn
@@ -467,9 +416,7 @@ export function renderStudioDirectoryTab(
   paneHost.appendChild(filterGrid);
 
   const entries = isPhone ? pack.phoneBook : pack.links;
-  const filtered = entries.filter((e) =>
-    matchesDirectoryFilters(e, activeStation, activeCategory)
-  );
+  const filtered = entries.filter((e) => matchesDirectoryFilters(e, activeStation, activeCategory));
   exportQrBtn.addEventListener("click", () => {
     if (filtered.length === 0) {
       showToast(
@@ -481,17 +428,9 @@ export function renderStudioDirectoryTab(
     }
     const distinctCats = Array.from(new Set(filtered.map((e) => e.category)));
     const qrCategory =
-      activeCategory !== "ALL"
-        ? activeCategory
-        : distinctCats.length === 1
-          ? distinctCats[0]!
-          : "";
+      activeCategory !== "ALL" ? activeCategory : distinctCats.length === 1 ? distinctCats[0]! : "";
     if (!qrCategory) {
-      showToast(
-        "FILTER TO ONE CATEGORY BEFORE EXPORTING STATION QR",
-        "error",
-        TOAST_NOTICE_MS
-      );
+      showToast("FILTER TO ONE CATEGORY BEFORE EXPORTING STATION QR", "error", TOAST_NOTICE_MS);
       return;
     }
     const qrStations = activeStation === "ALL" ? ["ALL"] : [activeStation];
@@ -528,9 +467,7 @@ export function renderStudioDirectoryTab(
       studioEl(
         "div",
         "empty-note",
-        isPhone
-          ? "NO PHONE CONTACTS MATCH CURRENT FILTER"
-          : "NO HTTPS LINKS MATCH CURRENT FILTER"
+        isPhone ? "NO PHONE CONTACTS MATCH CURRENT FILTER" : "NO HTTPS LINKS MATCH CURRENT FILTER"
       )
     );
   } else {

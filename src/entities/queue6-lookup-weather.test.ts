@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  initAircraftStore,
-  openOrFocusAircraftTab
-} from "@entities/aircraft/store";
+import { initAircraftStore, openOrFocusAircraftTab } from "@entities/aircraft/store";
 import {
   getKnownTail,
   initKnownTailsStore,
@@ -12,10 +9,7 @@ import {
   seedCommercialPackForTests
 } from "@entities/known-tails/store";
 import { computeRunTaxiStatus } from "@entities/profile/store";
-import {
-  formatSustainedWindValue,
-  formatWindGustValue
-} from "@entities/weather/store";
+import { formatSustainedWindValue, formatWindGustValue } from "@entities/weather/store";
 import { parseTailOrNoseInput } from "@shared/lib/format";
 
 describe("Queue #6 — Unified Tail/Nose Lookup, Weather Wind/Gust Split & Run/Taxi Status", () => {
@@ -86,12 +80,7 @@ describe("Queue #6 — Unified Tail/Nose Lookup, Weather Wind/Gust Split & Run/T
       carrierFilter: ["WN"],
       showAllCarriers: true
     });
-    expect(all891.map((m) => m.tail)).toEqual([
-      "N8918Q",
-      "N891SW",
-      "N891AA",
-      "N891DL"
-    ]);
+    expect(all891.map((m) => m.tail)).toEqual(["N8918Q", "N891SW", "N891AA", "N891DL"]);
 
     // 2. 4-digit "8918" and "N8918" resolve identically
     const res8918 = await searchTailsUnified("8918", myFleets, false, {
@@ -165,35 +154,33 @@ describe("Queue #6 — Unified Tail/Nose Lookup, Weather Wind/Gust Split & Run/T
     seedCommercialPackForTests(null);
     let isOffline = true;
     let packCalls = 0;
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (input) => {
-        const url = String(input);
-        if (url.includes("commercial-pack.json")) {
-          packCalls += 1;
-        }
-        if (isOffline) {
-          throw new Error("OFFLINE_BOOT_ERR");
-        }
-        return new Response(
-          JSON.stringify({
-            version: 1,
-            generatedAt: "2026-12-01T00:00:00Z",
-            tails: {
-              N777UA: {
-                mfr: "BOEING",
-                model: "777-222",
-                fleet: "777-200",
-                cat: "COMMERCIAL"
-              }
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("commercial-pack.json")) {
+        packCalls += 1;
+      }
+      if (isOffline) {
+        throw new Error("OFFLINE_BOOT_ERR");
+      }
+      return new Response(
+        JSON.stringify({
+          version: 1,
+          generatedAt: "2026-12-01T00:00:00Z",
+          tails: {
+            N777UA: {
+              mfr: "BOEING",
+              model: "777-222",
+              fleet: "777-200",
+              cat: "COMMERCIAL"
             }
-          }),
-          {
-            status: 200,
-            headers: { "Content-Type": "application/json" }
           }
-        );
-      });
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        }
+      );
+    });
 
     try {
       const offlineMeta = await resolveTailMetadata("N777UA");

@@ -115,10 +115,7 @@ export function evaluateSlideToCancelMove(
   ev: PointerEvent,
   state: SlideCancelDragState
 ): boolean {
-  const dragDist = Math.hypot(
-    ev.clientX - state.startX,
-    ev.clientY - state.startY
-  );
+  const dragDist = Math.hypot(ev.clientX - state.startX, ev.clientY - state.startY);
   if (dragDist > state.maxDragDist) {
     state.maxDragDist = dragDist;
   }
@@ -169,10 +166,7 @@ export function reportSpeechRecognitionError(
 ): void {
   if (errCode === "NOT-ALLOWED" || errCode === "SERVICE-NOT-ALLOWED") {
     recordDiagnosticError("SPEECH", "PERMISSION_DENIED");
-    showToast(
-      "MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE",
-      "error"
-    );
+    showToast("MICROPHONE / DICTATION BLOCKED — CHECK PROFILE PERMISSIONS GUIDE", "error");
     return;
   }
   if (
@@ -181,10 +175,7 @@ export function reportSpeechRecognitionError(
     errCode === "LANGUAGE-NOT-SUPPORTED"
   ) {
     recordDiagnosticError("SPEECH", errCode);
-    showToast(
-      "VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL",
-      "info"
-    );
+    showToast("VOICE DICTATION OFFLINE — USE KEYBOARD OR RETRY WITH SIGNAL", "info");
     return;
   }
   if (errCode === "NO-SPEECH") {

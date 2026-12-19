@@ -1,16 +1,8 @@
 import { IDB_STORES } from "@shared/config/constants";
 import { recordBreadcrumb, recordDiagnosticError } from "@shared/lib/diagnostics";
 import { makeId } from "@shared/lib/format";
-import {
-  idbDelete,
-  idbDeletePrefixByKeyRange,
-  idbGet,
-  idbPut
-} from "@shared/storage/idb";
-import type {
-  OpfsWorkerRequest,
-  OpfsWorkerResponse
-} from "@shared/storage/opfs.worker";
+import { idbDelete, idbDeletePrefixByKeyRange, idbGet, idbPut } from "@shared/storage/idb";
+import type { OpfsWorkerRequest, OpfsWorkerResponse } from "@shared/storage/opfs.worker";
 
 interface FallbackBlobRecord {
   readonly path: string;
@@ -35,7 +27,11 @@ const pendingOps = new Map<string, PendingOp>();
 
 export function isQuotaExceededError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
-  const obj = err as { readonly name?: unknown; readonly code?: unknown; readonly message?: unknown };
+  const obj = err as {
+    readonly name?: unknown;
+    readonly code?: unknown;
+    readonly message?: unknown;
+  };
   if (obj.name === "QuotaExceededError" || obj.code === "QUOTA_EXCEEDED") {
     return true;
   }
@@ -46,7 +42,10 @@ export function isQuotaExceededError(err: unknown): boolean {
 }
 
 export function canonicalizeOpfsPath(rawPath: string): string {
-  const cleaned = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const cleaned = rawPath
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "");
   if (!cleaned) {
     throw new Error("EMPTY_OPFS_PATH");
   }
@@ -60,9 +59,7 @@ export function canonicalizeOpfsPath(rawPath: string): string {
   return withRoot.join("/");
 }
 
-async function toOwnedArrayBuffer(
-  data: ArrayBuffer | Uint8Array | Blob
-): Promise<ArrayBuffer> {
+async function toOwnedArrayBuffer(data: ArrayBuffer | Uint8Array | Blob): Promise<ArrayBuffer> {
   if (data instanceof ArrayBuffer) {
     return data.slice(0);
   }
@@ -142,10 +139,7 @@ function sendWorkerRequest(
 
 async function trySpawnAndPingOpfsWorker(): Promise<boolean> {
   try {
-    const worker = new Worker(
-      new URL("./opfs.worker.ts", import.meta.url),
-      { type: "module" }
-    );
+    const worker = new Worker(new URL("./opfs.worker.ts", import.meta.url), { type: "module" });
 
     worker.onmessage = (event: MessageEvent<OpfsWorkerResponse>): void => {
       const msg = event.data;
@@ -164,11 +158,7 @@ async function trySpawnAndPingOpfsWorker(): Promise<boolean> {
     };
 
     opfsWorker = worker;
-    const pingRes = await sendWorkerRequest(
-      { id: makeId("opfs"), op: "ping" },
-      [],
-      2_500
-    );
+    const pingRes = await sendWorkerRequest({ id: makeId("opfs"), op: "ping" }, [], 2_500);
     if (pingRes.ok) {
       return true;
     }
@@ -242,10 +232,7 @@ export async function writeLocalBinary(
       recordDiagnosticError("OPFS", res.code);
       if (res.code === "QUOTA_EXCEEDED") {
         recordBreadcrumb("STORAGE:quota_exceeded");
-        throw new DOMException(
-          "Device storage quota exceeded",
-          "QuotaExceededError"
-        );
+        throw new DOMException("Device storage quota exceeded", "QuotaExceededError");
       }
     } catch (err: unknown) {
       if (isQuotaExceededError(err)) {
@@ -289,10 +276,7 @@ export async function readLocalBinary(rawPath: string): Promise<ArrayBuffer | nu
   return copy.buffer;
 }
 
-export async function readLocalBlob(
-  rawPath: string,
-  mimeType: string
-): Promise<Blob | null> {
+export async function readLocalBlob(rawPath: string, mimeType: string): Promise<Blob | null> {
   const buffer = await readLocalBinary(rawPath);
   if (!buffer) return null;
   return new Blob([buffer], { type: mimeType || "application/octet-stream" });

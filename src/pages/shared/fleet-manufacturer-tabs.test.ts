@@ -62,10 +62,7 @@ describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Tog
       ["EMBRAER", "EMBRAER", ["E175"]]
     ]);
 
-    const withOther = groupActiveFleetsByManufacturer([
-      "737-800",
-      "OTHER COMMERCIAL"
-    ]);
+    const withOther = groupActiveFleetsByManufacturer(["737-800", "OTHER COMMERCIAL"]);
     expect(withOther.map((g) => [g.id, g.fleets])).toEqual([
       ["BOEING", ["737-800"]],
       ["OTHER_COMMERCIAL", ["OTHER COMMERCIAL"]]
@@ -117,8 +114,8 @@ describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Tog
     // Manufacturer accordion shows ONLY CRJ-700 (zero CRJ-200 chip, zero false (1)/(2) active count)
     const accHead = modal.querySelector(".oem-acc-head span")?.textContent?.trim();
     expect(accHead).toBe("CRJ / BOMBARDIER REGIONAL");
-    const doorChips = Array.from(modal.querySelectorAll(".fleet-toggle-chip")).map(
-      (el) => el.textContent?.trim()
+    const doorChips = Array.from(modal.querySelectorAll(".fleet-toggle-chip")).map((el) =>
+      el.textContent?.trim()
     );
     expect(doorChips).toEqual(["ALL FLEETS", "CRJ-700"]);
     expect(doorChips).not.toContain("CRJ-200");
@@ -134,9 +131,9 @@ describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Tog
       onSelectPill: () => {},
       onRefresh: () => {}
     });
-    const filterChips = Array.from(
-      libFilterHost.querySelectorAll(".fleet-toggle-chip")
-    ).map((el) => el.textContent?.trim());
+    const filterChips = Array.from(libFilterHost.querySelectorAll(".fleet-toggle-chip")).map((el) =>
+      el.textContent?.trim()
+    );
     expect(filterChips).toEqual(["CRJ-700"]);
 
     // 3. Tapping CRJ-700 while ALL FLEETS is active clears ALL FLEETS and selects CRJ-700
@@ -159,14 +156,14 @@ describe("Q9.6 Strict MY FLEETS Manufacturer Tab Scoping & Single Amber Sort Tog
     };
     rerender();
 
-    const selectorChips = Array.from(
-      selectorHost.querySelectorAll(".fleet-toggle-chip")
-    ).map((b) => b.textContent?.trim());
+    const selectorChips = Array.from(selectorHost.querySelectorAll(".fleet-toggle-chip")).map((b) =>
+      b.textContent?.trim()
+    );
     expect(selectorChips).toEqual(["ALL FLEETS", "CRJ-700"]);
 
-    const crj700Btn = Array.from(
-      selectorHost.querySelectorAll(".fleet-toggle-chip")
-    ).find((b) => b.textContent === "CRJ-700") as HTMLButtonElement;
+    const crj700Btn = Array.from(selectorHost.querySelectorAll(".fleet-toggle-chip")).find(
+      (b) => b.textContent === "CRJ-700"
+    ) as HTMLButtonElement;
     crj700Btn.click();
     expect(isAll).toBe(false);
     expect(Array.from(selected)).toEqual(["CRJ-700"]);

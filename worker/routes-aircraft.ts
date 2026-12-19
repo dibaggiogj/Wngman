@@ -62,25 +62,11 @@ export async function handleAircraftSubroutes(
 ): Promise<Response | null> {
   if (path === "/api/aircraft/board" && request.method === "GET") {
     if (!checkEdgeRateLimit(`live-board:${authCtx.actorKey}`, 180, 60_000)) {
-      return errorJson(
-        "LIVE BOARD RATE LIMIT EXCEEDED",
-        "RATE_LIMITED",
-        429,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("LIVE BOARD RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
     }
-    const station = normalizeWorkerStationIcao(
-      url.searchParams.get("station") ?? ""
-    );
+    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
     if (station.length !== 4) {
-      return errorJson(
-        "INVALID STATION",
-        "INVALID_STATION",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID STATION", "INVALID_STATION", 400, request, env.APP_ENV);
     }
 
     const graceMeta = authCtx.isGrace
@@ -88,9 +74,7 @@ export async function handleAircraftSubroutes(
       : { isGrace: false, graceExpiresAt: null };
 
     const edgeCache = getEdgeCache();
-    const cacheKey = new Request(
-      buildLiveBoardEdgeCacheUrl(authCtx.groupId, station, env.APP_ENV)
-    );
+    const cacheKey = new Request(buildLiveBoardEdgeCacheUrl(authCtx.groupId, station, env.APP_ENV));
 
     if (edgeCache) {
       const hit = await edgeCache.match(cacheKey);
@@ -143,25 +127,12 @@ export async function handleAircraftSubroutes(
         env.APP_ENV
       );
     }
-    const station = normalizeWorkerStationIcao(
-      url.searchParams.get("station") ?? ""
-    );
-    const tail = normalizeWorkerAircraftTail(
-      url.searchParams.get("tail") ?? ""
-    );
+    const station = normalizeWorkerStationIcao(url.searchParams.get("station") ?? "");
+    const tail = normalizeWorkerAircraftTail(url.searchParams.get("tail") ?? "");
     if (station.length !== 4 || !tail) {
-      return errorJson(
-        "INVALID AIRCRAFT SYNC PARAMS",
-        "BAD_REQUEST",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID AIRCRAFT SYNC PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
-    const stub = getCrewRoomStub(
-      env,
-      `ac:${authCtx.groupId}:${station}:${tail}`
-    );
+    const stub = getCrewRoomStub(env, `ac:${authCtx.groupId}:${station}:${tail}`);
     const doRes = await stub.fetch(
       `https://internal/sync?deviceId=${encodeURIComponent(authCtx.actorDevice)}`
     );
@@ -195,37 +166,17 @@ export async function handleAircraftSubroutes(
     }
     const parsed = LeaveAircraftBodySchema.safeParse(rawBody);
     if (!parsed.success) {
-      return errorJson(
-        "INVALID AIRCRAFT LEAVE PARAMS",
-        "BAD_REQUEST",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID AIRCRAFT LEAVE PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
 
     const station = normalizeWorkerStationIcao(parsed.data.station);
     const tail = normalizeWorkerAircraftTail(parsed.data.tail);
-    const scoped = buildScopedDoRoomId(
-      authCtx.groupId,
-      station,
-      `ac:${station}:${tail}`
-    );
+    const scoped = buildScopedDoRoomId(authCtx.groupId, station, `ac:${station}:${tail}`);
     if (!scoped) {
-      return errorJson(
-        "INVALID AIRCRAFT PARAMS",
-        "BAD_REQUEST",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID AIRCRAFT PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
     if (parsed.data.roomId) {
-      const checked = buildScopedDoRoomId(
-        authCtx.groupId,
-        station,
-        parsed.data.roomId
-      );
+      const checked = buildScopedDoRoomId(authCtx.groupId, station, parsed.data.roomId);
       if (!checked || checked.clientRoomId !== scoped.clientRoomId) {
         return errorJson(
           "CROSS-STATION SYNC FORBIDDEN",
@@ -238,10 +189,8 @@ export async function handleAircraftSubroutes(
     }
 
     const callsign =
-      (parsed.data.callsign || parsed.data.actorName || "MECH")
-        .trim()
-        .toUpperCase()
-        .slice(0, 32) || "MECH";
+      (parsed.data.callsign || parsed.data.actorName || "MECH").trim().toUpperCase().slice(0, 32) ||
+      "MECH";
     const stub = getCrewRoomStub(env, scoped.doRoomId);
     const doRes = await stub.fetch("https://internal/aircraft-leave", {
       method: "POST",
@@ -261,11 +210,7 @@ export async function handleAircraftSubroutes(
     if (edgeCache && doRes.ok) {
       ctx.waitUntil(
         edgeCache
-          .delete(
-            new Request(
-              buildLiveBoardEdgeCacheUrl(authCtx.groupId, station, env.APP_ENV)
-            )
-          )
+          .delete(new Request(buildLiveBoardEdgeCacheUrl(authCtx.groupId, station, env.APP_ENV)))
           .catch(() => {})
       );
     }
@@ -287,28 +232,15 @@ export async function handleAircraftSubroutes(
         env.APP_ENV
       );
     }
-    const body = (await request.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const station = normalizeWorkerStationIcao(String(body.station ?? ""));
     const tail = normalizeWorkerAircraftTail(String(body.tail ?? ""));
     if (station.length !== 4 || !tail) {
-      return errorJson(
-        "INVALID AIRCRAFT PARAMS",
-        "BAD_REQUEST",
-        400,
-        request,
-        env.APP_ENV
-      );
+      return errorJson("INVALID AIRCRAFT PARAMS", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
     const canonicalClientRoomId = `ac:${station}:${tail}`;
     if (body.roomId) {
-      const checked = buildScopedDoRoomId(
-        authCtx.groupId,
-        station,
-        String(body.roomId)
-      );
+      const checked = buildScopedDoRoomId(authCtx.groupId, station, String(body.roomId));
       if (!checked || checked.clientRoomId !== canonicalClientRoomId) {
         return errorJson(
           "CROSS-STATION SYNC FORBIDDEN",
@@ -321,10 +253,7 @@ export async function handleAircraftSubroutes(
     }
 
     const actionSlug = path.slice("/api/aircraft".length);
-    const stub = getCrewRoomStub(
-      env,
-      `ac:${authCtx.groupId}:${station}:${tail}`
-    );
+    const stub = getCrewRoomStub(env, `ac:${authCtx.groupId}:${station}:${tail}`);
     const doRes = await stub.fetch(`https://internal${actionSlug}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -341,11 +270,7 @@ export async function handleAircraftSubroutes(
     if (edgeCache && doRes.ok) {
       ctx.waitUntil(
         edgeCache
-          .delete(
-            new Request(
-              buildLiveBoardEdgeCacheUrl(authCtx.groupId, station, env.APP_ENV)
-            )
-          )
+          .delete(new Request(buildLiveBoardEdgeCacheUrl(authCtx.groupId, station, env.APP_ENV)))
           .catch(() => {})
       );
     }

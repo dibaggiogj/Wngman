@@ -1,10 +1,6 @@
 import { deflateSync } from "fflate";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  base64UrlEncode,
-  clearEdgeRateLimitsForTests,
-  computeTotpCode
-} from "./auth";
+import { base64UrlEncode, clearEdgeRateLimitsForTests, computeTotpCode } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
@@ -22,9 +18,7 @@ import {
 } from "./types";
 
 function packTestCrewQr(crewToken: string, groupId: string): string {
-  const raw = new TextEncoder().encode(
-    JSON.stringify({ k: crewToken, g: groupId, s: "DAL" })
-  );
+  const raw = new TextEncoder().encode(JSON.stringify({ k: crewToken, g: groupId, s: "DAL" }));
   return `DLCREW1:Z:${base64UrlEncode(deflateSync(raw, { level: 9 }))}`;
 }
 
@@ -56,10 +50,7 @@ async function callApi(
 }
 
 async function loginAsOwnerAdmin(env: WorkerEnv): Promise<string> {
-  const validTotp = await computeTotpCode(
-    TEST_TOTP_BASE32,
-    Math.floor(Date.now() / 30_000)
-  );
+  const validTotp = await computeTotpCode(TEST_TOTP_BASE32, Math.floor(Date.now() / 30_000));
   const res = await callApi(env, "/api/admin/login", {
     method: "POST",
     body: {
@@ -128,7 +119,9 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     // Group B at KDAL sees zero of Group A's lobbies or aircraft state
     const statusB = await callApi(env, "/api/room/status?station=KDAL", { crewToken: tokB });
     expect(await statusB.clone().text()).not.toContain("PRIVATE_CARRIER");
-    expect(((await statusB.json()) as { stationLobbies: unknown[] }).stationLobbies).toHaveLength(0);
+    expect(((await statusB.json()) as { stationLobbies: unknown[] }).stationLobbies).toHaveLength(
+      0
+    );
 
     const acSyncB = await callApi(env, "/api/aircraft/sync?station=KDAL&tail=N8712L", {
       crewToken: tokB
@@ -150,9 +143,11 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
       adminToken,
       body: { label: "GRACE TEST GROUP", graceDays: 7 }
     });
-    const v1Group = ((await createRes.json()) as {
-      group: AdminCrewGroupRecord & { crewToken: string };
-    }).group;
+    const v1Group = (
+      (await createRes.json()) as {
+        group: AdminCrewGroupRecord & { crewToken: string };
+      }
+    ).group;
     const oldV1BackupCode = v1Group.backupCode;
     const oldV1QrPayload = packTestCrewQr(v1Group.crewToken, v1Group.groupId);
 
@@ -163,14 +158,16 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     const mech1V1Token = ((await mech1Unlock.json()) as { crewToken: string }).crewToken;
 
     // Rotate with 7-day grace -> REV 2 active, REV 1 in grace, fresh backupCode generated
-    const rotRes = await callApi(
-      env,
-      `/api/admin/crew-groups/${v1Group.groupId}/rotate`,
-      { method: "POST", adminToken, body: { graceDays: 7 } }
-    );
-    const v2Group = ((await rotRes.json()) as {
-      group: AdminCrewGroupRecord & { crewToken: string };
-    }).group;
+    const rotRes = await callApi(env, `/api/admin/crew-groups/${v1Group.groupId}/rotate`, {
+      method: "POST",
+      adminToken,
+      body: { graceDays: 7 }
+    });
+    const v2Group = (
+      (await rotRes.json()) as {
+        group: AdminCrewGroupRecord & { crewToken: string };
+      }
+    ).group;
     expect(v2Group.activeVersion).toBe(2);
     expect(v2Group.graceVersion).toBe(1);
     expect(v2Group.backupCode).not.toBe(oldV1BackupCode);
@@ -289,9 +286,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     expect(inspect.getAlarm()! - beforeAlarm).toBeGreaterThanOrEqual(
       CREW_ROOM_POLICY_CHECK_MS - 50
     );
-    expect(inspect.getAlarm()! - beforeAlarm).toBeLessThan(
-      CREW_ROOM_POLICY_CHECK_MS + 2_000
-    );
+    expect(inspect.getAlarm()! - beforeAlarm).toBeLessThan(CREW_ROOM_POLICY_CHECK_MS + 2_000);
 
     await callApi(env, `/api/admin/crew-groups/${grp.groupId}/rotate`, {
       method: "POST",
@@ -302,9 +297,7 @@ describe("Multi-Group Crew QRs, Dual Grace Rotation, Live 4403 Ejection & 4 Scal
     const ejectTs = Date.now();
     await roomDo.alarm();
     expect(ws.closedCode).toBe(4403);
-    expect(inspect.getAlarm()! - ejectTs).toBeGreaterThanOrEqual(
-      STALE_AC_RETENTION_MS - 1_000
-    );
+    expect(inspect.getAlarm()! - ejectTs).toBeGreaterThanOrEqual(STALE_AC_RETENTION_MS - 1_000);
   });
 
   it("verifies blockOverLimit, side-effect-free switch preflight, 30s policy cache invalidation, 5M quota cap, and NAT-safe rate limits", async () => {

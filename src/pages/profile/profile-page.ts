@@ -15,10 +15,7 @@ import {
   openPrivacyAndArchitectureModal,
   openSplitScreenGuideModal
 } from "@features/device-guides/device-guides";
-import {
-  isAdminSessionUnlocked,
-  openOwnerUnlockModal
-} from "@pages/admin/admin-auth";
+import { isAdminSessionUnlocked, openOwnerUnlockModal } from "@pages/admin/admin-auth";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import { createCertificationsCard } from "@pages/profile/profile-certifications-card";
 import {
@@ -47,9 +44,7 @@ import { setNonLoginAutofillOff } from "@shared/ui/dom";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 const isDesktopDisplayGate = (): boolean =>
-  typeof window !== "undefined" &&
-  window.innerWidth >= 701 &&
-  window.innerHeight >= 501;
+  typeof window !== "undefined" && window.innerWidth >= 701 && window.innerHeight >= 501;
 
 export function mountProfilePage(container: HTMLElement): void {
   container.innerHTML = "";
@@ -188,8 +183,7 @@ export function mountProfilePage(container: HTMLElement): void {
 
   const selectTheme = (theme: "dark" | "light" | "stealth"): void => {
     document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme =
-      theme === "light" ? "only light" : "only dark";
+    document.documentElement.style.colorScheme = theme === "light" ? "only light" : "only dark";
     void updateProfile({ theme });
   };
 
@@ -277,10 +271,7 @@ export function mountProfilePage(container: HTMLElement): void {
   scaleSlider.addEventListener("input", () => {
     const val = Number(scaleSlider.value);
     scaleValSpan.textContent = `${val}%`;
-    document.documentElement.style.setProperty(
-      "--ui-scale",
-      (val / 100).toFixed(2)
-    );
+    document.documentElement.style.setProperty("--ui-scale", (val / 100).toFixed(2));
     if (scaleDebounceTimer !== null) clearTimeout(scaleDebounceTimer);
     scaleDebounceTimer = setTimeout(() => {
       scaleDebounceTimer = null;
@@ -316,34 +307,20 @@ export function mountProfilePage(container: HTMLElement): void {
   feedbackBtn.type = "button";
   feedbackBtn.className = "btn-secondary btn-full";
   feedbackBtn.textContent = "FEEDBACK & SUPPORT";
-  feedbackBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "feedback" })
-  );
+  feedbackBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "feedback" }));
 
   const openAdminBtn = document.createElement("button");
   openAdminBtn.type = "button";
   openAdminBtn.className = "btn-primary btn-full hidden";
   openAdminBtn.textContent = "OPEN OWNER ADMIN PANEL";
-  openAdminBtn.addEventListener("click", () =>
-    emitAppEvent("navigate", { page: "admin" })
-  );
+  openAdminBtn.addEventListener("click", () => emitAppEvent("navigate", { page: "admin" }));
 
   const togglesGrid = document.createElement("div");
   togglesGrid.className = "profile-toggles-grid";
-  togglesGrid.append(
-    leftRailCtrl.boxEl,
-    etopsControlBox.boxEl,
-    workTipsCtrl.boxEl
-  );
+  togglesGrid.append(leftRailCtrl.boxEl, etopsControlBox.boxEl, workTipsCtrl.boxEl);
 
   supportRow.append(feedbackBtn, openAdminBtn);
-  displayShell.bodyEl.append(
-    modePair,
-    themeBox,
-    togglesGrid,
-    scaleBox,
-    supportRow
-  );
+  displayShell.bodyEl.append(modePair, themeBox, togglesGrid, scaleBox, supportRow);
 
   // 5. Device Permissions Card (1-Tap Chevron — P-3)
   const permsSection = createPermissionsCard();
@@ -377,8 +354,9 @@ export function mountProfilePage(container: HTMLElement): void {
   const wipeBtn = createHardenedClearStorageButton({
     onExportBackupFirst: async () => {
       const gestureStartedAtMs = Date.now();
-      const mod = await loadLazyChunk("BACKUP_EXPORT_ZIP", () =>
-        import("@features/backup-io/backup-modals")
+      const mod = await loadLazyChunk(
+        "BACKUP_EXPORT_ZIP",
+        () => import("@features/backup-io/backup-modals")
       );
       await mod.exportUnifiedFullBackupZip({
         includeCertPhotos: true,
@@ -387,12 +365,7 @@ export function mountProfilePage(container: HTMLElement): void {
     }
   });
 
-  dataShell.bodyEl.append(
-    storageHealthLine.lineEl,
-    unifiedBackupControls.wrapEl,
-    privBtn,
-    wipeBtn
-  );
+  dataShell.bodyEl.append(storageHealthLine.lineEl, unifiedBackupControls.wrapEl, privBtn, wipeBtn);
 
   // 7. 30-Day Collapsed Date-Accordion Work History Card (1-Tap Chevron — P-3)
   const historySection = createWorkHistoryCard();
@@ -483,7 +456,10 @@ export function mountProfilePage(container: HTMLElement): void {
   initInput.addEventListener("change", flushPendingIdentity);
 
   staInput.addEventListener("input", () => {
-    const clean = staInput.value.trim().toUpperCase().replace(/[^A-Z]/g, "");
+    const clean = staInput.value
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z]/g, "");
     if (clean.length >= 3) {
       queueIdentityPatch({ station: clean });
     } else if (clean.length === 0) {

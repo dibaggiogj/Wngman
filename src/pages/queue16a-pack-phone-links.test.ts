@@ -379,10 +379,7 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
       "DFW LINE DESK",
       "MY TOOL TRUCK"
     ]);
-    expect(getQuickLinks().map((l) => l.title)).toEqual([
-      "FAA DRS PORTAL",
-      "MY WEATHER BOOKMARK"
-    ]);
+    expect(getQuickLinks().map((l) => l.title)).toEqual(["FAA DRS PORTAL", "MY WEATHER BOOKMARK"]);
   });
 
   it("prompts KEEP MINE vs REPLACE WITH PACK only when a pack task was locally edited by the mechanic", async () => {
@@ -398,9 +395,7 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     await applyCompanyPackRestore(pkgV1.companyPack!);
 
     // Direct saveTaskTemplate mutation on a packId task is blocked (Q16G.1); DUPLICATE TO PERSONAL detaches cleanly
-    const importedTask = getAllTaskTemplates().find(
-      (t) => t.packItemId === "tsk_hyd_depress"
-    )!;
+    const importedTask = getAllTaskTemplates().find((t) => t.packItemId === "tsk_hyd_depress")!;
     await expect(
       saveTaskTemplate({
         id: importedTask.id,
@@ -441,17 +436,17 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     await applyCompanyPackRestore(pkgV2.companyPack!, {
       resolveCompanyPackTaskConflict: async () => "keep_mine"
     });
-    expect(
-      getAllTaskTemplates().find((t) => t.id === importedTask.id)?.noteSteps[0]?.text
-    ).toBe("MECHANIC CUSTOM LOCAL NOTE");
+    expect(getAllTaskTemplates().find((t) => t.id === importedTask.id)?.noteSteps[0]?.text).toBe(
+      "MECHANIC CUSTOM LOCAL NOTE"
+    );
 
     // 2. REPLACE WITH PACK overwrites with v2 company task
     await applyCompanyPackRestore(pkgV2.companyPack!, {
       resolveCompanyPackTaskConflict: async () => "replace_with_pack"
     });
-    expect(
-      getAllTaskTemplates().find((t) => t.id === importedTask.id)?.noteSteps[0]?.text
-    ).toBe("UPDATED COMPANY V2 STEP");
+    expect(getAllTaskTemplates().find((t) => t.id === importedTask.id)?.noteSteps[0]?.text).toBe(
+      "UPDATED COMPANY V2 STEP"
+    );
   });
 
   it("auto-filters PHONE & LINKS by PROFILE STATION, derives Option 2 G-1 category tabs (no ALL tab, hidden for solo users, PERSONAL last), and round-trips through downlock-backup.zip", async () => {
@@ -486,9 +481,9 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     expect(dfwTabs).toEqual(["STATION", "COMPANY", "PERSONAL"]);
     expect(dfwTabs).not.toContain("ALL");
     // Opens directly on first populated company category ("STATION") showing DFW LINE DESK, NOT ORD RAMP CONTROL
-    expect(
-      hostEl.querySelector("#lib-phone-cat-tabs .lib-quick-cat-tab.active")?.textContent
-    ).toBe("STATION");
+    expect(hostEl.querySelector("#lib-phone-cat-tabs .lib-quick-cat-tab.active")?.textContent).toBe(
+      "STATION"
+    );
     expect(hostEl.textContent).toContain("DFW LINE DESK");
     expect(hostEl.textContent).not.toContain("ORD RAMP CONTROL");
 
@@ -519,12 +514,7 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
       })
     );
     await applyInspectedBackup(restoredPkg);
-    expect(getOrderedCompanyCategories()).toEqual([
-      "STATION",
-      "COMPANY",
-      "VENDOR",
-      "EMERGENCY"
-    ]);
+    expect(getOrderedCompanyCategories()).toEqual(["STATION", "COMPANY", "VENDOR", "EMERGENCY"]);
     expect(getPhoneContacts().some((c) => c.packItemId === "phn_dfw_mcc")).toBe(true);
   });
 
@@ -558,17 +548,12 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
     expect(decodedPhone.ok).toBe(true);
     if (decodedPhone.ok) {
       openPhoneOrLinksQrPreviewModal(decodedPhone.payload);
-      const importBtn = document.querySelector<HTMLButtonElement>(
-        "#btn-qr-phone-links-import"
-      );
+      const importBtn = document.querySelector<HTMLButtonElement>("#btn-qr-phone-links-import");
       expect(importBtn).not.toBeNull();
       importBtn!.click();
       await new Promise((r) => setTimeout(r, 30));
     }
-    expect(getPhoneContacts().map((c) => c.name)).toEqual([
-      "AOG TIRE VENDOR",
-      "PERSONAL BUDDY"
-    ]);
+    expect(getPhoneContacts().map((c) => c.name)).toEqual(["AOG TIRE VENDOR", "PERSONAL BUDDY"]);
 
     // DLLINKS1: rejects non-https, non-443, and embedded Crew tokens
     expect(() =>
@@ -615,9 +600,6 @@ describe("Build Queue #16A (Q16A.2) — Master Pack Importer, packId Retirement,
       document.querySelector<HTMLButtonElement>("#btn-qr-phone-links-import")!.click();
       await new Promise((r) => setTimeout(r, 30));
     }
-    expect(getQuickLinks().map((l) => l.title)).toEqual([
-      "PERSONAL DOCS",
-      "SDS HAZMAT LOOKUP"
-    ]);
+    expect(getQuickLinks().map((l) => l.title)).toEqual(["PERSONAL DOCS", "SDS HAZMAT LOOKUP"]);
   });
 });

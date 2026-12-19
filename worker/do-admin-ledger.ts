@@ -63,10 +63,7 @@ export function currentUtcDayKey(): string {
 }
 
 export function computeGroupDailyUnitBudget(monthlyUnitCap: number): number {
-  return Math.min(
-    monthlyUnitCap,
-    Math.max(200, Math.ceil(monthlyUnitCap * 0.25))
-  );
+  return Math.min(monthlyUnitCap, Math.max(200, Math.ceil(monthlyUnitCap * 0.25)));
 }
 
 export function clampStarScore(val: unknown): number {
@@ -84,10 +81,7 @@ export async function handleAdminDoLedgerSubroute(
   // 1. Flight API Settings & Monthly Unit Circuit Breaker (5,000,000 Max Clamp)
   if (path === "/api-settings" && request.method === "GET") {
     const month = currentUtcMonthKey();
-    const settings = ledger.getKv<ApiSettingsRecord>(
-      "api_settings",
-      DEFAULT_API_SETTINGS
-    );
+    const settings = ledger.getKv<ApiSettingsRecord>("api_settings", DEFAULT_API_SETTINGS);
     const usage = ledger.getKv<MonthlyUsageRecord>(`api_usage_${month}`, {
       month,
       units: 0,
@@ -99,10 +93,7 @@ export async function handleAdminDoLedgerSubroute(
 
   if (path === "/api-settings" && (request.method === "PUT" || request.method === "POST")) {
     const body = (await request.json().catch(() => ({}))) as Partial<ApiSettingsRecord>;
-    const cur = ledger.getKv<ApiSettingsRecord>(
-      "api_settings",
-      DEFAULT_API_SETTINGS
-    );
+    const cur = ledger.getKv<ApiSettingsRecord>("api_settings", DEFAULT_API_SETTINGS);
     const provRaw = String(body.provider ?? cur.provider).toUpperCase();
     const provider: ApiSettingsRecord["provider"] =
       provRaw === "RAPIDAPI" || provRaw === "DIRECT" ? provRaw : "APIMARKET";
@@ -127,10 +118,7 @@ export async function handleAdminDoLedgerSubroute(
     return jsonResponse({ ok: true, settings: next });
   }
 
-  if (
-    (path === "/api-usage/check" || path === "/api-usage/consume") &&
-    request.method === "POST"
-  ) {
+  if ((path === "/api-usage/check" || path === "/api-usage/consume") && request.method === "POST") {
     const body = (await request.json().catch(() => ({}))) as {
       units?: number;
       kind?: "board" | "tail";
@@ -144,10 +132,7 @@ export async function handleAdminDoLedgerSubroute(
         .trim()
         .toUpperCase()
         .replace(/[^A-Z0-9_-]/g, "") || ledger.defaultGroupId;
-    const settings = ledger.getKv<ApiSettingsRecord>(
-      "api_settings",
-      DEFAULT_API_SETTINGS
-    );
+    const settings = ledger.getKv<ApiSettingsRecord>("api_settings", DEFAULT_API_SETTINGS);
     const usage = ledger.getKv<MonthlyUsageRecord>(`api_usage_${month}`, {
       month,
       units: 0,
@@ -169,14 +154,9 @@ export async function handleAdminDoLedgerSubroute(
         settings
       });
     }
-    if (
-      path === "/api-usage/check" &&
-      typeof body.paidFirstThresholdPct === "number"
-    ) {
+    if (path === "/api-usage/check" && typeof body.paidFirstThresholdPct === "number") {
       const pct = Math.max(10, Math.min(100, body.paidFirstThresholdPct));
-      const trialUnitCeiling = Math.floor(
-        settings.monthlyUnitCap * (pct / 100)
-      );
+      const trialUnitCeiling = Math.floor(settings.monthlyUnitCap * (pct / 100));
       if (usage.units + addUnits > trialUnitCeiling) {
         return jsonResponse({
           allowed: false,
@@ -211,8 +191,7 @@ export async function handleAdminDoLedgerSubroute(
   if (path === "/feedback" && request.method === "POST") {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const rawCat = String(body.category ?? "FEEDBACK").toUpperCase();
-    const category =
-      rawCat === "BUG" || rawCat === "FEATURE" ? rawCat : "FEEDBACK";
+    const category = rawCat === "BUG" || rawCat === "FEATURE" ? rawCat : "FEEDBACK";
     const id = `fb_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
     const now = Date.now();
 
@@ -231,9 +210,7 @@ export async function handleAdminDoLedgerSubroute(
       MAX_STORED_FEEDBACK_ITEMS
     );
     const reportCode =
-      typeof body.reportCode === "string" && body.reportCode
-        ? body.reportCode
-        : undefined;
+      typeof body.reportCode === "string" && body.reportCode ? body.reportCode : undefined;
     return jsonResponse({ ok: true, id, ...(reportCode ? { reportCode } : {}) });
   }
 
@@ -246,7 +223,10 @@ export async function handleAdminDoLedgerSubroute(
     const categoryFilter = validCategories.has(rawCategory) ? rawCategory : "";
     const rawCursor = Number(url.searchParams.get("cursor") ?? "0");
     const cursorTs = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
-    const limit = Math.max(1, Math.min(100, Math.floor(Number(url.searchParams.get("limit")) || 50)));
+    const limit = Math.max(
+      1,
+      Math.min(100, Math.floor(Number(url.searchParams.get("limit")) || 50))
+    );
 
     const statusRows = ledger.sql
       .exec<{ status: string; c: number }>(
@@ -373,9 +353,7 @@ export async function handleAdminDoLedgerSubroute(
   if (path === "/costs/entry" && request.method === "POST") {
     const b = (await request.json().catch(() => ({}))) as Partial<CostSqlRow>;
     const id = b.id || `cost_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
-    const dateStr = String(
-      b.billing_date || new Date().toISOString().slice(0, 10)
-    ).slice(0, 10);
+    const dateStr = String(b.billing_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const monthStr = String(b.billing_month || dateStr.slice(0, 7)).slice(0, 7);
 
     ledger.sql.exec(
@@ -384,12 +362,20 @@ export async function handleAdminDoLedgerSubroute(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       monthStr,
-      String(b.vendor || "VENDOR").trim().slice(0, 64),
+      String(b.vendor || "VENDOR")
+        .trim()
+        .slice(0, 64),
       dateStr,
-      String(b.invoice_ref || "").trim().slice(0, 64),
+      String(b.invoice_ref || "")
+        .trim()
+        .slice(0, 64),
       Number(b.amount) || 0,
-      String(b.status || "UNSUBMITTED").toUpperCase().slice(0, 24),
-      String(b.notes || "").trim().slice(0, 240),
+      String(b.status || "UNSUBMITTED")
+        .toUpperCase()
+        .slice(0, 24),
+      String(b.notes || "")
+        .trim()
+        .slice(0, 240),
       String(b.created_by || "OWNER").slice(0, 64),
       Date.now()
     );
@@ -408,15 +394,11 @@ export async function handleAdminDoLedgerSubroute(
   if (path === "/summary" && request.method === "GET") {
     const openFb =
       ledger.sql
-        .exec<CountRow>(
-          "SELECT COUNT(*) as c FROM feedback_items WHERE status = 'OPEN'"
-        )
+        .exec<CountRow>("SELECT COUNT(*) as c FROM feedback_items WHERE status = 'OPEN'")
         .toArray()[0]?.c ?? 0;
     const unsubCosts =
       ledger.sql
-        .exec<CountRow>(
-          "SELECT COUNT(*) as c FROM cost_entries WHERE status = 'UNSUBMITTED'"
-        )
+        .exec<CountRow>("SELECT COUNT(*) as c FROM cost_entries WHERE status = 'UNSUBMITTED'")
         .toArray()[0]?.c ?? 0;
     return jsonResponse({
       openFeedback: Number(openFb),

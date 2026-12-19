@@ -1,8 +1,4 @@
-import {
-  getDocumentById,
-  readDocumentBlob,
-  type LocalDocumentMeta
-} from "@entities/docs/store";
+import { getDocumentById, readDocumentBlob, type LocalDocumentMeta } from "@entities/docs/store";
 import {
   renderLinkedQuickRefCardBody,
   tokenizeQuickRefCardBody,
@@ -16,10 +12,7 @@ import {
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatByteSize } from "@shared/lib/format";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
-import {
-  createDomBtn,
-  createDomEl as mkVEl
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl as mkVEl } from "@shared/ui/dom";
 import {
   canNativeShareFile,
   downloadBlobWithTtl,
@@ -36,8 +29,7 @@ export interface DocumentViewerCallbacks {
 }
 
 function buildDocumentFileName(doc: LocalDocumentMeta): string {
-  const fallbackExt =
-    doc.kind === "pdf" ? "pdf" : doc.kind === "card" ? "txt" : "webp";
+  const fallbackExt = doc.kind === "pdf" ? "pdf" : doc.kind === "card" ? "txt" : "webp";
   return (
     doc.fileName ||
     `${doc.title
@@ -62,18 +54,10 @@ function mkViewerBtn(
   onClick?: () => void,
   ariaLabel?: string
 ): HTMLButtonElement {
-  return createDomBtn(
-    className,
-    label || undefined,
-    onClick,
-    undefined,
-    ariaLabel
-  );
+  return createDomBtn(className, label || undefined, onClick, undefined, ariaLabel);
 }
 
-async function saveLocalDocumentToDevice(
-  doc: LocalDocumentMeta
-): Promise<void> {
+async function saveLocalDocumentToDevice(doc: LocalDocumentMeta): Promise<void> {
   try {
     const blob = await readDocExportBlob(doc);
     if (!blob) return;
@@ -179,14 +163,10 @@ export function openDocumentViewerModal(
         titleCluster.appendChild(titleEl);
         const subMeta = mkVEl("div", "muted doc-viewer-submeta");
         if (isCompany) {
-          subMeta.appendChild(
-            mkVEl("span", "toolbox-placement-tag company-pack-tag", "COMPANY")
-          );
+          subMeta.appendChild(mkVEl("span", "toolbox-placement-tag company-pack-tag", "COMPANY"));
         }
         const metaLabel =
-          doc.ataChapter === effLabel
-            ? doc.ataChapter
-            : `${doc.ataChapter} • ${effLabel}`;
+          doc.ataChapter === effLabel ? doc.ataChapter : `${doc.ataChapter} • ${effLabel}`;
         const metaText = mkVEl("span");
         setNonDanglingText(metaText, metaLabel);
         subMeta.appendChild(metaText);

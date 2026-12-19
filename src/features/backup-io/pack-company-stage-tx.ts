@@ -21,10 +21,7 @@ import {
   type LocalDocFolder,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import {
-  initLotoConfigStore,
-  type LotoConfigRecord
-} from "@entities/loto-config/store";
+import { initLotoConfigStore, type LotoConfigRecord } from "@entities/loto-config/store";
 import {
   initCompanyPackPrefsStore,
   type StoredCompanyEtopsPrefsRecord,
@@ -58,11 +55,7 @@ import { makeId } from "@shared/lib/format";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
 import { idbRunReadwriteTransaction } from "@shared/storage/idb";
-import {
-  deleteLocalBinary,
-  readLocalBinary,
-  writeLocalBinary
-} from "@shared/storage/opfs";
+import { deleteLocalBinary, readLocalBinary, writeLocalBinary } from "@shared/storage/opfs";
 
 export function resolveNormalizedDocEtopsScope(
   isGeneral: boolean,
@@ -154,21 +147,13 @@ export async function stageCompanyPackDocsAndFolders(
       const mappedFolderId = entry.meta.folderId
         ? (plan.folderRemap.get(entry.meta.folderId) ?? null)
         : null;
-      const cleanTitle =
-        entry.meta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT";
+      const cleanTitle = entry.meta.title.trim().toUpperCase().slice(0, 80) || "DOCUMENT";
       const cleanAta = normalizePackAta(entry.meta.ataChapter);
       const eff = Array.from(
-        new Set(
-          entry.meta.effectivity
-            .map((f) => normalizeFleetCode(f))
-            .filter(Boolean)
-        )
+        new Set(entry.meta.effectivity.map((f) => normalizeFleetCode(f)).filter(Boolean))
       );
       const isGeneral = Boolean(entry.meta.isGeneral) || eff.length === 0;
-      const docScope = resolveNormalizedDocEtopsScope(
-        isGeneral,
-        entry.meta.etopsScope
-      );
+      const docScope = resolveNormalizedDocEtopsScope(isGeneral, entry.meta.etopsScope);
       const cleanNotes = String(entry.meta.notes ?? "")
         .trim()
         .toUpperCase()
@@ -257,10 +242,7 @@ export async function stageCompanyPackDocsAndFolders(
   const survivingOpfs = new Set(nextDocs.map((d) => d.opfsPath).filter(Boolean));
 
   const usedFolders = new Set(nextDocs.map((d) => d.folderId).filter(Boolean));
-  const detachRetired = (
-    f: LocalDocFolder,
-    parentId: string | null
-  ): LocalDocFolder => ({
+  const detachRetired = (f: LocalDocFolder, parentId: string | null): LocalDocFolder => ({
     id: f.id,
     name: f.name,
     parentId,
@@ -276,10 +258,7 @@ export async function stageCompanyPackDocsAndFolders(
       .filter(Boolean)
   );
   const keptRetiredRoot = plan.retiredPackFolders
-    .filter(
-      (f) =>
-        f.parentId === null && (usedFolders.has(f.id) || subParents.has(f.id))
-    )
+    .filter((f) => f.parentId === null && (usedFolders.has(f.id) || subParents.has(f.id)))
     .map((f) => detachRetired(f, null));
   const nextFolders = [
     ...plan.untouchedFolders,
@@ -302,9 +281,7 @@ export async function stageCompanyPackDocsAndFolders(
   };
 }
 
-export function computeCanonicalTaskFingerprint(
-  task: TaskTemplateRecord
-): string {
+export function computeCanonicalTaskFingerprint(task: TaskTemplateRecord): string {
   const scope = normalizeItemEtopsScope(task.etopsScope);
   const override = task.etopsSignificantOverride ?? "auto";
   return JSON.stringify({
@@ -364,10 +341,7 @@ export function planTaskTemplatesRestore(
       importedCount += 1;
       continue;
     }
-    if (
-      computeCanonicalTaskFingerprint(localMatch) ===
-      computeCanonicalTaskFingerprint(clean)
-    ) {
+    if (computeCanonicalTaskFingerprint(localMatch) === computeCanonicalTaskFingerprint(clean)) {
       autoMergedIdenticalCount += 1;
       continue;
     }
@@ -392,9 +366,7 @@ export function planTaskTemplatesRestore(
   }
 
   return {
-    nextTasks: Array.from(byId.values()).sort((a, b) =>
-      a.title.localeCompare(b.title)
-    ),
+    nextTasks: Array.from(byId.values()).sort((a, b) => a.title.localeCompare(b.title)),
     importedCount,
     autoMergedIdenticalCount,
     conflictingTitles: Array.from(new Set(conflictingTitles))

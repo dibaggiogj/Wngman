@@ -1,8 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test
-} from "./helpers/q24-api-mocks";
+import { expect, test } from "./helpers/q24-api-mocks";
 
 const COMPACT_VIEWPORTS = [
   { name: "compact-360x800", width: 360, height: 800 },
@@ -30,11 +27,7 @@ async function expectNoOverflow(page: Page, label: string): Promise<void> {
   expect(overflow, `${label}: zero horizontal overflow`).toBe(false);
 }
 
-async function holdPointer(
-  page: Page,
-  loc: Locator,
-  ms: number
-): Promise<void> {
+async function holdPointer(page: Page, loc: Locator, ms: number): Promise<void> {
   await loc.scrollIntoViewIfNeeded();
   const box = (await loc.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -252,7 +245,9 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     await expect(page.getByRole("button", { name: "EXPORT WORKSPACE" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "IMPORT WORKSPACE" })).toHaveCount(0);
     await expect(page.locator("#btn-save-full-backup-zip")).toHaveText("SAVE BACKUP (.ZIP)");
-    await expect(page.locator("#btn-workspace-restore-backup")).toHaveText("RESTORE FROM BACKUP (.ZIP)");
+    await expect(page.locator("#btn-workspace-restore-backup")).toHaveText(
+      "RESTORE FROM BACKUP (.ZIP)"
+    );
 
     // P-3 / WP-2: 1-tap expand/collapse chevron on DEVICE PERMISSIONS & LOCAL WORK HISTORY
     const chevronBtns = page.locator("#page-profile .profile-card-chevron-btn");
@@ -288,8 +283,8 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
       ["stealth", /^(only dark|dark only)$/]
     ] as const) {
       await page.click(`#btn-theme-${theme}`);
-      const scheme = await page.evaluate(() =>
-        getComputedStyle(document.documentElement).colorScheme
+      const scheme = await page.evaluate(
+        () => getComputedStyle(document.documentElement).colorScheme
       );
       expect(scheme).toMatch(expectedPattern);
     }
@@ -373,8 +368,13 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
       expect(addBox.height).toBeGreaterThanOrEqual(43.5);
       expect(viewBox.height).toBeGreaterThanOrEqual(43.5);
       expect(nfBox.height).toBeGreaterThanOrEqual(43.5);
-      expect(Math.abs(addBox.y - viewBox.y), `DOCUMENTS row aligned @ ${vp.name}`).toBeLessThanOrEqual(2);
-      expect(Math.abs(addBox.y - nfBox.y), `NEW FOLDER aligned @ ${vp.name}`).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(addBox.y - viewBox.y),
+        `DOCUMENTS row aligned @ ${vp.name}`
+      ).toBeLessThanOrEqual(2);
+      expect(Math.abs(addBox.y - nfBox.y), `NEW FOLDER aligned @ ${vp.name}`).toBeLessThanOrEqual(
+        2
+      );
       await expect(page.locator("#page-library .lib-folder-bar-host")).toBeHidden();
       await expectNoOverflow(page, `LIB_DOCS@${vp.name}`);
     }
@@ -421,12 +421,8 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
       await expectNoOverflow(page, `LIB_TASKS@${vp.name}`);
     }
     await page.click("#btn-lib-new-task");
-    await page
-      .locator(".modal-box .step-pill-btn", { hasText: "COWLS / DOORS" })
-      .click();
-    const doorChipTexts = await page
-      .locator(".modal-box .fleet-toggle-chip")
-      .allTextContents();
+    await page.locator(".modal-box .step-pill-btn", { hasText: "COWLS / DOORS" }).click();
+    const doorChipTexts = await page.locator(".modal-box .fleet-toggle-chip").allTextContents();
     expect(doorChipTexts.join(" | ")).not.toContain("ENGFAN");
     expect(doorChipTexts.some((t) => t.includes("#1 ENG FAN"))).toBe(true);
     await page.click(".modal-box button:has-text('CANCEL')");
@@ -446,15 +442,15 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     );
 
     await page.click('.toolbox-tool-card[data-tool-id="torque"]');
-    const torqueSvgViewBox = await page
-      .locator(".tool-svg-diagram svg")
-      .getAttribute("viewBox");
+    const torqueSvgViewBox = await page.locator(".tool-svg-diagram svg").getAttribute("viewBox");
     expect(torqueSvgViewBox).toBe("0 0 416 112");
     await expect(page.locator(".tool-svg-diagram svg text").last()).toHaveText("FASTENER");
     await page.click(".modal-close-x");
 
     await expect(
-      page.locator('#page-library .toolbox-tool-card[data-tool-id="drill-frac"] .toolbox-tool-purpose')
+      page.locator(
+        '#page-library .toolbox-tool-card[data-tool-id="drill-frac"] .toolbox-tool-purpose'
+      )
     ).toContainText("Fraction, decimal inch, MM, number (#1–#60)");
     await page.click('.toolbox-tool-card[data-tool-id="drill-frac"]');
     await expect(page.locator(".tool-purpose-banner")).toHaveCount(0);
@@ -462,7 +458,9 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
     await page.click(".modal-close-x");
 
     await expect(
-      page.locator('#page-library .toolbox-tool-card[data-tool-id="electrical"] .toolbox-tool-purpose')
+      page.locator(
+        '#page-library .toolbox-tool-card[data-tool-id="electrical"] .toolbox-tool-purpose'
+      )
     ).toContainText("voltage, current, resistance & power solver");
     await page.click('.toolbox-tool-card[data-tool-id="electrical"]');
     await expect(page.locator(".tool-purpose-banner")).toHaveCount(0);
@@ -540,14 +538,10 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
 
     const cbAlign = await page.evaluate(() => {
       const heads = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          "#page-loto .cb-table-head-grid .cb-head-cell"
-        )
+        document.querySelectorAll<HTMLElement>("#page-loto .cb-table-head-grid .cb-head-cell")
       ).map((el) => el.getBoundingClientRect().left);
       const cells = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          "#page-loto .cb-row-main-grid > .cb-cell"
-        )
+        document.querySelectorAll<HTMLElement>("#page-loto .cb-row-main-grid > .cb-cell")
       ).map((el) => el.getBoundingClientRect().left);
       return heads.map((hx, idx) => Math.abs(hx - (cells[idx] ?? 0)));
     });
@@ -621,12 +615,10 @@ test.describe("DownLock HUD Build Queue #24B — Production UI/UX Standards v2.0
 
     await holdPointer(page, page.locator("#btn-pl-speaker-mute"), 780);
     await expect(page.locator("#pl-talker-readout")).toHaveText("SPEAKER MUTED");
-    const mutedSvgChildren = await page
-      .locator("#btn-pl-speaker-mute svg")
-      .evaluate((svg) => ({
-        circles: svg.querySelectorAll("circle").length,
-        paths: svg.querySelectorAll("path").length
-      }));
+    const mutedSvgChildren = await page.locator("#btn-pl-speaker-mute svg").evaluate((svg) => ({
+      circles: svg.querySelectorAll("circle").length,
+      paths: svg.querySelectorAll("path").length
+    }));
     expect(mutedSvgChildren).toEqual({ circles: 0, paths: 3 });
 
     expect(pageErrors).toEqual([]);

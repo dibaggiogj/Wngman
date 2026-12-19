@@ -12,17 +12,11 @@ export interface CrewRoomLeaveHost {
   readonly getAcStateOrNull: () => StoredAircraftState | null;
   readonly setAcState: (state: StoredAircraftState) => void;
   readonly getRoomMeta: () => RoomMetaRecord | null;
-  readonly ensureOpenTurnState: (
-    state: StoredAircraftState | null
-  ) => StoredAircraftState | null;
+  readonly ensureOpenTurnState: (state: StoredAircraftState | null) => StoredAircraftState | null;
   readonly getSocketDeviceIds: () => readonly string[];
   readonly activeSocketCount: () => number;
   readonly countTurnChatMessages: (turnOpenedAtMs: number) => number;
-  readonly computeMemberId: (
-    groupId: string,
-    roomId: string,
-    deviceId: string
-  ) => string;
+  readonly computeMemberId: (groupId: string, roomId: string, deviceId: string) => string;
   readonly broadcastJson: (payload: unknown) => void;
   readonly removeLiveBoard: (
     groupId: string,
@@ -63,8 +57,12 @@ export async function handleCrewRoomAircraftLeave(
     readonly callsign?: unknown;
   };
 
-  const reqTurn = String(body.turnId ?? "").trim().slice(0, 128);
-  const leavingDeviceId = String(body.deviceId ?? "").trim().slice(0, 48);
+  const reqTurn = String(body.turnId ?? "")
+    .trim()
+    .slice(0, 128);
+  const leavingDeviceId = String(body.deviceId ?? "")
+    .trim()
+    .slice(0, 48);
   if (!reqTurn || !leavingDeviceId) {
     return errorJson("INVALID LEAVE PARAMS", "BAD_REQUEST", 400);
   }
@@ -81,14 +79,16 @@ export async function handleCrewRoomAircraftLeave(
   }
 
   // 2. Remove leavingDeviceId from turnParticipants & compute otherActiveDevices
-  const seededParticipants: readonly string[] = Array.isArray(
-    cur.turnParticipants
-  )
+  const seededParticipants: readonly string[] = Array.isArray(cur.turnParticipants)
     ? cur.turnParticipants
     : (cur.crewContributors ?? []).map((c) => c.deviceId);
 
   const remainingParticipants = seededParticipants
-    .map((d) => String(d ?? "").trim().slice(0, 48))
+    .map((d) =>
+      String(d ?? "")
+        .trim()
+        .slice(0, 48)
+    )
     .filter((d) => Boolean(d) && d !== leavingDeviceId);
 
   const otherActiveDevices = new Set<string>(remainingParticipants);
@@ -103,17 +103,13 @@ export async function handleCrewRoomAircraftLeave(
   const groupId = String(body.groupId || meta?.groupId || "DEFAULT")
     .trim()
     .toUpperCase();
-  const station = String(
-    body.station || meta?.station || cur.stationIcao || ""
-  )
+  const station = String(body.station || meta?.station || cur.stationIcao || "")
     .trim()
     .toUpperCase();
   const tail = String(body.tail || cur.tail || "")
     .trim()
     .toUpperCase();
-  const roomId = String(
-    body.roomId || meta?.roomId || `ac:${station}:${tail}`
-  ).trim();
+  const roomId = String(body.roomId || meta?.roomId || `ac:${station}:${tail}`).trim();
 
   // 3. Ghost-Turn Auto-Prune Evaluation (ALL 8 conditions MUST be true)
   const zeroOtherDevices = otherActiveDevices.size === 0;
@@ -122,12 +118,9 @@ export async function handleCrewRoomAircraftLeave(
   const zeroTimers = (cur.timers?.length ?? 0) === 0;
   const zeroNotes = (cur.notes?.length ?? 0) === 0;
   const nominalBoardStatus = !cur.boardStatus || cur.boardStatus === "GREEN";
-  const currentTurnChatMessageCount = host.countTurnChatMessages(
-    Number(cur.turnOpenedAt) || 0
-  );
+  const currentTurnChatMessageCount = host.countTurnChatMessages(Number(cur.turnOpenedAt) || 0);
   const zeroTurnChat = currentTurnChatMessageCount === 0;
-  const soleCreatorMatch =
-    !cur.createdByDeviceId || cur.createdByDeviceId === leavingDeviceId;
+  const soleCreatorMatch = !cur.createdByDeviceId || cur.createdByDeviceId === leavingDeviceId;
 
   const shouldPruneEmptyTurn =
     zeroOtherDevices &&
@@ -143,15 +136,13 @@ export async function handleCrewRoomAircraftLeave(
 
   // 4. Branch A — Ghost-Turn Auto-Prune (Empty Accidental / Typo Tail)
   if (shouldPruneEmptyTurn) {
-    const nextClosedHistory = Array.from(
-      new Set([...(cur.closedTurnIds ?? []), curTurn])
-    ).slice(-16);
+    const nextClosedHistory = Array.from(new Set([...(cur.closedTurnIds ?? []), curTurn])).slice(
+      -16
+    );
     const prunedState: StoredAircraftState = {
       ...cur,
       turnParticipants: [],
-      ...(nextClosedHistory.length > 0
-        ? { closedTurnIds: nextClosedHistory }
-        : {}),
+      ...(nextClosedHistory.length > 0 ? { closedTurnIds: nextClosedHistory } : {}),
       closed: true,
       prunedEmpty: true,
       closedAt: now

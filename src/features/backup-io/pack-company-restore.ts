@@ -1,7 +1,4 @@
-import {
-  planMergedLotoConfig,
-  type LotoConfigRecord
-} from "@entities/loto-config/store";
+import { planMergedLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import {
   COMPANY_ETOPS_PREFS_IDB_KEY,
   COMPANY_FLEET_ROSTER_IDB_KEY,
@@ -16,11 +13,7 @@ import {
   type StoredCompanyEtopsPrefsRecord,
   type StoredCompanyFleetRosterRecord
 } from "@entities/profile/company-pack-prefs";
-import {
-  getProfile,
-  isProfileUnlocked,
-  updateProfile
-} from "@entities/profile/store";
+import { getProfile, isProfileUnlocked, updateProfile } from "@entities/profile/store";
 import {
   areDocEtopsScopesEqual,
   commitCompanyPackStoresTx,
@@ -37,15 +30,8 @@ import type {
   InspectedCompanyPackPayload,
   ValidatedMasterPackManifest
 } from "@features/backup-io/pack-schemas";
-import {
-  getCarrierOptionByCode,
-  sanitizeCarrierFilterCodes
-} from "@shared/config/carriers";
-import {
-  COMMERCIAL_OEM_GROUPS,
-  GA_OEM_GROUPS,
-  sortFleetCodes
-} from "@shared/config/fleets";
+import { getCarrierOptionByCode, sanitizeCarrierFilterCodes } from "@shared/config/carriers";
+import { COMMERCIAL_OEM_GROUPS, GA_OEM_GROUPS, sortFleetCodes } from "@shared/config/fleets";
 import {
   DEFAULT_ETOPS_ATA_PRESET,
   normalizeEtopsAtaChaptersList,
@@ -53,9 +39,7 @@ import {
   type EtopsMode
 } from "@shared/lib/etops-rules";
 
-const COMMERCIAL_FLEET_SET = new Set<string>(
-  COMMERCIAL_OEM_GROUPS.flatMap((g) => g.fleets)
-);
+const COMMERCIAL_FLEET_SET = new Set<string>(COMMERCIAL_OEM_GROUPS.flatMap((g) => g.fleets));
 const GA_FLEET_SET = new Set<string>(GA_OEM_GROUPS.flatMap((g) => g.fleets));
 
 export interface CompanyPackProfilePreviewInfo {
@@ -70,9 +54,7 @@ export interface CompanyPackProfilePreviewInfo {
 }
 
 function extractPackProfileHeader(manifest: ValidatedMasterPackManifest) {
-  const operatedFleets = sanitizeKnownCompanyFleets(
-    manifest.companyProfile?.companyFleets
-  );
+  const operatedFleets = sanitizeKnownCompanyFleets(manifest.companyProfile?.companyFleets);
   const carrierCodes = manifest.companyProfile?.carrierFilter
     ? sanitizeCarrierFilterCodes([manifest.companyProfile.carrierFilter])
     : [];
@@ -80,9 +62,7 @@ function extractPackProfileHeader(manifest: ValidatedMasterPackManifest) {
     operatedFleets,
     carrierCodes,
     carrierFilter: carrierCodes[0] ?? null,
-    etopsMode: (manifest.etopsConfig?.mode === "by_tail"
-      ? "by_tail"
-      : "none") as EtopsMode
+    etopsMode: (manifest.etopsConfig?.mode === "by_tail" ? "by_tail" : "none") as EtopsMode
   };
 }
 
@@ -90,16 +70,11 @@ export function computeCompanyPackProfilePreviewInfo(
   payload: InspectedCompanyPackPayload
 ): CompanyPackProfilePreviewInfo {
   const { manifest, fleetRoster } = payload;
-  const { operatedFleets, carrierFilter, etopsMode } =
-    extractPackProfileHeader(manifest);
+  const { operatedFleets, carrierFilter, etopsMode } = extractPackProfileHeader(manifest);
   const carrierDisplayLabel =
-    (carrierFilter && getCarrierOptionByCode(carrierFilter)?.label) ||
-    carrierFilter ||
-    "NONE";
+    (carrierFilter && getCarrierOptionByCode(carrierFilter)?.label) || carrierFilter || "NONE";
   const etopsTailCount =
-    etopsMode === "by_tail"
-      ? fleetRoster.filter((e) => Boolean(e.etops)).length
-      : 0;
+    etopsMode === "by_tail" ? fleetRoster.filter((e) => Boolean(e.etops)).length : 0;
 
   const prof = getProfile();
   const isFirstRunPreLock = !isProfileUnlocked(prof);
@@ -112,9 +87,7 @@ export function computeCompanyPackProfilePreviewInfo(
       operatedFleets.length > 0 &&
       JSON.stringify(prevPrefs.companyFleets) !== JSON.stringify(operatedFleets)
     ) {
-      const missingFromMine = operatedFleets.filter(
-        (fl) => !prof.myFleets.fleets.includes(fl)
-      );
+      const missingFromMine = operatedFleets.filter((fl) => !prof.myFleets.fleets.includes(fl));
       if (missingFromMine.length > 0) {
         notices.push(
           `PACK FLEETS INCLUDE ${missingFromMine.join(", ")} (YOUR MY FLEETS STAY UNCHANGED)`
@@ -157,36 +130,27 @@ export function planCompanyPackRosterAndPrefs(
   readonly prefsRecord: StoredCompanyEtopsPrefsRecord;
 } {
   const { manifest, fleetRoster } = payload;
-  const { operatedFleets, carrierFilter, etopsMode } =
-    extractPackProfileHeader(manifest);
+  const { operatedFleets, carrierFilter, etopsMode } = extractPackProfileHeader(manifest);
   const etopsAtaChapters =
     etopsMode === "by_tail"
       ? normalizeEtopsAtaChaptersList(
-          manifest.etopsConfig?.etopsAtaChapters ?? [
-            ...DEFAULT_ETOPS_ATA_PRESET
-          ]
+          manifest.etopsConfig?.etopsAtaChapters ?? [...DEFAULT_ETOPS_ATA_PRESET]
         )
       : [];
-  const incomingRoster: CompanyFleetRosterEntry[] = fleetRoster.map(
-    (entry) => ({
-      tail: entry.tail,
-      ...(entry.nose ? { nose: entry.nose } : {}),
-      fleet: entry.fleet,
-      etops: etopsMode === "by_tail" && Boolean(entry.etops),
-      packId: manifest.packId
-    })
-  );
+  const incomingRoster: CompanyFleetRosterEntry[] = fleetRoster.map((entry) => ({
+    tail: entry.tail,
+    ...(entry.nose ? { nose: entry.nose } : {}),
+    fleet: entry.fleet,
+    etops: etopsMode === "by_tail" && Boolean(entry.etops),
+    packId: manifest.packId
+  }));
   const mergedRoster = sanitizeCompanyFleetRosterEntries([
-    ...getCompanyFleetRoster().filter(
-      (r) => r.packId && r.packId !== manifest.packId
-    ),
+    ...getCompanyFleetRoster().filter((r) => r.packId && r.packId !== manifest.packId),
     ...sanitizeCompanyFleetRosterEntries(incomingRoster, manifest.packId)
   ]);
 
   const prevPrefs = getCompanyEtopsPrefs();
-  const wasEtopsLocked = Boolean(
-    prevPrefs.activePackId && prevPrefs.etopsMode === "by_tail"
-  );
+  const wasEtopsLocked = Boolean(prevPrefs.activePackId && prevPrefs.etopsMode === "by_tail");
   const keepManual =
     etopsMode !== "by_tail" &&
     prevPrefs.activePackId === manifest.packId &&
@@ -210,9 +174,7 @@ export function planCompanyPackRosterAndPrefs(
       etopsControl,
       etopsControlManualOverride: keepManual,
       activePackId: manifest.packId,
-      activePackName:
-        sanitizeOptionalPackName(manifest.packName) ??
-        manifest.packId.toUpperCase(),
+      activePackName: sanitizeOptionalPackName(manifest.packName) ?? manifest.packId.toUpperCase(),
       activePackVersion: sanitizeOptionalPackVersion(manifest.version) ?? "1.0",
       etopsMode,
       etopsAtaChapters,
@@ -231,22 +193,16 @@ export function planCompanyPackLotoConfig(
 ): LotoConfigRecord {
   const keptBase: LotoConfigRecord = {
     ...baseConfig,
-    lotoTypes: baseConfig.lotoTypes.filter(
-      (t) => t.isBuiltIn || t.packId !== packId
-    ),
+    lotoTypes: baseConfig.lotoTypes.filter((t) => t.isBuiltIn || t.packId !== packId),
     customFields: baseConfig.customFields.filter((f) => f.packId !== packId),
-    doorDefinitions: baseConfig.doorDefinitions.filter(
-      (d) => d.isBuiltIn || d.packId !== packId
-    )
+    doorDefinitions: baseConfig.doorDefinitions.filter((d) => d.isBuiltIn || d.packId !== packId)
   };
   return planMergedLotoConfig(
     {
       ...keptBase,
       lotoTypes: keptBase.lotoTypes.filter((t) => Boolean(t.isBuiltIn)),
       customFields: [],
-      doorDefinitions: keptBase.doorDefinitions.filter((d) =>
-        Boolean(d.isBuiltIn)
-      )
+      doorDefinitions: keptBase.doorDefinitions.filter((d) => Boolean(d.isBuiltIn))
     },
     {
       cbDisplayFormat: packLoto.cbFormatMode,
@@ -273,9 +229,7 @@ export async function applyFirstRunCompanyPackProfilePrefill(
   const prof = getProfile();
   if (isProfileUnlocked(prof)) return false;
 
-  const companyFleets = sanitizeKnownCompanyFleets(
-    manifest.companyProfile?.companyFleets
-  );
+  const companyFleets = sanitizeKnownCompanyFleets(manifest.companyProfile?.companyFleets);
   const carrierCodes = manifest.companyProfile?.carrierFilter
     ? sanitizeCarrierFilterCodes([manifest.companyProfile.carrierFilter])
     : [];
@@ -287,8 +241,7 @@ export async function applyFirstRunCompanyPackProfilePrefill(
     ...(companyFleets.length > 0
       ? {
           myFleets: {
-            commercialEnabled:
-              prof.myFleets.commercialEnabled || hasComm || !hasGa,
+            commercialEnabled: prof.myFleets.commercialEnabled || hasComm || !hasGa,
             gaEnabled: prof.myFleets.gaEnabled || hasGa,
             fleets: companyFleets
           }
@@ -317,10 +270,7 @@ export function sanitizeBackupCompanyRecords(
     rawRoster !== undefined
       ? {
           key: COMPANY_FLEET_ROSTER_IDB_KEY,
-          entries: sanitizeCompanyFleetRosterEntries(
-            rawRoster,
-            primaryMeta?.packId
-          ),
+          entries: sanitizeCompanyFleetRosterEntries(rawRoster, primaryMeta?.packId),
           updatedAt: nowMs
         }
       : null;
@@ -332,15 +282,11 @@ export function sanitizeBackupCompanyRecords(
           version: primaryMeta?.version ?? null
         })
       : primaryMeta?.packId
-        ? sanitizeCompanyEtopsPrefsRecord(
-            { activePackId: primaryMeta.packId },
-            nowMs,
-            {
-              packId: primaryMeta.packId,
-              packName: primaryMeta.packName ?? null,
-              version: primaryMeta.version ?? null
-            }
-          )
+        ? sanitizeCompanyEtopsPrefsRecord({ activePackId: primaryMeta.packId }, nowMs, {
+            packId: primaryMeta.packId,
+            packName: primaryMeta.packName ?? null,
+            version: primaryMeta.version ?? null
+          })
         : null;
   return { rosterRecord, prefsRecord };
 }

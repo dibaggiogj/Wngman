@@ -1,7 +1,4 @@
-import {
-  duplicateCardDocToPersonal,
-  duplicateTaskToPersonal
-} from "@entities/docs/pack-detach";
+import { duplicateCardDocToPersonal, duplicateTaskToPersonal } from "@entities/docs/pack-detach";
 import {
   canMoveFolderToParent,
   createDocFolder,
@@ -21,30 +18,16 @@ import {
   type LocalDocKind,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import {
-  deleteTaskTemplate,
-  type TaskTemplateRecord
-} from "@entities/tasks/store";
-import {
-  makeLibBtn,
-  makeLibEl,
-  makeLibFieldGroup
-} from "@pages/library/doc-editor-modal";
-import {
-  openDocumentEditorModal,
-  openTaskEditorModal
-} from "@pages/library/doc-task-modals";
+import { deleteTaskTemplate, type TaskTemplateRecord } from "@entities/tasks/store";
+import { makeLibBtn, makeLibEl, makeLibFieldGroup } from "@pages/library/doc-editor-modal";
+import { openDocumentEditorModal, openTaskEditorModal } from "@pages/library/doc-task-modals";
 import { sortFleetCodes } from "@shared/config/fleets";
 import { formatByteSize } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 export interface FolderSelectOption {
@@ -115,16 +98,10 @@ export function openFolderNameModal(options: {
   readonly onSaved?: (folder: LocalDocFolder) => void;
 }): void {
   const parentId =
-    options.mode === "rename"
-      ? (options.folder?.parentId ?? null)
-      : (options.parentId ?? null);
+    options.mode === "rename" ? (options.folder?.parentId ?? null) : (options.parentId ?? null);
   const parentFolder = parentId ? getDocFolderById(parentId) : undefined;
   const modalTitle =
-    options.mode === "rename"
-      ? "RENAME FOLDER"
-      : parentFolder
-        ? "NEW SUBFOLDER"
-        : "NEW FOLDER";
+    options.mode === "rename" ? "RENAME FOLDER" : parentFolder ? "NEW SUBFOLDER" : "NEW FOLDER";
 
   openCustomModal({
     title: modalTitle,
@@ -244,7 +221,11 @@ function getValidFolderMoveTargets(
     candidates.push({ parentId: null, label: "DOCUMENTS (ROOT)" });
   }
   for (const root of getChildDocFolders(null)) {
-    if (root.id !== folder.id && root.id !== folder.parentId && canMoveFolderToParent(folder.id, root.id).ok) {
+    if (
+      root.id !== folder.id &&
+      root.id !== folder.parentId &&
+      canMoveFolderToParent(folder.id, root.id).ok
+    ) {
       candidates.push({ parentId: root.id, label: root.name });
     }
   }
@@ -288,7 +269,10 @@ export function openDeleteNonEmptyFolderModal(
         counts.subfolderCount > 0
           ? `${counts.subfolderCount} SUBFOLDER(S) & ${counts.totalDocs} DOCUMENT(S)`
           : `${counts.totalDocs} DOCUMENT(S)`;
-      setNonDanglingText(msg, `FOLDER "${folder.name}" CONTAINS ${contentsSummary}. CHOOSE HOW TO DELETE:`);
+      setNonDanglingText(
+        msg,
+        `FOLDER "${folder.name}" CONTAINS ${contentsSummary}. CHOOSE HOW TO DELETE:`
+      );
 
       const destructiveStack = makeLibEl("div", "lib-action-sheet-list");
       const folderAndDocsBtn = makeSheetBtn(
@@ -408,10 +392,7 @@ export function openPersonalTaskActionsSheet(task: TaskTemplateRecord): void {
       const head = makeLibEl("div", "lib-sheet-item-head");
       const titleRow = makeLibEl("div", "doc-item-title-line");
       titleRow.appendChild(makeLibEl("span", "doc-item-title", task.title));
-      head.append(
-        titleRow,
-        makeLibEl("div", "lib-sheet-item-fleets", formatTaskFleetsLine(task))
-      );
+      head.append(titleRow, makeLibEl("div", "lib-sheet-item-fleets", formatTaskFleetsLine(task)));
       const list = makeLibEl("div", "lib-action-sheet-list");
       list.append(
         makeSheetBtn(
@@ -419,12 +400,8 @@ export function openPersonalTaskActionsSheet(task: TaskTemplateRecord): void {
           "QR / SHARE",
           () => {
             handle.close();
-            void loadLazyChunk("QR_SHARE_TASK", () =>
-              import("@features/qr-sync/qr-modals")
-            )
-              .then(({ shareTaskTemplateViaQrOrFile }) =>
-                shareTaskTemplateViaQrOrFile(task)
-              )
+            void loadLazyChunk("QR_SHARE_TASK", () => import("@features/qr-sync/qr-modals"))
+              .then(({ shareTaskTemplateViaQrOrFile }) => shareTaskTemplateViaQrOrFile(task))
               .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
           },
           "btn-task-sheet-share"
@@ -474,14 +451,8 @@ export function openCompanyTaskActionsSheet(task: TaskTemplateRecord): void {
     render: (bodyEl, handle) => {
       const head = makeLibEl("div", "lib-sheet-item-head");
       const titleRow = makeLibEl("div", "doc-item-title-line");
-      titleRow.append(
-        createCompanyTagEl(),
-        makeLibEl("span", "doc-item-title", task.title)
-      );
-      head.append(
-        titleRow,
-        makeLibEl("div", "lib-sheet-item-fleets", formatTaskFleetsLine(task))
-      );
+      titleRow.append(createCompanyTagEl(), makeLibEl("span", "doc-item-title", task.title));
+      head.append(titleRow, makeLibEl("div", "lib-sheet-item-fleets", formatTaskFleetsLine(task)));
       const list = makeLibEl("div", "lib-action-sheet-list");
       list.append(
         makeSheetBtn(
@@ -523,10 +494,7 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
         ...(isCompany ? [createCompanyTagEl()] : []),
         makeLibEl("span", "doc-item-title", doc.title)
       );
-      head.append(
-        titleRow,
-        makeLibEl("div", "lib-sheet-item-fleets", formatDocFleetsLine(doc))
-      );
+      head.append(titleRow, makeLibEl("div", "lib-sheet-item-fleets", formatDocFleetsLine(doc)));
 
       const list = makeLibEl("div", "lib-action-sheet-list");
 
@@ -535,10 +503,7 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
         void (async () => {
           const updated = await toggleDocumentPinned(doc.id);
           if (updated) {
-            showToast(
-              updated.pinned ? "PINNED TO TOP" : "DOCUMENT UNPINNED",
-              "info"
-            );
+            showToast(updated.pinned ? "PINNED TO TOP" : "DOCUMENT UNPINNED", "info");
           }
         })();
       });
@@ -571,20 +536,12 @@ export function openDocRowActionsSheet(doc: LocalDocumentMeta): void {
       const shareBtn = makeSheetBtn("btn-primary btn-full", "SHARE", () => {
         handle.close();
         if (doc.kind === "card") {
-          void loadLazyChunk("QR_SHARE_CARD", () =>
-            import("@features/qr-sync/qr-modals")
-          )
-            .then(({ shareQuickRefCardViaQrOrFile }) =>
-              shareQuickRefCardViaQrOrFile(doc)
-            )
+          void loadLazyChunk("QR_SHARE_CARD", () => import("@features/qr-sync/qr-modals"))
+            .then(({ shareQuickRefCardViaQrOrFile }) => shareQuickRefCardViaQrOrFile(doc))
             .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
         } else {
-          void loadLazyChunk("DOC_VIEWER_SHARE", () =>
-            import("@features/doc-viewer/viewer-modal")
-          )
-            .then(({ shareOrDownloadLocalDocument }) =>
-              shareOrDownloadLocalDocument(doc)
-            )
+          void loadLazyChunk("DOC_VIEWER_SHARE", () => import("@features/doc-viewer/viewer-modal"))
+            .then(({ shareOrDownloadLocalDocument }) => shareOrDownloadLocalDocument(doc))
             .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
         }
       });

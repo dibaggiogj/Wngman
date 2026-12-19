@@ -166,11 +166,9 @@ describe("Q24.3 / Q24.4 — Hold Ghost-Click / Palm Guard, Serialized Undo Toast
     // Flip to "show", then restore from Workspace .json -> returns to "hide"
     await setWorkScreenTipsMode("show");
     expect(getWorkScreenTipsMode()).toBe("show");
-    const jsonFile = new File(
-      [JSON.stringify(jsonPayload)],
-      "downlock-workspace.json",
-      { type: "application/json" }
-    );
+    const jsonFile = new File([JSON.stringify(jsonPayload)], "downlock-workspace.json", {
+      type: "application/json"
+    });
     await importWorkspaceJsonBackup(jsonFile);
     expect(getWorkScreenTipsMode()).toBe("hide");
 

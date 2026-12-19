@@ -27,9 +27,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#rail-station-badge")).toHaveText("---");
 
     // Verify iPad 44x44px minimum touch target on Left Rail navigation
-    const profileRailBox = await page
-      .locator("#rail-btn-profile")
-      .boundingBox();
+    const profileRailBox = await page.locator("#rail-btn-profile").boundingBox();
     expect(profileRailBox).not.toBeNull();
     expect(profileRailBox!.width).toBeGreaterThanOrEqual(44);
     expect(profileRailBox!.height).toBeGreaterThanOrEqual(44);
@@ -42,9 +40,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
 
     await expect(page.locator("body")).not.toHaveClass(/profile-locked/);
     await expect(page.locator("#rail-station-badge")).toHaveText("DAL");
-    await expect(page.locator(".profile-gate-banner")).toContainText(
-      "PROFILE COMPLETE"
-    );
+    await expect(page.locator(".profile-gate-banner")).toContainText("PROFILE COMPLETE");
 
     // Wait briefly for Service Worker precache installation before going offline
     await page.evaluate(async () => {
@@ -52,11 +48,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) {
         await new Promise<void>((resolve) => {
-          navigator.serviceWorker.addEventListener(
-            "controllerchange",
-            () => resolve(),
-            { once: true }
-          );
+          navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), {
+            once: true
+          });
         });
       }
     });
@@ -76,10 +70,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     // 4. AIRCRAFT OVERVIEW: Toggle ETOPS on & verify STA/GATE/RON width match + 2-row portrait strip
     await expect(page.locator("#page-overview")).toBeVisible();
     await expect(page.locator(".ac-identity-tail")).toHaveText("N8712L");
-    await expect(page.locator(".ac-field-ron input")).toHaveAttribute(
-      "placeholder",
-      "---"
-    );
+    await expect(page.locator(".ac-field-ron input")).toHaveAttribute("placeholder", "---");
 
     const staBox = await page.locator(".ac-field-sta input").boundingBox();
     const gateBox = await page.locator(".ac-field-gate input").boundingBox();
@@ -106,9 +97,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(etopsBtn).toHaveText("ETOPS");
 
     // 5. COWLS / DOORS: Open #1 ENG FAN / CORE COWLS -> locks FAN COWLS & blocks Close Out
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await expect(page.locator("#page-cowls")).toBeVisible();
 
     const lhCoreCard = page
@@ -129,7 +118,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     const rhCoreRect = await rhCoreCard.boundingBox();
     expect(Math.abs(lhCoreRect!.y - rhCoreRect!.y)).toBeLessThanOrEqual(2);
     expect(lhCoreRect!.x).toBeLessThan(rhCoreRect!.x);
-    await expect(page.locator("#page-cowls .cowl-card-title", { hasText: "FWD E/E DOOR" })).toHaveCount(0);
+    await expect(
+      page.locator("#page-cowls .cowl-card-title", { hasText: "FWD E/E DOOR" })
+    ).toHaveCount(0);
 
     await page.setViewportSize({ width: 834, height: 1194 });
 
@@ -141,14 +132,10 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     const closeoutBtn = page.locator("#page-overview .btn-closeout");
     await expect(closeoutBtn).toHaveClass(/blocked/);
     await expect(closeoutBtn).toContainText("CLOSE OUT BLOCKED");
-    await expect(page.locator(".rail-ac-btn .rail-loto-dot")).toHaveClass(
-      /open/
-    );
+    await expect(page.locator(".rail-ac-btn .rail-loto-dot")).toHaveClass(/open/);
 
     // 6. Latch #1 ENG FAN / CORE COWLS green and Close Out with headerless modal + flashing warning
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
     await lhCoreCard.click();
     await expect(lhCoreCard).toContainText("CLOSED & LATCHED ✓");
 
@@ -159,21 +146,15 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator(".modal-box .modal-head")).toHaveCount(0);
     const warningBanner = page.locator(".closeout-cowl-warning");
     await expect(warningBanner).toBeVisible();
-    await expect(warningBanner).toContainText(
-      /(?:WAS|WERE) OPENED — CONFIRM ALL LATCHES SECURE/
-    );
+    await expect(warningBanner).toContainText(/(?:WAS|WERE) OPENED — CONFIRM ALL LATCHES SECURE/);
 
-    await page
-      .locator(".modal-box button", { hasText: "CLOSE OUT" })
-      .click();
+    await page.locator(".modal-box button", { hasText: "CLOSE OUT" }).click();
     await expect(page.locator("#page-home")).toBeVisible();
 
     // 7. Re-add N8712L offline -> verify ETOPS was remembered locally in known_tails
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
-    await expect(page.locator("#page-overview .etops-flag")).toHaveText(
-      "ETOPS"
-    );
+    await expect(page.locator("#page-overview .etops-flag")).toHaveText("ETOPS");
 
     // Zero third-party / CDN calls occurred anywhere
     expect(externalRequests).toEqual([]);
@@ -341,7 +322,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     const backupPrintChk = page.locator("#chk-qr-print-backup-code");
     await expect(backupPrintChk).not.toBeChecked();
     await page.locator(".modal-box button", { hasText: "PRINT QR" }).click();
-    await expect(page.locator("#downlock-qr-print-sheet")).toContainText("DOWNLOCK HUD — CREW ACCESS QR");
+    await expect(page.locator("#downlock-qr-print-sheet")).toContainText(
+      "DOWNLOCK HUD — CREW ACCESS QR"
+    );
     await expect(page.locator("#downlock-qr-print-sheet")).not.toContainText("DL-4829-KILO");
     await page.locator(".modal-box button", { hasText: "DONE" }).click();
     await expect(page.locator("#downlock-qr-print-sheet")).toHaveCount(0);
@@ -433,9 +416,11 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     });
 
     // Add a NOTEPAD item first to prove SHIFT BOARD clear/delete never touches NOTEPAD / PHOTOS
-    await page.fill('#page-home .notepad-input-row input', "CHECK TIRE GAUGE");
-    await page.click('#page-home .notepad-input-row button');
-    await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
+    await page.fill("#page-home .notepad-input-row input", "CHECK TIRE GAUGE");
+    await page.click("#page-home .notepad-input-row button");
+    await expect(
+      page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })
+    ).toBeVisible();
 
     // Snap Board 1 while empty -> auto-expands, reveals CLEAR, stops camera track immediately
     await page.click("#tab-shift-board-photo");
@@ -443,7 +428,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#shift-board-body")).toBeVisible();
     await expect(page.locator("#btn-shift-board-clear")).toBeVisible();
-    await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 1" })).toHaveClass(/active/);
+    await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 1" })).toHaveClass(
+      /active/
+    );
     expect(
       await page.evaluate(() => (window as unknown as { __stoppedTracks: number }).__stoppedTracks)
     ).toBeGreaterThanOrEqual(1);
@@ -456,7 +443,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await page.click(".cam-shutter-btn");
     await expect(page.locator("#shift-board-body")).toBeVisible();
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(2);
-    await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 2" })).toHaveClass(/active/);
+    await expect(page.locator(".shift-board-page-pill", { hasText: "BOARD 2" })).toHaveClass(
+      /active/
+    );
 
     // Tap inline board photo -> opens zoomable PHOTO VIEWER; 700ms hold on DELETE inside PHOTO VIEWER -> deletes BOARD 2 cleanly
     await page.click("#btn-shift-board-preview");
@@ -469,7 +458,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await page.waitForTimeout(760);
     await page.mouse.up();
     await expect(page.locator(".shift-board-page-pill")).toHaveCount(1);
-    await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
+    await expect(
+      page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })
+    ).toBeVisible();
 
     // Clear SHIFT BOARD via headerless confirm -> returns to slim bar with CLEAR hidden, NOTEPAD untouched
     await page.click("#btn-shift-board-clear");
@@ -478,7 +469,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await page.locator(".modal-box button", { hasText: "DELETE" }).click();
     await expect(page.locator("#shift-board-body")).toBeHidden();
     await expect(page.locator("#btn-shift-board-clear")).toBeHidden();
-    await expect(page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })).toBeVisible();
+    await expect(
+      page.locator("#page-home .note-text", { hasText: "CHECK TIRE GAUGE" })
+    ).toBeVisible();
 
     // Type "963" -> WN tail N963WN appears while AA tail N963AN is hidden until SHOW ALL CARRIERS is tapped
     await page.fill("#home-tail-input", "963");
@@ -503,13 +496,17 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await page.fill("#loto-desc-input", "ENGINE 1 THRUST REVERSER CONT");
     await page.click("#btn-loto-save");
 
-    await expect(page.locator("#page-loto .loto-group-title", { hasText: "C/B (1)" })).toBeVisible();
+    await expect(
+      page.locator("#page-loto .loto-group-title", { hasText: "C/B (1)" })
+    ).toBeVisible();
     await expect(page.locator("#page-loto .cb-panel-title", { hasText: "P18-2" })).toBeVisible();
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "ROW" })).toBeVisible();
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "COL" })).toBeVisible();
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "NAME" })).toBeVisible();
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "NUMBER" })).toHaveCount(0);
-    await expect(page.locator("#page-loto .cb-cell-name", { hasText: "ENGINE 1 THRUST REVERSER CONT" })).toBeVisible();
+    await expect(
+      page.locator("#page-loto .cb-cell-name", { hasText: "ENGINE 1 THRUST REVERSER CONT" })
+    ).toBeVisible();
 
     // Open lazy-split LOTO CONFIG in Airplane Mode -> verify 2 tabs, 5 built-in action types, FIELD NAME placeholder, empty doors, and OEM vs GENERIC
     await page.locator("#page-loto button", { hasText: "CONFIG" }).click();
@@ -518,9 +515,7 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#tab-loto-cfg-formats")).toHaveCount(0);
     await expect(page.locator("#chk-loto-display-comp-id")).toHaveCount(0);
 
-    const builtInTypeTitles = await page
-      .locator(".modal-box .doc-item-title")
-      .allTextContents();
+    const builtInTypeTitles = await page.locator(".modal-box .doc-item-title").allTextContents();
     expect(builtInTypeTitles).toEqual(["C/B", "PIN", "SWITCH", "VALVE", "TAG"]);
     await expect(page.locator("#inp-loto-custom-field")).toHaveAttribute(
       "placeholder",
@@ -534,15 +529,11 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
         hasText: "NO DOOR / ACCESS PANEL CARDS CONFIGURED"
       })
     ).toBeVisible();
-    await expect(
-      page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })
-    ).toBeVisible();
-    await expect(
-      page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })
-    ).toHaveCount(0);
-    await expect(
-      page.locator(".modal-box button", { hasText: /RESET DOORS/i })
-    ).toHaveCount(0);
+    await expect(page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
+    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(
+      0
+    );
+    await expect(page.locator(".modal-box button", { hasText: /RESET DOORS/i })).toHaveCount(0);
 
     await page.click("#tab-loto-cfg-items");
     await expect(page.locator("#btn-cb-fmt-oem")).toHaveClass(/active/);
@@ -567,7 +558,10 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
       { width: 834, height: 1194 }
     ]) {
       await page.setViewportSize(vp);
-      const delBox = await page.locator("#page-loto .cb-row-wrap .loto-del-x").first().boundingBox();
+      const delBox = await page
+        .locator("#page-loto .cb-row-wrap .loto-del-x")
+        .first()
+        .boundingBox();
       expect(delBox).not.toBeNull();
       expect(delBox!.width).toBeGreaterThanOrEqual(44);
       expect(delBox!.height).toBeGreaterThanOrEqual(44);
@@ -584,14 +578,18 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await page.getByRole("button", { name: "A320", exact: true }).click();
     await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
     await expect(page.locator("#page-loto .cb-format-pill")).toHaveText("AIRBUS DEFAULT");
-    await expect(page.locator("#page-loto .cb-head-cell", { hasText: "DESIGNATION" })).toBeVisible();
+    await expect(
+      page.locator("#page-loto .cb-head-cell", { hasText: "DESIGNATION" })
+    ).toBeVisible();
     await expect(page.locator("#page-loto .cb-head-cell", { hasText: "FIN" })).toHaveCount(0);
 
     // 4. Verify Aircraft TASKS & QUICK REF single amber SORT: ATA <-> SORT: A-Z toggle
     await page.click("#page-loto .btn-back-ov");
     await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await expect(page.locator("#page-routines")).toBeVisible();
-    await expect(page.locator("#page-routines button", { hasText: /TASK BUILDER|ATA TREE/i })).toHaveCount(0);
+    await expect(
+      page.locator("#page-routines button", { hasText: /TASK BUILDER|ATA TREE/i })
+    ).toHaveCount(0);
     await expect(page.locator("#btn-ac-tasks-sort")).toHaveText("SORT: ATA");
     await page.click("#btn-ac-tasks-sort");
     await expect(page.locator("#btn-ac-tasks-sort")).toHaveText("SORT: A-Z");
@@ -610,7 +608,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator("#btn-lib-board-qr")).toHaveCount(0);
     await expect(page.locator("#page-library .mode-tab-btn").nth(0)).toHaveText("DOCUMENTS");
     await expect(page.locator("#page-library .mode-tab-btn").nth(1)).toHaveText("TASKS");
-    await expect(page.locator("#page-library button", { hasText: /TASK BUILDER|TEMPLATE|ATA TREE/i })).toHaveCount(0);
+    await expect(
+      page.locator("#page-library button", { hasText: /TASK BUILDER|TEMPLATE|ATA TREE/i })
+    ).toHaveCount(0);
 
     // Verify LIBRARY -> DOCUMENTS collapsible manufacturer accordion & sort toggle across 3 viewports
     await expect(page.locator("#btn-lib-doc-sort")).toHaveText("VIEW: FOLDERS");
@@ -646,7 +646,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator(".modal-box .empty-note")).toContainText(
       "NO FILE SELECTED YET — ADD A PDF / IMAGE (MAX 15 MB) OR SNAP A PHOTO"
     );
-    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(0);
+    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(
+      0
+    );
     await expect(page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
     await page.locator(".modal-box button", { hasText: "CANCEL" }).click();
 
@@ -664,7 +666,9 @@ test.describe("DownLock HUD Offline-First iPad PWA Smoke Suite", () => {
     await expect(page.locator(".modal-box .modal-title")).toHaveText("NEW PERSONAL TASK");
     await expect(page.locator(".modal-box label", { hasText: "TASK TITLE" })).toBeVisible();
     await expect(page.locator(".modal-box button", { hasText: "SAVE TASK" })).toBeVisible();
-    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(0);
+    await expect(page.locator(".modal-box select", { hasText: /ADD ANOTHER FLEET/i })).toHaveCount(
+      0
+    );
     await expect(page.locator(".modal-box .oem-acc-head", { hasText: "BOEING" })).toBeVisible();
     await page.locator(".modal-box button", { hasText: "CANCEL" }).click();
 

@@ -154,9 +154,7 @@ export function renderStudioWeatherAlertsTab(
   const rowMetaMap = new Map<string, HTMLElement>();
 
   if (pack.weatherAlerts.length === 0) {
-    listEl.appendChild(
-      studioEl("div", "empty-note", "NO WEATHER ALERTS CONFIGURED IN THIS PACK")
-    );
+    listEl.appendChild(studioEl("div", "empty-note", "NO WEATHER ALERTS CONFIGURED IN THIS PACK"));
   } else {
     pack.weatherAlerts.forEach((rule, idx) => {
       const rowWrap = studioEl("div", "studio-wx-list-item");
@@ -418,9 +416,7 @@ export function renderStudioWeatherAlertsTab(
         updateSelectedRule((cur) => ({
           ...cur,
           conditions: cur.conditions.map((item, i) =>
-            i === cIdx && item.metric !== "WEATHER_CONDITION"
-              ? { ...item, operator: nextOp }
-              : item
+            i === cIdx && item.metric !== "WEATHER_CONDITION" ? { ...item, operator: nextOp } : item
           )
         }));
       });
@@ -570,13 +566,10 @@ export function renderStudioWeatherAlertsTab(
   setNonLoginAutofillOff(manualRefInp);
   manualRefInp.addEventListener("input", () => {
     const clean = sanitizeWeatherAlertManualRef(manualRefInp.value);
-    updateSelectedRule(
-      (cur) => {
-        const { manualRef: _prev, ...rest } = cur;
-        return clean ? { ...rest, manualRef: clean } : rest;
-      },
-      true
-    );
+    updateSelectedRule((cur) => {
+      const { manualRef: _prev, ...rest } = cur;
+      return clean ? { ...rest, manualRef: clean } : rest;
+    }, true);
   });
 
   const typeField = studioEl("div", "field-group");

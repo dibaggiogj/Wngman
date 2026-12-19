@@ -60,7 +60,10 @@ export function bindCertificationStoreHost(host: CertificationStoreHost): void {
 
 export function sanitizeCertificationCardId(rawId: unknown): string {
   return typeof rawId === "string"
-    ? rawId.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40)
+    ? rawId
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]/g, "")
+        .slice(0, 40)
     : "";
 }
 
@@ -77,9 +80,7 @@ interface ParsedIsoLocalDateParts {
   readonly day: number;
 }
 
-function parseValidIsoLocalDateParts(
-  rawDate: unknown
-): ParsedIsoLocalDateParts | null {
+function parseValidIsoLocalDateParts(rawDate: unknown): ParsedIsoLocalDateParts | null {
   if (typeof rawDate !== "string") return null;
   const clean = rawDate.trim();
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
@@ -99,11 +100,7 @@ function parseValidIsoLocalDateParts(
     return null;
   }
   const probe = new Date(year, month - 1, day);
-  if (
-    probe.getFullYear() !== year ||
-    probe.getMonth() !== month - 1 ||
-    probe.getDate() !== day
-  ) {
+  if (probe.getFullYear() !== year || probe.getMonth() !== month - 1 || probe.getDate() !== day) {
     return null;
   }
   return { clean, year, month, day };
@@ -113,28 +110,18 @@ export function sanitizeCertificationExpDate(rawDate: unknown): string {
   return parseValidIsoLocalDateParts(rawDate)?.clean ?? "";
 }
 
-export function getWalletCardOpfsPath(
-  cardId: string,
-  side: WalletCardSide
-): string {
+export function getWalletCardOpfsPath(cardId: string, side: WalletCardSide): string {
   const cleanId = sanitizeCertificationCardId(cardId) || BUILT_IN_RUN_TAXI_CARD_ID;
   return `downlock/wallet/${cleanId}/${side}.webp`;
 }
 
-export function computeCertificationStatus(
-  expDateIso: string,
-  nowMs = Date.now()
-): RunTaxiStatus {
+export function computeCertificationStatus(expDateIso: string, nowMs = Date.now()): RunTaxiStatus {
   const parts = parseValidIsoLocalDateParts(expDateIso);
   if (!parts) return { state: "none", daysRemaining: 0, label: "" };
 
   const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
   const nowLocal = new Date(safeNowMs);
-  const todayDayUtc = Date.UTC(
-    nowLocal.getFullYear(),
-    nowLocal.getMonth(),
-    nowLocal.getDate()
-  );
+  const todayDayUtc = Date.UTC(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate());
   const expDayUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
   const days = Math.round((expDayUtc - todayDayUtc) / 86_400_000);
 
@@ -267,7 +254,7 @@ export function mergeImportedCertificationCards(
   const legacyExp =
     importedLegacyRunTaxiExp !== undefined
       ? sanitizeCertificationExpDate(importedLegacyRunTaxiExp)
-      : localRunTaxi?.expDate ?? "";
+      : (localRunTaxi?.expDate ?? "");
 
   if (!Array.isArray(importedCards)) {
     const nextBuiltIn: CertificationCardRecord = {
@@ -282,19 +269,17 @@ export function mergeImportedCertificationCards(
     return [nextBuiltIn, ...rest].slice(0, MAX_CERTIFICATION_CARDS);
   }
 
-  return normalizeCertificationCards(importedCards, { runTaxiExp: legacyExp }).map(
-    (inc) => {
-      const existing = localById.get(inc.id);
-      return {
-        id: inc.id,
-        label: inc.isBuiltIn ? BUILT_IN_RUN_TAXI_LABEL : inc.label,
-        expDate: inc.expDate,
-        isBuiltIn: inc.isBuiltIn,
-        hasFront: Boolean(existing?.hasFront),
-        hasBack: Boolean(existing?.hasBack)
-      };
-    }
-  );
+  return normalizeCertificationCards(importedCards, { runTaxiExp: legacyExp }).map((inc) => {
+    const existing = localById.get(inc.id);
+    return {
+      id: inc.id,
+      label: inc.isBuiltIn ? BUILT_IN_RUN_TAXI_LABEL : inc.label,
+      expDate: inc.expDate,
+      isBuiltIn: inc.isBuiltIn,
+      hasFront: Boolean(existing?.hasFront),
+      hasBack: Boolean(existing?.hasBack)
+    };
+  });
 }
 
 export async function addCustomCertificationCard(input: {
@@ -341,13 +326,9 @@ export async function updateCertificationCardMeta(
       : existing.label;
   if (!nextLabel) return { ok: false, error: "ENTER A CERTIFICATION CARD LABEL" };
   const nextExp =
-    patch.expDate !== undefined
-      ? sanitizeCertificationExpDate(patch.expDate)
-      : existing.expDate;
+    patch.expDate !== undefined ? sanitizeCertificationExpDate(patch.expDate) : existing.expDate;
   await storeHost.saveCards(
-    current.map((c) =>
-      c.id === cleanId ? { ...c, label: nextLabel, expDate: nextExp } : c
-    )
+    current.map((c) => (c.id === cleanId ? { ...c, label: nextLabel, expDate: nextExp } : c))
   );
   return { ok: true };
 }
@@ -375,13 +356,11 @@ export async function saveCertificationWalletImage(
   const cleanId = sanitizeCertificationCardId(cardId) || BUILT_IN_RUN_TAXI_CARD_ID;
   await writeLocalBinary(getWalletCardOpfsPath(cleanId, side), blob);
   await storeHost.saveCards(
-    storeHost.getCards().map((c) =>
-      c.id !== cleanId
-        ? c
-        : side === "front"
-          ? { ...c, hasFront: true }
-          : { ...c, hasBack: true }
-    )
+    storeHost
+      .getCards()
+      .map((c) =>
+        c.id !== cleanId ? c : side === "front" ? { ...c, hasFront: true } : { ...c, hasBack: true }
+      )
   );
 }
 
@@ -400,13 +379,15 @@ export async function deleteCertificationWalletImage(
   const cleanId = sanitizeCertificationCardId(cardId) || BUILT_IN_RUN_TAXI_CARD_ID;
   await deleteLocalBinary(getWalletCardOpfsPath(cleanId, side));
   await storeHost.saveCards(
-    storeHost.getCards().map((c) =>
-      c.id !== cleanId
-        ? c
-        : side === "front"
-          ? { ...c, hasFront: false }
-          : { ...c, hasBack: false }
-    )
+    storeHost
+      .getCards()
+      .map((c) =>
+        c.id !== cleanId
+          ? c
+          : side === "front"
+            ? { ...c, hasFront: false }
+            : { ...c, hasBack: false }
+      )
   );
 }
 
@@ -416,12 +397,7 @@ export function collectDroppedCustomCertCardIds(
 ): string[] {
   const surviving = new Set(nextCards.map((c) => c.id));
   return previousCards
-    .filter(
-      (c) =>
-        !c.isBuiltIn &&
-        c.id !== BUILT_IN_RUN_TAXI_CARD_ID &&
-        !surviving.has(c.id)
-    )
+    .filter((c) => !c.isBuiltIn && c.id !== BUILT_IN_RUN_TAXI_CARD_ID && !surviving.has(c.id))
     .map((c) => c.id);
 }
 
@@ -440,11 +416,7 @@ export async function importCertificationsFromBackup(
   importedLegacyRunTaxiExp?: unknown
 ): Promise<void> {
   const prev = storeHost.getCards();
-  const next = mergeImportedCertificationCards(
-    prev,
-    importedCards,
-    importedLegacyRunTaxiExp
-  );
+  const next = mergeImportedCertificationCards(prev, importedCards, importedLegacyRunTaxiExp);
   const dropped = collectDroppedCustomCertCardIds(prev, next);
   await storeHost.saveCards(next);
   if (dropped.length > 0) {
@@ -452,21 +424,14 @@ export async function importCertificationsFromBackup(
   }
 }
 
-export async function saveRunTaxiWalletImage(
-  side: WalletCardSide,
-  blob: Blob
-): Promise<void> {
+export async function saveRunTaxiWalletImage(side: WalletCardSide, blob: Blob): Promise<void> {
   await saveCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, side, blob);
 }
 
-export async function readRunTaxiWalletImage(
-  side: WalletCardSide
-): Promise<Blob | null> {
+export async function readRunTaxiWalletImage(side: WalletCardSide): Promise<Blob | null> {
   return readCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, side);
 }
 
-export async function deleteRunTaxiWalletImage(
-  side: WalletCardSide
-): Promise<void> {
+export async function deleteRunTaxiWalletImage(side: WalletCardSide): Promise<void> {
   await deleteCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, side);
 }

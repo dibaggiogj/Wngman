@@ -1,15 +1,24 @@
 import {
-  formatFolderPathLabel, getFolderBreadcrumb, getFolderSubtreeCounts,
-  type LocalDocFolder, type LocalDocumentMeta
+  formatFolderPathLabel,
+  getFolderBreadcrumb,
+  getFolderSubtreeCounts,
+  type LocalDocFolder,
+  type LocalDocumentMeta
 } from "@entities/docs/store";
 import {
-  getAllTaskTemplates, hasAnyEtopsScopedTasks, type TaskTemplateRecord
+  getAllTaskTemplates,
+  hasAnyEtopsScopedTasks,
+  type TaskTemplateRecord
 } from "@entities/tasks/store";
 import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
 import { openTaskEditorModal } from "@pages/library/doc-task-modals";
 import {
-  createCompanyTagEl, formatDocKindBadgeText, openCompanyTaskActionsSheet,
-  openDocRowActionsSheet, openFolderActionsSheet, openFolderNameModal,
+  createCompanyTagEl,
+  formatDocKindBadgeText,
+  openCompanyTaskActionsSheet,
+  openDocRowActionsSheet,
+  openFolderActionsSheet,
+  openFolderNameModal,
   openPersonalTaskActionsSheet
 } from "@pages/library/library-folder-modals";
 import {
@@ -24,7 +33,9 @@ import {
   type LibrarySortMode
 } from "@pages/shared/fleet-manufacturer-tabs";
 import {
-  formatEtopsScopeG2Label, getEtopsScopeSortRank, type EtopsScopeValue
+  formatEtopsScopeG2Label,
+  getEtopsScopeSortRank,
+  type EtopsScopeValue
 } from "@shared/lib/etops-rules";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
@@ -38,16 +49,21 @@ const DOC_VIEW_STORAGE_KEY = "downlock_lib_doc_view";
 
 export function readPersistedDocViewMode(): LibraryDocViewMode {
   try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(DOC_VIEW_STORAGE_KEY) : null;
+    const raw =
+      typeof localStorage !== "undefined" ? localStorage.getItem(DOC_VIEW_STORAGE_KEY) : null;
     if (raw === "folders" || raw === "ata" || raw === "az" || raw === "etops") return raw;
-  } catch { /* Ignore storage read errors */ }
+  } catch {
+    /* Ignore storage read errors */
+  }
   return "folders";
 }
 
 export function writePersistedDocViewMode(mode: LibraryDocViewMode): void {
   try {
     if (typeof localStorage !== "undefined") localStorage.setItem(DOC_VIEW_STORAGE_KEY, mode);
-  } catch { /* Ignore storage write errors */ }
+  } catch {
+    /* Ignore storage write errors */
+  }
 }
 
 export function createLibraryNewFolderButton(
@@ -111,9 +127,7 @@ export function renderLibraryFolderBar(options: {
 
     if (idx < trail.length - 1) {
       bcBar.appendChild(
-        makeLibBtn("btn-secondary lib-bc-btn", crumb.name, () =>
-          options.onNavigateFolder(crumb.id)
-        )
+        makeLibBtn("btn-secondary lib-bc-btn", crumb.name, () => options.onNavigateFolder(crumb.id))
       );
     } else {
       bcBar.appendChild(makeLibEl("span", "lib-bc-current", crumb.name));
@@ -137,10 +151,7 @@ export function groupItemsByEtopsScope<T extends { readonly title: string }>(
   for (let i = 0; i < labels.length; i++) {
     const list = buckets[i]!;
     if (list.length > 0) {
-      out.push([
-        labels[i]!,
-        [...list].sort((a, b) => a.title.localeCompare(b.title))
-      ]);
+      out.push([labels[i]!, [...list].sort((a, b) => a.title.localeCompare(b.title))]);
     }
   }
   return out;
@@ -284,9 +295,7 @@ export function buildLibraryDocRow(
   }
 
   const openDoc = (): void => {
-    void loadLazyChunk("DOC_VIEWER_MODAL", () =>
-      import("@features/doc-viewer/viewer-modal")
-    )
+    void loadLazyChunk("DOC_VIEWER_MODAL", () => import("@features/doc-viewer/viewer-modal"))
       .then(({ openDocumentViewerModal }) => {
         openDocumentViewerModal(
           doc,
@@ -294,12 +303,8 @@ export function buildLibraryDocRow(
             ? {}
             : {
                 onShareCardQr: (c) => {
-                  void loadLazyChunk("QR_SHARE_CARD", () =>
-                    import("@features/qr-sync/qr-modals")
-                  )
-                    .then(({ shareQuickRefCardViaQrOrFile }) =>
-                      shareQuickRefCardViaQrOrFile(c)
-                    )
+                  void loadLazyChunk("QR_SHARE_CARD", () => import("@features/qr-sync/qr-modals"))
+                    .then(({ shareQuickRefCardViaQrOrFile }) => shareQuickRefCardViaQrOrFile(c))
                     .catch(() => showToast("SHARE MODULE UNAVAILABLE", "error"));
                 }
               }
@@ -391,9 +396,7 @@ export interface RenderLibraryTasksPaneOptions {
   readonly expandedAtas: Set<string>;
 }
 
-export function renderLibraryTasksPane(
-  options: RenderLibraryTasksPaneOptions
-): void {
+export function renderLibraryTasksPane(options: RenderLibraryTasksPaneOptions): void {
   const { hostEl, expandedAtas } = options;
 
   const filterCard = makeLibEl("div", "lib-docs-filter-card");
@@ -450,9 +453,7 @@ export function renderLibraryTasksPane(
     const activeFleetPill = options.getFilterPill();
     const filtered = getAllTaskTemplates().filter(
       (t) =>
-        (activeFleetPill === "ALL" ||
-          t.allFleets ||
-          t.effectivity.includes(activeFleetPill)) &&
+        (activeFleetPill === "ALL" || t.allFleets || t.effectivity.includes(activeFleetPill)) &&
         (!q ||
           t.title.includes(q) ||
           t.ataChapter.includes(q) ||

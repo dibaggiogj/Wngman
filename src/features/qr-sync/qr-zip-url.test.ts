@@ -146,15 +146,13 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
 
     openExternalZipUrlConfirmModal(parsed);
 
-    expect(
-      document.getElementById("qr-zip-confirm-host")?.textContent
-    ).toBe("files.example.com");
-    expect(
-      document.getElementById("qr-zip-confirm-filename")?.textContent
-    ).toBe("737ng-station-pack-v2.zip");
-    expect(
-      document.getElementById("qr-zip-confirm-instructions")?.textContent
-    ).toBe("DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY");
+    expect(document.getElementById("qr-zip-confirm-host")?.textContent).toBe("files.example.com");
+    expect(document.getElementById("qr-zip-confirm-filename")?.textContent).toBe(
+      "737ng-station-pack-v2.zip"
+    );
+    expect(document.getElementById("qr-zip-confirm-instructions")?.textContent).toBe(
+      "DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY"
+    );
 
     // Zero automatic navigation and zero fetch()
     expect(openSpy).not.toHaveBeenCalled();
@@ -252,9 +250,7 @@ describe("Q10.3 — IT-Safe HTTPS .zip Library URL QR Handoff & Camera/Torch Tea
     expect(applyConstraintsSpy).toHaveBeenCalledWith({
       advanced: [{ torch: false }]
     });
-    expect(
-      document.getElementById("qr-zip-confirm-filename")?.textContent
-    ).toBe("ramp-pack.zip");
+    expect(document.getElementById("qr-zip-confirm-filename")?.textContent).toBe("ramp-pack.zip");
     closeAllModals();
 
     // 2. Crew unlock scanner (expectedKind: "crew_unlock") -> NEVER opens external .zip modal

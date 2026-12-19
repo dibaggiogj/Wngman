@@ -153,7 +153,13 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
       const arrows = makeLibEl("div", "toolbox-order-arrows");
       arrows.dataset.singleRow = "true";
       arrows.append(
-        mkArrowBtn(barIdx === 0, "chevronUp", `MOVE ${entry.label} HIGHER IN TOOL BAR`, -1, entry.id),
+        mkArrowBtn(
+          barIdx === 0,
+          "chevronUp",
+          `MOVE ${entry.label} HIGHER IN TOOL BAR`,
+          -1,
+          entry.id
+        ),
         mkArrowBtn(
           barIdx === layout.barIds.length - 1,
           "chevronDown",
@@ -173,13 +179,9 @@ export function renderToolboxConfigPane(hostEl: HTMLElement): void {
     for (const val of PLACEMENTS) {
       const lbl = val.toUpperCase();
       const isActive = currentPlacement === val;
-      const btn = makeLibBtn(
-        isActive ? "toolbox-seg-btn active" : "toolbox-seg-btn",
-        lbl,
-        () => {
-          if (currentPlacement !== val) void setToolPlacement(entry.id, val);
-        }
-      );
+      const btn = makeLibBtn(isActive ? "toolbox-seg-btn active" : "toolbox-seg-btn", lbl, () => {
+        if (currentPlacement !== val) void setToolPlacement(entry.id, val);
+      });
       btn.dataset.placement = val;
       btn.setAttribute("aria-pressed", String(isActive));
       btn.setAttribute("aria-label", `ASSIGN ${entry.label} TO ${lbl}`);

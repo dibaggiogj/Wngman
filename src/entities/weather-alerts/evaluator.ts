@@ -13,11 +13,7 @@ import type {
   WeatherAlertNumericOperator,
   WeatherAlertType
 } from "@entities/weather-alerts/schema";
-import {
-  formatTime24,
-  getStationTimezone,
-  toIcaoStation
-} from "@shared/lib/format";
+import { formatTime24, getStationTimezone, toIcaoStation } from "@shared/lib/format";
 
 export const WEATHER_ALERT_COOLDOWN_MS = 60 * 60_000;
 export const WEATHER_ALERT_STALE_MS = 60 * 60_000;
@@ -27,11 +23,7 @@ export const WEATHER_ALERT_UPCOMING_MAX_SLOTS = 6;
 export type WeatherAlertPhase = "active" | "upcoming";
 
 export type LeftRailWeatherBadgeState =
-  | "active_safety"
-  | "active_ops"
-  | "upcoming_safety"
-  | "upcoming_ops"
-  | "none";
+  "active_safety" | "active_ops" | "upcoming_safety" | "upcoming_ops" | "none";
 
 export interface WeatherEvaluationSample {
   readonly tempC: number | null;
@@ -112,9 +104,7 @@ function resolveEffectiveGustKt(sample: WeatherEvaluationSample): number | null 
   return g;
 }
 
-export function sampleFromCurrentSnapshot(
-  snap: WeatherStationSnapshot
-): WeatherEvaluationSample {
+export function sampleFromCurrentSnapshot(snap: WeatherStationSnapshot): WeatherEvaluationSample {
   return {
     tempC: snap.tempC,
     dewPointC: snap.dewPointC ?? null,
@@ -125,9 +115,7 @@ export function sampleFromCurrentSnapshot(
   };
 }
 
-export function sampleFromHourlyPoint(
-  hour: WeatherHourlyPoint
-): WeatherEvaluationSample {
+export function sampleFromHourlyPoint(hour: WeatherHourlyPoint): WeatherEvaluationSample {
   return {
     tempC: hour.tempC,
     dewPointC: hour.dewPointC ?? null,
@@ -149,8 +137,7 @@ export function evaluateSingleWeatherCondition(
 
   if (cond.metric === "TEMP") {
     if (sample.tempC === null || !Number.isFinite(sample.tempC)) return false;
-    const actual =
-      cond.unit === "F" ? (sample.tempC * 9) / 5 + 32 : sample.tempC;
+    const actual = cond.unit === "F" ? (sample.tempC * 9) / 5 + 32 : sample.tempC;
     return compareNumeric(actual, cond.operator, cond.value);
   }
 
@@ -174,10 +161,7 @@ export function evaluateSingleWeatherCondition(
     if (sample.windSpeedKt === null || !Number.isFinite(sample.windSpeedKt)) {
       return false;
     }
-    const actual =
-      cond.unit === "MPH"
-        ? sample.windSpeedKt * 1.15078
-        : sample.windSpeedKt;
+    const actual = cond.unit === "MPH" ? sample.windSpeedKt * 1.15078 : sample.windSpeedKt;
     return compareNumeric(actual, cond.operator, cond.value);
   }
 
@@ -361,9 +345,7 @@ export function evaluateStationWeatherAlerts(params: {
         if (a.alertType === b.alertType) return 0;
         return a.alertType === "SAFETY" ? -1 : 1;
       });
-    const topSeverity: WeatherAlertType | null = matched.some(
-      (r) => r.alertType === "SAFETY"
-    )
+    const topSeverity: WeatherAlertType | null = matched.some((r) => r.alertType === "SAFETY")
       ? "SAFETY"
       : matched.length > 0
         ? "OPS"
@@ -415,12 +397,7 @@ export function evaluateStationWeatherAlerts(params: {
     const isUpcoming = Boolean(firstUpcoming);
 
     const dismissedActive = advancePhaseAntiFlap(rec, "active", isActive, nowMs);
-    const dismissedUpcoming = advancePhaseAntiFlap(
-      rec,
-      "upcoming",
-      isUpcoming,
-      nowMs
-    );
+    const dismissedUpcoming = advancePhaseAntiFlap(rec, "upcoming", isUpcoming, nowMs);
 
     if (isActive) {
       evaluated.push({
@@ -506,16 +483,10 @@ export function formatSampleReadingsForRule(
       );
     } else if (cond.metric === "GUST") {
       const g = resolveEffectiveGustKt(sample);
-      parts.push(
-        g !== null
-          ? `GUST ${convertKnotsToUnit(g, windUnit)} ${windUnit}`
-          : "GUST NONE"
-      );
+      parts.push(g !== null ? `GUST ${convertKnotsToUnit(g, windUnit)} ${windUnit}` : "GUST NONE");
     } else if (cond.metric === "HUMIDITY") {
       parts.push(
-        sample.humidityPct !== null
-          ? `HUMIDITY ${Math.round(sample.humidityPct)}%`
-          : "HUMIDITY --%"
+        sample.humidityPct !== null ? `HUMIDITY ${Math.round(sample.humidityPct)}%` : "HUMIDITY --%"
       );
     } else {
       const label =

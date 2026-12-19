@@ -1,18 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
-const THIS_FILE = import.meta.url.startsWith("file:")
-  ? fileURLToPath(import.meta.url)
-  : "";
+const THIS_FILE = import.meta.url.startsWith("file:") ? fileURLToPath(import.meta.url) : "";
 const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 const PUBLIC_DIR = join(ROOT, "public");
 const VENDOR_DIR = join(PUBLIC_DIR, "vendor");
@@ -67,8 +58,8 @@ function distToDlGlyph(px, py, size) {
     [0.25, 0.32, 0.31, 0.32],
     [0.25, 0.68, 0.31, 0.68],
     // "L" vertical stem + horizontal foot
-    [0.60, 0.32, 0.60, 0.68],
-    [0.60, 0.68, 0.76, 0.68]
+    [0.6, 0.32, 0.6, 0.68],
+    [0.6, 0.68, 0.76, 0.68]
   ];
 
   let minDist = Infinity;
@@ -79,7 +70,7 @@ function distToDlGlyph(px, py, size) {
 
   // "D" right semicircle centered at (0.31, 0.50) with radius 0.18
   const arcCx = 0.31 * size;
-  const arcCy = 0.50 * size;
+  const arcCy = 0.5 * size;
   const arcRadius = 0.18 * size;
   if (px >= arcCx) {
     const arcDist = Math.abs(Math.hypot(px - arcCx, py - arcCy) - arcRadius);
@@ -119,8 +110,7 @@ export function buildMonogramPng(size) {
 
       // Subtle monochrome inner badge frame (#151f2e fill, #2e3b4e border)
       const inBox = nx >= 0.12 && nx <= 0.88 && ny >= 0.12 && ny <= 0.88;
-      const onBorder =
-        inBox && (nx < 0.14 || nx > 0.86 || ny < 0.14 || ny > 0.86);
+      const onBorder = inBox && (nx < 0.14 || nx > 0.86 || ny < 0.14 || ny > 0.86);
 
       if (inBox) {
         r = 21;
@@ -137,9 +127,7 @@ export function buildMonogramPng(size) {
       const dGlyph = distToDlGlyph(px, py, size);
       if (dGlyph <= strokeHalf + aaWidth) {
         const cov =
-          dGlyph <= strokeHalf - aaWidth
-            ? 1
-            : (strokeHalf + aaWidth - dGlyph) / (2 * aaWidth);
+          dGlyph <= strokeHalf - aaWidth ? 1 : (strokeHalf + aaWidth - dGlyph) / (2 * aaWidth);
         r = Math.round(r + (238 - r) * cov);
         g = Math.round(g + (242 - g) * cov);
         b = Math.round(b + (247 - b) * cov);
@@ -197,8 +185,7 @@ export function ensureAppIcons() {
   for (const t of targets) {
     const dest = join(PUBLIC_DIR, t.file);
     const nextBuf = buildMonogramPng(t.size);
-    const needsWrite =
-      !existsSync(dest) || !readFileSync(dest).equals(nextBuf);
+    const needsWrite = !existsSync(dest) || !readFileSync(dest).equals(nextBuf);
     if (needsWrite) {
       writeFileSync(dest, nextBuf);
       console.log(`Generated monochrome DL placeholder icon -> public/${t.file}`);
@@ -212,9 +199,7 @@ function stageVendorRuntime() {
   const pdfWorkerSrc = join(ROOT, "node_modules/pdfjs-dist/build/pdf.worker.min.mjs");
   const pdfWorkerDest = join(VENDOR_DIR, "pdf.worker.min.mjs");
   if (!existsSync(pdfWorkerSrc)) {
-    throw new Error(
-      `DownLock HUD build failed: required pdf.js worker missing at ${pdfWorkerSrc}`
-    );
+    throw new Error(`DownLock HUD build failed: required pdf.js worker missing at ${pdfWorkerSrc}`);
   }
   copyFileSync(pdfWorkerSrc, pdfWorkerDest);
 }

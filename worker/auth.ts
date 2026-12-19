@@ -44,7 +44,9 @@ export function isAllowedAdminEmail(emailRaw: string, env: WorkerEnv): boolean {
   return matched;
 }
 
-export function resolveDedicatedAdminJwtSecret(env: WorkerEnv):
+export function resolveDedicatedAdminJwtSecret(
+  env: WorkerEnv
+):
   | { readonly ok: true; readonly secret: string }
   | { readonly ok: false; readonly code: string; readonly error: string } {
   const adminSecret = (env.ADMIN_JWT_SECRET ?? "").trim();
@@ -85,12 +87,22 @@ export function evaluateGroupTokenAccess(
       readonly error: string;
     } {
   if (policyMap.unavailable) {
-    return { ok: false, status: 503, code: "AUTH_UNAVAILABLE", error: "CREW POLICY TEMPORARILY UNAVAILABLE" };
+    return {
+      ok: false,
+      status: 503,
+      code: "AUTH_UNAVAILABLE",
+      error: "CREW POLICY TEMPORARILY UNAVAILABLE"
+    };
   }
   const resolvedGroupId = tokenGroupId?.trim().toUpperCase() || policyMap.defaultGroupId;
   const policy = resolvedGroupId ? policyMap.groups[resolvedGroupId] : undefined;
   if (!policy) {
-    return { ok: false, status: 403, code: "CREW_TOKEN_INVALID", error: "INVALID CREW ACCESS TOKEN" };
+    return {
+      ok: false,
+      status: 403,
+      code: "CREW_TOKEN_INVALID",
+      error: "INVALID CREW ACCESS TOKEN"
+    };
   }
   if (policy.status === "SUSPENDED") {
     return { ok: false, status: 403, code: "CREW_GROUP_SUSPENDED", error: "CREW ACCESS SUSPENDED" };
@@ -102,10 +114,25 @@ export function evaluateGroupTokenAccess(
   if (ver === policy.activeVersion) {
     return { ok: true, groupId: policy.groupId, isGrace: false, graceExpiresAt: null };
   }
-  if (policy.graceVersion !== null && ver === policy.graceVersion && policy.graceExpiresAt !== null && nowMs < policy.graceExpiresAt) {
-    return { ok: true, groupId: policy.groupId, isGrace: true, graceExpiresAt: policy.graceExpiresAt };
+  if (
+    policy.graceVersion !== null &&
+    ver === policy.graceVersion &&
+    policy.graceExpiresAt !== null &&
+    nowMs < policy.graceExpiresAt
+  ) {
+    return {
+      ok: true,
+      groupId: policy.groupId,
+      isGrace: true,
+      graceExpiresAt: policy.graceExpiresAt
+    };
   }
-  return { ok: false, status: 403, code: "CREW_TOKEN_REVOKED", error: "CREW QR ROTATED — SCAN UPDATED CREW QR" };
+  return {
+    ok: false,
+    status: 403,
+    code: "CREW_TOKEN_REVOKED",
+    error: "CREW QR ROTATED — SCAN UPDATED CREW QR"
+  };
 }
 
 export async function evaluateUnifiedTenantPolicy(
@@ -227,13 +254,8 @@ export async function verifyCrewRequest(
     };
   }
 
-  const pinnedDeviceId =
-    typeof verified.deviceId === "string" ? verified.deviceId.trim() : "";
-  if (
-    pinnedDeviceId.length < 3 ||
-    typeof verified.exp !== "number" ||
-    nowMs > verified.exp
-  ) {
+  const pinnedDeviceId = typeof verified.deviceId === "string" ? verified.deviceId.trim() : "";
+  if (pinnedDeviceId.length < 3 || typeof verified.exp !== "number" || nowMs > verified.exp) {
     return {
       ok: false,
       status: 403,
@@ -243,12 +265,7 @@ export async function verifyCrewRequest(
   }
 
   if (verified.passId) {
-    const inspect = await getCachedPassInspection(
-      env,
-      verified.passId,
-      pinnedDeviceId,
-      nowMs
-    );
+    const inspect = await getCachedPassInspection(env, verified.passId, pinnedDeviceId, nowMs);
     if (inspect.unavailable) {
       return {
         ok: false,
@@ -277,11 +294,7 @@ export async function verifyCrewRequest(
     const spaceType = verified.spaceType ?? "PERSONAL";
     if (spaceType === "BYOP") {
       const spacePolicy = await getCachedCrewSpacePolicy(env, spaceId, nowMs);
-      const spaceCheck = evaluateSpacePolicyAccess(
-        spacePolicy,
-        verified.spaceVer,
-        nowMs
-      );
+      const spaceCheck = evaluateSpacePolicyAccess(spacePolicy, verified.spaceVer, nowMs);
       if (!spaceCheck.ok) return spaceCheck;
       return {
         ok: true,
@@ -316,12 +329,7 @@ export async function verifyCrewRequest(
     };
   }
 
-  const groupCheck = evaluateGroupTokenAccess(
-    policyMap,
-    verified.g,
-    verified.v,
-    nowMs
-  );
+  const groupCheck = evaluateGroupTokenAccess(policyMap, verified.g, verified.v, nowMs);
   if (!groupCheck.ok) {
     return groupCheck;
   }

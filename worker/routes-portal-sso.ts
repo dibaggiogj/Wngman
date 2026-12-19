@@ -1,4 +1,10 @@
-import { base64UrlDecode, base64UrlEncode, checkEdgeRateLimit, timingSafeEqualStrings, toArrayBuffer } from "./auth";
+import {
+  base64UrlDecode,
+  base64UrlEncode,
+  checkEdgeRateLimit,
+  timingSafeEqualStrings,
+  toArrayBuffer
+} from "./auth";
 import type { PortalOrgDto, PortalUserDto } from "./do-portal";
 import {
   PortalHrdDiscoverSchema,
@@ -50,7 +56,8 @@ interface SsoHandoffCookiePayload {
 }
 
 export function resolveCanonicalPortalOrigin(request: Request, appEnv?: string): string {
-  if ((appEnv ?? "production").trim().toLowerCase() === "production") return "https://downlockhud.app";
+  if ((appEnv ?? "production").trim().toLowerCase() === "production")
+    return "https://downlockhud.app";
   try {
     const reqUrl = new URL(request.url);
     const host = reqUrl.hostname.toLowerCase();
@@ -67,7 +74,13 @@ export const resolveCanonicalSsoCallbackUri = (request: Request, appEnv?: string
   `${resolveCanonicalPortalOrigin(request, appEnv)}/api/portal/auth/sso/callback`;
 
 async function signHmacEnvelope(body: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", toArrayBuffer(new TextEncoder().encode(secret)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    toArrayBuffer(new TextEncoder().encode(secret)),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
   const sig = await crypto.subtle.sign("HMAC", key, toArrayBuffer(new TextEncoder().encode(body)));
   return `${body}.${base64UrlEncode(new Uint8Array(sig))}`;
 }
@@ -77,8 +90,19 @@ async function verifyHmacEnvelope(token: string, secret: string): Promise<string
   if (dot <= 0) return null;
   const body = token.slice(0, dot);
   try {
-    const key = await crypto.subtle.importKey("raw", toArrayBuffer(new TextEncoder().encode(secret)), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-    const ok = await crypto.subtle.verify("HMAC", key, toArrayBuffer(base64UrlDecode(token.slice(dot + 1))), toArrayBuffer(new TextEncoder().encode(body)));
+    const key = await crypto.subtle.importKey(
+      "raw",
+      toArrayBuffer(new TextEncoder().encode(secret)),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const ok = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      toArrayBuffer(base64UrlDecode(token.slice(dot + 1))),
+      toArrayBuffer(new TextEncoder().encode(body))
+    );
     return ok ? body : null;
   } catch {
     return null;
@@ -94,13 +118,26 @@ function readNamedCookie(cookieHeader: string | null, name: string): string {
   return "";
 }
 
-async function sealSsoTxnCookie(payload: SsoTxnCookiePayload, portalJwtSecret: string, aesKey: CryptoKey): Promise<string> {
-  const cipher = await encryptAesGcmAtRest(new TextEncoder().encode(JSON.stringify(payload)), aesKey, buildSsoTxnCookieAad());
+async function sealSsoTxnCookie(
+  payload: SsoTxnCookiePayload,
+  portalJwtSecret: string,
+  aesKey: CryptoKey
+): Promise<string> {
+  const cipher = await encryptAesGcmAtRest(
+    new TextEncoder().encode(JSON.stringify(payload)),
+    aesKey,
+    buildSsoTxnCookieAad()
+  );
   const signed = await signHmacEnvelope(`tx1~${cipher}`, portalJwtSecret);
   return `${SSO_TXN_COOKIE_NAME}=${signed}; HttpOnly; Secure; SameSite=Lax; Path=/api/portal/auth/sso; Max-Age=300`;
 }
 
-async function unsealSsoTxnCookie(cookieHeader: string | null, portalJwtSecret: string, aesKey: CryptoKey, nowMs = Date.now()): Promise<SsoTxnCookiePayload | null> {
+async function unsealSsoTxnCookie(
+  cookieHeader: string | null,
+  portalJwtSecret: string,
+  aesKey: CryptoKey,
+  nowMs = Date.now()
+): Promise<SsoTxnCookiePayload | null> {
   const raw = readNamedCookie(cookieHeader, SSO_TXN_COOKIE_NAME);
   if (!raw) return null;
   const verified = await verifyHmacEnvelope(raw, portalJwtSecret);
@@ -109,38 +146,75 @@ async function unsealSsoTxnCookie(cookieHeader: string | null, portalJwtSecret: 
     const plain = await decryptAesGcmAtRest(verified.slice(4), aesKey, buildSsoTxnCookieAad());
     const p = JSON.parse(new TextDecoder().decode(plain)) as SsoTxnCookiePayload;
     plain.fill(0);
-    if (p.typ !== "portal_sso_txn" || typeof p.exp !== "number" || nowMs > p.exp || !p.state || !p.nonce || !p.codeVerifier || !p.orgId) return null;
+    if (
+      p.typ !== "portal_sso_txn" ||
+      typeof p.exp !== "number" ||
+      nowMs > p.exp ||
+      !p.state ||
+      !p.nonce ||
+      !p.codeVerifier ||
+      !p.orgId
+    )
+      return null;
     return p;
   } catch {
     return null;
   }
 }
 
-async function sealSsoHandoffCookie(payload: SsoHandoffCookiePayload, portalJwtSecret: string): Promise<string> {
+async function sealSsoHandoffCookie(
+  payload: SsoHandoffCookiePayload,
+  portalJwtSecret: string
+): Promise<string> {
   const encoded = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
   const signed = await signHmacEnvelope(`ho1~${encoded}`, portalJwtSecret);
   return `${SSO_HANDOFF_COOKIE_NAME}=${signed}; HttpOnly; Secure; SameSite=Lax; Path=/api/portal/auth/sso; Max-Age=60`;
 }
 
-async function unsealSsoHandoffCookie(cookieHeader: string | null, portalJwtSecret: string, nowMs = Date.now()): Promise<SsoHandoffCookiePayload | null> {
+async function unsealSsoHandoffCookie(
+  cookieHeader: string | null,
+  portalJwtSecret: string,
+  nowMs = Date.now()
+): Promise<SsoHandoffCookiePayload | null> {
   const raw = readNamedCookie(cookieHeader, SSO_HANDOFF_COOKIE_NAME);
   if (!raw) return null;
   const verified = await verifyHmacEnvelope(raw, portalJwtSecret);
   if (!verified || !verified.startsWith("ho1~")) return null;
   try {
-    const p = JSON.parse(new TextDecoder().decode(base64UrlDecode(verified.slice(4)))) as SsoHandoffCookiePayload;
-    if (p.typ !== "portal_sso_handoff" || typeof p.exp !== "number" || nowMs > p.exp || !p.ticketId || !p.orgId) return null;
+    const p = JSON.parse(
+      new TextDecoder().decode(base64UrlDecode(verified.slice(4)))
+    ) as SsoHandoffCookiePayload;
+    if (
+      p.typ !== "portal_sso_handoff" ||
+      typeof p.exp !== "number" ||
+      nowMs > p.exp ||
+      !p.ticketId ||
+      !p.orgId
+    )
+      return null;
     return p;
   } catch {
     return null;
   }
 }
 
-const clearSsoTxnCookie = (): string => `${SSO_TXN_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/api/portal/auth/sso; Max-Age=0`;
-const clearSsoHandoffCookie = (): string => `${SSO_HANDOFF_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/api/portal/auth/sso; Max-Age=0`;
+const clearSsoTxnCookie = (): string =>
+  `${SSO_TXN_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/api/portal/auth/sso; Max-Age=0`;
+const clearSsoHandoffCookie = (): string =>
+  `${SSO_HANDOFF_COOKIE_NAME}=; HttpOnly; Secure; SameSite=Lax; Path=/api/portal/auth/sso; Max-Age=0`;
 
-const errorJsonWithCookie = (error: string, code: string, status: number, cookie: string, request: Request, appEnv?: string): Response =>
-  tagObservedErrorResponse(jsonResponse({ error, code }, status, request, appEnv, { "Set-Cookie": cookie }), code);
+const errorJsonWithCookie = (
+  error: string,
+  code: string,
+  status: number,
+  cookie: string,
+  request: Request,
+  appEnv?: string
+): Response =>
+  tagObservedErrorResponse(
+    jsonResponse({ error, code }, status, request, appEnv, { "Set-Cookie": cookie }),
+    code
+  );
 
 export async function handlePortalPublicSsoRoutes(
   path: string,
@@ -153,55 +227,119 @@ export async function handlePortalPublicSsoRoutes(
 
   if (path === "/api/portal/auth/discover" && request.method === "POST") {
     if (!checkEdgeRateLimit(`portal-hrd:${ip}`, 20, 60_000)) {
-      return errorJson("TOO MANY DISCOVERY REQUESTS — WAIT 1 MINUTE", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "TOO MANY DISCOVERY REQUESTS — WAIT 1 MINUTE",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
     const parsed = PortalHrdDiscoverSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorJson("ENTER A VALID CORPORATE EMAIL ADDRESS", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson(
+        "ENTER A VALID CORPORATE EMAIL ADDRESS",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
     const stub = getAdminDoStub(env);
     const doRes = await stub.fetch("https://internal/portal/sso-public/discover", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: parsed.data.email })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: parsed.data.email })
     });
-    const doJson = (await doRes.json()) as { ok: boolean; mode: "password_totp" | "sso_optional" | "sso_required"; ssoRequired: boolean; orgId?: string };
+    const doJson = (await doRes.json()) as {
+      ok: boolean;
+      mode: "password_totp" | "sso_optional" | "sso_required";
+      ssoRequired: boolean;
+      orgId?: string;
+    };
     const ssoLoginPath = doJson.orgId
       ? `/api/portal/auth/sso/login?orgId=${encodeURIComponent(doJson.orgId)}&loginHint=${encodeURIComponent(parsed.data.email)}`
       : undefined;
-    return jsonResponse({ ...doJson, ...(ssoLoginPath ? { ssoLoginPath } : {}) }, 200, request, env.APP_ENV);
+    return jsonResponse(
+      { ...doJson, ...(ssoLoginPath ? { ssoLoginPath } : {}) },
+      200,
+      request,
+      env.APP_ENV
+    );
   }
 
-  if ((path === "/api/portal/auth/sso/login" || path === "/api/portal/auth/sso/start") && request.method === "GET") {
+  if (
+    (path === "/api/portal/auth/sso/login" || path === "/api/portal/auth/sso/start") &&
+    request.method === "GET"
+  ) {
     if (!checkEdgeRateLimit(`portal-sso-start:${ip}`, 20, 60_000)) {
-      return errorJson("TOO MANY SSO LOGIN ATTEMPTS — WAIT 1 MINUTE", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "TOO MANY SSO LOGIN ATTEMPTS — WAIT 1 MINUTE",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
     const secretCheck = resolveDedicatedPortalJwtSecret(env);
-    if (!secretCheck.ok) return errorJson(secretCheck.error, secretCheck.code, 503, request, env.APP_ENV);
+    if (!secretCheck.ok)
+      return errorJson(secretCheck.error, secretCheck.code, 503, request, env.APP_ENV);
     const keyRes = await resolveSsoEncryptionKey(env);
     if (!keyRes.ok) return errorJson(keyRes.error, keyRes.code, 503, request, env.APP_ENV);
 
     const parsed = PortalSsoStartQuerySchema.safeParse({
       orgId: url.searchParams.get("orgId") ?? "",
-      ...(url.searchParams.get("loginHint") ? { loginHint: url.searchParams.get("loginHint") } : {}),
+      ...(url.searchParams.get("loginHint")
+        ? { loginHint: url.searchParams.get("loginHint") }
+        : {}),
       ...(url.searchParams.get("ttlHours") ? { ttlHours: url.searchParams.get("ttlHours") } : {})
     });
-    if (!parsed.success) return errorJson("INVALID SSO ORGANIZATION PARAMETERS", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson(
+        "INVALID SSO ORGANIZATION PARAMETERS",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
 
     const stub = getAdminDoStub(env);
     const rtRes = await stub.fetch("https://internal/portal/sso-public/runtime", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: parsed.data.orgId })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: parsed.data.orgId })
     });
-    const rtJson = (await rtRes.json()) as { ok?: boolean; issuerUrl?: string; clientId?: string; error?: string; code?: string };
+    const rtJson = (await rtRes.json()) as {
+      ok?: boolean;
+      issuerUrl?: string;
+      clientId?: string;
+      error?: string;
+      code?: string;
+    };
     if (!rtRes.ok || !rtJson.ok || !rtJson.issuerUrl || !rtJson.clientId) {
-      return errorJson(rtJson.error ?? "ENTERPRISE SSO NOT ENABLED", rtJson.code ?? "SSO_NOT_ENABLED", rtRes.status, request, env.APP_ENV);
+      return errorJson(
+        rtJson.error ?? "ENTERPRISE SSO NOT ENABLED",
+        rtJson.code ?? "SSO_NOT_ENABLED",
+        rtRes.status,
+        request,
+        env.APP_ENV
+      );
     }
 
     const discRes = await fetchOidcDiscovery(rtJson.issuerUrl);
-    if (!discRes.ok) return errorJson(discRes.error, discRes.code, discRes.status, request, env.APP_ENV);
+    if (!discRes.ok)
+      return errorJson(discRes.error, discRes.code, discRes.status, request, env.APP_ENV);
 
     const pkce = await createOidcPkceTransaction();
     const redirectUri = resolveCanonicalSsoCallbackUri(request, env.APP_ENV);
     const txnCookie = await sealSsoTxnCookie(
       {
-        typ: "portal_sso_txn", state: pkce.state, nonce: pkce.nonce, codeVerifier: pkce.codeVerifier,
-        orgId: parsed.data.orgId, ttlHours: parsed.data.ttlHours ?? 4, exp: Date.now() + OIDC_TXN_TTL_MS
+        typ: "portal_sso_txn",
+        state: pkce.state,
+        nonce: pkce.nonce,
+        codeVerifier: pkce.codeVerifier,
+        orgId: parsed.data.orgId,
+        ttlHours: parsed.data.ttlHours ?? 4,
+        exp: Date.now() + OIDC_TXN_TTL_MS
       },
       secretCheck.secret,
       keyRes.key
@@ -250,32 +388,61 @@ export async function handlePortalPublicSsoRoutes(
       return errorJsonWithCookie(error, code, status, clearSsoTxnCookie(), request, env.APP_ENV);
     };
 
-    if (!checkEdgeRateLimit(`portal-sso-cb:${ip}`, 20, 60_000)) return failCallback("TOO MANY SSO CALLBACK ATTEMPTS", "RATE_LIMITED", 429);
+    if (!checkEdgeRateLimit(`portal-sso-cb:${ip}`, 20, 60_000))
+      return failCallback("TOO MANY SSO CALLBACK ATTEMPTS", "RATE_LIMITED", 429);
     const secretCheck = resolveDedicatedPortalJwtSecret(env);
     if (!secretCheck.ok) return failCallback(secretCheck.error, secretCheck.code, 503);
     const keyRes = await resolveSsoEncryptionKey(env);
     if (!keyRes.ok) return failCallback(keyRes.error, keyRes.code, 503);
 
-    if (url.searchParams.get("error")) return failCallback("IDENTITY PROVIDER DENIED SIGN-IN", "OIDC_IDP_DENIED", 403);
+    if (url.searchParams.get("error"))
+      return failCallback("IDENTITY PROVIDER DENIED SIGN-IN", "OIDC_IDP_DENIED", 403);
     const code = (url.searchParams.get("code") ?? "").trim();
     const state = (url.searchParams.get("state") ?? "").trim();
     if (!code || code.length > 2048 || state.length < 16 || state.length > 256) {
-      return failCallback("MISSING OR INVALID OIDC AUTHORIZATION PARAMETERS", "OIDC_CALLBACK_INVALID", 400);
+      return failCallback(
+        "MISSING OR INVALID OIDC AUTHORIZATION PARAMETERS",
+        "OIDC_CALLBACK_INVALID",
+        400
+      );
     }
 
-    const txn = await unsealSsoTxnCookie(request.headers.get("Cookie"), secretCheck.secret, keyRes.key);
+    const txn = await unsealSsoTxnCookie(
+      request.headers.get("Cookie"),
+      secretCheck.secret,
+      keyRes.key
+    );
     if (!txn || !timingSafeEqualStrings(state, txn.state)) {
-      return failCallback("SSO STATE EXPIRED OR TAMPERED — START SIGN-IN AGAIN", "OIDC_STATE_INVALID", 403);
+      return failCallback(
+        "SSO STATE EXPIRED OR TAMPERED — START SIGN-IN AGAIN",
+        "OIDC_STATE_INVALID",
+        403
+      );
     }
 
     const stub = getAdminDoStub(env);
     const rtRes = await stub.fetch("https://internal/portal/sso-public/runtime", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId: txn.orgId })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: txn.orgId })
     });
     const rtJson = (await rtRes.json()) as {
-      ok?: boolean; issuerUrl?: string; clientId?: string; clientSecret?: string; verifiedDomains?: readonly string[]; error?: string; code?: string;
+      ok?: boolean;
+      issuerUrl?: string;
+      clientId?: string;
+      clientSecret?: string;
+      verifiedDomains?: readonly string[];
+      error?: string;
+      code?: string;
     };
-    if (!rtRes.ok || !rtJson.ok || !rtJson.issuerUrl || !rtJson.clientId || !rtJson.clientSecret || !rtJson.verifiedDomains) {
+    if (
+      !rtRes.ok ||
+      !rtJson.ok ||
+      !rtJson.issuerUrl ||
+      !rtJson.clientId ||
+      !rtJson.clientSecret ||
+      !rtJson.verifiedDomains
+    ) {
       return failCallback(rtJson.error ?? "SSO NOT ENABLED", rtJson.code ?? "SSO_NOT_ENABLED", 403);
     }
 
@@ -283,28 +450,53 @@ export async function handlePortalPublicSsoRoutes(
     if (!discRes.ok) return failCallback(discRes.error, discRes.code, discRes.status);
 
     const tokRes = await exchangeAuthorizationCodePkce({
-      tokenEndpoint: discRes.discovery.tokenEndpoint, clientId: rtJson.clientId, clientSecret: rtJson.clientSecret,
-      code, codeVerifier: txn.codeVerifier, redirectUri: resolveCanonicalSsoCallbackUri(request, env.APP_ENV)
+      tokenEndpoint: discRes.discovery.tokenEndpoint,
+      clientId: rtJson.clientId,
+      clientSecret: rtJson.clientSecret,
+      code,
+      codeVerifier: txn.codeVerifier,
+      redirectUri: resolveCanonicalSsoCallbackUri(request, env.APP_ENV)
     });
     if (!tokRes.ok) return failCallback(tokRes.error, tokRes.code, tokRes.status);
 
     const verified = await verifyOidcIdTokenAndExtractIdentity({
-      idToken: tokRes.idToken, orgId: txn.orgId, issuerUrl: discRes.discovery.issuer, jwksUri: discRes.discovery.jwksUri,
-      clientId: rtJson.clientId, expectedNonce: txn.nonce, verifiedDomains: rtJson.verifiedDomains
+      idToken: tokRes.idToken,
+      orgId: txn.orgId,
+      issuerUrl: discRes.discovery.issuer,
+      jwksUri: discRes.discovery.jwksUri,
+      clientId: rtJson.clientId,
+      expectedNonce: txn.nonce,
+      verifiedDomains: rtJson.verifiedDomains
     });
     if (!verified.ok) return failCallback(verified.error, verified.code, verified.status);
 
     const doneRes = await stub.fetch("https://internal/portal/sso-public/complete-login", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orgId: txn.orgId, ttlHours: txn.ttlHours, identity: verified })
     });
-    const doneJson = (await doneRes.json()) as { ok?: boolean; ticketId?: string; exp?: number; error?: string; code?: string };
+    const doneJson = (await doneRes.json()) as {
+      ok?: boolean;
+      ticketId?: string;
+      exp?: number;
+      error?: string;
+      code?: string;
+    };
     if (!doneRes.ok || !doneJson.ok || !doneJson.ticketId || !doneJson.exp) {
-      return failCallback(doneJson.error ?? "SSO SIGN-IN REJECTED", doneJson.code ?? "PORTAL_USER_NOT_INVITED", doneRes.status);
+      return failCallback(
+        doneJson.error ?? "SSO SIGN-IN REJECTED",
+        doneJson.code ?? "PORTAL_USER_NOT_INVITED",
+        doneRes.status
+      );
     }
 
     const handoffCookie = await sealSsoHandoffCookie(
-      { typ: "portal_sso_handoff", ticketId: doneJson.ticketId, orgId: txn.orgId, exp: doneJson.exp },
+      {
+        typ: "portal_sso_handoff",
+        ticketId: doneJson.ticketId,
+        orgId: txn.orgId,
+        exp: doneJson.exp
+      },
       secretCheck.secret
     );
     const headers = new Headers({
@@ -323,25 +515,48 @@ export async function handlePortalPublicSsoRoutes(
       return errorJson("TOO MANY SSO EXCHANGE REQUESTS", "RATE_LIMITED", 429, request, env.APP_ENV);
     }
     const secretCheck = resolveDedicatedPortalJwtSecret(env);
-    if (!secretCheck.ok) return errorJson(secretCheck.error, secretCheck.code, 503, request, env.APP_ENV);
+    if (!secretCheck.ok)
+      return errorJson(secretCheck.error, secretCheck.code, 503, request, env.APP_ENV);
 
     const handoff = await unsealSsoHandoffCookie(request.headers.get("Cookie"), secretCheck.secret);
     if (!handoff) {
-      return errorJsonWithCookie("SSO HANDOFF EXPIRED OR INVALID", "OIDC_HANDOFF_EXPIRED", 403, clearSsoHandoffCookie(), request, env.APP_ENV);
+      return errorJsonWithCookie(
+        "SSO HANDOFF EXPIRED OR INVALID",
+        "OIDC_HANDOFF_EXPIRED",
+        403,
+        clearSsoHandoffCookie(),
+        request,
+        env.APP_ENV
+      );
     }
     const stub = getAdminDoStub(env);
     const exRes = await stub.fetch("https://internal/portal/sso-public/exchange-handoff", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ticketId: handoff.ticketId, orgId: handoff.orgId })
     });
     const exJson = (await exRes.json()) as {
-      ok?: boolean; user?: PortalUserDto; org?: PortalOrgDto; ttlHours?: number; error?: string; code?: string;
+      ok?: boolean;
+      user?: PortalUserDto;
+      org?: PortalOrgDto;
+      ttlHours?: number;
+      error?: string;
+      code?: string;
     };
     if (!exRes.ok || !exJson.ok || !exJson.user || !exJson.org) {
-      return errorJsonWithCookie(exJson.error ?? "SSO HANDOFF EXPIRED", exJson.code ?? "OIDC_HANDOFF_EXPIRED", exRes.status, clearSsoHandoffCookie(), request, env.APP_ENV);
+      return errorJsonWithCookie(
+        exJson.error ?? "SSO HANDOFF EXPIRED",
+        exJson.code ?? "OIDC_HANDOFF_EXPIRED",
+        exRes.status,
+        clearSsoHandoffCookie(),
+        request,
+        env.APP_ENV
+      );
     }
     const minted = await mintPortalSessionToken({
-      user: exJson.user, secret: secretCheck.secret, appEnv: env.APP_ENV,
+      user: exJson.user,
+      secret: secretCheck.secret,
+      appEnv: env.APP_ENV,
       ...(exJson.ttlHours ? { ttlHours: exJson.ttlHours } : {})
     });
     const headers = new Headers({
@@ -351,7 +566,13 @@ export async function handlePortalPublicSsoRoutes(
     });
     headers.append("Set-Cookie", clearSsoHandoffCookie());
     return new Response(
-      JSON.stringify({ ok: true, portalToken: minted.portalToken, expiresAt: minted.expiresAt, user: exJson.user, org: exJson.org }),
+      JSON.stringify({
+        ok: true,
+        portalToken: minted.portalToken,
+        expiresAt: minted.expiresAt,
+        user: exJson.user,
+        org: exJson.org
+      }),
       { status: 200, headers }
     );
   }
@@ -369,63 +590,130 @@ export async function handlePortalAdminSsoRoutes(params: {
   const { path, request, env, stub, user } = params;
   if (!path.startsWith("/api/portal/sso/")) return null;
   if (user.role !== "ORG_ADMIN") {
-    return errorJson("ORG_ADMIN ROLE REQUIRED FOR ENTERPRISE SSO", "PORTAL_ROLE_FORBIDDEN", 403, request, env.APP_ENV);
+    return errorJson(
+      "ORG_ADMIN ROLE REQUIRED FOR ENTERPRISE SSO",
+      "PORTAL_ROLE_FORBIDDEN",
+      403,
+      request,
+      env.APP_ENV
+    );
   }
 
-  const relayDo = async (doPath: string, method: string, payload: Record<string, unknown>): Promise<Response> => {
+  const relayDo = async (
+    doPath: string,
+    method: string,
+    payload: Record<string, unknown>
+  ): Promise<Response> => {
     const r = await stub.fetch(`https://internal${doPath}`, {
-      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user.userId, ...payload })
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: user.userId, ...payload })
     });
     const data = (await r.json().catch(() => ({}))) as { error?: string; code?: string };
-    if (!r.ok) return errorJson(data.error ?? "SSO OPERATION FAILED", data.code ?? "BAD_REQUEST", r.status, request, env.APP_ENV);
+    if (!r.ok)
+      return errorJson(
+        data.error ?? "SSO OPERATION FAILED",
+        data.code ?? "BAD_REQUEST",
+        r.status,
+        request,
+        env.APP_ENV
+      );
     return jsonResponse(data, 200, request, env.APP_ENV);
   };
 
-  if (path === "/api/portal/sso/config" && request.method === "GET") return relayDo("/portal/sso/config", "POST", {});
+  if (path === "/api/portal/sso/config" && request.method === "GET")
+    return relayDo("/portal/sso/config", "POST", {});
 
   if (path === "/api/portal/sso/config" && request.method === "PUT") {
     const parsed = PortalSsoConfigUpdateSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorJson("INVALID SSO CONFIGURATION PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson(
+        "INVALID SSO CONFIGURATION PAYLOAD",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
     return relayDo("/portal/sso/config", "PUT", parsed.data);
   }
 
   if (path === "/api/portal/sso/domains/challenge" && request.method === "POST") {
     const parsed = PortalSsoDomainSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorJson("INVALID CORPORATE DOMAIN", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson("INVALID CORPORATE DOMAIN", "BAD_REQUEST", 400, request, env.APP_ENV);
     return relayDo("/portal/sso/domains/challenge", "POST", parsed.data);
   }
 
   if (path === "/api/portal/sso/domains/verify" && request.method === "POST") {
     if (!checkEdgeRateLimit(`portal-sso-dns:${user.orgId}`, 15, 60_000)) {
-      return errorJson("DNS VERIFICATION RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "DNS VERIFICATION RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
     const parsed = PortalSsoDomainSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorJson("INVALID CORPORATE DOMAIN", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson("INVALID CORPORATE DOMAIN", "BAD_REQUEST", 400, request, env.APP_ENV);
 
     const lookupRes = await stub.fetch("https://internal/portal/sso/domains/pending-lookup", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user.userId, domain: parsed.data.domain })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: user.userId, domain: parsed.data.domain })
     });
-    const lookupJson = (await lookupRes.json()) as { ok?: boolean; challenge?: OrgSsoPendingDomainDto; error?: string; code?: string };
+    const lookupJson = (await lookupRes.json()) as {
+      ok?: boolean;
+      challenge?: OrgSsoPendingDomainDto;
+      error?: string;
+      code?: string;
+    };
     if (!lookupRes.ok || !lookupJson.ok || !lookupJson.challenge) {
-      return errorJson(lookupJson.error ?? "DOMAIN CHALLENGE NOT FOUND", lookupJson.code ?? "CHALLENGE_NOT_FOUND", lookupRes.status, request, env.APP_ENV);
+      return errorJson(
+        lookupJson.error ?? "DOMAIN CHALLENGE NOT FOUND",
+        lookupJson.code ?? "CHALLENGE_NOT_FOUND",
+        lookupRes.status,
+        request,
+        env.APP_ENV
+      );
     }
-    const doh = await verifyDnsTxtChallengeViaDoh(lookupJson.challenge.domain, lookupJson.challenge.txtValue);
+    const doh = await verifyDnsTxtChallengeViaDoh(
+      lookupJson.challenge.domain,
+      lookupJson.challenge.txtValue
+    );
     if (!doh.ok) return errorJson(doh.error, doh.code, doh.status, request, env.APP_ENV);
-    return relayDo("/portal/sso/domains/mark-verified", "POST", { domain: lookupJson.challenge.domain });
+    return relayDo("/portal/sso/domains/mark-verified", "POST", {
+      domain: lookupJson.challenge.domain
+    });
   }
 
   if (path === "/api/portal/sso/domains/remove" && request.method === "POST") {
     const parsed = PortalSsoDomainSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorJson("INVALID CORPORATE DOMAIN", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson("INVALID CORPORATE DOMAIN", "BAD_REQUEST", 400, request, env.APP_ENV);
     return relayDo("/portal/sso/domains/remove", "POST", parsed.data);
   }
 
   if (path === "/api/portal/sso/test-connection" && request.method === "POST") {
     if (!checkEdgeRateLimit(`portal-sso-test:${user.orgId}`, 10, 60_000)) {
-      return errorJson("SSO CONNECTION TEST RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "SSO CONNECTION TEST RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
     const parsed = PortalSsoTestConnectionSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return errorJson("ENTER VALID HTTPS ISSUER URL AND CLIENT ID", "BAD_REQUEST", 400, request, env.APP_ENV);
+    if (!parsed.success)
+      return errorJson(
+        "ENTER VALID HTTPS ISSUER URL AND CLIENT ID",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
 
     const disc = await fetchOidcDiscovery(parsed.data.issuerUrl, Date.now(), true);
     if (!disc.ok) return errorJson(disc.error, disc.code, disc.status, request, env.APP_ENV);
@@ -439,18 +727,45 @@ export async function handlePortalAdminSsoRoutes(params: {
       if (rsa || ec) usableKeyCount += 1;
     }
     if (usableKeyCount === 0) {
-      return errorJson("JWKS CONTAINS NO VALID RS256 (>= 2048-BIT) OR ES256 (P-256) PUBLIC SIGNING KEYS", "OIDC_JWK_INVALID", 400, request, env.APP_ENV);
+      return errorJson(
+        "JWKS CONTAINS NO VALID RS256 (>= 2048-BIT) OR ES256 (P-256) PUBLIC SIGNING KEYS",
+        "OIDC_JWK_INVALID",
+        400,
+        request,
+        env.APP_ENV
+      );
     }
     const recRes = await stub.fetch("https://internal/portal/sso/record-test", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user.userId, ...parsed.data })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: user.userId, ...parsed.data })
     });
-    const recJson = (await recRes.json()) as { ok?: boolean; sso?: unknown; error?: string; code?: string };
+    const recJson = (await recRes.json()) as {
+      ok?: boolean;
+      sso?: unknown;
+      error?: string;
+      code?: string;
+    };
     if (!recRes.ok || !recJson.ok) {
-      return errorJson(recJson.error ?? "TEST RECORD FAILED", recJson.code ?? "BAD_REQUEST", recRes.status, request, env.APP_ENV);
+      return errorJson(
+        recJson.error ?? "TEST RECORD FAILED",
+        recJson.code ?? "BAD_REQUEST",
+        recRes.status,
+        request,
+        env.APP_ENV
+      );
     }
     return jsonResponse(
-      { ok: true, issuer: disc.discovery.issuer, jwksKeyCount: usableKeyCount, supportedAlgs: disc.discovery.supportedAlgs, sso: recJson.sso },
-      200, request, env.APP_ENV
+      {
+        ok: true,
+        issuer: disc.discovery.issuer,
+        jwksKeyCount: usableKeyCount,
+        supportedAlgs: disc.discovery.supportedAlgs,
+        sso: recJson.sso
+      },
+      200,
+      request,
+      env.APP_ENV
     );
   }
 

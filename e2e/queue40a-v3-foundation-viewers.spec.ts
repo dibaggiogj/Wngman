@@ -22,7 +22,12 @@ function rectsOverlap2D(
   b: { left: number; right: number; top: number; bottom: number },
   tol = 0.75
 ): boolean {
-  return a.left < b.right - tol && a.right > b.left + tol && a.top < b.bottom - tol && a.bottom > b.top + tol;
+  return (
+    a.left < b.right - tol &&
+    a.right > b.left + tol &&
+    a.top < b.bottom - tol &&
+    a.bottom > b.top + tol
+  );
 }
 
 async function setAppTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
@@ -36,7 +41,13 @@ async function setVisualViewportHeight(page: Page, height: number): Promise<void
   await page.evaluate((h) => {
     Object.defineProperty(window, "visualViewport", {
       configurable: true,
-      value: { height: h, width: window.innerWidth, offsetTop: 0, addEventListener: () => {}, removeEventListener: () => {} }
+      value: {
+        height: h,
+        width: window.innerWidth,
+        offsetTop: 0,
+        addEventListener: () => {},
+        removeEventListener: () => {}
+      }
     });
     window.dispatchEvent(new Event("resize"));
   }, height);
@@ -131,7 +142,9 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await mockCrewAndVoiceApis(page);
     await page.setViewportSize({ width: 747, height: 384 });
     await page.goto("/");
-    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("interactive-widget=resizes-content");
+    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain(
+      "interactive-widget=resizes-content"
+    );
     await unlockProfileWith737(page);
     await page.click("#rail-btn-lobbies");
     await page.fill("#inp-lobbies-backup-code", "DL-1200-TEST");
@@ -147,8 +160,24 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
         data: JSON.stringify({
           type: "roster",
           roster: [
-            { clientId: "ccli_self", deviceId: "dev_self", name: "SMITH J.", voiceJoined: false, talking: false, sfuSessionId: "", audioTrackName: "" },
-            { clientId: "peer_cli_1", deviceId: "peer_dev_1", name: "JONES M", voiceJoined: true, talking: true, sfuSessionId: "sfu_peer", audioTrackName: "t1" }
+            {
+              clientId: "ccli_self",
+              deviceId: "dev_self",
+              name: "SMITH J.",
+              voiceJoined: false,
+              talking: false,
+              sfuSessionId: "",
+              audioTrackName: ""
+            },
+            {
+              clientId: "peer_cli_1",
+              deviceId: "peer_dev_1",
+              name: "JONES M",
+              voiceJoined: true,
+              talking: true,
+              sfuSessionId: "sfu_peer",
+              audioTrackName: "t1"
+            }
           ]
         })
       });
@@ -162,8 +191,15 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await setVisualViewportHeight(page, 220);
     const kbComms = await page.evaluate(() => {
       const root = document.documentElement;
-      const inpR = document.querySelector<HTMLInputElement>("#page-comms .comms-input-row input")!.getBoundingClientRect();
-      return { vvh: root.style.getPropertyValue("--vvh"), inset: root.style.getPropertyValue("--vv-kb-inset"), kbClass: root.classList.contains("is-soft-kb-open"), inpBottom: inpR.bottom };
+      const inpR = document
+        .querySelector<HTMLInputElement>("#page-comms .comms-input-row input")!
+        .getBoundingClientRect();
+      return {
+        vvh: root.style.getPropertyValue("--vvh"),
+        inset: root.style.getPropertyValue("--vv-kb-inset"),
+        kbClass: root.classList.contains("is-soft-kb-open"),
+        inpBottom: inpR.bottom
+      };
     });
     expect(kbComms.vvh).toBe("220px");
     expect(kbComms.inset).toBe("164px");
@@ -185,7 +221,15 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     for (const theme of THEMES) {
       await setAppTheme(page, theme);
       const railCheck = await page.evaluate(() => {
-        const ids = ["rail-btn-home", "btn-rail-ac-dropdown", "rail-btn-lobbies", "rail-btn-library", "rail-btn-weather", "rail-btn-profile", "btn-rail-sync"];
+        const ids = [
+          "rail-btn-home",
+          "btn-rail-ac-dropdown",
+          "rail-btn-lobbies",
+          "rail-btn-library",
+          "rail-btn-weather",
+          "rail-btn-profile",
+          "btn-rail-sync"
+        ];
         const rects = ids.map((id) => {
           const r = document.getElementById(id)!.getBoundingClientRect();
           return { id, top: r.top, bottom: r.bottom };
@@ -216,11 +260,15 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await page.mouse.down();
     await expect(page.locator("#dictation-hud-card")).toBeVisible();
     await page.evaluate(() => {
-      (window as unknown as TestWindowHooks).__lastSpeechRec?.pushText("inspect left engine fan cowl latch");
+      (window as unknown as TestWindowHooks).__lastSpeechRec?.pushText(
+        "inspect left engine fan cowl latch"
+      );
     });
     const hudGeo = await page.evaluate(() => {
       const c = document.getElementById("dictation-hud-card")!.getBoundingClientRect();
-      const m = document.querySelector<HTMLElement>("#page-home .btn-notepad-mic")!.getBoundingClientRect();
+      const m = document
+        .querySelector<HTMLElement>("#page-home .btn-notepad-mic")!
+        .getBoundingClientRect();
       return {
         cardRect: { left: c.left, right: c.right, top: c.top, bottom: c.bottom, height: c.height },
         micRect: { left: m.left, right: m.right, top: m.top, bottom: m.bottom }
@@ -259,8 +307,12 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await page.click("#btn-shift-board-cam");
     await expect(page.locator(".cam-shutter-btn")).toBeVisible();
     const camGeo = await page.evaluate(() => {
-      const closeR = document.querySelector<HTMLElement>(".cam-bar-left .cam-close-btn")!.getBoundingClientRect();
-      const shutterR = document.querySelector<HTMLElement>(".cam-bar-center .cam-shutter-btn")!.getBoundingClientRect();
+      const closeR = document
+        .querySelector<HTMLElement>(".cam-bar-left .cam-close-btn")!
+        .getBoundingClientRect();
+      const shutterR = document
+        .querySelector<HTMLElement>(".cam-bar-center .cam-shutter-btn")!
+        .getBoundingClientRect();
       const rightR = document.querySelector<HTMLElement>(".cam-bar-right")!.getBoundingClientRect();
       return {
         vw: window.innerWidth,
@@ -281,17 +333,31 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await expect(photoModal.locator(".modal-title")).toHaveText("BOARD PHOTO 1");
     await expect(photoModal.locator("#btn-photo-viewer-markup")).toContainText("MARKUP");
 
-    const viewSels = ["#btn-photo-viewer-markup", "#btn-photo-viewer-stamp", '.photo-viewer-actions button[aria-label="SAVE PHOTO"]', '.photo-viewer-actions button[aria-label="FULL SCREEN"]', ".photo-viewer-del-btn"];
+    const viewSels = [
+      "#btn-photo-viewer-markup",
+      "#btn-photo-viewer-stamp",
+      '.photo-viewer-actions button[aria-label="SAVE PHOTO"]',
+      '.photo-viewer-actions button[aria-label="FULL SCREEN"]',
+      ".photo-viewer-del-btn"
+    ];
     for (const sel of viewSels) {
       await expectTouch44InViewport(page, photoModal.locator(sel), `View ${sel}`);
     }
-    await expect(photoModal.locator('.photo-viewer-actions button[aria-label="SHARE PHOTO"]')).toHaveCount(0);
+    await expect(
+      photoModal.locator('.photo-viewer-actions button[aria-label="SHARE PHOTO"]')
+    ).toHaveCount(0);
 
     await page.click("#btn-photo-viewer-stamp");
-    await expect(page.locator("#photo-viewer-stamp-preview")).toHaveText(/^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(page.locator("#photo-viewer-stamp-preview")).toHaveText(
+      /^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
+    );
     const pvLayout = await page.evaluate(() => {
-      const stage = document.querySelector<HTMLElement>(".photo-viewer-stage")!.getBoundingClientRect();
-      const rail = document.querySelector<HTMLElement>(".photo-viewer-rail")!.getBoundingClientRect();
+      const stage = document
+        .querySelector<HTMLElement>(".photo-viewer-stage")!
+        .getBoundingClientRect();
+      const rail = document
+        .querySelector<HTMLElement>(".photo-viewer-rail")!
+        .getBoundingClientRect();
       const stamp = document.getElementById("photo-viewer-stamp-preview")!;
       return {
         stageRight: stage.right,
@@ -312,7 +378,15 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     // Active MARKUP Mode right vertical control rail inside 747x384
     await page.click("#btn-photo-viewer-markup");
     await expect(page.locator(".photo-markup-canvas")).toBeVisible();
-    const markupIds = ["#btn-markup-tool-arrow", "#btn-markup-tool-circle", "#btn-markup-tool-freehand", "#btn-markup-color", "#btn-markup-cancel", "#btn-markup-undo", "#btn-markup-save"];
+    const markupIds = [
+      "#btn-markup-tool-arrow",
+      "#btn-markup-tool-circle",
+      "#btn-markup-tool-freehand",
+      "#btn-markup-color",
+      "#btn-markup-cancel",
+      "#btn-markup-undo",
+      "#btn-markup-save"
+    ];
     for (const id of markupIds) {
       await expectTouch44InViewport(page, page.locator(id), `Markup ${id}`);
     }
@@ -330,8 +404,12 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
       const parentBg = getComputedStyle(overlays[0]!).backgroundColor;
       const topOverlay = overlays[overlays.length - 1]!;
       const body = topOverlay.querySelector<HTMLElement>(".modal-body")!;
-      const qrBox = topOverlay.querySelector<HTMLElement>(".qr-canvas-wrap")!.getBoundingClientRect();
-      const railBox = topOverlay.querySelector<HTMLElement>(".qr-share-rail")!.getBoundingClientRect();
+      const qrBox = topOverlay
+        .querySelector<HTMLElement>(".qr-canvas-wrap")!
+        .getBoundingClientRect();
+      const railBox = topOverlay
+        .querySelector<HTMLElement>(".qr-share-rail")!
+        .getBoundingClientRect();
       const footer = topOverlay.querySelector<HTMLElement>(":scope > .modal-box > .modal-footer");
       return {
         overlayCount: overlays.length,
@@ -350,8 +428,16 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     expect(qrShareCheck.qrBottom).toBeLessThanOrEqual(qrShareCheck.vh);
     expect(qrShareCheck.scrollFree).toBe(true);
     expect(qrShareCheck.hasPromotedDoneFooter).toBe(true);
-    await page.locator(".modal-overlay").last().getByRole("button", { name: "DONE", exact: true }).click();
-    await page.locator(".modal-overlay").last().getByRole("button", { name: "DONE", exact: true }).click();
+    await page
+      .locator(".modal-overlay")
+      .last()
+      .getByRole("button", { name: "DONE", exact: true })
+      .click();
+    await page
+      .locator(".modal-overlay")
+      .last()
+      .getByRole("button", { name: "DONE", exact: true })
+      .click();
 
     await page.click("#btn-lib-tab-docs");
     await page.click("#btn-lib-scan-qr");
@@ -361,7 +447,9 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
       const body = box.querySelector<HTMLElement>(".modal-body")!;
       const stage = box.querySelector<HTMLElement>(".qr-scan-stage")!;
       const cap = box.querySelector<HTMLElement>(".qr-scan-caption")!;
-      const footerBtns = Array.from(box.querySelectorAll<HTMLButtonElement>(".modal-footer.qr-scanner-actions > button"));
+      const footerBtns = Array.from(
+        box.querySelectorAll<HTMLButtonElement>(".modal-footer.qr-scanner-actions > button")
+      );
       const sr = stage.getBoundingClientRect();
       const cr = cap.getBoundingClientRect();
       return {
@@ -375,7 +463,10 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
         footerLabels: footerBtns.map((b) => b.textContent?.trim()),
         equalHalfWidths:
           footerBtns.length === 2 &&
-          Math.abs(footerBtns[0]!.getBoundingClientRect().width - footerBtns[1]!.getBoundingClientRect().width) <= 2
+          Math.abs(
+            footerBtns[0]!.getBoundingClientRect().width -
+              footerBtns[1]!.getBoundingClientRect().width
+          ) <= 2
       };
     });
     expect(qrScanCheck.stageRight).toBeLessThanOrEqual(qrScanCheck.capLeft + 2);
@@ -401,27 +492,47 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await page.click("#btn-lib-add-doc");
     await page.locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" }).click();
     await page.fill("#inp-doc-title", "APU FIRE BOTTLE CHECK");
-    await page.fill(".modal-box textarea.lib-prose-textarea", "Verify Squib Continuity: 1.2 Ohms max.\nCall MCC Desk: (214) 555-0199");
-    await page.fill(".modal-box input.lib-prose-textarea", "Keep Master Caution reset until squib test ends.");
+    await page.fill(
+      ".modal-box textarea.lib-prose-textarea",
+      "Verify Squib Continuity: 1.2 Ohms max.\nCall MCC Desk: (214) 555-0199"
+    );
+    await page.fill(
+      ".modal-box input.lib-prose-textarea",
+      "Keep Master Caution reset until squib test ends."
+    );
 
     await page.locator(".modal-box input.lib-prose-textarea").focus();
     await setVisualViewportHeight(page, 310);
-    const modalBoxBottom = await page.evaluate(() => document.querySelector<HTMLElement>(".modal-box")!.getBoundingClientRect().bottom);
+    const modalBoxBottom = await page.evaluate(
+      () => document.querySelector<HTMLElement>(".modal-box")!.getBoundingClientRect().bottom
+    );
     expect(modalBoxBottom).toBeLessThanOrEqual(310.5);
     await setVisualViewportHeight(page, 607);
 
     await page.locator(".modal-footer button", { hasText: "SAVE ON DEVICE" }).click();
     await expect(page.locator(".modal-overlay")).toHaveCount(0);
 
-    await page.locator("#page-library .doc-item-main", { hasText: "APU FIRE BOTTLE CHECK" }).click();
-    await expect(page.locator(".doc-card-pre")).toContainText("Verify Squib Continuity: 1.2 Ohms max.");
-    await expect(page.locator(".doc-viewer-notes")).toHaveText("NOTES: Keep Master Caution reset until squib test ends.");
-    await expect(page.locator('.doc-viewer-zoom-row button[aria-label="QR / SHARE QUICK REF CARD"]')).toBeVisible();
+    await page
+      .locator("#page-library .doc-item-main", { hasText: "APU FIRE BOTTLE CHECK" })
+      .click();
+    await expect(page.locator(".doc-card-pre")).toContainText(
+      "Verify Squib Continuity: 1.2 Ohms max."
+    );
+    await expect(page.locator(".doc-viewer-notes")).toHaveText(
+      "NOTES: Keep Master Caution reset until squib test ends."
+    );
+    await expect(
+      page.locator('.doc-viewer-zoom-row button[aria-label="QR / SHARE QUICK REF CARD"]')
+    ).toBeVisible();
     await expect(page.locator(".modal-box")).not.toContainText("STORED ON THIS DEVICE");
     await page.click(".modal-close-x");
 
     // 2. Add 3-page PDF & verify 4-tier right-of-rail vs 100vw modal + over-modal toast + 1fr 1fr footer across DARK | LIGHT | STEALTH
-    const pdfBuf = buildMinimalPdfBuffer(["PAGE ONE HYD SYSTEM A", "PAGE TWO HYD SYSTEM B", "PAGE THREE STANDBY HYD"]);
+    const pdfBuf = buildMinimalPdfBuffer([
+      "PAGE ONE HYD SYSTEM A",
+      "PAGE TWO HYD SYSTEM B",
+      "PAGE THREE STANDBY HYD"
+    ]);
     await page.click("#btn-lib-add-doc");
     await page.fill("#inp-doc-title", "B737 HYD SCHEMATIC PDF");
     const fcPromise = page.waitForEvent("filechooser");
@@ -448,16 +559,26 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
             footerOutsideBody: footer.parentElement?.classList.contains("modal-box"),
             twoEqualCols:
               fBtns.length === 2 &&
-              Math.abs(fBtns[0]!.getBoundingClientRect().width - fBtns[1]!.getBoundingClientRect().width) <= 2
+              Math.abs(
+                fBtns[0]!.getBoundingClientRect().width - fBtns[1]!.getBoundingClientRect().width
+              ) <= 2
           };
         });
         expect(geo.footerOutsideBody).toBe(true);
         expect(geo.twoEqualCols).toBe(true);
         if (vp.over480) {
-          expect(geo.boxLeft, `${vp.name} ${theme} right of rail`).toBeGreaterThanOrEqual(geo.railRight - 0.5);
-          expect(Math.abs(geo.boxCenter - geo.wsCenter), `${vp.name} ${theme} ws center`).toBeLessThanOrEqual(3);
+          expect(geo.boxLeft, `${vp.name} ${theme} right of rail`).toBeGreaterThanOrEqual(
+            geo.railRight - 0.5
+          );
+          expect(
+            Math.abs(geo.boxCenter - geo.wsCenter),
+            `${vp.name} ${theme} ws center`
+          ).toBeLessThanOrEqual(3);
         } else {
-          expect(Math.abs(geo.boxCenter - geo.vw / 2), `${vp.name} ${theme} 100vw center`).toBeLessThanOrEqual(3);
+          expect(
+            Math.abs(geo.boxCenter - geo.vw / 2),
+            `${vp.name} ${theme} 100vw center`
+          ).toBeLessThanOrEqual(3);
         }
       }
     }
@@ -477,7 +598,9 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
       const toastGeo = await page.evaluate(() => {
         const railR = document.getElementById("left-rail")!.getBoundingClientRect().right;
         const tR = document.getElementById("downlock-toast")!.getBoundingClientRect();
-        const fR = document.querySelector<HTMLElement>(".modal-box > .modal-footer")!.getBoundingClientRect();
+        const fR = document
+          .querySelector<HTMLElement>(".modal-box > .modal-footer")!
+          .getBoundingClientRect();
         return {
           vw: window.innerWidth,
           toastCenter: (tR.left + tR.right) / 2,
@@ -486,7 +609,9 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
           footerTop: fR.top
         };
       });
-      expect(Math.abs(toastGeo.toastCenter - (vp.over480 ? toastGeo.wsCenter : toastGeo.vw / 2))).toBeLessThanOrEqual(4);
+      expect(
+        Math.abs(toastGeo.toastCenter - (vp.over480 ? toastGeo.wsCenter : toastGeo.vw / 2))
+      ).toBeLessThanOrEqual(4);
       expect(toastGeo.toastBottom).toBeLessThanOrEqual(toastGeo.footerTop + 14);
       await page.click("#downlock-toast");
     }
@@ -496,7 +621,10 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await expect(page.locator(".modal-overlay")).toHaveCount(0);
 
     // Canonical Class 1 confirm header (.modal-confirm-head + [ ✕ ]) on DELETE prompt
-    await page.locator("#page-library .doc-item-row", { hasText: "APU FIRE BOTTLE CHECK" }).locator(".doc-row-more-btn").click();
+    await page
+      .locator("#page-library .doc-item-row", { hasText: "APU FIRE BOTTLE CHECK" })
+      .locator(".doc-row-more-btn")
+      .click();
     await page.locator(".lib-action-sheet-list button", { hasText: "DELETE" }).click();
     await expect(page.locator(".modal-confirm-head .modal-title")).toBeVisible();
     await expect(page.locator(".modal-confirm-head .modal-close-x")).toBeVisible();
@@ -506,17 +634,32 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     // PDF 100% Fit-to-Width default, 0 nested vertical scrollbars, Archetype C >=12px gap before [ ✕ ], unclipped GO TO PAGE, and 100vw x 100dvh Fullscreen
     await page.setViewportSize({ width: 747, height: 384 });
     await setVisualViewportHeight(page, 384);
-    await page.locator("#page-library .doc-item-main", { hasText: "B737 HYD SCHEMATIC PDF" }).click();
+    await page
+      .locator("#page-library .doc-item-main", { hasText: "B737 HYD SCHEMATIC PDF" })
+      .click();
     await expect(page.locator("#btn-pdf-page-pill")).toHaveText("PG 1 / 3");
     await expect(page.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]')).toBeHidden();
-    await expect(page.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]')).toHaveText("100%");
-    await expect(page.locator('.doc-viewer-zoom-row button[aria-label="SHARE DOCUMENT"]')).toHaveCount(0);
+    await expect(page.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]')).toHaveText(
+      "100%"
+    );
+    await expect(
+      page.locator('.doc-viewer-zoom-row button[aria-label="SHARE DOCUMENT"]')
+    ).toHaveCount(0);
 
     const pdfHeadGeo = await page.evaluate(() => {
-      const body = document.querySelector<HTMLElement>('[data-modal-id="modal_doc_viewer"] > .modal-box > .modal-body')!;
-      const tbR = document.querySelector<HTMLElement>(".doc-viewer-toolbar")!.getBoundingClientRect();
-      const closeR = document.querySelector<HTMLElement>(".modal-head-archetype-c > .modal-close-x")!.getBoundingClientRect();
-      return { bodyOverflowY: getComputedStyle(body).overflowY, gapToCloseX: closeR.left - tbR.right };
+      const body = document.querySelector<HTMLElement>(
+        '[data-modal-id="modal_doc_viewer"] > .modal-box > .modal-body'
+      )!;
+      const tbR = document
+        .querySelector<HTMLElement>(".doc-viewer-toolbar")!
+        .getBoundingClientRect();
+      const closeR = document
+        .querySelector<HTMLElement>(".modal-head-archetype-c > .modal-close-x")!
+        .getBoundingClientRect();
+      return {
+        bodyOverflowY: getComputedStyle(body).overflowY,
+        gapToCloseX: closeR.left - tbR.right
+      };
     });
     expect(pdfHeadGeo.bodyOverflowY).toBe("hidden");
     expect(pdfHeadGeo.gapToCloseX).toBeGreaterThanOrEqual(12);
@@ -568,7 +711,11 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await page.locator('[data-modal-id="modal_doc_viewer"] .modal-close-x').click();
 
     // 3. Coarse-pointer touch context w/ mocked navigator.canShare({ files }) === true + Fine-pointer desktop context verifying visible 100% Fit-to-Width button
-    const fineCtx = await browser.newContext({ viewport: { width: 747, height: 384 }, hasTouch: false, isMobile: false });
+    const fineCtx = await browser.newContext({
+      viewport: { width: 747, height: 384 },
+      hasTouch: false,
+      isMobile: false
+    });
     const finePage = await fineCtx.newPage();
     await finePage.goto("/");
     await unlockProfileWith737(finePage);
@@ -577,7 +724,9 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await finePage.fill("#inp-doc-title", "DESKTOP FINE PDF");
     const fFcP = finePage.waitForEvent("filechooser");
     await finePage.click("#btn-doc-add-file");
-    await (await fFcP).setFiles({ name: "fine-hyd.pdf", mimeType: "application/pdf", buffer: pdfBuf });
+    await (
+      await fFcP
+    ).setFiles({ name: "fine-hyd.pdf", mimeType: "application/pdf", buffer: pdfBuf });
     await finePage.locator(".modal-footer button", { hasText: "SAVE ON DEVICE" }).click();
     await finePage.locator("#page-library .doc-item-main", { hasText: "DESKTOP FINE PDF" }).click();
     const fineZoomReset = finePage.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]');
@@ -585,13 +734,18 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     await expect(fineZoomReset).toHaveText("100%");
     await fineCtx.close();
 
-    const touchCtx = await browser.newContext({ viewport: { width: 384, height: 744 }, hasTouch: true, isMobile: true });
+    const touchCtx = await browser.newContext({
+      viewport: { width: 384, height: 744 },
+      hasTouch: true,
+      isMobile: true
+    });
     const touchPage = await touchCtx.newPage();
     await touchPage.addInitScript(() => {
       Object.defineProperty(navigator, "share", { configurable: true, value: async () => {} });
       Object.defineProperty(navigator, "canShare", {
         configurable: true,
-        value: (data?: { files?: unknown[] }) => Boolean(data && Array.isArray(data.files) && data.files.length > 0)
+        value: (data?: { files?: unknown[] }) =>
+          Boolean(data && Array.isArray(data.files) && data.files.length > 0)
       });
     });
     await touchPage.goto("/");
@@ -604,28 +758,49 @@ test.describe("DownLock HUD Build Queue #40A — Global UI Standards v3.0 Founda
     const tFc = await tFcP;
     await tFc.setFiles({ name: "touch-hyd.pdf", mimeType: "application/pdf", buffer: pdfBuf });
     await touchPage.locator(".modal-footer button", { hasText: "SAVE ON DEVICE" }).click();
-    await touchPage.locator("#page-library .doc-item-main", { hasText: "TOUCH PDF SHARE & PINCH" }).click();
+    await touchPage
+      .locator("#page-library .doc-item-main", { hasText: "TOUCH PDF SHARE & PINCH" })
+      .click();
     await expect(touchPage.locator("#btn-pdf-page-pill")).toHaveText("PG 1 / 3");
     await expect(touchPage.locator(".pdf-page-canvas").first()).toBeVisible();
 
-    await expect(touchPage.locator('.doc-viewer-zoom-row button[aria-label="SHARE DOCUMENT"]')).toBeVisible();
-    await expect(touchPage.locator('.doc-viewer-zoom-row button[aria-label="ZOOM IN"]')).toBeHidden();
+    await expect(
+      touchPage.locator('.doc-viewer-zoom-row button[aria-label="SHARE DOCUMENT"]')
+    ).toBeVisible();
+    await expect(
+      touchPage.locator('.doc-viewer-zoom-row button[aria-label="ZOOM IN"]')
+    ).toBeHidden();
     const touchRowCheck = await touchPage.evaluate(() => {
       const tb = document.querySelector<HTMLElement>(".doc-viewer-toolbar")!;
       const btns = Array.from(tb.querySelectorAll<HTMLButtonElement>("button")).filter(
         (b) => b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().height > 0
       );
       const y0 = btns[0]!.getBoundingClientRect().top;
-      return { count: btns.length, maxDeltaY: Math.max(...btns.map((b) => Math.abs(b.getBoundingClientRect().top - y0))) };
+      return {
+        count: btns.length,
+        maxDeltaY: Math.max(...btns.map((b) => Math.abs(b.getBoundingClientRect().top - y0)))
+      };
     });
     expect(touchRowCheck.count).toBe(6);
     expect(touchRowCheck.maxDeltaY).toBeLessThanOrEqual(6);
 
     await touchPage.evaluate(() => {
       const wrap = document.querySelector<HTMLElement>(".pdf-canvas-scroll")!;
-      const mkTouch = (x: number, y: number, id: number): Touch => new Touch({ identifier: id, target: wrap, clientX: x, clientY: y });
-      wrap.dispatchEvent(new TouchEvent("touchstart", { touches: [mkTouch(100, 200, 1), mkTouch(200, 200, 2)], bubbles: true }));
-      wrap.dispatchEvent(new TouchEvent("touchmove", { touches: [mkTouch(60, 200, 1), mkTouch(240, 200, 2)], bubbles: true, cancelable: true }));
+      const mkTouch = (x: number, y: number, id: number): Touch =>
+        new Touch({ identifier: id, target: wrap, clientX: x, clientY: y });
+      wrap.dispatchEvent(
+        new TouchEvent("touchstart", {
+          touches: [mkTouch(100, 200, 1), mkTouch(200, 200, 2)],
+          bubbles: true
+        })
+      );
+      wrap.dispatchEvent(
+        new TouchEvent("touchmove", {
+          touches: [mkTouch(60, 200, 1), mkTouch(240, 200, 2)],
+          bubbles: true,
+          cancelable: true
+        })
+      );
       wrap.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
     });
     const pinchPill = touchPage.locator("#btn-pdf-pinch-reset");

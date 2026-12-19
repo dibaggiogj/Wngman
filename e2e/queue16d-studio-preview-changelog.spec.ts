@@ -1,10 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { strFromU8, unzipSync } from "fflate";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const ONE_BY_ONE_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
@@ -24,10 +20,7 @@ function buildMinimalPdfBuffer(pageLines: readonly string[]): Buffer {
     const contentId = nextId++;
     pageObjNums.push(pageId);
 
-    const escaped = text
-      .replace(/\\/g, "\\\\")
-      .replace(/\(/g, "\\(")
-      .replace(/\)/g, "\\)");
+    const escaped = text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
     const streamBody = text
       ? `BT /F1 18 Tf 48 520 Td (${escaped}) Tj ET`
       : "q 0.9 0.9 0.9 rg 40 40 200 200 re f Q";
@@ -44,9 +37,7 @@ function buildMinimalPdfBuffer(pageLines: readonly string[]): Buffer {
   objects.push(
     `2 0 obj\n<< /Type /Pages /Kids [${kidsRef}] /Count ${pageObjNums.length} >>\nendobj\n`
   );
-  objects.push(
-    "3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-  );
+  objects.push("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
   objects.push(...pageAndContentObjs);
 
   let pdf = "%PDF-1.4\n";
@@ -100,15 +91,13 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
 
     // 1A. Default ETOPS DISABLED & Empty OPERATED FLEETS jump-to-profile guard
     await page.click("#btn-studio-tab-company-profile");
-    await expect(
-      page.locator("#btn-studio-profile-etops-disabled")
-    ).toHaveClass(/active/);
+    await expect(page.locator("#btn-studio-profile-etops-disabled")).toHaveClass(/active/);
 
     await page.click("#btn-studio-tab-tasks");
     await page.click("#btn-studio-new-task");
-    await expect(
-      page.locator("#btn-task-eff-jump-company-profile")
-    ).toContainText("Select operated fleets in COMPANY PROFILE");
+    await expect(page.locator("#btn-task-eff-jump-company-profile")).toContainText(
+      "Select operated fleets in COMPANY PROFILE"
+    );
     await expect(
       page
         .locator("#studio-task-detail-pane")
@@ -124,15 +113,9 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.locator("#inp-studio-profile-pack-id").dispatchEvent("change");
 
     const profileFleets = page.locator("#studio-company-fleets-section");
-    await profileFleets
-      .getByRole("button", { name: "737-800", exact: true })
-      .click();
-    await profileFleets
-      .getByRole("button", { name: "A320", exact: true })
-      .click();
-    await profileFleets
-      .getByRole("button", { name: "A330-300", exact: true })
-      .click();
+    await profileFleets.getByRole("button", { name: "737-800", exact: true }).click();
+    await profileFleets.getByRole("button", { name: "A320", exact: true }).click();
+    await profileFleets.getByRole("button", { name: "A330-300", exact: true }).click();
 
     // 1B. Enable ETOPS briefly to configure a tail + ETOPS ATA 79 task, then toggle back to ETOPS DISABLED
     await page.click("#btn-studio-profile-etops-enabled");
@@ -142,11 +125,9 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click("#btn-studio-roster-bulk-import");
     await page.fill(
       "#inp-studio-fleet-bulk-paste",
-      [
-        "Tail, Nose, Fleet, ETOPS",
-        "N737DL, 7371, 737-800, YES",
-        "N320DL, 3201, A320, NO"
-      ].join("\n")
+      ["Tail, Nose, Fleet, ETOPS", "N737DL, 7371, 737-800, YES", "N320DL, 3201, A320, NO"].join(
+        "\n"
+      )
     );
     await page.click("#btn-studio-fleet-bulk-confirm");
 
@@ -154,21 +135,13 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click("#btn-studio-tab-tasks");
     await page.fill("#inp-studio-task-title", "B737 IDG OIL SERVICE");
     await page.selectOption("#sel-studio-task-ata", "79 ENGINE OIL");
-    const taskFleetStrip = page.locator(
-      "#studio-task-detail-pane .studio-fleet-selector"
-    );
-    await expect(
-      taskFleetStrip.locator(".studio-oem-head-btn")
-    ).toHaveCount(0);
+    const taskFleetStrip = page.locator("#studio-task-detail-pane .studio-fleet-selector");
+    await expect(taskFleetStrip.locator(".studio-oem-head-btn")).toHaveCount(0);
 
     // Tag A330-300 first, then remove A330-300 from COMPANY PROFILE to verify NOT IN OPERATED FLEETS orphan chip
-    await taskFleetStrip
-      .getByRole("button", { name: "A330-300", exact: true })
-      .click();
+    await taskFleetStrip.getByRole("button", { name: "A330-300", exact: true }).click();
     await page.click("#btn-studio-tab-company-profile");
-    await profileFleets
-      .getByRole("button", { name: "A330-300", exact: true })
-      .click();
+    await profileFleets.getByRole("button", { name: "A330-300", exact: true }).click();
 
     await page.click("#btn-studio-tab-tasks");
     const orphanChip = page.locator('[data-orphan-fleet="A330-300"]');
@@ -180,21 +153,17 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     ).toHaveClass(/active/);
 
     // Scope Task #1 strictly to 737-800 and add a LOTO step
-    await taskFleetStrip
-      .getByRole("button", { name: "737-800", exact: true })
-      .click();
+    await taskFleetStrip.getByRole("button", { name: "737-800", exact: true }).click();
     await page.fill("#inp-studio-task-loto-loc", "P6-2 A1");
     await page.fill("#inp-studio-task-loto-desc", "GEN 1 FIELD");
     await page.click("#btn-studio-add-loto-step");
 
     // Preview Task while ETOPS ENABLED -> shows ETOPS SIGNIFICANT banner
     await page.click("#btn-studio-task-preview");
-    await expect(
-      page.locator('[data-modal-id="modal_studio_task_preview"]')
-    ).toBeVisible();
-    await expect(
-      page.locator("#studio-preview-task-etops-banner")
-    ).toContainText("ETOPS SIGNIFICANT TASK (ATA 79)");
+    await expect(page.locator('[data-modal-id="modal_studio_task_preview"]')).toBeVisible();
+    await expect(page.locator("#studio-preview-task-etops-banner")).toContainText(
+      "ETOPS SIGNIFICANT TASK (ATA 79)"
+    );
     await page.click("#btn-studio-task-preview-close");
 
     // Toggle back to ETOPS DISABLED -> verify all ETOPS subtabs/controls hide while RAM preserves setup
@@ -203,9 +172,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await page.click("#btn-studio-tab-fleet");
     await expect(page.locator("#studio-fleet-subtabs")).toHaveCount(0);
     await page.click("#btn-studio-tab-tasks");
-    await expect(
-      page.locator("#studio-task-etops-significant-box")
-    ).toHaveCount(0);
+    await expect(page.locator("#studio-task-etops-significant-box")).toHaveCount(0);
 
     // 1C. DOCUMENTS: Add PDF, PNG Image, and Quick Ref Card -> verify volatile RAM PREVIEW for all 3
     await page.click("#btn-studio-tab-documents");
@@ -221,9 +188,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
         "B737 HYDRAULIC SCHEMATIC PAGE 2"
       ])
     });
-    await expect(
-      page.locator("#studio-docs-list .studio-select-row")
-    ).toHaveCount(1);
+    await expect(page.locator("#studio-docs-list .studio-select-row")).toHaveCount(1);
     await page.fill("#inp-studio-doc-title", "B737 HYD SCHEMATIC");
     await page.selectOption("#sel-studio-doc-ata", "29 HYD");
     await page
@@ -232,16 +197,10 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
       .click();
 
     await page.click("#btn-studio-doc-preview");
-    await expect(
-      page.locator('[data-modal-id="modal_studio_doc_preview"]')
-    ).toBeVisible();
-    await expect(page.locator("#studio-pdf-page-readout")).toHaveText(
-      "PG 1 / 2"
-    );
+    await expect(page.locator('[data-modal-id="modal_studio_doc_preview"]')).toBeVisible();
+    await expect(page.locator("#studio-pdf-page-readout")).toHaveText("PG 1 / 2");
     await page.click("#btn-studio-pdf-next");
-    await expect(page.locator("#studio-pdf-page-readout")).toHaveText(
-      "PG 2 / 2"
-    );
+    await expect(page.locator("#studio-pdf-page-readout")).toHaveText("PG 2 / 2");
     await page.click("#btn-studio-doc-preview-close");
 
     // Add PNG Image & verify zoom preview
@@ -253,9 +212,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
       mimeType: "image/png",
       buffer: ONE_BY_ONE_PNG
     });
-    await expect(
-      page.locator("#studio-docs-list .studio-select-row")
-    ).toHaveCount(2);
+    await expect(page.locator("#studio-docs-list .studio-select-row")).toHaveCount(2);
     await page.fill("#inp-studio-doc-title", "LEGACY A320 PINOUT");
     await page
       .locator("#studio-doc-detail-pane .studio-fleet-selector")
@@ -305,9 +262,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await expect(page.locator("#btn-studio-release-history")).toHaveCount(0);
 
     await page.click("#btn-studio-preview-as-mechanic");
-    const simModal = page.locator(
-      '[data-modal-id="modal_studio_preview_mechanic"]'
-    );
+    const simModal = page.locator('[data-modal-id="modal_studio_preview_mechanic"]');
     await expect(simModal).toBeVisible();
     // ETOPS filter hidden while ETOPS DISABLED
     await expect(page.locator("#studio-sim-etops-toggle")).toHaveCount(0);
@@ -317,12 +272,8 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     await expect(page.locator("#sel-studio-sim-fleet")).toHaveValue("737-800");
     await page.selectOption("#sel-studio-sim-station", "KDFW");
 
-    await expect(page.locator("#studio-sim-results-list")).toContainText(
-      "B737 HYD SCHEMATIC"
-    );
-    await expect(page.locator("#studio-sim-results-list")).not.toContainText(
-      "LEGACY A320 PINOUT"
-    );
+    await expect(page.locator("#studio-sim-results-list")).toContainText("B737 HYD SCHEMATIC");
+    await expect(page.locator("#studio-sim-results-list")).not.toContainText("LEGACY A320 PINOUT");
 
     // Drill into PDF in-place -> strictly 1 modal overlay (no stacked modals), filters preserved on back!
     await page
@@ -331,9 +282,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
       })
       .click();
     await expect(page.locator(".modal-overlay")).toHaveCount(1);
-    await expect(page.locator("#studio-pdf-page-readout")).toHaveText(
-      "PG 1 / 2"
-    );
+    await expect(page.locator("#studio-pdf-page-readout")).toHaveText("PG 1 / 2");
     await page.click("#btn-studio-sim-back");
     await expect(page.locator("#sel-studio-sim-tail")).toHaveValue("N737DL");
     await expect(page.locator("#sel-studio-sim-station")).toHaveValue("KDFW");
@@ -351,9 +300,10 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
 
     const v1Unzipped = unzipSync(new Uint8Array(v1Buffer));
     expect(v1Unzipped["changelog.json"]).toBeDefined();
-    const v1Manifest = JSON.parse(
-      strFromU8(v1Unzipped["manifest.json"]!)
-    ) as Record<string, unknown>;
+    const v1Manifest = JSON.parse(strFromU8(v1Unzipped["manifest.json"]!)) as Record<
+      string,
+      unknown
+    >;
     expect(v1Manifest.changelogFile).toBe("changelog.json");
     expect(v1Manifest.etopsTailCount).toBe(0);
 
@@ -411,9 +361,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
         hasText: "LEGACY A320 PINOUT"
       })
       .click();
-    await expect(
-      page.locator("#studio-review-retired-callout")
-    ).toContainText("RETIRED");
+    await expect(page.locator("#studio-review-retired-callout")).toContainText("RETIRED");
     await page.click("#btn-studio-review-copy-summary");
 
     // Return to CREATE -> DOCUMENTS to author v3.0
@@ -445,26 +393,17 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
 
     // Verify RELEASE HISTORY modal shows all 3 active releases with search & COPY ENTRY
     await page.click("#btn-studio-release-history");
-    const histModal = page.locator(
-      '[data-modal-id="modal_studio_release_history"]'
-    );
+    const histModal = page.locator('[data-modal-id="modal_studio_release_history"]');
     await expect(histModal).toBeVisible();
-    await expect(
-      histModal.locator("#studio-release-history-list details")
-    ).toHaveCount(3);
+    await expect(histModal.locator("#studio-release-history-list details")).toHaveCount(3);
     await page.fill("#inp-studio-history-search", "WINTER");
-    await expect(
-      histModal.locator("#studio-release-history-list details")
-    ).toHaveCount(1);
+    await expect(histModal.locator("#studio-release-history-list details")).toHaveCount(1);
     await page.click('[data-copy-release-version="3.0"]');
     await page.click("#btn-studio-history-close");
 
     // Verify 0 post-load network calls & 0 bytes written to WebStorage / IDB / OPFS on /#studio
     const studioTrace = await page.evaluate(async () => {
-      const dbs =
-        typeof indexedDB.databases === "function"
-          ? await indexedDB.databases()
-          : [];
+      const dbs = typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
       const opfsEntries: string[] = [];
       if (navigator.storage && typeof navigator.storage.getDirectory === "function") {
         const root = await navigator.storage.getDirectory();
@@ -510,21 +449,15 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
       buffer: v1Buffer
     });
 
-    const previewModal = page.locator(
-      '[data-modal-id="company-pack-preview-modal"]'
-    );
+    const previewModal = page.locator('[data-modal-id="company-pack-preview-modal"]');
     await expect(previewModal).toBeVisible();
     // Quiet ETOPS when disabled (no ETOPS count clutter)
-    await expect(
-      page.locator("#company-pack-preview-profile")
-    ).not.toContainText("ETOPS:");
+    await expect(page.locator("#company-pack-preview-profile")).not.toContainText("ETOPS:");
     // Fresh install displays v1.0 release notes + compact expandable WHAT'S INSIDE tree
     await expect(page.locator("#company-pack-release-notes")).toContainText(
       "Initial baseline pack for DFW and ORD line stations."
     );
-    await expect(page.locator("#company-pack-whats-inside")).toContainText(
-      "WHAT'S INSIDE"
-    );
+    await expect(page.locator("#company-pack-whats-inside")).toContainText("WHAT'S INSIDE");
 
     await page.click("#btn-company-pack-install");
     await expect(page.locator("#company-pack-complete-banner")).toBeVisible();
@@ -533,9 +466,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     // 2B. Skipped-version update v1.0 -> v3.0 via LIBRARY -> .ZIP BACKUP -> IMPORT LIBRARY (.ZIP)
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-zip-backup");
-    await expect(page.locator("#lib-installed-pack-strip")).toContainText(
-      "DELTA LINE PACK • V1.0"
-    );
+    await expect(page.locator("#lib-installed-pack-strip")).toContainText("DELTA LINE PACK • V1.0");
 
     const updChooserPromise = page.waitForEvent("filechooser");
     await page.click("#btn-lib-import-zip");
@@ -574,9 +505,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
     // Post-install completion modal VIEW RELEASE NOTES closes completion modal (no stacked modals)
     await page.click("#btn-company-pack-view-release-notes");
     await expect(page.locator(".modal-overlay")).toHaveCount(1);
-    await expect(
-      page.locator('[data-modal-id="modal_company_pack_release_notes"]')
-    ).toBeVisible();
+    await expect(page.locator('[data-modal-id="modal_company_pack_release_notes"]')).toBeVisible();
     await expect(page.locator("#pack-release-notes-header")).toContainText(
       "DELTA LINE PACK • V3.0"
     );
@@ -595,9 +524,7 @@ test.describe("DownLock HUD Build Queue #16D — DownLock Studio Pass 4 (In-Cont
       );
       await page.click("#btn-lib-view-pack-release-notes");
       await expect(page.locator(".modal-overlay")).toHaveCount(1);
-      const relModal = page.locator(
-        '[data-modal-id="modal_company_pack_release_notes"]'
-      );
+      const relModal = page.locator('[data-modal-id="modal_company_pack_release_notes"]');
       await expect(relModal).toBeVisible();
       await expect(relModal.locator("details").first()).toContainText("V3.0");
       await page.click("#btn-pack-release-notes-close");

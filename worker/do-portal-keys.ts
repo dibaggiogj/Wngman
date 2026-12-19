@@ -1,29 +1,15 @@
 import { z } from "zod";
-import {
-  generatePortalOpaqueId,
-  generateWrappedOrgEcdsaKeypair
-} from "./portal-crypto";
-import type {
-  OrgPublicSigningKeyDto,
-  OrgTrustAnchorDto,
-  PackReleasePolicy
-} from "./types";
+import { generatePortalOpaqueId, generateWrappedOrgEcdsaKeypair } from "./portal-crypto";
+import type { OrgPublicSigningKeyDto, OrgTrustAnchorDto, PackReleasePolicy } from "./types";
 
 export const ORG_AUDIT_RETENTION_MS = 548 * 24 * 60 * 60 * 1000; // 18 months (within 12-24m window)
 export const PORTAL_INVITE_TTL_MS = 72 * 60 * 60 * 1000; // 72h single-use invite expiry
 export const SPACE_ROTATION_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const SPACE_ROTATION_MAX_PER_24H = 3;
 
-export const PortalRoleSchema = z.enum([
-  "ORG_ADMIN",
-  "STATION_ADMIN",
-  "PACK_AUDITOR"
-]);
+export const PortalRoleSchema = z.enum(["ORG_ADMIN", "STATION_ADMIN", "PACK_AUDITOR"]);
 
-export const PackReleasePolicySchema = z.enum([
-  "STRICT_QA_AUDIT",
-  "STREAMLINED"
-]);
+export const PackReleasePolicySchema = z.enum(["STRICT_QA_AUDIT", "STREAMLINED"]);
 
 export const PortalAuthProviderSchema = z.enum(["password_totp", "oidc_sso"]);
 
@@ -87,7 +73,10 @@ export const PortalLoginSchema = z
   .object({
     email: z.string().trim().email().max(120),
     password: z.string().min(1).max(200),
-    totpCode: z.string().trim().regex(/^\d{6}$/),
+    totpCode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/),
     ttlHours: z.number().int().min(1).max(8).optional()
   })
   .strict();
@@ -102,7 +91,10 @@ export const PortalInviteAcceptSchema = z
   .object({
     inviteToken: z.string().trim().min(16).max(256),
     password: z.string().min(12).max(200),
-    totpCode: z.string().trim().regex(/^\d{6}$/),
+    totpCode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/),
     displayName: z.string().trim().max(80).optional(),
     employeeNumber: z.string().trim().max(32).optional()
   })
@@ -259,11 +251,7 @@ export function getActiveOrgSigningKeyRow(
       orgId
     )
     .toArray();
-  return (
-    rows.find(
-      (r) => r.status === "ACTIVE" && Boolean(r.private_key_pkcs8_enc)
-    ) ?? null
-  );
+  return rows.find((r) => r.status === "ACTIVE" && Boolean(r.private_key_pkcs8_enc)) ?? null;
 }
 
 export function buildOrgTrustAnchorFromKeys(params: {
@@ -317,10 +305,7 @@ export function appendOrgAuditEvent(params: {
   readonly nowMs?: number;
 }): OrgAuditEventDto {
   const now = params.nowMs ?? Date.now();
-  params.sql.exec(
-    "DELETE FROM org_audit_log WHERE created_at < ?",
-    now - ORG_AUDIT_RETENTION_MS
-  );
+  params.sql.exec("DELETE FROM org_audit_log WHERE created_at < ?", now - ORG_AUDIT_RETENTION_MS);
 
   const eventId = generatePortalOpaqueId("AUD", 10);
   const safeEmail = params.actorEmail.trim().toLowerCase().slice(0, 120) || "owner";

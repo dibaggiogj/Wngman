@@ -1,12 +1,5 @@
-import {
-  checkEdgeRateLimit,
-  importHmacSigningKey,
-  signDownLockTokenWithKey
-} from "./auth";
-import {
-  AdminSendTemplateSchema,
-  invalidateGroupPolicyCache
-} from "./crew-groups";
+import { checkEdgeRateLimit, importHmacSigningKey, signDownLockTokenWithKey } from "./auth";
+import { AdminSendTemplateSchema, invalidateGroupPolicyCache } from "./crew-groups";
 import type { PortalOrgDto, PortalSpaceSummaryDto, PortalUserDto } from "./do-portal";
 import {
   PortalAuditSignSchema,
@@ -23,21 +16,9 @@ import {
   resolvePortalOriginBase,
   sendTransactionalEmail
 } from "./email-sender";
-import {
-  handlePortalAuthSubroutes,
-  verifyPortalRequest
-} from "./routes-portal-auth";
-import {
-  handlePortalAdminSsoRoutes,
-  handlePortalPublicSsoRoutes
-} from "./routes-portal-sso";
-import {
-  errorJson,
-  getAdminDoStub,
-  jsonResponse,
-  normalizeAppEnv,
-  type WorkerEnv
-} from "./types";
+import { handlePortalAuthSubroutes, verifyPortalRequest } from "./routes-portal-auth";
+import { handlePortalAdminSsoRoutes, handlePortalPublicSsoRoutes } from "./routes-portal-sso";
+import { errorJson, getAdminDoStub, jsonResponse, normalizeAppEnv, type WorkerEnv } from "./types";
 
 function hasForbiddenOwnerCapOrBillingField(raw: unknown): boolean {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
@@ -106,13 +87,7 @@ export async function handlePortalRoutes(
 
   const portalCheck = await verifyPortalRequest(request, url, env);
   if (!portalCheck.ok) {
-    return errorJson(
-      portalCheck.error,
-      portalCheck.code,
-      portalCheck.status,
-      request,
-      env.APP_ENV
-    );
+    return errorJson(portalCheck.error, portalCheck.code, portalCheck.status, request, env.APP_ENV);
   }
   const { user, org } = portalCheck;
   const actorKey = `${org.orgId}:${user.userId}`;
@@ -151,7 +126,13 @@ export async function handlePortalRoutes(
     let spacesWithTokens: Array<PortalSpaceSummaryDto & { readonly crewToken?: string }> = [];
     if (user.role !== "PACK_AUDITOR" && data.spaces.length > 0) {
       if (jwtSecret.length < 16) {
-        return errorJson("CREW JWT_SECRET NOT CONFIGURED", "AUTH_UNCONFIGURED", 503, request, env.APP_ENV);
+        return errorJson(
+          "CREW JWT_SECRET NOT CONFIGURED",
+          "AUTH_UNCONFIGURED",
+          503,
+          request,
+          env.APP_ENV
+        );
       }
       const key = await importHmacSigningKey(jwtSecret);
       const safeEnv = normalizeAppEnv(env.APP_ENV);
@@ -226,9 +207,10 @@ export async function handlePortalRoutes(
   if (spaceMatch) {
     const spaceId = spaceMatch[1]!.toUpperCase();
     const action = spaceMatch[2];
-    const raw = request.method === "POST" || request.method === "PUT"
-      ? await request.json().catch(() => ({}))
-      : null;
+    const raw =
+      request.method === "POST" || request.method === "PUT"
+        ? await request.json().catch(() => ({}))
+        : null;
 
     if (hasForbiddenOwnerCapOrBillingField(raw)) {
       return errorJson(
@@ -249,7 +231,13 @@ export async function handlePortalRoutes(
       );
     }
     if (jwtSecret.length < 16) {
-      return errorJson("CREW JWT_SECRET NOT CONFIGURED", "AUTH_UNCONFIGURED", 503, request, env.APP_ENV);
+      return errorJson(
+        "CREW JWT_SECRET NOT CONFIGURED",
+        "AUTH_UNCONFIGURED",
+        503,
+        request,
+        env.APP_ENV
+      );
     }
 
     if (action === "rotate" && request.method === "POST") {
@@ -486,7 +474,13 @@ export async function handlePortalRoutes(
     }
     const parsed = PortalGovernanceUpdateSchema.safeParse(raw);
     if (!parsed.success) {
-      return errorJson("INVALID GOVERNANCE POLICY PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+      return errorJson(
+        "INVALID GOVERNANCE POLICY PAYLOAD",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
     }
     const doRes = await stub.fetch("https://internal/portal/governance", {
       method: "PUT",
@@ -507,7 +501,13 @@ export async function handlePortalRoutes(
       body: JSON.stringify({ userId: user.userId })
     });
     if (!doRes.ok) {
-      return forwardDoError(doRes, "SIGNING KEY ROTATION FAILED", "FORBIDDEN", request, env.APP_ENV);
+      return forwardDoError(
+        doRes,
+        "SIGNING KEY ROTATION FAILED",
+        "FORBIDDEN",
+        request,
+        env.APP_ENV
+      );
     }
     await invalidateGroupPolicyCache(env.APP_ENV);
     return jsonResponse(await doRes.json(), 200, request, env.APP_ENV);

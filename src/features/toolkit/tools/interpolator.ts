@@ -49,8 +49,13 @@ const interpEq = (isXY: boolean): string =>
     ? "Y = Y1 + ((X \u2212 X1) / (X2 \u2212 X1)) \u00d7 (Y2 \u2212 Y1)"
     : "X = X1 + ((Y \u2212 Y1) / (Y2 \u2212 Y1)) \u00d7 (X2 \u2212 X1)";
 
-const txtField = (id: string, label: string, initialValue: string, placeholder: string, maxLength?: number) =>
-  numFld(id, label, placeholder, initialValue, true, maxLength);
+const txtField = (
+  id: string,
+  label: string,
+  initialValue: string,
+  placeholder: string,
+  maxLength?: number
+) => numFld(id, label, placeholder, initialValue, true, maxLength);
 
 export function buildLinearSpanTable(
   x1: number,
@@ -101,11 +106,16 @@ export function computeLinearInterpolation(params: {
   const [a1, a2, b1, b2] = isXY ? [x1, x2, y1, y2] : [y1, y2, x1, x2];
   const da = a2 - a1;
   if (Math.abs(da) < 1e-12) {
-    return { ok: false, error: isXY ? "X1 & X2 CANNOT BE EQUAL" : "Y1 & Y2 CANNOT BE EQUAL", spanTable };
+    return {
+      ok: false,
+      error: isXY ? "X1 & X2 CANNOT BE EQUAL" : "Y1 & Y2 CANNOT BE EQUAL",
+      spanTable
+    };
   }
   const t = (lookup - a1) / da;
   const out = normalizeZero(b1 + t * (b2 - b1));
-  if (!Number.isFinite(out)) return { ok: false, error: "INTERPOLATED VALUE OUT OF RANGE", spanTable };
+  if (!Number.isFinite(out))
+    return { ok: false, error: "INTERPOLATED VALUE OUT OF RANGE", spanTable };
   const extrapolating = lookup < Math.min(a1, a2) - 1e-12 || lookup > Math.max(a1, a2) + 1e-12;
   const oSym = isXY ? "Y" : "X";
   return {
@@ -127,7 +137,8 @@ function makeSignedInput(id: string, ariaLabel: string, placeholder: string): HT
   return inp;
 }
 
-const makeSpanCell = (text: string, cls?: string, id?: string): HTMLSpanElement => mkEl("span", cls, text, id);
+const makeSpanCell = (text: string, cls?: string, id?: string): HTMLSpanElement =>
+  mkEl("span", cls, text, id);
 
 function renderLinearPlotSvg(
   svg: SVGSVGElement,
@@ -155,9 +166,13 @@ function renderLinearPlotSvg(
   const [minX, maxX] = [Math.min(...allX), Math.max(...allX)];
   const [minY, maxY] = [Math.min(...allY), Math.max(...allY)];
   const mapX = (v: number): number =>
-    maxX === minX ? (xL + xR) / 2 : xL + 20 + ((v - minX) / Math.max(maxX - minX, 1e-9)) * (xR - xL - 40);
+    maxX === minX
+      ? (xL + xR) / 2
+      : xL + 20 + ((v - minX) / Math.max(maxX - minX, 1e-9)) * (xR - xL - 40);
   const mapY = (v: number): number =>
-    maxY === minY ? (yT + yB) / 2 : yB - 12 - ((v - minY) / Math.max(maxY - minY, 1e-9)) * (yB - yT - 24);
+    maxY === minY
+      ? (yT + yB) / 2
+      : yB - 12 - ((v - minY) / Math.max(maxY - minY, 1e-9)) * (yB - yT - 24);
 
   const [px1, py1, px2, py2] = [mapX(x1), mapY(y1), mapX(x2), mapY(y2)];
   svg.appendChild(svgLine(px1, py1, px2, py2, "var(--text)", "2"));
@@ -174,7 +189,9 @@ function renderLinearPlotSvg(
     const [sx, sy] = [mapX(solvedX), mapY(solvedY)];
     if (extrapolating) {
       const near1 = Math.hypot(sx - px1, sy - py1) <= Math.hypot(sx - px2, sy - py2);
-      svg.appendChild(svgLine(near1 ? px1 : px2, near1 ? py1 : py2, sx, sy, "var(--accent)", "2", "4 3"));
+      svg.appendChild(
+        svgLine(near1 ? px1 : px2, near1 ? py1 : py2, sx, sy, "var(--accent)", "2", "4 3")
+      );
     }
     svg.append(
       svgLine(sx, sy, sx, yB, "var(--accent)", "1.2", "3 3"),
@@ -186,7 +203,12 @@ function renderLinearPlotSvg(
     svgEl("circle", { cx: cx.toFixed(1), cy: cy.toFixed(1), r, fill, ...extra });
   svg.append(mkDot(px1, py1, "3.6", "var(--text)"), mkDot(px2, py2, "3.6", "var(--text)"));
   if (solvedX !== undefined && solvedY !== undefined) {
-    svg.appendChild(mkDot(mapX(solvedX), mapY(solvedY), "4.6", "var(--accent)", { stroke: "var(--bg-elev)", "stroke-width": "1.4" }));
+    svg.appendChild(
+      mkDot(mapX(solvedX), mapY(solvedY), "4.6", "var(--accent)", {
+        stroke: "var(--bg-elev)",
+        "stroke-width": "1.4"
+      })
+    );
   }
 }
 
@@ -223,7 +245,9 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       presetBar.refresh();
       recalc();
     },
-    onDeleted: (deletedId) => { if (activePresetId === deletedId) activePresetId = ""; },
+    onDeleted: (deletedId) => {
+      if (activePresetId === deletedId) activePresetId = "";
+    },
     onClear: () => {
       const active = presetBar.getActivePreset();
       if (!(active && active.x1 === undefined)) {
@@ -235,20 +259,47 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       recalc();
     },
     renderEditorFields: (host, existing) => {
-      const fName = txtField("inp-preset-interp-name", "PRESET NAME", existing?.name ?? "", "E.G. STRUT CHART", 32);
-      const fXLbl = txtField("inp-preset-interp-xlabel", "X LABEL (OPTIONAL)", existing?.xLabel ?? xAxisLabel, "E.G. °F, V, IN", 16);
-      const fYLbl = txtField("inp-preset-interp-ylabel", "Y LABEL (OPTIONAL)", existing?.yLabel ?? yAxisLabel, "E.G. PSI, %, DEG", 16);
+      const fName = txtField(
+        "inp-preset-interp-name",
+        "PRESET NAME",
+        existing?.name ?? "",
+        "E.G. STRUT CHART",
+        32
+      );
+      const fXLbl = txtField(
+        "inp-preset-interp-xlabel",
+        "X LABEL (OPTIONAL)",
+        existing?.xLabel ?? xAxisLabel,
+        "E.G. °F, V, IN",
+        16
+      );
+      const fYLbl = txtField(
+        "inp-preset-interp-ylabel",
+        "Y LABEL (OPTIONAL)",
+        existing?.yLabel ?? yAxisLabel,
+        "E.G. PSI, %, DEG",
+        16
+      );
 
       const curHasPts = ptInputs.every((el) => parseSignedDecimal(el.value) !== null);
       let tplMode: "fixed" | "axes_only" = existing
-        ? existing.x1 !== undefined ? "fixed" : "axes_only"
-        : curHasPts ? "fixed" : "axes_only";
+        ? existing.x1 !== undefined
+          ? "fixed"
+          : "axes_only"
+        : curHasPts
+          ? "fixed"
+          : "axes_only";
 
       const ptsBox = mkEl("div", "tool-pair-2");
       const exVals = [existing?.x1, existing?.y1, existing?.x2, existing?.y2];
       const eFields = (["X1", "Y1", "X2", "Y2"] as const).map((k, i) => {
         const exVal = exVals[i];
-        const f = txtField(`inp-preset-interp-${k.toLowerCase()}`, `PT ${i < 2 ? 1 : 2} — ${k}`, exVal !== undefined ? formatLeadingZero(exVal, 6) : ptInputs[i]!.value, ptInputs[i]!.placeholder);
+        const f = txtField(
+          `inp-preset-interp-${k.toLowerCase()}`,
+          `PT ${i < 2 ? 1 : 2} — ${k}`,
+          exVal !== undefined ? formatLeadingZero(exVal, 6) : ptInputs[i]!.value,
+          ptInputs[i]!.placeholder
+        );
         ptsBox.appendChild(f.wrapEl);
         return f;
       });
@@ -260,10 +311,18 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
           { value: "axes_only" as const, label: "AXIS LABELS ONLY", id: "btn-preset-interp-axes" }
         ],
         tplMode,
-        (next) => { tplMode = next; setHidden(ptsBox, next !== "fixed"); }
+        (next) => {
+          tplMode = next;
+          setHidden(ptsBox, next !== "fixed");
+        }
       );
 
-      host.append(fName.wrapEl, pairEls("tool-pair-2", fXLbl.wrapEl, fYLbl.wrapEl), modeSeg.rowEl, ptsBox);
+      host.append(
+        fName.wrapEl,
+        pairEls("tool-pair-2", fXLbl.wrapEl, fYLbl.wrapEl),
+        modeSeg.rowEl,
+        ptsBox
+      );
       return (): Omit<InterpolatorPreset, "id"> | { readonly error: string } => {
         const name = fName.inputEl.value.trim();
         if (!name) return { error: "ENTER PRESET NAME" };
@@ -272,7 +331,8 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
         const base = { name, ...(xL ? { xLabel: xL } : {}), ...(yL ? { yLabel: yL } : {}) };
         if (tplMode === "axes_only") return base;
         const pVals = eFields.map((f) => parseSignedDecimal(f.inputEl.value));
-        if (pVals.some((v) => v === null)) return { error: "ENTER ALL 4 ENDPOINTS OR SELECT AXIS LABELS ONLY" };
+        if (pVals.some((v) => v === null))
+          return { error: "ENTER ALL 4 ENDPOINTS OR SELECT AXIS LABELS ONLY" };
         return { ...base, x1: pVals[0]!, y1: pVals[1]!, x2: pVals[2]!, y2: pVals[3]! };
       };
     }
@@ -282,9 +342,15 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const colHeadY = makeSpanCell("Y", "interp-pt-colhead", "interp-col-y");
   const matrixWrap = pairEls(
     "interp-pt-matrix",
-    makeSpanCell(""), colHeadX, colHeadY,
-    makeSpanCell("PT 1", "interp-pt-rowlbl"), inpX1, inpY1,
-    makeSpanCell("PT 2", "interp-pt-rowlbl"), inpX2, inpY2
+    makeSpanCell(""),
+    colHeadX,
+    colHeadY,
+    makeSpanCell("PT 1", "interp-pt-rowlbl"),
+    inpX1,
+    inpY1,
+    makeSpanCell("PT 2", "interp-pt-rowlbl"),
+    inpX2,
+    inpY2
   );
 
   const dirBar = createBorderedPillToggle<InterpolatorDirection>(
@@ -298,7 +364,13 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       const vals = [...ptInputs, fLookup.inputEl].map((el) => parseSignedDecimal(el.value));
       if (vals.every((v): v is number => v !== null)) {
         const curRes = computeLinearInterpolation({
-          x1: vals[0]!, y1: vals[1]!, x2: vals[2]!, y2: vals[3]!, lookup: vals[4]!, direction, customPcts
+          x1: vals[0]!,
+          y1: vals[1]!,
+          x2: vals[2]!,
+          y2: vals[3]!,
+          lookup: vals[4]!,
+          direction,
+          customPcts
         });
         if (curRes.ok) fLookup.inputEl.value = formatLeadingZero(curRes.outputValue, 6);
       }
@@ -307,7 +379,12 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     }
   );
 
-  const plotSvg = svgEl("svg", { id: "interp-svg-plot", viewBox: "0 0 360 116", role: "img", "aria-label": "2-POINT LINEAR INTERPOLATION PLOT" });
+  const plotSvg = svgEl("svg", {
+    id: "interp-svg-plot",
+    viewBox: "0 0 360 116",
+    role: "img",
+    "aria-label": "2-POINT LINEAR INTERPOLATION PLOT"
+  });
   const extrapBanner = createCautionBanner("EXTRAPOLATING", "interp-extrap-banner");
   shell.presetSlotEl.appendChild(presetBar.rootEl);
   shell.inputsEl.append(matrixWrap, dirBar.rowEl, fLookup.wrapEl);
@@ -342,7 +419,13 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     if (!validEndpoints || !rows.length) {
       for (const p of BUILT_IN_SPAN_PCTS) {
         spanTableHost.appendChild(
-          pairEls("interp-span-row", makeSpanCell(`${p}%`), makeSpanCell("---"), makeSpanCell("---"), makeSpanCell(""))
+          pairEls(
+            "interp-span-row",
+            makeSpanCell(`${p}%`),
+            makeSpanCell("---"),
+            makeSpanCell("---"),
+            makeSpanCell("")
+          )
         );
       }
       return;
@@ -352,10 +435,19 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       const actCell = makeSpanCell("");
       if (!r.isBuiltIn) {
         actCell.appendChild(
-          mkBtn("btn-secondary btn-icon-sq", "\u2715", () => {
-            const idx = customPcts.findIndex((v) => Math.abs(v - r.pct) < 1e-6);
-            if (idx !== -1) { customPcts.splice(idx, 1); recalc(); }
-          }, undefined, `REMOVE ${formatLeadingZero(r.pct, 2)}%`)
+          mkBtn(
+            "btn-secondary btn-icon-sq",
+            "\u2715",
+            () => {
+              const idx = customPcts.findIndex((v) => Math.abs(v - r.pct) < 1e-6);
+              if (idx !== -1) {
+                customPcts.splice(idx, 1);
+                recalc();
+              }
+            },
+            undefined,
+            `REMOVE ${formatLeadingZero(r.pct, 2)}%`
+          )
         );
       }
       const row = pairEls(
@@ -382,15 +474,24 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
     const rawAll = [...ptInputs.map((i) => i.value), fLookup.inputEl.value];
     const [x1, y1, x2, y2, lookup] = rawAll.map(parseSignedDecimal) as [
-      number | null, number | null, number | null, number | null, number | null
+      number | null,
+      number | null,
+      number | null,
+      number | null,
+      number | null
     ];
     const endpointsValid = x1 !== null && y1 !== null && x2 !== null && y2 !== null;
-    const hasSyntaxGarbage = rawAll.some((r, idx) => r.trim().length > 0 && [x1, y1, x2, y2, lookup][idx] === null);
+    const hasSyntaxGarbage = rawAll.some(
+      (r, idx) => r.trim().length > 0 && [x1, y1, x2, y2, lookup][idx] === null
+    );
 
     if (!endpointsValid || lookup === null) {
       extrapBanner.classList.add("hidden");
       renderLinearPlotSvg(plotSvg, x1, y1, x2, y2);
-      renderSpanRows(endpointsValid ? buildLinearSpanTable(x1, y1, x2, y2, customPcts) : [], endpointsValid);
+      renderSpanRows(
+        endpointsValid ? buildLinearSpanTable(x1, y1, x2, y2, customPcts) : [],
+        endpointsValid
+      );
       shell.setOutput({
         label: hasSyntaxGarbage ? "CHECK NUMERIC INPUTS" : "INTERPOLATED OUTPUT",
         primary: "---",
@@ -413,7 +514,11 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
     extrapBanner.classList.toggle("hidden", !res.extrapolating);
     renderLinearPlotSvg(
-      plotSvg, x1, y1, x2, y2,
+      plotSvg,
+      x1,
+      y1,
+      x2,
+      y2,
       isXY ? res.inputValue : res.outputValue,
       isXY ? res.outputValue : res.inputValue,
       res.extrapolating
@@ -425,7 +530,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       primary: `${isXY ? "Y" : "X"} = ${outStr}${outAxisUnit ? ` ${outAxisUnit}` : ""} \u2022 ${formatLeadingZero(res.spanPct, 2)}% SPAN`,
       copyText: outStr,
       secondary: [
-        { label: `LOOKUP ${isXY ? "X" : "Y"}`, value: `${formatLeadingZero(res.inputValue, 6)}${inAxisUnit ? ` ${inAxisUnit}` : ""}` },
+        {
+          label: `LOOKUP ${isXY ? "X" : "Y"}`,
+          value: `${formatLeadingZero(res.inputValue, 6)}${inAxisUnit ? ` ${inAxisUnit}` : ""}`
+        },
         { label: "SPAN", value: `${formatLeadingZero(res.spanPct, 2)}%` }
       ]
     });
@@ -435,7 +543,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   const addCustomPct = (): void => {
     const val = parseSignedDecimal(pctInput.value);
     if (val === null || customPcts.length >= 12) return;
-    if (!BUILT_IN_SPAN_PCTS.includes(val as 25 | 50 | 75) && !customPcts.some((p) => Math.abs(p - val) < 1e-6)) {
+    if (
+      !BUILT_IN_SPAN_PCTS.includes(val as 25 | 50 | 75) &&
+      !customPcts.some((p) => Math.abs(p - val) < 1e-6)
+    ) {
       customPcts.push(val);
     }
     pctInput.value = "";
@@ -444,12 +555,18 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
   addPctBtn.addEventListener("click", addCustomPct);
   pctInput.addEventListener("keydown", (ev: KeyboardEvent) => {
-    if (ev.key === "Enter") { ev.preventDefault(); addCustomPct(); }
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      addCustomPct();
+    }
   });
   for (const inp of ptInputs) {
     inp.addEventListener("input", () => {
       const active = presetBar.getActivePreset();
-      if (active && active.x1 !== undefined) { activePresetId = ""; presetBar.refresh(); }
+      if (active && active.x1 !== undefined) {
+        activePresetId = "";
+        presetBar.refresh();
+      }
       recalc();
     });
   }

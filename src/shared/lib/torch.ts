@@ -20,10 +20,7 @@ function trackSupportsTorch(track: MediaStreamTrack | undefined): boolean {
   }
 }
 
-async function applyTrackTorch(
-  track: MediaStreamTrack,
-  enabled: boolean
-): Promise<boolean> {
+async function applyTrackTorch(track: MediaStreamTrack, enabled: boolean): Promise<boolean> {
   try {
     await track.applyConstraints({
       advanced: [{ torch: enabled } as MediaTrackConstraintSet]

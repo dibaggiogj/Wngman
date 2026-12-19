@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "mobile-360x800", width: 360, height: 800 },
@@ -217,7 +213,9 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.click('#ac-overview-toolbar [data-tool-id="ruler"]');
     const rulerModal = page.locator('[data-modal-id="modal_tool_ruler"]');
     await expect(rulerModal).toBeVisible();
-    await expect(page.locator("#ruler-ref-notice")).toContainText("UNCALIBRATED — CALIBRATE WITH ID CARD");
+    await expect(page.locator("#ruler-ref-notice")).toContainText(
+      "UNCALIBRATED — CALIBRATE WITH ID CARD"
+    );
     await page.click("#btn-ruler-calibrate");
     await page.click("#btn-ruler-cal-plus");
     await page.click("#btn-ruler-cal-plus");
@@ -256,9 +254,7 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await calRestoreChooser.setFiles(dlPath!);
     await page.click("#btn-restore-my-workspace");
     await page.click("#btn-post-restore-go-home");
-    const restoredCal = await page.evaluate(() =>
-      localStorage.getItem("downlock_ruler_cal_v1")
-    );
+    const restoredCal = await page.evaluate(() => localStorage.getItem("downlock_ruler_cal_v1"));
     expect(restoredCal).toBeNull();
 
     // Two-Display zero-overflow & >= 44x44px check across all 4 viewports and DARK / LIGHT / STEALTH themes
@@ -280,9 +276,15 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
       await expectTouch44(page.locator("#btn-ruler-cal-cancel"), `${vp.name} RULER CANCEL`);
       await expectTouch44(page.locator("#btn-ruler-cal-save"), `${vp.name} RULER SAVE`);
       if (vp.width <= 480) {
-        await expect(page.locator("#ruler-id-card-guide")).toHaveAttribute("data-orientation", "vertical");
+        await expect(page.locator("#ruler-id-card-guide")).toHaveAttribute(
+          "data-orientation",
+          "vertical"
+        );
       } else {
-        await expect(page.locator("#ruler-id-card-guide")).toHaveAttribute("data-orientation", "horizontal");
+        await expect(page.locator("#ruler-id-card-guide")).toHaveAttribute(
+          "data-orientation",
+          "horizontal"
+        );
       }
       await expectNoHorizontalOverflow(page, `${vp.name} (${theme}) RULER CALIBRATE`);
       await page.locator('[data-modal-id="modal_tool_ruler"] .modal-close-x').click();
@@ -304,7 +306,9 @@ test.describe("Queue #19 — 7 Lazy-Loaded Offline Ramp & Everyday iPad Utilitie
     await page.mouse.down();
     await page.waitForTimeout(820);
     await page.mouse.up();
-    await page.locator('[data-modal-id="clear-local-storage-modal"] #btn-clear-modal-erase').click();
+    await page
+      .locator('[data-modal-id="clear-local-storage-modal"] #btn-clear-modal-erase')
+      .click();
     await expect(page.locator("body")).toHaveClass(/profile-locked/);
     const wipedCal = await page.evaluate(() => localStorage.getItem("downlock_ruler_cal_v1"));
     expect(wipedCal).toBeNull();

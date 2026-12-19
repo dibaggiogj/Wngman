@@ -278,17 +278,10 @@ function ensurePocketLockDom(): PocketLockElements {
   const topBar = createDomEl("div", "pl-top-bar");
   topBar.dataset.singleRow = "true";
 
-  const connFlag = createDomEl(
-    "span",
-    "pl-conn-flag is-live",
-    undefined,
-    "pl-conn-flag"
-  );
+  const connFlag = createDomEl("span", "pl-conn-flag is-live", undefined, "pl-conn-flag");
   connFlag.setAttribute("role", "img");
   connFlag.setAttribute("aria-label", "CONNECTION: LIVE");
-  connFlag.appendChild(
-    createUiIcon("mic", { filled: false, className: "pl-conn-flag-svg" })
-  );
+  connFlag.appendChild(createUiIcon("mic", { filled: false, className: "pl-conn-flag-svg" }));
 
   const roomLabel = createDomEl("div", "pl-room-label", "CREW COMMS");
 
@@ -308,12 +301,7 @@ function ensurePocketLockDom(): PocketLockElements {
   speakerBtn.append(speakerHoldFill, speakerIconHost);
   topBar.append(connFlag, roomLabel, speakerBtn);
 
-  const speakerCue = createDomEl(
-    "div",
-    "pl-speaker-cue hidden",
-    undefined,
-    "pl-speaker-cue"
-  );
+  const speakerCue = createDomEl("div", "pl-speaker-cue hidden", undefined, "pl-speaker-cue");
   speakerCue.setAttribute("aria-live", "polite");
 
   const talkerReadout = createDomEl(
@@ -325,10 +313,7 @@ function ensurePocketLockDom(): PocketLockElements {
 
   topStatus.append(topBar, speakerCue, talkerReadout);
 
-  const pttZone = createDomBtn(
-    "pl-ptt-zone",
-    "HOLD ANYWHERE HERE TO TALK (PTT)"
-  );
+  const pttZone = createDomBtn("pl-ptt-zone", "HOLD ANYWHERE HERE TO TALK (PTT)");
   const unlockBtn = createDomBtn("pl-unlock-btn");
   const unlockFill = createDomEl("div", "pl-unlock-fill");
   const unlockThumb = createDomEl("span", "pl-unlock-thumb");
@@ -467,18 +452,14 @@ export function refreshPocketLockUi(): void {
   }
 }
 
-export function enterPocketLock(
-  contextProvider: () => PocketLockRoomContext
-): void {
+export function enterPocketLock(contextProvider: () => PocketLockRoomContext): void {
   if (typeof document === "undefined") return;
   const voice = getVoiceSnapshot();
   if (!voice.joined) return;
 
   ensurePocketLockFocusTrap();
   previousActiveElement =
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   const els = ensurePocketLockDom();
   roomContextGetter = contextProvider;

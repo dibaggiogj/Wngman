@@ -11,17 +11,9 @@ import {
   type QuickPingColor
 } from "@entities/profile/quick-pings";
 import { makeId } from "@shared/lib/format";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { setButtonIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
 const COLOR_LABELS: Readonly<Record<QuickPingColor, string>> = {
@@ -98,8 +90,7 @@ export function openEditQuickPingsModal(): void {
         });
       };
 
-      const closeX =
-        handle.boxEl.querySelector<HTMLButtonElement>(".modal-close-x");
+      const closeX = handle.boxEl.querySelector<HTMLButtonElement>(".modal-close-x");
       if (closeX) {
         const guardedX = closeX.cloneNode(true) as HTMLButtonElement;
         guardedX.addEventListener("click", requestGuardedClose);
@@ -114,11 +105,7 @@ export function openEditQuickPingsModal(): void {
       });
 
       const onKeyDown = (ev: KeyboardEvent): void => {
-        if (
-          ev.key === "Escape" &&
-          handle.overlayEl.isConnected &&
-          !guardPromptOpen
-        ) {
+        if (ev.key === "Escape" && handle.overlayEl.isConnected && !guardPromptOpen) {
           ev.preventDefault();
           ev.stopPropagation();
           requestGuardedClose();
@@ -154,12 +141,7 @@ export function openEditQuickPingsModal(): void {
         requestGuardedClose,
         "btn-qp-edit-cancel"
       );
-      const saveBtn = createDomBtn(
-        "btn-primary",
-        "SAVE PINGS",
-        undefined,
-        "btn-qp-edit-save"
-      );
+      const saveBtn = createDomBtn("btn-primary", "SAVE PINGS", undefined, "btn-qp-edit-save");
 
       footer.append(cancelBtn, saveBtn);
       bodyEl.append(topToolbar, listHost, footer);
@@ -187,9 +169,7 @@ export function openEditQuickPingsModal(): void {
               i === idx
                 ? {
                     ...c,
-                    label: input.value
-                      .toUpperCase()
-                      .slice(0, QUICK_PING_MAX_CHARS)
+                    label: input.value.toUpperCase().slice(0, QUICK_PING_MAX_CHARS)
                   }
                 : c
             );
@@ -198,9 +178,7 @@ export function openEditQuickPingsModal(): void {
             const clean = sanitizeQuickPingLabel(input.value);
             if (clean) {
               input.value = clean;
-              draft = draft.map((c, i) =>
-                i === idx ? { ...c, label: clean } : c
-              );
+              draft = draft.map((c, i) => (i === idx ? { ...c, label: clean } : c));
             }
           });
 
@@ -292,8 +270,7 @@ export function openEditQuickPingsModal(): void {
           }
         ];
         renderDraftRows();
-        const inputs =
-          listHost.querySelectorAll<HTMLInputElement>(".qp-edit-input");
+        const inputs = listHost.querySelectorAll<HTMLInputElement>(".qp-edit-input");
         const last = inputs[inputs.length - 1];
         last?.focus();
         last?.select();
@@ -325,14 +302,8 @@ export function openEditQuickPingsModal(): void {
           }
           cleaned.push({ id: item.id, label: cleanLbl, color: item.color });
         }
-        if (
-          cleaned.length < MIN_QUICK_PINGS ||
-          cleaned.length > MAX_QUICK_PINGS
-        ) {
-          showToast(
-            `KEEP BETWEEN ${MIN_QUICK_PINGS} AND ${MAX_QUICK_PINGS} QUICK-PINGS`,
-            "error"
-          );
+        if (cleaned.length < MIN_QUICK_PINGS || cleaned.length > MAX_QUICK_PINGS) {
+          showToast(`KEEP BETWEEN ${MIN_QUICK_PINGS} AND ${MAX_QUICK_PINGS} QUICK-PINGS`, "error");
           return;
         }
         void saveQuickPings(cleaned).then(() => {

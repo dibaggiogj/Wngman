@@ -24,13 +24,8 @@ export type OpfsWorkerResponse =
       readonly message: string;
     };
 
-type WorkerFileHandle = Omit<
-  FileSystemFileHandle,
-  "createSyncAccessHandle" | "createWritable"
-> &
-  Partial<
-    Pick<FileSystemFileHandle, "createSyncAccessHandle" | "createWritable">
-  > & {
+type WorkerFileHandle = Omit<FileSystemFileHandle, "createSyncAccessHandle" | "createWritable"> &
+  Partial<Pick<FileSystemFileHandle, "createSyncAccessHandle" | "createWritable">> & {
     move?: (newEntryName: string) => Promise<void>;
   };
 
@@ -38,7 +33,10 @@ const workerScope = self as unknown as DedicatedWorkerGlobalScope;
 const pathQueues = new Map<string, Promise<void>>();
 
 export function normalizeDownLockSegments(rawPath: string): string[] {
-  const cleaned = rawPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const cleaned = rawPath
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "");
   if (!cleaned) {
     throw new Error("EMPTY_OPFS_PATH");
   }
@@ -54,10 +52,7 @@ export function normalizeDownLockSegments(rawPath: string): string[] {
   return parts;
 }
 
-function enqueuePathOperation<T>(
-  lockKey: string,
-  fn: () => Promise<T>
-): Promise<T> {
+function enqueuePathOperation<T>(lockKey: string, fn: () => Promise<T>): Promise<T> {
   const previous = pathQueues.get(lockKey) ?? Promise.resolve();
   const nextResult = previous.then(fn, fn);
   const tail = nextResult.then(
@@ -110,10 +105,7 @@ async function resolveParentDirectory(
   return { dir: current, leafName };
 }
 
-async function writeHandleContents(
-  fileHandle: WorkerFileHandle,
-  bytes: Uint8Array
-): Promise<void> {
+async function writeHandleContents(fileHandle: WorkerFileHandle, bytes: Uint8Array): Promise<void> {
   if (typeof fileHandle.createSyncAccessHandle === "function") {
     const syncHandle = await fileHandle.createSyncAccessHandle();
     try {
@@ -188,10 +180,7 @@ async function readBinaryFile(segments: readonly string[]): Promise<ArrayBuffer 
   }
 }
 
-async function deleteEntry(
-  segments: readonly string[],
-  recursive: boolean
-): Promise<void> {
+async function deleteEntry(segments: readonly string[], recursive: boolean): Promise<void> {
   try {
     const { dir, leafName } = await resolveParentDirectory(segments, false);
     await dir.removeEntry(leafName, { recursive });
@@ -222,10 +211,7 @@ export function classifyOpfsWorkerErrorCode(err: unknown): string {
 
 export async function handleRequest(
   msg: OpfsWorkerRequest,
-  postReply: (
-    res: OpfsWorkerResponse,
-    transfer?: Transferable[]
-  ) => void = (res, transfer) =>
+  postReply: (res: OpfsWorkerResponse, transfer?: Transferable[]) => void = (res, transfer) =>
     transfer ? workerScope.postMessage(res, transfer) : workerScope.postMessage(res)
 ): Promise<void> {
   try {
@@ -234,15 +220,11 @@ export async function handleRequest(
       postReply({ id: msg.id, ok: true, exists: true });
       return;
     }
-    const segments = normalizeDownLockSegments(
-      msg.op === "deletePrefix" ? msg.prefix : msg.path
-    );
+    const segments = normalizeDownLockSegments(msg.op === "deletePrefix" ? msg.prefix : msg.path);
     const key = segments.join("/");
     switch (msg.op) {
       case "write":
-        await enqueuePathOperation(key, () =>
-          writeBinaryFileAtomic(segments, msg.buffer, msg.id)
-        );
+        await enqueuePathOperation(key, () => writeBinaryFileAtomic(segments, msg.buffer, msg.id));
         postReply({ id: msg.id, ok: true });
         return;
       case "read": {

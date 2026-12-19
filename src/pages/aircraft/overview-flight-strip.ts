@@ -20,36 +20,17 @@ import { openMechanicAppGuidePreview } from "@features/device-guides/device-guid
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { bindHoldAction } from "@shared/ui/hold-action";
-import {
-  createStatusSilhouette,
-  createUiIcon,
-  setButtonIcon
-} from "@shared/ui/icons";
+import { createStatusSilhouette, createUiIcon, setButtonIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
-export function setOverviewButtonLabel(
-  btn: HTMLButtonElement,
-  label: string
-): void {
+export function setOverviewButtonLabel(btn: HTMLButtonElement, label: string): void {
   for (const sep of [" — ", " & ", " • ", ": "] as const) {
     const idx = label.indexOf(sep);
     if (idx !== -1) {
-      setTwoDisplayHeading(
-        btn,
-        label.slice(0, idx),
-        label.slice(idx + sep.length),
-        sep
-      );
+      setTwoDisplayHeading(btn, label.slice(0, idx), label.slice(idx + sep.length), sep);
       return;
     }
   }
@@ -60,8 +41,9 @@ let fleetPickerInFlight = false;
 function launchLazyFleetPicker(aircraftId: string, currentFleet: string): void {
   if (fleetPickerInFlight) return;
   fleetPickerInFlight = true;
-  void loadLazyChunk("AC_FLEET_MODAL_CHUNK_ERR", () =>
-    import("@pages/aircraft/aircraft-status-modal")
+  void loadLazyChunk(
+    "AC_FLEET_MODAL_CHUNK_ERR",
+    () => import("@pages/aircraft/aircraft-status-modal")
   )
     .then(({ openAircraftFleetPickerModal }) => {
       openAircraftFleetPickerModal(aircraftId, currentFleet);
@@ -76,8 +58,9 @@ let statusModalInFlight = false;
 function launchLazyAircraftStatusModal(aircraftId: string): void {
   if (statusModalInFlight) return;
   statusModalInFlight = true;
-  void loadLazyChunk("AC_STATUS_MODAL_CHUNK_ERR", () =>
-    import("@pages/aircraft/aircraft-status-modal")
+  void loadLazyChunk(
+    "AC_STATUS_MODAL_CHUNK_ERR",
+    () => import("@pages/aircraft/aircraft-status-modal")
   )
     .then(({ openAircraftStatusModal }) => {
       openAircraftStatusModal(aircraftId);
@@ -94,10 +77,7 @@ function makeLabeledInput(
   readOnly = false,
   extraWrapClass = ""
 ): { readonly wrap: HTMLElement; readonly input: HTMLInputElement } {
-  const wrap = createDomEl(
-    "div",
-    extraWrapClass ? `field-group ${extraWrapClass}` : "field-group"
-  );
+  const wrap = createDomEl("div", extraWrapClass ? `field-group ${extraWrapClass}` : "field-group");
   const lbl = createDomEl("label", undefined, label);
   const input = createDomEl("input");
   input.type = "text";
@@ -115,10 +95,7 @@ function makeLabeledInput(
 
 export interface OverviewTopFlightBlockHandle {
   readonly infoCard: HTMLElement;
-  readonly syncFlightBlock: (
-    ac: AircraftTabRecord,
-    renderedAircraftId: string
-  ) => void;
+  readonly syncFlightBlock: (ac: AircraftTabRecord, renderedAircraftId: string) => void;
 }
 
 export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
@@ -138,10 +115,7 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
   const etopsBtn = createDomBtn("etops-flag", "NON-ETOPS");
   const areaBtn = createDomBtn("ac-area-flag", "LINE");
   areaBtn.id = "btn-ac-area-flag";
-  areaBtn.setAttribute(
-    "aria-label",
-    "AIRCRAFT AREA: LINE — TAP TO TOGGLE HGR"
-  );
+  areaBtn.setAttribute("aria-label", "AIRCRAFT AREA: LINE — TAP TO TOGGLE HGR");
 
   const boardStatusBtn = createDomBtn("ac-board-status-btn is-green");
   boardStatusBtn.id = "btn-ac-board-status";
@@ -150,10 +124,8 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
   boardStatusBtn.append(statusHoldFill, statusBtnLabel);
   rightFlags.append(etopsBtn, areaBtn, boardStatusBtn);
 
-  const overviewGuideBtn = createDomBtn(
-    "btn-help-q ac-identity-guide-btn",
-    undefined,
-    () => openMechanicAppGuidePreview("overview")
+  const overviewGuideBtn = createDomBtn("btn-help-q ac-identity-guide-btn", undefined, () =>
+    openMechanicAppGuidePreview("overview")
   );
   overviewGuideBtn.id = "btn-overview-guide";
   setButtonIcon(overviewGuideBtn, "helpQuestion", "AIRCRAFT OVERVIEW GUIDE");
@@ -162,36 +134,19 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
 
   const infoGrid = createDomEl("div", "ac-info-grid");
   const rowOneGroup = createDomEl("div", "ac-flight-row-primary");
-  const flightField = makeLabeledInput(
-    "FLIGHT #",
-    "---",
-    false,
-    "ac-field-flight"
-  );
+  const flightField = makeLabeledInput("FLIGHT #", "---", false, "ac-field-flight");
   const staField = makeLabeledInput("STA", "---", true, "ac-field-sta");
   const gateField = makeLabeledInput("GATE", "---", false, "ac-field-gate");
   const gateRonArrow = createDomEl("span", "ac-gate-ron-arrow");
   gateRonArrow.setAttribute("aria-hidden", "true");
-  gateRonArrow.appendChild(
-    createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" })
-  );
+  gateRonArrow.appendChild(createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" }));
   gateField.wrap.firstElementChild?.appendChild(gateRonArrow);
   const ronField = makeLabeledInput("RON", "---", false, "ac-field-ron");
-  rowOneGroup.append(
-    flightField.wrap,
-    staField.wrap,
-    gateField.wrap,
-    ronField.wrap
-  );
+  rowOneGroup.append(flightField.wrap, staField.wrap, gateField.wrap, ronField.wrap);
 
   const rowTwoGroup = createDomEl("div", "ac-flight-row-secondary");
   const etaField = makeLabeledInput("ETA", "HH:MM", false, "ac-field-eta");
-  const statusField = makeLabeledInput(
-    "STATUS",
-    "MANUAL",
-    true,
-    "ac-field-status"
-  );
+  const statusField = makeLabeledInput("STATUS", "MANUAL", true, "ac-field-status");
 
   const refreshBtn = createDomBtn("btn-icon-refresh");
   setButtonIcon(refreshBtn, "refresh", "REFRESH FLIGHT DATA");
@@ -201,12 +156,7 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
   const flightCrewHintEl = createDomEl("div", "ac-flight-crew-hint hidden");
   flightCrewHintEl.id = "ac-flight-crew-hint";
   flightCrewHintEl.dataset.workTip = "true";
-  setTwoDisplayHeading(
-    flightCrewHintEl,
-    "LIVE FLIGHT FEED",
-    "UNLOCK WITH CREW QR",
-    " — "
-  );
+  setTwoDisplayHeading(flightCrewHintEl, "LIVE FLIGHT FEED", "UNLOCK WITH CREW QR", " — ");
 
   const flightPlaneRow = createDomEl("div", "ac-flight-plane-row");
   const flightFreshnessEl = createDomEl("div", "ac-flight-freshness hidden");
@@ -219,21 +169,13 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
   dividerImg.setAttribute("aria-hidden", "true");
   flightPlaneRow.append(flightFreshnessEl, dividerImg);
 
-  const remoteClosedBannerEl = createDomEl(
-    "div",
-    "ac-remote-closed-banner hidden"
-  );
+  const remoteClosedBannerEl = createDomEl("div", "ac-remote-closed-banner hidden");
   remoteClosedBannerEl.id = "ac-remote-closed-banner";
   remoteClosedBannerEl.setAttribute("role", "status");
   const remoteClosedTextEl = createDomEl("span");
-  remoteClosedBannerEl.append(
-    createStatusSilhouette("caution"),
-    remoteClosedTextEl
-  );
+  remoteClosedBannerEl.append(createStatusSilhouette("caution"), remoteClosedTextEl);
 
-  const etopsSigBannerEl = createEtopsSignificantBannerEl(
-    "ac-overview-etops-significant"
-  );
+  const etopsSigBannerEl = createEtopsSignificantBannerEl("ac-overview-etops-significant");
 
   infoCard.append(
     idBox,
@@ -309,22 +251,13 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
       } else if (res.revoked) {
         showToast("CREW ACCESS ROTATED — USING MANUAL FLIGHT ENTRY", "error");
       } else {
-        showToast(
-          "FLIGHT LOOKUP OFFLINE — USING MANUAL / CACHED FIELDS",
-          "info"
-        );
+        showToast("FLIGHT LOOKUP OFFLINE — USING MANUAL / CACHED FIELDS", "info");
       }
     })();
   });
 
-  const syncFlightBlock = (
-    ac: AircraftTabRecord,
-    renderedAircraftId: string
-  ): void => {
-    const syncInputValueSafely = (
-      input: HTMLInputElement,
-      nextVal: string
-    ): void => {
+  const syncFlightBlock = (ac: AircraftTabRecord, renderedAircraftId: string): void => {
+    const syncInputValueSafely = (input: HTMLInputElement, nextVal: string): void => {
       if (document.activeElement !== input || renderedAircraftId !== ac.id) {
         input.value = nextVal;
       }
@@ -332,8 +265,7 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
 
     tailEl.textContent = ac.tail;
     const hasActiveEtopsSig = syncEtopsSignificantBannerEl(etopsSigBannerEl, ac);
-    const hideEtopsChip =
-      getEtopsControlVisibility() === "hide" && !ac.etops && !hasActiveEtopsSig;
+    const hideEtopsChip = getEtopsControlVisibility() === "hide" && !ac.etops && !hasActiveEtopsSig;
     etopsBtn.textContent = ac.etops ? "ETOPS" : "NON-ETOPS";
     etopsBtn.classList.toggle("is-etops", ac.etops);
     etopsBtn.classList.toggle("hidden", hideEtopsChip);
@@ -352,13 +284,9 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
     fleetBtn.classList.toggle("is-unset", !hasMatchedFleet);
     fleetBtn.setAttribute(
       "aria-label",
-      hasMatchedFleet
-        ? `AIRCRAFT FLEET ${ac.fleet} — TAP TO CHANGE`
-        : "SET AIRCRAFT FLEET"
+      hasMatchedFleet ? `AIRCRAFT FLEET ${ac.fleet} — TAP TO CHANGE` : "SET AIRCRAFT FLEET"
     );
-    fleetBtn.title = hasMatchedFleet
-      ? `FLEET: ${ac.fleet} — TAP TO CHANGE`
-      : "SET AIRCRAFT FLEET";
+    fleetBtn.title = hasMatchedFleet ? `FLEET: ${ac.fleet} — TAP TO CHANGE` : "SET AIRCRAFT FLEET";
 
     const resolvedArea = normalizeAircraftArea(ac.area);
     areaBtn.textContent = resolvedArea;
@@ -383,10 +311,7 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
     const statusDesc = ac.statusReason
       ? `${resolvedBoardStatus} (${ac.statusReason})`
       : resolvedBoardStatus;
-    boardStatusBtn.setAttribute(
-      "aria-label",
-      `AIRCRAFT STATUS ${statusDesc} — HOLD TO CHANGE`
-    );
+    boardStatusBtn.setAttribute("aria-label", `AIRCRAFT STATUS ${statusDesc} — HOLD TO CHANGE`);
     boardStatusBtn.title = `STATUS: ${statusDesc} — HOLD TO CHANGE`;
 
     const crewUnlocked = isCrewUnlocked();
@@ -394,9 +319,7 @@ export function createOverviewTopFlightBlock(): OverviewTopFlightBlockHandle {
 
     if (ac.flightFetchedAt && ac.flightFetchedAt > 0) {
       const isFlightStale = Date.now() - ac.flightFetchedAt > 60 * 60_000;
-      const stationTz = getStationTimezone(
-        ac.arrivalStation || getHomeStation3()
-      );
+      const stationTz = getStationTimezone(ac.arrivalStation || getHomeStation3());
       flightFreshnessEl.textContent = `FLIGHT UPDATED ${formatTime24(ac.flightFetchedAt, stationTz)}`;
       flightFreshnessEl.classList.toggle("is-stale", isFlightStale);
       flightFreshnessEl.classList.remove("hidden");

@@ -8,10 +8,7 @@ import {
 import { generateOpaqueGroupId } from "./crew-group-policy";
 import { mintSpaceInviteSecretAndQr } from "./pass-pow";
 import { mintDecoupledPassSessionToken } from "./routes-passes";
-import {
-  bindPassPersonalSpacePointer,
-  handleJoinCrewSpaceRoute
-} from "./routes-spaces-join";
+import { bindPassPersonalSpacePointer, handleJoinCrewSpaceRoute } from "./routes-spaces-join";
 import {
   cleanLobbyLabel,
   errorJson,
@@ -78,7 +75,13 @@ export async function handleCrewSpacesRoutes(
       return errorJson(auth.error, auth.code, auth.status, request, env.APP_ENV);
     }
     if (!checkEdgeRateLimit(`spaces-create:${auth.pass.passId}`, 10, 60_000, now)) {
-      return errorJson("SPACE CREATION RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "SPACE CREATION RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
 
     const parsed = CreateSpaceBodySchema.safeParse(await request.json().catch(() => null));
@@ -113,7 +116,13 @@ export async function handleCrewSpacesRoutes(
       })
     });
     if (!createRes.ok) {
-      return errorJson("UNABLE TO INITIALIZE CREW SPACE", "CONFLICT", createRes.status, request, env.APP_ENV);
+      return errorJson(
+        "UNABLE TO INITIALIZE CREW SPACE",
+        "CONFLICT",
+        createRes.status,
+        request,
+        env.APP_ENV
+      );
     }
 
     if (prevBinding.spaceType === "BYOP" && prevBinding.activeSpaceId !== spaceId) {
@@ -165,7 +174,13 @@ export async function handleCrewSpacesRoutes(
       return errorJson(auth.error, auth.code, auth.status, request, env.APP_ENV);
     }
     if (!checkEdgeRateLimit(`spaces-rotate:${auth.pass.passId}`, 10, 60_000, now)) {
-      return errorJson("SPACE ROTATE RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "SPACE ROTATE RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
 
     const parsed = RotateSpaceBodySchema.safeParse(await request.json().catch(() => ({})));
@@ -175,7 +190,13 @@ export async function handleCrewSpacesRoutes(
 
     const targetSpaceId = (parsed.data.spaceId?.trim() || auth.payload.spaceId || "").toUpperCase();
     if (!/^SPC_[A-Z0-9]{6,16}$/.test(targetSpaceId)) {
-      return errorJson("ACTIVE BYOP CREW SPACE REQUIRED TO ROTATE", "BAD_REQUEST", 400, request, env.APP_ENV);
+      return errorJson(
+        "ACTIVE BYOP CREW SPACE REQUIRED TO ROTATE",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
     }
 
     const spaceStub = getCrewSpaceStub(env, `space:${targetSpaceId}`)!;
@@ -183,7 +204,10 @@ export async function handleCrewSpacesRoutes(
     if (!policyRes.ok) {
       return errorJson("CREW SPACE NOT FOUND", "SPACE_NOT_FOUND", 404, request, env.APP_ENV);
     }
-    const curPolicy = (await policyRes.json()) as { activeVersion?: number; creatorPassId?: string };
+    const curPolicy = (await policyRes.json()) as {
+      activeVersion?: number;
+      creatorPassId?: string;
+    };
     if (curPolicy.creatorPassId !== auth.pass.passId) {
       return errorJson(
         "ONLY THE CREW SPACE CREATOR CAN ROTATE THE SPACE QR",
@@ -267,7 +291,13 @@ export async function handleCrewSpacesRoutes(
       return errorJson(auth.error, auth.code, auth.status, request, env.APP_ENV);
     }
     if (!checkEdgeRateLimit(`spaces-leave:${auth.pass.passId}`, 15, 60_000, now)) {
-      return errorJson("SPACE LEAVE RATE LIMIT EXCEEDED", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "SPACE LEAVE RATE LIMIT EXCEEDED",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
 
     const curBinding = await resolvePassActiveSpaceBinding(env, auth.pass);

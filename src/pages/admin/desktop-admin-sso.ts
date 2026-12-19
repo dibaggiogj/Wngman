@@ -46,9 +46,7 @@ export function renderAdminOrgSsoBreakGlassRow(
       : "DOMAINS: NONE";
   const expiryText = sso?.hasClientSecret ? formatSecretExpiryNote(sso.secretExpiresAt) : "";
 
-  top.append(
-    createDomEl("span", "slashed-nums", `${modeLabel} • ${domText}${expiryText}`)
-  );
+  top.append(createDomEl("span", "slashed-nums", `${modeLabel} • ${domText}${expiryText}`));
   row.appendChild(top);
 
   if (sso?.enforceSso) {

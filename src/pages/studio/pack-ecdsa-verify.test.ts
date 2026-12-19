@@ -28,11 +28,10 @@ async function generateTestOrgEcdsaKey(keyId: string): Promise<{
   readonly pub: TrustedOrgPublicSigningKey;
   readonly privateKey: CryptoKey;
 }> {
-  const pair = (await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"]
-  )) as CryptoKeyPair;
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify"
+  ])) as CryptoKeyPair;
   const spki = new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey));
   return {
     pub: {
@@ -94,7 +93,10 @@ async function buildCompiledCandidateZip(): Promise<Uint8Array> {
 }
 
 function toZipFile(bytes: Uint8Array, name = "swa-techops-b737-v2026.12.17.zip"): File {
-  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const buf = bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength
+  ) as ArrayBuffer;
   return new File([buf], name, { type: "application/zip" });
 }
 
@@ -184,9 +186,9 @@ describe("Queue #22A — 100% Offline Web Crypto ECDSA P-256 Master Pack Verific
     const localOnlyApproved = await embedAuditApprovalIntoPackZip(candidateZip, {
       auditedBy: "LOCAL AUDITOR"
     });
-    await expect(
-      inspectBackupFile(toZipFile(localOnlyApproved.zipBytes))
-    ).rejects.toThrow(/STRICT|REQUIRES SIGNED QA AUDIT/i);
+    await expect(inspectBackupFile(toZipFile(localOnlyApproved.zipBytes))).rejects.toThrow(
+      /STRICT|REQUIRES SIGNED QA AUDIT/i
+    );
 
     // 2. Under STREAMLINED org policy, unsigned/local-only pack is allowed (verified: false)
     await syncTrustedOrgSigningPolicy({
@@ -262,7 +264,10 @@ describe("Queue #22A — 100% Offline Web Crypto ECDSA P-256 Master Pack Verific
       orgId: "ORG_SWATECH1"
     });
     const entries = unzipSync(validPack.zipBytes);
-    const manifestJson = JSON.parse(strFromU8(entries["manifest.json"]!)) as Record<string, unknown>;
+    const manifestJson = JSON.parse(strFromU8(entries["manifest.json"]!)) as Record<
+      string,
+      unknown
+    >;
     manifestJson.packName = "TAMPERED AIRLINE PACK";
     entries["manifest.json"] = strToU8(JSON.stringify(manifestJson, null, 2));
     const tamperedZip = zipSync(entries);

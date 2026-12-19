@@ -71,10 +71,7 @@ import {
   toggleFavoriteLobby,
   updateProfile
 } from "@entities/profile/store";
-import {
-  initTasksStore,
-  saveTaskTemplate
-} from "@entities/tasks/store";
+import { initTasksStore, saveTaskTemplate } from "@entities/tasks/store";
 import { IDB_STORES } from "@shared/config/constants";
 import { idbClear, idbPut } from "@shared/storage/idb";
 import { resetOpfsClientForTests } from "@shared/storage/opfs";
@@ -134,16 +131,9 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
       uiScale: 120
     });
     expect(unlocked.station).toBe("DAL");
-    expect(unlocked.myFleets.fleets).toEqual([
-      "A320",
-      "737-CLASSIC",
-      "737-800",
-      "737-MAX 8"
-    ]);
+    expect(unlocked.myFleets.fleets).toEqual(["A320", "737-CLASSIC", "737-800", "737-MAX 8"]);
     expect(unlocked.uiScale).toBe(120);
-    expect(document.documentElement.style.getPropertyValue("--ui-scale")).toBe(
-      "1.20"
-    );
+    expect(document.documentElement.style.getPropertyValue("--ui-scale")).toBe("1.20");
     expect((await updateProfile({ uiScale: 135 })).uiScale).toBe(120);
     expect((await updateProfile({ uiScale: 70 })).uiScale).toBe(80);
     await updateProfile({ uiScale: 100 });
@@ -369,18 +359,13 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     await saveKnownTailPreferences("N963DL", { etops: true });
 
     let hiddenCount = 0;
-    const filtered = await searchTailsByNosePrefix(
-      "963",
-      ["737-700", "737-800"],
-      false,
-      {
-        carrierFilter: ["WN"],
-        showAllCarriers: false,
-        onHiddenCarrierCount: (cnt) => {
-          hiddenCount = cnt;
-        }
+    const filtered = await searchTailsByNosePrefix("963", ["737-700", "737-800"], false, {
+      carrierFilter: ["WN"],
+      showAllCarriers: false,
+      onHiddenCarrierCount: (cnt) => {
+        hiddenCount = cnt;
       }
-    );
+    });
 
     expect(hiddenCount).toBe(1); // N963AN (AA) is hidden in Tier 3
     expect(filtered.map((m) => [m.tail, m.tier, Boolean(m.isLeasedTrust)])).toEqual([
@@ -390,21 +375,11 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
     ]);
 
     // Toggling SHOW ALL CARRIERS reveals Tier 3 matches immediately
-    const allShown = await searchTailsByNosePrefix(
-      "963",
-      ["737-700", "737-800"],
-      false,
-      {
-        carrierFilter: ["WN"],
-        showAllCarriers: true
-      }
-    );
-    expect(allShown.map((m) => m.tail)).toEqual([
-      "N963WN",
-      "N963DL",
-      "N963TR",
-      "N963AN"
-    ]);
+    const allShown = await searchTailsByNosePrefix("963", ["737-700", "737-800"], false, {
+      carrierFilter: ["WN"],
+      showAllCarriers: true
+    });
+    expect(allShown.map((m) => m.tail)).toEqual(["N963WN", "N963DL", "N963TR", "N963AN"]);
   });
 
   it("persists C/B DISPLAY FORMAT (OEM vs GENERIC), omits ID columns, and broadcasts Crew Sync on notes", async () => {
@@ -584,14 +559,42 @@ describe("Milestone 3 entity stores: offline domain & safety rules", () => {
         { id: "ltype_custom_1", label: "HYD CLAMP", category: "device", isBuiltIn: false }
       ],
       customFields: [
-        { id: "f_legacy_1", label: "GRID / ROW-COL", placeholder: "GRID / ROW-COL", appliesToTypes: [] },
-        { id: "f_legacy_2", label: "TAG / LOCK #", placeholder: "TAG / LOCK #", appliesToTypes: [] },
+        {
+          id: "f_legacy_1",
+          label: "GRID / ROW-COL",
+          placeholder: "GRID / ROW-COL",
+          appliesToTypes: []
+        },
+        {
+          id: "f_legacy_2",
+          label: "TAG / LOCK #",
+          placeholder: "TAG / LOCK #",
+          appliesToTypes: []
+        },
         { id: "f_user_1", label: "SERIAL #", placeholder: "SERIAL #", appliesToTypes: [] }
       ],
       doorDefinitions: [
-        { id: "door_737_fwd_ee", label: "FWD E/E DOOR", allFleets: false, fleets: ["737-800"], isBuiltIn: true },
-        { id: "door_737_main_ee", label: "MAIN E/E DOOR", allFleets: false, fleets: ["737-800"], isBuiltIn: true },
-        { id: "door_user_radome", label: "RADOME", allFleets: false, fleets: ["737-800"], isBuiltIn: false }
+        {
+          id: "door_737_fwd_ee",
+          label: "FWD E/E DOOR",
+          allFleets: false,
+          fleets: ["737-800"],
+          isBuiltIn: true
+        },
+        {
+          id: "door_737_main_ee",
+          label: "MAIN E/E DOOR",
+          allFleets: false,
+          fleets: ["737-800"],
+          isBuiltIn: true
+        },
+        {
+          id: "door_user_radome",
+          label: "RADOME",
+          allFleets: false,
+          fleets: ["737-800"],
+          isBuiltIn: false
+        }
       ],
       updatedAt: 1_700_000_000_000
     });

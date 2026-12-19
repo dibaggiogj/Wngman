@@ -30,9 +30,7 @@ export function formatStopwatchHhMmSsTenths(elapsedMs: number): string {
   return `${pad2(sec)}.${tenths}`;
 }
 
-export function formatStopwatchSplitsClipboard(
-  splits: readonly StopwatchLapSplit[]
-): string {
+export function formatStopwatchSplitsClipboard(splits: readonly StopwatchLapSplit[]): string {
   if (splits.length === 0) return "";
   const lines = ["DOWNLOCK HUD \u2014 STOPWATCH SPLITS", "LAP\tSPLIT\tTOTAL"];
   for (const s of [...splits].reverse()) {

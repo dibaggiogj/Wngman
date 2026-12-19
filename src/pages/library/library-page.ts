@@ -1,8 +1,4 @@
-import {
-  makeLibBtn,
-  makeLibEl,
-  openDocumentEditorModal
-} from "@pages/library/doc-editor-modal";
+import { makeLibBtn, makeLibEl, openDocumentEditorModal } from "@pages/library/doc-editor-modal";
 import {
   canCreateSubfolder,
   getChildDocFolders,
@@ -49,11 +45,7 @@ import { getFleetManufacturerId } from "@shared/config/fleets";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
-import {
-  createUiIcon,
-  setButtonIcon,
-  wrapInputWithClearButton
-} from "@shared/ui/icons";
+import { createUiIcon, setButtonIcon, wrapInputWithClearButton } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -68,21 +60,13 @@ export function mountLibraryPage(container: HTMLElement): void {
   let currentFolderId: string | null = null;
   let docFilterPill = "ALL";
   const expandedDocFilterOems = new Set<string>();
-  const expandedDocAtas = new Set<string>([
-    "71/72 POWERPLANT / ENG",
-    "24 ELEC",
-    "GENERAL"
-  ]);
+  const expandedDocAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "GENERAL"]);
 
   let taskSearch = "";
   let taskSort: LibrarySortMode = "ata";
   let taskFilterPill = "ALL";
   const expandedTaskFilterOems = new Set<string>();
-  const expandedTaskAtas = new Set<string>([
-    "71/72 POWERPLANT / ENG",
-    "24 ELEC",
-    "GENERAL"
-  ]);
+  const expandedTaskAtas = new Set<string>(["71/72 POWERPLANT / ENG", "24 ELEC", "GENERAL"]);
   let toolboxConfigMode = false;
   let toolboxHiddenOpen = false;
 
@@ -103,9 +87,7 @@ export function mountLibraryPage(container: HTMLElement): void {
     "btn-secondary btn-icon-sq",
     "",
     () => {
-      void loadLazyChunk("QR_MODALS_LIB_SCAN", () =>
-        import("@features/qr-sync/qr-modals")
-      )
+      void loadLazyChunk("QR_MODALS_LIB_SCAN", () => import("@features/qr-sync/qr-modals"))
         .then(({ openQrScannerModal }) => openQrScannerModal())
         .catch(() => showToast("QR SCANNER UNAVAILABLE", "error"));
     },
@@ -218,9 +200,7 @@ export function mountLibraryPage(container: HTMLElement): void {
 
       const ensureValidFilterPill = (): void => {
         if (docFilterPill === "ALL" || docFilterPill === "GENERAL") return;
-        const groups = groupActiveFleetsByManufacturer(
-          getLibraryFilterableFleets()
-        );
+        const groups = groupActiveFleetsByManufacturer(getLibraryFilterableFleets());
         const validFleets = new Set<string>(groups.flatMap((g) => g.fleets));
         if (!validFleets.has(docFilterPill)) {
           docFilterPill = "ALL";
@@ -294,9 +274,7 @@ export function mountLibraryPage(container: HTMLElement): void {
         const isSearching = docSearch.trim().length > 0;
         const activeFolder = currentFolderId ? getDocFolderById(currentFolderId) : undefined;
         const inCompanyFolder =
-          !isSearching &&
-          docViewMode === "folders" &&
-          hasCompanyPackOwnership(activeFolder);
+          !isSearching && docViewMode === "folders" && hasCompanyPackOwnership(activeFolder);
         addDocBtn.classList.toggle("hidden", inCompanyFolder);
         const canAddFolder =
           !isSearching &&
@@ -327,10 +305,13 @@ export function mountLibraryPage(container: HTMLElement): void {
         if (isSearching) {
           const matches = getLibraryDocsFiltered(docFilterPill, docSearch);
           if (matches.length === 0) {
-            docsListHost.appendChild(makeLibEl("div", "empty-note", "NO MATCHING LOCAL DOCUMENTS FOUND"));
+            docsListHost.appendChild(
+              makeLibEl("div", "empty-note", "NO MATCHING LOCAL DOCUMENTS FOUND")
+            );
             return;
           }
-          for (const d of matches) docsListHost.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
+          for (const d of matches)
+            docsListHost.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
           return;
         }
 
@@ -386,9 +367,7 @@ export function mountLibraryPage(container: HTMLElement): void {
           }
 
           for (const d of folderDocs) {
-            docsListHost.appendChild(
-              buildLibraryDocRow(d, { showFolderChip: false })
-            );
+            docsListHost.appendChild(buildLibraryDocRow(d, { showFolderChip: false }));
           }
           return;
         }
@@ -408,18 +387,14 @@ export function mountLibraryPage(container: HTMLElement): void {
 
         if (docViewMode === "az") {
           for (const d of filteredFlat) {
-            docsListHost.appendChild(
-              buildLibraryDocRow(d, { showFolderChip: true })
-            );
+            docsListHost.appendChild(buildLibraryDocRow(d, { showFolderChip: true }));
           }
           return;
         }
 
         const groupedDocs =
           docViewMode === "etops"
-            ? groupItemsByEtopsScope(filteredFlat, (d) =>
-                d.isGeneral ? undefined : d.etopsScope
-              )
+            ? groupItemsByEtopsScope(filteredFlat, (d) => (d.isGeneral ? undefined : d.etopsScope))
             : groupItemsByAta(filteredFlat);
 
         appendGroupedLibraryFolders({
@@ -467,16 +442,12 @@ export function mountLibraryPage(container: HTMLElement): void {
 
     if (taskFilterPill !== "ALL") {
       const validTaskFleets = new Set<string>(
-        groupActiveFleetsByManufacturer(getLibraryFilterableFleets()).flatMap(
-          (g) => g.fleets
-        )
+        groupActiveFleetsByManufacturer(getLibraryFilterableFleets()).flatMap((g) => g.fleets)
       );
       if (!validTaskFleets.has(taskFilterPill)) {
         taskFilterPill = "ALL";
       } else {
-        expandedTaskFilterOems.add(
-          getFleetManufacturerId(taskFilterPill) || "OTHER_COMMERCIAL"
-        );
+        expandedTaskFilterOems.add(getFleetManufacturerId(taskFilterPill) || "OTHER_COMMERCIAL");
       }
     }
 
@@ -486,9 +457,7 @@ export function mountLibraryPage(container: HTMLElement): void {
       setFilterPill: (nextPill) => {
         taskFilterPill = nextPill;
         if (nextPill !== "ALL") {
-          expandedTaskFilterOems.add(
-            getFleetManufacturerId(nextPill) || "OTHER_COMMERCIAL"
-          );
+          expandedTaskFilterOems.add(getFleetManufacturerId(nextPill) || "OTHER_COMMERCIAL");
         }
       },
       expandedFilterOems: expandedTaskFilterOems,
@@ -516,7 +485,11 @@ export function mountLibraryPage(container: HTMLElement): void {
   });
   if (typeof window !== "undefined") {
     window.addEventListener("resize", () => {
-      if (activeTab === "toolbox" && !toolboxConfigMode && !container.classList.contains("hidden")) {
+      if (
+        activeTab === "toolbox" &&
+        !toolboxConfigMode &&
+        !container.classList.contains("hidden")
+      ) {
         renderLibrary();
       }
     });

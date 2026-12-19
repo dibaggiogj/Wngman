@@ -291,11 +291,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
     const realFetch = globalThis.fetch;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const u =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       if (u.includes("prod.api.market")) {
         upstreamCallCount += 1;
         await new Promise((r) => setTimeout(r, 15));
@@ -340,9 +336,9 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
       status: "PARKED / MANUAL",
       cached: false
     });
-    expect(
-      Array.from(edgeCache.entries.keys()).filter((k) => k.includes("/flight/"))
-    ).toHaveLength(0);
+    expect(Array.from(edgeCache.entries.keys()).filter((k) => k.includes("/flight/"))).toHaveLength(
+      0
+    );
 
     const adminSettingsAfterFail = await env.GLOBAL_ADMIN.get(
       env.GLOBAL_ADMIN.idFromName("global:admin")
@@ -385,15 +381,12 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
     // 4. ?force=1 within 30s per-tail cooldown serves cached response with 0 new upstream calls
     fakeNow += 5_000;
     const forcedWithinCooldown = await workerEntry.fetch(
-      new Request(
-        "https://downlockhud.app/api/flight?tail=N8712L&station=KIND&force=1",
-        {
-          headers: {
-            Origin: "https://downlockhud.app",
-            "X-DownLock-Crew-Token": crewToken
-          }
+      new Request("https://downlockhud.app/api/flight?tail=N8712L&station=KIND&force=1", {
+        headers: {
+          Origin: "https://downlockhud.app",
+          "X-DownLock-Crew-Token": crewToken
         }
-      ),
+      }),
       env,
       ctx
     );
@@ -406,9 +399,7 @@ describe("Build Queue #25 — Q25.3 Scale, Coalescing, Quota Protection & 103-St
     // 5. Full station catalog parity (102 US stations + 76 non-K ICAOs) & unknown UTC "Z" suffix + fleet model parity
     expect(Object.keys(WORKER_STATION_TIMEZONES)).toHaveLength(102);
     expect(Object.keys(WORKER_NON_K_ICAO_BY_IATA3)).toHaveLength(75);
-    expect(
-      formatEtaInStationTz("2026-12-10T18:30:00Z", "EGLL", toWorkerStation3)
-    ).toBe("18:30Z");
+    expect(formatEtaInStationTz("2026-12-10T18:30:00Z", "EGLL", toWorkerStation3)).toBe("18:30Z");
     expect(mapApiModelToFleet("A21N")).toBe("A321");
     expect(mapApiModelToFleet("BCS3")).toBe("A220-300");
     expect(mapApiModelToFleet("CRJ9")).toBe("CRJ-900");

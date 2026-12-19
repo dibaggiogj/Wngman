@@ -24,18 +24,9 @@ import {
   readDocumentBinary,
   type LocalDocumentMeta
 } from "@entities/docs/store";
-import {
-  exportHomeNotesSnapshot,
-  type ChecklistNoteItem
-} from "@entities/home-workspace/store";
-import {
-  getAllKnownTails,
-  type KnownTailRecord
-} from "@entities/known-tails/store";
-import {
-  getLotoConfig,
-  type LotoConfigRecord
-} from "@entities/loto-config/store";
+import { exportHomeNotesSnapshot, type ChecklistNoteItem } from "@entities/home-workspace/store";
+import { getAllKnownTails, type KnownTailRecord } from "@entities/known-tails/store";
+import { getLotoConfig, type LotoConfigRecord } from "@entities/loto-config/store";
 import {
   readCertificationWalletImage,
   toPortableCertificationCards,
@@ -65,10 +56,7 @@ import {
   initWorkScreenTipsStore,
   type WorkScreenTipsMode
 } from "@entities/profile/work-tips";
-import {
-  exportTaskTemplatesSnapshot,
-  type TaskTemplateRecord
-} from "@entities/tasks/store";
+import { exportTaskTemplatesSnapshot, type TaskTemplateRecord } from "@entities/tasks/store";
 import {
   exportCustomCalcsSnapshot,
   initCustomCalcsStore,
@@ -79,10 +67,7 @@ import {
   initToolPresetsStore,
   type ToolPresetsSnapshot
 } from "@entities/toolkit/presets";
-import {
-  exportToolLayoutSnapshot,
-  type ToolLayoutSnapshot
-} from "@entities/toolkit/store";
+import { exportToolLayoutSnapshot, type ToolLayoutSnapshot } from "@entities/toolkit/store";
 import {
   ensureCompanyWeatherAlertsLoaded,
   exportCompanyWeatherAlertsSnapshot,
@@ -108,11 +93,7 @@ import {
 import type { SafeProfilePreferencePatch } from "@features/backup-io/backup-schemas";
 import { buildZipArchiveAsync } from "@features/backup-io/backup-zip-client";
 import type { ZipBuildEntryInput } from "@features/backup-io/backup-zip.worker";
-import {
-  APP_VERSION,
-  BACKUP_LIMITS,
-  LIMITS
-} from "@shared/config/constants";
+import { APP_VERSION, BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { formatDateKeyMmDdYy } from "@shared/lib/format";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
@@ -170,17 +151,13 @@ export interface WorkspaceBackupJson {
   readonly workHistory?: readonly WorkHistoryEntry[];
 }
 
-async function readStoredCustomCalcs(): Promise<
-  readonly CustomCalcRecord[] | undefined
-> {
+async function readStoredCustomCalcs(): Promise<readonly CustomCalcRecord[] | undefined> {
   await initCustomCalcsStore();
   const snap = exportCustomCalcsSnapshot();
   return snap.length > 0 ? snap : undefined;
 }
 
-async function readStoredToolPresets(): Promise<
-  ToolPresetsSnapshot | undefined
-> {
+async function readStoredToolPresets(): Promise<ToolPresetsSnapshot | undefined> {
   await initToolPresetsStore();
   return exportToolPresetsForBackup();
 }
@@ -417,8 +394,7 @@ async function runBackupShareExport(params: {
   }
 }
 
-const mkZipBlob = (u8: Uint8Array): Blob =>
-  new Blob([u8 as BlobPart], { type: "application/zip" });
+const mkZipBlob = (u8: Uint8Array): Blob => new Blob([u8 as BlobPart], { type: "application/zip" });
 const mkDatedBackupName = (stem: string, ext: string): string =>
   `downlock-hud-${stem}-${formatDateKeyMmDdYy(Date.now()).replace(/\//g, "-")}.${ext}`;
 

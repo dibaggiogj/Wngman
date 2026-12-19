@@ -68,7 +68,9 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
 
     await page.click("#btn-lib-tab-tasks");
     await page.click("#btn-lib-new-task");
-    await page.locator(".modal-box input[placeholder*='IDG OIL FILTER']").fill("MY PERSONAL WALKAROUND");
+    await page
+      .locator(".modal-box input[placeholder*='IDG OIL FILTER']")
+      .fill("MY PERSONAL WALKAROUND");
     await page.fill("#inp-task-loto-loc", "P6-1 A1");
     await page.fill("#inp-task-loto-desc", "EXT PWR");
     await page.locator(".modal-box button", { hasText: "+ ADD LOTO STEP" }).click();
@@ -100,7 +102,11 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await page.click("#btn-lib-subview-back");
 
     // 3. Install ETOPS-enabled Company Master Pack v1.4 offline
-    await importPackViaProfile(page, buildQ16gCompanyPackZipBuffer({ version: "1.4", etopsMode: "by_tail" }), "apex-pack-v1.4.zip");
+    await importPackViaProfile(
+      page,
+      buildQ16gCompanyPackZipBuffer({ version: "1.4", etopsMode: "by_tail" }),
+      "apex-pack-v1.4.zip"
+    );
 
     // 4. Verify Locked ETOPS CONTROL + REMOVE MASTER PACK block across DARK | LIGHT | STEALTH x 360/844/834
     const hideBtn = page.locator("#btn-etops-control-hide");
@@ -109,7 +115,9 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
       await expect(page.locator("#btn-etops-control-show")).toHaveClass(/active/);
       await expect(hideBtn).toHaveAttribute("aria-disabled", "true");
       await expect(hideBtn).toHaveClass(/is-locked/);
-      await expect(page.locator("#profile-etops-pack-lock-note")).toHaveText("MANAGED BY COMPANY PACK");
+      await expect(page.locator("#profile-etops-pack-lock-note")).toHaveText(
+        "MANAGED BY COMPANY PACK"
+      );
 
       const styleMetrics = await hideBtn.evaluate((el) => {
         el.getAnimations().forEach((a) => a.finish());
@@ -127,7 +135,10 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
         const cs = getComputedStyle(el);
         const l1 = lum(parseRgb(cs.color));
         const l2 = lum(parseRgb(cs.backgroundColor));
-        return { opacity: cs.opacity, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) };
+        return {
+          opacity: cs.opacity,
+          ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+        };
       });
       expect(styleMetrics.opacity).toBe("1");
       expect(styleMetrics.ratio).toBeGreaterThanOrEqual(3.0);
@@ -135,7 +146,10 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await expectTouch44(hideBtn, `ETOPS_HIDE_${theme}@${vp.name}`);
-        await expectTouch44(page.locator("#btn-remove-master-pack"), `REMOVE_PACK_${theme}@${vp.name}`);
+        await expectTouch44(
+          page.locator("#btn-remove-master-pack"),
+          `REMOVE_PACK_${theme}@${vp.name}`
+        );
         await expectNoHorizontalOverflow(page, `PROFILE_${theme}@${vp.name}`);
       }
     }
@@ -156,10 +170,16 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await expect(page.locator("#btn-lib-export-zip")).toBeVisible();
     await expect(page.locator("#btn-lib-import-zip")).toBeVisible();
     await expect(page.locator("#btn-lib-view-pack-release-notes")).toBeVisible();
-    await expect(page.locator('[data-modal-id="modal_lib_zip_backup"]', { hasText: "REMOVE" })).toHaveCount(0);
-    await page.locator('[data-modal-id="modal_lib_zip_backup"] button', { hasText: "CLOSE" }).click();
+    await expect(
+      page.locator('[data-modal-id="modal_lib_zip_backup"]', { hasText: "REMOVE" })
+    ).toHaveCount(0);
+    await page
+      .locator('[data-modal-id="modal_lib_zip_backup"] button', { hasText: "CLOSE" })
+      .click();
 
-    const personalDocRow = page.locator("#page-library .doc-item-row", { hasText: "MY PERSONAL TORQUE CARD" });
+    const personalDocRow = page.locator("#page-library .doc-item-row", {
+      hasText: "MY PERSONAL TORQUE CARD"
+    });
     await personalDocRow.locator(".doc-row-more-btn").click();
     await page.locator(".modal-box button", { hasText: "MOVE TO FOLDER" }).click();
     await expect(page.locator(".modal-box")).toContainText("MY PERSONAL FOLDER");
@@ -180,31 +200,41 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await expect(page.locator("#btn-lib-add-doc")).toBeHidden();
     await expect(page.locator("#btn-lib-new-folder")).toHaveCount(0);
 
-    const companyPdfRow = page.locator("#page-library .doc-item-row", { hasText: "COMPANY MEL PDF" });
+    const companyPdfRow = page.locator("#page-library .doc-item-row", {
+      hasText: "COMPANY MEL PDF"
+    });
     await expect(companyPdfRow.locator(".company-pack-tag")).toHaveText("COMPANY");
     await companyPdfRow.locator(".doc-row-more-btn").click();
-    await expect(page.locator(".modal-box button", { hasText: /^(SHARE|MOVE TO FOLDER|EDIT|DELETE)$/ })).toHaveCount(0);
+    await expect(
+      page.locator(".modal-box button", { hasText: /^(SHARE|MOVE TO FOLDER|EDIT|DELETE)$/ })
+    ).toHaveCount(0);
     await expect(page.locator("#btn-doc-sheet-duplicate-personal")).toHaveCount(0);
     await page.locator(".modal-box button", { hasText: "PIN" }).click();
     await expect(companyPdfRow.locator(".doc-pin-star")).toBeVisible();
 
-    const companyCardRow = page.locator("#page-library .doc-item-row", { hasText: "COMPANY HYD ISOLATION CARD" });
+    const companyCardRow = page.locator("#page-library .doc-item-row", {
+      hasText: "COMPANY HYD ISOLATION CARD"
+    });
     await companyCardRow.locator(".doc-row-more-btn").click();
-    await expect(page.locator(".modal-box button", { hasText: /^(SHARE|MOVE TO FOLDER|EDIT|DELETE)$/ })).toHaveCount(0);
+    await expect(
+      page.locator(".modal-box button", { hasText: /^(SHARE|MOVE TO FOLDER|EDIT|DELETE)$/ })
+    ).toHaveCount(0);
     await page.click("#btn-doc-sheet-duplicate-personal");
 
     await companyCardRow.locator(".doc-item-main").click();
     await expect(
       page.locator('[data-modal-id="modal_doc_viewer"] .modal-head .company-pack-tag')
     ).toHaveText("COMPANY");
-    await expect(
-      page.locator('[data-modal-id="modal_doc_viewer"] .modal-box')
-    ).not.toContainText("STORED ON THIS DEVICE");
+    await expect(page.locator('[data-modal-id="modal_doc_viewer"] .modal-box')).not.toContainText(
+      "STORED ON THIS DEVICE"
+    );
     await expect(page.locator('.doc-viewer-toolbar button[aria-label*="SHARE"]')).toHaveCount(0);
     await page.locator(".modal-box .modal-close-x").click();
 
     await page.click("#btn-lib-bc-root");
-    const detachedCardRow = page.locator("#page-library .doc-item-row", { hasText: "COMPANY HYD ISOLATION CARD (PERSONAL)" });
+    const detachedCardRow = page.locator("#page-library .doc-item-row", {
+      hasText: "COMPANY HYD ISOLATION CARD (PERSONAL)"
+    });
     await expect(detachedCardRow).toBeVisible();
     await expect(detachedCardRow.locator(".company-pack-tag")).toHaveCount(0);
     await detachedCardRow.locator(".doc-row-more-btn").click();
@@ -215,12 +245,18 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     // 6. Read-only LIBRARY -> TASKS, DUPLICATE TO PERSONAL & LOTO CONFIG
     await page.click("#btn-lib-tab-tasks");
     await page.locator("#page-library .doc-folder-toggle", { hasText: "29 HYD" }).click();
-    const companyTaskRow = page.locator("#page-library .doc-item-row", { hasText: "COMPANY B737 HYD LOTO" });
+    const companyTaskRow = page.locator("#page-library .doc-item-row", {
+      hasText: "COMPANY B737 HYD LOTO"
+    });
     await expect(companyTaskRow.locator(".company-pack-tag")).toHaveText("COMPANY");
-    await expect(companyTaskRow.locator("button", { hasText: /^(QR \/ SHARE|EDIT|DELETE)$/ })).toHaveCount(0);
+    await expect(
+      companyTaskRow.locator("button", { hasText: /^(QR \/ SHARE|EDIT|DELETE)$/ })
+    ).toHaveCount(0);
     await companyTaskRow.locator(".task-row-more-btn").click();
     await page.click("#btn-task-sheet-duplicate-personal");
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "COMPANY B737 HYD LOTO (PERSONAL)" })).toBeVisible();
+    await expect(
+      page.locator("#page-library .doc-item-row", { hasText: "COMPANY B737 HYD LOTO (PERSONAL)" })
+    ).toBeVisible();
 
     await page.locator("#page-library button", { hasText: "LOTO CONFIG" }).click();
     for (const label of ["COMPANY SLEEVE", "SEAL #"]) {
@@ -230,9 +266,15 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     }
     await page.fill("#inp-loto-cfg-new-type", "PERSONAL COLLAR");
     await page.locator(".modal-box button", { hasText: "+ ADD TYPE" }).click();
-    await expect(page.locator(".modal-box .doc-item-row", { hasText: "PERSONAL COLLAR" }).locator("button", { hasText: "DELETE" })).toBeVisible();
+    await expect(
+      page
+        .locator(".modal-box .doc-item-row", { hasText: "PERSONAL COLLAR" })
+        .locator("button", { hasText: "DELETE" })
+    ).toBeVisible();
     await page.click("#tab-loto-cfg-doors");
-    const coDoorRow = page.locator(".modal-box .doc-item-row", { hasText: "COMPANY FWD E&E ACCESS" });
+    const coDoorRow = page.locator(".modal-box .doc-item-row", {
+      hasText: "COMPANY FWD E&E ACCESS"
+    });
     await expect(coDoorRow.locator(".company-pack-tag")).toHaveText("COMPANY");
     await expect(coDoorRow.locator("button", { hasText: "DELETE" })).toHaveCount(0);
     await page.locator(".modal-box button", { hasText: "DONE" }).click();
@@ -240,8 +282,13 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     // 7. Read-only PHONE & LINKS on company category tabs
     await page.click("#btn-lib-open-phone");
     await page.locator('#lib-phone-cat-tabs .lib-quick-cat-tab[data-category="COMPANY"]').click();
-    await page.locator("#lib-phone-table .lib-phone-row", { hasText: "APEX MCC DESK" }).locator(".lib-quick-more-btn").click();
-    await expect(page.locator('[data-modal-id="modal_lib_phone_actions"] .company-pack-tag')).toHaveText("COMPANY");
+    await page
+      .locator("#lib-phone-table .lib-phone-row", { hasText: "APEX MCC DESK" })
+      .locator(".lib-quick-more-btn")
+      .click();
+    await expect(
+      page.locator('[data-modal-id="modal_lib_phone_actions"] .company-pack-tag')
+    ).toHaveText("COMPANY");
     await expect(page.locator("#btn-phone-sheet-copy")).toBeVisible();
     await expect(page.locator("#btn-phone-sheet-call")).toBeVisible();
     await expect(page.locator("#btn-phone-sheet-edit")).toHaveCount(0);
@@ -251,8 +298,13 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
 
     await page.click("#btn-lib-open-links");
     await page.locator('#lib-links-cat-tabs .lib-quick-cat-tab[data-category="COMPANY"]').click();
-    await page.locator("#lib-links-list .lib-link-row", { hasText: "APEX TECH PORTAL" }).locator(".lib-quick-more-btn").click();
-    await expect(page.locator('[data-modal-id="modal_lib_link_actions"] .company-pack-tag')).toHaveText("COMPANY");
+    await page
+      .locator("#lib-links-list .lib-link-row", { hasText: "APEX TECH PORTAL" })
+      .locator(".lib-quick-more-btn")
+      .click();
+    await expect(
+      page.locator('[data-modal-id="modal_lib_link_actions"] .company-pack-tag')
+    ).toHaveText("COMPANY");
     await expect(page.locator("#btn-link-sheet-copy")).toBeVisible();
     await expect(page.locator("#btn-link-sheet-edit")).toHaveCount(0);
     await expect(page.locator("#btn-link-sheet-delete")).toHaveCount(0);
@@ -274,7 +326,11 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
       page.waitForEvent("filechooser"),
       page.getByRole("button", { name: "SCAN FROM PHOTO", exact: true }).click()
     ]);
-    await qrChooser.setFiles({ name: "colliding-task.png", mimeType: "image/png", buffer: collidingTaskQrPng });
+    await qrChooser.setFiles({
+      name: "colliding-task.png",
+      mimeType: "image/png",
+      buffer: collidingTaskQrPng
+    });
     const collisionModal = page.locator('[data-modal-id="modal_qr_company_collision"]');
     await expect(collisionModal).toBeVisible();
     await expect(collisionModal.locator("button", { hasText: /REPLACE|OVERWRITE/ })).toHaveCount(0);
@@ -282,7 +338,9 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     const qrSaveBox = (await page.locator("#btn-qr-collision-save-personal").boundingBox())!;
     expect(qrCancelBox.x).toBeLessThan(qrSaveBox.x);
     await page.click("#btn-qr-collision-save-personal");
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "COMPANY B737 HYD LOTO (PERSONAL 2)" })).toBeVisible();
+    await expect(
+      page.locator("#page-library .doc-item-row", { hasText: "COMPANY B737 HYD LOTO (PERSONAL 2)" })
+    ).toBeVisible();
 
     // 9. Open active aircraft N8918Q (roster 737-800 ETOPS): load company task + verify QUICK REF read-only parity
     await page.click("#rail-btn-home");
@@ -291,13 +349,17 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await expect(page.locator("#page-overview")).toBeVisible();
     await page.locator("#page-overview .ac-action-btn", { hasText: "TASKS" }).click();
     await page.locator("#page-routines .doc-folder-toggle", { hasText: "29 HYD" }).click();
-    const acCoTaskCard = page.locator("#page-routines .routine-task-card").filter({ has: page.locator(".company-pack-tag") });
+    const acCoTaskCard = page
+      .locator("#page-routines .routine-task-card")
+      .filter({ has: page.locator(".company-pack-tag") });
     await expect(acCoTaskCard).toContainText("COMPANY B737 HYD LOTO");
     await acCoTaskCard.click();
     await expect(page.locator("#page-overview")).toBeVisible();
 
     await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
-    const qrCoPdfRow = page.locator("#page-quickref .doc-item-row", { hasText: "COMPANY MEL PDF" }).first();
+    const qrCoPdfRow = page
+      .locator("#page-quickref .doc-item-row", { hasText: "COMPANY MEL PDF" })
+      .first();
     await expect(qrCoPdfRow.locator(".company-pack-tag")).toHaveText("COMPANY");
     await qrCoPdfRow.locator(".doc-row-more-btn").click();
     const qrPdfSheet = page.locator('[data-modal-id="modal_quickref_doc_actions"]');
@@ -332,19 +394,32 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
       page.waitForEvent("filechooser"),
       page.click("#btn-blank-profile-restore")
     ]);
-    await restoreChooser.setFiles({ name: "downlock-backup.zip", mimeType: "application/zip", buffer: fullBackupBuffer });
+    await restoreChooser.setFiles({
+      name: "downlock-backup.zip",
+      mimeType: "application/zip",
+      buffer: fullBackupBuffer
+    });
     await page.click("#btn-restore-my-workspace");
     await page.locator(".modal-box button", { hasText: /GO TO HOME/ }).click();
 
     await page.click("#rail-btn-profile");
     await expect(page.locator("#btn-etops-control-hide")).toHaveAttribute("aria-disabled", "true");
     await expect(page.locator("#profile-etops-pack-lock-note")).toBeVisible();
-    await expect(page.locator("#profile-installed-pack-summary")).toHaveText("INSTALLED PACK: APEX MAINT STANDARD • v1.4");
+    await expect(page.locator("#profile-installed-pack-summary")).toHaveText(
+      "INSTALLED PACK: APEX MAINT STANDARD • v1.4"
+    );
 
     await page.click("#rail-btn-library");
     await page.click("#btn-lib-tab-docs");
-    await page.locator(".lib-folder-tile", { hasText: "COMPANY OPS" }).locator(".lib-folder-tile-main").click();
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "COMPANY MEL PDF" }).locator(".doc-pin-star")).toBeVisible();
+    await page
+      .locator(".lib-folder-tile", { hasText: "COMPANY OPS" })
+      .locator(".lib-folder-tile-main")
+      .click();
+    await expect(
+      page
+        .locator("#page-library .doc-item-row", { hasText: "COMPANY MEL PDF" })
+        .locator(".doc-pin-star")
+    ).toBeVisible();
     await page.click("#btn-lib-bc-root");
 
     // Seed CREW ACCESS + LOCAL WORK HISTORY (N777PS) post-restore so REMOVE MASTER PACK proves both survive
@@ -364,11 +439,19 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await expect(page.locator("#rail-ac-list .rail-ac-btn", { hasText: "N777PS" })).toHaveCount(0);
 
     // 11. v2 ETOPS DISABLED pack immediately unlocks ETOPS CONTROL while keeping it at SHOW, then v2.1 re-locks
-    await importPackViaProfile(page, buildQ16gCompanyPackZipBuffer({ version: "2.0", etopsMode: "none" }), "apex-pack-v2.0-no-etops.zip");
+    await importPackViaProfile(
+      page,
+      buildQ16gCompanyPackZipBuffer({ version: "2.0", etopsMode: "none" }),
+      "apex-pack-v2.0-no-etops.zip"
+    );
     await expect(page.locator("#btn-etops-control-show")).toHaveClass(/active/);
     await expect(page.locator("#btn-etops-control-hide")).not.toHaveAttribute("aria-disabled");
     await expect(page.locator("#profile-etops-pack-lock-note")).toBeHidden();
-    await importPackViaProfile(page, buildQ16gCompanyPackZipBuffer({ version: "2.1", etopsMode: "by_tail" }), "apex-pack-v2.1-etops.zip");
+    await importPackViaProfile(
+      page,
+      buildQ16gCompanyPackZipBuffer({ version: "2.1", etopsMode: "by_tail" }),
+      "apex-pack-v2.1-etops.zip"
+    );
     await expect(page.locator("#btn-etops-control-hide")).toHaveAttribute("aria-disabled", "true");
 
     // 12. PROFILE -> BACKUP & STORAGE -> REMOVE MASTER PACK (700ms hold -> Class 1 modal -> exact counts -> preserves personal/profile/aircraft)
@@ -383,8 +466,12 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await holdButtonMs(page, removeBtn, 820);
     const removeModal = page.locator('[data-modal-id="remove-master-pack-modal"]');
     await expect(removeModal).toBeVisible();
-    await expect(page.locator("#remove-pack-counts-summary")).toHaveText("2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS, 0 WEATHER ALERTS");
-    await expect(page.locator("#remove-pack-reassurance-copy")).toContainText("PERSONAL ITEMS, WORK HISTORY & OPEN AIRCRAFT STAY UNTOUCHED");
+    await expect(page.locator("#remove-pack-counts-summary")).toHaveText(
+      "2 DOCS, 1 TASKS, 3 LOTO ITEMS, 2 CONTACTS/LINKS, 2 TAILS, 0 WEATHER ALERTS"
+    );
+    await expect(page.locator("#remove-pack-reassurance-copy")).toContainText(
+      "PERSONAL ITEMS, WORK HISTORY & OPEN AIRCRAFT STAY UNTOUCHED"
+    );
     await page.mouse.click(8, 8);
     await expect(removeModal).toBeVisible();
 
@@ -418,13 +505,25 @@ test.describe("DownLock HUD Build Queue #16G — Mechanic Master Pack Read-Only 
     await page.click("#btn-lib-tab-docs");
     await expect(page.locator(".lib-folder-tile", { hasText: "COMPANY OPS" })).toHaveCount(0);
     await expect(page.locator(".lib-folder-tile", { hasText: "MY PERSONAL FOLDER" })).toBeVisible();
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "COMPANY MEL PDF" })).toHaveCount(0);
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "COMPANY HYD ISOLATION CARD (PERSONAL)" })).toBeVisible();
-    await expect(page.locator("#page-library .doc-item-row", { hasText: "MY PERSONAL TORQUE CARD" })).toBeVisible();
+    await expect(
+      page.locator("#page-library .doc-item-row", { hasText: "COMPANY MEL PDF" })
+    ).toHaveCount(0);
+    await expect(
+      page.locator("#page-library .doc-item-row", {
+        hasText: "COMPANY HYD ISOLATION CARD (PERSONAL)"
+      })
+    ).toBeVisible();
+    await expect(
+      page.locator("#page-library .doc-item-row", { hasText: "MY PERSONAL TORQUE CARD" })
+    ).toBeVisible();
 
     await page.click("#btn-lib-tab-toolbox");
     await page.click('.toolbox-tool-card[data-tool-id="interpolator"]');
-    await expect(page.locator('[data-modal-id="modal_tool_interpolator"]').getByRole("button", { name: "MY STRUT MAP", exact: true })).toBeVisible();
+    await expect(
+      page
+        .locator('[data-modal-id="modal_tool_interpolator"]')
+        .getByRole("button", { name: "MY STRUT MAP", exact: true })
+    ).toBeVisible();
     await page.locator('[data-modal-id="modal_tool_interpolator"] .modal-close-x').click();
 
     await page.click("#btn-lib-open-phone");

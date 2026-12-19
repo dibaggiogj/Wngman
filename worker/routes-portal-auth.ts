@@ -1,8 +1,4 @@
-import {
-  checkEdgeRateLimit,
-  signDownLockToken,
-  verifyDownLockToken
-} from "./auth";
+import { checkEdgeRateLimit, signDownLockToken, verifyDownLockToken } from "./auth";
 import type { PortalOrgDto, PortalUserDto } from "./do-portal";
 import {
   PortalInviteAcceptSchema,
@@ -10,13 +6,7 @@ import {
   PortalLoginSchema
 } from "./do-portal-keys";
 import { resolveDedicatedPortalJwtSecret } from "./portal-crypto";
-import {
-  errorJson,
-  getAdminDoStub,
-  jsonResponse,
-  normalizeAppEnv,
-  type WorkerEnv
-} from "./types";
+import { errorJson, getAdminDoStub, jsonResponse, normalizeAppEnv, type WorkerEnv } from "./types";
 
 const DEFAULT_PORTAL_TTL_HOURS = 4;
 
@@ -161,10 +151,22 @@ export async function handlePortalAuthSubroutes(
 
   if (path === "/api/portal/login" && request.method === "POST") {
     if (url.searchParams.has("token")) {
-      return errorJson("QUERY TOKEN FORBIDDEN", "PORTAL_QUERY_TOKEN_FORBIDDEN", 401, request, env.APP_ENV);
+      return errorJson(
+        "QUERY TOKEN FORBIDDEN",
+        "PORTAL_QUERY_TOKEN_FORBIDDEN",
+        401,
+        request,
+        env.APP_ENV
+      );
     }
     if (!checkEdgeRateLimit(`portal-login:${ip}`, 10, 60_000)) {
-      return errorJson("TOO MANY PORTAL LOGIN ATTEMPTS — WAIT 1 MINUTE", "RATE_LIMITED", 429, request, env.APP_ENV);
+      return errorJson(
+        "TOO MANY PORTAL LOGIN ATTEMPTS — WAIT 1 MINUTE",
+        "RATE_LIMITED",
+        429,
+        request,
+        env.APP_ENV
+      );
     }
     const secretCheck = resolveDedicatedPortalJwtSecret(env);
     if (!secretCheck.ok) {
@@ -256,7 +258,13 @@ export async function handlePortalAuthSubroutes(
     const raw = await request.json().catch(() => null);
     const parsed = PortalInviteAcceptSchema.safeParse(raw);
     if (!parsed.success) {
-      return errorJson("INVALID INVITE ACCEPTANCE PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
+      return errorJson(
+        "INVALID INVITE ACCEPTANCE PAYLOAD",
+        "BAD_REQUEST",
+        400,
+        request,
+        env.APP_ENV
+      );
     }
     const stub = getAdminDoStub(env);
     const doRes = await stub.fetch("https://internal/portal/invite/accept", {

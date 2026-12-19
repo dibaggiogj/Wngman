@@ -13,16 +13,8 @@ import {
 import { openPhotoViewerModal } from "@features/camera-media/photo-viewer";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
-import {
-  createStatusSilhouette,
-  setButtonIcon,
-  setDisclosureChevron
-} from "@shared/ui/icons";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
+import { createStatusSilhouette, setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
 
 export function createCertificationsCard(): {
@@ -43,10 +35,7 @@ export function createCertificationsCard(): {
   topBar.dataset.singleRow = "true";
 
   const countLabel = createDomEl("span", "cert-wallet-count slashed-nums");
-  const addCardBtn = createDomBtn(
-    "btn-secondary cert-add-card-btn",
-    "+ ADD CARD"
-  );
+  const addCardBtn = createDomBtn("btn-secondary cert-add-card-btn", "+ ADD CARD");
   addCardBtn.id = "btn-cert-add-card";
   topBar.append(countLabel, addCardBtn);
 
@@ -54,11 +43,7 @@ export function createCertificationsCard(): {
   runTaxiBox.dataset.certId = BUILT_IN_RUN_TAXI_CARD_ID;
 
   const rtLbl = createDomEl("div", "cert-subcard-label", "RUN / TAXI");
-  const rtExpSubLbl = createDomEl(
-    "label",
-    "cert-exp-sublabel",
-    "EXPIRATION DATE (OPTIONAL)"
-  );
+  const rtExpSubLbl = createDomEl("label", "cert-exp-sublabel", "EXPIRATION DATE (OPTIONAL)");
   rtExpSubLbl.htmlFor = "inp-run-taxi-exp";
 
   const inputRow = createDomEl("div", "run-taxi-input-row");
@@ -86,9 +71,7 @@ export function createCertificationsCard(): {
   rtThumbsRow.dataset.singleRow = "true";
   runTaxiBox.append(rtLbl, rtExpSubLbl, inputRow, rtThumbsRow);
 
-  const additionalToggleBtn = createDomBtn(
-    "oem-acc-head cert-additional-toggle-btn hidden"
-  );
+  const additionalToggleBtn = createDomBtn("oem-acc-head cert-additional-toggle-btn hidden");
   additionalToggleBtn.id = "btn-cert-additional-toggle";
   const additionalToggleLeft = createDomEl("span");
   const additionalToggleChev = createDomEl("span");
@@ -97,17 +80,10 @@ export function createCertificationsCard(): {
   const additionalListEl = createDomEl("div", "cert-additional-list hidden");
   additionalListEl.id = "cert-additional-list";
 
-  shell.bodyEl.append(
-    topBar,
-    runTaxiBox,
-    additionalToggleBtn,
-    additionalListEl
-  );
+  shell.bodyEl.append(topBar, runTaxiBox, additionalToggleBtn, additionalListEl);
 
   const loadCertModalModule = () =>
-    loadLazyChunk("CERT_MODAL_CHUNK_ERR", () =>
-      import("@pages/profile/certifications-modal")
-    );
+    loadLazyChunk("CERT_MODAL_CHUNK_ERR", () => import("@pages/profile/certifications-modal"));
 
   const launchLazyCertModal = (existingCard?: CertificationCardRecord): void => {
     void loadCertModalModule()
@@ -122,10 +98,7 @@ export function createCertificationsCard(): {
   addCardBtn.addEventListener("click", () => {
     const cards = getCertificationCards();
     if (cards.length >= MAX_CERTIFICATION_CARDS) {
-      showToast(
-        `MAXIMUM ${MAX_CERTIFICATION_CARDS} CERTIFICATION CARDS REACHED`,
-        "info"
-      );
+      showToast(`MAXIMUM ${MAX_CERTIFICATION_CARDS} CERTIFICATION CARDS REACHED`, "info");
       return;
     }
     launchLazyCertModal();
@@ -266,11 +239,7 @@ export function createCertificationsCard(): {
           : createStatusSilhouette("verified")
     );
     const statusWord =
-      st.state === "valid"
-        ? "CURRENT"
-        : st.state === "expiring"
-          ? "EXPIRING"
-          : "EXPIRED";
+      st.state === "valid" ? "CURRENT" : st.state === "expiring" ? "EXPIRING" : "EXPIRED";
     const accessibleLabel = `${cardLabel} STATUS: ${statusWord}`;
     badgeEl.className = `run-taxi-inline-status ${st.state}`;
     textSpan.textContent = statusWord;

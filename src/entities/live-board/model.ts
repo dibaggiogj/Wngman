@@ -50,20 +50,23 @@ const STATUS_SORT_RANK: Readonly<Record<AircraftBoardStatus, number>> = {
 };
 
 export function normalizeAircraftArea(raw: unknown): AircraftArea {
-  return String(raw ?? "").trim().toUpperCase() === "HGR" ? "HGR" : "LINE";
+  return String(raw ?? "")
+    .trim()
+    .toUpperCase() === "HGR"
+    ? "HGR"
+    : "LINE";
 }
 
 export function normalizeAircraftBoardStatus(raw: unknown): AircraftBoardStatus {
-  const up = String(raw ?? "").trim().toUpperCase();
+  const up = String(raw ?? "")
+    .trim()
+    .toUpperCase();
   if (up === "OTS") return "OTS";
   if (up === "HELP") return "HELP";
   return "GREEN";
 }
 
-export function sanitizeAircraftStatusReason(
-  raw: unknown,
-  status: AircraftBoardStatus
-): string {
+export function sanitizeAircraftStatusReason(raw: unknown, status: AircraftBoardStatus): string {
   if (status === "GREEN") return "";
   return String(raw ?? "")
     .trim()
@@ -72,10 +75,10 @@ export function sanitizeAircraftStatusReason(
     .trim();
 }
 
-export function normalizeLiveBoardEntry(
-  raw: Partial<LiveBoardEntry>
-): LiveBoardEntry | null {
-  const tail = String(raw.tail ?? "").trim().toUpperCase();
+export function normalizeLiveBoardEntry(raw: Partial<LiveBoardEntry>): LiveBoardEntry | null {
+  const tail = String(raw.tail ?? "")
+    .trim()
+    .toUpperCase();
   if (!tail) return null;
   const status = normalizeAircraftBoardStatus(raw.status);
   const crewNames = Array.isArray(raw.crewNames)
@@ -87,8 +90,12 @@ export function normalizeLiveBoardEntry(
   return {
     tail,
     turnId: String(raw.turnId ?? "").trim(),
-    stationIcao: String(raw.stationIcao ?? "").trim().toUpperCase(),
-    fleet: String(raw.fleet ?? "").trim().toUpperCase(),
+    stationIcao: String(raw.stationIcao ?? "")
+      .trim()
+      .toUpperCase(),
+    fleet: String(raw.fleet ?? "")
+      .trim()
+      .toUpperCase(),
     ...(typeof raw.etops === "boolean" ? { etops: raw.etops } : {}),
     area: normalizeAircraftArea(raw.area),
     status,
@@ -99,10 +106,18 @@ export function normalizeLiveBoardEntry(
       .replace(/\.+$/g, "")
       .trim(),
     statusUpdatedAt: Math.max(0, Number(raw.statusUpdatedAt) || 0),
-    flight: String(raw.flight ?? "").trim().toUpperCase(),
-    gate: String(raw.gate ?? "").trim().toUpperCase(),
-    ron: String(raw.ron ?? "").trim().toUpperCase(),
-    eta: String(raw.eta ?? "").trim().toUpperCase(),
+    flight: String(raw.flight ?? "")
+      .trim()
+      .toUpperCase(),
+    gate: String(raw.gate ?? "")
+      .trim()
+      .toUpperCase(),
+    ron: String(raw.ron ?? "")
+      .trim()
+      .toUpperCase(),
+    eta: String(raw.eta ?? "")
+      .trim()
+      .toUpperCase(),
     crewNames,
     crewCount: Math.max(1, Number(raw.crewCount) || crewNames.length || 1),
     lastActionAt: Math.max(0, Number(raw.lastActionAt) || 0)
@@ -137,9 +152,7 @@ export function compareTailsNaturalNumeric(aRaw: string, bRaw: string): number {
   return aParts.length - bParts.length;
 }
 
-export function sortLiveBoardEntries(
-  entries: readonly LiveBoardEntry[]
-): LiveBoardEntry[] {
+export function sortLiveBoardEntries(entries: readonly LiveBoardEntry[]): LiveBoardEntry[] {
   return [...entries].sort((a, b) => {
     const rankDiff = STATUS_SORT_RANK[a.status] - STATUS_SORT_RANK[b.status];
     if (rankDiff !== 0) return rankDiff;
@@ -155,9 +168,7 @@ export function partitionAndSortLiveBoard(
   readonly hgr: LiveBoardEntry[];
 } {
   const cutoff = nowMs - LIVE_BOARD_INACTIVITY_MS;
-  const fresh = entries.filter(
-    (item) => item.lastActionAt > 0 && item.lastActionAt >= cutoff
-  );
+  const fresh = entries.filter((item) => item.lastActionAt > 0 && item.lastActionAt >= cutoff);
   return {
     line: sortLiveBoardEntries(fresh.filter((item) => item.area === "LINE")),
     hgr: sortLiveBoardEntries(fresh.filter((item) => item.area === "HGR"))
@@ -203,11 +214,7 @@ export function formatLiveBoardGateRonEta(
   }
   if (ron) {
     parts.push(
-      ron === "RON" || ron === "YES" || ron === "Y"
-        ? "RON"
-        : compact
-          ? `RON ${ron}`
-          : `RON ${ron}`
+      ron === "RON" || ron === "YES" || ron === "Y" ? "RON" : compact ? `RON ${ron}` : `RON ${ron}`
     );
   }
   if (eta) {
@@ -225,10 +232,7 @@ export function formatUtcHhMmZ(epochMs: number): string {
   return `${hh}:${mm}Z`;
 }
 
-export function makeLiveBoardCacheKey(
-  groupIdRaw: string,
-  stationIcaoRaw: string
-): string {
+export function makeLiveBoardCacheKey(groupIdRaw: string, stationIcaoRaw: string): string {
   const grp = groupIdRaw.trim().toUpperCase() || "DEFAULT";
   const sta = stationIcaoRaw.trim().toUpperCase() || "KDAL";
   return `${LIVE_BOARD_CACHE_PREFIX}${grp}:${sta}`;
@@ -260,10 +264,7 @@ export async function loadCachedLiveBoardSnapshot(
   const groupId = groupIdRaw.trim().toUpperCase() || "DEFAULT";
   const stationIcao = stationIcaoRaw.trim().toUpperCase() || "KDAL";
   const key = makeLiveBoardCacheKey(groupId, stationIcao);
-  const stored = await idbGet<Partial<CachedLiveBoardSnapshot>>(
-    IDB_STORES.HOME_WORKSPACE,
-    key
-  );
+  const stored = await idbGet<Partial<CachedLiveBoardSnapshot>>(IDB_STORES.HOME_WORKSPACE, key);
   if (
     !stored ||
     stored.groupId !== groupId ||
@@ -284,9 +285,7 @@ export async function loadCachedLiveBoardSnapshot(
   };
 }
 
-export async function purgeCachedLiveBoards(
-  keepGroupIdRaw?: string
-): Promise<void> {
+export async function purgeCachedLiveBoards(keepGroupIdRaw?: string): Promise<void> {
   const keepGroup = keepGroupIdRaw?.trim().toUpperCase() ?? "";
   const all = await idbGetAll<{ readonly id?: string; readonly groupId?: string }>(
     IDB_STORES.HOME_WORKSPACE

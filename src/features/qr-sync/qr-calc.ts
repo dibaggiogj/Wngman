@@ -1,7 +1,4 @@
-import {
-  expressionUsesTrig,
-  type CustomCalcIconId
-} from "@entities/toolkit/custom-calc-parser";
+import { expressionUsesTrig, type CustomCalcIconId } from "@entities/toolkit/custom-calc-parser";
 import { cleanToolkitUpper } from "@entities/toolkit/presets";
 import {
   ensureCustomCalcsLoaded,
@@ -55,7 +52,9 @@ export function encodeCustomCalcQrPayload(calc: CustomCalcDraft): string {
 
 export function decodeCustomCalcQrPayload(
   rawScannedText: string
-): { readonly ok: true; readonly draft: CustomCalcDraft } | { readonly ok: false; readonly error: string } {
+):
+  | { readonly ok: true; readonly draft: CustomCalcDraft }
+  | { readonly ok: false; readonly error: string } {
   const t = rawScannedText.trim();
   const plen = prefixLen(t);
   if (!plen) return fail("NOT A FORMULA QR");
@@ -69,7 +68,8 @@ export function decodeCustomCalcQrPayload(
   } catch {
     return fail("INVALID FORMULA QR");
   }
-  if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) return fail("INVALID FORMULA QR");
+  if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw))
+    return fail("INVALID FORMULA QR");
   const obj = parsedRaw as Record<string, unknown>;
   if (
     Object.keys(obj).some((k) => !ALLOWED_WIRE_KEYS.has(k)) ||
@@ -86,7 +86,13 @@ export function decodeCustomCalcQrPayload(
   if (
     obj.k !== undefined &&
     (!Array.isArray(obj.k) ||
-      obj.k.some((e) => !Array.isArray(e) || e.length < 2 || e.length > 4 || e.some((s) => s !== undefined && typeof s !== "string")))
+      obj.k.some(
+        (e) =>
+          !Array.isArray(e) ||
+          e.length < 2 ||
+          e.length > 4 ||
+          e.some((s) => s !== undefined && typeof s !== "string")
+      ))
   ) {
     return fail("INVALID FORMULA QR");
   }
@@ -130,7 +136,12 @@ export async function openShareFormulaQrById(calcId: string): Promise<void> {
   openShareFormulaQrModal(calc);
 }
 
-function makeEl<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string, nd?: boolean): HTMLElementTagNameMap[K] {
+function makeEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls?: string,
+  text?: string,
+  nd?: boolean
+): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
   if (text) {
@@ -140,7 +151,12 @@ function makeEl<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, tex
   return el;
 }
 
-const makeBtn = (id: string, cls: string, label: string, onClick: () => void): HTMLButtonElement => {
+const makeBtn = (
+  id: string,
+  cls: string,
+  label: string,
+  onClick: () => void
+): HTMLButtonElement => {
   const btn = makeEl("button", cls, label);
   btn.id = id;
   btn.type = "button";
@@ -148,21 +164,35 @@ const makeBtn = (id: string, cls: string, label: string, onClick: () => void): H
   return btn;
 };
 
-function openCollisionModal(existingName: string, onPick: (choice: "save_copy" | "replace") => void): void {
+function openCollisionModal(
+  existingName: string,
+  onPick: (choice: "save_copy" | "replace") => void
+): void {
   openCustomModal({
     id: "modal_import_formula_collision",
     title: "FORMULA NAME ALREADY EXISTS",
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, h) => {
-      const pick = (c: "save_copy" | "replace"): void => { h.close(); onPick(c); };
+      const pick = (c: "save_copy" | "replace"): void => {
+        h.close();
+        onPick(c);
+      };
       const acts = makeEl("div", "modal-actions");
       acts.append(
         makeBtn("btn-cc-collision-cancel", "btn-secondary", "CANCEL", h.close),
         makeBtn("btn-cc-collision-copy", "btn-primary", "SAVE AS COPY", () => pick("save_copy")),
         makeBtn("btn-cc-collision-replace", "btn-danger", "REPLACE EXISTING", () => pick("replace"))
       );
-      bodyEl.append(makeEl("div", "modal-message", `"${existingName}" ALREADY EXISTS. SAVE AS COPY OR REPLACE?`, true), acts);
+      bodyEl.append(
+        makeEl(
+          "div",
+          "modal-message",
+          `"${existingName}" ALREADY EXISTS. SAVE AS COPY OR REPLACE?`,
+          true
+        ),
+        acts
+      );
     }
   });
 }
@@ -181,25 +211,45 @@ export async function openImportFormulaPreviewModal(
       const card = makeEl("div", "cc-ic");
       const metaRow = makeEl("div", "cc-im");
       const modeTag = draft.mode === "solver" ? "SOLVER (A = B)" : "FORMULA (Y = ...)";
-      const trigSuffix = expressionUsesTrig(draft.expression) ? ` • ${draft.angleUnit.toUpperCase()}` : "";
+      const trigSuffix = expressionUsesTrig(draft.expression)
+        ? ` • ${draft.angleUnit.toUpperCase()}`
+        : "";
       metaRow.append(
         makeEl("div", "cc-in", draft.name),
         makeEl("span", "pill", `${modeTag}${trigSuffix}`)
       );
       card.appendChild(metaRow);
-      if (draft.purpose) card.appendChild(makeEl("div", "cc-iv", `PURPOSE: ${draft.purpose}`, true));
+      if (draft.purpose)
+        card.appendChild(makeEl("div", "cc-iv", `PURPOSE: ${draft.purpose}`, true));
       const outHead = `${draft.outputLabel || "OUTPUT"}${draft.outputUnit ? ` (${draft.outputUnit})` : ""}`;
-      card.appendChild(makeEl("div", "cc-ie slashed-nums", draft.mode === "solver" ? draft.expression : `${outHead} = ${draft.expression}`));
+      card.appendChild(
+        makeEl(
+          "div",
+          "cc-ie slashed-nums",
+          draft.mode === "solver" ? draft.expression : `${outHead} = ${draft.expression}`
+        )
+      );
       const varsTxt = draft.vars.length
-        ? draft.vars.map((v) => {
-            const parts = [v.label, v.unit, v.defaultValue ? `=${v.defaultValue}` : ""].filter(Boolean);
-            return parts.length ? `${v.name} (${parts.join(" • ")})` : v.name;
-          }).join(", ")
+        ? draft.vars
+            .map((v) => {
+              const parts = [v.label, v.unit, v.defaultValue ? `=${v.defaultValue}` : ""].filter(
+                Boolean
+              );
+              return parts.length ? `${v.name} (${parts.join(" • ")})` : v.name;
+            })
+            .join(", ")
         : "NONE";
       card.appendChild(makeEl("div", "cc-iv", `VARIABLES: ${varsTxt}`, true));
 
       const noticeEl = makeEl("div", "cc-nd");
-      noticeEl.appendChild(makeEl("div", "cc-ndm", "SHARED USER FORMULA — VERIFY MATH & APPROVED DATA BEFORE USE", true));
+      noticeEl.appendChild(
+        makeEl(
+          "div",
+          "cc-ndm",
+          "SHARED USER FORMULA — VERIFY MATH & APPROVED DATA BEFORE USE",
+          true
+        )
+      );
 
       const commitImport = async (choice: "save_new" | "save_copy" | "replace"): Promise<void> => {
         saveBtn.disabled = true;
@@ -217,7 +267,10 @@ export async function openImportFormulaPreviewModal(
         if (collision) openCollisionModal(collision.name, (c) => void commitImport(c));
         else void commitImport("save_new");
       });
-      actions.append(makeBtn("btn-cc-import-cancel", "btn-secondary", "CANCEL", handle.close), saveBtn);
+      actions.append(
+        makeBtn("btn-cc-import-cancel", "btn-secondary", "CANCEL", handle.close),
+        saveBtn
+      );
       bodyEl.append(card, noticeEl, actions);
     }
   });

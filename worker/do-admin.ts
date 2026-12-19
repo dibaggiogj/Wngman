@@ -69,10 +69,7 @@ export class GlobalAdminDO implements DurableObject {
     this.groupsRepo = new CrewGroupsRepo(this.ctx.storage.sql);
     this.passesRepo = new PassesRepo(this.ctx.storage.sql);
     this.portalRepo = new PortalRepo(this.ctx.storage.sql);
-    this.groupsRepo.ensureDefaultGroupSeeded(
-      this.getInviteMeta(),
-      this.env.CREW_INVITE_CODE
-    );
+    this.groupsRepo.ensureDefaultGroupSeeded(this.getInviteMeta(), this.env.CREW_INVITE_CODE);
   }
 
   private getKv<T>(key: string, fallback: T): T {
@@ -163,10 +160,7 @@ export class GlobalAdminDO implements DurableObject {
           ? (body.groupId ?? defRow.group_id).trim().toUpperCase()
           : this.groupsRepo.findGroupIdByBackupCode(body.backupCode);
       if (candidateGroupId) {
-        const orgGate = this.portalRepo.checkGroupOrgUnlockGate(
-          candidateGroupId,
-          body.deviceId
-        );
+        const orgGate = this.portalRepo.checkGroupOrgUnlockGate(candidateGroupId, body.deviceId);
         if (!orgGate.ok) {
           return jsonResponse(orgGate, orgGate.status);
         }
@@ -184,10 +178,7 @@ export class GlobalAdminDO implements DurableObject {
       if (!res.ok || res.requiresSwitchConfirm) {
         return jsonResponse(res, res.ok ? 200 : res.status);
       }
-      const resolvedGate = this.portalRepo.checkGroupOrgUnlockGate(
-        res.groupId,
-        body.deviceId
-      );
+      const resolvedGate = this.portalRepo.checkGroupOrgUnlockGate(res.groupId, body.deviceId);
       return jsonResponse({
         ...res,
         orgTrust: resolvedGate.ok ? resolvedGate.orgTrust : null
@@ -216,10 +207,7 @@ export class GlobalAdminDO implements DurableObject {
       const raw = await request.json().catch(() => null);
       const parsed = AdminCreateGroupSchema.safeParse(raw);
       if (!parsed.success) {
-        return jsonResponse(
-          { error: "INVALID GROUP PAYLOAD", code: "BAD_REQUEST" },
-          400
-        );
+        return jsonResponse({ error: "INVALID GROUP PAYLOAD", code: "BAD_REQUEST" }, 400);
       }
       const created = this.groupsRepo.createGroup(parsed.data);
       if (!created.ok) {
@@ -228,9 +216,7 @@ export class GlobalAdminDO implements DurableObject {
       return jsonResponse({ ok: true, group: created.group });
     }
 
-    const groupMatch = /^\/groups\/([A-Z0-9_-]{2,24})(?:\/(rotate|end-grace))?$/.exec(
-      path
-    );
+    const groupMatch = /^\/groups\/([A-Z0-9_-]{2,24})(?:\/(rotate|end-grace))?$/.exec(path);
     if (groupMatch) {
       const groupId = groupMatch[1]!;
       const action = groupMatch[2];
@@ -239,17 +225,11 @@ export class GlobalAdminDO implements DurableObject {
         const raw = await request.json().catch(() => null);
         const parsed = AdminUpdateGroupSchema.safeParse(raw);
         if (!parsed.success) {
-          return jsonResponse(
-            { error: "INVALID GROUP SETTINGS", code: "BAD_REQUEST" },
-            400
-          );
+          return jsonResponse({ error: "INVALID GROUP SETTINGS", code: "BAD_REQUEST" }, 400);
         }
         const updated = this.groupsRepo.updateGroup(groupId, parsed.data);
         if (!updated.ok) {
-          return jsonResponse(
-            { error: updated.error, code: updated.code },
-            updated.status
-          );
+          return jsonResponse({ error: updated.error, code: updated.code }, updated.status);
         }
         return jsonResponse({ ok: true, group: updated.group });
       }
@@ -258,20 +238,11 @@ export class GlobalAdminDO implements DurableObject {
         const raw = await request.json().catch(() => ({}));
         const parsed = AdminRotateGroupSchema.safeParse(raw);
         if (!parsed.success) {
-          return jsonResponse(
-            { error: "INVALID ROTATION OPTIONS", code: "BAD_REQUEST" },
-            400
-          );
+          return jsonResponse({ error: "INVALID ROTATION OPTIONS", code: "BAD_REQUEST" }, 400);
         }
-        const rotated = this.groupsRepo.rotateGroup(
-          groupId,
-          parsed.data.graceDays
-        );
+        const rotated = this.groupsRepo.rotateGroup(groupId, parsed.data.graceDays);
         if (!rotated) {
-          return jsonResponse(
-            { error: "GROUP NOT FOUND", code: "GROUP_NOT_FOUND" },
-            404
-          );
+          return jsonResponse({ error: "GROUP NOT FOUND", code: "GROUP_NOT_FOUND" }, 404);
         }
         return jsonResponse({ ok: true, group: rotated });
       }
@@ -279,34 +250,22 @@ export class GlobalAdminDO implements DurableObject {
       if (action === "end-grace" && request.method === "POST") {
         const updated = this.groupsRepo.endGraceNow(groupId);
         if (!updated) {
-          return jsonResponse(
-            { error: "GROUP NOT FOUND", code: "GROUP_NOT_FOUND" },
-            404
-          );
+          return jsonResponse({ error: "GROUP NOT FOUND", code: "GROUP_NOT_FOUND" }, 404);
         }
         return jsonResponse({ ok: true, group: updated });
       }
     }
 
     if (path === "/send-template" && request.method === "GET") {
-      const tpl = this.getKv<SendTemplateRecord>(
-        "send_template",
-        DEFAULT_SEND_TEMPLATE
-      );
+      const tpl = this.getKv<SendTemplateRecord>("send_template", DEFAULT_SEND_TEMPLATE);
       return jsonResponse({ template: tpl });
     }
 
-    if (
-      path === "/send-template" &&
-      (request.method === "PUT" || request.method === "POST")
-    ) {
+    if (path === "/send-template" && (request.method === "PUT" || request.method === "POST")) {
       const raw = await request.json().catch(() => null);
       const parsed = AdminSendTemplateSchema.safeParse(raw);
       if (!parsed.success) {
-        return jsonResponse(
-          { error: "INVALID SEND TEMPLATE", code: "BAD_REQUEST" },
-          400
-        );
+        return jsonResponse({ error: "INVALID SEND TEMPLATE", code: "BAD_REQUEST" }, 400);
       }
       const next: SendTemplateRecord = {
         subject: parsed.data.subject,
@@ -328,12 +287,7 @@ export class GlobalAdminDO implements DurableObject {
 
     if (path === "/rotate-invite" && request.method === "POST") {
       // Legacy emergency 0-day alias: applies 0-day grace for THIS rotation only without zeroing stored grace_days
-      const rotated = this.groupsRepo.rotateGroup(
-        defRow.group_id,
-        0,
-        Date.now(),
-        false
-      )!;
+      const rotated = this.groupsRepo.rotateGroup(defRow.group_id, 0, Date.now(), false)!;
       const rotatedAt =
         new Date(rotated.rotatedAt).toISOString().slice(0, 16).replace("T", " ") + "Z";
       this.setKv("crew_invite_meta", {
@@ -358,12 +312,7 @@ export class GlobalAdminDO implements DurableObject {
       return portalRes;
     }
 
-    const passRes = await handleAdminDoPassSubroute(
-      path,
-      url,
-      request,
-      this.passesRepo
-    );
+    const passRes = await handleAdminDoPassSubroute(path, url, request, this.passesRepo);
     if (passRes) {
       return passRes;
     }

@@ -58,10 +58,7 @@ export function sanitizeQuickPingLabel(raw: unknown): string {
     .trim();
 }
 
-export function sanitizeQuickPingList(
-  raw: unknown,
-  fallbackToDefaults = true
-): QuickPingChip[] {
+export function sanitizeQuickPingList(raw: unknown, fallbackToDefaults = true): QuickPingChip[] {
   if (!Array.isArray(raw)) {
     return fallbackToDefaults ? createDefaultQuickPings() : [];
   }
@@ -82,7 +79,10 @@ export function sanitizeQuickPingList(
 
     const rawId =
       typeof obj.id === "string"
-        ? obj.id.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48)
+        ? obj.id
+            .trim()
+            .replace(/[^A-Za-z0-9_-]/g, "")
+            .slice(0, 48)
         : "";
     let id = rawId || makeId("qp");
     if (seenIds.has(id)) {
@@ -90,9 +90,7 @@ export function sanitizeQuickPingList(
     }
     seenIds.add(id);
 
-    const color: QuickPingColor = isValidQuickPingColor(obj.color)
-      ? obj.color
-      : "neutral";
+    const color: QuickPingColor = isValidQuickPingColor(obj.color) ? obj.color : "neutral";
 
     out.push({ id, label, color });
   }

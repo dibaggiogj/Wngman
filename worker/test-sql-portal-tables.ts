@@ -191,9 +191,7 @@ export function tryExecPortalSqlQuery(
     return [];
   }
   if (
-    q.startsWith(
-      "UPDATE portal_users SET session_version = ?, updated_at = ? WHERE user_id = ?"
-    )
+    q.startsWith("UPDATE portal_users SET session_version = ?, updated_at = ? WHERE user_id = ?")
   ) {
     const r = store.portalUsers.get(String(b[2]));
     if (r) {
@@ -392,9 +390,7 @@ export function tryExecPortalSqlQuery(
     return [];
   }
   if (
-    q.startsWith(
-      "SELECT * FROM org_audit_log WHERE org_id = ? ORDER BY created_at DESC LIMIT ?"
-    )
+    q.startsWith("SELECT * FROM org_audit_log WHERE org_id = ? ORDER BY created_at DESC LIMIT ?")
   ) {
     const oid = String(b[0]);
     const limit = Number(b[1]) || 250;

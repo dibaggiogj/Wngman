@@ -9,7 +9,11 @@ import {
 } from "./helpers/q24-api-mocks";
 
 function toBase64Url(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return Buffer.from(bytes)
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
 }
 
 function buildMinimalPdfBuffer(text: string): Buffer {
@@ -29,16 +33,25 @@ function buildMinimalPdfBuffer(text: string): Buffer {
   }
   const xref = Buffer.byteLength(pdf, "utf8");
   pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i < offsets.length; i++) pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
-  return Buffer.from(`${pdf}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`, "utf8");
+  for (let i = 1; i < offsets.length; i++)
+    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  return Buffer.from(
+    `${pdf}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+    "utf8"
+  );
 }
 
 test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-Only ECDSA P-256 Signing & Airplane-Mode iPad Verification", () => {
   test("verifies 0 portal-*/desktop-* SW precache leaks, Owner org provisioning, /#portal invite+TOTP & RBAC across DARK|LIGHT|STEALTH, same-tab /#studio hash-only ECDSA signing, and 100% offline iPad Airplane-Mode verification", async ({
     browser
   }) => {
-    const keyPair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
-    const spkiB64 = toBase64Url(new Uint8Array(await crypto.subtle.exportKey("spki", keyPair.publicKey)));
+    const keyPair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+      "sign",
+      "verify"
+    ])) as CryptoKeyPair;
+    const spkiB64 = toBase64Url(
+      new Uint8Array(await crypto.subtle.exportKey("spki", keyPair.publicKey))
+    );
     const keyId = "KEY_SWA22A01";
     const orgId = "ORG_SWA22A01";
     const createdAt = Date.UTC(2026, 11, 17, 10, 0, 0);
@@ -91,13 +104,19 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
 
     const attachBackendRoutes = async (targetPage: Page) => {
       await installTypedWorkerApiMocks(targetPage);
-      const jsonOk = (data: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(data) });
+      const jsonOk = (data: unknown, status = 200) => ({
+        status,
+        contentType: "application/json",
+        body: JSON.stringify(data)
+      });
 
       await targetPage.route("**/api/admin/**", async (route) => {
         const req = route.request();
         const url = new URL(req.url());
         if (url.pathname === "/api/admin/login") {
-          await route.fulfill(jsonOk({ ok: true, adminToken: "dl_owner_admin_22a", email: "swamechwn@gmail.com" }));
+          await route.fulfill(
+            jsonOk({ ok: true, adminToken: "dl_owner_admin_22a", email: "swamechwn@gmail.com" })
+          );
           return;
         }
         if (url.pathname === "/api/admin/summary") {
@@ -110,10 +129,22 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
               orgs: orgProvisioned ? [{ org: buildOrgDto(), users: [portalUser] }] : [],
               groups: [
                 {
-                  groupId: "GRP_KDAL_LINE", isDefault: false, label: "SWA KDAL LINE", notes: "", contacts: [],
-                  activeVersion: spaceRev, graceVersion: null, graceExpiresAt: null, graceDays: 7, rotatedAt: createdAt,
-                  backupCode: "DL-8841K-7370X", headcountLimit: 250, blockOverLimit: true, activeDevices30d: 42,
-                  status: "ACTIVE", crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJHUlBfS0RBTF9MSU5FIn0.sig"
+                  groupId: "GRP_KDAL_LINE",
+                  isDefault: false,
+                  label: "SWA KDAL LINE",
+                  notes: "",
+                  contacts: [],
+                  activeVersion: spaceRev,
+                  graceVersion: null,
+                  graceExpiresAt: null,
+                  graceDays: 7,
+                  rotatedAt: createdAt,
+                  backupCode: "DL-8841K-7370X",
+                  headcountLimit: 250,
+                  blockOverLimit: true,
+                  activeDevices30d: 42,
+                  status: "ACTIVE",
+                  crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJHUlBfS0RBTF9MSU5FIn0.sig"
                 }
               ]
             })
@@ -123,14 +154,25 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
         if (url.pathname === "/api/admin/orgs" && req.method() === "POST") {
           orgProvisioned = true;
           auditEvents.unshift({
-            eventId: "AUD_01", orgId, actorId: "OWNER", actorEmail: "swamechwn@gmail.com",
-            actorRole: "OWNER", action: "ORG_PROVISIONED", targetId: orgId, meta: { name: "SOUTHWEST TECHOPS" }, createdAt: Date.now()
+            eventId: "AUD_01",
+            orgId,
+            actorId: "OWNER",
+            actorEmail: "swamechwn@gmail.com",
+            actorRole: "OWNER",
+            action: "ORG_PROVISIONED",
+            targetId: orgId,
+            meta: { name: "SOUTHWEST TECHOPS" },
+            createdAt: Date.now()
           });
           const origin = new URL(req.url()).origin;
           await route.fulfill(
             jsonOk({
-              ok: true, org: buildOrgDto(), users: [portalUser],
-              inviteToken: singleUseInviteToken, inviteUrl: `${origin}/#portal?invite=${singleUseInviteToken}`, emailDelivered: true
+              ok: true,
+              org: buildOrgDto(),
+              users: [portalUser],
+              inviteToken: singleUseInviteToken,
+              inviteUrl: `${origin}/#portal?invite=${singleUseInviteToken}`,
+              emailDelivered: true
             })
           );
           return;
@@ -139,7 +181,9 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
           await route.fulfill(jsonOk({ groups: [] }));
           return;
         }
-        await route.fulfill(jsonOk({ items: [], nextCursor: null, summary: { total: 0, openCount: 0 } }));
+        await route.fulfill(
+          jsonOk({ items: [], nextCursor: null, summary: { total: 0, openCount: 0 } })
+        );
       });
 
       await targetPage.route("**/api/portal/**", async (route) => {
@@ -259,7 +303,9 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
               ok: true,
               events: auditEvents,
               ...(isCsv
-                ? { csv: `EVENT_ID,ACTOR_EMAIL,ACTION\r\nAUD_01,${portalUser.email},PACK_AUDIT_SIGNED` }
+                ? {
+                    csv: `EVENT_ID,ACTOR_EMAIL,ACTION\r\nAUD_01,${portalUser.email},PACK_AUDIT_SIGNED`
+                  }
                 : {})
             })
           );
@@ -389,9 +435,7 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
       "SOUTHWEST TECHOPS • QA.LEAD@WNCO.COM • ROLE: ORG_ADMIN"
     );
     await expect(portalPage.locator("#portal-invite-totp-qr")).toBeVisible();
-    await expect(portalPage.locator("#portal-invite-totp-secret")).toHaveValue(
-      "JBSWY3DPEHPK3PXP"
-    );
+    await expect(portalPage.locator("#portal-invite-totp-secret")).toHaveValue("JBSWY3DPEHPK3PXP");
 
     await portalPage.fill("#inp-portal-accept-password", "AirlineAdminPass!2026");
     await portalPage.fill("#inp-portal-accept-totp", "654321");
@@ -424,7 +468,10 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
         const overflow = await portalPage.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth
         );
-        expect(overflow, `/#portal overflow at ${vp.width}x${vp.height} ${theme}`).toBeLessThanOrEqual(1);
+        expect(
+          overflow,
+          `/#portal overflow at ${vp.width}x${vp.height} ${theme}`
+        ).toBeLessThanOrEqual(1);
       }
     }
 
@@ -439,7 +486,9 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
     await portalPage.click("#btn-portal-tab-team");
     await expect(portalPage.locator("#portal-two-admin-banner")).toBeVisible();
     await portalPage.click("#btn-portal-tab-audit");
-    await expect(portalPage.locator("#portal-audit-events-list")).toContainText("SPACE_ROTATED_GRACE");
+    await expect(portalPage.locator("#portal-audit-events-list")).toContainText(
+      "SPACE_ROTATED_GRACE"
+    );
     await portalPage.click("#btn-portal-tab-governance");
     await expect(portalPage.locator("#portal-active-key-id")).toContainText(keyId);
     await portalPage.click("#btn-portal-open-studio");
@@ -458,7 +507,9 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
     await portalPage.click("#btn-studio-tab-documents");
     const pdfFc = portalPage.waitForEvent("filechooser");
     await portalPage.click("#btn-studio-add-doc-file");
-    await (await pdfFc).setFiles({
+    await (
+      await pdfFc
+    ).setFiles({
       name: "swa-hyd-29.pdf",
       mimeType: "application/pdf",
       buffer: buildMinimalPdfBuffer("SWA B737 HYD ISOLATION CARD")
@@ -478,10 +529,7 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
       .locator("#studio-review-queue-list .studio-review-queue-row")
       .count();
     for (let i = 0; i < queueCount; i++) {
-      await portalPage
-        .locator("#studio-review-queue-list .studio-review-queue-row")
-        .nth(i)
-        .click();
+      await portalPage.locator("#studio-review-queue-list .studio-review-queue-row").nth(i).click();
       const markBtn = portalPage.locator("#btn-studio-review-inspector-mark");
       if ((await markBtn.textContent()) === "MARK REVIEWED") {
         await markBtn.click();
@@ -492,9 +540,7 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
     await expect(portalPage.locator("#studio-audit-portal-status")).toContainText(
       `ORG ECDSA SIGNING ACTIVE • SOUTHWEST TECHOPS (${keyId}) • HASH-ONLY`
     );
-    await expect(portalPage.locator("#inp-studio-audit-by")).toHaveValue(
-      "M. VANCE • EMP #88412"
-    );
+    await expect(portalPage.locator("#inp-studio-audit-by")).toHaveValue("M. VANCE • EMP #88412");
     await portalPage.click("#btn-studio-audit-result-pass");
     await portalPage.fill("#inp-studio-audit-findings", "QA verified ATA 29 PDF.");
 

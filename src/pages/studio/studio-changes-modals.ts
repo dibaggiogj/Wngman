@@ -8,20 +8,14 @@ import {
 import type { StudioWorkspacePack } from "@pages/studio/studio-state";
 import { studioBtn, studioEl } from "@pages/studio/studio-tabs-view";
 import { wrapInputWithClearButton } from "@shared/ui/icons";
-import {
-  openCustomModal,
-  showToast,
-  TOAST_CUE_MS
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, TOAST_CUE_MS } from "@shared/ui/toast-modal";
 
 export function formatReleaseEntryClipboardText(
   packName: string,
   entry: PackChangelogReleaseEntry
 ): string {
   const header = `${packName} — V${entry.version.toUpperCase()}${
-    entry.previousVersion
-      ? ` (VS V${entry.previousVersion.toUpperCase()})`
-      : " (INITIAL RELEASE)"
+    entry.previousVersion ? ` (VS V${entry.previousVersion.toUpperCase()})` : " (INITIAL RELEASE)"
   }`;
   const lines: string[] = [
     header,
@@ -34,11 +28,8 @@ export function formatReleaseEntryClipboardText(
     if (bucket.length === 0) continue;
     lines.push("", `[${CHANGELOG_CATEGORY_LABELS[cat]}]`);
     for (const item of bucket) {
-      const sym =
-        item.change === "added" ? "+" : item.change === "updated" ? "~" : "-";
-      lines.push(
-        `  ${sym} ${item.label}${item.detail ? ` (${item.detail})` : ""}`
-      );
+      const sym = item.change === "added" ? "+" : item.change === "updated" ? "~" : "-";
+      lines.push(`  ${sym} ${item.label}${item.detail ? ` (${item.detail})` : ""}`);
     }
   }
   return lines.join("\n");
@@ -82,18 +73,12 @@ function buildChangeTagEl(change: PackChangelogDiffItem["change"]): HTMLElement 
   );
 }
 
-function buildDiffRowEl(
-  item: PackChangelogDiffItem,
-  metaPrefix?: string
-): HTMLElement {
+function buildDiffRowEl(item: PackChangelogDiffItem, metaPrefix?: string): HTMLElement {
   const row = studioEl("div", "studio-list-row");
   row.dataset.diffItemId = item.id;
   const left = studioEl("div", "studio-row-body");
   const top = studioEl("div", "studio-diff-row-top");
-  top.append(
-    buildChangeTagEl(item.change),
-    studioEl("span", "studio-row-primary", item.label)
-  );
+  top.append(buildChangeTagEl(item.change), studioEl("span", "studio-row-primary", item.label));
   left.appendChild(top);
   if (item.detail || metaPrefix) {
     const detTxt = metaPrefix
@@ -131,10 +116,7 @@ export function openStudioReleaseHistoryModal(params: {
       searchInput.autocomplete = "off";
       searchInput.placeholder = "FILTER VERSIONS, NOTES, OR ITEMS";
       searchInput.setAttribute("aria-label", "SEARCH RELEASE HISTORY");
-      const clearSearch = wrapInputWithClearButton(
-        searchInput,
-        "CLEAR HISTORY SEARCH"
-      );
+      const clearSearch = wrapInputWithClearButton(searchInput, "CLEAR HISTORY SEARCH");
 
       const listHost = document.createElement("div");
       listHost.id = "studio-release-history-list";
@@ -143,9 +125,7 @@ export function openStudioReleaseHistoryModal(params: {
       const renderEntries = (): void => {
         tabsHost.textContent = "";
         const knownArchiveTotal =
-          archiveEntries !== null
-            ? archiveEntries.length
-            : (pack.knownArchiveCount ?? 0);
+          archiveEntries !== null ? archiveEntries.length : (pack.knownArchiveCount ?? 0);
 
         if (knownArchiveTotal > 0) {
           const subBar = document.createElement("div");
@@ -185,12 +165,7 @@ export function openStudioReleaseHistoryModal(params: {
                 })
                 .catch((err: unknown) => {
                   archiveEntries = [];
-                  showToast(
-                    err instanceof Error
-                      ? err.message
-                      : "UNABLE TO READ ARCHIVE",
-                    "error"
-                  );
+                  showToast(err instanceof Error ? err.message : "UNABLE TO READ ARCHIVE", "error");
                 })
                 .finally(() => {
                   archiveLoading = false;
@@ -207,11 +182,14 @@ export function openStudioReleaseHistoryModal(params: {
 
         listHost.textContent = "";
         if (activeSource === "archive" && archiveLoading) {
-          listHost.appendChild(studioEl("div", "studio-g2-note", "LOADING RELEASES/CHANGELOG-ARCHIVE.JSON..."));
+          listHost.appendChild(
+            studioEl("div", "studio-g2-note", "LOADING RELEASES/CHANGELOG-ARCHIVE.JSON...")
+          );
           return;
         }
 
-        const pool = activeSource === "active" ? (pack.changelogEntries ?? []) : (archiveEntries ?? []);
+        const pool =
+          activeSource === "active" ? (pack.changelogEntries ?? []) : (archiveEntries ?? []);
         const q = searchQuery.trim().toUpperCase();
         const filtered = !q
           ? pool
@@ -219,12 +197,20 @@ export function openStudioReleaseHistoryModal(params: {
               (e) =>
                 e.version.toUpperCase().includes(q) ||
                 (e.releaseNotes ?? "").toUpperCase().includes(q) ||
-                e.items.some((it) => it.label.toUpperCase().includes(q) || (it.detail ?? "").toUpperCase().includes(q))
+                e.items.some(
+                  (it) =>
+                    it.label.toUpperCase().includes(q) ||
+                    (it.detail ?? "").toUpperCase().includes(q)
+                )
             );
 
         if (filtered.length === 0) {
           listHost.appendChild(
-            studioEl("div", "studio-g2-note", q ? "NO RELEASES MATCH THIS FILTER." : "NO RECORDED RELEASES.")
+            studioEl(
+              "div",
+              "studio-g2-note",
+              q ? "NO RELEASES MATCH THIS FILTER." : "NO RECORDED RELEASES."
+            )
           );
           return;
         }
@@ -252,9 +238,7 @@ export function openStudioReleaseHistoryModal(params: {
           if (entry.items.length > 0) {
             const rows = studioEl("div", "studio-divided-list");
             for (const item of entry.items) {
-              rows.appendChild(
-                buildDiffRowEl(item, CHANGELOG_CATEGORY_LABELS[item.category])
-              );
+              rows.appendChild(buildDiffRowEl(item, CHANGELOG_CATEGORY_LABELS[item.category]));
             }
             body.appendChild(rows);
           }

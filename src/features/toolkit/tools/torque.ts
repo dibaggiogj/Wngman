@@ -59,7 +59,13 @@ function convertTorqueToFtLbs(val: number, unit: TorqueUnit): number {
   return unit === "IN-LBS" ? val / 12 : val / 1.35581795;
 }
 
-function failTorque(eq: string, error: string, substituted: string, effectiveLength = 0, cosTheta = 1): TorqueCalcResult {
+function failTorque(
+  eq: string,
+  error: string,
+  substituted: string,
+  effectiveLength = 0,
+  cosTheta = 1
+): TorqueCalcResult {
   return {
     ok: false,
     error,
@@ -73,8 +79,12 @@ function failTorque(eq: string, error: string, substituted: string, effectiveLen
   };
 }
 
-const TORQUE_UNITS_OPTS = (["IN-LBS", "FT-LBS", "N·M"] as const).map((v) => ({ value: v, label: v }));
-const torqueLbl = (m: TorqueMode): string => (m === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)");
+const TORQUE_UNITS_OPTS = (["IN-LBS", "FT-LBS", "N·M"] as const).map((v) => ({
+  value: v,
+  label: v
+}));
+const torqueLbl = (m: TorqueMode): string =>
+  m === "set_wrench" ? "TARGET TORQUE (TA)" : "WRENCH DIAL (TW)";
 
 const torqueEq = (mode: TorqueMode): string =>
   mode === "set_wrench"
@@ -82,13 +92,28 @@ const torqueEq = (mode: TorqueMode): string =>
     : "Ta = Tw \u00d7 (L + E \u00d7 cos(\u03b8)) / L   [FAA AC 43.13-1B]";
 
 export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult {
-  const { mode, torqueValue, torqueUnit, wrenchLengthL: L, extensionLengthE: E, lengthUnit, angleDeg } = input;
+  const {
+    mode,
+    torqueValue,
+    torqueUnit,
+    wrenchLengthL: L,
+    extensionLengthE: E,
+    lengthUnit,
+    angleDeg
+  } = input;
   const eq = torqueEq(mode);
 
-  if (!Number.isFinite(torqueValue) || torqueValue <= 0) return failTorque(eq, "ENTER POSITIVE TORQUE", "TORQUE > 0");
+  if (!Number.isFinite(torqueValue) || torqueValue <= 0)
+    return failTorque(eq, "ENTER POSITIVE TORQUE", "TORQUE > 0");
   if (!Number.isFinite(L) || L <= 0) return failTorque(eq, "WRENCH LENGTH L MUST BE > 0", "L > 0");
-  if (!Number.isFinite(E) || E < 0) return failTorque(eq, "ADAPTER LENGTH E CANNOT BE NEGATIVE", "E \u2265 0");
-  if (!Number.isFinite(angleDeg) || angleDeg < 0 || angleDeg > 180) return failTorque(eq, "ANGLE \u03b8 MUST BE 0\u00b0\u2013180\u00b0", "0\u00b0..\u200b180\u00b0");
+  if (!Number.isFinite(E) || E < 0)
+    return failTorque(eq, "ADAPTER LENGTH E CANNOT BE NEGATIVE", "E \u2265 0");
+  if (!Number.isFinite(angleDeg) || angleDeg < 0 || angleDeg > 180)
+    return failTorque(
+      eq,
+      "ANGLE \u03b8 MUST BE 0\u00b0\u2013180\u00b0",
+      "0\u00b0..\u200b180\u00b0"
+    );
 
   const rad = (angleDeg * Math.PI) / 180;
   const cosTheta = Math.abs(angleDeg - 90) < 1e-9 ? 0 : Math.cos(rad);
@@ -108,7 +133,9 @@ export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult
   const outputTorque = torqueValue * ratioFactor;
   const ftLbs = convertTorqueToFtLbs(outputTorque, torqueUnit);
   const isExtremeRatio = ratioFactor > 2 || ratioFactor < 0.5;
-  const extremeRatioWarning = isExtremeRatio ? `EXTREME LEVER RATIO (${ratioFactor.toFixed(2)}\u00d7)` : undefined;
+  const extremeRatioWarning = isExtremeRatio
+    ? `EXTREME LEVER RATIO (${ratioFactor.toFixed(2)}\u00d7)`
+    : undefined;
   const lever = `(${L.toFixed(2)} + ${E.toFixed(2)} \u00d7 cos(${angleDeg}\u00b0))`;
   const substituted =
     mode === "set_wrench"
@@ -128,8 +155,27 @@ export function computeTorqueExtension(input: TorqueCalcInput): TorqueCalcResult
   };
 }
 
-const sText = (x: string | number, y: string | number, fill: string, sz: string, wt: string, txt: string, anchor?: string) =>
-  svgEl("text", { x: String(x), y: String(y), fill, "font-size": sz, "font-weight": wt, ...(anchor ? { "text-anchor": anchor } : {}) }, txt);
+const sText = (
+  x: string | number,
+  y: string | number,
+  fill: string,
+  sz: string,
+  wt: string,
+  txt: string,
+  anchor?: string
+) =>
+  svgEl(
+    "text",
+    {
+      x: String(x),
+      y: String(y),
+      fill,
+      "font-size": sz,
+      "font-weight": wt,
+      ...(anchor ? { "text-anchor": anchor } : {})
+    },
+    txt
+  );
 
 function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
   svg.replaceChildren();
@@ -147,7 +193,14 @@ function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
     beam,
     svgEl("rect", { x: "28", y: String(py - 8), width: "34", height: "16", rx: "4", fill: acc }),
     svgLine(px, py, 312, py, mut, "1.5", "4 3"),
-    svgEl("circle", { cx: String(px), cy: String(py), r: "7.5", fill: "var(--surface)", stroke: acc, "stroke-width": "3" }),
+    svgEl("circle", {
+      cx: String(px),
+      cy: String(py),
+      r: "7.5",
+      fill: "var(--surface)",
+      stroke: acc,
+      "stroke-width": "3"
+    }),
     arm,
     svgEl("circle", { cx: ex.toFixed(1), cy: ey.toFixed(1), r: "6.5", fill: acc })
   );
@@ -157,9 +210,18 @@ function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
     svg.append(
       svgEl("path", {
         d: `M ${px + arcR} ${py} A ${arcR} ${arcR} 0 0 0 ${(px + arcR * Math.cos(rad)).toFixed(1)} ${(py - arcR * Math.sin(rad)).toFixed(1)}`,
-        fill: "none", stroke: acc, "stroke-width": "1.8"
+        fill: "none",
+        stroke: acc,
+        "stroke-width": "1.8"
       }),
-      sText((px + (arcR + 11) * Math.cos(rad / 2)).toFixed(1), (py - (arcR + 8) * Math.sin(rad / 2) + 3).toFixed(1), acc, "11", "900", "\u03b8")
+      sText(
+        (px + (arcR + 11) * Math.cos(rad / 2)).toFixed(1),
+        (py - (arcR + 8) * Math.sin(rad / 2) + 3).toFixed(1),
+        acc,
+        "11",
+        "900",
+        "\u03b8"
+      )
     );
   }
 
@@ -169,11 +231,23 @@ function renderTorqueDiagramSvg(svg: SVGSVGElement, angleDeg: number): void {
     svgLine(45, 87, 45, 97, mut, "1.4"),
     svgLine(px, 87, px, 97, mut, "1.4"),
     sText(135, 106, "currentColor", "10.5", "900", "L (GRIP TO DRIVE)", "middle"),
-    sText(306, 18, acc, "10.5", "900", `E (ADAPTER \u2022 ${formatLeadingZero(deg, 1)}\u00b0)`, "middle"),
+    sText(
+      306,
+      18,
+      acc,
+      "10.5",
+      "900",
+      `E (ADAPTER \u2022 ${formatLeadingZero(deg, 1)}\u00b0)`,
+      "middle"
+    ),
     sText(
       deg > 120 ? (ex - 10).toFixed(1) : (ex + 11).toFixed(1),
       Math.max(14, Math.min(82, ey + 4)).toFixed(1),
-      "currentColor", "10", "800", "FASTENER", deg > 120 ? "end" : "start"
+      "currentColor",
+      "10",
+      "800",
+      "FASTENER",
+      deg > 120 ? "end" : "start"
     )
   );
 }
@@ -187,15 +261,47 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
   let activePresetId = initLast?.activePresetId ?? "";
 
   const torqueField = numFld("inp-tool-torque-val", torqueLbl(mode), "E.G. 100");
-  const torqueUnitField = selFld<TorqueUnit>("sel-tool-torque-unit", "TORQUE UNIT", TORQUE_UNITS_OPTS, initLast?.torqueUnit ?? "IN-LBS");
+  const torqueUnitField = selFld<TorqueUnit>(
+    "sel-tool-torque-unit",
+    "TORQUE UNIT",
+    TORQUE_UNITS_OPTS,
+    initLast?.torqueUnit ?? "IN-LBS"
+  );
   const row1 = pairEls("tool-pair-65-35", torqueField.wrapEl, torqueUnitField.wrapEl);
 
-  const lField = numFld("inp-tool-torque-l", "WRENCH LENGTH L (GRIP TO DRIVE)", "E.G. 10", initLast?.lengthL ?? "");
+  const lField = numFld(
+    "inp-tool-torque-l",
+    "WRENCH LENGTH L (GRIP TO DRIVE)",
+    "E.G. 10",
+    initLast?.lengthL ?? ""
+  );
   const eField = numFld("inp-tool-torque-e", "ADAPTER LENGTH E", "E.G. 2");
 
-  const btnIn = mkBtn("tool-chip-btn torque-len-btn", "IN", () => { lengthUnit = "IN"; persistWrench(); recalc(); }, "btn-torque-unit-in");
-  const btnMm = mkBtn("tool-chip-btn torque-len-btn", "MM", () => { lengthUnit = "MM"; persistWrench(); recalc(); }, "btn-torque-unit-mm");
-  const lenHead = mkRow("tool-head-row", mkEl("label", undefined, "WRENCH & ADAPTER LENGTHS"), pairEls("torque-len-toggle", btnIn, btnMm));
+  const btnIn = mkBtn(
+    "tool-chip-btn torque-len-btn",
+    "IN",
+    () => {
+      lengthUnit = "IN";
+      persistWrench();
+      recalc();
+    },
+    "btn-torque-unit-in"
+  );
+  const btnMm = mkBtn(
+    "tool-chip-btn torque-len-btn",
+    "MM",
+    () => {
+      lengthUnit = "MM";
+      persistWrench();
+      recalc();
+    },
+    "btn-torque-unit-mm"
+  );
+  const lenHead = mkRow(
+    "tool-head-row",
+    mkEl("label", undefined, "WRENCH & ADAPTER LENGTHS"),
+    pairEls("torque-len-toggle", btnIn, btnMm)
+  );
   const row2 = pairEls("tool-pair-2", lField.wrapEl, eField.wrapEl);
 
   const angleLbl = mkEl("label", undefined, "ADAPTER ANGLE \u03b8");
@@ -205,7 +311,16 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
 
   const quickAngles = [0, 90, 180] as const;
   const chipBtns = quickAngles.map((deg) => {
-    const chip = mkBtn("tool-chip-btn", `${deg}\u00b0`, () => { angleInp.value = String(deg); recalc(); }, undefined, `SET ANGLE ${deg} DEGREES`);
+    const chip = mkBtn(
+      "tool-chip-btn",
+      `${deg}\u00b0`,
+      () => {
+        angleInp.value = String(deg);
+        recalc();
+      },
+      undefined,
+      `SET ANGLE ${deg} DEGREES`
+    );
     angleRow.appendChild(chip);
     return chip;
   });
@@ -250,11 +365,40 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       recalc();
     },
     renderEditorFields: (host, existing) => {
-      const fName = numFld("inp-preset-torque-name", "WRENCH NAME / TOOL ID", "E.G. T000014", existing?.name ?? "", true, 32);
-      const fLen = numFld("inp-preset-torque-l", "LENGTH L (GRIP TO DRIVE)", "E.G. 10", existing ? formatLeadingZero(existing.lengthL, 4) : lField.inputEl.value);
-      const fLUnit = selFld<TorqueLengthUnit>("sel-preset-torque-lunit", "L UNIT", [{ value: "IN", label: "IN" }, { value: "MM", label: "MM" }], existing?.lengthUnit ?? lengthUnit);
-      const fTUnit = selFld<string>("sel-preset-torque-tunit", "DEFAULT TORQUE UNIT (OPTIONAL)", [{ value: "", label: "KEEP CURRENT" }, ...TORQUE_UNITS_OPTS], existing?.torqueUnit ?? torqueUnitField.selectEl.value);
-      host.append(fName.wrapEl, pairEls("tool-pair-65-35", fLen.wrapEl, fLUnit.wrapEl), fTUnit.wrapEl);
+      const fName = numFld(
+        "inp-preset-torque-name",
+        "WRENCH NAME / TOOL ID",
+        "E.G. T000014",
+        existing?.name ?? "",
+        true,
+        32
+      );
+      const fLen = numFld(
+        "inp-preset-torque-l",
+        "LENGTH L (GRIP TO DRIVE)",
+        "E.G. 10",
+        existing ? formatLeadingZero(existing.lengthL, 4) : lField.inputEl.value
+      );
+      const fLUnit = selFld<TorqueLengthUnit>(
+        "sel-preset-torque-lunit",
+        "L UNIT",
+        [
+          { value: "IN", label: "IN" },
+          { value: "MM", label: "MM" }
+        ],
+        existing?.lengthUnit ?? lengthUnit
+      );
+      const fTUnit = selFld<string>(
+        "sel-preset-torque-tunit",
+        "DEFAULT TORQUE UNIT (OPTIONAL)",
+        [{ value: "", label: "KEEP CURRENT" }, ...TORQUE_UNITS_OPTS],
+        existing?.torqueUnit ?? torqueUnitField.selectEl.value
+      );
+      host.append(
+        fName.wrapEl,
+        pairEls("tool-pair-65-35", fLen.wrapEl, fLUnit.wrapEl),
+        fTUnit.wrapEl
+      );
       return (): Omit<TorquePreset, "id"> | { readonly error: string } => {
         const name = fName.inputEl.value.trim();
         const lenVal = parseStrictToolDecimal(fLen.inputEl.value);
@@ -313,7 +457,9 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     const angleDeg = rawA ? parseStrictToolDecimal(rawA) : 0;
     const tUnit = torqueUnitField.selectEl.value as TorqueUnit;
 
-    quickAngles.forEach((deg, idx) => setBtnActive(chipBtns[idx], Number.isFinite(angleDeg) && Math.abs(angleDeg - deg) < 1e-6));
+    quickAngles.forEach((deg, idx) =>
+      setBtnActive(chipBtns[idx], Number.isFinite(angleDeg) && Math.abs(angleDeg - deg) < 1e-6)
+    );
     renderTorqueDiagramSvg(svg, Number.isFinite(angleDeg) ? angleDeg : 0);
 
     const anyBlank = !rawT || !rawL || !rawE;
@@ -323,7 +469,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       (rawE.length > 0 && (!Number.isFinite(E) || E < 0)) ||
       (rawA.length > 0 && (!Number.isFinite(angleDeg) || angleDeg < 0 || angleDeg > 180));
     const preGeomUnsafe =
-      !rawT && rawL.length > 0 && rawE.length > 0 && Number.isFinite(L) && L > 0 && Number.isFinite(E) && E >= 0 && Number.isFinite(angleDeg) &&
+      !rawT &&
+      rawL.length > 0 &&
+      rawE.length > 0 &&
+      Number.isFinite(L) &&
+      L > 0 &&
+      Number.isFinite(E) &&
+      E >= 0 &&
+      Number.isFinite(angleDeg) &&
       L + E * (Math.abs(angleDeg - 90) < 1e-9 ? 0 : Math.cos((angleDeg * Math.PI) / 180)) <= 1e-6;
 
     if (anyBlank && !hasTypedInvalid && !preGeomUnsafe) {
@@ -357,8 +510,14 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     }
 
     const otherUnits = (
-      [["IN-LBS", res.equivalents.inLbs, 1], ["FT-LBS", res.equivalents.ftLbs, 2], ["N·M", res.equivalents.nm, 2]] as const
-    ).filter(([u]) => u !== tUnit).map(([u, v, d]) => ({ label: u, value: `${formatLeadingZero(v, d)} ${u}` }));
+      [
+        ["IN-LBS", res.equivalents.inLbs, 1],
+        ["FT-LBS", res.equivalents.ftLbs, 2],
+        ["N·M", res.equivalents.nm, 2]
+      ] as const
+    )
+      .filter(([u]) => u !== tUnit)
+      .map(([u, v, d]) => ({ label: u, value: `${formatLeadingZero(v, d)} ${u}` }));
 
     const outStr = res.outputTorque.toFixed(2);
     shell.setOutput({
@@ -372,7 +531,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
       copyText: outStr,
       secondary: [
         ...otherUnits,
-        { label: "EFF. LEVER", value: `${formatLeadingZero(res.effectiveLength, 2)} ${lengthUnit}` },
+        {
+          label: "EFF. LEVER",
+          value: `${formatLeadingZero(res.effectiveLength, 2)} ${lengthUnit}`
+        },
         {
           label: mode === "set_wrench" ? "DIAL FACTOR" : "TORQUE GAIN",
           value: `${res.ratioFactor.toFixed(3)}\u00d7`
@@ -390,7 +552,10 @@ export function renderTool(bodyEl: HTMLElement, handle?: ModalHandle): () => voi
     persistWrench();
     recalc();
   });
-  torqueUnitField.selectEl.addEventListener("change", () => { persistWrench(); recalc(); });
+  torqueUnitField.selectEl.addEventListener("change", () => {
+    persistWrench();
+    recalc();
+  });
   for (const el of [torqueField.inputEl, eField.inputEl, angleInp]) {
     el.addEventListener("input", recalc);
   }

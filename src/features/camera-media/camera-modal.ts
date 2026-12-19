@@ -1,9 +1,6 @@
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { onAppEvent } from "@shared/lib/events";
-import {
-  encodeCanvasToImageBlob,
-  releaseOffscreenCanvas
-} from "@shared/lib/media-file";
+import { encodeCanvasToImageBlob, releaseOffscreenCanvas } from "@shared/lib/media-file";
 import { createTorchToggleController } from "@shared/lib/torch";
 import { isQuotaExceededError } from "@shared/storage/opfs";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
@@ -120,10 +117,7 @@ async function pickAndDecodeFallbackPhoto(
   } catch (err: unknown) {
     if (isQuotaExceededError(err)) {
       recordDiagnosticError("CAMERA", "QUOTA_EXCEEDED");
-      showToast(
-        "DEVICE STORAGE FULL — EXPORT BACKUP OR CLEAR OLD MEDIA",
-        "error"
-      );
+      showToast("DEVICE STORAGE FULL — EXPORT BACKUP OR CLEAR OLD MEDIA", "error");
     } else {
       recordDiagnosticError("CAMERA", "FALLBACK_DECODE_ERR");
       showToast("COULD NOT PROCESS PHOTO", "error");
@@ -253,10 +247,7 @@ function launchCameraViewfinder(params: {
     render: (bodyEl, handle) => {
       modalRefClose = handle.close;
 
-      const stage = createDomEl(
-        "div",
-        params.walletSideLabel ? "wallet-scan-stage" : "cam-stage"
-      );
+      const stage = createDomEl("div", params.walletSideLabel ? "wallet-scan-stage" : "cam-stage");
 
       const video = createDomEl("video", "cam-video");
       video.autoplay = true;
@@ -269,9 +260,7 @@ function launchCameraViewfinder(params: {
       let guideEl: HTMLElement | null = null;
       if (params.walletSideLabel) {
         guideEl = createDomEl("div", "wallet-scan-guide");
-        const cardTitle = (params.walletCardLabel || "RUN / TAXI")
-          .trim()
-          .toUpperCase();
+        const cardTitle = (params.walletCardLabel || "RUN / TAXI").trim().toUpperCase();
         guideEl.appendChild(
           createDomEl(
             "span",
@@ -343,10 +332,7 @@ function launchCameraViewfinder(params: {
             shutterBtn.disabled = false;
             if (isQuotaExceededError(saveErr)) {
               recordDiagnosticError("CAMERA", "QUOTA_EXCEEDED");
-              showToast(
-                "DEVICE STORAGE FULL — EXPORT BACKUP OR CLEAR OLD MEDIA",
-                "error"
-              );
+              showToast("DEVICE STORAGE FULL — EXPORT BACKUP OR CLEAR OLD MEDIA", "error");
             } else {
               recordDiagnosticError("CAMERA", "PHOTO_SAVE_FAILED");
               showToast("COULD NOT SAVE PHOTO ON THIS DEVICE", "error");
@@ -402,18 +388,14 @@ function launchCameraViewfinder(params: {
   });
 }
 
-export function openFullscreenCameraModal(
-  options: FullscreenCameraOptions
-): void {
+export function openFullscreenCameraModal(options: FullscreenCameraOptions): void {
   launchCameraViewfinder({
     maxDim: options.maxDimensionPx ?? 1920,
     onCapture: options.onCapture
   });
 }
 
-export function openWalletCardScannerModal(
-  options: WalletScannerOptions
-): void {
+export function openWalletCardScannerModal(options: WalletScannerOptions): void {
   launchCameraViewfinder({
     maxDim: 1280,
     walletSideLabel: options.sideLabel,

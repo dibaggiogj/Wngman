@@ -6,11 +6,7 @@ import {
 } from "@entities/docs/phone-links-validators";
 import { normalizeAircraftLaunchTail } from "@entities/aircraft/store-helpers";
 import { sanitizeCarrierFilterCodes } from "@shared/config/carriers";
-import {
-  ALL_KNOWN_FLEETS,
-  normalizeFleetCode,
-  sortFleetCodes
-} from "@shared/config/fleets";
+import { ALL_KNOWN_FLEETS, normalizeFleetCode, sortFleetCodes } from "@shared/config/fleets";
 import {
   DEFAULT_ETOPS_ATA_PRESET,
   extractLeadingAtaChapterCodes,
@@ -95,9 +91,7 @@ export function findPackAuthViolation(value: unknown, depth = 0): string | null 
         key === "__proto__" ||
         key === "constructor" ||
         key === "prototype" ||
-        FORBIDDEN_ROSTER_AUTH_KEY_NORM.has(
-          key.trim().toLowerCase().replace(/_/g, "")
-        )
+        FORBIDDEN_ROSTER_AUTH_KEY_NORM.has(key.trim().toLowerCase().replace(/_/g, ""))
       ) {
         return `FORBIDDEN CREDENTIAL FIELD "${key}" BLOCKED IN COMPANY PACK`;
       }
@@ -111,9 +105,7 @@ export function findPackAuthViolation(value: unknown, depth = 0): string | null 
   return null;
 }
 
-export function sanitizeKnownCompanyFleets(
-  list: readonly string[] | undefined
-): string[] {
+export function sanitizeKnownCompanyFleets(list: readonly string[] | undefined): string[] {
   return sortFleetCodes(
     (list ?? []).map((f) => normalizeFleetCode(f)).filter((f) => ALL_KNOWN_FLEETS.includes(f))
   );
@@ -138,9 +130,7 @@ export const PackCompanyProfileSchema = z
   })
   .strict();
 
-export type ValidatedPackCompanyProfile = z.infer<
-  typeof PackCompanyProfileSchema
->;
+export type ValidatedPackCompanyProfile = z.infer<typeof PackCompanyProfileSchema>;
 
 export const PackEtopsConfigSchema = z
   .object({
@@ -221,14 +211,10 @@ export function dedupeAndSortFleetRoster(
   for (const item of entries) {
     if (item.tail) byTail.set(item.tail, item);
   }
-  return Array.from(byTail.values()).sort((a, b) =>
-    a.tail.localeCompare(b.tail)
-  );
+  return Array.from(byTail.values()).sort((a, b) => a.tail.localeCompare(b.tail));
 }
 
-export function parseFleetRosterJsonStrict(
-  rawInput: unknown
-): ValidatedFleetRosterEntry[] {
+export function parseFleetRosterJsonStrict(rawInput: unknown): ValidatedFleetRosterEntry[] {
   const authViolation = findPackAuthViolation(rawInput);
   if (authViolation) {
     throw new Error(authViolation);
@@ -237,17 +223,13 @@ export function parseFleetRosterJsonStrict(
     ? z.array(FleetRosterEntrySchema).max(10_000).safeParse(rawInput)
     : FleetRosterFileObjectSchema.safeParse(rawInput);
   if (!parsed.success) {
-    throw new Error(
-      parsed.error.issues[0]?.message || "INVALID FLEET-ROSTER.JSON FILE"
-    );
+    throw new Error(parsed.error.issues[0]?.message || "INVALID FLEET-ROSTER.JSON FILE");
   }
   const list = Array.isArray(parsed.data) ? parsed.data : parsed.data.entries;
   return dedupeAndSortFleetRoster(list);
 }
 
-export function serializeFleetRosterJson(
-  entries: readonly ValidatedFleetRosterEntry[]
-): string {
+export function serializeFleetRosterJson(entries: readonly ValidatedFleetRosterEntry[]): string {
   const clean = dedupeAndSortFleetRoster(entries).map((e) => ({
     tail: e.tail,
     ...(e.nose ? { nose: e.nose } : {}),
@@ -266,7 +248,11 @@ export function serializeFleetRosterJson(
 
 const trimStr = (max: number, min = 1) => z.string().trim().min(min).max(max);
 const countInt = z.number().int().nonnegative().max(50_000);
-export const Sha256HexSchema = z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/);
+export const Sha256HexSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[0-9a-f]{64}$/);
 
 export const PackAuditApprovalSchema = z
   .object({
@@ -342,9 +328,7 @@ const PackChangelogEnvelopeSchema = z
 
 export type ValidatedPackChangelogEntry = z.infer<typeof PackChangelogEntrySchema>;
 
-export function parsePackChangelogStrict(
-  rawInput: unknown
-): ValidatedPackChangelogEntry[] {
+export function parsePackChangelogStrict(rawInput: unknown): ValidatedPackChangelogEntry[] {
   const authViolation = findPackAuthViolation(rawInput);
   if (authViolation) throw new Error(authViolation);
   const parsed = PackChangelogEnvelopeSchema.safeParse(rawInput);

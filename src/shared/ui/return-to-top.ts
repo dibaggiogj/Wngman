@@ -6,12 +6,7 @@ export const RETURN_TO_TOP_SCROLL_THRESHOLD_PX = 320;
 export const RETURN_TO_TOP_COMPACT_IDLE_MS = 2500;
 export const RETURN_TO_TOP_BOTTOM_CLEARANCE_PX = 96;
 
-const RESTORABLE_SCROLL_PAGES = new Set<PageId>([
-  "library",
-  "weather",
-  "lobbies",
-  "profile"
-]);
+const RESTORABLE_SCROLL_PAGES = new Set<PageId>(["library", "weather", "lobbies", "profile"]);
 
 const savedScrollByPage = new Map<PageId, number>();
 let btnEl: HTMLButtonElement | null = null;
@@ -68,10 +63,7 @@ export function resetSavedScrollPositions(): void {
 }
 
 function shouldShowReturnToTopButton(mainScroll: HTMLElement): boolean {
-  if (
-    currentPage === "comms" ||
-    mainScroll.scrollTop < RETURN_TO_TOP_SCROLL_THRESHOLD_PX
-  ) {
+  if (currentPage === "comms" || mainScroll.scrollTop < RETURN_TO_TOP_SCROLL_THRESHOLD_PX) {
     return false;
   }
   if (mainScroll.scrollHeight > mainScroll.clientHeight) {
@@ -93,9 +85,7 @@ export function syncReturnToTopVisibility(activePage?: PageId): void {
     compactUpwardActive = false;
     clearCompactIdleTimer();
     const scroller =
-      typeof document !== "undefined"
-        ? document.getElementById("main-scroll")
-        : null;
+      typeof document !== "undefined" ? document.getElementById("main-scroll") : null;
     lastObservedScrollTop = Math.max(0, scroller?.scrollTop ?? 0);
   } else if (activePage) {
     currentPage = activePage;

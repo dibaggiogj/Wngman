@@ -73,15 +73,9 @@ const BUILT_IN_TYPE_BY_ID: ReadonlyMap<string, LotoActionTypeDef> = new Map(
   DEFAULT_LOTO_TYPES.map((t) => [t.id, t])
 );
 
-const LEGACY_DEFAULT_CUSTOM_FIELD_LABELS = new Set<string>([
-  "GRID / ROW-COL",
-  "TAG / LOCK #"
-]);
+const LEGACY_DEFAULT_CUSTOM_FIELD_LABELS = new Set<string>(["GRID / ROW-COL", "TAG / LOCK #"]);
 
-const LEGACY_BUILTIN_DOOR_IDS = new Set<string>([
-  "door_737_fwd_ee",
-  "door_737_main_ee"
-]);
+const LEGACY_BUILTIN_DOOR_IDS = new Set<string>(["door_737_fwd_ee", "door_737_main_ee"]);
 
 function sanitizeCbDisplayFormat(raw: unknown): CbDisplayFormatMode {
   return raw === "generic" ? "generic" : "oem";
@@ -89,12 +83,14 @@ function sanitizeCbDisplayFormat(raw: unknown): CbDisplayFormatMode {
 
 function cleanLotoId(raw: unknown): string {
   return typeof raw === "string"
-    ? raw.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48)
+    ? raw
+        .trim()
+        .replace(/[^A-Za-z0-9_-]/g, "")
+        .slice(0, 48)
     : "";
 }
 
-const cleanLotoLbl = (raw: string, max: number): string =>
-  raw.trim().toUpperCase().slice(0, max);
+const cleanLotoLbl = (raw: string, max: number): string => raw.trim().toUpperCase().slice(0, max);
 
 function migrateStoredLotoTypes(
   raw: readonly LotoActionTypeDef[] | undefined
@@ -160,9 +156,7 @@ function migrateStoredCustomFields(
   return out;
 }
 
-function migrateStoredDoors(
-  raw: readonly DoorCardDefinition[] | undefined
-): DoorCardDefinition[] {
+function migrateStoredDoors(raw: readonly DoorCardDefinition[] | undefined): DoorCardDefinition[] {
   if (!Array.isArray(raw) || raw.length === 0) return [];
   const out: DoorCardDefinition[] = [];
   for (const d of raw) {
@@ -231,8 +225,11 @@ export async function initLotoConfigStore(): Promise<LotoConfigRecord> {
   };
   if (
     stored.cbDisplayFormat !== cbDisplayFormat ||
-    JSON.stringify([stored.lotoTypes ?? [], stored.customFields ?? [], stored.doorDefinitions ?? []]) !==
-      JSON.stringify([lotoTypes, customFields, doorDefinitions])
+    JSON.stringify([
+      stored.lotoTypes ?? [],
+      stored.customFields ?? [],
+      stored.doorDefinitions ?? []
+    ]) !== JSON.stringify([lotoTypes, customFields, doorDefinitions])
   ) {
     await idbPut(IDB_STORES.LOTO_CONFIG, cachedConfig);
   }
@@ -266,9 +263,7 @@ export function getCustomFieldsForLotoType(typeId: string): LotoCustomFieldDef[]
   );
 }
 
-export async function setCbDisplayFormat(
-  mode: CbDisplayFormatMode
-): Promise<LotoConfigRecord> {
+export async function setCbDisplayFormat(mode: CbDisplayFormatMode): Promise<LotoConfigRecord> {
   return persistConfig({
     ...cachedConfig,
     cbDisplayFormat: sanitizeCbDisplayFormat(mode)
@@ -317,7 +312,10 @@ export async function addLotoCustomField(input: {
 }): Promise<LotoCustomFieldDef | null> {
   const label = cleanLotoLbl(input.label, 28);
   if (!label) return null;
-  assertNotCompanyPackOwned(cachedConfig.customFields.find((f) => f.label === label), "LOTO FIELD");
+  assertNotCompanyPackOwned(
+    cachedConfig.customFields.find((f) => f.label === label),
+    "LOTO FIELD"
+  );
   const created: LotoCustomFieldDef = {
     id: makeId("lfield"),
     label,
@@ -329,7 +327,10 @@ export async function addLotoCustomField(input: {
 }
 
 export async function removeLotoCustomField(fieldId: string): Promise<void> {
-  assertNotCompanyPackOwned(cachedConfig.customFields.find((f) => f.id === fieldId), "LOTO FIELD");
+  assertNotCompanyPackOwned(
+    cachedConfig.customFields.find((f) => f.id === fieldId),
+    "LOTO FIELD"
+  );
   await persistConfig({
     ...cachedConfig,
     customFields: cachedConfig.customFields.filter((f) => f.id !== fieldId)
@@ -344,7 +345,10 @@ export async function addCustomDoorDefinition(input: {
   const label = cleanLotoLbl(input.label, 36);
   const normalizedFleets = sortFleetCodes(input.fleets);
   if (!label || (!input.allFleets && normalizedFleets.length === 0)) return null;
-  assertNotCompanyPackOwned(cachedConfig.doorDefinitions.find((d) => d.label === label), "DOOR CARD");
+  assertNotCompanyPackOwned(
+    cachedConfig.doorDefinitions.find((d) => d.label === label),
+    "DOOR CARD"
+  );
   const created: DoorCardDefinition = {
     id: makeId("door"),
     label,
@@ -360,7 +364,10 @@ export async function addCustomDoorDefinition(input: {
 }
 
 export async function removeDoorDefinition(doorId: string): Promise<void> {
-  assertNotCompanyPackOwned(cachedConfig.doorDefinitions.find((d) => d.id === doorId), "DOOR CARD");
+  assertNotCompanyPackOwned(
+    cachedConfig.doorDefinitions.find((d) => d.id === doorId),
+    "DOOR CARD"
+  );
   await persistConfig({
     ...cachedConfig,
     doorDefinitions: cachedConfig.doorDefinitions.filter((d) => d.id !== doorId)
@@ -407,39 +414,43 @@ export function planMergedLotoConfig(
       incoming.cbDisplayFormat !== undefined
         ? sanitizeCbDisplayFormat(incoming.cbDisplayFormat)
         : baseConfig.cbDisplayFormat,
-    lotoTypes: migrateStoredLotoTypes([
-      ...baseConfig.lotoTypes,
-      ...(incoming.lotoTypes ?? [])
-    ]),
+    lotoTypes: migrateStoredLotoTypes([...baseConfig.lotoTypes, ...(incoming.lotoTypes ?? [])]),
     customFields: migrateStoredCustomFields([
       ...baseConfig.customFields,
       ...(incoming.customFields ?? [])
     ]),
     doorDefinitions: [
       ...baseConfig.doorDefinitions.filter((d) => Boolean(d.isBuiltIn)),
-      ...migrateStoredDoors([
-        ...baseConfig.doorDefinitions,
-        ...(incoming.doorDefinitions ?? [])
-      ])
+      ...migrateStoredDoors([...baseConfig.doorDefinitions, ...(incoming.doorDefinitions ?? [])])
     ],
     updatedAt: nowMs
   };
 }
 
-export function findCollidingCompanyLotoLabels(
-  incoming: Partial<LotoConfigRecord>
-): string[] {
+export function findCollidingCompanyLotoLabels(incoming: Partial<LotoConfigRecord>): string[] {
   const hits = new Set<string>();
   const check = (
-    incList: readonly { readonly id: string; readonly label: string; readonly isBuiltIn?: boolean; readonly packId?: unknown }[] | undefined,
+    incList:
+      | readonly {
+          readonly id: string;
+          readonly label: string;
+          readonly isBuiltIn?: boolean;
+          readonly packId?: unknown;
+        }[]
+      | undefined,
     exList: readonly { readonly id: string; readonly label: string; readonly packId?: unknown }[],
     maxLen: number
   ): void => {
     for (const item of incList ?? []) {
       if (!item || item.isBuiltIn || hasCompanyPackOwnership(item)) continue;
-      const clean = String(item.label ?? "").trim().toUpperCase().slice(0, maxLen);
+      const clean = String(item.label ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, maxLen);
       const match = exList.find(
-        (ex) => hasCompanyPackOwnership(ex) && (ex.id === item.id || (Boolean(clean) && ex.label === clean))
+        (ex) =>
+          hasCompanyPackOwnership(ex) &&
+          (ex.id === item.id || (Boolean(clean) && ex.label === clean))
       );
       if (match) hits.add(match.label);
     }
@@ -450,9 +461,7 @@ export function findCollidingCompanyLotoLabels(
   return Array.from(hits);
 }
 
-export async function applyPlannedLotoConfig(
-  next: LotoConfigRecord
-): Promise<LotoConfigRecord> {
+export async function applyPlannedLotoConfig(next: LotoConfigRecord): Promise<LotoConfigRecord> {
   return persistConfig(next);
 }
 
@@ -500,7 +509,14 @@ export function getCowlAndDoorCardsForFleet(
     } else {
       for (let i = 0; i < spec.engineCount; i++) {
         const n = i + 1;
-        pushEng(`eng_${n}_single`, spec.engineLabels[i] ?? `#${n} ENG`, "ENGINE COWLS", `#${n} ENG COWLS`, n, "single");
+        pushEng(
+          `eng_${n}_single`,
+          spec.engineLabels[i] ?? `#${n} ENG`,
+          "ENGINE COWLS",
+          `#${n} ENG COWLS`,
+          n,
+          "single"
+        );
       }
     }
   } else {
@@ -510,7 +526,15 @@ export function getCowlAndDoorCardsForFleet(
     ] as const) {
       for (let i = 0; i < spec.engineCount; i++) {
         const n = i + 1;
-        pushEng(`eng_${n}_${role === "fan" ? "fan" : "core"}`, spec.engineLabels[i] ?? `#${n} ENG`, title, `#${n} ENG ${suffix}`, n, role, `eng_${n}_${peer}`);
+        pushEng(
+          `eng_${n}_${role === "fan" ? "fan" : "core"}`,
+          spec.engineLabels[i] ?? `#${n} ENG`,
+          title,
+          `#${n} ENG ${suffix}`,
+          n,
+          role,
+          `eng_${n}_${peer}`
+        );
       }
     }
   }

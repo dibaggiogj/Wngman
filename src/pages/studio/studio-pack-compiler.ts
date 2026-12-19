@@ -63,16 +63,12 @@ export function formatArchiveMegabytes(bytes: number): string {
   return `${mb.toFixed(2)} MB`;
 }
 
-export function inspectStudioPackPreCompile(
-  pack: StudioWorkspacePack
-): StudioPackCompileSummary {
+export function inspectStudioPackPreCompile(pack: StudioWorkspacePack): StudioPackCompileSummary {
   const warnings: string[] = [];
   const errors: string[] = [];
 
   if (!PackIdSchema.safeParse(pack.packId).success) {
-    errors.push(
-      "PACK ID MUST USE LETTERS, NUMBERS, PERIODS, HYPHENS, OR UNDERSCORES"
-    );
+    errors.push("PACK ID MUST USE LETTERS, NUMBERS, PERIODS, HYPHENS, OR UNDERSCORES");
   }
   const cleanVersion = pack.version.trim();
   if (!cleanVersion || cleanVersion.length > 32) {
@@ -86,9 +82,7 @@ export function inspectStudioPackPreCompile(
     pack.packDownloadUrl.trim() !== "" &&
     validateSafePackDownloadZipUrl(pack.packDownloadUrl) === null
   ) {
-    errors.push(
-      "STEP 1 MASTER PACK DOWNLOAD URL MUST BE A STRICT HTTPS PORT 443 URL"
-    );
+    errors.push("STEP 1 MASTER PACK DOWNLOAD URL MUST BE A STRICT HTTPS PORT 443 URL");
   }
 
   let pdfImageDocsCount = 0;
@@ -180,9 +174,7 @@ export function inspectStudioPackPreCompile(
     pack.lotoConfig.customDoors.length;
 
   const etopsTailCount =
-    pack.etopsConfig.mode === "by_tail"
-      ? pack.fleetRoster.filter((r) => r.etops).length
-      : 0;
+    pack.etopsConfig.mode === "by_tail" ? pack.fleetRoster.filter((r) => r.etops).length : 0;
 
   return {
     companyFleetsCount: pack.companyProfile.companyFleets.length,
@@ -227,13 +219,9 @@ export async function executeStudioMasterPackCompile(
   });
   const { zipBytes } = compiled;
   const fileName = formatMasterPackReleaseFilename(pack);
-  const proposedSnapshot =
-    extractPass1ComparableBaselineFromZipBytes(zipBytes).snapshot;
+  const proposedSnapshot = extractPass1ComparableBaselineFromZipBytes(zipBytes).snapshot;
 
-  if (
-    pack.autoBaseline &&
-    pack.autoBaseline.version !== compiled.currentSnap.version
-  ) {
+  if (pack.autoBaseline && pack.autoBaseline.version !== compiled.currentSnap.version) {
     pack.previousBaseline = pack.autoBaseline;
   } else if (!pack.autoBaseline) {
     pack.previousBaseline = null;
@@ -251,11 +239,7 @@ export async function executeStudioMasterPackCompile(
         compiled.overflowEntries
       );
     }
-    await writeMasterPackReleaseToDirectoryHandle(
-      pack.dirHandle,
-      fileName,
-      zipBytes
-    );
+    await writeMasterPackReleaseToDirectoryHandle(pack.dirHandle, fileName, zipBytes);
     markStudioDirty(false);
     if (getStudioState().pack === pack) {
       recordStudioCompiledCandidate({
@@ -270,10 +254,7 @@ export async function executeStudioMasterPackCompile(
     return { fileName, zipBytes, savedToReleases: true };
   }
 
-  downloadBlobWithTtl(
-    new Blob([zipBytes as BlobPart], { type: "application/zip" }),
-    fileName
-  );
+  downloadBlobWithTtl(new Blob([zipBytes as BlobPart], { type: "application/zip" }), fileName);
   markStudioDirty(false);
   if (getStudioState().pack === pack) {
     recordStudioCompiledCandidate({

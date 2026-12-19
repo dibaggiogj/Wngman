@@ -15,10 +15,7 @@ import {
   savePhoneContact,
   saveQuickLink
 } from "@entities/docs/phone-links";
-import {
-  getStorageHealthRecord,
-  initStorageHealthStore
-} from "@entities/profile/storage-health";
+import { getStorageHealthRecord, initStorageHealthStore } from "@entities/profile/storage-health";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
 import {
   applyInspectedBackup,
@@ -46,11 +43,7 @@ describe("Build Queue #17B (Q17B.1) — Dedicated LIBRARY PHONE & LINKS Stores, 
       station: "DAL",
       myFleets: { commercialEnabled: true, gaEnabled: false, fleets: ["737-800"] }
     });
-    await Promise.all([
-      initStorageHealthStore(),
-      initPhoneBookStore(),
-      initQuickLinksStore()
-    ]);
+    await Promise.all([initStorageHealthStore(), initPhoneBookStore(), initQuickLinksStore()]);
   });
 
   it("formats 10/11/7-digit, extension, short shop extension, and +international phone numbers with strict RFC 3966 tel: URIs", () => {

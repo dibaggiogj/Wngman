@@ -19,18 +19,12 @@ import {
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  createDomBtn as mkProfBtn,
-  createDomEl as mkProfEl
-} from "@shared/ui/dom";
+import { createDomBtn as mkProfBtn, createDomEl as mkProfEl } from "@shared/ui/dom";
 import { pickLocalFile } from "@shared/ui/file-share";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { createUiIcon } from "@shared/ui/icons";
 import { showToast } from "@shared/ui/toast-modal";
-import {
-  setNonDanglingText,
-  setTwoDisplayHeading
-} from "@shared/ui/two-display-text";
+import { setNonDanglingText, setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
 export { mkProfBtn, mkProfEl };
 
@@ -53,9 +47,7 @@ export function launchProfileFileRestore(
   })();
 }
 
-export function createInstallSoftGateCard(options: {
-  readonly onFocusFirstInput?: () => void;
-}): {
+export function createInstallSoftGateCard(options: { readonly onFocusFirstInput?: () => void }): {
   readonly rootEl: HTMLElement;
   readonly refresh: () => void;
 } {
@@ -83,7 +75,12 @@ export function createInstallSoftGateCard(options: {
   setTwoDisplayHeading(titleEl, "INSTALL FULL SCREEN APP FIRST", "DOWNLOCK HUD", " — ");
   headRow.append(createUiIcon("save"), titleEl);
 
-  const copyEl = mkProfEl("div", "profile-soft-gate-copy sentence-case", undefined, "profile-soft-gate-copy");
+  const copyEl = mkProfEl(
+    "div",
+    "profile-soft-gate-copy sentence-case",
+    undefined,
+    "profile-soft-gate-copy"
+  );
   const actionsEl = mkProfEl("div", "profile-soft-gate-actions");
   const installBtn = mkProfBtn(
     "btn-primary btn-full",
@@ -240,7 +237,12 @@ export function createUnifiedWorkspaceBackupControls(): {
   certToggleRow.append(certChk, mkProfEl("span", undefined, "INCLUDE CERT WALLET PHOTOS"));
 
   const backupPair = mkProfEl("div", "profile-action-pair");
-  const saveZipBtn = mkProfBtn("btn-primary", "SAVE BACKUP (.ZIP)", undefined, "btn-save-full-backup-zip");
+  const saveZipBtn = mkProfBtn(
+    "btn-primary",
+    "SAVE BACKUP (.ZIP)",
+    undefined,
+    "btn-save-full-backup-zip"
+  );
   const restoreBtn = mkProfBtn(
     "btn-secondary",
     "RESTORE FROM BACKUP (.ZIP)",

@@ -1,11 +1,7 @@
 export type LatencyBucket = "<50ms" | "50-200ms" | "200-1000ms" | ">1000ms";
 
 export type ObservedDoClass =
-  | "CrewRoomDO"
-  | "StationHubDO"
-  | "GlobalAdminDO"
-  | "CrewSpaceDO"
-  | null;
+  "CrewRoomDO" | "StationHubDO" | "GlobalAdminDO" | "CrewSpaceDO" | null;
 
 export interface WorkerErrorLogEvent {
   readonly event: "worker_error";
@@ -211,10 +207,7 @@ export function wrapObservedDoStub(
   return new Proxy(stub, {
     get(target, prop, receiver) {
       if (prop === "fetch") {
-        return async (
-          input: RequestInfo | URL,
-          init?: RequestInit
-        ): Promise<Response> => {
+        return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
           const res = await target.fetch(input, init);
           if (res.status >= 400) {
             responseDoClassTag.set(res, doClass);
@@ -328,10 +321,7 @@ export function defaultErrorCodeForStatus(status: number): string {
   }
 }
 
-export function sanitizeObservedErrorCode(
-  rawCode: unknown,
-  status: number
-): string {
+export function sanitizeObservedErrorCode(rawCode: unknown, status: number): string {
   if (typeof rawCode !== "string") {
     return defaultErrorCodeForStatus(status);
   }
@@ -429,12 +419,7 @@ export function emitWorkerErrorLog(params: {
     status: safeStatus,
     errorCode: safeCode,
     latencyBucket: computeLatencyBucket(params.elapsedMs),
-    doClass: inferObservedDoClass(
-      normalizedRoute,
-      safeStatus,
-      safeCode,
-      params.doClass ?? null
-    ),
+    doClass: inferObservedDoClass(normalizedRoute, safeStatus, safeCode, params.doClass ?? null),
     requestId: params.requestId
   };
   // eslint-disable-next-line no-console
@@ -442,10 +427,7 @@ export function emitWorkerErrorLog(params: {
   return payload;
 }
 
-export function attachObservedRequestIdHeader(
-  response: Response,
-  requestId: string
-): Response {
+export function attachObservedRequestIdHeader(response: Response, requestId: string): Response {
   const withWs = response as Response & { readonly webSocket?: unknown };
   if (response.status === 101 || Boolean(withWs.webSocket)) {
     return response;
@@ -456,10 +438,7 @@ export function attachObservedRequestIdHeader(
     if (!existingExpose) {
       response.headers.set("Access-Control-Expose-Headers", "X-Request-Id");
     } else if (!/\bX-Request-Id\b/i.test(existingExpose)) {
-      response.headers.set(
-        "Access-Control-Expose-Headers",
-        `${existingExpose}, X-Request-Id`
-      );
+      response.headers.set("Access-Control-Expose-Headers", `${existingExpose}, X-Request-Id`);
     }
     return response;
   } catch {
@@ -469,10 +448,7 @@ export function attachObservedRequestIdHeader(
     if (!existingExpose) {
       clonedHeaders.set("Access-Control-Expose-Headers", "X-Request-Id");
     } else if (!/\bX-Request-Id\b/i.test(existingExpose)) {
-      clonedHeaders.set(
-        "Access-Control-Expose-Headers",
-        `${existingExpose}, X-Request-Id`
-      );
+      clonedHeaders.set("Access-Control-Expose-Headers", `${existingExpose}, X-Request-Id`);
     }
     const next = new Response(response.body, {
       status: response.status,
@@ -508,9 +484,7 @@ export function observeHttpResponseIfError(
   return attachObservedRequestIdHeader(response, requestId);
 }
 
-const DO_SYNTHETIC_ROUTE: Readonly<
-  Record<Exclude<ObservedDoClass, null>, string>
-> = {
+const DO_SYNTHETIC_ROUTE: Readonly<Record<Exclude<ObservedDoClass, null>, string>> = {
   CrewRoomDO: "do:crew_room",
   StationHubDO: "do:station_hub",
   GlobalAdminDO: "do:global_admin",

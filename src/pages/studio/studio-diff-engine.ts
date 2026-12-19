@@ -38,13 +38,7 @@ export {
 export const MAX_CHANGELOG_ITEMS_PER_RELEASE = 300;
 
 export type StudioReviewSectionId =
-  | "profile"
-  | "fleet"
-  | "docs"
-  | "tasks"
-  | "loto"
-  | "phone_links"
-  | "weather_alerts";
+  "profile" | "fleet" | "docs" | "tasks" | "loto" | "phone_links" | "weather_alerts";
 
 export type StudioReviewChangeKind = "added" | "modified" | "retired";
 
@@ -97,10 +91,34 @@ export interface StudioComputedReviewDiff {
 }
 
 export type LcsAlignedRow<T> =
-  | { readonly status: "unchanged"; readonly left: T; readonly right: T; readonly leftIndex: number; readonly rightIndex: number }
-  | { readonly status: "modified"; readonly left: T; readonly right: T; readonly leftIndex: number; readonly rightIndex: number }
-  | { readonly status: "added"; readonly left: null; readonly right: T; readonly leftIndex: null; readonly rightIndex: number }
-  | { readonly status: "removed"; readonly left: T; readonly right: null; readonly leftIndex: number; readonly rightIndex: null };
+  | {
+      readonly status: "unchanged";
+      readonly left: T;
+      readonly right: T;
+      readonly leftIndex: number;
+      readonly rightIndex: number;
+    }
+  | {
+      readonly status: "modified";
+      readonly left: T;
+      readonly right: T;
+      readonly leftIndex: number;
+      readonly rightIndex: number;
+    }
+  | {
+      readonly status: "added";
+      readonly left: null;
+      readonly right: T;
+      readonly leftIndex: null;
+      readonly rightIndex: number;
+    }
+  | {
+      readonly status: "removed";
+      readonly left: T;
+      readonly right: null;
+      readonly leftIndex: number;
+      readonly rightIndex: null;
+    };
 
 function fastHashHex(text: string): string {
   let h1 = 0x811c9dc5;
@@ -199,10 +217,22 @@ export function alignOrderedItemsLcs<T>(
         }
       } else if (k < dels.length) {
         const li = dels[k]!;
-        out.push({ status: "removed", left: leftItems[li]!, right: null, leftIndex: li, rightIndex: null });
+        out.push({
+          status: "removed",
+          left: leftItems[li]!,
+          right: null,
+          leftIndex: li,
+          rightIndex: null
+        });
       } else {
         const ri = adds[k]!;
-        out.push({ status: "added", left: null, right: rightItems[ri]!, leftIndex: null, rightIndex: ri });
+        out.push({
+          status: "added",
+          left: null,
+          right: rightItems[ri]!,
+          leftIndex: null,
+          rightIndex: ri
+        });
       }
     }
   }
@@ -262,30 +292,62 @@ export function computeStudioPackDiff(
     if (items.length < MAX_CHANGELOG_ITEMS_PER_RELEASE) items.push(item);
   };
 
-  const pushProfile = (id: string, change: "added" | "updated", label: string, detail: string): void =>
-    pushItem({ id, change, category: "company_profile", label, detail });
+  const pushProfile = (
+    id: string,
+    change: "added" | "updated",
+    label: string,
+    detail: string
+  ): void => pushItem({ id, change, category: "company_profile", label, detail });
 
   if (!baseline) {
     if (current.companyFleets.length > 0) {
       pushProfile("profile:fleets", "added", "OPERATED FLEETS", current.companyFleets.join(", "));
     }
-    if (current.carrierFilter) pushProfile("profile:carrier", "added", "CARRIER FILTER", current.carrierFilter);
-    if (current.etopsMode === "by_tail") pushProfile("profile:etops", "added", "ETOPS CONFIGURATION", "ETOPS ENABLED");
+    if (current.carrierFilter)
+      pushProfile("profile:carrier", "added", "CARRIER FILTER", current.carrierFilter);
+    if (current.etopsMode === "by_tail")
+      pushProfile("profile:etops", "added", "ETOPS CONFIGURATION", "ETOPS ENABLED");
   } else {
     if (current.companyFleets.join(",") !== baseline.companyFleets.join(",")) {
-      pushProfile("profile:fleets", "updated", "OPERATED FLEETS", `${baseline.companyFleets.join(", ") || "NONE"} -> ${current.companyFleets.join(", ") || "NONE"}`);
+      pushProfile(
+        "profile:fleets",
+        "updated",
+        "OPERATED FLEETS",
+        `${baseline.companyFleets.join(", ") || "NONE"} -> ${current.companyFleets.join(", ") || "NONE"}`
+      );
     }
     if ((current.carrierFilter ?? "") !== (baseline.carrierFilter ?? "")) {
-      pushProfile("profile:carrier", "updated", "CARRIER FILTER", `${baseline.carrierFilter ?? "NONE"} -> ${current.carrierFilter ?? "NONE"}`);
+      pushProfile(
+        "profile:carrier",
+        "updated",
+        "CARRIER FILTER",
+        `${baseline.carrierFilter ?? "NONE"} -> ${current.carrierFilter ?? "NONE"}`
+      );
     }
     if (current.etopsMode !== baseline.etopsMode) {
-      pushProfile("profile:etops", "updated", "ETOPS CONFIGURATION", current.etopsMode === "by_tail" ? "ETOPS DISABLED -> ETOPS ENABLED" : "ETOPS ENABLED -> ETOPS DISABLED");
-    } else if (current.etopsMode === "by_tail" && current.etopsAtaChapters.join(",") !== baseline.etopsAtaChapters.join(",")) {
-      pushProfile("profile:etops_ata", "updated", "ETOPS ATA CHAPTERS", `${current.etopsAtaChapters.length} ACTIVE CHAPTERS`);
+      pushProfile(
+        "profile:etops",
+        "updated",
+        "ETOPS CONFIGURATION",
+        current.etopsMode === "by_tail"
+          ? "ETOPS DISABLED -> ETOPS ENABLED"
+          : "ETOPS ENABLED -> ETOPS DISABLED"
+      );
+    } else if (
+      current.etopsMode === "by_tail" &&
+      current.etopsAtaChapters.join(",") !== baseline.etopsAtaChapters.join(",")
+    ) {
+      pushProfile(
+        "profile:etops_ata",
+        "updated",
+        "ETOPS ATA CHAPTERS",
+        `${current.etopsAtaChapters.length} ACTIVE CHAPTERS`
+      );
     }
   }
 
-  const compareEtops = Boolean(baseline) && current.etopsMode === "by_tail" && baseline?.etopsMode === "by_tail";
+  const compareEtops =
+    Boolean(baseline) && current.etopsMode === "by_tail" && baseline?.etopsMode === "by_tail";
   for (const [cat, curMap, baseMap, skipFmt] of [
     ["documents", current.documents, baseline?.documents ?? null, false],
     ["tasks", current.tasks, baseline?.tasks ?? null, false],
@@ -308,7 +370,13 @@ export function computeStudioPackDiff(
     });
   }
 
-  return { baselineVersion: baseline?.version ?? null, addedCount, updatedCount, retiredCount, items };
+  return {
+    baselineVersion: baseline?.version ?? null,
+    addedCount,
+    updatedCount,
+    retiredCount,
+    items
+  };
 }
 
 export function computeStudioReviewDiff(
@@ -321,7 +389,9 @@ export function computeStudioReviewDiff(
   const compareEtopsPerItem =
     Boolean(baseline) && proposed.etopsMode === "by_tail" && baseline?.etopsMode === "by_tail";
 
-  const addEntry = (entry: Omit<StudioReviewDiffItem, "reviewFingerprint"> & { readonly fpRaw: string }): void => {
+  const addEntry = (
+    entry: Omit<StudioReviewDiffItem, "reviewFingerprint"> & { readonly fpRaw: string }
+  ): void => {
     const { fpRaw, ...rest } = entry;
     items.push({ ...rest, reviewFingerprint: fastHashHex(`${rest.id}|${rest.change}|${fpRaw}`) });
   };
@@ -332,7 +402,8 @@ export function computeStudioReviewDiff(
   if (!baseline) {
     if (proposed.packName.trim()) profileChangedParts.push("PACK NAME");
     if (proposed.packId && proposed.packId !== "company-pack") profileChangedParts.push("PACK ID");
-    if (proposed.companyFleets.length > 0) profileChangedParts.push(`${proposed.companyFleets.length} FLEETS`);
+    if (proposed.companyFleets.length > 0)
+      profileChangedParts.push(`${proposed.companyFleets.length} FLEETS`);
     if (proposed.carrierFilter) profileChangedParts.push(`CARRIER ${proposed.carrierFilter}`);
     if (proposed.packDownloadUrl) profileChangedParts.push("DOWNLOAD URL");
     if (proposed.etopsMode === "by_tail") {
@@ -410,38 +481,47 @@ export function computeStudioReviewDiff(
     section: StudioReviewSectionId,
     curMap: ReadonlyMap<string, StudioComparableItemEntry>,
     baseMap: ReadonlyMap<string, StudioComparableItemEntry> | null,
-    resolveKindAndKey: (id: string) => { readonly kind: StudioReviewEntityKind; readonly key: string },
+    resolveKindAndKey: (id: string) => {
+      readonly kind: StudioReviewEntityKind;
+      readonly key: string;
+    },
     skipDefaultLotoFmt = false
   ): void => {
-    forEachComparableMapDiff(curMap, baseMap, compareEtopsPerItem, skipDefaultLotoFmt, (chg, id, cur, prev, modEtops) => {
-      const { kind, key } = resolveKindAndKey(id);
-      const ref = (cur ?? prev)!;
-      const addedEtops =
-        chg === "added" &&
-        proposed.etopsMode === "by_tail" &&
-        Boolean(ref.etopsFingerprint) &&
-        ref.etopsFingerprint !== "true:true" &&
-        ref.etopsFingerprint !== "true:true:auto" &&
-        ref.etopsFingerprint !== "false";
-      const fpRaw =
-        chg === "added"
-          ? `${ref.baseFingerprint}|${proposed.etopsMode === "by_tail" ? ref.etopsFingerprint : ""}`
-          : chg === "modified"
-            ? `${prev!.baseFingerprint}|${cur!.baseFingerprint}|${compareEtopsPerItem ? `${prev!.etopsFingerprint}->${cur!.etopsFingerprint}` : ""}`
-            : ref.baseFingerprint;
-      addEntry({
-        id,
-        jumpId: id,
-        section,
-        entityKind: kind,
-        change: chg,
-        title: ref.label,
-        meta: ref.detail,
-        etopsChanged: chg === "added" ? addedEtops : modEtops,
-        entityKey: key,
-        fpRaw
-      });
-    });
+    forEachComparableMapDiff(
+      curMap,
+      baseMap,
+      compareEtopsPerItem,
+      skipDefaultLotoFmt,
+      (chg, id, cur, prev, modEtops) => {
+        const { kind, key } = resolveKindAndKey(id);
+        const ref = (cur ?? prev)!;
+        const addedEtops =
+          chg === "added" &&
+          proposed.etopsMode === "by_tail" &&
+          Boolean(ref.etopsFingerprint) &&
+          ref.etopsFingerprint !== "true:true" &&
+          ref.etopsFingerprint !== "true:true:auto" &&
+          ref.etopsFingerprint !== "false";
+        const fpRaw =
+          chg === "added"
+            ? `${ref.baseFingerprint}|${proposed.etopsMode === "by_tail" ? ref.etopsFingerprint : ""}`
+            : chg === "modified"
+              ? `${prev!.baseFingerprint}|${cur!.baseFingerprint}|${compareEtopsPerItem ? `${prev!.etopsFingerprint}->${cur!.etopsFingerprint}` : ""}`
+              : ref.baseFingerprint;
+        addEntry({
+          id,
+          jumpId: id,
+          section,
+          entityKind: kind,
+          change: chg,
+          title: ref.label,
+          meta: ref.detail,
+          etopsChanged: chg === "added" ? addedEtops : modEtops,
+          entityKey: key,
+          fpRaw
+        });
+      }
+    );
   };
 
   diffComparableSection("fleet", proposed.tailRoster, baseline?.tailRoster ?? null, (id) => ({

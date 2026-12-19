@@ -7,10 +7,7 @@ import {
   observeHttpResponseIfError,
   resolveObservedRequestId
 } from "./observability";
-import {
-  handleAdminRoutes,
-  handlePublicFeedbackRoute
-} from "./routes-admin-feedback";
+import { handleAdminRoutes, handlePublicFeedbackRoute } from "./routes-admin-feedback";
 import {
   handleCommsAndVoiceRoutes,
   handleCrewCheckinRoute,
@@ -99,13 +96,7 @@ async function dispatchHttpRequest(
   let request = initialRequest;
   const origin = request.headers.get("Origin");
   if (origin && !isAllowedOrigin(origin, env.APP_ENV)) {
-    return errorJson(
-      "ORIGIN NOT ALLOWED",
-      "FORBIDDEN_ORIGIN",
-      403,
-      null,
-      env.APP_ENV
-    );
+    return errorJson("ORIGIN NOT ALLOWED", "FORBIDDEN_ORIGIN", 403, null, env.APP_ENV);
   }
 
   if (request.method === "OPTIONS") {
@@ -213,21 +204,11 @@ async function dispatchHttpRequest(
     return await handleCommsAndVoiceRoutes(request, url, env, ctx);
   }
 
-  return errorJson(
-    "API ROUTE NOT FOUND",
-    "ROUTE_NOT_FOUND",
-    404,
-    request,
-    env.APP_ENV
-  );
+  return errorJson("API ROUTE NOT FOUND", "ROUTE_NOT_FOUND", 404, request, env.APP_ENV);
 }
 
 export default {
-  async fetch(
-    initialRequest: Request,
-    env: WorkerEnv,
-    ctx: ExecutionContext
-  ): Promise<Response> {
+  async fetch(initialRequest: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const startedAt = Date.now();
     const requestId = resolveObservedRequestId(initialRequest);
     let response: Response;
@@ -242,12 +223,7 @@ export default {
         env.APP_ENV
       );
     }
-    return observeHttpResponseIfError(
-      initialRequest,
-      response,
-      startedAt,
-      requestId
-    );
+    return observeHttpResponseIfError(initialRequest, response, startedAt, requestId);
   },
 
   async scheduled(

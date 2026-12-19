@@ -123,15 +123,13 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
       folderSegments: [],
       fileName: "MEL.pdf"
     });
-    expect(
-      parseStudioDocumentsRelativePath(["737NG", "ELEC", "wiring.pdf"])
-    ).toEqual({
+    expect(parseStudioDocumentsRelativePath(["737NG", "ELEC", "wiring.pdf"])).toEqual({
       folderSegments: ["737NG", "ELEC"],
       fileName: "wiring.pdf"
     });
-    expect(() =>
-      parseStudioDocumentsRelativePath(["L1", "L2", "L3", "too-deep.pdf"])
-    ).toThrow(/EXCEEDS 2-LEVEL MAXIMUM/i);
+    expect(() => parseStudioDocumentsRelativePath(["L1", "L2", "L3", "too-deep.pdf"])).toThrow(
+      /EXCEEDS 2-LEVEL MAXIMUM/i
+    );
 
     expect(() =>
       parseStudioJsonFile({
@@ -203,12 +201,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
           file: new Blob([pdfBytes], { type: "application/pdf" })
         },
         {
-          relativePathSegments: [
-            "DOCUMENTS",
-            "737NG",
-            "SCHEMATICS",
-            "hyd.pdf.meta.json"
-          ],
+          relativePathSegments: ["DOCUMENTS", "737NG", "SCHEMATICS", "hyd.pdf.meta.json"],
           file: new Blob([
             JSON.stringify({
               packItemId: "doc_hyd_737",
@@ -259,9 +252,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
           file: new Blob([
             JSON.stringify({
               cbFormatMode: "oem",
-              customTypes: [
-                { id: "lt_collar", label: "SLEEVE", category: "device" }
-              ],
+              customTypes: [{ id: "lt_collar", label: "SLEEVE", category: "device" }],
               customFields: [],
               customDoors: [
                 {
@@ -323,9 +314,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
 
     const serializedText = serializeStudioPackToFolderTextFiles(folderPack);
     expect(Object.keys(serializedText)).toContain("studio.json");
-    expect(Object.keys(serializedText)).toContain(
-      "TASKS/tsk_apu_loto.task.json"
-    );
+    expect(Object.keys(serializedText)).toContain("TASKS/tsk_apu_loto.task.json");
 
     const zipBytes = await compileMasterPackZipBytes(folderPack);
     const reloaded = await loadStudioPackFromZipBytes(zipBytes);
@@ -347,9 +336,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
       ...unzipped,
       [pdfKey]: [corruptedPdf, { level: 0 }]
     });
-    await expect(loadStudioPackFromZipBytes(tamperedZip)).rejects.toThrow(
-      /CHECKSUM MISMATCH/i
-    );
+    await expect(loadStudioPackFromZipBytes(tamperedZip)).rejects.toThrow(/CHECKSUM MISMATCH/i);
   });
 
   it("supports DARK | LIGHT | STEALTH volatile theme parity, writes 0 web-storage keys, and restores pre-studio theme on unmount", () => {
@@ -395,9 +382,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     // + START NEW PACK opens directly on Tab 1 (COMPANY PROFILE) with UNTITLED PACK header fallback
     (hostEl.querySelector("#btn-studio-start-new") as HTMLButtonElement).click();
     expect(getStudioState().activeTab).toBe("company_profile");
-    expect(hostEl.querySelector("#studio-pack-name-readout")?.textContent).toBe(
-      "UNTITLED PACK"
-    );
+    expect(hostEl.querySelector("#studio-pack-name-readout")?.textContent).toBe("UNTITLED PACK");
     expect(hostEl.querySelector("#btn-studio-publish-cta")).toBeNull();
 
     openStudioPackInMemory(createBlankStudioPack("DELTA HANGAR PACK"));
@@ -412,9 +397,7 @@ describe("Queue #16A.1 — Library Studio (#studio) Foundation & Zero-Trace Engi
     expect(Object.keys(localStorage)).toEqual([]);
     expect(Object.keys(sessionStorage)).toEqual([]);
 
-    const beforeUnloadAdded = addSpy.mock.calls.find(
-      (c) => String(c[0]) === "beforeunload"
-    )?.[1];
+    const beforeUnloadAdded = addSpy.mock.calls.find((c) => String(c[0]) === "beforeunload")?.[1];
     expect(beforeUnloadAdded).toBeTypeOf("function");
 
     ctrl.unmount();

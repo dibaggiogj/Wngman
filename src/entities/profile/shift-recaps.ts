@@ -48,14 +48,16 @@ onAppEvent("storage_reset_pre_teardown", () => {
   recapsMap = new Map();
 });
 
-function sanitizeRecapEntry(
-  raw: unknown,
-  fallbackId = ""
-): WorkHistoryShiftRecap | null {
+function sanitizeRecapEntry(raw: unknown, fallbackId = ""): WorkHistoryShiftRecap | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
-  const historyId = String(obj.historyId ?? fallbackId).trim().slice(0, 80);
-  const tail = String(obj.tail ?? "").trim().toUpperCase().slice(0, 16);
+  const historyId = String(obj.historyId ?? fallbackId)
+    .trim()
+    .slice(0, 80);
+  const tail = String(obj.tail ?? "")
+    .trim()
+    .toUpperCase()
+    .slice(0, 16);
   if (!historyId || !tail) return null;
 
   const closedNum = Number(obj.closedAt);
@@ -69,7 +71,10 @@ function sanitizeRecapEntry(
       : closedAt;
 
   const fleet =
-    String(obj.fleet ?? "").trim().toUpperCase().slice(0, 32) || "UNSPECIFIED";
+    String(obj.fleet ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 32) || "UNSPECIFIED";
   const area: "LINE" | "HGR" = obj.area === "HGR" ? "HGR" : "LINE";
 
   const checklist: ShiftRecapChecklistLine[] = [];
@@ -78,7 +83,10 @@ function sanitizeRecapEntry(
       if (checklist.length >= 120) break;
       if (!item || typeof item !== "object") continue;
       const lineObj = item as { readonly text?: unknown; readonly done?: unknown };
-      const text = String(lineObj.text ?? "").trim().toUpperCase().slice(0, 400);
+      const text = String(lineObj.text ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 400);
       if (!text) continue;
       checklist.push({ text, done: Boolean(lineObj.done) });
     }
@@ -101,9 +109,7 @@ export function buildShiftRecapFromAircraft(
   closedAtMs = Date.now()
 ): WorkHistoryShiftRecap {
   const closedAt =
-    Number.isFinite(closedAtMs) && closedAtMs > 0
-      ? Math.floor(closedAtMs)
-      : Date.now();
+    Number.isFinite(closedAtMs) && closedAtMs > 0 ? Math.floor(closedAtMs) : Date.now();
   const openedRaw = Number(source.createdAt);
   const openedAt =
     Number.isFinite(openedRaw) && openedRaw > 0
@@ -113,7 +119,10 @@ export function buildShiftRecapFromAircraft(
   const checklist: ShiftRecapChecklistLine[] = [];
   for (const n of source.notes ?? []) {
     if (checklist.length >= 120) break;
-    const text = String(n?.text ?? "").trim().toUpperCase().slice(0, 400);
+    const text = String(n?.text ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 400);
     if (!text) continue;
     checklist.push({ text, done: Boolean(n?.done) });
   }
@@ -153,10 +162,7 @@ export async function pruneShiftRecaps30Days(
   const cutoff = nowMs - LIMITS.WORK_HISTORY_RETENTION_MS;
   let mutated = false;
   for (const [id, rec] of Array.from(recapsMap.entries())) {
-    if (
-      rec.closedAt < cutoff ||
-      (validHistoryIds !== undefined && !validHistoryIds.has(id))
-    ) {
+    if (rec.closedAt < cutoff || (validHistoryIds !== undefined && !validHistoryIds.has(id))) {
       recapsMap.delete(id);
       mutated = true;
     }
@@ -189,8 +195,7 @@ export async function recordAircraftShiftRecap(
 ): Promise<WorkHistoryShiftRecap> {
   const recap = buildShiftRecapFromAircraft(historyId, source, closedAtMs);
   recapsMap.set(recap.historyId, recap);
-  const cutoff =
-    Math.max(Date.now(), recap.closedAt) - LIMITS.WORK_HISTORY_RETENTION_MS;
+  const cutoff = Math.max(Date.now(), recap.closedAt) - LIMITS.WORK_HISTORY_RETENTION_MS;
   for (const [id, r] of Array.from(recapsMap.entries())) {
     if (r.closedAt < cutoff) recapsMap.delete(id);
   }
@@ -199,9 +204,7 @@ export async function recordAircraftShiftRecap(
   return recap;
 }
 
-export function getShiftRecapByHistoryId(
-  historyId: string
-): WorkHistoryShiftRecap | undefined {
+export function getShiftRecapByHistoryId(historyId: string): WorkHistoryShiftRecap | undefined {
   return recapsMap.get(historyId);
 }
 
@@ -211,14 +214,8 @@ export async function clearWorkHistoryShiftRecaps(): Promise<void> {
   broadcastTabStoreMutation("profile");
 }
 
-export function formatElapsedShiftDuration(
-  openedAtMs: number,
-  closedAtMs: number
-): string {
-  const totalMinutes = Math.max(
-    0,
-    Math.floor((closedAtMs - openedAtMs) / 60_000)
-  );
+export function formatElapsedShiftDuration(openedAtMs: number, closedAtMs: number): string {
+  const totalMinutes = Math.max(0, Math.floor((closedAtMs - openedAtMs) / 60_000));
   const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
   const mm = String(totalMinutes % 60).padStart(2, "0");
   return `${hh}H ${mm}M`;

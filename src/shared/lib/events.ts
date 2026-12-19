@@ -107,10 +107,7 @@ export function onAppEvent<K extends AppEventName>(
   };
 }
 
-export function emitAppEvent<K extends AppEventName>(
-  event: K,
-  payload: AppEventMap[K]
-): void {
+export function emitAppEvent<K extends AppEventName>(event: K, payload: AppEventMap[K]): void {
   const bucket = listeners.get(event);
   if (!bucket || bucket.size === 0) return;
 

@@ -2,14 +2,8 @@ import {
   detectStudioTaskDoorFleetMismatch,
   getLiveStudioCowlDoorPickerOptions
 } from "@pages/studio/studio-loto-modals";
-import {
-  buildStudioLabeledField,
-  buildStudioReorderButtons
-} from "@pages/studio/studio-tabs-view";
-import type {
-  ValidatedPackLotoConfig,
-  ValidatedPackTaskEntry
-} from "@pages/studio/studio-schemas";
+import { buildStudioLabeledField, buildStudioReorderButtons } from "@pages/studio/studio-tabs-view";
+import type { ValidatedPackLotoConfig, ValidatedPackTaskEntry } from "@pages/studio/studio-schemas";
 import {
   formatEtopsScopeG2Label,
   normalizeItemEtopsScope,
@@ -22,11 +16,7 @@ import { makeId } from "@shared/lib/format";
 import { createStatusSilhouette } from "@shared/ui/icons";
 import { showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
-export function moveStudioArrayItem<T>(
-  arr: readonly T[],
-  index: number,
-  delta: -1 | 1
-): T[] {
+export function moveStudioArrayItem<T>(arr: readonly T[], index: number, delta: -1 | 1): T[] {
   const target = index + delta;
   if (index < 0 || index >= arr.length || target < 0 || target >= arr.length) {
     return [...arr];
@@ -38,10 +28,7 @@ export function moveStudioArrayItem<T>(
   return copy;
 }
 
-export function makeStudioStepDeleteBtn(
-  label: string,
-  onClick: () => void
-): HTMLButtonElement {
+export function makeStudioStepDeleteBtn(label: string, onClick: () => void): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "btn-secondary btn-icon-sq";
@@ -67,9 +54,7 @@ export interface StudioEtopsScopeControlOptions {
   readonly onChange: (nextScope: EtopsScopeValue) => void;
 }
 
-export function buildStudioEtopsScopeChipsEl(
-  options: StudioEtopsScopeControlOptions
-): HTMLElement {
+export function buildStudioEtopsScopeChipsEl(options: StudioEtopsScopeControlOptions): HTMLElement {
   const norm = normalizeItemEtopsScope(options.currentScope);
   const wrap = document.createElement("div");
   wrap.id = `${options.idPrefix}-etops-scope-group`;
@@ -80,18 +65,12 @@ export function buildStudioEtopsScopeChipsEl(
   const etopsBtn = document.createElement("button");
   etopsBtn.type = "button";
   etopsBtn.id = `btn-${options.idPrefix}-scope-etops`;
-  etopsBtn.className = norm.etops
-    ? "studio-choice-chip active"
-    : "studio-choice-chip";
+  etopsBtn.className = norm.etops ? "studio-choice-chip active" : "studio-choice-chip";
   etopsBtn.textContent = "ETOPS";
   etopsBtn.setAttribute("aria-pressed", String(norm.etops));
   etopsBtn.addEventListener("click", () => {
     if (norm.etops && !norm.nonEtops) {
-      showToast(
-        "KEEP AT LEAST ONE OF ETOPS OR NON-ETOPS SELECTED",
-        "info",
-        TOAST_NOTICE_MS
-      );
+      showToast("KEEP AT LEAST ONE OF ETOPS OR NON-ETOPS SELECTED", "info", TOAST_NOTICE_MS);
       return;
     }
     options.onChange({ etops: !norm.etops, nonEtops: norm.nonEtops });
@@ -100,18 +79,12 @@ export function buildStudioEtopsScopeChipsEl(
   const nonEtopsBtn = document.createElement("button");
   nonEtopsBtn.type = "button";
   nonEtopsBtn.id = `btn-${options.idPrefix}-scope-non-etops`;
-  nonEtopsBtn.className = norm.nonEtops
-    ? "studio-choice-chip active"
-    : "studio-choice-chip";
+  nonEtopsBtn.className = norm.nonEtops ? "studio-choice-chip active" : "studio-choice-chip";
   nonEtopsBtn.textContent = "NON-ETOPS";
   nonEtopsBtn.setAttribute("aria-pressed", String(norm.nonEtops));
   nonEtopsBtn.addEventListener("click", () => {
     if (norm.nonEtops && !norm.etops) {
-      showToast(
-        "KEEP AT LEAST ONE OF ETOPS OR NON-ETOPS SELECTED",
-        "info",
-        TOAST_NOTICE_MS
-      );
+      showToast("KEEP AT LEAST ONE OF ETOPS OR NON-ETOPS SELECTED", "info", TOAST_NOTICE_MS);
       return;
     }
     options.onChange({ etops: norm.etops, nonEtops: !norm.nonEtops });
@@ -188,10 +161,7 @@ export function buildStudioTaskEtopsSignificantControlEl(
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = `btn-studio-task-etops-sig-${mode}`;
-    btn.className =
-      resolved.override === mode
-        ? "studio-choice-chip active"
-        : "studio-choice-chip";
+    btn.className = resolved.override === mode ? "studio-choice-chip active" : "studio-choice-chip";
     btn.textContent = mode.toUpperCase();
     btn.setAttribute("aria-pressed", String(resolved.override === mode));
     btn.addEventListener("click", () => {
@@ -207,9 +177,7 @@ export function buildStudioTaskEtopsSignificantControlEl(
 
 export function renderStudioTaskNoteStepsSection(
   selectedTask: ValidatedPackTaskEntry,
-  updateTask: (
-    mutator: (cur: ValidatedPackTaskEntry) => ValidatedPackTaskEntry
-  ) => void
+  updateTask: (mutator: (cur: ValidatedPackTaskEntry) => ValidatedPackTaskEntry) => void
 ): HTMLElement {
   const noteSec = document.createElement("div");
   noteSec.className = "studio-section";
@@ -275,10 +243,7 @@ export function renderStudioTaskNoteStepsSection(
     }
     updateTask((t) => ({
       ...t,
-      noteSteps: [
-        ...t.noteSteps,
-        { id: makeId("tnote"), text: clean.slice(0, 400) }
-      ]
+      noteSteps: [...t.noteSteps, { id: makeId("tnote"), text: clean.slice(0, 400) }]
     }));
   });
 
@@ -292,9 +257,7 @@ export function renderStudioTaskNoteStepsSection(
 export function renderStudioTaskCowlStepsSection(
   selectedTask: ValidatedPackTaskEntry,
   lotoConfig: ValidatedPackLotoConfig,
-  updateTask: (
-    mutator: (cur: ValidatedPackTaskEntry) => ValidatedPackTaskEntry
-  ) => void
+  updateTask: (mutator: (cur: ValidatedPackTaskEntry) => ValidatedPackTaskEntry) => void
 ): HTMLElement {
   const doorOptions = getLiveStudioCowlDoorPickerOptions(lotoConfig);
   const cowlSec = document.createElement("div");
@@ -327,10 +290,7 @@ export function renderStudioTaskCowlStepsSection(
       if (mismatch) {
         const warn = document.createElement("span");
         warn.className = "studio-fleet-mismatch-flag";
-        warn.append(
-          createStatusSilhouette("caution"),
-          document.createTextNode(mismatch)
-        );
+        warn.append(createStatusSilhouette("caution"), document.createTextNode(mismatch));
         left.appendChild(warn);
       }
 

@@ -1,8 +1,5 @@
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
-import {
-  encodeCanvasToImageBlob,
-  releaseOffscreenCanvas
-} from "@shared/lib/media-file";
+import { encodeCanvasToImageBlob, releaseOffscreenCanvas } from "@shared/lib/media-file";
 import { bindDomListeners } from "@shared/ui/hold-action";
 import { showToast } from "@shared/ui/toast-modal";
 
@@ -72,9 +69,7 @@ export function appendMarkupStroke(
   return [...strokes, stroke];
 }
 
-export function undoLastMarkupStroke(
-  strokes: readonly MarkupStroke[]
-): MarkupStroke[] {
+export function undoLastMarkupStroke(strokes: readonly MarkupStroke[]): MarkupStroke[] {
   if (strokes.length === 0) return [];
   return strokes.slice(0, -1);
 }
@@ -97,15 +92,9 @@ function drawArrowPath(
 
   ctx.beginPath();
   ctx.moveTo(x2, y2);
-  ctx.lineTo(
-    x2 - headLen * Math.cos(angle - spread),
-    y2 - headLen * Math.sin(angle - spread)
-  );
+  ctx.lineTo(x2 - headLen * Math.cos(angle - spread), y2 - headLen * Math.sin(angle - spread));
   ctx.moveTo(x2, y2);
-  ctx.lineTo(
-    x2 - headLen * Math.cos(angle + spread),
-    y2 - headLen * Math.sin(angle + spread)
-  );
+  ctx.lineTo(x2 - headLen * Math.cos(angle + spread), y2 - headLen * Math.sin(angle + spread));
   ctx.stroke();
 }
 
@@ -173,24 +162,8 @@ export function renderMarkupStrokesOnContext(
   const headLen = Math.max(14, Math.round(baseWidth * 4.2));
 
   for (const stroke of strokes) {
-    drawSingleStrokePass(
-      ctx,
-      stroke,
-      width,
-      height,
-      "rgba(0, 0, 0, 0.72)",
-      haloWidth,
-      headLen
-    );
-    drawSingleStrokePass(
-      ctx,
-      stroke,
-      width,
-      height,
-      COLOR_HEX[stroke.color],
-      baseWidth,
-      headLen
-    );
+    drawSingleStrokePass(ctx, stroke, width, height, "rgba(0, 0, 0, 0.72)", haloWidth, headLen);
+    drawSingleStrokePass(ctx, stroke, width, height, COLOR_HEX[stroke.color], baseWidth, headLen);
   }
 }
 
@@ -249,11 +222,7 @@ export async function flattenPhotoWithMarkup(
     }
     ctx.drawImage(decoded.source, 0, 0, outW, outH);
     renderMarkupStrokesOnContext(ctx, outW, outH, strokes);
-    const encoded = await encodeCanvasToImageBlob(
-      canvas,
-      sourceBlob.type || "image/webp",
-      0.86
-    );
+    const encoded = await encodeCanvasToImageBlob(canvas, sourceBlob.type || "image/webp", 0.86);
     return {
       blob: encoded.blob,
       width: outW,
@@ -266,9 +235,7 @@ export async function flattenPhotoWithMarkup(
   }
 }
 
-export function mountPhotoMarkupEditor(
-  options: MountMarkupEditorOptions
-): MarkupEditorHandle {
+export function mountPhotoMarkupEditor(options: MountMarkupEditorOptions): MarkupEditorHandle {
   let activeTool: MarkupTool = "arrow";
   let activeColor: MarkupColor = "red";
   let strokes: MarkupStroke[] = [];
@@ -387,10 +354,7 @@ export function mountPhotoMarkupEditor(
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(1, rect.width);
     const h = Math.max(1, rect.height);
-    return clampNormalizedPoint(
-      (ev.clientX - rect.left) / w,
-      (ev.clientY - rect.top) / h
-    );
+    return clampNormalizedPoint((ev.clientX - rect.left) / w, (ev.clientY - rect.top) / h);
   };
 
   const onContextMenu = (ev: Event): void => {
@@ -472,11 +436,7 @@ export function mountPhotoMarkupEditor(
     [canvas, "pointercancel", onPointerCancel as EventListener],
     [canvas, "lostpointercapture", onPointerCancel as EventListener],
     [typeof window !== "undefined" ? window : null, "blur", cancelDraftStroke],
-    [
-      typeof document !== "undefined" ? document : null,
-      "visibilitychange",
-      onVisibilityChange
-    ]
+    [typeof document !== "undefined" ? document : null, "visibilitychange", onVisibilityChange]
   ]);
 
   arrowBtn.addEventListener("click", () => {
@@ -521,9 +481,7 @@ export function mountPhotoMarkupEditor(
   });
 
   const resizeObs =
-    typeof ResizeObserver === "function"
-      ? new ResizeObserver(() => syncCanvasDimensions())
-      : null;
+    typeof ResizeObserver === "function" ? new ResizeObserver(() => syncCanvasDimensions()) : null;
   resizeObs?.observe(options.imgEl);
   syncCanvasDimensions();
   syncControlStates();

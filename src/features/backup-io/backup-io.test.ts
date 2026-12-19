@@ -95,12 +95,8 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     await importWorkspaceJsonBackup(jsonFile);
     expect(getLotoConfig().cbDisplayFormat).toBe("generic");
     expect(getActiveFormatForFleet("737-800").name).toBe("GENERIC DEFAULT");
-    expect(
-      getLotoConfig().lotoTypes.some((t) => t.label === "BLEED LOCKOUT")
-    ).toBe(true);
-    expect(
-      getLotoConfig().doorDefinitions.some((d) => d.label === "APU ACCESS DOOR")
-    ).toBe(true);
+    expect(getLotoConfig().lotoTypes.some((t) => t.label === "BLEED LOCKOUT")).toBe(true);
+    expect(getLotoConfig().doorDefinitions.some((d) => d.label === "APU ACCESS DOOR")).toBe(true);
 
     // 2. Library .zip round-trip
     await resetAllLotoConfigToDefault();
@@ -128,12 +124,8 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
 
     expect(getLotoConfig().cbDisplayFormat).toBe("generic");
     expect(getActiveFormatForFleet("737-800").name).toBe("GENERIC DEFAULT");
-    expect(
-      getLotoConfig().lotoTypes.some((t) => t.label === "BLEED LOCKOUT")
-    ).toBe(true);
-    expect(
-      getLotoConfig().doorDefinitions.some((d) => d.label === "APU ACCESS DOOR")
-    ).toBe(true);
+    expect(getLotoConfig().lotoTypes.some((t) => t.label === "BLEED LOCKOUT")).toBe(true);
+    expect(getLotoConfig().doorDefinitions.some((d) => d.label === "APU ACCESS DOOR")).toBe(true);
   });
 
   it("round-trips a 2-level folder hierarchy via .zip, merges folders idempotently on re-import, and imports legacy v1 .zip docs to ROOT", async () => {
@@ -189,9 +181,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     const apuDoc = restoredDocs.find((d) => d.title === "APU BAT START CARD")!;
     expect(apuDoc.folderId).toBe(preExistingRoot.id);
     expect(idgDoc.pinned).toBe(true);
-    expect(formatFolderPathLabel(idgDoc.folderId)).toBe(
-      "737NG STATION PACK › 24 ELEC"
-    );
+    expect(formatFolderPathLabel(idgDoc.folderId)).toBe("737NG STATION PACK › 24 ELEC");
 
     // Re-importing the exact same .zip pack creates ZERO duplicate folders and ZERO duplicate docs
     const secondImport = await importLibraryZipArchive(makeZipFile(zipBytes));
@@ -235,9 +225,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     });
     const rootRes = await importLibraryZipArchive(makeZipFile(rootOnlyZip));
     expect(rootRes.docsImported).toBe(1);
-    const rootImported = getAllDocuments().find(
-      (d) => d.title === "ROOT ONLY CARD"
-    );
+    const rootImported = getAllDocuments().find((d) => d.title === "ROOT ONLY CARD");
     expect(rootImported?.folderId).toBeNull();
   });
 
@@ -411,9 +399,9 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
         })
       )
     });
-    await expect(
-      importLibraryZipArchive(makeZipFile(retiredV1Zip))
-    ).rejects.toThrow("UNSUPPORTED OR DAMAGED DOWNLOCK HUD .ZIP ARCHIVE");
+    await expect(importLibraryZipArchive(makeZipFile(retiredV1Zip))).rejects.toThrow(
+      "UNSUPPORTED OR DAMAGED DOWNLOCK HUD .ZIP ARCHIVE"
+    );
 
     const validRaw = JSON.stringify({
       schema: "downlock_workspace_v2",

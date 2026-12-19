@@ -15,10 +15,7 @@ import {
   unpackSpaceInviteQrPayload,
   verifyPowSolutionStateless
 } from "./pass-pow";
-import {
-  checkHangarSafeTrialMintRateLimit,
-  mintDecoupledPassSessionToken
-} from "./routes-passes";
+import { checkHangarSafeTrialMintRateLimit, mintDecoupledPassSessionToken } from "./routes-passes";
 import {
   errorJson,
   getAdminDoStub,
@@ -126,7 +123,14 @@ export async function handleJoinCrewSpaceRoute(params: {
     }
 
     const issuedSpaceVer = Math.max(1, Number(joinJson.spaceVer) || 1);
-    await bindPassPersonalSpacePointer(env, auth.pass.passId, unpacked.spaceId, "BYOP", issuedSpaceVer, now);
+    await bindPassPersonalSpacePointer(
+      env,
+      auth.pass.passId,
+      unpacked.spaceId,
+      "BYOP",
+      issuedSpaceVer,
+      now
+    );
 
     const crewToken = await mintDecoupledPassSessionToken({
       pass: auth.pass,
@@ -182,7 +186,9 @@ export async function handleJoinCrewSpaceRoute(params: {
     const anchorCheckRes = await adminStub.fetch(
       `https://internal/passes/check-anchor?anchorHash=${encodeURIComponent(existingAnchor.anchorHash)}`
     );
-    const anchorCheckJson = (await anchorCheckRes.json().catch(() => ({}))) as { claimed?: boolean };
+    const anchorCheckJson = (await anchorCheckRes.json().catch(() => ({}))) as {
+      claimed?: boolean;
+    };
     if (anchorCheckJson.claimed) {
       return errorJson(
         "FREE TRIAL ALREADY USED ON THIS DEVICE",

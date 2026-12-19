@@ -180,9 +180,7 @@ export function mountOrUpdateWeatherRadar(options: MountRadarOptions): void {
   updatePlayButtonLabel();
 
   const offlineNow =
-    Boolean(options.isOffline) &&
-    typeof navigator !== "undefined" &&
-    !navigator.onLine;
+    Boolean(options.isOffline) && typeof navigator !== "undefined" && !navigator.onLine;
 
   if (offlineNow) {
     destroyWeatherRadar();
@@ -196,13 +194,9 @@ export function mountOrUpdateWeatherRadar(options: MountRadarOptions): void {
   const icao = toIcaoStation(options.stationRaw) || "KDAL";
   const [fallbackLat, fallbackLon] = getDefaultStationCoords(options.stationRaw);
   const lat =
-    typeof options.lat === "number" && Number.isFinite(options.lat)
-      ? options.lat
-      : fallbackLat;
+    typeof options.lat === "number" && Number.isFinite(options.lat) ? options.lat : fallbackLat;
   const lon =
-    typeof options.lon === "number" && Number.isFinite(options.lon)
-      ? options.lon
-      : fallbackLon;
+    typeof options.lon === "number" && Number.isFinite(options.lon) ? options.lon : fallbackLon;
   homeCoords = [lat, lon];
 
   if (radarMap && radarMap.getContainer() !== options.container) {

@@ -1,6 +1,5 @@
 // ISO/IEC 18004 QR Alphanumeric Alphabet (45 chars)
-export const QR_ALPHANUMERIC_CHARSET =
-  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+export const QR_ALPHANUMERIC_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
 const ALPHA_CHAR_TO_VAL = new Map<string, number>();
 for (let i = 0; i < QR_ALPHANUMERIC_CHARSET.length; i++) {
@@ -47,31 +46,206 @@ interface VersionSpec {
 // ISO/IEC 18004 Table 9 (ECC Level L) & Annex E Alignment Coordinates (Versions 1..20)
 const VERSION_SPECS_L: readonly VersionSpec[] = [
   { ecCodewordsPerBlock: 7, g1Blocks: 1, g1DataCw: 19, g2Blocks: 0, g2DataCw: 0, alignCoords: [] },
-  { ecCodewordsPerBlock: 10, g1Blocks: 1, g1DataCw: 34, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 18] },
-  { ecCodewordsPerBlock: 15, g1Blocks: 1, g1DataCw: 55, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 22] },
-  { ecCodewordsPerBlock: 20, g1Blocks: 1, g1DataCw: 80, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 26] },
-  { ecCodewordsPerBlock: 26, g1Blocks: 1, g1DataCw: 108, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 30] },
-  { ecCodewordsPerBlock: 18, g1Blocks: 2, g1DataCw: 68, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 34] },
-  { ecCodewordsPerBlock: 20, g1Blocks: 2, g1DataCw: 78, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 22, 38] },
-  { ecCodewordsPerBlock: 24, g1Blocks: 2, g1DataCw: 97, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 24, 42] },
-  { ecCodewordsPerBlock: 30, g1Blocks: 2, g1DataCw: 116, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 26, 46] },
-  { ecCodewordsPerBlock: 18, g1Blocks: 2, g1DataCw: 68, g2Blocks: 2, g2DataCw: 69, alignCoords: [6, 28, 50] },
-  { ecCodewordsPerBlock: 20, g1Blocks: 4, g1DataCw: 81, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 30, 54] },
-  { ecCodewordsPerBlock: 24, g1Blocks: 2, g1DataCw: 92, g2Blocks: 2, g2DataCw: 93, alignCoords: [6, 32, 58] },
-  { ecCodewordsPerBlock: 26, g1Blocks: 4, g1DataCw: 107, g2Blocks: 0, g2DataCw: 0, alignCoords: [6, 34, 62] },
-  { ecCodewordsPerBlock: 30, g1Blocks: 3, g1DataCw: 115, g2Blocks: 1, g2DataCw: 116, alignCoords: [6, 26, 46, 66] },
-  { ecCodewordsPerBlock: 22, g1Blocks: 5, g1DataCw: 87, g2Blocks: 1, g2DataCw: 88, alignCoords: [6, 26, 48, 70] },
-  { ecCodewordsPerBlock: 24, g1Blocks: 5, g1DataCw: 98, g2Blocks: 1, g2DataCw: 99, alignCoords: [6, 26, 50, 74] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 1, g1DataCw: 107, g2Blocks: 5, g2DataCw: 108, alignCoords: [6, 30, 54, 78] },
-  { ecCodewordsPerBlock: 30, g1Blocks: 5, g1DataCw: 120, g2Blocks: 1, g2DataCw: 121, alignCoords: [6, 30, 56, 82] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 3, g1DataCw: 113, g2Blocks: 4, g2DataCw: 114, alignCoords: [6, 30, 58, 86] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 3, g1DataCw: 107, g2Blocks: 5, g2DataCw: 108, alignCoords: [6, 34, 62, 90] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 4, g1DataCw: 116, g2Blocks: 4, g2DataCw: 117, alignCoords: [6, 28, 50, 72, 94] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 2, g1DataCw: 111, g2Blocks: 7, g2DataCw: 112, alignCoords: [6, 26, 50, 74, 98] },
-  { ecCodewordsPerBlock: 30, g1Blocks: 4, g1DataCw: 121, g2Blocks: 5, g2DataCw: 122, alignCoords: [6, 30, 54, 78, 102] },
-  { ecCodewordsPerBlock: 30, g1Blocks: 6, g1DataCw: 117, g2Blocks: 4, g2DataCw: 118, alignCoords: [6, 28, 54, 80, 106] },
-  { ecCodewordsPerBlock: 26, g1Blocks: 8, g1DataCw: 106, g2Blocks: 4, g2DataCw: 107, alignCoords: [6, 32, 58, 84, 110] },
-  { ecCodewordsPerBlock: 28, g1Blocks: 10, g1DataCw: 114, g2Blocks: 2, g2DataCw: 115, alignCoords: [6, 30, 58, 86, 114] }
+  {
+    ecCodewordsPerBlock: 10,
+    g1Blocks: 1,
+    g1DataCw: 34,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 18]
+  },
+  {
+    ecCodewordsPerBlock: 15,
+    g1Blocks: 1,
+    g1DataCw: 55,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 22]
+  },
+  {
+    ecCodewordsPerBlock: 20,
+    g1Blocks: 1,
+    g1DataCw: 80,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 26]
+  },
+  {
+    ecCodewordsPerBlock: 26,
+    g1Blocks: 1,
+    g1DataCw: 108,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 30]
+  },
+  {
+    ecCodewordsPerBlock: 18,
+    g1Blocks: 2,
+    g1DataCw: 68,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 34]
+  },
+  {
+    ecCodewordsPerBlock: 20,
+    g1Blocks: 2,
+    g1DataCw: 78,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 22, 38]
+  },
+  {
+    ecCodewordsPerBlock: 24,
+    g1Blocks: 2,
+    g1DataCw: 97,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 24, 42]
+  },
+  {
+    ecCodewordsPerBlock: 30,
+    g1Blocks: 2,
+    g1DataCw: 116,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 26, 46]
+  },
+  {
+    ecCodewordsPerBlock: 18,
+    g1Blocks: 2,
+    g1DataCw: 68,
+    g2Blocks: 2,
+    g2DataCw: 69,
+    alignCoords: [6, 28, 50]
+  },
+  {
+    ecCodewordsPerBlock: 20,
+    g1Blocks: 4,
+    g1DataCw: 81,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 30, 54]
+  },
+  {
+    ecCodewordsPerBlock: 24,
+    g1Blocks: 2,
+    g1DataCw: 92,
+    g2Blocks: 2,
+    g2DataCw: 93,
+    alignCoords: [6, 32, 58]
+  },
+  {
+    ecCodewordsPerBlock: 26,
+    g1Blocks: 4,
+    g1DataCw: 107,
+    g2Blocks: 0,
+    g2DataCw: 0,
+    alignCoords: [6, 34, 62]
+  },
+  {
+    ecCodewordsPerBlock: 30,
+    g1Blocks: 3,
+    g1DataCw: 115,
+    g2Blocks: 1,
+    g2DataCw: 116,
+    alignCoords: [6, 26, 46, 66]
+  },
+  {
+    ecCodewordsPerBlock: 22,
+    g1Blocks: 5,
+    g1DataCw: 87,
+    g2Blocks: 1,
+    g2DataCw: 88,
+    alignCoords: [6, 26, 48, 70]
+  },
+  {
+    ecCodewordsPerBlock: 24,
+    g1Blocks: 5,
+    g1DataCw: 98,
+    g2Blocks: 1,
+    g2DataCw: 99,
+    alignCoords: [6, 26, 50, 74]
+  },
+  {
+    ecCodewordsPerBlock: 28,
+    g1Blocks: 1,
+    g1DataCw: 107,
+    g2Blocks: 5,
+    g2DataCw: 108,
+    alignCoords: [6, 30, 54, 78]
+  },
+  {
+    ecCodewordsPerBlock: 30,
+    g1Blocks: 5,
+    g1DataCw: 120,
+    g2Blocks: 1,
+    g2DataCw: 121,
+    alignCoords: [6, 30, 56, 82]
+  },
+  {
+    ecCodewordsPerBlock: 28,
+    g1Blocks: 3,
+    g1DataCw: 113,
+    g2Blocks: 4,
+    g2DataCw: 114,
+    alignCoords: [6, 30, 58, 86]
+  },
+  {
+    ecCodewordsPerBlock: 28,
+    g1Blocks: 3,
+    g1DataCw: 107,
+    g2Blocks: 5,
+    g2DataCw: 108,
+    alignCoords: [6, 34, 62, 90]
+  },
+  {
+    ecCodewordsPerBlock: 28,
+    g1Blocks: 4,
+    g1DataCw: 116,
+    g2Blocks: 4,
+    g2DataCw: 117,
+    alignCoords: [6, 28, 50, 72, 94]
+  },
+  {
+    ecCodewordsPerBlock: 28,
+    g1Blocks: 2,
+    g1DataCw: 111,
+    g2Blocks: 7,
+    g2DataCw: 112,
+    alignCoords: [6, 26, 50, 74, 98]
+  },
+  {
+    ecCodewordsPerBlock: 30,
+    g1Blocks: 4,
+    g1DataCw: 121,
+    g2Blocks: 5,
+    g2DataCw: 122,
+    alignCoords: [6, 30, 54, 78, 102]
+  },
+  {
+    ecCodewordsPerBlock: 30,
+    g1Blocks: 6,
+    g1DataCw: 117,
+    g2Blocks: 4,
+    g2DataCw: 118,
+    alignCoords: [6, 28, 54, 80, 106]
+  },
+  {
+    ecCodewordsPerBlock: 26,
+    g1Blocks: 8,
+    g1DataCw: 106,
+    g2Blocks: 4,
+    g2DataCw: 107,
+    alignCoords: [6, 32, 58, 84, 110]
+  },
+  {
+    ecCodewordsPerBlock: 28,
+    g1Blocks: 10,
+    g1DataCw: 114,
+    g2Blocks: 2,
+    g2DataCw: 115,
+    alignCoords: [6, 30, 58, 86, 114]
+  }
 ];
 
 const GF_EXP = new Uint8Array(512);
@@ -161,8 +335,7 @@ function selectVersion(
     // compatibility across both native OS BarcodeDetector and bundled jsQR photo/video fallback.
     if (version === 23) continue;
     const spec = VERSION_SPECS_L[idx]!;
-    const totalDataCw =
-      spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw;
+    const totalDataCw = spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw;
     const neededBits = computeNeededPayloadBits(input, version);
     if (neededBits <= totalDataCw * 8) {
       return { version, spec, totalDataCw };
@@ -291,12 +464,8 @@ function drawFunctionPatterns(
   spec: VersionSpec,
   size: number
 ): { readonly modules: boolean[][]; readonly isFunc: boolean[][] } {
-  const modules: boolean[][] = Array.from({ length: size }, () =>
-    Array<boolean>(size).fill(false)
-  );
-  const isFunc: boolean[][] = Array.from({ length: size }, () =>
-    Array<boolean>(size).fill(false)
-  );
+  const modules: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
+  const isFunc: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
 
   const setFn = (r: number, c: number, dark: boolean): void => {
     if (r < 0 || r >= size || c < 0 || c >= size) return;
@@ -326,11 +495,7 @@ function drawFunctionPatterns(
   const maxIdx = coords.length - 1;
   for (let i = 0; i < coords.length; i++) {
     for (let j = 0; j < coords.length; j++) {
-      if (
-        (i === 0 && j === 0) ||
-        (i === 0 && j === maxIdx) ||
-        (i === maxIdx && j === 0)
-      ) {
+      if ((i === 0 && j === 0) || (i === 0 && j === maxIdx) || (i === maxIdx && j === 0)) {
         continue;
       }
       const cr = coords[i]!;
@@ -366,14 +531,22 @@ function drawFunctionPatterns(
 
 function shouldInvertForMask(mask: number, r: number, c: number): boolean {
   switch (mask) {
-    case 0: return (r + c) % 2 === 0;
-    case 1: return r % 2 === 0;
-    case 2: return c % 3 === 0;
-    case 3: return (r + c) % 3 === 0;
-    case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
-    case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
-    case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
-    default: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+    case 0:
+      return (r + c) % 2 === 0;
+    case 1:
+      return r % 2 === 0;
+    case 2:
+      return c % 3 === 0;
+    case 3:
+      return (r + c) % 3 === 0;
+    case 4:
+      return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+    case 5:
+      return ((r * c) % 2) + ((r * c) % 3) === 0;
+    case 6:
+      return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+    default:
+      return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
   }
 }
 
@@ -413,11 +586,7 @@ function scorePenalty(modules: readonly (readonly boolean[])[], size: number): n
   for (let r = 0; r < size - 1; r++) {
     for (let c = 0; c < size - 1; c++) {
       const v = modules[r]![c]!;
-      if (
-        v === modules[r]![c + 1] &&
-        v === modules[r + 1]![c] &&
-        v === modules[r + 1]![c + 1]
-      ) {
+      if (v === modules[r]![c + 1] && v === modules[r + 1]![c] && v === modules[r + 1]![c + 1]) {
         penalty += 3;
       }
     }
@@ -451,8 +620,7 @@ export function encodeQrMatrix(
   text: string,
   options: { readonly forceMode?: QrEncodingMode; readonly maxVersion?: number } = {}
 ): QrMatrix {
-  const alphaVals =
-    options.forceMode === "byte" ? null : toQrAlphanumericValues(text);
+  const alphaVals = options.forceMode === "byte" ? null : toQrAlphanumericValues(text);
   if (options.forceMode === "alphanumeric" && !alphaVals) {
     throw new Error("NON_ALPHANUMERIC_QR_TEXT");
   }
@@ -462,12 +630,7 @@ export function encodeQrMatrix(
 
   const { version, spec, totalDataCw } = selectVersion(input, options.maxVersion);
   const size = 17 + version * 4;
-  const codewords = buildInterleavedCodewords(
-    input,
-    version,
-    spec,
-    totalDataCw
-  );
+  const codewords = buildInterleavedCodewords(input, version, spec, totalDataCw);
 
   const base = drawFunctionPatterns(version, spec, size);
 
@@ -548,12 +711,7 @@ export function renderQrToCanvas(
     const row = matrix.modules[r]!;
     for (let c = 0; c < matrix.size; c++) {
       if (row[c]) {
-        ctx.fillRect(
-          (c + quietZone) * scale,
-          (r + quietZone) * scale,
-          scale,
-          scale
-        );
+        ctx.fillRect((c + quietZone) * scale, (r + quietZone) * scale, scale, scale);
       }
     }
   }

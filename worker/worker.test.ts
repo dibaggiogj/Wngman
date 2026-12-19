@@ -3,8 +3,11 @@ import { clearEdgeRateLimitsForTests, computeTotpCode, signDownLockToken } from 
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
-  TEST_CREW_CODE, TEST_JWT_SECRET, TEST_TOTP_BASE32,
-  createMockExecutionContext, createStatefulWorkerEnv
+  TEST_CREW_CODE,
+  TEST_JWT_SECRET,
+  TEST_TOTP_BASE32,
+  createMockExecutionContext,
+  createStatefulWorkerEnv
 } from "./test-do-harness";
 
 describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout Migration", () => {
@@ -53,9 +56,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
         ctx
       );
       expect(allowedOriginRes.status).toBe(200);
-      expect(allowedOriginRes.headers.get("Access-Control-Allow-Origin")).toBe(
-        allowedOrigin
-      );
+      expect(allowedOriginRes.headers.get("Access-Control-Allow-Origin")).toBe(allowedOrigin);
 
       const preflightRes = await workerEntry.fetch(
         new Request("https://downlockhud.app/api/health", {
@@ -66,9 +67,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
         ctx
       );
       expect(preflightRes.status).toBe(204);
-      expect(preflightRes.headers.get("Access-Control-Allow-Origin")).toBe(
-        allowedOrigin
-      );
+      expect(preflightRes.headers.get("Access-Control-Allow-Origin")).toBe(allowedOrigin);
     }
 
     const hugeBody = JSON.stringify({ message: "A".repeat(70_000) });
@@ -102,7 +101,14 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     });
 
     const crewTokForValidation = await signDownLockToken(
-      { role: "crew", typ: "crew_session", v: 1, deviceId: "dev_val_1", iat: Date.now(), exp: Date.now() + 86_400_000 },
+      {
+        role: "crew",
+        typ: "crew_session",
+        v: 1,
+        deviceId: "dev_val_1",
+        iat: Date.now(),
+        exp: Date.now() + 86_400_000
+      },
       TEST_JWT_SECRET
     );
     const badFlight = await workerEntry.fetch(
@@ -166,18 +172,35 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
     expect(missingTok.status).toBe(401);
 
     // Pre-Q25 token without typ: "crew_session" -> 403 CREW_INVITE_NOT_SESSION; session token without g -> DEFAULT
-    const preQ25Tok = await signDownLockToken({ role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() }, TEST_JWT_SECRET);
+    const preQ25Tok = await signDownLockToken(
+      { role: "crew", v: 1, deviceId: "legacy_ipad", iat: Date.now() },
+      TEST_JWT_SECRET
+    );
     const preQ25Res = await workerEntry.fetch(
-      new Request("https://downlockhud.app/api/room/status?station=KDAL", { headers: { "X-DownLock-Crew-Token": preQ25Tok } }), env, ctx
+      new Request("https://downlockhud.app/api/room/status?station=KDAL", {
+        headers: { "X-DownLock-Crew-Token": preQ25Tok }
+      }),
+      env,
+      ctx
     );
     expect(preQ25Res.status).toBe(403);
     const legacyPilotToken = await signDownLockToken(
-      { role: "crew", typ: "crew_session", v: 1, deviceId: "legacy_ipad", iat: Date.now(), exp: Date.now() + 86_400_000 },
+      {
+        role: "crew",
+        typ: "crew_session",
+        v: 1,
+        deviceId: "legacy_ipad",
+        iat: Date.now(),
+        exp: Date.now() + 86_400_000
+      },
       TEST_JWT_SECRET
     );
     const legacyStatus = await workerEntry.fetch(
-      new Request("https://downlockhud.app/api/room/status?station=KDAL", { headers: { "X-DownLock-Crew-Token": legacyPilotToken } }),
-      env, ctx
+      new Request("https://downlockhud.app/api/room/status?station=KDAL", {
+        headers: { "X-DownLock-Crew-Token": legacyPilotToken }
+      }),
+      env,
+      ctx
     );
     expect(legacyStatus.status).toBe(200);
 
@@ -276,10 +299,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
       crewToken: string;
     };
 
-    const validTotp = await computeTotpCode(
-      TEST_TOTP_BASE32,
-      Math.floor(Date.now() / 30_000)
-    );
+    const validTotp = await computeTotpCode(TEST_TOTP_BASE32, Math.floor(Date.now() / 30_000));
 
     const intrudeRes = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/admin/login", {
@@ -346,14 +366,16 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ qrPayload: rotated.crewToken, deviceId: "dev_v2_mech" })
       }),
-      env, ctx
+      env,
+      ctx
     );
     const { crewToken: v2SessionToken } = (await v2UnlockRes.json()) as { crewToken: string };
     const newCrewAttempt = await workerEntry.fetch(
       new Request("https://downlockhud.app/api/room/status?station=KDAL", {
         headers: { "X-DownLock-Crew-Token": v2SessionToken }
       }),
-      env, ctx
+      env,
+      ctx
     );
     expect(newCrewAttempt.status).toBe(200);
 

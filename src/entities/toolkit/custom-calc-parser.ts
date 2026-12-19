@@ -6,7 +6,16 @@ export type CustomCalcMode = (typeof CUSTOM_CALC_MODES)[number];
 export const CUSTOM_CALC_ANGLE_UNITS = ["deg", "rad"] as const;
 export type CustomCalcAngleUnit = (typeof CUSTOM_CALC_ANGLE_UNITS)[number];
 
-export const CUSTOM_CALC_ICONS = ["fx", "ruler", "gauge", "wrench", "bolt", "wave", "plane", "layers"] as const;
+export const CUSTOM_CALC_ICONS = [
+  "fx",
+  "ruler",
+  "gauge",
+  "wrench",
+  "bolt",
+  "wave",
+  "plane",
+  "layers"
+] as const;
 export type CustomCalcIconId = (typeof CUSTOM_CALC_ICONS)[number];
 
 export const MAX_FORMULA_EXPR_LEN = 240;
@@ -15,26 +24,65 @@ const MAX_AST_TOKENS = 128;
 const MAX_AST_DEPTH = 32;
 
 export type MathFunctionName =
-  | "sqrt" | "abs" | "sin" | "cos" | "tan" | "asin" | "acos" | "atan"
-  | "log" | "ln" | "round" | "min" | "max";
+  | "sqrt"
+  | "abs"
+  | "sin"
+  | "cos"
+  | "tan"
+  | "asin"
+  | "acos"
+  | "atan"
+  | "log"
+  | "ln"
+  | "round"
+  | "min"
+  | "max";
 
 export type MathAstNode =
   | { readonly k: "n"; readonly v: number }
   | { readonly k: "c"; readonly n: "PI" | "E"; readonly v: number }
   | { readonly k: "v"; readonly n: string }
   | { readonly k: "u"; readonly op: "-" | "+"; readonly a: MathAstNode }
-  | { readonly k: "b"; readonly op: "+" | "-" | "*" | "/" | "^"; readonly l: MathAstNode; readonly r: MathAstNode }
+  | {
+      readonly k: "b";
+      readonly op: "+" | "-" | "*" | "/" | "^";
+      readonly l: MathAstNode;
+      readonly r: MathAstNode;
+    }
   | { readonly k: "f"; readonly fn: MathFunctionName; readonly a: readonly MathAstNode[] };
 
 export type ParsedEquationAst =
-  | { readonly ok: true; readonly mode: "formula"; readonly rhs: MathAstNode; readonly variables: readonly string[] }
-  | { readonly ok: true; readonly mode: "solver"; readonly lhs: MathAstNode; readonly rhs: MathAstNode; readonly variables: readonly string[] }
+  | {
+      readonly ok: true;
+      readonly mode: "formula";
+      readonly rhs: MathAstNode;
+      readonly variables: readonly string[];
+    }
+  | {
+      readonly ok: true;
+      readonly mode: "solver";
+      readonly lhs: MathAstNode;
+      readonly rhs: MathAstNode;
+      readonly variables: readonly string[];
+    }
   | { readonly ok: false; readonly error: string };
 
 type Tok = readonly [k: "n" | "i" | "o" | "l" | "r" | "c", t: string, v?: number];
 
 const FN_NAMES = new Set<MathFunctionName>([
-  "sqrt", "abs", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "round", "min", "max"
+  "sqrt",
+  "abs",
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "log",
+  "ln",
+  "round",
+  "min",
+  "max"
 ]);
 const TRIG_CALL_RE = /\b(?:sin|cos|tan|asin|acos|atan)\s*\(/i;
 export function expressionUsesTrig(exprRaw: string): boolean {
@@ -43,7 +91,14 @@ export function expressionUsesTrig(exprRaw: string): boolean {
 const CTRL_RE = /[\p{Cc}\p{Cf}]/gu;
 export const stripCalcCtrl = (s: string): string => s.replace(CTRL_RE, "");
 const OP_MAP: Readonly<Record<string, string>> = {
-  "+": "+", "-": "-", "\u2212": "-", "*": "*", "\u00d7": "*", "/": "/", "\u00f7": "/", "^": "^"
+  "+": "+",
+  "-": "-",
+  "\u2212": "-",
+  "*": "*",
+  "\u00d7": "*",
+  "/": "/",
+  "\u00f7": "/",
+  "^": "^"
 };
 
 export function formatCalcNumber(val: number, maxDecimals = 6): string {
@@ -56,7 +111,10 @@ export function formatCalcNumber(val: number, maxDecimals = 6): string {
       ? abs.toFixed(Math.max(0, Math.min(10, maxDecimals))).replace(/\.?0+$/, "")
       : abs >= 1e-10 && abs < 1e-2
         ? abs.toFixed(10).replace(/\.?0+$/, "")
-        : abs.toExponential(4).replace(/\.?0+(e)/i, "$1").toUpperCase();
+        : abs
+            .toExponential(4)
+            .replace(/\.?0+(e)/i, "$1")
+            .toUpperCase();
   if (!body || body === "0") return "0";
   if (body.startsWith(".")) body = `0${body}`;
   return `${sign}${body}`;
@@ -64,7 +122,11 @@ export function formatCalcNumber(val: number, maxDecimals = 6): string {
 
 const fail = (error: string) => ({ ok: false as const, error });
 
-function compileSide(exprRaw: string): { readonly ok: true; readonly ast: MathAstNode } | { readonly ok: false; readonly error: string } {
+function compileSide(
+  exprRaw: string
+):
+  | { readonly ok: true; readonly ast: MathAstNode }
+  | { readonly ok: false; readonly error: string } {
   const noWs = exprRaw.replace(/[\t\n\r ]/g, "");
   if (stripCalcCtrl(noWs) !== noWs) return fail("INVALID CHARACTER");
   const tokens: Tok[] = [];
@@ -90,7 +152,10 @@ function compileSide(exprRaw: string): { readonly ok: true; readonly ast: MathAs
   let i = 0;
   while (i < exprRaw.length) {
     const ch = exprRaw[i]!;
-    if (/\s/.test(ch)) { i += 1; continue; }
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
     const op = OP_MAP[ch];
     let err: string | null = null;
     if (ch === "(" || ch === ")" || ch === ",") {
@@ -127,7 +192,9 @@ function compileSide(exprRaw: string): { readonly ok: true; readonly ast: MathAs
   let pos = 0;
   const peek = (): Tok | undefined => tokens[pos];
   const take = (): Tok => tokens[pos++]!;
-  const die = (m: string): never => { throw m; };
+  const die = (m: string): never => {
+    throw m;
+  };
 
   const parseExpr = (d: number): MathAstNode => {
     if (d > MAX_AST_DEPTH) die("NESTING TOO DEEP");
@@ -159,7 +226,10 @@ function compileSide(exprRaw: string): { readonly ok: true; readonly ast: MathAs
   const parseAtom = (d: number): MathAstNode => {
     const tok = peek();
     if (!tok) return die("INCOMPLETE FORMULA");
-    if (tok[0] === "n") { take(); return { k: "n", v: tok[2]! }; }
+    if (tok[0] === "n") {
+      take();
+      return { k: "n", v: tok[2]! };
+    }
     if (tok[0] === "l") {
       take();
       if (peek()?.[0] === "r") die("EMPTY '()'");
@@ -181,7 +251,10 @@ function compileSide(exprRaw: string): { readonly ok: true; readonly ast: MathAs
         take();
         if (peek()?.[0] === "r") die(`${upper}() NEEDS INPUT`);
         const a: MathAstNode[] = [parseExpr(d + 1)];
-        while (peek()?.[0] === "c") { take(); a.push(parseExpr(d + 1)); }
+        while (peek()?.[0] === "c") {
+          take();
+          a.push(parseExpr(d + 1));
+        }
         if (take()?.[0] !== "r") die("UNBALANCED PARENTHESES");
         const minA = lower === "min" || lower === "max" ? 2 : 1;
         const maxA = minA === 2 ? 8 : lower === "round" ? 2 : 1;
@@ -204,7 +277,13 @@ function compileSide(exprRaw: string): { readonly ok: true; readonly ast: MathAs
 
 function collectVars(node: MathAstNode, seen: Set<string>, out: string[]): boolean {
   if (node.k === "c") return true;
-  if (node.k === "v") { if (!seen.has(node.n)) { seen.add(node.n); out.push(node.n); } return false; }
+  if (node.k === "v") {
+    if (!seen.has(node.n)) {
+      seen.add(node.n);
+      out.push(node.n);
+    }
+    return false;
+  }
   if (node.k === "u") return collectVars(node.a, seen, out);
   if (node.k === "b") return collectVars(node.l, seen, out) || collectVars(node.r, seen, out);
   if (node.k === "f") {
@@ -227,7 +306,9 @@ export function parseEquationAst(expressionRaw: string, mode: CustomCalcMode): P
     if (!r.ok) return r;
     const vars: string[] = [];
     collectVars(r.ast, new Set(), vars);
-    return vars.length > MAX_FORMULA_VARS ? fail(`MAX ${MAX_FORMULA_VARS} VARIABLES`) : { ok: true, mode: "formula", rhs: r.ast, variables: vars };
+    return vars.length > MAX_FORMULA_VARS
+      ? fail(`MAX ${MAX_FORMULA_VARS} VARIABLES`)
+      : { ok: true, mode: "formula", rhs: r.ast, variables: vars };
   }
 
   if (parts.length !== 2 || !parts[0]!.trim() || !parts[1]!.trim()) {
@@ -242,20 +323,33 @@ export function parseEquationAst(expressionRaw: string, mode: CustomCalcMode): P
   const vars: string[] = [];
   const hasConst = collectVars(l.ast, seen, vars) || collectVars(r.ast, seen, vars);
   if (vars.length === 0) {
-    return fail(hasConst
-      ? "PI AND E ARE RESERVED CONSTANTS — USE EXT, E1, OR VOLTS FOR A VARIABLE"
-      : "ADD A VARIABLE TO SOLVE");
+    return fail(
+      hasConst
+        ? "PI AND E ARE RESERVED CONSTANTS — USE EXT, E1, OR VOLTS FOR A VARIABLE"
+        : "ADD A VARIABLE TO SOLVE"
+    );
   }
-  return vars.length > MAX_FORMULA_VARS ? fail(`MAX ${MAX_FORMULA_VARS} VARIABLES`) : { ok: true, mode: "solver", lhs: l.ast, rhs: r.ast, variables: vars };
+  return vars.length > MAX_FORMULA_VARS
+    ? fail(`MAX ${MAX_FORMULA_VARS} VARIABLES`)
+    : { ok: true, mode: "solver", lhs: l.ast, rhs: r.ast, variables: vars };
 }
 
 export function extractPreviewVariables(expressionRaw: string, mode: CustomCalcMode): string[] {
   const strict = parseEquationAst(expressionRaw, mode);
   if (strict.ok) return [...strict.variables];
-  const seen = new Set<string>(), out: string[] = [];
+  const seen = new Set<string>(),
+    out: string[] = [];
   for (const m of expressionRaw.matchAll(/([A-Za-z_][A-Za-z0-9_]*)(\s*\()?/g)) {
-    const u = m[1]!.toUpperCase(), l = u.toLowerCase();
-    if (!m[2] && u.length <= 24 && l !== "pi" && l !== "e" && !FN_NAMES.has(l as MathFunctionName) && !seen.has(u)) {
+    const u = m[1]!.toUpperCase(),
+      l = u.toLowerCase();
+    if (
+      !m[2] &&
+      u.length <= 24 &&
+      l !== "pi" &&
+      l !== "e" &&
+      !FN_NAMES.has(l as MathFunctionName) &&
+      !seen.has(u)
+    ) {
       seen.add(u);
       if (out.push(u) >= MAX_FORMULA_VARS) break;
     }

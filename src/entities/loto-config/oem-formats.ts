@@ -1,17 +1,9 @@
-import {
-  ALL_OEM_GROUPS,
-  normalizeManufacturerId
-} from "@shared/config/fleets";
+import { ALL_OEM_GROUPS, normalizeManufacturerId } from "@shared/config/fleets";
 import { normalizeSmartInputText } from "@shared/lib/format";
 
 export type LotoFormatLayoutMode = "panel_grouped" | "inline_table";
 
-export type LotoFormatColumnRole =
-  | "panel"
-  | "row"
-  | "col"
-  | "grid"
-  | "name";
+export type LotoFormatColumnRole = "panel" | "row" | "col" | "grid" | "name";
 
 export interface LotoFormatColumnDef {
   readonly role: LotoFormatColumnRole;
@@ -139,9 +131,7 @@ export const BUILT_IN_LOTO_FORMATS: readonly LotoFormatProfile[] = [
 export const GENERIC_DEFAULT_LOTO_FORMAT: LotoFormatProfile =
   BUILT_IN_LOTO_FORMATS[BUILT_IN_LOTO_FORMATS.length - 1]!;
 
-export function getBuiltInDefaultFormatForManufacturer(
-  mfrIdRaw: string
-): LotoFormatProfile {
+export function getBuiltInDefaultFormatForManufacturer(mfrIdRaw: string): LotoFormatProfile {
   const mfrId = normalizeManufacturerId(mfrIdRaw);
   if (!mfrId) return GENERIC_DEFAULT_LOTO_FORMAT;
   return (
@@ -165,10 +155,7 @@ export function normalizeCbPanelHyphens(raw: string): string {
 /**
  * Shared Airbus single-digit column zero-padder ("3" -> "03" -> "A03").
  */
-export function padAirbusGridColumn(
-  colRaw: string,
-  isAirbusContext: boolean
-): string {
+export function padAirbusGridColumn(colRaw: string, isAirbusContext: boolean): string {
   const col = colRaw.trim().toUpperCase();
   return isAirbusContext && /^\d$/.test(col) ? `0${col}` : col;
 }
@@ -182,29 +169,16 @@ export function isStructuredCbPanelPrefix(prefixRaw: string): boolean {
   return STRUCTURED_PANEL_SUFFIX_RE.test(p);
 }
 
-const NON_ROW_TWO_LETTER_TOKENS = new Set([
-  "AC",
-  "DC",
-  "NO",
-  "LH",
-  "RH",
-  "ID"
-]);
+const NON_ROW_TWO_LETTER_TOKENS = new Set(["AC", "DC", "NO", "LH", "RH", "ID"]);
 
-export function isCbGridCoordinateToken(
-  tokRaw: string,
-  precedingPanelOrZone?: string
-): boolean {
+export function isCbGridCoordinateToken(tokRaw: string, precedingPanelOrZone?: string): boolean {
   const tok = tokRaw.trim().toUpperCase();
   if (!tok || /^\d+$/.test(tok) || /^\d+VU$/.test(tok)) {
     return false;
   }
   // Exclude explicit zone-prefixed Boeing/MD panel tokens ("FLT DECK P6", "OVERHEAD P5")
   if (/^[PEJ]\d{1,3}$/.test(tok)) {
-    if (
-      precedingPanelOrZone !== undefined &&
-      !isStructuredCbPanelPrefix(precedingPanelOrZone)
-    ) {
+    if (precedingPanelOrZone !== undefined && !isStructuredCbPanelPrefix(precedingPanelOrZone)) {
       return false;
     }
   }
@@ -229,9 +203,8 @@ export function splitGridRowAndCol(
 
   const ecbMatch = /^(ECB|SSPC)[\s-]*(\d{1,3}[A-Z]?)$/.exec(clean);
   if (ecbMatch) {
-    const joined = clean.includes("-") || clean.includes(" ")
-      ? `${ecbMatch[1]!}-${ecbMatch[2]!}`
-      : clean;
+    const joined =
+      clean.includes("-") || clean.includes(" ") ? `${ecbMatch[1]!}-${ecbMatch[2]!}` : clean;
     return { gridRow: "", gridCol: "", gridLoc: joined };
   }
 
@@ -276,11 +249,14 @@ export function resolveStructuredCbFields(input: {
 }): ResolvedCbCoordinates {
   const rawLoc = normalizeCbPanelHyphens(input.location);
   let panel = normalizeCbPanelHyphens(input.panel ?? "");
-  let gridRow = normalizeSmartInputText(input.gridRow ?? "").trim().toUpperCase();
-  let gridCol = normalizeSmartInputText(input.gridCol ?? "").trim().toUpperCase();
+  let gridRow = normalizeSmartInputText(input.gridRow ?? "")
+    .trim()
+    .toUpperCase();
+  let gridCol = normalizeSmartInputText(input.gridCol ?? "")
+    .trim()
+    .toUpperCase();
   let gridLoc = normalizeCbPanelHyphens(input.gridLoc ?? "");
-  const isAirbusMfr =
-    normalizeManufacturerId(input.manufacturerId ?? "") === "AIRBUS";
+  const isAirbusMfr = normalizeManufacturerId(input.manufacturerId ?? "") === "AIRBUS";
 
   if (!panel && !gridLoc && rawLoc) {
     const bulletParts = rawLoc.split(/\s*•\s*/);
@@ -306,11 +282,7 @@ export function resolveStructuredCbFields(input: {
       ) {
         panel = pre3;
         gridLoc = `${prev2Tok}${prevTok}${lastTok}`;
-      } else if (
-        n >= 3 &&
-        /^(?:ECB|SSPC)$/.test(prevTok) &&
-        /^\d{1,3}[A-Z]?$/.test(lastTok)
-      ) {
+      } else if (n >= 3 && /^(?:ECB|SSPC)$/.test(prevTok) && /^\d{1,3}[A-Z]?$/.test(lastTok)) {
         panel = pre2;
         gridLoc = `${prevTok}-${lastTok}`;
       } else if (
@@ -362,9 +334,7 @@ export function resolveStructuredCbFields(input: {
   }
 
   const canonicalLocation =
-    panel && gridLoc
-      ? `${panel} • ${gridLoc}`
-      : panel || gridLoc || rawLoc || "GENERAL";
+    panel && gridLoc ? `${panel} • ${gridLoc}` : panel || gridLoc || rawLoc || "GENERAL";
 
   return {
     panel,

@@ -3,9 +3,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const THIS_FILE = import.meta.url.startsWith("file:")
-  ? fileURLToPath(import.meta.url)
-  : "";
+const THIS_FILE = import.meta.url.startsWith("file:") ? fileURLToPath(import.meta.url) : "";
 const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 const DIST_DIR = join(ROOT, "dist");
 const ASSETS_DIR = join(DIST_DIR, "assets");
@@ -72,14 +70,10 @@ export function isAllowedLicenseExpression(rawLicense) {
   if (ALLOWED_LICENSES.has(cleaned)) return true;
 
   if (/\s+OR\s+/i.test(cleaned) && !/\s+AND\s+/i.test(cleaned)) {
-    return cleaned
-      .split(/\s+OR\s+/i)
-      .some((part) => isAllowedLicenseExpression(part));
+    return cleaned.split(/\s+OR\s+/i).some((part) => isAllowedLicenseExpression(part));
   }
   if (/\s+AND\s+/i.test(cleaned) && !/\s+OR\s+/i.test(cleaned)) {
-    return cleaned
-      .split(/\s+AND\s+/i)
-      .every((part) => isAllowedLicenseExpression(part));
+    return cleaned.split(/\s+AND\s+/i).every((part) => isAllowedLicenseExpression(part));
   }
   return false;
 }
@@ -88,8 +82,7 @@ function resolveLockfilePackageKey(packagesMap, fromKey, depName) {
   const parts = fromKey ? fromKey.split("/node_modules/") : [""];
   for (let i = parts.length; i >= 1; i--) {
     const prefix = parts.slice(0, i).join("/node_modules/");
-    const candidate =
-      (prefix ? `${prefix}/node_modules/` : "node_modules/") + depName;
+    const candidate = (prefix ? `${prefix}/node_modules/` : "node_modules/") + depName;
     if (packagesMap[candidate]) return candidate;
   }
   return null;
@@ -159,9 +152,7 @@ export function verifyPermissiveLicenses(failures, rootDir = ROOT) {
     if (!entry.optional && !entry.peer && pkgKey.indexOf("/node_modules/") === -1) {
       const topName = pkgKey.replace(/^node_modules\//, "");
       if (prodDeps.includes(topName) && !hasInstalledPkg) {
-        failures.push(
-          `[LICENSE] Missing installed package metadata for "${topName}".`
-        );
+        failures.push(`[LICENSE] Missing installed package metadata for "${topName}".`);
         continue;
       }
     }
@@ -272,8 +263,7 @@ function verifyDistBudgets(failures) {
           );
         }
 
-        const isBootEntryOrCoreWorker =
-          entryAssetFiles.has(file) || file.startsWith("opfs.worker");
+        const isBootEntryOrCoreWorker = entryAssetFiles.has(file) || file.startsWith("opfs.worker");
 
         // Unconditionally sum EVERY JS chunk referenced by dist/index.html (<script src> + <link rel="modulepreload">)
         // plus core OPFS worker into real cold-boot coreJsKb — regardless of vendor-* naming.
@@ -315,9 +305,7 @@ function verifyDistBudgets(failures) {
   for (const reqAsset of REQUIRED_PRECACHED_SHELL_ASSETS) {
     const absPath = join(DIST_DIR, reqAsset.distRel);
     if (!existsSync(absPath)) {
-      failures.push(
-        `[BUILD] Required offline asset "dist/${reqAsset.distRel}" is missing.`
-      );
+      failures.push(`[BUILD] Required offline asset "dist/${reqAsset.distRel}" is missing.`);
       continue;
     }
     if (!swSource.includes(`"${reqAsset.precacheUrl}"`)) {
@@ -398,9 +386,7 @@ if (THIS_FILE && process.argv[1] && resolve(process.argv[1]) === THIS_FILE) {
   verifyDistBudgets(failures);
 
   if (failures.length > 0) {
-    console.error(
-      `\nDownLock HUD Bundle & License Check FAILED (${failures.length} issue(s)):\n`
-    );
+    console.error(`\nDownLock HUD Bundle & License Check FAILED (${failures.length} issue(s)):\n`);
     for (const f of failures) {
       console.error(`  - ${f}`);
     }

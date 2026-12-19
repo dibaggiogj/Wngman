@@ -268,7 +268,8 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
           row2SameY: Math.abs(rects[2]!.top - rects[3]!.top) <= 2,
           tasksMatchesCowlsW: Math.abs(rects[3]!.width - rects[0]!.width) <= 2,
           tasksMatchesQuickRefW: Math.abs(rects[3]!.width - rects[1]!.width) <= 2,
-          commsFullRow: rects[4]!.top >= rects[2]!.bottom - 2 && rects[4]!.width > rects[0]!.width * 1.8
+          commsFullRow:
+            rects[4]!.top >= rects[2]!.bottom - 2 && rects[4]!.width > rects[0]!.width * 1.8
         };
       });
       expect(gridMetrics.count).toBe(5);
@@ -346,9 +347,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     await expect(page.locator("#downlock-dictation-hud")).toBeVisible();
     await expect(drawer).toBeHidden();
     await page.evaluate(() => {
-      (window as unknown as { __q24Speech?: { pushFinal: (s: string) => void } }).__q24Speech?.pushFinal(
-        "P6 2 bravo 4 fuel boost"
-      );
+      (
+        window as unknown as { __q24Speech?: { pushFinal: (s: string) => void } }
+      ).__q24Speech?.pushFinal("P6 2 bravo 4 fuel boost");
     });
     await page.waitForTimeout(400);
     await page.mouse.up();
@@ -384,7 +385,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
     // 7. LEFT RAIL Set #1 warning silhouette while LOTO is open, then verify item -> verified contrast across DARK/LIGHT/RED
     const n737Tab = page.locator(".rail-ac-btn", { hasText: "N737SW" });
     await expect(n737Tab).toHaveAttribute("data-alert-tier", "red");
-    await expect(n737Tab.locator('.rail-loto-dot [data-status-silhouette="warning"]')).toBeVisible();
+    await expect(
+      n737Tab.locator('.rail-loto-dot [data-status-silhouette="warning"]')
+    ).toBeVisible();
 
     await page.locator("#page-loto .cb-row-btn").first().click();
     await expect(n737Tab).toHaveAttribute("data-alert-tier", "nominal");
@@ -401,7 +404,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
       await page.click(`#btn-theme-${theme}`);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       if (theme === "light") {
-        const cs = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+        const cs = await page.evaluate(
+          () => getComputedStyle(document.documentElement).colorScheme
+        );
         expect(cs).toContain("light");
       }
 
@@ -410,7 +415,9 @@ test.describe("DownLock HUD Build Queue #24 — Dark Cockpit, Aviation Safety & 
         page,
         "#page-overview .ac-action-btn.status-verified"
       );
-      expect(verifiedBtnContrast, `OVERVIEW verified >= 4.5:1 (${theme})`).toBeGreaterThanOrEqual(4.5);
+      expect(verifiedBtnContrast, `OVERVIEW verified >= 4.5:1 (${theme})`).toBeGreaterThanOrEqual(
+        4.5
+      );
 
       await page.locator("#page-overview .ac-action-btn", { hasText: "COWLS / DOORS" }).click();
       const latchedContrast = await computeContrastRatio(

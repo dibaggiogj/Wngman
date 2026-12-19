@@ -44,8 +44,7 @@ async function installQ12bMocks(page: Page): Promise<void> {
       }
 
       set processLocally(_v: boolean) {
-        win.__processLocallyCrashCount =
-          Number(win.__processLocallyCrashCount || 0) + 1;
+        win.__processLocallyCrashCount = Number(win.__processLocallyCrashCount || 0) + 1;
         throw new Error("SAMSUNG_BLINK_SODA_TAB_CRASH");
       }
 
@@ -193,10 +192,7 @@ async function assertZeroShiftAndRailClearanceOnHold(
 ): Promise<void> {
   for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    if (
-      params.label === "CREW_COMMS" &&
-      await page.locator("#tab-comms-chat").isVisible()
-    ) {
+    if (params.label === "CREW_COMMS" && (await page.locator("#tab-comms-chat").isVisible())) {
       await page.click("#tab-comms-chat");
     }
     const voiceSel = params.resolveVoiceBtnSelector(vp.width);
@@ -239,8 +235,7 @@ async function assertZeroShiftAndRailClearanceOnHold(
       const card = document.querySelector<HTMLElement>("#dictation-hud-card")!;
       const railRect = rail.getBoundingClientRect();
       const hudRect = card.getBoundingClientRect();
-      const overflow =
-        document.documentElement.scrollWidth > window.innerWidth + 1;
+      const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
       const tops = sels.map((sel) => {
         const el = document.querySelector<HTMLElement>(sel);
         return el ? el.getBoundingClientRect().top : null;
@@ -279,9 +274,7 @@ async function assertZeroShiftAndRailClearanceOnHold(
     // Slide >= 60px away -> RELEASE TO CANCEL -> release discards cleanly
     const cancelX = cx > 180 ? cx - 72 : cx + 72;
     await page.mouse.move(cancelX, cy);
-    await expect(page.locator("#downlock-dictation-hud")).toHaveClass(
-      /is-cancel-armed/
-    );
+    await expect(page.locator("#downlock-dictation-hud")).toHaveClass(/is-cancel-armed/);
     await page.waitForTimeout(390);
     await page.mouse.up();
     await expect(page.locator("#downlock-dictation-hud")).toHaveCount(0);
@@ -323,35 +316,25 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     await expect(page.locator("#dictation-hud-card")).toBeHidden();
     await page.mouse.up();
     await expect(page.locator("#downlock-dictation-hud")).toHaveCount(0);
-    await expect(page.locator("#downlock-toast")).toContainText(
-      "HOLD BUTTON DOWN WHILE SPEAKING"
-    );
+    await expect(page.locator("#downlock-toast")).toContainText("HOLD BUTTON DOWN WHILE SPEAKING");
 
     // Stage 1 -> slide-out -> slide-back -> Stage 2 unfocused + DARK/LIGHT/RED themes + edit -> ADD NOTE
     await page.mouse.move(hmBox.x + hmBox.width / 2, hmBox.y + hmBox.height / 2);
     await page.mouse.down();
     await expect(page.locator("#dictation-hud-card")).toBeVisible();
     await page.evaluate(() => {
-      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText(
-        "service nose strut"
-      );
+      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText("service nose strut");
     });
     await page.mouse.move(hmBox.x + hmBox.width / 2 - 70, hmBox.y + hmBox.height / 2);
-    await expect(page.locator("#downlock-dictation-hud")).toHaveClass(
-      /is-cancel-armed/
-    );
+    await expect(page.locator("#downlock-dictation-hud")).toHaveClass(/is-cancel-armed/);
     await page.mouse.move(hmBox.x + hmBox.width / 2, hmBox.y + hmBox.height / 2);
-    await expect(page.locator("#downlock-dictation-hud")).not.toHaveClass(
-      /is-cancel-armed/
-    );
+    await expect(page.locator("#downlock-dictation-hud")).not.toHaveClass(/is-cancel-armed/);
     await page.waitForTimeout(390);
     await page.mouse.up();
 
     const noteTextarea = page.locator("#dictation-hud-textarea");
     await expect(noteTextarea).toHaveValue("SERVICE NOSE STRUT");
-    const activeIdHome = await page.evaluate(
-      () => document.activeElement?.id ?? ""
-    );
+    const activeIdHome = await page.evaluate(() => document.activeElement?.id ?? "");
     expect(activeIdHome).not.toBe("dictation-hud-textarea");
 
     // Verify DARK, LIGHT (Samsung lock), and STEALTH themes on Stage 2 card
@@ -360,15 +343,11 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
         document.documentElement.setAttribute("data-theme", t);
       }, theme);
       const cardBg = await page.evaluate(
-        () =>
-          getComputedStyle(document.getElementById("dictation-hud-card")!)
-            .backgroundColor
+        () => getComputedStyle(document.getElementById("dictation-hud-card")!).backgroundColor
       );
       expect(cardBg).not.toBe("rgba(0, 0, 0, 0)");
     }
-    await page.evaluate(() =>
-      document.documentElement.setAttribute("data-theme", "dark")
-    );
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
 
     await noteTextarea.fill("service nose strut to spec");
     await page.click("#btn-dictation-hud-confirm");
@@ -382,9 +361,7 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     // 2. AIRCRAFT OVERVIEW NOTEPAD & 3. LOTO STATUS
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
-    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
-      "N8712L"
-    );
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N8712L");
 
     await assertZeroShiftAndRailClearanceOnHold(page, {
       label: "OVERVIEW_NOTEPAD",
@@ -404,15 +381,11 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     await page.mouse.move(ovBox.x + ovBox.width / 2, ovBox.y + ovBox.height / 2);
     await page.mouse.down();
     await page.evaluate(() => {
-      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText(
-        "discard this note"
-      );
+      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText("discard this note");
     });
     await page.waitForTimeout(400);
     await page.mouse.up();
-    await expect(page.locator("#dictation-hud-textarea")).toHaveValue(
-      "DISCARD THIS NOTE"
-    );
+    await expect(page.locator("#dictation-hud-textarea")).toHaveValue("DISCARD THIS NOTE");
     await page.keyboard.press("Escape");
     await expect(page.locator("#downlock-dictation-hud")).toHaveCount(0);
     await expect(page.locator("#page-overview .note-row")).toHaveCount(0);
@@ -420,15 +393,11 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     await page.mouse.move(ovBox.x + ovBox.width / 2, ovBox.y + ovBox.height / 2);
     await page.mouse.down();
     await page.evaluate(() => {
-      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText(
-        "check idg sight glass"
-      );
+      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText("check idg sight glass");
     });
     await page.waitForTimeout(400);
     await page.mouse.up();
-    await expect(page.locator("#dictation-hud-textarea")).toHaveValue(
-      "CHECK IDG SIGHT GLASS"
-    );
+    await expect(page.locator("#dictation-hud-textarea")).toHaveValue("CHECK IDG SIGHT GLASS");
     await page.click("#btn-dictation-hud-confirm");
     await expect(
       page.locator("#page-overview .note-text", {
@@ -437,9 +406,7 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     ).toBeVisible();
 
     // LOTO STATUS: 0px Y-shift across all 4 viewports + PANEL "P8-2" -> "P18-2" edit -> ADD LOTO
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "LOTO" })
-      .click();
+    await page.locator("#page-overview .ac-action-btn", { hasText: "LOTO" }).click();
 
     await assertZeroShiftAndRailClearanceOnHold(page, {
       label: "LOTO_STATUS",
@@ -469,26 +436,20 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     await expect(gridInp).toHaveValue("B5");
     await expect(descInp).toHaveValue("WEATHER RADAR");
 
-    const activeLotoFocus = await page.evaluate(
-      () => document.activeElement?.id ?? ""
-    );
+    const activeLotoFocus = await page.evaluate(() => document.activeElement?.id ?? "");
     expect(activeLotoFocus).not.toContain("dictation-hud-loto");
 
     await panelInp.fill("P18-2");
     await page.click("#btn-dictation-hud-confirm");
     await expect(page.locator("#page-loto .cb-panel-title")).toHaveText("P18-2");
-    await expect(page.locator("#page-loto .cb-cell-name")).toHaveText(
-      "WEATHER RADAR"
-    );
+    await expect(page.locator("#page-loto .cb-cell-name")).toHaveText("WEATHER RADAR");
 
     // 4. CREW COMMS: 0px Y-shift across all 4 viewports + unfocused Stage 2 + WebSocket drop guard + SEND CHAT
     await page.click("#rail-btn-lobbies");
     await page.fill("#inp-lobbies-backup-code", "DL-1200-TEST");
     await page.click("#btn-lobbies-unlock-code");
     await page.fill("#inp-lobbies-find", "HANGAR 2");
-    await page
-      .locator("#page-lobbies button", { hasText: /\+ CREATE/ })
-      .click();
+    await page.locator("#page-lobbies button", { hasText: /\+ CREATE/ }).click();
     await expect(page.locator("#comms-conn-pill")).toHaveText("LIVE");
 
     await assertZeroShiftAndRailClearanceOnHold(page, {
@@ -509,32 +470,23 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
     await page.mouse.move(cmBox.x + cmBox.width / 2, cmBox.y + cmBox.height / 2);
     await page.mouse.down();
     await page.evaluate(() => {
-      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText(
-        "chocks in brakes set"
-      );
+      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText("chocks in brakes set");
     });
     await page.waitForTimeout(400);
     await page.mouse.up();
 
     const chatHudArea = page.locator("#dictation-hud-textarea");
     await expect(chatHudArea).toHaveValue("CHOCKS IN BRAKES SET");
-    const activeCommsFocus = await page.evaluate(
-      () => document.activeElement?.id ?? ""
-    );
+    const activeCommsFocus = await page.evaluate(() => document.activeElement?.id ?? "");
     expect(activeCommsFocus).not.toBe("dictation-hud-textarea");
 
     // Simulate WebSocket drop mid-review -> disables SEND CHAT & renders 2-part notice without em-dash
     await page.evaluate(() => {
-      (window as unknown as E2eSpeechHooks).__activeMockRoomWs?.close(
-        1006,
-        "DROP"
-      );
+      (window as unknown as E2eSpeechHooks).__activeMockRoomWs?.close(1006, "DROP");
     });
     await expect(page.locator("#btn-dictation-hud-confirm")).toBeDisabled();
     await expect(page.locator("#dictation-hud-offline-banner")).toBeVisible();
-    await expect(
-      page.locator("#dictation-hud-offline-banner")
-    ).not.toContainText("—");
+    await expect(page.locator("#dictation-hud-offline-banner")).not.toContainText("—");
 
     // Wait for auto-reconnect (or trigger manual SYNC) -> SEND CHAT re-enables and sends
     await page.click("#btn-dictation-hud-cancel");
@@ -543,15 +495,10 @@ test.describe("DownLock HUD Hotfix Queue #12B — Q12.7 Samsung Crash Fix & Q12.
 
     await commsMic.scrollIntoViewIfNeeded();
     const cmBox2 = (await commsMic.boundingBox())!;
-    await page.mouse.move(
-      cmBox2.x + cmBox2.width / 2,
-      cmBox2.y + cmBox2.height / 2
-    );
+    await page.mouse.move(cmBox2.x + cmBox2.width / 2, cmBox2.y + cmBox2.height / 2);
     await page.mouse.down();
     await page.evaluate(() => {
-      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText(
-        "chocks in brakes set"
-      );
+      (window as unknown as E2eSpeechHooks).__lastSpeechRec?.pushText("chocks in brakes set");
     });
     await page.waitForTimeout(400);
     await page.mouse.up();

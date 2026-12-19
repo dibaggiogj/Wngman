@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  test,
-  waitForServiceWorkerController
-} from "./helpers/q24-api-mocks";
+import { expect, test, waitForServiceWorkerController } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "portrait-360", width: 360, height: 800 },
@@ -96,7 +92,8 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
         body: JSON.stringify({
           ok: true,
           crewToken: "dl_eyJyb2xlIjoiY3JldyIsImciOiJLUjlYMlA0TSIsInYiOjJ9.sig",
-          inviteToken: "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
+          inviteToken:
+            "dl_eyJyb2xlIjoiY3JldyIsInR5cCI6ImNyZXdfaW52aXRlIiwiZyI6IktSOVgyUDRNIiwidjI6Mn0.sig",
           groupId: "KR9X2P4M",
           isGrace: false,
           graceExpiresAt: null
@@ -207,9 +204,7 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     // Q13.3: Expandable CERTIFICATIONS wallet on PROFILE (zero Left Rail expiry dot!)
     await page.setViewportSize({ width: 834, height: 1194 });
     await page.click("#rail-btn-profile");
-    await expect(
-      page.locator("#page-profile h2", { hasText: "CERTIFICATIONS" })
-    ).toBeVisible();
+    await expect(page.locator("#page-profile h2", { hasText: "CERTIFICATIONS" })).toBeVisible();
     await expect(page.locator(".cert-wallet-count")).toHaveText("1 / 8 CARDS");
     await expect(page.locator("#btn-cert-additional-toggle")).toBeHidden();
 
@@ -222,7 +217,9 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
       inp.dispatchEvent(new Event("change", { bubbles: true }));
     }, expSoon);
     await expect(page.locator("#run-taxi-inline-status .run-taxi-status-text")).toBeVisible();
-    await expect(page.locator("#rail-btn-profile .rail-unread-dot, #rail-btn-profile .rail-loto-dot")).toHaveCount(0);
+    await expect(
+      page.locator("#rail-btn-profile .rail-unread-dot, #rail-btn-profile .rail-loto-dot")
+    ).toHaveCount(0);
 
     // Add non-expiring A&P LICENSE card (blank expiration date)
     const addCardBtn = page.locator("#btn-cert-add-card");
@@ -386,27 +383,21 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     await stampBtn.click();
     await expect(stampBtn).toHaveAttribute("aria-pressed", "true");
     await expect(stampPreview).toBeVisible();
-    await expect(stampPreview).toHaveText(
-      /^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
-    );
+    await expect(stampPreview).toHaveText(/^KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
     await expectZeroDocOverflow(page, "PHOTO_VIEWER_BOARD@360x800");
     await page.click(".modal-close-x");
 
     // 2. Open aircraft N8712L in Airplane Mode -> capture A/C NOTEPAD photo -> verify STAMP persisted ON with "[TAIL] • [ICAO] • YYYY-MM-DD HH:MM"
     await page.fill("#home-tail-input", "N8712L");
     await page.click("#btn-home-add-ac");
-    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText(
-      "N8712L"
-    );
+    await expect(page.locator("#page-overview .ac-identity-tail")).toHaveText("N8712L");
     await page.click("#page-overview .notepad-collapse-head .btn-notepad-cam");
     await page.click(".cam-shutter-btn");
     await page.click("#page-overview .photo-thumb-btn");
 
     await expect(stampBtn).toHaveAttribute("aria-pressed", "true");
     await expect(stampPreview).toBeVisible();
-    await expect(stampPreview).toHaveText(
-      /^N8712L • KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/
-    );
+    await expect(stampPreview).toHaveText(/^N8712L • KDAL • \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
 
     // Record initial OPFS byte signature before MARKUP
     const beforeSize = await page.evaluate(async () => {
@@ -476,12 +467,7 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     );
     await page.click("#btn-markup-color");
     await page.click("#btn-markup-tool-circle");
-    await drawStroke(
-      cBox2!.x + 40,
-      cBox2!.y + 40,
-      cBox2!.x + 140,
-      cBox2!.y + 120
-    );
+    await drawStroke(cBox2!.x + 40, cBox2!.y + 40, cBox2!.x + 140, cBox2!.y + 120);
     await page.click("#btn-markup-save");
     await expect(page.locator(".photo-markup-canvas")).toHaveCount(0);
 
@@ -511,10 +497,7 @@ test.describe("DownLock HUD Build Queue #13 — Photo Markup, Night Flight-Deck 
     await installMockCamera(page);
     await page.locator(".rail-ac-btn", { hasText: "N8712L" }).click();
     await page.click("#page-overview .photo-thumb-btn");
-    await expect(page.locator("#btn-photo-viewer-stamp")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
+    await expect(page.locator("#btn-photo-viewer-stamp")).toHaveAttribute("aria-pressed", "true");
     const reloadedSize = await page.evaluate(async () => {
       const img = document.querySelector<HTMLImageElement>(".photo-viewer-img")!;
       const res = await fetch(img.src);

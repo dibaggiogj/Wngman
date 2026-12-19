@@ -32,8 +32,7 @@ export {
 export const MAX_CHANGELOG_ITEMS_PER_RELEASE = 300;
 
 export const PACK_CHANGELOG_SCHEMA = "downlock_pack_changelog_v1" as const;
-export const PACK_CHANGELOG_ARCHIVE_SCHEMA =
-  "downlock_pack_changelog_archive_v1" as const;
+export const PACK_CHANGELOG_ARCHIVE_SCHEMA = "downlock_pack_changelog_archive_v1" as const;
 export const MAX_ARCHIVE_CHANGELOG_RELEASES = 500;
 export const MAX_RELEASE_NOTES_LEN = 600;
 
@@ -49,9 +48,7 @@ export const CHANGELOG_CATEGORY_ORDER = [
 
 export type PackChangelogCategoryId = (typeof CHANGELOG_CATEGORY_ORDER)[number];
 
-export const CHANGELOG_CATEGORY_LABELS: Readonly<
-  Record<PackChangelogCategoryId, string>
-> = {
+export const CHANGELOG_CATEGORY_LABELS: Readonly<Record<PackChangelogCategoryId, string>> = {
   company_profile: "COMPANY PROFILE",
   documents: "DOCUMENTS",
   tasks: "TASKS",
@@ -116,10 +113,7 @@ export const PackChangelogReleaseEntrySchema = z
         retired: z.number().int().nonnegative().max(50_000)
       })
       .strict(),
-    items: z
-      .array(PackChangelogDiffItemSchema)
-      .max(MAX_CHANGELOG_ITEMS_PER_RELEASE)
-      .default([])
+    items: z.array(PackChangelogDiffItemSchema).max(MAX_CHANGELOG_ITEMS_PER_RELEASE).default([])
   })
   .strict()
   .transform((entry) => ({
@@ -132,18 +126,13 @@ export const PackChangelogReleaseEntrySchema = z
     items: entry.items
   }));
 
-export type PackChangelogReleaseEntry = z.infer<
-  typeof PackChangelogReleaseEntrySchema
->;
+export type PackChangelogReleaseEntry = z.infer<typeof PackChangelogReleaseEntrySchema>;
 
 export const PackChangelogFileSchema = z
   .object({
     schema: z.literal(PACK_CHANGELOG_SCHEMA),
     packId: PackIdSchema,
-    entries: z
-      .array(PackChangelogReleaseEntrySchema)
-      .max(MAX_ACTIVE_CHANGELOG_RELEASES)
-      .default([])
+    entries: z.array(PackChangelogReleaseEntrySchema).max(MAX_ACTIVE_CHANGELOG_RELEASES).default([])
   })
   .strict();
 
@@ -158,19 +147,11 @@ export const PackChangelogArchiveFileSchema = z
   })
   .strict();
 
-export function parsePackChangelogJsonStrict(
-  raw: unknown
-): PackChangelogReleaseEntry[] {
-  return parseWithAuthGuard(
-    PackChangelogFileSchema,
-    raw,
-    "INVALID CHANGELOG.JSON FILE"
-  ).entries;
+export function parsePackChangelogJsonStrict(raw: unknown): PackChangelogReleaseEntry[] {
+  return parseWithAuthGuard(PackChangelogFileSchema, raw, "INVALID CHANGELOG.JSON FILE").entries;
 }
 
-export function parsePackChangelogArchiveJsonStrict(
-  raw: unknown
-): PackChangelogReleaseEntry[] {
+export function parsePackChangelogArchiveJsonStrict(raw: unknown): PackChangelogReleaseEntry[] {
   return parseWithAuthGuard(
     PackChangelogArchiveFileSchema,
     raw,
@@ -208,9 +189,7 @@ export function serializePackChangelogArchiveJson(
   );
 }
 
-export function extractPass1ComparableBaselineFromZipBytes(
-  archiveBytes: Uint8Array
-): {
+export function extractPass1ComparableBaselineFromZipBytes(archiveBytes: Uint8Array): {
   readonly snapshot: StudioComparablePackSnapshot;
   readonly changelogEntries: PackChangelogReleaseEntry[];
 } {

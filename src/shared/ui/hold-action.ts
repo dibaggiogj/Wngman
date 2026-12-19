@@ -62,9 +62,7 @@ export function resetHoldPointerTracking(): void {
  * (even when the mechanic holds their finger down > 700ms before lifting) until
  * `matching pointerup + 120ms`, bounded by a `2,500ms` safety ceiling.
  */
-export function armHoldGhostClickShield(
-  awaitPointerUpId: number | null = null
-): void {
+export function armHoldGhostClickShield(awaitPointerUpId: number | null = null): void {
   if (typeof window === "undefined") return;
 
   let postUpTimer: ReturnType<typeof setTimeout> | null = null;
@@ -131,11 +129,7 @@ export function armHoldGhostClickShield(
 }
 
 export function bindDomListeners(
-  bindings: readonly (readonly [
-    EventTarget | null | undefined,
-    string,
-    EventListener
-  ])[]
+  bindings: readonly (readonly [EventTarget | null | undefined, string, EventListener])[]
 ): () => void {
   for (const [el, evt, fn] of bindings) el?.addEventListener(evt, fn);
   return () => {
@@ -211,18 +205,13 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     if (!holding) return;
     const ptrId = ev.pointerId ?? 0;
     activeWindowPointers.add(ptrId);
-    if (
-      activeWindowPointers.size > 1 ||
-      (activePointerId !== null && ptrId !== activePointerId)
-    ) {
+    if (activeWindowPointers.size > 1 || (activePointerId !== null && ptrId !== activePointerId)) {
       cancelActiveHold("cancel", false);
     }
   }
 
   const matchesActivePtr = (ev: PointerEvent): boolean =>
-    activePointerId === null ||
-    ev.pointerId === undefined ||
-    ev.pointerId === activePointerId;
+    activePointerId === null || ev.pointerId === undefined || ev.pointerId === activePointerId;
 
   function onWindowMove(ev: PointerEvent): void {
     if (!holding) return;
@@ -393,11 +382,7 @@ export function bindHoldAction(options: HoldActionOptions): () => void {
     [button, "click", onClick as EventListener],
     [button, "lostpointercapture", onLostPointerCapture as EventListener],
     [typeof window !== "undefined" ? window : null, "blur", onWindowBlur],
-    [
-      typeof document !== "undefined" ? document : null,
-      "visibilitychange",
-      onVisibilityChange
-    ]
+    [typeof document !== "undefined" ? document : null, "visibilitychange", onVisibilityChange]
   ]);
 
   return (): void => {

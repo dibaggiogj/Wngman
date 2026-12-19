@@ -1,38 +1,83 @@
 import {
-  canCreateSubfolder, canMoveFolderToParent, createDocFolder, findSiblingFolderByName,
-  formatFolderPathLabel, getAllDocFolders, getChildDocFolders, getDocFolderById,
-  getFolderBreadcrumb, getFolderDepth, hasChildSubfolders, initFoldersCache,
-  MAX_FOLDER_DEPTH, moveDocFolder, normalizeFolderKey,
-  normalizeFolderName, normalizeQuickRefCardBody, planImportedFoldersMerge,
-  removeFolderRecordRaw, renameDocFolder, reparentFolderRecordRaw, type LocalDocFolder
+  canCreateSubfolder,
+  canMoveFolderToParent,
+  createDocFolder,
+  findSiblingFolderByName,
+  formatFolderPathLabel,
+  getAllDocFolders,
+  getChildDocFolders,
+  getDocFolderById,
+  getFolderBreadcrumb,
+  getFolderDepth,
+  hasChildSubfolders,
+  initFoldersCache,
+  MAX_FOLDER_DEPTH,
+  moveDocFolder,
+  normalizeFolderKey,
+  normalizeFolderName,
+  normalizeQuickRefCardBody,
+  planImportedFoldersMerge,
+  removeFolderRecordRaw,
+  renameDocFolder,
+  reparentFolderRecordRaw,
+  type LocalDocFolder
 } from "@entities/docs/folders";
 import {
-  initLocalDocPrefsStore, overlayCompanyDocLocalPrefs, recordRawCompanyDocPackPinned,
-  setLocalCompanyDocLastPage, setLocalCompanyDocPinned
+  initLocalDocPrefsStore,
+  overlayCompanyDocLocalPrefs,
+  recordRawCompanyDocPackPinned,
+  setLocalCompanyDocLastPage,
+  setLocalCompanyDocPinned
 } from "@entities/docs/local-doc-prefs";
 import { ATA_CHAPTERS, IDB_STORES, LIMITS } from "@shared/config/constants";
 import { normalizeFleetCode } from "@shared/config/fleets";
 import {
-  doesEtopsScopeMatchAircraft, formatEtopsScopeG2Label, isDefaultAllEtopsScope,
-  normalizeItemEtopsScope, type EtopsScopeValue
+  doesEtopsScopeMatchAircraft,
+  formatEtopsScopeG2Label,
+  isDefaultAllEtopsScope,
+  normalizeItemEtopsScope,
+  type EtopsScopeValue
 } from "@shared/lib/etops-rules";
 import { emitAppEvent } from "@shared/lib/events";
 import { makeId, sha256Hex } from "@shared/lib/format";
 import {
-  sniffBinaryMediaFormat, toBinaryArrayBuffer, truncateFileNamePreservingExt
+  sniffBinaryMediaFormat,
+  toBinaryArrayBuffer,
+  truncateFileNamePreservingExt
 } from "@shared/lib/media-file";
 import {
-  assertNotCompanyPackOwned, CompanyPackLockError, hasCompanyPackOwnership
+  assertNotCompanyPackOwned,
+  CompanyPackLockError,
+  hasCompanyPackOwnership
 } from "@shared/lib/pack-ownership";
 import { idbDelete, idbGetAll, idbPut, idbPutMany } from "@shared/storage/idb";
-import { deleteLocalBinary, readLocalBinary, readLocalBlob, writeLocalBinary } from "@shared/storage/opfs";
+import {
+  deleteLocalBinary,
+  readLocalBinary,
+  readLocalBlob,
+  writeLocalBinary
+} from "@shared/storage/opfs";
 
 export {
-  canCreateSubfolder, canMoveFolderToParent, createDocFolder, findSiblingFolderByName,
-  formatFolderPathLabel, getAllDocFolders, getChildDocFolders, getDocFolderById,
-  getFolderBreadcrumb, getFolderDepth, hasChildSubfolders, MAX_FOLDER_DEPTH,
-  moveDocFolder, normalizeFolderKey, normalizeFolderName,
-  normalizeQuickRefCardBody, planImportedFoldersMerge, renameDocFolder, type LocalDocFolder
+  canCreateSubfolder,
+  canMoveFolderToParent,
+  createDocFolder,
+  findSiblingFolderByName,
+  formatFolderPathLabel,
+  getAllDocFolders,
+  getChildDocFolders,
+  getDocFolderById,
+  getFolderBreadcrumb,
+  getFolderDepth,
+  hasChildSubfolders,
+  MAX_FOLDER_DEPTH,
+  moveDocFolder,
+  normalizeFolderKey,
+  normalizeFolderName,
+  normalizeQuickRefCardBody,
+  planImportedFoldersMerge,
+  renameDocFolder,
+  type LocalDocFolder
 };
 
 export type LocalDocKind = "pdf" | "image" | "card";
@@ -93,10 +138,7 @@ export const LIB_DOCS_DIR = "downlock/library-docs" as const;
 
 let docsCache: LocalDocumentMeta[] = [];
 
-export function compareLibraryDocs(
-  a: LocalDocumentMeta,
-  b: LocalDocumentMeta
-): number {
+export function compareLibraryDocs(a: LocalDocumentMeta, b: LocalDocumentMeta): number {
   const pinA = Boolean(a.pinned);
   const pinB = Boolean(b.pinned);
   if (pinA !== pinB) {
@@ -111,14 +153,9 @@ function normalizeAta(raw: string): string {
   return upper.slice(0, 36) || "GENERAL";
 }
 
-function normalizeEffectivity(
-  isGeneral: boolean,
-  fleets: readonly string[]
-): readonly string[] {
+function normalizeEffectivity(isGeneral: boolean, fleets: readonly string[]): readonly string[] {
   if (isGeneral) return [];
-  return Array.from(
-    new Set(fleets.map((f) => normalizeFleetCode(f)).filter(Boolean))
-  );
+  return Array.from(new Set(fleets.map((f) => normalizeFleetCode(f)).filter(Boolean)));
 }
 
 function resolveValidFolderId(rawFolderId: string | null | undefined): string | null {
@@ -130,9 +167,7 @@ function assertPersonalDestinationFolder(folderId: string | null): void {
   if (!folderId) return;
   const folder = getDocFolderById(folderId);
   if (hasCompanyPackOwnership(folder)) {
-    throw new CompanyPackLockError(
-      "CANNOT PLACE PERSONAL ITEMS INSIDE A COMPANY PACK FOLDER"
-    );
+    throw new CompanyPackLockError("CANNOT PLACE PERSONAL ITEMS INSIDE A COMPANY PACK FOLDER");
   }
 }
 
@@ -301,10 +336,7 @@ function upsertCachedDoc(record: LocalDocumentMeta, emit = true): LocalDocumentM
   return record;
 }
 
-async function putAndCacheDoc(
-  updated: LocalDocumentMeta,
-  emit = true
-): Promise<LocalDocumentMeta> {
+async function putAndCacheDoc(updated: LocalDocumentMeta, emit = true): Promise<LocalDocumentMeta> {
   await idbPut(IDB_STORES.DOCS_META, updated);
   return upsertCachedDoc(updated, emit);
 }
@@ -361,9 +393,7 @@ const buildDocBase = (
   updatedAt: now
 });
 
-export async function saveBinaryDocument(
-  input: SaveBinaryDocInput
-): Promise<LocalDocumentMeta> {
+export async function saveBinaryDocument(input: SaveBinaryDocInput): Promise<LocalDocumentMeta> {
   const title = input.title.trim().toUpperCase().slice(0, 80);
   if (!title) throw new Error("DOCUMENT TITLE IS REQUIRED");
   const prep = preparePersonalDocWrite(input);
@@ -386,7 +416,15 @@ export async function saveBinaryDocument(
       : undefined;
 
   const record: LocalDocumentMeta = {
-    ...buildDocBase(prep, title, input.ataChapter, input.isGeneral, input.notes, digest, Date.now()),
+    ...buildDocBase(
+      prep,
+      title,
+      input.ataChapter,
+      input.isGeneral,
+      input.notes,
+      digest,
+      Date.now()
+    ),
     kind,
     ...(preservedLastPage !== undefined ? { lastPage: preservedLastPage } : {}),
     cardBody: "",
@@ -408,9 +446,7 @@ export async function saveBinaryDocument(
   return upsertCachedDoc(record);
 }
 
-export async function saveTextCardDocument(
-  input: SaveTextCardInput
-): Promise<LocalDocumentMeta> {
+export async function saveTextCardDocument(input: SaveTextCardInput): Promise<LocalDocumentMeta> {
   const title = input.title.trim().toUpperCase().slice(0, 80);
   const cardBody = normalizeQuickRefCardBody(input.cardBody, 4_000);
   if (!title || !cardBody) throw new Error("TITLE AND QUICK REF CARD TEXT ARE REQUIRED");
@@ -418,7 +454,15 @@ export async function saveTextCardDocument(
 
   const bodyBytes = new TextEncoder().encode(cardBody);
   const record: LocalDocumentMeta = {
-    ...buildDocBase(prep, title, input.ataChapter, input.isGeneral, input.notes, await sha256Hex(bodyBytes), Date.now()),
+    ...buildDocBase(
+      prep,
+      title,
+      input.ataChapter,
+      input.isGeneral,
+      input.notes,
+      await sha256Hex(bodyBytes),
+      Date.now()
+    ),
     kind: "card",
     cardBody,
     fileName: "",
@@ -447,9 +491,7 @@ export async function moveDocumentToFolder(
   return putAndCacheDoc({ ...existing, folderId: targetFolderId, updatedAt: Date.now() });
 }
 
-export async function toggleDocumentPinned(
-  docId: string
-): Promise<LocalDocumentMeta | null> {
+export async function toggleDocumentPinned(docId: string): Promise<LocalDocumentMeta | null> {
   const existing = getDocumentById(docId);
   if (!existing) return null;
   const nextPinned = !existing.pinned;
@@ -508,7 +550,10 @@ export async function deleteDocFolderAndDocs(folderId: string): Promise<void> {
   if (!target) return;
   assertNotCompanyPackOwned(target, "FOLDER");
 
-  const subtreeIds = new Set<string>([target.id, ...getChildDocFolders(target.id).map((s) => s.id)]);
+  const subtreeIds = new Set<string>([
+    target.id,
+    ...getChildDocFolders(target.id).map((s) => s.id)
+  ]);
   for (const doc of docsCache) {
     if (doc.folderId && subtreeIds.has(doc.folderId)) await purgeDocRecord(doc);
   }

@@ -16,10 +16,7 @@ async function expectTouch44(loc: Locator): Promise<void> {
   expect(box!.height).toBeGreaterThanOrEqual(43.5);
 }
 
-async function expectNoHorizontalOverflow(
-  page: Page,
-  label: string
-): Promise<void> {
+async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1
   );
@@ -60,9 +57,8 @@ async function installMockCamera(page: Page): Promise<void> {
               }
             ).getCapabilities = () => ({ torch: true });
             tr.applyConstraints = async (constraints?: MediaTrackConstraints) => {
-              const adv = (
-                constraints as { advanced?: { torch?: boolean }[] } | undefined
-              )?.advanced;
+              const adv = (constraints as { advanced?: { torch?: boolean }[] } | undefined)
+                ?.advanced;
               if (adv?.some((item) => item.torch === false)) {
                 win.__dlTorchOffCount = (win.__dlTorchOffCount ?? 0) + 1;
               }
@@ -94,10 +90,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     await page.fill("#home-tail-input", "N737SW");
     await page.click("#btn-home-add-ac");
     await page.click("#page-overview .ac-identity-fleet");
-    await page
-      .locator(".modal-box")
-      .getByRole("button", { name: "737-800", exact: true })
-      .click();
+    await page.locator(".modal-box").getByRole("button", { name: "737-800", exact: true }).click();
 
     for (const sub of ["COWLS / DOORS", "LOTO"] as const) {
       await page.locator("#page-overview .ac-action-btn", { hasText: sub }).click();
@@ -136,9 +129,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     await page.fill("#inp-lib-folder-name", "737ng pack");
     await page.click("#btn-save-folder");
 
-    await page
-      .locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" })
-      .click();
+    await page.locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" }).click();
     await expect(page.locator("#btn-lib-bc-root")).toContainText("FOLDERS");
     await expectTouch44(page.locator("#btn-lib-add-doc"));
     await expectTouch44(page.locator("#btn-lib-new-folder"));
@@ -159,9 +150,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     // + button pre-selects "737NG PACK › 29 HYDRAULICS" -> add a fleet-matched CARD and a GENERAL IMG
     await page.click("#btn-lib-add-doc");
     await expect(page.locator("#sel-doc-folder")).toHaveValue(/fld_/);
-    await page
-      .locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" })
-      .click();
+    await page.locator(".modal-box .mode-tab-btn", { hasText: "QUICK REF CARD" }).click();
     await page.fill("#inp-doc-title", "STBY HYD PINOUT");
     await page.fill(".modal-box textarea", "CHECK STBY PUMP PRESSURE 3000 PSI");
     await page.locator(".modal-box button", { hasText: "SAVE ON DEVICE" }).click();
@@ -184,17 +173,13 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     await expect(page.locator("#page-library .doc-item-row").first()).not.toContainText(
       "STORED ON THIS DEVICE"
     );
-    await expect(
-      page.locator("#page-library .doc-kind-badge")
-    ).toHaveText(["IMG", "CARD"]);
+    await expect(page.locator("#page-library .doc-kind-badge")).toHaveText(["IMG", "CARD"]);
 
     // Tap row directly to open DOCUMENT VIEWER (decluttered header with STORED ON THIS DEVICE stripped)
-    await page
-      .locator("#page-library .doc-item-main", { hasText: "STBY HYD PINOUT" })
-      .click();
-    await expect(
-      page.locator('[data-modal-id="modal_doc_viewer"] .modal-box')
-    ).not.toContainText("STORED ON THIS DEVICE");
+    await page.locator("#page-library .doc-item-main", { hasText: "STBY HYD PINOUT" }).click();
+    await expect(page.locator('[data-modal-id="modal_doc_viewer"] .modal-box')).not.toContainText(
+      "STORED ON THIS DEVICE"
+    );
     await page.click(".modal-close-x");
 
     // Tap 44x44 ... button -> PIN ★ sorts STBY HYD PINOUT to top, then MOVE TO FOLDER moves RAMP GENERAL DIAGRAM up to 737NG PACK
@@ -203,36 +188,24 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       .locator(".doc-row-more-btn");
     await expectTouch44(pinRowMore);
     await pinRowMore.click();
-    for (const actionLabel of [
-      "SHARE",
-      "MOVE TO FOLDER",
-      "PIN",
-      "EDIT",
-      "DELETE"
-    ]) {
+    for (const actionLabel of ["SHARE", "MOVE TO FOLDER", "PIN", "EDIT", "DELETE"]) {
       await expectTouch44(
         page.locator(".modal-box .lib-action-sheet-list button", {
           hasText: actionLabel
         })
       );
     }
-    await page
-      .locator(".modal-box .lib-action-sheet-list button", { hasText: /^PIN$/ })
-      .click();
-    await expect(
-      page.locator("#page-library .doc-item-title").first()
-    ).toHaveText("STBY HYD PINOUT");
+    await page.locator(".modal-box .lib-action-sheet-list button", { hasText: /^PIN$/ }).click();
+    await expect(page.locator("#page-library .doc-item-title").first()).toHaveText(
+      "STBY HYD PINOUT"
+    );
 
     await page
       .locator("#page-library .doc-item-row", { hasText: "RAMP GENERAL DIAGRAM" })
       .locator(".doc-row-more-btn")
       .click();
-    await page
-      .locator(".modal-box button", { hasText: "MOVE TO FOLDER" })
-      .click();
-    await page
-      .locator(".modal-box .lib-picker-btn", { hasText: /^737NG PACK$/ })
-      .click();
+    await page.locator(".modal-box button", { hasText: "MOVE TO FOLDER" }).click();
+    await page.locator(".modal-box .lib-picker-btn", { hasText: /^737NG PACK$/ }).click();
 
     // Return to ROOT via breadcrumb -> test Global SEARCH folder chips & 3-state VIEW toggle
     await page.click("#btn-lib-bc-root");
@@ -256,13 +229,9 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     await expect(page.locator("#btn-lib-doc-sort")).toHaveText("VIEW: FOLDERS");
 
     // LIBRARY -> TASKS retains SORT: ATA <-> SORT: A-Z
-    await page
-      .locator("#page-library .mode-tab-btn", { hasText: "TASKS" })
-      .click();
+    await page.locator("#page-library .mode-tab-btn", { hasText: "TASKS" }).click();
     await expect(page.locator("#btn-lib-task-sort")).toHaveText("SORT: ATA");
-    await page
-      .locator("#page-library .mode-tab-btn", { hasText: "DOCUMENTS" })
-      .click();
+    await page.locator("#page-library .mode-tab-btn", { hasText: "DOCUMENTS" }).click();
 
     // Multi-viewport overflow & touch target check across 360x800, 390x844, 844x390, and iPad
     for (const vp of VIEWPORTS) {
@@ -274,12 +243,8 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
 
     // Aircraft QUICK REF remains strictly fleet-matched (shows 737-800 nested card, excludes GENERAL diagram)
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
-    await page
-      .locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" })
-      .click();
-    await expect(page.locator("#page-quickref .doc-item-title")).toHaveText([
-      "STBY HYD PINOUT"
-    ]);
+    await page.locator("#page-overview .ac-action-btn", { hasText: "QUICK REF" }).click();
+    await expect(page.locator("#page-quickref .doc-item-title")).toHaveText(["STBY HYD PINOUT"]);
 
     // Return to LIBRARY -> open header .ZIP BACKUP modal -> EXPORT LIBRARY (.ZIP) -> test DELETE FOLDER ONLY & DELETE FOLDER & DOCS -> re-import .zip twice idempotently
     await page.click("#rail-btn-library");
@@ -291,16 +256,12 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     expect(zipPath).toBeTruthy();
 
     // Open 737NG PACK -> delete non-empty subfolder 29 HYDRAULICS with DELETE FOLDER ONLY (moves STBY HYD PINOUT up to 737NG PACK)
-    await page
-      .locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" })
-      .click();
+    await page.locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" }).click();
     await page
       .locator("#page-library .lib-folder-tile", { hasText: "29 HYDRAULICS" })
       .locator(".lib-folder-more-btn")
       .click();
-    await page
-      .locator(".modal-box .lib-action-sheet-list button", { hasText: "DELETE" })
-      .click();
+    await page.locator(".modal-box .lib-action-sheet-list button", { hasText: "DELETE" }).click();
     await expectTouch44(page.locator("#btn-del-folder-only"));
     await expectTouch44(page.locator("#btn-del-folder-and-docs"));
     await page.click("#btn-del-folder-only");
@@ -315,9 +276,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       .locator("#page-library .lib-folder-tile", { hasText: "737NG PACK" })
       .locator(".lib-folder-more-btn")
       .click();
-    await page
-      .locator(".modal-box .lib-action-sheet-list button", { hasText: "DELETE" })
-      .click();
+    await page.locator(".modal-box .lib-action-sheet-list button", { hasText: "DELETE" }).click();
     await page.click("#btn-del-folder-and-docs");
     await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(0);
 
@@ -330,13 +289,9 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       await chooser.setFiles(zipPath!);
       await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(1);
     }
-    await page
-      .locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" })
-      .click();
+    await page.locator("#page-library .lib-folder-tile-main", { hasText: "737NG PACK" }).click();
     await expect(page.locator("#page-library .lib-folder-tile")).toHaveCount(1);
-    await expect(
-      page.locator("#page-library .lib-folder-tile-name")
-    ).toHaveText("29 HYDRAULICS");
+    await expect(page.locator("#page-library .lib-folder-tile-name")).toHaveText("29 HYDRAULICS");
   });
 
   test("Q10.3 & Q10.4: IT-safe https .zip URL QR handoff (camera/torch stop, non-https block, zero fetch) and 4-tab LIBRARY GUIDE across viewports", async ({
@@ -403,9 +358,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     );
     expect(
       await page.evaluate(
-        () =>
-          (window as Window & { __dlOpenedCalls?: unknown[] }).__dlOpenedCalls
-            ?.length ?? 0
+        () => (window as Window & { __dlOpenedCalls?: unknown[] }).__dlOpenedCalls?.length ?? 0
       )
     ).toBe(0);
 
@@ -414,12 +367,8 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       (window as Window & { __dlQrValue?: string }).__dlQrValue =
         "https://files.example.com/packs/737ng-station-pack-v2.zip?rev=2";
     });
-    await expect(page.locator("#qr-zip-confirm-host")).toHaveText(
-      "files.example.com"
-    );
-    await expect(page.locator("#qr-zip-confirm-filename")).toHaveText(
-      "737ng-station-pack-v2.zip"
-    );
+    await expect(page.locator("#qr-zip-confirm-host")).toHaveText("files.example.com");
+    await expect(page.locator("#qr-zip-confirm-filename")).toHaveText("737ng-station-pack-v2.zip");
     await expect(page.locator("#qr-zip-confirm-instructions")).toHaveText(
       "DOWNLOAD IN YOUR BROWSER, THEN TAP IMPORT LIBRARY"
     );
@@ -443,8 +392,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
 
     const openedCalls = await page.evaluate(
       () =>
-        (window as Window & { __dlOpenedCalls?: [string, string, string][] })
-          .__dlOpenedCalls ?? []
+        (window as Window & { __dlOpenedCalls?: [string, string, string][] }).__dlOpenedCalls ?? []
     );
     expect(openedCalls).toEqual([
       [
@@ -458,9 +406,7 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
     // 3. Q10.4: 4-Tab LIBRARY GUIDE modal (?) across 360x800, 390x844, 844x390, and iPad
     await expectTouch44(page.locator("#btn-lib-guide"));
     await page.click("#btn-lib-guide");
-    await expect(page.locator(".modal-box.modal-box-lg .modal-title")).toHaveText(
-      "LIBRARY GUIDE"
-    );
+    await expect(page.locator(".modal-box.modal-box-lg .modal-title")).toHaveText("LIBRARY GUIDE");
     const guideTabs = page.locator(".wn-tabs-bar-4 .wn-tab-btn");
     await expect(guideTabs).toHaveText(["CREATE", "IMPORT", "EXPORT", "SHARE"]);
 
@@ -481,13 +427,9 @@ test.describe("DownLock HUD Build Queue #10 — 2-Level Folders, Decluttered Row
       "download in your browser and tap IMPORT LIBRARY"
     );
     await page.click("#tab-lib-guide-export");
-    await expect(page.locator(".modal-box .guide-steps-list")).toContainText(
-      "EXPORT LIBRARY"
-    );
+    await expect(page.locator(".modal-box .guide-steps-list")).toContainText("EXPORT LIBRARY");
     await page.click("#tab-lib-guide-share");
-    await expect(page.locator(".modal-box .guide-steps-list")).toContainText(
-      "PRINT QR"
-    );
+    await expect(page.locator(".modal-box .guide-steps-list")).toContainText("PRINT QR");
     await page.locator(".modal-box button", { hasText: "CLOSE" }).click();
     await expect(page.locator(".modal-box")).toHaveCount(0);
   });

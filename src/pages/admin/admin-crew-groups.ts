@@ -17,9 +17,7 @@ interface AdminGroupMutationResponse {
   readonly group: AdminCrewGroupItem;
 }
 
-function openCreateGroupModal(
-  onCreated: (created: AdminCrewGroupItem) => void
-): void {
+function openCreateGroupModal(onCreated: (created: AdminCrewGroupItem) => void): void {
   openCustomModal({
     title: "NEW CREW ACCESS GROUP",
     size: "sm",
@@ -82,29 +80,23 @@ function openCreateGroupModal(
         void (async () => {
           try {
             createBtn.disabled = true;
-            const res = await apiFetchJson<AdminGroupMutationResponse>(
-              "/api/admin/crew-groups",
-              {
-                method: "POST",
-                auth: "admin",
-                body: {
-                  label,
-                  graceDays: Math.max(0, Math.min(90, Number(graceInput.value) || 0)),
-                  headcountLimit: Math.max(0, Number(capInput.value) || 0)
-                },
-                diagnosticScope: "ADMIN_GROUPS"
-              }
-            );
+            const res = await apiFetchJson<AdminGroupMutationResponse>("/api/admin/crew-groups", {
+              method: "POST",
+              auth: "admin",
+              body: {
+                label,
+                graceDays: Math.max(0, Math.min(90, Number(graceInput.value) || 0)),
+                headcountLimit: Math.max(0, Number(capInput.value) || 0)
+              },
+              diagnosticScope: "ADMIN_GROUPS"
+            });
             handle.close();
             showToast("CREW ACCESS GROUP CREATED", "success");
             onCreated(res.group);
           } catch (err: unknown) {
             createBtn.disabled = false;
             if (!handleAdminAuthFailure(err)) {
-              showToast(
-                err instanceof Error ? err.message : "FAILED TO CREATE GROUP",
-                "error"
-              );
+              showToast(err instanceof Error ? err.message : "FAILED TO CREATE GROUP", "error");
             }
           }
         })();
@@ -131,10 +123,10 @@ export async function renderAdminCrewGroupsSubTab(
     const seq = groupsLoadSeq;
     host.innerHTML = `<div class="empty-note">LOADING CREW GROUPS...</div>`;
     try {
-      const res = await apiFetchJson<AdminGroupsResponse>(
-        "/api/admin/crew-groups",
-        { auth: "admin", diagnosticScope: "ADMIN_GROUPS" }
-      );
+      const res = await apiFetchJson<AdminGroupsResponse>("/api/admin/crew-groups", {
+        auth: "admin",
+        diagnosticScope: "ADMIN_GROUPS"
+      });
       if (seq !== groupsLoadSeq || !isStillActive()) return false;
       groups = [...(res.groups ?? [])];
       return true;
@@ -198,9 +190,7 @@ export async function renderAdminCrewGroupsSubTab(
 
     const showArchBtn = document.createElement("button");
     showArchBtn.type = "button";
-    showArchBtn.className = showArchived
-      ? "btn-secondary active-chip"
-      : "btn-secondary";
+    showArchBtn.className = showArchived ? "btn-secondary active-chip" : "btn-secondary";
     showArchBtn.textContent = showArchived ? "HIDE ARCHIVED" : "SHOW ARCHIVED";
     showArchBtn.addEventListener("click", () => {
       showArchived = !showArchived;
@@ -210,9 +200,7 @@ export async function renderAdminCrewGroupsSubTab(
     topBar.append(newGroupBtn, showArchBtn);
     host.appendChild(topBar);
 
-    const visibleGroups = groups.filter(
-      (g) => showArchived || g.status !== "ARCHIVED"
-    );
+    const visibleGroups = groups.filter((g) => showArchived || g.status !== "ARCHIVED");
     const list = document.createElement("div");
     list.className = "admin-list";
 

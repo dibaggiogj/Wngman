@@ -132,10 +132,7 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
     }
     right.appendChild(themeGroup);
 
-    if (
-      sess &&
-      (sess.user.role === "ORG_ADMIN" || sess.user.role === "PACK_AUDITOR")
-    ) {
+    if (sess && (sess.user.role === "ORG_ADMIN" || sess.user.role === "PACK_AUDITOR")) {
       right.appendChild(
         portalBtn(
           "STUDIO AUDIT",
@@ -171,12 +168,7 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
     }
 
     right.appendChild(
-      portalBtn(
-        "EXIT TO HUD",
-        "btn-secondary btn-xs",
-        onExitToMechanicApp,
-        "btn-portal-exit-hud"
-      )
+      portalBtn("EXIT TO HUD", "btn-secondary btn-xs", onExitToMechanicApp, "btn-portal-exit-hud")
     );
 
     header.append(left, right);
@@ -296,13 +288,10 @@ export function mountPortalPage(options: MountPortalPageOptions): PortalPageCont
     renderSeq += 1;
     const seq = renderSeq;
     try {
-      const boot = await apiFetchJson<PortalBootstrapResponse>(
-        "/api/portal/bootstrap",
-        {
-          auth: "portal",
-          diagnosticScope: "PORTAL_BOOTSTRAP"
-        }
-      );
+      const boot = await apiFetchJson<PortalBootstrapResponse>("/api/portal/bootstrap", {
+        auth: "portal",
+        diagnosticScope: "PORTAL_BOOTSTRAP"
+      });
       if (!mounted || seq !== renderSeq) return;
       cachedBoot = boot;
       setVolatilePortalSession({

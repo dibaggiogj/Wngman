@@ -19,10 +19,7 @@ import {
   togglePeerLocalMute,
   toggleSpeakerMute
 } from "@features/crew-comms/sfu-voice";
-import {
-  clearDiagnosticEvents,
-  getDiagnosticEvents
-} from "@shared/lib/diagnostics";
+import { clearDiagnosticEvents, getDiagnosticEvents } from "@shared/lib/diagnostics";
 import { emitAppEvent } from "@shared/lib/events";
 import { ApiError } from "@shared/lib/http";
 import { closeAllModals, openCustomModal } from "@shared/ui/toast-modal";
@@ -168,8 +165,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
     });
 
     (window as Window & { AudioContext?: unknown }).AudioContext = MockAudioContext;
-    (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection =
-      MockRTCPeerConnection;
+    (globalThis as { RTCPeerConnection?: unknown }).RTCPeerConnection = MockRTCPeerConnection;
 
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
@@ -348,7 +344,9 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
     pc.emitRemoteTrack("1", remoteTrackB1 as unknown as MediaStreamTrack);
     pc.emitRemoteTrack("2", remoteTrackC1 as unknown as MediaStreamTrack);
 
-    let sinkAudios = Array.from(document.querySelectorAll("#comms-audio-sink audio")) as HTMLAudioElement[];
+    let sinkAudios = Array.from(
+      document.querySelectorAll("#comms-audio-sink audio")
+    ) as HTMLAudioElement[];
     expect(sinkAudios).toHaveLength(2);
     expect(sinkAudios[0]!.volume).toBe(1.0);
     expect(sinkAudios[0]!.muted).toBe(false);
@@ -370,7 +368,9 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
 
     expect(remoteTrackB1.readyState).toBe("ended");
     expect(closedSfuBodies.length).toBeGreaterThanOrEqual(1);
-    sinkAudios = Array.from(document.querySelectorAll("#comms-audio-sink audio")) as HTMLAudioElement[];
+    sinkAudios = Array.from(
+      document.querySelectorAll("#comms-audio-sink audio")
+    ) as HTMLAudioElement[];
     expect(sinkAudios).toHaveLength(1);
     expect(isPeerLocallyMuted("cli_c_1")).toBe(true);
 
@@ -389,7 +389,9 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
     const remoteTrackB2 = makeMockTrack("rem_b2", nextStepOrder);
     pc.emitRemoteTrack("3", remoteTrackB2 as unknown as MediaStreamTrack);
 
-    sinkAudios = Array.from(document.querySelectorAll("#comms-audio-sink audio")) as HTMLAudioElement[];
+    sinkAudios = Array.from(
+      document.querySelectorAll("#comms-audio-sink audio")
+    ) as HTMLAudioElement[];
     expect(sinkAudios).toHaveLength(2);
     const b2Audio = sinkAudios[1]!;
     const c1Audio = sinkAudios[0]!;
@@ -471,9 +473,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
       "2",
       makeMockTrack("rem_d2", nextStepOrder) as unknown as MediaStreamTrack
     );
-    audios = Array.from(
-      document.querySelectorAll("#comms-audio-sink audio")
-    ) as HTMLAudioElement[];
+    audios = Array.from(document.querySelectorAll("#comms-audio-sink audio")) as HTMLAudioElement[];
     expect(audios[0]!.muted).toBe(true);
 
     // Transient offline blip holds desiredJoined + reconnecting=true, then auto-rejoins on online
@@ -626,9 +626,7 @@ describe("Q12.4 CREW COMMS Hot Mic Background-Drop/Rejoin & Abrupt Peer Audio Li
 
     expect(closedSfuBodies.length).toBeGreaterThanOrEqual(1);
     const sfu410Errors = getDiagnosticEvents().filter(
-      (e) =>
-        e.scope === "VOICE_SFU" &&
-        (e.code.includes("410") || e.status === 410)
+      (e) => e.scope === "VOICE_SFU" && (e.code.includes("410") || e.status === 410)
     );
     expect(sfu410Errors).toEqual([]);
   });

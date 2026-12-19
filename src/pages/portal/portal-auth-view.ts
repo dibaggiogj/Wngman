@@ -40,10 +40,8 @@ interface PortalInviteInspectResponse {
 const SSO_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PORTAL_USER_NOT_INVITED:
     "YOUR CORPORATE ACCOUNT IS NOT INVITED TO THIS AIRLINE PORTAL — CONTACT YOUR ORG_ADMIN.",
-  OIDC_SUBJECT_MISMATCH:
-    "SSO DIRECTORY IDENTITY CHANGED FOR THIS EMAIL — CONTACT YOUR ORG_ADMIN.",
-  OIDC_DOMAIN_UNVERIFIED:
-    "YOUR CORPORATE EMAIL DOMAIN IS NOT DNS-VERIFIED FOR THIS ORGANIZATION.",
+  OIDC_SUBJECT_MISMATCH: "SSO DIRECTORY IDENTITY CHANGED FOR THIS EMAIL — CONTACT YOUR ORG_ADMIN.",
+  OIDC_DOMAIN_UNVERIFIED: "YOUR CORPORATE EMAIL DOMAIN IS NOT DNS-VERIFIED FOR THIS ORGANIZATION.",
   OIDC_STATE_INVALID: "SSO TRANSACTION EXPIRED OR INVALID — START SIGN-IN AGAIN.",
   OIDC_IDP_DENIED: "COMPANY IDENTITY PROVIDER DENIED OR CANCELLED SIGN-IN.",
   PORTAL_USER_DISABLED: "YOUR PORTAL ACCOUNT IS CURRENTLY DISABLED."
@@ -52,11 +50,7 @@ const SSO_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 function scrubPortalQueryFromHash(): void {
   if (typeof history !== "undefined" && typeof location !== "undefined") {
     if (location.hash.includes("?")) {
-      history.replaceState(
-        history.state,
-        "",
-        `${location.pathname}${location.search}#portal`
-      );
+      history.replaceState(history.state, "", `${location.pathname}${location.search}#portal`);
     }
   }
 }
@@ -81,7 +75,7 @@ export function renderPortalAuthView(params: {
   let hrdResult: PortalHrdDiscoverResponse | null = null;
   let showOptional3faFallback = false;
   let initialBannerError = initialSsoError
-    ? SSO_ERROR_MESSAGES[initialSsoError] ?? `ENTERPRISE SSO SIGN-IN FAILED (${initialSsoError})`
+    ? (SSO_ERROR_MESSAGES[initialSsoError] ?? `ENTERPRISE SSO SIGN-IN FAILED (${initialSsoError})`)
     : "";
 
   if (initialSsoComplete || initialSsoError) {
@@ -204,7 +198,12 @@ export function renderPortalAuthView(params: {
       "portal-login-error"
     );
 
-    card.append(title, sub, portalField("CORPORATE EMAIL", emailIn), portalField("VOLATILE SESSION TTL", ttlSel));
+    card.append(
+      title,
+      sub,
+      portalField("CORPORATE EMAIL", emailIn),
+      portalField("VOLATILE SESSION TTL", ttlSel)
+    );
 
     if (!hrdResult) {
       let discovering = false;
@@ -241,7 +240,12 @@ export function renderPortalAuthView(params: {
           });
       };
 
-      const continueBtn = portalBtn("CONTINUE", "btn-primary", runDiscovery, "btn-portal-hrd-continue");
+      const continueBtn = portalBtn(
+        "CONTINUE",
+        "btn-primary",
+        runDiscovery,
+        "btn-portal-hrd-continue"
+      );
       emailIn.addEventListener("keydown", (ev: KeyboardEvent) => {
         if (ev.key === "Enter" && !ev.repeat) {
           ev.preventDefault();
@@ -265,7 +269,10 @@ export function renderPortalAuthView(params: {
     );
     card.appendChild(changeEmailBtn);
 
-    if (hrdResult.ssoLoginPath && (hrdResult.mode === "sso_required" || hrdResult.mode === "sso_optional")) {
+    if (
+      hrdResult.ssoLoginPath &&
+      (hrdResult.mode === "sso_required" || hrdResult.mode === "sso_optional")
+    ) {
       const ssoPath = `${hrdResult.ssoLoginPath}&ttlHours=${encodeURIComponent(String(hrdTtlHours))}`;
       if (hrdResult.ssoRequired) {
         card.appendChild(
@@ -414,7 +421,11 @@ export function renderPortalAuthView(params: {
       "btn-portal-copy-totp-key"
     );
     keyCol.append(
-      portalEl("div", "portal-meta-note", "1. SCAN QR IN AUTHENTICATOR APP OR ENTER BASE32 KEY MANUALLY:"),
+      portalEl(
+        "div",
+        "portal-meta-note",
+        "1. SCAN QR IN AUTHENTICATOR APP OR ENTER BASE32 KEY MANUALLY:"
+      ),
       secretIn,
       copyKeyBtn
     );
@@ -424,7 +435,12 @@ export function renderPortalAuthView(params: {
     nameIn.value = inv.user.displayName || "";
     const empIn = portalInput("inp-portal-accept-emp", 32, "E.G., 88412");
     empIn.value = inv.user.employeeNumber || "";
-    const passIn = portalInput("inp-portal-accept-password", 200, "MINIMUM 12 CHARACTERS", "password");
+    const passIn = portalInput(
+      "inp-portal-accept-password",
+      200,
+      "MINIMUM 12 CHARACTERS",
+      "password"
+    );
     const totpIn = portalInput("inp-portal-accept-totp", 6, "6-DIGIT CODE FROM AUTHENTICATOR");
     totpIn.inputMode = "numeric";
 

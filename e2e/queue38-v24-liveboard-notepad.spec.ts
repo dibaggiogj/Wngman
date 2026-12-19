@@ -1,9 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import {
-  expect,
-  installTypedWorkerApiMocks,
-  test
-} from "./helpers/q24-api-mocks";
+import { expect, installTypedWorkerApiMocks, test } from "./helpers/q24-api-mocks";
 
 const VIEWPORTS = [
   { name: "compact-360x800", width: 360, height: 800, compact: true },
@@ -224,11 +220,19 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
 
     // RON prefix stripping, inline [ET] on ETOPS tails only (omitted on non-ETOPS), and "--" unloaded telemetry
     await expect(page.locator('.live-board-row[data-tail="N8918Q"] .is-col-ron')).toHaveText("6C");
-    await expect(page.locator('.live-board-row[data-tail="N8918Q"] .is-col-tail .live-board-tail-et')).toHaveText("ET");
+    await expect(
+      page.locator('.live-board-row[data-tail="N8918Q"] .is-col-tail .live-board-tail-et')
+    ).toHaveText("ET");
     await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-ron')).toHaveText("RON");
-    await expect(page.locator('.live-board-row[data-tail="N8710M"] .is-col-tail .live-board-tail-et')).toHaveCount(0);
-    await expect(page.locator('.live-board-row[data-tail="N737SW"] .is-col-ron')).toHaveText("TURN");
-    await expect(page.locator('.live-board-row[data-tail="N737SW"] .is-col-tail .live-board-tail-et')).toHaveCount(0);
+    await expect(
+      page.locator('.live-board-row[data-tail="N8710M"] .is-col-tail .live-board-tail-et')
+    ).toHaveCount(0);
+    await expect(page.locator('.live-board-row[data-tail="N737SW"] .is-col-ron')).toHaveText(
+      "TURN"
+    );
+    await expect(
+      page.locator('.live-board-row[data-tail="N737SW"] .is-col-tail .live-board-tail-et')
+    ).toHaveCount(0);
     await expect(page.locator('.live-board-row[data-tail="N8801Q"] .is-col-gate')).toHaveText("--");
     await expect(page.locator('.live-board-row[data-tail="N8801Q"] .is-col-ron')).toHaveText("C2");
     await expect(page.locator('.live-board-row[data-tail="N8801Q"] .is-col-eta')).toHaveText("--");
@@ -293,16 +297,24 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
               document.querySelectorAll<HTMLElement>(".live-board-section-head")
             ).every((el) => Math.abs(el.getBoundingClientRect().width - sb.width) <= 2);
 
-            const headArrow = document.querySelector<SVGElement>(".live-board-col-head .gate-ron-arrow-svg")!.getBoundingClientRect();
+            const headArrow = document
+              .querySelector<SVGElement>(".live-board-col-head .gate-ron-arrow-svg")!
+              .getBoundingClientRect();
             const alertChecks = ["N8918Q", "N8710M"].map((tail) => {
-              const row = document.querySelector<HTMLElement>(`.live-board-row[data-tail="${tail}"]`)!;
+              const row = document.querySelector<HTMLElement>(
+                `.live-board-row[data-tail="${tail}"]`
+              )!;
               const etaEl = row.querySelector<HTMLElement>(".live-board-eta-text")!;
-              const rowArrow = row.querySelector<SVGElement>(".gate-ron-arrow-svg")!.getBoundingClientRect();
+              const rowArrow = row
+                .querySelector<SVGElement>(".gate-ron-arrow-svg")!
+                .getBoundingClientRect();
               return {
                 tail,
                 hasRightStatusBtn: Boolean(row.querySelector(".live-board-status-btn")),
                 etaTruncated: etaEl.scrollWidth > etaEl.clientWidth + 1,
-                arrowDeltaX: Math.abs((rowArrow.left + rowArrow.right) / 2 - (headArrow.left + headArrow.right) / 2)
+                arrowDeltaX: Math.abs(
+                  (rowArrow.left + rowArrow.right) / 2 - (headArrow.left + headArrow.right) / 2
+                )
               };
             });
 
@@ -313,7 +325,8 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
               maxRowHeightDiff: Math.max(...rowHeights) - Math.min(...rowHeights),
               crewSingleLine,
               secFullWidth,
-              livePanelMaxHeight: getComputedStyle(document.getElementById("live-board-panel")!).maxHeight,
+              livePanelMaxHeight: getComputedStyle(document.getElementById("live-board-panel")!)
+                .maxHeight,
               alertChecks
             };
           });
@@ -327,9 +340,15 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
           expect(geo.livePanelMaxHeight).toBe("none");
 
           for (const ac of geo.alertChecks) {
-            expect(ac.hasRightStatusBtn, `${ac.tail} retired right-edge status btn @ ${ctxLabel}`).toBe(false);
+            expect(
+              ac.hasRightStatusBtn,
+              `${ac.tail} retired right-edge status btn @ ${ctxLabel}`
+            ).toBe(false);
             expect(ac.etaTruncated, `${ac.tail} ETA untruncated @ ${ctxLabel}`).toBe(false);
-            expect(ac.arrowDeltaX, `${ac.tail} Gate->RON arrow aligned @ ${ctxLabel}`).toBeLessThanOrEqual(1);
+            expect(
+              ac.arrowDeltaX,
+              `${ac.tail} Gate->RON arrow aligned @ ${ctxLabel}`
+            ).toBeLessThanOrEqual(1);
           }
         }
       }
@@ -341,13 +360,16 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
     for (const theme of THEMES) {
       await setAppTheme(page, theme);
       const badgeContrast = await page.evaluate(() => {
-        const badge = document.querySelector<HTMLElement>('.live-board-row[data-tail="N8918Q"] .live-board-tail-et')!;
+        const badge = document.querySelector<HTMLElement>(
+          '.live-board-row[data-tail="N8918Q"] .live-board-tail-et'
+        )!;
         const parse = (raw: string): [number, number, number] => {
           const m = raw.match(/[\d.]+/g) ?? ["0", "0", "0"];
           return [Number(m[0]), Number(m[1]), Number(m[2])];
         };
         const lum = ([r, g, b]: [number, number, number]): number => {
-          const f = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+          const f = (c: number) =>
+            c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4;
           return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
         };
         const st = getComputedStyle(badge);
@@ -355,7 +377,10 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
         const lBg = lum(parse(st.backgroundColor));
         return (Math.max(lInk, lBg) + 0.05) / (Math.min(lInk, lBg) + 0.05);
       });
-      expect(badgeContrast, `inline [ET] text contrast >= 4.5:1 in ${theme}`).toBeGreaterThanOrEqual(4.5);
+      expect(
+        badgeContrast,
+        `inline [ET] text contrast >= 4.5:1 in ${theme}`
+      ).toBeGreaterThanOrEqual(4.5);
     }
     await setAppTheme(page, "dark");
 
@@ -372,16 +397,33 @@ test.describe("DownLock HUD Build Queue #38 — Pre-Guide UI/UX Standards v2.4",
 
     await page.click("#rail-btn-profile");
     if (!(await page.locator("#btn-etops-control-hide").isVisible())) {
-      await page.locator("#page-profile button", { hasText: /DISPLAY/ }).first().click();
+      await page
+        .locator("#page-profile button", { hasText: /DISPLAY/ })
+        .first()
+        .click();
     }
     await page.click("#btn-etops-control-hide");
     await page.click("#rail-btn-home");
 
     await page.setViewportSize({ width: 360, height: 800 });
-    await expect(page.locator(".live-board-head-cell")).toHaveText(["A/C", "TYPE", "GT", "RON", "ETA"]);
+    await expect(page.locator(".live-board-head-cell")).toHaveText([
+      "A/C",
+      "TYPE",
+      "GT",
+      "RON",
+      "ETA"
+    ]);
     await expect(page.locator(".live-board-table")).toHaveAttribute("data-col-count", "5");
-    await expect(page.locator('.live-board-row[data-tail="N8918Q"] .live-board-tail-et')).toHaveCount(0);
+    await expect(
+      page.locator('.live-board-row[data-tail="N8918Q"] .live-board-tail-et')
+    ).toHaveCount(0);
     await page.setViewportSize({ width: 834, height: 1194 });
-    await expect(page.locator(".live-board-head-cell")).toHaveText(["A/C", "TYPE", "GATE", "RON", "ETA"]);
+    await expect(page.locator(".live-board-head-cell")).toHaveText([
+      "A/C",
+      "TYPE",
+      "GATE",
+      "RON",
+      "ETA"
+    ]);
   });
 });

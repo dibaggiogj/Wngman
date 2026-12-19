@@ -85,7 +85,9 @@ export function derivePhoneLinksCategoryView<
       orderedTabs.push(cat);
     }
   }
-  for (const cat of Array.from(companyBuckets.keys()).filter((c) => !added.has(c)).sort()) {
+  for (const cat of Array.from(companyBuckets.keys())
+    .filter((c) => !added.has(c))
+    .sort()) {
     added.add(cat);
     orderedTabs.push(cat);
   }
@@ -148,9 +150,7 @@ function buildQuickLinkRow(link: QuickLinkRecord): HTMLElement {
   row.setAttribute("role", "listitem");
   row.dataset.linkId = link.id;
 
-  const mainBtn = makeLibBtn("lib-link-row-btn", "", () =>
-    openValidatedQuickLinkUrl(link.url)
-  );
+  const mainBtn = makeLibBtn("lib-link-row-btn", "", () => openValidatedQuickLinkUrl(link.url));
   mainBtn.setAttribute("aria-label", `OPEN LINK ${link.title}`);
   mainBtn.appendChild(makeLibEl("span", "lib-link-title", link.title));
 
@@ -188,10 +188,7 @@ export function createLibraryPhoneLinksController(options: {
     options.onExitToMainLibrary();
   };
 
-  const buildCategoryTabBar = (
-    tabs: readonly string[],
-    activeTab: string | null
-  ): HTMLElement => {
+  const buildCategoryTabBar = (tabs: readonly string[], activeTab: string | null): HTMLElement => {
     const bar = makeLibEl(
       "div",
       "lib-quick-cat-tabs",
@@ -236,7 +233,12 @@ export function createLibraryPhoneLinksController(options: {
       const topBar = makeLibEl("div", "lib-subview-bar");
       topBar.dataset.singleRow = "true";
 
-      const backBtn = makeLibBtn("btn-secondary lib-subview-back-btn", "", close, "btn-lib-subview-back");
+      const backBtn = makeLibBtn(
+        "btn-secondary lib-subview-back-btn",
+        "",
+        close,
+        "btn-lib-subview-back"
+      );
       backBtn.setAttribute("aria-label", "BACK TO LIBRARY");
       backBtn.append(createUiIcon("arrowLeft"), makeLibEl("span", undefined, "LIBRARY"));
 
@@ -254,7 +256,11 @@ export function createLibraryPhoneLinksController(options: {
         "btn-lib-subview-add"
       );
 
-      topBar.append(backBtn, makeLibEl("h2", "lib-subview-title", isPhone ? "PHONE" : "LINKS"), addBtn);
+      topBar.append(
+        backBtn,
+        makeLibEl("h2", "lib-subview-title", isPhone ? "PHONE" : "LINKS"),
+        addBtn
+      );
       options.hostEl.appendChild(topBar);
       mountedTopBar = topBar;
       mountedTopBarMode = activeMode;
@@ -262,9 +268,7 @@ export function createLibraryPhoneLinksController(options: {
 
     const stationIcao = getHomeStationIcao();
     const orderedCompanyCategories = getOrderedCompanyCategories();
-    const renderDirectoryList = <
-      T extends PhoneContactRecord | QuickLinkRecord
-    >(
+    const renderDirectoryList = <T extends PhoneContactRecord | QuickLinkRecord>(
       entries: readonly T[],
       nounPlural: string,
       tableId: string,
@@ -278,7 +282,9 @@ export function createLibraryPhoneLinksController(options: {
       });
       selectedCategory = derived.activeCategory;
       if (derived.showCategoryTabs) {
-        options.hostEl.appendChild(buildCategoryTabBar(derived.categoryTabs, derived.activeCategory));
+        options.hostEl.appendChild(
+          buildCategoryTabBar(derived.categoryTabs, derived.activeCategory)
+        );
       }
       if (derived.activeEntries.length === 0) {
         const emptyBox = makeLibEl("div", "empty-note lib-quick-empty");

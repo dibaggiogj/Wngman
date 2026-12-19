@@ -94,8 +94,20 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   videoEl.setAttribute("playsinline", "true");
 
   const freezeCanvas = mkEl("canvas", "mag-freeze-canvas hidden", undefined, "mag-freeze-canvas");
-  const fallbackMsg = mkEl("div", "q19-neutral-banner sentence-case", undefined, "mag-fallback-msg");
-  const retryBtn = mkBtn("btn-primary", "RETRY CAMERA", () => { void startLiveCamera(); }, "btn-mag-retry");
+  const fallbackMsg = mkEl(
+    "div",
+    "q19-neutral-banner sentence-case",
+    undefined,
+    "mag-fallback-msg"
+  );
+  const retryBtn = mkBtn(
+    "btn-primary",
+    "RETRY CAMERA",
+    () => {
+      void startLiveCamera();
+    },
+    "btn-mag-retry"
+  );
   const fallbackBox = pairEls("mag-fallback-box hidden", fallbackMsg, retryBtn);
   fallbackBox.id = "mag-fallback-box";
 
@@ -103,7 +115,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   const viewport = pairEls("mag-viewport", videoEl, freezeCanvas, fallbackBox, zoomBadge);
   viewport.id = "mag-viewport";
 
-  const zoomOutBtn = mkBtn("btn-secondary btn-icon-sq", "\u2212", undefined, "btn-mag-zoom-out", "ZOOM OUT");
+  const zoomOutBtn = mkBtn(
+    "btn-secondary btn-icon-sq",
+    "\u2212",
+    undefined,
+    "btn-mag-zoom-out",
+    "ZOOM OUT"
+  );
   const zoomSlider = mkEl("input", undefined, undefined, "inp-mag-zoom");
   zoomSlider.type = "range";
   zoomSlider.min = String(MIN_LOUPE_ZOOM);
@@ -111,7 +129,13 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   zoomSlider.step = "0.25";
   zoomSlider.value = String(targetZoom);
   zoomSlider.setAttribute("aria-label", "MAGNIFIER ZOOM");
-  const zoomInBtn = mkBtn("btn-secondary btn-icon-sq", "+", undefined, "btn-mag-zoom-in", "ZOOM IN");
+  const zoomInBtn = mkBtn(
+    "btn-secondary btn-icon-sq",
+    "+",
+    undefined,
+    "btn-mag-zoom-in",
+    "ZOOM IN"
+  );
   const zoomRow = pairEls("mag-zoom-row", zoomOutBtn, zoomSlider, zoomInBtn);
 
   const setZoom = (raw: number): void => {
@@ -134,7 +158,11 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   invertBtn.setAttribute("aria-pressed", "false");
   const controlsRow = pairEls("mag-controls-row", torchCtrl.buttonEl, freezeBtn, invertBtn);
 
-  const noteBanner = mkNd("q19-neutral-banner sentence-case", "Zero photos saved \u2022 Freeze stops camera", "mag-safety-footer");
+  const noteBanner = mkNd(
+    "q19-neutral-banner sentence-case",
+    "Zero photos saved \u2022 Freeze stops camera",
+    "mag-safety-footer"
+  );
   bodyEl.appendChild(
     pairEls(
       "tool-two-col-bespoke",
@@ -165,13 +193,21 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     activeStream = null;
     hwMaxZoom = null;
     appliedHwZoom = 1;
-    try { videoEl.srcObject = null; } catch { /* headless stub */ }
+    try {
+      videoEl.srcObject = null;
+    } catch {
+      /* headless stub */
+    }
     try {
       await torchCtrl.reset();
     } finally {
       if (streamToStop) {
         for (const track of streamToStop.getTracks()) {
-          try { track.stop(); } catch { /* already stopped */ }
+          try {
+            track.stop();
+          } catch {
+            /* already stopped */
+          }
         }
       }
     }
@@ -206,7 +242,10 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
       torchCtrl.buttonEl.setAttribute("aria-pressed", "false");
     } else {
       torchCtrl.buttonEl.disabled = false;
-      const { digitalZoom } = splitHardwareAndDigitalZoom(targetZoom, appliedHwZoom > 1 ? hwMaxZoom : null);
+      const { digitalZoom } = splitHardwareAndDigitalZoom(
+        targetZoom,
+        appliedHwZoom > 1 ? hwMaxZoom : null
+      );
       videoEl.style.transform = `scale(${digitalZoom.toFixed(3)})`;
     }
 
@@ -235,7 +274,8 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     zoomInBtn.disabled = (!isFrozen && showFallback) || targetZoom >= MAX_LOUPE_ZOOM;
 
     const statusWord = isFrozen ? "FROZEN" : showFallback ? "STANDBY" : "LIVE";
-    const filterTag = filterMode === "hicon" ? " \u2022 HI-CON" : filterMode === "invert" ? " \u2022 INVERT" : "";
+    const filterTag =
+      filterMode === "hicon" ? " \u2022 HI-CON" : filterMode === "invert" ? " \u2022 INVERT" : "";
     zoomBadge.classList.toggle("is-frozen", isFrozen);
     zoomBadge.textContent = `${formatFixedLeadingZero(targetZoom, 1)}\u00d7 \u2022 ${statusWord}${filterTag}`;
   };
@@ -263,7 +303,10 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     pausedByBackground = false;
     cameraDeniedMsg = null;
 
-    if (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function") {
+    if (
+      typeof navigator === "undefined" ||
+      typeof navigator.mediaDevices?.getUserMedia !== "function"
+    ) {
       cameraDeniedMsg = "Camera API unavailable \u2014 open in Safari or installed app.";
       syncVisualState();
       return;
@@ -273,22 +316,33 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
       });
       if (disposed || mySeq !== streamSeq || !viewport.isConnected) {
         for (const t of stream.getTracks()) t.stop();
         return;
       }
       activeStream = stream;
-      try { videoEl.srcObject = stream; } catch { /* headless stub */ }
+      try {
+        videoEl.srcObject = stream;
+      } catch {
+        /* headless stub */
+      }
       torchCtrl.attachStream(stream);
       hasTorchHw = !torchCtrl.buttonEl.classList.contains("hidden");
       hwMaxZoom = readTrackMaxZoom(stream.getVideoTracks()[0]);
       syncVisualState();
       try {
         const playPromise = videoEl.play();
-        if (playPromise && typeof playPromise.catch === "function") await playPromise.catch(() => {});
-      } catch { /* autoplay stub */ }
+        if (playPromise && typeof playPromise.catch === "function")
+          await playPromise.catch(() => {});
+      } catch {
+        /* autoplay stub */
+      }
       await applyZoom();
     } catch {
       if (disposed || mySeq !== streamSeq) return;
@@ -319,13 +373,19 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     frozenBaseHwZoom = appliedHwZoom > 1 ? appliedHwZoom : 1;
     panX = panY = 0;
     let ctx: CanvasRenderingContext2D | null = null;
-    try { ctx = freezeCanvas.getContext("2d"); } catch { ctx = null; }
+    try {
+      ctx = freezeCanvas.getContext("2d");
+    } catch {
+      ctx = null;
+    }
     if (ctx && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
       ctx.drawImage(videoEl, 0, 0, vw, vh);
     }
     isFrozen = true;
     videoEl.style.transform = "scale(1)";
-    void teardownCameraAndTorch().then(() => { if (!disposed) syncVisualState(); });
+    void teardownCameraAndTorch().then(() => {
+      if (!disposed) syncVisualState();
+    });
     syncVisualState();
   });
 
@@ -341,8 +401,15 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
   const dragCtrl = bindPointerDrag(
     viewport,
     () => isFrozen,
-    (ev) => { dragOriginX = ev.clientX - panX; dragOriginY = ev.clientY - panY; },
-    (ev) => { panX = ev.clientX - dragOriginX; panY = ev.clientY - dragOriginY; syncVisualState(); }
+    (ev) => {
+      dragOriginX = ev.clientX - panX;
+      dragOriginY = ev.clientY - panY;
+    },
+    (ev) => {
+      panX = ev.clientX - dragOriginX;
+      panY = ev.clientY - dragOriginY;
+      syncVisualState();
+    }
   );
 
   const onVisChange = (): void => {
@@ -350,7 +417,9 @@ export function renderTool(bodyEl: HTMLElement, handle: ModalHandle): () => void
     if (document.visibilityState === "hidden") {
       dragCtrl.end();
       if (!isFrozen) pausedByBackground = true;
-      void teardownCameraAndTorch().then(() => { if (!disposed) syncVisualState(); });
+      void teardownCameraAndTorch().then(() => {
+        if (!disposed) syncVisualState();
+      });
       syncVisualState();
     }
   };

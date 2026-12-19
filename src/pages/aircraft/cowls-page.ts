@@ -16,11 +16,7 @@ import {
   tapAircraftCowlDoorCard,
   verifyAllAircraftCowlsDoors
 } from "@entities/aircraft/store";
-import {
-  getActorStamp,
-  getHomeStation3,
-  isCrewUnlocked
-} from "@entities/profile/store";
+import { getActorStamp, getHomeStation3, isCrewUnlocked } from "@entities/profile/store";
 import { emitAppEvent, onAppEvent } from "@shared/lib/events";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
@@ -88,11 +84,7 @@ function createCowlDoorCardNode(
       stationRaw
     });
     if (stamp) {
-      const stampEl = createDomEl(
-        "span",
-        "cowl-card-stamp slashed-nums",
-        stamp
-      );
+      const stampEl = createDomEl("span", "cowl-card-stamp slashed-nums", stamp);
       stampEl.title = stamp;
       cardBtn.appendChild(stampEl);
     }
@@ -131,9 +123,7 @@ export function mountCowlsPage(container: HTMLElement): void {
   );
   const backArrow = createDomEl("span", "btn-back-arrow");
   backArrow.setAttribute("aria-hidden", "true");
-  backArrow.appendChild(
-    createUiIcon("arrowLeft", { className: "back-arrow-svg" })
-  );
+  backArrow.appendChild(createUiIcon("arrowLeft", { className: "back-arrow-svg" }));
   const backTail = createDomEl("span", "btn-back-tail", "AIRCRAFT");
   backBtn.append(backArrow, backTail);
 
@@ -141,9 +131,7 @@ export function mountCowlsPage(container: HTMLElement): void {
     "btn-secondary btn-with-icon subpage-cfg-btn",
     undefined,
     () => {
-      void loadLazyChunk("COWLS_CONFIG_MODAL", () =>
-        import("@pages/aircraft/loto-config-modal")
-      )
+      void loadLazyChunk("COWLS_CONFIG_MODAL", () => import("@pages/aircraft/loto-config-modal"))
         .then(({ openLotoConfigModal }) => openLotoConfigModal("doors"))
         .catch(() => showToast("CONFIG MODULE UNAVAILABLE", "error"));
     },
@@ -151,20 +139,11 @@ export function mountCowlsPage(container: HTMLElement): void {
     "DOOR & PANEL CONFIG"
   );
   cfgBtn.title = "DOOR & PANEL CONFIG";
-  cfgBtn.append(
-    createUiIcon("gear"),
-    createDomEl("span", "subpage-cfg-label", "CONFIG")
-  );
+  cfgBtn.append(createUiIcon("gear"), createDomEl("span", "subpage-cfg-label", "CONFIG"));
 
-  topBar.append(
-    backBtn,
-    createDomEl("span", "subpage-quiet-title", "COWLS / DOORS"),
-    cfgBtn
-  );
+  topBar.append(backBtn, createDomEl("span", "subpage-quiet-title", "COWLS / DOORS"), cfgBtn);
 
-  const etopsSigBannerEl = createEtopsSignificantBannerEl(
-    "cowls-etops-significant"
-  );
+  const etopsSigBannerEl = createEtopsSignificantBannerEl("cowls-etops-significant");
 
   const sectionsHost = createDomEl("div");
   sectionsHost.style.display = "flex";
@@ -207,15 +186,7 @@ export function mountCowlsPage(container: HTMLElement): void {
       else lbl.textContent = heading;
       const grid = createDomEl("div", "cowl-grid");
       for (const view of secCards) {
-        grid.appendChild(
-          createCowlDoorCardNode(
-            ac.id,
-            view,
-            crewUnlocked,
-            ac.etops,
-            stationRaw
-          )
-        );
+        grid.appendChild(createCowlDoorCardNode(ac.id, view, crewUnlocked, ac.etops, stationRaw));
       }
       sectionsHost.append(lbl, grid);
     };
@@ -246,14 +217,11 @@ export function mountCowlsPage(container: HTMLElement): void {
     void (async () => {
       const peerSummary = summarizeAircraftOpenCowlPeers(ac, getActorStamp());
       if (peerSummary.openCount <= 0) return;
-      const noun =
-        peerSummary.openCount === 1 ? "COWL / DOOR" : "COWLS & DOORS";
+      const noun = peerSummary.openCount === 1 ? "COWL / DOOR" : "COWLS & DOORS";
       const peerLine =
         peerSummary.peerOpenCount > 0
           ? `\n(${peerSummary.peerOpenCount} OPENED BY ${
-              peerSummary.peerNames.length === 1
-                ? peerSummary.peerNames[0]!
-                : "CREW"
+              peerSummary.peerNames.length === 1 ? peerSummary.peerNames[0]! : "CREW"
             })`
           : "";
       const ok = await openConfirmModal({

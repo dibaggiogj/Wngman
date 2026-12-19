@@ -105,11 +105,7 @@ describe("Cloudflare Worker Weather Proxy & Aircraft Turn Sync Guards", () => {
     try {
       globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
         const url =
-          typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.toString()
-              : input.url;
+          typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
         seenUrls.push(url);
         if (url.includes("aviationweather.gov/api/data/metar")) {
           if (forceAwcOutage) {
@@ -213,10 +209,7 @@ describe("Cloudflare Worker Weather Proxy & Aircraft Turn Sync Guards", () => {
       expect(payload.windDirDeg).toBeNull();
       expect(payload.windSpeedKt).toBe(6);
       expect(payload.windGustKt).toBe(18);
-      expect(payload.conditionCodes).toEqual([
-        "THUNDERSTORM / LIGHTNING",
-        "RAIN / SHOWERS"
-      ]);
+      expect(payload.conditionCodes).toEqual(["THUNDERSTORM / LIGHTNING", "RAIN / SHOWERS"]);
       expect(payload.attributionEnabled).toBe(true);
       expect(payload.hourly).toHaveLength(12);
       expect(payload.hourly[0]?.windSpeedKt).toBeCloseTo(9.5587, 3);

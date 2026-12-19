@@ -10,18 +10,10 @@ import {
   type EtopsSignificantOverrideMode
 } from "@shared/lib/etops-rules";
 import { emitAppEvent } from "@shared/lib/events";
-import {
-  makeId,
-  sanitizeOptionalPackId,
-  sanitizeOptionalPackItemId
-} from "@shared/lib/format";
+import { makeId, sanitizeOptionalPackId, sanitizeOptionalPackItemId } from "@shared/lib/format";
 import { assertNotCompanyPackOwned } from "@shared/lib/pack-ownership";
 import { broadcastTabStoreMutation } from "@shared/lib/tab-sync";
-import {
-  idbDelete,
-  idbGetAll,
-  idbPut
-} from "@shared/storage/idb";
+import { idbDelete, idbGetAll, idbPut } from "@shared/storage/idb";
 
 export interface TaskLotoStep {
   readonly id: string;
@@ -72,7 +64,10 @@ function normalizeAtaChapter(raw: string): string {
 }
 
 const upStr = (raw: unknown, max: number): string =>
-  String(raw ?? "").trim().toUpperCase().slice(0, max);
+  String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .slice(0, max);
 
 export function sanitizeTaskRecord(
   input: Partial<TaskTemplateRecord> & { readonly title: string }
@@ -137,13 +132,18 @@ export function sanitizeTaskRecord(
 
   const noteSteps: TaskNoteStep[] = [];
   for (const n of input.noteSteps ?? []) {
-    const text = String(n?.text ?? "").replace(/\r\n/g, "\n").trim().toUpperCase().slice(0, 400);
+    const text = String(n?.text ?? "")
+      .replace(/\r\n/g, "\n")
+      .trim()
+      .toUpperCase()
+      .slice(0, 400);
     if (text) noteSteps.push({ id: n?.id || makeId("tnote"), text });
   }
 
   const packId = sanitizeOptionalPackId(input.packId);
   const packItemId = sanitizeOptionalPackItemId(input.packItemId);
-  const rawFp = typeof input.packBaselineFingerprint === "string" ? input.packBaselineFingerprint.trim() : "";
+  const rawFp =
+    typeof input.packBaselineFingerprint === "string" ? input.packBaselineFingerprint.trim() : "";
   const packBaselineFingerprint = rawFp && rawFp.length <= 65_536 ? rawFp : undefined;
 
   const resolvedScope =
@@ -223,9 +223,7 @@ export function getTasksForAircraftFleet(
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-export function countFleetSpecificTasksHiddenWhenUnset(
-  searchQuery = ""
-): number {
+export function countFleetSpecificTasksHiddenWhenUnset(searchQuery = ""): number {
   const q = searchQuery.trim().toUpperCase();
   return tasksCache.filter((t) => !t.allFleets && matchesTaskSearch(t, q)).length;
 }
@@ -240,12 +238,7 @@ export async function saveTaskTemplate(
 ): Promise<TaskTemplateRecord | null> {
   const prev = draft.id ? getTaskTemplateById(draft.id) : undefined;
   assertNotCompanyPackOwned(prev, "TASK");
-  const {
-    packId: _a,
-    packItemId: _b,
-    packBaselineFingerprint: _c,
-    ...personalDraft
-  } = draft;
+  const { packId: _a, packItemId: _b, packBaselineFingerprint: _c, ...personalDraft } = draft;
   const record = sanitizeTaskRecord({
     ...(prev?.etopsScope ? { etopsScope: prev.etopsScope } : {}),
     ...(prev?.etopsSignificantOverride

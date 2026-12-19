@@ -140,7 +140,13 @@ export function handleIncomingAircraftRoomWsEvent(
     } else if (acObj) {
       syncedTails.add(tail);
       if (hasUnsyncedLocalAircraftState(tail)) hooks.onUnsyncedInit();
-      else void applyRemoteAircraftPatch(tail, stationIcao, acObj as Partial<AircraftSyncedSnapshot>, false);
+      else
+        void applyRemoteAircraftPatch(
+          tail,
+          stationIcao,
+          acObj as Partial<AircraftSyncedSnapshot>,
+          false
+        );
     } else {
       hooks.onMissingInit?.();
     }
@@ -150,7 +156,12 @@ export function handleIncomingAircraftRoomWsEvent(
   if (msg.type === "ac_update" && msg.aircraft && typeof msg.aircraft === "object") {
     syncedTails.add(tail);
     if (!isSuppressed("update")) {
-      void applyRemoteAircraftPatch(tail, stationIcao, msg.aircraft as Partial<AircraftSyncedSnapshot>, false);
+      void applyRemoteAircraftPatch(
+        tail,
+        stationIcao,
+        msg.aircraft as Partial<AircraftSyncedSnapshot>,
+        false
+      );
     }
     return;
   }
@@ -161,15 +172,17 @@ export function handleIncomingAircraftRoomWsEvent(
 }
 
 let activeRoomChecker: ((roomId: string) => ActiveRoomInspection) | null = null;
-let onIncomingChatMeta: ((
-  roomId: string,
-  meta: {
-    readonly ts: number;
-    readonly id: string;
-    readonly senderDeviceId: string;
-    readonly senderName: string;
-  }
-) => void) | null = null;
+let onIncomingChatMeta:
+  | ((
+      roomId: string,
+      meta: {
+        readonly ts: number;
+        readonly id: string;
+        readonly senderDeviceId: string;
+        readonly senderName: string;
+      }
+    ) => void)
+  | null = null;
 let onMissingRemoteAircraftCallback: (() => void) | null = null;
 
 let watchWs: WebSocket | null = null;
@@ -291,7 +304,8 @@ export function syncPassiveAircraftWatchSocket(): void {
 
   if (
     watchRoomId === roomId &&
-    ((watchWs && (watchWs.readyState === WebSocket.OPEN || watchWs.readyState === WebSocket.CONNECTING)) ||
+    ((watchWs &&
+      (watchWs.readyState === WebSocket.OPEN || watchWs.readyState === WebSocket.CONNECTING)) ||
       watchState === "connecting")
   ) {
     return;
@@ -321,7 +335,10 @@ export function syncPassiveAircraftWatchSocket(): void {
       notifySyncUiStateChanged();
       emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_closed" });
       if (ticketRes.shouldScheduleRetry) {
-        watchReconnectTimer = setTimeout(() => syncPassiveAircraftWatchSocket(), ticketRes.retryDelayMs);
+        watchReconnectTimer = setTimeout(
+          () => syncPassiveAircraftWatchSocket(),
+          ticketRes.retryDelayMs
+        );
       }
       return;
     }
@@ -367,18 +384,25 @@ export function syncPassiveAircraftWatchSocket(): void {
       if (msg.type === "init") {
         liveCrewCounts.set(ac.tail, countRoster(msg.roster));
         emitChat(msg.messages?.[msg.messages.length - 1]);
-        handleIncomingAircraftRoomWsEvent(msg as unknown as Record<string, unknown>, ac.tail, station, {
-          onNeedResync: triggerMissingSync,
-          onUnsyncedInit: triggerMissingSync,
-          onMissingInit: triggerMissingSync
-        });
+        handleIncomingAircraftRoomWsEvent(
+          msg as unknown as Record<string, unknown>,
+          ac.tail,
+          station,
+          {
+            onNeedResync: triggerMissingSync,
+            onUnsyncedInit: triggerMissingSync,
+            onMissingInit: triggerMissingSync
+          }
+        );
         return;
       }
 
       if (msg.type === "roster" || msg.type === "peer_left_turn") {
         liveCrewCounts.set(
           ac.tail,
-          msg.type === "roster" ? countRoster(msg.roster) : Math.max(1, (liveCrewCounts.get(ac.tail) ?? 1) - 1)
+          msg.type === "roster"
+            ? countRoster(msg.roster)
+            : Math.max(1, (liveCrewCounts.get(ac.tail) ?? 1) - 1)
         );
         emitAppEvent("aircraft_changed", { activeAircraftId: ac.id, reason: "watch_roster" });
         return;
@@ -390,10 +414,15 @@ export function syncPassiveAircraftWatchSocket(): void {
       }
 
       if (msg.type === "ac_update" || msg.type === "ac_closed") {
-        handleIncomingAircraftRoomWsEvent(msg as unknown as Record<string, unknown>, ac.tail, station, {
-          onNeedResync: triggerMissingSync,
-          onUnsyncedInit: triggerMissingSync
-        });
+        handleIncomingAircraftRoomWsEvent(
+          msg as unknown as Record<string, unknown>,
+          ac.tail,
+          station,
+          {
+            onNeedResync: triggerMissingSync,
+            onUnsyncedInit: triggerMissingSync
+          }
+        );
       }
     };
 

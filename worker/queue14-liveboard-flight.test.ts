@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  clearEdgeRateLimitsForTests,
-  computeTotpCode
-} from "./auth";
+import { clearEdgeRateLimitsForTests, computeTotpCode } from "./auth";
 import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
@@ -66,9 +63,7 @@ async function callWorker(
     new Request(`https://downlockhud.app${path}`, {
       method: options?.method ?? "GET",
       headers,
-      ...(options?.body !== undefined
-        ? { body: JSON.stringify(options.body) }
-        : {})
+      ...(options?.body !== undefined ? { body: JSON.stringify(options.body) } : {})
     }),
     env,
     ctx
@@ -80,10 +75,7 @@ async function callWorker(
 }
 
 async function loginOwnerAdmin(env: WorkerEnv): Promise<string> {
-  const validTotp = await computeTotpCode(
-    TEST_TOTP_BASE32,
-    Math.floor(Date.now() / 30_000)
-  );
+  const validTotp = await computeTotpCode(TEST_TOTP_BASE32, Math.floor(Date.now() / 30_000));
   const res = await callWorker(env, "/api/admin/login", {
     method: "POST",
     body: {
@@ -226,11 +218,11 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
     });
 
     // Rotate Group A with 7-day grace -> tokAV1 becomes an in-window graceVersion token
-    const rotARes = await callWorker(
-      env,
-      `/api/admin/crew-groups/${groupA.groupId}/rotate`,
-      { method: "POST", adminToken, body: { graceDays: 7 } }
-    );
+    const rotARes = await callWorker(env, `/api/admin/crew-groups/${groupA.groupId}/rotate`, {
+      method: "POST",
+      adminToken,
+      body: { graceDays: 7 }
+    });
     const groupAV2 = (
       (await rotARes.json()) as {
         group: AdminCrewGroupRecord & { crewToken: string };
@@ -266,11 +258,10 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
 
     // 3. In-window graceVersion token (tokAV1) reads within 3s -> served from 3s Edge Cache with caller's isGrace: true!
     fakeNow += 1_500;
-    const boardAGrace = await callWorker(
-      env,
-      "/api/aircraft/board?station=KDAL",
-      { crewToken: tokAV1, deviceId: "dev_grace_a" }
-    );
+    const boardAGrace = await callWorker(env, "/api/aircraft/board?station=KDAL", {
+      crewToken: tokAV1,
+      deviceId: "dev_grace_a"
+    });
     expect(boardAGrace.status).toBe(200);
     expect(boardAGrace.headers.get("Cache-Control")).toBe("private, no-store");
     const jsonAGrace = (await boardAGrace.json()) as {
@@ -302,16 +293,14 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
     });
     expect(stats.hubLiveBoardReads).toBe(3);
 
-    await callWorker(
-      env,
-      `/api/admin/crew-groups/${groupA.groupId}/end-grace`,
-      { method: "POST", adminToken }
-    );
-    const revokedGrace = await callWorker(
-      env,
-      "/api/aircraft/board?station=KDAL",
-      { crewToken: tokAV1, deviceId: "dev_grace_a" }
-    );
+    await callWorker(env, `/api/admin/crew-groups/${groupA.groupId}/end-grace`, {
+      method: "POST",
+      adminToken
+    });
+    const revokedGrace = await callWorker(env, "/api/aircraft/board?station=KDAL", {
+      crewToken: tokAV1,
+      deviceId: "dev_grace_a"
+    });
     expect(revokedGrace.status).toBe(403);
 
     // 6. NAT-safe rate limit (> 180/min per groupId:deviceId returns 429 without blocking sibling device on same IP)
@@ -329,15 +318,11 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
     }
     expect(hit429).toBe(true);
 
-    const siblingOnSameIp = await callWorker(
-      env,
-      "/api/aircraft/board?station=KDAL",
-      {
-        crewToken: tokBClean2,
-        deviceId: "dev_clean_2",
-        ip: "198.51.100.50"
-      }
-    );
+    const siblingOnSameIp = await callWorker(env, "/api/aircraft/board?station=KDAL", {
+      crewToken: tokBClean2,
+      deviceId: "dev_clean_2",
+      ip: "198.51.100.50"
+    });
     expect(siblingOnSameIp.status).toBe(200);
   });
 
@@ -407,9 +392,7 @@ describe("Build Queue #14 — StationHubDO LIVE BOARD Rollup, 3s Edge Cache & 6h
         }
       }
     });
-    const peerAc = (
-      (await joinPeerRes.json()) as { aircraft: { lastActionAt: number } }
-    ).aircraft;
+    const peerAc = ((await joinPeerRes.json()) as { aircraft: { lastActionAt: number } }).aircraft;
     // Existing turn's lastActionAt MUST still equal T = 0h (not T = +3h)!
     expect(peerAc.lastActionAt).toBe(1_780_000_000_000);
 

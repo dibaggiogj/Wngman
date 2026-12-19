@@ -132,9 +132,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
       title: "DISPLAY & APP EXPERIENCE"
     });
     document.body.appendChild(card.cardEl);
-    const btn = card.cardEl.querySelector<HTMLButtonElement>(
-      ".profile-card-lock-btn"
-    )!;
+    const btn = card.cardEl.querySelector<HTMLButtonElement>(".profile-card-lock-btn")!;
     expect(isProfileCardLocked("display")).toBe(false);
 
     // 1. Short tap (< 700ms) MUST NOT lock card
@@ -225,30 +223,19 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
       "HELP:N1004WN",
       "GREEN:N950WN"
     ]);
-    expect(hgr.map((e) => `${e.status}:${e.tail}`)).toEqual([
-      "OTS:N304WN",
-      "GREEN:N918WN"
-    ]);
+    expect(hgr.map((e) => `${e.status}:${e.tail}`)).toEqual(["OTS:N304WN", "GREEN:N918WN"]);
 
-    expect(
-      formatLiveBoardCrewSummary(
-        ["BROWN J.", "JONES M.", "SMITH K.", "CLARK R."],
-        6,
-        2
-      )
-    ).toBe("BROWN J, JONES M (6)");
-    expect(
-      formatLiveBoardCrewSummary(["BROWN J.", "JONES M."], 2, 3)
-    ).toBe("BROWN J, JONES M");
+    expect(formatLiveBoardCrewSummary(["BROWN J.", "JONES M.", "SMITH K.", "CLARK R."], 6, 2)).toBe(
+      "BROWN J, JONES M (6)"
+    );
+    expect(formatLiveBoardCrewSummary(["BROWN J.", "JONES M."], 2, 3)).toBe("BROWN J, JONES M");
   });
 
   it("auto-clears statusReason when selecting NORMAL in AIRCRAFT STATUS MODAL, preserves mixed-case reasons, and toggles LINE <-> HGR cleanly", async () => {
-    expect(sanitizeAircraftStatusReason("  Waiting on part  ", "HELP")).toBe(
-      "Waiting on part"
+    expect(sanitizeAircraftStatusReason("  Waiting on part  ", "HELP")).toBe("Waiting on part");
+    expect(sanitizeAircraftStatusReason("12345678901234567890EXTRA", "OTS")).toBe(
+      "12345678901234567890"
     );
-    expect(
-      sanitizeAircraftStatusReason("12345678901234567890EXTRA", "OTS")
-    ).toBe("12345678901234567890");
     expect(sanitizeAircraftStatusReason("PARTS", "GREEN")).toBe("");
 
     const added = await openOrFocusAircraftTab("N8712L", {
@@ -265,20 +252,12 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
 
     // Set HELP + mixed-case reason via AIRCRAFT STATUS MODAL
     openAircraftStatusModal(acId);
-    const greenChoice = document.querySelector<HTMLButtonElement>(
-      '[data-status-choice="GREEN"]'
-    )!;
+    const greenChoice = document.querySelector<HTMLButtonElement>('[data-status-choice="GREEN"]')!;
     expect(greenChoice.textContent?.trim()).toBe("NORMAL");
-    const helpBtn = document.querySelector<HTMLButtonElement>(
-      '[data-status-choice="HELP"]'
-    )!;
-    const reasonInput = document.querySelector<HTMLInputElement>(
-      "#inp-ac-status-reason"
-    )!;
+    const helpBtn = document.querySelector<HTMLButtonElement>('[data-status-choice="HELP"]')!;
+    const reasonInput = document.querySelector<HTMLInputElement>("#inp-ac-status-reason")!;
     expect(reasonInput.placeholder).toBe("E.G., WAITING ON PART");
-    const saveBtn = document.querySelector<HTMLButtonElement>(
-      "#btn-ac-status-save"
-    )!;
+    const saveBtn = document.querySelector<HTMLButtonElement>("#btn-ac-status-save")!;
 
     helpBtn.click();
     reasonInput.value = "Waiting on part";
@@ -291,19 +270,13 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
 
     // Reopen AIRCRAFT STATUS MODAL -> tapping NORMAL immediately clears reason input
     openAircraftStatusModal(acId);
-    const greenBtn = document.querySelector<HTMLButtonElement>(
-      '[data-status-choice="GREEN"]'
-    )!;
-    const modalInput2 = document.querySelector<HTMLInputElement>(
-      "#inp-ac-status-reason"
-    )!;
+    const greenBtn = document.querySelector<HTMLButtonElement>('[data-status-choice="GREEN"]')!;
+    const modalInput2 = document.querySelector<HTMLInputElement>("#inp-ac-status-reason")!;
     expect(modalInput2.value).toBe("Waiting on part");
     greenBtn.click();
     expect(modalInput2.value).toBe("");
     expect(modalInput2.disabled).toBe(true);
-    document
-      .querySelector<HTMLButtonElement>("#btn-ac-status-save")!
-      .click();
+    document.querySelector<HTMLButtonElement>("#btn-ac-status-save")!.click();
     await new Promise((r) => setTimeout(r, 15));
 
     const reopenedTabs = await initAircraftStore();
@@ -337,9 +310,9 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     // Switching to GRP_BRAVO purges GRP_ALPHA live_board:* entries while keeping HOME NOTEPAD untouched
     await purgeCachedLiveBoards("GRP_BRAVO");
     expect(await loadCachedLiveBoardSnapshot("GRP_ALPHA", "KDAL")).toBeNull();
-    expect(
-      (await loadCachedLiveBoardSnapshot("GRP_BRAVO", "KDAL"))?.aircraft[0]?.tail
-    ).toBe("N999BB");
+    expect((await loadCachedLiveBoardSnapshot("GRP_BRAVO", "KDAL"))?.aircraft[0]?.tail).toBe(
+      "N999BB"
+    );
     expect(getHomeWorkspace().notes[0]?.text).toBe("Keep shift note safe");
   });
 
@@ -355,10 +328,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     );
     expect(flightCallsWhileLocked).toHaveLength(0);
 
-    const lockedRefresh = await refreshAircraftFlightData(
-      added.aircraft!.id,
-      true
-    );
+    const lockedRefresh = await refreshAircraftFlightData(added.aircraft!.id, true);
     expect(lockedRefresh.ok).toBe(false);
     expect(lockedRefresh.crewLocked).toBe(true);
 
@@ -525,9 +495,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
 
     expect(formatTime24(midnightCst, "America/Chicago")).toBe("00:05");
     expect(formatTime24Seconds(midnightCst, "America/Chicago")).toBe("00:05:09");
-    expect(formatIsoDateTime24(midnightCst, "America/Chicago")).toBe(
-      "2026-12-15 00:05"
-    );
+    expect(formatIsoDateTime24(midnightCst, "America/Chicago")).toBe("2026-12-15 00:05");
     expect(formatQuickPingLocalTimestamp(midnightCst, "KDAL")).toBe("00:05:09");
 
     // Left Rail RAIL CLOCK preserves UTC MM/DD + HH:MMZ strictly
@@ -606,9 +574,7 @@ describe("Build Queue #14 — Client LIVE BOARD Sorting, Cache Isolation, Status
     widget.refresh();
     expect(widget.cardEl.classList.contains("dl-full-bleed")).toBe(true);
     expect(widget.cardEl.classList.contains("card")).toBe(false);
-    expect(
-      widget.cardEl.querySelector(".note-row .note-meta")?.textContent
-    ).toBe("15:42");
+    expect(widget.cardEl.querySelector(".note-row .note-meta")?.textContent).toBe("15:42");
     widget.destroy();
   });
 });

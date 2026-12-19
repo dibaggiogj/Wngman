@@ -163,7 +163,9 @@ export async function authorMetroLineV1PackInStudio(
   await expect(page.locator("#studio-task-door-mismatch-preview")).toBeVisible();
   await expect(page.locator("#studio-task-door-mismatch-preview")).toContainText("737-800");
   await page.click("#btn-studio-add-cowl-step");
-  await expect(page.locator("#studio-task-cowl-steps .studio-fleet-mismatch-flag")).toContainText("737-800");
+  await expect(page.locator("#studio-task-cowl-steps .studio-fleet-mismatch-flag")).toContainText(
+    "737-800"
+  );
 
   // Scope task to 737-800 -> fleet mismatch warning resolves cleanly
   await page
@@ -265,7 +267,9 @@ export async function authorMetroLineV1PackInStudio(
   await v1DraftDlPromise;
   await page.click("#btn-studio-proceed-to-audit");
 
-  const auditCount = await page.locator("#studio-review-queue-list .studio-review-queue-row").count();
+  const auditCount = await page
+    .locator("#studio-review-queue-list .studio-review-queue-row")
+    .count();
   for (let i = 0; i < auditCount; i += 1) {
     await page.locator("#studio-review-queue-list .studio-review-queue-row").nth(i).click();
     await page.click("#btn-studio-review-inspector-mark");
@@ -283,13 +287,18 @@ export async function authorMetroLineV1PackInStudio(
 
   await page.click("#btn-studio-audit-go-publish");
   await page.fill("#inp-studio-flyer-station-header", "kdfw line maintenance");
-  await page.fill("#inp-studio-flyer-pack-url", "https://packs.example.com/releases/metro-line-std.zip");
+  await page.fill(
+    "#inp-studio-flyer-pack-url",
+    "https://packs.example.com/releases/metro-line-std.zip"
+  );
   await expect(page.locator("#studio-flyer-step-1")).toBeVisible();
   await expect(page.locator("#studio-flyer-step-2")).toHaveCount(0);
 
   const crewQrPayload = buildValidDlCrew1Payload();
   await page.fill("#inp-studio-flyer-crew-qr", crewQrPayload);
-  await expect(page.locator("#studio-flyer-volatile-notice")).toHaveText("NOT SAVED TO FOLDER OR .ZIP");
+  await expect(page.locator("#studio-flyer-volatile-notice")).toHaveText(
+    "NOT SAVED TO FOLDER OR .ZIP"
+  );
   await expect(page.locator("#studio-flyer-step-2")).toBeVisible();
 
   // Assert 0 DLCREW1: / auth keys anywhere inside compiled v1 .zip bytes

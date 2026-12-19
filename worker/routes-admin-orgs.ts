@@ -12,11 +12,7 @@ import {
   resolvePortalOriginBase,
   sendTransactionalEmail
 } from "./email-sender";
-import {
-  errorJson,
-  jsonResponse,
-  type WorkerEnv
-} from "./types";
+import { errorJson, jsonResponse, type WorkerEnv } from "./types";
 
 async function relayDoFailure(
   doRes: Response,
@@ -124,7 +120,10 @@ export async function handleAdminOrgSubroutes(params: {
 
   if (subInvite === "sso-break-glass" && request.method === "POST") {
     const raw = await request.json().catch(() => ({}));
-    const parsed = z.object({}).strict().safeParse(raw ?? {});
+    const parsed = z
+      .object({})
+      .strict()
+      .safeParse(raw ?? {});
     if (!parsed.success) {
       return errorJson("INVALID SSO BREAK-GLASS PAYLOAD", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
@@ -218,14 +217,11 @@ export async function handleAdminOrgSubroutes(params: {
     if (!parsed.success) {
       return errorJson("INVALID BREAK-GLASS ACTION", "BAD_REQUEST", 400, request, env.APP_ENV);
     }
-    const r = await stub.fetch(
-      `https://internal/admin-orgs/${orgId}/users/${resetUserId}/reset`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: parsed.data.action, ownerEmail })
-      }
-    );
+    const r = await stub.fetch(`https://internal/admin-orgs/${orgId}/users/${resetUserId}/reset`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: parsed.data.action, ownerEmail })
+    });
     if (!r.ok) {
       return relayDoFailure(r, "BREAK-GLASS USER ACTION FAILED", request, env.APP_ENV);
     }

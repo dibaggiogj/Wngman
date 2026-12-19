@@ -9,9 +9,7 @@ import {
 export type ApiAuthMode = "public" | "crew" | "admin" | "portal";
 
 export interface SafeParseSchema<T> {
-  safeParse(
-    input: unknown
-  ): { success: true; data: T } | { success: false; error: unknown };
+  safeParse(input: unknown): { success: true; data: T } | { success: false; error: unknown };
 }
 
 export interface ApiRequestOptions<T> {
@@ -44,12 +42,7 @@ export class ApiError extends Error {
   public readonly status: number;
   public readonly retryable: boolean;
 
-  public constructor(
-    message: string,
-    code: string,
-    status = 0,
-    retryable = false
-  ) {
+  public constructor(message: string, code: string, status = 0, retryable = false) {
     super(message);
     this.name = "ApiError";
     this.code = code;
@@ -72,9 +65,7 @@ function assertSameOriginPath(path: string, requireApiPrefix: boolean): string {
     blockExternal();
   }
   const baseOrigin =
-    typeof window !== "undefined" &&
-    window.location?.origin &&
-    window.location.origin !== "null"
+    typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
       ? window.location.origin
       : "https://downlockhud.app";
   let resolved: URL;
@@ -128,10 +119,7 @@ function createTimedSignal(
   };
 }
 
-async function executeJsonRequest<T>(
-  safePath: string,
-  options: ApiRequestOptions<T>
-): Promise<T> {
+async function executeJsonRequest<T>(safePath: string, options: ApiRequestOptions<T>): Promise<T> {
   const scope = options.diagnosticScope ?? "HTTP";
   const method = options.method ?? "GET";
   const auth = options.auth ?? "public";
@@ -150,9 +138,24 @@ async function executeJsonRequest<T>(
   }
 
   const authMap = {
-    crew: [authProviders.getCrewToken, "X-DownLock-Crew-Token", "CREW INVITE REQUIRED", "CREW_TOKEN_MISSING"],
-    admin: [authProviders.getAdminToken, "X-DownLock-Admin-Token", "ADMIN UNLOCK REQUIRED", "ADMIN_TOKEN_MISSING"],
-    portal: [authProviders.getPortalToken, "X-DownLock-Portal-Token", "PORTAL SIGN-IN REQUIRED", "PORTAL_TOKEN_MISSING"]
+    crew: [
+      authProviders.getCrewToken,
+      "X-DownLock-Crew-Token",
+      "CREW INVITE REQUIRED",
+      "CREW_TOKEN_MISSING"
+    ],
+    admin: [
+      authProviders.getAdminToken,
+      "X-DownLock-Admin-Token",
+      "ADMIN UNLOCK REQUIRED",
+      "ADMIN_TOKEN_MISSING"
+    ],
+    portal: [
+      authProviders.getPortalToken,
+      "X-DownLock-Portal-Token",
+      "PORTAL SIGN-IN REQUIRED",
+      "PORTAL_TOKEN_MISSING"
+    ]
   } as const;
   if (auth !== "public") {
     const [getter, hdr, msg, errCode] = authMap[auth];
@@ -297,18 +300,12 @@ async function executeJsonRequest<T>(
       throw err;
     }
     const isAbort =
-      err instanceof DOMException &&
-      (err.name === "TimeoutError" || err.name === "AbortError");
+      err instanceof DOMException && (err.name === "TimeoutError" || err.name === "AbortError");
     const code = isAbort ? "FETCH_TIMEOUT" : "NETWORK_OFFLINE";
     const elapsedMs = Math.max(0, Date.now() - startedAt);
     recordBreadcrumb(`HTTP:${method} ${normPath} -> ${code} (${elapsedMs}ms)`);
     recordDiagnosticError(scope, code);
-    throw new ApiError(
-      isAbort ? "REQUEST TIMED OUT" : "OFFLINE OR UNREACHABLE",
-      code,
-      0,
-      true
-    );
+    throw new ApiError(isAbort ? "REQUEST TIMED OUT" : "OFFLINE OR UNREACHABLE", code, 0, true);
   } finally {
     cleanup();
   }

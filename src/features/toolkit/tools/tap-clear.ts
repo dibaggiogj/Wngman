@@ -21,7 +21,12 @@ export function renderTool(bodyEl: HTMLElement): void {
   const getOptionsForSystem = (sys: ThreadSystem) =>
     THREAD_CATALOG.filter((t) => t.system === sys).map((t) => ({ value: t.id, label: t.label }));
 
-  const sizeField = selFld("sel-tap-thread-size", "THREAD SIZE & PITCH", getOptionsForSystem("imperial"), "1/4-20");
+  const sizeField = selFld(
+    "sel-tap-thread-size",
+    "THREAD SIZE & PITCH",
+    getOptionsForSystem("imperial"),
+    "1/4-20"
+  );
 
   const rebuildSelect = (nextSys: ThreadSystem, defaultId: string): void => {
     sizeField.selectEl.replaceChildren();
@@ -36,7 +41,7 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const sysTabs = createSegmentedPillBar<ThreadSystem>(
     [
-      { value: "imperial", label: "UNC / UNF (#4\u20131\")", id: "btn-tap-sys-imperial" },
+      { value: "imperial", label: 'UNC / UNF (#4\u20131")', id: "btn-tap-sys-imperial" },
       { value: "metric", label: "METRIC (M3\u2013M16)", id: "btn-tap-sys-metric" }
     ],
     system,
@@ -65,12 +70,19 @@ export function renderTool(bodyEl: HTMLElement): void {
 
   const fmtIn = (v: number): string => `${formatFixedLeadingZero(v, 4)}"`;
   const fmtMm = (v: number): string => `${formatFixedLeadingZero(v, 2)} MM`;
-  const fmtBit = (b: Pick<StandardDrillBit, "label" | "decimalIn" | "mm">, metric: boolean, sep: string): string =>
-    metric ? `${b.label} (${fmtIn(b.decimalIn)})` : `${b.label} ${sep} ${fmtIn(b.decimalIn)} (${fmtMm(b.mm)})`;
+  const fmtBit = (
+    b: Pick<StandardDrillBit, "label" | "decimalIn" | "mm">,
+    metric: boolean,
+    sep: string
+  ): string =>
+    metric
+      ? `${b.label} (${fmtIn(b.decimalIn)})`
+      : `${b.label} ${sep} ${fmtIn(b.decimalIn)} (${fmtMm(b.mm)})`;
 
   const recalc = (): void => {
     const res = calculateTapAndClearance(sizeField.selectEl.value, toughMaterial);
-    if (!res) return shell.setOutput({ label: "SELECT THREAD SIZE", primary: "---", state: "idle" });
+    if (!res)
+      return shell.setOutput({ label: "SELECT THREAD SIZE", primary: "---", state: "idle" });
 
     const d = res.recommendedDrill;
     const isMetric = res.thread.system === "metric";
@@ -79,10 +91,15 @@ export function renderTool(bodyEl: HTMLElement): void {
       primary: fmtBit(d, isMetric, "\u2014"),
       copyText: d.label,
       secondary: [
-        { label: "ACTUAL ENGAGEMENT", value: `${formatFixedLeadingZero(res.actualEngagementPct, 1)}% (TARGET ${res.targetEngagementPct}%)` },
+        {
+          label: "ACTUAL ENGAGEMENT",
+          value: `${formatFixedLeadingZero(res.actualEngagementPct, 1)}% (TARGET ${res.targetEngagementPct}%)`
+        },
         {
           label: "IDEAL TAP BORE",
-          value: isMetric ? `${fmtMm(res.idealTapDrillMm)} (${fmtIn(res.idealTapDrillIn)})` : `${fmtIn(res.idealTapDrillIn)} (${fmtMm(res.idealTapDrillMm)})`
+          value: isMetric
+            ? `${fmtMm(res.idealTapDrillMm)} (${fmtIn(res.idealTapDrillIn)})`
+            : `${fmtIn(res.idealTapDrillIn)} (${fmtMm(res.idealTapDrillMm)})`
         },
         { label: "CLOSE-FIT CLEARANCE", value: fmtBit(res.closeFit, isMetric, "\u2022") },
         { label: "FREE-FIT CLEARANCE", value: fmtBit(res.freeFit, isMetric, "\u2022") }

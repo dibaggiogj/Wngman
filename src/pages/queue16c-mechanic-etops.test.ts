@@ -15,11 +15,7 @@ import {
   verifyAllAircraftCowlsDoors,
   verifyAllAircraftLoto
 } from "@entities/aircraft/store";
-import {
-  getQuickRefDocsForFleet,
-  initDocsStore,
-  saveTextCardDocument
-} from "@entities/docs/store";
+import { getQuickRefDocsForFleet, initDocsStore, saveTextCardDocument } from "@entities/docs/store";
 import {
   saveKnownTailPreferences,
   searchTailsUnified,
@@ -40,11 +36,7 @@ import {
   isProfileUnlocked,
   updateProfile
 } from "@entities/profile/store";
-import {
-  getTasksForAircraftFleet,
-  initTasksStore,
-  saveTaskTemplate
-} from "@entities/tasks/store";
+import { getTasksForAircraftFleet, initTasksStore, saveTaskTemplate } from "@entities/tasks/store";
 import {
   applyCompanyPackRestore,
   applyInspectedBackup,
@@ -57,10 +49,7 @@ import { encodeTaskQrPayload } from "@features/qr-sync/qr-payloads";
 import { groupItemsByEtopsScope } from "@pages/library/library-rows";
 import { compileMasterPackZipBytes } from "@pages/studio/studio-fs";
 import { DEFAULT_ETOPS_ATA_PRESET } from "@pages/studio/studio-schemas";
-import {
-  createBlankStudioPack,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import { createBlankStudioPack, type StudioWorkspacePack } from "@pages/studio/studio-state";
 
 function makeTestCompanyPack(params: {
   readonly packId?: string;
@@ -253,11 +242,7 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     expect(inspectedV1.kind).toBe("company_pack_zip");
 
     const previewV1 = await computeCompanyPackDiffPreview(inspectedV1.companyPack!);
-    expect(previewV1.profilePreview.operatedFleets).toEqual([
-      "A350-900",
-      "737-800",
-      "737-MAX 8"
-    ]);
+    expect(previewV1.profilePreview.operatedFleets).toEqual(["A350-900", "737-800", "737-MAX 8"]);
     expect(previewV1.profilePreview.carrierFilter).toBe("AA");
     expect(previewV1.profilePreview.fleetRosterCount).toBe(4);
     expect(previewV1.profilePreview.etopsTailCount).toBe(3);
@@ -270,11 +255,7 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     expect(afterFirstRun.lastName).toBe("");
     expect(afterFirstRun.firstInitial).toBe("");
     expect(afterFirstRun.station).toBe("");
-    expect(afterFirstRun.myFleets.fleets).toEqual([
-      "A350-900",
-      "737-800",
-      "737-MAX 8"
-    ]);
+    expect(afterFirstRun.myFleets.fleets).toEqual(["A350-900", "737-800", "737-MAX 8"]);
     expect(afterFirstRun.carrierFilter).toEqual(["AA"]);
     expect(getEtopsControlVisibility()).toBe("show");
     expect(getCompanyEtopsMode()).toBe("by_tail");
@@ -363,24 +344,17 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
       etopsMode: "by_tail"
     });
     const zipBytes = await compileMasterPackZipBytes(pack);
-    const inspected = await inspectBackupFile(
-      new File([zipBytes as BlobPart], "roster.zip")
-    );
+    const inspected = await inspectBackupFile(new File([zipBytes as BlobPart], "roster.zip"));
     await applyCompanyPackRestore(inspected.companyPack!);
 
     // "891" matches N891SW in Company TAIL ROSTER (737-MAX 8, ETOPS), overrides stale FAA 737-800 TRUST entry, and partitions non-roster registry matches under OTHER CARRIERS!
     let hiddenOtherCarriers = 0;
-    const matches891 = await searchTailsUnified(
-      "891",
-      ["737-800", "737-MAX 8"],
-      false,
-      {
-        carrierFilter: ["WN"],
-        onHiddenCarrierCount: (cnt) => {
-          hiddenOtherCarriers = cnt;
-        }
+    const matches891 = await searchTailsUnified("891", ["737-800", "737-MAX 8"], false, {
+      carrierFilter: ["WN"],
+      onHiddenCarrierCount: (cnt) => {
+        hiddenOtherCarriers = cnt;
       }
-    );
+    });
     expect(matches891.map((m) => m.tail)).toEqual(["N891SW"]);
     expect(hiddenOtherCarriers).toBeGreaterThan(0);
     expect(matches891[0]?.isCompanyRoster).toBe(true);
@@ -388,16 +362,11 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     expect(matches891[0]?.fleet).toBe("737-MAX 8");
     expect(matches891[0]?.etopsRemembered).toBe(true);
 
-    const expanded891 = await searchTailsUnified(
-      "891",
-      ["737-800", "737-MAX 8"],
-      false,
-      { carrierFilter: ["WN"], showAllCarriers: true }
-    );
-    expect(expanded891.map((m) => m.tail).slice(0, 2)).toEqual([
-      "N891SW",
-      "N8918Q"
-    ]);
+    const expanded891 = await searchTailsUnified("891", ["737-800", "737-MAX 8"], false, {
+      carrierFilter: ["WN"],
+      showAllCarriers: true
+    });
+    expect(expanded891.map((m) => m.tail).slice(0, 2)).toEqual(["N891SW", "N8918Q"]);
     expect(expanded891[1]?.isCompanyRoster).toBeFalsy();
     expect(expanded891[1]?.tier).toBe(3);
 
@@ -421,24 +390,29 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
   });
 
   it("auto-filters QUICK REF & Aircraft TASKS by tail ETOPS status, groups LIBRARY by SORT: ETOPS, and runs live ETOPS SIGNIFICANT lifecycle with _ETOPS_SIG stripping and echo protection", async () => {
-    await Promise.all([initLotoConfigStore(), initDocsStore(), initTasksStore(), initAircraftStore()]);
+    await Promise.all([
+      initLotoConfigStore(),
+      initDocsStore(),
+      initTasksStore(),
+      initAircraftStore()
+    ]);
     const pack = makeTestCompanyPack({
       companyFleets: ["737-MAX 8"],
       etopsMode: "by_tail"
     });
     const zipBytes = await compileMasterPackZipBytes(pack);
-    const inspected = await inspectBackupFile(
-      new File([zipBytes as BlobPart], "etops-sig.zip")
-    );
+    const inspected = await inspectBackupFile(new File([zipBytes as BlobPart], "etops-sig.zip"));
     await applyCompanyPackRestore(inspected.companyPack!);
 
     // QUICK REF & Aircraft TASKS auto-filtering
-    expect(
-      getQuickRefDocsForFleet("737-MAX 8", "", true).map((d) => d.title)
-    ).toEqual(["ETOPS FUEL CROSSFEED CHECK", "IDG OIL SERVICING LIMITS"]);
-    expect(
-      getQuickRefDocsForFleet("737-MAX 8", "", false).map((d) => d.title)
-    ).toEqual(["DOMESTIC TURN FLUID CHECK", "IDG OIL SERVICING LIMITS"]);
+    expect(getQuickRefDocsForFleet("737-MAX 8", "", true).map((d) => d.title)).toEqual([
+      "ETOPS FUEL CROSSFEED CHECK",
+      "IDG OIL SERVICING LIMITS"
+    ]);
+    expect(getQuickRefDocsForFleet("737-MAX 8", "", false).map((d) => d.title)).toEqual([
+      "DOMESTIC TURN FLUID CHECK",
+      "IDG OIL SERVICING LIMITS"
+    ]);
 
     const etopsTasks = getTasksForAircraftFleet("737-MAX 8", "", true);
     expect(etopsTasks.map((t) => t.title)).toEqual([
@@ -452,15 +426,8 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     ]);
 
     // LIBRARY SORT: ETOPS grouping order
-    const grouped = groupItemsByEtopsScope(
-      [...etopsTasks, nonEtopsTasks[1]!],
-      (t) => t.etopsScope
-    );
-    expect(grouped.map(([hdr]) => hdr)).toEqual([
-      "ETOPS ONLY",
-      "NON-ETOPS ONLY",
-      "ALL AIRCRAFT"
-    ]);
+    const grouped = groupItemsByEtopsScope([...etopsTasks, nonEtopsTasks[1]!], (t) => t.etopsScope);
+    expect(grouped.map(([hdr]) => hdr)).toEqual(["ETOPS ONLY", "NON-ETOPS ONLY", "ALL AIRCRAFT"]);
 
     // Open ETOPS tail C-FGDT and apply shared ATA-79 ETOPS SIGNIFICANT task
     const opened = await openOrFocusAircraftTab("C-FGDT", {
@@ -475,9 +442,7 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     expect(isAircraftEtopsSignificantPulsing(acId)).toBe(true);
     expect(ac.loto[0]?.etopsSignificant).toBe(true);
     expect(ac.loto[0]?.custom._ETOPS_SIG).toBe("1");
-    expect(stripInternalLotoCustomEntries(ac.loto[0]?.custom)).toEqual([
-      ["TAG #", "RED-01"]
-    ]);
+    expect(stripInternalLotoCustomEntries(ac.loto[0]?.custom)).toEqual([["TAG #", "RED-01"]]);
 
     // Task QR encoder also strips any internal _ETOPS_SIG key
     const savedWithInternal = await saveTaskTemplate({
@@ -534,28 +499,22 @@ describe("Queue #16C.2 — Pre-Lock Pack Onboarding, Priority-1 Roster Lookup, E
     });
     expect(nonEtopsOpen.aircraft?.etops).toBe(false);
     await applyTaskTemplateToAircraft(nonEtopsOpen.aircraft!.id, sigTask);
-    expect(
-      hasActiveAircraftEtopsSignificantItems(
-        getAircraftById(nonEtopsOpen.aircraft!.id)
-      )
-    ).toBe(false);
+    expect(hasActiveAircraftEtopsSignificantItems(getAircraftById(nonEtopsOpen.aircraft!.id))).toBe(
+      false
+    );
 
     // Overriding an ETOPS tail with open ETOPS SIGNIFICANT items to NON-ETOPS immediately suppresses indicator
     const secondEtops = await openOrFocusAircraftTab("9V-SMA", {
       autoFetchFlight: false
     });
     await applyTaskTemplateToAircraft(secondEtops.aircraft!.id, sigTask);
-    expect(
-      hasActiveAircraftEtopsSignificantItems(
-        getAircraftById(secondEtops.aircraft!.id)
-      )
-    ).toBe(true);
+    expect(hasActiveAircraftEtopsSignificantItems(getAircraftById(secondEtops.aircraft!.id))).toBe(
+      true
+    );
     await toggleAircraftEtops(secondEtops.aircraft!.id);
-    expect(
-      hasActiveAircraftEtopsSignificantItems(
-        getAircraftById(secondEtops.aircraft!.id)
-      )
-    ).toBe(false);
+    expect(hasActiveAircraftEtopsSignificantItems(getAircraftById(secondEtops.aircraft!.id))).toBe(
+      false
+    );
 
     // Workspace backup round-trip preserves Company TAIL ROSTER & ETOPS prefs
     const backupJson = JSON.stringify(buildWorkspaceBackupPayload());

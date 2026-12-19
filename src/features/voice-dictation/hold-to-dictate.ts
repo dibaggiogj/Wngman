@@ -30,10 +30,7 @@ import { mergeSpeechSegments } from "@features/voice-dictation/speech-segments";
 import { recordDiagnosticError } from "@shared/lib/diagnostics";
 import { onAppEvent } from "@shared/lib/events";
 import { detectDevicePlatform } from "@shared/lib/format";
-import {
-  armHoldGhostClickShield,
-  bindDomListeners
-} from "@shared/ui/hold-action";
+import { armHoldGhostClickShield, bindDomListeners } from "@shared/ui/hold-action";
 import { showToast } from "@shared/ui/toast-modal";
 
 export {
@@ -68,8 +65,7 @@ export function resetVoiceDictationStateForTests(): void {
 
 export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   const { button, idleLabel, context } = options;
-  const recordingLabel =
-    options.recordingLabel ?? "LISTENING — RELEASE TO REVIEW...";
+  const recordingLabel = options.recordingLabel ?? "LISTENING — RELEASE TO REVIEW...";
   const platform = detectDevicePlatform();
   const audioGuard = createLocalAudioPauseGuard();
 
@@ -128,9 +124,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     if (!isHolding && !isFinalizing) return;
     button.classList.add("recording");
     button.classList.toggle("is-cancel-armed", dragState.isSlideCancelArmed);
-    setButtonLabel(
-      dragState.isSlideCancelArmed ? CANCEL_PROMPT_TEXT : recordingLabel
-    );
+    setButtonLabel(dragState.isSlideCancelArmed ? CANCEL_PROMPT_TEXT : recordingLabel);
     if (isHolding) {
       hudHandle?.updateLiveState(latestPreviewText, dragState.isSlideCancelArmed);
     }
@@ -207,9 +201,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   const matchesActivePtr = (ev: PointerEvent): boolean =>
-    activePointerId === null ||
-    ev.pointerId === undefined ||
-    ev.pointerId === activePointerId;
+    activePointerId === null || ev.pointerId === undefined || ev.pointerId === activePointerId;
 
   function onPointerMove(ev: PointerEvent): void {
     if (!isHolding || !matchesActivePtr(ev)) return;
@@ -241,10 +233,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
     latestPreviewText = "";
     finalizedCommitted = false;
 
-    if (
-      ev.pointerId !== undefined &&
-      typeof button.setPointerCapture === "function"
-    ) {
+    if (ev.pointerId !== undefined && typeof button.setPointerCapture === "function") {
       try {
         button.setPointerCapture(ev.pointerId);
       } catch {
@@ -283,10 +272,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
         const preview = normalizeMxTranscript(latestRawTranscript, context);
         if (preview) {
           latestPreviewText = preview;
-          hudHandle?.updateLiveState(
-            latestPreviewText,
-            dragState.isSlideCancelArmed
-          );
+          hudHandle?.updateLiveState(latestPreviewText, dragState.isSlideCancelArmed);
           options.onPartialTranscript?.(preview);
         }
       };
@@ -334,10 +320,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
             if (activeRec !== rec) return;
             recordDiagnosticError("SPEECH", "STARTUP_TIMEOUT");
             abortSessionCleanly(true);
-            showToast(
-              "VOICE CAPTURE TIMED OUT — RELEASE AND TRY AGAIN",
-              "info"
-            );
+            showToast("VOICE CAPTURE TIMED OUT — RELEASE AND TRY AGAIN", "info");
           }, SPEECH_STARTUP_WATCHDOG_MS);
         }
         rec.start();
@@ -445,10 +428,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   };
 
   const onVisibilityChange = (): void => {
-    if (
-      document.visibilityState === "hidden" &&
-      (isHolding || isFinalizing || activeRec)
-    ) {
+    if (document.visibilityState === "hidden" && (isHolding || isFinalizing || activeRec)) {
       abortSessionCleanly(true);
     }
   };
@@ -458,11 +438,7 @@ export function bindHoldToDictate(options: HoldToDictateOptions): () => void {
   });
 
   let disconnectObserver: MutationObserver | null = null;
-  if (
-    typeof MutationObserver !== "undefined" &&
-    typeof document !== "undefined" &&
-    document.body
-  ) {
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.body) {
     disconnectObserver = new MutationObserver(() => {
       if ((isHolding || isFinalizing || activeRec) && !button.isConnected) {
         abortSessionCleanly(true);

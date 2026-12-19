@@ -10,9 +10,7 @@ import type { LocalPhotoMeta } from "@entities/home-workspace/store";
 
 let mediaAdapter: StagedUndoStoreAdapter | null = null;
 
-export function bindAircraftMediaStoreAdapter(
-  adapter: StagedUndoStoreAdapter
-): void {
+export function bindAircraftMediaStoreAdapter(adapter: StagedUndoStoreAdapter): void {
   mediaAdapter = adapter;
 }
 
@@ -54,7 +52,9 @@ export async function readAircraftPhotoBlob(
   aircraftId: string,
   photoId: string
 ): Promise<Blob | null> {
-  const meta = getMediaAdapter().getById(aircraftId)?.photos.find((p) => p.id === photoId);
+  const meta = getMediaAdapter()
+    .getById(aircraftId)
+    ?.photos.find((p) => p.id === photoId);
   return meta ? readAircraftPhotoBinaryBlob(meta) : null;
 }
 
@@ -70,7 +70,14 @@ export async function updateAircraftPhotoBlob(
   const ac = getById(aircraftId);
   const existing = ac?.photos.find((p) => p.id === photoId);
   if (!ac || !existing) return null;
-  const updated = await overwriteAircraftPhotoBinary(ac.id, existing, blob, width, height, mimeType);
+  const updated = await overwriteAircraftPhotoBinary(
+    ac.id,
+    existing,
+    blob,
+    width,
+    height,
+    mimeType
+  );
   const changedPath = updated.opfsPath !== existing.opfsPath;
   const saved = await persistTab(
     aircraftId,
@@ -93,10 +100,7 @@ export async function updateAircraftPhotoBlob(
   return updated;
 }
 
-export async function deleteAircraftPhoto(
-  aircraftId: string,
-  photoId: string
-): Promise<void> {
+export async function deleteAircraftPhoto(aircraftId: string, photoId: string): Promise<void> {
   const { getById, persistTab } = getMediaAdapter();
   const ac = getById(aircraftId);
   const meta = ac?.photos.find((p) => p.id === photoId);
@@ -114,9 +118,7 @@ export async function deleteAircraftPhoto(
   );
 }
 
-export async function clearAircraftNotepadAndPhotos(
-  aircraftId: string
-): Promise<void> {
+export async function clearAircraftNotepadAndPhotos(aircraftId: string): Promise<void> {
   const { getById, persistTab } = getMediaAdapter();
   const ac = getById(aircraftId);
   if (!ac) return;

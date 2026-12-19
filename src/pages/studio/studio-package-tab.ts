@@ -1,7 +1,4 @@
-import {
-  MAX_RELEASE_NOTES_LEN,
-  snapshotFromStudioPack
-} from "@pages/studio/studio-changelog";
+import { MAX_RELEASE_NOTES_LEN, snapshotFromStudioPack } from "@pages/studio/studio-changelog";
 import { openStudioReleaseHistoryModal } from "@pages/studio/studio-changes-modals";
 import { computeStudioReviewDiff } from "@pages/studio/studio-diff-engine";
 import { readStudioChangelogArchive } from "@pages/studio/studio-fs";
@@ -88,12 +85,7 @@ export function renderStudioPackageTab(
     )
   );
 
-  const versionInput = studioTextInput(
-    "inp-studio-pack-version",
-    32,
-    "YYYY.MM.DD",
-    pack.version
-  );
+  const versionInput = studioTextInput("inp-studio-pack-version", 32, "YYYY.MM.DD", pack.version);
   identityStrip.append(
     packNameReadoutWrap,
     packIdReadoutWrap,
@@ -111,36 +103,16 @@ export function renderStudioPackageTab(
   releaseNotesArea.placeholder = "1–3 LINE SUMMARY OF WHAT CHANGED FOR MECHANICS";
   releaseNotesArea.value = getStudioReleaseNotesDraft();
 
-  const summaryHost = studioEl(
-    "div",
-    "studio-divided-list",
-    undefined,
-    "studio-compile-summary"
-  );
+  const summaryHost = studioEl("div", "studio-divided-list", undefined, "studio-compile-summary");
   const deltaReadoutHost = studioEl(
     "div",
     "studio-publish-review-bar",
     undefined,
     "studio-package-delta-bar"
   );
-  const qaActionsRow = studioEl(
-    "div",
-    "studio-action-bar",
-    undefined,
-    "studio-package-qa-actions"
-  );
-  const flagsHost = studioEl(
-    "div",
-    "studio-detail-pane",
-    undefined,
-    "studio-compile-flags"
-  );
-  const nextStepHost = studioEl(
-    "div",
-    "studio-detail-pane",
-    undefined,
-    "studio-package-next-step"
-  );
+  const qaActionsRow = studioEl("div", "studio-action-bar", undefined, "studio-package-qa-actions");
+  const flagsHost = studioEl("div", "studio-detail-pane", undefined, "studio-compile-flags");
+  const nextStepHost = studioEl("div", "studio-detail-pane", undefined, "studio-package-next-step");
 
   const compileBtn = studioEl(
     "button",
@@ -149,15 +121,11 @@ export function renderStudioPackageTab(
     "btn-studio-download-zip"
   );
   compileBtn.type = "button";
-  compileBtn.append(
-    createUiIcon("save"),
-    document.createTextNode("COMPILE MASTER PACK (.ZIP)")
-  );
+  compileBtn.append(createUiIcon("save"), document.createTextNode("COMPILE MASTER PACK (.ZIP)"));
 
   const syncCandidateStageDom = (): void => {
     const st = getStudioState();
-    const isCompiledReady =
-      st.pipelineStage !== "editing" && Boolean(st.compiledCandidateFileName);
+    const isCompiledReady = st.pipelineStage !== "editing" && Boolean(st.compiledCandidateFileName);
     compileBtn.className = isCompiledReady
       ? "btn-secondary btn-with-icon"
       : "btn-primary btn-with-icon";
@@ -215,10 +183,7 @@ export function renderStudioPackageTab(
           : "NONE SELECTED";
     summaryHost.append(
       buildSummaryRow("RELEASE ARCHIVE", s.releaseFileName),
-      buildSummaryRow(
-        "ARCHIVE SIZE",
-        `${formatArchiveMegabytes(s.totalBinaryBytes)} / 150.00 MB`
-      ),
+      buildSummaryRow("ARCHIVE SIZE", `${formatArchiveMegabytes(s.totalBinaryBytes)} / 150.00 MB`),
       buildSummaryRow("COMPANY PROFILE", profileLabel),
       s.etopsMode === "by_tail"
         ? buildSummaryRow(
@@ -231,10 +196,7 @@ export function renderStudioPackageTab(
         `${s.foldersCount} FOLDERS • ${s.pdfImageDocsCount} PDF / IMAGES • ${s.quickRefCardsCount} CARDS`
       ),
       buildSummaryRow("TASKS", `${s.tasksCount} TASKS`),
-      buildSummaryRow(
-        "CUSTOM LOTO & DOORS",
-        `${s.customLotoItemsCount} CUSTOM ITEMS`
-      ),
+      buildSummaryRow("CUSTOM LOTO & DOORS", `${s.customLotoItemsCount} CUSTOM ITEMS`),
       buildSummaryRow(
         "PHONE & HTTPS LINKS",
         `${s.phoneCount} CONTACTS • ${s.linksCount} LINKS (${s.categoriesCount} CATEGORIES)`
@@ -266,10 +228,7 @@ export function renderStudioPackageTab(
       )
     );
 
-    if (
-      (pack.changelogEntries ?? []).length > 0 ||
-      (pack.knownArchiveCount ?? 0) > 0
-    ) {
+    if ((pack.changelogEntries ?? []).length > 0 || (pack.knownArchiveCount ?? 0) > 0) {
       qaActionsRow.appendChild(
         studioBtn(
           "RELEASE HISTORY",
@@ -287,18 +246,12 @@ export function renderStudioPackageTab(
     flagsHost.textContent = "";
     for (const warn of s.warnings) {
       const flag = studioEl("div", "studio-fleet-mismatch-flag");
-      flag.append(
-        createStatusSilhouette("caution"),
-        document.createTextNode(warn)
-      );
+      flag.append(createStatusSilhouette("caution"), document.createTextNode(warn));
       flagsHost.appendChild(flag);
     }
     for (const err of s.errors) {
       const flag = studioEl("div", "studio-inline-error-flag");
-      flag.append(
-        createStatusSilhouette("warning"),
-        document.createTextNode(err)
-      );
+      flag.append(createStatusSilhouette("warning"), document.createTextNode(err));
       flagsHost.appendChild(flag);
     }
 
@@ -352,11 +305,7 @@ export function renderStudioPackageTab(
   packagePane.append(
     headBar,
     identityStrip,
-    buildStudioLabeledField(
-      "RELEASE NOTES",
-      releaseNotesArea.id,
-      releaseNotesArea
-    ),
+    buildStudioLabeledField("RELEASE NOTES", releaseNotesArea.id, releaseNotesArea),
     summaryHost,
     deltaReadoutHost,
     qaActionsRow,

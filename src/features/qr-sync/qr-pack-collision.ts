@@ -28,7 +28,10 @@ function detachList<
   const out: TOut[] = [];
   for (const raw of incoming ?? []) {
     if (!raw || (skipBuiltIn && raw.isBuiltIn)) continue;
-    const clean = String(raw.label ?? "").trim().toUpperCase().slice(0, maxLen);
+    const clean = String(raw.label ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, maxLen);
     if (!clean) continue;
     const collides = existing.some(
       (ex) => hasCompanyPackOwnership(ex) && (ex.id === raw.id || ex.label === clean)
@@ -52,16 +55,41 @@ export async function saveQrLotoConfigAsPersonalCopy(
           ? { cbDisplayFormat: incoming.cbDisplayFormat }
           : {}),
         lotoTypes: detachList<LotoActionTypeDef, LotoActionTypeDef>(
-          incoming.lotoTypes, cur.lotoTypes, 36, "ltype", true,
-          (hit, t) => ({ ...hit, category: t.category === "cb" ? "cb" : "device", isBuiltIn: false })
+          incoming.lotoTypes,
+          cur.lotoTypes,
+          36,
+          "ltype",
+          true,
+          (hit, t) => ({
+            ...hit,
+            category: t.category === "cb" ? "cb" : "device",
+            isBuiltIn: false
+          })
         ),
         customFields: detachList<LotoCustomFieldDef, LotoCustomFieldDef>(
-          incoming.customFields, cur.customFields, 28, "lfield", false,
-          (hit, f) => ({ ...hit, placeholder: f.placeholder ?? hit.label, appliesToTypes: f.appliesToTypes ?? [] })
+          incoming.customFields,
+          cur.customFields,
+          28,
+          "lfield",
+          false,
+          (hit, f) => ({
+            ...hit,
+            placeholder: f.placeholder ?? hit.label,
+            appliesToTypes: f.appliesToTypes ?? []
+          })
         ),
         doorDefinitions: detachList<DoorCardDefinition, DoorCardDefinition>(
-          incoming.doorDefinitions, cur.doorDefinitions, 36, "door", true,
-          (hit, d) => ({ ...hit, allFleets: Boolean(d.allFleets), fleets: d.fleets ?? [], isBuiltIn: false })
+          incoming.doorDefinitions,
+          cur.doorDefinitions,
+          36,
+          "door",
+          true,
+          (hit, d) => ({
+            ...hit,
+            allFleets: Boolean(d.allFleets),
+            fleets: d.fleets ?? [],
+            isBuiltIn: false
+          })
         )
       },
       Date.now()
@@ -122,8 +150,18 @@ export function openQrCompanyCollisionModal(params: {
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const summaryEl = mkQrNode("div", "backup-preview-summary slashed-nums", undefined, "qr-company-collision-summary");
-      setTwoDisplayHeading(summaryEl, params.kindLabel, params.itemSummary || "COMPANY RECORD", " — ");
+      const summaryEl = mkQrNode(
+        "div",
+        "backup-preview-summary slashed-nums",
+        undefined,
+        "qr-company-collision-summary"
+      );
+      setTwoDisplayHeading(
+        summaryEl,
+        params.kindLabel,
+        params.itemSummary || "COMPANY RECORD",
+        " — "
+      );
 
       const copyEl = mkQrNode("p", "confirm-modal-msg");
       setNonDanglingText(
@@ -153,7 +191,11 @@ export function openQrCompanyCollisionModal(params: {
 export function openDecodedQrCollisionModal(params: {
   readonly kindLabel?: string;
   readonly itemSummary?: string;
-  readonly applyPersonalCopy: () => Promise<{ readonly ok: boolean; readonly title?: string; readonly error?: string }>;
+  readonly applyPersonalCopy: () => Promise<{
+    readonly ok: boolean;
+    readonly title?: string;
+    readonly error?: string;
+  }>;
   readonly onSavedTitle?: (title: string) => void;
 }): void {
   openQrCompanyCollisionModal({

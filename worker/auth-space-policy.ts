@@ -121,17 +121,12 @@ export async function getCachedCrewSpacePolicy(
 
   const edgeCache = getEdgeCache();
   const cacheReq = new Request(
-    buildEnvCacheUrl(
-      env.APP_ENV,
-      `space-policy/v1/${encodeURIComponent(spaceId)}`
-    )
+    buildEnvCacheUrl(env.APP_ENV, `space-policy/v1/${encodeURIComponent(spaceId)}`)
   );
   if (edgeCache) {
     const hit = await edgeCache.match(cacheReq);
     if (hit) {
-      const parsed = (await hit.json().catch(() => null)) as
-        | CompactCrewSpacePolicy
-        | null;
+      const parsed = (await hit.json().catch(() => null)) as CompactCrewSpacePolicy | null;
       if (parsed && parsed.spaceId === spaceId) {
         isolateSpacePolicyCache.set(memKey, {
           data: parsed,
@@ -219,18 +214,12 @@ export async function invalidateCrewSpacePolicyCache(
   }
   const edgeCache = getEdgeCache();
   if (edgeCache) {
-    const envs =
-      appEnv !== undefined ? [appEnv] : ["production", "staging", "dev"];
+    const envs = appEnv !== undefined ? [appEnv] : ["production", "staging", "dev"];
     await Promise.all(
       envs.map((e) =>
         edgeCache
           .delete(
-            new Request(
-              buildEnvCacheUrl(
-                e,
-                `space-policy/v1/${encodeURIComponent(spaceId)}`
-              )
-            )
+            new Request(buildEnvCacheUrl(e, `space-policy/v1/${encodeURIComponent(spaceId)}`))
           )
           .catch(() => {})
       )
@@ -320,9 +309,7 @@ export async function resolvePassActiveSpaceBinding(
   const personalStub = getCrewSpaceStub(env, `space:personal:${pass.passId}`);
   if (personalStub) {
     const res = await personalStub
-      .fetch(
-        `https://internal/active-space?passId=${encodeURIComponent(pass.passId)}`
-      )
+      .fetch(`https://internal/active-space?passId=${encodeURIComponent(pass.passId)}`)
       .then((r) =>
         r.ok
           ? (r.json() as Promise<{
@@ -338,9 +325,7 @@ export async function resolvePassActiveSpaceBinding(
       return {
         activeSpaceId: res.activeSpaceId,
         spaceType:
-          res.spaceType === "BYOP" || res.spaceType === "SPONSORED"
-            ? res.spaceType
-            : "PERSONAL",
+          res.spaceType === "BYOP" || res.spaceType === "SPONSORED" ? res.spaceType : "PERSONAL",
         spaceVer: Math.max(1, Number(res.spaceVer) || 1)
       };
     }
@@ -408,8 +393,7 @@ export async function verifyPassBearerRequest(
   }
   const verified = await verifyDownLockToken(rawToken, secret, nowMs);
   const expectedEnv = normalizeAppEnv(env.APP_ENV);
-  const deviceId =
-    typeof verified?.deviceId === "string" ? verified.deviceId.trim() : "";
+  const deviceId = typeof verified?.deviceId === "string" ? verified.deviceId.trim() : "";
   if (
     !verified ||
     verified.role !== "crew" ||
@@ -428,12 +412,7 @@ export async function verifyPassBearerRequest(
     };
   }
 
-  const inspect = await getCachedPassInspection(
-    env,
-    verified.passId,
-    deviceId,
-    nowMs
-  );
+  const inspect = await getCachedPassInspection(env, verified.passId, deviceId, nowMs);
   if (inspect.unavailable) {
     return {
       ok: false,

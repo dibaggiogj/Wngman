@@ -198,14 +198,10 @@ export function connectActiveCommsRoom(target: CommsRoomTarget): void {
   if (
     roomState.roomId === target.roomId &&
     ((activeWs &&
-      (activeWs.readyState === WebSocket.OPEN ||
-        activeWs.readyState === WebSocket.CONNECTING)) ||
+      (activeWs.readyState === WebSocket.OPEN || activeWs.readyState === WebSocket.CONNECTING)) ||
       roomState.connecting)
   ) {
-    void markRoomRead(
-      target.roomId,
-      getRoomSummaryStatus(target.roomId).lastMsgTs || undefined
-    );
+    void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
     broadcastHubRailBadges(viewedRoomId(), roomState.roomId);
     notifyCommsUiListeners();
     return;
@@ -290,10 +286,7 @@ export function connectActiveCommsRoom(target: CommsRoomTarget): void {
       roomState = { ...roomState, connected: true, connecting: false };
       recordWebSocketOpened();
       notifySyncUiStateChanged();
-      void markRoomRead(
-        target.roomId,
-        getRoomSummaryStatus(target.roomId).lastMsgTs || undefined
-      );
+      void markRoomRead(target.roomId, getRoomSummaryStatus(target.roomId).lastMsgTs || undefined);
       sendVoiceStateToRoom();
       emitAppEvent("comms_room_changed", {
         roomId: target.roomId,
@@ -355,22 +348,13 @@ export function connectActiveCommsRoom(target: CommsRoomTarget): void {
         exitPocketLock(true);
         void leaveVoiceChannel(true);
         markRoomDisconnected();
-        showToast(
-          "ROOM AT CAPACITY (120 MAX) — TRY AGAIN SHORTLY",
-          "info",
-          TOAST_NOTICE_MS
-        );
+        showToast("ROOM AT CAPACITY (120 MAX) — TRY AGAIN SHORTLY", "info", TOAST_NOTICE_MS);
         return;
       }
 
       markRoomDisconnected();
 
-      if (
-        ev.code === 1000 ||
-        ev.code === 4000 ||
-        !roomState.roomId ||
-        !isCrewUnlocked()
-      ) {
+      if (ev.code === 1000 || ev.code === 4000 || !roomState.roomId || !isCrewUnlocked()) {
         return;
       }
       void evaluateWebSocketCloseRetry(ev.code, openedOnce).then((decision) => {
@@ -414,27 +398,15 @@ export function sendCommsChatMessage(rawText: string): boolean {
   return true;
 }
 
-const VALID_CLIENT_PING_COLORS = new Set<CommsQuickPingColor>([
-  "neutral",
-  "green",
-  "amber",
-  "red"
-]);
+const VALID_CLIENT_PING_COLORS = new Set<CommsQuickPingColor>(["neutral", "green", "amber", "red"]);
 
 /**
  * Strictly `ONLINE-ONLY`: transmits a tactical Quick-Ping immediately over an
  * open `LIVE` room WebSocket and NEVER queues offline so time-critical signals
  * (`CLEAR`, `STOP / ABORT`) cannot fire late on reconnect.
  */
-export function sendCommsQuickPing(
-  rawLabel: string,
-  color: CommsQuickPingColor
-): boolean {
-  if (
-    !roomState.connected ||
-    !activeWs ||
-    activeWs.readyState !== WebSocket.OPEN
-  ) {
+export function sendCommsQuickPing(rawLabel: string, color: CommsQuickPingColor): boolean {
+  if (!roomState.connected || !activeWs || activeWs.readyState !== WebSocket.OPEN) {
     showToast("OFFLINE — REQUIRES SIGNAL", "info");
     return false;
   }

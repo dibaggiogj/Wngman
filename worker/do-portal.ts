@@ -32,10 +32,7 @@ import {
   type PortalUserOpsContext,
   type PortalUserSqlRow
 } from "./do-portal-users";
-import {
-  generatePortalOpaqueId,
-  signCanonicalPackAuditEcdsa
-} from "./portal-crypto";
+import { generatePortalOpaqueId, signCanonicalPackAuditEcdsa } from "./portal-crypto";
 import type {
   AdminCrewGroupRecord,
   OrgStatus,
@@ -192,12 +189,17 @@ export class PortalRepo {
   }
 
   public getOrgSpaceRow(spaceId: string): OrgSpaceSqlRow | undefined {
-    return this.sql.exec<OrgSpaceSqlRow>("SELECT * FROM org_spaces WHERE space_id = ?", spaceId).toArray()[0];
+    return this.sql
+      .exec<OrgSpaceSqlRow>("SELECT * FROM org_spaces WHERE space_id = ?", spaceId)
+      .toArray()[0];
   }
 
   public listOrgSpaceRows(orgId: string): OrgSpaceSqlRow[] {
     return this.sql
-      .exec<OrgSpaceSqlRow>("SELECT * FROM org_spaces WHERE org_id = ? ORDER BY assigned_at ASC", orgId)
+      .exec<OrgSpaceSqlRow>(
+        "SELECT * FROM org_spaces WHERE org_id = ? ORDER BY assigned_at ASC",
+        orgId
+      )
       .toArray();
   }
 
@@ -257,7 +259,10 @@ export class PortalRepo {
     for (const r of this.sql.exec<OrgSqlRow>("SELECT * FROM orgs").toArray()) {
       orgsById.set(r.org_id, this.formatOrgDto(r));
     }
-    const out = new Map<string, { readonly orgStatus: OrgStatus; readonly trust: OrgTrustAnchorDto }>();
+    const out = new Map<
+      string,
+      { readonly orgStatus: OrgStatus; readonly trust: OrgTrustAnchorDto }
+    >();
     for (const sp of this.sql.exec<OrgSpaceSqlRow>("SELECT * FROM org_spaces").toArray()) {
       const org = orgsById.get(sp.org_id);
       if (org) out.set(sp.space_id, { orgStatus: org.status, trust: org.trust });
@@ -270,14 +275,24 @@ export class PortalRepo {
     deviceIdRaw: string | undefined
   ):
     | { readonly ok: true; readonly orgTrust: OrgTrustAnchorDto | null }
-    | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string } {
+    | {
+        readonly ok: false;
+        readonly status: number;
+        readonly code: string;
+        readonly error: string;
+      } {
     const groupId = groupIdRaw.trim().toUpperCase();
     const sp = this.getOrgSpaceRow(groupId);
     if (!sp) return { ok: true, orgTrust: null };
     const orgRow = this.getOrgRow(sp.org_id);
     if (!orgRow) return { ok: true, orgTrust: null };
     if (orgRow.status === "SUSPENDED") {
-      return { ok: false, status: 403, code: "CREW_GROUP_SUSPENDED", error: "ORGANIZATION CREW ACCESS SUSPENDED" };
+      return {
+        ok: false,
+        status: 403,
+        code: "CREW_GROUP_SUSPENDED",
+        error: "ORGANIZATION CREW ACCESS SUSPENDED"
+      };
     }
     if (sp.freeze_new_scans === 1) {
       const cleanDev = (deviceIdRaw ?? "").trim().slice(0, 64);
@@ -285,11 +300,20 @@ export class PortalRepo {
         cleanDev.length > 0 &&
         Boolean(
           this.sql
-            .exec<{ c: number }>("SELECT COUNT(*) as c FROM crew_group_devices WHERE group_id = ? AND device_id = ?", groupId, cleanDev)
+            .exec<{ c: number }>(
+              "SELECT COUNT(*) as c FROM crew_group_devices WHERE group_id = ? AND device_id = ?",
+              groupId,
+              cleanDev
+            )
             .toArray()[0]?.c
         );
       if (!known) {
-        return { ok: false, status: 403, code: "SPACE_NEW_SCANS_FROZEN", error: "NEW CREW QR SCANS BLOCKED BY ORGANIZATION ADMIN" };
+        return {
+          ok: false,
+          status: 403,
+          code: "SPACE_NEW_SCANS_FROZEN",
+          error: "NEW CREW QR SCANS BLOCKED BY ORGANIZATION ADMIN"
+        };
       }
     }
     return { ok: true, orgTrust: this.formatOrgDto(orgRow).trust };
@@ -300,28 +324,58 @@ export class PortalRepo {
     spaceIds: readonly string[],
     groupsRepo: CrewGroupsRepo,
     nowMs = Date.now()
-  ): { readonly ok: true } | { readonly ok: false; readonly status: number; readonly code: string; readonly error: string } {
-    const normalized = Array.from(new Set(spaceIds.map((s) => s.trim().toUpperCase()).filter(Boolean)));
+  ):
+    | { readonly ok: true }
+    | {
+        readonly ok: false;
+        readonly status: number;
+        readonly code: string;
+        readonly error: string;
+      } {
+    const normalized = Array.from(
+      new Set(spaceIds.map((s) => s.trim().toUpperCase()).filter(Boolean))
+    );
     for (const sid of normalized) {
       if (sid.startsWith("SPC_") || sid.startsWith("P_")) {
-        return { ok: false, status: 400, code: "BYOP_SPACE_FORBIDDEN", error: "BYOP SPACES REMAIN SHARDED IN CREWSPACEDO" };
+        return {
+          ok: false,
+          status: 400,
+          code: "BYOP_SPACE_FORBIDDEN",
+          error: "BYOP SPACES REMAIN SHARDED IN CREWSPACEDO"
+        };
       }
       if (!groupsRepo.getGroupRow(sid)) {
-        return { ok: false, status: 404, code: "GROUP_NOT_FOUND", error: `CREW GROUP ${sid} NOT FOUND` };
+        return {
+          ok: false,
+          status: 404,
+          code: "GROUP_NOT_FOUND",
+          error: `CREW GROUP ${sid} NOT FOUND`
+        };
       }
       const existing = this.getOrgSpaceRow(sid);
       if (existing && existing.org_id !== orgId) {
-        return { ok: false, status: 409, code: "SPACE_ALREADY_ASSIGNED", error: `CREW GROUP ${sid} IS ALREADY ASSIGNED TO ANOTHER ORGANIZATION` };
+        return {
+          ok: false,
+          status: 409,
+          code: "SPACE_ALREADY_ASSIGNED",
+          error: `CREW GROUP ${sid} IS ALREADY ASSIGNED TO ANOTHER ORGANIZATION`
+        };
       }
     }
     const currentRows = this.listOrgSpaceRows(orgId);
     const keepSet = new Set(normalized);
     for (const cur of currentRows) {
-      if (!keepSet.has(cur.space_id)) this.sql.exec("DELETE FROM org_spaces WHERE space_id = ?", cur.space_id);
+      if (!keepSet.has(cur.space_id))
+        this.sql.exec("DELETE FROM org_spaces WHERE space_id = ?", cur.space_id);
     }
     for (const sid of normalized) {
       if (!currentRows.some((r) => r.space_id === sid)) {
-        this.sql.exec("INSERT INTO org_spaces (space_id, org_id, rotation_timestamps_json, freeze_new_scans, assigned_at) VALUES (?, ?, '[]', 0, ?)", sid, orgId, nowMs);
+        this.sql.exec(
+          "INSERT INTO org_spaces (space_id, org_id, rotation_timestamps_json, freeze_new_scans, assigned_at) VALUES (?, ?, '[]', 0, ?)",
+          sid,
+          orgId,
+          nowMs
+        );
       }
     }
     return { ok: true };
@@ -346,12 +400,23 @@ export class PortalRepo {
     }
     this.sql.exec(
       "INSERT INTO orgs (org_id, name, status, pack_release_policy, billing_hold, send_template_json, created_at, updated_at) VALUES (?, ?, 'ACTIVE', ?, 0, '', ?, ?)",
-      orgId, cleanName, policy, now, now
+      orgId,
+      cleanName,
+      policy,
+      now,
+      now
     );
     const key = await provisionOrRotateOrgSigningKey(this.sql, params.aesKey, orgId, now);
     appendOrgAuditEvent({
-      sql: this.sql, orgId, actorId: "OWNER", actorEmail: params.actorEmail, actorRole: "OWNER",
-      action: "ORG_PROVISIONED", targetId: orgId, meta: { name: cleanName, keyId: key.keyId, packReleasePolicy: policy }, nowMs: now
+      sql: this.sql,
+      orgId,
+      actorId: "OWNER",
+      actorEmail: params.actorEmail,
+      actorRole: "OWNER",
+      action: "ORG_PROVISIONED",
+      targetId: orgId,
+      meta: { name: cleanName, keyId: key.keyId, packReleasePolicy: policy },
+      nowMs: now
     });
     return { ok: true as const, org: this.formatOrgDto(this.getOrgRow(orgId)!) };
   }
@@ -369,41 +434,73 @@ export class PortalRepo {
   }) {
     const now = params.nowMs ?? Date.now();
     const cur = this.getOrgRow(params.orgId);
-    if (!cur) return { ok: false as const, status: 404, code: "ORG_NOT_FOUND", error: "ORGANIZATION NOT FOUND" };
+    if (!cur)
+      return {
+        ok: false as const,
+        status: 404,
+        code: "ORG_NOT_FOUND",
+        error: "ORGANIZATION NOT FOUND"
+      };
     if (params.spaceIds !== undefined) {
       const spRes = this.assignSpacesToOrg(params.orgId, params.spaceIds, params.groupsRepo, now);
       if (!spRes.ok) return spRes;
     }
-    const nextName = params.name !== undefined ? params.name.trim().toUpperCase().slice(0, 80) : cur.name;
+    const nextName =
+      params.name !== undefined ? params.name.trim().toUpperCase().slice(0, 80) : cur.name;
     const nextStatus = params.status ?? ((cur.status as OrgStatus) || "ACTIVE");
-    const nextPolicy = params.packReleasePolicy ?? (cur.pack_release_policy === "STREAMLINED" ? "STREAMLINED" : "STRICT_QA_AUDIT");
-    const nextHold = params.billingHold !== undefined ? (params.billingHold ? 1 : 0) : cur.billing_hold;
+    const nextPolicy =
+      params.packReleasePolicy ??
+      (cur.pack_release_policy === "STREAMLINED" ? "STREAMLINED" : "STRICT_QA_AUDIT");
+    const nextHold =
+      params.billingHold !== undefined ? (params.billingHold ? 1 : 0) : cur.billing_hold;
     this.sql.exec(
       "UPDATE orgs SET name = ?, status = ?, pack_release_policy = ?, billing_hold = ?, updated_at = ? WHERE org_id = ?",
-      nextName, nextStatus, nextPolicy, nextHold, now, params.orgId
+      nextName,
+      nextStatus,
+      nextPolicy,
+      nextHold,
+      now,
+      params.orgId
     );
     if (nextStatus === "SUSPENDED" && cur.status !== "SUSPENDED") {
       for (const u of this.listOrgUsers(params.orgId)) this.bumpUserSessionVersion(u.userId, now);
     }
     appendOrgAuditEvent({
-      sql: this.sql, orgId: params.orgId, actorId: "OWNER", actorEmail: params.ownerEmail, actorRole: "OWNER",
-      action: "OWNER_ORG_UPDATED", targetId: params.orgId,
-      meta: { status: nextStatus, billingHold: nextHold === 1, packReleasePolicy: nextPolicy }, nowMs: now
+      sql: this.sql,
+      orgId: params.orgId,
+      actorId: "OWNER",
+      actorEmail: params.ownerEmail,
+      actorRole: "OWNER",
+      action: "OWNER_ORG_UPDATED",
+      targetId: params.orgId,
+      meta: { status: nextStatus, billingHold: nextHold === 1, packReleasePolicy: nextPolicy },
+      nowMs: now
     });
     return { ok: true as const, org: this.formatOrgDto(this.getOrgRow(params.orgId)!) };
   }
 
-  public createInvite = (p: Parameters<typeof executeCreatePortalInvite>[1]) => executeCreatePortalInvite(this.userCtx(), p);
-  public inspectInvite = (tok: string, aesKey: CryptoKey, nowMs?: number) => executeInspectPortalInvite(this.userCtx(), tok, aesKey, nowMs);
-  public acceptInvite = (p: Parameters<typeof executeAcceptPortalInvite>[1]) => executeAcceptPortalInvite(this.userCtx(), p);
-  public authenticateUser = (p: Parameters<typeof executeAuthenticatePortalUser>[1]) => executeAuthenticatePortalUser(this.userCtx(), p);
-  public updateUserByOrgAdmin = (p: Parameters<typeof executeUpdateUserByOrgAdmin>[1]) => executeUpdateUserByOrgAdmin(this.userCtx(), p);
-  public breakGlassResetUserByOwner = (p: Parameters<typeof executeBreakGlassResetUser>[1]) => executeBreakGlassResetUser(this.userCtx(), p);
+  public createInvite = (p: Parameters<typeof executeCreatePortalInvite>[1]) =>
+    executeCreatePortalInvite(this.userCtx(), p);
+  public inspectInvite = (tok: string, aesKey: CryptoKey, nowMs?: number) =>
+    executeInspectPortalInvite(this.userCtx(), tok, aesKey, nowMs);
+  public acceptInvite = (p: Parameters<typeof executeAcceptPortalInvite>[1]) =>
+    executeAcceptPortalInvite(this.userCtx(), p);
+  public authenticateUser = (p: Parameters<typeof executeAuthenticatePortalUser>[1]) =>
+    executeAuthenticatePortalUser(this.userCtx(), p);
+  public updateUserByOrgAdmin = (p: Parameters<typeof executeUpdateUserByOrgAdmin>[1]) =>
+    executeUpdateUserByOrgAdmin(this.userCtx(), p);
+  public breakGlassResetUserByOwner = (p: Parameters<typeof executeBreakGlassResetUser>[1]) =>
+    executeBreakGlassResetUser(this.userCtx(), p);
 
   public bumpUserSessionVersion(userId: string, nowMs = Date.now()): boolean {
     const row = this.getUserById(userId);
     if (!row) return false;
-    this.sql.exec("UPDATE portal_users SET session_version = ?, updated_at = ? WHERE user_id = ?", row.session_version + 1, nowMs, userId);
+    this.sql.exec(
+      "UPDATE portal_users SET session_version = ?, updated_at = ? WHERE user_id = ?",
+      row.session_version + 1,
+      nowMs,
+      userId
+    );
     return true;
   }
 
@@ -426,51 +523,115 @@ export class PortalRepo {
   public checkAndRecordSpaceRotation(orgId: string, spaceId: string, nowMs = Date.now()) {
     const sp = this.getOrgSpaceRow(spaceId);
     if (!sp || sp.org_id !== orgId) {
-      return { ok: false as const, status: 403, code: "STATION_SCOPE_FORBIDDEN", error: "SPACE NOT ASSIGNED TO ORGANIZATION" };
+      return {
+        ok: false as const,
+        status: 403,
+        code: "STATION_SCOPE_FORBIDDEN",
+        error: "SPACE NOT ASSIGNED TO ORGANIZATION"
+      };
     }
     const recent = parseRotationTimestamps(sp.rotation_timestamps_json, nowMs);
     if (recent.length >= SPACE_ROTATION_MAX_PER_24H) {
-      return { ok: false as const, status: 429, code: "ROTATION_RATE_LIMITED", error: "SPACE QR ROTATION LIMIT REACHED (MAX 3 PER 24 HOURS)" };
+      return {
+        ok: false as const,
+        status: 429,
+        code: "ROTATION_RATE_LIMITED",
+        error: "SPACE QR ROTATION LIMIT REACHED (MAX 3 PER 24 HOURS)"
+      };
     }
     const next = [...recent, nowMs];
-    this.sql.exec("UPDATE org_spaces SET rotation_timestamps_json = ? WHERE space_id = ?", JSON.stringify(next), spaceId);
+    this.sql.exec(
+      "UPDATE org_spaces SET rotation_timestamps_json = ? WHERE space_id = ?",
+      JSON.stringify(next),
+      spaceId
+    );
     return { ok: true as const, rotationsLast24h: next.length };
   }
 
   public setSpaceFreezeNewScans(orgId: string, spaceId: string, frozen: boolean): boolean {
     const sp = this.getOrgSpaceRow(spaceId);
     if (!sp || sp.org_id !== orgId) return false;
-    this.sql.exec("UPDATE org_spaces SET freeze_new_scans = ? WHERE space_id = ?", frozen ? 1 : 0, spaceId);
+    this.sql.exec(
+      "UPDATE org_spaces SET freeze_new_scans = ? WHERE space_id = ?",
+      frozen ? 1 : 0,
+      spaceId
+    );
     return true;
   }
 
-  public updateOrgPolicyByAdmin(orgId: string, policy: PackReleasePolicy, actor: PortalUserDto, nowMs = Date.now()): PortalOrgDto | null {
+  public updateOrgPolicyByAdmin(
+    orgId: string,
+    policy: PackReleasePolicy,
+    actor: PortalUserDto,
+    nowMs = Date.now()
+  ): PortalOrgDto | null {
     if (!this.getOrgRow(orgId)) return null;
-    this.sql.exec("UPDATE orgs SET pack_release_policy = ?, updated_at = ? WHERE org_id = ?", policy, nowMs, orgId);
+    this.sql.exec(
+      "UPDATE orgs SET pack_release_policy = ?, updated_at = ? WHERE org_id = ?",
+      policy,
+      nowMs,
+      orgId
+    );
     appendOrgAuditEvent({
-      sql: this.sql, orgId, actorId: actor.userId, actorEmail: actor.email, actorRole: actor.role,
-      action: "POLICY_UPDATED", targetId: orgId, meta: { packReleasePolicy: policy }, nowMs
+      sql: this.sql,
+      orgId,
+      actorId: actor.userId,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "POLICY_UPDATED",
+      targetId: orgId,
+      meta: { packReleasePolicy: policy },
+      nowMs
     });
     return this.formatOrgDto(this.getOrgRow(orgId)!);
   }
 
-  public updateOrgSendTemplate(orgId: string, tpl: SendTemplateRecord, actor: PortalUserDto, nowMs = Date.now()): SendTemplateRecord | null {
+  public updateOrgSendTemplate(
+    orgId: string,
+    tpl: SendTemplateRecord,
+    actor: PortalUserDto,
+    nowMs = Date.now()
+  ): SendTemplateRecord | null {
     if (!this.getOrgRow(orgId)) return null;
     const saved: SendTemplateRecord = { subject: tpl.subject, body: tpl.body, updatedAt: nowMs };
-    this.sql.exec("UPDATE orgs SET send_template_json = ?, updated_at = ? WHERE org_id = ?", JSON.stringify(saved), nowMs, orgId);
+    this.sql.exec(
+      "UPDATE orgs SET send_template_json = ?, updated_at = ? WHERE org_id = ?",
+      JSON.stringify(saved),
+      nowMs,
+      orgId
+    );
     appendOrgAuditEvent({
-      sql: this.sql, orgId, actorId: actor.userId, actorEmail: actor.email, actorRole: actor.role,
-      action: "SEND_TEMPLATE_UPDATED", targetId: orgId, meta: { subject: saved.subject }, nowMs
+      sql: this.sql,
+      orgId,
+      actorId: actor.userId,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "SEND_TEMPLATE_UPDATED",
+      targetId: orgId,
+      meta: { subject: saved.subject },
+      nowMs
     });
     return saved;
   }
 
-  public async rotateSigningKeyByAdmin(orgId: string, aesKey: CryptoKey, actor: PortalUserDto, nowMs = Date.now()) {
+  public async rotateSigningKeyByAdmin(
+    orgId: string,
+    aesKey: CryptoKey,
+    actor: PortalUserDto,
+    nowMs = Date.now()
+  ) {
     if (!this.getOrgRow(orgId)) return null;
     const key = await provisionOrRotateOrgSigningKey(this.sql, aesKey, orgId, nowMs);
     appendOrgAuditEvent({
-      sql: this.sql, orgId, actorId: actor.userId, actorEmail: actor.email, actorRole: actor.role,
-      action: "SIGNING_KEY_ROTATED", targetId: key.keyId, meta: { keyId: key.keyId }, nowMs
+      sql: this.sql,
+      orgId,
+      actorId: actor.userId,
+      actorEmail: actor.email,
+      actorRole: actor.role,
+      action: "SIGNING_KEY_ROTATED",
+      targetId: key.keyId,
+      meta: { keyId: key.keyId },
+      nowMs
     });
     return this.formatOrgDto(this.getOrgRow(orgId)!);
   }
@@ -512,35 +673,63 @@ export class PortalRepo {
     const now = params.nowMs ?? Date.now();
     const orgRow = this.getOrgRow(params.orgId);
     if (!orgRow || orgRow.status !== "ACTIVE") {
-      return { ok: false as const, status: 403, code: "ORG_SUSPENDED", error: "ORGANIZATION SUSPENDED" };
+      return {
+        ok: false as const,
+        status: 403,
+        code: "ORG_SUSPENDED",
+        error: "ORGANIZATION SUSPENDED"
+      };
     }
     const keyRow = getActiveOrgSigningKeyRow(this.sql, params.orgId);
     if (!keyRow) {
-      return { ok: false as const, status: 503, code: "SIGNING_KEY_MISSING", error: "ORG SIGNING KEY NOT PROVISIONED" };
+      return {
+        ok: false as const,
+        status: 503,
+        code: "SIGNING_KEY_MISSING",
+        error: "ORG SIGNING KEY NOT PROVISIONED"
+      };
     }
-    const signature = params.verdict === "PASS"
-      ? await signCanonicalPackAuditEcdsa({
-          encryptedPkcs8: keyRow.private_key_pkcs8_enc, aesKey: params.aesKey,
-          orgId: params.orgId, keyId: keyRow.key_id, packId: params.packId,
-          version: params.version, canonicalSha256: params.canonicalSha256
-        })
-      : null;
+    const signature =
+      params.verdict === "PASS"
+        ? await signCanonicalPackAuditEcdsa({
+            encryptedPkcs8: keyRow.private_key_pkcs8_enc,
+            aesKey: params.aesKey,
+            orgId: params.orgId,
+            keyId: keyRow.key_id,
+            packId: params.packId,
+            version: params.version,
+            canonicalSha256: params.canonicalSha256
+          })
+        : null;
     const signedAt = new Date(now).toISOString();
     const auditedBy = formatPortalAuditorDisplay(params.actorUser);
     appendOrgAuditEvent({
-      sql: this.sql, orgId: params.orgId, actorId: params.actorUser.userId, actorEmail: params.actorUser.email,
-      actorRole: params.actorUser.role, action: params.verdict === "PASS" ? "PACK_AUDIT_SIGNED" : "PACK_AUDIT_REJECTED",
+      sql: this.sql,
+      orgId: params.orgId,
+      actorId: params.actorUser.userId,
+      actorEmail: params.actorUser.email,
+      actorRole: params.actorUser.role,
+      action: params.verdict === "PASS" ? "PACK_AUDIT_SIGNED" : "PACK_AUDIT_REJECTED",
       targetId: `${params.packId}@${params.version}`,
       meta: {
-        packId: params.packId, version: params.version, canonicalSha256: params.canonicalSha256,
-        verdict: params.verdict, keyId: keyRow.key_id,
+        packId: params.packId,
+        version: params.version,
+        canonicalSha256: params.canonicalSha256,
+        verdict: params.verdict,
+        keyId: keyRow.key_id,
         ...(params.findingsSummary ? { findingsSummary: params.findingsSummary } : {})
       },
       nowMs: now
     });
     return {
-      ok: true as const, orgId: params.orgId, orgName: orgRow.name, keyId: keyRow.key_id,
-      algorithm: "ECDSA-P256-SHA256" as const, signature, signedAt, auditedBy,
+      ok: true as const,
+      orgId: params.orgId,
+      orgName: orgRow.name,
+      keyId: keyRow.key_id,
+      algorithm: "ECDSA-P256-SHA256" as const,
+      signature,
+      signedAt,
+      auditedBy,
       employeeNumber: params.actorUser.employeeNumber
     };
   }

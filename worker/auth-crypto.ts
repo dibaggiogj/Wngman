@@ -25,8 +25,7 @@ export function base64UrlEncode(bytes: Uint8Array): string {
 
 export function base64UrlDecode(str: string): Uint8Array {
   const clean = str.trim().replace(/-/g, "+").replace(/_/g, "/");
-  const padded =
-    clean.length % 4 === 0 ? clean : clean + "=".repeat(4 - (clean.length % 4));
+  const padded = clean.length % 4 === 0 ? clean : clean + "=".repeat(4 - (clean.length % 4));
   const binary = atob(padded);
   const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
@@ -87,9 +86,7 @@ export async function signDownLockTokenWithKey(
   payload: SignedTokenPayload,
   key: CryptoKey
 ): Promise<string> {
-  const payloadB64 = base64UrlEncode(
-    new TextEncoder().encode(JSON.stringify(payload))
-  );
+  const payloadB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
   const sigBuf = await crypto.subtle.sign(
     "HMAC",
     key,
@@ -143,11 +140,7 @@ export async function verifyDownLockToken(
       new TextDecoder().decode(base64UrlDecode(payloadB64))
     ) as Partial<SignedTokenPayload>;
 
-    if (
-      parsed.role !== "crew" &&
-      parsed.role !== "admin" &&
-      parsed.role !== "portal"
-    ) {
+    if (parsed.role !== "crew" && parsed.role !== "admin" && parsed.role !== "portal") {
       return null;
     }
     if (typeof parsed.exp === "number" && nowMs > parsed.exp) {
@@ -199,9 +192,7 @@ export async function verifyDownLockToken(
         : {}),
       ...(typeof parsed.spaceVer === "number" ? { spaceVer: parsed.spaceVer } : {}),
       ...(validSpaceType ? { spaceType: validSpaceType } : {}),
-      ...(typeof parsed.uid === "string" && parsed.uid.trim()
-        ? { uid: parsed.uid.trim() }
-        : {}),
+      ...(typeof parsed.uid === "string" && parsed.uid.trim() ? { uid: parsed.uid.trim() } : {}),
       ...(typeof parsed.orgId === "string" && parsed.orgId.trim()
         ? { orgId: parsed.orgId.trim().toUpperCase() }
         : {}),
@@ -339,10 +330,7 @@ export function decodeBase32(base32Raw: string): Uint8Array {
   return new Uint8Array(bytes);
 }
 
-export async function computeTotpCode(
-  base32Secret: string,
-  counter: number
-): Promise<string> {
+export async function computeTotpCode(base32Secret: string, counter: number): Promise<string> {
   const secretBytes = decodeBase32(base32Secret);
   if (secretBytes.length === 0) {
     throw new Error("EMPTY_TOTP_SECRET");
@@ -400,10 +388,6 @@ export async function verifyTotpCode(
   base32Secret: string,
   nowMs = Date.now()
 ): Promise<boolean> {
-  const step = await verifyTotpCodeReturningStep(
-    submittedCode,
-    base32Secret,
-    nowMs
-  );
+  const step = await verifyTotpCodeReturningStep(submittedCode, base32Secret, nowMs);
   return step !== null;
 }

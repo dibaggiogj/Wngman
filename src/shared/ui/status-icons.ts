@@ -1,12 +1,7 @@
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export type StatusSilhouetteKind =
-  | "warning"
-  | "caution"
-  | "warningHollow"
-  | "cautionHollow"
-  | "comms"
-  | "verified";
+  "warning" | "caution" | "warningHollow" | "cautionHollow" | "comms" | "verified";
 
 export type ExtendedUiIconName =
   | "warningOutline"
@@ -40,9 +35,7 @@ export function createStatusSilhouette(
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute(
     "class",
-    options.className
-      ? `ui-status-silhouette ${options.className}`
-      : "ui-status-silhouette"
+    options.className ? `ui-status-silhouette ${options.className}` : "ui-status-silhouette"
   );
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("data-status-silhouette", kind);
@@ -118,10 +111,7 @@ export function createStatusSilhouette(
   return svg;
 }
 
-export function appendExtendedUiIconPaths(
-  svg: SVGSVGElement,
-  name: ExtendedUiIconName
-): boolean {
+export function appendExtendedUiIconPaths(svg: SVGSVGElement, name: ExtendedUiIconName): boolean {
   svg.setAttribute("stroke-width", "2");
   if (name === "warningOutline") {
     const tri = document.createElementNS(SVG_NS, "path");
@@ -140,10 +130,7 @@ export function appendExtendedUiIconPaths(
 
   if (name === "waterDrop") {
     const drop = document.createElementNS(SVG_NS, "path");
-    drop.setAttribute(
-      "d",
-      "M12 3.2c-3.8 4.8-6 8.1-6 11.1a6 6 0 0 0 12 0c0-3-2.2-6.3-6-11.1Z"
-    );
+    drop.setAttribute("d", "M12 3.2c-3.8 4.8-6 8.1-6 11.1a6 6 0 0 0 12 0c0-3-2.2-6.3-6-11.1Z");
     svg.appendChild(drop);
     return true;
   }
@@ -167,10 +154,7 @@ export function appendExtendedUiIconPaths(
 
   if (name === "archive") {
     const sheet = document.createElementNS(SVG_NS, "path");
-    sheet.setAttribute(
-      "d",
-      "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"
-    );
+    sheet.setAttribute("d", "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z");
     const fold = document.createElementNS(SVG_NS, "path");
     fold.setAttribute("d", "M14 2v6h6");
     const zipTeeth = document.createElementNS(SVG_NS, "path");
@@ -187,10 +171,7 @@ export function appendExtendedUiIconPaths(
 
   if (name === "helpQuestion") {
     const curve = document.createElementNS(SVG_NS, "path");
-    curve.setAttribute(
-      "d",
-      "M8.7 8.6a3.35 3.35 0 1 1 5.15 2.85c-1.1.72-1.85 1.4-1.85 2.7v.65"
-    );
+    curve.setAttribute("d", "M8.7 8.6a3.35 3.35 0 1 1 5.15 2.85c-1.1.72-1.85 1.4-1.85 2.7v.65");
     const dot = document.createElementNS(SVG_NS, "path");
     dot.setAttribute("d", "M12 18.4h.01");
     dot.setAttribute("stroke-width", "2.6");
@@ -227,9 +208,7 @@ export function appendExtendedUiIconPaths(
     const shackle = document.createElementNS(SVG_NS, "path");
     shackle.setAttribute(
       "d",
-      name === "lockClosed"
-        ? "M8 11V7a4 4 0 0 1 8 0v4"
-        : "M8 11V6.5a4 4 0 0 1 7.6-1.7"
+      name === "lockClosed" ? "M8 11V7a4 4 0 0 1 8 0v4" : "M8 11V6.5a4 4 0 0 1 7.6-1.7"
     );
     const keyhole = document.createElementNS(SVG_NS, "circle");
     keyhole.setAttribute("cx", "12");

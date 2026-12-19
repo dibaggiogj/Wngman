@@ -27,8 +27,9 @@ let adminPanelsPromise: Promise<AdminDesktopPanelsModule> | null = null;
 function loadAdminDesktopPanels(): Promise<AdminDesktopPanelsModule> {
   if (cachedAdminPanels) return Promise.resolve(cachedAdminPanels);
   if (!adminPanelsPromise) {
-    adminPanelsPromise = loadLazyChunk("ADMIN_PANELS_CHUNK_ERR", () =>
-      import("@pages/admin/desktop-admin-panels")
+    adminPanelsPromise = loadLazyChunk(
+      "ADMIN_PANELS_CHUNK_ERR",
+      () => import("@pages/admin/desktop-admin-panels")
     )
       .then((mod) => {
         cachedAdminPanels = mod;
@@ -94,24 +95,14 @@ export function mountAdminPage(container: HTMLElement): void {
   const fbTabBtn = fbTab.btn;
   const fbBadge = fbTab.badge;
 
-  const flightTabBtn = createDomBtn(
-    "admin-tab-btn",
-    undefined,
-    undefined,
-    "admin-tab-flight"
-  );
+  const flightTabBtn = createDomBtn("admin-tab-btn", undefined, undefined, "admin-tab-flight");
   setTwoDisplayHeading(flightTabBtn, "FLIGHT API", "QUOTA", " & ");
 
   const costsTab = makeTabWithBadge("admin-tab-costs", "COSTS LEDGER");
   const costsTabBtn = costsTab.btn;
   const costsBadge = costsTab.badge;
 
-  const crewTabBtn = createDomBtn(
-    "admin-tab-btn",
-    undefined,
-    undefined,
-    "admin-tab-crew"
-  );
+  const crewTabBtn = createDomBtn("admin-tab-btn", undefined, undefined, "admin-tab-crew");
   setTwoDisplayHeading(crewTabBtn, "CREW QR", "SECURITY", " & ");
 
   tabBar.append(fbTabBtn, flightTabBtn, costsTabBtn, crewTabBtn);
@@ -125,11 +116,7 @@ export function mountAdminPage(container: HTMLElement): void {
 
   const refreshSummaryBadges = (): void => {
     if (!isAdminSessionUnlocked()) return;
-    if (
-      !cachedAdminPanels &&
-      typeof navigator !== "undefined" &&
-      navigator.onLine === false
-    ) {
+    if (!cachedAdminPanels && typeof navigator !== "undefined" && navigator.onLine === false) {
       return;
     }
     summarySeq += 1;
@@ -152,12 +139,7 @@ export function mountAdminPage(container: HTMLElement): void {
     if (unlocked) {
       emailSub.textContent = `AUTHENTICATED OWNER: ${getAdminSessionEmail().toUpperCase()}`;
     } else {
-      setTwoDisplayHeading(
-        emailSub,
-        "LOCKED",
-        "3-FACTOR VERIFICATION REQUIRED",
-        " — "
-      );
+      setTwoDisplayHeading(emailSub, "LOCKED", "3-FACTOR VERIFICATION REQUIRED", " — ");
     }
 
     if (!unlocked) {
@@ -188,18 +170,10 @@ export function mountAdminPage(container: HTMLElement): void {
     const seq = viewRenderSeq;
     const isStillActive = (): boolean => seq === viewRenderSeq;
 
-    if (
-      !cachedAdminPanels &&
-      typeof navigator !== "undefined" &&
-      navigator.onLine === false
-    ) {
+    if (!cachedAdminPanels && typeof navigator !== "undefined" && navigator.onLine === false) {
       bodyHost.innerHTML = "";
       bodyHost.appendChild(
-        createDomEl(
-          "div",
-          "admin-error",
-          "CONNECT TO INTERNET TO LOAD OWNER ADMIN DATA"
-        )
+        createDomEl("div", "admin-error", "CONNECT TO INTERNET TO LOAD OWNER ADMIN DATA")
       );
       return;
     }
@@ -222,9 +196,7 @@ export function mountAdminPage(container: HTMLElement): void {
       .catch(() => {
         if (!isStillActive()) return;
         bodyHost.innerHTML = "";
-        bodyHost.appendChild(
-          createDomEl("div", "admin-error", "UNABLE TO LOAD OWNER ADMIN DATA")
-        );
+        bodyHost.appendChild(createDomEl("div", "admin-error", "UNABLE TO LOAD OWNER ADMIN DATA"));
       });
   };
 

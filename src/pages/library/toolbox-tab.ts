@@ -4,20 +4,11 @@ import {
   MOBILE_PORTRAIT_MAX_BAR_SLOTS,
   setToolPlacement
 } from "@entities/toolkit/store";
-import {
-  openToolModal,
-  TOOL_REGISTRY
-} from "@features/toolkit/registry";
+import { openToolModal, TOOL_REGISTRY } from "@features/toolkit/registry";
 import { makeLibBtn, makeLibEl } from "@pages/library/doc-editor-modal";
-import {
-  orderToolsByBarRank,
-  renderToolboxConfigPane
-} from "@pages/library/toolbox-config";
+import { orderToolsByBarRank, renderToolboxConfigPane } from "@pages/library/toolbox-config";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
-import {
-  isCompactDisplayViewport,
-  setNonDanglingText
-} from "@shared/ui/two-display-text";
+import { isCompactDisplayViewport, setNonDanglingText } from "@shared/ui/two-display-text";
 
 export interface RenderToolboxTabOptions {
   readonly hostEl: HTMLElement;
@@ -27,9 +18,7 @@ export interface RenderToolboxTabOptions {
   readonly onToggleHiddenDrawer: () => void;
 }
 
-export function renderLibraryToolboxPane(
-  opts: RenderToolboxTabOptions
-): void {
+export function renderLibraryToolboxPane(opts: RenderToolboxTabOptions): void {
   const layout = getToolLayout();
 
   if (opts.isConfigMode) {
@@ -152,7 +141,10 @@ export function renderLibraryToolboxPane(
     toggleBtn.setAttribute("aria-expanded", String(opts.isHiddenDrawerOpen));
     const chevSpan = makeLibEl("span");
     setDisclosureChevron(chevSpan, opts.isHiddenDrawerOpen);
-    toggleBtn.append(makeLibEl("span", undefined, `HIDDEN TOOLS (${hiddenEntries.length})`), chevSpan);
+    toggleBtn.append(
+      makeLibEl("span", undefined, `HIDDEN TOOLS (${hiddenEntries.length})`),
+      chevSpan
+    );
     disclosure.appendChild(toggleBtn);
 
     if (opts.isHiddenDrawerOpen) {

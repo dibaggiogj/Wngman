@@ -7,11 +7,7 @@ import {
   type StatusSilhouetteOptions
 } from "@shared/ui/status-icons";
 
-export {
-  createStatusSilhouette,
-  type StatusSilhouetteKind,
-  type StatusSilhouetteOptions
-};
+export { createStatusSilhouette, type StatusSilhouetteKind, type StatusSilhouetteOptions };
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -86,12 +82,7 @@ function makePath(d: string, fill = "none", strokeWidth?: string): SVGPathElemen
   return path;
 }
 
-function makeCircle(
-  cx: string,
-  cy: string,
-  r: string,
-  fill = "none"
-): SVGCircleElement {
+function makeCircle(cx: string, cy: string, r: string, fill = "none"): SVGCircleElement {
   const circle = document.createElementNS(SVG_NS, "circle");
   circle.setAttribute("cx", cx);
   circle.setAttribute("cy", cy);
@@ -113,11 +104,7 @@ const STD_ICON_PATHS: Partial<Record<UiIconName, readonly string[]>> = {
     "M4 13a8 8 0 0 0 13.7 4.7L20 15.5",
     "M20 20v-4.5h-4.5"
   ],
-  share: [
-    "M4 13.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5.5",
-    "M12 15V3.5",
-    "m7.5 8 4.5-4.5L16.5 8"
-  ],
+  share: ["M4 13.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5.5", "M12 15V3.5", "m7.5 8 4.5-4.5L16.5 8"],
   save: [
     "M4 14.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4.5",
     "M12 3.5V15",
@@ -136,10 +123,7 @@ const STD_ICON_PATHS: Partial<Record<UiIconName, readonly string[]>> = {
     "M6.9 12h10.2",
     "M7.4 16h9.2"
   ],
-  pen: [
-    "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z",
-    "m14.5 5.5 3 3"
-  ],
+  pen: ["M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z", "m14.5 5.5 3 3"],
   undo: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
   spreadAvg: ["M4 12h16M8 6v12M6 6h4M6 18h4m6-9.5v7m-2-7h4m-4 7h4"],
   tapThread: ["M5 5h14M12 5v15M9 10l6 2M9 14l6 2m-.5 2 5 1.5"]
@@ -187,16 +171,10 @@ const FILL_SINGLE_PATHS: Partial<Record<UiIconName, string>> = {
   boltZap: "M13.2 2.8 5.5 13.2h5.7l-1 8 8.3-10.4h-5.8l.5-8Z"
 };
 
-export function createUiIcon(
-  name: UiIconName,
-  options: UiIconOptions = {}
-): SVGSVGElement {
+export function createUiIcon(name: UiIconName, options: UiIconOptions = {}): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute(
-    "class",
-    options.className ? `ui-svg-icon ${options.className}` : "ui-svg-icon"
-  );
+  svg.setAttribute("class", options.className ? `ui-svg-icon ${options.className}` : "ui-svg-icon");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
@@ -273,10 +251,7 @@ export function createUiIcon(
       );
       break;
     case "flag":
-      svg.append(
-        makePath("M5.5 21V4"),
-        makePath("M5.5 4.5h11.5l-2.3 3.8 2.3 3.7H5.5Z", fillColor)
-      );
+      svg.append(makePath("M5.5 21V4"), makePath("M5.5 4.5h11.5l-2.3 3.8 2.3 3.7H5.5Z", fillColor));
       break;
     case "moreHorizontal":
       svg.append(
@@ -294,15 +269,14 @@ export function createUiIcon(
       );
       break;
     case "search":
-      svg.append(
-        makeCircle("10.8", "10.8", "6.3"),
-        makePath("m15.5 15.5 4.5 4.5", "none", "2.2")
-      );
+      svg.append(makeCircle("10.8", "10.8", "6.3"), makePath("m15.5 15.5 4.5 4.5", "none", "2.2"));
       break;
     case "toolBag":
       svg.append(
         makePath("M8.5 7V5.4A1.9 1.9 0 0 1 10.4 3.5h3.2A1.9 1.9 0 0 1 15.5 5.4V7"),
-        makePath("M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-10Z"),
+        makePath(
+          "M4 8.5A1.5 1.5 0 0 1 5.5 7h13A1.5 1.5 0 0 1 20 8.5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-10Z"
+        ),
         makePath("M4 12.2h16"),
         makePath("M12 10.6v3.2", "none", "2.2")
       );
@@ -310,7 +284,11 @@ export function createUiIcon(
     case "gear":
       svg.append(
         makeCircle("12", "12", "3.2"),
-        makePath("M12 2.8v2.1M12 19.1v2.1M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2.8 12h2.1M19.1 12h2.1M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5", "none", "2.1"),
+        makePath(
+          "M12 2.8v2.1M12 19.1v2.1M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2.8 12h2.1M19.1 12h2.1M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5",
+          "none",
+          "2.1"
+        ),
         makeCircle("12", "12", "6.8")
       );
       break;
@@ -355,7 +333,9 @@ export function createUiIcon(
       break;
     case "calculator":
       svg.append(
-        makePath("M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z"),
+        makePath(
+          "M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5Z"
+        ),
         makePath("M7 7.5h10"),
         makePath("M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01", "none", "2.4")
       );
@@ -388,9 +368,7 @@ export function setDisclosureChevron(
 ): void {
   hostEl.textContent = "";
   hostEl.setAttribute("aria-hidden", "true");
-  hostEl.appendChild(
-    createUiIcon(expanded ? "chevronUp" : "chevronDown", { className })
-  );
+  hostEl.appendChild(createUiIcon(expanded ? "chevronUp" : "chevronDown", { className }));
 }
 
 export function setButtonIcon(
@@ -426,15 +404,10 @@ export function wrapInputWithClearButton(
   clearBtnEl.title = clearLabel;
   clearBtnEl.textContent = "✕";
 
-  const protoDesc = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value"
-  );
+  const protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
 
   const syncVisibility = (): void => {
-    const rawVal = protoDesc?.get
-      ? String(protoDesc.get.call(inputEl) ?? "")
-      : inputEl.value;
+    const rawVal = protoDesc?.get ? String(protoDesc.get.call(inputEl) ?? "") : inputEl.value;
     const hasText = rawVal.length > 0;
     clearBtnEl.classList.toggle("hidden", !hasText);
     inputEl.classList.toggle("has-clear-btn", hasText);

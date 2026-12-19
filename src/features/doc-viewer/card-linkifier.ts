@@ -59,12 +59,7 @@ function isDisallowedExternalHost(hostnameLower: string): boolean {
   }
 
   // Block dotless intranet hosts and malformed dot sequences
-  if (
-    !raw.includes(".") ||
-    raw.startsWith(".") ||
-    raw.endsWith(".") ||
-    raw.includes("..")
-  ) {
+  if (!raw.includes(".") || raw.startsWith(".") || raw.endsWith(".") || raw.includes("..")) {
     return true;
   }
 
@@ -96,9 +91,7 @@ function isDisallowedExternalHost(hostnameLower: string): boolean {
   return false;
 }
 
-export function validateSafeExternalHttpsUrl(
-  rawCandidate: string
-): SafeExternalHttpsUrlResult {
+export function validateSafeExternalHttpsUrl(rawCandidate: string): SafeExternalHttpsUrlResult {
   const cleaned = sanitizeLinkDisplayLabel(rawCandidate);
   if (!cleaned || !/^https:\/\//i.test(cleaned)) {
     return { ok: false, reason: "NON_HTTPS_SCHEME" };
@@ -182,11 +175,7 @@ function normalizePhoneToTelHref(matchedPhone: string): string {
   return `tel:${digits}`;
 }
 
-function isValidAviationSafePhoneMatch(
-  line: string,
-  start: number,
-  end: number
-): boolean {
+function isValidAviationSafePhoneMatch(line: string, start: number, end: number): boolean {
   if (start > 0) {
     const prev = line[start - 1]!;
     if (/[A-Za-z0-9_/#+-]/.test(prev)) return false;
@@ -211,10 +200,7 @@ function isValidAviationSafePhoneMatch(
   return true;
 }
 
-function tokenizeLinePhones(
-  plainSegment: string,
-  out: LinkedCardToken[]
-): void {
+function tokenizeLinePhones(plainSegment: string, out: LinkedCardToken[]): void {
   const lines = plainSegment.split("\n");
   lines.forEach((line, lineIdx) => {
     if (lineIdx > 0) {
@@ -322,10 +308,7 @@ export function tokenizeQuickRefCardBody(rawBody: string): LinkedCardToken[] {
   return merged;
 }
 
-function openPhoneNumberActionModal(
-  displayPhone: string,
-  telHref: string
-): void {
+function openPhoneNumberActionModal(displayPhone: string, telHref: string): void {
   openCustomModal({
     id: "modal_card_phone_action",
     title: "PHONE NUMBER",
@@ -344,15 +327,9 @@ function openPhoneNumberActionModal(
       );
 
       const hint = createDomEl("div", "qr-zip-instructions");
-      setNonDanglingText(
-        hint,
-        "COPY FOR WI-FI TABLETS OR TAP CALL ON CELLULAR DEVICES"
-      );
+      setNonDanglingText(hint, "COPY FOR WI-FI TABLETS OR TAP CALL ON CELLULAR DEVICES");
 
-      const actions = createDomEl(
-        "div",
-        "modal-actions card-link-modal-actions"
-      );
+      const actions = createDomEl("div", "modal-actions card-link-modal-actions");
 
       const cancelBtn = createDomBtn(
         "btn-secondary",
@@ -408,12 +385,7 @@ function handleExternalHttpsLinkTap(urlToken: {
     size: "sm",
     closeOnBackdrop: false,
     render: (bodyEl, handle) => {
-      const makeMetaBox = (
-        label: string,
-        valCls: string,
-        val: string,
-        id: string
-      ): HTMLElement => {
+      const makeMetaBox = (label: string, valCls: string, val: string, id: string): HTMLElement => {
         const b = createDomEl("div", "qr-zip-meta-box");
         b.append(
           createDomEl("div", "qr-zip-meta-label", label),
@@ -443,12 +415,7 @@ function handleExternalHttpsLinkTap(urlToken: {
 
       const actions = createDomEl("div", "modal-actions qr-modal-actions");
       actions.append(
-        createDomBtn(
-          "btn-secondary",
-          "CANCEL",
-          handle.close,
-          "btn-card-url-cancel"
-        ),
+        createDomBtn("btn-secondary", "CANCEL", handle.close, "btn-card-url-cancel"),
         createDomBtn(
           "btn-primary",
           "OPEN LINK",
@@ -472,10 +439,7 @@ function handleExternalHttpsLinkTap(urlToken: {
 /**
  * Pure-DOM Quick Ref text-card renderer (zero `innerHTML` injection).
  */
-export function renderLinkedQuickRefCardBody(
-  containerEl: HTMLElement,
-  rawBody: string
-): void {
+export function renderLinkedQuickRefCardBody(containerEl: HTMLElement, rawBody: string): void {
   containerEl.textContent = "";
   const tokens = tokenizeQuickRefCardBody(rawBody);
 
@@ -494,10 +458,7 @@ export function renderLinkedQuickRefCardBody(
         `PHONE ${token.display}`
       );
       chip.dataset.telHref = token.telHref;
-      chip.append(
-        createUiIcon("phone"),
-        createDomEl("span", undefined, token.display)
-      );
+      chip.append(createUiIcon("phone"), createDomEl("span", undefined, token.display));
       containerEl.appendChild(chip);
       continue;
     }
@@ -511,10 +472,7 @@ export function renderLinkedQuickRefCardBody(
     );
     urlChip.dataset.urlHost = token.host;
     urlChip.dataset.urlHref = token.href;
-    urlChip.append(
-      createUiIcon("externalLink"),
-      createDomEl("span", undefined, token.label)
-    );
+    urlChip.append(createUiIcon("externalLink"), createDomEl("span", undefined, token.label));
     containerEl.appendChild(urlChip);
   }
 }

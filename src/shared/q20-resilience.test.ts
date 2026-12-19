@@ -7,17 +7,8 @@ import {
   loadLazyChunk,
   registerSwRegistrationForLazyChunks
 } from "@shared/lib/lazy-chunk";
-import {
-  sniffBinaryMediaFormat,
-  truncateFileNamePreservingExt
-} from "@shared/lib/media-file";
-import {
-  closeAndResetIdb,
-  idbClear,
-  idbGet,
-  idbPut,
-  openDownLockDb
-} from "@shared/storage/idb";
+import { sniffBinaryMediaFormat, truncateFileNamePreservingExt } from "@shared/lib/media-file";
+import { closeAndResetIdb, idbClear, idbGet, idbPut, openDownLockDb } from "@shared/storage/idb";
 import {
   isQuotaExceededError,
   resetOpfsClientForTests,
@@ -79,9 +70,7 @@ describe("Q20.3 — Non-US ICAO/Fleet Normalizers, Modal Stack Identity, IDB Rec
     });
 
     expect(closedOrder).toEqual(["first"]);
-    expect(
-      document.querySelectorAll('[data-modal-id="modal_fixed_timers"]')
-    ).toHaveLength(1);
+    expect(document.querySelectorAll('[data-modal-id="modal_fixed_timers"]')).toHaveLength(1);
 
     // Closing the already-replaced first handle must NEVER accidentally splice the second handle!
     first.close();
@@ -101,7 +90,9 @@ describe("Q20.3 — Non-US ICAO/Fleet Normalizers, Modal Stack Identity, IDB Rec
     const db = await openDownLockDb();
     let threwDisconnectedOnce = false;
     const origTx = db.transaction.bind(db);
-    vi.spyOn(db, "transaction").mockImplementation(((...args: Parameters<IDBDatabase["transaction"]>) => {
+    vi.spyOn(db, "transaction").mockImplementation(((
+      ...args: Parameters<IDBDatabase["transaction"]>
+    ) => {
       if (!threwDisconnectedOnce) {
         threwDisconnectedOnce = true;
         throw new DOMException("Connection is closing", "InvalidStateError");

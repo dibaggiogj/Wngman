@@ -15,9 +15,7 @@ export function isSterileCockpitInhibited(): boolean {
   return isSterileCockpitActive();
 }
 
-export function createRiskBasedBackupStrip(
-  hostIdSuffix: "home" | "library"
-): {
+export function createRiskBasedBackupStrip(hostIdSuffix: "home" | "library"): {
   readonly stripEl: HTMLElement;
   readonly refresh: () => void;
 } {
@@ -32,12 +30,7 @@ export function createRiskBasedBackupStrip(
   const icon = createUiIcon("save");
   const copy = document.createElement("span");
   copy.className = "backup-nudge-copy";
-  setTwoDisplayHeading(
-    copy,
-    "UNSAVED LOCAL CHANGES",
-    "SAVE DOWNLOCK-BACKUP.ZIP",
-    " — "
-  );
+  setTwoDisplayHeading(copy, "UNSAVED LOCAL CHANGES", "SAVE DOWNLOCK-BACKUP.ZIP", " — ");
   lead.append(icon, copy);
 
   const actions = document.createElement("div");
@@ -53,9 +46,7 @@ export function createRiskBasedBackupStrip(
     saving = true;
     saveBtn.disabled = true;
     const gestureStartedAtMs = Date.now();
-    void loadLazyChunk("BACKUP_STRIP_EXPORT", () =>
-      import("@features/backup-io/backup-modals")
-    )
+    void loadLazyChunk("BACKUP_STRIP_EXPORT", () => import("@features/backup-io/backup-modals"))
       .then((m) =>
         m.exportUnifiedFullBackupZip({
           includeCertPhotos: false,

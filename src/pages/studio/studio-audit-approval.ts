@@ -29,8 +29,7 @@ import type { StudioPublishLoadedRecord } from "@pages/studio/studio-state";
 import { BACKUP_LIMITS, LIMITS } from "@shared/config/constants";
 import { sha256Hex } from "@shared/lib/format";
 
-export const CANONICAL_PACK_DIGEST_SCHEMA =
-  "downlock_pack_canonical_digest_v1" as const;
+export const CANONICAL_PACK_DIGEST_SCHEMA = "downlock_pack_canonical_digest_v1" as const;
 
 class PackTamperDetectedError extends Error {
   constructor(message: string) {
@@ -134,16 +133,11 @@ async function inspectPackZipForCanonicalDigest(
   }
 
   const uniqueAllowedPaths = Array.from(new Set(allowedPaths));
-  const expectedArchiveEntries = new Set<string>([
-    "manifest.json",
-    ...uniqueAllowedPaths
-  ]);
+  const expectedArchiveEntries = new Set<string>(["manifest.json", ...uniqueAllowedPaths]);
   const actualArchiveEntries = listZipArchiveFileEntriesSync(archiveBytes);
   for (const entryName of actualArchiveEntries) {
     if (!expectedArchiveEntries.has(entryName)) {
-      throw new PackTamperDetectedError(
-        `UNEXPECTED ARCHIVE ENTRY "${entryName}" DETECTED IN .ZIP`
-      );
+      throw new PackTamperDetectedError(`UNEXPECTED ARCHIVE ENTRY "${entryName}" DETECTED IN .ZIP`);
     }
   }
 
@@ -158,14 +152,9 @@ async function inspectPackZipForCanonicalDigest(
       const normalizedBody = normalizeQuickRefCardBody(doc.meta.cardBody, 40_000);
       const rawBytes = strToU8(doc.meta.cardBody);
       const normBytes = strToU8(normalizedBody);
-      const [rawSha, normSha] = await Promise.all([
-        sha256Hex(rawBytes),
-        sha256Hex(normBytes)
-      ]);
+      const [rawSha, normSha] = await Promise.all([sha256Hex(rawBytes), sha256Hex(normBytes)]);
       if (rawSha !== doc.sha256 && normSha !== doc.sha256) {
-        throw new PackTamperDetectedError(
-          `CHECKSUM MISMATCH FOR CARD "${doc.meta.title}"`
-        );
+        throw new PackTamperDetectedError(`CHECKSUM MISMATCH FOR CARD "${doc.meta.title}"`);
       }
       binaryDigests.push({
         packItemId: doc.packItemId,
@@ -179,18 +168,14 @@ async function inspectPackZipForCanonicalDigest(
 
     const bytes = doc.zipEntryPath ? files[doc.zipEntryPath] : undefined;
     if (!bytes || bytes.byteLength === 0) {
-      throw new PackTamperDetectedError(
-        `MISSING BINARY PAYLOAD FOR "${doc.meta.title}"`
-      );
+      throw new PackTamperDetectedError(`MISSING BINARY PAYLOAD FOR "${doc.meta.title}"`);
     }
     if (bytes.byteLength > LIMITS.MAX_DOC_BYTES) {
       throw new Error("DOCUMENT IN .ZIP EXCEEDS 15 MB PER-FILE SAFETY LIMIT");
     }
     const actualSha = await sha256Hex(bytes);
     if (actualSha !== doc.sha256) {
-      throw new PackTamperDetectedError(
-        `CHECKSUM MISMATCH FOR "${doc.meta.title}"`
-      );
+      throw new PackTamperDetectedError(`CHECKSUM MISMATCH FOR "${doc.meta.title}"`);
     }
     verifyStrictBinaryMagicBytes(bytes);
     binaryDigests.push({
@@ -212,18 +197,11 @@ async function inspectPackZipForCanonicalDigest(
       rosterBytes.byteLength === 0 ||
       rosterBytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
     ) {
-      throw new PackTamperDetectedError(
-        "MISSING OR OVERSIZED FLEET-ROSTER.JSON IN MASTER PACK"
-      );
+      throw new PackTamperDetectedError("MISSING OR OVERSIZED FLEET-ROSTER.JSON IN MASTER PACK");
     }
     const actualRosterSha = await sha256Hex(rosterBytes);
-    if (
-      manifest.fleetRosterSha256 &&
-      actualRosterSha !== manifest.fleetRosterSha256
-    ) {
-      throw new PackTamperDetectedError(
-        "CHECKSUM MISMATCH FOR FLEET-ROSTER.JSON"
-      );
+    if (manifest.fleetRosterSha256 && actualRosterSha !== manifest.fleetRosterSha256) {
+      throw new PackTamperDetectedError("CHECKSUM MISMATCH FOR FLEET-ROSTER.JSON");
     }
     fleetRoster = parseFleetRosterJsonStrict(
       parseJsonStrict(strFromU8(rosterBytes), "FLEET-ROSTER.JSON")
@@ -238,9 +216,7 @@ async function inspectPackZipForCanonicalDigest(
       clBytes.byteLength === 0 ||
       clBytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
     ) {
-      throw new PackTamperDetectedError(
-        "MISSING OR OVERSIZED CHANGELOG.JSON IN MASTER PACK"
-      );
+      throw new PackTamperDetectedError("MISSING OR OVERSIZED CHANGELOG.JSON IN MASTER PACK");
     }
     const actualClSha = await sha256Hex(clBytes);
     if (manifest.changelogSha256 && actualClSha !== manifest.changelogSha256) {
@@ -270,9 +246,7 @@ async function inspectPackZipForCanonicalDigest(
     fleetRoster,
     changelog: changelogForDigest
   });
-  const contentHash = await sha256Hex(
-    strToU8(JSON.stringify(canonicalPayload))
-  );
+  const contentHash = await sha256Hex(strToU8(JSON.stringify(canonicalPayload)));
 
   return {
     manifest,
@@ -370,10 +344,7 @@ export async function embedAuditApprovalIntoPackZip(
         ...inspected.changelogEntries.slice(1)
       ];
       const clBytes = strToU8(
-        serializePackChangelogJson(
-          inspected.manifest.packId,
-          updatedChangelogEntries
-        )
+        serializePackChangelogJson(inspected.manifest.packId, updatedChangelogEntries)
       );
       updatedChangelogSha256 = await sha256Hex(clBytes);
       zipEntries.push({
@@ -397,9 +368,7 @@ export async function embedAuditApprovalIntoPackZip(
 
   const updatedRawManifest = {
     ...inspected.manifest,
-    ...(updatedChangelogSha256
-      ? { changelogSha256: updatedChangelogSha256 }
-      : {}),
+    ...(updatedChangelogSha256 ? { changelogSha256: updatedChangelogSha256 } : {}),
     auditApproval
   };
   const validatedManifest = parseStudioMasterManifestStrict(updatedRawManifest);

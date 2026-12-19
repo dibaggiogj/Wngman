@@ -1,8 +1,5 @@
 import { cleanMechanicCallsign } from "@entities/aircraft/model";
-import type {
-  ChecklistNoteItem,
-  LocalPhotoMeta
-} from "@entities/home-workspace/store";
+import type { ChecklistNoteItem, LocalPhotoMeta } from "@entities/home-workspace/store";
 import type { CapturedPhotoResult } from "@features/camera-media/camera-modal";
 import {
   clearPhotoThumbnailUrls,
@@ -14,11 +11,7 @@ import { bindHoldToDictate } from "@features/voice-dictation/hold-to-dictate";
 import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { bindHoldAction } from "@shared/ui/hold-action";
 import { setButtonIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { openConfirmModal, showToast } from "@shared/ui/toast-modal";
@@ -34,10 +27,7 @@ export interface NotepadWidgetConfig {
   readonly onToggleNote: (noteId: string) => Promise<void>;
   readonly onCapturePhoto: (photo: CapturedPhotoResult) => Promise<void>;
   readonly onLoadPhotoBlob: (photoId: string) => Promise<Blob | null>;
-  readonly onUpdatePhotoBlob?: (
-    photoId: string,
-    updated: UpdatedPhotoPayload
-  ) => Promise<void>;
+  readonly onUpdatePhotoBlob?: (photoId: string, updated: UpdatedPhotoPayload) => Promise<void>;
   readonly getPhotoStampContext?: (photo: LocalPhotoMeta) => PhotoStampContext;
   readonly onDeletePhoto: (photoId: string) => Promise<void>;
   readonly onStageUndoDeletePhoto?: (photoId: string) => Promise<void>;
@@ -51,10 +41,7 @@ export interface NotepadWidgetHandle {
 }
 
 export function formatNotepadLocalAttribution(
-  item:
-    | { readonly updatedBy?: string; readonly updatedAt?: number }
-    | null
-    | undefined,
+  item: { readonly updatedBy?: string; readonly updatedAt?: number } | null | undefined,
   options: { readonly allowCrewName: boolean; readonly stationRaw: string }
 ): string {
   const ts = Number(item?.updatedAt);
@@ -67,9 +54,7 @@ export function formatNotepadLocalAttribution(
   return local;
 }
 
-export function createNotepadPhotosWidget(
-  config: NotepadWidgetConfig
-): NotepadWidgetHandle {
+export function createNotepadPhotosWidget(config: NotepadWidgetConfig): NotepadWidgetHandle {
   let isExpanded = true;
 
   const cardEl = createDomEl("div", "notepad-card dl-full-bleed");
@@ -82,11 +67,7 @@ export function createNotepadPhotosWidget(
   });
   toggleBtn.setAttribute("aria-expanded", "true");
 
-  const titleSpan = createDomEl(
-    "span",
-    "notepad-collapse-title slashed-nums",
-    "NOTEPAD"
-  );
+  const titleSpan = createDomEl("span", "notepad-collapse-title slashed-nums", "NOTEPAD");
   const chevronSpan = createDomEl("span", "notepad-collapse-chevron");
   setDisclosureChevron(chevronSpan, true);
   toggleBtn.append(titleSpan, chevronSpan);
@@ -105,9 +86,7 @@ export function createNotepadPhotosWidget(
   const noteInput = createDomEl("input");
   noteInput.type = "text";
   noteInput.placeholder =
-    config.titlePrefix === "AIRCRAFT"
-      ? "AIRCRAFT NOTE..."
-      : "PERSONAL NOTE...";
+    config.titlePrefix === "AIRCRAFT" ? "AIRCRAFT NOTE..." : "PERSONAL NOTE...";
   setNonLoginAutofillOff(noteInput);
   noteInput.setAttribute("autocapitalize", "sentences");
   noteInput.setAttribute("enterkeyhint", "done");
@@ -124,15 +103,10 @@ export function createNotepadPhotosWidget(
   const thumbStripEl = createDomEl("div", "photo-thumb-strip");
   const utilityRow = createDomEl("div", "notepad-utility-row hidden");
 
-  const clearBtn = createDomBtn(
-    "btn-secondary btn-xs notepad-clear-btn hidden"
-  );
+  const clearBtn = createDomBtn("btn-secondary btn-xs notepad-clear-btn hidden");
   const clearHoldFill = createDomEl("span", "notepad-clear-hold-fill");
   clearHoldFill.setAttribute("aria-hidden", "true");
-  clearBtn.append(
-    clearHoldFill,
-    createDomEl("span", "notepad-clear-label", "CLEAR")
-  );
+  clearBtn.append(clearHoldFill, createDomEl("span", "notepad-clear-label", "CLEAR"));
   utilityRow.appendChild(clearBtn);
 
   bodyWrap.append(composerRow, checklistEl, thumbStripEl, utilityRow);
@@ -144,8 +118,7 @@ export function createNotepadPhotosWidget(
     bodyWrap.classList.toggle("hidden", !isExpanded);
     toggleBtn.setAttribute("aria-expanded", String(isExpanded));
     setDisclosureChevron(chevronSpan, isExpanded);
-    titleSpan.textContent =
-      !isExpanded && totalCount > 0 ? `NOTEPAD (${totalCount})` : "NOTEPAD";
+    titleSpan.textContent = !isExpanded && totalCount > 0 ? `NOTEPAD (${totalCount})` : "NOTEPAD";
   };
 
   const submitCurrentInput = (): void => {
@@ -178,9 +151,7 @@ export function createNotepadPhotosWidget(
 
   camBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    void loadLazyChunk("CAMERA_MODAL_NOTEPAD", () =>
-      import("@features/camera-media/camera-modal")
-    )
+    void loadLazyChunk("CAMERA_MODAL_NOTEPAD", () => import("@features/camera-media/camera-modal"))
       .then(({ openFullscreenCameraModal }) => {
         openFullscreenCameraModal({
           onCapture: async (captured) => {
@@ -222,8 +193,7 @@ export function createNotepadPhotosWidget(
     button: clearBtn,
     holdMs: HOLD_CONFIRM_MS,
     fillEl: clearHoldFill,
-    canStart: () =>
-      config.getNotes().length > 0 || config.getPhotos().length > 0,
+    canStart: () => config.getNotes().length > 0 || config.getPhotos().length > 0,
     onShortRelease: () => {
       showToast("PRESS & HOLD TO CLEAR", "info");
     },
@@ -253,19 +223,12 @@ export function createNotepadPhotosWidget(
         stationRaw
       });
       if (stamp) {
-        const metaSpan = createDomEl(
-          "div",
-          "item-passive-stamp note-meta slashed-nums",
-          stamp
-        );
+        const metaSpan = createDomEl("div", "item-passive-stamp note-meta slashed-nums", stamp);
         metaSpan.title = stamp;
         body.appendChild(metaSpan);
       }
 
-      li.append(
-        createDomEl("span", "note-check", item.done ? "✓" : ""),
-        body
-      );
+      li.append(createDomEl("span", "note-check", item.done ? "✓" : ""), body);
       li.addEventListener("click", () => {
         void config.onToggleNote(item.id);
       });
@@ -277,12 +240,8 @@ export function createNotepadPhotosWidget(
       photos,
       titlePrefix: config.titlePrefix,
       loadBlob: config.onLoadPhotoBlob,
-      ...(config.onUpdatePhotoBlob
-        ? { onUpdatePhoto: config.onUpdatePhotoBlob }
-        : {}),
-      ...(config.getPhotoStampContext
-        ? { getStampContext: config.getPhotoStampContext }
-        : {}),
+      ...(config.onUpdatePhotoBlob ? { onUpdatePhoto: config.onUpdatePhotoBlob } : {}),
+      ...(config.getPhotoStampContext ? { getStampContext: config.getPhotoStampContext } : {}),
       ...(config.onStageUndoDeletePhoto
         ? { onStageUndoDeletePhoto: config.onStageUndoDeletePhoto }
         : {}),

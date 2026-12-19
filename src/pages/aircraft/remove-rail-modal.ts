@@ -3,19 +3,12 @@ import {
   computeAircraftSafetyCounts,
   type AircraftTabRecord
 } from "@entities/aircraft/model";
-import {
-  getActiveAircraft,
-  stageAircraftRailRemoveWithUndo
-} from "@entities/aircraft/store";
+import { getActiveAircraft, stageAircraftRailRemoveWithUndo } from "@entities/aircraft/store";
 import {
   evaluateRailRemovePolicy,
   type RailRemovePolicyResult
 } from "@entities/aircraft/store-helpers";
-import {
-  getActorStamp,
-  getProfile,
-  isCrewUnlocked
-} from "@entities/profile/store";
+import { getActorStamp, getProfile, isCrewUnlocked } from "@entities/profile/store";
 import { isAircraftTailSyncedToServer } from "@features/crew-comms/ac-sync";
 import { getActiveVoiceRoomId } from "@features/crew-comms/comms-client";
 import type {
@@ -26,19 +19,12 @@ import { HOLD_CONFIRM_MS } from "@shared/config/constants";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { createDomBtn, createDomEl } from "@shared/ui/dom";
 import { bindHoldAction } from "@shared/ui/hold-action";
-import {
-  TOAST_CUE_MS,
-  TOAST_NOTICE_MS,
-  showToast
-} from "@shared/ui/toast-modal";
+import { TOAST_CUE_MS, TOAST_NOTICE_MS, showToast } from "@shared/ui/toast-modal";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
-export function resolveLiveRailRemovePolicy(
-  ac: AircraftTabRecord
-): RailRemovePolicyResult {
+export function resolveLiveRailRemovePolicy(ac: AircraftTabRecord): RailRemovePolicyResult {
   const prof = getProfile();
-  const online =
-    typeof navigator === "undefined" ? true : navigator.onLine !== false;
+  const online = typeof navigator === "undefined" ? true : navigator.onLine !== false;
   return evaluateRailRemovePolicy(ac, {
     crewUnlocked: isCrewUnlocked(),
     online,
@@ -62,16 +48,14 @@ interface StatusConfirmModalsChunk {
 }
 
 let cachedStatusConfirmMod: StatusConfirmModalsChunk | null = null;
-let statusConfirmLoadPromise: Promise<StatusConfirmModalsChunk | null> | null =
-  null;
+let statusConfirmLoadPromise: Promise<StatusConfirmModalsChunk | null> | null = null;
 
-function warmStatusConfirmModalsChunk(
-  tag: string
-): Promise<StatusConfirmModalsChunk | null> {
+function warmStatusConfirmModalsChunk(tag: string): Promise<StatusConfirmModalsChunk | null> {
   if (cachedStatusConfirmMod) return Promise.resolve(cachedStatusConfirmMod);
   if (!statusConfirmLoadPromise) {
-    statusConfirmLoadPromise = loadLazyChunk(tag, () =>
-      import("@pages/aircraft/aircraft-status-modal")
+    statusConfirmLoadPromise = loadLazyChunk(
+      tag,
+      () => import("@pages/aircraft/aircraft-status-modal")
     )
       .then((mod) => {
         cachedStatusConfirmMod = mod;
@@ -97,10 +81,7 @@ export function createOverviewBottomUtilityBar(
   setNonDanglingText(removeLabel, "REMOVE FROM RAIL");
   removeRailBtn.append(removeHoldFill, removeLabel);
 
-  const closeoutBtn = createDomBtn(
-    "btn-closeout btn-full",
-    "CLOSE OUT & ARCHIVE LOCALLY"
-  );
+  const closeoutBtn = createDomBtn("btn-closeout btn-full", "CLOSE OUT & ARCHIVE LOCALLY");
   closeoutBtn.id = "btn-ac-closeout";
 
   rowEl.append(removeRailBtn, closeoutBtn);
@@ -146,17 +127,12 @@ export function createOverviewBottomUtilityBar(
       if (!ctx) return;
       if (ctx.policy.tier === "TIER_3_MODAL") {
         if (cachedStatusConfirmMod) {
-          cachedStatusConfirmMod.openRemoveFromRailConfirmModal(
-            ctx.ac,
-            ctx.policy
-          );
+          cachedStatusConfirmMod.openRemoveFromRailConfirmModal(ctx.ac, ctx.policy);
           return;
         }
-        void warmStatusConfirmModalsChunk("AC_REMOVE_RAIL_MODAL_ERR").then(
-          (mod) => {
-            mod?.openRemoveFromRailConfirmModal(ctx.ac, ctx.policy);
-          }
-        );
+        void warmStatusConfirmModalsChunk("AC_REMOVE_RAIL_MODAL_ERR").then((mod) => {
+          mod?.openRemoveFromRailConfirmModal(ctx.ac, ctx.policy);
+        });
         return;
       }
       void stageAircraftRailRemoveWithUndo(ctx.ac.id);

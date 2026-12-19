@@ -22,10 +22,7 @@ async function expectTouch44(loc: Locator, label?: string): Promise<void> {
   expect(box!.height, `${label ?? "target"} height >= 44px`).toBeGreaterThanOrEqual(43.5);
 }
 
-async function expectNoHorizontalOverflow(
-  page: Page,
-  label: string
-): Promise<void> {
+async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1
   );
@@ -94,9 +91,7 @@ function buildMinimalPdfBuffer(pageLines: readonly string[]): Buffer {
   objects.push(
     `2 0 obj\n<< /Type /Pages /Kids [${kidsRef}] /Count ${pageObjNums.length} >>\nendobj\n`
   );
-  objects.push(
-    "3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-  );
+  objects.push("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
   objects.push(...pageAndContentObjs);
 
   let pdf = "%PDF-1.4\n";
@@ -227,15 +222,24 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await expect(page.locator("#btn-pdf-page-pill")).toHaveText("PG 2 / 4");
 
     // Touch coarse-pointer default hides [- / 100% / +]; 2-finger pinch-to-zoom reveals quiet 100% reset pill & re-mounts percentage-aligned amber highlight overlays automatically
-    await expect(
-      page.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]')
-    ).toBeHidden();
+    await expect(page.locator('.doc-viewer-zoom-row button[aria-label="RESET ZOOM"]')).toBeHidden();
     await page.evaluate(() => {
       const wrap = document.querySelector<HTMLElement>(".pdf-canvas-scroll")!;
       const mkTouch = (x: number, y: number, id: number): Touch =>
         new Touch({ identifier: id, target: wrap, clientX: x, clientY: y });
-      wrap.dispatchEvent(new TouchEvent("touchstart", { touches: [mkTouch(100, 200, 1), mkTouch(200, 200, 2)], bubbles: true }));
-      wrap.dispatchEvent(new TouchEvent("touchmove", { touches: [mkTouch(75, 200, 1), mkTouch(225, 200, 2)], bubbles: true, cancelable: true }));
+      wrap.dispatchEvent(
+        new TouchEvent("touchstart", {
+          touches: [mkTouch(100, 200, 1), mkTouch(200, 200, 2)],
+          bubbles: true
+        })
+      );
+      wrap.dispatchEvent(
+        new TouchEvent("touchmove", {
+          touches: [mkTouch(75, 200, 1), mkTouch(225, 200, 2)],
+          bubbles: true,
+          cancelable: true
+        })
+      );
       wrap.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
     });
     await expect(page.locator("#btn-pdf-pinch-reset")).toHaveText("100%");
@@ -255,9 +259,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
       timeout: 15_000
     });
     await page.click("#btn-pdf-search-toggle");
-    await expect(page.locator("#pdf-search-status")).toHaveText(
-      "NO SEARCHABLE TEXT IN THIS PDF"
-    );
+    await expect(page.locator("#pdf-search-status")).toHaveText("NO SEARCHABLE TEXT IN THIS PDF");
     await expect(page.locator("#btn-pdf-search-prev")).toBeDisabled();
     await expect(page.locator("#btn-pdf-search-next")).toBeDisabled();
     await expectNoHorizontalOverflow(page, "360x800 zero-text PDF search strip");
@@ -296,17 +298,13 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     expect(toolbarOrderOk).toBe(true);
 
     // Reserved Q15.1 far-left timers anchor exists; default blank install shows 0 BAR icons
-    await expect(
-      page.locator('#ac-overview-toolbar [data-slot="timers-anchor"]')
-    ).toHaveCount(1);
+    await expect(page.locator('#ac-overview-toolbar [data-slot="timers-anchor"]')).toHaveCount(1);
     await expect(page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")).toHaveCount(0);
     await expectTouch44(page.locator("#btn-ac-tool-bag"), "TOOL BAG button");
 
     // Empty TOOL BAG modal: verify Two-Display empty-state copy (no em-dash) + corner ⚙ jumping to CONFIG
     await page.click("#btn-ac-tool-bag");
-    await expect(page.locator(".tool-bag-empty-title")).toHaveText(
-      "NO TOOLS IN YOUR BAG YET"
-    );
+    await expect(page.locator(".tool-bag-empty-title")).toHaveText("NO TOOLS IN YOUR BAG YET");
     await expect(page.locator("#btn-tool-bag-open-toolbox")).toBeVisible();
     await expectTouch44(page.locator("#btn-tool-bag-config"), "TOOL BAG corner gear");
 
@@ -338,26 +336,17 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
 
     // Verify #1–#3 carry MOBILE BAR badge and reorder #3 (MIX RATIO) up to #2 via vertical UP arrow
     await expect(page.locator(".toolbox-mobile-badge")).toHaveCount(3);
-    await page
-      .locator('[data-bar-order-tool-id="mix-ratio"] button[aria-label*="HIGHER"]')
-      .click();
+    await page.locator('[data-bar-order-tool-id="mix-ratio"] button[aria-label*="HIGHER"]').click();
 
-    await expect(
-      page.locator("[data-bar-order-tool-id]").nth(1)
-    ).toHaveAttribute("data-bar-order-tool-id", "mix-ratio");
+    await expect(page.locator("[data-bar-order-tool-id]").nth(1)).toHaveAttribute(
+      "data-bar-order-tool-id",
+      "mix-ratio"
+    );
 
     const orderedBarIds = await page
       .locator("[data-bar-order-tool-id]")
-      .evaluateAll((els) =>
-        els.map((e) => (e as HTMLElement).dataset.barOrderToolId)
-      );
-    expect(orderedBarIds).toEqual([
-      "torque",
-      "mix-ratio",
-      "units",
-      "leak-rate",
-      "electrical"
-    ]);
+      .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.barOrderToolId));
+    expect(orderedBarIds).toEqual(["torque", "mix-ratio", "units", "leak-rate", "electrical"]);
 
     // Exit CONFIG -> verify Browse mode restores single-row 3-tab bar, 12 active tools + collapsed HIDDEN TOOLS (1) drawer
     await page.click("#btn-toolbox-config-toggle");
@@ -368,9 +357,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await expectTouch44(page.locator("#btn-lib-tab-toolbox"), "TOOL BOX tab");
     await expect(page.locator("#btn-toolbox-config-toggle")).toHaveText("CONFIG");
     await expect(page.locator(".toolbox-tool-card")).toHaveCount(12);
-    await expect(page.locator("#btn-toolbox-hidden-toggle")).toContainText(
-      "HIDDEN TOOLS (1)"
-    );
+    await expect(page.locator("#btn-toolbox-hidden-toggle")).toContainText("HIDDEN TOOLS (1)");
 
     // Check AIRCRAFT OVERVIEW fixed TOOL BAR across Mobile Portrait (360x800, 390x844) vs Wide Display (844x390, 834x1194)
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
@@ -381,9 +368,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     ]) {
       await page.setViewportSize({ width: narrow.width, height: narrow.height });
       // Strictly capped to #1–#3 on <= 480px portrait
-      await expect(
-        page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")
-      ).toHaveCount(3);
+      await expect(page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")).toHaveCount(3);
       await expectSingleRowIntegrity(
         page,
         "#ac-overview-toolbar",
@@ -395,9 +380,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
       await page.click("#btn-ac-tool-bag");
       const bagIds = await page
         .locator(".tool-bag-tile")
-        .evaluateAll((els) =>
-          els.map((e) => (e as HTMLElement).dataset.toolId)
-        );
+        .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.toolId));
       expect(bagIds).toEqual(["leak-rate", "electrical", "tap-clear"]);
       await expect(page.locator(".tool-bag-overflow-tag")).toHaveCount(2);
       await page.click(".modal-close-x");
@@ -409,22 +392,14 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     ]) {
       await page.setViewportSize({ width: wide.width, height: wide.height });
       // Wide Display fits all 5 pinned BAR icons without scrolling
-      await expect(
-        page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")
-      ).toHaveCount(5);
-      await expectSingleRowIntegrity(
-        page,
-        "#ac-overview-toolbar",
-        `${wide.name} overview toolbar`
-      );
+      await expect(page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")).toHaveCount(5);
+      await expectSingleRowIntegrity(page, "#ac-overview-toolbar", `${wide.name} overview toolbar`);
       await expectNoHorizontalOverflow(page, `${wide.name} overview toolbar`);
 
       await page.click("#btn-ac-tool-bag");
       const bagIds = await page
         .locator(".tool-bag-tile")
-        .evaluateAll((els) =>
-          els.map((e) => (e as HTMLElement).dataset.toolId)
-        );
+        .evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.toolId));
       expect(bagIds).toEqual(["tap-clear"]);
       await page.click(".modal-close-x");
     }
@@ -456,9 +431,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await page.click("#btn-post-restore-go-home");
 
     await page.locator(".rail-ac-btn", { hasText: "N737SW" }).click();
-    await expect(
-      page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")
-    ).toHaveCount(5);
+    await expect(page.locator("#ac-overview-toolbar .ac-toolbar-tool-btn")).toHaveCount(5);
 
     // Enable Airplane Mode (100% offline) and launch lazy-loaded tools from TOOL BAR & TOOL BAG
     await waitForServiceWorkerController(page);
@@ -476,9 +449,7 @@ test.describe("DownLock HUD Build Queue #11 — PDF Page Jump/Search/Resume & Ex
     await page.fill("#inp-tool-torque-l", "6");
     await page.fill("#inp-tool-torque-e", "6");
     await expect(page.locator(".tool-output-card")).toHaveClass(/is-caution/);
-    await expect(page.locator(".tool-output-primary")).toContainText(
-      "L MUST EXCEED EXTENSION E"
-    );
+    await expect(page.locator(".tool-output-primary")).toContainText("L MUST EXCEED EXTENSION E");
     await page.click(".modal-close-x");
 
     // 2. Launch TAP & CLEAR from TOOL BAG in Airplane Mode -> closes TOOL BAG so 1 close returns to AIRCRAFT OVERVIEW

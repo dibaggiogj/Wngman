@@ -97,7 +97,13 @@ export function buildQ16gCompanyPackZipBuffer(options?: {
       fleets: ["737-800"],
       allFleets: false,
       lotoSteps: [
-        { id: "ls1", type: "ltype_co_sleeve", location: "FLT DECK", description: "HYD SLEEVE", custom: {} }
+        {
+          id: "ls1",
+          type: "ltype_co_sleeve",
+          location: "FLT DECK",
+          description: "HYD SLEEVE",
+          custom: {}
+        }
       ],
       cowlSteps: [{ id: "cs1", cardId: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS" }],
       noteSteps: [{ id: "ns1", text: "INSTALL WARNING TAG" }]
@@ -154,7 +160,12 @@ export function buildQ16gCompanyPackZipBuffer(options?: {
         { id: "lfield_co_seal", label: "SEAL #", placeholder: "SEAL #", appliesToTypes: [] }
       ],
       customDoors: [
-        { id: "door_co_fwd_ee", label: "COMPANY FWD E&E ACCESS", allFleets: false, fleets: ["737-800"] }
+        {
+          id: "door_co_fwd_ee",
+          label: "COMPANY FWD E&E ACCESS",
+          allFleets: false,
+          fleets: ["737-800"]
+        }
       ]
     },
     tasks,
@@ -224,7 +235,11 @@ export async function buildQrPngBuffer(page: Page, qrText: string): Promise<Buff
   return Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
 }
 
-export async function importPackViaProfile(page: Page, zipBuffer: Buffer, fileName: string): Promise<void> {
+export async function importPackViaProfile(
+  page: Page,
+  zipBuffer: Buffer,
+  fileName: string
+): Promise<void> {
   await page.click("#rail-btn-profile");
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),

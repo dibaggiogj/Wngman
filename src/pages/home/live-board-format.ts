@@ -3,12 +3,7 @@ import type { EtopsMode } from "@shared/lib/etops-rules";
 import { formatTime24, getStationTimezone } from "@shared/lib/format";
 import { createUiIcon } from "@shared/ui/icons";
 
-export type LiveBoardColumnKey =
-  | "tail"
-  | "type"
-  | "gate"
-  | "ron"
-  | "eta";
+export type LiveBoardColumnKey = "tail" | "type" | "gate" | "ron" | "eta";
 
 export interface LiveBoardColumnHeader {
   readonly key: LiveBoardColumnKey;
@@ -18,10 +13,7 @@ export interface LiveBoardColumnHeader {
 const RON_CODE_PREFIX_RE = /^RON\s+(.+)$/i;
 
 export function isLiveBoardEtopsColumnVisible(
-  prefs: Pick<
-    StoredCompanyEtopsPrefsRecord,
-    "etopsControl" | "activePackId" | "etopsMode"
-  >
+  prefs: Pick<StoredCompanyEtopsPrefsRecord, "etopsControl" | "activePackId" | "etopsMode">
 ): boolean {
   if (prefs.etopsControl === "hide") return false;
   if (prefs.activePackId !== null && prefs.etopsMode === "none") return false;
@@ -38,10 +30,7 @@ export function resolveLiveBoardEntryEtops(params: {
   if (typeof params.openTabEtops === "boolean") return params.openTabEtops;
   if (typeof params.entryEtops === "boolean") return params.entryEtops;
   if (typeof params.knownTailEtops === "boolean") return params.knownTailEtops;
-  if (
-    params.companyEtopsMode === "by_tail" &&
-    typeof params.rosterEtops === "boolean"
-  ) {
+  if (params.companyEtopsMode === "by_tail" && typeof params.rosterEtops === "boolean") {
     return params.rosterEtops;
   }
   return false;
@@ -67,8 +56,7 @@ export function formatLiveBoardLocalStamp(params: {
   readonly fetchedAt: number;
   readonly stationRaw: string;
 }): string {
-  const hasTimestamp =
-    Number.isFinite(params.fetchedAt) && params.fetchedAt > 0;
+  const hasTimestamp = Number.isFinite(params.fetchedAt) && params.fetchedAt > 0;
   const tz = getStationTimezone(params.stationRaw);
   if (params.offline) {
     return hasTimestamp
@@ -78,9 +66,7 @@ export function formatLiveBoardLocalStamp(params: {
   return hasTimestamp ? `LIVE - ${formatTime24(params.fetchedAt, tz)}` : "LIVE";
 }
 
-export function getLiveBoardColumnHeaders(
-  compactGate: boolean
-): readonly LiveBoardColumnHeader[] {
+export function getLiveBoardColumnHeaders(compactGate: boolean): readonly LiveBoardColumnHeader[] {
   return [
     { key: "tail", label: "A/C" },
     { key: "type", label: "TYPE" },
@@ -90,9 +76,7 @@ export function getLiveBoardColumnHeaders(
   ];
 }
 
-export function buildLiveBoardColumnHeaderRow(
-  compactGate: boolean
-): HTMLElement {
+export function buildLiveBoardColumnHeaderRow(compactGate: boolean): HTMLElement {
   const headRow = document.createElement("div");
   headRow.className = "live-board-col-head";
   for (const col of getLiveBoardColumnHeaders(compactGate)) {
@@ -107,9 +91,7 @@ export function buildLiveBoardColumnHeaderRow(
       const seamArrow = document.createElement("span");
       seamArrow.className = "live-board-seam-arrow";
       seamArrow.setAttribute("aria-hidden", "true");
-      seamArrow.appendChild(
-        createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" })
-      );
+      seamArrow.appendChild(createUiIcon("arrowRight", { className: "gate-ron-arrow-svg" }));
       cell.appendChild(seamArrow);
     }
     headRow.appendChild(cell);

@@ -107,17 +107,9 @@ export {
 
 export const MASTER_PACK_ZIP_SCHEMA = "downlock_pack_zip_v1" as const;
 
-export const DEFAULT_STUDIO_CATEGORIES = [
-  "STATION",
-  "COMPANY",
-  "VENDOR",
-  "EMERGENCY"
-] as const;
+export const DEFAULT_STUDIO_CATEGORIES = ["STATION", "COMPANY", "VENDOR", "EMERGENCY"] as const;
 
-export function findForbiddenAuthViolation(
-  value: unknown,
-  depth = 0
-): string | null {
+export function findForbiddenAuthViolation(value: unknown, depth = 0): string | null {
   return findPackAuthViolation(value, depth);
 }
 
@@ -146,14 +138,14 @@ export function normalizeOrderedCompanyCategories(
   return out;
 }
 
-export function normalizePackStationsList(
-  rawStations: readonly string[] | undefined
-): string[] {
+export function normalizePackStationsList(rawStations: readonly string[] | undefined): string[] {
   if (!rawStations || rawStations.length === 0) return ["ALL"];
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of rawStations) {
-    const trimmed = String(raw ?? "").trim().toUpperCase();
+    const trimmed = String(raw ?? "")
+      .trim()
+      .toUpperCase();
     if (!trimmed) continue;
     if (trimmed === "ALL") return ["ALL"];
     const icao = toIcaoStation(trimmed);
@@ -256,18 +248,14 @@ export const PackTaskEntrySchema = z
   })
   .transform((t) => {
     const fleets = sortFleetCodes(t.fleets ?? t.effectivity ?? []);
-    const allFleets =
-      t.allFleets !== undefined ? t.allFleets : fleets.length === 0;
+    const allFleets = t.allFleets !== undefined ? t.allFleets : fleets.length === 0;
     return {
       packItemId: t.packItemId,
       title: t.title.trim().toUpperCase().slice(0, 72),
-      ata:
-        (t.ata ?? t.ataChapter ?? "GENERAL").trim().toUpperCase() || "GENERAL",
+      ata: (t.ata ?? t.ataChapter ?? "GENERAL").trim().toUpperCase() || "GENERAL",
       fleets: allFleets ? [] : fleets,
       allFleets,
-      ...(t.etopsScope
-        ? { etopsScope: normalizeItemEtopsScope(t.etopsScope) }
-        : {}),
+      ...(t.etopsScope ? { etopsScope: normalizeItemEtopsScope(t.etopsScope) } : {}),
       ...(t.etopsSignificantOverride && t.etopsSignificantOverride !== "auto"
         ? { etopsSignificantOverride: t.etopsSignificantOverride }
         : {}),
@@ -327,7 +315,10 @@ export const PackPhoneEntrySchema = z
   .superRefine((entry, ctx) => {
     const formatted = formatPhoneDisplay(entry.number);
     if (!formatted || !buildSafeTelHref(formatted)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `INVALID PHONE NUMBER FOR "${entry.name}"` });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `INVALID PHONE NUMBER FOR "${entry.name}"`
+      });
     }
     assertNonPersonalPackCat(entry.category, "PHONE", ctx);
   })
@@ -346,7 +337,10 @@ export const PackLinkEntrySchema = z
   .superRefine((entry, ctx) => {
     const checked = normalizeAndValidateQuickLinkUrl(entry.url);
     if (!checked.ok) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `INVALID HTTPS LINK FOR "${entry.title}": ${checked.error}` });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `INVALID HTTPS LINK FOR "${entry.title}": ${checked.error}`
+      });
     }
     assertNonPersonalPackCat(entry.category, "LINK", ctx);
   })
@@ -379,23 +373,14 @@ export const MasterPackZipManifestSchema = z.object({
   etopsTailCount: z.number().int().nonnegative().max(10_000).optional(),
   changelogFile: z.literal(PACK_CHANGELOG_FILENAME).optional(),
   changelogSha256: Sha256HexSchema.optional(),
-  changelogCount: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(MAX_PACK_CHANGELOG_RELEASES)
-    .optional(),
+  changelogCount: z.number().int().nonnegative().max(MAX_PACK_CHANGELOG_RELEASES).optional(),
   auditApproval: PackAuditApprovalSchema.optional(),
   categories: z
     .array(z.string().trim().min(1).max(32))
     .max(24)
     .optional()
     .transform((list) => normalizeOrderedCompanyCategories(list, true)),
-  stations: z
-    .array(z.string().trim().min(2).max(8))
-    .max(200)
-    .optional()
-    .default([]),
+  stations: z.array(z.string().trim().min(2).max(8)).max(200).optional().default([]),
   activeFolderIds: z.array(PackItemIdSchema).max(200).default([]),
   activeDocIds: z.array(PackItemIdSchema).max(500).default([]),
   activeTaskIds: z.array(PackItemIdSchema).max(500).default([]),
@@ -416,17 +401,13 @@ export const MasterPackZipManifestSchema = z.object({
   weatherAlerts: z.array(PackWeatherAlertEntrySchema).max(MAX_WEATHER_ALERTS).default([])
 });
 
-export type ValidatedMasterPackManifest = z.infer<
-  typeof MasterPackZipManifestSchema
->;
+export type ValidatedMasterPackManifest = z.infer<typeof MasterPackZipManifestSchema>;
 export type ValidatedPackTaskEntry = z.infer<typeof PackTaskEntrySchema>;
 export type ValidatedPackLotoConfig = z.infer<typeof PackLotoConfigSchema>;
 export type ValidatedPackPhoneEntry = z.infer<typeof PackPhoneEntrySchema>;
 export type ValidatedPackLinkEntry = z.infer<typeof PackLinkEntrySchema>;
 
-export function parseMasterPackManifestStrict(
-  rawInput: unknown
-): ValidatedMasterPackManifest {
+export function parseMasterPackManifestStrict(rawInput: unknown): ValidatedMasterPackManifest {
   const authViolation = findForbiddenAuthViolation(rawInput);
   if (authViolation) {
     throw new Error(authViolation);
@@ -446,9 +427,7 @@ export function parseMasterPackManifestStrict(
   const parsed = MasterPackZipManifestSchema.safeParse(rawInput);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
-    throw new Error(
-      firstIssue?.message || "INVALID DOWNLOCK MASTER PACK MANIFEST"
-    );
+    throw new Error(firstIssue?.message || "INVALID DOWNLOCK MASTER PACK MANIFEST");
   }
   return parsed.data;
 }
@@ -462,9 +441,10 @@ export interface InspectedCompanyPackPayload {
   readonly orgVerification?: OfflineOrgPackVerificationResult;
 }
 
-export function resolveActivePackItemIdSet<
-  T extends { readonly packItemId: string }
->(explicitActiveIds: readonly string[], items: readonly T[]): Set<string> {
+export function resolveActivePackItemIdSet<T extends { readonly packItemId: string }>(
+  explicitActiveIds: readonly string[],
+  items: readonly T[]
+): Set<string> {
   return explicitActiveIds.length > 0
     ? new Set(explicitActiveIds)
     : new Set(items.map((item) => item.packItemId));
@@ -476,10 +456,7 @@ export async function validateAndBuildMasterPackPayload(
 ): Promise<InspectedCompanyPackPayload> {
   const trustedOrg = await loadTrustedOrgSigningPolicy();
   const manifest = parseMasterPackManifestStrict(rawManifestObj);
-  const activeDocSet = resolveActivePackItemIdSet(
-    manifest.activeDocIds,
-    manifest.documents
-  );
+  const activeDocSet = resolveActivePackItemIdSet(manifest.activeDocIds, manifest.documents);
   const binaryByEntryPath: Record<string, Uint8Array> = {};
   const binaryDigests: CanonicalBinaryEntryDigest[] = [];
   const needFullCanonicalDigest = Boolean(manifest.auditApproval || trustedOrg);
@@ -488,19 +465,14 @@ export async function validateAndBuildMasterPackPayload(
     const isActive = activeDocSet.has(entry.packItemId);
     if (!isActive && !needFullCanonicalDigest) continue;
     if (entry.meta.kind === "card") {
-      const normalizedBody = normalizeQuickRefCardBody(
-        entry.meta.cardBody,
-        40_000
-      );
+      const normalizedBody = normalizeQuickRefCardBody(entry.meta.cardBody, 40_000);
       const normBytes = new TextEncoder().encode(normalizedBody);
       const [cardSha, rawSha] = await Promise.all([
         sha256Hex(normBytes),
         sha256Hex(new TextEncoder().encode(entry.meta.cardBody))
       ]);
       if (cardSha !== entry.sha256 && rawSha !== entry.sha256) {
-        throw new Error(
-          `CHECKSUM MISMATCH FOR QUICK REF CARD "${entry.meta.title}"`
-        );
+        throw new Error(`CHECKSUM MISMATCH FOR QUICK REF CARD "${entry.meta.title}"`);
       }
       binaryDigests.push({
         packItemId: entry.packItemId,
@@ -512,14 +484,8 @@ export async function validateAndBuildMasterPackPayload(
       continue;
     }
     const bytes = entry.zipEntryPath ? files[entry.zipEntryPath] : undefined;
-    if (
-      !bytes ||
-      bytes.byteLength === 0 ||
-      bytes.byteLength > LIMITS.MAX_DOC_BYTES
-    ) {
-      throw new Error(
-        `MISSING OR OVERSIZED DOCUMENT BINARY FOR "${entry.meta.title}"`
-      );
+    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > LIMITS.MAX_DOC_BYTES) {
+      throw new Error(`MISSING OR OVERSIZED DOCUMENT BINARY FOR "${entry.meta.title}"`);
     }
     const actualSha = await sha256Hex(bytes);
     if (actualSha !== entry.sha256) {
@@ -546,7 +512,11 @@ export async function validateAndBuildMasterPackPayload(
     if (!enabled) return [];
     const bytes = files[fileName];
     const upper = fileName.toUpperCase();
-    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES) {
+    if (
+      !bytes ||
+      bytes.byteLength === 0 ||
+      bytes.byteLength > BACKUP_LIMITS.MAX_JSON_BACKUP_BYTES
+    ) {
       throw new Error(`MISSING OR OVERSIZED ${upper} IN MASTER PACK`);
     }
     if (expectedSha && (await sha256Hex(bytes)) !== expectedSha) {

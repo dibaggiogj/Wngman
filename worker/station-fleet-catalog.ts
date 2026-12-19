@@ -76,14 +76,12 @@ export const WORKER_NON_K_ICAO_BY_IATA3: Readonly<Record<string, string>> = {
   TLV: "LLBG"
 };
 
-export const WORKER_IATA3_BY_NON_K_ICAO: Readonly<Record<string, string>> =
-  Object.entries(WORKER_NON_K_ICAO_BY_IATA3).reduce<Record<string, string>>(
-    (acc, [iata, icao]) => {
-      acc[icao] = iata;
-      return acc;
-    },
-    {}
-  );
+export const WORKER_IATA3_BY_NON_K_ICAO: Readonly<Record<string, string>> = Object.entries(
+  WORKER_NON_K_ICAO_BY_IATA3
+).reduce<Record<string, string>>((acc, [iata, icao]) => {
+  acc[icao] = iata;
+  return acc;
+}, {});
 
 export const WORKER_STATION_TIMEZONES: Readonly<Record<string, string>> = {
   ANC: "America/Anchorage",

@@ -12,31 +12,16 @@ import {
   type LotoCategory
 } from "@entities/loto-config/store";
 import { getProfile } from "@entities/profile/store";
-import {
-  openQrScannerModal,
-  shareLotoConfigViaQrOrFile
-} from "@features/qr-sync/qr-modals";
+import { openQrScannerModal, shareLotoConfigViaQrOrFile } from "@features/qr-sync/qr-modals";
 import {
   groupActiveFleetsByManufacturer,
   renderMultiFleetManufacturerSelector
 } from "@pages/shared/fleet-manufacturer-tabs";
-import {
-  getFleetManufacturerId,
-  normalizeFleetCode,
-  sortFleetCodes
-} from "@shared/config/fleets";
+import { getFleetManufacturerId, normalizeFleetCode, sortFleetCodes } from "@shared/config/fleets";
 import { hasCompanyPackOwnership } from "@shared/lib/pack-ownership";
-import {
-  createDomBtn,
-  createDomEl as lcEl,
-  createDomFieldGroup
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl as lcEl, createDomFieldGroup } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  openConfirmModal,
-  openCustomModal,
-  showToast
-} from "@shared/ui/toast-modal";
+import { openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 import {
   appendAtomicCommaList,
   appendNonDanglingText,
@@ -54,11 +39,8 @@ function lcBtn(
   return createDomBtn(className, label || undefined, onClick, id);
 }
 
-const lcField = <T extends HTMLElement>(
-  lblTxt: string,
-  id: string,
-  ctrl: T
-): HTMLDivElement => createDomFieldGroup(lblTxt, ctrl, id);
+const lcField = <T extends HTMLElement>(lblTxt: string, id: string, ctrl: T): HTMLDivElement =>
+  createDomFieldGroup(lblTxt, ctrl, id);
 
 function lcItemRow(
   title: string,
@@ -98,9 +80,7 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
   const selectedDoorFleets = new Set<string>();
   const expandedDoorOems = new Set<string>();
 
-  const myFleetsNorm = getProfile()
-    .myFleets.fleets.map(normalizeFleetCode)
-    .filter(Boolean);
+  const myFleetsNorm = getProfile().myFleets.fleets.map(normalizeFleetCode).filter(Boolean);
   const myFleetSet = new Set<string>(myFleetsNorm);
 
   const activeAc = getActiveAircraft();
@@ -124,15 +104,10 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
     () => {
       void (async () => {
         const ok = await openConfirmModal({
-          message:
-            "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
+          message: "RESET ALL LOTO ITEMS, DISPLAY FORMAT, AND CUSTOM DOORS TO DEFAULTS?",
           renderMessage: (msgEl) => {
             msgEl.appendChild(document.createTextNode("RESET "));
-            appendAtomicCommaList(msgEl, [
-              "ALL LOTO ITEMS",
-              "DISPLAY FORMAT",
-              "AND CUSTOM DOORS"
-            ]);
+            appendAtomicCommaList(msgEl, ["ALL LOTO ITEMS", "DISPLAY FORMAT", "AND CUSTOM DOORS"]);
             appendNonDanglingText(msgEl, " TO DEFAULTS?");
           },
           confirmLabel: "RESET ALL",
@@ -278,7 +253,12 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
           const fStack = lcEl("div", "doc-items-stack");
           for (const f of cfg.customFields) {
             fStack.appendChild(
-              lcItemRow(f.label, null, f, () => void removeLotoCustomField(f.id).then(renderContent))
+              lcItemRow(
+                f.label,
+                null,
+                f,
+                () => void removeLotoCustomField(f.id).then(renderContent)
+              )
             );
           }
           fieldsCard.appendChild(fStack);
@@ -315,7 +295,9 @@ export function openLotoConfigModal(initialTab: LotoConfigTab = "items"): void {
         const doorStack = lcEl("div", "doc-items-stack");
 
         if (cfg.doorDefinitions.length === 0) {
-          doorStack.appendChild(lcEl("div", "empty-note", "NO DOOR / ACCESS PANEL CARDS CONFIGURED"));
+          doorStack.appendChild(
+            lcEl("div", "empty-note", "NO DOOR / ACCESS PANEL CARDS CONFIGURED")
+          );
         } else {
           for (const d of cfg.doorDefinitions) {
             doorStack.appendChild(

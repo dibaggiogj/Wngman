@@ -183,9 +183,7 @@ export function openSynchronousShareNowModal(params: {
         cancelBtn.id = "btn-share-now-cancel";
         cancelBtn.className = "btn-secondary";
         cancelBtn.textContent = "CANCEL";
-        cancelBtn.addEventListener("click", () =>
-          finish({ outcome: "cancelled" }, handle.close)
-        );
+        cancelBtn.addEventListener("click", () => finish({ outcome: "cancelled" }, handle.close));
 
         const shareBtn = document.createElement("button");
         shareBtn.type = "button";
@@ -240,11 +238,7 @@ export async function shareOrDownloadGeneratedFile(options: {
         : 0;
 
     if (elapsedMs < BACKUP_LIMITS.SAFARI_GESTURE_FRESH_MS) {
-      const immediate = await tryImmediateNativeShare(
-        file,
-        options.shareTitle,
-        options.shareText
-      );
+      const immediate = await tryImmediateNativeShare(file, options.shareTitle, options.shareText);
       if (immediate === "shared") return { outcome: "shared" };
       if (immediate === "cancelled") return { outcome: "cancelled" };
       if (immediate === "needs_gesture") {
@@ -267,8 +261,7 @@ export async function shareOrDownloadGeneratedFile(options: {
     }
   }
 
-  const isAutomatedWebdriver =
-    typeof navigator !== "undefined" && navigator.webdriver === true;
+  const isAutomatedWebdriver = typeof navigator !== "undefined" && navigator.webdriver === true;
 
   if (
     !isAppleTouch &&

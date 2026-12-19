@@ -85,9 +85,7 @@ describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
     });
 
     expect(await readRunTaxiWalletImage("front")).not.toBeNull();
-    expect(
-      await readCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, "back")
-    ).not.toBeNull();
+    expect(await readCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, "back")).not.toBeNull();
 
     await deleteCertificationWalletImage(BUILT_IN_RUN_TAXI_CARD_ID, "front");
     expect(
@@ -115,22 +113,14 @@ describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
     });
 
     const apId = apRes.card!.id;
-    await writeLocalBinary(
-      getWalletCardOpfsPath(apId, "front"),
-      new Uint8Array([10, 20])
-    );
-    await writeLocalBinary(
-      getWalletCardOpfsPath(apId, "back"),
-      new Uint8Array([30, 40])
-    );
+    await writeLocalBinary(getWalletCardOpfsPath(apId, "front"), new Uint8Array([10, 20]));
+    await writeLocalBinary(getWalletCardOpfsPath(apId, "back"), new Uint8Array([30, 40]));
 
     await updateCertificationCardMeta(apId, {
       label: "SIDA BADGE",
       expDate: "2027-04-01"
     });
-    expect(
-      getCertificationCards().find((c) => c.id === apId)?.label
-    ).toBe("SIDA BADGE");
+    expect(getCertificationCards().find((c) => c.id === apId)?.label).toBe("SIDA BADGE");
 
     for (let i = 3; i <= MAX_CERTIFICATION_CARDS; i++) {
       const r = await addCustomCertificationCard({
@@ -165,9 +155,7 @@ describe("Q13.3 — Expandable CERTIFICATIONS Wallet & OPFS Lifecycle", () => {
     await deleteLocalPrefix("downlock");
     await idbClear(IDB_STORES.PROFILE_PREFS);
     await initProfileStore();
-    expect(
-      await readLocalBinary(getWalletCardOpfsPath(remainingCustom.id, "front"))
-    ).toBeNull();
+    expect(await readLocalBinary(getWalletCardOpfsPath(remainingCustom.id, "front"))).toBeNull();
     expect(getCertificationCards()).toHaveLength(1);
 
     await importCertificationsFromBackup(portable);

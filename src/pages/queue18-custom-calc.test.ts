@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  getStorageHealthRecord,
-  initStorageHealthStore
-} from "@entities/profile/storage-health";
+import { getStorageHealthRecord, initStorageHealthStore } from "@entities/profile/storage-health";
 import { initProfileStore, updateProfile } from "@entities/profile/store";
 import {
   evaluateAstNode,
@@ -39,10 +36,7 @@ import {
   openImportFormulaPreviewModal
 } from "@features/qr-sync/qr-calc";
 import { encodeQrMatrix } from "@features/qr-sync/qr-encoder";
-import {
-  decodeQrTextFromImageData,
-  openQrScannerModal
-} from "@features/qr-sync/qr-modals";
+import { decodeQrTextFromImageData, openQrScannerModal } from "@features/qr-sync/qr-modals";
 import { packCompressedJson } from "@features/qr-sync/qr-payloads";
 import { parseSafeLibraryZipUrl } from "@features/qr-sync/qr-zip-url";
 import { IDB_STORES } from "@shared/config/constants";
@@ -87,7 +81,9 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     // DEG vs RAD trig & inverse-trig
     expect(evalExpr("sin(30) + cos(60) + tan(45)", {}, "deg")).toEqual({ ok: true, value: 2 });
     expect(evalExpr("sin(180) + cos(90)", {}, "deg")).toEqual({ ok: true, value: 0 });
-    expect(evalExpr("asin(0.5)", {}, "deg").ok && evalExpr("asin(0.5)", {}, "deg")).toMatchObject({ ok: true });
+    expect(evalExpr("asin(0.5)", {}, "deg").ok && evalExpr("asin(0.5)", {}, "deg")).toMatchObject({
+      ok: true
+    });
     const asinDeg = evalExpr("asin(0.5)", {}, "deg");
     expect(asinDeg.ok && asinDeg.value).toBeCloseTo(30, 8);
     const asinRad = evalExpr("asin(0.5)", {}, "rad");
@@ -127,7 +123,15 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
       expect(reservedMisuse.error).toContain("PI AND E ARE RESERVED CONSTANTS");
     }
 
-    for (const badExpr of ["10 / 0", "sqrt(-4)", "asin(1.5)", "acos(-1.2)", "log(0)", "ln(-2)", "tan(90)"]) {
+    for (const badExpr of [
+      "10 / 0",
+      "sqrt(-4)",
+      "asin(1.5)",
+      "acos(-1.2)",
+      "log(0)",
+      "ln(-2)",
+      "tan(90)"
+    ]) {
       const res = evalExpr(badExpr, {}, "deg");
       expect(res.ok, badExpr).toBe(false);
       if (!res.ok) {
@@ -275,7 +279,18 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     const wsPayload = buildWorkspaceBackupPayload({
       customCalcs: [
         ...getCustomCalcs(),
-        { id: "bad", name: "HACK", expression: "eval(1)", mode: "formula", angleUnit: "deg", icon: "fx", purpose: "", vars: [], createdAt: 1, updatedAt: 1 }
+        {
+          id: "bad",
+          name: "HACK",
+          expression: "eval(1)",
+          mode: "formula",
+          angleUnit: "deg",
+          icon: "fx",
+          purpose: "",
+          vars: [],
+          createdAt: 1,
+          updatedAt: 1
+        }
       ]
     });
     await deleteCustomCalc(getCustomCalcs()[0]!.id);
@@ -290,7 +305,9 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     // 2. Older backup omitting customCalcs preserves existing local formulas
     const legacyWs = { ...wsPayload };
     delete (legacyWs as { customCalcs?: unknown }).customCalcs;
-    const legacyFile = new File([JSON.stringify(legacyWs)], "legacy.json", { type: "application/json" });
+    const legacyFile = new File([JSON.stringify(legacyWs)], "legacy.json", {
+      type: "application/json"
+    });
     await applyInspectedBackup(await inspectBackupFile(legacyFile));
     expect(getCustomCalcs()).toHaveLength(1);
 
@@ -299,7 +316,9 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     await purgeAllLocalDeviceStorage();
     expect(getCustomCalcs()).toHaveLength(0);
 
-    const zipFile = new File([zipBytes as BlobPart], "downlock-backup.zip", { type: "application/zip" });
+    const zipFile = new File([zipBytes as BlobPart], "downlock-backup.zip", {
+      type: "application/zip"
+    });
     await applyInspectedBackup(await inspectBackupFile(zipFile));
     expect(getCustomCalcs()).toHaveLength(1);
     expect(getCustomCalcs()[0]!.icon).toBe("plane");
@@ -335,7 +354,9 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
 
     // Optical QR matrix -> ImageData -> jsQR round-trip
     const matrix = encodeQrMatrix(qrText);
-    const qz = 4, sc = 4, dim = (matrix.size + qz * 2) * sc;
+    const qz = 4,
+      sc = 4,
+      dim = (matrix.size + qz * 2) * sc;
     const rgba = new Uint8ClampedArray(dim * dim * 4).fill(255);
     for (let r = 0; r < matrix.size; r++) {
       for (let c = 0; c < matrix.size; c++) {
@@ -369,7 +390,12 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     // Reject malicious/malformed payloads with 0 IDB mutations
     const badFnQr = packCompressedJson(CUSTOM_CALC_QR_PREFIX, { v: 1, n: "BAD", x: "eval(1)" });
     expect(decodeCustomCalcQrPayload(badFnQr).ok).toBe(false);
-    const badKeyQr = packCompressedJson(CUSTOM_CALC_QR_PREFIX, { v: 1, n: "BAD", x: "1+1", extra: 1 });
+    const badKeyQr = packCompressedJson(CUSTOM_CALC_QR_PREFIX, {
+      v: 1,
+      n: "BAD",
+      x: "1+1",
+      extra: 1
+    });
     expect(decodeCustomCalcQrPayload(badKeyQr).ok).toBe(false);
     expect(getCustomCalcs()).toHaveLength(1);
 
@@ -380,11 +406,17 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     expect(getCustomCalcs()[0]!.expression).toBe("PITCH = 4 * DIA");
     closeAllModals();
 
-    const copyRes = await importCustomCalcWithResolution({ ...decoded.draft, expression: "PITCH = 5 * DIA" }, "save_copy");
+    const copyRes = await importCustomCalcWithResolution(
+      { ...decoded.draft, expression: "PITCH = 5 * DIA" },
+      "save_copy"
+    );
     expect(copyRes.ok && copyRes.record.name).toBe("RIVET PITCH (2)");
     expect(getCustomCalcs()).toHaveLength(2);
 
-    const replaceRes = await importCustomCalcWithResolution({ ...decoded.draft, expression: "PITCH = 6 * DIA" }, "replace");
+    const replaceRes = await importCustomCalcWithResolution(
+      { ...decoded.draft, expression: "PITCH = 6 * DIA" },
+      "replace"
+    );
     expect(replaceRes.ok && replaceRes.record.name).toBe("RIVET PITCH");
     expect(getCustomCalcs()).toHaveLength(2);
     expect(getCustomCalcs()[0]!.expression).toBe("PITCH = 6 * DIA");
@@ -481,7 +513,9 @@ describe("Q18.1 & Q18.2 — CUSTOM CALC Math Engine, Solver, Store/Backups & DLC
     expect(getToolPresetsSnapshot().torque).toHaveLength(0);
     expect(getToolPresetsSnapshot().electrical).toHaveLength(2);
 
-    const zipFile = new File([zipBytes as BlobPart], "downlock-backup.zip", { type: "application/zip" });
+    const zipFile = new File([zipBytes as BlobPart], "downlock-backup.zip", {
+      type: "application/zip"
+    });
     await applyInspectedBackup(await inspectBackupFile(zipFile));
     expect(getToolPresetsSnapshot().interpolator[0]?.name).toBe("STRUT CHART");
     expect(getToolPresetsSnapshot().interpolator[0]?.x1).toBeUndefined();

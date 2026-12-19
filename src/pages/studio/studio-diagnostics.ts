@@ -39,10 +39,7 @@ export function scrubStudioErrorText(raw: string, maxLen = 140): string {
   return scrubDiagnosticText(withoutFiles, maxLen) || "STUDIO_ERROR";
 }
 
-export function recordStudioDiagnosticError(
-  scope: string,
-  errOrMsg: unknown
-): void {
+export function recordStudioDiagnosticError(scope: string, errOrMsg: unknown): void {
   const rawMsg =
     errOrMsg instanceof Error
       ? errOrMsg.message
@@ -107,9 +104,7 @@ function resolveStudioViewport(): string {
   return `${w}x${h} ${orient} @${Number.isInteger(dpr) ? dpr : dpr.toFixed(2)}x`;
 }
 
-export function buildStudioDiagnosticsReport(
-  stateOverride?: StudioVolatileStateSnapshot
-): string {
+export function buildStudioDiagnosticsReport(stateOverride?: StudioVolatileStateSnapshot): string {
   const state = stateOverride ?? getStudioState();
   const activeTabLabel =
     state.activeRole === "audit"
@@ -121,39 +116,18 @@ export function buildStudioDiagnosticsReport(
           : "LANDING";
 
   const pack = state.pack;
-  const auditSnap =
-    state.audit.proposedSlot?.snapshot ?? state.audit.baseSlot?.snapshot ?? null;
+  const auditSnap = state.audit.proposedSlot?.snapshot ?? state.audit.baseSlot?.snapshot ?? null;
 
   const fleets = pack
     ? pack.companyProfile.companyFleets.length
     : auditSnap
       ? auditSnap.companyFleets.length
       : 0;
-  const tails = pack
-    ? pack.fleetRoster.length
-    : auditSnap
-      ? auditSnap.rosterMap.size
-      : 0;
-  const docs = pack
-    ? pack.documents.length
-    : auditSnap
-      ? auditSnap.docsMap.size
-      : 0;
-  const tasks = pack
-    ? pack.tasks.length
-    : auditSnap
-      ? auditSnap.tasksMap.size
-      : 0;
-  const phone = pack
-    ? pack.phoneBook.length
-    : auditSnap
-      ? auditSnap.phonesMap.size
-      : 0;
-  const links = pack
-    ? pack.links.length
-    : auditSnap
-      ? auditSnap.linksMap.size
-      : 0;
+  const tails = pack ? pack.fleetRoster.length : auditSnap ? auditSnap.rosterMap.size : 0;
+  const docs = pack ? pack.documents.length : auditSnap ? auditSnap.docsMap.size : 0;
+  const tasks = pack ? pack.tasks.length : auditSnap ? auditSnap.tasksMap.size : 0;
+  const phone = pack ? pack.phoneBook.length : auditSnap ? auditSnap.phonesMap.size : 0;
+  const links = pack ? pack.links.length : auditSnap ? auditSnap.linksMap.size : 0;
   const hasPackOrAudit = Boolean(pack || auditSnap);
   const schemaVersion = hasPackOrAudit ? "1" : "none";
   const etopsEnabled = pack

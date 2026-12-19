@@ -11,10 +11,7 @@ import {
   inspectDrillOrFractionQuery,
   lookupDrillOrFraction
 } from "@features/toolkit/tools/drill-frac";
-import {
-  parseElectricalValue,
-  solveOhmsLaw
-} from "@features/toolkit/tools/electrical";
+import { parseElectricalValue, solveOhmsLaw } from "@features/toolkit/tools/electrical";
 import { computeMixRatioWeights } from "@features/toolkit/tools/mix-ratio";
 import { computeTorqueExtension } from "@features/toolkit/tools/torque";
 import { extractSmartLotoFromSpeech } from "@features/voice-dictation/dictionary";
@@ -38,9 +35,7 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
       unit: "oz"
     });
     expect(microOz.ok).toBe(true);
-    expect(microOz.actionReadout).toBe(
-      "0.455 OZ PART A + 0.045 OZ PART B"
-    );
+    expect(microOz.actionReadout).toBe("0.455 OZ PART A + 0.045 OZ PART B");
     expect(microOz.actionReadout).not.toContain("0.0 OZ");
 
     const twoOz = computeMixRatioWeights({
@@ -56,11 +51,11 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
   it("DRILL / FRAC: parses '3/16 IN', rejects mixed fractions & trailing garbage, formats leading zeros, and hints ambiguous 1.0–1.5 zone", () => {
     const fracWithIn = lookupDrillOrFraction("3/16 IN");
     expect(fracWithIn?.targetIn).toBeCloseTo(0.1875, 5);
-    expect(fracWithIn?.exactMatch?.label).toBe("3/16\"");
+    expect(fracWithIn?.exactMatch?.label).toBe('3/16"');
 
     const leadingZeroDec = lookupDrillOrFraction(".125");
-    expect(leadingZeroDec?.queryNormalized).toBe("0.125\"");
-    expect(leadingZeroDec?.exactMatch?.label).toBe("1/8\"");
+    expect(leadingZeroDec?.queryNormalized).toBe('0.125"');
+    expect(leadingZeroDec?.exactMatch?.label).toBe('1/8"');
 
     const mixed = inspectDrillOrFractionQuery("1 1/4");
     expect(mixed.result).toBeNull();
@@ -72,10 +67,7 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
     const ambiguous = inspectDrillOrFractionQuery("1.25");
     expect(ambiguous.result).toBeNull();
     expect(ambiguous.error).toContain("APPEND IN");
-    expect(lookupDrillOrFraction("1.25 MM")?.targetIn).toBeCloseTo(
-      1.25 / 25.4,
-      5
-    );
+    expect(lookupDrillOrFraction("1.25 MM")?.targetIn).toBeCloseTo(1.25 / 25.4, 5);
   });
 
   it("OHM'S LAW: supports K/M SI suffixes, smart punctuation, and flags 0-ohm dead shorts", () => {
@@ -109,10 +101,9 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
   });
 
   it("LOTO Voice & OEM C/B Parsers: Pass 1 before named buses, CBP before CHARLIE BRAVO, P6-5 -> P6/5B fallback, filler strip, spoken numbers & zone-panel guard", () => {
-    const pass1Wins = extractSmartLotoFromSpeech(
-      "left AC P6-1 B2 fuel boost pump",
-      { fleet: "737-800" }
-    );
+    const pass1Wins = extractSmartLotoFromSpeech("left AC P6-1 B2 fuel boost pump", {
+      fleet: "737-800"
+    });
     expect(pass1Wins.panel).toBe("P6-1");
     expect(pass1Wins.gridLoc).toBe("B2");
 
@@ -123,40 +114,35 @@ describe("Q24.3 / Q24.4 — Offline TOOL BOX Aerospace Math, Strict Parsers & LO
     expect(cbpBeforeCb.panel).toBe("CBP-2");
     expect(cbpBeforeCb.gridLoc).toBe("5E5");
 
-    const bayFallback = extractSmartLotoFromSpeech(
-      "P6 5 bravo standby power",
-      { fleet: "737-800" }
-    );
+    const bayFallback = extractSmartLotoFromSpeech("P6 5 bravo standby power", {
+      fleet: "737-800"
+    });
     expect(bayFallback.panel).toBe("P6");
     expect(bayFallback.gridLoc).toBe("5B");
     expect(bayFallback.description).toBe("STANDBY POWER");
 
-    const fillerStripped = extractSmartLotoFromSpeech(
-      "P18-2 row bravo column 5 weather radar",
-      { fleet: "737-800" }
-    );
+    const fillerStripped = extractSmartLotoFromSpeech("P18-2 row bravo column 5 weather radar", {
+      fleet: "737-800"
+    });
     expect(fillerStripped.panel).toBe("P18-2");
     expect(fillerStripped.gridLoc).toBe("B5");
     expect(fillerStripped.description).toBe("WEATHER RADAR");
 
-    const spoken2000 = extractSmartLotoFromSpeech(
-      "two thousand VU alpha one two cabin light",
-      { fleet: "A320" }
-    );
+    const spoken2000 = extractSmartLotoFromSpeech("two thousand VU alpha one two cabin light", {
+      fleet: "A320"
+    });
     expect(spoken2000.panel).toBe("2000VU");
     expect(spoken2000.gridLoc).toBe("A12");
 
-    const spoken106 = extractSmartLotoFromSpeech(
-      "one oh six VU delta 4 galley fan",
-      { fleet: "A321" }
-    );
+    const spoken106 = extractSmartLotoFromSpeech("one oh six VU delta 4 galley fan", {
+      fleet: "A321"
+    });
     expect(spoken106.panel).toBe("106VU");
     expect(spoken106.gridLoc).toBe("D04");
 
-    const spokenP36 = extractSmartLotoFromSpeech(
-      "P thirty six charlie 3 cargo heat",
-      { fleet: "767-300" }
-    );
+    const spokenP36 = extractSmartLotoFromSpeech("P thirty six charlie 3 cargo heat", {
+      fleet: "767-300"
+    });
     expect(spokenP36.panel).toBe("P36");
     expect(spokenP36.gridLoc).toBe("C3");
 

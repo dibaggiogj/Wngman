@@ -9,10 +9,7 @@ import {
   type StudioRamPreviewHandle
 } from "@pages/studio/studio-preview-modal";
 import type { ValidatedPackTaskEntry } from "@pages/studio/studio-schemas";
-import type {
-  StudioDocumentItem,
-  StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import type { StudioDocumentItem, StudioWorkspacePack } from "@pages/studio/studio-state";
 import {
   buildEmptyOperatedFleetsHintEl,
   studioBtn,
@@ -24,18 +21,9 @@ import {
   formatEtopsScopeG2Label,
   resolveTaskEtopsSignificant
 } from "@shared/lib/etops-rules";
-import {
-  openCustomModal,
-  showToast,
-  TOAST_CUE_MS
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, TOAST_CUE_MS } from "@shared/ui/toast-modal";
 
-type SimulatorSectionId =
-  | "documents"
-  | "quick_ref"
-  | "tasks"
-  | "phone_links"
-  | "weather_alerts";
+type SimulatorSectionId = "documents" | "quick_ref" | "tasks" | "phone_links" | "weather_alerts";
 type DrillTarget =
   | { readonly kind: "doc"; readonly doc: StudioDocumentItem }
   | { readonly kind: "task"; readonly task: ValidatedPackTaskEntry };
@@ -116,10 +104,7 @@ export function openStudioPreviewAsMechanicModal(
         filterBar.id = "studio-sim-filter-bar";
         filterBar.className = "studio-sim-filter-bar";
 
-        const makeFilterCol = (
-          label: string,
-          control: HTMLElement
-        ): HTMLElement => {
+        const makeFilterCol = (label: string, control: HTMLElement): HTMLElement => {
           const col = document.createElement("div");
           col.className = "field-group";
           const lbl = document.createElement("label");
@@ -160,9 +145,7 @@ export function openStudioPreviewAsMechanicModal(
           for (const fl of fleetChoices) {
             const opt = document.createElement("option");
             opt.value = fl;
-            opt.textContent = operatedFleets.includes(fl)
-              ? fl
-              : `${fl} (NOT IN OPERATED FLEETS)`;
+            opt.textContent = operatedFleets.includes(fl) ? fl : `${fl} (NOT IN OPERATED FLEETS)`;
             flSel.appendChild(opt);
           }
           flSel.value = selectedFleet;
@@ -187,10 +170,7 @@ export function openStudioPreviewAsMechanicModal(
             const b = document.createElement("button");
             b.type = "button";
             b.id = btnId;
-            b.className =
-              simIsEtops === flag
-                ? "studio-choice-chip active"
-                : "studio-choice-chip";
+            b.className = simIsEtops === flag ? "studio-choice-chip active" : "studio-choice-chip";
             b.textContent = lbl;
             b.setAttribute("aria-pressed", String(simIsEtops === flag));
             b.addEventListener("click", () => {
@@ -237,45 +217,29 @@ export function openStudioPreviewAsMechanicModal(
         if (operatedFleets.length === 0) {
           root.appendChild(
             options?.readOnlyAudit
-              ? studioEl(
-                  "div",
-                  "studio-g2-note",
-                  "NO OPERATED FLEETS CONFIGURED IN THIS PACK."
-                )
+              ? studioEl("div", "studio-g2-note", "NO OPERATED FLEETS CONFIGURED IN THIS PACK.")
               : buildEmptyOperatedFleetsHintEl("btn-studio-sim-jump-profile")
           );
         }
 
         const matchesDoc = (d: StudioDocumentItem): boolean => {
-          const fleetOk =
-            d.allFleets ||
-            (selectedFleet !== "" && d.fleets.includes(selectedFleet));
+          const fleetOk = d.allFleets || (selectedFleet !== "" && d.fleets.includes(selectedFleet));
           if (!fleetOk) return false;
           if (!etopsEnabled || d.allFleets) return true;
           return doesEtopsScopeMatchAircraft(d.etopsScope, simIsEtops);
         };
-        const filteredDocs = pack.documents.filter(
-          (d) => d.kind !== "card" && matchesDoc(d)
-        );
-        const filteredCards = pack.documents.filter(
-          (d) => d.kind === "card" && matchesDoc(d)
-        );
+        const filteredDocs = pack.documents.filter((d) => d.kind !== "card" && matchesDoc(d));
+        const filteredCards = pack.documents.filter((d) => d.kind === "card" && matchesDoc(d));
         const filteredTasks = pack.tasks.filter((t) => {
-          const fleetOk =
-            t.allFleets ||
-            (selectedFleet !== "" && t.fleets.includes(selectedFleet));
+          const fleetOk = t.allFleets || (selectedFleet !== "" && t.fleets.includes(selectedFleet));
           if (!fleetOk) return false;
-          return (
-            !etopsEnabled || doesEtopsScopeMatchAircraft(t.etopsScope, simIsEtops)
-          );
+          return !etopsEnabled || doesEtopsScopeMatchAircraft(t.etopsScope, simIsEtops);
         });
         const matchesStation = (stations: readonly string[]): boolean =>
           selectedStation === "ALL" ||
           stations.includes("ALL") ||
           stations.includes(selectedStation);
-        const stationPhones = pack.phoneBook.filter((p) =>
-          matchesStation(p.stations)
-        );
+        const stationPhones = pack.phoneBook.filter((p) => matchesStation(p.stations));
         const stationLinks = pack.links.filter((l) => matchesStation(l.stations));
 
         const secBar = document.createElement("div");
@@ -284,14 +248,8 @@ export function openStudioPreviewAsMechanicModal(
           ["documents", `DOCUMENTS (${filteredDocs.length})`],
           ["quick_ref", `QUICK REF (${filteredCards.length})`],
           ["tasks", `TASKS (${filteredTasks.length})`],
-          [
-            "phone_links",
-            `PHONE & LINKS (${stationPhones.length + stationLinks.length})`
-          ],
-          [
-            "weather_alerts",
-            `WEATHER ALERTS (${pack.weatherAlerts.length})`
-          ]
+          ["phone_links", `PHONE & LINKS (${stationPhones.length + stationLinks.length})`],
+          ["weather_alerts", `WEATHER ALERTS (${pack.weatherAlerts.length})`]
         ] as const) {
           const b = document.createElement("button");
           b.type = "button";
@@ -326,11 +284,7 @@ export function openStudioPreviewAsMechanicModal(
           const body = studioEl("div", "studio-row-body");
           body.append(
             studioEl("div", "studio-row-primary", primary),
-            studioEl(
-              "div",
-              slashedMeta ? "studio-row-meta slashed-nums" : "studio-row-meta",
-              meta
-            )
+            studioEl("div", slashedMeta ? "studio-row-meta slashed-nums" : "studio-row-meta", meta)
           );
           row.appendChild(body);
           if (showPreviewTag) {
@@ -340,8 +294,7 @@ export function openStudioPreviewAsMechanicModal(
         };
 
         if (activeSection === "documents" || activeSection === "quick_ref") {
-          const arr =
-            activeSection === "documents" ? filteredDocs : filteredCards;
+          const arr = activeSection === "documents" ? filteredDocs : filteredCards;
           if (arr.length === 0) {
             listEl.appendChild(
               studioEl("div", "studio-g2-note", "NO MATCHING ITEMS FOR THIS MECHANIC FILTER.")
@@ -350,9 +303,7 @@ export function openStudioPreviewAsMechanicModal(
             for (const d of arr) {
               const scopeTxt = d.allFleets ? "GENERAL" : d.fleets.join(", ");
               const ataAndScope =
-                d.allFleets && d.ata === "GENERAL"
-                  ? "GENERAL"
-                  : `${d.ata} • ${scopeTxt}`;
+                d.allFleets && d.ata === "GENERAL" ? "GENERAL" : `${d.ata} • ${scopeTxt}`;
               const etopsLbl =
                 etopsEnabled && !d.allFleets ? formatEtopsScopeG2Label(d.etopsScope) : "";
               appendSimRow(
@@ -405,7 +356,12 @@ export function openStudioPreviewAsMechanicModal(
             activeDirectoryCat = "ALL";
           }
           if (activeCats.length > 0) {
-            const catStrip = studioEl("div", "studio-chip-row", undefined, "studio-sim-directory-cats");
+            const catStrip = studioEl(
+              "div",
+              "studio-chip-row",
+              undefined,
+              "studio-sim-directory-cats"
+            );
             for (const cat of ["ALL", ...activeCats]) {
               catStrip.appendChild(
                 studioBtn(
@@ -433,17 +389,20 @@ export function openStudioPreviewAsMechanicModal(
             );
           } else {
             for (const p of visPhones) {
-              appendSimRow(
-                p.name,
-                `PHONE • ${p.category} • ${p.number}`,
-                () => showToast("PREVIEW ONLY — DIALS NUMBER ON MECHANIC DEVICE", "info", TOAST_CUE_MS)
+              appendSimRow(p.name, `PHONE • ${p.category} • ${p.number}`, () =>
+                showToast("PREVIEW ONLY — DIALS NUMBER ON MECHANIC DEVICE", "info", TOAST_CUE_MS)
               );
             }
             for (const l of visLinks) {
               appendSimRow(
                 l.title,
                 `HTTPS LINK • ${l.category} • ${l.url}`,
-                () => showToast("PREVIEW ONLY — OPENS HTTPS LINK ON MECHANIC DEVICE", "info", TOAST_CUE_MS),
+                () =>
+                  showToast(
+                    "PREVIEW ONLY — OPENS HTTPS LINK ON MECHANIC DEVICE",
+                    "info",
+                    TOAST_CUE_MS
+                  ),
                 undefined,
                 false,
                 false
@@ -468,39 +427,30 @@ export function openStudioPreviewAsMechanicModal(
               row.dataset.packItemId = w.packItemId;
               const body = studioEl("div", "studio-row-body");
               body.append(
-                studioEl(
-                  "div",
-                  "studio-row-primary",
-                  `${w.alertType} • ${w.title}`
-                ),
+                studioEl("div", "studio-row-primary", `${w.alertType} • ${w.title}`),
                 studioEl(
                   "div",
                   "studio-row-meta slashed-nums",
                   `COMPANY-WIDE • ${w.matchMode} • ${formatWeatherAlertTriggerSummary(w)}${w.manualRef ? ` • ${w.manualRef}` : ""}`
                 )
               );
-              const testBtn = studioBtn(
-                "TEST MODAL",
-                "btn-secondary btn-xs",
-                () => {
-                  openWeatherAlertDetailModal({
-                    entries: [
-                      {
-                        rule: w,
-                        phase: "active",
-                        upcomingTime24: null,
-                        sample: synthesizePreviewSampleForRule(w)
-                      }
-                    ],
-                    tempUnit: "F",
-                    windUnit: "MPH",
-                    stationRaw:
-                      selectedStation !== "ALL" ? selectedStation : "DAL",
-                    fetchedAt: Date.now(),
-                    isStale: false
-                  });
-                }
-              );
+              const testBtn = studioBtn("TEST MODAL", "btn-secondary btn-xs", () => {
+                openWeatherAlertDetailModal({
+                  entries: [
+                    {
+                      rule: w,
+                      phase: "active",
+                      upcomingTime24: null,
+                      sample: synthesizePreviewSampleForRule(w)
+                    }
+                  ],
+                  tempUnit: "F",
+                  windUnit: "MPH",
+                  stationRaw: selectedStation !== "ALL" ? selectedStation : "DAL",
+                  fetchedAt: Date.now(),
+                  isStale: false
+                });
+              });
               testBtn.dataset.testWxModal = w.packItemId;
               row.append(body, testBtn);
               listEl.appendChild(row);
@@ -514,7 +464,9 @@ export function openStudioPreviewAsMechanicModal(
       renderView();
 
       const actions = studioEl("div", "modal-actions");
-      actions.appendChild(studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-sim-close"));
+      actions.appendChild(
+        studioBtn("CLOSE", "btn-secondary", handle.close, "btn-studio-sim-close")
+      );
 
       bodyEl.append(root, actions);
     },

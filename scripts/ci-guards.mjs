@@ -26,9 +26,7 @@ export {
   stripCodeCommentsPreservingLiterals
 };
 
-const THIS_FILE = import.meta.url.startsWith("file:")
-  ? fileURLToPath(import.meta.url)
-  : "";
+const THIS_FILE = import.meta.url.startsWith("file:") ? fileURLToPath(import.meta.url) : "";
 const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 
 const IGNORED_DIRS = new Set([
@@ -107,24 +105,48 @@ export function findForbiddenLegacyBrandMatch(text) {
   return match ? match[0] : null;
 }
 
-const BRAND_EXEMPT_PATHS = new Set([
-  "scripts/ci-guards.mjs",
-  "package-lock.json"
-]);
+const BRAND_EXEMPT_PATHS = new Set(["scripts/ci-guards.mjs", "package-lock.json"]);
 
 const FORBIDDEN_CLIENT_PATTERNS = [
   { re: /cdn\.jsdelivr\.net/i, reason: "External jsDelivr CDN URL is forbidden" },
   { re: /unpkg\.com/i, reason: "External unpkg CDN URL is forbidden" },
   { re: /cdnjs\.cloudflare\.com/i, reason: "External cdnjs URL is forbidden" },
-  { re: /fonts\.googleapis\.com|fonts\.gstatic\.com/i, reason: "External Google Fonts URL is forbidden" },
-  { re: /accounts\.google\.com|oauth2\.googleapis\.com|www\.googleapis\.com/i, reason: "Google OAuth/API URL is forbidden" },
-  { re: /tile\.openstreetmap\.org/i, reason: "Direct OpenStreetMap tile URL is forbidden (use /api/tiles/base)" },
-  { re: /mesonet\.agron\.iastate\.edu/i, reason: "Direct Mesonet NEXRAD URL is forbidden (use /api/tiles/nexrad)" },
-  { re: /aviationweather\.gov|api\.weather\.gov/i, reason: "Direct weather API URL in client code is forbidden (use /api/weather)" },
-  { re: /(?:https?:\/\/[^\s"'`]*(?:aerodatabox|flightaware|rapidapi|magicapi|api\.market)|aerodatabox\.p\.rapidapi\.com|aeroapi\.flightaware\.com)/i, reason: "Direct flight API URL in client code is forbidden (use /api/flight)" },
-  { re: /\b[a-z0-9-]+\.(?:pages|workers)\.dev\b/i, reason: "Hardcoded *.pages.dev or *.workers.dev hostname in client code is forbidden" },
-  { re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i, reason: "External <script> or <link> tag is forbidden" },
-  { re: /wasm-unsafe-eval/i, reason: "CSP 'wasm-unsafe-eval' is forbidden (enforce strict script-src 'self')" }
+  {
+    re: /fonts\.googleapis\.com|fonts\.gstatic\.com/i,
+    reason: "External Google Fonts URL is forbidden"
+  },
+  {
+    re: /accounts\.google\.com|oauth2\.googleapis\.com|www\.googleapis\.com/i,
+    reason: "Google OAuth/API URL is forbidden"
+  },
+  {
+    re: /tile\.openstreetmap\.org/i,
+    reason: "Direct OpenStreetMap tile URL is forbidden (use /api/tiles/base)"
+  },
+  {
+    re: /mesonet\.agron\.iastate\.edu/i,
+    reason: "Direct Mesonet NEXRAD URL is forbidden (use /api/tiles/nexrad)"
+  },
+  {
+    re: /aviationweather\.gov|api\.weather\.gov/i,
+    reason: "Direct weather API URL in client code is forbidden (use /api/weather)"
+  },
+  {
+    re: /(?:https?:\/\/[^\s"'`]*(?:aerodatabox|flightaware|rapidapi|magicapi|api\.market)|aerodatabox\.p\.rapidapi\.com|aeroapi\.flightaware\.com)/i,
+    reason: "Direct flight API URL in client code is forbidden (use /api/flight)"
+  },
+  {
+    re: /\b[a-z0-9-]+\.(?:pages|workers)\.dev\b/i,
+    reason: "Hardcoded *.pages.dev or *.workers.dev hostname in client code is forbidden"
+  },
+  {
+    re: /<(?:script|link)\b[^>]+(?:src|href)\s*=\s*["']https?:\/\//i,
+    reason: "External <script> or <link> tag is forbidden"
+  },
+  {
+    re: /wasm-unsafe-eval/i,
+    reason: "CSP 'wasm-unsafe-eval' is forbidden (enforce strict script-src 'self')"
+  }
 ];
 
 function toPosix(filePath) {
@@ -255,7 +277,10 @@ export function validateDownLockBrandLine(file, line, lineNum, violations) {
       const isLandingGearHardwareNoun =
         /\bgear[ \t]+$/i.test(beforeSlice) ||
         /^[ \t]+(?:pin|pins|spring|actuator|bungee)\b/i.test(afterSlice);
-      if ((!isSlugOrKey && !isLandingGearHardwareNoun) || /^[ \t]+(?:hud|app)\b/i.test(afterSlice)) {
+      if (
+        (!isSlugOrKey && !isLandingGearHardwareNoun) ||
+        /^[ \t]+(?:hud|app)\b/i.test(afterSlice)
+      ) {
         violations.push(
           `[BRAND CASING] ${file.rel}:${lineNum}: lowercase "${full}" is only allowed in internal storage/backup keys, file slugs, or landing-gear hardware nouns (use "DownLock" or "DownLock HUD").`
         );
@@ -367,7 +392,9 @@ function runGuards() {
   }
 
   if (warnings.length > 0) {
-    console.warn(`\nDownLock HUD CI Guards Advisory (${warnings.length} file-size warning(s) > ${WARN_LINES}L):`);
+    console.warn(
+      `\nDownLock HUD CI Guards Advisory (${warnings.length} file-size warning(s) > ${WARN_LINES}L):`
+    );
     for (const w of warnings) {
       console.warn(`  - ${w}`);
     }

@@ -29,8 +29,7 @@ export function tryExecAdminSqlQuery(
     return Array.from(store.groups.values())
       .sort(
         (x, y) =>
-          Number(y.is_default) - Number(x.is_default) ||
-          Number(x.created_at) - Number(y.created_at)
+          Number(y.is_default) - Number(x.is_default) || Number(x.created_at) - Number(y.created_at)
       )
       .map((r) => ({ ...r }));
   }
@@ -350,8 +349,7 @@ export function tryExecAdminSqlQuery(
     }
     rows.sort(
       (x, y) =>
-        Number(y.created_at) - Number(x.created_at) ||
-        String(y.id).localeCompare(String(x.id))
+        Number(y.created_at) - Number(x.created_at) || String(y.id).localeCompare(String(x.id))
     );
     const limit = q.includes("LIMIT ?")
       ? Number(b[bindIdx++])

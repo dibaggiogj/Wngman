@@ -1,12 +1,6 @@
-import {
-  normalizeCbPanelHyphens,
-  padAirbusGridColumn
-} from "@entities/loto-config/oem-formats";
+import { normalizeCbPanelHyphens, padAirbusGridColumn } from "@entities/loto-config/oem-formats";
 import { getLotoConfig } from "@entities/loto-config/store";
-import {
-  getFleetManufacturerId,
-  normalizeManufacturerId
-} from "@shared/config/fleets";
+import { getFleetManufacturerId, normalizeManufacturerId } from "@shared/config/fleets";
 
 export interface SmartLotoOptions {
   readonly fleet?: string;
@@ -30,73 +24,179 @@ const BOEING_MULTIBAY_SUBPANELS: Readonly<Record<string, ReadonlySet<string>>> =
 };
 
 const GRID_WINDOW_LETTER_MAP: Readonly<Record<string, string>> = {
-  A: "A", ALPHA: "A", ALFA: "A",
-  B: "B", BRAVO: "B", BE: "B", BEE: "B",
-  C: "C", CHARLIE: "C", SEE: "C", SEA: "C",
-  D: "D", DELTA: "D", DEE: "D",
-  E: "E", ECHO: "E",
-  F: "F", FOXTROT: "F",
-  G: "G", GOLF: "G", GEE: "G",
-  H: "H", HOTEL: "H",
-  I: "I", INDIA: "I",
-  J: "J", JULIET: "J", JULIETT: "J", JAY: "J",
-  K: "K", KILO: "K", KAY: "K",
-  L: "L", LIMA: "L",
-  M: "M", MIKE: "M",
-  N: "N", NOVEMBER: "N",
-  O: "O", OSCAR: "O",
-  P: "P", PAPA: "P", PEE: "P",
-  Q: "Q", QUEBEC: "Q", CUE: "Q",
-  R: "R", ROMEO: "R",
-  S: "S", SIERRA: "S",
-  T: "T", TANGO: "T", TEE: "T",
-  U: "U", UNIFORM: "U",
-  V: "V", VICTOR: "V", VEE: "V",
-  W: "W", WHISKEY: "W",
-  X: "X", XRAY: "X", "X-RAY": "X", EX: "X",
-  Y: "Y", YANKEE: "Y",
-  Z: "Z", ZULU: "Z"
+  A: "A",
+  ALPHA: "A",
+  ALFA: "A",
+  B: "B",
+  BRAVO: "B",
+  BE: "B",
+  BEE: "B",
+  C: "C",
+  CHARLIE: "C",
+  SEE: "C",
+  SEA: "C",
+  D: "D",
+  DELTA: "D",
+  DEE: "D",
+  E: "E",
+  ECHO: "E",
+  F: "F",
+  FOXTROT: "F",
+  G: "G",
+  GOLF: "G",
+  GEE: "G",
+  H: "H",
+  HOTEL: "H",
+  I: "I",
+  INDIA: "I",
+  J: "J",
+  JULIET: "J",
+  JULIETT: "J",
+  JAY: "J",
+  K: "K",
+  KILO: "K",
+  KAY: "K",
+  L: "L",
+  LIMA: "L",
+  M: "M",
+  MIKE: "M",
+  N: "N",
+  NOVEMBER: "N",
+  O: "O",
+  OSCAR: "O",
+  P: "P",
+  PAPA: "P",
+  PEE: "P",
+  Q: "Q",
+  QUEBEC: "Q",
+  CUE: "Q",
+  R: "R",
+  ROMEO: "R",
+  S: "S",
+  SIERRA: "S",
+  T: "T",
+  TANGO: "T",
+  TEE: "T",
+  U: "U",
+  UNIFORM: "U",
+  V: "V",
+  VICTOR: "V",
+  VEE: "V",
+  W: "W",
+  WHISKEY: "W",
+  X: "X",
+  XRAY: "X",
+  "X-RAY": "X",
+  EX: "X",
+  Y: "Y",
+  YANKEE: "Y",
+  Z: "Z",
+  ZULU: "Z"
 };
 
 const GRID_WINDOW_DIGIT_MAP: Readonly<Record<string, string>> = {
-  ZERO: "0", OH: "0", O: "0",
-  ONE: "1", WON: "1",
-  TWO: "2", TO: "2", TOO: "2",
-  THREE: "3", TREE: "3",
-  FOUR: "4", FOR: "4", FORE: "4", FOWER: "4",
-  FIVE: "5", FIFE: "5",
-  SIX: "6", SEVEN: "7",
-  EIGHT: "8", ATE: "8",
-  NINE: "9", NINER: "9",
-  TEN: "10", ELEVEN: "11", TWELVE: "12",
-  THIRTEEN: "13", FOURTEEN: "14", FIFTEEN: "15",
-  SIXTEEN: "16", SEVENTEEN: "17", EIGHTEEN: "18",
-  NINETEEN: "19", TWENTY: "20", THIRTY: "30",
-  FORTY: "40", FIFTY: "50", SIXTY: "60",
-  SEVENTY: "70", EIGHTY: "80", NINETY: "90"
+  ZERO: "0",
+  OH: "0",
+  O: "0",
+  ONE: "1",
+  WON: "1",
+  TWO: "2",
+  TO: "2",
+  TOO: "2",
+  THREE: "3",
+  TREE: "3",
+  FOUR: "4",
+  FOR: "4",
+  FORE: "4",
+  FOWER: "4",
+  FIVE: "5",
+  FIFE: "5",
+  SIX: "6",
+  SEVEN: "7",
+  EIGHT: "8",
+  ATE: "8",
+  NINE: "9",
+  NINER: "9",
+  TEN: "10",
+  ELEVEN: "11",
+  TWELVE: "12",
+  THIRTEEN: "13",
+  FOURTEEN: "14",
+  FIFTEEN: "15",
+  SIXTEEN: "16",
+  SEVENTEEN: "17",
+  EIGHTEEN: "18",
+  NINETEEN: "19",
+  TWENTY: "20",
+  THIRTY: "30",
+  FORTY: "40",
+  FIFTY: "50",
+  SIXTY: "60",
+  SEVENTY: "70",
+  EIGHTY: "80",
+  NINETY: "90"
 };
 
 const SPOKEN_TENS_VALUES: Readonly<Record<string, number>> = {
-  TWENTY: 20, THIRTY: 30, FORTY: 40, FIFTY: 50,
-  SIXTY: 60, SEVENTY: 70, EIGHTY: 80, NINETY: 90
+  TWENTY: 20,
+  THIRTY: 30,
+  FORTY: 40,
+  FIFTY: 50,
+  SIXTY: 60,
+  SEVENTY: 70,
+  EIGHTY: 80,
+  NINETY: 90
 };
 
 const SPOKEN_ONES_VALUES: Readonly<Record<string, number>> = {
-  "0": 0, ZERO: 0, OH: 0,
-  "1": 1, ONE: 1, "2": 2, TWO: 2,
-  "3": 3, THREE: 3, TREE: 3,
-  "4": 4, FOUR: 4, FOWER: 4,
-  "5": 5, FIVE: 5, FIFE: 5,
-  "6": 6, SIX: 6, "7": 7, SEVEN: 7,
-  "8": 8, EIGHT: 8, "9": 9, NINE: 9, NINER: 9
+  "0": 0,
+  ZERO: 0,
+  OH: 0,
+  "1": 1,
+  ONE: 1,
+  "2": 2,
+  TWO: 2,
+  "3": 3,
+  THREE: 3,
+  TREE: 3,
+  "4": 4,
+  FOUR: 4,
+  FOWER: 4,
+  "5": 5,
+  FIVE: 5,
+  FIFE: 5,
+  "6": 6,
+  SIX: 6,
+  "7": 7,
+  SEVEN: 7,
+  "8": 8,
+  EIGHT: 8,
+  "9": 9,
+  NINE: 9,
+  NINER: 9
 };
 
 const HOMOPHONE_PREPOSITIONS = new Set(["TO", "TOO", "FOR", "FORE", "WON"]);
 const GRID_FILLER_WORDS = new Set(["ROW", "COL", "COLUMN", "GRID"]);
 const AIR_COND_NON_BUS_FOLLOWERS = new Set(["PACK", "PACKS", "BLEED", "DUCT"]);
 const PHYSICAL_LOTO_DEVICE_TOKENS = new Set([
-  "PIN", "PINS", "DOWNLOCK", "TAG", "TAGS", "TAGGED", "COLLAR", "COLLARS",
-  "SLEEVE", "COVER", "GUARD", "SWITCH", "HANDLE", "LEVER", "VALVE", "SOV", "SHUTOFF"
+  "PIN",
+  "PINS",
+  "DOWNLOCK",
+  "TAG",
+  "TAGS",
+  "TAGGED",
+  "COLLAR",
+  "COLLARS",
+  "SLEEVE",
+  "COVER",
+  "GUARD",
+  "SWITCH",
+  "HANDLE",
+  "LEVER",
+  "VALVE",
+  "SOV",
+  "SHUTOFF"
 ]);
 
 interface Stage1PanelMatch {
@@ -157,7 +257,8 @@ function normalizeSpokenPanelCompounds(text: string): string {
   return out
     .replace(
       /\b([1-9]|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\s+(?:OH|ZERO|0)\s+([0-9]|ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE)\b(?=\s+(?:VU|VIEW|V\.U\.|V\s+U)\b)/g,
-      (_m, d1: string, d3: string) => `${SPOKEN_ONES_VALUES[d1] ?? d1}0${SPOKEN_ONES_VALUES[d3] ?? d3}`
+      (_m, d1: string, d3: string) =>
+        `${SPOKEN_ONES_VALUES[d1] ?? d1}0${SPOKEN_ONES_VALUES[d3] ?? d3}`
     )
     .replace(/\b(?:ONE|1)\s+(21|22|10|15)\b/g, "1$1");
 }
@@ -167,7 +268,10 @@ interface GridWindowToken {
   readonly rawEndOffset: number;
 }
 
-function buildGridWindowTokens(tokens: readonly string[], startIdx: number): readonly GridWindowToken[] {
+function buildGridWindowTokens(
+  tokens: readonly string[],
+  startIdx: number
+): readonly GridWindowToken[] {
   const out: GridWindowToken[] = [];
   let offset = 0;
   while (startIdx + offset < tokens.length && out.length < 4) {
@@ -202,7 +306,8 @@ function parseStage2PostPanelGrid(
     const hasDash = w1 === "DASH" || w1 === "HYPHEN" || w1 === "-";
     const targetEntry = hasDash ? e2 : e1;
     const num = targetEntry ? resolveWindowDigit(targetEntry.word) : null;
-    if (num && targetEntry) return { gridLoc: `${w0}-${num}`, consumedCount: targetEntry.rawEndOffset };
+    if (num && targetEntry)
+      return { gridLoc: `${w0}-${num}`, consumedCount: targetEntry.rawEndOffset };
   }
 
   if (/^\d{1,2}[A-Z]{1,2}\d{1,3}[A-Z]?$/.test(w0)) {
@@ -214,8 +319,11 @@ function parseStage2PostPanelGrid(
   const d2 = resolveWindowDigit(w2);
   if (d0 && /^\d$/.test(d0) && l1 && d2 && /^\d{1,2}$/.test(d2) && e2) {
     if (
-      family === "CRJ" || family === "NAMED_BUS" ||
-      mfrId === "CRJ" || mfrId === "BOMBARDIER_GA" || mfrId === "TURBOPROP_COMM"
+      family === "CRJ" ||
+      family === "NAMED_BUS" ||
+      mfrId === "CRJ" ||
+      mfrId === "BOMBARDIER_GA" ||
+      mfrId === "TURBOPROP_COMM"
     ) {
       return { gridLoc: `${d0}${l1}${d2}`, consumedCount: e2.rawEndOffset };
     }
@@ -223,7 +331,10 @@ function parseStage2PostPanelGrid(
 
   const preAlphaNum = /^([A-Z]{1,2})-?(\d{1,3}[A-Z]?)$/.exec(w0);
   if (preAlphaNum && w0 !== "115V" && w0 !== "28V") {
-    return { gridLoc: `${preAlphaNum[1]!}${padCol(preAlphaNum[2]!)}`, consumedCount: e0.rawEndOffset };
+    return {
+      gridLoc: `${preAlphaNum[1]!}${padCol(preAlphaNum[2]!)}`,
+      consumedCount: e0.rawEndOffset
+    };
   }
 
   const l0 = resolveWindowLetter(w0);
@@ -263,7 +374,10 @@ function hit(
   return { panel, family, startTokenIdx, nextTokenIdx };
 }
 
-function detectPass1StructuredPanel(tokens: readonly string[], mfrId: string): Stage1PanelMatch | null {
+function detectPass1StructuredPanel(
+  tokens: readonly string[],
+  mfrId: string
+): Stage1PanelMatch | null {
   for (let i = 0; i < tokens.length; i++) {
     const startIdx = i > 0 && tokens[i - 1] === "PANEL" ? i - 1 : i;
     const t0 = tokens[i]!;
@@ -274,7 +388,8 @@ function detectPass1StructuredPanel(tokens: readonly string[], mfrId: string): S
     const preJoinedVu = /^(\d{2,4})VU$/.exec(t0);
     if (preJoinedVu) return hit(`${preJoinedVu[1]!}VU`, vuFamily, startIdx, i + 1);
     if (/^\d{2,4}$/.test(t0)) {
-      if (t1 === "VU" || t1 === "VIEW" || t1 === "V.U.") return hit(`${t0}VU`, vuFamily, startIdx, i + 2);
+      if (t1 === "VU" || t1 === "VIEW" || t1 === "V.U.")
+        return hit(`${t0}VU`, vuFamily, startIdx, i + 2);
       if (t1 === "V" && t2 === "U") return hit(`${t0}VU`, vuFamily, startIdx, i + 3);
     }
 
@@ -283,7 +398,8 @@ function detectPass1StructuredPanel(tokens: readonly string[], mfrId: string): S
     if (t0 === "CBP") {
       const hasDash = t1 === "DASH" || t1 === "HYPHEN" || t1 === "-";
       const bay = resolveWindowDigit(hasDash ? t2 : t1);
-      if (bay && /^[1-6]$/.test(bay)) return hit(`CBP-${bay}`, "CRJ", startIdx, i + (hasDash ? 3 : 2));
+      if (bay && /^[1-6]$/.test(bay))
+        return hit(`CBP-${bay}`, "CRJ", startIdx, i + (hasDash ? 3 : 2));
     }
     if (t0 === "C" && t1 === "B" && t2 === "P") {
       const bay = resolveWindowDigit(tokens[i + 3] ?? "");
@@ -299,7 +415,12 @@ function detectPass1StructuredPanel(tokens: readonly string[], mfrId: string): S
 
     const preHyphenated = /^([PEJ])(\d{1,3})-(\d{1,2}[A-Z]?)$/.exec(t0);
     if (preHyphenated) {
-      return hit(`${preHyphenated[1]!}${preHyphenated[2]!}-${preHyphenated[3]!}`, "BOEING", startIdx, i + 1);
+      return hit(
+        `${preHyphenated[1]!}${preHyphenated[2]!}-${preHyphenated[3]!}`,
+        "BOEING",
+        startIdx,
+        i + 1
+      );
     }
 
     let pPrefix = "";
@@ -336,7 +457,9 @@ function detectPass1StructuredPanel(tokens: readonly string[], mfrId: string): S
         const candidateBay = resolveWindowDigit(nextA);
         if (allowedBays && candidateBay && allowedBays.has(candidateBay)) {
           const isPrepositionHomophone = HOMOPHONE_PREPOSITIONS.has(nextA);
-          if (parseStage2PostPanelGrid(tokens, afterPanelIdx + 1, "BOEING", mfrId).consumedCount > 0) {
+          if (
+            parseStage2PostPanelGrid(tokens, afterPanelIdx + 1, "BOEING", mfrId).consumedCount > 0
+          ) {
             return hit(`P${pNum}-${candidateBay}`, "BOEING", startIdx, afterPanelIdx + 1);
           }
           if (parseStage2PostPanelGrid(tokens, afterPanelIdx, "BOEING", mfrId).consumedCount > 0) {
@@ -354,7 +477,10 @@ function detectPass1StructuredPanel(tokens: readonly string[], mfrId: string): S
   return null;
 }
 
-function detectPass2NamedBusPanel(tokens: readonly string[], mfrId: string): Stage1PanelMatch | null {
+function detectPass2NamedBusPanel(
+  tokens: readonly string[],
+  mfrId: string
+): Stage1PanelMatch | null {
   if (tokens.some((tok) => PHYSICAL_LOTO_DEVICE_TOKENS.has(tok))) return null;
 
   const isNamedBusFleet =
@@ -367,12 +493,16 @@ function detectPass2NamedBusPanel(tokens: readonly string[], mfrId: string): Sta
     const t1 = tokens[i + 1] ?? "";
     const t2 = tokens[i + 2] ?? "";
 
-    if ((t0 === "LEFT" || t0 === "RIGHT" || t0 === "LH" || t0 === "RH") && (t1 === "DC" || t1 === "AC")) {
+    if (
+      (t0 === "LEFT" || t0 === "RIGHT" || t0 === "LH" || t0 === "RH") &&
+      (t1 === "DC" || t1 === "AC")
+    ) {
       if (AIR_COND_NON_BUS_FOLLOWERS.has(t2)) continue;
       const side = t0 === "LH" ? "LEFT" : t0 === "RH" ? "RIGHT" : t0;
       const hasBusOrPanel = t2 === "BUS" || t2 === "PANEL";
       const nextIdx = i + (hasBusOrPanel ? 3 : 2);
-      const hasPostGrid = parseStage2PostPanelGrid(tokens, nextIdx, "NAMED_BUS", mfrId).consumedCount > 0;
+      const hasPostGrid =
+        parseStage2PostPanelGrid(tokens, nextIdx, "NAMED_BUS", mfrId).consumedCount > 0;
       if (hasBusOrPanel || precededByPanel || hasPostGrid || isNamedBusFleet) {
         const suffix = t2 === "BUS" ? " BUS" : t2 === "PANEL" ? " PANEL" : "";
         return hit(`${side} ${t1}${suffix}`, "NAMED_BUS", startIdx, nextIdx);
@@ -381,16 +511,31 @@ function detectPass2NamedBusPanel(tokens: readonly string[], mfrId: string): Sta
 
     if ((t0 === "115V" || t0 === "28V") && (t1 === "AC" || t1 === "DC")) {
       const hasBus = t2 === "BUS" || t2 === "PANEL";
-      return hit(t2 === "BUS" ? `${t0} ${t1} BUS` : `${t0} ${t1}`, "NAMED_BUS", startIdx, i + (hasBus ? 3 : 2));
+      return hit(
+        t2 === "BUS" ? `${t0} ${t1} BUS` : `${t0} ${t1}`,
+        "NAMED_BUS",
+        startIdx,
+        i + (hasBus ? 3 : 2)
+      );
     }
-    if ((t0 === "115" || t0 === "28") && (t1 === "V" || t1 === "VOLT" || t1 === "VOLTS") && (t2 === "AC" || t2 === "DC")) {
+    if (
+      (t0 === "115" || t0 === "28") &&
+      (t1 === "V" || t1 === "VOLT" || t1 === "VOLTS") &&
+      (t2 === "AC" || t2 === "DC")
+    ) {
       const t3 = tokens[i + 3] ?? "";
       const hasBus = t3 === "BUS" || t3 === "PANEL";
-      return hit(t3 === "BUS" ? `${t0}V ${t2} BUS` : `${t0}V ${t2}`, "NAMED_BUS", startIdx, i + (hasBus ? 4 : 3));
+      return hit(
+        t3 === "BUS" ? `${t0}V ${t2} BUS` : `${t0}V ${t2}`,
+        "NAMED_BUS",
+        startIdx,
+        i + (hasBus ? 4 : 3)
+      );
     }
     if ((t0 === "DC" || t0 === "AC") && (t1 === "BUS" || t1 === "PANEL")) {
       const busNum = resolveWindowDigit(t2);
-      if (busNum && /^[1-4]$/.test(busNum)) return hit(`${t0} ${t1} ${busNum}`, "NAMED_BUS", startIdx, i + 3);
+      if (busNum && /^[1-4]$/.test(busNum))
+        return hit(`${t0} ${t1} ${busNum}`, "NAMED_BUS", startIdx, i + 3);
       return hit(`${t0} ${t1}`, "NAMED_BUS", startIdx, i + 2);
     }
     if (t0 === "ESSENTIAL" && (t1 === "BUS" || t1 === "PANEL")) {
@@ -399,9 +544,11 @@ function detectPass2NamedBusPanel(tokens: readonly string[], mfrId: string): Sta
     if (t0 === "AVIONICS") {
       const hasBusOrPanel = t1 === "BUS" || t1 === "PANEL";
       const nextIdx = i + (hasBusOrPanel ? 2 : 1);
-      const hasPostGrid = parseStage2PostPanelGrid(tokens, nextIdx, "NAMED_BUS", mfrId).consumedCount > 0;
+      const hasPostGrid =
+        parseStage2PostPanelGrid(tokens, nextIdx, "NAMED_BUS", mfrId).consumedCount > 0;
       if (hasBusOrPanel || precededByPanel || hasPostGrid) {
-        const label = t1 === "BUS" ? "AVIONICS BUS" : t1 === "PANEL" ? "AVIONICS PANEL" : "AVIONICS";
+        const label =
+          t1 === "BUS" ? "AVIONICS BUS" : t1 === "PANEL" ? "AVIONICS PANEL" : "AVIONICS";
         return hit(label, "NAMED_BUS", startIdx, nextIdx);
       }
     }
@@ -448,7 +595,12 @@ export function parseSmartLotoNormalizedSpeech(
   options?: SmartLotoOptions
 ): SmartLotoExtraction {
   if (!normalized) {
-    return { type: resolveConfiguredTypeId("cb"), location: "", description: "", normalizedTranscript: "" };
+    return {
+      type: resolveConfiguredTypeId("cb"),
+      location: "",
+      description: "",
+      normalizedTranscript: ""
+    };
   }
 
   const mfrId =
@@ -459,8 +611,7 @@ export function parseSmartLotoNormalizedSpeech(
   const tokens = panelPrep.split(/\s+/).filter(Boolean);
 
   const stage1 =
-    detectPass1StructuredPanel(tokens, mfrId) ??
-    detectPass2NamedBusPanel(tokens, mfrId);
+    detectPass1StructuredPanel(tokens, mfrId) ?? detectPass2NamedBusPanel(tokens, mfrId);
   if (stage1) {
     const stage2 = parseStage2PostPanelGrid(tokens, stage1.nextTokenIdx, stage1.family, mfrId);
     const beforeTokens = tokens.slice(0, stage1.startTokenIdx);

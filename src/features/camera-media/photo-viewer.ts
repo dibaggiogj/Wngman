@@ -32,10 +32,7 @@ export interface ThumbnailStripOptions {
   readonly container: HTMLElement;
   readonly photos: readonly LocalPhotoMeta[];
   readonly loadBlob: (photoId: string) => Promise<Blob | null>;
-  readonly onUpdatePhoto?: (
-    photoId: string,
-    updated: UpdatedPhotoPayload
-  ) => Promise<void> | void;
+  readonly onUpdatePhoto?: (photoId: string, updated: UpdatedPhotoPayload) => Promise<void> | void;
   readonly getStampContext?: (photo: LocalPhotoMeta) => PhotoStampContext;
   readonly onDeletePhoto: (photoId: string) => Promise<void> | void;
   readonly onStageUndoDeletePhoto?: (photoId: string) => Promise<void> | void;
@@ -46,9 +43,7 @@ const stripObjectUrls = new WeakMap<HTMLElement, string[]>();
 const stripSignatures = new WeakMap<HTMLElement, string>();
 
 function computePhotoStripSignature(photos: readonly LocalPhotoMeta[]): string {
-  return photos
-    .map((p) => `${p.id}:${p.opfsPath}:${p.width}x${p.height}`)
-    .join("|");
+  return photos.map((p) => `${p.id}:${p.opfsPath}:${p.width}x${p.height}`).join("|");
 }
 
 function revokeUrlList(urls: readonly string[] | undefined): void {
@@ -63,9 +58,7 @@ function revokeUrlList(urls: readonly string[] | undefined): void {
 }
 
 export function openPhotoViewerModal(options: PhotoViewerOptions): void {
-  void loadLazyChunk("PHOTO_VIEWER_CHUNK_ERR", () =>
-    import("./photo-viewer-modal")
-  )
+  void loadLazyChunk("PHOTO_VIEWER_CHUNK_ERR", () => import("./photo-viewer-modal"))
     .then(({ openPhotoViewerModalImpl }) => {
       openPhotoViewerModalImpl(options);
     })
@@ -123,13 +116,10 @@ export function renderPhotoThumbnailStrip(options: ThumbnailStripOptions): void 
         loadBlob: () => options.loadBlob(photo.id),
         ...(options.onUpdatePhoto
           ? {
-              onUpdateBlob: (updated) =>
-                options.onUpdatePhoto?.(photo.id, updated)
+              onUpdateBlob: (updated) => options.onUpdatePhoto?.(photo.id, updated)
             }
           : {}),
-        ...(options.getStampContext
-          ? { stampContext: options.getStampContext(photo) }
-          : {}),
+        ...(options.getStampContext ? { stampContext: options.getStampContext(photo) } : {}),
         ...(options.onStageUndoDeletePhoto
           ? {
               onStageUndoDelete: () => options.onStageUndoDeletePhoto?.(photo.id)

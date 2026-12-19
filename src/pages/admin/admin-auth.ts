@@ -1,9 +1,5 @@
 import { emitAppEvent } from "@shared/lib/events";
-import {
-  ApiError,
-  apiFetchJson,
-  registerAuthTokenProviders
-} from "@shared/lib/http";
+import { ApiError, apiFetchJson, registerAuthTokenProviders } from "@shared/lib/http";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
 import { showToast } from "@shared/ui/toast-modal";
 
@@ -71,10 +67,7 @@ export function handleAdminAuthFailure(err: unknown): boolean {
   return false;
 }
 
-export function storeUnlockedAdminSession(
-  adminToken: string,
-  email: string
-): void {
+export function storeUnlockedAdminSession(adminToken: string, email: string): void {
   writeSessionValue(ADMIN_TOKEN_KEY, adminToken);
   writeSessionValue(ADMIN_EMAIL_KEY, email);
   emitAppEvent("admin_session_changed", { unlocked: true });
@@ -85,9 +78,7 @@ export function openOwnerUnlockModal(onUnlocked?: () => void): void {
     showToast("CONNECT TO INTERNET TO UNLOCK OWNER ADMIN", "info");
     return;
   }
-  void loadLazyChunk("ADMIN_UNLOCK_MODAL", () =>
-    import("@pages/admin/desktop-admin-panels")
-  )
+  void loadLazyChunk("ADMIN_UNLOCK_MODAL", () => import("@pages/admin/desktop-admin-panels"))
     .then((mod) => {
       mod.openOwnerUnlockModalImpl(onUnlocked);
     })

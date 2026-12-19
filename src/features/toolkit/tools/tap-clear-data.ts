@@ -40,39 +40,51 @@ export const STANDARD_TAP_ENGAGEMENT_PCT = 75;
 export const TOUGH_MATERIAL_ENGAGEMENT_PCT = 60;
 
 const NUMBER_DRILLS_IN: readonly number[] = [
-  0.228, 0.221, 0.213, 0.209, 0.2055, 0.204, 0.201, 0.199, 0.196, 0.1935,
-  0.191, 0.189, 0.185, 0.182, 0.18, 0.177, 0.173, 0.1695, 0.166, 0.161,
-  0.159, 0.157, 0.154, 0.152, 0.1495, 0.147, 0.144, 0.1405, 0.136, 0.1285,
-  0.12, 0.116, 0.113, 0.111, 0.11, 0.1065, 0.104, 0.1015, 0.0995, 0.098,
-  0.096, 0.0935, 0.089, 0.086, 0.082, 0.081, 0.0785, 0.076, 0.073, 0.07,
-  0.067, 0.0635, 0.0595, 0.055, 0.052, 0.0465, 0.043, 0.042, 0.041, 0.04
+  0.228, 0.221, 0.213, 0.209, 0.2055, 0.204, 0.201, 0.199, 0.196, 0.1935, 0.191, 0.189, 0.185,
+  0.182, 0.18, 0.177, 0.173, 0.1695, 0.166, 0.161, 0.159, 0.157, 0.154, 0.152, 0.1495, 0.147, 0.144,
+  0.1405, 0.136, 0.1285, 0.12, 0.116, 0.113, 0.111, 0.11, 0.1065, 0.104, 0.1015, 0.0995, 0.098,
+  0.096, 0.0935, 0.089, 0.086, 0.082, 0.081, 0.0785, 0.076, 0.073, 0.07, 0.067, 0.0635, 0.0595,
+  0.055, 0.052, 0.0465, 0.043, 0.042, 0.041, 0.04
 ];
 
 const LETTER_DRILLS_DEC: readonly number[] = [
-  0.234, 0.238, 0.242, 0.246, 0.25, 0.257, 0.261, 0.266, 0.272, 0.277, 0.281, 0.29, 0.295,
-  0.302, 0.316, 0.323, 0.332, 0.339, 0.348, 0.358, 0.368, 0.377, 0.386, 0.397, 0.404, 0.413
+  0.234, 0.238, 0.242, 0.246, 0.25, 0.257, 0.261, 0.266, 0.272, 0.277, 0.281, 0.29, 0.295, 0.302,
+  0.316, 0.323, 0.332, 0.339, 0.348, 0.358, 0.368, 0.377, 0.386, 0.397, 0.404, 0.413
 ];
 
 export function gcd(a: number, b: number): number {
-  let x = Math.abs(a), y = Math.abs(b);
+  let x = Math.abs(a),
+    y = Math.abs(b);
   while (y !== 0) [x, y] = [y, x % y];
   return x || 1;
 }
 
 function frac64Label(n64: number): string {
-  const whole = Math.floor(n64 / 64), rem = n64 % 64;
+  const whole = Math.floor(n64 / 64),
+    rem = n64 % 64;
   if (rem === 0) return `${whole}"`;
-  const g = gcd(rem, 64), f = `${rem / g}/${64 / g}"`;
+  const g = gcd(rem, 64),
+    f = `${rem / g}/${64 / g}"`;
   return whole > 0 ? `${whole}-${f}` : f;
 }
 
-const mkDrill = (label: string, decimalIn: number, system: "us" | "metric", mm = decimalIn * 25.4): StandardDrillBit => ({
-  label, decimalIn, mm, system
+const mkDrill = (
+  label: string,
+  decimalIn: number,
+  system: "us" | "metric",
+  mm = decimalIn * 25.4
+): StandardDrillBit => ({
+  label,
+  decimalIn,
+  mm,
+  system
 });
 
 export const US_STANDARD_DRILLS: readonly StandardDrillBit[] = [
   ...NUMBER_DRILLS_IN.map((dec, idx) => mkDrill(`#${idx + 1}`, dec, "us")),
-  ...LETTER_DRILLS_DEC.map((dec, idx) => mkDrill(`LETTER ${String.fromCharCode(65 + idx)}`, dec, "us")),
+  ...LETTER_DRILLS_DEC.map((dec, idx) =>
+    mkDrill(`LETTER ${String.fromCharCode(65 + idx)}`, dec, "us")
+  ),
   ...Array.from({ length: 72 }, (_, i) => mkDrill(frac64Label(i + 1), (i + 1) / 64, "us"))
 ].sort((a, b) => a.decimalIn - b.decimalIn);
 
@@ -97,13 +109,13 @@ const IMP_GROUPS = [
   "1/4|0.25|20,28|LETTER F|LETTER H",
   "5/16|0.3125|18,24|LETTER P|LETTER Q",
   "3/8|0.375|16,24|LETTER W|LETTER X",
-  "7/16|0.4375|14,20|29/64\"|15/32\"",
-  "1/2|0.5|13,20|33/64\"|17/32\"",
-  "9/16|0.5625|12,18|37/64\"|19/32\"",
-  "5/8|0.625|11,18|41/64\"|21/32\"",
-  "3/4|0.75|10,16|49/64\"|25/32\"",
-  "7/8|0.875|9,14|57/64\"|29/32\"",
-  "1|1|8,12,14|1-1/64\"|1-1/32\""
+  '7/16|0.4375|14,20|29/64"|15/32"',
+  '1/2|0.5|13,20|33/64"|17/32"',
+  '9/16|0.5625|12,18|37/64"|19/32"',
+  '5/8|0.625|11,18|41/64"|21/32"',
+  '3/4|0.75|10,16|49/64"|25/32"',
+  '7/8|0.875|9,14|57/64"|29/32"',
+  '1|1|8,12,14|1-1/64"|1-1/32"'
 ];
 
 const MET_GROUPS = [

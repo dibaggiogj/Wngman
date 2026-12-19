@@ -106,8 +106,7 @@ export {
 
 export const STUDIO_FOLDER_SCHEMA = "downlock_studio_v1" as const;
 export const PACK_CHANGELOG_FILENAME = "changelog.json" as const;
-export const PACK_CHANGELOG_ARCHIVE_REL_PATH =
-  "RELEASES/changelog-archive.json" as const;
+export const PACK_CHANGELOG_ARCHIVE_REL_PATH = "RELEASES/changelog-archive.json" as const;
 export const MAX_ACTIVE_CHANGELOG_RELEASES = 12;
 
 export interface StudioManifestChangelogPointer {
@@ -119,12 +118,7 @@ export interface StudioManifestChangelogPointer {
 const StudioManifestChangelogPointerSchema = z.object({
   changelogFile: z.literal(PACK_CHANGELOG_FILENAME).optional(),
   changelogSha256: Sha256HexSchema.optional(),
-  changelogCount: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(MAX_ACTIVE_CHANGELOG_RELEASES)
-    .optional()
+  changelogCount: z.number().int().nonnegative().max(MAX_ACTIVE_CHANGELOG_RELEASES).optional()
 });
 
 export type ValidatedStudioMasterManifest = ValidatedMasterPackManifest &
@@ -156,19 +150,11 @@ function scanEmbeddedAuthTokens(value: unknown, depth = 0): string | null {
   return null;
 }
 
-export function findForbiddenAuthViolation(
-  value: unknown,
-  depth = 0
-): string | null {
-  return (
-    findBaseForbiddenAuthViolation(value, depth) ??
-    scanEmbeddedAuthTokens(value, depth)
-  );
+export function findForbiddenAuthViolation(value: unknown, depth = 0): string | null {
+  return findBaseForbiddenAuthViolation(value, depth) ?? scanEmbeddedAuthTokens(value, depth);
 }
 
-export function parseStudioMasterManifestStrict(
-  rawInput: unknown
-): ValidatedStudioMasterManifest {
+export function parseStudioMasterManifestStrict(rawInput: unknown): ValidatedStudioMasterManifest {
   if (rawInput && typeof rawInput === "object" && !Array.isArray(rawInput)) {
     if ("changelog" in rawInput || "releaseHistory" in rawInput) {
       throw new Error(
@@ -183,19 +169,13 @@ export function parseStudioMasterManifestStrict(
   const base = parseMasterPackManifestStrict(rawInput);
   const ptr = StudioManifestChangelogPointerSchema.safeParse(rawInput);
   if (!ptr.success) {
-    throw new Error(
-      ptr.error.issues[0]?.message || "INVALID CHANGELOG METADATA IN MANIFEST.JSON"
-    );
+    throw new Error(ptr.error.issues[0]?.message || "INVALID CHANGELOG METADATA IN MANIFEST.JSON");
   }
   return {
     ...base,
     ...(ptr.data.changelogFile ? { changelogFile: ptr.data.changelogFile } : {}),
-    ...(ptr.data.changelogSha256
-      ? { changelogSha256: ptr.data.changelogSha256 }
-      : {}),
-    ...(ptr.data.changelogCount !== undefined
-      ? { changelogCount: ptr.data.changelogCount }
-      : {})
+    ...(ptr.data.changelogSha256 ? { changelogSha256: ptr.data.changelogSha256 } : {}),
+    ...(ptr.data.changelogCount !== undefined ? { changelogCount: ptr.data.changelogCount } : {})
   };
 }
 
@@ -215,48 +195,45 @@ export function parseWithAuthGuard<T>(
   return res.data;
 }
 
-export const StudioProjectConfigSchema = z
-  .object({
-    schema: z.literal(STUDIO_FOLDER_SCHEMA),
-    packId: PackIdSchema,
-    packName: z
-      .string()
-      .trim()
-      .min(1)
-      .max(80)
-      .transform((s) => sanitizeUpperTitleField(s, 80)),
-    version: z.string().trim().min(1).max(32),
-    categories: z
-      .array(z.string().trim().min(1).max(32))
-      .max(24)
-      .optional()
-      .transform((list) => normalizeOrderedCompanyCategories(list, true)),
-    stations: z
-      .array(z.string().trim().min(3).max(8))
-      .max(200)
-      .optional()
-      .default([])
-      .transform((list) => {
-        const out: string[] = [];
-        const seen = new Set<string>();
-        for (const s of list) {
-          if (s.trim().toUpperCase() === "ALL") continue;
-          const icao = toIcaoStation(s);
-          if (icao.length === 4 && !seen.has(icao)) {
-            seen.add(icao);
-            out.push(icao);
-          }
+export const StudioProjectConfigSchema = z.object({
+  schema: z.literal(STUDIO_FOLDER_SCHEMA),
+  packId: PackIdSchema,
+  packName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .transform((s) => sanitizeUpperTitleField(s, 80)),
+  version: z.string().trim().min(1).max(32),
+  categories: z
+    .array(z.string().trim().min(1).max(32))
+    .max(24)
+    .optional()
+    .transform((list) => normalizeOrderedCompanyCategories(list, true)),
+  stations: z
+    .array(z.string().trim().min(3).max(8))
+    .max(200)
+    .optional()
+    .default([])
+    .transform((list) => {
+      const out: string[] = [];
+      const seen = new Set<string>();
+      for (const s of list) {
+        if (s.trim().toUpperCase() === "ALL") continue;
+        const icao = toIcaoStation(s);
+        if (icao.length === 4 && !seen.has(icao)) {
+          seen.add(icao);
+          out.push(icao);
         }
-        return out;
-      }),
-    packDownloadUrl: PackDownloadUrlSchema.optional(),
-    companyProfile: PackCompanyProfileSchema.optional(),
-    etopsConfig: PackEtopsConfigSchema.optional()
-  });
+      }
+      return out;
+    }),
+  packDownloadUrl: PackDownloadUrlSchema.optional(),
+  companyProfile: PackCompanyProfileSchema.optional(),
+  etopsConfig: PackEtopsConfigSchema.optional()
+});
 
-export type ValidatedStudioProjectConfig = z.infer<
-  typeof StudioProjectConfigSchema
->;
+export type ValidatedStudioProjectConfig = z.infer<typeof StudioProjectConfigSchema>;
 
 export const StudioDocMetaSidecarSchema = z
   .object({
@@ -287,8 +264,7 @@ export const StudioDocMetaSidecarSchema = z
   })
   .transform((meta) => {
     const fleets = sortFleetCodes(meta.fleets);
-    const allFleets =
-      meta.allFleets !== undefined ? meta.allFleets : fleets.length === 0;
+    const allFleets = meta.allFleets !== undefined ? meta.allFleets : fleets.length === 0;
     return {
       packItemId: meta.packItemId,
       title: meta.title,
@@ -303,9 +279,7 @@ export const StudioDocMetaSidecarSchema = z
     };
   });
 
-export type ValidatedStudioDocMetaSidecar = z.infer<
-  typeof StudioDocMetaSidecarSchema
->;
+export type ValidatedStudioDocMetaSidecar = z.infer<typeof StudioDocMetaSidecarSchema>;
 
 export const StudioQuickRefCardFileSchema = z
   .object({
@@ -333,9 +307,7 @@ export const StudioQuickRefCardFileSchema = z
     notes: card.notes.trim().toUpperCase().slice(0, 240)
   }));
 
-export type ValidatedStudioQuickRefCardFile = z.infer<
-  typeof StudioQuickRefCardFileSchema
->;
+export type ValidatedStudioQuickRefCardFile = z.infer<typeof StudioQuickRefCardFileSchema>;
 
 export const StudioPhoneBookFileSchema = z.object({
   entries: z.array(PackPhoneEntrySchema).max(MAX_PHONE_CONTACTS).default([])
@@ -345,9 +317,7 @@ export const StudioLinksFileSchema = z.object({
   entries: z.array(PackLinkEntrySchema).max(MAX_QUICK_LINKS).default([])
 });
 
-export function parseStudioJsonFile(
-  raw: unknown
-): ValidatedStudioProjectConfig {
+export function parseStudioJsonFile(raw: unknown): ValidatedStudioProjectConfig {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     if ("fleetRoster" in raw || "tailRoster" in raw) {
       throw new Error(
@@ -355,9 +325,7 @@ export function parseStudioJsonFile(
       );
     }
     if ("changelog" in raw || "releaseHistory" in raw) {
-      throw new Error(
-        "CHANGELOG MUST BE STORED IN STANDALONE CHANGELOG.JSON OUTSIDE STUDIO.JSON"
-      );
+      throw new Error("CHANGELOG MUST BE STORED IN STANDALONE CHANGELOG.JSON OUTSIDE STUDIO.JSON");
     }
     if ("weatherAlerts" in raw) {
       throw new Error(
@@ -365,86 +333,41 @@ export function parseStudioJsonFile(
       );
     }
   }
-  return parseWithAuthGuard(
-    StudioProjectConfigSchema,
-    raw,
-    "INVALID STUDIO.JSON CONFIGURATION"
-  );
+  return parseWithAuthGuard(StudioProjectConfigSchema, raw, "INVALID STUDIO.JSON CONFIGURATION");
 }
 
-export function parseStudioDocSidecar(
-  raw: unknown
-): ValidatedStudioDocMetaSidecar {
-  return parseWithAuthGuard(
-    StudioDocMetaSidecarSchema,
-    raw,
-    "INVALID DOCUMENT .META.JSON SIDECAR"
-  );
+export function parseStudioDocSidecar(raw: unknown): ValidatedStudioDocMetaSidecar {
+  return parseWithAuthGuard(StudioDocMetaSidecarSchema, raw, "INVALID DOCUMENT .META.JSON SIDECAR");
 }
 
-export function parseStudioQuickRefCard(
-  raw: unknown
-): ValidatedStudioQuickRefCardFile {
-  return parseWithAuthGuard(
-    StudioQuickRefCardFileSchema,
-    raw,
-    "INVALID QUICK REF .CARD.JSON FILE"
-  );
+export function parseStudioQuickRefCard(raw: unknown): ValidatedStudioQuickRefCardFile {
+  return parseWithAuthGuard(StudioQuickRefCardFileSchema, raw, "INVALID QUICK REF .CARD.JSON FILE");
 }
 
 export function parseStudioTaskFile(raw: unknown): ValidatedPackTaskEntry {
-  return parseWithAuthGuard(
-    PackTaskEntrySchema,
-    raw,
-    "INVALID TASK .TASK.JSON FILE"
-  );
+  return parseWithAuthGuard(PackTaskEntrySchema, raw, "INVALID TASK .TASK.JSON FILE");
 }
 
-export function parseStudioLotoConfigFile(
-  raw: unknown
-): ValidatedPackLotoConfig {
-  return parseWithAuthGuard(
-    PackLotoConfigSchema,
-    raw,
-    "INVALID LOTO-CONFIG.JSON FILE"
-  );
+export function parseStudioLotoConfigFile(raw: unknown): ValidatedPackLotoConfig {
+  return parseWithAuthGuard(PackLotoConfigSchema, raw, "INVALID LOTO-CONFIG.JSON FILE");
 }
 
-export function parseStudioPhoneBookFile(
-  raw: unknown
-): readonly ValidatedPackPhoneEntry[] {
-  return parseWithAuthGuard(
-    StudioPhoneBookFileSchema,
-    raw,
-    "INVALID PHONE-BOOK.JSON FILE"
-  ).entries;
+export function parseStudioPhoneBookFile(raw: unknown): readonly ValidatedPackPhoneEntry[] {
+  return parseWithAuthGuard(StudioPhoneBookFileSchema, raw, "INVALID PHONE-BOOK.JSON FILE").entries;
 }
 
-export function parseStudioLinksFile(
-  raw: unknown
-): readonly ValidatedPackLinkEntry[] {
-  return parseWithAuthGuard(
-    StudioLinksFileSchema,
-    raw,
-    "INVALID LINKS.JSON FILE"
-  ).entries;
+export function parseStudioLinksFile(raw: unknown): readonly ValidatedPackLinkEntry[] {
+  return parseWithAuthGuard(StudioLinksFileSchema, raw, "INVALID LINKS.JSON FILE").entries;
 }
 
-export function parseStudioWeatherAlertsFile(
-  raw: unknown
-): PackWeatherAlertEntry[] {
+export function parseStudioWeatherAlertsFile(raw: unknown): PackWeatherAlertEntry[] {
   return [
-    ...parseWithAuthGuard(
-      WeatherAlertsFileEnvelopeSchema,
-      raw,
-      "INVALID WEATHER-ALERTS.JSON FILE"
-    ).entries
+    ...parseWithAuthGuard(WeatherAlertsFileEnvelopeSchema, raw, "INVALID WEATHER-ALERTS.JSON FILE")
+      .entries
   ];
 }
 
-export function serializeWeatherAlertsJson(
-  entries: readonly PackWeatherAlertEntry[]
-): string {
+export function serializeWeatherAlertsJson(entries: readonly PackWeatherAlertEntry[]): string {
   return JSON.stringify(
     {
       schema: WEATHER_ALERTS_FILE_SCHEMA,
@@ -485,9 +408,7 @@ export function parseStudioDocumentsRelativePath(relSegments: readonly string[])
   readonly folderSegments: readonly string[];
   readonly fileName: string;
 } {
-  const clean = relSegments
-    .map((s) => s.trim())
-    .filter((s) => Boolean(s) && s !== ".");
+  const clean = relSegments.map((s) => s.trim()).filter((s) => Boolean(s) && s !== ".");
   if (clean.length === 0) {
     throw new Error("EMPTY DOCUMENTS PATH");
   }

@@ -18,11 +18,18 @@ import { closeSfuTracksIdempotently } from "@features/crew-comms/sfu-voice-trans
 
 export { resolvePeerMuteKey, type RemoteMuteContext, type RemoteVoicePeer };
 export {
-  acquireWakeAndKeepAlive, captureRampMicrophone, fetchTurnIceServers,
-  formatVoiceJoinFailure, isWakeLockActive, publishLocalMicTrackToSfu,
-  releaseWakeAndKeepAlive, resumeVoiceAudioContextOnGesture,
-  setAudioSessionMode, teardownVoiceAudioContext,
-  type SfuTracksResponse, type VoiceRoomBindingContext
+  acquireWakeAndKeepAlive,
+  captureRampMicrophone,
+  fetchTurnIceServers,
+  formatVoiceJoinFailure,
+  isWakeLockActive,
+  publishLocalMicTrackToSfu,
+  releaseWakeAndKeepAlive,
+  resumeVoiceAudioContextOnGesture,
+  setAudioSessionMode,
+  teardownVoiceAudioContext,
+  type SfuTracksResponse,
+  type VoiceRoomBindingContext
 } from "@features/crew-comms/sfu-media";
 
 interface SubscribedPeerAudio {
@@ -145,10 +152,7 @@ export function teardownAllRemotePeerAudio(): void {
   sweepOrphanRemoteAudioElements(new Set());
 }
 
-export function toggleRemotePeerMuteChip(
-  peerKey: string,
-  ctx: RemoteMuteContext
-): boolean {
+export function toggleRemotePeerMuteChip(peerKey: string, ctx: RemoteMuteContext): boolean {
   const cleanKey = peerKey.trim();
   if (!cleanKey) return false;
   if (mutedPeers.has(cleanKey)) {
@@ -220,15 +224,9 @@ export async function reconcileRemotePeerSubscriptions(params: {
     getMuteContext
   } = params;
   const remoteActive = peers.filter(
-    (p) =>
-      p.clientId !== selfClientId &&
-      p.voiceJoined &&
-      p.sfuSessionId &&
-      p.audioTrackName
+    (p) => p.clientId !== selfClientId && p.voiceJoined && p.sfuSessionId && p.audioTrackName
   );
-  const activeKeySet = new Set(
-    remoteActive.map((p) => `${p.sfuSessionId}:${p.audioTrackName}`)
-  );
+  const activeKeySet = new Set(remoteActive.map((p) => `${p.sfuSessionId}:${p.audioTrackName}`));
 
   const closedMids: { readonly mid: string }[] = [];
   for (const [key, sub] of Array.from(subscribedTracks.entries())) {
@@ -278,12 +276,7 @@ export async function reconcileRemotePeerSubscriptions(params: {
         const pending = mid ? pendingTracksByMid.get(mid) : undefined;
         if (pending) {
           pendingTracksByMid.delete(mid);
-          mountSubscribedPeerElement(
-            entry,
-            pending.stream,
-            pending.track,
-            getMuteContext()
-          );
+          mountSubscribedPeerElement(entry, pending.stream, pending.track, getMuteContext());
         }
       }
     }

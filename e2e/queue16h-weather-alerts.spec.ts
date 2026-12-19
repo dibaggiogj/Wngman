@@ -176,7 +176,9 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       await expect(studioTestModal).toBeVisible();
       await expect(studioTestModal).toContainText("SAFETY • ACTIVE");
       await expect(studioTestModal).toContainText("COMPANY");
-      await expect(studioTestModal.locator(".wx-alert-modal-instructions")).toHaveText(lightningInstr);
+      await expect(studioTestModal.locator(".wx-alert-modal-instructions")).toHaveText(
+        lightningInstr
+      );
       await expect(studioTestModal).toContainText("MANUAL REF: GMM 4.12");
       await expect(studioTestModal).not.toContainText("informational only");
       await expect(studioTestModal).not.toContainText("WeatherAPI");
@@ -192,7 +194,10 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       await studioPage.click("#btn-studio-wx-add-cond");
       await studioPage.fill("#inp-studio-wx-val-1", "5");
       await studioPage.locator("#inp-studio-wx-val-1").dispatchEvent("change");
-      await studioPage.fill("#inp-studio-wx-instructions", "Inspect upper wing cold-soaked fuel frost.");
+      await studioPage.fill(
+        "#inp-studio-wx-instructions",
+        "Inspect upper wing cold-soaked fuel frost."
+      );
       await studioPage.fill("#inp-studio-wx-manual-ref", "AMM 12-33-00");
 
       // Rule 3: OPS — HIGH GUST COWL LATCH (ANY: GUST >= 25 KTS)
@@ -212,7 +217,10 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       await studioPage.click("#btn-studio-preview-as-mechanic");
       await studioPage.click("#btn-studio-sim-tab-weather_alerts");
       await expect(studioPage.locator("#studio-sim-results-list .studio-list-row")).toHaveCount(3);
-      await studioPage.locator("#studio-sim-results-list button[data-test-wx-modal]").first().click();
+      await studioPage
+        .locator("#studio-sim-results-list button[data-test-wx-modal]")
+        .first()
+        .click();
       await expect(studioTestModal).toBeVisible();
       await expect(studioTestModal).not.toContainText("informational only");
       await studioPage.click("#btn-wx-alert-modal-close");
@@ -230,13 +238,17 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
 
       // AUDIT 7th diff family (MARK REVIEWED + COPY QA SUMMARY + PRINT QA REPORT)
       await studioPage.click("#btn-studio-proceed-to-audit");
-      expect(await studioPage.locator("#sel-studio-review-section option").allTextContents()).toContain(
-        "WEATHER ALERTS (3)"
-      );
+      expect(
+        await studioPage.locator("#sel-studio-review-section option").allTextContents()
+      ).toContain("WEATHER ALERTS (3)");
       await studioPage.selectOption("#sel-studio-review-section", "weather_alerts");
-      await expect(studioPage.locator("#studio-review-queue-list .studio-review-queue-row")).toHaveCount(3);
+      await expect(
+        studioPage.locator("#studio-review-queue-list .studio-review-queue-row")
+      ).toHaveCount(3);
       await studioPage.click("#btn-studio-review-inspector-mark");
-      await expect(studioPage.locator("#studio-review-progress-readout")).toContainText("REVIEWED: 1 /");
+      await expect(studioPage.locator("#studio-review-progress-readout")).toContainText(
+        "REVIEWED: 1 /"
+      );
 
       await studioPage.click("#btn-studio-review-copy-summary");
       const qaCopied = await studioPage.evaluate(
@@ -256,11 +268,15 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       await studioPage.click("#btn-studio-role-create");
       await studioPage.click("#btn-studio-tab-weather-alerts");
       await studioPage
-        .locator("#studio-weather-alerts-list .studio-select-row", { hasText: "RAMP LIGHTNING STOP" })
+        .locator("#studio-weather-alerts-list .studio-select-row", {
+          hasText: "RAMP LIGHTNING STOP"
+        })
         .click();
       await studioPage.fill("#inp-studio-wx-manual-ref", "GMM 4.12 REV B");
       await studioPage
-        .locator("#studio-weather-alerts-list .studio-select-row", { hasText: "HIGH GUST COWL LATCH" })
+        .locator("#studio-weather-alerts-list .studio-select-row", {
+          hasText: "HIGH GUST COWL LATCH"
+        })
         .click();
       await studioPage.click("#btn-studio-wx-delete-alert");
       await studioPage.locator(".modal-box button", { hasText: "DELETE ALERT" }).click();
@@ -288,12 +304,16 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
         buffer: v1ZipBuffer
       });
       await studioPage.selectOption("#sel-studio-review-section", "weather_alerts");
-      await expect(studioPage.locator("#studio-review-progress-readout")).toContainText("REVIEWED: 0 /");
+      await expect(studioPage.locator("#studio-review-progress-readout")).toContainText(
+        "REVIEWED: 0 /"
+      );
       await expect(studioPage.locator("#studio-review-counts-readout")).toContainText(
         "+1 ADDED • ~1 MODIFIED • -1 RETIRED"
       );
       await studioPage
-        .locator("#studio-review-queue-list .studio-review-queue-row", { hasText: "HIGH GUST COWL LATCH" })
+        .locator("#studio-review-queue-list .studio-review-queue-row", {
+          hasText: "HIGH GUST COWL LATCH"
+        })
         .click();
       await expect(studioPage.locator("#studio-review-retired-callout")).toBeVisible();
 
@@ -333,11 +353,24 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       };
       const setPageClockOffset = async (ms: number): Promise<void> => {
         mockClockOffsetMs = ms;
-        await page.evaluate((v) => (window as unknown as { __setClockOffsetMs: (n: number) => void }).__setClockOffsetMs(v), ms);
+        await page.evaluate(
+          (v) =>
+            (window as unknown as { __setClockOffsetMs: (n: number) => void }).__setClockOffsetMs(
+              v
+            ),
+          ms
+        );
       };
       let currentWxScenario: MockWeatherScenario = {
-        station: "KDAL", tempC: 21, dewPointC: 8, humidityPct: 45, windSpeedKt: 10,
-        windGustKt: null, conditionCodes: [], attributionEnabled: true, hourly: []
+        station: "KDAL",
+        tempC: 21,
+        dewPointC: 8,
+        humidityPct: 45,
+        windSpeedKt: 10,
+        windGustKt: null,
+        conditionCodes: [],
+        attributionEnabled: true,
+        hourly: []
       };
       await page.route("**/api/weather**", async (route) => {
         if (mockIsOffline) return void (await route.abort("internetdisconnected"));
@@ -346,7 +379,12 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
         await route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify(buildMockWeatherPayload({ ...currentWxScenario, station: reqStation }, Date.now() + mockClockOffsetMs))
+          body: JSON.stringify(
+            buildMockWeatherPayload(
+              { ...currentWxScenario, station: reqStation },
+              Date.now() + mockClockOffsetMs
+            )
+          )
         });
       });
 
@@ -463,7 +501,10 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
         await page.click("#rail-btn-home");
         await expect(page.locator("#wx-root-alert-host .wx-root-banner-row")).toHaveCount(vp.rows);
         await expect(page.locator("#btn-wx-root-more")).toHaveText(vp.more);
-        const dBox = (await page.locator("#wx-root-alert-host .wx-root-dismiss-btn").first().boundingBox())!;
+        const dBox = (await page
+          .locator("#wx-root-alert-host .wx-root-dismiss-btn")
+          .first()
+          .boundingBox())!;
         expect(dBox.width).toBeGreaterThanOrEqual(43.5);
         expect(dBox.height).toBeGreaterThanOrEqual(43.5);
         expect(
@@ -543,7 +584,10 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       };
       await page.click("#rail-btn-weather");
       await page.click("#btn-wx-refresh");
-      await expect(page.locator("#rail-wx-alert")).toHaveAttribute("data-wx-badge", "active_safety");
+      await expect(page.locator("#rail-wx-alert")).toHaveAttribute(
+        "data-wx-badge",
+        "active_safety"
+      );
       await page.click("#rail-btn-home");
       await expect(page.locator("#wx-root-alert-host")).toContainText("RAMP LIGHTNING STOP");
 
@@ -557,7 +601,10 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       await setPageClockOffset(30 * 60_000);
       currentWxScenario = { ...currentWxScenario, conditionCodes: ["THUNDERSTORM / LIGHTNING"] };
       await page.click("#btn-wx-refresh");
-      await expect(page.locator("#rail-wx-alert")).toHaveAttribute("data-wx-badge", "active_safety");
+      await expect(page.locator("#rail-wx-alert")).toHaveAttribute(
+        "data-wx-badge",
+        "active_safety"
+      );
       await page.click("#rail-btn-home");
       await expect(page.locator("#wx-root-alert-host")).toBeHidden();
 
@@ -569,7 +616,10 @@ test.describe("Build Queue #16H — Customizable Master Pack Weather Alerts & St
       await setPageClockOffset(95 * 60_000);
       currentWxScenario = { ...currentWxScenario, conditionCodes: ["THUNDERSTORM / LIGHTNING"] };
       await page.click("#btn-wx-refresh");
-      await expect(page.locator("#rail-wx-alert")).toHaveAttribute("data-wx-badge", "active_safety");
+      await expect(page.locator("#rail-wx-alert")).toHaveAttribute(
+        "data-wx-badge",
+        "active_safety"
+      );
       await page.click("#rail-btn-home");
       await expect(page.locator("#wx-root-alert-host")).toBeVisible();
 

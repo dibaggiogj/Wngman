@@ -1,14 +1,7 @@
 import { getCrewGraceState } from "@entities/profile/store";
-import {
-  pollStationRoomStatuses,
-  redeemCrewInviteCode
-} from "@features/crew-comms/comms-client";
+import { pollStationRoomStatuses, redeemCrewInviteCode } from "@features/crew-comms/comms-client";
 import { loadLazyChunk } from "@shared/lib/lazy-chunk";
-import {
-  createDomBtn,
-  createDomEl,
-  setNonLoginAutofillOff
-} from "@shared/ui/dom";
+import { createDomBtn, createDomEl, setNonLoginAutofillOff } from "@shared/ui/dom";
 import { openCustomModal, showToast } from "@shared/ui/toast-modal";
 import { setTwoDisplayHeading } from "@shared/ui/two-display-text";
 
@@ -32,9 +25,7 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
           return;
         }
         handle.close();
-        void loadLazyChunk("QR_MODALS_CREW_SWITCH", () =>
-          import("@features/qr-sync/qr-modals")
-        )
+        void loadLazyChunk("QR_MODALS_CREW_SWITCH", () => import("@features/qr-sync/qr-modals"))
           .then(({ openQrScannerModal }) => {
             openQrScannerModal({
               title: "SCAN CREW ACCESS QR",
@@ -80,10 +71,7 @@ export function openCrewAccessSwitchModal(onUpdated?: () => void): void {
               return;
             }
             handle.close();
-            showToast(
-              res.switched ? "CREW GROUP SWITCHED" : "CREW COMMS UNLOCKED",
-              "success"
-            );
+            showToast(res.switched ? "CREW GROUP SWITCHED" : "CREW COMMS UNLOCKED", "success");
             onUpdated?.();
           } finally {
             redeeming = false;

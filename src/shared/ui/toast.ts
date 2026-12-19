@@ -1,9 +1,6 @@
 import { createDomEl } from "@shared/ui/dom";
 import { createUiIcon } from "@shared/ui/icons";
-import {
-  appendAtomicCommaList,
-  setNonDanglingText
-} from "@shared/ui/two-display-text";
+import { appendAtomicCommaList, setNonDanglingText } from "@shared/ui/two-display-text";
 
 export type ToastTone = "info" | "success" | "error";
 export type ConfirmTone = "primary" | "danger" | "success";
@@ -73,21 +70,13 @@ export function restoreModalFocusAfterClose(
   }
 }
 
-export function resolveDefaultToastDurationMs(
-  message: string,
-  tone: ToastTone
-): number {
-  return tone === "error" ||
-    /MAX|LIMIT|OFFLINE|BLOCKED|REQUIRED|UNAVAILABLE|FAILED/i.test(message)
+export function resolveDefaultToastDurationMs(message: string, tone: ToastTone): number {
+  return tone === "error" || /MAX|LIMIT|OFFLINE|BLOCKED|REQUIRED|UNAVAILABLE|FAILED/i.test(message)
     ? TOAST_NOTICE_MS
     : TOAST_CUE_MS;
 }
 
-export function showToast(
-  message: string,
-  tone: ToastTone = "info",
-  durationMs?: number
-): void {
+export function showToast(message: string, tone: ToastTone = "info", durationMs?: number): void {
   if (typeof document === "undefined") return;
 
   let toastEl = document.getElementById("downlock-toast");
@@ -107,8 +96,7 @@ export function showToast(
   }
 
   const trimmed = message.trim();
-  const effectiveDuration =
-    durationMs ?? resolveDefaultToastDurationMs(trimmed, tone);
+  const effectiveDuration = durationMs ?? resolveDefaultToastDurationMs(trimmed, tone);
 
   toastEl.className = "toast";
   toastEl.textContent = trimmed;
@@ -155,9 +143,7 @@ export function appendConfirmFlashingWarningBanner(
   flashingWarningText: string | undefined
 ): void {
   const atomicWarnItems = flashingWarningItems
-    ? Array.from(
-        new Set(flashingWarningItems.map((s) => s.trim()).filter(Boolean))
-      )
+    ? Array.from(new Set(flashingWarningItems.map((s) => s.trim()).filter(Boolean)))
     : [];
   if (atomicWarnItems.length === 0 && !flashingWarningText) return;
 
@@ -178,11 +164,7 @@ export function appendConfirmFlashingWarningBanner(
       atomicWarnItems.length === 1 ? "WAS OPENED" : "WERE OPENED"
     );
     const sepSpan = createDomEl("span", "td-head-sep", " — ");
-    const secSpan = createDomEl(
-      "span",
-      "td-head-s",
-      "CONFIRM ALL LATCHES SECURE"
-    );
+    const secSpan = createDomEl("span", "td-head-s", "CONFIRM ALL LATCHES SECURE");
     warnCopy.append(verbSpan, sepSpan, secSpan);
   } else if (flashingWarningText) {
     setNonDanglingText(warnCopy, flashingWarningText);

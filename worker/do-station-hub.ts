@@ -80,16 +80,11 @@ interface FormattedRoomSummary {
   readonly hotMicCount: number;
 }
 
-function formatSummaryRow(
-  row: RoomSummaryRow,
-  chatCutoffMs: number
-): FormattedRoomSummary {
+function formatSummaryRow(row: RoomSummaryRow, chatCutoffMs: number): FormattedRoomSummary {
   const isFreshMsg = row.last_msg_ts >= chatCutoffMs;
   const parsedLobby =
     row.lobby_name ||
-    (row.room_id.startsWith("lobby:")
-      ? row.room_id.split(":").slice(2).join(":")
-      : "");
+    (row.room_id.startsWith("lobby:") ? row.room_id.split(":").slice(2).join(":") : "");
 
   return {
     roomId: row.room_id,
@@ -121,19 +116,35 @@ function formatAircraftBoardRow(row: AircraftBoardRow): LiveBoardAircraftRecord 
 
   const status = sanitizeWorkerBoardStatus(row.board_status);
   return {
-    tail: String(row.tail ?? "").trim().toUpperCase(),
+    tail: String(row.tail ?? "")
+      .trim()
+      .toUpperCase(),
     turnId: String(row.turn_id ?? "").trim(),
-    stationIcao: String(row.station_icao ?? "").trim().toUpperCase(),
-    fleet: String(row.fleet ?? "").trim().toUpperCase(),
+    stationIcao: String(row.station_icao ?? "")
+      .trim()
+      .toUpperCase(),
+    fleet: String(row.fleet ?? "")
+      .trim()
+      .toUpperCase(),
     area: sanitizeWorkerBoardArea(row.area),
     status,
     statusReason: sanitizeWorkerStatusReason(row.status_reason, status),
-    statusUpdatedBy: String(row.status_updated_by ?? "").trim().toUpperCase(),
+    statusUpdatedBy: String(row.status_updated_by ?? "")
+      .trim()
+      .toUpperCase(),
     statusUpdatedAt: Math.max(0, Number(row.status_updated_at) || 0),
-    flight: String(row.flight ?? "").trim().toUpperCase(),
-    gate: String(row.gate ?? "").trim().toUpperCase(),
-    ron: String(row.ron ?? "").trim().toUpperCase(),
-    eta: String(row.eta ?? "").trim().toUpperCase(),
+    flight: String(row.flight ?? "")
+      .trim()
+      .toUpperCase(),
+    gate: String(row.gate ?? "")
+      .trim()
+      .toUpperCase(),
+    ron: String(row.ron ?? "")
+      .trim()
+      .toUpperCase(),
+    eta: String(row.eta ?? "")
+      .trim()
+      .toUpperCase(),
     crewNames,
     crewCount: Math.max(1, Number(row.crew_count) || crewNames.length || 1),
     lastActionAt: Math.max(0, Number(row.last_action_at) || 0)
@@ -207,10 +218,7 @@ export class StationHubDO implements DurableObject {
 
   private pruneExpiredAircraftBoard(nowMs = Date.now()): void {
     const boardCutoff = nowMs - LIVE_BOARD_INACTIVITY_MS;
-    this.ctx.storage.sql.exec(
-      "DELETE FROM aircraft_board WHERE last_action_at < ?",
-      boardCutoff
-    );
+    this.ctx.storage.sql.exec("DELETE FROM aircraft_board WHERE last_action_at < ?", boardCutoff);
   }
 
   private pruneExpiredRooms(nowMs = Date.now()): void {
@@ -248,9 +256,7 @@ export class StationHubDO implements DurableObject {
 
     if (path === "/aircraft-upsert" && request.method === "POST") {
       this.pruneExpiredAircraftBoard(now);
-      const body = (await request
-        .json()
-        .catch(() => ({}))) as Partial<LiveBoardAircraftRecord>;
+      const body = (await request.json().catch(() => ({}))) as Partial<LiveBoardAircraftRecord>;
       const tail = String(body.tail ?? "")
         .trim()
         .toUpperCase()
@@ -258,9 +264,7 @@ export class StationHubDO implements DurableObject {
       if (!tail || !/^[A-Z0-9-]{2,12}$/.test(tail)) {
         return errorJson("MISSING_TAIL", "BAD_REQUEST", 400);
       }
-      const expectedTail = (
-        request.headers.get("X-Internal-Expected-Tail") ?? ""
-      )
+      const expectedTail = (request.headers.get("X-Internal-Expected-Tail") ?? "")
         .trim()
         .toUpperCase();
       if (expectedTail && expectedTail !== tail) {
@@ -270,9 +274,7 @@ export class StationHubDO implements DurableObject {
         .trim()
         .toUpperCase()
         .slice(0, 4);
-      const expectedStation = (
-        request.headers.get("X-Internal-Expected-Station") ?? ""
-      )
+      const expectedStation = (request.headers.get("X-Internal-Expected-Station") ?? "")
         .trim()
         .toUpperCase();
       if (expectedStation && stationIcao && expectedStation !== stationIcao) {
@@ -281,10 +283,7 @@ export class StationHubDO implements DurableObject {
 
       const lastActionAt = Number(body.lastActionAt) || 0;
       if (lastActionAt <= 0 || lastActionAt < now - LIVE_BOARD_INACTIVITY_MS) {
-        this.ctx.storage.sql.exec(
-          "DELETE FROM aircraft_board WHERE tail = ?",
-          tail
-        );
+        this.ctx.storage.sql.exec("DELETE FROM aircraft_board WHERE tail = ?", tail);
         return jsonResponse({ ok: true, pruned: true });
       }
 
@@ -297,28 +296,48 @@ export class StationHubDO implements DurableObject {
             .filter(Boolean)
             .slice(0, 12)
         : [];
-      const crewCount = Math.max(
-        1,
-        Number(body.crewCount) || crewNames.length || 1
-      );
+      const crewCount = Math.max(1, Number(body.crewCount) || crewNames.length || 1);
 
       this.ctx.storage.sql.exec(
         `INSERT OR REPLACE INTO aircraft_board
           (tail, turn_id, station_icao, fleet, area, board_status, status_reason, status_updated_by, status_updated_at, flight, gate, ron, eta, crew_names_json, crew_count, last_action_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         tail,
-        String(body.turnId ?? "").trim().slice(0, 64),
-        String(body.stationIcao ?? "").trim().toUpperCase().slice(0, 4),
-        String(body.fleet ?? "").trim().toUpperCase().slice(0, 24),
+        String(body.turnId ?? "")
+          .trim()
+          .slice(0, 64),
+        String(body.stationIcao ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 4),
+        String(body.fleet ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 24),
         sanitizeWorkerBoardArea(body.area),
         status,
         statusReason,
-        String(body.statusUpdatedBy ?? "").trim().toUpperCase().slice(0, 22),
+        String(body.statusUpdatedBy ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 22),
         Math.max(0, Number(body.statusUpdatedAt) || 0),
-        String(body.flight ?? "").trim().toUpperCase().slice(0, 16),
-        String(body.gate ?? "").trim().toUpperCase().slice(0, 10),
-        String(body.ron ?? "").trim().toUpperCase().slice(0, 16),
-        String(body.eta ?? "").trim().toUpperCase().slice(0, 12),
+        String(body.flight ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 16),
+        String(body.gate ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 10),
+        String(body.ron ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 16),
+        String(body.eta ?? "")
+          .trim()
+          .toUpperCase()
+          .slice(0, 12),
         JSON.stringify(crewNames),
         crewCount,
         Math.min(now, Math.floor(lastActionAt))
@@ -339,13 +358,14 @@ export class StationHubDO implements DurableObject {
         stationIcao?: unknown;
         turnId?: unknown;
       };
-      const tail = String(body.tail ?? "").trim().toUpperCase().slice(0, 12);
+      const tail = String(body.tail ?? "")
+        .trim()
+        .toUpperCase()
+        .slice(0, 12);
       if (!tail || !/^[A-Z0-9-]{2,12}$/.test(tail)) {
         return errorJson("MISSING_TAIL", "BAD_REQUEST", 400);
       }
-      const expectedTail = (
-        request.headers.get("X-Internal-Expected-Tail") ?? ""
-      )
+      const expectedTail = (request.headers.get("X-Internal-Expected-Tail") ?? "")
         .trim()
         .toUpperCase();
       if (expectedTail && expectedTail !== tail) {
@@ -358,35 +378,28 @@ export class StationHubDO implements DurableObject {
       if (rawStation && !/^[A-Z]{4}$/.test(rawStation)) {
         return errorJson("INVALID_STATION", "BAD_REQUEST", 400);
       }
-      const expectedStation = (
-        request.headers.get("X-Internal-Expected-Station") ?? ""
-      )
+      const expectedStation = (request.headers.get("X-Internal-Expected-Station") ?? "")
         .trim()
         .toUpperCase();
       if (expectedStation && rawStation && expectedStation !== rawStation) {
         return errorJson("STATION_MISMATCH", "STATION_MISMATCH", 400);
       }
 
-      const reqTurn = String(body.turnId ?? "").trim().slice(0, 128);
+      const reqTurn = String(body.turnId ?? "")
+        .trim()
+        .slice(0, 128);
       if (!reqTurn) {
         return errorJson("MISSING_TURN_ID", "MISSING_TURN_ID", 400);
       }
 
       const existing = this.ctx.storage.sql
-        .exec<AircraftBoardRow>(
-          "SELECT * FROM aircraft_board WHERE tail = ?",
-          tail
-        )
+        .exec<AircraftBoardRow>("SELECT * FROM aircraft_board WHERE tail = ?", tail)
         .toArray()[0];
 
       if (!existing) {
         return jsonResponse({ ok: true, deleted: false });
       }
-      if (
-        rawStation &&
-        existing.station_icao &&
-        existing.station_icao !== rawStation
-      ) {
+      if (rawStation && existing.station_icao && existing.station_icao !== rawStation) {
         return errorJson("STATION_MISMATCH", "STATION_MISMATCH", 400);
       }
       if (existing.turn_id !== reqTurn) {
@@ -423,15 +436,11 @@ export class StationHubDO implements DurableObject {
       }
 
       const existing = this.ctx.storage.sql
-        .exec<RoomSummaryRow>(
-          "SELECT * FROM room_summary WHERE room_id = ?",
-          roomId
-        )
+        .exec<RoomSummaryRow>("SELECT * FROM room_summary WHERE room_id = ?", roomId)
         .toArray()[0];
 
       const chatCutoff = now - CHAT_RETENTION_MS;
-      const keepPrevMsg =
-        existing !== undefined && existing.last_msg_ts >= chatCutoff;
+      const keepPrevMsg = existing !== undefined && existing.last_msg_ts >= chatCutoff;
 
       const nextMsgTs =
         typeof body.lastMsgTs === "number" && body.lastMsgTs > 0
@@ -461,9 +470,7 @@ export class StationHubDO implements DurableObject {
       const isLobby = roomId.startsWith("lobby:");
       const lobbyName = isLobby
         ? cleanLobbyLabel(
-            body.lobbyName ||
-              existing?.lobby_name ||
-              roomId.split(":").slice(2).join(":")
+            body.lobbyName || existing?.lobby_name || roomId.split(":").slice(2).join(":")
           )
         : "";
       if (isLobby && lobbyName.length < 2) {
@@ -472,9 +479,7 @@ export class StationHubDO implements DurableObject {
       if (isLobby && !existing) {
         this.pruneExpiredRooms(now);
         const lobbyRows = this.ctx.storage.sql
-          .exec<RoomSummaryRow>(
-            "SELECT room_id FROM room_summary WHERE room_id LIKE 'lobby:%'"
-          )
+          .exec<RoomSummaryRow>("SELECT room_id FROM room_summary WHERE room_id LIKE 'lobby:%'")
           .toArray();
         if (lobbyRows.length >= MAX_STATION_CUSTOM_LOBBIES) {
           return errorJson(
@@ -509,30 +514,23 @@ export class StationHubDO implements DurableObject {
     if (path === "/create-lobby" && request.method === "POST") {
       this.pruneExpiredRooms(now);
       const body = (await request.json().catch(() => ({}))) as CreateLobbyBody;
-      const station = String(body.station ?? "").trim().toUpperCase();
+      const station = String(body.station ?? "")
+        .trim()
+        .toUpperCase();
       const lobbyName = cleanLobbyLabel(String(body.lobbyName ?? ""));
 
       if (station.length !== 4 || lobbyName.length < 2) {
-        return errorJson(
-          "LOBBY NAME MUST BE 2–24 VALID CHARACTERS",
-          "INVALID_LOBBY_NAME",
-          400
-        );
+        return errorJson("LOBBY NAME MUST BE 2–24 VALID CHARACTERS", "INVALID_LOBBY_NAME", 400);
       }
 
       const roomId = `lobby:${station}:${lobbyName}`;
       const existing = this.ctx.storage.sql
-        .exec<RoomSummaryRow>(
-          "SELECT * FROM room_summary WHERE room_id = ?",
-          roomId
-        )
+        .exec<RoomSummaryRow>("SELECT * FROM room_summary WHERE room_id = ?", roomId)
         .toArray()[0];
 
       if (!existing) {
         const lobbyRows = this.ctx.storage.sql
-          .exec<RoomSummaryRow>(
-            "SELECT room_id FROM room_summary WHERE room_id LIKE 'lobby:%'"
-          )
+          .exec<RoomSummaryRow>("SELECT room_id FROM room_summary WHERE room_id LIKE 'lobby:%'")
           .toArray();
 
         if (lobbyRows.length >= MAX_STATION_CUSTOM_LOBBIES) {
@@ -574,9 +572,7 @@ export class StationHubDO implements DurableObject {
       );
 
       const allRows = this.ctx.storage.sql
-        .exec<RoomSummaryRow>(
-          "SELECT * FROM room_summary ORDER BY updated_at DESC LIMIT 200"
-        )
+        .exec<RoomSummaryRow>("SELECT * FROM room_summary ORDER BY updated_at DESC LIMIT 200")
         .toArray();
 
       const chatCutoff = now - CHAT_RETENTION_MS;
@@ -610,12 +606,10 @@ export class StationHubDO implements DurableObject {
     const now = Date.now();
     this.pruneExpiredRooms(now);
     const hasRemaining =
-      this.ctx.storage.sql
-        .exec<RoomSummaryRow>("SELECT * FROM room_summary LIMIT 1")
-        .toArray().length > 0 ||
-      this.ctx.storage.sql
-        .exec<AircraftBoardRow>("SELECT * FROM aircraft_board LIMIT 1")
-        .toArray().length > 0;
+      this.ctx.storage.sql.exec<RoomSummaryRow>("SELECT * FROM room_summary LIMIT 1").toArray()
+        .length > 0 ||
+      this.ctx.storage.sql.exec<AircraftBoardRow>("SELECT * FROM aircraft_board LIMIT 1").toArray()
+        .length > 0;
     if (hasRemaining) {
       await this.ensureHubAlarmScheduled(now);
     }

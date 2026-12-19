@@ -37,8 +37,7 @@ export function requestLibraryTab(
 ): void {
   requestedLibraryTabState = {
     tab,
-    toolboxConfig:
-      options?.toolboxConfig !== undefined ? options.toolboxConfig : null
+    toolboxConfig: options?.toolboxConfig !== undefined ? options.toolboxConfig : null
   };
 }
 
@@ -188,14 +187,8 @@ export function getToolLayout(): ToolLayoutSnapshot {
   return cachedLayout;
 }
 
-export function isToolLayoutDefault(
-  layout: ToolLayoutSnapshot = cachedLayout
-): boolean {
-  return (
-    layout.barIds.length === 0 &&
-    layout.bagIds.length === 0 &&
-    layout.hiddenIds.length === 0
-  );
+export function isToolLayoutDefault(layout: ToolLayoutSnapshot = cachedLayout): boolean {
+  return layout.barIds.length === 0 && layout.bagIds.length === 0 && layout.hiddenIds.length === 0;
 }
 
 export function getToolPlacement(
@@ -264,9 +257,7 @@ export function exportToolLayoutSnapshot(): ToolLayoutSnapshot {
   };
 }
 
-export async function importToolLayoutSnapshot(
-  raw: unknown
-): Promise<ToolLayoutSnapshot> {
+export async function importToolLayoutSnapshot(raw: unknown): Promise<ToolLayoutSnapshot> {
   return persistToolLayout(sanitizeToolLayout(raw));
 }
 
@@ -287,10 +278,7 @@ export function computeToolbarPartition(
     const slotW = Math.max(44, options.slotButtonWidthPx ?? 46);
     const gap = Math.max(0, options.slotGapPx ?? 6);
     if (options.availableMiddleWidthPx > 0) {
-      maxBarSlots = Math.max(
-        0,
-        Math.floor((options.availableMiddleWidthPx + gap) / (slotW + gap))
-      );
+      maxBarSlots = Math.max(0, Math.floor((options.availableMiddleWidthPx + gap) / (slotW + gap)));
     } else {
       maxBarSlots = BUILT_IN_TOOL_IDS.length;
     }

@@ -1,19 +1,8 @@
 import { getProfile, updateProfile } from "@entities/profile/store";
 import { createCollapsibleProfileCard } from "@pages/profile/profile-card-lock";
-import {
-  formatCarrierSummaryLabel,
-  PUBLIC_US_CARRIERS
-} from "@shared/config/carriers";
-import {
-  COMMERCIAL_OEM_GROUPS,
-  GA_OEM_GROUPS,
-  type OemFleetGroup
-} from "@shared/config/fleets";
-import {
-  createDomBtn,
-  createDomEl,
-  createDomFieldGroup
-} from "@shared/ui/dom";
+import { formatCarrierSummaryLabel, PUBLIC_US_CARRIERS } from "@shared/config/carriers";
+import { COMMERCIAL_OEM_GROUPS, GA_OEM_GROUPS, type OemFleetGroup } from "@shared/config/fleets";
+import { createDomBtn, createDomEl, createDomFieldGroup } from "@shared/ui/dom";
 import { createUiIcon, setDisclosureChevron } from "@shared/ui/icons";
 import { setNonDanglingText } from "@shared/ui/two-display-text";
 
@@ -55,10 +44,7 @@ export function createMyFleetsCard(): {
 
   const carrierBody = createDomEl("div", "oem-acc-body hidden");
   carrierAcc.append(carrierHeadBtn, carrierBody);
-  const carrierWrap = createDomFieldGroup(
-    "CARRIER FILTER (OPTIONAL)",
-    carrierAcc
-  );
+  const carrierWrap = createDomFieldGroup("CARRIER FILTER (OPTIONAL)", carrierAcc);
 
   shell.bodyEl.append(catGrid, accHost, carrierWrap);
 
@@ -94,8 +80,7 @@ export function createMyFleetsCard(): {
       myFleets: {
         ...cur,
         gaEnabled: nextGa,
-        commercialEnabled:
-          !nextGa && !cur.commercialEnabled ? true : cur.commercialEnabled
+        commercialEnabled: !nextGa && !cur.commercialEnabled ? true : cur.commercialEnabled
       }
     });
   });
@@ -114,19 +99,13 @@ export function createMyFleetsCard(): {
       refresh();
     });
     const leftSpan = createDomEl("span");
-    setNonDanglingText(
-      leftSpan,
-      activeCount > 0 ? `${group.label} (${activeCount})` : group.label
-    );
+    setNonDanglingText(leftSpan, activeCount > 0 ? `${group.label} (${activeCount})` : group.label);
     if (activeCount > 0) leftSpan.style.color = "var(--accent-ink)";
     const rightSpan = createDomEl("span");
     setDisclosureChevron(rightSpan, isOpen);
     headBtn.append(leftSpan, rightSpan);
 
-    const body = createDomEl(
-      "div",
-      isOpen ? "oem-acc-body" : "oem-acc-body hidden"
-    );
+    const body = createDomEl("div", isOpen ? "oem-acc-body" : "oem-acc-body hidden");
     for (const fl of group.fleets) {
       body.appendChild(
         createDomBtn(
@@ -151,10 +130,7 @@ export function createMyFleetsCard(): {
     "btn-oem-other-commercial"
   );
   const otherCommRight = createDomEl("span", "oem-acc-right");
-  otherCommBtn.append(
-    createDomEl("span", undefined, "OTHER COMMERCIAL"),
-    otherCommRight
-  );
+  otherCommBtn.append(createDomEl("span", undefined, "OTHER COMMERCIAL"), otherCommRight);
 
   const gaGroupsHost = createDomEl("div");
   gaGroupsHost.style.display = "contents";
@@ -180,10 +156,7 @@ export function createMyFleetsCard(): {
       otherCommBtn.className = isOtherActive
         ? "oem-direct-toggle-btn active"
         : "oem-direct-toggle-btn";
-      otherCommBtn.setAttribute(
-        "aria-pressed",
-        isOtherActive ? "true" : "false"
-      );
+      otherCommBtn.setAttribute("aria-pressed", isOtherActive ? "true" : "false");
       otherCommRight.innerHTML = "";
       if (isOtherActive) otherCommRight.appendChild(createUiIcon("check"));
       otherCommRight.appendChild(
@@ -206,12 +179,8 @@ export function createMyFleetsCard(): {
 
     const activeCarriers = getProfile().carrierFilter;
     const activeCarrierSet = new Set(activeCarriers);
-    setNonDanglingText(
-      carrierHeadLeft,
-      formatCarrierSummaryLabel(activeCarriers)
-    );
-    carrierHeadLeft.style.color =
-      activeCarriers.length > 0 ? "var(--accent-ink)" : "";
+    setNonDanglingText(carrierHeadLeft, formatCarrierSummaryLabel(activeCarriers));
+    carrierHeadLeft.style.color = activeCarriers.length > 0 ? "var(--accent-ink)" : "";
     setDisclosureChevron(carrierHeadRight, carrierDropdownOpen);
     carrierBody.className = carrierDropdownOpen
       ? "oem-acc-body carrier-filter-body"
@@ -234,9 +203,7 @@ export function createMyFleetsCard(): {
     for (const c of PUBLIC_US_CARRIERS) {
       carrierBody.appendChild(
         createDomBtn(
-          activeCarrierSet.has(c.code)
-            ? "fleet-toggle-chip active"
-            : "fleet-toggle-chip",
+          activeCarrierSet.has(c.code) ? "fleet-toggle-chip active" : "fleet-toggle-chip",
           c.label,
           () => {
             const next = new Set(getProfile().carrierFilter);

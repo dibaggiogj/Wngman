@@ -33,9 +33,7 @@ import {
 import { sha256Hex } from "@shared/lib/format";
 
 const MIN_PDF_V1 = strToU8("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n");
-const MIN_PDF_V2 = strToU8(
-  "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n%%EOF\n"
-);
+const MIN_PDF_V2 = strToU8("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n%%EOF\n");
 
 describe("Queue #16E — Studio REVIEW Split-Pane Inspector, ETOPS Suppression & Standalone Audit Guards", () => {
   beforeEach(() => {

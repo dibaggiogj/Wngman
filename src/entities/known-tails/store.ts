@@ -100,14 +100,10 @@ export async function saveKnownTailPreferences(
 
   const existing = knownTailsMap.get(tail);
   const rosterDefaultEtops =
-    getCompanyEtopsMode() === "by_tail" &&
-    Boolean(getCompanyRosterEntryByTail(tail)?.etops);
+    getCompanyEtopsMode() === "by_tail" && Boolean(getCompanyRosterEntryByTail(tail)?.etops);
   const nextRecord: KnownTailRecord = {
     tail,
-    etops:
-      patch.etops !== undefined
-        ? patch.etops
-        : (existing?.etops ?? rosterDefaultEtops),
+    etops: patch.etops !== undefined ? patch.etops : (existing?.etops ?? rosterDefaultEtops),
     fleetOverride:
       patch.fleetOverride !== undefined
         ? normalizeFleetCode(patch.fleetOverride)
@@ -181,18 +177,15 @@ export async function importKnownTailsSnapshot(
   await idbPutMany(IDB_STORES.KNOWN_TAILS, sanitized);
 }
 
-async function ensureCommercialPackLoaded(): Promise<
-  Readonly<Record<string, FaaRegistryEntry>>
-> {
+async function ensureCommercialPackLoaded(): Promise<Readonly<Record<string, FaaRegistryEntry>>> {
   if (commercialPackCache) return commercialPackCache;
   if (commercialPackPromise) return commercialPackPromise;
 
   commercialPackPromise = (async () => {
     try {
-      const data = await fetchSameOriginJson<FaaCommercialPack>(
-        "/faa/commercial-pack.json",
-        { diagnosticScope: "FAA_PACK" }
-      );
+      const data = await fetchSameOriginJson<FaaCommercialPack>("/faa/commercial-pack.json", {
+        diagnosticScope: "FAA_PACK"
+      });
       if (data && data.tails && typeof data.tails === "object") {
         commercialPackCache = data.tails;
         return commercialPackCache;
@@ -258,8 +251,7 @@ export async function resolveTailMetadata(tailRaw: string): Promise<{
   }
 
   const registryFleet = faaEntry ? normalizeFleetCode(faaEntry.fleet) : "";
-  const resolvedFleet =
-    localMem?.fleetOverride || rosterEntry?.fleet || registryFleet;
+  const resolvedFleet = localMem?.fleetOverride || rosterEntry?.fleet || registryFleet;
   const resolvedEtops =
     localMem !== undefined
       ? localMem.etops
@@ -282,9 +274,7 @@ export interface UnifiedTailLookupPrefix {
   readonly isUsRegistryPrefix: boolean;
 }
 
-export function normalizeUnifiedTailLookupPrefix(
-  rawQuery: string
-): UnifiedTailLookupPrefix | null {
+export function normalizeUnifiedTailLookupPrefix(rawQuery: string): UnifiedTailLookupPrefix | null {
   const rawClean = rawQuery
     .trim()
     .toUpperCase()
@@ -317,10 +307,7 @@ export function normalizeUnifiedTailLookupPrefix(
     };
   }
 
-  if (
-    /^\d{3,4}$/.test(alnum) ||
-    (/^[1-9][0-9A-Z]{2,4}$/.test(alnum) && alnum.length <= 5)
-  ) {
+  if (/^\d{3,4}$/.test(alnum) || (/^[1-9][0-9A-Z]{2,4}$/.test(alnum) && alnum.length <= 5)) {
     return {
       targetPrefix: `N${alnum}`,
       gaShardPrefix: alnum.slice(0, 2),
@@ -340,10 +327,7 @@ export function normalizeUnifiedTailLookupPrefix(
 }
 
 export function isManagedCompanyRosterActive(): boolean {
-  return (
-    Boolean(getInstalledCompanyPackSummary()) &&
-    getCompanyFleetRoster().length > 0
-  );
+  return Boolean(getInstalledCompanyPackSummary()) && getCompanyFleetRoster().length > 0;
 }
 
 export async function searchTailsUnified(
@@ -389,8 +373,7 @@ export async function searchTailsUnified(
         tailAlnum.startsWith(rawAlnum) ||
         (Boolean(usPrefix) && entry.tail.startsWith(usPrefix));
       const noseHit =
-        Boolean(noseClean) &&
-        (noseClean.startsWith(rawClean) || noseAlnum.startsWith(rawAlnum));
+        Boolean(noseClean) && (noseClean.startsWith(rawClean) || noseAlnum.startsWith(rawAlnum));
       if (!tailHit && !noseHit) continue;
 
       rosterMatchedTails.add(entry.tail);
@@ -540,10 +523,10 @@ export async function searchTailsUnified(
   }
 
   options.onHiddenCarrierCount?.(tier3Count);
-  return [
-    ...rosterMatches,
-    ...allMatches.filter((m) => m.tier !== 3)
-  ].slice(0, MAX_NOSE_MATCH_RESULTS);
+  return [...rosterMatches, ...allMatches.filter((m) => m.tier !== 3)].slice(
+    0,
+    MAX_NOSE_MATCH_RESULTS
+  );
 }
 
 export async function searchTailsByNosePrefix(

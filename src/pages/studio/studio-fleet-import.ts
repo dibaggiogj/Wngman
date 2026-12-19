@@ -3,19 +3,12 @@ import {
   dedupeAndSortFleetRoster,
   type ValidatedFleetRosterEntry
 } from "@pages/studio/studio-schemas";
-import {
-  commitStudioPackMutation,
-  type StudioWorkspacePack
-} from "@pages/studio/studio-state";
+import { commitStudioPackMutation, type StudioWorkspacePack } from "@pages/studio/studio-state";
 import { buildStudioLabeledField } from "@pages/studio/studio-tabs-view";
 import { ALL_KNOWN_FLEETS, normalizeFleetCode } from "@shared/config/fleets";
 import { attachClass2BDirtyGuard } from "@shared/ui/class2b-guard";
 import { createStatusSilhouette } from "@shared/ui/icons";
-import {
-  openCustomModal,
-  showToast,
-  TOAST_NOTICE_MS
-} from "@shared/ui/toast-modal";
+import { openCustomModal, showToast, TOAST_NOTICE_MS } from "@shared/ui/toast-modal";
 
 export interface ParsedBulkFleetRosterRow {
   readonly lineNumber: number;
@@ -35,9 +28,12 @@ export interface ParsedBulkFleetRosterResult {
 
 function splitCsvOrTsvFleetCells(line: string): string[] {
   if (line.includes("\t")) {
-    return line
-      .split("\t")
-      .map((c) => c.trim().replace(/^"(.*)"$/, "$1").trim());
+    return line.split("\t").map((c) =>
+      c
+        .trim()
+        .replace(/^"(.*)"$/, "$1")
+        .trim()
+    );
   }
   const cells: string[] = [];
   let cur = "";
@@ -90,9 +86,7 @@ function isOptionalFleetHeaderRow(cells: readonly string[]): boolean {
 
 function parseEtopsBooleanCell(
   rawCell: string
-):
-  | { readonly ok: true; readonly etops: boolean }
-  | { readonly ok: false; readonly error: string } {
+): { readonly ok: true; readonly etops: boolean } | { readonly ok: false; readonly error: string } {
   const upper = rawCell.trim().toUpperCase();
   if (
     upper === "" ||
@@ -105,13 +99,7 @@ function parseEtopsBooleanCell(
   ) {
     return { ok: true, etops: false };
   }
-  if (
-    upper === "Y" ||
-    upper === "YES" ||
-    upper === "TRUE" ||
-    upper === "1" ||
-    upper === "ETOPS"
-  ) {
+  if (upper === "Y" || upper === "YES" || upper === "TRUE" || upper === "1" || upper === "ETOPS") {
     return { ok: true, etops: true };
   }
   return {
@@ -120,9 +108,7 @@ function parseEtopsBooleanCell(
   };
 }
 
-export function parseBulkFleetRosterPaste(
-  rawText: string
-): ParsedBulkFleetRosterResult {
+export function parseBulkFleetRosterPaste(rawText: string): ParsedBulkFleetRosterResult {
   const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
   const rawRows: ParsedBulkFleetRosterRow[] = [];
   let nonEmptyIdx = 0;
@@ -159,10 +145,7 @@ export function parseBulkFleetRosterPaste(
     let rawNose = "";
     let rawFleet = "";
     let rawEtops = "";
-    if (
-      cells.length === 2 &&
-      ALL_KNOWN_FLEETS.includes(normalizeFleetCode(cells[1] ?? ""))
-    ) {
+    if (cells.length === 2 && ALL_KNOWN_FLEETS.includes(normalizeFleetCode(cells[1] ?? ""))) {
       rawFleet = cells[1] ?? "";
     } else {
       rawNose = (cells[1] ?? "").trim().toUpperCase();
@@ -262,9 +245,7 @@ export function parseBulkFleetRosterPaste(
   };
 }
 
-export function openStudioBulkFleetImportModal(
-  pack: StudioWorkspacePack
-): void {
+export function openStudioBulkFleetImportModal(pack: StudioWorkspacePack): void {
   openCustomModal({
     id: "modal_studio_bulk_fleet",
     title: "BULK IMPORT TAIL ROSTER",
@@ -298,10 +279,7 @@ export function openStudioBulkFleetImportModal(
       previewList.id = "studio-fleet-bulk-preview";
       previewList.className = "studio-bulk-preview-list";
 
-      const guard = attachClass2BDirtyGuard(
-        handle,
-        () => pasteArea.value.trim().length > 0
-      );
+      const guard = attachClass2BDirtyGuard(handle, () => pasteArea.value.trim().length > 0);
 
       const confirmBtn = document.createElement("button");
       confirmBtn.type = "button";
@@ -320,27 +298,20 @@ export function openStudioBulkFleetImportModal(
       const refreshPreview = (): void => {
         previewList.textContent = "";
         currentResult = parseBulkFleetRosterPaste(pasteArea.value);
-        const { rows, validEntries, errorCount, duplicateCount } =
-          currentResult;
-        const dupText =
-          duplicateCount > 0 ? ` • ${duplicateCount} DUPLICATE(S) COLLAPSED` : "";
+        const { rows, validEntries, errorCount, duplicateCount } = currentResult;
+        const dupText = duplicateCount > 0 ? ` • ${duplicateCount} DUPLICATE(S) COLLAPSED` : "";
         statusReadout.textContent = `${validEntries.length} VALID • ${errorCount} ERROR(S)${dupText}`;
         confirmBtn.disabled = validEntries.length === 0 || errorCount > 0;
 
         for (const row of rows) {
           const item = document.createElement("div");
-          item.className = row.ok
-            ? "studio-bulk-row"
-            : "studio-bulk-row has-error";
+          item.className = row.ok ? "studio-bulk-row" : "studio-bulk-row has-error";
           if (row.ok && row.entry) {
             const p = document.createElement("span");
             p.className = "studio-row-primary slashed-nums";
             const nosePart = row.entry.nose ? ` • NOSE ${row.entry.nose}` : "";
-            const etopsPart =
-              etopsEnabled && row.entry.etops ? " • ETOPS" : "";
-            const dupNote = row.duplicateCollapsed
-              ? " (SUPERSEDED BY LATER DUPLICATE)"
-              : "";
+            const etopsPart = etopsEnabled && row.entry.etops ? " • ETOPS" : "";
+            const dupNote = row.duplicateCollapsed ? " (SUPERSEDED BY LATER DUPLICATE)" : "";
             p.textContent = `LINE ${row.lineNumber}: ${row.entry.tail}${nosePart} • ${row.entry.fleet}${etopsPart}${dupNote}`;
             item.appendChild(p);
           } else {
@@ -348,9 +319,7 @@ export function openStudioBulkFleetImportModal(
             errSpan.className = "studio-inline-error-flag";
             errSpan.append(
               createStatusSilhouette("warning"),
-              document.createTextNode(
-                `LINE ${row.lineNumber}: ${row.error ?? "INVALID ROW"}`
-              )
+              document.createTextNode(`LINE ${row.lineNumber}: ${row.error ?? "INVALID ROW"}`)
             );
             const rawSpan = document.createElement("span");
             rawSpan.className = "studio-row-meta sentence-case";
@@ -364,10 +333,7 @@ export function openStudioBulkFleetImportModal(
       pasteArea.addEventListener("input", refreshPreview);
 
       confirmBtn.addEventListener("click", () => {
-        if (
-          currentResult.validEntries.length === 0 ||
-          currentResult.errorCount > 0
-        ) {
+        if (currentResult.validEntries.length === 0 || currentResult.errorCount > 0) {
           showToast("FIX INVALID ROWS BEFORE IMPORTING", "error", TOAST_NOTICE_MS);
           return;
         }
@@ -377,10 +343,7 @@ export function openStudioBulkFleetImportModal(
         ]);
         guard.closeCleanly();
         commitStudioPackMutation();
-        showToast(
-          `IMPORTED ${currentResult.validEntries.length} AIRCRAFT`,
-          "success"
-        );
+        showToast(`IMPORTED ${currentResult.validEntries.length} AIRCRAFT`, "success");
       });
 
       const actions = document.createElement("div");
@@ -395,11 +358,7 @@ export function openStudioBulkFleetImportModal(
 
       bodyEl.append(
         formatHint,
-        buildStudioLabeledField(
-          "CSV OR TAB-SEPARATED TAIL ROSTER",
-          pasteArea.id,
-          pasteArea
-        ),
+        buildStudioLabeledField("CSV OR TAB-SEPARATED TAIL ROSTER", pasteArea.id, pasteArea),
         statusReadout,
         previewList,
         actions

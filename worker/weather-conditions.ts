@@ -40,12 +40,11 @@ export interface ParsedWeatherApiPayload {
 const WXAPI_THUNDER = new Set<number>([1087, 1273, 1276, 1279, 1282]);
 const WXAPI_FREEZING_PRECIP = new Set<number>([1072, 1168, 1171, 1198, 1201]);
 const WXAPI_SNOW_SLEET = new Set<number>([
-  1066, 1069, 1114, 1117, 1204, 1207, 1210, 1213, 1216, 1219, 1222, 1225,
-  1237, 1249, 1252, 1255, 1258, 1261, 1264, 1279, 1282
+  1066, 1069, 1114, 1117, 1204, 1207, 1210, 1213, 1216, 1219, 1222, 1225, 1237, 1249, 1252, 1255,
+  1258, 1261, 1264, 1279, 1282
 ]);
 const WXAPI_RAIN_SHOWERS = new Set<number>([
-  1063, 1150, 1153, 1180, 1183, 1186, 1189, 1192, 1195, 1240, 1243, 1246,
-  1273, 1276
+  1063, 1150, 1153, 1180, 1183, 1186, 1189, 1192, 1195, 1240, 1243, 1246, 1273, 1276
 ]);
 const WXAPI_FOG_LOW_VIS = new Set<number>([1030, 1135, 1147]);
 
@@ -120,10 +119,7 @@ export function normalizeMetarWeatherConditions(
       if (tok) candidateTokens.push(tok);
     }
   }
-  const bodyTokens = preRmk
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const bodyTokens = preRmk.trim().split(/\s+/).filter(Boolean);
   // Skip METAR/SPECI, 4-letter station ID, and DDHHMMZ timestamp so station codes never false-match
   let startIdx = 0;
   if (bodyTokens[startIdx] === "METAR" || bodyTokens[startIdx] === "SPECI") {
@@ -156,11 +152,7 @@ export function normalizeMetarWeatherConditions(
       matched.add("SNOW / SLEET");
     }
     const strippedFreezing = tok.replace(/FZ(?:RA|DZ|UP)/g, "");
-    if (
-      /(?:RA|DZ|UP)/.test(strippedFreezing) ||
-      tok === "SH" ||
-      tok === "VCSH"
-    ) {
+    if (/(?:RA|DZ|UP)/.test(strippedFreezing) || tok === "SH" || tok === "VCSH") {
       matched.add("RAIN / SHOWERS");
     }
     if (tok.includes("FG")) {
@@ -195,7 +187,9 @@ export function normalizeWeatherApiConditions(
     return orderConditions(matched);
   }
 
-  const text = String(textRaw ?? "").trim().toUpperCase();
+  const text = String(textRaw ?? "")
+    .trim()
+    .toUpperCase();
   if (!text) return [];
   if (/\b(?:THUNDER|THUNDERY|LIGHTNING|TSRA)\b/.test(text)) {
     matched.add("THUNDERSTORM / LIGHTNING");
@@ -206,7 +200,10 @@ export function normalizeWeatherApiConditions(
   if (/\b(?:SNOW|SLEET|BLIZZARD|ICE\s+PELLETS|HAIL)\b/.test(text)) {
     matched.add("SNOW / SLEET");
   }
-  if (!/\bFREEZING\s+(?:RAIN|DRIZZLE)\b/.test(text) && /\b(?:RAIN|DRIZZLE|SHOWER|SHOWERS)\b/.test(text)) {
+  if (
+    !/\bFREEZING\s+(?:RAIN|DRIZZLE)\b/.test(text) &&
+    /\b(?:RAIN|DRIZZLE|SHOWER|SHOWERS)\b/.test(text)
+  ) {
     matched.add("RAIN / SHOWERS");
   }
   if (/\b(?:FOG|MIST)\b/.test(text)) {
@@ -248,9 +245,7 @@ export function parseWeatherApiForecastPayload(
     const windKt = speedToKnots(cur.wind_mph, cur.wind_kph);
     const rawGustKt = speedToKnots(cur.gust_mph, cur.gust_kph);
     const gustKt =
-      rawGustKt !== null &&
-      rawGustKt > 0 &&
-      (windKt === null || rawGustKt > windKt)
+      rawGustKt !== null && rawGustKt > 0 && (windKt === null || rawGustKt > windKt)
         ? rawGustKt
         : null;
     const pressIn = finiteOrNull(cur.pressure_in);
@@ -263,9 +258,7 @@ export function parseWeatherApiForecastPayload(
       windGustKt: gustKt,
       windDirDeg: finiteOrNull(cur.wind_degree),
       altimeterInHg:
-        pressIn !== null && pressIn >= 25 && pressIn <= 35
-          ? Number(pressIn.toFixed(2))
-          : null,
+        pressIn !== null && pressIn >= 25 && pressIn <= 35 ? Number(pressIn.toFixed(2)) : null,
       conditionCodes: normalizeWeatherApiConditions(condObj?.code, condObj?.text)
     };
   }
@@ -290,10 +283,7 @@ export function parseWeatherApiForecastPayload(
           : Number.isFinite(parsedStrMs)
             ? Math.trunc(parsedStrMs / 1000)
             : 0;
-      const timeIso =
-        epochSec > 0
-          ? new Date(epochSec * 1000).toISOString()
-          : String(h.time ?? "");
+      const timeIso = epochSec > 0 ? new Date(epochSec * 1000).toISOString() : String(h.time ?? "");
       if (!timeIso) continue;
 
       const condObj =
@@ -302,10 +292,7 @@ export function parseWeatherApiForecastPayload(
           : null;
       const windKt = speedToKnots(h.wind_mph, h.wind_kph) ?? 0;
       const rawGustKt = speedToKnots(h.gust_mph, h.gust_kph);
-      const gustKt =
-        rawGustKt !== null && rawGustKt > 0 && rawGustKt > windKt
-          ? rawGustKt
-          : null;
+      const gustKt = rawGustKt !== null && rawGustKt > 0 && rawGustKt > windKt ? rawGustKt : null;
       const hum = finiteOrNull(h.humidity);
       const popRain = finiteOrNull(h.chance_of_rain) ?? 0;
       const popSnow = finiteOrNull(h.chance_of_snow) ?? 0;
@@ -321,7 +308,9 @@ export function parseWeatherApiForecastPayload(
           windGustKt: gustKt,
           windDirDeg: finiteOrNull(h.wind_degree),
           popPct: Math.max(0, Math.min(100, Math.round(Math.max(popRain, popSnow)))),
-          shortForecast: String(condObj?.text ?? "").trim().toUpperCase(),
+          shortForecast: String(condObj?.text ?? "")
+            .trim()
+            .toUpperCase(),
           conditionCodes: normalizeWeatherApiConditions(condObj?.code, condObj?.text)
         }
       });

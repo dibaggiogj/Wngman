@@ -40,12 +40,7 @@ export function sniffBinaryMediaFormat(
     return { kind: "image", ext: "png", mimeType: "image/png" };
   }
 
-  if (
-    head.length >= 3 &&
-    head[0] === 0xff &&
-    head[1] === 0xd8 &&
-    head[2] === 0xff
-  ) {
+  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
     return { kind: "image", ext: "jpg", mimeType: "image/jpeg" };
   }
 
@@ -95,8 +90,7 @@ export function truncateFileNamePreservingExt(
 
   const extSuffix = `.${cleanExt}`;
   const dotIdx = sanitized.lastIndexOf(".");
-  const basePart =
-    dotIdx > 0 ? sanitized.slice(0, dotIdx) : sanitized;
+  const basePart = dotIdx > 0 ? sanitized.slice(0, dotIdx) : sanitized;
   const maxBaseLen = Math.max(1, maxLength - extSuffix.length);
   return `${basePart.slice(0, maxBaseLen)}${extSuffix}`;
 }
@@ -157,8 +151,7 @@ export async function encodeCanvasToImageBlob(
     }
   }
 
-  const wantsJpeg =
-    preferredMime.includes("jpeg") || preferredMime.includes("jpg");
+  const wantsJpeg = preferredMime.includes("jpeg") || preferredMime.includes("jpg");
   if (!wantsJpeg && (await supportsCanvasWebpEncode())) {
     const webpBlob = await tryType("image/webp");
     if (webpBlob && webpBlob.size > 0 && webpBlob.type === "image/webp") {
@@ -191,11 +184,7 @@ export async function toBinaryArrayBuffer(
   return new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (): void => {
-      resolve(
-        reader.result instanceof ArrayBuffer
-          ? reader.result
-          : new ArrayBuffer(0)
-      );
+      resolve(reader.result instanceof ArrayBuffer ? reader.result : new ArrayBuffer(0));
     };
     reader.onerror = (): void => {
       reject(reader.error ?? new Error("DOCUMENT_READ_FAILED"));
