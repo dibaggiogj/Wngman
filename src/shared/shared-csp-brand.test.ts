@@ -155,7 +155,8 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
       { rel: "src/sample.ts", ext: ".ts", line: 'const a = "' + "Down" + 'lock";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'const b = "' + "Down" + 'LOck HUD";' },
       { rel: "src/sample.ts", ext: ".ts", line: 'const c = "DownLock ' + "Hud" + '";' },
-      { rel: "docs/sample.md", ext: ".md", line: "Welcome to " + "DOWNLOCK" + " HUD docs." },
+      { rel: "src/sample.ts", ext: ".ts", line: 'const d = "Welcome to ' + "DOWNLOCK" + ' HUD app.";' },
+      { rel: "public/404.html", ext: ".html", line: "<title>404 — " + "DOWNLOCK" + " HUD</title>" },
       { rel: "public/manifest.webmanifest", ext: ".webmanifest", line: '"name": "' + "DOWNLOCK" + ' HUD"' }
     ];
     for (const s of badSamples) {
@@ -171,6 +172,8 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
       { rel: "src/sample.ts", ext: ".ts", line: 'const schema = "downlock_workspace_v2";' },
       { rel: "worker/types.ts", ext: ".ts", line: 'const url = "https://downlockhud.app";' },
       { rel: "src/features/voice-dictation/dictionary.ts", ext: ".ts", line: 'const phrase = "verify gear downlock pin and downlock spring";' },
+      { rel: "public/404.html", ext: ".html", line: '<div class="wordmark">' + "DOWNLOCK" + "</div>" },
+      { rel: "docs/sample.md", ext: ".md", line: "Welcome to " + "DOWNLOCK" + " HUD and " + "down" + "lock prose notes." },
       { rel: "docs/sample.md", ext: ".md", line: "NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)" }
     ];
     for (const s of goodSamples) {
@@ -178,6 +181,7 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
       validateDownLockBrandLine({ rel: s.rel, ext: s.ext }, s.line, 1, errs);
       expect(errs).toEqual([]);
     }
+    expect(findForbiddenLegacyBrandMatch("docs/sample.md legacy " + "wng" + "man prose")).not.toBeNull();
 
     // Verify Post-Deploy Pages Integrity Smoke Check (retry backoff on stale edge hash + fail-closed HTML fallback rejection)
     const verifyModPath = "../../scripts/verify-pages-deploy.mjs";

@@ -1,4 +1,5 @@
 import "@shared/styles/tokens.css";
+import "@shared/styles/base-overlays.css";
 import "@shared/styles/shell.css";
 import "@shared/styles/workspace.css";
 import "@shared/styles/library-weather.css";

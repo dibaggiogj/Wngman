@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 interface GuardFileDescriptor {
@@ -6,6 +8,24 @@ interface GuardFileDescriptor {
 }
 
 interface CiGuardsQ34Exports {
+  readonly WARN_LINES: number;
+  readonly MAX_LINES: number;
+  readonly checkProductionFileLineCap: (
+    file: GuardFileDescriptor,
+    content: string,
+    violations: string[],
+    warnings?: string[]
+  ) => void;
+  readonly checkClientFetchAndInnerHtmlGuards: (
+    file: GuardFileDescriptor,
+    content: string,
+    violations: string[]
+  ) => void;
+  readonly checkComponentCssZeroHardcodedColors: (
+    file: GuardFileDescriptor,
+    content: string,
+    violations: string[]
+  ) => void;
   readonly checkBannedNumericAndSearchInputs: (
     file: GuardFileDescriptor,
     content: string,
@@ -227,5 +247,139 @@ describe("Q34.3 Permanent Static CI Guards (Standards v2.3 #2 & #7)", () => {
     );
     expect(bad.length).toBeGreaterThanOrEqual(3);
     expect(bad[0]).toContain("[MECHANIC JARGON GUARD]");
+  });
+
+  it("6. Q0.95-1.1: enforces 650L warn / 1000L hard error on production .ts/.mjs while exempting .css, *.test.ts, *.spec.ts, and static catalogs, and enrolls base-overlays.css under zero hardcoded colors", async () => {
+    const {
+      WARN_LINES,
+      MAX_LINES,
+      checkProductionFileLineCap,
+      checkComponentCssZeroHardcodedColors
+    } = await loadCiGuards();
+    expect(WARN_LINES).toBe(650);
+    expect(MAX_LINES).toBe(1000);
+
+    const makeLines = (n: number): string =>
+      Array.from({ length: n }, (_, i) => `const x${i} = ${i};`).join("\n");
+
+    const v650: string[] = [];
+    const w650: string[] = [];
+    checkProductionFileLineCap(
+      { rel: "src/features/ok.ts", ext: ".ts" },
+      makeLines(650),
+      v650,
+      w650
+    );
+    expect(v650).toEqual([]);
+    expect(w650).toEqual([]);
+
+    const v651: string[] = [];
+    const w651: string[] = [];
+    checkProductionFileLineCap(
+      { rel: "src/features/warn.ts", ext: ".ts" },
+      makeLines(651),
+      v651,
+      w651
+    );
+    expect(v651).toEqual([]);
+    expect(w651).toHaveLength(1);
+    expect(w651[0]).toContain("650-line warning threshold");
+
+    const v1001: string[] = [];
+    const w1001: string[] = [];
+    checkProductionFileLineCap(
+      { rel: "scripts/oversize.mjs", ext: ".mjs" },
+      makeLines(1001),
+      v1001,
+      w1001
+    );
+    expect(v1001).toHaveLength(1);
+    expect(v1001[0]).toContain("1000-line hard ceiling");
+
+    for (const exemptFile of [
+      { rel: "src/shared/styles/base-overlays.css", ext: ".css" },
+      { rel: "src/features/huge.test.ts", ext: ".ts" },
+      { rel: "e2e/huge.spec.ts", ext: ".ts" },
+      { rel: "src/shared/config/constants.ts", ext: ".ts" }
+    ]) {
+      const ve: string[] = [];
+      const we: string[] = [];
+      checkProductionFileLineCap(exemptFile, makeLines(1500), ve, we);
+      expect(ve).toEqual([]);
+      expect(we).toEqual([]);
+    }
+
+    const baseOverlaysRaw = readFileSync(
+      resolve(process.cwd(), "src/shared/styles/base-overlays.css"),
+      "utf8"
+    );
+    const baseOverlayViolations: string[] = [];
+    checkComponentCssZeroHardcodedColors(
+      { rel: "src/shared/styles/base-overlays.css", ext: ".css" },
+      baseOverlaysRaw,
+      baseOverlayViolations
+    );
+    expect(baseOverlayViolations).toEqual([]);
+  });
+
+  it("7. Q0.95-1.1: closes URL // comment-erasure, block-comment, multiline/nested template, concatenation, bracket, outerHTML, and insertAdjacentHTML bypasses, and verifies transitive non-dev lockfile licenses", async () => {
+    const { checkClientFetchAndInnerHtmlGuards } = await loadCiGuards();
+    const tsFile: GuardFileDescriptor = {
+      rel: "src/pages/home/sample-view.ts",
+      ext: ".ts"
+    };
+
+    const clean: string[] = [];
+    checkClientFetchAndInnerHtmlGuards(
+      tsFile,
+      [
+        "// el.innerHTML = `${ignoredInLineComment}`;",
+        "/* el.innerHTML = rawVar; window.fetch('https://evil.example'); */",
+        'el.innerHTML = "";',
+        'host.innerHTML = `<div class="empty-note">LOADING...</div>`;'
+      ].join("\n"),
+      clean
+    );
+    expect(clean).toEqual([]);
+
+    const bypassVectors = [
+      'el.innerHTML = `<a href="https://downlockhud.app">${untrusted}</a>`;',
+      "el./* split */innerHTML /* comment */ = `\n  <div>${\n    untrusted\n  }</div>\n`;",
+      "el.innerHTML = `${fmt(`nested`)}${untrusted}`;",
+      "el.innerHTML = rawHtmlVariable;",
+      'el.innerHTML = "<div>" + untrusted + "</div>";',
+      'el.innerHTML += "<span>append</span>";',
+      'el["innerHTML"] = untrusted;',
+      'el.outerHTML = "<div>replace</div>";',
+      'el.insertAdjacentHTML("beforeend", untrusted);',
+      'const u = "https://downlockhud.app"; window.fetch(u);'
+    ];
+    for (const snippet of bypassVectors) {
+      const errs: string[] = [];
+      checkClientFetchAndInnerHtmlGuards(tsFile, snippet, errs);
+      expect(errs.length, `expected guard to catch: ${snippet}`).toBeGreaterThan(0);
+    }
+
+    const budgetModPath = "../../scripts/check-bundle-budget.mjs";
+    const { isAllowedLicenseExpression, verifyPermissiveLicenses } = (await import(
+      /* @vite-ignore */ budgetModPath
+    )) as {
+      isAllowedLicenseExpression: (lic: string) => boolean;
+      verifyPermissiveLicenses: (
+        failures: string[],
+        rootDir?: string
+      ) => { verifiedCount: number };
+    };
+
+    expect(isAllowedLicenseExpression("MIT")).toBe(true);
+    expect(isAllowedLicenseExpression("OFL-1.1")).toBe(true);
+    expect(isAllowedLicenseExpression("(MIT OR Apache-2.0)")).toBe(true);
+    expect(isAllowedLicenseExpression("GPL-3.0-only")).toBe(false);
+    expect(isAllowedLicenseExpression("(MIT AND GPL-3.0-only)")).toBe(false);
+
+    const licFailures: string[] = [];
+    const { verifiedCount } = verifyPermissiveLicenses(licFailures);
+    expect(licFailures).toEqual([]);
+    expect(verifiedCount).toBeGreaterThanOrEqual(5);
   });
 });

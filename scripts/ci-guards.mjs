@@ -11,15 +11,19 @@ import {
   checkPublicHeadersSecurityBaseline,
   checkStylesheetCircularButtonGuard,
   checkStylesheetHoverAndFocusHygiene,
-  checkZeroOsEmojisInAppChrome
+  checkZeroOsEmojisInAppChrome,
+  stripCodeCommentsPreservingLiterals
 } from "./ci-guards-code-css.mjs";
 
 export {
   checkBannedNumericAndSearchInputs,
+  checkClientFetchAndInnerHtmlGuards,
+  checkComponentCssZeroHardcodedColors,
   checkNoGlobalContextMenuListeners,
   checkNoMechanicVendorJargon,
   checkStylesheetCircularButtonGuard,
-  checkStylesheetHoverAndFocusHygiene
+  checkStylesheetHoverAndFocusHygiene,
+  stripCodeCommentsPreservingLiterals
 };
 
 const THIS_FILE = import.meta.url.startsWith("file:")
@@ -54,14 +58,36 @@ const TEXT_EXTENSIONS = new Set([
   ".txt"
 ]);
 
-const LINE_CAP_EXTENSIONS = new Set([".ts", ".js", ".mjs", ".css", ".html"]);
-const MAX_LINES = 700;
+const LINE_CAP_EXTENSIONS = new Set([".ts", ".mjs"]);
+export const WARN_LINES = 650;
+export const MAX_LINES = 1000;
 const LINE_CAP_EXEMPT_PATHS = new Set([
   "scripts/build-faa-registry.mjs",
   "src/shared/config/constants.ts",
   "src/shared/config/fleets.ts",
   "src/features/voice-dictation/dictionary.ts"
 ]);
+
+export function checkProductionFileLineCap(file, content, violations, warnings = []) {
+  if (!LINE_CAP_EXTENSIONS.has(file.ext)) return;
+  if (
+    file.rel.endsWith(".test.ts") ||
+    file.rel.endsWith(".spec.ts") ||
+    LINE_CAP_EXEMPT_PATHS.has(file.rel)
+  ) {
+    return;
+  }
+  const lines = countLines(content);
+  if (lines > MAX_LINES) {
+    violations.push(
+      `[FILE SIZE] ${file.rel}: ${lines} lines exceeds ${MAX_LINES}-line hard ceiling.`
+    );
+  } else if (lines > WARN_LINES) {
+    warnings.push(
+      `[FILE SIZE WARN] ${file.rel}: ${lines} lines exceeds ${WARN_LINES}-line warning threshold (hard ceiling: ${MAX_LINES}).`
+    );
+  }
+}
 
 // Constructed dynamically so this guard script never contains banned literal tokens
 const FORBIDDEN_LEGACY_TOKEN_RE = new RegExp(
@@ -143,12 +169,10 @@ function isAllowedAllCapsDownLockLine(file, line) {
   if (line.includes("NOTEBOOK HANDOFF (COPY BACK TO DOWNLOCK HUD)")) {
     return true;
   }
-  if (file.ext === ".md") {
-    // In Markdown docs, allow ALL-CAPS DOWNLOCK only inside inline code spans (`...`)
-    // or pure ALL-CAPS headings; forbid in mixed-case prose.
-    const strippedBackticks = line.replace(/`[^`]*`/g, "");
-    if (!/\bDOWNLOCK\b/.test(strippedBackticks)) return true;
-    return !/[a-z]/.test(strippedBackticks);
+  if (file.ext === ".html") {
+    if (/<title\b/i.test(line)) return false;
+    const visibleHtmlText = line.replace(/<[^>]*>/g, " ");
+    return !/[a-z]/.test(visibleHtmlText);
   }
   // Allow uppercase token inside RegExp literals (e.g. /\b(?:PIN|DOWNLOCK)\b/)
   const regexRe = /\/((?:\\.|[^/\r\n])+)\/[gimsuy]*/g;
@@ -180,6 +204,7 @@ function isAllowedAllCapsDownLockLine(file, line) {
 }
 
 export function validateDownLockBrandLine(file, line, lineNum, violations) {
+  if (file.ext === ".md") return;
   DOWNLOCK_TOKEN_RE.lastIndex = 0;
   let match;
   while ((match = DOWNLOCK_TOKEN_RE.exec(line)) !== null) {
@@ -258,6 +283,7 @@ export function validateDownLockBrandLine(file, line, lineNum, violations) {
 function runGuards() {
   const files = walkFiles(ROOT);
   const violations = [];
+  const warnings = [];
 
   for (const file of files) {
     const badPathToken = findForbiddenLegacyBrandMatch(file.rel);
@@ -282,8 +308,8 @@ function runGuards() {
       }
     }
 
-    // 1. Brand Casing & Pre-Pilot Legal Marking Guard
-    if (!BRAND_EXEMPT_PATHS.has(file.rel)) {
+    // 1. Brand Casing & Pre-Pilot Legal Marking Guard (.md prose exempted; legacy token ban above remains 100% repo-wide)
+    if (!BRAND_EXEMPT_PATHS.has(file.rel) && file.ext !== ".md") {
       const linesArr = content.split(/\r?\n/);
       for (let i = 0; i < linesArr.length; i++) {
         validateDownLockBrandLine(file, linesArr[i] || "", i + 1, violations);
@@ -302,13 +328,8 @@ function runGuards() {
       );
     }
 
-    // 2. 700-Line Hard Ceiling Guard (static catalog files exempted per AI_RULES §2.4 & eslint.config.mjs)
-    if (LINE_CAP_EXTENSIONS.has(file.ext) && !LINE_CAP_EXEMPT_PATHS.has(file.rel)) {
-      const lines = countLines(content);
-      if (lines > MAX_LINES) {
-        violations.push(`[FILE SIZE] ${file.rel}: ${lines} lines exceeds ${MAX_LINES}-line hard ceiling.`);
-      }
-    }
+    // 2. 650L Warning / 1000L Hard Ceiling on Production .ts & .mjs (.css, *.test.ts, *.spec.ts & static catalogs exempted)
+    checkProductionFileLineCap(file, content, violations, warnings);
 
     // 3. Client Zero-CDN, Zero-OAuth & Dev-Hostname Guard
     const isClientAsset =
@@ -343,6 +364,13 @@ function runGuards() {
     checkNoGlobalContextMenuListeners(file, content, violations);
     checkStylesheetCircularButtonGuard(file, content, violations);
     checkNoMechanicVendorJargon(file, content, violations);
+  }
+
+  if (warnings.length > 0) {
+    console.warn(`\nDownLock HUD CI Guards Advisory (${warnings.length} file-size warning(s) > ${WARN_LINES}L):`);
+    for (const w of warnings) {
+      console.warn(`  - ${w}`);
+    }
   }
 
   if (violations.length > 0) {

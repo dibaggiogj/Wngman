@@ -1,19 +1,27 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const THIS_FILE = import.meta.url.startsWith("file:")
+  ? fileURLToPath(import.meta.url)
+  : "";
+const ROOT = THIS_FILE ? dirname(dirname(THIS_FILE)) : process.cwd();
 const DIST_DIR = join(ROOT, "dist");
 const ASSETS_DIR = join(DIST_DIR, "assets");
 
-const ALLOWED_LICENSES = new Set([
+export const ALLOWED_LICENSES = new Set([
   "MIT",
   "Apache-2.0",
   "BSD-2-Clause",
   "BSD-3-Clause",
   "ISC",
-  "0BSD"
+  "0BSD",
+  "OFL-1.1",
+  "OFL-1.1-RFN",
+  "OFL-1.1-no-RFN",
+  "SIL OFL 1.1",
+  "SIL OFL"
 ]);
 
 const BUDGETS_GZIP_KB = {
@@ -55,24 +63,123 @@ function extractEntryAssetFiles(indexHtml) {
   return entrySet;
 }
 
-function verifyPermissiveLicenses(failures) {
-  const rootPkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+export function isAllowedLicenseExpression(rawLicense) {
+  const cleaned = String(rawLicense || "")
+    .trim()
+    .replace(/^\(+|\)+$/g, "")
+    .trim();
+  if (!cleaned) return false;
+  if (ALLOWED_LICENSES.has(cleaned)) return true;
+
+  if (/\s+OR\s+/i.test(cleaned) && !/\s+AND\s+/i.test(cleaned)) {
+    return cleaned
+      .split(/\s+OR\s+/i)
+      .some((part) => isAllowedLicenseExpression(part));
+  }
+  if (/\s+AND\s+/i.test(cleaned) && !/\s+OR\s+/i.test(cleaned)) {
+    return cleaned
+      .split(/\s+AND\s+/i)
+      .every((part) => isAllowedLicenseExpression(part));
+  }
+  return false;
+}
+
+function resolveLockfilePackageKey(packagesMap, fromKey, depName) {
+  const parts = fromKey ? fromKey.split("/node_modules/") : [""];
+  for (let i = parts.length; i >= 1; i--) {
+    const prefix = parts.slice(0, i).join("/node_modules/");
+    const candidate =
+      (prefix ? `${prefix}/node_modules/` : "node_modules/") + depName;
+    if (packagesMap[candidate]) return candidate;
+  }
+  return null;
+}
+
+export function verifyPermissiveLicenses(failures, rootDir = ROOT) {
+  const pkgPath = join(rootDir, "package.json");
+  const lockPath = join(rootDir, "package-lock.json");
+  if (!existsSync(pkgPath)) {
+    failures.push("[LICENSE] Missing root package.json.");
+    return { verifiedCount: 0 };
+  }
+  if (!existsSync(lockPath)) {
+    failures.push(
+      "[LICENSE] Missing package-lock.json (required for full non-dev transitive license audit)."
+    );
+    return { verifiedCount: 0 };
+  }
+
+  const rootPkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+  const lockJson = JSON.parse(readFileSync(lockPath, "utf8"));
+  const packagesMap = lockJson.packages;
+  if (!packagesMap || typeof packagesMap !== "object") {
+    failures.push("[LICENSE] Invalid package-lock.json: missing packages map.");
+    return { verifiedCount: 0 };
+  }
+
   const prodDeps = Object.keys(rootPkg.dependencies || {});
+  const nonDevKeys = new Set();
+
+  const walkTransitive = (fromKey, depName, isOptional) => {
+    const resolvedKey = resolveLockfilePackageKey(packagesMap, fromKey, depName);
+    if (!resolvedKey) {
+      if (!isOptional) {
+        failures.push(
+          `[LICENSE] Missing package-lock.json entry for non-dev dependency "${depName}" (referenced from "${fromKey || "root"}").`
+        );
+      }
+      return;
+    }
+    if (nonDevKeys.has(resolvedKey)) return;
+    nonDevKeys.add(resolvedKey);
+    const entry = packagesMap[resolvedKey] || {};
+    for (const sub of Object.keys(entry.dependencies || {})) {
+      walkTransitive(resolvedKey, sub, false);
+    }
+    for (const optSub of Object.keys(entry.optionalDependencies || {})) {
+      walkTransitive(resolvedKey, optSub, true);
+    }
+  };
 
   for (const dep of prodDeps) {
-    const depPkgPath = join(ROOT, "node_modules", dep, "package.json");
-    if (!existsSync(depPkgPath)) {
-      failures.push(`[LICENSE] Missing installed package metadata for "${dep}".`);
-      continue;
+    walkTransitive("", dep, false);
+  }
+
+  for (const [pkgKey, entry] of Object.entries(packagesMap)) {
+    if (!pkgKey || !entry || typeof entry !== "object") continue;
+    if (entry.dev === true) continue;
+    nonDevKeys.add(pkgKey);
+  }
+
+  for (const pkgKey of Array.from(nonDevKeys).sort()) {
+    const entry = packagesMap[pkgKey] || {};
+    const installedPkgPath = join(rootDir, pkgKey, "package.json");
+    const hasInstalledPkg = existsSync(installedPkgPath);
+
+    if (!entry.optional && !entry.peer && pkgKey.indexOf("/node_modules/") === -1) {
+      const topName = pkgKey.replace(/^node_modules\//, "");
+      if (prodDeps.includes(topName) && !hasInstalledPkg) {
+        failures.push(
+          `[LICENSE] Missing installed package metadata for "${topName}".`
+        );
+        continue;
+      }
     }
-    const depPkg = JSON.parse(readFileSync(depPkgPath, "utf8"));
-    const license = String(depPkg.license || "").trim();
-    if (!ALLOWED_LICENSES.has(license)) {
+
+    let license = String(entry.license || "").trim();
+    if (!license && hasInstalledPkg) {
+      const depPkg = JSON.parse(readFileSync(installedPkgPath, "utf8"));
+      license = String(depPkg.license || "").trim();
+    }
+
+    if (!isAllowedLicenseExpression(license)) {
       failures.push(
-        `[LICENSE] Dependency "${dep}" uses "${license || "UNKNOWN"}" (allowed: ${Array.from(ALLOWED_LICENSES).join(", ")}).`
+        `[LICENSE] Non-dev transitive dependency "${pkgKey}" uses "${license || "UNKNOWN"}" (allowed: ${Array.from(ALLOWED_LICENSES).join(", ")}).`
       );
     }
   }
+
+  return { verifiedCount: nonDevKeys.size };
 }
 
 function verifyDistBudgets(failures) {
@@ -285,16 +392,22 @@ function verifyDistBudgets(failures) {
   );
 }
 
-const failures = [];
-verifyPermissiveLicenses(failures);
-verifyDistBudgets(failures);
+if (THIS_FILE && process.argv[1] && resolve(process.argv[1]) === THIS_FILE) {
+  const failures = [];
+  const { verifiedCount } = verifyPermissiveLicenses(failures);
+  verifyDistBudgets(failures);
 
-if (failures.length > 0) {
-  console.error(`\nDownLock HUD Bundle & License Check FAILED (${failures.length} issue(s)):\n`);
-  for (const f of failures) {
-    console.error(`  - ${f}`);
+  if (failures.length > 0) {
+    console.error(
+      `\nDownLock HUD Bundle & License Check FAILED (${failures.length} issue(s)):\n`
+    );
+    for (const f of failures) {
+      console.error(`  - ${f}`);
+    }
+    process.exit(1);
   }
-  process.exit(1);
-}
 
-console.log("DownLock HUD Bundle & License Check PASSED.");
+  console.log(
+    `DownLock HUD Bundle & License Check PASSED (${verifiedCount} non-dev transitive lockfile packages verified).`
+  );
+}

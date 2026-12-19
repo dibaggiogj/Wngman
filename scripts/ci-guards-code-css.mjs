@@ -1,4 +1,10 @@
 import { join, relative, resolve, sep } from "node:path";
+import {
+  lexCodeAndStripComments,
+  stripCodeCommentsPreservingLiterals
+} from "./ci-guards-js-lexer.mjs";
+
+export { lexCodeAndStripComments, stripCodeCommentsPreservingLiterals };
 
 const SLICE_RANK = {
   shared: 0,
@@ -18,6 +24,7 @@ const APPROVED_CLIENT_GLYPHS = new Set([
 ]);
 
 const COMPONENT_CSS_COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/g;
+const HTML_RHS_CONTINUATION_OPS = new Set(["+", "?", "||", "??", "&&", "(", "[", "."]);
 
 function toPosix(filePath) {
   return filePath.split(sep).join("/");
@@ -75,10 +82,11 @@ export function checkDownwardSliceAndWorkerIsolation(rootDir, file, content, vio
   const currentFeatureSlice =
     isSrc && currentLayer === "features" ? file.rel.split("/")[2] || "" : "";
 
+  const strippedContent = stripCodeCommentsPreservingLiterals(content);
   const importRe =
     /(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?(["'`])((?:\\.|(?!\1).)*)\1|\bimport\s*\(\s*(["'`])((?:\\.|(?!\3).)*)\3\s*\)/g;
   let match;
-  while ((match = importRe.exec(content)) !== null) {
+  while ((match = importRe.exec(strippedContent)) !== null) {
     const spec = (match[2] || match[4] || "").trim();
     if (!spec) continue;
     const target = resolveImportTargetLayer(rootDir, file, spec);
@@ -123,6 +131,13 @@ export function checkDownwardSliceAndWorkerIsolation(rootDir, file, content, vio
   }
 }
 
+function unquoteStaticStringOrTemplate(tok) {
+  if (!tok || (tok.type !== "string" && tok.type !== "template_static")) {
+    return null;
+  }
+  return tok.value.slice(1, -1);
+}
+
 export function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
   if (
     !file.rel.startsWith("src/") ||
@@ -131,9 +146,7 @@ export function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
   ) {
     return;
   }
-  const stripped = content
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/[^\r\n]*/g, "");
+  const { stripped, tokens } = lexCodeAndStripComments(content);
 
   if (file.rel !== "src/shared/lib/http.ts") {
     const rawFetchRe = /(?:^|[^.\w$])(?:globalThis\.|window\.)?fetch\s*\(/g;
@@ -144,11 +157,76 @@ export function checkClientFetchAndInnerHtmlGuards(file, content, violations) {
     }
   }
 
-  const innerHtmlTemplateRe = /\.innerHTML\s*\+?=\s*`(?:\\.|[^`])*?\$\{/g;
-  if (innerHtmlTemplateRe.test(stripped)) {
-    violations.push(
-      `[XSS INNERHTML GUARD] ${file.rel}: template interpolation (\${...}) inside .innerHTML is forbidden (use DOM APIs and textContent).`
-    );
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx];
+
+    if (tok.type === "punct" && tok.value === "[") {
+      const propName = unquoteStaticStringOrTemplate(tokens[idx + 1]);
+      if (
+        (propName === "innerHTML" ||
+          propName === "outerHTML" ||
+          propName === "insertAdjacentHTML") &&
+        tokens[idx + 2]?.value === "]"
+      ) {
+        violations.push(
+          `[XSS INNERHTML GUARD] ${file.rel}:${tok.line}: bracket access ["${propName}"] HTML sink is forbidden (use DOM APIs and textContent).`
+        );
+      }
+      continue;
+    }
+
+    if (
+      tok.type === "punct" &&
+      (tok.value === "." || tok.value === "?.") &&
+      tokens[idx + 1]?.type === "ident"
+    ) {
+      const prop = tokens[idx + 1].value;
+      const propLine = tokens[idx + 1].line;
+      const afterProp = tokens[idx + 2];
+
+      if (prop === "insertAdjacentHTML" && afterProp?.value === "(") {
+        violations.push(
+          `[XSS INNERHTML GUARD] ${file.rel}:${propLine}: .insertAdjacentHTML() is forbidden (use DOM APIs and textContent).`
+        );
+        continue;
+      }
+
+      if (
+        prop === "outerHTML" &&
+        (afterProp?.value === "=" || afterProp?.value === "+=")
+      ) {
+        violations.push(
+          `[XSS INNERHTML GUARD] ${file.rel}:${propLine}: .outerHTML assignment is forbidden (use DOM APIs and textContent).`
+        );
+        continue;
+      }
+
+      if (prop === "innerHTML") {
+        if (afterProp?.value === "+=") {
+          violations.push(
+            `[XSS INNERHTML GUARD] ${file.rel}:${propLine}: .innerHTML += concatenation is forbidden (use DOM APIs and textContent).`
+          );
+          continue;
+        }
+        if (afterProp?.value === "=") {
+          const rhs = tokens[idx + 3];
+          const follow = tokens[idx + 4];
+          const isStaticLiteral =
+            rhs &&
+            (rhs.type === "string" || rhs.type === "template_static");
+          const hasContinuation =
+            follow &&
+            follow.type === "punct" &&
+            HTML_RHS_CONTINUATION_OPS.has(follow.value);
+
+          if (!isStaticLiteral || hasContinuation) {
+            violations.push(
+              `[XSS INNERHTML GUARD] ${file.rel}:${propLine}: dynamic or interpolated .innerHTML assignment is forbidden (use DOM APIs and textContent).`
+            );
+          }
+        }
+      }
+    }
   }
 }
 
@@ -218,9 +296,7 @@ export function checkBannedNumericAndSearchInputs(file, content, violations) {
   const stripped =
     file.ext === ".html"
       ? content.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\r\n]/g, " "))
-      : content
-          .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\r\n]/g, " "))
-          .replace(/\/\/[^\r\n]*/g, "");
+      : stripCodeCommentsPreservingLiterals(content);
 
   const lines = stripped.split(/\r?\n/);
   const bannedAttrRe =
@@ -322,9 +398,7 @@ export function checkStylesheetHoverAndFocusHygiene(file, content, violations) {
 
 export function checkNoGlobalContextMenuListeners(file, content, violations) {
   if (!file.rel.startsWith("src/") || file.ext !== ".ts") return;
-  const stripped = content
-    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\r\n]/g, " "))
-    .replace(/\/\/[^\r\n]*/g, "");
+  const stripped = stripCodeCommentsPreservingLiterals(content);
   const lines = stripped.split(/\r?\n/);
   const globalCtxRe =
     /\b(?:window|document|globalThis)\.addEventListener\(\s*["'`]contextmenu["'`]/;
