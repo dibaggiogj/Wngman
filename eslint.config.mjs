@@ -254,6 +254,20 @@ export default tseslint.config(
     files: ["worker/**/*.ts"],
     ignores: ["worker/**/*.test.ts", "worker/__tests__/**"],
     rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression[source.type!='Literal']",
+          message:
+            "Production worker modules cannot use template, concatenated, or computed dynamic import() specifiers."
+        },
+        {
+          selector:
+            "ImportExpression[source.value=/(__tests__|test-do-harness|mock-oidc-idp|node-sqlite-storage)/]",
+          message:
+            "Production worker modules cannot dynamically import test helpers or worker/__tests__."
+        }
+      ],
       "no-restricted-imports": [
         "error",
         {

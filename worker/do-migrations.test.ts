@@ -1,3 +1,4 @@
+import { ESLint } from "eslint";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -72,18 +73,44 @@ describe("Q0.95-2 — CI Guards, Real node:sqlite Engine & Additive DO _schema_m
       rel: "worker/routes-comms.ts",
       ext: ".ts"
     };
+    const bannedSnippets = [
+      `import { createMockDoState } from "./__tests__/helpers/test-do-harness";`,
+      `export { createMockOidcIdp } from "./mock-oidc-idp";`,
+      `const lazy = () => import("./__tests__/helpers/node-sqlite-storage");`,
+      `const reqMod = require("./test-do-harness");`,
+      "const tpl = (n: string) => import(`./__tests__/helpers/${n}`);",
+      `const concat = () => import("./__tests__/helpers/" + "mock-oidc-idp");`,
+      `const withAttr = () => import("./__tests__/helpers/mock-oidc-idp", { with: {} });`
+    ];
+    for (const snippet of bannedSnippets) {
+      const singleViolations: string[] = [];
+      guards.checkWorkerProductionNoTestImports(rootDir, prodFile, snippet, singleViolations);
+      expect(singleViolations).toHaveLength(1);
+    }
     guards.checkWorkerProductionNoTestImports(
       rootDir,
       prodFile,
-      [
-        `import { createMockDoState } from "./__tests__/helpers/test-do-harness";`,
-        `export { createMockOidcIdp } from "./mock-oidc-idp";`,
-        `const lazy = () => import("./__tests__/helpers/node-sqlite-storage");`,
-        `const reqMod = require("./test-do-harness");`
-      ].join("\n"),
+      bannedSnippets.join("\n"),
       importViolations
     );
-    expect(importViolations).toHaveLength(4);
+    expect(importViolations).toHaveLength(7);
+
+    // Confirm ESLint no-restricted-syntax rejects non-literal ImportExpression and dynamic test-helper imports in production worker/*.ts
+    const eslint = new ESLint({ cwd: rootDir });
+    const nonLiteralDynamicCases = [
+      "export const loadTpl = (n: string) => import(`./__tests__/helpers/${n}`);\n",
+      'export const loadConcat = () => import("./__tests__/helpers/" + "mock-oidc-idp");\n',
+      'export const loadAttr = () => import("./__tests__/helpers/mock-oidc-idp", { with: {} });\n'
+    ];
+    for (const code of nonLiteralDynamicCases) {
+      const [lintRes] = await eslint.lintText(code, {
+        filePath: resolve(rootDir, "worker/routes-comms.ts")
+      });
+      const restrictedErrors = (lintRes?.messages ?? []).filter(
+        (m) => m.ruleId === "no-restricted-syntax" && m.severity === 2
+      );
+      expect(restrictedErrors.length).toBeGreaterThanOrEqual(1);
+    }
 
     const testFileViolations: string[] = [];
     guards.checkWorkerProductionNoTestImports(

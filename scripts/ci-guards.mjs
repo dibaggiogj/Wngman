@@ -12,6 +12,7 @@ import {
   checkStylesheetCircularButtonGuard,
   checkStylesheetHoverAndFocusHygiene,
   checkZeroOsEmojisInAppChrome,
+  lexCodeAndStripComments,
   stripCodeCommentsPreservingLiterals
 } from "./ci-guards-code-css.mjs";
 
@@ -111,8 +112,36 @@ const FORBIDDEN_PERSONAL_GMAIL_RE = new RegExp(
   "i"
 );
 
+const WORKER_BANNED_TEST_LITERAL_RE =
+  /__tests__|test-do-harness|mock-oidc-idp|node-sqlite-storage|\.test\.(?:ts|js)\b/;
 const WORKER_BANNED_TEST_IMPORT_TOKEN_RE =
   /(?:^|\/)(?:__tests__|mock-oidc-idp|test-do-harness|node-sqlite-storage)(?:\/|\.ts|\.js|$)|\.test(?:\.ts|\.js)?$/;
+
+function decodeLiteralTokenText(tok) {
+  let raw = tok.value || "";
+  if (tok.type === "string") {
+    const q = raw[0];
+    if ((q === '"' || q === "'") && raw.length >= 2 && raw[raw.length - 1] === q) {
+      raw = raw.slice(1, -1);
+    } else if (q === '"' || q === "'") {
+      raw = raw.slice(1);
+    }
+  } else if (tok.type === "template_head" || tok.type === "template_middle") {
+    if (raw.startsWith("`")) raw = raw.slice(1);
+    if (raw.endsWith("${")) raw = raw.slice(0, -2);
+  } else if (tok.type === "template_static" || tok.type === "template_tail") {
+    if (raw.startsWith("`")) raw = raw.slice(1);
+    if (raw.endsWith("`")) raw = raw.slice(0, -1);
+  }
+  return raw
+    .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, hex) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\([^ux0-9\r\n])/g, "$1");
+}
 
 export function checkZeroPersonalGmailLiterals(file, content, violations) {
   const lines = content.split(/\r?\n/);
@@ -135,25 +164,28 @@ export function checkWorkerProductionNoTestImports(rootDir, file, content, viola
   ) {
     return;
   }
-  const stripped = stripCodeCommentsPreservingLiterals(content);
-  const specRe =
-    /(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?(["'`])((?:\\.|(?!\1).)*)\1|\b(?:import|require)\s*\(\s*(["'`])((?:\\.|(?!\3).)*)\3\s*\)/g;
-  let match;
-  while ((match = specRe.exec(stripped)) !== null) {
-    const spec = (match[2] || match[4] || "").trim();
-    if (!spec) continue;
-    const normalizedSpec = spec.replace(/\\/g, "/");
+  const { tokens } = lexCodeAndStripComments(content);
+  const flaggedLines = new Set();
+
+  for (const tok of tokens) {
+    if (tok.type !== "string" && !tok.type.startsWith("template_")) continue;
+    const decoded = decodeLiteralTokenText(tok).trim();
+    if (!decoded) continue;
+    const normalized = decoded.replace(/\\/g, "/");
     let resolvedRel = "";
-    if (normalizedSpec.startsWith(".") && file.full) {
-      resolvedRel = toPosix(relative(rootDir, resolve(join(file.full, ".."), normalizedSpec)));
+    if (tok.type === "string" && normalized.startsWith(".") && file.full) {
+      resolvedRel = toPosix(relative(rootDir, resolve(join(file.full, ".."), normalized)));
     }
     if (
-      WORKER_BANNED_TEST_IMPORT_TOKEN_RE.test(normalizedSpec) ||
+      WORKER_BANNED_TEST_LITERAL_RE.test(normalized) ||
       (resolvedRel && WORKER_BANNED_TEST_IMPORT_TOKEN_RE.test(resolvedRel))
     ) {
-      violations.push(
-        `[WORKER TEST ISOLATION] ${file.rel}: production worker module cannot import test helper or __tests__ module (${spec}).`
-      );
+      if (!flaggedLines.has(tok.line)) {
+        flaggedLines.add(tok.line);
+        violations.push(
+          `[WORKER TEST ISOLATION] ${file.rel}:${tok.line}: production worker module cannot import or reference test helper or __tests__ module (${tok.value}).`
+        );
+      }
     }
   }
 }
