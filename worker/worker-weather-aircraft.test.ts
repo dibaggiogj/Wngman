@@ -12,7 +12,7 @@ import {
   TEST_CREW_CODE,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 
 describe("Cloudflare Worker Weather Proxy & Aircraft Turn Sync Guards", () => {
   beforeEach(() => {

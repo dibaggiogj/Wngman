@@ -4,11 +4,12 @@ import { clearCrewGroupCachesForTests } from "./crew-groups";
 import { clearApiSettingsCacheForTests } from "./flight-settings-cache";
 import workerEntry from "./index";
 import {
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createStatefulWorkerEnv,
   installMockCloudflareEdgeCache,
   type MockEdgeCacheHandle
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { AdminCrewGroupRecord, WorkerEnv } from "./types";
 
 async function callWorker(
@@ -57,7 +58,7 @@ async function loginOwnerAdmin(env: WorkerEnv): Promise<string> {
   const res = await callWorker(env, "/api/admin/login", {
     method: "POST",
     body: {
-      email: "swamechwn@gmail.com",
+      email: TEST_OWNER_EMAIL,
       password: "StrongLastPass!2026",
       totpCode: validTotp
     }

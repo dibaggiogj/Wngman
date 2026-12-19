@@ -16,7 +16,7 @@ import {
   createStatefulWorkerEnv,
   installMockCloudflareEdgeCache,
   type MockEdgeCacheHandle
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import { toWorkerStation3, type WorkerEnv } from "./types";
 
 class TestWebSocketPair {

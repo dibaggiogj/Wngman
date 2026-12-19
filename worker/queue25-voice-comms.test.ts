@@ -6,7 +6,7 @@ import {
   createMockExecutionContext,
   createStatefulWorkerEnv,
   MockHibernatingSocket
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import {
   buildScopedDoRoomId,
   MAX_ROOM_SOCKETS,

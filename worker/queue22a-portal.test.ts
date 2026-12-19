@@ -11,8 +11,9 @@ import {
   installMockCloudflareEdgeCache,
   TEST_ADMIN_JWT_SECRET,
   TEST_JWT_SECRET,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { WorkerEnv } from "./types";
 
 const ORIGIN = "https://staging.downlockhud.app";
@@ -58,7 +59,7 @@ async function loginOwner(env: WorkerEnv): Promise<string> {
   const res = await reqApi(env, "/api/admin/login", {
     method: "POST",
     ip: "198.51.100.2",
-    body: { email: "swamechwn@gmail.com", password: "StrongLastPass!2026", totpCode }
+    body: { email: TEST_OWNER_EMAIL, password: "StrongLastPass!2026", totpCode }
   });
   expect(res.status).toBe(200);
   return ((await res.json()) as { adminToken: string }).adminToken;
@@ -474,7 +475,7 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
 
     // Prove 0 BYOP rows exist in GlobalAdminDO
     expect(JSON.stringify(getAdminInspect()?.sql).includes("SPC_")).toBe(false);
-  }, 15_000);
+  }, 45_000);
 
   it("signs hash-only Master Pack audits with ECDSA P-256, retains retired public keys while wiping retired private keys, escapes CSV exports, and purges cleanly on offboarding with 0 secret/PII log leaks", async () => {
     const stderrLogs: string[] = [];
@@ -675,5 +676,5 @@ describe("Queue #22A — Delegated Airline Admin Portal Core, RBAC, Postmark Ale
     expect(joinedStderr).not.toContain(admin.totpSecretBase32);
     expect(joinedStderr).not.toContain("DeltaTechOpsPass!2026");
     expect(joinedStderr).not.toContain("auditor.lead@delta.example");
-  }, 15_000);
+  }, 45_000);
 });

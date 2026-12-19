@@ -8,7 +8,7 @@ import {
   createMockExecutionContext,
   createStatefulWorkerEnv,
   type InspectableExecutionContext
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { LiveBoardAircraftRecord, WorkerEnv } from "./types";
 
 class TestWebSocketPair {

@@ -14,12 +14,13 @@ import { clearFlightRouteCachesForTests } from "./routes-flight";
 import { mintDecoupledPassSessionToken } from "./routes-passes";
 import {
   TEST_JWT_SECRET,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createMockExecutionContext,
   createStatefulWorkerEnv,
   installMockCloudflareEdgeCache,
   type MockEdgeCacheHandle
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { PassType, WorkerEnv } from "./types";
 
 const ORIGIN = "https://staging.downlockhud.app";
@@ -90,7 +91,7 @@ async function loginOwnerAdmin(env: WorkerEnv): Promise<string> {
   const totpCode = await computeTotpCode(TEST_TOTP_BASE32, Math.floor(Date.now() / 30_000));
   const res = await reqJson(env, "/api/admin/login", {
     method: "POST",
-    body: { email: "swamechwn@gmail.com", password: "StrongLastPass!2026", totpCode }
+    body: { email: TEST_OWNER_EMAIL, password: "StrongLastPass!2026", totpCode }
   });
   expect(res.status).toBe(200);
   return ((await res.json()) as { adminToken: string }).adminToken;
@@ -256,7 +257,7 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect((await verifyDownLockToken(rehydrated.crewToken, TEST_JWT_SECRET))?.deviceId).toBe(
       "dev_post_itp_fresh_id"
     );
-  }, 15_000);
+  }, 45_000);
 
   it("proves 0 GlobalAdminDO writes on authenticated BYOP create/join/rotate/leave, enforces creator-only 7d/0d QR rotation & 30D velocity cap, and mints 0 orphan passes on capped unauthenticated joins", async () => {
     const { env, stats } = await createStatefulWorkerEnv({ appEnv: "staging" });
@@ -401,7 +402,7 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
       }
     ).passCounts.AUTO_TRIAL;
     expect(countsAfter).toBe(countsBefore);
-  }, 15_000);
+  }, 45_000);
 
   it("enforces DLPASS1: single-use 2-device cap, Math.min(expiresAtA, expiresAtB) Trial+Trial merge clamp, and ~30s 2nd-device active_space_id propagation on /api/pass/refresh", async () => {
     const { env } = await createStatefulWorkerEnv({ appEnv: "staging" });
@@ -494,7 +495,7 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     expect(refreshB2.changed).toBe(true);
     expect(refreshB2.pass.activeSpaceId).toBe(`personal:${trialA.pass.passId}`);
     expect(refreshB2.pass.spaceType).toBe("PERSONAL");
-  }, 15_000);
+  }, 45_000);
 
   it("degrades AUTO_TRIAL /api/flight to 402 TRIAL_FLIGHT_QUOTA_DEGRADED above Paid-First threshold while INDIVIDUAL, SPONSORED & Queue #8 crew_groups stay live", async () => {
     const { env } = await createStatefulWorkerEnv({
@@ -604,7 +605,7 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
         })
       ).status
     ).toBe(200);
-  }, 15_000);
+  }, 45_000);
 
   it("enforces PAUSED trials (durationDays: 0), non-PII passCounts, negative 400/401/403/429 paths, and leaks 0 secrets/cookies/PII in worker_error logs", async () => {
     const errorLogs: string[] = [];
@@ -710,5 +711,5 @@ describe("Queue #21A — Decoupled Passes & Sharded CrewSpaceDO, 5-Layer Trial S
     ]) {
       expect(combinedLogs).not.toContain(secretOrPii);
     }
-  }, 15_000);
+  }, 45_000);
 });

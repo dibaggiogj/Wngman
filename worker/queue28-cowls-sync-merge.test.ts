@@ -7,7 +7,7 @@ import {
   TEST_CREW_CODE,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { WorkerEnv } from "./types";
 
 class TestWebSocketPair {

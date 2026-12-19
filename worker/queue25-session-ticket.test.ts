@@ -8,7 +8,7 @@ import {
   TEST_JWT_SECRET,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 
 class TestWebSocketPair {
   public 0: MockHibernatingSocket;

@@ -1,10 +1,10 @@
-import { hashAdminPasswordPbkdf2 } from "./auth";
-import { GlobalAdminDO } from "./do-admin";
-import { CrewRoomDO } from "./do-crew-room";
-import { CrewSpaceDO } from "./do-crew-space";
-import { StationHubDO } from "./do-station-hub";
-import { InMemorySqlStorage } from "./test-sql-storage";
-import type { WorkerEnv } from "./types";
+import { hashAdminPasswordPbkdf2 } from "../../auth";
+import { GlobalAdminDO } from "../../do-admin";
+import { CrewRoomDO } from "../../do-crew-room";
+import { CrewSpaceDO } from "../../do-crew-space";
+import { StationHubDO } from "../../do-station-hub";
+import { InMemorySqlStorage } from "../../test-sql-storage";
+import type { WorkerEnv } from "../../types";
 
 export const TEST_JWT_SECRET = "downlock_unit_test_hmac_secret_key_2026_v1";
 export const TEST_ADMIN_JWT_SECRET = "downlock_admin_unit_test_hmac_secret_2026_v2";
@@ -12,6 +12,8 @@ export const TEST_PORTAL_JWT_SECRET = "downlock_portal_unit_test_hmac_secret_202
 export const TEST_SSO_ENCRYPTION_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"; // 32 bytes ("0123456789abcdef0123456789abcdef")
 export const TEST_TOTP_BASE32 = "JBSWY3DPEHPK3PXP";
 export const TEST_CREW_CODE = "RAMP-CREW-737";
+export const TEST_OWNER_EMAIL = "owner@downlock.test";
+export const TEST_OWNER_BACKUP_EMAIL = "owner-backup@downlock.test";
 
 export class MockHibernatingSocket {
   public attachment: unknown = null;
@@ -322,7 +324,7 @@ export async function createStatefulWorkerEnv(options?: {
     SSO_ENCRYPTION_KEY: options?.ssoEncryptionKey ?? TEST_SSO_ENCRYPTION_KEY,
     ...(options?.postmarkServerToken ? { POSTMARK_SERVER_TOKEN: options.postmarkServerToken } : {}),
     CREW_INVITE_CODE: options?.crewInviteCode ?? TEST_CREW_CODE,
-    ADMIN_EMAILS: "swamechwn@gmail.com,dibaggiogj@gmail.com",
+    ADMIN_EMAILS: `${TEST_OWNER_EMAIL},${TEST_OWNER_BACKUP_EMAIL}`,
     ADMIN_PASSWORD_HASH: passwordHash,
     ADMIN_TOTP_SECRET: TEST_TOTP_BASE32,
     ...(options?.aeroDataBoxApiKey ? { AERODATABOX_API_KEY: options.aeroDataBoxApiKey } : {})

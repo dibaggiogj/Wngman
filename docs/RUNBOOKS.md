@@ -1,6 +1,6 @@
 # DownLock HUD — Operational Runbooks
 
-> **Audience:** Product Owner / Administrator (`SWAMECHWN@GMAIL.COM` / `DIBAGGIOGJ@GMAIL.COM`).
+> **Audience:** Product Owner / Administrator (configured solely via Cloudflare Worker encrypted secret `ADMIN_EMAILS`).
 > **Golden Rule:** Never commit live secrets, passwords, or API keys into Git files (`wrangler.toml`, `.env`, or source code). Store all secrets exclusively in GitHub Actions Encrypted Secrets and Cloudflare Worker Encrypted Variables.
 
 ---

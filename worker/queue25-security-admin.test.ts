@@ -7,12 +7,13 @@ import { clearFlightRouteCachesForTests } from "./routes-flight";
 import { clearWeatherRouteCachesForTests } from "./routes-weather-tiles";
 import {
   TEST_JWT_SECRET,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createMockExecutionContext,
   createStatefulWorkerEnv,
   installMockCloudflareEdgeCache,
   type MockEdgeCacheHandle
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { WorkerEnv } from "./types";
 
 describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bit Backup Codes & Admin 3FA", () => {
@@ -234,7 +235,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: "swamechwn@gmail.com",
+          email: TEST_OWNER_EMAIL,
           password: "StrongLastPass!2026",
           totpCode: "123456"
         })
@@ -254,7 +255,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: "swamechwn@gmail.com",
+          email: TEST_OWNER_EMAIL,
           password: "StrongLastPass!2026",
           totpCode: totp1
         })
@@ -270,7 +271,7 @@ describe("Build Queue #25 — Q25.4 Env Cache Isolation, Policy Fail-Safe, 50-Bi
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: "swamechwn@gmail.com",
+          email: TEST_OWNER_EMAIL,
           password: "StrongLastPass!2026",
           totpCode: totp1
         })

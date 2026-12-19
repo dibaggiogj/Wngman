@@ -71,6 +71,7 @@ export function checkProductionFileLineCap(file, content, violations, warnings =
   if (
     file.rel.endsWith(".test.ts") ||
     file.rel.endsWith(".spec.ts") ||
+    file.rel.startsWith("worker/__tests__/") ||
     LINE_CAP_EXEMPT_PATHS.has(file.rel)
   ) {
     return;
@@ -99,6 +100,63 @@ const FORBIDDEN_LEGACY_TOKEN_RE = new RegExp(
 );
 const DOWNLOCK_TOKEN_RE = /\b(downlock)(hud)?\b/gi;
 const FORBIDDEN_LEGAL_SYMBOLS_RE = /[\u00A9\u00AE]/;
+
+// Constructed dynamically so this guard script never contains personal email or handle literals
+const FORBIDDEN_PERSONAL_GMAIL_RE = new RegExp(
+  [
+    "@" + "(?:g" + "mail|google" + "mail)\\.com\\b",
+    "\\b" + "swa" + "mech" + "wn\\b",
+    "\\b" + "dibag" + "gio" + "gj\\b"
+  ].join("|"),
+  "i"
+);
+
+const WORKER_BANNED_TEST_IMPORT_TOKEN_RE =
+  /(?:^|\/)(?:__tests__|mock-oidc-idp|test-do-harness|node-sqlite-storage)(?:\/|\.ts|\.js|$)|\.test(?:\.ts|\.js)?$/;
+
+export function checkZeroPersonalGmailLiterals(file, content, violations) {
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const match = FORBIDDEN_PERSONAL_GMAIL_RE.exec(lines[i] || "");
+    if (match) {
+      violations.push(
+        `[PERSONAL GMAIL BAN] ${file.rel}:${i + 1}: personal Gmail or founder handle literal "${match[0]}" is forbidden (use RFC 2606 @downlock.test / @*.example fixtures; bare "gmail.com" domain blocklist strings remain permitted).`
+      );
+    }
+  }
+}
+
+export function checkWorkerProductionNoTestImports(rootDir, file, content, violations) {
+  if (
+    !file.rel.startsWith("worker/") ||
+    file.ext !== ".ts" ||
+    file.rel.endsWith(".test.ts") ||
+    file.rel.startsWith("worker/__tests__/")
+  ) {
+    return;
+  }
+  const stripped = stripCodeCommentsPreservingLiterals(content);
+  const specRe =
+    /(?:import|export)\s+(?:[^"'`]*?\s+from\s+)?(["'`])((?:\\.|(?!\1).)*)\1|\b(?:import|require)\s*\(\s*(["'`])((?:\\.|(?!\3).)*)\3\s*\)/g;
+  let match;
+  while ((match = specRe.exec(stripped)) !== null) {
+    const spec = (match[2] || match[4] || "").trim();
+    if (!spec) continue;
+    const normalizedSpec = spec.replace(/\\/g, "/");
+    let resolvedRel = "";
+    if (normalizedSpec.startsWith(".") && file.full) {
+      resolvedRel = toPosix(relative(rootDir, resolve(join(file.full, ".."), normalizedSpec)));
+    }
+    if (
+      WORKER_BANNED_TEST_IMPORT_TOKEN_RE.test(normalizedSpec) ||
+      (resolvedRel && WORKER_BANNED_TEST_IMPORT_TOKEN_RE.test(resolvedRel))
+    ) {
+      violations.push(
+        `[WORKER TEST ISOLATION] ${file.rel}: production worker module cannot import test helper or __tests__ module (${spec}).`
+      );
+    }
+  }
+}
 
 export function findForbiddenLegacyBrandMatch(text) {
   const match = FORBIDDEN_LEGACY_TOKEN_RE.exec(text);
@@ -333,6 +391,9 @@ function runGuards() {
       }
     }
 
+    // 0b. Zero Personal Gmail / Founder Handle Literals (0 exemptions repo-wide; bare "gmail.com" domain blocklist strings permitted)
+    checkZeroPersonalGmailLiterals(file, content, violations);
+
     // 1. Brand Casing & Pre-Pilot Legal Marking Guard (.md prose exempted; legacy token ban above remains 100% repo-wide)
     if (!BRAND_EXEMPT_PATHS.has(file.rel) && file.ext !== ".md") {
       const linesArr = content.split(/\r?\n/);
@@ -345,7 +406,9 @@ function runGuards() {
       file.rel === "index.html" ||
       file.rel.startsWith("public/") ||
       (file.rel.startsWith("src/") && !file.rel.endsWith(".test.ts")) ||
-      (file.rel.startsWith("worker/") && !file.rel.endsWith(".test.ts"));
+      (file.rel.startsWith("worker/") &&
+        !file.rel.endsWith(".test.ts") &&
+        !file.rel.startsWith("worker/__tests__/"));
 
     if (isAppOrWorkerSource && FORBIDDEN_LEGAL_SYMBOLS_RE.test(content)) {
       violations.push(
@@ -370,8 +433,9 @@ function runGuards() {
       }
     }
 
-    // 4. Downward Slice, Sibling Feature & Worker Isolation (Static + Dynamic Imports)
+    // 4. Downward Slice, Sibling Feature, Worker Isolation & Production Worker Test-Helper Ban
     checkDownwardSliceAndWorkerIsolation(ROOT, file, content, violations);
+    checkWorkerProductionNoTestImports(ROOT, file, content, violations);
 
     // 4b. Client HTTP Wrapper, XSS innerHTML & Edge Security Headers Guards
     checkClientFetchAndInnerHtmlGuards(file, content, violations);

@@ -1,11 +1,13 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { createMockOidcIdp } from "../worker/mock-oidc-idp";
+import { createMockOidcIdp } from "../worker/__tests__/helpers/mock-oidc-idp";
 import {
   expect,
   installTypedWorkerApiMocks,
   test,
   waitForServiceWorkerController
 } from "./helpers/q24-api-mocks";
+
+const TEST_OWNER_EMAIL = "owner@downlock.test";
 
 function b64UrlEncode(bytes: Uint8Array): string {
   return Buffer.from(bytes)
@@ -290,7 +292,7 @@ test.describe("Queue #22B — Native Multi-Tenant OIDC Enterprise SSO, DNS TXT V
         const url = new URL(req.url());
         if (url.pathname === "/api/admin/login") {
           await route.fulfill(
-            jsonOk({ ok: true, adminToken: "dl_owner_admin_22b", email: "swamechwn@gmail.com" })
+            jsonOk({ ok: true, adminToken: "dl_owner_admin_22b", email: TEST_OWNER_EMAIL })
           );
           return;
         }
@@ -812,7 +814,7 @@ test.describe("Queue #22B — Native Multi-Tenant OIDC Enterprise SSO, DNS TXT V
     for (let i = 0; i < 5; i++) await footerBtn.click();
     const unlockModal = page.locator(".modal-box", { hasText: "OWNER ADMIN UNLOCK (3FA)" });
     await expect(unlockModal).toBeVisible();
-    await unlockModal.locator('input[type="email"]').fill("swamechwn@gmail.com");
+    await unlockModal.locator('input[type="email"]').fill(TEST_OWNER_EMAIL);
     await unlockModal.locator('input[type="password"]').fill("StrongLastPass!2026");
     await unlockModal.locator('input[placeholder="000000"]').fill("123456");
     await unlockModal.getByRole("button", { name: "VERIFY & UNLOCK" }).click();

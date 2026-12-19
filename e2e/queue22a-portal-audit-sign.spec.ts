@@ -115,7 +115,7 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
         const url = new URL(req.url());
         if (url.pathname === "/api/admin/login") {
           await route.fulfill(
-            jsonOk({ ok: true, adminToken: "dl_owner_admin_22a", email: "swamechwn@gmail.com" })
+            jsonOk({ ok: true, adminToken: "dl_owner_admin_22a", email: "owner@downlock.test" })
           );
           return;
         }
@@ -157,7 +157,7 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
             eventId: "AUD_01",
             orgId,
             actorId: "OWNER",
-            actorEmail: "swamechwn@gmail.com",
+            actorEmail: "owner@downlock.test",
             actorRole: "OWNER",
             action: "ORG_PROVISIONED",
             targetId: orgId,
@@ -399,7 +399,7 @@ test.describe("Queue #22A — Delegated Airline Admin Portal (/#portal), Hash-On
     for (let i = 0; i < 5; i++) await footerBtn.click();
     const unlockModal = page.locator(".modal-box", { hasText: "OWNER ADMIN UNLOCK (3FA)" });
     await expect(unlockModal).toBeVisible();
-    await unlockModal.locator('input[type="email"]').fill("swamechwn@gmail.com");
+    await unlockModal.locator('input[type="email"]').fill("owner@downlock.test");
     await unlockModal.locator('input[type="password"]').fill("StrongLastPass!2026");
     await unlockModal.locator('input[placeholder="000000"]').fill("123456");
     await unlockModal.getByRole("button", { name: "VERIFY & UNLOCK" }).click();

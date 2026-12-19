@@ -4,6 +4,7 @@ import tseslint from "typescript-eslint";
 const LINE_CAP_EXEMPT_FILES = [
   "**/*.test.ts",
   "**/*.spec.ts",
+  "worker/__tests__/**",
   "scripts/build-faa-registry.mjs",
   "src/shared/config/constants.ts",
   "src/shared/config/fleets.ts",
@@ -243,6 +244,43 @@ export default tseslint.config(
                 "**/src/**"
               ],
               message: "worker modules must remain isolated from browser src slices."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    files: ["worker/**/*.ts"],
+    ignores: ["worker/**/*.test.ts", "worker/__tests__/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@app/**",
+                "@pages/**",
+                "@features/**",
+                "@entities/**",
+                "@shared/**",
+                "**/src/**"
+              ],
+              message: "worker modules must remain isolated from browser src slices."
+            },
+            {
+              group: [
+                "**/__tests__/**",
+                "./__tests__/**",
+                "**/mock-oidc-idp*",
+                "./mock-oidc-idp*",
+                "**/test-do-harness*",
+                "./test-do-harness*",
+                "**/node-sqlite-storage*",
+                "./node-sqlite-storage*"
+              ],
+              message: "Production worker modules cannot import test helpers or worker/__tests__."
             }
           ]
         }

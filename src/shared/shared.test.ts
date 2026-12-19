@@ -313,12 +313,12 @@ describe("IndexedDB known_tails persistence and OPFS fallback binary lifecycle",
 
   it("strips unsafe characters and scrubs PII/tokens/tails from diagnostics error codes", () => {
     clearDiagnosticEvents();
-    recordDiagnosticError("weather fetch", "bad token: secret@gmail.com", 403);
+    recordDiagnosticError("weather fetch", "bad token: secret@corp.example", 403);
     const events = getDiagnosticEvents();
     expect(events).toHaveLength(1);
     expect(events[0]?.scope).toBe("WEATHER_FETCH");
     expect(events[0]?.code).toContain("[REDACTED]");
-    expect(events[0]?.code).not.toContain("GMAIL");
+    expect(events[0]?.code).not.toContain("CORP");
     expect(events[0]?.status).toBe(403);
     expect(scrubDiagnosticText("Bearer dl_secret123 tail N8918Q user@corp.com")).toBe(
       "[REDACTED] tail [REDACTED] [REDACTED]"

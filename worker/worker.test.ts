@@ -5,10 +5,11 @@ import workerEntry from "./index";
 import {
   TEST_CREW_CODE,
   TEST_JWT_SECRET,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 
 describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout Migration", () => {
   beforeEach(() => {
@@ -321,7 +322,7 @@ describe("Cloudflare Worker Edge Security, Validation, 3FA Admin & Zero-Lockout 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: "SWAMECHWN@GMAIL.COM",
+          email: TEST_OWNER_EMAIL.toUpperCase(),
           password: "StrongLastPass!2026",
           totpCode: validTotp
         })

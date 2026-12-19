@@ -7,7 +7,7 @@ import {
   createStatefulWorkerEnv,
   installMockCloudflareEdgeCache,
   type MockEdgeCacheHandle
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import { LIVE_BOARD_INACTIVITY_MS, type WorkerEnv } from "./types";
 
 async function callWorker(

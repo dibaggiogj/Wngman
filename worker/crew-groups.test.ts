@@ -5,11 +5,12 @@ import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
   MockHibernatingSocket,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createMockDoState,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import {
   CREW_ROOM_POLICY_CHECK_MS,
   STALE_AC_RETENTION_MS,
@@ -54,7 +55,7 @@ async function loginAsOwnerAdmin(env: WorkerEnv): Promise<string> {
   const res = await callApi(env, "/api/admin/login", {
     method: "POST",
     body: {
-      email: "swamechwn@gmail.com",
+      email: TEST_OWNER_EMAIL,
       password: "StrongLastPass!2026",
       totpCode: validTotp
     }

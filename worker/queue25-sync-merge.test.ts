@@ -4,10 +4,11 @@ import { clearCrewGroupCachesForTests } from "./crew-groups";
 import workerEntry from "./index";
 import {
   TEST_CREW_CODE,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { WorkerEnv } from "./types";
 
 async function unlockToken(env: WorkerEnv, deviceId: string): Promise<string> {
@@ -402,7 +403,7 @@ describe("Build Queue #25 — Q25.5 Worker Allowlist, Prototype Guard, Caution-B
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          email: "swamechwn@gmail.com",
+          email: TEST_OWNER_EMAIL,
           password: "StrongLastPass!2026",
           totpCode: totp
         })

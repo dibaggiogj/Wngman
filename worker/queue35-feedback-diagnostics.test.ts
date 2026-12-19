@@ -8,10 +8,11 @@ import {
 } from "./feedback-diagnostics";
 import workerEntry from "./index";
 import {
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 
 describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard, Server-Side Scrub, DL-XXXX Code & 150 Retention", () => {
   beforeEach(() => {
@@ -218,7 +219,7 @@ describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          email: "swamechwn@gmail.com",
+          email: TEST_OWNER_EMAIL,
           password: "StrongLastPass!2026",
           totpCode: totp
         })

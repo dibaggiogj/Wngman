@@ -10,7 +10,7 @@ import {
   createMockDoState,
   createMockExecutionContext,
   createStatefulWorkerEnv
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import { CHAT_RETENTION_MS } from "./types";
 
 function attachTestSocket(

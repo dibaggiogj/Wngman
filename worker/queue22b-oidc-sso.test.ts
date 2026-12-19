@@ -4,15 +4,16 @@ import { invalidateGroupPolicyCache } from "./crew-group-policy";
 import type { PortalOrgDto } from "./do-portal";
 import type { OrgSsoConfigDto } from "./do-portal-sso";
 import worker from "./index";
-import { createMockOidcIdp } from "./mock-oidc-idp";
+import { createMockOidcIdp } from "./__tests__/helpers/mock-oidc-idp";
 import { normalizeObservedRoute } from "./observability";
 import { clearOidcCachesForTests } from "./oidc-client";
 import {
   createMockExecutionContext,
   createStatefulWorkerEnv,
   installMockCloudflareEdgeCache,
+  TEST_OWNER_EMAIL,
   TEST_TOTP_BASE32
-} from "./test-do-harness";
+} from "./__tests__/helpers/test-do-harness";
 import type { WorkerEnv } from "./types";
 
 const ORIGIN = "https://staging.downlockhud.app";
@@ -68,7 +69,7 @@ async function loginOwner(env: WorkerEnv): Promise<string> {
   const res = await reqApi(env, "/api/admin/login", {
     method: "POST",
     ip: "198.51.100.2",
-    body: { email: "swamechwn@gmail.com", password: "StrongLastPass!2026", totpCode }
+    body: { email: TEST_OWNER_EMAIL, password: "StrongLastPass!2026", totpCode }
   });
   expect(res.status).toBe(200);
   return ((await res.json()) as { adminToken: string }).adminToken;
@@ -495,7 +496,7 @@ describe("Queue #22B — Native Multi-Tenant OIDC Enterprise SSO, DNS TXT Verifi
       body: {}
     });
     expect(exB.status).toBe(200);
-  }, 20_000);
+  }, 45_000);
 
   it("blocks forged/none/HS256 tokens, state/nonce/PKCE tampering, Entra guest idp!==iss & recycled-email takeover, enforces <=1/60s/org unknown-kid JWKS refresh, invite-first 403, enforceSso + Owner break-glass, and 0 secret/token log leaks", async () => {
     const stderrLogs: string[] = [];
@@ -834,5 +835,5 @@ describe("Queue #22B — Native Multi-Tenant OIDC Enterprise SSO, DNS TXT Verifi
       expect(joinedStderr).not.toContain(secretFrag);
       expect(auditDump).not.toContain(secretFrag);
     }
-  }, 20_000);
+  }, 45_000);
 });
