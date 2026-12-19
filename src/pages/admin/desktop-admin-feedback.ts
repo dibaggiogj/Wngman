@@ -1,6 +1,7 @@
 import type { TechnicalDiagnosticsSnapshot } from "@features/feedback/diagnostics-report";
 import { handleAdminAuthFailure } from "@pages/admin/admin-auth";
 import type { AdminFeedbackFilterState } from "@pages/admin/desktop-admin-panels";
+import { APP_VERSION } from "@shared/config/constants";
 import { apiFetchJson } from "@shared/lib/http";
 import { TOAST_CUE_MS, openConfirmModal, openCustomModal, showToast } from "@shared/ui/toast-modal";
 
@@ -41,7 +42,7 @@ function resolveFeedbackBuildLabel(item: AdminFeedbackItem): string {
   if (item.diagnostics && typeof item.diagnostics === "object" && item.diagnostics.build) {
     return item.diagnostics.build;
   }
-  return item.appVersion || "2.0.0";
+  return item.appVersion || APP_VERSION;
 }
 
 function resolveFeedbackDescription(item: AdminFeedbackItem): string {

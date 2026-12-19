@@ -68,7 +68,7 @@ test.describe("DownLock HUD Build Queue #26 — Brand Cutover, DL Manifest Icons
       expect(offlineAssets.hasDownLockIdb).toBe(true);
 
       // 4. Verify PROFILE version footer, INSTALL FULL SCREEN APP, and PRIVACY & HOW IT WORKS in Airplane Mode
-      await expect(page.locator(".profile-version-footer")).toContainText("DOWNLOCK HUD™ V2.0.0");
+      await expect(page.locator(".profile-version-footer")).toContainText("DOWNLOCK HUD™ V0.9.0");
 
       await page.click("#btn-prof-install-app");
       await expect(page.locator(".modal-box")).toContainText("DownLock HUD");

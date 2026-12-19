@@ -66,7 +66,7 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
   });
 
   it("caps ring buffers (25 breadcrumbs / 15 errors), normalizes paths, scrubs PII/tokens/tails, and captures cf-ray & X-Request-Id on failed API responses", async () => {
-    expect(APP_BUILD_ID).toMatch(/^2\.0\.0\+([0-9a-f]{7}|dev)$/);
+    expect(APP_BUILD_ID).toMatch(/^0\.9\.0\+([0-9a-f]{7}|dev)$/);
 
     for (let i = 1; i <= 32; i++) {
       recordBreadcrumb(`NAV:page_${i - 1}->page_${i}`);
@@ -243,7 +243,7 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
       description: "PTT button stuck after reconnect",
       createdAt: Date.UTC(2026, 11, 15, 4, 30, 0),
       diagnostics: {
-        build: "2.0.0+3b3fa49",
+        build: "0.9.0+3b3fa49",
         env: "staging",
         swState: "active",
         swCacheVersion: "84f2526c30a4",
@@ -285,7 +285,7 @@ describe("Build Queue #35 — Q35.2 / Q35.3 Zero-PII Diagnostics, Option B Offli
     expect(md).toContain("## DownLock HUD Bug Triage — DL-R4M8");
     expect(md).toContain("BUG • CREW COMMS");
     expect(md).toContain("OFFLINE, ALWAYS");
-    expect(md).toContain("2.0.0+3b3fa49 (staging)");
+    expect(md).toContain("0.9.0+3b3fa49 (staging)");
     expect(md).toContain("8f778899-DFW");
     expect(md).toContain("req_ticket_3");
 

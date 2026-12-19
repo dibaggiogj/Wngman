@@ -109,7 +109,7 @@ describe("Build Queue #35 — Q35.3 Worker /api/feedback Validation, 12KB Guard,
       description:
         "Tapped LOTO on N8918Q & C-FGDT with Bearer secretJwt999 dl_tok_abc123 DLCREW1:Z:payload DLSPACE1:K:xyz DL-4829-KILO tech@airline.com",
       diagnostics: {
-        build: "2.0.0+3b3fa49",
+        build: "0.9.0+3b3fa49",
         env: "staging",
         swState: "active",
         swCacheVersion: "84f2526c30a4",

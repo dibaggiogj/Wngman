@@ -194,7 +194,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
       "manifest.json": strToU8(
         JSON.stringify({
           schema: "downlock_library_zip_v2",
-          appVersion: "2.0.0",
+          appVersion: APP_VERSION,
           exportedAt: new Date().toISOString(),
           documents: [
             {
@@ -271,7 +271,7 @@ describe("Workspace .json & Library .zip Backup Round-Trip (C/B Display Format, 
     // Importing an older Workspace .json without toolLayout succeeds without wiping current layout
     const olderJsonText = JSON.stringify({
       schema: "downlock_workspace_v2",
-      appVersion: "2.0.0",
+      appVersion: APP_VERSION,
       exportedAt: new Date().toISOString()
     });
     await importWorkspaceJsonBackup({

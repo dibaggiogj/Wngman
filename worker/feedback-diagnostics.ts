@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PublicFeedbackRatingsSchema, RATING_KEYS } from "./do-admin-helpers";
+import { WORKER_VERSION } from "./types";
 
 export const MAX_FEEDBACK_BODY_BYTES = 12_288;
 export const FEEDBACK_RETENTION_CAP = 150;
@@ -238,7 +239,7 @@ export function parseAndNormalizePublicFeedback(rawBody: unknown): FeedbackParse
           ? scrubServerFeedbackText(data.diagnostics, 4_000)
           : scrubStructuredDiagnostics(data.diagnostics);
     const buildId =
-      typeof scrubbedDiag === "object" && scrubbedDiag?.build ? scrubbedDiag.build : "2.0.0";
+      typeof scrubbedDiag === "object" && scrubbedDiag?.build ? scrubbedDiag.build : WORKER_VERSION;
     const flags =
       data.flags && (data.flags.offline || data.flags.always)
         ? {
@@ -282,7 +283,7 @@ export function parseAndNormalizePublicFeedback(rawBody: unknown): FeedbackParse
   const title = scrubServerFeedbackText(body.title ?? "", 120);
   const message = scrubServerFeedbackText(body.message ?? "", 2_500);
   const diagnostics = scrubServerFeedbackText(body.diagnostics ?? "", 4_000);
-  const appVersion = scrubServerFeedbackText(body.appVersion ?? "2.0.0", 24);
+  const appVersion = scrubServerFeedbackText(body.appVersion ?? WORKER_VERSION, 24);
   const severity = (body.severity ?? "").trim().toUpperCase().slice(0, 12);
 
   const cleanRatings: Record<string, number> = {};

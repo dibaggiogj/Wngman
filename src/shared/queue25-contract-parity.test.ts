@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
+import { APP_VERSION, NON_K_US_ICAO_MAP, STATION_TIMEZONES } from "@shared/config/constants";
 import { ALL_KNOWN_FLEETS } from "@shared/config/fleets";
 import { normalizeStation3, parseTailOrNoseInput } from "@shared/lib/format";
 import {
@@ -11,6 +11,7 @@ import {
 import {
   WORKER_NON_K_ICAO_BY_IATA3,
   WORKER_STATION_TIMEZONES,
+  WORKER_VERSION,
   formatEtaInStationTz,
   mapApiModelToFleet,
   normalizeWorkerAircraftTail
@@ -21,7 +22,10 @@ describe("Build Queue #25 — Client / Worker Contract Parity & OPFS Worker Suit
     vi.restoreAllMocks();
   });
 
-  it("maintains 1:1 parity across all 102 STATION_TIMEZONES and all 75 NON_K_ICAO_BY_IATA3 entries, appending Z on unknown UTC fallback", () => {
+  it("maintains 1:1 parity across APP_VERSION, WORKER_VERSION, all 102 STATION_TIMEZONES, and all 75 NON_K_ICAO_BY_IATA3 entries, appending Z on unknown UTC fallback", () => {
+    expect(APP_VERSION).toBe("0.9.0");
+    expect(WORKER_VERSION).toBe(APP_VERSION);
+
     expect(Object.keys(STATION_TIMEZONES)).toHaveLength(102);
     expect(WORKER_STATION_TIMEZONES).toEqual(STATION_TIMEZONES);
 

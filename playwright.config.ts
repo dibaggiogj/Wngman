@@ -1,13 +1,6 @@
-import { existsSync } from "node:fs";
-import { defineConfig, devices, webkit } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 const isCi = Boolean(process.env.CI);
-let hasWebkitBinary = false;
-try {
-  hasWebkitBinary = existsSync(webkit.executablePath());
-} catch {
-  hasWebkitBinary = false;
-}
 
 export default defineConfig({
   testDir: "./e2e",
@@ -23,6 +16,7 @@ export default defineConfig({
   projects: [
     {
       name: "ipad-pwa-chromium",
+      testIgnore: /webkit-ipad-smoke\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 834, height: 1194 },
@@ -30,20 +24,17 @@ export default defineConfig({
         isMobile: true
       }
     },
-    ...(hasWebkitBinary
-      ? [
-          {
-            name: "ipad-pwa-webkit-smoke",
-            testMatch: /queue24-dark-cockpit\.spec\.ts/,
-            use: {
-              ...devices["iPad Pro 11"],
-              viewport: { width: 834, height: 1194 },
-              hasTouch: true,
-              isMobile: true
-            }
-          }
-        ]
-      : [])
+    {
+      name: "ipad-pwa-webkit-smoke",
+      testMatch: /webkit-ipad-smoke\.spec\.ts/,
+      use: {
+        ...devices["iPad Pro 11"],
+        browserName: "webkit",
+        viewport: { width: 834, height: 1194 },
+        hasTouch: true,
+        isMobile: true
+      }
+    }
   ],
   webServer: {
     command: "npx vite preview --host 127.0.0.1 --port 4173 --strictPort",

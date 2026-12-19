@@ -5,7 +5,13 @@ import indexHtmlRaw from "../../index.html?raw";
 import manifestRaw from "../../public/manifest.webmanifest?raw";
 import publicHeadersRaw from "../../public/_headers?raw";
 import themeInitRaw from "../../public/theme-init.js?raw";
-import { APP_NAME, APP_SHORT_NAME, IDB_NAME } from "@shared/config/constants";
+import {
+  APP_NAME,
+  APP_SHORT_NAME,
+  APP_VERSION,
+  IDB_NAME,
+  WHATS_NEW_RELEASES
+} from "@shared/config/constants";
 import { APP_BUILD_ID } from "@shared/lib/diagnostics";
 import {
   clearOutgoingTabAircraftOpsForTests,
@@ -61,7 +67,10 @@ describe("CSP headers, DownLock HUD brand cutover, and Split-View tab sync guard
     expect(indexHtmlRaw).toContain('<meta name="apple-mobile-web-app-title" content="DownLock" />');
     expect(indexHtmlRaw).not.toMatch(/[\u00A9\u00AE]/);
 
-    expect(APP_BUILD_ID).toMatch(/^2\.0\.0\+([0-9a-f]{7}|dev)$/);
+    expect(pkgJson.version).toBe("0.9.0");
+    expect(APP_VERSION).toBe(pkgJson.version);
+    expect(WHATS_NEW_RELEASES[0]?.version).toBe(pkgJson.version);
+    expect(APP_BUILD_ID).toMatch(/^0\.9\.0\+([0-9a-f]{7}|dev)$/);
 
     // Verify monochrome 192x192 DL placeholder PNG has valid PNG header/IHDR, zero amber pixels, and renders D + L strokes
     const prepModPath = "../../scripts/prepare-static-assets.mjs";

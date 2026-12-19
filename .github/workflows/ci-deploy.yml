@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  APP_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+
 jobs:
   verify:
     name: "Typecheck, Lint, Audit, Unit and Offline E2E"
@@ -48,8 +51,8 @@ jobs:
       - name: Run TypeScript, ESLint, CI Guards, Vitest, Build and Bundle Budget
         run: npm run check
 
-      - name: Install Playwright Chromium and OS dependencies
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium + WebKit and OS dependencies
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Run Playwright iPad Touch and Airplane Mode E2E Suite
         run: npm run test:e2e

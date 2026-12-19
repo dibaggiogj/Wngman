@@ -2,10 +2,11 @@ import { tagObservedErrorResponse, wrapObservedDoStub } from "./observability";
 import {
   WORKER_IATA3_BY_NON_K_ICAO,
   WORKER_NON_K_ICAO_BY_IATA3,
+  WORKER_VERSION,
   normalizeWorkerAircraftTail
 } from "./station-fleet-catalog";
 
-export { normalizeWorkerAircraftTail };
+export { WORKER_VERSION, normalizeWorkerAircraftTail };
 
 export interface WorkerEnv {
   readonly CREW_ROOMS: DurableObjectNamespace;
@@ -182,7 +183,6 @@ export interface LiveBoardAircraftRecord {
   readonly lastActionAt: number;
 }
 
-export const WORKER_VERSION = "2.0.0";
 export const WORKER_USER_AGENT = `DownLock-HUD/${WORKER_VERSION} (https://downlockhud.app)`;
 
 export const CHAT_RETENTION_MS = 10 * 60 * 60 * 1000;

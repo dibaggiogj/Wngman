@@ -1,6 +1,8 @@
+import { version as PACKAGE_VERSION } from "../../../package.json";
+
 export const APP_NAME = "DownLock HUD";
 export const APP_SHORT_NAME = "DownLock";
-export const APP_VERSION = "2.0.0";
+export const APP_VERSION: string = PACKAGE_VERSION;
 export const APP_BUILD_DATE = "2026-12-03";
 
 export const IDB_NAME = "downlock_db_v1";
@@ -395,7 +397,7 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW_RELEASES: readonly WhatsNewRelease[] = [
   {
-    version: "2.0.0",
+    version: APP_VERSION,
     date: "12/03/26",
     summary:
       "Modular offline-first rebuild with multi-fleet support, local device photos and PDFs, and Cowls / Doors tracking.",

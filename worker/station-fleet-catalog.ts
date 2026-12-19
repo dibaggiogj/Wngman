@@ -1,3 +1,7 @@
+import { version as PACKAGE_VERSION } from "../package.json";
+
+export const WORKER_VERSION: string = PACKAGE_VERSION;
+
 export const WORKER_NON_K_ICAO_BY_IATA3: Readonly<Record<string, string>> = {
   ANC: "PANC",
   FAI: "PAFA",

@@ -42,7 +42,7 @@
    - Every queued item (`Q<N>.1`, `Q<N>.2`, ...) MUST carry explicit **`DONE WHEN`** acceptance criteria and **`MUST NEVER`** guardrails. Every clause is verified before committing.
 4. **Complete Direct Edits & File-Size Limits:**
    - Edit files directly on disk with 100% complete code—zero placeholders (`// ...rest of file`), stubs, or dead code.
-   - **Hard Ceiling:** Maximum **700 lines** per code/stylesheet file (enforced by CI). Static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the 700-line cap.
+   - **Hard Ceiling (`Q0.95-1`):** **`650`-line warning / `1000`-line hard error** on production `.ts` and `.mjs` files (enforced by both `eslint.config.mjs` and `scripts/ci-guards.mjs`). Stylesheets (`.css`), test/spec suites (`*.test.ts`, `*.spec.ts`), and static database, catalog, and registry-normalizer files (`public/faa/**`, `scripts/build-faa-registry.mjs`, `src/shared/config/constants.ts`, `src/shared/config/fleets.ts`, `src/features/voice-dictation/dictionary.ts`) are exempted from the line-count cap.
    - **Target Zone:** Aim for **200–450 lines** on new modules so future updates and UI/UX refinements never force emergency splits.
 5. **Mandatory Test Coverage & Closeout Verification Mandate:**
    - **Logic, Data & Worker Changes (`Lane B` / `Lane C` / `Lane D`):** Add or update **Vitest** unit and security tests (including negative `400`/`403`/`429` route tests for Worker endpoints).
@@ -174,7 +174,7 @@
 
 ## 7. Self-Policing CI Gates, QA Protocols & Diagnostics
 
-1. **Mandatory CI Gates:** Every PR and Build Queue runs TypeScript (`strict: true`, zero `any`), ESLint + `scripts/ci-guards.mjs` (700-line file cap with static catalog exemptions, import boundaries, banned `eval`/CDN/brand-casing/legal-symbol checks, **Zero Hardcoded Hex/RGB Colors in Component CSS**, **Zero OS Emojis in App Chrome**, **Zero Circular Square-Toolbar Buttons**, and **Zero Vendor/Jargon Strings in Mechanic UI Copy**), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI tests across the 4-Tier Viewport Matrix (`384×744`, `360×800`, `390×844`, `598×603`, `747×384`, `844×390`, `834×1194`, `1191×607`; plus WebKit smoke when WebKit binaries are available), `npm audit`, and bundle-size checks.
+1. **Mandatory CI Gates:** Every PR and Build Queue runs Prettier (`prettier --check .`), TypeScript (`strict: true`, zero `any`), ESLint + `scripts/ci-guards.mjs` (`650`-line warning / `1000`-line hard ceiling on production `.ts`/`.mjs` with `.css`, `*.test.ts`, `*.spec.ts`, and static catalog exemptions, import boundaries, banned `eval`/CDN/brand-casing/legal-symbol checks, **Zero Hardcoded Hex/RGB Colors in Component CSS**, **Zero OS Emojis in App Chrome**, **Zero Circular Square-Toolbar Buttons**, and **Zero Vendor/Jargon Strings in Mechanic UI Copy**), Vitest unit/security tests (including negative `400`/`403`/`429` Worker route tests), Playwright offline/UI tests across the 4-Tier Viewport Matrix (`384×744`, `360×800`, `390×844`, `598×603`, `747×384`, `844×390`, `834×1194`, `1191×607`) plus mandatory real Playwright `webkit` iPad smoke (`e2e/webkit-ipad-smoke.spec.ts`), `npm audit --omit=dev`, and bundle-size + full non-dev transitive lockfile license checks.
 2. **Adversarial Self-Audit:** Before committing or advising merge on any branch, the AI runs a dedicated security, IT-red-flag, import-boundary, and iPadOS quirk audit across all touched files (see `.agents/rules/release-audit.md`).
 3. **Plain-English QA & Sanitized Diagnostics:**
    - Every testable build ships with a numbered, aviation-terminology QA checklist covering happy paths, invalid inputs, Airplane Mode, Wi-Fi-to-cellular handoffs, and mobile/iPad Safari & PWA checks.
@@ -187,7 +187,7 @@
 ### 8.A Pre-Commit Verification Checklist
 Before creating atomic `staging` commits, verify:
 - `[ ]` **Plan & Clause Match:** Approved ALL-CAPS `PAGE`/`MODAL`/`BUTTON` spec; every `DONE WHEN` satisfied and zero `MUST NEVER` violated; strictly `DownLock HUD` / `DownLock` (zero `©`/`®`).
-- `[ ]` **Size & Slice Clean:** Complete files, `<= 700` lines (target `200–450`; static catalogs exempted), downward slice imports intact, living docs synced.
+- `[ ]` **Size & Slice Clean:** Complete files, `<= 1000` lines (`650`-line advisory warning; target `200–450` on new modules; `.css`, `*.test.ts`, `*.spec.ts`, and static catalogs exempted), downward slice imports intact, living docs synced.
 - `[ ]` **IT, Security & iPad Safe:** Zero external CDNs/trackers/`eval`/secrets, zero component-CSS hardcoded hex/RGB or OS emojis, 3-theme WCAG AA contrast + Dark Cockpit + Set `#1` silhouettes + Blind-Reach polarity intact, local-only identity & optional carrier filters, `>= 44×44 px` touch targets, `>= 16px` touch inputs, fetch timeouts + `Content-Type` checks, hardware tracks + `torch` stopped cleanly.
 - `[ ]` **Tests & Audit Green:** `npm run check` (+ multi-viewport `CI=1 npm run test:e2e` when UI/routing changes + `npm audit --omit=dev`) green, Adversarial Self-Audit complete, and atomic `staging` commits created.
 
