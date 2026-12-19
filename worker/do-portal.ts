@@ -113,9 +113,8 @@ function parseRotationTimestamps(raw: string, nowMs: number): number[] {
 export class PortalRepo {
   public readonly sql: SqlStorage;
 
-  public constructor(sql: SqlStorage) {
-    this.sql = sql;
-    this.sql.exec(`
+  public static initSchema(sql: SqlStorage): void {
+    sql.exec(`
       CREATE TABLE IF NOT EXISTS orgs (
         org_id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -159,8 +158,15 @@ export class PortalRepo {
       );
       CREATE INDEX IF NOT EXISTS idx_org_spaces_org ON org_spaces(org_id);
     `);
-    initPortalKeyAndAuditTables(this.sql);
-    initPortalSsoTables(this.sql);
+    initPortalKeyAndAuditTables(sql);
+    initPortalSsoTables(sql);
+  }
+
+  public constructor(sql: SqlStorage, options?: { readonly skipSchemaInit?: boolean }) {
+    this.sql = sql;
+    if (!options?.skipSchemaInit) {
+      PortalRepo.initSchema(this.sql);
+    }
   }
 
   private userCtx(): PortalUserOpsContext {

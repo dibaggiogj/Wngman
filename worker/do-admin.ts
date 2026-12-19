@@ -8,6 +8,7 @@ import {
 } from "./crew-groups";
 import { handleAdminDoAuthSubroute } from "./do-admin-helpers";
 import { handleAdminDoLedgerSubroute } from "./do-admin-ledger";
+import { runDoSchemaMigrations, type DoSchemaMigration } from "./do-migrations";
 import { PassesRepo, handleAdminDoPassSubroute } from "./do-passes";
 import { PortalRepo } from "./do-portal";
 import { handleAdminDoPortalSubroute } from "./do-portal-http";
@@ -28,6 +29,46 @@ interface InviteVersionMeta {
   readonly rotatedAt: string;
 }
 
+const GLOBAL_ADMIN_MIGRATIONS: readonly DoSchemaMigration[] = [
+  {
+    version: 1,
+    name: "v1_global_admin_baseline",
+    up: (sql: SqlStorage): void => {
+      sql.exec(`
+        CREATE TABLE IF NOT EXISTS kv_store (
+          key TEXT PRIMARY KEY,
+          val TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS feedback_items (
+          id TEXT PRIMARY KEY,
+          category TEXT NOT NULL,
+          status TEXT NOT NULL,
+          payload_json TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_items(status);
+        CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_items(created_at DESC);
+        CREATE TABLE IF NOT EXISTS cost_entries (
+          id TEXT PRIMARY KEY,
+          billing_month TEXT NOT NULL,
+          vendor TEXT NOT NULL,
+          billing_date TEXT NOT NULL,
+          invoice_ref TEXT NOT NULL,
+          amount REAL NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'UNSUBMITTED',
+          notes TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+      CrewGroupsRepo.initSchema(sql);
+      PassesRepo.initSchema(sql);
+      PortalRepo.initSchema(sql);
+    }
+  }
+];
+
 export class GlobalAdminDO implements DurableObject {
   private readonly ctx: DurableObjectState;
   private readonly env: WorkerEnv;
@@ -38,38 +79,13 @@ export class GlobalAdminDO implements DurableObject {
   public constructor(ctx: DurableObjectState, env: WorkerEnv) {
     this.ctx = ctx;
     this.env = env;
-    this.ctx.storage.sql.exec(`
-      CREATE TABLE IF NOT EXISTS kv_store (
-        key TEXT PRIMARY KEY,
-        val TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS feedback_items (
-        id TEXT PRIMARY KEY,
-        category TEXT NOT NULL,
-        status TEXT NOT NULL,
-        payload_json TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_items(status);
-      CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_items(created_at DESC);
-      CREATE TABLE IF NOT EXISTS cost_entries (
-        id TEXT PRIMARY KEY,
-        billing_month TEXT NOT NULL,
-        vendor TEXT NOT NULL,
-        billing_date TEXT NOT NULL,
-        invoice_ref TEXT NOT NULL,
-        amount REAL NOT NULL DEFAULT 0,
-        status TEXT NOT NULL DEFAULT 'UNSUBMITTED',
-        notes TEXT NOT NULL,
-        created_by TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-    `);
-    this.groupsRepo = new CrewGroupsRepo(this.ctx.storage.sql);
-    this.passesRepo = new PassesRepo(this.ctx.storage.sql);
-    this.portalRepo = new PortalRepo(this.ctx.storage.sql);
-    this.groupsRepo.ensureDefaultGroupSeeded(this.getInviteMeta(), this.env.CREW_INVITE_CODE);
+    this.groupsRepo = new CrewGroupsRepo(this.ctx.storage.sql, { skipSchemaInit: true });
+    this.passesRepo = new PassesRepo(this.ctx.storage.sql, { skipSchemaInit: true });
+    this.portalRepo = new PortalRepo(this.ctx.storage.sql, { skipSchemaInit: true });
+    this.ctx.blockConcurrencyWhile(async () => {
+      runDoSchemaMigrations(this.ctx.storage, GLOBAL_ADMIN_MIGRATIONS);
+      this.groupsRepo.ensureDefaultGroupSeeded(this.getInviteMeta(), this.env.CREW_INVITE_CODE);
+    });
   }
 
   private getKv<T>(key: string, fallback: T): T {

@@ -1,4 +1,5 @@
 import { timingSafeEqualStrings } from "./auth-crypto";
+import { runDoSchemaMigrations, type DoSchemaMigration } from "./do-migrations";
 import { runObservedDoFetch } from "./observability";
 import {
   ACTIVE_DEVICE_WINDOW_MS,
@@ -45,42 +46,54 @@ interface CountRow extends Record<string, SqlStorageValue> {
   c: number;
 }
 
+const CREW_SPACE_MIGRATIONS: readonly DoSchemaMigration[] = [
+  {
+    version: 1,
+    name: "v1_crew_space_baseline",
+    up: (sql: SqlStorage): void => {
+      sql.exec(`
+        CREATE TABLE IF NOT EXISTS crew_space_meta (
+          space_id TEXT PRIMARY KEY,
+          space_type TEXT NOT NULL DEFAULT 'BYOP',
+          name TEXT NOT NULL,
+          creator_pass_id TEXT NOT NULL,
+          space_ver INTEGER NOT NULL DEFAULT 1,
+          invite_hash TEXT NOT NULL,
+          prev_invite_hash TEXT,
+          grace_until INTEGER,
+          frozen INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS space_members (
+          pass_id TEXT PRIMARY KEY,
+          role TEXT NOT NULL DEFAULT 'MEMBER',
+          joined_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS space_join_events (
+          pass_id TEXT PRIMARY KEY,
+          joined_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS pass_active_space (
+          pass_id TEXT PRIMARY KEY,
+          active_space_id TEXT NOT NULL,
+          space_type TEXT NOT NULL,
+          space_ver INTEGER NOT NULL DEFAULT 1,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    }
+  }
+];
+
 export class CrewSpaceDO implements DurableObject {
   private readonly ctx: DurableObjectState;
 
   public constructor(ctx: DurableObjectState, _env: WorkerEnv) {
     this.ctx = ctx;
-    this.ctx.storage.sql.exec(`
-      CREATE TABLE IF NOT EXISTS crew_space_meta (
-        space_id TEXT PRIMARY KEY,
-        space_type TEXT NOT NULL DEFAULT 'BYOP',
-        name TEXT NOT NULL,
-        creator_pass_id TEXT NOT NULL,
-        space_ver INTEGER NOT NULL DEFAULT 1,
-        invite_hash TEXT NOT NULL,
-        prev_invite_hash TEXT,
-        grace_until INTEGER,
-        frozen INTEGER NOT NULL DEFAULT 0,
-        created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS space_members (
-        pass_id TEXT PRIMARY KEY,
-        role TEXT NOT NULL DEFAULT 'MEMBER',
-        joined_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS space_join_events (
-        pass_id TEXT PRIMARY KEY,
-        joined_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS pass_active_space (
-        pass_id TEXT PRIMARY KEY,
-        active_space_id TEXT NOT NULL,
-        space_type TEXT NOT NULL,
-        space_ver INTEGER NOT NULL DEFAULT 1,
-        updated_at INTEGER NOT NULL
-      );
-    `);
+    this.ctx.blockConcurrencyWhile(async () => {
+      runDoSchemaMigrations(this.ctx.storage, CREW_SPACE_MIGRATIONS);
+    });
   }
 
   public async fetch(request: Request): Promise<Response> {

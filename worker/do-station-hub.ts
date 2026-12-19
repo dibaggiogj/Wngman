@@ -3,6 +3,7 @@ import {
   sanitizeWorkerBoardStatus,
   sanitizeWorkerStatusReason
 } from "./do-crew-room-helpers";
+import { runDoSchemaMigrations, type DoSchemaMigration } from "./do-migrations";
 import { runObservedDoFetch, runObservedDoTask } from "./observability";
 import {
   CHAT_RETENTION_MS,
@@ -151,46 +152,58 @@ function formatAircraftBoardRow(row: AircraftBoardRow): LiveBoardAircraftRecord 
   };
 }
 
+const STATION_HUB_MIGRATIONS: readonly DoSchemaMigration[] = [
+  {
+    version: 1,
+    name: "v1_station_hub_baseline",
+    up: (sql: SqlStorage): void => {
+      sql.exec(`
+        CREATE TABLE IF NOT EXISTS room_summary (
+          room_id TEXT PRIMARY KEY,
+          lobby_name TEXT NOT NULL DEFAULT '',
+          is_custom_lobby INTEGER NOT NULL DEFAULT 0,
+          last_msg_ts INTEGER NOT NULL DEFAULT 0,
+          last_msg_id TEXT NOT NULL DEFAULT '',
+          last_sender_device TEXT NOT NULL DEFAULT '',
+          last_sender_name TEXT NOT NULL DEFAULT '',
+          voice_count INTEGER NOT NULL DEFAULT 0,
+          crew_count INTEGER NOT NULL DEFAULT 0,
+          hot_mic_count INTEGER NOT NULL DEFAULT 0,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_room_summary_updated ON room_summary(updated_at);
+        CREATE TABLE IF NOT EXISTS aircraft_board (
+          tail TEXT PRIMARY KEY,
+          turn_id TEXT NOT NULL DEFAULT '',
+          station_icao TEXT NOT NULL DEFAULT '',
+          fleet TEXT NOT NULL DEFAULT '',
+          area TEXT NOT NULL DEFAULT 'LINE',
+          board_status TEXT NOT NULL DEFAULT 'GREEN',
+          status_reason TEXT NOT NULL DEFAULT '',
+          status_updated_by TEXT NOT NULL DEFAULT '',
+          status_updated_at INTEGER NOT NULL DEFAULT 0,
+          flight TEXT NOT NULL DEFAULT '',
+          gate TEXT NOT NULL DEFAULT '',
+          ron TEXT NOT NULL DEFAULT '',
+          eta TEXT NOT NULL DEFAULT '',
+          crew_names_json TEXT NOT NULL DEFAULT '[]',
+          crew_count INTEGER NOT NULL DEFAULT 1,
+          last_action_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_aircraft_board_action ON aircraft_board(last_action_at);
+      `);
+    }
+  }
+];
+
 export class StationHubDO implements DurableObject {
   private readonly ctx: DurableObjectState;
 
   public constructor(ctx: DurableObjectState, _env: WorkerEnv) {
     this.ctx = ctx;
-    this.ctx.storage.sql.exec(`
-      CREATE TABLE IF NOT EXISTS room_summary (
-        room_id TEXT PRIMARY KEY,
-        lobby_name TEXT NOT NULL DEFAULT '',
-        is_custom_lobby INTEGER NOT NULL DEFAULT 0,
-        last_msg_ts INTEGER NOT NULL DEFAULT 0,
-        last_msg_id TEXT NOT NULL DEFAULT '',
-        last_sender_device TEXT NOT NULL DEFAULT '',
-        last_sender_name TEXT NOT NULL DEFAULT '',
-        voice_count INTEGER NOT NULL DEFAULT 0,
-        crew_count INTEGER NOT NULL DEFAULT 0,
-        hot_mic_count INTEGER NOT NULL DEFAULT 0,
-        updated_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_room_summary_updated ON room_summary(updated_at);
-      CREATE TABLE IF NOT EXISTS aircraft_board (
-        tail TEXT PRIMARY KEY,
-        turn_id TEXT NOT NULL DEFAULT '',
-        station_icao TEXT NOT NULL DEFAULT '',
-        fleet TEXT NOT NULL DEFAULT '',
-        area TEXT NOT NULL DEFAULT 'LINE',
-        board_status TEXT NOT NULL DEFAULT 'GREEN',
-        status_reason TEXT NOT NULL DEFAULT '',
-        status_updated_by TEXT NOT NULL DEFAULT '',
-        status_updated_at INTEGER NOT NULL DEFAULT 0,
-        flight TEXT NOT NULL DEFAULT '',
-        gate TEXT NOT NULL DEFAULT '',
-        ron TEXT NOT NULL DEFAULT '',
-        eta TEXT NOT NULL DEFAULT '',
-        crew_names_json TEXT NOT NULL DEFAULT '[]',
-        crew_count INTEGER NOT NULL DEFAULT 1,
-        last_action_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS idx_aircraft_board_action ON aircraft_board(last_action_at);
-    `);
+    this.ctx.blockConcurrencyWhile(async () => {
+      runDoSchemaMigrations(this.ctx.storage, STATION_HUB_MIGRATIONS);
+    });
   }
 
   private async ensureHubAlarmScheduled(nowMs: number): Promise<void> {

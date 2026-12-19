@@ -35,6 +35,7 @@ import {
   type RosterMemberPayload,
   type SocketAttachment
 } from "./do-crew-room-ws";
+import { runDoSchemaMigrations, type DoSchemaMigration } from "./do-migrations";
 import { runObservedDoFetch, runObservedDoTask } from "./observability";
 import {
   CREW_ROOM_POLICY_CHECK_MS,
@@ -48,6 +49,16 @@ import {
 interface MetaRow extends Record<string, SqlStorageValue> {
   val: string;
 }
+
+const CREW_ROOM_MIGRATIONS: readonly DoSchemaMigration[] = [
+  {
+    version: 1,
+    name: "v1_crew_room_baseline",
+    up: (sql: SqlStorage): void => {
+      initCrewRoomSqlTables(sql);
+    }
+  }
+];
 
 export class CrewRoomDO implements DurableObject {
   private readonly ctx: DurableObjectState;
@@ -65,7 +76,9 @@ export class CrewRoomDO implements DurableObject {
     } catch {
       // Fallback handled in webSocketMessage when running in local mocks
     }
-    initCrewRoomSqlTables(this.ctx.storage.sql);
+    this.ctx.blockConcurrencyWhile(async () => {
+      runDoSchemaMigrations(this.ctx.storage, CREW_ROOM_MIGRATIONS);
+    });
   }
 
   private getMeta<T>(key: string, fallback: T): T {

@@ -37,9 +37,8 @@ export class CrewGroupsRepo {
   private memoizedDefaultRow: CrewGroupSqlRow | null = null;
   private readonly unlockState: CrewGroupUnlockState = createCrewGroupUnlockState();
 
-  public constructor(sql: SqlStorage) {
-    this.sql = sql;
-    this.sql.exec(`
+  public static initSchema(sql: SqlStorage): void {
+    sql.exec(`
       CREATE TABLE IF NOT EXISTS crew_groups (
         group_id TEXT PRIMARY KEY,
         is_default INTEGER NOT NULL DEFAULT 0,
@@ -69,26 +68,29 @@ export class CrewGroupsRepo {
       CREATE INDEX IF NOT EXISTS idx_crew_devices_seen ON crew_group_devices(last_seen_at);
     `);
     try {
-      this.sql.exec("ALTER TABLE crew_groups ADD COLUMN backup_code_hash TEXT NOT NULL DEFAULT ''");
+      sql.exec("ALTER TABLE crew_groups ADD COLUMN backup_code_hash TEXT NOT NULL DEFAULT ''");
     } catch {
       // Column already exists on initialized SQLite tables
     }
-    this.sql.exec(
+    sql.exec(
       "CREATE INDEX IF NOT EXISTS idx_crew_groups_code_hash ON crew_groups(backup_code_hash)"
     );
-    this.backfillMissingBackupCodeHashes();
-  }
-
-  private backfillMissingBackupCodeHashes(): void {
-    const rows = this.sql.exec<CrewGroupSqlRow>("SELECT * FROM crew_groups").toArray();
+    const rows = sql.exec<CrewGroupSqlRow>("SELECT * FROM crew_groups").toArray();
     for (const r of rows) {
       if (!r.backup_code_hash && r.backup_code_norm) {
-        this.sql.exec(
+        sql.exec(
           "UPDATE crew_groups SET backup_code_hash = ? WHERE group_id = ?",
           hashNormalizedBackupCode(r.backup_code_norm),
           r.group_id
         );
       }
+    }
+  }
+
+  public constructor(sql: SqlStorage, options?: { readonly skipSchemaInit?: boolean }) {
+    this.sql = sql;
+    if (!options?.skipSchemaInit) {
+      CrewGroupsRepo.initSchema(this.sql);
     }
   }
 

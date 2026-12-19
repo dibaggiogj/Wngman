@@ -86,9 +86,8 @@ export interface PassDto {
 export class PassesRepo {
   private readonly sql: SqlStorage;
 
-  public constructor(sql: SqlStorage) {
-    this.sql = sql;
-    this.sql.exec(`
+  public static initSchema(sql: SqlStorage): void {
+    sql.exec(`
       CREATE TABLE IF NOT EXISTS passes (
         pass_id TEXT PRIMARY KEY,
         pass_type TEXT NOT NULL,
@@ -129,6 +128,13 @@ export class PassesRepo {
         expires_at INTEGER NOT NULL
       );
     `);
+  }
+
+  public constructor(sql: SqlStorage, options?: { readonly skipSchemaInit?: boolean }) {
+    this.sql = sql;
+    if (!options?.skipSchemaInit) {
+      PassesRepo.initSchema(this.sql);
+    }
   }
 
   public getTrialSettings(): TrialSettingsRecord {
